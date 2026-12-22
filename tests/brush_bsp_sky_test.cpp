@@ -141,6 +141,24 @@ TEST(a_nebulas_own_glow_is_not_lifted_with_the_night_sky) {
   CHECK(v.style.nebula < p.style.nebula);
 }
 
+TEST(an_evenings_twilight_is_held_down_and_a_night_lifted) {
+  // An evening's twilight alone passes the light a night's window should show (dm6's sky glared
+  // pink over its rooms); a night, dark without help, is lifted.
+  int evenings = 0, nights = 0;
+  for (int i = 0; i < 40; ++i) {
+    ba::SkyPick p = ba::pick_sky(ba::SkyColours{});
+    ba::night_over(p, "map" + std::to_string(i));
+    if (p.sun_elevation > -10) {
+      ++evenings;
+      CHECK(p.sky_seen < 0.5 && p.sky_seen > 0.2);
+    } else {
+      ++nights;
+      CHECK(p.sky_seen > 1);
+    }
+  }
+  CHECK(evenings > 5 && nights > 5);
+}
+
 TEST(each_maps_day_has_its_own_open_sky) {
   // The day's stack is dealt off the map's name: a low layer under two fifths of the sky at the
   // most whatever the texture's own cloud, every layer in islands with its outlines twisted,
@@ -238,7 +256,9 @@ TEST(a_sky_boxs_dusk_is_seen_as_deep_as_its_pictures) {
   CHECK(box.tint[0] == 1 && box.tint[1] < 0.07 && box.tint[1] < wall.tint[1]);
   ba::SkyPick night = box;
   ba::night_over(night, "base1");
-  CHECK(night.sky_seen >= 1);
+  ba::SkyPick bare = ba::pick_sky(ba::SkyColours{});
+  ba::night_over(bare, "base1");
+  CHECK(night.sky_seen == bare.sky_seen);
 }
 
 TEST(the_maps_own_sun_stands_where_its_sky_names_it_by_day) {

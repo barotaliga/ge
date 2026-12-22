@@ -51,9 +51,9 @@ RtcwPredict rtcw_campaign_carry_on(const RtcwGame& game, const RtcwCampaign& c, 
 
 // Where `runs` moves of `run_ms` get the character in `slot`, the first along `dir` and the rest
 // straight for the client `enemy`, stopping on it.
-RtcwPredict rtcw_campaign_swerve(const RtcwGame& game, int32_t slot, const RtcwHandsOf& of,
-                                 ge::shooter::Vec3f dir, int32_t runs, int32_t run_ms,
-                                 int32_t enemy);
+RtcwPredict rtcw_campaign_swerve(const RtcwGame& game, const RtcwCampaign& c, int32_t slot,
+                                 const RtcwHandsOf& of, ge::shooter::Vec3f dir, int32_t runs,
+                                 int32_t run_ms, int32_t enemy);
 
 // The level's entity space as sight reads it (`game.space` there, and `game` outliving it).
 RtcwSightWorld rtcw_campaign_sight(const RtcwGame& game);

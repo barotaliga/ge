@@ -210,7 +210,8 @@ bool rtcw_break_frail(const RtcwGameRules& r, int32_t entity) {
         return b.entity == entity && b.state == RtcwBreakState::kWhole && !b.tough;
       });
   return breakable || rtcw_is_target(r, entity) || rtcw_fitting_frail(r, entity) ||
-         rtcw_furniture_frail(r, entity) || rtcw_mounted_part(r, entity);
+         rtcw_furniture_frail(r, entity) || rtcw_dressing_frail(r, entity) ||
+         rtcw_mounted_part(r, entity);
 }
 
 bool rtcw_break_harm(RtcwGameRules& r, int32_t entity, int32_t attacker, int32_t damage,
@@ -221,6 +222,7 @@ bool rtcw_break_harm(RtcwGameRules& r, int32_t entity, int32_t attacker, int32_t
   if (!b)
     return rtcw_mounted_harm(r, entity, eased) ||
            rtcw_furniture_harm(r, entity, with >= 0 ? with : attacker, eased) ||
+           rtcw_dressing_harm(r, entity, with >= 0 ? with : attacker, eased) ||
            rtcw_target_harm(r, entity, attacker, eased, cause) ||
            rtcw_fitting_harm(r, entity, attacker, eased);
   if (b->state != RtcwBreakState::kWhole || b->tough || !hurt_by(b->by, cause)) return true;
@@ -240,6 +242,7 @@ void rtcw_break_struck(RtcwGameRules& r, int32_t entity, int32_t attacker, int32
 void rtcw_break_touch(RtcwGameRules& r, int32_t entity, int32_t body) {
   RtcwBreakable* b = find(r.breaks, entity);
   if (b && b->gives_way && b->state == RtcwBreakState::kWhole) go_to_pieces(r, *b, body);
+  if (!b) rtcw_dressing_touch(r, entity, body);
 }
 
 void rtcw_use_named(RtcwGameRules& r, std::string_view name, int32_t by, int32_t user) {
@@ -264,8 +267,8 @@ void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user) {
     effect(r, e, user);
   } else if (rtcw_item_use(r, entity) || rtcw_mounted_use(r, entity) ||
              rtcw_switch_use(r, entity, user) || rtcw_fitting_use(r, entity, user) ||
-             rtcw_furniture_use(r, entity) || rtcw_device_use(r, entity) ||
-             rtcw_swarm_use(r, entity)) {
+             rtcw_furniture_use(r, entity) || rtcw_dressing_use(r, entity) ||
+             rtcw_device_use(r, entity) || rtcw_swarm_use(r, entity)) {
     return;
   } else if (e.spawn == kRtcwSpawnScriptMover) {
     // One that waited is there from now on.

@@ -5,6 +5,7 @@
 // ge:keywords pool-site wind-exposure shelter still-pool eye_water_body pool_in_view mirror-pick
 // ge:skill brush water render
 #include "brush/app/bsp_liquids.hpp"
+#include "brush/srgb.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -267,8 +268,15 @@ LiquidRows rows_of(Family family) {
   LiquidRows rows;
   // Looked down on, through little of the haze that dims and warms a tall hall's lava, the whole
   // glow of the bare melt came out pink-white.
-  constexpr double kBareLava = 0.2;
-  if (family == Family::v38 || family == Family::v46) rows.lava_emissivity *= kBareLava;
+  rows.lava_emissivity *= lava_share(family);
+  if (family == Family::v29 || family == Family::bsp2) return rows;
+  if (family == Family::v38) {
+    // A vat of pulp, a sewer and a coolant tank are all slime to these maps: each is the colour its
+    // map paints it. The scum took the sky's light for its own and hid that colour.
+    rows.slime_painted = true;
+    rows.slime_grime.glow = 0.25;
+    rows.slime_grime.scum = rows.slime_grime.debris = rows.slime_grime.film = 0;
+  }
   if (family != Family::v46) return rows;
   // "nordic-clear" takes all the light in a few metres: a pool ten metres deep over a lit bed was
   // black, looked straight down on.
@@ -282,6 +290,94 @@ LiquidRows rows_of(Family family) {
                       .light = {0.0, 0.9, 0.03},
                       .absorb = {2500, 45, 1500}};
   return rows;
+}
+
+water::Rgb paint_of(const Scene& scene, const LiquidPatch& p) {
+  const Map& map = scene.map;
+  // The texture most of the pool's top is drawn with.
+  std::vector<double> area(map.textures.size(), 0.0);
+  int64_t corner = -1;  // a map vertex drawn with it
+  double most = 0;
+  for (const Surface& sf : map.surfaces) {
+    if (sf.texture >= area.size() || sf.count == 0) continue;
+    double here = 0;
+    for (uint32_t i = 0; i + 2 < sf.count; i += 3) {
+      const float* v[3];
+      bool on = true;
+      for (uint32_t k = 0; k < 3; ++k) {
+        v[k] = map.vertices[map.indices[sf.first + i + k]].pos;
+        const double x = v[k][0] * kUnitM, z = v[k][1] * kUnitM;
+        on = on && std::fabs(v[k][2] * kUnitM - p.level) < 0.02 && x > p.box[0] - 0.02 &&
+             x < p.box[2] + 0.02 && z > p.box[1] - 0.02 && z < p.box[3] + 0.02;
+      }
+      if (!on) break;
+      here += std::fabs(double(v[1][0] - v[0][0]) * double(v[2][1] - v[0][1]) -
+                        double(v[2][0] - v[0][0]) * double(v[1][1] - v[0][1]));
+    }
+    if (here <= 0) continue;
+    area[sf.texture] += here;
+    if (area[sf.texture] > most) most = area[sf.texture], corner = map.indices[sf.first];
+  }
+  // Its colour, each texel weighed by its own brightness: green veins on a black ground are a green
+  // ooze to the eye, where their plain mean is a grey brown.
+  double sum[3] = {0, 0, 0}, weight = 0;
+  const Atlas& a = scene.textures;
+  for (const DrawVertex& dv : scene.vertices) {
+    if (int64_t(dv.source) != corner || a.levels.empty()) continue;
+    const auto x0 = uint32_t(dv.rect[0]), y0 = uint32_t(dv.rect[1]);
+    const auto x1 = std::min(x0 + uint32_t(dv.rect[2]), a.width);
+    const auto y1 = std::min(y0 + uint32_t(dv.rect[3]), a.height);
+    for (uint32_t y = y0; y < y1; ++y)
+      for (uint32_t x = x0; x < x1; ++x) {
+        const uint8_t* t = &a.levels[0][(size_t(y) * a.width + x) * 4];
+        const double c[3] = {srgb_decode(t[0]), srgb_decode(t[1]), srgb_decode(t[2])};
+        const double w = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        for (int k = 0; k < 3; ++k) sum[k] += w * c[k];
+        weight += w;
+      }
+    break;
+  }
+  const auto of = [&](int k) {
+    return weight > 0 ? std::clamp(sum[k] / weight, 0.004, 0.9) : 0.05;
+  };
+  return {of(0), of(1), of(2)};
+}
+
+void share_pool_light(LiquidWorld& lw) {
+  const size_t n = lw.patches.size();
+  std::vector<size_t> pool(n);
+  for (size_t i = 0; i < n; ++i) pool[i] = i;
+  const auto touch = [&](const LiquidPatch& a, const LiquidPatch& b) {
+    return a.kind == b.kind && std::fabs(a.level - b.level) < 0.02 && a.box[0] < b.box[2] + 0.02 &&
+           b.box[0] < a.box[2] + 0.02 && a.box[1] < b.box[3] + 0.02 && b.box[1] < a.box[3] + 0.02;
+  };
+  for (size_t i = 0; i < n; ++i) {
+    if (lw.kinds[i] == kWater) continue;
+    for (size_t k = i + 1; k < n; ++k) {
+      if (pool[i] == pool[k] || !touch(lw.patches[i], lw.patches[k])) continue;
+      const size_t from = pool[k], to = pool[i];
+      for (size_t& q : pool)
+        if (q == from) q = to;
+    }
+  }
+  for (size_t r = 0; r < n; ++r) {
+    double open = 0, area = 0, light[3] = {0, 0, 0}, lit = 0;
+    for (size_t i = 0; i < n; ++i) {
+      if (pool[i] != r) continue;
+      const double a = lw.patches[i].area;
+      open += a * lw.open[i];
+      area += a;
+      if (lw.sites[i].light[0] < 0) continue;
+      for (int k = 0; k < 3; ++k) light[k] += a * lw.sites[i].light[k];
+      lit += a;
+    }
+    if (area <= 0) continue;
+    for (size_t i = 0; i < n; ++i) {
+      if (pool[i] != r) continue;
+      lw.open[i] = open / area;
+      for (int k = 0; k < 3 && lit > 0; ++k) lw.sites[i].light[k] = light[k] / lit;
+    }
+  }
 }
 
 LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind, double from) {
@@ -330,10 +426,12 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
     waters += p.kind == kWater;
     out.kinds.push_back(p.kind);
     out.open.push_back(open_sky_of(scene.map, p));
+    if (rows.slime_painted && p.kind == kSlime) site.paint = paint_of(scene, p);
     out.sites.push_back(site);
     out.patches.push_back(p);
     out.covers.push_back(p.kind == kWater ? render::LiquidCover{} : air_cover(scene.map, p));
   }
+  share_pool_light(out);
   return out;
 }
 
@@ -429,16 +527,37 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
         const double k = 0.5 + g.murk;
         sl.absorb = {g.absorb.r * k, g.absorb.g * k, g.absorb.b * k};
         sl.scatter = {40 * k, 40 * k, 40 * k};
+        water::Rgb light = g.light;
+        if (rows.slime_painted) {
+          // The absorption that gives the ooze the paint's own colour (Kubelka-Munk, as it is
+          // drawn), and its light the same colour.
+          const water::Rgb& c = lw.sites[i].paint;
+          const auto take = [&](double a) { return 40 * k * (1 - a) * (1 - a) / (2 * a); };
+          sl.absorb = {take(c.r), take(c.g), take(c.b)};
+          // These maps' own light leaves a yard's walls dim under their dusk: the whole of our
+          // sky's on the ooze between them paled it to straw.
+          here.open_sky *= 0.05;
+          // As strong as the plain slime's, whatever the paint's brightness, its hue deepened: the
+          // sheen and the haze over it wash a pale hue out to grey.
+          const double top = std::max({c.r, c.g, c.b}), most = std::max(g.light.r, g.light.g);
+          const auto hue = [&](double a) { return most * (a / top) * (a / top); };
+          light = {hue(c.r), hue(c.g), hue(c.b)};
+        }
         sl.rough = 0.2 + 0.25 * g.grime;
         sl.scum = g.scum;
         sl.scum_albedo = {0.09, 0.085, 0.035};
         sl.bubbles = g.bubbles;
         sl.bubble_size = 0.05;
-        sl.glow = {g.light.r * g.glow, g.light.g * g.glow, g.light.b * g.glow};
+        sl.glow = {light.r * g.glow, light.g * g.glow, light.b * g.glow};
         sl.pulse = 0.2;
         sl.film = g.film;
         sl.grime = g.grime;
         sl.debris = g.debris;
+        if (rows.slime_painted) {
+          sl.scum_albedo = lw.sites[i].paint;  // the grime's too
+          // A dull skin: a pool seen along its top was the grey of the room it mirrored.
+          sl.rough = 0.9;
+        }
       }
       if (lw.kinds[i] == kLava) {
         here.lava.cover = rows.lava_cover;
@@ -501,14 +620,49 @@ int eye_water_body(const Map& map, const LiquidWorld& lw, const double eye[3]) {
   return best;
 }
 
-bool pool_may_show(const Map& map, const float box[4], double level, const float view_proj[16],
+namespace {
+
+constexpr double kSwell = 0.5;  // m: the waves' most, and the leaves either side of the surface
+
+}  // namespace
+
+PoolSurface pool_surface(const Map& map, const float box[4], double level) {
+  PoolSurface out;
+  std::copy_n(box, out.box.size(), out.box.begin());
+  out.level = level;
+  const double lo[3] = {(box[0] - kSwell) / kUnitM, (box[1] - kSwell) / kUnitM,
+                        (level - kSwell) / kUnitM};
+  const double hi[3] = {(box[2] + kSwell) / kUnitM, (box[3] + kSwell) / kUnitM,
+                        (level + kSwell) / kUnitM};
+  for (const Leaf& leaf : map.leaves) {
+    if (leaf.cluster < 0) continue;
+    bool meets = true;
+    for (int k = 0; k < 3; ++k) meets = meets && leaf.mins[k] <= hi[k] && leaf.maxs[k] >= lo[k];
+    if (meets) out.clusters.push_back(leaf.cluster);
+  }
+  std::ranges::sort(out.clusters);
+  const auto again = std::ranges::unique(out.clusters);
+  out.clusters.erase(again.begin(), again.end());
+  constexpr int kSide = PoolSurface::kSide;
+  const double w = (box[2] - box[0]) / kSide, l = (box[3] - box[1]) / kSide;
+  for (int j = 0; j < kSide; ++j)
+    for (int i = 0; i < kSide; ++i) {
+      const double x = box[0] + (i + 0.5) * w, z = box[1] + (j + 0.5) * l;
+      const bool wet = liquid(cell_of(map, x, level - 0.1, z)) ||  // else past the pool's shore
+                       liquid(cell_of(map, x, level + 0.1, z));
+      out.wet[size_t(j) * kSide + size_t(i)] = wet ? 1 : 0;
+    }
+  return out;
+}
+
+bool pool_may_show(const Map& map, const PoolSurface& pool, const float view_proj[16],
                    const double eye[3]) {
-  constexpr double kSwell = 0.5;  // m: the waves' most, and the leaves either side of the surface
+  const auto& box = pool.box;
   // Past one side of the view whole (its corners, a wave up and a wave down), it is not on screen.
   int past[5] = {0, 0, 0, 0, 0};
   for (int c = 0; c < 8; ++c) {
     const double p[3] = {(c & 1 ? box[2] + kSwell : box[0] - kSwell) - eye[0],
-                         level + (c & 2 ? kSwell : -kSwell) - eye[1],
+                         pool.level + (c & 2 ? kSwell : -kSwell) - eye[1],
                          (c & 4 ? box[3] + kSwell : box[1] - kSwell) - eye[2]};
     double clip[4];
     for (int k = 0; k < 4; ++k)
@@ -526,22 +680,15 @@ bool pool_may_show(const Map& map, const float box[4], double level, const float
   const float from[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
   const int32_t cluster = map.leaves[leaf_at(map, from)].cluster;
   if (cluster < 0 || map.clusters == 0) return true;
-  const double lo[3] = {(box[0] - kSwell) / kUnitM, (box[1] - kSwell) / kUnitM,
-                        (level - kSwell) / kUnitM};
-  const double hi[3] = {(box[2] + kSwell) / kUnitM, (box[3] + kSwell) / kUnitM,
-                        (level + kSwell) / kUnitM};
-  for (const Leaf& leaf : map.leaves) {
-    if (leaf.cluster < 0) continue;
-    bool meets = true;
-    for (int k = 0; k < 3; ++k) meets = meets && leaf.mins[k] <= hi[k] && leaf.maxs[k] >= lo[k];
-    if (meets && cluster_sees(map, cluster, leaf.cluster)) return true;
-  }
-  return false;
+  return std::ranges::any_of(pool.clusters,
+                             [&](int32_t at) { return cluster_sees(map, cluster, at); });
 }
 
-double pool_in_view(const Map& map, const float box[4], double level, const float view_proj[16],
+double pool_in_view(const Map& map, const PoolSurface& pool, const float view_proj[16],
                     const double eye[3]) {
-  constexpr int kSide = 10;  // samples a side
+  constexpr int kSide = PoolSurface::kSide;
+  const auto& box = pool.box;
+  const double level = pool.level;
   const double w = (box[2] - box[0]) / kSide, l = (box[3] - box[1]) / kSide;
   const double part = w * l, dy = level - eye[1];
   // Just off the surface on the eye's side, so the sight line ends in what the eye is in.
@@ -550,6 +697,7 @@ double pool_in_view(const Map& map, const float box[4], double level, const floa
   double seen = 0;
   for (int j = 0; j < kSide; ++j) {
     for (int i = 0; i < kSide; ++i) {
+      if (pool.wet[size_t(j) * kSide + size_t(i)] == 0) continue;
       const double x = box[0] + (i + 0.5) * w, z = box[1] + (j + 0.5) * l;
       const double p[3] = {x - eye[0], dy, z - eye[2]};
       double clip[4];
@@ -558,8 +706,6 @@ double pool_in_view(const Map& map, const float box[4], double level, const floa
                   view_proj[12 + k];
       if (clip[3] <= 0 || std::fabs(clip[0]) > clip[3] || std::fabs(clip[1]) > clip[3]) continue;
       const double to[3] = {x / kUnitM, z / kUnitM, near / kUnitM};
-      if (!liquid(cell_of(map, x, level - 0.1, z)) && !liquid(cell_of(map, x, level + 0.1, z)))
-        continue;  // the box past the pool's shore
       if (!line_clear(map, from, to)) continue;
       // The part's solid angle, held finite for the one the eye stands right over.
       const double d2 = p[0] * p[0] + dy * dy + p[2] * p[2] + part;

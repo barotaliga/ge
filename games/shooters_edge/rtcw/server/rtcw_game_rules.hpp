@@ -64,6 +64,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_devices.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_dressing.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_furniture.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
@@ -180,6 +181,7 @@ struct RtcwSeat {
   gc::RtcwRecoil recoil;     // single player: the last shot through a scope
   bool tireless = false;     // a cheat: its legs never tire
   int32_t recoil_until = 0;  // level ms it throws the view about until
+  int32_t hint_due = 0;      // level ms what it looks at is next looked up (rtcw_game_hints.hpp)
   int32_t kick_until = 0;    // level ms: the leg is out, and no other kick starts, until then
 };
 
@@ -216,7 +218,9 @@ struct RtcwGameRules {
   RtcwSwitches switches;        // what sets other things off (rtcw_game_switches.hpp)
   RtcwFittings fittings;        // lights, alarms and the like (rtcw_game_lights.hpp)
   RtcwFurnishings furnishings;  // chairs and barrels (rtcw_game_furniture.hpp)
+  RtcwDressings dressings;      // the models that dress a level (rtcw_game_dressing.hpp)
   RtcwDevices devices;          // turning brushes, wall rockets, emitters
+  std::vector<RtcwHung> hung;   // what level scripts hung on other things
   RtcwSwarms swarms;            // single player: bats and the spirits' gates
   RtcwTargets targets;          // moving parts a shot uses or hurts
   RtcwMatch match;              // multiplayer: sides, waves, the fallen (rtcw_match.hpp)

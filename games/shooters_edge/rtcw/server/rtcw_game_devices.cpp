@@ -87,11 +87,11 @@ int32_t any_named(RtcwGameRules& r, std::string_view name) {
   return named.empty() ? -1 : named[ge::core::pick_index(r.dice, named.size())];
 }
 
-// `d` hung on the point `tag` of the mover it is on.
-void hang(RtcwGameRules& r, const RtcwDevice& d, std::string_view tag) {
-  RtcwEnt& e = ent_of(r, d.entity);
+// `entity` hung on the point `tag` of `on`.
+void hang(RtcwGameRules& r, int32_t entity, int32_t on, std::string_view tag) {
+  RtcwEnt& e = ent_of(r, entity);
   rtcw_file_number(r, kRtcwSpTextAttached,
-                   std::to_string(d.entity) + ' ' + std::to_string(d.mark) + ' ' + std::string(tag),
+                   std::to_string(entity) + ' ' + std::to_string(on) + ' ' + std::string(tag),
                    kRtcwMostAttached);
   e.s.flags |= kRtcwFlagAttached;
   e.s.apos = {};
@@ -101,7 +101,7 @@ void hang(RtcwGameRules& r, const RtcwDevice& d, std::string_view tag) {
 
 void light_trail(RtcwGameRules& r, const RtcwDevice& d) {
   RtcwEnt& e = ent_of(r, d.entity);
-  hang(r, d, d.hangs_on == 1 ? "tag_engine1" : "tag_engine2");
+  hang(r, d.entity, d.mark, d.hangs_on == 1 ? "tag_engine1" : "tag_engine2");
   e.s.type = rtcw_type_of(r, kRtcwTypeFireTrail);
   e.s.model = rtcw_file_number(r, kRtcwSpTextModels, "models/ammo/rocket/rocket.md3");
   g3::space_link(r.space, e);
@@ -117,7 +117,8 @@ void look_up(RtcwGameRules& r, size_t at) {
   }
   d.mark = first_named(r, e.target);
   if (d.mark < 0) return;
-  if (d.kind == kRtcwSpawnMiscTagemitter) return hang(r, d, rtcw_sp_spawn_value(e.pairs, "tag"));
+  if (d.kind == kRtcwSpawnMiscTagemitter)
+    return hang(r, d.entity, d.mark, rtcw_sp_spawn_value(e.pairs, "tag"));
   d.hangs_on = 1;
   light_trail(r, d);
   // The other engine's goes by the same name, so one use answers for both.
@@ -132,10 +133,10 @@ void look_up(RtcwGameRules& r, size_t at) {
 }
 
 // Where the server thinks a hanging thing is: with the mover it is on, near enough.
-void go_along(RtcwGameRules& r, const RtcwDevice& d) {
-  RtcwEnt& e = ent_of(r, d.entity);
+void go_along(RtcwGameRules& r, int32_t entity, int32_t on) {
+  RtcwEnt& e = ent_of(r, entity);
   float at[3];
-  rtcw_path_at(ent_of(r, d.mark).s.pos, r.game.level_time, at);
+  rtcw_path_at(ent_of(r, on).s.pos, r.game.level_time, at);
   e.s.pos = {};
   std::copy_n(at, 3, e.s.pos.base);
   std::copy_n(at, 3, e.s.origin);
@@ -198,7 +199,14 @@ bool rtcw_device_use(RtcwGameRules& r, int32_t entity) {
   return true;
 }
 
+void rtcw_hang(RtcwGameRules& r, int32_t entity, int32_t on, std::string_view tag) {
+  std::erase_if(r.hung, [&](const RtcwHung& h) { return h.entity == entity; });
+  hang(r, entity, on, tag);
+  r.hung.push_back({entity, on});
+}
+
 void rtcw_devices_frame(RtcwGameRules& r) {
+  for (const RtcwHung& h : r.hung) go_along(r, h.entity, h.on);
   // Looking one up may add its twin.
   for (size_t n = 0; n < r.devices.size(); ++n) {
     if (r.devices[n].due_ms >= 0 && r.game.level_time >= r.devices[n].due_ms) look_up(r, n);
@@ -206,7 +214,7 @@ void rtcw_devices_frame(RtcwGameRules& r) {
     if (d.kind == kRtcwSpawnShooterRocket)
       rtcw_hush(r, ent_of(r, d.entity));
     else if (d.kind != kRtcwSpawnFuncRotating && d.mark >= 0)
-      go_along(r, d);
+      go_along(r, d.entity, d.mark);
   }
 }
 

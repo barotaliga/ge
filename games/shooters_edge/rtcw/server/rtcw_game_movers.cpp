@@ -114,16 +114,20 @@ void light_up(RtcwEnt& ent, std::string_view light, std::string_view color) {
 }
 
 void size_up(RtcwEnt& ent, const RtcwSpEntity& e) {
-  const float all = number_in(rtcw_sp_spawn_value(e.pairs, "modelscale"), 1);
-  float each[3] = {all, all, all};
-  std::sscanf(std::string(rtcw_sp_spawn_value(e.pairs, "modelscale_vec")).c_str(), "%f %f %f",
-              &each[0], &each[1], &each[2]);
+  float each[3];
+  rtcw_spawn_size(e, each);
   if (each[0] == 1 && each[1] == 1 && each[2] == 1) return;
   ent.s.density = kRtcwMoverScaled;
   std::copy_n(each, 3, ent.s.angles2);
 }
 
 }  // namespace
+
+void rtcw_spawn_size(const RtcwSpEntity& e, float (&each)[3]) {
+  each[0] = each[1] = each[2] = number_in(rtcw_sp_spawn_value(e.pairs, "modelscale"), 1);
+  std::sscanf(std::string(rtcw_sp_spawn_value(e.pairs, "modelscale_vec")).c_str(), "%f %f %f",
+              &each[0], &each[1], &each[2]);
+}
 
 void rtcw_mover_look(RtcwGameRules& r, const RtcwSpEntity& e) {
   constexpr int32_t kWaits = 1;
@@ -183,11 +187,30 @@ void rtcw_sounds_told(RtcwGameRules& r) {
   }
 }
 
+namespace {
+// What the music command `words` leaves playing, for a saved game to take up again.
+void keep_track(std::string& track, std::string_view words) {
+  const auto word = [&] {
+    const size_t end = words.find(' ');
+    const std::string_view first = words.substr(0, end);
+    words = end == std::string_view::npos ? std::string_view() : words.substr(end + 1);
+    return first;
+  };
+  const std::string_view what = word();
+  if (what == "mu_start" || what == "mu_play") track = word();
+}
+}  // namespace
+
 void rtcw_scene_told(RtcwGameRules& r) {
   RtcwScene& scene = r.campaign.scene;
   for (const RtcwScene::Loop& l : std::exchange(scene.loops, {}))
     r.game.ents[size_t(l.entity)].s.loop_sound = number_for(r, l.sound);
-  for (std::string& w : std::exchange(scene.words, {})) r.out.push_back({-1, std::move(w)});
+  for (const RtcwScene::Hanging& h : std::exchange(scene.hangings, {}))
+    rtcw_hang(r, h.entity, h.on, h.tag);
+  for (std::string& w : std::exchange(scene.words, {})) {
+    if (w.starts_with("mu_")) keep_track(r.campaign.track, w);
+    r.out.push_back({-1, std::move(w)});
+  }
   for (std::string& track : std::exchange(scene.music, {}))
     rtcw_set_text(r, kRtcwSpTextNextTrack, std::move(track));
   if (std::exchange(scene.stats, false)) rtcw_send_stats(r);

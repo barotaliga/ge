@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "brush/app/bsp_fog.hpp"
+#include "brush/app/bsp_liquids.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 
@@ -179,6 +180,24 @@ TEST(a_haze_stays_under_a_floor_laid_over_its_lava) {
   open.liquids.push_back(pool(ba::kLava, 40.0, 20, 20, 30, 30));
   fog = ba::bsp_fog(open, rows);
   CHECK(fog.size() == 1 && near(fog[0].half[1] * 2, rows.lava_height));  // an open pit's full haze
+}
+
+TEST(a_haze_glows_no_brighter_than_the_melt_its_game_draws) {
+  // fact3: the 38 family's lava glows a fifth of the 29 family's, but its haze glowed as bright, so
+  // a lake looked along was a white band with no crust in it.
+  ba::FogRows rows;
+  rows.placed = false;
+  ba::Scene s = fixture_scene();
+  s.liquids.push_back(pool(ba::kLava, 40.0, 20, 20, 30, 30));
+  const auto glow = [&](ge::brush::Family family) {
+    s.map.family = family;
+    const std::vector<gr::FogVolume> fog = ba::bsp_fog(s, rows);
+    return fog.empty() ? -1.0 : double(fog[0].glow[0]);
+  };
+  const double first = glow(ge::brush::Family::v29), second = glow(ge::brush::Family::v38);
+  CHECK(first > 0 && second > 0);
+  CHECK_MSG(second <= first * ba::lava_share(ge::brush::Family::v38),
+            std::to_string(second) + " of " + std::to_string(first));
 }
 
 TEST(a_warm_pool_steams_on_a_cold_windy_night_and_a_cold_one_does_not) {
