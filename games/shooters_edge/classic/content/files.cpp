@@ -10,13 +10,13 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <optional>
 #include <set>
 #include <system_error>
 #include <unordered_map>
 
 #include "assets/pcx.hpp"
+#include "core/read_file.hpp"
 #include "save/file.hpp"
 #include "shooters_edge/classic/content/fs_words.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
@@ -27,17 +27,6 @@
 namespace ge::classic::content {
 
 namespace fs = std::filesystem;
-
-namespace {
-
-bool read_whole(const fs::path& p, std::vector<uint8_t>& out) {
-  std::ifstream f(p, std::ios::binary);
-  if (!f) return false;
-  out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-  return true;
-}
-
-}  // namespace
 
 bool add_archive(SearchPath& path, const std::string& name, std::vector<uint8_t> bytes,
                  std::string& error) {
@@ -73,7 +62,7 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
   if (const fs::path at = root / std::string(order.root_archive);
       !order.root_archive.empty() && fs::is_regular_file(at, ec)) {
     std::vector<uint8_t> bytes;
-    if (!read_whole(at, bytes) || !add_archive(out, at.string(), std::move(bytes), error))
+    if (!ge::core::read_file(at, bytes) || !add_archive(out, at.string(), std::move(bytes), error))
       return false;
   }
   // The base game under a mod: its files are the mod's unless the mod has its own.
@@ -241,7 +230,7 @@ std::span<const uint8_t> find_mounted(const SearchPath& path, std::string_view n
     if (path.folder.empty() || !loose_ok) return {};
     const fs::path at = on_disk_any_case(path.folder, name);
     std::error_code ec;
-    if (!at.empty() && fs::is_regular_file(at, ec) && read_whole(at, store)) return store;
+    if (!at.empty() && fs::is_regular_file(at, ec) && ge::core::read_file(at, store)) return store;
     return {};
   };
   if (path.loose_first)
@@ -680,7 +669,7 @@ bool read_save(const SearchPath& path, const std::string& name, std::vector<uint
                std::string& error, bool classic) {
   const fs::path file = save_file(path, name, classic, error);
   if (file.empty()) return false;
-  if (!read_whole(file, out)) {
+  if (!ge::core::read_file(file, out)) {
     error = "There is no save called \"" + name + "\" (" + file.string() + ").";
     return false;
   }
@@ -747,9 +736,8 @@ std::shared_ptr<const ge::progs::LocalizedText> localized_text(const SearchPath&
   }
   std::sort(archives.begin(), archives.end());
   for (const fs::path& kpf : archives) {
-    std::ifstream in(kpf, std::ios::binary);
-    const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),
-                                     std::istreambuf_iterator<char>());
+    std::vector<uint8_t> bytes;
+    ge::core::read_file(kpf, bytes);
     ge::vfs::Zip zip;
     std::string error;
     if (!ge::vfs::read_zip(bytes, &zip, &error)) continue;

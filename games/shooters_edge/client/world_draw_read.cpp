@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <future>
 #include <numbers>
 #include <sstream>
 #include <vector>
@@ -328,15 +329,21 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const bool accents = modern && picture.light_accents > 0.5;
   if (sources > 0 || accents) ba::sort_scene_lights(r->scene, sources >= 2, accents);
   if (picture.ce.rebake && !cache.empty()) {
-    ge::brush::Rebaked baked;
+    GE_ZONE("load.read.rebake");
+    // Under r_light_sources 2 the light made from the real sources, where the cache has it:
+    // its brightness against the plain bake's carried luxel by luxel (fold_source_gain). Megabytes
+    // each, so the two are read side by side.
+    ge::brush::Rebaked baked, sourced;
     const size_t vertices = r->scene.map.vertices.size();
-    if (ge::classic::cached_rebake(cache, map.name, vertices, &baked)) {
-      // Under r_light_sources 2 the light made from the real sources, where the cache has it:
-      // its brightness against the plain bake's carried luxel by luxel (fold_source_gain).
-      ge::brush::Rebaked sourced;
-      const bool sourced_in =
-          sources >= 2 && ge::classic::cached_rebake(cache, map.name, vertices, &sourced, true) &&
-          ge::brush::fold_source_gain(&sourced, baked);
+    std::future<bool> beside;
+    if (sources >= 2)
+      beside = std::async(std::launch::async, [&] {
+        return ge::classic::cached_rebake(cache, map.name, vertices, &sourced, true);
+      });
+    const bool plain_in = ge::classic::cached_rebake(cache, map.name, vertices, &baked);
+    const bool source_in = beside.valid() && beside.get();
+    if (plain_in) {
+      const bool sourced_in = source_in && ge::brush::fold_source_gain(&sourced, baked);
       if (sourced_in) baked = std::move(sourced);
       r->scene.rebake_gain = sourced_in;
       ba::attach_rebake(r->scene, std::move(baked));

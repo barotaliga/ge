@@ -15,6 +15,7 @@
 #include "bake/trace.hpp"
 #include "brush/srgb.hpp"
 #include "core/libm/libm.hpp"
+#include "core/parallel.hpp"
 
 namespace ge::brush {
 
@@ -356,21 +357,23 @@ bool fold_source_gain(Rebaked* sourced, const Rebaked& plain) {
   // Each covered luxel's light in both bakes, and the plain bake's in octaves (the weights' key).
   std::vector<double> ls(n, 0), lp(n, 0), key(n, 0);
   std::vector<uint8_t> covered(n, 0);
-  for (size_t i = 0; i < n; ++i) {
-    if (sourced->dir[i * 4 + 3] == 0) continue;
-    float s[3], p[3];
-    unpack_rgb9e5(sourced->rgb9e5[i], s);
-    unpack_rgb9e5(plain.rgb9e5[i], p);
-    ls[i] = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
-    lp[i] = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
-    key[i] = core::libm::log2(lp[i] + kDarkest);
-    covered[i] = 1;
-  }
+  core::parallel_bands(n, [&](size_t from, size_t to) {
+    for (size_t i = from; i < to; ++i) {
+      if (sourced->dir[i * 4 + 3] == 0) continue;
+      float s[3], p[3];
+      unpack_rgb9e5(sourced->rgb9e5[i], s);
+      unpack_rgb9e5(plain.rgb9e5[i], p);
+      ls[i] = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
+      lp[i] = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+      key[i] = core::libm::log2(lp[i] + kDarkest);
+      covered[i] = 1;
+    }
+  });
   // The ratio of the two bakes' light gathered over the luxels round each (kGainRadius a side),
   // each weighted by how near its plain light is to this one's: the bakes' grain (each a few
   // hundred rays a luxel) cancels out, the edges of the plain bake's light and shadow hold.
   const auto w = int64_t(plain.width), h = int64_t(plain.height);
-  for (int64_t y = 0; y < h; ++y) {
+  const auto row = [&](int64_t y) {
     for (int64_t x = 0; x < w; ++x) {
       const size_t i = size_t(y * w + x);
       uint8_t& a = sourced->dir[i * 4 + 3];
@@ -395,7 +398,10 @@ bool fold_source_gain(Rebaked* sourced, const Rebaked& plain) {
                                         -kGainOctaves, kGainOctaves);
       a = uint8_t(std::clamp(std::lround(128 + kGainStep * octaves), 1L, 254L));
     }
-  }
+  };
+  core::parallel_bands(plain.height, [&](size_t from, size_t to) {
+    for (size_t y = from; y < to; ++y) row(int64_t(y));
+  });
   return true;
 }
 
