@@ -220,6 +220,11 @@ TEST(the_maps_items_fall_to_the_floor_and_are_walked_over) {
   CHECK(!t.ent(rifle).r.linked);
 }
 
+TEST(a_weapon_on_a_stand_is_told_with_the_stand_s_hold) {
+  Floor t(thing("weapon_mp40", R"("stand" "2")") + thing("weapon_mp40", "", 400));
+  CHECK(t.ent(t.r->items.all.at(0)).s.frame == 2 && t.ent(t.r->items.all.at(1)).s.frame == 0);
+}
+
 TEST(a_client_that_does_not_ask_takes_only_with_the_use_key) {
   Floor t(thing("item_armor_head", R"("spawnflags" "1")", 40, 60), false);
   t.stand(0);

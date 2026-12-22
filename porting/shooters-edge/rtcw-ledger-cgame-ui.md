@@ -689,7 +689,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.particles_oil | particles oil | oil particles and oil slicks | game | missing | rank 3: no RTCW client effects |
 | fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | done | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp |
 | fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | missing | rank 2: no RTCW client effects |
-| fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | missing | rank 1: no RTCW client effects |
+| fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | partial | rtcw/client/rtcw_flames.cpp: the stream, pilot flame, burning bodies; its sounds, the harm a client tells and the own one in first person are left |
 | fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | partial | rtcw/client/rtcw_trails.cpp; not sparks |
 | fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | partial | rtcw/client/rtcw_mark.cpp, blood too; no setting |
 | fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
@@ -702,7 +702,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.fog | fog | fog state from config strings and underwater fog | game | missing | rank 2: no RTCW client effects |
 | fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | partial | rtcw/client/rtcw_wisps.cpp; the server rule g_enableBreath is not read |
 | fx.spawn_effect | spawn effect | teleport/spawn effect | game | missing | rank 3: no RTCW client effects |
-| fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | missing | rank 2: no RTCW client effects |
+| fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | partial | rtcw/client/rtcw_bolts.cpp: the gun, the loper and coils; left: spotlight beams, alarm box sparks, scorch marks |
 | fx.cameras | SP: cameras | scripted spline cameras (cameras/<name>.camera) with letterbox and fades | game | partial | rtcw/defs/rtcw_camera_path.cpp, rtcw/defs/rtcw_scene_watch.cpp; no window draws it yet |
 | fx.music | music | map music and its changes from config strings; SP scripted music commands | game | partial | rtcw/client/rtcw_music.hpp: decided there; the window does not call it yet |
 | fx.mp_sounds | MP: mp sounds | two-minute and thirty-second warnings per team, with worldspawn keys twoMinuteSound_axis, twoMinuteSound_allied, thirtySecondSound_axis, thirtySecondSound_allied (client-side worldspawn parse) | game | missing | rank 2: no RTCW client effects |
@@ -739,11 +739,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ent.draw.concussive_trigger | MP: entity type concussive trigger (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.footlocker | entity type footlocker | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.mg42_barrel | entity type mg42 barrel (MP) / mg42 (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
-| ent.draw.tesla_effect | entity type tesla effect | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.tesla_effect | entity type tesla effect | how the client game draws this entity type | game | done | rtcw/client/rtcw_bolts.cpp, rtcw_scene.cpp |
 | ent.draw.spotlight_effect | entity type spotlight effect | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.leaky | SP: entity type leaky (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.crowbar | SP: entity type crowbar (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.flamethrower_prop | SP: entity type flamethrower prop (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.flamethrower_prop | SP: entity type flamethrower prop (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_flames.cpp, rtcw_scene.cpp |
 | ent.draw.rumble | SP: entity type rumble (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.zombie_spit | SP: entity type zombie spit (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.spirit_spawner | SP: entity type spirit spawner (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
@@ -772,7 +772,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | pl.tag_connects | tag connects | entities attached to another entity's tag | game | missing | rank 2: no RTCW player figure |
 | pl.pain_death_sounds | pain death sounds | pain, death and other per-model sounds (*death%i.wav) | game | missing | rank 1: no RTCW player figure |
 | pl.footstep_types | footstep types | footstep sound sets by the model's foot type | game | missing | rank 2: no RTCW player figure |
-| pl.on_fire | on fire | burning players and casts | game | missing | rank 2: no RTCW player figure |
+| pl.on_fire | on fire | burning players and casts | game | done | rtcw/client/gpu_rtcw_things.cpp: two fires over the body |
 | pl.class_skins | MP: class skins | team and class skins on the multi model | game | missing | rank 1: no RTCW player figure |
 | pl.prediction | prediction | movement prediction with the shared player move (pmove_fixed, pmove_msec, cg_nopredict, cg_errordecay) | game | missing | rank 1: no RTCW player figure |
 
