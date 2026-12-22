@@ -273,14 +273,14 @@ LiquidRows rows_of(Family family) {
   // "nordic-clear" takes all the light in a few metres: a pool ten metres deep over a lit bed was
   // black, looked straight down on.
   rows.water_look = rows.opaque_water_look = "pool";
-  rows.slime_grime = {.scum = 0.05,
-                      .grime = 0.35,
+  rows.slime_grime = {.scum = 0,
+                      .grime = 0.6,
                       .debris = 0,
                       .film = 0,
                       .bubbles = 3,
-                      .glow = 1,
-                      .light = {0.01, 0.9, 0.07},
-                      .absorb = {140, 20, 110}};
+                      .glow = 1.6,
+                      .light = {0.0, 0.9, 0.03},
+                      .absorb = {2500, 45, 1500}};
   return rows;
 }
 
