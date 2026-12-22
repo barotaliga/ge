@@ -102,7 +102,7 @@ bool grid_light(const LightGrid& grid, const MaterialLook& look, const float at[
 
 EntityLight entity_light(const LightGrid& grid, const MaterialLook& look, const float at[3],
                          const float axis[3][3], std::span<const MovingLight> lights,
-                         bool least_light) {
+                         float least_light) {
   EntityLight light;
   GridLight here;
   if (!grid_light(grid, look, at, &here)) {
@@ -112,7 +112,7 @@ EntityLight entity_light(const LightGrid& grid, const MaterialLook& look, const 
     unit_into(sky, here.toward);
   }
   const auto white = float(int(255.0f * look.light_scale));
-  const float least = least_light ? look.light_scale * kLeastLight : 0;
+  const float least = look.light_scale * kLeastLight * least_light;
   for (int k = 0; k < 3; ++k) {
     const float lifted = here.ambient[k] + least;
     light.ambient[k] = lifted > white ? white : lifted;
