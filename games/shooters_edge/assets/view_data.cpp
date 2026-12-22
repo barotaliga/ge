@@ -9,6 +9,7 @@
 // ge:keywords shooters-edge asset data viewmodel weapons shoulders arm offset builder se_view
 // ge:skill held-weapons assets render
 // ge:test tests/shooters_edge_view_test.cpp
+#include <span>
 #include <string>
 
 #include "assets/data.hpp"
@@ -45,12 +46,14 @@ std::string make() {
   j.field("forearm_twist_max", l.forearm_twist_max);
   j.end_object();
   j.key("weapons").begin_object();
-  for (const se::WeaponLook& look : se::weapon_looks()) {
-    j.key(look.name).begin_object();
-    j.key("offset").begin_array();
-    for (double v : look.offset_m) j.num(v);
-    j.end_array();
-    j.end_object();
+  for (const std::span<const se::WeaponLook> looks : {se::weapon_looks(), se::spare_looks()}) {
+    for (const se::WeaponLook& look : looks) {
+      j.key(look.name).begin_object();
+      j.key("offset").begin_array();
+      for (double v : look.offset_m) j.num(v);
+      j.end_array();
+      j.end_object();
+    }
   }
   j.end_object();
   j.end_object();

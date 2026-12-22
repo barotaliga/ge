@@ -179,7 +179,7 @@ void run(ge::lab::Lab& lab) {
   // Every weapon held at rest, by day: centred (the default) and to the right.
   for (const bool centre : {true, false}) {
     se::ViewSettings held_as = game_default;
-    held_as.centre = centre;
+    held_as.centre = centre ? 1 : 0;
     std::vector<Picture> panels;
     std::vector<std::string> labels;
     ge::lab::LabTable table{

@@ -161,7 +161,7 @@ void read_weapons(MainRun& r) {
   auto& in_hand = r.late.in_hand;
   r.late.weapons.clear();
   in_hand = {};
-  in_hand.hand.at_eye =
+  in_hand.hand.at_eye = r.late.weapons_at_eye =
       cl::load_held_set(r.adapter, r.early.files, r.late.model_dirs, r.late.weapons);
   if (std::string why;
       !cl::load_held_fire(r.late.held_fire, &why, r.held_names(in_hand.hand.at_eye)))
@@ -445,7 +445,8 @@ bool remix_wear(MainRun& r, const cl::RemixSettings& asked, bool reopened, bool 
   listen.opt.files = remix.from_files() ? &remix.files : &files;
   if (starting || held() != held_before) {  // the gun in his hand stays there during a map
     in_hand = {};
-    in_hand.hand.at_eye = cl::load_worn_held(adapter, remix, files, model_dirs, weapons);
+    in_hand.hand.at_eye = r.late.weapons_at_eye =
+        cl::load_worn_held(adapter, remix, files, model_dirs, weapons);
   }
   picture.all_figures = remix.figure != nullptr ? std::string(remix.figure->folder) : "";
   if (!starting) {
@@ -474,17 +475,18 @@ shooters_edge::client::LoadWindow window_at(MainRun& r, double t) {
   auto& picture = r.early.picture;
   auto& surface = r.late.surface;
   auto& w = r.w;
-  auto& weapons = r.late.weapons;
-  cl::LoadWindow at{device.get(),
-                    static_cast<uint32_t>(w),
-                    static_cast<uint32_t>(h),
-                    cl::world_format(r.late.frame_gen.get(), surface.format()),
-                    &picture,
-                    weapons,
-                    &files,
-                    &adapter,
-                    &game_content,
-                    {}};
+  cl::LoadWindow at{
+      device.get(),
+      static_cast<uint32_t>(w),
+      static_cast<uint32_t>(h),
+      cl::world_format(r.late.frame_gen.get(), surface.format()),
+      &picture,
+      cl::held_for_world(r.late.own_held, picture.weapon_models, adapter,
+                         r.late.remix.wears_items(), r.late.model_dirs, r.late.weapons),
+      &files,
+      &adapter,
+      &game_content,
+      {}};
   at.view = [&, t] {
     cl::ViewState first;
     return cl::frame_view(listen, first, 0, t, 0);
@@ -530,6 +532,19 @@ bool start_attract(MainRun& r) {
   play_ask = true;
   attract_asked = true;
   return true;
+}
+
+HandSet hand_set(MainRun& r) {
+  auto& late = r.late;
+  auto& hand = late.in_hand.hand;
+  const bool own = r.world != nullptr && cl::holds_own(late.own_held, *r.world);
+  const bool at_eye = !own && late.weapons_at_eye;
+  if (hand.at_eye != at_eye) {  // the other set's hand: at rest, as a weapon just picked up
+    late.in_hand = {};
+    hand.at_eye = at_eye;
+  }
+  if (own) return {late.own_held.models, late.own_held.fire};
+  return {late.weapons, late.held_fire};
 }
 
 void forget_seen(MainRun& r) {

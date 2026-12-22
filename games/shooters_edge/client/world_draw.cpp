@@ -666,6 +666,14 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     const wgpu::TextureView* cube = ba::probe_cube(f.room);
     if (f.has_map) ba::set_bsp_probe(d, f.bsp, cube);
     gr::set_beam_probe(d, f.beams, cube);
+    if (f.has_held && f.held_room != (cube != nullptr)) {
+      gr::set_viewmodel_probe(d, f.held, cube);
+      f.held_room = cube != nullptr;
+    }
+    if (f.models.has_morph && f.models.room_in_morph != (cube != nullptr)) {
+      gr::set_morph_probe(d, f.models.morph, cube);
+      f.models.room_in_morph = cube != nullptr;
+    }
     if (f.extras) set_extras_probe(d, *f.extras, cube);
   }
   {
@@ -926,6 +934,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // Its skin filtered as the world's textures are (r_texturemode; vid_ref gl's look and the
     // modern one: between texels), crisp where they are (vid_ref soft).
     draw.smooth = !o.crisp;
+    draw.material = lk != look::Look::classic;
+    if (draw.material && f.weapons[draw.model].skin.has_material() && draw.light.most > 0) {
+      draw.light.knee = std::min(draw.light.knee, kMaterialKnee);
+      draw.light.most = std::min(draw.light.most, kMaterialMost);
+    }
     if (f.extras) {
       // Wading: the part of the gun under the water is seen through its surface, lit as the gun is.
       const float lit = std::clamp(std::max({draw.light.ambient[0], draw.light.ambient[1],
