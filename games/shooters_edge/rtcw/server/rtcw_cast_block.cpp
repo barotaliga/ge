@@ -137,7 +137,8 @@ bool character_blocks(const RtcwBlockNow& now, int32_t e, const RtcwBlockHost::B
 }  // namespace
 
 RtcwPredict rtcw_cast_predict(gc::RtcwPlayerState ps, gc::RtcwCommand cmd, int32_t frames,
-                              int32_t frame_ms, int32_t hit, const RtcwRunHost& host) {
+                              int32_t frame_ms, int32_t hit, const RtcwRunHost& host,
+                              const sh::Vec3f* hit_at) {
   RtcwPredict out;
   gc::RtcwMoveKeep keep;
   const gc::RtcwMoveRules rules = gc::rtcw_move_rules(gc::RtcwRelease::kSingle);
@@ -154,6 +155,10 @@ RtcwPredict rtcw_cast_predict(gc::RtcwPlayerState ps, gc::RtcwCommand cmd, int32
     if (hit < 0) continue;
     for (int i = 0; i < m.touch_count && out.stop == RtcwRunStop::kNone; ++i)
       out.stop = touch_stop(m.touch[i], ps.ground_entity, hit, host);
+    if (hit_at == nullptr) continue;
+    sh::Vec3f dir;
+    rtcw_cast_run_way(origin_of(ps), *hit_at, false, dir);
+    cmd = host.command(host.ctx, dir, kRtcwRunSpeed);
   }
   out.end = origin_of(ps);
   out.ground = ps.ground_entity;

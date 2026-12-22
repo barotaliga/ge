@@ -95,7 +95,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   for (int k = 0; k < kKinds; ++k) {
     d.range[k][0] = uint32_t(sorted.size());
     for (size_t f = 0; f < scene.face_runs.size(); ++f) {
-      const auto [first, count] = scene.face_runs[f];
+      const uint32_t first = scene.face_runs[f][0], count = scene.face_runs[f][1];
       if (count < 3 || scene.vertices[scene.indices[first]].kind != uint32_t(k)) continue;
       d.face_draws[f] = {uint32_t(sorted.size()), count};
       const bool curved = k == kSolid && f < scene.map.surfaces.size() &&
@@ -220,7 +220,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     // look's mip a face; the levels' words start at 0, the finest.
     d.soft_faces.clear();
     for (size_t si = 0; si < scene.face_runs.size(); ++si) {
-      const auto [first, count] = scene.face_runs[si];
+      const uint32_t first = scene.face_runs[si][0], count = scene.face_runs[si][1];
       if (count < 3) continue;
       uint32_t lo = UINT32_MAX, hi = 0;
       for (uint32_t i = first; i < first + count; ++i) {
@@ -355,7 +355,9 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
                            d.mover_rows.size() * sizeof(GpuMover));
   d.lights = r::make_buffer(device, "bsp.lights", sizeof(GpuLight) * kMaxFrameLights,
                             wgpu::BufferUsage::Storage);
-  d.grid = r::make_buffer(device, "bsp.grid", sizeof(uint32_t) * (kGridCells + 1 + kMaxGridRefs),
+  d.figure_words.assign(kFigureCellWords + size_t(kCasterLights) * kWayWords, 0);
+  d.grid = r::make_buffer(device, "bsp.grid",
+                          sizeof(uint32_t) * (kFigureWordsAt + d.figure_words.size()),
                           wgpu::BufferUsage::Storage);
   d.grid_rows.assign(kGridCells + 1 + kMaxGridRefs, 0);
   d.jobs = r::make_buffer(device, "bsp.jobs",

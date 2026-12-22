@@ -58,6 +58,7 @@ struct RtcwCastEar {
   void (*sees)(void* ctx, int32_t viewer, int32_t seen) = nullptr;
   bool (*turn)(void* ctx, int32_t slot, gc::RtcwCastState to) = nullptr;
   RtcwLook (*look)(void* ctx, int32_t slot) = nullptr;
+  void (*wake)(void* ctx, int32_t slot) = nullptr;  // the character asleep in `slot`
   std::span<const RtcwWatchBody> bodies;
 };
 

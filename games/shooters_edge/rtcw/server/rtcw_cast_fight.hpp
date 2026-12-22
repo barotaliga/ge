@@ -41,8 +41,8 @@ struct RtcwFight {
   int32_t cover_at = 0;      // it does not think of cover before
   int32_t crouch_until = 0;  // it fights crouched through
   int32_t chase_began = 0;
-  int32_t pain_at = 0;  // it was last hurt
-  int32_t rolled_at = 0;
+  int32_t pain_at = 0;         // it was last hurt
+  int32_t rolled_at = 0;       // its last roll ends then
   int32_t released_until = 0;  // its trigger is let go until
   int32_t health_last = 0;
   // Whether its weapon could hit its enemy, asked once a frame.
@@ -110,5 +110,8 @@ ge::shooter::Vec3f rtcw_cast_sway(ge::classic::RtcwCastCharacter character, int3
                                   int32_t now);
 // How far off a shot of `weapon` is heard (0: not at all).
 float rtcw_cast_shot_noise(int32_t weapon);
+
+// Whether it is one that can roll, standing still in its armed enemy's aim.
+bool rtcw_cast_in_aim(const RtcwFighter& f);
 
 }  // namespace shooters_edge::server

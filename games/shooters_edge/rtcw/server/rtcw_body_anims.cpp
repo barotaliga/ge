@@ -164,6 +164,14 @@ bool rtcw_anims_clip(RtcwBodyAnims& anims, gc::RtcwPlayerState& ps, std::string_
   return true;
 }
 
+int32_t rtcw_anims_clip_past(const RtcwBodyAnims& anims, const gc::RtcwPlayerState& ps,
+                             std::string_view clip) {
+  const RtcwFigureAnims* f = worn_by(anims, ps.client);
+  const int at = f == nullptr ? -1 : gc::rtcw_clip_index(f->table, clip);
+  const int32_t on = ps.torso_anim & (gc::kRtcwAnimToggle - 1);
+  return at < 0 || on < at ? -1 : on - at;
+}
+
 gc::RtcwBodyAnim rtcw_anims_for_move(RtcwBodyAnims& anims) {
   gc::RtcwBodyAnim hook;
   hook.ctx = &anims;

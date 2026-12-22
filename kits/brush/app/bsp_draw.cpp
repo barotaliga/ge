@@ -423,7 +423,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     // same.
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.figures");
     if (figures) {
-      pass.SetPipeline(pipelines.render(d.p_figures));
+      pass.SetPipeline(pipelines.render(d.figures_dry ? d.p_figures_dry : d.p_figures));
       pass.SetBindGroup(0, frame.ground);
       pass.SetBindGroup(1, d.trace.group);
       pass.SetBindGroup(2, d.figure_group);
@@ -470,7 +470,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     draw_pass("bsp", 0);
   }
   if (with_over) encode_bsp_over(d, pipelines, rec, encoder, targets, frame);
-  if (v2) {
+  if (v2 && d.sky_shown) {
     wgpu::RenderPassDepthStencilAttachment depth{};
     depth.view = targets.depth_view;
     depth.depthLoadOp = wgpu::LoadOp::Load;
@@ -613,7 +613,7 @@ void encode_bsp_veil(const BspDraw& d, const gpu::PipelineSet& pipelines,
                      const render::FrameTargets& targets) {
   const Options& o = d.options;
   const float* k = d.staged.veil;
-  if (o.mode != Mode::v2 || (k[0] == 1 && k[1] == 1 && k[2] == 1)) {
+  if (o.mode != Mode::v2 || !d.sky_shown || (k[0] == 1 && k[1] == 1 && k[2] == 1)) {
     rec.compute(encoder, "bsp.veil").End();
     return;
   }

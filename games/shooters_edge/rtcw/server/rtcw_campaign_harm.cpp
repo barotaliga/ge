@@ -14,6 +14,7 @@
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
 
 namespace shooters_edge::server {
 
@@ -161,6 +162,7 @@ RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hu
   const auto at = static_cast<size_t>(hurt.slot);
   int32_t& health = game.clients[at].stats[gc::kRtcwStatHealth];
   RtcwLife& life = c.lives[at];
+  c.guards[at] = RtcwGuard::kNone;
   RtcwFatal hit;
   hit.character = cast->setup.character;
   hit.now = game.level_time;
@@ -196,6 +198,7 @@ bool rtcw_campaign_down(RtcwGame& game, RtcwCampaign& c, int32_t slot) {
   }
   if (life.rises_at != 0 && life.rises_at < game.level_time) gets_up(game, *cast, life, slot);
   if (life.over && cast->setup.character == C::kZombie) ps.entity_flags |= kCloud;
+  rtcw_campaign_boss_lies(game, c, slot);
   if (life.died_at != 0) lies(game, ps, life);
   return true;
 }

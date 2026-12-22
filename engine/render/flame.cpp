@@ -84,6 +84,18 @@ Flame bonfire_flame(const double base[3], uint32_t seed) {
   return f;
 }
 
+namespace {
+
+// What `flicker_level` reads of a flame's light.
+void set_flicker(const Flame& f, LocalLight& l) {
+  l.flicker = Flicker::flame;
+  l.rate_hz = f.rate_hz;
+  l.depth = f.depth;
+  l.seed = f.seed;
+}
+
+}  // namespace
+
 LocalLight flame_light(const Flame& f) {
   LocalLight l;
   double lean[2];
@@ -101,14 +113,16 @@ LocalLight flame_light(const Flame& f) {
   // The fire lights the wall behind it from its whole flame, not a point: its light softened over
   // the flame's height.
   l.radius_m = std::max(f.height_m, 0.005f);
-  l.flicker = Flicker::flame;
-  l.rate_hz = f.rate_hz;
-  l.depth = f.depth;
-  l.seed = f.seed;
+  set_flicker(f, l);
   return l;
 }
 
-float flame_level(const Flame& f, double t_s) { return flicker_level(flame_light(f), t_s); }
+// The waver alone: the light's colour is not needed for it, and is dear to work out.
+float flame_level(const Flame& f, double t_s) {
+  LocalLight l;
+  set_flicker(f, l);
+  return flicker_level(l, t_s);
+}
 
 float flame_puff_hz(float width_m) {
   return std::clamp(1.5f / std::sqrt(std::max(width_m, 1e-4f)), 1.0f, 12.0f);

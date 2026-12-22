@@ -12,10 +12,13 @@
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_powers.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_roll.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_idle.hpp"
@@ -633,8 +636,9 @@ void rtcw_campaign_go_idle(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCa
 
 void rtcw_campaign_think_begins(const RtcwThinker& t) {
   rtcw_cast_think_begins(t.think());
-  t.ps().entity_flags &= ~kRtcwFlagHeadLook;
+  t.ps().entity_flags &= ~(kRtcwFlagHeadLook | kRtcwFlagTurnsWhole);
   if (t.mood().enemy >= 0) t.ps().entity_flags &= ~kRtcwFlagStandIdleTwo;
+  rtcw_campaign_powers_begin(t);
   rtcw_campaign_fight_begins(t);
 }
 
@@ -678,6 +682,10 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
       return rtcw_campaign_flush(t);
     case RtcwCastFunc::kKick:
       return rtcw_campaign_kick(t);
+    case RtcwCastFunc::kRoll:
+      return rtcw_campaign_roll(t);
+    case RtcwCastFunc::kOwnMove:
+      return rtcw_campaign_own_move(t);
   }
   if (t.think().func == func &&
       rtcw_cast_head_looks(t.mood().enemy >= 0, t.attribute(gc::RtcwCastAttribute::kTactical),
