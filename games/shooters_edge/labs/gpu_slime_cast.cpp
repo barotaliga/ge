@@ -53,7 +53,7 @@ void let_fall(SlimeFall& f, double rt, float level) {
 }
 
 // The runner `rt` seconds in: from `a` to `b` and back, a run's pace.
-void run_through(SlimeCast& c, const float a[3], const float b[3], double rt, float floor) {
+void run_through(SlimeCast& c, const float a[2], const float b[2], double rt, float floor) {
   constexpr double kPace = 220;  // units/s
   const double dx = b[0] - a[0], dy = b[1] - a[1], way = ge::core::hypot(dx, dy);
   const double gone = std::max(0.0, rt) * kPace / way;
@@ -99,6 +99,7 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
   // A place on the cast's row: the walk's own, drawn in round its middle when it is long.
   const float drawn = std::min(1.0f, float(220 / ge::core::hypot(b[0] - a[0], b[1] - a[1])));
   const auto row = [&](float f, int k) { return along(0.5f + (f - 0.5f) * drawn, k); };
+  const float lap_a[2] = {row(0, 0), row(0, 1)}, lap_b[2] = {row(1, 0), row(1, 1)};
   const float mid[3] = {along(0.5f, 0), along(0.5f, 1), a[2]};
   Eye eye;
   if (!find_eye(m, mid, a, b, 96, 360, 72, eye)) {
@@ -190,7 +191,7 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
         let_fall(*f, with && !stage.runner ? rt : -1, a[2]);
       for (SlimeShot* s : {&cast.rail, &cast.rocket})
         s->there = with && !stage.runner && rt >= s->at_s;
-      if (stage.runner) run_through(cast, a, b, with ? rt : -1, a[2] - stage.wade);
+      if (stage.runner) run_through(cast, lap_a, lap_b, with ? rt : -1, a[2] - stage.wade);
       stage.place(cast, t, fx);
       if (!stage.own_shots && cast.rail.there && rt < kRailS + 1) {
         cl::HeldBeam rail;
