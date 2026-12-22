@@ -176,7 +176,7 @@ def main():
 
     while time.time() - start < a.minutes * 60 and step < a.steps:
         for g in opt.param_groups:
-            g["lr"] = a.rate * min(1, (step + 1) / 200) * (0.02 + 0.98 * 0.5 * (1 + np.cos(np.pi * step / a.steps)))
+            g["lr"] = float(a.rate * min(1, (step + 1) / 200) * (0.02 + 0.98 * 0.5 * (1 + np.cos(np.pi * step / a.steps))))
         small, fine, kind, hint = (torch.from_numpy(x).to(a.device) for x in pool.batch(rng, a.batch))
         out, kinds = net(small.contiguous(memory_format=torch.channels_last), hint)
         loss, parts = loss_of(out, kinds, fine.float(), kind)
