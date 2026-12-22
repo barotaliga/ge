@@ -10,12 +10,16 @@
 // in flight, the frame before waited for once this one is submitted, so the CPU's part overlaps
 // the GPU's; the three pictures' frames (each waits for its read back) are not timed.
 //
+// THE EFFECTS' CLOCK (`--clock`): the demo's own by default, so a frame holds the blasts, smoke and
+// marks the game would show in it, however fast the run goes. On the wall's (`--clock=wall`) a run
+// at ten times the game's pace keeps ten times the blasts on screen.
+//
 // THE CPU (`cpu by zone`): every timed frame's timing zones (prof/zones.hpp: the demo's step, the
 // HUD, the world's prepares, its encode and submit, the wait for the frame before), each zone's
 // median a frame, as a note and as `cpu.<zone>` metrics. THE SLOW FRAMES: every frame over twice
 // the median counted (`frame.slow-share`), and the dearest in a table with the GPU's span beside
 // each and the zones that ran past their own medians, so a hitch says whether the CPU or the GPU
-// held it, and where.
+// held it, and where; then the GPU's longest spans, each with the passes that made it so.
 //
 // What it shows: three frames of the run (its start, the middle, the end), the frame time and the
 // GPU span of every timed frame as lines with the median and the 99th percentile as rules, and
@@ -163,6 +167,8 @@ struct Played {
   // order of the bench's frame times, so a slow frame can be told apart from the rest.
   std::vector<std::vector<std::pair<uint32_t, double>>> frame_zones;
   std::vector<double> frame_span;
+  // Each of those frames' passes, by their place in the run's pass_ms (the GPU's dear frames).
+  std::vector<std::vector<std::pair<size_t, double>>> frame_passes;
 };
 
 struct Rig {
@@ -173,7 +179,8 @@ struct Rig {
   ge::gpu::Target* out = nullptr;
   uint32_t w = 0, h = 0;
   int64_t total = 0;
-  int stride = 1;  // draw every stride-th of the demo's frames (--stride, the price's runs)
+  bool demo_clock = true;  // the effects live on the demo's own time (--clock)
+  int stride = 1;          // draw every stride-th of the demo's frames (--stride, the price's runs)
   // The demo's game (the one whose folder --game names): its recordings, maps and models.
   const cl::GameAdapter* game = &cl::home_adapter();
 };
@@ -218,6 +225,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
   const uint32_t w = rig.w, h = rig.h;
   ge::gpu::Device* device = rig.device;
   const uint64_t first_ns = now_ns();
+  double demo_s = 0, last_s = -1;  // the demo's time played, on over its levels
   // At most one frame in flight, as the window keeps it (client/main.cpp): the frame before this
   // one is waited for after this one is submitted, so the CPU's part overlaps the GPU's.
   wgpu::Future in_flight{};
@@ -288,7 +296,15 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
     }
     for (const cl::DemoEffect& e : bench.demo.state.effects)
       (e.kind == cl::DemoEffectKind::explosion ? p.explosions : p.effects)++;
-    const double t = static_cast<double>(now_ns() - first_ns) * 1e-9;
+    // The time the effects live by: the demo's own, so a blast is over in as many of the demo's
+    // frames as in the game; or the wall clock's, on which a fast run piles up the blasts of
+    // seconds of play.
+    double t = static_cast<double>(now_ns() - first_ns) * 1e-9, dt = 1.0 / 72;
+    if (rig.demo_clock) {
+      dt = last_s < 0 ? 0 : std::clamp(bench.time - last_s, 0.0, 0.25);
+      last_s = bench.time;
+      t = demo_s += dt;
+    }
     if (device && world) {
       ge::render::FrameView view =
           cl::demo_view(bench.demo.state, ge::camera::FirstPersonRow{}.fov_y, t);
@@ -306,7 +322,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
         GE_ZONE("placed");  // the players, entities and effects, as the window
         fx_state.models = &cl::world_models(*world);
         const size_t had = demo_fx.explosions.size();
-        cl::demo_fx_step(bench.demo.state, demo_fx, map.get(), view, fx_state, t, 1.0 / 72, fx);
+        cl::demo_fx_step(bench.demo.state, demo_fx, map.get(), view, fx_state, t, dt, fx);
         // The first explosion in front of the eye: its picture a few frames into its burst.
         for (size_t k = had; blast_at < 0 && k < demo_fx.explosions.size(); k++)
           if (in_front(bench.demo.state, demo_fx.explosions[k])) blast_at = p.frames + kBlastLag;
@@ -322,11 +338,21 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
         if (shot < 3 && p.frames == picks[shot]) bench.skip = std::max(bench.skip, 1);
         if (bench.skip == 0) {
           const size_t had_spans = bench.passes.span_ms.size();
+          std::vector<size_t> had_ms;
+          had_ms.reserve(bench.passes.pass_ms.size());
+          for (const auto& [pass, ms] : bench.passes.pass_ms) had_ms.push_back(ms.size());
           cl::record_span(*world, bench.passes);
-          if (p.zones)
+          if (p.zones) {
             p.frame_span.push_back(bench.passes.span_ms.size() > had_spans
                                        ? bench.passes.span_ms.back()
                                        : std::nan(""));
+            p.frame_passes.emplace_back();
+            for (size_t i = 0; i < bench.passes.pass_ms.size(); i++) {
+              const std::vector<double>& ms = bench.passes.pass_ms[i].second;
+              if (ms.size() > (i < had_ms.size() ? had_ms[i] : 0))
+                p.frame_passes.back().emplace_back(i, ms.back());
+            }
+          }
         }
         if (shots && p.frames == blast_at) {
           settle();
@@ -413,7 +439,10 @@ void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame
   if (p.frame_zones.size() != frame_s.size() || frame_s.empty()) return;
   std::vector<std::pair<uint32_t, double>> zone_p50;
   zone_p50.reserve(p.zone_ms.size());
-  for (const auto& [zone, ms] : p.zone_ms) zone_p50.emplace_back(zone, cl::median_of(ms));
+  // Over the whole run: work done on fewer than half the frames (a skin read once) usually costs
+  // nothing.
+  for (const auto& [zone, ms] : p.zone_ms)
+    zone_p50.emplace_back(zone, ms.size() * 2 < frame_s.size() ? 0 : cl::median_of(ms));
   std::vector<size_t> slow;
   for (size_t i = 0; i < frame_s.size(); i++)
     if (frame_s[i] * 1e3 > 2 * p50_ms) slow.push_back(i);
@@ -453,6 +482,40 @@ void slow_frames(gl::Lab& lab, const Played& p, const std::vector<double>& frame
   }
   lab.note("slow frames: " + std::to_string(slow.size()) + " of " + std::to_string(frame_s.size()) +
            " over twice the median (" + fixed(2 * p50_ms, 1) + " ms)");
+  lab.table(t, gl::Det::measured);
+}
+
+// THE GPU'S DEAR FRAMES: the longest spans of the run, each with the passes that ran furthest past
+// their own medians, so a hitch the GPU made names its pass. A frame here is the one the span was
+// read in, one after the frame that was drawn.
+void dear_spans(gl::Lab& lab, const Played& p) {
+  std::vector<size_t> order;
+  for (size_t i = 0; i < p.frame_span.size(); i++)
+    if (!std::isnan(p.frame_span[i])) order.push_back(i);
+  if (order.empty() || p.frame_passes.size() != p.frame_span.size()) return;
+  std::sort(order.begin(), order.end(),
+            [&](size_t a, size_t b) { return p.frame_span[a] > p.frame_span[b]; });
+  std::vector<double> usual;
+  usual.reserve(p.bench.passes.pass_ms.size());
+  for (const auto& [pass, ms] : p.bench.passes.pass_ms)
+    usual.push_back(ms.size() * 2 < p.frame_span.size() ? 0 : cl::median_of(ms));
+  gl::LabTable t{"the GPU's dearest frames",
+                 {"frame", "GPU span (ms)", "passes past their median (ms over)"},
+                 {}};
+  for (size_t k = 0; k < order.size() && k < 16; k++) {
+    std::vector<std::pair<double, size_t>> over;
+    for (const auto& [pass, ms] : p.frame_passes[order[k]])
+      if (ms - usual[pass] > 0.1) over.emplace_back(ms - usual[pass], pass);
+    std::sort(over.rbegin(), over.rend());
+    std::string passes;
+    for (size_t j = 0; j < over.size() && j < 5; j++)
+      passes.append(j ? ", " : "")
+          .append(p.bench.passes.pass_ms[over[j].second].first)
+          .append(" +")
+          .append(fixed(over[j].first, 1));
+    t.rows.push_back({std::to_string(order[k]), fixed(p.frame_span[order[k]], 1),
+                      passes.empty() ? "-" : passes});
+  }
   lab.table(t, gl::Det::measured);
 }
 
@@ -587,6 +650,7 @@ void run(gl::Lab& lab) {
   }
   Rig rig{lab, files, name, device ? device.get() : nullptr, &out, w, h, total};
   rig.game = game;
+  rig.demo_clock = lab.arg("clock") != "wall";
   Played base;
   base.zones = true;
   rig.stride = std::max(1, static_cast<int>(lab.arg_num("stride")));
@@ -641,6 +705,7 @@ void run(gl::Lab& lab) {
     lab.note(line);
   }
   slow_frames(lab, base, bench.frame_s, s.p50_ms);
+  dear_spans(lab, base);
   lab.metric("demo.frames", static_cast<double>(base.frames), "count");
   lab.metric("demo.levels", levels, "count");
   lab.metric("demo.explosions", static_cast<double>(base.explosions), "count");
@@ -839,6 +904,9 @@ const gl::LabSpec kSpec{
      {"stride", "1",
       "draw and time every Nth of the demo's frames (the rest stepped; the pictures always drawn); "
       "past 1 the fps reads too high"},
+     {"clock", "demo",
+      "the time the effects live by: demo (as many on screen as in the game) or wall (a fast run "
+      "piles them up)"},
      {"particles", "",
       "sample: a mod's own blast and rocket trail as effect text over the game's (classic look)"},
      {"price", "0",
