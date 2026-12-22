@@ -28,6 +28,13 @@ constexpr Smoke kHotSwirl{.every_ms = 35, .roll = 595};
 constexpr Smoke kTubeSmoke{.every_ms = 59};
 constexpr Smoke kCigarette{
     .every_ms = 35, .half = 1, .rise = 6, .lift = 4, .roll = 85, .strength = 0.15f};
+constexpr Smoke kSteam{.every_ms = 82,
+                       .for_ms = 2000,
+                       .half = 6,
+                       .rise = 4,
+                       .lift = 10,
+                       .roll = 136,
+                       .strength = 0.2f};
 
 constexpr int32_t kFiredFor = 100, kHotFor = 3000, kTubeFor = 1000;
 
@@ -97,6 +104,7 @@ void step_rtcw_wisps(RtcwWisps& wisps, std::span<const RtcwWispBody> bodies, Rtc
       if (left_of(body.shot_ms, now_ms, kFiredFor) > 0) f.rise(body.muzzle, kJustFired, 1);
     }
     if (body.cigarette) f.rise(*body.cigarette, kCigarette, 1);
+    if (body.steam) f.rise(*body.steam, kSteam, 1);
     if (body.mouth) breathe(f, body, *body.mouth, wisps);
   }
 }

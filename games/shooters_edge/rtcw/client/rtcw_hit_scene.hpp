@@ -82,6 +82,7 @@ void bleed(Scene& s, const RtcwSceneHit& hit);
 // A body blown to its pieces.
 void blow_apart(Scene& s, const RtcwSceneHit& hit);
 // The pieces moved on to now.
+void lose_hat(Scene& s, const RtcwSceneHit& hit);
 void step_pieces(Scene& s);
 
 }  // namespace shooters_edge::client::hit_scene

@@ -333,7 +333,7 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
   static_assert(size_t(RtcwAcc::kBeltLeft) == 0 && size_t(RtcwAcc::kMouth3) == 8);
   for (size_t i = 0; i < f.acc.size(); ++i) {
     const RtcwHung& hung = f.acc[i];
-    if (hung.model.levels.empty()) continue;
+    if (hung.model.levels.empty() || (pose.bare && i == size_t(RtcwAcc::kHat))) continue;
     const Hang& h = kHang[i];
     Place at;
     if (h.parent == 2) {

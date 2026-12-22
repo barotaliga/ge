@@ -188,6 +188,18 @@ void part_company(Scene& s, const RtcwHitBody& body, Make make, const V3& blow) 
   }
 }
 
+// The hat off a head, on with the blow, turning over once before it lands.
+void throw_hat(Scene& s, const RtcwHitBody& body, const V3& blow) {
+  constexpr float kAlong = 75, kUp = 200;
+  const V3 rate{blow[0] * (0.75f + s.up_to(1)) * kAlong, blow[1] * (0.75f + s.up_to(1)) * kAlong,
+                kUp + blow[2] * (0.5f + s.up_to(1)) * kAlong};
+  Piece& p = launch(s, body, Make::kFlesh, of(body.mouth), rate);
+  p.piece = kRtcwHatPiece;
+  p.wet = false;
+  p.keeps = 0.2f;
+  p.turning[0] = 0, p.turning[1] = s.up_to(500) - 200, p.turning[2] = 400;
+}
+
 // The way a stain is pressed: against the way it came, but never too slantwise to the face.
 V3 pressed(const V3& came, const V3& face) {
   V3 way = along({}, came, -1);
@@ -332,7 +344,13 @@ void blow_apart(Scene& s, const RtcwSceneHit& hit) {
   RtcwHitBody body;
   if (!s.world.body || !s.world.body(hit.body, &body)) return;
   part_company(s, body, make_of(body.character), of(hit.way));
+  if (body.hat && !body.bare) throw_hat(s, body, {0, 0, 1});
   stains_about(s, of(hit.at));
+}
+
+void lose_hat(Scene& s, const RtcwSceneHit& hit) {
+  RtcwHitBody body;
+  if (s.world.body && s.world.body(hit.body, &body) && body.hat) throw_hat(s, body, of(hit.way));
 }
 
 void step_pieces(Scene& s) {
