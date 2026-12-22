@@ -231,8 +231,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
       }
     }
     palette = grey;
-    ge::core::output::status("shooters_edge: no palette in " + std::string(content.palette) +
-                             " in the game's files; drawing with a made one");
+    if (!content.palette.empty())  // a game with none of its own lacks nothing
+      ge::core::output::status("shooters_edge: no palette in " + std::string(content.palette) +
+                               " in the game's files; drawing with a made one");
   }
   const std::vector<uint8_t> palette_copy(palette.begin(), palette.end());
   // Another game's map (classic remix): its textures and sky in its own game's palette, the

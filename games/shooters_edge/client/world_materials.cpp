@@ -31,6 +31,7 @@
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/world_films.hpp"
 #include "shooters_edge/client/world_models.hpp"
@@ -185,8 +186,11 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   r->classic = classic;
   r->look = look;
   if (!classic) r->look.picture_gamma = 1;  // the modern frame's light is graded whole
-  // The modern look's pictures are made without the light its played stages add.
-  r->pictures = cc::map_textures(files, name, file, r->store, !classic);
+  // The modern look's pictures are made without the light its played stages add, from the scripts
+  // as the map's own game reads them.
+  br::MaterialOptions reads;
+  if (game != nullptr) parts::material_reading(*game, files, name, reads);
+  r->pictures = cc::map_textures(files, name, file, r->store, !classic, reads);
   br::MaterialOptions options;
   options.merge_add = !classic;  // the classic renderer multiplies two layers, never adds them
   options.vertex_light = look.vertex_light;
@@ -203,10 +207,7 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
     };
   else
     options.pace_of = [flame_of](const br::Material& m) { return modern_pace(m, flame_of(m)); };
-  if (game != nullptr && game->game != nullptr) {
-    options.rules = cc::material_rules_of_map(profiles::content_of(*game->game), name);
-    if (game->material_options != nullptr) game->material_options(*game, files, name, options);
-  }
+  if (game != nullptr) parts::material_reading(*game, files, name, options);
   r->set = cc::open_materials(files, options, name);
   return r;
 }
@@ -222,10 +223,7 @@ MaterialsReadPtr read_things_materials(const SearchPath& files, std::string_view
   options.vertex_light = look.vertex_light;
   options.detail_stages = look.detail_stages;
   options.pace_of = [flame_pace](const br::Material& m) { return modern_pace(m, flame_pace); };
-  if (game.game != nullptr) {
-    options.rules = cc::material_rules_of_map(profiles::content_of(*game.game), name);
-    if (game.material_options != nullptr) game.material_options(game, files, name, options);
-  }
+  parts::material_reading(game, files, name, options);
   r->set = cc::open_materials(files, options, name);
   return r;
 }

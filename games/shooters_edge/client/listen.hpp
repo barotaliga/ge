@@ -230,6 +230,8 @@ struct CampaignDoor {
   bool (*logins)(void* door, const ge::server::ServerConfig& c, std::string& error) = nullptr;
   int (*joined)(const void* door) = nullptr;  // clients that joined over the network, playing
   void (*close)(void* door) = nullptr;
+  // An administrator's line (`status`, `users`, `kick`) answered in `out`; false when it is none.
+  bool (*admin)(void* door, const std::string& line, std::string& out) = nullptr;
 };
 
 // The rules a listen server starts from until a line sets others: a match.
@@ -394,7 +396,8 @@ struct Listen {
   std::unique_ptr<ListenHost> host;
   std::unique_ptr<ge::server::ServerAccounts> accounts;  // a match's logins' (`opt.login`)
   std::unique_ptr<CampaignHost> campaign_host;           // a campaign's host (null in a match)
-  std::unique_ptr<LoadedMap> next;  // a map read ahead for the campaign's loader
+  std::unique_ptr<LoadedMap> next;         // a map read ahead for the campaign's loader
+  const SearchPath* next_files = nullptr;  // the files `campaign_read_ahead` read it from
   bool map_changed = false;  // the campaign moved to another map in the last frames (the window
                              // draws the new one and clears it)
   size_t maps_started = 0;   // of the campaign's history: the maps the listen has entered
@@ -618,6 +621,9 @@ bool listen_rules_word(Listen& l, const std::string& line);
 // 0's own command; false for any other line or game. On any Quake server (deathmatch too), `tell`
 // and `ping` go to it as slot 0's.
 bool listen_campaign_word(Listen& l, const std::string& line);
+// `pause` in a game whose rules read the player's own words (Quake II's, Quake III's): the game
+// stops, or goes on. With someone else in it, `said` is why not. False for any other line or game.
+bool listen_pause_word(Listen& l, const std::string& line, std::string& said);
 // A console line the window does not know, to the hosted game: the level's commands and the
 // campaign's first (listen_campaign_word), then the rules' own words (listen_rules_word). In that
 // order, since Quake II's rules say any word they do not know as chat, `changelevel` included.
@@ -638,6 +644,9 @@ const ge::console::Cvars* listen_settings(Listen& l, std::string_view game);
 // when no value is given; false when the line names none.
 bool listen_setting_word(ge::console::Console& con, Listen& l, std::string_view game,
                          const std::string& line);
+// The window's options once its game is open, with the settings asked for before them kept: the
+// command line's `+set deathmatch 1` is read as the configs are, long before.
+void take_options(Listen& l, ListenOptions opt);
 // `ListenOptions::asked` as the end of a `hostdedicated` line (` timelimit "5"`), and emptied: the
 // server told them keeps them.
 std::string take_asked(ListenOptions& opt);

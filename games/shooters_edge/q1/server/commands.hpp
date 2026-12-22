@@ -75,5 +75,7 @@ bool server_command(QcServer& s, const std::string& line);
 bool request_pause(QcServer& s, int slot, bool pause);
 // A player entering a paused multiplayer game: the pause sent and "Server is paused." told.
 void tell_paused(QcServer& s, int slot);
+// A line printed to the clients in the mask `to` (`all_clients`), at `level` (3 chat).
+void print_to(QcServer& s, uint32_t to, int level, const std::string& text);
 
 }  // namespace shooters_edge::server

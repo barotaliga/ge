@@ -200,14 +200,14 @@ void draw_solo_scorebar(ui::DrawList& dl, const ClassicArt& art, int width, int 
 }
 
 void draw_plaque(ui::DrawList& dl, const ClassicArt& art, int width, int height,
-                 std::string_view name) {
+                 std::string_view name, bool below_middle) {
   const ui::Image* pic = art.find(name);
   if (pic == nullptr) return;
   const ClassicLayout l = classic_screen(width, height, 200, art.scores_scale, 1);
   const ClassicPen pen{dl, art, l};
   const float h = static_cast<float>(pic->height) / art.density;
   pen.picture(pic, std::floor((kScreenW - art.width_of(*pic)) / 2),
-              std::floor((kScreenH - kStatusBarH - h) / 2));
+              below_middle ? kScreenH / 2 + 8 : std::floor((kScreenH - kStatusBarH - h) / 2));
 }
 
 void draw_level_text(ui::DrawList& dl, const ClassicArt& art, int width, int height,

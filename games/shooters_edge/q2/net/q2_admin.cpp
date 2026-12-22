@@ -334,7 +334,7 @@ bool q2_admin(Q2NetServer& s, const std::string& line, std::string& out) {
     }
     const std::string text = gs::line_rest(line, 1);
     for (int i = 0; i < q2_net_slots(s); i++) {
-      if (!q2_held(s.clients[i])) continue;
+      if (!q2_held(s.clients[i]) && i != s.local_seat) continue;
       if (cmd == "stuffall")
         q2_net_stuff(s, i, text);
       else

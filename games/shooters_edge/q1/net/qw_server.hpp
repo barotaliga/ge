@@ -172,7 +172,9 @@ struct ServerConfig {
   // Every file name in the server's game folder (lower case), for `listskins`; unset: none.
   std::function<std::vector<std::string>()> list_files;
   std::string hostname = "Shooter's Edge";
-  std::string gamedir = "edge";  // the game directory serverdata names
+  // The game folder serverdata names: a mod's own, or the one every QuakeWorld server without a mod
+  // names (any other makes a client leave its own folder and look for that one).
+  std::string gamedir = "qw";
   std::string password, spectator_password;
   std::string rcon_password;  // the remote console's (qw_admin.hpp; empty: none offered)
   std::string ban_file;
@@ -582,6 +584,9 @@ void qw_shutdown(QwServer& s, const std::string& text);
 // One key of the server info set (empty: removed) and told to every client in the game; nothing
 // when it already holds the value.
 void qw_set_serverinfo(QwServer& s, const std::string& key, const std::string& value);
+// Settings moved while it runs (qw_endpoint_cfg.hpp's `server_settings` onto a copy of `cfg`): in
+// force from now, the ones the server info names told to everyone in the game.
+void qw_take_settings(QwServer& s, const ServerConfig& next);
 // What changed during the map told to everyone in the game (each frame, nothing when nothing did):
 // the move's settings, those the server data carried as keys too (`kMoveVars`), and the rules' own
 // server info keys (classic remix's `cr_`), so a client predicts and shows the match as it is now.

@@ -6,8 +6,10 @@
 // ge:test tests/shooters_edge_coop_server_test.cpp
 #include "shooters_edge/q1/net/qw_coop_game.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "shooter/server.hpp"
@@ -31,18 +33,24 @@ std::string rule(const gs::ServerConfig& c, const char* name, const char* fallba
   return it == c.rules.end() || it->second.empty() ? std::string(fallback) : it->second;
 }
 
-// The campaign's map loader: from the folder, else the supply.
+// The map `name` read into `g.next`: from the folder, else the supply.
+bool read_ahead(void* ctx, const std::string& name, std::string& error) {
+  CoopGame& g = *static_cast<CoopGame*>(ctx);
+  if (g.supply != nullptr) {
+    g.next = g.supply(name);
+    if (!g.next) error = "There is no map called " + name + ".";
+  } else {
+    g.next = cl::load_named_map(g.files, name, error);
+  }
+  if (!g.next) g.said.push_back(error);
+  return g.next != nullptr;
+}
+
+// The campaign's map loader.
 bool load_map(void* ctx, const std::string& name, sv::MapSpec& out, std::string& error) {
   CoopGame& g = *static_cast<CoopGame*>(ctx);
-  std::unique_ptr<cl::LoadedMap> m;
-  if (g.supply != nullptr) {
-    m = g.supply(name);
-    if (!m) error = "There is no map called " + name + ".";
-  } else {
-    m = cl::load_named_map(g.files, name, error);
-  }
-  if (!m) return false;
-  g.map = std::move(m);
+  if ((!g.next || g.next->name != name) && !read_ahead(ctx, name, error)) return false;
+  g.map = std::move(g.next);
   out = g.map->spec;
   return true;
 }
@@ -68,7 +76,7 @@ bool coop_asked(const gs::ServerConfig& c) {
 std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& error,
                                     const ge::progs::Progs* program, CoopMapSupply supply) {
   auto g = std::make_unique<CoopGame>();
-  g->hostname = c.hostname;
+  g->settings = c;
   g->seed = c.seed;
   g->supply = supply;
   g->program = program;
@@ -93,6 +101,7 @@ std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& erro
   co.server.loop.max_edicts = 1024;
   co.server.loop.maxclients = cl::kPartyMost + 1;  // eight players: what a browser reads
   co.load = load_map;
+  co.read_ahead = read_ahead;
   co.load_ctx = g.get();
   co.server.model_bounds = &cl::search_path_model_bounds;
   co.server.model_ctx = &g->files;
@@ -116,9 +125,15 @@ std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& erro
 
 bool coop_serve(CoopGame& g, ge::net::Transport& port, std::string& error) {
   const cl::CampaignDoor& d = qw_coop();
-  g.door =
-      d.open(&g.campaign, port, g.hostname, g.seed, cl::kPartyMost + 1, nullptr, nullptr, error);
-  return g.door != nullptr;
+  g.door = d.open(&g.campaign, port, g.settings.hostname, g.seed, cl::kPartyMost + 1, nullptr,
+                  nullptr, error);
+  return g.door != nullptr && qw_coop_settings(g.door, g.settings, error);
+}
+
+bool coop_configured(CoopGame& g, const ge::server::ServerConfig& c, std::string& error) {
+  if (g.door != nullptr && !qw_coop_settings(g.door, c, error)) return false;
+  g.settings = c;
+  return true;
 }
 
 void coop_frame(CoopGame& g) {
@@ -150,6 +165,35 @@ int coop_seated(const CoopGame& g) { return g.door != nullptr ? qw_coop().joined
 
 uint64_t coop_hash(const CoopGame& g) {
   return g.campaign.server ? sh::server_hash(g.campaign.server->sv) : 0;
+}
+
+bool coop_console(CoopGame& g, const std::string& line) {
+  std::string answer;
+  if (g.door != nullptr && qw_coop().admin(g.door, line, answer)) {
+    for (size_t at = 0; at < answer.size();) {
+      const size_t end = std::min(answer.find('\n', at), answer.size());
+      g.said.push_back(answer.substr(at, end - at));
+      at = end + 1;
+    }
+    return true;
+  }
+  if (!g.campaign.server) return false;
+  const size_t before = g.campaign.server->console.size();
+  if (g.campaign.server.console(line)) return true;
+  g.campaign.server->console.resize(before);  // its own "Unknown command": the caller says so
+  return false;
+}
+
+void coop_console_lines(CoopGame& g, std::vector<std::string>& out) {
+  for (std::string& line : g.said) out.push_back(std::move(line));
+  g.said.clear();
+  if (!g.campaign.server) return;
+  const std::vector<std::string>& lines = g.campaign.server->console;
+  if (g.told_map != g.campaign.history.size() || g.told > lines.size()) {
+    g.told_map = g.campaign.history.size();
+    g.told = 0;
+  }
+  for (; g.told < lines.size(); g.told++) out.push_back(lines[g.told]);
 }
 
 std::string coop_status(const CoopGame& g) {

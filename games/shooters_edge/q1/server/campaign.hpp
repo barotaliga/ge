@@ -51,6 +51,9 @@ struct CampaignOptions {
   QcServerOptions server;  // the loop's settings (the clock and the step are the campaign's)
   MapLoader load = nullptr;
   void* load_ctx = nullptr;
+  // Reads a map asked for while a level plays, kept for `load` to hand over (`load_ctx` too).
+  // False with `error` refuses it: the level goes on. Null: a map that does not load ends the game.
+  bool (*read_ahead)(void* ctx, const std::string& name, std::string& error) = nullptr;
   bool registered = false;            // the content is the full game (the packs carry gfx/pop.lmp)
   std::vector<std::string> settings;  // console lines run before the first map (skill 2, coop 1)
   // Console lines run on every map's server after the settings it carried: the window's own that
@@ -107,6 +110,9 @@ void campaign_join(Campaign& c, int slot, const std::string& name);
 // The history gains "load <map>". False with `error` when the map does not load.
 bool campaign_reopen(Campaign& c, const pg::Progs& progs, const CampaignOptions& opt,
                      const std::string& map, std::string& error);
+// Whether the map the running level asked for (`pending_map`) can be played: read ahead, or refused
+// to everyone with the level going on.
+bool campaign_next_read(Campaign& c);
 // One frame of the single-player host; then the change a console line or the program asked for.
 // False with `error` when the next map does not load (the campaign has no server then).
 bool campaign_frame(Campaign& c, const sh::Packet* packets, int count, std::string& error);

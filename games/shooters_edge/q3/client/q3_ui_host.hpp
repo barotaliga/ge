@@ -32,7 +32,6 @@
 #include <vector>
 
 #include "shooters_edge/q3/client/q3_screen_module.hpp"
-#include "shooters_edge/q3/net/q3_server_message.hpp"
 #include "shooters_edge/q3/server/q3_module_core.hpp"
 
 namespace shooters_edge::client {
@@ -49,8 +48,8 @@ struct Q3UiHost {
   // A key's binding (by the game's key number), and a new one written; none when not set.
   std::function<std::string(int32_t key)> binding;
   std::function<void(int32_t key, std::string_view command)> bind;
-  // The match being played, while there is one: its texts are what the menus read of it.
-  const net::Q3GameState* game = nullptr;
+  // The match being played, while there is one: the texts its server tells every client.
+  const std::vector<std::string>* told = nullptr;
   int32_t client = 0;
   std::string server;  // its address, as the player gave it
 };
@@ -74,6 +73,8 @@ bool q3_ui_load(Q3Ui& ui, std::span<const uint8_t> file, Q3UiHost host, std::str
 // The module's start at wall-clock `real_ms`; false (and `ui.fault`) when it stopped.
 bool q3_ui_start(Q3Ui& ui, int32_t real_ms, Q3CgameFrame& out);
 bool q3_ui_open(Q3Ui& ui, Q3UiMenu menu, Q3CgameFrame& out);
+// The match being played from here on (Q3UiHost's `told` and `client`), null with none.
+void q3_ui_match(Q3Ui& ui, const std::vector<std::string>* told, int32_t client);
 // A key (the game's number) going down or up; a character typed; the mouse moved.
 bool q3_ui_key(Q3Ui& ui, int32_t key, bool down, Q3CgameFrame& out);
 bool q3_ui_char(Q3Ui& ui, int32_t character, Q3CgameFrame& out);

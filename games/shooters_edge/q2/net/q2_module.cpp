@@ -20,12 +20,14 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "net/local_pipe.hpp"
 #include "net/transport.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/client_stage.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q2/client/q2_record.hpp"
 #include "shooters_edge/q2/net/q2_browse.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
@@ -126,6 +128,8 @@ bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& err
     rc.face.password = o.password;
     rc.server_password = o.server_password;
     rc.delay_s = o.delay_s;
+    rc.first_qport = start_qport(gn::local_process_id(),
+                                 std::chrono::system_clock::now().time_since_epoch().count());
     q2_tv_relay_open(n->relay, n->watcher, n->face, o.server, rc, 0);
     char behind[32];
     std::snprintf(behind, sizeof(behind), "%.0f", o.delay_s);

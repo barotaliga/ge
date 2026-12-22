@@ -314,10 +314,15 @@ bool run_own(Game& g, std::string_view line) {
     // A map the server lacks: fetched from its map repositories first, the line run again then.
     if (repo_waits(g, words[1], [again = std::string(line)](Game& in) { run_own(in, again); }))
       return true;
+    // `cheats 1` among the settings after the map's name asks for `devmap`.
+    bool dev = ge::gen3::same_word(word, "devmap");
+    for (size_t i = 2; i + 1 < words.size() && !single; i += 2)
+      dev = dev || (ge::gen3::same_word(words[i], "cheats") && words[i + 1] == "1");
     // Settings after the map's name, each with its value, are the match's and are set before it
     // starts: a launcher's one line, read whole however the lines before it reach the rules.
     for (size_t i = 2; i + 1 < words.size(); i += 2)
-      g.cvars.set(words[i], words[i + 1], con::Source::local, true);
+      if (!ge::gen3::same_word(words[i], "cheats"))
+        g.cvars.set(words[i], words[i + 1], con::Source::local, true);
     // The single-player words play the ladder's game: no warm-up, cheats off (the seats stay the
     // server's, which the core opened). The other words leave it for free for all; each takes
     // effect with the map.
@@ -330,12 +335,11 @@ bool run_own(Game& g, std::string_view line) {
     }
     // A new game: the single-player words and `devmap` let every bot go first, so an arena seats
     // only its own (a bot that sat through an earlier match would play it twice); `map` keeps them.
-    if (single || ge::gen3::same_word(word, "devmap"))
+    if (single || dev)
       for (int n = 0; n < 64; n++) drop_bot(g, n, "a new game");
     if (change_map(g, words[1]) && g.serve.game != nullptr) {
-      g.serve.game->set.cheats =
-          ge::gen3::same_word(word, "devmap");  // told with the level's settings
-      g.map_start_due = !single;                // a ladder's arena seats its own bots
+      g.serve.game->set.cheats = dev;  // told with the level's settings
+      g.map_start_due = !single;       // a ladder's arena seats its own bots
     }
     return true;
   }

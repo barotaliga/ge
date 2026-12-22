@@ -240,6 +240,20 @@ TEST(the_terminal_runs_status_listmaps_gamemode_and_say_on_a_quake_ii_server) {
   for (const std::string& p : client.prints)
     heard = heard || p.find("console: the match starts soon") != std::string::npos;
   CHECK(heard);
+  // A map mistyped: told, and the level goes on with its players and its clock.
+  const int levels = client.levels;
+  printed("map nosuch");
+  frames(100);
+  CHECK_MSG(client.levels == levels, "the level began again for everyone");
+  std::vector<std::string> told;
+  g.console_lines(s.state, told);
+  std::string all;
+  for (const std::string& l : told) all += l + "\n";
+  CHECK_MSG(all.find("the level stays on hall") != std::string::npos, all);
+  CHECK_MSG(
+      all.find("InitGame") == std::string::npos && all.find("changed to") == std::string::npos,
+      all);
+  CHECK_MSG(client.stage == cn::ClientStage::active, client.refused);
   // The save words: refused in a deathmatch, a bad name, a save that is not there; then a single
   // player's game saved as saves/<dir>.save, the autosave kept as save0, the save loaded again.
   CHECK(printed("save") == "Usage: save <directory>\n");
