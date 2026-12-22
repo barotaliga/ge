@@ -115,6 +115,13 @@ void Q3EffectMeshes::muzzle(int32_t client, const std::array<float, 3>& at) {
   muzzles_[client] = at;
 }
 
+bool Q3EffectMeshes::muzzle_of(int32_t client, float at[3]) const {
+  const auto told = muzzles_.find(client);
+  if (told == muzzles_.end()) return false;
+  std::copy(told->second.begin(), told->second.end(), at);
+  return true;
+}
+
 void Q3EffectMeshes::bubbles(const Vec3f& from, const Vec3f& to, float spacing) {
   // Under r_bubbles the shared loop's (q3_scene_fx sends each stretch).
   if (on_.no_trails || shared_.bubbles || materials_.bubble < 0) return;

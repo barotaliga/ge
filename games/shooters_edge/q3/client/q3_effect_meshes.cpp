@@ -186,6 +186,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       const bool bullet = e.weapon == gc::kQ3Machinegun || e.weapon == gc::kQ3Shotgun;
       if (shared_.hits && q3_shared_hit(e.weapon)) return;  // the shared hit's sparks and dust
       const bool ring = e.weapon == gc::kQ3Railgun || e.weapon == gc::kQ3PlasmaGun;
+      if (shared_.hits && ring) return;  // the shared strike's flash and glow
       if (!(bullet ? has_bullet_ : ring && has_ring_)) return;
       const int32_t material = bullet                       ? materials_.bullet
                                : e.weapon == gc::kQ3Railgun ? materials_.rail

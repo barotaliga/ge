@@ -75,8 +75,11 @@ bool q3_named_trail(const FxScene& l, FxState& s, const Effect& e, const double*
   if (e.name == gc::kQ3RailLine) return rail_line(l, s, e, from, to, t, out);
   if (e.name == kQ3RailStrand) {  // else its drawer's own core and rings
     static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
-    if (s.on.beams)
+    if (s.on.beams) {
+      const size_t was = out.trail_lines.size();
       trail_line(l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out, uint32_t(e.colour));
+      if (out.trail_lines.size() > was) out.trail_lines[was].gun_of = e.entity;
+    }
     return true;
   }
   if (e.name != kQ3BubblesTrail) return false;

@@ -11,6 +11,7 @@
 #include "gpu/device.hpp"
 #include "prof/zones.hpp"
 #include "render/strands.hpp"
+#include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
 
 namespace shooters_edge::client::detail::world_draw {
@@ -19,7 +20,7 @@ namespace gr = ge::render;
 
 namespace {
 
-constexpr double kRewindS = 1;    // a clock run back this far is another moment
+constexpr double kRewindS = 1;  // a clock run back this far is another moment
 constexpr float kGustReachM = 2.5f, kGustPushM = 1.2f;  // a blast's wind on the smoke round it
 
 gr::StrandPoint point_at(const WorldDraw& f, const double at[3], uint32_t tint, double t) {
@@ -86,8 +87,13 @@ void prepare_world_strands(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
     return !kv.second.now;
   });
   for (const TrailLine& line : fx.trail_lines) {
-    gr::StrandPoint a = point_at(f, line.from, line.tint, t),
-                    b = point_at(f, line.to, line.tint, t);
+    double from[3] = {line.from[0], line.from[1], line.from[2]};
+    if (float at[3]; line.gun_of > 0 && f.materials != nullptr &&
+                     materials_beam_muzzle(*f.materials, line.gun_of, at)) {
+      const ge::camera::Vec3 tip = engine_point({at[0], at[1], at[2]});
+      from[0] = tip.x, from[1] = tip.y, from[2] = tip.z;
+    }
+    gr::StrandPoint a = point_at(f, from, line.tint, t), b = point_at(f, line.to, line.tint, t);
     a.wet = b.wet = line.wet;
     gr::lay_line(f.strands, *line.look, line.seed, a, b);
   }

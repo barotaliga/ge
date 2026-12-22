@@ -589,6 +589,9 @@ struct TrailLine {
   double from[3] = {0, 0, 0}, to[3] = {0, 0, 0};
   uint32_t seed = 0, tint = 0;
   bool wet = false;
+  // Whose gun it left (Effect::entity; 0: no one's): where the game draws his figure, the line
+  // starts at the gun in its hands (WorldThings::beam_muzzle).
+  int gun_of = 0;
 };
 
 struct FxFrame {

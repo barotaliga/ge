@@ -66,6 +66,7 @@
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
 #include "shooters_edge/client/world_extras.hpp"
 #include "shooters_edge/client/world_materials.hpp"
@@ -810,7 +811,14 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                  : b.across            ? &effects::prong_arc_look()
                                  : b.wet               ? &effects::wet_bolt_look()
                                                        : &effects::bolt_look();
-      gr::build_beam(*look, b.shot, view.time_s, shape);
+      gr::BeamShot shot = b.shot;
+      // A game that draws its own figures: the bolt leaves the gun where the frame drew it.
+      if (float at[3]; look == &effects::wet_bolt_look() || look == &effects::bolt_look())
+        if (f.materials && materials_beam_muzzle(*f.materials, b.entity, at)) {
+          const ge::camera::Vec3 tip = engine_point({at[0], at[1], at[2]});
+          shot.from[0] = tip.x, shot.from[1] = tip.y, shot.from[2] = tip.z;
+        }
+      gr::build_beam(*look, shot, view.time_s, shape);
       if (shape.count > 0) f.beam_draws.push_back({&shape, look, b.shot.seed});
     }
     // Wet blood on a floor mirrors the room with the faces (r_reflections, r_blood_reflect).

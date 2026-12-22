@@ -170,6 +170,8 @@ class Q3EffectMeshes {
   // legs face, degrees); then `add`.
   void begin(const Q3Scene& scene);
   void muzzle(int32_t client, const std::array<float, 3>& at);
+  // Where that put `client`'s this frame (map units); false: nowhere, no gun of his was drawn.
+  bool muzzle_of(int32_t client, float at[3]) const;
   void stands(const ge::shooter::Vec3f& origin, float yaw);
   // r_gore: a body the game burst at `at` this frame was torn from its own figure by the things'
   // drawer (client/ragdoll_gore.hpp): its burst throws its blood and none of the game's pieces.

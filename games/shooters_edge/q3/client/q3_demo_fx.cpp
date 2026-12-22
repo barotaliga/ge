@@ -178,6 +178,7 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
       rail.name = kQ3RailStrand;
       rail.at = e.at;
       rail.end = e.to;
+      rail.entity = e.owner + 1;  // it leaves the gun his figure holds
       for (const float c : e.colour)
         rail.colour = rail.colour << 8 | int(std::clamp(c, 0.0f, 1.0f) * 255);
       fx.effects.push_back(rail);

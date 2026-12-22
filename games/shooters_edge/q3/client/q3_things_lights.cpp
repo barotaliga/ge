@@ -487,6 +487,7 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
     const mo::TagPose tip = mo::hung_on(gun.place, tag);  // his shots leave here (with_own_shots)
     tip_now_ = {tip.origin[0], tip.origin[1], tip.origin[2]};
     tip_drawn_now_ = true;
+    if (shared_.beams) effects_.muzzle(fig.client, tip.origin);  // and the shared bolt
   }
   if (arm.has_barrel && mo::tag_between(weapon.model.levels[0], "tag_barrel", 0, 0, 1, &tag)) {
     ca::Q3ModelOnFrame barrel;
