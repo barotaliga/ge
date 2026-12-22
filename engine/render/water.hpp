@@ -40,8 +40,9 @@
 //   window n^2 as bright as the air), for every body the eye is under (a flooded passage too).
 // - THE LIVING SHEET (render/water_sheet.hpp, "water.sheet"): the short waves are a field simulated
 //   round the eye, read by a few filtered taps however many waves run on it. THE WAKES
-//   (water/wake.hpp's rings) are handed to it (`set_water_wakes`). THE NET OF LIGHT it focuses falls
-//   on the bed, along the shafts and on the room round it (THE DAPPLES, render/water_dapple.wgsl).
+//   (water/wake.hpp's rings) are handed to it (`set_water_wakes`). THE NET OF LIGHT it focuses
+//   falls on the bed, along the shafts and on the room round it (THE DAPPLES,
+//   render/water_dapple.wgsl).
 // - THE FOAM (`foam_of`, water.wgsl's `foam_at`): whitecaps where the surface folds, surf over
 //   the shallows, kept as they drift (the waves' own past, per pixel), drawn as lace; and THE
 //   SHORE'S WET BAND (render/water_shore.wgsl), the ground the waves run up darkened, scissored
