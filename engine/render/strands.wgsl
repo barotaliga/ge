@@ -220,9 +220,11 @@ fn fs_gas(in: GasOut) -> Pixel {
   let near = ad + s * along_ray;
   let off_line = near * d - in.a.xyz - axis * s;
   let x2 = dot(off_line, off_line) / (bell * bell);
-  // The two ends' share of it, seen along the ray.
+  // The two ends' share of it, seen along the ray. Looked down from behind, as the one who fired it
+  // looks, a trail would be a wall of its own smoke: its depth end on is held low.
   let share = 0.5 * (strand_erf((len - s) * across / (kRoot2 * bell)) +
-                     strand_erf(s * across / (kRoot2 * bell))) / max(across, 0.12);
+                     strand_erf(s * across / (kRoot2 * bell))) / max(across, 0.5) *
+              mix(0.13, 1.0, smoothstep(0.05, 0.6, across));
   let coiled = in.coil.y > 0.0;
   if ((x2 > 6.7 && !coiled) || (share < 1e-3 && !coiled)) {
     discard;
@@ -244,14 +246,16 @@ fn fs_gas(in: GasOut) -> Pixel {
   let seat = mix(in.seat_a.xyz, in.seat_b.xyz, k) + off * in.ages.z;
   let n = textureSampleLevel(cloud_noise, linear_repeat, seat, 0.0).rg;
   let clump = 0.65 * n.r + 0.35 * n.g;
-  let torn = l.broken * (1.0 - exp(-age / 0.12));
-  let billow = smoothstep(0.0, 1.15, body * 1.25 - (1.0 - clump) * 1.3 + 0.5) * 1.7;
+  let torn = l.broken * (1.0 - exp(-age / 0.07));
+  let billow = smoothstep(0.0, 1.0, body * 1.15 - (1.0 - clump) * 2.0 + 0.66) * 1.75;
+  // Hot gas is clear: it takes a moment to turn to smoke, so the flame stands alone at its root.
+  let formed = smoothstep(0.012, 0.1, age);
   let there = mix(1.0, billow, torn);
   var o: Pixel;
   var a = 0.0;
   var rgb = vec3f(0.0);
   if (l.thick > 0.0) {
-    let depth = mix(in.seat_a.w, in.seat_b.w, k) * body * share * there * seen;
+    let depth = mix(in.seat_a.w, in.seat_b.w, k) * body * share * there * formed * seen;
     a = 1.0 - exp(-depth);
     if (a > 0.002) {
       // Toward the light (from above and a little aside, as a room's is): what lies that way.
