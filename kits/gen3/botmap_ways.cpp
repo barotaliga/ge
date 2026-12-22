@@ -8,13 +8,16 @@
 #include "gen3/botmap_ways.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <bit>
 #include <cstdlib>
 #include <string>
-#include <tuple>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include "brush/map.hpp"
+#include "brush/own_threads.hpp"
 #include "brush/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -41,10 +44,13 @@ constexpr float kInStart = 0.1f, kInEnd = 5, kInWater = 15, kIn = 2;
 constexpr float kStepGap = 8;   // the widest sliver a step's bevel leaves between two floors
 constexpr float kLipReach = 4;  // how far past an overhanging floor edge its water jump starts
 constexpr float kLandIn = 64;   // how far onto its floor a drop that a slow start burns is aimed
-constexpr float kFloorUp = 0.7f, kOnePlane = 0.1f, kNear = 10, kGrid = 256;
+constexpr float kFloorUp = 0.7f, kOnePlane = 0.1f, kNear = 10, kGrid = 256, kWide = 4096;
 // The highest fall a jump is planned to land from (its distance follows from it).
 constexpr float kJumpFallMost = 450;
 constexpr int32_t kForesightFrames = 30;
+constexpr float kHop = 48;  // a gap this narrow between level floors is run across
+// What is only ruled out by a box is ruled out by this much more than the rule asks (units).
+constexpr float kBoxSlack = 0.25f;
 // Where a teleported body is looked for when the bot map has a wall where it comes out: there, or
 // a stride to one side.
 constexpr int32_t kCostOntoTrap = 3000;  // a teleporter that sends a body out onto a trap
@@ -55,12 +61,29 @@ struct Rim {            // an edge of a floor (or of a level face in a liquid)
   int32_t edge = 0;
 };
 
+// The box round rims: what two sets of them are held apart by before any of their points are.
+struct RimBox {
+  sh::Vec3f lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+  void take_in(sh::Vec3f p) {
+    lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
+    hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+  }
+};
+
+// How far apart two boxes are along each axis: never more than any of their points are.
+sh::Vec3f box_gap(const RimBox& a, const RimBox& b) {
+  return {std::max({0.0f, a.lo.x - b.hi.x, b.lo.x - a.hi.x}),
+          std::max({0.0f, a.lo.y - b.hi.y, b.lo.y - a.hi.y}),
+          std::max({0.0f, a.lo.z - b.hi.z, b.lo.z - a.hi.z})};
+}
+
 struct Spot {  // what the ways ask of an area
   bool grounded = false, swims = false, stands = false, pad = false, gate = false, harms = false;
   bool ladder = false;  // against a ladder (a version 38 map's)
   sh::Vec3f mins, maxs;
   sh::Vec3f into;  // a ladder area's: the level way to its ladder
   std::vector<Rim> floors, wets;
+  RimBox floor_box;  // round every rim in `floors`
 };
 
 sh::Vec3f corner(const Aas& aas, int32_t signed_edge, int32_t end) {
@@ -135,28 +158,41 @@ std::vector<Spot> spots_of(const Aas& aas) {
         if ((signed_face > 0 ? n.z : -n.z) >= kFloorUp) rims_of(aas, face, p.wets);
       }
     }
+    for (const Rim& r : p.floors) p.floor_box.take_in(r.a), p.floor_box.take_in(r.b);
   }
   return spots;
 }
 
-// The areas' boxes on a level grid, each area under every cell its box touches.
+// The areas' boxes on a level grid: every cell a bit an area, set for each whose box touches it.
 struct Grid {
   float lo_x = 0, lo_y = 0;
   int32_t nx = 1, ny = 1;
-  std::vector<std::vector<int32_t>> cells;
+  size_t words = 0;  // a cell's
+  std::vector<uint64_t> bits;
   int32_t cell(float v, float lo, int32_t n) const {
     return std::clamp(static_cast<int32_t>((v - lo) / kGrid), 0, n - 1);
   }
-  // Every area whose box comes within `reach` of `p`'s box, level, in number order.
-  void near(const Spot& p, float reach, std::vector<int32_t>& out) const {
+  // Calls `body` with each cell that `p`'s box, `reach` wider every way, touches.
+  template <class Body>
+  void cells(const Spot& p, float reach, Body body) const {
+    const int32_t x0 = cell(p.mins.x - reach, lo_x, nx), x1 = cell(p.maxs.x + reach, lo_x, nx);
+    const int32_t y0 = cell(p.mins.y - reach, lo_y, ny), y1 = cell(p.maxs.y + reach, lo_y, ny);
+    for (int32_t y = y0; y <= y1; ++y)
+      for (int32_t x = x0; x <= x1; ++x)
+        body(static_cast<size_t>(y) * static_cast<size_t>(nx) + static_cast<size_t>(x));
+  }
+  // Every area whose box comes within `reach` of `p`'s box, level, in number order; `met` is kept
+  // between calls for its room only.
+  void near(const Spot& p, float reach, std::vector<uint64_t>& met,
+            std::vector<int32_t>& out) const {
     out.clear();
-    for (int32_t y = cell(p.mins.y - reach, lo_y, ny); y <= cell(p.maxs.y + reach, lo_y, ny); ++y)
-      for (int32_t x = cell(p.mins.x - reach, lo_x, nx); x <= cell(p.maxs.x + reach, lo_x, nx); ++x)
-        for (const int32_t a :
-             cells[(static_cast<size_t>(y) * static_cast<size_t>(nx) + static_cast<size_t>(x))])
-          out.push_back(a);
-    std::sort(out.begin(), out.end());
-    out.erase(std::unique(out.begin(), out.end()), out.end());
+    met.assign(words, 0);
+    cells(p, reach, [&](size_t c) {
+      for (size_t w = 0; w < words; ++w) met[w] |= bits[c * words + w];
+    });
+    for (size_t w = 0; w < words; ++w)
+      for (uint64_t left = met[w]; left != 0; left &= left - 1)
+        out.push_back(static_cast<int32_t>(w * 64) + std::countr_zero(left));
   }
 };
 
@@ -165,22 +201,23 @@ Grid grid_of(const std::vector<Spot>& spots) {
   float hi_x = -1e9f, hi_y = -1e9f;
   g.lo_x = g.lo_y = 1e9f;
   for (size_t i = 1; i < spots.size(); ++i) {
+    // A sliver's box may run far out of the map: it lies in the cells at the grid's edge, and
+    // the grid is no wider for it.
+    if (spots[i].maxs.x - spots[i].mins.x > kWide || spots[i].maxs.y - spots[i].mins.y > kWide)
+      continue;
     g.lo_x = std::min(g.lo_x, spots[i].mins.x);
     g.lo_y = std::min(g.lo_y, spots[i].mins.y);
     hi_x = std::max(hi_x, spots[i].maxs.x);
     hi_y = std::max(hi_y, spots[i].maxs.y);
   }
-  if (spots.size() < 2) return g;
+  if (g.lo_x > hi_x) g.lo_x = g.lo_y = hi_x = hi_y = 0;
   g.nx = 1 + static_cast<int32_t>((hi_x - g.lo_x) / kGrid);
   g.ny = 1 + static_cast<int32_t>((hi_y - g.lo_y) / kGrid);
-  g.cells.resize(static_cast<size_t>(g.nx) * static_cast<size_t>(g.ny));
+  g.words = (spots.size() + 63) / 64;
+  g.bits.assign(static_cast<size_t>(g.nx) * static_cast<size_t>(g.ny) * g.words, 0);
   for (size_t i = 1; i < spots.size(); ++i)
-    for (int32_t y = g.cell(spots[i].mins.y, g.lo_y, g.ny);
-         y <= g.cell(spots[i].maxs.y, g.lo_y, g.ny); ++y)
-      for (int32_t x = g.cell(spots[i].mins.x, g.lo_x, g.nx);
-           x <= g.cell(spots[i].maxs.x, g.lo_x, g.nx); ++x)
-        g.cells[(static_cast<size_t>(y) * static_cast<size_t>(g.nx) + static_cast<size_t>(x))]
-            .push_back(static_cast<int32_t>(i));
+    g.cells(spots[i], 0,
+            [&](size_t c) { g.bits[c * g.words + i / 64] |= uint64_t{1} << (i % 64); });
   return g;
 }
 
@@ -287,8 +324,8 @@ struct Build {
   const BotSettings& set;
   AasPhysics ph;
   AasWorld world;
-  std::vector<Spot> spots;
-  std::vector<std::vector<AasWay>> ways;
+  const std::vector<Spot>& spots;
+  std::vector<std::vector<AasWay>>& ways;
   BotWays& out;
 
   bool has(int32_t from, int32_t to) const {
@@ -502,42 +539,69 @@ struct Build {
     return burns(move);
   }
 
+  // Whether no jump or drop gets from a floor inside one box to one inside the other: they lie
+  // further apart than a body at the greatest speed flies in the longest fall between them.
+  bool out_of_reach(const RimBox& from, const RimBox& to) const {
+    const sh::Vec3f gap = box_gap(from, to);
+    const float rise = ph.jump_speed / ph.gravity;
+    const float fall = from.hi.z + 0.5f * ph.gravity * rise * rise - to.lo.z + kBoxSlack;
+    const float airborne = fall > 0 ? sh::root_of(fall / (0.5f * ph.gravity)) + rise : 0;
+    const float most = std::max(kHop, ph.max_velocity * airborne) + kBoxSlack;
+    return gap.x * gap.x + gap.y * gap.y > most * most;
+  }
+
+  // The closest points of two rims; `close` is kept between pairs of areas for its room only.
+  struct RimPair {
+    sh::Vec3f from, to;
+    float d;
+  };
+  std::vector<RimPair> close;
+
   void jump(int32_t i, int32_t j, float far, float high) {
     const Spot &p = at(i), &q = at(j);
     if (!p.grounded || !q.grounded || !p.stands || !q.stands || apart(p, q, far, false)) return;
     if (q.mins.z > p.maxs.z + high) return;
     ++out.pairs;
+    if (out_of_reach(p.floor_box, q.floor_box)) return;
     // The closest points of the two floors' rims, and every pair as close (within 0.5).
-    struct Pair {
-      sh::Vec3f from, to;
-      float d;
-    };
-    std::vector<Pair> close;
+    close.clear();
     float best = 1e9f;
-    for (const Rim& r : p.floors)
-      for (const Rim& s : q.floors)
-        for (const auto& [x, seg_a, seg_b, x_first] :
-             {std::tuple{r.a, s.a, s.b, true}, std::tuple{r.b, s.a, s.b, true},
-              std::tuple{s.a, r.a, r.b, false}, std::tuple{s.b, r.a, r.b, false}}) {
-          const sh::Vec3f d = seg_b - seg_a;
-          const float len2 = sh::dot(d, d);
-          const float t = len2 > 0 ? std::clamp(sh::dot(x - seg_a, d) / len2, 0.0f, 1.0f) : 0;
-          const sh::Vec3f y = seg_a + d * t;
-          const float dist = sh::length(y - x);
-          if (dist > best + 0.5f) continue;
-          best = std::min(best, dist);
-          close.push_back(x_first ? Pair{x, y, dist} : Pair{y, x, dist});
-        }
+    const auto weigh = [&](sh::Vec3f x, sh::Vec3f seg_a, sh::Vec3f seg_b, bool x_first) {
+      const sh::Vec3f d = seg_b - seg_a;
+      const float len2 = sh::dot(d, d);
+      const float t = len2 > 0 ? std::clamp(sh::dot(x - seg_a, d) / len2, 0.0f, 1.0f) : 0;
+      const sh::Vec3f y = seg_a + d * t;
+      const float dist = sh::length(y - x);
+      if (dist > best + 0.5f) return;
+      best = std::min(best, dist);
+      close.push_back(x_first ? RimPair{x, y, dist} : RimPair{y, x, dist});
+    };
+    for (const Rim& r : p.floors) {
+      RimBox r_box;
+      r_box.take_in(r.a), r_box.take_in(r.b);
+      for (const Rim& s : q.floors) {
+        // Two rims whose boxes are further apart than the closest points so far have none closer.
+        RimBox s_box;
+        s_box.take_in(s.a), s_box.take_in(s.b);
+        const sh::Vec3f gap = box_gap(r_box, s_box);
+        const float most = best + 0.5f + kBoxSlack;
+        if (sh::dot(gap, gap) > most * most) continue;
+        weigh(r.a, s.a, s.b, true);
+        weigh(r.b, s.a, s.b, true);
+        weigh(s.a, r.a, r.b, false);
+        weigh(s.b, r.a, r.b, false);
+      }
+    }
     sh::Vec3f from{}, to{};
     int32_t n = 0;
-    for (const Pair& c : close)
+    for (const RimPair& c : close)
       if (c.d <= best + 0.5f) from = from + c.from, to = to + c.to, ++n;
     if (n == 0 || best <= 4 || best >= far) return;
     from = from * (1.0f / static_cast<float>(n));
     to = to * (1.0f / static_cast<float>(n));
     Travel kind = Travel::walk_off_ledge;
     float speed = 0;
-    if (best <= 48 && std::abs(from.z - to.z) < 8) {
+    if (best <= kHop && std::abs(from.z - to.z) < 8) {
       speed = 400;
     } else if (aas_jump_run_speed(ph, 0, from, to, speed)) {
       speed *= 1.2f;
@@ -870,6 +934,47 @@ int32_t solid_contents(void* context, sh::Vec3f point) {
   return static_cast<br::BrushTracer*>(context)->contents(p);
 }
 
+// Kept from one area to the next for its room only.
+struct Room {
+  std::vector<int32_t> near;
+  std::vector<uint64_t> met;
+};
+
+// `one(build, area, room)` for every area, a run of them at a time on up to `threads` threads. An
+// area's step reads the map and writes its own ways alone, so the ways are the same on any number;
+// what it counts goes to its run's own tally, added to `b.out`. `onward` is asked on the caller's
+// thread; false when it gave the step up.
+template <class One>
+bool by_area(Build& b, const br::mapc::Onward& onward, size_t threads, const One& one) {
+  constexpr size_t kRun = 32;
+  const size_t count = b.spots.size(), runs = (count + kRun - 1) / kRun;
+  std::vector<BotWays> tally(runs);
+  std::atomic<bool> on{true};
+  std::atomic<size_t> done{0};
+  const std::thread::id caller = std::this_thread::get_id();
+  br::on_own_threads(
+      runs,
+      [&](size_t r) {
+        Build mine{b.aas, b.set, b.ph, b.world, b.spots, b.ways, tally[r], {}};
+        Room room;
+        for (size_t i = std::max<size_t>(1, r * kRun); i < std::min(count, (r + 1) * kRun); ++i) {
+          if (!on) return;
+          one(mine, static_cast<int32_t>(i), room);
+        }
+        const size_t so_far = ++done;
+        if (onward && std::this_thread::get_id() == caller &&
+            !onward(static_cast<double>(so_far - 1) / static_cast<double>(runs)))
+          on = false;
+      },
+      threads);
+  for (const BotWays& t : tally) {
+    b.out.pairs += t.pairs;
+    b.out.foresights += t.foresights;
+    for (size_t k = 0; k < t.by_kind.size(); ++k) b.out.by_kind[k] += t.by_kind[k];
+  }
+  return on;
+}
+
 // The ways the movers found, each kept unless its pair is joined already.
 void keep(Build& b, const std::vector<BotWayMade>& found) {
   for (const BotWayMade& m : found) {
@@ -882,35 +987,36 @@ void keep(Build& b, const std::vector<BotWayMade>& found) {
 }  // namespace
 
 // Where each step ends, of the ways' whole time.
-constexpr double kJumpsEnd = 0.8, kBlastEnd = 0.95, kLedgesEnd = 0.97, kMoversEnd = 0.98;
+constexpr double kJumpsEnd = 0.6, kBlastEnd = 0.62, kLedgesEnd = 0.8, kMoversEnd = 0.82;
 
 bool botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& settings,
-                 const BlastGear& gear, BotWays& out, const br::mapc::Onward& onward) {
+                 const BlastGear& gear, BotWays& out, const br::mapc::Onward& onward,
+                 size_t threads) {
   out = {};
-  Build b{aas, settings, aas_physics_from(settings), {}, spots_of(aas), {}, out};
+  const std::vector<Spot> spots = spots_of(aas);
+  std::vector<std::vector<AasWay>> ways(aas.areas.size());
+  Build b{aas, settings, aas_physics_from(settings), {}, spots, ways, out, {}};
   b.world.context = &aas;
   b.world.contents = liquid_contents;
-  b.ways.resize(aas.areas.size());
-  const Grid grid = grid_of(b.spots);
+  const Grid grid = grid_of(spots);
   const float t_fall = sh::root_of(kJumpFallMost / (0.5f * b.ph.gravity));
   const float far = 2 * b.ph.max_velocity * (t_fall + b.ph.jump_speed / b.ph.gravity);
   const float high = 0.5f * b.ph.jump_speed * b.ph.jump_speed / b.ph.gravity;
-  std::vector<int32_t> near;
   const auto count = static_cast<int32_t>(aas.areas.size());
-  const auto steps = static_cast<size_t>(count);
-  const br::mapc::Onward jumps = br::mapc::stretch(onward, 0, kJumpsEnd);
-  for (int32_t i = 1; i < count; ++i) {
-    if (!br::mapc::going_on(jumps, static_cast<size_t>(i), steps)) return false;
-    const Spot& p = b.at(i);
-    if (p.pad) continue;  // a jump pad's ways are its own (the next step)
-    grid.near(p, far, near);
-    for (const int32_t j : near) {
-      if (j == i || b.has(i, j)) continue;
-      if (p.gate && !b.at(j).gate && !b.at(j).pad) continue;
-      if (b.swim(i, j) || b.ladder(i, j) || b.afoot(i, j)) continue;
-      b.jump(i, j, far, high);
-    }
-  }
+  const bool joined = by_area(b, br::mapc::stretch(onward, 0, kJumpsEnd), threads,
+                              [&](Build& mine, int32_t i, Room& room) {
+                                const Spot& p = mine.at(i);
+                                if (p.pad) return;  // a jump pad's ways are its own (below)
+                                grid.near(p, far, room.met, room.near);
+                                for (const int32_t j : room.near) {
+                                  if (j == i || mine.has(i, j)) continue;
+                                  if (p.gate && !mine.at(j).gate && !mine.at(j).pad) continue;
+                                  if (mine.swim(i, j) || mine.ladder(i, j) || mine.afoot(i, j))
+                                    continue;
+                                  mine.jump(i, j, far, high);
+                                }
+                              });
+  if (!joined) return false;
   br::BrushTracer tracer(map);
   AasWorld solids;
   solids.context = &tracer;
@@ -923,11 +1029,9 @@ bool botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& setting
   if (blasts < 0) return false;
   out.foresights += blasts;
   keep(b, found);
-  const br::mapc::Onward ledges = br::mapc::stretch(onward, kBlastEnd, kLedgesEnd);
-  for (int32_t i = 1; i < count; ++i) {
-    if (!br::mapc::going_on(ledges, static_cast<size_t>(i), steps)) return false;
-    b.ledges(i);
-  }
+  if (!by_area(b, br::mapc::stretch(onward, kBlastEnd, kLedgesEnd), threads,
+               [](Build& mine, int32_t i, Room&) { mine.ledges(i); }))
+    return false;
   triggers(b, map);
   found.clear();
   botmap_lifts(ask, map, found);
