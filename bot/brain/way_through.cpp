@@ -244,8 +244,8 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     }
     // Not one that fires once, met (e3m5's over its pit, a door of its already open or shut again
     // by another: gone back up for to the end).
-    const bool again = st.kind == WayKind::trigger && w.complete && st.opens &&
-                       !st.doors.empty() && !(st.once && st.passed);
+    const bool again = st.kind == WayKind::trigger && w.complete && st.opens && !st.doors.empty() &&
+                       !(st.once && st.passed);
     if (st.done && !again) continue;
     const bool was_done = st.done;
     switch (st.kind) {

@@ -131,8 +131,9 @@ void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const st
   }
   std::vector<std::string> faults;
   way_chart_apply(w, f, nav, way_chart_read(text, faults));
-  if (w.log)
-    for (const std::string& fault : faults) w.log->push_back("  chart: " + map + ".way " + fault);
+  if (!w.log) return;
+  const std::string said = "  chart: " + map + ".way ";
+  for (const std::string& fault : faults) w.log->push_back(said + fault);
 }
 
 int way_chart_step(WayThrough& w, const Fighter& f, double t) {

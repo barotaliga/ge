@@ -550,7 +550,7 @@ int32_t beside_shut(const NavGraph& g, int32_t from, Vec3f at, std::span<const i
   const auto shut_in = [&](int32_t n) {
     const NavNode& c = g.nodes[static_cast<size_t>(n)];
     for (int32_t k = 0; k < c.links; k++) {
-      const NavLink& l = g.links[static_cast<size_t>(c.first_link + k)];
+      const NavLink& l = g.links[static_cast<size_t>(c.first_link) + static_cast<size_t>(k)];
       if (c.mover >= 0 && l.kind == NavKind::swim) continue;  // off it into water past the door
       const int32_t m = l.mover;
       if (m >= 0 && std::find(shut.begin(), shut.end(), m) != shut.end()) continue;
@@ -569,7 +569,7 @@ int32_t beside_shut(const NavGraph& g, int32_t from, Vec3f at, std::span<const i
   int32_t best = from;
   float best_d = kBeside;
   for (int32_t k = 0; k < c.links; k++) {
-    const NavLink& l = g.links[static_cast<size_t>(c.first_link + k)];
+    const NavLink& l = g.links[static_cast<size_t>(c.first_link) + static_cast<size_t>(k)];
     const Vec3f d = g.nodes[static_cast<size_t>(l.to)].origin - at;
     const float far = std::sqrt(dot(d, d));
     if (l.kind != NavKind::walk || d.z > kStepHeight || d.z < -kStepHeight || far >= best_d ||

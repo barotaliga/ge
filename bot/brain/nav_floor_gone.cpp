@@ -25,7 +25,7 @@ constexpr float kJumpOver = 128;  // the way over a trench is jumped at most thi
 bool linked(const NavGraph& g, int32_t from, int32_t to) {
   const NavNode& n = g.nodes[static_cast<size_t>(from)];
   for (int32_t k = 0; k < n.links; k++)
-    if (g.links[static_cast<size_t>(n.first_link + k)].to == to) return true;
+    if (g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)].to == to) return true;
   return false;
 }
 bool linked(const std::vector<NavExtraLink>& links, int32_t from, int32_t to) {
@@ -61,7 +61,7 @@ int64_t nav_floor_gone(const MoveWorld& world, const ge::shooter::MoveSettings& 
     for (size_t a = 0; a < g.nodes.size(); a++) {
       const NavNode& n = g.nodes[a];
       for (int32_t k = 0; k < n.links; k++) {
-        const NavLink& l = g.links[static_cast<size_t>(n.first_link + k)];
+        const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
         if ((on[a] == 0 && on[static_cast<size_t>(l.to)] == 0) || l.mover >= 0 || l.teleport)
           continue;
         const int32_t from = static_cast<int32_t>(a);
@@ -93,7 +93,7 @@ int64_t nav_floor_gone(const MoveWorld& world, const ge::shooter::MoveSettings& 
       if (l.kind != NavKind::walk) continue;
       const NavNode& b = g.nodes[static_cast<size_t>(l.to)];
       for (int32_t k = 0; k < b.links; k++)
-        jump_out(l.from, g.links[static_cast<size_t>(b.first_link + k)].to);
+        jump_out(l.from, g.links[static_cast<size_t>(b.first_link) + static_cast<size_t>(k)].to);
       for (const NavExtraLink& in : br.lost)  // and over the whole of it
         if (in.to == l.from) jump_out(in.from, l.to);
     }

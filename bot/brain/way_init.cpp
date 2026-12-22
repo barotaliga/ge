@@ -390,9 +390,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       goes = goes.substr(0, goes.find('$'));
       for (const std::string& was : w.been) st.revisit = st.revisit || goes == was;
       if (avoided(goes)) continue;
-    } else if (trigger && target && way_fires_traps(blocks, target)) {
-      continue;
     } else if (trigger && target && (!fired(name) || trigger_waits(b)) && !way_shot_only(b)) {
+      if (way_fires_traps(blocks, target)) continue;
       st.kind = WayKind::trigger;  // one fired by something else is not walked into, but one
       st.target = target;          // made live by it is, once it is
       st.repeats = std::strcmp(cn, "trigger_multiple") == 0;

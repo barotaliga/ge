@@ -367,8 +367,9 @@ bool back_off_keys(const sh::Server& sv, sh::Vec3f at, float yaw, int side, int 
   const float ways[] = {0, 45 * turn, -45 * turn, 90 * turn, -90 * turn};
   for (const float w : ways) {
     if (!sb::dodge_clear(sv, at, yaw - 90 + w, 1, me)) continue;
-    cmd.forward = sh::quantize_axis(std::fabs(w) < 90 ? -320 : 0);
-    if (w != 0) cmd.side = sh::quantize_axis(w > 0 ? 320 : -320);  // straight back he still dodges
+    cmd.forward = sh::quantize_axis(std::fabs(w) < 90 ? -320.0f : 0.0f);
+    if (w != 0)
+      cmd.side = sh::quantize_axis(w > 0 ? 320.0f : -320.0f);  // straight back he still dodges
     return true;
   }
   return false;
