@@ -122,7 +122,8 @@ TEST(a_live_grenade_slips_out_of_a_dying_hand) {
   CHECK(f.rules->missiles.empty());
   dies_with(gc::kRtcwMpWeaponGrenadeLauncher);
   CHECK(f.rules->missiles.size() == 1 && f.rules->missiles[0].bursts_ms == f.now + 800);
-  CHECK(f.flying().s.pos.base[2] > 60 && f.speed() < 280);
+  const float body = f.rules->game.ents[0].r.origin.z;
+  CHECK(f.flying().s.pos.base[2] == body + 40 && f.speed() < 280);
   CHECK(f.me().grenade_time_left == 0);
 }
 
