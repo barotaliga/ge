@@ -482,6 +482,31 @@ TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off)
   ge::test::clear_dir(root);
 }
 
+// The console's `sv_cheats` is the match's: from the start, over a plain `map`, and as it moves.
+TEST(the_console_s_sv_cheats_holds_on_every_map_until_it_is_moved) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_cheats";
+  ge::test::clear_dir(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "yard";
+  c.maxclients = 4;
+  c.cheats = 1;
+  Table t;
+  if (!t.open(c)) return;
+  t.stall(1);
+  CHECK(t.serve().game->set.cheats);
+  CHECK(t.type("map hall"));
+  t.stall(1);
+  CHECK(t.serve().game->set.cheats);
+  std::string error;
+  c.cheats = 0;
+  CHECK_MSG(gs::server_configured(t.server, c, error), error);
+  CHECK(!t.serve().game->set.cheats);
+  gs::server_close(t.server);
+  ge::test::clear_dir(root);
+}
+
 // A launcher's one line: the settings after the map's name hold from the map's start.
 TEST(settings_after_the_map_s_name_hold_from_its_start) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_map_rules";

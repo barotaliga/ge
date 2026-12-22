@@ -211,6 +211,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     line += value;
     g->rules.console(line);
   }
+  if (c.cheats != 0) g->rules.console("cheats 1");  // the console's sv_cheats, by the game's name
   if (g->host != nullptr)  // the window's lines: the items' names, the arsenal, its settings
     for (const std::string& line : g->host->lines) g->rules.console(line);
   // The window's player takes every turn the rules give him as his own view (the window's

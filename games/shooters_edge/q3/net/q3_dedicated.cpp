@@ -291,6 +291,7 @@ bool configured(void* game, const gs::ServerConfig& c, std::string&) {
   Game& g = of(game);
   if (c.password != g.told.password) g.cvars.set("g_password", c.password, con::Source::local);
   g.serve.host.end.config.rcon_password = c.rcon_password;
+  if (c.cheats != g.told.cheats) g.serve.game->set.cheats = c.cheats != 0;
   g.serve.config.host_name = c.hostname;
   g.timeout_s = static_cast<int32_t>(c.timeout_s);
   for (std::string& line : settings_for_the_next_start(g.told, c))

@@ -127,7 +127,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->cvars.apply_latched();
   set.dedicated = true;
   if (const auto it = c.rules.find("cheats"); it != c.rules.end())
-    set.cheats = it->second == "1";  // the first map's, as `devmap` serves one
+    set.cheats = it->second == "1";      // the first map's, as `devmap` serves one
+  if (c.cheats != 0) set.cheats = true;  // the console's sv_cheats: this map's and every next one's
   if (!c.password.empty()) set.password = c.password;
   g->config.host.server.rcon_password = c.rcon_password;
   g->timeout_s = static_cast<int32_t>(c.timeout_s);

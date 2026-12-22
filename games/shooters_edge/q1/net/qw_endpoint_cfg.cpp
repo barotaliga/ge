@@ -456,7 +456,7 @@ bool server_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string& 
   // A client predicts its own move, so it is told when the server holds its strafes apart.
   const std::string strafe = rule("sv_safestrafe");
   info_pair(cfg, "sv_safestrafe", strafe != "0" ? strafe : "");
-  cfg.cheats = rule("cheats") == "1";
+  cfg.cheats = rule("cheats") == "1" || c.cheats != 0;  // its own name, or the console's
   cfg.high_chars = rule("sv_highchars") != "0";
   cfg.map_check = rule("sv_mapcheck") != "0";
   if (const std::string z = rule("sv_zombietime"); !z.empty())

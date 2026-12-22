@@ -231,6 +231,8 @@ bool configured(void* g, const gs::ServerConfig& c, std::string& error) {
         was == game.match_cfg.rules.end() || was->second != p->second)
       game.masters.is_public = p->second == "1";
   q2_votes_rules(game.votes, game.rules, gs::vote_settings(c));
+  if (c.cheats != game.match_cfg.cheats)  // held for the next map, as the game's own setting is
+    game.rules.console(c.cheats != 0 ? "cheats 1" : "cheats 0");
   game.relay.cfg = std::move(relay);
   game.match_cfg = c;
   if (!game.net) {
