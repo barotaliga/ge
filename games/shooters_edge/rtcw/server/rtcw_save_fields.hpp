@@ -21,6 +21,7 @@
 #include "gen3/space.hpp"
 #include "save/io.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_play.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 
 // `Type`'s fields, all of them, walked in the order given.
 #define RTCW_SAVED(Type, ...)               \
@@ -73,6 +74,7 @@ RTCW_SAVED(RtcwMoveKeep, old_event_sequence, external_event, external_event_parm
            accuracy_show, accuracy_hide, identify_client, block_center_view_time);
 RTCW_SAVED(RtcwAnimNow, value);
 RTCW_SAVED(RtcwExertVoice, last_time, last);
+RTCW_SAVED(RtcwRecoil, up, aside);
 RTCW_SAVED(RtcwLoad, strike, blast, reach, speed);
 
 }  // namespace ge::classic
