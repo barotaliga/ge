@@ -427,4 +427,46 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
   return true;
 }
 
+namespace {
+
+// One of the server info's own pairs set, or added: "" takes it out of what clients are told.
+void info_pair(ServerConfig& cfg, const char* key, const std::string& value) {
+  for (auto& [k, v] : cfg.info)
+    if (k == key) {
+      v = value;
+      return;
+    }
+  if (!value.empty()) cfg.info.emplace_back(key, value);
+}
+
+}  // namespace
+
+bool server_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string& error) {
+  const auto rule = [&c](const char* name) {
+    const auto it = c.rules.find(name);
+    return it == c.rules.end() ? std::string() : it->second;
+  };
+  cfg.hostname = c.hostname;
+  info_pair(cfg, "countrycode", c.country);
+  info_pair(cfg, "city", c.city);
+  info_pair(cfg, "coords", c.coords);
+  info_pair(cfg, "hostport", c.public_addr);
+  info_pair(cfg, "*admin", c.admin);
+  info_pair(cfg, "watervis", rule("sv_watervis") == "1" ? "1" : "");
+  // A client predicts its own move, so it is told when the server holds its strafes apart.
+  const std::string strafe = rule("sv_safestrafe");
+  info_pair(cfg, "sv_safestrafe", strafe != "0" ? strafe : "");
+  cfg.cheats = rule("cheats") == "1";
+  cfg.high_chars = rule("sv_highchars") != "0";
+  cfg.map_check = rule("sv_mapcheck") != "0";
+  if (const std::string z = rule("sv_zombietime"); !z.empty())
+    cfg.zombie_s = std::max(0.0, std::atof(z.c_str()));
+  cfg.password = c.password;
+  cfg.spectator_password = c.spectator_password;
+  cfg.rcon_password = c.rcon_password;
+  cfg.timeout_s = c.timeout_s;
+  cfg.flood_msg = c.floodprot_msg;
+  return gs::parse_flood_rule(c.floodprot, cfg.flood, error) && endpoint_settings(c, cfg, error);
+}
+
 }  // namespace shooters_edge::net

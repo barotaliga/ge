@@ -179,6 +179,23 @@ TEST(a_browsers_status_query_lists_the_game_as_coop) {
   CHECK_MSG(info.find("\\maxclients\\8") != std::string::npos, info);
 }
 
+TEST(a_password_typed_on_a_coop_server_locks_it) {
+  Rig r;
+  if (!r.g) return;
+  gs::ServerConfig c = coop_config();
+  c.hostname = "locked coop";
+  c.password = "secret";
+  CHECK_MSG(se::coop_configured(*r.g, c, r.error), r.error);
+  const std::string told = r.status();
+  CHECK_MSG(told.find("\\needpass\\1") != std::string::npos, told);
+  CHECK_MSG(told.find("locked coop") != std::string::npos, told);
+  r.run(400);
+  CHECK(se::coop_seated(*r.g) == 0);  // the visitor gave no password
+  c.password.clear();
+  CHECK_MSG(se::coop_configured(*r.g, c, r.error), r.error);
+  CHECK(r.status().find("needpass") == std::string::npos);
+}
+
 // The server's own console on a coop game: who plays, a setting, a word nobody knows, and a level
 // typed: one that is not there is told and the level goes on, one that is there is played.
 TEST(the_coop_servers_console_takes_its_words) {

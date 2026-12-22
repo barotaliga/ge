@@ -120,6 +120,8 @@ struct MaterialFace {
   // shows of it. The face's own picture then holds everything else.
   bool reflection_runs = false;
   RunningPicture run;
+  // Its faces are seen from behind too (the material culls neither side: a grate, a banner).
+  bool both_sides = false;
 };
 
 // `files` says which pictures are there (a sky whose far box is not in the files is read from

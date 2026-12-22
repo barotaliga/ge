@@ -231,11 +231,10 @@ Flash flash_at(const Blast& b, double now_s) {
   const Fireball f = fireball_at(b, now_s);
   Flash out{};
   for (int i = 0; i < 3; ++i) out.at[i] = f.centre[i];
-  const Blackbody c = blackbody(f.core_k);
+  const HeatLight c = heat_light(f.core_k);
   for (int i = 0; i < 3; ++i) out.colour[i] = c.rgb[i];
   const BlastLook& k = look_of(b);
-  out.candela =
-      f.alive ? kPi * f.radius_m * f.radius_m * blackbody_cd(f.core_k) * f.fire * k.flash : 0;
+  out.candela = f.alive ? kPi * f.radius_m * f.radius_m * c.cd * f.fire * k.flash : 0;
   out.range_m = k.light_range_m * b.scale;
   out.radius_m = std::max(0.5 * f.radius_m, 0.05);
   return out;

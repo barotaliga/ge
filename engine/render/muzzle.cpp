@@ -332,10 +332,10 @@ Flash muzzle_flash_at(const Shot& s, const MuzzlePose& pose, double now_s) {
   const MuzzleFlame f = flame_at(s, pose, now_s);
   Flash out{};
   for (int i = 0; i < 3; ++i) out.at[i] = f.centre[i];
-  const Blackbody c = blackbody(f.core_k);
+  const HeatLight c = heat_light(f.core_k);
   for (int i = 0; i < 3; ++i) out.colour[i] = c.rgb[i];
   const double width = 2 * f.radius_m, length = width * f.stretch;
-  out.candela = f.alive ? length * width * blackbody_cd(f.core_k) * f.fire * k.flash : 0;
+  out.candela = f.alive ? length * width * c.cd * f.fire * k.flash : 0;
   out.range_m = k.light_range_m;
   out.radius_m = std::max(f.radius_m, 0.02);
   return out;

@@ -584,6 +584,9 @@ void qw_shutdown(QwServer& s, const std::string& text);
 // One key of the server info set (empty: removed) and told to every client in the game; nothing
 // when it already holds the value.
 void qw_set_serverinfo(QwServer& s, const std::string& key, const std::string& value);
+// Settings moved while it runs (qw_endpoint_cfg.hpp's `server_settings` onto a copy of `cfg`): in
+// force from now, the ones the server info names told to everyone in the game.
+void qw_take_settings(QwServer& s, const ServerConfig& next);
 // What changed during the map told to everyone in the game (each frame, nothing when nothing did):
 // the move's settings, those the server data carried as keys too (`kMoveVars`), and the rules' own
 // server info keys (classic remix's `cr_`), so a client predicts and shows the match as it is now.

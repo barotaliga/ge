@@ -162,6 +162,72 @@ TEST(the_atlas_packs_without_overlap_and_refuses_what_cannot_fit) {
   CHECK(!pack_morph_atlas(huge, r));
 }
 
+// The upload's bytes against one written vertex by vertex and texel by texel, for one worker and
+// for many: models of different sizes, one with marks, one with no coordinates, one empty.
+TEST(the_models_pack_to_the_same_bytes_with_any_workers) {
+  std::vector<MorphModel> models(23);
+  for (uint32_t m = 0; m < models.size(); ++m) {
+    MorphModel& mm = models[m];
+    const uint32_t n = m == 5 ? 0 : 3 + m * 7 % 40;
+    for (uint32_t f = 0; f < 1 + m % 6; ++f) {
+      std::vector<float> p, q;
+      for (uint32_t v = 0; v < n; ++v) {
+        const float a = static_cast<float>(m * 31 + f * 7 + v);
+        p.insert(p.end(), {a, a * 0.5f, -a});
+        const float s = std::sin(a), c = std::cos(a);
+        q.insert(q.end(), {s * 0.6f, 0.8f, c * 0.6f});
+      }
+      mm.positions.push_back(p);
+      mm.normals.push_back(q);
+    }
+    if (m != 4)
+      for (uint32_t v = 0; v < n * 2; ++v) mm.uv.push_back(static_cast<float>(v) / 90.0f);
+    for (uint32_t v = 0; v + 2 < n; ++v) mm.indices.insert(mm.indices.end(), {v, v + 1, v + 2});
+    mm.skin.width = 5 + m * 3;
+    mm.skin.height = 4 + m % 7;
+    const uint32_t texels = mm.skin.width * mm.skin.height;
+    for (uint32_t i = 0; i < texels * 4; ++i)
+      mm.skin.rgba.push_back(static_cast<uint8_t>(i * 7 + m));
+    if (m % 3 == 0)
+      for (uint32_t i = 0; i < texels; ++i) mm.skin.marks.push_back(static_cast<uint8_t>(i * 5));
+  }
+  std::vector<AtlasRect> rects;
+  CHECK(pack_morph_atlas(models, rects));
+  std::vector<uint32_t> vertices, indices;
+  std::vector<float> uvs;
+  uint32_t rows = 1;
+  for (const AtlasRect& a : rects) rows = std::max(rows, a.y + a.h);
+  std::vector<uint8_t> atlas(size_t{kMorphAtlasSize} * rows * 4, 0);
+  for (size_t m = 0; m < models.size(); ++m) {
+    const MorphModel& mm = models[m];
+    for (size_t f = 0; f < mm.positions.size(); ++f)
+      for (size_t v = 0; v < mm.vertex_count(); ++v) {
+        uint32_t w[4];
+        pack_morph_vertex(&mm.positions[f][v * 3], &mm.normals[f][v * 3], w);
+        vertices.insert(vertices.end(), w, w + 4);
+      }
+    for (size_t v = 0; v < size_t{mm.vertex_count()} * 2; ++v)
+      uvs.push_back(mm.uv.empty() ? 0 : mm.uv[v]);
+    indices.insert(indices.end(), mm.indices.begin(), mm.indices.end());
+    for (size_t i = 0; i < size_t{mm.skin.width} * mm.skin.height; ++i) {
+      const size_t x = rects[m].x + i % mm.skin.width, y = rects[m].y + i / mm.skin.width;
+      uint8_t* t = &atlas[(y * kMorphAtlasSize + x) * 4];
+      std::memcpy(t, &mm.skin.rgba[i * 4], 3);
+      t[3] = mm.skin.marks.empty() ? kMarkPlain : mm.skin.marks[i];
+    }
+  }
+  for (const size_t workers : {size_t{1}, size_t{8}}) {
+    const MorphPacked got = pack_morph_models(models, rects, workers);
+    CHECK(got.vertex_words == vertices.size() && got.atlas_h == rows);
+    CHECK(std::memcmp(got.vertices.get(), vertices.data(), vertices.size() * 4) == 0);
+    CHECK(got.uvs == uvs && got.indices == indices);
+    CHECK(std::memcmp(got.atlas.get(), atlas.data(), atlas.size()) == 0);
+    CHECK(got.first[22].vertex * size_t{4} +
+              models[22].positions.size() * models[22].vertex_count() * 4 ==
+          vertices.size());
+  }
+}
+
 TEST(a_whole_warp_leaves_every_point_and_draws_every_fragment) {
   MorphWarp w;  // shown 1
   const float v[3] = {0.2f, 0.7f, -0.1f};

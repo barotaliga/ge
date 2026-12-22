@@ -43,6 +43,11 @@ const kEdge = 4.0;
 struct VertexOut {
   @builtin(position) position: vec4f,
   @location(0) @interpolate(flat) blast: u32,
+  // The light its smoke gets, one for the whole ball, so no pixel looks up the sun and the sky.
+  @location(1) @interpolate(flat) sun_in: vec3f,
+  @location(2) @interpolate(flat) sky_in: vec3f,
+  @location(3) @interpolate(flat) fire_in: vec3f,
+  @location(4) @interpolate(flat) fire_dimmed: f32,
 }
 
 const kCorners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
@@ -53,6 +58,16 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   var out: VertexOut;
   out.blast = iid;
   let b = blasts[iid];
+  // The light the smoke gets: the sun at the ball's height, the sky's from above, the fire's
+  // from inside it (the core's glow, by how much still burns).
+  // As far as the open sky reaches it, and the room's own light (in whites: a white surface's
+  // luminance, so its irradiance is pi times it).
+  let world_c = b.centre.xyz + frame.eye.xyz;
+  out.sun_in = sun_light(world_c.y, world_c.xz) * b.light.w;
+  out.sky_in = sky_irradiance(vec3f(0.0, 1.0, 0.0)) * b.light.w +
+               b.light.rgb * (PI * white_luminance());
+  out.fire_dimmed = fire_dimmed();
+  out.fire_in = fire_light(mix(kBlackbodyLoK, b.state.x, 0.85), out.fire_dimmed) * b.state.y * 0.35;
   let c = kCorners[vid];
   if (b.more.x > 0.5) {
     out.position = vec4f(c, 0.5, 1.0);
@@ -89,14 +104,17 @@ fn jitter(px: vec2f) -> f32 {
 // by day: an eye opened to the dark would see the whole ball clip to white and the bloom spread it
 // over the picture. Its temperatures keep their colours and their steps, since all dim alike.
 const kFireDayCd = 25000.0;  // a white face's luminance on a clear day, cd/m^2
-fn fire_light(kelvin: f32) -> vec3f {
+// `dimmed` is `fire_dimmed`'s answer: one for the frame, so the vertices work it out.
+fn fire_dimmed() -> f32 {
+  let unit = frame.world.y / kSunLux;
+  return min(1.0, kWhiteKey / (kFireDayCd * unit * max(exposure(), 1e-20)));
+}
+fn fire_light(kelvin: f32, dimmed: f32) -> vec3f {
   let x = blackbody_coord(kelvin);
   let i = u32(x);
   let lo = xp.table[i];
   let hi = xp.table[min(i + 1u, kBlackbodyRows - 1u)];
-  let unit = frame.world.y / kSunLux;
-  let by_day = kWhiteKey / (kFireDayCd * unit * max(exposure(), 1e-20));
-  return blackbody_mix(lo, hi, x - f32(i), 1.0) * xp.info.z * unit * min(1.0, by_day);
+  return blackbody_mix(lo, hi, x - f32(i), 1.0) * xp.info.z * (frame.world.y / kSunLux) * dimmed;
 }
 
 // A vector with its part along `axis` shrunk by `stretch`.
@@ -176,8 +194,8 @@ fn chord(q: vec3f, dir: vec3f) -> f32 {
 // The march through blast `index` along the ray of the render's pixel `px` (its centre, in the
 // full render's pixels), cut by the scene's depth `dz` there; `seed` is the pixel the jitter
 // reads. Premultiplied light and its alpha (0: nothing).
-fn march(index: u32, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
-  let b = blasts[index];
+fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
+  let b = blasts[in.blast];
   let uv = px * frame.size.zw;
   let ray = view_ray(frame, uv);
   let centre = b.centre.xyz;
@@ -221,15 +239,10 @@ fn march(index: u32, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   let side_b = cross(axis, side_a);
   let dt = (t1 - t0) / f32(kSteps);
   let sun = frame.sun.xyz;
-  let world_c = centre + frame.eye.xyz;
-  // The light the smoke gets: the sun at the ball's height, the sky's from above, the fire's
-  // from inside it (the core's glow, by how much still burns).
-  // As far as the open sky reaches it, and the room's own light (in whites: a white surface's
-  // luminance, so its irradiance is pi times it).
-  let sun_in = sun_light(world_c.y, world_c.xz) * b.light.w;
-  let sky_in = sky_irradiance(vec3f(0.0, 1.0, 0.0)) * b.light.w +
-               b.light.rgb * (PI * white_luminance());
-  let fire_in = fire_light(mix(kBlackbodyLoK, core_k, 0.85)) * fire * 0.35;
+  let sun_in = in.sun_in;
+  let sky_in = in.sky_in;
+  let fire_in = in.fire_in;
+  let sunlit = any(sun_in > vec3f(0.0));
   // The way the gas is lit from: the sun as far as it reaches, else straight down from above (a
   // room's lamps and the open sky). The smoke between a point and its light shades it, so the
   // cloud's underside and far side go dark and its lit tops stand out: a volume, not a disc.
@@ -269,10 +282,14 @@ fn march(index: u32, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
         // away from the light dark, the side toward it bright) and two reads of the billows at
         // 0.25 and 0.6 radii (the lobes' own shade on each other); toward the up sky the chord
         // alone; toward the fire at the centre one read half way in.
-        let k1 = cover_at(b, q + key * 0.25, axis, stretch, flow, side_a, side_b);
-        let k2 = cover_at(b, q + key * 0.6, axis, stretch, flow, side_a, side_b);
+        // No sun on it (a closed room, night): nothing to shade, so none of the key's reads.
         let thick = presence * kExtinction;
-        let to_key = thick * (0.3 * chord(q, key) + 0.2 * k1 + 0.25 * k2);
+        var to_key = 0.0;
+        if (sunlit) {
+          let k1 = cover_at(b, q + key * 0.25, axis, stretch, flow, side_a, side_b);
+          let k2 = cover_at(b, q + key * 0.6, axis, stretch, flow, side_a, side_b);
+          to_key = thick * (0.3 * chord(q, key) + 0.2 * k1 + 0.25 * k2);
+        }
         let to_sky = thick * 0.3 * chord(q, vec3f(0.0, 1.0, 0.0));
         var to_core = 0.0;
         if (fire > 0.01) {
@@ -287,7 +304,10 @@ fn march(index: u32, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
         scatter = b.soot.rgb / PI * (sun_in * lit + sky_in * skylit) +
                   b.soot.rgb * fire_in * glow * clamp(1.2 - g.r, 0.0, 1.0);
       }
-      let source = fire_light(kelvin) * b.more.z * burning * heat + scatter * smoky;
+      var source = scatter * smoky;
+      if (heat > 0.0) {  // smoke gone cold gives no light of its own
+        source += fire_light(kelvin, in.fire_dimmed) * b.more.z * burning * heat;
+      }
       light += trans * a * source;
       trans *= 1.0 - a;
       if (trans < 0.01) {
@@ -309,7 +329,7 @@ const kClear = 0.002;
 @fragment
 fn fs_main(in: VertexOut) -> FragmentOut {
   let dz = textureLoad(scene_depth, vec2i(in.position.xy), 0);
-  let c = march(in.blast, in.position.xy, in.position.xy, dz);
+  let c = march(in, in.position.xy, in.position.xy, dz);
   if (c.a <= kClear) {
     discard;
   }
@@ -336,7 +356,7 @@ fn block_depth(h: vec2i) -> f32 {
 @fragment
 fn fs_half(in: VertexOut) -> @location(0) vec4f {
   let h = vec2i(in.position.xy);
-  let c = march(in.blast, in.position.xy * 2.0, in.position.xy, block_depth(h));
+  let c = march(in, in.position.xy * 2.0, in.position.xy, block_depth(h));
   if (c.a <= kClear) {
     discard;
   }

@@ -342,6 +342,7 @@ std::vector<uint32_t> textures_played_over(const Map& map, const MaterialBook& b
 
 MaterialFace material_face(const Material& m, const MaterialFiles& files) {
   MaterialFace f;
+  f.both_sides = m.cull == Cull::none;
   const int drawn = m.drawn();
   const auto stage_at = [&m](int i) -> const Stage& { return m.stages[size_t(i)]; };
   if (m.sky) {
@@ -604,6 +605,7 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
 MapPicture face_picture(std::string_view name, const MaterialFace& face,
                         const FacePictures& pictures) {
   MapPicture out;
+  out.both_sides = face.both_sides;
   out.name = std::string(name);
   out.light = face.light;
   if (face.kind == FaceKind::hidden) {
