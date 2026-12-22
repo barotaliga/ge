@@ -96,6 +96,7 @@ struct RtcwFigurePose {
   float flash_roll = 0, barrel_roll = 0;  // degrees
   const RtcwArmour* armour = nullptr;     // a heavy cast's plates (rtcw_figure_armour.hpp)
   int32_t damage = 0;                     // the cast's damage bits
+  bool bare = false;                      // its hat is off
   float spinner_yaw = 0;                  // degrees (rtcw_spinner_yaw)
 };
 

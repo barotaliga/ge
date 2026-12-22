@@ -414,6 +414,7 @@ void round(Scene& s, const RtcwSceneHit& hit) {
 }
 
 void take(Scene& s, const RtcwSceneHit& hit) {
+  if (hit.kind == RtcwHitKind::kHatOff) return lose_hat(s, hit);
   if (hit.kind != RtcwHitKind::kInBody && hit.body >= 0) bleed(s, hit);
   switch (hit.kind) {
     case RtcwHitKind::kRound:

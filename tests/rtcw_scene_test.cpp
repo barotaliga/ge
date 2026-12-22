@@ -221,3 +221,73 @@ TEST(every_weapon_a_figure_may_hold_has_a_model) {
   CHECK(held[size_t(gc::kRtcwWeaponVenom)].spun_barrel);
   CHECK(held[0].gun.empty());
 }
+
+TEST(a_lamp_flickers_by_its_levels_and_the_last_letter_is_never_shown) {
+  std::vector<std::string> texts = level_texts();
+  texts[880 + 1] = "151 mzaa 0 0 0";
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(texts, gc::RtcwRelease::kSingle, 2);
+  CHECK(book.lamps.size() == size_t{1});
+  if (book.lamps.size() != 1) return;
+  const auto near = [](float a, float b) { return a - b < 0.01f && b - a < 0.01f; };
+  CHECK(near(cl::rtcw_lamp_reach(book.lamps[0], 0), 300));
+  CHECK(near(cl::rtcw_lamp_reach(book.lamps[0], 50), 570.8333f));
+  CHECK(near(cl::rtcw_lamp_reach(book.lamps[0], 200), 0));
+  CHECK(near(cl::rtcw_lamp_reach(book.lamps[0], 300), 300));
+  gc::RtcwEntityState torch = told(151, 0), steady = told(152, 4), dark = told(153, 0);
+  torch.constant_light = 0x0a0080ff;
+  steady.constant_light = 0x32ffffff;
+  const cl::RtcwScene s = drawn(book, {torch, steady, dark});
+  CHECK(s.lamps.size() == size_t{2});
+  if (s.lamps.size() != 2) return;
+  CHECK(s.lamps[0].colour[0] == 1.0f);
+  CHECK(s.lamps[0].colour[2] == 0.0f);
+  CHECK(s.lamps[1].reach == 200.0f);
+}
+
+TEST(a_text_that_tells_of_no_levels_is_no_lamp) {
+  CHECK(cl::rtcw_lamp_levels("").entity == -1);
+  CHECK(cl::rtcw_lamp_levels("12 m 0 0 0").entity == -1);
+  CHECK(cl::rtcw_lamp_levels("12 aaz 0 0 -30").levels == "aa");
+}
+
+TEST(a_treasure_glows_a_hot_meal_steams_and_so_does_a_wreck) {
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
+  gc::RtcwEntityState gold = told(7, 2), meal = told(8, 2), wreck = told(9, 22);
+  gold.model = item_row("item_treasure");
+  meal.model = item_row("item_health_turkey");
+  wreck.model = 2;
+  wreck.frame = 2;
+  const cl::RtcwScene s = drawn(book, {gold, meal, wreck});
+  CHECK(s.models.size() == size_t{3});
+  if (s.models.size() != 3) return;
+  CHECK(s.models[0].treasure && !s.models[0].steams);
+  CHECK(s.models[1].steams && !s.models[1].treasure);
+  CHECK(s.models[2].steams);
+}
+
+TEST(a_plane_flies_with_its_propeller_and_fires) {
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
+  gc::RtcwEntityState plane = told(7, 4), firing = told(8, 4), door = told(9, 4);
+  plane.model2 = firing.model2 = door.model2 = 2;
+  plane.density = 7;
+  firing.density = 8;
+  const cl::RtcwScene s = drawn(book, {plane, firing, door});
+  CHECK(s.models.size() == size_t{3});
+  if (s.models.size() != 3) return;
+  CHECK(s.models[0].plane == cl::RtcwPlane::kFlies);
+  CHECK(s.models[1].plane == cl::RtcwPlane::kFires);
+  CHECK(s.models[2].plane == cl::RtcwPlane::kNone);
+}
+
+TEST(a_hat_knocked_off_is_told_as_a_hit) {
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
+  gc::RtcwEntityState guard = told(3, 1);
+  guard.client = 3;
+  guard.event_sequence = 1;
+  guard.events[0] = 78;
+  const cl::RtcwScene s = drawn(book, {guard});
+  CHECK(s.hits.size() == size_t{1});
+  if (s.hits.size() != 1) return;
+  CHECK(s.hits[0].kind == cl::RtcwHitKind::kHatOff);
+  CHECK(s.hits[0].body == 3);
+}
