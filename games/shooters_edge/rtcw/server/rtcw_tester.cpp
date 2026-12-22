@@ -42,7 +42,8 @@ constexpr int32_t kStillMs = 2000, kStillJumpMs = 400, kStillSideMs = 900, kSide
 constexpr float kSidestep = 48;
 constexpr size_t kFarRound = 80, kFarRoundHurt = 250;  // points of a way
 constexpr int32_t kWantsMs = 8000, kWantsHurtMs = 20'000;
-constexpr int32_t kHuntMs = 10'000, kSeeMs = 3000, kTryMs = 4000, kShutOffMs = 2000, kKeepsMs = 2000;
+constexpr int32_t kHuntMs = 10'000, kSeeMs = 3000, kTryMs = 4000, kShutOffMs = 2000,
+                  kKeepsMs = 2000;
 constexpr float kDoorNear = 160, kHandReach = 80, kBeside = 40, kAimed = 4;
 constexpr float kByBrink = 0.6f;  // of his speed, beside a deep fall
 constexpr float kStepBack = -0.3f, kSwing = 80;
@@ -513,9 +514,8 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
       !waits && (foe.away > kTooFar || now - t.hurt_him_at > (foe.brawls ? kHoldMs * 3 : kHoldMs));
   // The gun in his hands stays there while he reloads, and while one he fought may show again.
   const bool keeps = rtcw_tester_reloads(ps) || now - t.quiet_since < kKeepsMs;
-  const int32_t gun = foe.slot < 0 && keeps
-                          ? ps.weapon
-                          : rtcw_tester_gun(ps, foe.away, manner, foe.stands);
+  const int32_t gun =
+      foe.slot < 0 && keeps ? ps.weapon : rtcw_tester_gun(ps, foe.away, manner, foe.stands);
   const bool knife = gun == gc::kRtcwWeaponKnife;
   cmd.weapon = uint8_t(gun);
   std::erase_if(t.given_up, [&](const RtcwTesterGivenUp& g) { return now - g.at > kGiveUpMs; });

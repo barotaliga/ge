@@ -31,8 +31,8 @@ constexpr float kFlat = 0.7f;                  // the least a floor's normal poi
 // On a slope just short of that one step aside sets him sliding: a road round it is worth its time.
 constexpr float kNearlySteep = 0.8f, kSteepCost = 12;
 constexpr float kHurts = 230, kHurtCost = 300;  // a fall deeper than this costs health
-constexpr int32_t kWeak = 60;                   // of his health: he takes no such fall if he can help it
-constexpr float kSheer = 0.3f;                  // and a slope's he slides down
+constexpr int32_t kWeak = 60;   // of his health: he takes no such fall if he can help it
+constexpr float kSheer = 0.3f;  // and a slope's he slides down
 constexpr float kHopCost = 60, kCrouchCost = 3, kFallCost = 40, kClimbCost = 2, kDownCost = 1,
                 kEdgeCost = 6, kBrinkCost = 24;
 constexpr int32_t kSlick = 0x2;

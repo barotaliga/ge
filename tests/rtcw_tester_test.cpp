@@ -69,7 +69,7 @@ class Passage {
     world.models.push_back({brush({700, 712, 1, 120})});
     world.models.push_back({brush({800, 808, 1, 499})});
     world.models.push_back({brush({640, 648, 40, 48}, 60, 64)});  // a button on the wall
-    world.models.push_back({brush({560, 600, 1, 60}, 30, 64)});  // an area by the wall
+    world.models.push_back({brush({560, 600, 1, 60}, 30, 64)});   // an area by the wall
     std::string text = R"({"classname" "worldspawn"}
 {"classname" "info_player_start" "origin" "0 0 24"}
 {"classname" "func_explosive" "model" "*2" "spawnflags" "4" "type" "wood" "health" ")";

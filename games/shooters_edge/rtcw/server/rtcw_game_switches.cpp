@@ -569,8 +569,7 @@ bool rtcw_switch_use(RtcwGameRules& r, int32_t entity, int32_t user) {
       break;
     case kRtcwSpawnTargetScriptTrigger:
       // What goes off while the level settles, nobody in it yet, tells no one: an alarm does so.
-      if (!e.ai_name.empty() && somebody_plays(r))
-        r.campaign.calls.push_back({"player", e.target});
+      if (!e.ai_name.empty() && somebody_plays(r)) r.campaign.calls.push_back({"player", e.target});
       use_targets(r, entity, user);
       break;
     case kRtcwSpawnTargetAlarm:
@@ -625,8 +624,7 @@ bool rtcw_switch_use(RtcwGameRules& r, int32_t entity, int32_t user) {
       s->on = !s->on;
       if (!s->on || (e.spawnflags & kFiresOn) == 0) break;
       // What goes off while the level settles, nobody in it yet, tells no one: an alarm does so.
-      if (!e.ai_name.empty() && somebody_plays(r))
-        r.campaign.calls.push_back({"player", e.target});
+      if (!e.ai_name.empty() && somebody_plays(r)) r.campaign.calls.push_back({"player", e.target});
       use_targets(r, entity, user);
       break;
     }

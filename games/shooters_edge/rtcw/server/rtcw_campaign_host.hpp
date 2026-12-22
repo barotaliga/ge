@@ -55,7 +55,8 @@ class RtcwScriptHost {
   // The think's ear, for the orders that ask it.
   void listen(const RtcwCastEar* ear) { ear_ = ear; }
 
-  // Only till the player is in: the moment a level starts with, and the one it ends with, are played.
+  // Only till the player is in: the moment a level starts with, and the one it ends with, are
+  // played.
   bool held() const { return c_.gathering; }
   bool loading() const { return false; }
   ge::core::Rng& rng() { return c_.rng; }
