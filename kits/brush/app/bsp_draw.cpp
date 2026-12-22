@@ -101,37 +101,43 @@ void encode_bsp_shadows(const BspDraw& d, const gpu::PipelineSet& pipelines, r::
   };
   // Only the maps prepare_bsp found stale: the lights new to a slot, the orthographic cameras
   // that moved; timed together as "bsp.shadows".
-  const int cube_passes = lights ? int(d.fresh_slots.size()) * 6 : 0;
+  const int cube_passes = lights ? int(d.fresh_slots.size()) : 0;
   const int caster_passes = lights && (d.caster_lights > 0 || d.sun_caster) ? 1 : 0;
   int parts = cube_passes + caster_passes;
   for (uint32_t k = 0; k < kOrthos; ++k) parts += d.ortho_fresh[k] ? 1 : 0;
   if (parts == 0) rec.compute(encoder, "bsp.shadows").End();
   {
     int part = 0;
-    const auto shadow_pass = [&](const wgpu::TextureView& view, uint32_t job, bool sky) {
+    // A fresh cube: its six sides in one pass, each its tile of the cube's layer (a pass a side
+    // cost more than what it drew on a tiled GPU), each drawing the faces its light's reach comes
+    // to (cube_faces.hpp).
+    const auto cube_pass = [&](size_t slot, const std::array<uint32_t, 7>& first) {
       wgpu::RenderPassDepthStencilAttachment depth{};
-      depth.view = view;
+      depth.view = d.cube_layers[slot];
       depth.depthLoadOp = wgpu::LoadOp::Clear;
       depth.depthStoreOp = wgpu::StoreOp::Store;
       depth.depthClearValue = 1.0f;
       wgpu::RenderPassDescriptor desc{};
       desc.depthStencilAttachment = &depth;
       wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, "bsp.shadows", part++, parts);
-      rec.current().draws += sky ? 2 : 1;
+      rec.current().draws += (first[6] - first[0]) / 2;
       pass.SetPipeline(pipelines.render(d.p_shadow));
       pass.SetBindGroup(0, d.shadow_group);
       pass.SetVertexBuffer(0, d.vertices);
       pass.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
-      draw_solid(pass, job);
-      if (sky && d.range[kSky][1] > 0)
-        pass.DrawIndexed(d.range[kSky][1], 1, d.range[kSky][0], 0, job);
+      const float size = float(kCubeSize);
+      for (uint32_t f = 0; f < 6; ++f) {
+        if (first[f] == first[f + 1]) continue;
+        pass.SetViewport(float(f % 3) * size, float(f / 3) * size, size, size, 0, 1);
+        for (uint32_t r = first[f]; r < first[f + 1]; r += 2)
+          pass.DrawIndexed(d.cube_draws[r + 1], 1, d.cube_draws[r], 0, uint32_t(slot * 6) + f);
+      }
       pass.End();
     };
     const uint32_t first_ortho = uint32_t(kMaxShadowed * 6);
     if (lights)
-      for (const int slot : d.fresh_slots)
-        for (int f = 0; f < 6; ++f)
-          shadow_pass(d.cube_layers[size_t(slot) * 6 + size_t(f)], uint32_t(slot * 6 + f), true);
+      for (size_t k = 0; k < d.fresh_slots.size(); ++k)
+        cube_pass(size_t(d.fresh_slots[k]), d.cube_first[k]);
     // An orthographic map (the sun's, the zenith's) sees its level's sky only through
     // the sky faces: the solid faces' depth, the sky faces that stand nearer marking the stencil,
     // and every texel left unmarked shut at the near plane (kOrthoFormat). A closed level has no
