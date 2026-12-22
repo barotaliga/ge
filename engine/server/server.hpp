@@ -178,6 +178,9 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   // The game's own rules (ServerGame::rules: `fraglimit`, `timelimit`) by name, as set; empty is
   // unset, the game's own default.
   std::map<std::string, std::string> rules;
+  // `rules` as the running game last had them: what `create` read, then each one told since
+  // (main.hpp's sync_created).
+  std::map<std::string, std::string> rules_told;
   // The settings the config made with `set` that nothing registered (a mod's own, such as a
   // match mod's switches), by name, as set: handed to a game whose rules read their own.
   std::map<std::string, std::string> created;

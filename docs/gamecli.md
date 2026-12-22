@@ -67,26 +67,32 @@ player's agent installs it with `secli skill > ~/.claude/skills/shooters-edge/SK
 
 ## Settings
 
-- **The player's config** is the game's own `config.cfg`, read on a console of the CLI's own and
-  written back with the console's `save_text`, so a change is saved exactly as the game saves
-  it. Only `config.cfg` is written; a setting `autoexec.cfg` also sets is named, since it wins at
-  the start. The game reads its config at its start and writes it at its quit: change settings
-  while it is closed, or in its console while it runs. A game of a series (`Places::series`:
-  Shooter's Edge's one config for every classic game) reads the series' file first; a change goes
-  to the game's `config.cfg` when that file names the setting (the game's own meaning), else to
-  the series' file.
+- **The player's config** is the game's own `config.cfg`, read on a console of the CLI's own. A
+  change edits the one line that sets the setting (`engine/console/cfg_edit.hpp`: replaced where
+  it stands, added, or taken out by a reset) and leaves every other byte alone, since the CLI
+  knows neither the game's default binds nor every tier. A setting `autoexec.cfg` also sets is
+  named, since it wins at the start. The game reads its config at its start and writes it at its
+  quit: change settings while it is closed, or in its console while it runs. A game of a series
+  (`Places::series`: Shooter's Edge's one config for every classic game) reads the series' file,
+  then its own `config.cfg`, then the config the player saved for it (`Places::own`); a change
+  goes to the last of them that sets the setting, else to the series' file.
+- **Its names** are the game's too: with `Spec::add_game_layer` a game's own spelling of a setting
+  reads and sets it.
 - **Described and checked** by the game's registration: the settings the CLI links itself
   (`Spec::add_cvars`: everything the game's libraries without a window register) and the
   **catalog** the window writes beside the config each time it saves (`cvars.txt`,
   `engine/console/catalog.hpp`: every cvar's kind, flags, default, range and help). With the
   catalog a value is clamped and refused by tier as the game would; an unknown name is refused
-  with the nearest. Without one, an unknown name is kept and the answer says so.
+  with the nearest. A word for a number or a switch, and a word that is none of a setting's, are
+  refused. Without a catalog, an unknown name is kept and the answer says so.
 - **A server's settings** (`sv_` names, the game's rules) are refused by `settings set` and
   written by `server set` into the base game directory's `server.cfg`, the line that sets it
   rewritten in place. `server settings` works them out exactly as the dedicated process does
-  (`engine/server/config.hpp`'s layers, in this process) and says where each value came from.
+  (`engine/server/config.hpp`'s layers, in this process) and says where each value came from. A
+  CLI that serves several games names the one meant with `Spec::server_game_of`, and tells the
+  dedicated program with `Spec::dedicated_words`.
 - **Checked and tidied** without running (`engine/console/cfg_tidy.hpp`): `settings check` and
-  `server check` read a cfg (the player's `config.cfg`, the install's `server.cfg`, or a file
+  `server check` read a cfg (every config of the player's above, the install's `server.cfg`, or a file
   named) and list each line that sets a setting the game lacks (with the nearest name), a value
   none of the setting's own values fit (with what it takes, from the catalog's `values`) or a
   setting set twice; they exit 1 when they find one. `settings format` and `server format` write
