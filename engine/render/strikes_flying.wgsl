@@ -19,6 +19,7 @@ const kSparks = 10u;
 const kPuffVerts = 30u;    // kPuffs quads
 const kChipVerts = 168u;   // kChips pieces of four faces
 const kGravity = 9.81;
+const kGritStop = 0.16;    // s: the air stops grit within this
 const kShutter = 0.014;    // s: how much of its flight a spark smears over
 
 struct FlyOut {
@@ -128,8 +129,8 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
       return nowhere();
     }
     let d = strike_dealt(s.seed, 0x3000u + k);
-    // Two real lumps a hit, seen across a room, and grit round them.
-    let big = s.chip_m * select(0.34 + 0.6 * d * d, 1.0 + 0.35 * d, k < 2u);
+    // A few real lumps a hit, seen across a room, and crumbs round them.
+    let big = s.chip_m * select(0.38 + 0.5 * d, 1.0 + 0.6 * d, k < 4u);
     let way = strike_way(s, axes, k, 1.15);
     let v = way * s.speed * (0.25 + 0.75 * strike_dealt(s.seed, 0x4000u + k)) * (1.1 - 0.5 * d);
     let from_p = at + s.normal * 0.01 + axes[0] * (s.radius * (d - 0.5));
@@ -202,18 +203,22 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
     o.q = vec4f(q, 3.0, 0.0);
     return o;
   }
-  // THE SPARKS.
-  if (f32(k) >= s.sparks) {
+  // THE SPARKS of metal; every other surface throws GRIT the same way, short streaks of its own
+  // colour that fly fast, are stopped by the air and fall. No light of their own.
+  let grit = (s.kind & 15u) != 1u && (s.kind & kStrikeMolten) == 0u;
+  if (!grit && f32(k) >= s.sparks) {
     return nowhere();
   }
-  let life = 0.12 + 0.42 * d * d;
+  let life = select(0.12 + 0.42 * d * d, 0.12 + 0.26 * d, grit);
   if (age > life) {
     return nowhere();
   }
   let way = strike_way(s, axes, 0x200u + k, 0.95);
   let v0 = way * s.speed * (1.0 + 1.6 * strike_dealt(s.seed, 0x7000u + k));
-  let f = strike_flight(at + s.normal * 0.008, v0, age, floor_y, 0.45);
-  let tail_t = max(age - kShutter, 0.0);
+  let head_t = select(age, kGritStop * (1.0 - exp(-age / kGritStop)), grit);
+  let old = max(age - kShutter, 0.0);
+  let tail_t = select(old, kGritStop * (1.0 - exp(-old / kGritStop)), grit);
+  let f = strike_flight(at + s.normal * 0.008, v0, head_t, floor_y, 0.45);
   let tail = strike_flight(at + s.normal * 0.008, v0, tail_t, floor_y, 0.45).p;
   let mid_e = normalize(-(f.p + tail) * 0.5);
   let along = f.p - tail;
@@ -221,15 +226,21 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
   let dirn = along / len;
   let side = normalize(cross(dirn, mid_e) + vec3f(1e-6, 0.0, 0.0));
   let dist = length(f.p);
-  let thin = 0.0011;
+  let thin = select(0.0011, s.chip_m * (0.05 + 0.09 * d), grit);
   let wide = max(thin, dist * clock.pixel * 0.6);
-  let kelvin = mix(2500.0, 1150.0, age / life);
   let base = mix(tail, f.p, 0.5 + 0.5 * q.x) + dirn * (wide * q.x) + side * (wide * q.y);
   o.position = frame.view_proj * vec4f(base, 1.0);
-  let gone = 1.0 - smoothstep(0.75, 1.0, age / life);
-  o.colour = vec4f(strike_heat(kelvin) * (2.4 * gone * min(1.0, 0.25 + thin / wide)), 0.0);
+  let gone = 1.0 - smoothstep(select(0.75, 0.3, grit), 1.0, age / life);
   o.q = vec4f(q, 2.0, 0.0);
   o.more = vec4f(len / wide, 0.0, 0.0, 0.0);
+  if (grit) {
+    o.q.z = 4.0;
+    o.colour = vec4f(min(strike_pale(s.wall) * 0.92, vec3f(0.9)) * strike_light(s),
+                     0.85 * gone * min(1.0, thin / wide));
+    return o;
+  }
+  let kelvin = mix(2500.0, 1150.0, age / life);
+  o.colour = vec4f(strike_heat(kelvin) * (2.4 * gone * min(1.0, 0.25 + thin / wide)), 0.0);
   return o;
 }
 
@@ -267,6 +278,15 @@ fn fs_flying(in: FlyOut) -> FlyPixel {
     let edge = 1.0 - in.q.y * in.q.y;
     let end = 1.0 - smoothstep(0.7, 1.0, abs(in.q.x));
     o.colour = vec4f(in.colour.rgb * (edge * end * (0.35 + 0.65 * smoothstep(-1.0, 0.8, in.q.x))), 0.0);
+    return o;
+  }
+  if (what > 3.5) {
+    // Grit: a smear of dust, thin at both ends.
+    let edge = 1.0 - in.q.y * in.q.y;
+    let end = 1.0 - smoothstep(0.35, 1.0, abs(in.q.x));
+    let a = in.colour.a * edge * end;
+    o.colour = vec4f(in.colour.rgb * a, a);
+    o.motion.z = a;
     return o;
   }
   let r2 = dot(in.q.xy, in.q.xy);

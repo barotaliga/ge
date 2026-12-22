@@ -86,6 +86,8 @@ gr::Strike aim(const Face& f, const char* round, const Shot& o, uint32_t seed, d
   h.surface = gr::strike_surface(f.surface);
   h.round = gr::strike_round(round);
   for (int k = 0; k < 3; ++k) h.wall[k] = f.paint[k];
+  for (float& lit : h.light)
+    lit = 1.9f;  // the yard's sun and sky on the face, as the walls show it
   h.floor_y = 0;
   h.seed = seed;
   h.born_s = born_s;
