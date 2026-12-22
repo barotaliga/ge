@@ -162,7 +162,7 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
 | cvar.sv_cheats | sv_cheats "" (game reads) | the game reads the engine's cheat state to allow give, god, noclip and the rest | game | missing | rank 1: cheat gate |
-| cvar.gamename | gamename (SI R) | the game version string ("RTCW-MP" family) in serverinfo | game | missing | rank 2: server browser shows it |
+| cvar.gamename | gamename (SI R) | the game version string ("RTCW-MP" family) in serverinfo | game | done | rtcw/net/rtcw_serve |
 | cvar.gamedate | gamedate (R) | build date of the game module | game | missing | rank 3:  |
 | cvar.g_restarted | g_restarted "0" (R) | set while a warmup-ending map_restart runs so the warmup is not entered again | game | missing | rank 2:  |
 | cvar.sv_mapname | sv_mapname "" (SI R) | current map name in serverinfo | game | missing | rank 2:  |
@@ -201,7 +201,7 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.g_log | g_log "" (A) | log file name; empty prints "Not logging to disk." | game | missing | rank 2:  |
 | cvar.g_logSync | g_logSync "0" (A) | flush the log on every write | game | missing | rank 3:  |
 | cvar.g_password | g_password "" (U) | join password; also sets g_needpass; wrong one refused "Invalid password" ("none" counts as empty) | game | missing | rank 2:  |
-| cvar.g_needpass | g_needpass (set by game) | 1 when a password is set, for browsers | game | missing | rank 2:  |
+| cvar.g_needpass | g_needpass (set by game) | 1 when a password is set, for browsers | game | done | rtcw/net/rtcw_serve |
 | cvar.g_banIPs | g_banIPs "" (A) | space-separated banned address masks kept by addip/removeip | game | missing | rank 2:  |
 | cvar.g_filterBan | g_filterBan "1" (A) | 1 the ban list bans; 0 it is an allow list; refusal "You are banned from this server." | game | missing | rank 2:  |
 | cvar.dedicated | dedicated "0" (game reads) | on a dedicated server chat and voice are echoed and console text is broadcast as "server:" | game | missing | rank 2:  |
@@ -252,8 +252,8 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.g_arenasFile | g_arenasFile "" (I R) | arena list override for bots | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_bot_fill.cpp) |
 | cvar.g_botsFile | g_botsFile "" (I R) | bot list override | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_server_settings.cpp) |
 | cvar.bot_enable | bot_enable (game reads) | when 1 the game sets up the bot AI and botlib at map start | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_server_settings.cpp) |
-| cvar.bot_minplayers | bot_minplayers "0" (SI) | fill teams with bots up to this many players | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_bot_fill.cpp) |
-| cvar.g_spSkill | g_spSkill (game reads) | default bot skill for addbot | engine | missing | rank 3: in q3 module: lift to kit |
+| cvar.bot_minplayers | bot_minplayers "0" (SI) | fill teams with bots up to this many players | engine | done | rtcw/net/rtcw_match_dedicated, rtcw/net/rtcw_match_roster |
+| cvar.g_spSkill | g_spSkill (game reads) | default bot skill for addbot | engine | done | rtcw/net/rtcw_match_dedicated, rtcw/net/rtcw_match_roster |
 | cvar.bot_thinktime | bot_thinktime "100" | ms between bot AI thinks | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_brain.cpp) |
 | cvar.memorydump | memorydump "0" | set to dump botlib memory use | engine | missing | rank 3:  |
 | cvar.bot_rocketjump | bot_rocketjump "1" | bots may rocket jump | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_brain.cpp) |
@@ -319,7 +319,7 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | svcmd.entitylist | entitylist | prints every entity with its type and classname | game | missing | rank 3:  |
 | svcmd.forceteam | forceteam <player> <team> | moves a player to a team | game | missing | rank 2:  |
 | svcmd.game_memory | game_memory | prints game memory use | game | missing | rank 3:  |
-| svcmd.addbot | addbot <name> [skill 1-4] [team] [msec delay] | adds a bot ("Usage: Addbot <botname> [skill 1-4] [team] [msec delay]"; "Error: Bot '%s' not defined"; "Unable to add bot.  All player slots are in use.") | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_server.cpp) |
+| svcmd.addbot | addbot <name> [skill 1-4] [team] [msec delay] | adds a bot ("Usage: Addbot <botname> [skill 1-4] [team] [msec delay]"; "Error: Bot '%s' not defined"; "Unable to add bot.  All player slots are in use.") | engine | done | rtcw/net/rtcw_match_roster: by name, skill, side and class |
 | svcmd.addip | addip <mask> | adds an address mask to g_banIPs ("Usage:  addip <ip-mask>") | game | missing | rank 2:  |
 | svcmd.removeip | removeip <mask> | removes a mask ("Removed." / "Didn't find %s.") | game | missing | rank 2:  |
 | svcmd.listip | listip | prints g_banIPs | game | missing | rank 3:  |
@@ -751,6 +751,6 @@ The MP game links the Q3-era bot code (ai_main, ai_dmq3, ai_dmnet, ai_team, ai_c
 | bot.chat.replies | bot team replies | accompany/camp/patrol/defend/kill/get item start, stop and arrive lines, "where is", "who is", location reports, "joined team"/"left team", dismissed, checkpoint confirm or invalid | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_brain_team.cpp) |
 | bot.say.teamleader | team says "I'm the team leader" and leadership lines | spoken by a bot that takes the lead | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_brain_team.cpp) |
 | bot.say.debug | "what do you say?", "I need more key points to patrol", "the part of my brain to create formations has been damaged" | bot answers to unsupported orders | engine | missing | rank 3:  |
-| bot.prints | "Usage: Addbot <botname> [skill 1-4] [team] [msec delay]", "%i arenas parsed", "%i bots parsed", "Unable to delay spawn", "Error: bot has no aifile specified", "Invalid bot number: %i", file not found and too large prints | the game's bot loader prints | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_bot_fill.cpp) |
+| bot.prints | "Usage: Addbot <botname> [skill 1-4] [team] [msec delay]", "%i arenas parsed", "%i bots parsed", "Unable to delay spawn", "Error: bot has no aifile specified", "Invalid bot number: %i", file not found and too large prints | the game's bot loader prints | engine | done | rtcw/net/rtcw_match_roster: what a refused addbot says, in our words |
 | bot.memorydump | memorydump "0" | set to 1 to have botlib print its memory use once | engine | missing | rank 3:  |
 | bot.wolf | no Wolf behaviour | MP bots know neither classes, limbo nor objectives: they play as Q3 bots on Wolf maps | game | missing | rank 3: note only |

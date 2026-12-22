@@ -184,11 +184,15 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/hud/rtcw_match_items.cpp` | `rtcw/RTCW-MP/src/cgame/cg_newDraw.c` | the owner-drawn HUD items of a match |
 | `games/shooters_edge/rtcw/hud/rtcw_match_told.cpp` | `rtcw/RTCW-MP/src/cgame/cg_servercmds.c` | CG_ParseScores CG_ParseTeamInfo CG_ParseWolfinfo CG_AddToTeamChat |
 | `games/shooters_edge/rtcw/hud/rtcw_words.cpp` | `rtcw/RTCW-SP/src/cgame/cg_main.c`, `ui/ui_shared.c` | CG_LoadPickupNames CG_LoadTranslationStrings CG_translateString |
+| `games/shooters_edge/rtcw/menu/rtcw_host_page.cpp` | `rtcw/RTCW-MP/src/ui/ui_main.c` | UI_RunMenuScript StartServer, ui_netGametype ui_userTimeLimit |
 | `games/shooters_edge/rtcw/menu/rtcw_look.cpp`, `rtcw_look_page.cpp` | `rtcw/RTCW-SP/src/ui/ui_shared.c`, `ui_main.c` | the look of the packs' menu pages: fonts, strips, window, rows |
 | `games/shooters_edge/rtcw/menu/rtcw_match_pages.cpp` | `rtcw/RTCW-MP/src/ui/ui_main.c` | UI_RunMenuScript WM_* limbo picks, wm_quickmessage |
 | `games/shooters_edge/rtcw/menu/rtcw_menu.cpp` | `rtcw/RTCW-SP/src/ui/ui_main.c` | the pages and rows of the main and level menus |
 | `games/shooters_edge/rtcw/menu/rtcw_pages.cpp` | `rtcw/RTCW-SP/src/ui/ui_shared.c`, `ui_main.c`, `client/cl_keys.c`, `cgame/cg_event.c` | Script_NotebookShowpage Script_Clipboard _UI_SetActiveMenu UI_DrawMapLevelshot, the keys of a menu |
 | `games/shooters_edge/rtcw/net/rtcw_ahead.cpp` | `rtcw/RTCW-SP/src/cgame/cg_predict.c` | CG_PredictPlayerState's single-player rules over the kit's run ahead |
+| `games/shooters_edge/rtcw/net/rtcw_list.cpp` | `rtcw/RTCW-MP/src/client/cl_main.c` | CL_GlobalServers_f CL_ServersResponsePacket CL_ServerStatusResponse |
+| `games/shooters_edge/rtcw/net/rtcw_match_dedicated.cpp` | `rtcw/RTCW-MP/src/server/sv_ccmds.c`, `game/g_main.c` | SV_Map_f SV_Kick_f SV_Status_f; ExitLevel's nextmap |
+| `games/shooters_edge/rtcw/net/rtcw_match_roster.cpp` | `rtcw/RTCW-MP/src/game/g_bot.c` | Svcmd_AddBot_f G_CheckMinimumPlayers |
 | `games/shooters_edge/rtcw/net/rtcw_remote.cpp` | `rtcw/RTCW-SP/src/client/cl_input.c`, `cgame/cg_playerstate.c`, `cg_event.c` | CL_CreateCmd CL_CmdButtons; the player's own events for the choice of weapon |
 | `games/shooters_edge/rtcw/server/rtcw_body_anims.cpp` | `rtcw/RTCW-SP/src/game/bg_animation.c`, `g_client.c` | BG_AnimScriptEvent BG_AnimScriptAnimation BG_AnimScriptStateChange BG_UpdateConditionValue G_ParseAnimationFiles G_GetModelInfo |
 | `games/shooters_edge/rtcw/server/rtcw_campaign.cpp` | `rtcw/RTCW-SP/src/game/ai_cast_script_actions.c`, `g_script_actions.c`, `g_main.c`, `ai_cast.c` | AICast_ScriptAction_ChangeLevel AICast_ScriptAction_ObjectiveMet AICast_ScriptAction_ObjectivesNeeded G_ScriptAction_MissionFailed G_ScriptAction_MissionSuccess G_SendMissionStats CheckReloadStatus AICast_AgePlayTime |

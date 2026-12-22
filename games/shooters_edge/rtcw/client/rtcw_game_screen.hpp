@@ -57,6 +57,9 @@ class RtcwGameScreen final : public GameScreen {
     pages.draw(dl, t, width, height);
   }
 
+  ViewRect view_box(int width, int height) const override {
+    return match_pages.view_box(width, height);
+  }
   bool direct_music(const MusicHear& hear, MusicAsk& ask) override;
 
   hud::RtcwHudSwitches on;  // what the player turned on

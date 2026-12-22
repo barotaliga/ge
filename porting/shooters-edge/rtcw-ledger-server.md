@@ -37,9 +37,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.sv_master1 | sv_master1 "master.gmistudios.com" / "wolfmaster.idsoftware.com" | the first master server heartbeats go to | engine | not-taken | our design: our own masters (games/shooters_edge/classic/protocol/masters.cpp); the id and GMI hosts are gone |
 | cvar.sv_master2_5 | sv_master2 .. sv_master5 "", archive | further master servers; MP clears one whose name will not resolve | engine | done | `kits/gen3/server_settings.hpp`, looked up and told by `kits/gen3/masters.hpp`, which says one not found and keeps its name; tests/gen3_server_desk_test.cpp |
 | cvar.sv_keywords | sv_keywords "", serverinfo | words for browsers; "demo" is put in front when fs_restrict is on | engine | done | `kits/gen3/server_settings.hpp`; the demo's word is left out, no restricted build is served |
-| cvar.protocol | protocol 49 / 60, rom+serverinfo | the protocol number this server speaks | game | missing | rank 1: RTCW's numbers; the kit takes a game's number (kits/gen3/server_end.hpp kProtocol) |
+| cvar.protocol | protocol 49 / 60, rom+serverinfo | the protocol number this server speaks | game | done | kits/gen3/serve and rtcw/net/rtcw_serve: no setting, told in the server info |
 | cvar.mapname | mapname "nomap", rom+serverinfo | the running map's name | engine | done | told in the server info: `kits/gen3/serve_impl.hpp` (`mapname`); tests/shooters_edge_q3_serve_test.cpp |
-| cvar.nextmap | nextmap "", temp | the line run when a map ends; set to "map_restart 0" at each spawn | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_internal.hpp); kits/gen3/lines.hpp runs vstr chains |
+| cvar.nextmap | nextmap "", temp | the line run when a map ends; set to "map_restart 0" at each spawn | engine | done | rtcw/net/rtcw_match_dedicated: held by the server, run as a match ends; the rotation is sv_maprotation |
 | cvar.sv_cheats | sv_cheats 0 / 1, rom+systeminfo | cheats allowed; set by the map command: 1 after devmap or spdevmap, 0 after map or spmap | engine | done | engine/console/cvar.cpp |
 | cvar.sv_serverid | sv_serverid 0, rom+systeminfo | the id of this run of the level, sent in the system info; changes at every spawn and restart | engine | done | told in the system info: `kits/gen3/serve_impl.hpp` (`sv_serverid`); tests/shooters_edge_q3_serve_test.cpp |
 | cvar.sv_pure | sv_pure 0 / 1, systeminfo | pure server: clients must play only out of the server's packs | engine | done | `kits/gen3/server_settings.hpp`, the game's own default handed in; tests/gen3_server_settings_test.cpp |
@@ -57,26 +57,26 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.sv_serverrestarting | MP: sv_serverRestarting, set 1 during a spawn or map_restart, then 0 | lets the game tell a restart from a fresh load | game | missing | rank 3:  |
 | cvar.dmflags | dmflags 0 (SP serverinfo) | deathmatch flags | game | missing | rank 3: named in server sheets only (engine/server/sheet.cpp) |
 | cvar.fraglimit | fraglimit 20 serverinfo / 0 | frag limit | game | missing | rank 3:  |
-| cvar.timelimit | timelimit 0, serverinfo | time limit | game | missing | rank 2:  |
-| cvar.g_gametype | g_gametype 0 / 5, serverinfo+latch (+userinfo by the map command; SP archive at spawn) | game type; sp-prefixed map commands set single player (2); a plain map out of single player sets free for all; MP map_restart sets 5 or 7 when the map's worldspawn does not allow the asked type | game | missing | rank 1:  |
-| cvar.g_gameskill | g_gameskill 1 (2 at spawn, archive) / 3, serverinfo+latch | the skill; in the info answer as gameskill | game | missing | rank 1:  |
-| cvar.g_friendlyfire | MP: g_friendlyFire 1, serverinfo+archive | friendly fire; in the info answer as friendlyFire | game | missing | rank 2:  |
-| cvar.g_maxlives | MP: g_maxlives 0, archive+latch+serverinfo | lives per player; the info answer says maxlives 1 or 0 | game | missing | rank 2:  |
-| cvar.g_noteamswitching | MP: g_noTeamSwitching 0, archive | tournament mode; the info answer says tourney; a reset game state waits for players in place of warmup | game | missing | rank 2:  |
-| cvar.g_usertimelimit | MP: g_userTimeLimit 0 | the time limit a player vote set | game | missing | rank 3:  |
-| cvar.g_useralliedrespawntime | MP: g_userAlliedRespawnTime 0 | the Allied respawn time a vote set | game | missing | rank 3:  |
-| cvar.g_useraxisrespawntime | MP: g_userAxisRespawnTime 0 | the Axis respawn time a vote set | game | missing | rank 3:  |
+| cvar.timelimit | timelimit 0, serverinfo | time limit | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated; what is told is what the map set |
+| cvar.g_gametype | g_gametype 0 / 5, serverinfo+latch (+userinfo by the map command; SP archive at spawn) | game type; sp-prefixed map commands set single player (2); a plain map out of single player sets free for all; MP map_restart sets 5 or 7 when the map's worldspawn does not allow the asked type | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
+| cvar.g_gameskill | g_gameskill 1 (2 at spawn, archive) / 3, serverinfo+latch | the skill; in the info answer as gameskill | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
+| cvar.g_friendlyfire | MP: g_friendlyFire 1, serverinfo+archive | friendly fire; in the info answer as friendlyFire | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
+| cvar.g_maxlives | MP: g_maxlives 0, archive+latch+serverinfo | lives per player; the info answer says maxlives 1 or 0 | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
+| cvar.g_noteamswitching | MP: g_noTeamSwitching 0, archive | tournament mode; the info answer says tourney; a reset game state waits for players in place of warmup | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
+| cvar.g_usertimelimit | MP: g_userTimeLimit 0 | the time limit a player vote set | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
+| cvar.g_useralliedrespawntime | MP: g_userAlliedRespawnTime 0 | the Allied respawn time a vote set | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
+| cvar.g_useraxisrespawntime | MP: g_userAxisRespawnTime 0 | the Axis respawn time a vote set | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
 | cvar.g_altstopwatchmode | MP: g_altStopwatchMode 0, archive | the other stopwatch rule | game | missing | rank 3:  |
-| cvar.g_mingameclients | MP: g_minGameClients 8, serverinfo | players needed before a match starts | game | missing | rank 3:  |
-| cvar.g_complaintlimit | MP: g_complaintlimit 3, archive | team-kill complaints before a kick | game | missing | rank 3:  |
-| cvar.gamestate | MP: gamestate -1, wolfinfo+rom | the match phase (initialize, waiting for players, warmup, playing, intermission, reset); map sets initialize | game | missing | rank 1:  |
-| cvar.g_currentround | MP: g_currentRound 0, wolfinfo | the stopwatch round; map sets 0 | game | missing | rank 2:  |
-| cvar.g_nexttimelimit | MP: g_nextTimeLimit 0, wolfinfo | the stopwatch time to beat; map sets 0 | game | missing | rank 2:  |
+| cvar.g_mingameclients | MP: g_minGameClients 8, serverinfo | players needed before a match starts | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
+| cvar.g_complaintlimit | MP: g_complaintlimit 3, archive | team-kill complaints before a kick | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
+| cvar.gamestate | MP: gamestate -1, wolfinfo+rom | the match phase (initialize, waiting for players, warmup, playing, intermission, reset); map sets initialize | game | done | told as the wolfinfo line by rtcw/server/rtcw_match_stage |
+| cvar.g_currentround | MP: g_currentRound 0, wolfinfo | the stopwatch round; map sets 0 | game | done | told as the wolfinfo line by rtcw/server/rtcw_match_stage |
+| cvar.g_nexttimelimit | MP: g_nextTimeLimit 0, wolfinfo | the stopwatch time to beat; map sets 0 | game | done | told as the wolfinfo line by rtcw/server/rtcw_match_stage |
 | cvar.g_axismaxlives | MP: g_axismaxlives 0 | Axis lives limit (registered for the menus) | game | missing | rank 3:  |
 | cvar.g_alliedmaxlives | MP: g_alliedmaxlives 0 | Allied lives limit (registered for the menus) | game | missing | rank 3:  |
 | cvar.g_fastres | MP: g_fastres 0, archive | quick revive | game | missing | rank 3:  |
 | cvar.g_fastresmsec | MP: g_fastResMsec 1000, archive | the quick revive time | game | missing | rank 3:  |
-| cvar.g_voteflags | MP: g_voteFlags 255, archive+serverinfo | which votes are allowed | game | missing | rank 2:  |
+| cvar.g_voteflags | MP: g_voteFlags 255, archive+serverinfo | which votes are allowed | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
 | cvar.g_antilag | MP: g_antilag 0, archive+serverinfo | lag compensation of shots; copied into the info answer | game | missing | rank 2:  |
 | cvar.g_reloading | SP: g_reloading 0, rom | the game is reloading after death or a save; map commands and loadgame are refused while it is set (but for next-map reloads) | game | missing | rank 2:  |
 | cvar.savegame_loading | savegame_loading 0, rom (SP: 1 loading a save, 2 a same-map restart; MP always set 0 by map) | tells the game and client a save is being loaded | game | missing | rank 1: SP saves |
@@ -85,7 +85,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.g_dowarmup | g_doWarmup, set 0 by sp map commands | warmup on or off; map_restart's delay is skipped when it is off (SP) | game | missing | rank 3:  |
 | cvar.fogreset | SP: r_mapFogColor, r_waterFogColor, r_savegameFogColor set "0" by every map command | the level's fog is cleared before a new map | game | missing | rank 3:  |
 | cvar.com_expectedhunkusage | com_expectedhunkusage, from hunkusage.dat by map, -1 when unknown | the memory a map is expected to use, for the loading bar | game | missing | rank 3:  |
-| cvar.version | version, rom+serverinfo | the engine's build and platform string | engine | missing | rank 3: engine/cli has a version command, no setting |
+| cvar.version | version, rom+serverinfo | the engine's build and platform string | engine | done | kits/gen3/serve and rtcw/net/rtcw_serve: no setting, told in the server info |
 | cvar.com_hunkmegs | com_hunkMegs 72 (least 54) / 56 (least 42), latch+archive | the big memory block's size | engine | not-taken | our design: memory grows as needed; there is no hunk to size |
 | cvar.com_zonemegs | MP: com_zoneMegs 16, latch+archive | the small-allocation zone's size | engine | not-taken | our design: no fixed zone |
 | cvar.journal | journal 0, init | record (1) or play back (2) every event and file read | engine | not-taken | our design: input logs and recordings (engine/play, docs/replays.md) |
@@ -244,8 +244,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | oob.getIpAuthorize | getIpAuthorize <challenge> <ip> <game> <anonymous> | the server asks the authorize server about a client | engine | not-taken | our design: no authorize server |
 | oob.banUser | banUser <ip> | the authorize server tells the server to drop an address | engine | not-taken | our design: no authorize server; bans are the server's own |
 | oob.gameCompleteStatus | MP: gameCompleteStatus | at a match's end the server sends its status to the masters | game | missing | rank 3: RTCW MP master report |
-| oob.getserversResponse | getserversResponse | the master's list of servers for a browser | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_list.cpp) |
-| oob.getservers | getservers <protocol> [empty] [full] | a browser asks a master for servers of the game's protocol | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_list.cpp) |
+| oob.getserversResponse | getserversResponse | the master's list of servers for a browser | engine | done | rtcw/net/rtcw_list |
+| oob.getservers | getservers <protocol> [empty] [full] | a browser asks a master for servers of the game's protocol | engine | done | rtcw/net/rtcw_list |
 | oob.getKeyAuthorize | getKeyAuthorize / keyAuthorize | the client tells the authorize server its CD key | engine | not-taken | our design: no CD keys |
 | oob.getmotd | getmotd / motd | the client asks the motd server for the message of the day | engine | not-taken | our design: no motd server; the server's own motd (engine/server/server_cvars.cpp) |
 | oob.echo | echo <text> | the client answers with the same text (a probe) | engine | missing | rank 3: client half; not in kit |

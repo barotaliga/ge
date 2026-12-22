@@ -1,0 +1,346 @@
+// A multiplayer match as the server core's game (rtcw/net/rtcw_match_dedicated.hpp) and the one
+// server game that is a match or the campaign (rtcw/net/rtcw_server_game.hpp): maps and what
+// follows them, settings by name, bots by name and by number, kicks, and who may come in.
+//
+// ge:summary Tests of a hosted Return to Castle Wolfenstein match: maps, settings, bots, joining
+// ge:keywords rtcw match server-game addbot bot_minplayers kick nextmap sv_maprotation password
+// ge:skill net shooter
+#include <algorithm>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "net/address.hpp"
+#include "net/transport.hpp"
+#include "server/server.hpp"
+#include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
+#include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
+#include "temp_dir.hpp"
+
+namespace {
+
+namespace br = ge::brush;
+namespace cn = shooters_edge::net;
+namespace fs = std::filesystem;
+namespace g3 = ge::gen3;
+namespace gn = ge::net;
+namespace gs = ge::server;
+namespace sv = shooters_edge::server;
+
+// Two small maps for two sides under a fresh folder; only the yard has checkpoints.
+fs::path write_maps(std::string_view name) {
+  const fs::path root = fs::temp_directory_path() / name;
+  ge::test::clear_dir(root);
+  br::BrushWorld world;
+  world.models.resize(1);
+  const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
+  world.models[0].push_back(br::box_brush(lo, hi));
+  for (const char* side : {"team_CTF_redplayer", "team_CTF_redspawn"})
+    world.entities.push_back({{{"classname", side}, {"origin", "-200 0 24"}}});
+  for (const char* side : {"team_CTF_blueplayer", "team_CTF_bluespawn"})
+    world.entities.push_back({{{"classname", side}, {"origin", "200 0 24"}}});
+  world.entities.push_back({{{"classname", "script_multiplayer"}, {"scriptname", "game_manager"}}});
+  std::vector<uint8_t> bytes;
+  std::string why;
+  CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
+  fs::create_directories(root / "main" / "maps");
+  for (const char* file : {"mp_hall.bsp", "mp_yard.bsp"})
+    std::ofstream(root / "main" / "maps" / file, std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+  std::ofstream(root / "main" / "maps" / "mp_yard_cp.script")
+      << "game_manager\n{\n\tspawn\n\t{\n\t\twm_mapdescription \"A yard\"\n"
+         "\t\twm_set_round_timelimit 8\n\t\twm_axis_respawntime 20\n\t}\n}\n";
+  return root;
+}
+
+gs::ServerConfig on(const fs::path& root) {
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "mp_hall";
+  c.maxclients = 8;
+  c.offline = true;
+  c.rules["sv_protocol"] = "classic";
+  c.rules["g_warmup"] = "0";
+  return c;
+}
+
+// A match with no network, by its console.
+struct Match {
+  const gs::ServerGame& kind = cn::rtcw_match_game();
+  void* game = nullptr;
+  std::string said;
+
+  explicit Match(const gs::ServerConfig& c) {
+    std::string error;
+    game = kind.create(c, error);
+    CHECK_MSG(game != nullptr, error);
+    listen();
+  }
+  Match(const Match&) = delete;
+  Match& operator=(const Match&) = delete;
+  ~Match() {
+    if (game != nullptr) kind.destroy(game);
+  }
+  void listen() {
+    std::vector<std::string> lines;
+    kind.console_lines(game, lines);
+    for (const std::string& line : lines) said += line + "\n";
+  }
+  bool type(const std::string& line) {
+    said.clear();
+    const bool taken = kind.console(game, line);
+    listen();
+    return taken;
+  }
+  void run(double seconds) {
+    double run = 0;
+    while (run < seconds) {
+      run += kind.frame_seconds(game);
+      kind.frame(game);
+    }
+    listen();
+  }
+  cn::RtcwMpServe& serve() { return cn::rtcw_match_serve(game); }
+  std::string map() {
+    const std::string line = kind.status(game);  // "map=<name> frames=..."
+    return line.substr(4, line.find(' ') - 4);
+  }
+  int on_side(int32_t team) {
+    return int(std::ranges::count_if(serve().rules.seats, [team](const sv::RtcwSeat& s) {
+      return s.state != sv::RtcwSeatState::kEmpty && s.team == team;
+    }));
+  }
+  bool told(std::string_view words) const { return said.find(words) != std::string::npos; }
+};
+
+}  // namespace
+
+TEST(bots_are_asked_for_by_name_and_removed) {
+  const fs::path root = write_maps("ge_rtcw_match_bots");
+  Match m(on(root));
+  if (m.game == nullptr) return;
+  CHECK_MSG(m.type("addbot Fritz 4 axis medic"), m.said);
+  CHECK(m.type("addbot Hans 9"));
+  CHECK_MSG(m.told("\"9\" is no skill"), m.said);
+  CHECK(m.type("addbot Joe allies"));
+  m.run(0.5);
+  CHECK(m.kind.seated(m.game) == 2);
+  CHECK(m.on_side(sv::kRtcwTeamAxis) == 1 && m.on_side(sv::kRtcwTeamAllies) == 1);
+  CHECK(m.type("status"));
+  CHECK_MSG(m.told("Fritz") && m.told("Joe") && m.told("bot"), m.said);
+  CHECK(m.type("kick Hans"));
+  CHECK_MSG(m.told("Nobody here is named Hans."), m.said);
+  CHECK(m.type("kick fritz"));
+  m.run(0.2);
+  CHECK(m.on_side(sv::kRtcwTeamAxis) == 0);
+  // They come along to another map, and go when told.
+  CHECK(m.type("map mp_yard"));
+  m.run(1);
+  CHECK_MSG(m.map() == "mp_yard", m.said);
+  CHECK(m.kind.seated(m.game) == 1);
+  CHECK(m.type("kick allbots"));
+  m.run(0.2);
+  CHECK(m.kind.seated(m.game) == 0);
+}
+
+TEST(a_match_is_kept_at_a_number_of_players) {
+  const fs::path root = write_maps("ge_rtcw_match_number");
+  gs::ServerConfig c = on(root);
+  c.rules["bot_minplayers"] = "4";
+  Match m(c);
+  if (m.game == nullptr) return;
+  m.run(4);
+  CHECK(m.on_side(sv::kRtcwTeamAxis) == 2 && m.on_side(sv::kRtcwTeamAllies) == 2);
+  CHECK(m.type("bot_minplayers 1"));
+  m.run(3);
+  CHECK(m.kind.seated(m.game) == 1);
+}
+
+TEST(settings_follow_the_map_and_the_kind_of_match_its_layout) {
+  const fs::path root = write_maps("ge_rtcw_match_settings");
+  gs::ServerConfig c = on(root);
+  c.rules["g_gametype"] = "7";
+  Match m(c);
+  if (m.game == nullptr) return;
+  CHECK_MSG(m.told("mp_hall is not laid out for that kind of match"), m.said);
+  CHECK(m.serve().rules.set.game_type == ge::classic::kRtcwGameObjective);
+  // The kind asked for is played on the next map that has it.
+  CHECK(m.type("map mp_yard g_maxlives \"3\" g_friendlyFire \"0\""));
+  CHECK(m.serve().rules.set.game_type == ge::classic::kRtcwGameCheckpoint);
+  // The minutes and the waves its script sets are what the players are told.
+  const std::string& told = m.serve().host.end.game.strings[0];
+  CHECK_MSG(told.find("\\timelimit\\8") != std::string::npos, told);
+  CHECK_MSG(told.find("\\g_redlimbotime\\20000") != std::string::npos, told);
+  CHECK(m.type("g_maxlives"));
+  CHECK_MSG(m.told("g_maxlives is \"3\""), m.said);
+  CHECK(m.type("map mp_nowhere"));
+  CHECK_MSG(!m.said.empty() && m.map() == "mp_yard", m.said);
+  CHECK(!m.type("dance"));
+}
+
+TEST(a_match_over_goes_on_to_the_next_map) {
+  const fs::path root = write_maps("ge_rtcw_match_next");
+  gs::ServerConfig c = on(root);
+  c.maprotation = "mp_yard mp_hall";
+  Match m(c);
+  if (m.game == nullptr) return;
+  CHECK(m.type("vstr nextmap"));
+  CHECK_MSG(m.map() == "mp_yard", m.said);
+  CHECK(m.type("vstr nextmap"));
+  CHECK_MSG(m.map() == "mp_hall", m.said);
+  CHECK(m.type("set nextmap \"map mp_yard\""));
+  CHECK(m.type("vstr nextmap"));
+  CHECK_MSG(m.map() == "mp_yard", m.said);
+  // A next map that is not there: the rotation's, never a match that stands still.
+  CHECK(m.type("set nextmap \"map mp_nowhere\""));
+  CHECK(m.type("vstr nextmap"));
+  CHECK_MSG(m.told("Playing mp_"), m.said);
+}
+
+TEST(the_server_is_a_match_or_the_campaign_by_its_map) {
+  gs::ServerConfig c;
+  CHECK(!cn::rtcw_is_match(c));
+  c.map = "escape1";
+  CHECK(!cn::rtcw_is_match(c));
+  c.rules["g_gametype"] = "6";
+  CHECK(cn::rtcw_is_match(c));
+  c.rules["g_gametype"] = "2";
+  CHECK(!cn::rtcw_is_match(c));
+  c.map = "mp_beach";
+  CHECK(cn::rtcw_is_match(c));
+
+  const gs::ServerGame& game = cn::rtcw_server_game();
+  const auto has_word = [&game](std::string_view name) {
+    return std::count_if(game.words, game.words + game.word_count,
+                         [name](const gs::GameWord& w) { return name == w.name; });
+  };
+  for (const char* word : {"spmap", "map", "addbot", "loadgame", "start_match"})
+    CHECK_MSG(has_word(word) == 1, word);
+  for (const char* rule : {"g_gametype", "g_gameskill", "g_maxlives", "bot_minplayers", "sv_save"})
+    CHECK_MSG(std::count_if(
+                  game.rules, game.rules + game.rule_count,
+                  [rule](const gs::GameRule& r) { return std::string_view(rule) == r.name; }) == 1,
+              rule);
+
+  const fs::path root = write_maps("ge_rtcw_match_or_campaign");
+  gs::ServerConfig match = on(root);
+  std::string error;
+  void* made = game.create(match, error);
+  CHECK_MSG(made != nullptr, error);
+  if (made == nullptr) return;
+  CHECK(game.console(made, "addbot Fritz"));
+  game.frame(made);
+  CHECK(game.seated(made) == 1);
+  gn::Status st;
+  game.fill_status(made, st);
+  CHECK(st.map == "mp_hall" && st.mode == "objective" && st.max_players == 8);
+  game.destroy(made);
+}
+
+namespace {
+
+using Mail = std::vector<uint8_t>;
+
+// A match on a socket of its own, and one player knocking from another machine.
+struct Door {
+  std::deque<Mail> to_server, to_client;
+  gn::Address here = gn::ipv4(10, 0, 0, 1, 27960), from_away = gn::ipv4(10, 0, 0, 2, 27961);
+  gn::Transport port;
+  gs::Server server;
+  cn::RtcwMpClientEnd player;
+
+  static bool send(void* ctx, const gn::Address& /*to*/, const uint8_t* data, size_t size) {
+    static_cast<Door*>(ctx)->to_client.emplace_back(data, data + size);
+    return true;
+  }
+  static int receive(void* ctx, uint8_t* buffer, size_t capacity, gn::Address& from) {
+    auto& d = *static_cast<Door*>(ctx);
+    if (d.to_server.empty()) return -1;
+    const Mail mail = std::move(d.to_server.front());
+    d.to_server.pop_front();
+    from = d.from_away;
+    const size_t n = std::min(capacity, mail.size());
+    std::copy_n(mail.begin(), n, buffer);
+    return static_cast<int>(n);
+  }
+  bool open(const gs::ServerConfig& c) {
+    CHECK(gn::open_pipe_transport(port, gn::DatagramPipe{send, receive, this}));
+    std::string error;
+    const bool ok = gs::server_open(server, cn::rtcw_server_game(), c, &port, nullptr, error);
+    CHECK_MSG(ok, error);
+    return ok;
+  }
+  void knock(const std::string& info) {
+    g3::ClientConfig cc;
+    cc.qport = 2001;
+    cc.info = info;
+    g3::client_start(player, cc, [this](const gn::Address&, std::span<const uint8_t> d) {
+      to_server.emplace_back(d.begin(), d.end());
+    });
+    g3::client_connect(player, here, static_cast<int32_t>(server.now_us / 1000));
+  }
+  void run(double seconds) {
+    const int64_t until = server.now_us + static_cast<int64_t>(seconds * 1e6);
+    while (server.now_us < until) {
+      gs::server_frame(server);
+      const auto now = static_cast<int32_t>(server.now_us / 1000);
+      for (; !to_client.empty(); to_client.pop_front())
+        g3::client_receive(player, here, to_client.front(), now);
+      player.events.clear();
+      g3::client_frame(player, now);
+      if (player.stage >= g3::ClientStage::primed) {
+        ge::classic::RtcwCommand move{};
+        move.server_time = player.stream.newest.server_time;
+        g3::client_move(player, move, now);
+      }
+    }
+  }
+  int people() { return cn::rtcw_server_game().people(server.state); }
+};
+
+}  // namespace
+
+TEST(a_player_from_another_machine_gives_the_password_and_takes_a_bot_s_place) {
+  const fs::path root = write_maps("ge_rtcw_match_door");
+  gs::ServerConfig c = on(root);
+  c.offline = false;
+  c.maxclients = 4;
+  c.password = "rose";
+  c.rules["bot_minplayers"] = "2";
+  Door d;
+  if (!d.open(c)) return;
+  d.knock("\\name\\Ann\\rate\\25000\\snaps\\20\\password\\tulip");
+  d.run(2);
+  CHECK(d.people() == 0);
+  d.knock("\\name\\Ann\\rate\\25000\\snaps\\20\\password\\rose");
+  d.run(4);
+  CHECK(d.player.stage == g3::ClientStage::active && d.people() == 1);
+  // She watches, so two bots play; with her on a side one of them goes.
+  CHECK(cn::rtcw_server_game().seated(d.server.state) == 3);
+  g3::client_command(d.player, "team red 0 0 0 0 0");
+  d.run(3);
+  CHECK(cn::rtcw_server_game().seated(d.server.state) == 2);
+}
+
+TEST(the_warmup_over_the_match_is_fought_with_its_clock_told) {
+  const fs::path root = write_maps("ge_rtcw_match_warmup");
+  Match m(on(root));
+  if (m.game == nullptr) return;
+  CHECK(m.type("addbot Fritz axis"));
+  m.run(2);
+  CHECK(m.serve().rules.rounds.stage == sv::RtcwStage::kCounting);
+  m.run(9);
+  CHECK_MSG(m.serve().rules.rounds.stage == sv::RtcwStage::kFight,
+            std::to_string(int(m.serve().rules.rounds.stage)));
+  // The players, who stayed as the level started again, have the count's end and the new clock.
+  const auto& texts = m.serve().host.end.game.strings;
+  CHECK_MSG(texts[5].empty(), texts[5]);
+  CHECK_MSG(std::stoi(texts[13]) > 5000, texts[13]);
+}

@@ -33,6 +33,10 @@ struct RtcwMenuNow {
 };
 RtcwMenuNow& rtcw_menu_now();
 
+// The kinds of match, by the number a server plays each by.
+inline constexpr Choice kRtcwMatchTypes[] = {
+    {"OBJECTIVE", "5"}, {"STOPWATCH", "6"}, {"CHECKPOINT", "7"}, {"CAPTURE & HOLD", "8"}};
+
 const MenuTable& rtcw_menu();
 
 }  // namespace shooters_edge::menu
