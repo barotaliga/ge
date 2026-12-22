@@ -124,11 +124,14 @@ inline constexpr int32_t kQ3MaskWater = kQ3Water | kQ3Lava | kQ3Slime;
 inline constexpr int32_t kQ3MaskOpaque = kQ3Solid | kQ3Slime | kQ3Lava;
 inline constexpr int32_t kQ3MaskShot = kQ3Solid | kQ3Body | kQ3Corpse;
 
-// A surface's flags, as far as the game reads them.
-inline constexpr int32_t kQ3SurfNoDamage = 0x1, kQ3SurfSlick = 0x2, kQ3SurfSky = 0x4,
-                         kQ3SurfLadder = 0x8, kQ3SurfNoImpact = 0x10, kQ3SurfNoMarks = 0x20,
-                         kQ3SurfFlesh = 0x40, kQ3SurfMetalSteps = 0x1000, kQ3SurfNoSteps = 0x2000,
-                         kQ3SurfDust = 0x40000;
+// A surface's flags, as far as the game reads them: the kit's, and two of its own.
+inline constexpr int32_t kQ3SurfNoDamage = ge::gen3::kSurfNoDamage,
+                         kQ3SurfSlick = ge::gen3::kSurfSlick, kQ3SurfSky = ge::gen3::kSurfSky,
+                         kQ3SurfLadder = ge::gen3::kSurfLadder,
+                         kQ3SurfNoImpact = ge::gen3::kSurfNoImpact,
+                         kQ3SurfNoMarks = ge::gen3::kSurfNoMarks, kQ3SurfFlesh = 0x40,
+                         kQ3SurfMetalSteps = ge::gen3::kSurfMetalSteps,
+                         kQ3SurfNoSteps = ge::gen3::kSurfNoSteps, kQ3SurfDust = 0x40000;
 
 // The slots of a player state's `stats`.
 enum Q3Stat : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state

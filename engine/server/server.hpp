@@ -432,7 +432,8 @@ struct ServerGame {
 
   // A game a TV node can broadcast (engine/server/record.hpp): the last frame as the game's
   // viewers need it (what changed: its moves, its events), appended to `out`, and the whole state
-  // a viewer who joins starts from. Both null: no broadcast.
+  // a viewer who joins starts from. Both null: no broadcast. A keyframe of no bytes: none for what
+  // the game plays now, so a recording of it is refused.
   void (*tv_frame)(const void* game, std::vector<uint8_t>& out) = nullptr;
   void (*tv_keyframe)(const void* game, std::vector<uint8_t>& out) = nullptr;
 
