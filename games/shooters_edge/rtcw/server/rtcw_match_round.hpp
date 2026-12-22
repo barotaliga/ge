@@ -25,6 +25,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 namespace shooters_edge::server {
 
@@ -36,6 +37,8 @@ void rtcw_match_end_round(RtcwGameRules& r);
 bool rtcw_match_at_end(const RtcwGameRules& r);
 // The player in `slot` set before the end's camera.
 void rtcw_match_show_end(RtcwGameRules& r, int32_t slot);
+// The players in the order the scoreboard lists them.
+std::vector<int> rtcw_match_ranks(const RtcwGameRules& r);
 void rtcw_match_tell_scores(RtcwGameRules& r, int32_t slot);
 void rtcw_match_round_frame(RtcwGameRules& r);
 

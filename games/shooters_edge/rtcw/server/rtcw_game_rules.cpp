@@ -38,6 +38,7 @@
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_where.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_server_message.hpp"
@@ -548,6 +549,7 @@ void spawn_block(RtcwGameRules& r, const RtcwSpEntity& e) {
   if (e.spawn == kRtcwSpawnTeamWOLFObjective && !r.game.single())
     rtcw_match_place(r, e.number, {e.origin[0], e.origin[1], e.origin[2]},
                      rtcw_sp_spawn_value(e.pairs, "description"));
+  rtcw_match_where_spawn(r, e);
   link_brush(r, e.number, e.pairs);
   rtcw_mover_look(r, e);
   rtcw_target_spawn(r, e);
@@ -783,14 +785,38 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   }
 }
 
+std::string rtcw_seemly_name(std::string_view asked) {
+  constexpr size_t kLongest = 35;
+  constexpr int kMostSpaces = 3;
+  std::string name;
+  int spaces = 0;
+  bool letters = false;
+  for (size_t at = 0; at < asked.size(); ++at) {
+    const char c = asked[at];
+    if (c == '^') {
+      if (at + 1 == asked.size()) break;
+      const char colour = asked[++at];
+      if (((colour - '0') & 7) == 0) continue;  // black is not to be had
+      if (name.size() + 2 > kLongest) break;
+      name.append({c, colour});
+      continue;
+    }
+    spaces = c == ' ' ? spaces + 1 : 0;
+    if (spaces > kMostSpaces || (c == ' ' && name.empty())) continue;
+    if (name.size() == kLongest) break;
+    name += c;
+    letters = true;
+  }
+  return letters ? name : "UnnamedPlayer";
+}
+
 std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, bool first) {
   if (slot < 0 || slot >= int(r.seats.size())) return "The server is full.";
   RtcwSeat& seat = r.seats[size_t(slot)];
   if (first && !r.held) seat = RtcwSeat{};
   seat.state = RtcwSeatState::kConnected;
   seat.info = std::move(info);
-  seat.name = g3::info_get(seat.info, "name");
-  if (seat.name.empty()) seat.name = "Player";
+  seat.name = rtcw_seemly_name(g3::info_get(seat.info, "name"));
   // Multiplayer: a new client watches until it picks a side; single player has one side.
   if (r.set.release == gc::RtcwRelease::kMulti && seat.team == kRtcwTeamFree)
     seat.team = kRtcwTeamSpectator;
@@ -863,26 +889,33 @@ void rtcw_rules_typed(RtcwGameRules& r, int slot, const std::vector<std::string_
   if (rtcw_peril_told(r, words) || rtcw_camera_told(r, slot, words) ||
       rtcw_cheat_typed(r, slot, words))
     return;
+  if (words.empty()) return;
+  const auto no_such_word = [&](std::string_view mark) {
+    std::string told = "print \"unknown cmd";
+    told.append(mark).append(" ").append(words[0]).append("\n\"");
+    r.out.push_back({slot, std::move(told)});
+  };
   if (r.set.release == gc::RtcwRelease::kMulti) {
-    rtcw_match_typed(r, slot, words);
+    if (!rtcw_match_typed(r, slot, words)) no_such_word("[lof]");
     return;
   }
   // Words a lone player has no use for are let be; others are told they are none.
   constexpr std::array<std::string_view, 14> kLetBe = {
       "aicast",    "say",    "say_team",   "say_limbo",  "tell", "score", "fogswitch",
       "levelshot", "follow", "follownext", "followprev", "team", "gc",    "setspawnpt"};
-  if (words.empty() || std::ranges::any_of(kLetBe, [&](std::string_view word) {
-        return g3::same_word(word, words[0]);
-      }))
+  if (std::ranges::any_of(kLetBe,
+                          [&](std::string_view word) { return g3::same_word(word, words[0]); }))
     return;
-  r.out.push_back({slot, "print \"unknown cmd " + std::string(words[0]) + "\n\""});
+  no_such_word("");
 }
 
 void rtcw_rules_info(RtcwGameRules& r, int slot, std::string info) {
   RtcwSeat& seat = r.seats[size_t(slot)];
   seat.info = std::move(info);
-  const std::string name = g3::info_get(seat.info, "name");
-  if (!name.empty()) seat.name = name;
+  std::string name = rtcw_seemly_name(g3::info_get(seat.info, "name"));
+  if (!r.game.single() && seat.state == RtcwSeatState::kPlaying && name != seat.name)
+    r.out.push_back({-1, "print \"[lof]" + seat.name + "^7 [lon]renamed to[lof] " + name + "\n\""});
+  seat.name = std::move(name);
   rtcw_set_text(r, rtcw_player_text(r.set.release) + slot, player_text(r, slot));
 }
 
