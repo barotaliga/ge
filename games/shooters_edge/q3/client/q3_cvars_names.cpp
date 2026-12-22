@@ -254,7 +254,7 @@ void add_q3_config_names(con::Console& c) {
     });
   };
   starts("devmap", "devmap <map>: Plays a map with the cheats on (god, give, noclip).",
-         "hostdedicated", " sv_cheats 1");
+         "hostdedicated", " cheats 1");
   starts("spmap", "spmap <map>: Plays a map as the single-player game, against its own bots.",
          "hostspmap", " g_gametype 2 g_dowarmup 0");
   starts("spdevmap", "spdevmap <map>: The same as spmap; the cheats stay off.", "hostspmap",
