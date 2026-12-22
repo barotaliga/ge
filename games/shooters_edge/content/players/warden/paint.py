@@ -11,6 +11,8 @@
 import numpy as np
 
 import body as b
+from light import openness, sharpness, srgb
+from palette import BARE, DULL, MUD, RUST, SOOT, mix, tone
 from sdf import cloud, meet, noise, slope, smooth, unit, v
 
 F = np.float32
@@ -18,83 +20,7 @@ PLAIN, SHIRT, PANTS, GLOW = 0, 1, 2, 3
 SHIRT_OF = (b.PLATE, b.QUILT, b.COWL)
 
 
-def srgb(x):
-    x = np.clip(x, 0, 1)
-    return np.where(x <= 0.0031308, 12.92 * x, 1.055 * x ** (1 / 2.4) - 0.055)
-
-
-# ---- how open a point lies: the whole figure in cells, and rays marched through them ----
-
-
-class Solid:
-    """Which cells of a grid lie inside any of `parts`."""
-
-    def __init__(self, parts, cell=0.9):
-        lo = np.min([p.lo for p in parts], 0) - 3
-        hi = np.max([p.hi for p in parts], 0) + 3
-        self.lo, self.cell = np.asarray(lo, dtype=F), cell
-        n = np.ceil((hi - lo) / cell).astype(int) + 1
-        self.full = np.zeros(n, dtype=bool)
-        for part in parts:
-            i0 = np.maximum(np.floor((np.asarray(part.lo) - lo) / cell).astype(int), 0)
-            i1 = np.minimum(np.ceil((np.asarray(part.hi) - lo) / cell).astype(int) + 1, n)
-            g = np.stack(np.meshgrid(*[np.arange(i0[k], i1[k]) for k in range(3)], indexing="ij"), -1)
-            d = part.f(self.lo + g.reshape(-1, 3).astype(F) * cell)[0].reshape(g.shape[:3])
-            box = tuple(slice(i0[k], i1[k]) for k in range(3))
-            self.full[box] |= d < 0.1
-
-    def inside(self, p):
-        i = np.rint((p - self.lo) / self.cell).astype(int)
-        ok = np.all((i >= 0) & (i < self.full.shape), axis=1)
-        i = np.where(ok[:, None], i, 0)
-        return self.full[i[:, 0], i[:, 1], i[:, 2]] & ok
-
-
-def rays(n):
-    """`n` directions evenly over the sphere."""
-    k = np.arange(n) + 0.5
-    z = 1 - 2 * k / n
-    a = np.pi * (1 + 5**0.5) * k
-    r = np.sqrt(1 - z * z)
-    return np.stack([r * np.cos(a), r * np.sin(a), z], 1).astype(F)
-
-
-def openness(solid, p, n, count=48, reach=26.0, floor=False):
-    """The share of the sky (0..1) each point sees within `reach` cm, weighted by its slope."""
-    seen, total = np.zeros(len(p), dtype=F), np.zeros(len(p), dtype=F)
-    start = p + n * 1.5
-    for d in rays(count):
-        w = np.maximum(n @ d, 0)
-        use = w > 0.02
-        s = start[use]
-        free = np.ones(len(s), dtype=F)
-        t = 0.6
-        while t < reach:
-            hit = solid.inside(s + d * t)
-            free = np.where(hit, np.minimum(free, 0.35 * t / reach), free)
-            t += 0.9 + 0.09 * t
-        seen[use] += w[use] * free
-        total += w
-    return seen / np.maximum(total, 1e-6)
-
-
 # ---- the materials ----
-
-
-def tone(rgb):
-    return np.asarray(rgb, dtype=F)
-
-
-def mix(a, c, t):
-    t = np.asarray(t)[:, None] if np.ndim(t) else t
-    return a + (c - a) * t
-
-
-BARE = tone((0.255, 0.240, 0.222))
-DULL = tone((0.062, 0.060, 0.062))
-RUST = tone((0.150, 0.050, 0.018))
-SOOT = tone((0.020, 0.018, 0.017))
-MUD = tone((0.085, 0.062, 0.042))
 
 
 def colours(part, p, n, m, sharp, sky):
@@ -247,16 +173,7 @@ def look(part, p, n_mesh, solid):
     q = meet(f, p, n_mesh)
     n = slope(f, q, 0.12)
     m = part.f(q)[1]
-    # Sharpness: how the distance bends round the point, at two sizes.
-    sharp = np.zeros(len(q), dtype=F)
-    d0 = f(q)
-    for e, w in ((0.45, 0.6), (1.1, 0.4)):
-        lap = -6 * d0
-        for a in range(3):
-            o = np.zeros(3, dtype=F)
-            o[a] = e
-            lap = lap + f(q + o) + f(q - o)
-        sharp += w * lap / e
+    sharp = sharpness(f, q)
     sky = openness(solid, q, n)
     rgb, kind, light = colours(part, q, n, m, sharp, sky)
     metal = np.zeros(len(q), dtype=F)
