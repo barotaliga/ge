@@ -290,7 +290,7 @@ struct Water {
     // This frame's: no whitecaps or surf on it, no rain, no splash's crater and no rings but the
     // wakes' map's, so it is drawn by the pipeline built without their code (water.wgsl's kQuiet).
     bool quiet = false;
-    bool craters = false;          // a ring handed in (set_water_wakes) opened a crater
+    bool craters = false;  // a ring handed in (set_water_wakes) opened a crater
     // This frame's: the grid the top (and its other face from below) needs, and the underside's,
     // laid kWaterUnderReach past the box.
     WaterLevels top_levels, under_levels;
