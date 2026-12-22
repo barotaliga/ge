@@ -339,6 +339,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
         if (bench.skip == 0) {
           const size_t had_spans = bench.passes.span_ms.size();
           std::vector<size_t> had_ms;
+          had_ms.reserve(bench.passes.pass_ms.size());
           for (const auto& [pass, ms] : bench.passes.pass_ms) had_ms.push_back(ms.size());
           cl::record_span(*world, bench.passes);
           if (p.zones) {
@@ -495,6 +496,7 @@ void dear_spans(gl::Lab& lab, const Played& p) {
   std::sort(order.begin(), order.end(),
             [&](size_t a, size_t b) { return p.frame_span[a] > p.frame_span[b]; });
   std::vector<double> usual;
+  usual.reserve(p.bench.passes.pass_ms.size());
   for (const auto& [pass, ms] : p.bench.passes.pass_ms)
     usual.push_back(ms.size() * 2 < p.frame_span.size() ? 0 : cl::median_of(ms));
   gl::LabTable t{"the GPU's dearest frames",
