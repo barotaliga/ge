@@ -37,6 +37,17 @@ TEST(a_glow_is_in_view_ahead_and_near_enough) {
   CHECK(cl::rtcw_glow_in_view(glow_at(2000, 0, 0), eye, 2500));
 }
 
+TEST(a_body_on_the_way_hides_what_is_behind_it) {
+  const cl::RtcwSceneBox body{.least = {100, -18, -24}, .most = {136, 18, 48}};
+  const float eye[3] = {0, 0, 0}, behind[3] = {500, 0, 0}, over[3] = {500, 0, 300},
+              before[3] = {90, 0, 0}, beside[3] = {0, 500, 0};
+  CHECK(cl::rtcw_box_between(body, eye, behind));
+  CHECK(cl::rtcw_box_between(body, behind, eye));
+  CHECK(!cl::rtcw_box_between(body, eye, over));
+  CHECK(!cl::rtcw_box_between(body, eye, before));
+  CHECK(!cl::rtcw_box_between(body, eye, beside));
+}
+
 TEST(a_glow_fades_in_and_out_over_a_fifth_of_a_second) {
   cl::RtcwGlowFade fade;
   CHECK(cl::step_rtcw_glow(fade, true, 1000) == 1);  // there when first looked for

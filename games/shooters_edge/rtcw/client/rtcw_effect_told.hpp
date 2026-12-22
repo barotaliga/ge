@@ -34,6 +34,7 @@ struct RtcwEffectHum {
   const char* name = nullptr;  // a file
   std::array<float, 3> at{};
   int32_t cause = 0;  // another for each thing that hums, the same from frame to frame
+  float loud = 1;     // 0 .. 1
 };
 
 // The numbers the rules know them by.

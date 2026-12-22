@@ -588,6 +588,22 @@ void add_standing(Told& t) {
   m.axes = g3::figure_axes(turned);
 }
 
+// Its box off the solid word: half its width, how far down and, 32 more than that, how far up.
+void add_body(Told& t) {
+  const int32_t solid = t.s.solid;
+  if (solid == 0 || solid == kBrushSolid || t.type == Type::kItem || t.s.number == t.in.own_client)
+    return;
+  constexpr int32_t kByte = 0xff, kUnder = 32;
+  const float reach[3] = {static_cast<float>(solid & kByte), static_cast<float>(solid & kByte),
+                          static_cast<float>(solid >> 8 & kByte)};
+  const float up = static_cast<float>((solid >> 16 & kByte) - kUnder);
+  RtcwSceneBox& box = t.out.bodies.emplace_back();
+  for (size_t i = 0; i < 3; ++i) {
+    box.least[i] = t.origin[i] - reach[i];
+    box.most[i] = t.origin[i] + (i == 2 ? up : reach[i]);
+  }
+}
+
 // A lamp's glow: its colour a byte each from the lowest, its size in 255ths.
 void add_glow(Told& t) {
   RtcwSceneGlow g;
@@ -937,6 +953,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->brushes.clear();
   out->standins.clear();
   out->glows.clear();
+  out->bodies.clear();
   out->lamps.clear();
   out->flames.clear();
   out->coils.clear();
@@ -955,6 +972,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
     Told t{.book = book, .in = in, .s = s, .type = static_cast<Type>(type), .out = *out};
     if (!place(book, in, s, 0, t.origin, t.angles)) continue;
     if (s.constant_light != 0) add_lamp(t);
+    add_body(t);
     switch (t.type) {
       case Type::kPlayer:
         add_figure(t);
