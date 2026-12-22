@@ -124,6 +124,8 @@ int ServerRun::open() {
                                            : GameWordRun::refused;
     });
   }
+  if (game.rule_now != nullptr)
+    con.set_answer_note([this](const console::Cvar& v) { return rule_note(game, s.state, v); });
   add_command_names(con, game);  // the game's spellings of the core's commands (cvar_restart)
   want_tv = c.tv_port != 0 && !c.offline;
   if (!c.record.empty()) {

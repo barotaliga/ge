@@ -690,6 +690,19 @@ int sync_created(const console::Console& con, ServerConfig& c, const ServerGame&
   return taken;
 }
 
+std::string rule_note(const ServerGame& game, const void* state, const console::Cvar& cvar) {
+  if (state == nullptr || game.rule_now == nullptr) return "";
+  for (int i = 0; i < game.rule_count; i++) {
+    if (cvar.name != game.rules[i].name) continue;
+    const std::string now = game.rule_now(state, game.rules[i].name);
+    if (now.empty() || now == cvar.value) return "";
+    double a = 0, b = 0;
+    if (console::parse_number(now, a) && console::parse_number(cvar.value, b) && a == b) return "";
+    return "The match plays with " + now + ".";
+  }
+  return "";
+}
+
 void add_game_words(console::Console& con, const ServerGame& game,
                     std::function<GameWordRun(const std::string& line)> run) {
   const std::string& pass = con.manual().pass;

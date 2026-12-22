@@ -110,6 +110,11 @@ int add_command_names(console::Console& console, const ServerGame& game);
 int sync_created(const console::Console& console, ServerConfig& config, const ServerGame& game,
                  void* state);
 
+// The line under a declared rule's value on the console: what the running match plays by
+// (`ServerGame::rule_now`), "" when the setting is no declared rule, no game is up (`state` null),
+// the game has nothing to say, or it says what the console holds (numbers compared as numbers).
+std::string rule_note(const ServerGame& game, const void* state, const console::Cvar& cvar);
+
 // THE MOD SWITCH (`mod arena,ctf` on the server's console): every server value back to its
 // fallback, the search path remounted over `mods` (lowest first; none: the base game alone),
 // `sv_mod` set, and the layers read again with the command line kept in `cfg`, so a mod's

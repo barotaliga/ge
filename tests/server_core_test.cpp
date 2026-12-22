@@ -469,6 +469,25 @@ TEST(a_declared_rule_changed_on_the_console_reaches_the_running_game) {
   con.execute("goal \"\"\n");
   CHECK(sync_created(con, c, game, s.state) == 0);
   CHECK(goal_of(game, s) == "50");
+
+  // The rule's name typed alone says what the match plays by, where the console's is another.
+  const auto answer = [&] {
+    std::string said;
+    con.set_sink([&](std::string_view line) { said += std::string(line) + "\n"; });
+    con.execute("goal\n");
+    return said;
+  };
+  con.set_answer_note([&](const ge::console::Cvar& v) { return rule_note(game, s.state, v); });
+  CHECK(answer().find("The match plays") == std::string::npos);  // the game offers no rule_now
+  game.rule_now = [](const void*, const char* name) {
+    return std::string(std::string_view(name) == "goal" ? "50" : "");
+  };
+  CHECK_MSG(answer().find("\"goal\" is \"\" (default)\nThe match plays with 50.\n") == 0, answer());
+  const ge::console::Cvar& goal = *con.cvars().find("goal");
+  CHECK(rule_note(game, nullptr, goal).empty());                          // no match is up
+  CHECK(rule_note(game, s.state, *con.cvars().find("sv_motd")).empty());  // no rule of its own
+  con.execute("goal 50.0\n");
+  CHECK(rule_note(game, s.state, goal).empty());  // the same number
   con.execute("goal 50\n");
   CHECK(sync_created(con, c, game, s.state) == 1);
   server_close(s);
