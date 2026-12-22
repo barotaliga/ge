@@ -142,29 +142,42 @@ TEST(a_round_marks_the_wall_and_the_mark_is_gone_in_a_second) {
   CHECK(t.ent(number).r.linked);
 }
 
+// A rifle round at a soldier with `had` health: what it is left with, what it moves as, and
+// whether the round went on into the floor behind it.
 TEST(rounds_hurt_and_kill_and_go_on_through_the_dead) {
+  struct Round {
+    int32_t had, left, move;
+    bool through;
+  };
+  const Round rounds[] = {{100, 80, gc::kRtcwMoveNormal, false}, {5, -15, gc::kRtcwMoveDead, true}};
+  for (const Round& round : rounds) {
+    Range t;
+    t.stand(1, 100, C::kSoldier);
+    t.ps(1).stats[gc::kRtcwStatHealth] = round.had;
+    t.shoot(0, gc::kRtcwWeaponMauser, kAtChest);
+    CHECK_MSG(t.health(1) == round.left, "it has " + std::to_string(t.health(1)));
+    CHECK(t.ps(1).move_type == round.move);
+    CHECK(t.told(sv::kRtcwSpEventFleshHit) == 1);
+    CHECK(t.told(sv::kRtcwSpEventWallHit) == int(round.through));
+    CHECK(t.ps(1).velocity[0] > 90 && t.ps(1).velocity[2] < 0);
+    CHECK(t.ps(1).persistant[sv::kRtcwKeptAttacker] == 0);
+  }
+}
+
+// A dead character drops its gun and its height; it is given no command, and still falls.
+TEST(the_dead_lie_low_and_fall_with_no_command) {
   Range t;
   t.stand(1, 100, C::kSoldier);
-  t.shoot(0, gc::kRtcwWeaponMauser, kAtChest);
-  CHECK(t.told(sv::kRtcwSpEventFleshHit) == 1 && t.told(sv::kRtcwSpEventWallHit) == 0);
-  CHECK(t.health(1) == 80);
-  CHECK(t.ps(1).velocity[0] > 90 && t.ps(1).velocity[2] < 0);
-  CHECK(t.ps(1).persistant[sv::kRtcwKeptAttacker] == 0);
-  t.ps(1).stats[gc::kRtcwStatHealth] = 5;
-  t.shoot(0, gc::kRtcwWeaponMauser, kAtChest);
-  CHECK(t.health(1) == -15);
-  CHECK(t.ps(1).move_type == gc::kRtcwMoveDead && t.ps(1).weapon == gc::kRtcwWeaponNone);
+  sv::rtcw_harm(*t.rules, {.target = 1, .attacker = 0, .damage = 101});
+  CHECK(t.ps(1).weapon == gc::kRtcwWeaponNone);
   CHECK(t.ent(1).r.contents == gc::kRtcwCorpse && t.ent(1).r.maxs.z == -8);
-  // It went on into the floor behind.
-  CHECK(t.told(sv::kRtcwSpEventWallHit) == 1);
-  // A dead character is given no command, and still falls.
-  t.ps(1).origin[2] += 40;
-  const float high = t.ps(1).origin[2];
-  for (int32_t ms = 1050; ms <= 1500; ms += 50) {
-    t.rules->game.level_time = ms;
+  float& z = t.ps(1).origin[2];
+  const float lifted = z += 40;
+  while (t.rules->game.level_time < 1500) {
+    t.rules->game.level_time += 50;
     sv::rtcw_rules_run_casts(*t.rules);
   }
-  CHECK_MSG(t.ps(1).origin[2] < high - 20, "it lies at z " + std::to_string(t.ps(1).origin[2]));
+  CHECK_MSG(z < lifted - 20, "it lies at z " + std::to_string(z));
 }
 
 TEST(a_headshot_kills_a_soldier_and_takes_the_hat) {
