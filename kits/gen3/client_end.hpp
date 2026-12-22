@@ -14,8 +14,9 @@
 // A MESSAGE OUT (client_message.hpp) names the level's id, the newest server message and server
 // command it has, repeats every command of its own the server has not acknowledged, and carries
 // the newest moves: every move since the message sent `packet_repeats` messages ago, so a lost
-// message loses no move. It asks for deltas only while the newest server message was a snapshot
-// it could use.
+// message loses no move. A new game state starts the moves afresh: those made before it are
+// forgotten and never sent again, since the level's clock may have gone back. It asks for deltas
+// only while the newest server message was a snapshot it could use.
 //
 // SERVER COMMANDS are told once each, in order. Two the end acts on itself: `disconnect` (the
 // server dropped us) and a config string's change (`cs`, or its pieces `bcs0` `bcs1` `bcs2`),
@@ -144,6 +145,7 @@ struct ClientEnd {
   int32_t command_sequence = 0;
   std::array<typename G::Command, kMovesHeld> moves = {};
   int32_t move_number = 0;
+  int32_t moves_before = 0;  // the last move made before this game state: none so far goes again
   struct Sent {
     int32_t move_number = 0;
     int32_t ms = 0;

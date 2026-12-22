@@ -775,6 +775,13 @@ fn quad_whole(q: Quad) -> bool {
 fn quad_uv(q: Quad, size: vec2u) -> vec2f {
   return (vec2f(q.lo) + 0.5 + q.f) / vec2f(size);
 }
+// Mip `k`'s size of an atlas `size` texels at mip 0 (a power of two of texels a texture, so each
+// halves whole). Worked out here, not asked of textureDimensions(atlas, k): `k` differs from pixel
+// to pixel, and a software adapter answers a block of pixels with one's size, so the others read
+// the atlas's empty corner: black blocks on the faces, most in a small picture.
+fn mip_size(size: vec2u, k: u32) -> vec2u {
+  return size >> vec2u(k);
+}
 
 // `bilinear` by the sampler (its weights of 8 bits), texel by texel only across the texture's own
 // edge, where the wrap parts the four, and where the atlas is streamed.
@@ -784,7 +791,8 @@ fn sampled(st: vec2f, rect: vec4f, k: u32) -> vec4f {
 #else
   let q = quad_at(st, rect, k);
   if (quad_whole(q)) {
-    return textureSampleLevel(atlas, light_sampler, quad_uv(q, textureDimensions(atlas, k)), f32(k));
+    let size = mip_size(textureDimensions(atlas), k);
+    return textureSampleLevel(atlas, light_sampler, quad_uv(q, size), f32(k));
   }
   return bilinear(st, rect, k);
 #endif
@@ -819,8 +827,8 @@ fn filtered_fast(st: vec2f, rect: vec4f, dx: vec2f, dy: vec2f, most: f32) -> vec
 fn surf_bilinear(st: vec2f, rect: vec4f, k: u32) -> vec4f {
   let q = quad_at(st, rect, k);
   if (quad_whole(q)) {
-    return textureSampleLevel(surface, light_sampler, quad_uv(q, textureDimensions(surface, k)),
-                              f32(k));
+    let size = mip_size(textureDimensions(surface), k);
+    return textureSampleLevel(surface, light_sampler, quad_uv(q, size), f32(k));
   }
   let a = textureLoad(surface, q.lo, i32(k));
   let b = textureLoad(surface, vec2i(q.hi.x, q.lo.y), i32(k));
@@ -829,28 +837,44 @@ fn surf_bilinear(st: vec2f, rect: vec4f, k: u32) -> vec4f {
   return mix(mix(a, b, q.f.x), mix(c, d, q.f.x), q.f.y);
 }
 
+// The relief's height at `p` (texels of mip `k`, less half a texel) of the texture whose first texel's
+// middle lies at `o` and whose size is `size`, `texel` one of them in the atlas's uv: one read by the
+// sampler. In the texel that wraps to the texture's other side the height is held, not blended
+// across: the march reads nothing finer there, and a tap needs no second way.
+fn height_at(p: vec2f, size: vec2f, o: vec2f, texel: vec2f, k: f32) -> f32 {
+  let w = p - size * floor(p / size);
+  return textureSampleLevel(surface, light_sampler, (o + min(w, size - 1.0)) * texel, k).z;
+}
+
 // THE PARALLAX: `st` moved to where the eye's ray, entering the face there, first meets the
 // texture's height field `depth` m deep (height 1 the face, 0 the deepest). `per` is the texture
 // coordinates' step a metre of depth along the ray; the ray is marched in even steps, two a texel
 // it crosses and at most `n` (fewer the more squarely the face is seen), and the crossing found
-// between the last two.
-fn parallax(st: vec2f, rect: vec4f, k: u32, per: vec2f, depth: f32, n: i32) -> vec2f {
+// between the last two. The texture's place at mip `k` is worked out once for every step.
+fn parallax(st: vec2f, rect: vec4f, k: u32, per: vec2f, depth: f32, n: f32) -> vec2f {
   let reach = per * depth;
-  var d = 0.0;
+  let s = f32(1u << k);
+  let size = max(floor(rect.zw / s), vec2f(1.0));
+  let o = floor(rect.xy / s) + 0.5;
+  let texel = 1.0 / vec2f(textureDimensions(surface, k));
+  let mip = f32(k);
+  let p = st / s - 0.5;
   // how far below the face the field is here
-  var gap = 1.0 - surf_bilinear(st, rect, k).z;
+  var gap = 1.0 - height_at(p, size, o, texel, mip);
   if (gap <= 0.0) {
     return st;
   }
   // Two steps a texel the ray crosses (at mip k), at most `n`: a bilinear field holds no detail
   // finer than that, and a ray across a few texels needs few steps.
-  let m = clamp(i32(ceil(2.0 * length(reach) / f32(1u << k))), 1, n);
-  for (var i = 1; i <= m; i++) {
-    let d1 = f32(i) / f32(m);
-    let gap1 = 1.0 - surf_bilinear(st + reach * d1, rect, k).z - d1;
+  let along = reach / s;
+  let m = clamp(ceil(2.0 * length(along)), 1.0, n);
+  let step = 1.0 / m;
+  var d = 0.0;
+  for (var i = 1.0; i <= m; i += 1.0) {
+    let d1 = i * step;
+    let gap1 = 1.0 - height_at(p + along * d1, size, o, texel, mip) - d1;
     if (gap1 <= 0.0) {
-      d = mix(d, d1, gap / max(gap - gap1, 1e-5));
-      return st + reach * d;
+      return st + reach * mix(d, d1, gap / max(gap - gap1, 1e-5));
     }
     d = d1;
     gap = gap1;
@@ -2831,7 +2855,7 @@ fn modern_face(in: Frag) -> ModernFace {
       let vz = max(dot(v, ng), 0.1);
       let flat = v - dot(v, ng) * ng;
       let per = -vec2f(dot(gs, flat), dot(gt, flat)) / vz;
-      st = parallax(st, in.rect, ks, per, depth, i32(mix(14.0, 5.0, vz)));
+      st = parallax(st, in.rect, ks, per, depth, floor(mix(14.0, 5.0, vz)));
     }
     let sv = surf_bilinear(st, in.rect, ks);
     let tn = (sv.xy * 2.0 - 1.0) * bsp.info5.z;

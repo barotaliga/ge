@@ -28,6 +28,7 @@
 #include <utility>
 #include <vector>
 
+#include "brush/app/bsp_flames.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/material_scene.hpp"
 #include "brush/pictures.hpp"
@@ -1138,6 +1139,13 @@ TEST(a_46_maps_flame_faces_become_a_fire_when_the_read_asks) {
   // The door's two burning walls stand 64 units apart: a fire each.
   CHECK_MSG(placed(plain) == 0 && placed(burning) == 2,
             std::to_string(placed(plain)) + " " + std::to_string(placed(burning)));
+  // Each as tall and as wide as its faces ask, not its kind's own size (a torch as thin as a
+  // candle stood on a bowl of fire).
+  for (const ba::PointLight& l : burning.lights) {
+    if (!l.fire_placed) continue;
+    CHECK_MSG(l.fire_box[0] > 0 && l.fire_box[1] > 0, "a fire without its faces' size");
+    CHECK(ba::fire_height(l) == ba::kFaceFireTall * l.fire_box[1]);
+  }
   size_t flame_faces = 0;
   for (const ba::DrawVertex& v : burning.vertices) {
     for (const br::Surface& sf : burning.map.surfaces) {

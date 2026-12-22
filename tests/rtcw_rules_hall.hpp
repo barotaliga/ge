@@ -60,13 +60,30 @@ class Hall {
     CHECK_MSG(br::read_bsp(bytes, &map_, &why), why);
     tracer_ = std::make_unique<br::BrushTracer>(map_);
     r->set.max_clients = 2;
+    r->set.map_name = "hall";
     r->set.cast_script = cast_script;
-    CHECK_MSG(sv::rtcw_rules_start(*r, text, sv::rtcw_brush_collide(*tracer_), now_, 5), r->fault);
+    text_ = std::move(text);
+    start(*r);
+    CHECK(sv::rtcw_rules_connect(*r, 0, "\\name\\BJ", true).empty());
+    sv::rtcw_rules_begin(*r, 0);
+    r->campaign.gathering = false;  // under way: `anew` has it begin
+    r->game.clients[0].origin[2] = 24.125f;
+  }
+
+  // The level started anew under `rules`, with nobody in it.
+  void start(sv::RtcwGameRules& rules) const {
+    const bool started =
+        sv::rtcw_rules_start(rules, text_, sv::rtcw_brush_collide(*tracer_), 1000, 5);
+    CHECK_MSG(started, rules.fault);
+  }
+  // The level started again under the same settings, its player in and nothing begun yet.
+  void anew() {
+    start(*r);
+    now_ = 1000;
     CHECK(sv::rtcw_rules_connect(*r, 0, "\\name\\BJ", true).empty());
     sv::rtcw_rules_begin(*r, 0);
     r->game.clients[0].origin[2] = 24.125f;
   }
-
   void pass(int32_t ms) {
     for (const int32_t end = now_ + ms; now_ < end;) sv::rtcw_rules_frame(*r, now_ += 50);
   }
@@ -110,6 +127,7 @@ class Hall {
 
  private:
   br::Map map_;
+  std::string text_;
   std::unique_ptr<br::BrushTracer> tracer_;
   int32_t now_ = 1000;
 };

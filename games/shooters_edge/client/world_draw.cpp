@@ -450,9 +450,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       (wants_metalfx(f) != f.metalfx_on && (f.metalfx_on || !f.metalfx_said)))
     make_targets(d, f);
   const bool upscale = f.scale < 1;
-  // The motion target is read only by a temporal resolve, an upscale and the reflections: the
-  // classic look at full size reads none of them, so its world passes leave it unwritten.
-  o.motion_read = o.mode != ba::Mode::classic || upscale || o.reflections > 0;
+  // The motion target is read only by a temporal resolve or an upscale and by the frames
+  // vid_framegen makes: with none of them the world's passes leave it unwritten.
+  o.motion_read = upscale || g_frame_gen != nullptr;
   // The engine's passes over the frame (the models, the sprites, the particles, the sky, the
   // weapon) leave it unwritten on the same frames.
   f.targets.motion_read = o.motion_read;

@@ -103,7 +103,8 @@ MaterialDraw::State flipped(MaterialDraw::State state) {
 // its blend comes to there (`over_parts`), the depth written by the last.
 // `mesh`: a mesh's stage, whose blend over the frame reads what is there (OverColour's
 // `under_*`) where a single draw cannot make it.
-int stage_parts(bool over, const Material& m, const Stage& stage, StagePart out[2], bool mesh) {
+int stage_parts(bool over, const Material& m, const Stage& stage, StagePart out[kStageParts],
+                bool mesh) {
   out[0] = {state_of(m, stage), 0};
   if (!over) return 1;
   OverPart parts[2];
@@ -129,7 +130,15 @@ int stage_parts(bool over, const Material& m, const Stage& stage, StagePart out[
     out[i].over = uint32_t(parts[i].colour);
   }
   if (count == 2) std::get<2>(out[0].state) = false;
-  return count;
+  StagePart& last = out[count - 1];
+  if (last.over == uint32_t(OverColour::light) && dimmed_after(m, int(&stage - &m.stages[0])))
+    last.over = uint32_t(OverColour::light_to_dim);
+  if (!held_after(m, int(&stage - &m.stages[0]))) return count;
+  out[count].state = last.state;
+  std::get<0>(out[count].state) = kLesser;
+  std::get<1>(out[count].state) = kLesser;
+  out[count].over = uint32_t(OverColour::hold);
+  return count + 1;
 }
 
 Axes axes_of(float pitch, float yaw, float roll) {
@@ -211,6 +220,10 @@ uint32_t add_pipeline(gpu::Device& device, gpu::PipelineSet& pipelines, const Ma
   wgpu::BlendState blend{};
   blend.color.srcFactor = factor(Factor(src), true);
   blend.color.dstFactor = factor(Factor(dst), false);
+  if (src == kLesser) {
+    blend.color.operation = wgpu::BlendOperation::Min;
+    blend.color.srcFactor = blend.color.dstFactor = wgpu::BlendFactor::One;
+  }
   blend.alpha.srcFactor = wgpu::BlendFactor::Zero;
   blend.alpha.dstFactor = wgpu::BlendFactor::One;
   wgpu::ColorTargetState target{};
@@ -384,7 +397,7 @@ const MaterialSwap* swap_of(const MaterialView& view, const MaterialScene& scene
 }
 
 size_t records_of(const SceneMaterial& m, bool over) {
-  const size_t stages = size_t(m.material.drawn()) * (over ? 2 : 1);
+  const size_t stages = size_t(m.material.drawn()) * (over ? 2 : 1) + (over ? 1 : 0);
   return (stages + 1) * (m.material.sky ? 5 : 1) + (m.sky_box ? 6 : 0);
 }
 
@@ -594,7 +607,7 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   };
   for (const SceneMaterial& m : scene.materials) {
     for (int s = 0; s < m.material.drawn(); ++s) {
-      StagePart parts[2];
+      StagePart parts[kStageParts];
       const Stage& stage = m.material.stages[size_t(s)];
       const int count = stage_parts(d.over, m.material, stage, parts);
       for (int p = 0; p < count; ++p) need(parts[p].state);

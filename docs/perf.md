@@ -351,6 +351,26 @@ The stills of dm2, e1m1, base1 and q2dm1 in both looks and of q3dm1, q3dm7 and q
 look are the same bit for bit; Quake III's modern stills differ by one or two steps of 255 in a few
 pixels (a tile's place is a third of its layer's width, which no float holds exactly).
 
+THE RELIEF, THE SKY OVER A SPECK, AND THE MOTION (M124). Three small cuts of the modern look's frame.
+The relief's march (`parallax` in `bsp.wgsl`) worked out its texture's place in the atlas and four
+clamped texels at each of its up to 14 steps; it works the place out once and takes one filtered
+read a step. Each puff and speck asks whether the sky is over it by a march up the map
+(`brush::march`), which walked down the tree from its root at every step; it now starts from the
+first node whose answer may have changed. And the motion target is stored only when something reads
+it (an upscale, or made frames), not on every modern frame. Medians of three runs each in turn at
+2560x1440, `--stride=1` (Quake III's walls have no relief, and its gain is within the noise):
+
+| Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| Median frame, ms | 6.25 → 6.15 | 5.54 → 5.43 | 4.71 → 4.72 |
+| GPU span, median ms | 5.22 → 5.07 | 4.68 → 4.51 | 3.65 → 3.61 |
+| Average fps | 147 → 150 | 166 → 170 | 195 → 195 |
+
+The classic look's stills are the same bit for bit, and so are Quake III's; the modern look's differ
+in at most 0.06 % of their pixels (57 dB or more), along the relief's edges. TRIED AND LEFT OUT: the
+scene kept for the reflections (`mirror.keep`, 0.16 to 0.20 ms) left out while no smooth floor and
+no wet blood is on screen: one is in 89 to 100 % of the demos' frames.
+
 THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
 where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
 2560x1440 on the M3 Max, `--stride=24`, two runs each of base and change in turn (the lab's

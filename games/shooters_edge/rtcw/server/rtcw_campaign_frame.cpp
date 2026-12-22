@@ -484,9 +484,32 @@ void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLev
   }
 }
 
+void rtcw_campaign_player_spawns(RtcwGame& game, RtcwCampaign& campaign) {
+  Host(game, campaign).cast_event(0, RtcwCastEvent::kSpawn, "");
+}
+
+void rtcw_campaign_player_starts(const RtcwGame& game, RtcwCampaign& campaign) {
+  const int32_t at = campaign.script_of[0];
+  if (at < 0) return;
+  rtcw_script_enter(campaign.scripts[static_cast<size_t>(at)].script,
+                    static_cast<uint8_t>(RtcwCastEvent::kPlayerStart), "", game.level_time);
+}
+
 void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   if (!game.single()) return;
   RtcwCampaign& c = campaign;
+  if (c.gathering) {
+    Host host(game, c);
+    if (const int32_t at = c.script_of[0]; at >= 0) {
+      const RtcwScript& s = c.scripts[static_cast<size_t>(at)].script;
+      const int32_t event = s.status.run.event;
+      if (event >= 0 &&
+          s.events[static_cast<size_t>(event)].kind == static_cast<uint8_t>(RtcwCastEvent::kSpawn))
+        go_on(game, c, host, at);
+    }
+    join_casts(game, c, host);
+    return;
+  }
   rtcw_mission_age(c.mission, game.level_time);
   c.leave = rtcw_mission_tick(c.mission, game.level_time);
   for (RtcwBotWorld& w : c.worlds) {

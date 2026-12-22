@@ -81,9 +81,7 @@ int wire_receive(void* ctx, uint8_t* buffer, size_t capacity, gn::Address& from)
 struct Level {
   std::string name;
   const br::Map* map = nullptr;
-  std::string entity_script, cast_script;
-  std::vector<uint8_t> bot_small, bot_large, route_small, route_large;
-  const content::SearchPath* files = nullptr;  // the figures' animation scripts
+  sv::RtcwRulesSettings rules;  // the campaign's files
 };
 
 struct Run {
@@ -209,13 +207,6 @@ int stand_before(sv::RtcwGameRules& r, int last) {
   return 0;
 }
 
-bool read_text(void* ctx, const std::string& path, std::string& text) {
-  std::vector<uint8_t> store;
-  const auto bytes = content::find_file(*static_cast<const content::SearchPath*>(ctx), path, store);
-  text.assign(bytes.begin(), bytes.end());
-  return !bytes.empty();
-}
-
 // Whether the client in `slot` lies dead by a clip of its figure made for that.
 bool fell_dead(const sv::RtcwGame& game, size_t slot) {
   const gc::RtcwPlayerState& ps = game.clients[slot];
@@ -237,16 +228,9 @@ Run serve_one(const Level& level, double seconds) {
   auto serve = std::make_unique<cn::RtcwServe<kRelease>>();
   cn::RtcwServeConfig config;
   config.host.server.max_clients = 8;
+  config.rules = level.rules;
   config.rules.game_type =
       kRelease == gc::RtcwRelease::kSingle ? gc::kRtcwGameSingle : gc::kRtcwGameObjective;
-  config.rules.entity_script = level.entity_script;
-  config.rules.cast_script = level.cast_script;
-  config.rules.bot_small = level.bot_small;
-  config.rules.bot_large = level.bot_large;
-  config.rules.route_small = level.route_small;
-  config.rules.route_large = level.route_large;
-  if (level.files != nullptr)
-    config.rules.anims = {const_cast<content::SearchPath*>(level.files), read_text};
   std::string error;
   if (!cn::rtcw_serve_open(*serve, socket, config, error)) {
     out.fault = error;
@@ -411,19 +395,6 @@ br::Map hall_map() {
   return map;
 }
 
-// The multiplayer program's packs: the first pack and the `mp_` packs, in name order.
-std::string text_of(const content::SearchPath& files, const std::string& path) {
-  std::vector<uint8_t> store;
-  const auto bytes = content::find_file(files, path, store);
-  return {bytes.begin(), bytes.end()};
-}
-
-std::vector<uint8_t> bytes_of(const content::SearchPath& files, const std::string& path) {
-  std::vector<uint8_t> store;
-  const auto bytes = content::find_file(files, path, store);
-  return {bytes.begin(), bytes.end()};
-}
-
 void report(gl::Lab& lab, gl::LabTable& table, const std::string& name, const char* release,
             const Run& r) {
   if (!r.fault.empty()) lab.note("rtcw-serve: " + name + ": " + r.fault);
@@ -495,7 +466,7 @@ void run(gl::Lab& lab) {
        "distance (u)"},
       {}};
   const br::Map hall = hall_map();
-  const Level hall_level{"hall", &hall, {}, {}, {}, {}, {}, {}, nullptr};
+  const Level hall_level{"hall", &hall, {}};
   const Run sp = serve_one<gc::RtcwRelease::kSingle>(hall_level, seconds);
   const Run mp = serve_one<gc::RtcwRelease::kMulti>(hall_level, seconds);
   report(lab, table, "hall-sp", "single player", sp);
@@ -517,14 +488,7 @@ void run(gl::Lab& lab) {
     return;
   }
   shooters_edge::labs::rtcw_lab_files(root, true, multi, error);
-  const std::string maps = lab.arg("maps");
-  std::vector<std::string> names;
-  for (size_t at = 0; at <= maps.size();) {
-    const size_t end = std::min(maps.find(',', at), maps.size());
-    if (end > at) names.push_back(maps.substr(at, end - at));
-    at = end + 1;
-  }
-  for (const std::string& name : names) {
+  for (const std::string& name : shooters_edge::labs::rtcw_lab_names(lab.arg("maps"))) {
     const bool mp_map = name.rfind("mp_", 0) == 0;
     const content::SearchPath& files = mp_map ? multi : single;
     std::vector<uint8_t> store;
@@ -534,15 +498,8 @@ void run(gl::Lab& lab) {
       lab.note(std::string("rtcw-serve: ").append(name).append(" did not read: ").append(error));
       continue;
     }
-    Level level{name, &map, {}, {}, {}, {}, {}, {}, &files};
-    if (!mp_map) {
-      level.entity_script = text_of(files, "maps/" + name + ".script");
-      level.cast_script = text_of(files, "maps/" + name + ".ai");
-      level.bot_small = bytes_of(files, "maps/" + name + "_b0.aas");
-      level.bot_large = bytes_of(files, "maps/" + name + "_b1.aas");
-      level.route_small = bytes_of(files, "maps/" + name + "_b0.rcd");
-      level.route_large = bytes_of(files, "maps/" + name + "_b1.rcd");
-    }
+    Level level{name, &map, {}};
+    if (!mp_map) shooters_edge::labs::rtcw_lab_campaign(files, name, level.rules);
     const Run r = mp_map ? serve_one<gc::RtcwRelease::kMulti>(level, seconds)
                          : serve_one<gc::RtcwRelease::kSingle>(level, seconds);
     report(lab, table, name, mp_map ? "multiplayer" : "single player", r);

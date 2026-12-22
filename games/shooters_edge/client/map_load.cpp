@@ -212,7 +212,7 @@ int take_load(MapLoad& l, const LoadWindow& at, Listen& listen, ge::console::Con
     // map is there, so the game's server is started on it inside the window and joined
     // (host_local.hpp, through host_dedicated.hpp's word); the window's listen server stays out.
     if (step.map && at.adapter->game->module_rules) {
-      con.insert("hostdedicated " + step.map->name + "\n");
+      con.insert("hostdedicated " + step.map->name + take_asked(listen.opt) + "\n");
       listen.pending_map.clear();
       step.map.reset();
     }
