@@ -150,8 +150,9 @@ TEST(the_edge_holds_the_share_of_the_lamp_seen) {
   const rl::Field f = rl::build_field(s, lamps_alone());
   double worst = 0, sum = 0;
   int n = 0, partial = 0;
-  for (double x = 1.2; x < 3.9; x += 0.11) {
-    for (double z = -3.5; z < 3.6; z += 0.37) {
+  for (int i = 0; i < 25; i++) {
+    for (int j = 0; j < 20; j++) {
+      const double x = 1.2 + i * 0.11, z = -3.5 + j * 0.37;
       const double dx = s.lights[0].pos[0] - x, dz = s.lights[0].pos[2] - z;
       const double d = std::sqrt(dx * dx + 9 + dz * dz);
       const double whole = 8 * rl::lamp_fall(s.lights[0], d) * 3 / d;
@@ -197,8 +198,9 @@ TEST(a_map_with_a_mood_keeps_its_brightness) {
   });
   double sum = 0;
   int n = 0;
-  for (double x = -3; x < 0; x += 0.5) {
-    for (double z = -3; z <= 3; z += 0.5) {
+  for (int i = 0; i < 6; i++) {
+    for (int j = 0; j < 13; j++) {
+      const double x = -3 + i * 0.5, z = -3 + j * 0.5;
       const double p[3] = {x, 0, z};
       float e[3];
       rl::field_light(f, s, floor_under(tree, x, z), p, nullptr, e);

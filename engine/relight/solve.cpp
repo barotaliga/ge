@@ -235,7 +235,8 @@ struct Solver {
       if (took[s].seen != Seen::edged) continue;
       tile.partial++;
       for (int k = 0; k < kAll; k++)
-        w.edges.push_back(static_cast<uint8_t>(took[s].share[static_cast<size_t>(k)] * 255 + 0.5f));
+        w.edges.push_back(
+            static_cast<uint8_t>(std::lround(took[s].share[static_cast<size_t>(k)] * 255)));
     }
     crevices(sheet, pts, scratch, w);
     if (mood && spec.mood > 0) {
@@ -547,7 +548,8 @@ struct Solver {
                                       w.open[kRestAll - kRestPoints], w.open[kRestAll - 1]};
         for (size_t k = 0; k < kRestAll; k++) {
           const float x = static_cast<float>(k % kRestPoints) / (kRestPoints - 1);
-          const float y = static_cast<float>(k / kRestPoints) / (kRestPoints - 1);
+          const size_t row = k / kRestPoints;
+          const float y = static_cast<float>(row) / (kRestPoints - 1);
           const float b[4] = {(1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y};
           float open = 0, gk = 0;
           for (size_t c = 0; c < 4; c++) {

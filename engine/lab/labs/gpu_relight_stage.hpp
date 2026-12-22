@@ -27,7 +27,7 @@
 
 namespace ge::lab::relight_stage {
 
-enum class Show : uint32_t { picture, light, old_picture, old_light };
+enum class Show : uint8_t { picture, light, old_picture, old_light };
 
 struct Skin {
   wgpu::BindGroup group;

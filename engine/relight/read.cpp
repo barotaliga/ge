@@ -29,7 +29,7 @@ void field_light(const Field& field, const bake::Scene& scene, uint32_t tri, con
               j = std::min(static_cast<int>(y), side - 2);
     const double fx = x - i, fy = y - j;
     for (int c = 0; c < 4; c++) {
-      which[c] = static_cast<size_t>((j + (c >> 1)) * side + i + (c & 1));
+      which[c] = size_t(j + (c >> 1)) * size_t(side) + size_t(i + (c & 1));
       weight[c] = ((c & 1) != 0 ? fx : 1 - fx) * ((c >> 1) != 0 ? fy : 1 - fy);
     }
   };

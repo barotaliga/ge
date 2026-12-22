@@ -117,7 +117,7 @@ std::vector<float> run(ge::gpu::Device& d, World& w, float level, std::vector<b:
   std::vector<float> out;
   if (!mapped) return out;
   const auto* words = static_cast<const uint32_t*>(back.GetConstMappedRange(0, bytes));
-  for (uint32_t n = 0; n < w.relight.nodes; n++) {
+  for (size_t n = 0; n < w.relight.nodes; n++) {
     out.push_back(r::half_to_float(static_cast<uint16_t>(words[n * 2] & 0xffffu)));
     out.push_back(r::half_to_float(static_cast<uint16_t>(words[n * 2] >> 16)));
     out.push_back(r::half_to_float(static_cast<uint16_t>(words[n * 2 + 1] & 0xffffu)));

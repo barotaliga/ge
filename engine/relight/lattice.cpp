@@ -314,7 +314,7 @@ void tile_points(const bake::Scene& scene, const Field& field, const Lattice& la
       double best = 1e300, at[2] = {q[0], q[1]};
       uint32_t which = 0;
       for (uint32_t k = 0; k < flat.size() && best > 0; k++) {
-        double near[2];
+        double near[2] = {q[0], q[1]};
         const double d2 = nearest(flat[k], q, near);
         if (d2 < best) {
           best = d2;

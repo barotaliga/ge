@@ -179,6 +179,7 @@ void field_metrics(gl::Lab& lab, const rl::Field& f, const rl::Stats& stats) {
   lab.metric("links", static_cast<double>(f.links.size()), "count");
   uint32_t h = mix(mix(mix(2166136261u, f.pages), f.rest), f.lean);
   std::vector<float> weights;
+  weights.reserve(f.links.size());
   for (const rl::Link& l : f.links) weights.push_back(l.weight);
   lab.metric("field-hash", mix(h, weights), "hash");
   const double bytes = static_cast<double>(f.pages.size() + f.rest.size() / 3 * 4 + f.lean.size() +
@@ -251,6 +252,7 @@ void run(gl::Lab& lab) {
       return;
     }
     std::vector<std::string> ids;
+    ids.reserve(shots.size());
     for (const Wanted& s : shots) ids.emplace_back(s.id);
     placeholders(lab, ids, w, h);
     return;
