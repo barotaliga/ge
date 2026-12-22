@@ -335,7 +335,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
       if (drawn) {
         cl::draw_world(*device, *world, view, fx, nullptr, 0, overlay, rig.out->view);
         // A picture's frame waits for its read back, which a window never does: not timed.
-        if (shot < 3 && p.frames == picks[shot]) bench.skip = std::max(bench.skip, 1);
+        if (pictured) bench.skip = std::max(bench.skip, 1);
         if (bench.skip == 0) {
           const size_t had_spans = bench.passes.span_ms.size();
           std::vector<size_t> had_ms;
