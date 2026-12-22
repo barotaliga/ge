@@ -39,7 +39,8 @@
 # saves' parts are deleted after the manifest moves on.
 #
 # ge:summary Carries the compiler cache and the deps between cloud containers in a shared folder
-# ge:keywords ccache compiler-cache build-cache pull main-objects cloud-session restore save archive share deps parts
+# ge:keywords ccache compiler-cache build-cache cloud-session restore save pull archive share deps
+# ge:keywords parts main-objects
 # ge:skill build
 set -euo pipefail
 cd "$(dirname "$0")/.."
