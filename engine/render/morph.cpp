@@ -57,13 +57,13 @@ struct GpuDraw {
   float ambient[4];
   float shade[4];
   float shade_dir[4];
-  float warp[16];                 // render/wgsl/warp.wgsl's Warp
-  float burn[4];                  // charred, embers, etched, seed
-  uint32_t skin[4];               // the model whose skin it wears
-  float flat[4];                  // a shadow: the floor's height from the eye, the lean, 1
-  float cut[4];                   // a level cut: its height from the eye, 0, 0, 1
-  float self_box[4];              // its own shadow: the sphere's centre from the eye, its radius, m
-  float self_tile[4];             // its own shadow: the tile (-1: none), the share; the figure + 1; 0
+  float warp[16];      // render/wgsl/warp.wgsl's Warp
+  float burn[4];       // charred, embers, etched, seed
+  uint32_t skin[4];    // the model whose skin it wears
+  float flat[4];       // a shadow: the floor's height from the eye, the lean, 1
+  float cut[4];        // a level cut: its height from the eye, 0, 0, 1
+  float self_box[4];   // its own shadow: the sphere's centre from the eye, its radius, m
+  float self_tile[4];  // its own shadow: the tile (-1: none), the share; the figure + 1; 0
   float blood[kMorphWounds * 8];  // a wound two vec4: at, size; run, wet, seed, 0
 };
 static_assert(sizeof(GpuDraw) == 320 + kMorphWounds * 32, "match morph.wgsl's Draw");

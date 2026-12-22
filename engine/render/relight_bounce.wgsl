@@ -38,7 +38,9 @@ fn send_main(@builtin(global_invocation_id) id: vec3u) {
     e += changes[lamp].rgb * unpack2x16float(shares[k >> 1u])[k & 1u];
   }
   if (bitcast<u32>(means[t].w) == info.counts.w) {
-    e += means[t].rgb;
+    // A guest shines past the mood's gain, which the shader puts on all that bounces.
+    let g = 0.25 * dot(vec2f(1.0), unpack2x16float(book[rec + 7u]) + unpack2x16float(book[rec + 8u]));
+    e += means[t].rgb / max(g, 0.05);
   }
   for (var c = 0u; c < 4u; c++) {
     e += 0.25 * node_light(book[rec + 9u + c]);

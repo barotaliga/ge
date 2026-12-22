@@ -30,8 +30,8 @@ constexpr std::array<std::string_view, 3> kEntries = {"vs_main", "fs_main", "vs_
 void create_morph_living(gpu::Device& device, gpu::PipelineSet& pipelines, MorphLiving& living,
                          const Morph& morph, const wgpu::BindGroupLayout& frame,
                          const Relight& relight) {
-  living.casts = make_buffer(device, "morph.casts", kMorphCasts * sizeof(GpuCast),
-                             wgpu::BufferUsage::Storage);
+  living.casts =
+      make_buffer(device, "morph.casts", kMorphCasts * sizeof(GpuCast), wgpu::BufferUsage::Storage);
   living.casts_layout =
       make_layout(device, "morph.casts", {Slot::storage_read}, wgpu::ShaderStage::Vertex);
   living.casts_group = make_group(device, "morph.casts", living.casts_layout, {living.casts});
@@ -62,8 +62,8 @@ void create_morph_living(gpu::Device& device, gpu::PipelineSet& pipelines, Morph
   depth.depthCompare = wgpu::CompareFunction::Less;
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = "morph.shade";
-  desc.layout = make_pipeline_layout(device, "morph.shade",
-                                     {frame, morph.self_layout, living.casts_layout});
+  desc.layout =
+      make_pipeline_layout(device, "morph.shade", {frame, morph.self_layout, living.casts_layout});
   desc.vertex.module = module;
   desc.vertex.entryPoint = "vs_shade";
   desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;

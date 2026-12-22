@@ -103,7 +103,8 @@ Texture stone(uint32_t seed, const double tint[3], bool blocks) {
       const bool seam = blocks && (y % 32 < 2 || (x + shift) % 64 < 2);
       const double shade = (seam ? 0.45 : 0.8) + grain * 0.12;
       uint8_t* px = &t.rgba[(size_t{y} * 128 + x) * 4];
-      for (int k = 0; k < 3; k++) px[k] = static_cast<uint8_t>(std::min(shade * tint[k], 1.0) * 255);
+      for (int k = 0; k < 3; k++)
+        px[k] = static_cast<uint8_t>(std::min(shade * tint[k], 1.0) * 255);
       px[3] = 0;
     }
   }
@@ -119,8 +120,9 @@ bool read_relight_scene(const std::string& path, World& w, std::string& why) {
   char magic[4] = {};
   b.many(magic, 4);
   if (!b.good || std::memcmp(magic, "RLSC", 4) != 0 || b.one<uint32_t>() != 1) {
-    why = path + " is not a scene file (no RLSC version 1 at its start). next: leave --scene out "
-                 "for the built-in rooms";
+    why = path +
+          " is not a scene file (no RLSC version 1 at its start). next: leave --scene out "
+          "for the built-in rooms";
     return false;
   }
   w = {};
@@ -179,7 +181,8 @@ bool read_relight_scene(const std::string& path, World& w, std::string& why) {
 
 World built_in_world() {
   World w;
-  const double grey[3] = {0.78, 0.74, 0.68}, red[3] = {0.85, 0.34, 0.24}, pale[3] = {0.9, 0.88, 0.8};
+  const double grey[3] = {0.78, 0.74, 0.68}, red[3] = {0.85, 0.34, 0.24},
+               pale[3] = {0.9, 0.88, 0.8};
   w.textures = {stone(1, grey, true), stone(2, red, true), stone(3, pale, false)};
   Texture lava = stone(4, pale, false);
   lava.stuff = Stuff::lava;
@@ -234,7 +237,10 @@ relight::MoodSample mood_of(const World& w) {
     double c[3][3];
     for (int i = 0; i < 3; i++)
       for (int k = 0; k < 3; k++)
-        c[i][k] = w.scene.positions[size_t{w.scene.indices[size_t{tri} * 3 + static_cast<size_t>(i)]} * 3 + static_cast<size_t>(k)];
+        c[i][k] =
+            w.scene
+                .positions[size_t{w.scene.indices[size_t{tri} * 3 + static_cast<size_t>(i)]} * 3 +
+                           static_cast<size_t>(k)];
     double aa = 0, bb = 0, ab = 0, pa = 0, pb = 0;
     for (int k = 0; k < 3; k++) {
       const double a = c[1][k] - c[0][k], b = c[2][k] - c[0][k], q = p[k] - c[0][k];
@@ -247,14 +253,18 @@ relight::MoodSample mood_of(const World& w) {
     const double det = aa * bb - ab * ab;
     if (det <= 1e-12) return false;
     const double s = (bb * pa - ab * pb) / det, t = (aa * pb - ab * pa) / det, r = 1 - s - t;
-    const double x = uv[0] * r + uv[2] * s + uv[4] * t - 0.5, y = uv[1] * r + uv[3] * s + uv[5] * t - 0.5;
-    const int x0 = std::clamp(static_cast<int>(std::floor(x)), 0, static_cast<int>(w.light_width) - 2);
-    const int y0 = std::clamp(static_cast<int>(std::floor(y)), 0, static_cast<int>(w.light_height) - 2);
+    const double x = uv[0] * r + uv[2] * s + uv[4] * t - 0.5,
+                 y = uv[1] * r + uv[3] * s + uv[5] * t - 0.5;
+    const int x0 =
+        std::clamp(static_cast<int>(std::floor(x)), 0, static_cast<int>(w.light_width) - 2);
+    const int y0 =
+        std::clamp(static_cast<int>(std::floor(y)), 0, static_cast<int>(w.light_height) - 2);
     const double fx = std::clamp(x - x0, 0.0, 1.0), fy = std::clamp(y - y0, 0.0, 1.0);
     for (int k = 0; k < 3; k++) {
       auto at = [&](int i, int j) {
         return static_cast<double>(
-            w.light[(static_cast<size_t>(j) * w.light_width + static_cast<size_t>(i)) * 3 + static_cast<size_t>(k)]);
+            w.light[(static_cast<size_t>(j) * w.light_width + static_cast<size_t>(i)) * 3 +
+                    static_cast<size_t>(k)]);
       };
       rgb[k] = static_cast<float>((at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) +
                                   (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy);

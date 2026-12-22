@@ -1,10 +1,11 @@
-// THE LIGHT ON WHAT STANDS IN THE WORLD (a player, an item, the weapon in hand): the lamps that reach
-// its middle, each with the share of it that sees the lamp, and the room's own light from the six
-// ways, read off the living lightmap (field.hpp) by a few rays when it has moved. The GPU then lights
-// it by the same lamps, at the pixel, as the wall behind it (render/relight.hpp's RelightFigure).
+// THE LIGHT ON WHAT STANDS IN THE WORLD (a player, an item, the weapon in hand): the lamps that
+// reach its middle, each with the share of it that sees the lamp, and the room's own light from the
+// six ways, read off the living lightmap (field.hpp) by a few rays when it has moved. The GPU then
+// lights it by the same lamps, at the pixel, as the wall behind it (render/relight.hpp's
+// RelightFigure).
 //
-// Frame by frame a figure's light is CARRIED (`carry_body`) toward what was read last, so a lamp that
-// goes behind a pillar fades instead of switching, and a figure at rest costs nothing.
+// Frame by frame a figure's light is CARRIED (`carry_body`) toward what was read last, so a lamp
+// that goes behind a pillar fades instead of switching, and a figure at rest costs nothing.
 //
 // ge:summary A figure's light off the living lightmap: lamps seen, the room's light from six ways
 // ge:keywords relight BodyLight light_body carry_body figure-light ambient-cube probe player item

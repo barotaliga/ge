@@ -1,0 +1,253 @@
+// engine/relight: a room with one lamp and a wall across half of it. A point in the open reads the
+// lamp's own irradiance, one behind the wall none of it, and across the shadow's edge the share the
+// tiles store is the share of the lamp's disc rays find; every tile that names a lamp whole sees it
+// whole. The field is the same to the byte whatever the worker count. With a lightmap to keep to,
+// the light comes out at its brightness. A body in the open names the lamp and one behind the wall
+// does not, and a body carried toward another light arrives there.
+//
+// ge:summary Tests for the light field: open, behind a wall, the edge, workers, the mood, bodies
+// ge:keywords test relight light-field build_field field_light shadow-edge penumbra mood light_body
+// ge:keywords carry_body determinism workers
+// ge:skill render testing
+#include "relight/field.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "bake/trace.hpp"
+#include "check.hpp"
+#include "core/libm/libm.hpp"
+#include "relight/body.hpp"
+
+namespace {
+
+namespace b = ge::bake;
+namespace rl = ge::relight;
+
+bool near(double got, double want, double off) { return std::fabs(got - want) <= off; }
+
+// A quad p, p+a, p+a+b, p+b, facing a x b.
+void quad(b::Scene& s, const float p[3], const float a[3], const float c[3]) {
+  const auto at = static_cast<uint32_t>(s.positions.size() / 3);
+  const float shares[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+  for (const auto& w : shares)
+    for (int k = 0; k < 3; k++) s.positions.push_back(p[k] + a[k] * w[0] + c[k] * w[1]);
+  for (const uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) s.indices.push_back(at + i);
+  s.tri_material.insert(s.tri_material.end(), 2, 0);
+  s.tri_chart.insert(s.tri_chart.end(), 2, b::kNoChart);
+}
+
+// A floor 8 m square and its ceiling, and a wall 1.2 m high, one face each way, at x = 1: the
+// lamp's shadow ends across the floor near x = 2.5.
+b::Scene room() {
+  b::Scene s;
+  s.materials.push_back({{0.3f, 0.3f, 0.3f}, {0, 0, 0}, false});
+  const float lo[3] = {-4, 0, -4}, x[3] = {8, 0, 0}, z[3] = {0, 0, 8};
+  quad(s, lo, z, x);
+  const float top[3] = {-4, 4, -4};
+  quad(s, top, x, z);
+  const float foot[3] = {1, 0, -4}, up[3] = {0, 1.2f, 0};
+  quad(s, foot, up, z);
+  const float back[3] = {1.1f, 0, -4};
+  quad(s, back, z, up);
+  b::Light l;
+  l.pos[0] = -1;
+  l.pos[1] = 3;
+  l.colour[0] = 8;
+  l.colour[1] = 6;
+  l.colour[2] = 4;
+  l.radius = 0.15;
+  l.core = 0.3;
+  l.reach = 20;
+  s.lights.push_back(l);
+  return s;
+}
+
+rl::Spec lamps_alone() {
+  rl::Spec spec;
+  spec.mood = 0;
+  return spec;
+}
+
+// The floor's triangle under (x, z).
+uint32_t floor_under(const b::Bvh& tree, double x, double z) {
+  b::Ray ray;
+  ray.o[0] = static_cast<float>(x);
+  ray.o[1] = 0.5f;
+  ray.o[2] = static_cast<float>(z);
+  ray.d[0] = ray.d[2] = 0;
+  ray.d[1] = -1;
+  ray.t_max = 2;
+  return b::closest_hit(tree, ray).tri;
+}
+
+// The irradiance on the floor from the lamp alone: the field with it on, less the field with it
+// off.
+double lamp_part(const rl::Field& f, const b::Scene& s, const b::Bvh& tree, double x, double z) {
+  const double p[3] = {x, 0, z};
+  const float on = 1, off = 0;
+  float a[3], c[3];
+  const uint32_t tri = floor_under(tree, x, z);
+  rl::field_light(f, s, tri, p, &on, a);
+  rl::field_light(f, s, tri, p, &off, c);
+  return double{a[0]} - double{c[0]};
+}
+
+// The share of the lamp's disc rays from the floor reach.
+double share_by_rays(const b::Scene& s, const b::Bvh& tree, double x, double z) {
+  const b::Light& l = s.lights[0];
+  double to[3] = {l.pos[0] - x, l.pos[1], l.pos[2] - z};
+  const double d = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
+  for (double& t : to) t /= d;
+  const double len = std::sqrt(to[1] * to[1] + to[0] * to[0]);
+  const double u[3] = {to[1] / len, -to[0] / len, 0};
+  const double v[3] = {to[1] * u[2] - to[2] * u[1], to[2] * u[0] - to[0] * u[2],
+                       to[0] * u[1] - to[1] * u[0]};
+  int seen = 0;
+  constexpr int kAll = 400;
+  for (int i = 0; i < kAll; i++) {
+    const double r = l.radius * std::sqrt((i + 0.5) / kAll), a = i * 2.399963229728653;
+    b::Ray ray;
+    ray.o[0] = static_cast<float>(x);
+    ray.o[1] = 0.001f;
+    ray.o[2] = static_cast<float>(z);
+    for (int k = 0; k < 3; k++)
+      ray.d[k] = static_cast<float>(
+          l.pos[k] + (u[k] * ge::core::libm::cos(a) + v[k] * ge::core::libm::sin(a)) * r -
+          double{ray.o[k]});
+    ray.t_min = 0;
+    ray.t_max = 1;
+    seen += b::closest_hit(tree, ray).hit() ? 0 : 1;
+  }
+  return seen / static_cast<double>(kAll);
+}
+
+}  // namespace
+
+TEST(the_open_floor_reads_the_lamp_and_the_wall_hides_it) {
+  const b::Scene s = room();
+  const b::Bvh tree = b::build_bvh(s);
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  for (const double z : {-2.0, 0.0, 1.5}) {
+    const double x = -2, dx = s.lights[0].pos[0] - x, dz = s.lights[0].pos[2] - z;
+    const double d = std::sqrt(dx * dx + 9 + dz * dz);
+    const double want = 8 * rl::lamp_fall(s.lights[0], d) * 3 / d;
+    CHECK(near(lamp_part(f, s, tree, x, z), want, want * 0.01));
+  }
+  CHECK(near(lamp_part(f, s, tree, 2, 0), 0.0, 1e-6));
+  // The shade is not black: the room's bounce reaches it.
+  float e[3];
+  const double p[3] = {2, 0, 0};
+  rl::field_light(f, s, floor_under(tree, 2, 0), p, nullptr, e);
+  CHECK(e[0] > 0.02f);
+  CHECK(e[0] > e[2]);  // in the lamp's colour
+}
+
+TEST(the_edge_holds_the_share_of_the_lamp_seen) {
+  const b::Scene s = room();
+  const b::Bvh tree = b::build_bvh(s);
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  double worst = 0, sum = 0;
+  int n = 0, partial = 0;
+  for (double x = 1.2; x < 3.9; x += 0.11) {
+    for (double z = -3.5; z < 3.6; z += 0.37) {
+      const double dx = s.lights[0].pos[0] - x, dz = s.lights[0].pos[2] - z;
+      const double d = std::sqrt(dx * dx + 9 + dz * dz);
+      const double whole = 8 * rl::lamp_fall(s.lights[0], d) * 3 / d;
+      const double want = share_by_rays(s, tree, x, z);
+      const double got = lamp_part(f, s, tree, x, z) / whole;
+      partial += want > 0.02 && want < 0.98 ? 1 : 0;
+      worst = std::max(worst, std::fabs(got - want));
+      sum += std::fabs(got - want);
+      n++;
+    }
+  }
+  CHECK(n > 400);
+  CHECK(partial > 10);
+  CHECK(sum / n < 0.02);
+  CHECK(worst < 0.4);
+}
+
+TEST(the_same_field_whatever_the_workers) {
+  const b::Scene s = room();
+  rl::Spec one = lamps_alone(), four = lamps_alone();
+  one.workers = 1;
+  four.workers = 4;
+  const rl::Field a = rl::build_field(s, one), c = rl::build_field(s, four);
+  CHECK(a.tiles.size() == c.tiles.size());
+  CHECK(a.pages == c.pages);
+  CHECK(a.rest == c.rest);
+  CHECK(a.lean == c.lean);
+  CHECK(a.links.size() == c.links.size());
+  bool same = true;
+  for (size_t i = 0; i < a.links.size() && i < c.links.size(); i++)
+    same = same && a.links[i].tile == c.links[i].tile && a.links[i].weight == c.links[i].weight;
+  CHECK(same);
+}
+
+TEST(a_map_with_a_mood_keeps_its_brightness) {
+  const b::Scene s = room();
+  const b::Bvh tree = b::build_bvh(s);
+  rl::Spec spec;
+  const rl::Field f = rl::build_field(s, spec, [](uint32_t, const double[3], float rgb[3]) {
+    rgb[0] = rgb[1] = rgb[2] = 0.5f;
+    return true;
+  });
+  double sum = 0;
+  int n = 0;
+  for (double x = -3; x < 0; x += 0.5) {
+    for (double z = -3; z <= 3; z += 0.5) {
+      const double p[3] = {x, 0, z};
+      float e[3];
+      rl::field_light(f, s, floor_under(tree, x, z), p, nullptr, e);
+      sum += 0.3 * double{e[0]} + 0.59 * double{e[1]} + 0.11 * double{e[2]};
+      n++;
+    }
+  }
+  CHECK(near(sum / n, 0.5, 0.08));
+}
+
+TEST(a_body_is_lit_by_the_lamps_it_sees) {
+  const b::Scene s = room();
+  const b::Bvh tree = b::build_bvh(s);
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  const double open[3] = {-2, 0.9, 0}, hidden[3] = {1.8, 0.25, 0};
+  const rl::BodyLight a = rl::light_body(f, s, tree, open, 0.9, {}, {});
+  CHECK(a.lamp[0] == 0);
+  CHECK(a.seen[0][0] == 1 && a.seen[0][1] == 1 && a.seen[0][2] == 1);
+  CHECK(a.lamp[1] == rl::kNoLamp);
+  const rl::BodyLight c = rl::light_body(f, s, tree, hidden, 0.25, {}, {});
+  CHECK(c.lamp[0] == rl::kNoLamp);
+  CHECK(c.cube[2][0] > 0);  // the ceiling's bounce, from above
+  // Carried from one to the other: the lamp fades, and is let go.
+  rl::BodyLight shown = a;
+  rl::carry_body(shown, c, 0.5f);
+  CHECK(shown.lamp[0] == 0);
+  CHECK(near(shown.seen[0][1], 0.5, 1e-6));
+  for (int i = 0; i < 20; i++) rl::carry_body(shown, c, 0.5f);
+  CHECK(shown.lamp[0] == rl::kNoLamp);
+  CHECK(near(shown.cube[2][0], c.cube[2][0], 1e-4));
+}
+
+// The live bounce (render/relight.hpp) adds to the corners' light what it adds to the rest, so the
+// rest must be the corners' light times what is stored beside it, crevices and their corners too.
+TEST(the_rest_is_the_corners_light_by_the_openness) {
+  const rl::Field f = rl::build_field(room(), lamps_alone());
+  constexpr int kSide = rl::kRestPoints;
+  double worst = 0, most_open = 0;
+  for (size_t t = 0; t < f.tiles.size(); t++) {
+    for (int k = 0; k < kSide * kSide; k++) {
+      const double x = (k % kSide) / (kSide - 1.0), y = (k / kSide) / (kSide - 1.0);
+      const double share[4] = {(1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y};
+      double light = 0;
+      for (int c = 0; c < 4; c++) light += double{f.nodes[f.tiles[t].node[c]].light[1]} * share[c];
+      const size_t at = t * kSide * kSide + static_cast<size_t>(k);
+      const double open = f.lean[at * 4 + 3] / 127.0 * double{rl::kOpenMost};
+      worst = std::max(worst, std::fabs(double{f.rest[at * 3 + 1]} - light * open));
+      most_open = std::max(most_open, open);
+    }
+  }
+  CHECK(most_open > 1.05);
+  CHECK(worst < 0.01);
+}

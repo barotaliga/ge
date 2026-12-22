@@ -8,6 +8,7 @@ const kRelightPoint = 0u;
 const kRelightSpot = 1u;
 const kRelightSun = 2u;
 const kRelightTileWords = 16u;
+const kRelightOpenMost = 1.6;  // relight/field.hpp: what a rest point's openness is over
 
 struct RelightLamp {
   pos: vec3f,

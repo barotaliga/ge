@@ -141,12 +141,34 @@ void collect(const bake::Bvh& tree, Out&& skip_node, const auto& skip_face, Bloc
   }
 }
 
+// The blockers that come within `reach` of the tile put first; how many they are.
+size_t beside_first(const float c[4][3], float reach, Blockers& b) {
+  float lo[3], hi[3];
+  for (int k = 0; k < 3; k++) {
+    lo[k] = std::min({c[0][k], c[1][k], c[2][k], c[3][k]}) - reach;
+    hi[k] = std::max({c[0][k], c[1][k], c[2][k], c[3][k]}) + reach;
+  }
+  size_t first = 0;
+  for (size_t i = 0; i < b.size(); i++) {
+    bool away = false;
+    for (size_t k = 0; k < 3; k++) {
+      const float p = b.row[k][i], q = p + b.row[3 + k][i], r = p + b.row[6 + k][i];
+      away = away || std::min({p, q, r}) > hi[k] || std::max({p, q, r}) < lo[k];
+    }
+    if (away) continue;
+    for (auto& row : b.row) std::swap(row[i], row[first]);
+    first++;
+  }
+  return first;
+}
+
 // Points over a disc of radius 1, an even spread (the golden angle), in an order whose first eight
 // are an even spread too.
 const std::array<std::array<float, 2>, kMostSamples>& disc_points(int count) {
   static const auto make = [](int n) {
     std::array<std::array<float, 2>, kMostSamples> out{};
-    // An additive recurrence on the plastic number: the first few are spread as well as all of them.
+    // An additive recurrence on the plastic number: the first few are spread as well as all of
+    // them.
     for (int i = 0; i < n; i++) {
       const double x = 0.5 + i * 0.7548776662466927, y = 0.5 + i * 0.5698402909980532;
       const double r = std::sqrt(x - std::floor(x)), a = (y - std::floor(y)) * 6.283185307179586;
@@ -162,14 +184,14 @@ const std::array<std::array<float, 2>, kMostSamples>& disc_points(int count) {
 
 }  // namespace
 
-bool blocked(const Blockers& b, const float o[3], const float d[3], float t0, float t1) {
-  const size_t n = b.size();
+bool blocked(const Blockers& b, size_t count, size_t& last, const float o[3], const float d[3],
+             float t0, float t1) {
   const float *vx = b.row[0].data(), *vy = b.row[1].data(), *vz = b.row[2].data();
   const float *ax = b.row[3].data(), *ay = b.row[4].data(), *az = b.row[5].data();
   const float *bx = b.row[6].data(), *by = b.row[7].data(), *bz = b.row[8].data();
   constexpr size_t kLane = 16;
-  for (size_t at = 0; at < n; at += kLane) {
-    const size_t end = std::min(n, at + kLane);
+  auto lane = [&](size_t at) {
+    const size_t end = std::min(count, at + kLane);
     int any = 0;
     for (size_t i = at; i < end; i++) {
       const float qx = d[1] * bz[i] - d[2] * by[i], qy = d[2] * bx[i] - d[0] * bz[i],
@@ -187,7 +209,14 @@ bool blocked(const Blockers& b, const float o[3], const float d[3], float t0, fl
              static_cast<int>(u + v <= ad) & static_cast<int>(t > t0 * ad) &
              static_cast<int>(t < t1 * ad);
     }
-    if (any) return true;
+    return any != 0;
+  };
+  // What stood in the last ray's way most often stands in this one's.
+  if (last < count && lane(last)) return true;
+  for (size_t at = 0; at < count; at += kLane) {
+    if (at == last || !lane(at)) continue;
+    last = at;
+    return true;
   }
   return false;
 }
@@ -255,13 +284,15 @@ Seen lamp_seen(const bake::Bvh& tree, const Sheet& sheet, const TilePoints& pts,
   y[1] = axis[2] * x[0] - axis[0] * x[2];
   y[2] = axis[0] * x[1] - axis[1] * x[0];
 
+  const size_t beside = beside_first(c, round, found);
+  size_t last = 0, last_beside = 0;
   auto open = [&](const float p[3], float dx, float dy) {
     float o[3], d[3];
     for (int k = 0; k < 3; k++) {
       o[k] = p[k] + n[k] * kLift;
       d[k] = lamp.pos[k] + (x[k] * dx + y[k] * dy) * lamp.radius - o[k];
     }
-    return !blocked(found, o, d, 1e-6f, 0.9995f);
+    return !blocked(found, found.size(), last, o, d, 1e-6f, 0.9995f);
   };
   const int total = samples <= 8 ? 8 : samples <= 16 ? 16 : samples <= 32 ? 32 : 64;
   const auto& disc = disc_points(total);
@@ -287,7 +318,8 @@ Seen lamp_seen(const bake::Bvh& tree, const Sheet& sheet, const TilePoints& pts,
       at[k] = p[k] + step[k];
     }
     const auto& to = disc[static_cast<size_t>(s)];
-    return open(blocked(found, from, step, -0.15f, 1) ? p : at, to[0], to[1]);
+    const bool back = beside > 0 && blocked(found, beside, last_beside, from, step, -0.15f, 1);
+    return open(back ? p : at, to[0], to[1]);
   };
   if (hit.hit()) {
     // Behind something: a coarse look, and only a tile that glimpses the lamp goes on. Each point

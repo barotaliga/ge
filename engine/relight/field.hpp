@@ -1,10 +1,11 @@
-// THE LIGHT FIELD: what a still world's surfaces remember about light. Not how bright a spot is, but
-// WHICH LAMPS IT CAN SEE, so the light itself stays live: a lamp may flicker, change colour or go
-// out, a bump catches the lamp it faces, a figure's shadow takes away its own lamp's light and no
-// other, and nothing is baked again.
+// THE LIGHT FIELD: what a still world's surfaces remember about light. Not how bright a spot is,
+// but WHICH LAMPS IT CAN SEE, so the light itself stays live: a lamp may flicker, change colour or
+// go out, a bump catches the lamp it faces, a figure's shadow takes away its own lamp's light and
+// no other, and nothing is baked again.
 //
 // THE PIECES.
-// - A SHEET is a plane of the world with every face that lies in it, and a square grid (the lattice)
+// - A SHEET is a plane of the world with every face that lies in it, and a square grid (the
+// lattice)
 //   anchored to the world's origin, so two faces side by side share their grid points and no seam
 //   shows between them.
 // - A TILE is 8 x 8 cells of a sheet that some face covers. Its light is held at grid POINTS, the
@@ -12,10 +13,11 @@
 //   for the soft rest. A point outside every face sits at the nearest spot of one, so a wall's foot
 //   never fetches the dark behind it.
 // - A tile names up to 8 lamps. One that no face stands before is LIT WHOLE and stores nothing; one
-//   whose shadow edge crosses the tile stores its share seen at each point (a VIEW PAGE holds four);
-//   one that is hidden is not named at all. So a map's still shadows cost memory only along their
-//   edges.
-// - THE REST is what comes from no named lamp: the light that bounced, the glow of lava and the open
+//   whose shadow edge crosses the tile stores its share seen at each point (a VIEW PAGE holds
+//   four); one that is hidden is not named at all. So a map's still shadows cost memory only along
+//   their edges.
+// - THE REST is what comes from no named lamp: the light that bounced, the glow of lava and the
+// open
 //   sky, and lamps too many or too weak to name.
 // - LINKS say which tiles each tile corner sees and how much of its view each fills, so a change in
 //   any lamp, or a rocket passing, bounces round the room on the GPU (render/relight.hpp).
@@ -41,11 +43,12 @@
 
 namespace ge::relight {
 
-inline constexpr int kCells = 8;           // cells a tile's side
-inline constexpr int kPoints = 9;          // view points a tile's side (its border's included)
-inline constexpr int kRestPoints = 5;      // rest points a tile's side
-inline constexpr int kSlots = 8;           // lamps a tile names
-inline constexpr int kPageLamps = 4;       // lamps a view page holds
+inline constexpr int kCells = 8;       // cells a tile's side
+inline constexpr int kPoints = 9;      // view points a tile's side (its border's included)
+inline constexpr int kRestPoints = 5;  // rest points a tile's side
+inline constexpr int kSlots = 8;       // lamps a tile names
+inline constexpr int kPageLamps = 4;   // lamps a view page holds
+inline constexpr float kOpenMost = 1.6f;
 inline constexpr uint32_t kNone = 0xffffffffu;
 inline constexpr uint16_t kNoLamp = 0xffffu;
 
@@ -54,19 +57,21 @@ struct Spec {
   uint32_t max_tiles = 400000;  // tiles at most
   int lamp_samples = 32;        // points over a lamp's disc where its shadow edge falls
   int gather = 128;             // rays a tile corner sends for the bounce
-  int bounces = 6;              // times the light goes round before the field is written
+  int bounces = 12;  // times the light goes round; fewer than the GPU's and a lamp put out
+                     // takes more away than it gave
   // How much more than their paint the faces give back: a map's textures are painted dark, shadows
   // and dirt included, and a room lit by its lamps alone then has black shade.
   double fill = 3;
-  double occlusion = 0.6;       // m: how far a crevice darkens the rest (0: not at all)
-  double faint = 0.004;         // a lamp giving a tile less than this at its best is not traced
+  double occlusion = 0.6;  // m: how far a crevice darkens the rest (0: not at all)
+  double faint = 0.004;    // a lamp giving a tile less than this at its best is not traced
   // How far the field keeps to a lightmap the map came with: 1 its brightness everywhere (over
   // a metre or two; the edges and the colour are the field's own), 0 the lamps' own light.
   double mood = 1;
   size_t workers = 0;  // 0: the pool's default
 };
 
-// The irradiance a map's own lightmap gives at point `p` of triangle `tri`; false: it has none there.
+// The irradiance a map's own lightmap gives at point `p` of triangle `tri`; false: it has none
+// there.
 using MoodSample = std::function<bool(uint32_t tri, const double p[3], float rgb[3])>;
 
 struct Sheet {
@@ -78,17 +83,17 @@ struct Sheet {
 };
 
 struct Tile {
-  uint16_t lamps[kSlots];      // into Scene::lights: the first `partial` have shadow edges here
-  uint8_t partial = 0;         // lamps whose share seen is in the view pages, four a page
-  uint8_t named = 0;           // lamps named; those past `partial` are lit whole
-  uint32_t page[2];            // view pages (kNone: not needed)
-  uint32_t node[4];            // its corners (0,0) (1,0) (0,1) (1,1), into Field::nodes
-  float share[kSlots];         // each named lamp's mean light here per unit of colour, gain included
-  float albedo[3];             // what its faces give back: their mean paint times Spec::fill
-  float gain[4];               // at its corners
+  uint16_t lamps[kSlots];  // into Scene::lights: the first `partial` have shadow edges here
+  uint8_t partial = 0;     // lamps whose share seen is in the view pages, four a page
+  uint8_t named = 0;       // lamps named; those past `partial` are lit whole
+  uint32_t page[2];        // view pages (kNone: not needed)
+  uint32_t node[4];        // its corners (0,0) (1,0) (0,1) (1,1), into Field::nodes
+  float share[kSlots];     // each named lamp's mean light here per unit of colour, before the gain
+  float albedo[3];         // what its faces give back: their mean paint times Spec::fill
+  float gain[4];           // at its corners
   uint32_t sheet = 0;
-  int32_t x = 0, y = 0;        // its place on the sheet, tiles from the origin
-  float centre[3], radius = 0;  // the round it fills, m
+  int32_t x = 0, y = 0;          // its place on the sheet, tiles from the origin
+  float centre[3], radius = 0;   // the round it fills, m
   uint32_t used[3] = {0, 0, 0};  // a bit a view point: whether a face reads it
 };
 
@@ -112,7 +117,8 @@ struct Field {
   std::vector<uint8_t> pages;  // kPoints x kPoints x 4 bytes a view page, the share seen
   std::vector<float> rest;     // kRestPoints x kRestPoints x 3 a tile, irradiance
   // Four a rest point: the way its light comes from (a vector, short when it comes from all round),
-  // so a bump shows in the shade too; then how open the point is (1: no crevice), each x 127.
+  // so a bump shows in the shade too; then how open the point is against its tile's corners, over
+  // kOpenMost (a corner may be the one in the crevice). Each x 127.
   std::vector<int8_t> lean;
   std::vector<Node> nodes;
   std::vector<Link> links;
@@ -120,10 +126,10 @@ struct Field {
 };
 
 struct Stats {
-  uint64_t rays = 0;            // whole-tree rays
-  uint64_t shafts = 0;          // tile-and-lamp pairs asked
+  uint64_t rays = 0;                              // whole-tree rays
+  uint64_t shafts = 0;                            // tile-and-lamp pairs asked
   uint64_t lit_whole = 0, hidden = 0, edged = 0;  // how they came out
-  uint64_t crowded = 0;         // lamps past a tile's eight, put in the rest
+  uint64_t crowded = 0;                           // lamps past a tile's eight, put in the rest
   double ms_lattice = 0, ms_lamps = 0, ms_gather = 0, ms_finish = 0;
 };
 

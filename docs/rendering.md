@@ -1403,6 +1403,45 @@ filled from their chart's neighbours, so bilinear reads never fetch black. The b
 same bits on any number of workers. The `bake` lab compares an old-style bake, the rebake
 and its directional reading on a test hall.
 
+### The living light (`engine/relight`, `render/relight.hpp`)
+
+**As built (M129).** A lightmap remembers how bright a spot is, so nothing that changes can change
+it: a lamp that flickers, a figure that steps into its light, a bump that should catch it. The
+living light remembers instead **which lamps each spot can see**, and the light itself is worked
+out at the pixel, every frame, from the lamps as they are now.
+
+- **Tiles on a lattice.** Every plane of the world with faces in it has a square grid anchored to
+  the world's origin, 8 cm a cell, cut into tiles of 8 × 8 cells. Faces side by side share grid
+  points, so no seam shows. A tile names up to eight lamps. A lamp it sees whole costs two bytes;
+  one whose shadow's edge crosses it keeps the share of the lamp seen at 9 × 9 points; a hidden one
+  is not named. A map's still shadows so cost memory only along their edges, and a pixel pays only
+  for lamps that light it.
+- **Edges are areas.** A point sends its rays over the lamp's disc and from its own surroundings on
+  the wall (`relight/shaft.hpp`), so an edge finer than the grid runs straight between points, sharp
+  by the caster and soft far from it. The rays meet only the faces inside the shaft from the tile to
+  the lamp, sixteen at a time.
+- **The rest** is what no named lamp gives: bounced light, open sky, the glow of lava, held at 5 × 5
+  points a tile with the way it mostly comes from, so a bump shows in the shade too.
+- **The bounce is live.** Each tile corner keeps links to the tiles it sees, worked out once. A
+  lamp's change or a passing rocket is sent round over them on the GPU, once a frame
+  (`relight_bounce.wgsl`). Only the difference from the still light travels, so a room at rest
+  costs nothing.
+- **Guests** are lamps that move: up to 15 a frame, four a tile. Each tile in reach traces its own
+  view of them that frame through the world's tree (`relight_guests.wgsl`, `render/trace.hpp`), so a
+  blast throws the pillar's shadow and its colour comes back off the far wall.
+- **Figures** (`relight/body.hpp`, `render/morph_living.hpp`). A figure is lit by the lamps its feet,
+  its middle and its head see and by the room's light from six ways. Each figure and lamp that
+  matter to each other get a 256² depth tile, softened by the distance from what blocks, and the
+  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself.
+- **The mood** (`Spec::mood`). 1 holds the field to a lightmap the map came with: as bright as it was
+  over a metre or two, with the edges, the colour and the bounce the field's own. 0 is the lamps' own
+  light.
+
+The solver gives the same bits on any number of workers. `relight/read.cpp` reads the field as the
+shader does, for the tests. A world's shader takes group 3 (`kRelightGroup`), carries a
+`RelightPlace` from its vertices (`relight_sheet` gives a face's) and calls `relight_surface`; the
+`gpu-relight` lab's `gpu_relight_world.wgsl` is the smallest such shader.
+
 ### Ray tracing (`render/trace.hpp`, M104)
 
 The modern look can answer light by rays (`r_raytrace`, M104). The world's still triangles are

@@ -1,6 +1,6 @@
-// THE LIVING-LIGHT LABS' STAGE: a relight_scene::World on a GPU device of its own, drawn through the
-// frame's targets and the post pass and read back as a picture. The faces are lit live by the field
-// (render/relight.hpp) or, to compare, by the lightmap the world came with.
+// THE LIVING-LIGHT LABS' STAGE: a relight_scene::World on a GPU device of its own, drawn through
+// the frame's targets and the post pass and read back as a picture. The faces are lit live by the
+// field (render/relight.hpp) or, to compare, by the lightmap the world came with.
 //
 // ge:summary The living-light labs' stage: a world's faces lit live, drawn and read back
 // ge:keywords lab relight stage create_stage draw_stage lightmap-compare guest figure film
@@ -71,6 +71,7 @@ struct Shot {
   double heading = 0, pitch = 0, fov_y = 1.15;
   Show show = Show::picture;
   float bump = 1, bright = 1;
+  float lamps = 1;  // every lamp at this times its level
   double time = 0;  // the lamps' styles
   std::vector<bake::Light> guests;
   std::vector<Figure> figures;

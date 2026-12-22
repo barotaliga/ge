@@ -327,7 +327,7 @@ struct Morph {
   std::vector<uint8_t> staged;         // kMaxMorphDraws GpuDraws
   std::vector<uint32_t> staged_models;
   std::vector<int32_t> staged_figures;  // MorphDraw::figure, a staged draw each
-  std::vector<uint64_t> blended;  // this frame's blended draws: distance's bits << 32 | index
+  std::vector<uint64_t> blended;        // this frame's blended draws: distance's bits << 32 | index
   // ITS OWN SHADOW: the depth atlas, the pass's group (the buffers alone: the atlas is the pass's
   // target), its pipeline, every model's bounding sphere over all its frames (centre xyz, radius,
   // the model's frame), and this frame's tiles: the staged draw each tile draws.
@@ -351,8 +351,8 @@ struct Morph {
 bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph,
                   const wgpu::BindGroupLayout& frame, std::span<const MorphModel> models,
                   const TintRamps& ramps, uint32_t slot_count = 0);
-// The two pipelines that draw morph meshes with `module`'s vs_main and fs_main: solid ("<label>.draw")
-// and blended over what is behind ("<label>.blend").
+// The two pipelines that draw morph meshes with `module`'s vs_main and fs_main: solid
+// ("<label>.draw") and blended over what is behind ("<label>.blend").
 void add_morph_draws(gpu::Device& device, gpu::PipelineSet& pipelines, std::string_view label,
                      const wgpu::ShaderModule& module, const wgpu::PipelineLayout& layout,
                      uint32_t* solid, uint32_t* blend);

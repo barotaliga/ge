@@ -1,5 +1,5 @@
-// WHAT STANDS BETWEEN A TILE AND A LAMP. A shaft is the space every line from a spot of the tile to a
-// spot of the lamp runs through; the tree is walked once for the faces inside it, and then:
+// WHAT STANDS BETWEEN A TILE AND A LAMP. A shaft is the space every line from a spot of the tile to
+// a spot of the lamp runs through; the tree is walked once for the faces inside it, and then:
 // - none: the tile is lit whole by that lamp, with no ray sent;
 // - some: each point's rays are tried against those few faces alone, not the world's.
 // So a shadow edge is never missed between two samples, and open floor costs one walk.
@@ -32,8 +32,10 @@ struct Blockers {
   }
 };
 
-// Whether a face crosses the line from `o` along `d` within (t0, t1), t in d's lengths.
-bool blocked(const Blockers& b, const float o[3], const float d[3], float t0, float t1);
+// Whether one of the first `count` faces crosses the line from `o` along `d` within (t0, t1), t in
+// d's lengths. `last` is the caller's, 0 to begin with: where the last crossing was, tried first.
+bool blocked(const Blockers& b, size_t count, size_t& last, const float o[3], const float d[3],
+             float t0, float t1);
 // The nearest crossing's t, or t1.
 float nearest_block(const Blockers& b, const float o[3], const float d[3], float t0, float t1);
 

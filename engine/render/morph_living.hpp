@@ -1,7 +1,7 @@
-// MORPH MESHES UNDER THE LIVING LIGHT (render/relight.hpp): the draws of render/morph.hpp lit by the
-// lamps their figure sees, and drawn from those lamps into the shade tiles that shadow the walls, the
-// other figures and themselves. A draw joins in by `MorphDraw::figure`; one without a figure is drawn
-// as `draw_morph` draws it.
+// MORPH MESHES UNDER THE LIVING LIGHT (render/relight.hpp): the draws of render/morph.hpp lit by
+// the lamps their figure sees, and drawn from those lamps into the shade tiles that shadow the
+// walls, the other figures and themselves. A draw joins in by `MorphDraw::figure`; one without a
+// figure is drawn as `draw_morph` draws it.
 //
 // A frame: prepare_morph, prepare_relight, prepare_morph_shades; encode_relight,
 // encode_morph_shades; then the opaque pass with draw_morph_living in draw_morph's place.

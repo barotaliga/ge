@@ -107,9 +107,8 @@ wgpu::Texture page_atlas(gpu::Device& device, const char* label, wgpu::TextureFo
                          const uint8_t* texels, uint32_t count, uint32_t side, uint32_t row,
                          uint32_t* height) {
   *height = std::max((count + row - 1) / row, 1u) * side;
-  wgpu::Texture t =
-      make_texture(device, label, kAtlasWidth, *height, 1, format,
-                   wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
+  wgpu::Texture t = make_texture(device, label, kAtlasWidth, *height, 1, format,
+                                 wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
   std::vector<uint8_t> all(size_t{kAtlasWidth} * *height * 4, 0);
   for (uint32_t p = 0; p < count; p++) {
     for (uint32_t y = 0; y < side; y++) {
@@ -136,11 +135,11 @@ void create_relight(gpu::Device& device, gpu::PipelineSet& pipelines, Relight& r
                     const wgpu::BindGroupLayout& trace, const RelightSettings& settings) {
   r.settings = settings;
   r.settings.max_guest_tiles = std::min(settings.max_guest_tiles, 65535u);
-  r.layout = make_layout(device, "relight",
-                         {Slot::uniform, Slot::storage_shade, Slot::storage_shade,
-                          Slot::storage_shade, Slot::texture, Slot::texture, Slot::texture,
-                          Slot::texture, Slot::depth, Slot::sampler, Slot::compare},
-                         wgpu::ShaderStage::Fragment);
+  r.layout = make_layout(
+      device, "relight",
+      {Slot::uniform, Slot::storage_shade, Slot::storage_shade, Slot::storage_shade, Slot::texture,
+       Slot::texture, Slot::texture, Slot::texture, Slot::depth, Slot::sampler, Slot::compare},
+      wgpu::ShaderStage::Fragment);
   r.guests_layout =
       make_layout(device, "relight.guests",
                   {Slot::uniform, Slot::storage_read, Slot::storage_read, Slot::storage_read,
@@ -165,10 +164,10 @@ void create_relight(gpu::Device& device, gpu::PipelineSet& pipelines, Relight& r
   c.label = "relight.gather";
   c.compute.entryPoint = "gather_main";
   r.p_gather = pipelines.add_compute(device, c);
-  r.shade_atlas = make_texture(
-      device, "relight.shades", kRelightShadeSide, kRelightShadeSide, 1,
-      wgpu::TextureFormat::Depth32Float,
-      wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+  r.shade_atlas =
+      make_texture(device, "relight.shades", kRelightShadeSide, kRelightShadeSide, 1,
+                   wgpu::TextureFormat::Depth32Float,
+                   wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
   r.shade_view = r.shade_atlas.CreateView();
 }
 
@@ -238,10 +237,12 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   r.sheets = upload(device, "relight.sheets", sheets.data(), sheets.size() * 4);
   r.links = upload(device, "relight.links", links.data(), links.size() * 4);
   // Made zeroed: no guest, no change of the bounce.
-  r.live = make_buffer(device, "relight.live", (uint64_t{r.tiles} + r.nodes) * 8 + 16, BU::Storage);
+  r.live = make_buffer(device, "relight.live", (uint64_t{r.tiles} + r.nodes) * 8 + 16,
+                       BU::Storage | BU::CopySrc);
   r.means = make_buffer(device, "relight.means", uint64_t{r.tiles} * 16 + 16, BU::Storage);
   r.sent = make_buffer(device, "relight.sent", uint64_t{r.tiles} * 8 + 16, BU::Storage);
-  r.jobs = make_buffer(device, "relight.jobs", uint64_t{r.settings.max_guest_tiles} * 8, BU::Storage);
+  r.jobs =
+      make_buffer(device, "relight.jobs", uint64_t{r.settings.max_guest_tiles} * 8, BU::Storage);
   r.changes = make_buffer(device, "relight.changes", lamps.size() * 16 + 16, BU::Storage);
   r.lamps = make_buffer(device, "relight.lamps", (lamps.size() + 1) * sizeof(GpuLamp), BU::Storage);
   r.info = make_buffer(device, "relight.info", sizeof(GpuInfo), BU::Uniform);
@@ -258,10 +259,9 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
                       reinterpret_cast<const uint8_t*>(field.lean.data()), r.tiles, kRestSide,
                       kRestRow, &rest_h);
   guest_h = (r.settings.max_guest_tiles + kPageRow - 1) / kPageRow * kPageSide;
-  r.guest_pages =
-      make_texture(device, "relight.guest_pages", kAtlasWidth, guest_h, 1,
-                   wgpu::TextureFormat::RGBA8Unorm,
-                   wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::StorageBinding);
+  r.guest_pages = make_texture(
+      device, "relight.guest_pages", kAtlasWidth, guest_h, 1, wgpu::TextureFormat::RGBA8Unorm,
+      wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::StorageBinding);
 
   r.staged_info.assign(sizeof(GpuInfo), 0);
   r.staged_lamps.assign((lamps.size() + 1) * sizeof(GpuLamp), 0);
@@ -290,16 +290,16 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   sd.label = "relight.compare";
   sd.compare = wgpu::CompareFunction::LessEqual;
   const wgpu::Sampler compare = device.device.CreateSampler(&sd);
-  r.group = make_group(device, "relight", r.layout,
-                       {r.info, r.book, r.lamps, r.live, r.pages.CreateView(), r.rest.CreateView(),
-                        r.lean.CreateView(), r.guest_pages.CreateView(), r.shade_view, linear,
-                        compare});
-  r.guests_group = make_group(device, "relight.guests", r.guests_layout,
-                              {r.info, r.jobs, r.grounds, r.sheets, r.book, r.live, r.means,
-                               r.guest_pages.CreateView()});
-  r.bounce_group = make_group(
-      device, "relight.bounce", r.bounce_layout,
-      {r.info, r.grounds, r.book, r.changes, r.means, r.links, r.live, r.sent});
+  r.group =
+      make_group(device, "relight", r.layout,
+                 {r.info, r.book, r.lamps, r.live, r.pages.CreateView(), r.rest.CreateView(),
+                  r.lean.CreateView(), r.guest_pages.CreateView(), r.shade_view, linear, compare});
+  r.guests_group = make_group(
+      device, "relight.guests", r.guests_layout,
+      {r.info, r.jobs, r.grounds, r.sheets, r.book, r.live, r.means, r.guest_pages.CreateView()});
+  r.bounce_group =
+      make_group(device, "relight.bounce", r.bounce_layout,
+                 {r.info, r.grounds, r.book, r.changes, r.means, r.links, r.live, r.sent});
 }
 
 RelightSheet relight_sheet(const relight::Field& field, uint32_t triangle) {
@@ -444,8 +444,8 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
     for (uint32_t i = 0; i < still + guests.size(); i++) {
       const bake::Light& l = i < still ? r.still[i] : guests[i - still];
       if (l.kind == bake::LightKind::sun) continue;
-      if (own != nullptr && std::find(std::begin(own->lamp), std::end(own->lamp), i) ==
-                                std::end(own->lamp))
+      if (own != nullptr &&
+          std::find(std::begin(own->lamp), std::end(own->lamp), i) == std::end(own->lamp))
         continue;  // out of its sight
       double d2 = 0;
       for (int k = 0; k < 3; k++) {

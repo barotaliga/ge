@@ -1,7 +1,7 @@
-// THE LIVING-LIGHT LABS' WORLD: triangles with textures, lamps and, when the world came with one, its
-// own lightmap. Read from a scene file (`--scene=<file>`, a flat dump any map tool can write; the
-// layout is `read_relight_scene`'s, one field after another) or built here: two rooms and a doorway,
-// a pillar, a grating, a lava trough and five lamps, so the labs need no file.
+// THE LIVING-LIGHT LABS' WORLD: triangles with textures, lamps and, when the world came with one,
+// its own lightmap. Read from a scene file (`--scene=<file>`, a flat dump any map tool can write;
+// the layout is `read_relight_scene`'s, one field after another) or built here: two rooms and a
+// doorway, a pillar, a grating, a lava trough and five lamps, so the labs need no file.
 //
 // ge:summary The living-light labs' world: a scene file read, or two rooms with a pillar and a grating
 // ge:keywords lab relight scene-file rlsc built-in-room lamps lightmap mood textures
@@ -27,7 +27,7 @@ struct Texture {
 
 struct World {
   bake::Scene scene;
-  std::vector<float> uv;  // 6 a triangle: each corner's, in textures' widths
+  std::vector<float> uv;          // 6 a triangle: each corner's, in textures' widths
   std::vector<Texture> textures;  // one a material
   std::vector<uint32_t> styles;   // one a lamp: 0 steady, else how it flickers
   std::vector<uint32_t> flames;   // one a lamp: 1 for a flame

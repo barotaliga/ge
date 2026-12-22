@@ -27,8 +27,9 @@ constexpr int kAll = kPoints * kPoints;
 constexpr int kRestAll = kRestPoints * kRestPoints;
 constexpr int kCorner[4] = {0, kPoints - 1, (kPoints - 1) * kPoints, kAll - 1};
 constexpr double kSunAway = 30;  // the sun stands this many times the world's width away
-constexpr size_t kMostLinks = 48;  // tiles a corner keeps a link to: the ones that fill most of its view
-constexpr int kNearRays = 32;    // rays a point sends to find the crevice it is in
+constexpr size_t kMostLinks =
+    48;  // tiles a corner keeps a link to: the ones that fill most of its view
+constexpr int kNearRays = 32;  // rays a point sends to find the crevice it is in
 
 double lum(const double c[3]) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
 
@@ -54,8 +55,8 @@ std::vector<std::array<float, 3>> hemisphere(int count) {
 
 // A tile's working half: what the serial pass at the end packs.
 struct Work {
-  std::vector<uint8_t> edges;  // kAll a lamp with an edge here
-  std::array<float, kRestAll> open;  // each rest point's share of the sky near it
+  std::vector<uint8_t> edges;                     // kAll a lamp with an edge here
+  std::array<float, kRestAll> open;               // each rest point's share of the sky near it
   std::array<float, size_t{kRestAll} * 3> crowd;  // the light of lamps not named
   std::array<float, 3> mood{};
   float moods = 0;
@@ -88,12 +89,12 @@ struct Solver {
   bake::Bvh solid, whole;  // without the sky's faces, with them
   std::vector<Asked> asked;
   std::vector<Work> work;
-  std::vector<std::array<float, 3>> still;  // each corner's light from the sky and what glows
+  std::vector<std::array<float, 3>> still;      // each corner's light from the sky and what glows
   std::vector<std::array<float, 3>> still_way;  // the way it comes from, times its luminance
   std::vector<std::array<float, 3>> ways;       // each link's, the mean of its rays
   std::vector<std::array<float, 3>> lean;       // each corner's: the way its light comes from
-  std::vector<float> gain;                  // at each corner (keep_mood); empty: 1
-  std::vector<std::array<float, 3>> left;   // the light no lamp explains, at each corner
+  std::vector<float> gain;                      // at each corner (keep_mood); empty: 1
+  std::vector<std::array<float, 3>> left;       // the light no lamp explains, at each corner
   size_t workers = 0;
   std::atomic<uint64_t> rays{0}, shafts{0}, n_whole{0}, n_hidden{0}, n_edged{0}, n_crowd{0};
 
@@ -112,8 +113,8 @@ struct Solver {
       a.sun = l.kind == bake::LightKind::sun;
       a.colour = lum(l.colour);
       for (int k = 0; k < 3; k++) {
-        a.at.pos[k] = static_cast<float>(
-            a.sun ? (lo[k] + hi[k]) / 2 - l.dir[k] * wide * kSunAway : l.pos[k]);
+        a.at.pos[k] =
+            static_cast<float>(a.sun ? (lo[k] + hi[k]) / 2 - l.dir[k] * wide * kSunAway : l.pos[k]);
       }
       a.at.radius = static_cast<float>(a.sun ? l.radius * wide * kSunAway : l.radius);
       asked.push_back(a);
@@ -182,7 +183,8 @@ struct Solver {
       if (!a.sun) {
         const double near = std::max(std::sqrt(away) - tile.radius, 0.0);
         const double reach = scene.lights[i].reach;
-        if ((reach > 0 && near >= reach) || a.colour * lamp_fall(scene.lights[i], near) < spec.faint)
+        if ((reach > 0 && near >= reach) ||
+            a.colour * lamp_fall(scene.lights[i], near) < spec.faint)
           continue;
       }
       double best = 0;
@@ -212,7 +214,8 @@ struct Solver {
       for (size_t s = kSlots; s < took.size(); s++) {
         for (int k = 0; k < kRestAll; k++) {
           const int at = (k / kRestPoints) * 2 * kPoints + (k % kRestPoints) * 2;
-          const double g = given(took[s].lamp, pts.p[at], sheet.n) * took[s].share[static_cast<size_t>(at)];
+          const double g =
+              given(took[s].lamp, pts.p[at], sheet.n) * took[s].share[static_cast<size_t>(at)];
           for (int c = 0; c < 3; c++)
             w.crowd[static_cast<size_t>(k * 3 + c)] +=
                 static_cast<float>(g * scene.lights[took[s].lamp].colour[c]);
@@ -452,7 +455,8 @@ struct Solver {
           double way[3] = {still_way[i][0], still_way[i][1], still_way[i][2]};
           for (uint32_t l = n.first; l < n.first + n.count; l++) {
             const std::array<float, 3>& s = sent[field.links[l].tile];
-            const double y = (0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2]) * field.links[l].weight;
+            const double y =
+                (0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2]) * field.links[l].weight;
             for (size_t k = 0; k < 3; k++) way[k] += y * ways[l][k];
           }
           const double y = std::max(0.2126 * sum[0] + 0.7152 * sum[1] + 0.0722 * sum[2], 1e-9);
@@ -524,7 +528,8 @@ struct Solver {
     field.lean.assign(field.tiles.size() * kRestAll * 4, 0);
     size_t pages = 0;
     for (Tile& tile : field.tiles) {
-      for (int p = 0; p * kPageLamps < tile.partial; p++) tile.page[p] = static_cast<uint32_t>(pages++);
+      for (int p = 0; p * kPageLamps < tile.partial; p++)
+        tile.page[p] = static_cast<uint32_t>(pages++);
     }
     field.pages.assign(pages * kAll * kPageLamps, 0);
     core::parallel_bands(field.tiles.size(), workers, [&](size_t from, size_t to) {
@@ -533,15 +538,11 @@ struct Solver {
         const Work& w = work[t];
         for (size_t s = 0; s < tile.partial; s++) {
           uint8_t* page = &field.pages[size_t{tile.page[s / kPageLamps]} * kAll * kPageLamps];
-          for (size_t k = 0; k < kAll; k++) page[k * kPageLamps + s % kPageLamps] = w.edges[s * kAll + k];
+          for (size_t k = 0; k < kAll; k++)
+            page[k * kPageLamps + s % kPageLamps] = w.edges[s * kAll + k];
         }
         float g[4];
-        double mean = 0;
-        for (int c = 0; c < 4; c++) {
-          g[c] = tile.gain[c] = gain.empty() ? 1.0f : gain[tile.node[c]];
-          mean += g[c] / 4;
-        }
-        for (float& s : tile.share) s = static_cast<float>(s * mean);
+        for (int c = 0; c < 4; c++) g[c] = tile.gain[c] = gain.empty() ? 1.0f : gain[tile.node[c]];
         const float corner_open[4] = {w.open[0], w.open[kRestPoints - 1],
                                       w.open[kRestAll - kRestPoints], w.open[kRestAll - 1]};
         for (size_t k = 0; k < kRestAll; k++) {
@@ -553,9 +554,9 @@ struct Solver {
             open += corner_open[c] * b[c];
             gk += g[c] * b[c];
           }
-          const float crevice = std::clamp(w.open[k] / std::max(open, 0.05f), 0.3f, 1.6f);
+          const float crevice = std::clamp(w.open[k] / std::max(open, 0.05f), 0.3f, kOpenMost);
           int8_t* way = &field.lean[(t * kRestAll + k) * 4];
-          way[3] = static_cast<int8_t>(std::min(crevice, 1.0f) * 127 + 0.5f);
+          way[3] = static_cast<int8_t>(crevice / kOpenMost * 127 + 0.5f);
           for (size_t c = 0; c < 3; c++) {
             float from_way = 0;
             for (size_t n = 0; n < 4; n++) from_way += lean[tile.node[n]][c] * b[n];

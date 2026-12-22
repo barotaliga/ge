@@ -25,7 +25,8 @@ void field_light(const Field& field, const bake::Scene& scene, uint32_t tri, con
   // Four neighbours of a grid of `side` points and their weights.
   auto around = [&](int side, size_t which[4], double weight[4]) {
     const double x = at[0] / kCells * (side - 1), y = at[1] / kCells * (side - 1);
-    const int i = std::min(static_cast<int>(x), side - 2), j = std::min(static_cast<int>(y), side - 2);
+    const int i = std::min(static_cast<int>(x), side - 2),
+              j = std::min(static_cast<int>(y), side - 2);
     const double fx = x - i, fy = y - j;
     for (int c = 0; c < 4; c++) {
       which[c] = static_cast<size_t>((j + (c >> 1)) * side + i + (c & 1));
@@ -40,7 +41,9 @@ void field_light(const Field& field, const bake::Scene& scene, uint32_t tri, con
   around(kRestPoints, w, a);
   for (int c = 0; c < 4; c++)
     for (int k = 0; k < 3; k++)
-      sum[k] += field.rest[(size_t{t} * kRestPoints * kRestPoints + w[c]) * 3 + static_cast<size_t>(k)] * a[c];
+      sum[k] +=
+          field.rest[(size_t{t} * kRestPoints * kRestPoints + w[c]) * 3 + static_cast<size_t>(k)] *
+          a[c];
   around(kPoints, w, a);
   for (int s = 0; s < tile.named; s++) {
     const bake::Light& l = scene.lights[tile.lamps[s]];
@@ -49,7 +52,8 @@ void field_light(const Field& field, const bake::Scene& scene, uint32_t tri, con
       seen = 0;
       const uint8_t* page =
           &field.pages[size_t{tile.page[s / kPageLamps]} * kPoints * kPoints * kPageLamps];
-      for (int c = 0; c < 4; c++) seen += page[w[c] * kPageLamps + static_cast<size_t>(s % kPageLamps)] / 255.0 * a[c];
+      for (int c = 0; c < 4; c++)
+        seen += page[w[c] * kPageLamps + static_cast<size_t>(s % kPageLamps)] / 255.0 * a[c];
     }
     double to[3], d2 = 0, cosn = 0;
     for (int k = 0; k < 3; k++) {

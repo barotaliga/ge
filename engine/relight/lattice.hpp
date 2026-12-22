@@ -1,5 +1,5 @@
-// THE LATTICE: a scene's faces sorted into sheets (one a plane), the tiles of each sheet's grid that
-// some face covers, and where each of a tile's grid points stands on those faces.
+// THE LATTICE: a scene's faces sorted into sheets (one a plane), the tiles of each sheet's grid
+// that some face covers, and where each of a tile's grid points stands on those faces.
 //
 // ge:summary The light field's lattice: planes into sheets, covered tiles, a tile's points on faces
 // ge:keywords relight lattice sheet tile plane grid coplanar tile-points nearest-point spacing
@@ -31,8 +31,8 @@ struct TilePoints {
 // Fills the field's sheets, tri_sheet, table and tiles (their place and round), at `spacing` or the
 // first doubling step of it whose tiles fit the spec.
 void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lattice& lattice);
-void tile_points(const bake::Scene& scene, const Field& field, const Lattice& lattice, uint32_t tile,
-                 TilePoints& out);
+void tile_points(const bake::Scene& scene, const Field& field, const Lattice& lattice,
+                 uint32_t tile, TilePoints& out);
 // The tile under point `p` of a face on sheet `sheet` (kNone: none), and the point's place on it in
 // cells, 0 to 8 each way.
 uint32_t tile_under(const Field& field, uint32_t sheet, const double p[3], double at[2]);

@@ -49,10 +49,10 @@ wgpu::TextureView upload(gpu::Device& d, const char* label, std::vector<uint8_t>
                          uint32_t h, bool srgb) {
   uint32_t mips = 1;
   while ((std::max(w, h) >> mips) > 0) mips++;
-  wgpu::Texture t = gr::make_texture(
-      d, label, w, h, 1,
-      srgb ? wgpu::TextureFormat::RGBA8UnormSrgb : wgpu::TextureFormat::RGBA8Unorm,
-      wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst, mips);
+  wgpu::Texture t =
+      gr::make_texture(d, label, w, h, 1,
+                       srgb ? wgpu::TextureFormat::RGBA8UnormSrgb : wgpu::TextureFormat::RGBA8Unorm,
+                       wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst, mips);
   for (uint32_t m = 0; m < mips; m++) {
     wgpu::TexelCopyTextureInfo dst{};
     dst.texture = t;
@@ -135,7 +135,8 @@ std::vector<std::vector<Vertex>> corners_of(const World& w, const relight::Field
       v[c].uv[1] = w.uv[size_t{t} * 6 + c * 2 + 1];
       if (!w.light_uv.empty() && w.light_uv[size_t{t} * 6] >= 0) {
         v[c].light_uv[0] = w.light_uv[size_t{t} * 6 + c * 2] / static_cast<float>(w.light_width);
-        v[c].light_uv[1] = w.light_uv[size_t{t} * 6 + c * 2 + 1] / static_cast<float>(w.light_height);
+        v[c].light_uv[1] =
+            w.light_uv[size_t{t} * 6 + c * 2 + 1] / static_cast<float>(w.light_height);
       }
       std::copy(std::begin(sheet.box), std::end(sheet.box), v[c].box);
     }
@@ -195,8 +196,8 @@ void add_world_pipeline(gpu::Device& d, Stage& s) {
       gpu::create_shader(d, ge::wgsl::gpu_relight_world, "gpu_relight_world");
   std::array<wgpu::VertexAttribute, 8> at{};
   const wgpu::VertexFormat f3 = wgpu::VertexFormat::Float32x3, f2 = wgpu::VertexFormat::Float32x2;
-  const std::array<wgpu::VertexFormat, 8> formats = {f3, f3, f3, f3, f2, f2, f2,
-                                                     wgpu::VertexFormat::Sint32x4};
+  const std::array<wgpu::VertexFormat, 8> formats = {f3, f3, f3, f3,
+                                                     f2, f2, f2, wgpu::VertexFormat::Sint32x4};
   const std::array<uint64_t, 8> offsets = {0, 12, 24, 36, 48, 56, 64, 72};
   for (uint32_t i = 0; i < at.size(); i++) {
     at[i].format = formats[i];
@@ -222,9 +223,8 @@ void add_world_pipeline(gpu::Device& d, Stage& s) {
   depth.depthCompare = wgpu::CompareFunction::Greater;
   wgpu::RenderPipelineDescriptor desc{};
   desc.label = "relight-lab.world";
-  desc.layout = gr::make_pipeline_layout(d, "relight-lab.world",
-                                         {s.frame_layout, s.lab_layout, s.skin_layout,
-                                          s.relight.layout});
+  desc.layout = gr::make_pipeline_layout(
+      d, "relight-lab.world", {s.frame_layout, s.lab_layout, s.skin_layout, s.relight.layout});
   desc.vertex.module = module;
   desc.vertex.entryPoint = "vs_main";
   desc.vertex.bufferCount = 1;
@@ -298,13 +298,14 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
     b.spec = 0.3f;
     for (size_t i = 0; i < t.rgba.size(); i++)
       if (i % 4 < 3)
-        b.mean[i % 4] += static_cast<float>(decode(t.rgba[i]) * 4 / static_cast<double>(t.rgba.size()));
+        b.mean[i % 4] +=
+            static_cast<float>(decode(t.rgba[i]) * 4 / static_cast<double>(t.rgba.size()));
     skin.block = gr::make_buffer(d, "relight-lab.skin", sizeof b, wgpu::BufferUsage::Uniform);
     d.queue.WriteBuffer(skin.block, 0, &b, sizeof b);
-    skin.group = gr::make_group(
-        d, "relight-lab.skin", s.skin_layout,
-        {skin.block, upload(d, "skin", t.rgba, t.width, t.height, true),
-         upload(d, "bump", bump_of(t), t.width * 2, t.height * 2, false), repeat});
+    skin.group =
+        gr::make_group(d, "relight-lab.skin", s.skin_layout,
+                       {skin.block, upload(d, "skin", t.rgba, t.width, t.height, true),
+                        upload(d, "bump", bump_of(t), t.width * 2, t.height * 2, false), repeat});
     skin.count = static_cast<uint32_t>(corners[m].size());
     skin.vertices = gr::make_buffer(d, "relight-lab.vertices", corners[m].size() * sizeof(Vertex),
                                     wgpu::BufferUsage::Vertex);
@@ -344,8 +345,8 @@ void stage_figures(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
       r2 += (hi[k] - lo[k]) * (hi[k] - lo[k]) / 4;
     }
     g.radius = static_cast<float>(std::sqrt(r2));
-    lights[f] = relight::light_body(field, w.scene, s.tree, mid, (hi[1] - lo[1]) / 2, levels,
-                                    shot.guests);
+    lights[f] =
+        relight::light_body(field, w.scene, s.tree, mid, (hi[1] - lo[1]) / 2, levels, shot.guests);
     g.light = &lights[f];
     figures.push_back(g);
     gr::MorphDraw m;
@@ -386,7 +387,8 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
   d.queue.WriteBuffer(s.block, 0, &b, sizeof b);
   std::vector<float> levels(w.scene.lights.size());
   for (size_t i = 0; i < levels.size(); i++)
-    levels[i] = shot.time > 0 ? relight_scene::style_level(w.styles[i], shot.time) : 1.0f;
+    levels[i] =
+        shot.lamps * (shot.time > 0 ? relight_scene::style_level(w.styles[i], shot.time) : 1.0f);
   gr::set_relight_levels(s.relight, levels);
   stage_figures(d, s, w, field, shot, levels, v);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();

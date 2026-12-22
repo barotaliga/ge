@@ -1,5 +1,5 @@
-// The sheets by plane, the tiles by a separating-axis walk over each face, the points by the nearest
-// spot on the tile's faces.
+// The sheets by plane, the tiles by a separating-axis walk over each face, the points by the
+// nearest spot on the tile's faces.
 //
 // ge:summary Defines build_lattice, tile_points and tile_under
 // ge:keywords relight lattice sheet tile rasterize separating-axis nearest-point plane-key
@@ -101,7 +101,8 @@ bool near_square(const Tri2& t, double x, double y, double size, double grow) {
       nx = -nx;
       ny = -ny;
     }  // now it points away from the third corner
-    const double near = nx * (mx - a[0]) + ny * (my - a[1]) - half * (std::fabs(nx) + std::fabs(ny));
+    const double near =
+        nx * (mx - a[0]) + ny * (my - a[1]) - half * (std::fabs(nx) + std::fabs(ny));
     if (near > 1e-9 * (std::fabs(nx) + std::fabs(ny))) return false;
   }
   return true;
@@ -244,7 +245,8 @@ void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lat
       const Sheet& sh = field.sheets[s];
       const Tri2 tri = on_sheet(scene, t, sh, inv);
       const Span a = span_of(tri, kReach);
-      const int32_t x1 = sh.tx + static_cast<int32_t>(sh.w), y1 = sh.ty + static_cast<int32_t>(sh.h);
+      const int32_t x1 = sh.tx + static_cast<int32_t>(sh.w),
+                    y1 = sh.ty + static_cast<int32_t>(sh.h);
       for (int32_t y = std::max(a.lo[1], sh.ty); y <= a.hi[1] && y < y1; y++) {
         for (int32_t x = std::max(a.lo[0], sh.tx); x <= a.hi[0] && x < x1; x++) {
           const uint32_t tile = field.table[sh.first + static_cast<uint32_t>(y - sh.ty) * sh.w +
@@ -263,8 +265,8 @@ void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lat
   walk([&](uint32_t tile, uint32_t t) { lattice.tris[at[tile]++] = t; });
 }
 
-void tile_points(const bake::Scene& scene, const Field& field, const Lattice& lattice, uint32_t tile,
-                 TilePoints& out) {
+void tile_points(const bake::Scene& scene, const Field& field, const Lattice& lattice,
+                 uint32_t tile, TilePoints& out) {
   const Tile& ti = field.tiles[tile];
   const Sheet& sh = field.sheets[ti.sheet];
   const uint32_t first = lattice.tri_first[tile], last = lattice.tri_first[tile + 1];
