@@ -16,15 +16,13 @@
 //   detail down to a hand's breadth and the beam pinches and swells along its length.
 // - RE-FORMING: a real arc's channel does not move, it is struck again. The walk is redrawn
 //   `strike_hz` times a second, each strike off its own hash of the beam's seed and its number,
-//   so a beam held for a second shows that many channels one after the other, never a smooth
-//   morph, and two frames inside one strike show the same channel. THE PATHS IT LEFT are still hot:
-//   the last kBeamEchoes channels stay as thin violet threads cooling over `afterglow_s` along the
-//   beam as it is aimed now, so a held beam reads as one thing that writhes and not as unrelated
-//   pictures.
-// - THE CRAWL (`crawl`, `crawl_m`): where the beam lands (`BeamShot::lands`) the charge runs out
-// over
-//   the surface: so many thin fingers from the hit, each a walk in the face's own plane a
-//   finger's width off it, struck again with the channel.
+//   never a smooth morph; two frames inside one strike show the same channel. THE PATHS IT LEFT are
+//   still hot: the last kBeamEchoes channels stay as thin violet threads cooling over
+//   `afterglow_s` along the beam as aimed now, so a held beam reads as one thing that writhes.
+// - THE CRAWL (`crawl`, `crawl_m`): where the beam lands (`BeamShot::lands`) the charge runs over
+// the
+//   surface: so many thin fingers from the hit, each a walk in the face's own plane a finger's
+//   width off it, struck again with the channel.
 // - UNDER WATER (`wet_beam`): water carries the charge off everywhere, so the same look with a
 //   thinner, shorter-lived core, a wide green-blue glow, many more forks and longer fingers. What
 //   it boils is the strands' (render/strand.hpp, a wet line).
@@ -36,10 +34,9 @@
 //   `glow_rgb` (the ionised air round it), both in cd/m^2 at full level (`core_cd`, `glow_cd`) so
 //   the frame's exposure takes them as it takes the sun and the lamps; or, with `core_keys` and
 //   `glow_keys`, as bright as the eye sees them whatever the light (in multiples of the white it
-//   is adapted to), so a beam that reads right by day does not swell into a blinding blot in a
-//   dark room at night, where the eye has opened to the dark and a fixed luminance would be
-//   hundreds of times its white. The core is whitened as it brightens, so it burns white in the
-//   middle and holds its colour at the rim.
+//   is adapted to), so a beam that reads right by day is no blinding blot in a dark room, where a
+//   fixed luminance would be hundreds of times the eye's white. The core is whitened as it
+//   brightens, so it burns white in the middle and holds its colour at the rim.
 // - THE WORLD LIT (`beam_lights`): one light at the beam's root by its source (`root_cd`: what
 //   lights the gun that fires it), a row along it (one each `light_every_m`, at most
 //   kBeamLights - 2, its `light_cd` shared among them, each as soft as the spacing), and one at
@@ -63,8 +60,7 @@
 // ge:keywords render beam lightning arc bolt electric plasma channel strike flicker shimmer
 // ge:keywords filament braid fork branch core glow sheath scorch burn ember beam_level
 // ge:keywords build_beam beam_lights beam_burns beam_knobs thunderbolt weapon-effect core_keys
-// ge:keywords burn-line melt
-// ge:keywords glow_keys keyed-brightness exposure night
+// ge:keywords burn-line melt glow_keys keyed-brightness exposure night
 // ge:skill render
 // ge:test tests/render_beam_test.cpp
 #pragma once

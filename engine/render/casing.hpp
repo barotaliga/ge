@@ -17,7 +17,7 @@
 //
 // ge:summary A spent case's whole flight solved at the throw: arcs, bounces, the slide, landings
 // ge:keywords render casing spent-case shell brass shotgun-hull closed-form flight arcs bounce
-// ge:keywords slide rest landing sound casing_looks casing_look fly_casing casing_at CasingTrace
+// ge:keywords slide rest landing sound casing_looks casing_look fly_casing casing_at casing-trace
 // ge:skill render
 // ge:test tests/render_casing_test.cpp
 #pragma once

@@ -9,8 +9,8 @@
 // each pixel's ray in closed form.
 //
 // ge:summary Energy balls in flight: plasma, blaster bolts, a great cannon's ball, their looks
-// ge:keywords render orb orbs plasma ball blaster bolt hyperblaster bfg energy projectile corona veins
-// ge:keywords orb_looks orb_look create_orbs stage_orbs prepare_orbs draw_orbs tint
+// ge:keywords render orb orbs plasma ball blaster bolt hyperblaster bfg energy projectile
+// ge:keywords corona veins orb_looks orb_look create_orbs stage_orbs prepare_orbs draw_orbs tint
 // ge:skill render
 // ge:test tests/render_orb_test.cpp
 #pragma once

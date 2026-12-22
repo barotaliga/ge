@@ -2,7 +2,8 @@
 // new uploaded, the gusts, and the two pipelines (the gas and the bubbles).
 //
 // ge:summary The trails' rings and pipelines: nodes laid evenly, the head moved, upload, draw
-// ge:keywords render strands ring upload lay_strand walk_to gust pipelines gas bubbles create_strands
+// ge:keywords render strands ring upload lay_strand walk_to gust pipelines gas bubbles
+// ge:keywords create_strands
 // ge:skill render
 // ge:test tests/render_strand_test.cpp
 #include "render/strands.hpp"

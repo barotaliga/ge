@@ -3225,9 +3225,12 @@ tile shatters. A round that grazes draws its crater out along its way, up to thr
 detail fades before it is as small as a pixel, and a crater under a pixel is not drawn.
 
 **What flies** is placed by the vertex shader in closed form (`strike_flight`, held by its test):
-up to 14 chips in the wall's colour, the inside faces paler, tumbling, hopping twice on the floor;
-up to 10 sparks as thin capsules laid along their own flight; and five puffs of powder stopped by
-the air within a hand's breadth and gone in 0.3 s, so no smoke hangs on a wall. **A nail stays**
+up to six lumps of eight knocked-about faces and twenty crumbs round them, in the wall's colour with
+the broken faces paler (a piece is never darker than the ground it came from), tumbling, hopping
+twice on the floor; up to 14 sparks as thin capsules laid along their own flight, or streaks of
+grit off anything but metal; and the powder, a thick heart gone in a tenth of a second with seven
+ragged jets drawn out along their way and gone in a quarter, so no smoke hangs on a wall.
+**A nail stays**
 where it hits square, standing out along the way it came, shaking for a moment as it sticks and
 hot at the wall.
 
