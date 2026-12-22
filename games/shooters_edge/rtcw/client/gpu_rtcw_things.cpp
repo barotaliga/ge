@@ -686,13 +686,16 @@ void RtcwThings::add_pieces(const ThingsFrame& f) {
 }
 
 void RtcwThings::add_spirits(const ThingsFrame& f) {
+  constexpr float kWhite = 8;  // times the small even light: all there is
   for (const RtcwSpirits::Shown& s : air_.spirits()) {
     const auto kind = static_cast<size_t>(s.kind);
     if (spirits_[kind].lod.levels.empty()) continue;
     RtcwSceneModel told;
     std::copy_n(s.at, 3, told.origin);
     told.axes = s.axes;
-    place_model(f, spirits_[kind], told, 1, spirit_materials_[kind],
+    // Skulls and ghosts wear the light of no place; a warrior's ghost stands in the level's.
+    const float even = spirit_materials_[kind] < 0 ? 1 : kWhite;
+    place_model(f, spirits_[kind], told, even, spirit_materials_[kind],
                 static_cast<uint8_t>(std::clamp(s.strength, 0.0f, 1.0f) * 255));
   }
 }

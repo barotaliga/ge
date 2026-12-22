@@ -100,13 +100,15 @@ bool near_spot(const sv::RtcwEnt& e, const std::string& spot) {
 
 // A level being played, and what was seen of it last.
 // What the last frames kept say that the game did not: client `firing` holds `weapon` and fires it,
-// client `burning` is alight and `calling` calls its spirits.
+// client `burning` is alight and `calling` calls its spirits. The player `stands` at the spot,
+// unhurt, when asked.
 struct Staged {
   std::string used;       // fired by name as the level begins, a comma between
   std::string broken;     // the fittings of this class are shot to bits a while before the picture
   int32_t broken_ms = 0;  // that while
   std::string spot;       // those near it, when a spot is named
   int firing = 0, burning = 0, calling = 0;
+  bool stands = false;
   int32_t weapon = 0;
   size_t lead_in = kLeadIn;
 };
@@ -288,6 +290,25 @@ void keep_scene(Level& level) {
   cl::rtcw_scene(level.book, in, &level.scenes.back());
 }
 
+// The characters among `names` (a comma between) are up from the start, not asleep.
+void wake_named(sv::RtcwGameRules& r, const std::string& names) {
+  std::istringstream words(names);
+  for (std::string one; std::getline(words, one, ',');)
+    for (sv::RtcwCampaignCast& cast : r.campaign.casts)
+      if (cast.name == one) cast.setup.inactive = false;
+}
+
+// Stands `ps` where an eye at `spot` ("x y z ...") is its own, with all its health.
+void stand_at(gc::RtcwPlayerState& ps, const std::string& spot) {
+  constexpr float kEyes = 40;
+  constexpr int32_t kWhole = 100;
+  std::istringstream words(spot);
+  sh::Vec3f at{};
+  if (!(words >> at.x >> at.y >> at.z)) return;
+  ps.origin[0] = at.x, ps.origin[1] = at.y, ps.origin[2] = at.z - kEyes;
+  ps.stats[0] = kWhole;
+}
+
 // Who but the player fired between the last two frames kept, -1 no one.
 int shooter_in(const Level& level) {
   if (level.scenes.size() < 2) return -1;
@@ -327,6 +348,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
     out.fault = r.fault;
     return out;
   }
+  wake_named(r, out.staged.used);
   if (multiplayer && per_side > 0) {
     std::unique_ptr<g3::Aas> aas = bot_map_of(files, name, kept, out.fault);
     if (!aas) return out;
@@ -341,6 +363,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   std::vector<sv::RtcwBotCommand> commands;
   int32_t now = kStartMs;
   const auto step = [&] {
+    if (out.staged.stands) stand_at(r.game.clients[0], out.staged.spot);
     sv::rtcw_rules_frame(r, now += kStepMs);
     if (out.bots) {
       commands.clear();
@@ -563,7 +586,7 @@ void run(gl::Lab& lab) {
            {int(lab.arg_num("at-body")), float(lab.arg_num("aim-pitch"))}, lab.arg_num("after"),
            {lab.arg("use"), lab.arg("break"), int32_t(lab.arg_num("broken-for") * 1000),
             lab.arg("spot"), int(lab.arg_num("firing")), int(lab.arg_num("burning")),
-            int(lab.arg_num("calling")), int32_t(lab.arg_num("holds")),
+            int(lab.arg_num("calling")), lab.arg_num("stands") != 0, int32_t(lab.arg_num("holds")),
             std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs))});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
@@ -718,6 +741,7 @@ const gl::LabSpec kSpec{
         {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},
         {"burning", "0", "N: client N is drawn on fire"},
         {"calling", "0", "N: client N, a zombie or Helga, sends its spirits after the player"},
+        {"stands", "0", "1: the player stands at --spot, unhurt, for what hunts them to come"},
         {"looks", "both", "both | classic | modern"},
         {"width", "640", "the frame's width"},
         {"height", "480", "the frame's height"},
