@@ -50,7 +50,9 @@ r::WaterPlan plan_of(const gw::Body& a) {
 }  // namespace
 
 TEST(a_box_of_water_has_four_walls) {
-  gw::Body b{.kind = gw::Kind::volume, .level = 1};
+  gw::Body b;
+  b.kind = gw::Kind::volume;
+  b.level = 1;
   b.hulls = {box(2, 3, 6, 5, -1, 1)};
   const r::WaterPlan plan = plan_of(b);
   CHECK(plan.sheer);
@@ -63,7 +65,9 @@ TEST(a_box_of_water_has_four_walls) {
 }
 
 TEST(two_boxes_side_by_side_are_one_pool) {
-  gw::Body b{.kind = gw::Kind::volume, .level = 0};
+  gw::Body b;
+  b.kind = gw::Kind::volume;
+  b.level = 0;
   b.hulls = {box(0, 0, 4, 4, -1, 0), box(4, 0, 7, 2, -1, 0)};
   // The L they make: round it is as far as round the 7 by 4 box it lies in.
   CHECK(near(length(plan_of(b)), 22, 0.05));
@@ -77,13 +81,17 @@ TEST(two_boxes_side_by_side_are_one_pool) {
 }
 
 TEST(only_the_water_at_the_level_counts) {
-  gw::Body b{.kind = gw::Kind::volume, .level = 0};
+  gw::Body b;
+  b.kind = gw::Kind::volume;
+  b.level = 0;
   b.hulls = {box(0, 0, 4, 4, -3, 0), box(4, 0, 8, 4, -3, -1)};  // the second lies under a ledge
   CHECK(near(length(plan_of(b)), 16, 1e-3));
 }
 
 TEST(an_island_is_a_hole_in_the_water) {
-  gw::Body b{.kind = gw::Kind::volume, .level = 0};
+  gw::Body b;
+  b.kind = gw::Kind::volume;
+  b.level = 0;
   b.hulls = {box(0, 0, 6, 2, -1, 0), box(0, 4, 6, 6, -1, 0), box(0, 2, 2, 4, -1, 0),
              box(4, 2, 6, 4, -1, 0)};
   const r::WaterPlan plan = plan_of(b);
@@ -93,11 +101,15 @@ TEST(an_island_is_a_hole_in_the_water) {
 }
 
 TEST(a_lake_is_walled_by_its_shore) {
-  gw::Body b{.kind = gw::Kind::lake, .level = 0};
+  gw::Body b;
+  b.kind = gw::Kind::lake;
+  b.level = 0;
   b.shore = {{.x = 0, .z = 0}, {.x = 0, .z = 5}, {.x = 5, .z = 5}, {.x = 5, .z = 0}};
   const r::WaterPlan plan = plan_of(b);
   CHECK(!plan.sheer);
   CHECK(plan.walls.size() == 4);
   CHECK(near(std::fabs(turns(plan, 2, 2)), 1, 1e-3));
-  CHECK(plan_of(gw::Body{.kind = gw::Kind::ocean}).walls.empty());
+  gw::Body sea;
+  sea.kind = gw::Kind::ocean;
+  CHECK(plan_of(sea).walls.empty());
 }

@@ -27,7 +27,6 @@ namespace r = ge::render;
 namespace gw = ge::water;
 
 constexpr uint32_t kN = r::kSheetTexels;
-constexpr double kPi = 3.14159265358979323846;
 
 // A sheet's pictures out into a buffer, a layer after another.
 constexpr const char* kCopy = R"(
