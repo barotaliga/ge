@@ -493,6 +493,9 @@ in them did work the picture never showed:
   back over every wave), the lace, the churn, the rain's ten layers of rings and the wakes summed ring
   by ring, each off by a uniform. `Water::Slot::quiet` picks the pipeline without them; the wakes' map
   is still read. A pixel too far for the stir's ripples no longer works them out.
+- **The air round a flame.** Most of a flame's bounding sphere is empty, and each of a ray's 14 steps
+  there drew the spine's sway (four hashes) before it was told so; the sway's widest is now tested
+  first.
 
 The same pictures: the post, explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
 unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
