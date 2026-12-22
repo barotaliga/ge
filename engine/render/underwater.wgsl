@@ -200,6 +200,7 @@ fn fresnel_exit(cos_i: f32) -> f32 {
 // focuses there over its mean (one read of its net, `net_shaft`), dimmed per band over the way down
 // from the surface and the way back to the eye; times the forward scattering toward the eye. What
 // they add over the veil (bright shafts and the darker water between them).
+const kRoomShafts = 0.12;
 fn light_shafts(ray: vec3f, path: f32, pixel: vec2f, px_angle: f32) -> vec3f {
   let down = body.key.xyz;
   let reach = min(path, 24.0);
@@ -224,7 +225,8 @@ fn light_shafts(ray: vec3f, path: f32, pixel: vec2f, px_angle: f32) -> vec3f {
   let phase = min((1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)), 1.2);
   var light = sun_light(under.info.x, frame.eye.xz) * max(frame.sun.y, 0.0) * body.sun.x;
   if (body.wind.w < 0.0) {
-    light = vec3f(white_luminance() * body.emission.w * -body.wind.w);
+    // A room's lamps are many and wide: a faint ray here and there, never a sunbeam.
+    light = vec3f(white_luminance() * body.emission.w * -body.wind.w * kRoomShafts);
   }
   // About a quarter of a clear water's attenuation is scattering, and of what it scatters into the
   // shafts' pattern (over the mean the veil carries) the eye takes about two thirds.

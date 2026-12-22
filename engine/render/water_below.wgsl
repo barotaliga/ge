@@ -140,8 +140,14 @@ fn fs_below(in: VertexOut) -> BelowOut {
     } else {
       var hit = 0.0;
       let m = march_scene(in.rel, tr, max(0.02 * dist, 0.25), &hit);
-      // Nearly level and found on no screen: the walls round the water, lit as the room is.
-      let low = mix(room * kRoomAlbedo, sky, open * smoothstep(0.05, 0.3, tr.y));
+      // Nearly level and found on no screen: the walls round the water, as a glance finds them
+      // under a roof, else lit as the room is.
+      var walls = room * kRoomAlbedo;
+      if (m.a < 0.99 && open < 0.5) {
+        let met = glance_scene(in.rel, tr);
+        walls = mix(walls, met.rgb, met.a);
+      }
+      let low = mix(walls, sky, open * smoothstep(0.05, 0.3, tr.y));
       above = mix(low, m.rgb, m.a);
     }
   }
