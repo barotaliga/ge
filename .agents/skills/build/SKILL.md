@@ -146,7 +146,8 @@ commit hash with a stamp file (`cmake/Quic.cmake`'s picotls). Include such libra
   run.
 - The compiler cache outlives a container only through `tools/ccache-share.sh` (200 MB parts
   behind a manifest: the shared folder drops a file past about 500 MB); a warm debug build is a
-  couple of minutes, and what is left is the links. `ccache --zero-stats` before a build makes
+  couple of minutes, and what is left is the links. Each build also takes main's debug objects as
+  GitHub compiled them after the last merge (`pull`), so merging main in compiles only your change. `ccache --zero-stats` before a build makes
   `--show-stats` that build's own hits. A worktree shares the main checkout's `.cache/deps/` and
   hits the cache (`hash_dir=false` with `-fdebug-prefix-map`; `cmake/CompilerCache.cmake`).
 
@@ -204,7 +205,11 @@ false`, so one row's golden failure shows alongside the others.
   exactly. Try a change to it by dispatching it on your branch, where it saves nothing. The caches share
   the repository's 10 GB, so each row keeps its two newest. A size limit a build fills
   (`ccache --show-stats`: cleanups above zero, size at the limit) evicts what the next run needs:
-  raise it. Linux jobs share their setup, `.github/actions/linux-setup`.
+  raise it. The same workflow compiles the debug preset for the development containers
+  (`debug-objects`, taken by `tools/ccache-share.sh pull`). A cache entry is found by its compile
+  line, so that job builds at the container's path, as `c++`, through the launcher
+  `cmake/CompilerCache.cmake` writes; when a pulled cache misses, compare `CCACHE_DEBUG=1`'s
+  `ccache-input-text` of one file on both sides. Linux jobs share their setup, `.github/actions/linux-setup`.
 - **Kept fast**: ctest runs four cases at
   once (`CTEST_PARALLEL_LEVEL`; `make test` uses every core), the labs' smoke pass is
   `GE_LABS_SHARDS` (12) CTest cases (`labs_smoke_1`..`_12`, `labs --all --smoke --shard=I/N`) and
