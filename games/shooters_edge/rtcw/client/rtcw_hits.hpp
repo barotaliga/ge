@@ -52,6 +52,7 @@ enum class RtcwHitKind : uint8_t {
   kInBody,    // a round, in a body
   kBlade,     // a blade on a wall, or in a body
   kInPieces,  // a body blown apart
+  kHatOff,    // a hat or a helmet knocked off a head
 };
 
 struct RtcwSceneHit {
@@ -79,6 +80,8 @@ struct RtcwHitBody {
   int32_t look = 0;  // the figure's row
   int32_t character = 0;
   bool own = false, large = false;
+  bool hat = false, bare = false;  // it came with one, and has lost it
+  float mouth[3] = {};             // where a hat hangs
   float origin[3] = {}, torso[3] = {}, head[3] = {};
   std::vector<Part> parts;  // the first joints of kRtcwPieceJoints it has, unbroken
 };
@@ -86,6 +89,7 @@ struct RtcwHitBody {
 inline constexpr std::array<std::string_view, 9> kRtcwPieceJoints = {
     "tag_footright", "tag_footleft", "tag_legright", "tag_legleft", "tag_torso",
     "tag_chest",     "tag_armright", "tag_armleft",  "tag_head"};
+inline constexpr int32_t kRtcwHatPiece = -1;
 struct RtcwHitWorld {
   std::function<RtcwHitTrace(const float (&from)[3], const float (&to)[3], bool water)> trace;
   std::function<bool(const float (&at)[3])> wet;
@@ -130,7 +134,7 @@ struct RtcwHits {
   };
   // A piece of a body: a model that flies, turning, and lies where it falls.
   struct Piece {
-    int32_t look = 0, piece = 0;  // which figure's, and which of its pieces
+    int32_t look = 0, piece = 0;  // which figure's, and which of its pieces or kRtcwHatPiece
     ge::gen3::Path path;
     float at[3] = {}, turned[3] = {}, turning[3] = {};  // degrees, degrees a second
     float size = 1, keeps = 0.3f;                       // of its speed, as it strikes

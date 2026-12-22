@@ -67,6 +67,8 @@ constexpr int32_t kScaled = 36;
 constexpr int32_t kStates = 1 << 9;
 
 constexpr std::string_view kBarrelModel = "models/furniture/barrel/barrel_a.md3";
+constexpr std::string_view kBatModel = "models/players/supersoldier/ssghost.md3";
+constexpr std::string_view kHotMeal = "item_health_turkey";
 
 std::span<const gc::RtcwSpItem> items_of(RtcwRelease release) {
   return release == RtcwRelease::kSingle ? gc::rtcw_sp_items() : gc::rtcw_mp_items();
@@ -231,6 +233,8 @@ void add_model(Told& t, int32_t model, const g3::FigureAxes& axes, bool frames, 
     }
   }
   m.shone = shone;
+  constexpr int32_t kWrecked = 2;
+  m.steams = (t.type == Type::kModel || t.type == Type::kMountedGun) && t.s.frame == kWrecked;
   t.out.models.push_back(m);
 }
 
@@ -299,7 +303,30 @@ void add_item(Told& t) {
   if (t.s.model2 != 0) model = t.s.model2;
   g3::FigureAxes axes = g3::figure_axes(angles);
   lengthen(axes, {size, size, size});
+  const size_t before = t.out.models.size();
   add_model(t, model, axes, false, true);
+  if (t.out.models.size() == before) return;
+  t.out.models.back().treasure = item.kind == gc::kRtcwItemTreasure;
+  t.out.models.back().steams = item.class_name == kHotMeal && t.s.density < kStates;
+}
+
+// The light it throws, by a word of its own or by the levels told of it.
+void add_lamp(Told& t) {
+  RtcwSceneLamp lamp;
+  const auto word = static_cast<uint32_t>(t.s.constant_light);
+  for (size_t i = 0; i < 3; ++i) {
+    lamp.origin[i] = t.origin[i];
+    lamp.colour[i] = static_cast<float>((word >> (8 * i)) & 255) / 255.0f;
+  }
+  lamp.reach = static_cast<float>((word >> 24) * 4);
+  for (const RtcwLampLevels& told : t.book.lamps)
+    if (told.entity == t.s.number) lamp.reach = rtcw_lamp_reach(told, t.in.time_ms);
+  if (lamp.reach > 0) t.out.lamps.push_back(lamp);
+}
+
+void add_bat(Told& t) {
+  for (size_t i = 0; i < 3; ++i) t.angles[i] = t.s.angles[i];
+  add_model(t, t.book.bat, g3::figure_axes(t.angles), false, true);
 }
 
 // What a missile leaves behind it and the light it carries, by its kind or its weapon.
@@ -376,6 +403,12 @@ void add_mover(Told& t) {
   g3::FigureAxes axes = g3::figure_axes(t.angles);
   if (t.s.density == kScaled) lengthen(axes, t.s.angles2);
   add_model(t, t.s.model2 != 0 ? t.s.model2 : t.s.model, axes, true, t.type == Type::kAlarm);
+  // Its density word tells of a plane.
+  constexpr int32_t kFlies = 7, kFires = 8;
+  if (t.type != Type::kMover || t.out.models.empty() || t.out.models.back().entity != t.s.number)
+    return;
+  if (t.s.density == kFlies) t.out.models.back().plane = RtcwPlane::kFlies;
+  if (t.s.density == kFires) t.out.models.back().plane = RtcwPlane::kFires;
 }
 
 void add_standing(Told& t) {
@@ -398,11 +431,11 @@ void add_glow(Told& t) {
 }
 
 // The event a number stands for here, 0: none read.
-constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73,
+constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73, kHatOff = 78,
                   kInPieces = 90, kSmallBlast = 107, kGreatBlast = 108;
 int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
-  for (const int32_t e :
-       {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kInPieces, kSmallBlast, kGreatBlast})
+  for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kInPieces,
+                          kSmallBlast, kGreatBlast})
     if ((in.wire ? gc::rtcw_mp_event(e) : e) == number) return e;
   return 0;
 }
@@ -474,6 +507,10 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
       h.kind = RtcwHitKind::kInPieces;
       h.body = s.number;
       break;
+    case kHatOff:
+      h.kind = RtcwHitKind::kHatOff;
+      h.body = s.number;
+      break;
     case kSmallBlast:
       h.kind = RtcwHitKind::kSmall;
       break;
@@ -523,6 +560,12 @@ RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, RtcwRelease re
   list_items(book);
   list_thrown(book);
   book.thrown[0] = model_number(book, kBarrelModel);
+  book.bat = model_number(book, kBatModel);
+  const auto lamps = static_cast<size_t>(single ? 880 : gc::rtcw_mp_text(880));
+  constexpr size_t kLamps = 128;
+  for (size_t n = 1; n < kLamps && lamps + n < texts.size(); ++n)
+    if (RtcwLampLevels lamp = rtcw_lamp_levels(texts[lamps + n]); lamp.entity >= 0)
+      book.lamps.push_back(std::move(lamp));
   return book;
 }
 
@@ -592,6 +635,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->brushes.clear();
   out->standins.clear();
   out->glows.clear();
+  out->lamps.clear();
   out->flights.clear();
   out->hits.clear();
   for (const RtcwEntityState& s : in.entities) {
@@ -603,6 +647,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
     Told t{.book = book, .in = in, .s = s, .type = static_cast<Type>(type), .out = *out};
     at_time(s.pos, in.time_ms, t.origin);
     at_time(s.apos, in.time_ms, t.angles);
+    if (s.constant_light != 0) add_lamp(t);
     switch (t.type) {
       case Type::kPlayer:
         add_figure(t);
@@ -628,6 +673,9 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
         break;
       case Type::kGlow:
         add_glow(t);
+        break;
+      case Type::kBat:
+        add_bat(t);
         break;
       case Type::kGeneral:
       case Type::kModel:

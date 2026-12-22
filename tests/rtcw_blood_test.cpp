@@ -26,7 +26,7 @@ constexpr int32_t kBody = 7, kShooter = 3;
 struct Yard {
   float wall = 60;
   int32_t character = 1;
-  bool own = false;
+  bool own = false, hat = false, bare = false;
   cl::RtcwHits hits{};
   cl::RtcwTrails trails{};
   ge::core::Rng dice = ge::core::make_rng(9);
@@ -59,6 +59,8 @@ struct Yard {
     w.body = [this](int32_t entity, cl::RtcwHitBody* out) {
       out->character = character;
       out->own = own;
+      out->hat = hat, out->bare = bare;
+      out->mouth[2] = 26;
       out->head[2] = 30;
       for (size_t n = 0; n < cl::kRtcwPieceJoints.size(); ++n) {
         cl::RtcwHitBody::Part& part = out->parts.emplace_back();
@@ -157,4 +159,25 @@ TEST(rtcw_bone_breaks_as_it_lands) {
   CHECK(y.hits.pieces.size() > before);
   CHECK(std::ranges::all_of(
       y.hits.pieces, [](const cl::RtcwHits::Piece& p) { return p.size >= 0.7f && p.ribbon < 0; }));
+}
+
+TEST(rtcw_a_hat_leaves_a_head_once) {
+  const auto hats = [](const Yard& y) {
+    return std::ranges::count_if(
+        y.hits.pieces, [](const cl::RtcwHits::Piece& p) { return p.piece == cl::kRtcwHatPiece; });
+  };
+  Yard plain;
+  const cl::RtcwSceneHit off = struck(Kind::kHatOff, 1), apart = struck(Kind::kInPieces, 2);
+  plain.run({&off, 1}, 20);
+  CHECK(hats(plain) == 0);
+  Yard y{.hat = true};
+  y.run({&off, 1}, 20);
+  CHECK(hats(y) == 1);
+  CHECK(!bleeds(y));
+  y.bare = true;
+  y.run({&apart, 1}, 20);
+  CHECK(hats(y) == 1);
+  Yard whole{.hat = true};
+  whole.run({&apart, 1}, 20);
+  CHECK(hats(whole) == 1);
 }

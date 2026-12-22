@@ -347,7 +347,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cs.particles | CS particles (after locations) | particle area definitions (snow, rain, bubbles) | game | missing | rank 2: no RTCW client game |
 | cs.multi_spawntargets | CS multi_spawntargets (after particles) | spawn point targets offered in limbo | game | missing | rank 2: no RTCW client game |
 | cs.oid_triggers | MP: CS oid_triggers (after spawntargets) | MP: objective trigger names for the compass | game | missing | rank 2: no RTCW client game |
-| cs.dlights | CS dlights (after) | dynamic light definitions (parsed, nothing done on change) | game | missing | rank 2: no RTCW client game |
+| cs.dlights | CS dlights (after) | dynamic light definitions (parsed, nothing done on change) | game | done | rtcw/client/rtcw_lamps.cpp |
 | cs.clipboards | CS clipboards (after dlights) | SP: clipboard menu names a popup event opens | game | missing | rank 2: no RTCW client game |
 | cs.splines | CS splines (after clipboards) | spline camera paths | game | missing | rank 2: no RTCW client game |
 | cs.tagconnects | CS tagconnects (after splines) | entities attached to another entity's tag | game | missing | rank 2: no RTCW client game |
@@ -426,7 +426,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.venom | EV_VENOM | Venom gun fired (barrel spin, flash, sound) | game | missing | rank 2: no RTCW client game event handling |
 | ev.venomfull | EV_VENOMFULL | Venom full burst | game | missing | rank 2: no RTCW client game event handling |
 | ev.bullet | EV_BULLET | generic bullet effect (no case: unused) | game | missing | rank 3: no RTCW client game event handling |
-| ev.lose_hat | EV_LOSE_HAT | a helmet flies off a head | game | missing | rank 2: no RTCW client game event handling |
+| ev.lose_hat | EV_LOSE_HAT | a helmet flies off a head | game | done | rtcw/client/rtcw_blood.cpp |
 | ev.gib_head | EV_GIB_HEAD | head shot off: gib sound and head gibs | game | missing | rank 2: no RTCW client game event handling |
 | ev.pain | EV_PAIN | pain sound by health level | game | missing | rank 1: no RTCW client game event handling |
 | ev.crouch_pain | EV_CROUCH_PAIN | crouched pain sound | game | missing | rank 2: no RTCW client game event handling |
@@ -697,7 +697,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | missing | rank 2: no RTCW client effects |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | missing | rank 2: no RTCW client effects |
 | fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
-| fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, gpu_rtcw_things.cpp; not explosions, flames and entities |
+| fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, rtcw_lamps.cpp, gpu_rtcw_things.cpp; not flames |
 | fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | missing | rank 2: no RTCW client effects |
 | fx.fog | fog | fog state from config strings and underwater fog | game | missing | rank 2: no RTCW client effects |
 | fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | partial | rtcw/client/rtcw_wisps.cpp; the server rule g_enableBreath is not read |
@@ -747,7 +747,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ent.draw.rumble | SP: entity type rumble (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.zombie_spit | SP: entity type zombie spit (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.spirit_spawner | SP: entity type spirit spawner (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.bat | entity type bat | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.bat | entity type bat | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp |
 | ent.draw.ai_effect | entity type ai effect | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.effect3 | entity type effect3 | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 
@@ -762,7 +762,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | pl.conditions | conditions | client-side animation conditions updated each frame (weapon, movement, firing, crouch, underwater) | game | missing | rank 2: no RTCW player figure |
 | pl.head | head | separate head model with skins, eye blinks (cg_blinktime) and talking | game | missing | rank 2: head, hat and mouths loaded and hung on tag_head and tag_mouth, the h_blink surface shown only while blinking (rtcw_figure_pose.hpp); no blink clock, no talking frames |
 | pl.torso_legs | torso legs | torso and legs swing to the view yaw (cg_swingSpeed) | game | missing | rank 2: no RTCW player figure |
-| pl.helmets | helmets | helmet (hat) that can be shot off and falls | game | missing | rank 2: no RTCW player figure |
+| pl.helmets | helmets | helmet (hat) that can be shot off and falls | game | done | rtcw/client/rtcw_blood.cpp, defs/rtcw_figure_pose.cpp |
 | pl.armor_parts | SP: armor parts | armour plates of heavy casts (protosoldier, supersoldier, heinrich, dark) drawn and shot off | game | missing | rank 2: no RTCW player figure |
 | pl.ghost | SP: ghost | ghost overlays for the beast and supersoldier | game | missing | rank 3: no RTCW player figure |
 | pl.weapon_on_hand | weapon on hand | third-person weapon at the hand tag, akimbo second weapon | game | missing | rank 1: no RTCW player figure |

@@ -40,6 +40,7 @@ struct RtcwWispBody {
   std::array<float, 3> muzzle{};
   int32_t shot_ms = -1, hot_ms = -1;  // its last shot, and when it last overheated; -1: never
   Spot cigarette = {};
+  Spot steam = {};                // a hot meal, or a wreck
   Spot mouth = {};                // that breathes
   std::array<float, 3> breath{};  // the way it goes, units a second
 };
