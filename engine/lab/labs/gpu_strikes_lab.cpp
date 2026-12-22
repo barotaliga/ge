@@ -43,7 +43,7 @@ struct Face {
   bool wall;
   float paint[3];
 };
-constexpr std::array<Face, 7> kFaces{{
+constexpr std::array<Face, 8> kFaces{{
     {"stone", "STONE", true, {0.39f, 0.35f, 0.29f}},
     {"metal", "METAL", true, {0.39f, 0.35f, 0.29f}},
     {"wood", "WOOD", true, {0.39f, 0.35f, 0.29f}},
@@ -51,6 +51,7 @@ constexpr std::array<Face, 7> kFaces{{
     {"dirt", "DIRT", false, {0.18f, 0.12f, 0.07f}},
     {"grass", "GRASS", false, {0.18f, 0.12f, 0.07f}},
     {"sand", "SAND", false, {0.18f, 0.12f, 0.07f}},
+    {"metal", "DARK PLATE", true, {0.11f, 0.1f, 0.06f}},
 }};
 constexpr std::array<const char*, 7> kRounds{"round.pellet", "round.bullet", "round.nail",
                                              "round.spike",  "round.slug",   "round.plasma",

@@ -25,7 +25,7 @@ constexpr std::array<StrikeSurface, 8> kSurfaces{{
      .how = B::dent,
      .crater = 0.62f,
      .depth = 0.5f,
-     .fresh = 1.7f,
+     .fresh = 1.15f,
      .chips = 2,
      .chip_m = 0.01f,
      .sparks = 9,

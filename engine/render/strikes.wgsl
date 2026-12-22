@@ -261,7 +261,9 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
   let direct = max(dot(face, s.to), 0.0) / flat_l * (1.0 - 0.8 * hidden);
   let wide = (0.55 + 0.45 * face.y) / (0.55 + 0.45 * n.y) /
              (1.0 + 1.1 * sunk * min(deep * 3.0, 1.0));
-  var keep = mix(wide, min(direct, 2.2), s.share);
+  // Steel's lip is thin and scuffed: it never doubles the light on it.
+  let most = select(2.2, 1.45, (s.kind & 47u) == 1u);
+  var keep = mix(wide, min(direct, most), s.share);
 
   // ITS TONE: the fresh inside, the round's smear at the bottom, the cracks.
   let wet = (s.kind & kStrikeWet) != 0u;
@@ -302,7 +304,10 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
     keep *= 1.0 - grey;
     if ((s.kind & 15u) == 1u) {
       let half_v = normalize(s.to + v);
-      add += in.light * (open * (1.0 - h.z) * 0.9 * pow(max(dot(face, half_v), 0.0), 26.0));
+      // Scuffed steel under the paint: its gleam goes with how bright the wall is kept, or a dent in
+      // dark plate reads as a coin stuck on it.
+      let gleam = min(1.6 * wall_y, 0.55);
+      add += in.light * (open * (1.0 - h.z) * gleam * pow(max(dot(face, half_v), 0.0), 26.0));
     } else if (!wet) {
       // The powder dusted round it: pale, in rays the way it was blown, thickest at the rim.
       let a = atan2(q.y, q.x);
