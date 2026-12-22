@@ -86,6 +86,7 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/gen3_map_switches.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_video.hpp"
@@ -1161,7 +1162,7 @@ void run(gl::Lab& lab) {
     ge::console::Console said;
     said.cvars().set("sv_cheats", "1", ge::console::Source::code);
     cl::add_q3_fx_cvars(said.cvars(), picture.q3fx);
-    cl::add_q3_map_cvars(said.cvars(), picture.q3fx);
+    ge::classic::add_gen3_map_cvars(said.cvars(), picture.q3fx);
     said.execute(lab.arg("fx"));
     // `--shared=1`: the shared effects run over a figure's frames in the modern look, as in the
     // window. Without it, the game's own rockets, blasts, hits, blood, cases, muzzle and teleport

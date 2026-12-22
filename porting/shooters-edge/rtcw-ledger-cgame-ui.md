@@ -649,7 +649,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.grenades | grenades | stick and pineapple grenades: grenade1/pineapple models, grenlf1a throw, grenlf_reload | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.dynamite | dynamite | dynamite: SP models/ammo/dynamite with the grenade sounds; MP its own model and dynamite_01 sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.venom | venom | Venom: venomsu1 spin up, venomsd1 spin down, venomf1 fire, venom_reload, venom_overheat, spinning barrel; MP venom_far distant sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
-| wv.flamethrower | flamethrower | flamethrower: flame chunks, pilot light, fire sounds (separate flame code below) | game | partial | rtcw/client/rtcw_flames.cpp, gpu_rtcw_things.cpp; not its sounds |
+| wv.flamethrower | flamethrower | flamethrower: flame chunks, pilot light, fire sounds (separate flame code below) | game | done | rtcw/client/rtcw_flames.cpp, gpu_rtcw_things.cpp; its sounds in rtcw_gun_voices.cpp |
 | wv.tesla | SP: tesla | Tesla gun: teslaf1, tesla_reload, tesla_overheat, lightning bolts to targets | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.smoke_grenade | MP: smoke grenade | lieutenant smoke grenade: smokegrenade model, artillery_exp01 (air strike marker) | game | done | rtcw/client/rtcw_held, rtcw_trails.cpp; the sound it names is never heard in the original either |
 | wv.medkit_ammo | MP: medkit ammo | medic health packs and lieutenant ammo packs thrown: bag_toss sound | game | done | rtcw/client/rtcw_event_sounds; in the hand: rtcw_held |
@@ -663,8 +663,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.world_model | world model | third-person weapon on the player's hand tag, and the item model on the ground | game | done | rtcw/defs/rtcw_figure_load, rtcw_figure_pose, drawn by rtcw/client/gpu_rtcw_things |
 | wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp; the player's own: rtcw/client/rtcw_held.hpp |
 | wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | done | rtcw/client/rtcw_spent.hpp: everybody's; one landing is silent, as in the original |
-| wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | done | rtcw/client/rtcw_hits.cpp, rtcw_effects (the settings) |
-| wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | partial | rtcw/client/rtcw_hits.cpp, rtcw_mark.cpp; not sounds |
+| wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | done | rtcw/client/rtcw_hits.cpp; the settings in rtcw_effects.cpp |
+| wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | done | rtcw/client/rtcw_hits.cpp, rtcw_mark.cpp; the sounds in rtcw_event_sounds.cpp |
 | wv.recoil_sway | recoil sway | weapon kick on firing, bob and sway with movement, lag behind turns | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.alt_switch | alt switch | animated switch to the alternate weapon (silencer on/off, scope, rifle grenade, akimbo) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.scope_zoom | scope zoom | scoped weapons zoom by steps (cg_zoomStep*), zoom defaults per scope, zoom transition | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
