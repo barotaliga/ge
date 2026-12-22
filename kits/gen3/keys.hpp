@@ -20,7 +20,15 @@ namespace ge::gen3 {
 
 inline constexpr int32_t kKeyyTab = 9, kKeyyEnter = 13, kKeyyEscape = 27, kKeyySpace = 32,
                          kKeyyBackspace = 127, kKeyyUp = 132, kKeyyDown = 133, kKeyyLeft = 134,
-                         kKeyyRight = 135, kKeyyMouse1 = 178, kKeyyCount = 233, kCharFlag = 1024;
+                         kKeyyRight = 135, kKeyyInsert = 139, kKeyyDelete = 140,
+                         kKeyyPageDown = 141, kKeyyPageUp = 142, kKeyyHome = 143, kKeyyEnd = 144,
+                         kKeyyMouse1 = 178, kKeyyMouse2 = 179, kKeyyMouse3 = 180,
+                         kKeyyWheelDown = 183, kKeyyWheelUp = 184, kKeyyCount = 233,
+                         kCharFlag = 1024;
+
+// The key off the keypad that does a keypad key's work in a menu (an arrow, Enter, an edit key);
+// any other key itself.
+int32_t main_key(int32_t key);
 
 // The name a config writes for key `key`; "" outside 0..255.
 std::string key_name(int32_t key);

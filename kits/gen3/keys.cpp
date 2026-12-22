@@ -53,7 +53,20 @@ bool same(std::string_view a, std::string_view b) {
   return true;
 }
 
+// The keypad's keys from KP_HOME on; 0: no other key does its work.
+constexpr int32_t kFirstPad = 160;
+constexpr std::array<int32_t, 12> kPadAs{
+    kKeyyHome, kKeyyUp,   kKeyyPageUp,   kKeyyLeft,  0,           kKeyyRight,
+    kKeyyEnd,  kKeyyDown, kKeyyPageDown, kKeyyEnter, kKeyyInsert, kKeyyDelete};
+
 }  // namespace
+
+int32_t main_key(int32_t key) {
+  const int32_t at = key - kFirstPad;
+  if (at < 0 || at >= static_cast<int32_t>(kPadAs.size())) return key;
+  const int32_t as = kPadAs[static_cast<size_t>(at)];
+  return as != 0 ? as : key;
+}
 
 std::string key_name(int32_t key) {
   if (key < 0 || key > 255) return {};
