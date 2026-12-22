@@ -78,6 +78,21 @@ void rtcw_give_back(RtcwGameRules& r, int32_t entity) {
   }
 }
 
+void rtcw_tell_on(RtcwGameRules& r, RtcwEnt& e, int32_t event, int32_t parm) {
+  const auto at = size_t(e.s.event_sequence++ & (gc::kRtcwMaxEvents - 1));
+  e.s.events[at] = event;
+  e.s.event_parms[at] = parm;
+  e.r.event_time = r.game.level_time;
+}
+
+void rtcw_hush(RtcwGameRules& r, RtcwEnt& e) {
+  if (e.r.event_time == 0 || r.game.level_time - e.r.event_time <= kToldMs) return;
+  std::fill(std::begin(e.s.events), std::end(e.s.events), 0);
+  std::fill(std::begin(e.s.event_parms), std::end(e.s.event_parms), 0);
+  e.s.event_sequence = 0;
+  e.r.event_time = 0;
+}
+
 void rtcw_told_frame(RtcwGameRules& r) {
   for (RtcwTold& t : r.told) {
     if (!t.heard || t.lent || r.game.level_time - t.since <= kToldMs) continue;
@@ -85,6 +100,23 @@ void rtcw_told_frame(RtcwGameRules& r) {
     t.since = r.game.level_time;
     ge::gen3::space_unlink(r.space, r.game.ents[size_t(t.entity)]);
   }
+}
+
+void rtcw_set_text(RtcwGameRules& r, int32_t n, std::string text) {
+  if (r.texts[size_t(n)] == text) return;
+  r.texts[size_t(n)] = std::move(text);
+  r.texts_changed.push_back(n);
+}
+
+int32_t rtcw_file_number(RtcwGameRules& r, int32_t first, std::string_view name, int32_t most) {
+  for (int32_t n = 1; n < most; ++n) {
+    const int32_t at = first + n;
+    const std::string& text = r.texts[size_t(at)];
+    if (!text.empty() && text != name) continue;
+    rtcw_set_text(r, at, std::string(name));
+    return n;
+  }
+  return 0;
 }
 
 }  // namespace shooters_edge::server

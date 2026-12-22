@@ -24,7 +24,9 @@
 // - **A shot** (`rtcw_campaign_fired`, called by the game): noted against its weapon's wait, and
 //   heard by the level's characters as far as that weapon carries.
 //
-// Not yet: rolls and dives, and the monsters' own moves.
+// - **Rolls** out of its enemy's aim: rtcw_campaign_roll.hpp.
+//
+// Not yet: the monsters' own moves.
 //
 // ge:summary Return to Castle Wolfenstein's character fight over the game: start, stand, chase
 // ge:keywords rtcw cast battle battle-start battle-chase attack reload weapon-choice trigger

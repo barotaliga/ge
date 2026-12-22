@@ -159,6 +159,29 @@ TEST(a_room_gone_dry_stops_running_and_replays_its_bits) {
   CHECK(a.l == b.l && a.r == b.r);  // from cleared lines, the same bits again
 }
 
+// A room left in silence rests: what comes after is as from cleared lines, with nothing of the
+// old tail under it, and a sound sent then is heard as the first was. The lines hold a tail that
+// is far under hearing by then and would otherwise ring on for minutes.
+TEST(a_silent_room_rests_and_wakes_with_the_same_bits) {
+  Reverb rv;
+  rv.set(tail_only(0.5f), 0);
+  const Ir a = pulse(rv, 0.5);
+  std::vector<float> in(kBlock, 0), l(kBlock, 0), r(kBlock, 0);
+  for (int at = 0; at < 4 * kRate; at += kBlock) rv.process(in.data(), l.data(), r.data(), kBlock);
+  std::fill(l.begin(), l.end(), 0.0f);
+  std::fill(r.begin(), r.end(), 0.0f);
+  rv.process(in.data(), l.data(), r.data(), kBlock);
+  CHECK(energy(l) == 0 && energy(r) == 0);
+  CHECK(rv.active());  // the room is still there
+  const Ir b = pulse(rv, 0.5);
+  CHECK(a.l == b.l && a.r == b.r);
+  // Gone dry while it rests, it stops running at once.
+  for (int at = 0; at < 4 * kRate; at += kBlock) rv.process(in.data(), l.data(), r.data(), kBlock);
+  rv.set(RoomSound{}, 0);
+  rv.process(in.data(), l.data(), r.data(), kBlock);
+  CHECK(!rv.active());
+}
+
 TEST(a_synths_room_is_heard_through_its_send) {
   auto play = [](bool room, float echo) {
     Synth s(1, EchoRoom{.delay_s = 0.25f, .feedback = 0.3f, .damp_hz = 3000});

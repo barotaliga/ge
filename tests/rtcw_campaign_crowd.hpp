@@ -50,8 +50,10 @@ struct Crowd {
   sv::RtcwCampaign c;
 
   Crowd(const std::vector<sv::RtcwSpawnPairs>& blocks, const char* script,
-        ge::shooter::Vec3f player, const sv::RtcwCollide& collide = open_level()) {
+        ge::shooter::Vec3f player, const sv::RtcwCollide& collide = open_level(),
+        const sv::RtcwAnimFiles& figures = {}) {
     sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
+    game.anims.files = figures;
     ge::gen3::space_clear(*space, collide);
     game.space = space.get();
     level = sv::rtcw_sp_spawn_level(blocks, gc::kRtcwGameSingle);

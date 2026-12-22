@@ -185,6 +185,10 @@ bool reserved_here(const Logins& l, int slot, const std::string& key) {
 // the name go) until it answers that an account holds it.
 bool reserved_elsewhere(Logins& l, const std::string& key) {
   if (l.own != nullptr || l.link == nullptr || !l.key_known) return false;
+  // A name free when it was asked may be registered since: that answer is asked again in time.
+  std::erase_if(l.names, [&](const NameCheck& c) {
+    return c.key == key && c.answered && !c.reserved && l.now_us - c.asked_us >= kNameFree_us;
+  });
   for (const NameCheck& c : l.names)
     if (c.key == key) return c.answered && c.reserved;
   if (l.names.size() >= kNameChecks) {  // the oldest answered one goes
@@ -197,6 +201,7 @@ bool reserved_elsewhere(Logins& l, const std::string& key) {
   }
   NameCheck& c = l.names.emplace_back();
   c.key = key;
+  c.asked_us = l.now_us;
   net::Key fresh{};
   l.fresh(l.fresh_ctx, fresh.data(), fresh.size());
   ga::ask_start(c.ask, ga::Op::name, l.master, l.master_key, {key}, fresh, l.now_us);

@@ -16,10 +16,12 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "rtcw_test_figure.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
@@ -246,4 +248,76 @@ TEST(a_character_spares_its_own_side) {
   t.rules->campaign.casts[1].setup.team = 5;
   t.shoot(1, gc::kRtcwWeaponMauser, kAtChest);
   CHECK_MSG(t.health(2) == 90, "the other side's has " + std::to_string(t.health(2)));
+}
+
+// The campaign is told of every blow: the hurt go alert, and what a dead one names is used.
+TEST(the_campaign_hears_who_is_hurt_and_what_the_dead_name) {
+  Range t;
+  t.stand(1, 100, C::kSoldier);
+  t.stand(2, 200, C::kSoldier);
+  sv::RtcwCampaign& c = t.rules->campaign;
+  c.casts[size_t(c.cast_in[1])].target = "gate";
+  sv::RtcwSpEntity& named = t.rules->game.sp[70];
+  named.number = 70;
+  named.target_name = "gate";
+  sv::rtcw_harm(*t.rules, {.target = 1, .attacker = 0, .damage = 5});
+  CHECK(c.fights[1].pain_at == t.rules->game.level_time && c.fights[2].pain_at == 0);
+  CHECK(c.minds[1].state >= gc::RtcwCastState::kAlert);
+  CHECK(c.lives[1].died_at == 0 && t.rules->breaks.unanswered == 0);
+  sv::rtcw_harm(*t.rules, {.target = 1, .attacker = 0, .damage = 500});
+  CHECK(c.lives[1].died_at != 0 && c.uses.empty());
+  CHECK(t.rules->breaks.unanswered == 1);
+}
+
+TEST(a_zombie_shot_down_gets_up_and_can_be_shot_down_again) {
+  Range t;
+  t.stand(1, 100, C::kZombie);
+  sv::RtcwCampaign& c = t.rules->campaign;
+  sv::RtcwCastSetup& zombie = c.casts[size_t(c.cast_in[1])].setup;
+  for (int i = 0; i < 3; ++i) {
+    zombie.mins[i] = t.ent(1).r.mins[i];
+    zombie.maxs[i] = t.ent(1).r.maxs[i];
+  }
+  const sv::RtcwBlow blow{.target = 1, .attacker = 0, .damage = 110};
+  sv::rtcw_harm(*t.rules, blow);
+  CHECK(t.health(1) <= 0 && t.ent(1).r.contents == gc::kRtcwCorpse);
+  CHECK(c.lives[1].rises_at > t.rules->game.level_time);
+  int32_t& now = t.rules->game.level_time;
+  now = c.lives[1].rises_at + 50;
+  CHECK(sv::rtcw_campaign_down(t.rules->game, c, 1));
+  CHECK(t.health(1) > 0 && t.ent(1).r.contents == gc::kRtcwBody);
+  // Still on its way up, it falls again and for good.
+  sv::rtcw_harm(*t.rules, blow);
+  CHECK(t.health(1) <= 0 && t.ent(1).r.contents != gc::kRtcwBody);
+  CHECK(c.lives[1].rises_at == 0);
+}
+
+// Facing along x: the head, the belly, the right shoulder and the left knee.
+TEST(the_part_a_round_struck) {
+  const auto part = [](ge::shooter::Vec3f at) {
+    return sv::rtcw_part_struck({100, 0, 24}, 180, {100 + at.x, at.y, 24 + at.z});
+  };
+  CHECK(part({-10, 0, 40}) == 1);
+  CHECK(part({-10, 0, 9}) == 3);
+  CHECK(part({-10, 12, 26}) == 5);
+  CHECK(part({-10, -6, -14}) == 8);
+}
+
+// Bodies wear their figures: the player falls with its death clip, and a clip's sound is heard
+// from the body that played it.
+TEST(bodies_play_their_scripts_when_hurt_and_killed) {
+  Range t;
+  sv::RtcwBodyAnims& anims = t.rules->game.anims;
+  anims.files = rtcw_figure::files();
+  sv::rtcw_anims_wear(anims, 0, "guard");
+  CHECK(t.ps(0).ai_state == gc::kRtcwCombat);
+  sv::rtcw_anims_event(anims, t.ps(0), gc::kRtcwEventPain, false, true);
+  const int32_t before = t.ps(0).event_sequence;
+  sv::rtcw_rules_frame(*t.rules, 1050);
+  CHECK(anims.sounds.empty() && t.ps(0).event_sequence > before);
+  CHECK(t.rules->texts[size_t(sv::kRtcwSpTextSounds) + 1] == "ouch");
+  t.ps(0).legs_timer = t.ps(0).torso_timer = 0;
+  sv::rtcw_kill(*t.rules, 0, 0);
+  const int32_t fell = rtcw_figure::clip(t.ps(0).legs_anim);
+  CHECK(fell == rtcw_figure::kFallBack || fell == rtcw_figure::kFallAhead);
 }

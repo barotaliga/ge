@@ -52,6 +52,8 @@ struct DemoMaster {
   std::filesystem::path outbox;
   net::SignKeys keys;
   bool on = false;
+  bool asked = false;              // a setting was taken, usable or not
+  std::filesystem::path game_dir;  // the one it was taken with
   net::HttpFetch fetch;
   bool sending = false;
   std::filesystem::path file;  // the one being sent
@@ -64,8 +66,9 @@ struct DemoMaster {
 // path gets `/v1/upload`. "" when the setting is empty or not an address.
 std::string demo_master_url(std::string_view setting);
 
-// `setting` taken (at the start, and each time sv_demo_master changes): on with the server's key
-// read or made in `game_dir`, off when empty. What it did, or why it cannot, appended to `lines`.
+// `setting` taken (asked every frame; it does nothing until sv_demo_master changes): on with the
+// server's key read or made in `game_dir`, off when empty. What it did, or why it cannot, appended
+// to `lines`.
 void demo_master_set(DemoMaster& m, const std::string& setting,
                      const std::filesystem::path& game_dir, std::vector<std::string>& lines);
 

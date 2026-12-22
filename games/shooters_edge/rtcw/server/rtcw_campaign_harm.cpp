@@ -13,6 +13,8 @@
 #include "gen3/contents.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
 
 namespace shooters_edge::server {
 
@@ -103,7 +105,8 @@ void gets_up(RtcwGame& game, const RtcwCampaignCast& cast, RtcwLife& life, int32
   e.r.contents = gc::kRtcwBody;
   if (game.space != nullptr) ge::gen3::space_link(*game.space, e);
   life.died_at = life.rises_at = 0;
-  life.rising_till = game.level_time + kRtcwRiseMs;
+  const int32_t plays = rtcw_anims_event(game.anims, ps, gc::kRtcwEventRevive, false, true);
+  life.rising_till = game.level_time + (rtcw_anims_reads(game.anims, slot) ? plays : kRtcwRiseMs);
 }
 
 // A body lying: held at its last frame once its fall has played out.
@@ -141,8 +144,11 @@ void rtcw_campaign_feels(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hurt,
                                   ear.bodies[static_cast<size_t>(hurt.attacker)].team == kNeutral))
     c.minds[at].seen[static_cast<size_t>(hurt.attacker)].marks |= kRtcwSeenEnemy;
   ear.event(ear.ctx, hurt.slot, RtcwCastEvent::kPainEnemy, name_of(c, hurt.attacker));
-  ear.event(ear.ctx, hurt.slot, RtcwCastEvent::kPain,
-            std::to_string(health) + " " + std::to_string(health + hurt.take));
+  const RtcwMoodAnswer heard =
+      ear.event(ear.ctx, hurt.slot, RtcwCastEvent::kPain,
+                std::to_string(health) + " " + std::to_string(health + hurt.take));
+  if (!heard.denied && hurt.attacker >= 0)
+    rtcw_campaign_shows_pain({game, c, *cast_in(c, hurt.slot), hurt.slot, ear}, hurt);
 }
 
 RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hurt,
@@ -156,6 +162,7 @@ RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hu
   const auto at = static_cast<size_t>(hurt.slot);
   int32_t& health = game.clients[at].stats[gc::kRtcwStatHealth];
   RtcwLife& life = c.lives[at];
+  c.guards[at] = RtcwGuard::kNone;
   RtcwFatal hit;
   hit.character = cast->setup.character;
   hit.now = game.level_time;
@@ -168,6 +175,7 @@ RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hu
   health = c.fights[at].health_last = fell.health;
   if (fell.fall == RtcwFall::kNothing) return fell.fall;
   if (!hit.lying) lets_go(game, c, hit.character, hurt.slot);
+  if (fell.fall != RtcwFall::kBursts) rtcw_campaign_shows_death(game, hurt);
   if (fell.fall == RtcwFall::kWaits) {
     ear.event(ear.ctx, hurt.slot, RtcwCastEvent::kFakeDeath, "");
     return fell.fall;
@@ -190,6 +198,7 @@ bool rtcw_campaign_down(RtcwGame& game, RtcwCampaign& c, int32_t slot) {
   }
   if (life.rises_at != 0 && life.rises_at < game.level_time) gets_up(game, *cast, life, slot);
   if (life.over && cast->setup.character == C::kZombie) ps.entity_flags |= kCloud;
+  rtcw_campaign_boss_lies(game, c, slot);
   if (life.died_at != 0) lies(game, ps, life);
   return true;
 }

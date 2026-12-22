@@ -33,6 +33,9 @@
 //   door minds. What opens and what is found locked are noises the campaign's characters hear, a
 //   soft use none.
 //
+// - **Bodies** play their figures' animation scripts (rtcw_body_anims.hpp) as they move, are hurt
+//   and die, and the sound a script names with a clip is heard from the body.
+//
 // What the rules ask of the server is left for it to read and empty: changed texts (by number),
 // lines to clients and clients to drop, doors that opened or shut, console lines, what they
 // printed, and a fault when the level cannot run.
@@ -56,8 +59,10 @@
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
@@ -78,6 +83,8 @@ struct RtcwRulesSettings {
   // Single player: the bot maps' route caches (`maps/<map>_b0.rcd`, `_b1.rcd`), which let a
   // character that cannot reach a noise look towards it; empty, it does not.
   std::vector<uint8_t> route_small, route_large;
+  // Where the figures' animation tables and scripts are read from; none, bodies play none.
+  RtcwAnimFiles anims;
 };
 
 // A line the rules send a client (-1: everyone).
@@ -142,6 +149,8 @@ struct RtcwGameRules {
   }();
   // Single player: the level's doors (rtcw_game_doors.hpp).
   RtcwDoors door_parts;
+  RtcwBreaks breaks;   // single player: what can be broken (rtcw_game_breaks.hpp)
+  RtcwItems items;     // single player: what lies about (rtcw_game_items.hpp)
   int32_t noises = 0;  // single player: steps, landings and doors the characters could hear
   // Single player: what each client's body took this frame, and the events told at places.
   std::array<RtcwWounds, kRtcwGameClients> wounds{};

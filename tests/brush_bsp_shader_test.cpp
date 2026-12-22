@@ -125,6 +125,8 @@ std::vector<std::string_view> entries_of(uint32_t set) {
     out.emplace_back("vs_figures");
     out.emplace_back("fs_figures");
     out.emplace_back("fs_rays");
+    out.emplace_back("fs_modern_sky");
+    out.emplace_back("fs_modern_plain");
   }
   return out;
 }
@@ -137,12 +139,12 @@ const std::set<std::string_view> kSoftOnly = {
 // (`gl_texel` is not here: the sky every look draws filters through it.)
 const std::set<std::string_view> kGlOnly = {"shade_gl", "gl_filtered", "gl_ripple", "gl_frag"};
 const std::set<std::string_view> kModernOnly = {
-    "shade_lit",     "shade_modern",  "compose_modern",  "modern_face", "modern_frag",
+    "shade_lit",     "carried_out",   "compose_modern",  "modern_face", "modern_frag",
     "real_time",     "rebaked",       "lightmapped",     "teleport",    "parallax",
     "surf_bilinear", "relief_normal", "room_in_face",    "area_fog",    "area_fogged",
     "ggx",           "soft_shadow",   "lightmap_shadow", "capsule_one", "sun_casters_lit"};
 // What the lit frame leaves out of the modern look: the lightmaps' and the rebake's.
-const std::set<std::string_view> kNotLit = {"shade_modern",  "rebaked",
+const std::set<std::string_view> kNotLit = {"carried_out",   "rebaked",
                                             "lightmapped",   "directional_scale",
                                             "relief_normal", "lightmap_shadow"};
 
@@ -213,8 +215,21 @@ TEST(the_lit_frame_reaches_no_lightmap_or_rebake_code) {
 // Code a pixel never takes still costs it on a tiled GPU (docs/perf.md): the faces lit by their
 // lightmaps are drawn by a pipeline with no light loop in it, and the faces lit live by fs_lit.
 TEST(the_lightmapped_faces_reach_no_real_time_lights) {
-  for (const char* entry : {"fs_modern", "fs_over_modern"})
+  for (const char* entry : {"fs_modern", "fs_modern_sky", "fs_modern_plain", "fs_over_modern"})
     CHECK_MSG(!reached(entry).contains("real_time"), entry);
+}
+
+// The faces the cull parts by the light that can reach them (bsp_cull.hpp's FaceClass), each
+// drawn by a shader without the code of the lights that cannot.
+TEST(each_face_class_reaches_the_lights_that_can_reach_it_alone) {
+  const Names whole = reached("fs_modern"), sky = reached("fs_modern_sky"),
+              plain = reached("fs_modern_plain");
+  CHECK(whole.contains("modern_dynamic_light") && whole.contains("sky_in_room"));
+  CHECK(!sky.contains("modern_dynamic_light") && sky.contains("sky_in_room"));
+  CHECK(!plain.contains("modern_dynamic_light") && !plain.contains("sky_in_room"));
+  for (const char* name : {"soft_shadow", "across_pools", "bent_casters"})
+    CHECK_MSG(!sky.contains(std::string_view(name)), name);
+  CHECK(!plain.contains("ortho_lit"));
 }
 
 TEST(the_rays_walks_are_in_the_traced_set_alone) {
@@ -237,7 +252,7 @@ TEST(the_modern_light_paths_add_their_extras_in_one_place) {
   const std::string_view composer = body_of("compose_modern");
   CHECK(composer.find("room_in_face(") != std::string_view::npos);
   CHECK(composer.find("finish_lit(") != std::string_view::npos);
-  for (std::string_view path : {"real_time", "rebaked", "lightmapped"}) {
+  for (std::string_view path : {"real_time", "carried_out"}) {
     const std::string_view body = body_of(path);
     const std::string name(path);
     CHECK_MSG(!body.empty(), name.c_str());
@@ -265,7 +280,7 @@ TEST(each_entry_has_its_budget_line_and_stays_inside_it) {
   for (uint32_t set : {ba::kLooksModern, ba::kLooksGl, ba::kLooksSoft})
     for (std::string_view e : entries_of(set))
       if (std::find(entries.begin(), entries.end(), e) == entries.end()) entries.push_back(e);
-  CHECK(entries.size() == size_t(19));
+  CHECK(entries.size() == size_t(21));
   for (std::string_view entry : entries) {
     const auto& lines = world().declared.budgets;
     const bool own = std::any_of(lines.begin(), lines.end(),

@@ -103,6 +103,7 @@ void upload_waves(gpu::Device& device, Water::Slot& slot, const water::Body& bod
   slot.staged.info[3] = static_cast<float>(detail.waves.size());
   slot.staged.rough[0] = static_cast<float>(detail.tail_mss);
   WaterFoam foam = foam_of(body.waves, detail.waves);
+  slot.tall = foam.hs;
   if (!slot.draw.foam) {
     foam.fold = -1e9;
     foam.cover = 0;
@@ -774,6 +775,20 @@ void shore_rect(Water::Slot& slot, const CameraMatrices& cam, const double eye[3
   r[3] = static_cast<uint32_t>(std::ceil(y1)) - r[1];
 }
 
+// How far past a body's box and its level anything of its surface reaches, m, before its waves: a
+// splash's jet, a wake's crest, the temporal jitter.
+constexpr double kSurfaceReach = 3;
+
+// Whether the slot's surface (its waves, its shore band, its underside) may be on the screen.
+bool in_view(const Water::Slot& slot, const CameraMatrices& cam, const double eye[3]) {
+  const WaterGpuBody& b = slot.staged;
+  const double m = kSurfaceReach + 2 * slot.tall + slot.shore_grow;
+  const double low = slot.draw.open_below ? std::min<double>(b.info[0], slot.floor) : b.info[0];
+  const double lo[3] = {b.box[0] - m, low - m, b.box[1] - m};
+  const double hi[3] = {b.box[2] + m, b.info[0] + m, b.box[3] + m};
+  return box_in_view(cam, eye, lo, hi);
+}
+
 }  // namespace
 
 void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int eye_in) {
@@ -870,6 +885,7 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
   // Every body whose underside the eye may see: the eye in water, under the body's level, and
   // the body's water reaching down to it (a flooded passage's far pool, never a pool upstairs).
   for (Water::Slot& slot : water.bodies) {
+    slot.seen = in_view(slot, cam, view.eye);
     slot.under = water.eye_under >= 0 && !slot.hidden && view.eye[1] < slot.staged.info[0] &&
                  view.eye[1] > slot.floor;
   }
@@ -878,6 +894,7 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
   for (Water::Slot& slot : water.bodies) {
     slot.from_under =
         water.eye_under < 0 && !slot.hidden && slot.draw.open_below && view.eye[1] < slot.floor;
+    if (!slot.seen) slot.shore_rect[2] = slot.shore_rect[3] = 0;
   }
 }
 
@@ -886,13 +903,16 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
                   const FrameGroup& frame) {
   // Nothing drawn and no eye under the water: the rows run empty (no copy), so every later pass
   // keeps its timing row.
-  const bool drawn = std::any_of(water.bodies.begin(), water.bodies.end(),
-                                 [](const Water::Slot& s) { return s.shown || s.from_under; }) ||
-                     water.streams.count > 0;
+  const bool drawn =
+      std::any_of(water.bodies.begin(), water.bodies.end(),
+                  [](const Water::Slot& s) { return s.seen && (s.shown || s.from_under); }) ||
+      water.streams.count > 0;
   // The wakes' map first, for every pass after it that reads the body's surface.
   {
     wgpu::ComputePassEncoder wp = rec.compute(encoder, "water.wakes");
-    if (water.wake_body >= 0) {
+    // Read by the surface it is of (drawn, or from under it): none is on the screen, none baked.
+    if (water.wake_body >= 0 &&
+        (water.eye_under >= 0 || water.bodies[static_cast<size_t>(water.wake_body)].seen)) {
       wp.SetPipeline(pipelines.compute(water.p_wakes));
       wp.SetBindGroup(0, water.bodies[static_cast<size_t>(water.wake_body)].wake_group);
       const uint32_t groups = (kWaterWakeTexels + 7) / 8;
@@ -958,16 +978,16 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   pass.SetPipeline(pipelines.render(water.p_draw));
   pass.SetIndexBuffer(water.indices, wgpu::IndexFormat::Uint32);
   for (const Water::Slot& slot : water.bodies) {
-    if (!slot.shown) continue;
+    if (!slot.shown || !slot.seen) continue;
     pass.SetBindGroup(1, slot.group);
     pass.DrawIndexed(kWaterGrid * kWaterGrid * 6, static_cast<uint32_t>(slot.staged.grid[0]));
     ++rec.current().draws;
   }
   if (std::any_of(water.bodies.begin(), water.bodies.end(),
-                  [](const Water::Slot& s) { return s.from_under; })) {
+                  [](const Water::Slot& s) { return s.from_under && s.seen; })) {
     pass.SetPipeline(pipelines.render(water.p_underside));
     for (const Water::Slot& slot : water.bodies) {
-      if (!slot.from_under) continue;
+      if (!slot.from_under || !slot.seen) continue;
       pass.SetBindGroup(1, slot.group);
       pass.DrawIndexed(kWaterGrid * kWaterGrid * 6, static_cast<uint32_t>(slot.staged.grid[0]));
       ++rec.current().draws;

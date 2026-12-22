@@ -420,12 +420,22 @@ void set_liquid_body(gpu::Device& device, Liquids& liquids, int index, const wat
 
 void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view) {
   liquids.eye_under = -1;
+  const double width = liquids.scene_colour ? liquids.scene_colour.GetWidth() : 1;
+  const double height = liquids.scene_colour ? liquids.scene_colour.GetHeight() : 1;
+  const CameraMatrices cam = camera_matrices(view, width / height);
   for (Liquids::Slot& slot : liquids.bodies) {
     const LiquidGpuBody& b = slot.staged;
     slot.shown = !slot.hidden && view.eye[1] > b.info[0];
     const bool inside = view.eye[0] > b.box[0] && view.eye[0] < b.box[2] &&
                         view.eye[2] > b.box[1] && view.eye[2] < b.box[3] &&
                         view.eye[1] > slot.floor;
+    // On the screen or not: its box with the air drawn over it and a
+    // margin for its ripples and what wades and plunges in it.
+    constexpr double kReach = 3;
+    const double lo[3] = {b.box[0] - kReach, b.info[0] - kReach, b.box[1] - kReach};
+    const double hi[3] = {b.box[2] + kReach, b.info[0] + kReach + kShimmerHeight,
+                          b.box[3] + kReach};
+    slot.seen = box_in_view(cam, view.eye, lo, hi);
     if (!slot.hidden && !slot.shown && inside && liquids.eye_under < 0)
       liquids.eye_under = static_cast<int>(&slot - liquids.bodies.data());
     slot.staged.fx[0] = liquids.reflections ? 1.0f : 0.0f;
@@ -494,9 +504,9 @@ void break_liquid_crust(Liquids& liquids, int index, double x, double z, double 
 void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame) {
-  const bool drawn =
-      liquids.eye_under >= 0 || std::any_of(liquids.bodies.begin(), liquids.bodies.end(),
-                                            [](const Liquids::Slot& s) { return s.shown; });
+  const bool drawn = liquids.eye_under >= 0 ||
+                     std::any_of(liquids.bodies.begin(), liquids.bodies.end(),
+                                 [](const Liquids::Slot& s) { return s.shown && s.seen; });
   if (!drawn) {
     rec.compute(encoder, "liquid.copy").End();
     rec.compute(encoder, "liquid").End();
@@ -542,7 +552,7 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
   pass.SetBindGroup(0, frame);
   pass.SetIndexBuffer(liquids.indices, wgpu::IndexFormat::Uint32);
   for (const Liquids::Slot& slot : liquids.bodies) {
-    if (!slot.shown) continue;
+    if (!slot.shown || !slot.seen) continue;
     pass.SetBindGroup(1, slot.group);
     pass.DrawIndexed(kLiquidGrid * kLiquidGrid * 6);
     ++rec.current().draws;
@@ -558,7 +568,7 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
     const LiquidGpuBody& b = slot.staged;
     const bool haze = b.info[1] == 0 && b.fx[1] > 0;
     const bool gas = b.fume[0] > 0 || (b.fume_light[3] > 0 && b.fume[3] > 0);
-    if (!slot.shown || !(haze || gas)) continue;
+    if (!slot.shown || !slot.seen || !(haze || gas)) continue;
     air.SetBindGroup(1, slot.group);
     for (int i = 0; i < std::max(liquids.air_draws, 1); ++i) {
       air.Draw(36);

@@ -94,20 +94,11 @@ bool holds(const sv::RtcwEnt& e, int32_t event) {
 
 }  // namespace
 
-TEST(a_throw_follows_the_pitch_and_the_fuse_its_kind) {
+TEST(a_fuse_and_a_blast_follow_their_kind) {
   const gc::RtcwCharge& stick = *gc::rtcw_sp_charge(gc::kRtcwWeaponGrenadeLauncher);
   const gc::RtcwCharge& dynamite = *gc::rtcw_sp_charge(gc::kRtcwWeaponDynamite);
   const gc::RtcwCharge& tube = *gc::rtcw_sp_charge(gc::kRtcwWeaponPanzerfaust);
   CHECK(gc::rtcw_sp_charge(gc::kRtcwWeaponMp40) == nullptr);
-  const sh::Vec3f hand{0, 0, 60};
-  const gc::RtcwThrow level = gc::rtcw_sp_throw(stick, hand, {1, 0, 0}, 0);
-  CHECK(std::fabs(sh::length(level.velocity) - 400) < 0.1f && level.velocity.z > 0);
-  CHECK(level.from == hand);
-  // Tossed underhand: level, from lower and ahead, never softer than a tenth.
-  const gc::RtcwThrow down = gc::rtcw_sp_throw(stick, hand, {0.5f, 0, -0.8f}, 60);
-  CHECK(down.velocity.z == 0 && std::fabs(down.velocity.x - 104) < 0.1f);
-  CHECK(down.from.x == 15 && down.from.z == 36);
-
   struct Fuse {
     const gc::RtcwCharge& charge;
     int32_t held, burns;

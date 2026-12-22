@@ -9,8 +9,12 @@
 //
 // DYNAMITE at rest can be shot, or set off by another blast.
 //
-// Not yet: walls that break, the flame over a burst, the venom soldiers' gas (theirs lands and
-// goes out), and one thrown or kicked back.
+// Not yet: the flame over a burst, the venom soldiers' gas (theirs lands and
+// goes out).
+//
+// The path itself, its bounces and the throw are rtcw_missile_path.hpp's, the same the characters
+// judge a throw by; one a character kicks back has a new path and owner in its entity, and goes on
+// from there.
 //
 // ge:summary Return to Castle Wolfenstein's missiles in single player: throw, launch, bounce,
 // ge:summary fuse, burst, the blast's damage
@@ -58,6 +62,7 @@ struct RtcwBlast {
   int32_t damage = 0;
   float reach = 0;
   int32_t cause = 0;                     // `RtcwDeath`
+  int32_t missile = -1;                  // what burst, -1 when no missile did
   int32_t spared = gc::kRtcwEntityNone;  // the entity it does nothing to
 };
 // Everyone a blast can see within its reach hurt, less the further away, and charges at rest set

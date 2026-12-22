@@ -24,7 +24,11 @@
 // the start and from where it would attack one, by the route cache's sight alone. Counted too are
 // the characters that run, while they fight, from the player's flamethrower and from a lit grenade
 // in its hand, and the script events that hear of a danger first. The orders that name a weapon or
-// its rounds are counted, and each whose name no item has is noted.
+// its rounds are counted, and each whose name no item has is noted. Each character wears its figure
+// from the packs (`models/players/<name>/wolfanim.cfg` and `.script`): the figures read, the
+// characters whose figure answers a hit, a death, a grenade's kick, a roll and a dive, those
+// with a monster's close attack (a swing, a kick) and those of them whose figure lacks its clip,
+// and the clips the scripts order of them, each that no clip answers noted.
 //
 // The team game's maps (`maps/mp_*`) are left out: their scripts use the multiplayer release's
 // own actions, which come with its rules.
@@ -55,6 +59,8 @@
 #include "gen3/bot_spots.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/rtcw/labs/se_rtcw_campaign_alerts.hpp"
+#include "shooters_edge/rtcw/server/rtcw_body_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_arms.hpp"
@@ -130,8 +136,10 @@ bool load(lab::Lab& l, const std::string& content, Files& files) {
     for (const ge::vfs::ZipEntry& e : zip.entries) {
       const std::string path = lower(e.name);
       const bool bsp = ends_with(path, ".bsp");
-      if (path.rfind("maps/", 0) != 0 ||
-          (!ends_with(path, ".script") && !ends_with(path, ".ai") && !bsp &&
+      const bool figure = path.rfind("models/players/", 0) == 0 &&
+                          (ends_with(path, "/wolfanim.cfg") || ends_with(path, "/wolfanim.script"));
+      if ((!figure && path.rfind("maps/", 0) != 0) ||
+          (!figure && !ends_with(path, ".script") && !ends_with(path, ".ai") && !bsp &&
            !ends_with(path, ".aas") && !ends_with(path, ".rcd")))
         continue;
       if (path.rfind("maps/mp_", 0) == 0)
@@ -426,6 +434,128 @@ void try_death(const sv::RtcwSpEntity& e, const sv::RtcwCastSetup& cast,
   }
 }
 
+// The figures the characters wear, what each can do, and the clips the scripts order of them.
+struct FigureTally {
+  sv::RtcwBodyAnims anims;
+  int64_t read = 0, pain = 0, death = 0, kick = 0, roll = 0, dive = 0;  // characters
+  int64_t clips = 0, no_clip = 0;                                       // orders
+  int64_t strikes = 0, no_strike = 0;  // characters' close attacks, and those without a clip
+  int64_t powers = 0, no_power = 0;    // their attacks from afar the same
+};
+
+bool read_figure(void* ctx, const std::string& path, std::string& text) {
+  const auto& files = *static_cast<const Files*>(ctx);
+  const auto f = files.find(path);
+  if (f == files.end()) return false;
+  text = f->second;
+  return true;
+}
+
+// Whether the figure worn plays the clip of its character's close attack with `weapon`; the third
+// answer, none, when that is no close attack.
+enum class Strike : uint8_t { kNone, kPlays, kMissing };
+Strike plays_strike(sv::RtcwBodyAnims& anims, ge::classic::RtcwCastCharacter who, int32_t weapon) {
+  using Move = ge::classic::RtcwCastAttack;
+  constexpr int32_t kSwings = 5;
+  ge::classic::RtcwPlayerState ps;
+  ps.client = 1;
+  const Move move = sv::rtcw_cast_attack_of(who, weapon);
+  if (move == Move::kBlackGuardKick) {
+    int32_t ms = 0;
+    return sv::rtcw_anims_clip(anims, ps, "kick", ge::classic::kRtcwPartBoth, ms)
+               ? Strike::kPlays
+               : Strike::kMissing;
+  }
+  if (move != Move::kZombieMelee && move != Move::kWarriorMelee && move != Move::kHelgaMelee)
+    return Strike::kNone;
+  sv::rtcw_anims_tell(anims, 1, ge::classic::kRtcwCondWeapons, weapon);
+  sv::rtcw_anims_event(anims, ps, ge::classic::kRtcwEventFireWeapon, false, true);
+  const int32_t n = sv::rtcw_anims_clip_past(anims, ps, "attack1");
+  return ps.torso_timer > 0 && n >= 0 && n < kSwings ? Strike::kPlays : Strike::kMissing;
+}
+
+// Whether the figure worn plays the clips of its character's attack from afar with `weapon`.
+Strike plays_power(sv::RtcwBodyAnims& anims, ge::classic::RtcwCastCharacter who, int32_t weapon) {
+  using Move = ge::classic::RtcwCastAttack;
+  ge::classic::RtcwPlayerState ps;
+  ps.client = 1;
+  const Move move = sv::rtcw_cast_attack_of(who, weapon);
+  const auto plays = [&](std::string_view clip, int8_t part) {
+    int32_t ms = 0;
+    return sv::rtcw_anims_clip(anims, ps, clip, part, ms);
+  };
+  const auto answer = [](bool all) { return all ? Strike::kPlays : Strike::kMissing; };
+  switch (move) {
+    case Move::kZombieFlame:
+      return answer(plays("both_attack1", ge::classic::kRtcwPartBoth));
+    case Move::kLoperLeap:
+      return answer(plays("legs_extra3", ge::classic::kRtcwPartLegs) &&
+                    plays("legs_extra4", ge::classic::kRtcwPartLegs));
+    case Move::kLoperZap:
+      return answer(plays("legs_extra5", ge::classic::kRtcwPartLegs));
+    case Move::kHeinrichMelee: {
+      bool all = true;
+      for (const std::string_view clip : {"attack2", "attack3", "attack7", "attack8", "attack9"})
+        all = plays(clip, ge::classic::kRtcwPartBoth) && all;
+      return answer(all);
+    }
+    case Move::kHeinrichRaiseDead:
+    case Move::kHeinrichSpirits:
+      return answer(plays("attack4", ge::classic::kRtcwPartBoth));
+    case Move::kHelgaSpirit:
+      sv::rtcw_anims_tell(anims, 1, ge::classic::kRtcwCondWeapons, weapon);
+      sv::rtcw_anims_event(anims, ps, ge::classic::kRtcwEventFireWeapon, false, true);
+      // the first of two calls spirits, the second is a gesture
+      return answer((sv::rtcw_anims_clip_past(anims, ps, "attack1") & ~1) == 0);
+    default:
+      return Strike::kNone;
+  }
+}
+
+void try_figure(const sv::RtcwCastSetup& cast, const sv::RtcwScriptBlock* block,
+                const std::string& stem, lab::Lab& l, FigureTally& tally) {
+  if (!sv::rtcw_anims_wear(tally.anims, 1, sv::rtcw_skin_figure(cast.skin))) return;
+  ++tally.read;
+  const auto knows = [&](int32_t event) -> int64_t {
+    return sv::rtcw_anims_knows(tally.anims, 1, event) ? 1 : 0;
+  };
+  tally.pain += knows(ge::classic::kRtcwEventPain);
+  tally.death += knows(ge::classic::kRtcwEventDeath);
+  tally.kick += knows(ge::classic::kRtcwEventKickGrenade);
+  tally.roll += knows(ge::classic::kRtcwEventRoll);
+  tally.dive += knows(ge::classic::kRtcwEventDive);
+  for (int32_t w = ge::classic::kRtcwWeaponMonsterAttack1;
+       w <= ge::classic::kRtcwWeaponMonsterAttack3; ++w) {
+    const Strike power = plays_power(tally.anims, cast.character, w);
+    tally.powers += power != Strike::kNone ? 1 : 0;
+    if (power == Strike::kMissing) {
+      ++tally.no_power;
+      l.note("figure " + tally.anims.worn[1]->name + " lacks a clip of its attack from afar");
+    }
+    const Strike strike = plays_strike(tally.anims, cast.character, w);
+    tally.strikes += strike != Strike::kNone ? 1 : 0;
+    if (strike != Strike::kMissing) continue;
+    ++tally.no_strike;
+    l.note("figure " + tally.anims.worn[1]->name + " drew no swing for its close attack");
+  }
+  if (block == nullptr) return;
+  for (const sv::RtcwScriptEvent& ev : block->events) {
+    for (const sv::RtcwScriptAction& a : ev.actions) {
+      if (static_cast<sv::RtcwCastAction>(a.op) != sv::RtcwCastAction::kPlayAnim || a.words.empty())
+        continue;
+      ++tally.clips;
+      ge::classic::RtcwPlayerState ps;
+      ps.client = 1;
+      int32_t ms = 0;
+      if (sv::rtcw_anims_clip(tally.anims, ps, a.words[0], ge::classic::kRtcwPartBoth, ms))
+        continue;
+      ++tally.no_clip;
+      l.note("maps/" + stem + ".ai:" + std::to_string(a.line) + ": playanim " + a.words[0] +
+             ": figure " + tally.anims.worn[1]->name + " has no such clip");
+    }
+  }
+}
+
 struct GotoTally {
   int64_t gotos = 0, no_marker = 0, routed = 0, no_map = 0, to_cast = 0, no_cast = 0;
   int64_t arms = 0, no_arms = 0;  // orders that name a weapon, and those no item answers
@@ -507,7 +637,7 @@ void try_gotos(const sv::RtcwSpLevel& level, const sv::RtcwSpEntity& e,
   }
 }
 
-void spawn_maps(lab::Lab& l, const Files& files) {
+void spawn_maps(lab::Lab& l, Files& files) {
   lab::LabTable table{
       "Each map's entities spawned for the campaign",
       {"map", "blocks", "spawned", "items", "scripted", "with a block", "left out", "gone",
@@ -522,6 +652,9 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   FearTally fears;
   DeathTally deaths;
   GrenadeTally grenades;
+  shooters_edge::labs::RtcwAlertTally alerts;
+  FigureTally figures;
+  figures.anims.files = {&files, &read_figure};
   ge::core::Rng dice = ge::core::make_rng(1);
   lab::LabTable goto_table{
       "Each map's gotos: markers tried once over its bot maps, characters looked up",
@@ -556,6 +689,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
     const sv::RtcwScriptFile ai_file(sv::RtcwScriptKind::kCast,
                                      ai != files.end() ? ai->first : std::string(),
                                      ai != files.end() ? ai->second : std::string());
+    shooters_edge::labs::rtcw_count_alerts(level, file, ai_file, alerts);
     int items = 0, scripted = 0, found = 0, commands = 0, refused = 0, casts = 0, with_ai = 0;
     int32_t secrets = 0;
     BotWorlds worlds;
@@ -574,6 +708,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
         if (has) try_gotos(level, e, block.block, cast, worlds, files, stem, l, gotos);
         try_first_seen(level, e, cast, worlds, files, stem, l, seen);
         grenades.add(cast);
+        try_figure(cast, has ? &block.block : nullptr, stem, l, figures);
         try_fears(cast, has ? &block.block : nullptr, fears);
         try_death(e, cast, has ? &block.block : nullptr, dice, deaths);
       }
@@ -651,6 +786,11 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   lab::LabTable kinds{"The characters the campaign's maps set up", {"character", "casts"}, {}};
   for (const auto& [name, count] : characters) kinds.rows.push_back({name, std::to_string(count)});
   l.table(kinds);
+  l.metric("wait-asleep", static_cast<double>(alerts.asleep), "count");
+  l.metric("wait-asleep-woken-by-a-script", static_cast<double>(alerts.named), "count");
+  l.metric("alert-orders", static_cast<double>(alerts.orders), "count");
+  l.metric("alert-orders-to-characters", static_cast<double>(alerts.to_casts), "count");
+  l.metric("alert-orders-to-nothing", static_cast<double>(alerts.nothing), "count");
   l.metric("fear-a-flamethrower", static_cast<double>(fears.flames), "count");
   l.metric("fear-a-lit-grenade", static_cast<double>(fears.grenades), "count");
   l.metric("avoiddanger-events", static_cast<double>(fears.hears), "count");
@@ -661,6 +801,25 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   l.metric("use-targets-at-death", static_cast<double>(deaths.targets), "count");
   l.metric("pain-events", static_cast<double>(deaths.pains), "count");
   l.metric("death-events", static_cast<double>(deaths.deaths), "count");
+  if (figures.read != 0) {
+    for (const std::string& f : figures.anims.faults) l.note(f);
+    l.metric("figures-read",
+             static_cast<double>(std::ranges::count_if(figures.anims.figures,
+                                                       [](const auto& f) { return f->reads; })),
+             "count");
+    l.metric("wear-a-figure", static_cast<double>(figures.read), "count");
+    l.metric("figure-shows-pain", static_cast<double>(figures.pain), "count");
+    l.metric("figure-dies", static_cast<double>(figures.death), "count");
+    l.metric("figure-kicks", static_cast<double>(figures.kick), "count");
+    l.metric("figure-rolls", static_cast<double>(figures.roll), "count");
+    l.metric("figure-dives", static_cast<double>(figures.dive), "count");
+    l.metric("close-attacks", static_cast<double>(figures.strikes), "count");
+    l.metric("close-attacks-without-clip", static_cast<double>(figures.no_strike), "count");
+    l.metric("far-attacks", static_cast<double>(figures.powers), "count");
+    l.metric("far-attacks-without-clip", static_cast<double>(figures.no_power), "count");
+    l.metric("clip-orders", static_cast<double>(figures.clips), "count");
+    l.metric("clip-orders-without-clip", static_cast<double>(figures.no_clip), "count");
+  }
   if (goto_table.rows.empty()) return;
   l.table(goto_table);
   l.metric("marker-gotos", static_cast<double>(all_gotos.gotos), "count");
@@ -689,7 +848,9 @@ void run(lab::Lab& l) {
   // The maps: every stem with a script file of either kind.
   std::map<std::string, std::pair<const std::string*, const std::string*>> maps;
   for (const auto& [path, text] : files) {
-    if (ends_with(path, ".ents") || ends_with(path, ".aas") || ends_with(path, ".rcd")) continue;
+    if (path.rfind("maps/", 0) != 0 || ends_with(path, ".ents") || ends_with(path, ".aas") ||
+        ends_with(path, ".rcd"))
+      continue;
     const bool ai = ends_with(path, ".ai");
     const std::string stem = path.substr(5, path.size() - 5 - (ai ? 3 : 7));
     (ai ? maps[stem].second : maps[stem].first) = &text;

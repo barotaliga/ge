@@ -80,6 +80,25 @@ TEST(the_command_applies_and_answers) {
   CHECK(con.output().back() == "r_quality takes a level from 0 to 2.");
 }
 
+TEST(set_on_a_preset_is_the_level_and_on_a_command_is_refused) {
+  Console con;
+  add_rows(con.cvars());
+  con.execute("seta r_quality 1");  // before the game has the command: a name nothing reads
+  add_preset_command(con, kTable, "The picture's quality, 0 to 2.");
+  con.execute("set r_quality 0");
+  CHECK_MSG(con.output().back() == "r_quality 0: 3 settings changed.", con.output().back());
+  CHECK(preset_level(con.cvars(), kTable) == 0);
+  con.execute("seta R_Quality 2");
+  CHECK(preset_level(con.cvars(), kTable) == 2);
+  int ran = 0;
+  con.add_command("fly", "Fly.", [&ran](Console&, const Args&) { ++ran; });
+  con.execute("set fly 1");
+  CHECK(ran == 0 && con.cvars().find("fly") == nullptr);
+  CHECK_MSG(con.output().back().find("fly is a command") != std::string::npos ||
+                con.output()[con.output().size() - 2].find("fly is a command") != std::string::npos,
+            con.output().back());
+}
+
 TEST(the_suggestions_show_the_level_the_cvars_make) {
   Console con;
   add_rows(con.cvars());

@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <vector>
 
 #include "gen3/angles.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
@@ -15,6 +17,9 @@
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
 namespace shooters_edge::server {
@@ -118,6 +123,11 @@ void die(RtcwGameRules& r, const RtcwBlow& blow) {
   ps.stats[gc::kRtcwStatDeadYaw] =
       int32_t(by_body && killer != blow.target ? g3::yaw_of(to) : ps.view_angles[1]);
   gc::rtcw_add_event(ps, kRtcwSpEventDeath, killer);
+  RtcwHurt own;
+  own.slot = blow.target;
+  own.attacker = killer;
+  own.inflictor = blow.inflictor;
+  rtcw_campaign_shows_death(r.game, own);
   RtcwEnt& told = rtcw_tell(r, e.r.origin, kRtcwSpEventObituary);
   told.s.event_parm = blow.cause;
   told.s.other_entity = blow.target;
@@ -136,6 +146,35 @@ int32_t left_with(int32_t health, C who, const RtcwBlow& blow) {
   return giant ? -1 : std::max(health, -999);
 }
 
+RtcwHurt told_of(const RtcwGameRules& r, const RtcwBlow& blow, int32_t take) {
+  const bool struck = sh::length(blow.way) > 0;
+  const int32_t part =
+      struck ? rtcw_part_struck(r.game.ents[size_t(blow.target)].r.origin,
+                                r.game.clients[size_t(blow.target)].view_angles[1], blow.at)
+             : 0;
+  return {.slot = blow.target,
+          .attacker = blow.attacker,
+          .take = take,
+          .at = blow.at,
+          .blast = blow.blast,
+          .inflictor = blow.inflictor,
+          .part = part};
+}
+
+// The body has no health left: the campaign says what becomes of a character, and what that one
+// names is used. True when the body comes apart.
+bool falls(RtcwGameRules& r, const RtcwBlow& blow, int32_t take) {
+  RtcwCampaign& c = r.campaign;
+  const size_t before = c.uses.size();
+  const RtcwFall fall = rtcw_campaign_died(r.game, c, told_of(r, blow, take));
+  // Taken out first: using one can end another character here.
+  const std::vector<RtcwUse> uses(c.uses.begin() + ptrdiff_t(before), c.uses.end());
+  c.uses.resize(before);
+  for (const RtcwUse& u : uses) rtcw_use_entity(r, u.entity, u.user);
+  if (cast_at(r, blow.target)) return fall == RtcwFall::kBursts;
+  return state_of(r, blow.target).stats[gc::kRtcwStatHealth] <= gc::kRtcwGibLine;
+}
+
 }  // namespace
 
 bool rtcw_is_body(const RtcwGameRules& r, int32_t entity) {
@@ -144,8 +183,28 @@ bool rtcw_is_body(const RtcwGameRules& r, int32_t entity) {
   return e.r.linked && e.s.type == gc::kRtcwTypePlayer;
 }
 
+int32_t rtcw_part_struck(sh::Vec3f origin, float yaw, sh::Vec3f at) {
+  // Ahead, to the right and up from the origin, which stands 24 above the soles.
+  constexpr sh::Vec3f kParts[] = {{0, 0, 38}, {0, 0, 24},  {0, 0, 10},  {0, 0, -2},
+                                  {0, 9, 26}, {0, -9, 26}, {2, 5, -12}, {2, -5, -12}};
+  const auto turned = sh::angle_vectors({0, yaw, 0});
+  size_t nearest = 0;
+  float best = 0;
+  for (size_t i = 0; i < std::size(kParts); ++i) {
+    const sh::Vec3f& p = kParts[i];
+    const sh::Vec3f place =
+        origin + turned.forward * p.x + turned.right * p.y + sh::Vec3f{0, 0, p.z};
+    const float far = sh::length(at - place);
+    if (i != 0 && far >= best) continue;
+    nearest = i;
+    best = far;
+  }
+  return int32_t(nearest) + 1;
+}
+
 int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   if (!rtcw_is_body(r, blow.target)) return 0;
+  if (!rtcw_campaign_may_harm(r.campaign, blow.target, blow.attacker)) return 0;
   const RtcwEnt& e = r.game.ents[size_t(blow.target)];
   gc::RtcwPlayerState& ps = state_of(r, blow.target);
   const bool cast = is_cast(r, blow.target), by_cast = is_cast(r, blow.attacker);
@@ -197,10 +256,14 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   if (take <= 0) return 0;
 
   int32_t& health = ps.stats[gc::kRtcwStatHealth];
+  const bool was_up = health > 0;
   health = left_with(health - take, who, blow);
-  if (health > 0) return take;
-  if (!dead) die(r, blow);
-  if (health <= gc::kRtcwGibLine) blow_apart(r, blow);
+  if (health > 0) {
+    rtcw_campaign_hurt(r.game, r.campaign, told_of(r, blow, take));
+    return take;
+  }
+  if (was_up) die(r, blow);
+  if (falls(r, blow, take)) blow_apart(r, blow);
   return take;
 }
 
@@ -208,7 +271,9 @@ void rtcw_kill(RtcwGameRules& r, int32_t slot, int32_t cause) {
   gc::RtcwPlayerState& ps = state_of(r, slot);
   if (ps.move_type == gc::kRtcwMoveDead) return;
   ps.stats[gc::kRtcwStatHealth] = 0;
-  die(r, {.target = slot, .attacker = slot, .cause = cause});
+  const RtcwBlow own{.target = slot, .attacker = slot, .cause = cause};
+  die(r, own);
+  falls(r, own, 0);
 }
 
 void rtcw_show_wounds(RtcwGameRules& r, int32_t slot) {

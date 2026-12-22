@@ -246,7 +246,7 @@ void kick_away(const RtcwThinker& t, const Lying& g) {
   if (!toss.foot_back) {
     toss.foot_back = true;
     rtcw_campaign_aim(t);
-    ++t.c.waiting;  // its animation
+    rtcw_anims_event(t.game.anims, t.ps(), gc::kRtcwEventKickGrenade, false, true);
     e.s.pos.delta[0] = e.s.pos.delta[1] = 0;
     e.s.pos.delta[2] = std::min(e.s.pos.delta[2], 0.0F);
     return;

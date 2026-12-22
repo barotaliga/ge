@@ -52,7 +52,7 @@ void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view) {
   const auto facing = [&](size_t si, Box* box) {
     if (si >= s.face_runs.size() || si >= d.face_draws.size() || s.face_runs[si][1] < 3)
       return false;
-    const auto [first, count] = s.face_runs[si];
+    const uint32_t first = s.face_runs[si][0], count = s.face_runs[si][1];
     const DrawVertex& v = s.vertices[s.indices[first]];
     if (v.kind != kGlass && v.kind != kGlassThin && v.kind != kWarpGlass &&
         v.kind != kWarpGlassThin)
@@ -482,6 +482,18 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   } else {
     d.caster_held.clear();
   }
+  // The map's lights that throw a figure's shadow over the lightmaps (bsp.wgsl's figures_hidden).
+  {
+    size_t n = 0;
+    for (size_t i = 0; i < dynamic_first && n < size_t(kCasterLights); ++i) {
+      const GpuLight& g = d.frame_lights[i];
+      if (g.more[0] < 0 || g.info[0] < 0) continue;
+      set4(d.staged.figure_lights[n * 2], g.pos[0], g.pos[1], g.pos[2], g.pos[3]);
+      set4(d.staged.figure_lights[n * 2 + 1], double(i), g.more[0], g.more[3], 0);
+      ++n;
+    }
+    d.staged.pool_info[3] = float(n);
+  }
   // The sun's map and the zenith's over the whole map.
   const double centre[3] = {(s.mins[0] + s.maxs[0]) / 2, (s.mins[1] + s.maxs[1]) / 2,
                             (s.mins[2] + s.maxs[2]) / 2};
@@ -637,7 +649,9 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
        relief ? o.specular : 0);
   set4(d.staged.info5, 1.0 / double(s.light_layers), s.light_layers,
        relief ? std::max(o.relief_strength, 1e-3) : 0, parallax);
-  if (lights) {
+  // Every lit frame's, and the modern look's with lights of the moment's: a room of glowing things
+  // has thirty of them, each reaching a few faces.
+  if (lights || (o.mode == Mode::v2 && d.frame_lights.size() > dynamic_first)) {
     GE_ZONE("bsp.grid");
     d.grid_refs = bin_light_grid(d.frame_lights, view.eye, d.grid_rows, d.staged.grid);
   } else {
@@ -649,12 +663,27 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     GE_ZONE("bsp.cull");
     // The modern water drawn by its own pass is see-through too: the set sees on into it.
     const bool own_water = o.mode == Mode::v2 && !o.warped_water;
-    prepare_bsp_cull(
-        device, d.cull, s, view.eye, d.culled_frames > 0 && occlusion_culled(o),
-        o.pvs && !see_through_any(o), d.areas, own_water,
-        {.facing_only = o.cull_facing_only, .no_frustum = o.no_frustum, .no_world = o.no_world});
+    // What can light a face beside the light it carries (FaceClass): the moment's lights standing
+    // over the lightmaps, and the sky in real time.
+    std::array<std::array<float, 4>, kMaxDynamic> moment;
+    size_t moments = 0;
+    for (size_t i = dynamic_first; i < d.frame_lights.size() && moments < moment.size(); ++i) {
+      const GpuLight& g = d.frame_lights[i];
+      moment[moments++] = {g.pos[0], g.pos[1], g.pos[2], g.pos[3]};
+    }
+    prepare_bsp_cull(device, d.cull, s, view.eye, d.culled_frames > 0 && occlusion_culled(o),
+                     o.pvs && !see_through_any(o), d.areas, own_water,
+                     {.facing_only = o.cull_facing_only,
+                      .no_frustum = o.no_frustum,
+                      .no_world = o.no_world,
+                      .moment = std::span(moment).first(world_classed(d) ? moments : 0),
+                      .sky = world_classed(d) && d.staged.bounce_info[3] > 0});
     ++d.culled_frames;
+    const double aspect = d.mask ? double(d.mask.GetWidth()) / d.mask.GetHeight() : 0;
+    d.sky_shown =
+        aspect <= 0 || sky_may_show(d.cull, s, r::camera_matrices(view, aspect).planes, view.eye);
   } else {
+    d.sky_shown = true;
     d.culled_frames = 0;
   }
   if (face_mips) {
