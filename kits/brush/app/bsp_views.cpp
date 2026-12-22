@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <span>
 
 namespace ge::brush::app {
 
@@ -34,9 +35,10 @@ void make_view(gpu::Device& device, BspView& v, const char* label, uint32_t w, u
   v.depth_view = v.depth.CreateView();
 }
 
-// The view's block off the frame's: its own camera, its size, no motion, no cull, the clip plane.
+// The view's block off the frame's: its own camera, its size, no motion, no cull, the clip plane;
+// `coarse`: read small or rippled, so shaded for less (bsp.wgsl's `coarse_view`).
 void stage(BspView& v, const r::FrameUniforms& main, const float vp[16], const float inv[16],
-           const float eye[3], const float plane[4]) {
+           const float eye[3], const float plane[4], bool coarse) {
   v.staged = main;
   std::memcpy(v.staged.view_proj, vp, sizeof v.staged.view_proj);
   std::memcpy(v.staged.prev_view_proj, vp, sizeof v.staged.prev_view_proj);
@@ -48,13 +50,17 @@ void stage(BspView& v, const r::FrameUniforms& main, const float vp[16], const f
   v.staged.size[3] = 1.0f / static_cast<float>(v.height);
   std::memset(v.staged.planes, 0, sizeof v.staged.planes);
   for (int k = 0; k < 4; ++k) v.staged.planes[5][k] = plane[k];
+  v.staged.planes[4][0] = coarse ? 1.0f : 0.0f;
   std::memset(v.staged.eye_delta, 0, sizeof v.staged.eye_delta);
   std::memset(v.staged.jitter, 0, sizeof v.staged.jitter);
 }
 
+// The map into the view `v`. Its depth first, then (the modern look) only the nearest face's
+// fragments shaded: the faces come in no order and drop fragments of their own, so a tiled GPU
+// cannot leave the hidden ones out itself. `keep`: its motion and mask are read after it.
 void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipelines,
                r::FrameRecorder& rec, wgpu::CommandEncoder& encoder, int part, int parts,
-               const char* label = "bsp.views") {
+               const char* label = "bsp.views", bool keep = false) {
   if (!world_look_made(d)) return;  // no pipeline of the staged look in this load (said once)
   wgpu::RenderPassColorAttachment colours[3]{};
   colours[0].view = v.colour_view;
@@ -65,6 +71,7 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
     c.storeOp = wgpu::StoreOp::Store;
     c.clearValue = {0, 0, 0, 0};
   }
+  if (!keep) colours[1].storeOp = colours[2].storeOp = wgpu::StoreOp::Discard;
   wgpu::RenderPassDepthStencilAttachment depth{};
   depth.view = v.depth_view;
   depth.depthLoadOp = wgpu::LoadOp::Clear;
@@ -75,7 +82,6 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render_part(encoder, desc, label, part, parts);
-  pass.SetPipeline(pipelines.render(d.p_draw[size_t(world_look(d))]));
   pass.SetBindGroup(0, v.frame.ground);  // the part bsp.draw is laid out for
   pass.SetBindGroup(1, d.trace.group);
   pass.SetBindGroup(2, d.group);
@@ -83,17 +89,29 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   pass.SetVertexBuffer(0, d.vertices);
   pass.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
   const bool v2 = d.options.mode == Mode::v2;
-  const Kind drawn[] = {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava};
-  for (Kind k : drawn) {
-    const bool own = (k == kWater && !d.options.warped_water) ||
-                     (k == kSlime && !d.options.warped_slime) ||
-                     (k == kLava && !d.options.warped_lava);
-    // A teleporter showing the other side is left out of a view: its picture is this one's.
-    if ((v2 && own) || d.range[k][1] == 0 ||
-        (k == kTele && v2 && d.options.teleport_view && d.tele_group))
-      continue;
-    pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
-    ++rec.current().draws;
+  static constexpr Kind kDrawn[] = {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava};
+  const auto draw_faces = [&](std::span<const Kind> drawn) {
+    for (Kind k : drawn) {
+      const bool own = (k == kWater && !d.options.warped_water) ||
+                       (k == kSlime && !d.options.warped_slime) ||
+                       (k == kLava && !d.options.warped_lava);
+      // A teleporter showing the other side is left out of a view: its picture is this one's.
+      if ((v2 && own) || d.range[k][1] == 0 ||
+          (k == kTele && v2 && d.options.teleport_view && d.tele_group))
+        continue;
+      pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
+      ++rec.current().draws;
+    }
+  };
+  if (world_look(d) == WorldLook::modern) {
+    pass.SetPipeline(pipelines.render(d.p_depth));
+    draw_faces(kDrawn);
+  }
+  pass.SetPipeline(pipelines.render(world_draw(d)));
+  draw_faces(kDrawn);
+  if (const uint32_t live = world_live(d); live != gpu::PipelineSet::kNone) {
+    pass.SetPipeline(pipelines.render(live));
+    draw_faces(std::span(kDrawn).first(1));
   }
   pass.End();
 }
@@ -173,7 +191,7 @@ void prepare_bsp_views(gpu::Device& device, BspViews& views, const r::FrameUnifo
     // bright line where the water meets the wall.
     const float cut = h + (below ? kMirrorSkirt : -kMirrorSkirt);
     const float plane[4] = {0, below ? -1.0f : 1.0f, 0, below ? cut : -cut};
-    stage(views.mirror, main, vp, inv, eye, plane);
+    stage(views.mirror, main, vp, inv, eye, plane, true);
     device.queue.WriteBuffer(views.mirror.uniforms, 0, &views.mirror.staged,
                              sizeof views.mirror.staged);
   }
@@ -190,7 +208,7 @@ void prepare_bsp_views(gpu::Device& device, BspViews& views, const r::FrameUnifo
     views.up_shift[0] = main.eye[0] - at[0];
     views.up_shift[1] = main.eye[2] - at[1];
     const float eye[3] = {at[0], top, at[1]};
-    stage(views.up, main, vp, inv, eye, plane);
+    stage(views.up, main, vp, inv, eye, plane, true);
     device.queue.WriteBuffer(views.up.uniforms, 0, &views.up.staged, sizeof views.up.staged);
   }
 }
@@ -240,7 +258,7 @@ void prepare_bsp_probe(gpu::Device& device, BspProbe& probe, const render::Frame
     BspView& v = probe.faces[f];
     float vp[16], inv[16];
     r::cube_face_matrices(f, r::kRoomProbeNear, vp, inv);
-    stage(v, main, vp, inv, main.eye, keep_all);
+    stage(v, main, vp, inv, main.eye, keep_all, true);
     device.queue.WriteBuffer(v.uniforms, 0, &v.staged, sizeof v.staged);
   }
 }
@@ -279,7 +297,7 @@ void prepare_bsp_portal(gpu::Device& device, BspPortal& portal, const r::FrameUn
                         const float plane[4]) {
   portal.view.on = view_proj != nullptr && portal.view.width > 0;
   if (!portal.view.on) return;
-  stage(portal.view, main, view_proj, inverse, eye, plane);
+  stage(portal.view, main, view_proj, inverse, eye, plane, false);
   device.queue.WriteBuffer(portal.view.uniforms, 0, &portal.view.staged, sizeof portal.view.staged);
 }
 
@@ -290,7 +308,7 @@ void encode_bsp_portal(const BspDraw& draw, const BspPortal& portal,
     rec.compute(encoder, "bsp.portal").End();
     return;
   }
-  draw_view(draw, portal.view, pipelines, rec, encoder, 0, 2, "bsp.portal");
+  draw_view(draw, portal.view, pipelines, rec, encoder, 0, 2, "bsp.portal", true);
   wgpu::RenderPassDepthStencilAttachment depth{};
   depth.view = portal.view.depth_view;
   depth.depthLoadOp = wgpu::LoadOp::Load;
