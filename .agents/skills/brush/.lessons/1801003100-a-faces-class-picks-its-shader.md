@@ -31,3 +31,8 @@ A new term in the modern look goes in the class that needs it, never in `fs_mode
   5 %, drawing 95 % fewer triangles in six passes 1 %. Count a step's passes before its triangles.
 - `se-timedemo` pictures differ between two runs of one build (the clock is the wall's): hold a
   change by `se-client` and `se-q3-world` stills.
+- A branch no pixel takes costs about 0.02 ms; the relief's march, when taken, 0.45. Cut what a
+  taken loop does a step (its place in the atlas worked out once, one filtered read) before its steps:
+  half the steps saved 0.1 ms and showed.
+- Before leaving a pass out "when nothing needs it", count the demos' frames that need it: a smooth
+  floor or wet blood is on screen in 89 to 100 % of them, so `mirror.keep` cannot be skipped.
