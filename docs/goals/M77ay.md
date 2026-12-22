@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Materials named with backslashes** found as they are written, under the second third-family generation's look-up rules
 Exit: a definition `a\b\c` is found by `a\b\C.tga` and not by `a/b/c`, in both of that game's rule sets
 Labs: none (`tests/brush_material_rtcw_test.cpp`)

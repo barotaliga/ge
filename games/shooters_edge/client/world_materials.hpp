@@ -50,6 +50,7 @@
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/material_draw.hpp"
+#include "brush/app/material_show.hpp"
 #include "brush/map.hpp"
 #include "brush/pictures.hpp"
 #include "gpu/device.hpp"
@@ -137,7 +138,7 @@ WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet
                                    const wgpu::BindGroupLayout& layout, const ge::render::Sky& sky,
                                    wgpu::TextureFormat format);
 // Its targets at the frame's size (after the BSP renderer's own are made, and at every resize):
-// the classic picture is `out_width` by `out_height` (the surface's), a portal's view the
+// the classic picture is `out_width` by `out_height` (its part of the surface), a portal's view the
 // frame's.
 void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush::app::BspDraw& bsp,
                     uint32_t width, uint32_t height, uint32_t out_width, uint32_t out_height);
@@ -229,16 +230,17 @@ void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
 std::span<const ge::brush::app::PlacedModel> materials_rest(const WorldMaterials& w);
 
 // THE CLASSIC PICTURE. A frame from `eye` (its portals empty: the map's own at rest are stood),
-// brightened by the display's `gamma`, then drawn and shown in `target`. With `fx` the game's
-// things of that frame stand in it (null: the map alone). `placed`: the eye's brush models are
-// the game's own of this frame, so none it does not list is drawn; false, with none listed, the
-// map's own stand at rest.
+// brightened by the display's `gamma`, then drawn and shown in `target` (in `box` of it). With `fx`
+// the game's things of that frame stand in it (null: the map alone). `placed`: the eye's brush
+// models are the game's own of this frame, so none it does not list is drawn; false, with none
+// listed, the map's own stand at rest.
 void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w,
                                const ge::brush::Map& map, ge::brush::app::MaterialView eye,
                                double gamma, const FxFrame* fx = nullptr, bool placed = false);
 void encode_materials_classic(ge::gpu::Device& device, WorldMaterials& w,
                               const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
-                              wgpu::CommandEncoder& encoder, const wgpu::TextureView& target);
+                              wgpu::CommandEncoder& encoder, const wgpu::TextureView& target,
+                              const ge::brush::app::ShowBox& box = {});
 
 // Labs and tests: the classic picture's own target (before the display's brightening), and what
 // the last frame drew.

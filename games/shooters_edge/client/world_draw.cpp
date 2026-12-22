@@ -274,7 +274,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   const double gamma = f.picture->gamma > 0 ? 1.0 / f.picture->gamma : 1.0;
   // A frame of the game's own stands the map's doors and lifts where it has them; before the
   // first one (the map just loaded, a picture of the map alone) they rest where the map has them.
-  ba::MaterialView eye = materials_view(view, f.out_w, f.out_h);
+  ba::MaterialView eye = materials_view(view, uint32_t(f.seen.w), uint32_t(f.seen.h));
   const bool placed = fx.q3 != nullptr || fx.scene != nullptr;
   if (placed) {
     place_brush_models(f.models, fx.models, materials_rest(*f.materials), f.placed_brushes);
@@ -286,11 +286,13 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
   say_overdraw(f, view.time_s);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
-  encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target);
+  const ba::ShowBox box{uint32_t(f.seen.x), uint32_t(f.seen.y), uint32_t(f.seen.w),
+                        uint32_t(f.seen.h)};
+  encode_materials_classic(d, *f.materials, f.pipelines, f.rec, e, target, box);
   if (gr::XrayDepth depth; fx.xray != nullptr && materials_classic_depth(*f.materials, depth)) {
     gr::FrameView seen = view;
     seen.shift_y = 0;  // the picture's own lens is not shifted over the bars
-    prepare_players_xray(d, f, seen, fx, {}, depth, {});
+    prepare_players_xray(d, f, seen, fx, {}, depth, {box.x, box.y, box.w, box.h});
     gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);
   }
   if (overlay.size() > 0) {
@@ -361,6 +363,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
               view.heading, view.time_s);
   if (g_ear != nullptr && g_under != nullptr)  // muffled under water (s_underwater)
     hear_under(f.ear, *g_ear, *g_under, fx.screen.medium != effects::Medium::air);
+  // The 3D view's part of the window changed size (viewsize, a game's page with the game going on
+  // in a part of the screen): the targets made again at it. Moved alone, only where it is shown.
+  const ViewRect seen = picture_rect(*f.picture, int(f.out_w), int(f.out_h));
+  if (seen.w != f.seen.w || seen.h != f.seen.h) make_targets(d, f);
+  f.seen = seen;
   // A 46 map in the classic look: the whole frame is its materials' picture.
   if (f.materials && materials_classic(*f.materials)) {
     if (f.warm_cubes < 0) draw_classic_picture(d, f, view, fx, overlay, target);
@@ -896,9 +903,16 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       d, f.post[p],
       gr::arrival_warp(fx.arrival_s, fx_switches(*f.picture).arrival, fx.arrival_tint));
   gr::set_post_ripple(d, f.post[p], {});
-  // Quake II's viewsize under 100: the whole view drawn smaller in the middle.
-  const ViewRect vr = view_rect(f.out_w, f.out_h, f.picture->view_size);
-  gr::set_post_view(d, f.post[p], {vr.x, vr.y, vr.w, vr.h}, f.out_w, f.out_h);
+  const ViewRect vr = f.seen;  // the view in its part of the window
+  if (vr.w == int(f.out_w) && vr.h == int(f.out_h)) {
+    gr::set_post_view(d, f.post[p], {0, 0, vr.w, vr.h}, vr.w, vr.h);  // all of it
+  } else {
+    // Post takes the rectangle as shares of the picture it reads, which is the view's own size
+    // here, and one as large as that is no rectangle to it: given a thousandth of a pixel less.
+    constexpr int kFine = 1000;
+    gr::set_post_view(d, f.post[p], {vr.x * kFine, vr.y * kFine, vr.w * kFine - 1, vr.h * kFine},
+                      vr.w * kFine, vr.h * kFine);
+  }
   prepare_players_xray(d, f, view, fx, drawn, {f.targets.depth_view, f.w, f.h, view.near_m, 0},
                        {uint32_t(vr.x), uint32_t(vr.y), uint32_t(vr.w), uint32_t(vr.h)});
   const bool weapon = f.has_held && held != nullptr && held->drawn;

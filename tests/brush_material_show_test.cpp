@@ -4,7 +4,7 @@
 // no validation error.
 //
 // ge:summary Tests for the classic picture's show pass: own bytes, display bits, gamma
-// ge:keywords test brush material-show display-bits gamma surface classic-picture
+// ge:keywords test brush material-show display-bits gamma surface classic-picture show-box
 // ge:skill brush testing
 #include <algorithm>
 #include <cstdint>
@@ -69,12 +69,12 @@ bool open(Rig& rig) {
   return true;
 }
 
-ge::gpu::Image shown(Rig& rig, int bits, double gamma) {
+ge::gpu::Image shown(Rig& rig, int bits, double gamma, const ba::ShowBox& box = {}) {
   ge::gpu::Device& d = *rig.device;
   ba::set_material_show(d, rig.show, bits, gamma);
   rig.rec.begin_frame(d);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
-  ba::encode_material_show(rig.show, rig.pipelines, rig.rec, e, rig.surface.view);
+  ba::encode_material_show(rig.show, rig.pipelines, rig.rec, e, rig.surface.view, box);
   rig.rec.end_frame(e);
   const wgpu::CommandBuffer c = e.Finish();
   d.queue.Submit(1, &c);
@@ -91,6 +91,26 @@ TEST(a_picture_shown_at_its_own_size_keeps_its_bytes) {
   const std::vector<uint8_t> in = ramp();
   CHECK(out.width == kWide && out.height == kHigh);
   CHECK(out.rgba == in);
+  CHECK(rig.device->errors == 0);
+}
+
+TEST(a_picture_shown_in_a_part_of_the_surface_leaves_the_rest_black) {
+  Rig rig;
+  if (!open(rig)) return;
+  rig.surface = ge::gpu::create_target(*rig.device, "show.test.surface", kWide * 2, kHigh * 2);
+  const ge::gpu::Image out = shown(rig, 0, 1.0, {3, 1, kWide, kHigh});
+  const std::vector<uint8_t> in = ramp();
+  bool same = out.rgba.size() == in.size() * 4;
+  for (uint32_t y = 0; same && y < kHigh * 2; ++y) {
+    for (uint32_t x = 0; x < kWide * 2; ++x) {
+      const bool inside = x >= 3 && x < 3 + kWide && y >= 1 && y < 1 + kHigh;
+      for (uint32_t c = 0; c < 3; ++c) {
+        const uint8_t want = inside ? in[(((y - 1) * kWide + x - 3) * 4) + c] : uint8_t(0);
+        same = same && out.rgba[((y * kWide * 2 + x) * 4) + c] == want;
+      }
+    }
+  }
+  CHECK(same);
   CHECK(rig.device->errors == 0);
 }
 

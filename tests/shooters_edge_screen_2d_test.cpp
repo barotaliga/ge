@@ -3,6 +3,7 @@
 // asks, and the values kept when another game is loaded.
 //
 // ge:summary Tests the shared scr_draw2d and scr_timegraph cvars, the graph and the HUD's 2D switch
+// ge:keywords view_rect view_box viewsize
 // ge:keywords scr_draw2d scr_timegraph r_timegraph scr_debuggraph draw_hud_2d
 // ge:skill ui
 #include "shooters_edge/client/screen_2d.hpp"
@@ -75,4 +76,21 @@ TEST(the_hud_is_drawn_as_scr_draw2d_asks) {
   CHECK(l[0].place.show);  // the player's own choice kept
   CHECK(cl::shows_scores({.draw2d = 2}) && cl::shows_scores({.draw2d = 1}));
   CHECK(!cl::shows_scores({.draw2d = 0}) && !cl::shows_scores({.draw2d = 3}));
+}
+
+TEST(the_view_goes_in_the_part_of_the_screen_a_page_asks_for_and_else_in_viewsizes) {
+  const cl::ViewRect all = cl::view_rect(800, 600, 100, {});
+  CHECK(all.x == 0 && all.y == 0 && all.w == 800 && all.h == 600);
+  const cl::ViewRect half = cl::view_rect(800, 600, 50, {});
+  CHECK(half.w == all.w / 2 && half.x == half.w / 2 && half.h == all.h / 2);
+  // A page's own part is taken over viewsize, as it stands.
+  const cl::ViewRect page{35, 61, 333, 222};
+  const cl::ViewRect asked = cl::view_rect(800, 600, 50, page);
+  CHECK(asked.x == page.x && asked.y == page.y && asked.w == page.w && asked.h == page.h);
+  // Held inside the screen: what hangs over an edge is cut off.
+  const cl::ViewRect cut = cl::view_rect(800, 600, 100, {-page.x, 600 - page.y, page.w, page.h});
+  CHECK(cut.x == 0 && cut.w == page.w - page.x && cut.y + cut.h == all.h && cut.h == page.y);
+  // Wholly outside it: none asked for.
+  const cl::ViewRect lost = cl::view_rect(800, 600, 100, {801, 0, page.w, page.h});
+  CHECK(lost.x == 0 && lost.w == all.w && lost.h == all.h);
 }

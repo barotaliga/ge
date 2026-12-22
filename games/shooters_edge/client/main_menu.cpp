@@ -221,6 +221,8 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     cl::screens_frame(game_cvars.screens,  // F1: the layout; ESCAPE puts it away first
                       ge::input::key_held(held, 58) ? (bench.active ? 2 : 1) : 0,
                       menu_host.screen_up, picture.view_size, !con_keys.held, &controls);
+    const cl::ViewRect box = cl::screens_view_box(game_cvars.screens, r.w, r.h);
+    picture.view_box = {box.x, box.y, box.w, box.h};
     // Nothing loaded in a game whose menu stays (`menu_stays`): closed, it opens again. A game's
     // start does not hold it back: the start's console is let go once the menu is up
     // (game_start.hpp), so waiting on it left the console's backdrop up for the whole hold.
