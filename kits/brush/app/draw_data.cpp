@@ -119,7 +119,7 @@ bool set_colormap(Scene& scene, std::span<const uint8_t> rows, std::span<const u
   const size_t count = light + 256 + (blended ? blend : 0);
   scene.colormap.width = 256;
   scene.colormap.height = uint32_t(count / 256);
-  std::vector<uint8_t> level(count * 4);
+  Texels level(count * 4, uint8_t{0});
   for (size_t i = 0; i < count; ++i) {
     const uint8_t idx = i < light         ? rows[i]
                         : i < light + 256 ? uint8_t(i & 255)
@@ -239,14 +239,14 @@ SkyColours sky_colours_of(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t
 
 void free_uploaded(Scene& scene) {
   for (Atlas* a : {&scene.surface, &scene.cover, &scene.palette_indices, &scene.sky_box})
-    for (std::vector<uint8_t>& level : a->levels) std::vector<uint8_t>().swap(level);
+    for (Texels& level : a->levels) Texels().swap(level);
 }
 
 SkyColours sky_box_colours(const Scene& scene) {
   SkyColours c;
   const uint32_t n = scene.sky_box_face;
   if (n == 0 || scene.sky_box.levels.empty()) return c;
-  const std::vector<uint8_t>& texels = scene.sky_box.levels[0];
+  const Texels& texels = scene.sky_box.levels[0];
   const uint32_t w = scene.sky_box.width;
   double sum[3] = {0, 0, 0}, count = 0, blacks = 0;
   for (uint32_t f = 0; f < 6; ++f) {

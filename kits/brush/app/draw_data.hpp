@@ -17,6 +17,7 @@
 #include <string_view>
 #include <vector>
 
+#include "brush/app/texels.hpp"
 #include "brush/light_sources.hpp"
 #include "brush/map.hpp"
 #include "brush/pictures.hpp"
@@ -264,7 +265,7 @@ inline constexpr double kPoolPace = 0.7;
 
 struct Atlas {
   uint32_t width = 0, height = 0, mips = 1;
-  std::vector<std::vector<uint8_t>> levels;  // RGBA8 a level; alpha 255 a fullbright texel
+  std::vector<Texels> levels;  // RGBA8 a level; alpha 255 a fullbright texel
 };
 
 // The classic sky texture's colours, the means of its texels in linear light (0..1): its cloud

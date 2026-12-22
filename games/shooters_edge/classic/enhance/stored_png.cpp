@@ -32,14 +32,17 @@ uint32_t get32(const uint8_t* p) {
 
 bool StoredPng::open(const std::filesystem::path& path) {
   width = height = 0;
-  at_ = end_ = block_ = 0;
+  block_ = 0;
   last_ = false;
   std::error_code ec;
   const uintmax_t size = std::filesystem::file_size(path, ec);
   if (ec || size < kHead + kTail) return false;
-  file_ = std::ifstream(path, std::ios::binary);
-  if (!file_) return false;
+  // The stream's own buffer, set before the file is opened, holds the read-ahead: some libraries
+  // else fill a read of any size a few kilobytes at a time.
+  file_.close();
   held_.resize(kReadAhead);
+  file_.pubsetbuf(held_.data(), std::streamsize(held_.size()));
+  if (file_.open(path, std::ios::in | std::ios::binary) == nullptr) return false;
   std::array<uint8_t, kHead> head;
   if (!take(head.data(), head.size())) return false;
   static constexpr uint8_t kStart[16] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n',
@@ -66,20 +69,13 @@ bool StoredPng::row(uint8_t* rgba) {
 }
 
 bool StoredPng::take(uint8_t* to, size_t n) {
-  while (n > 0) {
-    if (at_ == end_) {
-      file_.read(reinterpret_cast<char*>(held_.data()), std::streamsize(held_.size()));
-      at_ = 0;
-      end_ = size_t(file_.gcount());
-      if (end_ == 0) return false;
-    }
-    const size_t some = std::min(n, end_ - at_);
-    std::memcpy(to, &held_[at_], some);
-    at_ += some;
-    to += some;
-    n -= some;
+  if (n == 1) {  // a row's filter, from the read-ahead without a call
+    const int byte = file_.sbumpc();
+    if (byte < 0) return false;
+    *to = uint8_t(byte);
+    return true;
   }
-  return true;
+  return file_.sgetn(reinterpret_cast<char*>(to), std::streamsize(n)) == std::streamsize(n);
 }
 
 bool StoredPng::data(uint8_t* to, size_t n) {

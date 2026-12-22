@@ -227,7 +227,7 @@ ov::Mesh overview_box(const Scene& scene) {
   out.idx = scene.indices;
   out.tw = int(scene.textures.width);
   out.th = int(scene.textures.height);
-  out.tex = scene.textures.levels[0];
+  out.tex.assign(scene.textures.levels[0].begin(), scene.textures.levels[0].end());
   return out;
 }
 
