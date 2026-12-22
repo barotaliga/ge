@@ -1,6 +1,6 @@
-// LAVA AND SLIME (render/liquid.hpp; docs/liquids.md § Drawn): a body's flat surface drawn over
-// the opaque scene by its look, a grid of quads over its box at its level (the slime's ripples
-// lifting its vertices).
+// LAVA (render/liquid.hpp; docs/liquids.md § Drawn): a body's flat surface drawn over
+// the opaque scene by its look, a grid of quads over its box at its level. A
+// slime's surface is slime.wgsl.
 //
 // LAVA: the surface's temperature is worked out per pixel and its light read from the glow
 // table (a black body's radiance by temperature, cd/m^2, water/glow.hpp). The crust is a Voronoi
@@ -13,19 +13,13 @@
 // the sun and the sky, and the glow is added. Detail under a pixel is filtered: a crack narrower
 // than the pixel's footprint is widened to it with its heat spread over the width.
 //
-// SLIME: a turbid volume; its own colour the Kubelka-Munk reflectance of a thick layer from K
-// and S, the scene behind seen through exp(-(K + S) d), a scum over it, ripples, bubbles that
-// swell and burst into rings, an oily film's interference colours on its reflection, its gloss
-// and its own glow.
-//
-// BOTH: the scene mirrored in the surface (`scene_mirror`: the reflected ray marched through the
+// The scene mirrored in the surface (`scene_mirror`: the reflected ray marched through the
 // scene's depth copy and the colour copy read where it meets it, the sky's light where it meets
 // nothing). LAVA: the heat shimmer (`bend`: the hot air's rising cells bending a ray, summed
 // through a layer kShimmerHeight deep; the surface looked up where its bent ray lands, and what
 // is seen across the lake drawn again through the bent rays by `fs_air`, a box over the body,
-// which lays any gas over it too), and the crust broken where something fell in (`broken_at`). FROM BELOW (`fs_under`, one
-// triangle over the screen for the body the eye is under): the slime's fog, its surface from below (no
-// window: only water has one) and its scum's shadow; the lava's melt all round.
+// which lays any gas over it too), and the crust broken where something fell in (`broken_at`). FROM
+// BELOW: liquid_under.wgsl.
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/liquid_body.wgsl"
 #include "render/wgsl/liquid_light.wgsl"

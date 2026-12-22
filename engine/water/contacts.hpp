@@ -10,6 +10,9 @@
 // - AN ID is the game's own, the same thing the same number frame to frame. A thing with none
 //   (0) is an event of one frame: a shot that hit the surface, a thing hurled out of it. It is
 //   `entered` every time it is noted and never `left`.
+// - ONE ALREADY LYING THERE when it is first noted (a body in a pool the player walks up to, a
+//   demo's seek) is noted with `soaked` over 0: it is not `entered`, so nothing splashes or
+//   bites anew, and its soak runs on from there.
 // - A FRAME is a time: the first note at a new `t` starts one. A clock that jumps back or by more
 //   than kContactGap forgets everything, so a level begun again starts clean.
 // - ITS MATTER says how it takes a bite (`acid_bite`): flesh fizzes, bleeds and is eaten, metal
@@ -43,7 +46,7 @@ struct Contact {
   double t = 0;  // s: this frame's
   // Filled in by note_contact.
   bool entered = false;  // the first frame it is in
-  double soaked = 0;     // s it has been in without a break
+  double soaked = 0;  // s it has been in without a break (handed in: a thing already lying there)
 };
 
 struct Contacts {

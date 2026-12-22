@@ -46,6 +46,19 @@ TEST(another_body_or_a_jumped_clock_is_going_in_again) {
   CHECK(c.left.empty());
 }
 
+TEST(a_thing_already_lying_there_does_not_go_in_again) {
+  Contacts c;
+  const Contact& first = note_contact(c, {.id = 7, .body = 0, .soaked = 20}, 5);
+  CHECK(!first.entered && first.soaked == 20);
+  const Contact& next = note_contact(c, {.id = 7, .body = 0}, 5.5);
+  CHECK(!next.entered && next.soaked == 20.5);
+  // Known, but in another liquid: that is going in, whatever it says it soaked.
+  const Contact& moved = note_contact(c, {.id = 7, .body = 1, .soaked = 20}, 6);
+  CHECK(moved.entered && moved.soaked == 0);
+  // An event has no past.
+  CHECK(note_contact(c, {.soaked = 3}, 6).entered);
+}
+
 TEST(an_event_is_new_each_time_and_never_leaves) {
   Contacts c;
   CHECK(note_contact(c, {.push = 1}, 1).entered);
