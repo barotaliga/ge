@@ -33,13 +33,6 @@ LabPlanes less(const LabPlanes& source, const LabPlanes& drawing, int scale) {
   return out;
 }
 
-// The reader draws at its own scale: a smaller output is that averaged, a larger one that grown.
-Plane at_scale(const Plane& p, int scale) {
-  return scale < kReaderScale   ? shrunk(p, kReaderScale / scale)
-         : scale > kReaderScale ? grown(p, scale / kReaderScale)
-                                : p;
-}
-
 // What the reader left soft, pulled apart: each point away from the mean around it, and no further
 // than the source's own texels go, so nothing rings.
 void crisp(LabPlanes& p, const LabPlanes& source, const Plane& line, int scale) {
@@ -70,7 +63,9 @@ void crisp(LabPlanes& p, const LabPlanes& source, const Plane& line, int scale) 
 }  // namespace
 
 Grown grow(const LabPlanes& given, const GrowOptions& o) {
-  const Reading r = Reader::standard().read(given, o.kind);
+  // Everything is worked at the size asked for, or at the reader's own when more is asked.
+  const int work = std::min(o.scale, kReaderScale), more = o.scale / work;
+  const Reading r = Reader::standard().read(given, o.kind, work);
   const Makeup m = makeup_of(given, r, o.kind);
   Ground ground;
   ground.drawing = r.colour;
@@ -78,31 +73,31 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   // Held to the source as a whole, not texel by texel: a texel's own miss is dither or grain, and
   // following it would bend the lines the reader has straightened.
   {
-    const LabPlanes miss = less(given, ground.drawing, kReaderScale);
+    const LabPlanes miss = less(given, ground.drawing, work);
     const Plane* from[] = {&miss.l, &miss.a, &miss.b};
     for (int c = 0; c < 3; ++c) {
-      const Plane back = grown(blurred(*from[c], kHold), kReaderScale);
+      const Plane back = grown(blurred(*from[c], kHold), work);
       for (size_t i = 0; i < back.v.size(); ++i) drawn[c]->v[i] += back.v[i];
     }
   }
-  const Plane line = lines_of(ground.drawing, kReaderScale);
+  const Plane line = lines_of(ground.drawing, work);
   // A grain is not drawn but grown: what the reader made of it is let go, for the flakes to take.
   for (Plane* p : drawn) {
-    const Plane soft = blurred(*p, kLoose * static_cast<float>(kReaderScale));
+    const Plane soft = blurred(*p, kLoose * static_cast<float>(work));
     for (size_t i = 0; i < p->v.size(); ++i) p->v[i] = mix(soft.v[i], p->v[i], line.v[i]);
   }
-  ground.grain = less(undithered(given), ground.drawing, kReaderScale);
+  ground.grain = less(undithered(given), ground.drawing, work);
   ground.noise = grain_size(ground.grain);
   for (float& v : ground.noise.v) v *= kFine;
   // The reader draws an edge as soft as it is unsure of its place: smoothed along its line and
   // pulled together across it. The bumps stay as they were read, which is nearer the truth.
-  redraw_lines(ground.drawing, kReaderScale);
-  crisp(ground.drawing, given, line, kReaderScale);
-  Plane light = at_scale(r.light, o.scale);
-  for (Plane* p : drawn) *p = at_scale(*p, o.scale);
+  redraw_lines(ground.drawing, work);
+  crisp(ground.drawing, given, line, work);
+  Plane light = grown(r.light, more);
+  for (Plane* p : drawn) *p = grown(*p, more);
   const Marks marks = grow_marks(ground, m, o.scale, o.seed);
-  const Plane shape = at_scale(r.height, o.scale);
-  Plane rough = at_scale(r.rough, o.scale), metal = at_scale(r.metal, o.scale);
+  const Plane shape = grown(r.height, more);
+  Plane rough = grown(r.rough, more), metal = grown(r.metal, more);
   {
     const Plane rougher = grown(m.rougher, o.scale), metaller = grown(m.metaller, o.scale);
     for (size_t i = 0; i < rough.v.size(); ++i)

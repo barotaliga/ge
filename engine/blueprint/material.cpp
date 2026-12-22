@@ -224,7 +224,7 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
       most = mean, m.kind = static_cast<Kind>(k);
   }
   if (hint != Kind::unknown) m.kind = hint;
-  const Plane metal = shrunk(r.metal, kReaderScale), rough = shrunk(r.rough, kReaderScale);
+  const Plane metal = shrunk(r.metal, r.scale), rough = shrunk(r.rough, r.scale);
   const Plane rust = rust_of(source);
   constexpr size_t kFields = sizeof(Habit) / sizeof(float);
   using Fields = std::array<float, kFields>;

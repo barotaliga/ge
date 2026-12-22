@@ -29,7 +29,8 @@ inline constexpr int kReaderScale = 8;
 inline constexpr size_t kKinds = static_cast<size_t>(Kind::count);
 
 struct Reading {
-  LabPlanes colour;    // as painted, lamp and all; kReaderScale times the source's sides
+  int scale = kReaderScale;  // how many times the source's sides every plane but `kind` is
+  LabPlanes colour;          // as painted, lamp and all
   Plane light;         // the lamp in it: divide the colour by this and it lies flat. 1 on a face
   Plane height;        // texels of the source
   Plane rough, metal;  // 0..1
@@ -44,7 +45,8 @@ class Reader {
   static std::unique_ptr<Reader> from(std::span<const unsigned char> bytes, std::string* error);
 
   // `hint`: what the texture's name says it is, Kind::unknown when nothing.
-  Reading read(const LabPlanes& source, Kind hint) const;
+  // `scale`: 1, 2, 4 or 8. It draws at 8 whatever is asked, and gives the mean of that.
+  Reading read(const LabPlanes& source, Kind hint, int scale = kReaderScale) const;
 
   struct Layer {
     int in = 0, out = 0, k = 0;

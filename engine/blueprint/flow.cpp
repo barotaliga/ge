@@ -103,7 +103,9 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
     const Plane line = lines_of(p, scale);
     LabPlanes out = p;
     Plane* to[] = {&out.l, &out.a, &out.b};
-    const int steps = std::max(1, static_cast<int>(how.along * k));
+    // A quarter of a texel a step: finer finds nothing new.
+    const float stride = std::max(1.0f, 0.25f * k);
+    const int steps = std::max(1, static_cast<int>(how.along * k / stride));
     each_row(h, [&](int y) {
       for (int x = 0; x < w; ++x) {
         const size_t i = p.l.index(x, y);
@@ -115,8 +117,8 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
           float px = static_cast<float>(x), py = static_cast<float>(y);
           float tx = f.x.v[i] * static_cast<float>(side), ty = f.y.v[i] * static_cast<float>(side);
           for (int s = 1; s <= steps; ++s) {
-            px += tx;
-            py += ty;
+            px += stride * tx;
+            py += stride * ty;
             const Spot at = spot(px, py, w, h);
             const float g = 1.0f - static_cast<float>(s) / static_cast<float>(steps + 1);
             for (int c = 0; c < 3; ++c) sum[c] += g * read(*planes[c], at);
