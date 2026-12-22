@@ -405,7 +405,7 @@ Flags: S serverinfo, Y systeminfo, L latched, A archived, R read-only, C cheat, 
 | cvar.g_podiumDrop | g_podiumDrop "70" | podium placement (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
 | cvar.g_allowVote | g_allowVote "1" | voting allowed (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
 | cvar.g_listEntity | g_listEntity "0" | set to 1 to print every entity once | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
-| cvar.g_enableBreath | g_enableBreath "1" (S) | breath puffs in the cold | game | missing | rank 2: a setting of the client |
+| cvar.g_enableBreath | g_enableBreath "1" (S) | breath puffs in the cold | game | partial | the client reads it (rtcw_demo_play) and takes 1 where it is not told; no setting changes it in the campaign |
 | cvar.g_testPain | g_testPain "0" (C) | test pain animations | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | cvar.g_missionStats | g_missionStats "0" (R) | the mission stats string shown at level end | game | done | rtcw/server/rtcw_opening.cpp holds the player; the figures are the numbered text of end.stats |
 | cvar.developer | developer "0" (T) | developer prints | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |

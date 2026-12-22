@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "check.hpp"
@@ -26,6 +28,7 @@ struct Night {
   std::vector<cl::RtcwGate> gates;
   float wall = 1e6f;
   int32_t now = 1000, touches = 0;
+  size_t cries = 0, gasps = 0, darks = 0, hums = 0;
 
   void to(int32_t until) {
     for (; now < until; now += 20) {
@@ -39,6 +42,10 @@ struct Night {
           },
           trails);
       touches += static_cast<int32_t>(spirits.touches.size());
+      for (const cl::RtcwEffectSound& s : spirits.heard)
+        ++(std::string_view(s.name) == "helgaSpiritGasp" ? gasps : cries);
+      for (const cl::RtcwSpirits::Touch& t : spirits.touches) darks += t.darkens ? 1 : 0;
+      hums = std::max(hums, spirits.hums.size());
     }
   }
 };
@@ -102,6 +109,23 @@ TEST(rtcw_spirits_one_is_loosed_and_reaches_its_prey) {
   n.touches = 0;
   n.to(11000);
   CHECK(n.touches == 0);
+}
+
+TEST(rtcw_spirits_are_heard_and_only_ghosts_make_it_dark) {
+  Night skulls, ghosts;
+  skulls.haunts = {zombie(true)};
+  ghosts.haunts = {zombie(true)};
+  ghosts.haunts[0].kind = cl::RtcwSpiritKind::kGhost;
+  for (Night* n : {&skulls, &ghosts}) n->to(12000);
+  // Every 300 to 1400 ms.
+  CHECK_MSG(skulls.cries >= 7 && skulls.cries <= 36, std::to_string(skulls.cries));
+  CHECK(skulls.touches > 0 && skulls.gasps == 0 && skulls.darks == 0 && skulls.hums > 0);
+  CHECK(ghosts.touches > 0 && ghosts.darks == static_cast<size_t>(ghosts.touches));
+  CHECK(ghosts.gasps == ghosts.darks && ghosts.cries > 0);
+  const size_t before = ghosts.cries;
+  ghosts.haunts[0].calls = false;
+  ghosts.to(20000);
+  CHECK(ghosts.cries == before && ghosts.spirits.hums.empty());
 }
 
 TEST(rtcw_spirits_die_at_a_wall_but_a_gates_do_not) {

@@ -66,6 +66,7 @@ record), never included.
 | `gen3/menu_stage.hpp`, `menu_stage.cpp`, `menu_script.cpp`, `menu_input.cpp`, `menu_list.cpp` | A game's menus running: open, close, focus, pointer, keys, scripts, fades and moves, lists, typing, key binding; the game's own words, sounds and settings asked of it (`MenuStage`, `MenuHost`, `MenuRules`, `MenuArgs`; `gen3-menu --keys` walks through them) |
 | `gen3/picture_book.hpp/.cpp` | A screen's pictures by name, each found once: a script's material (its layers, what it does with the caller's colour, added light) or a picture file, opened as the game hands in (`PictureBook`, `named_picture`, `draw_named_picture`; a classic game's opener is `classic/picture_opener.hpp`, enhanced copies included) |
 | `gen3/screen_field.hpp` | The 640 x 480 field on a screen of any shape: stretched, or in shape with each thing held to a side, a tall screen's HUD split or its page kept together, a square thing about its centre (`ScreenField`, `FieldFit`, `FieldSide`) |
+| `gen3/lag_graph.hpp/.cpp` | The graph of a joined game's frames and snapshots and its "Connection Interrupted" (`LagFeed` fed a frame at a time from the join's `NetHistory`, `lag_graph` as marks, `kLagUnanswered`); the game hands in the corner and its pictures' names (`LagLook`) |
 | `gen3/menu_show.hpp/.cpp` | A menu's or HUD's pieces drawn through the two above, the game's own handed to it in their turn (`draw_menu_pieces`, `draw_menu_text`) |
 | `gen3/figure.hpp/.cpp` | A figure in motion: clips with their own blend-in (`FigureClip`), part clocks (`run_part`: frames timed from the clip's start plus its blend, held or going round its last frames), the swing that follows an angle once left behind, the tag chain (`place_figure`, a figure scaled by one number with its feet kept down); a game hands in its clips, turning rules and tag names |
 | `gen3/path.hpp` | A thing on a path: a place and a rate at a time for each kind (`path_at`, `path_rate_at`: still, interpolated, paused, linear, linear for a duration, sine, gravity, low gravity, floating, accelerate, decelerate); a game numbers its kinds (`PathKinds`) and sets its falls (`PathRules`) |
@@ -74,7 +75,7 @@ record), never included.
 | `gen3/demo_file.hpp/.cpp`, `demo_file_impl.hpp` | The client recording (`.dm_68`): blocks of server messages, the opening check, the reader into a game's server stream, the facts and their digest, the fixture writer (`DemoReader<Records>`, `demo_next`, `demo_facts`); a game instantiates the reader in one file |
 | `gen3/tv.hpp/.cpp`, `tv_impl.hpp` | A match's multi-view broadcast over a game's `G` (records, most players): keyframes, frames, the one-byte frame, who an entity is for, a player's view (`TvState<G>`, `tv_write_frame`, `tv_read`, `tv_view`); a game instantiates it in one file |
 | `gen3/tv_wire.hpp/.cpp` | A TV node's match on the engine's TV wire: keyframe and frame blocks of the replay file version 2, the header naming the game and its level (`TvWire`, `tv_wire_keyframe`) |
-| `gen3/botmap.hpp/.cpp`, `botmap_space`, `botmap_areas`, `botmap_ways`, `botmap_movers`, `botmap_clusters` | The bot map built from any map file over a body record: the grown space, the areas, the ways (movers and blast jumps through the game's `BlastGear`: which items are worth one, the blast's reach), the clusters; the one a match plays on (shipped, kept by checksum, or built) |
+| `gen3/botmap.hpp/.cpp`, `botmap_space`, `botmap_areas`, `botmap_ways`, `botmap_movers`, `botmap_clusters` | The bot map built from any map file over a body record: the grown space, the areas, the ways (movers and blast jumps through the game's `BlastGear`: which items are worth one, the blast's reach), the clusters; the one a match plays on (shipped, kept by checksum, or built); a build on a thread of its own is stopped and followed by a `BotMapWatch` |
 | `gen3/contents.hpp` | This generation's brush contents bits (solid, liquids, clips, pads, bodies); a game names them as its own |
 | `gen3/client_message.hpp/.cpp` | A client's message: the head, reliable commands, the moves' key; moves through the game's keyed command codec (`write_client_moves`, `read_client_moves`, `move_key`) |
 | `gen3/delta.hpp/.cpp` | The delta codec: a record as the fields that changed, by a table the game hands in; lists of 16 (or 32-bit entries), keyed values, times, the change-vector form with a game's table of common vectors, and the entity and player frames round them (number, remove bit, body; fields, then the lists behind one bit) (`Field`, `write_fields`, `read_fields`, `write_vector_fields`, `ChangeVectors`, `EntityFrame`, `PlayerFrame`, `ListGroup`, `same_bits`) |
@@ -83,7 +84,8 @@ record), never included.
 ## A game on the kit
 
 A game links `ge_gen3` (and `ge_gen3_app` for its drawn half) and hands the kit its own numbers
-and records; the kit never includes the game. What a game hands in:
+and records; the kit never includes the game. The pattern (which half a piece is in, the forms a
+hand-in takes, the order, how to ask for a part) is `port-game` § 7. What a game hands in here:
 
 | Part | What the game hands in |
 | --- | --- |
@@ -93,6 +95,11 @@ and records; the kit never includes the game. What a game hands in:
 | The entity space | Its entity's link record and wire state (number, model, solid), its trace with `surface_flags`, its marks; the map half through the `Collide` seam |
 | The bot library and the bot map | Its body record (`BotSettings::body`), its move numbers (`AasPhysics`), its world each frame, its `BlastGear`; the contents bits named as its own |
 | Module hosting | Its own table of call numbers per module (rules, client game, menus); `ModuleCore` and `ScreenModule` answer the calls they share |
+| What a client is sent | Its flag bits and switches (`PickRules`, 0 for a bit it lacks) over a reader of its entities (`gen3/pick.hpp`) |
+| A body's move | Its rates, caps and boxes, and the order of its step; the pieces are `gen3/body_move.hpp`'s, each keeping its operand order (a reordered product moves a golden) |
+| A map's entities and scripts | Its field, class and drop-key tables and which key match it uses (`KeyCase`, `SpawnDrops`); its events, their match rule and its actions (`ScriptWords`) |
+| Figures | Which files make a character and what hangs on which tag; a `gen3::LodFind` (bytes by name) through which the kit and `kits/morph` read them |
+| Menus and HUD files | Its script words, settings and lists (`MenuHost`, `MenuWords`), its picture opener |
 | The browser's answers | Its heartbeat word; the master port stays the game's |
 | The served match | A type deriving from `Serve<D, G, Text>` that answers the rules' calls (`rules_start`, `rules_connect`, `rules_move`, the asks read and emptied, the world's entities and players, its info and system pairs, a slot's score and name), its transport (`serve_end`, `serve_admit`, `pump_in`, `pump_out`), its settings (`config.frame_ms`, seed, host name) and its `kPick`; seated players (bots, a campaign's characters) come back through `rejoin` and send commands as clients do |
 | A mover's push | A game value whose members keep its places (`body_at`, `body_push`, `body_put`), the view's turn, the ground, what may be pushed, the stop flag and the crush, and for a team the chain, each part's move, the frame lost and the blocked call (`gen3/push.hpp`; Quake III Arena's `Q3Pushes`) |
@@ -110,8 +117,14 @@ files are the pattern: `q3/net/q3_server_message.cpp`, `q3_space.cpp`, `q3_brush
 A game whose releases differ on the wire (Return to Castle Wolfenstein's single player and
 multiplayer) keeps one set of records and one `Records` template over the release
 (`RtcwRecords<RtcwRelease::kSingle>`, `rtcw/server/rtcw_server_message.hpp`), each release
-instantiated in the same one file. Its tables are proved on the original's own recordings: every
-message read is written again byte for byte (`rewrite_server_message`; lesson of 2026-12-19).
+instantiated in the same one file. For the served match the
+instantiation stands at the END of the file, after the calls' definitions, and the rules are free
+functions over the game's own state, each call one line onto them; test it with a pipe transport at
+loopback, since a single player server answers only this machine. Its tables are proved on the original's own recordings: every
+message read is written again byte for byte (`rewrite_server_message`). The original records only
+with `g_synchronousClients 1`; hold the messages that read with `news.unchanged_sends == 0`, and only
+the bits our writer wrote (`w.bit`), since the last byte's unused bits are junk. Recordings stay out
+of the tree.
 A forward declaration of an aliased name (`struct Q3ServerStream;`) breaks: declare the kit
 template and the records struct, then the alias. A function that a seam points at by address
 from another file stays a plain function in the instantiating file and forwards to the template.
@@ -167,6 +180,11 @@ recordings) gets the difference in the kit, said in the format's own terms, neve
    moves down first, to the lowest GPL kit every user already links (MD4 went to `kits/brush`),
    with its own test and the kit's `PLUGINS` line updated. A forward declaration of a kit type
    inside another namespace declares nothing: open `namespace ge::gen3 { ... }` above it.
-7. Rerun `cmake --preset debug` after adding kit files, and `node tools/similarity.mjs tree`
+7. What differs between two games becomes data: a table, a record, a switch. Ask first which match a
+   helper uses (first or last, case or not) and in what order a walk tests. A frame over raw words
+   lets `to` be `from`. A test never asserts a width in bits: whole bytes are prefix codes.
+8. A part no game of ours uses yet, built from the clean room's answers, gets a fixture lab whose
+   table shows each step with its time (`gen3-script`), before the game moves onto it.
+9. Rerun `cmake --preset debug` after adding kit files, and `node tools/similarity.mjs tree`
    after writing a kit test: a GPL test that checks the same cases as an MPL one fails CI's
    `gpl-tree`.

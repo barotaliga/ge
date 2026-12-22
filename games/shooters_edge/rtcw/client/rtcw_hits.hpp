@@ -36,6 +36,7 @@
 #include "core/prng.hpp"
 #include "gen3/figure.hpp"
 #include "gen3/path.hpp"
+#include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
@@ -118,6 +119,12 @@ inline constexpr std::array<std::string_view, 9> kRtcwPieceJoints = {
     "tag_footright", "tag_footleft", "tag_legright", "tag_legleft", "tag_torso",
     "tag_chest",     "tag_armright", "tag_armleft",  "tag_head"};
 inline constexpr int32_t kRtcwHatPiece = -1;
+// The player's own head, which falling stones hit; no `entity`: there is none to hit.
+struct RtcwHead {
+  int32_t entity = -1;
+  float least[3] = {}, most[3] = {};
+};
+
 struct RtcwHitWorld {
   std::function<RtcwHitTrace(const float (&from)[3], const float (&to)[3], bool water)> trace;
   std::function<bool(const float (&at)[3])> wet;
@@ -126,6 +133,7 @@ struct RtcwHitWorld {
   // The body of `entity`, or as it stood just before it came apart; false: it is not seen.
   std::function<bool(int32_t entity, RtcwHitBody* out)> body;
   float eye[3] = {};
+  RtcwHead head;
 };
 
 // `kShock` glows where lightning meets a wall. `kBlood` and the four after it are pictures of a
@@ -156,7 +164,7 @@ struct RtcwMarkAsked {
 
 struct RtcwStreak {
   float from[3] = {}, way[3] = {};
-  float speed = 0, length = 0;
+  float speed = 0, length = 0, half_wide = 0.8f;
   int32_t since_ms = 0, for_ms = 0;
 };
 
@@ -183,6 +191,9 @@ struct RtcwLeaking {
   int32_t next_ms = 0, until_ms = 0;
 };
 
+// What a piece is heard to be as it first lands.
+enum class RtcwLanding : uint8_t { kSilent, kFlesh, kRock, kBone };
+
 struct RtcwHits {
   // A chip of a blast, trailing smoke, a spark or a drop of blood: only their ribbons are seen.
   struct Thrown {
@@ -203,10 +214,13 @@ struct RtcwHits {
     float at[3] = {}, turned[3] = {}, turning[3] = {};  // degrees, degrees a second
     float size = 1, keeps = 0.3f;                       // of its speed, as it strikes
     int32_t from_ms = 0, until_ms = 0, laid_ms = 0;
-    int32_t breaks = 0;  // how many times over it may yet break as it strikes
+    int32_t fades_ms = 1000;  // how long before `until_ms` it begins to thin out; 0: it does not
+    int32_t breaks = 0;       // how many times over it may yet break as it strikes
     int32_t ribbon = -1;
-    bool wet = false;     // it trails blood
-    bool smokes = false;  // a spent tube (rtcw_spent.hpp)
+    RtcwLanding lands = RtcwLanding::kSilent;  // how its first landing sounds; then silent
+    bool wet = false;                          // it trails blood, until it first lands
+    bool hurts = false;                        // who it falls upon, once
+    bool smokes = false;                       // a spent tube (rtcw_spent.hpp)
   };
   ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;
   RtcwEffects effects{};                       // the player's, as of this frame
@@ -219,6 +233,8 @@ struct RtcwHits {
   std::vector<RtcwSlick> slicks;
   std::vector<RtcwLeaking> leaks;
   std::vector<RtcwMarkAsked> marks;
+  std::vector<RtcwEffectSound> sounds;  // the frame's
+  int32_t struck = 0;                   // the frame's stones upon the player's head
   int32_t now_ms = -1;
   int32_t wrecks_ms = -1;  // when the wrecks were last stepped
   int32_t smoked_ms = -1;  // and what is spent
@@ -227,6 +243,9 @@ struct RtcwHits {
 // After the trails' own step: what is thrown this frame joins what they keep.
 void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneHit> told,
                     const RtcwHitWorld& world, int32_t now_ms, ge::core::Rng& dice);
+
+// How much of a piece is still to be seen: all of it, till it thins out before it goes.
+float rtcw_piece_left(const RtcwHits::Piece& piece, int32_t now_ms);
 
 // The sparks and the smoke of what is broken.
 void step_rtcw_wrecks(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneWreck> wrecks,

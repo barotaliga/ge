@@ -60,6 +60,7 @@
 #include "cli/source.hpp"
 #include "cli/sweep.hpp"
 #include "cli/texture.hpp"
+#include "cli/texture_grow.hpp"
 #include "cli/tool.hpp"
 #include "cli/upgrade.hpp"
 #include "toolkit/call.hpp"
@@ -199,6 +200,15 @@ Outcome run(const Args& a) {
   if (name == "texture bake") {
     return run_texture_bake(fs::absolute(repo_of(a)), a.words[0], flag_value(a, "ref"),
                             flag_value(a, "size"), flag_value(a, "out"));
+  }
+  if (name == "texture grow") {
+    const std::string scale = flag_value(a, "scale", "8");
+    if (scale.empty() || scale.size() > 2 ||
+        scale.find_first_not_of("0123456789") != std::string::npos || std::stoi(scale) < 2 ||
+        std::stoi(scale) > 16)
+      return usage_error("--scale takes a whole number from 2 to 16", "rerun with --scale=8");
+    return run_texture_grow(fs::absolute(repo_of(a)), a.words, std::stoi(scale),
+                            flag_value(a, "material"), flag_value(a, "out"));
   }
   if (name == "shader sizes") {
     const std::string top = flag_value(a, "top", "30");

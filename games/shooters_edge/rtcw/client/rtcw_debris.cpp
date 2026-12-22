@@ -55,7 +55,7 @@ constexpr std::array<Stuff, 7> kStuffs = {{
      .small_goes_ms = 2000},
     {.bits = {{{}, {kCloth + 2, 0.5f}, {kCloth + 2}, {}, {kCloth + 1}, {kCloth}}}},
 }};
-constexpr int32_t kWooden = 0, kRocky = 5, kFabric = 6, kBricks = 4;
+constexpr int32_t kWooden = 0, kGlass = 1, kRocky = 5, kFabric = 6, kBricks = 4;
 
 // How many of each size come out of a mass.
 std::array<int32_t, kSizes> count_of(int32_t mass, int32_t stuff, bool crushes) {
@@ -131,10 +131,15 @@ void hit_scene::fall_apart(Scene& s, const RtcwSceneHit& hit) {
       Piece& p = launch(s, bit.model, of(told.at), thrown(s, told, high), kind);
       p.size = bit.size;
       p.wears = told.wears;
+      if (!told.crushes && (told.stuff == kRocky || told.stuff == kBricks))
+        p.lands = RtcwLanding::kRock;
       p.keeps = told.stuff == kFabric ? 0 : 0.2f;
+      p.fades_ms = told.stuff == kGlass ? 0 : 4000;
       if (size < 3) p.until_ms -= stuff.small_goes_ms;
-      if (told.crushes && (told.stuff == kRocky || told.stuff == kBricks))
+      if (told.crushes && (told.stuff == kRocky || told.stuff == kBricks)) {
         p.until_ms = s.now + 7000 + s.whole(5000);
+        p.hurts = true;
+      }
       if (told.stuff == kFabric)
         for (float& turning : p.turning) turning *= 0.3f;
     }
