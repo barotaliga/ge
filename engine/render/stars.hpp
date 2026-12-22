@@ -13,9 +13,10 @@
 //   them. The positions are the catalogue's epoch's: the precession since then, under half a
 //   degree, is not applied.
 //
-// ge:summary The real stars: the catalogue decoded, and the faint ones dealt after it, as the GPU draws them
+// ge:summary Real stars: the catalogue decoded and the faint ones after it as the GPU draws them
 // ge:keywords render stars star-catalogue bright-star magnitude colour-index b-v constellations
-// ge:keywords celestial-sphere right-ascension declination star-field star_field faint-stars star_catalogue
+// ge:keywords celestial-sphere right-ascension declination star-field star_field faint-stars
+// ge:keywords star_catalogue
 // ge:skill render
 // ge:test tests/render_stars_test.cpp
 #pragma once
@@ -45,12 +46,12 @@ void star_direction(const Star& s, double out[3]);
 
 // ── The field the star pass draws ──
 
-inline constexpr int kFaintStars = 24000;     // the stars dealt past the catalogue
+inline constexpr int kFaintStars = 24000;      // the stars dealt past the catalogue
 inline constexpr double kFaintestDealt = 8.3;  // their faintest magnitude
 
 // Four floats a star, the catalogue's first: its direction on the celestial sphere, and its
-// magnitude (in 64ths over -2, whole) plus its B-V (over -0.5, in quarters: 0 up to 1). Worked once a
-// process (render/bakes.hpp starts it early); the same every run.
+// magnitude (in 64ths over -2, whole) plus its B-V (over -0.5, in quarters: 0 up to 1). Worked once
+// a process (render/bakes.hpp starts it early); the same every run.
 const std::vector<float>& star_field();
 // Packs and unpacks the last of the four.
 float pack_star(double mag, double bv);

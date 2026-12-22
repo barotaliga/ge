@@ -1,9 +1,10 @@
 // LAB `stars`: THE REAL STARS (render/stars.hpp), read and baked. Reading (the default) decodes
 // the generated table and makes the field the star pass draws, and checks them: the count
 // brighter than each magnitude (the sky's own: about 15 to the first, 4,900 to the sixth), and
-// that every star of the table stands in the field at its place and magnitude. It draws the whole sky as a chart (right ascension along, growing to the left as the sky is seen from
-// below; declination up), each star a disc by its magnitude in its colour, so the constellations
-// read at a glance.
+// that every star of the table stands in the field at its place and magnitude. It draws the whole
+// sky as a chart (right ascension along, growing to the left as the sky is seen from below;
+// declination up), each star a disc by its magnitude in its colour, so the constellations read at a
+// glance.
 //
 // BAKING (`--bake=<file>`) is the offline half that writes the table: it reads the bright-star
 // catalogue's fixed-width text (the 5th revised edition; its `catalog` file, unzipped), keeps the

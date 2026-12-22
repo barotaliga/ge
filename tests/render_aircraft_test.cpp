@@ -27,7 +27,8 @@ TEST(the_same_seed_and_time_give_the_same_flights) {
   t.flights = 8;
   int seen = 0;
   for (double at = 0; at < 4000; at += 97) {
-    const std::vector<gr::Flight> a = gr::flights_at(t, at, kHere), b = gr::flights_at(t, at, kHere);
+    const std::vector<gr::Flight> a = gr::flights_at(t, at, kHere),
+                                  b = gr::flights_at(t, at, kHere);
     CHECK(a.size() == b.size() && a.size() <= 8);
     seen += static_cast<int>(a.size());
     for (size_t i = 0; i < a.size(); ++i) {
@@ -42,7 +43,8 @@ TEST(the_same_seed_and_time_give_the_same_flights) {
 TEST(a_flight_keeps_to_its_line_at_its_speed) {
   gr::AirTraffic t;
   t.flights = gr::kMostFlights;
-  const std::vector<gr::Flight> a = gr::flights_at(t, 500, kHere), b = gr::flights_at(t, 510, kHere);
+  const std::vector<gr::Flight> a = gr::flights_at(t, 500, kHere),
+                                b = gr::flights_at(t, 510, kHere);
   int held = 0;
   for (const gr::Flight& f : a) {
     for (const gr::Flight& g : b) {

@@ -1,4 +1,4 @@
-// THE CLOUD LAID OVER THE FRAME (render/cloud_dome.hpp): each pixel reads its direction off every
+// THE CLOUD LAID OVER THE FRAME (render/cloud_dome.cpp): each pixel reads its direction off every
 // layer's dome, nearest layer first, in the two keys the frame lies between, each moved to where the
 // wind and the eye have brought its cloud since, and lights what it finds by this frame's sun, moon and
 // sky: the key light through the air to the cloud's own height and place (so high cloud burns pink

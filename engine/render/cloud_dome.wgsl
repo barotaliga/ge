@@ -1,4 +1,4 @@
-// A CLOUD LAYER MARCHED INTO ITS DOME (render/cloud_dome.hpp): every direction the layer is seen
+// A CLOUD LAYER MARCHED INTO ITS DOME (render/cloud_dome.cpp): every direction the layer is seen
 // in from one eye at one moment, a band of its rows a frame. What is kept has no colour of light
 // in it: r the key light's radiance toward the eye per unit of its illuminance, g the sky's share
 // sent on, b the TRANSMITTANCE (not one minus it: the sun behind is tens of thousands of times

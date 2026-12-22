@@ -72,55 +72,75 @@ struct Scene {
   bool true_heading;
   double pitch, fov;
   const char* clouds;
-  double cover = -1;  // the first layer's cover; < 0: the middle of its kind's band
-  bool at_moon = false;  // the heading and the pitch are off the moon's place
-  int flights = 0;       // the airliners crossing (render/aircraft.hpp)
+  double cover = -1;       // the first layer's cover; < 0: the middle of its kind's band
+  bool at_moon = false;    // the heading and the pitch are off the moon's place
+  int flights = 0;         // the airliners crossing (render/aircraft.hpp)
   bool at_flight = false;  // the heading and the pitch are off the nearest one's place
 };
 constexpr Scene kScenes[] = {
-    {"noon", "FAIR DAY, NOON", "white heaps with grey flat bases at one height, ice streaks over "
-     "them, a blue that deepens overhead", 6, 20, 0, false, 12.5, 130, false, 17, 60,
-     "cumulus+cirrus"},
+    {"noon", "FAIR DAY, NOON",
+     "white heaps with grey flat bases at one height, ice streaks over "
+     "them, a blue that deepens overhead",
+     6, 20, 0, false, 12.5, 130, false, 17, 60, "cumulus+cirrus"},
     {"clear", "CLEAR, MID MORNING", "a smooth blue with no bands, paler to the horizon", 6, 20, 35,
      true, -1, 110, false, 20, 60, ""},
-    {"heaps", "TOWERING HEAPS, AFTERNOON", "towers with cauliflower tops, lit side white, shaded "
-     "side blue grey, distance by haze", 7, 10, 28, false, -1, 75, false, 16, 55, "congestus"},
-    {"low-sun", "LOW SUN INTO THE HEAPS", "rims burning toward the sun, gold on the tops, long "
-     "depth", 9, 20, 9, false, -1, 18, false, 12, 60, "cumulus+altocumulus+cirrus"},
-    {"sunset", "SUNSET", "low cloud dark, high cloud still lit gold to pink, the sun's disc red "
-     "and a little flat", 9, 20, 0.8, false, -1, 8, false, 9, 60,
-     "stratocumulus+altocumulus+cirrus", 0.35},
-    {"dusk", "DUSK, THE SUN 4 DEG DOWN", "the highest ice pink over a violet to orange band, the "
-     "low cloud a silhouette", 9, 20, -4, false, -1, 12, false, 14, 65, "altocumulus+cirrus"},
-    {"blue-hour", "THE LAST BLUE LIGHT, 9 DEG DOWN", "deep blue overhead, a thin warm band at the "
-     "horizon, the first stars", 9, 20, -9, false, -1, 15, false, 18, 65, "cirrus"},
-    {"milky-way", "MOONLESS NIGHT, SOUTH", "the Milky Way's bright core with its dark lanes over "
-     "the horizon, stars of many colours and sizes", 7, 14, 0, false, 23.6, 188, true, 24, 70, ""},
-    {"moonlit", "FULL MOON, BROKEN CLOUD", "cloud edges silver round the moon, a dark blue sky, "
-     "only the bright stars", 12, 23, 0, false, 23.0, 150, true, 48, 60,
-     "stratocumulus+cirrus", 0.45},
-    {"dawn", "DAWN, THE SUN 2 DEG DOWN", "the cloud's undersides lit from below, pink to gold",
-     10, 15, -2, true, -1, -10, false, 13, 65, "altocumulus+cirrostratus"},
+    {"heaps", "TOWERING HEAPS, AFTERNOON",
+     "towers with cauliflower tops, lit side white, shaded "
+     "side blue grey, distance by haze",
+     7, 10, 28, false, -1, 75, false, 16, 55, "congestus"},
+    {"low-sun", "LOW SUN INTO THE HEAPS",
+     "rims burning toward the sun, gold on the tops, long "
+     "depth",
+     9, 20, 9, false, -1, 18, false, 12, 60, "cumulus+altocumulus+cirrus"},
+    {"sunset", "SUNSET",
+     "low cloud dark, high cloud still lit gold to pink, the sun's disc red "
+     "and a little flat",
+     9, 20, 0.8, false, -1, 8, false, 9, 60, "stratocumulus+altocumulus+cirrus", 0.35},
+    {"dusk", "DUSK, THE SUN 4 DEG DOWN",
+     "the highest ice pink over a violet to orange band, the "
+     "low cloud a silhouette",
+     9, 20, -4, false, -1, 12, false, 14, 65, "altocumulus+cirrus"},
+    {"blue-hour", "THE LAST BLUE LIGHT, 9 DEG DOWN",
+     "deep blue overhead, a thin warm band at the "
+     "horizon, the first stars",
+     9, 20, -9, false, -1, 15, false, 18, 65, "cirrus"},
+    {"milky-way", "MOONLESS NIGHT, SOUTH",
+     "the Milky Way's bright core with its dark lanes over "
+     "the horizon, stars of many colours and sizes",
+     7, 14, 0, false, 23.6, 188, true, 24, 70, ""},
+    {"moonlit", "FULL MOON, BROKEN CLOUD",
+     "cloud edges silver round the moon, a dark blue sky, "
+     "only the bright stars",
+     12, 23, 0, false, 23.0, 150, true, 48, 60, "stratocumulus+cirrus", 0.45},
+    {"dawn", "DAWN, THE SUN 2 DEG DOWN", "the cloud's undersides lit from below, pink to gold", 10,
+     15, -2, true, -1, -10, false, 13, 65, "altocumulus+cirrostratus"},
     {"mackerel", "RIPPLES AND STREAKS, OVERHEAD", "fine ripples in patches, no repeating tile", 5,
      15, 40, false, -1, 60, false, 62, 70, "cirrocumulus+cirrus"},
     {"storm", "A STORM'S TOWER", "one tower far taller than wide, its anvil spread at the top", 7,
      20, 20, false, -1, 100, false, 14, 60, "cumulonimbus"},
     {"overcast", "OVERCAST", "a grey lid with soft folds, darker where thick, no blue", 11, 5, 18,
      false, -1, 60, false, 22, 65, "stratus"},
-    {"moonrise", "THE MOON BEHIND THIN CLOUD", "its seas and rays sharp, a corona in the cloud, its "
-     "edge soft", 12, 24, 0, false, 19.5, 0, false, 0, 7, "altocumulus", 0.45, true},
-    {"sun-disc", "THE SUN AT THE HORIZON", "a flattened disc, redder at its foot", 9, 20, 2.2, false,
-     -1, 0, false, 2.6, 7, ""},
-    {"night-wide", "THE WHOLE NIGHT", "the constellations and the galaxy's arch over the land", 10, 12,
-     0, false, 21.5, 210, true, 38, 100, ""},
-    {"trails", "AIRLINERS OVER A CLEAR MORNING", "thin double threads behind each, old ones spread and "
-     "torn, one or two crossing", 5, 3, 22, true, -1, 100, false, -12, 70, "", -1, false, 9, true},
-    {"trails-dusk", "TRAILS AFTER SUNSET", "trails still burning gold and pink over a darkening "
-     "land", 9, 20, -2.5, false, -1, 10, false, 16, 65, "", -1, false, 7},
-    {"trails-night", "AN AIRLINER BY NIGHT", "red and white blinking lights among the stars", 10, 12, 0,
-     false, 21.5, 0, true, -4, 50, "", -1, false, 9, true},
-    {"airliner", "AN AIRLINER THROUGH A GLASS", "swept wings and a tail, two threads starting behind it",
-     5, 3, 30, true, -1, 0, false, 0, 1.2, "", -1, false, 9, true},
+    {"moonrise", "THE MOON BEHIND THIN CLOUD",
+     "its seas and rays sharp, a corona in the cloud, its "
+     "edge soft",
+     12, 24, 0, false, 19.5, 0, false, 0, 7, "altocumulus", 0.45, true},
+    {"sun-disc", "THE SUN AT THE HORIZON", "a flattened disc, redder at its foot", 9, 20, 2.2,
+     false, -1, 0, false, 2.6, 7, ""},
+    {"night-wide", "THE WHOLE NIGHT", "the constellations and the galaxy's arch over the land", 10,
+     12, 0, false, 21.5, 210, true, 38, 100, ""},
+    {"trails", "AIRLINERS OVER A CLEAR MORNING",
+     "thin double threads behind each, old ones spread and "
+     "torn, one or two crossing",
+     5, 3, 22, true, -1, 100, false, -12, 70, "", -1, false, 9, true},
+    {"trails-dusk", "TRAILS AFTER SUNSET",
+     "trails still burning gold and pink over a darkening "
+     "land",
+     9, 20, -2.5, false, -1, 10, false, 16, 65, "", -1, false, 7},
+    {"trails-night", "AN AIRLINER BY NIGHT", "red and white blinking lights among the stars", 10,
+     12, 0, false, 21.5, 0, true, -4, 50, "", -1, false, 9, true},
+    {"airliner", "AN AIRLINER THROUGH A GLASS",
+     "swept wings and a tail, two threads starting behind it", 5, 3, 30, true, -1, 0, false, 0, 1.2,
+     "", -1, false, 9, true},
 };
 
 struct Frame {
@@ -249,6 +269,7 @@ gr::FrameView view_of(const Scene& s, const When& w, double heading, double t,
 
 void draw(ge::gpu::Device& d, Frame& f, gr::FrameView v) {
   v.frame = f.number++;
+  v.ridges = f.has_land ? 0.22 : 0;
   f.rec.begin_frame(d);
   gr::fill_uniforms(f.staged, v, f.w, f.h, &f.history);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
@@ -383,7 +404,8 @@ void run(gl::Lab& lab) {
     f.history = {};
     for (int k = 0; k < settle; ++k)
       draw(d, f, view_of(s, t, heading_of(s, t), start + k / 60.0, stack_of(s)));
-    gl::Shot shot{s.id, s.title,
+    gl::Shot shot{s.id,
+                  s.title,
                   "46 N, 8 E on " + fixed(s.day, 0) + "/" + fixed(s.month, 0) + " at " +
                       fixed(t.hour, 1) + " h solar: the sun " + fixed(t.sun.elevation / kDeg, 1) +
                       " deg, the moon " + fixed(t.moon.elevation / kDeg, 1) + " deg and " +

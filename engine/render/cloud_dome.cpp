@@ -174,10 +174,9 @@ void make_domes(CloudPass& c, uint32_t size, uint32_t layers) {
   gpu::Device& d = *c.device;
   const auto array = wgpu::TextureViewDimension::e2DArray;
   if (!c.shapes) {
-    c.shapes = make_texture(d, "clouds.shapes", kShapeSize, kShapeSize, kShapeSize,
-                            wgpu::TextureFormat::RGBA8Unorm,
-                            wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::StorageBinding,
-                            kShapeMips);
+    c.shapes = make_texture(
+        d, "clouds.shapes", kShapeSize, kShapeSize, kShapeSize, wgpu::TextureFormat::RGBA8Unorm,
+        wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::StorageBinding, kShapeMips);
     c.shapes_view = view_of(c.shapes, wgpu::TextureViewDimension::e3D, 0, kShapeMips);
   }
   if (c.layers == layers && c.size == size && c.domes) return;
@@ -190,11 +189,9 @@ void make_domes(CloudPass& c, uint32_t size, uint32_t layers) {
   c.columns_view = view_of(c.columns, array, 0, 1, slices);
   for (uint32_t i = 0; i < slices; ++i) {
     if (!c.march_block[i]) c.march_block[i] = uniform_of(d, "clouds.layer", sizeof(MarchBlock));
-    c.map_group[i] =
-        make_group(d, "clouds.map", c.map_layout, {c.march_block[i], c.columns_view});
-    c.march_group[i] =
-        make_group(d, "clouds.march", c.march_layout,
-                   {c.march_block[i], c.domes_view, c.shapes_view, c.columns_view});
+    c.map_group[i] = make_group(d, "clouds.map", c.map_layout, {c.march_block[i], c.columns_view});
+    c.march_group[i] = make_group(d, "clouds.march", c.march_layout,
+                                  {c.march_block[i], c.domes_view, c.shapes_view, c.columns_view});
   }
   c.keys = {};
   c.draw_group = nullptr;
@@ -313,9 +310,9 @@ void create_clouds(gpu::Device& device, gpu::PipelineSet& pipelines, CloudPass& 
   c.shapes_mip_layout =
       make_layout(device, "clouds.shapes_mip", {Slot::store_3d_8, Slot::texture_3d}, cs);
   c.map_layout = make_layout(device, "clouds.map", {Slot::uniform, Slot::store_layers}, cs);
-  c.march_layout = make_layout(
-      device, "clouds.march",
-      {Slot::uniform, Slot::store_layers, Slot::texture_3d, Slot::texture_array}, cs);
+  c.march_layout =
+      make_layout(device, "clouds.march",
+                  {Slot::uniform, Slot::store_layers, Slot::texture_3d, Slot::texture_array}, cs);
   const auto reads = {Slot::uniform,       Slot::depth,         Slot::texture_3d,
                       Slot::texture_array, Slot::texture_array, Slot::texture};
   c.lit_layout = make_layout(device, "clouds.lit", reads, fs, 0b011111u);
@@ -324,8 +321,8 @@ void create_clouds(gpu::Device& device, gpu::PipelineSet& pipelines, CloudPass& 
                            {c.shapes_layout});
   c.p_shapes_mip = add_compute(device, pipelines, wgsl::cloud_shapes, "clouds.shapes_mip",
                                "shapes_mip", {c.shapes_mip_layout});
-  c.p_map =
-      add_compute(device, pipelines, wgsl::cloud_map, "clouds.map", "map_main", {frame, c.map_layout});
+  c.p_map = add_compute(device, pipelines, wgsl::cloud_map, "clouds.map", "map_main",
+                        {frame, c.map_layout});
   c.p_march = add_compute(device, pipelines, wgsl::cloud_dome, "clouds.march", "dome_main",
                           {frame, c.march_layout});
   c.draw_block = uniform_of(device, "clouds.draw", sizeof(DrawBlock));
@@ -437,10 +434,8 @@ void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorde
     const double margin = kInsideMargin;
     const bool in = view.eye[1] > l.base_m - margin && view.eye[1] < l.top_m + margin;
     if (in && inside < 0) inside = i;
-    near[static_cast<size_t>(i)] = {in ? 0.0
-                                       : std::min(std::abs(l.base_m - view.eye[1]),
-                                                  std::abs(l.top_m - view.eye[1])),
-                                    i};
+    near[static_cast<size_t>(i)] = {
+        in ? 0.0 : std::min(std::abs(l.base_m - view.eye[1]), std::abs(l.top_m - view.eye[1])), i};
   }
   std::sort(near.begin(), near.begin() + count);
   for (size_t i = 0; i < static_cast<size_t>(count); ++i)
@@ -452,13 +447,13 @@ void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorde
   }
   c.device->queue.WriteBuffer(c.draw_block, 0, &b, sizeof b);
   if (!c.draw_group) {
-    c.lit_group = make_group(*c.device, "clouds.lit", c.lit_layout,
-                             {c.draw_block, c.depth, c.shapes_view, c.columns_view, c.domes_view,
-                              c.lit_view},
-                             0b011111u);
-    c.draw_group = make_group(*c.device, "clouds.draw", c.draw_layout,
-                              {c.draw_block, c.depth, c.shapes_view, c.columns_view, c.domes_view,
-                               c.lit_view});
+    c.lit_group =
+        make_group(*c.device, "clouds.lit", c.lit_layout,
+                   {c.draw_block, c.depth, c.shapes_view, c.columns_view, c.domes_view, c.lit_view},
+                   0b011111u);
+    c.draw_group = make_group(
+        *c.device, "clouds.draw", c.draw_layout,
+        {c.draw_block, c.depth, c.shapes_view, c.columns_view, c.domes_view, c.lit_view});
   }
   if (inside >= 0) {
     rec.idle(encoder, "clouds.lit");

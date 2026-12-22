@@ -6,8 +6,8 @@
 // faint to see one by one, its dust lanes and the two Magellanic Clouds, over the celestial sphere
 // (J2000: declination +90 at the top; right ascension 0 at the middle, growing to the left). Made
 // from NASA's Deep Star Maps 2020 (Scientific Visualization Studio, Goddard Space Flight Center,
-// <https://svs.gsfc.nasa.gov/4851>; NASA's own pictures carry no copyright; it is built on Gaia DR2,
-// credit ESA/Gaia/DPAC): its map without the bright stars, box-filtered to this size, over its
+// <https://svs.gsfc.nasa.gov/4851>; NASA's own pictures carry no copyright; it is built on Gaia
+// DR2, credit ESA/Gaia/DPAC): its map without the bright stars, box-filtered to this size, over its
 // 99.95th percentile, stored as the square root of the linear light so the dark sky keeps its bits.
 //
 // ge:summary The sky's compiled-in pictures: the galaxy's map; decode, mips and upload shared

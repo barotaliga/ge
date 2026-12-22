@@ -106,6 +106,7 @@ void fill_uniforms(FrameUniforms& u, const FrameView& view, uint32_t width, uint
   u.night[3] = static_cast<float>(n.latitude);
   // THE CLOUD (render/clouds.hpp).
   cloud_rows(view.clouds, u.cloud_info, u.clouds);
+  u.cloud_info[3] = static_cast<float>(view.ridges);
   // THE MOON'S FACE AND THE EARTH'S SHADOW ON IT (render/night.hpp).
   for (int i = 0; i < 3; ++i) {
     u.moon_pole[i] = static_cast<float>(n.moon_pole[i]);
@@ -499,7 +500,7 @@ wgpu::BindGroupLayout make_layout(gpu::Device& device, std::string_view label,
       case Slot::store_3d_8:
         e.storageTexture.access = wgpu::StorageTextureAccess::WriteOnly;
         e.storageTexture.format = s == Slot::store_3d_8 ? wgpu::TextureFormat::RGBA8Unorm
-                                                         : wgpu::TextureFormat::RGBA16Float;
+                                                        : wgpu::TextureFormat::RGBA16Float;
         e.storageTexture.viewDimension = s == Slot::store_2d ? wgpu::TextureViewDimension::e2D
                                          : s == Slot::store_3d || s == Slot::store_3d_8
                                              ? wgpu::TextureViewDimension::e3D

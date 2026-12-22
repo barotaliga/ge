@@ -1,4 +1,4 @@
-// THE SHAPE OF A CLOUD LAYER at a point (render/cloud_dome.hpp): the same density whether it is
+// THE SHAPE OF A CLOUD LAYER at a point (render/cloud_dome.cpp): the same density whether it is
 // marched into the layer's dome or straight along the eye's rays. Needs frame.wgsl's `CloudRows`,
 // and of its own group: `march`, the layer's frozen numbers, `shapes`, the 128^3 noise
 // (cloud_shapes.wgsl), and `columns`, the layer's map of its columns (cloud_map.wgsl).

@@ -723,6 +723,7 @@ void draw(ge::gpu::Device& device, GameFrame& f, const r::FrameView& seen, const
     view.clouds.steps = f.options.clouds;
   }
   f.drawn_clouds = view.clouds;
+  view.ridges = 0.2;  // the mountains round the piste, between a low sun and the valley's air
   // THE WET GROUND the rain leaves (the eye's own: one wet ground a frame), stepped by the frames'
   // clock from the steady state its rain and drying would leave, before the uniforms take it.
   if (f.options.wet && f.options.weather) {

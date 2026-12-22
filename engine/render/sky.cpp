@@ -11,14 +11,14 @@
 #include <cstring>
 
 #include "prof/zones.hpp"
-#include "render/lights.hpp"
-#include "render/sky.wgsl.hpp"
 #include "render/aircraft.hpp"
 #include "render/aircraft.wgsl.hpp"
+#include "render/lights.hpp"
+#include "render/sky.wgsl.hpp"
 #include "render/sky_maps.hpp"
 #include "render/sky_shafts.wgsl.hpp"
-#include "render/stars.wgsl.hpp"
 #include "render/sky_tables.wgsl.hpp"
+#include "render/stars.wgsl.hpp"
 
 namespace ge::render {
 
@@ -331,9 +331,9 @@ void create_sky_faces(gpu::Device& device, Sky& sky) {
   sky.queue = device.queue;
   sky.moon = create_moon_texture(device);
   sky.moons = create_moon_maps(device);
-  sky.star_group =
-      make_group(device, "sky.stars", sky.star_layout,
-                 {sky_map_view(sky.galaxy, 1), sky.moon.view, sky.moons.albedo_view, sky.moons.colour_view});
+  sky.star_group = make_group(
+      device, "sky.stars", sky.star_layout,
+      {sky_map_view(sky.galaxy, 1), sky.moon.view, sky.moons.albedo_view, sky.moons.colour_view});
 }
 
 FrameGroup frame_group(gpu::Device& device, const wgpu::BindGroupLayout& layout,
@@ -447,7 +447,8 @@ void prepare_sky(Sky& sky, const FrameView& view) {
     sky.aerial_age = 0;
   }
   sky.build_shafts = shafts_lit(view);
-  sky.draw_flights = sky.flights && view.weather.cover < 1 ? write_flights(sky.queue, sky.flights, view) : 0;
+  sky.draw_flights =
+      sky.flights && view.weather.cover < 1 ? write_flights(sky.queue, sky.flights, view) : 0;
   // None under a whole deck, nor by day but in a style's sky that shows them.
   sky.draw_stars = (view.night.dark_sky > 0 || view.style.stars > 0) && view.weather.cover < 1;
   sky.built = true;

@@ -1,4 +1,4 @@
-// THE MAP OF A LAYER'S COLUMNS round the eye (render/cloud_dome.hpp): made once a key, before its
+// THE MAP OF A LAYER'S COLUMNS round the eye (render/cloud_dome.cpp): made once a key, before its
 // march, so a step of the march reads one texel where the columns' own noise (frame.wgsl's
 // `cloud_column_of`, its warp, its patches and its thickness) takes eight reads of three
 // dimensions. r how full the column is, g how thick (the share of the full extinction), b how

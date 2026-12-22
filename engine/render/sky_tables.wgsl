@@ -179,7 +179,10 @@ fn aerial(@builtin(workgroup_id) column: vec3u, @builtin(local_invocation_id) sl
     let m = medium_at(r - kGroundRadius);
     let sun_t = transmittance_to_top(table_a, lut_sampler, r, mu_s);
     let ms = multiscatter(table_b, lut_sampler, r, mu_s);
-    let source = sun_t * (m.rayleigh * ph_r + m.mie * ph_m) + ms * m.scattering;
+    // The land's ridges between it and a low sun (FrameView::ridges), less the higher it is.
+    let hidden = frame.cloud_info.w * (1.0 - clamp((r - o.y) / 1.5, 0.0, 1.0));
+    let lit = select(smoothstep(0.3 * hidden, hidden, mu_s), 1.0, hidden <= 0.0);
+    let source = lit * sun_t * (m.rayleigh * ph_r + m.mie * ph_m) + ms * m.scattering;
     let ext = max(m.extinction, vec3f(1e-7));
     let step_t = exp(-ext * dt);
     lum += through * (source - source * step_t) / ext;

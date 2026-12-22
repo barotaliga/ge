@@ -1,5 +1,5 @@
 // THE SKY PASS (render/sky.hpp): the sky-view table behind everything the opaque passes drew,
-// the sun's disc, and at night the moon's disc, the stars and the galaxy's band. A full-screen
+// the sun's disc, and at night the moon's disc and the galaxy's light. A full-screen
 // triangle at the far plane (depth 0, reversed-z) tested `equal`, so only the pixels nothing
 // covered are shaded. Its motion is the camera's turn alone: a direction at infinity does not
 // move with the eye.
@@ -9,15 +9,9 @@
 //   over its real face (render/moon.hpp's albedo map, turned by core/moon.hpp's pole and prime
 //   meridian) and the rest earthlit, the Earth's shadow on it in an eclipse, dimmed and reddened
 //   by the air as the sun is, drawn as the eye adapted to it sees it (`as_seen`);
-// - the STARS on the celestial sphere, turned by the sidereal angle about the pole the latitude
-//   lifts: the REAL stars (render/stars.hpp: a bright-star catalogue's 9,096, each at its place,
-//   magnitude and colour, read off a cube map of 6 x 160 x 160 cells of up to three stars, the
-//   pixel's cell and the eight round it), each seen only when brighter than the faintest star the
-//   eye finds against the sky behind it (the naked-eye threshold's fit to the sky's brightness: the
-//   sixth and a half magnitude under a dark sky, the fifth under a full moon, the first at the end
-//   of civil twilight); a point is drawn as the eye sees it, at least a few times the sky behind
-//   it at the threshold and brighter by its light above it;
-// - the GALAXY's band about the galactic equator, brightest toward its centre, mottled;
+// - the GALAXY's light, a map of the whole celestial sphere (render/sky_maps.hpp) turned by the
+//   sidereal angle about the pole the latitude lifts, seen as far as the sky before it is darker;
+//   the STARS over it are quads of their own, drawn after this triangle (render/stars.wgsl);
 // - OTHER WORLDS' MOONS (render/wgsl/moons.wgsl), drawn as the moon is, the nearer over the farther;
 // all of it behind the deck's share and lost in a fog's or a fall's air.
 #include "render/wgsl/frame.wgsl"

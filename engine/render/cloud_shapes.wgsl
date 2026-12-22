@@ -1,5 +1,5 @@
 // THE CLOUD'S SHAPES, a 128^3 noise made on the GPU the first time a frame has cloud to draw
-// (render/cloud_dome.hpp): what the march carves the lumps, the wisps and the detail of every
+// (render/cloud_dome.cpp): what the march carves the lumps, the wisps and the detail of every
 // layer from. It tiles, and carries mips so far cloud reads it no finer than it is seen:
 //   r  BILLOWS: cellular noise at 4, 8 and 16 cells across the tile, 1 at each cell's middle and
 //      falling to the seams between: the cauliflower.
@@ -10,7 +10,7 @@
 @group(0) @binding(0) var shapes_out: texture_storage_3d<rgba8unorm, write>;
 @group(0) @binding(1) var shapes_in: texture_3d<f32>;
 
-// render/cloud_dome.hpp's kShapeSize.
+// render/cloud_dome.cpp's kShapeSize.
 const kShapeSize = 128.0;
 
 // Three uniform numbers of a lattice point of a field `period` cells across, 0..1.

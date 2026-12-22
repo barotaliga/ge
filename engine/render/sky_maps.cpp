@@ -33,8 +33,8 @@ std::vector<uint8_t> decode_sky_map(std::span<const uint8_t> png, int w, int h, 
   return out;
 }
 
-
-SkyMap prepare_sky_map(int w, int h, int layers, int channels, const std::function<std::vector<uint8_t>(int)>& layer) {
+SkyMap prepare_sky_map(int w, int h, int layers, int channels,
+                       const std::function<std::vector<uint8_t>(int)>& layer) {
   SkyMap p;
   p.w = w;
   p.h = h;
@@ -83,7 +83,7 @@ SkyMap prepare_sky_map(int w, int h, int layers, int channels, const std::functi
 
 // The prepared bytes as an array texture of `format`.
 wgpu::Texture upload_sky_map(gpu::Device& device, const char* label, const SkyMap& p,
-                           wgpu::TextureFormat format) {
+                             wgpu::TextureFormat format) {
   wgpu::TextureDescriptor td{};
   td.label = label;
   td.size = {static_cast<uint32_t>(p.w), static_cast<uint32_t>(p.h),

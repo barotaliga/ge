@@ -1,4 +1,4 @@
-// A RAY THROUGH A CLOUD LAYER (render/cloud_dome.hpp): what the cloud on it does to light, with no
+// A RAY THROUGH A CLOUD LAYER (render/cloud_dome.cpp): what the cloud on it does to light, with no
 // light's colour in it, so a key's answer is lit by whatever the sun, the moon and the sky are at
 // the frame it is drawn in. Needs wgsl/cloud_shape.wgsl and `march` set to the layer.
 

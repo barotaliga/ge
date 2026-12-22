@@ -1,4 +1,4 @@
-// THE GLOW ROUND THE DISC seen through a cloud (render/cloud_dome.hpp): the light its droplets or
+// THE GLOW ROUND THE DISC seen through a cloud (render/cloud_dome.cpp): the light its droplets or
 // crystals bend a little way off the sun or the moon, worked out where it is seen from how much
 // cloud is on the ray, since it comes nearly straight from the disc and so crosses all of it.
 // Needs frame.wgsl.

@@ -2,60 +2,32 @@
 // marched through and laid over the frame, and the shadow each casts, each place its own share
 // of the sun.
 //
-// - THE SHAPE is one tileable noise, a 64^3 texture made here on the CPU (its bytes the same on
-//   every machine): in red an fbm of value noise, its base lattice eight cells across the tile;
-//   in green BILLOWS, cellular noise (1 at each cell's point, falling to the seams between) at
-//   4, 8 and 16 cells. A layer reads red flat at the cell's scale, the third axis its age, for
-//   its COLUMN: where the noise passes the cut its cover sets a column stands (`cloud_cut` the
-//   noise's own quantile, so the cover is a true share of the sky), full within kColumnRamp past
-//   it; with PATCHES a read at four times the cell must pass its middle too, so the cells gather
-//   into islands (a mackerel sky). Within the slab a HEAP's top grows into the cell from a flat
-//   base, a dome over the column's core; a SHEET thickens about the slab's middle, a lens where
-//   the column is fullest; a storm's ANVIL spreads near the top where the same noise passes a
-//   lower cut. Two reads in three dimensions at a tenth of the cell are the DETAIL that eats the
-//   edge, as deep as the layer's bite: at the billows' seams for a heap or a sheet (their bulges
-//   kept: the cauliflower), in the value noise combed along the wind for ice (its hairs). A
-//   heap's edge is crisp past the bite, a sheet's soft.
+// - THE COLUMN: where a layer stands is one tileable noise, a 64^3 texture made here on the CPU
+// (its
+//   bytes the same on every machine), read flat at the cell's scale, the third axis its age: where
+//   it passes the cut its cover sets (`cloud_cut`, the noise's own quantile, so the cover is a true
+//   share of the sky) a column stands, full within kColumnRamp past it; with PATCHES a read at four
+//   times the cell must pass its middle too, so the cells gather into islands. The picture and
+//   the shadow read the same columns.
 // - THE WIND carries each layer along its heading (the drift, kept within the noise's tile in
 //   double) and its shape changes as it goes (the age).
-// - THE LIGHT on a point of cloud is the key light through the air to its height (the sky's
-//   transmittance), through the cloud toward it (four reads at growing steps: Beer's law for the
-//   light that comes straight through, and for the many orders scattered on, a diffusion's one
-//   over the depth, so a deck's base is grey and not black), with a forward and a back lobe and,
-//   in ice, the 22 degree halo, darker at a thin edge seen from the light's side (the powder);
-//   the shaded part takes the sky's light, greyer toward the base and dimmed by the cloud over
-//   it. A long path through a sheet (seen far off, or from under it) takes up to three times
-//   the steps, bunched where the ray enters. Far cloud melts into the sky behind it.
 // - THE SHADOW on the ground (`frame.wgsl`'s `cloud_shadow`, which every lit surface's
 //   `sun_light` reads): each layer's column where the beam toward the key light crosses its
 //   middle, taken off the light as exp(-column * the layer's shadow depth).
-// - THE PASSES ("clouds.march" and "clouds", after the sky): at a QUARTER of the pixels, a
-//   full-screen triangle over a half-size target marches each two by two's ray to the farthest of
-//   its depths (a ridge's edge keeps the cloud behind it), keeping the distance it marched to;
-//   then each pixel of the frame takes the four half-size pixels round it, weighted by the
-//   bilinear footprint and by how near each one's distance is to its own, and a pixel none of
-//   them matches (the near side of an edge) is marched itself. SPREAD over frames
-//   (`Clouds::spread`, with the last frame's camera), one of each two by two of the half-size
-//   pixels marches a frame in turn ("clouds.fresh", over a target a quarter of the half-size
-//   one, so the pixels that march are neighbours and a GPU's lanes march together) and the other
-//   three reproject the last frame's half-size picture where their cloud stood, marching after
-//   all where that history is off the screen, stale or over another scene: the two half-size
-//   sets swap each frame. At EVERY pixel (`Clouds::quarter` false) the march target is the
-//   frame's own size (its GRAIN 1): spread, each pixel marches its own ray one frame in four and
-//   the other three reproject, the same passes over it; not spread (the reference), "clouds"
-//   marches each pixel every frame and "clouds.march" runs empty. Either way the cloud is laid
-//   over the HDR target premultiplied (its light added, what is behind kept by its
-//   transmittance); with no layer both run empty.
+// - THE PICTURE is the clouds' domes (render/cloud_dome.cpp): each layer marched now and then into
+//   a map of every direction, what it does with light and not its colour, and every frame lit by
+//   that frame's sun, moon and sky. THE PASSES, after the sky: "clouds.march" (the domes' next
+//   rows), "clouds.lit" (every pixel's cloud, at half the picture's size) and "clouds" (laid over
+//   the HDR target premultiplied: its light added, what is behind kept by what it lets through).
+//   With no layer all three run empty.
 //
-// ge:summary The cloud's layers marched and laid over the frame, their noise and their shadow
+// ge:summary The clouds: layers, columns, wind, their shadow, and the passes that draw them
 // ge:keywords render clouds cloud-layer heap sheet cumulus cirrus raymarch cloud-shadow
 // ge:keywords billows worley cellular-noise cauliflower anvil patches halo diffusion corona
 // ge:keywords aureole diffraction airy bessel moon-glow
 // ge:keywords cloud-noise value-noise fbm cover cut quantile powder beer drift cloud_rows
 // ge:keywords cloud_cut cloud_column cloud_thickness cloud_cast optical-depth thickness
-// ge:keywords encode_clouds quarter-resolution half-resolution upsample depth-aware-upsample
-// ge:keywords bilateral temporal reprojection spread-over-frames history cloud-grain
-// ge:keywords every-pixel-spread
+// ge:keywords encode_clouds half-resolution upsample depth-aware-upsample cloud-dome key-frames
 // ge:skill render
 // ge:test tests/render_clouds_test.cpp
 #pragma once
@@ -119,7 +91,6 @@ CloudNoise create_cloud_noise(gpu::Device& device, bool fill_now = true);
 // no bake made it), else only when the bake thread has made it. True when the texels are in.
 bool fill_cloud_noise(CloudNoise& noise, bool wait);
 
-
 // A KEY: the sky's cloud as it stood at one moment, marched into the domes from where the eye was,
 // toward the light that was up.
 struct CloudKey {
@@ -178,8 +149,8 @@ void create_clouds(gpu::Device& device, gpu::PipelineSet& pipelines, CloudPass& 
                    const wgpu::BindGroupLayout& frame);
 // The frame's depth and height (again when the targets are made again).
 void bind_cloud_targets(gpu::Device& device, CloudPass& clouds, const FrameTargets& targets);
-// The passes ("clouds.march", "clouds.lit", then "clouds"): empty when `view` has no layer. `block` is the
-// frame block `frame` holds. Call it once a frame: it moves the keys on by the view's clock.
+// The passes ("clouds.march", "clouds.lit", then "clouds"): empty when `view` has no layer. `block`
+// is the frame block `frame` holds. Call it once a frame: it moves the keys on by the view's clock.
 void encode_clouds(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame, const FrameView& view, const FrameUniforms& block);

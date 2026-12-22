@@ -1,7 +1,7 @@
-// The real stars: the table decoded, the field of quads made and uploaded, and the bake's parsing and
-// encoding.
+// The real stars: the table decoded, the field of quads made and uploaded, and the bake's parsing
+// and encoding.
 //
-// ge:summary The real stars' table, the field drawn and its buffer, and the catalogue's parse and encoding
+// ge:summary The real stars: the table, the field drawn, its buffer, the catalogue parsed
 // ge:keywords render stars star-catalogue star-field parse encode decode base64 faint-stars
 // ge:skill render
 // ge:test tests/render_stars_test.cpp
@@ -169,7 +169,8 @@ void deal_faint(std::vector<float>& out) {
   core::Rng rng = core::make_rng(20190425);
   int dealt = 0;
   while (dealt < kFaintStars) {
-    const double z = core::next(rng) * 2 - 1, ra = core::next(rng) * 2 * kPi, keep = core::next(rng);
+    const double z = core::next(rng) * 2 - 1, ra = core::next(rng) * 2 * kPi,
+                 keep = core::next(rng);
     if (!galaxy.empty()) {
       const double dec = core::libm::asin(z);
       const double u = 0.5 - ra / (2 * kPi), v = 0.5 - dec / kPi;
@@ -177,7 +178,8 @@ void deal_faint(std::vector<float>& out) {
       const int y = std::min(static_cast<int>(v * kGalaxyHeight), kGalaxyHeight - 1);
       // The byte is the light's root: the count goes as it, so the band is thick with stars and
       // the poles are not empty.
-      const double l = galaxy[(static_cast<size_t>(y) * kGalaxyWidth + static_cast<size_t>(x)) * 3 + 1];
+      const double l =
+          galaxy[(static_cast<size_t>(y) * kGalaxyWidth + static_cast<size_t>(x)) * 3 + 1];
       if (keep > 0.12 + l / 150) continue;
     } else if (keep > 0.4) {
       continue;
