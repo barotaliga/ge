@@ -387,8 +387,9 @@ class Cvars {
   bool cheats_held() const { return cheats_held_; }
 
   // `name` as another name for the cvar `target` (`part` -1: its whole value; k: its word k).
-  // False when `name` is not a valid name or is a cvar of its own, when `target` is unknown, or
-  // when `name` already names something else; true again for the same synonym.
+  // False when `name` is not a valid name or is a live cvar of its own (a retired one's name is
+  // free), when `target` is unknown, or when `name` already names something else; true again for
+  // the same synonym.
   bool add_synonym(std::string_view name, std::string_view target, int part = -1);
   // A game's spelling whose values differ from the target's: each of `values` one of its values
   // and the target's it names (QuakeWorld's `r_drawhud 1` is `scr_draw2d 2`). `set` by its name

@@ -190,6 +190,8 @@ GameScreens make_game_screens(const ScreenSetup& setup);
 
 // The first screen whose page is up, or null.
 GameScreen* page_screen(const GameScreens& screens);
+// Whether the page up asks the level to stand still under it.
+bool page_stands(const GameScreens& screens);
 // Its page drawn, if one is up.
 void draw_screens_page(const GameScreens& screens, ge::ui::DrawList& dl, double t, int width,
                        int height);

@@ -287,6 +287,7 @@ void add_model(MeshList& list, const brush::LightGrid& grid, const ba::MaterialL
   const ba::EntityLight light =
       ba::entity_light(grid, look, on.lit_at.data(), axis, list.lights, on.least_light);
   for (int c = 0; c < 4; ++c) placed.colour[c] = on.colour[c];
+  std::copy_n(on.rise.data(), 3, placed.rise);
   placed.clock_from = on.clock_from;
   placed.shown = on.shown;
   if (!list.fogs.empty() && frames > 0) {

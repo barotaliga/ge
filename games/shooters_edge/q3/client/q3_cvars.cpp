@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 
+#include "shooters_edge/classic/gen3_spellings.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/q3/client/q3_cvars_internal.hpp"
 
@@ -73,7 +74,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                   });
   c.add_command_own("weapon", "weapon_pick");
   // A config's keys by the game's own names (cleared again by the next game's cvars).
-  con::set_game_key_names(&q3_key_spelling);
+  con::set_game_key_names(&ge::classic::gen3_key_spelling);
   // The game's line for a press no bind takes, said only for its higher numbered buttons (the
   // pad's hat, by the game's AUX names); our keys of lower numbers stay silent, as its do.
   c.on_unbound_key([&c](std::string_view key, con::BindMode mode) {

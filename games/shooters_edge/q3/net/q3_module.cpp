@@ -155,7 +155,8 @@ void on_command(Remote& r, const std::string& line) {
 }
 
 std::string on_foot(const Remote& r, double& progress) {
-  return q3_remote_foot(q3_remote(r), progress);
+  const Q3Remote& q = q3_remote(r);
+  return gen3_remote_foot(q, q.join.get(), progress);
 }
 
 std::string on_frame(Remote& r, double, std::vector<std::string>& said) {

@@ -95,6 +95,7 @@ struct PlacedMesh {
   std::span<const uint32_t> indices;         // a front face counter-clockwise seen from outside
   ScenePlace place;                          // where it stands and how it is turned
   uint8_t colour[4] = {255, 255, 255, 255};  // its own colour, for the stages that read one
+  float rise[3] = {0, 0, 1};                 // the way its fire rises, in the map's axes
   float clock_from = 0;                      // its materials' clock counts from here, seconds
   int32_t fog = -1;                          // the fog volume it lies in (MaterialScene::fogs)
   // 0: in every view; 1: in the frame's own view alone (what the eye itself holds); 2: only

@@ -272,6 +272,24 @@ void breathe_fire(const Told& t, RtcwSceneFigure& f) {
   }
 }
 
+// Zombies and Helga call spirits.
+void add_haunt(const Told& t, const RtcwSceneFigure& f) {
+  constexpr int32_t kCalls = 0x8, kOtherPower = 0x10000;
+  const bool ghosts = f.character == static_cast<int32_t>(gc::RtcwCastCharacter::kHelga);
+  if (!ghosts && f.character != static_cast<int32_t>(gc::RtcwCastCharacter::kZombie)) return;
+  RtcwHaunt& h = t.out.haunts.emplace_back();
+  h.entity = f.entity;
+  h.kind = ghosts ? RtcwSpiritKind::kGhost : RtcwSpiritKind::kSkull;
+  std::copy_n(f.origin, 3, h.at);
+  std::copy_n(t.s.origin2, 3, h.prey);
+  h.prey_entity = t.s.other_entity2;
+  h.after_viewer = h.prey_entity == t.in.own_client;
+  h.calls = (t.s.flags & kCalls) != 0;
+  h.busy = (t.s.flags & kOtherPower) != 0 || t.s.effect_times[0] < t.s.effect_times[2];
+  h.dead = f.dead;
+  h.called_ms = t.s.effect_times[0];
+}
+
 // How much of a body burns: it catches and goes out over 1.5 seconds. Burning dead always do.
 float flames_on(const gc::RtcwEntityState& s, const RtcwSceneFigure& f, int32_t now) {
   constexpr float kOverMs = 1500;
@@ -321,6 +339,7 @@ void add_figure(Told& t) {
   f.stands = t.s.ground_entity != gc::kRtcwEntityNone;
   f.alight = flames_on(t.s, f, t.in.time_ms);
   breathe_fire(t, f);
+  add_haunt(t, f);
   t.out.figures.push_back(f);
 }
 
@@ -557,12 +576,12 @@ void add_glow(Told& t) {
 constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73, kHatOff = 78,
                   kAlarmGone = 85, kInPieces = 90, kApart = 101, kEffect = 102, kSmallBlast = 107,
                   kSmoke = 95, kGreatBlast = 108, kShards = 114, kLeak = 116, kSlick = 118,
-                  kSlickGone = 119, kDust = 131;
+                  kSlickGone = 119, kDust = 131, kGate = 140;
 int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
   if (number == 0) return 0;
-  for (const int32_t e :
-       {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone, kInPieces, kApart,
-        kEffect, kSmallBlast, kGreatBlast, kShards, kSmoke, kDust, kLeak, kSlick, kSlickGone})
+  for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone,
+                          kInPieces, kApart, kEffect, kSmallBlast, kGreatBlast, kShards, kSmoke,
+                          kDust, kLeak, kSlick, kSlickGone, kGate})
     if ((in.wire ? gc::rtcw_mp_event(e) : e) == number) return e;
   return 0;
 }
@@ -604,6 +623,23 @@ RtcwSceneHit blown(int32_t event, const RtcwEntityState& s, RtcwSceneHit h) {
              .holds_ms = s.time2,
              .falls = s.frame == 1};
   return h;
+}
+
+// A gate of the last fight lets a ghost through at the player.
+void add_gate(const RtcwSceneIn& in, const RtcwEntityState& s, int32_t turn, RtcwScene& out) {
+  constexpr float kEyes = 40;
+  RtcwGate& gate = out.gates.emplace_back();
+  gate.turn = turn;
+  gate.haunt.entity = s.number;
+  gate.haunt.kind = RtcwSpiritKind::kWarrior;
+  gate.haunt.prey_entity = s.other_entity2;
+  gate.haunt.after_viewer = s.other_entity2 == in.own_client;
+  std::copy_n(s.origin, 3, gate.haunt.at);
+  for (const RtcwEntityState& who : in.entities) {
+    if (who.number != s.other_entity2) continue;
+    at_time(who.pos, in.time_ms, gate.haunt.prey);
+    gate.haunt.prey[2] += kEyes;
+  }
 }
 
 // What an entity tells struck: a round or a blade by an entity of its own, a missile by itself.
@@ -684,6 +720,8 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
     case kSlick:
     case kSlickGone:
       return out.hits.push_back(blown(event, s, h));
+    case kGate:
+      return add_gate(in, s, h.turn, out);
     case kSmallBlast:
       h.kind = RtcwHitKind::kSmall;
       break;
@@ -830,6 +868,8 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->hits.clear();
   out->beams.clear();
   out->wrecks.clear();
+  out->haunts.clear();
+  out->gates.clear();
   for (const RtcwEntityState& s : in.entities) {
     add_hit(book, in, s, *out);
     if ((s.flags & gc::kRtcwFlagNoDraw) != 0) continue;

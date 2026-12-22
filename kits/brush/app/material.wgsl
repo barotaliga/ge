@@ -121,6 +121,7 @@ struct Record {
   warp_from: vec4f,
   // A figure's burns (material_scene.hpp's `burn`): charred, embers, etched, seed; all 0 none.
   burn: vec4f,
+  rise: vec4f,  // alpha modes 3 and 4: the way up in the map, w the upper bound
 };
 @group(0) @binding(1) var<storage, read> records: array<Record>;
 // 1 x 1: red is the white of the frame played over (its luminance for a display value of 1).
@@ -414,6 +415,19 @@ fn vs_main(given: VertexIn) -> VertexOut {
     // Clear at the eye, whole at the material's range.
     let far = length(pos - records[v.record].eye.xyz) / records[v.record].range;
     bytes.a = floor(clamp(far, 0.0, 1.0) * 255.0);
+  } else if (mode >= 3u) {
+    // By how far the surface faces the way up: whole midway between its bounds and nothing at
+    // them, or (4) half again a whole less half of that.
+    let up = dot(vec3f(dot(records[v.record].place[0].xyz, nrm),
+                       dot(records[v.record].place[1].xyz, nrm),
+                       dot(records[v.record].place[2].xyz, nrm)), records[v.record].rise.xyz);
+    var share = 1.5 - 0.5 * up;
+    if (mode == 3u) {
+      let low = records[v.record].range;
+      let reach = max((records[v.record].rise.w - low) * 0.5, 1e-6);
+      share = 1.0 - abs(up - low - reach) / reach;
+    }
+    bytes.a = floor(clamp(records[v.record].add.a * share, 0.0, 255.0));
   }
   // In fog a blended stage gives way as the fog covers what is under it.
   let fade = records[v.record].fog.fade;

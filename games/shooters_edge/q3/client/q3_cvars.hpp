@@ -13,7 +13,7 @@
 // ge:keywords q3 cvars add_q3_cvars cg_drawstatus cg_drawicons cg_draw3dicons
 // ge:keywords cg_drawtimer cg_drawfps cg_drawattacker cg_drawammowarning cg_drawrewards
 // ge:keywords cg_drawcrosshair cg_crosshairsize cg_crosshairx cg_crosshairy crosshair_size
-// ge:keywords q3_key_spelling joy1 aux1 hex-key-name r_mode r_gamma r_intensity modelist
+// ge:keywords r_mode r_gamma r_intensity modelist
 // ge:keywords cl_mouseaccel s_initsound con_notifytime timegraph debuggraph graphheight
 // ge:skill console shooter
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
@@ -119,12 +119,6 @@ struct Q3PlaySwitches {
   bool smooth_clients = false;
 };
 Q3PlaySwitches& q3_play_switches();
-
-// The game's spellings of keys ours names otherwise (console/binds.hpp's GameKeyNames): `joy1`
-// to `joy12` the pad's buttons (a b x y, the bumpers, back and start, the sticks, the triggers),
-// `aux1` to `aux4` its hat (up, right, down, left), and `0x` with two hex digits the key with
-// that number; "" for one ours has no key for (the further joystick and auxiliary buttons).
-std::string q3_key_spelling(std::string_view part);
 
 // The game's line for a press of `key` (ours, normalized) that no bind takes, or "" where the game
 // says nothing: it speaks only of its buttons numbered from 200 up, of ours the pad's hat (AUX1 to

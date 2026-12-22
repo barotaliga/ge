@@ -263,10 +263,10 @@ TEST(a_map_pack_is_kept_beside_its_map) {
   ge::gen3::packs_tell(list, info);
   CHECK(ge::gen3::packet_info_value(info, "sv_mapPack") == "maps/q3ctfx.pk3");
   // Fetched under its alias, ours keeps it beside the map; any other pack as it was asked for.
-  CHECK(q3_kept_pack_name(info, "Q3CTFx", "baseq3/maps-q3ctfx.pk3") == "baseq3/maps/q3ctfx.pk3");
-  CHECK(q3_kept_pack_name(info, "q3dm1", "baseq3/maps-q3ctfx.pk3") == "baseq3/maps-q3ctfx.pk3");
-  CHECK(q3_kept_pack_name(info, "q3ctfx", "baseq3/arena.pk3") == "baseq3/arena.pk3");
-  CHECK(q3_kept_pack_name("\\sv_pure\\0", "q3ctfx", "baseq3/maps-q3ctfx.pk3") ==
+  CHECK(gen3_kept_pack_name(info, "Q3CTFx", "baseq3/maps-q3ctfx.pk3") == "baseq3/maps/q3ctfx.pk3");
+  CHECK(gen3_kept_pack_name(info, "q3dm1", "baseq3/maps-q3ctfx.pk3") == "baseq3/maps-q3ctfx.pk3");
+  CHECK(gen3_kept_pack_name(info, "q3ctfx", "baseq3/arena.pk3") == "baseq3/arena.pk3");
+  CHECK(gen3_kept_pack_name("\\sv_pure\\0", "q3ctfx", "baseq3/maps-q3ctfx.pk3") ==
         "baseq3/maps-q3ctfx.pk3");
 }
 
@@ -350,7 +350,7 @@ TEST(the_dedicated_server_plays_a_map_out_of_its_pack_and_sends_it_whole) {
   std::string said;
   for (const Q3ClientEvent& e : events) said += e.text + "; ";
   CHECK_MSG(join.end.fetch.bytes == pack && serve.host.end.packs_sent == 1, said);
-  CHECK(q3_kept_pack_name(system, "hall", missing[0]) == "baseq3/maps/hall.pk3");
+  CHECK(gen3_kept_pack_name(system, "hall", missing[0]) == "baseq3/maps/hall.pk3");
   gs::server_close(server);
   ge::test::clear_dir(base);
 }
