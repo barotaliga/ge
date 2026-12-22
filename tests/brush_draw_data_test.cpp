@@ -28,6 +28,7 @@
 #include <utility>
 #include <vector>
 
+#include "brush/app/bsp_cull.hpp"
 #include "brush/app/bsp_flames.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/material_scene.hpp"
@@ -917,6 +918,7 @@ TEST(a_46_maps_coordinates_light_and_face_marks_become_the_scenes) {
   pictures[met[0]].light = br::FaceLight::vertices;
   pictures[met[1]].hidden = true;
   pictures[met[2]].opacity = 0.3f;
+  pictures[met[3]].both_sides = true;  // a grate, seen from behind too
   ba::TextureSource source;
   source.pictures = &pictures;
   ba::Scene s;
@@ -980,6 +982,8 @@ TEST(a_46_maps_coordinates_light_and_face_marks_become_the_scenes) {
     }
   }
   CHECK(paged > 0 && blocks > 0 && hidden > 0 && windows > 0 && side_by_side);
+  for (uint32_t si = 0; si < map.surfaces.size(); ++si)
+    CHECK(ba::seen_both_sides(s, si) == (map.surfaces[si].texture == met[3]));
 }
 
 TEST(a_46_maps_curves_are_cut_as_finely_as_the_read_asks) {
@@ -1008,6 +1012,26 @@ TEST(a_46_maps_curves_are_cut_as_finely_as_the_read_asks) {
   CHECK(plain > 0);
   CHECK_MSG(fine > plain && plain >= coarse,
             std::to_string(fine) + " " + std::to_string(plain) + " " + std::to_string(coarse));
+}
+
+TEST(a_liquid_s_face_no_pool_covers_is_in_the_modern_look_s_draw) {
+  ba::DrawVertex v{};
+  v.kind = ba::kLava;
+  v.nrm[1] = 0;  // a curtain
+  CHECK(ba::in_draw(v, false, ba::kLava));
+  CHECK(ba::in_draw(v, false, ba::kLavaFall));
+  CHECK(!ba::in_draw(v, false, ba::kWaterFall));
+  CHECK(!ba::in_draw(v, false, ba::kSolid));
+  for (const float up : {1.0f, -1.0f}) {  // a pool's top, its underside
+    v.nrm[1] = up;
+    CHECK(ba::in_draw(v, false, ba::kLava));
+    CHECK(!ba::in_draw(v, false, ba::kLavaFall));
+    CHECK(ba::in_draw(v, true, ba::kLavaFall));  // a rising vat's top
+  }
+  v.kind = ba::kSolid;  // a wall is no liquid's
+  v.nrm[1] = 0;
+  for (const ba::Kind k : {ba::kWaterFall, ba::kSlimeFall, ba::kLavaFall})
+    CHECK(!ba::in_draw(v, false, k));
 }
 
 TEST(a_pad_teleporter_gets_a_column_kept_apart_from_the_faces) {
