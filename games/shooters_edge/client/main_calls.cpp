@@ -237,9 +237,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   menu_host.game_open = true;
   console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
   if (left_own) r.reload_global();
-  cl::SeriesConfig series = r.series_now();
-  series.under_player = nquake.under(console);
-  cl::run_game_settings(console, args.basedir, args.game, *content, series);
+  cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));
   switch_step("Loading the game's rules...");
   if (!cl::load_programs(adapter, files, args.progs, game_content, error, *adapter.game))
     return false;

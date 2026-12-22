@@ -86,6 +86,59 @@ TEST(an_install_s_configs_run_in_its_bundled_client_s_order) {
   CHECK_MSG(joined(again.seen) == "default,preset,main,preset,own", joined(again.seen));
 }
 
+TEST(what_default_cfg_sets_is_the_game_s_default_and_the_player_s_choice_stands_over_it) {
+  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_defaults";
+  ge::test::clear_dir(root);
+  write(root / "id1" / "pak0.pak", "");
+  write(root / kGame / "default.cfg", "always_run 0\nnick Shipped\n");
+  const fs::path own = cl::settings_dir(root.string(), kGame) / "config.cfg";
+  const auto make = [&root](Marks& m) {
+    m.con.cvars().add({.name = "always_run", .fallback = "1", .flags = ge::console::kArchive});
+    m.con.cvars().add({.name = "nick",
+                       .fallback = "player",
+                       .flags = ge::console::kArchive,
+                       .kind = ge::console::CvarKind::text});
+    m.con.set_search_path(cl::config_dirs(root.string(), kGame, first()));
+  };
+  const auto value = [](const Marks& m, const char* name) {
+    return m.con.cvars().find(name)->value;
+  };
+  // The game's own values are in force, and none of them is saved as the player's.
+  Marks fresh;
+  make(fresh);
+  cl::start_configs(fresh.con, root.string(), kGame, first(), {});
+  CHECK(value(fresh, "always_run") == "0");
+  CHECK(value(fresh, "nick") == "Shipped");
+  const std::string untouched = fresh.con.save_text({.binds = false});
+  CHECK_MSG(untouched.find("always_run") == std::string::npos, untouched);
+  CHECK_MSG(untouched.find("nick") == std::string::npos, untouched);
+  // The player's choice is kept, the setting's registered default among them.
+  fresh.con.execute("always_run 1\n");
+  write(own, fresh.con.save_text({.binds = false}));
+  Marks again;
+  make(again);
+  cl::start_configs(again.con, root.string(), kGame, first(), {});
+  CHECK(value(again, "always_run") == "1");
+  CHECK(value(again, "nick") == "Shipped");
+  // The game loaded in a running window: its default.cfg leaves the player's choice alone.
+  fs::remove(own);
+  Marks running;
+  make(running);
+  running.con.execute("always_run 1\n");
+  cl::run_game_settings(running.con, root.string(), kGame, first(), {});
+  CHECK(value(running, "always_run") == "1");
+  CHECK(value(running, "nick") == "Shipped");
+  // A choice that is also the game's default stays the player's in the next game.
+  Marks same;
+  make(same);
+  same.con.execute("always_run 0\n");
+  cl::run_game_settings(same.con, root.string(), kGame, first(), {});
+  same.con.cvars().begin_defaults();
+  same.con.cvars().keep_defaults();
+  CHECK(value(same, "always_run") == "0");
+  CHECK(value(same, "nick") == "player");
+}
+
 TEST(q2_s_install_runs_its_client_s_order) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
@@ -312,6 +365,8 @@ TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
   // F12 takes a screenshot in every game, over the pack's unbindall.
   CHECK(con.binds().get(ge::console::BindMode::game, "f12") == "screenshot");
   CHECK(!c.lookspring);  // the window's own default kept over the pack's lookspring 1
+  const std::string saved = con.save_text({.binds = false});
+  CHECK_MSG(saved.find("lookspring") == std::string::npos, saved);  // and not the player's choice
   // Its mouse speed is a classic config's number: 3 times 0.022 degrees a count.
   CHECK(std::fabs(ge::shooter::yaw_per_count(c) - 0.066) < 1e-9);
   ge::input::InputState in;
@@ -526,31 +581,6 @@ TEST(the_series_config_keeps_the_player_s_binds_never_a_game_s_defaults) {
   CHECK(bound(q1.con, "1") == "use Blaster");
   CHECK(bound(q1.con, "f").empty());
   CHECK(q1.con.binds().changes().empty());
-}
-
-// Another game or mission pack loaded: its default.cfg names the player, sets a mouse speed and a
-// crosshair; the player's own, saved in the series' config, stand over them as at a start.
-TEST(a_game_switched_to_leaves_the_players_name_and_mouse_speed) {
-  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_switch";
-  ge::test::clear_dir(root);
-  write(root / "id1" / "default.cfg", "name Player\nsensitivity 3\ncrosshair 1\n");
-  const fs::path series = root / "series" / "config.cfg";
-  fs::create_directories(series.parent_path());
-  write(series, "name anna\nsensitivity 1.5\n");
-  Marks m;
-  m.con.cvars().add({.name = "name",
-                     .fallback = "player",
-                     .flags = ge::console::kArchive,
-                     .kind = ge::console::CvarKind::text});
-  for (const char* name : {"sensitivity", "crosshair"})
-    m.con.cvars().add({.name = name, .fallback = "0", .flags = ge::console::kArchive});
-  m.con.set_search_path(cl::config_dirs(root.string(), "id1", first()));
-  cl::SeriesConfig config;
-  config.files = {series};
-  (void)cl::run_game_settings(m.con, root.string(), "id1", first(), config);
-  CHECK_MSG(m.con.cvars().find("name")->value == "anna", m.con.cvars().find("name")->value);
-  CHECK(m.con.cvars().find("sensitivity")->number == 1.5);
-  CHECK(m.con.cvars().find("crosshair")->value == "1");  // the game's own, where he has none
 }
 
 // A key the player bound to a game's own spelling of a held button (Quake II's and Quake III's

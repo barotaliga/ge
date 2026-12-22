@@ -207,17 +207,29 @@ void restore_move_keys(con::Console& c, const KeptKeys& k) {
 // levels the view of a player who lets +mlook go; ours is off in every game. A player's own config,
 // run after, sets it as he likes.
 constexpr const char* kKeptSettings[] = {"lookspring"};
-using KeptSettings = std::vector<std::pair<std::string, std::string>>;
+struct KeptSetting {
+  std::string name, value;
+  bool explicit_set = false;
+};
+using KeptSettings = std::vector<KeptSetting>;
 
 KeptSettings keep_window_settings(con::Console& c) {
   KeptSettings k;
   for (const char* name : kKeptSettings)
-    if (const con::Cvar* v = c.cvars().find(name); v != nullptr) k.emplace_back(name, v->value);
+    if (const con::Cvar* v = c.cvars().find(name); v != nullptr)
+      k.push_back({name, v->value, v->explicit_set});
   return k;
 }
 
+// As if the pack's file had not named them: neither its default nor a choice the player made.
 void restore_window_settings(con::Console& c, const KeptSettings& k) {
-  for (const auto& [name, value] : k) c.cvars().set(name, value, con::Source::code);
+  for (const auto& [name, value, explicit_set] : k) {
+    c.cvars().set(name, value, con::Source::code);
+    if (con::Cvar* v = c.cvars().find(name); v != nullptr) {
+      v->explicit_set = explicit_set;
+      v->shipped.reset();
+    }
+  }
 }
 constexpr con::BindMode kKeyModes[] = {con::BindMode::game, con::BindMode::console};
 
@@ -310,19 +322,24 @@ void run_defaults(con::Console& c, const fs::path& root, const std::string& game
     c.binds().set(con::BindMode::game, kScreenshotKey, "screenshot");
 }
 
-// The series' config run by `series.outside`; a session with a config of its own (`-config`): that.
-void run_series_files(con::Console& c, const SeriesConfig& series) {
-  if (!c.config_file().empty()) {
-    run_path(c, c.config_file());
-    return;
+// The settings the player chose, which the next game's default.cfg must not take from them.
+std::vector<std::pair<std::string, std::string>> player_settings(const con::Cvars& cvars) {
+  std::vector<std::pair<std::string, std::string>> out;
+  for (const con::Cvar* v : cvars.sorted())
+    if ((v->flags & con::kArchive) != 0 && (v->flags & con::kReadOnly) == 0 && v->explicit_set &&
+        !v->scoped.contains(cvars.scope()))  // this game's own value stands by itself
+      out.emplace_back(v->name, con::player_value(*v, cvars.scope()));
+  return out;
+}
+
+// Those choices back over what the game's files set, as the player's: kept by a save and by the
+// next game loaded, even where the game's files say the same.
+void put_player_settings(con::Cvars& cvars,
+                         const std::vector<std::pair<std::string, std::string>>& chosen) {
+  for (const auto& [name, value] : chosen) {
+    cvars.set(name, value, con::Source::local);
+    if (con::Cvar* v = cvars.find(name); v != nullptr) v->said = value;
   }
-  const auto run = [&] {
-    for (const fs::path& f : series.files) run_path(c, f);
-  };
-  if (series.outside)
-    series.outside(run);
-  else
-    run();
 }
 
 // Whether default.cfg runs (`fs_default`): the command line's `+set fs_default` first, as it runs
@@ -356,7 +373,8 @@ std::vector<fs::path> config_dirs(const std::string& basedir, const std::string&
 }
 
 bool run_game_settings(con::Console& c, const std::string& basedir, const std::string& game,
-                       const ge::classic::content::Profile& content, const SeriesConfig& series) {
+                       const ge::classic::content::Profile& content,
+                       const std::function<void(std::span<const fs::path>)>& under_player) {
   const fs::path root = basedir.empty() ? fs::path(".") : fs::path(basedir);
   const fs::path own = settings_dir(basedir, game) / con::kConfigFile;
   ConfigsRun out;
@@ -366,15 +384,18 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
   if (defaults_wanted(c, {})) {
     // The player's own binds laid over the new game's defaults, never the last game's defaults.
     const std::vector<con::BindChange> mine = c.binds().changes();
-    c.drop_default_aliases();  // the last game's own aliases go; the player's stay
+    c.drop_default_aliases();    // the last game's own aliases go; the player's stay
+    c.cvars().begin_defaults();  // the last game's own values go too
+    const std::vector<std::pair<std::string, std::string>> chosen = player_settings(c.cvars());
     run_defaults(c, root, game, content, load_order_of(content), out);
-    if (series.under_player) series.under_player({&own, 1});  // a preset's binds: game defaults
+    if (under_player) under_player({&own, 1});  // a preset's binds among the game's defaults
+    c.cvars().keep_defaults();
+    put_player_settings(c.cvars(), chosen);
     c.binds().keep_defaults();
     c.keep_alias_defaults();
     c.binds().apply(mine);
-    run_series_files(c, series);  // the player's settings over the pack's own, as at a start
-  } else if (series.under_player) {
-    series.under_player({&own, 1});
+  } else if (under_player) {
+    under_player({&own, 1});
   }
   const bool ran = run_path(c, own);
   ge::classic::register_game_config(c);
@@ -393,7 +414,13 @@ void run_global_settings(con::Console& c, const std::string& basedir, const std:
   const ge::classic::ClassicModeQuiet same_size;  // the window keeps its size (video_modes.hpp)
   const KeptKeys console_keys = keep_console_keys(c);
   ge::classic::put_back_defaults(c);
-  run_series_files(c, series);
+  const auto run_series = [&] {
+    for (const fs::path& f : series.files) run_path(c, f);
+  };
+  if (series.outside)
+    series.outside(run_series);
+  else
+    run_series();
   run_path(c, settings_dir(basedir, game) / con::kConfigFile);
   restore_console_keys(c, console_keys);
 }
@@ -495,6 +522,8 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
     switch (step) {
       case StartStep::defaults:
         steps.push_back(own_step([&] {
+          // What the game's own files set is its default, never saved as the player's choice.
+          c.cvars().begin_defaults();
           if (defaults_wanted(c, sets)) run_defaults(c, root, game, content, order, out);
           if (series.under_player) {
             std::vector<fs::path> player = series.files;
@@ -502,6 +531,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
             player.push_back(own);
             series.under_player(player);
           }
+          c.cvars().keep_defaults();
         }));
         break;
       case StartStep::autoexec_before_main:
