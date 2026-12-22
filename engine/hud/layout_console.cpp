@@ -238,6 +238,7 @@ void register_layout(console::Console& con, Layout& layout) {
   const auto text = [](double v) { return core::num::to_string(v); };
   cv.bind({.name = "hud_scale",
            .fallback = "1",
+           .flags = console::kArchive,
            .help = "The whole HUD's size, times the frame's.",
            .min = 0.25,
            .max = 4,
@@ -246,6 +247,7 @@ void register_layout(console::Console& con, Layout& layout) {
           &layout.scale);
   cv.bind({.name = "hud_alpha",
            .fallback = "1",
+           .flags = console::kArchive,
            .help = "How opaque the whole HUD is.",
            .min = 0,
            .max = 1,
@@ -255,6 +257,7 @@ void register_layout(console::Console& con, Layout& layout) {
   const std::string margin = text(layout.margin);
   cv.bind({.name = "hud_margin",
            .fallback = margin,
+           .flags = console::kArchive,
            .help = "The pixels at the reference size between the screen's safe edge and the HUD.",
            .min = 0,
            .max = 200,

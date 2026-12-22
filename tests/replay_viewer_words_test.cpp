@@ -40,6 +40,14 @@ struct Desk {
 
 }  // namespace
 
+TEST(the_viewers_settings_are_saved_as_the_players) {
+  Desk d, next;
+  d.con.execute("demo_bar 2; demo_skip_back 7; demo_skip_forward 20");
+  next.con.execute(d.con.save_text());
+  CHECK(next.face.settings.bar == 2);
+  CHECK(next.face.settings.skip.back_s == 7 && next.face.settings.skip.ahead_s == 20);
+}
+
 TEST(speed_is_held_to_twenty_and_said) {
   Desk d;
   CHECK(d.said("demo_speed 50") == "Playback speed 20.");

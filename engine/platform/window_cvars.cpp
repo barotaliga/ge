@@ -38,6 +38,7 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
   w.modelist = w.modes_applied = default_modelist();
   con.cvars().bind({.name = "vid_fullscreen",
                     .fallback = "0",
+                    .flags = console::kArchive,
                     .help = "Whether the window covers the whole screen, and in which mode.",
                     .kind = console::CvarKind::integer,
                     .min = 0,
@@ -55,6 +56,7 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                    &w.fullscreen_back);
   con.cvars().bind({.name = "vid_modelist",
                     .fallback = w.modelist,
+                    .flags = console::kArchive,
                     .help = "The full-screen modes vid_fullscreen picks from, counted from 1.",
                     .kind = console::CvarKind::text,
                     .values = "words: desktop (the desktop's own mode) or WxH, WxH@Hz, "
@@ -96,6 +98,7 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                    &w.hdr);
   con.cvars().bind({.name = "vid_display",
                     .fallback = "0",
+                    .flags = console::kArchive,
                     .help = "The display vid_fullscreen covers.",
                     .kind = console::CvarKind::integer,
                     .values = "0: the one the window is on (the default); 1..N: that one of the "
@@ -103,6 +106,7 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                    &w.display);
   con.cvars().bind({.name = "volume",
                     .fallback = "0.7",
+                    .flags = console::kArchive,
                     .help = "The game's sound, a played demo's sounds and voices too.",
                     .kind = console::CvarKind::number,
                     .min = 0,
@@ -417,6 +421,7 @@ void add_mouse_sound(console::Console& con, WindowCvars& w) {
          &w.grab);
   v.bind({.name = "s_hrtf",
           .fallback = "0",
+          .flags = console::kArchive,
           .help = "Whether the game's sounds are heard as two ears hear them, for headphones: a "
                   "sound to one side reaches the far ear a moment later, quieter and duller.",
           .kind = console::CvarKind::integer,
