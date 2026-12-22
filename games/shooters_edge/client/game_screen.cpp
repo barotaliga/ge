@@ -38,6 +38,11 @@ GameScreen* page_screen(const GameScreens& screens) {
   return nullptr;
 }
 
+bool page_stands(const GameScreens& screens) {
+  const GameScreen* const s = page_screen(screens);
+  return s != nullptr && s->page().stands;
+}
+
 void draw_screens_page(const GameScreens& screens, ge::ui::DrawList& dl, double t, int width,
                        int height) {
   if (GameScreen* s = page_screen(screens)) s->draw_page(dl, t, width, height);

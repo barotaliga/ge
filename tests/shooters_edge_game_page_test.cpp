@@ -50,8 +50,12 @@ TEST(the_first_screen_whose_page_is_up_has_it_and_is_drawn) {
   CHECK(cl::page_screen(screens) == nullptr);
   cl::draw_screens_page(screens, dl, 0, 640, 480);
   CHECK(p->drawn == 0);
-  p->ask = {.up = true, .stands = true};
-  CHECK(cl::page_screen(screens) == p);
+  p->ask = {.up = false, .stands = true};
+  CHECK(!cl::page_stands(screens));  // asked only of a page that is up
+  p->ask = {.up = true};
+  CHECK(cl::page_screen(screens) == p && !cl::page_stands(screens));
+  p->ask.stands = true;
+  CHECK(cl::page_screen(screens) == p && cl::page_stands(screens));
   cl::draw_screens_page(screens, dl, 0, 640, 480);
   CHECK(p->drawn == 1);
   // A screen with no page of its own leaves ESCAPE to the menu.
