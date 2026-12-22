@@ -1,10 +1,10 @@
-// Return to Castle Wolfenstein's fog handed to the picture (rtcw/client/rtcw_view_fog.hpp): what a
-// map's materials name, and the fog a view stands in as the frame's.
+// Return to Castle Wolfenstein's fog handed to the picture (rtcw/client/gpu_rtcw_view_fog.hpp):
+// what a map's materials name, and the fog a view stands in as the frame's.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's view fog as the classic picture's
 // ge:keywords test rtcw rtcw_view_fog rtcw_map_fogs rtcw_frame_fog distance-fog
 // ge:skill testing render
-#include "shooters_edge/rtcw/client/rtcw_view_fog.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 
 #include "check.hpp"
 

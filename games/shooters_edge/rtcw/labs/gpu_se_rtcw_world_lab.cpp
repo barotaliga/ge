@@ -42,9 +42,9 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/labs/gpu_world_views.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
-#include "shooters_edge/rtcw/client/rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "ui/draw.hpp"
 
