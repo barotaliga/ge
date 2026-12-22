@@ -768,7 +768,7 @@ constexpr Entry kEntries[] = {
      .needs = "r_viewmodel"},
     {.page = "video",
      .id = "r_item_models",
-     .text = "ARMOUR AND HEALTH",
+     .text = "ARMOR AND HEALTH",
      .kind = ItemKind::choice,
      .hint = "How the armour and health on the ground look: the game's own, or VITALS, worn steel "
              "and ember-lit glass. Only the look changes, and only you see it.",

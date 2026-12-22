@@ -2,7 +2,7 @@
 title: Items for three games fail one game at a time, and only on its maps
 date: 2026-12-22
 scope: games/shooters_edge/content/models/vitals
-concepts: [pickup, items, vitals, glow, marks, dark-corner, map-spots, r_item_models, before-side]
+concepts: [pickup, items, vitals, glow, marks, dark-corner, map-spots, item-models, before-side]
 ---
 
 The armour and health (M126d) passed every sheet in a viewer, then three faults showed on maps only:

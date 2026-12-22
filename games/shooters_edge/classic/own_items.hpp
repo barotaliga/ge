@@ -60,9 +60,8 @@ struct OwnItems {
 
 // A game's file, by its path and skin, and the item drawn in its place.
 struct OwnItemRow {
-  std::string_view path;
+  std::string_view path, item;
   int skin = 0;
-  std::string_view item;
   float at[3] = {0, 0, 0};  // where the item stands, map units from the game's own origin
 };
 // Every row, a path's own side by side in its skins' order.

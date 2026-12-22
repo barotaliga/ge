@@ -170,7 +170,7 @@ bool add_existing(Thing& t, const Files& f, const std::string& path, int skin, f
         a[c] = v[1]->pos[c] - v[0]->pos[c], b[c] = v[2]->pos[c] - v[0]->pos[c];
       float n[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
                     a[0] * b[1] - a[1] * b[0]};
-      const float len = std::max(std::hypot(n[0], n[1], n[2]), 1e-6f);
+      const float len = std::max(std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), 1e-6f);
       for (float& c : n) c /= len;
       for (const uint32_t k : {0u, 2u, 1u}) {
         t.shape.idx.push_back(uint32_t(t.shape.part.size()));
@@ -308,7 +308,7 @@ void run(gl::Lab& lab) {
     } else {
       error.clear();
       if (!add_existing(theirs, files, file, row.skin, light, error)) {
-        if (!error.empty()) lab.note(file + ": " + error);
+        if (!error.empty()) lab.note(error.insert(0, file + ": "));
         continue;  // another game's file
       }
       // The third family's health is a mark inside a ball of its own file.

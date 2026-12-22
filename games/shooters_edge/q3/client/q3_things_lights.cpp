@@ -64,8 +64,8 @@ bool Q3Things::read(const ThingsRead& r) {
       // One of ours in its place stands alone: no globe, no ring (r_item_models).
       if (m == 1 && item_own_[row]) continue;
       item_own_[row] = m == 0 && q3_read_own_item(r, table[row].models[0], 0, items_[row][0]);
-      item_read_[row][m] = item_own_[row] || q3_read_thing(r, std::string(table[row].models[m]),
-                                                           items_[row][m]);
+      item_read_[row][m] =
+          item_own_[row] || q3_read_thing(r, std::string(table[row].models[m]), items_[row][m]);
       if (!item_read_[row][m]) continue;
       Size both = q3_size_of(items_[row][0].model);
       both += q3_size_of(items_[row][1].model);
