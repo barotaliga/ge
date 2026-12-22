@@ -286,8 +286,10 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   const bool movie = cl::film_step(listen.film, listen.cinematic, files, synth, cmd.buttons != 0,
                                    ui_up, !listen.pending_map.empty(), t);
   for (const std::string& line : std::exchange(listen.film.said, {})) tell(line, t);
-  const bool paused = movie || (game_cvars.session.autopause && listen.server != nullptr && ui_up &&
-                                cl::listen_players(listen) <= 1);
+  const cl::GameScreen* page = cl::page_screen(game_cvars.screens);
+  const bool waits = (game_cvars.session.autopause && ui_up) || (page && page->page().stands);
+  const bool paused =
+      movie || (waits && listen.server != nullptr && cl::listen_players(listen) <= 1);
   const double moved = cl::session_game_dt(game_cvars.session, win.host_framerate, wall);
   cl::session_frame(console, game_cvars.session, remote, listen, paused, game_menu.open());
   const int frames = paused ? 0 : cl::listen_advance(listen, moved, cmd);
@@ -413,7 +415,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
                                        false);
   }
   const bool scores_on =  // the score keys (TAB: +showscores), unless scr_draw2d hides them
-      !con_keys.held && !was_open && cl::shows_scores(game_cvars.screen_2d);
+      !con_keys.held && !was_open && !f.page_up && cl::shows_scores(game_cvars.screen_2d);
   cl::draw_scores(overlay, listen, game_menu.art(), w, h, scores_on && cl::scores_held(controls),
                   win.level_stats, board_view, scores_on && cl::team_scores_held(controls),
                   win.show_pause, win.print_speed, se::status_bar_unit(hud));
@@ -421,6 +423,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art), pacing.times,
                          win.show_turtle, false);
   voice.draw(overlay, w, h);  // cr_awards' medal (remix_medals.hpp)
+  cl::draw_screens_page(game_cvars.screens, overlay, t, w, h);
   cl::draw_cinematic(overlay, listen.film, w, h);
   game_menu.draw(overlay, w, h, t);
   con_view.frame(wall);

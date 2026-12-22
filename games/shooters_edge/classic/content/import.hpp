@@ -21,8 +21,9 @@
 // **Release archives** and **mission packs**: below, at `open_tree` and `find_packs`.
 //
 // **What is copied**: only what the game and its official mission packs need: the numbered packs
-// (`pak0.pak` ..., `pak0.pk3` ...) at the top of the base, multiplayer and pack folders, and the
-// folders a release ships loose (`video`, `players`, `skins`); never a client's or a mod's folder,
+// (`pak0.pak` ..., `pak0.pk3` ..., and those by a game's other stems, `Profile::more_stems`) at
+// the top of the base, multiplayer and pack folders, and the folders a release ships loose
+// (`video`, `players`, `skins`); never a client's or a mod's folder,
 // another archive, programs, saves, configs, demos or loose maps. The words-by-key table
 // (`localization/loc_english.txt`) is taken out of the release's `*.kpf` beside the base folder
 // and kept loose in it. A file already there with the same size and SHA-256 is left alone; one
@@ -37,7 +38,7 @@
 // (`ImportReport::unchanged`). A source that changed, or a copy that lost a file, is taken in again
 // as above. A taken file written before mission packs were known
 // (its first line other than `taken 3`) never counts: that source is taken in again, its packs
-// with it.
+// with it. Neither does one whose list of a game's other stems (its `stems` line) is not today's.
 //
 // **The music** (`import_game`'s `music`): the disc image's audio tracks (disc track N is track N);
 // music files found anywhere in the tree (any folder named `music`, `cdtracks` or `soundtrack`, or

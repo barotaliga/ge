@@ -39,6 +39,8 @@ const char* game_of(DemoFormat f) {
       return "Quake II";
     case DemoFormat::q3:
       return "Quake III Arena";
+    case DemoFormat::gen3:  // its module knows which; the list names none
+      return "";
   }
   return "";
 }

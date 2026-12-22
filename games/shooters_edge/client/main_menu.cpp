@@ -190,6 +190,16 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
   auto& wall = f.wall;
   auto& was_open = f.was_open;
   auto& watched = f.watched;
+  bool page_escape = false;  // ESCAPE was the page's own
+  if (f.page != nullptr && !con_keys.held && !was_open) {
+    cl::PageInput in{.queue = &queue, .held = &held, .width = r.w, .height = r.h, .t = t};
+    in.pointer = mouse.pointer();  // a held pointer is frozen: the page then reads only the keys
+    if (in.pointer) {
+      in.pointer_x = input.pointer_x * px_per_unit;
+      in.pointer_y = input.pointer_y * px_per_unit;
+    }
+    page_escape = f.page->page_input(in);
+  }
   {
     using ge::platform::Key;
     ge::ui::MenuInput mi;
@@ -222,9 +232,9 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     // A benchmark's Escape stops the run (below) and opens nothing.
     const bool at_start = !first_pictures.valid() && std::exchange(menu_at_start, false) &&
                           !remote.active;  // a server joined meanwhile: its level, no menu
-    const bool opening =
-        (!con_keys.held && !was_open && (!bench.active || watched) && input.tapped(Key::escape)) ||
-        at_start || (idle && !was_open);
+    const bool opening = (!con_keys.held && !was_open && !page_escape &&
+                          (!bench.active || watched) && input.tapped(Key::escape)) ||
+                         at_start || (idle && !was_open);
     const bool load_menu = cl::keep_autosave(listen, files);  // Quake II's; a death's ask
     if (opening || load_menu || game_menu.toggling())         // the slots' lines read again
       menu_host.saves = cl::save_slot_labels(
