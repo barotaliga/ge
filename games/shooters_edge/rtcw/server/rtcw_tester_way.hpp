@@ -1,0 +1,69 @@
+// THE TESTER'S WAYS THROUGH A LEVEL (rtcw_tester.hpp): places a player can stand, a cell apart,
+// found by moving his box through the level's own collision, and the shortest way over them. The
+// characters' bot maps end at what no character passes; this knows every way a player has.
+//
+// - **A place** is a cell of the plan with the floor under it. From one the box goes to each of
+//   the eight round it as the player's move would: up a step, across, and down on the floor there.
+//   Where standing does not fit, it is tried crouched; where a step is not enough, a jump's height.
+//   A floor lower than `kDrop` is too deep to fall. A ladder's face ahead leads up it to the first
+//   ledge the box goes on to.
+// - **What opens is open**: doors (but those locked for good, or to a switch away from them),
+//   what breaks, and every body are left out of the collision, as the player gets past them. A door
+//   that stands open is a wall where it stands, and the rest of the level's brushes stand where
+//   they are when the way is asked for.
+// - **The way** (`rtcw_way_find`): the cheapest over the places, by the distance with a jump, a
+//   crouch and a fall costing more, to the first place where his box, or his fall to it, meets the
+//   goal's. The places are kept, so a level is felt out once; `rtcw_way_forget` has those about a
+//   place felt anew, as when a door stands open in the way.
+//
+// ge:summary Return to Castle Wolfenstein's tester's ways: standing places and the way over them
+// ge:keywords rtcw tester pathfinding navigation grid standing-places a-star ladder crouch jump
+// ge:skill shooter bots
+// ge:test tests/rtcw_tester_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <unordered_map>
+#include <vector>
+
+#include "shooter/vec.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+
+namespace shooters_edge::server {
+
+// How the player gets to a place from the one before.
+enum class RtcwGait : uint8_t { kWalk, kCrouch, kJump, kFall, kClimb };
+
+struct RtcwWayPoint {
+  sh::Vec3f at;  // his origin, standing there
+  RtcwGait gait = RtcwGait::kWalk;
+};
+
+// A place's way out: the place it leads to, how, and its cost in units.
+struct RtcwWayOut {
+  int32_t to = 0;
+  float cost = 0;
+  RtcwGait gait = RtcwGait::kWalk;
+};
+struct RtcwStand {
+  sh::Vec3f at;
+  bool felt = false;  // its ways out are known
+  std::vector<RtcwWayOut> out;
+};
+
+struct RtcwWays {
+  std::vector<RtcwStand> stands;
+  std::unordered_map<int64_t, int32_t> by_cell;
+  std::vector<RtcwEnt> ents;  // the level's, what opens left out
+  int32_t felt = 0;           // places felt out so far
+  int32_t most = 200'000;     // places one asking may look at
+};
+
+// The way of the player in `slot` from where he is to a place whose box meets `lo`..`hi`; empty
+// when there is none.
+std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
+                                        sh::Vec3f lo, sh::Vec3f hi);
+// The ways out of the places within `within` of `at` are felt out anew when next asked for.
+void rtcw_way_forget(RtcwWays& ways, sh::Vec3f at, float within);
+
+}  // namespace shooters_edge::server
