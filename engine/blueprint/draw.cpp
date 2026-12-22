@@ -18,9 +18,12 @@
 
 namespace ge::blueprint {
 namespace {
-constexpr float kHold = 0.9f;    // texels: colour is held to the source over about this much
-constexpr float kFlake = 0.35f;  // how much of a texel's own grain comes back as a flake of it
-constexpr float kFine = 2.0f;    // and how much as grain finer than it
+constexpr float kHold = 0.6f;    // texels: colour is held to the source over about this much
+constexpr float kLoose = 0.7f;   // texels: how far the drawing is softened where it is grain
+constexpr float kCrisp = 0.8f;   // how far a soft edge is pulled apart, against the mean around it
+constexpr float kNear = 0.6f;    // texels: that mean
+constexpr float kFine = 1.2f;    // the grain finer than a texel, against the grain at a texel
+constexpr float kRelief = 1.4f;  // the reader draws a bump it is unsure of flatter than it is
 
 LabPlanes less(const LabPlanes& source, const LabPlanes& drawing, int scale) {
   LabPlanes out(source.l.w, source.l.h);
@@ -35,6 +38,34 @@ Plane at_scale(const Plane& p, int scale) {
   return scale < kReaderScale   ? shrunk(p, kReaderScale / scale)
          : scale > kReaderScale ? grown(p, scale / kReaderScale)
                                 : p;
+}
+
+// What the reader left soft, pulled apart: each point away from the mean around it, and no further
+// than the source's own texels go, so nothing rings.
+void crisp(LabPlanes& p, const LabPlanes& source, const Plane& line, int scale) {
+  Plane* to[] = {&p.l, &p.a, &p.b};
+  const Plane* from[] = {&source.l, &source.a, &source.b};
+  const int sw = source.l.w, sh = source.l.h;
+  for (int c = 0; c < 3; ++c) {
+    Plane low(sw, sh), high(sw, sh);
+    for (int y = 0; y < sh; ++y)
+      for (int x = 0; x < sw; ++x) {
+        float a = 1e9f, b = -1e9f;
+        for (int j = -1; j <= 1; ++j)
+          for (int i = -1; i <= 1; ++i) {
+            const float v = from[c]->wrapped(x + i, y + j);
+            a = std::min(a, v), b = std::max(b, v);
+          }
+        low.at(x, y) = a, high.at(x, y) = b;
+      }
+    const Plane lo = grown(low, scale), hi = grown(high, scale),
+                soft = blurred(*to[c], kNear * static_cast<float>(scale));
+    for (size_t i = 0; i < soft.v.size(); ++i) {
+      const float v = to[c]->v[i];
+      to[c]->v[i] = std::clamp(v + kCrisp * (0.4f + 0.6f * line.v[i]) * (v - soft.v[i]),
+                               std::min(v, lo.v[i]), std::max(v, hi.v[i]));
+    }
+  }
 }
 }  // namespace
 
@@ -54,18 +85,19 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
       for (size_t i = 0; i < back.v.size(); ++i) drawn[c]->v[i] += back.v[i];
     }
   }
+  const Plane line = lines_of(ground.drawing, kReaderScale);
+  // A grain is not drawn but grown: what the reader made of it is let go, for the flakes to take.
+  for (Plane* p : drawn) {
+    const Plane soft = blurred(*p, kLoose * static_cast<float>(kReaderScale));
+    for (size_t i = 0; i < p->v.size(); ++i) p->v[i] = mix(soft.v[i], p->v[i], line.v[i]);
+  }
   ground.grain = less(undithered(given), ground.drawing, kReaderScale);
   ground.noise = grain_size(ground.grain);
-  for (size_t i = 0; i < ground.noise.v.size(); ++i) {
-    // A blade of grass is painted a texel wide: there the grain is the drawing.
-    ground.grain.set(i, ground.grain.get(i) * mix(kFlake, 1.0f, m.blades.v[i]));
-    ground.noise.v[i] *= kFine;
-  }
+  for (float& v : ground.noise.v) v *= kFine;
   // The reader draws an edge as soft as it is unsure of its place: smoothed along its line and
   // pulled together across it. The bumps stay as they were read, which is nearer the truth.
-  Redraw how;
-  how.least = 0.01f;
-  redraw_lines(ground.drawing, kReaderScale, how, 0.0f);
+  redraw_lines(ground.drawing, kReaderScale);
+  crisp(ground.drawing, given, line, kReaderScale);
   Plane light = at_scale(r.light, o.scale);
   for (Plane* p : drawn) *p = at_scale(*p, o.scale);
   const Marks marks = grow_marks(ground, m, o.scale, o.seed);
@@ -84,7 +116,8 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   const size_t count = shape.v.size();
   g.colour = std::move(ground.drawing);
   g.height = Plane(g.w, g.h);
-  for (size_t i = 0; i < count; ++i) g.height.v[i] = o.relief * (shape.v[i] + marks.height.v[i]);
+  for (size_t i = 0; i < count; ++i)
+    g.height.v[i] = o.relief * (kRelief * shape.v[i] + marks.height.v[i]);
   // The painter's lamp out of the colour, as far as asked; the marks go on after it.
   if (o.delight > 0)
     for (size_t i = 0; i < count; ++i) {

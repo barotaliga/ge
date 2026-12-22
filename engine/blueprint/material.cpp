@@ -159,7 +159,7 @@ constexpr std::array<Habit, kKinds> kHabits = {{
 }};
 // What a name counts for against the reader's own squared likelihoods (at most 1 in all): it
 // settles a doubt, and does not turn a surface the reader is sure of.
-constexpr float kNamed = 0.35f;
+constexpr float kNamed = 0.8f;
 // Rust on a metal: flakes that stand off it.
 constexpr Habit kCrust{.ragged = 0.8f,
                        .crisp = 11,
@@ -171,6 +171,32 @@ constexpr Habit kCrust{.ragged = 0.8f,
                        .fine_relief = 2.4f,
                        .rough = 0.92f,
                        .rough_swing = 0.1f};
+
+// Where grass grows on a texture that is named for it. Green gathered in places and missing in
+// others is tufts among stones; green all over, or specks of it everywhere, is a lawn, and all of
+// it grows.
+Plane lawn_of(const LabPlanes& source) {
+  const Plane l = blurred(source.l, 0.6f), a = blurred(source.a, 0.6f), b = blurred(source.b, 0.6f);
+  Plane green(l.w, l.h);
+  for (size_t i = 0; i < green.v.size(); ++i)
+    green.v[i] = ramp(0.015f, 0.055f, (0.6f * b.v[i] - a.v[i]) / std::max(l.v[i], 0.12f));
+  const Plane patch = blurred(green, 2.5f);
+  if (quantile(patch, 0.15f) < 0.12f && quantile(patch, 0.95f) > 0.25f) return blurred(green, 0.7f);
+  return Plane(l.w, l.h, 1.0f);
+}
+
+// Rust, if this is metal: a hue that holds over a place and leans to red. Paint and brass do not.
+Plane rust_of(const LabPlanes& source) {
+  const Plane l = blurred(source.l, 1.2f), a = blurred(source.a, 1.2f), b = blurred(source.b, 1.2f);
+  Plane rust(l.w, l.h);
+  for (size_t i = 0; i < rust.v.size(); ++i) {
+    const float hue = std::sqrt(a.v[i] * a.v[i] + b.v[i] * b.v[i]) / std::max(l.v[i], 0.12f);
+    const float red =
+        ramp(0.25f, 0.6f, a.v[i] / (std::fabs(b.v[i]) + 0.004f)) * ramp(0.0f, 0.01f, b.v[i]);
+    rust.v[i] = red * ramp(0.09f, 0.18f, hue);
+  }
+  return rust;
+}
 }  // namespace
 
 std::string_view kind_name(Kind k) { return kNames[static_cast<size_t>(k)]; }
@@ -199,6 +225,7 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
   }
   if (hint != Kind::unknown) m.kind = hint;
   const Plane metal = shrunk(r.metal, kReaderScale), rough = shrunk(r.rough, kReaderScale);
+  const Plane rust = rust_of(source);
   constexpr size_t kFields = sizeof(Habit) / sizeof(float);
   using Fields = std::array<float, kFields>;
   m.habit.resize(count);
@@ -206,7 +233,7 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
   m.rougher = Plane(m.w, m.h), m.metaller = Plane(m.w, m.h);
   for (size_t i = 0; i < count; ++i) {
     Fields sum{};
-    float all = 0, seen = 0, seen_rough = 0, seen_metal = 0;
+    float all = 0, crusted = 0, seen = 0, seen_rough = 0, seen_metal = 0;
     const auto add = [&](const Habit& h, float w) {
       const Fields f = std::bit_cast<Fields>(h);
       for (size_t q = 0; q < kFields; ++q) sum[q] += w * f[q];
@@ -219,8 +246,10 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
       const Kind kind = static_cast<Kind>(k);
       if (kind == hint) w += kNamed;
       if (kind == Kind::metal) {  // where it is no longer bare, it is crusted or painted over
-        const float crust = ramp(0.6f, 0.3f, metal.v[i]) * ramp(0.68f, 0.85f, rough.v[i]);
-        add(kCrust, w * crust);
+        const float crust =
+            std::max(rust.v[i], ramp(0.6f, 0.3f, metal.v[i]) * ramp(0.68f, 0.85f, rough.v[i]));
+        crusted = w * crust;
+        add(kCrust, crusted);
         w *= 1 - crust;
       }
       add(kHabits[k], w);
@@ -233,12 +262,12 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
       m.rougher.v[i] = say * (named.rough - seen_rough / seen);
       m.metaller.v[i] = say * (named.metal - seen_metal / seen);
     }
-    const auto of = [&](Kind k) { return share[static_cast<size_t>(k)].v[i]; };
-    m.blades.v[i] =
-        hint == Kind::grass
-            ? ramp(0.7f, 0.4f, of(Kind::brick) + of(Kind::metal) + of(Kind::wood) + of(Kind::glass))
-            : ramp(0.35f, 0.7f, of(Kind::grass));
+    crusted *= rust.v[i] / all;
+    m.rougher.v[i] = mix(m.rougher.v[i], kCrust.rough - rough.v[i], crusted);
+    m.metaller.v[i] = mix(m.metaller.v[i], 0.15f - metal.v[i], crusted);
+    m.blades.v[i] = ramp(0.35f, 0.7f, share[static_cast<size_t>(Kind::grass)].v[i]);
   }
+  if (hint == Kind::grass) m.blades = lawn_of(source);
   const Flow f = flow_of(source, 3.5f, 1.0f);
   m.fibre_x = f.x;
   m.fibre_y = f.y;

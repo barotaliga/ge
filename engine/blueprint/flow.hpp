@@ -24,15 +24,18 @@ struct Flow {
 // `near` is the neighbourhood's sigma in pixels, `scale` the pixels a source texel.
 Flow flow_of(const LabPlanes& p, float near, float scale);
 
+// Where the picture has lines, 0..1: a grain is all short edges, each with a way of its own, and
+// only what still runs one way over some texels is a line.
+Plane lines_of(const LabPlanes& p, int scale);
+
 struct Redraw {
   int passes = 3;
   float near = 0.55f;   // of a texel: the neighbourhood a line's way is read from
   float along = 1.1f;   // texels smoothed along a line, each way
   float edge = 0.42f;   // texels: the blur the shock looks for an edge in
-  float least = 0.02f;  // lightness a texel: a slope below this is shading and stays soft
+  float least = 0.01f;  // lightness a texel: a slope below this is shading and stays soft
 };
 
-// `grain` is how strong the picture's grain is (its deviation): slopes near it are left alone.
-void redraw_lines(LabPlanes& p, int scale, const Redraw& how, float grain);
+void redraw_lines(LabPlanes& p, int scale, const Redraw& how = {});
 
 }  // namespace ge::blueprint

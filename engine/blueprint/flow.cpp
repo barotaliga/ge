@@ -86,21 +86,29 @@ Flow flow_of(const LabPlanes& p, float near, float scale) {
   return f;
 }
 
-void redraw_lines(LabPlanes& p, int scale, const Redraw& how, float grain) {
+Plane lines_of(const LabPlanes& p, int scale) {
+  const float k = static_cast<float>(scale);
+  Plane line = flow_of(p, 1.4f * k, k).sure;
+  for (float& v : line.v) v = ramp(0.3f, 0.65f, v);
+  return line;
+}
+
+void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
   const int w = p.l.w, h = p.l.h;
   const float k = static_cast<float>(scale);
-  const float low = std::max(how.least, 0.9f * grain), high = 2.6f * low;
+  const float low = how.least, high = 2.6f * low;
   Plane* planes[] = {&p.l, &p.a, &p.b};
   for (int pass = 0; pass < how.passes; ++pass) {
     const Flow f = flow_of(p, how.near * k, k);
+    const Plane line = lines_of(p, scale);
     LabPlanes out = p;
     Plane* to[] = {&out.l, &out.a, &out.b};
     const int steps = std::max(1, static_cast<int>(how.along * k));
     each_row(h, [&](int y) {
       for (int x = 0; x < w; ++x) {
         const size_t i = p.l.index(x, y);
-        const float amount =
-            ramp(low * 0.7f, high * 0.8f, f.slope.v[i]) * ramp(0.25f, 0.7f, f.sure.v[i]);
+        const float amount = line.v[i] * ramp(low * 0.7f, high * 0.8f, f.slope.v[i]) *
+                             ramp(0.25f, 0.7f, f.sure.v[i]);
         if (amount <= 0) continue;
         float sum[3] = {p.l.v[i], p.a.v[i], p.b.v[i]}, n = 1;
         for (int side = -1; side <= 1; side += 2) {
@@ -138,7 +146,8 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how, float grain) {
       each_row(h, [&](int y) {
         for (int x = 0; x < w; ++x) {
           const size_t i = p.l.index(x, y);
-          const float amount = ramp(low, high, f.slope.v[i]) * ramp(0.35f, 0.75f, f.sure.v[i]);
+          const float amount =
+              line.v[i] * ramp(low, high, f.slope.v[i]) * ramp(0.35f, 0.75f, f.sure.v[i]);
           if (amount <= 0) continue;
           const float ax = -f.y.v[i], ay = f.x.v[i];
           const float fx = static_cast<float>(x), fy = static_cast<float>(y);
