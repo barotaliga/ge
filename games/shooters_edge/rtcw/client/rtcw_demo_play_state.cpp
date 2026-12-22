@@ -233,6 +233,10 @@ void level_waits(DemoState&, Play& p, const Words&) {
   rtcw_music_tell(p.music, RtcwMusicWord::Kind::words, kBeginSound, p.time_ms);
 }
 
+void view_rocks(DemoState&, Play& p, const Words& w) {
+  rtcw_eye_rock(p.eye, g3::read_float(word(w, 1)), p.rng, p.time_ms);
+}
+
 void nothing(DemoState&, Play&, const Words&) {}
 
 struct Answer {
@@ -252,6 +256,7 @@ constexpr Answer kAnswers[] = {
     {"oid", objective_told},
     {"startCam", camera_starts},
     {"stopCam", camera_stops},
+    {"shake", view_rocks},
     {"rockandroll", level_waits},
     // The scoreboard's and the connection's, and the player's own speed asked for.
     {"mvspd", nothing},

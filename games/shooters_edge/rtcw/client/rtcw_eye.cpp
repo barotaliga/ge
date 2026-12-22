@@ -181,6 +181,20 @@ void shake_view(RtcwEye& eye, float rumble, int32_t now_ms, ge::core::Rng& rng, 
     v->angles[k] += kMost[k] * size * float(libm::sin(turn * kSwings[k] + double(eye.shake_phase)));
 }
 
+// A match's: four swings up and down and seven and a half to the sides, whatever its length.
+void rock_view(const RtcwRocking& rocking, int32_t now_ms, RtcwEyeView* v) {
+  const float lasts = 1000.0f * rocking.strength * rocking.strength;
+  const float gone = float(now_ms - rocking.from_ms);
+  if (gone < 0 || gone >= lasts) return;
+  const float left = 1.0f - gone / lasts;
+  const float size = left * rocking.strength;
+  const auto swing = [&](double halves) {
+    return float(libm::sin(kPi * halves * double(left) + double(rocking.phase)));
+  };
+  v->angles[0] += 18.0f * size * swing(8);
+  v->angles[1] += 16.0f * size * swing(15);
+}
+
 // The view -----------------------------------------------------------------------------------
 
 float landing_now(const RtcwEye& eye, int32_t now_ms) {
@@ -298,6 +312,12 @@ void rtcw_eye_shake(RtcwEye& eye, float strength, int32_t for_ms, const float (&
   }
 }
 
+void rtcw_eye_rock(RtcwEye& eye, float strength, ge::core::Rng& rng, int32_t now_ms) {
+  eye.rocking = {.strength = std::clamp(strength, 0.0f, 1.0f),
+                 .phase = float(double(even(rng)) * kPi),
+                 .from_ms = now_ms};
+}
+
 RtcwEyeView rtcw_eye_view(RtcwEye& eye, const gc::StrideFeel& feel, const RtcwEyeNow& now,
                           ge::core::Rng& rng) {
   constexpr int32_t kTrembles = 2;  // `view_locked`: the gun that shakes as it holds
@@ -323,6 +343,7 @@ RtcwEyeView rtcw_eye_view(RtcwEye& eye, const gc::StrideFeel& feel, const RtcwEy
     if (held) hold(ps.view_locked, now.holder_at, &v);
   }
   shake_view(eye, now.rumble, now.now_ms, rng, &v);
+  rock_view(eye.rocking, now.now_ms, &v);
   v.axes = gen3::figure_axes(v.angles);
   eye.axes = v.axes;
   v.weapon = sway_of(eye, now, v);

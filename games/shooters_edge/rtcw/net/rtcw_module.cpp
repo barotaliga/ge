@@ -16,7 +16,10 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
+#include "shooters_edge/rtcw/net/rtcw_list.hpp"
+#include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_remote.hpp"
+#include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -105,7 +108,12 @@ constexpr NetModule campaign_row() {
   answer_nothing(m);
   answer_joined(m);
   m.port = kPortRtcw;
-  m.server_game = &rtcw_campaign_game;
+  m.server_game = &rtcw_server_game;
+  m.server_manual = &rtcw_match_manual;
+  m.asks.query = &rtcw_query;
+  m.asks.lan_first = kRtcwPorts[0];
+  m.asks.lan_last = kRtcwPorts[1];
+  m.asks.master_port = kRtcwMasterPort;
   m.asks.rcon = &pack_rcon;
   m.asks.read_rcon = &read_print_packet;
   m.rcon_unjoined = "Join a game first, or set rcon_address, to send rcon commands.";
