@@ -38,3 +38,21 @@ TEST(small_changes_reuse_the_view_and_large_ones_rebuild_it) {
   ge::render::prepare_sky(sky, v);
   CHECK(sky.build_view);
 }
+
+TEST(a_frame_dropped_before_its_tables_pass_leaves_them_asked_for) {
+  ge::render::Sky sky;
+  ge::render::FrameView v;
+  ge::render::prepare_sky(sky, v);  // no encode: the window's surface was lost
+  ge::render::prepare_sky(sky, v);
+  CHECK(sky.build_tables && sky.build_view && sky.build_aerial);
+}
+
+TEST(another_world_height_rebuilds_the_view) {
+  ge::render::Sky sky;
+  ge::render::FrameView v;
+  ge::render::prepare_sky(sky, v);
+  sky.build_tables = sky.build_view = false;
+  v.altitude_m += 1500;  // the eye stands where it did over a higher world
+  ge::render::prepare_sky(sky, v);
+  CHECK(!sky.build_tables && sky.build_view);
+}

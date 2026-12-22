@@ -33,12 +33,12 @@ size_t read_mode(Console& c, const Args& a, BindMode& mode) {
 
 bool read_key(Console& c, const Args& a, size_t i, std::string& key) {
   if (i >= a.size()) {
-    c.error(a[0] + " needs a key", "write `" + a[0] + " <key>`; key names are in docs/console.md");
+    c.error(a[0] + " needs a key", "usage: " + a[0] + " <key>, such as a, f1 or mouse1");
     return false;
   }
   if (!normalize_key(a[i], key)) {
     c.error("'" + a[i] + "' is not a key",
-            "use a key's name (a, f1, space, mouse1, mwheelup, pad_a, ctrl+s): docs/console.md");
+            "use a key's name, such as a, f1, space, mouse1, mwheelup, pad_a or ctrl+s");
     return false;
   }
   return true;

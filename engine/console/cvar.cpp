@@ -540,8 +540,9 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
   if (!valid_name(name)) return SetResult::bad_name;
   Cvar* c = find(name);
   if (c != nullptr && config_ && source != Source::code) {
-    // A config: a game's spelling is that game's value; our name under it the common one.
-    if (const Synonym* syn = synonym(name); syn != nullptr && syn->whole())
+    // A config: a game's spelling is that game's value; our name under it the common one. In the
+    // game's own files it is the value shipped, as our name is there, and not the player's.
+    if (const Synonym* syn = synonym(name); syn != nullptr && syn->whole() && !defaults_)
       return set_scoped(scope_, c->name, value, source);
     if (!scope_.empty() && c->scoped.count(scope_) != 0) {
       c->common = std::string(value);

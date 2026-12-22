@@ -510,6 +510,37 @@ TEST(a_new_image_at_an_old_ones_address_is_drawn_with_its_own_pixels) {
   CHECK(u::GlyphMask{}.serial != u::GlyphMask{}.serial);
 }
 
+TEST(a_picture_no_list_draws_any_more_leaves_the_gpu) {
+  auto rig = make_rig();
+  if (!rig) return;
+  auto& d = *rig->device;
+  const u::Image kept = u::make_image(4, 4, u::hex(0x336699));
+  const u::Image closed = u::make_image(4, 4, u::hex(0x996633));
+  const auto draw = [&](const u::Image& img) {
+    u::DrawList list;
+    list.begin(8, 8);
+    u::Box b;
+    b.rect = {0, 0, 8, 8};
+    b.image = &img;
+    b.uv = {0, 0, 4, 4};
+    list.box(b);
+    r::prepare_ui(d, rig->pass, list, 8, 8);
+  };
+  draw(closed);
+  draw(kept);
+  CHECK(rig->pass.pictures.size() == 2);
+  rig->pass.lists += r::kUiPictureKeep / 2;  // half the time it is kept for
+  for (int i = 0; i < 256; ++i) draw(kept);
+  CHECK(rig->pass.pictures.size() == 2);
+  rig->pass.lists += r::kUiPictureKeep / 2;
+  rig->pass.pictures.at(&kept).used = rig->pass.lists;
+  for (int i = 0; i < 256; ++i) draw(kept);
+  CHECK(rig->pass.pictures.size() == 1 && rig->pass.pictures.contains(&kept));
+  draw(closed);  // opened again: uploaded again
+  CHECK(rig->pass.pictures.size() == 2);
+  CHECK(d.errors.load() == 0);
+}
+
 TEST(a_full_atlas_is_emptied_and_refilled) {
   auto rig = make_rig();
   if (!rig) return;

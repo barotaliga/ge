@@ -155,19 +155,16 @@ struct SettingText {
   std::string_view name;
   std::string_view fallback;
   double top;
-  bool saved;
   std::string_view help;
 };
 
 constexpr std::array<SettingText, 5> kSettingTexts{{
-    {"demo_bar", "1", 2, false,
-     "When the play bar shows: never, a while after a touch, or always."},
-    {"demo_skip_back", "5", 3600, false, "Seconds the back key and its arrow go back."},
-    {"demo_skip_forward", "15", 3600, false, "Seconds the forward key and its arrow go on."},
-    {"demo_snapshots", "10", 3600, true,
+    {"demo_bar", "1", 2, "When the play bar shows: never, a while after a touch, or always."},
+    {"demo_skip_back", "5", 3600, "Seconds the back key and its arrow go back."},
+    {"demo_skip_forward", "15", 3600, "Seconds the forward key and its arrow go on."},
+    {"demo_snapshots", "10", 3600,
      "Seconds between the copies kept of a playing recording for going back."},
-    {"demo_jump_skip_messages", "1", 1, true,
-     "Whether the messages a jump passes over stay unprinted."},
+    {"demo_jump_skip_messages", "1", 1, "Whether the messages a jump passes over stay unprinted."},
 }};
 
 std::array<console::CvarTarget, 5> targets_of(ViewerSettings& s) {
@@ -179,7 +176,7 @@ console::CvarSpec spec_of(const SettingText& t) {
   spec.name = t.name;
   spec.fallback = t.fallback;
   spec.help = t.help;
-  spec.flags = t.saved ? uint32_t{console::kArchive} : uint32_t{0};
+  spec.flags = console::kArchive;
   spec.min = 0;
   spec.max = t.top;
   return spec;
