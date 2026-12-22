@@ -8,7 +8,7 @@
 //
 // ge:summary RtCW's hung things: which hangs on what, a model's tags read when first asked for
 // ge:keywords hung attached tag wheel saw-blade truck train turret attach-to-tag tag-connect rtcw
-// ge:skill shooter, morph
+// ge:skill shooter morph
 // ge:test tests/rtcw_hung_test.cpp
 #pragma once
 
