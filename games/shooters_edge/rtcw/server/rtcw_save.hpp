@@ -42,6 +42,9 @@ namespace shooters_edge::server {
 inline constexpr std::string_view kRtcwSaveGame = "rtcw";  // whose saves they are
 inline constexpr uint32_t kRtcwSaveVersion = 1;
 
+// The part of the story the level belongs to, as its script numbers it; empty: it says none.
+std::string rtcw_episode(const RtcwGameRules& r);
+
 // What a save says before its level is read.
 struct RtcwSaveHead {
   std::string map;

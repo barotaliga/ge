@@ -4,8 +4,9 @@
 //
 //   const RtcwMapFogs fogs = rtcw_map_fogs(map, book);        // once a map
 //   fade.turn(rtcw_map_fog(fogs.air), {}, now_ms);            // the level starts in it
+//   const DistanceFog sky = distance_fog(fogs.sky);           // once a map
 //   const SkyScene scene = rtcw_sky_scene(map);               // once a map
-//   FrameFog fog = rtcw_frame_fog(fade.at(now_ms), fogs.sky, release);  // each frame
+//   FrameFog fog = rtcw_frame_fog(fade.at(now_ms), sky, release);  // each frame
 //   fog.scene = scene;
 //
 // - **What a map names** is the last of its faces' materials, in the faces' order, that names one:
@@ -26,8 +27,8 @@
 #include "brush/app/distance_fog.hpp"
 #include "brush/map.hpp"
 #include "brush/material.hpp"
+#include "shooters_edge/rtcw/client/rtcw_frame_fog.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fog.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 
 namespace shooters_edge::client {
 
@@ -36,10 +37,6 @@ struct RtcwMapFogs {
   ge::brush::FogVars sky;
 };
 RtcwMapFogs rtcw_map_fogs(const ge::brush::Map& map, const ge::brush::MaterialBook& book);
-
-ge::brush::app::FrameFog rtcw_frame_fog(const ge::classic::RtcwFog& air,
-                                        const ge::brush::FogVars& sky,
-                                        ge::classic::RtcwRelease release);
 
 ge::brush::app::SkyScene rtcw_sky_scene(const ge::brush::Map& map);
 

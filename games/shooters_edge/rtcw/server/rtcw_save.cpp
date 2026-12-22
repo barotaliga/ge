@@ -32,13 +32,6 @@ bool open_lead(const RtcwDoorPart& p) {
   return p.lead == p.entity && p.state != RtcwDoorState::kShut;
 }
 
-std::string episode_of(const RtcwGameRules& r) {
-  std::string episode;
-  for (const RtcwScene::Setting& s : r.campaign.scene.settings)
-    if (ge::gen3::same_word(s.name, "g_episode")) episode = s.value;
-  return episode;
-}
-
 // The file opened, its game, its versions and its head checked.
 bool open_save(save::FileReader& f, std::span<const uint8_t> bytes, std::string_view name,
                RtcwSaveHead& head, std::string& error) {
@@ -58,6 +51,13 @@ bool open_save(save::FileReader& f, std::span<const uint8_t> bytes, std::string_
 }
 
 }  // namespace
+
+std::string rtcw_episode(const RtcwGameRules& r) {
+  std::string episode;
+  for (const RtcwScene::Setting& s : r.campaign.scene.settings)
+    if (ge::gen3::same_word(s.name, "g_episode")) episode = s.value;
+  return episode;
+}
 
 std::string rtcw_save_problem(const RtcwGameRules& r) {
   if (!r.game.single()) return "Only single player games can be saved.";
@@ -81,9 +81,14 @@ bool rtcw_save_now(const RtcwGameRules& r, int64_t saved_unix, std::vector<uint8
   save::Meta meta;
   meta.game = kRtcwSaveGame;
   meta.game_version = kRtcwSaveVersion;
-  meta.title = r.set.map_name;
   meta.place = r.level.message;
   meta.play_s = (mission.play_ms + r.game.level_time - mission.aged_at) / kMsPerSecond;
+  // What a menu's list shows of it: the level and how long it was played.
+  constexpr int kMinute = 60;
+  const auto played = int(meta.play_s);
+  const std::string seconds = std::to_string(played % kMinute);
+  meta.title = r.set.map_name + ", " + std::to_string(played / kMinute) +
+               (seconds.size() < 2 ? ":0" : ":") + seconds;
   meta.saved_unix = saved_unix;
   save::FileWriter f(out, meta);
   f.put(kHead, 0, kChunkVersion,
@@ -91,7 +96,7 @@ bool rtcw_save_now(const RtcwGameRules& r, int64_t saved_unix, std::vector<uint8
                      .skill = r.set.skill,
                      .level_ms = r.game.level_time,
                      .health = r.game.clients[0].stats[gc::kRtcwStatHealth],
-                     .episode = episode_of(r)});
+                     .episode = rtcw_episode(r)});
   f.put(kLevel, 0, kChunkVersion, r);
   return f.finish(&error);
 }

@@ -24,8 +24,11 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_air.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_beams.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_held_things.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_debris.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
@@ -96,14 +99,15 @@ class RtcwThings final : public WorldThings {
  public:
   void read(const ThingsRead& r);
   ba::MeshRoom room() const override {
+    const ba::MeshRoom hand = hand_.room();
     const ba::MeshRoom hits = RtcwHitsDrawn::room(), air = RtcwAirDrawn::room(),
                        beams = RtcwBeamsDrawn::room();
     return {kFigures * figure_.meshes + kModels * model_.meshes + kGlows + kFinds + hits.meshes +
-                air.meshes + beams.meshes,
+                air.meshes + hand.meshes + beams.meshes,
             kFigures * figure_.vertices + kModels * model_.vertices + (kGlows + kFinds) * 4 +
-                hits.vertices + air.vertices + beams.vertices,
+                hits.vertices + air.vertices + hand.vertices + beams.vertices,
             kFigures * figure_.indices + kModels * model_.indices + (kGlows + kFinds) * 6 +
-                hits.indices + air.indices + beams.indices,
+                hits.indices + air.indices + hand.indices + beams.indices,
             ba::kMostMovingLights};
   }
   ThingsDrawn frame(const ThingsFrame& f) override;
@@ -152,6 +156,7 @@ class RtcwThings final : public WorldThings {
   void hold_fire(const RtcwSceneFigure& told, const Figure& fig, const gc::RtcwFigurePose& pose,
                  const RtcwSceneHeld* held);
 
+  RtcwHeldThings hand_;  // the viewer's own weapon
   gc::RtcwRelease release_ = gc::RtcwRelease::kSingle;
   std::vector<std::string> looks_, names_;
   std::vector<Figure> figures_;                             // by the book's row
@@ -348,6 +353,10 @@ void RtcwThings::read(const ThingsRead& r) {
     model_.take(size_of(m.lod));
     models_.emplace(static_cast<int32_t>(i), std::move(m));
   }
+  hand_.read(r);
+  const RtcwMapFogs fogs = rtcw_map_fogs(*r.map, *r.book);
+  rtcw_play_map(std::make_shared<const RtcwPlayMap>(
+      RtcwPlayMap{fogs.air, ba::distance_fog(fogs.sky), rtcw_sky_scene(*r.map), fogs.water}));
   const bool single = release_ == gc::RtcwRelease::kSingle;
   const auto in_hand = [&](const char* name, Model& m) {
     if (!g3::open_lod_model(find, name, m.lod, why, {.compressed_first = true})) return;
@@ -930,6 +939,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   for (const RtcwSceneModel& told : scene->models) add_model(f, told);
   for (const auto& [model, where] : in_hand_) place_model(f, *model, where);
   add_pieces(f);
+  hand_.add(scene->hand, f, scene->time_ms, list_);
   hits_.add_marks(list_, scene->time_ms);
   beams_.add_discs(list_);
   air_.add(list_, eye, scene->time_ms);

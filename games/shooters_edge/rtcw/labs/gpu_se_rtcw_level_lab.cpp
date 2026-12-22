@@ -596,7 +596,8 @@ void run(gl::Lab& lab) {
   const content::MaterialSet set = content::open_materials(files, options, name);
   const cl::RtcwMapFogs fogs = cl::rtcw_map_fogs(map->bsp.map, set.book);
   ge::brush::app::FrameFog fog =
-      cl::rtcw_frame_fog(gc::rtcw_map_fog(fogs.air).fog, fogs.sky, level.rules->set.release);
+      cl::rtcw_frame_fog(gc::rtcw_map_fog(fogs.air).fog, ge::brush::app::distance_fog(fogs.sky),
+                         level.rules->set.release);
   fog.scene = cl::rtcw_sky_scene(map->bsp.map);
 
   const std::string looks = lab.arg("looks");

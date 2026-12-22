@@ -122,6 +122,19 @@ struct RtcwHeldEye {
 // up, a mounted gun held, a level over, or one of the view's own reasons.
 bool rtcw_held_hidden(const ge::classic::RtcwPlayerState& ps, const RtcwHeldEye& eye);
 
+// What a frame tells of the weapon in the watched player's hand (`RtcwScene::hand`), for whoever
+// draws it (gpu_rtcw_held_things.hpp).
+struct RtcwHeldTold {
+  int32_t weapon = 0;      // the campaign's number, 0 none
+  int32_t anim = 0;        // as RtcwHeldNow's three
+  int32_t shot_at_ms = 0;  // the last shot, on the scene's clock; 0 none
+  bool shown = false;      // `rtcw_held_hidden` says no
+  bool firing = false, shooting = false;
+  bool owns_scope = false, second_pistol = false;
+  float lit_at[3] = {};  // where its light is read
+  RtcwHeldSway sway;     // the eye and its angles are the drawn frame's own, not these
+};
+
 struct RtcwHeldLook {
   bool owns_scope = false;     // the rifle's
   int32_t shot_ms = 1 << 20;   // since the last shot

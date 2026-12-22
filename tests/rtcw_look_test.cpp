@@ -1,0 +1,177 @@
+// Return to Castle Wolfenstein's menu look and table (rtcw/menu/rtcw_look.hpp, rtcw_menu.hpp): the
+// root's words either side of the emblem, the strip in a level, a window's rows round the one in
+// focus with its tabs and its way back, values and sliders, and the look read from files.
+//
+// ge:summary Tests Return to Castle Wolfenstein's menu look: root, strip, window, tabs, loading
+// ge:keywords test rtcw menu own-look rtcw_look_page rtcw_menu root strip tabs rows boxes
+// ge:skill ui testing
+#include <algorithm>
+#include <cstdint>
+#include <map>
+#include <set>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "check.hpp"
+#include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_look.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
+
+namespace {
+
+namespace gn = ge::gen3;
+namespace menu = shooters_edge::menu;
+namespace ui = ge::ui;
+using Kind = gn::MenuPieceKind;
+
+// Every letter ten wide at the font's own size.
+gn::MenuFonts letters() {
+  gn::MenuFonts f;
+  for (gn::MenuFontSheet* sheet : {&f.normal, &f.small, &f.big}) {
+    sheet->scale = 3;
+    for (gn::MenuGlyph& g : sheet->glyphs) g.height = g.top = g.advance = g.w = g.h = 10;
+  }
+  return f;
+}
+
+const gn::MenuPiece* saying(const menu::RtcwLookPage& p, std::string_view text) {
+  const auto at = std::find_if(p.pieces.begin(), p.pieces.end(),
+                               [&](const gn::MenuPiece& m) { return m.text.text == text; });
+  return at == p.pieces.end() ? nullptr : &*at;
+}
+
+bool shows(const menu::RtcwLookPage& p, std::string_view picture) {
+  return std::any_of(p.pieces.begin(), p.pieces.end(),
+                     [&](const gn::MenuPiece& m) { return m.picture == picture; });
+}
+
+void focus(ui::Menu& m, std::string_view id) {
+  ui::Page& page = *m.page(m.top().id);
+  for (size_t i = 0; i < page.items.size(); ++i)
+    if (page.items[i].id == id) page.focus = static_cast<int>(i);
+}
+
+}  // namespace
+
+TEST(the_root_s_words_stand_either_side_of_the_emblem) {
+  ui::Menu m = menu::build_menu(menu::rtcw_menu());
+  focus(m, "options");
+  const menu::RtcwLookPage p = menu::rtcw_look_page(m, letters(), {});
+  CHECK(shows(p, "WOLFICON") && shows(p, "backimage2"));
+  const ui::Page& page = m.top();
+  CHECK(page.items.front().text == "PLAY" && page.items.back().text == "QUIT");
+  float last = 0;
+  for (size_t i = 0; i < page.items.size(); ++i) {
+    const ui::Rect& r = p.items[i];
+    CHECK(r.w > 0 && r.x >= last);
+    CHECK(r.x + r.w < 230 || r.x > 410);  // clear of the emblem
+    last = r.x + r.w;
+  }
+  CHECK(last <= 640);
+  const gn::MenuPiece* lit = saying(p, "OPTIONS");
+  const gn::MenuPiece* plain = saying(p, "PLAY");
+  CHECK(lit != nullptr && plain != nullptr && lit->text.colour != plain->text.colour);
+}
+
+TEST(escape_in_a_level_opens_a_strip_over_the_game) {
+  ui::Menu m = menu::build_menu(menu::rtcw_menu());
+  m.open(menu::rtcw_menu().in_level);
+  menu::OwnLookFrame frame;
+  frame.in_level = frame.level_page = true;
+  const menu::RtcwLookPage p = menu::rtcw_look_page(m, letters(), frame);
+  CHECK(!shows(p, "backimage2") && !shows(p, "menu_select"));
+  CHECK(p.items.size() == 6);
+  for (const ui::Rect& r : p.items) CHECK(r.y + r.h < 120);
+  CHECK(p.items.front().x == 36 && p.items.back().x + p.items.back().w == 606);
+  // Nothing under the strip.
+  for (const gn::MenuPiece& piece : p.pieces) CHECK(piece.rect.y + piece.rect.h <= 128);
+}
+
+TEST(a_page_of_keys_has_its_tabs_on_the_strip_and_back_in_the_corner) {
+  ui::Menu m = menu::build_menu(menu::rtcw_menu());
+  m.open("controls_shoot");
+  const ui::Page& page = m.top();
+  const menu::RtcwLookPage p = menu::rtcw_look_page(m, letters(), {});
+  size_t tabs = 0, rows = 0;
+  for (size_t i = 0; i < page.items.size(); ++i) {
+    const ui::Rect& r = p.items[i];
+    if (page.items[i].id.starts_with(menu::kTabPrefix)) {
+      ++tabs;
+      CHECK(r.y > 127 && r.y + r.h < 155);
+    } else if (page.items[i].kind == ui::ItemKind::back) {
+      CHECK(r.x == 30 && r.y == 450);
+    } else if (r.w > 0) {
+      ++rows;
+      CHECK(r.y >= 155 && r.y + r.h <= 427);
+    }
+  }
+  CHECK(tabs == 4 && rows == 17);
+}
+
+TEST(a_long_page_shows_the_rows_round_the_one_in_focus) {
+  ui::Menu m;
+  m.add_page("main");
+  ui::Page& page = m.add_page("long", "LONG");
+  for (int i = 0; i < 40; ++i) {
+    ui::Item it;
+    it.id = it.text = "row" + std::to_string(i);
+    page.items.push_back(it);
+  }
+  m.open("long");
+  for (const int at : {0, 20, 39}) {
+    m.page("long")->focus = at;
+    const menu::RtcwLookPage p = menu::rtcw_look_page(m, letters(), {});
+    const auto shown =
+        std::count_if(p.items.begin(), p.items.end(), [](const ui::Rect& r) { return r.w > 0; });
+    CHECK(shown == 17 && p.items[static_cast<size_t>(at)].w > 0);
+  }
+}
+
+TEST(a_row_s_words_end_where_its_value_starts) {
+  ui::Menu m;
+  m.add_page("main");
+  ui::Page& page = m.add_page("set", "SET");
+  ui::Item run;
+  run.id = "run", run.text = "RUN", run.kind = ui::ItemKind::toggle, run.on = true;
+  ui::Item loud;
+  loud.id = "loud", loud.text = "LOUD", loud.kind = ui::ItemKind::slider, loud.value = 0.5;
+  ui::Item name;
+  name.id = "name", name.text = "NAME", name.kind = ui::ItemKind::text, name.entry = "BJ";
+  page.items = {run, loud, name};
+  m.open("set");
+  m.page("set")->focus = 2;
+  const gn::MenuFonts f = letters();
+  const menu::RtcwLookPage p = menu::rtcw_look_page(m, f, {});
+  const gn::MenuPiece* words = saying(p, "RUN:");
+  const gn::MenuPiece* value = saying(p, "Yes");
+  CHECK(words != nullptr && value != nullptr);
+  if (words == nullptr || value == nullptr) return;
+  CHECK(words->text.x + static_cast<float>(f.width("RUN:", words->text.scale)) + 16 ==
+        value->text.x);
+  CHECK(saying(p, "BJ_") != nullptr);  // the cursor of the one being typed
+  const auto knob = std::find_if(p.pieces.begin(), p.pieces.end(), [](const gn::MenuPiece& q) {
+    return q.picture == "ui/assets/sliderbutt_1";
+  });
+  CHECK(knob != p.pieces.end());
+  if (knob != p.pieces.end()) CHECK(knob->rect.x + 6 == value->text.x + 48);
+}
+
+TEST(every_page_a_row_opens_is_there_and_every_key_has_its_tab) {
+  const menu::MenuTable& t = menu::rtcw_menu();
+  std::set<std::string_view> pages;
+  for (const menu::PageTitle& p : t.pages) pages.insert(p.id);
+  for (const menu::Entry& e : t.entries) CHECK(pages.contains(e.page));
+  for (const menu::Entry& e : t.entries)
+    CHECK(e.opens.empty() || pages.contains(e.opens) || menu::is_controls_page(e.opens) ||
+          e.opens == "load" || e.opens == "save");
+  CHECK(pages.contains(t.in_level) && pages.contains("leave"));
+  CHECK(menu::controls_tabs(menu::controls_of(t)).size() == 4);
+}
+
+TEST(the_look_is_read_from_the_packs_and_refused_without_their_letters) {
+  CHECK(menu::load_rtcw_look([](std::string_view, std::vector<uint8_t>&) {
+          return std::span<const uint8_t>{};
+        }) == nullptr);
+}

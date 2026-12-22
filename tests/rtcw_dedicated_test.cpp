@@ -1,0 +1,228 @@
+// The campaign's server game (rtcw/net/rtcw_dedicated.hpp): the server core opens it on a level by
+// name, the player on this machine joins; the level's own saves and a named one become files, a
+// load plays on from one, a level left leads to the next, and the campaign's end is told.
+//
+// ge:summary Tests of Return to Castle Wolfenstein's campaign as the server core's game
+// ge:keywords rtcw campaign server-game levels saves loadgame next-level test
+// ge:skill net shooter
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "gen3/oob.hpp"
+#include "net/address.hpp"
+#include "net/transport.hpp"
+#include "server/server.hpp"
+#include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
+#include "temp_dir.hpp"
+
+namespace {
+
+namespace br = ge::brush;
+namespace cn = shooters_edge::net;
+namespace fs = std::filesystem;
+namespace g3 = ge::gen3;
+namespace gn = ge::net;
+namespace gs = ge::server;
+namespace sv = shooters_edge::server;
+
+// Two levels under `root`'s main folder: a floor and the player's spot.
+void write_levels(const fs::path& root) {
+  br::BrushWorld world;
+  world.models.resize(1);
+  const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
+  world.models[0].push_back(br::box_brush(lo, hi));
+  world.entities.push_back({{{"classname", "info_player_start"}, {"origin", "0 0 24"}}});
+  std::vector<uint8_t> bytes;
+  std::string why;
+  CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
+  fs::create_directories(root / "main" / "maps");
+  for (const char* name : {"hall.bsp", "yard.bsp"})
+    std::ofstream(root / "main" / "maps" / name, std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+}
+
+using Mail = std::vector<uint8_t>;
+struct Wire {
+  std::deque<Mail> to_server, to_client;
+};
+
+// The server on its own socket and the player beside it.
+struct Table {
+  Wire wire;
+  gn::Address here = gn::loopback_v4(27960), player_at = gn::loopback_v4(27961);
+  gn::Transport port;
+  gs::Server server;
+  cn::RtcwSpClientEnd player;
+  std::string printed, sent;
+  int snapshots = 0, levels = 0;
+
+  static bool send(void* ctx, const gn::Address& /*to*/, const uint8_t* data, size_t size) {
+    static_cast<Table*>(ctx)->wire.to_client.emplace_back(data, data + size);
+    return true;
+  }
+  static int receive(void* ctx, uint8_t* buffer, size_t capacity, gn::Address& from) {
+    auto& t = *static_cast<Table*>(ctx);
+    if (t.wire.to_server.empty()) return -1;
+    const Mail mail = std::move(t.wire.to_server.front());
+    t.wire.to_server.pop_front();
+    from = t.player_at;
+    const size_t n = std::min(capacity, mail.size());
+    std::copy_n(mail.begin(), n, buffer);
+    return static_cast<int>(n);
+  }
+
+  bool open(const gs::ServerConfig& c) {
+    CHECK(gn::open_pipe_transport(port, gn::DatagramPipe{send, receive, this}));
+    std::string error;
+    const bool ok = gs::server_open(server, cn::rtcw_campaign_game(), c, &port, nullptr, error);
+    CHECK_MSG(ok, error);
+    return ok;
+  }
+  void join() {
+    g3::ClientConfig cc;
+    cc.qport = 2001;
+    cc.info = "\\name\\BJ\\rate\\25000\\snaps\\20";
+    g3::client_start(player, cc, [this](const gn::Address&, std::span<const uint8_t> d) {
+      wire.to_server.emplace_back(d.begin(), d.end());
+    });
+    g3::client_connect(player, here, static_cast<int32_t>(server.now_us / 1000));
+  }
+  void run(double seconds) {
+    const int64_t until = server.now_us + static_cast<int64_t>(seconds * 1e6);
+    while (server.now_us < until) {
+      gs::server_frame(server);
+      const auto now = static_cast<int32_t>(server.now_us / 1000);
+      for (; !wire.to_client.empty(); wire.to_client.pop_front())
+        g3::client_receive(player, here, wire.to_client.front(), now);
+      for (const g3::ClientEvent& e : player.events) {
+        snapshots += e.kind == g3::ClientEvent::Kind::snapshot ? 1 : 0;
+        levels += e.kind == g3::ClientEvent::Kind::game_state ? 1 : 0;
+        if (e.kind == g3::ClientEvent::Kind::command) sent += e.text + "\n";
+      }
+      player.events.clear();
+      g3::client_frame(player, now);
+      if (player.stage >= g3::ClientStage::primed) {
+        ge::classic::RtcwCommand move{};
+        move.server_time = player.stream.newest.server_time;
+        g3::client_move(player, move, now);
+      }
+      std::vector<std::string> lines;
+      cn::rtcw_campaign_game().console_lines(server.state, lines);
+      for (const std::string& line : lines) printed += line + "\n";
+    }
+  }
+  bool type(const std::string& line) {
+    return cn::rtcw_campaign_game().console(server.state, line);
+  }
+  cn::RtcwSpServe& serve() { return cn::rtcw_campaign_serve(server.state); }
+  std::string level_told() {
+    return g3::packet_info_value(player.stream.game.strings[g3::kServeServerInfo], "mapname");
+  }
+  bool said(const char* words) const { return printed.find(words) != std::string::npos; }
+};
+
+gs::ServerConfig on(const fs::path& root) {
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.maxclients = 1;
+  c.rules["sv_protocol"] = "classic";
+  return c;
+}
+
+}  // namespace
+
+TEST(the_campaign_is_served_by_level_and_its_saves_are_files) {
+  const fs::path root = fs::temp_directory_path() / "ge_rtcw_dedicated";
+  ge::test::clear_dir(root);
+  write_levels(root);
+  gs::ServerConfig c = on(root);
+  c.rules["g_gameskill"] = "2";
+  Table t;
+  if (!t.open(c)) return;
+  CHECK(t.serve().rules.set.skill == 2);
+  t.join();
+  t.run(3);
+  CHECK(t.player.stage == g3::ClientStage::active);
+  CHECK(t.level_told() == "hall");
+  CHECK(t.snapshots > 20);
+  CHECK_MSG(t.said("Playing hall."), t.printed);
+  CHECK(cn::rtcw_campaign_game().people(t.server.state) == 1);
+  // The level saved itself as it began.
+  const fs::path saves = root / "main" / "saves";
+  CHECK(fs::exists(saves / "current.save"));
+  CHECK(fs::exists(saves / "autosave" / "hall.save"));
+
+  // Saved under a name with 63 of health, hurt after it, and loaded: the player is as he was.
+  int32_t* stats = t.serve().rules.game.clients[0].stats;
+  stats[0] = 63;
+  CHECK(t.type("savegame before"));
+  t.run(0.2);
+  CHECK_MSG(fs::exists(saves / "before.save"), t.printed);
+  t.serve().rules.game.clients[0].stats[0] = 5;
+  t.printed.clear();
+  CHECK(t.type("loadgame nosuch"));
+  t.run(0.1);
+  CHECK_MSG(t.said("There is no saved game \"nosuch\"."), t.printed);
+  const int before = t.levels;
+  CHECK(t.type("loadgame before"));
+  t.run(3);
+  CHECK_MSG(t.levels == before + 1, t.printed);
+  CHECK(t.player.stage == g3::ClientStage::active);
+  CHECK(t.serve().rules.game.clients[0].stats[0] == 63);
+  CHECK(!t.serve().rules.held);
+
+  // The level left: the next one, with what he carries.
+  t.serve().rules.campaign.mission.next_map = "yard";
+  t.serve().rules.campaign.carried = sv::rtcw_carry(t.serve().rules.game.clients[0], "yard");
+  t.serve().leaves = sv::RtcwLeaveNow::kNextMap;
+  t.run(3);
+  CHECK_MSG(t.level_told() == "yard", t.printed);
+  CHECK(t.player.stage == g3::ClientStage::active);
+  CHECK(t.serve().rules.game.clients[0].stats[0] == 63);
+  CHECK(t.serve().rules.set.skill == 2);
+
+  // A level started by its name: the player begins it with nothing carried.
+  CHECK(t.type("spmap hall"));
+  t.run(3);
+  CHECK(t.level_told() == "hall");
+  CHECK(t.serve().rules.game.clients[0].stats[0] != 63);
+
+  // The campaign over: told once.
+  t.serve().leaves = sv::RtcwLeaveNow::kCredits;
+  t.run(0.5);
+  CHECK_MSG(t.sent.find("endgame") != std::string::npos, t.sent);
+  gs::server_close(t.server);
+
+  // The server started from a save.
+  c.rules["sv_save"] = "before";
+  Table again;
+  if (!again.open(c)) return;
+  again.join();
+  again.run(3);
+  CHECK(again.level_told() == "hall");
+  CHECK(again.serve().rules.game.clients[0].stats[0] == 63);
+  gs::server_close(again.server);
+}
+
+TEST(a_level_or_a_save_that_is_not_there_is_said) {
+  const fs::path root = fs::temp_directory_path() / "ge_rtcw_dedicated_none";
+  ge::test::clear_dir(root);
+  write_levels(root);
+  gs::ServerConfig c = on(root);
+  c.map = "nowhere";
+  c.offline = true;
+  std::string error;
+  CHECK(cn::rtcw_campaign_game().create(c, error) == nullptr);
+  CHECK_MSG(error.find("There is no map \"nowhere\"") != std::string::npos, error);
+  CHECK(cn::rtcw_save_path("r", "autosave/hall") == "r/main/saves/autosave/hall.save");
+  for (const char* bad : {"", "../up", "a/b/c", "/a", "a.b"})
+    CHECK(cn::rtcw_save_path("r", bad).empty());
+}
