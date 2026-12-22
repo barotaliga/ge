@@ -440,7 +440,9 @@ pixel no longer adds up waves; it looks the surface up.
   up to 5 m over the level, drawn before the bodies as one triangle cut to the slab of the screen
   it can reach. Off at a key light of none.
 - **The room is a light too**: where no sun reaches the water, the key light is the room's
-  (`kRoomKey`), so an indoor pool has a net on its bed, fainter and softer than the sun's.
+  (`kRoomKey`), so an indoor pool has a net on its bed. Its water is too still for one of its own:
+  the sea's slopes alone, never a swimmer's rings, bend its light up to `kHelp` (30) times as far,
+  and its shafts are kept faint (`kRoomShafts`).
 - **A cut** (the first frame, a clock that jumps by over a second): the last second's rings run up
   in ten steps, so one frame looks as the thousandth. The same clock and rings give the same
   picture at any frame rate; a step of a different length moves a ring by nothing measurable
@@ -470,7 +472,11 @@ With no body shown both rows run empty. What it draws:
   every shorter wave, the rings and the ripples off the living sheet (above).
 - **The light**: Fresnel (Schlick, 2 %) between the mirror and the water seen into. The mirror
   is the opaque scene along the reflected ray, marched in screen space through the depth copy
-  (a march that leaves a side goes on along the edge's column), else the sky's own model. The
+  (a march that leaves a side goes on along the edge's column), else the sky's own model. Under a
+  roof, where the march finds nothing, and in place of the march with `WaterQuality::reflect` off,
+  a GLANCE (`glance_scene`, ten long strides) takes the last thing the ray stood in front of, so a
+  pool with no mirror shows its room's walls and dark corners, never one flat tone. The view up
+  out of the water with no `up` view of its own falls back the same way. The
   water seen into is the scene behind, bent by the normal, dimmed over the view's path and the
   light's way down to the bed by the body's optics, over the light the water itself sends
   back. The sun's glitter is Beckmann over every slope the pixel cannot resolve (the components

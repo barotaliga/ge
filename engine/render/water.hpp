@@ -255,9 +255,9 @@ struct WaterGpuBody {
 // THE WATER'S QUALITY (a game's ladder stop, read by `prepare_water` each frame, every body):
 // the chop in the sheet or not (off: the stir and the laid waves alone, a stiller surface), the net
 // of light on the bed and its shafts under the surface or not, the reflection read (the game's
-// planar mirror, else the screen marched) or, off, the room's own light in its place with no
-// march, the shore's wet band and the light thrown on the room drawn or not. Each is a uniform or
-// a draw left out: no pipeline.
+// planar mirror, else the screen marched) or, off, a glance at the scene in its place (ten strides,
+// `glance_scene`), the shore's wet band and the light thrown on the room drawn or not. Each is a
+// uniform or a draw left out: no pipeline.
 struct WaterQuality {
   bool chop = true;
   bool sunlight = true;
