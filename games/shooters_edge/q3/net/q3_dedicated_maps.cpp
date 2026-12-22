@@ -338,8 +338,9 @@ bool run_own(Game& g, std::string_view line) {
     if (single || dev)
       for (int n = 0; n < 64; n++) drop_bot(g, n, "a new game");
     if (change_map(g, words[1]) && g.serve.game != nullptr) {
-      g.serve.game->set.cheats = dev;  // told with the level's settings
-      g.map_start_due = !single;       // a ladder's arena seats its own bots
+      // Told with the level's settings; the console's own sv_cheats holds on every map.
+      g.serve.game->set.cheats = dev || (g.told.cheats != 0 && !single);
+      g.map_start_due = !single;  // a ladder's arena seats its own bots
     }
     return true;
   }

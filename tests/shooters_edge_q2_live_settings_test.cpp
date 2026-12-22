@@ -100,3 +100,29 @@ TEST(a_setting_typed_on_a_running_quake_ii_server_is_in_force) {
   CHECK(g.net->cfg.hostname == "After" && g.net->cfg.ban_mode == 0);
   sv::server_close(s);
 }
+
+// The console's `sv_cheats` is the match's `cheats`: from the start, and a change on the next map.
+TEST(the_console_s_sv_cheats_is_a_quake_ii_server_s_cheats) {
+  sv::ServerConfig c;
+  c.root = hall_folder();
+  c.map = "hall";
+  c.maxclients = 4;
+  c.cheats = 1;
+  gn::SimNetwork net = gn::make_sim_network(3, gn::LinkConditions{});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, cn::kPortQ2));
+  sv::Server s;
+  std::string error;
+  CHECK_MSG(sv::server_open(s, cn::q2_game(), c, &port, nullptr, error), error);
+  if (s.state == nullptr) return;
+  for (int i = 0; i < 20; i++) sv::server_frame(s);
+  q2::Game& g = *static_cast<q2::Game*>(s.state);
+  CHECK(g.rules->cvars.cheats());
+  c.cheats = 0;
+  CHECK_MSG(q2::configured(s.state, c, error), error);
+  CHECK(g.rules->cvars.cheats());  // this map goes on as it started
+  CHECK(cn::q2_game().console(s.state, "map hall"));
+  for (int i = 0; i < 40; i++) sv::server_frame(s);
+  CHECK(!g.rules->cvars.cheats());
+  sv::server_close(s);
+}
