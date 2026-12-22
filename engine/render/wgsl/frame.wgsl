@@ -537,14 +537,16 @@ const kBrightSide = 3.2;
 // THE WHITE the picture is keyed to, the sun's units: a level white Lambertian face's luminance
 // under the key light and the sky, or, once the light is so low that its side of the sky outshines
 // it many times over, that side's: a sunset's ground is dark under a burning sky, not grey under
-// a white one.
+// a white one. As the sun goes down past the end of twilight the eye opens to what is left, so its
+// side counts less and less; the moon's never by more than half.
 fn white_luminance() -> f32 {
   let sun = key_at_eye() * frame.sun.w * frame.weather.x * max(frame.sun.y, 0.0);
   let sky = sky_irradiance(vec3f(0.0, 1.0, 0.0));
   // The scene's own lights (a lava lake at night) key it when they outshine the sky and lamps.
   let level = dot((sun + sky) / PI, kLuma);
   let side = kBrightSide * (1.0 - frame.weather.y) *
-             (sky_light.irradiance_up.w * frame.night_sun.w + sky_light.moon_up.w * frame.moon.w);
+             (sky_light.irradiance_up.w * frame.night_sun.w * smoothstep(-0.22, -0.01, frame.night_sun.y) +
+              0.5 * sky_light.moon_up.w * frame.moon.w);
   let a = level * level;
   let b = side * side;
   return max(max(sqrt(sqrt(a * a + b * b)) + frame.time.z, frame.time.w),

@@ -378,8 +378,9 @@ void run(gl::Lab& lab) {
     return;
   }
   if (!gr::sky_style_named(lab.arg("world"), f.world)) {
-    lab.fail("--world=" + std::string(lab.arg("world")) + " is no sky type",
-             "Give one of sky_types() in engine/render/sky_style.cpp, such as earth, dust or void.");
+    lab.fail(
+        "--world=" + std::string(lab.arg("world")) + " is no sky type",
+        "Give one of sky_types() in engine/render/sky_style.cpp, such as earth, dust or void.");
     return;
   }
   if (const gr::FarLandKind* k = gr::find_far_land(lab.arg("land"))) {
@@ -435,9 +436,12 @@ void run(gl::Lab& lab) {
     }
     const int frames = std::max(1, static_cast<int>(lab.arg_num("film-frames")));
     const double rate = lab.arg_num("film-rate");
+    const int first = std::clamp(static_cast<int>(lab.arg_num("film-from")), 0, frames - 1);
+    const int count = static_cast<int>(lab.arg_num("film-count"));
+    const int last = count > 0 ? std::min(first + count, frames) : frames;
     const When still = when_of(*s, hour_of(*s));
     f.history = {};
-    for (int k = 0; k < frames; ++k) {
+    for (int k = first; k < last; ++k) {
       Scene shown = *s;
       When t = still;
       double heading = heading_of(shown, t);
@@ -451,7 +455,7 @@ void run(gl::Lab& lab) {
         shown.fov = 75;
       }
       const double at = start + k * rate;
-      const int steps = k == 0 ? settle : 1;
+      const int steps = k == first ? settle : 1;
       for (int q = 0; q < steps; ++q) draw(d, f, view_of(shown, t, heading, at, stack_of(shown)));
       char name[64];
       std::snprintf(name, sizeof name, "film-%s-%04d.png", film.c_str(), k);
@@ -525,6 +529,8 @@ const gl::LabSpec kSpec{
      {"no-stills", "0", "1: only the film and the cost"},
      {"film", "", "a film's frames: day (noon to noon), or a scene's id"},
      {"film-frames", "240", "how many"},
+     {"film-from", "0", "the first of them drawn, to draw a part again"},
+     {"film-count", "0", "how many of them are drawn; 0: to the end"},
      {"film-rate", "4", "the clouds' seconds a film's frame"},
      {"bench", "0", "frames timed a scene; 0: none"},
      {"bench-width", "1920", "the timed frames' width, px"}},
