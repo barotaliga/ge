@@ -198,6 +198,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_player_model: the figure Quake's players are drawn as: classic (the game's own) or one of
   // ours by name (shooters_edge/classic/own_figure.hpp); read when the world is made.
   std::string player_model = "classic";
+  // r_item_models: the armour and health lying on a map drawn as the game's own (classic) or as a
+  // set of ours by name (shooters_edge/classic/own_items.hpp); read when the world is made.
+  std::string item_models = "classic";
   // r_skyname: the sky box drawn through every map's sky in place of the one its settings name
   // (client/files.hpp's `sky_box_files`); empty, each map's own. Read when the world is made.
   std::string sky_name;

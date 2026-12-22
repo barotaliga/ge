@@ -18,6 +18,8 @@
 # held weapon, the world frozen before the shot, and a campaign map's opening film cut short
 # (`cameraInterrupt`), as a player's key does.
 #
+# Many spots of a map at once: tour.py beside this, one start a map.
+#
 # The checkout needs both programs built (`make`) and the player's packs in its main/ (links will
 # do). The tool starts xvfb-run itself where there is no display (Mesa's software GL).
 set -euo pipefail

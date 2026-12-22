@@ -22,6 +22,7 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
+#include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
@@ -447,8 +448,19 @@ void sway_between(const RtcwHeldSway& from, const RtcwHeldSway& to, float f, Rtc
 void view_fog_now(RtcwDemoView& v) {
   v.fog = {};
   if (!v.map) return;
-  v.fog = rtcw_frame_fog(v.fade.at(v.time_ms), v.map->sky, v.release);
+  v.fog = rtcw_frame_fog(v.fade.at(v.time_ms), v.map->sky);
   v.fog.scene = v.map->scene;
+  if (!v.map->sight) return;
+  RtcwHazeEye eye;
+  if (v.camera) {
+    eye = {{v.camera_at.x, v.camera_at.y, v.camera_at.z},
+           {v.camera_angles.x, v.camera_angles.y, v.camera_angles.z}};
+  } else {
+    std::copy_n(v.player.origin, 3, eye.at);
+    eye.at[2] += float(v.player.view_height);
+    std::copy_n(v.player.view_angles, 3, eye.angles);
+  }
+  rtcw_haze_clouds(*v.map->sight, eye, v.fog);
 }
 
 void read_shot(DemoState& s, Play& p, const Shot& shot) {

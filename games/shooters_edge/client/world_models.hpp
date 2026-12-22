@@ -79,6 +79,8 @@ struct LightWay;  // effects.hpp
 
 namespace ge::classic {
 struct OwnFigure;  // classic/own_figure.hpp
+struct OwnItem;    // classic/own_items.hpp
+struct OwnItems;
 }  // namespace ge::classic
 
 namespace shooters_edge::client {
@@ -297,6 +299,9 @@ struct ModelLoad {
   // A figure of our own drawn for Quake's players and all that is made from it (r_player_model,
   // shooters_edge/classic/own_figure.hpp); null: the game's own. Kept past the read.
   const ge::classic::OwnFigure* own_figure = nullptr;
+  // Our own armour and health drawn in the game's places (r_item_models,
+  // shooters_edge/classic/own_items.hpp); null: the game's own. Kept past the read.
+  const ge::classic::OwnItems* own_items = nullptr;
 };
 
 // THE VISIBLE WEAPONS LOADED (shooters_edge/classic/vweps.hpp): entry `i` of the server's list is
@@ -334,8 +339,14 @@ struct ModelKind {
   // morph_from_brush_lit) and the brightest face's light, lightmap units; kNone: none.
   uint32_t own_lit = kNone;
   float own_level = 1;
+  // The light it is never drawn under in the modern look, lightmap units (lift_to_own_light): a
+  // brush item's own brightest face's, or what one of ours in its place takes; 0: the place's.
+  float least_light = 0;
   bool q2_turns = false;  // one of Quake II's items that turn where they lie (sq_turns)
-  uint32_t flags = 0;     // a model file's effect flags (effects.hpp's kTrailGib, ...)
+  // `worn` has its surface's pictures too (render/morph.hpp's MATERIAL): lit as what it is made of
+  // where InPlace::relief says so, and then the whole picture is worn at every distance.
+  bool worn_material = false;
+  uint32_t flags = 0;  // a model file's effect flags (effects.hpp's kTrailGib, ...)
   // The colour its pack skin's glowing texels paint (linear, brightest channel 1) and their share
   // of the skin (0: nothing glows): what a grenade's red ends light round it (world_fx).
   float glow_rgb[3] = {0, 0, 0};
@@ -354,16 +365,17 @@ struct ModelKind {
   // for each frame of the game's figure, by the frames' names (app/figure_frames.hpp); empty: the
   // same frame.
   std::vector<int> frame_map;
-  // The skin-only model its picture is in: a weapon of a figure's folder, or a model a figure of
-  // our own stands in for (ModelLoad::own_figure: one picture for them all).
+  // The skin-only model its picture is in: a weapon of a figure's folder, a model a figure of
+  // our own stands in for (ModelLoad::own_figure: one picture for them all), or an item of our own
+  // (ModelLoad::own_items: one a group of items).
   uint32_t worn = ~0u;
-  // A figure of our own's picture: its texels a metre, its smaller copies the models after `worn`
-  // (ge::classic::own_picture_step picks one by how large the figure is on the screen). 0: one
-  // alone.
-  double worn_texels_m = 0;
   // A Quake player's figure from another game: its folder's `weapon.md2` (an index into the
   // figure kinds, in its own picture), drawn in its hand on the same frame; kNone: none.
   uint32_t held = kNone;
+  // The picture of a figure or an item of our own: its texels a metre, its smaller copies the
+  // models after `worn` (ge::classic::own_picture_step picks one by how large the figure is on the
+  // screen). 0: one alone.
+  double worn_texels_m = 0;
   std::string path;  // its file in the game's files ("progs/soldier.mdl"), as the list names it
   std::vector<std::string> frame_names;  // the players' own figure's frames' names (`player`)
   // A figure that falls limp at death (v_ragdoll, ragdolls.hpp): its shape (null: it keeps its
@@ -593,6 +605,8 @@ struct InPlace {
   // its own map's light, as the games drew one (no floor light, no dynamic light, no side), never
   // by the floor under it.
   bool own_light_items = false;
+  // The modern look's r_relief: a model whose picture has its surface's lit by its bumps and shine.
+  bool relief = false;
 };
 
 // The modern look's light on a brush item never under the classic look's: `own` (the item map's
