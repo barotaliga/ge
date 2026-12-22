@@ -34,21 +34,45 @@ bool sky_face_near(const Map& map, const Leaf& l, const float p[3], float pad) {
   return false;
 }
 
-// The leaf point `p` lies in, and into `same` how many further steps of `stride` surely stay in
-// it: each plane passed on the way down says how many it takes to reach it, less one, so rounding
-// never carries a step over.
-uint32_t leaf_ahead(const Map& map, const float p[3], const double stride[3], int* same) {
+// The walk down the tree a march keeps: the nodes above the leaf last looked at, each with the last
+// step at which every plane down to it surely still answers the same. The next step starts at the
+// first node that may answer otherwise, not at the root.
+struct Descent {
+  static constexpr size_t kKept = 96;  // a deeper tree's lower nodes are walked again
+
+  struct Stop {
+    int32_t node;
+    int until;
+  };
+
+  std::array<Stop, kKept> path;
+  size_t depth = 0;
+};
+
+// The leaf point `p`, a march's step `k`, lies in, and into `until` the last step surely still in
+// it: each plane passed on the way down says how many steps of `stride` it takes to reach it, less
+// one, so rounding never carries a step over.
+uint32_t leaf_ahead(const Map& map, const float p[3], const double stride[3], int k, Descent& down,
+                    int* until) {
+  size_t depth = 0;
+  while (depth < down.depth && down.path[depth].until >= k) ++depth;
   int32_t at = map.models.empty() ? 0 : map.models[0].head_node;
-  double least = 1e9;
+  if (depth < down.depth) at = down.path[depth].node;
+  int last = depth > 0 ? down.path[depth - 1].until : 1 << 30;
   for (size_t steps = 0; at >= 0 && steps <= map.nodes.size(); ++steps) {
     const Node& n = map.nodes[size_t(at)];
     const Plane& pl = map.planes[n.plane];
     const float d = pl.n[0] * p[0] + pl.n[1] * p[1] + pl.n[2] * p[2] - pl.d;
     const double nearer = pl.n[0] * stride[0] + pl.n[1] * stride[1] + pl.n[2] * stride[2];
-    if ((d >= 0) == (nearer < 0) && nearer != 0) least = std::min(least, std::abs(d / nearer));
+    if ((d >= 0) == (nearer < 0) && nearer != 0) {
+      const double reach = std::min(std::abs(d / nearer), 1e9);
+      last = std::min(last, k + std::max(int(reach) - 1, 0));
+    }
+    if (depth < Descent::kKept) down.path[depth++] = {at, last};
     at = n.child[d >= 0 ? 0 : 1];
   }
-  *same = std::max(int(least) - 1, 0);
+  down.depth = depth;
+  *until = last;
   return at < 0 ? uint32_t(-(int64_t(at) + 1)) : 0;
 }
 
@@ -61,12 +85,13 @@ Cell march(const Map& map, const double from[3], const double dir[3], double rea
   uint32_t last = leaf_at(map, start);
   const auto steps = static_cast<int>(reach / step + 1e-9);
   const double stride[3] = {dir[0] * step, dir[1] * step, dir[2] * step};
-  int same = 0;  // steps ahead still in the leaf just looked at
-  for (int k = 1; k <= steps; k += 1 + same) {
+  Descent down;
+  int until = 0;  // the last step still in the leaf just looked at
+  for (int k = 1; k <= steps; k = until + 1) {
     const double s = step * k;
     const float p[3] = {float(from[0] + dir[0] * s), float(from[1] + dir[1] * s),
                         float(from[2] + dir[2] * s)};
-    const uint32_t li = leaf_ahead(map, p, stride, &same);
+    const uint32_t li = leaf_ahead(map, p, stride, k, down, &until);
     if (li >= map.leaves.size()) return Cell::empty;
     const Cell c = leaf_cell(map, map.leaves[li]);
     if (c == Cell::sky) return Cell::sky;
