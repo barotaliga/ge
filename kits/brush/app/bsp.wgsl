@@ -72,8 +72,10 @@
 #budget fs_figure_at 8000
 #budget fs_view_depth 5300
 #budget vs_figures 300
-#budget fs_figures 18500
-#budget fs_figures_dry 18200
+#budget fs_figures 19700
+#budget fs_figures_dry 19400
+#budget fs_figures_half 18500
+#budget fs_figures_half_dry 18300
 #budget fs_rays 14000
 
 struct Bsp {
@@ -269,8 +271,9 @@ struct Mover {
 // THE FIGURES' OWN PASS (bsp_draw.hpp's BspDraw::figure_at): where the figures' shadows over the
 // lightmaps are worked out once a pixel, before the faces are shaded. "bsp.figures.at" writes each
 // pixel's nearest face (`fs_figure_at`: its point lifted off the face, its flat normal packed in w,
-// 0 for none); "bsp.figures" (`fs_figures`) writes the light the figures hide there (`hidden`,
-// lightmap units) from it; the faces' pass, tested equal to the first's depth, reads it back
+// 0 for none); "bsp.figures.half" (`fs_figures_half`) writes the light the figures hide there
+// (lightmap units) from it at a pixel of each four, "bsp.figures" (`fs_figures`) at every pixel,
+// from those where they agree (`figure_hidden` holds them in that pass); the faces' pass, tested equal to the first's depth, reads it back
 // (`fs_modern`). A 1 x 1 blank in the passes that write them.
 @group(2) @binding(23) var figure_hidden: texture_2d<f32>;
 @group(2) @binding(24) var figure_at: texture_2d<f32>;
@@ -3266,10 +3269,44 @@ fn fs_figures(@builtin(position) clip: vec4f) -> @location(0) vec4f {
 fn fs_figures_dry(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   return figures_at(clip.xy, true);
 }
-fn figures_at(pixel: vec2f, no_pool: bool) -> vec4f {
-  let at = textureLoad(figure_at, vec2i(pixel), 0);
+// "bsp.figures.half": the same at the even pixels of the even rows, and the face's packed normal.
+@fragment
+fn fs_figures_half(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  return figures_half_at(clip.xy, false);
+}
+@fragment
+fn fs_figures_half_dry(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  return figures_half_at(clip.xy, true);
+}
+fn figures_half_at(pixel: vec2f, no_pool: bool) -> vec4f {
+  let full = floor(pixel) * 2.0 + 0.5;
+  let at = textureLoad(figure_at, vec2i(full), 0);
   if (at.w < 0.5) {
     return vec4f(0.0);
+  }
+  return vec4f(figures_hidden(at.xyz, figure_normal_unpack(at.w), disc_spin(full), no_pool), at.w,
+               0.0, 1.0);
+}
+// The four of those round a pixel, on faces turned as its own and within this share of each other
+// (all in the light, or all in one shadow's dark), stand for it: only a shadow's edge is worked out
+// at every pixel.
+const kFigureFlat = 0.01;
+fn figures_at(pixel: vec2f, no_pool: bool) -> vec4f {
+  let px = vec2i(pixel);
+  let at = textureLoad(figure_at, px, 0);
+  if (at.w < 0.5) {
+    return vec4f(0.0);
+  }
+  let h = px >> vec2u(1u);
+  let g = min(h + (px & vec2i(1)), vec2i(textureDimensions(figure_hidden)) - 1);
+  let a = textureLoad(figure_hidden, h, 0).xy;
+  let b = textureLoad(figure_hidden, vec2i(g.x, h.y), 0).xy;
+  let c = textureLoad(figure_hidden, vec2i(h.x, g.y), 0).xy;
+  let e = textureLoad(figure_hidden, g, 0).xy;
+  let most = max(max(a.x, b.x), max(c.x, e.x));
+  let least = min(min(a.x, b.x), min(c.x, e.x));
+  if (all(vec4f(a.y, b.y, c.y, e.y) == vec4f(at.w)) && most - least <= kFigureFlat * most) {
+    return vec4f((a.x + b.x + c.x + e.x) * 0.25, 0.0, 0.0, 1.0);
   }
   return vec4f(figures_hidden(at.xyz, figure_normal_unpack(at.w), disc_spin(pixel), no_pool), 0.0,
                0.0, 1.0);
