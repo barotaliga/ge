@@ -169,9 +169,9 @@ float back_after(const gc::RtcwSpItem& item, bool multi) {
     case gc::kRtcwItemKey:
       return 4;
     case gc::kRtcwItemArmor:
-      return multi ? 25 : 0;
+      return multi ? 25.0f : 0.0f;
     case gc::kRtcwItemHealth:
-      return !multi ? 0 : item.quantity == kGreatHealth ? 120 : 35;
+      return !multi ? 0.0f : item.quantity == kGreatHealth ? 120.0f : 35.0f;
     default:
       return 0;
   }

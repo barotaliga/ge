@@ -810,15 +810,37 @@ bool extras_held_liquid(const WorldExtras& x, const double eye[3], float lit, gr
 
 bool liquid_round_eye(const WorldExtras& x) { return x.liquids.eye_under >= 0; }
 
-void encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
+namespace {
+
+// Whether a pool's or a stream's surface, a liquid's or the view from inside one is drawn.
+bool liquid_on_screen(const WorldExtras& x) {
+  return x.under.active || x.water.eye_under >= 0 || x.liquids.eye_under >= 0 ||
+         x.water.streams.count > 0 ||
+         std::ranges::any_of(
+             x.water.bodies,
+             [](const gr::Water::Slot& s) { return s.seen && (s.shown || s.from_under); }) ||
+         std::ranges::any_of(x.liquids.bodies,
+                             [](const gr::Liquids::Slot& s) { return s.shown && s.seen; });
+}
+
+}  // namespace
+
+void draw_extras_flames(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
+                        gr::OverPass& over, const wgpu::BindGroup& frame) {
+  gr::draw_flames(x.flames, pipelines, over, frame);
+}
+
+bool encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
                    gr::FrameRecorder& rec, wgpu::CommandEncoder& e, const gr::FrameTargets& targets,
                    const gr::FrameGroup& frame, const ba::BspDraw* over) {
   if (x.bsp) ba::encode_bsp_views(*x.bsp, x.views, pipelines, rec, e);
-  gr::encode_flames(x.flames, pipelines, rec, e, targets, frame);
+  const bool flames_later = !(over && ba::over_drawn(*over)) && !liquid_on_screen(x);
+  if (!flames_later) gr::encode_flames(x.flames, pipelines, rec, e, targets, frame);
   if (over) ba::encode_bsp_over(*over, pipelines, rec, e, targets, frame);
   gr::encode_water(x.water, pipelines, rec, e, targets, frame);
   gr::encode_underwater(x.under, pipelines, rec, e, targets, frame);
   gr::encode_liquid(x.liquids, pipelines, rec, e, targets, frame);
+  return flames_later;
 }
 
 }  // namespace shooters_edge::client

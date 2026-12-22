@@ -240,7 +240,7 @@ the sky's light leaking in.
 
 NO SKY DRAWN WHERE NONE SHOWS (M124). The far land, the sky, its clouds, the veil over them and the
 fix-up of the depth each cross the whole picture, in a room with no window as under the open sky.
-A frame now asks whether a sky face of the eye's visible set lies within the view (`sky_may_show`;
+A frame now asks whether a sky face of the eye's visible set lies within the view (`kinds_may_show`;
 yes where the set is no answer: an eye in the solid), and with none leaves all five out. The same
 demos and Mac, `--stride=24`, medians of three runs each of base and change in turn:
 
@@ -446,6 +446,27 @@ temperatures from 150 to 45,000 K; the container's release build, one call):
 Together on the M3 Max (Quake III's `four`, the modern look, three runs each way): the median CPU
 frame 4.15 → 2.55 ms at 480x270, `world.extras` 0.88 → 0.02 ms. At 2560x1440 with every frame played
 it stays at about 167 frames a second: the GPU is the limit there.
+
+THE MAP'S VISIBILITY WITH LIQUIDS SEEN THROUGH, AND ONE PASS FOR WHAT WRITES NO DEPTH (M124). With any
+liquid drawn see-through the map's own visibility was put aside and every face went to the cull:
+4293 of 4295 on q3dm17, for its teleporters' glow, and 4318 of 5176 in Quake's demo1, whose maps set
+their own `wateralpha`. The reason holds only where the visibility was worked out with the liquids
+solid, so it is now kept in a map of version 46, and in the older ones put aside only in a frame with a
+see-through liquid's face in view (`kinds_may_show`, `brush/app/bsp_cull.hpp`). The same question
+leaves out "bsp.liquids" where no such face is in view. Then the flames, the specks, the blasts, the
+beams' ribbons and the blended sprites, a pass each, are drawn in one (`render::OverPass`, "over"); the
+flames keep their own before the liquids where one is on screen, and the sprites theirs where hot air
+bends the picture. The demos at 2560x1440, `--stride=1`, M3 Max, medians of two runs in turn:
+
+| fps (GPU span, median ms) | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| Before | 157 (5.73) | 179 | 218.5 (4.31) |
+| After | 170 (5.39) | 180 | 226 (4.15) |
+
+Quake II's maps had no such liquid in the demo. Stills of 17 maps in both looks are the same bit for
+bit but for three views: one pixel on a seam (dm3, water half clear), a few on q3dm0, and a slot on
+q3dm11 where a slime standing upright in a wall is not drawn by the modern look, so what shows behind
+it is another part of the void.
 
 ## Shooter's Edge's start and map loads
 
