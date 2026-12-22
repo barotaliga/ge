@@ -143,6 +143,14 @@ uint64_t hash(const void* g) {
 // Every match here is of Quake II: the hub files its recordings under it.
 std::string variant(const void*) { return "q2"; }
 
+// What the rules play by for the setting `name`: their own cvar's value, "" when they have none.
+std::string rule_now(const void* g, const char* name) {
+  const Game& game = *static_cast<const Game*>(g);
+  if (!game.rules) return {};
+  const ge::console::Cvar* v = game.rules->cvars.find(name);
+  return v != nullptr ? v->value : std::string();
+}
+
 void fill_status(const void* g, ge::net::Status& st) {
   const Game& game = *static_cast<const Game*>(g);
   st.map = game.map->name;
@@ -210,11 +218,7 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
   game.said.clear();
   gs::ban_file_read(game.net->bans, game.cfg.ban_file, game.cfg.unix_time(),
                     &game.net->cfg.ban_mode);
-  Q2MvdConfig& mc = game.net->mvd.cfg;  // the endpoint's own limits, as the relays' too
-  mc.iplimit = game.cfg.ip_limit;
-  mc.timeout = game.cfg.timeout;
-  mc.zombie = game.cfg.zombie_time;
-  mc.ghost = game.cfg.ghost_time > 0 ? game.cfg.ghost_time : 6;
+  mvd_limits(game.cfg, game.net->mvd.cfg);
   game.net->mvd.log = [&game](const std::string& line) { game.net->log.push_back(line); };
   game.net->nextserver = [&game](int32_t count) { next_server(game, count); };
   if (port.kind == ge::net::TransportKind::udp) q2_mvd_listen(game.net->mvd, port.local);
