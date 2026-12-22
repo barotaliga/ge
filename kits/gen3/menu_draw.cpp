@@ -166,8 +166,8 @@ class Layout {
 
   // `c` swinging down to 0.8 of itself and back.
   MenuColour swung(const MenuColour& c, const MenuColour& low) const {
-    const auto part =
-        static_cast<float>(0.5 + 0.5 * core::libm::sin(double(frame_.time_ms / kSwingMs)));
+    const int32_t step = frame_.time_ms / kSwingMs;  // whole steps: the swing moves in them
+    const auto part = static_cast<float>(0.5 + 0.5 * core::libm::sin(double(step)));
     MenuColour now{};
     for (size_t k = 0; k < now.size(); ++k) now[k] = c[k] + (0.8F * low[k] - c[k]) * part;
     return now;
@@ -465,10 +465,7 @@ class Layout {
       case kMenuModel:
         model(i);
         break;
-      case kMenuOwner:
-        owner(i);
-        break;
-      default:  // a game's own type: its piece, as an owner's
+      default:  // an owner's (kMenuOwner), and a game's own type: the game's piece
         owner(i);
         break;
     }
