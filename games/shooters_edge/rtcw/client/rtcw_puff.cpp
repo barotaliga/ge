@@ -18,9 +18,11 @@ namespace {
 
 struct Run {
   std::string_view name;
-  int32_t pictures;   // numbered from 1; 0: one, without a number
-  float holds = 0;    // of its life: how long it keeps its strength before it fades
-  bool dims = false;  // its colour goes with it, faster than its strength
+  int32_t pictures;      // numbered from 1; 0: one, without a number
+  float holds = 0;       // of its life: how long it keeps its strength before it fades
+  bool dims = false;     // its colour goes with it, faster than its strength
+  bool rises = false;    // it comes up to its strength in that time instead
+  int32_t holds_ms = 0;  // the same as a time
 };
 // By kind.
 constexpr std::array<Run, kRtcwPuffKinds> kRuns = {{{"explode1", 23},
@@ -29,12 +31,13 @@ constexpr std::array<Run, kRtcwPuffKinds> kRuns = {{{"explode1", 23},
                                                     {"expblue", 25},
                                                     {"blacksmokeanimb", 23},
                                                     {"smokePuff", 0},
-                                                    {"smokeParticle", 0, 0.2f},
+                                                    {"smokeParticle", 0, 0, false, false, 100},
                                                     {"gfx/misc/tracer", 0, 0.5f, true},
                                                     {"dirt_splash", 0, 0.5f, true},
                                                     {"water_splash", 0, 0.5f, true},
                                                     {"smokePuff", 0},
-                                                    {"bloodCloud", 0}}};
+                                                    {"bloodCloud", 0},
+                                                    {"shotgunSmokePuff", 0, 0.2f, false, true}}};
 constexpr float kSeen = 1024;  // what a round throws up is shown this near
 
 constexpr float kDyePast = 8;        // a dye puff's size starts at this and ends this much over
@@ -83,7 +86,12 @@ bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms
 
   std::copy_n(puff.colour, 4, out->colour);
   if (!played) {
-    const float left = std::min(1.0f, (1 - part) / (1 - run.holds));
+    const float holds =
+        run.holds_ms > 0
+            ? std::min(0.9f, static_cast<float>(run.holds_ms) / static_cast<float>(puff.for_ms))
+            : run.holds;
+    const float left =
+        run.rises && part < holds ? part / holds : std::min(1.0f, (1 - part) / (1 - holds));
     if (run.dims)
       for (size_t i = 0; i < 3; ++i)
         out->colour[i] = static_cast<uint8_t>(static_cast<float>(puff.colour[i]) * left * left);

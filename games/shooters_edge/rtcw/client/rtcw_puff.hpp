@@ -44,8 +44,9 @@ enum class RtcwPuffKind : uint8_t {
   kSpray,
   kGore,
   kGrave,
+  kBreath,
 };
-inline constexpr size_t kRtcwPuffKinds = 12;
+inline constexpr size_t kRtcwPuffKinds = 13;
 
 struct RtcwPuff {
   RtcwPuffKind kind = RtcwPuffKind::kBlack;

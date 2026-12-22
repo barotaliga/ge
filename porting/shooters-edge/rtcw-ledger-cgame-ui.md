@@ -700,7 +700,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, gpu_rtcw_things.cpp; not explosions, flames and entities |
 | fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | missing | rank 2: no RTCW client effects |
 | fx.fog | fog | fog state from config strings and underwater fog | game | missing | rank 2: no RTCW client effects |
-| fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | missing | rank 3: no RTCW client effects |
+| fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | partial | rtcw/client/rtcw_wisps.cpp; the server rule g_enableBreath is not read |
 | fx.spawn_effect | spawn effect | teleport/spawn effect | game | missing | rank 3: no RTCW client effects |
 | fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | missing | rank 2: no RTCW client effects |
 | fx.cameras | SP: cameras | scripted spline cameras (cameras/<name>.camera) with letterbox and fades | game | partial | rtcw/defs/rtcw_camera_path.cpp, rtcw/defs/rtcw_scene_watch.cpp; no window draws it yet |

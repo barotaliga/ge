@@ -367,6 +367,10 @@ std::vector<RtcwJointAt> rtcw_figure_joints(const RtcwFigure& f, const RtcwFigur
         on = &fr.legs;
       }
     }
+    if (on == nullptr && !f.head.model.levels.empty() &&
+        morph::tag_between(f.head.model.levels[0], name, pose.head_frames.from, pose.head_frames.to,
+                           pose.head_frames.part, &tag))
+      on = &fr.head;
     RtcwJointAt& joint = out.emplace_back();
     if (on == nullptr) continue;
     const Place at = morph::hung_on(*on, tag);

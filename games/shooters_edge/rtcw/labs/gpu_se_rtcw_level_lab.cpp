@@ -362,9 +362,10 @@ Eye eye_at(std::string id, std::string before, sh::Vec3f at, sh::Vec3f to, float
   return out;
 }
 
-// The player's own eye, then one before each of `most` living bodies: `far` units off, on the
+// The player's own eye, then one before each of `most` living bodies from
+// client `first` on: `far` units off, on the
 // floor, on the side they look to where there is room.
-std::vector<Eye> eyes_of(const Level& level, int most, float far, float aspect) {
+std::vector<Eye> eyes_of(const Level& level, int most, int first, float far, float aspect) {
   sv::RtcwGameRules& r = *level.rules;
   std::vector<Eye> out;
   const auto trace = [&](sh::Vec3f from, sh::Vec3f to, int pass) {
@@ -432,7 +433,7 @@ std::vector<Eye> eyes_of(const Level& level, int most, float far, float aspect) 
   static constexpr float kAway[kTurns] = {20, -20, 50, -50, 90, -90, 135, 180};
   std::vector<int> slots;
   if (level.shooter >= 0) slots.push_back(level.shooter);
-  for (int slot = level.bots ? 0 : 1; slot < int(r.game.clients.size()); ++slot)
+  for (int slot = std::max(first, level.bots ? 0 : 1); slot < int(r.game.clients.size()); ++slot)
     if (slot != level.shooter) slots.push_back(slot);
   for (const int slot : slots) {
     if (int(out.size()) > most) break;
@@ -489,7 +490,8 @@ void run(gl::Lab& lab) {
   lab.metric("models", double(last.models.size()), "count", Det::measured);
   lab.metric("movers", double(last.brushes.size()), "count", Det::measured);
   const std::vector<Eye> eyes =
-      eyes_of(level, int(lab.arg_num("views")), float(lab.arg_num("far")), float(h) / float(w));
+      eyes_of(level, int(lab.arg_num("views")), int(lab.arg_num("at-body")),
+              float(lab.arg_num("far")), float(h) / float(w));
   gl::LabTable stood{"Where each view stands", {"view", "before", "eye", "pitch yaw"}, {}};
   for (const Eye& e : eyes)
     stood.rows.push_back(
@@ -612,7 +614,9 @@ const gl::LabSpec kSpec{
         {"launch", "0",
          "half a second before the end a missile of this weapon number is sent off, or eight "
          "rounds"},
-        {"at-body", "0", "N: that is done to another body, client N or after, from close by"},
+        {"at-body", "0",
+         "N: that is done to another body, client N or after, from close by; the bodies looked at "
+         "begin there too"},
         {"after", "-1",
          "then played on until that missile bursts (or, with none, a round strikes) and for this "
          "long after, seconds; -1: not"},
