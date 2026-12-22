@@ -164,6 +164,13 @@ struct RtcwThingCall {
   std::string params;
 };
 
+// What a multiplayer map's script asked of the match (rtcw_match_script.hpp does it).
+struct RtcwMatchOrder {
+  RtcwEntityAction op = RtcwEntityAction::kAnnounce;
+  int32_t entity = 0;              // whose script asked
+  std::vector<std::string> words;  // what followed the command
+};
+
 // A weapon a dying character let go of, for the game to put in the world.
 struct RtcwDrop {
   int32_t slot = 0;  // whose, lying where it fell
@@ -341,11 +348,12 @@ struct RtcwCampaign {
   // What characters' moves and deaths left to use; the game uses and clears them.
   std::vector<RtcwUse> uses;
   std::vector<RtcwAlert> alerts;
-  std::vector<int32_t> presses;       // slots whose use key goes down; the game clears them
-  std::vector<RtcwCastCall> calls;    // the game adds them; the frame runs them
-  std::vector<RtcwThingCall> things;  // so too
-  std::vector<RtcwDrop> drops;        // the game puts them in the world and clears them
-  std::vector<int32_t> bursts;        // bodies' slots the game bursts now, and clears
+  std::vector<int32_t> presses;        // slots whose use key goes down; the game clears them
+  std::vector<RtcwCastCall> calls;     // the game adds them; the frame runs them
+  std::vector<RtcwThingCall> things;   // so too
+  std::vector<RtcwMatchOrder> orders;  // multiplayer: the match does them and clears them
+  std::vector<RtcwDrop> drops;         // the game puts them in the world and clears them
+  std::vector<int32_t> bursts;         // bodies' slots the game bursts now, and clears
   RtcwScene scene;
   std::vector<RtcwStrike> strikes;  // the game harms with them after each frame and clears them
 };

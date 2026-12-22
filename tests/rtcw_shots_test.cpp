@@ -77,3 +77,14 @@ TEST(a_scope_sways_and_a_mark_is_set_back_towards_the_gun) {
   const auto mark = gc::rtcw_shot_mark({10.5f, -3.5f, 7}, {0, -10, 0});
   CHECK(mark.x == 10 && mark.y == -4 && mark.z == 7);
 }
+
+TEST(a_shot_through_a_scope_climbs_then_sinks_and_drifts) {
+  const gc::RtcwRecoil rifle = gc::rtcw_sp_recoil(gc::kRtcwWeaponSniperrifle);
+  CHECK(rifle.up == 0.8f && rifle.aside == 0.5f);
+  CHECK(gc::rtcw_sp_recoil(gc::kRtcwWeaponMauser).up == 0);
+  const auto first = gc::rtcw_sp_recoil_step(rifle, 0, 0, 0);
+  const auto last = gc::rtcw_sp_recoil_step(rifle, gc::kRtcwRecoilMs, 0, 0);
+  CHECK(std::fabs(first.x + 0.2f) < 1e-6f && first.y > 0 && first.z == 0);
+  CHECK(last.x > 0.1f && last.y < 0);
+  CHECK(gc::rtcw_sp_recoil_step(rifle, 0, 1, 1).x < first.x);
+}

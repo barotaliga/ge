@@ -1,0 +1,159 @@
+// What a multiplayer map's script says of a match of Return to Castle Wolfenstein
+// (rtcw_match_script.hpp).
+//
+// ge:summary Test: Return to Castle Wolfenstein's match by map script, its texts, waves and things
+// ge:keywords test rtcw match map-script game_manager objective-status wave winner remove
+// ge:skill shooter testing
+#include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
+
+#include <string>
+#include <string_view>
+
+#include "check.hpp"
+#include "gen3/text.hpp"
+#include "rtcw_match_field.hpp"
+
+namespace {
+
+using rtcw_test::RtcwMatchField;
+namespace gc = ge::classic;
+namespace sv = shooters_edge::server;
+
+constexpr std::string_view kMap = R"({
+"classname" "worldspawn"
+}
+{
+"classname" "script_multiplayer"
+"scriptname" "game_manager"
+}
+{
+"classname" "team_CTF_redplayer"
+"origin" "0 0 24"
+}
+{
+"classname" "team_CTF_blueplayer"
+"origin" "-500 0 24"
+}
+{
+"classname" "team_CTF_blueplayer"
+"scriptname" "other_mode"
+"origin" "-900 0 24"
+}
+{
+"classname" "team_WOLF_checkpoint"
+"scriptname" "other_mode"
+"origin" "300 300 0"
+}
+)";
+
+constexpr std::string_view kScript = R"(
+game_manager
+{
+  spawn
+  {
+    wm_mapdescription "Hold the bridge."
+    wm_axis_respawntime 40
+    wm_allied_respawntime 20
+    wm_set_round_timelimit 8
+    wm_number_of_objectives 2
+    wm_objective_axis_desc 1 "Primary Objective:**Hold it."
+    wm_objective_short_allied_desc 1 "Take the bridge"
+    wm_objective_image 1 "gfx/bridge.tga"
+    wm_set_objective_status 1 0
+    wm_set_objective_status 9 0
+    wm_set_defending_team 0
+    wm_setwinner 0
+  }
+  trigger axis_object_stolen
+  {
+    wm_set_objective_status 1 1
+    wm_announce "It is gone!"
+    trigger game_manager checkgame
+  }
+  trigger checkgame
+  {
+    wm_setwinner 1
+    wm_endround
+  }
+}
+other_mode
+{
+  spawn
+  {
+    remove
+  }
+}
+)";
+
+struct Match : RtcwMatchField {
+  explicit Match(const std::function<void(sv::RtcwRulesSettings&)>& more = {})
+      : RtcwMatchField(kMap, "r", "b", [&](sv::RtcwRulesSettings& set) {
+          set.entity_script = kScript;
+          if (more) more(set);
+        }) {}
+  std::string text(int32_t n, std::string_view key) const {
+    return ge::gen3::info_get(rules->texts[size_t(n)], key);
+  }
+};
+
+}  // namespace
+
+TEST(the_script_tells_the_players_what_the_map_is_about) {
+  struct Told {
+    int32_t text;
+    const char* key;
+    const char* value;
+  };
+  constexpr Told kAll[] = {{15, "numobjectives", "2"},
+                           {15, "defender", "0"},
+                           {18, "axis_desc", "Primary Objective:**Hold it."},
+                           {18, "short_allied_desc", "Take the bridge"},
+                           {18, "image", "gfx/bridge.tga"},
+                           {24, "status", "0"}};
+  const Match m;
+  for (const Told& t : kAll) CHECK_MSG(m.text(t.text, t.key) == t.value, std::string(t.key));
+  CHECK(m.rules->texts[17] == "Hold the bridge." && sv::rtcw_match_winner(*m.rules) == 0);
+}
+
+TEST(an_order_that_makes_no_sense_is_left_out_and_said) {
+  const Match m;
+  CHECK(m.rules->printed.find("an objective's number must be 1 to 6") != std::string::npos);
+}
+
+TEST(the_waves_and_the_clock_are_the_maps_unless_the_server_has_its_own) {
+  const Match m;
+  CHECK(m.rules->match.wave_ms[0] == 40000);
+  CHECK(m.rules->match.wave_ms[1] == 20000);
+  CHECK(m.rules->match.round.limit_minutes == 8);
+  const Match own([](sv::RtcwRulesSettings& set) {
+    set.own_wave_s = {5, 0};
+    set.own_time_limit = 3;
+  });
+  CHECK(own.rules->match.wave_ms[0] == 5000);
+  CHECK(own.rules->match.wave_ms[1] == 20000);
+  CHECK(own.rules->match.round.limit_minutes == 3);
+}
+
+TEST(what_happens_to_the_objective_is_told_and_answered) {
+  Match m;
+  m.rules->match.calls.push_back({"game_manager", "axis_object_stolen"});
+  m.frames(50);
+  CHECK(m.text(24, "status") == "1");
+  CHECK(m.told(-1, "cp \"It is gone!\" 2"));
+  CHECK(sv::rtcw_match_winner(*m.rules) == 1);
+  CHECK(m.rules->match.round.ended);
+}
+
+TEST(a_removed_thing_is_no_part_of_the_match) {
+  const Match m;
+  CHECK(m.rules->match.flags.empty());
+  int spots = 0;
+  for (const sv::RtcwSpot& s : m.rules->spots) spots += s.class_name == "team_CTF_blueplayer";
+  CHECK(spots == 1);
+}
+
+TEST(the_checkpoint_modes_have_a_script_of_their_own) {
+  CHECK(sv::rtcw_match_script_file("mp_sub", gc::kRtcwGameObjective) == "maps/mp_sub.script");
+  CHECK(sv::rtcw_match_script_file("mp_sub", gc::kRtcwGameStopwatch) == "maps/mp_sub.script");
+  CHECK(sv::rtcw_match_script_file("mp_sub", gc::kRtcwGameCheckpoint) == "maps/mp_sub_cp.script");
+}

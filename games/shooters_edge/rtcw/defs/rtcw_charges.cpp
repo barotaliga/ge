@@ -16,23 +16,24 @@ using ge::shooter::Vec3f;
 namespace {
 
 constexpr std::array<RtcwCharge, 4> kCharges = {{
-    {.weapon = kRtcwWeaponGrenadeLauncher,
-     .name = "grenade",
+    {.name = "grenade",
+     .weapon = kRtcwWeaponGrenadeLauncher,
      .blast = 100,
      .reach = 150,
      .burst_death = kRtcwDeathGrenadeSplash},
-    {.weapon = kRtcwWeaponGrenadePineapple,
-     .name = "grenade",
+    {.name = "grenade",
+     .weapon = kRtcwWeaponGrenadePineapple,
      .blast = 80,
      .reach = 300,
      .burst_death = kRtcwDeathGrenadeSplash},
-    {.weapon = kRtcwWeaponDynamite,
-     .name = "dynamite",
+    {.name = "dynamite",
+     .weapon = kRtcwWeaponDynamite,
+     .laid = true,
      .blast = 400,
      .reach = 400,
      .burst_death = kRtcwDeathDynamiteSplash},
-    {.weapon = kRtcwWeaponPanzerfaust,
-     .name = "rocket",
+    {.name = "rocket",
+     .weapon = kRtcwWeaponPanzerfaust,
      .thrown = false,
      .blast = 200,
      .reach = 200,
@@ -61,7 +62,7 @@ RtcwLoad rtcw_sp_load(const RtcwCharge& charge, bool by_cast) {
 int32_t rtcw_sp_fuse(const RtcwCharge& charge, int32_t held_ms) {
   constexpr int32_t kRocketMs = 20000, kUnlitMs = 2500, kStepMs = 5000, kHeldWorth = 5;
   if (!charge.thrown) return kRocketMs;
-  const bool stepped = charge.weapon == kRtcwWeaponDynamite;
+  const bool stepped = charge.laid;
   if (held_ms == 0) return stepped ? kStepMs : kUnlitMs;
   return stepped ? (held_ms * kHeldWorth / kStepMs + 1) * kStepMs : held_ms;
 }

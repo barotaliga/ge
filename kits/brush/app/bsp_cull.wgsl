@@ -1,20 +1,18 @@
-// THE WORLD'S CULL (bsp_cull.hpp): which of a map's faces a frame draws, on the GPU, in two
-// phases. A face (a CHUNK: its run of triangles, its box, its kind; a curved patch is cut into
-// meshlets, one chunk each) is drawn when the eye's potentially visible set holds it, it is not a
-// solid face turned away (a flat face's plane, a patch piece's normal cone), its box meets the
-// frustum, and the depth pyramid does not hide it. The EARLY phase tests against LAST frame's
-// pyramid, reprojected; what that hides it marks for the LATE phase, which tests against this
-// frame's pyramid after the early draws. Each phase compacts the drawn faces' triangles in the
-// faces' own order (a scan, not an atomic append), so a frame's pixels never depend on the order
-// threads ran in, and writes each kind's indexed draw's arguments.
+// THE WORLD'S CULL (bsp_cull.hpp): which of a map's faces a frame draws, on the GPU. A face (a
+// CHUNK: its run of triangles, its box, its kind; a curved patch is cut into meshlets, one chunk
+// each) is drawn when the eye's potentially visible set holds it, it is not a solid face turned
+// away (a flat face's plane, a patch piece's normal cone) and its box meets the frustum. The drawn
+// faces' triangles are compacted in the faces' own order (a scan, not an atomic append), so a
+// frame's pixels never depend on the order threads ran in, and each kind's indexed draw's
+// arguments written.
 //
 // THE SOLID FACES ARE PARTED BY THE LIGHT THAT CAN REACH THEM (bsp_cull.hpp's FaceClass), so each
 // is drawn by the shortest shader that lights it right: the scan sums the classes side by side and
 // lays the lit ones' runs first, each class in the faces' own order, the solid kind's own draw
 // over all of them.
 //
-// ge:summary The world's cull: PVS, frustum and Hi-Z in two phases, compacted in order by a scan
-// ge:keywords bsp cull pvs hi-z occlusion two-phase compaction scan indirect draw chunk
+// ge:summary The world's cull: PVS, facing and frustum, compacted in order by a scan
+// ge:keywords bsp cull pvs frustum compaction scan indirect draw chunk
 // ge:skill brush render
 #include "render/wgsl/frame.wgsl"
 
@@ -28,7 +26,7 @@ struct Chunk {
 };
 
 struct Params {
-  info: vec4u,  // chunks, indices in the source, the pyramid usable (1), facing faces only (1) | no frustum (2)
+  info: vec4u,  // chunks, indices in the source, facing faces only (1) | no frustum (2), 0
 };
 
 @group(1) @binding(0) var<uniform> params: Params;
@@ -37,68 +35,20 @@ struct Params {
 // the sky may.
 @group(1) @binding(2) var<storage, read> pvs: array<u32>;
 @group(1) @binding(3) var<storage, read> src: array<u32>;
-@group(1) @binding(4) var<storage, read_write> dst: array<u32>;  // the early phase's, the late's
+@group(1) @binding(4) var<storage, read_write> dst: array<u32>;
 // A chunk's two words in one buffer (a browser allows 8 storage buffers a stage, the frame's two
-// among them): x the indices drawn, y its state: 0 not drawn, 1 hidden early (for the late
-// phase), 2 drawn early, 3 drawn late.
+// among them): x the indices drawn (their offset, from the scan on), y 1 when it is drawn.
 @group(1) @binding(5) var<storage, read_write> chunk_words: array<vec2u>;
-// Two phases of twelve kinds' and three classes' indexed draws (five words each), then the counters.
+// Twelve kinds' and three classes' indexed draws (five words each), then the counters.
 @group(1) @binding(6) var<storage, read_write> args: array<atomic<u32>>;
-@group(1) @binding(7) var hiz: texture_2d<f32>;
 
 const kKinds = 12u;
 const kDraws = 15u;  // the kinds, then the solid faces' classes: plain, sky, moment
-const kStats = 150u;  // 2 x 15 x 5
+const kStats = 75u;  // 15 x 5
 const kStatPvs = 0u;
 const kStatFrustum = 1u;
-const kStatOccluded = 2u;
-const kStatHidden = 3u;
-const kStatEarly = 4u;
-const kStatLate = 5u;
-const kStatAway = 6u;
-
-// True when the camera-relative box (lo, hi) lies wholly behind the pyramid's depth seen
-// through `vp`: its corners' rectangle on screen, read at the mip where it spans at most three
-// texels a side, its nearest corner against the farthest depth there (render/hiz.hpp).
-fn hidden(vp: mat4x4f, lo: vec3f, hi: vec3f) -> bool {
-  var a = vec2f(1e9);
-  var b = vec2f(-1e9);
-  var nearest = 0.0;
-  for (var k = 0u; k < 8u; k++) {
-    let corner = select(lo, hi, vec3<bool>((k & 1u) != 0u, (k & 2u) != 0u, (k & 4u) != 0u));
-    let clip = vp * vec4f(corner, 1.0);
-    if (clip.w <= 1e-3) {
-      return false;  // the box reaches the camera's plane
-    }
-    let ndc = clip.xyz / clip.w;
-    let uv = vec2f(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
-    a = min(a, uv);
-    b = max(b, uv);
-    nearest = max(nearest, ndc.z);
-  }
-  // A render pixel's margin: the last pyramid was built under a jitter of up to half a pixel.
-  a -= frame.size.zw;
-  b += frame.size.zw;
-  if (any(b < vec2f(0.0)) || any(a > vec2f(1.0))) {
-    return false;
-  }
-  a = clamp(a, vec2f(0.0), vec2f(1.0));
-  b = clamp(b, vec2f(0.0), vec2f(1.0));
-  let mips = textureNumLevels(hiz);
-  let size0 = vec2f(textureDimensions(hiz, 0u));
-  let span = max((b.x - a.x) * size0.x, (b.y - a.y) * size0.y);
-  let mip = min(u32(max(ceil(log2(max(span, 1.0) / 2.0)), 0.0)), mips - 1u);
-  let size = max(vec2i(size0) >> vec2u(mip), vec2i(1));
-  let i0 = clamp(vec2i(floor(a * vec2f(size))), vec2i(0), size - 1);
-  let i1 = clamp(vec2i(floor(b * vec2f(size))), vec2i(0), size - 1);
-  var farthest = 1.0;
-  for (var y = i0.y; y <= i1.y; y++) {
-    for (var x = i0.x; x <= i1.x; x++) {
-      farthest = min(farthest, textureLoad(hiz, vec2i(x, y), i32(mip)).r);
-    }
-  }
-  return nearest < farthest;
-}
+const kStatDrawn = 2u;
+const kStatAway = 3u;
 
 fn outside(lo: vec3f, hi: vec3f) -> bool {
   let c = 0.5 * (lo + hi);
@@ -113,7 +63,7 @@ fn outside(lo: vec3f, hi: vec3f) -> bool {
 }
 
 @compute @workgroup_size(64)
-fn test_early(@builtin(global_invocation_id) id: vec3u) {
+fn test(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x;
   if (i >= params.info.x) {
     return;
@@ -138,9 +88,9 @@ fn test_early(@builtin(global_invocation_id) id: vec3u) {
     }
   }
   // The reference (bsp_cull.hpp's `facing_only`): every face that faces the eye.
-  if ((params.info.w & 1u) != 0u) {
-    atomicAdd(&args[kStats + kStatEarly], 1u);
-    chunk_words[i].y = 2u;
+  if ((params.info.z & 1u) != 0u) {
+    atomicAdd(&args[kStats + kStatDrawn], 1u);
+    chunk_words[i].y = 1u;
     chunk_words[i].x = ch.count;
     return;
   }
@@ -150,39 +100,12 @@ fn test_early(@builtin(global_invocation_id) id: vec3u) {
   }
   let lo = ch.lo - frame.eye.xyz;
   let hi = ch.hi - frame.eye.xyz;
-  if ((params.info.w & 2u) == 0u && outside(lo, hi)) {
+  if ((params.info.z & 2u) == 0u && outside(lo, hi)) {
     atomicAdd(&args[kStats + kStatFrustum], 1u);
     return;
   }
-  // The last frame's camera saw this box where it is plus how far the eye has moved since.
-  let d = frame.eye_delta.xyz;
-  if (params.info.z != 0u && hidden(frame.prev_view_proj, lo + d, hi + d)) {
-    chunk_words[i].y = 1u;
-    atomicAdd(&args[kStats + kStatOccluded], 1u);
-    return;
-  }
-  atomicAdd(&args[kStats + kStatEarly], 1u);
-  chunk_words[i].y = 2u;
-  chunk_words[i].x = ch.count;
-}
-
-@compute @workgroup_size(64)
-fn test_late(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x;
-  if (i >= params.info.x) {
-    return;
-  }
-  chunk_words[i].x = 0u;
-  if (chunk_words[i].y != 1u) {
-    return;
-  }
-  let ch = chunks[i];
-  if (hidden(frame.view_proj, ch.lo - frame.eye.xyz, ch.hi - frame.eye.xyz)) {
-    atomicAdd(&args[kStats + kStatHidden], 1u);
-    return;
-  }
-  atomicAdd(&args[kStats + kStatLate], 1u);
-  chunk_words[i].y = 3u;
+  atomicAdd(&args[kStats + kStatDrawn], 1u);
+  chunk_words[i].y = 1u;
   chunk_words[i].x = ch.count;
 }
 
@@ -208,7 +131,8 @@ const kThreads = 256u;
 var<workgroup> sums: array<vec3u, 256>;
 var<workgroup> kind_at: array<u32, 13>;  // each kind's first offset, and the end
 
-fn scan(lid: u32, phase: u32) {
+@compute @workgroup_size(256)
+fn scan(@builtin(local_invocation_index) lid: u32) {
   let n = params.info.x;
   let per = (n + kThreads - 1u) / kThreads;
   let a = min(lid * per, n);
@@ -276,49 +200,25 @@ fn scan(lid: u32, phase: u32) {
     } else {
       count = all.y;
     }
-    let w = (phase * kDraws + lid) * 5u;
+    let w = lid * 5u;
     atomicStore(&args[w], count);
     atomicStore(&args[w + 1u], 1u);
-    atomicStore(&args[w + 2u], phase * params.info.y + first);
+    atomicStore(&args[w + 2u], first);
     atomicStore(&args[w + 3u], 0u);
     atomicStore(&args[w + 4u], 0u);
   }
 }
 
-@compute @workgroup_size(256)
-fn scan_early(@builtin(local_invocation_index) lid: u32) {
-  scan(lid, 0u);
-}
-
-@compute @workgroup_size(256)
-fn scan_late(@builtin(local_invocation_index) lid: u32) {
-  scan(lid, 1u);
-}
-
-// THE COPY: each drawn chunk's indices to its offset in the phase's region.
-fn copy(i: u32, phase: u32, drawn: bool) {
-  if (!drawn) {
+// THE COPY: each drawn chunk's indices to its offset.
+@compute @workgroup_size(64)
+fn copy(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x;
+  if (i >= params.info.x || chunk_words[i].y == 0u) {
     return;
   }
   let ch = chunks[i];
-  let to = phase * params.info.y + chunk_words[i].x;
+  let to = chunk_words[i].x;
   for (var j = 0u; j < ch.count; j++) {
     dst[to + j] = src[ch.first + j];
-  }
-}
-
-@compute @workgroup_size(64)
-fn copy_early(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x;
-  if (i < params.info.x) {
-    copy(i, 0u, chunk_words[i].y == 2u);
-  }
-}
-
-@compute @workgroup_size(64)
-fn copy_late(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x;
-  if (i < params.info.x) {
-    copy(i, 1u, chunk_words[i].y == 3u);
   }
 }

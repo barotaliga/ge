@@ -44,6 +44,7 @@ struct VertexOut {
 // as a billow (`puff_cover`), never in the pool's shape nor streaked. Slower (a speck marked to be
 // lit by the room) keeps the pool's shape.
 const kPuffGrow = 0.01;
+const kFaintest = 0.002;  // a pixel holding less of a particle than this is left alone
 const kLeastPixels = 1.25;  // the narrowest a grain is drawn, render pixels
 
 const kCorners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
@@ -103,6 +104,11 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   let fade = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.66, 1.0, t));
   // A streak spreads the same grain over its length: thinner the longer it is.
   let thin = size / max(len, size);
+  // Too faint for any pixel to keep (fs_main's kFaintest, a cover is at most 1): no quad at all.
+  if (p.opacity * fade * spread * coverage * thin <= kFaintest) {
+    out.position = vec4f(2.0, 2.0, 2.0, 1.0);
+    return out;
+  }
   out.look = vec4f(p.albedo, p.opacity * fade * spread * coverage, thin, size);
   out.puff = vec4f(0.0);
   if (puffed) {
@@ -236,20 +242,31 @@ fn glow_cover(q: vec2f) -> f32 {
 
 @fragment
 fn fs_main(in: VertexOut) -> FragmentOut {
-  var cover = mix(shape_cover(in.quad, in.look.z), glow_cover(in.quad), in.glow);
-  var shade = 1.0;
-  if (in.puff.x > 0.5) {
-    let pc = puff_cover(in.quad, in.puff);
-    cover = pc.x;
-    shade = pc.y;
+  let puffed = in.puff.x > 0.5;
+  // A puff is gone at its rim whatever its noise: the quad's corners read none.
+  if (puffed && dot(in.quad, in.quad) >= 1.0) {
+    discard;
   }
-  var a = in.look.y * in.look.z * cover;
+  var a = in.look.y * in.look.z;
   // Softened where it nears what is behind it.
   let d = textureLoad(scene_depth, vec2i(in.position.xy), 0);
   let behind = pp.step.y / max(d, 1e-7);
   let here = pp.step.y / max(in.position.z, 1e-7);
-  a *= clamp((behind - here) / max(pp.step.z, 1e-3), 0.0, 1.0);
-  if (a <= 0.002) {
+  let soft = clamp((behind - here) / max(pp.step.z, 1e-3), 0.0, 1.0);
+  if (a * soft <= kFaintest) {
+    discard;
+  }
+  var cover = 0.0;
+  var shade = 1.0;
+  if (puffed) {
+    let pc = puff_cover(in.quad, in.puff);
+    cover = pc.x;
+    shade = pc.y;
+  } else {
+    cover = mix(shape_cover(in.quad, in.look.z), glow_cover(in.quad), in.glow);
+  }
+  a = a * cover * soft;
+  if (a <= kFaintest) {
     discard;
   }
   // A SHINING speck (a classic palette speck, an ember) has no albedo: the sun, the sky and the
@@ -260,15 +277,20 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     let y = in.rel.y + frame.eye.y;
     let xz = in.rel.xz + frame.eye.xz;
     let to_eye = -normalize(in.rel);
-    let lit = ground_shadow(ground, horizon0, horizon1, linear_clamp, frame.sun.xyz, xz) *
-              sun_shadow(shadow, shadow_maps, shadow_cmp, in.rel, to_eye, in.position.xy,
-                         frame.time.y);
+    // With no sun (indoors, a map without one) its shadows are not looked up.
+    let sun = sun_light(y, xz);
+    var lit = 0.0;
+    if (any(sun > vec3f(0.0))) {
+      lit = ground_shadow(ground, horizon0, horizon1, linear_clamp, frame.sun.xyz, xz) *
+            sun_shadow(shadow, shadow_maps, shadow_cmp, in.rel, to_eye, in.position.xy,
+                       frame.time.y);
+    }
     // Snow scatters most of the light forward: spray between the eye and a low sun is silver. A
     // cloud of grains is lit through, not on one face: the sun's whole light round the lobe, as
     // bright as the snow it came off facing the sun.
     let lobe = mix(1.0, forward_lobe(dot(-to_eye, frame.sun.xyz), 0.6), 0.6);
     let albedo = in.look.x * in.tint * shade;
-    c += albedo / PI * (sun_light(y, xz) * lit * lobe + sky_irradiance(vec3f(0.0, 1.0, 0.0)));
+    c += albedo / PI * (sun * lit * lobe + sky_irradiance(vec3f(0.0, 1.0, 0.0)));
     // The lamps lit through the cloud the same way: a headlamp's beam in the spray, a floodlight's
     // haloed by the snow thrown under it.
     c += albedo / PI * lamps_through(in.rel, -to_eye, in.position.xyz, 0.6, 0.6);

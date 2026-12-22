@@ -35,6 +35,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 
 namespace {
 
@@ -499,7 +500,11 @@ void run(gl::Lab& lab) {
       continue;
     }
     Level level{name, &map, {}};
-    if (!mp_map) shooters_edge::labs::rtcw_lab_campaign(files, name, level.rules);
+    if (mp_map) {
+      shooters_edge::labs::rtcw_lab_match(files, name, gc::kRtcwGameObjective, level.rules);
+    } else {
+      shooters_edge::labs::rtcw_lab_campaign(files, name, level.rules);
+    }
     const Run r = mp_map ? serve_one<gc::RtcwRelease::kMulti>(level, seconds)
                          : serve_one<gc::RtcwRelease::kSingle>(level, seconds);
     report(lab, table, name, mp_map ? "multiplayer" : "single player", r);

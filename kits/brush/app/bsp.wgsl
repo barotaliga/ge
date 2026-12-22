@@ -84,9 +84,9 @@
 #budget fs_view_depth 5300
 #budget vs_figures 300
 #budget fs_figures 19700
-#budget fs_figures_dry 19400
-#budget fs_figures_half 18500
-#budget fs_figures_half_dry 18300
+#budget fs_figures_dry 19800
+#budget fs_figures_half 18900
+#budget fs_figures_half_dry 18900
 #budget fs_rays 14000
 
 struct Bsp {
@@ -282,11 +282,12 @@ struct Mover {
 @group(2) @binding(22) var face_ids: texture_2d<f32>;
 // THE FIGURES' OWN PASS (bsp_draw.hpp's BspDraw::figure_at): where the figures' shadows over the
 // lightmaps are worked out once a pixel, before the faces are shaded. "bsp.figures.at" writes each
-// pixel's nearest face (`fs_figure_at`: its point lifted off the face, its flat normal packed in w,
-// 0 for none); "bsp.figures.half" (`fs_figures_half`) writes the light the figures hide there
-// (lightmap units) from it at a pixel of each four, "bsp.figures" (`fs_figures`) at every pixel,
-// from those where they agree (`figure_hidden` holds them in that pass); the faces' pass, tested equal to the first's depth, reads it back
-// (`fs_modern`). A 1 x 1 blank in the passes that write them.
+// pixel's nearest face (`fs_figure_at`: its view depth, then its flat normal packed, 0 for none;
+// `figure_face` reads the point back); "bsp.figures.half" (`fs_figures_half`) writes the light the
+// figures hide there (lightmap units) from it at a pixel of each four, "bsp.figures"
+// (`fs_figures`) at every pixel, from those where they agree (`figure_hidden` holds them in that
+// pass); the faces' pass, tested equal to the first's depth, reads it back (`fs_modern`). A 1 x 1
+// blank in the passes that write them.
 @group(2) @binding(23) var figure_hidden: texture_2d<f32>;
 @group(2) @binding(24) var figure_at: texture_2d<f32>;
 // R_RAYTRACE'S SHADOWS AT HALF RESOLUTION ("bsp.rays", `fs_rays`; bsp_draw.hpp's BspDraw::rays):
@@ -3279,10 +3280,10 @@ fn fs_modern_plain(io: ModernIo) -> FsOut {
 }
 
 // THE FIGURES' OWN PASS (`fs_modern` reads it). "bsp.figures.at": the faces' depth, every fragment the
-// faces' pass keeps kept (left out, cut by its cover), and each pixel's point lifted off its face
-// as the shading lifts it, with the face's flat normal; none for the sky.
+// faces' pass keeps kept (left out, cut by its cover), and each pixel's view depth with the face's flat
+// normal; none for the sky.
 @fragment
-fn fs_figure_at(io: ModernIo) -> @location(0) vec4f {
+fn fs_figure_at(io: ModernIo) -> @location(0) vec2f {
   let in = modern_frag(io);
   if (left_out(in, own_alpha(in), false)) {
     discard;
@@ -3293,13 +3294,25 @@ fn fs_figure_at(io: ModernIo) -> @location(0) vec4f {
   }
   let k = tapped(in, st);
   if (in.kind == kSky) {
-    return vec4f(0.0);
+    return vec2f(0.0);
   }
   var ng = normalize(in.nrm);
   if (dot(ng, k.eye_dir) > 0.0) {
     ng = -ng;
   }
-  return vec4f(in.world + ng * 0.03, figure_normal_pack(flat_normal(k.dpx, k.dpy, ng)));
+  return vec2f(rays_depth(in.world), figure_normal_pack(flat_normal(k.dpx, k.dpy, ng)));
+}
+// What `figure_at` holds at pixel `px`: the face's own point (off the pixel's ray and the view
+// depth: with the far plane at infinity the ray's depth row is nothing) and its packed normal in
+// w, 0 where no face is.
+fn figure_face(px: vec2i) -> vec4f {
+  let at = textureLoad(figure_at, px, 0).xy;
+  if (at.y < 0.5) {
+    return vec4f(0.0);
+  }
+  let ndc = (vec2f(px) + 0.5) * frame.size.zw * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
+  let ray = (frame.inv_view_proj * vec4f(ndc, 0.0, 1.0)).xyz;
+  return vec4f(frame.eye.xyz + ray * at.x, at.y);
 }
 
 // A second view's depth, before its faces are shaded over it tested equal (bsp_views.cpp): every
@@ -3343,14 +3356,17 @@ fn fs_figures_half(@builtin(position) clip: vec4f) -> @location(0) vec4f {
 fn fs_figures_half_dry(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   return figures_half_at(clip.xy, true);
 }
+// The figures' light is asked for this far off the face, m.
+const kFigureLift = 0.03;
 fn figures_half_at(pixel: vec2f, no_pool: bool) -> vec4f {
   let full = floor(pixel) * 2.0 + 0.5;
-  let at = textureLoad(figure_at, vec2i(full), 0);
+  let at = figure_face(vec2i(full));
   if (at.w < 0.5) {
     return vec4f(0.0);
   }
-  return vec4f(figures_hidden(at.xyz, figure_normal_unpack(at.w), disc_spin(full), no_pool), at.w,
-               0.0, 1.0);
+  let n = figure_normal_unpack(at.w);
+  return vec4f(figures_hidden(at.xyz + n * kFigureLift, n, disc_spin(full), no_pool), at.w, 0.0,
+               1.0);
 }
 // The four of those round a pixel, on faces turned as its own and within this share of each other
 // (all in the light, or all in one shadow's dark), stand for it: only a shadow's edge is worked out
@@ -3358,8 +3374,8 @@ fn figures_half_at(pixel: vec2f, no_pool: bool) -> vec4f {
 const kFigureFlat = 0.01;
 fn figures_at(pixel: vec2f, no_pool: bool) -> vec4f {
   let px = vec2i(pixel);
-  let at = textureLoad(figure_at, px, 0);
-  if (at.w < 0.5) {
+  let facing = textureLoad(figure_at, px, 0).y;
+  if (facing < 0.5) {
     return vec4f(0.0);
   }
   let h = px >> vec2u(1u);
@@ -3370,11 +3386,12 @@ fn figures_at(pixel: vec2f, no_pool: bool) -> vec4f {
   let e = textureLoad(figure_hidden, g, 0).xy;
   let most = max(max(a.x, b.x), max(c.x, e.x));
   let least = min(min(a.x, b.x), min(c.x, e.x));
-  if (all(vec4f(a.y, b.y, c.y, e.y) == vec4f(at.w)) && most - least <= kFigureFlat * most) {
+  if (all(vec4f(a.y, b.y, c.y, e.y) == vec4f(facing)) && most - least <= kFigureFlat * most) {
     return vec4f((a.x + b.x + c.x + e.x) * 0.25, 0.0, 0.0, 1.0);
   }
-  return vec4f(figures_hidden(at.xyz, figure_normal_unpack(at.w), disc_spin(pixel), no_pool), 0.0,
-               0.0, 1.0);
+  let n = figure_normal_unpack(facing);
+  return vec4f(figures_hidden(figure_face(px).xyz + n * kFigureLift, n, disc_spin(pixel), no_pool),
+               0.0, 0.0, 1.0);
 }
 
 // "bsp.rays" (BspDraw::rays): one triangle over the half-resolution target, each texel the traced
@@ -3395,7 +3412,7 @@ fn fs_rays(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   for (var k = 0u; k < 4u; k++) {
     let o = (turn + k) % 4u;
     let q = min(h * 2 + vec2i(i32(o & 1u), i32(((o + 1u) >> 1u) & 1u)), full - 1);
-    let a = textureLoad(figure_at, q, 0);
+    let a = figure_face(q);
     if (a.w > 0.5) {
       at = a;
       px = q;
@@ -3405,10 +3422,10 @@ fn fs_rays(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   if (at.w < 0.5) {
     return vec4f();
   }
-  // The face's own point, as the faces' pass traces from it (`figure_at` lifts it off the face: a
-  // ray from there toward a blast's light at the floor's face meets that face).
+  // The face's own point, not lifted, as the faces' pass traces from it (a ray from off the face
+  // toward a blast's light at the floor's face meets that face).
   let n = figure_normal_unpack(at.w);
-  let p = at.xyz - n * 0.03;
+  let p = at.xyz;
   let z = rays_depth(p);
   // Where the point stood on the last frame's screen, and what the texel there held.
   let prev = frame.prev_view_proj * vec4f(p - frame.eye.xyz + frame.eye_delta.xyz, 1.0);

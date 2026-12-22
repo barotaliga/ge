@@ -640,8 +640,6 @@ void create_bsp_targets(gpu::Device& device, BspDraw& d, const r::FrameTargets& 
   }
   d.rays_ran = false;
   make_bsp_group(device, d);
-  create_bsp_cull_targets(device, d.cull, targets);
-  d.culled_frames = 0;  // the new pyramid holds no frame yet
 }
 
 }  // namespace ge::brush::app

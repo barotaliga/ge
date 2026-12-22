@@ -71,6 +71,7 @@ RTCW_SAVED(RtcwUse, entity, user);
 RTCW_SAVED(RtcwAlert, entity, by_cast);
 RTCW_SAVED(RtcwCastCall, name, event);
 RTCW_SAVED(RtcwThingCall, entity, event, params);
+RTCW_SAVED(RtcwMatchOrder, op, entity, words);
 RTCW_SAVED(RtcwDrop, slot, weapon);
 RTCW_SAVED(RtcwScene::Loop, entity, sound);
 RTCW_SAVED(RtcwScene::Setting, name, value);
@@ -97,6 +98,6 @@ RTCW_SAVED(RtcwCampaign, mission, scripts, script_of, number_of, entity_scripts,
            covers, dangers, lives, tosses, acting, dodged_at, waking, own_moves, guards, cries,
            marks, company, doorways, dismounting, heinrich, spirits_at, guarded_at, flushed_at,
            kicked_at, spot_asked_at, block_shared, player_buttons, cast_commands, cast_fresh, uses,
-           alerts, presses, calls, things, drops, bursts, scene, strikes);
+           alerts, presses, calls, things, orders, drops, bursts, scene, strikes);
 
 }  // namespace shooters_edge::server

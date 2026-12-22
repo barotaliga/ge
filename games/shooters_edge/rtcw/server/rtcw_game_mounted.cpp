@@ -18,6 +18,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 
 namespace shooters_edge::server {
@@ -282,24 +283,34 @@ void wreck(RtcwGameRules& r, RtcwGunPost& g, int32_t part) {
 }  // namespace
 
 bool rtcw_mounted_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
-  constexpr float kArc = 115, kArcLeast = 45, kArcUp = 90;
-  constexpr int32_t kHealth = 100, kHigh = 1;
+  constexpr float kArcLeast = 45;
+  constexpr int32_t kHigh = 1;
+  const bool single = r.game.single();
+  const float arc = single ? 115.0f : 57.5f, arc_up = single ? 90.0f : 45.0f;
   if (e.spawn != kRtcwSpawnMiscMg42) return false;
   RtcwGunPost g;
   g.entity = e.number;
   g.rest = vec(e.angles);
   g.wanted = g.rest;
-  g.arc_h = e.arc_h == 0 ? kArc : std::max(e.arc_h, kArcLeast);
-  g.arc_v = e.arc_v == 0 ? kArcUp : e.arc_v;
+  g.arc_h = e.arc_h == 0 ? arc : std::max(e.arc_h, kArcLeast);
+  g.arc_v = e.arc_v == 0 ? arc_up : e.arc_v;
   g.grab_arc = number_of(e, "grabarc", 0);
   g.accuracy = number_of(e, "accuracy", 1);
   g.damage = e.damage;
-  g.health = g.base_health = e.health == 0 ? kHealth : e.health;
+  g.health = g.base_health = e.health != 0 ? e.health : single ? 100 : kRtcwMatchGunHealth;
   g.high = (e.spawnflags & kHigh) != 0;
 
   RtcwEnt& gun = ent_of(r, e.number);
-  gun.s.type = kRtcwTypeMountedGun;
-  gun.s.model = rtcw_file_number(r, kRtcwSpTextModels, "models/mapobjects/weapons/mg42a.md3");
+  gun.s.type = single ? kRtcwTypeMountedGun : kRtcwMpTypeMountedGun;
+  gun.s.model = rtcw_file_number(
+      r, kRtcwSpTextModels,
+      single ? "models/mapobjects/weapons/mg42a.md3" : "models/multiplayer/mg42/mg42.md3");
+  if (!single) {  // a match's clients keep the view within its arcs themselves
+    gun.s.other_entity = e.number;
+    gun.s.origin2[0] = g.arc_h;
+    gun.s.origin2[1] = g.arc_v;
+    put(gun.s.angles2, g.rest);
+  }
   stand(gun, vec(e.origin) + sh::Vec3f{0, 0, kLift}, g.rest);
   gun.s.apos.kind = gc::kRtcwTrLinearStop;
   gun.r.mins = {-24, -24, -8};
@@ -312,7 +323,8 @@ bool rtcw_mounted_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
 }
 
 void rtcw_mounted_finish(RtcwGameRules& r) {
-  constexpr int32_t kNoTripod = 2, kGunHint = 9;
+  constexpr int32_t kNoTripod = 2;
+  const int32_t gun_hint = r.game.single() ? 9 : 8;
   for (RtcwGunPost& g : r.game.guns) {
     const RtcwSpEntity& e = r.game.sp[size_t(g.entity)];
     if ((e.spawnflags & kNoTripod) != 0 || r.entity_count >= gc::kRtcwEntityWorld) continue;
@@ -320,7 +332,7 @@ void rtcw_mounted_finish(RtcwGameRules& r) {
     RtcwEnt& base = ent_of(r, g.base);
     base.s.type = 0;
     base.s.model = rtcw_file_number(r, kRtcwSpTextModels, "models/mapobjects/weapons/mg42b.md3");
-    base.s.damage_flags = kGunHint;
+    base.s.damage_flags = gun_hint;
     stand(base, vec(e.origin) - sh::Vec3f{0, 0, kLift}, g.rest);
     base.r.mins = {-8, -8, -8};
     base.r.maxs = {8, 8, 48};
@@ -420,7 +432,8 @@ bool rtcw_mounted_harm(RtcwGameRules& r, int32_t entity, int32_t damage) {
     int32_t& health = at_gun ? g.health : g.base_health;
     if (health <= 0 || (at_gun && g.wrecked)) return true;
     health -= damage;
-    if (health <= 0) wreck(r, g, entity);
+    if (health > 0) return true;
+    r.game.single() ? wreck(r, g, entity) : rtcw_match_gun_break(r, g);
     return true;
   }
   return false;
@@ -429,7 +442,7 @@ bool rtcw_mounted_harm(RtcwGameRules& r, int32_t entity, int32_t damage) {
 bool rtcw_mounted_use(RtcwGameRules& r, int32_t entity) {
   RtcwGunPost* g = rtcw_gun_at(r.game.guns, entity);
   if (!g) return false;
-  if (g->user >= 0) let_go(r, *g);
+  if (g->user >= 0) r.game.single() ? let_go(r, *g) : rtcw_match_gun_free(r, *g);
   return true;
 }
 
