@@ -422,7 +422,7 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
     for (const auto& [pass, ms] : p.pass_ms) {
       if (pass == "liquid") c.liquid = median(ms);
       if (pass == "liquid.air") c.air = median(ms);
-      if (pass == "particles") c.particles = median(ms);
+      if (pass == "over") c.particles = median(ms);
     }
     costs.push_back(c);
     lab.metric(std::string(name) + "." + what + ".liquid", c.liquid, "ms", gl::Det::measured);

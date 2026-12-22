@@ -33,11 +33,9 @@ struct RtcwSceneTally {
 namespace rtcw_scenes {
 
 using Cast = server::RtcwCastAction;
-using Thing = server::RtcwEntityAction;
 
 inline bool to_come(const server::RtcwScript& s, uint8_t op) {
-  if (s.kind == server::RtcwScriptKind::kEntity)
-    return op == static_cast<uint8_t>(Thing::kAttachToTag);
+  if (s.kind == server::RtcwScriptKind::kEntity) return false;
   for (const Cast c : {Cast::kSaveGame, Cast::kSavePersistant, Cast::kEndGame, Cast::kSpawnCast,
                        Cast::kLightningDamage})
     if (op == static_cast<uint8_t>(c)) return true;

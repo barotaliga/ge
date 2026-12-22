@@ -12,6 +12,7 @@
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_hints.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
@@ -154,6 +155,7 @@ void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
     // The mark, and the next leg, start from the round's place in whole units.
     const sh::Vec3f at = gc::rtcw_shot_mark(met.end, from);
     const bool glanced = glances(r, met.entity);
+    rtcw_dressing_shot(r, met);
     mark(r, s, met, from, glanced);
     if (rtcw_missile_shot(r, met.entity, blow.damage)) return;
     if (rtcw_break_harm(r, met.entity, s.slot, blow.damage, cause)) {
@@ -204,7 +206,12 @@ void stab(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
   told.s.other_entity = met.entity;
   told.s.event_parm = byte_of(met.normal);
   told.s.weapon = gun.weapon;
-  const int32_t damage = gun.damage + ge::core::int_in(r.dice, 0, kLuck - 1);
+  // The player at a man's back, shown the knife under the crosshair, kills him at a stroke.
+  constexpr int32_t kFromBehind = 100;
+  const bool unseen =
+      body && r.game.clients[size_t(s.slot)].cursor_hint == int32_t(gc::RtcwHint::kKnife);
+  const int32_t damage =
+      (unseen ? kFromBehind : gun.damage) + ge::core::int_in(r.dice, 0, kLuck - 1);
   if (!body) {
     rtcw_break_harm(r, met.entity, s.slot, damage, gc::kRtcwDeathKnife);
     return;
@@ -216,7 +223,7 @@ void stab(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
                 .way = {},
                 .at = met.end,
                 .damage = damage,
-                .cause = gc::kRtcwDeathKnife});
+                .cause = unseen ? gc::kRtcwDeathKnifeStealth : gc::kRtcwDeathKnife});
 }
 
 // The tesla gun drives the player who fires it back, along the ground however they aim.

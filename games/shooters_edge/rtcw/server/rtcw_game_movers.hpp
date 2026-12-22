@@ -33,6 +33,8 @@ inline constexpr int32_t kRtcwMoverScaled = 36;
 
 // The moving brush `e` as its spawn has it seen; nothing for any other class.
 void rtcw_mover_look(RtcwGameRules& r, const RtcwSpEntity& e);
+// The size its spawn asks a model to be drawn at, each way.
+void rtcw_spawn_size(const RtcwSpEntity& e, float (&each)[3]);
 // Every noise the level's doors can make, known to the clients from the start.
 void rtcw_door_noises_known(RtcwGameRules& r);
 // What the doors did since the last call told, and old words forgotten.

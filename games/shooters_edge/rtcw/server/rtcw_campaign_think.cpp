@@ -361,7 +361,7 @@ void inspect_friend(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cas
   now.ready = slot_in(game, c, f);
   now.may_wait = game.level_time < kRtcwJoinWaitMs;
   now.distance = sh::length(to_vec(fs.origin) - to_vec(ps.origin));
-  now.settled = ps.ground_entity != gc::kRtcwEntityNone;
+  now.settled = rtcw_campaign_afoot(game, c, slot, 1);
   now.dead = fs.stats[gc::kRtcwStatHealth] <= 0;
   now.has_enemy = c.moods[static_cast<size_t>(slot)].enemy >= 0;
   switch (rtcw_cast_inspect_step(idle, now)) {
@@ -488,7 +488,7 @@ void inspect_noise(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast
   RtcwNoiseNow now;
   now.now = game.level_time;
   now.distance = sh::length(h.noise_at - origin);
-  now.settled = ps.ground_entity != gc::kRtcwEntityNone;
+  now.settled = rtcw_campaign_afoot(game, c, slot, 1);
   now.has_enemy = c.moods[static_cast<size_t>(slot)].enemy >= 0;
   switch (rtcw_cast_noise_step(h, now, d.ideal.y, c.rng)) {
     case RtcwNoiseStep::kFight:
@@ -602,7 +602,7 @@ void chase(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_
   const int32_t follow = t.follow;
   RtcwChaseNow now;
   now.now = game.level_time;
-  now.grounded = ps.ground_entity != gc::kRtcwEntityNone;
+  now.grounded = rtcw_campaign_afoot(game, c, slot, 1);
   float distance = 0;
   if (follow >= 0) {
     const bool client = follow < kRtcwGameClients;
