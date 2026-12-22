@@ -27,6 +27,7 @@
 #include "shooters_edge/client/settings.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;
@@ -194,6 +195,37 @@ TEST(q3_starts_safe_without_its_saved_settings_when_the_command_line_says_safe) 
   CHECK(joined(words) == "+map,q3dm17,+safe");
   std::vector<std::string> none = {"+map", "safe"};
   CHECK(!cl::take_safe_line(none) && none.size() == 2);
+}
+
+TEST(a_games_second_program_fills_the_keys_its_first_leaves_free) {
+  const ge::classic::content::Profile* game = ge::classic::content::find_profile("rtcw");
+  CHECK(game != nullptr);
+  if (game == nullptr) return;
+  const std::string base(game->base_dir);
+  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_second";
+  ge::test::clear_dir(root);
+  const auto pack = [&](const char* name, const std::string& config) {
+    const std::vector<uint8_t> zip = ge::vfs::write_stored_zip(
+        {{"default.cfg", std::vector<uint8_t>(config.begin(), config.end())}});
+    write(root / base / name, std::string(zip.begin(), zip.end()));
+  };
+  pack("pak0.pk3", "unbindall\nbind n notebook\nbind x \"+kick\"\n");
+  pack("mp_pak0.pk3",
+       "unbindall\nseta mp_only 1\nbind n nothing\nbind l OpenLimboMenu\n"
+       "bind v \"mp_QuickMessage\"\n");
+  Marks m;
+  m.con.set_search_path(cl::config_dirs(root.string(), base, *game));
+  cl::start_configs(m.con, root.string(), base, *game, {});
+  const auto bound = [&](const char* key) {
+    return m.con.binds().get(ge::console::BindMode::game, key);
+  };
+  CHECK(bound("n") == "notebook" && bound("x") == "+kick");  // the first program's own stand
+  CHECK_MSG(bound("l") == "OpenLimboMenu", bound("l"));
+  CHECK(bound("v") == "mp_QuickMessage");
+  CHECK(m.con.cvars().find("mp_only") == nullptr);  // its keys alone
+  // The game's defaults, not the player's choice: nothing of them is saved.
+  CHECK(m.con.binds().changes().empty());
+  ge::test::clear_dir(root);
 }
 
 TEST(q3_starts_on_its_logo_film_and_the_intro_once_when_no_command_is_given) {

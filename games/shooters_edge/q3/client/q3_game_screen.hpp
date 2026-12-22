@@ -84,7 +84,7 @@ class Q3GameScreen final : public GameScreen {
   hud::Q3HudSwitches on;          // what the player turned on
   bool show_fps = false;          // the frame rate is among it, counted from the frames drawn
   bool show_lag = true;           // the lagometer, in a game joined
-  hud::Q3LagMemory lag_memory;    // what it has seen of the frames and the snapshots
+  ge::gen3::LagFeed lag_feed;     // what it has seen of the frames and the snapshots
   std::vector<hud::Q3HudOp> ops;  // the list drawn last
   int scores_asked = 0;           // times a joined server was asked for its scores
   int view_share = 100;           // cg_viewsize: the view's share of the screen, the rest tiled
@@ -97,14 +97,7 @@ class Q3GameScreen final : public GameScreen {
   const Screen2D* shared_2d_ = nullptr;
   ge::console::Console* console_ = nullptr;  // where a word for the server joined is typed
   int asked_at_ = 0;                         // ms: the game's time the scores were last asked
-  // The lagometer's feed: the packets of the join's history already taken, the newest snapshot's
-  // game time and the window's clock when it came, and the game time between it and the one
-  // before (a frame is drawn that far behind the newest, then catches up until the next).
-  uint32_t lag_taken_ = 0;
-  int snapshot_time_ = 0, snapshot_gap_ms_ = 0;
   hud::Q3HudClock clock_;  // the smooth clock the HUD's turning models and eases run on
-  double snapshot_at_ = 0;
-  void feed_lag(const ge::hud::NetHistory& lag, int time, bool held_back, double t);
   // A mod folder's own client game (q3_cgame_host.hpp), drawn in our HUD's place while it runs.
   bool draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int width, int height);
   bool hosted_looked_ = false;

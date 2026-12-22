@@ -881,8 +881,11 @@ void keep(Build& b, const std::vector<BotWayMade>& found) {
 
 }  // namespace
 
-void botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& settings,
-                 const BlastGear& gear, BotWays& out) {
+// Where each step ends, of the ways' whole time.
+constexpr double kJumpsEnd = 0.8, kBlastEnd = 0.95, kLedgesEnd = 0.97, kMoversEnd = 0.98;
+
+bool botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& settings,
+                 const BlastGear& gear, BotWays& out, const br::mapc::Onward& onward) {
   out = {};
   Build b{aas, settings, aas_physics_from(settings), {}, spots_of(aas), {}, out};
   b.world.context = &aas;
@@ -894,7 +897,10 @@ void botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& setting
   const float high = 0.5f * b.ph.jump_speed * b.ph.jump_speed / b.ph.gravity;
   std::vector<int32_t> near;
   const auto count = static_cast<int32_t>(aas.areas.size());
+  const auto steps = static_cast<size_t>(count);
+  const br::mapc::Onward jumps = br::mapc::stretch(onward, 0, kJumpsEnd);
   for (int32_t i = 1; i < count; ++i) {
+    if (!br::mapc::going_on(jumps, static_cast<size_t>(i), steps)) return false;
     const Spot& p = b.at(i);
     if (p.pad) continue;  // a jump pad's ways are its own (the next step)
     grid.near(p, far, near);
@@ -912,9 +918,16 @@ void botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& setting
   solids.trace = solid_trace;
   const BotMoverAsk ask{aas, b.ph, b.world, solids, b.ways, far};
   std::vector<BotWayMade> found;
-  out.foresights += botmap_blast_jumps(ask, aas, map, gear, found);
+  const int32_t blasts = botmap_blast_jumps(ask, aas, map, gear, found,
+                                            br::mapc::stretch(onward, kJumpsEnd, kBlastEnd));
+  if (blasts < 0) return false;
+  out.foresights += blasts;
   keep(b, found);
-  for (int32_t i = 1; i < count; ++i) b.ledges(i);
+  const br::mapc::Onward ledges = br::mapc::stretch(onward, kBlastEnd, kLedgesEnd);
+  for (int32_t i = 1; i < count; ++i) {
+    if (!br::mapc::going_on(ledges, static_cast<size_t>(i), steps)) return false;
+    b.ledges(i);
+  }
   triggers(b, map);
   found.clear();
   botmap_lifts(ask, map, found);
@@ -931,8 +944,9 @@ void botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& setting
     for (const AasWay& w : b.ways[static_cast<size_t>(i)]) aas.ways.push_back(w);
   }
   out.ways = static_cast<int32_t>(aas.ways.size()) - 1;
-  botmap_clusters(aas, out.clusters);
+  if (!botmap_clusters(aas, out.clusters, br::mapc::stretch(onward, kMoversEnd, 1))) return false;
   out.way_areas = out.clusters.way_areas;
+  return true;
 }
 
 }  // namespace ge::gen3

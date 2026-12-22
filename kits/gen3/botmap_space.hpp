@@ -81,10 +81,13 @@ struct BotSpace {
   std::vector<std::string> warnings;
 };
 
+// Why a stage of the build answers nothing when its `onward` said to stop.
+inline constexpr const char* kBotMapGivenUp = "it was given up";
+
 // The space of `map` into `out`; false with why when the map has no world, nothing a player stands
-// on, or no point entity where a player fits.
+// on, or no point entity where a player fits, or when `onward` gave it up (`kBotMapGivenUp`).
 bool botmap_space(const ge::brush::Map& map, BotSpace& out, std::string& error,
-                  const ge::shooter::BodyBoxes* body = nullptr);
+                  const ge::shooter::BodyBoxes* body = nullptr, const mapc::Onward& onward = {});
 
 // The tree's leaf `point` is in.
 int32_t botmap_leaf_at(const BotSpace& space, const double point[3]);
