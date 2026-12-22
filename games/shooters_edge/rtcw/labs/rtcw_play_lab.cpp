@@ -107,7 +107,7 @@ void run(gl::Lab& lab) {
   std::snprintf(text.data(), text.size(), "%016llx", static_cast<unsigned long long>(trail));
   lab.note("trail " + std::string(text.data()));
   if (!t.fault.empty())
-    lab.fail("rtcw-play: " + t.fault, "next: mend the level's plan in rtcw_tester.cpp");
+    lab.fail("rtcw-play: " + t.fault, "next: mend the level's plan in its rtcw_tester_plans_*.cpp");
   for (const Golden& g : kGoldens)
     if (g.map == name && g.skill == r.set.skill && now < end && g.trail != trail)
       lab.fail("rtcw-play: " + name + " was not played as it was recorded",
