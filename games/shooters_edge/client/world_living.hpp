@@ -1,0 +1,41 @@
+// THE MAP'S LIVING LIGHT IN THE WINDOW (r_living, brush/app/bsp_living.hpp): the map's lamps found
+// as the map's own game lit it, their light worked out on a thread of its own beside the load (the
+// map drawn by its painted light until it is ready), then handed to the world's renderer.
+//
+// ge:summary The window's living light: a map's lamps read, their light worked out beside the load
+// ge:keywords r_living r_living_mood living-light start_living step_living world-draw lamps
+// ge:skill brush shooter
+// ge:test tests/shooters_edge_living_test.cpp
+#pragma once
+
+#include <future>
+#include <memory>
+#include <optional>
+
+#include "brush/app/bsp_draw.hpp"
+#include "brush/living.hpp"
+#include "gpu/device.hpp"
+
+namespace shooters_edge::client {
+
+struct Living {
+  std::future<std::shared_ptr<const ge::brush::LivingLight>> job;  // reads the scene until it ends
+  double mood = -1;    // the r_living_mood the light (or the job) was asked for at; -1 none
+  bool unlit = false;  // the map has no lamp the light can be made from, said once
+};
+
+// What lights `scene`'s map: every lamp with its light style, the textures' mean colours, its sky.
+// None for a map whose light no lamp of ours makes.
+std::optional<ge::brush::LivingInput> living_input(const ge::brush::app::Scene& scene);
+
+// The work begun, when the map can be lit so. `scene` stands still until it is taken.
+void start_living(Living& living, const ge::brush::app::Scene& scene, double mood);
+// A frame's part: the work begun when `options` ask for it and it was not (or for another mood),
+// the light handed to `bsp` once it is ready, and the old light's passes taken off `options`
+// while it lights the map.
+void step_living(ge::gpu::Device& device, Living& living, ge::brush::app::BspDraw& bsp,
+                 const ge::brush::app::Scene& scene, double mood, ge::brush::app::Options& options);
+// Waits for the work (a picture that must not depend on when it ends).
+void wait_living(const Living& living);
+
+}  // namespace shooters_edge::client

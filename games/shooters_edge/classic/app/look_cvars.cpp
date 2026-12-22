@@ -479,6 +479,43 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
            &picture.raytrace_half));
   ge::classic::classic_mode(
       bind(cv,
+           {.name = "r_living",
+            .flags = gc::kArchive,
+            .help = "Whether the modern look lights the rooms by the map's lamps as they burn, "
+                    "in place of the light painted on its walls: shadows as sharp as they are "
+                    "near, light that turns round every bump, and rockets, blasts and players "
+                    "that light and shade the room for real. The map's light is worked out when "
+                    "it loads.",
+            .min = 0,
+            .max = 1,
+            .values = "0: the light painted on the walls (the default); 1: the lamps' own light",
+            .related = "r_living_mood r_raytrace r_rebake"},
+           &picture.living),
+      "0");
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_living_mood",
+            .flags = gc::kArchive,
+            .help = "How closely the light of r_living keeps each room as bright or as dark as "
+                    "the map's maker painted it. A change is worked out over the next seconds.",
+            .min = 0,
+            .max = 1,
+            .values = "0: only what the lamps give; 1: as bright as painted (the default)",
+            .related = "r_living"},
+           &picture.living_mood));
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_living_bright",
+            .flags = gc::kArchive,
+            .help = "How bright the light of r_living is shown, everywhere alike.",
+            .min = 0.25,
+            .max = 4,
+            .values = "1: as bright as the map was painted (the default); 2: twice as bright",
+            .related = "r_living r_living_mood"},
+           &picture.living_bright),
+      "1");
+  ge::classic::classic_mode(
+      bind(cv,
            {.name = "r_reflections_strength",
             .flags = gc::kArchive,
             .help = "How strongly shiny floors mirror the room, with r_reflections on.",

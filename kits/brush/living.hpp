@@ -1,0 +1,56 @@
+// A BRUSH MAP LIT LIVE (engine/relight): its world handed to the light field as map_scene.hpp makes
+// it, the map's own lightmaps handed over as the brightness the map's maker meant (its MOOD), and
+// each lamp's light style kept beside it, so a game's flickering and switched lamps are levels
+// a frame.
+//
+// The brush models that move (doors, lifts, trains) are no part of the field: they are lit as
+// figures are (`light_body`), and so are players and items. `bodies` is what they are lit from.
+//
+// ge:summary A brush map's living light: its field, lamps' styles, the lightmap as the mood
+// ge:keywords bsp brush living-light relight living_light map_mood lamp-style lightmap mood field
+// ge:keywords r_living lamp_levels
+// ge:skill brush render
+// ge:test tests/brush_living_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "bake/trace.hpp"
+#include "brush/map.hpp"
+#include "brush/map_scene.hpp"
+#include "relight/field.hpp"
+
+namespace ge::brush {
+
+struct LivingInput {
+  LightInput light;
+  // Each lamp's light style (0 or past the list: always lit as the map's 'm'), in the lamps' order.
+  std::vector<int> style;
+  // What a lightmap byte of 128 shows at, times the lamps' own unit (a family whose light is
+  // shown brighter than its bytes: 2 a doubling).
+  double mood_gain = 1;
+};
+
+struct LivingLight {
+  MapScene world;  // the brush model that stays, and its lamps
+  relight::Field field;
+  bake::Bvh tree;  // the world's, for what is lit by `light_body`
+  std::vector<int> style;
+  relight::Stats stats;
+};
+
+// The irradiance the map's own lightmaps give at a point of a triangle of `world`, every light
+// style at its normal level; false where the face has no lightmap. Reads `map` and `world` when
+// asked: both must outlive it.
+relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain = 1);
+
+// `map`'s light worked out (seconds of every core on a big map: a load's own thread).
+LivingLight living_light(const Map& map, const LivingInput& input, const relight::Spec& spec = {},
+                         double (*now_ms)() = nullptr);
+
+// Each lamp's level now from the light styles' (`styles[k]` style k's, 1 the light as built).
+void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out);
+
+}  // namespace ge::brush

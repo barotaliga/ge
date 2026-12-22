@@ -69,6 +69,7 @@
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/window_frame_gen.hpp"
 #include "shooters_edge/client/world_extras.hpp"
+#include "shooters_edge/client/world_living.hpp"
 #include "shooters_edge/client/world_materials.hpp"
 #include "shooters_edge/client/world_tele_view.hpp"
 #include "viewmodel/light.hpp"
@@ -119,6 +120,7 @@ struct WorldDraw {
   std::unique_ptr<ModelMemo> models_memo;              // the files the models were read from, kept
   size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;
+  Living living;    // the map's living light being worked out (r_living), from `scene`
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
   // The far land's mesh being built beside the load (WorldRead's, handed on), until finish_world
   // takes it for `far_later`'s land.

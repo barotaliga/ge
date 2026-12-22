@@ -259,6 +259,10 @@ struct Options {
   // The moving lights' traced shadows at half the screen's size, smoothed over the frames
   // (BspDraw::rays), or traced where each pixel is shaded (false).
   bool raytrace_half = false;
+  // r_living: the solid faces lit by the map's living light (bsp_living.hpp) once it is worked
+  // out, in place of the lightmaps, and how bright its light is shown (1: the frame's white).
+  bool living = false;
+  double living_bright = 1;
   // LIGHT ACROSS WATER (render/wgsl/through_water.wgsl; the lit looks): the pools whose surface
   // bends the real-time lights' paths, kShadowPools at most: a light over one lights its floor
   // along the bent path (the figures' shadows there where the bent rays put them, wobbling with the
@@ -627,6 +631,9 @@ std::string_view world_shader();
 // of a shader that holds it, walked or not: docs/perf.md).
 inline constexpr uint32_t kLooksModern = 1, kLooksGl = 2, kLooksSoft = 4, kLooksRays = 8;
 inline constexpr uint32_t kLooksAll = kLooksModern | kLooksGl | kLooksSoft | kLooksRays;
+// The modern look's solid faces under the living light (bsp_living.hpp), beside `kLooksModern`:
+// asked for by name.
+inline constexpr uint32_t kLooksLiving = 16;
 // The set a look's pipelines belong to.
 uint32_t looks_of(WorldLook look);
 // The set a frame with these options is drawn through: what a load asks for, and what a game
@@ -693,6 +700,7 @@ inline size_t fresh_cube_budget(const Options& o, bool any_cube_held, int cube_s
                                        : size_t(std::max(o.fresh_cubes, 0));
 }
 
+struct BspLiving;
 struct BspDraw {
   const Scene* scene = nullptr;
   wgpu::Buffer vertices, indices;
@@ -826,7 +834,8 @@ struct BspDraw {
   // The map's faces as a tree of boxes and this frame's figures as capsules, which the rays of
   // r_raytrace walk (group 1 of the world's pass; set_bsp_trace, before create_bsp).
   render::TraceScene trace;
-  bake::Bvh ray_world;  // the same tree on the CPU, for r_raytrace 3's bounce rays
+  std::shared_ptr<BspLiving> living;  // the living light's half (add_living_look)
+  bake::Bvh ray_world;                // the same tree on the CPU, for r_raytrace 3's bounce rays
   // Each of its triangles' texture (world_rays.hpp's world_textures), and their colours in linear
   // light (draw_data.hpp's texture_means), filled on the first frame that bounces.
   std::vector<uint32_t> ray_textures;

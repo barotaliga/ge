@@ -135,6 +135,12 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_raytrace_half: the moving lights' traced shadows at half the screen's size, smoothed over
   // the frames (1), or traced at every pixel (0, the default: measured cheaper).
   double raytrace_half = 0;
+  // r_living: the modern look's rooms lit by the map's own lamps as they burn, in place of its
+  // painted light (brush/app/bsp_living.hpp); r_living_mood: how much of the painted light's
+  // brightness it keeps, 0..1, read as the map's light is worked out.
+  double living = 0;
+  double living_mood = 1;
+  double living_bright = 1;  // r_living_bright: 1 as bright as the map's painted light
   // r_reflections_strength: how strongly shiny floors mirror the room under r_reflections, 1 the
   // whole of what the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick,
   // 2026-11-19)

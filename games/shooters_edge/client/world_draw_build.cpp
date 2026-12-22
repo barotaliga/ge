@@ -226,6 +226,8 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
     ba::free_uploaded(f.scene);
+    if (look::world_options(in, {}, made).living)
+      start_living(f.living, f.scene, f.picture->living_mood);
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
@@ -420,6 +422,7 @@ WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, cons
   if (!read) return nullptr;
   WorldDrawPtr f = begin_world(d, std::move(read), width, height, format, picture, weapons, error);
   if (!f || !finish_world(d, *f, width, height, error)) return nullptr;
+  wait_living(f->living);  // a lab's first picture is lit as its last
   return f;
 }
 

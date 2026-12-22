@@ -39,6 +39,8 @@
 #include "render/wgsl/room_probe.wgsl"
 #include "render/wgsl/trace.wgsl"
 #include "render/wgsl/through_water.wgsl"
+#include "render/wgsl/relight.wgsl"
+#include "render/wgsl/relight_body.wgsl"
 
 // r_virtual_textures (atlas_pages.hpp): the atlas's texels read through its streamed pages, whose
 // shader text (render/wgsl/virtual_texture.wgsl at group 3) the world adds after this one.
@@ -88,6 +90,8 @@
 #budget fs_figures_half 18900
 #budget fs_figures_half_dry 18900
 #budget fs_rays 14000
+#budget vs_living 6500
+#budget fs_living 48000
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
@@ -3754,3 +3758,5 @@ fn linear_to_srgb(c: vec3f) -> vec3f {
   let k = max(c, vec3f(0.0));
   return select(1.055 * pow(k, vec3f(1.0 / 2.4)) - 0.055, k * 12.92, k <= vec3f(0.0031308));
 }
+
+#include "brush/app/bsp_living.wgsl"
