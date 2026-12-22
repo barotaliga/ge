@@ -31,6 +31,7 @@
 #include "shooters_edge/rtcw/client/rtcw_puff.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_snow.hpp"
+#include "shooters_edge/rtcw/client/rtcw_spirits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 
 namespace shooters_edge::client {
@@ -47,6 +48,7 @@ class RtcwAirDrawn {
   void step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
             std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye, ge::core::Rng& dice);
   std::span<const RtcwTrailLight> lights() const { return lights_; }
+  std::span<const RtcwSpirits::Shown> spirits() const { return spirits_.shown; }
   std::span<const RtcwBolts::Scorch> scorches() const { return bolts_.scorches; }
   float shocked(int32_t entity, int32_t now_ms) const {
     return rtcw_shocked(bolts_, entity, now_ms);
@@ -66,6 +68,7 @@ class RtcwAirDrawn {
   ge::classic::RtcwRelease release_ = ge::classic::RtcwRelease::kSingle;
   RtcwFlames flames_;
   RtcwBolts bolts_;
+  RtcwSpirits spirits_;
   std::vector<RtcwTrailLight> lights_;                         // the frame's, but the trails'
   std::array<uint32_t, kRtcwRibbonLooks> ribbon_materials_{};  // by RtcwRibbonLook
   // By `rtcw_puff_pictures`, then from `flame_materials_` on by `rtcw_flame_pictures`.

@@ -132,7 +132,8 @@ class RtcwThings final : public WorldThings {
   void add_light(const float (&at)[3], const float (&colour)[3], float reach);
   void add_model(const ThingsFrame& f, const RtcwSceneModel& told);
   void place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told,
-                   float least_light = 0, int32_t material = -1);
+                   float least_light = 0, int32_t material = -1, uint8_t strength = 255);
+  void add_spirits(const ThingsFrame& f);
   void light_items(const RtcwScene& scene, const RtcwGlowEye& eye);
   void read_pieces(const ThingsRead& r, const g3::LodFind& find, Figure& out);
   void read_brush_pictures(const ThingsRead& r);
@@ -178,8 +179,10 @@ class RtcwThings final : public WorldThings {
   RtcwHitsDrawn hits_;
   std::vector<RtcwMuzzle> muzzles_;
   Model glass_, cigarette_, propeller_, gun_flame_;
-  Model lamp_head_, lamp_wreck_, lamp_foot_;                      // a searchlight's
-  std::vector<std::pair<const Model*, RtcwSceneModel>> in_hand_;  // the frame's
+  std::array<Model, kRtcwSpiritKinds> spirits_;
+  std::array<int32_t, kRtcwSpiritKinds> spirit_materials_{-1, -1, -1};  // -1: the model's own
+  Model lamp_head_, lamp_wreck_, lamp_foot_;                            // a searchlight's
+  std::vector<std::pair<const Model*, RtcwSceneModel>> in_hand_;        // the frame's
   std::vector<RtcwWispBody> wisp_bodies_;
   struct Find {
     RtcwSceneGlow glow;
@@ -372,6 +375,13 @@ void RtcwThings::read(const ThingsRead& r) {
     in_hand("models/mapobjects/light/searchlight_l_broke.md3", lamp_wreck_);
     in_hand("models/mapobjects/light/searchlight1_b.md3", lamp_foot_);
     beams_.read(r, release_);
+    in_hand("models/mapobjects/skull/skul2t.md3", spirits_[0]);
+    in_hand("models/players/beast/ghost.md3", spirits_[1]);
+    in_hand("models/players/supersoldier/ssghost.md3", spirits_[2]);
+    spirit_materials_[0] = static_cast<int32_t>(
+        ba::add_entity_material(*r.scene, *r.book, *r.pictures, "zombieSpiritSkull"));
+    spirit_materials_[1] = static_cast<int32_t>(
+        ba::add_entity_material(*r.scene, *r.book, *r.pictures, "helgaSpiritGhost"));
   }
   for (size_t n = 0; n < debris_.size(); ++n)
     in_hand(std::string(kRtcwDebrisModels[n]).c_str(), debris_[n]);
@@ -612,7 +622,7 @@ void RtcwThings::light_items(const RtcwScene& scene, const RtcwGlowEye& eye) {
 }
 
 void RtcwThings::place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told,
-                             float least_light, int32_t material) {
+                             float least_light, int32_t material, uint8_t strength) {
   Size size = size_of(model.lod);
   size.meshes *= 2, size.vertices *= 2, size.indices *= 2;  // a view through a mirror has its own
   if (!fits(size)) return;
@@ -627,6 +637,7 @@ void RtcwThings::place_model(const ThingsFrame& f, const Model& model, const Rtc
   on.lit_at = on.place.origin;
   on.least_light = least_light;
   on.material = material;
+  on.colour[3] = strength;
   g3::add_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
   used_.meshes += size.meshes;
   used_.vertices += size.vertices;
@@ -680,6 +691,21 @@ void RtcwThings::add_pieces(const ThingsFrame& f) {
       for (float& c : axis) c *= p.size;
     const auto worn = brush_pictures_.find(p.wears);
     place_model(f, *model, told, 0, worn == brush_pictures_.end() ? -1 : worn->second);
+  }
+}
+
+void RtcwThings::add_spirits(const ThingsFrame& f) {
+  constexpr float kWhite = 8;  // times the small even light: all there is
+  for (const RtcwSpirits::Shown& s : air_.spirits()) {
+    const auto kind = static_cast<size_t>(s.kind);
+    if (spirits_[kind].lod.levels.empty()) continue;
+    RtcwSceneModel told;
+    std::copy_n(s.at, 3, told.origin);
+    told.axes = s.axes;
+    // Skulls and ghosts wear the light of no place; a warrior's ghost stands in the level's.
+    const float even = spirit_materials_[kind] < 0 ? 1 : kWhite;
+    place_model(f, spirits_[kind], told, even, spirit_materials_[kind],
+                static_cast<uint8_t>(std::clamp(s.strength, 0.0f, 1.0f) * 255));
   }
 }
 
@@ -939,6 +965,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   for (const RtcwSceneModel& told : scene->models) add_model(f, told);
   for (const auto& [model, where] : in_hand_) place_model(f, *model, where);
   add_pieces(f);
+  add_spirits(f);
   hand_.add(scene->hand, f, scene->time_ms, list_);
   hits_.add_marks(list_, scene->time_ms);
   beams_.add_discs(list_);
