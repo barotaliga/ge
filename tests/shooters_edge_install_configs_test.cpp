@@ -94,7 +94,10 @@ TEST(what_default_cfg_sets_is_the_game_s_default_and_the_player_s_choice_stands_
   const fs::path own = cl::settings_dir(root.string(), kGame) / "config.cfg";
   const auto make = [&root](Marks& m) {
     m.con.cvars().add({.name = "always_run", .fallback = "1", .flags = ge::console::kArchive});
-    m.con.cvars().add({.name = "nick", .fallback = "player", .flags = ge::console::kArchive});
+    m.con.cvars().add({.name = "nick",
+                       .fallback = "player",
+                       .flags = ge::console::kArchive,
+                       .kind = ge::console::CvarKind::text});
     m.con.set_search_path(cl::config_dirs(root.string(), kGame, first()));
   };
   const auto value = [](const Marks& m, const char* name) {
@@ -125,6 +128,15 @@ TEST(what_default_cfg_sets_is_the_game_s_default_and_the_player_s_choice_stands_
   cl::run_game_settings(running.con, root.string(), kGame, first(), {});
   CHECK(value(running, "always_run") == "1");
   CHECK(value(running, "nick") == "Shipped");
+  // A choice that is also the game's default stays the player's in the next game.
+  Marks same;
+  make(same);
+  same.con.execute("always_run 0\n");
+  cl::run_game_settings(same.con, root.string(), kGame, first(), {});
+  same.con.cvars().begin_defaults();
+  same.con.cvars().keep_defaults();
+  CHECK(value(same, "always_run") == "0");
+  CHECK(value(same, "nick") == "player");
 }
 
 TEST(q2_s_install_runs_its_client_s_order) {
@@ -353,6 +365,8 @@ TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
   // F12 takes a screenshot in every game, over the pack's unbindall.
   CHECK(con.binds().get(ge::console::BindMode::game, "f12") == "screenshot");
   CHECK(!c.lookspring);  // the window's own default kept over the pack's lookspring 1
+  const std::string saved = con.save_text({.binds = false});
+  CHECK_MSG(saved.find("lookspring") == std::string::npos, saved);  // and not the player's choice
   // Its mouse speed is a classic config's number: 3 times 0.022 degrees a count.
   CHECK(std::fabs(ge::shooter::yaw_per_count(c) - 0.066) < 1e-9);
   ge::input::InputState in;
