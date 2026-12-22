@@ -67,7 +67,9 @@
 #include <vector>
 
 #include "gen3/figure.hpp"
+#include "gen3/lod_model.hpp"
 #include "morph/bone_model.hpp"
+#include "morph/model.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
@@ -122,6 +124,11 @@ struct RtcwPosedFigure {
   bool has_muzzle = false;  // a gun is in the hand
   float muzzle[3] = {};     // where its flash hangs, in the figure's space
 };
+
+// One more model among the figure's meshes, between two of its frames and standing at `at`: `part`
+// names them (the player's own weapon, client/rtcw_held.hpp).
+void add_rtcw_model(const gen3::LodModel& model, const morph::FramePair& frames,
+                    const morph::TagPose& at, std::string_view part, RtcwPosedFigure* out);
 
 void pose_rtcw_figure(const RtcwFigure& figure, const RtcwFigurePose& pose, RtcwPosedFigure* out);
 

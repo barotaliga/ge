@@ -295,6 +295,11 @@ morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms) {
   return out;
 }
 
+void add_rtcw_model(const gen3::LodModel& model, const morph::FramePair& frames,
+                    const morph::TagPose& at, std::string_view part, RtcwPosedFigure* out) {
+  add_frames(model, frames, at, nullptr, part, RtcwFigurePose{}, out);
+}
+
 void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosedFigure* out) {
   out->meshes.clear();
   out->has_muzzle = false;
