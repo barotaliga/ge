@@ -138,6 +138,14 @@ fn cloud_shape(l: CloudRows, rel: vec2f, h: f32, lod: f32, fine: bool) -> Shape 
                0.7 * cos(2.0 * PI * (q.x * waves + round(waves * 0.25) * q.z - bent * 0.7));
     body += (rows * 0.5 - 0.3) * smoothstep(0.3, 0.55, 0.5 + bend.x * 1.5) * l.form.w;
   }
+  var dense = 1.0;
+  if (heap < 0.5 && l.form.w <= 0.0) {
+    // FOLDS: a whole lid hangs in long soft rolls across the wind, thicker and lower where it sags.
+    let roll = textureSampleLevel(shapes, linear_repeat,
+                                  vec3f(q.x * 1.6 + bend.x, 0.3, q.z * 4.0 + bend.y * 1.5), lod).g - 0.5;
+    body += roll * 1.8 * (1.0 - h);
+    dense = clamp(1.0 + 2.4 * roll, 0.25, 2.2);
+  }
   let big = textureSampleLevel(shapes, linear_repeat, q, lod).r;
   // The lumps grow from the base up: a heap's base is flat, its top boils.
   let boil = bite * mix(1.0, mix(0.35, 1.15, smoothstep(0.0, 0.45, h)), heap) * (1.0 - 0.3 * veil);
@@ -156,7 +164,7 @@ fn cloud_shape(l: CloudRows, rel: vec2f, h: f32, lod: f32, fine: bool) -> Shape 
   if (!fine) {
     // Read far apart, the cloud's skin is taken as wide as the reads are: no step of the light's
     // way that just misses or just meets it draws a line across the shade.
-    out.sigma = smoothstep(-0.3, 0.6, form) * l.look.z * col.g;
+    out.sigma = smoothstep(-0.3, 0.6, form) * l.look.z * col.g * dense;
     return out;
   }
   if (form <= 0.0) {
@@ -165,7 +173,7 @@ fn cloud_shape(l: CloudRows, rel: vec2f, h: f32, lod: f32, fine: bool) -> Shape 
   out.form = form * (1.0 - 0.85 * veil);
   let skin = clamp(out.form * mix(3.0, 6.0, heap), 0.0, 1.0);
   let foot = mix(1.0, smoothstep(0.0, 0.05, h), heap);
-  out.sigma = skin * foot * l.look.z * col.g;
+  out.sigma = skin * foot * l.look.z * col.g * dense;
   return out;
 }
 
