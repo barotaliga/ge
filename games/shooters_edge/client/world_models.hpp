@@ -368,6 +368,9 @@ struct ModelKind {
   // models after `worn` (ge::classic::own_picture_step picks one by how large the figure is on the
   // screen). 0: one alone.
   double worn_texels_m = 0;
+  // `worn` has its surface's pictures too (render/morph.hpp's MATERIAL): lit as what it is made of
+  // where InPlace::relief says so, and then the whole picture is worn at every distance.
+  bool worn_material = false;
   // A Quake player's figure from another game: its folder's `weapon.md2` (an index into the
   // figure kinds, in its own picture), drawn in its hand on the same frame; kNone: none.
   uint32_t held = kNone;
@@ -595,6 +598,8 @@ struct InPlace {
   // its own map's light, as the games drew one (no floor light, no dynamic light, no side), never
   // by the floor under it.
   bool own_light_items = false;
+  // The modern look's r_relief: a model whose picture has its surface's lit by its bumps and shine.
+  bool relief = false;
 };
 
 // The modern look's light on a brush item never under the classic look's: `own` (the item map's

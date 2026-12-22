@@ -43,10 +43,18 @@ struct OwnItem {
   double texels_a_metre = 0;   // the picture's, over the item's skin
 };
 
+// What a picture's surface is made of, for a renderer that lights it as that: the file's normal
+// (red along u, green up the picture) and its occlusion, roughness and metalness (red, green,
+// blue). Empty: the file has none.
+struct OwnSurface {
+  assets::Image normal, surface;
+};
+
 struct OwnItems {
   std::string name;
   std::vector<OwnItem> items;
   std::vector<MarkedPicture> pictures;
+  std::vector<OwnSurface> surfaces;  // one a picture
   const OwnItem* find(std::string_view item) const;
 };
 

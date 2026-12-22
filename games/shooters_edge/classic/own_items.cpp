@@ -125,8 +125,8 @@ double texels_over(const mo::Model& m, int width, int height) {
 // size: all plain.
 assets::Image with_glow(assets::Image colour, const assets::Image* glow) {
   constexpr int kLit = 60;  // of 255: fainter than this is the glass's edge, lit as the rest
-  // The ember burns twice as bright as white paint is lit (the builder's own strength, 2 ^ (1 / 2.2)
-  // in the picture's curve): at 1 its cooler half read as painted glass in a dark corner.
+  // The ember burns twice as bright as white paint is lit (the builder's own strength, 2 ^ (1
+  // / 2.2) in the picture's curve): at 1 its cooler half read as painted glass in a dark corner.
   constexpr double kBurn = 1.37;
   const size_t n = size_t(colour.width) * size_t(colour.height);
   const bool any = glow != nullptr && glow->width == colour.width && glow->height == colour.height;
@@ -189,9 +189,13 @@ bool make_own_items(const assets::Model& model, std::string_view name, OwnItems*
     const assets::Image& colour = model.images[size_t(skin.texture)];
     const auto [at, fresh] =
         picture_of.try_emplace(skin.texture, static_cast<uint32_t>(out->pictures.size()));
-    if (fresh)
+    if (fresh) {
       out->pictures.push_back(marked_picture(
           with_glow(colour, skin.glow < 0 ? nullptr : &model.images[size_t(skin.glow)])));
+      OwnSurface& made = out->surfaces.emplace_back();
+      if (skin.normal >= 0) made.normal = model.images[size_t(skin.normal)];
+      if (skin.surface >= 0) made.surface = model.images[size_t(skin.surface)];
+    }
     item.picture = at->second;
     item.texels_a_metre = texels_over(item.body, colour.width, colour.height);
     out->items.push_back(std::move(item));

@@ -74,6 +74,20 @@ TEST(health_wears_another_picture_and_some_of_it_glows) {
   CHECK(glows(health) && !glows(armour));
 }
 
+TEST(the_whole_picture_alone_has_its_surface) {
+  std::vector<gr::MorphModel> morphs;
+  std::vector<uint32_t> pictures;
+  ModelKind armour, health;
+  CHECK(wm::own_item_kind(vitals(), "progs/armor.mdl", morphs, pictures, armour));
+  CHECK(wm::own_item_kind(vitals(), "maps/b_bh100.bsp", morphs, pictures, health));
+  for (const ModelKind* k : {&armour, &health}) {
+    CHECK(k->worn_material);
+    CHECK(!morphs[k->worn].skin.normal.rgba.empty() && !morphs[k->worn].skin.surface.rgba.empty());
+    // Its smaller copies are the classic looks', flat as those draw them.
+    CHECK(!morphs[k->worn + 1].skin.has_material());
+  }
+}
+
 TEST(an_item_stands_where_the_game_stands_its_own) {
   // Quake's armour from the floor up, Quake II's 11 units under the point it is placed by.
   std::vector<gr::MorphModel> morphs;

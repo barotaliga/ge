@@ -570,7 +570,9 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     g.tint[1] = p.bottom;
     models::forced_colours(m.skin_choice, p.side, &g.tint[0], &g.tint[1]);
     g.skin = worn.model;
-    if (k.worn_texels_m > 0 && worn.model == k.worn && in_place.view_px > 0) {
+    g.material = in_place.relief;
+    const bool own_copies = in_place.relief && k.worn_material;  // a material's own smaller ones
+    if (k.worn_texels_m > 0 && worn.model == k.worn && in_place.view_px > 0 && !own_copies) {
       const double off = std::hypot(w[0] - view.eye[0], w[1] - view.eye[1], w[2] - view.eye[2]);
       const double px_m = in_place.view_px / (2 * std::tan(view.fov_y / 2) * std::max(off, 0.1));
       g.skin += uint32_t(ge::classic::own_picture_step(k.worn_texels_m, px_m));

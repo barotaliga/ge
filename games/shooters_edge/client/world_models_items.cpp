@@ -22,6 +22,8 @@ namespace {
 // What a health box's faces are lit by at the least, as its map was built (lightmap units), by eye.
 constexpr float kBoxLight = 0.6f;
 
+constexpr float kMetalShare = 0.4f;
+
 // The set's picture `at` and its smaller copies as skin-only models, listed the first time an item
 // wears it; its place in `morphs`.
 uint32_t own_picture(const ge::classic::OwnItems& set, uint32_t at,
@@ -37,6 +39,14 @@ uint32_t own_picture(const ge::classic::OwnItems& set, uint32_t at,
     skin.marks = p.marks;
   };
   list(set.pictures[at].whole);
+  // The whole picture alone has its surface: drawn as a material it keeps its own smaller copies.
+  morphs.back().skin.normal = set.surfaces[at].normal;
+  gr::MorphSkin& whole = morphs.back().skin;
+  whole.surface = set.surfaces[at].surface;
+  // Bare metal has no colour but what it reflects, and no map here has a room drawn for it to: told
+  // as part metal it keeps its painted brass and steel beside the highlight.
+  for (size_t i = 2; i < whole.surface.rgba.size(); i += 4)
+    whole.surface.rgba[i] = uint8_t(whole.surface.rgba[i] * kMetalShare);
   for (const ge::classic::OwnPicture& p : set.pictures[at].smaller) list(p);
   return listed[at];
 }
@@ -80,6 +90,7 @@ bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
   if (first == nullptr) return false;
   k.worn = own_picture(*set, first->picture, morphs, pictures);
   k.worn_texels_m = first->texels_a_metre;
+  k.worn_material = morphs[k.worn].skin.has_material();
   k.is = ModelKind::Is::alias;
   k.effect = {};
   // A health box brought its own light into a dark corner: ours is as easily found there.
