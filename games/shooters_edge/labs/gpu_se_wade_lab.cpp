@@ -736,6 +736,8 @@ const gl::LabSpec kSpec{
         {"moments", "3", "with --game: pictures through the walk and the stand after"},
         {"width", "800", "with --game: the frame's width, px"},
         {"height", "500", "with --game: the frame's height, px"},
+        {"film-frames", "0",
+         "1: the film's every frame as a PNG too, at the frame's size, 30 a second"},
     },
     "",
     run,

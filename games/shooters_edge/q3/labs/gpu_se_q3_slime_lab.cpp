@@ -158,7 +158,9 @@ const gl::LabSpec kSpec{
      {"runner", "0", "1: someone running through the pool in place of all that falls in"},
      {"figure", "sarge", "with --basedir: the body's figure"},
      {"width", "800", "the frame's width, px"},
-     {"height", "500", "the frame's height, px"}},
+     {"height", "500", "the frame's height, px"},
+     {"film-frames", "0",
+      "1: the film's every frame as a PNG too, at the frame's size, 30 a second"}},
     "",
     run,
 };

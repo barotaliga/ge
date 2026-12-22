@@ -16,6 +16,7 @@
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/gif.hpp"
+#include "lab/png.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
@@ -140,6 +141,7 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
     const ge::camera::Vec3 q = cl::engine_point({x, y, z});
     to[0] = q.x, to[1] = q.y, to[2] = q.z;
   };
+  const bool every_frame = lab.arg_num("film-frames") != 0;
   std::vector<float> heard;
   // The cast along the walk, each over open slime.
   SlimeCast cast;
@@ -238,8 +240,14 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
       draw(rt);
       const bool moment = next < moments.size() && rt + 1e-9 >= moments[next].at_s;
       const bool filmed = film != nullptr && i % 2 == 0;
-      if (!moment && !filmed) continue;
+      const bool framed = film != nullptr && every_frame;
+      if (!moment && !filmed && !framed) continue;
       gl::Picture p = grab();
+      if (framed) {
+        const std::string at = std::to_string(1000 + i);  // in order by name
+        lab.attach("frames/" + stage.id + "-" + at.substr(1) + ".png", gl::encode_png(p),
+                   gl::Det::measured);
+      }
       if (filmed) film->push_back(gl::shrink(p, 400));
       if (moment) {
         shots.push_back(std::move(p));
