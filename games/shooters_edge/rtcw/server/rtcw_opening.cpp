@@ -79,6 +79,10 @@ bool rtcw_out_of_play(const RtcwGameRules& r) {
 gc::RtcwCommand rtcw_held_command(RtcwGameRules& r, int slot, gc::RtcwCommand cmd) {
   const RtcwLeaving leaving = r.campaign.mission.leaving;
   const bool watches = slot == 0 && rtcw_watches(r);
+  gc::RtcwPlayerState& ps = r.game.clients[static_cast<size_t>(slot)];
+  // Held still by nothing any more, he moves again: a scene may end while the level still opens.
+  if (r.game.single() && !watches && ps.move_type == gc::kRtcwMoveFreeze)
+    ps.move_type = gc::kRtcwMoveNormal;
   if (!watches && (!rtcw_out_of_play(r) || leaving == RtcwLeaving::kFailed)) return cmd;
   cmd.buttons = 0;
   cmd.weapon_buttons = 0;
@@ -86,7 +90,6 @@ gc::RtcwCommand rtcw_held_command(RtcwGameRules& r, int slot, gc::RtcwCommand cm
   cmd.kick = 0;
   if (watches || leaving == RtcwLeaving::kWaiting || leaving == RtcwLeaving::kNextMap ||
       leaving == RtcwLeaving::kCredits) {
-    gc::RtcwPlayerState& ps = r.game.clients[static_cast<size_t>(slot)];
     std::fill(std::begin(ps.velocity), std::end(ps.velocity), 0.0f);
     ps.move_type = gc::kRtcwMoveFreeze;
   }

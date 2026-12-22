@@ -12,6 +12,7 @@
 // ge:keywords test assets image png palette trns texel srgb base-colour-texture bake atlas
 // ge:skill assets testing
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -19,6 +20,7 @@
 #include "assets/gltf.hpp"
 #include "assets/image.hpp"
 #include "check.hpp"
+#include "core/deflate.hpp"
 
 namespace {
 
@@ -141,6 +143,53 @@ TEST(a_palette_png_reads_at_a_packed_depth_with_its_transparency) {
   auto bad = png;
   bad[bad.size() - 20] ^= 1;
   CHECK(!a::decode_png(bad));
+}
+
+TEST(an_rgba_png_reads_under_every_filter_and_in_several_pieces) {
+  // Five rows of six pixels, row y under filter y, its zlib stream cut into three IDAT chunks.
+  constexpr int kW = 6, kH = 5, kStride = kW * 4;
+  std::vector<uint8_t> want(static_cast<size_t>(kStride) * kH);
+  for (size_t i = 0; i < want.size(); ++i) want[i] = static_cast<uint8_t>(i * 73 + (i >> 3) * 19);
+  std::vector<uint8_t> raw;
+  for (int y = 0; y < kH; ++y) {
+    raw.push_back(static_cast<uint8_t>(y));
+    for (int x = 0; x < kStride; ++x) {
+      const auto at = [&](int xx, int yy) {
+        return xx < 0 || yy < 0
+                   ? 0
+                   : int{want[static_cast<size_t>(yy) * kStride + static_cast<size_t>(xx)]};
+      };
+      const int left = at(x - 4, y), up = at(x, y - 1), corner = at(x - 4, y - 1);
+      const int p = left + up - corner;
+      const int dl = std::abs(p - left), du = std::abs(p - up), dc = std::abs(p - corner);
+      const int paeth = dl <= du && dl <= dc ? left : du <= dc ? up : corner;
+      const int guess[5] = {0, left, up, (left + up) / 2, paeth};
+      raw.push_back(static_cast<uint8_t>(at(x, y) - guess[y]));
+    }
+  }
+  ge::core::DeflateStream s;
+  std::vector<uint8_t> z;
+  ge::core::deflate_sync(s, raw, z);
+  ge::core::deflate_finish(s, z);
+  const auto png = [&](int height) {
+    std::vector<uint8_t> out{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+    std::vector<uint8_t> ihdr;
+    put32(ihdr, kW);
+    put32(ihdr, static_cast<uint32_t>(height));
+    ihdr.insert(ihdr.end(), {8, 6, 0, 0, 0});
+    chunk(out, "IHDR", ihdr);
+    const auto a_third = static_cast<std::ptrdiff_t>(z.size() / 3);
+    chunk(out, "IDAT", {z.begin(), z.begin() + a_third});
+    chunk(out, "IDAT", {z.begin() + a_third, z.begin() + 2 * a_third});
+    chunk(out, "IDAT", {z.begin() + 2 * a_third, z.end()});
+    chunk(out, "IEND", {});
+    return out;
+  };
+  const auto img = a::decode_png(png(kH));
+  CHECK(img && img->width == kW && img->height == kH && img->rgba == want);
+  // More rows, or fewer, than its header says.
+  CHECK(!a::decode_png(png(kH - 1)));
+  CHECK(!a::decode_png(png(kH + 1)));
 }
 
 TEST(the_texel_is_the_nearest_and_repeats) {

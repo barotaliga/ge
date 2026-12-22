@@ -154,6 +154,7 @@ void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
     // The mark, and the next leg, start from the round's place in whole units.
     const sh::Vec3f at = gc::rtcw_shot_mark(met.end, from);
     const bool glanced = glances(r, met.entity);
+    rtcw_dressing_shot(r, met);
     mark(r, s, met, from, glanced);
     if (rtcw_missile_shot(r, met.entity, blow.damage)) return;
     if (rtcw_break_harm(r, met.entity, s.slot, blow.damage, cause)) {
