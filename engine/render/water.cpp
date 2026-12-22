@@ -36,6 +36,7 @@ constexpr uint32_t kWaveSlots = water::kMaxComponents + kWaterDetailWaves + kWat
 // How far down a covered coarse vertex sinks, in its level's spacings; where the morph starts.
 constexpr float kSink = 2.0f;
 constexpr float kMorphStart = 0.8f;
+constexpr float kSurfFrom = 0.15f;  // m: the least Hs that surfs white (water.wgsl's kSurfFrom)
 
 // The deep-water wavenumber of an angular frequency.
 double deep_k(double w) { return w * w / water::kGravity; }
@@ -376,7 +377,16 @@ void create_water(gpu::Device& device, gpu::PipelineSet& pipelines, Water& water
     desc.primitive.cullMode = wgpu::CullMode::None;
     desc.depthStencil = &depth;
     desc.fragment = &fragment;
-    water.p_draw = pipelines.add_render(device, desc);
+    water.p_draw[0] = pipelines.add_render(device, desc);
+    // The same for a quiet body (`Slot::quiet`): the foam's, the rain's and the summed rings' code
+    // left out.
+    const wgpu::ConstantEntry quiet[2] = {grid, {.key = "kQuiet", .value = 1}};
+    fragment.constantCount = 2;
+    fragment.constants = quiet;
+    desc.label = "water.draw.quiet";
+    water.p_draw[1] = pipelines.add_render(device, desc);
+    fragment.constantCount = 1;
+    fragment.constants = &grid;
     // From below: the same geometry into the `below` targets, tested against the opaque depth
     // (a ceiling over a flooded passage hides the surface beyond it) and writing its own.
     // Its own module (render/water_below.wgsl over the same shared half): the two fragment stages
@@ -700,6 +710,7 @@ void set_water_wakes(gpu::Device& device, Water& water, int index, const water::
   std::vector<float> data;
   data.reserve(size_t{kWaterRings} * 16);
   int n = 0;
+  bool craters = false;
   double until = 1e300;
   for (auto r = wakes.rings.rbegin(); r != wakes.rings.rend() && n < kWaterRings; ++r) {
     if (r->body != body) continue;
@@ -710,6 +721,7 @@ void set_water_wakes(gpu::Device& device, Water& water, int index, const water::
     const double done = r->t0 + std::max(life, crater);
     if (done <= now) continue;
     until = std::min(until, done);
+    craters = craters || r->crater > 0;
     data.insert(
         data.end(),
         {static_cast<float>(r->x), static_cast<float>(r->z), static_cast<float>(r->t0),
@@ -725,6 +737,7 @@ void set_water_wakes(gpu::Device& device, Water& water, int index, const water::
   slot.staged.wake[2] = static_cast<float>(wakes.shortest);
   slot.staged.wake[3] = static_cast<float>(wakes.viscosity);
   slot.rings_until = until;
+  slot.craters = craters;
   slot.rings_body = body;
   if (n > 0) device.queue.WriteBuffer(slot.rings, 0, data.data(), data.size() * sizeof(float));
 }
@@ -884,7 +897,11 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
   }
   // Every body whose underside the eye may see: the eye in water, under the body's level, and
   // the body's water reaching down to it (a flooded passage's far pool, never a pool upstairs).
+  const bool rain = view.weather.rain > 0;
   for (Water::Slot& slot : water.bodies) {
+    const WaterGpuBody& b = slot.staged;
+    slot.quiet = b.foam[1] <= 0 && b.surf[0] <= kSurfFrom && !slot.craters &&
+                 !(rain && b.rough[3] > 0) && (b.wake[0] <= 0 || b.wakes[3] > 0.5f);
     slot.seen = in_view(slot, cam, view.eye);
     slot.under = water.eye_under >= 0 && !slot.hidden && view.eye[1] < slot.staged.info[0] &&
                  view.eye[1] > slot.floor;
@@ -975,10 +992,14 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
     ++rec.current().draws;
   }
   pass.SetScissorRect(0, 0, targets.width, targets.height);
-  pass.SetPipeline(pipelines.render(water.p_draw));
   pass.SetIndexBuffer(water.indices, wgpu::IndexFormat::Uint32);
+  int set = -1;  // the pipeline set: p_draw's index
   for (const Water::Slot& slot : water.bodies) {
     if (!slot.shown || !slot.seen) continue;
+    if (set != (slot.quiet ? 1 : 0)) {
+      set = slot.quiet ? 1 : 0;
+      pass.SetPipeline(pipelines.render(water.p_draw[set]));
+    }
     pass.SetBindGroup(1, slot.group);
     pass.DrawIndexed(kWaterGrid * kWaterGrid * 6, static_cast<uint32_t>(slot.staged.grid[0]));
     ++rec.current().draws;

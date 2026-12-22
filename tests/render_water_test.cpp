@@ -332,6 +332,102 @@ TEST(the_waters_pace_puts_its_motion_on_a_slower_clock) {
   CHECK(d.errors.load() == 0);
 }
 
+// A body with nothing white on it, no rain and no rings to sum is drawn by the pipeline built
+// without their code (Water::Slot::quiet), the same picture to the bit; each of them takes it back.
+TEST(a_quiet_body_is_the_same_picture_without_the_code_of_foam_rain_and_rings) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  constexpr uint32_t kW = 64, kH = 48;
+  ge::gpu::PipelineSet pipelines;
+  r::FrameTargets targets = r::create_targets(d, "test", kW, kH);
+  wgpu::Buffer uniforms =
+      r::make_buffer(d, "test.uniforms", sizeof(r::FrameUniforms), wgpu::BufferUsage::Uniform);
+  wgpu::BindGroupLayout layout = r::frame_layout(d);
+  r::Sky sky;
+  r::create_sky(d, pipelines, sky, uniforms, layout);
+  r::Water water;
+  r::create_water(d, pipelines, water, layout);
+  r::Post post;
+  r::create_post(d, pipelines, post, layout, wgpu::TextureFormat::RGBA8Unorm);
+  CHECK(pipelines.finish(d));
+  ge::gpu::end_load(d);
+  auto frame = r::frame_group(d, layout, uniforms, sky);
+  r::create_water_targets(d, water, targets);
+  const gw::World world = sea(1);
+  r::WaterDraw draw;
+  draw.stir = 0.02;
+  draw.gusts = 1;
+  r::add_water_body(d, water, world.bodies[0], draw);
+  wgpu::BindGroup pg = r::post_group(d, post, targets.hdr_view);
+  r::FrameRecorder rec;
+  rec.init(d, "test.timer", 9);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  r::FrameView v;
+  v.eye[0] = 256;
+  v.eye[1] = 4;
+  v.eye[2] = 256;
+  v.pitch = -0.5;
+  v.sun_elevation = 0.5;
+  v.time_s = 5;
+  CHECK(water.p_draw[0] != water.p_draw[1]);
+  const auto shot = [&](bool full) {
+    r::FrameUniforms staged{};
+    rec.begin_frame(d);
+    r::fill_uniforms(staged, v, kW, kH);
+    d.queue.WriteBuffer(uniforms, 0, &staged, sizeof staged);
+    r::prepare_sky(sky, v);
+    r::prepare_water(d, water, v);
+    CHECK(water.bodies[0].quiet);
+    if (full) water.bodies[0].quiet = false;
+    wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+    // Nothing opaque here: the depth the last shot's water left is cleared.
+    wgpu::RenderPassDepthStencilAttachment depth{};
+    depth.view = targets.depth_view;
+    depth.depthLoadOp = wgpu::LoadOp::Clear;
+    depth.depthStoreOp = wgpu::StoreOp::Store;
+    depth.depthClearValue = 0;
+    wgpu::RenderPassDescriptor clear{};
+    clear.depthStencilAttachment = &depth;
+    e.BeginRenderPass(&clear).End();
+    r::encode_sky_tables(sky, pipelines, rec, e);
+    r::encode_sky(sky, pipelines, rec, e, targets, frame);
+    r::encode_water(water, pipelines, rec, e, targets, frame);
+    r::encode_post(post, pipelines, rec, e, frame, pg, out.view);
+    rec.end_frame(e);
+    wgpu::CommandBuffer c = e.Finish();
+    d.queue.Submit(1, &c);
+    rec.after_submit(d);
+    return ge::gpu::read_now(d, out).rgba;
+  };
+  shot(true);  // the eye settled
+  const std::vector<uint8_t> with = shot(true), without = shot(false);
+  CHECK(with.size() == size_t{kW} * kH * 4);
+  CHECK(with == without);
+
+  const auto quiet = [&] {
+    r::prepare_water(d, water, v);
+    return water.bodies[0].quiet;
+  };
+  v.weather.rain = 5;
+  CHECK(!quiet());
+  v.weather.rain = 0;
+  CHECK(quiet());
+  gw::Wakes wakes;
+  wakes.rings.push_back({.x = 256, .z = 250, .t0 = 5, .volume = 0.05, .size = 0.5, .body = 0});
+  r::set_water_wakes(d, water, 0, wakes, 0, 5);
+  CHECK(quiet());  // its rings are read off the wakes' map
+  wakes.rings.back().crater = 0.6;
+  r::set_water_wakes(d, water, 0, wakes, 0, 5);
+  CHECK(!quiet());
+  r::set_water_wakes(d, water, 0, {}, 0, 5);
+  CHECK(quiet());
+  water.bodies[0].draw.foam = true;
+  r::set_water_body(d, water, 0, sea(12).bodies[0]);  // whitecaps
+  CHECK(!quiet());
+  CHECK(d.errors.load() == 0);
+}
+
 // A pool hung over open air (WaterDraw::open_below) seen from the air under it: its underside is
 // drawn at its floor, so the view straight up from under it is not the sky it shows with no
 // underside, and the pass runs with no GPU error.
