@@ -315,14 +315,6 @@ void rtcw_missile_crushed(RtcwGameRules& r, int32_t entity) {
   }
 }
 
-void rtcw_missile_crushed(RtcwGameRules& r, int32_t entity) {
-  for (RtcwMissileInAir& m : r.missiles) {
-    if (m.entity != entity || m.burst_at >= 0) continue;
-    m.burst_at = r.game.level_time - kToldMs - 1;  // spent, with nothing to tell
-    g3::space_unlink(r.space, r.game.ents[size_t(entity)]);
-  }
-}
-
 void rtcw_missiles_frame(RtcwGameRules& r) {
   const int32_t now = r.game.level_time;
   // A burst harms and sets off, but launches nothing: the list keeps its length here.
