@@ -1,0 +1,159 @@
+// The pilot on ledges and over harm: a run about to slide off a dry ledge is stopped short of it
+// when his way keeps its height (brink.hpp `BrinkHand::drop`, pilot_rim.hpp `kept_ledge`), the
+// walk's aim is moved off a beam's rim over lava (`mid_floor`), and a platform that rises through
+// a floor lifts whoever stands over it (nav.hpp `nav_add_lifted`).
+//
+// ge:summary Tests: the stop at a dry ledge, the aim off a beam's rim, a lift from under
+// ge:keywords test ledge ledgestop kept_ledge brink brink-hand mid_floor beam nav_add_lifted lifted
+// ge:keywords platform rises
+// ge:skill shooterbots testing
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "bot/brain/brink.hpp"
+#include "bot/brain/pilot.hpp"
+#include "bot/brain/pilot_rim.hpp"
+#include "check.hpp"
+#include "shooter/brush_hull.hpp"
+#include "shooter/hull.hpp"
+#include "shooter/pmove.hpp"
+#include "shooter/usercmd.hpp"
+#include "shooter_loop_bench.hpp"
+#include "shooterbots/nav.hpp"
+
+namespace sh = ge::shooter;
+namespace sb = ge::shooterbots;
+using ge::test::loop::Bench;
+using ge::test::loop::box;
+
+namespace {
+
+// Three nodes 64 apart east from the origin, the last `down` under the others.
+sb::NavGraph steps(float down) {
+  sb::NavGraph g;
+  for (int i = 0; i < 3; i++) {
+    sb::NavNode n;
+    n.origin = {64.f * static_cast<float>(i), 0, i == 2 ? 24 - down : 24};
+    g.nodes.push_back(n);
+  }
+  return g;
+}
+
+// A floor west of x 0 and a beam `half` wide each side of y 0 east of it, over a pit of lava.
+struct Beam {
+  sh::HullData point, clip;
+  sh::MoveWorld world;
+  sb::NavGraph g;
+  explicit Beam(float half) {
+    sh::Brush lava = box({0, -256, -192}, {512, 256, -64});
+    lava.contents = sh::kContentsLava;
+    const std::vector<sh::Brush> brushes = {
+        box({-512, -256, -64}, {0, 256, 0}),       box({0, -half, -32}, {512, half, 0}),
+        box({-512, -256, -256}, {512, 256, -192}), lava,
+        box({-544, -288, -256}, {-512, 288, 256}), box({512, -288, -256}, {544, 288, 256}),
+        box({-544, -288, -256}, {544, -256, 256}), box({-544, 256, -256}, {544, 288, 256})};
+    point = sh::build_point_hull(brushes);
+    clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+    world.solids[0].point_hull = point.hull();
+    world.solids[0].clip_hull = clip.hull();
+    world.solids[0].mins = {-544, -288, -256};
+    world.solids[0].maxs = {544, 288, 256};
+    world.count = 1;
+    sb::build_nav(world, {}, sh::MoveSettings{}, {}, g);
+    std::vector<uint8_t> harm;
+    harm.reserve(g.nodes.size());
+    for (const sb::NavNode& n : g.nodes) harm.push_back(n.origin.z < -64 ? 1 : 0);
+    sb::nav_mark_harm(g, harm);
+  }
+};
+
+}  // namespace
+
+TEST(a_run_off_a_dry_ledge_is_stopped_when_his_way_keeps_its_height) {
+  // A ledge 200 over a dry floor, him running at its lip with nothing pressed toward it.
+  Bench b;
+  b.start({box({-1024, -1024, -264}, {0, 1024, 0}), box({-1024, -1024, -264}, {1024, 1024, -200})});
+  sb::NavGraph g = steps(0);
+  const sh::Vec3f lip{-10, 0, 24}, run{320, 0, 0};
+  sh::MoveCmd none;
+  sh::MoveCmd c = none;
+  sb::BrinkGuard guard = sb::brink_guard(b.sv, g, -1, lip, run, c);
+  CHECK_MSG(!guard.changed, "a dry drop was kept off with no ledge to keep");
+  c = none;
+  guard = sb::brink_guard(b.sv, g, -1, lip, run, c, false, {}, {.late_s = 0.07f, .drop = 48});
+  CHECK_MSG(guard.changed && c.forward < 0, "the run off the ledge was not braked");
+  // The same run well back from the lip: his keys are his.
+  c = none;
+  guard =
+      sb::brink_guard(b.sv, g, -1, {-400, 0, 24}, run, c, false, {}, {.late_s = 0.07f, .drop = 48});
+  CHECK(!guard.changed);
+}
+
+TEST(a_ledge_is_kept_only_as_far_down_as_the_way_goes) {
+  const auto kept = [](const sb::NavGraph& g, sb::PilotMode mode, bool airborne) {
+    sb::Pilot p;
+    p.g = &g;
+    p.route = {0, 1, 2};
+    p.k = 0;
+    p.mode = mode;
+    p.airborne = airborne;
+    return sb::pilot_parts::kept_ledge(p, {0, 0, 24});
+  };
+  const sb::NavGraph level = steps(0), down = steps(200);
+  const float flat = kept(level, sb::PilotMode::walk, false);
+  CHECK(flat > 18);  // a step down is no ledge
+  CHECK_MSG(kept(down, sb::PilotMode::walk, false) == flat + 200,
+            "the drop his way takes would be braked before");
+  CHECK(kept(level, sb::PilotMode::walk, true) == 0);
+  CHECK(kept(level, sb::PilotMode::jump, false) == 0);
+}
+
+TEST(the_aim_along_a_beam_over_lava_is_moved_off_its_rim) {
+  // Eight units of floor each side of the middle for the feet: the aim goes to the middle.
+  const Beam beam(8);
+  sb::Pilot p;
+  p.g = &beam.g;
+  const sh::Vec3f edge = sb::pilot_parts::mid_floor(p, beam.world, {100, 16, 24}, {200, 16, 24});
+  CHECK_MSG(edge.y > -9 && edge.y < 9, "aimed at y " + std::to_string(edge.y));
+  CHECK(edge.x == 200 && edge.z == 24);
+  // On the wide floor, far from the lava, the aim is let be.
+  const sh::Vec3f wide = sb::pilot_parts::mid_floor(p, beam.world, {-400, 20, 24}, {-300, 20, 24});
+  CHECK(wide.x == -300 && wide.y == 20);
+}
+
+TEST(a_platform_that_rises_through_the_floor_lifts_who_stands_over_it) {
+  // It runs from under the floor (its top at -40) up to 160; one node on the floor over it, one
+  // beside its way, one on its top at the upper stop.
+  sb::NavGraph g;
+  g.lo = {-256, -256, -256};
+  g.hi = {256, 256, 256};
+  g.cols = g.rows = 1;
+  g.col_first = {0};
+  g.col_n = {3};
+  const sh::Vec3f at[3] = {{0, 0, 24}, {120, 0, 24}, {0, 0, 184}};
+  for (int i = 0; i < 3; i++) {
+    sb::NavNode n;
+    n.origin = at[i];
+    if (i == 2) {
+      n.mover = 7;
+      n.stop = 1;
+    }
+    g.nodes.push_back(n);
+  }
+  sb::NavMover m;
+  const sb::BrushModel top;
+  m.ent = 7;
+  m.model = &top;  // it carries who stands on it
+  m.absmin = {-48, -48, -56};
+  m.absmax = {48, 48, -40};
+  m.rest = {0, 0, 0};
+  m.stops = {{0, 0, 0}, {0, 0, 200}};
+  m.stop_wait_s = {1, 1};
+  m.speed = 100;
+  g.movers = {m};
+  CHECK(sb::nav_add_lifted(g) == 1);
+  CHECK(g.nodes[0].links == 1 && g.nodes[1].links == 0);
+  const sb::NavLink& l = g.links[static_cast<size_t>(g.nodes[0].first_link)];
+  CHECK(l.to == 2 && l.kind == sb::NavKind::ride && l.mover == 7 && l.stop == 1);
+}

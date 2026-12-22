@@ -4,7 +4,9 @@ Shooter's Edge has no game of its own: it is the menu and the moon backdrop, and
 games the player owns (Quake, QuakeWorld, Quake II) and remixes them. All here but `players/` (figures
 a player may pick for a classic game) exists only for the BUILT-IN ARENA, the free match the headless tests and labs run because the classic packs are never
 committed; no player starts it, and a classic game always plays and shows its own content. Read
-`.agents/skills/free-assets/SKILL.md` before changing anything here.
+`.agents/skills/free-assets/SKILL.md` before changing anything here, and
+`.agents/skills/original-assets/SKILL.md` before making anything new: a figure for a classic game, or
+content for Shooter's Edge's base game when that starts.
 
 | File | What |
 | --- | --- |

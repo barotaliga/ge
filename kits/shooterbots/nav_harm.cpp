@@ -5,12 +5,14 @@
 //
 // ge:summary The nav graph's brinks: links over or beside lava and slime, marked from the harm
 // ge:keywords nav brink brink-side harm lava slime nav_mark_harm nav_mark_side_harm nav_harm_near
-// ge:keywords nav_falls_in_harm nav_mark_beams beam narrow-walkway e1m6
+// ge:keywords nav_close_harm stranded-top nav_falls_in_harm nav_mark_beams beam narrow-walkway e1m6
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_brink_test.cpp
+#include <algorithm>
 #include <cmath>
 #include <span>
 #include <utility>
+#include <vector>
 
 #include "core/math.hpp"
 #include "shooterbots/nav.hpp"
@@ -48,6 +50,39 @@ bool nav_harm_near(const NavGraph& g, Vec3f p, float reach) {
     }
   }
   return false;
+}
+
+int64_t nav_close_harm(NavGraph& g, std::span<const uint8_t> harm) {
+  if (harm.size() != g.nodes.size()) return 0;
+  // Each ridden mover with a top node, and whether anyone rides it or leaves it on a clean floor.
+  std::vector<int32_t> movers;
+  std::vector<uint8_t> clean;
+  const auto at = [&](int32_t mover) {
+    const auto it = std::find(movers.begin(), movers.end(), mover);
+    if (it != movers.end()) return static_cast<size_t>(it - movers.begin());
+    movers.push_back(mover);
+    clean.push_back(0);
+    return movers.size() - 1;
+  };
+  for (size_t a = 0; a < g.nodes.size(); a++) {
+    const NavNode& n = g.nodes[a];
+    for (int32_t k = 0; k < n.links; k++) {
+      const auto to = static_cast<size_t>(
+          g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)].to);
+      const int32_t up = g.nodes[to].ride;
+      if (up == n.ride) continue;  // across one top, or off every one
+      if (up >= 0 && !harm[a]) clean[at(up)] = 1;
+      if (n.ride >= 0 && !harm[to]) clean[at(n.ride)] = 1;
+    }
+  }
+  std::vector<NavExtraLink> cut, kept;
+  const int64_t closed = nav_close_entries(g, harm, &cut);
+  for (const NavExtraLink& l : cut) {
+    const int32_t top = g.nodes[static_cast<size_t>(l.from)].ride;
+    if (top >= 0 && !clean[at(top)]) kept.push_back(l);
+  }
+  if (!kept.empty()) nav_add_links(g, kept);
+  return closed - static_cast<int64_t>(kept.size());
 }
 
 bool nav_hurt_at(const NavGraph& g, Vec3f p) {

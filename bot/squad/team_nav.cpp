@@ -59,7 +59,7 @@ void team_fighter_setup(TeamNav& tn, bt::Fighter& f, const sb::BotView& seen, in
       f.bridges.push_back(
           {br.ent, br.spawn,
            f.features[ge::shooterbots::Feature::bridgeseen] && !br.floor ? br.own : br.nodes,
-           !br.floor, br.floor, br.wait, -1, -2, true, br.out_at});
+           !br.floor, br.floor, br.wait, -1, -2, true, br.out_at, br.under});
     }
   bt::floor_traps_init(f, graph, seen);  // after the buttons and the bridges
   f.name = name;

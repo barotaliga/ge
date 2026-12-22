@@ -42,7 +42,10 @@
 #include "gen3/figure.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
+#include "shooters_edge/rtcw/client/rtcw_hits.hpp"
+#include "shooters_edge/rtcw/client/rtcw_lamps.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
+#include "shooters_edge/rtcw/client/rtcw_wisps.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
@@ -57,7 +60,8 @@ struct RtcwSceneHeld {
   bool spun_barrel = false;
   bool flashes = false;  // a flame at its muzzle as it fires
   bool steady = false;   // lit for as long as it is fired, not shot by shot
-  float light[3] = {};   // its shot's light, red green blue; none at 0
+  RtcwBarrel barrel = RtcwBarrel::kCold;
+  float light[3] = {};  // its shot's light, red green blue; none at 0
 };
 
 struct RtcwSceneBook {
@@ -68,6 +72,8 @@ struct RtcwSceneBook {
   std::vector<int32_t> look_of;               // by client: its row of `figures`, 0 none
   std::vector<std::array<int32_t, 3>> items;  // by item: its models' numbers, 0 none
   std::vector<int32_t> thrown;                // by weapon: what flies from it, 0 nothing
+  std::vector<RtcwLampLevels> lamps;          // those that flicker
+  int32_t bat = 0;                            // the model a bat is drawn as
 };
 
 // The book of a level: `texts` are the configstrings as the release numbers them, `brush_models`
@@ -84,25 +90,39 @@ struct RtcwSceneFigure {
   float heading = 0;  // the legs' turn off the view, degrees
   int32_t legs_anim = 0, torso_anim = 0;
   int32_t weapon = 0, damage = 0, flags = 0;
-  // The events told of it so far, a byte's worth, and which of the last four were its shots (bit
-  // n: the ring's place n).
+  int32_t character = 0;  // a cast's (rtcw_cast_table.hpp), 0 a player's
+  // The events told of it so far, a byte's worth, and which of the last four were its shots or its
+  // gun overheating (bit n: the ring's place n).
   int32_t events = 0;
-  uint8_t shots = 0;
+  uint8_t shots = 0, overheats = 0;
+  bool large = false;
   bool dead = false, own = false;  // `own`: the viewer's body, drawn only in mirrors
 };
+
+// A fighter plane's own: its propeller turns, and its two guns flame.
+enum class RtcwPlane : uint8_t { kNone, kFlies, kFires };
 
 struct RtcwSceneModel {
   int32_t entity = 0, model = 0;
   float origin[3] = {};
   ge::gen3::FigureAxes axes{};  // forward, left, up; longer than 1 where it is drawn larger
   int32_t frame = 0, before = 0;
-  float back = 0;      // how much of `before` shows
-  bool shone = false;  // keeps a little light of its own
+  float back = 0;         // how much of `before` shows
+  bool shone = false;     // keeps a little light of its own
+  bool treasure = false;  // glows when it is looked at
+  bool steams = false;    // a hot meal, or a wreck that smokes
+  RtcwPlane plane = RtcwPlane::kNone;
 };
 
 struct RtcwSceneBrush {
   int32_t entity = 0, brush = 0;
   float origin[3] = {}, angles[3] = {};
+};
+
+// A light an entity throws.
+struct RtcwSceneLamp {
+  float origin[3] = {}, colour[3] = {};
+  float reach = 0;
 };
 
 struct RtcwScene : GameScene {
@@ -112,7 +132,9 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneBrush> brushes;
   std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
   std::vector<RtcwSceneGlow> glows;
+  std::vector<RtcwSceneLamp> lamps;
   std::vector<RtcwSceneFlight> flights;  // what leaves a trail or carries a light
+  std::vector<RtcwSceneHit> hits;        // what struck, told for as long as its entity is sent
 };
 
 struct RtcwSceneIn {

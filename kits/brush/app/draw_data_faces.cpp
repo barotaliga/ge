@@ -110,9 +110,9 @@ void lay_frames(Loading& L) {
     const Placed& p = placed[n_tex + r];
     L.reflection_frame.push_back(uint32_t(s.frames.size()));
     s.frames.push_back({float(p.x), float(p.y), float(p.w), float(p.h)});
-    if (!reflections[r]->reflection_runs) continue;
     const RunningPicture& run = reflections[r]->reflection_run;
     s.frames.push_back({run.repeats[0], run.repeats[1], run.slide[0], run.slide[1]});
+    if (!reflections[r]->reflection_runs) continue;
     s.frames.push_back({run.sway[0], run.sway[1], run.sway_hz, run.sway_from});
   }
 

@@ -103,7 +103,8 @@ bool is_wall(const WayThrough& w, int32_t e);
 bool is_lift(const WayThrough& w, const Fighter& f, int32_t e);
 
 // Whether link `li` is open to him past the doors in `barred` (after shut_crossings).
-bool link_open(const NavGraph& g, size_t li, const std::vector<int32_t>& barred,
+std::vector<uint8_t> shut_doors(const std::vector<int32_t>& barred, const WayThrough* w);
+bool link_open(const NavGraph& g, size_t li, const std::vector<uint8_t>& shut,
                const std::vector<int32_t>& node_door, const NavJumper& jumper, const WayThrough* w);
 
 void reach_past(const NavGraph& g, int32_t from, const std::vector<int32_t>& barred,

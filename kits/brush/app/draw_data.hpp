@@ -140,7 +140,8 @@ inline bool in_draw(const DrawVertex& v, bool moves, Kind k) {
 // - kKindReflectRuns: that picture is laid along the face and moves (MapPicture::reflection_runs):
 // two more rows of `frames` after its rectangle say how (its repeats and its slide; its sway, the
 // sway's rate and where it starts);
-// - above kKindReflectShift: its reflection's picture's place in `frames`, plus 1 (0: none).
+// - above kKindReflectShift: its reflection's picture's place in `frames`, plus 1 (0: none). One
+// laid by the view has the first of those rows too, for its slide.
 inline constexpr uint32_t kKindFinish = 1u << 8;
 inline constexpr uint32_t kKindShines = 1u << 9;
 inline constexpr uint32_t kKindReflectLit = 1u << 10;

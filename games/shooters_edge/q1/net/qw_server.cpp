@@ -380,10 +380,15 @@ void qw_set_serverinfo(QwServer& s, const std::string& key, const std::string& v
 }
 
 void qw_take_settings(QwServer& s, const ServerConfig& next) {
+  const bool cheats_moved = next.cheats != s.cfg.cheats;
   s.cfg = next;
   offer_extensions(s.cfg);
   if (s.game == nullptr) return;
   bind_antilag(s);
+  if (cheats_moved) {
+    s.game->cvars.set("sv_cheats", s.cfg.cheats ? "1" : "0", ge::console::Source::local, true);
+    qw_set_serverinfo(s, "*cheats", s.cfg.cheats ? "ON" : "");
+  }
   qw_set_serverinfo(s, "hostname", s.cfg.hostname);
   qw_set_serverinfo(s, "maxfps", std::to_string(s.cfg.maxfps));
   qw_set_serverinfo(s, "ruleset", s.cfg.ruleset);

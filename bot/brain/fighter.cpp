@@ -693,10 +693,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
                              : -1;
     // Out of a pit by rocket (shooterbots/escape.hpp): the launcher and a rocket; in water the
     // health for the blast too (lava and slime kill whoever stays, so any health tries it there).
-    int liquid = sh::kContentsEmpty;
-    if (self.waterlevel >= 1 && f.bot.pilot.world != nullptr)
-      sh::water_level(*f.bot.pilot.world, self.origin, &liquid);
-    const bool burns = liquid == sh::kContentsLava || liquid == sh::kContentsSlime;
+    const bool burns = in_harm(f, self.origin, self.waterlevel);
     jumper.escapes = (st.items & arsenal.launcher) != 0 && rockets >= 1 &&
                      (burns || st.health >= kRocketJumpHealth) && f.features[sb::Feature::escape];
     // The doors its own errands keep off the routes kept off the reach too (door_errand).
@@ -742,12 +739,12 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     // Where it stands reaches only a small share of the map (a pool or a pit the links prove no
     // swim or climb out of): it heads for the nearest node outside what it can reach, swimming up
     // as well as across.
-    // A pocket it came into for an item still there (the launcher's room a dive leads into) is no
-    // pit (left once the item is taken), nor is a rocket arena's room while a round is on in it.
-    const bool wanted_here = f.goal_item >= 0 &&
-                             f.items[static_cast<size_t>(f.goal_item)].present &&
-                             f.items[static_cast<size_t>(f.goal_item)].node >= 0 &&
-                             f.reach.reached(f.items[static_cast<size_t>(f.goal_item)].node);
+    // A pocket it came into for an item still there (the launcher's room a dive leads into) or a
+    // step of a campaign's way (e4m1's trap: its monster fought from a wall) is no pit, nor is a
+    // rocket arena's room while a round is on in it.
+    const ItemSpot* wants = f.goal_item >= 0 ? &f.items[static_cast<size_t>(f.goal_item)] : nullptr;
+    const int32_t here = wants && wants->present ? wants->node : f.objective;
+    const bool wanted_here = here >= 0 && f.reach.reached(here);
     // With the map's traps known, a small reach is a pool only on a trap node: a map with much
     // of it behind doors not yet open (base1, 2525 of 10469 nodes reached) is no pool, and the
     // swim field's way out there pulled him away from a route up a slope out of a shallow river.
@@ -758,9 +755,10 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
                       static_cast<size_t>(f.reach_n) * 4 < g.nodes.size() && trapped;
     const bool swim = self.waterlevel >= 2;
     sh::Vec3f way;
-    f.swimming = !was_diving && f.swim && (self.waterlevel >= 1 || pool) &&
-                 (pool || sb::nav_nearest(g, self.origin) < 0) &&
-                 sb::swim_next(*f.swim, g, self.origin, way);
+    f.swimming =
+        !was_diving && f.swim && (self.waterlevel >= 1 || pool) &&
+        (pool || in_harm(f, self.origin, self.waterlevel) || sb::nav_nearest(g, self.origin) < 0) &&
+        sb::swim_next(*f.swim, g, self.origin, way);
     if (f.swimming) {
       f.lost++;
     } else {
@@ -1324,7 +1322,7 @@ bool climb_out(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, 
   sh::MoveState ms;
   ms.origin = self.origin;
   ms.waterlevel = self.waterlevel;
-  const sh::MoveCmd out = sb::swim_out(ms, to.origin, msec);
+  const sh::MoveCmd out = sb::swim_out(ms, to.origin, msec, &f.bot.pilot.pilot.g->move);
   cmd.angles.x = out.angles.x;
   cmd.angles.y = out.angles.y;
   cmd.forward = out.forward;
@@ -1704,10 +1702,12 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
       sh::MoveState ms;
       ms.origin = me_at;
       ms.waterlevel = s.world.entities[static_cast<size_t>(me)].waterlevel;
-      const sh::MoveCmd out =
-          sb::swim_out(ms, f.bot.pilot.pilot.g->nodes[static_cast<size_t>(exit_node)].origin, msec);
-      cmd.angles.x = out.angles.x;
-      cmd.angles.y = out.angles.y;
+      const sb::NavGraph& g = *f.bot.pilot.pilot.g;
+      const sh::MoveCmd out =  // by the game's own move, as the exit was proven
+          sb::swim_out(ms, g.nodes[static_cast<size_t>(exit_node)].origin, msec, &g.move);
+      cmd.angles = {out.angles.x, out.angles.y, cmd.angles.z};
+      cmd.forward = sh::quantize_axis(out.forward);
+      cmd.side = 0;
       f.bot.set_by = "swimexit";
       cmd.buttons = static_cast<uint8_t>((cmd.buttons & ~sh::kButtonJump) | out.buttons);
     } else if (fights && f.features[sb::Feature::swimaim]) {
@@ -1953,9 +1953,9 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
     const bool free_feet = brink_feet_free(f, cmd);
     // A flight the pilot proved lands safe (a gap trick's, or a hop by one) is not braked.
     if (free_feet && d.waterlevel == 0 && !f.bot.pilot.pilot.brink_free) {
-      const sb::BrinkGuard bg =
-          sb::brink_guard(s.sv, *f.bot.pilot.pilot.g, me, d.origin, d.velocity, cmd,
-                          f.features[sb::Feature::brinkfall], f.bot.pilot.now);
+      const sb::BrinkGuard bg = sb::brink_guard(s.sv, *f.bot.pilot.pilot.g, me, d.origin,
+                                                d.velocity, cmd, f.features[sb::Feature::brinkfall],
+                                                f.bot.pilot.now, brink_hand(f, d.flags, d.origin));
       if (bg.ran)
         f.brink_note = bg.ways + (bg.fall_in ? 20 : bg.run_in ? 10 : 0) + (bg.changed ? 100 : 0);
       if (bg.changed) {

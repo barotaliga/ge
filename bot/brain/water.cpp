@@ -124,4 +124,11 @@ bool water_way(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, 
          (f.swimming && f.swim && sb::swim_next(*f.swim, *f.bot.pilot.pilot.g, body.origin, way));
 }
 
+bool in_harm(const Fighter& f, sh::Vec3f origin, int waterlevel) {
+  if (waterlevel < 1 || f.bot.pilot.world == nullptr) return false;
+  int liquid = sh::kContentsEmpty;
+  sh::water_level(*f.bot.pilot.world, origin, &liquid);
+  return liquid == sh::kContentsLava || liquid == sh::kContentsSlime;
+}
+
 }  // namespace ge::shooterbots

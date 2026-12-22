@@ -18,6 +18,7 @@
 #include <memory>
 
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/way_body.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/q1/bots/q1_arsenal.hpp"
 #include "shooters_edge/q1/bots/q1_maps.hpp"
@@ -178,6 +179,7 @@ struct OnMap {
   std::vector<WayThrough> ways;  // the leader's way through and each partner's (party.hpp)
   sb::Party party;
   std::vector<sb::PartyMember> members;
+  std::vector<WayBody> bodies;   // and the monster stood in his way
   std::vector<Wedge> wedges;     // everyone's shove at a corner
   std::vector<Crush> crushes;    // god's crush rule, the leader's and his partners'
   std::vector<uint8_t> monster;  // entities that were monsters alive at the start
@@ -213,6 +215,7 @@ bool enter(OnMap& m, const sv::Campaign& c, const EpisodeOptions& opt, EpisodeMa
   m.players.clear();
   m.players.resize(static_cast<size_t>(n));
   m.wedges.assign(static_cast<size_t>(n), {});
+  m.bodies.assign(static_cast<size_t>(n), {});
   m.crushes.assign(static_cast<size_t>(n), {});
   m.ways.clear();
   m.ways.resize(static_cast<size_t>(partners) + 1);
@@ -341,6 +344,19 @@ void census_look(Census& cs, EpisodeMap& em, const sv::RulesRunner& run, bool fi
   }
   for (size_t i = 0; i < alive.size(); i++)
     em.census[i].most = std::max(em.census[i].most, alive[i]);
+}
+
+// The next three stops of a pilot's route, for the frames file.
+std::string route_note(const sb::Pilot& p) {
+  std::string out;
+  char at[48];
+  for (size_t k = p.k; p.g != nullptr && k < p.route.size() && k < p.k + 3; k++) {
+    const sh::Vec3f& o = p.g->nodes[static_cast<size_t>(p.route[k])].origin;
+    std::snprintf(at, sizeof at, "%s(%.0f %.0f %.0f)", k == p.k ? "" : " ",
+                  static_cast<double>(o.x), static_cast<double>(o.y), static_cast<double>(o.z));
+    out += at;
+  }
+  return out.empty() ? "-" : out;
 }
 
 }  // namespace
@@ -538,7 +554,9 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
             em.helper_strand_kills++;
           }
         }
-        if (!m.players[static_cast<size_t>(k)].bot.pilot.pilot.climbing)  // held to his ladder
+        if (!way_body(m.bodies[static_cast<size_t>(k)], m.players[static_cast<size_t>(k)], now,
+                      k + 1, t, rc.cmds[2]) &&
+            !m.players[static_cast<size_t>(k)].bot.pilot.pilot.climbing)  // held to his ladder
           unwedge(m.wedges[static_cast<size_t>(k)], now, k + 1, t, rc.cmds[2]);
         if (ending) rc.cmds[2].buttons = (frame & 1) ? sh::kButtonAttack : 0;
         sh::Packet& p = packets[static_cast<size_t>(k)];
@@ -590,7 +608,7 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
             frames_out,
             "%s %d %016llx %a %a %a %a %a %a %d v %a %a %a fl %d cmd %d %a %a %d %d %d %d fight %s "
             "finger %s weapon %d target %d at %.0f pilot %s %zu/%zu reach %d %d swim %d goal %d | "
-            "%s\n",
+            "%s | next %s press %s by %s\n",
             c.map.name.c_str(), frame, static_cast<unsigned long long>(h),
             static_cast<double>(f.origin.x), static_cast<double>(f.origin.y),
             static_cast<double>(f.origin.z), static_cast<double>(f.view_angles.x),
@@ -606,7 +624,9 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
             static_cast<double>(m.players[0].bot.aim_dist), sb::pilot_mode_name(lp.mode), lp.k,
             lp.route.size(), m.players[0].reach_from, m.players[0].reach_n,
             m.players[0].swimming ? 1 : 0, m.players[0].goal_node,
-            lp.because != nullptr ? lp.because : "");
+            lp.because != nullptr ? lp.because : "", route_note(lp).c_str(),
+            m.players[0].press_note != nullptr ? m.players[0].press_note : "-",
+            m.players[0].keys_by);
       }
       if (opt.census && frame % 6 == 0) census_look(census, em, c.server, false);
       const sv::WorldEntity& L = after.world.entities[1];

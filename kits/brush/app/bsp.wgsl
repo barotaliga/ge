@@ -2741,7 +2741,9 @@ fn finish_lit(in: Frag, f: ModernFace, e: vec3f) -> vec3f {
       seen = running_picture(in, f.k, rect, frame);
     } else {
       let r = f.nm * (2.0 * dot(f.nm, to_eye)) - to_eye;
-      seen = sampled(vec2f(0.5 + r.z * 0.5, 0.5 - r.y * 0.5) * rect.zw, rect, 0u).rgb;
+      let slid = fract(frames[frame].zw * max(bsp.info2.x, 0.0));
+      let at = fract(vec2f(0.5 + r.z * 0.5, 0.5 - r.y * 0.5) + slid);
+      seen = sampled(at * rect.zw, rect, 0u).rgb;
     }
     let laid = srgb_to_linear(linear_to_srgb(seen) * f.finish);
     // unlit, it shows as a face the map left at full light does

@@ -75,6 +75,11 @@ bool air_near(const Contents& contents, sh::Vec3f head, sh::Vec3f& at) {
   return best < 1e30f;
 }
 
+// Whether a player at `origin`, wet to `waterlevel`, stands or swims in lava or slime. Every step
+// there costs health, so the shortest way out (the swim field's, proven by the move) goes before
+// any route or goal: with none planned he trod slime at a ledge's foot until he died.
+bool in_harm(const Fighter& f, sh::Vec3f origin, int waterlevel);
+
 // One command's look at the water for player entity `me` at time `t`, `msec` long: the air clock,
 // the dive kept or given up (on `why` when non-null). True with `way` the point to swim at when it
 // dives or swims out this command. Call every command, alive or dead.

@@ -5,7 +5,7 @@
 //
 // ge:summary The pilot on the movers: a plat boarded at rest and silent, on its top or under it
 // ge:keywords pilot plat mover ride board silent at-rest under raised plan_from mover_in_way
-// ge:keywords on_mover_top see_movers stepping-clear legs slab rider client-lag
+// ge:keywords leaf_aside on_mover_top see_movers stepping-clear legs slab rider client-lag
 // ge:keywords boards_platform board_free
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_pilot_test.cpp
@@ -20,6 +20,8 @@
 #include "shooterbots/kit.hpp"
 
 namespace ge::shooterbots::pilot_parts {
+
+struct Want;  // pilot_step_parts.hpp
 
 inline constexpr float kStandUp = 8;      // a node is arrived at within this up or down, units
 inline constexpr float kStepHeight = 18;  // the move's step
@@ -43,6 +45,23 @@ inline bool boxes_meet(Vec3f alo, Vec3f ahi, Vec3f blo, Vec3f bhi) {
 // sunk level with the ledge he jumps down from is under him (e1m4's trap room: its
 // door, lowered into the slime pit it is jumped across, held the bot at the ledge for good).
 bool leaf_in_way(Vec3f a, Vec3f b, bool leap, Vec3f lo, Vec3f hi);
+
+// How far aside (x or y) to walk link `l` from `a` to `b` past the edge of its open door's leaf,
+// which stands a little into the way; none when nothing stands in it, or too much, or a wall stands
+// where he would go. A sliding door that keeps a lip leaves a doorway narrower than its frame, and
+// both lines of nodes through it may brush one side or the other (e3m3's door by its first
+// teleporter: 7 units of leaf in the one, the wall in the other, 3 s to be through).
+Vec3f leaf_aside(const PilotSense& s, const NavGraph& g, const NavLink& l, int32_t a, int32_t b);
+
+// Whether moving platform `m` (one that travels between stops) is not under the player now: he is
+// off its top, clear of its box by more than the client's lag and a hop.
+bool off_platform(const Pilot& p, const PilotSense& s, int32_t m);
+
+// Whether the ride `l` (from node `a`, to `b`) is one he waits for over the platform's way
+// (`nav_add_lifted`: it comes up through the floor or the water he is in) and it has not picked
+// him up yet; then `w` holds him over the middle of its top, his head out of the water if he swims.
+bool lifted_soon(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b,
+                 Want& w);
 
 // Each ridden mover's height noted, and when it moved (`Pilot::movers_seen`): once a command.
 void see_movers(Pilot& p, const PilotSense& s);
@@ -75,5 +94,9 @@ constexpr float kCrushNear = 48;  // a mover on its way is stepped clear of this
 bool under_raised(const Pilot& p, const PilotSense& s, int32_t m);
 // The node a plan starts from: the nearest, or the nearest off a ridden mover he is under.
 int32_t plan_from(const Pilot& p, const PilotSense& s);
+// On a ladder (from its foot node at `A`, faced at yaw `face`), under its top: kept in front of
+// the node across its face, and come to at a run along the face, stopped before a foot is put on
+// it.
+void ladder_line(const PilotSense& s, Vec3f A, float face, Want& w);
 
 }  // namespace ge::shooterbots::pilot_parts

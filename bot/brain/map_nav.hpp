@@ -93,7 +93,17 @@ struct NavBridge {
   // bridge, `slides_out`: a slab drawn in its slot that a button runs out over a gap) its rest
   // plus its travel.
   ge::shooter::Vec3f out_at;
+  int solid = -1;  // its solid in the nav's world, for one that starts open (it stands out there)
+  // THE WALKS OVER IT WHILE IT IS DOWN (`nav_bridge_under`): links between the floors either side
+  // of a pillar sunk flush in a floor, shut once it leaves its rest (e2m6's stair, raised out of a
+  // pool for ten seconds: with it up alone in the map, the pool was two and one had no way out).
+  std::vector<NavExtraLink> under;
 };
+
+// (nav_sunk_stair.cpp) Gives each bridge of `bridges` that sinks into a floor its `under`, proven
+// by the move with every pillar where it started, and adds them to `g`. How many links it added.
+int64_t nav_bridge_under(const MoveWorld& world, const ge::shooter::MoveSettings& move,
+                         const NavSettings& set, std::vector<NavBridge>& bridges, NavGraph& g);
 
 // (`trapfloor`, nav_trap_floor.cpp) Each crushing train of `movers` that comes to rest for good
 // (a `dmg` and an `end_stop`: r2m2's boulder fills its pit to the rim) made a floor where it rests:
@@ -275,6 +285,24 @@ bool hurt_gate(std::span<const EntityBlock> blocks, const EntityBlock& b);
 // floor has a wall or a lintel over it at rest, so it is no step.
 bool sunk_step(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs,
                const MoveWorld& world, float& way);
+// Whether door `b`, drawn from `mins` to `maxs`, is a RAISED STEP: named, not started open, wide
+// enough to stand on, its top under a liquid at rest, raised straight up (angle -1) by its height
+// less its lip (in `move`) to where a player stands on it clear of the liquid. e3m3's stair out of
+// the lava up to the ledge is four of these, raised for a few seconds by a plate in the floor. A
+// bridge to the nav (`NavBridge`), its nodes where it stands raised, shut while it is down.
+bool raised_step(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs,
+                 const MoveWorld& world, ge::shooter::Vec3f& move);
+// A FLOOR LET DOWN OVER A GAP: a named plate that starts up in the air and comes down (angle -2,
+// by a lip that carries it further than its own thickness) to where a player stands on it with a
+// gap under it (e4m5's over the lava before its exit, let down by the gold key's door). Its travel
+// in `move`; a bridge from then on, as one that slides out.
+bool lowered_span(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs,
+                  const MoveWorld& world, ge::shooter::Vec3f& move);
+// Whether a plate resting shut at `mins`..`maxs` lies over a STAIR that climbs up through it: with
+// it away, floors under it whose standing body crosses it, one after another up to near its top
+// (e3m3's slab in the second hall's gallery, the only way up there once it slides away). A door
+// to the nav then, not a floor: the way is the stair's, shut until it moves. `world` without it.
+bool covers_stair(ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs, const MoveWorld& world);
 // (`sunkstair`) Of `steps` (doors `sunk_step` takes), the ones on a STAIR: at least three of
 // that door's name sinking by different lips (e1m6's eight pillars of t5, e1m3's five of t12).
 // A door that sinks alone is a gate, not a stair (hip2m1's tall bars before the key, which three
