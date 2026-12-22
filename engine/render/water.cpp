@@ -922,9 +922,9 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
     wp.End();
   }
   if (!drawn && water.eye_under < 0) {
-    rec.compute(encoder, "water.copy").End();
-    rec.compute(encoder, "water").End();
-    rec.compute(encoder, "water.below").End();
+    rec.idle(encoder, "water.copy");
+    rec.idle(encoder, "water");
+    rec.idle(encoder, "water.below");
     return;
   }
   {
@@ -1002,7 +1002,7 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   }
   pass.End();
   if (water.eye_under < 0) {
-    rec.compute(encoder, "water.below").End();
+    rec.idle(encoder, "water.below");
     return;
   }
   wgpu::RenderPassColorAttachment below[2]{};

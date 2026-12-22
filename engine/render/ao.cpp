@@ -105,7 +105,7 @@ void create_ao_targets(gpu::Device& device, Ao& ao, uint32_t width, uint32_t hei
                         {frame_uniforms, ao.params, depth, ao.raw_view, ao.chain_view});
   ao.blur_group = make_group(device, "ao.blur", ao.blur_layout, {ao.raw_view, ao.view});
   if (ao.p_apply != 0)
-    ao.apply_group = make_group(device, "ao.apply", ao.apply_layout, {ao.view, depth});
+    ao.apply_group = make_group(device, "ao.apply", ao.apply_layout, {ao.view, depth, ao.point});
 }
 
 void create_ao_traced(gpu::Device& device, gpu::PipelineSet& pipelines, Ao& ao,
@@ -125,8 +125,10 @@ void create_ao_traced(gpu::Device& device, gpu::PipelineSet& pipelines, Ao& ao,
 }
 
 void create_ao_apply(gpu::Device& device, gpu::PipelineSet& pipelines, Ao& ao) {
-  ao.apply_layout = make_layout(device, "ao.apply", {Slot::texture_raw, Slot::depth},
-                                wgpu::ShaderStage::Fragment);
+  ao.apply_layout =
+      make_layout(device, "ao.apply", {Slot::texture_raw, Slot::depth, Slot::sampler_point},
+                  wgpu::ShaderStage::Fragment);
+  ao.point = device.device.CreateSampler();
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::ao_apply, "ao_apply");
   // The colour drawn times the fragment's: dst * src, the alpha kept.
   wgpu::BlendState blend{};

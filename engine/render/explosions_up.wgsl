@@ -8,6 +8,7 @@
 
 @group(1) @binding(0) var half_fire: texture_2d<f32>;
 @group(1) @binding(1) var scene_depth: texture_depth_2d;
+@group(1) @binding(2) var point: sampler;  // never filters, holds the edge
 
 @vertex
 fn vs_full(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
@@ -23,12 +24,9 @@ struct FragmentOut {
 // The nearest of the scene's four depths under half-size texel `h` (reversed-z: the largest):
 // what explosions.wgsl's march stopped at.
 fn block_depth(h: vec2i) -> f32 {
-  let dims = vec2i(textureDimensions(scene_depth)) - 1;
-  let p = h * 2;
-  return max(max(textureLoad(scene_depth, min(p, dims), 0),
-                 textureLoad(scene_depth, min(p + vec2i(1, 0), dims), 0)),
-             max(textureLoad(scene_depth, min(p + vec2i(0, 1), dims), 0),
-                 textureLoad(scene_depth, min(p + vec2i(1, 1), dims), 0)));
+  // By the corner the four share.
+  let z = textureGather(scene_depth, point, vec2f(h * 2 + 1) / vec2f(textureDimensions(scene_depth)));
+  return max(max(z.x, z.y), max(z.z, z.w));
 }
 
 @fragment
