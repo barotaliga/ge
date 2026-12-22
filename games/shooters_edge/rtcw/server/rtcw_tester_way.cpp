@@ -33,7 +33,8 @@ constexpr float kHopCost = 60, kCrouchCost = 3, kFallCost = 40, kClimbCost = 2, 
 constexpr int32_t kSlick = 0x2;
 constexpr float kDeep = 64;  // a fall he had better not take unawares
 constexpr int32_t kDoubtMs = 1000;
-constexpr float kLeap = 136, kLeapCost = 150, kRunUp = 60, kSpring = 48;  // over a gap, and the run before it
+constexpr float kLeap = 136, kLeapCost = 150, kRunUp = 60,
+                kSpring = 48;   // over a gap, and the run before it
 constexpr float kUseNear = 16;  // an unseen use area this near a door is on it
 constexpr float kHeadUp = 36;   // his head over his origin
 constexpr std::array<float, 2> kSides = {-20, 20};
