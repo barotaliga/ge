@@ -150,7 +150,8 @@ void from_above(WorldDraw& w, bool on);
 bool world_stale(const WorldDraw& w);
 // Whether a Quake III map's world was read for the other look than the picture now asks for
 // (`r_quality` taken across 0 in the console, under a recording or a match joined as much as on
-// the window's own server): true asks the window to make it again, as `r_reload` does. Never
+// the window's own server), or any world without the 3D-card look's own textures now asks for that
+// look (look.hpp's `read_for_gl`): true asks the window to make it again, as `r_reload` does. Never
 // with no world, and not while a load is under way (`loading`), so one crossing asks once.
 bool look_stale(const WorldDraw* w, bool loading, bool loading_too = false);
 // Whether the last frame drew a figure in another's look, its own not being among those the
@@ -168,6 +169,9 @@ ThingsMuzzle world_own_muzzle(const WorldDraw* w);
 void draw_world(ge::gpu::Device& device, WorldDraw& w, ge::render::FrameView view,
                 const FxFrame& fx, const shooters_edge::view::HandFrame* held, double dt,
                 const ge::ui::DrawList& overlay, const wgpu::TextureView& target);
+// The GPU's time in the upscaler on its own device (r_scale_smooth 4) since the last call, in ms:
+// no pass of the frame's own holds it. 0 where none runs.
+double take_upscaler_ms(WorldDraw& w);
 
 // `timerefresh` (render_words.hpp): the world drawn `frames` times from `view`'s eye, turning a
 // whole circle, with `fx` and no weapon or overlay; each frame shown through `acquire` and

@@ -172,6 +172,30 @@ uint32_t read_zone(int part) {
   return ids[part];
 }
 
+// A map's rebaked light from the cache: `found` none there; `sourced` under r_light_sources 2,
+// where the cache has the light made from the real sources: its brightness against the plain
+// bake's carried luxel by luxel (fold_source_gain). Megabytes each, so the two are read side by
+// side.
+struct CachedLight {
+  bool found = false, sourced = false;
+  ge::brush::Rebaked baked;
+};
+CachedLight cached_light(const std::filesystem::path& cache, const std::string& map,
+                         bool by_sources) {
+  CachedLight out;
+  ge::brush::Rebaked sourced;
+  std::future<bool> beside;
+  if (by_sources)
+    beside = std::async(std::launch::async,
+                        [&] { return ge::classic::cached_rebake(cache, map, 0, &sourced, true); });
+  out.found = ge::classic::cached_rebake(cache, map, 0, &out.baked);
+  const bool in = beside.valid() && beside.get();
+  out.sourced = out.found && in && sourced.lm.size() == out.baked.lm.size() &&
+                ge::brush::fold_source_gain(&sourced, out.baked);
+  if (out.sourced) out.baked = std::move(sourced);
+  return out;
+}
+
 }  // namespace
 
 void WorldReadDeleter::operator()(WorldRead* r) const { delete r; }
@@ -183,7 +207,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const ge::classic::content::HoldFolderListings listings;
   WorldReadPtr r(new WorldRead);
   r->picture = picture;
-  r->classic_grade = look::palette_grade({});
+  r->classic_grade =
+      std::async(std::launch::deferred, [] { return look::palette_grade({}); });  // the identity
   if (!map.from_file) return r;
   ge::prof::ZoneParts part;
   part.begin(read_zone(0));  // the palettes, the grade, the enhanced cache's place
@@ -222,11 +247,44 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   }
   r->speck_palette = palette_copy;  // the classic specks' colours (classic_particles.hpp)
   if (grey.empty() && game.game->palette_look) r->grade_palette = palette_copy;
-  r->classic_grade = look::palette_grade(r->grade_palette);  // a search of the palette: on here
+  if (!r->grade_palette.empty())
+    r->classic_grade =
+        std::async(std::launch::async, look::palette_grade,
+                   std::vector<uint8_t>(r->grade_palette));  // a copy: `r` may go before it is done
   // The enhanced cache, when this pack's were enhanced (the in-game menu's ENHANCE): keyed by the
   // packs' bytes, looked up once for the textures, the rebake and the skins.
   const bool any = picture.ce.textures || picture.ce.rebake || picture.ce.models;
   const std::filesystem::path cache = any ? content_cache(files) : std::filesystem::path{};
+  // The models first: their enhanced skins unpack beside the map's read (finish_models below).
+  part.begin(read_zone(5));
+  // r_models_upscale: the models' enhanced skins, when this pack's were enhanced.
+  ModelLoad load = models;
+  if (picture.ce.models) load.cache = cache;
+  std::string no_figure;  // r_player_model: a figure of our own for Quake's players
+  load.own_figure = r->own_figure = ge::classic::own_figure(picture.player_model, &no_figure);
+  if (!no_figure.empty())
+    ge::core::output::status("shooters_edge: r_player_model: " + no_figure +
+                             "; the game's own figure is drawn. next: set it to classic or warden");
+  r->models_memo = std::make_unique<ModelMemo>();
+  load.memo = r->models_memo.get();
+  // The classic look under vid_ref gl: the models' skins and the sprites in the palette the
+  // 3D-card renderer uploaded them in, raised to its gamma (the content row's gl_gamma), as the
+  // map's textures are (`box_gamma`). The window reads the world again when vid_ref changes.
+  std::vector<uint8_t> model_palette = palette_copy;
+  if (look::read_for_gl(picture) && content.gl_gamma > 0 && content.gl_gamma != 1)
+    for (uint8_t& c : model_palette)
+      c = static_cast<uint8_t>(std::clamp(
+          std::floor(std::pow((c + 1) / 256.0, content.gl_gamma) * 255.0 + 0.5), 0.0, 255.0));
+  r->models = start_models(files, model_palette, load, game);
+  r->models_cache = load.cache;
+  r->listed = models.names.size();
+  // The map's light rebaked into the cache too (r_rebake: its lightmaps stage; the modern look adds
+  // its bounce under the live lights), on a thread of its own: taken once the map is read.
+  const bool modern = look::look_of(picture) != look::Look::classic;
+  const int sources = modern ? int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0))) : 0;
+  std::future<CachedLight> rebake;
+  if (picture.ce.rebake && !cache.empty())
+    rebake = std::async(std::launch::async, cached_light, cache, map.name, sources >= 2);
   // r_textures_upscale: the enhanced textures.
   ba::TextureSource source;
   if (picture.ce.textures && !cache.empty()) {
@@ -264,11 +322,12 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (!by_materials && make_things != nullptr)
     r->materials =
         read_things_materials(files, map.name, picture.q3fx.flame_pace, material_look, game);
-  // The 3D-card renderers' own mips beside the map's, for `vid_ref gl`.
+  // The 3D-card renderers' own mips beside the map's, for the classic look under `vid_ref gl`
+  // alone: a second set of every texture, asked for again by `world_stale` and `look_stale`.
   {
     const ge::classic::content::Profile* from =
         map.from_game.empty() ? nullptr : ge::classic::content::find_profile(map.from_game);
-    source.box_gamma = (from != nullptr ? *from : content).gl_gamma;
+    if (look::read_for_gl(picture)) source.box_gamma = (from != nullptr ? *from : content).gl_gamma;
     source.warp_grid = (from != nullptr ? *from : content).gl_warp_grid;
     source.warp_centre = (from != nullptr ? *from : content).gl_warp_centre;
     source.warp_reach = (from != nullptr ? *from : content).gl_warp_reach;
@@ -321,35 +380,18 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   }
   part.begin(read_zone(3));  // the sky box, the rebake, the sky's style, a 46 map's materials
   read_sky_box(files, map_palette, r->scene, picture, map.name);
-  // r_rebake: the map's light rebaked into the cache (its lightmaps stage); the modern look
-  // adds its bounce under the live lights (look.cpp).
   // r_light_sources and r_light_accents: the lights sorted by the sources the player sees, the
   // fill lights handed to theirs under 2, and the bright details' own glows (light_sources.hpp).
-  const bool modern = look::look_of(picture) != look::Look::classic;
-  const int sources = modern ? int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0))) : 0;
   const bool accents = modern && picture.light_accents > 0.5;
   if (sources > 0 || accents) ba::sort_scene_lights(r->scene, sources >= 2, accents);
-  if (picture.ce.rebake && !cache.empty()) {
-    GE_ZONE("load.read.rebake");
-    // Under r_light_sources 2 the light made from the real sources, where the cache has it:
-    // its brightness against the plain bake's carried luxel by luxel (fold_source_gain). Megabytes
-    // each, so the two are read side by side.
-    ge::brush::Rebaked baked, sourced;
-    const size_t vertices = r->scene.map.vertices.size();
-    std::future<bool> beside;
-    if (sources >= 2)
-      beside = std::async(std::launch::async, [&] {
-        return ge::classic::cached_rebake(cache, map.name, vertices, &sourced, true);
-      });
-    const bool plain_in = ge::classic::cached_rebake(cache, map.name, vertices, &baked);
-    const bool source_in = beside.valid() && beside.get();
-    if (plain_in) {
-      const bool sourced_in = source_in && ge::brush::fold_source_gain(&sourced, baked);
-      if (sourced_in) baked = std::move(sourced);
-      r->scene.rebake_gain = sourced_in;
-      ba::attach_rebake(r->scene, std::move(baked));
+  if (rebake.valid()) {
+    GE_ZONE("load.read.rebake");  // what is left of its read
+    CachedLight light = rebake.get();
+    if (light.found && light.baked.lm.size() == r->scene.map.vertices.size() * 2) {
+      r->scene.rebake_gain = light.sourced;
+      ba::attach_rebake(r->scene, std::move(light.baked));
       ge::core::output::status("shooters_edge: the rebaked light of " + map.name +
-                               (sourced_in ? " (from its real sources)" : "") + " from " +
+                               (light.sourced ? " (from its real sources)" : "") + " from " +
                                cache.string());
     }
   }
@@ -399,29 +441,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     GE_ZONE("world.rays");
     r->trace = ba::world_trace(r->scene.map);
   }
-  // r_models_upscale: the models' enhanced skins, when this pack's were enhanced.
   part.begin(read_zone(5));
-  ModelLoad load = models;
-  if (picture.ce.models) load.cache = cache;
-  std::string no_figure;  // r_player_model: a figure of our own for Quake's players
-  load.own_figure = r->own_figure = ge::classic::own_figure(picture.player_model, &no_figure);
-  if (!no_figure.empty())
-    ge::core::output::status("shooters_edge: r_player_model: " + no_figure +
-                             "; the game's own figure is drawn. next: set it to classic or warden");
-  r->models_memo = std::make_unique<ModelMemo>();
-  load.memo = r->models_memo.get();
-  // The classic look under vid_ref gl: the models' skins and the sprites in the palette the
-  // 3D-card renderer uploaded them in, raised to its gamma (the content row's gl_gamma), as the
-  // map's textures are (`box_gamma`). The window reads the world again when vid_ref changes.
-  std::vector<uint8_t> model_palette = palette_copy;
-  if (look::look_of(picture) == look::Look::classic && !picture.software() &&
-      content.gl_gamma > 0 && content.gl_gamma != 1)
-    for (uint8_t& c : model_palette)
-      c = static_cast<uint8_t>(std::clamp(
-          std::floor(std::pow((c + 1) / 256.0, content.gl_gamma) * 255.0 + 0.5), 0.0, 255.0));
-  r->models = read_models(files, model_palette, r->scene.map, load, game);
-  r->models_cache = load.cache;
-  r->listed = models.names.size();
+  finish_models(r->models, r->scene.map);
   return r;
 }
 

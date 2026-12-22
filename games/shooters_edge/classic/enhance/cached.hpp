@@ -111,7 +111,9 @@ inline constexpr const char* kSourcedRebake = ".src";
 
 // The rebaked light of map `name` (the file's stem, "e1m1" for maps/e1m1.bsp) made for a map of
 // `vertices` vertices; false (and `out` untouched) when the cache has none, it does not read, or it
-// was made for another map. `sourced`: the light made from the sources the player sees.
+// was made for another map (`vertices` 0: whatever map's, the caller holds its `lm` to two numbers
+// a vertex; a load reads it beside its map). `sourced`: the light made from the sources the player
+// sees.
 bool cached_rebake(const std::filesystem::path& dir, std::string_view name, size_t vertices,
                    brush::Rebaked* out, bool sourced = false);
 
