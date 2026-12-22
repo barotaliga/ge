@@ -115,6 +115,10 @@ One direction of dependency, held by `tools/check-agents.sh` once each layer exi
   disk as PNG under a key of everything its bytes depend on, so a variant is baked once. Pure
   functions of the recipe and the texture reference, deterministic to the bit; no platform, no
   GPU. Links `ge_lab` for the PNG writer.
+- **`engine/blueprint`**: a small painted texture grown large (`ge::blueprint`, M127;
+  `docs/blueprint.md` is the design): its shapes traced, the painter's light read as relief, its
+  materials told apart, its rivets lifted out and put back as domes, and the whole drawn again with
+  every map. A pure function of the texels, deterministic to the bit. Links `ge_core` alone.
 - **`kits/move`**: character movement (`ge::move`, M28; `docs/movement.md` is the design): the
   knobs of a moving body and their names, preset rows (an arena shooter's, a platformer's, a
   walker's), one step over a swept-box trace callback the game answers with its own world, a box
