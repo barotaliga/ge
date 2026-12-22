@@ -213,6 +213,11 @@ void objective_told(DemoState&, Play& p, const Words& w) {
   ++p.pages.told;
 }
 
+void shaken(DemoState&, Play& p, const Words& w) {
+  if (p.release == gc::RtcwRelease::kMulti)
+    rtcw_eye_jolt(p.eye, g3::read_float(word(w, 1)), p.rng, p.time_ms);
+}
+
 void camera_starts(DemoState&, Play& p, const Words& w) {
   p.asked = {.file = gc::rtcw_camera_file(word(w, 1)), .black = g3::read_int(word(w, 2)) != 0};
 }
@@ -250,6 +255,7 @@ constexpr Answer kAnswers[] = {
     {"cp", centre_told},
     {"dp", dynamite_told},
     {"oid", objective_told},
+    {"shake", shaken},
     {"startCam", camera_starts},
     {"stopCam", camera_stops},
     {"rockandroll", level_waits},

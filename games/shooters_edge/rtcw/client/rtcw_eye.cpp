@@ -181,6 +181,20 @@ void shake_view(RtcwEye& eye, float rumble, int32_t now_ms, ge::core::Rng& rng, 
     v->angles[k] += kMost[k] * size * float(libm::sin(turn * kSwings[k] + double(eye.shake_phase)));
 }
 
+// It swings the slower the longer it lasts: four and seven and a half times over its whole length.
+float jolt_ms(float strength) { return 1000.0f * strength * strength; }
+
+void jolt_view(const RtcwJolt& jolt, int32_t now_ms, RtcwEyeView* v) {
+  if (jolt.strength <= 0 || now_ms > jolt.until_ms) return;
+  const float left = float(jolt.until_ms - now_ms) / jolt_ms(jolt.strength);
+  constexpr int kSwings[2] = {8, 15};
+  constexpr float kMost[2] = {18, 16};
+  for (size_t k = 0; k < 2; ++k) {
+    const double turn = kPi * kSwings[k] * double(left) + double(jolt.phase);
+    v->angles[k] += kMost[k] * left * jolt.strength * float(libm::sin(turn));
+  }
+}
+
 // The view -----------------------------------------------------------------------------------
 
 float landing_now(const RtcwEye& eye, int32_t now_ms) {
@@ -298,6 +312,13 @@ void rtcw_eye_shake(RtcwEye& eye, float strength, int32_t for_ms, const float (&
   }
 }
 
+void rtcw_eye_jolt(RtcwEye& eye, float strength, ge::core::Rng& rng, int32_t now_ms) {
+  const float s = std::clamp(strength, 0.0f, 1.0f);
+  eye.jolt = {.strength = s,
+              .until_ms = now_ms + int32_t(jolt_ms(s)),
+              .phase = float(double(even(rng)) * kPi)};
+}
+
 RtcwEyeView rtcw_eye_view(RtcwEye& eye, const gc::StrideFeel& feel, const RtcwEyeNow& now,
                           ge::core::Rng& rng) {
   constexpr int32_t kTrembles = 2;  // `view_locked`: the gun that shakes as it holds
@@ -323,6 +344,7 @@ RtcwEyeView rtcw_eye_view(RtcwEye& eye, const gc::StrideFeel& feel, const RtcwEy
     if (held) hold(ps.view_locked, now.holder_at, &v);
   }
   shake_view(eye, now.rumble, now.now_ms, rng, &v);
+  jolt_view(eye.jolt, now.now_ms, &v);
   v.axes = gen3::figure_axes(v.angles);
   eye.axes = v.axes;
   v.weapon = sway_of(eye, now, v);

@@ -219,6 +219,16 @@ void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
   s.kick = {};
 }
 
+// The objective a match's player stands beside, said for as long as they do.
+void near_told(Play& p, const RtcwDemoView& v) {
+  if (p.release != gc::RtcwRelease::kMulti || !p.map || !p.texts) return;
+  const int32_t n = rtcw_near_ground(p.map->grounds, v.entities, v.player);
+  const auto row = size_t(kRtcwTextGrounds + n);
+  if (n < 0 || row >= p.texts->size()) return;
+  p.hud.objective = "You are near " + (*p.texts)[row];
+  p.hud.objective_since = p.time_ms;
+}
+
 void fades_of_camera(Play& p) {
   auto& fades = p.camera.fades;
   while (!fades.empty() && fades.front().at_ms <= p.time_ms) {
@@ -390,6 +400,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   list_entities(s, p, *view);
 
   look(s, p, *view, std::max(frame_ms, 0));
+  near_told(p, *view);
   view->scene.hand = hand_of(p, *view);
   fades_of_camera(p);
   hud::rtcw_hud_watch(ps, p.time_ms, p.hud);

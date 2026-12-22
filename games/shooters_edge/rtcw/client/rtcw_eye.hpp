@@ -52,6 +52,13 @@ struct RtcwShake {
   float radius = 0;
 };
 
+// A match's great blast, felt wherever the server says it is. A new one takes the last one's place.
+struct RtcwJolt {
+  float strength = 0;  // 0 .. 1
+  int32_t until_ms = 0;
+  float phase = 0;
+};
+
 // Blood on the eye from one blow.
 struct RtcwSplat {
   int32_t from_ms = 0, for_ms = 0;
@@ -68,6 +75,7 @@ struct RtcwEye {
   int32_t landed_ms = -100000, stepped_ms = -100000, crouched_ms = -100000;
   std::array<RtcwShake, 4> shakes;
   float shake_phase = 0;
+  RtcwJolt jolt;
   bool seen = false;  // a state has been seen: the next ones are compared with it
   int32_t damage_event = 0, view_height = 0;
   ge::gen3::FigureAxes axes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};  // the last view's
@@ -88,6 +96,9 @@ void rtcw_eye_rattle(RtcwEye& eye, float pitch, float yaw, ge::core::Rng& rng);
 // A shake felt within `radius` of `at`; with four running, it is dropped.
 void rtcw_eye_shake(RtcwEye& eye, float strength, int32_t for_ms, const float (&at)[3],
                     float radius, int32_t now_ms);
+
+// The server's word that a blast shakes the player, `strength` 0 .. 1: for a second at most.
+void rtcw_eye_jolt(RtcwEye& eye, float strength, ge::core::Rng& rng, int32_t now_ms);
 
 struct RtcwEyeNow {
   const ge::classic::RtcwPlayerState* ps = nullptr;
