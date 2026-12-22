@@ -422,6 +422,34 @@ textures/t/banner
 		blendFunc GL_DST_COLOR GL_ZERO
 	}
 }
+textures/t/flag
+{
+	{
+		map textures/t/pane.tga
+		rgbGen identity
+	}
+	{
+		map textures/t/chrome.tga
+		rgbGen identity
+		tcGen environment
+		tcMod scale 2 4
+		tcMod scroll .1 .8
+		blendFunc GL_ONE GL_ONE
+	}
+	{
+		map textures/t/pane.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+	{
+		map textures/t/sheen.tga
+		tcGen environment
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+}
 textures/t/chrome_last
 {
 	{
@@ -772,6 +800,21 @@ TEST(a_reflection_that_later_stages_multiply_is_carried_with_the_face) {
   const br::MaterialFace last = face_of(b, "textures/t/chrome_last");
   CHECK(last.reflection.empty() && last.light_stages != 0);
   CHECK(br::face_picture("l", last, picture).shine.empty());
+}
+
+// A flag's cloth over a sliding sheen (one stage of two pictures with the cloth's first), both
+// under the shade of its folds.
+TEST(a_reflection_slides_and_a_shade_over_it_dims_the_face) {
+  const br::MaterialBook b = book();
+  const br::MaterialFace flag = face_of(b, "textures/t/flag");
+  CHECK(b.find("textures/t/flag")->combine == br::Combine::add);
+  CHECK(flag.reflection == "textures/t/chrome.tga" && !flag.reflection_runs);
+  CHECK(flag.run.slide[0] == 0.05f && flag.run.slide[1] == 0.2f);
+  const br::MapPicture cloth = br::face_picture("f", flag, picture);
+  CHECK(cloth.reflection_run.slide[1] == 0.2f);
+  const auto pane = int(std::string_view("textures/t/pane.tga").size() * 3);
+  const auto shade = int(std::string_view("textures/t/sheen.tga").size() * 3);
+  CHECK(cloth.rgba.size() == 16 && cloth.rgba[0] == uint8_t((pane * shade + 127) / 255));
 }
 
 TEST(paint_over_a_reflecting_metal_lets_the_reflection_through) {
