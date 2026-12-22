@@ -8,6 +8,7 @@
 #include "brush/app/bsp_draw.hpp"
 
 #include "brush/app/bsp_draw_internal.hpp"
+#include "brush/srgb.hpp"
 
 namespace ge::brush::app {
 
@@ -40,6 +41,34 @@ void encode_runs(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRe
   pass.End();
 }
 }  // namespace
+
+void face_light(const Options& o, const float albedo[3], const float e[3], float out[3]) {
+  constexpr double kLuma[3] = {0.2126, 0.7152, 0.0722};
+  constexpr double kColourLift = 1.8;  // bsp.wgsl's
+  double l[3], brightest = 0, luma = 0;
+  for (int k = 0; k < 3; ++k) {
+    l[k] = std::max(e[k], 0.0f);
+    if (o.painted_light) l[k] *= std::max(o.painted_gain, 0.01);
+    brightest = std::max(brightest, l[k]);
+    luma += l[k] * kLuma[k];
+  }
+  if (!o.painted_light) {
+    for (int k = 0; k < 3; ++k) out[k] = static_cast<float>(l[k] * o.brightness);
+    return;
+  }
+  const double lift =
+      o.software_brightest ? std::min(brightest / std::max(luma, 1e-4), kColourLift) : 1;
+  double own[3], shown[3], most = 1;
+  for (int k = 0; k < 3; ++k) {
+    own[k] = std::max(double(albedo[k]), 1e-4);
+    shown[k] = srgb_encode(own[k]) * l[k] * lift;
+    most = std::max(most, shown[k]);
+  }
+  for (int k = 0; k < 3; ++k) {
+    const double s = o.software_brightest ? shown[k] / most : shown[k];
+    out[k] = static_cast<float>(srgb_decode(s) / own[k] * o.brightness);
+  }
+}
 
 void set_movers(BspDraw& d, std::span<const Mover> movers) {
   for (const Mover& m : movers) {

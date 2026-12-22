@@ -604,6 +604,13 @@ struct GpuBsp {
   float figure_corner[4], figure_per_m[4];
 };
 
+// THE LIGHT ON A FACE AS THE LOOK SHOWS IT, for what is lit beside the faces and must match them (a
+// hit's dust, a trail's smoke, a spent case): `e` the light there in the lightmaps' units (a luxel
+// of 128 a 1), `albedo` the thing's own colour (linear). `out` times `albedo` times the frame's
+// white_luminance() is what bsp.wgsl's `lit_face` writes for a face of that colour in that light:
+// the options' brightness, and under `painted_light` the light multiplied in the display's values.
+void face_light(const Options& o, const float albedo[3], const float e[3], float out[3]);
+
 struct BspDraw;
 // One of the world's pipelines: its label, the shader's entries it is compiled from, the look it
 // draws and whether it is the look's see-through pass. `world_entries` lists them all (the

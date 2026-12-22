@@ -471,6 +471,13 @@ void prepare_world_orbs(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                         const ge::render::FrameView& view);
 // The light at a point (engine metres), for the smoke there (world_draw.cpp).
 ge::render::BlastLight light_at(const WorldDraw& f, const double e[3]);
+// `light` (the lightmaps' units) made what the engine's passes take: in the frame's whites, as the
+// look lights the map's own faces (brush/app/bsp_draw.hpp's `face_light`), so what is drawn beside
+// a wall is as bright as it. `albedo`: the lit thing's own colour, linear.
+void as_faces_lit(const WorldDraw& f, const float albedo[3], float light[3]);
+// The light on gas at a point: `light_at`'s as the faces show it, the open sky's where it is more,
+// and the share of it gas lit from one side sends back.
+void gas_light_at(const WorldDraw& f, const double e[3], float light[3]);
 
 // THE MAP'S DEBUG VIEWS (world_debug_views.cpp). Quake III Arena's cheats on its classic picture's
 // view, the eye's cluster and area noted while r_showcluster asks; r_measureOverdraw's line once

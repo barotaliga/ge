@@ -34,7 +34,9 @@ void light_case(const WorldDraw& f, gr::CasingFlight& flight) {
   const float p[3] = {float(at[0] / ge::brush::kUnitM), float(at[2] / ge::brush::kUnitM),
                       float(at[1] / ge::brush::kUnitM)};
   if (f.has_map) ge::brush::light_below(f.probe, f.scene.map, p, rgb);
+  constexpr float kBrass[3] = {0.5f, 0.4f, 0.2f};
   for (int k = 0; k < 3; ++k) flight.record.light[k] = 2 * rgb[k];
+  as_faces_lit(f, kBrass, flight.record.light);
   const double up[3] = {0, 1, 0};
   float toward[3] = {0, 0, 0};
   lamps_from(f, at, up, toward);

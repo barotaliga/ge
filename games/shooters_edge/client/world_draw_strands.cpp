@@ -20,7 +20,6 @@ namespace gr = ge::render;
 namespace {
 
 constexpr double kRewindS = 1;    // a clock run back this far is another moment
-constexpr float kOpenSky = 0.8f;  // the open sky's light on smoke, whites
 constexpr float kGustReachM = 2.5f, kGustPushM = 1.2f;  // a blast's wind on the smoke round it
 
 gr::StrandPoint point_at(const WorldDraw& f, const double at[3], uint32_t tint, double t) {
@@ -28,8 +27,7 @@ gr::StrandPoint point_at(const WorldDraw& f, const double at[3], uint32_t tint, 
   for (int k = 0; k < 3; ++k) p.at[k] = at[k];
   p.t_s = t;
   p.tint = tint;
-  const gr::BlastLight l = light_at(f, at);
-  for (int k = 0; k < 3; ++k) p.light[k] = l.lit[k] + kOpenSky * float(l.sky);
+  gas_light_at(f, at, p.light);
   return p;
 }
 

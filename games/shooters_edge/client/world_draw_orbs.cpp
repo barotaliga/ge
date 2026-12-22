@@ -53,8 +53,7 @@ void prepare_world_globes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
   if (view.time_s < f.globes_at - kRewindS) gr::clear_globes(f.globes);
   f.globes_at = view.time_s;
   for (gr::GasGlobe g : fx.globes) {
-    const gr::BlastLight l = light_at(f, g.at);
-    for (int k = 0; k < 3; ++k) g.light[k] = l.lit[k] + float(l.sky);
+    gas_light_at(f, g.at, g.light);
     gr::add_globe(f.globes, g);
   }
   gr::prepare_globes(d, f.globes, view);

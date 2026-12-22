@@ -108,6 +108,21 @@ gr::BlastLight detail::world_draw::light_at(const WorldDraw& f, const double e[3
   return l;
 }
 
+void detail::world_draw::as_faces_lit(const WorldDraw& f, const float albedo[3], float light[3]) {
+  const float e[3] = {light[0], light[1], light[2]};
+  ba::face_light(f.bsp.options, albedo, e, light);
+}
+
+void detail::world_draw::gas_light_at(const WorldDraw& f, const double e[3], float light[3]) {
+  constexpr float kOpenSky = 0.8f;   // the open sky's light on smoke, whites
+  constexpr float kGasShare = 0.6f;  // lit from one side and seen from any: its mean over a ball
+  constexpr float kGrey[3] = {0.5f, 0.5f, 0.5f};
+  const gr::BlastLight l = light_at(f, e);
+  for (int k = 0; k < 3; ++k) light[k] = l.lit[k];
+  as_faces_lit(f, kGrey, light);
+  for (int k = 0; k < 3; ++k) light[k] = kGasShare * std::max(light[k], kOpenSky * float(l.sky));
+}
+
 namespace {
 
 // How strongly a 46 map's teleporter field adds its glow to what the room shows through it

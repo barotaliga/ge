@@ -87,6 +87,7 @@ constexpr double kStruckMs = 3;  // a piece's way turned by this much in a frame
 constexpr int kMostStrikes = 4;  // the blood spots one piece leaves where it strikes
 constexpr double kHeldS = 0.3;   // a piece still longer than this has come to rest
 
+constexpr double kNozzleM = 0.35;   // a rocket's nozzle behind its middle
 constexpr double kOwnRocketM = 1.5;  // a rocket first seen this near the eye is the eye's own
 
 // THE MONSTERS' MISSILES (app/monster_fx.hpp): every drawn model the replacement table or its
@@ -435,8 +436,16 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     put(at, to);
     const auto was = s.last.find(m.entity);
     if (s.on.trails)
-      if (const ge::render::StrandLook* strand = missile_strand(m); strand != nullptr)
-        lay_trail(out, m.entity, *strand, to, m.tint);
+      if (const ge::render::StrandLook* strand = missile_strand(m); strand != nullptr) {
+        // A rocket's smoke comes out of its nozzle, not its middle.
+        double tail[3] = {to[0], to[1], to[2]};
+        if (m.rocket && !m.grenade) {
+          double way[3];
+          engine_dir(s.flights_next[m.entity].dir, way);
+          for (int c = 0; c < 3; ++c) tail[c] -= way[c] * kNozzleM;
+        }
+        lay_trail(out, m.entity, *strand, tail, m.tint);
+      }
     const ShotOrb orb = s.on.trails ? missile_orb(m) : ShotOrb{};
     if (orb.look != nullptr) {
       double way[3];

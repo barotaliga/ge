@@ -353,7 +353,7 @@ gr::BeamLook make_bolt() {
   l.light_rgb[0] = 0.62f, l.light_rgb[1] = 0.72f, l.light_rgb[2] = 1.0f;
   l.light_every_m = 3;
   l.light_cd = 2400;  // shared along it: 1200 cd a light down a 6 m beam
-  l.hit_cd = 3000;
+  l.hit_cd = 1500;
   l.root_cd = 2000;
   return l;
 }
