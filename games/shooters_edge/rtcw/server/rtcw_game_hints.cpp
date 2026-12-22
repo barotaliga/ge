@@ -40,7 +40,9 @@ struct Look {
   bool scoped = false;
 };
 
-bool any_of(auto what, std::initializer_list<decltype(what)> list) {
+// The list's type is named T, never decltype(what): MSVC refuses that one in a call (C2227).
+template <class T>
+bool any_of(T what, std::initializer_list<T> list) {
   return std::ranges::find(list, what) != list.end();
 }
 
@@ -60,9 +62,7 @@ Hint of_body(const Look& l) {
       l.met.entity < kRtcwWatchSlots ? l.r.campaign.cast_in[size_t(l.met.entity)] : -1;
   if (n < 0) return {};
   const RtcwCastSetup& who = l.r.campaign.casts[size_t(n)].setup;
-  // Named first: MSVC refuses the conversion written as any_of's argument (C2227).
-  const auto side = static_cast<gc::RtcwCastTeam>(who.team);
-  if (any_of(side, {gc::RtcwCastTeam::kAllies, gc::RtcwCastTeam::kNeutral}))
+  if (any_of(gc::RtcwCastTeam(who.team), {gc::RtcwCastTeam::kAllies, gc::RtcwCastTeam::kNeutral}))
     return {RtcwHint::kFriend, kFar};
   if (l.ps.weapon != gc::kRtcwWeaponKnife ||
       !any_of(who.character, {Who::kSoldier, Who::kAmerican, Who::kEliteGuard, Who::kBlackGuard,
