@@ -85,6 +85,10 @@ sb::PilotSettings fighter_pilot(const sb::Features& features, const sb::Traits& 
   ps.gap_past = features[sb::Feature::gappast] ? bt_gap_past : 0;
   ps.lip_jump = features[sb::Feature::lipjump];
   ps.lava_lip = features[sb::Feature::lavalip];
+  ps.rim_mid = features[sb::Feature::thinfloor];
+  ps.land_first = features[sb::Feature::landfirst];
+  ps.ledge_stop = features[sb::Feature::ledgestop];
+  ps.hop_harm = features[sb::Feature::hopharm];
   ps.gap_strafe = features[sb::Feature::airgap];
   ps.pilot_cast = features[sb::Feature::pilotcast];
   ps.gap_circle = features[sb::Feature::gapbuild];

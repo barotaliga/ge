@@ -26,6 +26,7 @@
 #include "ai/why.hpp"
 #include "bot/brain/knowledge.hpp"
 #include "bot/q1/squad_q1.hpp"
+#include "bot/squad/last_steps.hpp"
 #include "bot/squad/team.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
@@ -140,32 +141,6 @@ double off_aim(const Body& from, sh::Vec3f to) {
       (lm::cos(p) * lm::cos(y) * d.x + lm::cos(p) * lm::sin(y) * d.y + lm::sin(p) * d.z) / n;
   return lm::acos(std::clamp(c, -1.0, 1.0)) / k;
 }
-// The way its pilot is on: the mode, the link under way and its two ends, the goal's node.
-std::string way_of(const ge::shooterbots::Fighter* f) {
-  if (f == nullptr || f->bot.pilot.pilot.g == nullptr) return "-";
-  const sb::Pilot& p = f->bot.pilot.pilot;
-  std::string way = sb::pilot_mode_name(p.mode);
-  const auto node = [&p](int32_t n) {
-    const sh::Vec3f at = p.g->nodes[static_cast<size_t>(n)].origin;
-    return std::to_string(n) + "(" + fixed(at.x, 0) + " " + fixed(at.y, 0) + " " + fixed(at.z, 0) +
-           ")";
-  };
-  if (p.k + 1 < p.route.size()) {
-    const sb::NavNode& from = p.g->nodes[static_cast<size_t>(p.route[p.k])];
-    for (int32_t i = 0; i < from.links; i++) {
-      const sb::NavLink& l =
-          p.g->links[static_cast<size_t>(from.first_link) + static_cast<size_t>(i)];
-      if (l.to != p.route[p.k + 1]) continue;
-      way += std::string(" ") + sb::nav_kind_name(l.kind);
-      break;
-    }
-    way += " " + node(p.route[p.k]) + ">" + node(p.route[p.k + 1]);
-  }
-  way += " k" + std::to_string(p.k) + "/" + std::to_string(p.route.size());
-  if (f->goal_node >= 0) way += " goal " + node(f->goal_node);
-  if (f->bot.aiming) way += " aiming";
-  return way;
-}
 void read_truth(Truth& tr, void* state, const cn::BotTeam& team, double t, double dt, bool row) {
   const auto* g = static_cast<const cn::detail::qw_game::Game*>(state);
   const auto* q = shooters_edge::server::qc_of(g->rules);
@@ -234,7 +209,7 @@ void read_truth(Truth& tr, void* state, const cn::BotTeam& team, double t, doubl
              fixed(std::sqrt(double(d.x) * d.x + double(d.y) * d.y + double(d.z) * d.z), 0) + "\t" +
              (line ? "1" : "0") + "\t" + (f ? sb::fight_mode_name(f->mode) : "-") + "\t" +
              (f ? kFinger[std::clamp(f->finger_now, 0, sb::kFingerWhys - 1)] : "-") + "\t" + goal +
-             "\t" + known + "\t" + seen + "\t" + way_of(f.get()) + "\t" +
+             "\t" + known + "\t" + seen + "\t" + cn::way_of(f.get()) + "\t" +
              std::to_string(b[0].items & kGuns) + "\t" + std::to_string(b[1].items & kGuns) + "\n";
 }
 

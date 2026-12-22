@@ -10,6 +10,7 @@
 
 #include <vector>
 
+#include "bot/brain/bot_view.hpp"
 #include "bot/brain/entities.hpp"
 #include "shooter/map_spec.hpp"
 #include "shooter/pmove.hpp"
@@ -33,5 +34,12 @@ std::vector<NavExtraLink> push_links(const NavGraph& g, const ge::shooter::MapSp
                                      const std::vector<EntityBlock>& blocks,
                                      const ge::shooter::MoveWorld& world,
                                      const ge::shooter::MoveSettings& move);
+
+// The ways every teleporter in the game takes a player (map_teleports.cpp). A thin one no node
+// touches gets a node of its own in `g`.
+std::vector<NavExtraLink> teleport_links(const BotView& s, NavGraph& g,
+                                         const ge::shooter::MapSpec& spec,
+                                         const std::vector<EntityBlock>& blocks,
+                                         const ge::shooter::MoveWorld& world, bool client_view);
 
 }  // namespace ge::shooterbots::map_nav_parts

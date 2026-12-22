@@ -9,6 +9,7 @@
 // ge:keywords test gap-tricks nav_add_gap_tricks fly_jump speed-jump gap-link lava pit gap_run
 // ge:keywords run-to-the-lip pilot-gap-jump
 // ge:skill shooter testing
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -179,4 +180,50 @@ TEST(a_hopper_walking_at_a_gap_over_water_runs_on_to_its_lip_and_jumps_it) {
                 std::to_string(p.stats.gap_refused) + " top " + std::to_string(top));
   CHECK_MSG(top > 380, "the run to the lip built " + std::to_string(top) + " u/s");
   CHECK(p.mode == sb::PilotMode::arrived && st.origin.x > 256 && st.origin.z > 0);
+}
+
+// A player running at a pit of lava 128 wide is given a goal behind him as he flies over it.
+TEST(a_new_goal_given_in_a_jumps_flight_is_planned_on_landing) {
+  const Pit pit(128);
+  constexpr int kMsec = 13;
+  sb::PilotSettings ps;
+  ps.land_first = true;
+  sb::Pilot p;
+  sb::pilot_init(p, pit.g, ps, sb::pilot_hands(sb::PilotHands::practised), 1000.0 / kMsec, 1);
+  const sh::MoveSettings move;
+  sh::MoveState st;
+  st.origin = pit.g.nodes[static_cast<size_t>(sb::nav_nearest(pit.g, {-300, 0, 24}))].origin;
+  sb::PilotSense s;
+  const auto sense = [&] {
+    s.origin = st.origin;
+    s.velocity = st.velocity;
+    s.onground = st.ground >= 0;
+    s.maxspeed = st.maxspeed;
+    s.world = &pit.world;
+  };
+  sh::MoveCmd still;
+  still.msec = kMsec;
+  sh::run_command(st, still, move, pit.world);
+  sense();
+  const int32_t back = sb::nav_nearest(pit.g, {-300, 0, 24});
+  CHECK(sb::pilot_go(p, sb::nav_nearest(pit.g, {400, 0, 24}), s));
+  bool told = false, crossed = false;
+  float lowest = st.origin.z;
+  for (int i = 0; i < 20000 / kMsec && !(told && p.mode == sb::PilotMode::arrived); i++) {
+    sh::run_command(st, sb::pilot_step(p, s, kMsec), move, pit.world);
+    sense();
+    lowest = std::min(lowest, st.origin.z);
+    if (!told && !s.onground && p.airborne && st.origin.x > 20) {
+      told = true;
+      CHECK(sb::pilot_go(p, back, s));
+      CHECK(p.plan_on_landing);
+    }
+    crossed = crossed || (told && s.onground && st.origin.x > 112);
+  }
+  CHECK_MSG(told, "he never took off over the pit");
+  CHECK_MSG(crossed && lowest > 20, "he did not finish the jump: lowest z " +
+                                        std::to_string(lowest) + ", x " +
+                                        std::to_string(st.origin.x));
+  CHECK_MSG(p.mode == sb::PilotMode::arrived && st.origin.x < 0,
+            "the goal given in the air was not gone to: x " + std::to_string(st.origin.x));
 }

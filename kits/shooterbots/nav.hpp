@@ -399,6 +399,7 @@ struct NavExtraLink {
   bool hot = false;       // a blast jump a hot file recorded (NavLink::hot)
   bool ladder = false;    // a climb up a ladder (NavLink::ladder)
   float face = 0;         // and the heading into its face (NavLink::face)
+  int32_t stop = -1;      // a moving platform's stop it is for (NavLink::stop)
 };
 
 // THE ROCKET JUMP, as the baseline mod makes it (games/shooters_edge/rules: common_weapons.cpp's
@@ -523,6 +524,11 @@ void nav_add_links(NavGraph& g, std::span<const NavExtraLink> extra);
 // lists them in `cut_links` when given (the ways in, for a caller that enters on purpose).
 int64_t nav_close_entries(NavGraph& g, std::span<const uint8_t> closed,
                           std::vector<NavExtraLink>* cut_links = nullptr);
+// The same for the nodes that `harm` (lava, slime), but for a lift that stands in the harm: one
+// ridden only from harmed floor whose top has no clean floor beside it keeps its steps back down.
+// Whoever stands up there came through the harm already (e4m5's lift in the slime pool: he rode it
+// up out of the slime and stood on its top for the rest of the map).
+int64_t nav_close_harm(NavGraph& g, std::span<const uint8_t> harm);
 
 // THE HARM AND ITS BRINK (`nav_mark_harm`): the floor nodes in lava or slime kept on the graph
 // (`NavGraph::harm`), and every walk or drop passing within `reach` across of one lying a step or
@@ -581,6 +587,11 @@ bool nav_floor_in_void(const MoveWorld& world, Vec3f p, NavVoid& cache);
 // times the rows plus j) and added to the column that holds each; how many.
 int64_t nav_add_squeezes(const MoveWorld& world, const NavGraph& g,
                          std::vector<std::vector<Vec3f>>& col_floors);
+
+// LIFTED (`nav_add_lifted`, nav_lifted.cpp): a ride from each floor or water node over a moving
+// platform's run straight up, the platform coming up through that floor, to its top at the run's
+// upper stop; how many. After every node is in (the water's too).
+int32_t nav_add_lifted(NavGraph& g);
 
 // REPAIRING POCKETS (`nav_bridge_pockets`): after the build (and the water, the teleporters),
 // a POCKET is a set of nodes, joined by links among themselves, that the map's main part (the

@@ -32,6 +32,9 @@ constexpr int kGapRunOn = 4;
 constexpr float kGapPastStart = 24;
 constexpr float kGroundFriction = 4;
 constexpr double kGapOff_s = 10;
+constexpr float kHopFlight_s = 0.7f;  // and its flight's length on the level, s
+constexpr float kHopBelow = 64;       // a landing this far under the way's floor: off its end
+constexpr float kHopNear = 64;        // harm nodes further than the reach and this: not looked at
 constexpr int kCastMost = 160;        // `hop_cast`: a flight forecast this many commands at most
 constexpr float kKeyAxis = 400;       // a keyboard's key: the classic client's axis a key, units/s
 constexpr float kKeyPressMin = 0.3f;  // a wish under this share of a run presses no key in the air
@@ -45,6 +48,17 @@ bool over_harm(const Pilot& p, Vec3f S, Vec3f T) {
 int8_t held_side(const Pilot& p) {
   if (p.curve_keys_last != kNoCurveKeys) return p.curve_keys_last;
   return static_cast<int8_t>(p.pressed[2] > 0.5 ? 1 : p.pressed[2] < -0.5 ? -1 : 0);
+}
+
+// The lowest floor the route stands on within `reach` of `from`, his own included.
+float way_floor(const Pilot& p, Vec3f from, float reach) {
+  float low = from.z;
+  for (size_t k = p.k; k < p.route.size(); k++) {
+    const Vec3f o = node(*p.g, p.route[k]).origin;
+    if (across(from, o) > reach) break;
+    low = std::fmin(low, o.z);
+  }
+  return low;
 }
 
 }  // namespace
@@ -224,7 +238,10 @@ GapRun gap_run(const Pilot& p, const PilotSense& s, int msec) {
   return out;
 }
 
-JumpFlight hop_cast(const Pilot& p, const PilotSense& s, int msec) {
+namespace {
+
+// `hop_cast`, with the velocity it comes down at in `run`.
+JumpFlight cast(const Pilot& p, const PilotSense& s, int msec, Vec3f* run) {
   JumpFlight out;
   if (s.world == nullptr || p.forecasting) return out;
   Pilot c = p;
@@ -267,18 +284,51 @@ JumpFlight hop_cast(const Pilot& p, const PilotSense& s, int msec) {
     }
     player_move(st, cmd, move, *s.world);
     out.time_s += dt;
-    if (st.waterlevel > 0) return out;  // into a liquid: no landing
+    if (st.waterlevel > 0) {  // into a liquid: no landing
+      out.end = st.origin;
+      return out;
+    }
     if (st.ground < 0) {
       aloft = true;
     } else if (aloft) {
       out.landed = true;
       out.end = st.origin;
+      if (run != nullptr) *run = st.velocity;
       return out;
     } else if (i > 0) {
       return out;  // never left the ground
     }
   }
   return out;
+}
+
+}  // namespace
+
+JumpFlight hop_cast(const Pilot& p, const PilotSense& s, int msec) {
+  return cast(p, s, msec, nullptr);
+}
+
+bool hop_into_harm(const Pilot& p, const PilotSense& s, int msec) {
+  if (s.world == nullptr || s.waterlevel > 0) return false;
+  const float reach = across({}, s.velocity) * 2 * kHopFlight_s + kHopNear;
+  if (!nav_harm_near(*p.g, s.origin, reach)) return false;
+  // On the ground: flown as the pilot flies it, turned toward its way (where the air hardly turns a
+  // run, the turn ends short of the floor the way goes on to, straight on he may have landed).
+  if (s.onground) {
+    const JumpFlight f = hop_cast(p, s, msec);
+    const int c = water_contents(*s.world, {f.end.x, f.end.y, f.end.z + kPlayerMins.z + 2});
+    if (!f.landed) return c == kContentsLava || c == kContentsSlime;
+    return nav_hurt_at(*p.g, f.end) || f.end.z < way_floor(p, s.origin, reach) - kHopBelow;
+  }
+  // In the air the jump is held for the landing: the hop from where he lands.
+  Vec3f run;
+  const JumpFlight down = cast(p, s, msec, &run);
+  if (!down.landed) return false;
+  PilotSense land = s;
+  land.origin = down.end;
+  land.velocity = {run.x, run.y, 0};
+  land.onground = true;
+  return hop_into_harm(p, land, msec);
 }
 
 // A gap trick given up: off every route this player plans for `kGapOff_s` (a goal chosen again

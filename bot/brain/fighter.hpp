@@ -144,6 +144,9 @@ struct ButtonSpot {
   // he reaches when `node` is out of reach (`way_button_nodes`).
   std::vector<int32_t> press_nodes;
   bool shoot = false;  // opened by a shot (health over 0), not a touch
+  // (`complete`) `press_nodes` are the places in time for its door (`way_shot_in_time`): shot from
+  // no other while one of them can be had.
+  bool in_time = false;
   // The way a touch presses it in, on the floor plan (its `angle`: the way it moves when pressed),
   // a unit vector; zero for one pressed up or down. Its face is on the other side.
   sh::Vec3f push{0, 0, 0};
@@ -165,6 +168,7 @@ struct ButtonSpot {
   // A lever (`door_is_lever`): a door touched open, pressed once it turns or moves off its rest.
   bool lever = false;
   sh::Vec3f rest_angles{0, 0, 0};
+  int key_bit = 0;  // a key's lock (`door_is_lock`): the item bit pressing it takes
 };
 
 // A floor over lava or slime a touch button slides away (floor_trap.hpp, `floortrap`): the button
@@ -497,6 +501,9 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
     bool down = true;       // all the way in, where it stood when the map began (its button wanted)
     sh::Vec3f out_at;       // its origin all the way out (map_nav.hpp NavBridge::out_at)
     // (a floor door's, under `bridgeseen`: when it was last seen away)
+    std::vector<sb::NavExtraLink> under;  // the walks over it while it is down (NavBridge::under)
+    float was_z = 0;                      // its origin's height at the last look
+    bool rising = false;                  // a pillar on its way up
   };
   std::vector<Bridge> bridges;
   bool bridges_seen = false;

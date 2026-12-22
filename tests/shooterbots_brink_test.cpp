@@ -7,6 +7,7 @@
 //
 // ge:summary Tests: the brink guard's keys by a lava pit, and the nav's brink links
 // ge:keywords test brink brink_guard over_harm nav_mark_harm nav_harm_near lava-lip lava pit
+// ge:keywords nav_close_harm stranded-lift
 // ge:keywords fall_into_harm stair-fall nav_hurt_at hurt_boxes dry-pit trigger_hurt
 // ge:keywords nav_on_mover_top ferry moving-platform-floor nav_mark_beams beam
 // ge:skill shooter testing
@@ -87,6 +88,27 @@ sh::MoveCmd keys(float yaw, float forward, float side) {
 }
 
 }  // namespace
+
+TEST(a_lift_that_stands_in_the_lava_keeps_its_steps_back_down_and_no_other_way_leads_in) {
+  // Column order: 0 the clean floor, 1 the lava beside it, 2 the lava the lift rises from, 3 the
+  // lift's top. Off the top, only the lava (e4m5's lift in the slime pool).
+  sb::NavGraph g = graph({{-600, 0, 24}, {16, 0, -104}, {48, 0, -104}, {80, 0, 24}},
+                         {{0, 1}, {1, 0}, {2, 3}, {3, 2}});
+  const std::vector<uint8_t> harm{0, 1, 1, 0};
+  g.nodes[3].ride = 7;
+  sb::NavGraph lone = g;
+  CHECK(sb::nav_close_harm(lone, harm) == 1);  // the clean floor's step in
+  CHECK(lone.nodes[0].links == 0);
+  CHECK_MSG(
+      lone.nodes[3].links == 1,
+      "the top of a lift out of the lava has no way off: read nav_close_harm in nav_harm.cpp");
+  // Ridden from a clean floor as well, the top is a floor like any other: no way in.
+  sb::NavLink up;
+  up.to = 3;
+  g.links[0] = up;
+  CHECK(sb::nav_close_harm(g, harm) == 1);
+  CHECK(g.nodes[3].links == 0);
+}
 
 TEST(a_key_over_the_lip_is_let_go_of_and_a_key_along_it_kept) {
   Bench b;

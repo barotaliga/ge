@@ -42,7 +42,8 @@ constexpr float kExitClear = 48;        // the stand-by node: at least this clea
 constexpr float kExitStandFar = 320;    // and no further than this from it
 constexpr float kButtonPress_s = 0.3f;  // (`fields`) a touched button's press on a way, s
 constexpr float kButtonShot_s = 0.8f;   // and a shot one's: the turn, the aim and the shot
-constexpr float kShotFrom = 900;        // (`fields`) a shot button is shot from this near
+constexpr float kShotUnder = 6;    // a shot leaves this far under the eye, along its line, units
+constexpr float kShotFrom = 900;   // (`fields`) a shot button is shot from this near
 constexpr float kDoorPushDmg = 2;  // a door's push on a blocker; one that hurts more is a crusher
 constexpr double kDoorErrand_s = 12;  // a shut door's button gone for this long at most (`locked`)
 constexpr double kDoorAvoid_s = 20;   // and a door whose button only it leads to, left this long
@@ -76,6 +77,13 @@ bool button_spins(const std::vector<ge::shooterbots::EntityBlock>& blocks, const
 // portal (a sliding door's target is most often its portal, or a trap it springs).
 bool door_is_lever(const std::vector<ge::shooterbots::EntityBlock>& blocks,
                    const ge::shooterbots::EntityBlock& b);
+
+// The item bit of the key door block `b` is a LOCK for, 0 for none: Quake's sliding door with no
+// name that opens to a key's touch (spawnflag 16 silver, 8 gold; WayThrough's `key_doors`) and
+// whose `target` opens another door. It is pressed like a button by whoever holds the key (e4m5's
+// silver plate in the wall by the exit lets the floor down over the lava).
+int door_is_lock(const std::vector<ge::shooterbots::EntityBlock>& blocks,
+                 const ge::shooterbots::EntityBlock& b);
 
 // Whether what a button's `target` fires (`button_fires`) reaches a killbox or a blast no one lives
 // through: biggun's evacuate button, two relays and 22 s on, sets off both over the whole base.

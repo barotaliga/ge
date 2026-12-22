@@ -524,7 +524,7 @@ void party_work_command(PartyWork& w, Fighter& f, const MapNav& nav, const BotVi
   way_reach_in(w.way, nav, s, me, cmd);
   if (way_touch(w.way, s, me, cmd)) {
     f.bot.yaw = cmd.angles.y;  // he turned to it: his keys follow his view
-  } else {
+  } else if (!way_body(w.body, f, s, me, t, cmd)) {
     // A climber is held to the ladder by his pilot: a shove aside takes him off it.
     if (!f.bot.pilot.pilot.climbing) unwedge(w.wedge, s, me, t, cmd, way_held(f.bot.pilot.pilot));
     way_edge(nav, f, s, me, cmd);

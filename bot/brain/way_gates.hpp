@@ -6,12 +6,14 @@
 // ge:keywords way_gate_names way_wake_gates way_touch_opened way_trigger_sides triggered gate
 // ge:keywords trigger-multiple touch-door wake bunk1 way_shot_sides shot-button force-field
 // ge:keywords way_key_monsters way_key_prey trigger_counter monster-target hip1m2
-// ge:keywords way_lit_bridge force-bridge togglewall lit-bridge
+// ge:keywords way_brief_step brief-bridge raised-stair e2m6 way_lit_bridge force-bridge togglewall
+// ge:keywords lit-bridge
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "bot/brain/entities.hpp"
@@ -41,7 +43,8 @@ void way_wake_gates(WayThrough& w, const BotView& s);
 // Whether locked door `e` (its edict `de`) is one a live trigger_multiple reaching across it opens
 // each time he walks up (bunk1's pairs by the strips their buttons wake): a door he opens by
 // touch, not a barrier.
-bool way_touch_opened(const WayThrough& w, const ge::shooter::Edict& de, int32_t e);
+bool way_touch_opened(const WayThrough& w, const ge::shooter::Edict& de, int32_t e,
+                      ge::shooter::Vec3f self);
 
 // A trigger reaching across the doors it opens is walked into on his side of them (a node in its
 // box he reaches), not at the node first chosen beyond them.
@@ -62,6 +65,16 @@ void way_key_monsters(WayThrough& w, const BotView& s, const std::vector<EntityB
 // `node` and the way's cost in `cost`; -1 when none.
 int way_key_prey(const WayThrough& w, const BotView& s, const NavGraph& g, int32_t& node,
                  double& cost);
+// THE STEP A DOOR STANDS OPEN FOR: while a door or a bridge that goes back after its wait
+// (`locked_back`) is open, or a bridge on its way up, the nearest step open that `reach` takes in
+// only past it; -1 when none. Taken before all else: pressed for and then left while he walked off
+// after a monster, e2m6's stair sank again each time with the button at its top never touched.
+// With no such step, `look`: the nearest place not yet seen past it (-1: none; one of `no_place`
+// is none), gone to before all else the same (e3m3's shot button opens the door to a teleporter
+// for three seconds: he shot it, and turned to the next errand, for the whole map).
+int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const BotView& s,
+                   int32_t from, double t, const std::function<bool(int32_t)>& reach,
+                   const std::function<bool(size_t)>& no_place, int32_t& look);
 // A LIT BRIDGE (map_nav.hpp `NavBridge::lit`): wall `e`, off at the start, as a floor shut to him
 // till it is solid (`kLockedLit`), its nodes shut with it (hip1m2's force bridge to the silver
 // keycard: left out of the nav, the keycard and all past it were out of his reach). False when `e`

@@ -15,7 +15,9 @@
 #include <cstdint>
 
 #include "ai/why.hpp"
+#include "bot/brain/brink.hpp"
 #include "bot/brain/fighter.hpp"
+#include "bot/brain/pilot_rim.hpp"
 
 namespace ge::shooterbots::fighter_parts {
 
@@ -86,13 +88,28 @@ inline bool route_lost(const Fighter& f, int32_t i, double t) {
 }
 // Whether the brink guard (brink.hpp) has the feet: walking, strafing, hopping, standing or
 // waiting; and (`runupbrink`) a jump's run-up not pressing the jump this command, so a run that
-// overshoots its takeoff (dm2's launcher gap, its takeoff 7 units from the lip) is braked there.
+// overshoots its takeoff (dm2's launcher gap, its takeoff 7 units from the lip) is braked there;
+// and (`jumpbrink`) the run at a jump over a pit while it heads off the jump's line.
 inline bool brink_feet_free(const Fighter& f, const sh::MoveCmd& cmd) {
   const PilotMode pm = f.bot.pilot.pilot.mode;
   if (pm == PilotMode::run_up)
     return f.features[Feature::runupbrink] && (cmd.buttons & sh::kButtonJump) == 0;
+  if (pm == PilotMode::jump)
+    return f.features[Feature::jumpbrink] && f.bot.pilot.pilot.off_jump &&
+           (cmd.buttons & sh::kButtonJump) == 0;
   return pm == PilotMode::walk || pm == PilotMode::strafe || pm == PilotMode::hop ||
          pm == PilotMode::idle || pm == PilotMode::arrived || pm == PilotMode::wait;
+}
+// (`jumpbrink`) The time a key pressed now takes to come down, which the brink's stop leaves room
+// for: a finger changed from W to S, on the ground (in the air the keys brake little or nothing).
+// And (`thinfloor`) the pace on a thin floor over the pit; (`ledgestop`) the ledge his way keeps
+// to.
+inline BrinkHand brink_hand(const Fighter& f, int flags, sh::Vec3f at) {
+  if ((flags & sh::kFlagOnGround) == 0) return {};
+  return {.late_s = f.features[Feature::jumpbrink] ? 0.07f : 0.f,
+          .thin_run = f.features[Feature::thinfloor] ? 170.f : 0.f,
+          .drop = f.features[Feature::ledgestop] ? pilot_parts::kept_ledge(f.bot.pilot.pilot, at)
+                                                 : 0.f};
 }
 
 }  // namespace ge::shooterbots::fighter_parts
