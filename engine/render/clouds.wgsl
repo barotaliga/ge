@@ -54,6 +54,13 @@ struct VertexOut {
 
 var<private> sky_over: vec3f;
 var<private> ground_under: vec3f;
+// How many pixels a dome's texel is across, about (`magnified`).
+var<private> zoomed: f32;
+
+fn magnified() -> f32 {
+  let across = length(view_ray(frame, vec2f(1.0, 0.5)) - view_ray(frame, vec2f(0.0, 0.5)));
+  return frame.size.x * 2.2 / (across * f32(textureDimensions(domes).x));
+}
 
 @vertex
 fn vs_main(@builtin(vertex_index) i: u32) -> VertexOut {
@@ -78,8 +85,29 @@ fn scene_dist(uv: vec2f, z: f32) -> f32 {
 
 // A key's texel along `d` for cloud `t` m off: where that key saw it.
 fn key_at(d: vec3f, t: f32, shift: vec4f, down: f32) -> vec4f {
-  return textureSampleLevel(domes, linear_clamp, dome_uv(normalize(d * t + shift.xyz), down),
-                            i32(shift.w), 0.0);
+  let uv = dome_uv(normalize(d * t + shift.xyz), down);
+  let k = i32(shift.w);
+  if (zoomed <= 4.0) {
+    return textureSampleLevel(domes, linear_clamp, uv, k, 0.0);
+  }
+  // THROUGH A SCOPE a texel is many pixels: read by a cubic spline (four reads between texels), so
+  // the cloud is soft and never shows the dome's squares.
+  let size = vec2f(textureDimensions(domes).xy);
+  let p = uv * size - 0.5;
+  let f = fract(p);
+  let g = 1.0 - f;
+  let w0 = g * g * g / 6.0;
+  let w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+  let w3 = f * f * f / 6.0;
+  let w2 = 1.0 - w0 - w1 - w3;
+  let lo = (floor(p) - 0.5 + w1 / (w0 + w1)) / size;
+  let hi = (floor(p) + 1.5 + w3 / (w2 + w3)) / size;
+  let share = w2 + w3;
+  let a = mix(textureSampleLevel(domes, linear_clamp, lo, k, 0.0),
+              textureSampleLevel(domes, linear_clamp, vec2f(hi.x, lo.y), k, 0.0), share.x);
+  let b = mix(textureSampleLevel(domes, linear_clamp, vec2f(lo.x, hi.y), k, 0.0),
+              textureSampleLevel(domes, linear_clamp, hi, k, 0.0), share.x);
+  return mix(a, b, share.y);
 }
 
 // A key light's colour at height `y` over a point `along` (m) toward it from the eye: the light
@@ -233,6 +261,7 @@ fn fs_lit(in: VertexOut) -> @location(0) vec4f {
   }
   sky_over = in.sky;
   ground_under = in.ground;
+  zoomed = magnified();
   let c = cloud_over(in.uv, kSky, -1, 0.5);
   return vec4f(c.rgb, 1.0 - c.a);
 }
@@ -251,6 +280,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     }
     sky_over = in.sky;
     ground_under = in.ground;
+    zoomed = magnified();
     return cloud_over(in.uv, scene, -1, 0.5);
   }
   let c = textureSampleLevel(lit_sky, linear_clamp, in.uv, 0.0);
@@ -261,6 +291,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
 fn fs_inside(in: VertexOut) -> @location(0) vec4f {
   sky_over = in.sky;
   ground_under = in.ground;
+  zoomed = magnified();
   let z = textureLoad(scene_depth, vec2i(in.position.xy), 0);
   let jitter = fract(52.9829189 * fract(dot(in.position.xy + 5.588238 * f32(u32(frame.time.y) % 64u),
                                             vec2f(0.06711056, 0.00583715))));

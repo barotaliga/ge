@@ -73,7 +73,7 @@ fn galaxy(c: vec3f) -> vec3f {
   let v = textureSampleLevel(galaxy_map, linear_clamp, uv, 0, 0.0).rgb;
   let l = max(v * v - kGalaxyFloor, vec3f(0.0));
   // Its dust's red held back: at this light the eye has little colour left.
-  return mix(vec3f(dot(l, kLuma)), l, 0.6) * vec3f(1.12, 1.0, 0.9) * (kGalaxy * frame.night.x);
+  return mix(vec3f(dot(l, kLuma)), l, 0.75) * vec3f(1.12, 1.0, 0.9) * (kGalaxy * frame.night.x);
 }
 
 // The light a point of the moon `s` rad from the Earth's shadow's axis gets against full
@@ -209,16 +209,26 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   // The disc: the sun's light over its solid angle, darkened toward the limb, and only where
   // the planet does not hide it; behind a deck it is lost in the deck's grey. It is the real
   // sun's, whichever light is the key.
-  let c = dot(d, frame.night_sun.xyz);
   let sun_r = kSunRadius * frame.style[2].w;
-  let edge = cos(sun_r);
-  if (c > edge) {
-    let x = sqrt(max(1.0 - c * c, 0.0)) / sin(sun_r);
+  // Near the horizon the air lifts the disc's foot more than its head: it is flatter than round, by
+  // a sixth at the horizon itself.
+  let sun_y = frame.night_sun.y;
+  let squat = 1.0 - 0.17 * exp(-max(sun_y, 0.0) / 0.025);
+  let apart = d - frame.night_sun.xyz;
+  let x = length(vec3f(apart.x, apart.y / squat, apart.z)) / sun_r;
+  if (x < 1.0 && dot(d, frame.night_sun.xyz) > 0.0) {
     let limb = 1.0 - 0.6 * (1.0 - sqrt(max(1.0 - x * x, 0.0)));
+    // Through the air of each height of it, so its foot is redder than its head.
     let through = transmittance_to_top(transmittance_lut, linear_clamp, radius_at(frame.eye.y),
-                                       frame.night_sun.y);
-    let disc = frame.night_sun.w * frame.weather.x * through / (PI * sun_r * sun_r);
-    colour += frame.style[2].xyz * disc * limb * (1.0 - frame.weather.y);
+                                       max(sun_y + (d.y - sun_y) * 1.5, 0.0));
+    let disc = frame.style[2].xyz * (frame.night_sun.w * frame.weather.x / (PI * sun_r * sun_r)) *
+               through * limb;
+    // As an eye sees it: high it is too bright to look into; low, a disc with an edge and a colour
+    // over a sky it outshines a few times, not a white blot.
+    let top = white_luminance() * mix(14.0, 400.0, smoothstep(0.02, 0.3, sun_y));
+    let l = max(dot(disc, kLuma), 1e-20);
+    let edge = 1.0 - smoothstep(0.97, 1.0, x);
+    colour += disc * (min(top * (1.0 - exp(-l / top)), l) / l * edge * (1.0 - frame.weather.y));
   }
   // THE SKY'S STYLE: the second sun, the nebula and the stars by day, the planet over them, the
   // glow from below; behind the deck's share and lost in a fog's or a fall's air as the night is.

@@ -72,6 +72,7 @@ struct Scene {
   double pitch, fov;
   const char* clouds;
   double cover = -1;  // the first layer's cover; < 0: the middle of its kind's band
+  bool at_moon = false;  // the heading and the pitch are off the moon's place
 };
 constexpr Scene kScenes[] = {
     {"noon", "FAIR DAY, NOON", "white heaps with grey flat bases at one height, ice streaks over "
@@ -103,6 +104,12 @@ constexpr Scene kScenes[] = {
      20, 20, false, -1, 100, false, 14, 60, "cumulonimbus"},
     {"overcast", "OVERCAST", "a grey lid with soft folds, darker where thick, no blue", 11, 5, 18,
      false, -1, 60, false, 22, 65, "stratus"},
+    {"moonrise", "THE MOON BEHIND THIN CLOUD", "its seas and rays sharp, a corona in the cloud, its "
+     "edge soft", 12, 24, 0, false, 19.5, 0, false, 0, 7, "altocumulus", 0.45, true},
+    {"sun-disc", "THE SUN AT THE HORIZON", "a flattened disc, redder at its foot", 9, 20, 2.2, false,
+     -1, 0, false, 2.6, 7, ""},
+    {"night-wide", "THE WHOLE NIGHT", "the constellations and the galaxy's arch over the land", 10, 12,
+     0, false, 21.5, 210, true, 38, 100, ""},
 };
 
 struct Frame {
@@ -204,7 +211,7 @@ gr::FrameView view_of(const Scene& s, const When& w, double heading, double t,
   v.eye[1] = 12;
   v.altitude_m = 450;
   v.heading = heading;
-  v.pitch = s.pitch * kDeg;
+  v.pitch = s.pitch * kDeg + (s.at_moon ? w.moon.elevation : 0);
   v.fov_y = 2 * gc::libm::atan(gc::libm::tan(s.fov * kDeg / 2) * 9 / 16);
   v.near_m = 0.1;
   v.time_s = t;
@@ -336,6 +343,7 @@ void run(gl::Lab& lab) {
   const std::string override_clouds = lab.arg("clouds");
   const double start = lab.arg_num("time");
   const auto heading_of = [](const Scene& s, const When& t) {
+    if (s.at_moon) return t.moon.azimuth + s.heading * kDeg;
     return s.true_heading ? s.heading * kDeg : t.sun.azimuth + s.heading * kDeg;
   };
   const auto stack_of = [&](const Scene& s) {

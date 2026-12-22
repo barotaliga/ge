@@ -21,7 +21,7 @@
 
 // How many times the sky behind it a star at the threshold is, and the decades of brightness drawn
 // a magnitude (its light's own are 0.4).
-const kSeen = 6.0;
+const kSeen = 9.0;
 const kRise = 0.33;
 // How far past the threshold the faint stars are drawn, magnitudes.
 const kPast = 1.4;
@@ -93,7 +93,7 @@ fn vs_main(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> St
   let scale = clamp(frame.size.y / 1080.0, 0.75, 3.0);
   let spread = (kSpread + kSwell * max(3.0 - mag, 0.0)) * scale;
   let peak = kSeen * bg * pow(10.0, kRise * over) * fade * clear * (1.0 - hides);
-  let tint = mix(vec3f(1.0), star_tint(bv), 1.6) * air * flicker * peak;
+  let tint = mix(vec3f(1.0), star_tint(bv), 2.0) * air * flicker * peak;
   let bright = clamp((2.2 - mag) * 0.4, 0.0, 1.3) * smoothstep(1.5, 4.0, over);
   let reach = 3.2 * scale * (1.0 + bright);
   let half_size = ceil(max(3.0 * spread, select(0.0, 3.0 * reach, bright > 0.0))) + 1.0;
@@ -101,7 +101,7 @@ fn vs_main(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> St
   out.at = corner * half_size;
   out.position = vec4f(p.xy + vec2f(out.at.x, -out.at.y) * 2.0 * frame.size.zw * p.w, 0.0, p.w);
   out.light = vec4f(max(tint, vec3f(0.0)), 0.5 / (spread * spread));
-  out.glare = vec4f(max(tint, vec3f(0.0)) * 0.02 * bright, 1.0 / reach);
+  out.glare = vec4f(max(tint, vec3f(0.0)) * 0.045 * bright, 1.0 / reach);
   return out;
 }
 
