@@ -12,6 +12,8 @@
 // - **What a round throws up** (kHaze, kChip, kEarth, kSpray) is one picture that fades after a
 //   while, falls as it is pulled, and is shown within 1024 units alone.
 // - **Blood** (kGore) hangs where a body came apart; the walking dead give off dust (kGrave).
+// - **What a level blows out** (kColumn, one of five pictures of kSoot, kDirty, kOil) holds its
+//   strength for as long as its emitter says.
 // - One the eye stands in is not shown: it would only cover the view.
 //
 // ge:summary Smoke and flame puffs: the picture of a moment, its corners to the eye, its fade
@@ -45,8 +47,12 @@ enum class RtcwPuffKind : uint8_t {
   kGore,
   kGrave,
   kBreath,
+  kColumn,
+  kSoot,
+  kDirty,
+  kOil,
 };
-inline constexpr size_t kRtcwPuffKinds = 13;
+inline constexpr size_t kRtcwPuffKinds = 17;
 
 struct RtcwPuff {
   RtcwPuffKind kind = RtcwPuffKind::kBlack;
@@ -57,6 +63,9 @@ struct RtcwPuff {
   float across = 0, spread = 0;  // half its width, the same; 0: as high as it is
   float turn = 0, spin = 0;      // about the line of sight: degrees, degrees a second
   float pull = 0;                // it falls this many units in its first second
+  float gains[3] = {};           // it gains this way in its first second
+  int32_t holds_ms = -1;         // its strength, this long before it fades; -1: as its kind does
+  int32_t choice = 0;            // which of the pictures of a kind that keeps to one
 };
 
 struct RtcwPuffLook {

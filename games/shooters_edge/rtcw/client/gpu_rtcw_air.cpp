@@ -55,11 +55,14 @@ void RtcwAirDrawn::read(const ThingsRead& r, gc::RtcwRelease release) {
   for (const std::string& name : rtcw_puff_pictures()) puff_materials_.push_back(material(name));
   flame_materials_ = puff_materials_.size();
   for (const std::string& name : rtcw_flame_pictures()) puff_materials_.push_back(material(name));
+  snow_materials_ = puff_materials_.size();
+  for (const std::string_view name : {"snow_tri", "waterBubble"})
+    puff_materials_.push_back(material(name));
 }
 
 ba::MeshRoom RtcwAirDrawn::room() {
   const auto meshes = static_cast<uint32_t>(rtcw_puff_pictures().size() +
-                                            rtcw_flame_pictures().size() + kRtcwRibbonLooks);
+                                            rtcw_flame_pictures().size() + 2 + kRtcwRibbonLooks);
   return {meshes, (kPuffs + kRibbonPieces) * 4, (kPuffs + kRibbonPieces) * 6, 0};
 }
 
@@ -99,6 +102,7 @@ void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
                         ge::core::Rng& dice) {
   lights_.clear();
   step_flames(scene, tracer, eye, dice);
+  step_rtcw_snow(snow_, scene.columns, scene.time_ms, dice);
   for (const RtcwBoltSource& coil : scene.coils) sources.push_back(coil);
   const auto sweep = [&](const std::array<float, 3>& from, const std::array<float, 3>& to) {
     constexpr float kPoint[3] = {0, 0, 0};
@@ -125,6 +129,11 @@ void RtcwAirDrawn::add_puffs(g3::MeshList& list, const RtcwGlowEye& eye, int32_t
   RtcwPuffLook look;
   for (const RtcwPuff& p : trails.puffs)
     if (rtcw_puff_look(p, eye, now_ms, &look)) puffs_.push_back(look);
+  for (const RtcwSnow::Flake& f : snow_.flakes)
+    if (rtcw_flake_look(f, eye, &look)) {
+      look.picture = snow_materials_ + (f.bubble ? 1 : 0);
+      puffs_.push_back(look);
+    }
   if (puffs_.size() > kPuffs) puffs_.resize(kPuffs);
   std::stable_sort(puffs_.begin(), puffs_.end(), [](const RtcwPuffLook& a, const RtcwPuffLook& b) {
     return a.picture < b.picture;

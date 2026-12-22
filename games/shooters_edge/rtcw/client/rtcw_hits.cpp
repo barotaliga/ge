@@ -487,6 +487,17 @@ void take(Scene& s, const RtcwSceneHit& hit) {
       return fly_to_shards(s, hit);
     case RtcwHitKind::kEffect:
       return effect(s, hit);
+    case RtcwHitKind::kSmoke:
+      return smoke(s, hit);
+    case RtcwHitKind::kDust:
+      return dust(s, hit);
+    case RtcwHitKind::kLeak:
+      return leak(s, hit);
+    case RtcwHitKind::kSlick:
+      return slick(s, hit);
+    case RtcwHitKind::kSlickGone:
+      std::erase_if(s.hits.slicks, [&hit](const RtcwSlick& k) { return k.of == hit.mass; });
+      return;
     case RtcwHitKind::kBlade:
       if (hit.body >= 0) return;
       grit(s, of(hit.at), of(hit.way));
@@ -589,6 +600,7 @@ void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwScen
     heard[hit.entity] = hit.turn;
   }
   hits.heard = std::move(heard);
+  step_leaks(s);
   step_pieces(s);
   std::erase_if(hits.thrown, [&s](RtcwHits::Thrown& t) { return !step_thrown(s, t); });
 }
