@@ -158,7 +158,8 @@ RtcwHurt told_of(const RtcwGameRules& r, const RtcwBlow& blow, int32_t take) {
           .at = blow.at,
           .blast = blow.blast,
           .inflictor = blow.inflictor,
-          .part = part};
+          .part = part,
+          .cause = blow.cause};
 }
 
 // The body has no health left: the campaign says what becomes of a character, and what that one
@@ -218,11 +219,15 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   if (cast && by_cast) damage = (damage + 1) / 2;
   const bool driven = sh::length(blow.way) > 0;
   const bool dead = ps.move_type == gc::kRtcwMoveDead;
-  if (driven && !dead && damage > 0) {
+  // What the level's script says of the body: nothing drives it, nothing takes from it.
+  const RtcwMarks marks =
+      blow.target < kRtcwWatchSlots ? r.campaign.marks[size_t(blow.target)] : RtcwMarks{};
+  if (driven && !dead && damage > 0 && !marks.steady) {
     shove(ps, blow.way, damage);
     // One's own grenade or rocket throws one up a quarter as far: no leaping on it.
     if (blow.target == blow.attacker && gc::rtcw_sp_leaps(blow.cause)) ps.velocity[2] *= 0.25f;
   }
+  if (marks.unharmed) return 0;
   const bool dynamite =
       blow.cause == gc::kRtcwDeathDynamite || blow.cause == gc::kRtcwDeathDynamiteSplash;
   if ((blow.target == blow.attacker && !dynamite) || (dynamite && who == C::kHelga)) damage /= 2;
