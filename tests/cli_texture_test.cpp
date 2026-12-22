@@ -13,6 +13,7 @@
 #include <string>
 
 #include "check.hpp"
+#include "cli/texture_grow.hpp"
 #include "lab/png.hpp"
 #include "temp_dir.hpp"
 #include "texgen/bake.hpp"
@@ -174,5 +175,23 @@ TEST(match_judges_a_cluster_and_draws_tiled_sheets) {
     unknown |= f.what.find("`nowhere` is not a texture line") != std::string::npos;
   }
   CHECK(unjudged && unknown);
+  ge::test::clear_dir(repo);
+}
+
+TEST(grow_writes_every_map_and_refuses_by_name) {
+  const fs::path repo = fs::temp_directory_path() / "ge_cli_texture_grow_test";
+  ge::test::clear_dir(repo);
+  fs::create_directories(repo);
+  ge::lab::Picture p = ge::lab::create_picture(16, 8, {120, 110, 100});
+  for (int x = 0; x < 16; ++x) p.rgba[static_cast<size_t>(4 * (16 * 3 + x))] = 40;
+  CHECK(ge::lab::write_png((repo / "stone_a.png").string(), p));
+  const Outcome o = run_texture_grow(repo, {"stone_a.png"}, 4, "", "grown");
+  CHECK(exit_of(o) == 0);
+  CHECK(o.written.size() == 4);
+  CHECK(o.text.find("stone_a: stone, 16x8 to 64x32") != std::string::npos);
+  const auto normal = ge::lab::read_png((repo / "grown" / "stone_a_normal.png").string());
+  CHECK(normal && normal->width == 64 && normal->height == 32);
+  CHECK(exit_of(run_texture_grow(repo, {"none.png"}, 4, "", "grown")) == 1);
+  CHECK(exit_of(run_texture_grow(repo, {"stone_a.png"}, 4, "cheese", "grown")) == 1);
   ge::test::clear_dir(repo);
 }
