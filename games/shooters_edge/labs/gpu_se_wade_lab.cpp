@@ -665,8 +665,8 @@ void run_things(gl::Lab& lab, const cl::SearchPath& files, const std::string& ma
   else
     s.models.insert(s.models.end(), {"progs/armor.mdl", "progs/gib2.mdl", "progs/player.mdl"});
   const int dead = second ? kSoldierDead : kPlayerDead;
-  s.item_rest = second ? 6 : -10;
-  s.gib_rest = second ? 0 : 2;
+  s.item_rest = second ? 6.0f : -10.0f;
+  s.gib_rest = second ? 0.0f : 2.0f;
   s.body_rest = 20;
   s.place = [dead](const SlimeCast& c, double, cl::FxFrame& fx) {
     const SlimeFall* falls[] = {&c.item, &c.gib, &c.body};
