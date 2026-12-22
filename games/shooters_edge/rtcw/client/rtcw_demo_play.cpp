@@ -347,7 +347,7 @@ void near_told(Play& p, const Shot& shot) {
   for (const Entity& e : shot.entities) {
     if (e.type != kRtcwMpTypeGround || e.team < 0 || e.team >= kRtcwMpMostGrounds) continue;
     if (!rtcw_in_ground(p.map->grounds, e.model, ps.origin, ps.mins, ps.maxs)) continue;
-    p.hud.objective = "You are near " + (*p.texts)[size_t(kRtcwMpTextGrounds + e.team)];
+    p.hud.objective = "You are near " + (*p.texts)[size_t(kRtcwMpTextGrounds) + size_t(e.team)];
     p.hud.objective_since = p.time_ms;
   }
 }
