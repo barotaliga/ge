@@ -23,26 +23,22 @@ gc::RtcwFog air(bool by_distance, float value) {
       .fog;
 }
 
-TEST(a_density_is_drawn_with_the_skys_own_fog_measured_as_the_release_does) {
-  const ba::FrameFog one =
-      rtcw_frame_fog(air(false, 0.001f), ba::distance_fog(kSky), gc::RtcwRelease::kSingle);
+TEST(a_density_is_drawn_with_the_skys_own_fog_measured_straight_ahead) {
+  const ba::FrameFog one = rtcw_frame_fog(air(false, 0.001f), ba::distance_fog(kSky));
   CHECK(one.air.form == ba::FogForm::exponential && one.air.density == 0.001f);
   CHECK(one.air.colour[0] == 0.5f);
   CHECK(one.sky.form == ba::FogForm::exponential && one.sky.density == 0.5f);
-  CHECK(one.measure == ba::FogMeasure::from_eye);
-  const ba::FrameFog many =
-      rtcw_frame_fog(air(false, 0.001f), ba::distance_fog(kSky), gc::RtcwRelease::kMulti);
-  CHECK(many.measure == ba::FogMeasure::ahead);
+  CHECK(one.measure == ba::FogMeasure::ahead);
 }
 
 TEST(a_far_distance_is_drawn_from_its_start_to_its_end) {
-  const ba::FrameFog f = rtcw_frame_fog(air(true, 2700), {}, gc::RtcwRelease::kSingle);
+  const ba::FrameFog f = rtcw_frame_fog(air(true, 2700), {});
   CHECK(f.air.form == ba::FogForm::linear && f.air.start == 0 && f.air.end == 2700);
   CHECK(!f.sky.on());
 }
 
 TEST(no_fog_in_the_air_leaves_the_sky_clear_too) {
-  const ba::FrameFog f = rtcw_frame_fog({}, ba::distance_fog(kSky), gc::RtcwRelease::kSingle);
+  const ba::FrameFog f = rtcw_frame_fog({}, ba::distance_fog(kSky));
   CHECK(!f.air.on() && !f.sky.on());
 }
 
