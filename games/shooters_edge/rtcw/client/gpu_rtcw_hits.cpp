@@ -59,6 +59,16 @@ void put_flat(const g3::MeshList::Open& open, const float (&corners)[4][3],
 
 }  // namespace
 
+void put_rtcw_flat(const g3::MeshList::Open& open, const std::array<float, 3>& at, float half) {
+  constexpr float kCorner[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
+  float corners[4][3];
+  for (size_t v = 0; v < 4; ++v) {
+    for (size_t i = 0; i < 2; ++i) corners[v][i] = at[i] + kCorner[v][i] * half;
+    corners[v][2] = at[2];
+  }
+  put_flat(open, corners, {0, 0, 1});
+}
+
 size_t rtcw_cut_corners(const ge::brush::MarkCut& cut) {
   size_t corners = 0;
   for (const ge::brush::MarkPiece& p : cut.pieces) corners += size_t{3} * (p.count - 2);
@@ -191,18 +201,11 @@ void RtcwHitsDrawn::add_flying(g3::MeshList& list, const RtcwGlowEye& eye, int32
     for (const RtcwRing& ring : hits_.rings) {
       if (room == 0) return;
       --room;
-      constexpr float kCorner[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
-      float corners[4][3];
-      for (size_t v = 0; v < 4; ++v) {
-        corners[v][0] = ring.at[0] + kCorner[v][0] * ring.half;
-        corners[v][1] = ring.at[1] + kCorner[v][1] * ring.half;
-        corners[v][2] = ring.at[2];
-      }
       ba::PlacedMesh mesh;
       mesh.material = ring_material_;
       mesh.clock_from = static_cast<float>(ring.since_ms) * 0.001f;
       const g3::MeshList::Open open = list.add(mesh, 4, 6);
-      put_flat(open, corners, {0, 0, 1});
+      put_rtcw_flat(open, {ring.at[0], ring.at[1], ring.at[2]}, ring.half);
       const float left =
           1 - static_cast<float>(now_ms - ring.since_ms) / static_cast<float>(ring.for_ms);
       for (ba::SceneVertex& v : open.vertices)

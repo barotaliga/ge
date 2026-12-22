@@ -44,6 +44,10 @@ void put_rtcw_cut(const ge::gen3::MeshList::Open& open, const ge::brush::MarkCut
 // How many of a mesh's indices it takes.
 size_t rtcw_cut_corners(const ge::brush::MarkCut& cut);
 
+// A square of half side `half` lying level round `at`, its picture whole.
+void put_rtcw_flat(const ge::gen3::MeshList::Open& open, const std::array<float, 3>& at,
+                   float half);
+
 class RtcwHitsDrawn {
  public:
   void read(const ThingsRead& r);

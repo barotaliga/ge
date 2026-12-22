@@ -27,6 +27,7 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_beams.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_held_things.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_shades.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_debris.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
@@ -103,13 +104,13 @@ class RtcwThings final : public WorldThings {
   ba::MeshRoom room() const override {
     const ba::MeshRoom hand = hand_.room();
     const ba::MeshRoom hits = RtcwHitsDrawn::room(), air = RtcwAirDrawn::room(),
-                       beams = RtcwBeamsDrawn::room();
+                       beams = RtcwBeamsDrawn::room(), shades = RtcwShadesDrawn::room();
     return {kFigures * figure_.meshes + kModels * model_.meshes + kGlows + kFinds + hits.meshes +
-                air.meshes + hand.meshes + beams.meshes,
+                air.meshes + hand.meshes + beams.meshes + shades.meshes,
             kFigures * figure_.vertices + kModels * model_.vertices + (kGlows + kFinds) * 4 +
-                hits.vertices + air.vertices + hand.vertices + beams.vertices,
+                hits.vertices + air.vertices + hand.vertices + beams.vertices + shades.vertices,
             kFigures * figure_.indices + kModels * model_.indices + (kGlows + kFinds) * 6 +
-                hits.indices + air.indices + hand.indices + beams.indices,
+                hits.indices + air.indices + hand.indices + beams.indices + shades.indices,
             ba::kMostMovingLights};
   }
   ThingsDrawn frame(const ThingsFrame& f) override;
@@ -151,6 +152,7 @@ class RtcwThings final : public WorldThings {
   void find_glow(const Model& model, const RtcwSceneModel& told);
   void step_models(const RtcwScene& scene);
   void add_glows(const RtcwGlowEye& eye, const RtcwScene& scene);
+  void step_shades(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye);
   void step_trails(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye);
   void add_skin(const RtcwSceneFigure& told, const gc::RtcwPosedFigure& posed, uint32_t material,
                 const uint8_t (&colour)[4]);
@@ -195,6 +197,7 @@ class RtcwThings final : public WorldThings {
   RtcwAirDrawn air_;         // smoke, flames, ribbons and lightning
   std::vector<Find> finds_;  // the frame's treasures, and where each lies
   RtcwBeamsDrawn beams_;
+  RtcwShadesDrawn shades_;
   RtcwWisps wisps_;
   Size figure_, model_, used_;  // the largest, and this frame's
   gc::RtcwPosedFigure posed_;
@@ -347,6 +350,7 @@ void RtcwThings::read(const ThingsRead& r) {
     shocked_[n] = ba::add_entity_material(*r.scene, *r.book, *r.pictures, kShocked[n]);
   }
   hits_.read(r);
+  shades_.read(r);
   figures_.resize(looks_.size());
   for (size_t i = 1; i < looks_.size(); ++i) {
     read_figure(r, find, looks_[i], figures_[i]);
@@ -763,6 +767,35 @@ RtcwGlowEye glow_eye(const ba::MaterialView& view) {
   return eye;
 }
 
+void RtcwThings::step_shades(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye) {
+  shades_.begin();
+  RtcwShadeEye from;
+  std::copy_n(eye.at, 3, from.at.begin());
+  std::copy_n(eye.axes[0].begin(), 3, from.ahead.begin());
+  for (const RtcwSceneFigure& told : scene.figures)
+    if (told.own) from.looking = (told.flags & kLooking) != 0;
+  for (size_t n = 0; n < standing_; ++n) {
+    const RtcwSceneFigure& told = *posed_figures_[n].first;
+    RtcwShadeBody body{.release = release_,
+                       .girth = told.girth,
+                       .dead = told.dead,
+                       .looking = (told.flags & kLooking) != 0,
+                       .own = told.own};
+    std::copy_n(told.origin, 3, body.at.begin());
+    static constexpr std::array<std::string_view, 3> kJoints{"tag_footleft", "tag_footright",
+                                                             "tag_torso"};
+    const std::vector<gc::RtcwJointAt> joints = gc::rtcw_figure_joints(
+        figures_[static_cast<size_t>(told.look)].figure, stood_.at(told.entity).pose, kJoints);
+    for (size_t k = 0; k < joints.size(); ++k) {
+      if (!joints[k].has) continue;
+      std::optional<RtcwShadeJoint>& to = k < 2 ? body.feet[k] : body.middle;
+      to.emplace().axes = joints[k].axes;
+      for (size_t i = 0; i < 3; ++i) to->at[i] = told.origin[i] + joints[k].at[i];
+    }
+    shades_.step(body, *tracer_, *f.map, from);
+  }
+}
+
 void RtcwThings::step_trails(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye) {
   const auto wet = [this](const float(&at)[3]) {
     return (tracer_->contents(at) & gc::kRtcwMaskWater) != 0;
@@ -964,6 +997,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   step_models(*scene);
   trace_on(*f.map);
   const RtcwGlowEye eye = glow_eye(*f.eye);
+  step_shades(f, *scene, eye);
   step_trails(f, *scene, eye);
   step_beams(f, *scene, eye);
   light_items(*scene, eye);
@@ -985,6 +1019,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   add_spirits(f);
   hand_.add(scene->hand, f, scene->time_ms, list_);
   hits_.add_marks(list_, scene->time_ms);
+  shades_.add(list_);
   beams_.add_discs(list_);
   air_.add(list_, eye, scene->time_ms);
   hits_.add_flying(list_, eye, scene->time_ms);
