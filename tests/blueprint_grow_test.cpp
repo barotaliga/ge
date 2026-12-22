@@ -204,15 +204,32 @@ TEST(dither_is_not_taken_for_a_pattern) {
 
 TEST(what_tiles_goes_on_tiling) {
   const bp::Grown g = grown(bricks(), bp::Kind::brick);
-  // The step across the wrapped edge is no more than that at any joint inside, bar the grain.
-  double edge = 0, inner = 0;
-  for (int y = 0; y < g.h; ++y) {
-    double step = 0;
-    for (int x = 0; x < g.w; ++x)
-      step += std::fabs(
-          static_cast<double>(g.height.v[static_cast<size_t>(y * g.w + x)] -
-                              g.height.v[static_cast<size_t>(((y + 1) % g.h) * g.w + x)]));
-    (y == g.h - 1 ? edge : inner) = std::max(y == g.h - 1 ? edge : inner, step);
+  // The step across the wrapped edge is no more than that at any joint inside, bar the grain, in
+  // every map and both ways.
+  const auto held = [&](const std::vector<float>& v, int parts, bool across) {
+    double edge = 0, inner = 0;
+    const int lines = across ? g.w : g.h, along = across ? g.h : g.w;
+    for (int n = 0; n < lines; ++n) {
+      double step = 0;
+      for (int k = 0; k < along; ++k)
+        for (int c = 0; c < parts; ++c) {
+          const auto at = [&](int line) {
+            const int x = across ? line : k, y = across ? k : line;
+            return static_cast<double>(v[static_cast<size_t>(parts * (y * g.w + x) + c)]);
+          };
+          step += std::fabs(at(n) - at((n + 1) % lines));
+        }
+      (n == lines - 1 ? edge : inner) = std::max(n == lines - 1 ? edge : inner, step);
+    }
+    return edge <= 1.15 * inner;
+  };
+  for (const bool across : {false, true}) {
+    CHECK(held(g.colour.l.v, 1, across));
+    CHECK(held(g.colour.a.v, 1, across));
+    CHECK(held(g.colour.b.v, 1, across));
+    CHECK(held(g.height.v, 1, across));
+    CHECK(held(g.normal, 3, across));
+    CHECK(held(g.rough.v, 1, across));
+    CHECK(held(g.occlusion.v, 1, across));
   }
-  CHECK(edge <= 1.15 * inner);
 }
