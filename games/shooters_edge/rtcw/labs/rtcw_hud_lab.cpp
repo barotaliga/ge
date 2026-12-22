@@ -19,7 +19,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <optional>
 #include <string>
 #include <utility>
 
@@ -149,11 +148,11 @@ lab::Picture side_by_side(const lab::Picture& theirs, const lab::Picture& ours) 
   return out;
 }
 
-// The game's picture `name` of the folder, when there is one the field's size.
-std::optional<lab::Picture> of_the_game(const std::string& folder, const std::string& name) {
-  if (folder.empty()) return std::nullopt;
-  std::optional<lab::Picture> p = lab::read_png(folder + "/" + name + ".png");
-  if (p && (p->width != kWide || p->height != kHigh)) p.reset();
+// The game's picture `name` of the folder; an empty one when there is none the field's size.
+lab::Picture of_the_game(const std::string& folder, const std::string& name) {
+  if (folder.empty()) return {};
+  lab::Picture p = lab::read_png(folder + "/" + name + ".png").value_or(lab::Picture{});
+  if (p.width != kWide || p.height != kHigh) p = {};
   return p;
 }
 
@@ -189,10 +188,11 @@ void run(lab::Lab& l) {
     hud::RtcwHudOps ops;
     hud::rtcw_hud_ops(art.file, in, ops);
 
-    const std::optional<lab::Picture> whole = of_the_game(folder, s.id);
-    const std::optional<lab::Picture> bare = of_the_game(folder, std::string(s.id) + "-plain");
-    const lab::Picture* theirs = whole && bare ? &*whole : nullptr;
-    const lab::Picture* plain = whole && bare ? &*bare : nullptr;
+    const lab::Picture whole = of_the_game(folder, s.id);
+    const lab::Picture bare = of_the_game(folder, std::string(s.id) + "-plain");
+    const bool there = whole.width > 0 && bare.width > 0;
+    const lab::Picture* theirs = there ? &whole : nullptr;
+    const lab::Picture* plain = there ? &bare : nullptr;
     ui::Image view = backdrop(plain);
     ui::DrawList list;
     list.begin(kWide, kHigh);
