@@ -90,13 +90,20 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   std::vector<uint32_t> sorted;
   sorted.reserve(scene.indices.size());
   d.face_draws.assign(scene.face_runs.size(), {0, 0});
-  std::vector<std::array<uint32_t, 4>> chunk_of;  // first, count, kind, surface
-  std::vector<std::array<float, 4>> cones;        // each chunk's normal cone (axis, cutoff)
+  std::vector<std::array<uint32_t, 4>> chunk_of;          // first, count, kind, surface
+  std::vector<std::array<float, 4>> cones;                // each chunk's normal cone (axis, cutoff)
+  std::vector<uint8_t> moves(scene.face_runs.size(), 0);  // a face of a model that moves
+  for (size_t m = 1; m < scene.map.models.size(); ++m) {
+    const Model& model = scene.map.models[m];
+    for (uint32_t i = 0; i < model.surface_count; ++i)
+      if (model.first_surface + i < moves.size()) moves[model.first_surface + i] = 1;
+  }
   for (int k = 0; k < kKinds; ++k) {
     d.range[k][0] = uint32_t(sorted.size());
     for (size_t f = 0; f < scene.face_runs.size(); ++f) {
       const uint32_t first = scene.face_runs[f][0], count = scene.face_runs[f][1];
-      if (count < 3 || !in_draw(scene.vertices[scene.indices[first]], Kind(k))) continue;
+      if (count < 3 || !in_draw(scene.vertices[scene.indices[first]], moves[f] != 0, Kind(k)))
+        continue;
       if (fall_of(Kind(k)) == Kind(k)) d.face_draws[f] = {uint32_t(sorted.size()), count};
       const bool curved = k == kSolid && f < scene.map.surfaces.size() &&
                           scene.map.surfaces[f].kind == SurfaceKind::patch;

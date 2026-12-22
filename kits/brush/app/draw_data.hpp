@@ -54,9 +54,10 @@ enum Kind : uint32_t {
   // (Texture::alpha): warped and painted as kWarp, two thirds (or one third) opaque as kGlass.
   kWarpGlass = 10,
   kWarpGlassThin = 11,
-  // A LIQUID'S FACES THAT STAND (a curtain of lava, slime behind a window, a waterfall): draws, no
-  // vertex's kind. The modern look leaves a liquid to the engine's pools, which cover its level
-  // tops alone (kLevelLiquid), so it draws these runs in the liquid's own kind (`fall_of`).
+  // A LIQUID'S FACES NO POOL COVERS: those that stand (a curtain of lava, slime behind a window, a
+  // waterfall) and a moving model's (a tank that fills, a vat that drains). Draws, no vertex's
+  // kind. The modern look leaves a liquid to the engine's pools, which cover the world's level tops
+  // alone (kLevelLiquid), so it draws these runs in the liquid's own kind (`fall_of`).
   kWaterFall = 12,
   kSlimeFall = 13,
   kLavaFall = 14
@@ -122,11 +123,12 @@ struct DrawVertex {
   uint32_t anim;
 };
 static_assert(sizeof(DrawVertex) == 80);
-// Whether draw `k` holds the face with corner `v`: its own kind's, and a liquid's standing face its
-// fall's too (the classic looks draw the one, the modern look the other).
-inline bool in_draw(const DrawVertex& v, Kind k) {
+// Whether draw `k` holds the face with corner `v`, a moving model's when `moves`: its own kind's,
+// and a liquid's face no pool covers its fall's too (the classic looks draw the one, the modern
+// look the other).
+inline bool in_draw(const DrawVertex& v, bool moves, Kind k) {
   if (v.kind != uint32_t(fall_of(k))) return false;
-  return fall_of(k) == k || (v.nrm[1] < kLevelLiquid && v.nrm[1] > -kLevelLiquid);
+  return fall_of(k) == k || moves || (v.nrm[1] < kLevelLiquid && v.nrm[1] > -kLevelLiquid);
 }
 // The bits the GPU's copy of a vertex's kind carries (Scene::marks) above the kind itself:
 // - kKindFinish: the face's texels' alpha in `textures` is MapPicture::shine's brightness, not a
