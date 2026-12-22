@@ -1,0 +1,18 @@
+---
+title: A light's code costs every pixel of the shader that holds it; sort the faces on the cull, not in the shader
+date: 2026-12-22
+scope: kits/brush/app/bsp_cull.wgsl, kits/brush/app/bsp.wgsl, kits/brush/app/face_reach.cpp
+concepts: [face-class, untaken-code, registers, figures-shadows, tiles, knockout, se-timedemo, spans]
+---
+
+The modern faces' shader held the moment's lights and the real-time sky for every face; parting the
+solid faces in three runs by what can reach them took 0.4 to 1.1 ms off 2560x1440 (docs/perf.md).
+A new term in the modern look goes in the class that needs it, never in `fs_modern_plain`.
+
+- The figures' shadows did NOT gain from being narrowed: a draw a face, a draw a light, a cone's
+  volume and an 8 x 8 tile pick by compute were each slower than the one screen triangle. One of
+  them read 1 ms faster only because its triangle was wound backwards and culled: check the
+  picture before believing a time.
+- Base and change run in turn, three times each: one run's median moves by 0.4 ms.
+- Which term costs is found by taking its code out of a scratch build, not by its cvar.
+- `se-client --game=<dir> --map=<m> --views=<getpos> --spans=200` times one spot a player reports.

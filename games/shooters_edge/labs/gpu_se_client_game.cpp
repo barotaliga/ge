@@ -63,6 +63,7 @@
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/gpu_se_client.hpp"
 #include "shooters_edge/labs/staged.hpp"
+#include "shooters_edge/labs/view_spans.hpp"
 #include "shooters_edge/labs/warp_film.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -788,6 +789,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
                   {{"map", lab.arg("map")}, {"views", views}}},
                  gl::Picture{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba},
                  gl::Det::measured);
+        if (const int spans = static_cast<int>(lab.arg_num("spans")); spans > 0)
+          shooters_edge::labs::time_view(lab, *device, *world[k], out, view, fx, shown_hand, spans,
+                                         id);
         // THE FILM (--film=<frames>): the enhanced look run on from the view's moment, a thirtieth
         // of a second a frame, kept as an animated GIF (the flames, the sparks, the water moving).
         // With `--hand`, the weapon in hand is stepped through the film at rest (its breath), from

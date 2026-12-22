@@ -210,6 +210,34 @@ look is at 45 dB under dm3's water and 60 dB and up in every other view but one 
 | Where a texel's four neighbours lie together in the atlas, the sampler blends them, not four loads | `bsp.wgsl` |
 | The figures' shadows look only at the map's lights with a figure in the way, and ask about pools once a pixel, only when a light lies in one | `bsp.wgsl`, `bsp_draw_prepare.cpp` |
 
+THE FACES SORTED BY THE LIGHT THAT CAN REACH THEM (M124). The same lesson a face at a time: the
+moment's lights (a flash, a blast, a glowing shot) and the sky in real time were in the shader of
+every face, and a face neither can reach paid for both. The cull now parts the solid faces in three
+runs (`FaceClass`), each drawn by the shortest entry that lights it right. The same demos and Mac,
+`--stride=24`, three runs each of base and change in turn:
+
+| Frame (GPU span, median ms) | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| Before | 7.92 | 8.12 | 5.89 |
+| After | 6.82 | 7.52 | 5.44 |
+| of it the map's faces (`bsp`) | 2.52 → 1.86 | 2.83 → 2.18 | 1.74 → 1.44 |
+| of it the figures' shadows (`bsp.figures`) | 0.99 → 0.82 | 0.87 → 0.77 | 0.66 → 0.54 |
+
+| What changed | Where |
+| --- | --- |
+| Each solid face drawn with the moment's lights only where one reaches its box from its lit side, with the sky only where its leaf can see one by the map's visibility, else with neither | `brush/app/face_reach.cpp`, `bsp_cull.wgsl`, `bsp.wgsl` |
+| The moment's lights read off the light grid's list for the pixel's cell, each one's place tested before the whole of it is read (Quake II's demo has 10 to 32 a frame) | `bsp.wgsl` |
+| The lights whose figures throw shadows in a short list of their own in the frame's uniforms, not found among all the map's lights at each pixel | `bsp.wgsl`, `bsp_draw_prepare.cpp` |
+
+The sorting costs the CPU 0.05 to 0.15 ms a frame (`bsp.cull`), which the graphics card's time hides.
+
+Tried and left out, for the figures' shadows: a draw a face, a draw a light, a cone's volume drawn
+for each light, and a compute pass that picks the 8 x 8 tiles a shadow can fall in (it costs 0.8 ms
+to find them, and the pass that draws only them is no shorter: 1.2 ms slower in Quake). The pictures:
+the classic look the same byte for byte in Quake and Quake II; the modern look too, but for 0.07%
+of the pixels on e1m1, a strip over a door in a room no sky can be seen from, which no longer shows
+the sky's light leaking in.
+
 ### The colour of fire
 
 `render::blackbody` integrates Planck's law over 401 wavelengths, and every flame and live blast
