@@ -70,13 +70,13 @@ TEST(a_fresh_config_reads_the_shipped_level) {
             std::to_string(gc::preset_level(w.con.cvars(), sm::quality_table())));
 }
 
-TEST(every_drawn_switch_is_in_the_table_and_no_bake) {
+TEST(every_drawn_switch_is_in_the_table) {
   const gc::PresetTable& t = sm::quality_table();
   for (const ge::classic::SwitchSpec& s : ge::classic::switches()) {
     const std::string name(s.id);
     bool in = false;
     for (const gc::PresetRow& r : t.rows) in = in || r.cvar == name;
-    const bool wanted = !s.bake && s.group != "SOUND";  // a level never starts a bake
+    const bool wanted = s.group != "SOUND";
     CHECK_MSG(in == wanted, name + (wanted ? " is missing from the table" : " must stay out"));
   }
 }

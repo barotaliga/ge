@@ -15,10 +15,12 @@
 // ge:keywords models sprites replaced glb pictures wad remade-sounds remaster left-alone
 // ge:keywords full-colour q3 pk3 files_textures read-in-place
 // ge:skill classicenhance testing
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
 #include <string>
 #include <thread>
@@ -94,6 +96,13 @@ std::vector<uint8_t> fixture_pack() {
   return out;
 }
 
+// Whether `report`'s run ran exactly the stages of `asked`.
+bool ran_only(const ce::RunReport& report, std::initializer_list<ce::Stage> asked) {
+  for (const ce::StageResult& r : report.stages)
+    if (r.ran != (std::find(asked.begin(), asked.end(), r.stage) != asked.end())) return false;
+  return report.stages.size() == std::size(ce::kStages);
+}
+
 std::string read_text(const fs::path& p) {
   std::ifstream f(p);
   return {std::istreambuf_iterator<char>(f), {}};
@@ -121,8 +130,11 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
   const fs::path dir = ge::classic::pack_dir(root, sha);
   CHECK(report.dir == dir);
-  CHECK(report.stages.size() == 6);
-  for (const ce::StageResult& r : report.stages) CHECK(r.ran && r.files > 0);
+  // Every stage but the redrawn walls, which today's upscalers never ask for.
+  using ce::Stage;
+  CHECK(ran_only(report, {Stage::pack, Stage::textures, Stage::lightmaps, Stage::sounds,
+                          Stage::models, Stage::pictures}));
+  for (const ce::StageResult& r : report.stages) CHECK(r.files > 0 || !r.ran);
   CHECK(fs::file_size(dir / "pack" / "pak0.pak") == src.pack.size());
   CHECK(read_text(dir / "NOTICE.txt").find("do not share") != std::string::npos);
   CHECK(read_text(dir / "source.txt").find(sha) != std::string::npos);
@@ -198,7 +210,20 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   // A rerun skips every stage; a new scale reruns the textures, the rebake that reads their
   // colours and the pictures upscaled at it; --force reruns all.
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
-  for (const ce::StageResult& r : report.stages) CHECK(!r.ran && r.note == "up to date");
+  for (const ce::StageResult& r : report.stages)
+    CHECK(!r.ran && (r.note == "up to date" || r.stage == Stage::redrawn));
+  // The upscaler that draws the walls apart (r_upscaler 2) runs its own stage and no other, into
+  // its own folder and record; back to the default, everything is still current.
+  const std::string enhanced = read_text(dir / "textures" / "index.txt");
+  opts.upscaler = 2;
+  CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
+  CHECK(ran_only(report, {Stage::redrawn}));
+  CHECK(fs::exists(dir / "textures-blueprint" / "index.txt"));
+  CHECK(!ge::classic::recorded_key(dir, "textures-blueprint").empty());
+  CHECK(read_text(dir / "textures" / "index.txt") == enhanced);
+  CHECK(ce::run_pipeline(src, root, opts, &report, &error) && ran_only(report, {}));
+  opts.upscaler = ge::classic::kDefaultUpscaler;
+  CHECK(ce::run_pipeline(src, root, opts, &report, &error) && ran_only(report, {}));
   // A glow an earlier run left beside a texture that no longer glows (a glow range since
   // changed) is removed by the rerun, so it is never read and drawn again.
   std::vector<fs::path> stale;
@@ -211,15 +236,13 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   CHECK(!stale.empty());
   opts.textures.scale = 3;
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
-  CHECK(!report.stages[0].ran && report.stages[1].ran && report.stages[2].ran &&
-        !report.stages[3].ran && !report.stages[4].ran && report.stages[5].ran);
+  CHECK(ran_only(report, {Stage::textures, Stage::lightmaps, Stage::pictures}));
   for (const fs::path& p : stale) CHECK_MSG(!fs::exists(p), p.string());
   opts.force = true;
   opts.only = {ce::Stage::lightmaps};
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
-  CHECK(!report.stages[0].ran && !report.stages[1].ran && report.stages[2].ran &&
-        !report.stages[3].ran && !report.stages[4].ran && !report.stages[5].ran);
-  CHECK(ge::classic::read_records(dir).size() == 6);
+  CHECK(ran_only(report, {Stage::lightmaps}));
+  CHECK(ge::classic::read_records(dir).size() == 7);
   ge::test::clear_dir(root);
 }
 
@@ -254,6 +277,7 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   ce::RunOptions opts;
   opts.textures.scale = 2;
   opts.sounds.extend = 0;
+  opts.upscaler = 2;  // the redrawn walls' stage too
   opts.progress = [&](const ce::Progress& p) {
     if (p.before && p.after && p.after->width == 2 * p.before->width) pictures++;
     seen.push_back(p);
@@ -277,7 +301,7 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   // A rerun reports every stage up to date.
   seen.clear();
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
-  CHECK(seen.size() == 6);
+  CHECK(seen.size() == std::size(ce::kStages));
   for (const ce::Progress& p : seen) CHECK(p.kind == ce::Progress::Kind::skipped);
 
   // Cancelled on the first texture of a fresh cache: the stage fails as cancelled and nothing
@@ -326,7 +350,7 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   while (job.running()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
   const ce::BoardView v = job.view();
   CHECK_MSG(v.finished && !v.failed, v.error);
-  CHECK(job.report().stages.size() == 6);
+  CHECK(job.report().stages.size() == std::size(ce::kStages));
   ge::test::clear_dir(root);
 }
 
