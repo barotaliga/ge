@@ -41,7 +41,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.moveright | +moveright / -moveright | Held: sidestep right | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cmd.speed | +speed / -speed | Held: toggles walk and run against cl_run | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cmd.attack | +attack / -attack | Held: fire the weapon (primary fire) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
-| cmd.button1 | +button1 / -button1 | Held: the talk button (shows the chat balloon) | engine | missing | rank 3: no such command |
+| cmd.button1 | +button1 / -button1 | Held: the talk button (shows the chat balloon) | engine | partial | rtcw/net/rtcw_remote.cpp tells it while a menu is open; no command of that name |
 | cmd.useitem | +useitem / -useitem | Held: use the selected inventory item (SP holdables) | engine | done | rtcw/client/rtcw_own_hands |
 | cmd.salute | +salute / -salute | Held: the salute/gesture button | game | done | rtcw/client/rtcw_own_hands |
 | cmd.button4 | +button4 / -button4 | Held: walk button (slow, quiet movement) | engine | missing | rank 2: no such command |
@@ -132,7 +132,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.cg_teamchatsonly | MP: cg_teamChatsOnly | show only team chat (default 0, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_uselessnostalgia | MP: cg_uselessNostalgia | the old-style option toggle (menus' "nostalgia" setting) (default 0, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
 | cvar.cg_viewsize | cg_viewsize | Size of the 3D view in percent (registered here so the client can read it) (default 100, ARCHIVE) | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars_screen.cpp) |
-| cvar.cg_voicespritetime | MP: cg_voiceSpriteTime | how long the voice chat icon shows over a player, ms (default 6000, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
+| cvar.cg_voicespritetime | MP: cg_voiceSpriteTime | how long the voice chat icon shows over a player, ms (default 6000, ARCHIVE) | game | done | rtcw/client/rtcw_cvars_play.cpp |
 | cvar.cg_wolfparticles | cg_wolfparticles | Draw the game's particle effects (default 1, ARCHIVE) | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_zoomdefaultsniper | MP: cg_zoomDefaultSniper | the sniper scope's starting zoom (default 20, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
 | cvar.cg_zoomstepsniper | MP: cg_zoomstepsniper | zoom step per wheel click with the sniper scope (default 2, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
