@@ -15,7 +15,8 @@
 // its files another way says so in its layout: the archives over the loose files (each
 // directory's packs win over its loose files), other zip endings (`.pkz`), and every archive
 // whose name is `pak` and a digit numbered by the digits (`pak1.pkz`, `pak2-maps.pak`; equal
-// numbers by name), every other name after them by name.
+// numbers by name), every other name after them by name; and archives named by a prefix left out
+// (`off_prefixes`) or put over all the directory's others (`top_prefixes`).
 //
 // ARCHIVES INSIDE ARCHIVES. An archive mounts the archives in its own top folder (`*.pak`, `*.pk3`,
 // `*.pkz`) the way a game directory mounts its own: over itself, numbered packs by number and the
@@ -43,6 +44,7 @@
 // ge:keywords vfs search-path gamedir game-directory mount pak pk3 pk3dir zip loose-files override
 // ge:keywords find lookup hash no-allocation read view list priority add_game game-layout
 // ge:keywords archives-over-loose pkz game_archives read_from_pack one-file load-order
+// ge:keywords pack-priority top-prefixes off-prefixes prefix-order
 // ge:keywords nested-archive pak-in-pak archive-inside-archive inner-archive
 // ge:skill vfs
 // ge:test tests/vfs_search_test.cpp
@@ -105,6 +107,10 @@ struct GameLayout {
   // Archives whose lower-cased name starts with one of these are not mounted (a game whose two
   // programs share a folder and each leave the other's packs alone).
   std::vector<std::string> off_prefixes = {};
+  // Archives whose lower-cased name starts with one of these are mounted over every other archive
+  // of the directory, numbered or not, by name among themselves (a program whose own packs win over
+  // the ones its folder's programs share). One that is off, by either rule above, stays off.
+  std::vector<std::string> top_prefixes = {};
 };
 
 // Mounts the game directory `<root>/<game>`; false with the reason (naming the file) in `*error`.

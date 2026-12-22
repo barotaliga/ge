@@ -193,6 +193,29 @@ RtcwHead head_of(const Play& p, const Player& ps) {
   return head;
 }
 
+// The signs over the heads of those a snapshot tells of, as the one who watches is to see them.
+std::vector<RtcwSign> signs_of(const Play& p, const RtcwDemoView& view) {
+  constexpr size_t kSide = 3;
+  const Player& ps = view.player;
+  const RtcwSignEye looking{.release = p.release,
+                            .side = ps.persistant[kSide],
+                            .play_as = ps.stats[gc::kRtcwStatPlayerClass],
+                            .health = ps.stats[gc::kRtcwStatHealth]};
+  std::vector<RtcwSign> signs;
+  for (const Entity& e : view.entities) {
+    if (e.type != gc::kRtcwTypePlayer || e.client < 0) continue;
+    const auto who = size_t(e.client);
+    const bool known = p.match.texts && who < p.match.texts->players.size();
+    RtcwSignCall call;
+    if (who < p.match.spoke.size())
+      call = {.until_ms = p.match.spoke[who].until, .picture = p.match.spoke[who].sign};
+    const RtcwSign sign =
+        rtcw_sign_over(e, known ? p.match.texts->players[who].side : 0, call, looking, p.time_ms);
+    if (sign.picture != nullptr) signs.push_back(sign);
+  }
+  return signs;
+}
+
 RtcwBreath breath_told(const DemoState& s) {
   const auto rule = std::ranges::find(s.serverinfo, "g_enableBreath",
                                       &std::pair<std::string, std::string>::first);
@@ -204,13 +227,14 @@ RtcwBreath breath_told(const DemoState& s) {
 // What hums with no entity of the game's hums from a number no entity has, counted down from the
 // last: the same one for as long as it lasts, unless an entity comes to need it.
 void list_hums(DemoState& s, const Play& p, const RtcwEffectsTold& told) {
-  constexpr int32_t kOldMs = 1000, kNumbers = 64;
+  constexpr int32_t kOldMs = 1000, kNumbers = 256;
   if (std::abs(p.time_ms - told.hums_ms) > kOldMs) return;
   for (const RtcwEffectHum& hum : told.hums) {
     DemoEntity& x = s.entities[s.entities.size() - 3 - size_t(hum.cause % kNumbers)];
     if (x.present) continue;
     x.origin = {hum.at[0], hum.at[1], hum.at[2]};
     x.loop = listed_sound(s, hum.name);
+    x.loop_volume = int(hum.loud * 255);
     x.present = x.own_drawn = true;
   }
 }
@@ -469,6 +493,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->scene.hand = hand_of(p, *view);
   view->scene.head = head_of(p, copy);
   view->scene.breath = breath_told(s);
+  view->scene.signs = signs_of(p, *view);
   fades_of_camera(p);
   hud::rtcw_hud_watch(ps, p.time_ms, p.hud);
   p.hud.chosen = ps.weapon;

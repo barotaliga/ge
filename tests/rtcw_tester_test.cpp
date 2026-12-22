@@ -18,7 +18,9 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester.hpp"
+#include "shooters_edge/rtcw/server/rtcw_tester_fight.hpp"
 
 namespace {
 
@@ -157,4 +159,52 @@ TEST(he_gives_up_on_what_he_sees_but_cannot_reach) {
   t.plan = kUp;
   p.play(t, 60'000);
   CHECK(t.given_up.size() == 1 && t.step == 1);
+}
+
+TEST(the_gun_is_the_one_for_the_distance) {
+  gc::RtcwPlayerState ps;
+  const auto takes = [&](int32_t gun, int32_t rounds) {
+    ps.weapons[gun / 32] |= 1 << (gun % 32);
+    ps.ammo_clip[size_t(gc::rtcw_sp_clip_slot(gun))] = rounds;
+  };
+  CHECK(sv::rtcw_tester_gun(ps, 100) == gc::kRtcwWeaponKnife);
+  takes(gc::kRtcwWeaponMp40, 32);
+  CHECK(sv::rtcw_tester_gun(ps, 1500) == gc::kRtcwWeaponMp40);
+  takes(gc::kRtcwWeaponFg42scope, 20);
+  CHECK(sv::rtcw_tester_gun(ps, 100) == gc::kRtcwWeaponMp40);
+  CHECK(sv::rtcw_tester_gun(ps, 1500) == gc::kRtcwWeaponFg42scope);
+  // Between the two he keeps the one in his hands.
+  CHECK(sv::rtcw_tester_gun(ps, 400) == gc::kRtcwWeaponMp40);
+  ps.weapon = gc::kRtcwWeaponFg42scope;
+  CHECK(sv::rtcw_tester_gun(ps, 400) == gc::kRtcwWeaponFg42scope);
+}
+
+TEST(cover_is_the_nearest_place_nobody_sees) {
+  Passage p;
+  // Seen from high over the start, he goes down behind the ledge.
+  p.r->game.clients[0].origin[0] = 350;
+  p.r->game.clients[0].origin[2] = 76.125f;
+  const std::array<Vec3f, 1> eyes = {{{100, 0, 110}}};
+  const auto way = sv::rtcw_way_cover(*p.r, p.ways, 0, eyes, 300);
+  CHECK(!way.empty());
+  if (!way.empty()) CHECK(way.back().at.x > 400 && way.back().at.z < 30);
+  CHECK(sv::rtcw_way_cover(*p.r, p.ways, 0, eyes, 20).empty());
+}
+
+TEST(he_steps_aside_from_a_rocket) {
+  Passage p;
+  CHECK(sv::sh::length(sv::rtcw_tester_dodges(*p.r, 0)) == 0);
+  constexpr gc::RtcwCharge kRocket{.name = "rocket", .thrown = false};
+  constexpr int32_t kIt = 200;
+  sv::RtcwMissileInAir& rocket = p.r->missiles.emplace_back();
+  rocket.entity = kIt;
+  rocket.charge = &kRocket;
+  rocket.shooter = 1;
+  sv::RtcwEnt& it = p.r->game.ents[kIt];
+  it.r.origin = {500, 10, 24};
+  it.s.pos.delta[0] = -900;
+  const Vec3f away = sv::rtcw_tester_dodges(*p.r, 0);
+  CHECK(away.y < -0.9f);  // it passes on his other side
+  it.s.pos.delta[0] = 900;
+  CHECK(sv::sh::length(sv::rtcw_tester_dodges(*p.r, 0)) == 0);
 }
