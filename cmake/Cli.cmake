@@ -48,7 +48,8 @@ function(ge_add_cli)
   # runs fake traffic with the engine's own network (engine/net). ge_save: `ge save inspect` reads
   # save files (engine/save/file.hpp). ge_snow: `ge snow` reads a saved snow layer
   # (engine/snow/snapshot.hpp). ge_texgen: `ge texture` parses and bakes texture recipes
-  # (engine/texgen). ge_blueprint: `ge texture grow` (engine/blueprint). ge_mod: `ge mod check` runs the engine's mod loader. ge_vfs: `ge pak` reads
+  # (engine/texgen). ge_blueprint: `ge texture grow` (engine/blueprint). ge_mod: `ge mod check`
+  # runs the engine's mod loader. ge_vfs: `ge pak` reads
   # and writes content archives (engine/vfs). ge_toolkit: the command groups ge shares with every
   # game's player CLI (engine/toolkit: `ge pak`), their outcome and findings. ge_shader: `ge shader`
   # cuts and measures shaders (engine/shader).

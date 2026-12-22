@@ -165,7 +165,8 @@ void run(lab::Lab& lab) {
     const auto p = lab::read_png(file);
     const std::string name = std::filesystem::path(file).stem().string();
     if (!p) {
-      lab.fail("cannot read " + file, "pass 8-bit RGB or RGBA PNG files kept outside the tree");
+      lab.fail("cannot read " + file,
+               "next: pass --files 8-bit RGB or RGBA PNG files kept outside the tree");
       continue;
     }
     const texgen::Maps m =
