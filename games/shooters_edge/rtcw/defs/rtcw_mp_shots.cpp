@@ -27,8 +27,8 @@ constexpr RtcwGun kGuns[] = {
 
 // A blast reaches as many units as it takes health in its middle.
 constexpr RtcwCharge grenade(int32_t weapon) {
-  return {.weapon = weapon,
-          .name = "grenade",
+  return {.name = "grenade",
+          .weapon = weapon,
           .blast = 250,
           .reach = 250,
           .speed = 900,
@@ -39,16 +39,16 @@ constexpr RtcwCharge grenade(int32_t weapon) {
 constexpr RtcwCharge kCharges[] = {
     grenade(kRtcwMpWeaponGrenadeLauncher),
     grenade(kRtcwMpWeaponGrenadePineapple),
-    {.weapon = kRtcwMpWeaponDynamite,
-     .name = "dynamite",
+    {.name = "dynamite",
+     .weapon = kRtcwMpWeaponDynamite,
      .laid = true,
      .blast = 600,
      .reach = 600,
      .speed = 400,
      .aside = 20,
      .burst_death = kRtcwDeathDynamiteSplash},
-    {.weapon = kRtcwMpWeaponPanzerfaust,
-     .name = "rocket",
+    {.name = "rocket",
+     .weapon = kRtcwMpWeaponPanzerfaust,
      .thrown = false,
      .blast = 400,
      .reach = 400,
@@ -57,8 +57,8 @@ constexpr RtcwCharge kCharges[] = {
      .burst_death = kRtcwDeathRocketSplash,
      .strike_death = kRtcwDeathRocket},
     // The lieutenant's marker: what it calls down is not its own burst.
-    {.weapon = kRtcwMpWeaponSmokeGrenade,
-     .name = "smoke",
+    {.name = "smoke",
+     .weapon = kRtcwMpWeaponSmokeGrenade,
      .blast = 140,
      .reach = 140,
      .speed = 900,

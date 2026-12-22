@@ -29,8 +29,8 @@ constexpr int32_t kFrameMs = 100;
 RtcwEnt& ent_of(RtcwGameRules& r, int32_t entity) { return r.game.ents[size_t(entity)]; }
 
 // What it strikes takes the most of a rocket, and little is left for those beside it.
-constexpr gc::RtcwCharge kFlying = {.weapon = gc::kRtcwWeaponPanzerfaust,
-                                    .name = "",
+constexpr gc::RtcwCharge kFlying = {.name = "",
+                                    .weapon = gc::kRtcwWeaponPanzerfaust,
                                     .thrown = false,
                                     .blast = 20,
                                     .reach = 60,

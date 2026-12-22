@@ -69,7 +69,7 @@ void answered(RtcwGameRules& r, int32_t slot, std::string_view speaker, std::str
 void trails(RtcwGameRules& r, const RtcwShell& shell) {
   constexpr int kTrails = 7;
   constexpr float kSlow = 500, kFaster = 500;
-  static constexpr gc::RtcwCharge kTrail{.weapon = gc::kRtcwMpWeaponSmoketrail, .name = "WP"};
+  static constexpr gc::RtcwCharge kTrail{.name = "WP", .weapon = gc::kRtcwMpWeaponSmoketrail};
   for (int i = 0; i < kTrails; ++i) {
     const float x = either_way(r), y = either_way(r);
     sh::Vec3f way{x, y, 1};
