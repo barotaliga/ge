@@ -78,7 +78,8 @@ env:
 #   - each queue run's `scope` job cancels the queue runs whose group GitHub has thrown away (a PR ahead
 #     failed or left, so the queue rebuilt its groups), which would otherwise run to the end;
 #   - every heavy job has a timeout near twice its usual time, so a hung runner frees up.
-# The daily run has a group of its own and is never cancelled either.
+# The daily run has a group of its own and is never cancelled either; its test rows run two at a
+# time, so it leaves the merge queue its runners (`test`).
 concurrency:
   group: ${{ github.event_name == 'schedule' && format('ci-daily-{0}', github.run_id) || format('ci-{0}{1}', github.ref, (github.event.action == 'labeled' && github.event.label.name != 'full-ci') && format('-label-{0}', github.run_id) || '') }}
   cancel-in-progress: ${{ github.event_name != 'schedule' && github.event_name != 'push' }}
@@ -319,6 +320,12 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
+      # THE DAILY RUN LEAVES THE QUEUE ITS RUNNERS: GitHub starts it when it has room, often six
+      # hours or more after the cron, so it lands in the working day whatever time is written above. Its
+      # rows are six jobs of one to two hours on the pool the queue compiles on; all at once they
+      # held a queued merge for half an hour. Two at a time they take about five hours, every row
+      # still run.
+      max-parallel: ${{ github.event_name == 'schedule' && 2 || 20 }}
       matrix:
         include: ${{ fromJSON(needs.scope.outputs.rows) }}
     env:
@@ -733,7 +740,8 @@ jobs:
     needs: scope
     if: needs.scope.outputs.code == 'true' && needs.scope.outputs.full == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    # The whole tree (the daily run) passes 90 minutes: it was cut off there with files unread.
+    timeout-minutes: 240
     env:
       CXX: g++
       CMAKE_C_COMPILER_LAUNCHER: ccache
