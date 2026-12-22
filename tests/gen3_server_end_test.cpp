@@ -42,14 +42,6 @@ struct PlainGame : ToyGame {
 
 }  // namespace
 
-template void gn::server_start<ToyGame>(gn::ServerEnd<ToyGame>&, const gn::ServerConfig&, gn::Send);
-template void gn::server_receive<ToyGame>(gn::ServerEnd<ToyGame>&, const ge::net::Address&,
-                                          std::span<const uint8_t>, int32_t);
-template void gn::server_command<ToyGame>(gn::ServerEnd<ToyGame>&, int, std::string_view);
-template void gn::server_frame<ToyGame>(gn::ServerEnd<ToyGame>&, int32_t);
-template void gn::server_rcon_answer<ToyGame>(gn::ServerEnd<ToyGame>&, const ge::net::Address&,
-                                              std::string_view);
-
 TEST(this_machine_is_loopback_and_own_network_the_private_blocks) {
   struct Where {
     ge::net::Address address;

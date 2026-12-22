@@ -232,36 +232,76 @@ void server_empty(ServerEnd<G>& end, const std::string& told, std::vector<std::s
   said.push_back("Everyone was let go: " + told);
 }
 
+namespace server_desk_detail {
+
+using Words = std::vector<std::string>;
+
+// One line of the console: its word, how many words it takes to be ours, and what it does.
+template <class G>
+struct DeskLine {
+  std::string_view word;
+  size_t least;
+  void (*run)(ServerEnd<G>&, ServerDesk&, const Words&, Words& said);
+};
+
+template <class G>
+void say_told(const ServerEnd<G>& end, std::string_view title, int string, Words& said) {
+  said.emplace_back(title);
+  say_info(end.game.strings[size_t(string)], said);
+}
+
+template <class G>
+inline constexpr DeskLine<G> kDeskLines[] = {
+    {"say", 1,
+     [](ServerEnd<G>& end, ServerDesk&, const Words& words, Words&) {
+       if (words.size() < 2) return;  // none said, none sent
+       server_command(end, -1, "chat \"console: " + words_from(words, 1) + "\n\"");
+     }},
+    {"kick", 1,
+     [](ServerEnd<G>& end, ServerDesk& desk, const Words& words, Words& said) {
+       kick(end, desk, words, said);
+     }},
+    {"clientkick", 2,
+     [](ServerEnd<G>& end, ServerDesk& desk, const Words& words, Words& said) {
+       kick_slot(end, desk, words[1], said);
+     }},
+    {"status", 1,
+     [](ServerEnd<G>& end, ServerDesk& desk, const Words&, Words& said) {
+       say_status(end, desk, said);
+     }},
+    {"dumpuser", 1,
+     [](ServerEnd<G>& end, ServerDesk&, const Words& words, Words& said) {
+       say_user(end, words, said);
+     }},
+    {"serverinfo", 1,
+     [](ServerEnd<G>& end, ServerDesk&, const Words&, Words& said) {
+       say_told(end, "Server info settings:", kCsServerInfo, said);
+     }},
+    {"systeminfo", 1,
+     [](ServerEnd<G>& end, ServerDesk&, const Words&, Words& said) {
+       say_told(end, "System info settings:", kCsSystemInfo, said);
+     }},
+    {"heartbeat", 1,
+     [](ServerEnd<G>&, ServerDesk& desk, const Words&, Words&) { desk.beat_asked = true; }},
+    {"killserver", 1,
+     [](ServerEnd<G>& end, ServerDesk&, const Words&, Words& said) {
+       server_empty(end, "killserver", said);
+     }},
+};
+
+}  // namespace server_desk_detail
+
 // The line `words` (a command already cut) answered; false when it is the game's own.
 template <class G>
 bool server_line(ServerEnd<G>& end, ServerDesk& desk, const std::vector<std::string>& words,
                  std::vector<std::string>& said) {
-  namespace d = server_desk_detail;
   if (words.empty()) return false;
-  const auto is = [&words](std::string_view word) { return same_word(words[0], word); };
-  if (is("status")) {
-    d::say_status(end, desk, said);
-  } else if (is("serverinfo") || is("systeminfo")) {
-    const bool system = is("systeminfo");
-    said.emplace_back(system ? "System info settings:" : "Server info settings:");
-    d::say_info(end.game.strings[size_t(system ? kCsSystemInfo : kCsServerInfo)], said);
-  } else if (is("dumpuser")) {
-    d::say_user(end, words, said);
-  } else if (is("kick")) {
-    d::kick(end, desk, words, said);
-  } else if (is("clientkick") && words.size() > 1) {
-    d::kick_slot(end, desk, words[1], said);
-  } else if (is("say")) {  // none said, none sent
-    if (words.size() > 1)
-      server_command(end, -1, "chat \"console: " + d::words_from(words, 1) + "\n\"");
-  } else if (is("heartbeat")) {
-    desk.beat_asked = true;
-  } else if (is("killserver")) {
-    server_empty(end, "killserver", said);
-  } else {
-    return false;
+  for (const auto& line : server_desk_detail::kDeskLines<G>) {
+    if (words.size() < line.least || !same_word(words[0], line.word)) continue;
+    line.run(end, desk, words, said);
+    return true;
   }
-  return true;
+  return false;
 }
 
 // What the end kept for this console (`notes`, `rcon_notes`), then each remote line that passed
