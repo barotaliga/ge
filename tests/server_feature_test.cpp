@@ -93,6 +93,15 @@ TEST(admin_no_password_no_remote_console) {
             said_to(t, "Ana"));
 }
 
+TEST(admin_a_password_inside_the_word_rcon_still_works) {
+  gs::AdminTrialConfig c;
+  c.rcon_password = "con";
+  const gs::AdminTrial t = gs::run_admin_trial(c);
+  CHECK_MSG(t.bo_kicked && t.cy_banned, said_to(t, "Ana"));
+  for (const std::string& l : t.log)
+    CHECK_MSG(l.find("rcon by") == std::string::npos || l.find(": con ") == std::string::npos, l);
+}
+
 TEST(admin_ban_words_on_the_console) {
   ge::console::Console con(true);
   std::map<std::string, std::string> files;
@@ -129,17 +138,25 @@ TEST(admin_ban_words_on_the_console) {
         text = files[std::string(n)];
         return true;
       },
-      nullptr);
+      [&](std::string_view n, std::string_view text) {
+        files[std::string(n)] = std::string(text);
+        return true;
+      });
   gs::ServerConfig c2;
   gs::add_server_cvars(con2.cvars(), c2, gs::sample_game());
   gs::features_attach(f2, con2);
+  con2.execute("addip 10.1.2.3");  // from server.cfg, before the kept list is read: it stays
+  CHECK(files["listip.cfg"].find("addip 10.0.0.7 safe") != std::string::npos);
   gs::features_frame(f2);  // no server yet: the read waits for one
   gs::Server s;
   s.features = &f2;
   std::string error;
   CHECK_MSG(gs::server_open(s, gs::sample_game(), c2, nullptr, nullptr, error), error);
   gs::server_frame(s);
-  CHECK(again.bans.entries.size() == 1);
+  CHECK(again.bans.entries.size() == 2);
+  CHECK_MSG(files["listip.cfg"].find("addip 10.0.0.7 safe") != std::string::npos &&
+                files["listip.cfg"].find("addip 10.1.2.3") != std::string::npos,
+            files["listip.cfg"]);
   gs::server_close(s);
 }
 
