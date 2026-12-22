@@ -309,3 +309,29 @@ TEST(a_wide_lamp_lights_the_wall_it_hangs_on) {
   CHECK(near(rl::lamp_turn(wide, 10, 20), 0.5, 0.02));
   CHECK(rl::lamp_turn(wide, -0.1, 1) == 0);
 }
+
+// A floor that runs on under a block is lit up to the block's foot: its points inside take the
+// light of those in the open, and no dark line runs along the seam.
+TEST(a_face_that_runs_under_a_block_is_lit_to_the_seam) {
+  b::Scene s;
+  s.materials.push_back({{0.3f, 0.3f, 0.3f}, {0, 0, 0}, false});
+  const float lo[3] = {-3, 0, -3}, x[3] = {6, 0, 0}, z[3] = {0, 0, 6}, up[3] = {0, 1, 0};
+  quad(s, lo, z, x);
+  // A block from x = 0.37 on, 1 m high.
+  const float front[3] = {0.37f, 0, -3}, end[3] = {2.8f, 0, -3}, top[3] = {0.37f, 1, -3},
+              side[3] = {0.37f, 0, 3}, wide[3] = {2.43f, 0, 0};
+  quad(s, front, z, up);
+  quad(s, end, up, z);
+  quad(s, top, z, wide);
+  quad(s, front, up, wide);
+  quad(s, side, wide, up);
+  s.sky[0] = 1;
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  const double seam[3] = {0.36, 0, 0}, beside[3] = {0.2, 0, 0};
+  float at[3], near_it[3];
+  const b::Bvh tree = b::build_bvh(s);
+  rl::field_light(f, s, floor_under(tree, seam[0], 0), seam, nullptr, at);
+  rl::field_light(f, s, floor_under(tree, beside[0], 0), beside, nullptr, near_it);
+  CHECK(near_it[0] > 0.3f);
+  CHECK(at[0] > near_it[0] * 0.75f);
+}

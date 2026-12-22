@@ -150,6 +150,50 @@ struct Solver {
     return fall * c;
   }
 
+  // Whether a point of a face lies inside a wall, where nobody sees it: none of the ways up from it
+  // comes to a side that is shown.
+  bool buried(const Sheet& sheet, const float p[3]) const {
+    constexpr float kLean = 0.6f;
+    constexpr float kWays[5][2] = {{0, 0}, {kLean, 0}, {-kLean, 0}, {0, kLean}, {0, -kLean}};
+    for (const auto& w : kWays) {
+      bake::Ray r;
+      for (int k = 0; k < 3; k++) {
+        r.o[k] = p[k] + static_cast<float>(sheet.n[k]) * kLift;
+        r.d[k] = static_cast<float>(sheet.n[k] + sheet.u[k] * w[0] + sheet.v[k] * w[1]);
+      }
+      const bake::Hit h = bake::closest_hit(whole, r);
+      if (h.hit() ? h.front || sky_face(h.tri) : !shut) return false;
+    }
+    return true;
+  }
+
+  // The tile's points inside a wall are asked nothing, and take what the nearest one in the open
+  // does: a face that runs on under its neighbour is lit up to the seam. `like`: that point, each
+  // its own where it is in the open.
+  void open_points(const Sheet& sheet, TilePoints& pts, std::array<uint8_t, kAll>& like) const {
+    std::array<bool, kAll> under{};
+    int open = 0;
+    for (int i = 0; i < kAll; i++) {
+      like[static_cast<size_t>(i)] = static_cast<uint8_t>(i);
+      if (!pts.used[i]) continue;
+      under[static_cast<size_t>(i)] = buried(sheet, pts.p[i]);
+      open += under[static_cast<size_t>(i)] ? 0 : 1;
+    }
+    if (open == 0) return;
+    for (int i = 0; i < kAll; i++) {
+      if (!under[static_cast<size_t>(i)]) continue;
+      int best = 1 << 20;
+      for (int o = 0; o < kAll; o++) {
+        if (!pts.used[o] || under[static_cast<size_t>(o)]) continue;
+        const int dx = o % kPoints - i % kPoints, dy = o / kPoints - i / kPoints;
+        if (dx * dx + dy * dy >= best) continue;
+        best = dx * dx + dy * dy;
+        like[static_cast<size_t>(i)] = static_cast<uint8_t>(o);
+      }
+    }
+    for (int i = 0; i < kAll; i++) pts.used[i] = pts.used[i] && !under[static_cast<size_t>(i)];
+  }
+
   void tile_lamps(uint32_t t, TilePoints& pts, Blockers& scratch, std::vector<Took>& took) {
     Tile& tile = field.tiles[t];
     const Sheet& sheet = field.sheets[tile.sheet];
@@ -166,14 +210,18 @@ struct Solver {
         albedo[k] += m.albedo[k];
       }
     }
-    const double each = 1.0 / std::max(pts.count, 1);
+    const double all = 1.0 / std::max(pts.count, 1);
     float r2 = 0;
     for (int k = 0; k < 3; k++) {
       tile.centre[k] = (lo[k] + hi[k]) / 2;
       r2 += (hi[k] - lo[k]) * (hi[k] - lo[k]) / 4;
-      tile.albedo[k] = static_cast<float>(std::min(albedo[k] * each * spec.fill, 0.8));
+      tile.albedo[k] = static_cast<float>(std::min(albedo[k] * all * spec.fill, 0.8));
     }
     tile.radius = std::sqrt(r2);
+    std::array<uint8_t, kAll> like;
+    open_points(sheet, pts, like);
+    const double each = 1.0 / static_cast<double>(std::max<ptrdiff_t>(
+                                  std::count(pts.used, pts.used + kAll, true), 1));
     took.clear();
     for (uint32_t i = 0; i < asked.size(); i++) {
       const Asked& a = asked[i];
@@ -192,7 +240,7 @@ struct Solver {
           continue;
       }
       double best = 0;
-      for (int k = 0; k < kAll; k += 4)
+      for (int k = 0; k < kAll; k++)
         if (pts.used[k]) best = std::max(best, given(i, pts.p[k], sheet.n));
       if (best * a.colour < spec.faint) continue;
       shafts++;
@@ -205,6 +253,7 @@ struct Solver {
       double sum = 0;
       for (int k = 0; k < kAll; k++)
         if (pts.used[k]) sum += given(i, pts.p[k], sheet.n) * one.share[static_cast<size_t>(k)];
+      for (size_t k = 0; k < kAll; k++) one.share[k] = one.share[like[k]];
       one.mean = static_cast<float>(sum * each);
       one.weight = one.mean * a.colour;
       if (one.weight > spec.faint * 0.05) took.push_back(one);
@@ -242,7 +291,7 @@ struct Solver {
         w.edges.push_back(
             static_cast<uint8_t>(std::lround(took[s].share[static_cast<size_t>(k)] * 255)));
     }
-    crevices(sheet, pts, scratch, w);
+    crevices(sheet, pts, like, scratch, w);
     if (mood && spec.mood > 0) {
       for (int k = 0; k < kAll; k += 2) {
         if (!pts.used[k]) continue;
@@ -255,7 +304,8 @@ struct Solver {
     }
   }
 
-  void crevices(const Sheet& sheet, const TilePoints& pts, Blockers& near, Work& w) {
+  void crevices(const Sheet& sheet, const TilePoints& pts, const std::array<uint8_t, kAll>& like,
+                Blockers& near, Work& w) {
     w.open.fill(1);
     const auto reach = static_cast<float>(spec.occlusion);
     if (reach <= 0) return;
@@ -263,7 +313,8 @@ struct Solver {
     if (near.size() == 0) return;
     static const auto dirs = hemisphere(kNearRays);
     for (int k = 0; k < kRestAll; k++) {
-      const int at = (k / kRestPoints) * 2 * kPoints + (k % kRestPoints) * 2;
+      const int at =
+          like[static_cast<size_t>((k / kRestPoints) * 2 * kPoints + (k % kRestPoints) * 2)];
       if (!pts.used[at]) continue;
       float o[3], sum = 0;
       for (int c = 0; c < 3; c++) o[c] = pts.p[at][c] + static_cast<float>(sheet.n[c]) * kLift;
@@ -319,6 +370,7 @@ struct Solver {
     std::vector<std::vector<Found>> links(field.nodes.size());
     still.assign(field.nodes.size(), {0, 0, 0});
     still_way.assign(field.nodes.size(), {0, 0, 0});
+    std::vector<uint8_t> blind(field.nodes.size(), 0);
     std::vector<uint32_t> sheet_of(field.nodes.size());
     for (const Tile& t : field.tiles)
       for (const uint32_t n : t.node) sheet_of[n] = t.sheet;
@@ -363,6 +415,8 @@ struct Solver {
           const uint32_t t = tile_under(field, s, p, at);
           if (t != kNone) hits.push_back({t, d});
         }
+        // A corner inside a wall, or all but: its neighbour's light is truer than what it glimpsed.
+        blind[i] = good * 16 < static_cast<int>(dirs.size()) ? 1 : 0;
         if (good == 0) continue;
         for (size_t k = 0; k < 3; k++) {
           still[i][k] = static_cast<float>(light[k] / good);
@@ -372,6 +426,7 @@ struct Solver {
       }
       rays += (to - from) * dirs.size();
     });
+    borrow(blind, links);
     size_t total = 0;
     for (const auto& l : links) total += l.size();
     field.links.reserve(total);
@@ -382,6 +437,31 @@ struct Solver {
       for (const Found& f : links[i]) {
         field.links.push_back(f.link);
         ways.push_back(f.way);
+      }
+    }
+  }
+
+  // Each blind corner takes what one that sees does, the nearest along its sheet, tile by tile.
+  template <class Links>
+  void borrow(std::vector<uint8_t>& blind, Links& links) {
+    constexpr int kFar = 16;  // tiles: past that a face is all inside
+    std::vector<std::pair<uint32_t, uint32_t>> takes;
+    for (int pass = 0; pass < kFar; pass++) {
+      takes.clear();
+      for (const Tile& t : field.tiles) {
+        const auto* sees = std::find_if(std::begin(t.node), std::end(t.node),
+                                        [&](uint32_t n) { return blind[n] == 0; });
+        if (sees == std::end(t.node)) continue;
+        for (const uint32_t n : t.node)
+          if (blind[n] != 0) takes.emplace_back(n, *sees);
+      }
+      if (takes.empty()) return;
+      for (const auto& [to, from] : takes) {
+        if (blind[to] == 0) continue;
+        blind[to] = 0;
+        links[to] = links[from];
+        still[to] = still[from];
+        still_way[to] = still_way[from];
       }
     }
   }
