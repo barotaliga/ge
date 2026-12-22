@@ -36,6 +36,7 @@
 #include "render/frame.hpp"
 #include "render/lights.hpp"
 #include "render/marks.hpp"
+#include "render/orb.hpp"
 #include "render/particles.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
@@ -86,7 +87,9 @@ struct Scene {
   gr::Particles particles;
   gr::Explosions explosions;
   gr::Lights lights;
-  gr::Beams beams;      // the marks' burns
+  gr::Beams beams;  // the marks' burns
+  gr::Orbs orbs;    // energy balls, and those in the air now
+  std::vector<gr::Orb> balls;
   gr::Strands strands;  // trails, for the labs that lay any
   gr::Strikes strikes;  // rounds' hits, for the labs that add any
   gr::Post post;
@@ -143,6 +146,7 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   gr::create_beams(d, s.pipelines, s.beams, s.layout, gr::mark_beam_settings(kYardMarks));
   gr::create_strikes(d, s.pipelines, s.strikes, s.layout);
   gr::create_strands(d, s.pipelines, s.strands, s.layout);
+  gr::create_orbs(d, s.pipelines, s.orbs, s.layout);
   gr::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
   if (!s.pipelines.finish(d)) return false;
   ge::gpu::end_load(d);
@@ -152,6 +156,7 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   gr::bind_beam_targets(d, s.beams, s.targets);
   gr::bind_strike_targets(d, s.strikes, s.targets);
   gr::bind_strand_targets(d, s.strands, s.targets);
+  gr::bind_orb_targets(d, s.orbs, s.targets);
   s.faces = yard_faces();
   s.receivers = ge::detail::bin_receivers(s.faces, 8);  // s is not moved: the pointer holds
   s.post_group = gr::post_group(d, s.post, s.targets.hdr_view);
@@ -217,6 +222,7 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
   gr::prepare_beams(d, s.beams, {}, s.burns, v, gr::kHotEmberCd);
   gr::prepare_strikes(d, s.strikes, v);
   gr::prepare_strands(d, s.strands, v);
+  gr::prepare_orbs(d, s.orbs, s.balls, v);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   gr::encode_sky_tables(s.sky, s.pipelines, s.rec, e);
   gr::encode_particles_sim(s.particles, s.pipelines, s.rec, e);
@@ -239,6 +245,11 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
     gr::OverPass trails{s.rec, e, s.targets, "strands"};
     gr::draw_strands(s.strands, s.pipelines, trails, s.frame);
     trails.end();
+  }
+  if (s.orbs.count > 0) {
+    gr::OverPass flying{s.rec, e, s.targets, "orbs"};
+    gr::draw_orbs(s.orbs, s.pipelines, flying, s.frame);
+    flying.end();
   }
   gr::encode_particles(s.particles, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_explosions(s.explosions, s.pipelines, s.rec, e, s.targets, s.frame);

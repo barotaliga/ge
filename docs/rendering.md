@@ -2867,6 +2867,23 @@ and pictures it, and lists the faults a bad file meets. Shooter's Edge reads `pa
 from the game's files and throws an effect of a classic effect's name in its place
 (`docs/shooters-edge.md`).
 
+### Energy balls
+
+What a plasma gun, a blaster or a great cannon throws (`engine/render/orb.hpp`, `orbs.wgsl`): a game
+hands every ball in the air to `prepare_orbs` each frame and keeps nothing. A ball is a function of
+its age and seed, one card on the screen; the pixel's ray meets it in closed form, in a space
+squeezed along its flight so a bolt six times as long as it is wide costs the same sums.
+
+- **The heart** is a white bell of how near the ray passes the middle.
+- **The body** is as thick as the ray's way through it, so it has no edge; where the ray goes in and
+  comes out the charge's veins are ridges of the shared noise volume, turning with the ball. It
+  hides a share of what is behind it, which keeps its colour before a bright wall.
+- **The corona** is a few hair-thin arcs standing on it, bent, each reaching its own way out.
+- Three to four noise fetches a pixel; never thinner than a pixel and a half, its light kept.
+- Its trail is a strand's (`strand.plasma`, `strand.bolt`), its landing a strike's, its light the
+  game's `LocalLight`; a great ball's arcs to those near it are beams. The lab `gpu-orbs` shows
+  every look, a stream and the great ball, and times them.
+
 ### Beams
 
 A held electric beam (a weapon's lightning gun, a machine's arc, a spell) is a channel of
