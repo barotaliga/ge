@@ -129,6 +129,7 @@ struct RtcwHudSwitches {
   bool snapshot = false, frame_rate = false, timer = false;  // the corner's lines
   // A multiplayer match's alone:
   bool names = true, compass = true, watcher_help = true;
+  bool connection = false;    // the connection's graph
   bool notices = true;        // what happened is told at the top too, not on the console alone
   bool side_page = true;      // the page of the sides opens by itself
   bool say_by_number = true;  // what to say is picked by its number
@@ -173,6 +174,10 @@ struct RtcwHudMemory {
   // would go all the way from clear to black in `fade_ms`.
   float fade_from = 0, fade_to = 0;
   int32_t fade_since = 0, fade_ms = 0;
+  // A ghost that reached the player: all goes black at `dark_since`, from the `dark_from` that was
+  // left of the one before it (rtcw_hud_dark).
+  int32_t dark_since = 0;
+  float dark_from = 0;
 };
 
 // What the corner's lines tell (rtcw_hud_corner).
@@ -234,6 +239,9 @@ std::string_view rtcw_hint_picture(ge::classic::RtcwHint hint);
 
 // How far a fade has come at `time`: 0 clear, 1 black.
 float rtcw_hud_fade(const RtcwHudMemory& m, int32_t time);
+// How dark a ghost's touch makes it, 0 .. 1: black within a tenth of a second, for nearly half a
+// second, then clearing for two.
+float rtcw_hud_dark(const RtcwHudMemory& m, int32_t time);
 
 // 1 while `since` is fresh, falling to 0 over the last fifth of a second of `shown` ms; 0 when it
 // never happened or is over.

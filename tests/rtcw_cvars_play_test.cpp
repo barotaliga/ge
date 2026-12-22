@@ -37,7 +37,9 @@ TEST(the_huds_switches_start_at_the_games_and_follow_the_player) {
   CHECK(on.hints == 4 && on.alpha == 0.3f && !on.status && on.crosshair == 10);
   // The corner's lines: the match's own at first, the ones for the curious not.
   CHECK(on.notices == made.notices && on.timer == made.timer);
-  CHECK(!on.frame_rate && !on.snapshot);
+  CHECK(!on.frame_rate && !on.snapshot && !on.connection);
+  c.execute("cg_lagometer 1");
+  CHECK(on.connection);
   c.execute("cg_drawFPS 1");
   c.execute("cg_drawSnapshot 1");
   c.execute("cg_drawTimer 0");
@@ -72,6 +74,9 @@ TEST(the_views_stride_and_the_steps_heard_are_set) {
   c.execute("cg_bobup 0");
   c.execute("cg_runroll 0.01");
   CHECK(view.stride.bob_up == 0 && view.stride.run_roll == 0.01f);
+  CHECK(view.finds == 1);
+  c.execute("cg_drawCrosshairPickups 2");
+  CHECK(view.finds == 2);
 }
 
 TEST(blood_is_on_until_it_is_turned_off) {
