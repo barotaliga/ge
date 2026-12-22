@@ -156,6 +156,15 @@ constexpr bool rtcw_cond_is_bits(int cond) {
          cond == kRtcwCondEnemyWeapon || cond == kRtcwCondMovetype;
 }
 
+// Where an enemy stands about a body: the bits of kRtcwCondEnemyPosition.
+enum RtcwEnemyPosition : uint8_t { kRtcwEnemyNone, kRtcwEnemyBehind, kRtcwEnemyInFront };
+
+// The condition and the value the names `cond` and `value` stand for (a level script's
+// `anim_condition`), without regard to case; false when either is none, or the condition has no
+// named values.
+bool rtcw_anim_condition_named(RtcwRelease release, std::string_view cond, std::string_view value,
+                               int* cond_out, int* value_out);
+
 // The names the scripts know weapons by, a weapon's number its place (a bit of the weapons
 // conditions): each weapon's pickup name, "(unknown)" for a number no weapon item carries.
 std::span<const std::string_view> rtcw_anim_weapon_names(RtcwRelease release);

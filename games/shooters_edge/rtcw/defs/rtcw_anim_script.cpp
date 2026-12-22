@@ -138,6 +138,33 @@ int find(Names names, std::string_view word) {
 
 void set_bit(std::array<uint32_t, 2>& bits, int n) { bits[size_t(n) / 32] |= 1u << (n % 32); }
 
+// The names of a condition's values; none for a plain mark.
+Names named_values(int cond, RtcwRelease release) {
+  switch (cond) {
+    case kRtcwCondWeapons:
+    case kRtcwCondEnemyWeapon:
+      return rtcw_anim_weapon_names(release);
+    case kRtcwCondEnemyPosition:
+      return kPositions;
+    case kRtcwCondMovetype:
+      return Names(kMovetypes).first(size_t(rtcw_movetypes(release)));
+    case kRtcwCondMounted:
+      return kMounted;
+    case kRtcwCondLeaning:
+      return kLeaning;
+    case kRtcwCondImpactPoint:
+      return kImpacts;
+    case kRtcwCondEnemyTeam:
+      return kTeams;
+    case kRtcwCondHealthLevel:
+      return kHealth;
+    case kRtcwCondSpecialCondition:
+      return kSpecials;
+    default:
+      return {};
+  }
+}
+
 struct Define {
   std::string name;
   std::array<uint32_t, 2> bits{};
@@ -166,31 +193,7 @@ class Reader {
     if (fault_.empty()) fault_ = "line " + std::to_string(w_.line()) + ": " + what;
     return false;
   }
-  Names values_of(int cond) const {
-    switch (cond) {
-      case kRtcwCondWeapons:
-      case kRtcwCondEnemyWeapon:
-        return rtcw_anim_weapon_names(release_);
-      case kRtcwCondEnemyPosition:
-        return kPositions;
-      case kRtcwCondMovetype:
-        return Names(kMovetypes).first(size_t(rtcw_movetypes(release_)));
-      case kRtcwCondMounted:
-        return kMounted;
-      case kRtcwCondLeaning:
-        return kLeaning;
-      case kRtcwCondImpactPoint:
-        return kImpacts;
-      case kRtcwCondEnemyTeam:
-        return kTeams;
-      case kRtcwCondHealthLevel:
-        return kHealth;
-      case kRtcwCondSpecialCondition:
-        return kSpecials;
-      default:
-        return {};
-    }
-  }
+  Names values_of(int cond) const { return named_values(cond, release_); }
   Names conds() const { return Names(kConds).first(size_t(rtcw_conds(release_))); }
   Term term(std::array<uint32_t, 2>& result);
   bool phrase_bits(int cond, const std::string& phrase, std::array<uint32_t, 2>& pool);
@@ -536,6 +539,14 @@ bool Reader::read(std::string* why) {
 }
 
 }  // namespace
+
+bool rtcw_anim_condition_named(RtcwRelease release, std::string_view cond, std::string_view value,
+                               int* cond_out, int* value_out) {
+  *cond_out = find(Names(kConds).first(size_t(rtcw_conds(release))), cond);
+  if (*cond_out < 0) return false;
+  *value_out = find(named_values(*cond_out, release), value);
+  return *value_out >= 0;
+}
 
 std::span<const std::string_view> rtcw_anim_weapon_names(RtcwRelease release) {
   if (release == RtcwRelease::kSingle) return kSingleWeapons;
