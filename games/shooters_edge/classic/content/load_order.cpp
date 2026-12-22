@@ -81,7 +81,9 @@ LoadOrder q3() {
 // `sp_` for the multiplayer one), and each keeps its own main config.
 LoadOrder rtcw(bool multiplayer) {
   LoadOrder o = q3();
+  // Each program leaves the other's packs alone and puts its own over the packs both share.
   o.layout.off_prefixes = {multiplayer ? "sp_" : "mp_"};
+  o.layout.top_prefixes = {multiplayer ? "mp_" : "sp_"};
   o.main_files = {multiplayer ? "wolfconfig_mp.cfg" : "wolfconfig.cfg", ""};
   // The campaign's program alone opens on a film, its first time.
   o.logo_film = {};
