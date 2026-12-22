@@ -9,7 +9,8 @@
 //   on.colour = rtcw_fading_colour(left);          // `left` by rtcw_hits.hpp's rtcw_piece_left
 //
 // ge:summary Materials that let debris and body pieces thin out, made from the pictures they wear
-// ge:keywords rtcw return-to-castle-wolfenstein rtcw_fading fade-out debris gib piece blend material
+// ge:keywords rtcw return-to-castle-wolfenstein rtcw_fading fade-out debris gib piece
+// ge:keywords blend material
 // ge:keywords client
 // ge:skill render
 #pragma once
