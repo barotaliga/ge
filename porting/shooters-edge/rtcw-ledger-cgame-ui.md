@@ -585,7 +585,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | hud.reinforce_timer | MP: reinforce timer | reinforcement and mission time in the upper right ("Mission time:", "Reinforce time:", "Deploying in %d seconds", "No more deployments this round", "Sudden Death", "Clock is now set to %s!") | game | done | rtcw/hud/rtcw_match_hud |
 | hud.compass | MP: compass | compass with team mates, objectives and dynamite markers (cg_drawCompass) | game | done | rtcw/hud/rtcw_match_hud |
 | hud.objective_icons | MP: objective icons | objective status icons (flags) on the HUD | game | done | rtcw/hud/rtcw_match_hud |
-| hud.voice_icon | MP: voice icon | voice chat sprite over talkers and the speaker's head and name (ownerdraws 62, 63; cg_voiceSpriteTime) | game | partial | rtcw/client/rtcw_voices: heard, written and on the compass; the sign over the head is not drawn yet |
+| hud.voice_icon | MP: voice icon | voice chat sprite over talkers and the speaker's head and name (ownerdraws 62, 63; cg_voiceSpriteTime) | game | done | rtcw/client/rtcw_voices, rtcw_signs, gpu_rtcw_signs, hud/rtcw_match_hud (the compass) |
 | hud.flash_damage | flash damage | red damage flash and blood blend on the view | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
 | hud.flash_fire | flash fire | burning view when on fire (viewFlashFire frames) | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
 | hud.flash_blend | flash blend | screen colour blends (underwater, drunk/wine, poison) behind and over the HUD | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
