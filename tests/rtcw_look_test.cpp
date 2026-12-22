@@ -160,7 +160,7 @@ TEST(a_page_of_keys_has_its_tabs_on_the_strip_and_back_in_the_corner) {
       CHECK(r.y >= 155 && r.y + r.h <= 427);
     }
   }
-  CHECK(tabs == 4 && rows == 17);
+  CHECK(tabs == 5 && rows == 17);
 }
 
 TEST(a_long_page_shows_the_rows_round_the_one_in_focus) {
@@ -220,7 +220,7 @@ TEST(every_page_a_row_opens_is_there_and_every_key_has_its_tab) {
     CHECK(e.opens.empty() || pages.contains(e.opens) || menu::is_controls_page(e.opens) ||
           e.opens == "load" || e.opens == "save");
   CHECK(pages.contains(t.in_level) && pages.contains("leave"));
-  CHECK(menu::controls_tabs(menu::controls_of(t)).size() == 4);
+  CHECK(menu::controls_tabs(menu::controls_of(t)).size() == 5);
 }
 
 TEST(the_look_is_read_from_the_packs_and_refused_without_their_letters) {

@@ -20,6 +20,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
 
 #include "gen3/films.hpp"
@@ -43,6 +44,10 @@ class RtcwMatchWindow {
   PageAsk ask() const { return {.up = pages.up(), .stands = false, .own_pointer = true}; }
   bool input(const PageInput& in);
   void draw(ge::ui::DrawList& dl, double t, int width, int height);
+  // While a match's level (its bare name) loads: its picture. While its server is asked to take
+  // the player: how far that has come. False: the packs hold no match's pages.
+  bool draw_loading(ge::ui::DrawList& dl, const std::string& map, int width, int height);
+  bool draw_joining(ge::ui::DrawList& dl, const JoinShown& shown, int width, int height);
   // Where the page of the sides leaves the game to be seen; `w` 0 while it is not up.
   ViewRect view_box(int width, int height) const;
 
@@ -56,6 +61,8 @@ class RtcwMatchWindow {
   menu::RtcwMatchPagesHost host();
   void add_words();
   void open_sides();
+  void cover(ge::ui::DrawList& dl, std::span<const ge::gen3::MenuPiece> pieces, int width,
+             int height);
 
   ge::gen3::PictureBook& art_;
   ge::console::Console* console_;
@@ -63,6 +70,7 @@ class RtcwMatchWindow {
   ge::gen3::Films films_;
   int32_t side_ = 0;  // as last followed; 0 while another is watched
   int32_t now_ms_ = 0;
+  bool readable_ = false;                 // the packs lay out the page of the sides
   bool joined_ = false, called_ = false;  // called: one of the reasons to be up holds
   float pointer_x_ = 0, pointer_y_ = 0;
 };

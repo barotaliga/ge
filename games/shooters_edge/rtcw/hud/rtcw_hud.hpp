@@ -129,6 +129,7 @@ struct RtcwHudSwitches {
   bool snapshot = false, frame_rate = false, timer = false;  // the corner's lines
   // A multiplayer match's alone:
   bool names = true, compass = true, watcher_help = true;
+  bool connection = false;    // the connection's graph
   bool notices = true;        // what happened is told at the top too, not on the console alone
   bool side_page = true;      // the page of the sides opens by itself
   bool say_by_number = true;  // what to say is picked by its number
