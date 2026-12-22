@@ -17,8 +17,9 @@ using namespace ge::render;
 using ge::assets::Image;
 
 Image flat(int w, int h, uint8_t r, uint8_t g, uint8_t b) {
-  Image i{w, h, {}};
-  for (int t = 0; t < w * h; ++t) i.rgba.insert(i.rgba.end(), {r, g, b, 255});
+  const uint8_t texel[4] = {r, g, b, 255};
+  Image i{w, h, std::vector<uint8_t>(static_cast<size_t>(w) * h * 4)};
+  for (size_t k = 0; k < i.rgba.size(); ++k) i.rgba[k] = texel[k % 4];
   return i;
 }
 

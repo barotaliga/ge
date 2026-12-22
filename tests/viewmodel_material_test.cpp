@@ -26,8 +26,9 @@ namespace vm = ge::viewmodel;
 bool near(double x, double y, double eps = 1e-4) { return std::fabs(x - y) <= eps; }
 
 a::Image picture(uint8_t r, uint8_t g, uint8_t b) {
-  a::Image i{2, 2, {}};
-  for (int t = 0; t < 4; ++t) i.rgba.insert(i.rgba.end(), {r, g, b, 255});
+  const uint8_t texel[4] = {r, g, b, 255};
+  a::Image i{2, 2, std::vector<uint8_t>(16)};
+  for (size_t k = 0; k < i.rgba.size(); ++k) i.rgba[k] = texel[k % 4];
   return i;
 }
 
