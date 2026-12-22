@@ -122,41 +122,67 @@ bool fill_cloud_noise(CloudNoise& noise, bool wait);
 // How many frames the spread's stamp counts before it wraps (FrameUniforms::cloud_info[3]).
 inline constexpr uint64_t kCloudStamps = 4096;
 
-struct CloudPass {
-  wgpu::BindGroupLayout layout, up_layout, march_layout;
-  // The march's groups (the depth, the other set, its history, and the fresh targets) and the
-  // upsample's (the depth and its own set), by the set a frame writes: its number's parity.
-  wgpu::BindGroup group, march_group[2], up_group[2];
-  // The spread's fresh march, a quarter of the half-size target: the cloud (RGBA16F), and the
-  // distance it marched to and its cloud lies at (RG32F).
-  wgpu::Texture fresh, fresh_dist;
-  wgpu::TextureView fresh_view, fresh_dist_view;
-  // The march targets, two sets that swap each frame, at `grain` (the frame's pixels a side each
-  // stands for: 2, half its size, or 1, its own): the cloud (RGBA16F), and (RGBA32F) the
-  // distance each pixel marched to, the distance its cloud lies at and the stamp of its frame.
-  wgpu::Texture quarter[2], quarter_dist[2];
-  wgpu::TextureView quarter_view[2], quarter_dist_view[2];
-  uint32_t quarter_width = 0, quarter_height = 0;
-  int grain = 2;
-  // The pipelines; the march's three by grain (index grain - 1), all made at the load so a stop
-  // changed on a live frame makes none.
-  uint32_t p_draw = 0, p_fresh[2] = {}, p_march[2] = {}, p_upsample[2] = {};
+// A KEY: the sky's cloud as it stood at one moment, marched into the domes from where the eye was,
+// toward the light that was up.
+struct CloudKey {
+  bool set = false;
+  double time_s = 0;
+  double eye[3] = {0, 0, 0};
+  double light[3] = {0, 1, 0};
+  bool moon = false;  // lit by the moon, not the sun
+  Clouds clouds{};
 };
-// The march target's grain a view's cloud asks for: 2 at a quarter of the pixels, 1 for every
-// pixel's march spread over frames (and 2, unused, for every pixel's march each frame).
-int cloud_grain(const Clouds& clouds);
-// The pass's pipeline (into an HDR target), added to the manifest.
+// The keys kept: the two the picture lies between, and the one being made.
+inline constexpr int kCloudKeys = 3;
+// How long a key takes to make, and to take over from the one before it, s of the view's clock.
+inline constexpr double kKeySeconds = 3.0;
+// How near a layer (m over or under it) the eye is in it: marched straight, not from its dome.
+inline constexpr double kInsideMargin = 60;
+struct CloudKeys {
+  CloudKey older, newer, making;
+  int older_slot = 0, newer_slot = 0, slot = 0;
+  uint32_t made = 0;   // of `making`: its groups of rows done
+  double owed = 0;     // groups of rows the clock has asked for and no frame has marched
+  double shown_s = 0;  // when `newer` was done
+  double last_s = 0;   // the last frame's clock
+};
+
+struct CloudPass {
+  gpu::Device* device = nullptr;
+  wgpu::BindGroupLayout shapes_layout, shapes_mip_layout, map_layout, march_layout, lit_layout,
+      draw_layout;
+  // The lumps every layer is carved with (cloud_shapes.wgsl), made on the first frame with cloud.
+  wgpu::Texture shapes;
+  wgpu::TextureView shapes_view;
+  bool shapes_made = false;
+  // Each layer's columns round the eye (cloud_map.wgsl), and the domes: kCloudKeys keys of every
+  // layer, `size` texels a side.
+  wgpu::Texture columns, domes;
+  wgpu::TextureView columns_view, domes_view;
+  uint32_t size = 0, layers = 0;
+  wgpu::Buffer march_block[kCloudLayers], draw_block;
+  wgpu::BindGroup map_group[kCloudLayers], march_group[kCloudLayers], lit_group, draw_group;
+  // The frame's depth, and its height (the domes' size follows it).
+  wgpu::TextureView depth;
+  uint32_t height = 0;
+  // The cloud lit at half the frame's size, its transmittance in alpha.
+  wgpu::Texture lit;
+  wgpu::TextureView lit_view;
+  CloudKeys keys;
+  uint32_t p_shapes = 0, p_shapes_mip = 0, p_map = 0, p_march = 0;
+  uint32_t p_lit = 0, p_draw = 0, p_inside = 0;
+};
+// The domes' texels a side for a frame `height` pixels high at the quality's share of the steps.
+uint32_t dome_size(uint32_t height, double steps);
+// The cloud's pipelines (drawn into an HDR target), added to the manifest. `device` must outlive
+// the pass: its textures are made on the first frame that has cloud.
 void create_clouds(gpu::Device& device, gpu::PipelineSet& pipelines, CloudPass& clouds,
                    const wgpu::BindGroupLayout& frame);
-// Its march targets at `grain` (cloud_grain of the view it draws) and its groups over the frame's
-// depth (again when the targets are made again, or the grain changes).
-void bind_cloud_targets(gpu::Device& device, CloudPass& clouds, const FrameTargets& targets,
-                        int grain = 2);
-// The passes ("clouds.fresh", "clouds.march", then "clouds"): empty when `view` has no layer
-// ("clouds.fresh" unless spread, "clouds.march" when every pixel marches each frame); `block` is
-// the frame block `frame` holds, whose cloud_info says whether the march is spread this frame.
-// Targets bound at another grain than the view asks for draw every pixel's march each frame.
-void encode_clouds(const CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+// The frame's depth and height (again when the targets are made again).
+void bind_cloud_targets(gpu::Device& device, CloudPass& clouds, const FrameTargets& targets);
+// The passes ("clouds.march", "clouds.lit", then "clouds"): empty when `view` has no layer. `block` is the
+// frame block `frame` holds. Call it once a frame: it moves the keys on by the view's clock.
+void encode_clouds(CloudPass& clouds, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame, const FrameView& view, const FrameUniforms& block);
 

@@ -279,6 +279,7 @@ enum class Slot : uint8_t {
   store_2d,       // a write-only RGBA16F 2D storage texture
   store_3d,       // a write-only RGBA16F 3D storage texture
   store_layers,   // a write-only RGBA16F 2D-array storage texture
+  store_3d_8,     // a write-only RGBA8 3D storage texture
   depth,          // a depth texture (textureLoad only)
   store_r32,      // a write-only R32F 2D storage texture
   depth_array,    // a depth 2D-array texture (comparison sampling)
