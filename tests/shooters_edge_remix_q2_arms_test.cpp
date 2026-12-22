@@ -60,6 +60,7 @@ std::vector<uint8_t> hall() {
   world.entities.push_back(
       entity({{"classname", "info_player_deathmatch"}, {"origin", "0 0 24"}, {"angle", "90"}}));
   world.entities.push_back(entity({{"classname", "weapon_railgun"}, {"origin", "0 0 16"}}));
+  world.entities.push_back(entity({{"classname", "ammo_slugs"}, {"origin", "0 256 16"}}));
   std::vector<uint8_t> bsp;
   std::string error;
   CHECK_MSG(br::write_brush_world(world, &bsp, &error), error);
@@ -218,6 +219,32 @@ TEST(q2_railgun_fires_at_its_own_period_on_the_classic_rules) {
     CHECK_MSG(period > 1.55f && period < 1.65f, "period " + std::to_string(period));
   }
   CHECK(listed(qc->effect_names, gc::kQ2RailLine));
+}
+
+// Ammunition taken leaves the weapon in hand where it is: its frame never falls back to the bottom
+// of its raise (frame 0), which showed as the weapon blinking out and coming up again.
+TEST(ammunition_taken_never_raises_the_q2_weapon_in_hand_again) {
+  cl::Listen l;
+  if (!start(l)) return;
+  for (int i = 0; i < 120; i++) cl::listen_frame(l, {});  // spawned on the rail: taken
+  shooters_edge::server::QcServer* qc = shooters_edge::server::qc_of(*l.rules);
+  sh::MoveCmd walk;
+  walk.angles = {0, 90, 0};
+  l.impulse = 8;
+  for (int i = 0; i < 240; i++) cl::listen_frame(l, walk);  // taken up and raised
+  const int raised = gc::q2_arm(gc::Q2ArmId::railgun).frames.last_activate;
+  const float had = field(l, qc->world_fields.ammo[3]);
+  walk.forward = 320;
+  int least = 1 << 20;
+  for (int i = 0; i < 240; i++) {
+    cl::listen_frame(l, walk);
+    const int frame = static_cast<int>(field(l, qc->world_fields.weaponframe));
+    least = frame < least ? frame : least;
+  }
+  CHECK_MSG(field(l, qc->world_fields.ammo[3]) > had,
+            "the box was never reached: at y " + std::to_string(l.server->sv.edicts[1].origin.y) +
+                ", cells " + std::to_string(had));
+  CHECK_MSG(least > raised, "the frame fell to " + std::to_string(least));
 }
 
 // The window's kick for Quake II's weapons on the classic rules (client/arms_kick.hpp): the

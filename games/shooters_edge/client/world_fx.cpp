@@ -649,6 +649,7 @@ void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& o
 void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.models = l.models;
   out.game_bodies = l.game_bodies;
+  out.own_entity = l.own;
   // The local player as the world would place him: unseen in his own eyes, his shadow still his
   // (and his figure from behind). Drawn between frames with the rest, so his shadow lies under
   // the eye the picture is drawn from (present.cpp's, one server frame behind) and his limbs flow.
@@ -729,7 +730,7 @@ void fire_held(HeldFire& f, const view::HandFrame& hand, bool on, double now_s, 
                   &out.flames);
   for (HeldFire::Left& l : f.left) l.drawn = false;
   for (HeldBeam& b : out.beams) {
-    if (b.entity != 1) continue;
+    if (b.entity != out.own_entity) continue;
     if (!(b.rail || b.q2_trail)) {  // held: it follows the muzzle
       if (hand.drawn)
         for (int k = 0; k < 3; ++k) b.shot.from[k] = hand.muzzle_at[k];
@@ -752,7 +753,7 @@ void fire_held(HeldFire& f, const view::HandFrame& hand, bool on, double now_s, 
   // seed; drawn only (the bolt's lights already light the gun).
   if (!hand.arc) return;
   for (size_t i = 0, n = out.beams.size(); i < n; ++i) {
-    if (out.beams[i].entity != 1) continue;
+    if (out.beams[i].entity != out.own_entity) continue;
     HeldBeam across = out.beams[i];
     across.entity = kArcEntity;
     across.across = true;

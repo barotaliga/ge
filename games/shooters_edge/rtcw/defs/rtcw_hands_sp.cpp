@@ -59,14 +59,8 @@ bool scoped(int32_t w) {
 }
 
 // The list a weapon's clip and its reserve are kept in (the item that gives the weapon says).
-int32_t clip_slot(int32_t w) {
-  const int32_t row = rtcw_sp_find_weapon_item(w);
-  return row == 0 ? 0 : rtcw_sp_items()[size_t(row)].clip_of;
-}
-int32_t ammo_slot(int32_t w) {
-  const int32_t row = rtcw_sp_find_weapon_item(w);
-  return row == 0 ? 0 : rtcw_sp_items()[size_t(row)].ammo_of;
-}
+int32_t clip_slot(int32_t w) { return rtcw_sp_clip_slot(w); }
+int32_t ammo_slot(int32_t w) { return rtcw_sp_ammo_slot(w); }
 
 // Two colts fire in turn: true when the right hand's colt (the pair's own clip) fires next.
 bool right_hand_turn(int32_t weapon, int32_t pair_clip, int32_t colt_clip) {
