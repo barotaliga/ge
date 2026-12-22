@@ -1,7 +1,8 @@
 // What drawn effects tell the playback (shooters_edge/rtcw/client/rtcw_effect_told.cpp): sounds
 // taken once, the hums that stay, and how a ghost's touch darkens the view.
 //
-// ge:summary Drawn effects' sounds are taken once, hums stay, and a ghost's touch goes dark and clears
+// ge:summary Drawn effects' sounds are taken once, hums stay, and a ghost's touch goes dark
+// ge:summary and clears
 // ge:keywords rtcw rtcw_effect_told effect-sound hum spirit view-dark rtcw_hud_dark test
 // ge:skill testing
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
