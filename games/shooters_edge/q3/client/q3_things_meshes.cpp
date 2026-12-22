@@ -666,7 +666,7 @@ void Q3Things::add_gore(const ThingsFrame& f) {
       add_caps(b, light, corners);
     }
     kept.meshes.clear();
-    kept.meshes.append(list_, first);
+    kept.meshes.append_solid(list_, first);
     kept.at.assign(at.begin(), at.end());
     kept.light = light;
   }
