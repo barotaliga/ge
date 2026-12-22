@@ -335,3 +335,25 @@ TEST(a_face_that_runs_under_a_block_is_lit_to_the_seam) {
   CHECK(near_it[0] > 0.3f);
   CHECK(at[0] > near_it[0] * 0.75f);
 }
+
+// A pixel on a face's rim is asked at its middle, which may lie a hair past the rim and so past the
+// face's last tile: it is lit as the rim is.
+TEST(a_hair_past_a_face_reads_its_last_tile) {
+  b::Scene s;
+  s.materials.push_back({{0.3f, 0.3f, 0.3f}, {0, 0, 0}, false});
+  // 1.28 m a side from the origin: two tiles of 64 cm, whose edge is the face's own; and a far part
+  // of the same plane, so that the sheet goes on past the rim.
+  const float at[3] = {0, 0, 0}, far[3] = {5.12f, 0, 5.12f}, x[3] = {1.28f, 0, 0},
+              z[3] = {0, 0, 1.28f};
+  quad(s, at, z, x);
+  quad(s, far, z, x);
+  s.sky[0] = 1;
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  const double off[4][3] = {
+      {1.2801, 0, 0.5}, {0.5, 0, 1.2801}, {1.2801, 0, 1.2801}, {-1e-4, 0, 0.5}};
+  for (const auto& p : off) {
+    float out[3];
+    rl::field_light(f, s, 0, p, nullptr, out);
+    CHECK(out[0] > 0.5f);
+  }
+}

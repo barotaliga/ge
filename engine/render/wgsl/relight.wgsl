@@ -143,8 +143,17 @@ fn relight_lamp(sum: ptr<function, RelightSum>, l: RelightLamp, seen: f32, s: Su
 
 struct RelightPlace {
   @location(12) cell: vec2f,                    // on the lattice, cells from the world's origin
-  @location(13) @interpolate(flat) box: vec4i,  // the sheet: its first tile's x, y; tiles across; its
-}                                               // first entry in the table (-1: takes no light)
+  @location(13) @interpolate(flat) box: vec4i,  // the sheet: its first tile's x, y; tiles across
+}  // (low half) and down (high half); its first entry in the table (-1: takes no light)
+
+// The tile at `on` in a sheet's table, 0xffffffff where no face covers it.
+fn relight_tile(box: vec4i, on: vec2i) -> u32 {
+  let size = vec2i(vec2u(u32(box.z) & 0xffffu, u32(box.z) >> 16u));
+  if (any(on < vec2i(0)) || any(on >= size)) {
+    return 0xffffffffu;
+  }
+  return relight_book[u32(box.w + on.y * size.x + on.x)];
+}
 
 // ALL THE LIGHT ON A FACE at the world point `at`: `flat_n` the face's own normal, `n` the bumped
 // one, `v` toward the eye, `turn` a pixel's noise 0..1.
@@ -154,14 +163,30 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
   if (place.box.w < 0) {
     return sum;
   }
-  let on = vec2i(floor(place.cell / 8.0)) - place.box.xy;
-  let x = clamp(on.x, 0, place.box.z - 1);
-  let y = max(on.y, 0);
-  let t = relight_book[u32(place.box.w + y * place.box.z + x)];
+  let spot = place.cell / 8.0 - vec2f(place.box.xy);
+  var on = vec2i(floor(spot));
+  var t = relight_tile(place.box, on);
   if (t == 0xffffffffu) {
-    return sum;
+    // A pixel on a face's rim is asked at its middle, a hair outside: the tile beside is the face's.
+    let to = select(vec2i(-1), vec2i(1), fract(spot) > vec2f(0.5));
+    let across = abs(fract(spot) - 0.5);
+    let first = select(vec2i(0, to.y), vec2i(to.x, 0), across.x > across.y);
+    let from_there = on;
+    on = from_there + first;
+    t = relight_tile(place.box, on);
+    if (t == 0xffffffffu) {
+      on = from_there + to - first;
+      t = relight_tile(place.box, on);
+    }
+    if (t == 0xffffffffu) {
+      on = from_there + to;
+      t = relight_tile(place.box, on);
+    }
+    if (t == 0xffffffffu) {
+      return sum;
+    }
   }
-  let cell = clamp(place.cell / 8.0 - vec2f(place.box.xy + vec2i(x, y)), vec2f(0.0), vec2f(1.0));
+  let cell = clamp(spot - vec2f(on), vec2f(0.0), vec2f(1.0));
   let rec = relight.counts.z + t * kRelightTileWords;
   let head = relight_book[rec + 4u];
   let partial_count = head & 255u;

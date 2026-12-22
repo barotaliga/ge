@@ -1485,10 +1485,10 @@ out at the pixel, every frame, from the lamps as they are now.
   them back, refusing damage, another version and another scene; the caller's key names the map and
   the `Spec`. A field read back draws the picture the one written drew.
 
-The solver gives the same bits on any number of workers. Its long stages run on threads
-of their own in many small parts (`relight/crew.hpp`): while a map loads, the shared pool is busy
-with its textures, and a stage that found it taken would stay on one core. `relight/read.cpp` reads the field as the
-shader does, for the tests. A world's shader takes group 3 (`kRelightGroup`), carries a
+The solver gives the same bits on any number of workers. Its long stages run on threads of their own
+in many small parts (`relight/crew.hpp`): while a map loads, the shared pool is busy with its
+textures, and a stage that found it taken would stay on one core. `relight/read.cpp` reads the field
+as the shader does, for the tests. A world's shader takes group 3 (`kRelightGroup`), carries a
 `RelightPlace` from its vertices (`relight_sheet` gives a face's) and calls `relight_surface`; the
 `gpu-relight` lab's `gpu_relight_world.wgsl` is the smallest such shader.
 

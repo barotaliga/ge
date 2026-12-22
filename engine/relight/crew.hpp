@@ -4,7 +4,7 @@
 // as long as it runs. The parts are small and taken as they come, since one tile may cost a hundred
 // times its neighbour; the answer is the same bits for any count, as each part writes its own rows.
 //
-// ge:summary Runs seconds of a solve's rows on threads of its own, in small parts taken as they come
+// ge:summary Runs a solve's rows on threads of its own, in small parts taken as they come
 // ge:keywords relight crew threads workers parallel solve parts dynamic-schedule
 // ge:skill perf render
 // ge:test tests/relight_field_test.cpp
