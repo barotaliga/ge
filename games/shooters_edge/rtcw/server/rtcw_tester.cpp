@@ -534,7 +534,11 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   } else if (t.enemy >= 0 && knife)
     to = about(r.game.ents[size_t(t.enemy)].r.origin, 18);
   const bool busy = t.enemy >= 0 || hides || hangs;
-  const int32_t wants = runs ? saves : busy ? -1 : worth_having(eyes, t, ps, thing);
+  int32_t wants = runs ? saves : busy ? -1 : worth_having(eyes, t, ps, thing);
+  if (hangs && t.wants >= 0 && r.game.ents[size_t(t.wants)].r.linked) {
+    wants = t.wants;  // what he is on the ladder for
+    thing = r.game.ents[size_t(wants)].r.origin;
+  }
   if (wants >= 0) to = about(thing);
   // What a fight or a look elsewhere takes from it does not count, nor begin its time anew.
   if (wants >= 0 && wants != t.wanted) t.wants_for = 0;
@@ -655,12 +659,14 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     if (sh::length(hand) > kHandReach) handles = -1;
     if (handles >= 0) want = ge::gen3::to_angles(hand);
   }
-  if (t.enemy >= 0 && !(climbs && goes_on)) want = ge::gen3::to_angles(foe.aim - eyes.eye);
+  // One he lets be does not keep his eyes and hands from a rung or from what bars his way.
+  const bool fights = t.enemy >= 0 && !(goes_on && (climbs || t.barred >= 0));
+  if (fights) want = ge::gen3::to_angles(foe.aim - eyes.eye);
   turn(t.view, want, kTurn * float(now - r.game.previous_time) * 0.001f);
 
   const bool on_mover = ps.ground_entity >= 0 && ps.ground_entity < gc::kRtcwEntityWorld;
   bool fires = false;
-  if (t.enemy >= 0) {
+  if (fights) {
     fires = rtcw_tester_shoots(r, slot, foe, t.view);
     if (hides || runs || knife || goes_on) {
       // On his way.
@@ -744,7 +750,8 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   // Afloat he keeps his head up.
   if (swims(r, eyes.eye, slot) && (!leads || next.at.z > ps.origin[2])) cmd.up_move = kFull;
 
-  if (sh::length(vec(ps.origin) - t.stood) > kStillWithin || t.enemy >= 0 || rides || waits) {
+  if (sh::length(vec(ps.origin) - t.stood) > kStillWithin || (t.enemy >= 0 && !goes_on) || rides ||
+      waits) {
     t.stood = vec(ps.origin);
     t.stood_since = now;
   } else if (now - t.stood_since > kStillMs) {
