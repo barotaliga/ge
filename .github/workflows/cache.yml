@@ -1,9 +1,10 @@
-# THE COMPILER CACHE THE MERGE QUEUE READS, refreshed as soon as main moves. The queue's Linux
-# compiles (ci.yml's `linux-gcc` and `se-alone`) and its browser build (`web`) restore the newest cache main saved, and compile
-# again whatever changed since. ci.yml's own run on main cannot keep it fresh: those runs wait for
-# one another, and each takes half an hour of Windows and macOS. This one only compiles, on Linux,
-# and saves, with the whole tree's compile spread over four runners
-# (tools/queue-build.sh) so the cache is minutes behind main: nothing it finds fails a change (the queue compiled the same tree a moment before).
+# THE COMPILER CACHES THE MERGE QUEUE READS, refreshed as soon as main moves. The queue's Linux
+# compiles (ci.yml's `linux-gcc` and `se-alone`) and its browser build (`web`) restore the newest
+# cache main saved, and compile again whatever changed since. ci.yml's own run on main cannot keep
+# them fresh: those runs wait for one another, and each takes half an hour of Windows and macOS. This
+# one only compiles, on Linux, and saves, with the whole tree's compile spread over four runners
+# (tools/queue-build.sh), so the caches are minutes behind main: nothing it finds fails a change (the
+# queue compiled the same tree a moment before).
 name: cache
 
 on:
