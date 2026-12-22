@@ -52,9 +52,10 @@ struct TvLive {
   // `track` (demo_track, the track keys) picks the eye; the change shows from the blocks not yet
   // in hand, a second or two on.
   std::unique_ptr<LiveEye> eye;
-  bool probed = false;           // the modules were asked for an eye reader
-  std::vector<uint8_t> opening;  // the recording before it opens (`kLiveLead` blocks)
-  bool open = false;             // the recording is the demo's and grows there
+  const ClientModule* eye_module = nullptr;  // whose it is: asked first to read what the eye gives
+  bool probed = false;                       // the modules were asked for an eye reader
+  std::vector<uint8_t> opening;              // the recording before it opens (`kLiveLead` blocks)
+  bool open = false;                         // the recording is the demo's and grows there
 };
 
 enum class TvLiveTake : uint8_t {

@@ -684,7 +684,8 @@ TEST(blood_and_pieces_are_left_out_by_the_players_switches) {
     Stage stage;
     stage.walled = true;
     CHECK(stage.open());
-    stage.picture.q3fx = {.blood = blood, .gibs = gibs};
+    stage.picture.q3fx.blood = blood;
+    stage.picture.q3fx.gibs = gibs;
     sc::Q3Scene scene = at_time(5000);
     scene.effects.push_back({.kind = sc::Q3EffectKind::gibs, .fresh = true, .at = from});
     scene.effects.push_back(
