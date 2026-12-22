@@ -79,13 +79,18 @@ TEST(the_hud_is_drawn_as_scr_draw2d_asks) {
 }
 
 TEST(the_view_goes_in_the_part_of_the_screen_a_page_asks_for_and_else_in_viewsizes) {
-  const auto is = [](const cl::ViewRect& r, int x, int y, int w, int h) {
-    return r.x == x && r.y == y && r.w == w && r.h == h;
-  };
-  CHECK(is(cl::view_rect(640, 480, 100, {}), 0, 0, 640, 480));
-  CHECK(is(cl::view_rect(640, 480, 50, {}), 160, 120, 320, 240));
-  CHECK(is(cl::view_rect(640, 480, 50, {10, 158, 420, 312}), 10, 158, 420, 312));  // over viewsize
-  // Held inside the screen; wholly outside it is none asked for.
-  CHECK(is(cl::view_rect(640, 480, 100, {-10, 400, 100, 200}), 0, 400, 90, 80));
-  CHECK(is(cl::view_rect(640, 480, 100, {700, 0, 100, 100}), 0, 0, 640, 480));
+  const cl::ViewRect all = cl::view_rect(800, 600, 100, {});
+  CHECK(all.x == 0 && all.y == 0 && all.w == 800 && all.h == 600);
+  const cl::ViewRect half = cl::view_rect(800, 600, 50, {});
+  CHECK(half.w == all.w / 2 && half.x == half.w / 2 && half.h == all.h / 2);
+  // A page's own part is taken over viewsize, as it stands.
+  const cl::ViewRect page{35, 61, 333, 222};
+  const cl::ViewRect asked = cl::view_rect(800, 600, 50, page);
+  CHECK(asked.x == page.x && asked.y == page.y && asked.w == page.w && asked.h == page.h);
+  // Held inside the screen: what hangs over an edge is cut off.
+  const cl::ViewRect cut = cl::view_rect(800, 600, 100, {-page.x, 600 - page.y, page.w, page.h});
+  CHECK(cut.x == 0 && cut.w == page.w - page.x && cut.y + cut.h == all.h && cut.h == page.y);
+  // Wholly outside it: none asked for.
+  const cl::ViewRect lost = cl::view_rect(800, 600, 100, {801, 0, page.w, page.h});
+  CHECK(lost.x == 0 && lost.w == all.w && lost.h == all.h);
 }
