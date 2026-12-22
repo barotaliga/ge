@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 
@@ -200,6 +201,25 @@ TEST(what_is_thrown_points_the_way_it_flies) {
   CHECK(name_of(book, s.models[0]) == "models/ammo/rocket/rocket.md3");
 }
 
+TEST(what_is_solid_and_upright_is_a_body_but_not_the_viewer) {
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
+  gc::RtcwEntityState crate = told(95, 0), brush = told(96, 0), ghost = told(97, 0);
+  crate.solid = 18 | (24 << 8) | (80 << 16);
+  crate.pos.base[0] = 100;
+  brush.solid = 0xffffff;
+  const cl::RtcwScene s = drawn(book, {crate, brush, ghost});
+  CHECK(s.bodies.size() == size_t{1});
+  if (s.bodies.empty()) return;
+  CHECK(s.bodies[0].least[0] == 82 && s.bodies[0].most[0] == 118);
+  CHECK(s.bodies[0].least[2] == -24 && s.bodies[0].most[2] == 48);
+  std::vector<gc::RtcwEntityState> all{crate};
+  cl::RtcwSceneIn in;
+  in.entities = all, in.own_client = 95;
+  cl::RtcwScene own;
+  cl::rtcw_scene(book, in, &own);
+  CHECK(own.bodies.empty());
+}
+
 TEST(a_glow_keeps_its_colour_and_size) {
   const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
   gc::RtcwEntityState lamp = told(95, 17);
@@ -233,6 +253,32 @@ TEST(a_multiplayer_clients_types_are_read_by_its_own_numbers) {
   cl::rtcw_scene(named, in, &s);
   CHECK(s.figures.size() == size_t{1});
   CHECK(s.models.size() == size_t{1});
+}
+
+TEST(a_matchs_mounted_gun_turns_with_the_viewer_at_it) {
+  std::vector<std::string> texts(2048);
+  texts[size_t(gc::rtcw_mp_text(544))] = "n\\one\\t\\1\\model\\multi\\head\\redsoldier1";
+  cl::RtcwSceneBook book = cl::rtcw_scene_book(texts, gc::RtcwRelease::kMulti, 1);
+  book.models[1] = "models/a_gun.md3";
+  constexpr int32_t kGun = 39;
+  gc::RtcwEntityState body = told(0, 1), gun = told(70, kGun);
+  body.flags = gc::kRtcwFlagMountedGun;
+  body.apos.base[1] = 90;
+  gun.model = 1, gun.other_entity = 0;
+  std::vector<gc::RtcwEntityState> all{body, gun};
+  cl::RtcwSceneIn in;
+  in.wire = true;
+  const auto seen = [&](int32_t own) {
+    in.entities = all, in.own_client = own;
+    cl::RtcwScene s;
+    cl::rtcw_scene(book, in, &s);
+    CHECK(s.models.size() == 1);
+    return s.models.empty() ? cl::RtcwSceneModel{} : s.models[0];
+  };
+  CHECK(seen(5).gunner == 0 && seen(5).axes[0][1] == 0);
+  CHECK(seen(0).axes[0][1] > 0.99f);
+  all[1].other_entity = 70;  // no one is at it
+  CHECK(seen(0).gunner == -1);
 }
 
 TEST(a_matchs_mounted_gun_strikes_as_any_other) {

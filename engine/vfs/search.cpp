@@ -320,40 +320,48 @@ std::vector<std::string> game_archives(const std::string& root, const std::strin
                                        const GameLayout& layout) {
   const fs::path dir = fs::path(root) / game;
   std::vector<std::pair<std::pair<int64_t, std::string>, std::string>> packs;  // (n, folded), name
-  std::vector<std::pair<std::string, std::string>> others;  // folded name, name on disk
+  std::vector<std::pair<std::string, std::string>> others, top;  // folded name, name on disk
   const auto zip_ending = [&layout](const std::string& folded) {
     for (const std::string& e : layout.zip_endings)
       if (ends_with(folded, e)) return true;
     return false;
+  };
+  const auto starts_with_any = [](const std::string& folded, const std::vector<std::string>& of) {
+    return std::any_of(of.begin(), of.end(),
+                       [&folded](const std::string& p) { return folded.starts_with(p); });
   };
   std::error_code ec;
   for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
     const std::string name = e.path().filename().string(), folded = lower(name);
     if (layout.pak_prefix && !folded.empty() && folded[0] == '.') continue;      // hidden: not one
     if (layout.underscore_off && !folded.empty() && folded[0] == '_') continue;  // turned off
-    if (std::any_of(layout.off_prefixes.begin(), layout.off_prefixes.end(),
-                    [&folded](const std::string& p) { return folded.starts_with(p); }))
-      continue;  // another program's
+    if (starts_with_any(folded, layout.off_prefixes)) continue;  // another program's
     const bool file = e.is_regular_file(ec);
     const bool archive = file && (ends_with(folded, ".pak") || zip_ending(folded));
-    if (layout.pak_prefix && archive && folded.size() > 3 && folded.compare(0, 3, "pak") == 0 &&
-        folded[3] >= '0' && folded[3] <= '9') {
+    const bool mounted =
+        archive || (layout.pk3dir && e.is_directory(ec) && ends_with(folded, ".pk3dir"));
+    if (mounted && starts_with_any(folded, layout.top_prefixes)) {
+      top.emplace_back(folded, name);
+    } else if (layout.pak_prefix && archive && folded.size() > 3 &&
+               folded.compare(0, 3, "pak") == 0 && folded[3] >= '0' && folded[3] <= '9') {
       int64_t n = 0;
       for (size_t i = 3; i < folded.size() && folded[i] >= '0' && folded[i] <= '9'; ++i)
         n = n * 10 + (folded[i] - '0');
       packs.push_back({{n, folded}, name});
     } else if (!layout.pak_prefix && file && pak_number(folded) >= 0) {
       packs.push_back({{pak_number(folded), folded}, name});
-    } else if (archive || (layout.pk3dir && e.is_directory(ec) && ends_with(folded, ".pk3dir"))) {
+    } else if (mounted) {
       others.emplace_back(folded, name);
     }
   }
   std::sort(packs.begin(), packs.end());
   std::sort(others.begin(), others.end());
+  std::sort(top.begin(), top.end());
   std::vector<std::string> out;
-  out.reserve(packs.size() + others.size());
+  out.reserve(packs.size() + others.size() + top.size());
   for (const auto& p : packs) out.push_back((dir / p.second).string());
   for (const auto& o : others) out.push_back((dir / o.second).string());
+  for (const auto& t : top) out.push_back((dir / t.second).string());
   return out;
 }
 

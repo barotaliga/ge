@@ -290,6 +290,60 @@ TEST(a_layout_with_archives_over_loose_ranks_as_its_game_does) {
   ge::test::clear_dir(root);
 }
 
+TEST(a_layout_puts_the_archives_of_a_prefix_over_all_the_others) {
+  const fs::path root = fs::temp_directory_path() / "ge_vfs_search_top";
+  ge::test::clear_dir(root);
+  const fs::path g = root / "g";
+  const auto zip = [&g](const char* name, const std::vector<std::string>& files) {
+    Files held;
+    for (const std::string& f : files) held.emplace_back(f, text(name));
+    put(g / name, vfs::write_stored_zip(held));
+  };
+  zip("MP_pak0.pk3", {"shared.txt", "both.txt"});
+  zip("mp_pak5.pk3", {"both.txt"});
+  zip("pak0.pk3", {"shared.txt", "both.txt", "base.txt"});
+  zip("sp_pak1.pk3", {"shared.txt", "single.txt"});
+  zip("z_extra.pk3", {"shared.txt"});
+  put_pak(g / "pak7.pak", {{"shared.txt", text("pak7.pak")}});
+  put(g / "mp_dir.pk3dir" / "dir.txt", text("mp_dir.pk3dir"));
+  put(g / "z_other.pk3dir" / "dir.txt", text("z_other.pk3dir"));
+  const auto names = [&root](const vfs::GameLayout& layout) {
+    std::string out;
+    for (const std::string& at : vfs::game_archives(root.string(), "g", layout))
+      out += fs::path(at).filename().string() + " ";
+    return out;
+  };
+  // Nothing said: the numbered pack, then every other by name, so `pak0` wins over `mp_pak0`.
+  vfs::GameLayout layout;
+  CHECK_MSG(names(layout) ==
+                "pak7.pak mp_dir.pk3dir MP_pak0.pk3 mp_pak5.pk3 pak0.pk3 sp_pak1.pk3 "
+                "z_extra.pk3 z_other.pk3dir ",
+            names(layout));
+
+  layout.off_prefixes = {"sp_"};
+  layout.top_prefixes = {"mp_"};
+  const std::string order =
+      "pak7.pak pak0.pk3 z_extra.pk3 z_other.pk3dir mp_dir.pk3dir MP_pak0.pk3 mp_pak5.pk3 ";
+  CHECK_MSG(names(layout) == order, names(layout));
+  vfs::SearchPath sp;
+  std::string error;
+  CHECK_MSG(vfs::add_game(&sp, root.string(), "g", &error, layout), error);
+  CHECK(contents(sp, "shared.txt") == "MP_pak0.pk3");  // over `pak0`, `pak7` and `z_extra`
+  CHECK(contents(sp, "both.txt") == "mp_pak5.pk3");    // by name among themselves
+  CHECK(contents(sp, "base.txt") == "pak0.pk3");       // a file only a lower archive holds
+  CHECK(contents(sp, "dir.txt") == "mp_dir.pk3dir");   // an unpacked zip ranks as its zip would
+  CHECK(vfs::find(sp, "single.txt") == nullptr);       // left out
+
+  // Over the numbered ones of the other numbering too, and an archive both lists name is off.
+  layout.pak_prefix = true;
+  layout.top_prefixes = {"pak0", "sp_"};
+  CHECK_MSG(names(layout) ==
+                "pak7.pak mp_dir.pk3dir MP_pak0.pk3 mp_pak5.pk3 z_extra.pk3 "
+                "z_other.pk3dir pak0.pk3 ",
+            names(layout));
+  ge::test::clear_dir(root);
+}
+
 TEST(a_start_config_is_read_out_of_an_install_of_zips) {
   const fs::path root = fs::temp_directory_path() / "ge_vfs_search_zip_config";
   ge::test::clear_dir(root);
