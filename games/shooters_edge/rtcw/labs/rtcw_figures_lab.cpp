@@ -51,6 +51,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_figure_head.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_pose.hpp"
+#include "shooters_edge/rtcw/labs/rtcw_lab_shape.hpp"
 #include "vfs/search.hpp"
 #include "vfs/zip.hpp"
 
@@ -65,7 +66,6 @@ namespace fs = std::filesystem;
 // The game's files as the game itself finds them: its packs on the content layer's search path.
 using Files = ct::SearchPath;
 
-constexpr double kUnitM = 0.0254;  // a model unit, metres
 constexpr int kPanelW = 220, kPanelH = 300, kColumns = 6;
 
 std::string lower(std::string s) {
@@ -209,51 +209,6 @@ std::string head_for(const Files& files, const std::string& model, const std::st
   return "default";
 }
 
-// The picture a material names, as the game finds it (a `.tga` name read from its `.jpg` when the
-// packs keep that, either slash); none when the packs give neither.
-std::optional<ge::assets::Image> picture(const Files& files, const std::string& material) {
-  return ct::open_picture(files, material);
-}
-
-// A posed figure as the model view's shape (x ahead, z up in the figure; the view's y up and z
-// toward its front, so the figure faces the eye at azimuth 0), with a material a surface.
-void to_shape(const Files& files, const cl::RtcwPosedFigure& posed, lab::Shape* shape,
-              ge::assets::Model* model) {
-  *shape = {};
-  *model = {};
-  std::map<std::string, uint8_t> index;
-  for (const cl::RtcwMesh& m : posed.meshes) {
-    auto it = index.find(m.material);
-    if (it == index.end()) {
-      if (model->materials.size() >= 255) continue;
-      ge::assets::Material mat;
-      mat.name = m.material;
-      if (std::optional<ge::assets::Image> image = picture(files, m.material)) {
-        mat.texture = int32_t(model->images.size());
-        model->images.push_back(std::move(*image));
-      } else {
-        for (float& c : mat.rgb) c = 0.4f;  // grey where the packs give no picture
-      }
-      it = index.emplace(m.material, uint8_t(model->materials.size())).first;
-      model->materials.push_back(mat);
-    }
-    const uint32_t base = uint32_t(shape->pos.size() / 3);
-    for (size_t v = 0; v + 2 < m.positions.size(); v += 3) {
-      const float* p = &m.positions[v];
-      const float* n = &m.normals[v];
-      for (float c : {p[1], p[2], p[0]}) shape->pos.push_back(float(c * kUnitM));
-      for (float c : {n[1], n[2], n[0]}) shape->nrm.push_back(c);
-      shape->part.push_back(it->second);
-      shape->top.push_back(0);
-    }
-    for (size_t v = 0; v + 1 < m.st.size(); v += 2) {
-      shape->uv.push_back(m.st[v]);
-      shape->uv.push_back(m.st[v + 1]);
-    }
-    for (uint32_t i : m.indices) shape->idx.push_back(base + i);
-  }
-}
-
 // The clip a figure is shown standing on: its first `stand` clip, else its first `idle`, `relaxed`
 // or `alert` one, else its first that is not a death, a fall or a jump.
 // A table of legs and torso clips with no standing clip of its own (the loper's): its idle legs
@@ -376,7 +331,7 @@ void faces(lab::Lab& l, const Files& files, const ge::gen3::LodFind& find, const
                   [](const cl::RtcwMesh& m) { return m.part != "head" && m.part != "tag_mouth"; });
     lab::Shape shape;
     ge::assets::Model look;
-    to_shape(files, posed, &shape, &look);
+    shooters_edge::labs::rtcw_lab_shape(files, posed.meshes, &shape, &look);
     const ge::assets::Box box = lab::shape_box(shape);
     const lab::ViewCam cam = lab::orbit_cam(box, 20, 5, 30, 0.95, 1.0);
     lab::draw_shape(sheet, x, y, kFace, kFace, cam, look, shape, lab::ViewStyle{}, box.min[1]);
@@ -554,7 +509,7 @@ void run(lab::Lab& l) {
     cl::pose_rtcw_figure(fig, pose, &posed);
     lab::Shape shape;
     ge::assets::Model look;
-    to_shape(files, posed, &shape, &look);
+    shooters_edge::labs::rtcw_lab_shape(files, posed.meshes, &shape, &look);
     size_t triangles = shape.idx.size() / 3;
     const ge::assets::Box box = lab::shape_box(shape);
     lab::ViewStyle style;

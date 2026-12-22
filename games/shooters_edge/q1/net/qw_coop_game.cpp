@@ -117,6 +117,7 @@ std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& erro
                  "sv_episodes_done " + rule(c, "sv_episodes_done", "0")};
   for (const ge::classic::CoopSetting& s : ge::classic::kCoopSettings)  // both games' (coop.hpp)
     co.settings.push_back(std::string(s.name) + " " + rule(c, s.name, s.fallback));
+  if (c.cheats != 0 || rule(c, "cheats", "0") == "1") co.settings.emplace_back("sv_cheats 1");
   if (!sv::campaign_new_game(g->campaign, *g->program, co, g->first_map, error)) return nullptr;
   g->entered = g->campaign.history.size();
   if (g->map && g->map->from_file) sv::use_map_sets(*g->campaign.server, g->map->bsp);
@@ -132,6 +133,8 @@ bool coop_serve(CoopGame& g, ge::net::Transport& port, std::string& error) {
 
 bool coop_configured(CoopGame& g, const ge::server::ServerConfig& c, std::string& error) {
   if (g.door != nullptr && !qw_coop_settings(g.door, c, error)) return false;
+  if (c.cheats != g.settings.cheats && g.campaign.server)
+    g.campaign.server.console(c.cheats != 0 ? "sv_cheats 1" : "sv_cheats 0");
   g.settings = c;
   return true;
 }

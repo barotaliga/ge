@@ -1,9 +1,9 @@
 # What warden.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build warden`; never edit it by hand.
 builder build.py 16a888d29f211a57
 source sdf.py f38aacd7f4f4fb2a
-source body.py 653ae19ab1fdbdaf
+source body.py 2c2371908729fe50
 source rig.py 91238197b683b272
-source moves.py ac3b4244e4ae157e
+source moves.py 488dd3bd831b9800
 source charts.py 5bf46edad853227a
-source paint.py 79696b1ad571d773
+source paint.py 8e25dc50beb9ba7c
 blender 5.2.2 LTS

@@ -425,13 +425,11 @@ def belt(p):
     c.add(band(s, np.abs(tilt) - 3.1, 0.9, 0.35), LEATHER)
     for sgn in (-1, 1):
         c.add(rolled(s - 0.6, tilt - sgn * 2.7, 0.45), STRAP)
-    # The buckle: a round of brass with an iron boss.
-    b = np.hypot(y, tilt)
-    c.add(np.maximum(b - 5.0, np.abs(x - 15.6) - 1.0) - 0.3, IRON)
-    c.add(np.hypot(b - 4.5, x - 16.6) - 0.85, BRASS)
-    c.add(egg(p, (16.4, 0, 101.0), (1.8, 2.3, 2.3)), BRASS)
-    for a in np.arange(0.4, 6.4, 0.785):
-        c.add(ball(p, (16.9, 3.4 * np.cos(a), 101 + 3.4 * np.sin(a)), 0.5), BRASS, fine=True)
+    # The buckle: an oblong iron plate, a brass bar down either end, a rivet at each corner.
+    plate = box(np.stack([x - 15.6, y, tilt], 1), (0, 0, 0), (1.3, 5.6, 3.5), 0.5)
+    c.add(plate, IRON)
+    c.add(box(np.stack([x - 16.6, np.abs(y), tilt], 1), (0, 3.2, 0), (0.7, 0.7, 3.7), 0.3), BRASS)
+    c.add(ball(np.stack([x, np.abs(y), np.abs(tilt)], 1), (17.0, 4.8, 2.5), 0.5), BRASS, fine=True)
     # Pouches on both hips and a roll behind.
     for at, half, turn in (((9.5, 16.0, 97.5), (3.4, 2.6, 4.6), (0.55, 0.85, 0)), ((1.5, 20.6, 97.5), (3.6, 2.6, 4.8), (0, 1, 0)),
                            ((8.5, -17.0, 97.5), (3.8, 2.8, 5.0), (0.55, -0.85, 0)), ((-8.5, -17.5, 98), (3.4, 2.4, 4.2), (-0.5, -0.85, 0))):
@@ -464,7 +462,7 @@ def cloth(p, back):
 
 
 def tasset(p, side):
-    """The two lames hung from the belt over the thigh."""
+    """The lames hung from the belt over the thigh: bare iron, as all the leg armour is."""
     q = p * v(1, side, 1)
     c = Clay(p)
     f = Frame((3.5, 15.5, 96), x=(0.78, -0.62, 0), z=(-0.10, -0.12, 1)).into(q)
@@ -476,7 +474,7 @@ def tasset(p, side):
         s = out - 0.7 * (2 - i) + 0.05 * (f[:, 2] - z0) + dents(p, 4.0, 0.5, 91 + i)
         e = np.maximum(np.abs(f[:, 2] - z0 + 0.012 * f[:, 0] ** 2 * (1 if i < 2 else 3.2)) - 4.4, np.abs(f[:, 0]) - half)
         e = np.maximum(e, -f[:, 1] - 4)
-        c.add(band(s, e, 0.65, 0.25), PLATE if i == 0 else IRON)
+        c.add(band(s, e, 0.65, 0.25), IRON)
         c.add(rolled(s, e + 0.35, 0.72), EDGE)
         for xx in (-half + 2, half - 2):
             c.add(np.maximum(np.hypot(f[:, 0] - xx, f[:, 2] - z0 - 2.2) - 0.65, np.abs(s - 0.7) - 0.45), BRASS, fine=True)
@@ -504,7 +502,7 @@ def greave(p, side):
     # The cop: a domed plate with a keel and a fan at its outer side, a lame above and below.
     k = egg(f, (1.8, 0, 1.8), (8.8, 8.3, 8.2)) - 0.9 * smooth(3, 0, np.abs(y)) + dents(p, 4.0, 0.5, 103)
     ke = np.maximum(-x - 0.5, np.abs(z - 1.8) - 6.6)
-    c.add(band(k, ke, 0.8, 0.35), PLATE)
+    c.add(band(k, ke, 0.8, 0.35), IRON)
     c.add(rolled(k, ke + 0.5, 0.95), EDGE)
     fan = np.hypot(np.hypot(x + 0.5, z - 1.8), 0) - 5.6 - 0.6 * np.abs(np.sin(np.arctan2(z - 1.8, x + 0.5) * 3))
     c.add(band(y - 8.6 + 0.03 * (x**2), fan, 0.7, 0.3), IRON)

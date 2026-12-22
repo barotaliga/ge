@@ -27,7 +27,7 @@ the kind.
 
 | The kind | Built with | Home (Shooter's Edge) | Looked at with |
 | --- | --- | --- | --- |
-| A player figure, a creature | `assets` (a Blender builder, a skeleton, clips) | `content/players/<name>/` to `players/SPEC.md`; creatures open their own folder and spec | `se-vweps`, `se-deaths`, `models`, `model-views` |
+| A player figure, a creature | `assets` (a Blender builder, a skeleton, clips) | `content/players/<name>/` to `players/SPEC.md`; creatures open their own folder and spec | `se-vweps`, `se-deaths`, `models`, `model-views`; the judge: `se-figure-judge` |
 | A held weapon | `held-weapons` (the kit and the shared hands) | `content/models/view/<name>/` | `se-weapon-stage`, `se-viewmodel` |
 | A pickup, a prop, a projectile | `assets` | `content/models/<kind>/<name>/` | `models`, `model-views`, then on a map |
 | A wall or floor texture | `textures` (a `.tex` recipe) | where the `textures` skill keeps recipes | `texgen-specimens` |
@@ -148,24 +148,63 @@ Everything comes out of code, by the kind's skill. What the warden taught that h
 | It meets the spec | A test that reads the built file and holds every row (`tests/classic_own_figure_test.cpp`) | Counts, box, hands, dyes, brightness |
 | It works everywhere the old one did | The game's labs over EVERY combination, not a sample (each weapon, each frame family, each map kind) | The one weapon that points at the floor |
 | It moves right | A film, with a kill in it, not only posed frames | Pops, a weapon through the floor, a picture on the wrong model |
-| It resembles nothing | The judge, below | What you cannot see yourself |
+| It resembles nothing | The judge, below, on `se-figure-judge`'s sheets | What you cannot see yourself |
 | Nothing slowed down | The size budget; the frame's cost with sixteen on screen (`perf` skill) | A figure nobody can afford |
 
-**The judge** is a session that did not build it. It looks at the existing asset beside pictures of
-ours and answers about OURS only. Ask the coordinator for one with this brief:
+**The judge** is a session or a subagent that did not build it. It needs both assets drawn the SAME
+way: one camera, scale and light, every clip, large. A game's own lighting and our labs' single
+pictures hide too much. The builder prepares the stage and does not look at it:
 
-```text
-You are the JUDGE of an original asset. Read .agents/skills/original-assets/SKILL.md. Look at the
-existing asset, [which one, where the player's own data is], in a scratch folder, and at our
-pictures in [folder]. For each of silhouette, proportions, distinctive features, colours, poses
-or rhythm, and names and marks, answer `apart` or `too close`, and for `too close` name the
-feature of OURS to change. What the job forces (a figure has two arms, a gun points forward) is
-never too close. Never describe, measure or show the existing asset in your answer. Delete the
-scratch folder. Change nothing in the repository.
+```sh
+mkdir -p <scratch>/base/id1    # links to the packs in it, never copies
+build/debug/labs se-figure-judge --game=<scratch>/base/id1 --figure=<name> --out=<scratch>/sheets
 ```
 
-A `too close` is redesigned from the brief, not by moving away from a description, then judged
-again. Ask for it before the PR is marked ready.
+`se-figure-judge` draws both player figures at one scale, with the game's frame numbers: stands and
+outlines, every clip, all deaths (and swings, and hits) side by side, the bare body, close-ups, what
+the hands hold, the size they are seen at in two dyes and in grey, the pictures flat. Without `--game` it draws ours in both
+rows, which is how the builder works on the lab itself. Another kind gets a lab of the same form
+beside it (two rows, EXISTING over OURS) before its judge is asked. For a sound: both at one
+loudness, as waveforms and spectra.
+
+Give the judge this brief:
+
+```text
+You are the JUDGE of an original asset. You did not build it. Read § The wall and § 6 of
+.agents/skills/original-assets/SKILL.md. The sheets are in [folder]: the EXISTING asset above, OURS
+below, at one scale. You may crop and enlarge into [scratch]. Judge [every state it is seen in: in
+hand and put away, and which game settings]. The game forces [the rows of the spec that bind the
+look: which parts are dyed and where, the frame counts, how a body must end].
+
+One row each, with an answer about OURS:
+- silhouette; proportions; distinctive features; colours; names, letters and marks;
+- each clip family, against EVERY existing clip of its kind and not only the one with its name;
+- each death on its own;
+- each thing it holds, its SHAPE and its PAINT apart.
+Also look for the game's emblems in ours ([where the game shows them]).
+
+Answers: `apart`; `apart, watch` (fine now, do not move it further this way); `too close`, naming
+the feature of OURS and nothing more: not what is alike, not which way to move it.
+What the job forces is never too close (a figure has two arms, a gun points forward, the dead lie
+down): a likeness needs the same way of doing it AND the same particulars.
+A reason for `apart` says what ours HAS. Never what it lacks, or has more or less of, because that
+describes the other. In doubt, leave the reason out.
+You may read our builder's source to name a feature, and say if you did.
+Never describe, measure or show the existing asset. Change nothing in the repository.
+Last, under PRACTICE: what in this brief or the sheets kept you from judging well.
+```
+
+- **`too close` leaks by nature**: it says one thing about the existing asset. So the answer stops at
+  the feature's name, and the builder redesigns that feature from the brief and the spirit. Ask
+  "what would this be if I had never been told?", never "what is its opposite?".
+- **Judge again only what changed**, on new sheets, by an agent that did not see the first answer.
+  Name the parts to judge and the sheets that show them. A round costs 200 to 280 thousand tokens.
+- **Better sheets find more.** A round that clears everything on poor pictures has proved nothing:
+  the warden's first judge missed three things the second one saw.
+- **The builder deletes the scratch folder** when the verdict is in: links to packs and pictures of
+  the existing asset never reach the tree, a page or a report. The report gives the verdict and
+  what was too close.
+- **Before the PR is marked ready**, so a change costs one build and not another PR.
 
 ### 7. Show it
 
@@ -191,5 +230,8 @@ was crossed, say that instead, and hand the design on.
   map: too bright under open sky, sparkling when far off, his picture on every dropped pack.
 - **The likeness comes back in the name.** Name ours for what it is (the warden), not for what it
   stands in for.
+- **The cliché is the likeness.** The warden's one `too close` was paint nobody had thought about: the
+  first wear that comes to mind for a thing was also the first that came to somebody else's. Give
+  each held item a reason for its finish, as you give the figure one for its shape.
 - **A claim nobody can check.** "Original" in a PR is worth what its commits show: the spec
   first, a builder that reads nothing, a judge who was someone else.
