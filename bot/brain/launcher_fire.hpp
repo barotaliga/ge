@@ -25,6 +25,7 @@
 // ge:keywords blind-fire finger-ledger launcher rocket arc lob_pitch
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_team_test.cpp
+// ge:test tests/shooterbots_launcher_fire_test.cpp
 #pragma once
 
 #include "bot/brain/fighter.hpp"
@@ -39,9 +40,12 @@ constexpr double kEar_s = 1.0;      // (`earfire`) a rocket at a sound this fres
 constexpr float kEarReach = 150;    // its burst this near where it was, units
 constexpr double kLob_s = 1.5;      // (`earlob`) a lob at a sound or a loss this fresh at most, s
 constexpr float kLobNear = 200, kLobFar = 700;  // thrown at one this far off, units
-constexpr float kLobReach = 120;    // its first impact this near him, units (the blast's 120)
-constexpr double kLobHold_s = 1.5;  // the throw given up when not made in this long, s
-constexpr float kLobOn = 3;         // thrown with the view this near the throw's, degrees
+constexpr float kLobReach = 120;     // its first impact this near him, units (the blast's 120)
+constexpr double kLobHold_s = 1.5;   // the throw given up when not made in this long, s
+constexpr float kLobClosing = 240;   // a lob at a monster nearer than this meets it at his feet
+constexpr double kRangeKept_s = 2;   // the last foe's range is his weapon's this long after him, s
+constexpr double kCloseAsk_s = 0.5;  // a weapon asked for is up by then, s
+constexpr float kLobOn = 3;          // thrown with the view this near the throw's, degrees
 
 // (`afterfire`) After the command: the rocket at one just lost, into `cmd`.
 void after_fire(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& st,
@@ -54,6 +58,40 @@ void lob_look(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats
 // (`earlob`) After the command: the throw made once the lob is up, ready and the view on it.
 void lob_fire(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& st, double t,
               ge::shooter::MoveCmd& cmd);
+// (`blastsafe`) The last word on a command: a trigger pressed while a blast is asked for (the shot
+// may be that blast's, the change being over first) with its burst by himself is let go.
+void blast_ask_held(const Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& st,
+                    double t, ge::shooter::MoveCmd& cmd);
+// How near a foe is too near for a blast from his hands: `kBlastNear`, and for a lob at a monster
+// that comes at him `kLobClosing`, which it has crossed by the time the grenade is down. One only a
+// blast puts down is thrown at from as near as is safe.
+float blast_room(const Fighter& f, const ge::shooterbots::BotView& s,
+                 const ge::shooterbots::Contact* c);
+// Both rooms for this command, `Fighter::blast_near` and `lob_room`: wider with the quad on him.
+void blast_rooms(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st,
+                 const ge::shooterbots::Contact* c);
+// How much farther than its room a foe must be for blast weapon `w` to be taken up (campaigns), a
+// gun loaded to go on with: a fiend that ran in and out over that line had him change weapons
+// every half second and hardly fire (e1m5). None for the one in hand.
+constexpr float kBlastTakeUp = 128;
+float blast_margin(const Fighter& f, const Stats& st, const BotWeapon& w);
+// The range his weapon is chosen for: the foe's he knows of, for `kRangeKept_s` the last one's
+// (one behind the corner is as near as he was), else a room's.
+float weapon_range(Fighter& f, const ge::shooterbots::Contact* c, float range, double t);
+// What `w`, loaded, is worth on one only a blast puts down (`Fighter::foe_undead`): the blast with
+// room for it, else the heaviest blow, which lays it down for a while; a stream only wakes it.
+double undead_score(const BotWeapon& w);
+// One blow's gun at arm's length: the double barrel, else the single; -1 none loaded, or in hand.
+int one_blow_gun(const Stats& st);
+// What a shot at something right before him is fired with when a blast would burst by himself: that
+// gun, else any other loaded one, else the blade; -1 none.
+int close_gun(const Stats& st);
+// A blast in his hands, or asked for within `kCloseAsk_s`: it may be by the time he fires.
+bool blast_in_hand(const Fighter& f, const Stats& st, double t);
+// The weapon of a blow struck at a monster against him, for a command that presses the trigger:
+// one blow's gun is taken up, and while a blast is in his hands the trigger is let go.
+void close_blow(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
+                ge::shooter::MoveCmd& cmd);
 // 18b's ledger by range: with the one aimed at in sight (`c`), the finger pressing (or between
 // its clicks), held for the burst, or another weapon up, in the band of his range (kFingerBands).
 void finger_band(Fighter& f, const ge::shooterbots::BotView& s, int me,

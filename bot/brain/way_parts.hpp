@@ -131,11 +131,13 @@ void way_button_nodes(WayThrough& w, const Fighter& f, double t);
 // Looked for again every kWayShotSpotAgain_s per monster (it moves; the reached set grows), the
 // answer kept in `w.prey_spot` between. Skipped before, the monster was left for good and the
 // map's kills stopped short of it (jail1's infantry behind the bars, a sniper on a ledge).
+// `off`: no nearer it than this.
+inline constexpr float kWayBlastOff = 40;         // a blast's spot is this much past its room
 inline constexpr float kWayShotSpot = 900;        // units
 inline constexpr double kWayShotSpotAgain_s = 3;  // s
 inline constexpr int kWayShotSpotTries = 24;      // the nearest nodes traced, at most
 int32_t way_shot_spot(WayThrough& w, const NavGraph& g, const ge::shooterbots::BotView& s, int e,
-                      const std::function<bool(int32_t)>& reach, double t);
+                      const std::function<bool(int32_t)>& reach, double t, float off = 0);
 
 // (`complete`) A MONSTER IN THE WATER (a fish): one at `at` whose nearest node `n` is wet (`wet`)
 // is shot from the reached node (`reach`) nearest it within kWayDryShot that is dry, not swum

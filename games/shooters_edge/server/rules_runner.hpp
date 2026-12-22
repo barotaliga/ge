@@ -74,6 +74,7 @@ enum class MapChange : uint8_t { new_game, change_level, restart };
 struct ClientBlow {
   bool hit = false;
   int armor = 0, blood = 0;
+  int by = 0;  // the edict that struck: a missile, a monster, 0 the world
   sh::Vec3f from;
 };
 

@@ -38,6 +38,13 @@ namespace ge::shooterbots {
 void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
                    ge::ai::Why* why, sh::MoveCmd& cmd);
 
+// The keys that take player `me` at `at`, viewing along `yaw`, away from what is before him:
+// straight back (the side key left as it is), else back and across, else across, the side `side`
+// (-1 left, +1 right) first; false and nothing changed with a wall, a drop or a liquid on every
+// way.
+bool back_off_keys(const ge::shooter::Server& sv, ge::shooter::Vec3f at, float yaw, int side,
+                   int me, ge::shooter::MoveCmd& cmd);
+
 // The landing on `cmd`: true while it holds (out of the water, `f.landing` set and not yet
 // reached or timed out), the axes set straight at the exit node; reaching it ends the landing.
 bool fighter_landing(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,

@@ -203,7 +203,7 @@ void watch_bridges(Fighter& f, const ge::shooterbots::BotView& s, int me) {
   const bool buttons = f.features[sb::Feature::bridgebutton];
   for (size_t k = 0; k < f.bridges.size(); k++) {
     const Fighter::Bridge& b = f.bridges[k];
-    if (!b.in) continue;
+    if (!b.in || b.for_good) continue;
     // (moving, on its way out or back, it is shut: waited for, never walked onto)
     if (buttons && f.bridge_button < 0 && b.down && bridge_button_of(f, k) >= 0) continue;
     for (const int32_t n : b.nodes) on[static_cast<size_t>(n)] = 1;
@@ -220,6 +220,11 @@ void watch_bridges(Fighter& f, const ge::shooterbots::BotView& s, int me) {
   }
   for (const Fighter::Bridge& b : f.bridges)  // the walks over a pillar no longer down
     if (!b.floor && !b.down) shut.insert(shut.end(), b.under.begin(), b.under.end());
+  for (const Fighter::Bridge& b : f.bridges)  // and over a floor door, there or gone for good
+    if (b.for_good) {
+      const std::vector<sb::NavExtraLink>& no = b.in ? b.lost : b.gone;
+      shut.insert(shut.end(), no.begin(), no.end());
+    }
   floor_trap_shut(f, shut);  // the teleporters onto a floor trap's floor while it is away
   f.goal_node = -1;          // planned again
   if (f.features[sb::Feature::bridgeseen]) f.reach_at = -1;  // and where it can get to

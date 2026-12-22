@@ -31,6 +31,8 @@ constexpr float kMoving = 60;       // and slower than this, units/s
 constexpr float kInHisWay = 44;     // nearer his line than this, ahead of him: give way, units
 constexpr float kAhead = 170;       // within this ahead of him, units
 constexpr float kRetarget = 64;     // the shoulder spot moved this far: a new node
+constexpr float kRunSpeed = 320;    // his own on the keys, units/s
+constexpr double kLeadFar_s = 0.8;  // a leader on the run is met no further along his way
 constexpr float kTurnRate = 720;    // degrees/s the companion's own view turns at
 constexpr float kLookRate = 260;    // and a bored look's
 constexpr float kPressReach = 120;  // a touch button walked into from this near, units
@@ -76,6 +78,8 @@ void monster_models(const ge::shooterbots::BotView& s, const BotArsenal& a,
   for (size_t m = 0; m < s.models.size(); m++)
     out[m] = static_cast<uint8_t>(a.monster(s.models[m]));
 }
+
+constexpr float kUndeadAbout = 200;  // one he cannot put down is knocked down this near, units
 
 // The kinds of monster player `ent` fights with what he holds: a blast's (the grenade or rocket
 // launcher, with its ammunition) puts down the second kind too.
@@ -138,6 +142,15 @@ int32_t shoulder_node(const Fighter& f, sh::Vec3f leader, float leader_yaw, int 
     }
   }
   return best >= 0 ? best : sb::nav_nearest(g, leader);
+}
+
+// Where to run to for a leader `d` away who runs on at `v`: where he will be by the time the gap is
+// run, short of a wall. Run to where he was, he is a second behind him for as long as he runs.
+sh::Vec3f leader_ahead(const Fighter& f, sh::Vec3f leader, sh::Vec3f v, float d) {
+  if (f.bot.pilot.world == nullptr) return leader;
+  const float s = static_cast<float>(std::min(static_cast<double>(d / kRunSpeed), kLeadFar_s));
+  const sh::Vec3f to{leader.x + v.x * s, leader.y + v.y * s, leader.z};
+  return sh::player_trace(*f.bot.pilot.world, leader, to).endpos;
 }
 
 // A node kHopOut from the leader in a direction drawn, reachable: a bored hop's turn point.
@@ -342,14 +355,19 @@ void hunt_sense(Fighter& f, const ge::shooterbots::BotView& s) {
   if (foes.size() < static_cast<size_t>(s.sv.num_edicts))
     foes.resize(static_cast<size_t>(s.sv.num_edicts), 0);
   const std::vector<uint8_t>& mm = f.escort.monster_model;
-  const int top = fights_up_to(s, f.slot + 1, *f.arsenal);
+  // Alone he takes the blast up for one only a blast puts down (e4m3: nails in hand and 15 rockets
+  // in his pockets, he walked in among the zombies as if they were not there); with none he still
+  // knocks down the ones about him, and goes past.
+  const int top = can_blast(read_stats(s, f.slot + 1, *f.arsenal)) ? 2 : 1;
+  const sh::Vec3f self = ent_of(s, f.slot + 1).origin;
   for (int ent = s.sv.set.maxclients + 1; ent < s.sv.num_edicts; ent++) {
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(ent)];
     const int kind = !d.free && d.solid != sh::kSolidNot && d.modelindex > 0 &&
                              static_cast<size_t>(d.modelindex) < mm.size()
                          ? mm[static_cast<size_t>(d.modelindex)]
                          : 0;
-    foes[static_cast<size_t>(ent)] = kind != 0 && kind <= top ? 1 : 0;
+    const bool about = kind > top && dist(d.origin, self) < kUndeadAbout;
+    foes[static_cast<size_t>(ent)] = kind != 0 && (kind <= top || about) ? 1 : 0;
   }
 }
 
@@ -562,10 +580,13 @@ void escort_think(Fighter& f, const ge::shooterbots::BotView& s, int me, const S
       set_moves(f, d > kEscortFar * 2, false);
       const sb::NavGraph& g = *f.bot.pilot.pilot.g;
       const bool far = d > kEscortFar;
+      // By an exit he keeps behind him: run ahead there he would be the one to take it.
+      const bool lead = !leader_still && exit_to_show(f, L) < 0;
+      const sh::Vec3f to = lead ? leader_ahead(f, L, e.leader_vel, d) : L;
       const bool stale = e.follow_node < 0 ||
                          dist(g.nodes[static_cast<size_t>(e.follow_node)].origin, L) > kEscortFar;
       if (far || stale || (!leader_still && d > kEscortNear * 1.4f)) {
-        const int32_t n = off_exits(f, shoulder_node(f, L, leader_yaw, e.side));
+        const int32_t n = off_exits(f, shoulder_node(f, to, leader_yaw, e.side));
         if (n >= 0 && (e.follow_node < 0 ||
                        dist(g.nodes[static_cast<size_t>(n)].origin,
                             g.nodes[static_cast<size_t>(e.follow_node)].origin) > kRetarget ||
@@ -720,7 +741,9 @@ void escort_command(Fighter& f, const ge::shooterbots::BotView& s, int me, doubl
     want_pitch = pitch_to(eye, leader_eye);
     rate = kLookRate;
     cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
-    if (t >= e.signal_at) {
+    // From a stand only: a jump begun on the run in carries him through the exit himself.
+    const sh::Vec3f v = ent_of(s, me).velocity;
+    if (t >= e.signal_at && v.x * v.x + v.y * v.y < kMoving * kMoving) {
       cmd.buttons = static_cast<uint8_t>(cmd.buttons | sh::kButtonJump);
       e.signal_at = t + ge::core::range(f.rng, kEscortSignalEvery_s[0], kEscortSignalEvery_s[1]);
       e.stats.signal_jumps++;

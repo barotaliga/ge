@@ -108,9 +108,14 @@ struct SwimNavSettings {
   // 2500 under, drowned the bots that took it; at 1000, its 880 deep shafts down to it still did).
   float breath_reach = 600;
   MoveSettings move;  // the move the climbs out and the falls in are proven on (the game's)
+  // The world with its raised pillars down where the map starts them (`pillars_down`), or null: a
+  // climb out that fails in `world` is tried in it (e2m5's stair out of its second pool, behind a
+  // railing that only rises to shut it for a minute).
+  const MoveWorld* down = nullptr;
 };
 struct SwimNavCounts {
   int64_t cells = 0, cell_links = 0, floor_links = 0, exits = 0, falls = 0, sinks = 0, proofs = 0;
+  int64_t slots = 0;       // cells in tunnel mouths lower than a cell (a box fits off its middle)
   int64_t breathless = 0;  // water cells left out: too far from air (`breath_reach`)
 };
 // Adds the water of `world` inside the graph's bounds to `g` as above; `wet_floor` marks the floor

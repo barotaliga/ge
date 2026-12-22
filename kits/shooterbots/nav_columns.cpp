@@ -84,6 +84,30 @@ void column_floors(const MoveWorld& world, float x, float y, float top, float bo
   }
 }
 
+bool ride_column(const NavGraph& g, const NavMover& m, size_t rest, float& x, float& y) {
+  const float snug = 0.5f * g.set.spacing;  // a top this little wider than the box is narrow
+  const auto room = [&](float lo, float hi, float half) {
+    return hi - lo >= 2 * half + snug ? half : 0;
+  };
+  const float in_x = room(m.absmin.x, m.absmax.x, kPlayerMaxs.x);
+  const float in_y = room(m.absmin.y, m.absmax.y, kPlayerMaxs.y);
+  const auto on_top = [&](float px, float py, float ix, float iy) {
+    return px - m.absmin.x >= ix && m.absmax.x - px >= ix && py - m.absmin.y >= iy &&
+           m.absmax.y - py >= iy;
+  };
+  if (on_top(x, y, in_x, in_y)) return true;
+  if (!on_top(x, y, 0, 0)) return false;
+  for (size_t n = 0; n < rest; n++) {
+    const NavNode& other = g.nodes[n];
+    if (other.mover == m.ent && other.origin.z >= m.absmin.z &&
+        on_top(other.origin.x, other.origin.y, in_x, in_y))
+      return false;
+  }
+  x = std::clamp(x, m.absmin.x + in_x, m.absmax.x - in_x);
+  y = std::clamp(y, m.absmin.y + in_y, m.absmax.y - in_y);
+  return true;
+}
+
 void nav_merge_pockets(const MoveWorld& world, int32_t cols, int32_t rows,
                        const std::vector<std::pair<size_t, Vec3f>>& pockets,
                        std::vector<std::vector<Vec3f>>& col_floors) {

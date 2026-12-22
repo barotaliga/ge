@@ -201,6 +201,20 @@ void fighter_keyboard(Fighter& f, sh::MoveCmd& cmd, sh::Vec3f velocity, bool ong
         dx * dx + dy * dy < kBrinkStep * kBrinkStep)
       at_jump = true;
   }
+  // Nor on the last steps to the rim a moving platform standing under it is stepped down onto
+  // from, and on that step (e2m4's ring over the pit: he let go of W there each time it came, till
+  // it left).
+  for (size_t k = p.k; onground && pm == sb::PilotMode::walk && p.g != nullptr && k < p.k + 2 &&
+                       k + 1 < p.route.size();
+       k++) {
+    const sb::NavLink* l = sb::pilot_parts::link_of(*p.g, p.route[k], p.route[k + 1]);
+    if (l == nullptr || l->kind != sb::NavKind::drop || l->mover < 0) continue;
+    const sh::Vec3f rim = p.g->nodes[static_cast<size_t>(p.route[k])].origin;
+    const float dx = rim.x - origin.x, dy = rim.y - origin.y;
+    if (dx * dx + dy * dy < kBrinkStep * kBrinkStep &&
+        sb::nav_on_mover_top(f.bot.pilot.now, p.g->nodes[static_cast<size_t>(l->to)].origin))
+      at_jump = true;
+  }
   if (p.no_jump) f.keys.jump_until = -1;
   const KeysNear near{f.bot.pilot.world, p.g, origin, f.bot.pilot.now};
   press_keys(f.keys, f.features, cmd, velocity, onground, curve,

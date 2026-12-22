@@ -19,6 +19,8 @@
 #include <vector>
 
 #include "bot/brain/entities.hpp"
+#include "bot/brain/launcher_fire.hpp"
+#include "bot/brain/water.hpp"
 #include "bot/brain/way_keys.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -38,7 +40,9 @@ constexpr float kPokeChance = 0.4f;      // and takes him this often
 constexpr double kPokeFor_s = 8;         // he gives a button this long
 constexpr double kPokeLookHold_s = 0.6;  // (`pokelook`) the look held this long out of sight
 constexpr float kPokeOn = 3;             // the view this near the button (degrees): a shot
-constexpr float kPokeSight = 700;        // a button this near and in sight tempts him, units
+constexpr float kPokeFar = 900;          // a button this far off is no poke, units
+constexpr float kTouchGap = 24;    // a body stopped this near a touch button slides to it, units
+constexpr float kPokeSight = 700;  // a button this near and in sight tempts him, units
 
 float dist(sh::Vec3f a, sh::Vec3f b) {
   const sh::Vec3f d = a - b;
@@ -68,6 +72,86 @@ sh::Vec3f poke_at(const ButtonSpot& b) {
   return b.shoot ? sh::Vec3f{b.at.x, b.at.y, b.at.z + kShotUnder} : b.at;
 }
 
+// Whether a view from `eye` turns up (or down) enough for button `b`: the classic view stops at 70
+// degrees up (e2m4's three high on the walls of its last hall, looked at from right under them).
+bool pitch_reaches(sh::Vec3f eye, const ButtonSpot& b) {
+  constexpr float kSteepest = 2.2f;  // the rise a unit across: 65 degrees
+  const sh::Vec3f d = poke_at(b) - eye;
+  return std::fabs(d.z) <= kSteepest * std::sqrt(d.x * d.x + d.y * d.y);
+}
+
+// Whether a player at node `o` sees shot button `b` from anywhere he comes to rest about it, not
+// from its very middle alone (e2m4's third, over a ledge's lip: stopped a step nearer than the
+// node, right under it, he looked for it for good). A place a wall takes is none he stands on.
+bool sees_about(const ge::shooterbots::BotView& s, sh::Vec3f o, const ButtonSpot& b) {
+  constexpr float kRest = 24;  // how far from the node he may stop, units
+  if (!pitch_reaches({o.x, o.y, o.z + 22}, b)) return false;
+  for (const sh::Vec3f to : {sh::Vec3f{kRest, 0, 0}, sh::Vec3f{-kRest, 0, 0},
+                             sh::Vec3f{0, kRest, 0}, sh::Vec3f{0, -kRest, 0}}) {
+    const sh::HullTrace tr =
+        sh::trace_move(s.sv, o, sh::kPlayerMins, sh::kPlayerMaxs, o + to, sh::kTraceNoMonsters, -1);
+    if (tr.startsolid || tr.fraction < 1) continue;
+    const sh::Vec3f eye{o.x + to.x, o.y + to.y, o.z + 22};
+    if (!pitch_reaches(eye, b) || !sees(s, eye, b)) return false;
+  }
+  return true;
+}
+
+// The line from `from` to `to`, past every door of `doors` it meets: from where it leaves the
+// door's box on. The entity it ends on, or -1 at `to` (or inside something).
+struct PastDoors {
+  bool clear = false;    // it comes to `to` or to entity `goal`
+  std::vector<int> met;  // the doors it went through
+};
+PastDoors past_doors(const ge::shooterbots::BotView& s, sh::Vec3f from, sh::Vec3f to, int goal,
+                     const std::vector<int>& doors) {
+  constexpr float kPast = 1;  // units past the door's box
+  PastDoors out;
+  for (size_t k = 0; k <= doors.size(); k++) {
+    const sh::HullTrace tr = sh::trace_move(s.sv, from, {}, {}, to, sh::kTraceNoMonsters, -1);
+    if (tr.startsolid) return out;
+    out.clear = tr.fraction >= 1 || tr.ent == goal;
+    if (out.clear || std::find(doors.begin(), doors.end(), tr.ent) == doors.end()) return out;
+    out.met.push_back(tr.ent);
+    // Where the line leaves the door's box: the nearest of the box's far sides along it.
+    const ge::shooter::WorldEntity& e = s.world.entities[static_cast<size_t>(tr.ent)];
+    const sh::Vec3f d = to - from;
+    const float whole = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    float leaves = 1;
+    const auto side = [&](float at, float step, float lo, float hi) {
+      if (step > 0) leaves = std::fmin(leaves, (hi - at) / step);
+      if (step < 0) leaves = std::fmin(leaves, (lo - at) / step);
+    };
+    side(from.x, d.x, e.absmin.x, e.absmax.x);
+    side(from.y, d.y, e.absmin.y, e.absmax.y);
+    side(from.z, d.z, e.absmin.z, e.absmax.z);
+    out.clear = whole <= 0 || leaves >= 1;  // `to` itself lies in the door's box, over the button
+    if (out.clear) return out;
+    from = from + d * std::fmin(1.f, leaves + kPast / whole);
+  }
+  return out;
+}
+
+// Whether a body walked straight from node `o` toward touch button `b` comes to it (within
+// kTouchGap of its box, slid along the wall it is set in from there): a wall with a window in it
+// shows a button no walk from there reaches (e2m3's, pressed at through one from the passage
+// behind it for minutes). Tried a step up too, over the floor's small rises.
+bool walks_to(const ge::shooterbots::BotView& s, sh::Vec3f o, const ButtonSpot& b) {
+  constexpr float kStep = 18;
+  const ge::shooter::WorldEntity& e = s.world.entities[static_cast<size_t>(b.ent)];
+  for (const float up : {0.f, kStep}) {
+    const sh::Vec3f from{o.x, o.y, o.z + up}, to{b.at.x, b.at.y, o.z + up};
+    const sh::HullTrace tr =
+        sh::trace_move(s.sv, from, sh::kPlayerMins, sh::kPlayerMaxs, to, sh::kTraceNoMonsters, -1);
+    if (tr.fraction >= 1 || tr.ent == b.ent) return true;
+    const sh::Vec3f at = tr.startsolid ? from : tr.endpos;
+    const float dx = std::fmax(e.absmin.x - at.x, at.x - e.absmax.x) - sh::kPlayerMaxs.x;
+    const float dy = std::fmax(e.absmin.y - at.y, at.y - e.absmax.y) - sh::kPlayerMaxs.y;
+    if (std::fmax(dx, dy) <= kTouchGap) return true;
+  }
+  return false;
+}
+
 // The node a button is pressed (or shot) from: the nearest within reach whose line meets the
 // button itself, so a node behind the wall the button is set in is never chosen. A button pressed
 // by touch is pressed from a node a standing body reaches it from (its middle within
@@ -75,6 +159,12 @@ sh::Vec3f poke_at(const ButtonSpot& b) {
 constexpr float kPressRise = 72;
 constexpr size_t kPressNodes = 16;  // the nodes kept for a button, nearest first
 constexpr float kPressNear = 40;    // and a touch button's middle this near one but the first
+// A shot button's: the nearest few, then places apart from each other out to its reach. The nearest
+// alone may all lie past what the shot opens (e2m5's second, over the stair it raises, shot from
+// the platform across the pit).
+constexpr size_t kShotNear = 8;     // the nearest kept wherever they stand
+constexpr size_t kShotPlaces = 40;  // and with the ones apart, at most
+constexpr float kShotApart = 112;   // how far apart, units
 // Every node that would do is kept in `press_nodes`, nearest first: the nearest may stand on a
 // ledge the rest of the map never reaches (e1m1's pool button, nearest from a sill above it).
 int32_t button_node(const sb::NavGraph& g, const ge::shooterbots::BotView& s, const ButtonSpot& b,
@@ -82,11 +172,14 @@ int32_t button_node(const sb::NavGraph& g, const ge::shooterbots::BotView& s, co
   // A shot button from a node off any mover first: one on a door's or a stair's travel may stand
   // where nothing is until the button itself is fired (e1m3's shot button that lowers the stairs
   // was given a node on their far side, never reached). A pressed one keeps the nearest (a lift's
-  // button is pressed from on the lift).
-  for (const bool on_mover : {!b.shoot, true}) {
+  // button is pressed from on the lift). And one it is seen from all about before one it is not.
+  struct Pass {
+    bool on_mover, about;
+  };
+  for (const Pass pass : {Pass{!b.shoot, b.shoot}, Pass{!b.shoot, false}, Pass{true, false}}) {
     std::vector<std::pair<float, int32_t>> near;
     for (size_t n = 0; n < g.nodes.size(); n++) {
-      if (!on_mover && g.nodes[n].mover >= 0) continue;
+      if (!pass.on_mover && g.nodes[n].mover >= 0) continue;
       const sh::Vec3f o = g.nodes[n].origin;
       const float d = dist(o, b.at);
       if (d >= reach || (!b.shoot && std::fabs(b.at.z - o.z) > kPressRise)) continue;
@@ -96,20 +189,70 @@ int32_t button_node(const sb::NavGraph& g, const ge::shooterbots::BotView& s, co
                      [](const auto& x, const auto& y) { return x.first < y.first; });
     int32_t best = -1;
     if (press_nodes) press_nodes->clear();
+    bool walked = false;  // some node's walk comes to it: one that only sees it is none
     for (const auto& [d, n] : near) {
       const sh::Vec3f o = g.nodes[static_cast<size_t>(n)].origin;
-      if (!sees(s, {o.x, o.y, o.z + 22}, b)) continue;
+      if (b.shoot && press_nodes && press_nodes->size() >= kShotPlaces) break;
+      if (!sees(s, {o.x, o.y, o.z + 22}, b) || (pass.about && !sees_about(s, o, b))) continue;
+      const bool walks = b.shoot || walks_to(s, o, b);
+      if (walked && !walks) continue;
+      if (walks && !walked && best >= 0) {
+        best = -1;
+        if (press_nodes) press_nodes->clear();
+      }
+      walked = walks;
       if (best < 0) best = n;
-      if (!press_nodes) break;
+      if (!press_nodes && walked) break;
+      if (!press_nodes) continue;
       // Another one, pressed by touch, has it at a standing body's middle: r2m5's button set high
       // in a ceiling's lip, seen from the floor 68 under it, was walked under for minutes.
       if (n != best && !b.shoot && std::fabs(b.at.z - o.z) > kPressNear) continue;
-      press_nodes->push_back(n);
-      if (press_nodes->size() >= kPressNodes) break;
+      if (b.shoot && press_nodes->size() >= kShotNear) {
+        const bool apart = std::none_of(press_nodes->begin(), press_nodes->end(), [&](int32_t k) {
+          return dist(g.nodes[static_cast<size_t>(k)].origin, o) < kShotApart;
+        });
+        if (apart) press_nodes->push_back(n);
+        continue;
+      }
+      if (press_nodes->size() < kPressNodes) press_nodes->push_back(n);
+      if (walked && press_nodes->size() >= kPressNodes) break;
     }
     if (best >= 0) return best;
   }
   return sb::nav_nearest(g, b.at);
+}
+
+// (`doorway`) A shot button seen from nowhere, for a door in front of it that something else
+// opens (e2m4's, in a niche behind a slab a trigger on the ledge above slides away): its places
+// are those that see it past `doors`, spread as `button_node`'s, and `behind` the doors in the
+// way from there. No place: the button is left as it was.
+void button_behind(const sb::NavGraph& g, const ge::shooterbots::BotView& s, ButtonSpot& b,
+                   const std::vector<int>& doors, float reach) {
+  std::vector<std::pair<float, int32_t>> near;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    const float d = dist(g.nodes[n].origin, b.at);
+    if (d < reach && g.nodes[n].mover < 0) near.push_back({d, static_cast<int32_t>(n)});
+  }
+  std::stable_sort(near.begin(), near.end(),
+                   [](const auto& x, const auto& y) { return x.first < y.first; });
+  std::vector<int32_t> places;
+  for (const auto& [d, n] : near) {
+    if (places.size() >= kShotPlaces) break;
+    const sh::Vec3f o = g.nodes[static_cast<size_t>(n)].origin;
+    const PastDoors look = past_doors(s, {o.x, o.y, o.z + 22}, b.at, b.ent, doors);
+    if (!look.clear || look.met.empty() || !pitch_reaches({o.x, o.y, o.z + 22}, b)) continue;
+    if (!past_doors(s, {o.x, o.y, o.z + 22 - kShotUnder}, b.at, b.ent, doors).clear) continue;
+    const bool apart =
+        places.size() < kShotNear || std::none_of(places.begin(), places.end(), [&](int32_t k) {
+          return dist(g.nodes[static_cast<size_t>(k)].origin, o) < kShotApart;
+        });
+    if (!apart) continue;
+    if (places.empty()) b.behind = look.met;
+    places.push_back(n);
+  }
+  if (places.empty()) return;
+  b.node = places.front();
+  b.press_nodes = std::move(places);
 }
 
 // Within `r` of the box from `lo` to `hi`.
@@ -397,6 +540,18 @@ void buttons_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
                  static_cast<float>(ge::core::libm::sin(a)), 0};
     }
     bs.node = button_node(g, s, bs, bs.shoot ? 900.f : 256.f, &bs.press_nodes);
+    if (bs.shoot && bs.press_nodes.empty()) {
+      std::vector<int> doors;  // the doors something else opens, shut at the start
+      for (const sb::EntityBlock& d : blocks) {
+        const char* dc = sb::block_value(d, "classname");
+        const char* dm = sb::block_value(d, "model");
+        if (!dc || !dm || std::strcmp(dc, "func_door") != 0 || !sb::block_value(d, "targetname"))
+          continue;
+        const int e = entity_on(s, dm);
+        if (e >= 0) doors.push_back(e);
+      }
+      button_behind(g, s, bs, doors, 900);
+    }
     const std::vector<std::string> fired = button_fires(blocks, target);
     const auto fires = [&](const sb::EntityBlock& d) {
       const char* dm = sb::block_value(d, "model");
@@ -623,7 +778,7 @@ bool button_poke(Fighter& f, const ge::shooterbots::BotView& s, int me, double t
 
 void button_poke_look(Fighter& f, const ge::shooterbots::BotView& s, int me, double t) {
   f.poke_looked = false;
-  if (f.poke < 0 || t >= f.poke_until || f.bot.aiming) return;
+  if (f.poke < 0 || t >= f.poke_until || f.bot.aiming || short_of_air(f, t)) return;
   // Nor on or onto a mover's top by the route (`route_on_mover`): the keys are the route's. Walked
   // at the button across the gap, the run-up on boss1's ferry stepped off its end into the lava
   // under the ledge, and the step onto it from the ledge walked past it into the lava.
@@ -684,9 +839,54 @@ bool button_looks_pressed(ButtonSpot& b, const ge::shooterbots::BotView& s) {
   return row.frame != b.rest_frame || row.effects != b.rest_effects;
 }
 
+namespace {
+
+// The trigger at a button a shot opens, a few shots a second as a finger does; one pressed by touch
+// is walked into. With a blast in hand that would burst by himself another gun is taken up first
+// (e1m4: a grenade at each button he passed, and two of them killed him).
+void poke_trigger(Fighter& f, const ge::shooterbots::BotView& s, int me, const ButtonSpot& b,
+                  double t, sh::MoveCmd& cmd) {
+  if (!b.shoot) return;
+  const Stats st = read_stats(s, me, *f.arsenal);
+  if (blast_in_hand(f, st, t) && blast_bursts_near(f, s, me, cmd.angles, kPokeFar)) {
+    cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonAttack);
+    if (const int gun = close_gun(st); gun > 0 && t - f.impulse_at >= kCloseAsk_s) {
+      cmd.impulse = static_cast<uint8_t>(gun);
+      f.asked_weapon = gun;
+      f.impulse_at = t;
+    }
+    return;
+  }
+  if (f.stats.commands % 8 == 0)
+    cmd.buttons = static_cast<uint8_t>(cmd.buttons | sh::kButtonAttack);
+}
+
+// The keys onto button `b` (a touch presses it), what his run carries him counted: pressed
+// straight at it he ran past a plate in the floor and round it, 40 units off, until a throw
+// knocked him from e1m7's ledge.
+void onto(sh::MoveCmd& cmd, sh::Vec3f self, sh::Vec3f velocity, const ButtonSpot& b) {
+  constexpr float kCarry_s = 0.2f;  // the friction's stop from a run
+  constexpr float kStep = 8;        // nearer than this no key is pressed
+  const double dx = b.at.x - self.x - velocity.x * kCarry_s;
+  const double dy = b.at.y - self.y - velocity.y * kCarry_s;
+  const double far = std::sqrt(dx * dx + dy * dy);
+  cmd.forward = 0;
+  cmd.side = 0;
+  if (far < kStep) return;
+  const double yaw = cmd.angles.y * (ge::core::kPi / 180);
+  const double c = ge::core::libm::cos(yaw), sn = ge::core::libm::sin(yaw);
+  cmd.forward = static_cast<int16_t>(320 * (dx * c + dy * sn) / far);
+  cmd.side = static_cast<int16_t>(320 * (dx * sn - dy * c) / far);
+}
+
+}  // namespace
+
 void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
                      sh::MoveCmd& cmd) {
   if (f.poke < 0 || t >= f.poke_until || f.bot.aiming) return;
+  // Short of air the way up comes before any button (water.hpp): held still at a shot at e2m1's
+  // sunken secret floor, he drowned under open water.
+  if (short_of_air(f, t)) return;
   // Nor on a jump (lined up, run at, flown) or on or onto a mover's top: the keys are the route's.
   // Walked at the button across the gap, the run-up on boss1's ferry stepped off its end into the
   // lava under the ledge, and the step onto it from the ledge walked past it into the lava.
@@ -698,7 +898,7 @@ void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, doub
   if (by_look ? !f.poke_looked : !sees(s, eye, b)) return;
   const sh::Vec3f d = poke_at(b) - eye;
   const double flat = std::sqrt(static_cast<double>(d.x) * d.x + static_cast<double>(d.y) * d.y);
-  if (flat > 900) return;
+  if (flat > kPokeFar) return;
   const auto on_button = [&]() {
     const float yaw = static_cast<float>(ge::core::libm::atan2(d.y, d.x) * (180.0 / ge::core::kPi));
     const float pitch =
@@ -719,11 +919,9 @@ void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, doub
                (b.push.x != 0 || b.push.y != 0)) {
       into_face(cmd, self, b);
     } else if (flat < 200 && !walled(s, me, self, b)) {
-      cmd.forward = 320;
-      cmd.side = 0;
+      onto(cmd, self, s.world.entities[static_cast<size_t>(me)].velocity, b);
     }
-    if (f.stats.commands % 8 == 0 && on_button())
-      cmd.buttons = static_cast<uint8_t>(cmd.buttons | sh::kButtonAttack);
+    if (on_button()) poke_trigger(f, s, me, b, t, cmd);
     return;
   }
   const float was_yaw = cmd.angles.y;
@@ -746,12 +944,9 @@ void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, doub
              (b.push.x != 0 || b.push.y != 0)) {
     into_face(cmd, self, b);
   } else if (flat < 200 && !walled(s, me, self, b)) {
-    cmd.forward = 320;  // into it: a touch presses it
-    cmd.side = 0;
+    onto(cmd, self, s.world.entities[static_cast<size_t>(me)].velocity, b);
   }
-  // He fires at any button, whatever opens it (a few shots a second, as a trigger finger does).
-  if (f.stats.commands % 8 == 0)
-    cmd.buttons = static_cast<uint8_t>(cmd.buttons | sh::kButtonAttack);
+  poke_trigger(f, s, me, b, t, cmd);
 }
 
 }  // namespace ge::shooterbots

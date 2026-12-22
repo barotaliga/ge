@@ -31,4 +31,13 @@ bool way_quake_keys(const std::vector<EntityBlock>& blocks);
 void way_key_hatches(WayThrough& w, const BotView& s, const std::vector<EntityBlock>& blocks,
                      std::vector<int>& gates);
 
+// The thing lying at a Quake key's place `at` (its edict, never a brush): -1 when none does.
+int way_key_lying(const BotView& s, ge::shooter::Vec3f at);
+
+// A Quake key carried off from where the map put it (e3m2's silver key goes down into a pit with
+// the pillar it stands on, as he walks in) is gone for where it has come to rest: its step's box
+// and node moved there. Stood over its old place, he waited half a minute at a time for a key
+// 250 units under him.
+void way_keys_follow(WayThrough& w, const NavGraph& g, const BotView& s);
+
 }  // namespace ge::shooterbots

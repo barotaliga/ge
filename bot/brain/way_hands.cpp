@@ -18,7 +18,9 @@
 #include <vector>
 
 #include "bot/brain/dodge.hpp"
+#include "bot/brain/launcher_fire.hpp"
 #include "bot/brain/way_parts.hpp"
+#include "bot/brain/way_refuge.hpp"
 #include "bot/brain/way_through.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -214,8 +216,8 @@ int body_against(const ge::shooterbots::BotView& s, int me) {
 
 }  // namespace
 
-void unwedge(Wedge& w, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd,
-             bool held) {
+void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
+             sh::MoveCmd& cmd, bool held) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   if (held || e.health <= 0 || dist(e.origin, w.still_at) > kWayStuck) {
     w.still_at = e.origin;
@@ -248,6 +250,7 @@ void unwedge(Wedge& w, const ge::shooterbots::BotView& s, int me, double t, sh::
     cmd.angles.y = static_cast<float>(ge::core::libm::atan2(dy, dx) * (180.0 / ge::core::kPi));
     cmd.angles.x = static_cast<float>(-ge::core::libm::atan2(dz, flat) * (180.0 / ge::core::kPi));
     cmd.buttons |= sh::kButtonAttack;
+    close_blow(f, s, me, t, cmd);
     w.shots++;
   }
 }
@@ -482,18 +485,36 @@ void way_note_closer(WayThrough& w, const ge::shooterbots::BotView& s, int e, co
   if (flat || named) w.closers.push_back({e, d.origin, false, flat, {}, {}});
 }
 
+void way_note_leaf(WayThrough& w, const ge::shooterbots::BotView& s, int e, const char* sf,
+                   const char* wait) {
+  if (e < 0 || !wait || std::atof(wait) >= 0 || (sf && (std::atoi(sf) & 1) != 0)) return;
+  const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+  const sh::Vec3f size = d.absmax - d.absmin;
+  // A hatch is no wall; a block as high as a person is one, however wide (e1m6's, which fills the
+  // room it is pushed into).
+  if (size.z < size.x && size.z < size.y && size.z < 56) return;
+  w.leaves.push_back({e, d.origin, false, false, {}, {}});
+}
+
 bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::BotView& s) {
   const sb::NavGraph& g = nav.graph;
   w.closed_shut.clear();
   w.closed_from.clear();
-  for (WayThrough::Closer& c : w.closers) {
+  constexpr float kStepOver = 18 + 1 - 24;  // a step above his feet, a door's box being 1 wider
+  // Inside a leaf thicker than a person (e1m6's block pushed into the side room it empties), not
+  // only across its middle.
+  const auto within = [](sh::Vec3f at, sh::Vec3f lo, sh::Vec3f hi) {
+    return at.x > lo.x && at.x < hi.x && at.y > lo.y && at.y < hi.y && at.z + 32 > lo.z &&
+           at.z - 24 < hi.z;
+  };
+  const auto shut_by = [&](WayThrough::Closer& c) {
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(c.door)];
-    if (dist(d.origin, c.spawn) < 1) continue;
+    if (dist(d.origin, c.spawn) < 1) return;
     // A raised pillar he stands on is a floor when it comes to rest, no wall (e2m6's stair: its
     // steps were lost to him one by one as each reached its top).
     if (std::any_of(nav.bridges.begin(), nav.bridges.end(),
                     [&](const NavBridge& br) { return br.ent == c.door && br.solid >= 0; }))
-      continue;
+      return;
     if (!c.known && d.velocity.x == 0 && d.velocity.y == 0 && d.velocity.z == 0) {
       c.known = true;
       for (size_t a = 0; a < g.nodes.size(); a++) {
@@ -502,8 +523,12 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
           const int32_t li = n.first_link + k;
           const sb::NavLink& l = g.links[static_cast<size_t>(li)];
           const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
+          // Sunk to where he steps over it, it is no wall (e3m2's, down to a floor's height
+          // before the plat behind it: he stood on the plat to the end).
+          if (!c.flat && d.absmax.z <= std::max(n.origin.z, to.z) + kStepOver) continue;
           if (c.flat ? !way_through_floor(n.origin, to, d.absmin, d.absmax)
-                     : !way_parts::crosses(n.origin, to, d.absmin, d.absmax))
+                     : !way_parts::crosses(n.origin, to, d.absmin, d.absmax) &&
+                           !within(to, d.absmin, d.absmax))
             continue;
           c.links.push_back(li);
           c.froms.push_back(static_cast<int32_t>(a));
@@ -512,20 +537,25 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
     }
     w.closed_shut.insert(w.closed_shut.end(), c.links.begin(), c.links.end());
     w.closed_from.insert(w.closed_from.end(), c.froms.begin(), c.froms.end());
-  }
-  // The walks over a pillar that has left its rest (map_nav.hpp `NavBridge::under`).
+  };
+  for (WayThrough::Closer& c : w.closers) shut_by(c);
+  for (WayThrough::Closer& c : w.leaves) shut_by(c);
+  // The walks over a pillar that has left its rest (map_nav.hpp `NavBridge::under`), and over a
+  // floor door there or gone for good (`NavBridge::lost`, `NavBridge::gone`).
   for (const NavBridge& br : nav.bridges) {
-    if (br.under.empty() || dist(s.sv.edicts[static_cast<size_t>(br.ent)].origin, br.spawn) < 1)
-      continue;
-    for (const sb::NavExtraLink& u : br.under) {
+    const bool rests = dist(s.sv.edicts[static_cast<size_t>(br.ent)].origin, br.spawn) < 1;
+    if (rests && !br.for_good) continue;
+    for (const sb::NavExtraLink& u : br.for_good ? (rests ? br.gone : br.lost) : br.under) {
       const sb::NavNode& n = g.nodes[static_cast<size_t>(u.from)];
       for (int32_t li = n.first_link; li < n.first_link + n.links; li++)
-        if (g.links[static_cast<size_t>(li)].to == u.to) {
+        if (g.links[static_cast<size_t>(li)].to == u.to &&
+            g.links[static_cast<size_t>(li)].kind == u.kind) {
           w.closed_shut.push_back(li);
           w.closed_from.push_back(u.from);
         }
     }
   }
+  way_wall_links(g, s, w.closed_shut, w.closed_from);
   const bool changed = w.closed_shut != w.closed_was;
   w.closed_was = w.closed_shut;
   return changed;
@@ -562,13 +592,16 @@ void way_blast_steps(WayThrough& w, const Fighter& f, const MapNav& nav,
 }
 
 int32_t way_arm(WayThrough& w, const Fighter& f, const BotView& s, const Stats& now, bool preys,
-                double t, const std::function<bool(int32_t)>& reach) {
+                bool to_shoot, double t, const std::function<bool(int32_t)>& reach) {
   int32_t arm = -1;
   int arm_ent = -1;
-  if (w.complete && preys) {
+  const auto shoots = [&](const BotWeapon& bw) {
+    return bw.ammo >= 0 && (!to_shoot || bw.curve != WeaponCurve::lob);
+  };
+  if ((w.complete && preys) || to_shoot) {
     bool dry = true;
     for (const BotWeapon& bw : f.arsenal->weapons)
-      if (bw.ammo >= 0 && loaded(now, bw)) dry = false;
+      if (shoots(bw) && loaded(now, bw)) dry = false;
     double arm_c = 0;
     for (const ItemSpot& it : f.items) {
       if (!dry || it.ent < 0 || it.ent >= s.sv.num_edicts || it.node < 0 || !reach(it.node))
@@ -585,7 +618,7 @@ int32_t way_arm(WayThrough& w, const Fighter& f, const BotView& s, const Stats& 
       } else {
         const int a = f.arsenal->item_ammo(it.kind);
         for (const BotWeapon& bw : f.arsenal->weapons)
-          fires |= a >= 0 && bw.ammo == a && (now.items & bw.bit) != 0;
+          fires |= shoots(bw) && bw.ammo == a && (now.items & bw.bit) != 0;
       }
       const double c = w.search.cost(it.node);
       if (fires && (arm < 0 || c < arm_c)) {

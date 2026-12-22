@@ -69,8 +69,16 @@ void see_movers(Pilot& p, const PilotSense& s);
 bool silent(const Pilot& p, int32_t m);
 // Whether the player stands on mover `ent`'s top as it is now (true for one that is not ridden).
 bool on_mover_top(const Pilot& p, const PilotSense& s, int32_t ent);
+// (`ledgestop`) Whether link `l` drops off a rim by a moving platform (a train's car), which comes
+// and goes by itself; not by a lift, whose shaft it would drop down (e1m1's, waited for beside its
+// top at rest for good: the button that sends it down is over it).
+bool drops_to_platform(const Pilot& p, const NavLink& l);
 // Whether the player stands on ridden mover `ent`'s top, inside its box: aboard it.
 bool aboard(const Pilot& p, const PilotSense& s, int32_t ent);
+// Two moving platforms on one track (e2m4's two on the ring over its pit): where the one his route
+// boards next is not there and the other is, he takes that one, the route put on it (whichever
+// comes first, as a person does; he let each pass while he waited for the other, for minutes).
+void board_the_nearer(Pilot& p, const PilotSense& s);
 // Whether the link a -> b's mover keeps the pilot at its start now.
 // Where moving platform `rest` (the nav's) stands now, `now` its box as the player sees it.
 Vec3f platform_at(const NavMover& rest, const NavMover& now);
@@ -78,8 +86,8 @@ Vec3f platform_at(const NavMover& rest, const NavMover& now);
 // `hi` are its box over its whole way, from its lowest stop to its highest.
 bool rises(const NavMover& m, Vec3f& lo, Vec3f& hi);
 bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
-// Whether walk `l` from node `a` to `b` steps onto a moving platform's top from off it (the walk
-// the move proved at its stop: `board_free` keeps the brink guard off it).
+// Whether walk or drop `l` from node `a` to `b` steps onto a moving platform's top from off it
+// (what the move proved at its stop: `board_free` keeps the brink guard off it).
 bool boards_platform(const NavGraph& g, const NavLink& l, int32_t a, int32_t b);
 // The same with the raised-plat check (`under_plat`) on or off whatever the settings say: a
 // swimmer's (`swim_waits`) always looks for a lift over the node it swims to.
@@ -90,10 +98,17 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
 // stepped clear of. Null when none.
 const NavMover* over_him(const Pilot& p, const PilotSense& s, float margin);
 constexpr float kCrushNear = 48;  // a mover on its way is stepped clear of this far off, units
+// (`wholeride`) Whether his box, standing on plat `m`, pokes out past its edge; `spot`, where he
+// rides on it, moved in until his box is over it whole (its middle, on a plat narrower than he).
+bool over_plat_edge(const Pilot& p, const PilotSense& s, int32_t m, Vec3f& spot);
 // Whether the player is under ridden mover `m`, raised off its rest.
 bool under_raised(const Pilot& p, const PilotSense& s, int32_t m);
 // The node a plan starts from: the nearest, or the nearest off a ridden mover he is under.
 int32_t plan_from(const Pilot& p, const PilotSense& s);
+// Standing at `at` beside a shut door, nearest to a node in its doorway: the node on his own side
+// of it to start from, not one every way off which is through the door (e2m3's trap: he stood
+// before it for minutes with no way anywhere). `from` itself otherwise.
+int32_t beside_shut(const NavGraph& g, int32_t from, Vec3f at, std::span<const int32_t> shut);
 // On a ladder (from its foot node at `A`, faced at yaw `face`), under its top: kept in front of
 // the node across its face, and come to at a run along the face, stopped before a foot is put on
 // it.

@@ -163,7 +163,8 @@ PackFightReport run_pack_fight(const PackFightOptions& opt) {
       rc.cmds[1] = rc.cmds[2];
       rc.cmds[2] = fighter_command(fighters[static_cast<size_t>(k)], s, k, kMsec);
       if (!fighters[static_cast<size_t>(k)].bot.pilot.pilot.climbing)
-        sb::unwedge(wedges[static_cast<size_t>(k)], s, k + 1, s.sv.time, rc.cmds[2]);
+        sb::unwedge(wedges[static_cast<size_t>(k)], fighters[static_cast<size_t>(k)], s, k + 1,
+                    s.sv.time, rc.cmds[2]);
       // A dead fighter presses attack every other command: Quake's rules stand a player again
       // only on a press after every button is let go.
       if (s.world.entities[static_cast<size_t>(k) + 1].health <= 0)

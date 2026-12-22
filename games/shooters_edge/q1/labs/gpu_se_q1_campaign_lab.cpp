@@ -450,8 +450,8 @@ void run(gl::Lab& lab) {
   const bool beside = lab.arg("beside") == "1";
   gl::LabTable t{"each map at 100%",
                  {"map", "bots", "out", "exit s", "kills", "secrets", "100%", "ended", "deaths",
-                  "given up", "plans: exit/button/key/trigger/explore/monster/secret/arm", "nodes",
-                  "tricks: rocket/grenade/combo", "blast jumps", "faults"},
+                  "given up", "plans: exit/button/key/trigger/explore/monster/secret/arm/tend",
+                  "nodes", "tricks: rocket/grenade/combo", "blast jumps", "faults"},
                  {}};
   gl::LabTable gear{"gear on arrival (--gear=arrival)", {"map", "after", "arrived with"}, {}};
   std::vector<fb::EpisodeMap> maps;
@@ -484,7 +484,11 @@ void run(gl::Lab& lab) {
                      leg.first.c_str(), from.c_str(), r.arrived.c_str());
         gear.rows.push_back({leg.first, from, r.arrived});
       }
-      for (const fb::EpisodeMap& m : r.maps)
+      for (const fb::EpisodeMap& m : r.maps) {
+        std::string hurt;
+        for (const auto& [who, lost] : m.hurt_by)
+          hurt += (hurt.empty() ? "" : ", ") + who + " " + std::to_string(lost);
+        std::fprintf(stderr, "se-q1-campaign: %s hurt by: %s\n", m.name.c_str(), hurt.c_str());
         std::fprintf(stderr,
                      "se-q1-campaign: %s done: out %s, kills %d/%d, secrets %d/%d, %.0f s, %s, "
                      "crushed %lld, burned %lld, ended at %.0f %.0f %.0f, still from %.0f s\n",
@@ -494,6 +498,7 @@ void run(gl::Lab& lab) {
                      static_cast<long long>(m.burns), static_cast<double>(m.end_at.x),
                      static_cast<double>(m.end_at.y), static_cast<double>(m.end_at.z),
                      m.still_since_s);
+      }
       std::fflush(stderr);
       if (!r.ok) {
         lab.fail("se-q1-campaign: " + leg.first + ": " + r.error,

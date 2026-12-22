@@ -423,6 +423,30 @@ TEST(a_ghoul_shrugs_off_small_hits_and_is_knocked_down_by_big_ones) {
   CHECK(g.s().q.faults == 0);
 }
 
+// An axe's round takes 20: the first only staggers it, one while it still reels from that changes
+// nothing, and one after, while it is on its heels, puts it down; left alone in between it stands.
+TEST(a_ghoul_hit_again_on_its_heels_goes_down) {
+  const auto falls_after = [](double wait_s) {
+    Game g(R"({
+"classname" "monster_zombie"
+"origin" "-200 0 24"
+"angle" "0"
+}
+)");
+    const int ghoul = g.find("monster_zombie");
+    for (int i = 0; i < 4; i++) CHECK_MSG(g.frame(), g.error);
+    CHECK(g.hit(ghoul, 1, 20));
+    CHECK(g.field(ghoul, g.f().takedamage) != 0);
+    for (int i = 0; i < static_cast<int>(kFrames * wait_s); i++) CHECK_MSG(g.frame(180), g.error);
+    CHECK(g.hit(ghoul, 1, 20));
+    CHECK(g.s().q.faults == 0);
+    return g.field(ghoul, g.f().takedamage) == 0;
+  };
+  CHECK(!falls_after(0.1));
+  CHECK(falls_after(1.5));
+  CHECK(!falls_after(4));
+}
+
 TEST(a_flyer_keeps_its_height_and_spits_at_the_player) {
   Game g(R"({
 "classname" "monster_wizard"

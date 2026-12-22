@@ -22,6 +22,8 @@ namespace ge::shooterbots {
 namespace {
 
 constexpr float kStepHeight = 18;  // the move climbs a step this high without a jump
+constexpr float kHarmUnder = 8;    // lava whose floor is this far under a place is a pit beside it
+                                   // (e3m2's lies a step down), a pool's own floor is not
 
 float across(Vec3f a, Vec3f b) {
   const float dx = b.x - a.x, dy = b.y - a.y;
@@ -45,7 +47,7 @@ bool nav_harm_near(const NavGraph& g, Vec3f p, float reach) {
         const auto n = static_cast<size_t>(g.col_first[c]) + static_cast<size_t>(k);
         if (!g.harm[n]) continue;
         const Vec3f o = g.nodes[n].origin;
-        if (o.z < p.z - kStepHeight && across(o, p) <= reach) return true;
+        if (o.z < p.z - kHarmUnder && across(o, p) <= reach) return true;
       }
     }
   }

@@ -1,0 +1,100 @@
+// The breather between fights (way_tend.hpp).
+//
+// ge:summary The way through's breather: what an item is worth in walking time, and the best one
+// ge:keywords way_tend way_tend_worth breather heal between-fights campaign mortal
+// ge:skill shooterbots bots
+// ge:test tests/shooterbots_way_tend_test.cpp
+#include "bot/brain/way_tend.hpp"
+
+#include "bot/brain/fighter_parts.hpp"
+#include "bot/brain/way_parts.hpp"
+
+namespace ge::shooterbots {
+
+using fighter_parts::item_value;
+using fighter_parts::strength;
+
+namespace {
+
+constexpr double kDying_s = 45, kWeak_s = 25, kHurt_s = 8, kScratch_s = 3;  // walks to a health box
+constexpr float kDying = 40, kWeak = 60, kHurt = 80;  // with less health and armour than this
+constexpr double kMega_s = 15, kArmour_s = 10, kGun_s = 12, kAmmo_s = 5;
+constexpr double kKept = 1.5;  // the one he is on its way to: worth this much more
+
+// Lying there: a taken item keeps its model in some games but stops touching.
+bool lies(const BotView& s, const ItemSpot& it) {
+  if (it.ent < 0 || it.ent >= s.sv.num_edicts || it.node < 0) return false;
+  const ge::shooter::Edict& d = s.sv.edicts[static_cast<size_t>(it.ent)];
+  return !d.free && d.modelindex > 0 && d.solid != ge::shooter::kSolidNot;
+}
+
+double health_worth(const ItemSpot& it, const Stats& now) {
+  const float has = strength(now);
+  if (now.health >= 100) return 0;
+  if (has < kDying) return kDying_s;
+  if (has < kWeak) return kWeak_s;
+  if (has < kHurt) return kHurt_s;
+  return now.health + it.amount <= 100 ? kScratch_s : 0;  // none of it wasted
+}
+
+double ammo_worth(const ItemSpot& it, const Stats& now) {
+  const BotArsenal& arsenal = *now.arsenal;
+  const int a = arsenal.item_ammo ? arsenal.item_ammo(it.kind) : -1;
+  if (a < 0 || a >= arsenal.ammo_count || now.ammo[a] >= arsenal.short_of[a]) return 0;
+  for (const BotWeapon& gun : arsenal.weapons)
+    if (gun.ammo == a && (now.items & gun.bit) != 0) return kAmmo_s;
+  return 0;
+}
+
+}  // namespace
+
+double way_tend_worth(const ItemSpot& it, const Stats& now) {
+  switch (it.kind) {
+    case ItemKind::health:
+      return health_worth(it, now);
+    case ItemKind::mega:
+      return now.health <= 100 ? kMega_s : 0;
+    case ItemKind::armor1:
+    case ItemKind::armor2:
+    case ItemKind::armor3:
+      return item_value(it, now) > 0 ? kArmour_s : 0;
+    case ItemKind::weapon:
+      return (now.items & it.weapon) == 0 ? kGun_s : 0;
+    default:
+      return ammo_worth(it, now);
+  }
+}
+
+int32_t way_tend(WayThrough& w, const Fighter& f, const BotView& s, const Stats& now, double t,
+                 const std::function<bool(int32_t)>& reach) {
+  const int was = w.tend_ent;
+  const double tick = w.tend_tick;
+  w.tend_ent = -1;
+  w.tend_tick = t;
+  if (f.mode != FightMode::roam) return -1;
+  const ItemSpot* best = nullptr;
+  double best_part = 1;  // the walk, as a part of what the item is worth
+  for (const ItemSpot& it : f.items) {
+    if (!lies(s, it) || !reach(it.node)) continue;
+    const auto e = static_cast<size_t>(it.ent);
+    if (e < w.arm_left.size() && w.arm_left[e] != 0) continue;
+    const double worth = way_tend_worth(it, now) * (it.ent == was ? kKept : 1);
+    const double walk = w.search.cost(it.node);
+    if (worth <= 0 || walk >= worth * best_part) continue;
+    best = &it;
+    best_part = walk / worth;
+  }
+  if (best == nullptr) return -1;
+  if (const auto e = static_cast<size_t>(best->ent); e < w.arm_spent.size()) {
+    if (best->ent == was) w.arm_spent[e] += t - tick;
+    if (w.arm_spent[e] > kWayGiveUp_s + 2 * w.search.cost(best->node)) {
+      w.arm_left[e] = 1;
+      w.stats.given_up++;
+      return -1;
+    }
+  }
+  w.tend_ent = best->ent;
+  return best->node;
+}
+
+}  // namespace ge::shooterbots

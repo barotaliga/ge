@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <tuple>
 #include <unordered_map>
@@ -142,6 +143,64 @@ bool sink_lift(const sb::EntityBlock& b, const ModelBox& bm) {
   const char* sf = sb::block_value(b, "spawnflags");
   if (sf && (std::atoi(sf) & kDoorToggle) != 0) return false;  // stays where it went
   return bm.maxs.x - bm.mins.x >= kSinkWide && bm.maxs.y - bm.mins.y >= kSinkWide;
+}
+
+// Whether door `b` (model box `bm`) is a floor that sinks for good: named, straight down, never
+// back, wide enough to stand on (e2m6's last hall, a slab 582 deep that sinks to the way out under
+// whoever crosses it). A gate that sinks is one too; what tells them apart is what fires it
+// (`trap_door`: a trigger on its top).
+bool sinks_for_good(const sb::EntityBlock& b, const ModelBox& bm) {
+  const char* cn = sb::block_value(b, "classname");
+  const char* an = sb::block_value(b, "angle");
+  const char* wt = sb::block_value(b, "wait");
+  return cn != nullptr && std::strcmp(cn, "func_door") == 0 && an != nullptr &&
+         std::atoi(an) == -2 && wt != nullptr && std::atof(wt) < 0 && !start_open(b) &&
+         sb::block_value(b, "targetname") != nullptr && bm.maxs.x - bm.mins.x >= kSinkWide &&
+         bm.maxs.y - bm.mins.y >= kSinkWide;
+}
+
+// A LIFT CALLED FROM ON IT: a named door drawn up its shaft that starts down in it (e1m3's last,
+// up to the exit), rises when fired and comes back after its wait, with room to stand on it, and
+// fired by a button in its shaft that a rider reaches (at one remove or two). Taken as a wall
+// drawn aside, its floor was a pit he left with nothing found.
+bool called_lift(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityBlock>& blocks,
+                 const sb::EntityBlock& b, const ModelBox& bm) {
+  constexpr float kBeside = 16;  // a button this far outside the shaft's side is in its wall
+  const char* cn = sb::block_value(b, "classname");
+  const char* name = sb::block_value(b, "targetname");
+  const char* an = sb::block_value(b, "angle");
+  const char* wt = sb::block_value(b, "wait");
+  if (cn == nullptr || std::strcmp(cn, "func_door") != 0 || name == nullptr || an == nullptr ||
+      std::atoi(an) != -2 || !start_open(b) || (wt != nullptr && std::atof(wt) < 0) ||
+      bm.maxs.x - bm.mins.x < kSinkWide || bm.maxs.y - bm.mins.y < kSinkWide)
+    return false;
+  const char* lp = sb::block_value(b, "lip");
+  const float way = bm.maxs.z - bm.mins.z - (lp ? static_cast<float>(std::atof(lp)) : 8.f);
+  const float feet = bm.maxs.z - way;
+  const auto fires = [&](const sb::EntityBlock& t, const char* n) {
+    const char* tg = sb::block_value(t, "target");
+    return tg != nullptr && std::strcmp(tg, n) == 0;
+  };
+  const auto in_shaft = [&](const sb::EntityBlock& t) {
+    const char* tc = sb::block_value(t, "classname");
+    const char* tm = sb::block_value(t, "model");
+    if (tc == nullptr || std::strcmp(tc, "func_button") != 0 || tm == nullptr || tm[0] != '*')
+      return false;
+    const int k = std::atoi(tm + 1);
+    if (k <= 0 || static_cast<size_t>(k) >= model_count(spec)) return false;
+    const ModelBox tb = model_box(spec, k);
+    return tb.maxs.x > bm.mins.x - kBeside && tb.mins.x < bm.maxs.x + kBeside &&
+           tb.maxs.y > bm.mins.y - kBeside && tb.mins.y < bm.maxs.y + kBeside && tb.maxs.z > feet &&
+           tb.mins.z < feet + sh::kPlayerMaxs.z - sh::kPlayerMins.z;
+  };
+  for (const sb::EntityBlock& t : blocks) {
+    if (!fires(t, name)) continue;
+    if (in_shaft(t)) return true;
+    const char* by = sb::block_value(t, "targetname");
+    for (const sb::EntityBlock& u : blocks)
+      if (by != nullptr && fires(u, by) && in_shaft(u)) return true;
+  }
+  return false;
 }
 
 // Whether sinking floor `b` (model box `bm`, its way down `way`) is called only from its top:
@@ -314,8 +373,11 @@ bool floor_door(const sb::EntityBlock& b, const ModelBox& bm, const std::vector<
 // under whoever steps on, so the drop through it is always open to a walker. A HATCH FROM BELOW:
 // one whose trigger lies under it (e3m4's second plate over the same pool, slid away by the
 // trigger a swimmer under it touches): the way up through it opens to whoever comes from below.
+// What fires its name through a trigger or a relay of its own counts too (e2m6's: the trigger on
+// it wakes one that waits six seconds, and that one sinks it).
 struct DoorTriggers {
   bool on_top = false, below = false;
+  ModelBox top;  // the trigger on its top
 };
 DoorTriggers trap_door(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityBlock>& blocks,
                        const sb::EntityBlock& door) {
@@ -329,21 +391,34 @@ DoorTriggers trap_door(const ge::shooter::MapSpec& spec, const std::vector<sb::E
   constexpr float kOnTop = 56;   // the trigger's bottom at most this over the door's top, units
   constexpr float kBeside = 16;  // a trigger from below this far past the door's edge, units
   constexpr float kUnder = 16;   // and its top at most this under the door's bottom, units
+  const auto fires = [&](const char* target) {
+    if (std::strcmp(target, name) == 0) return true;
+    for (const sb::EntityBlock& r : blocks) {
+      const char* rc = sb::block_value(r, "classname");
+      const char* rn = sb::block_value(r, "targetname");
+      const char* rt = sb::block_value(r, "target");
+      if (rc != nullptr && rn != nullptr && rt != nullptr && std::strcmp(rn, target) == 0 &&
+          std::strcmp(rt, name) == 0 && std::strncmp(rc, "trigger_", 8) == 0)
+        return true;
+    }
+    return false;
+  };
   for (const sb::EntityBlock& t : blocks) {
     const char* cn = sb::block_value(t, "classname");
     const char* tg = sb::block_value(t, "target");
     const char* tm = sb::block_value(t, "model");
-    if (cn == nullptr || tg == nullptr || tm == nullptr || tm[0] != '*' ||
-        std::strcmp(tg, name) != 0 || sb::block_value(t, "targetname") != nullptr ||
-        sb::block_value(t, "health") != nullptr ||
+    if (cn == nullptr || tg == nullptr || tm == nullptr || tm[0] != '*' || !fires(tg) ||
+        sb::block_value(t, "targetname") != nullptr || sb::block_value(t, "health") != nullptr ||
         (std::strcmp(cn, "trigger_multiple") != 0 && std::strcmp(cn, "trigger_once") != 0))
       continue;
     const int tk = std::atoi(tm + 1);
     if (tk <= 0 || static_cast<size_t>(tk) >= model_count(spec)) continue;
     const ModelBox tb = model_box(spec, tk);
     if (tb.maxs.x > db.mins.x && tb.mins.x < db.maxs.x && tb.maxs.y > db.mins.y &&
-        tb.mins.y < db.maxs.y && tb.maxs.z >= db.maxs.z && tb.mins.z <= db.maxs.z + kOnTop)
+        tb.mins.y < db.maxs.y && tb.maxs.z >= db.maxs.z && tb.mins.z <= db.maxs.z + kOnTop) {
       out.on_top = true;
+      out.top = tb;
+    }
     if (tb.maxs.x > db.mins.x - kBeside && tb.mins.x < db.maxs.x + kBeside &&
         tb.maxs.y > db.mins.y - kBeside && tb.mins.y < db.maxs.y + kBeside &&
         tb.maxs.z < db.maxs.z && tb.maxs.z >= db.mins.z - kUnder)
@@ -455,8 +530,9 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
       sunk.push_back(e);
       continue;
     }
+    const bool sinks = e >= 0 && sinks_for_good(b, bm) && trap_door(spec, blocks, b).on_top;
     sh::Vec3f move;
-    if (e >= 0 &&
+    if (e >= 0 && !sinks &&
         (slides_out(b, bm, world, move) || sb::raised_step(b, bm.mins, bm.maxs, world, move) ||
          sb::lowered_span(b, bm.mins, bm.maxs, world, move))) {
       const sh::Vec3f rest = s.sv.edicts[static_cast<size_t>(e)].origin;
@@ -470,8 +546,8 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
       bridges.push_back(br);
       continue;
     }
-    if (!floor_door(b, bm, named, e)) continue;
-    if (sb::covers_stair(bm.mins, bm.maxs, world)) {
+    if (!sinks && !floor_door(b, bm, named, e)) continue;
+    if (!sinks && sb::covers_stair(bm.mins, bm.maxs, world)) {
       covers.push_back(e);  // a door to the nav, not a floor
       continue;
     }
@@ -481,6 +557,14 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
     br.ent = e;
     br.spawn = so.origin;
     br.floor = true;
+    if (sinks) {
+      const char* sp = sb::block_value(b, "speed");
+      const float speed = sp ? static_cast<float>(std::atof(sp)) : 0.f;
+      br.sink_s = (bm.maxs.z - bm.mins.z) / (speed > 0 ? speed : 100.f);
+    }
+    const char* wait = sb::block_value(b, "wait");
+    br.for_good = wait != nullptr && std::atof(wait) < 0;
+    br.floor_solid = world.count - 1;
     bridges.push_back(br);
   }
   // The turning doors that start open and are plates where the map drew them: a floor there,
@@ -568,15 +652,17 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
     const int e = edict_of(s, model);
     if (e < 0) continue;
     const ModelBox bm = model_box(spec, m);
+    if (called_lift(spec, blocks, b, bm)) continue;  // ridden (`movers_of`)
     sh::Solid& so = world.solids[world.count++];
     so = model_solid(spec, tracer, m, s.sv.edicts[static_cast<size_t>(e)].origin);
     // A pillar that sinks to open and rises to shut, with room to stand on its top where the map
     // drew it: a bridge raised out of a pit (e2m6's, raised by the trigger round the start room's
-    // pillar), as a plate slid out is.
+    // pillar), as a plate slid out is; or a step of a stair raised so, no deeper than he is
+    // (e2m7's two to the ledge, up for five seconds).
     const char* angle = sb::block_value(b, "angle");
     const sh::Vec3f size = bm.maxs - bm.mins;
-    const bool pillar =
-        angle && std::atof(angle) == -2 && size.x >= 48 && size.y >= 48 && room_on_top(world, bm);
+    const bool pillar = angle && std::atof(angle) == -2 && std::min(size.x, size.y) >= 24 &&
+                        std::max(size.x, size.y) >= 48 && room_on_top(world, bm);
     // A slab that slides shut sideways over a gap (nothing under where the map drew it, or a
     // liquid), with room to stand on: a bridge closed over the lava (e1m7's, shut by the boss's
     // death, the only way on to the exit).
@@ -857,12 +943,15 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
     const bool lift_car = std::strcmp(cn, "func_new_plat") == 0 && (eflags & 7) == 4 &&
                           floors >= 2 && floors <= 16 && sb::block_value(b, "targetname");
     if (!door && !plat && !train && !lift_car) continue;
-    if (door && start_open(b)) continue;  // a floor to the nav (open_doors_as_floor)
     const int m = std::atoi(model + 1);
     if (m <= 0 || static_cast<size_t>(m) >= model_count(spec)) continue;
+    const bool from_on = door && called_lift(spec, blocks, b, model_box(spec, m));
+    if (door && start_open(b) && !from_on) continue;  // a floor (open_doors_as_floor)
     const int ent = edict_of(s, model);
     const ModelBox bm = model_box(spec, m);
-    if (door && floor_door(b, bm, named, ent) &&
+    if (door &&
+        (floor_door(b, bm, named, ent) ||
+         (sinks_for_good(b, bm) && trap_door(spec, blocks, b).on_top)) &&
         std::find(covers.begin(), covers.end(), ent) == covers.end())
       continue;                                                            // too
     if (std::find(sunk.begin(), sunk.end(), ent) != sunk.end()) continue;  // a sunk step: too
@@ -925,7 +1014,7 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
                     ob.mins.y > bm.mins.y - kIn && ob.maxs.y < bm.maxs.y + kIn &&
                     ob.mins.z > bm.mins.z - kIn && ob.maxs.z < bm.maxs.z + kIn);
     }
-    if (door && !car && sink_lift(b, bm) && (!spec.brushes || tracer != nullptr)) {
+    if (door && ((!car && sink_lift(b, bm)) || from_on) && (!spec.brushes || tracer != nullptr)) {
       // A FLOOR THAT SINKS (or rises) when its button is pressed and comes back after its wait
       // (bunk1's by its first hall, two seconds after the button beside it): ridden like a plat,
       // its whole height less its lip, at its speed (100 units/s unless it says).
@@ -945,16 +1034,16 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       // stands there its wait, then carries a rider back up): its rest is down there, like a
       // named plat's, so the nav boards it at the bottom and rides it to the top.
       mv.rest = s.sv.edicts[static_cast<size_t>(ent)].origin;
-      if (an != nullptr && std::atoi(an) == -2) {
+      if (an != nullptr && std::atoi(an) == -2 && !from_on) {
         mv.rest.z -= way;
         mv.absmin.z -= way;
         mv.absmax.z -= way;
       }
       mv.travel = {0, 0, way};
       mv.ride_s = 1 + way / (speed > 0 ? speed : 100.f);
-      mv.sinks = true;
-      mv.top_called =
-          an != nullptr && std::atoi(an) == -2 && called_from_top(spec, blocks, b, bm, way);
+      mv.sinks = !from_on;  // (called from on it, it stands down there)
+      mv.top_called = mv.sinks && an != nullptr && std::atoi(an) == -2 &&
+                      called_from_top(spec, blocks, b, bm, way);
     }
     if (train && (!spec.brushes || tracer != nullptr)) {
       // A MOVING PLATFORM: its path corners from its target round the chain, its model's lowest
@@ -1375,6 +1464,11 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     }
     out.world.count = count;
   }
+  nav_floor_gone(out.world, out.move, set, out.bridges, out.graph);
+  sb::nav_snares(blocks, spec, out.world, out.graph);
+  out.graph.crushers.clear();
+  for (const char* model : sb::crusher_models(blocks))
+    if (const int e = edict_of(s, model); e >= 0) out.graph.crushers.push_back(e);
   out.teleport_links = static_cast<int64_t>(teleports.size());
   // SCRIPTED ROUTES to key items (the book's, shooterbots/map_book.hpp): each proven by the move
   // from the node at its entry to the node at its end and added as one link; one that does not hold
@@ -1472,6 +1566,8 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   swim_set.move = out.move;  // climbs out proven on the game's own water jump
   // A campaign's flooded tunnel is the way on and is swum in one breath (e4m1's, under its hatch).
   if (out.hatch_drops) swim_set.breath_reach = kCampaignBreath;
+  const std::unique_ptr<sh::MoveWorld> down = sb::pillars_down(out.world, out.bridges);
+  swim_set.down = down.get();
   out.swim_nav = sb::nav_add_swim(out.world, graph, out.wet, swim_set);
   out.wet.resize(graph.nodes.size(), 1);   // every swim node is wet
   out.harm.resize(graph.nodes.size(), 0);  // and none harms
@@ -1547,13 +1643,17 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
           }
         }
         // A trap door's own node drops on its own: stood on, the door goes out from under it.
-        if (trap) {
-          drops.push_back({n, under, sb::NavKind::drop, 0.5f + fall / 800});
+        // One that sinks carries him down where he stands on its trigger.
+        const float r = sh::kPlayerMaxs.x;
+        const bool on_it = br.sink_s <= 0 || (o.x + r > by.top.mins.x && o.x - r < by.top.maxs.x &&
+                                              o.y + r > by.top.mins.y && o.y - r < by.top.maxs.y);
+        if (trap && on_it) {
+          drops.push_back({n, under, sb::NavKind::drop, 0.5f + fall / 800 + br.sink_s});
           door_of.push_back(br.ent);
           rest_of.push_back(br.spawn);
           trap_of.push_back(1);
         }
-        for (size_t a = 0; a < out.graph.nodes.size(); a++) {
+        for (size_t a = 0; br.sink_s <= 0 && a < out.graph.nodes.size(); a++) {
           if (on[a]) continue;
           const sb::NavNode& na = out.graph.nodes[a];
           for (int32_t k = 0; k < na.links; k++) {
@@ -1729,6 +1829,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
       out.gaps_made = sb::nav_add_gap_tricks(out.world, out.move, graph, gaps, back);
     }
   }
+  if (out.hatch_drops) sb::nav_pit_jumps(out.world, out.move, set, out.harm, graph);
   // OUT OF A PIT BY ROCKET (shooterbots/escape.hpp): from every liquid at least waist deep, a
   // rocket fired down at the surface throws a swimmer backed against the wall onto the ledge behind
   // him (dm2's lava under the red armour has no other way out); landing on the main part's dry
