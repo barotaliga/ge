@@ -18,7 +18,9 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester.hpp"
+#include "shooters_edge/rtcw/server/rtcw_tester_fight.hpp"
 
 namespace {
 
@@ -49,9 +51,12 @@ br::WorldBrush brush(const Box& b, float y0 = -64, float y1 = 64) {
   return made;
 }
 
+constexpr std::string_view kStays = R"( "wait" "-1")";  // the door, once open
+
 class Passage {
  public:
-  explicit Passage(std::string_view door_keys = "", std::string_view more = "") {
+  explicit Passage(std::string_view door_keys = kStays, std::string_view more = "",
+                   std::string_view boards = "5") {
     br::BrushWorld world;
     world.models.resize(1);
     for (const Box& b : kPassage) world.models[0].push_back(brush(b));
@@ -61,11 +66,13 @@ class Passage {
     world.models[0].push_back(brush({-116, -100, -32, 500}));
     world.models.push_back({brush({700, 712, 1, 120})});
     world.models.push_back({brush({800, 808, 1, 499})});
+    world.models.push_back({brush({640, 648, 40, 48}, 60, 64)});  // a button on the wall
     std::string text = R"({"classname" "worldspawn"}
 {"classname" "info_player_start" "origin" "0 0 24"}
-{"classname" "func_explosive" "model" "*2" "health" "5" "spawnflags" "4" "type" "wood"}
+{"classname" "func_explosive" "model" "*2" "spawnflags" "4" "type" "wood" "health" ")";
+    text += std::string(boards) + R"("}
 {"classname" "ai_trigger" "ainame" "player" "target" "reached" "origin" "1150 0 224"}
-{"classname" "func_door" "model" "*1" "angle" "-1" "wait" "-1")";
+{"classname" "func_door" "model" "*1" "angle" "-1")";
     text += std::string(door_keys) + "}" + std::string(more);
     std::string why;
     std::vector<uint8_t> bytes;
@@ -92,6 +99,24 @@ class Passage {
       sv::rtcw_tester_hears(*r, t, 0);
       sv::rtcw_rules_move(*r, 0, sv::rtcw_tester_think(*r, t, 0));
     }
+  }
+
+  void pass(int32_t ms) {
+    for (const int32_t end = now_ + ms; now_ < end;) sv::rtcw_rules_frame(*r, now_ += 50);
+  }
+  // A dead body at `at`, in client slot `slot`.
+  void lay_dead(int32_t slot, Vec3f at) {
+    gc::RtcwPlayerState& ps = r->game.clients[size_t(slot)];
+    ps.stats[gc::kRtcwStatHealth] = -5;
+    for (int i = 0; i < 3; ++i) ps.origin[i] = at[i];
+    sv::RtcwEnt& body = r->game.ents[size_t(slot)];
+    body.s.number = slot;
+    body.s.type = gc::kRtcwTypePlayer;
+    body.r.contents = gc::kRtcwCorpse;
+    body.r.mins = {-18, -18, -24};
+    body.r.maxs = {18, 18, -8};
+    body.r.origin = at;
+    ge::gen3::space_link(r->space, body);
   }
 
   std::unique_ptr<sv::RtcwGameRules> r = std::make_unique<sv::RtcwGameRules>();
@@ -130,6 +155,36 @@ TEST(a_door_nobody_opens_ends_the_way) {
   CHECK(p.way(kTop).empty());
 }
 
+TEST(boards_no_gun_breaks_end_the_way) {
+  Passage p(kStays, "", "0");
+  CHECK(p.way({740, 0, 24}).size() > 10);
+  CHECK(p.way(kTop).empty());
+}
+
+TEST(shut_off_he_tries_the_switch_he_can_get_to) {
+  Passage p(R"( "wait" "-1" "targetname" "gate")",
+            R"({"classname" "func_button" "model" "*3" "target" "gate" "wait" "-1"})");
+  CHECK(p.way(kTop).empty());
+  sv::RtcwTester t;
+  t.plan = kUp;
+  p.play(t, 60'000);
+  CHECK(t.tried_at > 0 && t.step == 1);
+}
+
+TEST(a_door_comes_down_through_the_dead) {
+  Passage p(R"( "wait" "1")");
+  const int32_t door = p.r->door_parts.parts.at(0).entity;
+  const std::array<float, 3> by = {600, 0, 24};
+  CHECK(sv::rtcw_door_use(p.r->door_parts, p.r->game.ents.data(), door, by.data(), 0,
+                          sv::RtcwDoorManner::kPlain,
+                          p.r->game.level_time) == sv::RtcwDoorUse::kOpens);
+  p.pass(800);
+  CHECK(p.r->door_parts.parts[0].state == sv::RtcwDoorState::kOpen);
+  p.lay_dead(1, {706, 0, 24});
+  p.pass(6000);
+  CHECK(p.r->door_parts.parts[0].state == sv::RtcwDoorState::kShut);
+}
+
 TEST(he_plays_the_passage_to_its_end) {
   Passage p;
   sv::RtcwTester t;
@@ -151,10 +206,59 @@ TEST(a_plan_the_level_does_not_hold_is_a_fault) {
 }
 
 TEST(he_gives_up_on_what_he_sees_but_cannot_reach) {
-  Passage p("", R"({"classname" "item_health_large" "origin" "150 0 180" "spawnflags" "1"})");
+  Passage p(kStays, R"({"classname" "item_health_large" "origin" "150 0 180" "spawnflags" "1"})");
   p.r->game.clients[0].stats[gc::kRtcwStatHealth] = 50;
   sv::RtcwTester t;
   t.plan = kUp;
   p.play(t, 60'000);
   CHECK(t.given_up.size() == 1 && t.step == 1);
+}
+
+TEST(the_gun_is_the_one_for_the_distance) {
+  gc::RtcwPlayerState ps;
+  const auto takes = [&](int32_t gun, int32_t rounds) {
+    ps.weapons[gun / 32] |= 1 << (gun % 32);
+    ps.ammo_clip[size_t(gc::rtcw_sp_clip_slot(gun))] = rounds;
+  };
+  CHECK(sv::rtcw_tester_gun(ps, 100) == gc::kRtcwWeaponKnife);
+  takes(gc::kRtcwWeaponMp40, 32);
+  CHECK(sv::rtcw_tester_gun(ps, 1500) == gc::kRtcwWeaponMp40);
+  takes(gc::kRtcwWeaponFg42scope, 20);
+  CHECK(sv::rtcw_tester_gun(ps, 100) == gc::kRtcwWeaponMp40);
+  CHECK(sv::rtcw_tester_gun(ps, 1500) == gc::kRtcwWeaponFg42scope);
+  // Between the two he keeps the one in his hands.
+  CHECK(sv::rtcw_tester_gun(ps, 400) == gc::kRtcwWeaponMp40);
+  ps.weapon = gc::kRtcwWeaponFg42scope;
+  CHECK(sv::rtcw_tester_gun(ps, 400) == gc::kRtcwWeaponFg42scope);
+}
+
+TEST(cover_is_the_nearest_place_nobody_sees) {
+  Passage p;
+  // Seen from high over the start, he goes down behind the ledge.
+  p.r->game.clients[0].origin[0] = 350;
+  p.r->game.clients[0].origin[2] = 76.125f;
+  p.r->game.clients[0].stats[gc::kRtcwStatHealth] = 100;  // the drop is no matter to him
+  const std::array<Vec3f, 1> eyes = {{{100, 0, 110}}};
+  const auto way = sv::rtcw_way_cover(*p.r, p.ways, 0, eyes, 500);
+  CHECK(!way.empty());
+  if (!way.empty()) CHECK(way.back().at.x > 400 && way.back().at.z < 30);
+  CHECK(sv::rtcw_way_cover(*p.r, p.ways, 0, eyes, 20).empty());
+}
+
+TEST(he_steps_aside_from_a_rocket) {
+  Passage p;
+  CHECK(sv::sh::length(sv::rtcw_tester_dodges(*p.r, 0)) == 0);
+  constexpr gc::RtcwCharge kRocket{.name = "rocket", .thrown = false};
+  constexpr int32_t kIt = 200;
+  sv::RtcwMissileInAir& rocket = p.r->missiles.emplace_back();
+  rocket.entity = kIt;
+  rocket.charge = &kRocket;
+  rocket.shooter = 1;
+  sv::RtcwEnt& it = p.r->game.ents[kIt];
+  it.r.origin = {500, 10, 24};
+  it.s.pos.delta[0] = -900;
+  const Vec3f away = sv::rtcw_tester_dodges(*p.r, 0);
+  CHECK(away.y < -0.9f);  // it passes on his other side
+  it.s.pos.delta[0] = 900;
+  CHECK(sv::sh::length(sv::rtcw_tester_dodges(*p.r, 0)) == 0);
 }
