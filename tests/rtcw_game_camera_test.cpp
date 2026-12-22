@@ -77,7 +77,18 @@ TEST(a_player_who_watches_is_held_and_not_harmed) {
   t.stand(100);
   CHECK(t.types({"stopCamera"}) && !sv::rtcw_watches(*t.r));
   CHECK((t.player().entity_flags & gc::kRtcwFlagViewingCamera) == 0);
+  t.stand(50);
   CHECK(t.player().move_type == gc::kRtcwMoveNormal && sv::rtcw_save_problem(*t.r).empty());
+}
+
+TEST(a_scene_cut_short_while_the_level_opens_lets_the_player_go) {
+  Scene t;
+  CHECK(t.types({"startCamera"}));
+  t.stand(50);
+  t.r->campaign.mission.leaving = sv::RtcwLeaving::kSave;
+  CHECK(t.types({"stopCamera"}));
+  t.stand(50);
+  CHECK(t.player().move_type == gc::kRtcwMoveNormal);
 }
 
 TEST(the_snapshot_sees_from_where_the_camera_is) {

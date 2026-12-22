@@ -73,7 +73,11 @@ struct LiquidRows {
     double debris = 1.5;   // floating bits a square metre
     double film = 300;     // nm: an oily sheen's thickness (0 none)
     double bubbles = 1.5;  // bubbles a square metre a second
-    double glow = 0.4;     // its own green light, a share of the murky slime's
+    double glow = 0.4;     // its own light, a share of `light`
+    // Its light, cd/m^2, and what the ooze takes of the light in it (K, 1/m): a dull yellow-green
+    // no brighter than the lamps' light on it, so the scum and the grime show.
+    water::Rgb light{0.3, 0.6, 0.025};
+    water::Rgb absorb{45, 24, 190};
   } slime_grime;
   // The light of a room round a roofed pool whose bed has no lightmap, a share of a white face's
   // by day.
@@ -89,6 +93,12 @@ struct LiquidRows {
   // times a second and read as wind, are left out.
   double chop_shortest = 0.2;
 };
+
+// The rows a map of `family` is drawn with: the defaults are a version 29 map's. A 38 or a 46 map's
+// lava glows a fifth of it (their pools lie in small rooms and are looked down on). A 46 map's
+// water is clear to the bottom of a deep pool, its bed lit and coloured as the map paints it, and
+// its slime a bright green ooze that lights itself.
+LiquidRows rows_of(Family family);
 
 // What the map says of a pool, worked out once (`pool_site`).
 struct PoolSite {
@@ -146,7 +156,11 @@ double pool_sunlit(const Map& map, const LiquidPatch& patch, const double sun[3]
 // reaches the water, never in a wall's shade under the open sky.
 void light_pools_by_sun(render::Water& water, const Map& map, LiquidWorld& world,
                         const double sun[3]);
-// The bodies (at most render::kWaterBodies of water, the largest), each under its share of
+// The most pieces of water a map is drawn with. A pool is one piece where its box is filled, else
+// the rectangles its tops make: past 80 in a room of pillars (e2m2, base2). A piece left out shows
+// the floor under it bare.
+inline constexpr int kPoolBodies = 128;
+// The bodies (at most kPoolBodies of water, the largest), each under its share of
 // `wind` m/s from `from` (rad: the bearing it blows from; the air's sv_wind and sv_wind_dir).
 LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind = 3,
                          double from = 4.7);

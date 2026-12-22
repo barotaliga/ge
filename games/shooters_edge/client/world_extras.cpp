@@ -36,10 +36,6 @@ constexpr double kDegree = 3.14159265358979323846 / 180;
 // The rms slope of the swell the pools keep from the players in them (rad): low, so a pool no one
 // is in lies nearly still, the way a hall's water does.
 constexpr double kPoolChop = 0.02;
-// The share of a melt's glow a Quake II or Quake III pool shows: their pools lie in small rooms and
-// are looked down on, through little of the haze that dims and warms a Quake hall's lava, and at
-// the whole of it the bare melt came out pink-white.
-constexpr double kBareLava = 0.2;
 // A round's ring goes on the water body whose level is within this of where it went in, m.
 constexpr double kWaterLevelReachM = 0.5;
 
@@ -149,11 +145,9 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
     // The waves under the map's wind as far as each pool is open to it (re-laid when it changes).
     x.wind = x.on->wind ? ba::ground_wind(air) : 0;
     x.from = ba::ground_from(air) * kDegree;
+    x.rows = ba::rows_of(x.scene->map.family);
     // A deathmatch map's pools are jumped into all game long: never glass, wind or none.
     x.rows.chop = kPoolChop;
-    const ge::brush::Family family = x.scene->map.family;
-    const bool bare = family == ge::brush::Family::v38 || family == ge::brush::Family::v46;
-    x.rows.lava_emissivity = ba::LiquidRows{}.lava_emissivity * (bare ? kBareLava : 1);
     x.world = ba::liquid_world(*x.scene, x.rows, x.wind, x.from);
     // A pool's ripples as real pool water keeps them: down to a few centimetres long (the
     // surface draws only those its pixels can show), damped by the surface film, never steeper
@@ -506,7 +500,7 @@ void ring_across(WorldExtras& x, const ge::water::Ring& ring) {
   if (ring.body < 0 || size_t(ring.body) >= bodies.size()) return;
   const double level = bodies[size_t(ring.body)].level;
   int slot = 0;
-  for (size_t i = 0; i < bodies.size() && slot < gr::kWaterBodies; ++i) {
+  for (size_t i = 0; i < bodies.size() && slot < ba::kPoolBodies; ++i) {
     if (x.world.kinds[i] != ba::kWater) continue;
     const ge::water::Body& b = bodies[i];
     const bool near = ring.x >= b.box[0] - kRingReachM && ring.x <= b.box[2] + kRingReachM &&

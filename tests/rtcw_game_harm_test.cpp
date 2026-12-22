@@ -6,6 +6,7 @@
 // ge:summary Test: Return to Castle Wolfenstein's rounds hit, hurt and kill in a served level
 // ge:keywords test rtcw harm arms bullet damage death corpse armor event-entity
 // ge:skill shooter testing
+#include <bit>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -236,6 +237,45 @@ TEST(a_headshot_kills_a_soldier_and_takes_the_hat) {
   CHECK((t.ps(1).entity_flags & sv::kRtcwFlagHatOff) != 0);
   // Half the damage reached the one behind, doubled for its head.
   CHECK_MSG(t.health(2) == 80, "the one behind has " + std::to_string(t.health(2)));
+}
+
+TEST(a_shot_through_a_scope_throws_the_players_view_up_for_a_moment) {
+  Range t;
+  t.shoot(0, gc::kRtcwWeaponSniperrifle, 0);
+  gc::RtcwCommand cmd;
+  const auto pitch_after = [&](int moves) {
+    for (int i = 0; i < moves; ++i) {
+      t.rules->game.level_time += 50;
+      cmd.server_time = t.rules->game.level_time;
+      sv::rtcw_rules_move(*t.rules, 0, cmd);
+    }
+    return t.ps(0).view_angles[0];
+  };
+  const float thrown = pitch_after(2);
+  CHECK(thrown < -0.1f && thrown > -5);
+  const float at_rest = pitch_after(10);
+  CHECK(at_rest < 0 && pitch_after(4) == at_rest);
+}
+
+TEST(an_armoured_giant_sheds_its_plates_as_it_weakens) {
+  Range t;
+  t.stand(1, 100, C::kProtosoldier);
+  t.ps(1).stats[gc::kRtcwStatHealth] = t.ps(1).stats[gc::kRtcwStatMaxHealth] = 900;
+  auto& flags = t.rules->campaign.casts[0].setup.flags;
+  flags |= gc::kRtcwCastFlameProof;
+  const auto shed = [&] { return std::popcount(uint32_t(t.ent(1).s.damage_flags) & 0x1ffU); };
+  const auto wound_to = [&](int32_t health) {
+    t.ps(1).stats[gc::kRtcwStatHealth] = health + 1;
+    sv::rtcw_harm(*t.rules, {.target = 1, .damage = 1, .cause = gc::kRtcwDeathCrush});
+  };
+  wound_to(850);
+  CHECK(shed() == 0 && t.ent(1).s.damage_flags == 0);
+  wound_to(590);
+  CHECK(shed() == 3 && (flags & gc::kRtcwCastFlameProof) != 0);
+  const int32_t gone = t.ent(1).s.damage_flags;
+  wound_to(90);
+  CHECK(shed() == 8 && (t.ent(1).s.damage_flags & gone) == gone);
+  CHECK((flags & gc::kRtcwCastFlameProof) == 0);
 }
 
 TEST(a_blade_reaches_a_little_way_and_not_through_plate) {

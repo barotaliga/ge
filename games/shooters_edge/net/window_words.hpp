@@ -55,6 +55,13 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
 bool hosted_setting_word(ge::console::Console& con, client::Listen& listen, const Remote& remote,
                          std::string_view profile, const std::string& line);
 
+// `set timelimit 10` (and `seta`) over the console's own words: a name that is no setting of the
+// window's but one of the server it hosts goes there as `hosted_setting_word` sends it, on the
+// command line and in a cfg too. Any other name is the console's as before. `profile`, the
+// window's game as it changes, must outlive `con`, as the other two must.
+void take_set_words(ge::console::Console& con, client::Listen& listen, const Remote& remote,
+                    const std::string* profile);
+
 // The team chat's lines (client/team_chat.hpp) to the server joined, else to the match hosted: its
 // sending, whether a teammate is in the game, and the scene its %-codes read.
 void wire_team_chat(client::TeamChat& chat, client::Listen& listen, Remote& remote);

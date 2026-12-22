@@ -57,6 +57,8 @@ void rtcw_launch_from(RtcwGameRules& r, int32_t entity, sh::Vec3f at, sh::Vec3f 
                       const gc::RtcwCharge& charge);
 // One frame of every missile.
 void rtcw_missiles_frame(RtcwGameRules& r);
+// Entity `entity`, a missile in a mover's way, is gone without a burst.
+void rtcw_missile_crushed(RtcwGameRules& r, int32_t entity);
 // A round of `damage` met entity `entity`: whether that was a charge it could set off.
 bool rtcw_missile_shot(RtcwGameRules& r, int32_t entity, int32_t damage);
 

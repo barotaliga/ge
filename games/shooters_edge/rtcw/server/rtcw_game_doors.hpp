@@ -83,6 +83,7 @@ struct RtcwDoorPart {
   int32_t shut_at = 0;       // level ms when an open door starts to shut (0: not set)
   int32_t user = -1;         // who last had it opened (-1: nobody; only the lead's is known)
   int32_t leave_until = 0;   // level ms until which characters should not try it
+  int32_t harm = 0;          // what it takes from who stops it
   int32_t noise = 0;         // the family its noises come from; 0 none, kRtcwDoorClicks a button
   bool starts_open = false;  // its two places, and with them its noises, are swapped
   std::string name, team;

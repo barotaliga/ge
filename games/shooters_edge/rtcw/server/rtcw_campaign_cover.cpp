@@ -311,8 +311,10 @@ bool rtcw_campaign_move_to(const RtcwThinker& t, sh::Vec3f at, int32_t entity) {
   RtcwMoveGoal goal;
   goal.at = at;
   goal.entity = entity;
+  // Only a character leaves word of where it was last found: a marker or a charge has no slot.
+  const bool body = entity > 0 && entity < kRtcwWatchSlots;
   goal.area = rtcw_cast_goal_area(
-      *w.aas, entity > 0 ? &t.c.moves[static_cast<size_t>(entity)] : nullptr, t.now(), at);
+      *w.aas, body ? &t.c.moves[static_cast<size_t>(entity)] : nullptr, t.now(), at);
   return rtcw_campaign_move_over_map(t, goal);
 }
 

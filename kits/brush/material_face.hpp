@@ -90,7 +90,8 @@ struct MaterialFace {
   // Light the material adds BEFORE the stage that paints the face, where that stage leaves
   // holes (a cutout, a window): a swirl behind a teleporter's turning rings, a glow under a
   // grate. Or a picture that runs under one lit by its vertices: a stone head with a fire inside.
-  // `picture` cannot hold it (it lies under the face, in its holes); a renderer that
+  // Or a picture of the surface's own that turns or swells (a fan, a floor's ring).
+  // `picture` cannot hold it (it lies in the face's holes, or its texels turn); a renderer that
   // plays stages over its frame plays such a material whole and leaves the face out.
   bool light_under = false;
   // THE SHINE: a stage that multiplies its picture into the light under it and adds that light

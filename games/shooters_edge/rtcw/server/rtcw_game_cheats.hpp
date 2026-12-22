@@ -1,0 +1,28 @@
+// THE CHEATS a player types in Return to Castle Wolfenstein's single player, where the server lets
+// them (`RtcwRulesSettings::cheats`) and the player lives:
+//
+// - `god` (nothing takes health), `notarget` (no one sees or hears the player), `noclip` (flight
+//   through walls), `nofatigue` (the legs never tire): each on or off, and says which.
+// - `give all|health|weapons|holdable|ammo|allammo|armor|keys`, with an amount after health, ammo
+//   (then the weapon in hand's alone), allammo and armor; or an item by its name on the screen.
+//
+// `kill` ends the player's life and needs no leave.
+//
+// ge:summary Return to Castle Wolfenstein's cheats: god, notarget, noclip, nofatigue, give, kill
+// ge:keywords rtcw cheat cheats god notarget noclip nofatigue give kill client-command
+// ge:skill shooter
+// ge:test tests/rtcw_game_cheats_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+namespace shooters_edge::server {
+
+struct RtcwGameRules;
+
+// The words the client in `slot` typed; false when they are none of the above.
+bool rtcw_cheat_typed(RtcwGameRules& r, int32_t slot, const std::vector<std::string_view>& words);
+
+}  // namespace shooters_edge::server

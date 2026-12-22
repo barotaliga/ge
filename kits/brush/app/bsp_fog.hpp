@@ -96,7 +96,23 @@ double sky_share(const Scene& scene, const render::FogVolume& volume);
 // the sky (`MistKind::none` when the pool is lava or nothing lies).
 wind::Mist pool_mist(const LiquidPatch& pool, const wind::Climate& air, double hour, double sky);
 
-// A 46 map's fog brushes as volumes, by their materials in `rows.book` (none without it).
+// HOW MUCH OF ITS GLOW A FOG BRUSH GIVES, by its depth in map units: the game lays its fog over the
+// picture in display values, its share the root of the way through it, which over a dark room is
+// light that grows evenly with the way. A volume's own light grows by its extinction, 3 depths'
+// worth: right once the eye sees through the whole depth, three times too much near it. A fog
+// deeper than a room is long (1700 and 1800 units, a room's 400) stood there as a white wall, so
+// its glow is what makes the two alike a room's length away.
+inline constexpr double kFogSeenUnits = 400;
+double brush_glow_share(double depth_units);
+
+// A FOG ANKLE-DEEP ON A FLOOR is no volume: thinner than the frame's fog cells are deep, it showed
+// their rows as dark rings round the eye. The material pass lays it over the faces in it instead,
+// worked out exactly at each point (material_scene.hpp's fog pass, `SceneFog::laid`).
+inline constexpr float kFogThinUnits = 64;
+inline bool thin_fog(const Fog& f) { return f.maxs[2] - f.mins[2] <= kFogThinUnits; }
+
+// A 46 map's fog brushes as volumes, by their materials in `rows.book` (none without it), all but
+// the thin ones.
 std::vector<render::FogVolume> brush_fogs(const Map& map, const FogRows& rows);
 
 // Every volume of the scene: the placed, then the fog brushes', then the lava's, then the slime's,
