@@ -133,6 +133,18 @@ TEST(hud_element_moves_only_the_element_it_names) {
   CHECK(box_of(draw(t), "c").w == 0);
 }
 
+TEST(the_whole_huds_size_and_look_are_saved_as_the_players) {
+  Three t, again;
+  con::Console console, next;
+  add_hud_console(console, t.l);
+  add_hud_console(next, again.l);
+  console.execute("hud_scale 1.2; hud_alpha 0.5; hud_margin 40");
+  next.execute(console.save_text());
+  CHECK(next.cvars().find("hud_scale")->value == "1.2");
+  CHECK(next.cvars().find("hud_alpha")->value == "0.5");
+  CHECK(next.cvars().find("hud_margin")->value == "40");
+}
+
 TEST(hud_elements_values_read_as_the_values_grammar) {
   Three t;
   con::Console console;

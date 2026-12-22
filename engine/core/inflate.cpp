@@ -252,9 +252,15 @@ std::optional<std::vector<uint8_t>> inflate_zlib(std::span<const uint8_t> stream
   if (!inflate_blocks(bits, out)) return std::nullopt;
   uint32_t a = 1;
   uint32_t b = 0;
-  for (const uint8_t v : out) {
-    a = (a + v) % 65521;
-    b = (b + a) % 65521;
+  // The two sums brought back under 65521 every 5552 bytes: the most that cannot overflow them.
+  for (size_t i = 0; i < out.size();) {
+    const size_t end = i + std::min<size_t>(5552, out.size() - i);
+    for (; i < end; i++) {
+      a += out[i];
+      b += a;
+    }
+    a %= 65521;
+    b %= 65521;
   }
   const size_t t = stream.size() - 4;
   const uint32_t want = (uint32_t(stream[t]) << 24) | (uint32_t(stream[t + 1]) << 16) |

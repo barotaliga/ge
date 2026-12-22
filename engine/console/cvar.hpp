@@ -462,7 +462,8 @@ class Cvars {
   // value waits under it and comes back when another scope loads (`set_scope`).
   //   - `set_scoped` (or `set("<scope>:<name>", ...)`): the scope's own value;
   //   - while a config runs (`set_reading_config`): a game's spelling of a setting (a synonym)
-  //     sets the loaded scope's value, and our name under a scope's value sets the common one,
+  //     sets the loaded scope's value (in the game's own files it is a default as our name is,
+  //     THE GAME'S OWN DEFAULTS), and our name under a scope's value sets the common one,
   //     so `gamma 1` with `vid_gamma 0.9` gives 0.9 in that game in any order;
   //   - typed (no config): our name sets the common value and clears the loaded scope's.
   void set_scope(std::string_view scope);

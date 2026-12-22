@@ -31,6 +31,23 @@ TEST(the_window_cvars_write_the_settings) {
   CHECK((con.cvars().find("s_effectsvolume")->flags & ge::console::kArchive) != 0);
 }
 
+// What a player chose for the window and the sound is there after a restart.
+TEST(the_players_choices_are_saved_and_read_back) {
+  const char* const chosen[][2] = {{"vid_fullscreen", "2"},
+                                   {"vid_display", "1"},
+                                   {"vid_modelist", "desktop 640x480"},
+                                   {"volume", "0.4"},
+                                   {"s_hrtf", "2"}};
+  ge::console::Console con, next;
+  ge::platform::WindowCvars w, again;
+  ge::platform::add_window_cvars(con, w);
+  ge::platform::add_window_cvars(next, again);
+  for (const auto& [name, value] : chosen) con.execute(std::string(name) + " \"" + value + "\"");
+  next.execute(con.save_text());
+  for (const auto& [name, value] : chosen) CHECK(next.cvars().find(name)->value == value);
+  CHECK(again.volume == 0.4 && again.fullscreen == 2);
+}
+
 TEST(alt_enter_flips_full_screen) {
   ge::console::Console con;
   ge::platform::WindowCvars w;

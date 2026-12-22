@@ -8,8 +8,9 @@
 #include "tv/node.hpp"
 
 #include <algorithm>
-#include <fstream>
 #include <utility>
+
+#include "core/read_file.hpp"
 
 namespace ge::tv {
 
@@ -242,9 +243,7 @@ bool load_held(const Node& node, const std::string& key, std::vector<uint8_t>& o
   out.clear();
   for (const LibraryFile& f : node.library) {
     if (f.sha256 != key) continue;
-    std::ifstream file(f.path, std::ios::binary);
-    out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-    return file.good() || file.eof();
+    return core::read_file(f.path, out);
   }
   return false;
 }

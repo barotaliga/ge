@@ -176,6 +176,7 @@ void bind_precip_targets(gpu::Device& device, Precip& sf, const FrameTargets& ta
 }
 
 void bind_precip_shelter(gpu::Device& device, Precip& sf, const PrecipShelter* shelter) {
+  if (!shelter && !sf.sheltered) return;  // the empty map it was made with is still bound
   const bool same = shelter && sf.sheltered && shelter->maps.Get() == sf.shelter_maps.Get();
   sf.sheltered = shelter != nullptr;
   if (shelter) {

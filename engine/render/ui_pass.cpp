@@ -246,7 +246,8 @@ bool stage(gpu::Device& device, UiPass& pass, const ui::DrawList& list) {
         found = pass.pictures.find(b.image);
       }
       if (found != pass.pictures.end()) {
-        const UiPass::Picture& pic = found->second;
+        UiPass::Picture& pic = found->second;
+        pic.used = pass.lists;
         const float iw = static_cast<float>(pic.width), ih = static_cast<float>(pic.height);
         if (b.slice.empty()) {
           set4(it.uv, b.uv.x / iw, b.uv.y / ih, b.uv.w / b.rect.w / iw, b.uv.h / b.rect.h / ih);
@@ -395,6 +396,7 @@ void ui_image(gpu::Device& device, UiPass& pass, const ui::Image& image) {
   write_pixels(device, found->second.texture, image.rgba.data(), w, h);
   found->second.revision = image.revision;
   found->second.serial = image.serial;
+  found->second.used = pass.lists;
 }
 
 void ui_texture(gpu::Device& device, UiPass& pass, const ui::Image* key,
@@ -406,6 +408,12 @@ void ui_texture(gpu::Device& device, UiPass& pass, const ui::Image* key,
 void prepare_ui(gpu::Device& device, UiPass& pass, const ui::DrawList& list, uint32_t width,
                 uint32_t height) {
   pass.width = width, pass.height = height;
+  // Before the list is staged: its ranges point at the pictures' groups. Looked over now and then.
+  if (++pass.lists % 256 == 0) {
+    std::erase_if(pass.pictures, [&](const auto& p) {
+      return !p.second.external && pass.lists - p.second.used > kUiPictureKeep;
+    });
+  }
   if (!stage(device, pass, list)) {
     // Full: empty the atlas and set the whole list again from it.
     reset_atlas(pass);
