@@ -419,12 +419,14 @@ bool rtcw_furniture_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
     r.furnishings.columns.push_back({e.number});
     return true;
   }
-  const auto* kind = std::find_if(kChairs.begin(), kChairs.end(),
-                                  [&](const Kind& k) { return k.spawn == e.spawn; });
+  const Kind* const past = kChairs.data() + kChairs.size();
+  const Kind* const kind =
+      std::find_if(kChairs.data(), past,  // pointers: iterators vary by library
+                   [&](const Kind& k) { return k.spawn == e.spawn; });
   RtcwFurniture f;
   f.entity = e.number;
   f.barrel = e.spawn == kRtcwSpawnPropsFlamebarrel;
-  if (kind == kChairs.end() && !f.barrel) return false;
+  if (kind == past && !f.barrel) return false;
   std::string_view model;
   if (f.barrel) {
     model = (e.spawnflags & kOil) != 0      ? "models/furniture/barrel/barrel_c.md3"
