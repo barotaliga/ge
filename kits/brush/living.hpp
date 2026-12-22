@@ -28,8 +28,8 @@ struct LivingInput {
   LightInput light;
   // Each lamp's light style (0 or past the list: always lit as the map's 'm'), in the lamps' order.
   std::vector<int> style;
-  // What a lightmap byte of 128 shows at, times the lamps' own unit (a family whose light is
-  // shown brighter than its bytes: 2 a doubling).
+  // What a lightmap byte of 128 shows at, as shown (a family whose light is shown brighter than
+  // its bytes: 2 a doubling).
   double mood_gain = 1;
 };
 
@@ -42,15 +42,16 @@ struct LivingLight {
 };
 
 // The irradiance the map's own lightmaps give at a point of a triangle of `world`, every light
-// style at its normal level; false where the face has no lightmap. Reads `map` and `world` when
-// asked: both must outlive it.
+// style at its normal level, in linear light (128: 1; 64: what looks half as bright); false where
+// the face has no lightmap. Reads `map` and `world` when asked: both must outlive it.
 relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain = 1);
 
 // `map`'s light worked out (seconds of every core on a big map: a load's own thread).
 LivingLight living_light(const Map& map, const LivingInput& input, const relight::Spec& spec = {},
                          double (*now_ms)() = nullptr);
 
-// Each lamp's level now from the light styles' (`styles[k]` style k's, 1 the light as built).
+// Each lamp's level now from the light styles' (`styles[k]` style k's as shown, 1 the light as
+// built), in linear light.
 void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out);
 
 }  // namespace ge::brush

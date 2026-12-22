@@ -500,7 +500,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                     "the map's maker painted it. A change is worked out over the next seconds.",
             .min = 0,
             .max = 1,
-            .values = "0: only what the lamps give; 1: as bright as painted (the default)",
+            .values = "0: the lamps alone decide (the default); 1: as bright as painted",
             .related = "r_living"},
            &picture.living_mood));
   ge::classic::classic_mode(
@@ -510,10 +510,9 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .help = "How bright the light of r_living is shown, everywhere alike.",
             .min = 0.25,
             .max = 4,
-            .values = "1: as bright as the map was painted (the default); 2: twice as bright",
+            .values = "2: the default; 1: half as bright",
             .related = "r_living r_living_mood"},
-           &picture.living_bright),
-      "1");
+           &picture.living_bright));
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_reflections_strength",

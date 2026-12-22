@@ -87,7 +87,7 @@ TEST(living_mood_reads_the_lightmap) {
     middle_of(w, t, p);
     if (!mood(uint32_t(t), p, rgb)) continue;
     CHECK(s.lightmap >= 0);
-    CHECK(std::fabs(rgb[0] - float(s.styles > 1 ? s.styles : 1)) < 1e-4);
+    CHECK(std::fabs(rgb[0] - std::pow(float(s.styles > 1 ? s.styles : 1), 2.2f)) < 1e-3);
     read++;
   }
   CHECK(read > 0);
@@ -124,6 +124,6 @@ TEST(living_light_of_the_fixture) {
   const float styles[] = {0.5f};
   lamp_levels(light, styles, &levels);
   CHECK(levels.size() == in.light.lights.size());
-  CHECK(levels[0] == 0.5f);
+  CHECK(std::fabs(levels[0] - std::pow(0.5f, 2.2f)) < 1e-6f);  // half as bright as shown
   for (size_t i = 1; i < levels.size(); i++) CHECK(levels[i] == 1.0f);
 }

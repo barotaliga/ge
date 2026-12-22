@@ -31,7 +31,9 @@ constexpr int32_t kMoverFace = -2;
 // A brush model's light is worked out again when it has moved this far, m, and what shows follows
 // at this rate, 1/s.
 constexpr double kMoverStep = 0.2;
-constexpr double kMoverPace = 12;
+constexpr double kCarryPace = 12;
+// The brush models lit a frame, the nearest: the rest of the light's bodies are the figures'.
+constexpr size_t kMoversLit = 20;
 
 struct Place {
   float cell[2];
@@ -124,9 +126,9 @@ float style_now(const BspDraw& d, const Options& o, size_t style, double time_s)
                              : style_level(pattern, time_s));
 }
 
-// The brush models near the eye lit as figures, after the frame's figures; each model's row of
+// The brush models near the eye lit as figures, the frame's first; each model's row of
 // `movers` names its body (its offset's w, 0 none).
-void light_movers(BspDraw& d, const r::FrameView& view, double dt) {
+void light_movers(BspDraw& d, const r::FrameView& view) {
   BspLiving& l = *d.living;
   struct Near {
     double far2;
@@ -146,14 +148,12 @@ void light_movers(BspDraw& d, const r::FrameView& view, double dt) {
     }
     near.push_back({far2, m, at});
   }
-  const size_t room = r::kRelightBodies - std::min<size_t>(l.figures.size(), r::kRelightBodies);
-  if (near.size() > room) {
-    std::nth_element(near.begin(), near.begin() + std::ptrdiff_t(room), near.end(),
+  if (near.size() > kMoversLit) {
+    std::nth_element(near.begin(), near.begin() + std::ptrdiff_t(kMoversLit), near.end(),
                      [](const Near& a, const Near& b) { return a.far2 < b.far2; });
-    near.resize(room);
+    near.resize(kMoversLit);
   }
   std::vector<float> body(d.mover_rows.size(), 0);
-  const auto share = float(1 - std::exp(-dt * kMoverPace));
   for (const Near& n : near) {
     MoverLight& light = l.movers[n.model];
     double moved = 0;
@@ -165,7 +165,7 @@ void light_movers(BspDraw& d, const r::FrameView& view, double dt) {
       if (!light.made) light.shown = light.now;
       light.made = true;
     }
-    relight::carry_body(light.shown, light.now, share);
+    relight::carry_body(light.shown, light.now, l.share);
     body[n.model] = float(l.figures.size() + 1);
     r::RelightFigure f;  // of no radius: it is lit, and casts nothing (its shades are not drawn)
     for (size_t k = 0; k < 3; ++k) f.centre[k] = float(n.at[k]);
@@ -283,21 +283,27 @@ void living_options(Options& o) {
   o.ao = 0;
 }
 
-void prepare_bsp_living(gpu::Device& device, BspDraw& d, const r::FrameView& view, const Options& o,
-                        std::span<const bake::Light> guests,
-                        std::span<const r::RelightFigure> figures) {
+void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   if (!living_now(d, o)) return;
   GE_ZONE("bsp.living");
   BspLiving& l = *d.living;
   const double dt = l.last_s < 0 ? 1 : std::clamp(view.time_s - l.last_s, 0.0, 1.0);
   l.last_s = view.time_s;
+  l.share = static_cast<float>(1 - std::exp(-dt * kCarryPace));
   std::array<float, kLightStyles> styles;
   for (size_t k = 0; k < styles.size(); ++k) styles[k] = style_now(d, o, k, view.time_s);
   lamp_levels(*l.light, styles, &l.levels);
   l.relight.settings.bright = float(o.living_bright);
   r::set_relight_levels(l.relight, l.levels);
-  l.figures.assign(figures.begin(), figures.end());
-  light_movers(d, view, dt);
+  l.figures.clear();
+  light_movers(d, view);
+}
+
+void prepare_bsp_living(gpu::Device& device, BspDraw& d, std::span<const bake::Light> guests,
+                        std::span<const r::RelightFigure> figures) {
+  GE_ZONE("bsp.living");
+  BspLiving& l = *d.living;
+  l.figures.insert(l.figures.end(), figures.begin(), figures.end());
   r::prepare_relight(device, l.relight, guests, l.figures);
 }
 

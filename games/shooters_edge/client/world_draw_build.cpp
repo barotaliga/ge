@@ -246,6 +246,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
   } else if (step == 3) {
     GE_ZONE("load.models");
     create_models(d, f.pipelines, f.models, f.layout, std::move(read.models));
+    add_living_models(d, f.pipelines, f.models, f.bsp, f.layout);
   } else if (look::look_of(made) == look::Look::classic) {
     // The classic look hides every extra: they are made at the first frame that draws one.
     f.extras_later = true;
@@ -282,6 +283,7 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   {
     GE_ZONE("load.models.upload");
     create_models(d, f.pipelines, f.models, f.layout, std::move(read));
+    add_living_models(d, f.pipelines, f.models, f.bsp, f.layout);
   }
   const bool ok = f.pipelines.finish(d);
   if (!in_load) ge::gpu::end_load(d);

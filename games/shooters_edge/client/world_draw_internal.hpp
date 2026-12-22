@@ -195,6 +195,7 @@ struct WorldDraw {
   gr::Explosions explosions;  // the muzzle fire, the enhanced blasts, a rocket's flame, hits' dust
   gr::Beams beams;            // the arc guns' bolts (r_beams)
   gr::Haze haze;              // the hot air behind a nail or a rocket (r_trails)
+  std::vector<Placed> stood;  // scratch: the models drawn and the player's own (r_living)
   std::vector<Placed> kept_models;              // this frame's models less those the player hides
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows

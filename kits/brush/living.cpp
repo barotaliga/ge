@@ -11,9 +11,15 @@
 #include <cmath>
 #include <cstddef>
 
+#include "core/libm/libm.hpp"
+
 namespace ge::brush {
 
 namespace {
+
+namespace libm = core::libm;
+
+constexpr double kShown = 2.2;  // the power a shown value is linear light by
 
 // `p`'s shares of the corners `c` (positions in `at`, three floats each); false for a sliver.
 bool shares_of(const std::vector<float>& at, const uint32_t c[3], const double p[3],
@@ -73,7 +79,9 @@ relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain)
         }
       }
     }
-    for (int k = 0; k < 3; k++) rgb[k] = static_cast<float>(sum[k] / 128 * gain);
+    // The games multiply a texel by its light as both are shown, so a byte of 64 is not half the
+    // light of 128 but as much as looks half as bright.
+    for (int k = 0; k < 3; k++) rgb[k] = static_cast<float>(libm::pow(sum[k] / 128 * gain, kShown));
     return true;
   };
 }
@@ -85,17 +93,20 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
   out.style = input.style;
   out.style.resize(out.world.scene.lights.size(), 0);
   relight::MoodSample mood;
-  if (!map.light_rgb.empty()) mood = map_mood(map, out.world, input.mood_gain);
+  if (spec.mood > 0 && !map.light_rgb.empty()) mood = map_mood(map, out.world, input.mood_gain);
   out.field = relight::build_field(out.world.scene, spec, mood, &out.stats, now_ms);
   out.tree = bake::build_bvh(out.world.scene);
   return out;
 }
 
 void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out) {
+  std::vector<float> linear(styles.size());
+  for (size_t k = 0; k < styles.size(); k++)
+    linear[k] = styles[k] <= 0 ? 0.0f : static_cast<float>(libm::pow(styles[k], kShown));
   out->assign(light.style.size(), 1.0f);
   for (size_t i = 0; i < light.style.size(); i++) {
     const int s = light.style[i];
-    if (s >= 0 && size_t(s) < styles.size()) (*out)[i] = styles[size_t(s)];
+    if (s >= 0 && size_t(s) < linear.size()) (*out)[i] = linear[size_t(s)];
   }
 }
 

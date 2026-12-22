@@ -50,11 +50,12 @@ struct BspLiving {
   uint32_t reads = 0;
   wgpu::BindGroup group;
   uint32_t p_solid[2] = {gpu::PipelineSet::kNone, gpu::PipelineSet::kNone};  // [1] no fog
-  std::vector<float> levels;                 // the lamps', this frame
-  std::vector<MoverLight> movers;            // one a brush model
-  std::vector<std::array<double, 6>> boxes;  // each brush model's middle and half size, at rest
-  std::vector<render::RelightFigure> figures;
-  double last_s = -1;  // the last frame's clock
+  std::vector<float> levels;                   // the lamps', this frame
+  std::vector<MoverLight> movers;              // one a brush model
+  std::vector<std::array<double, 6>> boxes;    // each brush model's middle and half size, at rest
+  std::vector<render::RelightFigure> figures;  // this frame's: the brush models, then the rest
+  double last_s = -1;                          // the last frame's clock
+  float share = 1;  // how far a carried light moves toward what was worked out, this frame
 };
 
 // The set `kLooksLiving` made (add_world_looks calls it).
@@ -67,10 +68,11 @@ bool living_now(const BspDraw& draw, const Options& options);
 // `options` without the old light's passes, which a frame lit by it has no use for.
 void living_options(Options& options);
 
-// The frame's: `guests` the lamps that move, the strongest first, `figures` those lit and casting
-// (their places are the numbers their draws give the shader).
-void prepare_bsp_living(gpu::Device& device, BspDraw& draw, const render::FrameView& view,
-                        const Options& options, std::span<const bake::Light> guests,
+// The frame's lamps' levels and its brush models' light, before prepare_bsp (it sends the movers).
+void stage_bsp_living(BspDraw& draw, const render::FrameView& view, const Options& options);
+// The frame's: `guests` the lamps that move, the strongest first, `figures` those lit and casting:
+// figure i's number is the count of `BspLiving::figures` as staged and i more.
+void prepare_bsp_living(gpu::Device& device, BspDraw& draw, std::span<const bake::Light> guests,
                         std::span<const render::RelightFigure> figures);
 void encode_bsp_living(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);

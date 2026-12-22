@@ -1,0 +1,232 @@
+// The guests' seats and the figures' kept light (figures_living.hpp).
+//
+// ge:summary Defines the figures in the living light: seat_guests, living_figure, pose_box
+// ge:keywords r_living living-light figures body-light guests seat_guests living_figure pose_box
+// ge:skill shooter brush
+// ge:test tests/shooters_edge_living_test.cpp
+#include "shooters_edge/client/figures_living.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+#include "prof/zones.hpp"
+
+namespace shooters_edge::client {
+
+namespace gr = ge::render;
+namespace ba = ge::brush::app;
+namespace rl = ge::relight;
+
+namespace {
+
+// bsp.wgsl's kDlightCoreM and kDlightMatchM.
+constexpr double kCoreM = 0.6;
+constexpr double kMatchM = 3;
+// A moving light's own size, m: a rocket's flame, a muzzle's.
+constexpr double kGuestRadiusM = 0.08;
+// Two frames' lights this near each other are one light moving, m.
+constexpr double kSameLightM = 2.5;
+// A figure's light is worked out again when it has moved this far (m), and this often (s) besides,
+// for the lamps that were switched and the doors that opened.
+constexpr double kMovedM = 0.2;
+constexpr double kAgainS = 0.7;
+// A thing this small this near a guest carries it (a rocket, a fireball): not lit by it, no shadow.
+constexpr float kCarrierM = 0.45f, kCarriedM = 0.25f;
+constexpr size_t kMostKept = 1024;
+
+double brightest(const ge::bake::Light& l) {
+  return std::max({l.colour[0], l.colour[1], l.colour[2]});
+}
+
+double far2(const double a[3], const double b[3]) {
+  double sum = 0;
+  for (int k = 0; k < 3; ++k) sum += (a[k] - b[k]) * (a[k] - b[k]);
+  return sum;
+}
+
+}  // namespace
+
+ge::bake::Light guest_of(const ba::DynamicLight& light, double strength) {
+  ge::bake::Light out;
+  const double reach = std::max(light.radius, 1e-3);
+  const double gain = std::max(1 - kMatchM / reach, 0.0) * (kMatchM * kMatchM + kCoreM * kCoreM) *
+                      strength * light.boost;
+  for (int k = 0; k < 3; ++k) {
+    out.pos[k] = light.pos[k];
+    out.colour[k] = light.colour[k] * gain;
+  }
+  out.radius = kGuestRadiusM;
+  out.core = kCoreM;
+  out.reach = reach;
+  return out;
+}
+
+void seat_guests(GuestSeats& seats, std::span<const ba::DynamicLight> lights, double strength,
+                 const double eye[3]) {
+  struct Asked {
+    ge::bake::Light light;
+    int entity;
+    double worth;
+  };
+  std::vector<Asked> asked;
+  for (const ba::DynamicLight& l : lights) {
+    if (l.accent || l.of_wall) continue;  // a wall's own glow; a share of a painted light
+    Asked a{guest_of(l, strength), l.entity, 0};
+    const double off = std::max(std::sqrt(far2(a.light.pos, eye)) - a.light.reach, 0.0);
+    a.worth = brightest(a.light) / (1 + off * off);
+    if (a.worth > 0) asked.push_back(a);
+  }
+  std::stable_sort(asked.begin(), asked.end(),
+                   [](const Asked& a, const Asked& b) { return a.worth > b.worth; });
+  if (asked.size() > gr::kRelightGuests) asked.resize(gr::kRelightGuests);
+
+  const GuestSeats before = std::exchange(seats, {});
+  ge::bake::Light none;
+  none.colour[0] = none.colour[1] = none.colour[2] = 0;
+  none.reach = 1e-3;
+  std::vector<uint8_t> taken(gr::kRelightGuests, 0);
+  std::vector<size_t> seat(asked.size(), gr::kRelightGuests);
+  for (size_t i = 0; i < asked.size(); ++i) {
+    double nearest = kSameLightM * kSameLightM;
+    for (size_t s = 0; s < before.lights.size(); ++s) {
+      if (taken[s] != 0 || brightest(before.lights[s]) <= 0) continue;
+      if (asked[i].entity != before.entity[s]) continue;
+      const double d2 = far2(asked[i].light.pos, before.lights[s].pos);
+      if (d2 >= nearest) continue;
+      nearest = d2;
+      seat[i] = s;
+    }
+    if (seat[i] < gr::kRelightGuests) taken[seat[i]] = 1;
+  }
+  size_t last = 0;
+  for (size_t i = 0; i < asked.size(); ++i) {
+    if (seat[i] == gr::kRelightGuests)
+      seat[i] = size_t(std::find(taken.begin(), taken.end(), 0) - taken.begin());
+    taken[seat[i]] = 1;
+    last = std::max(last, seat[i] + 1);
+  }
+  seats.lights.assign(last, none);
+  seats.entity.assign(last, 0);
+  for (size_t i = 0; i < asked.size(); ++i) {
+    seats.lights[seat[i]] = asked[i].light;
+    seats.entity[seat[i]] = asked[i].entity;
+  }
+}
+
+void begin_living_figures(FiguresLiving& f, const ba::BspLiving* world, double time_s) {
+  if (world != f.world) f.kept.clear();  // another map's lamps, or a look that had none
+  f.world = world;
+  f.time_s = time_s;
+  f.figures.clear();
+  ++f.frame;
+  if (world == nullptr) {
+    f.guests = {};
+    return;
+  }
+  if (f.kept.size() > kMostKept)
+    std::erase_if(f.kept, [&](const auto& k) { return k.second.frame + 1 != f.frame; });
+}
+
+int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3]) {
+  if (f.world == nullptr) return -1;
+  FiguresLiving::Kept& k = f.kept[entity];
+  if (k.frame == f.frame) return k.figure;
+  const size_t first = f.world->figures.size();
+  if (first + f.figures.size() >= gr::kRelightBodies) {
+    k.frame = f.frame;
+    k.figure = -1;
+    k.worked_s = -1;
+    return -1;
+  }
+  gr::RelightFigure g;
+  double at[3];
+  float size2 = 0;
+  for (int c = 0; c < 3; ++c) {
+    g.centre[c] = 0.5f * (lo[c] + hi[c]);
+    at[c] = g.centre[c];
+    size2 += (hi[c] - lo[c]) * (hi[c] - lo[c]);
+  }
+  g.radius = std::max(0.5f * std::sqrt(size2), 0.05f);
+  const double half = std::max(0.5 * (hi[1] - lo[1]), 0.05);
+  const ge::brush::LivingLight& light = *f.world->light;
+  const size_t still = light.world.scene.lights.size();
+  // The moving lights that reach it.
+  bool reached = false;
+  for (const ge::bake::Light& guest : f.guests.lights) {
+    const double reach = guest.reach + g.radius;
+    reached = reached || (brightest(guest) > 0 && far2(guest.pos, at) < reach * reach);
+  }
+  bool lit_by_guest = false;
+  for (const uint16_t l : k.now.lamp) lit_by_guest |= l != rl::kNoLamp && l >= still;
+  const bool fresh = k.worked_s < 0 || k.frame + 1 != f.frame;
+  // Each at its own beat, so they do not all fall on one frame.
+  const double beat = kAgainS * (1 + 0.37 * ((entity * 7) % 5) / 5.0);
+  if (fresh || reached || lit_by_guest || far2(k.at, at) > kMovedM * kMovedM ||
+      f.time_s - k.worked_s > beat || f.time_s < k.worked_s) {
+    GE_ZONE("living.body");
+    k.now = rl::light_body(light.field, light.world.scene, light.tree, at, half, f.world->levels,
+                           reached ? std::span<const ge::bake::Light>(f.guests.lights)
+                                   : std::span<const ge::bake::Light>());
+    for (uint16_t& l : k.now.lamp) {
+      if (l == rl::kNoLamp || l < still || l - still >= f.guests.lights.size()) continue;
+      const size_t s = l - still;
+      const float near = kCarriedM + g.radius;
+      if ((f.guests.entity[s] != 0 && f.guests.entity[s] == entity) ||
+          (g.radius < kCarrierM && far2(f.guests.lights[s].pos, at) < near * near))
+        l = rl::kNoLamp;
+    }
+    std::copy_n(at, 3, k.at);
+    k.worked_s = f.time_s;
+    if (fresh) k.shown = k.now;
+  }
+  rl::carry_body(k.shown, k.now, f.world->share);
+  k.frame = f.frame;
+  k.figure = int32_t(first + f.figures.size());
+  g.light = &k.shown;
+  f.figures.push_back(g);
+  return k.figure;
+}
+
+void pose_box(const gr::MorphModel& shape, const gr::MorphPose& pose, float lo[3], float hi[3]) {
+  const uint32_t frame = pose.blend < 0.5f ? pose.frame_a : pose.frame_b;
+  const bool own = frame < shape.positions.size();
+  const std::vector<float> none;
+  const std::vector<float>& at = shape.positions.empty() ? none : shape.positions[own ? frame : 0];
+  float a[3] = {1e30f, 1e30f, 1e30f}, b[3] = {-1e30f, -1e30f, -1e30f};
+  float round2 = 0;
+  for (size_t v = 0; v + 2 < at.size(); v += 3) {
+    float r2 = 0;
+    for (size_t k = 0; k < 3; ++k) {
+      a[k] = std::min(a[k], at[v + k]);
+      b[k] = std::max(b[k], at[v + k]);
+      r2 += at[v + k] * at[v + k];
+    }
+    round2 = std::max(round2, r2);
+  }
+  if (at.empty() || !own) {
+    const float r = std::sqrt(round2) * pose.scale;
+    for (int k = 0; k < 3; ++k) {
+      lo[k] = float(pose.position[k]) - r;
+      hi[k] = float(pose.position[k]) + r;
+    }
+    return;
+  }
+  // The turned box round the frame's own.
+  const float x = pose.rotation[0], y = pose.rotation[1], z = pose.rotation[2],
+              w = pose.rotation[3];
+  const float m[3][3] = {{1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)},
+                         {2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)},
+                         {2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)}};
+  for (int k = 0; k < 3; ++k) {
+    float middle = float(pose.position[k]), half = 0;
+    for (int c = 0; c < 3; ++c) {
+      middle += m[k][c] * 0.5f * (a[c] + b[c]) * pose.scale;
+      half += std::fabs(m[k][c]) * 0.5f * (b[c] - a[c]) * pose.scale;
+    }
+    lo[k] = middle - half;
+    hi[k] = middle + half;
+  }
+}
+
+}  // namespace shooters_edge::client
