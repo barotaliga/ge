@@ -73,6 +73,17 @@ TEST(an_eye_in_the_air_is_in_no_body) { CHECK(body_with_contents(-1) == -1); }
 
 }  // namespace
 
+TEST(a_map_with_many_pools_has_water_in_every_one) {
+  // Pools broken up by pillars come as dozens of pieces; a piece left out is a bare floor.
+  ba::Scene s = fixture_scene();
+  ba::LiquidPatch piece;  // a piece of the store room's pit
+  piece.box[0] = 7, piece.box[1] = -14, piece.box[2] = 9, piece.box[3] = -12;
+  piece.area = piece.largest = 4;
+  piece.centre[0] = 8, piece.centre[1] = -13;
+  s.liquids.assign(90, piece);
+  CHECK(ba::liquid_world(s, ba::LiquidRows{}).world.bodies.size() == 90);
+}
+
 TEST(a_pool_fills_the_view_only_where_it_is_looked_at_and_no_wall_hides_it) {
   // Niclas, 2026-12-21 (dm2): bright flat patches on the water below the red armour. The frame's
   // one mirror went to the pool nearest the eye, which lay behind him past a wall.

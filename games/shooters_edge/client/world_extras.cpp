@@ -506,7 +506,7 @@ void ring_across(WorldExtras& x, const ge::water::Ring& ring) {
   if (ring.body < 0 || size_t(ring.body) >= bodies.size()) return;
   const double level = bodies[size_t(ring.body)].level;
   int slot = 0;
-  for (size_t i = 0; i < bodies.size() && slot < gr::kWaterBodies; ++i) {
+  for (size_t i = 0; i < bodies.size() && slot < ba::kPoolBodies; ++i) {
     if (x.world.kinds[i] != ba::kWater) continue;
     const ge::water::Body& b = bodies[i];
     const bool near = ring.x >= b.box[0] - kRingReachM && ring.x <= b.box[2] + kRingReachM &&

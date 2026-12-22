@@ -753,6 +753,13 @@ fn quad_whole(q: Quad) -> bool {
 fn quad_uv(q: Quad, size: vec2u) -> vec2f {
   return (vec2f(q.lo) + 0.5 + q.f) / vec2f(size);
 }
+// Mip `k`'s size of an atlas `size` texels at mip 0 (a power of two of texels a texture, so each
+// halves whole). Worked out here, not asked of textureDimensions(atlas, k): `k` differs from pixel
+// to pixel, and a software adapter answers a block of pixels with one's size, so the others read
+// the atlas's empty corner: black blocks on the faces, most in a small picture.
+fn mip_size(size: vec2u, k: u32) -> vec2u {
+  return size >> vec2u(k);
+}
 
 // `bilinear` by the sampler (its weights of 8 bits), texel by texel only across the texture's own
 // edge, where the wrap parts the four, and where the atlas is streamed.
@@ -762,7 +769,8 @@ fn sampled(st: vec2f, rect: vec4f, k: u32) -> vec4f {
 #else
   let q = quad_at(st, rect, k);
   if (quad_whole(q)) {
-    return textureSampleLevel(atlas, light_sampler, quad_uv(q, textureDimensions(atlas, k)), f32(k));
+    let size = mip_size(textureDimensions(atlas), k);
+    return textureSampleLevel(atlas, light_sampler, quad_uv(q, size), f32(k));
   }
   return bilinear(st, rect, k);
 #endif
@@ -797,8 +805,8 @@ fn filtered_fast(st: vec2f, rect: vec4f, dx: vec2f, dy: vec2f, most: f32) -> vec
 fn surf_bilinear(st: vec2f, rect: vec4f, k: u32) -> vec4f {
   let q = quad_at(st, rect, k);
   if (quad_whole(q)) {
-    return textureSampleLevel(surface, light_sampler, quad_uv(q, textureDimensions(surface, k)),
-                              f32(k));
+    let size = mip_size(textureDimensions(surface), k);
+    return textureSampleLevel(surface, light_sampler, quad_uv(q, size), f32(k));
   }
   let a = textureLoad(surface, q.lo, i32(k));
   let b = textureLoad(surface, vec2i(q.hi.x, q.lo.y), i32(k));

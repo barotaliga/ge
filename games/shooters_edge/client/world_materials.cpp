@@ -51,9 +51,6 @@ constexpr uint32_t kSwapOnly = 1u << 31;
 // (measured on q3dm6: a rocket's light on the wall beside it). The player's setting still
 // scales it.
 constexpr double kThingsLightBoost = 5;
-// The game's blob is whole near its middle and gone a little under half way to its radius; the
-// frame's lights fall off in a straight line, so one that ends half way out lights as much wall.
-constexpr double kThingsLightReach = 0.5;
 // THE MODERN LOOK'S PACES (Material::pace): the classic look plays every material at its own
 // pace; the modern look's frame is lit and smooth, and a few of Quake III Arena's materials read
 // wrong at theirs there. The sky's clouds race across a sky lit as a real one (a fifth of their
@@ -565,6 +562,16 @@ static void take_model_look(MaterialsRead& r, const ge::classic::look::Picture* 
   r.look.lod_scale = now.lod_scale, r.look.lod_bias = now.lod_bias;
 }
 
+ba::DynamicLight things_light(const ba::MovingLight& l) {
+  ba::DynamicLight lit;
+  br::to_engine(l.origin, lit.pos);
+  lit.radius = double(l.radius) * br::kUnitM;
+  for (int k = 0; k < 3; ++k) lit.colour[k] = l.colour[k];
+  lit.boost = kThingsLightBoost;
+  lit.of_wall = true;
+  return lit;
+}
+
 std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const br::Map& map,
                                                        const ba::MaterialView& eye,
                                                        const FxFrame* fx) {
@@ -595,18 +602,8 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   w.over_casters = drawn.casters;
   w.things_meshes = uint32_t(drawn.meshes.size());
   w.things_lights = uint32_t(drawn.lights.size());
-  // A light of the game's as the frame's own lights are: at its middle as much again of the
-  // wall's own light in the colour it has, which is what the classic picture adds there, down
-  // to nothing at its reach.
   for (const ba::MovingLight& l : drawn.lights) {
-    if (!(l.radius > 0)) continue;
-    ba::DynamicLight lit;
-    br::to_engine(l.origin, lit.pos);
-    lit.radius = double(l.radius) * br::kUnitM * kThingsLightReach;
-    for (int k = 0; k < 3; ++k) lit.colour[k] = l.colour[k];
-    lit.boost = kThingsLightBoost;
-    lit.of_wall = true;
-    w.over_lit.push_back(lit);
+    if (l.radius > 0) w.over_lit.push_back(things_light(l));
   }
   return w.over_lit;
 }

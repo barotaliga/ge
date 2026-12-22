@@ -159,6 +159,13 @@ bool materials_read_own_sky(const MaterialsRead& r);
 ge::brush::app::MaterialView materials_view(const ge::render::FrameView& view, uint32_t width,
                                             uint32_t height);
 
+// A light of the game's things (a rocket's, a muzzle's, a blast's) as the modern frame's own lights
+// are: a share of the wall's own light in the colour it has, as the classic picture adds, out to
+// the light's whole reach. (The game's own blob ends half way out, but it is added to the picture's
+// display values, where it counts for more; the modern light falls off as the square of the
+// distance, so at half the reach it left the walls and floor round a blast dark.)
+ge::brush::app::DynamicLight things_light(const ge::brush::app::MovingLight& light);
+
 // THE MODERN FRAME, in two halves. First, before the frame's lights are set: the portal `eye`
 // looks through, and the game's things of the frame whose scene `fx` carries (null: none), made
 // for that view. What it returns is the lights those things light, as the frame's own are

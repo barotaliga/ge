@@ -251,6 +251,7 @@ struct SkyColours {
   double cover = 0;
   double black = 0;
   bool found = false;
+  bool box = false;  // the six pictures of a sky box, which show the sky as it is meant to look
 };
 
 struct Scene {

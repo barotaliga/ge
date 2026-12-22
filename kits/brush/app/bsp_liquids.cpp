@@ -229,7 +229,7 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
   const LightProbe probe = make_light_probe(scene.map);
   int waters = 0;
   for (const LiquidPatch& p : scene.liquids) {
-    if (p.kind == kWater && waters >= render::kWaterBodies) continue;
+    if (p.kind == kWater && waters >= kPoolBodies) continue;
     water::Stuff stuff = water::liquid(p.kind == kLava    ? rows.lava
                                        : p.kind == kSlime ? rows.slime
                                                           : rows.water);
@@ -423,7 +423,7 @@ int eye_water_body(const Map& map, const LiquidWorld& lw, const double eye[3]) {
   for (size_t i = 0; i < lw.world.bodies.size(); ++i) {
     if (lw.kinds[i] != kWater) continue;
     const water::Body& b = lw.world.bodies[i];
-    if (slot >= render::kWaterBodies) break;
+    if (slot >= kPoolBodies) break;
     if (b.level > eye[1]) {
       // How far the eye is outside the body's box in the plan, and how far under its level.
       const double dx = std::max({b.box[0] - eye[0], 0.0, eye[0] - b.box[2]});

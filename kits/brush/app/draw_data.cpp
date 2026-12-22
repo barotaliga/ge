@@ -261,6 +261,7 @@ SkyColours sky_box_colours(const Scene& scene) {
   c.black = blacks / count;
   c.cover = 0.5;
   c.found = true;
+  c.box = true;
   return c;
 }
 

@@ -1358,7 +1358,7 @@ void run(gl::Lab& lab) {
                    ls::fixed(share, 1) + "% of the classic picture's mean level, more than " +
                    ls::fixed(apart, 0) + "% apart",
                "The game's lights reach the modern frame through client/world_materials.cpp "
-               "(kThingsLightBoost, kThingsLightReach): compare a wall beside a rocket in both "
+               "(kThingsLightBoost, things_light): compare a wall beside a rocket in both "
                "looks. Skill: render.");
   }
   if (!scores.rows.empty()) {

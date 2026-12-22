@@ -123,6 +123,10 @@ bool dark_sky(const SkyPick& pick);
 // map's own sky pictures are the truest thing to draw through its sky faces, and its stack of
 // cloud is empty.
 inline constexpr double kSpaceSky = 0.5;
+// A SKY BOX'S DUSK: a box's pictures are the sky as the map's maker saw it, so our day sky in its
+// place is seen this much as bright (`SkyPick::sky_seen`: the light it gives the rooms stays) and
+// in the box's own hue. At the day's full light Quake II's deep red dusk came out pink.
+inline constexpr double kBoxSkySeen = 0.25;
 bool no_air(const SkyPick& pick);
 
 // THE HOUR SET (sv_hour, `at_hour`): the sun where it stands at `hour` (0 .. 24) on a summer's day

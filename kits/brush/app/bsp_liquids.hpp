@@ -146,7 +146,11 @@ double pool_sunlit(const Map& map, const LiquidPatch& patch, const double sun[3]
 // reaches the water, never in a wall's shade under the open sky.
 void light_pools_by_sun(render::Water& water, const Map& map, LiquidWorld& world,
                         const double sun[3]);
-// The bodies (at most render::kWaterBodies of water, the largest), each under its share of
+// The most pieces of water a map is drawn with. A pool is one piece where its box is filled, else
+// the rectangles its tops make: past 80 in a room of pillars (e2m2, base2). A piece left out shows
+// the floor under it bare.
+inline constexpr int kPoolBodies = 128;
+// The bodies (at most kPoolBodies of water, the largest), each under its share of
 // `wind` m/s from `from` (rad: the bearing it blows from; the air's sv_wind and sv_wind_dir).
 LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind = 3,
                          double from = 4.7);
