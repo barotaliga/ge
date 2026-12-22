@@ -1,0 +1,137 @@
+// Tests: Return to Castle Wolfenstein's own screen (games/shooters_edge/rtcw/client/
+// rtcw_game_screen.hpp) over a playback: its HUD's file drawn for the watched player, the shared
+// crosshair settings and 2D switch answered, the packs' texts said in the messages, a scripted
+// scene's lens between its bands, and another game's frame left alone.
+//
+// ge:summary Tests of Return to Castle Wolfenstein's own screen: HUD, texts, a scene's bands
+// ge:keywords test rtcw game-screen hud-draw letterbox lens crosshair-settings draw2d
+// ge:skill testing ui
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "check.hpp"
+#include "hud/crosshair.hpp"
+#include "rtcw_tape.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
+#include "ui/draw.hpp"
+#include "vfs/zip.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+namespace cn = shooters_edge::net;
+using Op = shooters_edge::hud::RtcwHudOp;
+using rtcw_tape::Tape;
+using rtcw_tape::Watch;
+
+std::vector<uint8_t> bytes_of(const char* text) {
+  const std::string s(text);
+  return {s.begin(), s.end()};
+}
+
+// A HUD of one item, the health, a text by name and a camera's path.
+cl::SearchPath packs() {
+  cl::SearchPath path;
+  std::string error;
+  const auto zip = ge::vfs::write_stored_zip(
+      {{"ui/hud.txt", bytes_of("{ loadMenu { \"ui/one.menu\" } }")},
+       {"ui/one.menu", bytes_of("{ menuDef { name \"left\" visible 1 rect 40 440 100 32\n"
+                                "itemDef { rect 5 0 32 32 visible 1 ownerdraw 4 textscale .5 "
+                                "forecolor 1 1 1 1 } } }")},
+       {"text/strings.txt",
+        bytes_of("\"0\" \"1\" \"2\" \"3\" \"4\" \"5\" \"You found a secret area!\"")}});
+  CHECK_MSG(ge::classic::content::add_archive(path, "pak0.pk3", zip, error), error);
+  return path;
+}
+
+bool says(const cl::RtcwGameScreen& s, std::string_view text) {
+  return std::any_of(s.ops.begin(), s.ops.end(), [&](const Op& op) { return op.text == text; });
+}
+
+struct Window {
+  cl::SearchPath files = packs();
+  cl::Screen2D shared;
+  cl::RtcwGameScreen screen{*cl::client_module("rtcw"), {.files = &files, .shared_2d = &shared}};
+  ge::ui::DrawList list;
+  ge::hud::CrosshairSettings crosshair;
+  // Whether the screen has a lens of its own for the frame, on a window as tall as three to four.
+  bool lens_of(const cl::DemoState& s, double* out) const {
+    constexpr uint32_t kAcross = 1024;
+    return screen.demo_fov_y(s, 90, true, kAcross, kAcross / 4 * 3, *out);
+  }
+  bool draw(const cl::DemoState& s, bool with_crosshair = true) {
+    list.begin(1280, 720);
+    return screen.draw_recorded(list, s, nullptr, 0, 1, 1280, 720, {},
+                                with_crosshair ? &crosshair : nullptr);
+  }
+};
+
+int crosshairs(const cl::RtcwGameScreen& s) {
+  return int(std::count_if(s.ops.begin(), s.ops.end(), [](const Op& op) {
+    return op.name.find("crosshair") != std::string::npos;
+  }));
+}
+
+}  // namespace
+
+TEST(the_hud_of_the_packs_is_drawn_for_the_watched_player) {
+  Tape<cn::RtcwSpRecords> t(49);
+  t.now.player.weapon = 3;
+  t.begin();
+  t.tick();
+  t.tick({"cp secretarea"});
+  Window w;
+  ge::ui::DrawList nothing;
+  nothing.begin(640, 480);
+  // The texts are at hand once the level begins to load.
+  CHECK(!w.screen.draw_loading(nothing, "rtcw", "village1", 640, 480));
+  Watch play(std::move(t.file));
+  play.next();
+  const cl::DemoState& s = play.demo.state;
+  CHECK(w.draw(s));
+  CHECK(says(w.screen, "80"));
+  CHECK(crosshairs(w.screen) == 1);
+  CHECK(w.draw(s, false) && crosshairs(w.screen) == 0);
+  w.shared.draw2d = 1;  // all but the status bar
+  CHECK(w.draw(s) && !says(w.screen, "80") && crosshairs(w.screen) == 1);
+  w.shared.draw2d = 0;
+  CHECK(w.draw(s) && w.screen.ops.empty());
+  w.shared.draw2d = 2;
+  play.next();
+  CHECK(w.draw(s));
+  CHECK_MSG(says(w.screen, "You found a secret area!"), "the message is not drawn");
+  w.screen.set_aside();
+}
+
+TEST(a_scripted_scene_is_seen_through_its_lens_between_two_bands) {
+  Tape<cn::RtcwSpRecords> t(49);
+  t.begin();
+  t.tick();
+  Window w;
+  Watch play(std::move(t.file));
+  play.next();
+  cl::DemoState s = play.demo.state;
+  double lens = 0;
+  CHECK(!w.lens_of(s, &lens));  // the player's own
+  auto seen = std::make_shared<cl::RtcwDemoView>(*cl::rtcw_demo_view(s));
+  seen->camera = true;
+  seen->fov = 90;
+  s.module_view = seen;
+  CHECK(w.lens_of(s, &lens));
+  CHECK(std::fabs(lens * 180 / std::numbers::pi - 73.74) < 0.01);
+  CHECK(w.draw(s));
+  CHECK(w.screen.ops.size() == 2 && w.screen.ops[1].at.y == 444 && w.screen.ops[1].tint.a == 1);
+}
+
+TEST(another_games_frame_is_left_to_the_shared_screen) {
+  Window w;
+  CHECK(!w.draw(cl::DemoState{}));
+  double lens = 0;
+  CHECK(!w.lens_of(cl::DemoState{}, &lens));
+}

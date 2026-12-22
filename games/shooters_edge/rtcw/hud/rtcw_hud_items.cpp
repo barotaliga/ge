@@ -14,6 +14,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_hud_board.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_hud_exit.hpp"
 
 namespace shooters_edge::hud {
 
@@ -233,12 +234,7 @@ void draw_steadiness(const Draw& d) {
 
 void draw_held(const Draw& d) {
   if (d.m.held <= gc::kRtcwHoldNone || d.m.held >= gc::kRtcwHoldCount) return;
-  const int32_t uses = d.ps.holdable[d.m.held];
-  if (uses == 0) return;
-  std::string name(gc::rtcw_sp_items()[size_t(gc::rtcw_sp_find_holdable_item(d.m.held))].icon);
-  // The bottle empties: its second picture with two glasses left, its third with one.
-  if (d.m.held == gc::kRtcwHoldWine && uses < 3) name += std::to_string(4 - uses);
-  put_picture(d.out, d.item.at, name);
+  put_picture(d.out, d.item.at, rtcw_held_picture(d.m.held, d.ps.holdable[d.m.held]));
 }
 
 void draw_note(const Draw& d) {
@@ -249,6 +245,7 @@ void draw_note(const Draw& d) {
 void draw_hint(const Draw& d) {
   const int32_t style = d.in.on.hints;
   if (style == 0) return;
+  rtcw_hud_exit(d.in, d.out);
   std::string_view name = rtcw_hint_picture(d.m.hint);
   const int32_t w = d.ps.weapon;
   if (d.m.hint == RtcwHint::kChair && w != gc::kRtcwWeaponNone && (kOneHand & bit(w)) == 0) {

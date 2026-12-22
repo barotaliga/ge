@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
+#include "shooters_edge/rtcw/net/rtcw_serve_level.hpp"
 
 namespace shooters_edge::labs {
 
@@ -27,32 +27,16 @@ Bytes whole(const content::SearchPath& files, const std::string& path) {
   return {bytes.begin(), bytes.end()};
 }
 
-bool read_text(void* ctx, const std::string& path, std::string& text) {
-  text = whole<std::string>(*static_cast<const content::SearchPath*>(ctx), path);
-  return !text.empty();
-}
-
 }  // namespace
 
 void rtcw_lab_campaign(const content::SearchPath& files, const std::string& name,
                        server::RtcwRulesSettings& rules) {
-  const std::string map = "maps/" + name;
-  rules.map_name = name;
-  rules.entity_script = whole<std::string>(files, map + ".script");
-  rules.cast_script = whole<std::string>(files, map + ".ai");
-  rules.bot_small = whole<std::vector<uint8_t>>(files, map + "_b0.aas");
-  rules.bot_large = whole<std::vector<uint8_t>>(files, map + "_b1.aas");
-  rules.route_small = whole<std::vector<uint8_t>>(files, map + "_b0.rcd");
-  rules.route_large = whole<std::vector<uint8_t>>(files, map + "_b1.rcd");
-  rules.anims = {const_cast<content::SearchPath*>(&files), read_text};
+  net::rtcw_campaign_files(files, name, rules);
 }
 
 void rtcw_lab_match(const content::SearchPath& files, const std::string& name, int32_t game_type,
                     server::RtcwRulesSettings& rules) {
-  rules.map_name = name;
-  rules.game_type = game_type;
-  rules.entity_script = whole<std::string>(files, server::rtcw_match_script_file(name, game_type));
-  rules.anims = {const_cast<content::SearchPath*>(&files), read_text};
+  net::rtcw_match_files(files, name, game_type, rules);
 }
 
 std::string rtcw_lab_camera(const content::SearchPath& files, std::string_view name) {
