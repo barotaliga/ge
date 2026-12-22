@@ -1035,4 +1035,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (f.has_map) ba::bsp_pages_submitted(d, f.bsp);
 }
 
+double take_upscaler_ms(WorldDraw& w) {
+  double ms = 0;
+  uint32_t buffers = 0;
+  if (w.metalfx.side) w.metalfx.side->take_gpu_time(&ms, &buffers);
+  return ms;
+}
+
 }  // namespace shooters_edge::client

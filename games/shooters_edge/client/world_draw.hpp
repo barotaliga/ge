@@ -169,6 +169,9 @@ ThingsMuzzle world_own_muzzle(const WorldDraw* w);
 void draw_world(ge::gpu::Device& device, WorldDraw& w, ge::render::FrameView view,
                 const FxFrame& fx, const shooters_edge::view::HandFrame* held, double dt,
                 const ge::ui::DrawList& overlay, const wgpu::TextureView& target);
+// The GPU's time in the upscaler on its own device (r_scale_smooth 4) since the last call, in ms:
+// no pass of the frame's own holds it. 0 where none runs.
+double take_upscaler_ms(WorldDraw& w);
 
 // `timerefresh` (render_words.hpp): the world drawn `frames` times from `view`'s eye, turning a
 // whole circle, with `fx` and no weapon or overlay; each frame shown through `acquire` and
