@@ -90,13 +90,13 @@ RtcwPuff& dust(Scene& s, const V3& at, int32_t for_ms) {
 
 // Blood in the air from `at`, thicker the longer `way` is.
 void cloud(Scene& s, const RtcwHitBody& body, Make make, const V3& at, const V3& way) {
-  const float far = std::sqrt(dot(way, way)), full = body.large ? 32 : 16;
+  const float far = std::sqrt(dot(way, way)), full = body.large ? 32.0f : 16.0f;
   const float apart = make != Make::kUndead ? full : body.large ? full / 3 : full / 4;
   const bool single = s.hits.release == gc::RtcwRelease::kSingle;
-  for (auto n = static_cast<int32_t>(std::ceil(std::max(1.0f, far / apart))); n > 0; --n) {
+  for (auto n = static_cast<int32_t>(std::max(1.0f, std::ceil(far / apart))); n > 0; --n) {
     if (make == Make::kUndead) {
       RtcwPuff& p = dust(s, at, 3500 + static_cast<int32_t>(s.aside(2000)));
-      p.size = full, p.grown = full * (body.large ? 3 : 4);
+      p.size = full, p.grown = full * (body.large ? 3.0f : 4.0f);
       continue;
     }
     const int32_t longer = make == Make::kBoss ? 3000 : 0;
