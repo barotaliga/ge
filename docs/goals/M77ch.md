@@ -16,4 +16,4 @@ cuts its tree with the same `build_tree`, so building a map gains from it too.
 What is left, smaller: portals are made on one thread (0.7 to 2.6 s); the areas' joins are one
 thread too (0.8 to 3.3 s); a debug build has not been timed.
 
-Next: M77da (areas left open on a side), then M77db (the threads and the watch lifted to the engine).
+Next: M77ed (areas left open on a side), then M77ee (the threads and the watch lifted to the engine).
