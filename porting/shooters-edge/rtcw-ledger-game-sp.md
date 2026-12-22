@@ -92,26 +92,26 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.misc_gamemodel | misc_gamemodel | a model placed at run time with modelscale(_vec), a solid trunk (trunk, trunkheight); flag ORIENT_LOD | game | missing | rank 2:  |
 | ent.misc_portal_surface | misc_portal_surface | the nearest portal surface shows the targeted portal camera, or a mirror | game | missing | rank 2:  |
 | ent.misc_portal_camera | misc_portal_camera | the view a portal surface shows; roll; flags slowrotate fastrotate | game | missing | rank 2:  |
-| ent.misc_vis_dummy | misc_vis_dummy | when it is in the player's view set, its target is kept active | game | missing | rank 3:  |
-| ent.misc_vis_dummy_multiple | misc_vis_dummy_multiple | the same, for many speakers targeting it | game | missing | rank 3:  |
+| ent.misc_vis_dummy | misc_vis_dummy | when it is in the player's view set, its target is kept active | game | done | rtcw/server/rtcw_game_lights.cpp |
+| ent.misc_vis_dummy_multiple | misc_vis_dummy_multiple | the same, for many speakers targeting it | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.misc_light_surface | misc_light_surface | limits a targeting light to the nearest surface | game | missing | rank 3:  |
 | ent.misc_grabber_trap | misc_grabber_trap | a ceiling grabber that wakes within adist 64 and swipes within bdist 32 for dmg 10; health 100, range 64 | game | missing | rank 3:  |
-| ent.misc_spotlight | misc_spotlight | a spotlight following a camera spline; flags START_ON BACK_AND_FORTH | game | missing | rank 3:  |
+| ent.misc_spotlight | misc_spotlight | a spotlight following a camera spline; flags START_ON BACK_AND_FORTH | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.misc_mg42 | misc_mg42 | a mounted machine gun the player or AI can man; harc 115, varc 45, grabarc, health 50, damage for AI users, accuracy; flags HIGH NOTRIPOD | game | missing | rank 1:  |
 | ent.misc_flak | misc_flak | a mounted flak gun | game | missing | rank 2:  |
 | ent.misc_firetrails | misc_firetrails | a fire stream attached to its target plane, toggled by use, killed by alertentity | game | missing | rank 3:  |
 | ent.misc_tagemitter | misc_tagemitter | an emitter attached to a script mover's tag, toggled by use | game | missing | rank 3:  |
 | ent.misc_spawner | misc_spawner | spawns the item named by spawnitem (pickup name) each time used | game | missing | rank 2:  |
-| ent.misc_snow | misc_snow256 / 128 / 64 / 32 | a box of falling snow particles of that size, density health 32; flag TURBULENT | game | missing | rank 2:  |
-| ent.misc_bubbles | misc_bubbles8 / 16 / 32 / 64 | a box of rising bubbles, density health 32; flag TURBULENT | game | missing | rank 3:  |
+| ent.misc_snow | misc_snow256 / 128 / 64 / 32 | a box of falling snow particles of that size, density health 32; flag TURBULENT | game | done | rtcw/server/rtcw_game_lights.cpp |
+| ent.misc_bubbles | misc_bubbles8 / 16 / 32 / 64 | a box of rising bubbles, density health 32; flag TURBULENT | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.shooter_rocket | shooter_rocket | fires a rocket at its target or along its angle when used, random degrees spread | game | missing | rank 2:  |
 | ent.shooter_grenade | shooter_grenade | fires a grenade the same way | game | missing | rank 2:  |
 | ent.shooter_zombiespit | shooter_zombiespit | fires zombie spit the same way | game | missing | rank 3:  |
 | ent.shooter_mortar | shooter_mortar | lobs a mortar shell through its target; flags SMOKE_FX FLASH_FX | game | missing | rank 2:  |
-| ent.shooter_tesla | shooter_tesla | lightning bolts to its target; sticktime 0.5, width 20, count 2, dlightsize 500; flags START_ON DLIGHT | game | missing | rank 2:  |
+| ent.shooter_tesla | shooter_tesla | lightning bolts to its target; sticktime 0.5, width 20, count 2, dlightsize 500; flags START_ON DLIGHT | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.shooter_sniper | shooter_sniper | an unseen sniper firing at the player in its sniper_brush; damage 10, radius 256, delay 1 s | game | missing | rank 2:  |
 | ent.sniper_brush | sniper_brush | the volume where a shooter_sniper fires at the player | game | missing | rank 2:  |
-| ent.alarm_box | alarm_box | a breakable alarm box that sounds the alarm when used, fires targets; health 10; flag START_ON | game | missing | rank 1:  |
+| ent.alarm_box | alarm_box | a breakable alarm box that sounds the alarm when used, fires targets; health 10; flag START_ON | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.team_CTF_redplayer | team_CTF_redplayer | red team start spot (team games only) | game | missing | rank 3:  |
 | ent.team_CTF_blueplayer | team_CTF_blueplayer | blue team start spot | game | missing | rank 3:  |
 | ent.team_CTF_redspawn | team_CTF_redspawn | axis respawn spot; flags invulnerable startactive | game | missing | rank 3:  |
@@ -141,8 +141,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.ai_trigger | ai_trigger | a volume only the player fires, running a trigger event in the named AI's script; wait -1 once; flag Startoff | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.props_box | props_box_32 / 48 / 64 | pushable boxes of that size | game | missing | rank 3:  |
 | ent.props_smokedust | props_smokedust | a puff of smoke and dust, health pieces 16 | game | missing | rank 3:  |
-| ent.props_dust | props_dust | a dust stream along a target or its angles; flag WHITE | game | missing | rank 3:  |
-| ent.props_sparks | props_sparks | a repeating spark shower, delay between; flag ELECTRIC | game | missing | rank 3:  |
+| ent.props_dust | props_dust | a dust stream along a target or its angles; flag WHITE | game | done | rtcw/server/rtcw_game_lights.cpp |
+| ent.props_sparks | props_sparks | a repeating spark shower, delay between; flag ELECTRIC | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.props_gunsparks | props_gunsparks | gun-hit sparks shown when used | game | missing | rank 3:  |
 | ent.plane_waypoint | plane_waypoint | a track point for scripted aircraft; count, track branches up to 8; flags SCRIPTS DIE EXPLODE LAPS ATTACK | game | missing | rank 2:  |
 | ent.props_me109 | props_me109 | a scripted fighter plane on plane_waypoint tracks, health 1000; flags START_ON TOGGLE SPINNINGPROP FIXED_DIE | game | missing | rank 2:  |
@@ -167,15 +167,15 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.props_decoration_scale | props_decoration_scale | props_decoration with modelscale(_vec) | game | missing | rank 3:  |
 | ent.props_statue | props_statue | a statue model that can topple and hurt; flags HURT DEBRIS ANIMATE KEEPBLOCK | game | missing | rank 3:  |
 | ent.props_statueBRUSH | props_statueBRUSH | the brush version of props_statue | game | missing | rank 3:  |
-| ent.props_skyportal | props_skyportal | the camera of a sky portal; fov 90, fogcolor/fognear/fogfar | game | missing | rank 2:  |
+| ent.props_skyportal | props_skyportal | the camera of a sky portal; fov 90, fogcolor/fognear/fogfar | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.props_footlocker | props_footlocker | a breakable footlocker that spills items; noise; flag NO_JUNK | game | missing | rank 2:  |
-| ent.props_flamethrower | props_flamethrower | a flame jet toward its target for duration when used; flags TRACKING NOSOUND | game | missing | rank 2:  |
+| ent.props_flamethrower | props_flamethrower | a flame jet toward its target for duration when used; flags TRACKING NOSOUND | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.truck_cam | truck_cam | a drivable truck camera train; flags START_ON TOGGLE | game | missing | rank 3:  |
 | ent.camera_cam | camera_cam | a camera moving along a path; track gives the start direction; flags ON TRACKING MOVING | game | missing | rank 3:  |
 | ent.screen_fade | screen_fade | fades the screen out over wait and back in over delay when used | game | missing | rank 2:  |
 | ent.camera_reset_player | camera_reset_player | records the player's spot when touched and puts them back when used | game | missing | rank 3:  |
-| ent.dlight | dlight | a dynamic light with style 1-19 or a stylestring at 10 per second, offset, atten, shader, sound; flags FORCEACTIVE STARTOFF ONETIME | game | missing | rank 2:  |
-| ent.corona | corona | a light corona of color and scale; flag START_OFF | game | missing | rank 2:  |
+| ent.dlight | dlight | a dynamic light with style 1-19 or a stylestring at 10 per second, offset, atten, shader, sound; flags FORCEACTIVE STARTOFF ONETIME | game | done | rtcw/server/rtcw_game_lights.cpp |
+| ent.corona | corona | a light corona of color and scale; flag START_OFF | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.test_gas | test_gas | a test gas cloud | game | missing | rank 3:  |
 | ent.script_model_med | script_model_med | a scripted model for animating and moving; flags TriggerSpawn Solid | game | missing | rank 1:  |
 | ent.script_mover | script_mover | a scripted brush moved by its script; modelscale; flags TRIGGERSPAWN SOLID EXPLOSIVEDAMAGEONLY | game | partial | rank 1: rtcw/server/rtcw_game_rules.cpp stands it as the map says, solid or not, waiting or not; what the script does with it is rtcw_script_mover.hpp; breaking it is missing |
