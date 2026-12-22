@@ -46,6 +46,7 @@
 #include "render/night.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
+#include "render/sky_style.hpp"
 
 namespace {
 
@@ -157,6 +158,7 @@ struct Frame {
   gr::Bloom bloom;
   gr::Post post;
   gr::FarLand land;
+  gr::SkyStyle world{};  // the kind of sky (render/sky_style.hpp)
   bool has_land = false;
   gr::FrameRecorder rec;
   ge::gpu::Target out;
@@ -270,6 +272,7 @@ gr::FrameView view_of(const Scene& s, const When& w, double heading, double t,
 void draw(ge::gpu::Device& d, Frame& f, gr::FrameView v) {
   v.frame = f.number++;
   v.ridges = f.has_land ? 0.22 : 0;
+  v.style = f.world;
   f.rec.begin_frame(d);
   gr::fill_uniforms(f.staged, v, f.w, f.h, &f.history);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
@@ -372,6 +375,11 @@ void run(gl::Lab& lab) {
   if (!f.pipelines.finish(d)) {
     lab.fail("the sky's pipelines did not build",
              "Read the gpu: lines above (engine/render/sky.wgsl, clouds.wgsl). Skill: render.");
+    return;
+  }
+  if (!gr::sky_style_named(lab.arg("world"), f.world)) {
+    lab.fail("--world=" + std::string(lab.arg("world")) + " is no sky type",
+             "Give one of sky_types() in engine/render/sky_style.cpp, such as earth, dust or void.");
     return;
   }
   if (const gr::FarLandKind* k = gr::find_far_land(lab.arg("land"))) {
@@ -511,6 +519,7 @@ const gl::LabSpec kSpec{
      {"width", "960", "a still's width, px (16:9)"},
      {"settle", "24", "frames drawn before a still is taken, or a scene is timed"},
      {"land", "alps", "the far land on the horizon (render/far_land.hpp), or none"},
+     {"world", "earth", "the sky's type (render/sky_style.hpp): another planet's air"},
      {"clouds", "", "a stack of cloud kinds in place of each scene's own"},
      {"time", "600", "the scene's clock at its first frame, s"},
      {"no-stills", "0", "1: only the film and the cost"},

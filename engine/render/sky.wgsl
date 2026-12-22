@@ -161,20 +161,32 @@ fn second_sun(d: vec3f) -> vec3f {
   return look.xyz * through * light;
 }
 
-// THE NEBULA along celestial direction `c`: a mottled cloud between its two tints, at its
-// brightest its strength times the sunlit snow's white.
+// THE NEBULA along celestial direction `c`: glowing gas in two tints, at its brightest a few times
+// its strength times the sunlit snow's white. A field bent twice by itself, so it curls and shears
+// as gas pushed by young stars does; bright along its FRONTS, the thin sheets seen edge on; white
+// at its hearts; with cold dust in front, which is what gives a real one its shape.
+fn nebula_field(p: vec3f) -> f32 {
+  return mottle(p) * 0.5 + mottle(p * 2.13 + 1.7) * 0.27 + mottle(p * 4.41 + 4.1) * 0.15 +
+         mottle(p * 9.3 + 7.3) * 0.08;
+}
+
 fn nebula(c: vec3f) -> vec3f {
   let a = frame.style[7];
-  let size = max(frame.style[8].w, 0.05);
-  let n1 = mottle(c * (0.12 / size));
-  let n2 = mottle(c * (0.31 / size) + 1.7);
-  let n3 = mottle(c * (0.83 / size) + 4.1);
-  let n4 = mottle(c * (2.2 / size) + 7.3);
-  let field = n1 * 0.55 + n2 * 0.27 + n3 * 0.12 + n4 * 0.06;
-  let dense = smoothstep(0.42, 0.8, field);
-  let wisp = dense * dense * (0.6 + 0.8 * n3);
-  return mix(a.xyz, frame.style[8].xyz, smoothstep(0.3, 0.7, n2)) *
-         (a.w * white_luminance() * wisp);
+  let q = c * (0.15 / max(frame.style[8].w, 0.05));
+  let w1 = vec3f(mottle(q * 0.9 + 3.1), mottle(q * 0.9 + 8.7), mottle(q * 0.9 + 5.3)) - 0.5;
+  let w2 = vec3f(mottle(q * 2.6 + w1 * 0.4 + 1.3), mottle(q * 2.6 + w1 * 0.4 + 6.1), 0.5) - 0.5;
+  let p = q + w1 * 0.13 + w2 * 0.025;
+  let where_ = smoothstep(0.36, 0.72, mottle(q * 0.55 + 2.2) * 0.7 + 0.3 * mottle(q * 1.3 + 9.1));
+  let gas = nebula_field(p * 1.6);
+  let fold = nebula_field(p * 3.1 + 11.0);
+  let front = pow(1.0 - min(abs(fold - 0.5) * 4.5, 1.0), 2.5);
+  let dust = smoothstep(0.46, 0.7, nebula_field(p * 2.6 + 21.0));
+  let body = smoothstep(0.35, 0.75, gas);
+  let glow = where_ * (1.0 * body * body + 0.7 * front * body + 0.12) * (1.0 - 0.88 * dust);
+  let hot = smoothstep(0.55, 1.2, glow);
+  let tint = mix(mix(a.xyz, frame.style[8].xyz, smoothstep(0.32, 0.68, 0.5 * gas + 0.5 * w1.x + 0.25)),
+                 vec3f(1.0, 0.93, 0.85), 0.7 * hot);
+  return tint * (a.w * 2.2 * white_luminance() * glow);
 }
 
 // THE GLOW FROM BELOW along `d`: strongest at and under the horizon (its strength times the snow's

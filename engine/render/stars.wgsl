@@ -64,12 +64,12 @@ fn vs_main(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> St
   let mag = floor(s.w) / 64.0 - 2.0;
   let bv = fract(s.w) * 4.0 - 0.5;
   // The sky behind it, and the faintest seen there; under a world's sky with stars by day, the
-  // share of it that style says, the faintest a hundredth of the snow's white.
+  // share of it that style says, the faintest a small share of the snow's white.
   var bg = dot(sky_luminance(d), kLuma) + frame.night.x * 0.5;
   var limit = limiting_magnitude(bg * kSunLux / frame.world.y) + kPast;
   if (by_day > 0.0) {
-    bg = 0.0017 * white_luminance();
-    limit = mix(1.0, 6.0, by_day);
+    bg = 0.015 * white_luminance();
+    limit = mix(1.0, 7.0, by_day);
   }
   let fade = 1.0 - smoothstep(limit - 1.0, limit, mag);
   let hides = max(on_moon(d), select(0.0, planet(d).w, frame.style[5].w > 0.0));
