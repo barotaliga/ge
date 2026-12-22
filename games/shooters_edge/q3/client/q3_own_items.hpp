@@ -1,15 +1,15 @@
 // ARMOUR AND HEALTH OF OUR OWN IN QUAKE III ARENA'S WINDOW (`r_item_models`,
 // shooters_edge/classic/own_items.hpp): the item one of ours stands in for read as a thing of this
-// game's drawer, one surface in a material of our own: the item's picture in the light grid's light,
-// and over it, on the health, what burns in the glass, breathing slowly.
+// game's drawer, one surface in a material of our own: the item's picture in the light grid's
+// light, and over it, on the health, what burns in the glass, breathing slowly.
 //
-// It is asked for by the file the game would draw, so another game's look in an item's place (classic
-// remix's `cr_items`) wears ours the same way.
+// It is asked for by the file the game would draw, so another game's look in an item's place
+// (classic remix's `cr_items`) wears ours the same way.
 //
 // ge:summary Our own armour and health items as Quake III things, in a lit and glowing material
 // ge:keywords q3 own-items r_item_models vitals q3_read_own_item ember glow-stage pickup health
 // ge:skill render shooter classic
-// ge:test tests/shooters_edge_own_items_test.cpp
+// ge:test tests/shooters_edge_q3_own_items_test.cpp
 #pragma once
 
 #include <string_view>

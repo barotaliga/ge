@@ -5,9 +5,7 @@
 # ge:keywords png encode compress picture texture glb size blender builder
 # ge:skill assets textures
 
-import os
 import struct
-import tempfile
 import zlib
 
 import numpy as np
@@ -41,12 +39,9 @@ def picture(name, pixels, colour):
     else plain numbers."""
     import bpy
 
-    with tempfile.TemporaryDirectory() as at:
-        path = os.path.join(at, name + ".png")
-        with open(path, "wb") as f:
-            f.write(png(pixels[::-1]))
-        image = bpy.data.images.load(path)
-        image.name = name
-        image.colorspace_settings.name = "sRGB" if colour else "Non-Color"
-        image.pack()
+    h, w, _ = pixels.shape
+    data = png(pixels[::-1])
+    image = bpy.data.images.new(name, w, h, is_data=not colour)
+    image.pack(data=data, data_len=len(data))
+    image.source = "FILE"  # what it carries is a picture's own bytes: the exporter keeps them
     return image

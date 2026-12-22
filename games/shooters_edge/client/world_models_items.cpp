@@ -3,7 +3,7 @@
 // armours of one file are three of ours), each in its group's one picture.
 //
 // ge:summary The window's armour and health of our own made model kinds in the game's files' places
-// ge:keywords world-models own-items r_item_models own_item_kind vitals pickup worn-picture stand-in
+// ge:keywords world-models own-items r_item_models own_item_kind vitals pickup worn-picture
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_own_items_test.cpp
 #include "shooters_edge/client/world_models_internal.hpp"

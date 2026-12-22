@@ -6,10 +6,10 @@
 # EMBER, the fire behind his visor, kept in glass and carried by a surgeon: iron, leather, linen.
 # What armours is his harness, a layer more at each step: scales, mail, plate, all of it. No cross
 # and no letter: glass that burns says health, a shape a body fits in says armour, and how much is
-# said by the shape (one vial, a tool, a roll, a bag, a coffer, a heart in a cage of ribs; sleeves,
+# said by the shape (one vial, a tool, a roll, a bag, a pannier, a heart in a cage of ribs; sleeves,
 # one shoulder, two shoulders and a skirt).
 #
-# ge:summary The health and armour items' sculpt: vial, stim, dressing, satchel, coffer, heart, armours
+# ge:summary The health and armour items' sculpt: vial, stim, dressing, satchel, pannier, heart, armours
 # ge:keywords item pickup health armour armor-shard health-pack stim mega-health vial satchel sculpt sdf
 # ge:keywords mail cuirass harness lamellar ember glass
 # ge:skill original-assets assets
@@ -21,7 +21,7 @@ from sdf import (Clay, Frame, ball, both, box, cut, dot, egg, join, length, limb
 from shapes import band, barrel, dents, rolled
 
 (IRON, PLATE, QUILT, TROUSER, LEATHER, STRAP, FUR, BRASS, MAIL, GLOW, WRAP, DARK, COWL, SOLE,
- GUNMETAL, WOOD, EDGE, GLASS, WAX) = range(1, 20)
+ GUNMETAL, EDGE, GLASS, WAX) = range(1, 19)
 
 
 class Part:
@@ -227,48 +227,39 @@ def health_medium(p):
 def health_large(p):
     c = Clay(p)
     x, y, z = p[:, 0], p[:, 1], p[:, 2]
-    # The coffer: boards bound in iron, wider at the top.
-    flare = 0.07 * z
-    hx, hy = 16.5 + flare, 34.0 + flare
-    a = np.stack([np.abs(x) - hx, np.abs(y) - hy, np.abs(z - 15.0) - 14.0], 1) + 1.2
-    case = length(np.maximum(a, 0)) + np.minimum(a.max(1), 0) - 1.2
-    board = 0.45 * smooth(0.55, 0.15, np.abs((z / 7.0) % 1.0 - 0.5) * 2 - 0.45 + 0.0) * 0 + 0.55 * smooth(0.35, 0.0, np.abs((z + 1.2) % 7.0 - 3.5) * 0 + np.minimum((z + 1.2) % 7.0, 7.0 - (z + 1.2) % 7.0))
-    c.add(case + board, WOOD)
-    inside = np.maximum(np.maximum(np.abs(x) - hx + 2.6, np.abs(y) - hy + 2.6), 20.0 - z)
-    c.carve(inside, DARK)
-    for yy in (0, 22.5):
-        w = np.abs(np.abs(y) - yy) - 2.3
-        c.add(band(case, np.maximum(w, z - 29.0), 1.0, 0.3, under=0.8), IRON)
-    corner = np.maximum(np.maximum(hx - 5.5 - np.abs(x), hy - 6.0 - np.abs(y)), z - 29)
-    c.add(band(case, corner, 1.2, 0.4, under=0.8), IRON)
-    c.add(band(case, np.abs(z - 27.6) - 1.7, 1.3, 0.4, under=1.4), IRON)
-    c.add(band(case, np.abs(z - 2.6) - 1.7, 1.3, 0.4, under=1.0), IRON)
-    for yy in (-31, -22.5, 0, 22.5, 31):
-        for zz in (6.8, 23.0):
-            c.add(ball(p, (hx_at(zz) + 0.9, yy, zz), 1.05), BRASS)
-            c.add(ball(p, (-hx_at(zz) - 0.9, yy, zz), 1.05), BRASS)
-    # Five vials in a rack down the middle, linen packed at both ends.
-    rack = box(p, (0, 0, 27.0), (12, 25.0, 1.3), 0.4)
-    c.add(rack, STRAP)
-    for i in range(5):
-        k = i - 2
-        f = p - v(0.0, k * 10.0, 21.0 + (1.6 if k % 2 == 0 else 0.0))
-        vial(c, f, 29.0, 4.5)
-    for s in (-1, 1):
-        q = Frame((0, s * 29.0, 28.5), x=(0, 1, 0), z=(0, 0, 1)).into(p)
-        linen(c, q, 5.6, 12.5, 3)
+    rr, a = np.hypot(x, y), np.arctan2(y, x)
+    # The pannier: a round drum of leather on iron hoops, laced up the front, open at the top.
+    sag = 0.9 * np.cos(6 * a) * smooth(4, 14, z) * smooth(28, 18, z) + 0.8 * (noise(p, 9.0, 4) - 0.5)
+    drum = np.maximum(rr - 22.5 - 0.10 * z + sag, np.abs(z - 14.5) - 13.5)
+    c.add(drum + 0.4, LEATHER)
+    c.carve(np.maximum(rr - 19.5 - 0.10 * z, 21.0 - z), DARK)
+    c.add(band(drum, np.abs(z - 27.0) - 2.0, 1.3, 0.4, under=1.6), IRON)
+    c.add(band(drum, np.abs(z - 2.8) - 2.2, 1.3, 0.4, under=1.0), IRON)
+    for i in range(6):
+        w = np.pi * (i + 0.5) / 3
+        across = np.abs(-x * np.sin(w) + y * np.cos(w)) - 2.0
+        c.add(band(drum, np.maximum(across, -x * np.cos(w) - y * np.sin(w)), 1.0, 0.3, under=1.2), IRON)
+        for zz, r in ((27.0, 26.6), (2.8, 24.2)):
+            c.add(ball(p, (r * np.cos(w), r * np.sin(w), zz), 1.15), BRASS)
+    for zz in (9.0, 14.5, 20.0):  # the lacing
+        r = 23.9 + 0.10 * zz
+        for s in (-1, 1):
+            c.add(limb(p, (r, s * 3.6, zz - 2.2), (r + 0.4, -s * 3.6, zz + 2.2), 0.95, 0.95), STRAP)
+    c.add(band(drum + 0.4, np.maximum(np.abs(np.abs(y) - 5.4) - 1.7, 4 - x), 1.0, 0.3, under=0.6), STRAP)
+    # Six vials round a standing roll of linen, held in a leather ring.
+    c.add(np.maximum(np.maximum(rr - 23.5, 5.0 - rr), np.abs(z - 25.0) - 1.6), STRAP)
+    for i in range(6):
+        w = np.pi * i / 3
+        vial(c, p - v(16.0 * np.cos(w), 16.0 * np.sin(w), 20.5), 30.0, 5.0)
+    linen(c, Frame((0, 0, 36.0), x=(0, 1, 0), z=(1, 0, 0)).into(p), 7.6, 16.0)
     # The bail: an iron bow over the glass with a wrapped grip.
-    bow = arc(lambda t: (0, -38.2 * np.cos(np.pi * t), 26.0 + 36.0 * np.sin(np.pi * t) ** 0.6), 16)
+    bow = arc(lambda t: (0, -27.0 * np.cos(np.pi * t), 26.0 + 37.0 * np.sin(np.pi * t) ** 0.6), 16)
     c.add(tube(p, bow, 1.5), IRON)
-    grip = limb(p, (0, -11, 62.0), (0, 11, 62.0), 2.5, 2.5) - 0.3 * np.abs(np.sin(y * 1.4 + x * 0.4))
+    grip = limb(p, (0, -9, 63.0), (0, 9, 63.0), 2.5, 2.5) - 0.3 * np.abs(np.sin(y * 1.4 + x * 0.4))
     c.add(grip, LEATHER, 0.5)
     for s in (-1, 1):
-        c.add(rod(p, (-3.0, s * 37.6, 25.5), (3.0, s * 37.6, 25.5), 3.2, 0.8), IRON)
+        c.add(rod(p, (-3.0, s * 27.0, 26.0), (3.0, s * 27.0, 26.0), 3.2, 0.8), IRON)
     return c.done()
-
-
-def hx_at(z):
-    return 16.5 + 0.07 * z
 
 
 def heart_vessel(p, swell=0.0):
@@ -541,7 +532,7 @@ ITEMS = [
     Part("stim", stim, (-12, -14, -1), (12, 14, 51), 0.5, 1700),
     Part("health_small", health_small, (-14, -23, -1), (27, 23, 34), 0.6, 1900),
     Part("health_medium", health_medium, (-16, -34, -1), (25, 34, 51), 0.65, 2600),
-    Part("health_large", health_large, (-22, -44, -1), (22, 44, 67), 0.75, 3400),
+    Part("health_large", health_large, (-30, -32, -1), (30, 32, 68), 0.75, 3600),
     Part("health_mega", health_mega, (-33, -33, -1), (27, 33, 94), 0.75, 3800),
     Part("armour_shard", armour_shard, (-12, -24, -1), (21, 24, 33), 0.55, 1400),
     Part("armour_light", armour_light, (-22, -50, -1), (24, 50, 78), 0.75, 2600),

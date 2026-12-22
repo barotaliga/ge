@@ -72,6 +72,7 @@ the file.
 
 ## Checks
 
-`vitals_test` holds the names, the sizes, the ground, the triangles and the pictures;
-`assets_check` that the model is what its builder makes. The labs that show them and the setting
-that chooses them are named in `docs/goals/M126d.md`.
+`tests/classic_own_items_test.cpp` holds the names, the sizes, the ground, the triangles and what
+glows; `assets_check` that the model is what its builder makes. `r_item_models vitals` draws them
+(`classic/own_items.hpp`, whose table says which file of which game each one stands in for); the
+labs that show them are named in `docs/goals/M126d.md`.

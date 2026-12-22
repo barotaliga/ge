@@ -1,9 +1,9 @@
 // Armour and health items of our own read from their built .glb (own_items.hpp).
-// voice: agent (a set's faults: whoever builds it reads them in the log and the tests; a player only
-// sees the game's own items drawn instead)
+// voice: agent (a set's faults: whoever builds it reads them in the log and the tests; a player
+// only sees the game's own items drawn instead)
 //
-// ge:summary A built set of armour and health items read, its glow marked, and the files it replaces
-// ge:keywords own-items item-models vitals make_own_items kOwnItemRows glow-picture health armour
+// ge:summary A built set of armour and health read, its glow marked, and the files it stands for
+// ge:keywords own-items item-models vitals make_own_items stand-in-table glow-picture health armour
 // ge:skill classic morph assets
 // ge:test tests/classic_own_items_test.cpp
 #include "shooters_edge/classic/own_items.hpp"
@@ -120,8 +120,9 @@ double texels_over(const mo::Model& m, int width, int height) {
   return area > 0 ? std::sqrt(texels / area) : 0;
 }
 
-// The colour with what the glow picture lights laid over it and marked as glowing (own_picture.hpp's
-// alpha), so the renderer shows it in the dark. No glow picture of the colour's size: all plain.
+// The colour with what the glow picture lights laid over it and marked as glowing
+// (own_picture.hpp's alpha), so the renderer shows it in the dark. No glow picture of the colour's
+// size: all plain.
 assets::Image with_glow(assets::Image colour, const assets::Image* glow) {
   constexpr int kLit = 60;  // of 255: fainter than this is the glass's edge, lit as the rest
   const size_t n = size_t(colour.width) * size_t(colour.height);

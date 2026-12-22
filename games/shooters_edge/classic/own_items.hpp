@@ -7,13 +7,14 @@
 //
 // - **One of ours for each of theirs** (`kOwnItemRows`): a file's name and its skin picks the item,
 //   so two pickups that lie side by side in one game never share a model.
-// - **Where it stands** (`OwnItemRow::at`): an item is made standing on its origin; a row says where
+// - **Where it stands** (`OwnItemRow::at`): an item is made standing on its origin; a row says
+// where
 //   that is from the origin the game places its own by: a corner of a box, the floor, or the middle
 //   of a thing that floats.
 // - **The picture**: one a group of items (the armour's, the health's), each with what glows marked
 //   from the file's glow picture (own_picture.hpp).
 //
-// ge:summary Built armour and health items of our own, by the game's file they are drawn in place of
+// ge:summary Built armour and health of our own, by the game's file they are drawn in place of
 // ge:keywords own-items item-models r_item_models vitals health armour shard stim mega pickup
 // ge:keywords own_item_rows own_items megahealth medkit stand-in
 // ge:skill classic morph assets

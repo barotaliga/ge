@@ -57,13 +57,13 @@ def coat(part, p, n, m, sharp, sky):
     scratch = scratches(p, mid, seed)
     dye = DYE.get(part.name, PLAIN)
 
-    def metal(on, base, bright, rusty, rough=0.46):
+    def metal(on, base, bright, rusty, rough=0.58):
         worn = np.clip(0.45 * (mid[on] - 0.40) + 0.14 * (fine[on] - 0.5) + 0.75 * ridge[on] + 0.45 * scratch[on], 0, 1)
         r = smooth(0.50, 0.72, big[on] * 0.55 + mid[on] * 0.45 + 0.20 * groove[on] - 0.18 * ridge[on] + rusty)
         r = r * (0.55 + 0.45 * grit[on])
         rgb = mix(mix(base, bright, worn), RUST * (0.55 + 0.6 * fine[on])[:, None], 0.85 * r)
         c.rgb[on] = mix(rgb, SOOT, 0.55 * groove[on])
-        c.rough[on] = np.clip(rough - 0.16 * worn + 0.10 * (mid[on] - 0.5) + 0.45 * r + 0.25 * groove[on], 0.16, 0.95)
+        c.rough[on] = np.clip(rough - 0.16 * worn + 0.10 * (mid[on] - 0.5) + 0.45 * r + 0.25 * groove[on], 0.32, 0.95)
         c.metal[on] = np.clip(1 - 0.85 * r - 0.35 * groove[on], 0, 1)
         c.high[on] = 0.030 * (fine[on] - 0.5) * (1 - ridge[on]) - 0.045 * scratch[on] + 0.055 * r * grit[on]
 
@@ -73,11 +73,11 @@ def coat(part, p, n, m, sharp, sky):
         if k == s.IRON:
             metal(on, DULL * 1.35, BARE * 1.35, 0.04)
         elif k == s.EDGE:
-            metal(on, DULL * 2.6, BARE * 1.75, -0.06, 0.38)
+            metal(on, DULL * 2.6, BARE * 1.75, -0.06, 0.50)
         elif k == s.GUNMETAL:
-            metal(on, tone((0.060, 0.062, 0.070)), BARE * 1.3, -0.10, 0.36)
+            metal(on, tone((0.060, 0.062, 0.070)), BARE * 1.3, -0.10, 0.50)
         elif k == s.BRASS:
-            metal(on, tone((0.300, 0.165, 0.045)), tone((0.720, 0.470, 0.170)), -0.30, 0.36)
+            metal(on, tone((0.300, 0.165, 0.045)), tone((0.720, 0.470, 0.170)), -0.30, 0.44)
             c.rgb[on] = mix(c.rgb[on], tone((0.050, 0.062, 0.036)), 0.55 * groove[on] + 0.22 * smooth(0.55, 0.75, big[on]))
         elif k == s.MAIL:
             # Rings, each row set over by half: a wire's round top and the dark between.
@@ -87,7 +87,7 @@ def coat(part, p, n, m, sharp, sky):
             row = np.where(limb, np.abs(q[:, 1]) * 1.05, q[:, 2]) / 1.45
             u = np.hypot((a + 0.5 * (np.floor(row) % 2)) % 1.0 - 0.5, (row % 1.0 - 0.5) * 0.92)
             wire = smooth(0.20, 0.04, np.abs(u - 0.36))
-            metal(on, DULL * 2.1, BARE * 1.5, 0.00, 0.40)
+            metal(on, DULL * 2.1, BARE * 1.5, 0.00, 0.54)
             c.rgb[on] = mix(SOOT * 0.8, c.rgb[on], wire)
             c.metal[on] *= wire
             c.rough[on] = np.maximum(c.rough[on], 0.85 * (1 - wire))
@@ -109,12 +109,6 @@ def coat(part, p, n, m, sharp, sky):
             c.rgb[on] = mix(rgb, SOOT * 2, 0.45 * groove[on])
             c.rough[on] = 0.95
             c.high[on] = 0.070 * weave
-        elif k == s.WOOD:
-            grain = noise(q * tone((1.0, 0.07, 1.0)), 0.65, seed + 51) * 0.6 + noise(q * tone((1.0, 0.09, 1.0)), 0.30, seed + 52) * 0.4
-            rgb = mix(tone((0.070, 0.034, 0.015)), tone((0.300, 0.160, 0.072)), smooth(0.2, 0.85, grain) * 0.85 + 0.25 * ridge[on])
-            c.rgb[on] = mix(rgb, SOOT, 0.45 * groove[on] + 0.30 * smooth(0.55, 0.75, big[on]))
-            c.rough[on] = 0.78 - 0.10 * ridge[on]
-            c.high[on] = 0.110 * (grain - 0.5) - 0.05 * scratch[on]
         elif k == s.DARK:
             c.rgb[on] = tone((0.010, 0.009, 0.008))
             c.rough[on] = 0.95

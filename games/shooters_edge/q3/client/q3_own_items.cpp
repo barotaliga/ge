@@ -3,7 +3,7 @@
 // ge:summary Our own items made one-surface Quake III things, their materials written and joined
 // ge:keywords q3 own-items q3_read_own_item material-text ember glow-stage diffuse-light vitals
 // ge:skill render shooter classic
-// ge:test tests/shooters_edge_own_items_test.cpp
+// ge:test tests/shooters_edge_q3_own_items_test.cpp
 #include "shooters_edge/q3/client/q3_own_items.hpp"
 
 #include <algorithm>

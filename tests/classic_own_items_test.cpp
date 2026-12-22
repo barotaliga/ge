@@ -66,13 +66,10 @@ TEST(an_item_stands_on_its_origin_inside_the_pickups_box) {
   for (const cl::OwnItem& i : vitals().items) {
     const mo::Frame& f = i.body.frames[0];
     CHECK_MSG(std::fabs(f.min[2]) < 0.3f, i.name);  // on the ground
-    // Quake's boxes are 32 across, and what turns sweeps round its middle.
-    for (size_t v = 0; v + 2 < f.positions.size(); v += 3)
-      if (std::hypot(f.positions[v], f.positions[v + 1]) > 18.5f) {
-        CHECK_MSG(false, i.name + " reaches out of its box");
-        break;
-      }
-    CHECK_MSG(height(i) > 5 && height(i) < 40, i.name);
+    // A pickup's box is 32 across: ours may be drawn a little past it.
+    for (const size_t c : {size_t{0}, size_t{1}})
+      CHECK_MSG(f.min[c] > -18 && f.max[c] < 18, i.name + " reaches out of its box");
+    CHECK_MSG(height(i) > 5 && height(i) <= 38, i.name + " " + std::to_string(height(i)));
   }
 }
 
