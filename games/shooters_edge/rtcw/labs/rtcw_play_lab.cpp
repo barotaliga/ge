@@ -168,7 +168,9 @@ class Saves {
     const sv::RtcwGameRules& r = *p.rules;
     const int32_t now = r.game.level_time;
     const int32_t health = r.game.clients[0].stats[gc::kRtcwStatHealth];
-    if (now - last_ < kSaveEveryMs || now - p.tester.quiet_since < kSaveQuietMs) return;
+    // The game saves by itself as a level begins.
+    const bool first = kept_.empty() && loads == 0;
+    if (!first && (now - last_ < kSaveEveryMs || now - p.tester.quiet_since < kSaveQuietMs)) return;
     if (health < kSaveHealth && now - last_ < kSaveHurtMs) return;
     Kept kept;
     std::string why;
@@ -180,7 +182,7 @@ class Saves {
 
   // The last save he can still go on from, in `p`; false when there is none, or `error`.
   bool load(const Level& level, Play& p, std::string& error) {
-    while (!kept_.empty() && kept_.back().tries == kTriesOfOne) kept_.pop_back();
+    while (kept_.size() > 1 && kept_.back().tries >= kTriesOfOne) kept_.pop_back();
     if (kept_.empty()) return false;
     Kept& kept = kept_.back();
     if (!start(level, p, error) || !sv::rtcw_load(*p.rules, kept.bytes, "the bot's save", error))
@@ -196,7 +198,7 @@ class Saves {
 
  private:
   static constexpr int32_t kSaveEveryMs = 10'000, kSaveQuietMs = 1500, kSaveHurtMs = 60'000;
-  static constexpr int32_t kSaveHealth = 50, kSecondThoughtMs = 350;
+  static constexpr int32_t kSaveHealth = 50, kSecondThoughtMs = 900;
   static constexpr int kTriesOfOne = 4;
   struct Kept {
     std::vector<uint8_t> bytes;
@@ -223,8 +225,6 @@ void say_place(const Play& p, size_t& step) {
       double(ps.origin[0]), double(ps.origin[1]), double(ps.origin[2]),
       ps.stats[gc::kRtcwStatHealth], ps.weapon, t.enemy, t.hunted, t.tries, t.wants, t.barred,
       t.way_at, t.way.size(), double(to.x), double(to.y), double(to.z));
-  for (const auto& c : r.campaign.casts) if (getenv("WHO") && c.name == getenv("WHO")) { const int k=c.slot; if(k<0) std::printf("   %s no slot\n", c.name.c_str()); else { auto& e=r.game.ents[size_t(k)]; std::printf("   %s slot %d linked %d at %.0f %.0f %.0f health %d inactive %d solid %x\n", c.name.c_str(),k,int(e.r.linked),double(e.r.origin.x),double(e.r.origin.y),double(e.r.origin.z),r.game.clients[size_t(k)].stats[gc::kRtcwStatHealth],0,unsigned(e.r.contents)); } }
-  if (getenv("LOST") && t.step == size_t(atoi(getenv("LOST")))) { static int n=0; if (n++ < 4) { sv::RtcwWays w; const float xs[][3]={{1224,2150,24},{1476,1932,24},{1464,1944,24},{1404,2136,28},{1300,2150,24},{1240,2150,24}}; for (auto& x : xs) for (float wide : {8.f,24.f}) { sv::sh::Vec3f z{x[0],x[1],x[2]}, b{wide,wide,wide}; auto way=sv::rtcw_way_find(r,w,0,z-b,z+b); std::printf("  LOST %.0f %.0f wide %.0f: %zu\n",double(x[0]),double(x[1]),double(wide),way.size()); } } }
   if (t.hunted < 0) return;
   const sv::sh::Vec3f prey = r.game.ents[size_t(t.hunted)].r.origin;
   std::printf("%6d hunts %d at %.0f %.0f %.0f\n", now, t.hunted, double(prey.x), double(prey.y),

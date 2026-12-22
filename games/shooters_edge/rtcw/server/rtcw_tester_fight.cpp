@@ -6,6 +6,7 @@
 // ge:test tests/rtcw_tester_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_tester_fight.hpp"
 
+#include <algorithm>
 #include <array>
 #include <span>
 
@@ -15,6 +16,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester.hpp"
 
@@ -34,6 +36,11 @@ constexpr float kDodgeWithin = 1.2f, kDodgeClear = 100;  // seconds, and units p
 constexpr float kThere = 20;
 constexpr int32_t kHurt = 35, kHideMs = 2500, kHideReloadMs = 5000, kHideAgainMs = 6000;
 constexpr float kStrayAt = 8192;  // the range a gun's stray is given at
+constexpr int32_t kStout = 200;
+constexpr float kArms = 180,
+                kStepsOff = 24;           // how near hands are a danger, and a step worth taking
+constexpr float kRunOut = 72, kLow = 72;  // how far a step carries him, and a drop he takes
+constexpr int kWaysOff = 16;
 
 constexpr std::array<int32_t, 9> kNearGuns = {
     gc::kRtcwWeaponThompson, gc::kRtcwWeaponMp40,   gc::kRtcwWeaponSten,
@@ -92,6 +99,11 @@ bool enemy(const RtcwGameRules& r, int32_t who) {
          r.game.clients[size_t(who)].stats[gc::kRtcwStatHealth] > 0;
 }
 
+// Whether it fights with its own hands.
+bool brawls(const RtcwGameRules& r, int32_t who) {
+  return rtcw_cast_holds(r.game.clients[size_t(who)], gc::kRtcwWeaponMonsterAttack1);
+}
+
 }  // namespace
 
 sh::Vec3f rtcw_tester_eye(const gc::RtcwPlayerState& ps) {
@@ -121,7 +133,51 @@ RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t befo
     least = counts;
     best = {.slot = i, .head = head_shows, .aim = head_shows ? up : mid, .away = away};
   }
+  if (best.slot >= 0) {
+    best.stout = r.game.clients[size_t(best.slot)].stats[gc::kRtcwStatMaxHealth] >= kStout;
+    best.brawls = brawls(r, best.slot);
+  }
   return best;
+}
+
+sh::Vec3f rtcw_tester_backs(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe) {
+  std::vector<sh::Vec3f> near;
+  const sh::Vec3f here = place(r, slot);
+  for (int32_t i = 0; i < kRtcwGameClients; ++i)
+    if (i != slot && enemy(r, i) && brawls(r, i) && sh::length(place(r, i) - here) < kArms)
+      near.push_back(place(r, i));
+  sh::Vec3f best;
+  if (near.empty()) return best;
+  const sh::Vec3f eye = rtcw_tester_eye(r.game.clients[size_t(slot)]);
+  const auto nearest = [&](sh::Vec3f at) {
+    float least = kArms * 2;
+    for (const sh::Vec3f& n : near) least = std::min(least, sh::length(n - at));
+    return least;
+  };
+  float most = nearest(here);
+  for (int turn = 0; turn < kWaysOff; ++turn) {
+    const sh::Vec3f way = sh::angle_vectors({0, float(turn) * (360.0f / kWaysOff), 0}).forward;
+    const float room = rtcw_tester_room(r, slot, way);
+    if (room < kStepsOff) continue;
+    const float clear_of = nearest(here + way * room);
+    if (clear_of <= most || !clear(r, slot, eye + way * kStepsOff, foe.aim, foe.slot)) continue;
+    most = clear_of;
+    best = way;
+  }
+  return best;
+}
+
+float rtcw_tester_room(const RtcwGameRules& r, int32_t slot, sh::Vec3f way) {
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const sh::Vec3f lo{ps.mins[0], ps.mins[1], ps.mins[2] + 18},
+      hi{ps.maxs[0], ps.maxs[1], ps.maxs[2]};
+  const sh::Vec3f here = place(r, slot);
+  const RtcwTrace out = ge::gen3::space_trace(r.space, r.game.ents.data(), here, lo, hi,
+                                              here + way * kRunOut, slot, gc::kRtcwMaskPlayerSolid);
+  const RtcwTrace down =
+      ge::gen3::space_trace(r.space, r.game.ents.data(), out.end, lo, hi,
+                            out.end - sh::Vec3f{0, 0, kLow}, slot, gc::kRtcwMaskPlayerSolid);
+  return down.fraction < 1 ? out.fraction * kRunOut : 0;
 }
 
 std::vector<sh::Vec3f> rtcw_tester_watchers(const RtcwGameRules& r, int32_t slot) {
@@ -139,7 +195,9 @@ bool rtcw_tester_scoped(int32_t weapon) {
   return gun != nullptr && gun->scoped;
 }
 
-int32_t rtcw_tester_gun(const gc::RtcwPlayerState& ps, float away, RtcwTesterManner manner) {
+int32_t rtcw_tester_gun(const gc::RtcwPlayerState& ps, float away, RtcwTesterManner manner,
+                        bool stout) {
+  if (stout && away < kFar && loaded(ps, gc::kRtcwWeaponVenom)) return gc::kRtcwWeaponVenom;
   const bool far_out = rtcw_tester_scoped(ps.weapon) || ps.weapon == gc::kRtcwWeaponMauser;
   const std::span<const int32_t> guns =
       away > (far_out ? kFarStill : kFar) ? std::span<const int32_t>(kFarGuns) : kNearGuns;

@@ -31,10 +31,12 @@ namespace shooters_edge::server {
 struct RtcwTester;
 
 struct RtcwTesterFoe {
-  int32_t slot = -1;  // the client slot; -1 none
-  bool head = false;  // he aims at the head
-  sh::Vec3f aim;      // where to shoot him
-  float away = 0;     // from the eye
+  int32_t slot = -1;    // the client slot; -1 none
+  bool head = false;    // he aims at the head
+  bool stout = false;   // it takes many rounds to bring down
+  bool brawls = false;  // it strikes with its own hands
+  sh::Vec3f aim;        // where to shoot him
+  float away = 0;       // from the eye
 };
 
 // How he goes about it: `kQuiet`, he picks no fight with those far off or who do not know of him,
@@ -51,9 +53,15 @@ RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t befo
                               int32_t heeds = -1);
 // The eyes of every enemy with a clear line to the player in `slot`.
 std::vector<sh::Vec3f> rtcw_tester_watchers(const RtcwGameRules& r, int32_t slot);
-// The weapon to fight with at `away` units; the knife when no gun has rounds.
+// The weapon to fight with at `away` units, `stout` what takes many rounds; the knife when no gun
+// has any.
 int32_t rtcw_tester_gun(const ge::classic::RtcwPlayerState& ps, float away,
-                        RtcwTesterManner manner = RtcwTesterManner::kLoud);
+                        RtcwTesterManner manner = RtcwTesterManner::kLoud, bool stout = false);
+// How far he can step `way`, his feet on a floor where he comes to rest; 0 where there is none.
+float rtcw_tester_room(const RtcwGameRules& r, int32_t slot, sh::Vec3f way);
+// Which way he backs off from `foe` when one that strikes with its hands is near: out of all their
+// reach, over floor, `foe` still in his sight. Zero when none is near or he is cornered.
+sh::Vec3f rtcw_tester_backs(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe);
 // Whether he has `weapon` and hardly any rounds for it.
 bool rtcw_tester_short_of(const ge::classic::RtcwPlayerState& ps, int32_t weapon);
 // Whether no gun he has is good for a fight any more.
