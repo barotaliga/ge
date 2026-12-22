@@ -82,7 +82,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
     if (const std::string said = q3_unbound_line(key); !said.empty()) c.print(said);
   });
   // The window's size by the game's own mode numbers (r_mode, r_customwidth, modelist).
-  ge::classic::add_classic_mode_settings(c, {.table = ge::classic::kQ3VideoModes});
+  ge::classic::add_classic_mode_settings(c, {.table = ge::classic::kGen3VideoModes});
   // The textures' brightness.
   if (b.light_intensity != nullptr)
     ge::classic::bind_gen3_texture_light(c.cvars(), *b.light_intensity);
