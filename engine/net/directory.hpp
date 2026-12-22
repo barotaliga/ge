@@ -41,8 +41,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "core/prng.hpp"
 #include "net/address.hpp"
+#include "net/crypto.hpp"
 #include "net/discovery.hpp"
 #include "net/transport.hpp"
 
@@ -93,8 +93,8 @@ struct DirectoryStats {
 struct Directory {
   DirectoryConfig config;
   Transport* transport = nullptr;
-  core::Rng rng{0};
-  uint64_t nonce = 0;  // this refresh's LAN probe's
+  SecretStream secrets;  // the nonces
+  uint64_t nonce = 0;    // this refresh's LAN probe's
   int64_t refreshed_us = -1;
   int lan_sent = 0;                // LAN probes sent this refresh
   int pages = 0;                   // the list's pages, once page 0 has said (0: not yet)

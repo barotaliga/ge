@@ -7,10 +7,12 @@
 // ge:skill net testing
 #include "net/master.hpp"
 
+#include <cstring>
 #include <memory>
 #include <vector>
 
 #include "check.hpp"
+#include "net/wire.hpp"
 
 using namespace ge::net;
 
@@ -145,6 +147,26 @@ TEST(master_holds_one_host_to_its_share) {
   for (int i = 0; i < 4; i++) w.tick();
   CHECK(master_count(w.master, kGame, kAllKinds) == 4);
   CHECK(w.master.stats.full > 0);
+}
+
+// An answer that claims four billion entries: the asker keeps to its own bound.
+TEST(master_query_bounds_a_damaged_total) {
+  World w;
+  Transport reader;
+  open_sim_transport(reader, w.net, sim_address(2, 9000));
+  MasterQuery q;
+  MasterQueryConfig c;
+  c.masters = {kMasterAt};
+  c.protocol = kGame;
+  master_query_start(q, c, w.now);
+  uint8_t page[kMasterPageHead] = {'g', 'e', 'M', 'S', 5};
+  Writer nonce = make_writer(page + 5, 8);
+  write_u64(nonce, q.masters[0].nonce);
+  std::memset(page + 13, 0xff, 4);  // the total
+  CHECK(master_query_read(q, page, sizeof page, kMasterAt, w.now));
+  CHECK(q.masters[0].total == kMasterQueryMost);
+  CHECK(q.masters[0].asked_us.size() <= static_cast<size_t>(kMasterQueryMost / kMasterPage + 1));
+  close_transport(reader);
 }
 
 TEST(master_never_outweighs_an_ask) {
