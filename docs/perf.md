@@ -556,6 +556,31 @@ build, ms a 1/60 s step with 8 workers asked (the one-thread time beside it):
 At the smallest grids the pool doubled the step; at 32² it was a wash within the container's
 noise (±5%, and wider at these sizes). Where: `engine/water/flow.cpp`.
 
+## Limp bodies' step
+
+A dead biped of 15 bones falling and settling (24 deaths of 240 steps, the container's release
+build, `ragdoll/body.cpp`): 62 → 39 µs a step. Three quarters of it was putting each bone back in
+its shape, three small turns a bone a pass:
+
+| Change | Why it holds |
+| --- | --- |
+| Each small turn a quaternion by its half tangent, not by a sine and a cosine, its length by one square root | Within the angle cubed over 12 of the same turn; the goldens moved in their last digits, every test of how a body falls passes as it was |
+| The columns of a turn without the products by 0 and 1; each point's mass worked out once a step | The same bits |
+| A twist's arctangent only near its bound (an arctangent is never more than its tangent) | The same bits |
+
+Not taken: a turn found exactly in one step (33 µs). The slow approach about a long bone's own line
+is what stops a landed body ringing, and its skin stretched further.
+
+## A picture read
+
+`lab::read_png`, the reader of a folder of enhanced textures, was a quarter of Quake II's map load
+on the M3 Max. Container, release, the same pixels compared over eight pictures:
+
+| Change | Before | After | Where |
+| --- | --- | --- | --- |
+| A file of 4 MB read in one call, not a byte at a time | 5.3 ms | 0.7 ms | `core/read_file.hpp` |
+| A 1024x512 picture unpacked: each row filter its own loop, the checksum's remainder every 5552 bytes and not every byte | 9.3 to 10.4 ms | 4.9 to 5.6 ms | `assets/image.cpp`, `core/inflate.cpp` |
+
 ## The sanitizer build
 
 The debug preset (ASan + UBSan) compiled at `-O0 -g`; it compiles this tree at `-O1 -g1` now, and on

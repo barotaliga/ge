@@ -22,10 +22,50 @@ uint32_t get32(const uint8_t* p) {
 }
 
 int paeth(int a, int b, int c) {
-  const int p = a + b - c;
-  const int pa = std::abs(p - a), pb = std::abs(p - b), pc = std::abs(p - c);
-  if (pa <= pb && pa <= pc) return a;
-  return pb <= pc ? b : c;
+  // Which of the three lies nearest a + b - c, the earlier on a tie; as picks, not branches: a
+  // picture's grain makes the answer a coin toss.
+  const int pa = std::abs(b - c), pb = std::abs(a - c), pc = std::abs(a + b - 2 * c);
+  const int ab = pb < pa ? b : a, near_ab = pb < pa ? pb : pa;
+  return pc < near_ab ? c : ab;
+}
+
+// A row of `n` bytes under `filter` put back in `out`, a pixel `Bpp` bytes, `up` the row above.
+// Each filter its own loop with the pixel's size known, so the compiler keeps the left pixel in
+// registers and copies the plain and the up rows many bytes at once.
+template <size_t Bpp>
+bool unfilter_row(uint8_t filter, const uint8_t* in, const uint8_t* up, size_t n, uint8_t* out) {
+  // The left and the up-left pixel, zero before the row's first.
+  int left[Bpp] = {}, corner[Bpp] = {};
+  switch (filter) {
+    case 0:
+      std::copy(in, in + n, out);
+      return true;
+    case 1:
+      for (size_t i = 0; i < n; i += Bpp)
+        for (size_t c = 0; c < Bpp; ++c)
+          out[i + c] = static_cast<uint8_t>(left[c] = (in[i + c] + left[c]) & 0xff);
+      return true;
+    case 2:
+      for (size_t i = 0; i < n; ++i) out[i] = static_cast<uint8_t>(in[i] + up[i]);
+      return true;
+    case 3:
+      for (size_t i = 0; i < n; i += Bpp)
+        for (size_t c = 0; c < Bpp; ++c)
+          out[i + c] =
+              static_cast<uint8_t>(left[c] = (in[i + c] + (left[c] + up[i + c]) / 2) & 0xff);
+      return true;
+    case 4:
+      for (size_t i = 0; i < n; i += Bpp)
+        for (size_t c = 0; c < Bpp; ++c) {
+          const int above = up[i + c];
+          left[c] = (in[i + c] + paeth(left[c], above, corner[c])) & 0xff;
+          corner[c] = above;
+          out[i + c] = static_cast<uint8_t>(left[c]);
+        }
+      return true;
+    default:
+      return false;
+  }
 }
 
 }  // namespace
@@ -90,37 +130,18 @@ std::optional<Image> decode_png(std::span<const uint8_t> bytes) {
   // Undo each row's filter in place, against the row above (zeros above the first). The filter's
   // byte step is a pixel's bytes, at least one.
   std::vector<uint8_t> rows(stride * height);
+  const std::vector<uint8_t> above_first(stride);
   const size_t bpp = std::max<size_t>(1, static_cast<size_t>(channels) * depth / 8);
   for (size_t y = 0; y < height; y++) {
     const uint8_t filter = inflated[y * (stride + 1)];
     const uint8_t* in = &inflated[y * (stride + 1) + 1];
     uint8_t* out = &rows[y * stride];
-    const uint8_t* up = y > 0 ? out - stride : nullptr;
-    for (size_t i = 0; i < stride; i++) {
-      const int a = i >= bpp ? out[i - bpp] : 0;
-      const int b = up ? up[i] : 0;
-      const int c = up && i >= bpp ? up[i - bpp] : 0;
-      int v = in[i];
-      switch (filter) {
-        case 0:
-          break;
-        case 1:
-          v += a;
-          break;
-        case 2:
-          v += b;
-          break;
-        case 3:
-          v += (a + b) / 2;
-          break;
-        case 4:
-          v += paeth(a, b, c);
-          break;
-        default:
-          return {};
-      }
-      out[i] = static_cast<uint8_t>(v);
-    }
+    const uint8_t* up = y > 0 ? out - stride : above_first.data();
+    const bool ok = bpp == 4   ? unfilter_row<4>(filter, in, up, stride, out)
+                    : bpp == 3 ? unfilter_row<3>(filter, in, up, stride, out)
+                    : bpp == 2 ? unfilter_row<2>(filter, in, up, stride, out)
+                               : unfilter_row<1>(filter, in, up, stride, out);
+    if (!ok) return {};
   }
   Image p{static_cast<int>(width), static_cast<int>(height), {}};
   p.rgba.resize(size_t{width} * height * 4);

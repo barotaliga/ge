@@ -10,10 +10,9 @@
 #include <bit>
 #include <cmath>
 #include <cstring>
-#include <fstream>
-#include <iterator>
 
 #include "core/libm/libm.hpp"
+#include "core/read_file.hpp"
 
 namespace ge::assets {
 namespace {
@@ -548,13 +547,12 @@ LoadResult load_iqm(std::span<const uint8_t> bytes, std::string_view where_in,
 }
 
 LoadResult load_iqm_file(const std::string& path, const IqmOptions& options) {
-  std::ifstream in(path, std::ios::binary);
-  if (!in) {
+  std::vector<uint8_t> bytes;
+  if (!core::read_file(path, bytes)) {
     LoadResult out;
     out.error = path + ": cannot open it; next: check the path";
     return out;
   }
-  const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
   return load_iqm(bytes, path, options);
 }
 

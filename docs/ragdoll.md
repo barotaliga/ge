@@ -39,8 +39,8 @@ passes over the rules, which holds stiff rules far better than 16 passes over on
 work (the world is still swept once a step and its planes held through the small ones). Shape
 matching: every pass puts each bone's four points at the rigid placement of its shape at death that
 is nearest where they are (the centre by mass; the turn by rotating last pass's turn until its axes
-line up with the points' spread, a few small rotations, so it costs a handful of multiplies and one
-sine and cosine from the engine's own libm). A bone is then exact after every pass, whatever the
+line up with the points' spread, a few small rotations, each a quaternion by its half tangent,
+so it costs a handful of multiplies, two divisions and a square root). A bone is then exact after every pass, whatever the
 passes.
 
 **Why the mass sits where it does (real inertia).** A quarter of a bone's mass on each of its four
