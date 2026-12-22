@@ -137,12 +137,13 @@ bool read_v46(std::span<const uint8_t> file, int32_t version, Map* out, std::str
       c.skip(68);
       x = c.i32();
     }
-    // The marks: the sky by its flag, a liquid's kind by its contents (else by its name), a face
-    // that lets light through by its contents, a teleporter's field by its name (when asked).
+    // The marks: the sky by its flag or its material, a liquid's kind by its contents (else by its
+    // name), a face that lets light through by its contents, a teleporter's field by its name (when
+    // asked).
     for (size_t i = 0; i < m.textures.size(); ++i) {
       Texture& t = m.textures[i];
       const int32_t k = shader_contents[i];
-      t.sky = (t.flags & kSkyFlag) != 0;
+      t.sky = (t.flags & kSkyFlag) != 0 || (o.sky_of && o.sky_of(t.name));
       t.contents = k;
       t.clear = (k & kTranslucentContents) != 0;
       t.liquid = (k & kLavaContents)    ? Liquid::lava
@@ -264,7 +265,7 @@ bool read_v46(std::span<const uint8_t> file, int32_t version, Map* out, std::str
       bool wound = false;  // its triangles already face the way its vertices' normals do
       s.first = uint32_t(m.indices.size());
       const Texture& tex = m.textures[size_t(shader)];
-      s.kind = (tex.flags & kSkyFlag)                        ? SurfaceKind::sky
+      s.kind = tex.sky                                       ? SurfaceKind::sky
                : (shader_contents[size_t(shader)] & kLiquid) ? SurfaceKind::liquid
                                                              : SurfaceKind::planar;
       if (type == kPolygon || type == kMesh) {

@@ -921,6 +921,37 @@ its shape, three small turns a bone a pass:
 Not taken: a turn found exactly in one step (33 µs). The slow approach about a long bone's own line
 is what stops a landed body ringing, and its skin stretched further.
 
+## The upscalers from half size
+
+Shooter's Edge draws at `r_scale 0.5` and enlarges the picture by `r_scale_smooth`. Quake's demo1,
+`se-timedemo --stride=1 --clock=demo` at 2560x1440 with the modern look, M3 Max, frames a second
+(medians of three runs unless said):
+
+| | `r_quality` as the look sets it | its slowest 1% | `r_quality 5` |
+| --- | --- | --- | --- |
+| Full size (`r_scale 1`) | 209.1 | 111 | 304.9 |
+| Half, smoothed over time (1) | 290.1 | 163 | 449.6 |
+| Half, rebuilt over time, FSR 2 (3) | 284.2 | 162 | 339.8 (one run) |
+| Half, MetalFX (4) | 179.6 | 111 | 204.1 |
+
+**MetalFX is a choice of look here, not a speed-up.** At `r_quality 5` its own time
+(`gpu.upscaler`) is 1.3 ms a frame, against 0.17 ms for 1's resolve and 0.77 for 3's, and the GPU
+stands idle round it. A Metal System Trace of the same demo (medians over 722 frames; the trace
+slows a frame a little):
+
+| Where | ms |
+| --- | --- |
+| MetalFX's three steps | 0.40 + 0.51 + 0.51 |
+| Idle, the scene's last pass to the side device's first | 0.38 |
+| Idle, the depth unpacked to MetalFX's first step | 0.22 |
+| Idle between MetalFX's steps | 0.05 + 0.28 (1.2 and more in a tenth of the frames, cause unknown) |
+| Idle, MetalFX's last step to the bloom | 0.24 |
+
+With both hand-overs free (0.6 ms) MetalFX would still take about 2 ms, and half size with 1
+saves 1.0 to 1.3 ms of the GPU's span at 1440p, so they are left as they are. It also adds about 114 ms to the load that first makes
+it. No stop of the quality ladder picks it. Not measured: larger windows, `r_raytrace`, other Apple
+GPUs, Quake II and III, and how the upscalers' pictures compare.
+
 ## A picture read
 
 `lab::read_png`, the reader of a folder of enhanced textures, was a quarter of Quake II's map load

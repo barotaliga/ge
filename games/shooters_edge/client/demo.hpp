@@ -92,8 +92,14 @@ namespace sh = ge::shooter;
 
 // `q3` is Quake III Arena's client recording (`.dm_68`): blocks of a sequence, a length and one
 // server message, ended by -1; a frame is a snapshot the reader could use
-// (q3/client/q3_demo_play.cpp, which keeps its stream in `Demo::module_state`).
-enum class DemoFormat : uint8_t { single, client, multiview, q2, q2_multiview, q3 };
+// (q3/client/q3_demo_play.cpp, which keeps its stream in `Demo::module_state`). `gen3` is the
+// client recording of another game of that generation, in blocks of the same shape: whose it is and
+// how a frame reads is its module's to say (`DemoState::module`).
+enum class DemoFormat : uint8_t { single, client, multiview, q2, q2_multiview, q3, gen3 };
+// Whether `f` is a recording of the third engine generation: Quake III Arena's or another's.
+constexpr bool third_generation(DemoFormat f) {
+  return f == DemoFormat::q3 || f == DemoFormat::gen3;
+}
 
 // Whether a client recording's packet record of `len` bytes, its body starting at `body` in `b`,
 // is a packet: a sequenced one's 8 bytes of sequences and its messages, up to `most`, or an
@@ -781,7 +787,10 @@ struct Demo {
 // (demo_pack.hpp: `layers`, `inner_name` and `truncated` say what was peeled), positioned at its
 // first frame. False with the reason and the next step when it is none.
 // A demo series (`.geds`) opens as its first recording, the rest kept in `Demo::series`.
-bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error);
+// `loaded`: the module of the game that is loaded, asked before the others whether the recording is
+// its own (two games of one generation record in the same shape); null: every module in turn.
+bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error,
+               const ClientModule* loaded = nullptr);
 // A series' next recording opened in place of the one that ended, the player tracked kept: 1 when
 // one opened, 0 when there is none (a lone recording or the series' last), -1 with `error` when it
 // does not open or is another game's.

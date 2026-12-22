@@ -144,10 +144,10 @@ ge::render::FrameView demo_eyes_view(const DemoState& drawn, const DemoState& re
 
   ge::camera::FirstPersonRow row = row_in;
   // Quake II's server sends its own bob, tilts and kicks (its kick angles, laid on below) and its
-  // own eye height, and Quake III Arena's module works out its own the same way from the player's
-  // state: the rig adds what a map of it played here adds (the idle sway, the landing dip,
+  // own eye height, and a third-generation game's module works out its own the same way from the
+  // player's state: the rig adds what a map of it played here adds (the idle sway, the landing dip,
   // v_viewheight's lift), as present.cpp does for its rules' view.
-  const bool own_motion = drawn.format == DemoFormat::q2 || drawn.format == DemoFormat::q3;
+  const bool own_motion = drawn.format == DemoFormat::q2 || third_generation(drawn.format);
   if (own_motion) row.bob = row.roll_angle = row.kick_pitch = row.kick_roll = 0;
   // The stride view (v_stride) walks the eye in place of the rig's bob and strafe roll.
   const bool striding = e.view != nullptr && e.view->stride.view && !own_motion;

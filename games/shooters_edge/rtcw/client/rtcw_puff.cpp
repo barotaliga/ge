@@ -23,6 +23,7 @@ struct Run {
   bool dims = false;     // its colour goes with it, faster than its strength
   bool rises = false;    // it comes up to its strength in that time instead
   int32_t holds_ms = 0;  // the same as a time
+  bool chosen = false;   // a puff keeps to one of its pictures
 };
 // By kind.
 constexpr std::array<Run, kRtcwPuffKinds> kRuns = {{{"explode1", 23},
@@ -37,7 +38,11 @@ constexpr std::array<Run, kRtcwPuffKinds> kRuns = {{{"explode1", 23},
                                                     {"water_splash", 0, 0.5f, true},
                                                     {"smokePuff", 0},
                                                     {"bloodCloud", 0},
-                                                    {"shotgunSmokePuff", 0, 0.2f, false, true}}};
+                                                    {"shotgunSmokePuff", 0, 0.2f, false, true},
+                                                    {"smokePuff", 0},
+                                                    {"smokePuffblack", 5, 0, false, false, 0, true},
+                                                    {"smokePuffdirty", 0},
+                                                    {"oilParticle", 0}}};
 constexpr float kSeen = 1024;  // what a round throws up is shown this near
 
 constexpr float kDyePast = 8;        // a dye puff's size starts at this and ends this much over
@@ -62,7 +67,7 @@ bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms
   if (age < 0 || age > puff.for_ms || puff.for_ms <= 0) return false;
   const float part = std::min(0.9999f, static_cast<float>(age) / static_cast<float>(puff.for_ms));
   const Run& run = kRuns[static_cast<size_t>(puff.kind)];
-  const bool dye = puff.kind == RtcwPuffKind::kDye, played = run.pictures > 0;
+  const bool dye = puff.kind == RtcwPuffKind::kDye, played = run.pictures > 0 && !run.chosen;
   const auto grown = [part](float from, float to) { return from + (to - from) * part; };
   const float high = dye ? puff.size * part + kDyePast : grown(puff.size, puff.grown);
   const float wide = puff.across > 0 ? grown(puff.across, puff.spread) : high;
@@ -70,7 +75,8 @@ bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms
   const float seconds = static_cast<float>(age) * 0.001f;
   float at[3], off = 0, ahead = 0;
   for (size_t i = 0; i < 3; ++i) {
-    at[i] = puff.at[i] + puff.drift[i] * seconds - (i == 2 ? puff.pull * seconds * seconds : 0);
+    at[i] = puff.at[i] + puff.drift[i] * seconds +
+            (puff.gains[i] - (i == 2 ? puff.pull : 0)) * seconds * seconds;
     const float way = at[i] - eye.at[i];
     off += way * way;
     ahead += way * eye.axes[0][i];
@@ -82,13 +88,17 @@ bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms
   size_t row = 0;
   for (size_t k = 0; k < static_cast<size_t>(puff.kind); ++k)
     row += static_cast<size_t>(std::max(1, kRuns[k].pictures));
-  out->picture = row + static_cast<size_t>(part * static_cast<float>(run.pictures));
+  if (run.chosen) row += static_cast<size_t>(puff.choice);
+  if (played) row += static_cast<size_t>(part * static_cast<float>(run.pictures));
+  out->picture = row;
 
   std::copy_n(puff.colour, 4, out->colour);
   if (!played) {
+    const int32_t holds_ms = puff.holds_ms >= 0 ? puff.holds_ms : run.holds_ms;
+    const float most = puff.holds_ms >= 0 ? 0.9999f : 0.9f;
     const float holds =
-        run.holds_ms > 0
-            ? std::min(0.9f, static_cast<float>(run.holds_ms) / static_cast<float>(puff.for_ms))
+        holds_ms > 0
+            ? std::min(most, static_cast<float>(holds_ms) / static_cast<float>(puff.for_ms))
             : run.holds;
     const float left =
         run.rises && part < holds ? part / holds : std::min(1.0f, (1 - part) / (1 - holds));

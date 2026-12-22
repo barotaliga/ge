@@ -30,8 +30,6 @@ namespace gc = ge::classic;
 namespace g3 = ge::gen3;
 using Piece = RtcwHits::Piece;
 
-constexpr size_t kMostPieces = 128;
-
 // Which joints were joined: the first of each pair bleeds towards the second.
 constexpr std::array<std::array<uint8_t, 2>, 8> kJoined = {
     {{0, 2}, {1, 3}, {2, 4}, {3, 4}, {6, 5}, {7, 5}, {4, 5}, {5, 4}}};
@@ -123,7 +121,7 @@ void turn_of(const g3::FigureAxes& axes, float (&out)[3]) {
 }
 
 Piece& launch(Scene& s, const RtcwHitBody& body, Make make, const V3& at, const V3& rate) {
-  if (s.hits.pieces.size() >= kMostPieces) s.hits.pieces.erase(s.hits.pieces.begin());
+  if (s.hits.pieces.size() >= RtcwHits::kMostPieces) s.hits.pieces.erase(s.hits.pieces.begin());
   Piece& p = s.hits.pieces.emplace_back();
   p.look = body.look;
   put(at, p.at);
@@ -363,8 +361,8 @@ void step_pieces(Scene& s) {
     shatter(s, broken);
   }
   std::erase_if(all, [&s](const Piece& p) { return s.now > p.until_ms; });
-  if (all.size() > kMostPieces)
-    all.erase(all.begin(), all.end() - static_cast<std::ptrdiff_t>(kMostPieces));
+  if (all.size() > RtcwHits::kMostPieces)
+    all.erase(all.begin(), all.end() - static_cast<std::ptrdiff_t>(RtcwHits::kMostPieces));
 }
 
 }  // namespace shooters_edge::client::hit_scene

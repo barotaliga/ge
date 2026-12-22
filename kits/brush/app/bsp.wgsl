@@ -133,7 +133,7 @@ struct Bsp {
   // drawn in the see-through pass (`fs_over_*`), a warped face not named for one as water
   liquid_alpha: vec4f,
   // the flat colours (Options::flat_walls and kin): rgb linear, w 1 on; the walls', the floors'
-  // and the sky's
+  // and the sky's (w -1: in a coarse view alone, `flat_sky`)
   flat_wall: vec4f,
   flat_floor: vec4f,
   fast_sky: vec4f,
@@ -391,9 +391,12 @@ struct Frag {
   // its kind's marks above the kind (draw_data.hpp's kKindFinish, shifted down 8): 1 the texel's
   // alpha is the finish's brightness, not a glow; 2 the face shines; 4 its reflection is lit by
   // the map's light; 8 the face is hard (stone, metal), so traced reflections polish its floor
-  // (`room_in_face`); 16 that picture runs along the face; from bit 5 up, its reflection's picture's place in `frames` plus 1
+  // (`room_in_face`); 16 that picture runs along the face; 32 it is mixed over the face's own by
+  // the corners' alpha (`blended`); from bit 6 up, its place in `frames` plus 1 (ten bits of it
+  // under 32, that alpha above)
   marks: u32,
-  // the material's highlight where its face shines (`highlight`), from its corners
+  // the material's highlight where its face shines (`highlight`), from its corners; where a second
+  // picture is mixed over it, the corners' alpha
   highlight: f32,
 };
 
@@ -567,6 +570,8 @@ fn vs_modern_of(v: VsIn, vi: u32) -> ModernIo {
   var lit = 0.0;
   if (((v.kind >> 8u) & 2u) != 0u) {
     lit = highlight(o.world, o.nrm);
+  } else if (((v.kind >> 8u) & 32u) != 0u) {
+    lit = f32(v.kind >> 24u) / 255.0;
   }
   return ModernIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles, lit);
 }
@@ -2621,7 +2626,13 @@ fn tapped(in: Frag, st: vec2f) -> Tap {
   return k;
 }
 
-// r_fastsky: one colour, nothing behind it.
+// Whether a sky face is drawn in the sky's one colour: r_fastsky, or a map that plays its own sky
+// over the finished frame, in the water's mirror and the room probe, which never see that sky.
+fn flat_sky() -> bool {
+  return bsp.fast_sky.w > 0.5 || (bsp.fast_sky.w < -0.5 && coarse_view());
+}
+
+// The sky's one colour, nothing behind it.
 fn fast_sky(white: f32) -> vec4f {
   return vec4f(bsp.fast_sky.rgb * white, 1);
 }
@@ -2697,6 +2708,21 @@ fn modern_texel(in: Frag, st: vec2f, k: Tap) -> vec4f {
   return texel(st, in.rect, max(k.lod, bsp.detail.x));
 }
 
+// A terrain's second picture (draw_data.hpp's kKindBlends) mixed over the face's texel `first` by
+// its alpha times the corners', in the display's values, as its material blends it.
+fn blended(in: Frag, first: vec4f, st: vec2f, k: Tap) -> vec4f {
+  let frame = (in.marks >> 6u) & 1023u;
+  if (frame == 0u || frame >= arrayLength(&frames)) {
+    return first;
+  }
+  let rect = frames[frame - 1u];
+  let across = frames[frame].xy * rect.zw / in.rect.zw;  // its texels a texel of the face's
+  let over = filtered_fast(st * across, rect, k.dx * across, k.dy * across, kCoarseTaps);
+  let share = clamp(over.a * in.highlight, 0.0, 1.0);
+  let mixed = mix(linear_to_srgb(first.rgb), linear_to_srgb(over.rgb), share);
+  return vec4f(srgb_to_linear(mixed), first.a * (1.0 - share));
+}
+
 // The picture that slides and sways behind the face's own (draw_data.hpp's kKindReflectRuns), now:
 // its place at `rect`, the two rows of `frames` after it how it moves. The sway turns once in 1024
 // map units, across the plan for one axis and up for the other.
@@ -2733,7 +2759,7 @@ fn finish_lit(in: Frag, f: ModernFace, e: vec3f) -> vec3f {
     let lit = min(s + vec3f(f.finish * in.highlight), max(cap, s));
     c += max(lit_face(srgb_to_linear(lit), e) - lit_face(f.albedo, e), vec3f(0.0));
   }
-  let frame = in.marks >> 5u;
+  let frame = in.marks >> 6u;
   if (frame != 0u && frame <= arrayLength(&frames)) {
     let rect = frames[frame - 1u];
     var seen: vec3f;
@@ -2805,7 +2831,7 @@ fn modern_face(in: Frag) -> ModernFace {
 
 #if !solid
   if (in.kind == kSky) {
-    if (bsp.fast_sky.w > 0.5) {
+    if (flat_sky()) {
       f.out.colour = fast_sky(white);
     } else if (bsp.info4.y > 0.5) {
       f.out.colour = map_sky(eye_dir, white);  // the pack's sky, as the classic look draws it
@@ -2878,7 +2904,13 @@ fn modern_face(in: Frag) -> ModernFace {
     cavity = clamp(0.65 + 0.7 * sv.z, 0.65, 1.0);
   }
 
-  let p = painted(in, modern_texel(in, st, k));
+  var tx = modern_texel(in, st, k);
+#if !dull
+  if ((in.marks & 32u) != 0u) {
+    tx = blended(in, tx, st, k);
+  }
+#endif
+  let p = painted(in, tx);
   if (unlit(in)) {
     f.out.colour = vec4f(p.albedo * white, 1.0);
     return f;

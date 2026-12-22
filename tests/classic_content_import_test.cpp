@@ -658,6 +658,35 @@ TEST(import_takes_a_game_of_zips_in_and_leaves_a_game_the_caller_does_not_take) 
   CHECK(!fs::exists(data / "q3/baseq3/q3config.cfg"));  // the player's own settings stay theirs
 }
 
+TEST(import_takes_every_pack_of_a_game_whose_programs_each_have_their_own) {
+  const fs::path src = fresh("rtcw"), data = fresh("rtcw_data");
+  const std::vector<uint8_t> zip = vfs::write_stored_zip({{"maps/a.bsp", {1, 2, 3}}});
+  for (const char* name : {"pak0.pk3", "sp_pak1.pk3", "SP_PAK2.PK3", "mp_pak0.pk3", "mp_pak5.pk3",
+                           "mp_bin.pk3", "sp_pak.pk3", "sp_pak1b.pk3", "my_pak1.pk3"})
+    save(src / "Wolf/Main" / name, zip);
+  content::ImportReport r;
+  std::string error;
+  CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
+  CHECK(r.game == content::find_profile("rtcw") && r.base);
+  const fs::path main = data / "rtcw/main";
+  for (const char* name : {"pak0.pk3", "sp_pak1.pk3", "sp_pak2.pk3", "mp_pak0.pk3", "mp_pak5.pk3"})
+    CHECK_MSG(fs::exists(main / name), name);
+  // Another program's library, and archives that are nobody's numbered pack, stay behind.
+  for (const char* name : {"mp_bin.pk3", "sp_pak.pk3", "sp_pak1b.pk3", "my_pak1.pk3"})
+    CHECK_MSG(!fs::exists(main / name), name);
+  CHECK(content::import_game(src.string(), data.string(), &r, &error) && r.unchanged);
+  // Taken in by a program that knew only the first pack: the same source is taken in again.
+  std::ifstream in(data / "rtcw/taken.txt");
+  std::string text((std::istreambuf_iterator<char>(in)), {});
+  in.close();
+  const size_t at = text.find("stems ");
+  CHECK(at != std::string::npos);
+  if (at == std::string::npos) return;
+  text.erase(at, text.find('\n', at) + 1 - at);
+  std::ofstream(data / "rtcw/taken.txt") << text;
+  CHECK(content::import_game(src.string(), data.string(), &r, &error) && !r.unchanged);
+}
+
 TEST(import_takes_quake_iiis_team_arena_in_beside_it) {
   // Quake III Arena's mission pack: a folder of zips beside `baseq3`, its first `pak0.pk3`.
   const fs::path src = fresh("q3ta"), data = fresh("q3ta_data");

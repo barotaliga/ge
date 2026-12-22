@@ -67,9 +67,11 @@ TEST(rtcw_a_tesla_with_no_foe_stays_on_the_walls_it_finds) {
   run.step(gun, {}, 1000, wall);
   std::vector<V3> first;
   for (const auto& e : run.bolts.held.at(1).ends) first.push_back(e.at);
-  CHECK(first.size() == 4);
+  CHECK(first.size() == 4 && run.bolts.scorches.size() == 4);
+  for (const auto& s : run.bolts.scorches) CHECK(s.way[0] < -0.5f);
   for (const V3& at : first) CHECK_MSG(std::fabs(at[0] - 200) < 0.1f, std::to_string(at[0]));
   run.step(gun, {}, 2000, wall);
+  CHECK(run.bolts.scorches.empty());
   for (size_t n = 0; n < 4; ++n) CHECK(off(run.bolts.held.at(1).ends[n].at, first[n]) == 0);
   run.step(gun, {}, 6000, wall);
   CHECK(off(run.bolts.held.at(1).ends[0].at, first[0]) > 0);

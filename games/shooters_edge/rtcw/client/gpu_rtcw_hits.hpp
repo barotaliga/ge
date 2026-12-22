@@ -36,6 +36,13 @@ struct RtcwMuzzle {
   float at[3] = {};
 };
 
+// A cut mark at the end of an open mesh, `vertex` and `corner` its first and moved past it.
+void put_rtcw_cut(const ge::gen3::MeshList::Open& open, const ge::brush::MarkCut& cut,
+                  const float (&way)[3], const uint8_t (&rgba)[4], uint32_t* vertex,
+                  size_t* corner);
+// How many of a mesh's indices it takes.
+size_t rtcw_cut_corners(const ge::brush::MarkCut& cut);
+
 class RtcwHitsDrawn {
  public:
   void read(const ThingsRead& r);
@@ -44,6 +51,7 @@ class RtcwHitsDrawn {
             std::span<const RtcwMuzzle> muzzles,
             const std::function<bool(int32_t, RtcwHitBody*)>& body, RtcwTrails& trails,
             ge::core::Rng& dice, const RtcwGlowEye& eye);
+  void press(const RtcwMarkAsked& asked, const ge::brush::Map& map, int32_t now_ms);
   std::span<const RtcwHits::Piece> pieces() const { return hits_.pieces; }
   // The marks lie under everything that shines or smokes: added before it.
   void add_marks(ge::gen3::MeshList& list, int32_t now_ms) const;
@@ -56,13 +64,12 @@ class RtcwHitsDrawn {
     float way[3] = {};
     ge::brush::MarkCut cut;
   };
-  void press(const RtcwMarkAsked& asked, const ge::brush::Map& map, int32_t now_ms);
 
   RtcwHits hits_;
   std::vector<Mark> marks_;  // the oldest first
   size_t points_ = 0;        // of them all
   std::array<uint32_t, kRtcwMarkKinds> mark_materials_{};
-  uint32_t ring_material_ = 0, streak_material_ = 0;
+  uint32_t ring_material_ = 0, streak_material_ = 0, slick_material_ = 0;
 };
 
 }  // namespace shooters_edge::client

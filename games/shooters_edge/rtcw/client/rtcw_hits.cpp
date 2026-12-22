@@ -304,15 +304,46 @@ void burst(Scene& s, const RtcwSceneHit& hit) {
   chips(s, look.chips, at, way);
 }
 
-void specks(Scene& s, const V3& at, const V3& way) {
-  constexpr float kSpeed = 20;
-  for (int32_t n = 3 + s.whole(5); n > 0; --n) {
-    V3 drift = along({}, s.strayed(way, 1), kSpeed);
+// Chips too small to be more than a speck, `count` of them.
+void specks(Scene& s, const V3& at, const V3& way, int32_t count, float speed, float stray) {
+  for (int32_t n = count; n > 0; --n) {
+    V3 drift = along({}, s.strayed(way, stray), speed);
     drift[2] -= 20;
     RtcwPuff& p = s.puff(Puff::kChip, along(at, way, 2 + s.up_to(4)), drift, 300 + s.whole(299));
     p.size = p.grown = 0.5f;
     p.pull = 60;
   }
+}
+
+// What a round knocks off a wall.
+void grit(Scene& s, const V3& at, const V3& way) { specks(s, at, way, 3 + s.whole(5), 20, 1); }
+
+// A puff that rises, turns and grows to twice its size.
+void haze(Scene& s, const V3& at, float rise, int32_t for_ms, float spin) {
+  RtcwPuff& p = s.puff(Puff::kHaze, at, {0, 0, rise}, for_ms);
+  p.size = 8 + static_cast<float>(s.whole(3)), p.across = 8 + static_cast<float>(s.whole(3));
+  p.grown = 2 * p.size, p.spread = 2 * p.across;
+  p.spin = s.aside(spin);
+  p.pull = -20;
+  p.colour[3] = 63;
+}
+
+// Black smoke and a few chips off the wall it hung on.
+void alarm_gone(Scene& s, const RtcwSceneHit& hit) {
+  constexpr Plume kSmoke{.picture = Puff::kDim,
+                         .count = 5,
+                         .out = 2,
+                         .scatter = 4,
+                         .speed = 6,
+                         .rise = 9,
+                         .for_ms = 3500,
+                         .for_more = 249,
+                         .size = 4,
+                         .grown = 50,
+                         .grown_more = 19};
+  constexpr Chips kPieces{.count = 3, .more = 1, .speed = 80, .for_ms = 1000};
+  plume(s, kSmoke, of(hit.at), of(hit.way), {});
+  chips(s, kPieces, of(hit.at), of(hit.way));
 }
 
 void sparks(Scene& s, const V3& at, const V3& way) {
@@ -352,13 +383,8 @@ void strike(Scene& s, const RtcwSceneHit& hit, int32_t surface) {
   if (snow) splash(s, Puff::kSpray, ground.snow, at, way);
   if (loose && (single || !snow)) splash(s, Puff::kEarth, ground.earth, at, way);
   if (!loose && (single || !snow)) {
-    RtcwPuff& p = s.puff(Puff::kHaze, along(at, way, 12), {0, 0, 20}, 500);
-    p.size = 8 + static_cast<float>(s.whole(3)), p.across = 8 + static_cast<float>(s.whole(3));
-    p.grown = 2 * p.size, p.spread = 2 * p.across;
-    p.spin = s.aside(255);
-    p.pull = -20;
-    p.colour[3] = 63;
-    specks(s, at, way);
+    haze(s, along(at, way, 12), 20, 500, 255);
+    grit(s, at, way);
     // Few of the campaign's rounds may spark, three in four of a match's.
     const bool may = single ? s.whole(31) >= 29 : s.whole(3) != 0;
     if (may && s.whole(2) == 0) sparks(s, at, way);
@@ -413,6 +439,33 @@ void round(Scene& s, const RtcwSceneHit& hit) {
   strike(s, hit, s.trace(along(at, way, -kBack), along(at, way, kOn)).surface);
 }
 
+// What a map asks for at a spot.
+void effect(Scene& s, const RtcwSceneHit& hit) {
+  constexpr int32_t kFire = 1, kBlast = 2, kSmoke = 4, kRubble = 8, kChips = 64;
+  constexpr V3 kUp{0, 0, 1};
+  constexpr Plume kFlare{
+      .count = 1, .out = 16, .speed = 100, .for_ms = 1200, .size = 9, .grown = 300};
+  constexpr Plume kFlash{.picture = Puff::kBlue,
+                         .count = 1,
+                         .out = 16,
+                         .speed = 100,
+                         .for_ms = 500,
+                         .size = 20,
+                         .grown = 160};
+  const V3 at = of(hit.at);
+  const auto asked = [&hit](int32_t word) { return (hit.shows & word) != 0; };
+  if (asked(kFire)) {
+    plume(s, kCampaignSmoke, at, kUp, {});
+    plume(s, kFlare, at, kUp, {});
+    chips(s, kFewChips, at, kUp);
+  }
+  if (asked(kSmoke | kBlast)) plume(s, kCampaignSmoke, at, kUp, {});
+  if (asked(kBlast)) plume(s, kFlash, at, kUp, {});
+  if (asked(kFire | kBlast)) s.mark(RtcwMarkKind::kBurn, at, kUp, kBurn);
+  if (asked(kRubble)) fall_apart(s, hit);
+  if (asked(kChips)) chips(s, kFewChips, at, kUp);
+}
+
 void take(Scene& s, const RtcwSceneHit& hit) {
   if (hit.kind == RtcwHitKind::kHatOff) return lose_hat(s, hit);
   if (hit.kind != RtcwHitKind::kInBody && hit.body >= 0) bleed(s, hit);
@@ -422,9 +475,32 @@ void take(Scene& s, const RtcwSceneHit& hit) {
       return round(s, hit);
     case RtcwHitKind::kInPieces:
       return blow_apart(s, hit);
+    case RtcwHitKind::kAlarmGone:
+      return alarm_gone(s, hit);
+    case RtcwHitKind::kLampGone:
+      // It bursts for as long as six frames.
+      for (int32_t n = 0; n < 6; ++n) fall_apart(s, hit);
+      return;
+    case RtcwHitKind::kApart:
+      return fall_apart(s, hit);
+    case RtcwHitKind::kShards:
+      return fly_to_shards(s, hit);
+    case RtcwHitKind::kEffect:
+      return effect(s, hit);
+    case RtcwHitKind::kSmoke:
+      return smoke(s, hit);
+    case RtcwHitKind::kDust:
+      return dust(s, hit);
+    case RtcwHitKind::kLeak:
+      return leak(s, hit);
+    case RtcwHitKind::kSlick:
+      return slick(s, hit);
+    case RtcwHitKind::kSlickGone:
+      std::erase_if(s.hits.slicks, [&hit](const RtcwSlick& k) { return k.of == hit.mass; });
+      return;
     case RtcwHitKind::kBlade:
       if (hit.body >= 0) return;
-      specks(s, of(hit.at), of(hit.way));
+      grit(s, of(hit.at), of(hit.way));
       return s.mark(RtcwMarkKind::kRound, of(hit.at), of(hit.way),
                     1 + static_cast<float>(s.whole(1)));
     default:
@@ -524,8 +600,23 @@ void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwScen
     heard[hit.entity] = hit.turn;
   }
   hits.heard = std::move(heard);
+  step_leaks(s);
   step_pieces(s);
   std::erase_if(hits.thrown, [&s](RtcwHits::Thrown& t) { return !step_thrown(s, t); });
+}
+
+void step_rtcw_wrecks(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneWreck> wrecks,
+                      int32_t now_ms, core::Rng& dice) {
+  // How long passes between two of each, as a rule.
+  constexpr float kSputterMs = 600, kSmokeMs = 36;
+  const RtcwHitWorld nowhere;
+  Scene s{.hits = hits, .trails = trails, .world = nowhere, .dice = dice, .now = now_ms};
+  const auto passed = static_cast<float>(hits.wrecks_ms < 0 ? 0 : now_ms - hits.wrecks_ms);
+  hits.wrecks_ms = now_ms;
+  for (const RtcwSceneWreck& w : wrecks) {
+    if (s.up_to(kSputterMs) < passed) specks(s, of(w.at), of(w.way), 4, 2, 16);
+    if (w.smokes && s.up_to(kSmokeMs) < passed) haze(s, of(w.at), 8, 1000, 20);
+  }
 }
 
 void rtcw_streak_corners(const RtcwStreak& streak, const RtcwGlowEye& eye, int32_t now_ms,

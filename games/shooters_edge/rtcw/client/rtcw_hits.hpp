@@ -48,11 +48,29 @@ enum class RtcwHitKind : uint8_t {
   kMortar,
   kGreat,  // a barrel or the like, larger than a rocket's
   kSmall,
-  kRound,     // on a wall
-  kInBody,    // a round, in a body
-  kBlade,     // a blade on a wall, or in a body
-  kInPieces,  // a body blown apart
-  kHatOff,    // a hat or a helmet knocked off a head
+  kRound,      // on a wall
+  kInBody,     // a round, in a body
+  kBlade,      // a blade on a wall, or in a body
+  kInPieces,   // a body blown apart
+  kHatOff,     // a hat or a helmet knocked off a head
+  kAlarmGone,  // an alarm box shot to bits
+  kLampGone,   // a searchlight's glass
+  kApart,      // a breakable of the map, to bits of its stuff
+  kShards,     // furniture, to shards of its stuff
+  kEffect,     // what a map asks for at a spot, `shows` says which
+  kSmoke,      // a puff of an emitter: `stuff` says what of, `blown` how
+  kDust,       // a line of dust, `way` as long as it is
+  kLeak,       // a pipe that was shot: `stuff` runs out of it by the force of `mass`
+  kSlick,      // oil on the floor, `mass` whose
+  kSlickGone,  // that of `mass` dried up
+};
+
+// How an emitter's puff goes: its half height at first and in the end, how fast it rises, how long
+// it shows and how long before it fades.
+struct RtcwBlown {
+  float size = 0, grown = 0, rise = 0;
+  int32_t for_ms = 0, holds_ms = 0;
+  bool falls = false;
 };
 
 struct RtcwSceneHit {
@@ -63,6 +81,14 @@ struct RtcwSceneHit {
   int32_t off = -1;               // the body whose shield threw it back
   int32_t body = -1;              // the body it struck
   bool scoped = false;            // aimed through a scope, its hole seen at any reach
+  // Of what breaks. A breakable's stuff: wood, glass, metal, flesh, brick, rock, fabric; shards':
+  // glass, wood, metal, ceramic.
+  int32_t stuff = 0, mass = 0, count = 0;
+  int32_t wears = -1;    // the brush model whose picture its bits wear, -1: their own
+  int32_t shows = 0;     // an effect's words: 1 fire, 2 a blast, 4 smoke, 8 rubble, 64 chips
+  bool light = false;    // all of it falls slowly
+  bool crushes = false;  // a ceiling that comes down on who is under it
+  RtcwBlown blown = {};
 };
 
 // The level as a hit asks of it, by the caller.
@@ -100,9 +126,25 @@ struct RtcwHitWorld {
   float eye[3] = {};
 };
 
-// `kBlood` and the four after it are pictures of a stain.
-enum class RtcwMarkKind : uint8_t { kRound, kMetal, kWood, kCeramic, kGlass, kBurn, kBlood };
-inline constexpr size_t kRtcwMarkKinds = 11, kRtcwStains = 5;
+// `kShock` glows where lightning meets a wall. `kBlood` and the four after it are pictures of a
+// stain.
+enum class RtcwMarkKind : uint8_t {
+  kRound,
+  kMetal,
+  kWood,
+  kCeramic,
+  kGlass,
+  kBurn,
+  kShock,
+  kBlood
+};
+inline constexpr size_t kRtcwMarkKinds = 12, kRtcwStains = 5;
+
+// Something broken that sputters for as long as it stands.
+struct RtcwSceneWreck {
+  float at[3] = {}, way[3] = {};
+  bool smokes = false;
+};
 
 struct RtcwMarkAsked {
   RtcwMarkKind kind = RtcwMarkKind::kRound;
@@ -123,6 +165,22 @@ struct RtcwRing {
   int32_t since_ms = 0, for_ms = 1;
 };
 
+// Oil on a floor, spreading.
+struct RtcwSlick {
+  float at[3] = {};
+  int32_t of = 0;  // the barrel it ran from
+  float size = 0, grown = 0, turn = 0;
+  int32_t since_ms = 0, for_ms = 1;
+};
+
+// A hole in a pipe, and what runs out: 1 oil, 2 water, 3 steam, 4 wine, 5 smoke.
+struct RtcwLeaking {
+  float at[3] = {}, way[3] = {};
+  int32_t stuff = 0;
+  float force = 0;
+  int32_t next_ms = 0, until_ms = 0;
+};
+
 struct RtcwHits {
   // A chip of a blast, trailing smoke, a spark or a drop of blood: only their ribbons are seen.
   struct Thrown {
@@ -132,9 +190,13 @@ struct RtcwHits {
     int32_t ribbon = -1;
     RtcwRibbonLook look = RtcwRibbonLook::kSmoke;
   };
+  // The most pieces that fly or lie at once: the oldest go first.
+  static constexpr size_t kMostPieces = 384;
+
   // A piece of a body: a model that flies, turning, and lies where it falls.
   struct Piece {
-    int32_t look = 0, piece = 0;  // which figure's, and which of its pieces or kRtcwHatPiece
+    int32_t look = 0, piece = 0;     // which figure's, and which of its pieces or kRtcwHatPiece
+    int32_t model = -1, wears = -1;  // debris: a row of kRtcwDebrisModels, and whose picture
     ge::gen3::Path path;
     float at[3] = {}, turned[3] = {}, turning[3] = {};  // degrees, degrees a second
     float size = 1, keeps = 0.3f;                       // of its speed, as it strikes
@@ -150,13 +212,23 @@ struct RtcwHits {
   int32_t stained_ms = -100000;  // when a hit last left a stain
   std::vector<RtcwStreak> streaks;
   std::vector<RtcwRing> rings;
+  std::vector<RtcwSlick> slicks;
+  std::vector<RtcwLeaking> leaks;
   std::vector<RtcwMarkAsked> marks;
   int32_t now_ms = -1;
+  int32_t wrecks_ms = -1;  // when the wrecks were last stepped
 };
 
 // After the trails' own step: what is thrown this frame joins what they keep.
 void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneHit> told,
                     const RtcwHitWorld& world, int32_t now_ms, ge::core::Rng& dice);
+
+// The sparks and the smoke of what is broken.
+void step_rtcw_wrecks(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneWreck> wrecks,
+                      int32_t now_ms, ge::core::Rng& dice);
+
+// A slick's corners, flat on the floor.
+void rtcw_slick_corners(const RtcwSlick& slick, int32_t now_ms, float (&out)[4][3]);
 
 // A streak as the eye sees it: its corners at the far end left and right, then the near end
 // right and left.

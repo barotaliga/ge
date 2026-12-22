@@ -98,6 +98,9 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   std::string_view pack_stem;  // a numbered pack is <stem><n><ext>
   std::string_view pack_ext;
   std::string_view zip_ext;  // a content zip standing in for a numbered pack: <stem><n><zip_ext>
+  // The other stems its numbered packs go by in the same folder, for a game whose programs each
+  // have packs of their own (load_order.hpp says which one mounts them).
+  std::span<const std::string_view> more_stems = {};
   // The asset kinds.
   AssetKind maps;
   AssetKind sounds;
@@ -195,6 +198,9 @@ inline constexpr MissionPack kQ3Packs[] = {
     {"missionpack", "Team Arena", 351623691,
      "fdb5fe4f15f22bd270628d9b3153b733ca4548207722e768051c08c9dbff9135"},
 };
+
+// Return to Castle Wolfenstein's: the single player program's packs and the multiplayer one's.
+inline constexpr std::string_view kRtcwMoreStems[] = {"sp_pak", "mp_pak"};
 
 inline constexpr std::string_view kQ3MorePictures[] = {"icons/", "menu/", "ui/", "levelshots/"};
 
@@ -331,6 +337,7 @@ inline constexpr Profile kProfiles[] = {
         .pack_stem = "pak",
         .pack_ext = ".pk3",
         .zip_ext = ".pk3",
+        .more_stems = kRtcwMoreStems,
         .maps = {"maps/", ".bsp"},
         .sounds = {"sound/", ".wav"},
         .models = {"models/", ".mdc"},

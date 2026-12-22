@@ -489,6 +489,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                          win.show_turtle, sn::remote_net_trouble(remote));
   voice.draw(overlay, w, h);  // cr_awards' medal (remix_medals.hpp)
   if (paced) {                // a demo watched or a game joined: the menu and the console over it
+    if (drawn_remote) cl::draw_screens_page(game_cvars.screens, overlay, t, w, h);
     game_menu.draw(overlay, w, h, t);
     con_view.frame(wall);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);

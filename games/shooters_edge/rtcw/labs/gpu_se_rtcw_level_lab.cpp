@@ -60,10 +60,13 @@
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_furniture.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_lights.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
 #include "ui/draw.hpp"
 
 namespace {
@@ -86,13 +89,26 @@ constexpr int32_t kLongestStart = 10000;  // a level that has not begun by then 
 constexpr int32_t kFlownMs = 500;         // how long a missile sent off has flown in the picture
 constexpr size_t kLeadIn = 36;            // scenes played before the picture's: clips and fire
 
+// Whether `e` is as near `spot` ("x y z ...") as a picture from there shows; true for no spot.
+bool near_spot(const sv::RtcwEnt& e, const std::string& spot) {
+  constexpr float kNear = 400;
+  std::istringstream words(spot);
+  sh::Vec3f at{};
+  if (!(words >> at.x >> at.y >> at.z)) return true;
+  return sh::length((e.r.absmin + e.r.absmax) * 0.5f - at) < kNear;
+}
+
 // A level being played, and what was seen of it last.
 // What the last frames kept say that the game did not: client `firing` holds `weapon` and fires it,
 // client `burning` is alight.
 struct Staged {
-  std::string used;  // fired by name as the level begins, a comma between
+  std::string used;       // fired by name as the level begins, a comma between
+  std::string broken;     // the fittings of this class are shot to bits a while before the picture
+  int32_t broken_ms = 0;  // that while
+  std::string spot;       // those near it, when a spot is named
   int firing = 0, burning = 0;
   int32_t weapon = 0;
+  size_t lead_in = kLeadIn;
 };
 
 struct Level {
@@ -101,7 +117,7 @@ struct Level {
   std::unique_ptr<sv::RtcwMatchBots> bots;
   cl::RtcwSceneBook book;
   std::vector<cl::RtcwScene> scenes;  // the last `kept` server frames, oldest first
-  size_t kept = kLeadIn;
+  size_t kept = kLeadIn, lead_in = kLeadIn;
   gc::RtcwSceneWatch watch;  // the campaign's scripted cameras
   shooters_edge::labs::RtcwLabWatched seen;
   bool in_scene = false;  // the last frame is seen through one
@@ -286,6 +302,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
            double wait_shot, int32_t launched, Aim aim, double after, Staged staged) {
   Level out;
   out.staged = std::move(staged);
+  out.kept = out.lead_in = out.staged.lead_in;
   out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
   out.rules = std::make_unique<sv::RtcwGameRules>();
   sv::RtcwGameRules& r = *out.rules;
@@ -342,8 +359,18 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   const int32_t sent_before = fires_rounds(r.set.release, launched) ? kStepMs : kFlownMs;
   while (now < until) {
     step();
+    if (now + out.staged.broken_ms >= until && !out.staged.broken.empty()) {
+      constexpr int32_t kEnough = 1000;
+      for (const sv::RtcwSpEntity& e : r.game.sp)
+        if (e.number >= 0 && sv::rtcw_sp_spawn_class_name(e.spawn) == out.staged.broken &&
+            near_spot(r.game.ents[size_t(e.number)], out.staged.spot) &&
+            !sv::rtcw_fitting_harm(r, e.number, 0, kEnough) &&
+            !sv::rtcw_furniture_harm(r, e.number, 0, kEnough))
+          sv::rtcw_use_entity(r, e.number, 0);
+      out.staged.broken.clear();
+    }
     if (launched != 0 && out.thrower < 0 && now + sent_before >= until) launch(out, launched, aim);
-    if (now + int32_t(kLeadIn) * kStepMs < until) continue;
+    if (now + int32_t(out.lead_in) * kStepMs < until) continue;
     if (out.book.models.empty()) out.book = cl::rtcw_scene_book(r.texts, r.set.release, brushes);
     keep_scene(out);
   }
@@ -371,7 +398,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
     const int32_t given_up = now + std::max(kLeastWait, int32_t(wait_shot * 1000));
     while (!struck() && now < given_up) step(), keep_scene(out);
     const auto more = size_t(after * 1000) / size_t(kStepMs);
-    out.kept = kLeadIn + more;
+    out.kept = out.lead_in + more;
     for (size_t n = 0; n < more; ++n) step(), keep_scene(out);
   }
   // Told once more: a figure or a model named meanwhile keeps its number.
@@ -522,13 +549,14 @@ void run(gl::Lab& lab) {
     lab.fail("se-rtcw-level: " + error, "next: name a map the packs hold (--map=escape1)");
     return;
   }
-  const Level level =
-      play(files, *map, name, multiplayer, lab.arg_num("seconds"),
-           std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
-           lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")),
-           {int(lab.arg_num("at-body")), float(lab.arg_num("aim-pitch"))}, lab.arg_num("after"),
-           {lab.arg("use"), int(lab.arg_num("firing")), int(lab.arg_num("burning")),
-            int32_t(lab.arg_num("holds"))});
+  const Level level = play(
+      files, *map, name, multiplayer, lab.arg_num("seconds"),
+      std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
+      lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")),
+      {int(lab.arg_num("at-body")), float(lab.arg_num("aim-pitch"))}, lab.arg_num("after"),
+      {lab.arg("use"), lab.arg("break"), int32_t(lab.arg_num("broken-for") * 1000), lab.arg("spot"),
+       int(lab.arg_num("firing")), int(lab.arg_num("burning")), int32_t(lab.arg_num("holds")),
+       std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs))});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -671,6 +699,12 @@ const gl::LabSpec kSpec{
         {"after", "-1",
          "then played on until that missile bursts (or, with none, a round strikes) and for this "
          "long after, seconds; -1: not"},
+        {"break", "",
+         "every one of this class (misc_spotlight, func_explosive, props_*) is broken (near "
+         "--spot, if given)"},
+        {"broken-for", "1.2", "seconds from then to the picture"},
+        {"lead-in", "1.8",
+         "seconds played on the client first: smoke that hangs needs its whole life"},
         {"use", "", "what the map names so is fired as the level begins, a comma between names"},
         {"firing", "0", "N: client N is drawn firing the weapon of number --holds"},
         {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},

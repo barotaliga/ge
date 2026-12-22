@@ -290,8 +290,15 @@ FrameEnd main_frame(MainRun& r) {
   const std::string map_before = next_map;
   const std::string demo_before = bench_ask;  // a title demo asked for and not started yet
   const bool joined_before = remote.active;
-  con_keys.menu = game_menu.open();  // a menu has the keys: only F1..F12 run their binds
+  // A game's own page over the level has every key and the pointer (game_screen.hpp).
+  cl::GameScreen* const page = (listen.map || remote.active) && !bench.active
+                                   ? cl::page_screen(game_cvars.screens)
+                                   : nullptr;
+  const bool page_up = page != nullptr;
+  // A menu or a page has the keys: only F1..F12 run their binds, and none under a page.
+  con_keys.menu = game_menu.open() || page_up;
   con_keys.taken = cl::lobby_taken_keys(listen);  // the lobby's keys press no pack bind
+  if (page_up && !game_menu.open()) cl::page_takes_keys(con_keys.taken);
   ge::ui::feed_console(console, con_view, queue, con_keys);
   // The classic HUD prints its notices as the games did, on the console's own notify lines in its
   // letters, gone at once when their time is up; every other look shows the HUD's feed instead.
@@ -320,7 +327,7 @@ FrameEnd main_frame(MainRun& r) {
   }
   const bool watched = bench.active && bench.paced;
   if (const FrameEnd end = menu_frame(
-          r, MenuFrame{demo_before, joined_before, map_before, t, wall, was_open, watched});
+          r, MenuFrame{demo_before, joined_before, map_before, t, wall, was_open, watched, page});
       end.kind != FrameEnd::on) {
     if (end.kind == FrameEnd::exit) return end;
     return kNextFrame;
@@ -341,21 +348,21 @@ FrameEnd main_frame(MainRun& r) {
       .focused = focused && cl::takes_mouse(game_cvars.session,
                                             ge::platform::grab_allowed(win, win.fullscreen)),
       .console = con_view.open(),
-      .menu = game_menu.open(),
+      .menu = game_menu.open() || page_up,
       .watching = bench.active && bench.paced && !shift_look};
-  mouse_frame(r, facts);
+  mouse_frame(r, facts, page_up && page->page().own_pointer);
   // The lobby's keys every frame, a server's joined as the window's own: F1 ready or break, F2
   // the other team, F4 the warmup or the screen, there F5 and F6 a bot more or less, ENTER start.
   {
     using ge::platform::Key;
-    const bool keys = !con_keys.held && !con_view.open() && !game_menu.open();
+    const bool keys = !con_keys.held && !con_view.open() && !game_menu.open() && !page_up;
     const auto tap = [&](Key k) { return keys && input.tapped(k); };
     const cl::LobbyKeys k{tap(Key::f1), tap(Key::f2), tap(Key::f4),
                           tap(Key::f5), tap(Key::f6), tap(Key::enter)};
     cl::lobby_keys(listen, k, to_server);
   }
   const bool captured = mouse.held;  // a recipe (-recipes) plays with the pointer free too
-  const bool playing = !(con_keys.held || (!captured && !args.recipes) || was_open);
+  const bool playing = !(con_keys.held || (!captured && !args.recipes) || was_open || page_up);
   const ge::input::InputState& played = playing ? held : idle;
   // The mouse's buttons and wheel to the game's binds (the keyboard's went with the console's
   // keys above); the moves let go while the menu or the console has the keys.
@@ -438,7 +445,7 @@ FrameEnd main_frame(MainRun& r) {
     if (end.kind == FrameEnd::exit) return end;
     return kNextFrame;
   }
-  if (const FrameEnd end = own_frame(r, OwnFrame{played, playing, t, wall, was_open});
+  if (const FrameEnd end = own_frame(r, OwnFrame{played, playing, t, wall, was_open, page_up});
       end.kind != FrameEnd::on) {
     if (end.kind == FrameEnd::exit) return end;
     return kNextFrame;

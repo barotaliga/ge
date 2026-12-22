@@ -41,10 +41,12 @@
 
 #include "gen3/figure.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/rtcw/client/rtcw_beams.hpp"
 #include "shooters_edge/rtcw/client/rtcw_bolts.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_lamps.hpp"
+#include "shooters_edge/rtcw/client/rtcw_snow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/client/rtcw_wisps.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
@@ -77,6 +79,8 @@ struct RtcwSceneBook {
   std::vector<int32_t> stands;                // by item: what a weapon of it lies on, 0 none
   std::vector<int32_t> thrown;                // by weapon: what flies from it, 0 nothing
   std::vector<RtcwLampLevels> lamps;          // those that flicker
+  std::vector<std::string> sweeps;            // by number: a searchlight's camera path
+  std::vector<RtcwColumn> columns;            // its snow and bubbles
   int32_t bat = 0;                            // the model a bat is drawn as
 };
 
@@ -125,6 +129,7 @@ struct RtcwSceneModel {
   int32_t frame = 0, before = 0;
   float back = 0;         // how much of `before` shows
   bool shone = false;     // keeps a little light of its own
+  bool item = false;      // brightens while it is looked at
   bool treasure = false;  // glows when it is looked at
   bool steams = false;    // a hot meal, or a wreck that smokes
   RtcwPlane plane = RtcwPlane::kNone;
@@ -158,12 +163,15 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneModel> models;
   std::vector<RtcwSceneFlame> flames;
   std::vector<RtcwBoltSource> coils;  // that throw lightning
+  std::vector<RtcwColumn> columns;    // of snow and bubbles
   std::vector<RtcwSceneBrush> brushes;
   std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
   std::vector<RtcwSceneGlow> glows;
   std::vector<RtcwSceneLamp> lamps;
   std::vector<RtcwSceneFlight> flights;  // what leaves a trail or carries a light
   std::vector<RtcwSceneHit> hits;        // what struck, told for as long as its entity is sent
+  std::vector<RtcwSceneBeam> beams;      // searchlights
+  std::vector<RtcwSceneWreck> wrecks;
 };
 
 struct RtcwSceneIn {

@@ -41,6 +41,7 @@ enum class Type : uint8_t {
   kInvisible = 10,
   kBreakable = 12,
   kCoil = 13,
+  kSearchlight = 14,
   kEmitter = 15,
   kAlarm = 16,
   kGlow = 17,
@@ -170,6 +171,13 @@ void at_time(const gc::RtcwTrajectory& t, int32_t ms, float (&out)[3]) {
   out[0] = at.x;
   out[1] = at.y;
   out[2] = at.z;
+}
+
+// Angles read as if they were a way, one long.
+void way_of_angles(const float (&angles)[3], float (&way)[3]) {
+  ge::shooter::Vec3f v{angles[0], angles[1], angles[2]};
+  ge::shooter::normalize(v);
+  way[0] = v.x, way[1] = v.y, way[2] = v.z;
 }
 
 void lengthen(g3::FigureAxes& axes, const float (&by)[3]) {
@@ -354,6 +362,7 @@ void add_item(Told& t) {
   const size_t before = t.out.models.size();
   add_model(t, model, axes, false, true);
   if (t.out.models.size() == before) return;
+  t.out.models.back().item = true;
   t.out.models.back().treasure = item.kind == gc::kRtcwItemTreasure;
   t.out.models.back().stand = stand;
   t.out.models.back().instead = instead;
@@ -405,6 +414,35 @@ void add_flame(Told& t) {
   // An emitter hung on a tag is told its turns in the tag's own order.
   else
     std::swap(f.angles[0], f.angles[1]);
+}
+
+// What is broken sparks along its angles, read as if they were a way.
+void add_wreck(Told& t, bool smokes) {
+  RtcwSceneWreck& w = t.out.wrecks.emplace_back();
+  w.smokes = smokes;
+  std::copy_n(t.origin, 3, w.at);
+  way_of_angles(t.angles, w.way);
+}
+
+void add_searchlight(Told& t) {
+  constexpr int32_t kBroken = 1;
+  RtcwSceneBeam& b = t.out.beams.emplace_back();
+  b.entity = t.s.number;
+  std::copy_n(t.s.origin, 3, b.origin);
+  std::copy_n(t.s.origin2, 3, b.aim);
+  if (t.s.density > 0 && static_cast<size_t>(t.s.density) < t.book.sweeps.size())
+    b.path = t.book.sweeps[static_cast<size_t>(t.s.density)];
+  if (t.s.frame != kBroken) return;
+  b.broken_ms = t.s.time2;
+  add_wreck(t, true);
+  constexpr int32_t kBursts = 100, kGlass = 1, kMuch = 50;  // ms, by RtcwSceneHit
+  if (t.in.time_ms - t.s.time2 >= kBursts) return;
+  RtcwSceneHit& h = t.out.hits.emplace_back();
+  h.entity = t.s.number, h.turn = t.s.time2;
+  h.kind = RtcwHitKind::kLampGone;
+  h.stuff = kGlass, h.mass = kMuch, h.light = true;
+  std::copy_n(t.origin, 3, h.at);
+  for (size_t i = 0; i < 3; ++i) h.way[i] = b.aim[i] - b.origin[i];
 }
 
 void add_bat(Told& t) {
@@ -486,6 +524,8 @@ void add_mover(Told& t) {
   g3::FigureAxes axes = g3::figure_axes(t.angles);
   if (t.s.density == kScaled) lengthen(axes, t.s.angles2);
   add_model(t, t.s.model2 != 0 ? t.s.model2 : t.s.model, axes, true, t.type == Type::kAlarm);
+  constexpr int32_t kShot = 2;
+  if (t.type == Type::kAlarm && t.s.frame == kShot) add_wreck(t, false);
   // Its density word tells of a plane.
   constexpr int32_t kFlies = 7, kFires = 8;
   if (t.type != Type::kMover || t.out.models.empty() || t.out.models.back().entity != t.s.number)
@@ -515,10 +555,14 @@ void add_glow(Told& t) {
 
 // The event a number stands for here, 0: none read.
 constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73, kHatOff = 78,
-                  kInPieces = 90, kSmallBlast = 107, kGreatBlast = 108;
+                  kAlarmGone = 85, kInPieces = 90, kApart = 101, kEffect = 102, kSmallBlast = 107,
+                  kSmoke = 95, kGreatBlast = 108, kShards = 114, kLeak = 116, kSlick = 118,
+                  kSlickGone = 119, kDust = 131;
 int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
-  for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kInPieces,
-                          kSmallBlast, kGreatBlast})
+  if (number == 0) return 0;
+  for (const int32_t e :
+       {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone, kInPieces, kApart,
+        kEffect, kSmallBlast, kGreatBlast, kShards, kSmoke, kDust, kLeak, kSlick, kSlickGone})
     if ((in.wire ? gc::rtcw_mp_event(e) : e) == number) return e;
   return 0;
 }
@@ -540,6 +584,26 @@ bool blast_of(RtcwRelease release, int32_t weapon, RtcwHitKind* out) {
   for (const Row& row : kRows)
     if (weapon == (single ? row.single : row.multi)) return *out = row.kind, true;
   return false;
+}
+
+// What a level blows out or spills, told whole by an entity of its own.
+RtcwSceneHit blown(int32_t event, const RtcwEntityState& s, RtcwSceneHit h) {
+  h.kind = event == kSmoke   ? RtcwHitKind::kSmoke
+           : event == kDust  ? RtcwHitKind::kDust
+           : event == kLeak  ? RtcwHitKind::kLeak
+           : event == kSlick ? RtcwHitKind::kSlick
+                             : RtcwHitKind::kSlickGone;
+  std::copy_n(s.origin, 3, h.at);
+  std::copy_n(event == kDust ? s.angles : s.origin2, 3, h.way);
+  h.stuff = event == kLeak ? s.team : s.density;
+  h.mass = s.density;
+  h.blown = {.size = s.angles2[0],
+             .grown = s.angles2[1],
+             .rise = s.angles2[2],
+             .for_ms = event == kSlick ? static_cast<int32_t>(s.angles2[2]) : s.time,
+             .holds_ms = s.time2,
+             .falls = s.frame == 1};
+  return h;
 }
 
 // What an entity tells struck: a round or a blade by an entity of its own, a missile by itself.
@@ -594,6 +658,32 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
       h.kind = RtcwHitKind::kHatOff;
       h.body = s.number;
       break;
+    case kAlarmGone:
+      // Only an alarm box's going is seen; any other's breaking is told elsewhere.
+      if (s.type != static_cast<int32_t>(Type::kAlarm)) return;
+      h.kind = RtcwHitKind::kAlarmGone;
+      break;
+    case kApart:
+    case kEffect: {
+      constexpr int32_t kOwnPicture = 0x100;
+      h.kind = event == kApart ? RtcwHitKind::kApart : RtcwHitKind::kEffect;
+      h.stuff = s.effect_times[2], h.mass = s.density;
+      h.light = s.weapon != 0, h.crushes = s.team != 0;
+      if (event == kEffect) h.shows = parm;
+      if (event == kApart && (s.flags & kOwnPicture) != 0 && s.solid == kBrushSolid)
+        h.wears = s.model;
+      break;
+    }
+    case kShards:
+      h.kind = RtcwHitKind::kShards;
+      h.stuff = s.density, h.count = s.frame;
+      break;
+    case kSmoke:
+    case kDust:
+    case kLeak:
+    case kSlick:
+    case kSlickGone:
+      return out.hits.push_back(blown(event, s, h));
     case kSmallBlast:
       h.kind = RtcwHitKind::kSmall;
       break;
@@ -607,6 +697,9 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
   const auto& ways = gc::protocol::directions();
   if (parm >= 0 && static_cast<size_t>(parm) < ways.size())
     std::copy_n(std::begin(ways[static_cast<size_t>(parm)]), 3, h.way);
+  if (event == kAlarmGone) way_of_angles(s.apos.base, h.way);
+  if (event == kApart) std::copy_n(s.origin2, 3, h.at);
+  if (event == kEffect) std::fill_n(h.way, 3, 0.0f);
   out.hits.push_back(h);
 }
 
@@ -649,6 +742,14 @@ RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, RtcwRelease re
   for (size_t n = 1; n < kLamps && lamps + n < texts.size(); ++n)
     if (RtcwLampLevels lamp = rtcw_lamp_levels(texts[lamps + n]); lamp.entity >= 0)
       book.lamps.push_back(std::move(lamp));
+  const auto columns = static_cast<size_t>(single ? 736 : gc::rtcw_mp_text(736));
+  constexpr size_t kColumns = 128;
+  for (size_t n = 1; n < kColumns && columns + n < texts.size(); ++n)
+    if (const RtcwColumn c = rtcw_column(texts[columns + n]); c.count > 0)
+      book.columns.push_back(c);
+  constexpr size_t kSweeps = 64, kFirstSweep = 1072;
+  for (size_t n = 0; single && n < kSweeps && kFirstSweep + n < texts.size(); ++n)
+    book.sweeps.push_back(texts[kFirstSweep + n]);
   return book;
 }
 
@@ -724,8 +825,11 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->lamps.clear();
   out->flames.clear();
   out->coils.clear();
+  out->columns = book.columns;
   out->flights.clear();
   out->hits.clear();
+  out->beams.clear();
+  out->wrecks.clear();
   for (const RtcwEntityState& s : in.entities) {
     add_hit(book, in, s, *out);
     if ((s.flags & gc::kRtcwFlagNoDraw) != 0) continue;
@@ -764,6 +868,9 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
         break;
       case Type::kCoil:
         add_coil(t);
+        break;
+      case Type::kSearchlight:
+        add_searchlight(t);
         break;
       case Type::kFireTrap:
       case Type::kEmitter:

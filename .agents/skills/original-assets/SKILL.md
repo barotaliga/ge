@@ -43,7 +43,7 @@ Two neighbours, so you do not start here by mistake:
 - **The player's own pack made sharper** on their own machine: `classicenhance`. Its output derives
   from the pack and is never committed. Nothing it makes may enter this skill's work.
 
-**Shooter's Edge's base game** has no content and no roadmap rows yet. When it starts, everything in
+**Shooter's Edge's base game** is planned in rows M126 to M126i and not started. When it starts, everything in
 it is made this way. Its assets have no predecessor, so the wall below is easy to keep, but the spec
 is still written first: several assets of one kind must fit the same code. The first asset of a
 milestone opens its row in `docs/goals/`; one spec a kind serves all of them.
