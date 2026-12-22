@@ -223,8 +223,9 @@ void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
 void near_told(Play& p, const RtcwDemoView& v) {
   if (p.release != gc::RtcwRelease::kMulti || !p.map || !p.texts) return;
   const int32_t n = rtcw_near_ground(p.map->grounds, v.entities, v.player);
-  const auto row = size_t(kRtcwTextGrounds + n);
-  if (n < 0 || row >= p.texts->size()) return;
+  if (n < 0) return;
+  const size_t row = size_t{kRtcwTextGrounds} + size_t(n);
+  if (row >= p.texts->size()) return;
   p.hud.objective = "You are near " + (*p.texts)[row];
   p.hud.objective_since = p.time_ms;
 }

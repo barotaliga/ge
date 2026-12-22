@@ -106,7 +106,7 @@ TEST(a_match_says_which_objective_is_near) {
   map->grounds = cl::rtcw_map_grounds(two_parts());
   cl::rtcw_play_map(map);
   rtcw_tape::Tape<shooters_edge::net::RtcwMpRecords> t(60);
-  t.game.strings[size_t(kRtcwTextGrounds + 3)] = "the Sea Wall";
+  t.game.strings[size_t{kRtcwTextGrounds} + 3] = "the Sea Wall";
   t.now.player = standing(500, 0);
   t.now.entities = {ground()};
   t.begin();
