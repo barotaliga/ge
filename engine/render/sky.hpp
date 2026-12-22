@@ -104,7 +104,8 @@ struct Sky {
   wgpu::BindGroupLayout shafts_in;
   wgpu::BindGroup g_shafts[2];
   wgpu::BindGroup g_moon_view[2], g_moon_light[2];
-  // What prepare decided for this frame.
+  // What prepare decided for this frame, kept until the tables' pass has made it (a frame dropped
+  // between the two loses nothing).
   bool build_tables = true;
   bool build_view = true;
   bool build_moon = false;
@@ -114,7 +115,6 @@ struct Sky {
   bool build_shafts = true;
   double built_aerial[13] = {};
   uint32_t aerial_age = 0;
-  bool prepared = false;  // prepare ran since the last tables' pass; else that pass makes both
   bool built = false;
   double built_sun[3] = {0, 0, 0};
   double built_eye_m = 0;

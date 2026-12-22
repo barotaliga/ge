@@ -69,6 +69,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_lights.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_perils.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_switches.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_targets.hpp"

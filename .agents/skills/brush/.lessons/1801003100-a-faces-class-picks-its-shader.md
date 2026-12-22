@@ -26,3 +26,8 @@ A new term in the modern look goes in the class that needs it, never in `fs_mode
   `#if !solid`, a finish's inside `#if !dull`, a fog's inside `#if !clear`.
 - To price terms by the dozen, put a scratch `override` bit mask in the shader set from an
   environment variable: one build, one run a bit. Past the first few terms the saving stops adding.
+- A pass costs on both sides of the bus (its driver work in the submit, its load and store on the
+  GPU) whatever it draws: a moving light's six cube sides as six viewports of one pass won 3 to
+  5 %, drawing 95 % fewer triangles in six passes 1 %. Count a step's passes before its triangles.
+- `se-timedemo` pictures differ between two runs of one build (the clock is the wall's): hold a
+  change by `se-client` and `se-q3-world` stills.

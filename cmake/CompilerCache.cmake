@@ -64,10 +64,12 @@ if(GE_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
   find_program(GE_CCACHE_PROGRAM NAMES ccache sccache)
   if(GE_CCACHE_PROGRAM)
     set(ge_launcher "${GE_CCACHE_PROGRAM}")
-    # ccache 4.8+ takes settings before the compiler. Two make the keys the same on every machine
+    # ccache 4.8+ takes settings before the compiler. Three make the keys the same on every machine
     # that builds this tree: base_dir hashes paths under the checkout as relative ones (another
     # checkout path, a worktree), and compiler_check=content hashes the compiler by its bytes,
-    # not by its file's time (the same compiler installed on another day in another container).
+    # not by its file's time (the same compiler installed on another day in another container), and
+    # sloppiness=locale leaves LANG out (set on GitHub's runners, not in a container; it moves only
+    # the language of the compiler's messages).
     # Without them a cache carried to a new container (tools/ccache-share.sh) can miss on every
     # compile.
     get_filename_component(ge_launcher_name "${GE_CCACHE_PROGRAM}" NAME_WE)
@@ -75,7 +77,8 @@ if(GE_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
       execute_process(COMMAND "${GE_CCACHE_PROGRAM}" --version OUTPUT_VARIABLE ge_ccache_out
                       ERROR_QUIET)
       if(ge_ccache_out MATCHES "version ([0-9]+\\.[0-9]+)" AND CMAKE_MATCH_1 VERSION_GREATER_EQUAL 4.8)
-        list(APPEND ge_launcher "base_dir=${PROJECT_SOURCE_DIR}" "compiler_check=content")
+        list(APPEND ge_launcher "base_dir=${PROJECT_SOURCE_DIR}" "compiler_check=content"
+             "sloppiness=locale")
         if(NOT MSVC)
           list(APPEND ge_launcher "hash_dir=false")
           set(ge_ccache_debug_map ON)

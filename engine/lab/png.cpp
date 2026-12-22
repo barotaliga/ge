@@ -12,9 +12,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
-#include <iterator>
 
 #include "assets/image.hpp"
+#include "core/read_file.hpp"
 #include "lab/deflate.hpp"
 
 namespace ge::lab {
@@ -175,10 +175,8 @@ std::optional<Picture> decode_png(std::span<const uint8_t> bytes) {
 }
 
 std::optional<Picture> read_png(const std::string& path) {
-  std::ifstream f(path, std::ios::binary);
-  if (!f) return {};
-  const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(f),
-                                   std::istreambuf_iterator<char>()};
+  std::vector<uint8_t> bytes;
+  if (!core::read_file(path, bytes)) return {};
   return decode_png(bytes);
 }
 
