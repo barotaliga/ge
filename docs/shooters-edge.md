@@ -300,7 +300,8 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
 - **The main menu** (ESCAPE; ESCAPE again goes back, and out of it at its root):
   Quake's pages (§ The main menu), every row the game can do working and the rest dimmed.
 - **The console** (the key under ESCAPE): `map <name>` changes the map, `sv <line>` runs a line on
-  the server's console (`sv timelimit 10`, `sv fraglimit 20`, `sv sv_gravity 600`),
+  the server's console (`sv timelimit 10`, `sv sv_gravity 600`; a setting of the match
+  you host also works by its name alone, `timelimit 10`),
   `sensitivity <degrees a mouse count>` (0.066 by default), `m_invert 1` (both cvars, saved
   with the player's settings), `menu_look auto|classic|modern`, `togglemenu`, `vid_classic 1`
   (the pack's own picture; `modern`, the default, is our sky, filtered textures, real-time

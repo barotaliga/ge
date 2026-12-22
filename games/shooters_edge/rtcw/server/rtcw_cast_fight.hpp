@@ -19,7 +19,8 @@
 //   in a slow wave, wider the worse the accuracy; a skilled hand leads its own turning.
 // - **Hitting** (`rtcw_cast_can_hit`): from the muzzle, a box swept to seven points of the
 //   enemy's box; one that ends free, on the enemy or on a live prop will do. Not from the air
-//   (but a flyer), and only at an enemy in its sight at the last look.
+//   (but a flyer), and only at an enemy in its sight at the last look. A mounted gun shoots a
+//   line from ahead of and above its middle, 8192 far.
 //
 // ge:summary Return to Castle Wolfenstein's character fight: boldness, aim, reach, trigger and sway
 // ge:keywords rtcw cast fight aggression chase cover retreat accuracy aim lead can-hit trigger
@@ -94,12 +95,18 @@ struct RtcwHitWorld {
                    int32_t mask) = nullptr;
   bool (*joined)(const void* ctx, ge::shooter::Vec3f a, ge::shooter::Vec3f b) = nullptr;
   bool (*live_prop)(const void* ctx, int32_t entity) = nullptr;
+  // Whether `entity` is a body on the character's side; asked of a mounted gun alone.
+  bool (*own_side)(const void* ctx, int32_t entity) = nullptr;
 };
 // Where it would shoot from.
 struct RtcwHitFrom {
   ge::shooter::Vec3f origin;
   float view_height = 0;
   float range = 0;  // its weapon's (rtcw_cast_arms_range)
+  // Of a mounted gun: what its rounds pass, the base under it or its user (-1: its own weapon);
+  // and whether what stands between will do, but one of its own side.
+  int32_t stands_on = -1;
+  bool through = false;
 };
 bool rtcw_cast_can_hit(const RtcwFighter& f, const RtcwHitFrom& from, const RtcwHitWorld& world);
 

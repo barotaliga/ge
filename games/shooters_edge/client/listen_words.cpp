@@ -22,6 +22,8 @@
 #include <utility>
 #include <vector>
 
+#include "console/console.hpp"
+#include "console/words.hpp"
 #include "core/num.hpp"
 #include "progs/layout.hpp"
 #include "progs/vm.hpp"
@@ -259,6 +261,21 @@ bool listen_campaign_word(Listen& l, const std::string& line) {
 
 bool listen_unknown_word(Listen& l, const std::string& line) {
   return listen_campaign_word(l, line) || listen_rules_word(l, line);
+}
+
+bool listen_setting_word(ge::console::Console& con, Listen& l, std::string_view game,
+                         const std::string& line) {
+  const std::string name = line.substr(0, line.find_first_of(" \t"));
+  const ge::console::Cvars* settings = listen_settings(l, game);
+  const ge::console::Cvar* v = settings != nullptr ? settings->find(name) : nullptr;
+  if (v == nullptr) return false;
+  if (line.find_first_not_of(" \t", name.size()) == std::string::npos) {
+    for (const std::string& said : ge::console::cvar_answer(*v)) con.print(said);
+    return true;
+  }
+  l.opt.console.push_back(line);  // the next map's too, as `sv` keeps it
+  if (l.server != nullptr && l.rules != nullptr) l.rules->console(line);
+  return true;
 }
 
 bool listen_admin(Listen& l, const std::string& line, std::string& out) {
