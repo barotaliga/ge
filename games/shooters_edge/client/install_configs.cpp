@@ -395,10 +395,15 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
     c.keep_alias_defaults();
     c.binds().apply(mine);
   } else if (under_player) {
+    c.cvars().begin_defaults();
+    const std::vector<std::pair<std::string, std::string>> chosen = player_settings(c.cvars());
     under_player({&own, 1});
+    c.cvars().keep_defaults();
+    put_player_settings(c.cvars(), chosen);
   }
   const bool ran = run_path(c, own);
   ge::classic::register_game_config(c);
+  ge::classic::note_series_config(c);
   ge::classic::run_game_config(c);  // the game's own config stands over both
   const con::Cvar* again = c.cvars().find("fs_autoexec");
   if (again != nullptr && again->on()) {
@@ -509,6 +514,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
       run_series();
     run_file(own);
     ge::classic::register_game_config(c);  // the game's own config: `cfg_reset all` deletes it
+    ge::classic::note_series_config(c);
     const fs::path game_own = settings_dir(basedir, game) / ge::classic::game_config_name(c);
     run_file(game_own);  // over both, when the player saved one (cfg_save_game)
   };

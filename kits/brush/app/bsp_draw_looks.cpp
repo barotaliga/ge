@@ -71,13 +71,16 @@ constexpr const char* kViewDepthEntry = "fs_view_depth";
 constexpr const char* kFiguresVertex = "vs_figures";
 constexpr const char* kFiguresEntry = "fs_figures";
 constexpr const char* kFiguresDryEntry = "fs_figures_dry";
+constexpr const char* kFiguresHalfEntry = "fs_figures_half";
+constexpr const char* kFiguresHalfDryEntry = "fs_figures_half_dry";
 // The faces the rebake never reached, lit in real time (`vs_live`).
 constexpr const char* kLiveVertex = "vs_live";
 constexpr const char* kLiveEntry = "fs_lit";
-// The modern look's faces no light of the moment's reaches, and those the sky cannot either
-// (FaceClass).
-constexpr const char* kSkyEntry = "fs_modern_sky";
+// The modern look's solid faces, an entry a FaceClass, in two modules of their own (bsp.wgsl's
+// `solid`, `clear` and `dull`); its other kinds by the plain one's, in the look's own.
 constexpr const char* kPlainEntry = "fs_modern_plain";
+constexpr const char* kClassEntries[kFaceClasses] = {kPlainEntry, "fs_modern_sky", "fs_modern"};
+constexpr const char* kClassNames[kFaceClasses] = {".plain", ".sky", ".moment"};
 // R_raytrace's shadows at half resolution (fs_rays, BspDraw::rays), over the same triangle.
 constexpr const char* kRaysEntry = "fs_rays";
 
@@ -118,6 +121,16 @@ uint32_t world_live(const BspDraw& d) {
 
 bool world_classed(const BspDraw& d) {
   return d.options.cull && looks_staged(d) == kLooksModern && world_look(d) == WorldLook::modern;
+}
+
+uint32_t world_solid(const BspDraw& d, FaceClass c) {
+  if (looks_staged(d) != kLooksModern || world_look(d) != WorldLook::modern)
+    return gpu::PipelineSet::kNone;
+  return d.p_solid[d.options.clear_air ? 1 : 0][size_t(c)];
+}
+
+bool air_is_clear(const render::FrameUniforms& frame) {
+  return !(frame.fog[0] > 0) && !(frame.flat_fog[0][3] > 0);
 }
 
 bool world_look_made(const BspDraw& d) {
@@ -209,12 +222,13 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       reach(kFiguresVertex);
       reach(kFiguresEntry);
       reach(kFiguresDryEntry);
+      reach(kFiguresHalfEntry);
+      reach(kFiguresHalfDryEntry);
       reach(kLiveVertex);
       reach(kLiveEntry);
       if (traced) {
         reach(kRaysEntry);
       } else {
-        reach(kSkyEntry);
         reach(kPlainEntry);
       }
     }
@@ -230,15 +244,17 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
     // One pipeline: the one another world on this set made under the label, else made now.
     const auto pipeline = [&](const char* plain, const char* vertex, const char* fragment,
                               std::span<const wgpu::ColorTargetState> targets,
-                              const wgpu::DepthStencilState& pass_depth, bool own_set = false) {
-      // `own_set`: another pipeline with r_raytrace's code than without it.
+                              const wgpu::DepthStencilState& pass_depth, bool own_set = false,
+                              const wgpu::ShaderModule* fragments = nullptr) {
+      // `own_set`: another pipeline with r_raytrace's code than without it. `fragments`: the module
+      // its fragment stage comes from, not the set's (the vertices stay the set's: one depth).
       std::string named = vt ? std::string(plain) + "+vt" : std::string(plain);
       if (own_set && traced) named += "+rays";
       const char* label = named.c_str();
       const uint32_t have = pipelines.find(label);
       if (have != gpu::PipelineSet::kNone) return have;
       wgpu::FragmentState stage{};
-      stage.module = module;
+      stage.module = fragments != nullptr ? *fragments : module;
       stage.entryPoint = fragment;
       stage.targetCount = targets.size();
       stage.targets = targets.data();
@@ -292,6 +308,12 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
                              wgpu::DepthStencilState{});
       d.p_figures_dry = pipeline("bsp.figures.dry", kFiguresVertex, kFiguresDryEntry,
                                  {&hidden_target, 1}, wgpu::DepthStencilState{});
+      wgpu::ColorTargetState half_target{};
+      half_target.format = kFigureHalfFormat;
+      d.p_figures_half = pipeline("bsp.figures.half", kFiguresVertex, kFiguresHalfEntry,
+                                  {&half_target, 1}, wgpu::DepthStencilState{});
+      d.p_figures_half_dry = pipeline("bsp.figures.half.dry", kFiguresVertex, kFiguresHalfDryEntry,
+                                      {&half_target, 1}, wgpu::DepthStencilState{});
       wgpu::ColorTargetState colours[3] = {};
       colours[0].format = r::kHdrFormat;
       colours[1].format = r::kMotionFormat;
@@ -299,11 +321,24 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       (traced ? d.p_live_traced : d.p_live) =
           pipeline("bsp.draw.live", kLiveVertex, kLiveEntry, colours, equal, true);
       if (!traced) {
-        const auto by_class = [&](FaceClass c) -> uint32_t& { return d.p_modern[size_t(c)]; };
-        by_class(FaceClass::plain) =
-            pipeline("bsp.draw.plain", "vs_baked", kPlainEntry, colours, equal);
-        by_class(FaceClass::sky) = pipeline("bsp.draw.sky", "vs_baked", kSkyEntry, colours, equal);
-        by_class(FaceClass::moment) = d.p_draw[size_t(WorldLook::modern)];
+        d.p_others = pipeline("bsp.draw.plain", "vs_baked", kPlainEntry, colours, equal);
+        const bool dull = std::none_of(d.scene->marks.begin(), d.scene->marks.end(),
+                                       [](uint32_t mark) { return (mark & kKindFinish) != 0; });
+        const std::string name = dull ? "bsp.solid.dull" : "bsp.solid";
+        for (size_t clear = 0; clear < d.p_solid.size(); ++clear) {
+          std::vector<std::string_view> cut = features;
+          cut.push_back("solid");
+          if (dull) cut.push_back("dull");
+          if (clear != 0) cut.push_back("clear");
+          const std::vector<std::string_view> classes(std::begin(kClassEntries),
+                                                      std::end(kClassEntries));
+          const std::string set_name = clear != 0 ? name + ".clear" : name;
+          const wgpu::ShaderModule solid =
+              gpu::create_shader(device, text, gpu::ShaderCut{cut, classes}, set_name.c_str());
+          for (size_t c = 0; c < size_t(kFaceClasses); ++c)
+            d.p_solid[clear][c] = pipeline((set_name + kClassNames[c]).c_str(), "vs_baked",
+                                           kClassEntries[c], colours, equal, false, &solid);
+        }
       }
       wgpu::ColorTargetState none[3] = {colours[0], colours[1], colours[2]};
       for (auto& c : none) c.writeMask = wgpu::ColorWriteMask::None;
@@ -614,10 +649,13 @@ void make_bsp_group(gpu::Device& device, BspDraw& d) {
   const wgpu::TextureView rays = d.rays_out_view ? d.rays_out_view : blank;
   d.group = make("bsp", d.rebake_bounce.CreateView(), faces, hidden, blank, rays);
   d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank, blank, blank, blank);
-  d.figure_group = {};
-  if (d.figure_at_view)
-    d.figure_group =
-        make("bsp.figures", d.rebake_bounce.CreateView(), blank, blank, d.figure_at_view, blank);
+  d.figure_half_group = d.figure_group = {};
+  if (d.figure_at_view) {
+    d.figure_half_group = make("bsp.figures.half", d.rebake_bounce.CreateView(), blank, blank,
+                               d.figure_at_view, blank);
+    d.figure_group = make("bsp.figures", d.rebake_bounce.CreateView(), blank, d.figure_half_view,
+                          d.figure_at_view, blank);
+  }
   // "bsp.rays": the last frame's target where the face numbers stand (22), the points (24).
   d.rays_group = {};
   if (d.figure_at_view && d.rays_history_view)

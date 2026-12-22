@@ -21,6 +21,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_guard.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_powers.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_voice.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 
 namespace shooters_edge::server {
@@ -80,9 +81,7 @@ float own_range(const RtcwThinker& t) {
 }
 
 void sounds(const RtcwThinker& t, int32_t from, Sound sound) {
-  const std::string_view name =
-      gc::rtcw_cast_row(t.cast.setup.character).sounds[static_cast<size_t>(sound)];
-  if (!name.empty()) t.game.anims.sounds.push_back({from, std::string(name)});
+  rtcw_campaign_voice(t.game, t.c, t.slot, sound, from);
 }
 
 // A line from `a` to `b` that ends on its enemy: what it met.

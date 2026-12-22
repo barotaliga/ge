@@ -8,12 +8,15 @@
 // ge:keywords series-config one-config save-scope without_game_cvars add_map_cheats gl_showtris
 // ge:skill console shooter testing
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "audio/music_console.hpp"
 #include "brush/map.hpp"
@@ -35,6 +38,8 @@
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
+#include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/remote_predict.hpp"
 #include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/sound/ambience.hpp"
 #include "shooters_edge/view/hand.hpp"
@@ -56,6 +61,8 @@ namespace con = ge::console;
 struct Window {
   con::Console console{false};
   cl::CoopMode coop;
+  std::unique_ptr<shooters_edge::net::Remote> remote =
+      std::make_unique<shooters_edge::net::Remote>();
   cl::ControlSettings controls;
   shooters_edge::look::Picture picture;
   shooters_edge::view::ViewSettings view;
@@ -86,9 +93,8 @@ struct Window {
   explicit Window(const pr::GameProfile& g) {
     cl::add_coop_cvars(console, coop);
     cl::add_cvars(console, controls);
-    // The remote's cl_predict as net/remote.cpp registers it (each game's negative spelling
-    // maps on it); cl_lerp is the picture's r_lerpmove.
-    console.cvars().add({.name = "cl_predict", .fallback = "1", .kind = con::CvarKind::boolean});
+    // The joined server's prediction settings (each game's negative spelling maps on cl_predict).
+    shooters_edge::net::add_remote_predict_cvars(console, *remote);
     console.cvars().set_layer(cl::kLayerEngine);
     // ROOM ACOUSTICS as platform/window_cvars.cpp registers it first (main_setup.cpp): the
     // picture's switch of that name meets it as the same setting.
@@ -188,6 +194,97 @@ TEST(no_layer_meets_another_without_saying_how_in_any_game) {
     Window w(g);
     CHECK_MSG(w.console.cvars().clashes().empty(),
               std::string(g.id) + ": the window's cvar layers clash:\n" + clash_lines(w.console));
+  }
+}
+
+// A setting a player chooses is saved (docs/console.md § Tiers): one registered without kArchive is
+// lost at every restart, however it was set. So each unsaved setting is on this list, by its kind.
+// A new name belongs here only when the player should have to set it again at every start.
+constexpr std::string_view kUnsavedOnPurpose[] = {
+    // To leave this list once saved where they are registered: the engine's HUD layout (engine/hud)
+    // and Return to Castle Wolfenstein's light (games/shooters_edge/rtcw).
+    "r_mapoverbrightbits",
+    "hud_alpha",
+    "hud_margin",
+    "hud_scale",
+    // Read-outs for whoever debugs the game or the line.
+    "cg_errordecay",
+    "cg_nopredict",
+    "cg_showmiss",
+    "cg_stats",
+    "cl_nodelta",
+    "cl_showmiss",
+    "cl_shownet",
+    "cl_showpackets",
+    "cl_showsend",
+    "cl_showtimedelta",
+    "developer",
+    "r_showimages",
+    "r_speeds",
+    "scr_debuggraph",
+    "scr_timegraph",
+    "showdrop",
+    "showpackets",
+    // This session's or this server's own.
+    "activeaction",
+    "cam_chase",
+    "password",
+    "spectator",
+    "sv_voiceflood",
+    "teamtask",
+    "cl_freezedemo",
+    "cl_reach",
+    "cl_serverstatusresendtime",
+    "com_errormessage",
+    "host_framerate",
+    "localid",
+    "net_clientport",
+    "net_ip6",
+    "net_ipv6",
+    "net_qport",
+    "nextdemo",
+    "qport",
+    "r_displayrefresh",
+    "r_viewfrom",
+    // Set by the game's own scripts and menus as they run.
+    "cg_timescalefadeend",
+    "cg_timescalefadespeed",
+    "ui_spselection",
+    // Kept in a file of their own (video.cfg).
+    "demo_video_codec",
+    "demo_video_fps",
+    "demo_video_hud",
+    "demo_video_messages",
+    "demo_video_size",
+    "demo_video_text",
+    // Read before the player's file is.
+    "fs_autoexec",
+    // The game's own way, which its original never saved either: Quake's shadows, flashes and tiled
+    // bar, and the shape of the idle sway.
+    "cl_sbar_fill",
+    "gl_flashblend",
+    "r_shadows",
+    "v_ipitch_cycle",
+    "v_ipitch_level",
+    "v_iroll_cycle",
+    "v_iroll_level",
+    "v_iyaw_cycle",
+    "v_iyaw_level",
+};
+
+TEST(every_setting_a_player_chooses_is_saved) {
+  constexpr unsigned kNotThePlayers =
+      con::kArchive | con::kCheat | con::kReadOnly | con::kServerInfo | con::kCreated;
+  for (const pr::GameProfile& g : pr::kGameProfiles) {
+    Window w(g);
+    std::string lost;
+    for (const con::Cvar* v : w.console.cvars().sorted())
+      if ((v->flags & kNotThePlayers) == 0 &&
+          std::find(std::begin(kUnsavedOnPurpose), std::end(kUnsavedOnPurpose), v->name) ==
+              std::end(kUnsavedOnPurpose))
+        lost += " " + v->name;
+    CHECK_MSG(lost.empty(), std::string(g.id) + ": lost at a restart, so give each kArchive (or " +
+                                "list it in kUnsavedOnPurpose):" + lost);
   }
 }
 

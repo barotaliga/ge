@@ -97,6 +97,12 @@ uint32_t shown(const MaterialScene& scene, const SceneRun& run, const Layer& lay
                const std::vector<uint32_t>& frames, float seconds);
 const MaterialSwap* swap_of(const MaterialView& view, const MaterialScene& scene, uint32_t row);
 size_t records_of(const SceneMaterial& m, bool over);
+// The records one view may stage: the most its runs, its meshes, its swaps and its moving lights
+// come to.
+size_t records_of_view(const MaterialScene& scene, const MeshRoom& meshes, bool over);
+// The records a frame's buffer holds: `each` for every one of its `views`, and never over the
+// `most_bytes` a device binds at once (a buffer past it is refused, and the picture stands still).
+uint64_t records_held(uint64_t each, uint32_t views, uint64_t most_bytes);
 
 }  // namespace detail::material_draw
 

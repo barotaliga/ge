@@ -66,6 +66,11 @@ TEST(boldness_follows_health_and_fright) {
   d.fight.pain_at = d.f.now;
   const float hurt = sv::rtcw_cast_boldness(d.f);
   CHECK(hurt < whole && sv::rtcw_cast_hides(d.f, true));
+  d.fight.pain_at = d.f.now - 3000;
+  CHECK(sv::rtcw_cast_hides(d.f, true));
+  d.f.led = true;  // beside a leader it holds out longer
+  CHECK(!sv::rtcw_cast_hides(d.f, true));
+  d.f.led = false;
   d.fight.pain_at = 0;
   d.ps.stats[gc::kRtcwStatHealth] = 10;
   CHECK(sv::rtcw_cast_boldness(d.f) < whole);

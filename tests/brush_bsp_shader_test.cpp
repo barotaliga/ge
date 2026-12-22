@@ -125,6 +125,8 @@ std::vector<std::string_view> entries_of(uint32_t set) {
     out.emplace_back("vs_figures");
     out.emplace_back("fs_figures");
     out.emplace_back("fs_figures_dry");
+    out.emplace_back("fs_figures_half");
+    out.emplace_back("fs_figures_half_dry");
     out.emplace_back("fs_rays");
     out.emplace_back("fs_modern_sky");
     out.emplace_back("fs_modern_plain");
@@ -233,6 +235,30 @@ TEST(each_face_class_reaches_the_lights_that_can_reach_it_alone) {
   CHECK(!plain.contains("ortho_lit"));
 }
 
+// The solid faces' own sets hold no other kind's code (the sky, a teleporter), a frame with no fog
+// none of the fog's, a map with no polished material none of the finish's.
+TEST(the_solid_faces_sets_leave_out_what_a_solid_face_never_is) {
+  const auto in_set = [](const std::vector<std::string>& features, const char* entry) {
+    const std::string text = sh::cut(ba::world_shader(), features).text;
+    const sh::Module module = sh::parse_module(text);
+    CHECK(module.faults.empty());
+    const sh::Reach got = sh::reach(text, module, entry);
+    return Names(got.functions.begin(), got.functions.end());
+  };
+  for (const char* entry : {"fs_modern", "fs_modern_sky", "fs_modern_plain"}) {
+    const Names whole = reached(entry), solid = in_set({"solid"}, entry),
+                clear = in_set({"solid", "clear"}, entry), dull = in_set({"solid", "dull"}, entry);
+    for (std::string_view name : {"teleport", "map_sky", "fast_sky"})
+      CHECK_MSG(whole.contains(name) && !solid.contains(name), entry);
+    for (std::string_view name : {"area_fog", "flat_fog"})
+      CHECK_MSG(solid.contains(name) && !clear.contains(name), entry);
+    CHECK_MSG(solid.contains("finish_lit") && !dull.contains("finish_lit"), entry);
+    // A half float is stored whole with or without the fog.
+    for (const Names* set : {&whole, &solid, &clear, &dull})
+      CHECK_MSG(set->contains("storable"), entry);
+  }
+}
+
 TEST(the_rays_walks_are_in_the_traced_set_alone) {
   const std::string traced = sh::cut(ba::world_shader(), std::vector<std::string>{"rays"}).text;
   const sh::Module module = sh::parse_module(traced);
@@ -281,7 +307,7 @@ TEST(each_entry_has_its_budget_line_and_stays_inside_it) {
   for (uint32_t set : {ba::kLooksModern, ba::kLooksGl, ba::kLooksSoft})
     for (std::string_view e : entries_of(set))
       if (std::find(entries.begin(), entries.end(), e) == entries.end()) entries.push_back(e);
-  CHECK(entries.size() == size_t(22));
+  CHECK(entries.size() == size_t(24));
   for (std::string_view entry : entries) {
     const auto& lines = world().declared.budgets;
     const bool own = std::any_of(lines.begin(), lines.end(),
