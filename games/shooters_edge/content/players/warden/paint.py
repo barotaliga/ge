@@ -201,14 +201,19 @@ def colours(part, p, n, m, sharp, sky):
             light[s] = l
             kind[s] = PANTS if k == b.TROUSER else SHIRT
             rgb[s] = tone((0.10, 0.08, 0.06)) * (l * 2)[:, None]
-    # Dried blood across the chest and the right arm, soot from below; mud up the boots.
+    # Mud and soot from the ground up.
     if part.name not in ("gun", "axe"):
         low = smooth(46, 4, p[:, 2] + 16 * (mid - 0.5)) * smooth(0.30, 0.62, mid + 0.35 * smooth(20, 0, p[:, 2]))
         rgb = mix(rgb, MUD * (0.7 + 0.6 * fine)[:, None], 0.75 * low * (kind != GLOW))
         light = light - 0.16 * low
     elif part.name == "axe":
-        blood = smooth(0.50, 0.60, cloud(p, 6.0, 5) + 0.10 * smooth(8, 19, p[:, 0])) * (p[:, 2] > 24)
-        rgb = mix(rgb, tone((0.090, 0.010, 0.006)), 0.8 * blood)
+        # A smith's temper drawn into the blade: straw behind the ground edge, then violet, then blue,
+        # running out into the dark forged steel at the eye.
+        steel = ((m == b.IRON) | (m == b.EDGE)) * (p[:, 0] > 3) * (1 - 0.7 * scratch) * (1 - 0.6 * groove)
+        back = p[:, 0] + 2.2 * (mid - 0.5)
+        for at, wide, hue, much in ((13.6, 1.5, (0.210, 0.140, 0.060), 0.45), (11.3, 1.3, (0.090, 0.050, 0.080), 0.45),
+                                    (8.6, 2.2, (0.045, 0.065, 0.115), 0.55)):
+            rgb = mix(rgb, tone(hue) * (0.8 + 0.4 * fine)[:, None], much * steel * np.exp(-(((back - at) / wide) ** 2)))
     return rgb, kind, light
 
 
