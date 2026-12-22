@@ -56,8 +56,7 @@
 // ge:keywords interpolation lerp cl_lerp entity-lerp draw-clock round-trip
 // ge:keywords cl_speedjump pm_speedjump easy-jump assisted_command kstockshare
 // ge:keywords voice voice-chat cl_voip push-to-talk microphone remote_mic autologin accountkey
-// ge:keywords client-presence invites q2-join remote_command cl_physfps move-rate
-// ge:keywords remote_mount_program mount_program two-programs
+// ge:keywords client-presence invites remote_command cl_physfps move-rate remote_mount_program
 // ge:skill net shooter
 // ge:test tests/shooters_edge_remote_test.cpp
 #pragma once
