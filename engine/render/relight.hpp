@@ -98,7 +98,7 @@ struct Relight {
   std::vector<Round> rounds;
   std::vector<bake::Light> still;  // the field's lamps as they were built
   std::vector<float> level;        // as last set
-  std::vector<uint32_t> staged_jobs;
+  std::vector<uint32_t> staged_jobs, staged_unseen;
   std::vector<uint8_t> staged_info, staged_lamps;
   uint32_t tiles = 0, nodes = 0;
   uint32_t stamp = 0;
@@ -125,9 +125,11 @@ RelightSheet relight_sheet(const relight::Field& field, uint32_t triangle);
 // Each still lamp's level (1: as built) for this frame; fewer than there are leave the others at 1.
 void set_relight_levels(Relight& relight, std::span<const float> levels);
 // The frame's guests and figures; writes the frame's buffers. Guests past kRelightGuests are
-// dropped, the last first, so hand the strongest over first.
+// dropped, the last first, so hand the strongest over first. `seen`, the frame's own block: a wall
+// it doesn't show asks the guests with a fifth of the rays, enough for the light it throws on; a
+// caller that draws more views than one (a mirror, a split screen) leaves it out.
 void prepare_relight(gpu::Device& device, Relight& relight, std::span<const bake::Light> guests,
-                     std::span<const RelightFigure> figures);
+                     std::span<const RelightFigure> figures, const FrameUniforms* seen = nullptr);
 // The passes `relight.guests` and `relight.bounce` (each only when it has work).
 void encode_relight(const Relight& relight, const gpu::PipelineSet& pipelines,
                     const TraceScene& trace, FrameRecorder& rec, wgpu::CommandEncoder& encoder);

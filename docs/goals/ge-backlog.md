@@ -13,3 +13,4 @@ work, and many of its wishes are no longer needed. A fresh list starts here.
 ## Checks
 
 - `node tools/similarity.mjs compare --tiles`: for each flagged function, the line ranges on both sides of every matched run (with `--show-source`), so a rewrite aims at what matched instead of guessing; saved a scratch copy of the tool patched to print them (M65a).
+- `ge check --release`: each changed file compiled as the merge queue compiles it (GCC, -O3, no sanitizers) with nothing written, so a warning only that build gives is seen before the push instead of ejecting the pull request (M48l).

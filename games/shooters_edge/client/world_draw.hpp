@@ -22,6 +22,7 @@
 // ge:keywords models items flames read_world begin_world world_compiled finish_world own_sky
 // ge:keywords background-load async-load title warm_world warm-up shadow-cubes
 // ge:keywords viewmodel held-weapon light-probe time_refresh timerefresh
+// ge:keywords picture_rect view_box
 // ge:skill render brush shooter
 #pragma once
 
@@ -43,6 +44,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/room_ear.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/view_behind.hpp"
 
 namespace ge::audio {
@@ -115,6 +117,13 @@ bool remake_world_models(ge::gpu::Device& device, WorldDraw& w, const SearchPath
 void set_world_hdr(double sdr_white, double headroom);
 
 void resize_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_t height);
+// Where the 3D view goes in a `width` x `height` window: the picture's `view_box`, or `view_size`'s
+// rectangle with none. The world's targets are made at its size, so its lens has the box's
+// proportions; the rest of the window is black for the 2D to cover.
+inline ViewRect picture_rect(const look::Picture& picture, int width, int height) {
+  const auto& box = picture.view_box;
+  return view_rect(width, height, picture.view_size, {box.x, box.y, box.w, box.h});
+}
 // vid_framegen (window_frame_gen.hpp): every world's frame from now on drawn into its shared
 // image and shown through it, the made frames between; null: drawn into the caller's target.
 struct WindowFrameGen;

@@ -209,28 +209,61 @@ bool lay(const bake::Scene& scene, double spacing, uint32_t most, Field& field) 
   return true;
 }
 
+using Planes = std::map<std::array<int64_t, 4>, uint32_t>;
+
+// A face's plane in steps (1/2048 of its normal, 2 mm), and where a part of it lies near the middle
+// of two steps, the other one: two triangles of one flat wall may round to either.
+struct PlaneKey {
+  std::array<int64_t, 4> at, other;
+
+  explicit PlaneKey(const Face& f) {
+    const double part[4] = {f.n[0] * 2048, f.n[1] * 2048, f.n[2] * 2048, f.d * 500};
+    for (size_t k = 0; k < 4; k++) {
+      at[k] = other[k] = std::llround(part[k]);
+      const double off = part[k] - static_cast<double>(at[k]);
+      if (std::fabs(off) > 0.25) other[k] += off > 0 ? 1 : -1;
+    }
+  }
+  // The sheet a face of this plane has made, or kNone.
+  uint32_t known(const Planes& planes) const {
+    for (unsigned turn = 0; turn < 16; turn++) {
+      std::array<int64_t, 4> k = at;
+      bool same = false;
+      for (size_t i = 0; i < 4; i++) {
+        if ((turn >> i & 1) == 0) continue;
+        same = same || other[i] == at[i];
+        k[i] = other[i];
+      }
+      if (same) continue;
+      if (const auto found = planes.find(k); found != planes.end()) return found->second;
+    }
+    return kNone;
+  }
+};
+
 }  // namespace
 
 void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lattice& lattice) {
   const auto tris = static_cast<uint32_t>(scene.triangles());
   field.tri_sheet.assign(tris, kNone);
   field.sheets.clear();
-  std::map<std::array<int64_t, 4>, uint32_t> planes;  // ordered, so a scene always sorts the same
+  Planes planes;
   for (uint32_t t = 0; t < tris; t++) {
     if (scene.materials[scene.tri_material[t]].sky) continue;
     const Face f = face_of(scene, t);
     if (!f.ok) continue;
-    const std::array<int64_t, 4> key = {std::llround(f.n[0] * 2048), std::llround(f.n[1] * 2048),
-                                        std::llround(f.n[2] * 2048), std::llround(f.d * 500)};
-    const auto [at, fresh] = planes.try_emplace(key, static_cast<uint32_t>(field.sheets.size()));
-    if (fresh) {
+    const PlaneKey key(f);
+    uint32_t sheet = key.known(planes);
+    if (sheet == kNone) {
+      sheet = static_cast<uint32_t>(field.sheets.size());
+      planes.emplace(key.at, sheet);
       Sheet sh{};
       for (int k = 0; k < 3; k++) sh.n[k] = f.n[k];
       sh.d = f.d;
       axes_of(f.n, sh.u, sh.v);
       field.sheets.push_back(sh);
     }
-    field.tri_sheet[t] = at->second;
+    field.tri_sheet[t] = sheet;
   }
   double spacing = spec.spacing;
   while (!lay(scene, spacing, spec.max_tiles, field)) spacing *= 1.25;

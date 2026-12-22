@@ -25,6 +25,8 @@ struct Sheet {
 @group(0) @binding(6) var<storage, read_write> means: array<vec4f>;
 @group(0) @binding(7) var pages: texture_storage_2d<rgba8unorm, write>;
 
+const kUnseen = 1u << 31u;  // on a job's tile: the frame doesn't show it, only its bounce is wanted
+
 var<workgroup> share: array<vec4f, 81>;
 var<workgroup> light: array<vec4f, 81>;
 var<workgroup> mixed: array<atomic<u32>, 4>;
@@ -52,7 +54,8 @@ fn guests_main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id
   if (job >= info.info.y) {
     return;
   }
-  let tile = jobs[job].x;
+  let tile = jobs[job].x & ~kUnseen;
+  let unseen = jobs[job].x >= kUnseen;
   let names = jobs[job].y;
   let ground = grounds[2u * tile];
   let s = sheets[ground.x];
@@ -60,7 +63,8 @@ fn guests_main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id
   // The plane's nearest point to the origin, then across it.
   let p = s.n.xyz * s.n.w + s.u.xyz * cell.x + s.v.xyz * cell.y;
   let o = p + s.n.xyz * 0.02;
-  let mine = used(tile, i);
+  // A tile out of sight: every fifth point, a knight's step apart, and no soft edges.
+  let mine = used(tile, i) && (!unseen || (at.x + 2u * at.y) % 5u == 0u);
   var got = vec4f(0.0);
   if (mine) {
     for (var k = 0u; k < 4u; k++) {
@@ -86,7 +90,7 @@ fn guests_main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id
       let g = info.guests[who];
       let to = g.pos - p;
       let dist = max(length(to), 1e-4);
-      if (atomicLoad(&mixed[k]) == 3u && dot(to, s.n.xyz) > 0.0) {
+      if (!unseen && atomicLoad(&mixed[k]) == 3u && dot(to, s.n.xyz) > 0.0) {
         let w = to / dist;
         let ax = normalize(cross(select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(w.y) > 0.9), w));
         let ay = cross(w, ax);

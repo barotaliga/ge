@@ -235,6 +235,23 @@ TEST(a_multiplayer_clients_types_are_read_by_its_own_numbers) {
   CHECK(s.models.size() == size_t{1});
 }
 
+TEST(a_matchs_mounted_gun_strikes_as_any_other) {
+  std::vector<std::string> texts(2048);
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(texts, gc::RtcwRelease::kMulti, 1);
+  constexpr int32_t kEvents = 40, kFlesh = 141, kWall = 142;
+  const std::vector<gc::RtcwEntityState> all{told(200, kEvents + kFlesh),
+                                             told(201, kEvents + kWall)};
+  cl::RtcwSceneIn in;
+  in.entities = all;
+  in.wire = true;
+  cl::RtcwScene s;
+  cl::rtcw_scene(book, in, &s);
+  CHECK(s.hits.size() == 2);
+  if (s.hits.size() != 2) return;
+  CHECK(s.hits[0].kind == cl::RtcwHitKind::kInBody);
+  CHECK(s.hits[1].kind == cl::RtcwHitKind::kRound);
+}
+
 TEST(every_weapon_a_figure_may_hold_has_a_model) {
   const std::vector<cl::RtcwSceneHeld> held = cl::rtcw_scene_held(gc::RtcwRelease::kSingle);
   CHECK(!held[size_t(gc::kRtcwWeaponMp40)].gun.empty());

@@ -87,6 +87,14 @@ ViewRect view_rect(int width, int height, int percent) {
   return {(width - w) / 2, (height - h) / 2, w, h};
 }
 
+ViewRect view_rect(int width, int height, int percent, const ViewRect& box) {
+  const int left = std::clamp(box.x, 0, width), top = std::clamp(box.y, 0, height);
+  const int right = std::clamp(box.x + box.w, left, width);
+  const int bottom = std::clamp(box.y + box.h, top, height);
+  if (right > left && bottom > top) return {left, top, right - left, bottom - top};
+  return view_rect(width, height, percent);
+}
+
 int screen_scale(int width, int height, int setting) {
   if (setting > 0) return std::min(setting, 10);
   // A window's short side: 2 from 720 lines (1280 across a tall one), 4 from 2160 (3840).

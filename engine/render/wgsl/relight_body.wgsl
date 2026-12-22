@@ -16,9 +16,15 @@ fn relight_room(b: RelightBody, w: vec3f) -> vec3f {
   return x * q.x + y * q.y + z * q.z;
 }
 
-// All the light on figure `k` at the world point `at`: `n` its normal there, `v` toward the eye,
-// `turn` a pixel's noise 0..1.
-fn relight_body(k: u32, s: Surface, at: vec3f, n: vec3f, v: vec3f, turn: f32) -> RelightSum {
+// A pixel's noise, 0..1, from its place on the screen.
+fn relight_turn(px: vec2f) -> f32 {
+  return fract(52.9829189 * fract(dot(px, vec2f(0.06711056, 0.00583715))));
+}
+
+// The lamps on figure `k` at the world point `at`: `face` the smooth surface's normal there, `n` the
+// fine one, `v` toward the eye, `turn` a pixel's noise 0..1.
+fn relight_body_lamps(k: u32, s: Surface, at: vec3f, face: vec3f, n: vec3f, v: vec3f,
+                      turn: f32) -> RelightSum {
   var sum = RelightSum(vec3f(0.0), vec3f(0.0));
   let b = relight.bodies[k];
   let high = clamp((at.y - b.place.x) * b.place.y, -1.0, 1.0);
@@ -37,9 +43,16 @@ fn relight_body(k: u32, s: Surface, at: vec3f, n: vec3f, v: vec3f, turn: f32) ->
       l = relight.guests[(who - relight.info.z) & 15u];
     }
     if (seen > 0.004) {
-      relight_lamp(&sum, l, seen, s, at, n, n, v, turn);
+      relight_lamp(&sum, l, seen, s, at, face, n, v, turn);
     }
   }
+  return sum;
+}
+
+// All the light on a plain skin.
+fn relight_body(k: u32, s: Surface, at: vec3f, n: vec3f, v: vec3f, turn: f32) -> RelightSum {
+  var sum = relight_body_lamps(k, s, at, n, n, v, turn);
+  let b = relight.bodies[k];
   let env = env_brdf(surface_f0(s), s.rough, max(dot(n, v), 1e-4));
   sum.diffuse += relight_room(b, n) * (1.0 - s.metal) * (1.0 - env);
   sum.specular += relight_room(b, reflect(-v, n)) * env;

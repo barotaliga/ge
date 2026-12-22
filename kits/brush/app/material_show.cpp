@@ -67,7 +67,7 @@ void set_material_show(gpu::Device& device, MaterialShow& show, int display_bits
 
 void encode_material_show(const MaterialShow& show, const gpu::PipelineSet& pipelines,
                           render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                          const wgpu::TextureView& target) {
+                          const wgpu::TextureView& target, const ShowBox& box) {
   wgpu::RenderPassColorAttachment colour{};
   colour.view = target;
   colour.loadOp = wgpu::LoadOp::Clear;
@@ -77,6 +77,8 @@ void encode_material_show(const MaterialShow& show, const gpu::PipelineSet& pipe
   desc.colorAttachmentCount = 1;
   desc.colorAttachments = &colour;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "material.show");
+  if (box.w > 0 && box.h > 0)  // the one triangle covers the viewport and no more
+    pass.SetViewport(float(box.x), float(box.y), float(box.w), float(box.h), 0, 1);
   pass.SetPipeline(pipelines.render(show.pipeline));
   pass.SetBindGroup(0, show.group);
   pass.Draw(3);

@@ -385,6 +385,25 @@ TEST(a_deform_of_the_normals_leans_them_and_moves_no_vertex) {
   CHECK(at.deforms[1].kind == 0);
 }
 
+TEST(flames_that_lick_upward_are_told_which_way_the_fire_rises) {
+  br::Material m;
+  br::Deform d;
+  d.kind = br::DeformKind::wave;
+  d.along_rise = 1;
+  d.wave = {.cycle = br::Cycle::sine, .amplitude = 10, .frequency = 0.5f};
+  m.deforms = {d};
+  m.stages.emplace_back().active = true;
+  // The map's own: straight up. An entity's: its fire's own way.
+  const ba::StageRecord wall = ba::fill_stage(m, 0, 1, ba::MaterialLook{});
+  CHECK(wall.deforms[0].kind == 5 && wall.deforms[0].down == 0 && wall.deforms[0].turn == 0.5f);
+  CHECK(wall.rise[0] == 0 && wall.rise[1] == 0 && wall.rise[2] == 1);
+  const ba::StageEntity runs{.rise = {0.6f, 0, 0.8f}};
+  const ba::StageRecord man = ba::fill_stage(m, 0, 1, ba::MaterialLook{}, nullptr, &runs);
+  CHECK(man.rise[0] == 0.6f && man.rise[2] == 0.8f);
+  m.deforms[0].along_rise = -1;
+  CHECK(ba::fill_stage(m, 0, 1, ba::MaterialLook{}).deforms[0].down == 1);
+}
+
 TEST(fog_covers_by_the_depth_looked_into_it) {
   CHECK(ba::fog_factor(1.0f / 512, 31.0f / 32) == 0);
   CHECK(ba::fog_factor(0, 1) == 0);

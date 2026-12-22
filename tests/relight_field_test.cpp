@@ -190,6 +190,7 @@ TEST(a_map_with_a_mood_keeps_its_brightness) {
   const b::Scene s = room();
   const b::Bvh tree = b::build_bvh(s);
   rl::Spec spec;
+  spec.mood = 1;
   const rl::Field f = rl::build_field(s, spec, [](uint32_t, const double[3], float rgb[3]) {
     rgb[0] = rgb[1] = rgb[2] = 0.5f;
     return true;
@@ -250,4 +251,23 @@ TEST(the_rest_is_the_corners_light_by_the_openness) {
   }
   CHECK(most_open > 1.05);
   CHECK(worst < 0.01);
+}
+
+// Two triangles of one flat wall whose planes round to either side of a step are still one wall:
+// one sheet, one lattice, no seam.
+TEST(a_flat_wall_is_one_sheet_wherever_its_plane_rounds) {
+  b::Scene s = room();
+  const size_t before = rl::build_field(s, lamps_alone()).sheets.size();
+  // A plane at 2.001 m is half a step from two whole ones: one triangle a hair before it, its
+  // neighbour a hair behind.
+  const float foot[3] = {-3, 0, 2.001f}, x[3] = {2, 0, 0}, up[3] = {0, 2, 0};
+  quad(s, foot, x, up);
+  const size_t corner = s.positions.size() - 12;
+  s.positions[corner + 5] += 0.0002f;
+  s.positions[corner + 11] += 0.0002f;
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  const size_t last = s.triangles() - 1;
+  CHECK(f.tri_sheet[last] != rl::kNone);
+  CHECK(f.tri_sheet[last] == f.tri_sheet[last - 1]);
+  CHECK(f.sheets.size() == before + 1);
 }

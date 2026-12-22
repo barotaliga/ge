@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Music a game directs itself**: its module says frame by frame which file plays, from where and how loud, and is told when the file has ended
 Exit: a game's screen answers `GameScreen::direct_music` with a packed file, whether it goes round, a restart count and the loudness of the music and of every other sound; the window plays it on the music's bus, tells its end once, and keeps the player's volumes, `music`, `cd` and the off switch in force
 Labs: none (`tests/shooters_edge_directed_music_test.cpp`)

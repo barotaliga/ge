@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **The third generation's spellings shared**: a config or menu written for any game on the technology sets ours by the same names
 Exit: `games/shooters_edge/classic/gen3_spellings.hpp` registers the settings, commands and key names every game of the generation spells alike, and Quake III Arena calls it and registers only its own
 Labs: none (settings alone)

@@ -400,9 +400,15 @@ bool read_from_pack(const std::string& pack, std::string_view path, std::vector<
     return false;
   };
   uint8_t head[kHeader];
-  if (!f || !f.read(reinterpret_cast<char*>(head), kHeader) || head[0] != 'P' || head[1] != 'A' ||
-      head[2] != 'C' || head[3] != 'K')
-    return refuse("not a pack");
+  if (!f || !f.read(reinterpret_cast<char*>(head), kHeader) || head[0] != 'P')
+    return refuse("not a pack or a zip");
+  if (head[1] == 'K') {
+    std::string why;
+    if (read_zip_file(pack, path, out, &why)) return true;
+    if (error) *error = "vfs: " + why;
+    return false;
+  }
+  if (head[1] != 'A' || head[2] != 'C' || head[3] != 'K') return refuse("not a pack or a zip");
   const auto u32 = [](const uint8_t* b) {
     return uint32_t(b[0]) | uint32_t(b[1]) << 8 | uint32_t(b[2]) << 16 | uint32_t(b[3]) << 24;
   };

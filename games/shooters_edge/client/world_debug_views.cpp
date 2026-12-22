@@ -106,6 +106,7 @@ void encode_bsp_tris(WorldDraw& f, wgpu::CommandEncoder& e, const wgpu::TextureV
   desc.colorAttachmentCount = 1;
   desc.colorAttachments = &colour;
   wgpu::RenderPassEncoder pass = f.rec.render(e, desc, "bsp.tris");
+  pass.SetViewport(float(f.seen.x), float(f.seen.y), float(f.seen.w), float(f.seen.h), 0, 1);
   ba::encode_material_lines(f.tris, f.pipelines, pass);
   ++f.rec.current().draws;
   pass.End();

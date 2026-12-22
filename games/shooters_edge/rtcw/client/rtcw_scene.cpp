@@ -342,6 +342,8 @@ void add_figure(Told& t) {
       sinks != 0 && t.in.time_ms > sinks)
     f.origin[2] -= kDeep * static_cast<float>(t.in.time_ms - sinks) / kDeepIn;
   f.team = t.s.team;
+  constexpr float kCommon = 18;  // half as wide as a body is
+  f.girth = static_cast<float>(t.s.solid & 0xff) / kCommon;
   f.stands = t.s.ground_entity != gc::kRtcwEntityNone;
   f.alight = flames_on(t.s, f, t.in.time_ms);
   breathe_fire(t, f);
@@ -585,6 +587,10 @@ constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss 
                   kSlickGone = 119, kDust = 131, kGate = 140, kMortar = 103;
 int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
   if (number == 0) return 0;
+  // A match tells a mounted gun's rounds apart; they strike as any other's.
+  constexpr int32_t kMountedFlesh = 141, kMountedWall = 142;
+  if (in.wire && number == kMountedFlesh) return kFleshHit;
+  if (in.wire && number == kMountedWall) return kWallHit;
   for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone,
                           kInPieces, kApart, kEffect, kSmallBlast, kGreatBlast, kShards, kSmoke,
                           kDust, kLeak, kSlick, kSlickGone, kGate, kMortar})
