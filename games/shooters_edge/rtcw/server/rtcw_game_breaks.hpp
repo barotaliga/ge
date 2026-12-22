@@ -35,6 +35,7 @@
 #include <vector>
 
 #include "shooters_edge/rtcw/server/rtcw_entity.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
 
 namespace shooters_edge::server {
 
@@ -69,10 +70,13 @@ struct RtcwBreakable {
 struct RtcwDoorNamed {
   int32_t entity = 0;
   int32_t user = -1;
+  RtcwDoorManner manner = RtcwDoorManner::kPlain;
 };
 
 struct RtcwBreaks {
   std::vector<RtcwBreakable> all;
+  // How what is being used now was: the doors it names open so.
+  RtcwDoorManner manner = RtcwDoorManner::kPlain;
   std::vector<RtcwDoorNamed> doors;  // to be opened, for whoever set it off
   int32_t broken = 0;
   int32_t unanswered = 0;  // things named that these rules cannot use yet

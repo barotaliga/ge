@@ -218,6 +218,7 @@ TEST(brushes_that_only_touch_stop_nobody_and_some_wait_to_be_used) {
     CHECK_MSG(t.pane(1).r.contents == m.contents, m.keys);
     CHECK_MSG(t.pane(1).r.linked == m.there, m.keys);
     sv::rtcw_use_entity(*t.r, sv::kRtcwSpFirstEntity + 1, 0);
-    CHECK_MSG(t.pane(1).r.linked, m.keys);
+    // A static brush used is there no more; what waited is there from now on.
+    CHECK_MSG(t.pane(1).r.linked == (m.contents != kAll), m.keys);
   }
 }
