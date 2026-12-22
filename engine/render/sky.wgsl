@@ -227,8 +227,12 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     // over a sky it outshines a few times, not a white blot.
     let top = white_luminance() * mix(14.0, 400.0, smoothstep(0.02, 0.3, sun_y));
     let l = max(dot(disc, kLuma), 1e-20);
+    // The Earth's own edge hides what of it has set, where no land is drawn to do it.
+    let eye_r = radius_at(frame.eye.y);
+    let dip = -sqrt(max(1.0 - (kGroundRadius / eye_r) * (kGroundRadius / eye_r), 0.0));
+    let above = smoothstep(dip - 0.5 * px, dip + 0.5 * px, d.y);
     let edge = 1.0 - smoothstep(0.97, 1.0, x);
-    colour += disc * (min(top * (1.0 - exp(-l / top)), l) / l * edge * (1.0 - frame.weather.y));
+    colour += disc * (min(top * (1.0 - exp(-l / top)), l) / l * edge * above * (1.0 - frame.weather.y));
   }
   // THE SKY'S STYLE: the second sun, the nebula and the stars by day, the planet over them, the
   // glow from below; behind the deck's share and lost in a fog's or a fall's air as the night is.

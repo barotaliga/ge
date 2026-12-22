@@ -37,6 +37,7 @@ struct Domes {
 #include "render/wgsl/cloud_shape.wgsl"
 #include "render/wgsl/cloud_march.wgsl"
 #include "render/wgsl/cloud_glow.wgsl"
+#include "render/wgsl/high_air.wgsl"
 
 // Where far cloud starts and ends melting into the sky (m).
 const kFadeNear = 45000.0;
@@ -110,18 +111,6 @@ fn key_at(d: vec3f, t: f32, shift: vec4f, down: f32) -> vec4f {
   return mix(a, b, share.y);
 }
 
-// A key light's colour at height `y` over a point `along` (m) toward it from the eye: the light
-// through the air there, over that place's own horizon, the sun's disc sinking through it.
-fn light_there(moon: bool, y: f32, d: vec3f, dist: f32) -> vec3f {
-  let to = select(frame.night_sun, frame.moon, moon);
-  let r = radius_at(y);
-  let up = (r * to.y + dist * 1e-3 * dot(d, to.xyz)) / (r + 1e-3 * dist * max(d.y, 0.0));
-  let edge = -sqrt(max(1.0 - (kGroundRadius / r) * (kGroundRadius / r), 0.0));
-  let disc = smoothstep(edge - 0.003, edge + 0.006, up);
-  return transmittance_to_top(transmittance_lut, linear_clamp, r, max(up, edge + 1e-4)) *
-         (to.w * frame.weather.x * disc);
-}
-
 struct Lit {
   light: vec3f,
   through: f32,
@@ -138,25 +127,6 @@ fn lit_by(v: vec4f, i: i32, d: vec3f, moon: bool) -> vec3f {
   // THE LIGHTNING inside it, scattered on and on: what makes a flash deep in a tower light it whole.
   light += flash_light(frame.eye.xyz + d * dist, 0.02) * (cover / (4.0 * PI));
   return light + glow_round(key, v.b, i, d, moon);
-}
-
-// The air before a cloud `dist` m off: what it hides of `light`, and the sky's own light it puts
-// there, the share of the whole ray's air that lies before the cloud.
-fn through_air(light: vec3f, cover: f32, d: vec3f, dist: f32) -> vec3f {
-  let r0 = kGroundRadius + max(frame.eye.w, 0.0);
-  let mu = max(d.y, -0.01);
-  let whole = max(transmittance_to_top(transmittance_lut, linear_clamp, r0, max(mu, 0.0005)), vec3f(1e-5));
-  let km = dist * 1e-3;
-  let r1 = sqrt(r0 * r0 + km * km + 2.0 * r0 * mu * km);
-  let mu1 = (r0 * mu + km) / r1;
-  let past = max(transmittance_to_top(transmittance_lut, linear_clamp, r1, mu1), vec3f(1e-5));
-  let before = clamp(whole / past, vec3f(0.0), vec3f(1.0));
-  let share = clamp((1.0 - before) / max(1.0 - whole, vec3f(1e-4)), vec3f(0.0), vec3f(1.0));
-  var c = light * before + sky_luminance(d) * share * cover;
-  if (frame.weather.z > 0.0) {
-    c = mix(veil_luminance() * cover, c, exp(-frame.weather.z * dist));
-  }
-  return c;
 }
 
 // Layer `i` along `d`, its light premultiplied and what it lets through.

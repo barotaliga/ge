@@ -13,6 +13,8 @@
 #include "prof/zones.hpp"
 #include "render/lights.hpp"
 #include "render/sky.wgsl.hpp"
+#include "render/aircraft.hpp"
+#include "render/aircraft.wgsl.hpp"
 #include "render/sky_maps.hpp"
 #include "render/sky_shafts.wgsl.hpp"
 #include "render/stars.wgsl.hpp"
@@ -87,6 +89,15 @@ void make_sky_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Sky& sky,
   sd.depthStencil = &depth;
   sd.fragment = &star_fragment;
   sky.p_stars = pipelines.add_render(device, sd);
+
+  // The airliners and their trails: premultiplied over the sky, their lights with no cover.
+  const wgpu::ShaderModule flights = gpu::create_shader(device, wgsl::aircraft, "aircraft");
+  add.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+  star_fragment.module = flights;
+  sd.label = "sky.flights";
+  sd.vertex.module = flights;
+  sd.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+  sky.p_flights = pipelines.add_render(device, sd);
 }
 
 }  // namespace
@@ -315,6 +326,9 @@ void create_sky_faces(gpu::Device& device, Sky& sky) {
       upload_sky_map(device, "sky.galaxy", galaxy_prepared(), wgpu::TextureFormat::RGBA8Unorm);
   sky.stars = create_star_buffer(device);
   sky.field_group = make_group(device, "sky.star_field", sky.field_layout, {sky.stars});
+  sky.flights = create_flight_buffer(device);
+  sky.flight_group = make_group(device, "sky.flights", sky.field_layout, {sky.flights});
+  sky.queue = device.queue;
   sky.moon = create_moon_texture(device);
   sky.moons = create_moon_maps(device);
   sky.star_group =
@@ -433,6 +447,7 @@ void prepare_sky(Sky& sky, const FrameView& view) {
     sky.aerial_age = 0;
   }
   sky.build_shafts = shafts_lit(view);
+  sky.draw_flights = sky.flights && view.weather.cover < 1 ? write_flights(sky.queue, sky.flights, view) : 0;
   // None under a whole deck, nor by day but in a style's sky that shows them.
   sky.draw_stars = (view.night.dark_sky > 0 || view.style.stars > 0) && view.weather.cover < 1;
   sky.built = true;
@@ -524,6 +539,12 @@ void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder
     pass.SetPipeline(pipelines.render(sky.p_stars));
     pass.SetBindGroup(1, sky.field_group);
     pass.Draw(4, static_cast<uint32_t>(star_field().size() / 4));
+    ++rec.current().draws;
+  }
+  if (sky.draw_flights > 0) {
+    pass.SetPipeline(pipelines.render(sky.p_flights));
+    pass.SetBindGroup(1, sky.flight_group);
+    pass.Draw(kFlightVertices, static_cast<uint32_t>(sky.draw_flights));
     ++rec.current().draws;
   }
   pass.End();

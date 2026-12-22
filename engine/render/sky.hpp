@@ -78,6 +78,12 @@ struct Sky {
   wgpu::BindGroupLayout field_layout;
   wgpu::BindGroup field_group;
   uint32_t p_stars = 0;
+  // The airliners (render/aircraft.hpp): their buffer, group and pipeline, and how many this frame.
+  wgpu::Buffer flights;
+  wgpu::BindGroup flight_group;
+  uint32_t p_flights = 0;
+  int draw_flights = 0;
+  wgpu::Queue queue;
   bool draw_stars = false;  // some star can be seen this frame (prepare_sky)
   MoonTexture moon;   // the moon's albedo map (render/moon.hpp), beside it
   MoonMaps moons;     // other worlds' moons' maps (render/moon_maps.hpp), beside that

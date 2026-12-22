@@ -37,6 +37,7 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/png.hpp"
 #include "lab/raster.hpp"
+#include "render/aircraft.hpp"
 #include "render/bloom.hpp"
 #include "render/cloud_kinds.hpp"
 #include "render/clouds.hpp"
@@ -73,6 +74,8 @@ struct Scene {
   const char* clouds;
   double cover = -1;  // the first layer's cover; < 0: the middle of its kind's band
   bool at_moon = false;  // the heading and the pitch are off the moon's place
+  int flights = 0;       // the airliners crossing (render/aircraft.hpp)
+  bool at_flight = false;  // the heading and the pitch are off the nearest one's place
 };
 constexpr Scene kScenes[] = {
     {"noon", "FAIR DAY, NOON", "white heaps with grey flat bases at one height, ice streaks over "
@@ -110,6 +113,14 @@ constexpr Scene kScenes[] = {
      -1, 0, false, 2.6, 7, ""},
     {"night-wide", "THE WHOLE NIGHT", "the constellations and the galaxy's arch over the land", 10, 12,
      0, false, 21.5, 210, true, 38, 100, ""},
+    {"trails", "AIRLINERS OVER A CLEAR MORNING", "thin double threads behind each, old ones spread and "
+     "torn, one or two crossing", 5, 3, 22, true, -1, 100, false, -12, 70, "", -1, false, 9, true},
+    {"trails-dusk", "TRAILS AFTER SUNSET", "trails still burning gold and pink over a darkening "
+     "land", 9, 20, -2.5, false, -1, 10, false, 16, 65, "", -1, false, 7},
+    {"trails-night", "AN AIRLINER BY NIGHT", "red and white blinking lights among the stars", 10, 12, 0,
+     false, 21.5, 0, true, -4, 50, "", -1, false, 9, true},
+    {"airliner", "AN AIRLINER THROUGH A GLASS", "swept wings and a tail, two threads starting behind it",
+     5, 3, 30, true, -1, 0, false, 0, 1.2, "", -1, false, 9, true},
 };
 
 struct Frame {
@@ -205,16 +216,30 @@ void lay_clouds(const Scene& s, const std::string& stack, double t, gr::FrameVie
   }
 }
 
+constexpr double kMiddle[3] = {0, 0, 0};
+
 gr::FrameView view_of(const Scene& s, const When& w, double heading, double t,
                       const std::string& stack) {
   gr::FrameView v;
   v.eye[1] = 12;
   v.altitude_m = 450;
+  v.traffic.flights = s.flights;
   v.heading = heading;
   v.pitch = s.pitch * kDeg + (s.at_moon ? w.moon.elevation : 0);
   v.fov_y = 2 * gc::libm::atan(gc::libm::tan(s.fov * kDeg / 2) * 9 / 16);
   v.near_m = 0.1;
   v.time_s = t;
+  if (s.at_flight) {  // the heading and the pitch are off the nearest airliner
+    double best = 1e18;
+    for (const gr::Flight& f : gr::flights_at(v.traffic, t, kMiddle)) {
+      const double x = f.position[0] - v.eye[0], z = f.position[2] - v.eye[2];
+      const double y = f.position[1] - v.altitude_m - v.eye[1], flat = std::sqrt(x * x + z * z);
+      if (flat + 0.5 * y > best) continue;
+      best = flat + 0.5 * y;
+      v.heading = gc::libm::atan2(x, z) + s.heading * kDeg;
+      v.pitch = gc::libm::atan2(y, flat) + s.pitch * kDeg;
+    }
+  }
   v.sun_elevation = w.sun.elevation;
   v.sun_azimuth = w.sun.azimuth;
   lay_clouds(s, stack, t, v);
