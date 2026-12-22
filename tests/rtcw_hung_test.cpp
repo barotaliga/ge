@@ -81,8 +81,7 @@ cl::RtcwScene seen(const std::vector<gc::RtcwEntityState>& all, const char* tag 
     text = truck_file();
     return true;
   });
-  const cl::RtcwSceneBook book =
-      cl::rtcw_scene_book(level_texts(tag), gc::RtcwRelease::kSingle, 0);
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(tag), gc::RtcwRelease::kSingle, 0);
   cl::RtcwSceneIn in;
   in.entities = all;
   in.time_ms = 1000;

@@ -190,9 +190,9 @@ struct RtcwScene : GameScene {
 struct RtcwSceneIn {
   std::span<const ge::classic::RtcwEntityState> entities;
   int32_t time_ms = 0;
-  int32_t own_client = -1;  // the viewer's, -1 none
-  float between = 1;        // the share of the way from the last server frame to this one
-  bool wire = false;        // `entities` carry a multiplayer client's type numbers
+  int32_t own_client = -1;        // the viewer's, -1 none
+  float between = 1;              // the share of the way from the last server frame to this one
+  bool wire = false;              // `entities` carry a multiplayer client's type numbers
   RtcwTagModels* tags = nullptr;  // null: hung things stand at their owners' middles
 };
 

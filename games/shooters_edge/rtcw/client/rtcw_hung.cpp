@@ -1,3 +1,9 @@
+// See rtcw_hung.hpp.
+//
+// ge:summary Things of a Wolfenstein level that hang on another's tag, placed where it stands now
+// ge:keywords rtcw rtcw_hung tag attach hung wheel saw-blade train part client
+// ge:skill shooter morph
+// ge:test tests/rtcw_hung_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_hung.hpp"
 
 #include <algorithm>
