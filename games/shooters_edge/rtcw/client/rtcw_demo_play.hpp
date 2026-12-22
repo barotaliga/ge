@@ -105,6 +105,7 @@ struct RtcwDemoView final : DemoModuleView {
   hud::RtcwHudMemory hud;
   hud::RtcwMatchTold match;          // of a multiplayer server alone
   int32_t message = 0, command = 0;  // the numbers of the snapshot and the newest server command
+  bool held_back = false;            // the snapshot waited for the player's rate
   int32_t taken_item = 0;            // the row of what `hud.taken` names
   RtcwMusicTold music;
   RtcwPagesTold pages;

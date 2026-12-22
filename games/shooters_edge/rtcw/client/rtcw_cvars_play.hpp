@@ -38,6 +38,7 @@ struct RtcwCallSwitches {
 struct RtcwOwnView {
   RtcwCallSwitches calls;
   ge::classic::StrideFeel stride;
+  int32_t finds = 1;      // an item looked at brightens: 0 never, 1 yes, 2 looked at or not
   bool footsteps = true;  // steps, splashes and strokes in water heard
 };
 

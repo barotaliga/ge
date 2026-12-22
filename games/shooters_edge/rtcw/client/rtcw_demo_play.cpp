@@ -383,6 +383,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->texts = p.texts;
   view->message = shot.message;
   view->command = shot.command;
+  view->held_back = (shot.flags & ge::gen3::kSnapRateDelayed) != 0;
   view->book = p.book;
   view->tags = p.files ? p.files->tags : nullptr;
   view->player = copy;

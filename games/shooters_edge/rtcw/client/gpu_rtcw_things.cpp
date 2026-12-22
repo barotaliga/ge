@@ -29,6 +29,7 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_shades.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
+#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_debris.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
@@ -636,9 +637,11 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
 // An item the eye rests on brightens.
 void RtcwThings::light_items(const RtcwScene& scene, const RtcwGlowEye& eye) {
   item_light_.clear();
+  const int32_t finds = rtcw_own_view().finds;
   for (const RtcwSceneModel& told : scene.models) {
     if (!told.item) continue;
-    const bool seen = rtcw_looks_at(eye, told.origin) && in_sight(scene, eye.at, told.origin);
+    const bool seen = finds > 1 || (finds > 0 && rtcw_looks_at(eye, told.origin) &&
+                                    in_sight(scene, eye.at, told.origin));
     item_light_[told.entity] = step_rtcw_find(item_fades_[told.entity], seen, scene.time_ms);
   }
 }

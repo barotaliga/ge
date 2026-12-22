@@ -51,6 +51,11 @@ constexpr Key kKeys[] = {
     {"reload", {}, &Command::weapon_buttons, gc::kRtcwWeaponReload, "Reloads"},
     {"leanleft", {}, &Command::weapon_buttons, gc::kRtcwWeaponLeanLeft, "Leans to the left"},
     {"leanright", {}, &Command::weapon_buttons, gc::kRtcwWeaponLeanRight, "Leans to the right"},
+    {"dropweapon",
+     {},
+     &Command::weapon_buttons,
+     gc::kRtcwWeaponDrop,
+     "Puts down the two-handed weapon you carry, in a multiplayer match, to take up another"},
     {"kick", {}, nullptr, 0, "Kicks"},
 };
 

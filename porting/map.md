@@ -153,6 +153,7 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/client/rtcw_event_sounds.cpp` | `rtcw/RTCW-SP/src/cgame/cg_event.c`, `cg_weapons.c`, `cg_draw.c` | CG_EntityEvent's sounds, CG_FireWeapon, CG_RegisterWeapon's sounds, CG_MissileHitWall, CG_MissileHitPlayer, CG_Bullet, CG_PainEvent |
 | `games/shooters_edge/rtcw/client/rtcw_eye.cpp` | `rtcw/RTCW-SP/src/cgame/cg_view.c`, `cg_playerstate.c`, `cg_draw.c`, `cg_event.c` | CG_OffsetFirstPersonView CG_KickAngles CG_DamageFeedback CG_DamageBlendBlob CG_StartShakeCamera CG_CalcShakeCamera CG_WeaponFireRecoil CG_Concussive CG_RumbleEfx |
 | `games/shooters_edge/rtcw/client/rtcw_held.cpp` | `rtcw/RTCW-SP/src/cgame/cg_weapons.c` | CG_ParseWeaponConfig CG_RegisterWeapon CG_WeaponAnimation CG_GetPartFramesFromWeap CG_CalculateWeaponPosition CG_AddPlayerWeapon CG_AddPlayerFoot CG_AddViewWeapon |
+| `games/shooters_edge/rtcw/client/rtcw_match_loading.cpp` | `rtcw/RTCW-MP/src/ui/ui_main.c`, `RTCW-MP/src/cgame/cg_info.c` | UI_DrawConnectScreen, CG_DrawInformation: the level's picture |
 | `games/shooters_edge/rtcw/client/rtcw_match_screen.cpp` | `rtcw/RTCW-MP/src/cgame/cg_draw.c`, `cg_consolecmds.c` | the crosshair's player, +scores, when scores are asked for |
 | `games/shooters_edge/rtcw/client/rtcw_match_window.cpp` | `rtcw/RTCW-MP/src/cgame/cg_consolecmds.c`, `cg_servercmds.c` | OpenLimboMenu mp_QuickMessage VoiceChat LimboMessage |
 | `games/shooters_edge/rtcw/client/rtcw_music.cpp` | `rtcw/RTCW-SP/src/client/snd_dma.c`, `cgame/cg_main.c`, `cg_servercmds.c` | S_StartBackgroundTrack S_FadeStreamingSound S_FadeAllSounds S_CheckForQueuedMusic CG_StartMusic CG_QueueMusic |
@@ -170,6 +171,7 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/defs/rtcw_sp_items.cpp` | `rtcw/RTCW-SP/src/game/bg_misc.c`, `bg_public.h` | bg_itemlist gitem_t itemType_t powerup_t holdable_t wkey_t BG_FindItem BG_FindItem2 BG_FindItemForWeapon BG_FindItemForPowerup BG_FindItemForHoldable BG_FindItemForKey BG_FindItemForAmmo |
 | `games/shooters_edge/rtcw/defs/rtcw_sp_weapons.cpp` | `rtcw/RTCW-SP/src/game/bg_misc.c`, `bg_public.h` | ammoTable weapAlts weapon_t meansOfDeath_t |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_bars.cpp` | `rtcw/RTCW-SP/src/cgame/cg_weapons.c`, `cg_ents.c` | CG_DrawWeaponSelect CG_DrawHoldableSelect |
+| `games/shooters_edge/rtcw/hud/rtcw_hud_connection.cpp` | `rtcw/RTCW-MP/src/cgame/cg_draw.c` | CG_DrawLagometer CG_DrawDisconnect: places |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_corner.cpp` | `rtcw/RTCW-SP/src/cgame/cg_draw.c`, `RTCW-MP/src/cgame/cg_draw.c` | CG_DrawUpperRight: CG_DrawSnapshot CG_DrawFPS CG_DrawTimer |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_exit.cpp` | `rtcw/RTCW-SP/src/cgame/cg_info.c` | CG_DrawExitStats |
 | `games/shooters_edge/rtcw/hud/rtcw_hud_file.cpp` | `rtcw/RTCW-SP/src/cgame/cg_newDraw.c`, `cg_main.c` | CG_LoadHudMenu CG_OwnerDraw, the HUD's menu files |
