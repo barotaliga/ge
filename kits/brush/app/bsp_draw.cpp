@@ -411,27 +411,38 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     } else {
       at_pass("bsp.figures.at", 0);
     }
-    wgpu::RenderPassColorAttachment hidden{};
-    hidden.view = d.figure_hidden_view;
-    hidden.loadOp = wgpu::LoadOp::Clear;
-    hidden.storeOp = wgpu::StoreOp::Store;
-    hidden.clearValue = {0, 0, 0, 0};
-    wgpu::RenderPassDescriptor desc{};
-    desc.colorAttachmentCount = 1;
-    desc.colorAttachments = &hidden;
+    // One triangle over `view`; with no pipeline it is cleared alone.
+    const auto hidden_pass = [&](const char* name, const wgpu::TextureView& view,
+                                 const wgpu::BindGroup& group, uint32_t pipeline) {
+      wgpu::RenderPassColorAttachment hidden{};
+      hidden.view = view;
+      hidden.loadOp = wgpu::LoadOp::Clear;
+      hidden.storeOp = wgpu::StoreOp::Store;
+      hidden.clearValue = {0, 0, 0, 0};
+      wgpu::RenderPassDescriptor desc{};
+      desc.colorAttachmentCount = 1;
+      desc.colorAttachments = &hidden;
+      wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
+      if (pipeline != gpu::PipelineSet::kNone) {
+        pass.SetPipeline(pipelines.render(pipeline));
+        pass.SetBindGroup(0, frame.ground);
+        pass.SetBindGroup(1, d.trace.group);
+        pass.SetBindGroup(2, group);
+        if (d.pages) pass.SetBindGroup(3, d.pages->group());
+        pass.Draw(3);
+        ++rec.current().draws;
+      }
+      pass.End();
+    };
     // With the rays alone the figures' light is cleared (none hidden): the faces read it all the
     // same.
-    wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.figures");
-    if (figures) {
-      pass.SetPipeline(pipelines.render(d.p_figures));
-      pass.SetBindGroup(0, frame.ground);
-      pass.SetBindGroup(1, d.trace.group);
-      pass.SetBindGroup(2, d.figure_group);
-      if (d.pages) pass.SetBindGroup(3, d.pages->group());
-      pass.Draw(3);
-      ++rec.current().draws;
-    }
-    pass.End();
+    if (figures)
+      hidden_pass("bsp.figures.half", d.figure_half_view, d.figure_half_group,
+                  d.figures_dry ? d.p_figures_half_dry : d.p_figures_half);
+    hidden_pass("bsp.figures", d.figure_hidden_view, d.figure_group,
+                !figures        ? gpu::PipelineSet::kNone
+                : d.figures_dry ? d.p_figures_dry
+                                : d.p_figures);
     if (rays) {
       wgpu::RenderPassColorAttachment out{};
       out.view = d.rays_out_view;

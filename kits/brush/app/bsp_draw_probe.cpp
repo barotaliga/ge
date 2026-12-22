@@ -355,7 +355,9 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
                            d.mover_rows.size() * sizeof(GpuMover));
   d.lights = r::make_buffer(device, "bsp.lights", sizeof(GpuLight) * kMaxFrameLights,
                             wgpu::BufferUsage::Storage);
-  d.grid = r::make_buffer(device, "bsp.grid", sizeof(uint32_t) * (kGridCells + 1 + kMaxGridRefs),
+  d.figure_words.assign(kFigureCellWords + size_t(kCasterLights) * kWayWords, 0);
+  d.grid = r::make_buffer(device, "bsp.grid",
+                          sizeof(uint32_t) * (kFigureWordsAt + d.figure_words.size()),
                           wgpu::BufferUsage::Storage);
   d.grid_rows.assign(kGridCells + 1 + kMaxGridRefs, 0);
   d.jobs = r::make_buffer(device, "bsp.jobs",
@@ -592,7 +594,7 @@ void create_bsp_targets(gpu::Device& device, BspDraw& d, const r::FrameTargets& 
   d.copy_group = r::make_group(device, "bsp.copy", d.fix_layout, {targets.hdr_view, d.uniform});
   // The figures' own pass's two pictures (bsp.wgsl's figure_at, figure_hidden): the modern look's.
   d.figure_at_view = {};
-  d.figure_hidden_view = {};
+  d.figure_half_view = d.figure_hidden_view = {};
   d.rays_out_view = {};
   d.rays_history_view = {};
   if (d.options.mode == Mode::v2) {
@@ -603,8 +605,11 @@ void create_bsp_targets(gpu::Device& device, BspDraw& d, const r::FrameTargets& 
     d.figure_hidden = r::make_texture(device, "bsp.figures", targets.width, targets.height, 1,
                                       kFigureHiddenFormat, use);
     d.figure_hidden_view = d.figure_hidden.CreateView();
-    // "bsp.rays" (BspDraw::rays): half the size, rounded up; the history a copy of it.
+    // Half the size, rounded up: the figures' light at a pixel of each four, and "bsp.rays"
+    // (BspDraw::rays) with its history, a copy of it.
     const uint32_t hw = (targets.width + 1) / 2, hh = (targets.height + 1) / 2;
+    d.figure_half = r::make_texture(device, "bsp.figures.half", hw, hh, 1, kFigureHalfFormat, use);
+    d.figure_half_view = d.figure_half.CreateView();
     d.rays_out = r::make_texture(device, "bsp.rays", hw, hh, 1, kRaysFormat,
                                  use | wgpu::TextureUsage::CopySrc);
     d.rays_out_view = d.rays_out.CreateView();

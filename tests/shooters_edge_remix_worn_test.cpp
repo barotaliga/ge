@@ -204,6 +204,36 @@ TEST(the_classic_games_map_plays_on_q2_rules_with_q2_items) {
   CHECK(std::fabs(at.z - stood.z) < 1.0f);
 }
 
+// Quake III Arena's map in Quake II (M18u14): Quake II's rules play it, though the map is of the
+// family the arena's own rules take, with the arena's launcher become Quake II's.
+TEST(an_arena_map_plays_on_q2_rules) {
+  br::Fixture f = br::sample_fixture();
+  br::Entity start;
+  start.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 32"}};
+  br::Entity rocket;
+  rocket.pairs = {{"classname", "weapon_rocketlauncher"}, {"origin", "300 300 24"}};
+  f.entities = {start, rocket};
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(br::write_bsp(f, br::Family::v46, &bytes, &error), error);
+  cl::RemixFiles remix;
+  remix.played = "q2";
+  remix.state.on = true;
+  remix.state.other = "q3";
+  CHECK(cl::add_archive(remix.files, "pak0.pak", pack({{"maps/yard.bsp", bytes}}), error));
+  std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map({}, "yard", &remix, error);
+  CHECK_MSG(map != nullptr, error);
+  if (!map) return;
+  CHECK(map->from_game == "q3" && map->played_by == "q2" && !map->program_rules);
+  ge::progs::Progs progs;
+  CHECK_MSG(cl::baseline_progs(progs, error), error);
+  cl::Listen l;
+  CHECK_MSG(cl::listen_start(l, progs, std::move(map), shooters_edge::net::listen_options(), error),
+            error);
+  if (l.rules == nullptr) return;
+  CHECK(shooters_edge::server::q2_of(*l.rules) != nullptr);
+}
+
 // The players' bodies (M18u6): `cr_physics` gives the played game's move the other game's physics
 // by server lines: the classic rules' settings Quake II's run, friction, air,
 // landing, the stair jump and water (each line one the settings take) and the arena's harm from a

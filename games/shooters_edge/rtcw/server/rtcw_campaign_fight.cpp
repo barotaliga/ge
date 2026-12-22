@@ -467,6 +467,7 @@ void rtcw_campaign_attack(const RtcwThinker& t) {
 void rtcw_campaign_idle_reload(const RtcwThinker& t) {
   constexpr float kFull = 0.75F;
   const gc::RtcwPlayerState& ps = t.ps();
+  if (t.fight().no_reload_until >= t.now()) return;
   if (t.marked(gc::kRtcwCastNoReload) || ps.ammo[gc::rtcw_sp_ammo_slot(ps.weapon)] == 0) return;
   const auto enough =
       static_cast<int32_t>(kFull * static_cast<float>(gc::rtcw_sp_weapon(ps.weapon).clip_most));

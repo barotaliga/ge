@@ -41,7 +41,7 @@
 //   `cast_commands` for the game's move to run, from the hands its move left (its stride and the
 //   pace its chase slowed to, its view locked where a way set it).
 // - **The scripts' commands** (rtcw_campaign_host.hpp lists those it does): any other finishes at
-//   once and is counted in `waiting` until the step that does it lands (sounds, cameras).
+//   once and is counted in `waiting` until the step that does it lands (cameras, saves).
 // - **Bodies**: each character wears its skin's figure as it joins (`game.anims`, whose files the
 //   game hands in before the start), and the campaign plays its events on it.
 //
@@ -93,6 +93,7 @@ struct RtcwCampaignScript {
   // An entity script's commands, one per action, in order; `first[e]` is event e's first.
   std::vector<RtcwEntityCommand> commands;
   std::vector<int32_t> first;
+  int32_t plays_on = -1;  // its command whose clip goes on beside the script
 };
 
 // What a joined character's hands keep between frames.
@@ -139,6 +140,17 @@ struct RtcwBotWorld {
 struct RtcwUse {
   int32_t entity = 0;
   int32_t user = 0;  // the character's slot
+};
+
+// A thing a script's `alertentity` names, for the game to use with nobody using it.
+struct RtcwAlert {
+  int32_t entity = 0;
+  bool by_cast = false;  // a character's script asked: only some kinds of things answer those
+};
+
+// A `trigger` event a thing of the map sends the script of the character, or the `player`, named.
+struct RtcwCastCall {
+  std::string name, event;
 };
 
 // A weapon a dying character let go of, for the game to put in the world.
@@ -217,6 +229,32 @@ struct RtcwActing {
   RtcwPain pain;
 };
 
+// What scripts switch on a client (rtcw_campaign_scene.hpp).
+struct RtcwMarks {
+  bool unharmed = false;    // blows take nothing from it: the game asks
+  bool not_target = false;  // no one sees or hears it
+  bool steady = false;      // a blow does not drive it: the game asks
+  bool zooming = false;
+  bool routed = false;  // it walks straight at markers
+  bool parachute = false;
+};
+
+// What scripts left the game to pass on, which it clears once it has.
+struct RtcwScene {
+  struct Loop {
+    int32_t entity = 0;
+    std::string sound;  // it makes over and over; empty: none any more
+  };
+  struct Setting {
+    std::string name, value;
+  };
+  std::vector<Loop> loops;
+  std::vector<std::string> words;  // sent to every client, in order
+  std::vector<std::string> music;  // the tracks to follow the one playing: the last counts
+  std::vector<Setting> settings;
+  bool stats = false;  // the mission's figures are to be sent anew
+};
+
 struct RtcwCampaign {
   RtcwMission mission;
   std::vector<RtcwCampaignScript> scripts;      // the entities' (by number), then the casts'
@@ -255,6 +293,7 @@ struct RtcwCampaign {
   std::array<RtcwOwnMove, kRtcwWatchSlots> own_moves{};
   std::array<RtcwGuard, kRtcwWatchSlots> guards{};  // the game asks it of a body it would harm
   std::array<RtcwCry, kRtcwWatchSlots> cries{};
+  std::array<RtcwMarks, kRtcwWatchSlots> marks{};
   RtcwHeinrich heinrich;
   int32_t spirits_at = kRtcwNever;  // ms: a zombie last had spirits out
   int32_t guarded_at = kRtcwNever;  // ms: a warrior last raised its shield, or thought of it
@@ -270,9 +309,11 @@ struct RtcwCampaign {
   std::array<bool, kRtcwGameClients> cast_fresh{};
   // What characters' moves and deaths left to use; the game uses and clears them.
   std::vector<RtcwUse> uses;
-  std::vector<int32_t> alerts;      // things a script's `alertentity` names: used by nobody
+  std::vector<RtcwAlert> alerts;
+  std::vector<RtcwCastCall> calls;  // the game adds them; the frame runs them
   std::vector<RtcwDrop> drops;      // the game puts them in the world and clears them
   std::vector<int32_t> bursts;      // bodies' slots the game bursts now, and clears
+  RtcwScene scene;
   std::vector<RtcwStrike> strikes;  // the game harms with them after each frame and clears them
 };
 
@@ -334,6 +375,7 @@ struct RtcwHurt {
   // The part struck: 1 head, 2 chest, 3 gut, 4 groin, 5 and 6 the right and left shoulders, 7 and
   // 8 the right and left knees; 0 when it is not known.
   int32_t part = 0;
+  int32_t cause = 0;  // what did it (`RtcwDeath`)
 };
 void rtcw_campaign_hurt(RtcwGame& game, RtcwCampaign& campaign, const RtcwHurt& hurt);
 // What becomes of the body: its health is written back where the fall changed it.

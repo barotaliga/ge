@@ -199,6 +199,12 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
           f.stats.goal_behind++;
         }
       }
+      // ON THE WAY TO HIS FIRST GUN he runs, firing as he goes: the route has the feet.
+      if (f.arming && routing && f.mode != FightMode::retreat) {
+        cmd.forward = route_f;
+        cmd.side = route_s;
+        f.press_note = "arming";
+      }
       // THE MONSTER'S REACH (BotArsenal::keep_off): one that bites or leaps (a dog, a fiend, a
       // knight's sword) is fought backing off while it is nearer than its reach, as a person
       // keeps a dog off with the shotgun, whatever the route or the press says.

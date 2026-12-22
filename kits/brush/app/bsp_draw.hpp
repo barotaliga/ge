@@ -591,6 +591,9 @@ struct GpuBsp {
   // The map's lights that throw a figure's shadow (pool_info's w of them), two rows each: the place
   // and reach; the row in the frame's lights, the casters' cube's row, a caster's nearest to it.
   float figure_lights[kCasterLights * 2][4];
+  // The box those shadows lie in (figure_cells.hpp): its corner; its cells a metre each way. In
+  // w, a bit a light: those in a pool's water; those that reach one's.
+  float figure_corner[4], figure_per_m[4];
 };
 
 struct BspDraw;
@@ -662,6 +665,8 @@ inline constexpr wgpu::TextureFormat kFaceIdFormat = wgpu::TextureFormat::R32Flo
 // the figures hide there.
 inline constexpr wgpu::TextureFormat kFigureAtFormat = wgpu::TextureFormat::RGBA32Float;
 inline constexpr wgpu::TextureFormat kFigureHiddenFormat = wgpu::TextureFormat::R32Float;
+// The same light at a pixel of each four, beside the packed normal there.
+inline constexpr wgpu::TextureFormat kFigureHalfFormat = wgpu::TextureFormat::RG32Float;
 // "bsp.rays" (BspDraw::rays): a texel for each 2 x 2 of the screen, two floats of three shares, the
 // view depth, 1 for a face (bsp.wgsl's rays_pack).
 inline constexpr wgpu::TextureFormat kRaysFormat = wgpu::TextureFormat::RGBA32Float;
@@ -741,15 +746,20 @@ struct BspDraw {
   uint32_t p_soft_equal = 0;
   // THE FIGURES' SHADOWS IN THEIR OWN PASS (the modern look with Options::lightmap_shadows): the
   // faces' depth and each pixel's point first ("bsp.figures.at", `p_figure_at` through
-  // `ids_group`, into `figure_at`), the light the figures hide at each ("bsp.figures",
-  // `p_figures` through `figure_group`, into `figure_hidden`), then the faces over that depth,
-  // tested equal (`world_draw`), reading it: each pixel's shadow worked out once, and the
+  // `ids_group`, into `figure_at`), the light the figures hide at a pixel of each four
+  // ("bsp.figures.half", `p_figures_half` through `figure_half_group`, into `figure_half`) and at
+  // each ("bsp.figures", `p_figures` through `figure_group`, into `figure_hidden`: from the
+  // quarter's where they agree, worked out along the shadows' edges), then the faces over that
+  // depth, tested equal (`world_draw`), reading it: each pixel's shadow worked out once, and the
   // faces' shader lighter by the whole of it (bsp.wgsl's `fs_modern`). kNone without the
   // set.
-  wgpu::Texture figure_at, figure_hidden;
-  wgpu::TextureView figure_at_view, figure_hidden_view;
-  wgpu::BindGroup figure_group;
+  wgpu::Texture figure_at, figure_half, figure_hidden;
+  wgpu::TextureView figure_at_view, figure_half_view, figure_hidden_view;
+  wgpu::BindGroup figure_half_group, figure_group;
   uint32_t p_figure_at = gpu::PipelineSet::kNone, p_figures = gpu::PipelineSet::kNone;
+  // The same with no path through a pool's surface in it.
+  uint32_t p_figures_dry = gpu::PipelineSet::kNone;
+  uint32_t p_figures_half = gpu::PipelineSet::kNone, p_figures_half_dry = gpu::PipelineSet::kNone;
   // The modern faces' depth alone, drawn before them where no pass of their own drew it (a frame
   // with no figures' shadows, a second view: bsp_views.cpp).
   uint32_t p_depth = gpu::PipelineSet::kNone;
@@ -781,6 +791,12 @@ struct BspDraw {
   wgpu::Buffer grid;
   std::vector<uint32_t> grid_rows;
   uint32_t grid_refs = 0;
+  // The cells the figures' shadows can fall in (figure_cells.hpp), after the lists' room in `grid`;
+  // `figures_dry`: no pool's water within reach of a light that throws them (`p_figures_dry`).
+  std::vector<uint32_t> figure_words;
+  std::vector<CasterWay> figure_ways;   // this frame's casters, a light's after another's
+  std::vector<CasterBox> figure_boxes;  // those the last light sees
+  bool figures_dry = false;
   wgpu::Texture cubes, orthos;
   std::vector<wgpu::TextureView> cube_layers;  // a view a cube face
   // The moving casters (set_shadow_casters): their triangles, world m, and this frame's cubes.

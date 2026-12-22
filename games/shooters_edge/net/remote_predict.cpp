@@ -14,6 +14,7 @@ namespace shooters_edge::net {
 void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
   con.cvars().bind({.name = "cl_predict",
                     .fallback = "1",
+                    .flags = ge::console::kArchive,
                     .help = "Whether your own moves on a server you joined are shown at once "
                             "rather than when the server answers.",
                     .kind = ge::console::CvarKind::boolean,
@@ -24,6 +25,7 @@ void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
   con.cvars().bind(
       {.name = "cl_predict_weapon",
        .fallback = "1",
+       .flags = ge::console::kArchive,
        .help = "Whether your weapon's shots, frames and ammunition on a server you joined are "
                "shown as you fire.",
        .kind = ge::console::CvarKind::boolean,
@@ -32,6 +34,7 @@ void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
   con.cvars().bind(
       {.name = "cl_predict_weapon_sound",
        .fallback = "1",
+       .flags = ge::console::kArchive,
        .help = "Which of your weapon's sounds play as you fire rather than when the server sends "
                "them. Above 1, the value adds up 2 to the power of each weapon's key to leave to "
                "the server: in Quake 2 the axe, 4 the shotgun up to 256 the lightning gun; in "
@@ -43,6 +46,7 @@ void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
       &r.weapon.sound_mask);
   con.cvars().bind({.name = "cl_predict_weapon_buffer",
                     .fallback = "1",
+                    .flags = ge::console::kArchive,
                     .help = "How many commands behind the newest your predicted weapon is shown.",
                     .min = 0,
                     .max = 10,
@@ -50,6 +54,7 @@ void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
                    &r.weapon.buffer);
   con.cvars().bind({.name = "cl_predict_projectiles",
                     .fallback = "1",
+                    .flags = ge::console::kArchive,
                     .help = "Whether your own nails, bolts, rockets and grenades fly the moment "
                             "you fire on a server you joined, before the server's arrive.",
                     .kind = ge::console::CvarKind::boolean,
@@ -58,12 +63,14 @@ void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
   con.cvars().bind(
       {.name = "cl_predict_jump",
        .fallback = "1",
+       .flags = ge::console::kArchive,
        .help = "Whether you hear your jump on a server you joined the moment you jump.",
        .kind = ge::console::CvarKind::boolean,
        .values = "0: when the server's sound arrives; 1: as you jump (the default)"},
       &r.predict_jump);
   con.cvars().bind({.name = "cl_predict_teleport",
                     .fallback = "1",
+                    .flags = ge::console::kArchive,
                     .help = "Whether a teleporter takes you to its far end and turns you the "
                             "moment you walk in on a server you joined.",
                     .kind = ge::console::CvarKind::boolean,
@@ -71,6 +78,7 @@ void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
                    &r.predict_teleports);
   con.cvars().bind({.name = "cl_predict_push",
                     .fallback = "1",
+                    .flags = ge::console::kArchive,
                     .help = "Whether a push, such as a wind tunnel or a jump pad, throws you the "
                             "moment you step in on a server you joined.",
                     .kind = ge::console::CvarKind::boolean,
@@ -79,6 +87,7 @@ void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
   con.cvars().bind(
       {.name = "cl_predict_movers",
        .fallback = "1",
+       .flags = ge::console::kArchive,
        .help = "Whether doors, lifts and trains move on at their speed in your predicted move on a "
                "server you joined, so one you ride never jolts you.",
        .kind = ge::console::CvarKind::boolean,
@@ -87,6 +96,7 @@ void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
   con.cvars().bind(
       {.name = "cl_predict_smoothview",
        .fallback = "1",
+       .flags = ge::console::kArchive,
        .help = "How a correction of your predicted place is eased out on a server you joined.",
        .min = 0,
        .max = 2,
@@ -95,6 +105,7 @@ void add_remote_predict_cvars(ge::console::Console& con, Remote& r) {
       &r.smoothview);
   con.cvars().bind({.name = "cl_predict_players",
                     .fallback = "1",
+                    .flags = ge::console::kArchive,
                     .help = "Whether the other players on a server you joined are run ahead from "
                             "their last command to the time drawn.",
                     .kind = ge::console::CvarKind::boolean,

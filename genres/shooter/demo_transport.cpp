@@ -190,6 +190,7 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
   console.set_command_related("demo_highlights", "demo_next demo_prev");
   console.cvars().bind({.name = "demo_skip_forward",
                         .fallback = "15",
+                        .flags = console::kArchive,
                         .help = "How far forward Right (or L) moves a demo, in seconds.",
                         .kind = console::CvarKind::number,
                         .min = 0,
@@ -198,6 +199,7 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
                        &p.skip_forward_s);
   console.cvars().bind({.name = "demo_skip_back",
                         .fallback = "5",
+                        .flags = console::kArchive,
                         .help = "How far back Left (or J) moves a demo, in seconds.",
                         .kind = console::CvarKind::number,
                         .min = 0,
@@ -207,6 +209,7 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
   console.cvars().bind(
       {.name = "demo_bar",
        .fallback = "1",
+       .flags = console::kArchive,
        .help = "When a demo's play bar shows.",
        .kind = console::CvarKind::integer,
        .min = 0,

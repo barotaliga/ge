@@ -34,6 +34,42 @@ bool open_on(Game& g, ge::net::Transport& port, std::string& error) {
   return true;
 }
 
+// The settings classic remix sends this server (client/remix.hpp's `own_server_remix`): whether
+// other games' maps are played, and where those games are installed.
+void bind_other_games(Game& g) {
+  g.cvars.bind({.name = "cr_enabled",
+                .fallback = "0",
+                .flags = con::kServer,
+                .help = "Whether the server plays Quake's and Quake II's maps too: one asked for "
+                        "that this game does not have is read out of theirs, its items made this "
+                        "game's.",
+                .kind = con::CvarKind::boolean,
+                .values = "0: this game's maps alone (the default); 1: the other games' too",
+                .related = "fs_basedir_q1 fs_basedir_q2 cr_expansions"},
+               &g.remix);
+  g.cvars.bind({.name = "cr_expansions",
+                .fallback = "1",
+                .flags = con::kServer,
+                .help = "Whether the other games' mission packs' maps are played too while "
+                        "cr_enabled is on.",
+                .kind = con::CvarKind::boolean,
+                .values = "1: played (the default); 0: their base games' maps alone",
+                .related = "cr_enabled"},
+               &g.remix_packs);
+  for (size_t i = 0; i < std::size(g.installs); i++) {
+    const std::string id = i == 0 ? "q1" : "q2";
+    g.cvars.bind({.name = client::basedir_setting(id),
+                  .fallback = "",
+                  .flags = con::kServer,
+                  .help = std::string("The folder ") + (i == 0 ? "Quake" : "Quake II") +
+                          " is installed in, whose maps are read while cr_enabled is on.",
+                  .kind = con::CvarKind::text,
+                  .values = "\"\": none (the default); FOLDER: that install",
+                  .related = "cr_enabled"},
+                 &g.installs[i]);
+  }
+}
+
 void* create(const gs::ServerConfig& c, std::string& error) {
   auto g = std::make_unique<Game>();
   g->content = gc::content::find_profile("q3");
@@ -365,6 +401,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
          .related = "sv_hostname"},
         &g->masters[i]);
   }
+  bind_other_games(*g);
   // A name nobody registered is kept as the config's own: `vstr` runs such a setting's text.
   for (const auto& [name, value] : c.created) g->cvars.set(name, value, con::Source::local, true);
   g->cvars.apply_latched();

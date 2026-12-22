@@ -12,6 +12,8 @@
 #include "gen3/angles.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_scene.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_voice.hpp"
 
 namespace shooters_edge::server {
 
@@ -217,7 +219,11 @@ bool reset(const RtcwOrder& o) {
   o.c.holds[at].still_until = 0;
   acting.view_until = 0;
   o.c.thinks[at].follow = -1;
-  return (o.script.status.flags & kRtcwScriptFirstCall) == 0;
+  o.game.anims.sounds.push_back({o.slot, "Blank"});  // which ends what it was saying
+  if ((o.script.status.flags & kRtcwScriptFirstCall) != 0) return false;
+  o.c.marks[at].zooming = false;
+  ps.entity_flags &= ~kRtcwFlagSmokes;
+  return true;
 }
 
 }  // namespace
@@ -227,6 +233,7 @@ void rtcw_campaign_body_begins(const RtcwThinker& t) {
   t.ps().ai_state = static_cast<int32_t>(t.mind().state);
   rtcw_anims_tell(anims, t.slot, gc::kRtcwCondSecondLife, t.c.lives[t.at()].last ? 1 : 0);
   rtcw_anims_tell(anims, t.slot, gc::kRtcwCondHealthLevel, health_level(t));
+  rtcw_anims_tell(anims, t.slot, gc::kRtcwCondParachute, t.c.marks[t.at()].parachute ? 1 : 0);
   const int32_t enemy = t.mood().enemy;
   rtcw_anims_tell(anims, t.slot, gc::kRtcwCondEnemyPosition,
                   enemy < 0 ? int32_t{gc::kRtcwEnemyNone} : side_of(t.game, t.slot, enemy));
@@ -246,11 +253,14 @@ void rtcw_campaign_shows_pain(const RtcwThinker& t, const RtcwHurt& hurt) {
   if (a_client(hurt.attacker))
     rtcw_anims_tell(anims, t.slot, gc::kRtcwCondEnemyWeapon, weapon_of(t.game, hurt.attacker));
   rtcw_anims_tell(anims, t.slot, gc::kRtcwCondImpactPoint, hurt.part);
+  const size_t said = anims.sounds.size();
   const int32_t plays = rtcw_anims_event(anims, ps, gc::kRtcwEventPain, false, true);
   for (const int32_t cond :
        {gc::kRtcwCondStunned, gc::kRtcwCondEnemyWeapon, gc::kRtcwCondImpactPoint})
     rtcw_anims_forget(anims, t.slot, cond);
   if (plays >= 0) held_by_pain(t, plays);
+  if (anims.sounds.size() == said)
+    rtcw_campaign_voice(t.game, t.c, t.slot, gc::RtcwCastSound::kPain);
   pain.free_at = t.mood().pause_until + static_cast<int32_t>(kSkillMs * hit.skill);
 }
 

@@ -25,6 +25,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "console/console.hpp"
@@ -44,6 +45,7 @@ struct CoopMode {
   ge::console::Cvar* in_order = nullptr;  // sv_episodes_in_order: the start map's order on
   ge::console::Cvars* window = nullptr;   // the window's registry
   uint32_t coop_seen = 0;                 // `sv_coop`'s revision last acted on
+  std::optional<uint32_t> episodes_seen;  // the episodes both sides held, in the campaign running
 };
 
 // The window's coop settings, archived with the player's.
@@ -54,7 +56,8 @@ void coop_game_lines(const CoopMode& m, ListenOptions& opt);
 
 // Once a frame: `sv_coop` turned on starts a coop game on `start_map` (`next_map` set) when the
 // game has a campaign; the window's friendly-fire settings written to the campaign's server where
-// they differ; the episodes done merged both ways in any campaign.
+// they differ; the episodes done merged both ways as any campaign starts, and from then on the
+// player's own change of them (`sv_episodes_done 0`, cfg_reset) written to the server.
 void coop_frame(CoopMode& m, Listen& listen, bool has_campaign, const std::string& start_map,
                 std::string& next_map);
 

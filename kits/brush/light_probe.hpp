@@ -61,4 +61,9 @@ bool lightmap_at(const Map& map, int32_t lightmap, const float uv[2], float rgb[
 // keeps no node faces: 46).
 bool light_point(const Map& map, const float p[3], float rgb[3]);
 
+// A LIGHT GRID FROM THE FLOORS (`Map::light_grid`'s form) for a map whose family stores none: at
+// each point 64 by 64 by 128 units apart over the world model, the light on the floor under it,
+// half of it all round and half from above. A point in solid, or over no lit floor, stores none.
+LightGrid floor_light_grid(const LightProbe& probe, const Map& map);
+
 }  // namespace ge::brush

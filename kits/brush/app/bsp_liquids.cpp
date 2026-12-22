@@ -370,7 +370,9 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
         sl.scum_albedo = {0.09, 0.085, 0.035};
         sl.bubbles = g.bubbles;
         sl.bubble_size = 0.05;
-        sl.glow = {2 * g.glow, 12 * g.glow, 1 * g.glow};
+        // A dull yellow-green, no brighter than the lamps' light on it: the scum and the grime
+        // show.
+        sl.glow = {0.3 * g.glow, 0.6 * g.glow, 0.025 * g.glow};
         sl.pulse = 0.2;
         sl.film = g.film;
         sl.grime = g.grime;
