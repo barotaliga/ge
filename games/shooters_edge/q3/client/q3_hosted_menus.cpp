@@ -39,12 +39,13 @@ struct Menus {
   Q3HudFigures figures;
   Q3Ui ui;
   Q3CgameFrame frame;
-  int width = 0, height = 0;      // the size it was started at
-  bool in_level = false;          // the page asked for last is the one over a level
-  std::vector<std::string> told;  // by the match drawn last (q3_hosted_menus_match)
-  int32_t client = 0;             // the player's number in it
-  float pointer_x = -1, pointer_y = -1;
-  float carry_x = 0, carry_y = 0;  // the pointer's motion not yet handed over (under one unit)
+  int width = 0, height = 0;       // the size it was started at
+  bool in_level = false;           // the page asked for last is the one over a level
+  std::vector<std::string> told;   // by the match drawn last (q3_hosted_menus_match)
+  int32_t client = 0;              // the player's number in it
+  bool placed = false;             // its cursor is where it was last told to be: `told_x`, `told_y`
+  int32_t told_x = 0, told_y = 0;  // on its 640 by 480 screen
+  bool stretched = false;          // its pages fill a wide window, not a 4:3 screen in the middle
   int32_t clock_ms = 0;
   std::vector<std::string> sounds;  // started and not yet taken: names in the sound folder
 };
@@ -72,7 +73,16 @@ void hand_over(Menus& m) {
   // A match it starts is played on the game's own server: the settings it wrote that a server
   // reads go with the map (q3_menu_match.hpp), with the window's choice of the pack's own rules.
   std::string text;
-  for (const std::string& line : m.frame.console) text.append(line).append("\n");
+  bool servers = false;
+  for (const std::string& line : m.frame.console) {
+    // Servers looked for (its JOIN page opened): in our own browser, which finds and joins them.
+    // The page itself lists none.
+    if (line.starts_with("localservers") || line.starts_with("globalservers"))
+      servers = true;
+    else
+      text.append(line).append("\n");
+  }
+  if (servers) m.console->append("menu_servers\n");
   if (!text.empty()) {
     std::vector<std::pair<std::string, std::string>> rules;
     for (const std::string& name : q3_ui_written(m.ui))
@@ -143,6 +153,7 @@ bool begin(Menus& m, int width, int height) {
     return false;
   }
   m.width = width, m.height = height;
+  m.placed = false;
   hand_over(m);
   return true;
 }
@@ -165,7 +176,7 @@ std::shared_ptr<void> start(const menu::HostedMenusStart& s) {
 void open(void* menus, bool in_level) {
   Menus& m = *static_cast<Menus*>(menus);
   m.in_level = in_level;
-  m.pointer_x = m.pointer_y = -1;
+  m.placed = false;
   if (!m.ui.fault.empty()) return;
   q3_ui_match(m.ui, in_level && !m.told.empty() ? &m.told : nullptr, m.client);
   q3_ui_open(m.ui, in_level ? Q3UiMenu::in_game : Q3UiMenu::main, m.frame);
@@ -177,23 +188,41 @@ void press(Menus& m, int32_t key) {
   q3_ui_key(m.ui, key, false, m.frame);
 }
 
+// Its cursor put where the window's pointer is. It is told motion only, so the first time after its
+// menu opens the cursor is first run into its screen's top left corner, where it stops.
+void point_at(Menus& m, float x, float y) {
+  if (m.width <= 0 || m.height <= 0) return;
+  const auto width = static_cast<float>(m.width), height = static_cast<float>(m.height);
+  const float unit = height / 480.0F, side = std::max(0.0F, 0.5F * (width - 640.0F * unit));
+  const float across = m.stretched ? x * 640.0F / width : (x - side) / unit;
+  const auto to_x = static_cast<int32_t>(std::lround(std::clamp(across, 0.0F, 640.0F)));
+  const auto to_y = static_cast<int32_t>(std::lround(std::clamp(y / unit, 0.0F, 480.0F)));
+  if (!m.placed) {
+    q3_ui_mouse(m.ui, -4096, -4096, m.frame);
+    m.told_x = m.told_y = 0;
+    m.placed = true;
+  }
+  if (to_x != m.told_x || to_y != m.told_y)
+    q3_ui_mouse(m.ui, to_x - m.told_x, to_y - m.told_y, m.frame);
+  m.told_x = to_x, m.told_y = to_y;
+}
+
+// Whether the frame's pages were stretched over a wide window: the last picture drawn is the
+// cursor, square on a 4:3 screen, so one wider than high was stretched with the rest.
+void read_stretch(Menus& m) {
+  if (m.frame.pictures.empty() || 3 * m.width <= 4 * m.height) return;
+  const Q3CgamePicture& cursor = m.frame.pictures.back();
+  const bool stretched = cursor.h > 0 && cursor.w > 1.02F * cursor.h;
+  if (stretched != m.stretched) m.placed = false;
+  m.stretched = stretched;
+}
+
 bool update(void* menus, const ge::ui::MenuInput& in, double dt) {
   Menus& m = *static_cast<Menus*>(menus);
   m.clock_ms += static_cast<int32_t>(std::lround(dt * 1000));
   if (!m.ui.fault.empty()) return false;
   namespace k = ge::classic;
-  if (in.pointer_moved && m.height > 0) {
-    // Its cursor is kept on a 480-line screen: the window's motion scaled to it.
-    if (m.pointer_x >= 0) {
-      const float scale = 480.0F / static_cast<float>(m.height);
-      m.carry_x += (in.pointer_x - m.pointer_x) * scale;
-      m.carry_y += (in.pointer_y - m.pointer_y) * scale;
-      const auto dx = static_cast<int32_t>(m.carry_x), dy = static_cast<int32_t>(m.carry_y);
-      m.carry_x -= static_cast<float>(dx), m.carry_y -= static_cast<float>(dy);
-      if (dx != 0 || dy != 0) q3_ui_mouse(m.ui, dx, dy, m.frame);
-    }
-    m.pointer_x = in.pointer_x, m.pointer_y = in.pointer_y;
-  }
+  if (in.pointer_moved || in.click) point_at(m, in.pointer_x, in.pointer_y);
   if (in.up) press(m, ge::gen3::kKeyyUp);
   if (in.down) press(m, ge::gen3::kKeyyDown);
   if (in.left) press(m, ge::gen3::kKeyyLeft);
@@ -222,6 +251,7 @@ void draw(void* menus, ge::ui::DrawList& list, int width, int height, double t) 
     say(m, "The mod's own menus stopped: " + m.ui.fault);
     return;
   }
+  read_stretch(m);
   m.art.seconds = 0.001 * m.clock_ms;  // the menus' pictures move on their own clock
   draw_q3_cgame_frame(list, m.figures, m.art, q3_ui_module(m.ui), m.frame);
   hand_over(m);

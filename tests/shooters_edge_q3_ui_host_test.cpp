@@ -8,12 +8,14 @@
 // ge:summary Tests: a hand-assembled Quake III Arena menu module hosted: keys in, a page out
 // ge:keywords test q3 ui ui-host menu-module client-state key-binding key-name
 // ge:skill progs shooter testing
+#include <array>
 #include <bit>
 #include <cstdint>
 #include <cstring>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
@@ -35,7 +37,8 @@ namespace client = shooters_edge::client;
 
 // Where the module keeps what it is handed.
 constexpr int32_t kScreen = 1024, kClient = 12400, kKey = 15500, kDown = 15504, kHandle = 15508,
-                  kSound = 15512, kName = 15520, kBind = 15540, kDataEnd = 15600;
+                  kSound = 15512, kName = 15520, kBind = 15540, kMouseX = 15580, kMouseY = 15584,
+                  kDataEnd = 15600;
 
 void call_args(gp::QvmAsm& m, int32_t n, const std::vector<int32_t>& args) {
   for (size_t i = 0; i < args.size(); ++i)
@@ -51,7 +54,8 @@ void keep_arg(gp::QvmAsm& m, int32_t i, int32_t to) {
 }
 
 std::vector<uint8_t> test_module(int32_t version = 6, bool with_bad_call = false,
-                                 bool with_setting = false) {
+                                 bool with_setting = false, const char* runs = "map q3dm17\n",
+                                 float cursor_wide = 0) {
   gp::QvmAsm m;
   m.data.assign(kDataEnd / 4, 0);
   const auto text = [&](std::string_view s) {
@@ -61,8 +65,8 @@ std::vector<uint8_t> test_module(int32_t version = 6, bool with_bad_call = false
     return at;
   };
   const int32_t hello = text("the test menus are here\n"), picture = text("menu/art/test"),
-                line = text("map q3dm17\n"), click = text("sound/misc/menu1.wav"),
-                map_name = text("mapname");
+                line = text(runs), click = text("sound/misc/menu1.wav"), map_name = text("mapname"),
+                mouse_x = text("test_x"), mouse_y = text("test_y");
   m.bss = 4096;
   const auto when = [&](int32_t command) {
     m.op(gp::kOpLocal, 72).op(gp::kOpLoad4).op(gp::kOpConst, command);
@@ -95,6 +99,21 @@ std::vector<uint8_t> test_module(int32_t version = 6, bool with_bad_call = false
   m.op(gp::kOpConst, -(32 + 1)).op(gp::kOpCall).op(gp::kOpPop);
   give(0);
   m.patch(skip, m.here());
+  skip = when(4);  // the mouse moved: a cursor that stops at the top and the left, told by settings
+  for (const auto& [arg, at, name] : {std::array{76, kMouseX, mouse_x}, {80, kMouseY, mouse_y}}) {
+    m.op(gp::kOpConst, at).op(gp::kOpConst, at).op(gp::kOpLoad4);
+    m.op(gp::kOpLocal, arg).op(gp::kOpLoad4).op(gp::kOpAdd).op(gp::kOpStore4);
+    m.op(gp::kOpConst, at).op(gp::kOpLoad4).op(gp::kOpConst, 0);
+    const int32_t inside = m.here();
+    m.op(gp::kOpGei, 0);
+    m.op(gp::kOpConst, at).op(gp::kOpConst, 0).op(gp::kOpStore4);
+    m.patch(inside, m.here());
+    m.op(gp::kOpConst, name).op(gp::kOpArg, 8);
+    m.op(gp::kOpConst, at).op(gp::kOpLoad4).op(gp::kOpCvif).op(gp::kOpArg, 12);
+    m.op(gp::kOpConst, -(6 + 1)).op(gp::kOpCall).op(gp::kOpPop);
+  }
+  give(0);
+  m.patch(skip, m.here());
   skip = when(5);  // a refresh
   call_args(m, 44, {kClient});
   word_arg(m, kKey, 0);
@@ -119,6 +138,10 @@ std::vector<uint8_t> test_module(int32_t version = 6, bool with_bad_call = false
   m.op(gp::kOpConst, 0).op(gp::kOpArg, 36);
   word_arg(m, kHandle, 8);  // the picture
   m.op(gp::kOpConst, -(27 + 1)).op(gp::kOpCall).op(gp::kOpPop);
+  if (cursor_wide > 0) {  // the cursor, last: `cursor_wide` by 32
+    const int32_t wide = std::bit_cast<int32_t>(cursor_wide), high = std::bit_cast<int32_t>(32.0F);
+    call_args(m, 27, {0, 0, wide, high, 0, 0, 0, 0, 1});
+  }
   give(0);
   m.patch(skip, m.here());
   give(0);
@@ -259,6 +282,72 @@ TEST(the_window_hosts_a_mod_folders_menus_never_the_base_games) {
             why);
   CHECK(hooks.start({.files = &broken, .console = &con}) == nullptr);
   CHECK(said("The mod's own menus stopped"));
+}
+
+// The cursor a mod's menus draw is where the window's pointer is, wherever it was before: on pages
+// kept 4:3 in the middle of a wide window, and on pages stretched over it.
+TEST(a_mods_cursor_follows_the_windows_pointer) {
+  namespace cc = ge::classic::content;
+  const shooters_edge::menu::HostedMenus& hooks = client::q3_hosted_menus();
+  for (const float cursor_wide : {32.0F, 48.0F}) {
+    ge::console::Console con;
+    cc::SearchPath path;
+    std::string why;
+    CHECK_MSG(
+        ge::vfs::add_archive(&path.vfs, "mod.pk3",
+                             ge::vfs::write_stored_zip(
+                                 {{"vm/ui.qvm", test_module(6, false, false, "", cursor_wide)}}),
+                             "arena", &why),
+        why);
+    const std::shared_ptr<void> menus = hooks.start({.files = &path, .console = &con});
+    CHECK(menus != nullptr);
+    hooks.open(menus.get(), false);
+    ge::ui::DrawList list;
+    list.begin(1200, 600);
+    hooks.draw(menus.get(), list, 1200, 600, 1.0);
+    const auto at = [&](float x, float y) {
+      ge::ui::MenuInput in;
+      in.pointer_x = x, in.pointer_y = y, in.pointer_moved = true;
+      hooks.update(menus.get(), in, 0.016);
+      const auto told = [&con](std::string_view name) {
+        const ge::console::Cvar* c = con.cvars().find(name);
+        return c != nullptr ? c->number : -1;
+      };
+      return std::pair(told("test_x"), told("test_y"));
+    };
+    const bool stretched = cursor_wide > 32;
+    CHECK(at(600, 300) == std::pair(320.0, 240.0));  // the first motion: already in the middle
+    CHECK(at(300, 0) == std::pair(stretched ? 160.0 : 80.0, 0.0));
+    CHECK(at(1200, 600) == std::pair(640.0, 480.0));
+    hooks.open(menus.get(), false);
+    CHECK(at(600, 150) == std::pair(320.0, 120.0));
+  }
+}
+
+TEST(a_mods_list_of_servers_is_our_server_browser) {
+  namespace cc = ge::classic::content;
+  const shooters_edge::menu::HostedMenus& hooks = client::q3_hosted_menus();
+  for (const char* line : {"localservers\n", "globalservers 0 68\n"}) {
+    ge::console::Console con;
+    int opened = 0;
+    con.add_command("menu_servers", "",
+                    [&](ge::console::Console&, const ge::console::Args&) { ++opened; });
+    cc::SearchPath path;
+    std::string why;
+    CHECK_MSG(ge::vfs::add_archive(
+                  &path.vfs, "mod.pk3",
+                  ge::vfs::write_stored_zip({{"vm/ui.qvm", test_module(6, false, false, line)}}),
+                  "arena", &why),
+              why);
+    const std::shared_ptr<void> menus = hooks.start({.files = &path, .console = &con});
+    CHECK(menus != nullptr);
+    hooks.open(menus.get(), false);
+    ge::ui::DrawList list;
+    list.begin(640, 480);
+    hooks.draw(menus.get(), list, 640, 480, 1.0);
+    con.run();
+    CHECK(opened == 1);
+  }
 }
 
 // A sound the files lack is warned of and gets handle 0, which plays the game's default sound;

@@ -41,6 +41,14 @@ std::string_view GameMenu::first_page(const Host& host) const {
 }
 
 void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double dt) {
+  update_page(real, escape, host, dt);
+  // Back at the root from a page of ours a mod's own menus stood behind: theirs again.
+  if (open_ && hosted_ && !theirs_ && !own_screen_ && !in_gallery_ && !in_servers_ && !in_demos_ &&
+      !in_games_ && main_.at_root())
+    show(host, first_page(host));
+}
+
+void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, double dt) {
   in_level_ = host.in_level;
   pointer_x_ = real.pointer_x;
   pointer_y_ = real.pointer_y;
@@ -73,7 +81,7 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
       if (open_) hide();
       return;
     }
-    update(ui::MenuInput{.back = true}, false, host, dt);
+    update_page(ui::MenuInput{.back = true}, false, host, dt);
     return;
   }
   if (toggle_) {
@@ -106,7 +114,7 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
     if (escape) show(host, first_page(host));
     return;
   }
-  if (hosted_) {
+  if (theirs_) {
     if (!game_table(*table_).hosted->update(hosted_.get(), in, dt)) hide();
     return;
   }
@@ -318,14 +326,15 @@ void GameMenu::draw_figure(ui::DrawList& list) {
 }
 
 bool GameMenu::draws_pointer() const {
-  if (!open_ || hosted_ || in_gallery_ || !own()) return false;
+  if (open_ && theirs_) return true;  // a mod's own menus draw theirs
+  if (!open_ || in_gallery_ || !own()) return false;
   const OwnLook* look = game_table(*table_).look;
   return look != nullptr && look->pointer != nullptr;
 }
 
 void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
   draw_page(list, width, height, t);
-  if (draws_pointer() && pointer_x_ >= 0)
+  if (!theirs_ && draws_pointer() && pointer_x_ >= 0)
     game_table(*table_).look->pointer(own_art_.get(), list, pointer_x_, pointer_y_,
                                       {width, height, t, in_level_, false});
 }
@@ -337,7 +346,7 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
     game_table(*table_).own_screen->draw(own_screen_.get(), list, width, height, t);
     return;
   }
-  if (hosted_) {
+  if (theirs_) {
     game_table(*table_).hosted->draw(hosted_.get(), list, width, height, t);
     return;
   }
