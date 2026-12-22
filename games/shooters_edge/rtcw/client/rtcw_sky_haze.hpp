@@ -15,7 +15,8 @@
 //   turned as the eye is. It is the farthest corner of the box round every leaf in view.
 // - Doors between areas are taken as open, so behind a shut one the haze is a little thicker.
 //
-// ge:summary The air's fog over the clouds of a Return to Castle Wolfenstein map, by the view's reach
+// ge:summary The air's fog over the clouds of a
+// ge:summary Return to Castle Wolfenstein map, by the view's reach
 // ge:keywords rtcw rtcw_sky_haze rtcw_haze_clouds rtcw_sky_sight sky-fog clouds distance-fog
 // ge:keywords view-reach far-plane headless
 // ge:skill render classic
