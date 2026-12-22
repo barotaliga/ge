@@ -419,12 +419,35 @@ TEST(cr_hurt_splashes_toward_the_blow) {
   CHECK(dl.size() == 0);  // faded
 
   s.time_ms = 5000;
-  s.health -= 20;  // lost with no blow told
+  s.health -= 20;  // a blow told without its way
+  s.hurts++;
   cl::remix_hurt_frame(h, s);
   CHECK(h.since_ms == 5000 && h.side == 0 && h.up == 0);
   s.level = 2, s.time_ms = 100;  // a new level
   cl::remix_hurt_frame(h, s);
   CHECK(h.since_ms == 0);
+}
+
+// A mega health counting down is no blow and splashes nothing; a blow taken above 100 health does.
+TEST(cr_hurt_leaves_a_health_counted_down_alone) {
+  cl::RemixHurt h;
+  cl::VoiceStanding s = hurt_at(1000);
+  s.health = 200;
+  cl::remix_hurt_frame(h, s);
+  while (s.health > 100) {
+    s.time_ms += 1000;
+    s.health--;
+    cl::remix_hurt_frame(h, s);
+    CHECK(h.since_ms == 0);
+  }
+  s.health = 150, s.time_ms += 1000;
+  cl::remix_hurt_frame(h, s);
+  s.health -= 1, s.hurts++, s.time_ms += 1000;  // hurt for a single point, told by Quake II
+  cl::remix_hurt_frame(h, s);
+  CHECK(h.since_ms == s.time_ms);
+  s.health -= 10, s.blows++, s.blow_cost = 10, s.time_ms += 1000;  // Quake's told blow
+  cl::remix_hurt_frame(h, s);
+  CHECK(h.since_ms == s.time_ms);
 }
 
 // The beep once a frame the hits rise: the server's count where it reports one, else the blood

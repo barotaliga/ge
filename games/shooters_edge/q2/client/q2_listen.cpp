@@ -163,7 +163,14 @@ void q2_listen_frame_fx(Listen& l, const sv::RulesCommon& s) {
   // Quake II's world, once a rules frame: an item back throws its glow, a teleporter's pad its
   // rising specks (Quake II's own arrivals, effects.hpp), as a joined client draws them.
   const sv::Q2Server* sq = l.rules != nullptr ? sv::q2_of(*l.rules) : nullptr;
-  if (sq == nullptr || sq->frame_number == l.q2_fx_frame) return;
+  if (sq == nullptr) return;
+  // The player hurt, told on the step it happens (`cr_hurt`).
+  if (const sv::Q2Player& me = sq->players[0];
+      me.hit_frame != l.q2_hurt_frame && (me.hit_bits & 1) != 0) {
+    l.q2_hurt_frame = me.hit_frame;
+    l.hurts++;
+  }
+  if (sq->frame_number == l.q2_fx_frame) return;
   l.q2_fx_frame = sq->frame_number;
   for (int n = 1; n < s.world.entity_count && size_t(n) < s.world.entities.size(); n++) {
     const sh::WorldEntity& w = s.world.entities[size_t(n)];

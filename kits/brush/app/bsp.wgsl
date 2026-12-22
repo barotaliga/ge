@@ -3028,6 +3028,10 @@ fn fs_rays(@builtin(position) clip: vec4f) -> @location(0) vec4f {
                z, 1.0);
 }
 
+// The share of a glowing teleporter field's height, from its top down, that it fades in over
+// (draw_data.hpp's `tele_below_top`: nothing at the rim, whole below this).
+const kTeleFadeShare = 0.55;
+
 // The modern look's see-through faces: blended by the target, in linear light.
 @fragment
 fn fs_over_modern(io: ModernIo) -> FsOut {
@@ -3046,7 +3050,8 @@ fn fs_over_modern(io: ModernIo) -> FsOut {
   if (in.kind == kTele && field && ((in.styles >> 24u) & 2u) != 0u) {
     let c = out.colour.rgb;
     let g = clamp(max(c.r, max(c.g, c.b)), 1e-3, 1.0);
-    out.colour = vec4f(c / g, g * out.colour.a);
+    let whole = smoothstep(0.0, kTeleFadeShare, -1.0 - in.lm.y);
+    out.colour = vec4f(c / g, g * out.colour.a * whole);
   }
   return out;
 }

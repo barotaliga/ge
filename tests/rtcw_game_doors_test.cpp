@@ -57,6 +57,12 @@ struct Hall {
 
 const float kNowhere[3] = {0, 0, 0};
 
+bool opens(sv::RtcwDoors& doors, sv::RtcwEnt* ents, int32_t n, const float (&user)[3], int32_t keys,
+           int32_t now) {
+  return sv::rtcw_door_use(doors, ents, n, user, keys, sv::RtcwDoorManner::kPlain, now) ==
+         sv::RtcwDoorUse::kOpens;
+}
+
 }  // namespace
 
 TEST(rtcw_door_slides_its_size_less_the_lip_and_shuts_after_its_wait) {
@@ -66,7 +72,7 @@ TEST(rtcw_door_slides_its_size_less_the_lip_and_shuts_after_its_wait) {
   const sv::RtcwDoorPart& p = *sv::rtcw_door_of(h.doors, 1);
   CHECK(p.open[0] == 56.0f);  // 64 wide, 8 of lip left
   CHECK(p.open_ms == 560);
-  CHECK(sv::rtcw_door_activate(h.doors, h.ents.data(), 1, kNowhere, 0, 1000));
+  CHECK(opens(h.doors, h.ents.data(), 1, kNowhere, 0, 1000));
   CHECK(h.x(1, 1050) == 0.0f);  // starts 50 ms on
   CHECK(h.x(1, 1330) == 28.0f);
   struct Step {
@@ -95,11 +101,11 @@ TEST(rtcw_door_team_moves_as_one_led_by_the_lowest_number) {
   h.finish();
   CHECK(sv::rtcw_door_of(h.doors, 5)->lead == 3);
   CHECK(sv::rtcw_door_of(h.doors, 3)->next == 5);
-  CHECK(sv::rtcw_door_activate(h.doors, h.ents.data(), 5, kNowhere, 0, 0));
+  CHECK(opens(h.doors, h.ents.data(), 5, kNowhere, 0, 0));
   CHECK(h.state(3) == sv::RtcwDoorState::kOpening);
   CHECK(h.state(5) == sv::RtcwDoorState::kOpening);
   // The lead is in use now: another touch on it does nothing until it shuts.
-  CHECK(!sv::rtcw_door_activate(h.doors, h.ents.data(), 3, kNowhere, 0, 10));
+  CHECK(!opens(h.doors, h.ents.data(), 3, kNowhere, 0, 10));
 }
 
 TEST(rtcw_door_named_by_a_trigger_is_locked_and_one_named_by_an_ai_door_is_not) {
@@ -111,11 +117,11 @@ TEST(rtcw_door_named_by_a_trigger_is_locked_and_one_named_by_an_ai_door_is_not) 
   h.pairs[8] = {{"classname", "trigger_multiple"}, {"target", "d1"}};
   h.pairs[9] = {{"classname", "trigger_aidoor"}, {"target", "d2"}};
   h.finish();
-  CHECK(!sv::rtcw_door_activate(h.doors, h.ents.data(), 1, kNowhere, 0, 0));
-  CHECK(sv::rtcw_door_activate(h.doors, h.ents.data(), 2, kNowhere, 0, 0));
-  CHECK(!sv::rtcw_door_activate(h.doors, h.ents.data(), 4, kNowhere, 0, 0));
-  CHECK(sv::rtcw_door_activate(h.doors, h.ents.data(), 4, kNowhere, 1 << 1, 0));
-  CHECK(!sv::rtcw_door_activate(h.doors, h.ents.data(), 6, kNowhere, ~0, 0));
+  CHECK(!opens(h.doors, h.ents.data(), 1, kNowhere, 0, 0));
+  CHECK(opens(h.doors, h.ents.data(), 2, kNowhere, 0, 0));
+  CHECK(!opens(h.doors, h.ents.data(), 4, kNowhere, 0, 0));
+  CHECK(opens(h.doors, h.ents.data(), 4, kNowhere, 1 << 1, 0));
+  CHECK(!opens(h.doors, h.ents.data(), 6, kNowhere, ~0, 0));
   CHECK(h.doors.refused == 3);
 }
 
@@ -126,7 +132,7 @@ TEST(rtcw_door_swings_away_from_its_user) {
     h.door(1, {{"classname", "func_door_rotating"}}, {0, -4, -48}, {64, 4, 48});
     h.finish();
     const float user[3] = {32, user_y, 0};
-    CHECK(sv::rtcw_door_activate(h.doors, h.ents.data(), 1, user, 0, 0));
+    CHECK(opens(h.doors, h.ents.data(), 1, user, 0, 0));
     const sv::RtcwDoorPart& p = *sv::rtcw_door_of(h.doors, 1);
     CHECK(p.degrees == (user_y > 0 ? -90.0f : 90.0f));
     CHECK(p.open_ms == 1000);
@@ -139,7 +145,7 @@ TEST(rtcw_door_blocked_turns_back_from_where_it_is_unless_it_crushes) {
     h.door(1, {{"classname", "func_door"}, {"speed", "100"}, {"spawnflags", crusher ? "4" : "0"}},
            {0, 0, 0}, {64, 8, 96});
     h.finish();
-    sv::rtcw_door_activate(h.doors, h.ents.data(), 1, kNowhere, 0, 0);
+    opens(h.doors, h.ents.data(), 1, kNowhere, 0, 0);
     // 200 ms into its 560 ms run (from 50), 20 units out.
     sv::rtcw_door_blocked(h.doors, h.ents.data(), 1, 250);
     if (crusher) {
@@ -156,7 +162,44 @@ TEST(rtcw_door_that_waits_minus_one_stays_open) {
   Hall h;
   h.door(1, {{"classname", "func_door"}, {"wait", "-1"}}, {0, 0, 0}, {64, 8, 96});
   h.finish();
-  sv::rtcw_door_activate(h.doors, h.ents.data(), 1, kNowhere, 0, 0);
+  opens(h.doors, h.ents.data(), 1, kNowhere, 0, 0);
   for (int32_t now = 0; now <= 20000; now += 50) h.frame(now);
   CHECK(h.state(1) == sv::RtcwDoorState::kOpen);
+}
+
+TEST(rtcw_door_swings_by_how_it_is_used_unless_it_is_an_iron_one) {
+  struct Case {
+    sv::RtcwDoorManner manner;
+    const char* type;
+    int32_t open_ms, shut_ms;
+  };
+  constexpr Case kCases[] = {{sv::RtcwDoorManner::kPlain, "1", 1000, 1000},
+                             {sv::RtcwDoorManner::kSoft, "1", 2000, 2000},
+                             {sv::RtcwDoorManner::kKicked, "1", 500, 1000},
+                             {sv::RtcwDoorManner::kSoft, "5", 1000, 1000}};
+  for (const Case& c : kCases) {
+    Hall h;
+    h.door(1, {{"classname", "func_door_rotating"}, {"type", c.type}}, {0, -4, -48}, {64, 4, 48});
+    h.finish();
+    CHECK(sv::rtcw_door_use(h.doors, h.ents.data(), 1, kNowhere, 0, c.manner, 0) ==
+          sv::RtcwDoorUse::kOpens);
+    CHECK(h.ents[1].s.apos.duration == c.open_ms);
+    for (int32_t now = 0; now < 20000 && h.state(1) != sv::RtcwDoorState::kShutting; now += 50)
+      h.frame(now);
+    CHECK(h.ents[1].s.apos.duration == c.shut_ms);
+  }
+}
+
+TEST(rtcw_door_says_when_it_is_locked_and_when_a_use_did_nothing) {
+  Hall h;
+  h.door(1, {{"classname", "func_door"}, {"key", "-1"}}, {0, 0, 0}, {64, 8, 96});
+  h.door(2, {{"classname", "func_door"}}, {0, 0, 0}, {64, 8, 96});
+  h.finish();
+  const auto use = [&](int32_t n) {
+    return sv::rtcw_door_use(h.doors, h.ents.data(), n, kNowhere, 0, sv::RtcwDoorManner::kPlain, 0);
+  };
+  CHECK(use(1) == sv::RtcwDoorUse::kLocked);
+  CHECK(use(2) == sv::RtcwDoorUse::kOpens);
+  CHECK(use(2) == sv::RtcwDoorUse::kNothing);
+  CHECK(use(3) == sv::RtcwDoorUse::kNothing);
 }

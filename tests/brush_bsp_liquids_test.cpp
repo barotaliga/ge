@@ -6,6 +6,7 @@
 //
 // ge:summary Tests for the water body an eye is under: water's leaves only, never lava or slime
 // ge:keywords test brush bsp liquids eye_water_body under-water snell-window lava slime eye-in
+// ge:keywords pool_in_view mirror-pick
 // ge:skill brush testing
 #include <cstdint>
 #include <string>
@@ -16,6 +17,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "render/fog.hpp"
+#include "render/view.hpp"
 
 namespace {
 
@@ -69,6 +71,27 @@ TEST(an_eye_in_lava_or_slime_is_under_no_water) {
 TEST(an_eye_in_the_air_is_in_no_body) { CHECK(body_with_contents(-1) == -1); }
 
 }  // namespace
+
+TEST(a_pool_fills_the_view_only_where_it_is_looked_at_and_no_wall_hides_it) {
+  // Niclas, 2026-12-21 (dm2): bright flat patches on the water below the red armour. The frame's
+  // one mirror went to the pool nearest the eye, which lay behind him past a wall.
+  ba::Scene s = fixture_scene();
+  const float p[3] = {320, -536, -16};
+  s.map.leaves[br::leaf_at(s.map, p)].contents = -3;
+  const float box[4] = {2, -19, 14, -8};
+  const auto seen = [&](double x, double y, double z, double heading, double pitch) {
+    ge::render::FrameView v;
+    v.eye[0] = x, v.eye[1] = y, v.eye[2] = z;
+    v.heading = heading, v.pitch = pitch;
+    const ge::render::CameraMatrices m = ge::render::camera_matrices(v, 16.0 / 9);
+    return ba::pool_in_view(s.map, box, 0, m.view_proj.m, v.eye);
+  };
+  const double kUp = 1.2;  // m: an eye over the pit's rim
+  CHECK_MSG(seen(kEye[0], kUp, kEye[2], 0, -1.4) > 0.01, "looking down at the pool");
+  CHECK_MSG(seen(kEye[0], kUp, kEye[2], 0, 1.4) == 0, "looking up from over it");
+  // The same look from far past the room's walls: they stand between.
+  CHECK_MSG(seen(kEye[0], kUp + 40, kEye[2], 0, -1.4) == 0, "through the ceiling");
+}
 
 TEST(a_pools_air_stands_over_its_liquid_and_not_over_the_floor_round_it) {
   // Niclas, 2026-12-17 (e1m1): "the slime fog rises up THROUGH FLOOR". The pit's leaf made slime,

@@ -28,6 +28,9 @@
 //   a side) to the first entity its `target` names: 27 units over it, turned its way, leaving at
 //   300 units/s the way it faces, with no hold, killing whoever stands there. One with a
 //   `targetname` works only for 0.2 s after each use.
+//   Its doors, buttons and plats arrive in this game's keys (classic/hosted_movers.hpp); a door or
+//   a button slides by its brushes' own size, without the 2 units Quake II adds, and a button
+//   pushes a player in its way instead of stopping against them.
 //
 // - **Turning movers**: `func_door_rotating` turns `distance` degrees (90) about its origin by the
 //   angular plain move (whole frames, then what is left, so it ends on its angles), on its yaw,

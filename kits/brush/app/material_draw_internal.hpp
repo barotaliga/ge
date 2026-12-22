@@ -58,6 +58,9 @@ inline constexpr uint32_t kAirFog = 5, kSkyFog = 6;
 uint32_t flat_fade(const MaterialDraw::State& state);
 // The frame's two bind groups, made again when what they read is new (the morph store sent).
 void make_frame_groups(gpu::Device& device, MaterialDraw& d);
+// The frame's records, vertices and indices made with room for `views` views, each the most one
+// stages; the groups that read them are the caller's to make again.
+void make_view_room(gpu::Device& device, MaterialDraw& d, uint32_t views);
 
 // One draw of a stage: its pipeline's state and what its colour is to the frame.
 struct StagePart {
@@ -94,11 +97,12 @@ uint32_t shown(const MaterialScene& scene, const SceneRun& run, const Layer& lay
                const std::vector<uint32_t>& frames, float seconds);
 const MaterialSwap* swap_of(const MaterialView& view, const MaterialScene& scene, uint32_t row);
 size_t records_of(const SceneMaterial& m, bool over);
-// The records one frame may stage, both views of a scene with a portal: the most its runs, its
-// meshes, its swaps and its moving lights come to, and never over the `most_bytes` a device binds
-// at once (a buffer past it is refused, and the picture stands still).
-size_t records_room(const MaterialScene& scene, const MeshRoom& meshes, bool over,
-                    uint64_t most_bytes);
+// The records one view may stage: the most its runs, its meshes, its swaps and its moving lights
+// come to.
+size_t records_of_view(const MaterialScene& scene, const MeshRoom& meshes, bool over);
+// The records a frame's buffer holds: `each` for every one of its `views`, and never over the
+// `most_bytes` a device binds at once (a buffer past it is refused, and the picture stands still).
+uint64_t records_held(uint64_t each, uint32_t views, uint64_t most_bytes);
 
 }  // namespace detail::material_draw
 

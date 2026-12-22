@@ -55,9 +55,7 @@ void remix_hurt_frame(RemixHurt& h, const VoiceStanding& now) {
   const VoiceStanding& was = h.before;
   if (now.blows > was.blows && now.blow_cost > 0 && !now.dead) {
     splash(h, now, now.blow_cost, true);
-    h.told_ms = now.time_ms;
-  } else if (now.health < was.health && !now.dead && !was.dead &&
-             now.time_ms - h.told_ms > kHurtToldAfterMs) {
+  } else if (now.hurts > was.hurts && now.health < was.health && !now.dead && !was.dead) {
     splash(h, now, was.health - now.health, false);  // no way told: the middle
   }
   h.before = now;

@@ -239,6 +239,7 @@ RtcwMoveOut rtcw_cast_move_to(ge::gen3::BotLib& lib, RtcwCastThink& t, RtcwCastM
   if (body.water_jump) init.flags |= ge::gen3::botmfl::kWaterJump;
   ge::gen3::bot_move_begin(m.ms, init);
   m.ms.look_ahead = true;
+  m.blocked = false;
   const bool new_point = !m.has_went || !(m.went == goal.at);
   if (body.running_speed < kGoal.slow_runner || new_point) forget_ways(m);
   if (new_point) {
@@ -264,6 +265,7 @@ RtcwMoveOut rtcw_cast_move_to(ge::gen3::BotLib& lib, RtcwCastThink& t, RtcwCastM
   g.maxs = {kGoal.half, kGoal.half, kGoal.half};
   g.no_slow_approach = goal.entity >= 0 && goal.entity == t.follow && !t.slow;
   const ge::gen3::BotMoveResult r = ge::gen3::bot_move_to_goal(lib, m.ms, &g, rtcw_cast_ways());
+  m.blocked = r.blocked;
   if (r.failure) {
     out.failure = true;
     forget_ways(m);

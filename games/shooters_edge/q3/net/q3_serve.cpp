@@ -134,8 +134,8 @@ void Q3Serve::rules_info_pairs(std::string& info) const {
 }
 
 // What a client's own prediction runs by, in the order it is told: cheats, the game folder, the
-// clients' sync, fixed steps and their length, and another game's weapons or body boxes in play.
-// A pair with nothing to say (no folder, none of another game's) is left out.
+// clients' sync, fixed steps and their length, and another game's weapons, physics or body boxes in
+// play. A pair with nothing to say (no folder, none of another game's) is left out.
 void Q3Serve::rules_system_pairs(std::string& info) const {
   const sv::Q3Settings& set = game->set;
   const auto bit = [](bool on) { return std::string(on ? "1" : "0"); };
@@ -149,6 +149,7 @@ void Q3Serve::rules_system_pairs(std::string& info) const {
       {"pmove_fixed", bit(set.pmove_fixed)},
       {"pmove_msec", std::to_string(set.pmove_msec)},
       {"sv_wear", id_of(set.wear)},
+      {"sv_physics", std::string(set.physics)},
       {"sv_body", id_of(set.body)},
   };
   for (const auto& [key, value] : pairs)

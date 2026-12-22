@@ -5,7 +5,9 @@
 // from the eye (the drawn, predicted one) along a direction `share` of the way from the server's
 // line to the view's: through the map's world and the living bodies' boxes (`bodies`, the player's
 // own left out), `kOwnBeamReachU` long, rooted `kOwnBeamDropU` under the eye as the server roots
-// it. Its end, normal and the classic bolt's segments follow; so do its burns and lights. Out:
+// it. Its end, normal and the classic bolt's segments follow; so do its burns and lights. The
+// trace's root is not where the bolt is drawn from: the classic bolt starts at the player's origin,
+// hidden by the gun, or at the muzzle (world_fx_lights.cpp, own_shots.hpp). Out:
 // the root and end (map units) and the normal at the end (map, toward the root); false when there
 // is no map to trace.
 //
