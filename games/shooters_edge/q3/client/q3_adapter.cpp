@@ -49,6 +49,8 @@
 
 namespace shooters_edge::client {
 
+extern const ClientModule q3_client_module;
+
 namespace {
 
 // THE CONSOLE'S BACKGROUND, as the pack's `console` material lays and moves it, over half the
@@ -167,7 +169,7 @@ const menu::MenuTable& own_menu(const GameAdapter&) {
 }
 
 bool own_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
-  if (!open_demo(std::move(bytes), out, error)) return false;
+  if (!open_demo(std::move(bytes), out, error, &q3_client_module)) return false;
   if (out.state.format == DemoFormat::q3) return true;
   error = "This recording is of another game. Choose that game to watch it.";
   out = Demo{};

@@ -145,7 +145,8 @@ struct ClientModule {
   // A container of the game's own in `bytes` replaced by the one view the reader plays (the
   // container kept in `out.multiview_source`): 1 done, 0 not its container, -1 refused (`error`).
   int (*demo_unwrap)(std::vector<uint8_t>& bytes, Demo& out, std::string& error) = nullptr;
-  // `out` begun as a recording of the game's format when `bytes` is one; false: it is not.
+  // `out` begun as a recording of the game's format when `bytes` is one; false: it is not. The
+  // loaded game's is asked first, so two games that record in one shape each read their own.
   bool (*demo_begin)(std::span<const uint8_t> bytes, Demo& out) = nullptr;
   // The next frame of a recording `demo_begin` began.
   DemoRead (*demo_next)(Demo& d, std::string& error) = nullptr;

@@ -122,18 +122,29 @@ bool content_folder(std::string_view first) {
 }
 
 // Whether `name` is one of the game's numbered packs ("pak0.pak", "PAK1.PAK"; Quake III's
-// "pak8.pk3") or the content zip standing in for one ("pak0.pk3"): the only archives taken. Any
-// other archive (a client's, a mod's, a player's own maps) is not the game's.
+// "pak8.pk3"; one of its programs' own, "sp_pak1.pk3") or the content zip standing in for one
+// ("pak0.pk3"): the only archives taken. Any other archive (a client's, a mod's, a player's own
+// maps) is not the game's.
 bool numbered_pack(const classic::content::Profile& game, std::string_view name) {
   const std::string l = lower(name);
-  const std::string stem = lower(game.pack_stem);
-  if (!l.starts_with(stem)) return false;
   const size_t dot = l.rfind('.');
-  if (dot == std::string::npos || dot == stem.size()) return false;
-  for (size_t i = stem.size(); i < dot; i++)
-    if (l[i] < '0' || l[i] > '9') return false;
+  if (dot == std::string::npos) return false;
   const std::string ext = l.substr(dot);
-  return ext == lower(game.pack_ext) || ext == lower(game.zip_ext);
+  if (ext != lower(game.pack_ext) && ext != lower(game.zip_ext)) return false;
+  const auto numbered = [&](std::string_view stem) {
+    if (!l.starts_with(stem) || dot <= stem.size()) return false;
+    return std::all_of(l.begin() + ptrdiff_t(stem.size()), l.begin() + ptrdiff_t(dot),
+                       [](char c) { return c >= '0' && c <= '9'; });
+  };
+  return numbered(game.pack_stem) ||
+         std::any_of(game.more_stems.begin(), game.more_stems.end(), numbered);
+}
+
+// The taken file's line of the other stems this program takes packs by ("" none).
+std::string stems_line(const classic::content::Profile& game) {
+  std::string line;
+  for (const std::string_view stem : game.more_stems) line += " " + std::string(stem);
+  return line.empty() ? line : "stems" + line;
 }
 
 bool music_folder(std::string_view name) {
@@ -190,6 +201,7 @@ bool taken_before(const fs::path& dir, const std::string& print, bool music,
     std::string line;
     if (!in || !std::getline(in, line) || line != "taken 3") continue;
     bool print_ok = false, music_ok = !music, any = false, files_ok = true;
+    bool stems_ok = game.more_stems.empty();
     std::vector<const classic::content::MissionPack*> found;
     bool held_base = true;
     while (files_ok && std::getline(in, line)) {
@@ -197,6 +209,8 @@ bool taken_before(const fs::path& dir, const std::string& print, bool music,
         print_ok = line.substr(12) == print;
       } else if (line.starts_with("music ")) {
         music_ok = music_ok || line.substr(6) == "1";
+      } else if (line.starts_with("stems ")) {
+        stems_ok = line == stems_line(game);
       } else if (line.starts_with("base ")) {
         held_base = line.substr(5) == "1";
       } else if (line.starts_with("pack ")) {
@@ -213,7 +227,7 @@ bool taken_before(const fs::path& dir, const std::string& print, bool music,
         any = true;
       }
     }
-    if (print_ok && music_ok && any && files_ok) {
+    if (print_ok && music_ok && stems_ok && any && files_ok) {
       *packs = found;
       *base = held_base;
       return true;
@@ -230,6 +244,7 @@ void write_taken(const fs::path& dir, const std::string& from, const std::string
   std::string text = "taken 3\nsource " + fs::weakly_canonical(from, ec).generic_string() +
                      "\nfingerprint " + print + "\nmusic " + (music ? "1" : "0") + "\nbase " +
                      (r.base ? "1" : "0") + "\n";
+  if (const std::string stems = stems_line(*r.game); !stems.empty()) text += stems + "\n";
   for (const classic::content::MissionPack* m : r.packs)
     text += "pack " + std::string(m->folder) + "\n";
   std::vector<std::string> files = r.copied;

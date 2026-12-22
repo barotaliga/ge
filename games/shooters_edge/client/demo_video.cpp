@@ -61,6 +61,8 @@ const char* format_name(DemoFormat f) {
   return f == DemoFormat::single      ? "single"
          : f == DemoFormat::client    ? "client"
          : f == DemoFormat::multiview ? "multiview"
+         : f == DemoFormat::q3        ? "q3"
+         : f == DemoFormat::gen3      ? "gen3"
                                       : "q2";
 }
 

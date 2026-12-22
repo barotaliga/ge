@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -124,6 +125,29 @@ int heard_times(const cl::DemoState& s, std::string_view name) {
 }
 
 }  // namespace
+
+namespace {
+
+// Another game of the same generation, whose reader takes any recording of the shared shape.
+bool other_begin(std::span<const uint8_t>, cl::Demo& out);
+const cl::ClientModule kOther{.id = "other", .demo_begin = &other_begin};
+bool other_begin(std::span<const uint8_t>, cl::Demo& out) {
+  out.state.format = cl::DemoFormat::gen3;
+  out.state.module = &kOther;
+  return true;
+}
+
+}  // namespace
+
+TEST(the_loaded_game_is_asked_first_whether_a_recording_is_its_own) {
+  cl::Demo d;
+  std::string error;
+  const std::vector<uint8_t> bytes = cl::write_q3_demo({});
+  CHECK(cl::open_demo(bytes, d, error, &kOther) && d.state.module == &kOther);
+  CHECK(d.state.format == cl::DemoFormat::gen3 && cl::third_generation(d.state.format));
+  CHECK(cl::open_demo(bytes, d, error) && d.state.format == cl::DemoFormat::q3);
+  CHECK(cl::third_generation(cl::DemoFormat::q3) && !cl::third_generation(cl::DemoFormat::q2));
+}
 
 TEST(a_scripted_recording_opens_and_plays_frame_by_frame) {
   cl::Demo d;

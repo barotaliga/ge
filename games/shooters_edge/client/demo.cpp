@@ -29,7 +29,7 @@ int demo_series_next(Demo& d, std::string& error) {
   const size_t at = d.series_at + 1;
   const DemoFormat format = d.state.format;
   Demo next;
-  if (!open_demo(series->entries[at], next, error)) {
+  if (!open_demo(series->entries[at], next, error, d.state.module)) {
     error = "the series' recording " + std::to_string(at + 1) + ", " + series->names[at] +
             ", does not open: " + error;
     return -1;
@@ -46,7 +46,12 @@ int demo_series_next(Demo& d, std::string& error) {
   return 1;
 }
 
-bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
+bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error,
+               const ClientModule* loaded) {
+  std::vector<const ClientModule*> modules;  // the loaded game's, then the others in their order
+  if (loaded != nullptr) modules.push_back(loaded);
+  for (const ClientModule* m : client_modules())
+    if (m != loaded) modules.push_back(m);
   out = Demo{};
   if (ge::vfs::wrapping_of(bytes) != ge::vfs::Wrapping::none) {
     ge::vfs::Unpacked u;
@@ -91,7 +96,7 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
     }
     std::vector<ge::vfs::Wrapping> layers = std::move(out.layers);
     const bool truncated = out.truncated || !view.cut.empty();
-    if (!open_demo(series->entries[0], out, error)) {
+    if (!open_demo(series->entries[0], out, error, loaded)) {
       error = "the series' first recording, " + series->names[0] + ", does not open: " + error;
       return false;
     }
@@ -115,7 +120,7 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
     } else {
       // Not a recording packed whole: a match a server kept, when a module reads its game's.
       int taken = 0;
-      for (const ClientModule* m : client_modules())
+      for (const ClientModule* m : modules)
         if (taken == 0 && m->demo_unwrap != nullptr) taken = m->demo_unwrap(bytes, out, error);
       if (taken < 0) return false;
       if (taken == 0) {
@@ -125,7 +130,7 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
     }
     out.replay_v2 = true;
   }
-  for (const ClientModule* m : client_modules())  // a module's own container: the view it plays
+  for (const ClientModule* m : modules)  // a module's own container: the view it plays
     if (m->demo_unwrap != nullptr) {
       const int unwrapped = m->demo_unwrap(bytes, out, error);
       if (unwrapped < 0) return false;
@@ -137,7 +142,7 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
       bytes.size() >= kVoiceHeader && std::equal(kVoiceMagic, kVoiceMagic + 4, bytes.begin());
   const ClientModule* begun = nullptr;  // a game module's own format
   if (!voiced)
-    for (const ClientModule* m : client_modules())
+    for (const ClientModule* m : modules)
       if (m->demo_begin != nullptr && m->demo_begin(bytes, out)) {
         begun = m;
         break;
@@ -146,7 +151,7 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
     out.q2_info_base = std::move(q2_info);  // its server's, as the replay file kept them
     out.state.serverinfo = out.q2_info_base;
   } else {
-    for (const ClientModule* m : client_modules())  // the formats told by their first bytes only
+    for (const ClientModule* m : modules)  // the formats told by their first bytes only
       if (m->demo_begin_last != nullptr) {
         const int taken = m->demo_begin_last(bytes, out, error);
         if (taken < 0) return false;
@@ -159,7 +164,7 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error) {
     if (out.last_reader == nullptr) {
       error = "the file is not";
       const char* sep = " ";
-      for (const ClientModule* m : client_modules())
+      for (const ClientModule* m : modules)
         if (m->demo_words != nullptr) {
           error += std::string(sep) + m->demo_words;
           sep = ", nor ";

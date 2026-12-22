@@ -110,7 +110,7 @@ bool demo_timelines(std::vector<uint8_t> recording, std::vector<ViewMarks>& out,
     const bool single = s.format == DemoFormat::single;
     // A game module's recording stamps every frame with the server's clock and holds its own
     // player's state apart from the entities: the clock places it, its own path goes along.
-    const bool module = s.format == DemoFormat::q2 || s.format == DemoFormat::q3;
+    const bool module = s.format == DemoFormat::q2 || third_generation(s.format);
     // A later level's opening block states no time: the clock still reads the level before, and
     // the level's own first time, below it, is where the level begins.
     if (level.line.end_ms == 0 && s.time < level.began) level.began = s.time;
@@ -120,7 +120,7 @@ bool demo_timelines(std::vector<uint8_t> recording, std::vector<ViewMarks>& out,
     level.line.player = single ? s.view_entity - 1 : s.player;
     // A single-player demo's clock is the server's own.
     if (single || module) level.line.clock.push_back({at, to_ms(s.time)});
-    if (s.format == DemoFormat::q3) level.line.step = 1.0f;
+    if (third_generation(s.format)) level.line.step = 1.0f;
     for (const DemoPrint& p : s.prints)
       if (!p.text.empty()) level.line.events.push_back({at, print_key(p.text)});
     // A count the level starts with (0, or a late joiner's catch-up) is no happening.
