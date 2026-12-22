@@ -14,5 +14,7 @@ content for Shooter's Edge's base game when that starts.
 | `classic.assetmap` | The classic sound names (and the numbered sound sets maps pick) mapped to ours, so the arena's mod is heard |
 | `sounds/`, `models/view/` | The files: mono 16-bit 22 050 Hz WAV; the held weapons built in Blender (`ge asset build`) |
 | `players/` | Player figures of our own for the classic games (`r_player_model`), built in Blender to `players/SPEC.md` |
+| `models/vitals/` | Armour and health of our own for every classic game (`r_item_models vitals`), built in Blender to its `SPEC.md` |
+| `kit/` | What those builders share: shapes from distance fields, meshing, charts, light baked in, the palette, small PNGs |
 | `maps/` | The arena's plans (`secli map build`), the labs' maps |
 | `CREDITS.md` | Where each file came from, who made it and its licence |

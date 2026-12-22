@@ -51,6 +51,8 @@ std::string info_answer(const BrowseFacts& facts, std::string_view challenge) {
   if (facts.min_ping > 0) pair(info, "minPing", std::to_string(facts.min_ping));
   if (facts.max_ping > 0) pair(info, "maxPing", std::to_string(facts.max_ping));
   if (!facts.game_folder.empty()) pair(info, "game", facts.game_folder);
+  for (const auto& [key, value] : facts.more)
+    if (carried(key)) pair(info, key, value);
   return "infoResponse\n" + info;
 }
 

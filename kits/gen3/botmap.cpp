@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "brush/md4.hpp"
+#include "brush/own_threads.hpp"
 #include "brush/read.hpp"
 #include "gen3/botmap_areas.hpp"
 #include "gen3/botmap_space.hpp"
@@ -93,7 +94,7 @@ std::string botmap_key(std::string_view name, int32_t checksum, const BotSetting
 
 // Where the space and the areas end, of the build's whole time (as a large multiplayer map spends
 // it).
-constexpr double kSpaceEnd = 0.6, kAreasEnd = 0.64;
+constexpr double kSpaceEnd = 0.62, kAreasEnd = 0.78;
 
 bool botmap_build(const br::Map& map, int32_t checksum, const BotSettings& settings,
                   const BlastGear& gear, Aas& out, std::string& bytes, std::string& error,
@@ -105,14 +106,18 @@ bool botmap_build(const br::Map& map, int32_t checksum, const BotSettings& setti
       return !watch->stop.load();
     };
   const auto part = [&](double from, double to) { return mapc::stretch(onward, from, to); };
-  BotSpace space;
-  if (!botmap_space(map, space, error, settings.body, part(0, kSpaceEnd))) return false;
-  BotAreas areas;
-  if (!botmap_areas(space, checksum, areas, error, part(kSpaceEnd, kAreasEnd))) return false;
+  // Watched from another thread, so beside whatever that one does: the machine is shared.
+  const size_t threads = watch != nullptr ? br::threads_beside_a_game() : 0;
   Aas built;
-  if (!aas_read(aas_bytes(areas.aas), built, error)) return false;
+  {  // the space is by far the most of the memory, and only the areas are made from it
+    BotSpace space;
+    if (!botmap_space(map, space, error, settings.body, part(0, kSpaceEnd), threads)) return false;
+    BotAreas areas;
+    if (!botmap_areas(space, checksum, areas, error, part(kSpaceEnd, kAreasEnd))) return false;
+    if (!aas_read(aas_bytes(areas.aas), built, error)) return false;
+  }
   BotWays ways;
-  if (!botmap_ways(built, map, settings, gear, ways, part(kAreasEnd, 1))) {
+  if (!botmap_ways(built, map, settings, gear, ways, part(kAreasEnd, 1), threads)) {
     error = kBotMapGivenUp;
     return false;
   }

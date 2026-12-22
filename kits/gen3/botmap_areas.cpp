@@ -398,6 +398,10 @@ bool grounded(const Work& k, int room) {
 int joins(Work& k, const mapc::Onward& onward) {
   int count = 0;
   bool floored_only = true;
+  // Whether two rooms may join never changes while both stand (a room's panes are its own from its
+  // making, and a joined room is a new one), so a room that joined nothing is next tried only with
+  // rooms made since: by room, how many there were when it was.
+  std::vector<int> tried;
   for (;;) {
     int this_round = 0;
     const size_t rooms = k.rooms.size();
@@ -405,52 +409,79 @@ int joins(Work& k, const mapc::Onward& onward) {
       if (!mapc::going_on(onward, floored_only ? r : r + rooms, 2 * rooms)) return -1;
       const int room = static_cast<int>(r);
       if (k.rooms[r].gone || (floored_only && !grounded(k, room))) continue;
+      tried.resize(k.rooms.size(), 0);
+      int last = -1;
       for (const int p : k.rooms[r].panes) {
         const Pane& x = k.pane(p);
         if (x.area[0] < 0 || x.area[1] < 0) continue;
         const int other = x.area[0] == room ? x.area[1] : x.area[0];
+        if (other == last || other < tried[r] || room < tried[static_cast<size_t>(other)]) continue;
+        last = other;
         if (floored_only && !grounded(k, other)) continue;
         if (!may_join(k, p)) continue;
         join_across(k, p);
         ++this_round;
         break;
       }
+      if (!k.rooms[r].gone) tried[r] = static_cast<int>(k.rooms.size());
     }
     count += this_round;
     if (this_round > 0) continue;
     if (!floored_only) break;
     floored_only = false;
+    tried.clear();
   }
   return count;
 }
 
-// Panes of one room on one plane, between the same rooms and of one kind, joined where convex.
+// Panes of one room on one plane, between the same rooms and of one kind, joined where convex: the
+// first two in the room's order that join, over and over until none do.
 int pane_joins(Work& k, const mapc::Onward& onward) {
+  struct Kind {  // what two panes must share, read before their corners
+    int plane, kind, front, back;
+    bool operator==(const Kind&) const = default;
+  };
+  std::vector<Kind> kinds;
   int count = 0;
   for (size_t r = 0; r < k.rooms.size(); ++r) {
     if (!mapc::going_on(onward, r, k.rooms.size())) return -1;
     Room& room = k.rooms[r];
     if (room.gone) continue;
-    bool again = true;
-    while (again) {
-      again = false;
-      for (size_t i = 0; i < room.panes.size() && !again; ++i) {
-        for (size_t j = i + 1; j < room.panes.size() && !again; ++j) {
-          Pane& a = k.pane(room.panes[i]);
-          Pane& b = k.pane(room.panes[j]);
-          if (a.plane != b.plane || a.kind != b.kind || a.area[0] != b.area[0] ||
-              a.area[1] != b.area[1])
-            continue;
-          Winding m;
-          if (!mapc::merge_convex(a.w, b.w, k.planes.oriented(a.plane).n, &m)) continue;
-          a.w = std::move(m);
-          b.gone = true;
-          const int gone = room.panes[j];
-          for (const int side : b.area)
-            if (side >= 0) swap_pane(k.room(side), gone, {});
-          ++count;
-          again = true;
+    kinds.clear();
+    for (const int p : room.panes) {
+      const Pane& x = k.pane(p);
+      kinds.push_back({x.plane, static_cast<int>(x.kind), x.area[0], x.area[1]});
+    }
+    // The room's panes `i` and `j` as `i`, when they join.
+    const auto join = [&](size_t i, size_t j) {
+      if (kinds[i] != kinds[j]) return false;
+      Pane& a = k.pane(room.panes[i]);
+      Pane& b = k.pane(room.panes[j]);
+      Winding m;
+      if (!mapc::merge_convex(a.w, b.w, k.planes.oriented(a.plane).n, &m)) return false;
+      a.w = std::move(m);
+      b.gone = true;
+      const int gone = room.panes[j];
+      kinds.erase(kinds.begin() + static_cast<ptrdiff_t>(j));
+      for (const int side : b.area)
+        if (side >= 0) swap_pane(k.room(side), gone, {});
+      ++count;
+      return true;
+    };
+    for (size_t i = 0, j = 1; i < room.panes.size();) {
+      if (j >= room.panes.size()) {
+        ++i, j = i + 1;
+      } else if (!join(i, j)) {
+        ++j;
+      } else {
+        // The pane grew: of the pairs that did not join before, only those with it may now.
+        for (size_t before = 0; before < i;) {
+          if (join(before, i))
+            i = before, before = 0;
+          else
+            ++before;
         }
+        j = i + 1;
       }
     }
   }

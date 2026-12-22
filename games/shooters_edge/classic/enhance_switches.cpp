@@ -21,7 +21,8 @@ const SwitchSpec kSwitches[] = {
      "The trained network upscales the pictures. Off: the edge-aware kernel (a faster bake).",
      &S::upscaler, true},
     {"r_relief", "TEXTURES", "SURFACE RELIEF",
-     "Normal and roughness maps light the surfaces' bumps and shine. Off: flat surfaces.",
+     "Normal and roughness maps light the bumps and shine of surfaces and of our own items. Off: "
+     "flat surfaces.",
      &S::relief, false},
     {"r_parallax", "TEXTURES", "SURFACE DEPTH",
      "The height maps sink the mortar and cracks into the walls. Off: the bumps lie flat.",

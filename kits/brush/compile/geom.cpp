@@ -44,59 +44,115 @@ Winding base_winding(const PlaneD& p) {
   return {sub(sub(o, r), u), sub(add(o, r), u), add(add(o, r), u), add(sub(o, r), u)};
 }
 
+namespace {
+
+// How each corner of a winding stands to a plane: its distance, and in front (0), behind (1) or on
+// it (2). The corners of nearly every winding fit the arrays, so a cut allocates nothing of its
+// own.
+class Stand {
+ public:
+  Stand(const Winding& w, const PlaneD& p, double eps) {
+    if (w.size() > kFew) {
+      many_.resize(w.size());
+      many_sides_.resize(w.size());
+      d = many_.data();
+      side = many_sides_.data();
+    }
+    for (size_t i = 0; i < w.size(); ++i) {
+      d[i] = dist(p, w[i]);
+      side[i] = d[i] > eps ? 0 : d[i] < -eps ? 1 : 2;
+      ++counts[side[i]];
+    }
+  }
+  Stand(const Stand&) = delete;
+  Stand& operator=(const Stand&) = delete;
+
+  int counts[3] = {0, 0, 0};
+  double* d = few_;
+  int* side = few_sides_;
+
+ private:
+  static constexpr size_t kFew = 32;
+  double few_[kFew];
+  int few_sides_[kFew];
+  std::vector<double> many_;
+  std::vector<int> many_sides_;
+};
+
+// Where the edge from corner `i` to corner `j` crosses `p`.
+V3 crossing(const Winding& w, const PlaneD& p, const Stand& s, size_t i, size_t j) {
+  const V3& a = w[i];
+  const double t = s.d[i] / (s.d[i] - s.d[j]);
+  V3 m;
+  for (size_t k = 0; k < 3; ++k) {
+    // Exact on an axial plane, so whole-unit planes give whole-unit corners.
+    if (p.n[k] == 1) {
+      m[k] = p.d;
+    } else if (p.n[k] == -1) {
+      m[k] = -p.d;
+    } else {
+      m[k] = a[k] + t * (w[j][k] - a[k]);
+    }
+  }
+  return m;
+}
+
+}  // namespace
+
 void split_winding(const Winding& w, const PlaneD& p, double eps, Winding* front, Winding* back) {
   front->clear();
   back->clear();
   const size_t n = w.size();
-  std::vector<double> d(n);
-  std::vector<int> side(n);
-  int counts[3] = {0, 0, 0};
-  for (size_t i = 0; i < n; ++i) {
-    d[i] = dist(p, w[i]);
-    side[i] = d[i] > eps ? 0 : d[i] < -eps ? 1 : 2;
-    ++counts[side[i]];
-  }
-  if (counts[1] == 0) {
+  const Stand s(w, p, eps);
+  if (s.counts[1] == 0) {
     *front = w;
-    if (counts[0] == 0) *back = w;  // on the plane: both
+    if (s.counts[0] == 0) *back = w;  // on the plane: both
     return;
   }
-  if (counts[0] == 0) {
+  if (s.counts[0] == 0) {
     *back = w;
     return;
   }
+  front->reserve(n + 1);
+  back->reserve(n + 1);
   for (size_t i = 0; i < n; ++i) {
-    const V3& a = w[i];
-    if (side[i] == 2) {
-      front->push_back(a);
-      back->push_back(a);
+    if (s.side[i] == 2) {
+      front->push_back(w[i]);
+      back->push_back(w[i]);
       continue;
     }
-    (side[i] == 0 ? front : back)->push_back(a);
-    const size_t j = (i + 1) % n;
-    if (side[j] == 2 || side[j] == side[i]) continue;
-    const double t = d[i] / (d[i] - d[j]);
-    V3 m;
-    for (size_t k = 0; k < 3; ++k) {
-      // Exact on an axial plane, so whole-unit planes give whole-unit corners.
-      if (p.n[k] == 1) {
-        m[k] = p.d;
-      } else if (p.n[k] == -1) {
-        m[k] = -p.d;
-      } else {
-        m[k] = a[k] + t * (w[j][k] - a[k]);
-      }
-    }
+    (s.side[i] == 0 ? front : back)->push_back(w[i]);
+    const size_t j = i + 1 == n ? 0 : i + 1;
+    if (s.side[j] == 2 || s.side[j] == s.side[i]) continue;
+    const V3 m = crossing(w, p, s, i, j);
     front->push_back(m);
     back->push_back(m);
   }
 }
 
+bool clip_in_place(Winding* w, const PlaneD& p, double eps, Winding* spare) {
+  const size_t n = w->size();
+  const Stand s(*w, p, eps);
+  if (s.counts[0] == 0) return n > 0;  // all of it behind, or on the plane
+  spare->clear();
+  if (s.counts[1] > 0) {
+    for (size_t i = 0; i < n; ++i) {
+      if (s.side[i] != 0) spare->push_back((*w)[i]);
+      if (s.side[i] == 2) continue;
+      const size_t j = i + 1 == n ? 0 : i + 1;
+      if (s.side[j] == 2 || s.side[j] == s.side[i]) continue;
+      spare->push_back(crossing(*w, p, s, i, j));
+    }
+  }
+  w->swap(*spare);
+  return !w->empty();
+}
+
 Winding clip_behind(const Winding& w, const PlaneD& p, double eps) {
-  Winding f, b;
-  split_winding(w, p, eps, &f, &b);
   // A winding lying on the plane is kept (the caller asked what is not in front).
-  return b;
+  Winding kept = w, spare;
+  clip_in_place(&kept, p, eps, &spare);
+  return kept;
 }
 
 Winding reversed(const Winding& w) { return Winding(w.rbegin(), w.rend()); }
@@ -119,9 +175,10 @@ bool tiny(const Winding& w) {
   // Fewer than three edges longer than a fifth of a unit.
   int edges = 0;
   for (size_t i = 0; i < w.size(); ++i) {
-    if (length(sub(w[(i + 1) % w.size()], w[i])) > 0.2) ++edges;
+    const V3& next = w[i + 1 == w.size() ? 0 : i + 1];
+    if (length(sub(next, w[i])) > 0.2 && ++edges == 3) return false;
   }
-  return edges < 3;
+  return true;
 }
 
 void bounds_add(const Winding& w, V3* lo, V3* hi) {

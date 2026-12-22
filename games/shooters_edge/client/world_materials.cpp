@@ -265,7 +265,8 @@ std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::Map& map,
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
                           std::span<const std::string> figures, std::span<const std::string> models,
-                          const std::filesystem::path* skins) {
+                          const std::filesystem::path* skins,
+                          const ge::classic::OwnItems* own_items) {
   const ba::PictureSource source = [&files, skins](std::string_view name, ge::assets::Image* out) {
     if (name.ends_with(".roq") || name.ends_with(".RoQ")) return film_first_frame(files, name, out);
     std::optional<ge::assets::Image> img = cc::open_picture(files, name);
@@ -291,6 +292,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     read.map = &map;
     read.figures = figures;
     read.models = models;
+    read.own_items = own_items;
     r.things = make_things(read);
   };
   if (r.things_only) {

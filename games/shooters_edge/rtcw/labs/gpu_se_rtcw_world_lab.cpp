@@ -36,6 +36,7 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/world_draw.hpp"
@@ -45,6 +46,7 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
+#include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "ui/draw.hpp"
 
@@ -130,9 +132,8 @@ void run(gl::Lab& lab) {
     const ge::classic::content::MaterialSet set =
         ge::classic::content::open_materials(files, options, map_name);
     const cl::RtcwMapFogs fogs = cl::rtcw_map_fogs(map->bsp.map, set.book);
-    fog = cl::rtcw_frame_fog(
-        ge::classic::rtcw_map_fog(fogs.air).fog, ge::brush::app::distance_fog(fogs.sky),
-        multiplayer ? ge::classic::RtcwRelease::kMulti : ge::classic::RtcwRelease::kSingle);
+    fog = cl::rtcw_frame_fog(ge::classic::rtcw_map_fog(fogs.air).fog,
+                             ge::brush::app::distance_fog(fogs.sky));
     fog.scene = cl::rtcw_sky_scene(map->bsp.map);
     gl::LabTable refused{
         "The map's materials drawn as the stand-in picture", {"material", "why"}, {}};
@@ -178,7 +179,18 @@ void run(gl::Lab& lab) {
                       {"view", "within 4 levels, %", "within 16 levels, %", "mean difference"},
                       {}};
   std::vector<gl::Picture> classic_frames(views.size());
+  // The game's own frames are of the world alone: no door, lift or grate stands in them. So each
+  // brush model is listed as the server lists it, and the frame places none of them.
+  const cl::GameScene nothing;
+  std::vector<std::string> doors(1);
+  if (!orig.empty())
+    for (size_t i = 1; i < map->bsp.map.models.size(); ++i)
+      doors.push_back("*" + std::to_string(i));
+  cl::ModelLoad listed;
+  listed.names = doors;
+  const std::string looks = lab.arg("looks");
   for (const Look& l : kLooks) {
+    if (looks.find(l.id) == std::string::npos) continue;
     const std::string pre = std::string(l.id) + ".";
     shooters_edge::look::Picture picture;
     picture.classic = l.classic;
@@ -193,7 +205,7 @@ void run(gl::Lab& lab) {
     const auto began = std::chrono::steady_clock::now();
     cl::WorldDrawPtr world =
         cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
-                              error, {}, cl::rtcw_adapter());
+                              error, listed, cl::rtcw_adapter());
     if (!world) {
       std::string what = "se-rtcw-world: no world of ";
       what.append(map_name).append(" in the ").append(l.id).append(" look: ").append(error);
@@ -210,7 +222,13 @@ void run(gl::Lab& lab) {
       const lm::View& v = views[i];
       const ge::render::FrameView view = lm::frame_view(v.eye, v.eye.seconds);
       cl::FxFrame fx;
-      fx.distance_fog = &fog;
+      ge::brush::app::FrameFog now = fog;
+      cl::RtcwHazeEye eye{.fov_x = v.eye.fov_x, .fov_y = v.eye.fov_y};
+      std::copy_n(v.eye.eye, 3, eye.at);
+      eye.angles[0] = v.eye.pitch, eye.angles[1] = v.eye.yaw, eye.angles[2] = v.eye.roll;
+      cl::rtcw_haze_clouds(map->bsp.map, eye, now);
+      if (lab.arg("fog") != "off") fx.distance_fog = &now;
+      if (!orig.empty()) fx.scene = &nothing;
       ge::ui::DrawList overlay;
       overlay.begin(int(w), int(h));
       // Twice: the modern frame's history (its exposure, its temporal filter) settles on the eye.
@@ -272,6 +290,8 @@ const gl::LabSpec kSpec{
         {"map", "escape1", "the map drawn (mp_* from the multiplayer packs)"},
         {"orig", "", "a folder of the game's own frames and their eyes (rtcw-look/shots.sh)"},
         {"views", "2", "without --orig: how many of the map's player starts are drawn"},
+        {"fog", "on", "off: the maps drawn in clear air, as the original's r_wolffog 0"},
+        {"looks", "classic,modern", "the looks drawn: classic, modern or both"},
         {"width", "640", "the frame's width"},
         {"height", "480", "the frame's height"},
         {"cvars", "", "console lines for the modern look's picture (\"r_quality 5\")"},
