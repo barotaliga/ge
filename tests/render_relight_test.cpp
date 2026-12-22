@@ -88,11 +88,11 @@ bool make(ge::gpu::Device& d, World& w) {
 
 // `frames` frames with the lamp at `level`, then each node's live bounce, three floats a node.
 std::vector<float> run(ge::gpu::Device& d, World& w, float level, std::vector<b::Light> guests,
-                       int frames) {
+                       int frames, const r::FrameUniforms* seen = nullptr) {
   for (int f = 0; f < frames; f++) {
     w.rec.begin_frame(d);
     r::set_relight_levels(w.relight, std::vector<float>{level});
-    r::prepare_relight(d, w.relight, guests, {});
+    r::prepare_relight(d, w.relight, guests, {}, seen);
     wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
     r::encode_relight(w.relight, w.pipelines, w.trace, w.rec, e);
     w.rec.end_frame(e);
@@ -151,6 +151,14 @@ TEST(the_live_bounce_takes_a_lamp_away_and_a_guest_gives_it_back) {
   double off_by = 0;
   for (const float x : back) off_by += std::fabs(double{x});
   CHECK_MSG(off_by < had * 0.08, "the guest's bounce is off by " + std::to_string(off_by / had));
+  // And with no wall in sight, each asked with a fifth of the rays: the same light, near enough.
+  r::FrameUniforms away{};
+  for (auto& plane : away.planes) plane[3] = -1e6f;
+  const std::vector<float> unseen = run(*d, w, 0, {w.scene.lights[0]}, 24, &away);
+  double apart = 0;
+  for (size_t i = 0; i < unseen.size(); i++)
+    apart += std::fabs(double{unseen[i]} - double{back[i]});
+  CHECK_MSG(apart < had * 0.05, "unseen walls bounce " + std::to_string(apart / had) + " apart");
   CHECK(d->errors.load() == 0u);
 }
 
