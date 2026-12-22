@@ -1285,7 +1285,9 @@ and brightness come from Planck's law against the CIE 1931 observer (`render/bla
 or a gas flame has a blue base. The gas only adds light. Shown at its physical luminance (a
 torch's core is about 9000 cd/m²) it would clip to one white against any lit room, so the pass
 shows it as the eye adapts to a bright source: on a log scale of its light past the picture's
-white, each primary saturating on its own, so the core reads yellow-white and the rim orange.
+white, each primary saturating on its own, so the core reads yellow-white and the rim orange. A
+torch or smaller has a white-hot heart low in it that is drawn wider the fewer pixels it has, its rim
+held dim enough to stay orange, so it reads as fire from across a room.
 
 A flame and its light flicker as one: `flame_light` makes the `LocalLight` (at the gas's centre,
 the colour of its mean temperature, its candela its luminance over its area seen side on: a
@@ -3013,8 +3015,9 @@ shape (how deep the billows cut, their size, the fray at the edge, how fast it r
 leaves (the scorch's size, the light's reach). The engine's presets are starting points with stable
 ids a content table names them by: `explosion` (the common blast, 1.4 m), `explosion.rocket` (hot,
 quick and bright, a spray of fast sparks, thin dark smoke), `explosion.grenade` (a short dull flash,
-a fat cloud of pale brown dust, many chunks of debris, hanging longer), `explosion.small` and
-`explosion.large`; a game copies one, turns its knobs and points its blasts at its own, and the
+a fat cloud of pale brown dust, many chunks of debris, hanging longer), `explosion.small`,
+`explosion.large` and `explosion.plasma` (a burst that glows in its own colour, `fire_rgb`, throws
+nothing and is gone in a third of a second); a game copies one, turns its knobs and points its blasts at its own, and the
 `gpu-explosion` lab's `--look` and `--set=knob=value,...` show any of them. The shader reads the
 shape and the smoke's colour per blast, so many looks in one frame cost nothing more. The fireball swells to its radius in about a fifth of a second, grows on
 slowly as smoke, rises as hot air does, and cools from about 2300 K toward a dull red while its
@@ -3219,17 +3222,19 @@ ray is marched seven steps into the crater's height, and its slope is lit by the
 against how the flat wall is lit. The pass multiplies the picture by the ratio, so the wall's own
 texture, lightmap and shadows run on into the hole. How it breaks is the surface's
 (`StrikeBreak`): stone spalls in flat knapped faces round a small deep hole, with a few cracks past
-the rim and pale powder dusted round; metal dishes, with a rolled lip and its paint gone to bright steel;
+the rim and pale powder dusted round; metal dishes into a dark hole with a thin rolled lip, its bare steel no brighter than the plate;
 wood tears into fibres along its grain; dirt, grass and sand slump into a pit with a crumbled rim;
-tile shatters. A round that grazes draws its crater out along its way, up to three times. Fine
+tile shatters. The broken inside is pale however dark the face was (grime and paint are dark, not
+stone), and it is laid over the picture rather than multiplied into it, so holes broken into one
+another stay one pale hole. A round that grazes draws its crater out along its way, up to nearly twice. Fine
 detail fades before it is as small as a pixel, and a crater under a pixel is not drawn.
 
 **What flies** is placed by the vertex shader in closed form (`strike_flight`, held by its test):
 up to six lumps of eight knocked-about faces and twenty crumbs round them, in the wall's colour with
 the broken faces paler (a piece is never darker than the ground it came from), tumbling, hopping
-twice on the floor; up to 14 sparks as thin capsules laid along their own flight, or streaks of
-grit off anything but metal; and the powder, a thick heart gone in a tenth of a second with seven
-ragged jets drawn out along their way and gone in a quarter, so no smoke hangs on a wall.
+twice on the floor; up to 14 sparks off metal as thin capsules laid along their own flight, two off stone, and
+streaks of grit off anything but metal; and the powder, a thick heart gone in a tenth of a second with seven
+ragged jets drawn out along their way and gone in a fifth, so no smoke hangs on a wall.
 **A nail stays**
 where it hits square, standing out along the way it came, shaking for a moment as it sticks and
 hot at the wall.
