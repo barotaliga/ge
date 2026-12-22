@@ -13,7 +13,8 @@ struct Blast {
   centre: vec4f,  // camera-relative, m; the fireball's radius
   state: vec4f,   // the core's temperature, K; the fire share; the smoke; the age, s
   look: vec4f,    // the noise's offset; the bound's radius, m
-  more: vec4f,    // 1 when the eye is inside the bound; the prongs' depth; the glow
+  more: vec4f,    // 1 when the eye is inside the bound; the prongs' depth; the glow;
+                  // the fire's own colour, seven bits each (0: the heat's)
   shape: vec4f,   // the look's billows; fray; the noise's tiles per radius; roll, radii/s
   soot: vec4f,    // the smoke's single-scattering albedo times its tint
   axis: vec4f,    // the stretch's axis (unit); the stretch (1: a ball)
@@ -68,7 +69,8 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   out.sky_in = sky_irradiance(vec3f(0.0, 1.0, 0.0)) * b.light.w +
                b.light.rgb * (PI * white_luminance());
   out.fire_dimmed = fire_dimmed();
-  out.fire_in = fire_light(mix(kBlackbodyLoK, b.state.x, 0.85), out.fire_dimmed) * b.state.y * 0.35;
+  out.fire_in = fire_dyed(fire_light(mix(kBlackbodyLoK, b.state.x, 0.85), out.fire_dimmed),
+                          dye_of(b), 0.5) * b.state.y * 0.35;
   let c = kCorners[vid];
   if (b.more.x > 0.5) {
     out.position = vec4f(c, 0.5, 1.0);
@@ -116,6 +118,21 @@ fn fire_light(kelvin: f32, dimmed: f32) -> vec3f {
   let lo = xp.table[i];
   let hi = xp.table[min(i + 1u, kBlackbodyRows - 1u)];
   return blackbody_mix(lo, hi, x - f32(i), 1.0) * xp.info.z * (frame.world.y / kSunLux) * dimmed;
+}
+
+// The fire's light in its own colour, when it has one: as bright as the heat's, whiter as it is
+// hotter.
+fn fire_dyed(light: vec3f, dye: vec3f, heat: f32) -> vec3f {
+  if (dye.r + dye.g + dye.b <= 0.0) {
+    return light;
+  }
+  let own = mix(dye, vec3f(1.0), 0.45 * heat * heat * heat);
+  let luma = vec3f(0.2126, 0.7152, 0.0722);
+  return own * (dot(light, luma) / max(dot(own, luma), 0.25));
+}
+fn dye_of(b: Blast) -> vec3f {
+  let bits = u32(b.more.w);
+  return vec3f(vec3u(bits, bits >> 7u, bits >> 14u) & vec3u(127u)) / 127.0;
 }
 
 // A vector with its part along `axis` shrunk by `stretch`.
@@ -231,6 +248,7 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   let radius = b.centre.w;
   let inv = 1.0 / radius;
   let core_k = b.state.x;
+  let dye = dye_of(b);
   let fire = b.state.y;
   let smoke = b.state.z;
   let age = b.state.w;
@@ -307,7 +325,8 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
       }
       var source = scatter * smoky;
       if (heat > 0.0) {  // smoke gone cold gives no light of its own
-        source += fire_light(kelvin, in.fire_dimmed) * b.more.z * burning * heat;
+        source += fire_dyed(fire_light(kelvin, in.fire_dimmed), dye, heat) *
+                  (b.more.z * burning * heat);
       }
       light += trans * a * source;
       trans *= 1.0 - a;
