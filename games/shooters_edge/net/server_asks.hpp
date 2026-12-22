@@ -38,4 +38,10 @@ struct ServerAsks {
   std::vector<std::string> (*install_masters)(const std::string& basedir) = nullptr;
 };
 
+// The remote console of the classic games: one packet for all of them, `rcon <password> <command>`
+// out of band (the password quoted when it holds a space).
+size_t pack_rcon(std::string_view password, std::string_view command, uint8_t* out, size_t cap);
+// The answer of Quake II's and Quake III Arena's servers: `print`, a line's end, the text.
+bool read_print_packet(const uint8_t* data, size_t size, std::string& text);
+
 }  // namespace shooters_edge::net

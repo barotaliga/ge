@@ -26,7 +26,7 @@
 // ge:summary The QuakeWorld status query and master list for the engine's server list
 // ge:keywords qw status-query master-server server-browser serverinfo hostname maxclients
 // ge:keywords needpass skill coop deathmatch teamplay mode players spectators team masters
-// ge:keywords rcon remote-console qw_rcon qw_read_print qtv-line stream-line relays
+// ge:keywords rcon remote-console qw_read_print qtv-line stream-line relays
 // ge:keywords pingstatus forwarder route-finder qw_route_query
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_browse_test.cpp
@@ -59,9 +59,8 @@ bool qw_read_status(const uint8_t* data, size_t size, ge::net::ServerInfo& out);
 size_t qw_master_query(uint8_t* out, size_t cap);
 bool qw_read_master(const uint8_t* data, size_t size, std::vector<ge::net::Address>& out);
 
-// The remote console's request (0 when it does not fit `cap`), and a print's text (false: not a
-// print).
-size_t qw_rcon(std::string_view password, std::string_view command, uint8_t* out, size_t cap);
+// A print's text, the remote console's answer (false: not a print); its request is
+// server_asks.hpp's `pack_rcon`.
 bool qw_read_print(const uint8_t* data, size_t size, std::string& text);
 
 // The four together, and the game's id at the engine's masters, which our own servers beat to.

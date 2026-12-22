@@ -137,11 +137,26 @@ TEST(every_network_row_says_what_a_program_asks_its_servers) {
     CHECK(m->asks.query != nullptr);
     CHECK(m->asks.lan_first != 0 && m->asks.lan_first <= m->asks.lan_last);
     CHECK(m->asks.master_port != 0);
+    CHECK(m->asks.rcon != nullptr && m->asks.read_rcon != nullptr);
   }
-  // Quake's row alone lists forwarders and has a remote console and an install's masters.
+  // Quake's row alone lists forwarders and has an install's masters.
   const shooters_edge::net::NetModule* q1 = shooters_edge::net::net_module("q1");
-  CHECK(q1 != nullptr && q1->asks.routes != nullptr && q1->asks.rcon != nullptr &&
-        q1->asks.read_rcon != nullptr && q1->asks.install_masters != nullptr);
+  CHECK(q1 != nullptr && q1->asks.routes != nullptr && q1->asks.install_masters != nullptr);
+}
+
+TEST(a_remote_console_line_is_packed_and_its_print_answer_read) {
+  namespace net = shooters_edge::net;
+  uint8_t packet[64];
+  size_t n = net::pack_rcon("my word", "status", packet, sizeof packet);
+  CHECK(std::string(reinterpret_cast<const char*>(packet), n) ==
+        std::string("\xff\xff\xff\xffrcon \"my word\" status\0", 26));
+  CHECK(net::pack_rcon("p", std::string(80, 'x'), packet, sizeof packet) == 0);
+  const std::string answer = "\xff\xff\xff\xffprint\nmap: q2dm1\n";
+  std::string text;
+  CHECK(
+      net::read_print_packet(reinterpret_cast<const uint8_t*>(answer.data()), answer.size(), text));
+  CHECK(text == "map: q2dm1\n");
+  CHECK(!net::read_print_packet(reinterpret_cast<const uint8_t*>(answer.data()), 8, text));
 }
 
 TEST(the_home_games_listen_server_runs_quakes_matches_and_campaigns_with_text_saves) {
