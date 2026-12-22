@@ -110,8 +110,9 @@ double mean_at(const std::vector<float>& v, int k, double x, double z, double re
             cj = static_cast<int>(std::floor(z / r::kSlimeCell));
   for (int j = cj - w; j <= cj + w; ++j) {
     for (int i = ci - w; i <= ci + w; ++i) {
-      const int a = ((i % side) + side) % side, b = ((j % side) + side) % side;
-      sum += v[static_cast<size_t>((b * side + a) * 4 + k)];
+      const size_t a = static_cast<size_t>(((i % side) + side) % side),
+                   b = static_cast<size_t>(((j % side) + side) % side);
+      sum += v[(b * static_cast<size_t>(side) + a) * 4 + static_cast<size_t>(k)];
       ++n;
     }
   }

@@ -160,7 +160,7 @@ void centre(SlimeField& f, const LiquidGpuBody& b, const double eye[3]) {
   for (int a = 0; a < 2; ++a) {
     const double lo = b.box[a], hi = b.box[a + 2];
     const double in = std::min(0.5 * (hi - lo), kHalf - 1);
-    const double mid = std::clamp(eye[a * 2], lo + in, hi - in);
+    const double mid = std::clamp(eye[static_cast<size_t>(a) * 2], lo + in, hi - in);
     f.corner[a] = static_cast<int>(std::lround((mid - kHalf) / kSlimeCell));
   }
 }

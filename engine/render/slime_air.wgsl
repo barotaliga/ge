@@ -85,10 +85,6 @@ fn fs_air(in: AirVertex) -> FragmentOut {
   let ha = frame.eye.y + dir.y * t0 - body.info.x;
   let hb = frame.eye.y + dir.y * t1 - body.info.x;
   let down = hb < ha;
-  // A little of each pixel's own place in a stretch: enough to hide the stretches' joints, too
-  // little to show as grain in a picture nothing smooths over time.
-  let grain = fract(52.9829189 * fract(dot(in.position.xy, vec2f(0.06711056, 0.00583715))));
-  let turn = 0.5 + 0.2 * (grain - 0.5);
   var tau_all = 0.0;
   var clear = 1.0;
   var c = vec3f(0.0);
@@ -105,7 +101,9 @@ fn fs_air(in: AirVertex) -> FragmentOut {
     let step_m = to_m - from_m;
     let h0 = max(eye_h + dir.y * from_m, 0.0);
     let h1 = max(eye_h + dir.y * to_m, 0.0);
-    let um = mix(u0, u1, turn);
+    // Its middle, the same for every pixel: the stretches are exact and what they read is smooth, so
+    // there is no joint to hide in grain.
+    let um = 0.5 * (u0 + u1);
     let at = select(t0 + (t1 - t0) * um * um, t1 - (t1 - t0) * (1.0 - um) * (1.0 - um), down);
     let rel = dir * at;
     let w = rel + frame.eye.xyz;

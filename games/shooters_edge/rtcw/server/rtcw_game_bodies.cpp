@@ -129,8 +129,11 @@ void rtcw_show_player(RtcwGameRules& r, int slot, bool snap) {
   e.s.anim_move = rtcw_anims_movetype(r.game.anims, ps);
   e.r.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
   for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];
-  e.r.mins = {ps.mins[0], ps.mins[1], ps.mins[2]};
-  e.r.maxs = {ps.maxs[0], ps.maxs[1], ps.maxs[2]};
+  // Who is held still, as while a scene plays, is a point: a trigger he only just reached does not
+  // go off again and again under him.
+  const bool point = ps.move_type == gc::kRtcwMoveFreeze;
+  e.r.mins = point ? sh::Vec3f{} : sh::Vec3f{ps.mins[0], ps.mins[1], ps.mins[2]};
+  e.r.maxs = point ? sh::Vec3f{} : sh::Vec3f{ps.maxs[0], ps.maxs[1], ps.maxs[2]};
   // One watching, or blown apart, is not there to be met; the dead lie as corpses.
   const bool there = e.s.type == gc::kRtcwTypePlayer;
   const bool dead = ps.move_type == gc::kRtcwMoveDead;
