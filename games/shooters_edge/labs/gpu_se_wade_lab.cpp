@@ -66,6 +66,11 @@ constexpr double kDt = 1.0 / 30;  // the frames drawn
 constexpr int kPlayerDead = 60, kSoldierDead = 305;
 using namespace shooters_edge::labs;  // liquid_spot.hpp
 
+// Whose colours and files a map is drawn with.
+const cl::GameAdapter& adapter_of(const br::Map& m) {
+  return m.family == br::Family::v38 ? cl::q2_adapter() : cl::home_adapter();
+}
+
 std::string fixed(double v, int places) { return num::to_fixed(v, places); }
 
 // ---- THE CPU HALF ---------------------------------------------------------------------------
@@ -304,7 +309,7 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
   con.execute(lab.cvars());
   cl::WorldDrawPtr world =
       cl::create_world_draw(*device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {},
-                            error, {l.server->models, {}, {}});
+                            error, {l.server->models, {}, {}}, adapter_of(l.map->bsp.map));
   if (!world) {
     lab.fail("se-wade: " + error, "Read the gpu: lines above. Skill: render.");
     return;
@@ -518,7 +523,7 @@ void run_fireball(gl::Lab& lab, const cl::SearchPath& files, const std::string& 
   con.execute(lab.cvars());
   cl::WorldDrawPtr world =
       cl::create_world_draw(*device, files, *l.map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {},
-                            error, {names, {}, {}});
+                            error, {names, {}, {}}, adapter_of(l.map->bsp.map));
   if (!world) {
     lab.fail("se-wade: " + error, "Read the gpu: lines above. Skill: render.");
     return;
@@ -655,7 +660,7 @@ void run_things(gl::Lab& lab, const cl::SearchPath& files, const std::string& ma
   s.id = second ? "things-q2" : "things-q1";
   s.game = second ? "Quake II" : "Quake";
   s.map = map_name;
-  s.adapter = second ? &cl::q2_adapter() : &cl::home_adapter();
+  s.adapter = &adapter_of(map->bsp.map);
   s.models = {"", "maps/" + map_name + ".bsp"};
   // The body lies on its last frame of dying, so its origin is a man's hips over its back.
   if (second)
