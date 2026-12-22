@@ -157,6 +157,9 @@ constexpr std::array<Habit, kKinds> kHabits = {{
      .rough = 0.95f,
      .rough_swing = 0},
 }};
+// What a name counts for against the reader's own squared likelihoods (at most 1 in all): it
+// settles a doubt, and does not turn a surface the reader is sure of.
+constexpr float kNamed = 0.35f;
 // Rust on a metal: flakes that stand off it.
 constexpr Habit kCrust{.ragged = 0.8f,
                        .crisp = 11,
@@ -200,9 +203,10 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
   using Fields = std::array<float, kFields>;
   m.habit.resize(count);
   m.blades = Plane(m.w, m.h);
+  m.rougher = Plane(m.w, m.h), m.metaller = Plane(m.w, m.h);
   for (size_t i = 0; i < count; ++i) {
     Fields sum{};
-    float all = 0;
+    float all = 0, seen = 0, seen_rough = 0, seen_metal = 0;
     const auto add = [&](const Habit& h, float w) {
       const Fields f = std::bit_cast<Fields>(h);
       for (size_t q = 0; q < kFields; ++q) sum[q] += w * f[q];
@@ -211,8 +215,9 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
     for (size_t k = 0; k < kKinds; ++k) {
       float w = share[k].v[i];
       w *= w;  // the likeliest leads
+      seen += w, seen_rough += w * kHabits[k].rough, seen_metal += w * kHabits[k].metal;
       const Kind kind = static_cast<Kind>(k);
-      if (kind == hint) w += 0.15f;
+      if (kind == hint) w += kNamed;
       if (kind == Kind::metal) {  // where it is no longer bare, it is crusted or painted over
         const float crust = ramp(0.6f, 0.3f, metal.v[i]) * ramp(0.68f, 0.85f, rough.v[i]);
         add(kCrust, w * crust);
@@ -222,9 +227,17 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
     }
     for (float& f : sum) f /= all;
     m.habit[i] = std::bit_cast<Habit>(sum);
+    if (hint != Kind::unknown) {
+      const Habit& named = habit_of(hint);
+      const float say = kNamed / (seen + kNamed);
+      m.rougher.v[i] = say * (named.rough - seen_rough / seen);
+      m.metaller.v[i] = say * (named.metal - seen_metal / seen);
+    }
+    const auto of = [&](Kind k) { return share[static_cast<size_t>(k)].v[i]; };
     m.blades.v[i] =
-        ramp(0.35f, 0.7f,
-             share[static_cast<size_t>(Kind::grass)].v[i] + (hint == Kind::grass ? 0.25f : 0.0f));
+        hint == Kind::grass
+            ? ramp(0.7f, 0.4f, of(Kind::brick) + of(Kind::metal) + of(Kind::wood) + of(Kind::glass))
+            : ramp(0.35f, 0.7f, of(Kind::grass));
   }
   const Flow f = flow_of(source, 3.5f, 1.0f);
   m.fibre_x = f.x;

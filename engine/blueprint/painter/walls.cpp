@@ -231,10 +231,15 @@ void nuggets(Scene& s) {
               bevel = c.size * d.in(0.12f, 0.5f);
   const float tilt = d.in(0.0f, 0.18f) * (d.chance(0.6f) ? 1.0f : 0.0f), vary = d.in(0.0f, 0.13f),
               odd = d.in(0.0f, 1.0f);
-  const Kind kind = d.chance(0.75f) ? Kind::stone : any_hard_kind(d);
+  const float pick = d.unit();
+  const Kind kind = pick < 0.65f ? Kind::stone : pick < 0.8f ? Kind::glass : any_hard_kind(d);
   const Coat top = coat_of(d, kind, s.mood);
-  Coat low = coat_of(d, d.chance(0.4f) ? Kind::grass : Kind::dirt, s.mood);
-  low.base = low.base * d.in(0.4f, 1.0f), low.second = low.second * 0.6f;
+  // Panes of glass stand in lead, each its own shade; stones in earth or moss.
+  const bool panes = kind == Kind::glass;
+  Coat low = coat_of(d, panes ? Kind::metal : d.chance(0.4f) ? Kind::grass : Kind::dirt, s.mood);
+  low.base = low.base * d.in(panes ? 0.1f : 0.4f, panes ? 0.6f : 1.0f);
+  low.second = low.second * (panes ? 0.3f : 0.6f);
+  const float shade = panes ? d.in(0.0f, 1.2f) : 0.0f;
   const Shape all = box_of(kTile, 0);
   s.e.dress(all, low);
   Easel over = s.e;
@@ -252,9 +257,9 @@ void nuggets(Scene& s) {
                          tilt * lean.at(x, y),
                      w);
     const Lab p = over.colour.get(i);
-    s.e.colour.set(i,
-                   s.e.colour.get(i) * (1 - w) +
-                       p * (std::max(0.3f, 1 + vary * 2 * (t - 0.5f) / std::max(0.2f, p.l))) * w);
+    s.e.colour.set(
+        i, s.e.colour.get(i) * (1 - w) +
+               p * std::max(0.3f, 1 + (shade + vary * 2 / std::max(0.2f, p.l)) * (t - 0.5f)) * w);
     s.e.rough.v[i] = mix(s.e.rough.v[i], over.rough.v[i], w),
     s.e.metal.v[i] = mix(s.e.metal.v[i], over.metal.v[i], w);
     if (w > 0.5f) s.e.kind[i] = over.kind[i];
@@ -264,7 +269,7 @@ void nuggets(Scene& s) {
 void rock(Scene& s) {
   Dice& d = s.d;
   const float u = d.unit();
-  Coat c = coat_of(d, u < 0.6f ? Kind::stone : u < 0.85f ? Kind::dirt : Kind::grass, s.mood);
+  Coat c = coat_of(d, u < 0.45f ? Kind::stone : u < 0.68f ? Kind::dirt : Kind::grass, s.mood);
   s.e.dress(box_of(kTile, 0), c);
   const Cells& facets = cells_near(d.size(4.0f, 22.0f));
   const int dx = d.whole(0, kSide - 1), dy = d.whole(0, kSide - 1);

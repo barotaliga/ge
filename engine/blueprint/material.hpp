@@ -68,7 +68,9 @@ struct Makeup {
   int w = 0, h = 0;           // texels
   std::vector<Habit> habit;   // a texel each, mixed by how likely it is each material
   Plane blades;               // 0..1 a texel: where grass grows
-  Plane fibre_x, fibre_y;     // the way the fibres run, a texel each, unit
+  // What the name says beyond what was read, added to the roughness and the metal: a texel each.
+  Plane rougher, metaller;
+  Plane fibre_x, fibre_y;  // the way the fibres run, a texel each, unit
 };
 Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint);
 

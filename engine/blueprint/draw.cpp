@@ -57,7 +57,8 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   ground.grain = less(undithered(given), ground.drawing, kReaderScale);
   ground.noise = grain_size(ground.grain);
   for (size_t i = 0; i < ground.noise.v.size(); ++i) {
-    ground.grain.set(i, ground.grain.get(i) * kFlake);
+    // A blade of grass is painted a texel wide: there the grain is the drawing.
+    ground.grain.set(i, ground.grain.get(i) * mix(kFlake, 1.0f, m.blades.v[i]));
     ground.noise.v[i] *= kFine;
   }
   // The reader draws an edge as soft as it is unsure of its place: smoothed along its line and
@@ -68,8 +69,13 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   Plane light = at_scale(r.light, o.scale);
   for (Plane* p : drawn) *p = at_scale(*p, o.scale);
   const Marks marks = grow_marks(ground, m, o.scale, o.seed);
-  const Plane shape = at_scale(r.height, o.scale), rough = at_scale(r.rough, o.scale),
-              metal = at_scale(r.metal, o.scale);
+  const Plane shape = at_scale(r.height, o.scale);
+  Plane rough = at_scale(r.rough, o.scale), metal = at_scale(r.metal, o.scale);
+  {
+    const Plane rougher = grown(m.rougher, o.scale), metaller = grown(m.metaller, o.scale);
+    for (size_t i = 0; i < rough.v.size(); ++i)
+      rough.v[i] += rougher.v[i], metal.v[i] = clamp01(metal.v[i] + metaller.v[i]);
+  }
 
   Grown g;
   g.kind = m.kind;

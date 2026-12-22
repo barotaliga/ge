@@ -39,11 +39,11 @@ void compose(Scene& s) {
     panels(s, kTile, d.whole(1, 4));
   } else if (u < 0.40f) {
     masonry(s);
-  } else if (u < 0.46f) {
+  } else if (u < 0.45f) {
     planks(s);
   } else if (u < 0.57f) {
     nuggets(s);
-  } else if (u < 0.62f) {
+  } else if (u < 0.63f) {
     rock(s);
   } else if (u < 0.70f) {
     any_floor(s);

@@ -97,7 +97,9 @@ class Pool:
             if rng.random() < 0.5:
                 small[i], fine[i], kind[i] = small[i, :, :, ::-1].copy(), fine[i, :, :, ::-1].copy(), kind[i, :, ::-1].copy()
             if rng.random() < 0.5:
-                t, k = rng.random() * 2 * np.pi, rng.uniform(0.3, 1.2)
+                # Mostly a little: a hue tells grass from rust.
+                t = rng.random() * 2 * np.pi if rng.random() < 0.15 else rng.normal(0, 0.2)
+                k = rng.uniform(0.4, 1.2)
                 c, s = k * np.cos(t), k * np.sin(t)
                 for x in (small[i], fine[i]):
                     x[1], x[2] = c * x[1] - s * x[2], s * x[1] + c * x[2]
@@ -106,8 +108,8 @@ class Pool:
                 small[i] *= k
                 fine[i, :3] *= k
         hint = np.zeros((n, KINDS), np.float32)
-        for i in range(n):  # the name says something half the time, and is wrong now and then
-            if rng.random() < 0.5:
+        for i in range(n):  # the name mostly says something, and is wrong now and then
+            if rng.random() < 0.75:
                 most = np.bincount(kind[i].ravel(), minlength=KINDS)
                 hint[i, most.argmax() if rng.random() < 0.9 else rng.integers(0, KINDS)] = 1
         return small, fine, kind, hint
@@ -145,7 +147,7 @@ def loss_of(out, kinds, fine, kind, small):
     parts["normal"] = 1.0 * (normal_of(z) - normal_of(zt)).abs().mean()
     parts["rough"] = 0.5 * (out[:, 5] - fine[:, 5]).abs().mean()
     parts["metal"] = 0.3 * (out[:, 6] - fine[:, 6]).abs().mean()
-    parts["kind"] = 0.03 * F.cross_entropy(kinds, kind.long())
+    parts["kind"] = 0.15 * F.cross_entropy(kinds, kind.long())
     total = sum(parts.values())
     with torch.no_grad():  # shown, not learned from: how like the true slopes these are, 1 the same
         a, b = normal_of(F.avg_pool2d(z, 4) / 4), normal_of(F.avg_pool2d(zt, 4) / 4)

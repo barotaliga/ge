@@ -128,7 +128,7 @@ Coat coat_of(Dice& d, Kind kind, const Mood& m) {
       c.base = paint(light * 0.85f, d.in(0.04f, 0.11f), d.in(105, 140));
       c.second = paint(light * d.in(0.5f, 1.1f), d.in(0.01f, 0.06f), d.in(50, 100));
       c.first_from = d.in(-0.8f, 1.2f);
-      c.tone = d.in(0.04f, 0.09f), c.fine = d.in(0.02f, 0.06f);
+      c.tone = d.in(0.04f, 0.14f), c.fine = d.in(0.02f, 0.08f);
       c.bump = d.in(0.1f, 0.3f), c.fine_bump = d.in(0.05f, 0.12f);
       c.rough = d.in(0.85f, 0.97f);
       break;
