@@ -429,7 +429,7 @@ void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view)
         std::memcpy(g.move[n], now[n].move, sizeof g.move[n]);
         std::memcpy(g.give[n], now[n].give, sizeof g.give[n]);
       }
-      f.boil *= std::exp(-kReactionFade * dt);
+      f.boil *= lm::exp(-kReactionFade * dt);
       for (const SlimePush& push : now)
         f.boil = std::max(f.boil, static_cast<double>(push.give[0]));
       device.queue.WriteBuffer(f.uniforms[static_cast<size_t>(i)], 0, &g, sizeof g);
