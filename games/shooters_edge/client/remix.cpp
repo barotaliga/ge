@@ -316,10 +316,11 @@ RemixState remix_check(const RemixSettings& s, std::string_view played,
                        std::span<const KnownGame> games) {
   RemixState st;
   if (!s.enabled) return st;
-  bool played_full = false;
+  bool played_full = false, found = false;
   const KnownGame* other = nullptr;
   for (const KnownGame& g : games) {
     if (g.id == played) {
+      found = true;
       played_full = played_full || g.edition == Edition::full;
     } else if (g.edition == Edition::full && other == nullptr && remixed_in(g.id)) {
       other = &g;
@@ -327,6 +328,10 @@ RemixState remix_check(const RemixSettings& s, std::string_view played,
   }
   const ge::classic::content::Profile* mine = ge::classic::content::find_profile(played);
   const std::string name = mine != nullptr ? std::string(mine->what) : std::string(played);
+  if (!found) {  // the title, with no game's files yet
+    st.why = "Classic remix starts with a game: load one in SELECT GAME.";
+    return st;
+  }
   if (!played_full) {
     st.why = "Classic remix needs the full game: " + name + " is loaded from its " +
              "shareware or demo files. Load its full game in SELECT GAME.";
@@ -577,7 +582,8 @@ std::string worn_line(const RemixFiles& r) {
   line += r.physics == nullptr ? " and move as its own."
                                : " and move as " + whose(r.physics->physics) + ".";
   if (!r.heard.empty() && r.heard != r.played) line += " The sounds are " + whose(r.heard) + ".";
-  if (!r.monsters.empty() && r.monsters != r.played)
+  if (r.monsters != r.played && profiles::lends_monsters(r.monsters) &&
+      profiles::lends_monsters(r.played))
     line += " The monsters are " + whose(r.monsters) + ".";
   return line;
 }
