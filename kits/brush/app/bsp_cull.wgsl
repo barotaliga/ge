@@ -8,6 +8,11 @@
 // faces' own order (a scan, not an atomic append), so a frame's pixels never depend on the order
 // threads ran in, and writes each kind's indexed draw's arguments.
 //
+// THE SOLID FACES ARE PARTED BY THE LIGHT THAT CAN REACH THEM (bsp_cull.hpp's FaceClass), so each
+// is drawn by the shortest shader that lights it right: the scan sums the classes side by side and
+// lays the lit ones' runs first, each class in the faces' own order, the solid kind's own draw
+// over all of them.
+//
 // ge:summary The world's cull: PVS, frustum and Hi-Z in two phases, compacted in order by a scan
 // ge:keywords bsp cull pvs hi-z occlusion two-phase compaction scan indirect draw chunk
 // ge:skill brush render
@@ -28,19 +33,22 @@ struct Params {
 
 @group(1) @binding(0) var<uniform> params: Params;
 @group(1) @binding(1) var<storage, read> chunks: array<Chunk>;
-@group(1) @binding(2) var<storage, read> pvs: array<u32>;  // a bit a chunk
+// Three rows of a bit a chunk: in the potentially visible set; a light of the moment's reaches it;
+// the sky may.
+@group(1) @binding(2) var<storage, read> pvs: array<u32>;
 @group(1) @binding(3) var<storage, read> src: array<u32>;
 @group(1) @binding(4) var<storage, read_write> dst: array<u32>;  // the early phase's, the late's
 // A chunk's two words in one buffer (a browser allows 8 storage buffers a stage, the frame's two
 // among them): x the indices drawn, y its state: 0 not drawn, 1 hidden early (for the late
 // phase), 2 drawn early, 3 drawn late.
 @group(1) @binding(5) var<storage, read_write> chunk_words: array<vec2u>;
-// Two phases of twelve kinds' indexed draws (five words each), then the counters.
+// Two phases of twelve kinds' and three classes' indexed draws (five words each), then the counters.
 @group(1) @binding(6) var<storage, read_write> args: array<atomic<u32>>;
 @group(1) @binding(7) var hiz: texture_2d<f32>;
 
 const kKinds = 12u;
-const kStats = 120u;  // 2 x 12 x 5
+const kDraws = 15u;  // the kinds, then the solid faces' classes: plain, sky, moment
+const kStats = 150u;  // 2 x 15 x 5
 const kStatPvs = 0u;
 const kStatFrustum = 1u;
 const kStatOccluded = 2u;
@@ -178,11 +186,26 @@ fn test_late(@builtin(global_invocation_id) id: vec3u) {
   chunk_words[i].x = ch.count;
 }
 
-// THE SCAN: one workgroup. Each thread sums a block of chunks, the block sums are scanned, and
-// each thread turns its block's sizes into offsets (in place); then each kind's draw is the run
-// between its first chunk's offset and the next kind's.
+// A chunk's class, as the lane its size is summed in: 1 a solid face a light of the moment's
+// reaches, 2 one the sky may (and no such light), 0 every other chunk.
+fn lane_of(i: u32) -> u32 {
+  if (chunks[i].info.x != 0u) {
+    return 0u;
+  }
+  let row = (params.info.x + 31u) / 32u;
+  let bit = 1u << (i & 31u);
+  if ((pvs[row + (i >> 5u)] & bit) != 0u) {
+    return 1u;
+  }
+  return select(0u, 2u, (pvs[2u * row + (i >> 5u)] & bit) != 0u);
+}
+
+// THE SCAN: one workgroup. Each thread sums a block of chunks, a lane a class, the block sums are
+// scanned, and each thread turns its block's sizes into offsets (in place), the lit lanes' runs
+// before the rest; then each kind's draw is the run between its first chunk's offset and the next
+// kind's, and each class's its lane's run.
 const kThreads = 256u;
-var<workgroup> sums: array<u32, 256>;
+var<workgroup> sums: array<vec3u, 256>;
 var<workgroup> kind_at: array<u32, 13>;  // each kind's first offset, and the end
 
 fn scan(lid: u32, phase: u32) {
@@ -190,15 +213,15 @@ fn scan(lid: u32, phase: u32) {
   let per = (n + kThreads - 1u) / kThreads;
   let a = min(lid * per, n);
   let b = min(a + per, n);
-  var s = 0u;
+  var s = vec3u();
   for (var i = a; i < b; i++) {
-    s += chunk_words[i].x;
+    s[lane_of(i)] += chunk_words[i].x;
   }
   sums[lid] = s;
   workgroupBarrier();
   // Hillis-Steele over the 256 sums (inclusive), then exclusive by the thread's own.
   for (var step = 1u; step < kThreads; step <<= 1u) {
-    var v = 0u;
+    var v = vec3u();
     if (lid >= step) {
       v = sums[lid - step];
     }
@@ -206,20 +229,25 @@ fn scan(lid: u32, phase: u32) {
     sums[lid] += v;
     workgroupBarrier();
   }
-  var at = sums[lid] - s;
+  // Where each lane's run starts: the moment's, the sky's, then every other face.
+  let all = sums[kThreads - 1u];
+  let base = vec3u(all.y + all.z, 0u, all.y);
+  var at = base + sums[lid] - s;
   for (var i = a; i < b; i++) {
     let size = chunk_words[i].x;
-    chunk_words[i].x = at;  // the chunk's offset from here on
+    let lane = lane_of(i);
+    chunk_words[i].x = at[lane];  // the chunk's offset from here on
     // A chunk that starts a kind (the chunks are sorted by kind) names where the kind starts.
     let k = chunks[i].info.x;
     var j0 = 0u;
     if (i > 0u) {
       j0 = chunks[i - 1u].info.x + 1u;
     }
+    // The solid kind, the first, starts with its lit lanes.
     for (var j = j0; j <= k; j++) {
-      kind_at[j] = at;
+      kind_at[j] = select(at.x, 0u, j == 0u);
     }
-    at += size;
+    at[lane] += size;
   }
   storageBarrier();
   workgroupBarrier();
@@ -229,15 +257,29 @@ fn scan(lid: u32, phase: u32) {
       last = chunks[n - 1u].info.x + 1u;
     }
     for (var j = last; j <= kKinds; j++) {
-      kind_at[j] = sums[kThreads - 1u];
+      kind_at[j] = select(base.x + all.x, 0u, j == 0u);
     }
   }
   workgroupBarrier();
-  if (lid < kKinds) {
-    let w = (phase * kKinds + lid) * 5u;
-    atomicStore(&args[w], kind_at[lid + 1u] - kind_at[lid]);
+  if (lid < kDraws) {
+    var first = 0u;
+    var count = 0u;
+    if (lid < kKinds) {
+      first = kind_at[lid];
+      count = kind_at[lid + 1u] - first;
+    } else if (lid == kKinds) {  // the solid faces neither reaches
+      first = base.x;
+      count = kind_at[1] - first;
+    } else if (lid == kKinds + 1u) {
+      first = base.z;
+      count = all.z;
+    } else {
+      count = all.y;
+    }
+    let w = (phase * kDraws + lid) * 5u;
+    atomicStore(&args[w], count);
     atomicStore(&args[w + 1u], 1u);
-    atomicStore(&args[w + 2u], phase * params.info.y + kind_at[lid]);
+    atomicStore(&args[w + 2u], phase * params.info.y + first);
     atomicStore(&args[w + 3u], 0u);
     atomicStore(&args[w + 4u], 0u);
   }

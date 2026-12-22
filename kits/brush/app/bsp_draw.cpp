@@ -294,8 +294,25 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       pass.SetPipeline(pipelines.render(d.p_depth));
       draw_faces(pass, phase, kDrawn);
     }
-    pass.SetPipeline(pipelines.render(equal ? d.p_soft_equal : world_draw(d)));
-    draw_faces(pass, phase, kDrawn);
+    if (culled && world_classed(d)) {
+      // The solid faces a class at a time, the others (none lit by the moment's lights or the sky)
+      // by the plain one's shader.
+      if (d.range[kSolid][1] > 0 && drawn_here(d.options, kSolid) &&
+          !see_through(d.options, kSolid)) {
+        pass.SetVertexBuffer(0, d.vertices);
+        pass.SetIndexBuffer(d.cull.dst, wgpu::IndexFormat::Uint32);
+        for (FaceClass c : {FaceClass::moment, FaceClass::sky, FaceClass::plain}) {
+          pass.SetPipeline(pipelines.render(d.p_modern[size_t(c)]));
+          pass.DrawIndexedIndirect(d.cull.args, cull_args_at(phase, c));
+          ++rec.current().draws;
+        }
+      }
+      pass.SetPipeline(pipelines.render(d.p_modern[size_t(FaceClass::plain)]));
+      draw_faces(pass, phase, std::span(kDrawn).subspan(1));
+    } else {
+      pass.SetPipeline(pipelines.render(equal ? d.p_soft_equal : world_draw(d)));
+      draw_faces(pass, phase, kDrawn);
+    }
     if (const uint32_t live = world_live(d); live != gpu::PipelineSet::kNone) {
       pass.SetPipeline(pipelines.render(live));
       draw_faces(pass, phase, std::span(kDrawn).first(1));

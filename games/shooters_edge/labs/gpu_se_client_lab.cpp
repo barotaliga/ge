@@ -357,6 +357,9 @@ const gl::LabSpec kSpec{
      {"fire-after", "15",
       "with --fire: frames after attack is let go that the -fired views are drawn (0: as it is let "
       "go, the shot in the air)"},
+     {"spans", "0",
+      "with --game: this many frames of each view timed in either look: the GPU's span and its "
+      "passes (a slow spot a player reports, its --views off getpos)"},
      {"fire-film", "0",
       "with --fire: this many host frames of the shot filmed in the enhanced look (a frame every "
       "other one): a sheet shot-film-<view> and a GIF (the spent cases thrown under r_shells)"},
