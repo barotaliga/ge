@@ -195,6 +195,8 @@ struct PointLight {
   // Where its fire's base stands, engine metres, when it is not over the light (a 46 map's flame
   // faces' foot, `flame_faces_fires`); else the base is the light's, lowered by its kind.
   bool fire_placed = false;
+  // How wide and tall the flame faces it burns in place of are, map units (0: its kind's own size).
+  uint8_t fire_box[2] = {0, 0};
   double fire_at[3] = {0, 0, 0};
   float sky = 0;          // the share of open sky over its fire, 0..1 (bsp_flames' place_fires)
   bool physical = false;  // `value` is a luminous intensity, cd (a glowing liquid's light)
@@ -251,6 +253,7 @@ struct SkyColours {
   double cover = 0;
   double black = 0;
   bool found = false;
+  bool box = false;  // the six pictures of a sky box, which show the sky as it is meant to look
 };
 
 struct Scene {

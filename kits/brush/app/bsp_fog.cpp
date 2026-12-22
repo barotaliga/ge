@@ -189,10 +189,16 @@ double room_over(const Scene& s, const LiquidPatch& p) {
 
 }  // namespace
 
+double brush_glow_share(double depth_units) {
+  const double x = std::min(kFogSeenUnits / std::max(depth_units, 1.0), 1.0);
+  return std::min(x / (1.0 - std::exp(-3.0 * x)), 1.0);
+}
+
 std::vector<r::FogVolume> brush_fogs(const Map& map, const FogRows& rows) {
   std::vector<r::FogVolume> out;
   if (rows.book == nullptr) return out;
   for (const Fog& f : map.fogs) {
+    if (thin_fog(f)) continue;
     const Material* m = rows.book->find(f.material);
     if (m == nullptr || m->refused() || m->fog_depth <= 0) continue;
     r::FogVolume v;
@@ -204,10 +210,11 @@ std::vector<r::FogVolume> brush_fogs(const Map& map, const FogRows& rows) {
     v.noise = 0.15;  // the game's fog is even: a little life, no holes
     v.noise_size = 6;
     v.phase = 0;
+    const double glow = rows.brush_glow * brush_glow_share(m->fog_depth);
     for (int k = 0; k < 3; ++k) {
       const double c = srgb_decode(std::clamp(double(m->fog_colour[k]), 0.0, 1.0));
       v.albedo[k] = c * rows.brush_albedo;
-      v.glow[k] = c * rows.brush_glow;
+      v.glow[k] = c * glow;
     }
     v.sky = 0;  // its own colour, whatever the sky
     out.push_back(v);

@@ -582,6 +582,19 @@ fn stage_colour(in: VertexOut) -> vec4f {
     // Light of its own: the display value it comes to, as light at the frame's white.
     let white = textureLoad(frame_white, vec2i(0, 0), 0).r * frame.over.z;
     return vec4f(as_light(min(c.rgb * frame.over.y, vec3f(1.0))) * white, c.a);
+  } else if (over == 11u) {
+    // The same, a later stage multiplying it: not held to white before that.
+    let white = textureLoad(frame_white, vec2i(0, 0), 0).r * frame.over.z;
+    return vec4f(as_light(c.rgb * frame.over.y) * white, c.a);
+  } else if (over == 12u) {
+    return vec4f(vec3f(textureLoad(frame_white, vec2i(0, 0), 0).r * frame.over.z), 1.0);
+  } else if (over == 13u) {
+    // A mist's cover in light: the share that lays it over a surface a quarter as bright as the
+    // display would (kMistOver).
+    let white = textureLoad(frame_white, vec2i(0, 0), 0).r * frame.over.z;
+    let under = pow(0.25, 2.2);
+    let share = (pow(0.25 + 0.75 * clamp(c.a, 0.0, 1.0), 2.2) - under) / (1.0 - under);
+    return vec4f(as_light(min(c.rgb * frame.over.y, vec3f(1.0))) * white, share);
   } else if (over == 2u) {
     return vec4f(as_light(clamp(c.rgb, vec3f(0.0), vec3f(1.0))), c.a);
   } else if (over == 3u) {
