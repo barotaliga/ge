@@ -439,6 +439,33 @@ void round(Scene& s, const RtcwSceneHit& hit) {
   strike(s, hit, s.trace(along(at, way, -kBack), along(at, way, kOn)).surface);
 }
 
+// What a map asks for at a spot.
+void effect(Scene& s, const RtcwSceneHit& hit) {
+  constexpr int32_t kFire = 1, kBlast = 2, kSmoke = 4, kRubble = 8, kChips = 64;
+  constexpr V3 kUp{0, 0, 1};
+  constexpr Plume kFlare{
+      .count = 1, .out = 16, .speed = 100, .for_ms = 1200, .size = 9, .grown = 300};
+  constexpr Plume kFlash{.picture = Puff::kBlue,
+                         .count = 1,
+                         .out = 16,
+                         .speed = 100,
+                         .for_ms = 500,
+                         .size = 20,
+                         .grown = 160};
+  const V3 at = of(hit.at);
+  const auto asked = [&hit](int32_t word) { return (hit.shows & word) != 0; };
+  if (asked(kFire)) {
+    plume(s, kCampaignSmoke, at, kUp, {});
+    plume(s, kFlare, at, kUp, {});
+    chips(s, kFewChips, at, kUp);
+  }
+  if (asked(kSmoke | kBlast)) plume(s, kCampaignSmoke, at, kUp, {});
+  if (asked(kBlast)) plume(s, kFlash, at, kUp, {});
+  if (asked(kFire | kBlast)) s.mark(RtcwMarkKind::kBurn, at, kUp, kBurn);
+  if (asked(kRubble)) fall_apart(s, hit);
+  if (asked(kChips)) chips(s, kFewChips, at, kUp);
+}
+
 void take(Scene& s, const RtcwSceneHit& hit) {
   if (hit.kind == RtcwHitKind::kHatOff) return lose_hat(s, hit);
   if (hit.kind != RtcwHitKind::kInBody && hit.body >= 0) bleed(s, hit);
@@ -450,6 +477,16 @@ void take(Scene& s, const RtcwSceneHit& hit) {
       return blow_apart(s, hit);
     case RtcwHitKind::kAlarmGone:
       return alarm_gone(s, hit);
+    case RtcwHitKind::kLampGone:
+      // It bursts for as long as six frames.
+      for (int32_t n = 0; n < 6; ++n) fall_apart(s, hit);
+      return;
+    case RtcwHitKind::kApart:
+      return fall_apart(s, hit);
+    case RtcwHitKind::kShards:
+      return fly_to_shards(s, hit);
+    case RtcwHitKind::kEffect:
+      return effect(s, hit);
     case RtcwHitKind::kBlade:
       if (hit.body >= 0) return;
       grit(s, of(hit.at), of(hit.way));

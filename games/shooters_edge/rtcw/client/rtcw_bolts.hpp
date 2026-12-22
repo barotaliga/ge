@@ -89,6 +89,11 @@ struct RtcwBolts {
   std::unordered_map<int32_t, int32_t> shocked;  // when last, by entity
   std::vector<RtcwRibbon> ribbons;
   std::vector<RtcwTrailLight> lights;
+  // Where a gun's bolts found a wall this frame, and the way back to the gun.
+  struct Scorch {
+    std::array<float, 3> at{}, way{};
+  };
+  std::vector<Scorch> scorches;
 };
 
 void step_rtcw_bolts(RtcwBolts& bolts, std::span<const RtcwBoltSource> sources,

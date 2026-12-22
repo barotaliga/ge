@@ -65,6 +65,17 @@ float step_rtcw_glow(RtcwGlowFade& fade, bool seen, int32_t now_ms) {
   return fade.seen ? part : 1 - part;
 }
 
+float step_rtcw_find(RtcwGlowFade& fade, bool seen, int32_t now_ms) {
+  constexpr float kBrightens = 250, kDims = 1000;  // ms
+  constexpr float kRest = 1, kMost = 4;
+  if (fade.turned_ms > now_ms) fade = {};  // the level began again
+  if (seen != fade.seen) fade = {.seen = seen, .turned_ms = now_ms};
+  if (fade.turned_ms < 0) return kRest;
+  const auto since = static_cast<float>(now_ms - fade.turned_ms);
+  const float part = fade.seen ? since / kBrightens : 1 - since / kDims;
+  return std::clamp(part * kMost, kRest, kMost);
+}
+
 bool rtcw_glow_corners(const RtcwSceneGlow& glow, const RtcwGlowEye& eye, float (&out)[4][3]) {
   float way[3];
   const float ahead = ahead_of(glow, eye, way);
