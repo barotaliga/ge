@@ -46,6 +46,7 @@
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_held.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
+#include "shooters_edge/rtcw/client/rtcw_hung.hpp"
 #include "shooters_edge/rtcw/client/rtcw_lamps.hpp"
 #include "shooters_edge/rtcw/client/rtcw_snow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_spirits.hpp"
@@ -87,6 +88,7 @@ struct RtcwSceneBook {
   std::vector<RtcwLampLevels> lamps;          // those that flicker
   std::vector<std::string> sweeps;            // by number: a searchlight's camera path
   std::vector<RtcwColumn> columns;            // its snow and bubbles
+  std::vector<RtcwHung> hung;                 // what hangs on another's tag
   int32_t bat = 0;                            // the model a bat is drawn as
 };
 
@@ -191,6 +193,7 @@ struct RtcwSceneIn {
   int32_t own_client = -1;  // the viewer's, -1 none
   float between = 1;        // the share of the way from the last server frame to this one
   bool wire = false;        // `entities` carry a multiplayer client's type numbers
+  RtcwTagModels* tags = nullptr;  // null: hung things stand at their owners' middles
 };
 
 void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out);

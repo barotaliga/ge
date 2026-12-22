@@ -121,6 +121,7 @@ struct Level {
   std::unique_ptr<sv::RtcwGameRules> rules;
   std::unique_ptr<sv::RtcwMatchBots> bots;
   cl::RtcwSceneBook book;
+  std::unique_ptr<cl::RtcwTagModels> tags;
   std::vector<cl::RtcwScene> scenes;  // the last `kept` server frames, oldest first
   size_t kept = kLeadIn, lead_in = kLeadIn;
   gc::RtcwSceneWatch watch;  // the campaign's scripted cameras
@@ -296,6 +297,7 @@ void keep_scene(Level& level) {
   in.entities = told;
   in.time_ms = game.level_time;
   in.wire = level.book.release == gc::RtcwRelease::kMulti;
+  in.tags = level.tags.get();
   if (level.scenes.size() >= level.kept) level.scenes.erase(level.scenes.begin());
   level.scenes.emplace_back();
   cl::rtcw_scene(level.book, in, &level.scenes.back());
@@ -343,6 +345,12 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   out.staged = std::move(staged);
   out.kept = out.lead_in = out.staged.lead_in;
   out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
+  out.tags = std::make_unique<cl::RtcwTagModels>([&files](const std::string& path, std::string& text) {
+    std::vector<uint8_t> store;
+    const auto file = content::find_file(files, path, store);
+    text.assign(file.begin(), file.end());
+    return !file.empty();
+  });
   out.rules = std::make_unique<sv::RtcwGameRules>();
   sv::RtcwGameRules& r = *out.rules;
   if (multiplayer) {

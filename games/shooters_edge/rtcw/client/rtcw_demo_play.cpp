@@ -132,7 +132,8 @@ RtcwSceneIn scene_ask(const RtcwDemoView& v, int32_t time_ms, float between) {
           .time_ms = time_ms,
           .own_client = v.player.client,
           .between = between,
-          .wire = v.release == gc::RtcwRelease::kMulti};
+          .wire = v.release == gc::RtcwRelease::kMulti,
+          .tags = v.tags.get()};
 }
 
 // The sound a missile makes as it flies, or a match's dynamite once it is armed, by its number in
@@ -383,6 +384,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->message = shot.message;
   view->command = shot.command;
   view->book = p.book;
+  view->tags = p.files ? p.files->tags : nullptr;
   view->player = copy;
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
   list_entities(s, p, *view);
