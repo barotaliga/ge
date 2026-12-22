@@ -89,6 +89,9 @@ struct ServerConfig {
   int32_t zombie_ms = 2000;     // how long a dropped client's slot is kept
   int32_t timeout_ms = 200000;  // silence that drops a client
   int32_t max_rate = 0;         // bytes a second at most, whatever a client asks (0: its own)
+  // The ceiling while a client is sent a pack, in place of `max_rate`; its messages then go as fast
+  // as that allows, whatever pace of snapshots it asks for. 0: no other ceiling, the usual pace.
+  int32_t download_rate = 0;
   // The handshake's round trip (challenge out, connect in) a client must be within to be let
   // in, in milliseconds; 0: no limit. One on the server's own network is never held to them.
   int32_t min_ping = 0, max_ping = 0;
