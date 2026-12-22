@@ -677,8 +677,7 @@ void run(gl::Lab& lab) {
       shooters_edge::look::add_picture_cvars(con, picture);
       shooters_edge::menu::add_quality(con);
     }
-    con.execute(lab.arg("cvars"));
-    if (!classic) con.execute(lab.cvars());
+    con.execute(lab.cvars());
     cl::ModelLoad models;
     models.names = level.book.brushes;
     models.listed = level.book.models;
