@@ -423,7 +423,8 @@ console and the recordings go by the new password, name or limit, and a game tha
 `create` hears of them through `ServerGame::configured`. What a server is opened with waits for the
 next start: the map, the seats (a map change takes them), the bots, the seed and `sv_visibility`; a
 setting marked latched waits as its name says. A value the core or the game refuses is printed with
-the reason, and the server keeps every setting it had.
+the reason and put back to the last one taken (`server_take_settings`), so the console says what is
+in force; the others set with it are taken.
 
 The game's DECLARED rules (`ServerGame::rules`: `timelimit`, `fraglimit`) go the same road: `create`
 reads them once from `ServerConfig::rules`, and one that moves afterwards is offered as its line. One

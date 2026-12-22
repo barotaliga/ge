@@ -31,6 +31,14 @@ inline const server::ServerGame* server_game(const Ctx& ctx) {
   return ctx.spec.server_game_of != nullptr ? ctx.spec.server_game_of(ctx) : ctx.spec.server_game;
 }
 
+// How servers are asked: as those of the game `ctx` names, else as the CLI's one game's.
+inline Asks asks(const Ctx& ctx) {
+  const Spec& s = ctx.spec;
+  if (s.asks_of != nullptr) return s.asks_of(ctx);
+  return {s.default_port, s.lan_first, s.lan_last, s.master_port,
+          s.query,        s.routes,    s.rcon,     s.read_rcon};
+}
+
 int cmd_settings_list(Ctx& ctx);
 int cmd_script_help(Ctx& ctx);  // script.cpp
 int cmd_settings_get(Ctx& ctx);

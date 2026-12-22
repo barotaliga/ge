@@ -203,6 +203,7 @@ struct ServerRun {
   int64_t status_frames = 0;  // a status line every this many frames
   int64_t poll_frames = 1;    // the commands file, the typed lines and the map change, this often
   uint64_t created_seen = 0;  // ServerCfg::sets at the last created-settings sync
+  TakenSettings taken;        // the settings the running server last took (server_take_settings)
   std::chrono::steady_clock::time_point start;       // the next frame's due on the wall clock
   std::chrono::steady_clock::time_point began_run;   // when the loop began, for the end line
   std::chrono::steady_clock::time_point last_began;  // when the previous frame began
