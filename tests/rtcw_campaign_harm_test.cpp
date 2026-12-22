@@ -115,6 +115,23 @@ TEST(it_dies_once_drops_its_weapon_and_uses_its_targets) {
   CHECK(!w.c.cast_fresh[1] && w.c.lives[1].down());
 }
 
+TEST(a_dead_warrior_sinks_away_where_the_level_says_so) {
+  for (const bool sinks : {false, true}) {
+    Post w("ai_warzombie");
+    w.c.warriors_sink = sinks;
+    w.hit(w.health() + 5);
+    const int32_t died = w.game.level_time;
+    w.run(sv::kRtcwSinksAfterMs + sv::kRtcwSinksMs);
+    CHECK(w.c.casts[0].slot == 1 && w.game.ents[1].r.linked);
+    CHECK(w.game.ents[1].s.effect_times[2] == (sinks ? died + sv::kRtcwSinksAfterMs : 0));
+    w.run(100);
+    CHECK(w.c.casts[0].slot == (sinks ? -1 : 1) && w.c.cast_in[1] == (sinks ? -1 : 0));
+    CHECK(w.game.ents[1].r.linked == !sinks && w.c.queue.taken[1] == !sinks);
+    w.run(1000);  // the level goes on without it
+    CHECK(w.c.faults.empty() && w.c.casts[1].slot == 2);
+  }
+}
+
 TEST(a_zombie_rises_when_its_place_is_free) {
   Post w("ai_zombie");
   w.game.clients[1].move_type = gc::kRtcwMoveDead;
