@@ -128,7 +128,8 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
       return nowhere();
     }
     let d = strike_dealt(s.seed, 0x3000u + k);
-    let big = s.chip_m * (0.3 + 0.7 * d * d * d);
+    // Two real lumps a hit, seen across a room, and grit round them.
+    let big = s.chip_m * select(0.34 + 0.6 * d * d, 1.0 + 0.35 * d, k < 2u);
     let way = strike_way(s, axes, k, 1.15);
     let v = way * s.speed * (0.25 + 0.75 * strike_dealt(s.seed, 0x4000u + k)) * (1.1 - 0.5 * d);
     let from_p = at + s.normal * 0.01 + axes[0] * (s.radius * (d - 0.5));
