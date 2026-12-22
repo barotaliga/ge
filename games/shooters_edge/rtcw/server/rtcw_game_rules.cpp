@@ -315,7 +315,11 @@ gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
     rules.lieutenant_charge_ms = r.set.lieutenant_charge_ms;
   }
   gc::RtcwMove m;
-  if (!single) m.gun = rtcw_match_gun_hold(r, slot);
+  if (!single) {
+    m.gun = rtcw_match_gun_hold(r, slot);
+    const std::string& told = r.seats[size_t(slot)].info;
+    m.auto_reload = std::atoi(g3::info_get(told, "cg_autoReload").c_str()) != 0;
+  }
   m.cmd = cmd;
   m.old_cmd = last;
   m.dice = {&r.dice, roll};
@@ -678,6 +682,7 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
     const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
     gc::rtcw_player_to_entity(r.game.clients[size_t(slot)], r.cast_keep[size_t(slot)], e.s,
                               r.set.release, true);
+    e.s.anim_move = rtcw_anims_movetype(r.game.anims, ps);
     e.r.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
     for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];
     g3::space_link(r.space, e);

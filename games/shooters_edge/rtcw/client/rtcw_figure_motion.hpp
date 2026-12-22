@@ -18,13 +18,19 @@
 // - **The dead** lie as they fell: every part at the view's heading.
 // - A character first seen, or not seen for a second, takes its places at once.
 //
-// Not here: the turn a standing character's feet play, the twitch of pain, a head that looks round.
+// - **Feet.** Legs that turn under a body play the clip its animation script gives a turn to that
+//   side, when it gives one for what the body does (most only standing idle).
+// - **Pain.** A player who is hurt flinches: the torso rolls 20 degrees and is back in 200 ms, to
+//   the other side each time, at most twice a second. A character's pain is a clip of the game's.
+// - **Fire.** The flames on one alight rise, and trail behind it as it moves, a little late.
+//
+// Not here: a head that looks round.
 //
 // ge:summary A Return to Castle Wolfenstein character's clips and turns kept from frame to frame
 // ge:keywords rtcw return-to-castle-wolfenstein figure motion step_rtcw_motion legs torso head
 // ge:keywords swing yaw pitch clip-speed animation client
 // ge:skill assets
-// ge:test tests/rtcw_scene_test.cpp
+// ge:test tests/rtcw_figure_motion_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -42,11 +48,15 @@ struct RtcwFigureMotion {
   ge::gen3::PartClock legs, torso;
   ge::gen3::Swing legs_yaw, torso_yaw, torso_pitch;
   ge::classic::RtcwHeadClock head;
-  float at[3] = {};      // where it stood then
-  float speed = 0;       // units a second over the ground
-  int32_t events = 0;    // those told then
-  int32_t shot_ms = -1;  // its gun's last shot; -1: none seen
-  int32_t hot_ms = -1;   // when its gun last overheated, the same
+  float at[3] = {};           // where it stood then
+  float speed = 0;            // units a second over the ground
+  float rise[3] = {0, 0, 1};  // the way flames on it lean
+  int32_t events = 0;         // those told then
+  int32_t shot_ms = -1;       // its gun's last shot; -1: none seen
+  int32_t hot_ms = -1;        // when its gun last overheated, the same
+  int32_t hurt_ms = -1;       // when it last flinched, the same
+  bool hurt_left = false;
+  int32_t legs_way = 0;  // the way its legs are turning: 1 left, -1 right, 0 they are not
 };
 
 // The motion stepped to `now_ms`, and the figure's pose then in `pose` (its weapon and armour are

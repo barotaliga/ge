@@ -13,12 +13,17 @@
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/warp.wgsl"
 #include "render/wgsl/sun_shadow.wgsl"
+#include "render/wgsl/skin_material.wgsl"
+// THE MATERIAL LOOK: a model whose skin has a normal or a surface picture, lit by its fine normals,
+// roughness, metalness and occlusion, reflecting the room (viewmodel::shade_material's twin).
+#feature material
+#set material = material
 
 struct HeldModel {
   at: vec4u,    // the model's frame 0, vertex 0 (two vec4 each); its vertex count; its first
                 // index; its first attribute
   rect: vec4u,  // its skin in the atlas: x, y, w, h (texels); w 0: no skin, a colour a vertex
-  more: vec4u,  // its first triangle's flag; 0; 0; 0
+  more: vec4u,  // its first triangle's flag; a material's own light's strength (three floats' bits)
 }
 
 struct HeldDraw {
@@ -57,6 +62,12 @@ struct HeldDraw {
 @group(2) @binding(0) var<uniform> shadow: SunShadow;
 @group(2) @binding(1) var shadow_maps: texture_depth_2d_array;
 @group(2) @binding(2) var shadow_cmp: sampler_comparison;
+#if material
+// The model's pictures (render/material_maps.hpp), and the room round the eye (or a blank).
+@group(3) @binding(0) var maps: texture_2d_array<f32>;
+@group(3) @binding(1) var maps_sampler: sampler;
+@group(3) @binding(2) var room: texture_cube<f32>;
+#endif
 
 const kWrap = 0.25;  // viewmodel/light.cpp's
 const kKnee = 0.8;   // viewmodel/raster.cpp's resolve
@@ -226,6 +237,10 @@ fn falloff(dist: f32, range_m: f32, radius_m: f32) -> f32 {
 struct Shade {
   diffuse: vec3f,
   specular: vec3f,
+#if material
+  surface: Surface,
+  face: vec3f,  // the smooth surface's normal, under the fine one
+#endif
 }
 
 fn add_light(s: ptr<function, Shade>, dir: vec3f, rgb: vec3f, n: vec3f, v: vec3f, d: HeldDraw) {
@@ -234,14 +249,20 @@ fn add_light(s: ptr<function, Shade>, dir: vec3f, rgb: vec3f, n: vec3f, v: vec3f
   if (wrap <= 0.0) {
     return;
   }
+  (*s).diffuse += rgb * wrap;
+#if material
+  // The held unit's 1 is a white face lit white: PI of irradiance.
+  let over = clamp(1.0 + 4.0 * dot((*s).face, dir), 0.0, 1.0);
+  (*s).specular += rgb * (PI * over) * surface_specular((*s).surface, n, v, dir);
+#else
   let h = normalize(dir + v);
   let nh = dot(n, h);
   var spec = 0.0;
   if (nl > 0.0 && nh > 0.0) {
     spec = d.ambient.w * power(nh, i32(d.direct.w)) * nl;
   }
-  (*s).diffuse += rgb * wrap;
   (*s).specular += rgb * spec;
+#endif
 }
 
 // The radiance (frame units) of a white surface the held unit's 1 lights.
@@ -291,6 +312,28 @@ fn skin_texel(rect: vec4u, uv: vec2f, filtered: bool) -> vec4f {
 fn held_colour(in: VertexOut) -> vec3f {
   let d = draws[in.draw];
   let m = models[d.info.z];
+  let p = in.view;
+  let v = normalize(-p);
+  var s: Shade;
+#if material
+  // The pictures, and the fine normal's frame from the neighbouring pixels.
+  let px = dpdx(p);
+  let py = dpdy(p);
+  let ux = dpdx(in.attr.xy);
+  let uy = dpdy(in.attr.xy);
+  let face = normalize(in.normal);
+  let nx = dpdx(face);
+  let ny = dpdy(face);
+  let look = textureSampleGrad(maps, maps_sampler, in.attr.xy, 0, ux, uy);
+  let feel = textureSampleGrad(maps, maps_sampler, in.attr.xy, 1, ux, uy);
+  let base = srgb_decode(look.rgb);
+  let occ = look.a;
+  let n = skin_normal(skin_unpack(feel.rg), face, px, py, ux, uy);
+  let rough = skin_rough(feel.b, nx, ny);
+  s.surface = Surface(base, rough, feel.a, 0.5, 0.0, 0.0);
+  s.face = face;
+  s.diffuse = d.ambient.rgb * ((0.8 + 0.2 * n.y) * occ);
+#else
   var base = in.attr;
   var shine = 1.0;
   if (m.rect.z > 0u) {
@@ -302,10 +345,8 @@ fn held_colour(in: VertexOut) -> vec3f {
     shine = clamp(c.a * (255.0 / 127.0), 0.0, 1.0);  // metal shines, wood only takes the light
   }
   let n = normalize(in.normal);
-  let p = in.view;
-  let v = normalize(-p);
-  var s: Shade;
   s.diffuse = d.ambient.rgb * (0.8 + 0.2 * n.y);
+#endif
   s.specular = vec3f(0.0);
   add_light(&s, d.toward.xyz, d.direct.rgb, n, v, d);
   let count = u32(d.toward.w);
@@ -329,7 +370,11 @@ fn held_colour(in: VertexOut) -> vec3f {
     let lit = sun_shadow(shadow, shadow_maps, shadow_cmp, seen, nw, in.position.xy, frame.time.y);
     let sun = sun_light_open(rel.y + frame.eye.y) * (lit * outdoor * per);
     add_light(&s, to_view(d, frame.sun.xyz), sun, n, v, d);
+#if material
+    s.diffuse += sky_irradiance(nw) * (outdoor * per * occ);
+#else
     s.diffuse += sky_irradiance(nw) * (outdoor * per);
+#endif
   }
   if ((d.info.w & 1u) != 0u && light_grid.info.x > 0u) {
     // The cluster the gun's pixel looks into, at the gun's depth along the view.
@@ -340,9 +385,36 @@ fn held_colour(in: VertexOut) -> vec3f {
       add_light(&s, to_view(d, l), e * per, n, v, d);
     }
   }
+#if material
+  s.diffuse = max(s.diffuse, vec3f(d.mix.w * occ));
+  // What it reflects: the room where the game drew one round the eye, else the light round the gun
+  // and outdoors the sky's.
+  let white = held_white(d);
+  let ray = reflect(-v, n);
+  let way = to_world(d, ray);
+  var other = max(d.ambient.rgb * room_shape(ray.y, rough), vec3f(d.mix.w)) * white;
+  if (outdoor > 0.0) {
+    let up = normalize(vec3f(way.x, max(way.y, 0.02), way.z));
+    let blur = smoothstep(0.2, 0.75, rough);
+    other += mix(sky_luminance(up), sky_irradiance(up) / PI, blur) * outdoor;
+  }
+  let lit = room_along(room, linear_clamp, to_world(d, vec3f(p.xy * d.right.w, p.z)), way, rough,
+                       other, 16.0 * white);
+  let nv = max(dot(n, v), 1e-4);
+  let seen = skin_seen(occ, rough, nv, ray, face);
+  s.specular += lit / white * env_brdf(surface_f0(s.surface), rough, nv) * seen;
+  tone(&s, d.tone.x, d.tone.y);
+  var own = vec3f(0.0);
+  if (textureNumLayers(maps) > 2u) {
+    let glow = textureSampleGrad(maps, maps_sampler, in.attr.xy, 2, ux, uy).rgb;
+    own = srgb_decode(glow) * bitcast<vec3f>(m.more.yzw);
+  }
+  return base * (1.0 - feel.a) * s.diffuse + s.specular + own;
+#else
   s.diffuse = max(s.diffuse, vec3f(d.mix.w));
   tone(&s, d.tone.x, d.tone.y);
   return base * s.diffuse + s.specular * shine;
+#endif
 }
 
 struct FragmentOut {

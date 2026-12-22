@@ -301,6 +301,15 @@ float flames_on(const gc::RtcwEntityState& s, const RtcwSceneFigure& f, int32_t 
                    static_cast<float>(s.fire_end - now) / kOverMs, 1.0f});
 }
 
+// Where in the ring of the last events told `event` (the campaign's number) stands, a bit each.
+uint8_t places_of(const Told& t, int32_t event) {
+  const int32_t told = t.in.wire ? gc::rtcw_mp_event(event) : event;
+  uint8_t out = 0;
+  for (size_t n = 0; n < std::size(t.s.events); ++n)
+    if ((t.s.events[n] & 0xff) == told) out = static_cast<uint8_t>(out | (1U << n));
+  return out;
+}
+
 void add_figure(Told& t) {
   if (t.s.client < 0 || static_cast<size_t>(t.s.client) >= t.book.look_of.size()) return;
   RtcwSceneFigure f;
@@ -316,16 +325,13 @@ void add_figure(Told& t) {
   f.flags = t.s.flags;
   f.character = t.s.ai_character;
   f.large = t.s.density != 0;
-  const bool wire = t.in.wire;
+  f.mood = t.s.ai_state, f.moves = t.s.anim_move;
+  constexpr int32_t kPain = 80;
   for (const int32_t shot :
        {gc::kRtcwSpEventFire, gc::kRtcwSpEventFireLeft, gc::kRtcwSpEventFireLast})
-    for (size_t n = 0; n < std::size(t.s.events); ++n)
-      if ((t.s.events[n] & 0xff) == (wire ? gc::rtcw_mp_event(shot) : shot))
-        f.shots = static_cast<uint8_t>(f.shots | (1U << n));
-  const int32_t hot =
-      wire ? gc::rtcw_mp_event(gc::kRtcwSpEventOverheat) : int32_t{gc::kRtcwSpEventOverheat};
-  for (size_t n = 0; n < std::size(t.s.events); ++n)
-    if ((t.s.events[n] & 0xff) == hot) f.overheats = static_cast<uint8_t>(f.overheats | (1U << n));
+    f.shots |= places_of(t, shot);
+  f.overheats = places_of(t, gc::kRtcwSpEventOverheat);
+  f.pains = places_of(t, kPain);
   f.events = t.s.event_sequence & 0xff;
   f.dead = (t.s.flags & gc::kRtcwFlagDead) != 0;
   f.own = t.s.number == t.in.own_client;
@@ -576,12 +582,12 @@ void add_glow(Told& t) {
 constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73, kHatOff = 78,
                   kAlarmGone = 85, kInPieces = 90, kApart = 101, kEffect = 102, kSmallBlast = 107,
                   kSmoke = 95, kGreatBlast = 108, kShards = 114, kLeak = 116, kSlick = 118,
-                  kSlickGone = 119, kDust = 131, kGate = 140;
+                  kSlickGone = 119, kDust = 131, kGate = 140, kMortar = 103;
 int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
   if (number == 0) return 0;
   for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone,
                           kInPieces, kApart, kEffect, kSmallBlast, kGreatBlast, kShards, kSmoke,
-                          kDust, kLeak, kSlick, kSlickGone, kGate})
+                          kDust, kLeak, kSlick, kSlickGone, kGate, kMortar})
     if ((in.wire ? gc::rtcw_mp_event(e) : e) == number) return e;
   return 0;
 }
@@ -722,6 +728,10 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
       return out.hits.push_back(blown(event, s, h));
     case kGate:
       return add_gate(in, s, h.turn, out);
+    case kMortar:
+      h.kind = RtcwHitKind::kLobbed;
+      h.shows = s.density;
+      break;
     case kSmallBlast:
       h.kind = RtcwHitKind::kSmall;
       break;
@@ -819,10 +829,18 @@ void set_fire(RtcwRelease release, int32_t weapon, RtcwSceneHeld& held) {
     held.flashes = !sten;
     if (sten) held.barrel = RtcwBarrel::kSmokes;
     if (is(gc::kRtcwWeaponVenom, gc::kRtcwMpWeaponVenom)) held.barrel = RtcwBarrel::kSwirls;
+    // A match throws no cases out of the guns its classes do not carry.
+    static constexpr std::array kNoCases{gc::kRtcwMpWeaponFg42,         gc::kRtcwMpWeaponGarand,
+                                         gc::kRtcwMpWeaponSnooperscope, gc::kRtcwMpWeaponFg42scope,
+                                         gc::kRtcwMpWeaponSilencer,     gc::kRtcwMpWeaponAkimbo};
+    const bool none =
+        !single && std::find(kNoCases.begin(), kNoCases.end(), weapon) != kNoCases.end();
+    if (!none) held.spent = RtcwSpent::kCase;
     lit(1, 0.6f, 0.23f);
   } else if (is(gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust)) {
     held.flashes = true;
     held.barrel = RtcwBarrel::kTube;
+    held.spent = RtcwSpent::kTube;
     lit(0.75f, 0.3f, 0);
   } else if (is(gc::kRtcwWeaponTesla, gc::kRtcwMpWeaponTesla)) {
     held.steady = true;

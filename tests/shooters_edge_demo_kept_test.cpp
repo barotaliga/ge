@@ -33,6 +33,8 @@
 #include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/search.hpp"
+#include "vfs/zip.hpp"
 
 namespace {
 
@@ -201,6 +203,47 @@ TEST(a_demo_plays_from_the_game_folder_its_server_ran_unless_another_was_asked) 
   s.game = "ctf";  // not there: the window's, the note said once over two levels
   CHECK(&cl::demo_folder(f, base, "id1", s, window, say) == &window && !f.path);
   CHECK(&cl::demo_folder(f, base, "id1", s, window, say) == &window && say.size() == 2);
+  ge::test::clear_dir(root);
+}
+
+TEST(a_recording_of_the_games_other_program_plays_from_that_programs_packs) {
+  namespace cc = ge::classic::content;
+  const std::filesystem::path root =
+      std::filesystem::temp_directory_path() / "ge_se_demo_two_programs";
+  ge::test::clear_dir(root);
+  std::filesystem::create_directories(root / "main");
+  const auto pack = [&](const char* name, const char* file) {
+    const std::vector<uint8_t> bytes = ge::vfs::write_stored_zip({{file, {'x'}}});
+    std::ofstream(root / "main" / name, std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+  };
+  pack("pak0.pk3", "maps/all.bsp");
+  pack("sp_pak1.pk3", "maps/one.bsp");
+  pack("mp_pak0.pk3", "maps/two.bsp");
+  cl::SearchPath window;
+  std::string error;
+  const cc::Profile& game = *cc::find_profile("rtcw");
+  CHECK_MSG(cl::open_game_dir(root.string(), "main", window, error, game), error);
+  const auto holds = [](const cl::SearchPath& files, const char* map) {
+    return ge::vfs::find(files.vfs, map) != nullptr;
+  };
+  const cl::ClientModule reader{.id = "rtcw"};
+  cl::DemoFolder f;
+  cl::DemoState s;
+  s.module = &reader;
+  std::vector<std::string> say;
+  // A recording that does not say, or says the window's own: the window's packs.
+  CHECK(&cl::demo_folder(f, root.string(), "main", s, window, say) == &window);
+  s.multiplayer = false;
+  CHECK(&cl::demo_folder(f, root.string(), "main", s, window, say) == &window && say.empty());
+  // The other program's: its packs, mounted once over the levels, and the window's as they were.
+  s.multiplayer = true;
+  const cl::SearchPath* from = &cl::demo_folder(f, root.string(), "main", s, window, say);
+  CHECK(from != &window && holds(*from, "maps/two.bsp") && !holds(*from, "maps/one.bsp"));
+  CHECK(&cl::demo_folder(f, root.string(), "main", s, window, say) == from);
+  CHECK(holds(window, "maps/one.bsp") && !holds(window, "maps/two.bsp"));
+  s.multiplayer = false;
+  CHECK(&cl::demo_folder(f, root.string(), "main", s, window, say) == &window && !f.path);
   ge::test::clear_dir(root);
 }
 

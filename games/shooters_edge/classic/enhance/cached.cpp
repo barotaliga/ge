@@ -59,9 +59,11 @@ bool packed_relief(const fs::path& at, uint32_t w, uint32_t h, std::vector<uint8
   for (uint32_t y = 0; y < h; ++y) {
     uint8_t* to = &rgba[y * stride];
     if (!normal.row(to) || !height.row(hv.data()) || !rough.row(rv.data())) return false;
+    const uint8_t* const deep = hv.data();
+    const uint8_t* const dull = rv.data();
     for (size_t i = 0; i < stride; i += 4) {
-      to[i + 2] = hv[i];
-      to[i + 3] = rv[i];
+      to[i + 2] = deep[i];
+      to[i + 3] = dull[i];
     }
   }
   return true;
@@ -75,14 +77,37 @@ uint32_t scale_of(const lab::Picture& p, uint32_t w, uint32_t h) {
   return 0;
 }
 
-// `colour` with alpha 255 where `glow` (the same size) is lit, 0 elsewhere.
-void mark_glow(lab::Picture& colour, const std::optional<lab::Picture>& glow) {
-  const bool fits = glow && glow->width == colour.width && glow->height == colour.height;
-  for (size_t i = 0; i + 3 < colour.rgba.size(); i += 4) {
-    const bool lit =
-        fits && (glow->rgba[i] > 24 || glow->rgba[i + 1] > 24 || glow->rgba[i + 2] > 24);
-    colour.rgba[i + 3] = lit ? 255 : 0;
+// A row of `colour` with alpha 255 where the row of `glow` is lit, 0 elsewhere.
+void mark_row(uint8_t* colour, const uint8_t* glow, size_t bytes) {
+  for (size_t i = 0; i < bytes; i += 4) {
+    const uint8_t most = std::max({glow[i], glow[i + 1], glow[i + 2]});
+    colour[i + 3] = most > 24 ? 255 : 0;
   }
+}
+
+// `colour` with alpha 255 where the glow picture at `path` (the same size) is lit, 0 elsewhere and
+// where there is no such picture.
+void mark_glow(lab::Picture& colour, const fs::path& path) {
+  const size_t stride = size_t(colour.width) * 4;
+  const auto none = [&] {
+    for (size_t i = 3; i < colour.rgba.size(); i += 4) colour.rgba[i] = 0;
+  };
+  std::error_code ec;
+  if (!fs::exists(path, ec)) return none();
+  // A row at a time as the cache writes it.
+  StoredPng png;
+  if (png.open(path)) {
+    if (png.width != colour.width || png.height != colour.height) return none();
+    std::vector<uint8_t> row(stride);
+    for (size_t y = 0; y < size_t(png.height); ++y) {
+      if (!png.row(row.data())) return none();
+      mark_row(&colour.rgba[y * stride], row.data(), stride);
+    }
+    return;
+  }
+  const std::optional<lab::Picture> glow = lab::read_png(path.string());
+  if (!glow || glow->width != colour.width || glow->height != colour.height) return none();
+  mark_row(colour.rgba.data(), glow->rgba.data(), colour.rgba.size());
 }
 
 // A pack's SHA-256, worked once for the bytes at one place: a game asks for its cache folder each
@@ -260,9 +285,7 @@ bool cached_texture(const fs::path& dir, std::string_view name, uint32_t w, uint
   const fs::path at = dir / "textures" / safe_name(std::string(name));
   std::optional<lab::Picture> colour = read_picture((at / "albedo.png").string());
   if (!colour || scale_of(*colour, w, h) == 0) return false;
-  std::error_code ec;
-  const fs::path glow = at / "emissive.png";
-  mark_glow(*colour, fs::exists(glow, ec) ? read_picture(glow.string()) : std::nullopt);
+  mark_glow(*colour, at / "emissive.png");
   *rgba = std::move(colour->rgba);
   return true;
 }
@@ -307,8 +330,7 @@ bool cached_skins(const fs::path& dir, std::string_view name, uint32_t w, uint32
     if (!fs::exists(file, ec)) break;
     std::optional<lab::Picture> p = read_picture(file.string());
     if (!p || scale_of(*p, w, h) == 0) return false;
-    const fs::path glow = at / ("glow" + std::to_string(k) + ".png");
-    mark_glow(*p, fs::exists(glow, ec) ? read_picture(glow.string()) : std::nullopt);
+    mark_glow(*p, at / ("glow" + std::to_string(k) + ".png"));
     out.push_back({p->width, p->height, std::move(p->rgba)});
   }
   if (out.empty()) return false;

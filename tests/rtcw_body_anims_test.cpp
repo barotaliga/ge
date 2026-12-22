@@ -75,9 +75,11 @@ TEST(a_condition_of_bits_holds_one) {
 TEST(the_move_s_hook) {
   Stage s;
   const gc::RtcwBodyAnim hook = sv::rtcw_anims_for_move(s.anims);
+  CHECK(sv::rtcw_anims_movetype(s.anims, s.ps) == 0);
   CHECK(hook.move(hook.ctx, s.ps, gc::kRtcwMoveWalk) == 1 && clip(s.ps.legs_anim) == kStroll);
   CHECK(hook.move(hook.ctx, s.ps, gc::kRtcwMoveWalk) == 0);   // goes on
   CHECK(hook.move(hook.ctx, s.ps, gc::kRtcwMoveSwim) == -1);  // no such way
+  CHECK(sv::rtcw_anims_movetype(s.anims, s.ps) == gc::kRtcwMoveWalk);
   hook.condition(hook.ctx, 3, gc::kRtcwCondStunned, 1);
   hook.event(hook.ctx, s.ps, gc::kRtcwEventPain, false, true);
   CHECK(clip(s.ps.legs_anim) == kStagger);

@@ -404,6 +404,11 @@ void remote_leave_game(Remote& r, bool game_was_open) {
   r.asked.clear();
 }
 
+bool remote_mount_program(Remote& r) {
+  return r.active && r.joined != nullptr && r.joined->remote_multiplayer != nullptr &&
+         r.mount_program && r.mount_program(r.joined->remote_multiplayer(r));
+}
+
 void remote_queue_frame(Remote& r, ge::console::Console& con) {
   for (const NetModule* m : net_modules())  // each game's join's own (Quake's follow and localid)
     if (m->quirks.each_frame != nullptr) m->quirks.each_frame(r, con);

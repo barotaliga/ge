@@ -81,6 +81,9 @@ struct SearchPath {
   // Joined to a server that checks packs: a file outside the packs is read only when it is of the
   // kinds such a server lets through (`pure_loose_kind`); every other name comes from a pack.
   bool pure = false;
+  // Of a game with two programs (load_order.hpp's `two_programs`): opened with the multiplayer
+  // one's packs, else the single player one's.
+  bool multiplayer = false;
   // The map and sky groups the lookups fall back through (map_groups.hpp), kept when the path is
   // opened again; copies share them.
   std::shared_ptr<MapGroups> groups = std::make_shared<MapGroups>();
@@ -94,10 +97,12 @@ struct SearchPath {
 // it when the install has one (`client_folder` below: its place names,
 // fonts and pictures), and, when `game` names another, the mod folder `<basedir>/<game>` over
 // them. False with the reason and the next step when the game
-// folder is missing or an archive does not read.
+// folder is missing or an archive does not read. `multiplayer` picks the packs of a game whose
+// two programs load differently (load_order.hpp).
 bool open_game_dir(
     const std::string& basedir, const std::string& game, SearchPath& out, std::string& error,
-    const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
+    const ge::classic::content::Profile& content = ge::classic::content::q1_profile(),
+    bool multiplayer = false);
 
 // Adds an archive held in memory (a pack or a zip: a test's, a lab's or a stand-in), searched
 // before the ones added earlier.

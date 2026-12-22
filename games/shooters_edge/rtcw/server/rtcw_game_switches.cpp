@@ -218,23 +218,6 @@ void hurt(RtcwGameRules& r, RtcwSwitch& s, int32_t slot) {
                 .cause = gc::kRtcwDeathTriggerHurt});
 }
 
-// The speed that throws a body from the middle of a trigger's brushes so that it peaks at the
-// thing the trigger names; none when there is nothing there, or no way up or down to it.
-bool throw_to(const RtcwGameRules& r, int32_t entity, sh::Vec3f& speed) {
-  const RtcwSpEntity& e = r.game.sp[size_t(entity)];
-  const RtcwEnt& from = r.game.ents[size_t(entity)];
-  const sh::Vec3f middle = (from.r.absmin + from.r.absmax) * 0.5f;
-  for (const RtcwSpEntity& to : r.game.sp) {
-    if (to.number < 0 || e.target.empty() || !g3::same_word(to.target_name, e.target)) continue;
-    const float gravity = r.level.gravity;
-    const float time = std::sqrt(std::fabs((to.origin[2] - middle.z) / (0.5f * gravity)));
-    if (time == 0) return false;
-    speed = {(to.origin[0] - middle.x) / time, (to.origin[1] - middle.y) / time, time * gravity};
-    return true;
-  }
-  return false;
-}
-
 void throw_body(RtcwGameRules& r, RtcwSwitch& s, int32_t slot) {
   constexpr int32_t kOnce = 2, kNoCharacters = 4;
   const int32_t flags = r.game.sp[size_t(s.entity)].spawnflags;
@@ -242,7 +225,7 @@ void throw_body(RtcwGameRules& r, RtcwSwitch& s, int32_t slot) {
   if (!s.on || ((flags & kNoCharacters) != 0 && slot != 0)) return;
   if (ps.move_type != gc::kRtcwMoveNormal) return;
   sh::Vec3f speed;
-  if (!throw_to(r, s.entity, speed)) return;
+  if (!rtcw_throw_to(r, s.entity, speed)) return;
   for (int i = 0; i < 3; ++i) ps.velocity[i] = speed[i];
   if ((flags & kOnce) != 0) take_away(r, s.entity);
 }
@@ -443,6 +426,21 @@ void called(RtcwGameRules& r, const RtcwAlert& a) {
 }
 
 }  // namespace
+
+bool rtcw_throw_to(const RtcwGameRules& r, int32_t entity, sh::Vec3f& speed) {
+  const RtcwSpEntity& e = r.game.sp[size_t(entity)];
+  const RtcwEnt& from = r.game.ents[size_t(entity)];
+  const sh::Vec3f middle = (from.r.absmin + from.r.absmax) * 0.5f;
+  for (const RtcwSpEntity& to : r.game.sp) {
+    if (to.number < 0 || e.target.empty() || !g3::same_word(to.target_name, e.target)) continue;
+    const float gravity = r.level.gravity;
+    const float time = std::sqrt(std::fabs((to.origin[2] - middle.z) / (0.5f * gravity)));
+    if (time == 0) return false;
+    speed = {(to.origin[0] - middle.x) / time, (to.origin[1] - middle.y) / time, time * gravity};
+    return true;
+  }
+  return false;
+}
 
 bool rtcw_switch_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
   constexpr int32_t kStarts = 1;

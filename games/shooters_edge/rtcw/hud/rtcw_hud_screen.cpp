@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_hud_board.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_hud_parts.hpp"
 
 namespace shooters_edge::hud {
 
@@ -27,6 +28,7 @@ using gc::RtcwHint;
 constexpr RtcwRect kField{0, 0, 640, 480};
 constexpr RtcwRect kPastField{-10, -10, 650, 490};
 constexpr int32_t kFadeMs = 200;
+constexpr int32_t kHintGoneMs = 500;  // an exit not looked at for this long is a new one
 constexpr int32_t kZoomFlashMs = 300;
 constexpr int32_t kTakenMs = 3000, kObjectiveMs = 5000;
 constexpr int32_t kHurtMs = 500;
@@ -317,6 +319,17 @@ void draw_cover(const RtcwHudInput& in, RtcwHudOps& out) {
 
 }  // namespace
 
+RtcwTint rtcw_crosshair_health(const gc::RtcwPlayerState& ps, float alpha) {
+  return health_tint(ps, alpha);
+}
+bool rtcw_put_scope(const RtcwHudInput& in, int32_t weapon, RtcwHudOps& out) {
+  return draw_scope(in, weapon, out);
+}
+void rtcw_put_binoculars(RtcwHudOps& out) { draw_binoculars(out); }
+void rtcw_put_gun_sight(RtcwHudOps& out) { put_strokes(out, kGunStrokes, {0, 0, 0, 0.6F}); }
+void rtcw_put_zoom_flash(const RtcwHudInput& in, RtcwHudOps& out) { draw_zoom_flash(in, out); }
+void rtcw_put_cover(const RtcwHudInput& in, RtcwHudOps& out) { draw_cover(in, out); }
+
 float rtcw_hud_fresh(int32_t time, int32_t since, int32_t shown) {
   const int32_t left = since + shown - time;
   if (since == 0 || left <= 0) return 0;
@@ -333,6 +346,8 @@ float rtcw_hud_fade(const RtcwHudMemory& m, int32_t time) {
 
 void rtcw_hud_watch(const gc::RtcwPlayerState& ps, int32_t time, RtcwHudMemory& m) {
   if (ps.cursor_hint != int32_t(RtcwHint::kNone)) {
+    const bool still = at_exit(int32_t(m.hint)) && time - m.hint_since < kHintGoneMs;
+    if (!still) m.exit_since = time;
     m.hint = RtcwHint(ps.cursor_hint);
     m.hint_since = time;
     m.hint_value = ps.cursor_hint_value;
@@ -354,8 +369,10 @@ void rtcw_hud_over(const RtcwHudInput& in, RtcwHudOps& out) {
     if (!in.on.draw_2d) return;
     if (in.player->stats[gc::kRtcwStatHealth] > 0) {
       draw_fuse(in, out);
-      draw_taken(in, out);
+      rtcw_hud_bars(in, out);
+      if (!rtcw_hud_choosing_held(in)) draw_taken(in, out);
     }
+    rtcw_hud_corner(in, 0, out);
     draw_centre(in, out);
     draw_objective(in, out);
   }

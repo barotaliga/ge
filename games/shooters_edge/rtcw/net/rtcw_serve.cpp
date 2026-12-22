@@ -85,6 +85,8 @@ template <RtcwRelease R>
 bool RtcwServe<R>::rules_restore(int32_t& level_ms) {
   if (!sv::rtcw_load(rules, resume_from, resume_name, rules.fault)) return false;
   level_ms = rules.game.level_time;
+  // The saved player's seat is his who joins: nobody sits in it yet, and none leaves it first.
+  rules_forget(0);
   return true;
 }
 
@@ -185,6 +187,15 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
 template <RtcwRelease R>
 void RtcwServe<R>::rules_system_pairs(std::string& info) const {
   serve_pair(info, "sv_cheats", rules.set.cheats ? "1" : "0");
+  // What the notebook's reports and marks go by.
+  if constexpr (R == RtcwRelease::kSingle) {
+    constexpr int kObjectivesShown = 8;
+    if (const std::string episode = sv::rtcw_episode(rules); !episode.empty())
+      serve_pair(info, "g_episode", episode);
+    for (int n = 1; n <= kObjectivesShown; ++n)
+      if ((rules.campaign.mission.met >> (n - 1) & 1U) != 0)
+        serve_pair(info, "g_objective" + std::to_string(n), "1");
+  }
 }
 template <RtcwRelease R>
 bool RtcwServe<R>::rules_no_info(int slot) const {
