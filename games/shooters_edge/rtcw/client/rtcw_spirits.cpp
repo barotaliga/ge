@@ -30,11 +30,49 @@ struct Manner {
   float towards;      // how nearly at the prey one must fly to be
   float size, sinks;  // the model's, and how far under its place it hangs
   bool backwards;     // the model looks behind it
+  bool darkens;       // whoever one reaches gasps and sees nothing for a moment
   float gloom;        // how far the dark round their caller reaches
+  const char *cry, *hum;
+  bool cries_on;  // the cry is the caller's own, not the place's
 };
-constexpr Manner kSkulls{1200, 50, 3000, 4000, 16, 40, 14, 2000, 0.6f, 0.35f, 3.5f, true, 300};
-constexpr Manner kGhosts{2000, 25, 6000, 10000, 50, 100, 30, 1000, 0.4f, 1, 0, false, 500};
-constexpr Manner kWarriors{2000, 25, 1, 1, 0, 0, 30, 0, 0, 1, 0, false, 0};
+constexpr Manner kSkulls{1200,
+                         50,
+                         3000,
+                         4000,
+                         16,
+                         40,
+                         14,
+                         2000,
+                         0.6f,
+                         0.35f,
+                         3.5f,
+                         true,
+                         false,
+                         300,
+                         "sound/zombie/attack/spirit_start.wav",
+                         "sound/zombie/attack/spirit_loop.wav",
+                         false};
+constexpr Manner kGhosts{2000,
+                         25,
+                         6000,
+                         10000,
+                         50,
+                         100,
+                         30,
+                         1000,
+                         0.4f,
+                         1,
+                         0,
+                         false,
+                         true,
+                         500,
+                         "helgaSpiritStartSound",
+                         "sound/beast/tortured_souls_loop.wav",
+                         true};
+constexpr Manner kWarriors{
+    2000, 25, 1, 1,     0,    0, 30,      0,
+    0,    1,  0, false, true, 0, nullptr, "sound/zombie/attack/spirit_loop.wav",
+    false};
 
 constexpr int32_t kOutMs = 2000, kStepMs = 25;
 constexpr float kPoint = 0.1f;  // what a ribbon narrows to
@@ -102,6 +140,7 @@ struct Step {
   void circle(RtcwSpirits::Ring& ring, int32_t at_ms);
   void draw_ring(RtcwSpirits::Ring& ring);
   void darken(const RtcwSpirits::Ring& ring);
+  void cry(RtcwSpirits::Ring& ring) const;
   void ring_frame(const RtcwHaunt& haunt);
   void open(const RtcwGate& gate);
   bool hunt(RtcwSpirits::Loose& one);
@@ -185,6 +224,7 @@ void Step::draw_ring(RtcwSpirits::Ring& ring) {
     if (may && (dot(soul.way, to_prey) > how.towards || ring.told.dead) && !in_wall(soul.at)) {
       RtcwSpirits::Loose& one = spirits.loose.emplace_back();
       one.caller = ring.told.entity, one.kind = ring.told.kind;
+      one.number = ++spirits.loosed;
       one.since_ms = one.moved_ms = now;
       one.until_ms = now + 5000;
       one.grown = true;
@@ -211,6 +251,16 @@ void Step::darken(const RtcwSpirits::Ring& ring) {
   std::copy_n(ring.told.at, 3, g.at);
 }
 
+void Step::cry(RtcwSpirits::Ring& ring) const {
+  if (now <= ring.cries_ms) return;
+  const Manner& how = manner_of(ring.told.kind);
+  if (how.cry == nullptr) return;
+  spirits.heard.push_back({.name = how.cry,
+                           .at = {ring.told.at[0], ring.told.at[1], ring.told.at[2]},
+                           .entity = how.cries_on ? ring.told.entity : -1});
+  ring.cries_ms = now + static_cast<int32_t>(core::range(dice, 300, 1400));
+}
+
 void Step::ring_frame(const RtcwHaunt& haunt) {
   RtcwSpirits::Ring& ring = spirits.rings[haunt.entity];
   ring.told = haunt;
@@ -218,7 +268,7 @@ void Step::ring_frame(const RtcwHaunt& haunt) {
   const Manner& how = manner_of(haunt.kind);
   if (haunt.calls) {
     if (!ring.calls) {
-      ring.laid_ms = now;
+      ring.laid_ms = ring.cries_ms = now;
       for (RtcwSpirits::Soul& soul : ring.souls) renew(soul, how, haunt.called_ms);
     }
     ring.calls = true, ring.over = false;
@@ -232,6 +282,7 @@ void Step::ring_frame(const RtcwHaunt& haunt) {
   for (int32_t t = ring.laid_ms + how.lay_ms; t <= now; t += how.lay_ms) circle(ring, t);
   draw_ring(ring);
   darken(ring);
+  if (ring.calls) cry(ring);
 }
 
 void Step::open(const RtcwGate& gate) {
@@ -242,6 +293,7 @@ void Step::open(const RtcwGate& gate) {
   ring.opened = gate.turn;
   RtcwSpirits::Loose& one = spirits.loose.emplace_back();
   one.caller = gate.haunt.entity, one.kind = gate.haunt.kind;
+  one.number = ++spirits.loosed;
   one.since_ms = one.moved_ms = now;
   one.until_ms = now + 6000;
   std::ranges::copy(gate.haunt.at, one.at.begin());
@@ -321,7 +373,11 @@ bool Step::hunt(RtcwSpirits::Loose& one) {
            .strength = kPale * alive});
     const Vec off = less(at_prey, one.at);
     if (alive > 0.5f && t - one.hurt_ms > kHurtMs && length(off) < kReach && !caller.dead) {
-      spirits.touches.push_back({one.caller, caller.prey_entity});
+      const bool darkens = manner_of(one.kind).darkens;
+      spirits.touches.push_back({one.caller, caller.prey_entity, darkens});
+      if (darkens)
+        spirits.heard.push_back(
+            {.name = "helgaSpiritGasp", .at = at_prey, .entity = caller.prey_entity});
       one.hurt_ms = t;
     }
     const Vec before = one.rate;
@@ -334,6 +390,8 @@ bool Step::hunt(RtcwSpirits::Loose& one) {
   Vec seen_at = one.at;
   seen_at[2] -= manner_of(one.kind).sinks;
   const float left = 1 - part_of(now - fades, kOutMs);
+  if (left > 0.5f)
+    spirits.hums.push_back({.name = manner_of(one.kind).hum, .at = one.at, .cause = one.number});
   spirits.shown.push_back(
       shown_at(one.kind, seen_at, one.way, one.roll, through ? left : kHalfSeen * left));
   return true;
@@ -348,6 +406,8 @@ void step_rtcw_spirits(RtcwSpirits& spirits, const RtcwSpiritsTold& told, int32_
   spirits.shown.clear();
   spirits.glooms.clear();
   spirits.touches.clear();
+  spirits.heard.clear();
+  spirits.hums.clear();
   Step step{spirits, told, dice, sweep, trails, now_ms};
   for (const RtcwHaunt& haunt : told.haunts) step.ring_frame(haunt);
   for (const RtcwGate& gate : told.gates) step.open(gate);

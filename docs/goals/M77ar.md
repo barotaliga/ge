@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **A recording read by the game that is loaded**: two games that record in one shape each read their own
 Exit: `open_demo` asks the loaded game's module first, and a recording of another third-generation game has a format of its own (`DemoFormat::gen3`), its module saying whose
 Labs: none (`tests/shooters_edge_q3_demo_play_test.cpp`)

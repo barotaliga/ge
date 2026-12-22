@@ -26,6 +26,7 @@
 #include "gen3/app/model_meshes.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_bolts.hpp"
+#include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_flames.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_puff.hpp"
@@ -54,8 +55,8 @@ class RtcwAirDrawn {
   float shocked(int32_t entity, int32_t now_ms) const {
     return rtcw_shocked(bolts_, entity, now_ms);
   }
-  // `particles`: whether the player has them drawn (rtcw_effects.hpp).
-  void add(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms, bool particles);
+  // `on`: which particles the player has drawn (rtcw_effects.hpp).
+  void add(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms, const RtcwEffects& on);
 
   RtcwTrails trails;
   std::vector<RtcwNozzle> nozzles;      // the frame's
@@ -65,7 +66,8 @@ class RtcwAirDrawn {
   void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye,
                    ge::core::Rng& dice);
   void add_ribbons(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
-  void add_puffs(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms, bool particles);
+  void add_puffs(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms,
+                 const RtcwEffects& on);
 
   ge::classic::RtcwRelease release_ = ge::classic::RtcwRelease::kSingle;
   RtcwFlames flames_;
