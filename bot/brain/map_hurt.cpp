@@ -4,7 +4,7 @@
 //
 // ge:summary The map nav's killing boxes: crusher pins, hurt boxes, their links, removable fields
 // ge:keywords mark_crusher_harm mark_hurt_harm cut_hurt_links push_carries_into hurt_gate harm
-// ge:keywords killing-box trigger-hurt crusher killtarget
+// ge:keywords killing-box trigger-hurt crusher killtarget shy_of_tips corner-tip catwalk
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_way_gates_test.cpp
 #include <cmath>
@@ -38,6 +38,58 @@ int64_t mark_crusher_harm(const NavGraph& g, const std::vector<NavMover>& movers
     }
   }
   return marked;
+}
+
+int64_t clear_covered_harm(const NavGraph& g, const std::vector<NavMover>& movers,
+                           const ge::shooter::MoveWorld& w, std::vector<uint8_t>& harm) {
+  int64_t cleared = 0;
+  for (const NavMover& mv : movers) {
+    // A plat that waits at the bottom; one that only comes down for a while covers nothing.
+    if (!ridden(mv) || moving_platform(mv) || mv.sinks || mv.travel.z <= 0) continue;
+    for (size_t n = 0; n < g.nodes.size() && n < harm.size(); n++) {
+      const Vec3f o = g.nodes[n].origin;
+      if (harm[n] == 0 || o.x < mv.absmin.x || o.x > mv.absmax.x || o.y < mv.absmin.y ||
+          o.y > mv.absmax.y || o.z - 24 < mv.absmin.z || o.z - 24 > mv.absmax.z)
+        continue;
+      const int c = ge::shooter::water_contents(w, {o.x, o.y, mv.absmax.z + 2});
+      if (c == ge::shooter::kContentsSlime || c == ge::shooter::kContentsLava) continue;
+      harm[n] = 0;
+      cleared++;
+    }
+  }
+  return cleared;
+}
+
+int64_t shy_of_tips(NavGraph& g, const ge::shooter::MoveWorld& w) {
+  constexpr float kOff = 6;        // a walker is no surer of his feet than this, units
+  constexpr float kStair = 20;     // floor this far down is still the way's
+  constexpr float kPit = 400;      // how far down a pit is looked for
+  constexpr float kTipCost_s = 3;  // rather this much further round
+  const auto falls = [&](Vec3f o) {
+    const ge::shooter::HullTrace d = ge::shooter::player_trace(w, o, {o.x, o.y, o.z - kPit});
+    if (d.startsolid || d.fraction >= 1 || o.z - d.endpos.z <= kStair) return false;
+    const int c = ge::shooter::water_contents(w, d.endpos + Vec3f{0, 0, -20});
+    return c == ge::shooter::kContentsSlime || c == ge::shooter::kContentsLava;
+  };
+  const auto tip = [&](Vec3f o) {
+    return falls(o + Vec3f{kOff, 0, 0}) || falls(o + Vec3f{-kOff, 0, 0}) ||
+           falls(o + Vec3f{0, kOff, 0}) || falls(o + Vec3f{0, -kOff, 0});
+  };
+  std::vector<uint8_t> on_tip(g.nodes.size(), 0);
+  for (size_t n = 0; n < g.nodes.size(); n++)
+    on_tip[n] = !g.nodes[n].swim && tip(g.nodes[n].origin) ? 1 : 0;
+  int64_t shy = 0;
+  for (size_t n = 0; n < g.nodes.size(); n++)
+    for (int32_t k = 0; k < g.nodes[n].links; k++) {
+      NavLink& l = g.links[static_cast<size_t>(g.nodes[n].first_link) + static_cast<size_t>(k)];
+      if (l.kind != NavKind::walk) continue;
+      const Vec3f a = g.nodes[n].origin, b = g.nodes[static_cast<size_t>(l.to)].origin;
+      const bool level = std::fabs(a.z - b.z) < 1;
+      if (on_tip[static_cast<size_t>(l.to)] == 0 && !(level && tip((a + b) * 0.5f))) continue;
+      l.time_s += kTipCost_s;
+      shy++;
+    }
+  return shy;
 }
 
 bool hurt_gate(std::span<const EntityBlock> blocks, const EntityBlock& b) {

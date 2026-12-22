@@ -127,8 +127,7 @@ void way_shut_body(const WayBody& b, const NavGraph& g, double t, std::vector<Na
   constexpr float kWide = 40, kTall = 64;  // its box and his own beside it
   for (size_t a = 0; a < g.nodes.size(); a++)
     for (int32_t j = 0; j < g.nodes[a].links; j++) {
-      const NavLink& l =
-          g.links[static_cast<size_t>(g.nodes[a].first_link) + static_cast<size_t>(j)];
+      const NavLink& l = g.links[static_cast<size_t>(g.nodes[a].first_link + j)];
       const sh::Vec3f d = g.nodes[static_cast<size_t>(l.to)].origin - b.left_at;
       if (std::fabs(d.x) < kWide && std::fabs(d.y) < kWide && std::fabs(d.z) < kTall)
         shut.push_back({static_cast<int32_t>(a), l.to, l.kind, l.time_s});

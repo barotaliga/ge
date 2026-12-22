@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <span>
 
 #include "bot/brain/bot_view.hpp"
 #include "bot/brain/fighter.hpp"
@@ -21,10 +22,11 @@
 namespace ge::shooterbots {
 
 // The dry node nearest to a player's box at `at` in a pool that he gets up onto: the way up and
-// then across to it `clear` of the world. -1 none.
+// then across to it `clear` of the world, no bank by one of `failed` (banks tried and not got up
+// on). -1 none.
 int32_t dry_shore(const NavGraph& g,
                   const std::function<bool(ge::shooter::Vec3f, ge::shooter::Vec3f)>& clear,
-                  ge::shooter::Vec3f at);
+                  ge::shooter::Vec3f at, std::span<const int32_t> failed = {});
 
 // The keys (and with no route the view) that take him out; true when it has them.
 bool harm_out(Fighter& f, const BotView& s, int me, double t, ge::shooter::MoveCmd& cmd);

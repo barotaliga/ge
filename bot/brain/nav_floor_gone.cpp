@@ -5,8 +5,7 @@
 // proven again with the slab out of the world, from the floor that is left.
 //
 // ge:summary The links over a floor door gone for good: the lost ones and the jumps out it leaves
-// ge:keywords nav_floor_gone floor-door slab trench gone for-good lost jump-out bridge e4m5
-// ge:keywords func_door
+// ge:keywords nav_floor_gone floor-door slab trench gone for-good lost jump-out bridge e4m5 func_door
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
 #include <algorithm>
@@ -26,7 +25,7 @@ constexpr float kJumpOver = 128;  // the way over a trench is jumped at most thi
 bool linked(const NavGraph& g, int32_t from, int32_t to) {
   const NavNode& n = g.nodes[static_cast<size_t>(from)];
   for (int32_t k = 0; k < n.links; k++)
-    if (g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)].to == to) return true;
+    if (g.links[static_cast<size_t>(n.first_link + k)].to == to) return true;
   return false;
 }
 bool linked(const std::vector<NavExtraLink>& links, int32_t from, int32_t to) {
@@ -62,7 +61,7 @@ int64_t nav_floor_gone(const MoveWorld& world, const ge::shooter::MoveSettings& 
     for (size_t a = 0; a < g.nodes.size(); a++) {
       const NavNode& n = g.nodes[a];
       for (int32_t k = 0; k < n.links; k++) {
-        const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+        const NavLink& l = g.links[static_cast<size_t>(n.first_link + k)];
         if ((on[a] == 0 && on[static_cast<size_t>(l.to)] == 0) || l.mover >= 0 || l.teleport)
           continue;
         const int32_t from = static_cast<int32_t>(a);
@@ -94,10 +93,17 @@ int64_t nav_floor_gone(const MoveWorld& world, const ge::shooter::MoveSettings& 
       if (l.kind != NavKind::walk) continue;
       const NavNode& b = g.nodes[static_cast<size_t>(l.to)];
       for (int32_t k = 0; k < b.links; k++)
-        jump_out(l.from, g.links[static_cast<size_t>(b.first_link) + static_cast<size_t>(k)].to);
+        jump_out(l.from, g.links[static_cast<size_t>(b.first_link + k)].to);
       for (const NavExtraLink& in : br.lost)  // and over the whole of it
         if (in.to == l.from) jump_out(in.from, l.to);
     }
+    // Off what a slab leaves sticking out over a pit (the last map's lid slides in all but a lip 8
+    // wide): whoever stands there steps or jumps off it as he would off the whole of it.
+    std::erase_if(br.lost, [&](const NavExtraLink& l) {
+      sh::Vec3f at;
+      return on[static_cast<size_t>(l.from)] != 0 && on[static_cast<size_t>(l.to)] == 0 &&
+             !left(l.from, at);
+    });
     links.insert(links.end(), br.gone.begin(), br.gone.end());
   }
   if (!links.empty()) nav_add_links(g, links);

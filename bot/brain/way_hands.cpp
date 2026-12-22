@@ -19,6 +19,7 @@
 
 #include "bot/brain/dodge.hpp"
 #include "bot/brain/launcher_fire.hpp"
+#include "bot/brain/way_bosses.hpp"
 #include "bot/brain/way_parts.hpp"
 #include "bot/brain/way_refuge.hpp"
 #include "bot/brain/way_through.hpp"
@@ -82,6 +83,20 @@ void way_fall_steps(WayThrough& w, const MapNav& nav, const ge::shooterbots::Bot
     if ((st.kind != WayKind::trigger && st.kind != WayKind::secret) || st.reach_in ||
         (st.node >= 0 && touches(g.nodes[static_cast<size_t>(st.node)].origin, st.lo, st.hi)))
       continue;
+    // Under a floor door (e3m7's lid over the pit): the drop through its hole passes it, so it is
+    // reached where that drop lands, once the door is open.
+    int32_t lands = -1;
+    for (const MapNav::Hatch& h : nav.hatches) {
+      const sh::Vec3f u = g.nodes[static_cast<size_t>(h.to)].origin;
+      if (h.kind == sb::NavKind::drop && lands < 0 && u.z < st.lo.z &&
+          g.nodes[static_cast<size_t>(h.from)].origin.z - 24 >= st.hi.z &&
+          touches({u.x, u.y, (st.lo.z + st.hi.z) * 0.5f}, st.lo, st.hi))
+        lands = h.to;
+    }
+    if (lands >= 0) {
+      st.node = lands;
+      continue;
+    }
     // Hung: no floor by it within a jump of its bottom (a trigger laid over a walk across a pit,
     // e1m2's, has the walk's nodes beside it; e3m5's in the pit has floors only far under and
     // far over it).
@@ -406,12 +421,17 @@ bool way_link_in_box(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi, bool 
 
 bool way_through_floor(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi) {
   const float mid = (lo.z + hi.z) * 0.5f;
+  const sh::Vec3f low = a.z < b.z ? a : b;
+  // Off the top of it down to a place where his feet are in it, his middle still over it: the
+  // hole under a shallow lid (e4m2's teleporter a trap door covers, stepped about on for minutes).
+  const float feet = low.z - 24, from = std::max(a.z, b.z) - 24;
+  if (feet < mid && from >= mid && low.x >= lo.x && low.x <= hi.x && low.y >= lo.y && low.y <= hi.y)
+    return true;
   if (!((a.z > mid && b.z <= mid) || (a.z < mid && b.z >= mid))) return false;
   const float t = (mid - a.z) / (b.z - a.z);
   const auto over = [&](float x, float y) {
     return x >= lo.x - 16 && x <= hi.x + 16 && y >= lo.y - 16 && y <= hi.y + 16;
   };
-  const sh::Vec3f low = a.z < b.z ? a : b;
   return over(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t) || over(low.x, low.y);
 }
 
@@ -555,6 +575,7 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
         }
     }
   }
+  way_rift_shut(w, nav, s);
   way_wall_links(g, s, w.closed_shut, w.closed_from);
   const bool changed = w.closed_shut != w.closed_was;
   w.closed_was = w.closed_shut;
@@ -589,6 +610,12 @@ void way_blast_steps(WayThrough& w, const Fighter& f, const MapNav& nav,
       w.steps.push_back(st);
     }
   }
+}
+
+bool way_dry(const Fighter& f, const Stats& now) {
+  for (const BotWeapon& bw : f.arsenal->weapons)
+    if (bw.ammo >= 0 && loaded(now, bw)) return false;
+  return true;
 }
 
 int32_t way_arm(WayThrough& w, const Fighter& f, const BotView& s, const Stats& now, bool preys,

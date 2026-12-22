@@ -1,0 +1,8 @@
+# e2m2: the buttons, keys and triggers that open the way, in order, and the way out.
+button -8 -264 64       # shot: with the next, slides the bridge out
+button 328 -264 64      # shot: with the last, slides the bridge out
+button 800 1248 90      # raises the floor over the water at 776 716 -48
+button -196 320 32      # shot: opens the doors at -264 464 0 and -208 712 4
+button -56 282 152      # opens the door at -498 230 12
+key -552 192 -40        # the gold key
+exit 2128 -180 212      # to e2m3

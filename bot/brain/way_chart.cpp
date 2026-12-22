@@ -1,0 +1,190 @@
+// ge:summary A campaign map's chart read, matched to the plan's steps, and its next stop chosen
+// ge:keywords way_chart_read way_chart_apply way_chart_step chart waypoint-file campaign
+// ge:skill shooterbots bots
+// ge:test tests/bot_way_chart_test.cpp
+#include "bot/brain/way_chart.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+
+#include "bot/brain/way_book.hpp"
+
+namespace sb = ge::shooterbots;
+
+namespace ge::shooterbots {
+
+namespace {
+
+constexpr float kStopNear = 96;   // a stop's point is this near the thing it names, units
+constexpr float kPlaceBy = 48;    // a place's node is this near its point at the most, units
+constexpr float kPlaceWide = 16;  // a place is passed within this of its point (and his own box)
+
+struct KindWord {
+  const char* word;
+  WayKind kind;
+  bool place;
+};
+constexpr KindWord kWords[] = {{"button", WayKind::button, false},
+                               {"key", WayKind::key, false},
+                               {"trigger", WayKind::trigger, false},
+                               {"go", WayKind::trigger, true},
+                               {"exit", WayKind::exit, false}};
+
+// How far `at` is from the box, units.
+float off_box(sh::Vec3f at, sh::Vec3f lo, sh::Vec3f hi) {
+  const auto gap = [](float v, float l, float h) { return v < l ? l - v : v > h ? v - h : 0.0f; };
+  const float x = gap(at.x, lo.x, hi.x), y = gap(at.y, lo.y, hi.y), z = gap(at.z, lo.z, hi.z);
+  return std::sqrt(x * x + y * y + z * z);
+}
+
+// Where step `st` is: a button's own spot, anything else its box's middle.
+sh::Vec3f spot_of(const Fighter& f, const WayStep& st) {
+  if (st.button >= 0) return f.button_spots[static_cast<size_t>(st.button)].at;
+  return (st.lo + st.hi) * 0.5f;
+}
+
+}  // namespace
+
+std::vector<ChartStop> way_chart_read(std::string_view text, std::vector<std::string>& faults) {
+  std::vector<ChartStop> out;
+  std::istringstream in{std::string(text)};
+  std::string line;
+  for (int n = 1; std::getline(in, line); n++) {
+    if (const size_t hash = line.find('#'); hash != std::string::npos) line.resize(hash);
+    std::istringstream words(line);
+    std::string word, more;
+    if (!(words >> word)) continue;
+    ChartStop stop;
+    stop.line = n;
+    bool known = false;
+    for (const KindWord& k : kWords)
+      if (word == k.word) {
+        known = true;
+        stop.kind = k.kind;
+        stop.place = k.place;
+      }
+    const bool point = static_cast<bool>(words >> stop.at.x >> stop.at.y >> stop.at.z);
+    if (!known || !point || (words >> more)) {
+      faults.push_back("line " + std::to_string(n) + ": " +
+                       (known ? "a stop takes three numbers" : "no stop is called '" + word + "'") +
+                       "; write `button|key|trigger|go|exit <x> <y> <z>  # remark`");
+      continue;
+    }
+    out.push_back(stop);
+  }
+  return out;
+}
+
+void way_chart_apply(WayThrough& w, const Fighter& f, const MapNav& nav,
+                     const std::vector<ChartStop>& stops) {
+  const sb::NavGraph& g = nav.graph;
+  w.chart.clear();
+  w.chart_at = -1;
+  for (const ChartStop& stop : stops) {
+    int best = -1;
+    float best_d = kStopNear;
+    for (size_t k = 0; !stop.place && k < w.steps.size(); k++) {
+      const WayStep& st = w.steps[k];
+      const bool kind = stop.kind == WayKind::exit ? way_exit(st) : st.kind == stop.kind;
+      if (!kind) continue;
+      const float d =
+          st.button >= 0 ? sh::length(spot_of(f, st) - stop.at) : off_box(stop.at, st.lo, st.hi);
+      if (d < best_d) {
+        best = static_cast<int>(k);
+        best_d = d;
+      }
+    }
+    if (best < 0) {
+      // A place passed: a step of its own at the point.
+      constexpr sh::Vec3f kWide{kPlaceWide, kPlaceWide, kPlaceWide};
+      WayStep st;
+      st.kind = WayKind::trigger;
+      st.name = "place";
+      st.lo = stop.at - kWide;
+      st.hi = stop.at + kWide;
+      float near = kPlaceBy;
+      for (size_t n = 0; n < g.nodes.size(); n++) {
+        const float d = sh::length(g.nodes[n].origin - stop.at);
+        if (d < near) {
+          st.node = static_cast<int32_t>(n);
+          near = d;
+        }
+      }
+      best = static_cast<int>(w.steps.size());
+      w.steps.push_back(st);
+    }
+    w.chart.push_back(best);
+  }
+}
+
+void way_chart_load(WayThrough& w, const Fighter& f, const MapNav& nav, const std::string& game,
+                    const std::string& map, const std::string& from) {
+  if (from == "off") return;
+  std::string text{from.empty() ? built_in_way(game, map) : std::string_view{}};
+  if (!from.empty()) {
+    std::ifstream in(from + "/" + map + ".way", std::ios::binary);
+    std::ostringstream all;
+    if (in) all << in.rdbuf();
+    text = all.str();
+  }
+  std::vector<std::string> faults;
+  way_chart_apply(w, f, nav, way_chart_read(text, faults));
+  if (w.log)
+    for (const std::string& fault : faults) w.log->push_back("  chart: " + map + ".way " + fault);
+}
+
+int way_chart_step(WayThrough& w, const Fighter& f, double t) {
+  for (size_t k = 0; k < w.chart.size(); k++) {
+    WayStep& st = w.steps[static_cast<size_t>(w.chart[k])];
+    if (st.done || st.ever || way_exit(st)) continue;
+    const bool open = st.node >= 0 && w.search.reached(st.node);
+    if (w.log && (w.chart_at != static_cast<int>(k) || w.chart_open != open)) {
+      char b[160];
+      std::snprintf(b, sizeof b, "  chart: stop %zu of %zu at %.1f s: %s (node %d%s)", k + 1,
+                    w.chart.size(), t, way_chart_line(f, st).c_str(), st.node,
+                    open          ? ""
+                    : st.node < 0 ? ", none by it"
+                                  : ", no route yet");
+      w.log->push_back(b);
+    }
+    w.chart_at = static_cast<int>(k);
+    w.chart_open = open;
+    if (!open) {
+      // The way there shut again since (e4m2's doorway, shot open once in passing long before he
+      // had both keys): the last such door before it is opened anew.
+      for (size_t j = k; j-- > 0;) {
+        WayStep& shut = w.steps[static_cast<size_t>(w.chart[j])];
+        if (shut.kind != WayKind::button || shut.done || shut.button < 0 ||
+            !f.button_spots[static_cast<size_t>(shut.button)].in_time || shut.node < 0 ||
+            !w.search.reached(shut.node))
+          continue;
+        shut.ever = false;
+        return t < shut.left_until ? -1 : w.chart[j];
+      }
+      return -1;
+    }
+    // Never given up for good: the way on goes through it.
+    if (st.left_until >= kWayForever) {
+      st.left_until = t + kWayRetry_s;
+      st.tries = 0;
+    }
+    return t < st.left_until ? -1 : w.chart[k];
+  }
+  return -1;
+}
+
+std::string way_chart_line(const Fighter& f, const WayStep& st) {
+  const char* word = st.name == "place" && st.kind == WayKind::trigger ? "go" : nullptr;
+  for (const KindWord& k : kWords)
+    if (word == nullptr && (way_exit(st) ? k.kind == WayKind::exit : k.kind == st.kind))
+      word = k.word;
+  const sh::Vec3f at = spot_of(f, st);
+  char b[96];
+  std::snprintf(b, sizeof b, "%s %.0f %.0f %.0f", word ? word : way_kind_name(st.kind),
+                static_cast<double>(at.x), static_cast<double>(at.y), static_cast<double>(at.z));
+  return b;
+}
+
+}  // namespace ge::shooterbots

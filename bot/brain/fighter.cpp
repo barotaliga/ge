@@ -30,6 +30,7 @@
 #include "bot/brain/map_plan.hpp"
 #include "bot/brain/mover_dodge.hpp"
 #include "bot/brain/packs.hpp"
+#include "bot/brain/pilot_movers.hpp"
 #include "bot/brain/shot_dodge.hpp"
 #include "bot/brain/spam.hpp"
 #include "bot/brain/team.hpp"
@@ -719,7 +720,9 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
         f.bot.pilot.pilot.set.shut_every
             ? std::span<const sb::NavExtraLink>(f.bot.pilot.pilot.shut_links)
             : std::span<const sb::NavExtraLink>();
-    const int32_t from = sb::nav_nearest(g, self.origin);
+    // As a plan starts (e4m7's shut gate: from the node in its doorway he could reach nothing).
+    const int32_t from = sb::pilot_parts::beside_shut(g, sb::nav_nearest(g, self.origin),
+                                                      self.origin, shut, shut_links);
     f.reach_n = sb::nav_reach(g, from, f.reach, f.bot.pilot.pilot.set.jumper, shut, shut_links);
     f.reach_at = t;
     f.reach_from = from;
@@ -803,10 +806,12 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
           (carried || (f.bot.pilot.pilot.set.under_plat && (ed.flags & sh::kFlagOnGround) != 0));
       // Nor halfway up a ladder, where no node is near either: walked to the nearest he pressed
       // back off the rungs, fell and climbed again for good (The Reckoning's xsewer1); nor in
-      // flight over lava or slime (dm4's quad jump: walked at a node, it braked over the pit).
+      // flight over lava or slime (dm4's quad jump: walked at a node, it braked over the pit) or a
+      // jump of the route's (e4m7's onto its slid-out bridge: turned back in the air into the
+      // pool).
       const bool climbing = f.bot.pilot.pilot.climbing;
       const bool flying = (ed.flags & sh::kFlagOnGround) == 0 && self.waterlevel == 0 &&
-                          sb::nav_harm_near(g, self.origin, 128);
+                          (f.bot.pilot.pilot.airborne || sb::nav_harm_near(g, self.origin, 128));
       if (!escaping && !was_diving && !riding && !climbing && !flying &&
           ((pool && (f.dry_pockets || swim)) || sb::nav_nearest(g, self.origin) < 0)) {
         f.lost++;
@@ -1721,13 +1726,18 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
     cmd.side = sh::quantize_axis(static_cast<float>(-ge::core::libm::sin(rel) * 320));
     const ge::shooter::WorldEntity& self = s.world.entities[static_cast<size_t>(me)];
     if (self.waterlevel >= 2) {
-      // Swimming: the view pitched at it (down is positive) and jump held to rise.
+      // Swimming: the view pitched at it (down is positive), jump held to rise and the down key to
+      // sink (e3m4's sealed pool: its nodes are its floor's, and jump held him at its ceiling).
       const double flat =
           std::sqrt((to.x - me_at.x) * (to.x - me_at.x) + (to.y - me_at.y) * (to.y - me_at.y));
-      const double up = to.z + 16 - me_at.z;
+      const bool sinks = to.z < me_at.z - 32;
+      const double up = to.z + (sinks ? 0 : 16) - me_at.z;
       cmd.angles.x = static_cast<float>(-ge::core::libm::atan2(up, flat) * (180.0 / ge::core::kPi));
       f.bot.set_by = "lost";
-      cmd.buttons |= sh::kButtonJump;
+      if (sinks)
+        cmd.up = sh::quantize_axis(-320);
+      else
+        cmd.buttons |= sh::kButtonJump;
     } else if ((f.stats.commands / 48) % 3 == 0) {
       cmd.buttons |= sh::kButtonJump;
     }
