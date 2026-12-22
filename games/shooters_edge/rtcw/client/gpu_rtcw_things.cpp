@@ -31,11 +31,13 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_shades.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_signs.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
+#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_debris.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
@@ -389,7 +391,7 @@ void RtcwThings::read(const ThingsRead& r) {
   const RtcwMapFogs fogs = rtcw_map_fogs(*r.map, *r.book);
   rtcw_play_map(std::make_shared<const RtcwPlayMap>(
       RtcwPlayMap{fogs.air, ba::distance_fog(fogs.sky), rtcw_sky_scene(*r.map), fogs.water,
-                  rtcw_map_grounds(*r.map)}));
+                  rtcw_map_grounds(*r.map), rtcw_sky_sight(*r.map)}));
   const bool single = release_ == gc::RtcwRelease::kSingle;
   const auto in_hand = [&](const char* name, Model& m) {
     if (!g3::open_lod_model(find, name, m.lod, why, {.compressed_first = true})) return;
@@ -668,9 +670,11 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
 // An item the eye rests on brightens.
 void RtcwThings::light_items(const RtcwScene& scene, const RtcwGlowEye& eye) {
   item_light_.clear();
+  const int32_t finds = rtcw_own_view().finds;
   for (const RtcwSceneModel& told : scene.models) {
     if (!told.item) continue;
-    const bool seen = rtcw_looks_at(eye, told.origin) && in_sight(scene, eye.at, told.origin);
+    const bool seen = finds > 1 || (finds > 0 && rtcw_looks_at(eye, told.origin) &&
+                                    in_sight(scene, eye.at, told.origin));
     item_light_[told.entity] = step_rtcw_find(item_fades_[told.entity], seen, scene.time_ms);
   }
 }

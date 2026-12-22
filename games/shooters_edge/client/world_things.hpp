@@ -40,6 +40,9 @@
 #include "shooters_edge/client/files.hpp"
 #include "water/contacts.hpp"
 
+namespace ge::classic {
+struct OwnItems;  // classic/own_items.hpp
+}
 namespace ge::classic::look {
 struct Picture;
 }
@@ -65,6 +68,9 @@ struct ThingsRead {
   // The models the match's frames name by number (entry N is number N; "": none), for what a
   // frame stands by its model alone: a prop, a platform's second model.
   std::span<const std::string> models;
+  // Our own armour and health drawn in the game's places (r_item_models,
+  // shooters_edge/classic/own_items.hpp); null: the game's own.
+  const ge::classic::OwnItems* own_items = nullptr;
 };
 
 // The muzzle of the weapon a game draws in the viewer's own hands, as its last frame drew it

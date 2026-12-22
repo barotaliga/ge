@@ -591,6 +591,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     out.form = ModelForm::morph;
     return ge::classic::own_figure_model(*load.own_figure, path, open, out.morph, &wears);
   };
+  std::vector<uint32_t> item_pictures;  // r_item_models' pictures, each listed when first worn
   // The game's materials, read the first time a name is one (a glow shot's).
   std::optional<ge::classic::content::MaterialSet> book;
   const auto shot_glow = [&](const std::string& name) {
@@ -617,6 +618,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     k.path = name;
     const ge::classic::Replacement* rep = ge::classic::replacement_of(name);
     if (rep != nullptr) k.effect = rep->effect;
+    if (own_item_kind(load.own_items, name, morphs, item_pictures, k)) continue;
     auto fresh = std::make_shared<OpenedModel>();  // kept by the memo once read
     OpenedModel& read_now = *fresh;
     const OpenedModel* kept = nullptr;
@@ -816,7 +818,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       gr::MorphModel lit = models::morph_from_brush_lit(opened.brush, palette, &top);
       if (!lit.indices.empty()) {
         k.own_lit = uint32_t(morphs.size());
-        k.own_level = float(top);
+        k.own_level = k.least_light = float(top);
         morphs.push_back(std::move(lit));
       }
     }
@@ -928,8 +930,7 @@ void finish_models(ModelsRead& m, const br::Map& map) {
   }
   m.ahead.reset();
   // Every skin read above (the figures', the enhanced ones') lit whole in a game without them.
-  if (!m.skin_fullbrights)
-    for (gr::MorphModel& mm : morphs) models::plain_fullbrights(mm.skin);
+  if (!m.skin_fullbrights) plain_game_skins(morphs);
   m.glow_disc = uint32_t(frames.size());  // gl_flashblend's disc, whatever the map holds
   frames.push_back(gr::glow_disc_frame(kGlowDiscPx));
   if (!map.flares.empty()) {  // the map's own flares (46's), drawn under r_flares

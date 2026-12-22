@@ -1,9 +1,9 @@
-# The sculpting tools of the player figures' builders: shapes as signed distances over numpy points,
+# The sculpting tools of our own content's builders: shapes as signed distances over numpy points,
 # joined, cut and offset, and a closed mesh drawn round one (surface nets, every vertex pulled onto
 # the surface). A shape is a function of points (N x 3, cm) giving distances; a PART gives a
 # distance and a material a point, so the same function makes the mesh and paints its texture.
 #
-# ge:summary Signed-distance sculpting for the figure builders: shapes, joins, noise, surface nets
+# ge:summary Signed-distance sculpting for the content builders: shapes, joins, noise, surface nets
 # ge:keywords player-figure sculpt sdf signed-distance surface-nets noise blender builder numpy
 # ge:skill assets
 

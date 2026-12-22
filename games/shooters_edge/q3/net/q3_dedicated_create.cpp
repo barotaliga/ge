@@ -113,6 +113,10 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     g->own_bots = true;
   }
   bind_server_settings(*g);
+  g->desk.drop_bot = [held = g.get()](int n, const char* why) { return drop_bot(*held, n, why); };
+  g->desk.bot_name = [held = g.get()](int n) {
+    return ge::gen3::info_get(held->serve.game->user_info[n], "name");
+  };
   g->log.folder = c.root + "/" + std::string(g->content->base_dir);
   g->pov.files.name_template = c.demo_name_pov;
   g->pov.map_name = [held = g.get()] { return held->serve.map_name; };
@@ -131,7 +135,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (c.cheats != 0) set.cheats = true;  // the console's sv_cheats: this map's and every next one's
   if (!c.password.empty()) set.password = c.password;
   g->config.host.server.rcon_password = c.rcon_password;
-  g->timeout_s = static_cast<int32_t>(c.timeout_s);
+  g->set.timeout_s = static_cast<int32_t>(c.timeout_s);
   g->told = c;
   g->config.host.server.max_clients = std::clamp(c.maxclients, 1, int(gc::kQ3MaxClients));
   g->config.host.server.seed = c.seed * 2654435761u + 5;
@@ -141,11 +145,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->config.seed = c.seed;
   g->config.host_name = c.hostname;
   g->config.version = kProgramVersion;
-  for (size_t at = 0; at < c.maprotation.size();) {
-    const size_t stop = std::min(c.maprotation.find(' ', at), c.maprotation.size());
-    if (stop > at) g->rotation.push_back(c.maprotation.substr(at, stop - at));
-    at = stop + 1;
-  }
+  g->rotation = ge::gen3::read_rotation(c.maprotation);
   MapRepoSettings repo;
   if (!read_map_repo_settings(c, repo, error)) return nullptr;
   g->repo_told = open_map_repo(g->repo, repo, g->files);
