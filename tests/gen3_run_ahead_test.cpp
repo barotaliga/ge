@@ -61,8 +61,8 @@ struct ToyGame {
     int32_t moves = 0;
   };
   using Trace = ToyTrace;
-  static constexpr int32_t kEntityNone = -1, kEntityWorld = 1022, kSolidBrushModel = 0xffffff,
-                           kPutMark = 4;
+  [[maybe_unused]] static constexpr int32_t kEntityNone = -1, kEntityWorld = 1022,
+                                            kSolidBrushModel = 0xffffff, kPutMark = 4;
   static gn::Path place_path(const ToyEntity& e) {
     return {e.rate == sh::Vec3f{} ? gn::PathKind::still : gn::PathKind::linear, 1000, 0, e.at,
             e.rate};
