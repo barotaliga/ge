@@ -17,6 +17,7 @@ void add_rtcw_map_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
   on = {};
   v.bind({.name = "r_mapOverBrightBits",
           .fallback = "2",
+          .flags = con::kArchive,
           .help = "How many times the map's light is doubled, from the next map on.",
           .kind = con::CvarKind::integer,
           .min = 0,
