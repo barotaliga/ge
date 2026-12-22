@@ -26,6 +26,15 @@ namespace {
 
 using shooters_edge::profiles::ItemKind;
 
+// The shots a Quake II player steps out of: what blasts by its blast, a bolt by its width.
+float q2_shot_room(std::string_view model) {
+  if (model == "models/objects/rocket/tris.md2" || model == "models/objects/grenade/tris.md2" ||
+      model == "models/objects/grenade2/tris.md2")
+    return 110;
+  if (model == "sprites/s_bfg1.sp2") return 120;
+  return model == "models/objects/laser/tris.md2" ? 40.f : 0.f;
+}
+
 // Quake II's roster: every kind that hunts (not a good guy, not a figure that only answers a
 // use) is one any weapon puts down.
 int q2_monster(std::string_view model) {
@@ -236,6 +245,7 @@ Q2Arsenal make_q2(gc::Q2Pack pack) {
   a.armour[1] = {0.6f, 50};
   a.armour[2] = {0.8f, 100};
   a.monster = q2_monster;
+  a.shot_room = q2_shot_room;
   a.heard = &shooters_edge::profiles::kQ1Tables;  // as before the seam; its own words next
   a.fire_sounds = built_fire_sounds();
   a.maps = &built_map_book();  // other games' maps' rows, by name: none on Quake II's own

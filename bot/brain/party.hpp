@@ -190,7 +190,6 @@ bool party_clear_door(PartyDoorOut& out, const Fighter& f, int ent, const MapNav
 struct PartyWork {
   WayThrough way;
   Wedge wedge;
-  WayBody body;              // the monster stood in his way
   int64_t stays = 0;         // plans he went back to the people
   int64_t exits_turned = 0;  // commands turned back from an exit
   int64_t gave_way = 0;      // commands he stepped away from a person

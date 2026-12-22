@@ -35,6 +35,9 @@ inline constexpr int32_t kRtcwTypeEmitter = 15, kRtcwTypeFireTrail = 29;
 inline constexpr int32_t kRtcwSpTextAttached = 1136, kRtcwMostAttached = 32;
 inline constexpr int32_t kRtcwFlagAttached = 0x80000;
 
+// A mortar went off; its text says how it shows: 1 smoke, 2 a flash.
+inline constexpr int32_t kRtcwSpEventMortar = 103;
+
 struct RtcwDevice {
   int32_t entity = 0;
   RtcwSpawnClass kind = kRtcwSpawnNone;

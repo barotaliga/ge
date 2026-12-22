@@ -1,0 +1,25 @@
+// Out of the way of what crushes: a train, a crusher or a heavy door coming at him is stepped clear
+// of before it arrives, as a person does who sees it move.
+//
+// A MOVER THAT HURTS (`NavMover::dmg`, a map's own word) is carried on along its course for
+// kAhead_s against the keys he presses. Where the two meet he takes the heading, of the eight his
+// keys make under the view he has, that it does not meet: the one nearest his wish; with none, the
+// one it meets last. A mover he stands on, or one that comes up under his feet, carries him
+// instead.
+//
+// ge:summary Stepping clear of a train or a crusher that comes at him
+// ge:keywords mover-dodge moverdodge crusher train func_train squash step-aside
+// ge:skill shooterbots bots
+// ge:test tests/shooterbots_mover_dodge_test.cpp
+#pragma once
+
+#include "bot/brain/bot_view.hpp"
+#include "bot/brain/fighter.hpp"
+#include "shooter/usercmd.hpp"
+
+namespace ge::shooterbots {
+
+// The step clear on `cmd` (its axes alone); true when the keys are taken.
+bool mover_dodge(const Fighter& f, const BotView& s, int me, ge::shooter::MoveCmd& cmd);
+
+}  // namespace ge::shooterbots

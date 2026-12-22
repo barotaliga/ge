@@ -61,6 +61,23 @@ struct Crush {
   sh::Vec3f pinned_at;          // and where
 };
 
+// The blow the leader's client was told of, added to `hurt_by` under who struck.
+void note_hurt(EpisodeMap& em, const sv::QcServer& q, const sv::ClientBlow& blow) {
+  int by = blow.by;
+  const int owner = pg::entity_number(
+      q.q.vm, static_cast<int32_t>(*pg::entity_field(q.q.vm, by, q.q.layout->f.owner)));
+  if (owner > 0 && owner < q.sv.num_edicts) by = owner;
+  const char* cn = pg::vm_string(
+      q.q.vm, static_cast<int32_t>(*pg::entity_field(q.q.vm, by, q.q.layout->f.classname)));
+  const std::string name = cn == nullptr || *cn == 0 ? "?" : cn;
+  for (auto& [who, lost] : em.hurt_by)
+    if (who == name) {
+      lost += blow.blood;
+      return;
+    }
+  em.hurt_by.emplace_back(name, blow.blood);
+}
+
 // The crusher touching player `e`'s box (not one he stands on), or -1.
 int crusher_on(const sv::QcServer& q, int dmg, int e) {
   const sh::Edict& p = q.sv.edicts[static_cast<size_t>(e)];
@@ -176,10 +193,10 @@ struct Recent {
 struct OnMap {
   std::unique_ptr<MapNav> nav;
   std::vector<Fighter> players;  // the leader first, his partners, then the companions
-  std::vector<WayThrough> ways;  // the leader's way through and each partner's (party.hpp)
+  std::vector<WayThrough> ways;  // the leader's way through, each partner's (party.hpp); a
+                                 // companion's only for the monster in his way (`body`)
   sb::Party party;
   std::vector<sb::PartyMember> members;
-  std::vector<WayBody> bodies;   // and the monster stood in his way
   std::vector<Wedge> wedges;     // everyone's shove at a corner
   std::vector<Crush> crushes;    // god's crush rule, the leader's and his partners'
   std::vector<uint8_t> monster;  // entities that were monsters alive at the start
@@ -215,10 +232,9 @@ bool enter(OnMap& m, const sv::Campaign& c, const EpisodeOptions& opt, EpisodeMa
   m.players.clear();
   m.players.resize(static_cast<size_t>(n));
   m.wedges.assign(static_cast<size_t>(n), {});
-  m.bodies.assign(static_cast<size_t>(n), {});
   m.crushes.assign(static_cast<size_t>(n), {});
   m.ways.clear();
-  m.ways.resize(static_cast<size_t>(partners) + 1);
+  m.ways.resize(static_cast<size_t>(n));
   m.party = {};
   m.members.clear();
   for (int k = 0; k < n; k++) {
@@ -527,6 +543,11 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
         Recent& rc = recent[static_cast<size_t>(k)];
         rc.cmds[0] = rc.cmds[1];
         rc.cmds[1] = rc.cmds[2];
+        if (sv::QcServer* qs = sv::qc_of(c.server)) {  // the hit his client is told of
+          const sv::ClientBlow& blow = qs->clients[static_cast<size_t>(k)].blow;
+          if (blow.hit) m.players[static_cast<size_t>(k)].hurt_from.push_back(blow.from);
+          if (blow.hit && k == 0) note_hurt(em, *qs, blow);
+        }
         rc.cmds[2] = fighter_command(m.players[static_cast<size_t>(k)], now, k, kMsec);
         if (k <= partners) {
           WayThrough& way = m.ways[static_cast<size_t>(k)];
@@ -554,10 +575,11 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
             em.helper_strand_kills++;
           }
         }
-        if (!way_body(m.bodies[static_cast<size_t>(k)], m.players[static_cast<size_t>(k)], now,
+        if (!way_body(m.ways[static_cast<size_t>(k)].body, m.players[static_cast<size_t>(k)], now,
                       k + 1, t, rc.cmds[2]) &&
             !m.players[static_cast<size_t>(k)].bot.pilot.pilot.climbing)  // held to his ladder
-          unwedge(m.wedges[static_cast<size_t>(k)], now, k + 1, t, rc.cmds[2]);
+          unwedge(m.wedges[static_cast<size_t>(k)], m.players[static_cast<size_t>(k)], now, k + 1,
+                  t, rc.cmds[2]);
         if (ending) rc.cmds[2].buttons = (frame & 1) ? sh::kButtonAttack : 0;
         sh::Packet& p = packets[static_cast<size_t>(k)];
         p.client = k;

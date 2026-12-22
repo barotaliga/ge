@@ -13,6 +13,11 @@
 // ge:keywords route_on_mover ferry boards_platform board_free swim_waits pool swimmer parked-lift
 // ge:skill shooterbots testing
 #include "bot/brain/pilot_movers.hpp"
+#include "bot/brain/pilot_step_parts.hpp"
+
+#include <initializer_list>
+#include <utility>
+
 #include "check.hpp"
 
 namespace {
@@ -38,6 +43,28 @@ TEST(a_jump_down_off_the_ledge_over_a_sunk_door_is_not_held_by_it) {
   // Walked down instead, the way's floor is the lower end's: the leaf stands over it.
   CHECK(pp::leaf_in_way(ledge, far_floor, false, kSunkLo, kSunkHi));
   CHECK(pp::leaf_in_way(ledge, far_floor, true, kShutLo, kShutHi));
+}
+
+TEST(a_walk_over_a_door_sunk_open_runs_on_into_the_jump_after_it) {
+  // e1m4's ledge over the lava: the jump down starts at the lip, the sunk door under the walk to
+  // it.
+  sb::NavGraph g;
+  sb::NavMover door;
+  door.ent = 5;
+  door.absmin = kShutLo;
+  door.absmax = kShutHi;
+  g.movers.push_back(door);
+  sb::Pilot p;
+  p.g = &g;
+  sb::NavMover now = door;
+  sb::PilotSense s;
+  s.origin = {680, -872, 961};
+  s.movers = {&now, 1};
+  CHECK(!pp::runs_past(p, s, 5));  // shut
+  now.absmin = kSunkLo;
+  now.absmax = kSunkHi;
+  CHECK(pp::runs_past(p, s, 5));   // sunk under his feet
+  CHECK(pp::runs_past(p, s, -1));  // no mover at all
 }
 
 TEST(a_walk_a_step_down_off_a_plat_over_a_gate_sunk_beside_it_is_not_held_by_it) {
@@ -71,6 +98,40 @@ TEST(a_platform_that_rises_is_waited_for_clear_of_its_whole_way_and_a_ferry_is_n
   ferry.absmax = {-928, 246, 1120};
   ferry.stops = {{0, 0, 0}, {192, 0, 0}};
   CHECK(!pp::rises(ferry, lo, hi));
+}
+
+TEST(a_raised_slab_over_his_way_down_is_waited_for_by_who_stands_on_it) {
+  // e1m1's slab, called down by the button beside it: the way on is the floor it sinks to.
+  static const ge::shooter::BrushModel kModel{};
+  sb::NavMover rest;
+  rest.ent = 43;
+  rest.model = &kModel;
+  rest.absmin = {-63, 513, -469};
+  rest.absmax = {63, 639, -231};
+  sb::NavMover now = rest;
+  now.absmin.z += 230;
+  now.absmax.z += 230;
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  g.nodes[0].origin = {48, 608, 24};  // on it raised
+  g.nodes[1].origin = {16, 640, -216};
+  g.nodes[1].mover = 43;
+  g.nodes[2].origin = {80, 608, 24};  // off its side
+  g.movers = {rest};
+  sb::Pilot p;
+  p.g = &g;
+  sb::PilotSense s;
+  s.origin = {16, 624, 24};
+  s.onground = true;
+  std::vector<sb::NavMover> movers = {now};
+  s.movers = movers;
+  sb::NavLink l;
+  l.to = 1;
+  l.kind = sb::NavKind::drop;
+  l.mover = 43;
+  CHECK(pp::mover_in_way(p, s, l, 0, 1));
+  l.to = 2;
+  CHECK(!pp::mover_in_way(p, s, l, 0, 2));
 }
 
 TEST(a_ride_whose_plat_stands_raised_over_its_rider_is_waited_for_off_its_shaft_unless_it_sinks) {
@@ -207,4 +268,58 @@ TEST(a_lift_parked_over_the_pool_floor_it_is_boarded_from_is_in_a_swimmers_way) 
   const std::vector<sb::NavMover> down = {rest};
   s.movers = down;
   CHECK(!pp::mover_in_way(p, s, l, 0, 1, true));
+}
+
+TEST(a_rider_with_his_box_over_the_plats_edge_steps_in_and_one_well_on_it_does_not) {
+  sb::NavMover plat;
+  plat.ent = 5;
+  plat.absmin = {-49, -49, -17};
+  plat.absmax = {49, 49, 1};
+  sb::Pilot p;
+  p.set.whole_ride = true;
+  sb::PilotSense s;
+  s.movers = std::span<const sb::NavMover>(&plat, 1);
+  s.onground = true;
+  s.origin = {40, 0, 24};
+  Vec3f spot{40, 0, 24};
+  CHECK(pp::over_plat_edge(p, s, 5, spot));
+  // The place he steps to has his whole box on the top, with a little to spare.
+  CHECK(spot.x + 16 < 48 && spot.y == 0);
+  s.origin = {20, 0, 24};
+  CHECK(!pp::over_plat_edge(p, s, 5, spot));
+  s.origin = {80, 0, 24};  // not on it yet
+  CHECK(!pp::over_plat_edge(p, s, 5, spot));
+  s.origin = {40, 0, 24};
+  p.set.whole_ride = false;
+  CHECK(!pp::over_plat_edge(p, s, 5, spot));
+}
+
+TEST(before_a_shut_door_he_starts_from_the_floor_on_his_own_side_of_it) {
+  // A floor south, the doorway's node (y 32) and the floor north, 32 apart; door 7 across the
+  // doorway, on both its links. South goes on, away from it.
+  sb::NavGraph g;
+  const auto add = [&](float y, std::initializer_list<std::pair<int32_t, int32_t>> links) {
+    sb::NavNode n;
+    n.origin = {0, y, 24};
+    n.first_link = static_cast<int32_t>(g.links.size());
+    n.links = static_cast<int32_t>(links.size());
+    for (const auto& [to, mover] : links) {
+      sb::NavLink l;
+      l.to = to;
+      l.kind = sb::NavKind::walk;
+      l.mover = mover;
+      g.links.push_back(l);
+    }
+    g.nodes.push_back(n);
+  };
+  add(0, {{1, 7}, {3, -1}});
+  add(32, {{0, 7}, {2, 7}});
+  add(64, {{1, 7}, {4, -1}});
+  add(-32, {{0, -1}});
+  add(96, {{2, -1}});
+  const int32_t shut[1] = {7};
+  CHECK(pp::beside_shut(g, 1, {0, 23, 24}, shut) == 0);  // he stands south of the leaf
+  CHECK(pp::beside_shut(g, 1, {0, 41, 24}, shut) == 2);  // and north of it
+  CHECK(pp::beside_shut(g, 1, {0, 23, 24}, {}) == 1);    // open: the doorway's own node
+  CHECK(pp::beside_shut(g, 0, {0, 10, 24}, shut) == 0);  // a way off left: as it was
 }

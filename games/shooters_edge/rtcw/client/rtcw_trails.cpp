@@ -232,8 +232,9 @@ void rtcw_ribbon_strip(const RtcwRibbon& ribbon, const RtcwGlowEye& eye, int32_t
                j.clear ? 0 : j.strength + (j.faded - j.strength) * part};
   };
   const bool smoke = ribbon.look == RtcwRibbonLook::kSmoke;
-  const bool stretched =
-      ribbon.look == RtcwRibbonLook::kSpark || ribbon.look == RtcwRibbonLook::kBlood;
+  const bool stretched = ribbon.look == RtcwRibbonLook::kSpark ||
+                         ribbon.look == RtcwRibbonLook::kBlood ||
+                         ribbon.look == RtcwRibbonLook::kSpirit;
   float most = 1;  // the last length's thinning holds for the joint it shares with the next
   for (size_t n = joints.size(); n-- > 1;) {
     const RtcwRibbon::Joint &a = joints[n], &b = joints[n - 1];

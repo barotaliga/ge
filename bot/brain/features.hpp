@@ -756,6 +756,16 @@ namespace ge::shooterbots {
 // - `ledgestop`: on a way that keeps its height, a run about to slide off a ledge is stopped short
 //   of it (brink.hpp `BrinkHand::drop`), and a jump taken slower than its speed goes only with
 //   room to spare and the view on it: a fall costs the whole way back up.
+// - `wholeride`: a plat is ridden with his whole box over it: a shoulder past its edge met the
+//   sill over him, and the plat turned back at it for minutes (e2m1's, up to its exit).
+// - `stephop`: a step too high to walk right beside him is hopped onto from where he stands, with
+//   no run-up lined up for it.
+// - `shotdodge`: a shot in flight he sees coming is stepped out of (shot_dodge.hpp).
+// - `harmout`: out of lava or slime before anything else (harm_out.hpp).
+// - `moverdodge`: a train or a crusher that comes at him is stepped clear of (mover_dodge.hpp).
+// - `edgeseen`: a run that would carry him off an edge his way does not go down is turned or
+//   braked before it, not at it (look_ahead.hpp `WalkStart::pit_z`).
+// - `blowlook`: hit by someone he does not see, he turns to the way it came from (blow_look.hpp).
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
   calm,
@@ -963,9 +973,16 @@ enum class Feature : uint8_t {
   thinfloor,
   landfirst,
   ledgestop,
+  wholeride,
+  stephop,
+  blowlook,
+  shotdodge,
+  harmout,
+  moverdodge,
+  edgeseen,
   trial,
 };
-constexpr size_t kFeatures = 206;
+constexpr size_t kFeatures = 213;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 

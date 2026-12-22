@@ -63,6 +63,7 @@ enum class RtcwHitKind : uint8_t {
   kLeak,       // a pipe that was shot: `stuff` runs out of it by the force of `mass`
   kSlick,      // oil on the floor, `mass` whose
   kSlickGone,  // that of `mass` dried up
+  kLobbed,     // a level's mortar goes off; `shows`: 1 smoke, 2 a flash
 };
 
 // How an emitter's puff goes: its half height at first and in the end, how fast it rises, how long

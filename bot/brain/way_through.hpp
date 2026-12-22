@@ -47,12 +47,15 @@
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/tour.hpp"
+#include "bot/brain/way_body.hpp"
 
 namespace ge::shooterbots {
 
 constexpr double kWayPlan_s = 0.5;       // he plans again this often, s
 constexpr double kWayGiveUp_s = 25;      // a step not done in this long past twice its walk is left
 constexpr double kWayPreySpent_s = 90;   // a monster chased this long in all, spells added, is left
+constexpr double kWayFinish_s = 6;       // a wounded monster within this walk goes first, s
+constexpr float kWayFinishFit = 60;      // unless he has less health and armour than this
 constexpr double kWayPreyGap_s = 4;      // and a spell's time runs on through a break this short, s
 constexpr double kWayRetry_s = 60;       // and tried again after this
 constexpr double kWayNoRoute_s = 5;      // an exit his pilot finds no route to this long is left
@@ -87,8 +90,8 @@ constexpr double kWayHopeful_s = 20;  // (`complete`) and for this long the door
 constexpr int kWayTries = 2;  // (`complete`) a step or a monster left this often is given up
 constexpr double kWayForever = 1e30;  // the time a thing given up for good is left until
 
-enum class WayKind : uint8_t { exit, button, key, trigger, explore, monster, secret, arm };
-inline constexpr int kWayKinds = 8;
+enum class WayKind : uint8_t { exit, button, key, trigger, explore, monster, secret, arm, tend };
+inline constexpr int kWayKinds = 9;
 const char* way_kind_name(WayKind k);
 
 struct WayStep {
@@ -108,7 +111,10 @@ struct WayStep {
   int button = -1;            // a button's index in the fighter's spots
   int need_bit = 0;           // the key's item bit pressing it takes (a lock's, `door_is_lock`)
   int key_bit = 0;            // a key's item bit (Quake's), or
+  bool taken = false;         // a trigger that is a thing lying there, taken (e2m6's rune)
   int ent = -1;               // the key lying on the map (Quake II's: taken when it is gone)
+  int lies = -1;              // the thing a Quake key is on the map (way_keys_follow)
+  bool stood_for = false;  // picked while he stood still for another step: given its own time once
   double left_until = -1;
   WayKind kind = WayKind::exit;
   bool done = false;
@@ -139,6 +145,7 @@ inline bool way_exit(const WayStep& st) { return st.kind == WayKind::exit || st.
 
 struct WayStats {
   int64_t plans = 0, by_kind[kWayKinds] = {}, steps_done = 0, left = 0;
+  int64_t fallbacks = 0;       // times he stepped back the way he came (way_fallback.hpp)
   int64_t given_up = 0;        // (`complete`) steps and monsters given up for good
   int64_t forgiven = 0;        // (`complete`) times the jumps he gave up on were given another try
   int64_t forgiven_steps = 0;  // (`complete`) steps given up for good tried once more elsewhere
@@ -154,6 +161,7 @@ struct WayThrough {
   double busy_at = -kWayForever;        // (`complete`) the last time something was left to do
   std::vector<sh::Vec3f> crawl_out;     // (`complete`) the way back out of a nook, ducked
   double crawl_out_at = 0;              // since this game time
+  WayBody body;                         // the monster stood in his way
   std::vector<std::string> avoid;  // maps an exit to is no way on (a secret level; before way_init)
   std::vector<WayStep> steps;
   std::vector<int> locked;           // doors something else opens: their entities
@@ -214,6 +222,9 @@ struct WayThrough {
     std::vector<int32_t> links, froms;
   };
   std::vector<Closer> closers;
+  // The upright doors that stay open for good, each a wall where its leaf comes to rest (e3m3's
+  // key door sticks out a stride into its doorway: he pressed at its edge until the time ran out).
+  std::vector<Closer> leaves;
   std::vector<int32_t> closed_shut, closed_from, closed_was;
   struct KeyDoor {
     int door = -1, bit = 0;  // a Quake key door among `locked`, and its key's item bit
@@ -224,8 +235,9 @@ struct WayThrough {
   // The way back (`reach_back`): each node's incoming links, and the nodes he returns from.
   std::vector<int32_t> rev_first, rev_link, rev_from, back_stack;
   std::vector<uint8_t> returns, back_here, back_exit;  // and from here, and to an exit
-  double ride_since = -1;          // riding a mover since (the plan held meanwhile)
-  std::vector<int> plats;          // plats that wait for a trigger: shut until they first move
+  double ride_since = -1;  // riding a mover since (the plan held meanwhile)
+  // Plats that wait for a trigger, and trains on a round with no end: shut until they first move.
+  std::vector<int> plats;
   std::vector<uint8_t> link_shut;  // scratch: each link, shut now
   std::vector<int64_t> gain;       // each locked door: the places not yet seen its opening reaches
   std::vector<int64_t> gain_back;  // and the places at all (seen or not)
@@ -244,6 +256,8 @@ struct WayThrough {
   struct Bolt {
     std::vector<int> electrodes;
     std::vector<sh::Vec3f> electrodes_at;
+    std::vector<double> off;               // per electrode, how far off its rest it last stood
+    std::vector<uint8_t> home;             // and whether it is on its way back there
     std::vector<std::vector<int>> plates;  // per electrode, the step indices
     int fire = -1;                         // the step index
     std::vector<int> wake;                 // the steps that wake the boss (its rune), first
@@ -268,6 +282,16 @@ struct WayThrough {
   // and when that was, each item's time gone to in all, and the items left for good: one he
   // stands on and cannot take (full, or not what it seemed), or never reaches.
   int arm_ent = -1;
+  // Stepping back along his own way (way_fallback.hpp).
+  struct Back {
+    std::vector<int32_t> trail;  // the floor nodes he came by, the newest last
+    ge::shooter::Vec3f last;     // where he stood at the newest
+    float strong = 0, lost = 0;  // his strength at the last look, and what he lost lately
+    double tick = 0, quiet_since = 0, since = 0, again = 0;
+    int32_t place = -1;  // the node he steps back to; -1: not stepping back
+  } back;
+  int tend_ent = -1;  // and the one he takes between fights (way_tend.hpp), since its last plan
+  double tend_tick = 0;
   double arm_tick = 0;
   std::vector<double> arm_spent;
   std::vector<uint8_t> arm_left;
@@ -276,6 +300,7 @@ struct WayThrough {
   double hopeful_until = -1;  // (`complete`) nothing to do: every door taken as open until then
   std::vector<double> prey_left;
   std::vector<uint8_t> prey_tries;
+  std::vector<float> prey_full;    // the most health each has been seen with
   std::vector<double> prey_spent;  // the time each has been chased since it was last left, s
   double prey_tick = -1;           // the last frame a monster was chased (-1: none)
   int prey_last = -1;              // and the monster it was
@@ -383,9 +408,12 @@ int32_t way_node_in(const ge::shooterbots::NavGraph& g, sh::Vec3f lo, sh::Vec3f 
 // whose north door rises shut as he walks in and leaves the south door the way on).
 void way_note_closer(WayThrough& w, const ge::shooterbots::BotView& s, int e, const char* sf,
                      bool named);
-// The closers away from where they spawned: their links in `closed_shut` (through the floor, or
-// across the doorway; each found the first time it stands closed and still); whether that set
-// changed since the last call.
+// Door `e` noted as one that stays open (`wait` under 0) with its leaf in the way of some links.
+void way_note_leaf(WayThrough& w, const ge::shooterbots::BotView& s, int e, const char* sf,
+                   const char* wait);
+// The closers and the open leaves away from where they spawned: their links in `closed_shut`
+// (through the floor, or across the doorway; each found the first time it stands closed and still);
+// whether that set changed since the last call.
 bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::BotView& s);
 // (`shuttrap`) The nodes from which no way leads back to the main part's core (`MapNav::core`)
 // while the doors `barred` stay shut: the links through them (`NavLink::mover`) cut. A closet a
@@ -406,11 +434,13 @@ bool way_prey_trapped(const std::vector<uint8_t>& trap, const std::vector<uint8_
 void way_blast_steps(WayThrough& w, const Fighter& f, const MapNav& nav,
                      const ge::shooterbots::BotView& s);
 
-// (`complete`) With monsters left (`preys`) and no shot left in any gun he holds: the nearest
-// reached (`reach`) gun or ammunition lying there that he can fire (its node; -1 none). An item
-// gone to past kWayGiveUp_s and twice the walk to it, in all, is left for good (`arm_left`).
+// With monsters left (`preys`, `complete`) or a button to shoot next (`to_shoot`) and no shot left
+// in any gun he holds: the nearest reached (`reach`) gun or ammunition lying there that he can fire
+// (its node; -1 none). An item gone to past kWayGiveUp_s and twice the walk to it, in all, is left
+// for good (`arm_left`). `to_shoot`: a button to shoot is next, which a lobbed shot hardly hits and
+// an axe never.
 int32_t way_arm(WayThrough& w, const Fighter& f, const ge::shooterbots::BotView& s,
-                const ge::shooterbots::Stats& now, bool preys, double t,
+                const ge::shooterbots::Stats& now, bool preys, bool to_shoot, double t,
                 const std::function<bool(int32_t)>& reach);
 
 // The doors the button he is after opens, for the way's log: number, model and where each stands.
@@ -431,8 +461,8 @@ struct Wedge {
 // `held`: his pilot keeps him there on purpose (waiting for a mover, lining up a jump, flying it):
 // no wedge, the stillness counted from now (`way_held`). Shoved off boss1's ledge as the ferry he
 // had waited for came, his jump onto it was thrown aside into the lava.
-void unwedge(Wedge& w, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd,
-             bool held = false);
+void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
+             sh::MoveCmd& cmd, bool held = false);
 inline bool way_held(const ge::shooterbots::Pilot& p) {
   return p.mode == ge::shooterbots::PilotMode::wait || ge::shooterbots::leaping_mode(p.mode);
 }
@@ -461,5 +491,7 @@ bool way_touch(const WayThrough& w, const ge::shooterbots::BotView& s, int me, s
 // turns to and from every plan (jail1's infantry behind the bars, an explore between) is chased
 // all along; one who was another's moment ago starts at nothing.
 double way_prey_run(double tick, int last, int prey, double t);
+// Notes a monster's health; true when it has less than it once had (he, or another, has hurt it).
+bool way_note_wound(WayThrough& w, int e, float health);
 
 }  // namespace ge::shooterbots

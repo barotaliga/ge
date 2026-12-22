@@ -17,7 +17,7 @@
 //
 // ge:summary The fighter in the water: its air, a dive swum or given up, the way to swim
 // ge:keywords water swim dive air drowning give-up dive_off dive-wet-s under_since water_way
-// ge:keywords swim-field pool-floor stall
+// ge:keywords swim-field pool-floor stall shoot_lid secret-door
 // ge:skill shooterbots bots
 // ge:test tests/bot_water_test.cpp
 #pragma once
@@ -78,12 +78,26 @@ bool air_near(const Contents& contents, sh::Vec3f head, sh::Vec3f& at) {
 // Whether a player at `origin`, wet to `waterlevel`, stands or swims in lava or slime. Every step
 // there costs health, so the shortest way out (the swim field's, proven by the move) goes before
 // any route or goal: with none planned he trod slime at a ledge's foot until he died.
-bool in_harm(const Fighter& f, sh::Vec3f origin, int waterlevel);
+bool in_harm(const BotView& s, sh::Vec3f origin, int waterlevel);
 
 // One command's look at the water for player entity `me` at time `t`, `msec` long: the air clock,
 // the dive kept or given up (on `why` when non-null). True with `way` the point to swim at when it
 // dives or swims out this command. Call every command, alive or dead.
 bool water_way(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, int msec,
                ge::ai::Why* why, sh::Vec3f& way);
+
+// Whether his head has been under past `kAir_s`, or he is on his way up for a breath: the way to
+// air comes before any errand.
+inline bool short_of_air(const Fighter& f, double t) {
+  return f.surfacing || (f.under_since >= 0 && t - f.under_since > kAir_s);
+}
+
+// THE LID OVER HIM: short of air (`short_of_air`), and a wall a shot opens has slid shut over his
+// head behind him (e2m1's secret shaft closes five seconds after it is shot open: he swam up
+// against it until he drowned). He looks up at it (`lid_look`, before the hand's step) and once
+// his view is there shoots it open again (`shoot_lid`; true when it fires).
+bool under_lid(const Fighter& f, const ge::shooterbots::BotView& s, int me, double t);
+void lid_look(Fighter& f, const ge::shooterbots::BotView& s, int me, double t);
+bool shoot_lid(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd);
 
 }  // namespace ge::shooterbots

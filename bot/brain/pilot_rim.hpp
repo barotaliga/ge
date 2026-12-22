@@ -22,5 +22,15 @@ Vec3f mid_floor(const Pilot& p, const MoveWorld& world, Vec3f from, Vec3f aim);
 // THE LEDGE KEPT (`ledgestop`): on foot at `at` with a way that keeps its height, how far under him
 // a floor is a fall off that way, units; 0 where no way is walked, or a jump is on its run.
 float kept_ledge(const Pilot& p, Vec3f at);
+// (`edgeseen`) The height of an origin at `at` under which a flight `reach` long has left his way:
+// a ledge's drop under the lowest node that far on; `kNoPit` when the way does not only walk there
+// (its own drop, jump or ride goes off the edge).
+float way_floor(const Pilot& p, Vec3f at, float reach);
+
+// THE DROP OVER LAVA: on a link `l` down from `S` to `B` with lava or slime under its way, whether
+// a run off the lip from where he stands lands at `B` past it, by the move itself, his view on it;
+// true in the air on the way down. The brink guard stands aside for it: it let go of the forward
+// key at e3m2's pit, a lava moat under its lip, and he stood there for six minutes.
+bool drop_clears_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B);
 
 }  // namespace ge::shooterbots::pilot_parts

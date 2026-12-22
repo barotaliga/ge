@@ -155,7 +155,7 @@ TEST(a_replaced_textures_relief_lands_in_the_surface_atlas_at_its_rect) {
   const uint32_t width = big.surface.width;
   ba::free_uploaded(big);
   CHECK(big.surface.levels.size() == big.textures.mips && big.surface.width == width);
-  for (const std::vector<uint8_t>& level : big.surface.levels) CHECK(level.capacity() == 0);
+  for (const ba::Texels& level : big.surface.levels) CHECK(level.capacity() == 0);
   CHECK(big.textures.levels[0].size() == size_t(big.textures.width) * big.textures.height * 4);
 }
 
@@ -347,7 +347,7 @@ TEST(a_lit_file_colours_the_light_and_one_from_another_build_is_refused) {
   CHECK(red.map.light_rgb[0] == 200 && red.map.light_rgb[1] == 0 && red.map.light_rgb[2] == 0);
   // The lightmap atlas carries it: some luxel red with no green, where the grey map had none.
   const auto reddish = [](const ba::Scene& s) {
-    const std::vector<uint8_t>& l = s.light.levels[0];
+    const ba::Texels& l = s.light.levels[0];
     for (size_t i = 0; i + 3 < l.size(); i += 4)
       if (l[i] > 0 && l[i + 1] == 0 && l[i + 2] == 0) return true;
     return false;
@@ -924,7 +924,7 @@ TEST(a_46_maps_coordinates_light_and_face_marks_become_the_scenes) {
   ba::Scene s;
   CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", grey_palette(), &s, &error, source), error);
   CHECK(s.light_layers == 1 && !s.light.levels.empty());
-  const std::vector<uint8_t>& atlas = s.light.levels[0];
+  const ba::Texels& atlas = s.light.levels[0];
   const auto luxel = [&](float u, float v) {
     const auto x = uint32_t(u * float(s.light.width)), y = uint32_t(v * float(s.light.height));
     return &atlas[(size_t(y) * s.light.width + x) * 4];

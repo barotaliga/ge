@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "bot/brain/brink.hpp"
+#include "bot/brain/look_ahead.hpp"
 #include "bot/brain/pilot.hpp"
 #include "bot/brain/pilot_rim.hpp"
 #include "check.hpp"
@@ -156,4 +157,37 @@ TEST(a_platform_that_rises_through_the_floor_lifts_who_stands_over_it) {
   CHECK(g.nodes[0].links == 1 && g.nodes[1].links == 0);
   const sb::NavLink& l = g.links[static_cast<size_t>(g.nodes[0].first_link)];
   CHECK(l.to == 2 && l.kind == sb::NavKind::ride && l.mover == 7 && l.stop == 1);
+}
+
+TEST(a_run_across_a_beam_s_mouth_is_braked_before_its_edge) {
+  const Beam beam(16);
+  sb::Pilot p;
+  sb::pilot_init(p, beam.g, {}, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+  sb::PilotSense s;
+  s.world = &beam.world;
+  s.maxspeed = 320;
+  s.onground = true;
+  s.origin = {-40, 128, 24};
+  CHECK(sb::pilot_go(p, sb::nav_nearest(beam.g, {480, 0, 24}), s));
+  p.mode = sb::PilotMode::walk;
+  const float floor = sb::pilot_parts::way_floor(p, s.origin, 96);
+  CHECK_MSG(floor > -64 && floor < 24, "his way's floor " + std::to_string(floor));
+  sb::WalkStart st;
+  st.origin = s.origin;
+  st.velocity = {320, 0, 0};
+  st.pressed = {0, 1, 0};
+  st.delay = 0.05f;
+  st.horizon = 0.3f;
+  sb::WalkKeys keys;
+  sb::WalkSeen seen[sb::kWalkWays];
+  bool flown = false;
+  const sh::Vec3f aim{60, 128, 24};  // across the pit's corner
+  CHECK(sb::foresee_walk(beam.world, st, aim, aim, keys, seen, flown) == sb::WalkWay::pursue);
+  st.pit_z = floor;
+  CHECK(sb::foresee_walk(beam.world, st, aim, aim, keys, seen, flown) != sb::WalkWay::pursue);
+  CHECK(seen[0].falls);
+  // Along the wide floor there is nothing to brake for.
+  st.origin = {-400, 128, 24};
+  CHECK(sb::foresee_walk(beam.world, st, {-300, 128, 24}, {-300, 128, 24}, keys, seen, flown) ==
+        sb::WalkWay::pursue);
 }

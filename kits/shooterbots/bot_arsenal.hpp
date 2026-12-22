@@ -134,6 +134,9 @@ struct BotArsenal {
   // How a player keeps to a monster of a model in a fight (none: as to a player): the distance he
   // backs off to while it is nearer (one that bites or leaps: a dog, a fiend, a knight), units.
   float (*keep_off)(std::string_view model) = nullptr;
+  // How far from a man a shot in flight of a model must pass not to hurt him, units (a rocket's
+  // blast, a bolt's own width); 0 no shot, or none worth a step. None: no shot is dodged.
+  float (*shot_room)(std::string_view model) = nullptr;
   // Whether a monster of a model is put down for good only by a blast (Quake's zombie: anything
   // less knocks it down to get up again); none: every monster falls to any weapon.
   bool (*blast_only)(std::string_view model) = nullptr;

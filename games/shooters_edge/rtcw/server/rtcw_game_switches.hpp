@@ -62,6 +62,10 @@ struct RtcwSwitches {
   int32_t touched = 0;  // triggers set off by a body
 };
 
+// The speed that throws a thing from the middle of `entity` so that it peaks at what `entity`
+// names; false when there is nothing there, or no way up or down to it.
+bool rtcw_throw_to(const RtcwGameRules& r, int32_t entity, ge::shooter::Vec3f& speed);
+
 // Entity `e.number` (its brush model linked) set up from its spawn; false when it is no switch.
 bool rtcw_switch_spawn(RtcwGameRules& r, const RtcwSpEntity& e);
 // The switch `entity` used on behalf of the client `user` (-1: nobody's); false when it is none.

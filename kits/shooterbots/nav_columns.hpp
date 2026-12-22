@@ -38,6 +38,14 @@ void column_floors(const ge::shooter::MoveWorld& world, float x, float y, float 
                    std::vector<ge::shooter::Vec3f>& out,
                    std::vector<ge::shooter::Vec3f>* pockets = nullptr);
 
+// Whether ridden mover `m`'s top is ridden from the grid column at (x, y): only where the player's
+// whole box stands on the top, since a ride from a column on its edge ends half over the drop. A
+// top hardly wider than the box (e2m6's pillars that rise out of its pool, 38 units across) is
+// ridden from a column over it at all: the plat lifts any box it touches. A wider one whose every
+// column of the first `rest` nodes lies on its edge (e2m2's hidden lift out of its pit, 46 across,
+// the grid's columns at 8 and 40) is ridden with (x, y) moved in to where the box fits.
+bool ride_column(const NavGraph& g, const NavMover& m, size_t rest, float& x, float& y);
+
 // Each pocket (its column's index, column-major over `rows`, and its floor) into its column's
 // floors, top first, where no floor of the column or its eight neighbours (nor an earlier pocket)
 // stands open to it at its height: a space the grid misses whole. A strip along a wall, which the
