@@ -132,6 +132,7 @@ struct Q3Remote {
   std::shared_ptr<ge::brush::BrushTracer> tracer;
   std::shared_ptr<Q3SolidWorld> solids;  // the level and what stands in it, for the run ahead
   Q3Predict predict;
+  std::string physics;  // the `sv_physics` the run ahead goes by, as the server last told it
   // The server runs moves on its own clock (its `g_synchronousClients`, in its system info): the
   // player is drawn as the server has them, never run ahead.
   bool synchronous = false;

@@ -390,6 +390,7 @@ static bool run_console_line(QcServer& s, const std::string& line) {
   if (cmd == "serverinfo" && w.count >= 3) {
     std::string old;
     set_info_value(s.serverinfo, pg::word(w, 1), pg::word(w, 2), old);
+    s.settings_changes++;
     return true;
   }
   if (cmd == "localinfo" && w.count >= 3) {

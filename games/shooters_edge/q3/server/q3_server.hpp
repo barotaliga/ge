@@ -188,6 +188,11 @@ void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set);
 // Whose physics and boxes the players' bodies take (`sv_physics`, `sv_body`), read as a map
 // starts by every server that holds the rules; the map is then traced by `q3_trace_rules`.
 void q3_read_physics(const ge::console::Cvars& cvars, Q3Settings& set);
+// `sv_physics` alone, read each frame too, since the bodies may move as another game's at any
+// moment (the boxes wait for a map: a player standing where only his old box fits would be
+// stuck). True when it changed: the map's trace takes `q3_trace_rules` again and the clients are
+// told.
+bool q3_read_feel(const ge::console::Cvars& cvars, Q3Settings& set);
 // The trace's rules that go with the collision set the bodies wear, whatever family the map is.
 ge::brush::TraceRules q3_trace_rules(const Q3Settings& set);
 // After the rules' frames: a setting the rules turned off once it did its work (the entity

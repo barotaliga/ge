@@ -479,16 +479,15 @@ TEST(a_typed_restart_counts_down_before_the_host_is_asked) {
 }
 
 #if SE_BUILT_Q2  // Quake II's physics
-// Classic remix's `sv_physics` (M65k): from the next map the players' bodies take another game's
-// numbers, running speed and collision set, and the map is traced by the rules that go with that
-// set; the empty name gives the game's own back.
-TEST(sv_physics_gives_the_bodies_another_games_physics_from_the_next_map) {
+// Classic remix's `sv_physics` (M65k): the players' bodies take another game's numbers, running
+// speed and collision set, and the map is traced by the rules that go with that set, as a map
+// starts or in the middle of one; the empty name gives the game's own back.
+TEST(sv_physics_gives_the_bodies_another_games_physics) {
   sv::RulesRunner r = started();
   sv::Q3Server& s = *sv::q3_of(r);
   CHECK(s.game.set.collision == nullptr && s.game.set.worn_speed == 0);
   CHECK(s.tracer->rules() == sh::q3_collision().trace_rules);
   CHECK(r.console("set sv_physics q2"));
-  CHECK(s.game.set.collision == nullptr);  // not before the next map
   std::string error;
   CHECK_MSG(r.start(hall_spec(), error), error);
   CHECK(s.game.set.collision == &sh::q2_collision() && s.game.set.worn_speed == 300);
@@ -504,8 +503,12 @@ TEST(sv_physics_gives_the_bodies_another_games_physics_from_the_next_map) {
   CHECK(ps.speed == 300);
   const float pace = std::hypot(ps.velocity[0], ps.velocity[1]);
   CHECK_MSG(pace > 295 && pace < 301, std::to_string(pace));
+  // During the map: the next frame's moves go by it, on the same map and in the same place.
+  const float at = ps.origin[0];
   CHECK(r.console("set sv_physics q1"));
-  CHECK_MSG(r.start(hall_spec(), error), error);
+  run(r, hands, 1);
+  CHECK(std::abs(s.game.clients[0].ps.origin[0] - at) < 20);
+  CHECK(s.tracer->rules() == sh::q1_collision().trace_rules);
   CHECK(s.game.set.collision == &sh::q1_collision() && s.game.set.worn_speed == 320);
   CHECK(s.game.set.feel.friction == 4 && s.game.set.feel.air_wish_cap == 30);
   CHECK(r.console("set sv_physics \"\""));

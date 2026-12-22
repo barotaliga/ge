@@ -54,6 +54,8 @@ class DemoHearing {
   // hear_as; "" each as named).
   void level(const DemoState& s, const SearchPath& files, const ge::brush::Map* map,
              std::string_view heard = {}, size_t theirs = 0);
+  // The game the level is heard as (`level`'s), for a change of it during the level.
+  const std::string& heard() const { return heard_; }
   // One drawn frame: what `h` gathered played, its ended lines appended to `lines` (a line's
   // start printed without its newline waits for the rest, from later prints) and its centre
   // message (if any, its lines on one line) in `centre`; `h` emptied. `dt` moves the ambience, s.
@@ -76,6 +78,7 @@ class DemoHearing {
   const SearchPath* files_ = nullptr;
   const GameAdapter* game_ = nullptr;  // whose opener the sounds were made with
   std::unique_ptr<DemoSounds> sounds_;
+  std::string heard_;
   RetiredSounds retired_;  // the last folders' and demos' sounds, until their voices fade
   std::unique_ptr<DemoVoices> voices_;
   std::string partial_;        // printed text not yet ended by a newline
