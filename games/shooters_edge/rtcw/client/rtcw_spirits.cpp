@@ -30,10 +30,11 @@ struct Manner {
   float towards;      // how nearly at the prey one must fly to be
   float size, sinks;  // the model's, and how far under its place it hangs
   bool backwards;     // the model looks behind it
+  float gloom;        // how far the dark round their caller reaches
 };
-constexpr Manner kSkulls{1200, 50, 3000, 4000, 16, 40, 14, 2000, 0.6f, 0.35f, 3.5f, true};
-constexpr Manner kGhosts{2000, 25, 6000, 10000, 50, 100, 30, 1000, 0.4f, 1, 0, false};
-constexpr Manner kWarriors{2000, 25, 1, 1, 0, 0, 30, 0, 0, 1, 0, false};
+constexpr Manner kSkulls{1200, 50, 3000, 4000, 16, 40, 14, 2000, 0.6f, 0.35f, 3.5f, true, 300};
+constexpr Manner kGhosts{2000, 25, 6000, 10000, 50, 100, 30, 1000, 0.4f, 1, 0, false, 500};
+constexpr Manner kWarriors{2000, 25, 1, 1, 0, 0, 30, 0, 0, 1, 0, false, 0};
 
 constexpr int32_t kOutMs = 2000, kStepMs = 25;
 constexpr float kPoint = 0.1f;  // what a ribbon narrows to
@@ -100,6 +101,7 @@ struct Step {
   }
   void circle(RtcwSpirits::Ring& ring, int32_t at_ms);
   void draw_ring(RtcwSpirits::Ring& ring);
+  void darken(const RtcwSpirits::Ring& ring);
   void ring_frame(const RtcwHaunt& haunt);
   void open(const RtcwGate& gate);
   bool hunt(RtcwSpirits::Loose& one);
@@ -197,6 +199,18 @@ void Step::draw_ring(RtcwSpirits::Ring& ring) {
   }
 }
 
+// It comes and goes with the calling, whatever becomes of the four.
+void Step::darken(const RtcwSpirits::Ring& ring) {
+  constexpr float kDeepest = 0.7f;
+  const Manner& how = manner_of(ring.told.kind);
+  const float grown = ring.calls ? part_of(now - ring.told.called_ms, how.in_ms)
+                                 : 1 - part_of(now - ring.last_ms, kOutMs);
+  if (grown <= 0) return;
+  RtcwSpirits::Gloom& g = spirits.glooms.emplace_back(
+      RtcwSpirits::Gloom{.reach = how.gloom, .depth = kDeepest * grown});
+  std::copy_n(ring.told.at, 3, g.at);
+}
+
 void Step::ring_frame(const RtcwHaunt& haunt) {
   RtcwSpirits::Ring& ring = spirits.rings[haunt.entity];
   ring.told = haunt;
@@ -217,6 +231,7 @@ void Step::ring_frame(const RtcwHaunt& haunt) {
   ring.laid_ms = std::max(ring.laid_ms, now - 1000);
   for (int32_t t = ring.laid_ms + how.lay_ms; t <= now; t += how.lay_ms) circle(ring, t);
   draw_ring(ring);
+  darken(ring);
 }
 
 void Step::open(const RtcwGate& gate) {
@@ -331,6 +346,7 @@ void step_rtcw_spirits(RtcwSpirits& spirits, const RtcwSpiritsTold& told, int32_
   if (now_ms < spirits.now_ms) spirits = {};
   spirits.now_ms = now_ms;
   spirits.shown.clear();
+  spirits.glooms.clear();
   spirits.touches.clear();
   Step step{spirits, told, dice, sweep, trails, now_ms};
   for (const RtcwHaunt& haunt : told.haunts) step.ring_frame(haunt);

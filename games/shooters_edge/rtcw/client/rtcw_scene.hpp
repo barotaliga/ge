@@ -114,6 +114,7 @@ struct RtcwSceneFigure {
   float fire = 0;
   float alight = 0;  // flames all over it, 0 none .. 1
   int32_t team = 0;
+  float girth = 0;  // how wide against a common body; 0: nothing bumps into it
   bool stands = false;
   bool burning = false;
   bool large = false;
