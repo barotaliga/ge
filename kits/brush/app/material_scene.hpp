@@ -455,7 +455,7 @@ struct StageRecord {
   // A figure's burns (render/morph.hpp's MorphBurn: charred, embers, etched, seed), patches of
   // its skin by the warp's noise in its own frame; all 0: none.
   float burn[4] = {};
-  float rise[4] = {0, 0, 1, 1};  // alpha modes 3 and 4: the way up in the map, the upper bound
+  float rise[4] = {};  // alpha modes 3 and 4: the way up in the map, the upper bound
 };
 static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176 + 80 + 80 + 16 + 16);
 

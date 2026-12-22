@@ -12,6 +12,8 @@
 // ge:test tests/brush_material_scene_test.cpp
 #include "brush/app/material_scene.hpp"
 
+#include <algorithm>
+
 #include "brush/app/material_scene_internal.hpp"
 #include "core/libm/libm.hpp"
 
@@ -220,7 +222,7 @@ void fill_colour(const Stage& s, float seconds, const MaterialLook& look, const 
       const float own = entity != nullptr ? float(entity->colour[3]) : 255.0f;
       alpha(by_entity ? own : own * clamped(s.fade_alpha), 0);
       r->alpha_mode = by_entity ? 4 : 3;
-      if (entity != nullptr) std::copy_n(entity->rise, 3, r->rise);
+      std::copy_n(entity != nullptr ? entity->rise : StageEntity{}.rise, 3, r->rise);
       r->rise[3] = s.fade_high;
       break;
     }
