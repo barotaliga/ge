@@ -81,6 +81,7 @@ void RtcwGameScreen::open_files() {
     std::vector<uint8_t> store;
     return !find_file(from, name, store).empty();
   };
+  files->tags = std::make_shared<RtcwTagModels>(files->open);
   files->words = art.words;
   std::string why;  // a script the packs lack is silent
   read_rtcw_sound_book(files->open, &files->sounds, &why);
