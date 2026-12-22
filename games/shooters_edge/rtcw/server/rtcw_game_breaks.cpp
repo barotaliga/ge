@@ -262,12 +262,13 @@ void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user) {
   } else if (e.spawn == kRtcwSpawnTargetEffect) {
     effect(r, e, user);
   } else if (rtcw_item_use(r, entity) || rtcw_switch_use(r, entity, user) ||
-             rtcw_fitting_use(r, entity, user) || rtcw_furniture_use(r, entity)) {
+             rtcw_fitting_use(r, entity, user) || rtcw_furniture_use(r, entity) ||
+             rtcw_device_use(r, entity) || rtcw_swarm_use(r, entity)) {
     return;
   } else if (e.spawn == kRtcwSpawnScriptMover) {
     // One that waited is there from now on.
     g3::space_link(r.space, r.game.ents[size_t(entity)]);
-  } else if (e.spawn != kRtcwSpawnInfoNotnull) {
+  } else if (e.spawn != kRtcwSpawnInfoNotnull && e.spawn != kRtcwSpawnPathCorner) {
     ++r.breaks.unanswered;
   }
 }

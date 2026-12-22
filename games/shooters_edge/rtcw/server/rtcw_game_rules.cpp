@@ -644,7 +644,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
         g3::space_link(r.space, r.game.ents[size_t(e.number)]);
       else if (e.item > 0)
         rtcw_item_spawn(r, e);
-      else if (!rtcw_break_spawn(r, e) && !rtcw_switch_spawn(r, e) && !rtcw_fitting_spawn(r, e))
+      else if (!rtcw_break_spawn(r, e) && !rtcw_switch_spawn(r, e) && !rtcw_fitting_spawn(r, e) &&
+               !rtcw_device_spawn(r, e) && !rtcw_swarm_spawn(r, e))
         rtcw_furniture_spawn(r, e);
     }
     std::vector<const RtcwSpawnPairs*> named(size_t(r.entity_count), nullptr);
@@ -782,6 +783,8 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
     rtcw_missiles_frame(r);
     rtcw_switches_frame(r);
     rtcw_fittings_frame(r);
+    rtcw_devices_frame(r);
+    rtcw_swarms_frame(r);
     rtcw_furniture_frame(r);
     rtcw_breaks_frame(r);
     rtcw_items_frame(r);

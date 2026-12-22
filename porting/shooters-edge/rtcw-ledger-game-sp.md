@@ -41,13 +41,13 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.func_secret | func_secret | a secret door that slides back then aside; wait 2; flags REVERSE CRUSHER TOUCH | game | missing | rank 2:  |
 | ent.func_static | func_static | a brush model that sits there; toggles existence when used; flags start_invis pain (fires target on pain after delay) painEFX (spawns shards of a kind) | game | partial | rtcw/server/rtcw_game_switches.cpp shows and hides it, rtcw_game_targets.cpp when shot; the two pain flags, which no campaign map sets, are missing |
 | ent.func_leaky | func_leaky | a brush that leaks particles (oil water steam wine smoke electrical) where shot; leakpressure, leaktime, leakcount | game | missing | rank 3:  |
-| ent.func_rotating | func_rotating | spins about its origin brush at speed 100; flags START_ON STARTINVIS X_AXIS Y_AXIS | game | missing | rank 2:  |
+| ent.func_rotating | func_rotating | spins about its origin brush at speed 100; flags START_ON STARTINVIS X_AXIS Y_AXIS | game | done | rtcw/server/rtcw_game_devices.cpp |
 | ent.func_bobbing | func_bobbing | bobs up and down, height 32 over speed 4 s, phase; flags X_AXIS Y_AXIS | game | missing | rank 3:  |
 | ent.func_pendulum | func_pendulum | swings speed degrees (30) at a rate set by its length and gravity | game | missing | rank 3:  |
 | ent.func_train | func_train | moves between path_corners at speed 100, loop sound noise; flags START_ON TOGGLE BLOCK_STOPS | game | missing | rank 2:  |
 | ent.func_train_rotating | func_train_rotating | a train that also rotates per corner (rotate, duration); flags START_ON TOGGLE BLOCK_STOPS | game | missing | rank 2:  |
 | ent.func_train_particles | func_train_particles | a train that carries a swarm of bat particles (health = count 16); flags START_ON TOGGLE | game | missing | rank 3:  |
-| ent.func_bats | func_bats | a swarm of bats (count 10) flying waypoints in a radius at speed 300; end map spirits mode with wait, target, delay; flags START_ON TOGGLE END_OUTER | game | missing | rank 3:  |
+| ent.func_bats | func_bats | a swarm of bats (count 10) flying waypoints in a radius at speed 300; end map spirits mode with wait, target, delay; flags START_ON TOGGLE END_OUTER | game | done | rtcw/server/rtcw_game_bats.cpp |
 | ent.func_timer | func_timer | fires its targets every wait seconds plus random; used to toggle; flag START_ON | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.func_tramcar | func_tramcar | a chained train car group with a leader, damageable unless health 999; flags START_ON TOGGLE LEADER | game | missing | rank 2: tram level |
 | ent.func_invisible_user | func_invisible_user | an unseen brush the player activates (use key) to fire its target; delay, offnoise, cursorhint override; flags STARTOFF HAS_USER NO_OFF_NOISE NOT_KICKABLE | game | done | rtcw/server/rtcw_game_switches.cpp |
@@ -99,12 +99,12 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.misc_spotlight | misc_spotlight | a spotlight following a camera spline; flags START_ON BACK_AND_FORTH | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.misc_mg42 | misc_mg42 | a mounted machine gun the player or AI can man; harc 115, varc 45, grabarc, health 50, damage for AI users, accuracy; flags HIGH NOTRIPOD | game | missing | rank 1:  |
 | ent.misc_flak | misc_flak | a mounted flak gun | game | missing | rank 2:  |
-| ent.misc_firetrails | misc_firetrails | a fire stream attached to its target plane, toggled by use, killed by alertentity | game | missing | rank 3:  |
-| ent.misc_tagemitter | misc_tagemitter | an emitter attached to a script mover's tag, toggled by use | game | missing | rank 3:  |
+| ent.misc_firetrails | misc_firetrails | a fire stream attached to its target plane, toggled by use, killed by alertentity | game | done | rtcw/server/rtcw_game_devices.cpp |
+| ent.misc_tagemitter | misc_tagemitter | an emitter attached to a script mover's tag, toggled by use | game | done | rtcw/server/rtcw_game_devices.cpp |
 | ent.misc_spawner | misc_spawner | spawns the item named by spawnitem (pickup name) each time used | game | missing | rank 2:  |
 | ent.misc_snow | misc_snow256 / 128 / 64 / 32 | a box of falling snow particles of that size, density health 32; flag TURBULENT | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.misc_bubbles | misc_bubbles8 / 16 / 32 / 64 | a box of rising bubbles, density health 32; flag TURBULENT | game | done | rtcw/server/rtcw_game_lights.cpp |
-| ent.shooter_rocket | shooter_rocket | fires a rocket at its target or along its angle when used, random degrees spread | game | missing | rank 2:  |
+| ent.shooter_rocket | shooter_rocket | fires a rocket at its target or along its angle when used, random degrees spread | game | done | rtcw/server/rtcw_game_devices.cpp |
 | ent.shooter_grenade | shooter_grenade | fires a grenade the same way | game | missing | rank 2:  |
 | ent.shooter_zombiespit | shooter_zombiespit | fires zombie spit the same way | game | missing | rank 3:  |
 | ent.shooter_mortar | shooter_mortar | lobs a mortar shell through its target; flags SMOKE_FX FLASH_FX | game | missing | rank 2:  |

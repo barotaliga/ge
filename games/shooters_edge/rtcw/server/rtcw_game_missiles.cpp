@@ -204,10 +204,34 @@ bool gasses(const RtcwGameRules& r, int32_t slot) {
   return n >= 0 && r.campaign.casts[size_t(n)].setup.character == gc::RtcwCastCharacter::kVenom;
 }
 
+void fly_straight(const RtcwGameRules& r, RtcwFlight& go, sh::Vec3f from, sh::Vec3f speed) {
+  constexpr int32_t kAhead = 50;  // it is this far on its way already when first seen
+  go.at = from;
+  go.path.kind = gc::kRtcwTrLinear;
+  go.path.time = r.game.level_time - kAhead;
+  put(go.path.base, from);
+  put(go.path.delta, whole(speed));
+}
+
+// `m` in the world, on its way.
+void send(RtcwGameRules& r, RtcwMissileInAir& m, const RtcwFlight& go) {
+  RtcwEnt& e = rtcw_borrow(r);
+  m.entity = e.s.number;
+  e.s.type = kRtcwTypeMissile;
+  e.s.weapon = m.charge->weapon;
+  e.s.flags = go.flags;
+  e.s.pos = go.path;
+  e.r.origin = go.at;
+  e.r.owner = m.shooter;
+  e.r.sv_flags = kRtcwSvUseCurrentOrigin | kRtcwSvBroadcast;
+  if (m.charge->weapon == gc::kRtcwWeaponDynamite) e.r.contents = gc::kRtcwCorpse;
+  g3::space_link(r.space, e);
+  r.missiles.push_back(m);
+}
+
 }  // namespace
 
 void rtcw_launch(RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge) {
-  constexpr int32_t kAhead = 50;  // it is this far on its way already when first seen
   constexpr float kTubeRight = 10, kTubeDown = 10, kKick = 64, kStraight = 16;
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const RtcwEnt& body = r.game.ents[size_t(slot)];
@@ -243,25 +267,22 @@ void rtcw_launch(RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge) {
     sh::normalize(aim);
     const sh::Vec3f high{0, 0, float(ps.view_height)};
     const sh::Vec3f tube = way.right * (kTubeRight + ps.lean) - way.up * kTubeDown;
-    go.at = whole(body.r.origin + high + tube);
-    go.path.kind = gc::kRtcwTrLinear;
-    go.path.time = r.game.level_time - kAhead;
-    put(go.path.base, go.at);
-    put(go.path.delta, whole(aim * m.load.speed));
+    fly_straight(r, go, whole(body.r.origin + high + tube), aim * m.load.speed);
   }
 
-  RtcwEnt& e = rtcw_borrow(r);
-  m.entity = e.s.number;
-  e.s.type = kRtcwTypeMissile;
-  e.s.weapon = charge.weapon;
-  e.s.flags = go.flags;
-  e.s.pos = go.path;
-  e.r.origin = go.at;
-  e.r.owner = slot;
-  e.r.sv_flags = kRtcwSvUseCurrentOrigin | kRtcwSvBroadcast;
-  if (charge.weapon == gc::kRtcwWeaponDynamite) e.r.contents = gc::kRtcwCorpse;
-  g3::space_link(r.space, e);
-  r.missiles.push_back(m);
+  send(r, m, go);
+}
+
+void rtcw_launch_from(RtcwGameRules& r, int32_t entity, sh::Vec3f at, sh::Vec3f way,
+                      const gc::RtcwCharge& charge) {
+  RtcwMissileInAir m;
+  m.charge = &charge;
+  m.load = gc::rtcw_sp_load(charge, false);
+  m.shooter = entity;
+  m.bursts_ms = r.game.level_time + gc::rtcw_sp_fuse(charge, 0);
+  RtcwFlight go;
+  fly_straight(r, go, at, way * m.load.speed);
+  send(r, m, go);
 }
 
 void rtcw_missiles_frame(RtcwGameRules& r) {
