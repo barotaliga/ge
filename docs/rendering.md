@@ -680,7 +680,8 @@ which is what a classic look asks for.
   faces), and a rough metal reads the level as wide as its highlight.
 
 The `gpu-held-material` lab holds the pass to the CPU twin, a left hand to the right one flipped,
-and pictures the same weapon in the three looks.
+and pictures the same weapon in the three looks. `gpu-morph-material` pictures it standing in the
+world beside two crates.
 
 **A gun on the left** (`Placement::mirror`, a left-handed player's: Quake II's `hand 1` or
 `cl_gun 3`) is the right-handed picture flipped across the screen's middle, not a second offset:
@@ -827,6 +828,14 @@ frame a list of `MorphDraw`s.
 - **The game's own light.** `outdoor` is the share of the frame's sun and sky. `ambient` and a
   `shade` from one direction are what a game samples where the model stands: an indoor map's
   light at its feet. Glowing texels add `glow` times the scene's white, whatever the light.
+- **What it is made of** (M48m). A skin with a normal or a surface picture (`MorphSkin::normal`,
+  `surface`, `emissive`) is lit as that material, as the held weapon is (§ The view model, "What it
+  is made of"): fine normals, highlights from the sun, the shade and the lamps, occlusion, a glow
+  past white, and the reflection of the room (`set_morph_probe`) or of the light it stands in. It
+  has two pipelines of its own, made only when a skin needs them; every other skin is drawn by the
+  shader it always was. Boxes that share a picture share one skin-only model (`MorphDraw::skin`), so
+  the picture is uploaded once. `MorphDraw::material` false draws by colour alone, a classic look.
+  Holes, burns, blood and the warp work on a material; a tint is not read.
 - **Its own shadow** (`MorphDraw::self_shadow`, 0 off): the parts of one figure shadow each other
   from the way its `shade` comes (an arm on the chest, the far leg behind the near one, a weapon
   on the body). The game points `shade_dir` at the lamp that really lights the figure. Each frame

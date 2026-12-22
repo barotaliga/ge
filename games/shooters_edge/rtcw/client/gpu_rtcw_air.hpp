@@ -49,11 +49,13 @@ class RtcwAirDrawn {
             std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye, ge::core::Rng& dice);
   std::span<const RtcwTrailLight> lights() const { return lights_; }
   std::span<const RtcwSpirits::Shown> spirits() const { return spirits_.shown; }
+  std::span<const RtcwSpirits::Gloom> glooms() const { return spirits_.glooms; }
   std::span<const RtcwBolts::Scorch> scorches() const { return bolts_.scorches; }
   float shocked(int32_t entity, int32_t now_ms) const {
     return rtcw_shocked(bolts_, entity, now_ms);
   }
-  void add(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
+  // `particles`: whether the player has them drawn (rtcw_effects.hpp).
+  void add(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms, bool particles);
 
   RtcwTrails trails;
   std::vector<RtcwNozzle> nozzles;      // the frame's
@@ -63,7 +65,7 @@ class RtcwAirDrawn {
   void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye,
                    ge::core::Rng& dice);
   void add_ribbons(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
-  void add_puffs(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
+  void add_puffs(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms, bool particles);
 
   ge::classic::RtcwRelease release_ = ge::classic::RtcwRelease::kSingle;
   RtcwFlames flames_;

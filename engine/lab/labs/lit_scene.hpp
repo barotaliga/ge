@@ -105,6 +105,8 @@ struct Scene {
   ge::core::Heightfield field;
   std::vector<uint8_t> albedo;
   ge::gpu::Target out;
+  // A lab's own passes over the opaque world, before the sky (none: nothing).
+  std::function<void(wgpu::CommandEncoder&)> over;
   uint32_t w = 0, h = 0;
 };
 
@@ -213,6 +215,7 @@ inline gl::Picture draw(ge::gpu::Device& d, Scene& s, const gr::FrameView& v,
                              true);
   gr::encode_terrain(s.terrain, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_instances(families, s.ip, s.pipelines, s.rec, e, s.targets, s.frame, s.light);
+  if (s.over) s.over(e);
   gr::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_flames(s.flames, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_post(s.post, s.pipelines, s.rec, e, s.frame, s.post_group, s.out.view);

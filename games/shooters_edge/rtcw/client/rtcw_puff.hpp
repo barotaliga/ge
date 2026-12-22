@@ -54,6 +54,11 @@ enum class RtcwPuffKind : uint8_t {
 };
 inline constexpr size_t kRtcwPuffKinds = 17;
 
+// What `cg_wolfparticles 0` leaves out: all but a breath and what dyes the water behind a thing.
+constexpr bool rtcw_is_particle(RtcwPuffKind kind) {
+  return kind != RtcwPuffKind::kDye && kind != RtcwPuffKind::kBreath;
+}
+
 struct RtcwPuff {
   RtcwPuffKind kind = RtcwPuffKind::kBlack;
   uint8_t colour[4] = {255, 255, 255, 255};  // the last its strength when it is new

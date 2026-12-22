@@ -4,8 +4,9 @@
 //   RtcwHeldThings hand;
 //   hand.read(read);                         // with the level's other things
 //   hand.room()                              // the most it adds to a frame
-//   hand.add(told, frame, now_ms, list);     // each frame; none in a scene or with no weapon
+//   hand.step(told, frame, now_ms);          // each frame; none in a scene or with no weapon
 //   hand.pose().muzzle                       // where its flash hangs, when `drawn()`
+//   hand.add(told, frame, list);             // once every light of the frame is known
 //
 // It is drawn in the eye's own view alone, before everything the world has there, and lit where
 // the player stands. Its clips and turning parts keep their clocks here from frame to frame; a
@@ -35,9 +36,9 @@ class RtcwHeldThings {
   void read(const ThingsRead& r);
   ge::brush::app::MeshRoom room() const { return room_; }
   // False when nothing is in the hand to see.
-  bool add(const RtcwHeldTold& told, const ThingsFrame& f, int32_t now_ms,
-           ge::gen3::MeshList& list);
-  bool drawn() const { return drawn_; }  // by the last `add`
+  bool step(const RtcwHeldTold& told, const ThingsFrame& f, int32_t now_ms);
+  void add(const RtcwHeldTold& told, const ThingsFrame& f, ge::gen3::MeshList& list) const;
+  bool drawn() const { return drawn_; }  // by the last `step`
   const RtcwHeldPose& pose() const { return pose_; }
 
  private:

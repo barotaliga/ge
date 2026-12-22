@@ -14,11 +14,15 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "assets/gltf.hpp"
 #include "assets/image.hpp"
+#include "assets/jpeg.hpp"
 #include "check.hpp"
 #include "core/deflate.hpp"
 
@@ -237,8 +241,64 @@ TEST(a_texture_it_cannot_read_keeps_the_factor_and_says_so) {
   CHECK(r.ok);
   CHECK(r.model.materials.size() == 1 && r.model.materials[0].rgb[0] == 0.5f);
   bool said = false;
-  for (const auto& n : r.notes) said |= n.find("not an 8-bit PNG") != std::string::npos;
+  for (const auto& n : r.notes) said |= n.find("neither an 8-bit PNG") != std::string::npos;
   CHECK(said);
+}
+
+namespace {
+
+std::vector<uint8_t> unhex(std::string_view hex) {
+  const auto digit = [](char c) { return c <= '9' ? c - '0' : c - 'a' + 10; };
+  std::vector<uint8_t> out;
+  for (size_t i = 0; i + 1 < hex.size(); i += 2)
+    out.push_back(static_cast<uint8_t>(digit(hex[i]) * 16 + digit(hex[i + 1])));
+  return out;
+}
+
+// 16 x 16, the left half {200, 40, 60} and the right {20, 90, 210}, at quality 95 with the chroma
+// whole (4:4:4) and halved (4:2:0).
+const std::vector<uint8_t> kJpeg444 = unhex(
+    "ffd8ffe000104a46494600010100000100010000ffdb004300020101010101020101010202020202040302020202"
+    "0504040304060506060605060606070908060709070606080b08090a0a0a0a0a06080b0c0b0a0c090a0a0affdb00"
+    "4301020202020202050303050a0706070a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+    "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0affc00011080010001003011100021101031101ffc40015000101"
+    "00000000000000000000000000000508ffc40014100100000000000000000000000000000000ffc4001501010100"
+    "000000000000000000000000000907ffc40014110100000000000000000000000000000000ffda000c0301000211"
+    "0311003f0099d3b2700cb20133826cf6032c804dffd9");
+const std::vector<uint8_t> kJpeg420 = unhex(
+    "ffd8ffe000104a46494600010100000100010000ffdb004300020101010101020101010202020202040302020202"
+    "0504040304060506060605060606070908060709070606080b08090a0a0a0a0a06080b0c0b0a0c090a0a0affdb00"
+    "4301020202020202050303050a0706070a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+    "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0affc00011080010001003012200021101031101ffc40015000101"
+    "00000000000000000000000000000508ffc40014100100000000000000000000000000000000ffc4001401010000"
+    "0000000000000000000000000007ffc40019110002030100000000000000000000000000084584c3c4ffda000c03"
+    "010002110311003f0099c19c066e57a5ebec213bf016b98fffd9");
+
+bool close(const uint8_t* t, int r, int g, int b) {
+  return std::abs(t[0] - r) <= 3 && std::abs(t[1] - g) <= 3 && std::abs(t[2] - b) <= 3 &&
+         t[3] == 255;
+}
+
+}  // namespace
+
+TEST(a_jpeg_reads_with_its_chroma_whole_or_halved) {
+  for (const std::vector<uint8_t>* file : {&kJpeg444, &kJpeg420}) {
+    const std::optional<a::Image> i = a::decode_jpeg(*file);
+    CHECK(i && i->width == 16 && i->height == 16 && i->rgba.size() == 1024);
+    if (!i) continue;
+    CHECK(close(a::texel(*i, 0.1f, 0.1f), 200, 40, 60));
+    CHECK(close(a::texel(*i, 0.9f, 0.9f), 20, 90, 210));
+  }
+  // A model's colour, normal and surface pictures alike.
+  const a::LoadResult r =
+      textured_quad(kJpeg444,
+                    R"(,"metallicRoughnessTexture":{"index":1}},"normalTexture":{"index":2},
+    "occlusionTexture":{"index":1})",
+                    {.keep_textures = true});
+  CHECK(r.ok && r.notes.empty() && r.model.images.size() == 3);
+  // Not a JPEG, one cut inside its header, and none at all.
+  CHECK(!a::decode_jpeg(std::vector<uint8_t>{1, 2, 3, 4, 5}) && !a::decode_jpeg({}));
+  CHECK(!a::decode_jpeg(std::span(kJpeg444).first(100)));
 }
 
 TEST(a_material_keeps_its_normal_and_surface_pictures_with_their_factors) {
