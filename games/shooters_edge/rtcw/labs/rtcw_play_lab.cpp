@@ -40,7 +40,7 @@ struct Golden {
   int32_t skill;
   uint64_t trail;
 };
-constexpr std::array<Golden, 1> kGoldens = {{{"escape1", 1, 0xbc005dd76ca681e0}}};
+constexpr std::array<Golden, 1> kGoldens = {{{"escape1", 1, 0xef3769c9c7ec27ff}}};
 
 void run(gl::Lab& lab) {
   const std::string root = lab.arg("content");

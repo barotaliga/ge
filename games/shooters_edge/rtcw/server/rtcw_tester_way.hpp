@@ -5,8 +5,8 @@
 // - **A place** is a cell of the plan with the floor under it. From one the box goes to each of
 //   the eight round it as the player's move would: up a step, across, and down on the floor there.
 //   Where standing does not fit, it is tried crouched; where a step is not enough, a jump's height.
-//   A floor lower than `kDrop` is too deep to fall. A ladder's face ahead leads up it to the first
-//   ledge the box goes on to.
+//   A floor lower than `kDrop` is too deep to fall, and one too steep to stand on is slid down. A
+//   ladder's face ahead leads up it to the first ledge the box goes on to.
 // - **What opens is open**: doors (but those locked for good, or to a switch away from them),
 //   what breaks, and every body are left out of the collision, as the player gets past them. A door
 //   that stands open is a wall where it stands, and the rest of the level's brushes stand where
@@ -15,6 +15,7 @@
 //   crouch and a fall costing more, to the first place where his box, or his fall to it, meets the
 //   goal's. The places are kept, so a level is felt out once; `rtcw_way_forget` has those about a
 //   place felt anew, as when a door stands open in the way.
+// - **Cover** (`rtcw_way_cover`): the same search for the nearest place out of the enemies' sight.
 //
 // ge:summary Return to Castle Wolfenstein's tester's ways: standing places and the way over them
 // ge:keywords rtcw tester pathfinding navigation grid standing-places a-star ladder crouch jump
@@ -23,6 +24,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
@@ -47,7 +49,8 @@ struct RtcwWayOut {
 };
 struct RtcwStand {
   sh::Vec3f at;
-  bool felt = false;  // its ways out are known
+  bool felt = false;   // its ways out are known
+  bool steep = false;  // too steep to stand on: he slides on down
   std::vector<RtcwWayOut> out;
 };
 
@@ -63,6 +66,10 @@ struct RtcwWays {
 // when there is none.
 std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
                                         sh::Vec3f lo, sh::Vec3f hi);
+// The way to the nearest place none of `eyes` sees a player standing at, no dearer than `most`
+// units; empty when there is none.
+std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
+                                         std::span<const sh::Vec3f> eyes, float most);
 // The ways out of the places within `within` of `at` are felt out anew when next asked for.
 void rtcw_way_forget(RtcwWays& ways, sh::Vec3f at, float within);
 
