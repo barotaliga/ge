@@ -20,7 +20,7 @@ namespace {
 namespace g3 = ge::gen3;
 using Op = hud::RtcwHudOp;
 
-constexpr std::string_view kLetterSheet = "gfx/2d/bigchars";
+constexpr std::string_view kLetterSheet = "gfx/2d/hudchars";
 constexpr int kSheetSide = 16;  // letters along each side of the sheet
 
 ge::ui::Color colour_of(const hud::RtcwTint& t) { return {t.r, t.g, t.b, t.a}; }

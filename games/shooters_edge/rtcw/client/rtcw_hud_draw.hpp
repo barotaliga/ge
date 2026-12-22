@@ -12,7 +12,7 @@
 //   names one; a missing one is not drawn.
 //
 // ge:summary Return to Castle Wolfenstein's HUD list drawn: pictures, menu fonts, letters
-// ge:keywords rtcw hud-draw rtcwhudart draw_rtcw_hud open_rtcw_hud_art bigchars menu-fonts
+// ge:keywords rtcw hud-draw rtcwhudart draw_rtcw_hud open_rtcw_hud_art hudchars menu-fonts
 // ge:skill ui shooter
 // ge:test tests/rtcw_game_screen_test.cpp
 #pragma once
