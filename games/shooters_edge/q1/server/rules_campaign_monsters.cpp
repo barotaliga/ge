@@ -423,6 +423,8 @@ void monster_ogre_marksman(A& q) { monster_ogre(q); }
 namespace {
 constexpr float kGhoulHealth = gc::q1_monster("monster_zombie")->health;
 constexpr float kGhoulKnockdown = 25;  // a single hit this big knocks it down
+constexpr float kGhoulFelt = 9;        // and one under this it does not even feel
+constexpr float kGhoulStagger_s = 3;   // hit again this soon after it reeled, any hit does
 }  // namespace
 
 // Thrown flesh: 600 at the enemy, 200 up, 10 on what it hits.
@@ -461,14 +463,20 @@ void ghoul_down(A& q) {
   if (anim_step(q) >= 55) monster_run(q);
 }
 
-// A hit it lives through is shrugged off (its health back), unless big enough to knock it down;
-// it still turns on whoever hit it.
+// A hit it lives through is shrugged off (its health back), unless it is big enough to knock it
+// down or finds it on its heels from the last; it still turns on whoever hit it.
 void ghoul_hurt(A& q) {
   const int32_t me = q.self();
   const float taken = kGhoulHealth - q.f(me, q.L.f.health);
   q.set_f(me, q.L.f.health, kGhoulHealth);
+  // Reeling from a hit, the next ones only keep it on its heels; the first after that, while it is,
+  // puts it down however small (an axe's second round does).
+  const bool reels = q.time() < q.f(me, f_pain_finished);
+  const bool falls = taken >= kGhoulKnockdown ||
+                     (taken >= kGhoulFelt && !reels && q.time() < q.f(me, f_stagger_until));
+  if (taken >= kGhoulFelt) q.set_f(me, f_stagger_until, falls ? 0 : q.time() + kGhoulStagger_s);
   monster_hurt(q);
-  if (taken < kGhoulKnockdown) return;
+  if (!falls) return;
   q.sound(q.self(), kChanVoice, q.s(s_zombie_z_fall_wav), 1, kAttnNorm);
   q.set_f(q.self(), q.L.f.solid, kSolidNot);
   q.set_f(q.self(), q.L.f.takedamage, kDamageNo);

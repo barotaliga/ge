@@ -64,9 +64,11 @@ void way_bolt_init(WayThrough& w, const Fighter& f, const ge::shooterbots::BotVi
                    const std::vector<ge::shooterbots::EntityBlock>& blocks);
 
 // (`complete`) The step the lightning boss asks for now, or -1: nothing until what wakes him is
-// done or once his death's doors have moved; an electrode at rest, its nearest button; both moved,
-// the bolt's button.
-int way_bolt_pick(const WayThrough& w, const ge::shooterbots::BotView& s);
+// done or once his death's doors have moved; an electrode at rest or on its way back there, its
+// nearest button; both moved, the bolt's button.
+int way_bolt_pick(WayThrough& w, const ge::shooterbots::BotView& s);
+// The lightning boss once awake (`Fighter::eyes_on`): the monster of its map no shot hurts, or -1.
+int way_eyes_on(const WayThrough& w, const ge::shooterbots::BotView& s);
 
 // A trigger with health answers only a shot (its button spot, `way_shot_triggers`): never walked
 // into (e2m7's seven he stood in for minutes).

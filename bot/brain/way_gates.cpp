@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_companion_test.cpp
 #include "bot/brain/way_gates.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -118,6 +119,29 @@ bool way_touch_opened(const WayThrough& w, const sh::Edict& de, int32_t e, sh::V
       return true;
   }
   return false;
+}
+
+// Whether falling from `from` to `to` he passes through live trigger `st` before the door `de`
+// under it: he falls straight down where he lands.
+static bool falls_through(const WayStep& st, const sh::Edict& de, sh::Vec3f from, sh::Vec3f to) {
+  constexpr float kHalf = 16, kFeet = 24, kHead = 32;  // his box about his origin, units
+  return st.kind == WayKind::trigger && !st.keyed && st.gate.empty() && st.hi.z >= de.absmax.z &&
+         to.z - kFeet < st.lo.z && from.z + kHead > st.hi.z && to.x + kHalf > st.lo.x &&
+         to.x - kHalf < st.hi.x && to.y + kHalf > st.lo.y && to.y - kHalf < st.hi.y;
+}
+
+void way_fall_opens(WayThrough& w, const NavGraph& g, const BotView& s) {
+  std::erase_if(w.crossings, [&](const WayThrough::Crossing& c) {
+    const NavLink& l = g.links[static_cast<size_t>(c.link)];
+    if (l.kind != NavKind::drop && l.kind != NavKind::jump) return false;
+    for (const WayStep& st : w.steps)
+      if (std::find(st.doors.begin(), st.doors.end(), c.door) != st.doors.end() &&
+          falls_through(st, s.sv.edicts[static_cast<size_t>(c.door)],
+                        g.nodes[static_cast<size_t>(c.from)].origin,
+                        g.nodes[static_cast<size_t>(l.to)].origin))
+        return true;
+    return false;
+  });
 }
 
 void way_trigger_sides(WayThrough& w, const NavGraph& g) {

@@ -15,18 +15,22 @@
 #include <cstring>
 
 #include "ai/choose.hpp"
+#include "bot/brain/blow_look.hpp"
 #include "bot/brain/brink.hpp"
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/ears.hpp"
 #include "bot/brain/fighter_parts.hpp"
 #include "bot/brain/foe_ledger.hpp"
 #include "bot/brain/footwork.hpp"
+#include "bot/brain/harm_out.hpp"
 #include "bot/brain/hop_start_book.hpp"
 #include "bot/brain/keyboard.hpp"
 #include "bot/brain/knowledge.hpp"
 #include "bot/brain/launcher_fire.hpp"
 #include "bot/brain/map_plan.hpp"
+#include "bot/brain/mover_dodge.hpp"
 #include "bot/brain/packs.hpp"
+#include "bot/brain/shot_dodge.hpp"
 #include "bot/brain/spam.hpp"
 #include "bot/brain/team.hpp"
 #include "bot/brain/watch.hpp"
@@ -114,6 +118,7 @@ constexpr float kComboHealth = 130;      // and a combo's, health and armour (tw
 // A hopper plans the map's gap tricks only this fast or faster, units/s (people take off at
 // 420 to 500; a gap's jump is flown only when the move says it lands across).
 constexpr float kGapPlanSpeed = 380;
+constexpr float kSnareCost_s = 1.5f;   // a link through a trap's fire costs this much more, s
 constexpr float kRocketJumpMoves = 4;  // and the moves trait (an amateur jumper's)
 // THE ROCKET JUMPER'S LEVEL by the moves trait (amateur from 4, intermediate from 6, expert from 8)
 // and what a rocket jump must save before he tries it, s: people's rates (the `se-rj` lab on dm2:
@@ -550,8 +555,11 @@ void choose_weapon(Fighter& f, const Stats& st, float range, double t, ai::Why* 
     const BotWeapon& w = f.arsenal->weapons[static_cast<size_t>(i)];
     if (!blast_ok && w.blast) return -1.0;
     // (`blastsafe`) a blast at an enemy this near would burst at its shooter
-    if (w.blast && range < kBlastNear && f.features[sb::Feature::blastsafe])
+    if (w.blast &&
+        range < (w.bit == f.arsenal->lob ? f.lob_room : f.blast_near) + blast_margin(f, st, w) &&
+        f.features[sb::Feature::blastsafe])
       return loaded(st, w) ? 1.0 : -1.0;
+    if (f.foe_undead && loaded(st, w)) return undead_score(w);
     return loaded(st, w) ? weapon_score(w, range, f.range_fall) : -1.0;
   };
   const std::span<const BotWeapon> weapons = f.arsenal->weapons;
@@ -572,7 +580,7 @@ void choose_weapon(Fighter& f, const Stats& st, float range, double t, ai::Why* 
     // lesser weapon asked for and not yet in hand (it lands when the launcher's refire is over)
     // asked back, unless the launcher was the last ask.
     const bool back = f.features[sb::Feature::rlback] && best.bit == f.arsenal->launcher &&
-                      range >= kBlastNear && f.asked_weapon != best.number;
+                      range >= f.blast_near && f.asked_weapon != best.number;
     const bool pending = back && best.bit == st.weapon && t - f.impulse_at < kAskLands_s;
     if ((best.bit != st.weapon || pending) && loaded(st, best) &&
         (now || back || t - f.impulse_at >= kImpulseGap_s)) {
@@ -580,11 +588,6 @@ void choose_weapon(Fighter& f, const Stats& st, float range, double t, ai::Why* 
       f.hid = false;
     }
   }
-}
-
-// The world's line from `a` to `b` clear (no player stops it).
-bool clear_line(const ge::shooterbots::BotView& s, sh::Vec3f a, sh::Vec3f b) {
-  return sh::trace_move(s.sv, a, {}, {}, b, sh::kTraceNoMonsters, -1).fraction >= 1;
 }
 
 // The pilot on a scripted way (`NavKind::script`, a trick's route) this step.
@@ -678,6 +681,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     jumper.extra_s = kRocketLevelExtra_s[jumper.level];
     jumper.cuts_all = f.features[sb::Feature::jumpcuts] ||
                       f.features[sb::Feature::giveup];  // jumps missed twice kept off
+    jumper.snare_s = f.range_fall ? kSnareCost_s : 0;   // a campaign's traps and crushers
     jumper.scripts = f.features[sb::Feature::routes];   // the map's scripted ways to key items
     jumper.hot = f.features[sb::Feature::hotjumps] && hot_jump_ok(f, st.health + st.armor);
     // The map's gap tricks (shooterbots/nav_gaps.hpp): a hopper's, out of its hop, and planned only
@@ -693,7 +697,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
                              : -1;
     // Out of a pit by rocket (shooterbots/escape.hpp): the launcher and a rocket; in water the
     // health for the blast too (lava and slime kill whoever stays, so any health tries it there).
-    const bool burns = in_harm(f, self.origin, self.waterlevel);
+    const bool burns = in_harm(s, self.origin, self.waterlevel);
     jumper.escapes = (st.items & arsenal.launcher) != 0 && rockets >= 1 &&
                      (burns || st.health >= kRocketJumpHealth) && f.features[sb::Feature::escape];
     // The doors its own errands keep off the routes kept off the reach too (door_errand).
@@ -757,7 +761,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     sh::Vec3f way;
     f.swimming =
         !was_diving && f.swim && (self.waterlevel >= 1 || pool) &&
-        (pool || in_harm(f, self.origin, self.waterlevel) || sb::nav_nearest(g, self.origin) < 0) &&
+        (pool || in_harm(s, self.origin, self.waterlevel) || sb::nav_nearest(g, self.origin) < 0) &&
         sb::swim_next(*f.swim, g, self.origin, way);
     if (f.swimming) {
       f.lost++;
@@ -978,7 +982,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
         sb::chases_sound(f.temper, f.edge, f.rash, mine, theirs)));
   const sh::Vec3f enemy =
       c ? at_of(by_ear || !ai::known(c->seen) ? c->heard : c->seen) : sh::Vec3f{};
-  const float range = c ? dist(eye, enemy) : 400;
+  const float range = weapon_range(f, c, c ? dist(eye, enemy) : 400, t);
+  blast_rooms(f, s, st, c);
 
   // The mode.
   const float strong = strength(st);
@@ -1004,9 +1009,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   // A PERSON'S BEAT (`beat`): a fight is held through a peek (the contact out of sight no longer
   // than a beat, and nothing calls for a retreat), and any mode a beat after it is entered unless
   // a sighting calls for a fight. Without it a contact lost for a frame turned a fight into a
-  // chase and back: dm2, 3 ten-minute seeds, the mode's changes 0.76 -> 0.46 a bot-second, its
-  // median hold 0.42 -> 1.04 s (under 0.2 s: 20 -> 5 %); 12 seeds head to head +1.5 frags a
-  // match, speed even.
+  // chase and back: dm2, the mode's changes 0.76 -> 0.46 a bot-second; head to head +1.5 frags.
   const bool beat = f.features[sb::Feature::beat];
   const bool peek = beat && f.mode == FightMode::fight && !seen_now && !backs_off && c &&
                     ai::known(c->seen) && ai::age(c->seen, t) <= kModeBeat_s;
@@ -1359,25 +1362,6 @@ float fighter_strength(const Stats& st) {
          ((st.items & st.arsenal->launcher) ? 50.f : 0.f);
 }
 
-bool blast_bursts_near(const Fighter& f, const ge::shooterbots::BotView& s, int me,
-                       sh::Vec3f angles, float reach) {
-  if (!f.features[sb::Feature::blastsafe]) return false;
-  const ge::shooter::WorldEntity& self = s.world.entities[static_cast<size_t>(me)];
-  const sh::Vec3f fwd = sh::angle_vectors(angles).forward;
-  const sh::Vec3f mid{self.origin.x, self.origin.y, self.origin.z + 4};
-  const sh::Vec3f eye{self.origin.x, self.origin.y, self.origin.z + 22};
-  // From where the shot leaves too (16 over the origin, 8 ahead): a lip the eye clears may
-  // still take the rocket.
-  const sh::Vec3f muzzle{self.origin.x + fwd.x * 8, self.origin.y + fwd.y * 8,
-                         self.origin.z + 16 + fwd.z * 8};
-  for (const sh::Vec3f from : {eye, muzzle}) {
-    const sh::HullTrace tr =
-        sh::trace_move(s.sv, from, {}, {}, from + fwd * reach, sh::kTraceMissile, me);
-    if (dist(tr.endpos, mid) < kBlastNear) return true;
-  }
-  return false;
-}
-
 sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int slot, int msec) {
   GE_ZONE("bots");
   const int me = slot + 1;
@@ -1499,7 +1483,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
         const auto bursts_near = [&](float dz) {
           const sh::Vec3f to{him.x, him.y, him.z + dz};
           return dist(sh::trace_move(s.sv, eye, {}, {}, to, sh::kTraceMissile, me).endpos, o) <
-                 kBlastNear;
+                 f.blast_near;
         };
         if (!bursts_near(f.bot.aim_dz)) break;
         for (const float dz : {0.f, kAimChest})
@@ -1534,6 +1518,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   if (f.features[sb::Feature::spam]) spam_news_look(f, s, me, st, t);
   if (!dead) lob_look(f, s, me, st, t);  // (`earlob`) a throw round a corner
   if (!dead && f.features[sb::Feature::pokelook]) button_poke_look(f, s, me, t);
+  if (!dead) blow_look(f, s, me, t);  // (`blowlook`)
   // (`unlocklook`) The goal item's shot button: the bot's look, so the step's hand turns the view.
   f.unlock_looked = false;
   if (!dead && f.features[sb::Feature::unlocklook] && f.unlocking && f.goal_item >= 0 &&
@@ -1555,7 +1540,8 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
       }
     }
   }
-  foes_seen(f, t);  // (`ledgerforget`) the enemies in sight noted
+  if (!dead) lid_look(f, s, me, t);  // up at the wall that shut over him (water.hpp)
+  foes_seen(f, t);                   // (`ledgerforget`) the enemies in sight noted
   // The weapon's rhythm as its holder knows it: a shot is its ammunition going down, the next
   // ready the weapon's refire after it; the hand times its stroke to that (bot.hpp THE MOUSE
   // HAND), and only the arc's beam is traced.
@@ -1770,11 +1756,12 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   if (!dead && f.features[sb::Feature::packs])
     packs_bore(f, s, me, st, t, cmd);  // its launcher to the quad
   keys_mark(f, cmd, keys_was, "packs");
-  // Not while a lift coming down is near: the poke at bunk1's button by its sinking floor ran him
-  // back under the floor as it came down, and it stalled on him for good.
+  // Not while a lift comes down near him (bunk1: he ran back under it, and it stalled on him).
   if (!dead && !f.bot.pilot.pilot.crushing) button_poke_cmd(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "poke");
   if (!dead) floor_trap_cmd(f, s, me, cmd);
+  if (!dead && !harm_out(f, s, me, t, cmd) && !mover_dodge(f, s, me, cmd))
+    f.backing |= shot_dodge(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "trap");
   if (!dead && f.escort.leader >= 0) escort_command(f, s, me, t, msec, cmd);
   keys_mark(f, cmd, keys_was, "escort");
@@ -1831,9 +1818,8 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
       f.escort.stats.shots_held++;
     }
     // (`blastsafe`) A blast never bursts at its shooter: the crosshair's first wall or player
-    // (the burst) within kBlastNear of it holds the shot, and with the target that near another
+    // (the burst) within blast_near of it holds the shot, and with the target that near another
     // weapon is taken up (a wall or floor that near: held until the view clears it).
-    // The press itself is held too (the finger's stroke lands a click decided before).
     const bool burst_near =
         held->blast && blast_bursts_near(f, s, me, cmd.angles, std::fmin(d + 64.f, held->range));
     if (burst_near) {
@@ -1852,7 +1838,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
                                                                : 2]++;
       }
       f.stats.held_fire++;
-      if (d < kBlastNear + 32 && f.want_weapon == 0 && t - f.impulse_at >= kImpulseGap_s)
+      if (d < f.blast_near + 32 && f.want_weapon == 0 && t - f.impulse_at >= kImpulseGap_s)
         choose_weapon(f, st, d, t, nullptr, false);
     }
     // A companion's blast never goes off where it reaches a player: held, and another weapon
@@ -1900,6 +1886,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
     ear_fire(f, s, me, st, held, t, cmd);
   if (!dead && (cmd.buttons & sh::kButtonAttack) == 0) lob_fire(f, s, me, st, t, cmd);
   if (!dead) swim_view(f, s, me, msec, swim, cmd);  // under water the view turns at a hand's pace
+  if (!dead) shoot_lid(f, s, me, t, cmd);
   // A view set above (a button, a doorway, the swim's way out) reached by the hand, not jumped
   // to; no shot of its own until the hand is there (shooterbots/bot.hpp `bot_hand_override`).
   if (!dead) {
@@ -1933,7 +1920,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   // view leads), until the velocity has come round: a person turning back curves through it at
   // speed (the ground's acceleration across 300 u/s turns it ~570 degrees a second, a circle of
   // ~32 units) where a straight press back runs through a stop.
-  if (!dead && f.features[sb::Feature::uturn]) {
+  if (!dead && !f.backing && f.features[sb::Feature::uturn]) {
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
     const sb::PilotMode pm = f.bot.pilot.pilot.mode;
     const bool feet = pm == sb::PilotMode::walk || pm == sb::PilotMode::arrived ||
@@ -1942,6 +1929,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
         turn_back_round(cmd, d.origin, d.velocity, f.bot.pilot.world))
       f.stats.turned_round++;
   }
+  f.backing = false;
   keys_mark(f, cmd, keys_was, "uturn");
   // THE BRINK: with the feet free, on the ground or in the air between a stair's steps, a hop's
   // landings or a knock, no key carries it into lava or slime (in the air a wish against the
@@ -1994,6 +1982,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   } else {
     fighter_keys(f, cmd);
   }
+  blast_ask_held(f, s, me, st, t, cmd);
   return cmd;
 }
 

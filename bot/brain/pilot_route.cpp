@@ -9,6 +9,7 @@
 // ge:test tests/shooterbots_pilot_test.cpp
 #include <algorithm>
 
+#include "bot/brain/pilot_rim.hpp"
 #include "bot/brain/pilot_step_parts.hpp"
 #include "core/prng.hpp"
 
@@ -90,7 +91,8 @@ bool passed(const Pilot& p, const PilotSense& s, size_t k) {
     return p.airborne && s.onground && across(s.origin, node(g, b).origin) <= kLanded &&
            dz <= kStandUp && dz >= -kStandUp;
   }
-  if (l && l2 && leaps(l2->kind) && l2->escape < 0 && l->mover < 0 && l->kind != NavKind::drop)
+  if (l && l2 && leaps(l2->kind) && l2->escape < 0 && l->kind != NavKind::drop &&
+      runs_past(p, s, l->mover))
     return false;
   if (l && l2 && through(*l) && through(*l2) && level(g, a, b, p.set.slopes) &&
       level(g, b, p.route[k + 2], p.set.slopes)) {
@@ -254,6 +256,10 @@ Vec3f aim_clear(const Pilot& p, const MoveWorld& world, Vec3f o, Vec3f at, Vec3f
     if (walk_clear(world, o, a + lane)) return a + lane;
     if (walk_clear(world, o, a)) return a;
   }
+  // Round a corner into a passage hardly wider than he is, turned for a step early: onto its line
+  // first (e3m1's slime tunnel: he pressed on the corner beside its mouth till the slime had him).
+  const Vec3f line = pursue(p, at, 0);
+  if (across(o, line) > 1 && walk_clear(world, o, line)) return line;
   return target;
 }
 
@@ -274,6 +280,7 @@ WalkWay foresee(const Pilot& p, const PilotSense& s, Vec3f aim, Vec3f near, Want
                p.set.ahead_bodies ? s.others : std::span<const OtherBox>{},
                &p.g->move};
   st.harm = p.set.walk_falls;
+  if (p.set.walk_edges) st.pit_z = way_floor(p, s.origin, across({}, s.velocity) * st.horizon);
   st.steps = p.set.stair_free;
   WalkKeys keys;
   WalkSeen seen[kWalkWays];

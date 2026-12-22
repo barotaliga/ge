@@ -86,9 +86,20 @@ float fall_in_time(const MoveWorld& world, const MoveSettings& set, Vec3f from, 
 // Whether the water at `c` is open to a fall from the height of `o` over it: a ledge over its own
 // pool has water right under its floor, which nobody falls into (e4m1's boxes over the flooded
 // hall: the nearest water of the ledge's every node was under the ledge).
-bool open_from(const MoveWorld& world, Vec3f o, Vec3f c) {
-  const Vec3f over{c.x, c.y, o.z};
-  return box_free(world, over) && player_trace(world, over, c).fraction >= 1;
+// `c` moves aside to where the fall is open when it is not over the cell's own middle: a shaft
+// narrower than a cell between two columns of them (e1m4's secret over the flooded hall, 24 units
+// across: he climbed up it by the way and stood on the ledge until time ran out).
+bool open_from(const MoveWorld& world, Vec3f o, Vec3f& c) {
+  constexpr float kAside = 12;
+  constexpr Vec3f kShifts[] = {
+      {0, 0, 0}, {-kAside, 0, 0}, {kAside, 0, 0}, {0, -kAside, 0}, {0, kAside, 0}};
+  for (const Vec3f& by : kShifts) {
+    const Vec3f in = c + by, over{in.x, in.y, o.z};
+    if (!box_free(world, over) || player_trace(world, over, in).fraction < 1) continue;
+    c = in;
+    return true;
+  }
+  return false;
 }
 
 bool proven_out(const MoveWorld& world, const MoveSettings& set, Vec3f from, Vec3f to,
@@ -301,12 +312,76 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
       queue.push_back(static_cast<int32_t>(d));
     }
   }
+  // The mouths of tunnels lower than the grid's cells: a cell whose middle is in the ceiling or
+  // the floor and whose box fits a little higher or lower (`kWetAt`; e2m5's moat, its one way out
+  // a slot 16 units high). Only the ones on the way from air to water nothing else joins to it are
+  // kept: along every pool's floor and ceiling they would double its cells.
+  std::vector<uint8_t> slot(n, 0);  // the place in kWetAt, of a slot's cell
+  const auto place = [&](int32_t i, int32_t j, int32_t k) {
+    Vec3f p = centre(i, j, k);
+    p.z += kWetAt[slot[index(i, j, k)]] * cell;
+    return p;
+  };
+  const auto slot_at = [&](int32_t i, int32_t j, int32_t k) {
+    if (box_free(world, centre(i, j, k))) return uint8_t{0};
+    for (uint8_t at = 2; at <= kWetTries; at++)
+      if (swum_at(world, centre(i, j, k) + Vec3f{0, 0, kWetAt[at] * cell})) return at;
+    return uint8_t{0};
+  };
+  bool cut_off = false;  // water no grid step joins to air
+  for (size_t c = 0; c < n && !cut_off; c++) cut_off = swum[c] && to_air[c] == kFar;
+  if (cut_off) {
+    std::vector<int32_t> joined, back(n, -1);
+    std::vector<uint8_t> tried(n, 0);
+    size_t at_queue = 0, at_joined = 0;
+    while (at_queue < queue.size() || at_joined < joined.size()) {
+      // The nearest to air first, of the open water's cells and of those joined through slots.
+      const bool open =
+          at_joined == joined.size() ||
+          (at_queue < queue.size() && to_air[static_cast<size_t>(queue[at_queue])] <=
+                                          to_air[static_cast<size_t>(joined[at_joined])]);
+      const auto c = static_cast<size_t>(open ? queue[at_queue++] : joined[at_joined++]);
+      const auto i = static_cast<int32_t>(c % static_cast<size_t>(nx));
+      const auto j = static_cast<int32_t>((c / static_cast<size_t>(nx)) % static_cast<size_t>(ny));
+      const auto k = static_cast<int32_t>(c / (static_cast<size_t>(nx) * static_cast<size_t>(ny)));
+      for (const auto& s : kNear) {
+        const int32_t a = i + s[0], b = j + s[1], e = k + s[2];
+        if (a < 0 || b < 0 || e < 0 || a >= nx || b >= ny || e >= nz) continue;
+        const size_t d = index(a, b, e);
+        if (to_air[d] != kFar) continue;
+        if (!swum[d] && !tried[d]) {
+          tried[d] = 1;
+          slot[d] = slot_at(a, b, e);
+        }
+        if (!swum[d] && slot[d] == 0) continue;
+        if (player_trace(world, place(i, j, k), place(a, b, e)).fraction < 1) continue;
+        to_air[d] = static_cast<uint16_t>(to_air[c] + 1);
+        back[d] = static_cast<int32_t>(c);
+        joined.push_back(static_cast<int32_t>(d));
+      }
+    }
+    std::vector<uint8_t> kept(n, 0);
+    for (const int32_t j : joined)
+      if (swum[static_cast<size_t>(j)])
+        for (int32_t c = j; c >= 0 && !kept[static_cast<size_t>(c)];
+             c = back[static_cast<size_t>(c)])
+          kept[static_cast<size_t>(c)] = 1;
+    for (size_t c = 0; c < n; c++) {
+      if (slot[c] == 0) continue;
+      if (kept[c]) {
+        swum[c] = 1;
+        out.slots++;
+      } else {
+        slot[c] = 0;
+      }
+    }
+  }
   const auto breath_cells = static_cast<int32_t>(set.breath_reach / cell);
   // The swim nodes, in cell order.
   for (int32_t k = 0; k < nz; k++)
     for (int32_t j = 0; j < ny; j++)
       for (int32_t i = 0; i < nx; i++) {
-        const Vec3f c = centre(i, j, k);
+        const Vec3f c = place(i, j, k);
         if (!swum[index(i, j, k)]) continue;
         if (to_air[index(i, j, k)] > breath_cells) {
           out.breathless++;
@@ -321,7 +396,7 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
         out.cells++;
       }
   std::vector<NavExtraLink> extra;
-  // Cell to cell, the box free half-way.
+  // Cell to cell, the box free half-way (all the way, into a slot).
   static const int32_t kStep[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
   for (int32_t k = 0; k < nz; k++)
     for (int32_t j = 0; j < ny; j++)
@@ -333,8 +408,11 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
           if (ii >= nx || jj >= ny || kk >= nz) continue;
           const int32_t b = g.swim_node[index(ii, jj, kk)];
           if (b < 0) continue;
-          const Vec3f p = centre(i, j, k), r = centre(ii, jj, kk);
-          if (!box_free(world, {(p.x + r.x) * 0.5f, (p.y + r.y) * 0.5f, (p.z + r.z) * 0.5f}))
+          const Vec3f p = place(i, j, k), r = place(ii, jj, kk);
+          const bool narrow = slot[index(i, j, k)] != 0 || slot[index(ii, jj, kk)] != 0;
+          if (narrow
+                  ? player_trace(world, p, r).fraction < 1
+                  : !box_free(world, {(p.x + r.x) * 0.5f, (p.y + r.y) * 0.5f, (p.z + r.z) * 0.5f}))
             continue;
           extra.push_back({a, b, NavKind::swim, set.cell_s});
           extra.push_back({b, a, NavKind::swim, set.cell_s});
@@ -353,7 +431,7 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
         if (!box_free(world, under) || water_contents(world, under) <= kContentsWater) continue;
         out.proofs++;
         MoveState ms;
-        ms.origin = centre(i, j, k);
+        ms.origin = place(i, j, k);
         MoveCmd c;
         c.msec = 13;
         c.angles = {kSinkPitch, 0, 0};
@@ -406,7 +484,7 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
         for (int32_t k = std::min(ck, nz - 1); k >= 0; k--) {
           const int32_t w = g.swim_node[index(i, j, k)];
           if (w < 0) continue;
-          const Vec3f c = centre(i, j, k);
+          Vec3f c = place(i, j, k);
           const float dx = c.x - o.x, dy = c.y - o.y;
           const float d = std::sqrt(dx * dx + dy * dy);
           if (d <= set.fall_across && o.z - c.z > set.climb && (best < 0 || d < best_d) &&
@@ -446,10 +524,10 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
           if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) continue;
           const int32_t w = g.swim_node[index(i, j, k)];
           if (w < 0) continue;
-          const Vec3f d = centre(i, j, k) - o;
+          const Vec3f d = place(i, j, k) - o;
           if (d.z > 0 || -d.z > set.climb) continue;
           const float dd = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-          if (dd <= set.exit_reach) near.push_back({dd, w, centre(i, j, k)});
+          if (dd <= set.exit_reach) near.push_back({dd, w, place(i, j, k)});
         }
     if (near.empty()) {
       fall_ins(a, o);
@@ -464,7 +542,9 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
     bool out_proven = false;
     for (size_t x = 0; x < near.size() && static_cast<int>(x) < set.exit_tries; x++) {
       out.proofs++;
-      const float s = out_time(world, set.move, near[x].at, o, set.prove_s);
+      float s = out_time(world, set.move, near[x].at, o, set.prove_s);
+      if (s < 0 && set.down != nullptr)
+        s = out_time(*set.down, set.move, near[x].at, o, set.prove_s);
       if (s < 0) continue;
       extra.push_back({near[x].node, static_cast<int32_t>(a), NavKind::swim, s});
       extra.push_back({static_cast<int32_t>(a), near[x].node, NavKind::swim, set.in_s});

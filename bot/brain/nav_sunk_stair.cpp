@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <string>
 
 #include "bot/brain/entities.hpp"
@@ -104,6 +105,24 @@ bool covers_stair(ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs, const MoveWo
   return static_cast<int>(floors.size()) >= kSteps && top >= maxs.z - kUnderTop;
 }
 
+namespace {
+
+// Whether a bridge is a pillar the map starts sunk in its floor.
+bool sinks(const NavBridge& br) { return br.solid > 0 && br.spawn.z < br.out_at.z; }
+
+}  // namespace
+
+std::unique_ptr<MoveWorld> pillars_down(const MoveWorld& world,
+                                        std::span<const NavBridge> bridges) {
+  std::unique_ptr<MoveWorld> down;
+  for (const NavBridge& br : bridges) {
+    if (!sinks(br)) continue;
+    if (!down) down = std::make_unique<MoveWorld>(world);
+    down->solids[br.solid].origin = br.spawn;
+  }
+  return down;
+}
+
 int64_t nav_bridge_under(const MoveWorld& world, const ge::shooter::MoveSettings& move,
                          const NavSettings& set, std::vector<NavBridge>& bridges, NavGraph& g) {
   namespace sh = ge::shooter;
@@ -111,16 +130,10 @@ int64_t nav_bridge_under(const MoveWorld& world, const ge::shooter::MoveSettings
   constexpr float kStand = 24;   // a player's origin over the floor he stands on
   constexpr float kLevel = 40;   // and that floor this near the pillar's top, up or down
   constexpr float kLand = 40;    // the far floor's node this near the point straight across
-  const auto sinks = [](const NavBridge& br) { return br.solid > 0 && br.spawn.z < br.out_at.z; };
-  std::unique_ptr<sh::MoveWorld> down;  // every pillar where the map starts it
+  const std::unique_ptr<sh::MoveWorld> down = pillars_down(world, bridges);
   std::vector<NavExtraLink> links;
   for (NavBridge& br : bridges) {
     if (!sinks(br)) continue;
-    if (!down) {
-      down = std::make_unique<sh::MoveWorld>(world);
-      for (const NavBridge& o : bridges)
-        if (sinks(o)) down->solids[o.solid].origin = o.spawn;
-    }
     const sh::Solid& so = down->solids[br.solid];
     const sh::Vec3f lo = so.origin + so.mins, hi = so.origin + so.maxs;
     const float stand = hi.z + kStand;

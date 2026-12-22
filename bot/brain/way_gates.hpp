@@ -46,6 +46,10 @@ void way_wake_gates(WayThrough& w, const BotView& s);
 bool way_touch_opened(const WayThrough& w, const ge::shooter::Edict& de, int32_t e,
                       ge::shooter::Vec3f self);
 
+// A fall through a trigger that opens the doors lying under it is not shut by them (e1m6's shaft:
+// the pillars filling it sink into a stair under whoever drops onto them): those crossings go.
+void way_fall_opens(WayThrough& w, const NavGraph& g, const BotView& s);
+
 // A trigger reaching across the doors it opens is walked into on his side of them (a node in its
 // box he reaches), not at the node first chosen beyond them.
 void way_trigger_sides(WayThrough& w, const NavGraph& g);

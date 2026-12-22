@@ -38,6 +38,7 @@ namespace {
 
 constexpr float kGateWide = 64;      // an explosive narrower both ways is no way's gate, units
 constexpr float kButtonClose = 320;  // at a button's spot this near, he presses it, units
+constexpr float kSillRoom = 4;  // a jump up lands on a sill before a shut gate this wide, units
 
 }  // namespace
 
@@ -78,7 +79,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.prey_left.assign(s.sv.edicts.size(), -1);
   w.prey_tries.assign(s.sv.edicts.size(), 0);
   w.prey_spent.assign(s.sv.edicts.size(), 0);
-  w.arm_ent = -1;
+  w.prey_full.assign(s.sv.edicts.size(), 0);
+  w.arm_ent = w.tend_ent = -1;
   w.arm_tick = 0;
   w.arm_spent.assign(s.sv.edicts.size(), 0);
   w.arm_left.assign(s.sv.edicts.size(), 0);
@@ -96,6 +98,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.crossings.clear();
   w.walls.clear();
   w.closers.clear();
+  w.leaves.clear();
   w.closed_shut.clear();
   w.closed_from.clear();
   w.closed_was.clear();
@@ -316,9 +319,11 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
                                : spec.brushes       ? spec.brushes->models.size()
                                                     : 0;
     const bool brush = m > 0 && static_cast<size_t>(m) < model_count;
-    if (std::strcmp(cn, "func_door") == 0 && brush)
-      way_note_closer(w, s, edict_of(s, model), sb::block_value(b, "spawnflags"),
-                      name != nullptr && name[0] != 0);
+    if (std::strcmp(cn, "func_door") == 0 && brush) {
+      const char* sf = sb::block_value(b, "spawnflags");
+      way_note_closer(w, s, edict_of(s, model), sf, name != nullptr && name[0] != 0);
+      way_note_leaf(w, s, edict_of(s, model), sf, sb::block_value(b, "wait"));
+    }
     WayStep st;
     // Whether the mode spawned this brush entity (a trigger keeps no model once spawned, so it is
     // known by its box): r1m5's deathmatch trigger by the silver door stood him there for good.
@@ -371,17 +376,22 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       st.lo = {o.x - 16, o.y - 16, o.z};
       st.hi = {o.x + 16, o.y + 16, o.z + 32};
       st.node = way_node_in(g, st.lo, st.hi);
+      st.lies = way_key_lying(s, o);
       st.name = cn;
       w.steps.push_back(st);
       continue;
-    } else if (w.complete && target &&
+    } else if (std::vector<int> shut_by;
+               target &&
                (std::strncmp(cn, "weapon_", 7) == 0 || std::strncmp(cn, "ammo_", 5) == 0 ||
-                std::strncmp(cn, "item_", 5) == 0)) {
-      // (`complete`) A thing that fires its target when taken (base1's shotgun in the east wing:
-      // two soldiers come for it): walked over, like a trigger.
+                std::strncmp(cn, "item_", 5) == 0) &&
+               (w.complete || opens(target, shut_by))) {
+      // A thing that fires its target when taken: walked over, like a trigger. One that opens a
+      // door is on the way out (e2m6's rune, before the exit's gate); any other is taken only for
+      // the map's whole count (`complete`: base1's shotgun, two soldiers come for it).
       const char* org = sb::block_value(b, "origin");
       if (!org) continue;
       st.kind = WayKind::trigger;
+      st.taken = true;
       st.target = target;
       st.opens = opens(target, st.doors);
       const sh::Vec3f o = origin_of(org);
@@ -462,6 +472,16 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         w.locked_turns.push_back(0);
         gates.push_back(e);
         way_trap_floor(w, nav.bridges, e);  // a trap's floor where it rests for good
+        // One he rides stands at its first stop until it is called: its top at any other is shut
+        // with it (e2m4's ring over the pit: he waited beside its button for a train that nobody
+        // had started).
+        for (size_t n = 0; n < g.nodes.size(); n++)
+          if (g.nodes[n].mover == e && g.nodes[n].stop > 0) w.node_door[n] = e;
+        // One on a round with no last stop runs for good once called: back at its first stop on
+        // its way round, it is not to be called again (e2m6's two: he turned from the one he
+        // waited for to their trigger each time either passed its start).
+        for (const sb::NavMover& mv : g.movers)
+          if (mv.ent == e && sb::moving_platform(mv) && mv.end_stop < 0) w.plats.push_back(e);
       }
       continue;
     } else if (std::strcmp(cn, "func_togglewall") == 0 && name && brush) {
@@ -533,10 +553,21 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
             w.locked_turns.push_back(kLockedOut);
             for (const int32_t n : br.nodes) w.node_door[static_cast<size_t>(n)] = e;
           }
+        // A lift called from on it (map_nav's `called_lift`): a car, its button pressed first.
+        for (const sb::NavMover& mv : g.movers)
+          if (mv.ent == e && sb::ridden(mv)) {
+            w.cars.push_back(e);
+            w.cars_at.push_back(mv.rest);
+          }
         continue;
       }
       const int e = edict_of(s, model);
       if (e < 0) continue;
+      // A floor that sinks for good once called (map_nav's `sinks_for_good`): floor until then, and
+      // what lies below is reached through it, so it is never shut to him.
+      bool slab = false;
+      for (const NavBridge& br : nav.bridges) slab = slab || (br.ent == e && br.sink_s > 0);
+      if (slab) continue;
       // A floor that sinks under its button and comes back (the nav rides it from where it
       // sinks to, map_nav's sink lift) is a lift, not a barrier: barred, its top kept him on it for
       // good.
@@ -581,6 +612,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       w.locked_at.push_back(spawned_at(b));
       w.locked_turns.push_back(0);
       gates.push_back(e);
+      // One with a lock as well opens to its key like any other (e2m5's last, named only for the
+      // ambush behind it: he stood before it with its key).
+      const int locks = quake_keys && sf ? std::atoi(sf) & 24 : 0;
+      if (locks != 0) w.key_doors.push_back({e, (locks & 16) != 0 ? kKeySilver : kKeyGold});
       // A bridge it slides out into (map_nav.hpp `slides_out`): its nodes are shut till it moves.
       for (const NavBridge& br : nav.bridges)
         if (br.ent == e && !br.floor && !br.turns)
@@ -692,6 +727,17 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         if (target) st.target = target;
       }
     }
+    // One behind doors something else opens waits for what opens them.
+    for (const int d : bs.behind)
+      for (const sb::EntityBlock& b : blocks) {
+        const char* model = sb::block_value(b, "model");
+        const char* name = sb::block_value(b, "targetname");
+        const sh::Edict& de = s.sv.edicts[static_cast<size_t>(d)];
+        if (model && name && de.modelindex > 0 &&
+            static_cast<size_t>(de.modelindex) < s.models.size() &&
+            s.models[static_cast<size_t>(de.modelindex)] == model)
+          way_gate_names(st, name, blocks, s);
+      }
     // One whose target, or a relay's it fires, changes the level is an exit pressed (base2's
     // lift down to bunk1: its button fires the level change through a relay).
     {
@@ -810,7 +856,12 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
             (l.kind == sb::NavKind::drop || l.kind == sb::NavKind::jump) && to.z < n.origin.z;
         // A bridge still in is no floor: every link onto it is shut with it (e3m3's stair out of
         // the lava, taken for up when it had sunk again).
-        if (w.node_door[static_cast<size_t>(l.to)] == e || hits(n.origin, to) ||
+        // A jump up onto the sill the gate leaves itself, a hair wide, is none (e2m4's before the
+        // silver key: its nodes ran along the sill and round the gate's end).
+        const bool on_sill = l.kind == sb::NavKind::jump && l.mover == e && to.z > n.origin.z &&
+                             way_link_in_box(to, to, lo - sh::Vec3f{kSillRoom, kSillRoom, 0},
+                                             hi + sh::Vec3f{kSillRoom, kSillRoom, 0}, false);
+        if (w.node_door[static_cast<size_t>(l.to)] == e || on_sill || hits(n.origin, to) ||
             (falls &&
              (hits(n.origin, {to.x, to.y, n.origin.z}) || hits({to.x, to.y, n.origin.z}, to))))
           w.crossings.push_back({li, static_cast<int32_t>(a), e});
@@ -835,24 +886,34 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       if (w.locked[k] == e) w.locked_back[k] = back;
   }
   way_blast_steps(w, f, nav, s);
-  // (`complete`) A trigger or a secret whose node the start does not reach (a strip at the foot of
-  // a ledge over water, its node on the ledge): a node he reaches that stands by its box instead.
-  if (w.complete) {
-    const int32_t start = sb::nav_nearest(g, s.sv.edicts[1].origin);
-    ge::ai::Search reach;
-    if (start >= 0) sb::nav_reach(g, start, reach);
+  // A way out, and (`complete`) a trigger or a secret, whose node the start does not reach (e2m6's
+  // exit under an arch, its node on top of the arch; a strip at the foot of a ledge over water, its
+  // node on the ledge): a node he reaches that stands by its box instead.
+  const int32_t start = sb::nav_nearest(g, s.sv.edicts[1].origin);
+  ge::ai::Search reach;
+  if (start >= 0) {
+    sb::nav_reach(g, start, reach);
     for (WayStep& st : w.steps) {
-      if ((st.kind != WayKind::trigger && st.kind != WayKind::secret) || start < 0 ||
-          (st.node >= 0 && reach.reached(st.node)))
+      const bool asked =
+          st.kind == WayKind::exit ||
+          (w.complete && (st.kind == WayKind::trigger || st.kind == WayKind::secret));
+      // (An exit's node beside its box is good enough only where none he reaches is in it: e2m6's
+      // are on the gate before it, sunk by the time he comes.)
+      if (!asked || (st.node >= 0 && reach.reached(st.node) &&
+                     (st.kind != WayKind::exit ||
+                      touches(g.nodes[static_cast<size_t>(st.node)].origin, st.lo, st.hi))))
         continue;
       const sh::Vec3f mid = (st.lo + st.hi) * 0.5f, grow{kWayTouchBy, kWayTouchBy, kWayTouchBy};
       int32_t best = -1;
       float best_d = 0;
       for (size_t n = 0; n < g.nodes.size(); n++) {
         const sh::Vec3f o = g.nodes[n].origin;
-        if (!reach.reached(static_cast<int32_t>(n)) || !touches(o, st.lo - grow, st.hi + grow))
+        const bool in = touches(o, st.lo, st.hi), near = touches(o, st.lo - grow, st.hi + grow);
+        // In its box first, reached from the start or not (what opens on the way may lead there).
+        if (!(in && st.kind == WayKind::exit) && !(near && reach.reached(static_cast<int32_t>(n))))
           continue;
-        const float d = dist(o, mid);
+        const float d = dist(o, mid) + (in ? 0.f : 2e6f) +
+                        (reach.reached(static_cast<int32_t>(n)) ? 0.f : 1e6f);
         if (best < 0 || d < best_d) {
           best = static_cast<int32_t>(n);
           best_d = d;
@@ -860,8 +921,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       }
       if (best < 0) continue;
       st.node = best;
-      st.reach_in = true;
+      st.reach_in = !touches(g.nodes[static_cast<size_t>(best)].origin, st.lo, st.hi);
     }
+  }
+  if (w.complete) {
     // One no node stands by, in a crawl's cell (a nook under a floor): crawled to from the end of
     // that crawl he reaches, the nearest way.
     for (WayStep& st : w.steps) {
@@ -885,6 +948,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     }
     if (start >= 0) way_fall_steps(w, nav, s, reach);
   }
+  way_fall_opens(w, g, s);
   way_exit_links(w, g);  // an exit is walked into only as the step he is on
   way_key_monsters(w, s, blocks);
 }

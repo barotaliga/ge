@@ -18,6 +18,7 @@
 #include "bot/brain/brink.hpp"
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/pilot_rim.hpp"
+#include "shooter/trace.hpp"
 
 namespace ge::shooterbots::fighter_parts {
 
@@ -82,6 +83,11 @@ void bridge_errand(Fighter& f, double t);
 // `item` (-1: none).
 void noroute_watch(Fighter& f, sh::Vec3f me, double t, int32_t no_route_to, int32_t item,
                    ge::ai::Why* why);
+// The world's line from `a` to `b` clear (no player stops it).
+inline bool clear_line(const BotView& s, sh::Vec3f a, sh::Vec3f b) {
+  return sh::trace_move(s.sv, a, {}, {}, b, sh::kTraceNoMonsters, -1).fraction >= 1;
+}
+
 // Whether item `i` is set aside as a goal now (`noroute`).
 inline bool route_lost(const Fighter& f, int32_t i, double t) {
   return i >= 0 && i == f.noroute_item && t < f.noroute_until;
@@ -91,6 +97,7 @@ inline bool route_lost(const Fighter& f, int32_t i, double t) {
 // overshoots its takeoff (dm2's launcher gap, its takeoff 7 units from the lip) is braked there;
 // and (`jumpbrink`) the run at a jump over a pit while it heads off the jump's line.
 inline bool brink_feet_free(const Fighter& f, const sh::MoveCmd& cmd) {
+  if (f.shore >= 0 || !f.dive.empty()) return false;  // (`harmout`) the way out is over it
   const PilotMode pm = f.bot.pilot.pilot.mode;
   if (pm == PilotMode::run_up)
     return f.features[Feature::runupbrink] && (cmd.buttons & sh::kButtonJump) == 0;

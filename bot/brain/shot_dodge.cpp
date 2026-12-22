@@ -1,0 +1,187 @@
+// The step off a shot's line: its declarations and rules in shot_dodge.hpp.
+//
+// ge:summary The watch kept on shots in view, where each passes him, and the step off its line
+// ge:keywords shot_dodge shot_pass sidestep incoming projectile
+// ge:skill shooterbots bots
+// ge:test tests/shooterbots_shot_dodge_test.cpp
+#include "bot/brain/shot_dodge.hpp"
+
+#include <cmath>
+
+#include "bot/brain/dodge.hpp"
+#include "bot/brain/fighter_parts.hpp"
+#include "core/libm/libm.hpp"
+#include "core/math.hpp"
+
+namespace ge::shooterbots {
+
+using fighter_parts::clear_line;
+
+namespace {
+
+constexpr double kReact_s = 0.25;   // watched this long before he moves, a person's choice of side
+constexpr double kAhead_s = 1.2;    // one that arrives later is not his worry yet
+constexpr double kForget_s = 0.3;   // not seen this long: gone, burst or out of view
+constexpr double kCourse_s = 0.02;  // its course is known once it is watched this long
+constexpr float kSeen = 50;         // in view: this far off the view's axis, degrees
+constexpr float kHeard = 250;       // a grenade this near is heard bouncing, units
+constexpr float kNail = 32;         // a shot no wider than this is a nail, units
+constexpr double kStruck_s = 3;     // struck this lately, he knows he stands in a line of fire, s
+constexpr float kFar = 1200;        // a shot farther off is not watched, units
+constexpr float kOver = 120;        // one that passes this far over or under him is let go by
+constexpr float kSlow = 150;        // slower than this it has come to rest, units/s
+constexpr float kLying = 100;       // one that hurts from this far blasts, and lies till it does
+constexpr float kLip = 32;          // over the lip of a stair it lies behind, units
+constexpr double kFuse_s = 2.5;     // a grenade lies this long at most, s
+constexpr float kLeave = 32;        // he runs until he is this much past its blast, units
+constexpr float kAcross = 0.38f;    // an axis is pressed with this much of the way along it
+constexpr double kDeg = 180.0 / ge::core::kPi;
+
+float flat(sh::Vec3f v) { return std::sqrt(v.x * v.x + v.y * v.y); }
+
+// The watch on entity `ent` (a new one takes the place of the longest unseen).
+SeenShot& watch_of(Fighter& f, int ent, double t) {
+  SeenShot* old = &f.shots[0];
+  for (SeenShot& w : f.shots) {
+    if (w.ent == ent && t - w.last_t < kForget_s) return w;
+    if (w.last_t < old->last_t) old = &w;
+  }
+  *old = {};
+  old->ent = ent;
+  return *old;
+}
+
+bool in_view(const Fighter& f, sh::Vec3f eye, sh::Vec3f at) {
+  const sh::Vec3f d = at - eye;
+  const double yaw = ge::core::libm::atan2(d.y, d.x) * kDeg;
+  const double pitch = -ge::core::libm::atan2(d.z, flat(d)) * kDeg;
+  return std::fabs(std::remainder(yaw - f.bot.yaw, 360.0)) < kSeen &&
+         std::fabs(pitch - f.bot.pitch) < kSeen;
+}
+
+// Every shot in view taken in: where it is now, and its course off where it was.
+void watch_shots(Fighter& f, const BotView& s, sh::Vec3f eye, double t) {
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const ge::shooter::WorldEntity& w = s.world.entities[static_cast<size_t>(e)];
+    if (w.free || w.modelindex <= 0 || static_cast<size_t>(w.modelindex) >= s.models.size())
+      continue;
+    const sh::Vec3f d = w.origin - eye;
+    if (d.x * d.x + d.y * d.y > kFar * kFar) continue;
+    const float room = f.arsenal->shot_room(s.models[static_cast<size_t>(w.modelindex)]);
+    // (A nail is stepped out of in a campaign alone, where a trap in a wall throws them down one
+    // line; a player's stream follows him, and is the fight's own weaving.)
+    if (room <= 0 || (room < kNail && !f.range_fall)) continue;
+    // A grenade near him is heard bouncing, his back turned or not; and so is the next shot down
+    // a line one has just struck him from.
+    const bool heard = (room >= kLying || (f.range_fall && t - f.blow_from_t < kStruck_s)) &&
+                       flat(d) < kHeard && std::fabs(d.z) < kOver;
+    if (!heard && !in_view(f, eye, w.origin)) continue;
+    // (One that lies behind the lip of a stair is heard there all the same: e2m2, his own thrown
+    // down the steps before him and walked onto as it burst, the quad just picked up.)
+    if (!clear_line(s, eye, w.origin) &&
+        (!heard || room < kLying || !clear_line(s, eye, w.origin + sh::Vec3f{0, 0, kLip})))
+      continue;
+    SeenShot& shot = watch_of(f, e, t);
+    if (shot.first_t < 0) shot.first_t = t, shot.from = w.origin, shot.from_t = t;
+    shot.last_t = t;
+    shot.at = w.origin;
+    shot.room = room;
+    // A bounce or a lob bends its course: worked out anew a few times a second.
+    if (t - shot.from_t >= kCourse_s && (flat(w.origin - shot.from) > 1 || t - shot.from_t > 0.1)) {
+      shot.course = (w.origin - shot.from) * static_cast<float>(1.0 / (t - shot.from_t));
+      if (t - shot.from_t > 0.1) shot.from = w.origin, shot.from_t = t;
+    }
+  }
+}
+
+// Whether a grenade seen come to rest may still lie there: it bursts when its fuse is out.
+bool lies(const SeenShot& w, double t) {
+  return w.ent >= 0 && w.room >= kLying && t - w.first_t >= kReact_s && t - w.first_t < kFuse_s &&
+         flat(w.course) < kSlow;
+}
+
+// The run along `way` (degrees) on `cmd`'s keys, the view left where it is.
+void run_along(sh::MoveCmd& cmd, double way) {
+  const double rel = (way - cmd.angles.y) / kDeg;
+  const auto ahead = static_cast<float>(ge::core::libm::cos(rel));
+  const auto left = static_cast<float>(ge::core::libm::sin(rel));
+  cmd.forward = static_cast<int16_t>(std::fabs(ahead) < kAcross ? 0 : ahead > 0 ? 400 : -400);
+  cmd.side = static_cast<int16_t>(std::fabs(left) < kAcross ? 0 : left > 0 ? -400 : 400);
+}
+
+// THE GRENADE AT HIS FEET: one come to rest within its blast of him is run from, his own as much
+// as an ogre's: straight away from it, else past it to the side that is clear.
+bool leave_lying(Fighter& f, const BotView& s, int me, sh::Vec3f self, double t, sh::MoveCmd& cmd) {
+  for (SeenShot& w : f.shots) {
+    if (!lies(w, t) || s.world.entities[static_cast<size_t>(w.ent)].free) continue;
+    const sh::Vec3f off = self - w.at;
+    // (In a campaign from as far as he keeps his own blasts: with the quad on, or low on health,
+    // the edge of one is enough: e2m2, 120 health at 117 units.)
+    const float leave = std::fmax(w.room + kLeave, f.range_fall ? f.blast_near : 0);
+    if (flat(off) > leave || std::fabs(off.z) > kOver) continue;
+    const double out = ge::core::libm::atan2(off.y, off.x) * kDeg;
+    for (const double turn : {0.0, 45.0, -45.0, 90.0, -90.0}) {
+      if (!dodge_clear(s.sv, self, static_cast<float>(out + turn + 90), 1, me)) continue;
+      run_along(cmd, out + turn);
+      f.stats.shots_dodged += !w.stepped;
+      w.stepped = true;
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+ShotPass shot_pass(sh::Vec3f at, sh::Vec3f v, sh::Vec3f self, sh::Vec3f run) {
+  const sh::Vec3f rel = self - at, closing = v - run;
+  const double cc = closing.x * closing.x + closing.y * closing.y;
+  if (cc < 1) return {};
+  ShotPass p;
+  p.in_s = (rel.x * closing.x + rel.y * closing.y) / cc;
+  p.off = rel - closing * static_cast<float>(p.in_s);
+  return p;
+}
+
+bool shot_dodge(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
+  if (!f.features[Feature::shotdodge] || f.arsenal->shot_room == nullptr) return false;
+  const ge::shooter::WorldEntity& self = s.world.entities[static_cast<size_t>(me)];
+  const sh::Vec3f eye{self.origin.x, self.origin.y, self.origin.z + f.bot.senses.set.view_height};
+  watch_shots(f, s, eye, t);
+  const PilotMode mode = f.bot.pilot.pilot.mode;
+  if ((self.flags & sh::kFlagOnGround) == 0 || self.waterlevel > 1 || mode == PilotMode::run_up ||
+      mode == PilotMode::jump || mode == PilotMode::air || mode == PilotMode::grenade ||
+      mode == PilotMode::ride)
+    return false;
+  SeenShot* next = nullptr;
+  ShotPass pass;
+  for (SeenShot& w : f.shots) {
+    if (w.ent < 0 || t - w.last_t > kForget_s || t - w.first_t < kReact_s || flat(w.course) < kSlow)
+      continue;
+    // Where he is going without it: once he steps aside the step is held until it has gone by.
+    const ShotPass p =
+        shot_pass(w.at, w.course, self.origin, w.side != 0 ? sh::Vec3f{} : self.velocity);
+    const double over = w.at.z + w.course.z * p.in_s - self.origin.z;
+    if (p.in_s < 0 || p.in_s > kAhead_s || flat(p.off) > w.room || std::fabs(over) > kOver)
+      continue;
+    if (next == nullptr || p.in_s < pass.in_s) next = &w, pass = p;
+  }
+  if (next == nullptr) return leave_lying(f, s, me, self.origin, t, cmd);
+  // Off its line: across its course, on the side he passes it already.
+  const double line = ge::core::libm::atan2(next->course.y, next->course.x) * kDeg;
+  if (next->side == 0)
+    next->side = next->course.x * pass.off.y - next->course.y * pass.off.x < 0 ? -1 : 1;
+  for (int i = 0; i < 2; i++) {
+    const float way = static_cast<float>(line + 90.0 * next->side);
+    if (dodge_clear(s.sv, self.origin, way + 90, 1, me)) {
+      run_along(cmd, way);
+      f.stats.shots_dodged += !next->stepped;
+      next->stepped = true;
+      return true;
+    }
+    next->side = -next->side;
+  }
+  return false;
+}
+
+}  // namespace ge::shooterbots

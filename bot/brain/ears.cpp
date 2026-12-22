@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/blow_look.hpp"
 #include "bot/brain/entities.hpp"
 #include "bot/brain/foe_ledger.hpp"
 #include "bot/brain/knowledge.hpp"
@@ -127,6 +128,7 @@ EarNews fighter_hear(Fighter& f, const ge::shooterbots::BotView& s, int me, sh::
       sb::sense_heard(f.bot.senses, h.ent, me, place, t, f.why);
     }
   }
+  blow_note(f, s, me, t);
   // A BLOW FROM AFAR: a hit whose origin lies past kBlowNear is the enemy heard there (a person
   // shot from behind turns to it): the one believed nearest it, else any player not of its team.
   for (const sh::Vec3f& from : f.hurt_from) {
