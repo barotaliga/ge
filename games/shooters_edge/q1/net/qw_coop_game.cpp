@@ -31,18 +31,23 @@ std::string rule(const gs::ServerConfig& c, const char* name, const char* fallba
   return it == c.rules.end() || it->second.empty() ? std::string(fallback) : it->second;
 }
 
-// The campaign's map loader: from the folder, else the supply.
+// The map `name` read into `g.next`: from the folder, else the supply.
+bool read_ahead(void* ctx, const std::string& name, std::string& error) {
+  CoopGame& g = *static_cast<CoopGame*>(ctx);
+  if (g.supply != nullptr) {
+    g.next = g.supply(name);
+    if (!g.next) error = "There is no map called " + name + ".";
+  } else {
+    g.next = cl::load_named_map(g.files, name, error);
+  }
+  return g.next != nullptr;
+}
+
+// The campaign's map loader.
 bool load_map(void* ctx, const std::string& name, sv::MapSpec& out, std::string& error) {
   CoopGame& g = *static_cast<CoopGame*>(ctx);
-  std::unique_ptr<cl::LoadedMap> m;
-  if (g.supply != nullptr) {
-    m = g.supply(name);
-    if (!m) error = "There is no map called " + name + ".";
-  } else {
-    m = cl::load_named_map(g.files, name, error);
-  }
-  if (!m) return false;
-  g.map = std::move(m);
+  if ((!g.next || g.next->name != name) && !read_ahead(ctx, name, error)) return false;
+  g.map = std::move(g.next);
   out = g.map->spec;
   return true;
 }
@@ -93,6 +98,7 @@ std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& erro
   co.server.loop.max_edicts = 1024;
   co.server.loop.maxclients = cl::kPartyMost + 1;  // eight players: what a browser reads
   co.load = load_map;
+  co.read_ahead = read_ahead;
   co.load_ctx = g.get();
   co.server.model_bounds = &cl::search_path_model_bounds;
   co.server.model_ctx = &g->files;

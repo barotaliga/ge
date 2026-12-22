@@ -105,7 +105,7 @@ bool frame(void* d, const sh::Packet* local, int count, int64_t now_us, std::str
   if (o.login) qw_login_frame(*o.login);
   sv::Campaign& c = *o.c;
   const sv::RulesCommon& now = *c.server;
-  if (now.pending_map.empty()) return true;
+  if (now.pending_map.empty() || !sv::campaign_next_read(c)) return true;
   const std::string map = now.pending_map;
   const sv::MapChange change = now.pending_change;
   qw_unbind(o.s);

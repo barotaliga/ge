@@ -392,7 +392,8 @@ struct Listen {
   std::unique_ptr<ListenHost> host;
   std::unique_ptr<ge::server::ServerAccounts> accounts;  // a match's logins' (`opt.login`)
   std::unique_ptr<CampaignHost> campaign_host;           // a campaign's host (null in a match)
-  std::unique_ptr<LoadedMap> next;  // a map read ahead for the campaign's loader
+  std::unique_ptr<LoadedMap> next;         // a map read ahead for the campaign's loader
+  const SearchPath* next_files = nullptr;  // the files `campaign_read_ahead` read it from
   bool map_changed = false;  // the campaign moved to another map in the last frames (the window
                              // draws the new one and clears it)
   size_t maps_started = 0;   // of the campaign's history: the maps the listen has entered

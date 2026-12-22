@@ -49,7 +49,8 @@ struct CoopGame {
   CoopMapSupply supply = nullptr;
   std::string first_map;
 
-  std::unique_ptr<client::LoadedMap> map;  // the map playing: the spec's models point into it
+  std::unique_ptr<client::LoadedMap> next;  // read for the change asked, before it is made
+  std::unique_ptr<client::LoadedMap> map;   // the map playing: the spec's models point into it
   server::Campaign campaign;
   void* door = nullptr;  // the endpoint (qw_coop()), once served
   size_t entered = 0;    // the campaign's history whose map sets are taken
