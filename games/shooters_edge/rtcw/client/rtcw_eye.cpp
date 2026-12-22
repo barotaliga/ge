@@ -279,13 +279,14 @@ void rtcw_eye_step(RtcwEye& eye, float height, int32_t now_ms) {
 }
 
 void rtcw_eye_shot(RtcwEye& eye, int32_t weapon, const float (&at)[3], ge::core::Rng& rng,
-                   int32_t now_ms) {
+                   int32_t now_ms, bool rocks) {
   for (const ShotKick& k : kShotKicks) {
     if (k.weapon != weapon) continue;
     const float steps = float(int32_t(ge::core::next(rng) * double(k.steps)));
     kick_with(eye, -(k.rise + k.step * steps), even(rng) * k.side);
   }
-  if (weapon == gc::kRtcwWeaponPanzerfaust) rtcw_eye_shake(eye, .05f, 700, at, 100, now_ms);
+  if (rocks && weapon == gc::kRtcwWeaponPanzerfaust)
+    rtcw_eye_shake(eye, .05f, 700, at, 100, now_ms);
 }
 
 void rtcw_eye_blast(RtcwEye& eye, float distance, ge::core::Rng& rng) {

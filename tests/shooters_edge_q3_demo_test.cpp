@@ -129,6 +129,11 @@ TEST(what_opens_as_a_recording) {
   const std::vector<uint8_t> file = cl::write_q3_demo({});
   CHECK(cl::is_q3_demo(std::span<const uint8_t>(file).first(64)));  // still arriving
   CHECK(!cl::is_q3_demo(std::span<const uint8_t>(file).first(7)));
+  // Another game's of the same shape is told by the protocol its server names.
+  CHECK(ge::gen3::demo_protocol(file) == 68);
+  CHECK(cl::is_q3_demo(cl::write_q3_demo({.protocol = 66})));
+  CHECK(cl::is_q3_demo(cl::write_q3_demo({.protocol = 0})));
+  CHECK(!cl::is_q3_demo(cl::write_q3_demo({.protocol = 60})));
   std::vector<uint8_t> zeros(256, 0);
   CHECK(!cl::is_q3_demo(zeros));
   std::vector<uint8_t> text(256, 'a');

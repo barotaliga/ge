@@ -1,10 +1,11 @@
 // WHAT ELSE HARMS A BODY in Return to Castle Wolfenstein's single player, beside rounds and blasts:
 //
-// - **Fire.** A client works out what its flames, its lightning, a spirit or a falling stone meet
-//   and says so (`rtcw_peril_told`, the words `cld <whom> <by whom> <what>`); the harm is the
-//   server's. A flame does no harm of its own: it sets the player alight at once, the dead too,
-//   and a character once enough of them came together. A burning character loses 2 a frame until
-//   it falls, the player a point now and then for a second; a flame-proof character never burns.
+// - **Fire.** What the flames and the tesla's bolts meet is worked out in rtcw_game_fires.hpp; what
+//   a spirit or a falling stone meets a client says (`rtcw_peril_told`, the words
+//   `cld <whom> <by whom> <what>`). `rtcw_peril_met` is the harm. A flame does no harm of its own:
+//   it sets the player alight at once, the dead too, and a character once enough of them came
+//   together. A burning character loses 2 a frame until it falls, the player a point now and then
+//   for a second; a flame-proof character never burns.
 // - **Lightning** passes the armoured giants and the lopers by.
 // - **Falls**: 10, 15, 25 or 50 by the height and then death, each but the last taking the legs
 //   away for a moment, unless the ground is slick (`rtcw_peril_moved`, after each move).
@@ -34,7 +35,7 @@ namespace shooters_edge::server {
 
 struct RtcwGameRules;
 
-// What a client says met a body.
+// What met a body.
 enum class RtcwPerilTold : uint8_t { kDebris = 1, kSpirit, kBossLightning, kTesla, kFlame };
 
 // A body's own, by client slot.
@@ -52,6 +53,8 @@ void rtcw_peril_clear(RtcwGameRules& r, int32_t slot);
 // say how it fell.
 void rtcw_peril_moved(RtcwGameRules& r, int32_t slot, int32_t depth, int32_t liquid,
                       int32_t events_before);
+// `what` of `by`'s met the body in `slot` (single player).
+void rtcw_peril_met(RtcwGameRules& r, int32_t slot, int32_t by, RtcwPerilTold what);
 // A client's `cld` words, the first of them that; false when they say nothing.
 bool rtcw_peril_told(RtcwGameRules& r, const std::vector<std::string_view>& words);
 void rtcw_perils_frame(RtcwGameRules& r);

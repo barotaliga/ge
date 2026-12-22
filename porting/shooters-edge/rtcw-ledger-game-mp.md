@@ -471,7 +471,7 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 | wp.sniperrifle | Sniper scope (scoped Mauser) | soldier with the Mauser: 80 damage [55]; 1.7 s between shots; spread 700; view sways while zoomed; muzzle kick after the shot | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
 | wp.panzerfaust | Panzerfaust | soldier: rocket 400 damage and 400 blast radius [100/120]; 4 rockets at spawn; 750 ms fire delay, 2 s between; soldier charge bar gates it; shakes the ground | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | wp.venom | Venom | soldier: rotary gun 20 damage [12]; 500 round belt; spins up 750 ms; 45 ms between shots; overheats (MP limit a quarter of SP's) | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
-| wp.flamethrower | Flamethrower | soldier: 200 fuel; flame chunks collide on the server; range 2500 in MP (850 SP); does not work underwater; sets players burning | game | missing | rank 1:  |
+| wp.flamethrower | Flamethrower | soldier: 200 fuel; flame chunks collide on the server; range 2500 in MP (850 SP); does not work underwater; sets players burning | game | done | rtcw/server/rtcw_match_flames.cpp: the puffs, whom each finds and the burning; drawn in rtcw/client/rtcw_flames.cpp |
 | wp.grenade_axis | Stielhandgranate (Axis grenade) | 250 damage, blast radius 250 [100/150]; cookable fuse, thrown or dropped on death if held; soldiers 4, engineers 8, medics/LT 1 | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | wp.grenade_allied | Pineapple grenade (Allied) | same numbers as the Axis grenade [80] | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | wp.dynamite | Dynamite | engineer: thrown "Dynamite is set, but NOT armed!"; unarmed sinks away after 15 s; armed fuse 30 s; 600 damage, radius 600; cannot be shot in MP | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
@@ -503,7 +503,7 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 | move.zoom_fire | LT fires while zoomed | zoomed binoculars in MP make the fire button call artillery (500 ms delay) instead of being ignored | game | done | `rtcw/defs/rtcw_hands.hpp` |
 | move.sniper_kick | rifle spread after a shot | the scoped rifle's aim spread jumps to full after each MP shot and centre-view is blocked for 1 s | game | done | `rtcw/defs/rtcw_hands.hpp` |
 | move.dynamite_timer | dynamite in hand | the dynamite timer starts at 5 s minimum in MP (SP counts up from 0) | game | done | `rtcw/defs/rtcw_hands.hpp` |
-| move.flame_range | flamethrower range | 2500 in MP, 850 in SP | game | missing | rank 2:  |
+| move.flame_range | flamethrower range | 2500 in MP, 850 in SP | game | done | rtcw/server/rtcw_match_flames.cpp |
 
 ## Spawn table: multiplayer-only and multiplayer-different entities
 

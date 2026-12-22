@@ -27,7 +27,12 @@ using Q3DemoRead = ge::gen3::DemoRead;
 using Q3DemoFacts = ge::gen3::DemoFacts;
 
 // The shared reader for Quake III Arena's records (instantiated in q3_demo_dm68.cpp).
-inline bool is_q3_demo(std::span<const uint8_t> bytes) { return ge::gen3::is_demo(bytes); }
+// Another game's recording of the same shape names another protocol; one that names none is read.
+inline bool is_q3_demo(std::span<const uint8_t> bytes) {
+  if (!ge::gen3::is_demo(bytes)) return false;
+  const int protocol = ge::gen3::demo_protocol(bytes);
+  return protocol == 0 || (protocol >= 66 && protocol <= net::kQ3Protocol);
+}
 inline Q3DemoRead q3_demo_next(Q3DemoReader& d, std::string& error) {
   return ge::gen3::demo_next(d, error);
 }

@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
 namespace br = ge::brush;
+namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 
 namespace {
@@ -29,11 +30,13 @@ class Yard {
  public:
   explicit Yard(const std::vector<std::string>& things, const std::string& script = {}) {
     br::BrushWorld world;
-    world.models.resize(2);
+    world.models.resize(3);
     const float floor[2][3] = {{-2000, -2000, -32}, {2000, 2000, 0}};
     const float box[2][3] = {{-32, -8, -8}, {32, 8, 8}};
     world.models[0].push_back(br::box_brush(floor[0], floor[1]));
     world.models[1].push_back(br::box_brush(box[0], box[1]));
+    const float deck[2][3] = {{-120, -80, -8}, {120, 80, 8}};
+    world.models[2].push_back(br::box_brush(deck[0], deck[1]));
     std::string text =
         R"({"classname" "worldspawn"} {"classname" "info_player_start" "origin" "0 0 24"})";
     for (const std::string& thing : things) text += "{" + thing + "}";
@@ -54,6 +57,15 @@ class Yard {
 
   void pass(int32_t ms) {
     for (const int32_t end = now_ + ms; now_ < end;) sv::rtcw_rules_frame(*r, now_ += 50);
+  }
+  // The player lives a while, his keys up.
+  void stand(int32_t ms) {
+    for (const int32_t end = now_ + ms; now_ < end;) {
+      pass(50);
+      gc::RtcwCommand cmd;
+      cmd.server_time = now_;
+      sv::rtcw_rules_move(*r, 0, cmd);
+    }
   }
   static int32_t number(int n) { return sv::kRtcwSpFirstEntity + n; }
   sv::RtcwEnt& thing(int n) { return r->game.ents[size_t(number(n))]; }
@@ -217,4 +229,36 @@ TEST(an_item_under_a_door_is_gone) {
   y.open(1, sv::RtcwDoorManner::kPlain);
   y.pass(500);
   CHECK(!y.r->items.all[0].there);
+}
+
+// A car whose deck tilts to one side and to the other, half a second in.
+const std::string kCar =
+    R"("classname" "script_mover" "scriptname" "car" "model" "*2" "origin" "0 0 130"
+       "spawnflags" "2")";
+const std::string kTilts =
+    "car\n{\n  spawn\n  {\n    wait 500\n    faceangles 0 0 12 1000 wait\n"
+    "    faceangles 0 0 -12 1000 wait\n  }\n}\n";
+
+TEST(a_floor_that_tilts_under_a_rider_carries_him) {
+  // A body's foot is round: the rising side of the floor does not dig into it.
+  Yard y({kCar}, kTilts);
+  auto& body = y.r->game.clients[0];
+  body.origin[1] = 40;
+  body.origin[2] = 130 + 8 + 24 + 0.125f;
+  float most = 0, least = 0;
+  for (int i = 0; i < 60; ++i) {
+    y.stand(50);
+    most = std::max(most, y.thing(1).r.angles.z);
+    least = std::min(least, y.thing(1).r.angles.z);
+  }
+  CHECK_MSG(most > 11.9f && least < -11.9f, std::to_string(most) + " " + std::to_string(least));
+  CHECK_MSG(body.origin[2] > 140, std::to_string(body.origin[2]));
+}
+
+TEST(a_levels_scripts_go_on_while_it_is_saved_or_left) {
+  Yard y({kCar}, kTilts);
+  y.r->campaign.mission.leaving = sv::RtcwLeaving::kSave;
+  y.r->campaign.mission.leave_at = y.r->game.level_time + 60000;
+  y.pass(1200);
+  CHECK_MSG(y.thing(1).r.angles.z > 5, std::to_string(y.thing(1).r.angles.z));
 }
