@@ -42,7 +42,7 @@
 // ge:summary The search path: game directories, packs, pk3s and pk3dirs, the winning file, lookup
 // ge:keywords vfs search-path gamedir game-directory mount pak pk3 pk3dir zip loose-files override
 // ge:keywords find lookup hash no-allocation read view list priority add_game game-layout
-// ge:keywords archives-over-loose pkz game_archives read_from_pack load-order
+// ge:keywords archives-over-loose pkz game_archives read_from_pack one-file load-order
 // ge:keywords nested-archive pak-in-pak archive-inside-archive inner-archive
 // ge:skill vfs
 // ge:test tests/vfs_search_test.cpp
@@ -116,9 +116,10 @@ bool add_game(SearchPath* sp, const std::string& root, const std::string& game, 
 std::vector<std::string> game_archives(const std::string& root, const std::string& game,
                                        const GameLayout& layout = {});
 
-// The file `path` read out of the pack (`.pak`) on disk at `pack`, reading its directory and that
-// file only; false when the pack is not one or holds no such file (`*error` says which). With `out`
-// null only the directory is read: whether the pack holds the file.
+// The file `path` read out of the archive on disk at `pack` (a `.pak`, or a zip such as a `.pk3`:
+// told apart by its first bytes, never its name), reading its directory and that file only; false
+// when it is neither or holds no such file (`*error` says which). With `out` null only the
+// directory is read: whether the archive holds the file.
 bool read_from_pack(const std::string& pack, std::string_view path, std::vector<uint8_t>* out,
                     std::string* error);
 // Whether the archive on disk at `at` (a pack, a zip, or a `.pk3dir` directory) holds `path`, any
