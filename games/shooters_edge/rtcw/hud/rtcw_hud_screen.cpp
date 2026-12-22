@@ -313,6 +313,8 @@ void draw_cover(const RtcwHudInput& in, RtcwHudOps& out) {
     const float red = std::abs(m.hurt_pitch * (float(m.hurt_until - in.time) / float(kHurtMs)));
     put_fill(out, kPastField, {0.2F, 0, 0, 0.7F * std::min(red, 5.0F) / 5});
   }
+  const float blind = rtcw_hud_dark(m, in.time);
+  if (blind > 0) put_fill(out, kField, {0, 0, 0, blind});
   const float dark = rtcw_hud_fade(m, in.time);
   if (dark > 0) put_fill(out, kField, {0, 0, 0, dark});
 }
@@ -342,6 +344,16 @@ float rtcw_hud_fade(const RtcwHudMemory& m, int32_t time) {
   const float moved = float(std::max(gone, 0)) / float(m.fade_ms);
   return m.fade_to > m.fade_from ? std::min(m.fade_from + moved, m.fade_to)
                                  : std::max(m.fade_from - moved, m.fade_to);
+}
+
+float rtcw_hud_dark(const RtcwHudMemory& m, int32_t time) {
+  constexpr int32_t kAfterMs = 50, kInMs = 50, kFullMs = 400, kOutMs = 2000;
+  const int32_t since = time - m.dark_since;
+  if (m.dark_since == 0 || since < 0) return 0;
+  const int32_t in = since - kAfterMs;
+  if (in < kInMs) return std::max(m.dark_from, float(std::max(in, 0)) / float(kInMs));
+  const int32_t out = in - kInMs - kFullMs;
+  return std::clamp(1 - float(out) / float(kOutMs), 0.0F, 1.0F);
 }
 
 void rtcw_hud_watch(const gc::RtcwPlayerState& ps, int32_t time, RtcwHudMemory& m) {

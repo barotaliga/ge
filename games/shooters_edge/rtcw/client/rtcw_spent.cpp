@@ -52,6 +52,7 @@ void spend(Scene& s, const RtcwShooter& from, int32_t lies_ms) {
     p.size = 3;
     p.turned[1] = from.angles[1];
     p.smokes = true;
+    p.fades_ms = 5000;
     p.until_ms = s.now + 8 * lies_ms + s.whole(lies_ms);
     return;
   }

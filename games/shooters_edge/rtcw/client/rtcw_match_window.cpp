@@ -133,6 +133,13 @@ bool RtcwMatchWindow::input(const PageInput& ask) {
   return escape;
 }
 
+ViewRect RtcwMatchWindow::view_box(int width, int height) const {
+  constexpr ge::ui::Rect kSeen{10, 158, 420, 312};
+  if (!pages.sides_up() || width <= 0 || height <= 0) return {};
+  const ge::ui::Rect at = rtcw_page_field(width, height).fit(kSeen)(kSeen);
+  return {int(at.x), int(at.y), int(at.w), int(at.h)};
+}
+
 void RtcwMatchWindow::draw(ge::ui::DrawList& dl, double t, int width, int height) {
   if (!pages.up()) return;
   const auto now = int32_t(int64_t(t * 1000));
