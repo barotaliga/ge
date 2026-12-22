@@ -47,7 +47,7 @@ bool agreed(const Q2NetClient& c) {
 void tell(Q2Votes& v, int to, const std::string& line) {
   Q2NetServer& s = *v.net;
   for (int i = 0; i < kSlots && i < sh::kMaxClients; i++)
-    if ((to < 0 || to == i) && s.clients[i].stage == Q2Slot::active) q2_net_print(s, i, line);
+    if ((to < 0 || to == i) && q2_told(s, i)) q2_net_print(s, i, line);
 }
 
 // The slot of the player `who` names: his user id, else his name; -1 when nobody.

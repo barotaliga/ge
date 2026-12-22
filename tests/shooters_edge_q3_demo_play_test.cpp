@@ -453,6 +453,17 @@ TEST(the_team_s_lines_are_counted_and_the_last_few_kept_for_the_box) {
   CHECK(view->team_lines[size_t(3 % cl::kQ3TeamSaidKept)] == "(Bo): 2");
 }
 
+TEST(the_mark_that_sets_a_speakers_name_off_is_never_shown) {
+  cl::Demo d;
+  std::string error;
+  CHECK(cl::open_demo(commanded({{"chat \"\x19[Cy\x19]\x19: hi\"", "tchat \"(Ann\x19): left\""}}),
+                      d, error));
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  std::string said;
+  for (const auto& p : d.state.prints) said += p.text;
+  CHECK_MSG(said.find("[Cy]: hi\n(Ann): left\n") != std::string::npos, said);
+}
+
 TEST(the_team_mates_told_of_and_the_levels_places_are_read) {
   cl::Demo d;
   std::string error;

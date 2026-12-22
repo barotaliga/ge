@@ -272,7 +272,13 @@ std::array<Answer, kOwnCount> own_calls() {
     return 0;
   };
   t[6] = [](Q3CgameVm& m, const int32_t* a) {
-    return vm3::hand_text(m, a[2], a[3], vm3::setting_value(m, text_of(m, a, 1)));
+    const std::string name = text_of(m, a, 1);
+    // The server's own settings (the limits on the scoreboard) are what it tells its players: a
+    // match runs on a server of its own, even one this window hosts.
+    const std::string value = vm3::has_setting(m, name)
+                                  ? vm3::setting_value(m, name)
+                                  : ge::gen3::packet_info_value(m.game.strings[0], name);
+    return vm3::hand_text(m, a[2], a[3], value);
   };
   t[7] = [](Q3CgameVm& m, const int32_t*) { return static_cast<int32_t>(m.words.size()); };
   t[8] = [](Q3CgameVm& m, const int32_t* a) {
@@ -517,7 +523,15 @@ bool q3_cgame_start(Q3Cgame& cg, const net::Q3ServerStream& stream, int32_t serv
   cg.vm->cg = &cg;
   cg.vm->game = stream.game;
   cg.vm->long_text.clear();
+  cg.level = ge::gen3::packet_info_value(stream.game.strings[0], "mapname");
+  cg.newest_ms = stream.newest.valid ? stream.newest.server_time : -1;
   return enter(cg, stream, out, kStart, server_message, command_sequence, client);
+}
+
+bool q3_cgame_left_behind(const Q3Cgame& cg, const net::Q3ServerStream& stream) {
+  if (!cg.vm) return false;
+  return (stream.newest.valid && stream.newest.server_time < cg.newest_ms) ||
+         ge::gen3::packet_info_value(stream.game.strings[0], "mapname") != cg.level;
 }
 
 bool q3_cgame_frame(Q3Cgame& cg, const net::Q3ServerStream& stream, int32_t server_time,
@@ -526,6 +540,7 @@ bool q3_cgame_frame(Q3Cgame& cg, const net::Q3ServerStream& stream, int32_t serv
   cg.vm->cg = &cg;
   cg.vm->real_ms = real_ms;
   cg.vm->colour = ge::gen3::ScreenTint{};
+  if (stream.newest.valid) cg.newest_ms = stream.newest.server_time;
   return enter(cg, stream, out, kDraw, server_time, 0, watching ? 1 : 0);
 }
 

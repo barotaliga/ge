@@ -619,6 +619,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
     rtcw_match_script_starts(r);
   }
   r.campaign.gathering = !multi;
+  r.campaign.warriors_sink = !multi && set.map_name.starts_with("end");
   rtcw_items_known(r);
   if (r.spots.empty()) {
     r.fault = "the map has no spot for a player to appear at";
@@ -754,6 +755,9 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
     rtcw_show_wounds(r, slot);
     rtcw_show_player(r, slot, true);
   }
+  RtcwCampaign& c = r.campaign;
+  for (; c.faults_told < c.faults.size(); ++c.faults_told)
+    r.console.push_back("Level script: " + c.faults[c.faults_told]);
   if (r.game.single()) {
     rtcw_camera_frame(r);
     rtcw_level_goes_on(r, opened);

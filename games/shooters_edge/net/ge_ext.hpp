@@ -48,7 +48,7 @@ constexpr uint32_t kMagicNative = 0x4556544e;
 // fetches whole in place of the map and each of its files, and before both `maprepo <told>` when
 // the server names map repositories (net/map_repo_host.hpp), which our client asks a map it lacks
 // of first; the match's phase on Quake II's server
-// (bit 65536), svc id 116 with the phase in the words QuakeWorld's `status` says it (Standby,
+// (bit 65536), svc id 114 with the phase in the words QuakeWorld's `status` says it (Standby,
 // Countdown, In progress, End; "" with no lobby) at the start and as it changes, so our client
 // records a match on its own there as on QuakeWorld's (client/match_auto.hpp); every player's frags
 // on Quake II's server (bit 131072), svc id 115 with each player's slot and frags as they change,

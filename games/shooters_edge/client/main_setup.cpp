@@ -255,7 +255,7 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
     }
   }
   // The first map is started where every map change is (the loop below, behind the window).
-  listen.opt = listen_opt;
+  cl::take_options(listen, listen_opt);
   // `sv_coop 1` from a cfg or the command line: the game starts as a coop game on the start map.
   cl::coop_frame(coop_mode, listen, game_content.campaign != nullptr, game_content.start_map,
                  next_map);

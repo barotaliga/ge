@@ -234,7 +234,7 @@ TEST(a_map_entered_is_seen_from_the_spawn_s_facing_before_its_first_frame) {
             "entered looking along yaw " + std::to_string(l.view.y) + ", the spawn faces 135");
 }
 
-TEST(a_campaigns_next_map_with_nowhere_to_read_it_from_fails_with_a_reason) {
+TEST(a_campaigns_next_map_that_cannot_be_read_is_told_and_the_level_goes_on) {
   ge::progs::Progs stub;
   std::string error;
   CHECK_MSG(sv::build_campaign_stub(stub, error), error);
@@ -242,10 +242,16 @@ TEST(a_campaigns_next_map_with_nowhere_to_read_it_from_fails_with_a_reason) {
   CHECK_MSG(
       cl::listen_start(l, stub, stub_map("first"), shooters_edge::net::listen_options(), error),
       error);
-  for (int i = 0; i < 400 && l.failed.empty(); i++) cl::listen_frame(l, {});
-  CHECK_MSG(l.failed.find("no files to read maps/") != std::string::npos, l.failed);
-  CHECK(l.server == nullptr);
-  CHECK(cl::listen_advance(l, 1, {}) == 0);  // nothing more runs
+  const auto told = [&] {
+    for (const std::string& line : l.prints)
+      if (line.find("no files to read maps/") != std::string::npos) return true;
+    return false;
+  };
+  for (int i = 0; i < 400 && !told(); i++) cl::listen_frame(l, {});
+  CHECK(told());
+  CHECK_MSG(l.failed.empty() && l.server != nullptr, l.failed);
+  CHECK(l.server->map_name == "first" && l.server->pending_map.empty());
+  CHECK(cl::listen_advance(l, 1, {}) > 0);  // still played
 }
 
 TEST(the_server_lines_say_which_game_a_map_starts) {

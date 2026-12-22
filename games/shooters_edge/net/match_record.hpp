@@ -24,7 +24,7 @@
 //   `secli replay inputs <name>.ged` lists them. Commands are matched to the counts by their view,
 //   axes and buttons in order; one sent before the join's log began gets none.
 // - Quake II's servers the same way, as Quake II's own recording (`.dm2`: each payload a block);
-//   the match on its own too where the server tells its phase (ours, `*ge_ext` bit 65536, svc 116:
+//   the match on its own too where the server tells its phase (ours, `*ge_ext` bit 65536, svc 114:
 //   Demo::match_status); a stock Quake II server says none, so there it never starts.
 //
 // ge:summary Recording a server joined: record, stop, easyrecord, matches on their own

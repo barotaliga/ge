@@ -33,9 +33,9 @@
 #   6. lint          clang-tidy over what the change since BASE (default origin/main) reaches,
 #                    a changed header through one includer (LINT_SAMPLE=0: every includer)
 #      clang-syntax  Clang's front end (-fsyntax-only, the tree's warnings, -Werror) over what
-#                    the change reaches: the warnings GCC does not have and the macOS build does
-#                    (tools/clang-syntax.mjs, about a second a file; build/clang is configured
-#                    for it, never built: the generated headers are this build's)
+#                    the change reaches: warnings GCC lacks and the macOS build has
+#                    (tools/clang-syntax.mjs; build/clang is configured for it, never built)
+#      narrowing     the int-to-float conversions only MSVC refuses (tools/msvc-narrowing.mjs)
 #      shaders       every embedded WGSL shader through Tint (incremental: only what changed)
 #      web           the browser build, when the change reaches the GPU, web or build files and
 #                    Emscripten is installed (tools/emsdk.sh)
@@ -239,6 +239,7 @@ fi
 tools/ccache-share.sh save || true
 gate lint env LINT_SAMPLE="${LINT_SAMPLE:-1}" tools/lint.sh "$build" "$base" || true
 gate clang-syntax node tools/clang-syntax.mjs build/clang --configure --headers-from="$build" --base="$base" || true
+gate narrowing node tools/msvc-narrowing.mjs build/clang --headers-from="$build" --base="$base" || true
 # shaders_check exists only where the build has the GPU and Tint (GE_GPU, GE_TINT).
 if grep -q 'shaders_check' "$build/build.ninja" 2>/dev/null; then
   gate shaders cmake --build "$build" --target shaders_check || true

@@ -293,7 +293,7 @@ make test         # build + ctest;  make test T=cli_ builds and runs only the te
 make fmt          # clang-format in place;  make fmt-check is what CI runs
 make precheck     # BEFORE EVERY PUSH: fmt, agents, libm, fragments, build, lint, the tests and the labs' digests the change reaches (~40 s, more when it reaches labs)
 make lint         # clang-tidy's bug-finding checks, in parallel (BASE=origin/main: only what the change reaches)
-make clang-syntax # Clang's front end (-fsyntax-only, -Werror) over every file: the warnings GCC lacks and the macOS build has (BASE=origin/main: only what the change reaches)
+make clang-syntax # Clang's front end (-fsyntax-only, -Werror) over every file: the warnings GCC lacks and the macOS build has, and the int-to-float conversions MSVC refuses (BASE=origin/main: only what the change reaches)
 make labs         # list the labs;  make lab LAB=level ARGS="--seeds=38" runs one
 make lab LAB=synth # every voice the synth can play, metered, pictured and written as WAV
 make lab LAB=audition # Fall Line's bank, the skier's beds and the bot's run, metered and written as WAV
