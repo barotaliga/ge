@@ -266,8 +266,8 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
     // Never past what a pale face can send back.
     let fresh = min(s.fresh, 0.85 / wall_y);
     keep *= mix(1.0, fresh, open) * mix(1.0, 0.38, h.z) * mix(1.0, 0.45, h.w);
-    // The broken inside is greyer than the painted face.
-    let grey = 0.22 * open;
+    // The broken inside is greyer than the painted face; loose ground is one colour through.
+    let grey = select(0.22, 0.04, (s.kind & 15u) == 3u) * open;
     add += vec3f(wall_y) * in.light * (grey * keep);
     keep *= 1.0 - grey;
     if ((s.kind & 15u) == 1u) {

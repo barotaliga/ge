@@ -44,9 +44,9 @@ constexpr std::array<StrikeSurface, 8> kSurfaces{{
      .sticks = 1},
     {.id = "dirt",
      .how = B::crumble,
-     .crater = 1.15f,
-     .depth = 0.95f,
-     .fresh = 0.68f,
+     .crater = 1.05f,
+     .depth = 0.6f,
+     .fresh = 0.84f,
      .chips = 13,
      .chip_m = 0.026f,
      .sparks = 0,
@@ -55,9 +55,9 @@ constexpr std::array<StrikeSurface, 8> kSurfaces{{
      .sticks = 1},
     {.id = "grass",
      .how = B::crumble,
-     .crater = 1.05f,
-     .depth = 0.95f,
-     .fresh = 0.62f,
+     .crater = 1.0f,
+     .depth = 0.6f,
+     .fresh = 0.8f,
      .chips = 12,
      .chip_m = 0.024f,
      .sparks = 0,
@@ -67,8 +67,8 @@ constexpr std::array<StrikeSurface, 8> kSurfaces{{
     {.id = "sand",
      .how = B::crumble,
      .crater = 1.3f,
-     .depth = 0.9f,
-     .fresh = 0.85f,
+     .depth = 0.6f,
+     .fresh = 0.92f,
      .chips = 6,
      .chip_m = 0.006f,
      .sparks = 0,
@@ -214,17 +214,19 @@ GpuStrike strike_record(const Strike& s, double epoch) {
   g.fresh = f.fresh;
   g.floor_y = static_cast<float>(std::max(s.floor_y, -1e6));
   const float square = std::clamp(-dot3(s.dir, s.normal), 0.05f, 1.0f);
-  g.furrow = molten ? std::min(1.0f / square, 1.6f) : std::min(1.0f / square, 3.0f);
+  g.furrow = molten ? std::min(1.0f / square, 1.6f)
+                    : std::min(1.0f / square, f.how == B::crumble ? 1.5f : 3.0f);
   if (f.how == B::splinter && !molten) g.furrow = 1;  // it tears along the grain, however it came
   const bool stays = r.nail_m > 0 && square > kGlances && dealt(s.seed, 0x9du) < f.sticks;
   g.nail_m = stays ? r.nail_m * (0.7f + 0.6f * dealt(s.seed, 0xa3u)) : 0.0f;
-  g.heat_k = s.wet ? 0.0f : r.heat_k;
+  // Loose ground stops a round softly: nothing there gets hot.
+  g.heat_k = s.wet || (f.how == B::crumble && !molten) ? 0.0f : r.heat_k;
   g.heat_s = r.heat_s;
   g.chips = std::min(f.chips * r.throws, static_cast<float>(kStrikeChips));
   g.sparks = s.wet ? 0.0f : std::min(f.sparks * r.hard * r.throws, float{kStrikeSparks});
   g.powder = f.powder * std::min(r.throws, 1.0f);
   g.speed = r.speed * f.speed;
-  g.chip_m = 1.35f * f.chip_m * std::sqrt(std::min(r.throws, 1.5f));
+  g.chip_m = 1.5f * f.chip_m * std::sqrt(std::min(r.throws, 1.5f));
   g.over = kPieceLife;
   // The light's way: the one known, else from above and off the face.
   double to[3] = {s.toward[0], s.toward[1], s.toward[2]};

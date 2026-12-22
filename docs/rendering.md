@@ -2867,6 +2867,40 @@ and pictures it, and lists the faults a bad file meets. Shooter's Edge reads `pa
 from the game's files and throws an effect of a classic effect's name in its place
 (`docs/shooters-edge.md`).
 
+### Energy balls
+
+What a plasma gun, a blaster or a great cannon throws (`engine/render/orb.hpp`, `orbs.wgsl`): a game
+hands every ball in the air to `prepare_orbs` each frame and keeps nothing. A ball is a function of
+its age and seed, one card on the screen; the pixel's ray meets it in closed form, in a space
+squeezed along its flight so a bolt six times as long as it is wide costs the same sums.
+
+- **The heart** is a white bell of how near the ray passes the middle.
+- **The body** is as thick as the ray's way through it, so it has no edge; where the ray goes in and
+  comes out the charge's veins are ridges of the shared noise volume, turning with the ball. It
+  hides a share of what is behind it, which keeps its colour before a bright wall.
+- **The corona** is a few hair-thin arcs standing on it, bent, each reaching its own way out.
+- Three to four noise fetches a pixel; never thinner than a pixel and a half, its light kept.
+- Its trail is a strand's (`strand.plasma`, `strand.bolt`), its landing a strike's, its light the
+  game's `LocalLight`; a great ball's arcs to those near it are beams. The lab `gpu-orbs` shows
+  every look, a stream and the great ball, and times them.
+
+### Cases
+
+A gun's spent case (`render/casing.hpp`, `render/casings.hpp`) is one event. `fly_casing` follows it
+through the game's own world the moment it is thrown (a trace the game hands in: about thirty short
+ones), and folds the flight into at most six arcs: falls with the air's drag in closed form, each
+ended by a bounce, then a slide laid along the floor that stops short of a wall and never hangs over
+an edge. The record goes to the GPU once; the vertex shader stands the case where the clock says, so
+a frame costs one draw however many lie about, and the CPU nothing. The landings come back with
+their times and speeds, so the game plays each clink when it is due. Under water the same arcs have
+a drag that stops the case in a hand's breadth and lets it sink.
+
+The case is turned on a lathe in the vertex shader (rim, groove, body, shoulder, neck, mouth), so it
+has no model: `case.pistol`, `case.rifle`, `case.heavy`, `case.steel`, and `case.shell`, a red hull
+over a brass base. Brass is a mirror of the room: bright above, dark along the horizon, one hard
+glint of the lamp sliding along it. A round body whose far side is culled needs no depth of its own;
+its rings are laid farthest first. A soft shade under it tightens as it lands. Lab: `gpu-casings`.
+
 ### Beams
 
 A held electric beam (a weapon's lightning gun, a machine's arc, a spell) is a channel of
@@ -2883,13 +2917,26 @@ room round it and burning where it lands (`engine/render/beam.hpp`, `beams.hpp`,
   zigzag. `filaments` strands wind round the axis on a spinning helix (`braid_m`, `twist`,
   `spin_hz`), and forks (`fork_chance`, `fork_m`) branch off, dimmer and thinner to their tips,
   never in the first 1.5 m off the source, where a fork by the eye would fill the view.
+- **Its detail is a formula, not segments.** Between two points of the walk the channel is drawn
+  crinkled (`crinkle_m`): each pixel of a segment's ribbon measures its distance to a line kinked by
+  three octaves of closed-form noise, down to a few centimetres, pinned at the source and the hit,
+  and the core pinches and swells along it. A 0.8 m segment looks as fine as ten of 8 cm.
+- **The paths it left cool in the air.** The last two channels stay for `afterglow_s` as thin
+  violet threads going a dull rose: a held bolt reads as one thing that writhes, not as unrelated
+  pictures one after another.
+- **It crawls where it lands** (`crawl` fingers up to `crawl_m` long): the charge runs out over the
+  surface in the face's own plane, struck again with the channel; none when the beam ends in the
+  air (`BeamShot::lands`). The light at the hit stands 0.45 m off the wall so it lights the room
+  without burning the wall white under them.
+- **Under water** (`wet_beam`) the same look has a thinner core in a wide green-blue glow, many
+  more forks and longer fingers; what it boils is a wet strand's.
 - **The light flickers by strike.** `beam_level` swells in over `attack_s`, gives each strike
   its own level (`flicker`), flashes in a strike's first `flash_s` (`flash`: a return stroke's
   peak over its glow) and fades over `release_s` when let go. Inside a strike the shader ripples
   the glow along the beam (`shimmer`).
 - **The look is a core and a sheath in physical units.** The core (`core_m`, `core_cd`, cd/m²)
   is a Gaussian at least a pixel and a half wide (its light kept as it widens, so a far beam is
-  a fainter line, never a gap) and at most a hundred and fiftieth of the screen's height (its
+  a fainter line, never a gap) and at most a two hundred and fortieth of the screen's height (its
   brightness kept, so the root by the eye is a line, not a white blot), and is whitened as it
   brightens; the sheath (`glow_m`, `glow_cd`, at most a fiftieth of the screen's height across)
   is the ionised air's glow round it. Both are emissive at the frame's pre-exposure, added over

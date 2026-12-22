@@ -43,7 +43,8 @@ if(GE_GPU)
     engine/render/horizon.wgsl engine/render/hiz.wgsl engine/render/taa.wgsl engine/render/post.wgsl
     engine/render/instances.wgsl engine/render/instances_cull.wgsl engine/render/bloom.wgsl
     engine/render/skinning.wgsl engine/render/particles.wgsl engine/render/particles_sim.wgsl engine/render/precip.wgsl engine/render/precip_sim.wgsl
-    engine/render/strikes.wgsl engine/render/strikes_flying.wgsl engine/render/strands.wgsl
+    engine/render/strikes.wgsl engine/render/strikes_flying.wgsl engine/render/strands.wgsl engine/render/orbs.wgsl
+    engine/render/casings.wgsl
     engine/render/clouds.wgsl engine/render/water.wgsl engine/render/water_below.wgsl
     engine/render/water_underside.wgsl
     engine/render/water_shore.wgsl

@@ -93,8 +93,9 @@ fn strike_light(s: Strike) -> vec3f {
   return s.light * white_luminance();
 }
 
-// The powder of a wall of colour `wall`: paler, a little greyer, its own hue kept.
+// The powder of a wall of colour `wall`: paler (twice at most), a little greyer, its own hue kept.
 fn strike_pale(wall: vec3f) -> vec3f {
   let y = max(dot(wall, kLuma), 0.02);
-  return mix(wall * (max(y, 0.48) / y), vec3f(max(y, 0.48)), 0.25) * vec3f(1.0, 0.985, 0.955);
+  let to = max(y, min(0.48, 1.9 * y));
+  return mix(wall * (to / y), vec3f(to), 0.25) * vec3f(1.0, 0.985, 0.955);
 }
