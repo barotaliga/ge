@@ -11,8 +11,8 @@
 //   air.add(list, eye, now);                        // at most `room()`
 //
 // ge:summary Smoke, flames, ribbons and lightning traced against the map and drawn as flat meshes
-// ge:keywords rtcw return-to-castle-wolfenstein smoke flames ribbons lightning puffs placed-mesh gpu
-// ge:keywords put_rtcw_flat billboard
+// ge:keywords rtcw return-to-castle-wolfenstein smoke flames ribbons lightning puffs gpu
+// ge:keywords put_rtcw_flat billboard placed-mesh
 // ge:skill render
 // ge:test tests/rtcw_flames_test.cpp
 #pragma once
