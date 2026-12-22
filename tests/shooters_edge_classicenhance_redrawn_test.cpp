@@ -119,28 +119,28 @@ TEST(a_lamp_glows_as_the_textures_stage_has_it) {
 // A texture of `name`, `side` texels square (0: as the fixture has it), paletted or full colour.
 struct LeftCase {
   const char* name;
+  const char* why;
+  int side;
   ce::Material material;
   bool paletted;
-  int side;
   bool left;
-  const char* why;
 };
 
 TEST(what_moves_or_is_too_small_is_left_to_the_textures_stage) {
   using M = ce::Material;
   constexpr LeftCase kCases[] = {
-      {"wbrick1", M::stone, true, 0, false, "a wall is redrawn"},
-      {"wbrick1", M::stone, true, 8, true, "under 16 texels there is no shape to trace"},
-      {"*water0", M::liquid, true, 0, true, "a liquid"},
-      {"sky1", M::sky, true, 0, true, "a sky"},
+      {"wbrick1", "a wall is redrawn", 0, M::stone, true, false},
+      {"wbrick1", "under 16 texels there is no shape to trace", 8, M::stone, true, true},
+      {"*water0", "a liquid", 0, M::liquid, true, true},
+      {"sky1", "a sky", 0, M::sky, true, true},
       // A full-colour game marks its skies and liquids by their paths.
-      {"textures/base/wall", M::other, false, 0, false, "a full-colour wall"},
-      {"textures/base/skylight1", M::other, false, 0, false, "a window, not a sky"},
-      {"textures/base/wall", M::other, false, 2048, true, "too large drawn four times the size"},
-      {"textures/skies/dim", M::other, false, 0, true, "a sky by its path"},
-      {"textures/liquids/pool", M::other, false, 0, true, "a liquid by its path"},
-      {"textures/sfx/Flame1", M::other, false, 0, true, "a flame, whatever the case"},
-      {"textures/base/chrome_env", M::other, false, 0, true, "what a shiny wall mirrors"},
+      {"textures/base/wall", "a full-colour wall", 0, M::other, false, false},
+      {"textures/base/skylight1", "a window, not a sky", 0, M::other, false, false},
+      {"textures/base/wall", "too large drawn four times the size", 2048, M::other, false, true},
+      {"textures/skies/dim", "a sky by its path", 0, M::other, false, true},
+      {"textures/liquids/pool", "a liquid by its path", 0, M::other, false, true},
+      {"textures/sfx/Flame1", "a flame, whatever the case", 0, M::other, false, true},
+      {"textures/base/chrome_env", "what a shiny wall mirrors", 0, M::other, false, true},
   };
   for (const LeftCase& c : kCases) {
     ce::PackTexture t = c.paletted ? blocks(c.name) : coloured(c.name);
