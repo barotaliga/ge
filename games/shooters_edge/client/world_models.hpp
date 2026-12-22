@@ -264,7 +264,8 @@ Placed hologram_of(const Placed& item, const ge::classic::HologramLook& h);
 // new names; the world keeps one from its read to its last `remake_world_models`.
 struct ModelMemo {
   std::unordered_map<std::string, std::shared_ptr<const OpenedModel>> opened;
-  std::unordered_map<std::string, std::vector<ge::assets::Image>> enhanced;  // stem@WxH
+  std::unordered_map<std::string, std::shared_ptr<const std::vector<ge::assets::Image>>>
+      enhanced;  // stem@WxH
   std::unordered_map<std::string, ge::render::MorphModel>
       morphs;                               // name#skin, as made from the file
   std::unordered_set<std::string> missing;  // names the files do not hold (or that did not read)

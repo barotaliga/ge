@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "bake/trace.hpp"
+#include "brush/own_threads.hpp"
 #include "brush/srgb.hpp"
 #include "core/libm/libm.hpp"
-#include "core/parallel.hpp"
 
 namespace ge::brush {
 
@@ -357,8 +357,15 @@ bool fold_source_gain(Rebaked* sourced, const Rebaked& plain) {
   // Each covered luxel's light in both bakes, and the plain bake's in octaves (the weights' key).
   std::vector<double> ls(n, 0), lp(n, 0), key(n, 0);
   std::vector<uint8_t> covered(n, 0);
-  core::parallel_bands(n, [&](size_t from, size_t to) {
-    for (size_t i = from; i < to; ++i) {
+  // Rows in bands on threads of its own: a map's textures hold the shared workers as this runs.
+  constexpr size_t kBand = 32;
+  const size_t bands = (size_t(plain.height) + kBand - 1) / kBand;
+  const auto rows_of = [&](size_t band, const auto& each) {
+    const size_t to = std::min(size_t(plain.height), (band + 1) * kBand);
+    for (size_t y = band * kBand; y < to; ++y) each(y);
+  };
+  const auto light_row = [&](size_t y) {
+    for (size_t i = y * plain.width; i < (y + 1) * plain.width; ++i) {
       if (sourced->dir[i * 4 + 3] == 0) continue;
       float s[3], p[3];
       unpack_rgb9e5(sourced->rgb9e5[i], s);
@@ -368,39 +375,55 @@ bool fold_source_gain(Rebaked* sourced, const Rebaked& plain) {
       key[i] = core::libm::log2(lp[i] + kDarkest);
       covered[i] = 1;
     }
-  });
+  };
+  on_own_threads(bands, [&](size_t band) { rows_of(band, light_row); });
   // The ratio of the two bakes' light gathered over the luxels round each (kGainRadius a side),
   // each weighted by how near its plain light is to this one's: the bakes' grain (each a few
   // hundred rays a luxel) cancels out, the edges of the plain bake's light and shadow hold.
   const auto w = int64_t(plain.width), h = int64_t(plain.height);
-  const auto row = [&](int64_t y) {
-    for (int64_t x = 0; x < w; ++x) {
-      const size_t i = size_t(y * w + x);
-      uint8_t& a = sourced->dir[i * 4 + 3];
-      if (covered[i] == 0) {
+  // A row at a time, its luxels' sums side by side over one neighbour offset after another: each
+  // luxel's own additions stay in the same order. An uncovered neighbour's lights are zero and add
+  // nothing.
+  const auto gain_row = [&](size_t at, std::vector<double>& sum_s, std::vector<double>& sum_p) {
+    const auto y = int64_t(at);
+    const size_t row = at * size_t(w);
+    if (std::any_of(&covered[row], &covered[row] + w, [](uint8_t c) { return c != 0; })) {
+      std::fill(sum_s.begin(), sum_s.end(), 0.0);
+      std::fill(sum_p.begin(), sum_p.end(), 0.0);
+      for (int64_t v = std::max<int64_t>(0, y - kGainRadius);
+           v <= std::min<int64_t>(h - 1, y + kGainRadius); ++v) {
+        for (int64_t u = -kGainRadius; u <= kGainRadius; ++u) {
+          const int64_t first = std::max<int64_t>(0, -u), end = std::min(w, w - u);
+          const double* here = &key[row];
+          const double* there = key.data() + v * w + u;
+          const double* s = ls.data() + v * w + u;
+          const double* p = lp.data() + v * w + u;
+          double* to_s = sum_s.data();
+          double* to_p = sum_p.data();
+          for (int64_t x = first; x < end; ++x) {
+            const double d = (there[x] - here[x]) / kGainEdgeOctaves;
+            const double k = 1 / (1 + d * d);
+            to_s[x] += k * s[x];
+            to_p[x] += k * p[x];
+          }
+        }
+      }
+    }
+    for (size_t x = 0; x < size_t(w); ++x) {
+      uint8_t& a = sourced->dir[(row + x) * 4 + 3];
+      if (covered[row + x] == 0) {
         a = 128;
         continue;
       }
-      double sum_s = 0, sum_p = 0;
-      for (int64_t v = std::max<int64_t>(0, y - kGainRadius);
-           v <= std::min<int64_t>(h - 1, y + kGainRadius); ++v) {
-        for (int64_t u = std::max<int64_t>(0, x - kGainRadius);
-             u <= std::min<int64_t>(w - 1, x + kGainRadius); ++u) {
-          const size_t j = size_t(v * w + u);
-          if (covered[j] == 0) continue;
-          const double d = (key[j] - key[i]) / kGainEdgeOctaves;
-          const double k = 1 / (1 + d * d);
-          sum_s += k * ls[j];
-          sum_p += k * lp[j];
-        }
-      }
-      const double octaves = std::clamp(core::libm::log2((sum_s + kDarkest) / (sum_p + kDarkest)),
-                                        -kGainOctaves, kGainOctaves);
+      const double octaves =
+          std::clamp(core::libm::log2((sum_s[x] + kDarkest) / (sum_p[x] + kDarkest)), -kGainOctaves,
+                     kGainOctaves);
       a = uint8_t(std::clamp(std::lround(128 + kGainStep * octaves), 1L, 254L));
     }
   };
-  core::parallel_bands(plain.height, [&](size_t from, size_t to) {
-    for (size_t y = from; y < to; ++y) row(int64_t(y));
+  on_own_threads(bands, [&](size_t band) {
+    std::vector<double> sum_s(plain.width), sum_p(plain.width);
+    rows_of(band, [&](size_t y) { gain_row(y, sum_s, sum_p); });
   });
   return true;
 }
