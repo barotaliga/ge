@@ -1769,8 +1769,7 @@ every pass, and judged by captioned screenshots:
 - **The world** (`kits/brush/app/bsp_draw.hpp`): one static vertex buffer for the map's
   faces, sorted by kind and drawn a kind a call. **The cull** (`bsp_cull.hpp`, `r_cull`): the
   potentially visible set of the eye's leaf on the CPU (a brush model's faces always in it), then
-  on the GPU each face's box against the frustum and the depth pyramid in two phases (last
-  frame's pyramid early, this frame's late), compacted in the faces' own order by a scan so a
+  on the GPU each face's box against the frustum, compacted in the faces' own order by a scan so a
   frame's pixels never hang on thread order, and drawn with indirect calls. `se-world` holds it
   to the same pixels as drawing everything. **Light styles**: every style a face stores is a
   layer of the lightmap atlas, and the 64 styles' levels are a uniform the frame fills from their
