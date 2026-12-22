@@ -1,7 +1,8 @@
 // games/shooters_edge/client/figures_living.hpp: a light of the moment handed to the living light
 // falls off as the modern look's does, a light keeps its seat while brighter ones come and go, and
-// a posed model's box holds every vertex of it, and what is carried far off in one frame (a
-// teleporter) is lit there by the lamps of the new place.
+// a map's family says how it is lit until the player does, a posed model's box holds every vertex
+// of it, and what is carried far off in one frame (a teleporter) is lit there by the lamps of the
+// new place.
 //
 // ge:summary Test: the window's living light: guests of the moment's lights, their seats,
 // ge:summary a pose's box, a teleport
@@ -20,6 +21,7 @@
 #include "brush/living.hpp"
 #include "check.hpp"
 #include "relight/field.hpp"
+#include "shooters_edge/client/world_living.hpp"
 
 namespace {
 
@@ -65,6 +67,7 @@ TEST(guests_keep_their_seats) {
   CHECK(seat_of(11) != seven);
   // More than there are seats for: the brightest at the eye are kept.
   std::vector<DynamicLight> many;
+  many.reserve(40);
   for (int i = 0; i < 40; i++) many.push_back(light_at(i * 0.1, 1 + i, 100 + i));
   seat_guests(seats, many, 1, eye);
   CHECK(seats.lights.size() == ge::render::kRelightGuests);
@@ -133,4 +136,15 @@ TEST(held_light_follows_a_teleport) {
   living_held(kept, world, other, 1.016, probe, lamps);
   CHECK(lamps.size() == 1);
   if (lamps.size() == 1) CHECK(std::fabs(lamps[0].position[0] - 28.0) < 1e-6);
+}
+
+// A version 29 map is lit by its lamps at their word; a later family's learn from its painted
+// light. What the player set wins over either, a mood of 0 too.
+TEST(a_family_is_lit_as_suits_it) {
+  using ge::brush::Family;
+  const LivingLook old = living_look(Family::v29, -1, -1), later = living_look(Family::v46, -1, -1);
+  CHECK(old.learn == 0 && old.mood == 0 && old.bright == 2);
+  CHECK(later.learn > 0 && later.mood == 1 && later.bright == 2.4);
+  const LivingLook asked = living_look(Family::v38, 0, 1.5);
+  CHECK(asked.learn == later.learn && asked.mood == 0 && asked.bright == 1.5);
 }

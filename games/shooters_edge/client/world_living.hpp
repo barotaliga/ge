@@ -22,6 +22,17 @@
 
 namespace shooters_edge::client {
 
+// How a map is lit by the living light.
+struct LivingLook {
+  double learn = 0;   // relight::Spec::learn: how far its lamps learn from its painted light
+  double mood = 0;    // r_living_mood
+  double bright = 2;  // r_living_bright
+};
+// What suits maps of `family`, with the player's own `mood` and `bright` in their place when they
+// are set (0 or more; more than 0). A version 29 map's lights say how bright they are. The later
+// families leave that to the map's compile, so their lamps learn it from the painted light.
+LivingLook living_look(ge::brush::Family family, double mood, double bright);
+
 struct Living {
   // A 46 map's (living_materials), a 38 map's (living_skies). Read by `job`, so it stands before
   // it: it goes after it.
@@ -45,12 +56,13 @@ ge::brush::MaterialLights living_skies(const ge::brush::Map& map,
                                        std::span<const uint8_t> palette);
 
 // The work begun, when the map can be lit so. `scene` stands still until it is taken.
-void start_living(Living& living, const ge::brush::app::Scene& scene, double mood);
+void start_living(Living& living, const ge::brush::app::Scene& scene, const LivingLook& look);
 // A frame's part: the work begun when `options` ask for it and it was not (or for another mood),
 // the light handed to `bsp` once it is ready, and the old light's passes taken off `options`
-// while it lights the map.
+// while it lights the map, which `look` says how brightly to show.
 void step_living(ge::gpu::Device& device, Living& living, ge::brush::app::BspDraw& bsp,
-                 const ge::brush::app::Scene& scene, double mood, ge::brush::app::Options& options);
+                 const ge::brush::app::Scene& scene, const LivingLook& look,
+                 ge::brush::app::Options& options);
 // Waits for the work (a picture that must not depend on when it ends).
 void wait_living(const Living& living);
 

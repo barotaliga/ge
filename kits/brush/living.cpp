@@ -143,7 +143,8 @@ std::string living_key(const Map& map, const MapScene& world, double mood_gain,
   k.add(spec.occlusion);
   k.add(spec.faint);
   k.add(spec.mood);
-  if (spec.mood > 0) {
+  k.add(spec.learn);
+  if (spec.mood > 0 || spec.learn > 0) {
     k.add(mood_gain);
     k.add_all(map.light_rgb);
   }
@@ -173,7 +174,7 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
   }
   if (!out.kept) {
     relight::MoodSample mood;
-    if (spec.mood > 0 && !map.light_rgb.empty()) mood = map_mood(map, out.world, input.mood_gain);
+    if (!map.light_rgb.empty()) mood = map_mood(map, out.world, input.mood_gain);
     out.field = relight::build_field(out.world.scene, spec, mood, &out.stats, now_ms);
     if (store) store->write(key, relight::write_field(out.field));
   }

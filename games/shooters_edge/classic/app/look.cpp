@@ -303,7 +303,8 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     // r_living: the lamps' own light, shown against the frame's white as brightly as the painted
     // light is. Rays keep the light they were made for.
     base.living = picture.living > 0.5 && base.raytrace == 0;
-    base.living_bright = picture.living_bright * kLivingWhite * light_scale(picture);
+    // How bright is the map's to say, or r_living_bright's (client/world_living.hpp).
+    base.living_bright = kLivingWhite * light_scale(picture);
   }
   return base;
 }

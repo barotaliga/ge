@@ -134,3 +134,27 @@ TEST(packed_light_comes_back_within_its_step) {
   for (uint32_t w = 0; w < 1024; w++) CHECK(rl::pack_link_weight(rl::unpack_link_weight(w)) == w);
   CHECK(rl::pack_link_weight(0.8f) == 1023);
 }
+
+TEST(what_the_lamps_learnt_is_kept) {
+  const b::Scene s = yard();
+  rl::Spec spec;
+  spec.mood = 0;
+  spec.learn = 0.03;
+  const rl::Field f = rl::build_field(s, spec, [](uint32_t, const double at[3], float rgb[3]) {
+    rgb[0] = 0.5f;
+    rgb[1] = at[0] < 0 ? 0.4f : 0.2f;
+    rgb[2] = 0.1f;
+    return true;
+  });
+  CHECK(f.learnt.lamps.size() == s.lights.size());
+  const std::vector<uint8_t> bytes = rl::write_field(f);
+  rl::Field back;
+  std::string why;
+  CHECK(rl::read_field(bytes, s, back, why));
+  CHECK(rl::write_field(back) == bytes);
+  for (size_t l = 0; l < s.lights.size(); l++) {
+    const b::Light a = rl::field_lamp(f, s.lights, l), c = rl::field_lamp(back, s.lights, l);
+    CHECK(std::fabs(a.colour[0] - c.colour[0]) < 1e-3 * (1 + a.colour[0]));
+    CHECK(std::fabs(a.core - c.core) < 1e-3 && std::fabs(a.reach - c.reach) < 1e-3);
+  }
+}

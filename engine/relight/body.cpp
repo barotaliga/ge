@@ -68,7 +68,7 @@ BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::B
   std::array<Reach, 24> near{};
   size_t count = 0;
   for (uint32_t i = 0; i < still + guests.size(); i++) {
-    const bake::Light& l = i < still ? scene.lights[i] : guests[i - still];
+    const bake::Light l = i < still ? field_lamp(field, scene.lights, i) : guests[i - still];
     double d2 = 0;
     for (int k = 0; k < 3; k++) d2 += (l.pos[k] - centre[k]) * (l.pos[k] - centre[k]);
     const double level = i < still && i < levels.size() ? levels[i] : 1.0;
@@ -90,8 +90,8 @@ BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::B
   out.gain = static_cast<float>(gain);
   int named = 0;
   for (size_t i = 0; i < count; i++) {
-    const bake::Light& l =
-        near[i].lamp < still ? scene.lights[near[i].lamp] : guests[near[i].lamp - still];
+    const bake::Light l = near[i].lamp < still ? field_lamp(field, scene.lights, near[i].lamp)
+                                               : guests[near[i].lamp - still];
     int seen = 0;
     float shares[3] = {0, 0, 0};
     for (int h = -1; h <= 1; h++) {
@@ -139,7 +139,9 @@ BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::B
       double p[3];
       for (int k = 0; k < 3; k++) p[k] = centre[k] + way[k] * double{hit.t};
       if (m.sky) {
-        for (int k = 0; k < 3; k++) shown[k] = static_cast<float>(scene.sky[k]);
+        for (size_t k = 0; k < 3; k++)
+          shown[k] =
+              field.learnt.lamps.empty() ? scene.sky[k] : static_cast<float>(field.learnt.sky[k]);
       } else if (field.tri_sheet[hit.tri] != kNone) {
         float e[3];
         double on[2];

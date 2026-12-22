@@ -84,7 +84,8 @@ gb::MaterialLights living_materials(const gb::Map& map, const gb::MaterialBook& 
     double sum[3] = {0, 0, 0};
     for (size_t i = 0; i + 3 < pic->rgba.size(); i += 4)
       for (size_t k = 0; k < 3; k++) sum[k] += pic->rgba[i + k];
-    for (int k = 0; k < 3; k++) mean[k] = sum[k] / 255 / double(pic->rgba.size() / 4);
+    const size_t pixels = pic->rgba.size() / 4;
+    for (int k = 0; k < 3; k++) mean[k] = sum[k] / 255 / double(pixels);
     return true;
   });
 }
@@ -111,16 +112,25 @@ gb::MaterialLights living_skies(const gb::Map& map, std::span<const gb::MapPictu
   return out;
 }
 
-void start_living(Living& living, const gb::app::Scene& scene, double mood) {
-  living.mood = mood;
+LivingLook living_look(gb::Family family, double mood, double bright) {
+  const bool says = family == gb::Family::v29 || family == gb::Family::bsp2;
+  LivingLook look = says ? LivingLook{} : LivingLook{.learn = 0.03, .mood = 1, .bright = 2.4};
+  if (mood >= 0) look.mood = mood;
+  if (bright > 0) look.bright = bright;
+  return look;
+}
+
+void start_living(Living& living, const gb::app::Scene& scene, const LivingLook& look) {
+  living.mood = look.mood;
   living.job = std::async(
-      std::launch::async, [&scene, &living, mood]() -> std::shared_ptr<const gb::LivingLight> {
+      std::launch::async, [&scene, &living, look]() -> std::shared_ptr<const gb::LivingLight> {
         GE_ZONE("load.living");
         const std::optional<gb::LivingInput> in =
             living_input(scene, living.lights ? &*living.lights : nullptr);
         if (!in) return nullptr;
         ge::relight::Spec spec;
-        spec.mood = mood;
+        spec.mood = look.mood;
+        spec.learn = look.learn;
         const double from = now_ms();
         const gb::FieldStore store = field_store();
         auto light = std::make_shared<const gb::LivingLight>(
@@ -136,7 +146,7 @@ void start_living(Living& living, const gb::app::Scene& scene, double mood) {
 }
 
 void step_living(ge::gpu::Device& d, Living& living, gb::app::BspDraw& bsp,
-                 const gb::app::Scene& scene, double mood, gb::app::Options& o) {
+                 const gb::app::Scene& scene, const LivingLook& look, gb::app::Options& o) {
   if (!o.living || living.unlit) {
     o.living = false;
     return;
@@ -152,9 +162,10 @@ void step_living(ge::gpu::Device& d, Living& living, gb::app::BspDraw& bsp,
                                  "; it keeps its painted light");
       }
     }
-  } else if (living.mood != mood) {
-    start_living(living, scene, mood);
+  } else if (living.mood != look.mood) {
+    start_living(living, scene, look);
   }
+  o.living_bright *= look.bright;
   if (gb::app::living_now(bsp, o)) gb::app::living_options(o);
 }
 

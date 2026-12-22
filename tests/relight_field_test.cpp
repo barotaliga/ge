@@ -3,11 +3,12 @@
 // tiles store is the share of the lamp's disc rays find; every tile that names a lamp whole sees it
 // whole. The field is the same to the byte whatever the worker count. With a lightmap to keep to,
 // the light comes out at its brightness. A body in the open names the lamp and one behind the wall
-// does not, and a body carried toward another light arrives there.
+// does not, and a body carried toward another light arrives there. Lamps the map names wrongly come
+// out of its lightmap as they were.
 //
-// ge:summary Tests for the light field: open, behind a wall, the edge, workers, the mood, bodies
+// ge:summary Tests for the light field: open, behind a wall, the edge, workers, the mood, learning, bodies
 // ge:keywords test relight light-field build_field field_light shadow-edge penumbra mood light_body
-// ge:keywords carry_body determinism workers
+// ge:keywords carry_body learn_lamps determinism workers
 // ge:skill render testing
 #include "relight/field.hpp"
 
@@ -209,6 +210,49 @@ TEST(a_map_with_a_mood_keeps_its_brightness) {
     }
   }
   CHECK(near(sum / n, 0.5, 0.08));
+}
+
+// Two lamps of other colours than the map says, seen through the lightmap they made: worked back
+// out of it, each has its own again and the light on the floor is what it was.
+TEST(lamps_learn_what_they_are_from_the_lightmap) {
+  b::Scene truth = room();
+  truth.lights.push_back(truth.lights[0]);
+  truth.lights[1].pos[0] = 3;
+  const double colours[2][3] = {{8, 6, 4}, {1, 3, 9}};
+  for (size_t l = 0; l < 2; l++)
+    for (size_t k = 0; k < 3; k++) truth.lights[l].colour[k] = colours[l][k];
+  const b::Bvh tree = b::build_bvh(truth);
+  const rl::Field was = rl::build_field(truth, lamps_alone());
+
+  b::Scene said = truth;
+  for (b::Light& l : said.lights)
+    for (double& c : l.colour) c = 2;
+  rl::Spec spec = lamps_alone();
+  spec.learn = 0.03;
+  const rl::Field f =
+      rl::build_field(said, spec, [&](uint32_t tri, const double at[3], float rgb[3]) {
+        rl::field_light(was, truth, tri, at, nullptr, rgb);
+        return true;
+      });
+
+  CHECK(f.learnt.lamps.size() == 2);
+  for (size_t l = 0; l < 2; l++) {
+    const b::Light lamp = rl::field_lamp(f, said.lights, l);
+    for (size_t k = 0; k < 3; k++) CHECK(near(lamp.colour[k], colours[l][k], 1.0));
+  }
+  double off = 0;
+  int n = 0;
+  for (double x = -3; x < 3.6; x += 0.5) {
+    for (double z = -3; z < 3.1; z += 0.5) {
+      const double p[3] = {x, 0, z};
+      float got[3], want[3];
+      rl::field_light(f, said, floor_under(tree, x, z), p, nullptr, got);
+      rl::field_light(was, truth, floor_under(tree, x, z), p, nullptr, want);
+      off += std::fabs(got[1] - want[1]) / (want[1] + 0.02);
+      n++;
+    }
+  }
+  CHECK(off / n < 0.15);
 }
 
 TEST(a_body_is_lit_by_the_lamps_it_sees) {

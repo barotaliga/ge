@@ -224,7 +224,7 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
                  double time_s, ge::viewmodel::Probe& probe,
                  std::vector<ge::viewmodel::PointLight>& lamps) {
   const ge::brush::LivingLight& light = *world.light;
-  const std::vector<ge::bake::Light>& all = light.world.scene.lights;
+  const std::span<const ge::bake::Light> all = light.world.scene.lights;
   const double since = time_s - kept.worked_s;
   const bool fresh = kept.worked_s < 0 || since < 0 || since > 1 ||
                      far2(kept.at, gun) > kCarriedOffM * kCarriedOffM;
@@ -247,7 +247,7 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
   }
   for (int s = 0; s < rl::kBodyLamps; ++s) {
     if (b.lamp[s] == rl::kNoLamp || b.lamp[s] >= all.size()) continue;
-    const ge::bake::Light& l = all[b.lamp[s]];
+    const ge::bake::Light l = rl::field_lamp(light.field, all, b.lamp[s]);
     double way[3], far = 0;
     for (int k = 0; k < 3; ++k) {
       way[k] = l.kind == ge::bake::LightKind::sun ? -l.dir[k] * kSunM : l.pos[k] - gun[k];

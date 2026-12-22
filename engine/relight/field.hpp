@@ -40,9 +40,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <vector>
 
 #include "bake/scene.hpp"
+#include "relight/learn.hpp"
 
 namespace ge::relight {
 
@@ -71,6 +73,10 @@ struct Spec {
   // lightmap's brightness everywhere (over a metre or two; the edges and the colour are the
   // field's own).
   double mood = 0;
+  // Whether each lamp's colour and the sky's are first worked back out of the lightmap the map came
+  // with (relight/learn.hpp), 0 not at all: for a map that names its lamps but not how bright its
+  // compiler made them. 0.03 is a good value: how hard a lamp keeps to what it was said to give.
+  double learn = 0;
   size_t workers = 0;  // 0: one a hardware thread
 };
 
@@ -126,6 +132,7 @@ struct Field {
   std::vector<int8_t> lean;
   std::vector<Node> nodes;
   std::vector<Link> links;
+  Learnt learnt;  // Spec::learn: the lamps' colours and the sky's; no lamps: the scene's own
   size_t page_count() const { return pages.size() / (size_t{kPoints} * kPoints * kPageLamps); }
 };
 
@@ -140,6 +147,9 @@ struct Stats {
 // The scene's field. Charts are not read. `now_ms` times the stages for `stats` (null: untimed).
 Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& mood = {},
                   Stats* stats = nullptr, double (*now_ms)() = nullptr);
+
+// Lamp `i` of the scene as the field was worked out with it: its own colour, or the learnt one.
+bake::Light field_lamp(const Field& field, std::span<const bake::Light> lights, size_t i);
 
 // A lamp's irradiance per unit of colour at a point `dist` m away, before the angle: the bake's
 // falling-off, its near limit and its reach.
