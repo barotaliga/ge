@@ -5,7 +5,7 @@
 //
 // ge:summary Tests: cmd and Quake II's words from the window's console, TAB left to Quake II
 // ge:keywords cmd game-commands q2 score inven console-words test weapnext weapprev
-// ge:keywords unknown-words listen_rules_word listen_save listen_take_autosave
+// ge:keywords window-words title gamemap unknown-words listen_rules_word listen_save listen_take_autosave
 // ge:skill testing shooter console
 #include <memory>
 #include <string>
@@ -15,10 +15,12 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "console/view.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/net/game_commands.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
@@ -274,4 +276,24 @@ TEST(a_favourite_is_the_server_joined_kept_once_and_never_the_windows_own) {
   CHECK(ge::net::parse_address("10.0.0.6:27960", w.r.server));
   w.con.run_now("sb_favourite");
   CHECK(w.con.cvars().find("sb_servers")->value == "10.0.0.5:27960 10.0.0.6:27960");
+}
+
+TEST(a_word_of_play_typed_with_no_game_on_says_to_start_a_map) {
+  std::vector<std::string> said;
+  ge::console::Console con;
+  ge::console::ConsoleView view(con);
+  con.set_tap([&](std::string_view line) { said.emplace_back(line); });
+  cl::Listen listen;
+  sn::Remote remote;
+  std::string next_map;
+  sn::add_window_words(con, view, listen, remote, next_map, nullptr);
+  con.execute("god");
+  CHECK_MSG(
+      said.size() == 1 && said[0] == "god works while you play. Start a map first: map <name>.",
+      said.empty() ? "nothing" : said[0]);
+  con.execute("gamemap base2");  // Quake II's word starts a unit, as `map` does
+  CHECK(next_map == "base2");
+  said.clear();
+  con.execute("nosuchword");  // still an unknown word
+  CHECK(said.size() == 1 && said[0].find("unknown command") != std::string::npos);
 }

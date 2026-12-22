@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <span>
 #include <string>
@@ -34,6 +35,15 @@
 #include "vfs/search.hpp"
 
 namespace shooters_edge::net {
+
+namespace {
+
+// The words the classic games' players know that ask something of the game being played.
+constexpr std::string_view kPlayWords[] = {
+    "god",  "give", "notarget", "noclip",  "fly",         "kill",    "use",
+    "drop", "wave", "tell",     "gamemap", "changelevel", "restart", "map_restart"};
+
+}  // namespace
 
 void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
                       client::Listen& listen, Remote& remote, std::string& next_map,
@@ -131,7 +141,17 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
       if (!said.empty()) con.print(said);
       return true;
     }
-    return client::listen_unknown_word(listen, a.raw);
+    if (client::listen_unknown_word(listen, a.raw)) return true;
+    // With no game on, a word of play says what it waits for, not the nearest setting's name.
+    if (remote.active || listen.server != nullptr || a.size() == 0) return false;
+    if (a[0] == "gamemap" && a.size() > 1) {  // Quake II's other word for a map: a unit starts
+      next_map = a[1];
+      return true;
+    }
+    if (std::find(std::begin(kPlayWords), std::end(kPlayWords), a[0]) == std::end(kPlayWords))
+      return false;
+    con.print(a[0] + " works while you play. Start a map first: map <name>.");
+    return true;
   });
 
   // `set` (or `seta`) with a setting of the server the window runs, or of its next game's, sets it
