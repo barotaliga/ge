@@ -249,15 +249,25 @@ std::string host_key(const Address& a) {
 }
 
 bool private_host(const Address& a) {
-  const uint8_t* b = a.bytes;
-  if (a.family == Family::ipv4)
-    return b[0] == 10 || b[0] == 127 || (b[0] == 172 && (b[1] & 0xf0) == 16) ||
-           (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254) ||
-           (b[0] == 100 && (b[1] & 0xc0) == 64);
-  if (a.family != Family::ipv6) return false;
-  bool one = b[15] == 1;  // [::1]
-  for (int i = 0; i < 15; i++) one = one && b[i] == 0;
-  return one || (b[0] & 0xfe) == 0xfc || (b[0] == 0xfe && (b[1] & 0xc0) == 0x80);
+  // The networks no public one routes to (RFC 6890's registry): this machine, a link's own, a
+  // carrier's shared range, and those a home or an office gives out.
+  struct Net {
+    const char* first;
+    int bits;
+  };
+  constexpr Net kNets[] = {{"127.0.0.0:0", 8},    {"[::1]:0", 128},     {"169.254.0.0:0", 16},
+                           {"[fe80::]:0", 10},    {"100.64.0.0:0", 10}, {"[fc00::]:0", 7},
+                           {"192.168.0.0:0", 16}, {"172.16.0.0:0", 12}, {"10.0.0.0:0", 8}};
+  for (const Net& net : kNets) {
+    Address first;
+    if (!parse_address(net.first, first) || first.family != a.family) continue;
+    int same = 0;
+    while (same < net.bits &&
+           ((a.bytes[same / 8] ^ first.bytes[same / 8]) & (0x80 >> same % 8)) == 0)
+      ++same;
+    if (same == net.bits) return true;
+  }
+  return false;
 }
 
 uint64_t address_hash(const Address& a) {

@@ -136,7 +136,7 @@ TEST(service_signs_up_signs_in_and_logs_a_classic_client_in_by_code) {
   CHECK(w.biggest_answer <= ga::kAccountAskSize);
 }
 
-// A wrong secret holds the asker's address, and another port of it is the same address.
+// A wrong secret holds the address that asked, whichever port it asks from next.
 TEST(service_holds_an_address_whatever_its_port) {
   World w;
   w.ask(w.client, ga::Op::create, {"Niclas", "correct horse"}, 10);
