@@ -16,7 +16,8 @@
 // ge:keywords map_textures list_demos find_demo demo_folder attract mission-pack pack-pictures
 // ge:keywords qwprogs open_model open_sound replacement-skin
 // ge:keywords pictures replacement-picture find_config read_configs_from open_locations
-// ge:keywords held_weapons load_worn_held menu-table game-modes hud_art_of pitch_down alias_pitch_up
+// ge:keywords held_weapons load_worn_held menu-table game-modes hud_art_of
+// ge:keywords pitch_down alias_pitch_up
 // ge:skill shooter testing
 #include <cmath>
 #include <filesystem>
