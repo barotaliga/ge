@@ -1,4 +1,4 @@
-// THE CHEATS a player types in Return to Castle Wolfenstein's single player, where the server lets
+// THE CHEATS a player types in Return to Castle Wolfenstein, where the server lets
 // them (`RtcwRulesSettings::cheats`) and the player lives:
 //
 // - `god` (nothing takes health), `notarget` (no one sees or hears the player), `noclip` (flight
@@ -9,6 +9,11 @@
 //   on the host's console. Neither asks whether the player lives.
 //
 // `kill` ends the player's life and `where` tells his place; neither needs leave.
+//
+// In a match they are the same, but for `give`: the guns are multiplayer's, rounds come by the
+// thousand, armour is not to be had, and an item is one of the match's. `kill` is the match's own
+// (rtcw_match.hpp), and a new body has none of the marks. `levelshot` asks for a kind of game no
+// match is.
 //
 // ge:summary Return to Castle Wolfenstein's cheats: god, notarget, noclip, nofatigue, give, kill
 // ge:keywords rtcw cheat cheats god notarget noclip nofatigue give kill client-command

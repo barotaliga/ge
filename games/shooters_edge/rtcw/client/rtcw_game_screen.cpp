@@ -193,7 +193,8 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   in.on = on;
   in.on.draw_2d = on.draw_2d && draw_2d != 0;
   in.on.status = on.status && draw_2d != 1;
-  if (crosshair == nullptr) {
+  // The page of sides leaves the game a smaller picture, which has no mark.
+  if (crosshair == nullptr || match_pages.pages.sides_up()) {
     in.on.crosshair = 0;
   } else {
     in.on.crosshair_size = std::clamp(on.crosshair_size * float(crosshair->size), 1.0f, kHigh);
