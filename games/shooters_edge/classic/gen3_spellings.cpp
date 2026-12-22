@@ -23,25 +23,30 @@ namespace con = ge::console;
 
 namespace {
 
+// Makes `theirs` a spelling of `ours` by `add`; nothing when ours is not registered.
+// A config read before the game was loaded left the game's name as a loose setting: its value is
+// carried to ours through the synonym `add` makes. (The console keeps a loose name it once made,
+// so that name stays a setting of its own until the config is saved without it.) A plain
+// spelling's value is set by our name, a mapped one's by the game's (it means another value of
+// ours).
+template <class Add>
+void spell(con::Cvars& v, std::string_view theirs, std::string_view ours, const Add& add,
+           bool mapped = false) {
+  if (v.find(ours) == nullptr) return;
+  std::string kept;
+  const con::Cvar* loose = v.find(theirs);
+  const bool was_loose = loose != nullptr && (loose->flags & con::kCreated) != 0;
+  if (was_loose) kept = loose->value;
+  if (was_loose) v.remove_created(theirs);
+  add();
+  if (was_loose) v.set(mapped ? theirs : ours, kept, con::Source::local);
+}
+
 void spell_settings(con::Cvars& v) {
   // The spellings of settings ours has under another name: a config written for the game
   // sets ours, and the game's menu rows find them.
-  // A config read before the game was loaded left the game's name as a loose setting: its value
-  // is carried to ours through the synonym `add` makes. (The console keeps a loose name it once
-  // made, so that name stays a setting of its own until the config is saved without it.)
-  // A plain spelling's value is set by our name, a mapped one's by the game's (it means another
-  // value of ours).
   const auto spelled = [&v](std::string_view theirs, std::string_view ours, const auto& add,
-                            bool mapped = false) {
-    if (v.find(ours) == nullptr) return;
-    std::string kept;
-    const con::Cvar* loose = v.find(theirs);
-    const bool was_loose = loose != nullptr && (loose->flags & con::kCreated) != 0;
-    if (was_loose) kept = loose->value;
-    if (was_loose) v.remove_created(theirs);
-    add();
-    if (was_loose) v.set(mapped ? theirs : ours, kept, con::Source::local);
-  };
+                            bool mapped = false) { spell(v, theirs, ours, add, mapped); };
   static constexpr std::pair<std::string_view, std::string_view> kSpellings[] = {
       {"cl_freelook", "freelook"},
       {"rconpassword", "rcon_password"},
@@ -55,6 +60,7 @@ void spell_settings(con::Cvars& v) {
       {"cl_mouseaccel", "m_accel"},  // read by the game's own rule
       {"s_initsound", "s_enable"},
       {"con_notifytime", "con_notify_time"},
+      {"logfile", "con_logfile"},
       // the graph along the bottom of the screen (client/screen_2d.hpp)
       {"timegraph", "scr_timegraph"},
       {"debuggraph", "scr_debuggraph"}};
@@ -136,6 +142,7 @@ void spell_commands(con::Console& c) {
        {std::pair{"s_list", "soundlist"}, std::pair{"s_info", "soundinfo"},
         std::pair{"s_stop", "stopsound"}, std::pair{"cvar_restart", "resetall"},
         std::pair{"screenshotjpeg", "screenshotjpg"}, std::pair{"fs_openedlist", "path"},
+        std::pair{"stoprecord", "stop"}, std::pair{"demo", "playdemo"},
         std::pair{"+button0", "+attack"}, std::pair{"-button0", "-attack"}})
     c.add_command_synonym(theirs, ours);
   // Its key for the scoreboard.
@@ -143,11 +150,50 @@ void spell_commands(con::Console& c) {
   c.add_command_synonym("-scores", "-showscores");
 }
 
+// The program's own names no setting of ours stands for.
+void add_program_names(con::Console& c) {
+  con::Cvars& v = c.cvars();
+  // Whether the intro film has played at a start (install_configs.hpp's start_films).
+  v.add({.name = "com_introplayed",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help = "Whether the game's intro film has been shown: it plays after the logo at the "
+                 "first start with nothing on the command line.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: not yet, so the next such start plays it (the default); 1: shown"});
+  // The game's demo freeze: 1 holds the demo playing on its frame (our demo_pause), 0 plays on.
+  v.add({.name = "cl_freezeDemo",
+         .fallback = "0",
+         .help = "1 holds the demo playing on its frame; 0 lets it play on.",
+         .values = "0 (the default) or 1",
+         .related = "demo_pause timescale"});
+  v.on_change("cl_freezeDemo", [&c](const con::Cvar& cv) {
+    if (c.has_command("demo_pause")) c.run_now(cv.number != 0 ? "demo_pause 1" : "demo_pause 0");
+  });
+}
+
 }  // namespace
+
+void bind_gen3_view_size(con::Cvars& v, int& share) {
+  v.bind({.name = "viewsize",
+          .fallback = "100",
+          .flags = con::kArchive,
+          .help = "How much of the screen the view fills, the border round it tiled.",
+          .kind = con::CvarKind::integer,
+          .min = 30,
+          .max = 100,
+          .values = "30..100: that share of the screen's width and height, centred (100 the "
+                    "default: all of it)",
+          .overlap = con::Overlap::own,
+          .related = "sizeup sizedown"},
+         &share);
+  spell(v, "cg_viewsize", "viewsize", [&v] { v.add_synonym("cg_viewsize", "viewsize"); });
+}
 
 void add_gen3_spellings(con::Console& c) {
   spell_settings(c.cvars());
   spell_commands(c);
+  add_program_names(c);
 }
 
 std::string gen3_key_spelling(std::string_view part) {

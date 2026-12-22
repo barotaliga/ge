@@ -217,6 +217,29 @@ struct RtcwPushes {
   }
 };
 
+}  // namespace
+}  // namespace shooters_edge::server
+
+namespace ge::gen3::push_detail {
+
+// The game's own word on a stuck body, in place of the kit's box: a client's is the capsule, whose
+// round foot a floor that tilts under him does not dig into (docs/goals/M77ca.md).
+template <>
+bool stuck(Push<shooters_edge::server::RtcwSpaceGame, shooters_edge::server::RtcwPushes>& push,
+           const shooters_edge::server::RtcwEnt& e) {
+  const auto trace = push.game.client(e) ? space_trace_capsule<shooters_edge::server::RtcwSpaceGame>
+                                         : space_trace<shooters_edge::server::RtcwSpaceGame>;
+  const sh::Vec3f at = push.game.body_at(e);
+  return trace(push.space, push.ents, at, e.r.mins, e.r.maxs, at, e.s.number,
+               push.game.clip_mask(e))
+      .start_solid;
+}
+
+}  // namespace ge::gen3::push_detail
+
+namespace shooters_edge::server {
+namespace {
+
 // Movers on a path (a script's gotomarker, a door) move to where the path is now, carrying their
 // riders and shoving what is in their way; one that is blocked loses the frame.
 void follow_paths(RtcwGameRules& r) {
@@ -755,6 +778,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
   settle_doors(r);
   rtcw_missiles_frame(r);
+  r.game.single() ? rtcw_fires_frame(r) : rtcw_match_flames_frame(r);
   r.game.single() ? rtcw_mounted_frame(r) : rtcw_match_guns_frame(r);
   rtcw_switches_frame(r);
   rtcw_fittings_frame(r);
@@ -862,6 +886,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
       (r.game.single() || !rtcw_match_watch(r, slot, pressed, cmd.server_time))) {
     std::vector<int32_t> touched;
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
+    r.aim_was[size_t(slot)] = r.game.clients[size_t(slot)].aim_spread;
     rtcw_recoil(r, slot, cmd);
     constexpr int32_t kFreshMs = 20000;
     if (seat.tireless) r.game.clients[size_t(slot)].sprint_time = kFreshMs;

@@ -31,6 +31,7 @@
 
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_flames.hpp"
 
 namespace shooters_edge::server {
 
@@ -165,6 +166,7 @@ struct RtcwMatch {
   std::vector<RtcwGround> grounds;
   std::vector<RtcwShell> shells;
   std::vector<RtcwFlag> flags;
+  RtcwMatchFlames flames;
   RtcwRound round;
   RtcwVote vote;
   std::vector<RtcwNamedPlace> named;  // numbered from 1

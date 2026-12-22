@@ -7,6 +7,8 @@
 #include "gen3/demo_file.hpp"
 
 #include <algorithm>
+#include <cstdlib>
+#include <string>
 
 #include "gen3/demo_file_impl.hpp"
 
@@ -39,17 +41,14 @@ void put_i32(std::vector<uint8_t>& out, int32_t v) {
   for (int i = 0; i < 4; i++) out.push_back(uint8_t(uint32_t(v) >> (8 * i)));
 }
 
-}  // namespace
-
-}  // namespace demo_file_detail
-
-bool is_demo(std::span<const uint8_t> bytes) {
+// `r` at the first message's game state, past its operation. False when `bytes` is no recording.
+bool find_game_state(std::span<const uint8_t> bytes, BitReader& r) {
   if (bytes.size() < 8) return false;
-  const int32_t length = demo_file_detail::read_i32(bytes, 4);
+  const int32_t length = read_i32(bytes, 4);
   if (length < 5 || size_t(length) > kLongestBlock) return false;
   // The message's start: the acknowledged command, then server commands, if any, up to the game
   // state. Its end need not have come yet.
-  BitReader r{bytes.subspan(8, std::min(size_t(length), bytes.size() - 8))};
+  r = BitReader{bytes.subspan(8, std::min(size_t(length), bytes.size() - 8))};
   r.read_long();
   for (;;) {
     const int op = r.read_byte();
@@ -60,6 +59,28 @@ bool is_demo(std::span<const uint8_t> bytes) {
     r.read_string();
     if (r.run_out()) return false;
   }
+}
+
+}  // namespace
+
+}  // namespace demo_file_detail
+
+bool is_demo(std::span<const uint8_t> bytes) {
+  BitReader r{bytes};
+  return demo_file_detail::find_game_state(bytes, r);
+}
+
+int demo_protocol(std::span<const uint8_t> bytes) {
+  BitReader r{bytes};
+  if (!demo_file_detail::find_game_state(bytes, r)) return 0;
+  r.read_long();                               // the commands' place
+  while (r.read_byte() == kSvcConfigString) {  // the strings come first, in their order
+    const int index = r.read_short();
+    const std::string text = r.read_big_string();
+    if (r.damaged || r.run_out()) return 0;
+    if (index == kCsServerInfo) return std::atoi(packet_info_value(text, "protocol").c_str());
+  }
+  return 0;
 }
 
 void demo_append(std::vector<uint8_t>& file, int32_t sequence, std::span<const uint8_t> message) {
