@@ -31,7 +31,7 @@ using rtcw_tape::Tape;
 using rtcw_tape::Watch;
 using shooters_edge::menu::RtcwPage;
 
-constexpr uint16_t kUsageN = 17, kUsageEscape = 41, kUsageA = 4;
+constexpr uint16_t kUsageN = 17, kUsageEscape = 41, kUsageA = 4, kUsageSpace = 44;
 
 constexpr const char* kPages = R"({
   menuDef { name "notebook" visible 0 rect 0 0 640 480
@@ -55,6 +55,12 @@ constexpr const char* kCredits = R"({
     itemDef { name who rect 0 0 9 9 visible 1 decoration text "made by" } }
 })";
 
+constexpr const char* kCellar = R"(cameraPathDef {
+  time 4
+  camera_Fixed { time 4000 type 0 pos ( 10 20 30 ) }
+  target_Fixed { time 4000 type 0 pos ( 10 90 30 ) }
+})";
+
 std::vector<uint8_t> bytes_of(std::string_view s) { return {s.begin(), s.end()}; }
 
 cl::SearchPath packs() {
@@ -63,7 +69,8 @@ cl::SearchPath packs() {
   const auto zip =
       ge::vfs::write_stored_zip({{"ui/ingame.txt", bytes_of("{ loadMenu { \"ui/all.menu\" } }")},
                                  {"ui/all.menu", bytes_of(kPages)},
-                                 {"ui/credit.menu", bytes_of(kCredits)}});
+                                 {"ui/credit.menu", bytes_of(kCredits)},
+                                 {"cameras/cellar.camera", bytes_of(kCellar)}});
   CHECK_MSG(ge::classic::content::add_archive(path, "pak0.pk3", zip, error), error);
   return path;
 }
@@ -192,6 +199,30 @@ TEST(a_paper_goes_away_at_any_key) {
   CHECK(w.screen.pages.pages.open_paper("clip_a"));
   CHECK(w.says("paper"));
   w.press(kUsageA);
+  CHECK(!w.screen.page().up);
+  w.screen.set_aside();
+}
+
+TEST(a_scene_is_asked_to_end_by_escape_and_space_and_the_menu_stays_shut) {
+  Watch play = level({{}, {"startCam cellar 0"}, {}, {"stopCam"}, {}});
+  Window w;
+  std::vector<std::string> asked;
+  w.console.add_command("cmd", "", [&](ge::console::Console&, const ge::console::Args& a) {
+    asked.emplace_back(a.size() > 1 ? a[1] : std::string_view{});
+  });
+  play.next();
+  w.show(play.demo.state);
+  CHECK(!w.press(kUsageEscape) && asked.empty());
+  while (!play.next().camera) w.show(play.demo.state);
+  w.show(play.demo.state);
+  CHECK(w.screen.page().up && !w.screen.page().stands);
+  CHECK(!w.press(kUsageA) && asked.empty());
+  CHECK(!w.press(kUsageSpace) && asked.size() == 1);
+  CHECK_MSG(w.press(kUsageEscape), "ESCAPE in a scene opened the menu");
+  CHECK(asked.size() == 2 && asked[1] == "cameraInterrupt");
+  w.show(play.demo.state, false);
+  while (play.next().camera) w.show(play.demo.state);
+  w.show(play.demo.state);
   CHECK(!w.screen.page().up);
   w.screen.set_aside();
 }

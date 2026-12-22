@@ -90,7 +90,7 @@ void RtcwWindowPages::read(const g3::ScriptOpen& open) {
 void RtcwWindowPages::close() {
   pages.close();
   outside.close();
-  playing_ = rolling_ = false;
+  playing_ = rolling_ = scene_ = false;
 }
 
 void RtcwWindowPages::roll_credits() {
@@ -111,6 +111,7 @@ void RtcwWindowPages::open_notebook() {
 
 void RtcwWindowPages::follow(const RtcwDemoView& view, std::string_view map, int levels) {
   playing_ = true;
+  scene_ = view.camera;
   const RtcwPagesTold& told = view.pages;
   if (levels != levels_ || map != map_ || told.opened < opened_) {
     levels_ = levels;
@@ -138,7 +139,9 @@ void RtcwWindowPages::follow(const RtcwDemoView& view, std::string_view map, int
 
 PageAsk RtcwWindowPages::ask() const {
   const menu::RtcwPages& shown = rolling_ ? outside : pages;
-  return {.up = shown.up(), .stands = shown.holds_the_world(), .own_pointer = true};
+  return {.up = shown.up() || (scene_ && playing_),
+          .stands = shown.holds_the_world(),
+          .own_pointer = true};
 }
 
 void RtcwWindowPages::key(int32_t key, bool down, bool book_key) {
@@ -153,8 +156,21 @@ void RtcwWindowPages::key(int32_t key, bool down, bool book_key) {
   if (key >= 0) pages.key(key, down, book_key);
 }
 
+bool RtcwWindowPages::skips_scene(const PageInput& ask) {
+  bool asked = false, escape = false;
+  rtcw_page_keys(ask, [&](int32_t number, bool down, std::string_view /*name*/) {
+    const bool left = number == g3::kKeyyEscape;
+    if (!down || (!left && number != g3::kKeyySpace && number != g3::kKeyyEnter)) return;
+    asked = true;
+    escape = escape || left;
+  });
+  if (asked && console_ != nullptr) console_->execute("cmd cameraInterrupt");
+  return escape;
+}
+
 bool RtcwWindowPages::input(const PageInput& ask) {
-  if (!front().up() || ask.queue == nullptr) return false;
+  if (ask.queue == nullptr) return false;
+  if (!front().up()) return scene_ && skips_scene(ask);
   if (rtcw_page_pointer(ask, pointer_x_, pointer_y_)) front().pointer(pointer_x_, pointer_y_);
   bool escape = false;
   rtcw_page_keys(ask, [&](int32_t number, bool down, std::string_view name) {

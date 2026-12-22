@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <span>
 #include <string>
 
@@ -45,8 +46,16 @@ struct RtcwMatchScreen {
   bool see(const RtcwDemoView& view, const DemoState& ds, const RtcwClearLine& clear, int32_t time,
            bool joined, const std::map<std::string, std::string>* binds);
 
+  // The client the crosshair was on within the last second, and the one who last hurt the player;
+  // -1: nobody.
+  int32_t aimed_at() const;
+  int32_t hurt_by() const { return hurt_by_; }
+  std::string name_of(int32_t client) const;
+
  private:
   int32_t seen_ms_ = 0, client_ = -1, asked_ms_ = 0;
+  int32_t hurt_by_ = -1, blows_ = 0;  // the player's own count of them, as last seen
+  std::shared_ptr<const hud::RtcwMatchTexts> texts_;
 };
 
 }  // namespace shooters_edge::client
