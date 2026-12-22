@@ -138,7 +138,9 @@ const SwitchSpec kSwitches[] = {
      "A player in lava smokes, chars and catches small flames, one in slime fumes and is etched; "
      "it wears off a few seconds after he is out. Off: no change.",
      &S::burning, false},
-    {"r_fog", "AIR", "FOG", "Fog and haze in the distance and in the rooms. Off: clear air.",
+    {"r_fog", "AIR", "FOG",
+     "Fog and haze in the distance and in the rooms. Off: clear air, but for a fog the game itself "
+     "hangs over a map.",
      &S::fog, false},
     {"r_fog_areas", "AIR", "FOG IN AREAS",
      "Lit fog where a map lays it: its fog volumes and the haze over lava and slime. Off: the "

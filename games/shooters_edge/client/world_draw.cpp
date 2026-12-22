@@ -177,14 +177,16 @@ float fog_brightening(const WorldDraw& f) {
   return float(1 << std::clamp(f.picture->q3fx.bright_bits, 0, 2));
 }
 
-// The game's own air (`FxFrame::distance_fog`) stands for the map's until a player types one.
+// The game's own air (`FxFrame::distance_fog`) stands for the map's until a player types one, with
+// r_fog off too: its map is made for it (what it hides, the colour of its sky), the classic
+// picture draws it at quality 0, and the game has a setting of its own for it.
 gr::FlatFog world_fog(const WorldDraw& f, const FxFrame& fx) {
+  const bool typed = f.picture->fog_serial != f.made.fog_serial;
+  if (!typed && fx.distance_fog != nullptr && fx.distance_fog->air.on())
+    return ba::flat_distance_fog(*fx.distance_fog, fog_brightening(f));
   if (!f.picture->ce.fog) return {};  // r_fog 0: clear air
   ge::brush::MapFog fog = f.fog;
-  if (f.picture->fog_serial != f.made.fog_serial)
-    ge::brush::parse_fog(f.picture->fog, &fog);
-  else if (fx.distance_fog != nullptr && fx.distance_fog->air.on())
-    return ba::flat_distance_fog(*fx.distance_fog, fog_brightening(f));
+  if (typed) ge::brush::parse_fog(f.picture->fog, &fog);
   return ba::map_flat_fog(fog, f.picture->sky_fog);
 }
 
@@ -606,11 +608,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     ba::prepare_bsp(d, f.bsp, view, o);
     prepare_bsp_tris(d, f, view, o);  // r_showtris: the edges of the cull's set
     if (f.materials) {
-      // The game's scene behind the sky, unfogged with r_fog off as the frame's own air is.
-      ba::FrameFog behind = fx.distance_fog != nullptr ? *fx.distance_fog : ba::FrameFog{};
-      if (!f.picture->ce.fog) behind.scene.fog = {};
+      // The game's scene behind the sky, in the scene's own fog.
       prepare_materials_behind(d, *f.materials, {f.layout, f.skypass, f.bsp, f.w, f.h}, f.staged,
-                               &behind, fog_brightening(f), f.bsp.sky_shown && !o.no_world);
+                               fx.distance_fog, fog_brightening(f), f.bsp.sky_shown && !o.no_world);
       prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
                              f.area_fog_made ? &f.area_fog.volume_view : nullptr);
     }

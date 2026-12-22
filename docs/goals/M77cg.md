@@ -20,6 +20,8 @@ Labs: `se-rtcw-world` (29 maps, modern beside classic), `q3-look`
   view, drawn without the tree, keeps its sky as a wall.
 - The night sea at mp_beach was paler than its shore: the water took the light of its bed whole. A
   game says what share its water takes (`LiquidRows::water_lit`).
+- A snow map lost its fog at quality 1 and 2, where `r_fog` is off, and stood under a dark sky with
+  its unfinished far end in sight. The fog a game itself sets stands at every quality, as at 0.
 - Classic enhance read only the single player packs: no multiplayer map, texture or sound was made.
   It reads what each program mounts; where both hold a name, the first's is made.
 
