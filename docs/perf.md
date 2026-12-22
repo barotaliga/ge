@@ -286,6 +286,10 @@ temperatures from 150 to 45,000 K; the container's release build, one call):
 | The last eight temperatures' answers kept: torches share one, and a blast's colour and candela ask for the same | 5.8 → 0.01 µs when it is among them | `render/blackbody.cpp` |
 | A flame's waver worked out without its light's colour | 35.7 µs a flame drawn → none | `render/flame.cpp` |
 
+Together on the M3 Max (Quake III's `four`, the modern look, three runs each way): the median CPU
+frame 4.15 → 2.54 ms at 480x270, `world.extras` 0.88 → 0.02 ms, and about 242 → 314 frames a second
+on average at 2560x1440.
+
 ## Shooter's Edge's start and map loads
 
 Measured on the M3 Max (Metal), release build, the remastered packs with their enhanced cache, a
