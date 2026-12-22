@@ -177,7 +177,7 @@ const NetModule q1_net_module{
              .lan_first = kLanFirstPort,
              .lan_last = kLanLastPort,
              .master_port = kQwMasterPort,
-             .rcon = &qw_rcon,
+             .rcon = &pack_rcon,
              .read_rcon = &qw_read_print,
              .install_masters = &qw_install_masters},
     .listen = {.options = &listen, .commands = &add_admin_commands},

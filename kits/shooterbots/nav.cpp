@@ -181,6 +181,9 @@ NavProof prove_link(const MoveWorld& world, const MoveSettings& move, Vec3f from
     player_move(s, c, move, world);
     p.commands++;
     if (path) path->push_back(s.origin);
+    // No run to jump off waist-deep: the button swims him up there (e2m3's pool floor, a "jump" 215
+    // across off it he turned circles in the water before for minutes).
+    if (jump && speed > 0 && i == 0 && s.waterlevel >= 2) return p;
     const Vec3f blo = s.origin + kPlayerMins, bhi = s.origin + kPlayerMaxs;
     for (int a = 0; a < 3; a++) {
       if (blo[a] < p.lo[a]) p.lo[a] = blo[a];
@@ -202,7 +205,9 @@ NavProof prove_link(const MoveWorld& world, const MoveSettings& move, Vec3f from
     // a few units over the slope: a step over it counts.
     if (!jump && !grounded && h <= set.arrive && dz <= kStepHeight && dz >= -kArriveUp) over = true;
     if (grounded && s.origin.z < floor_z) {
-      p.reached = over && dz >= -h;
+      // Or down within the target's own column, a step under it: a ramp's foot, steeper than its
+      // run there (e4m5's, the only way out of its gold key's room).
+      p.reached = over && (dz >= -h || (h <= set.arrive && dz >= -kStepHeight));
       return p;  // fell below both ends: missed, unless down the slope past it
     }
     if (jump && grounded && !landed) {
@@ -1100,6 +1105,7 @@ void nav_add_links(NavGraph& g, std::span<const NavExtraLink> extra) {
       l.hot = e.hot;
       l.ladder = e.ladder;
       l.face = e.face;
+      l.stop = e.stop;
       links.push_back(l);
     }
     n.first_link = first;

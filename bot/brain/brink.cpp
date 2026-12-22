@@ -17,18 +17,19 @@ namespace ge::shooterbots {
 
 namespace {
 
-constexpr float kNear = 96;          // the guard runs only this near a harm node, units across
-constexpr float kLook = 40;          // a step each way round, units (a player's width and a little)
-constexpr float kRun_s = 0.25f;      // the run looked along this far ahead, s
-constexpr float kRunMost = 80;       // and no further, units (a run's stop from full speed)
-constexpr float kRunMin = 60;        // a run under this speed is not looked along, units/s
-constexpr float kDeep = 400;         // the floor looked for this far under, units
-constexpr float kKey = 320;          // a key pressed full, units/s
-constexpr float kGravity = 800;      // sv_gravity's default, units/s^2
-constexpr float kFly_dt = 0.05f;     // the flown box's step, s
-constexpr int kFlySteps = 20;        // and a second of them at most
-constexpr float kLandRun = 32;       // the run on after a landing looked along at least, units
-constexpr float kFlyReach_s = 0.6f;  // a flight's reach across: the run this long, units
+constexpr float kNear = 96;   // the guard runs only this near a harm node, units across
+constexpr int kThinWays = 5;  // a thin floor: the pit this many of the eight ways round, a step off
+constexpr float kLook = 40;   // a step each way round, units (a player's width and a little)
+constexpr float kRun_s = 0.25f;       // the run looked along this far ahead, s
+constexpr float kRunMost = 80;        // and no further, units (a run's stop from full speed)
+constexpr float kRunMin = 60;         // a run under this speed is not looked along, units/s
+constexpr float kDeep = 400;          // the floor looked for this far under, units
+constexpr float kKey = 320;           // a key pressed full, units/s
+constexpr float kGravity = 800;       // sv_gravity's default, units/s^2
+constexpr float kFly_dt = 0.05f;      // the flown box's step, s
+constexpr int kFlySteps = 20;         // and a second of them at most
+constexpr float kLandRun = 32;        // the run on after a landing looked along at least, units
+constexpr float kFlyReach_s = 0.6f;   // a flight's reach across: the run this long, units
 constexpr float kFlyReachMost = 256;  // and no more
 constexpr float kFloorZ = 0.7f;       // a plane this steep or flatter is a floor
 constexpr float kStepUp = 18;         // a stair's step the move climbs, units
@@ -47,6 +48,17 @@ bool stands_dry(const Server& sv, const NavGraph* g, Vec3f at, int me) {
                                     kTraceNoMonsters, me);
   if (down.startsolid || down.fraction >= 1) return false;
   return !harm_at(sv, g, down.endpos);
+}
+
+// Whether the player's box swept from `from` toward `to` (stopped by a wall) stands over a floor
+// more than `drop` under it: a ledge gone over.
+bool over_drop(const Server& sv, Vec3f from, Vec3f to, float drop, int me) {
+  const HullTrace go = trace_move(sv, from, kPlayerMins, kPlayerMaxs, to, kTraceNoMonsters, me);
+  if (go.startsolid) return false;
+  const Vec3f end = go.endpos;
+  const HullTrace down = trace_move(sv, end, kPlayerMins, kPlayerMaxs, {end.x, end.y, end.z - drop},
+                                    kTraceNoMonsters, me);
+  return !down.startsolid && down.fraction >= 1;
 }
 
 }  // namespace
@@ -113,13 +125,13 @@ bool fall_into_harm(const Server& sv, Vec3f origin, Vec3f velocity, float ground
 }
 
 BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin, Vec3f velocity,
-                       MoveCmd& cmd, bool fall, std::span<const NavMover> movers) {
+                       MoveCmd& cmd, bool fall, std::span<const NavMover> movers, BrinkHand hand) {
   BrinkGuard out;
   const float speed = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y);
   const bool near = nav_harm_near(g, origin, kNear);
   const float reach = speed * kFlyReach_s < kFlyReachMost ? speed * kFlyReach_s : kFlyReachMost;
   const bool fly = fall && speed > kRunMin && (near || nav_harm_near(g, origin, kNear + reach));
-  if (!near && !fly) return out;
+  if (!near && !fly && hand.drop <= 0) return out;
   out.ran = true;
   // The wish on the plan: forward along the view's yaw, the side to its right.
   const double yaw = cmd.angles.y * (core::kPi / 180.0);
@@ -147,6 +159,15 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
       wy -= along * dy;
     }
   }
+  // A thin floor, the pit on most sides of him: gone along at an easy pace, as a person does on a
+  // rim (a key held a moment too long at a run is over its side).
+  if (hand.thin_run > 0 && out.ways >= kThinWays) {
+    const float wish = std::sqrt(wx * wx + wy * wy);
+    if (wish > hand.thin_run) {
+      wx *= hand.thin_run / wish;
+      wy *= hand.thin_run / wish;
+    }
+  }
   // The run itself: where it carries him a quarter second on, braked when that is the pit; with
   // `fall`, flown on down a stair's steps or a hop's arc to where it lands and runs on.
   if (speed > kRunMin) {
@@ -154,12 +175,46 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
     const float vx = velocity.x / speed, vy = velocity.y / speed;
     const Vec3f to{origin.x + vx * ahead, origin.y + vy * ahead, origin.z};
     out.run_in = near && over_harm(sv, origin, to, me, &g) && !nav_on_mover_top(movers, to);
+    // The far side of a moat stands dry: the pit before it is looked for on the way there.
+    if (!out.run_in && near && hand.thin_run > 0 && ahead > kLook) {
+      const Vec3f half{(origin.x + to.x) / 2, (origin.y + to.y) / 2, origin.z};
+      out.run_in = over_harm(sv, origin, half, me, &g) && !nav_on_mover_top(movers, half);
+    }
     if (!out.run_in && fly && fall_into_harm(sv, origin, velocity, ahead, me, &g))
       out.run_in = out.fall_in = true;
     if (out.run_in) {
       const float along = wx * vx + wy * vy;
       wx += (-kKey - along) * vx;
       wy += (-kKey - along) * vy;
+    }
+  }
+  // THE HAND'S TIME: keys pressed now come down `late_s` late, the old ones still pushing. Where
+  // the wish (what is left of it) has taken him by then, and the way he slides on stopping from
+  // there: over the pit, stop now.
+  const float hand_s = hand.late_s;
+  if (hand_s > 0 && (near || hand.drop > 0) && !out.run_in) {
+    const float wish = std::sqrt(wx * wx + wy * wy);
+    float ax = velocity.x, ay = velocity.y;
+    if (wish > 1) {
+      const float gain = g.move.accelerate * kKey * hand_s;
+      const float along = (velocity.x * wx + velocity.y * wy) / wish;
+      const float add = std::fmin(gain, std::fmax(0.f, std::fmin(wish, kKey) - along));
+      ax += wx / wish * add;
+      ay += wy / wish * add;
+    }
+    const float then = std::sqrt(ax * ax + ay * ay);
+    if (then > kRunMin) {
+      const float stop =
+          then * then / (2 * (g.move.accelerate * kKey + g.move.friction * then / 2));
+      const Vec3f to{origin.x + (velocity.x + ax) / 2 * hand_s + ax / then * stop,
+                     origin.y + (velocity.y + ay) / 2 * hand_s + ay / then * stop, origin.z};
+      const bool pit = (near && over_harm(sv, origin, to, me, &g)) ||
+                       (hand.drop > 0 && over_drop(sv, origin, to, hand.drop, me));
+      if (pit && !nav_on_mover_top(movers, to)) {
+        out.run_in = true;
+        wx = -kKey * ax / then;
+        wy = -kKey * ay / then;
+      }
     }
   }
   if (out.ways == 0 && !out.run_in) return out;

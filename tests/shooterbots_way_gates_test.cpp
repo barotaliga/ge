@@ -228,6 +228,37 @@ TEST(a_button_that_sets_a_blade_spinning_spins_through_its_relays_and_a_door_but
   CHECK(!sb::button_spins(blocks, nullptr));
 }
 
+// e4m5's bridge: a door with a silver lock and no name whose target lets the span down is a lock to
+// take the key to; a door with a lock of its own only, a door with a name and a plain one are not.
+TEST(a_locked_door_whose_target_opens_another_is_a_lock) {
+  const auto door = [](const char* more) {
+    return blocks_of((std::string(R"({
+"classname" "worldspawn"
+}
+{
+"classname" "item_key1"
+}
+{
+"classname" "func_door"
+"targetname" "span"
+}
+{
+"classname" "func_door"
+)") + more + "}\n")
+                         .c_str());
+  };
+  const auto lock = [&](const char* more) {
+    const std::vector<sb::EntityBlock> b = door(more);
+    return sb::door_is_lock(b, b.back());
+  };
+  const int silver = lock("\"target\" \"span\"\n\"spawnflags\" \"16\"\n");
+  const int gold = lock("\"target\" \"span\"\n\"spawnflags\" \"8\"\n");
+  CHECK(silver != 0 && gold != 0 && silver != gold);
+  CHECK(lock("\"target\" \"span\"\n") == 0);
+  CHECK(lock("\"spawnflags\" \"16\"\n") == 0);
+  CHECK(lock("\"target\" \"span\"\n\"spawnflags\" \"16\"\n\"targetname\" \"t1\"\n") == 0);
+}
+
 // mine4's lever beside the carts' track: a turning door with no name whose target starts the
 // carts is pressed like a button; a door that only names its area portal, one with a name (opened
 // by something else) and a shot one are not levers.

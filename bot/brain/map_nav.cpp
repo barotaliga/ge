@@ -84,6 +84,8 @@ namespace sh = ge::shooter;
 
 namespace sb = ge::shooterbots;
 
+constexpr float kCampaignBreath =
+    1400;  // a campaign swims this far from air: seven seconds under of twelve
 constexpr float kHatchDrop = 64;    // a floor door's drop: the floor under it this far down or more
 constexpr float kHatchAcross = 24;  // and the node under within this across, units
 constexpr float kOwnDrop = 24;  // a bridge's own node: no floor of the map's within this under it
@@ -92,6 +94,7 @@ using map_nav_parts::model_box;
 using map_nav_parts::ModelBox;
 using map_nav_parts::origin_of;
 using map_nav_parts::push_links;
+using map_nav_parts::teleport_links;
 
 size_t model_count(const ge::shooter::MapSpec& spec) {
   return spec.brushes ? spec.brushes->models.size() : spec.models.size();
@@ -404,12 +407,26 @@ bool sunk_step_of(const sb::EntityBlock& b, const ModelBox& bm, const sh::MoveWo
          sh::box_free(world, {mid.x, mid.y, bm.maxs.z - way + 25});
 }
 
+// Room to stand on a door's top where the map drew it: over its middle, or over the middle of any
+// of its four quarters (e2m6's top step runs on under the ledge its stair climbs to, so its middle
+// lies in that ledge).
+bool room_on_top(const sh::MoveWorld& world, const ModelBox& bm) {
+  constexpr float kAt[5][2] = {
+      {0.5f, 0.5f}, {0.75f, 0.5f}, {0.25f, 0.5f}, {0.5f, 0.75f}, {0.5f, 0.25f}};
+  for (const auto& at : kAt)
+    if (sh::box_free(world, {bm.mins.x + (bm.maxs.x - bm.mins.x) * at[0],
+                             bm.mins.y + (bm.maxs.y - bm.mins.y) * at[1], bm.maxs.z + 25}))
+      return true;
+  return false;
+}
+
 void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
                          ge::brush::BrushTracer* tracer, const std::vector<sb::EntityBlock>& blocks,
                          sh::MoveWorld& world, std::vector<NavBridge>& bridges,
-                         std::vector<int>& sunk) {
+                         std::vector<int>& sunk, std::vector<int>& covers) {
   const std::vector<uint8_t> named = named_doors(s, spec, blocks);
   sunk.clear();
+  covers.clear();
   // The sunk steps, each checked in the map's own world, kept only as a stair (`sunk_stair`).
   std::vector<const sb::EntityBlock*> steps;
   for (const sb::EntityBlock& b : blocks) {
@@ -439,7 +456,9 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
       continue;
     }
     sh::Vec3f move;
-    if (e >= 0 && slides_out(b, bm, world, move)) {
+    if (e >= 0 &&
+        (slides_out(b, bm, world, move) || sb::raised_step(b, bm.mins, bm.maxs, world, move) ||
+         sb::lowered_span(b, bm.mins, bm.maxs, world, move))) {
       const sh::Vec3f rest = s.sv.edicts[static_cast<size_t>(e)].origin;
       world.solids[world.count++] = model_solid(spec, tracer, m, rest + move);  // out
       NavBridge br;
@@ -452,6 +471,10 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
       continue;
     }
     if (!floor_door(b, bm, named, e)) continue;
+    if (sb::covers_stair(bm.mins, bm.maxs, world)) {
+      covers.push_back(e);  // a door to the nav, not a floor
+      continue;
+    }
     sh::Solid& so = world.solids[world.count++];
     so = model_solid(spec, tracer, m, s.sv.edicts[static_cast<size_t>(e)].origin);  // at rest
     NavBridge br;
@@ -552,15 +575,17 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
     // pillar), as a plate slid out is.
     const char* angle = sb::block_value(b, "angle");
     const sh::Vec3f size = bm.maxs - bm.mins;
-    const bool pillar = angle && std::atof(angle) == -2 && size.x >= 48 && size.y >= 48 &&
-                        sh::box_free(world, {(bm.mins.x + bm.maxs.x) * 0.5f,
-                                             (bm.mins.y + bm.maxs.y) * 0.5f, bm.maxs.z + 25});
+    const bool pillar =
+        angle && std::atof(angle) == -2 && size.x >= 48 && size.y >= 48 && room_on_top(world, bm);
     // A slab that slides shut sideways over a gap (nothing under where the map drew it, or a
     // liquid), with room to stand on: a bridge closed over the lava (e1m7's, shut by the boss's
     // death, the only way on to the exit).
     const sh::Vec3f mid{(bm.mins.x + bm.maxs.x) * 0.5f, (bm.mins.y + bm.maxs.y) * 0.5f, 0};
-    const bool slab = angle && std::atof(angle) >= 0 && size.x >= 48 && size.y >= 48 &&
-                      size.z <= kSlabThick && sh::box_free(world, {mid.x, mid.y, bm.maxs.z + 25}) &&
+    // Or a beam, as wide as he is (e4m5's, run out of the wall over the pool to its teleporter).
+    const bool wide = size.x >= 48 && size.y >= 48;
+    const bool beam = std::min(size.x, size.y) >= 24 && std::max(size.x, size.y) >= 128;
+    const bool slab = angle && std::atof(angle) >= 0 && (wide || beam) && size.z <= kSlabThick &&
+                      sh::box_free(world, {mid.x, mid.y, bm.maxs.z + 25}) &&
                       (sh::box_free(world, {mid.x, mid.y, bm.mins.z - 25}) ||
                        liquid(sh::water_contents(world, {mid.x, mid.y, bm.mins.z + 4})));
     if (plate(bm) || pillar || slab) {
@@ -570,6 +595,7 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
       br.touch = !open_doors[open_k - 1].second;  // no name of its own nor its group's
       const char* wait = sb::block_value(b, "wait");
       br.wait = wait ? static_cast<float>(std::atof(wait)) : 3;  // a door's default
+      br.solid = world.count - 1;
       bridges.push_back(br);
       so.origin = {};  // out, where the map drew it
     }
@@ -799,7 +825,8 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
                                     const ge::shooter::MapSpec& spec,
                                     ge::brush::BrushTracer* tracer,
                                     const std::vector<sb::EntityBlock>& blocks,
-                                    const std::vector<int>& sunk = {}) {
+                                    const std::vector<int>& sunk = {},
+                                    const std::vector<int>& covers = {}) {
   std::vector<sb::NavMover> out;
   const std::vector<uint8_t> named = named_doors(s, spec, blocks);
   for (const sb::EntityBlock& b : blocks) {
@@ -835,7 +862,9 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
     if (m <= 0 || static_cast<size_t>(m) >= model_count(spec)) continue;
     const int ent = edict_of(s, model);
     const ModelBox bm = model_box(spec, m);
-    if (door && floor_door(b, bm, named, ent)) continue;                   // too
+    if (door && floor_door(b, bm, named, ent) &&
+        std::find(covers.begin(), covers.end(), ent) == covers.end())
+      continue;                                                            // too
     if (std::find(sunk.begin(), sunk.end(), ent) != sunk.end()) continue;  // a sunk step: too
     if (ent < 0) continue;
     sb::NavMover mv;
@@ -968,163 +997,6 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       }
     }
     out.push_back(mv);
-  }
-  return out;
-}
-
-// A teleporter's destination: the first block named `target` of a destination's class, lifted as
-// its rules lift it (Quake's 27 units, Quake II's pad 10, Quake III Arena's marked spot 1).
-bool teleport_dest(const std::vector<sb::EntityBlock>& blocks, const char* target,
-                   sh::Vec3f& dest) {
-  for (const sb::EntityBlock& d : blocks) {
-    const char* dn = sb::block_value(d, "targetname");
-    const char* dc = sb::block_value(d, "classname");
-    const char* org = sb::block_value(d, "origin");
-    if (!dn || !dc || !org || std::strcmp(dn, target) != 0) continue;
-    const bool first = std::strcmp(dc, "info_teleport_destination") == 0;
-    const bool pad = std::strcmp(dc, "misc_teleporter_dest") == 0;
-    const bool spot = std::strcmp(dc, "target_position") == 0;  // Quake III Arena's own mark
-    if (!first && !pad && !spot) continue;
-    dest = origin_of(org);
-    dest.z += first ? 27.f : pad ? 10.f : 1.f;
-    return true;
-  }
-  return false;
-}
-
-// Whether the game spawned the teleporter of block `b` (one the mode or skill leaves out, mintro's
-// deathmatch pad under a wall in single player, is none): a live edict whose box is its brush
-// model's within 2 units (a trigger keeps its box though the program drops its model), or one
-// standing on its pad's centre.
-bool teleporter_in_game(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
-                        const sb::EntityBlock& b, bool client_view) {
-  if (client_view) {
-    constexpr int kNotInDeathmatch = 2048;
-    const char* flags = sb::block_value(b, "spawnflags");
-    return !flags || (std::atoi(flags) & kNotInDeathmatch) == 0;
-  }
-  const char* model = sb::block_value(b, "model");
-  const char* org = sb::block_value(b, "origin");
-  ModelBox box;
-  if (model && model[0] == '*' && std::atoi(model + 1) > 0)
-    box = model_box(spec, std::atoi(model + 1));
-  const sh::Vec3f o = org ? origin_of(org) : sh::Vec3f{};
-  const auto near = [](sh::Vec3f a, sh::Vec3f c, float d) {
-    return std::fabs(a.x - c.x) <= d && std::fabs(a.y - c.y) <= d && std::fabs(a.z - c.z) <= d;
-  };
-  bool any = false;
-  for (int e = 1; e < s.sv.num_edicts; e++) {
-    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
-    if (d.free) continue;
-    any = true;
-    if (box.ok && near(d.absmin, box.mins, 2) && near(d.absmax, box.maxs, 2)) return true;
-    // A pad's own row, not a monster or player standing on its centre (rmine1's soldier).
-    if (!model && org && d.health <= 0 && d.solid != sh::kSolidSlidebox && near(d.origin, o, 1))
-      return true;
-  }
-  return !any || (model && !box.ok);  // nothing to tell by: it counts
-}
-
-// Whether a wall in the game (a `func_wall` whose model an edict of `s` wears) stands flush across
-// the face of the teleporter in `box`: e3m4's player-only teleporter behind a wall that only
-// deathmatch takes away, which drew his route into the wall for the whole map.
-bool walled_off(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
-                const std::vector<sb::EntityBlock>& blocks, const ModelBox& box) {
-  constexpr float kFlush = 8;  // a wall this near its face covers it, units
-  for (const sb::EntityBlock& b : blocks) {
-    const char* cn = sb::block_value(b, "classname");
-    const char* model = sb::block_value(b, "model");
-    if (!cn || std::strcmp(cn, "func_wall") != 0 || !model || model[0] != '*') continue;
-    bool worn = false;
-    for (int e = 1; e < s.sv.num_edicts && !worn; e++) {
-      const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
-      worn = !d.free && d.modelindex > 0 && static_cast<size_t>(d.modelindex) < s.models.size() &&
-             s.models[static_cast<size_t>(d.modelindex)] == model;
-    }
-    const ModelBox w = worn ? model_box(spec, std::atoi(model + 1)) : ModelBox{};
-    if (!w.ok || w.mins.z > box.mins.z + 1 || w.maxs.z < box.maxs.z - 1) continue;
-    const bool across_x = w.mins.x <= box.mins.x + 1 && w.maxs.x >= box.maxs.x - 1 &&
-                          w.maxs.y >= box.mins.y - kFlush && w.mins.y <= box.maxs.y + kFlush;
-    const bool across_y = w.mins.y <= box.mins.y + 1 && w.maxs.y >= box.maxs.y - 1 &&
-                          w.maxs.x >= box.mins.x - kFlush && w.mins.x <= box.maxs.x + kFlush;
-    if (across_x || across_y) return true;
-  }
-  return false;
-}
-
-std::vector<sb::NavExtraLink> teleport_links(const ge::shooterbots::BotView& s, sb::NavGraph& g,
-                                             const ge::shooter::MapSpec& spec,
-                                             const std::vector<sb::EntityBlock>& blocks,
-                                             bool client_view) {
-  std::vector<sb::NavExtraLink> out;
-  for (const sb::EntityBlock& b : blocks) {
-    if (!teleporter_in_game(s, spec, b, client_view)) continue;
-    const char* cn = sb::block_value(b, "classname");
-    const char* target = sb::block_value(b, "target");
-    if (!cn || !target || sb::block_value(b, "targetname")) continue;
-    // Where it is touched: a trigger brush's box, or the box over a pad's centre.
-    ModelBox box;
-    if (std::strcmp(cn, "trigger_teleport") == 0) {
-      const char* model = sb::block_value(b, "model");
-      if (!model || model[0] != '*' || std::atoi(model + 1) <= 0) continue;
-      box = model_box(spec, std::atoi(model + 1));
-      if (!box.ok || walled_off(s, spec, blocks, box)) continue;
-    } else if (std::strcmp(cn, "misc_teleporter") == 0) {
-      const char* org = sb::block_value(b, "origin");
-      if (!org) continue;
-      const sh::Vec3f o = origin_of(org);
-      box.ok = true;
-      box.mins = o + sh::Vec3f{-8, -8, 8};
-      box.maxs = o + sh::Vec3f{8, 8, 24};
-    } else {
-      continue;
-    }
-    sh::Vec3f dest;
-    if (!teleport_dest(blocks, target, dest)) continue;
-    const int32_t to = sb::nav_nearest(g, dest);
-    if (to < 0) continue;
-    const size_t had = out.size();
-    for (size_t a = 0; a < g.nodes.size(); a++) {
-      const sh::Vec3f o = g.nodes[a].origin;
-      if (o.x + 16 < box.mins.x || o.x - 16 > box.maxs.x || o.y + 16 < box.mins.y ||
-          o.y - 16 > box.maxs.y || o.z + 32 < box.mins.z || o.z - 24 > box.maxs.z)
-        continue;
-      sb::NavExtraLink e{static_cast<int32_t>(a), to, sb::NavKind::walk, 0.1f};
-      e.teleport = true;
-      out.push_back(e);
-    }
-    if (out.size() > had) continue;
-    // None touches it (a thin one on a pit's end wall, the last node a step short: e1m6's spike
-    // pit held him for the whole map): a node of its own where the nearest node within
-    // kTeleportReach, walked toward it, first touches it, linked both ways to that node.
-    constexpr float kTeleportReach = 64;
-    int32_t near = -1;
-    float near_d = kTeleportReach;
-    sh::Vec3f at;
-    for (size_t a = 0; a < g.nodes.size(); a++) {
-      const sh::Vec3f o = g.nodes[a].origin;
-      if (o.z + 32 < box.mins.z || o.z - 24 > box.maxs.z) continue;
-      const sh::Vec3f p{std::clamp(o.x, box.mins.x - 15, box.maxs.x + 15),
-                        std::clamp(o.y, box.mins.y - 15, box.maxs.y + 15), o.z};
-      const float dx = p.x - o.x, dy = p.y - o.y;
-      const float d = std::sqrt(dx * dx + dy * dy);
-      if (d < near_d) {
-        near = static_cast<int32_t>(a);
-        near_d = d;
-        at = p;
-      }
-    }
-    if (near < 0) continue;
-    sb::NavNode pad = g.nodes[static_cast<size_t>(near)];
-    pad.origin = at;
-    pad.first_link = pad.links = 0;
-    const auto id = static_cast<int32_t>(g.nodes.size());
-    g.nodes.push_back(pad);
-    out.push_back({near, id, sb::NavKind::walk, near_d / 320 + 0.05f});
-    out.push_back({id, near, sb::NavKind::walk, near_d / 320 + 0.05f});
-    sb::NavExtraLink e{id, to, sb::NavKind::walk, 0.1f};
-    e.teleport = true;
-    out.push_back(e);
   }
   return out;
 }
@@ -1451,14 +1323,14 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     sb::map_world(spec.models[0], out.world);
   }
   out.bridges.clear();
-  std::vector<int> sunk;
-  open_doors_as_floor(s, spec, out.tracer.get(), blocks, out.world, out.bridges, sunk);
+  std::vector<int> sunk, covers;
+  open_doors_as_floor(s, spec, out.tracer.get(), blocks, out.world, out.bridges, sunk, covers);
   add_walls(s, spec, out.tracer.get(), blocks, out.world);
-  out.movers = movers_of(s, spec, out.tracer.get(), blocks, sunk);
+  out.movers = movers_of(s, spec, out.tracer.get(), blocks, sunk, covers);
   sb::nav_trap_floors(out.movers, out.world, out.bridges);
   sb::build_nav(out.world, out.movers, out.move, set, out.graph);
   std::vector<sb::NavExtraLink> teleports =
-      teleport_links(s, out.graph, spec, blocks, set.client_view);
+      teleport_links(s, out.graph, spec, blocks, out.world, set.client_view);
   const std::vector<sb::NavExtraLink> pushes =
       push_links(out.graph, spec, blocks, out.world, out.move);
   teleports.insert(teleports.end(), pushes.begin(), pushes.end());
@@ -1468,6 +1340,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     sb::nav_add_links(out.graph, ladders);
     out.ladder_links = static_cast<int64_t>(ladders.size());
   }
+  nav_bridge_under(out.world, out.move, set, out.bridges, out.graph);
   for (NavBridge& br : out.bridges) {
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(br.ent)];
     const int mi = d.modelindex;
@@ -1583,7 +1456,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     for (const sb::HurtBox& h : hurts)
       if (h.near) out.hurt_boxes.push_back({h.mins, h.maxs});
     out.hurt_links = sb::cut_hurt_links(g, hurts);
-    out.harm_links = sb::nav_close_entries(g, out.harm);
+    out.harm_links = sb::nav_close_harm(g, out.harm);
   }
   // Water: part of the graph (shooterbots/swim.hpp `nav_add_swim`): its cells are swim nodes, a
   // pool's floor joined to the water over it, a dry edge to the water under it by the climb out the
@@ -1597,9 +1470,12 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   }
   sb::SwimNavSettings swim_set;
   swim_set.move = out.move;  // climbs out proven on the game's own water jump
+  // A campaign's flooded tunnel is the way on and is swum in one breath (e4m1's, under its hatch).
+  if (out.hatch_drops) swim_set.breath_reach = kCampaignBreath;
   out.swim_nav = sb::nav_add_swim(out.world, graph, out.wet, swim_set);
   out.wet.resize(graph.nodes.size(), 1);   // every swim node is wet
   out.harm.resize(graph.nodes.size(), 0);  // and none harms
+  sb::nav_add_lifted(graph);               // the platforms that come up through a floor or water
   // The drops through each floor door, from the nodes that walk onto the ones it alone holds up
   // to the highest node under each (a straight fall in the map's own solids, the door left out),
   // after the water's nodes: under e3m4's trap door lies a pool, its cells the only nodes there.

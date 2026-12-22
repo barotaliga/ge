@@ -14,6 +14,8 @@
 #include "core/libm/libm.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/path.hpp"
+#include "shooters_edge/classic/protocol/directions.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
@@ -245,15 +247,27 @@ void add_figure(Told& t) {
   f.weapon = t.s.weapon;
   f.damage = t.s.damage_flags;
   f.flags = t.s.flags;
+  f.character = t.s.ai_character;
+  f.large = t.s.density != 0;
   const bool wire = t.in.wire;
   for (const int32_t shot :
        {gc::kRtcwSpEventFire, gc::kRtcwSpEventFireLeft, gc::kRtcwSpEventFireLast})
     for (size_t n = 0; n < std::size(t.s.events); ++n)
       if ((t.s.events[n] & 0xff) == (wire ? gc::rtcw_mp_event(shot) : shot))
         f.shots = static_cast<uint8_t>(f.shots | (1U << n));
+  const int32_t hot =
+      wire ? gc::rtcw_mp_event(gc::kRtcwSpEventOverheat) : int32_t{gc::kRtcwSpEventOverheat};
+  for (size_t n = 0; n < std::size(t.s.events); ++n)
+    if ((t.s.events[n] & 0xff) == hot) f.overheats = static_cast<uint8_t>(f.overheats | (1U << n));
   f.events = t.s.event_sequence & 0xff;
   f.dead = (t.s.flags & gc::kRtcwFlagDead) != 0;
   f.own = t.s.number == t.in.own_client;
+  // The dead of the warriors' tombs go down into the floor.
+  constexpr float kDeep = 64, kDeepIn = 12000;
+  const int32_t sinks = t.s.effect_times[2];
+  if (f.dead && f.character == static_cast<int32_t>(gc::RtcwCastCharacter::kWarriorZombie) &&
+      sinks != 0 && t.in.time_ms > sinks)
+    f.origin[2] -= kDeep * static_cast<float>(t.in.time_ms - sinks) / kDeepIn;
   t.out.figures.push_back(f);
 }
 
@@ -383,6 +397,99 @@ void add_glow(Told& t) {
   t.out.glows.push_back(g);
 }
 
+// The event a number stands for here, 0: none read.
+constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73,
+                  kInPieces = 90, kSmallBlast = 107, kGreatBlast = 108;
+int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
+  for (const int32_t e :
+       {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kInPieces, kSmallBlast, kGreatBlast})
+    if ((in.wire ? gc::rtcw_mp_event(e) : e) == number) return e;
+  return 0;
+}
+
+// What bursts as a missile of `weapon` strikes; false: nothing shows.
+bool blast_of(RtcwRelease release, int32_t weapon, RtcwHitKind* out) {
+  const bool single = release == RtcwRelease::kSingle;
+  struct Row {
+    int32_t single, multi;
+    RtcwHitKind kind;
+  };
+  constexpr Row kRows[] = {
+      {gc::kRtcwWeaponGrenadeLauncher, gc::kRtcwMpWeaponGrenadeLauncher, RtcwHitKind::kGrenade},
+      {gc::kRtcwWeaponGrenadePineapple, gc::kRtcwMpWeaponGrenadePineapple, RtcwHitKind::kGrenade},
+      {gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust, RtcwHitKind::kRocket},
+      {gc::kRtcwWeaponDynamite, gc::kRtcwMpWeaponDynamite, RtcwHitKind::kDynamite},
+      {gc::kRtcwWeaponMortar, gc::kRtcwMpWeaponMortar, RtcwHitKind::kMortar},
+  };
+  for (const Row& row : kRows)
+    if (weapon == (single ? row.single : row.multi)) return *out = row.kind, true;
+  return false;
+}
+
+// What an entity tells struck: a round or a blade by an entity of its own, a missile by itself.
+void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityState& s,
+             RtcwScene& out) {
+  RtcwSceneHit h{.entity = s.number};
+  int32_t event = 0, parm = s.event_parm;
+  const bool own = s.type >= kTypes;
+  if (own) {
+    event = struck_by(in, (s.type - kTypes) & 0xff);
+    // Its number goes from one telling to the next: where it lies tells them apart.
+    h.turn = s.type * 31 + parm;
+    for (const float at : s.pos.base) h.turn = (h.turn & 0xffffff) * 67 + static_cast<int32_t>(at);
+  } else {
+    constexpr int32_t kKept = gc::kRtcwMaxEvents;
+    for (int32_t n = std::max(0, s.event_sequence - kKept); n < s.event_sequence; ++n) {
+      const auto at = static_cast<size_t>(n % kKept);
+      const int32_t told = struck_by(in, s.events[at] & 0xff);
+      if (told >= kMissileHit) event = told, parm = s.event_parms[at], h.turn = n;
+    }
+  }
+  const auto scoped = [&](int32_t weapon) {
+    const bool single = book.release == RtcwRelease::kSingle;
+    return weapon ==
+               (single ? int32_t{gc::kRtcwWeaponSniperrifle} : gc::kRtcwMpWeaponSniperrifle) ||
+           weapon ==
+               (single ? int32_t{gc::kRtcwWeaponSnooperscope} : gc::kRtcwMpWeaponSnooperscope) ||
+           weapon == (single ? int32_t{gc::kRtcwWeaponFg42scope} : gc::kRtcwMpWeaponFg42scope);
+  };
+  switch (event) {
+    case kFleshHit:
+    case kWallHit:
+      h.kind = event == kWallHit ? RtcwHitKind::kRound : RtcwHitKind::kInBody;
+      h.shooter = s.other_entity;
+      if (event == kFleshHit) h.body = parm;
+      if (event == kWallHit && s.other_entity2 != gc::kRtcwEntityNone) h.off = s.other_entity2;
+      for (const RtcwEntityState& who : in.entities)
+        if (who.number == h.shooter) h.scoped = scoped(who.weapon);
+      break;
+    case kMissileHit:
+    case kMissileMiss:
+      if (event == kMissileHit) h.body = s.other_entity;
+      if (blast_of(book.release, s.weapon, &h.kind)) break;
+      if (!own && event != kMissileHit) return;
+      h.kind = RtcwHitKind::kBlade;
+      break;
+    case kInPieces:
+      h.kind = RtcwHitKind::kInPieces;
+      h.body = s.number;
+      break;
+    case kSmallBlast:
+      h.kind = RtcwHitKind::kSmall;
+      break;
+    case kGreatBlast:
+      h.kind = RtcwHitKind::kGreat;
+      break;
+    default:
+      return;
+  }
+  at_time(s.pos, in.time_ms, h.at);
+  const auto& ways = gc::protocol::directions();
+  if (parm >= 0 && static_cast<size_t>(parm) < ways.size())
+    std::copy_n(std::begin(ways[static_cast<size_t>(parm)]), 3, h.way);
+  out.hits.push_back(h);
+}
+
 // The campaign's number of a type told by multiplayer's; what neither shares is never drawn.
 int32_t from_wire(int32_t type) {
   for (int32_t n = 0; n < kTypes; ++n)
@@ -443,10 +550,14 @@ void set_fire(RtcwRelease release, int32_t weapon, RtcwSceneHeld& held) {
   };
   const std::span<const int32_t> guns = single ? std::span(kGuns) : std::span(kMpGuns);
   if (std::find(guns.begin(), guns.end(), weapon) != guns.end()) {
-    held.flashes = !is(gc::kRtcwWeaponSten, gc::kRtcwMpWeaponSten);
+    const bool sten = is(gc::kRtcwWeaponSten, gc::kRtcwMpWeaponSten);
+    held.flashes = !sten;
+    if (sten) held.barrel = RtcwBarrel::kSmokes;
+    if (is(gc::kRtcwWeaponVenom, gc::kRtcwMpWeaponVenom)) held.barrel = RtcwBarrel::kSwirls;
     lit(1, 0.6f, 0.23f);
   } else if (is(gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust)) {
     held.flashes = true;
+    held.barrel = RtcwBarrel::kTube;
     lit(0.75f, 0.3f, 0);
   } else if (is(gc::kRtcwWeaponTesla, gc::kRtcwMpWeaponTesla)) {
     held.steady = true;
@@ -482,7 +593,9 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->standins.clear();
   out->glows.clear();
   out->flights.clear();
+  out->hits.clear();
   for (const RtcwEntityState& s : in.entities) {
+    add_hit(book, in, s, *out);
     if ((s.flags & gc::kRtcwFlagNoDraw) != 0) continue;
     const int32_t type =
         in.wire && book.release == RtcwRelease::kMulti ? from_wire(s.type) : s.type;

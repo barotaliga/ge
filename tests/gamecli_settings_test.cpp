@@ -439,3 +439,24 @@ TEST(server_set_writes_the_named_games_server_cfg) {
   CHECK_MSG(out.find("27910") != std::string::npos, out);
   ge::test::clear_dir(root);
 }
+
+// ... and a running server is asked in the named game's protocol, on its port.
+TEST(a_server_is_asked_as_the_named_games) {
+  const fs::path root = with_catalog("ge_gamecli_asks_of");
+  gc::Spec s = toy();
+  std::string out;
+  CHECK(run(s, {"rcon", "127.0.0.1", "status"}, out) == 1);
+  CHECK_MSG(out.find("has no remote console") != std::string::npos, out);
+  s.asks_of = [](const gc::Ctx&) {
+    gc::Asks two;
+    two.default_port = 27910;
+    two.rcon = [](std::string_view, std::string_view, uint8_t*, size_t) -> size_t { return 0; };
+    two.read_rcon = [](const uint8_t*, size_t, std::string&) { return false; };
+    return two;
+  };
+  CHECK(run(s, {"server", "info"}, out) == 2);
+  CHECK_MSG(out.find("192.168.1.20:27910") != std::string::npos, out);
+  CHECK(run(s, {"rcon", "127.0.0.1", "status"}, out) == 1);
+  CHECK_MSG(out.find("no remote console password") != std::string::npos, out);
+  ge::test::clear_dir(root);
+}

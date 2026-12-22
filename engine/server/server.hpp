@@ -113,6 +113,7 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   // `timescale`, `fixedtime` (loop/game_speed.hpp), for a game whose ServerGame::game_speed is set:
   // a dedicated server's frames waited for at the game's speed.
   loop::GameSpeed speed;
+  int32_t cheats = 0;              // sv_cheats: 1 lets the game take its cheats
   int32_t demo_max_kib = 0;        // sv_demo_maxsize: a recording past it is ended (0: none)
   int32_t demo_max_dir_kib = 0;    // sv_demo_maxdirsize: the folder's most (0: no limit)
   int32_t demo_clear_old = 0;      // sv_demo_clearold: the oldest removed when the folder is full
@@ -588,6 +589,14 @@ void server_frame(Server& s);
 // (`server_set_seats`), the bots, the seed and `sv_visibility`. False with `error` when the core or
 // the game refuses a value; the server then keeps every value it had.
 bool server_configured(Server& s, const ServerConfig& config, std::string& error);
+// The server's settings as it last took them, by name (`server_take_settings`).
+using TakenSettings = std::map<std::string, std::string>;
+// `config`, which `cvars` writes, taken by the running server (`server_configured`). A value it
+// refuses is put back in `cvars` to the last one it took, so the console says what is in force and
+// a later change is not refused for it. `taken` empty: the settings as they stand are only noted.
+// Returns the line for the operator, "" when all was taken.
+std::string server_take_settings(Server& s, const ServerConfig& config, console::Cvars& cvars,
+                                 TakenSettings& taken);
 // The seats changed to `seats` while the server runs: the game's (ServerGame::set_seats), the
 // core node's slots, the session's seats and the count its listing shows, and `config.maxclients`.
 // False with `error` (the game's, a count outside 1..its most, fewer than its bots, a seat past

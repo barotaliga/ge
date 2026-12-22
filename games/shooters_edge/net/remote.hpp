@@ -302,6 +302,8 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // A console setting's value by name, for a server's setting bans (Q2ClientConfig::setting);
   // set by add_remote_commands to the window's console.
   std::function<std::string(const std::string& name)> setting;
+  // True while the window plays a level it hosts itself; set by the window (null: never).
+  std::function<bool()> own_level;
   // A setting only the window writes, set by name where the game loaded has it.
   std::function<void(const std::string& name, const std::string& value)> told;
   // The user info settings the player made (`setu`, or `set` on a name flagged so), name and

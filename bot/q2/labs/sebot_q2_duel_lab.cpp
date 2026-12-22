@@ -13,8 +13,10 @@
 // ge:test tests/bot_q2_squad_test.cpp
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include "bot/q2/squad_q2.hpp"
+#include "bot/squad/last_steps.hpp"
 #include "bot/squad/team.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -98,6 +100,9 @@ void run(gl::Lab& lab) {
               "t (s)", "frags"};
   ch.spikes = false;
   gl::Trace a{"side a", {}, {}}, b{"side b", {}, {}};
+  const bool deaths = lab.arg_num("deaths") != 0;
+  std::vector<LastSteps> steps(static_cast<size_t>(2 * size));
+  std::string told;
   const int64_t start_us = server.now_us;
   for (int step = 0;; step++) {
     const double t = double(server.now_us - start_us) * 1e-6;
@@ -105,6 +110,10 @@ void run(gl::Lab& lab) {
     gn::sim_advance(net, server.now_us);
     for (BotTeam& s : sides) bot_team_tick(s, server.now_us);
     gs::server_frame(server);
+    if (deaths && step % 5 == 0)
+      for (size_t k = 0; k < 2; k++)
+        for (size_t i = 0; i < sides[k].seats.size(); i++)
+          told += last_steps(steps[k * static_cast<size_t>(size) + i], *sides[k].seats[i], t);
     if (step % 200 == 0) {
       a.x.push_back(t), a.y.push_back(frags_of(sides[0]));
       b.x.push_back(t), b.y.push_back(frags_of(sides[1]));
@@ -115,6 +124,8 @@ void run(gl::Lab& lab) {
   lab.metric("b.frags", fb, "frags");
   lab.metric("a-b", fa - fb, "frags");
   for (BotTeam& s : sides) lab.note(bot_team_report(s));
+  if (deaths)
+    lab.attach("deaths.txt", std::vector<uint8_t>(told.begin(), told.end()), gl::Det::measured);
   ch.traces = {a, b};
   lab.shot({"frags",
             "TWO SEBOTS IN A QUAKE II DUEL",
@@ -139,6 +150,7 @@ const gl::LabSpec kSpec{
      {"skill", "expert", "the sebots' skill: novice, average, expert, perfect"},
      {"features-a", "", "side a's features over its skill's (\"-duelhunt,+hotcamp\")"},
      {"features-b", "", "side b's features over its skill's"},
+     {"deaths", "0", "1: write deaths.txt, every bot's last seconds before each of its deaths"},
      {"ping", "40", "each sebot's round trip to the server, ms"},
      {"seed", "1", "the server's and the sebots' hands' seed"},
      {"root", "", "a folder holding the game's baseq2 with its packs"},

@@ -317,6 +317,25 @@ TEST(disconnect_while_hosting_ends_the_window_s_own_game) {
   CHECK(!printed(con, "not connected"));
 }
 
+// `skins` in a game the window hosts reads the level's figures again, as `r_reload` does; with no
+// level up it says one is needed.
+TEST(skins_in_one_s_own_game_reads_the_figures_again) {
+  sn::Remote r;
+  ge::console::Console con{false};
+  sn::add_remote_commands(con, r);
+  int reloads = 0;
+  con.add_command("r_reload", "r_reload: Reads the level's textures and models again.",
+                  [&](ge::console::Console&, const ge::console::Args&) { reloads++; });
+  bool hosting = false;
+  r.own_level = [&] { return hosting; };
+  con.run_now("skins");
+  CHECK(reloads == 0 && printed(con, "Must be in a level"));
+  hosting = true;
+  con.clear_output();
+  con.run_now("skins");
+  CHECK(reloads == 1 && !printed(con, "Must be in a level"));
+}
+
 TEST(a_favourite_is_the_server_joined_kept_once_and_never_the_windows_own) {
   Window w(false);
   w.con.cvars().add({.name = "sb_servers",

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "bot/brain/buttons.hpp"
+#include "bot/brain/way_bosses.hpp"
 #include "bot/brain/way_parts.hpp"
 #include "bot/brain/way_through.hpp"
 #include "shooter/trace.hpp"
@@ -89,7 +90,18 @@ void way_wake_gates(WayThrough& w, const BotView& s) {
   }
 }
 
-bool way_touch_opened(const WayThrough& w, const sh::Edict& de, int32_t e) {
+// Whether a trigger's box lies on `self`'s side of the upright door `de`, or across it: one wholly
+// on the far side opens it for whoever is in there alone.
+static bool trigger_this_side(const WayStep& st, const sh::Edict& de, sh::Vec3f self) {
+  const bool thin_x = de.absmax.x - de.absmin.x < de.absmax.y - de.absmin.y;
+  const float lo = thin_x ? de.absmin.x : de.absmin.y, hi = thin_x ? de.absmax.x : de.absmax.y;
+  const float at = thin_x ? self.x : self.y;
+  if ((thin_x ? st.hi.x : st.hi.y) <= lo) return at < hi;
+  if ((thin_x ? st.lo.x : st.lo.y) >= hi) return at > lo;
+  return true;
+}
+
+bool way_touch_opened(const WayThrough& w, const sh::Edict& de, int32_t e, sh::Vec3f self) {
   constexpr float kAcross = 32;  // the trigger's box this near the door's counts as on it
   for (const WayStep& st : w.steps) {
     // (Not one a key's lock answers: base3's blue door, walked to before its key and waited at
@@ -101,7 +113,8 @@ bool way_touch_opened(const WayThrough& w, const sh::Edict& de, int32_t e) {
     for (const int d : st.doors) its = its || d == e;
     if (its && st.lo.x < de.absmax.x + kAcross && st.hi.x > de.absmin.x - kAcross &&
         st.lo.y < de.absmax.y + kAcross && st.hi.y > de.absmin.y - kAcross &&
-        st.lo.z < de.absmax.z + kAcross && st.hi.z > de.absmin.z - kAcross)
+        st.lo.z < de.absmax.z + kAcross && st.hi.z > de.absmin.z - kAcross &&
+        trigger_this_side(st, de, self))
       return true;
   }
   return false;
@@ -142,6 +155,17 @@ void way_shot_sides(WayThrough& w, Fighter& f, const NavGraph& g, const BotView&
       continue;
     ButtonSpot& bs = f.button_spots[static_cast<size_t>(st.button)];
     if (!bs.shoot) continue;
+    // One whose door shuts again soon: from the place in time for it he gets to first, and from
+    // elsewhere only once none has been in reach for a long while.
+    if (bs.in_time) {
+      constexpr double kInTimeWait_s = 90;
+      int32_t to = -1;
+      for (const int32_t n : bs.press_nodes)
+        if (w.search.reached(n) && (to < 0 || w.search.cost(n) < w.search.cost(to))) to = n;
+      if (to >= 0) st.node = bs.node = to;
+      if (to >= 0 || st.away_since < 0) st.away_since = t;
+      if (t - st.away_since < kInTimeWait_s) continue;
+    }
     // Reached only by riding what the shot opens (hip1m5's pillar, sunk by a shot at the ceiling
     // above its top): no way there, so shot from a place he reaches without it.
     via.assign(g.nodes.size(), -1);
@@ -183,7 +207,7 @@ void way_shot_sides(WayThrough& w, Fighter& f, const NavGraph& g, const BotView&
         const sh::Vec3f from{o.x + off[0], o.y + off[1], o.z + off[2]};
         const sh::HullTrace tr =
             sh::trace_move(s.sv, from, {}, {}, bs.at, sh::kTraceNoMonsters, -1);
-        clear = clear && (tr.fraction >= 1 || tr.ent == bs.ent);
+        clear = clear && way_shot_sees(tr, bs.ent);  // nor from inside a mover
         if (!clear) break;
       }
       if (!clear) continue;
@@ -192,6 +216,42 @@ void way_shot_sides(WayThrough& w, Fighter& f, const NavGraph& g, const BotView&
     }
     if (best >= 0) st.node = bs.node = best;
   }
+}
+
+int way_brief_step(WayThrough& w, const Fighter& f, const MapNav& nav, const BotView& s,
+                   int32_t from, double t, const std::function<bool(int32_t)>& reach,
+                   const std::function<bool(size_t)>& no_place, int32_t& look) {
+  look = -1;
+  std::vector<int32_t> without = w.barred;
+  for (size_t k = 0; k < w.locked.size() && k < w.locked_back.size(); k++)
+    if (w.locked_back[k] > 0 && way_parts::locked_moved(w, s, k)) without.push_back(w.locked[k]);
+  if (without.size() == w.barred.size()) return -1;
+  ge::ai::Search kept;
+  way_parts::reach_past(nav.graph, from, without, w.node_door, f.bot.pilot.pilot.set.jumper, kept,
+                        &w);
+  way_parts::shut_crossings(w, w.barred, nav.graph.links.size());  // the plan's own again
+  int best = -1;
+  for (size_t k = 0; k < w.steps.size(); k++) {
+    const WayStep& st = w.steps[k];
+    if (st.done || st.ever || t < st.left_until || !reach(st.node) || kept.reached(st.node))
+      continue;
+    if (best < 0 || w.search.cost(st.node) < w.search.cost(w.steps[static_cast<size_t>(best)].node))
+      best = static_cast<int>(k);
+  }
+  if (best >= 0) return best;
+  const auto unseen = [&](int32_t n) {
+    const auto i = static_cast<size_t>(n);
+    return !w.seen[i] && w.search.reached(n) && !kept.reached(n) && !no_place(i);
+  };
+  if (w.explore >= 0 && unseen(w.explore)) {  // the one he is on, kept to
+    look = w.explore;
+    return -1;
+  }
+  for (size_t i = 0; i < nav.graph.nodes.size(); i++) {
+    const auto n = static_cast<int32_t>(i);
+    if (unseen(n) && (look < 0 || w.search.cost(n) < w.search.cost(look))) look = n;
+  }
+  return -1;
 }
 
 void way_key_monsters(WayThrough& w, const BotView& s, const std::vector<EntityBlock>& blocks) {

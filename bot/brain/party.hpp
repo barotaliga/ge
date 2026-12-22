@@ -47,6 +47,7 @@
 #include "bot/brain/bot_view.hpp"
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/way_body.hpp"
 #include "bot/brain/way_through.hpp"
 #include "shooter/map_spec.hpp"
 #include "shooter/usercmd.hpp"
@@ -189,6 +190,7 @@ bool party_clear_door(PartyDoorOut& out, const Fighter& f, int ent, const MapNav
 struct PartyWork {
   WayThrough way;
   Wedge wedge;
+  WayBody body;              // the monster stood in his way
   int64_t stays = 0;         // plans he went back to the people
   int64_t exits_turned = 0;  // commands turned back from an exit
   int64_t gave_way = 0;      // commands he stepped away from a person

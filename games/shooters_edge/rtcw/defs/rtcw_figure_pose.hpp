@@ -61,6 +61,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_built.hpp"
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -129,5 +130,15 @@ void add_rtcw_model(const gen3::LodModel& model, const morph::FramePair& frames,
                     const morph::TagPose& at, std::string_view part, RtcwPosedFigure* out);
 
 void pose_rtcw_figure(const RtcwFigure& figure, const RtcwFigurePose& pose, RtcwPosedFigure* out);
+
+// Where the joints named `tags` of a figure in that pose are, in the figure's space: one row a
+// name, `has` false where the figure lacks it.
+struct RtcwJointAt {
+  bool has = false;
+  float at[3] = {};
+  gen3::FigureAxes axes{};
+};
+std::vector<RtcwJointAt> rtcw_figure_joints(const RtcwFigure& figure, const RtcwFigurePose& pose,
+                                            std::span<const std::string_view> tags);
 
 }  // namespace ge::classic

@@ -46,6 +46,7 @@ struct RtcwFigureMotion {
   float speed = 0;       // units a second over the ground
   int32_t events = 0;    // those told then
   int32_t shot_ms = -1;  // its gun's last shot; -1: none seen
+  int32_t hot_ms = -1;   // when its gun last overheated, the same
 };
 
 // The motion stepped to `now_ms`, and the figure's pose then in `pose` (its weapon and armour are

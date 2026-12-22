@@ -494,6 +494,36 @@ TEST(a_declared_rule_changed_on_the_console_reaches_the_running_game) {
   server_close(s);
 }
 
+// The console's sv_cheats is the server's: the game reads it at `create`, and hears of it moved.
+TEST(cheats_allowed_on_the_console_or_the_command_line_reach_the_game) {
+  static int opened = -1, heard = -1;
+  static const auto sample_create = sample_game().create;
+  ServerGame game = sample_game();
+  game.create = [](const ServerConfig& c, std::string& error) {
+    opened = c.cheats;
+    return sample_create(c, error);
+  };
+  game.configured = [](void*, const ServerConfig& now, std::string&) {
+    heard = now.cheats;
+    return true;
+  };
+  ge::console::Console con(true);
+  ServerConfig c;
+  ServerCfg cfg;
+  std::string error;
+  CHECK_MSG(server_configure(con, {"+set", "sv_cheats", "1"}, c, cfg, game, error), error);
+  ge::net::SimNetwork net = ge::net::make_sim_network(1, {});
+  ge::net::Transport port;
+  ge::net::open_sim_transport(port, net, ge::net::sim_address(1, 27500));
+  Server s;
+  CHECK_MSG(server_open(s, game, c, &port, nullptr, error), error);
+  CHECK(opened == 1);
+  con.execute("sv_cheats 0\n");
+  CHECK_MSG(server_configured(s, c, error), error);
+  CHECK(heard == 0 && s.config.cheats == 0);
+  server_close(s);
+}
+
 // The core's own settings moved while a server runs: its status, its listing and its game go by the
 // new ones; what a server opens with stays, and a refused value changes nothing.
 TEST(a_core_setting_changed_on_the_console_reaches_the_running_server_and_its_game) {
@@ -545,6 +575,20 @@ TEST(a_core_setting_changed_on_the_console_reaches_the_running_server_and_its_ga
   CHECK_MSG(server_configured(s, c, error), error);
   CHECK(password.empty() && timeout_s == 50 && !server_public_status(s).locked);
   CHECK((s.hosting.advert.flags & ge::net::kAdvertLocked) == 0);
+
+  // On the running host a refused value goes back to the last one taken, and only that one.
+  TakenSettings taken;
+  CHECK(server_take_settings(s, c, con.cvars(), taken).empty() && !taken.empty());
+  con.execute("sv_password again; sv_timeout 13; sv_hostname Later\n");
+  const std::string why = server_take_settings(s, c, con.cvars(), taken);
+  CHECK_MSG(why == "sv_timeout 13 is not for this game. sv_timeout is 50 again.", why);
+  CHECK(con.cvars().find("sv_timeout")->value == "50" && c.timeout_s == 50);
+  CHECK(password == "again" && server_public_status(s).name == "Later");
+  con.execute("sv_timeout 13; sv_floodprot fast\n");  // two at once: both back
+  CHECK(!server_take_settings(s, c, con.cvars(), taken).empty());
+  CHECK(c.timeout_s == 50 && c.floodprot == "4 2 3");
+  con.execute("sv_timeout 60\n");  // and nothing stands in a later change's way
+  CHECK(server_take_settings(s, c, con.cvars(), taken).empty() && timeout_s == 60);
   server_close(s);
 }
 

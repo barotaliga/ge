@@ -66,7 +66,9 @@ struct FaceLayer {
   bool shines = false;           // its stage is the face's shine (MaterialFace::shine)
   bool runs = false;             // drawn apart (MaterialFace::reflection_runs): here only dark
   bool over_reflection = false;  // its stage lies over the face's reflection, or multiplies it
-  bool even = false;  // a sheen under it all, laid as its picture's average (no room for two apart)
+  // Laid as its picture's average: a sheen under a running picture (no room for two apart), or a
+  // reflection multiplied over the finished face.
+  bool even = false;
 };
 
 struct MaterialFace {
@@ -119,6 +121,7 @@ struct MaterialFace {
   // the view: `reflection` names it, `run` says how it moves, and every layer after it says what
   // shows of it. The face's own picture then holds everything else.
   bool reflection_runs = false;
+  // A reflection laid by the view has only its slide here, in widths of the picture as repeated.
   RunningPicture run;
   // Its faces are seen from behind too (the material culls neither side: a grate, a banner).
   bool both_sides = false;

@@ -742,6 +742,20 @@ namespace ge::shooterbots {
 //   the jump (fighter_parts.hpp `brink_feet_free`). dm2: the run-ups to the launcher's lava gap
 //   overshot its takeoff, 7 units from the lip. Duel seeds 1-12 +3.1 frags a match head to head,
 //   its side's lava deaths 5.3 -> 2.8 and 4.2 -> 2.8; 4on4 seeds 1-6 +3.3. On.
+// - `hopharm`: no hop, held for its landing or pressed at a lip, whose flight straight on comes
+//   down in lava or slime (pilot_gaps.hpp `hop_into_harm`). Quake II's air hardly brakes: a hop
+//   along q2dm7's catwalk to its turn flew off it into the slime with the brink's keys down.
+// - `jumpbrink`: the brink guard also has a jump's run over lava or slime while it heads off the
+//   jump's line (fighter_parts.hpp `brink_feet_free`): turned onto it at a run, it slid sideways
+//   off the lip.
+// - `thinfloor`: a rim or a beam with lava or slime on most sides of it is walked at an easy pace
+//   (brink.hpp `BrinkHand::thin_run`), as a person taps along one.
+// - `landfirst`: a jump under way is flown to its ledge before a new goal is planned (a new plan
+//   in the air let the keys go, and a climb of narrow ledges was slipped off at every change of
+//   mind).
+// - `ledgestop`: on a way that keeps its height, a run about to slide off a ledge is stopped short
+//   of it (brink.hpp `BrinkHand::drop`), and a jump taken slower than its speed goes only with
+//   room to spare and the view on it: a fall costs the whole way back up.
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
   calm,
@@ -944,9 +958,14 @@ enum class Feature : uint8_t {
   lavalip,
   runupbrink,
   armfirst,
+  hopharm,
+  jumpbrink,
+  thinfloor,
+  landfirst,
+  ledgestop,
   trial,
 };
-constexpr size_t kFeatures = 201;
+constexpr size_t kFeatures = 206;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 
