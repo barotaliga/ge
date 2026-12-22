@@ -2,7 +2,7 @@
 // (rtcw/server/rtcw_match_bots.hpp), headless and the same every time. On a small ground of its
 // own always: the Allies blow the vault's wall, carry the papers off and send them from the radio
 // at the other end, and the Axis stand in the way. With --content on the game's own maps
-// (mp_beach unless --maps names others), over a bot map built from each on the spot. Each match
+// (mp_beach unless --maps names others), over a bot map built from each once. Each match
 // reports how it went (the time each announcement was made, the winner, deaths, how often each bot
 // got where it was going or gave up on it) and is drawn from above: every bot's path by its side.
 //
@@ -50,6 +50,8 @@ struct Ground {
   const br::Map* map = nullptr;
   std::string script;
   int32_t game_type = gc::kRtcwGameObjective;
+  const content::SearchPath* files = nullptr;  // where the game's maps are read from
+  std::string kept;                            // the folder its bot map is kept in; empty: none
 };
 
 struct News {
@@ -81,12 +83,26 @@ std::string plain(const std::string& line) {
   return words;
 }
 
-std::unique_ptr<g3::Aas> bot_map_of(const br::Map& map, std::string& error) {
+// The ground's bot map: one of the game's own is kept in `kept` once it is built.
+std::unique_ptr<g3::Aas> bot_map_of(const Ground& ground, std::string& error) {
   g3::BotSettings settings = g3::bot_settings();
   settings.body = &sv::kRtcwBotBody;
   auto aas = std::make_unique<g3::Aas>();
   std::string bytes;
-  if (!g3::botmap_build(map, 1, settings, {}, *aas, bytes, error)) return nullptr;
+  if (ground.kept.empty()) {
+    if (!g3::botmap_build(*ground.map, 1, settings, {}, *aas, bytes, error)) return nullptr;
+    return aas;
+  }
+  const auto read = [&](const std::string& path, std::string& out) {
+    std::vector<uint8_t> store;
+    const auto file = content::find_file(*ground.files, path, store);
+    out.assign(file.begin(), file.end());
+    return !file.empty();
+  };
+  std::vector<std::string> said;
+  const g3::BotMapFrom from = g3::botmap_for(ground.name, g3::botmap_files(read, ground.kept),
+                                             settings, {}, *aas, said, error);
+  if (from == g3::BotMapFrom::none) return nullptr;
   return aas;
 }
 
@@ -108,7 +124,7 @@ void let_in(sv::RtcwGameRules& r, sv::RtcwMatchBots& bots, int32_t per_side) {
 Played play(const Ground& ground, double seconds, int32_t per_side) {
   Played out;
   auto bots = std::make_unique<sv::RtcwMatchBots>();
-  std::unique_ptr<g3::Aas> aas = bot_map_of(*ground.map, out.fault);
+  std::unique_ptr<g3::Aas> aas = bot_map_of(ground, out.fault);
   if (!aas) return out;
   out.areas = int32_t(aas->areas.size());
   sv::rtcw_match_bots_level(*bots, std::move(aas));
@@ -346,7 +362,8 @@ void run(gl::Lab& lab) {
     std::vector<uint8_t> kept;
     const auto script =
         content::find_file(files, sv::rtcw_match_script_file(name, game_type), kept);
-    const Ground ground{name, &map, {script.begin(), script.end()}, game_type};
+    const Ground ground{name,      &map,   {script.begin(), script.end()},
+                        game_type, &files, lab.arg("bot-maps")};
     report(lab, table, ground, play(ground, seconds, per_side));
   }
   lab.table(table);
@@ -366,6 +383,7 @@ const gl::LabSpec kSpec{
         {"bots", "4", "how many a side"},
         {"content", "", "the folder that holds the game's main/ (the maps); empty: its own alone"},
         {"maps", "mp_beach", "a comma list of the game's maps to play"},
+        {"bot-maps", "build/botmaps-rtcw", "where the game's maps' bot maps are kept once built"},
         {"game-type", "5", "5 objective, 6 stopwatch, 7 checkpoint, 8 capture and hold"},
     },
     "--seconds=150",
