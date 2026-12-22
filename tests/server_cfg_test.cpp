@@ -103,6 +103,23 @@ TEST(server_cfg_layers_base_mods_profile_command_line) {
   CHECK(r.config.visibility == "lan");          // nobody set it
 }
 
+// How a dedicated server has always been started, and what an operator's cfg says.
+TEST(server_cfg_map_names_the_map_the_server_starts_on) {
+  for (const char* word : {"+map", "map"}) {
+    Run r;
+    configure(r, {word, "dm6", "+set", "sv_maxclients", "5"});
+    CHECK_MSG(r.ok, r.error);
+    CHECK_MSG(r.config.map == "dm6" && r.config.maxclients == 5, r.config.map);
+    CHECK(!r.con.has_command("map"));  // the game's own word may take the name
+  }
+  Run r;
+  configure(r, {}, {{"base/server.cfg", "sv_maxclients 5\nmap dm4\n"}});
+  CHECK_MSG(r.ok && r.config.map == "dm4", r.error);
+  Run none;
+  configure(none, {"+map"});
+  CHECK(!none.ok && none.error.find("map needs a name") != std::string::npos);
+}
+
 TEST(server_cfg_mod_overrides_only_what_it_sets) {
   Run r;
   configure(r, {"--mod=arena"});

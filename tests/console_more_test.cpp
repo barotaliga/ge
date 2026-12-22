@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "console/clock_macros.hpp"
 #include "console/console.hpp"
+#include "console/expr.hpp"
 
 using namespace ge::console;
 
@@ -200,6 +201,9 @@ TEST(commands_reach_a_setting_by_a_games_own_spelling) {
   const size_t n = c.output().size();
   CHECK_MSG(n >= 2 && c.output()[n - 2] == "0 4 7", c.output()[n - 2]);
   CHECK(c.output().back() == "yes");
+  ExprValue sum;
+  std::string why;
+  CHECK(eval_expr("%r_gamma + 1", &cv, sum, why) && sum.num == 5);
 
   c.execute("flood \"20 7 4\"; gun_offset \"5 6\"");
   c.execute("reset cg_draw2D; reset r_gamma; reset flood_per; reset gun_offset");
