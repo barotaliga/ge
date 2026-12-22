@@ -40,6 +40,9 @@ constexpr double kRoomCd = 5;
 // (`dress_sky`), so the moon leads it.
 constexpr double kSkyShare = 0.15;
 constexpr double kMostSeen = 40;
+// An evening's twilight is brighter than that share by itself, up to seventy times over: it is held
+// down toward it, never under kLeastSeen, so the side away from the glow stays a sky.
+constexpr double kLeastSeen = 0.35;
 
 // A map's name to a seed (FNV-1a), and a seed and a salt to 0..1.
 uint32_t seed_of(std::string_view name) {
@@ -318,13 +321,13 @@ void night_over(SkyPick& p, std::string_view map) {
       render::moon_lux(render::phase_angle(p.moon_lit), render::kMoonMeanKm),
       p.moon_elevation * kDeg);
   const double lux = render::twilight_lux(p.sun_elevation * kDeg) + moon + render::kDarkSkyLux;
-  p.sky_seen = std::clamp(kSkyShare * kRoomCd * kPi / lux, 1.0, kMostSeen);
+  p.sky_seen = std::clamp(kSkyShare * kRoomCd * kPi / lux, kLeastSeen, kMostSeen);
   p.why += "; " + std::string(evening ? "an evening" : "a night") + ", the sun " +
            core::num::to_fixed(-p.sun_elevation, 0) + " degrees down, the moon " +
            core::num::to_fixed(p.moon_elevation, 0) + " up at a heading of " +
            core::num::to_fixed(std::fmod(p.moon_azimuth, 360.0), 0) + " and " + pct(p.moon_lit) +
            " lit, a wind of " + core::num::to_fixed(p.wind, 0) + " m/s, " + stack_words(p) +
-           ", seen " + core::num::to_fixed(p.sky_seen, 0) + " times brighter";
+           ", seen " + core::num::to_fixed(p.sky_seen, p.sky_seen < 1 ? 2 : 0) + " times as bright";
 }
 
 void at_hour(SkyPick& p, const SkyPick& night, double hour) {

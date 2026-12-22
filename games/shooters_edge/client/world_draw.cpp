@@ -822,8 +822,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       pools.push_back({{w.box[0], w.box[1], w.box[2], w.box[3]}, w.level, w.extinction});
     // r_figure_shadows: the other figures in the way, or none.
     const bool shade = !f.picture || f.picture->figure_shadows > 0.5;
+    f.figure_rounds.take(shade ? std::span<const ba::CasterBox>(f.caster_boxes)
+                               : std::span<const ba::CasterBox>());
     const effects::LightWay way{.figures = shade ? std::span<const ba::CasterBox>(f.caster_boxes)
                                                  : std::span<const ba::CasterBox>(),
+                                .rounds = &f.figure_rounds,
                                 .pools = pools,
                                 .lamps = f.bsp.frame_lights,
                                 .placed = f.scene.lights};
@@ -955,18 +958,26 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (f.materials)
       encode_materials_over(d, *f.materials, f.pipelines, f.rec, e, f.targets, f.frame);
     const ba::BspDraw* over = f.has_map ? &f.bsp : nullptr;
+    bool flames_later = false;
     if (f.extras)
-      encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame, over);
+      flames_later = encode_extras(*f.extras, f.pipelines, f.rec, e, f.targets, f.frame, over);
     else if (over)
       ba::encode_bsp_over(*over, f.pipelines, f.rec, e, f.targets, f.frame);
-    gr::encode_particles(f.particles, f.pipelines, f.rec, e, f.targets, f.frame);
-    gr::encode_explosions(f.explosions, f.pipelines, f.rec, e, f.targets, f.frame);
+    gr::encode_explosion_march(f.explosions, f.pipelines, f.rec, e, f.frame);
+    // What is see-through and writes no depth, in one pass: each pass costs its loads and stores.
+    gr::OverPass smoke{f.rec, e, f.targets, "over"};
+    if (flames_later) draw_extras_flames(*f.extras, f.pipelines, smoke, f.frame);
+    gr::draw_particles(f.particles, f.pipelines, smoke, f.frame);
+    gr::draw_explosions(f.explosions, f.pipelines, smoke, f.frame);
     // The beams' ribbons over the smoke they shine through.
     if (!f.beam_draws.empty())
-      gr::encode_beams(f.beams, f.pipelines, f.rec, e, f.targets, f.frame, gr::BeamParts::ribbons);
+      gr::draw_beams(f.beams, f.pipelines, smoke, f.frame, gr::BeamParts::ribbons);
+    const bool sprites_drawn =
+        f.haze.count == 0 && draw_model_sprites(f.models, f.pipelines, smoke, f.frame);
+    smoke.end();
     // After everything the hot air is in front of: it bends the smoke and the fire behind it too.
     gr::encode_haze(f.haze, f.pipelines, f.rec, e, f.targets, f.frame);
-    encode_model_sprites(f.models, f.pipelines, f.rec, e, f.targets, f.frame);
+    if (!sprites_drawn) encode_model_sprites(f.models, f.pipelines, f.rec, e, f.targets, f.frame);
     // The world as drawn kept for the next frame's reflections, before the weapon in front of it.
     if (o.reflections > 0) gr::encode_mirror(f.mirror, f.pipelines, f.rec, e);
     if (weapon) gr::encode_viewmodel(f.held, f.pipelines, f.rec, e, f.targets, f.frame);

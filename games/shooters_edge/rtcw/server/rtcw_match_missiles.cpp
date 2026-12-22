@@ -62,7 +62,7 @@ RtcwFlight thrown(const RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& ch
   const sh::Vec3f hand = whole(eye + look.right * charge.aside) + way * kOut;
   sh::Vec3f from = whole(hand - sh::Vec3f{0, 0, kDown});
   // Nothing is thrown through a wall: it starts on this side of one.
-  const float half = charge.laid ? 12 : 4, top = charge.laid ? 20 : 6;
+  const float half = charge.laid ? 12.0f : 4.0f, top = charge.laid ? 20.0f : 6.0f;
   const RtcwTrace wall =
       ge::gen3::space_trace(r.space, r.game.ents.data(), eye, {-half, -half, 0}, {half, half, top},
                             from, slot, gc::rtcw_mask_shot(false));

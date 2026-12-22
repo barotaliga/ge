@@ -7,7 +7,9 @@
 #include "shooters_edge/client/world_materials.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -194,9 +196,10 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   options.vertex_light = look.vertex_light;
   options.detail_stages = look.detail_stages;
   // Kept by the book's pace with it: a material may be looked up after this read.
-  const auto flame_of = [heights = flame_heights(file), flame_pace](const br::Material& m) {
-    const auto at = heights.find(m.name);
-    return flame_pace_of(flame_pace, at == heights.end() ? 0.0f : at->second);
+  const auto heights = std::make_shared<const decltype(flame_heights(file))>(flame_heights(file));
+  const auto flame_of = [heights, flame_pace](const br::Material& m) {
+    const auto at = heights->find(m.name);
+    return flame_pace_of(flame_pace, at == heights->end() ? 0.0f : at->second);
   };
   if (classic)
     options.pace_of = [flame_of](const br::Material& m) {
@@ -438,12 +441,17 @@ void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* 
                         std::to_string(m.drawn()) + (m.drawn() == 1 ? " stage" : " stages") +
                             (m.sky ? ", sky" : "")});
   }
-  std::vector<ThingRow> rows;
-  if (r.things != nullptr && models != nullptr) r.things->list_models(rows);
-  for (ThingRow& t : rows) models->push_back({std::move(t.name), t.bytes, std::move(t.detail)});
-  rows.clear();
-  if (r.things != nullptr && skins != nullptr) r.things->list_skins(rows);
-  for (ThingRow& t : rows) skins->push_back({std::move(t.name), t.bytes, std::move(t.detail)});
+  if (r.things == nullptr) return;
+  if (models != nullptr) {
+    std::vector<ThingRow> rows;
+    r.things->list_models(rows);
+    for (ThingRow& t : rows) models->push_back({std::move(t.name), t.bytes, std::move(t.detail)});
+  }
+  if (skins != nullptr) {
+    std::vector<ThingRow> rows;
+    r.things->list_skins(rows);
+    for (ThingRow& t : rows) skins->push_back({std::move(t.name), t.bytes, std::move(t.detail)});
+  }
 }
 
 bool materials_classic(const WorldMaterials& w) { return w.read->classic; }
@@ -495,6 +503,19 @@ ba::MaterialView materials_view(const gr::FrameView& view, uint32_t width, uint3
   return eye;
 }
 
+namespace {
+
+// A mesh's point `p` where its place puts it, the map's axes (z up, units) turned to the world's
+// (y up, metres).
+std::array<float, 3> in_world(const ba::ScenePlace& at, const float p[3]) {
+  float map[3];
+  for (int k = 0; k < 3; ++k)
+    map[k] = at.origin[k] + p[0] * at.axis[0][k] + p[1] * at.axis[1][k] + p[2] * at.axis[2][k];
+  return {float(map[0] * br::kUnitM), float(map[2] * br::kUnitM), float(map[1] * br::kUnitM)};
+}
+
+}  // namespace
+
 void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, const double at[3]),
                        const void* ctx, std::vector<FigureBox>& out) {
   if (!w.begun) return;
@@ -506,16 +527,9 @@ void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, co
                   .hi = {-1e30f, -1e30f, -1e30f}};
     for (uint32_t m = c.first; m < c.first + c.count; ++m) {
       const ba::PlacedMesh& mesh = w.over_meshes[m];
-      const ba::ScenePlace& at = mesh.place;
       for (const ba::SceneVertex& v : mesh.vertices) {
-        const float* p = v.pos;
-        float map[3];
-        for (int k = 0; k < 3; ++k)
-          map[k] =
-              at.origin[k] + p[0] * at.axis[0][k] + p[1] * at.axis[1][k] + p[2] * at.axis[2][k];
-        const float world[3] = {float(map[0] * br::kUnitM), float(map[2] * br::kUnitM),
-                                float(map[1] * br::kUnitM)};
-        for (int k = 0; k < 3; ++k) {
+        const std::array<float, 3> world = in_world(mesh.place, v.pos);
+        for (size_t k = 0; k < 3; ++k) {
           box.lo[k] = std::min(box.lo[k], world[k]);
           box.hi[k] = std::max(box.hi[k], world[k]);
         }
@@ -531,29 +545,28 @@ void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, co
 void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,
                        std::vector<float>& triangles, std::vector<ba::CasterBox>& boxes) {
   if (!w.begun) return;
+  thread_local std::vector<std::array<float, 3>> placed;  // a mesh's points in the world, once each
   for (const ThingsCaster& c : w.over_casters) {
     if (size_t(c.first) + c.count > w.over_meshes.size()) continue;
     const size_t first = triangles.size();
     ba::CasterBox box{{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}};
     for (uint32_t m = c.first; m < c.first + c.count; ++m) {
       const ba::PlacedMesh& mesh = w.over_meshes[m];
-      const ba::ScenePlace& at = mesh.place;
+      placed.resize(mesh.vertices.size());
+      std::ranges::transform(mesh.vertices, placed.begin(),
+                             [&](const ba::SceneVertex& v) { return in_world(mesh.place, v.pos); });
+      size_t put = triangles.size();
+      triangles.resize(put + mesh.indices.size() * 3);
       for (const uint32_t i : mesh.indices) {
-        if (i >= mesh.vertices.size()) continue;
-        const float* p = mesh.vertices[i].pos;
-        float map[3];
-        for (int k = 0; k < 3; ++k)
-          map[k] =
-              at.origin[k] + p[0] * at.axis[0][k] + p[1] * at.axis[1][k] + p[2] * at.axis[2][k];
-        // The map's axes (z up, units) to the world's (y up, metres).
-        const float world[3] = {float(map[0] * br::kUnitM), float(map[2] * br::kUnitM),
-                                float(map[1] * br::kUnitM)};
-        for (int k = 0; k < 3; ++k) {
-          triangles.push_back(world[k]);
+        if (i >= placed.size()) continue;
+        const std::array<float, 3>& world = placed[i];
+        for (size_t k = 0; k < 3; ++k) {
+          triangles[put++] = world[k];
           box.lo[k] = std::min(box.lo[k], world[k]);
           box.hi[k] = std::max(box.hi[k], world[k]);
         }
       }
+      triangles.resize(put);  // less any index past its points
     }
     double near = 0;
     for (int k = 0; k < 3; ++k) {

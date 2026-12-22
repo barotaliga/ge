@@ -240,7 +240,7 @@ the sky's light leaking in.
 
 NO SKY DRAWN WHERE NONE SHOWS (M124). The far land, the sky, its clouds, the veil over them and the
 fix-up of the depth each cross the whole picture, in a room with no window as under the open sky.
-A frame now asks whether a sky face of the eye's visible set lies within the view (`sky_may_show`;
+A frame now asks whether a sky face of the eye's visible set lies within the view (`kinds_may_show`;
 yes where the set is no answer: an eye in the solid), and with none leaves all five out. The same
 demos and Mac, `--stride=24`, medians of three runs each of base and change in turn:
 
@@ -409,6 +409,27 @@ where the frame waits on the CPU; the pictures differ by no more than two runs o
 | A figure far from a light's way to a model passed over by its sphere before its capsule is worked out (`well_clear`) | `shooters_edge/app/effects.cpp` |
 | A march through the map (is the sky open over this smoke) steps over what cannot leave the leaf it is in | `brush/survey.cpp` |
 
+A second pass over the same half, medians of three runs each in turn at 480x270, `--stride=1`:
+
+| Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| Average fps | 565 → 563 | 435 → 480 | 438 → 480 |
+| Median frame, ms | 1.59 → 1.63 | 2.24 → 1.97 | 2.31 → 2.01 |
+| The world's CPU time, ms | 1.00 → 1.01 | 1.70 → 1.38 | 1.38 → 1.22 |
+| The things placed (`placed`), ms | 0.05 → 0.05 | 0.10 → 0.10 | 0.48 → 0.25 |
+
+Quake's frame waits on the GPU even there, so it is unchanged. The stills of e1m1, dm2, base1, q2dm1,
+q3dm17 and q3dm7 are the same in both looks.
+
+| What changed | Where |
+| --- | --- |
+| The dust of a figure arriving: when a flake lands is a search of 30 halvings, asked of all 1400 each frame. A table of the landing at 257 even shares leaves out the flakes that cannot set off in this frame, and the search is asked of the rest | `shooters_edge/app/effects.cpp` (`Landing`) |
+| Which figures may stand between a light and a model tested 32 at once as balls in floats (`FigureRounds`), before any is looked at closely | `shooters_edge/app/effects.cpp` |
+| What the map says of a pool's surface (its leaves' clusters, which parts are over liquid) kept from frame to frame. Choosing the pool to mirror read every leaf of the map for each pool, 11 % of Quake II's frame | `brush/app/bsp_liquids.cpp` (`PoolSurface`) |
+| Two cones' union asked its arc cosine only where their chord does not already say it is wider than the best found | `brush/app/casters.cpp` (`surely_wider`) |
+| The lights of the moment against the walls: 32 faces' boxes at once, the plane asked of those near | `brush/app/bsp_cull.cpp` (`near_light`) |
+| A figure's shadow triangles written in place, each of a Quake III mesh's points turned once and not once a corner | `shooters_edge/client/world_models_place.cpp`, `world_materials.cpp` |
+
 ### The colour of fire
 
 `render::blackbody` integrates Planck's law over 401 wavelengths, and every flame and live blast
@@ -425,6 +446,27 @@ temperatures from 150 to 45,000 K; the container's release build, one call):
 Together on the M3 Max (Quake III's `four`, the modern look, three runs each way): the median CPU
 frame 4.15 → 2.55 ms at 480x270, `world.extras` 0.88 → 0.02 ms. At 2560x1440 with every frame played
 it stays at about 167 frames a second: the GPU is the limit there.
+
+THE MAP'S VISIBILITY WITH LIQUIDS SEEN THROUGH, AND ONE PASS FOR WHAT WRITES NO DEPTH (M124). With any
+liquid drawn see-through the map's own visibility was put aside and every face went to the cull:
+4293 of 4295 on q3dm17, for its teleporters' glow, and 4318 of 5176 in Quake's demo1, whose maps set
+their own `wateralpha`. The reason holds only where the visibility was worked out with the liquids
+solid, so it is now kept in a map of version 46, and in the older ones put aside only in a frame with a
+see-through liquid's face in view (`kinds_may_show`, `brush/app/bsp_cull.hpp`). The same question
+leaves out "bsp.liquids" where no such face is in view. Then the flames, the specks, the blasts, the
+beams' ribbons and the blended sprites, a pass each, are drawn in one (`render::OverPass`, "over"); the
+flames keep their own before the liquids where one is on screen, and the sprites theirs where hot air
+bends the picture. The demos at 2560x1440, `--stride=1`, M3 Max, medians of two runs in turn:
+
+| fps (GPU span, median ms) | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| Before | 157 (5.73) | 179 | 218.5 (4.31) |
+| After | 170 (5.39) | 180 | 226 (4.15) |
+
+Quake II's maps had no such liquid in the demo. Stills of 17 maps in both looks are the same bit for
+bit but for three views: one pixel on a seam (dm3, water half clear), a few on q3dm0, and a slot on
+q3dm11 where a slime standing upright in a wall is not drawn by the modern look, so what shows behind
+it is another part of the void.
 
 ## Shooter's Edge's start and map loads
 
@@ -537,6 +579,7 @@ and after on a quiet machine):
 | A torn piece's limp body holds its own bones, points and joints alone (`part_of`). It kept the whole body's, so every piece swept and solved a full figure at every step | `world.gore.step` 0.64 → 0.16 ms, `world.gore` 0.85 → 0.35, `world` 3.9-4.0 → 3.2-3.6; the run's digest unchanged | `client/ragdoll_gore.cpp` |
 | A torn piece is drawn as its own part of the body's mesh (`MeshList::append_solid`). Each piece was the whole figure with every other part folded to a point, all of it lit, copied and uploaded again every frame | `world` mean 3.79-3.92 → 3.47-3.56 ms, `world.bsp` 2.16-2.21 → 1.90-1.95, `world.gore` 0.38-0.40 → 0.29-0.30 (three runs each); the run's digest and the films of a torn body the same byte for byte | `kits/gen3/app/model_meshes.cpp`, `q3/client/q3_things_meshes.cpp` |
 | A map's rebaked light (`r_rebake`) is read in one call a file (`core::read_file`), its two bakes side by side, and the ratio of the two smoothed on every core. Each was read a byte at a time and smoothed on one thread. Loose files, enhanced sounds, saves and the rerelease's archive are read in one call too | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked, 4-core container: `load.read.rebake` 119-122 → 42-45 ms, `load.read.sky` round it 138-141 → 60-63; the run's digest unchanged | `client/world_draw_read.cpp`, `classic/enhance/cached.cpp`, `kits/brush/light_sources.cpp` |
+| The far land's mesh is built with the load only at the skies' top stop, which alone draws it (`r_skies_quality` high: r_quality 9 and 10); below, it is left to the first frame that asks. Every modern load built it, kept the bake pool busy with it and waited for its end. MetalFX's side device and pass are made when the upscale first wants them, not by every load | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked: 4-core container, `load.world` 3.4-3.5 → 2.5-2.6 s, `load.read` 0.56-0.59 → 0.43-0.47 s. On an M3 Max the two were 77 and 27 ms of the load. The run's digest unchanged | `client/world_draw_read.cpp`, `client/world_draw_internal.hpp` |
 
 What is left of the load is the materials' read and scene (~0.65 s) and the materials' own
 pipelines.

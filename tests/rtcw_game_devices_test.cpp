@@ -137,3 +137,24 @@ TEST(a_plane_s_two_trails_burn_until_a_use_puts_both_out) {
   sv::rtcw_use_named(*y.r, "trails", -1, -1);
   CHECK(burning() == 2);
 }
+
+TEST(a_level_script_hangs_a_part_on_a_thing_that_carries_it_along) {
+  Yard y({R"("classname" "script_mover" "scriptname" "truck" "targetname" "truck" "model" "*1"
+             "origin" "100 200 60")",
+          R"("classname" "script_mover" "scriptname" "wheel" "targetname" "wheel" "model" "*1"
+             "origin" "0 -500 60" "angles" "0 45 0")"},
+         "truck\n{\n}\nwheel\n{\nspawn\n{\nattachtotag truck tag_w1\n}\n}\n");
+  y.pass(200);
+  const std::string pair =
+      std::to_string(Yard::number(2)) + " " + std::to_string(Yard::number(1)) + " tag_w";
+  CHECK(y.r->texts[size_t(sv::kRtcwSpTextAttached + 1)] == pair + "1");
+  sv::RtcwEnt& wheel = y.thing(2);
+  CHECK((wheel.s.flags & sv::kRtcwFlagAttached) != 0 && wheel.r.angles.y == 0);
+  CHECK(wheel.r.origin.x == 100 && wheel.r.origin.y == 200 && wheel.r.linked);
+  y.thing(1).s.pos.base[0] = 500;
+  y.pass(50);
+  CHECK(wheel.r.origin.x == 500);
+  // Hung elsewhere it leaves the first place.
+  sv::rtcw_hang(*y.r, Yard::number(2), Yard::number(1), "tag_w2");
+  CHECK(y.r->hung.size() == 1);
+}

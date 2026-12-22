@@ -35,6 +35,7 @@ struct RtcwRunHost {
   bool (*stops)(void* ctx, int32_t entity) = nullptr;
   // The command the character's hands make to move along `dir` at the bot library's `speed`.
   ge::classic::RtcwCommand (*command)(void* ctx, ge::shooter::Vec3f dir, float speed) = nullptr;
+  int32_t depth = 0;  // how deep in water it stands: from 1 its way is not held flat
 };
 
 struct RtcwRunGoal {
