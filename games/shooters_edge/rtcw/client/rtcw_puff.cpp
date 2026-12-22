@@ -42,7 +42,8 @@ constexpr std::array<Run, kRtcwPuffKinds> kRuns = {{{"explode1", 23},
                                                     {"smokePuff", 0},
                                                     {"smokePuffblack", 5, 0, false, false, 0, true},
                                                     {"smokePuffdirty", 0},
-                                                    {"oilParticle", 0}}};
+                                                    {"oilParticle", 0},
+                                                    {"waterBubble", 0}}};
 constexpr float kSeen = 1024;  // what a round throws up is shown this near
 
 constexpr float kDyePast = 8;        // a dye puff's size starts at this and ends this much over
@@ -83,7 +84,8 @@ bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms
   }
   const float inside = dye ? puff.size : played ? high * kInside : 0;
   if (off < inside * inside || ahead <= (dye || played ? -high : 0)) return false;
-  if (!dye && !played && off > kSeen * kSeen) return false;
+  const bool far_too = dye || played || puff.kind == RtcwPuffKind::kBubble;
+  if (!far_too && off > kSeen * kSeen) return false;
 
   size_t row = 0;
   for (size_t k = 0; k < static_cast<size_t>(puff.kind); ++k)

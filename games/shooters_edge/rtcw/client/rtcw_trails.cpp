@@ -193,6 +193,28 @@ void add_rtcw_joint(RtcwTrails& trails, int32_t* ribbon, const float (&at)[3],
   joints.push_back(j);
 }
 
+void add_rtcw_bubbles(RtcwTrails& trails, const float (&from)[3], const float (&to)[3], float half,
+                      core::Rng& dice) {
+  constexpr int32_t kApart = 8;
+  constexpr float kRises = 20, kStrays = 3;
+  float way[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+  const float far = length(way);
+  make_unit(way);
+  for (int32_t on = core::int_in(dice, 0, kApart - 1); static_cast<float>(on) < far;
+       on += kApart) {
+    RtcwPuff& p = trails.puffs.emplace_back();
+    p.kind = RtcwPuffKind::kBubble;
+    for (size_t i = 0; i < 3; ++i) {
+      p.at[i] = from[i] + way[i] * static_cast<float>(on);
+      p.drift[i] = either(dice, i == 2 ? 5 : kStrays);
+    }
+    p.drift[2] += kRises;
+    p.from_ms = trails.now_ms;
+    p.for_ms = 1000 + core::int_in(dice, 0, 250);
+    p.size = p.grown = half;
+  }
+}
+
 void step_rtcw_trails(RtcwTrails& trails, std::span<const RtcwSceneFlight> flights, int32_t now_ms,
                       core::Rng& dice, const std::function<bool(const float (&)[3])>& in_water) {
   if (now_ms < trails.now_ms) trails = {};  // another moment altogether: nothing is under way
@@ -212,6 +234,12 @@ void step_rtcw_trails(RtcwTrails& trails, std::span<const RtcwSceneFlight> fligh
       Dropping d{.trails = trails, .flight = f, .dice = dice};
       for (d.at_ms = step * (laid.until_ms / step + 1); d.at_ms <= now_ms; d.at_ms += step)
         drop_at(d, laid);
+    }
+    if (f.bubble > 0 && !lies && laid.until_ms < now_ms) {
+      const ge::shooter::Vec3f was = ge::gen3::path_at(f.path, laid.until_ms);
+      const float before[3] = {was.x, was.y, was.z};
+      if (in_water(before) && in_water(f.origin))
+        add_rtcw_bubbles(trails, before, f.origin, f.bubble, dice);
     }
     laid.until_ms = now_ms;
   }

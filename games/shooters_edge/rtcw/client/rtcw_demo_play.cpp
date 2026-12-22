@@ -19,6 +19,7 @@
 #include "gen3/oob.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
@@ -136,6 +137,17 @@ RtcwSceneIn scene_ask(const RtcwDemoView& v, int32_t time_ms, float between) {
           .tags = v.tags.get()};
 }
 
+// A name's number in the shared list of sounds, added to it when new; 0: no name.
+int32_t sound_number(DemoState& s, std::string_view name) {
+  constexpr std::string_view kFolder = "sound/";
+  if (name.starts_with(kFolder)) name.remove_prefix(kFolder.size());
+  if (name.empty()) return 0;
+  const auto at = std::find(s.sounds.begin() + 1, s.sounds.end(), name);
+  const auto n = int32_t(at - s.sounds.begin());
+  if (at == s.sounds.end()) s.sounds.emplace_back(name);
+  return n;
+}
+
 // The sound a missile makes as it flies, or a match's dynamite once it is armed, by its number in
 // the shared list; 0: none.
 int32_t flight_sound(DemoState& s, const Play& p, const Entity& e) {
@@ -145,13 +157,7 @@ int32_t flight_sound(DemoState& s, const Play& p, const Entity& e) {
   if (p.release == gc::RtcwRelease::kMulti && weapon == gc::kRtcwWeaponDynamite &&
       e.team < kUnarmed)
     name = kRtcwDynamiteTicks;
-  constexpr std::string_view kFolder = "sound/";
-  if (name.starts_with(kFolder)) name.remove_prefix(kFolder.size());
-  if (name.empty()) return 0;
-  const auto at = std::find(s.sounds.begin() + 1, s.sounds.end(), name);
-  const auto n = int32_t(at - s.sounds.begin());
-  if (at == s.sounds.end()) s.sounds.emplace_back(name);
-  return n;
+  return sound_number(s, name);
 }
 
 // The shared state's entities off the snapshot: the map's moving parts are its to draw.
@@ -337,6 +343,44 @@ void view_fog_now(RtcwDemoView& v) {
   v.fog.scene = v.map->scene;
 }
 
+// What the guns sound like as long as they are held or fire: each loop on a slot past the
+// snapshot's entities.
+void guns_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
+  constexpr float kEyes = 40, kLoudest = 255;
+  std::vector<RtcwGunHolder> who;
+  for (const Entity& e : v.entities) {
+    const bool body = e.type == gc::kRtcwTypePlayer;
+    if (!body && e.type != gc::kRtcwTypeFireTrap && e.type != gc::kRtcwTypeFireEmitter) continue;
+    RtcwGunHolder& g = who.emplace_back(RtcwGunHolder{
+        .told = &e, .weapon = body ? weapon_of(p.release, e.weapon) : 0, .body = body});
+    float at[3], turn[3];
+    place_at(e, v.time_ms, at, turn);
+    std::ranges::copy(at, g.at.begin());
+    std::ranges::copy(turn, g.angles.begin());
+    if (body) g.at[2] += kEyes;
+  }
+  step_rtcw_gun_voices(p.gun_voices, who, v.time_ms, p.rng);
+  for (size_t n = 0; n < kRtcwGunLoops; ++n) {
+    DemoEntity& x = s.entities[size_t(gc::kRtcwMaxEntities) + n];
+    x = {};
+    if (n >= p.gun_voices.loops.size()) continue;
+    const RtcwGunLoop& l = p.gun_voices.loops[n];
+    x.origin = {l.at[0], l.at[1], l.at[2]};
+    x.loop = sound_number(s, l.file);
+    x.loop_volume = int(l.volume * kLoudest);
+    x.present = x.own_drawn = true;
+  }
+  for (const RtcwGunCue& c : p.gun_voices.cues) {
+    const bool own = c.entity >= 0;
+    const auto e = std::ranges::find(v.entities, c.entity, &Entity::number);
+    if (own && e == v.entities.end()) continue;
+    Happened h{.who = own ? &*e : &p.own, .own = c.entity == v.player.client};
+    std::ranges::copy(c.at, std::begin(h.at));
+    start_sound(s, p, c.name, RtcwChannel::kWeapon,
+                own ? RtcwCueFrom::kEntity : RtcwCueFrom::kPlace, h);
+  }
+}
+
 void read_shot(DemoState& s, Play& p, const Shot& shot) {
   const int32_t frame_ms = p.time_ms > 0 ? shot.time_ms - p.time_ms : kFirstFrameMs;
   p.time_ms = shot.time_ms;
@@ -388,6 +432,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->player = copy;
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
   list_entities(s, p, *view);
+  guns_heard(s, p, *view);
 
   look(s, p, *view, std::max(frame_ms, 0));
   view->scene.hand = hand_of(p, *view);

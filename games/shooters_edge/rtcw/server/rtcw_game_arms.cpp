@@ -57,7 +57,8 @@ Shooter shooter_of(const RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun)
   const int32_t n = slot < kRtcwWatchSlots ? r.campaign.cast_in[size_t(slot)] : -1;
   const RtcwCampaignCast* cast = n < 0 ? nullptr : &r.campaign.casts[size_t(n)];
   sh::Vec3f view{ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]};
-  if (!cast && gun.scoped) view = gc::rtcw_sp_sway(view, ps.aim_spread, r.game.level_time);
+  if (!cast && gun.scoped)
+    view = gc::rtcw_sp_sway(view, r.aim_was[size_t(slot)], r.game.level_time);
   const float(&at)[3] = r.game.ents[size_t(slot)].s.pos.base;
   Shooter s{.slot = slot, .cast = cast, .eye = {}, .way = sh::angle_vectors(view)};
   const sh::ViewAxes held =
@@ -68,7 +69,7 @@ Shooter shooter_of(const RtcwGameRules& r, int32_t slot, const gc::RtcwGun& gun)
     s.shake = gc::rtcw_sp_cast_shake(accuracy);
     s.astray = 1 - accuracy;
   } else {
-    s.shake = gun.scoped ? 0 : gc::rtcw_sp_shake(gun.weapon, ps.aim_spread);
+    s.shake = gun.scoped ? 0 : gc::rtcw_sp_shake(gun.weapon, r.aim_was[size_t(slot)]);
   }
   return s;
 }

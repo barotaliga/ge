@@ -751,6 +751,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
   settle_doors(r);
   rtcw_missiles_frame(r);
+  r.game.single() ? rtcw_fires_frame(r) : rtcw_match_flames_frame(r);
   r.game.single() ? rtcw_mounted_frame(r) : rtcw_match_guns_frame(r);
   rtcw_switches_frame(r);
   rtcw_fittings_frame(r);
@@ -834,6 +835,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
       (r.game.single() || !rtcw_match_watch(r, slot, pressed))) {
     std::vector<int32_t> touched;
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
+    r.aim_was[size_t(slot)] = r.game.clients[size_t(slot)].aim_spread;
     rtcw_recoil(r, slot, cmd);
     constexpr int32_t kFreshMs = 20000;
     if (seat.tireless) r.game.clients[size_t(slot)].sprint_time = kFreshMs;

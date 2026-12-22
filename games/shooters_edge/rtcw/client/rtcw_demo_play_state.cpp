@@ -390,7 +390,7 @@ void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,
   for (const int32_t n :
        {kTextServer, kTextTitle, kTextMusic, kTextFade, kTextMusicNext, kTextExit})
     if (!text_of(p, n).empty()) text_told(s, p, text_at(p, n));
-  s.entities.assign(size_t(gc::kRtcwMaxEntities), {});
+  s.entities.assign(size_t(gc::kRtcwMaxEntities) + kRtcwGunLoops, {});
   s.players.assign(kSlots, {});
   s.player = client;
   s.intermission = false;
