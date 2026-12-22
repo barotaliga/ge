@@ -38,7 +38,7 @@ water; a match's panzerfaust no longer shakes the camera.
 
 ## Lifts
 
-M77da (the stream of fire), M77db (one gun range for every game). A loop that grows louder while it
+M77dc (the stream of fire), M77dd (one gun range for every game). A loop that grows louder while it
 plays is M77cu: `client/demo_sound.cpp` reads the loudness only where a loop starts, so the
 flamethrower's hiss moves to a fresh seat instead (`RtcwGunVoices::seats`).
 
