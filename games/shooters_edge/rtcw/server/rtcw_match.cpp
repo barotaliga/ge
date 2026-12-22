@@ -92,6 +92,13 @@ bool may_follow(const RtcwGameRules& r, int watcher, int slot) {
   return !rtcw_match_in_limbo(r, watcher) || seat.team == r.seats[size_t(watcher)].team;
 }
 
+// Whether `watcher` stays with the one it follows: one that watches does while that one waits too.
+bool stays_with(const RtcwGameRules& r, int watcher, int slot) {
+  if (rtcw_match_in_limbo(r, watcher)) return may_follow(r, watcher, slot);
+  const RtcwSeat& seat = r.seats[size_t(slot)];
+  return seat.state == RtcwSeatState::kPlaying && fights(seat.team);
+}
+
 // On to the next one to watch after the one watched now, or back (`way` -1) to the one before;
 // with none, it flies about.
 void follow_next(RtcwGameRules& r, int slot, int way = 1) {
@@ -268,7 +275,7 @@ void change_side(RtcwGameRules& r, int slot, std::string_view word) {
 // `slot`, which follows another, is sent that one's own state; what is its own stays with it.
 void look_through(RtcwGameRules& r, int slot) {
   RtcwMatchPlayer& f = fighter_of(r, slot);
-  if (f.follows < 0 || !may_follow(r, slot, f.follows)) {
+  if (f.follows < 0 || !stays_with(r, slot, f.follows)) {
     const bool waits = rtcw_match_in_limbo(r, slot);
     if (!waits && f.follows >= 0) {  // the one it watched is gone: back above the map
       f.watching = RtcwWatching::kFree;
@@ -499,9 +506,11 @@ void rtcw_match_to_limbo(RtcwGameRules& r, int slot, bool leave_body) {
   ps.view_locked = ps.view_locked_entity = 0;
   f.follows = -1;
   follow_next(r, slot);
-  // Whoever watched this one looks on at somebody else.
+  // Those who wait and looked through this one's eyes look on at somebody else; one that only
+  // watches stays with it.
   for (int i = 0; i < int(r.seats.size()); ++i)
-    if (i != slot && fighter_of(r, i).follows == slot) follow_next(r, i);
+    if (i != slot && rtcw_match_in_limbo(r, i) && fighter_of(r, i).follows == slot)
+      follow_next(r, i);
 }
 
 bool rtcw_match_watch(RtcwGameRules& r, int slot, int32_t pressed, int32_t at_ms) {

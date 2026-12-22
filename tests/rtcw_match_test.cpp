@@ -265,6 +265,23 @@ TEST(a_watcher_follows_with_attack_and_lets_go_with_activate) {
   CHECK(f.ps(0).client == 0 && f.at(0, 0, 1000));
 }
 
+TEST(a_watcher_stays_with_one_who_falls) {
+  Field f;
+  f.come(0, "Anna");
+  f.come(1, "Bill");
+  f.come(2, "Cleo");
+  f.type(1, {"team", "b"});
+  f.type(2, {"team", "r"});
+  f.until(kStart + 100);
+  f.type(0, {"follow", "1"});
+  f.until(kStart + 200);
+  CHECK(f.ps(0).client == 1);
+  f.type(1, {"kill"});
+  f.until(kStart + 300);
+  CHECK(f.waits(1));
+  CHECK(f.ps(0).client == 1);
+}
+
 TEST(a_medic_mends_and_anyone_else_wears_down_to_full_health) {
   Field f;
   f.come(0, "Anna");

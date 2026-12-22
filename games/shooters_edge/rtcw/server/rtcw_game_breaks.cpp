@@ -127,7 +127,12 @@ void go_to_pieces(RtcwGameRules& r, RtcwBreakable& b, int32_t user) {
 }
 
 void use(RtcwGameRules& r, RtcwBreakable& b, int32_t user) {
-  if (b.state == RtcwBreakState::kWhole) go_to_pieces(r, b, user);
+  if (b.state == RtcwBreakState::kWhole) {
+    // A match's objective goes this way, and its script says who won by it. The campaign's scripts
+    // hear only of one broken by harm.
+    if (!r.game.single()) r.campaign.things.push_back({b.entity, RtcwEntityEvent::kDeath, {}});
+    go_to_pieces(r, b, user);
+  }
   if (b.state != RtcwBreakState::kUnseen) return;
   b.state = RtcwBreakState::kWhole;
   g3::space_link(r.space, r.game.ents[size_t(b.entity)]);

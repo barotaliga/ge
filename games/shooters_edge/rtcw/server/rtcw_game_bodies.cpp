@@ -127,7 +127,9 @@ void rtcw_show_player(RtcwGameRules& r, int slot, bool snap) {
   RtcwEnt& e = r.game.ents[size_t(slot)];
   gc::rtcw_player_to_entity(ps, r.seats[size_t(slot)].keep, e.s, r.set.release, snap);
   e.s.anim_move = rtcw_anims_movetype(r.game.anims, ps);
-  e.r.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
+  // It stands where the others are told it stands, or a client that foresees its own step against
+  // it would foresee another one.
+  e.r.origin = {e.s.pos.base[0], e.s.pos.base[1], e.s.pos.base[2]};
   for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];
   e.r.mins = {ps.mins[0], ps.mins[1], ps.mins[2]};
   e.r.maxs = {ps.maxs[0], ps.maxs[1], ps.maxs[2]};
