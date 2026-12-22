@@ -1,3 +1,7 @@
+// A player figure of our own read from its built .glb (own_figure.hpp).
+// voice: agent (a figure file's faults: whoever builds the figure reads them in the log and the
+// tests; a player only sees the game's own figure drawn instead)
+//
 // ge:summary A built player figure of our own posed into the classic frames, parts, dyes, stand-ins
 // ge:keywords own-figure player-model warden make_own_figure own_figure_model dyed_picture frames
 // ge:keywords weld source_vertex rest-pose arms head gib
