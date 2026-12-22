@@ -621,6 +621,12 @@ void hit_scene::haze(Scene& s, const V3& at, float rise, int32_t for_ms, float s
   p.colour[3] = strength;
 }
 
+float rtcw_piece_fire(const RtcwHits::Piece& piece, int32_t now_ms) {
+  if (now_ms <= piece.fire_from_ms || now_ms >= piece.fire_until_ms) return 0;
+  return static_cast<float>(piece.fire_until_ms - now_ms) /
+         static_cast<float>(piece.fire_until_ms - piece.fire_from_ms);
+}
+
 float rtcw_piece_left(const RtcwHits::Piece& piece, int32_t now_ms) {
   if (piece.fades_ms <= 0) return 1;
   const auto stays = static_cast<float>(piece.until_ms - now_ms);
