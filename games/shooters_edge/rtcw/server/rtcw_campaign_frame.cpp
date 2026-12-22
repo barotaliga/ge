@@ -11,8 +11,10 @@
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_guard.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_orders.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
@@ -278,6 +280,7 @@ class Host {
     // one running from a danger goes on once it is over
     if (s.status.goto_id < 0 && c_.dangers[static_cast<size_t>(slot)].until > game_.level_time)
       return false;
+    if (rtcw_campaign_own_move_holds(c_, slot)) return false;
     const gc::RtcwPlayerState& ps = game_.clients[static_cast<size_t>(slot)];
     const sh::Vec3f at = to_vec(ps.origin);
     const std::string& name = a.words[0];
@@ -409,7 +412,13 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     c.lives[static_cast<size_t>(j.slot)].last = cast.setup.no_revive;
     c.arms[static_cast<size_t>(j.slot)] = RtcwArms{};
     c.acting[static_cast<size_t>(j.slot)] = RtcwActing{};
+    c.own_moves[static_cast<size_t>(j.slot)] = RtcwOwnMove{};
+    c.guards[static_cast<size_t>(j.slot)] = RtcwGuard::kNone;
+    c.cries[static_cast<size_t>(j.slot)] = RtcwCry{};
+    c.dodged_at[static_cast<size_t>(j.slot)] = kRtcwNever;
     rtcw_anims_wear(game.anims, j.slot, rtcw_skin_figure(cast.setup.skin));
+    if (rtcw_anims_knows(game.anims, j.slot, gc::kRtcwEventRoll))
+      cast.setup.flags |= gc::kRtcwCastRolls;
     gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(j.slot)];
     c.arms[static_cast<size_t>(j.slot)].weapon = ps.weapon;
     c.fights[static_cast<size_t>(j.slot)] = RtcwFight{};
@@ -658,6 +667,7 @@ void think_casts(RtcwGame& game, RtcwCampaign& c, Host& host, const RtcwCastEar&
     if (t.mood().pause_until >= game.level_time) continue;
     rtcw_campaign_think(game, c, cast, s, ear);
     if (cast.script >= 0) go_on(game, c, host, cast.script);
+    rtcw_campaign_carries_on(t);
     go_back(t);
   }
 }
