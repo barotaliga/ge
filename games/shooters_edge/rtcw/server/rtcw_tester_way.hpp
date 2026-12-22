@@ -6,7 +6,9 @@
 //   the eight round it as the player's move would: up a step, across, and down on the floor there.
 //   Where standing does not fit, it is tried crouched; where a step is not enough, a jump's height.
 //   A floor lower than `kDrop` is too deep to fall, and one too steep to stand on is slid down. A
-//   ladder's face ahead leads up it to the first ledge the box goes on to.
+//   ladder's face ahead leads up it to the first ledge the box goes on to. A gap is leapt with a
+//   run before it, and in deep water he swims: across, down to a floor, and up a wall to the first
+//   opening. What would kill him where it stands is a wall.
 // - **What opens is open**: doors (but those locked for good, or to a switch away from them),
 //   what breaks, and every body are left out of the collision, as the player gets past them. A door
 //   that stands open is a wall where it stands, and the rest of the level's brushes stand where
@@ -80,11 +82,11 @@ bool rtcw_way_swims(const RtcwGameRules& r, ge::shooter::Vec3f at);
 // units; empty when there is none.
 std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
                                          std::span<const sh::Vec3f> eyes, float most);
-// The ways out of the places within `within` of `at` are felt out anew when next asked for.
-// Its way to the nearest place that sees `mark` (a point of `entity`) from at least `clear` units
+// The way to the nearest place that sees `mark` (a point of `entity`) from at least `clear` units
 // off.
 std::vector<RtcwWayPoint> rtcw_way_sight(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
                                          sh::Vec3f mark, int32_t entity, float clear);
+// The ways out of the places within `within` of `at` are felt out anew when next asked for.
 void rtcw_way_forget(RtcwWays& ways, sh::Vec3f at, float within);
 // Whether `door` has come to rest open: one built to stay open never says so itself.
 bool rtcw_stands_open(const RtcwGameRules& r, const RtcwDoorPart& door);

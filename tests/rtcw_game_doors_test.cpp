@@ -203,3 +203,15 @@ TEST(rtcw_door_says_when_it_is_locked_and_when_a_use_did_nothing) {
   CHECK(use(2) == sv::RtcwDoorUse::kNothing);
   CHECK(use(3) == sv::RtcwDoorUse::kNothing);
 }
+
+TEST(rtcw_door_the_map_itself_uses_opens_whatever_its_lock_and_turns_back_under_way) {
+  Hall h;
+  h.door(1, {{"classname", "func_door"}, {"key", "-1"}, {"wait", "-1"}}, {0, 0, 0}, {64, 8, 96});
+  h.finish();
+  CHECK(sv::rtcw_door_by_map(h.doors, h.ents.data(), 1, kNowhere, 0));
+  CHECK(h.state(1) == sv::RtcwDoorState::kOpening && h.doors.refused == 0);
+  h.frame(100);
+  CHECK(!sv::rtcw_door_by_map(h.doors, h.ents.data(), 1, kNowhere, 100));
+  CHECK(h.state(1) == sv::RtcwDoorState::kShutting);
+  CHECK(!sv::rtcw_door_by_map(h.doors, h.ents.data(), 9, kNowhere, 100));
+}

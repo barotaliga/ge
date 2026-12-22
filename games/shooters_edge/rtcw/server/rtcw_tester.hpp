@@ -96,21 +96,22 @@ struct RtcwTester {
   // Before a gap: he steps back for a run, then runs.
   int32_t backs_since = -1;  // level ms he began to step back; -1 not
   bool runs = false;
-  int32_t barred = -1;      // the entity in his way
-  float side = 1;           // which way he steps aside, 1 the right
-  bool pressed = false;     // the use key was down in his last command
-  int32_t shots = 0;        // commands with the trigger down
-  int32_t used = -1;        // the thing his last press of the use key met
-  int32_t hunted = -1;      // whom he hunts: a client slot
-  int32_t tries = -1;       // the switch he tries, the step being shut off
-  int32_t tried_at = 0;     // level ms he last pressed one
-  int32_t tries_since = 0;  // level ms he came up to the one he tries
-  int32_t led_at = 0;       // level ms a way last led on
-  int32_t hunts_until = 0;  // level ms: the step is shut off, and he hunts meanwhile
-  int32_t waits_until = 0;  // level ms he stands still till, by whoever runs him
-  bool checked = false;     // the plan's names were looked up
+  int32_t barred = -1;       // the entity in his way
+  int32_t barred_since = 0;  // level ms; a shut door that long has its switch elsewhere
+  float side = 1;            // which way he steps aside, 1 the right
+  bool pressed = false;      // the use key was down in his last command
+  int32_t shots = 0;         // commands with the trigger down
+  int32_t used = -1;         // the thing his last press of the use key met
+  int32_t hunted = -1;       // whom he hunts: a client slot
+  int32_t tries = -1;        // the switch he tries, the step being shut off
+  int32_t tried_at = 0;      // level ms he last pressed one
+  int32_t tries_since = 0;   // level ms he came up to the one he tries
+  int32_t led_at = 0;        // level ms a way last led on
+  int32_t hunts_until = 0;   // level ms: the step is shut off, and he hunts meanwhile
+  int32_t waits_until = 0;   // level ms he stands still till, by whoever runs him
+  bool checked = false;      // the plan's names were looked up
   int32_t cut_again = 0;     // when he next asks for the scene he watches to end
-  int32_t lost = 0;         // times he found no way, and those in a row now
+  int32_t lost = 0;          // times he found no way, and those in a row now
   int32_t lost_running = 0;
   std::vector<int32_t> step_ms;  // level ms each step was done at
   std::string fault;

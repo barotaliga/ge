@@ -262,3 +262,16 @@ TEST(a_levels_scripts_go_on_while_it_is_saved_or_left) {
   y.pass(1200);
   CHECK_MSG(y.thing(1).r.angles.z > 5, std::to_string(y.thing(1).r.angles.z));
 }
+
+TEST(a_scripts_lift_takes_its_rider_up) {
+  // The script asks where the lift is as soon as it is there; the rider must have come along.
+  Yard y({R"("classname" "script_mover" "scriptname" "lift" "model" "*2" "origin" "0 0 -8"
+             "spawnflags" "2")",
+          R"("classname" "path_corner" "targetname" "up" "origin" "0 0 192")"},
+         "lift\n{\n  spawn\n  {\n    wait 500\n    gotomarker up 100 wait\n"
+         "    gotomarker up 100 relative wait\n  }\n}\n");
+  auto& body = y.r->game.clients[0];
+  y.stand(4000);
+  CHECK_MSG(y.thing(1).r.origin.z > 190, std::to_string(y.thing(1).r.origin.z));
+  CHECK_MSG(body.origin[2] > 192 + 8 + 23, std::to_string(body.origin[2]));
+}

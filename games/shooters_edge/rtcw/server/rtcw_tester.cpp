@@ -53,6 +53,7 @@ constexpr float kStepBack = -0.3f, kSwing = 80;
 constexpr float kHopSpeed = 150, kTouching = 0.1f;
 constexpr float kBrake = 0.25f, kSwerve = 0.3f, kCareful = 48, kStep = 18;
 constexpr float kLookUp = -60, kRungAside = 8, kHangs = 4;  // up a ladder
+constexpr float kStepSeconds = 0.05f;                       // from one command to the next
 constexpr float kLeapSpeed = 200, kLeapEdge = -6, kLeapFar = 120;
 constexpr float kLeapAside = 8, kLeapDrift = 40, kLeapBack = 56, kLeapThere = 12, kHalf = 0.5f;
 constexpr int32_t kBackMs = 1500, kChargeMs = 20000;
@@ -248,7 +249,9 @@ int32_t worth_having(const Eyes& eyes, const RtcwTester& t, const gc::RtcwPlayer
     const RtcwEnt& lies = eyes.r.game.ents[size_t(i.entity)];
     const bool heals = row.kind == gc::kRtcwItemHealth && health < kHurt &&
                        lies.s.density != gc::kRtcwItemSpent;  // no emptied plate
-    const bool wants = heals || (row.kind == gc::kRtcwItemWeapon && !has(ps, row.tag)) ||
+    const bool rounds = (row.kind == gc::kRtcwItemWeapon || row.kind == gc::kRtcwItemAmmo) &&
+                        rtcw_tester_runs_low(ps, row.tag);
+    const bool wants = heals || rounds || (row.kind == gc::kRtcwItemWeapon && !has(ps, row.tag)) ||
                        (row.kind == gc::kRtcwItemArmor && ps.stats[gc::kRtcwStatArmor] < 60);
     if (!wants) continue;
     const sh::Vec3f place = lies.r.origin;
@@ -417,21 +420,54 @@ bool stoops(const RtcwTester& t, bool in_air) {
   return false;
 }
 
-// Up onto something, `dir` the way he then moves: he slows first, or he is carried past it. True
-// when he jumps now; a key still held from the last jump gives no other.
-bool springs(const gc::RtcwPlayerState& ps, int32_t since_last, sh::Vec3f& dir) {
-  constexpr float kSlow = 60;
+// Whether his next step still has the floor under it that he stands on, as he moves now. His foot is
+// round, so the floor lets go of him before he is past its edge; off a low sill he flies as well.
+bool footed(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot) {
+  constexpr float kSill = 4;
+  const auto floor = [&](sh::Vec3f at, float deep) {
+    return ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), at, vec(ps.mins),
+                                         vec(ps.maxs), at - sh::Vec3f{0, 0, deep}, slot,
+                                         gc::kRtcwMaskPlayerSolid);
+  };
+  const sh::Vec3f here = vec(ps.origin), step = vec(ps.velocity) * kStepSeconds;
+  const RtcwTrace on = floor(here, kSill);
+  if (on.fraction == 1 || on.normal.z <= 0) return false;
+  const float falls = (on.normal.x * step.x + on.normal.y * step.y) / on.normal.z;
+  return floor({here.x + step.x, here.y + step.y, here.z}, std::max(falls, 0.0f) + kSill)
+             .fraction < 1;
+}
+
+// Up onto something, `dir` the way he then moves: he slows first, or he is carried past it, but
+// what lies further off he goes at with a little speed. True when he jumps now; a key still held
+// from the last jump gives no other.
+bool springs(const RtcwGameRules& r, int32_t slot, sh::Vec3f to, sh::Vec3f& dir) {
+  constexpr float kSlow = 60, kBesideIt = 20, kSpeedPerUnit = 6, kStepOn = 6, kSinks = 2;
   constexpr int32_t kAgainMs = 550;  // so long he stands before he can jump once more
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   if (ps.ground_entity == gc::kRtcwEntityNone) return false;
-  sh::Vec3f moves = vec(ps.velocity);
-  moves.z = 0;
-  if (sh::length(moves) > kSlow) {
+  sh::Vec3f moves = vec(ps.velocity), on = to - vec(ps.origin);
+  moves.z = on.z = 0;
+  const float speed = std::max(sh::normalize(on) - kBesideIt, 0.0f) * kSpeedPerUnit;
+  const float along = sh::dot(moves, on);
+  if (sh::length(moves - on * std::min(along, speed)) > kSlow) {
     dir = moves * -1;
     sh::normalize(dir);
     return false;
   }
-  if (since_last < kAgainMs) {
+  if (r.game.level_time - r.seats[size_t(slot)].keep.jump_time < kAgainMs) {
     dir = moves * (-1 / kSlow);
+    return false;
+  }
+  // Where the floor falls away before it he jumps from as high as he stands.
+  const sh::Vec3f stepped = vec(ps.origin) + on * kStepOn;
+  const float floor = ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), stepped,
+                                                    vec(ps.mins), vec(ps.maxs),
+                                                    stepped - sh::Vec3f{0, 0, kStepOn}, slot,
+                                                    gc::kRtcwMaskPlayerSolid)
+                          .end.z;
+  const bool sinks = floor < ps.origin[2] - kSinks;
+  if (along < speed && !sinks && footed(r, ps, slot)) {
+    dir = on;
     return false;
   }
   return (ps.move_flags & gc::kRtcwFlagJumpHeld) == 0;
@@ -454,8 +490,10 @@ bool deep_ahead(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t s
 
 // Over the gap before him to `next`, `dir` the way he then moves: back for a run unless he already
 // has one straight at it, then on in a line and off the edge. True when he jumps now.
-bool leaps(RtcwTester& t, const gc::RtcwPlayerState& ps, const RtcwWayPoint& next, int32_t now,
+bool leaps(const RtcwGameRules& r, RtcwTester& t, int32_t slot, const RtcwWayPoint& next,
            sh::Vec3f& dir) {
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const int32_t now = r.game.level_time;
   if (ps.ground_entity == gc::kRtcwEntityNone) return false;
   const sh::Vec3f edge = t.way[t.way_at > 0 ? t.way_at - 1 : 0].at, moves = vec(ps.velocity);
   sh::Vec3f over = next.at - edge;
@@ -475,7 +513,7 @@ bool leaps(RtcwTester& t, const gc::RtcwPlayerState& ps, const RtcwWayPoint& nex
   if (!t.runs) return false;
   dir = over - side * std::clamp((aside + drift * kBrake) / kLeapAside, -kHalf, kHalf);
   sh::normalize(dir);
-  return past > kLeapEdge;
+  return past > kLeapEdge || (sh::dot(moves, over) > 0 && !footed(r, ps, slot));
 }
 
 // With no way on, something that blows a wall down may make one: he goes where he can shoot it
@@ -568,7 +606,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   // One far off, or that his fire does nothing to, does not hold him up.
   const bool goes_on = foe.away > kTooFar || now - t.hurt_him_at > kHoldMs;
   const int32_t gun =
-      foe.slot < 0 && rtcw_tester_reloads(ps) ? ps.weapon : rtcw_tester_gun(ps, foe.away);
+      foe.slot < 0 && rtcw_tester_reloads(ps) ? ps.weapon : rtcw_tester_gun(ps, foe.away, left);
   const bool knife = gun == gc::kRtcwWeaponKnife;
   cmd.weapon = uint8_t(gun);
   const bool hides = rtcw_tester_hides(r, t, slot);
@@ -664,8 +702,16 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   }
 
   sh::Vec3f bar_at;
-  t.barred = leads ? bar(r, ps, slot, dir, next, bar_at) : -1;
-  const RtcwDoorPart* door = t.barred >= 0 ? rtcw_door_of(r.door_parts, t.barred) : nullptr;
+  const int32_t bars = leads ? bar(r, ps, slot, dir, next, bar_at) : -1;
+  const RtcwDoorPart* door = bars >= 0 ? rtcw_door_of(r.door_parts, bars) : nullptr;
+  // A door his hand does not open has its switch somewhere.
+  if (bars != t.barred || door == nullptr || door->state != RtcwDoorState::kShut)
+    t.barred_since = now;
+  if (now - t.barred_since > kTryMs) {
+    t.barred_since = now;
+    t.hunts_until = now + kHuntMs;
+  }
+  t.barred = bars;
   if (t.barred >= 0) want = ge::gen3::to_angles(bar_at - eyes.eye);
   // What he is to use is looked at within reach, and pressed.
   int32_t handles = -1;
@@ -769,7 +815,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     ++t.shots;
   }
   if (leads && next.gait == RtcwGait::kJump && next.at.z - ps.origin[2] > 18 &&
-      springs(ps, now - r.seats[size_t(slot)].keep.jump_time, dir))
+      springs(r, slot, next.at, dir))
     cmd.up_move = kFull;
   // In deep water he rises and dives to where he goes next.
   if (leads && rtcw_way_swims(r, vec(ps.origin))) {
@@ -780,7 +826,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   if (!leap) {
     t.backs_since = -1;
     t.runs = false;
-  } else if (leaps(t, ps, next, now, dir)) {
+  } else if (leaps(r, t, slot, next, dir)) {
     cmd.up_move = kFull;
   }
   if (leap && t.runs) cmd.buttons |= gc::kRtcwButtonSprint;

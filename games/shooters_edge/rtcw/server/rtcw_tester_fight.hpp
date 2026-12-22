@@ -5,7 +5,8 @@
 //   line to, one at a mounted gun as if he stood much nearer, the one he fights already a little.
 //   He aims at the head where it shows and the gun finds heads, at the chest else.
 // - **With what** (`rtcw_tester_gun`): the best gun with rounds left for the distance: what fires
-//   fast near by, what shoots true far off. He keeps a gun over the ground between the two.
+//   fast near by, what shoots true far off. He keeps a gun over the ground between the two. For
+//   one who takes more than a clip there are heavier ones: a rocket from far enough, the venom.
 // - **When** (`rtcw_tester_shoots`): once the shot along his view meets the enemy and does not
 //   stray past a body's width on the way there; his aim settles between bursts at long range.
 // - **Out of sight** (`rtcw_tester_hides`): with an empty clip, or badly hurt, before an enemy he
@@ -37,14 +38,18 @@ struct RtcwTesterFoe {
   float away = 0;     // from the eye
 };
 
+// Whether he has a gun for the rounds of `weapon`, and few of them left.
+bool rtcw_tester_runs_low(const gc::RtcwPlayerState& ps, int32_t weapon);
+
 // The player's eye.
 sh::Vec3f rtcw_tester_eye(const ge::classic::RtcwPlayerState& ps);
 // The enemy the player in `slot` fights now; `before` is the one he fought last.
 RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t before);
 // The eyes of every enemy with a clear line to the player in `slot`.
 std::vector<sh::Vec3f> rtcw_tester_watchers(const RtcwGameRules& r, int32_t slot);
-// The weapon to fight with at `away` units; the knife when no gun has rounds.
-int32_t rtcw_tester_gun(const ge::classic::RtcwPlayerState& ps, float away);
+// The weapon to fight one who has `health` left with at `away` units; the knife when no gun has
+// rounds.
+int32_t rtcw_tester_gun(const ge::classic::RtcwPlayerState& ps, float away, int32_t health = 0);
 // Whether the weapon is looked through a scope: he stands still for it.
 bool rtcw_tester_scoped(int32_t weapon);
 // Whether a shot of the player in `slot` at `at` meets `entity`, or nothing before it.

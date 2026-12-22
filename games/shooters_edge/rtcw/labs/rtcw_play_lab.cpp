@@ -6,10 +6,12 @@
 // ge:summary Lab: a Return to Castle Wolfenstein campaign level played through by a bot
 // ge:keywords lab rtcw campaign playthrough tester escape1 changelevel objectives golden
 // ge:skill shooter labs bots
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstdio>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,8 +21,10 @@
 #include "brush/trace.hpp"
 #include "lab/lab.hpp"
 #include "save/xxh64.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
+#include "shooters_edge/rtcw/server/rtcw_passage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_save.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester.hpp"
 
@@ -53,6 +57,69 @@ constexpr std::array<Golden, 8> kGoldens = {{
     {"escape2", 2, 0x046a128ca7163085},
     {"escape2", 3, 0x01df431077edbf64},
 }};
+
+// What a person comes to a level with that arms nobody itself: what the last level before it that
+// does gives its player, by that level's own script.
+struct Arm {
+  int32_t weapon, shots, clip;
+};
+constexpr std::array<Arm, 14> kFromMissionFour = {{
+    {gc::kRtcwWeaponKnife, 0, 0},
+    {gc::kRtcwWeaponLuger, 200, 8},
+    {gc::kRtcwWeaponSilencer, 200, 8},
+    {gc::kRtcwWeaponColt, 120, 8},
+    {gc::kRtcwWeaponThompson, 120, 30},
+    {gc::kRtcwWeaponMp40, 200, 32},
+    {gc::kRtcwWeaponSten, 200, 32},
+    {gc::kRtcwWeaponMauser, 60, 10},
+    {gc::kRtcwWeaponSniperrifle, 60, 10},
+    {gc::kRtcwWeaponGarand, 10, 5},
+    {gc::kRtcwWeaponSnooperscope, 10, 5},
+    {gc::kRtcwWeaponFg42, 60, 20},
+    {gc::kRtcwWeaponFg42scope, 60, 20},
+    {gc::kRtcwWeaponGrenadeLauncher, 5, 5},
+}};
+constexpr std::array<Arm, 13> kFromMissionFive = {{
+    {gc::kRtcwWeaponKnife, 0, 0},
+    {gc::kRtcwWeaponLuger, 200, 8},
+    {gc::kRtcwWeaponColt, 200, 8},
+    {gc::kRtcwWeaponThompson, 200, 30},
+    {gc::kRtcwWeaponMp40, 200, 32},
+    {gc::kRtcwWeaponSten, 200, 32},
+    {gc::kRtcwWeaponMauser, 150, 10},
+    {gc::kRtcwWeaponSniperrifle, 150, 10},
+    {gc::kRtcwWeaponFg42, 150, 20},
+    {gc::kRtcwWeaponFg42scope, 150, 20},
+    {gc::kRtcwWeaponFlamethrower, 60, 60},
+    {gc::kRtcwWeaponVenom, 200, 200},
+    {gc::kRtcwWeaponGrenadeLauncher, 8, 8},
+}};
+struct Comes {
+  std::string_view map;
+  std::span<const Arm> arms;
+  int32_t armor;
+};
+constexpr std::array<Comes, 5> kComesArmed = {{{"factory", kFromMissionFour, 100},
+                                               {"trainyard", kFromMissionFour, 100},
+                                               {"swf", kFromMissionFour, 100},
+                                               {"xlabs", kFromMissionFive, 50},
+                                               {"boss2", kFromMissionFive, 50}}};
+
+void arm(sv::RtcwRulesSettings& set, std::string_view map) {
+  for (const Comes& c : kComesArmed) {
+    if (c.map != map) continue;
+    gc::RtcwPlayerState ps;
+    for (const Arm& arm : c.arms) {
+      ps.weapons[size_t(arm.weapon / 32)] |= 1 << (arm.weapon % 32);
+      ps.ammo[size_t(gc::rtcw_sp_ammo_slot(arm.weapon))] = arm.shots;
+      ps.ammo_clip[size_t(gc::rtcw_sp_clip_slot(arm.weapon))] = arm.clip;
+    }
+    ps.weapon = gc::kRtcwWeaponThompson;
+    ps.stats[gc::kRtcwStatHealth] = ps.stats[gc::kRtcwStatMaxHealth] = 100;
+    ps.stats[gc::kRtcwStatArmor] = c.armor;
+    set.carried = sv::rtcw_carry(ps, map);
+  }
+}
 
 // Each door that has come to rest since the last call, for a trace of the run.
 void say_doors(const sv::RtcwGameRules& r, std::vector<sv::RtcwDoorState>& was) {
@@ -140,6 +207,7 @@ class Saves {
     const sv::RtcwGameRules& r = *p.rules;
     const int32_t now = r.game.level_time;
     const int32_t health = r.game.clients[0].stats[gc::kRtcwStatHealth];
+    if (kept_.empty()) last_ = now - kSaveEveryMs;  // the first as soon as the level is under way
     if (now - last_ < kSaveEveryMs || now - p.tester.quiet_since < kSaveQuietMs) return;
     if (health < kSaveHealth && now - last_ < kSaveHurtMs) return;
     Kept kept;
@@ -150,9 +218,10 @@ class Saves {
     last_ = now;
   }
 
-  // The last save he can still go on from, in `p`; false when there is none, or `error`.
+  // The last save he can still go on from, in `p`: at the last the level's start, however often he
+  // has been back there. False when there is none, or `error`.
   bool load(const Level& level, Play& p, std::string& error) {
-    while (!kept_.empty() && kept_.back().tries == kTriesOfOne) kept_.pop_back();
+    while (kept_.size() > 1 && kept_.back().tries >= kTriesOfOne) kept_.pop_back();
     if (kept_.empty()) return false;
     Kept& kept = kept_.back();
     if (!start(level, p, error) || !sv::rtcw_load(*p.rules, kept.bytes, "the bot's save", error))
@@ -178,6 +247,12 @@ class Saves {
   std::vector<Kept> kept_;
   int32_t last_ = 0;
 };
+
+// The level is behind him: on to the next, or to the game's end.
+bool leaves(const sv::RtcwGameRules& r) {
+  return r.campaign.leave == sv::RtcwLeaveNow::kNextMap ||
+         r.campaign.leave == sv::RtcwLeaveNow::kCredits;
+}
 
 // A line on where he is and what he is about; `step` the last said.
 void say_place(const Play& p, size_t& step) {
@@ -231,6 +306,7 @@ bool read_level(gl::Lab& lab, Level& level) {
   level.set.max_clients = 8;
   level.set.skill = std::stoi(lab.arg("skill"));
   shooters_edge::labs::rtcw_lab_campaign(level.files, level.name, level.set);
+  arm(level.set, level.name);
   return true;
 }
 
@@ -263,8 +339,7 @@ void run(gl::Lab& lab) {
   size_t said = 0;
   uint64_t trail = 0;  // every place he was at, in one number
   std::vector<sv::RtcwDoorState> doors;
-  while (now < end && p.rules->campaign.leave == sv::RtcwLeaveNow::kNothing &&
-         p.tester.fault.empty()) {
+  while (now < end && !leaves(*p.rules) && p.tester.fault.empty()) {
     sv::RtcwGameRules& r = *p.rules;
     sv::rtcw_rules_frame(r, now += kStep);
     sv::rtcw_tester_hears(r, p.tester, 0);
@@ -275,10 +350,12 @@ void run(gl::Lab& lab) {
     if (talks > 1) say_command(p, cmd);
     sv::rtcw_rules_move(r, 0, cmd);
     trail = ge::save::xxh64(ps.origin, sizeof ps.origin, trail);
-    if (ps.stats[gc::kRtcwStatHealth] <= 0) {
+    // A mission failed sends a player back to his save as his death does.
+    const bool failed = r.campaign.leave == sv::RtcwLeaveNow::kRestart;
+    if (failed || ps.stats[gc::kRtcwStatHealth] <= 0) {
       if (saves.loads == most_loads || !saves.load(level, p, error)) break;
       now = p.rules->game.level_time;
-      if (talks > 0) std::printf("%6d dead, and back at his save\n", now);
+      if (talks > 0) std::printf("%6d %s, and back at his save\n", now, failed ? "failed" : "dead");
       continue;
     }
     saves.keep(p);
@@ -295,7 +372,7 @@ void run(gl::Lab& lab) {
   lab.metric("loads", saves.loads, "count");
   lab.metric("health", r.game.clients[0].stats[gc::kRtcwStatHealth], "points");
   lab.metric("objectives", std::popcount(r.campaign.mission.met), "count");
-  lab.metric("left", r.campaign.leave != sv::RtcwLeaveNow::kNothing ? 1 : 0, "count");
+  lab.metric("left", leaves(r) ? 1 : 0, "count");
   std::array<char, 17> text{};
   std::snprintf(text.data(), text.size(), "%016llx", static_cast<unsigned long long>(trail));
   lab.note("trail " + std::string(text.data()));

@@ -25,7 +25,7 @@ namespace {
 constexpr float kSees = 3000, kKnifeReach = 40;
 constexpr float kFar = 500, kFarStill = 350;  // where the far guns come out, and go away again
 constexpr float kAtGun = 0.35f, kFought = 0.8f;
-constexpr float kCrouchedLift = 8, kChest = 0.4f;
+constexpr float kCrouchedLift = 8, kChest = 0.4f, kInside = 4;
 constexpr float kWide = 16, kHeadWide = 7;  // the half width of a body, and of a head and a little
 constexpr float kClose = 300;               // nearer than this he does not wait for his aim
 constexpr int32_t kSteady = 12;             // an aim spread as good as settled
@@ -40,6 +40,12 @@ constexpr std::array<int32_t, 9> kNearGuns = {
     gc::kRtcwWeaponThompson, gc::kRtcwWeaponMp40,   gc::kRtcwWeaponSten,
     gc::kRtcwWeaponFg42,     gc::kRtcwWeaponVenom,  gc::kRtcwWeaponColt,
     gc::kRtcwWeaponLuger,    gc::kRtcwWeaponMauser, gc::kRtcwWeaponGarand};
+// Against one who takes a clip and more.
+constexpr std::array<int32_t, 2> kHeavyGuns = {gc::kRtcwWeaponTesla, gc::kRtcwWeaponVenom};
+constexpr int32_t kTough = 150, kToughStill = 40;  // of health: they come out, and go away again
+constexpr float kTeslaReach = 600;
+constexpr int32_t kFewRounds = 3;  // he looks for more under this part of what he can carry
+constexpr float kRocketNear = 350, kRocketFar = 1500;  // clear of its own blast, and slow to come
 constexpr std::array<int32_t, 11> kFarGuns = {
     gc::kRtcwWeaponFg42scope, gc::kRtcwWeaponSniperrifle, gc::kRtcwWeaponFg42,
     gc::kRtcwWeaponMauser,    gc::kRtcwWeaponGarand,      gc::kRtcwWeaponMp40,
@@ -59,7 +65,8 @@ sh::Vec3f head(const RtcwGameRules& r, int32_t who) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(who)];
   const bool down = (ps.move_flags & gc::kRtcwFlagDucked) != 0;
   const float up = down ? ps.crouch_view_height + kCrouchedLift : float(ps.view_height);
-  return place(r, who) + sh::Vec3f{0, 0, up};
+  // A beast on all fours looks out from over its own body: a shot at its eyes would pass above it.
+  return place(r, who) + sh::Vec3f{0, 0, std::min(up, r.game.ents[size_t(who)].r.maxs.z - kInside)};
 }
 sh::Vec3f chest(const RtcwGameRules& r, int32_t who) {
   return place(r, who) + sh::Vec3f{0, 0, r.game.ents[size_t(who)].r.maxs.z * kChest};
@@ -123,13 +130,31 @@ bool rtcw_tester_scoped(int32_t weapon) {
   return gun != nullptr && gun->scoped;
 }
 
-int32_t rtcw_tester_gun(const gc::RtcwPlayerState& ps, float away) {
+int32_t rtcw_tester_gun(const gc::RtcwPlayerState& ps, float away, int32_t health) {
+  const bool heavy = std::ranges::find(kHeavyGuns, ps.weapon) != kHeavyGuns.end();
+  if (health > (heavy ? kToughStill : kTough)) {
+    if (health > kTough && away > kRocketNear && away < kRocketFar &&
+        loaded(ps, gc::kRtcwWeaponPanzerfaust))
+      return gc::kRtcwWeaponPanzerfaust;
+    for (const int32_t gun : kHeavyGuns)
+      if (loaded(ps, gun) && (gun != gc::kRtcwWeaponTesla || away < kTeslaReach)) return gun;
+  }
   const bool far_out = rtcw_tester_scoped(ps.weapon) || ps.weapon == gc::kRtcwWeaponMauser;
   const std::span<const int32_t> guns =
       away > (far_out ? kFarStill : kFar) ? std::span<const int32_t>(kFarGuns) : kNearGuns;
   for (const int32_t gun : guns)
     if (loaded(ps, gun)) return gun;
   return gc::kRtcwWeaponKnife;
+}
+
+bool rtcw_tester_runs_low(const gc::RtcwPlayerState& ps, int32_t weapon) {
+  const int32_t rounds = gc::rtcw_sp_ammo_slot(weapon);
+  const int32_t few = gc::rtcw_sp_weapon(weapon).ammo_most / kFewRounds;
+  const auto empties = [&](int32_t gun) {
+    return has(ps, gun) && gc::rtcw_sp_ammo_slot(gun) == rounds &&
+           ps.ammo[size_t(rounds)] + ps.ammo_clip[size_t(gc::rtcw_sp_clip_slot(gun))] < few;
+  };
+  return std::ranges::any_of(kFarGuns, empties) || std::ranges::any_of(kHeavyGuns, empties);
 }
 
 bool rtcw_tester_clear(const RtcwGameRules& r, int32_t slot, sh::Vec3f at, int32_t entity) {
