@@ -11,7 +11,7 @@
 #include <string_view>
 
 #include "core/libm/libm.hpp"
-#include "gen3/packet_text.hpp"
+#include "gen3/oob.hpp"
 #include "gen3/path.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
@@ -37,6 +37,7 @@ enum class Type : uint8_t {
   kInvisible = 10,
   kBreakable = 12,
   kAlarm = 16,
+  kGlow = 17,
   kModel = 19,
   kLocker = 20,
   kMountedGun = 22,
@@ -89,7 +90,7 @@ void list_thrown(RtcwSceneBook& book) {
       {gc::kRtcwWeaponGrenadePineapple, gc::kRtcwMpWeaponGrenadePineapple, kPineapple, kPineapple},
       {gc::kRtcwWeaponDynamite, gc::kRtcwMpWeaponDynamite, "models/ammo/dynamite.md3",
        "models/multiplayer/dynamite/dynamite.md3"},
-      {gc::kRtcwWeaponGrenadeSmoke, gc::kRtcwMpWeaponGrenadeSmoke, kPineapple,
+      {gc::kRtcwWeaponGrenadeSmoke, gc::kRtcwMpWeaponSmokeGrenade, kPineapple,
        "models/multiplayer/smokegrenade/smokegrenade.md3"},
   };
   const bool single = book.release == RtcwRelease::kSingle;
@@ -291,11 +292,11 @@ void add_mover(Told& t) {
   // What breaks stands as it was placed, whatever its path says.
   if (t.type == Type::kBreakable)
     for (size_t i = 0; i < 3; ++i) t.angles[i] = t.s.angles[i];
-  if (brush && t.s.model2 == 0) {
+  if (brush) {
     RtcwSceneBrush b{.entity = t.s.number, .brush = t.s.model};
     for (size_t i = 0; i < 3; ++i) b.origin[i] = t.origin[i], b.angles[i] = t.angles[i];
-    t.out.brushes.push_back(b);
-    return;
+    (t.s.model2 == 0 ? t.out.brushes : t.out.standins).push_back(b);
+    if (t.s.model2 == 0) return;
   }
   g3::FigureAxes axes = g3::figure_axes(t.angles);
   if (t.s.density == kScaled) lengthen(axes, t.s.angles2);
@@ -304,10 +305,21 @@ void add_mover(Told& t) {
 
 void add_standing(Told& t) {
   g3::FigureAxes axes = g3::figure_axes(t.angles);
-  if (t.type == Type::kModel &&
-      (t.s.angles2[0] != 0 || t.s.angles2[1] != 0 || t.s.angles2[2] != 0))
+  if (t.type == Type::kModel && (t.s.angles2[0] != 0 || t.s.angles2[1] != 0 || t.s.angles2[2] != 0))
     lengthen(axes, t.s.angles2);
   add_model(t, t.s.model, axes, true, false);
+}
+
+// A lamp's glow: its colour a byte each from the lowest, its size in 255ths.
+void add_glow(Told& t) {
+  RtcwSceneGlow g;
+  g.entity = t.s.number;
+  g.size = static_cast<float>(t.s.density) / 255.0f;
+  for (size_t i = 0; i < 3; ++i) {
+    g.origin[i] = t.origin[i];
+    g.colour[i] = static_cast<uint8_t>((t.s.light_intensity >> (8 * i)) & 255);
+  }
+  t.out.glows.push_back(g);
 }
 
 // The campaign's number of a type told by multiplayer's; what neither shares is never drawn.
@@ -368,9 +380,12 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->figures.clear();
   out->models.clear();
   out->brushes.clear();
+  out->standins.clear();
+  out->glows.clear();
   for (const RtcwEntityState& s : in.entities) {
     if ((s.flags & gc::kRtcwFlagNoDraw) != 0) continue;
-    const int32_t type = in.wire && book.release == RtcwRelease::kMulti ? from_wire(s.type) : s.type;
+    const int32_t type =
+        in.wire && book.release == RtcwRelease::kMulti ? from_wire(s.type) : s.type;
     if (type < 0 || type >= kTypes) continue;
     Told t{.book = book, .in = in, .s = s, .type = static_cast<Type>(type), .out = *out};
     at_time(s.pos, in.time_ms, t.origin);
@@ -394,6 +409,9 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
       case Type::kLoose:
       case Type::kScaledMover:
         add_mover(t);
+        break;
+      case Type::kGlow:
+        add_glow(t);
         break;
       case Type::kGeneral:
       case Type::kModel:

@@ -8,8 +8,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <string_view>
+#include <string>
 
+#include "shooters_edge/rtcw/defs/rtcw_anim_play.hpp"
 
 namespace shooters_edge::client {
 
@@ -22,7 +23,7 @@ constexpr int32_t kLastFrame = 0x2;  // it lies on its clip's last frame
 constexpr int32_t kFires = 0x100, kFired = 0x40000000;
 constexpr int32_t kTurnsWhole = 0x800000, kForcedTurn = 0x200000;
 constexpr uint32_t kIdle = 1U << 1U, kIdleCrouched = 1U << 2U;  // the script's movetypes
-constexpr float kSwing = 0.1f;  // degrees a ms at 20 degrees off
+constexpr float kSwing = 0.1f;                                  // degrees a ms at 20 degrees off
 constexpr int32_t kForgotten = 1000;
 
 struct Follow {
@@ -40,9 +41,8 @@ void follow(float to, const Follow& how, int32_t ms, g3::Swing& s) {
   s.angle += s.turning ? std::copysign(step, off) : off;
   off = g3::angle_apart(to, s.angle);
   if (std::fabs(off) > how.limit) s.angle = to - std::copysign(how.limit - 1, off);
-  s.angle = static_cast<float>(
-      static_cast<double>(s.angle) -
-      360.0 * std::floor(static_cast<double>(s.angle) / 360.0));
+  s.angle = static_cast<float>(static_cast<double>(s.angle) -
+                               360.0 * std::floor(static_cast<double>(s.angle) / 360.0));
 }
 
 const gc::RtcwClip* clip_of(const gc::RtcwFigure& look, int32_t playing) {
@@ -122,8 +122,7 @@ void step_rtcw_motion(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc
   } else if (ms > 0) {
     const double dx = static_cast<double>(told.origin[0] - m.at[0]);
     const double dy = static_cast<double>(told.origin[1] - m.at[1]);
-    m.speed = static_cast<float>(std::sqrt(dx * dx + dy * dy) * 1000.0 /
-                                 static_cast<double>(ms));
+    m.speed = static_cast<float>(std::sqrt(dx * dx + dy * dy) * 1000.0 / static_cast<double>(ms));
   }
   m.seen_ms = now_ms;
   std::copy_n(told.origin, 3, m.at);
@@ -155,8 +154,10 @@ void step_rtcw_motion(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc
   gc::RtcwHeadStep step;
   step.now = now_ms;
   step.dead = told.dead;
-  step.first = look.has_table && look.table.head_clip_count > 0 ? look.table.head_clips[0].first : 0;
-  step.wide_mouth = !look.spinner.levels.empty() || look.files.model.find("zombie") != std::string::npos;
+  step.first =
+      look.has_table && look.table.head_clip_count > 0 ? look.table.head_clips[0].first : 0;
+  step.wide_mouth =
+      !look.spinner.levels.empty() || look.files.model.find("zombie") != std::string::npos;
   const gc::RtcwHeadNow face = gc::step_rtcw_head(m.head, step, draw);
   pose->head_frames = face.frames;
   pose->blink = face.blink;

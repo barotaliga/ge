@@ -11,6 +11,7 @@
 
 #include "brush/map.hpp"
 #include "core/math.hpp"
+#include "shooters_edge/client/client_module.hpp"
 
 namespace shooters_edge::livemap {
 

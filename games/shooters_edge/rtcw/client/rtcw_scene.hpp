@@ -41,6 +41,7 @@
 
 #include "gen3/figure.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
@@ -101,6 +102,8 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneFigure> figures;
   std::vector<RtcwSceneModel> models;
   std::vector<RtcwSceneBrush> brushes;
+  std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
+  std::vector<RtcwSceneGlow> glows;
 };
 
 struct RtcwSceneIn {
