@@ -281,7 +281,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | scmd.dp | SP: dp | dynamite countdown centre print: the translated "dynamitetimer" word, seconds, "seconds" | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
 | scmd.cp | cp | centre print; MP: with 3+ arguments a translated, prioritised centre print (and an optional prefix), else a localized one | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
 | scmd.cs | cs | a config string changed: re-read it and act (table below) | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
-| scmd.shake | MP: shake | shake the camera by a strength | game | done | `rtcw/client/rtcw_eye.hpp` (rtcw_eye_jolt), `tests/rtcw_eye_test.cpp` |
+| scmd.shake | MP: shake | shake the camera by a strength | game | done | rtcw/client/rtcw_eye, called by rtcw_demo_play |
 | scmd.print | print | console print; MP: localized and sent to the HUD notify area | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
 | scmd.chat | chat | chat line with the talk sound; ignored when cg_teamChatsOnly; MP: optionally localized, shown in the HUD chat area and limbo chat | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
 | scmd.tchat | tchat | team chat line with the talk sound into the HUD team chat; MP: also limbo chat | game | partial | read in rtcw/client/rtcw_demo_play: the line and its sound; no team area on the HUD yet |
@@ -1301,7 +1301,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui.cg_useSuggestedWeapons | SP: cg_useSuggestedWeapons "1" (archive) | options menu copy: suggested weapons | game | missing | rank 2: no RTCW menu module; cvar not registered |
 | cvar.ui.cg_emptyswitch | SP: cg_emptyswitch "0" (archive) | options menu copy: switch on empty | game | not-taken | the setting it copies is not taken |
 | cvar.server1 | server1 .. server16 "" (archive) | favourite server address slot | game | missing | rank 2: no RTCW menu module; cvar not registered |
-| cvar.ui_dedicated | ui_dedicated "0" (archive) | create server: dedicated mode | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui_dedicated | ui_dedicated "0" (archive) | create server: dedicated mode | game | not-taken | our design: the window always starts the server program, which goes on without it |
 | cvar.ui.ui_smallFont | ui_smallFont "0.25" (archive) | small font scale | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.ui.ui_bigFont | ui_bigFont "0.4" (archive) | big font scale | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.ui_cdkeychecked | ui_cdkeychecked "0" (rom) | the CD key has been checked | game | not-taken | our design: no CD keys (the player's own packs are the licence) |
@@ -1311,13 +1311,13 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui_menuFiles | ui_menuFiles "ui/menus.txt"/"ui_mp/menus.txt" (archive) | list file of menus loaded by the menu module (SP demo build ui/demomenus.txt) | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.ui_gametype | ui_gametype "3" (archive) | skirmish game type | game | not-taken | a leftover of another game, with no page or use in this one |
 | cvar.ui_joinGametype | ui_joinGametype "0" (archive) | join menu game type filter | game | missing | rank 2: no RTCW menu module; cvar not registered |
-| cvar.ui_netGametype | ui_netGametype "3"/"0" (archive) | create server game type | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui_netGametype | ui_netGametype "3"/"0" (archive) | create server game type | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | cvar.ui_actualNetGametype | ui_actualNetGametype "0"/"5" (archive) | game type actually started | game | not-taken | a leftover of another game, with no page or use in this one |
 | cvar.ui_notebookCurrentPage | ui_notebookCurrentPage "1" (rom) | SP notebook page shown | game | done | held in RtcwNotebook (rtcw/menu/rtcw_pages), not a setting |
 | cvar.cg_clipboardName | cg_clipboardName "" (rom) | clipboard menu to show | game | done | held in RtcwNotebook (rtcw/menu/rtcw_pages), not a setting |
 | cvar.ui_mapIndex | ui_mapIndex "0" (archive) | selected map index | game | not-taken | a leftover of another game, with no page or use in this one |
 | cvar.ui_currentMap | ui_currentMap "0" (archive) | current map in the skirmish list | game | not-taken | a leftover of another game, with no page or use in this one |
-| cvar.ui_currentNetMap | ui_currentNetMap "0" (archive) | current map in the create server list | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui_currentNetMap | ui_currentNetMap "0" (archive) | current map in the create server list | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | cvar.ui_initialized | SP: ui_initialized "0" (temp) | set once the menus are loaded | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.ui_debug | SP: ui_debug "0" (temp) | menu debug drawing | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.ui_WolfFirstRun | SP: ui_WolfFirstRun "0" (archive) | first run flag (opens the setup menu) | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
@@ -1334,11 +1334,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui_savegameName | SP: ui_savegameName "" (rom) | name of the selected save game | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.debug_protocol | debug_protocol "" (none) | protocol shown on the menus for debugging | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.ui_glCustom | MP: ui_glCustom "4" (archive) | graphics preset choice (MP options) | game | missing | rank 2: no RTCW menu module; cvar not registered |
-| cvar.g_friendlyFire | MP: g_friendlyFire "1" (archive) | create server: friendly fire | game | missing | rank 2: no RTCW menu module; cvar not registered |
-| cvar.g_allowvote | MP: g_allowvote "1" (archive) | create server: allow votes | game | missing | rank 2: no RTCW menu module; cvar not registered |
-| cvar.ui_userTimeLimit | MP: ui_userTimeLimit "0" (none) | create server: time limit | game | missing | rank 2: no RTCW menu module; cvar not registered |
-| cvar.ui_userAlliedRespawnTime | MP: ui_userAlliedRespawnTime "0" (none) | create server: Allied respawn time | game | missing | rank 2: no RTCW menu module; cvar not registered |
-| cvar.ui_userAxisRespawnTime | MP: ui_userAxisRespawnTime "0" (none) | create server: Axis respawn time | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.g_friendlyFire | MP: g_friendlyFire "1" (archive) | create server: friendly fire | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
+| cvar.g_allowvote | MP: g_allowvote "1" (archive) | create server: allow votes | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
+| cvar.ui_userTimeLimit | MP: ui_userTimeLimit "0" (none) | create server: time limit | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
+| cvar.ui_userAlliedRespawnTime | MP: ui_userAlliedRespawnTime "0" (none) | create server: Allied respawn time | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
+| cvar.ui_userAxisRespawnTime | MP: ui_userAxisRespawnTime "0" (none) | create server: Axis respawn time | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | cvar.ui_teamArenaFirstRun | MP: ui_teamArenaFirstRun "0" (archive) | first run flag (left over name) | game | not-taken | a leftover of another game, with no page or use in this one |
 | cvar.ui_browserShowFriendlyFire | MP: ui_browserShowFriendlyFire "0" (archive) | browser filter: friendly fire servers | game | missing | rank 1: no RTCW menu module; cvar not registered |
 | cvar.ui_browserShowMaxlives | MP: ui_browserShowMaxlives "1" (archive) | browser filter: limited lives servers | game | missing | rank 1: no RTCW menu module; cvar not registered |
@@ -1366,7 +1366,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| uiscript.startserver | uiScript StartServer | start a server from the create-server menu settings | game | missing | rank 1: no RTCW menu module |
+| uiscript.startserver | uiScript StartServer | start a server from the create-server menu settings | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | uiscript.updatespmenu | uiScript updateSPMenu | refresh the single player list (left over) | game | not-taken | no menu file in the packs uses it |
 | uiscript.resetdefaults | uiScript resetDefaults | reset all settings to defaults and restart video | game | missing | rank 2: no RTCW menu module |
 | uiscript.getcdkey | uiScript getCDKey | read the CD key into the menu | game | not-taken | our design: no CD keys |
@@ -1526,7 +1526,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | browser.columns | columns | server rows: host name, map, players/max, game type, ping; MP also PunkBuster, antilag, friendly fire, lives, tourney marks | game | missing | rank 1: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
 | browser.sort | sort | sort by host, map, clients, game, ping (MP also PunkBuster), clicking again flips | game | done | the shared JOIN A GAME page (engine/browser) |
 | browser.filters | filters | filters: show full, show empty (MP also friendly fire, max lives, tourney, antilag); SP game filter "All", "Quake 3 Arena", "Team Arena", "Rocket Arena", "Alliance"; MP only "All" | game | missing | rank 2: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
-| browser.gametypes | gametypes | game type names: SP "FFA", "TOURNAMENT", "SP", "TEAM DM", "CTF", "1FCTF", "OVERLOAD", "HARVESTER", "TEAMTOURNAMENT"; MP "FFA", "TOURNAMENT", "SP", "TEAM DM", "CTF", "WOLF MP", "WOLF SW", "WOLF CP", "TEAMTOURNAMENT" | game | missing | rank 2: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
+| browser.gametypes | gametypes | game type names: SP "FFA", "TOURNAMENT", "SP", "TEAM DM", "CTF", "1FCTF", "OVERLOAD", "HARVESTER", "TEAMTOURNAMENT"; MP "FFA", "TOURNAMENT", "SP", "TEAM DM", "CTF", "WOLF MP", "WOLF SW", "WOLF CP", "TEAMTOURNAMENT" | game | done | rtcw/net/rtcw_list, shown by the shared JOIN A GAME page |
 | browser.refresh | refresh | refresh with "Getting info for %d servers (ESC to cancel)" and the last refresh time per source | game | done | the shared JOIN A GAME page (engine/browser) |
 | browser.favorites | favorites | add, delete and type in favourite servers (server1..server16 cvars) | game | missing | rank 2: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
 | browser.status | status | server status window with rules and players (feeder 13, ui_serverStatusTimeOut) | game | missing | rank 2: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
@@ -1534,7 +1534,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | browser.mapshot | mapshot | map preview and map film of the selected server (ownerdraws 221, 246) | game | missing | rank 2: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
 | browser.motd | motd | server message of the day and refresh date (ownerdraws 247, 248) | game | missing | rank 3: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
 | browser.punkbuster | MP: punkbuster | PunkBuster filter and column | game | not-taken | our design: no PunkBuster |
-| create.server | server | create server menu: map list (feeder 1/4), game type, dedicated, limits; MP friendly fire, allow vote, time limit, respawn times per team; StartServer | game | missing | rank 2: no RTCW menu module |
+| create.server | server | create server menu: map list (feeder 1/4), game type, dedicated, limits; MP friendly fire, allow vote, time limit, respawn times per team; StartServer | game | done | rtcw/menu/rtcw_host_page |
 | limbo.team | MP: team | limbo team pick: Axis, Allies, Spectator | game | done | rtcw/menu/rtcw_match_pages |
 | limbo.class | MP: class | limbo class pick: Soldier, Medic, Engineer, Lieutenant; class pictures | game | done | rtcw/menu/rtcw_match_pages |
 | limbo.weapon | MP: weapon | limbo weapon pick by class (feeders soldier and lieutenant weapons): MP40, Thompson, Sten, Mauser, Panzerfaust, Venom, Flamethrower; pistol and grenade follow the team | game | done | rtcw/menu/rtcw_match_pages |

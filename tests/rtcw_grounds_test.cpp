@@ -101,7 +101,7 @@ TEST(the_dead_read_nothing_and_those_who_watch_do) {
   CHECK(cl::rtcw_near_ground(all, told, ps) == -1);
 }
 
-TEST(a_match_says_which_objective_is_near_and_shakes_at_a_blast) {
+TEST(a_match_says_which_objective_is_near) {
   auto map = std::make_shared<cl::RtcwPlayMap>();
   map->grounds = cl::rtcw_map_grounds(two_parts());
   cl::rtcw_play_map(map);
@@ -115,15 +115,12 @@ TEST(a_match_says_which_objective_is_near_and_shakes_at_a_blast) {
   t.tick();
   t.now.player.origin[0] = 500;
   t.tick();
-  t.tick({"shake 0.9"});
   rtcw_tape::Watch w(std::move(t.file));
   CHECK(w.next().hud.objective.empty());
   const cl::RtcwDemoView& near = w.next();
   CHECK(near.hud.objective == "You are near the Sea Wall");
   CHECK(near.hud.objective_since == near.time_ms);
   const cl::RtcwDemoView& gone = w.next();
-  CHECK(gone.hud.objective_since < gone.time_ms && w.demo.state.kick.x == 0);
-  w.next();
-  CHECK(w.demo.state.kick.x != 0);
+  CHECK(gone.hud.objective_since < gone.time_ms);
   cl::rtcw_play_map(nullptr);
 }

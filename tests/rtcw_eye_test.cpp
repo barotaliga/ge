@@ -176,20 +176,18 @@ TEST(a_shake_is_felt_near_by_fades_and_ends) {
   CHECK(s.at(3050).angles[0] == 0);
 }
 
-TEST(a_blast_the_server_tells_of_shakes_the_view_wherever_it_is) {
+TEST(a_harder_shake_told_by_a_match_lasts_longer) {
   Standing s;
-  ge::core::Rng rng{5};
-  cl::rtcw_eye_jolt(s.eye, .5f, rng, 1000);  // half as strong: a quarter as long
-  float early = 0, late = 0, most = 0;
-  for (int32_t ms = 1000; ms < 1250; ms += 2) {
-    const float now = std::fabs(s.at(ms).angles[0]);
-    most = std::max(most, now);
-    (ms < 1125 ? early : late) = std::max(ms < 1125 ? early : late, now);
-  }
-  CHECK(early > late && late > 0 && most <= 9);
-  CHECK(s.at(1250).angles[0] == 0 && s.at(1300).angles[0] == 0);
-  cl::rtcw_eye_jolt(s.eye, 0, rng, 1300);
-  CHECK(s.at(1300).angles[0] == 0);
+  cl::rtcw_eye_rock(s.eye, .5f, s.rng, 1000);
+  float early = 0, late = 0;
+  for (int32_t ms = 1000; ms < 1100; ms += 5)
+    early = std::max(early, std::fabs(s.at(ms).angles[1]));
+  for (int32_t ms = 1200; ms < 1250; ms += 5) late = std::max(late, std::fabs(s.at(ms).angles[1]));
+  CHECK(early > 4 && early <= 8 && late > 0 && late < 2);
+  CHECK(s.at(1250).angles[1] == 0);
+  cl::rtcw_eye_rock(s.eye, 1, s.rng, 2000);
+  CHECK(s.at(2900).angles[1] != 0);
+  CHECK(s.at(3000).angles[1] == 0);
 }
 
 TEST(no_more_than_four_shakes_run_at_once) {
