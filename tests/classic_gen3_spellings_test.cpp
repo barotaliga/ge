@@ -38,6 +38,20 @@ TEST(a_config_of_the_generation_sets_our_settings) {
   CHECK(volume == 0.2);
 }
 
+TEST(the_generations_view_size_is_its_own_setting_with_its_spelling) {
+  con::Console c;
+  int bars = 100, share = 100;
+  c.cvars().bind({.name = "viewsize", .fallback = "100", .min = 100, .max = 120}, &bars);
+  c.execute("seta cg_viewsize 70\n");  // read before the game was loaded
+  c.cvars().set_layer("game:toy");
+  gc::bind_gen3_view_size(c.cvars(), share);
+  CHECK(share == 70);
+  c.execute("cg_viewsize 10\n");
+  CHECK(share == 30 && c.cvars().find("viewsize")->value == "30");
+  c.execute("viewsize 200\n");
+  CHECK(share == 100 && bars == 100);
+}
+
 TEST(a_key_by_joystick_number_hat_or_hex_is_ours) {
   CHECK(gc::gen3_key_spelling("joy1") == "pad_a" && gc::gen3_key_spelling("joy12") == "pad_rt");
   CHECK(gc::gen3_key_spelling("aux4") == "pad_left" && gc::gen3_key_spelling("0x41") == "a");

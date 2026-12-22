@@ -7,6 +7,7 @@
 // ge:summary game on its technology
 // ge:keywords gen3 spellings synonym config-names cl_freelook s_volume com_maxfps cg_fov r_gamma
 // ge:keywords cg_drawgun cg_thirdperson vstr key-spelling joy1 aux1 hex-key-name
+// ge:keywords cg_viewsize viewsize bind_gen3_view_size
 // ge:skill classic console
 // ge:test tests/classic_gen3_spellings_test.cpp
 #pragma once
@@ -16,7 +17,8 @@
 
 namespace ge::console {
 class Console;
-}
+class Cvars;
+}  // namespace ge::console
 
 namespace ge::classic {
 
@@ -24,6 +26,12 @@ namespace ge::classic {
 // left out), a value a config set under it before carried over; then the commands' spellings and
 // `vstr`.
 void add_gen3_spellings(ge::console::Console& c);
+
+// The view's share of the screen in these games, percent, bound to `share`: their own `viewsize`
+// (30 to 100; the other games' sizes their status bars), so the shared sizeup and sizedown step
+// it, with `cg_viewsize` its spelling. A value a config set under the spelling before the game was
+// loaded is carried over.
+void bind_gen3_view_size(ge::console::Cvars& v, int& share);
 
 // A key as the generation's configs name it, in our name: the pad's buttons by joystick number
 // (`JOY1`), its hat (`AUX1` to `AUX4`), a key by its number in hex; "" when it is none of these.

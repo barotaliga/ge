@@ -23,25 +23,30 @@ namespace con = ge::console;
 
 namespace {
 
+// Makes `theirs` a spelling of `ours` by `add`; nothing when ours is not registered.
+// A config read before the game was loaded left the game's name as a loose setting: its value is
+// carried to ours through the synonym `add` makes. (The console keeps a loose name it once made,
+// so that name stays a setting of its own until the config is saved without it.) A plain
+// spelling's value is set by our name, a mapped one's by the game's (it means another value of
+// ours).
+template <class Add>
+void spell(con::Cvars& v, std::string_view theirs, std::string_view ours, const Add& add,
+           bool mapped = false) {
+  if (v.find(ours) == nullptr) return;
+  std::string kept;
+  const con::Cvar* loose = v.find(theirs);
+  const bool was_loose = loose != nullptr && (loose->flags & con::kCreated) != 0;
+  if (was_loose) kept = loose->value;
+  if (was_loose) v.remove_created(theirs);
+  add();
+  if (was_loose) v.set(mapped ? theirs : ours, kept, con::Source::local);
+}
+
 void spell_settings(con::Cvars& v) {
   // The spellings of settings ours has under another name: a config written for the game
   // sets ours, and the game's menu rows find them.
-  // A config read before the game was loaded left the game's name as a loose setting: its value
-  // is carried to ours through the synonym `add` makes. (The console keeps a loose name it once
-  // made, so that name stays a setting of its own until the config is saved without it.)
-  // A plain spelling's value is set by our name, a mapped one's by the game's (it means another
-  // value of ours).
   const auto spelled = [&v](std::string_view theirs, std::string_view ours, const auto& add,
-                            bool mapped = false) {
-    if (v.find(ours) == nullptr) return;
-    std::string kept;
-    const con::Cvar* loose = v.find(theirs);
-    const bool was_loose = loose != nullptr && (loose->flags & con::kCreated) != 0;
-    if (was_loose) kept = loose->value;
-    if (was_loose) v.remove_created(theirs);
-    add();
-    if (was_loose) v.set(mapped ? theirs : ours, kept, con::Source::local);
-  };
+                            bool mapped = false) { spell(v, theirs, ours, add, mapped); };
   static constexpr std::pair<std::string_view, std::string_view> kSpellings[] = {
       {"cl_freelook", "freelook"},
       {"rconpassword", "rcon_password"},
@@ -144,6 +149,22 @@ void spell_commands(con::Console& c) {
 }
 
 }  // namespace
+
+void bind_gen3_view_size(con::Cvars& v, int& share) {
+  v.bind({.name = "viewsize",
+          .fallback = "100",
+          .flags = con::kArchive,
+          .help = "How much of the screen the view fills, the border round it tiled.",
+          .kind = con::CvarKind::integer,
+          .min = 30,
+          .max = 100,
+          .values = "30..100: that share of the screen's width and height, centred (100 the "
+                    "default: all of it)",
+          .overlap = con::Overlap::own,
+          .related = "sizeup sizedown"},
+         &share);
+  spell(v, "cg_viewsize", "viewsize", [&v] { v.add_synonym("cg_viewsize", "viewsize"); });
+}
 
 void add_gen3_spellings(con::Console& c) {
   spell_settings(c.cvars());
