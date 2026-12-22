@@ -94,10 +94,10 @@ void describe(Io& io, RtcwBotWorld& v) {
 }
 
 RTCW_SAVED(RtcwCampaign, mission, scripts, script_of, number_of, entity_scripts, leave, gathering,
-           carried, waiting, faults, rng, casts, cast_of, cast_in, depths, queue, minds, watch,
-           moods, denied, drives, thinks, moves, worlds, blocks, idles, hearings, arms, fights,
-           holds, covers, dangers, lives, tosses, acting, dodged_at, waking, own_moves, guards,
-           cries, marks, company, doorways, dismounting, heinrich, spirits_at, guarded_at,
+           track, carried, waiting, faults, rng, casts, cast_of, cast_in, depths, queue, minds,
+           watch, moods, denied, drives, thinks, moves, worlds, blocks, idles, hearings, arms,
+           fights, holds, covers, dangers, lives, tosses, acting, dodged_at, waking, own_moves,
+           guards, cries, marks, company, doorways, dismounting, heinrich, spirits_at, guarded_at,
            flushed_at, kicked_at, spot_asked_at, block_shared, player_buttons, cast_commands,
            cast_fresh, uses, alerts, presses, calls, things, orders, drops, bursts, scene, strikes);
 

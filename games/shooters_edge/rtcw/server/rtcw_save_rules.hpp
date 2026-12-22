@@ -64,7 +64,7 @@ void describe(Io& io, RtcwGame& v) {
 }
 
 RTCW_SAVED(RtcwSeat, state, info, name, team, ping, keep, last, recoil, tireless, recoil_until,
-           kick_until);
+           hint_due, kick_until);
 RTCW_SAVED(RtcwCamera, entity, at);
 RTCW_SAVED(RtcwDoorPart, entity, lead, next, swings, toggle, crusher, no_flip, stays_open,
            always_heard, manner, state, shut, open, axis, degrees, open_ms, shut_ms, wait_ms, key,
