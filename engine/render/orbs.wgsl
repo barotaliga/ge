@@ -118,7 +118,15 @@ fn fs_orb(in: OrbOut) -> OrbPixel {
   let speed = max(length(d0), 1e-6);
   let d = d0 / speed;
   let mid = dot(c, d);
-  let miss = d * mid - c;  // from its middle to where the ray passes nearest
+  var miss = d * mid - c;  // from its middle to where the ray passes nearest
+  // One drawn out is a drop: full and bright at its head, thin and fading at its tail.
+  var burn = 1.0;
+  if (in.way.w > 1.01) {
+    let u = dot(miss, in.way.xyz);
+    let full = smoothstep(-1.1, 0.55, u);
+    miss = in.way.xyz * u + (miss - in.way.xyz * u) / mix(0.3, 1.0, full);
+    burn = mix(0.12, 1.0, full * full);
+  }
   let b = length(miss);
   if (b >= kReach) {
     discard;
@@ -162,7 +170,7 @@ fn fs_orb(in: OrbOut) -> OrbPixel {
   let white = white_luminance();
   let hot = mix(in.rgb.rgb, vec3f(1.0), 0.75);
   let light = hot * (heart * l.heart_keys) + in.rgb.rgb * ((body + air) * l.body_keys);
-  let k = soft * in.rgb.w;
+  let k = soft * in.rgb.w * burn;
   var o: OrbPixel;
   o.colour = vec4f(min(light * (white * k), vec3f(60000.0)), hide * k);
   o.motion = vec4f(0.0, 0.0, clamp(heart + body + air, 0.0, 1.0) * k, 0.0);

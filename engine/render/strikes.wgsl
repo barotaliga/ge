@@ -125,8 +125,8 @@ fn strike_height(s: Strike, q_in: vec2f, fine: f32) -> vec4f {
     let rr = r * (1.0 + select(0.22, 1.1, buckled) * (n.r - 0.5));
     let dish = max(1.0 - rr * rr, 0.0) * select(1.0, 0.45 + 1.1 * n.g, buckled);
     let lip = exp(-pow((rr - 1.02) / 0.15, 2.0));
-    let bare = 1.0 - smoothstep(0.9, 1.35, rr + 0.7 * (n.g - 0.5));
-    return vec4f(-dish * dish + 0.24 * lip, bare, 0.75 * (1.0 - smoothstep(0.1, 0.45, rr)), 0.0);
+    let bare = 1.0 - smoothstep(0.85, 1.2, rr + 0.9 * (n.g - 0.5));
+    return vec4f(-dish * dish + 0.24 * lip, bare, 1.0 - smoothstep(0.25, 0.85, rr), 0.0);
   }
   if (how == 3u) {
     // Dirt, grass, sand: a soft pit, its rim crumbled up round it.
@@ -144,7 +144,7 @@ fn strike_height(s: Strike, q_in: vec2f, fine: f32) -> vec4f {
   let open = 1.0 - smoothstep(-0.07, 0.0, outer);
   let rough = (n.g - 0.5) * 0.3 * open * fine + grit * 0.55 * open;
   let blast = strike_soot(s) > 0.0;
-  let core = select(1.0 - smoothstep(0.13, 0.24, r), 0.0, blast);
+  let core = select(1.0 - smoothstep(0.15, 0.3, r), 0.0, blast);
   // The cracks: a few, each its own way and length, wandering.
   var crack = 0.0;
   if (fine > 0.01 && r > 0.2) {
@@ -271,7 +271,7 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
   let molten = (s.kind & kStrikeMolten) != 0u;
   let age = clock.now - s.born;
   var add = vec3f(0.0);
-  let wall_y = max(dot(s.wall, kLuma), 0.02);
+  let wall_y = max(dot(s.wall, kLuma), 0.006);
   if (molten) {
     // Glassed: dark, smooth, catching the light; a stain of soot thinning out round it.
     // In rays the way it splashed.
@@ -302,18 +302,30 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
     let grey = select(0.22, 0.04, (s.kind & 15u) == 3u) * open;
     add += vec3f(wall_y) * in.light * (grey * keep);
     keep *= 1.0 - grey;
+    if ((s.kind & 15u) != 1u) {
+      // Under its grime even the darkest wall is pale, and laid on rather than multiplied, so holes
+      // broken into one another stay one pale hole.
+      let laid = 0.52 * open;
+      let shade = keep / max(mix(1.0, fresh, open), 1e-3);
+      // The facets' light drawn harder than the room gives it, and the stone's own patches in it.
+      let patchy = textureSampleLevel(cloud_noise, linear_repeat,
+                                      vec3f(q * 0.31, strike_dealt(s.seed, 6u)), 0.0).r;
+      let deeper = min(pow(shade, 2.6), 1.5) * (0.55 + 0.9 * patchy);
+      add = mix(add, strike_pale(s.wall) * in.light * (1.35 * deeper), laid);
+      keep = mix(keep, deeper, open) * (1.0 - laid);
+    }
     if ((s.kind & 15u) == 1u) {
       let half_v = normalize(s.to + v);
       // Scuffed steel under the paint: its gleam goes with how bright the wall is kept, or a dent in
       // dark plate reads as a coin stuck on it.
-      let gleam = min(1.6 * wall_y, 0.55);
+      let gleam = min(1.1 * wall_y, 0.5);
       add += in.light * (open * (1.0 - h.z) * gleam * pow(max(dot(face, half_v), 0.0), 26.0));
     } else if (!wet) {
       // The powder dusted round it: pale, in rays the way it was blown, thickest at the rim.
       let a = atan2(q.y, q.x);
       let ray = textureSampleLevel(cloud_noise, linear_repeat,
                                    vec3f(a * 0.22, r * 0.05, strike_dealt(s.seed, 9u)), 0.0).r;
-      let dust = s.powder * 0.34 * (1.0 - 0.8 * burnt) * (1.0 - open) * (1.0 - smoothstep(0.9, kStrikeApron, r + 2.2 * (ray - 0.4))) * (1.0 - smoothstep(2.0, kStrikeApron, r));
+      let dust = s.powder * 0.16 * (1.0 - 0.8 * burnt) * (1.0 - open) * (1.0 - smoothstep(0.9, kStrikeApron, r + 2.2 * (ray - 0.4))) * (1.0 - smoothstep(2.0, kStrikeApron, r));
       let pale = strike_pale(s.wall);
       keep *= 1.0 - dust;
       add += pale * in.light * dust;
@@ -332,9 +344,9 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
       k *= 1.0 + 0.3 * skinned * (0.45 - smoothstep(0.35, 0.75, skin));
       // The round's own light, white where it is thickest.
       let burn = exp(-age / 0.085);
-      let heart = exp(-r * r * 5.0);
-      add += mix(s.glow, vec3f(max(s.glow.r, max(s.glow.g, s.glow.b))), 0.75 * heart) *
-             (white_luminance() * burn * (2.2 * heart + 0.8 * exp(-r * r * 1.6) * (1.0 - smoothstep(1.4, 2.4, r))));
+      let heart = exp(-r * r * 11.0);
+      add += mix(s.glow, vec3f(max(s.glow.r, max(s.glow.g, s.glow.b))), 0.6 * heart) *
+             (white_luminance() * burn * (1.6 * heart + 0.55 * exp(-r * r * 2.2) * (1.0 - smoothstep(1.4, 2.4, r))));
     }
     add += strike_heat(k) * (1.0 - smoothstep(spread * 0.8, spread * 1.2, r));
   }

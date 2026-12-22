@@ -92,8 +92,8 @@ constexpr std::array<StrikeSurface, 8> kSurfaces{{
 
 constexpr std::array<StrikeRound, 9> kRounds{{
     {.id = "round.pellet",
-     .crater_m = 0.06f,
-     .depth_m = 0.018f,
+     .crater_m = 0.046f,
+     .depth_m = 0.016f,
      .throws = 0.7f,
      .speed = 4.2f,
      .hard = 0.3f},
@@ -106,7 +106,7 @@ constexpr std::array<StrikeRound, 9> kRounds{{
      .heat_k = 1100,
      .heat_s = 0.12f},
     {.id = "round.nail",
-     .crater_m = 0.07f,
+     .crater_m = 0.06f,
      .depth_m = 0.022f,
      .throws = 0.8f,
      .speed = 5,
@@ -260,7 +260,7 @@ GpuStrike strike_record(const Strike& s, double epoch) {
   g.floor_y = static_cast<float>(std::max(s.floor_y, -1e6));
   const float square = std::clamp(-dot3(s.dir, s.normal), 0.05f, 1.0f);
   g.furrow = molten ? std::min(1.0f / square, 1.6f)
-                    : std::min(1.0f / square, f.how == B::crumble ? 1.5f : 3.0f);
+                    : std::min(1.0f / square, f.how == B::crumble ? 1.5f : 1.8f);
   if (f.how == B::splinter && !molten) g.furrow = 1;  // it tears along the grain, however it came
   const bool stays = r.nail_m > 0 && square > kGlances && dealt(s.seed, 0x9du) < f.sticks;
   g.nail_m = stays ? r.nail_m * (0.7f + 0.6f * dealt(s.seed, 0xa3u)) : 0.0f;
