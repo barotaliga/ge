@@ -65,10 +65,11 @@ struct FogRows {
   // bright as this whited the melt out (dm2), and 25 times this the whole view.
   double lava_glow[3] = {250, 60, 8};
   float lava_flicker = 0.2f;
-  // The faint green haze over a pool of slime.
+  // The faint green haze over a pool of slime. Its light is set against the rooms the eye is
+  // adapted to at night (about 5 cd/m2): much more hides the pool in neon.
   bool slime = true;
   double slime_height = 1, slime_density = 0.08;
-  double slime_glow[3] = {40, 160, 28};
+  double slime_glow[3] = {0.4, 1.6, 0.3};
   // The day's air (null: none) and the solar hour it is asked at: the fog it lays over each pool
   // of water and slime. Its wind drifts the fog along the map's +x, by the pool's sky share.
   const wind::Climate* air = nullptr;

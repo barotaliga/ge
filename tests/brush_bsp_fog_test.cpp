@@ -139,6 +139,9 @@ TEST(lava_glows_through_its_haze_and_slime_faintly) {
   CHECK(lava.sky == 0.0f);                                          // the store is closed
   const gr::FogVolume& slime = fog[1];
   CHECK(slime.glow[1] > slime.glow[0] && slime.glow[1] < lava.glow[0]);
+  // Looked at across a pool, its light stays about a night room's: brighter, the ooze is hidden in
+  // a flat neon green.
+  CHECK(slime.glow[1] * slime.density * 10 < 2);
   CHECK(slime.sky == 1.0f);
   rows.lava = false;
   CHECK(ba::bsp_fog(s, rows).size() == 1);
