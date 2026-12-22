@@ -154,6 +154,8 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   CHECK(t.type("g_gametype 1"));
   t.run(0.5);
   CHECK_MSG(t.printed.find("fraglimit is \"20\"") != std::string::npos, t.printed);
+  CHECK(game.rule_now(t.server.state, "fraglimit") == "7");  // what the console says of the match
+  CHECK(game.rule_now(t.server.state, "nosuch").empty());
   CHECK_MSG(t.printed.find("g_gametype will be \"1\" from the next map on.") != std::string::npos,
             t.printed);
   CHECK(t.serve().game->set.frag_limit == 7 && t.serve().game->set.speed == 400);

@@ -413,6 +413,7 @@ const gs::ServerGame& make() {
     s.game_speed = true;  // the core's `timescale` and `fixedtime` pace the frames
     s.hash = hash;
     s.fill_status = fill_status;
+    s.rule_now = rule_now;
     s.variant = variant;
     s.serve = serve;
     s.net_frame = net_frame;

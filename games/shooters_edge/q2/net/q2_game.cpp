@@ -143,6 +143,14 @@ uint64_t hash(const void* g) {
 // Every match here is of Quake II: the hub files its recordings under it.
 std::string variant(const void*) { return "q2"; }
 
+// What the rules play by for the setting `name`: their own cvar's value, "" when they have none.
+std::string rule_now(const void* g, const char* name) {
+  const Game& game = *static_cast<const Game*>(g);
+  if (!game.rules) return {};
+  const ge::console::Cvar* v = game.rules->cvars.find(name);
+  return v != nullptr ? v->value : std::string();
+}
+
 void fill_status(const void* g, ge::net::Status& st) {
   const Game& game = *static_cast<const Game*>(g);
   st.map = game.map->name;

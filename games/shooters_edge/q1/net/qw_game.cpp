@@ -362,6 +362,14 @@ void fill_status(const void* g, ge::net::Status& st) {
   if (game.qw) status_players(*game.qw, st.players);
 }
 
+// What the rules play by for the setting `name`: their own cvar's value, "" when they have none.
+std::string rule_now(const void* g, const char* name) {
+  const Game& game = *static_cast<const Game*>(g);
+  if (game.coop || !game.rules) return {};
+  const ge::console::Cvar* v = game.rules->cvars.find(name);
+  return v != nullptr ? v->value : std::string();
+}
+
 // The rules the mod is playing by, then the endpoint's counts.
 std::string status(const void* g) {
   const Game& game = *static_cast<const Game*>(g);
@@ -517,6 +525,7 @@ gs::ServerGame make() {
   g.words = kQwServerWords;
   g.word_count = static_cast<int>(std::size(kQwServerWords));
   g.fill_status = fill_status;
+  g.rule_now = rule_now;
   g.variant = variant;
   g.version = 1;
   g.serve = serve;

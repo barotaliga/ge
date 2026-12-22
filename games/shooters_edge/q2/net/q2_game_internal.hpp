@@ -196,6 +196,7 @@ void rest(void* g, bool resting);
 uint64_t hash(const void* g);
 std::string variant(const void*);
 void fill_status(const void* g, ge::net::Status& st);
+std::string rule_now(const void* g, const char* name);
 bool serve(void* g, ge::net::Transport& port, std::string& error);
 void net_frame(void* g, int64_t now_us);
 void tv_state(const void* g, std::vector<uint8_t>& out);

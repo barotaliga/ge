@@ -284,6 +284,12 @@ const char* mode_of(int32_t game_type) {
 // Every match here is of Quake III: the hub files its recordings under it.
 std::string variant(const void*) { return "q3"; }
 
+// What the rules play by for the setting `name`: their own cvar's value, "" when they have none.
+std::string rule_now(const void* g, const char* name) {
+  const con::Cvar* v = of(g).cvars.find(name);
+  return v != nullptr ? v->value : std::string();
+}
+
 void fill_status(const void* game, ge::net::Status& st) {
   const Game& g = of(game);
   const Q3Serve& s = g.serve;
@@ -528,6 +534,7 @@ const gs::ServerGame& make() {
     s.maps = maps;
     s.status = status;
     s.fill_status = fill_status;
+    s.rule_now = rule_now;
     s.variant = variant;
     s.serve = serve;
     s.net_frame = net_frame;
