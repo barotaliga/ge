@@ -13,7 +13,9 @@ fn ggx(n: vec3f, v: vec3f, l: vec3f, r: f32, f0: f32) -> f32 {
   let d = a2 / (PI * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0));
   let k = r * r * 0.5;
   let g = nv / (nv * (1.0 - k) + k) * nl / (nl * (1.0 - k) + k);
-  let f = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+  // Where the eye looks straight down the light the dot rounds to over 1, and a power of what is
+  // then below zero is not a number: one pixel of it blooms into a white ball.
+  let f = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);
   return d * g * f / (4.0 * nv);
 }
 
