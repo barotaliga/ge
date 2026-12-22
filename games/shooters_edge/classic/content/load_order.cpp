@@ -96,6 +96,10 @@ const LoadOrder& load_order_of(const ge::classic::content::Profile& content, boo
   return kFirst;
 }
 
+bool two_programs(const ge::classic::content::Profile& content) {
+  return &load_order_of(content, false) != &load_order_of(content, true);
+}
+
 namespace {
 
 std::string_view trimmed(std::string_view s) {

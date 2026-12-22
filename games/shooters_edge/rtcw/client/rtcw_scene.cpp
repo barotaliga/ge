@@ -582,12 +582,12 @@ void add_glow(Told& t) {
 constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73, kHatOff = 78,
                   kAlarmGone = 85, kInPieces = 90, kApart = 101, kEffect = 102, kSmallBlast = 107,
                   kSmoke = 95, kGreatBlast = 108, kShards = 114, kLeak = 116, kSlick = 118,
-                  kSlickGone = 119, kDust = 131, kGate = 140;
+                  kSlickGone = 119, kDust = 131, kGate = 140, kMortar = 103;
 int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
   if (number == 0) return 0;
   for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone,
                           kInPieces, kApart, kEffect, kSmallBlast, kGreatBlast, kShards, kSmoke,
-                          kDust, kLeak, kSlick, kSlickGone, kGate})
+                          kDust, kLeak, kSlick, kSlickGone, kGate, kMortar})
     if ((in.wire ? gc::rtcw_mp_event(e) : e) == number) return e;
   return 0;
 }
@@ -728,6 +728,10 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
       return out.hits.push_back(blown(event, s, h));
     case kGate:
       return add_gate(in, s, h.turn, out);
+    case kMortar:
+      h.kind = RtcwHitKind::kLobbed;
+      h.shows = s.density;
+      break;
     case kSmallBlast:
       h.kind = RtcwHitKind::kSmall;
       break;
@@ -825,10 +829,18 @@ void set_fire(RtcwRelease release, int32_t weapon, RtcwSceneHeld& held) {
     held.flashes = !sten;
     if (sten) held.barrel = RtcwBarrel::kSmokes;
     if (is(gc::kRtcwWeaponVenom, gc::kRtcwMpWeaponVenom)) held.barrel = RtcwBarrel::kSwirls;
+    // A match throws no cases out of the guns its classes do not carry.
+    static constexpr std::array kNoCases{gc::kRtcwMpWeaponFg42,         gc::kRtcwMpWeaponGarand,
+                                         gc::kRtcwMpWeaponSnooperscope, gc::kRtcwMpWeaponFg42scope,
+                                         gc::kRtcwMpWeaponSilencer,     gc::kRtcwMpWeaponAkimbo};
+    const bool none =
+        !single && std::find(kNoCases.begin(), kNoCases.end(), weapon) != kNoCases.end();
+    if (!none) held.spent = RtcwSpent::kCase;
     lit(1, 0.6f, 0.23f);
   } else if (is(gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust)) {
     held.flashes = true;
     held.barrel = RtcwBarrel::kTube;
+    held.spent = RtcwSpent::kTube;
     lit(0.75f, 0.3f, 0);
   } else if (is(gc::kRtcwWeaponTesla, gc::kRtcwMpWeaponTesla)) {
     held.steady = true;

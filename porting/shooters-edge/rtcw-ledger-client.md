@@ -42,22 +42,22 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.speed | +speed / -speed | Held: toggles walk and run against cl_run | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cmd.attack | +attack / -attack | Held: fire the weapon (primary fire) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cmd.button1 | +button1 / -button1 | Held: the talk button (shows the chat balloon) | engine | missing | rank 3: no such command |
-| cmd.useitem | +useitem / -useitem | Held: use the selected inventory item (SP holdables) | engine | missing | rank 2: no such command |
-| cmd.salute | +salute / -salute | Held: the salute/gesture button | game | missing | rank 3: not in our tree (no rtcw module) |
+| cmd.useitem | +useitem / -useitem | Held: use the selected inventory item (SP holdables) | engine | done | rtcw/client/rtcw_own_hands |
+| cmd.salute | +salute / -salute | Held: the salute/gesture button | game | done | rtcw/client/rtcw_own_hands |
 | cmd.button4 | +button4 / -button4 | Held: walk button (slow, quiet movement) | engine | missing | rank 2: no such command |
-| cmd.activate | +activate / -activate | Held: use/open what is in front (doors, buttons, pick up) | game | missing | rank 1: not in our tree (no rtcw module) |
-| cmd.kick | +kick / -kick | held: kick (pushes doors and objects) | game | missing | rank 2: not in our tree (no rtcw module) |
-| cmd.sprint | +sprint / -sprint | Held: sprint while stamina lasts | game | missing | rank 1: not in our tree (no rtcw module) |
-| cmd.attack2 | +attack2 / -attack2 | Held: the weapon's alternate fire (scope, switch fire mode) | game | missing | rank 1: not in our tree (no rtcw module); the name exists in genres/shooter/controls.cpp |
-| cmd.zoom | +zoom / -zoom | Held: binoculars or weapon zoom | game | missing | rank 1: not in our tree (no rtcw module); the name exists in genres/shooter/controls.cpp |
-| cmd.quickgren | +quickgren / -quickgren | Held: quick grenade throw button | game | missing | rank 3: not in our tree (no rtcw module) |
-| cmd.reload | +reload / -reload | Held: reload the weapon | game | missing | rank 1: not in our tree (no rtcw module) |
-| cmd.leanleft | +leanleft / -leanleft | Held: lean left around a corner | game | missing | rank 1: not in our tree (no rtcw module) |
-| cmd.leanright | +leanright / -leanright | Held: lean right around a corner | game | missing | rank 1: not in our tree (no rtcw module) |
+| cmd.activate | +activate / -activate | Held: use/open what is in front (doors, buttons, pick up) | game | done | rtcw/client/rtcw_own_hands |
+| cmd.kick | +kick / -kick | held: kick (pushes doors and objects) | game | done | rtcw/client/rtcw_own_hands |
+| cmd.sprint | +sprint / -sprint | Held: sprint while stamina lasts | game | done | rtcw/client/rtcw_own_hands |
+| cmd.attack2 | +attack2 / -attack2 | Held: the weapon's alternate fire (scope, switch fire mode) | game | done | rtcw/client/rtcw_own_hands |
+| cmd.zoom | +zoom / -zoom | Held: binoculars or weapon zoom | game | done | rtcw/client/rtcw_own_hands |
+| cmd.quickgren | +quickgren / -quickgren | Held: quick grenade throw button | game | done | rtcw/client/rtcw_own_hands |
+| cmd.reload | +reload / -reload | Held: reload the weapon | game | done | rtcw/client/rtcw_own_hands |
+| cmd.leanleft | +leanleft / -leanleft | Held: lean left around a corner | game | done | rtcw/client/rtcw_own_hands |
+| cmd.leanright | +leanright / -leanright | Held: lean right around a corner | game | done | rtcw/client/rtcw_own_hands |
 | cmd.wbutton6 | SP: +wbutton6 / -wbutton6 | held: spare weapon button 6 | game | missing | rank 3: not in our tree (no rtcw module) |
 | cmd.wbutton7 | +wbutton7 / -wbutton7 | Held: spare weapon button 7 | game | missing | rank 3: not in our tree (no rtcw module) |
 | cmd.mlook | +mlook / -mlook | Held: the mouse turns pitch too (with cl_freelook 0) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
-| cmd.notebook | SP: notebook | opens the notebook menu and clears the new-intelligence icon | game | missing | rank 2: not in our tree (no rtcw module) |
+| cmd.notebook | SP: notebook | opens the notebook menu and clears the new-intelligence icon | game | done | rtcw/menu/rtcw_pages, opened by rtcw/client/rtcw_window_pages |
 | cmd.bind | bind | Binds a key to a command line, or shows a key's binding | engine | done | engine/console/console_binds.cpp (verify: matched by name) |
 | cmd.unbind | unbind | Removes a key's binding | engine | done | engine/console/console_binds.cpp (verify: matched by name) |
 | cmd.unbindall | unbindall | Removes every binding | engine | done | engine/console/console_binds.cpp (verify: matched by name) |
@@ -111,9 +111,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
 | cvar.activeaction | activeAction | Commands run once when the client enters the game, then cleared (default "", TEMP) | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_net_cvars.cpp) |
-| cvar.cg_autoactivate | cg_autoactivate | Userinfo: pick up items by walking over them (default 1, USERINFO ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
+| cvar.cg_autoactivate | cg_autoactivate | Userinfo: pick up items by walking over them (default 1, USERINFO ARCHIVE) | game | done | registered in rtcw/client/rtcw_own_hands |
 | cvar.cg_autoreload | MP: cg_autoReload | userinfo: reload automatically when the clip runs dry (default 1, ARCHIVE USERINFO) | game | missing | rank 2: not in our tree (no rtcw module) |
-| cvar.cg_autoswitch | cg_autoswitch | Switch to a newly picked-up weapon (SP 2: only when better; MP default off) (default SP 2, ARCHIVE; MP 0, ARCHIVE) | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars.cpp) |
+| cvar.cg_autoswitch | cg_autoswitch | Switch to a newly picked-up weapon (SP 2: only when better; MP default off) (default SP 2, ARCHIVE; MP 0, ARCHIVE) | engine | done | registered in rtcw/client/rtcw_own_hands |
 | cvar.cg_crosshairsize | MP: cg_crosshairSize | crosshair size in virtual pixels (registered by the client so the menus see it) (default 48, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
 | cvar.cg_cursorhints | MP: cg_cursorHints | show the use/pick-up hint icons (default 1, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
 | cvar.cg_descriptivetext | MP: cg_descriptiveText | show "following" and similar descriptive text (default 1, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
@@ -395,7 +395,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.cm_noareas | cm_noAreas | Ignore area portals in collision (default 0, CHEAT) | engine | missing | rank 3: no such setting |
 | cvar.cm_nocurves | cm_noCurves | Ignore curved surfaces in collision (default 0, CHEAT) | engine | missing | rank 3: no such setting |
 | cvar.cm_playercurveclip | cm_playerCurveClip | Players collide with curved surfaces (default 1, ARCHIVE CHEAT) | engine | missing | rank 3: no such setting |
-| cvar.com_blood | com_blood | Show blood (default 1, ARCHIVE) | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_server_settings.cpp) |
+| cvar.com_blood | com_blood | Show blood (default 1, ARCHIVE) | engine | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.com_buildscript | com_buildScript | Building a release script: load everything (default 0) | engine | missing | rank 3: no such setting |
 | cvar.com_cameramode | com_cameraMode | Draw the player's own model in camera paths (default 0, CHEAT) | engine | missing | rank 3: no such setting |
 | cvar.com_dropsim | com_dropsim | Drops this share of packets to simulate loss (default 0, CHEAT) | engine | missing | rank 3: no such setting |

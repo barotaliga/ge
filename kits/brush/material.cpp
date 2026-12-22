@@ -305,9 +305,9 @@ bool same_name(std::string_view word, std::string_view key) {
 
 // Every word of the joined text in an index a name is looked up in (MaterialRules::rtcw_single
 // and rtcw_multi; material.hpp says how). A definition counts where a word is followed by `{` and
-// follows a closing brace, starts a file or holds a '/' (a path: a sky's pictures named before a
-// stage are found as one). Every other path in the index is looked up too, since a lookup of it
-// finds that word and is refused.
+// follows a closing brace, starts a file or holds a '/' or a '\\' (a path: a sky's pictures named
+// before a stage are found as one). Every other path in the index is looked up too, since a lookup
+// of it finds that word and is refused.
 Picks indexed_picks(std::string_view chars, std::span<const size_t> starts) {
   struct Word {
     size_t at, end;
@@ -349,8 +349,8 @@ Picks indexed_picks(std::string_view chars, std::span<const size_t> starts) {
     bool starts_file = false;
     while (file < starts.size() && starts[file] <= words[i].at) starts_file = true, ++file;
     const std::string_view name = words[i].text;
-    const bool usable = reachable(name) && name.find('\\') == std::string_view::npos;
-    const bool path = usable && name.find('/') != std::string_view::npos;
+    const bool usable = reachable(name);
+    const bool path = usable && name.find_first_of("/\\") != std::string_view::npos;
     const bool opened = i + 1 < n && words[i + 1].text == "{" && name != "}";
     if (!opened || (!path && !starts_file && (i == 0 || words[i - 1].text != "}"))) {
       if (path) paths.push_back(material_key(name));

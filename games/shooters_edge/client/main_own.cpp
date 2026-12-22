@@ -301,6 +301,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   // What the program stuffed into the player's console runs there, as the original's does.
   for (const std::string& line : std::exchange(listen.stuffed, {}))
     console.execute(line, ge::console::Source::server);
+  cl::direct_music(r.directed, music, game_cvars.screens, {.rules = listen.rules, .t = t}, files);
   // A track the program asked for (the intermission's, an episode's end) plays, looping.
   if (const int track = std::exchange(listen.campaign.cdtrack, -1); track >= 0)
     ge::audio::play_level_music(music, track);

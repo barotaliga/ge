@@ -11,6 +11,7 @@
 
 #include "check.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/rtcw/client/rtcw_debris.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
 
 namespace {
@@ -90,6 +91,22 @@ TEST(rtcw_dust_lies_along_its_way) {
   CHECK(level.trails.puffs.size() == size_t{3});
   for (size_t n = 0; n < level.trails.puffs.size(); ++n)
     CHECK(level.trails.puffs[n].at[2] == 60 + 16 * static_cast<float>(n + 1));
+}
+
+TEST(rtcw_a_mortar_smokes_and_flashes_as_it_is_told_to) {
+  Level level;
+  cl::RtcwSceneHit h = told(Kind::kLobbed, 0);
+  h.shows = 1;
+  level.step({&h, 1}, 1000);
+  CHECK(level.trails.puffs.size() == size_t{1} && level.trails.lights.empty());
+  h.shows = 2, h.turn += 1;
+  level.step({&h, 1}, 1010);
+  CHECK(level.trails.puffs.size() == size_t{1} && level.trails.lights.size() == size_t{1});
+  CHECK(level.hits.pieces.size() == size_t{1});
+  CHECK(cl::kRtcwDebrisModels[static_cast<size_t>(level.hits.pieces[0].model)].ends_with(
+      "flash.md3"));
+  level.step({&h, 1}, 1020);
+  CHECK(level.hits.pieces.empty());  // one picture long
 }
 
 TEST(rtcw_a_shot_pipe_runs_until_it_is_done) {

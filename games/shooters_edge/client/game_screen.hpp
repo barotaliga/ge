@@ -63,6 +63,8 @@ struct ClassicPictures;
 struct ClientModule;
 struct ControlSettings;
 struct DemoState;
+struct MusicAsk;
+struct MusicHear;
 struct RemixFiles;
 
 // What a page asks of the window while it is up.
@@ -121,6 +123,13 @@ class GameScreen {
   // The page drawn over the whole window, over the HUD.
   virtual void draw_page(ge::ui::DrawList& dl, double t, int width, int height) {
     (void)dl, (void)t, (void)width, (void)height;
+  }
+  // THE MUSIC, directed by the game itself (directed_music.hpp): asked each frame a level, a
+  // recording or a joined server is drawn; true with what plays now in `ask`. False: not its
+  // game's, or the level's own track plays.
+  virtual bool direct_music(const MusicHear& hear, MusicAsk& ask) {
+    (void)hear, (void)ask;
+    return false;
   }
   // F1 held this frame: 1 in a game, 2 in a recording played back, 0 not held.
   virtual void help_key(int f1) { (void)f1; }

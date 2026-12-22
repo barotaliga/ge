@@ -14,6 +14,8 @@
 #include <cstring>
 
 #include "core/libm/libm.hpp"
+#include "render/material_maps.hpp"
+#include "render/room_probe.hpp"
 #include "render/shadows.hpp"
 #include "render/viewmodel.wgsl.hpp"
 
@@ -28,12 +30,38 @@ namespace libm = core::libm;
 struct GpuModel {
   uint32_t at[4];    // first vertex, vertex count, first index, first attribute
   uint32_t rect[4];  // the skin's place in the atlas (w 0: none)
-  uint32_t more[4];  // the first triangle's flag
+  uint32_t more[4];  // the first triangle's flag; the bits of its own light's strength (rgb)
 };
 static_assert(sizeof(GpuModel) == 48, "match viewmodel.wgsl's HeldModel");
 
 void rows_of(const viewmodel::Placement& p, float out[12]) {
   for (int i = 0; i < 12; ++i) out[i] = static_cast<float>(p.m[i]);
+}
+
+// Each model's material pictures and what a draw binds of them (none for a model without).
+void upload_materials(gpu::Device& device, HeldModels& held,
+                      std::span<const viewmodel::HeldModel> models) {
+  held.material_maps.assign(models.size(), nullptr);
+  held.material_views.assign(models.size(), nullptr);
+  held.materials.assign(models.size(), nullptr);
+  held.has_material = false;
+  for (size_t m = 0; m < models.size(); ++m) {
+    const viewmodel::Skin& s = models[m].skin;
+    if (!s.has_material() || models[m].uv.empty()) continue;
+    const MaterialMaps maps =
+        pack_material_maps({&s.image, &s.normal, &s.surface, &s.emissive, s.rough, s.metal});
+    if (maps.levels.empty()) continue;
+    held.material_maps[m] =
+        make_material_texture(device, "viewmodel.material", maps, held.material_views[m]);
+    held.has_material = true;
+  }
+  if (!held.has_material) return;
+  held.material_layout =
+      make_layout(device, "viewmodel.material", {Slot::texture_array, Slot::sampler, Slot::cube},
+                  wgpu::ShaderStage::Fragment);
+  held.material_sampler = material_sampler(device);
+  held.no_room = make_blank_cube(device, "viewmodel.no-room", held.no_room_view);
+  set_viewmodel_probe(device, held, nullptr);
 }
 
 }  // namespace
@@ -181,6 +209,7 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
       atlas_h = std::max(atlas_h, rects[m].y + rects[m].h);
     }
     table[m].more[0] = static_cast<uint32_t>(tri_flags.size());
+    std::memcpy(&table[m].more[1], hm.skin.emissive_rgb, sizeof hm.skin.emissive_rgb);
     for (const viewmodel::HeldFrame& f : hm.frames) {
       for (uint32_t v = 0; v < n; ++v) {
         const float* p = &f.positions[size_t{v} * 3];
@@ -252,6 +281,8 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   held.staged.assign(kMaxHeldDraws, GpuHeldDraw{});
   held.staged_models.assign(kMaxHeldDraws, 0);
   held.staged_wet.assign(kMaxHeldDraws, 0);
+  held.staged_material.assign(kMaxHeldDraws, 0);
+  upload_materials(device, held, models);
 
   const auto vf = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
   held.layout =
@@ -263,8 +294,8 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
                           {held.models, held.vertices, held.attrs, held.indices, held.flags,
                            held.draws, held.atlas.CreateView()});
   held.shadows = no_sun_shadows(device);
-  const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::viewmodel, "viewmodel");
-  const wgpu::PipelineLayout pipeline_layout =
+  wgpu::ShaderModule module = gpu::create_shader(device, wgsl::viewmodel, "viewmodel");
+  wgpu::PipelineLayout pipeline_layout =
       make_pipeline_layout(device, "viewmodel", {frame, held.layout, sun_shadow_layout(device)});
 
   // `over`: the colour laid over the target by its alpha (a wet draw leaves a share of the
@@ -301,20 +332,42 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
   wgpu::ColorTargetState hdr[2]{};
   hdr[0].format = kHdrFormat;
   hdr[1].format = kMotionFormat;
-  held.p_draw = build("viewmodel.draw", "fs_main", hdr);
-  held.p_wet = build("viewmodel.wet", "fs_wet", hdr, "vs_wet", true);
-  hdr[0].blend = nullptr;
+  wgpu::ColorTargetState bytes[1]{};
+  bytes[0].format = wgpu::TextureFormat::RGBA8Unorm;
   held.has_resolved = settings.resolved;
-  if (settings.resolved) {
-    wgpu::ColorTargetState bytes[1]{};
-    bytes[0].format = wgpu::TextureFormat::RGBA8Unorm;
-    held.p_resolved = build("viewmodel.resolved", "fs_resolved", bytes);
+  held.plain.draw = build("viewmodel.draw", "fs_main", hdr);
+  held.plain.wet = build("viewmodel.wet", "fs_wet", hdr, "vs_wet", true);
+  hdr[0].blend = nullptr;
+  if (settings.resolved) held.plain.resolved = build("viewmodel.resolved", "fs_resolved", bytes);
+  held.material = held.plain;
+  if (held.has_material) {
+    // The same three with the material look cut in: a module of its own, so a model without one
+    // is drawn by the shader it always was.
+    const std::string_view features[] = {"material"};
+    module = gpu::create_shader(device, wgsl::viewmodel, {features, {}}, "viewmodel");
+    pipeline_layout =
+        make_pipeline_layout(device, "viewmodel.material",
+                             {frame, held.layout, sun_shadow_layout(device), held.material_layout});
+    held.material.draw = build("viewmodel.draw[material]", "fs_main", hdr);
+    held.material.wet = build("viewmodel.wet[material]", "fs_wet", hdr, "vs_wet", true);
+    if (settings.resolved) {
+      held.material.resolved = build("viewmodel.resolved[material]", "fs_resolved", bytes);
+    }
   }
   return true;
 }
 
 void bind_viewmodel_shadows(HeldModels& held, const wgpu::BindGroup& shadows) {
   held.shadows = shadows;
+}
+
+void set_viewmodel_probe(gpu::Device& device, HeldModels& held, const wgpu::TextureView* cube) {
+  for (size_t m = 0; m < held.materials.size(); ++m) {
+    if (!held.material_views[m]) continue;
+    held.materials[m] = make_group(
+        device, "viewmodel.material", held.material_layout,
+        {held.material_views[m], held.material_sampler, cube ? *cube : held.no_room_view});
+  }
 }
 
 void prepare_viewmodel(gpu::Device& device, HeldModels& held, std::span<const HeldDraw> draws,
@@ -335,6 +388,7 @@ void prepare_viewmodel(gpu::Device& device, HeldModels& held, std::span<const He
     held.staged[held.drawn] = pack_held_draw(clamped, view, width, height, held.settings.guard_m);
     held.staged_models[held.drawn] = d.model;
     held.staged_wet[held.drawn] = d.liquid.on ? 1 : 0;
+    held.staged_material[held.drawn] = d.material && held.materials[d.model] ? 1 : 0;
     ++held.drawn;
   }
   if (held.drawn > 0) {
@@ -344,15 +398,19 @@ void prepare_viewmodel(gpu::Device& device, HeldModels& held, std::span<const He
 
 namespace {
 
-// `wet`: the pipeline of a draw with a liquid (the same as `pipeline` where none is drawn).
+// `resolved`: the reference's twin, whose pipelines draw no liquid.
 void draw_all(const HeldModels& held, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
-              wgpu::RenderPassEncoder& pass, uint32_t pipeline, uint32_t wet,
-              const wgpu::BindGroup& frame) {
+              wgpu::RenderPassEncoder& pass, bool resolved, const wgpu::BindGroup& frame) {
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, held.group);
   pass.SetBindGroup(2, held.shadows);
   for (uint32_t k = 0; k < held.drawn; ++k) {
-    pass.SetPipeline(pipelines.render(held.staged_wet[k] != 0 ? wet : pipeline));
+    const bool material = held.staged_material[k] != 0;
+    const HeldPipelines& look = material ? held.material : held.plain;
+    pass.SetPipeline(pipelines.render(resolved                  ? look.resolved
+                                      : held.staged_wet[k] != 0 ? look.wet
+                                                                : look.draw));
+    if (material) pass.SetBindGroup(3, held.materials[held.staged_models[k]]);
     pass.Draw(held.index_counts[held.staged_models[k]], 1, 0, k);
     ++rec.current().draws;
   }
@@ -384,7 +442,7 @@ void encode_viewmodel(const HeldModels& held, const gpu::PipelineSet& pipelines,
   // The gun's own depth range: in front of the world past the guard.
   pass.SetViewport(0, 0, static_cast<float>(targets.width), static_cast<float>(targets.height),
                    held.depth_floor, 1);
-  draw_all(held, pipelines, rec, pass, held.p_draw, held.p_wet, frame);
+  draw_all(held, pipelines, rec, pass, false, frame);
   pass.End();
 }
 
@@ -410,7 +468,7 @@ void encode_viewmodel_resolved(const HeldModels& held, const gpu::PipelineSet& p
   if (held.has_resolved && held.drawn > 0) {
     pass.SetViewport(0, 0, static_cast<float>(width), static_cast<float>(height), held.depth_floor,
                      1);
-    draw_all(held, pipelines, rec, pass, held.p_resolved, held.p_resolved, frame);
+    draw_all(held, pipelines, rec, pass, true, frame);
   }
   pass.End();
 }

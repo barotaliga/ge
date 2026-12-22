@@ -85,7 +85,7 @@ constexpr uint32_t kSkyRunVertices = 11 * kFacePoints * kFacePoints;
 constexpr uint32_t kSkyRunIndices = 11 * 8 * 8 * 6;
 
 MaterialDraw::State fog_state(const Material& m, bool over);
-MaterialDraw::State light_state(const Material& m, bool additive);
+MaterialDraw::State light_state(const Material& m, const MovingLight& light);
 MaterialDraw::State flipped(MaterialDraw::State state);
 // Both sides of a state's blend that keeps the lesser of the colour and what is there.
 constexpr uint8_t kLesser = 255;

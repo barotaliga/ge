@@ -9,9 +9,9 @@
 // - CROSSHAIRS: its ten marks (`gfx/2d/crosshaira` to `crosshairj`), drawn 24 pixels across a
 //   640 x 480 screen at single player's default size (multiplayer's draws them at 48).
 // - HELD WEAPONS: none through the shared hand; the window draws no weapon and is silent about it.
-// - MENUS: the shell's own pages until the game's own come.
+// - MENUS: the game's own pages over the shell's (menu/rtcw_menu.hpp), in its own look.
 // - RECORDINGS: found where the game keeps them (`demos/<name>.dm_49` in single player, `.dm_60`
-//   in multiplayer) and listed; none opens yet, in words a player reads.
+//   in multiplayer), listed and played (rtcw_demo_play.hpp).
 // - MATERIALS: a map's scripts read with the game's surface words (a multiplayer map, `mp_*`,
 //   without the two the campaign alone reads), compressed pictures offered and on (the game's
 //   default), at a full colour depth.
@@ -23,6 +23,7 @@
 // ge:skill shooter
 // ge:test tests/rtcw_adapter_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -37,9 +38,9 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
-#include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_surface_words.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 
 namespace shooters_edge::client {
 
@@ -81,7 +82,7 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   ClassicPictures out;
   out.enhanced = enhance;
   if (enhance) out.cache = ge::classic::content_cache(files, cache_root);
-  out.hud_why = "Return to Castle Wolfenstein's own screen is not drawn yet";
+  out.hud_why = "Return to Castle Wolfenstein draws its own screen from its packs";
   namespace content = ge::classic::content;
   std::optional<ge::assets::Image> sheet = content::open_picture(files, "gfx/2d/bigchars.tga");
   if (!sheet || !usable(*sheet)) return out;
@@ -126,14 +127,17 @@ bool no_held_weapons(const GameAdapter&, const SearchPath&,
   return false;
 }
 
-const menu::MenuTable& shell_menu(const GameAdapter&) { return menu::classic_menu(); }
+const menu::MenuTable& game_menu(const GameAdapter&) { return menu::rtcw_menu(); }
 
-// The call's type hands the bytes over; none are read yet.
-// NOLINTNEXTLINE(performance-unnecessary-value-param)
-bool no_recording_yet(const GameAdapter&, std::vector<uint8_t>, Demo& out, std::string& error) {
+bool open_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, std::string& error) {
   out = Demo{};
-  error = "Return to Castle Wolfenstein's recordings cannot be watched yet.";
-  return false;
+  if (!rtcw_play_reads(bytes)) {
+    error = "This is not a recording of Return to Castle Wolfenstein.";
+    return false;
+  }
+  out.bytes = std::move(bytes);
+  rtcw_play_begin(out);
+  return true;
 }
 
 void material_options(const GameAdapter&, const SearchPath&, std::string_view map,
@@ -161,11 +165,11 @@ const GameAdapter kAdapter{.game = profiles::find_game("rtcw"),
                            .open_locations = parts::open_locations,
                            .held_weapons = no_held_weapons,
                            .crosshairs = crosshairs,
-                           .menu = shell_menu,
+                           .menu = game_menu,
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,
                            .find_demo = parts::find_demo,
-                           .open_demo = no_recording_yet};
+                           .open_demo = open_recording};
 
 }  // namespace
 

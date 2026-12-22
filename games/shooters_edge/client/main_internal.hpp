@@ -81,6 +81,7 @@
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/directed_music.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -496,6 +497,7 @@ struct MainRun {
   std::future<shooters_edge::client::ClassicPictures>& first_pictures;
   bool& menu_at_start;
   shooters_edge::client::MenuSounds& menu_sounds;
+  shooters_edge::client::DirectedMusic& directed;  // the music the game directs itself
   shooters_edge::client::GameBindings& bindings;
   std::function<bool()>& back_to_listen;
 
@@ -592,6 +594,12 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f);
 // SELECT GAME's folder, `import` or the settings: the install opened in the window, its loading
 // shown as it goes (main_calls.cpp).
 bool open_folder(MainRun& r, const std::string& basedir);
+
+// The game's folder mounted again with the packs of its multiplayer or its single player program
+// (content/load_order.hpp's `two_programs`), what was read from the others let go and read again:
+// the world, the menu, the pictures, the weapons, the sounds. A match hosted here ends. False,
+// nothing changed, when they are mounted already, do not open, or the game has one program.
+bool mount_program(MainRun& r, bool multiplayer);
 
 // The benchmark over: its report, vsync back, the listen server's world again; false: quit.
 bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player = false);

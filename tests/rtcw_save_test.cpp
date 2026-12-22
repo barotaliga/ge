@@ -152,12 +152,13 @@ TEST(the_player_saves_by_name) {
   CHECK(t.r->out.size() == 1 && t.r->out[0].text == "cp gamesaved");
   for (const std::string_view name : {"", "Current", "../up", "two words"}) {
     CHECK(ordered({"savegame", name}));
-    CHECK_MSG(t.r->saves.empty() && t.r->console.size() == 1, std::string(name));
+    CHECK_MSG(t.r->saves.empty() && t.r->out.size() == 1, std::string(name));
+    CHECK_MSG(t.r->out[0].text.starts_with("print \""), t.r->out[0].text);
   }
   // While a level begins nobody is asked.
   t.r->campaign.gathering = true;
   CHECK(ordered({"savegame", "early"}));
-  CHECK(t.r->saves.empty() && t.r->console.empty());
+  CHECK(t.r->saves.empty() && t.r->out.empty());
 }
 
 TEST(the_music_playing_goes_on_in_a_loaded_level) {

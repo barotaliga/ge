@@ -11,10 +11,10 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
-#include <limits>
 #include <system_error>
 #include <utility>
+
+#include "core/read_file.hpp"
 
 namespace ge::vfs {
 namespace {
@@ -124,35 +124,10 @@ int64_t pak_number(const std::string& folded) {
 }
 
 bool read_disk(const std::string& path, std::vector<uint8_t>* out, std::string* error) {
-  std::ifstream in(path, std::ios::binary);
-  if (!in) {
-    if (error) *error = "vfs: " + path + " cannot be opened; next: check it exists and is readable";
-    return false;
-  }
-  // Sized once and read in one call: a pack of tens of megabytes byte by byte through a stream
-  // iterator takes seconds (minutes under the sanitizers).
-  in.seekg(0, std::ios::end);
-  const std::streamoff size = in.tellg();
-  in.seekg(0, std::ios::beg);
-  if (size < 0) {
-    out->assign(std::istreambuf_iterator<char>(in), {});
-    return true;
-  }
-  if (static_cast<uint64_t>(size) > (std::numeric_limits<size_t>::max)()) {
-    if (error)
-      *error = "vfs: " + path +
-               " is larger than this machine can hold in memory; next: use a "
-               "64-bit build";
-    return false;
-  }
-  out->resize(static_cast<size_t>(size));
-  if (size > 0 &&
-      !in.read(reinterpret_cast<char*>(out->data()), static_cast<std::streamsize>(size))) {
-    if (error)
-      *error = "vfs: " + path + " could not be read whole; next: check the disk and the file";
-    return false;
-  }
-  return true;
+  if (core::read_file(path, *out)) return true;
+  if (error)
+    *error = "vfs: " + path + " cannot be read; next: check it exists, is readable and is whole";
+  return false;
 }
 
 // Every file under `dir` ('/' separated, relative) in name order; with `skip_archives`, not the

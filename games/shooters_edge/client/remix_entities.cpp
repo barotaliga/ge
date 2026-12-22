@@ -530,7 +530,8 @@ std::string remix_on_line(const RemixState& st) {
 }
 
 bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
-                const std::string& basedir, const std::string& game, std::string& error) {
+                const std::string& basedir, const std::string& game, std::string& error,
+                bool multiplayer) {
   const pf::RemixBalance keep = r.balance;
   r = RemixFiles{};
   r.balance = keep;
@@ -545,7 +546,7 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
   std::string why;
   SearchPath base, own;
   if (!open_game_dir(state.other_basedir, "", base, why, *other) ||
-      !open_game_dir(basedir, game, own, why, *mine)) {
+      !open_game_dir(basedir, game, own, why, *mine, multiplayer)) {
     error = "Classic remix could not open the games' files: " + why;
     r.files = {};
     return false;
@@ -575,16 +576,17 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
     return false;
   }
   r.files.folder = own.folder;
+  r.files.multiplayer = own.multiplayer;
   r.state = state;
   return true;
 }
 
 std::string open_remix_for(RemixFiles& r, const RemixSettings& s, const BaseGame& base,
                            std::string_view played, const std::string& basedir,
-                           const std::string& game) {
+                           const std::string& game, bool multiplayer) {
   const RemixState st = remix_check(s, played, known_games(base, played, basedir));
   std::string why;
-  if (!open_remix(r, st, played, basedir, game, why)) return why;
+  if (!open_remix(r, st, played, basedir, game, why, multiplayer)) return why;
   if (!st.on) return st.why;
   return remix_on_line(st);
 }
