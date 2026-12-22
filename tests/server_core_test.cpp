@@ -248,7 +248,7 @@ TEST(a_game_names_a_server_nobody_named) {
   ServerConfig c;
   ge::console::Cvars cv(true);
   add_server_cvars(cv, c, game);
-  CHECK(c.hostname == "Arena" && cv.find("sv_motd")->value == "Arena");
+  CHECK(c.hostname == "Arena" && cv.find("sv_hostname")->value == "Arena");
   ServerConfig named;
   named.hostname = "Friday duels";
   ge::console::Cvars cv2(true);

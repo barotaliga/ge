@@ -420,6 +420,7 @@ TEST(settings_by_the_games_names_and_values_refused) {
 TEST(server_set_writes_the_named_games_server_cfg) {
   const fs::path root = with_catalog("ge_gamecli_server_of");
   gc::Spec s = toy();
+  s.server = "toy_server";
   s.server_game_of = [](const gc::Ctx&) -> const ge::server::ServerGame* {
     static ge::server::ServerGame game;
     game.binary = "toy_server";
