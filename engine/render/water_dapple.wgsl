@@ -26,8 +26,10 @@ fn vs_full(@builtin(vertex_index) i: u32) -> DappleVertex {
 
 const kDappleTop = 5.0;    // m over the level: the highest it is drawn (render/water.hpp's)
 const kDappleFade = 2.6;   // m: it falls by e in this
-const kDapple = 0.55;      // how much of the light there moves with it, at the water
-const kDappleLift = 0.10;  // the light it adds on the mean
+const kDapple = 0.7;       // how much a thread of light adds on the light there, at the water
+const kDappleFloor = 0.6;  // the net's light that is the room's own: only what is over it shows
+const kDappleSoft = 1.2;   // how hard a thread is eased: past 1/this over the floor it hardly grows
+const kDappleSlant = 0.45; // a wall's light comes in this low, so a wave's glint runs tall on it
 
 struct DappleOut {
   @location(0) colour: vec4f,  // multiplies the frame's
@@ -52,7 +54,7 @@ fn fs_dapple(in: DappleVertex) -> DappleOut {
   let wall = length(n.xz);
   let looks = 1.0 - smoothstep(0.25, 0.6, n.y);
   let up = mix(vec2f(body.key.x, body.key.z) / max(-body.key.y, 0.2) * 1.333,
-               -0.9 * n.xz / max(wall, 1e-3), smoothstep(0.3, 0.8, wall));
+               -kDappleSlant * n.xz / max(wall, 1e-3), smoothstep(0.3, 0.8, wall));
   let q = world.xz - up * h + n.xz * 0.15;
   let over = smoothstep(-0.15, 0.35, sheet_inside(q));
   let strength = looks * over * exp(-h / kDappleFade) * (1.0 - smoothstep(0.7, 1.0, h / kDappleTop));
@@ -60,11 +62,15 @@ fn fs_dapple(in: DappleVertex) -> DappleOut {
     discard;
   }
   let foot = max(length(dx), length(dy));
-  let net = net_over(q, h * sqrt(1.0 + dot(up, up)), foot);
-  let share = select(-body.wind.w * 1.6, body.sun.x, body.wind.w > 0.0);
-  let lit = strength * min(share, 1.0) * (kDapple * (net - 1.0) + kDappleLift);
+  let net = net_over(q, 1.5 * h * sqrt(1.0 + dot(up, up)), foot);
+  // The water only ever adds light to a room: its threads run over the wall, and between them the
+  // wall is as it was, never darker.
+  let over_floor = max(net - kDappleFloor, 0.0);
+  let thread = over_floor / (1.0 + kDappleSoft * over_floor);
+  let share = select(-body.wind.w, body.sun.x, body.wind.w > 0.0);
+  let lit = strength * min(share, 1.0) * kDapple * thread;
   var out: DappleOut;
-  out.colour = vec4f(vec3f(max(1.0 + lit, 0.6)), 1.0);
+  out.colour = vec4f(vec3f(1.0 + lit), 1.0);
   out.motion = vec4f(0.0);
   return out;
 }

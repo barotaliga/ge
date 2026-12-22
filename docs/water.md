@@ -438,7 +438,8 @@ pixel no longer adds up waves; it looks the surface up.
   threads. `net_under`, `net_over` and `net_shaft` read it.
 - **The dapples** (`water_dapple.wgsl`): the light a pool throws on the walls and the ceiling round it,
   up to 5 m over the level, drawn before the bodies as one triangle cut to the slab of the screen
-  it can reach. Off at a key light of none.
+  it can reach. It multiplies the wall's own light, and a thread, however tight, lifts it by half at
+  most (`kDappleSoft`): a cave by a torch glints, it does not sparkle. Off at a key light of none.
 - **The room is a light too**: where no sun reaches the water, the key light is the room's
   (`kRoomKey`), so an indoor pool has a net on its bed. Its water is too still for one of its own:
   the sea's slopes alone, never a swimmer's rings, bend its light up to `kHelp` (30) times as far,
