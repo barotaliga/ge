@@ -77,6 +77,11 @@ uint32_t halves(float a, float b) {
   return static_cast<uint32_t>(float_to_half(a)) | static_cast<uint32_t>(float_to_half(b)) << 16;
 }
 
+// 0..1 as a byte.
+uint32_t byte_of(float share) {
+  return static_cast<uint32_t>(std::lround(std::clamp(share, 0.0f, 1.0f) * 255));
+}
+
 double brightest(const bake::Light& l) { return std::max({l.colour[0], l.colour[1], l.colour[2]}); }
 
 wgpu::Buffer upload(gpu::Device& device, const char* label, const void* data, size_t bytes) {
@@ -185,8 +190,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
     g[1] = static_cast<uint32_t>(tile.x);
     g[2] = static_cast<uint32_t>(tile.y);
     g[3] = 0;
-    for (int k = 0; k < 3; k++)
-      g[3] |= static_cast<uint32_t>(std::clamp(tile.albedo[k], 0.0f, 1.0f) * 255 + 0.5f) << (8 * k);
+    for (int k = 0; k < 3; k++) g[3] |= byte_of(tile.albedo[k]) << (8 * k);
     for (uint32_t k = 0; k < relight::kSlots; k += 2)
       g[4 + k / 2] = halves(tile.share[k], tile.share[k + 1]);
     Relight::Round& o = r.rounds[t];
@@ -432,9 +436,7 @@ void stage_bodies(Relight& r, std::span<const RelightFigure> figures) {
     for (size_t i = 0; i < relight::kBodyLamps; i++) {
       b.lamps[i] = l.lamp[i];
       b.seen[i] = 0;
-      for (size_t h = 0; h < 3; h++)
-        b.seen[i] |= static_cast<uint32_t>(std::clamp(l.seen[i][h], 0.0f, 1.0f) * 255 + 0.5f)
-                     << (8 * h);
+      for (size_t h = 0; h < 3; h++) b.seen[i] |= byte_of(l.seen[i][h]) << (8 * h);
     }
     b.place[0] = l.middle;
     b.place[1] = 1 / std::max(l.half, 0.01f);

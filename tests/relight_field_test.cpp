@@ -241,7 +241,8 @@ TEST(the_rest_is_the_corners_light_by_the_openness) {
   double worst = 0, most_open = 0;
   for (size_t t = 0; t < f.tiles.size(); t++) {
     for (int k = 0; k < kSide * kSide; k++) {
-      const double x = (k % kSide) / (kSide - 1.0), y = (k / kSide) / (kSide - 1.0);
+      const int col = k % kSide, row = k / kSide;
+      const double x = col / (kSide - 1.0), y = row / (kSide - 1.0);
       const double share[4] = {(1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y};
       double light = 0;
       for (int c = 0; c < 4; c++) light += double{f.nodes[f.tiles[t].node[c]].light[1]} * share[c];

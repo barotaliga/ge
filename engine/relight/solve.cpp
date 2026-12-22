@@ -220,7 +220,7 @@ struct Solver {
           const double g =
               given(took[s].lamp, pts.p[at], sheet.n) * took[s].share[static_cast<size_t>(at)];
           for (int c = 0; c < 3; c++)
-            w.crowd[static_cast<size_t>(k * 3 + c)] +=
+            w.crowd[size_t(k) * 3 + size_t(c)] +=
                 static_cast<float>(g * scene.lights[took[s].lamp].colour[c]);
         }
       }
@@ -562,7 +562,7 @@ struct Solver {
           }
           const float crevice = std::clamp(w.open[k] / std::max(open, 0.05f), 0.3f, kOpenMost);
           int8_t* way = &field.lean[(t * kRestAll + k) * 4];
-          way[3] = static_cast<int8_t>(crevice / kOpenMost * 127 + 0.5f);
+          way[3] = static_cast<int8_t>(std::lround(crevice / kOpenMost * 127));
           for (size_t c = 0; c < 3; c++) {
             float from_way = 0;
             for (size_t n = 0; n < 4; n++) from_way += lean[tile.node[n]][c] * b[n];

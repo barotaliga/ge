@@ -189,7 +189,8 @@ uint32_t pack_light(const float c[3]) {
   }
   uint32_t out = static_cast<uint32_t>(e + 15) << 27;
   for (int k = 0; k < 3; k++)
-    out |= std::min(static_cast<uint32_t>(std::max(c[k], 0.0f) * scale + 0.5f), 511u) << (9 * k);
+    out |= std::min(static_cast<uint32_t>(std::lround(std::max(c[k], 0.0f) * scale)), 511u)
+           << (9 * k);
   return out;
 }
 
@@ -199,7 +200,7 @@ void unpack_light(uint32_t packed, float c[3]) {
 }
 
 uint32_t pack_link_weight(float weight) {
-  return static_cast<uint32_t>(std::min(weight * 2, 1.0f) * 1023 + 0.5f);
+  return static_cast<uint32_t>(std::lround(std::min(weight * 2, 1.0f) * 1023));
 }
 float unpack_link_weight(uint32_t packed) { return static_cast<float>(packed) / 2046.0f; }
 

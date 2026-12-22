@@ -182,7 +182,8 @@ void field_metrics(gl::Lab& lab, const rl::Field& f, const rl::Stats& stats) {
   weights.reserve(f.links.size());
   for (const rl::Link& l : f.links) weights.push_back(l.weight);
   lab.metric("field-hash", mix(h, weights), "hash");
-  const double bytes = static_cast<double>(f.pages.size() + f.rest.size() / 3 * 4 + f.lean.size() +
+  const size_t rest = f.rest.size() / 3;
+  const double bytes = static_cast<double>(f.pages.size() + rest * 4 + f.lean.size() +
                                            f.links.size() * 4 + f.tiles.size() * 64);
   lab.metric("field-size", bytes / 1048576, "MB");
   lab.metric("solve.lamps", stats.ms_lamps, "ms", Det::measured);

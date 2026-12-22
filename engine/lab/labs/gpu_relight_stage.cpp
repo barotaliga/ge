@@ -104,10 +104,10 @@ std::vector<uint8_t> bump_of(const Texture& t) {
       const double sx = (at(px - 1, py) - at(px + 1, py)) * 1.6;
       const double sy = (at(px, py - 1) - at(px, py + 1)) * 1.6;
       uint8_t* o = &out[(size_t{y} * w * 2 + x) * 4];
-      o[0] = static_cast<uint8_t>(std::clamp(sx * 0.5 + 0.5, 0.0, 1.0) * 255 + 0.5);
-      o[1] = static_cast<uint8_t>(std::clamp(sy * 0.5 + 0.5, 0.0, 1.0) * 255 + 0.5);
+      o[0] = static_cast<uint8_t>(std::lround(std::clamp(sx * 0.5 + 0.5, 0.0, 1.0) * 255));
+      o[1] = static_cast<uint8_t>(std::lround(std::clamp(sy * 0.5 + 0.5, 0.0, 1.0) * 255));
       o[2] = 128;
-      o[3] = static_cast<uint8_t>(std::clamp(at(px, py), 0.0, 1.0) * 255 + 0.5);
+      o[3] = static_cast<uint8_t>(std::lround(std::clamp(at(px, py), 0.0, 1.0) * 255));
     }
   }
   return out;
