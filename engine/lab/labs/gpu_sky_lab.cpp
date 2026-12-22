@@ -378,9 +378,9 @@ void run(gl::Lab& lab) {
     return;
   }
   if (!gr::sky_style_named(lab.arg("world"), f.world)) {
-    lab.fail(
-        "--world=" + std::string(lab.arg("world")) + " is no sky type",
-        "Give one of sky_types() in engine/render/sky_style.cpp, such as earth, dust or void.");
+    lab.fail("--world=" + std::string(lab.arg("world")) + " is no sky type",
+             "next: give one of sky_types() in engine/render/sky_style.cpp, such as earth, dust or "
+             "void.");
     return;
   }
   if (const gr::FarLandKind* k = gr::find_far_land(lab.arg("land"))) {
