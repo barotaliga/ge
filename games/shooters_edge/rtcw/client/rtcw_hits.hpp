@@ -58,6 +58,19 @@ enum class RtcwHitKind : uint8_t {
   kApart,      // a breakable of the map, to bits of its stuff
   kShards,     // furniture, to shards of its stuff
   kEffect,     // what a map asks for at a spot, `shows` says which
+  kSmoke,      // a puff of an emitter: `stuff` says what of, `blown` how
+  kDust,       // a line of dust, `way` as long as it is
+  kLeak,       // a pipe that was shot: `stuff` runs out of it by the force of `mass`
+  kSlick,      // oil on the floor, `mass` whose
+  kSlickGone,  // that of `mass` dried up
+};
+
+// How an emitter's puff goes: its half height at first and in the end, how fast it rises, how long
+// it shows and how long before it fades.
+struct RtcwBlown {
+  float size = 0, grown = 0, rise = 0;
+  int32_t for_ms = 0, holds_ms = 0;
+  bool falls = false;
 };
 
 struct RtcwSceneHit {
@@ -75,6 +88,7 @@ struct RtcwSceneHit {
   int32_t shows = 0;     // an effect's words: 1 fire, 2 a blast, 4 smoke, 8 rubble, 64 chips
   bool light = false;    // all of it falls slowly
   bool crushes = false;  // a ceiling that comes down on who is under it
+  RtcwBlown blown = {};
 };
 
 // The level as a hit asks of it, by the caller.
@@ -151,6 +165,22 @@ struct RtcwRing {
   int32_t since_ms = 0, for_ms = 1;
 };
 
+// Oil on a floor, spreading.
+struct RtcwSlick {
+  float at[3] = {};
+  int32_t of = 0;  // the barrel it ran from
+  float size = 0, grown = 0, turn = 0;
+  int32_t since_ms = 0, for_ms = 1;
+};
+
+// A hole in a pipe, and what runs out: 1 oil, 2 water, 3 steam, 4 wine, 5 smoke.
+struct RtcwLeaking {
+  float at[3] = {}, way[3] = {};
+  int32_t stuff = 0;
+  float force = 0;
+  int32_t next_ms = 0, until_ms = 0;
+};
+
 struct RtcwHits {
   // A chip of a blast, trailing smoke, a spark or a drop of blood: only their ribbons are seen.
   struct Thrown {
@@ -182,6 +212,8 @@ struct RtcwHits {
   int32_t stained_ms = -100000;  // when a hit last left a stain
   std::vector<RtcwStreak> streaks;
   std::vector<RtcwRing> rings;
+  std::vector<RtcwSlick> slicks;
+  std::vector<RtcwLeaking> leaks;
   std::vector<RtcwMarkAsked> marks;
   int32_t now_ms = -1;
   int32_t wrecks_ms = -1;  // when the wrecks were last stepped
@@ -194,6 +226,9 @@ void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwScen
 // The sparks and the smoke of what is broken.
 void step_rtcw_wrecks(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneWreck> wrecks,
                       int32_t now_ms, ge::core::Rng& dice);
+
+// A slick's corners, flat on the floor.
+void rtcw_slick_corners(const RtcwSlick& slick, int32_t now_ms, float (&out)[4][3]);
 
 // A streak as the eye sees it: its corners at the far end left and right, then the near end
 // right and left.

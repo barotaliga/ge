@@ -47,10 +47,10 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/labs/gpu_world_views.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
-#include "shooters_edge/rtcw/client/rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
@@ -108,6 +108,7 @@ struct Staged {
   std::string spot;       // those near it, when a spot is named
   int firing = 0, burning = 0;
   int32_t weapon = 0;
+  size_t lead_in = kLeadIn;
 };
 
 struct Level {
@@ -116,7 +117,7 @@ struct Level {
   std::unique_ptr<sv::RtcwMatchBots> bots;
   cl::RtcwSceneBook book;
   std::vector<cl::RtcwScene> scenes;  // the last `kept` server frames, oldest first
-  size_t kept = kLeadIn;
+  size_t kept = kLeadIn, lead_in = kLeadIn;
   gc::RtcwSceneWatch watch;  // the campaign's scripted cameras
   shooters_edge::labs::RtcwLabWatched seen;
   bool in_scene = false;  // the last frame is seen through one
@@ -301,6 +302,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
            double wait_shot, int32_t launched, Aim aim, double after, Staged staged) {
   Level out;
   out.staged = std::move(staged);
+  out.kept = out.lead_in = out.staged.lead_in;
   out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
   out.rules = std::make_unique<sv::RtcwGameRules>();
   sv::RtcwGameRules& r = *out.rules;
@@ -368,7 +370,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
       out.staged.broken.clear();
     }
     if (launched != 0 && out.thrower < 0 && now + sent_before >= until) launch(out, launched, aim);
-    if (now + int32_t(kLeadIn) * kStepMs < until) continue;
+    if (now + int32_t(out.lead_in) * kStepMs < until) continue;
     if (out.book.models.empty()) out.book = cl::rtcw_scene_book(r.texts, r.set.release, brushes);
     keep_scene(out);
   }
@@ -396,7 +398,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
     const int32_t given_up = now + std::max(kLeastWait, int32_t(wait_shot * 1000));
     while (!struck() && now < given_up) step(), keep_scene(out);
     const auto more = size_t(after * 1000) / size_t(kStepMs);
-    out.kept = kLeadIn + more;
+    out.kept = out.lead_in + more;
     for (size_t n = 0; n < more; ++n) step(), keep_scene(out);
   }
   // Told once more: a figure or a model named meanwhile keeps its number.
@@ -553,7 +555,8 @@ void run(gl::Lab& lab) {
       lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")),
       {int(lab.arg_num("at-body")), float(lab.arg_num("aim-pitch"))}, lab.arg_num("after"),
       {lab.arg("use"), lab.arg("break"), int32_t(lab.arg_num("broken-for") * 1000), lab.arg("spot"),
-       int(lab.arg_num("firing")), int(lab.arg_num("burning")), int32_t(lab.arg_num("holds"))});
+       int(lab.arg_num("firing")), int(lab.arg_num("burning")), int32_t(lab.arg_num("holds")),
+       std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs))});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -700,6 +703,8 @@ const gl::LabSpec kSpec{
          "every one of this class (misc_spotlight, func_explosive, props_*) is broken (near "
          "--spot, if given)"},
         {"broken-for", "1.2", "seconds from then to the picture"},
+        {"lead-in", "1.8",
+         "seconds played on the client first: smoke that hangs needs its whole life"},
         {"use", "", "what the map names so is fired as the level begins, a comma between names"},
         {"firing", "0", "N: client N is drawn firing the weapon of number --holds"},
         {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},

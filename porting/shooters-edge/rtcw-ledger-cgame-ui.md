@@ -344,7 +344,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cs.sounds | CS sounds (after models) | sound names; a name without .wav is a sound script, a name starting with * is a player sound | game | missing | rank 2: no RTCW client game |
 | cs.players | CS players (after sounds) | per client info string: n name, t team, model, head, c1, hc handicap, w, l, skill; a new client info is built on change | game | missing | rank 2: no RTCW client game |
 | cs.locations | CS locations (after players) | location names for the team overlay | game | missing | rank 2: no RTCW client game |
-| cs.particles | CS particles (after locations) | particle area definitions (snow, rain, bubbles) | game | missing | rank 2: no RTCW client game |
+| cs.particles | CS particles (after locations) | particle area definitions (snow, rain, bubbles) | game | done | rtcw/client/rtcw_snow.cpp |
 | cs.multi_spawntargets | CS multi_spawntargets (after particles) | spawn point targets offered in limbo | game | missing | rank 2: no RTCW client game |
 | cs.oid_triggers | MP: CS oid_triggers (after spawntargets) | MP: objective trigger names for the compass | game | missing | rank 2: no RTCW client game |
 | cs.dlights | CS dlights (after) | dynamic light definitions (parsed, nothing done on change) | game | done | rtcw/client/rtcw_lamps.cpp |
@@ -443,7 +443,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.stoploopingsound | EV_STOPLOOPINGSOUND | stop an entity's looping sound | game | missing | rank 2: no RTCW client game event handling |
 | ev.stopstreamingsound | EV_STOPSTREAMINGSOUND | stop an entity's streaming sound | game | missing | rank 2: no RTCW client game event handling |
 | ev.taunt | EV_TAUNT | taunt sound | game | partial | rtcw/client/rtcw_event_sounds.hpp: its sounds decided there; the window does not call it yet |
-| ev.smoke | EV_SMOKE | smoke puff or smoke column particles | game | missing | rank 2: no RTCW client game event handling |
+| ev.smoke | EV_SMOKE | smoke puff or smoke column particles | game | done | rtcw/client/rtcw_blown.cpp |
 | ev.sparks | EV_SPARKS | sparks with tracers | game | missing | rank 2: no RTCW client game event handling |
 | ev.sparks_electric | EV_SPARKS_ELECTRIC | electric sparks (no effect) | game | missing | rank 3: no RTCW client game event handling |
 | ev.bats | EV_BATS | a swarm of bats | game | missing | rank 2: no RTCW client game event handling |
@@ -465,10 +465,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.spit_miss | EV_SPIT_MISS | zombie spit missed (no effect) | game | partial | rtcw/client/rtcw_event_sounds.hpp: its sounds decided there; the window does not call it yet |
 | ev.shard | EV_SHARD | glass, wood, metal or ceramic shards | game | done | rtcw/client/rtcw_debris.cpp |
 | ev.junk | EV_JUNK | junk debris | game | missing | rank 2: no RTCW client game event handling |
-| ev.emitter | EV_EMITTER | a particle emitter local entity | game | missing | rank 2: no RTCW client game event handling |
-| ev.oilparticles | EV_OILPARTICLES | oil particles | game | missing | rank 2: no RTCW client game event handling |
-| ev.oilslick | EV_OILSLICK | oil slick mark | game | missing | rank 2: no RTCW client game event handling |
-| ev.oilslickremove | EV_OILSLICKREMOVE | remove an oil slick | game | missing | rank 2: no RTCW client game event handling |
+| ev.emitter | EV_EMITTER | a particle emitter local entity | game | done | rtcw/client/rtcw_blown.cpp |
+| ev.oilparticles | EV_OILPARTICLES | oil particles | game | not-taken | the server never tells it |
+| ev.oilslick | EV_OILSLICK | oil slick mark | game | done | rtcw/client/rtcw_blown.cpp |
+| ev.oilslickremove | EV_OILSLICKREMOVE | remove an oil slick | game | done | rtcw/client/rtcw_blown.cpp |
 | ev.mg42efx | EV_MG42EFX | MG42 muzzle flash and smoke | game | missing | rank 2: no RTCW client game event handling |
 | ev.flakgun1-4 | EV_FLAKGUN1-4 | flak gun barrel 1 to 4 firing effect | game | partial | rtcw/client/rtcw_event_sounds.hpp: its sounds decided there; the window does not call it yet |
 | ev.exert1 | EV_EXERT1 | exertion grunt 1 | game | partial | rtcw/client/rtcw_event_sounds.hpp: its sounds decided there; the window does not call it yet |
@@ -476,7 +476,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.exert3 | EV_EXERT3 | exertion grunt 3 | game | partial | rtcw/client/rtcw_event_sounds.hpp: its sounds decided there; the window does not call it yet |
 | ev.snowflurry | EV_SNOWFLURRY | snow flurry particles | game | missing | rank 2: no RTCW client game event handling |
 | ev.concussive | EV_CONCUSSIVE | concussion: shake and push the view | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not call it yet |
-| ev.dust | EV_DUST | dust cloud particles | game | missing | rank 2: no RTCW client game event handling |
+| ev.dust | EV_DUST | dust cloud particles | game | done | rtcw/client/rtcw_blown.cpp |
 | ev.rumble_efx | EV_RUMBLE_EFX | rumble: shake the camera by strength | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not call it yet |
 | ev.gunsparks | EV_GUNSPARKS | bullet impact sparks | game | missing | rank 2: no RTCW client game event handling |
 | ev.flamethrower_effect | EV_FLAMETHROWER_EFFECT | flamethrower flame chunks from a non-player | game | missing | rank 2: no RTCW client game event handling |
@@ -680,13 +680,13 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
 | fx.sound_scripts | sound scripts | sound scripts: sound/scripts/filelist.txt lists .sounds files; each named block has "channel" (local, announcer, body, voice, weapon, item, auto), "global", "streaming", "looping", "shake", and "sound" lines picked at random | game | partial | rtcw/client/rtcw_sound_scripts.hpp: read there; the window does not call it yet |
-| fx.particles_weather | particles weather | particle areas from config strings: snow, rain-like weather, bubbles, with ranges by type 0-7, turned on/off by events | game | missing | rank 2: no RTCW client effects |
-| fx.particles_smoke | particles smoke | smoke particles (column, puff, impact smoke, black smoke animation) | game | partial | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp; not columns |
+| fx.particles_weather | particles weather | particle areas from config strings: snow, rain-like weather, bubbles, with ranges by type 0-7, turned on/off by events | game | done | rtcw/client/rtcw_snow.cpp: falling snow, the one kind a map asks for |
+| fx.particles_smoke | particles smoke | smoke particles (column, puff, impact smoke, black smoke animation) | game | done | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp, rtcw_blown.cpp |
 | fx.particles_blood | particles blood | blood particles and blood pools | game | done | rtcw/client/rtcw_blood.cpp: spurts, clouds and stains |
 | fx.particles_sparks | particles sparks | spark particles, bullet sparks | game | partial | rtcw/client/rtcw_hits.cpp; not the scripts' sparks |
-| fx.particles_dust | particles dust | dust clouds | game | missing | rank 2: no RTCW client effects |
-| fx.particles_bats | particles bats | bat swarms (SP crypts) | game | missing | rank 2: no RTCW client effects |
-| fx.particles_oil | particles oil | oil particles and oil slicks | game | missing | rank 3: no RTCW client effects |
+| fx.particles_dust | particles dust | dust clouds | game | done | rtcw/client/rtcw_blown.cpp |
+| fx.particles_bats | particles bats | bat swarms (SP crypts) | game | done | rtcw/client/rtcw_scene.cpp |
+| fx.particles_oil | particles oil | oil particles and oil slicks | game | done | rtcw/client/rtcw_blown.cpp: slicks and what leaks from pipes |
 | fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | done | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp |
 | fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | missing | rank 2: no RTCW client effects |
 | fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | partial | rtcw/client/rtcw_flames.cpp: the stream, pilot flame, burning bodies; its sounds, the harm a client tells and the own one in first person are left |

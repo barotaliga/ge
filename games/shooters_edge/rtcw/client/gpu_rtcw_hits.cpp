@@ -89,6 +89,7 @@ void RtcwHitsDrawn::read(const ThingsRead& r) {
   };
   for (size_t i = 0; i < kRtcwMarkKinds; ++i) mark_materials_[i] = material(kMarkPictures[i]);
   ring_material_ = material("wakeAnim");
+  slick_material_ = material("oilSlick");
   streak_material_ = material("gfx/misc/tracer");
 }
 
@@ -198,6 +199,19 @@ void RtcwHitsDrawn::add_flying(g3::MeshList& list, const RtcwGlowEye& eye, int32
           1 - static_cast<float>(now_ms - ring.since_ms) / static_cast<float>(ring.for_ms);
       for (ba::SceneVertex& v : open.vertices)
         v.rgba[3] = static_cast<uint8_t>(std::clamp(left, 0.0f, 1.0f) * 255);
+    }
+  if (slick_material_ != g3::kNoMaterial)
+    for (const RtcwSlick& slick : hits_.slicks) {
+      if (room == 0) return;
+      --room;
+      float corners[4][3];
+      rtcw_slick_corners(slick, now_ms, corners);
+      ba::PlacedMesh mesh;
+      mesh.material = slick_material_;
+      const g3::MeshList::Open open = list.add(mesh, 4, 6);
+      put_flat(open, corners, {0, 0, 1});
+      for (ba::SceneVertex& v : open.vertices)
+        std::fill_n(v.rgba, 3, uint8_t{127}), v.rgba[3] = 255;
     }
   if (streak_material_ == g3::kNoMaterial) return;
   const float faces[3] = {-eye.axes[0][0], -eye.axes[0][1], -eye.axes[0][2]};

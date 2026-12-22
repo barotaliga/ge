@@ -556,10 +556,13 @@ void add_glow(Told& t) {
 // The event a number stands for here, 0: none read.
 constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73, kHatOff = 78,
                   kAlarmGone = 85, kInPieces = 90, kApart = 101, kEffect = 102, kSmallBlast = 107,
-                  kGreatBlast = 108, kShards = 114;
+                  kSmoke = 95, kGreatBlast = 108, kShards = 114, kLeak = 116, kSlick = 118,
+                  kSlickGone = 119, kDust = 131;
 int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
-  for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone,
-                          kInPieces, kApart, kEffect, kSmallBlast, kGreatBlast, kShards})
+  if (number == 0) return 0;
+  for (const int32_t e :
+       {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone, kInPieces, kApart,
+        kEffect, kSmallBlast, kGreatBlast, kShards, kSmoke, kDust, kLeak, kSlick, kSlickGone})
     if ((in.wire ? gc::rtcw_mp_event(e) : e) == number) return e;
   return 0;
 }
@@ -581,6 +584,26 @@ bool blast_of(RtcwRelease release, int32_t weapon, RtcwHitKind* out) {
   for (const Row& row : kRows)
     if (weapon == (single ? row.single : row.multi)) return *out = row.kind, true;
   return false;
+}
+
+// What a level blows out or spills, told whole by an entity of its own.
+RtcwSceneHit blown(int32_t event, const RtcwEntityState& s, RtcwSceneHit h) {
+  h.kind = event == kSmoke   ? RtcwHitKind::kSmoke
+           : event == kDust  ? RtcwHitKind::kDust
+           : event == kLeak  ? RtcwHitKind::kLeak
+           : event == kSlick ? RtcwHitKind::kSlick
+                             : RtcwHitKind::kSlickGone;
+  std::copy_n(s.origin, 3, h.at);
+  std::copy_n(event == kDust ? s.angles : s.origin2, 3, h.way);
+  h.stuff = event == kLeak ? s.team : s.density;
+  h.mass = s.density;
+  h.blown = {.size = s.angles2[0],
+             .grown = s.angles2[1],
+             .rise = s.angles2[2],
+             .for_ms = event == kSlick ? static_cast<int32_t>(s.angles2[2]) : s.time,
+             .holds_ms = s.time2,
+             .falls = s.frame == 1};
+  return h;
 }
 
 // What an entity tells struck: a round or a blade by an entity of its own, a missile by itself.
@@ -655,6 +678,12 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
       h.kind = RtcwHitKind::kShards;
       h.stuff = s.density, h.count = s.frame;
       break;
+    case kSmoke:
+    case kDust:
+    case kLeak:
+    case kSlick:
+    case kSlickGone:
+      return out.hits.push_back(blown(event, s, h));
     case kSmallBlast:
       h.kind = RtcwHitKind::kSmall;
       break;
@@ -713,6 +742,11 @@ RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, RtcwRelease re
   for (size_t n = 1; n < kLamps && lamps + n < texts.size(); ++n)
     if (RtcwLampLevels lamp = rtcw_lamp_levels(texts[lamps + n]); lamp.entity >= 0)
       book.lamps.push_back(std::move(lamp));
+  const auto columns = static_cast<size_t>(single ? 736 : gc::rtcw_mp_text(736));
+  constexpr size_t kColumns = 128;
+  for (size_t n = 1; n < kColumns && columns + n < texts.size(); ++n)
+    if (const RtcwColumn c = rtcw_column(texts[columns + n]); c.count > 0)
+      book.columns.push_back(c);
   constexpr size_t kSweeps = 64, kFirstSweep = 1072;
   for (size_t n = 0; single && n < kSweeps && kFirstSweep + n < texts.size(); ++n)
     book.sweeps.push_back(texts[kFirstSweep + n]);
@@ -791,6 +825,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->lamps.clear();
   out->flames.clear();
   out->coils.clear();
+  out->columns = book.columns;
   out->flights.clear();
   out->hits.clear();
   out->beams.clear();
