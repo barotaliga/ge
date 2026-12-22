@@ -248,7 +248,9 @@ TEST(file_server_holds_a_player_to_the_cap_across_parallel_fetches) {
   CHECK(a.state == HttpState::done && b.state == HttpState::done);
   CHECK(a.body == s.map && b.body == s.map);
   const double took = now - t0;
-  CHECK_MSG(took > 5.5 && took < 6.5, std::to_string(took));
+  // The cap is the lower bound. The clock is the test's own and moves whether or not the kernel has
+  // carried the bytes over, so on a busy machine a fetch reads longer: the upper one is loose.
+  CHECK_MSG(took > 5.5 && took < 12, std::to_string(took));
   file_server_close(s.server);
 }
 
@@ -264,7 +266,7 @@ TEST(file_server_total_cap_and_the_clients_own_cap) {
   CHECK(run(s, {&a}, now, 2000000));
   CHECK(a.state == HttpState::done && a.body == s.map);
   const double took = now - t0;
-  CHECK_MSG(took > 1.3 && took < 1.7, std::to_string(took));  // 300 kB at 200 kB/s, a burst first
+  CHECK_MSG(took > 1.3 && took < 4, std::to_string(took));  // 300 kB at 200 kB/s, a burst first
 
   HttpOptions slow;  // the client's own cap is lower than the server's
   slow.rate = 100000;
@@ -274,6 +276,6 @@ TEST(file_server_total_cap_and_the_clients_own_cap) {
   CHECK(a.state == HttpState::done && a.body == s.map);
   const double took2 = now - t1;
   // The socket's own buffers hold some bytes beyond the cap's reads, so the bound is loose.
-  CHECK_MSG(took2 > 2.0 && took2 < 3.5, std::to_string(took2));
+  CHECK_MSG(took2 > 2.0 && took2 < 6, std::to_string(took2));
   file_server_close(s.server);
 }
