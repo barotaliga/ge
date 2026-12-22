@@ -8,6 +8,9 @@
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_things_internal.hpp"
 
+#include <future>
+#include <optional>
+
 namespace shooters_edge::client {
 
 using namespace detail::q3_things;
@@ -15,6 +18,37 @@ using namespace detail::q3_things;
 namespace detail::q3_things {
 
 bool Q3Things::read(const ThingsRead& r) {
+  // The figures the match shows, each once; and, a level read before anyone in it is known (a
+  // server just joined), the default one, which whoever is met first wears until the level is
+  // read again. Their files are the read's longest part and wait for nothing here, so each
+  // figure's are opened on a thread of its own while the items and the weapons are read.
+  std::vector<std::string> wanted(r.figures.begin(), r.figures.end());
+  if (std::all_of(wanted.begin(), wanted.end(), [](const std::string& n) { return n.empty(); })) {
+    wanted.emplace_back("sarge/default");
+  }
+  struct Opening {
+    std::string key;
+    std::future<std::optional<cc::Q3FigureFiles>> files;
+  };
+  std::vector<Opening> opening;
+  for (const std::string& name : wanted) {
+    if (name.empty()) continue;
+    const cc::Q3FigureAsk ask = cc::q3_figure_ask_of(name);
+    std::string key = cc::q3_figure_key(ask);
+    if (std::any_of(opening.begin(), opening.end(), [&](const Opening& o) { return o.key == key; }))
+      continue;
+    opening.push_back(
+        {std::move(key), std::async(std::launch::async,
+                                    [&files = *r.files, ask]() -> std::optional<cc::Q3FigureFiles> {
+                                      const cc::HoldFolderListings hold;
+                                      std::optional<cc::Q3FigureFiles> out(std::in_place);
+                                      std::string why;
+                                      if (!cc::open_q3_figure_or_default(files, ask, *out, nullptr,
+                                                                         why))
+                                        out.reset();
+                                      return out;
+                                    })});
+  }
   const std::span<const gc::Q3Item> table = gc::q3_items(true);
   items_.resize(table.size());
   item_read_.assign(table.size(), {false, false});
@@ -99,24 +133,13 @@ bool Q3Things::read(const ThingsRead& r) {
   shells_.regen = q3_material_of(r, "powerups/regen");
   shells_.hologram = q3_material_of(r, "powerups/blueflag");  // r_respawns
 
-  // The figures the match shows, each once; and, a level read before anyone in it is known (a
-  // server just joined), the default one, which whoever is met first wears until the level is
-  // read again.
-  std::vector<std::string> wanted(r.figures.begin(), r.figures.end());
-  if (std::all_of(wanted.begin(), wanted.end(), [](const std::string& n) { return n.empty(); })) {
-    wanted.emplace_back("sarge/default");
-  }
-  for (const std::string& name : wanted) {
-    if (name.empty()) continue;
-    const cc::Q3FigureAsk ask = cc::q3_figure_ask_of(name);
+  // The figures opened meanwhile, in the order the match names them.
+  for (Opening& o : opening) {
+    std::optional<cc::Q3FigureFiles> files = o.files.get();
+    if (!files) continue;
     Figure fig;
-    fig.key = cc::q3_figure_key(ask);
-    const bool have = std::any_of(figures_.begin(), figures_.end(),
-                                  [&](const Figure& f) { return f.key == fig.key; });
-    if (have) continue;
-    std::string why;
-    bool other = false;
-    if (!cc::open_q3_figure_or_default(*r.files, ask, fig.files, &other, why)) continue;
+    fig.key = std::move(o.key);
+    fig.files = std::move(*files);
     fig.look = ca::q3_figure_look(*r.scene, *r.book, *r.pictures, fig.files);
     fig.size = q3_size_of(fig.files.legs);
     fig.size += q3_size_of(fig.files.torso);
