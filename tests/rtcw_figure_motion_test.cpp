@@ -128,4 +128,19 @@ TEST(a_player_hurt_flinches_to_each_side_in_turn_and_a_character_does_not) {
   CHECK(std::fabs(rolled(cast)) < 0.001f);
 }
 
+TEST(flames_rise_and_trail_a_body_that_runs) {
+  Stage s;
+  s.told.alight = 1;
+  s.step(50);
+  CHECK(s.motion.rise[2] > 0.999f);
+  for (int32_t n = 0; n < 100; ++n) {
+    s.told.origin[0] += 2;  // 200 units a second
+    s.step(1);
+  }
+  CHECK(s.motion.rise[0] < -0.9f && s.motion.rise[2] > 0.1f);
+  s.told.alight = 0;
+  s.step(1);
+  CHECK(s.motion.rise[0] == 0 && s.motion.rise[2] == 1);
+}
+
 }  // namespace

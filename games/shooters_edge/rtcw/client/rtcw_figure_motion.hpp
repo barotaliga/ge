@@ -22,6 +22,7 @@
 //   side, when it gives one for what the body does (most only standing idle).
 // - **Pain.** A player who is hurt flinches: the torso rolls 20 degrees and is back in 200 ms, to
 //   the other side each time, at most twice a second. A character's pain is a clip of the game's.
+// - **Fire.** The flames on one alight rise, and trail behind it as it moves, a little late.
 //
 // Not here: a head that looks round.
 //
@@ -47,12 +48,13 @@ struct RtcwFigureMotion {
   ge::gen3::PartClock legs, torso;
   ge::gen3::Swing legs_yaw, torso_yaw, torso_pitch;
   ge::classic::RtcwHeadClock head;
-  float at[3] = {};      // where it stood then
-  float speed = 0;       // units a second over the ground
-  int32_t events = 0;    // those told then
-  int32_t shot_ms = -1;  // its gun's last shot; -1: none seen
-  int32_t hot_ms = -1;   // when its gun last overheated, the same
-  int32_t hurt_ms = -1;  // when it last flinched, the same
+  float at[3] = {};           // where it stood then
+  float speed = 0;            // units a second over the ground
+  float rise[3] = {0, 0, 1};  // the way flames on it lean
+  int32_t events = 0;         // those told then
+  int32_t shot_ms = -1;       // its gun's last shot; -1: none seen
+  int32_t hot_ms = -1;        // when its gun last overheated, the same
+  int32_t hurt_ms = -1;       // when it last flinched, the same
   bool hurt_left = false;
   int32_t legs_way = 0;  // the way its legs are turning: 1 left, -1 right, 0 they are not
 };

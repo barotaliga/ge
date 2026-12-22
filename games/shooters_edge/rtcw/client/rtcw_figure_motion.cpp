@@ -63,6 +63,28 @@ int32_t feet_of(const RtcwFigureMotion& m, const RtcwSceneFigure& told,
   return way.part[0] > gc::kRtcwPartNone ? way.clip[0] : told.legs_anim;
 }
 
+// Flames point away from where the body went in the last twentieth of a second, two units up
+// against that, and lean over to it by three parts in ten each such time.
+void lean_flames(RtcwFigureMotion& m, const RtcwSceneFigure& told, int32_t ms) {
+  constexpr float kUp = 2, kBeatMs = 50, kShare = 0.3f;
+  const auto unit = [](std::array<float, 3> v) {
+    const float length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (length < 0.1f) return std::array<float, 3>{0, 0, 1};
+    return std::array<float, 3>{v[0] / length, v[1] / length, v[2] / length};
+  };
+  if (told.alight <= 0 || ms <= 0) {
+    if (told.alight <= 0) std::ranges::copy(std::array<float, 3>{0, 0, 1}, std::begin(m.rise));
+    return;
+  }
+  const float beats = std::min(static_cast<float>(ms) / kBeatMs, 4.0f);
+  std::array<float, 3> away{0, 0, kUp};
+  for (size_t i = 0; i < 3; ++i)
+    away[i] += (m.at[i] - told.origin[i]) * kBeatMs / static_cast<float>(ms);
+  away = unit(away);
+  for (size_t i = 0; i < 3; ++i) away[i] = m.rise[i] + kShare * beats * away[i];
+  std::ranges::copy(unit(away), std::begin(m.rise));
+}
+
 // How far a player hurt a moment ago is thrown aside, degrees.
 float flinch(const RtcwFigureMotion& m, int32_t now) {
   constexpr float kThrown = 20, kForMs = 200;
@@ -177,6 +199,7 @@ void step_rtcw_motion(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc
       m.hurt_ms = now_ms, m.hurt_left = !m.hurt_left;
   }
   m.events = told.events;
+  lean_flames(m, told, fresh ? 0 : ms);
   std::copy_n(told.origin, 3, m.at);
 
   const int32_t feet = feet_of(m, told, look);
