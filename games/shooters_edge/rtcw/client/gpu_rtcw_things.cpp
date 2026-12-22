@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "brush/app/grid_light.hpp"
@@ -51,6 +52,7 @@ constexpr float kLitOver = 31;     // a figure's light is read this far over its
 constexpr float kFigureBall = 48;  // the ball a figure's fog is picked by
 constexpr int32_t kFlashMs = 30;   // a shot's flame and light stay this long
 // The flags of one with a glass to the eyes, a cigarette in hand and breath to be seen.
+constexpr int32_t kMounted = 0x40;  // at a gun on its stand
 constexpr int32_t kLooking = 0x400000, kSmoking = 0x4000000, kBreathes = 0x400;
 constexpr int32_t kHatOff = 0x8000;
 constexpr int32_t kFiring = 0x100;  // the flag of one whose trigger is held
@@ -173,6 +175,8 @@ class RtcwThings final : public WorldThings {
   std::array<uint32_t, 2> alight_{}, shocked_{};  // drawn over a body: burning, struck by lightning
   RtcwHitsDrawn hits_;
   std::vector<RtcwMuzzle> muzzles_;
+  std::vector<RtcwShooter> shooters_;           // who fired on this frame
+  std::unordered_map<int32_t, int32_t> spent_;  // by entity: its shot that threw a case last
   Model glass_, cigarette_, propeller_, gun_flame_;
   std::array<Model, kRtcwSpiritKinds> spirits_;
   std::array<int32_t, kRtcwSpiritKinds> spirit_materials_{-1, -1, -1};  // -1: the model's own
@@ -412,7 +416,7 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   const std::vector<gc::RtcwHeldWeapon>& guns = fig.figure.files.skeletal ? skeletal_ : held_;
   // A gunner at a mounted gun has both hands on it.
   if (told.weapon > 0 && static_cast<size_t>(told.weapon) < guns.size() &&
-      (told.flags & (0x40 | kLooking)) == 0 &&
+      (told.flags & (kMounted | kLooking)) == 0 &&
       !guns[static_cast<size_t>(told.weapon)].gun.levels.empty())
     pose.weapon = &guns[static_cast<size_t>(told.weapon)];
   pose.bare = (told.flags & kHatOff) != 0;
@@ -421,6 +425,16 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
     pose.damage = told.damage;
   }
   const bool shot = motion.shot_ms >= 0 && now - motion.shot_ms < kFlashMs;
+  // A frame may be drawn twice: a shot throws out its case once.
+  if (motion.shot_ms == now && std::exchange(spent_[told.entity], now) != now && !told.own &&
+      told.weapon > 0 && static_cast<size_t>(told.weapon) < weapons_.size()) {
+    RtcwShooter from{.throws = weapons_[static_cast<size_t>(told.weapon)].spent,
+                     .mounted = (told.flags & kMounted) != 0};
+    if (from.mounted) from.throws = RtcwSpent::kCase;
+    std::copy_n(told.origin, 3, from.at);
+    std::copy_n(told.angles, 3, from.angles);
+    if (from.throws != RtcwSpent::kNone) shooters_.push_back(from);
+  }
   const RtcwSceneHeld* fire =
       pose.weapon != nullptr ? &weapons_[static_cast<size_t>(told.weapon)] : nullptr;
   if (fire != nullptr && fire->flashes && shot) {
@@ -756,6 +770,7 @@ void RtcwThings::step_trails(const ThingsFrame& f, const RtcwScene& scene, const
       scene, *f.map, *tracer_, muzzles_,
       [this](int32_t entity, RtcwHitBody* out) { return body_of(entity, out); }, air_.trails, dice_,
       eye);
+  hits_.spend(shooters_, *tracer_, air_.trails, scene.time_ms, dice_);
   constexpr int32_t kForgotten = 500;
   std::erase_if(stood_, [&](const auto& kept) {
     return scene.time_ms < kept.second.at_ms || scene.time_ms - kept.second.at_ms > kForgotten;
@@ -929,6 +944,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   eyes_.through = f.through;
   lights_.clear();
   muzzles_.clear();
+  shooters_.clear();
   in_hand_.clear();
   air_.begin();
   finds_.clear();

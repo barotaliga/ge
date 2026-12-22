@@ -320,16 +320,6 @@ void specks(Scene& s, const V3& at, const V3& way, int32_t count, float speed, f
 // What a round knocks off a wall.
 void grit(Scene& s, const V3& at, const V3& way) { specks(s, at, way, 3 + s.whole(5), 20, 1); }
 
-// A puff that rises, turns and grows to twice its size.
-void haze(Scene& s, const V3& at, float rise, int32_t for_ms, float spin) {
-  RtcwPuff& p = s.puff(Puff::kHaze, at, {0, 0, rise}, for_ms);
-  p.size = 8 + static_cast<float>(s.whole(3)), p.across = 8 + static_cast<float>(s.whole(3));
-  p.grown = 2 * p.size, p.spread = 2 * p.across;
-  p.spin = s.aside(spin);
-  p.pull = -20;
-  p.colour[3] = 63;
-}
-
 // Black smoke and a few chips off the wall it hung on.
 void alarm_gone(Scene& s, const RtcwSceneHit& hit) {
   constexpr Plume kSmoke{.picture = Puff::kDim,
@@ -601,6 +591,17 @@ RtcwHits::Thrown& hit_scene::throw_one(Scene& s, const V3& at, const V3& rate, i
   t.from_ms = t.laid_ms = s.now;
   t.until_ms = s.now + for_ms;
   return t;
+}
+
+// A puff that rises, turns and grows to twice its size.
+void hit_scene::haze(Scene& s, const V3& at, float rise, int32_t for_ms, float spin,
+                     uint8_t strength) {
+  RtcwPuff& p = s.puff(Puff::kHaze, at, {0, 0, rise}, for_ms);
+  p.size = 8 + static_cast<float>(s.whole(3)), p.across = 8 + static_cast<float>(s.whole(3));
+  p.grown = 2 * p.size, p.spread = 2 * p.across;
+  p.spin = s.aside(spin);
+  p.pull = -20;
+  p.colour[3] = strength;
 }
 
 void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneHit> told,
