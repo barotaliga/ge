@@ -426,11 +426,15 @@ TEST(server_set_writes_the_named_games_server_cfg) {
     game.title = "Toy two";
     game.base_dir = "two";
     game.default_map = "start";
+    game.default_port = 27910;
     game.create = no_create;
     return &game;
   };
   std::string out;
   CHECK_MSG(run(s, {"server", "set", "sv_motd", "hi"}, out) == 0, out);
   CHECK(slurp(root / "two" / kServerFile) == "sv_motd \"hi\"\n");
+  // Its dedicated server is hosted on that game's own port, the window's on the CLI's.
+  CHECK_MSG(run(s, {"host", "--dedicated", "--dry-run"}, out) == 0, out);
+  CHECK_MSG(out.find("27910") != std::string::npos, out);
   ge::test::clear_dir(root);
 }

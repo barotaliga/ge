@@ -144,7 +144,8 @@ what `join --reach` takes, and the answer's next step names the join for the fir
   `--root=<install> --port --for=0 --realtime` and the flags asked, a cfg file's lines handed over
   with `--cfg=<file>`, its output in `<logs>/dedicated-<port>.log` (line-buffered, so the log
   reads as it runs). The CLI then asks it for its status for up to ten seconds and answers
-  whether it serves, or with the end of its log when it died.
+  whether it serves, or with the end of its log when it died. With no `--port` it is the served
+  game's own (`Spec::server_game_of`'s `default_port`, where a CLI serves several games).
 - `host --open-port` also asks the home router to forward the port (the server's
   `sv_open_port 1`, docs/servers.md § The port opened on the home router; `--gateway=<address>`
   names the router when the default route's is not it), for a dedicated server and for the
