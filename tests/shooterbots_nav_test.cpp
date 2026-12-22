@@ -292,6 +292,57 @@ TEST(a_corridor_narrower_than_the_grid_gets_nodes_only_when_asked) {
             "read kits/shooterbots/nav_squeeze.cpp");
 }
 
+// A climb along a wall: three steps 16 deep and 32 high in turn, then a wide floor at 128. The
+// player's box stands on a step in a strip 16 deep, between two of the grid's columns (x 8 and 40),
+// as on the way up out of e2m6's flooded tunnel.
+struct LedgeClimb {
+  sh::HullData point, clip;
+  sh::MoveWorld world;
+  LedgeClimb() {
+    const auto box = [](sh::Vec3f lo, sh::Vec3f hi) {
+      sh::Brush b;
+      b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
+                  {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
+      return b;
+    };
+    const std::vector<sh::Brush> brushes = {
+        box({-40, -32, -64}, {288, 416, 0}), box({-40, -32, 0}, {0, 416, 320}),
+        box({256, -32, 0}, {288, 416, 320}), box({0, -32, 0}, {256, 0, 320}),
+        box({0, 384, 0}, {256, 416, 320}),   box({0, 64, 0}, {16, 128, 32}),
+        box({0, 128, 0}, {16, 192, 64}),     box({0, 192, 0}, {16, 256, 96}),
+        box({0, 256, 0}, {256, 384, 128})};
+    point = sh::build_point_hull(brushes);
+    clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+    world.solids[0].point_hull = point.hull();
+    world.solids[0].clip_hull = clip.hull();
+    world.solids[0].mins = {-40, -32, -64};
+    world.solids[0].maxs = {288, 416, 320};
+    world.count = 1;
+  }
+};
+
+TEST(a_climb_of_ledges_between_two_columns_is_a_way_up_when_squeezes_are_asked) {
+  const LedgeClimb lc;
+  const auto climbs = [&](const sb::NavSettings& set) {
+    sb::NavGraph g;
+    sb::build_nav(lc.world, {}, sh::MoveSettings{}, set, g);
+    const int32_t foot = sb::nav_nearest(g, {128, 96, 24});
+    const int32_t top = sb::nav_nearest(g, {128, 320, 152});
+    if (foot < 0 || top < 0) return false;
+    ge::ai::Search search;
+    sb::nav_reach(g, foot, search);
+    return search.reached(top);
+  };
+  CHECK_MSG(!climbs(sb::NavSettings{}),
+            "the grid found the ledges by itself: the fixture's strips no longer fall between two "
+            "columns; read LedgeClimb");
+  sb::NavSettings with;
+  with.squeeze = true;
+  CHECK_MSG(climbs(with),
+            "squeeze on, the wide floor is not reached up the ledges: read add_ledges in "
+            "kits/shooterbots/nav_squeeze.cpp");
+}
+
 TEST(a_scripted_way_hops_up_narrow_stairs_in_one_flow) {
   const NarrowStairs st;
   sb::NavScript sc;

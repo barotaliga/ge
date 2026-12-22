@@ -18,6 +18,12 @@ namespace {
 
 constexpr float kSinkPitch = 89;  // a swimmer's view pitched down to sink out of the water
 
+// Where in a cell's column a player's origin is wet and free, a share of the cell off its centre:
+// the centre, or up or down in it. A pool a body's height deep (q2dm7's slime: 22 units between a
+// box standing on its floor and its surface) had no wet centre at all, so no way out of it.
+constexpr float kWetAt[] = {0, 0, 0.3f, -0.3f};  // by the cell's `wet_cells` (0 is dry)
+constexpr uint8_t kWetTries = 3;
+
 bool wet_at(const MoveWorld& world, Vec3f p) {
   return box_free(world, p) && water_contents(world, p) <= kContentsWater;
 }
@@ -53,14 +59,18 @@ float fall_in_time(const MoveWorld& world, const MoveSettings& set, Vec3f from, 
   s.origin = from;
   s.ground = 0;  // standing on the world
   const int steps = static_cast<int>(seconds * 1000 / 13);
-  const double rad =
-      core::libm::atan2(static_cast<double>(to.y - from.y), static_cast<double>(to.x - from.x));
   MoveCmd c;
   c.msec = 13;
-  c.angles = {0, static_cast<float>(rad * (180.0 / core::kPi)), 0};
   for (int i = 0; i < steps; i++) {
-    const Vec3f d = s.origin - to;
-    c.forward = d.x * d.x + d.y * d.y > 12 * 12 ? 320 : 0;  // over the water: let it fall
+    const Vec3f d = to - s.origin;
+    // On over the lip (his box still rests on it with his middle over the water: e4m1's boxes),
+    // then let it fall, and swum back to where he went past it.
+    const bool over = d.x * d.x + d.y * d.y <= 12 * 12;
+    if (!over) {
+      const double rad = core::libm::atan2(static_cast<double>(d.y), static_cast<double>(d.x));
+      c.angles = {0, static_cast<float>(rad * (180.0 / core::kPi)), 0};
+    }
+    c.forward = !over || s.ground >= 0 ? 320 : 0;
     run_command(s, c, set, world);
     const Vec3f e = s.origin - to;
     // At its cell, not only over it (`sinkin`): q2ctf1's well, its top cell in that column
@@ -71,6 +81,14 @@ float fall_in_time(const MoveWorld& world, const MoveSettings& set, Vec3f from, 
       return static_cast<float>(i + 1) * 0.013f;
   }
   return -1;
+}
+
+// Whether the water at `c` is open to a fall from the height of `o` over it: a ledge over its own
+// pool has water right under its floor, which nobody falls into (e4m1's boxes over the flooded
+// hall: the nearest water of the ledge's every node was under the ledge).
+bool open_from(const MoveWorld& world, Vec3f o, Vec3f c) {
+  const Vec3f over{c.x, c.y, o.z};
+  return box_free(world, over) && player_trace(world, over, c).fraction >= 1;
 }
 
 bool proven_out(const MoveWorld& world, const MoveSettings& set, Vec3f from, Vec3f to,
@@ -125,6 +143,12 @@ void build_swim(const MoveWorld& world, const NavGraph& g, std::span<const uint8
                  f.lo.z + (static_cast<float>(k) + 0.5f) * f.cell};
   };
   std::vector<uint8_t>& wet = f.wet_cells;
+  // The wet place in a cell, tried at `at` of kWetAt.
+  const auto place = [&](int32_t i, int32_t j, int32_t k, uint8_t at) {
+    Vec3f p = centre(i, j, k);
+    p.z += kWetAt[at] * f.cell;
+    return p;
+  };
   if (same_water && same_water->wet_cells.size() == n && same_water->cell == f.cell) {
     wet = same_water->wet_cells;
     f.wet = same_water->wet;
@@ -133,9 +157,11 @@ void build_swim(const MoveWorld& world, const NavGraph& g, std::span<const uint8
     for (int32_t k = 0; k < f.nz; k++)
       for (int32_t j = 0; j < f.ny; j++)
         for (int32_t i = 0; i < f.nx; i++)
-          if (wet_at(world, centre(i, j, k))) {
-            wet[index(i, j, k)] = 1;
+          for (uint8_t at = 1; at <= kWetTries; at++) {
+            if (!wet_at(world, place(i, j, k, at))) continue;
+            wet[index(i, j, k)] = at;
             f.wet++;
+            break;
           }
   }
 
@@ -156,14 +182,14 @@ void build_swim(const MoveWorld& world, const NavGraph& g, std::span<const uint8
           if (i < 0 || j < 0 || k < 0 || i >= f.nx || j >= f.ny || k >= f.nz) continue;
           const size_t c = index(i, j, k);
           if (!wet[c]) continue;
-          const Vec3f d = centre(i, j, k) - o;
+          const Vec3f in = place(i, j, k, wet[c]);
+          const Vec3f d = in - o;
           // A way out goes up, and no higher than a swimmer climbs out of the water onto a ledge.
           if (d.z > 0 || -d.z > set.climb) continue;
           const float dd = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
           if (dd > set.exit_reach) continue;
           if (f.exit_node[c] >= 0 && dd >= seed_d[c]) continue;
-          if (set.prove_s > 0 && !proven_out(world, set.move, centre(i, j, k), o, set.prove_s))
-            continue;
+          if (set.prove_s > 0 && !proven_out(world, set.move, in, o, set.prove_s)) continue;
           if (f.exit_node[c] < 0) {
             queue.push_back(static_cast<int32_t>(c));
           } else if (dd >= seed_d[c]) {
@@ -190,7 +216,7 @@ void build_swim(const MoveWorld& world, const NavGraph& g, std::span<const uint8
       if (a < 0 || b < 0 || e < 0 || a >= f.nx || b >= f.ny || e >= f.nz) continue;
       const size_t d = index(a, b, e);
       if (!wet[d] || f.exit_node[d] >= 0) continue;
-      const Vec3f p = centre(i, j, k), r = centre(a, b, e);
+      const Vec3f p = place(i, j, k, wet[c]), r = place(a, b, e, wet[d]);
       if (!box_free(world, {(p.x + r.x) * 0.5f, (p.y + r.y) * 0.5f, (p.z + r.z) * 0.5f})) continue;
       f.next[d] = static_cast<int32_t>(c);
       f.exit_node[d] = f.exit_node[c];
@@ -383,7 +409,8 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
           const Vec3f c = centre(i, j, k);
           const float dx = c.x - o.x, dy = c.y - o.y;
           const float d = std::sqrt(dx * dx + dy * dy);
-          if (d <= set.fall_across && o.z - c.z > set.climb && (best < 0 || d < best_d)) {
+          if (d <= set.fall_across && o.z - c.z > set.climb && (best < 0 || d < best_d) &&
+              open_from(world, o, c)) {
             best = w;
             best_d = d;
             best_at = c;
@@ -448,10 +475,13 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
     // No climb out from here (a ledge a swimmer cannot climb: base1's pool room's), but off its
     // edge into the water under it all the same: in by the nearest, the way back out elsewhere.
     if (!out_proven) {
+      size_t in = 0;
+      while (in < near.size() && !open_from(world, o, near[in].at)) in++;
+      if (in == near.size()) continue;
       out.proofs++;
-      const float s = fall_in_time(world, set.move, o, near[0].at, cell * 1.5f, set.prove_s);
+      const float s = fall_in_time(world, set.move, o, near[in].at, cell * 1.5f, set.prove_s);
       if (s >= 0) {
-        extra.push_back({static_cast<int32_t>(a), near[0].node, NavKind::swim, s});
+        extra.push_back({static_cast<int32_t>(a), near[in].node, NavKind::swim, s});
         out.falls++;
       }
     }
@@ -548,7 +578,7 @@ bool swim_next(const SwimField& f, const NavGraph& g, Vec3f p, Vec3f& to) {
   const size_t gi = go % nx, gj = (go / nx) % ny, gk = go / (nx * ny);
   to = {f.lo.x + (static_cast<float>(gi) + 0.5f) * f.cell,
         f.lo.y + (static_cast<float>(gj) + 0.5f) * f.cell,
-        f.lo.z + (static_cast<float>(gk) + 0.5f) * f.cell};
+        f.lo.z + (static_cast<float>(gk) + 0.5f + kWetAt[f.wet_cells[go]]) * f.cell};
   return true;
 }
 

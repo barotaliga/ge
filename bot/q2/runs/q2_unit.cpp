@@ -19,6 +19,7 @@
 #include "bot/brain/companion.hpp"
 #include "bot/brain/features.hpp"
 #include "bot/brain/map_nav.hpp"
+#include "bot/brain/way_body.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/bot_arsenal.hpp"
@@ -83,6 +84,7 @@ struct Bot {
   Fighter f;
   WayThrough way;
   Wedge wedge;
+  WayBody body;
   Breaking breaking;
   sh::MoveCmd cmds[3];
   double no_route_since = -1;  // the pilot with a goal and no way to it since, s
@@ -391,7 +393,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         } else if (way_touch(b.way, s, me, b.cmds[2])) {
           um.touches++;
           b.f.bot.yaw = b.cmds[2].angles.y;  // he turned to it: his keys follow his view
-        } else {
+        } else if (!way_body(b.body, b.f, s, me, t, b.cmds[2])) {
           // A climber is held to the ladder by his pilot: a shove aside takes him off it.
           const sb::Pilot& bp = b.f.bot.pilot.pilot;
           if (!bp.climbing) unwedge(b.wedge, s, me, t, b.cmds[2], way_held(bp));

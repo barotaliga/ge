@@ -178,7 +178,10 @@ void watch_bridges(Fighter& f, const ge::shooterbots::BotView& s, int me) {
       if (out && b.out_since < 0) b.out_since = s.sv.time;
       // (The margin a third of a short wait: dm2's plates over the lava stand out 3 s.)
       const double spare = std::min(kBridgeSpare_s, static_cast<double>(b.wait) / 3);
-      in = !out || (b.wait > 0 && s.sv.time - b.out_since > b.wait - spare);
+      // A pillar on its way up is walked to and onto: early, he rides it up.
+      if (o.z != b.was_z) b.rising = b.out_at.z > b.spawn.z && o.z > b.was_z && !down;
+      b.was_z = o.z;
+      in = !(out || b.rising) || (out && b.wait > 0 && s.sv.time - b.out_since > b.wait - spare);
     }
     if (!in && f.features[sb::Feature::bridgeseen]) {
       const ge::shooter::WorldEntity& self = s.world.entities[static_cast<size_t>(me)];
@@ -215,6 +218,8 @@ void watch_bridges(Fighter& f, const ge::shooterbots::BotView& s, int me) {
         shut.push_back({static_cast<int32_t>(a), l.to, l.kind, l.time_s});
     }
   }
+  for (const Fighter::Bridge& b : f.bridges)  // the walks over a pillar no longer down
+    if (!b.floor && !b.down) shut.insert(shut.end(), b.under.begin(), b.under.end());
   floor_trap_shut(f, shut);  // the teleporters onto a floor trap's floor while it is away
   f.goal_node = -1;          // planned again
   if (f.features[sb::Feature::bridgeseen]) f.reach_at = -1;  // and where it can get to

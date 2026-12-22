@@ -489,6 +489,11 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
   for (WayThrough::Closer& c : w.closers) {
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(c.door)];
     if (dist(d.origin, c.spawn) < 1) continue;
+    // A raised pillar he stands on is a floor when it comes to rest, no wall (e2m6's stair: its
+    // steps were lost to him one by one as each reached its top).
+    if (std::any_of(nav.bridges.begin(), nav.bridges.end(),
+                    [&](const NavBridge& br) { return br.ent == c.door && br.solid >= 0; }))
+      continue;
     if (!c.known && d.velocity.x == 0 && d.velocity.y == 0 && d.velocity.z == 0) {
       c.known = true;
       for (size_t a = 0; a < g.nodes.size(); a++) {
@@ -507,6 +512,19 @@ bool way_closed_floors(WayThrough& w, const MapNav& nav, const ge::shooterbots::
     }
     w.closed_shut.insert(w.closed_shut.end(), c.links.begin(), c.links.end());
     w.closed_from.insert(w.closed_from.end(), c.froms.begin(), c.froms.end());
+  }
+  // The walks over a pillar that has left its rest (map_nav.hpp `NavBridge::under`).
+  for (const NavBridge& br : nav.bridges) {
+    if (br.under.empty() || dist(s.sv.edicts[static_cast<size_t>(br.ent)].origin, br.spawn) < 1)
+      continue;
+    for (const sb::NavExtraLink& u : br.under) {
+      const sb::NavNode& n = g.nodes[static_cast<size_t>(u.from)];
+      for (int32_t li = n.first_link; li < n.first_link + n.links; li++)
+        if (g.links[static_cast<size_t>(li)].to == u.to) {
+          w.closed_shut.push_back(li);
+          w.closed_from.push_back(u.from);
+        }
+    }
   }
   const bool changed = w.closed_shut != w.closed_was;
   w.closed_was = w.closed_shut;
@@ -593,6 +611,24 @@ int32_t way_arm(WayThrough& w, const Fighter& f, const BotView& s, const Stats& 
   w.arm_ent = arm_ent;
   w.arm_tick = t;
   return arm;
+}
+
+std::string way_doors_note(const WayThrough& w, const BotView& s) {
+  std::string said;
+  char line[96];
+  for (const int d : w.steps[static_cast<size_t>(w.step)].doors) {
+    if (d < 0 || d >= s.sv.num_edicts) continue;
+    const sh::Edict& e = s.sv.edicts[static_cast<size_t>(d)];
+    const sh::Vec3f mid = (e.absmin + e.absmax) * 0.5f;
+    std::snprintf(line, sizeof line, " #%d %s at %.0f %.0f %.0f", d,
+                  e.modelindex > 0 && static_cast<size_t>(e.modelindex) < s.models.size()
+                      ? s.models[static_cast<size_t>(e.modelindex)].c_str()
+                      : "?",
+                  static_cast<double>(mid.x), static_cast<double>(mid.y),
+                  static_cast<double>(mid.z));
+    said += line;
+  }
+  return said;
 }
 
 std::string way_prey_note(const WayThrough& w, const Fighter& f, const BotView& s, int me) {

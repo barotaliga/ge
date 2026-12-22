@@ -248,16 +248,10 @@ TEST(a_blades_sweep_is_the_disc_round_its_axis_and_a_node_in_it_harms) {
 
 namespace {
 
-// A floor (its top at 0) with a slot 32 wide down to -256 for one pillar of a sinking stair;
-// `lintel`: a wall over the slot from 40 up, as over a gate's doorway.
-sh::MoveWorld stair_slot(bool lintel, std::vector<sh::HullData>& keep) {
-  using ge::test::loop::box;
-  std::vector<sh::Brush> brushes = {
-      box({-512, -512, -320}, {-16, 512, 0}), box({16, -512, -320}, {512, 512, 0}),
-      box({-16, -512, -320}, {16, -64, 0}), box({-16, 64, -320}, {16, 512, 0}),
-      box({-16, -64, -320}, {16, 64, -256})};
-  if (lintel) brushes.push_back(box({-64, -64, 40}, {64, 64, 200}));
-  keep = {sh::build_point_hull(brushes),
+// A world of `brushes`, their hulls kept in `keep`; `points` with its liquids too.
+sh::MoveWorld hulls_world(const std::vector<sh::Brush>& points,
+                          const std::vector<sh::Brush>& brushes, std::vector<sh::HullData>& keep) {
+  keep = {sh::build_point_hull(points),
           sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs)};
   sh::MoveWorld world;
   world.solids[0].point_hull = keep[0].hull();
@@ -266,6 +260,23 @@ sh::MoveWorld stair_slot(bool lintel, std::vector<sh::HullData>& keep) {
   world.solids[0].maxs = {512, 512, 240};
   world.count = 1;
   return world;
+}
+
+// A floor (its top at 0) with a slot 32 wide down to -256 for one pillar of a sinking stair;
+// `lintel`: a wall over the slot from 40 up, as over a gate's doorway; `lava`: up to -100 in it.
+sh::MoveWorld stair_slot(bool lintel, std::vector<sh::HullData>& keep, bool lava = false) {
+  using ge::test::loop::box;
+  std::vector<sh::Brush> brushes = {
+      box({-512, -512, -320}, {-16, 512, 0}), box({16, -512, -320}, {512, 512, 0}),
+      box({-16, -512, -320}, {16, -64, 0}), box({-16, 64, -320}, {16, 512, 0}),
+      box({-16, -64, -320}, {16, 64, -256})};
+  if (lintel) brushes.push_back(box({-64, -64, 40}, {64, 64, 200}));
+  std::vector<sh::Brush> points = brushes;
+  if (lava) {
+    points.push_back(box({-16, -64, -256}, {16, 64, -100}));
+    points.back().contents = sh::kContentsLava;
+  }
+  return hulls_world(points, brushes, keep);
 }
 
 sb::EntityBlock pillar(const char* wait, const char* angle) {
@@ -297,6 +308,57 @@ TEST(a_gate_that_sinks_into_the_floor_under_a_lintel_is_no_step) {
   const sh::MoveWorld world = stair_slot(true, keep);
   float way = 0;
   CHECK(!sb::sunk_step(pillar("-1", "-2"), {-15, -63, -174}, {15, 63, 40}, world, way));
+}
+
+TEST(a_door_raised_out_of_the_lava_to_be_stood_on_is_a_step_and_a_dry_one_is_not) {
+  // e3m3's stair up to the ledge: four doors under the lava's surface, each raised by its height
+  // less its lip; the nav took them for shut doors and knew no way up.
+  std::vector<sh::HullData> keep;
+  const sh::MoveWorld world = stair_slot(false, keep, true);  // lava in the slot up to -100
+  sb::EntityBlock b = pillar("3", "-1");
+  b.pairs[2].second = "8";
+  b.pairs[3].second = "0";
+  sh::Vec3f move{};
+  CHECK(sb::raised_step(b, {-15, -63, -180}, {15, 63, -110}, world, move));
+  CHECK(move.z == 62);                                                        // 70 less its lip
+  CHECK(!sb::raised_step(b, {-15, -63, -160}, {15, 63, -90}, world, move));   // its top dry
+  CHECK(!sb::raised_step(b, {-15, -63, -230}, {15, 63, -190}, world, move));  // raised, still under
+  b.pairs[4].second = "-2";
+  CHECK(!sb::raised_step(b, {-15, -63, -180}, {15, 63, -110}, world, move));  // sinks
+}
+
+TEST(a_floor_let_down_over_a_gap_is_a_span_and_one_that_sinks_flush_is_not) {
+  // e4m5's drawbridge: a slab under the ceiling let down between two floors, a pit under it.
+  std::vector<sh::HullData> keep;
+  const std::vector<sh::Brush> brushes = {
+      ge::test::loop::box({-512, -512, -320}, {-128, 512, 0}),
+      ge::test::loop::box({128, -512, -320}, {512, 512, 0}),
+      ge::test::loop::box({-128, -512, -320}, {128, 512, -256})};
+  const sh::MoveWorld world = hulls_world(brushes, brushes, keep);
+  sb::EntityBlock b = pillar("-1", "-2");
+  b.pairs[2].second = "-120";
+  b.pairs[3].second = "0";
+  sh::Vec3f move{};
+  CHECK(sb::lowered_span(b, {-128, -64, 120}, {128, 64, 136}, world, move));
+  CHECK(move.z == -136);  // its thickness less its lip
+  CHECK(!sb::lowered_span(b, {-128, -64, 120}, {-100, 64, 136}, world, move));  // too narrow
+  CHECK(!sb::lowered_span(b, {-128, -64, 120}, {128, 64, 200}, world, move));  // a gate, not a slab
+  CHECK(!sb::lowered_span(b, {200, -64, 120}, {400, 64, 136}, world, move));   // onto the floor
+  b.pairs[2].second = "8";
+  CHECK(!sb::lowered_span(b, {-128, -64, 120}, {128, 64, 136}, world, move));  // hardly moves
+}
+
+TEST(a_slab_over_a_stair_that_climbs_through_it_covers_it_and_one_over_a_floor_does_not) {
+  std::vector<sh::HullData> keep;
+  std::vector<sh::Brush> brushes = {ge::test::loop::box({-512, -512, -320}, {512, 512, -128})};
+  for (int i = 0; i < 6; i++) {
+    const float x = -96 + 32 * static_cast<float>(i);
+    brushes.push_back(
+        ge::test::loop::box({x, -64, -128}, {x + 32, 64, -112 + 16 * static_cast<float>(i)}));
+  }
+  const sh::MoveWorld world = hulls_world(brushes, brushes, keep);
+  CHECK(sb::covers_stair({-96, -64, -120}, {96, 64, 0}, world));
+  CHECK(!sb::covers_stair({-400, -400, -120}, {-200, -200, 0}, world));
 }
 
 TEST(three_doors_of_one_name_sinking_by_different_lips_are_a_stair_and_one_alone_is_a_gate) {

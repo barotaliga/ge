@@ -171,9 +171,13 @@ Vec3f lane_target(Pilot& p, float dt, float t, Vec3f target) {
 }
 
 // The point `look` units along the route from where `at` stands on the current link, carried
-// through the nodes a walk passes through (passed() above) and stopped at any other.
+// through the nodes a walk passes through (passed() above) and stopped at any other. A teleporter
+// is walked into where its link starts: never on toward where it lets him go (e3m3's, a step short
+// of its trigger: he pressed the wall between it and the hall it leads to for five minutes).
 Vec3f pursue(const Pilot& p, Vec3f at, float look) {
   const NavGraph& g = *p.g;
+  if (const NavLink* now = link_of(g, p.route[p.k], p.route[p.k + 1]); now && now->teleport)
+    return node(g, p.route[p.k]).origin;
   float f = 0;
   Vec3f a = node(g, p.route[p.k]).origin, b = node(g, p.route[p.k + 1]).origin;
   off_segment(at, a, b, &f);
@@ -191,7 +195,7 @@ Vec3f pursue(const Pilot& p, Vec3f at, float look) {
     if (k + 2 >= p.route.size()) return b;
     const NavLink* l = link_of(g, p.route[k], p.route[k + 1]);
     const NavLink* l2 = link_of(g, p.route[k + 1], p.route[k + 2]);
-    if (!l || !l2 || !through(*l) || !through(*l2) ||
+    if (!l || !l2 || l2->teleport || !through(*l) || !through(*l2) ||
         !level(g, p.route[k], p.route[k + 1], p.set.slopes) ||
         !level(g, p.route[k + 1], p.route[k + 2], p.set.slopes))
       return b;
