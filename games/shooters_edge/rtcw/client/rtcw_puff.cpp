@@ -44,7 +44,6 @@ constexpr std::array<Run, kRtcwPuffKinds> kRuns = {{{"explode1", 23},
                                                     {"smokePuffdirty", 0},
                                                     {"oilParticle", 0},
                                                     {"waterBubble", 0}}};
-constexpr float kSeen = 1024;  // what a round throws up is shown this near
 
 constexpr float kDyePast = 8;        // a dye puff's size starts at this and ends this much over
 constexpr float kInside = 1 / 1.5f;  // of a smoke's size: nearer than this the eye is in it
@@ -62,8 +61,8 @@ std::vector<std::string> rtcw_puff_pictures() {
   return out;
 }
 
-bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms,
-                    RtcwPuffLook* out) {
+bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms, RtcwPuffLook* out,
+                    float reach) {
   const int32_t age = now_ms - puff.from_ms;
   if (age < 0 || age > puff.for_ms || puff.for_ms <= 0) return false;
   const float part = std::min(0.9999f, static_cast<float>(age) / static_cast<float>(puff.for_ms));
@@ -85,7 +84,7 @@ bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms
   const float inside = dye ? puff.size : played ? high * kInside : 0;
   if (off < inside * inside || ahead <= (dye || played ? -high : 0)) return false;
   const bool far_too = dye || played || puff.kind == RtcwPuffKind::kBubble;
-  if (!far_too && off > kSeen * kSeen) return false;
+  if (!far_too && off > reach * reach) return false;
 
   size_t row = 0;
   for (size_t k = 0; k < static_cast<size_t>(puff.kind); ++k)

@@ -45,6 +45,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_eye.hpp"
 #include "shooters_edge/rtcw/client/rtcw_frame_fog.hpp"
+#include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
 #include "shooters_edge/rtcw/client/rtcw_music.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_select.hpp"
@@ -74,6 +75,7 @@ struct RtcwPlayMap {
   ge::brush::app::DistanceFog sky;
   ge::brush::app::SkyScene scene;
   ge::classic::RtcwNamedFog water;  // while the player's eyes are under, single player only
+  std::vector<RtcwGroundBrush> grounds;
 };
 // The map last read. A playback takes it on with its next snapshot.
 void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map);

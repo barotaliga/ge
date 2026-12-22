@@ -31,6 +31,7 @@ namespace shooters_edge::client {
 inline constexpr size_t kRtcwGunLoops = 16;  // at most, at once
 
 struct RtcwGunLoop {
+  int32_t entity = 0;     // whose
   std::string_view file;
   std::array<float, 3> at{};
   float volume = 1;
@@ -53,6 +54,9 @@ struct RtcwGunVoices {
   };
   std::vector<Holder> holders;
   std::vector<RtcwGunLoop> loops;
+  // The loops by the seat each is played from: one keeps its seat, and one whose loudness changes
+  // moves to a fresh one, because a player reads the loudness where a loop starts. No file: free.
+  std::array<RtcwGunLoop, kRtcwGunLoops> seats{};
   std::vector<RtcwGunCue> cues;
 };
 

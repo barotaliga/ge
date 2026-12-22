@@ -10,6 +10,7 @@
 // ge:test tests/rtcw_hands_test.cpp
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
@@ -138,6 +139,7 @@ class Yard {
         if (last >= 0) gaps.push_back(now_ - last);
         if (out.first_ms < 0) out.first_ms = now_ - from;
         last = now_, held = left;
+        if (weapon == gc::kRtcwWeaponSten && !match_) std::fprintf(stderr, "DBG %d heat %d\n", now_ - from, r_->seats[0].keep.weapon_heats[size_t(weapon)]);
       }
       const sh::Vec3f eye{ps.origin[0], ps.origin[1], ps.origin[2] + float(ps.view_height)};
       for (const sv::RtcwEnt& e : r_->game.ents) {

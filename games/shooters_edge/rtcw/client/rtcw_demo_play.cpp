@@ -12,6 +12,8 @@
 #include <atomic>
 #include <bitset>
 #include <cmath>
+#include <cstdlib>
+#include <format>
 #include <mutex>
 #include <optional>
 #include <utility>
@@ -19,6 +21,7 @@
 #include "gen3/oob.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
+#include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -137,8 +140,8 @@ RtcwSceneIn scene_ask(const RtcwDemoView& v, int32_t time_ms, float between) {
           .tags = v.tags.get()};
 }
 
-// A name's number in the shared list of sounds, added to it when new; 0: no name.
-int32_t sound_number(DemoState& s, std::string_view name) {
+// A file's number in the shared list, put there when it is new; 0: none.
+int32_t listed_sound(DemoState& s, std::string_view name) {
   constexpr std::string_view kFolder = "sound/";
   if (name.starts_with(kFolder)) name.remove_prefix(kFolder.size());
   if (name.empty()) return 0;
@@ -157,7 +160,60 @@ int32_t flight_sound(DemoState& s, const Play& p, const Entity& e) {
   if (p.release == gc::RtcwRelease::kMulti && weapon == gc::kRtcwWeaponDynamite &&
       e.team < kUnarmed)
     name = kRtcwDynamiteTicks;
-  return sound_number(s, name);
+  return listed_sound(s, name);
+}
+
+// What drawn effects are heard as, and the darkness when a ghost reaches the player.
+void effects_heard(DemoState& s, Play& p, const RtcwEffectsTold& told) {
+  for (const RtcwEffectSound& sound : told.sounds) {
+    Entity who;
+    who.number = sound.entity;
+    Happened h;
+    h.who = sound.entity >= 0 ? &who : nullptr;
+    std::copy_n(sound.at.data(), 3, h.at);
+    start_sound(s, p, sound.name, RtcwChannel::kAuto, RtcwCueFrom::kEntity, h);
+  }
+  if (p.release == gc::RtcwRelease::kSingle)
+    for (const RtcwEffectHurt& h : told.hurts)
+      p.camera.words.push_back(std::format("cld {} {} {}", h.whom, h.by, int32_t(h.what)));
+  if (told.dark_ms < 0) return;
+  p.hud.dark_from = hud::rtcw_hud_dark(p.hud, p.time_ms);
+  p.hud.dark_since = p.time_ms;
+}
+
+// Where stones that fall in the campaign find the player: the top of the box alone.
+RtcwHead head_of(const Play& p, const Player& ps) {
+  if (p.release != gc::RtcwRelease::kSingle) return {};
+  constexpr float kDeep = 32;
+  RtcwHead head{.entity = ps.client};
+  for (size_t i = 0; i < 3; ++i) {
+    head.least[i] = ps.origin[i] + ps.mins[i];
+    head.most[i] = ps.origin[i] + ps.maxs[i];
+  }
+  head.least[2] = head.most[2] - kDeep;
+  return head;
+}
+
+RtcwBreath breath_told(const DemoState& s) {
+  const auto rule = std::ranges::find(s.serverinfo, "g_enableBreath",
+                                      &std::pair<std::string, std::string>::first);
+  if (rule == s.serverinfo.end()) return RtcwBreath::kInTheCold;
+  const int32_t told = g3::packet_number(rule->second);
+  return told == 0 ? RtcwBreath::kNone : told == 1 ? RtcwBreath::kInTheCold : RtcwBreath::kAll;
+}
+
+// What hums with no entity of the game's hums from a number no entity has, counted down from the
+// last: the same one for as long as it lasts, unless an entity comes to need it.
+void list_hums(DemoState& s, const Play& p, const RtcwEffectsTold& told) {
+  constexpr int32_t kOldMs = 1000, kNumbers = 64;
+  if (std::abs(p.time_ms - told.hums_ms) > kOldMs) return;
+  for (const RtcwEffectHum& hum : told.hums) {
+    DemoEntity& x = s.entities[size_t(gc::kRtcwMaxEntities) - 3 - size_t(hum.cause % kNumbers)];
+    if (x.present) continue;
+    x.origin = {hum.at[0], hum.at[1], hum.at[2]};
+    x.loop = listed_sound(s, hum.name);
+    x.present = x.own_drawn = true;
+  }
 }
 
 // The shared state's entities off the snapshot: the map's moving parts are its to draw.
@@ -223,6 +279,17 @@ void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
   s.eye = seen.at;
   s.angles = seen.angles;
   s.kick = {};
+}
+
+// The objective a match's player stands beside, said for as long as they do.
+void near_told(Play& p, const RtcwDemoView& v) {
+  if (p.release != gc::RtcwRelease::kMulti || !p.map || !p.texts) return;
+  const int32_t n = rtcw_near_ground(p.map->grounds, v.entities, v.player);
+  if (n < 0) return;
+  const size_t row = size_t{kRtcwTextGrounds} + size_t(n);
+  if (row >= p.texts->size()) return;
+  p.hud.objective = "You are near " + (*p.texts)[row];
+  p.hud.objective_since = p.time_ms;
 }
 
 void fades_of_camera(Play& p) {
@@ -363,18 +430,19 @@ void guns_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
   for (size_t n = 0; n < kRtcwGunLoops; ++n) {
     DemoEntity& x = s.entities[size_t(gc::kRtcwMaxEntities) + n];
     x = {};
-    if (n >= p.gun_voices.loops.size()) continue;
-    const RtcwGunLoop& l = p.gun_voices.loops[n];
+    const RtcwGunLoop& l = p.gun_voices.seats[n];
+    if (l.file.empty()) continue;
     x.origin = {l.at[0], l.at[1], l.at[2]};
-    x.loop = sound_number(s, l.file);
+    x.loop = listed_sound(s, l.file);
     x.loop_volume = int(l.volume * kLoudest);
     x.present = x.own_drawn = true;
   }
   for (const RtcwGunCue& c : p.gun_voices.cues) {
     const bool own = c.entity >= 0;
     const auto e = std::ranges::find(v.entities, c.entity, &Entity::number);
-    if (own && e == v.entities.end()) continue;
-    Happened h{.who = own ? &*e : &p.own, .own = c.entity == v.player.client};
+    // The player's own barrels are heard with its other sounds (rtcw_own_sounds.hpp).
+    if (own && (e == v.entities.end() || c.entity == v.player.client)) continue;
+    Happened h{.who = own ? &*e : &p.own};
     std::ranges::copy(c.at, std::begin(h.at));
     start_sound(s, p, c.name, RtcwChannel::kWeapon,
                 own ? RtcwCueFrom::kEntity : RtcwCueFrom::kPlace, h);
@@ -411,6 +479,8 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   }
   take_own_events(s, p, ps);
   own_state_heard(s, p, ps);
+  const RtcwEffectsTold effects = rtcw_take_effects_told();
+  effects_heard(s, p, effects);
   std::bitset<gc::kRtcwMaxEntities> here;
   auto view = std::make_shared<RtcwDemoView>();
   for (const Entity& e : shot.entities) {
@@ -433,9 +503,13 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
   list_entities(s, p, *view);
   guns_heard(s, p, *view);
+  list_hums(s, p, effects);
 
   look(s, p, *view, std::max(frame_ms, 0));
+  near_told(p, *view);
   view->scene.hand = hand_of(p, *view);
+  view->scene.head = head_of(p, copy);
+  view->scene.breath = breath_told(s);
   fades_of_camera(p);
   hud::rtcw_hud_watch(ps, p.time_ms, p.hud);
   p.hud.chosen = ps.weapon;
@@ -675,6 +749,8 @@ void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, flo
   }
   // What the hands do is the earlier frame's until the later one is reached.
   out.scene.hand = a.scene.hand;
+  out.scene.head = a.scene.head;
+  out.scene.breath = a.scene.breath;
   sway_between(a.scene.hand.sway, b.scene.hand.sway, f, out.scene.hand.sway);
   out.time_ms = a.time_ms + int32_t(float(b.time_ms - a.time_ms) * f);
   if (a.camera && b.camera) camera_between(a, b, f, out);

@@ -1,0 +1,38 @@
+// THE FLOW of a picture: which way its lines run at every pixel, and the two steps that redraw a
+// grown picture along it. Smoothing ALONG a line takes the source's texel steps out of it;
+// shocking ACROSS it pulls the blur back into an edge. Together a rounded, stair-stepped ring
+// becomes a ring.
+//
+// ge:summary The way lines run in a picture, and lines redrawn along it: smoothed along, shocked
+// ge:summary across
+// ge:keywords flow structure-tensor coherence line-integral shock-filter sharpen antialias
+// ge:keywords blueprint
+// ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
+#pragma once
+
+#include "blueprint/colour.hpp"
+
+namespace ge::blueprint {
+
+struct Flow {
+  Plane x, y;   // along the line, unit
+  Plane sure;   // 0..1: how much the neighbourhood runs one way
+  Plane slope;  // the gradient's size there, lightness a source texel
+};
+
+// `near` is the neighbourhood's sigma in pixels, `scale` the pixels a source texel.
+Flow flow_of(const LabPlanes& p, float near, float scale);
+
+struct Redraw {
+  int passes = 3;
+  float near = 0.55f;   // of a texel: the neighbourhood a line's way is read from
+  float along = 1.1f;   // texels smoothed along a line, each way
+  float edge = 0.42f;   // texels: the blur the shock looks for an edge in
+  float least = 0.02f;  // lightness a texel: a slope below this is shading and stays soft
+};
+
+// `grain` is how strong the picture's grain is (its deviation): slopes near it are left alone.
+void redraw_lines(LabPlanes& p, int scale, const Redraw& how, float grain);
+
+}  // namespace ge::blueprint

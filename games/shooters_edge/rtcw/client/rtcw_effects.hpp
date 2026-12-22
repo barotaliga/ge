@@ -25,14 +25,22 @@ class Cvars;
 namespace shooters_edge::client {
 
 struct RtcwEffects {
-  int32_t cases_ms = -1;     // cg_brassTime
-  int32_t marks_ms = -1;     // cg_marktime
-  int32_t stains_s = 120;    // cg_bloodTime
-  int32_t shadows = 1;       // cg_shadows: the soft one under a figure at 1 alone
-  int32_t glows = 1;         // cg_coronas: 2 from however far
-  float glows_reach = 1536;  // cg_coronafardist
-  bool particles = true;     // cg_wolfparticles
-  bool blood = true;         // com_blood, off the picture's own switches
+  int32_t cases_ms = -1;         // cg_brassTime
+  int32_t marks_ms = -1;         // cg_marktime
+  int32_t stains_s = 120;        // cg_bloodTime
+  int32_t shadows = 1;           // cg_shadows: the soft one under a figure at 1 alone
+  int32_t glows = 1;             // cg_coronas: 2 from however far
+  float glows_reach = 1536;      // cg_coronafardist
+  bool particles = true;         // cg_wolfparticles
+  float particles_reach = 1024;  // cg_particleDist
+  int32_t particles_thin = 0;    // cg_particleLOD: one in so many is drawn; under 2: all
+  int32_t blink_ms = 100;        // cg_blinktime
+  bool scenery = true;           // cg_drawGamemodels
+  float streak_chance = 0.4f;    // cg_tracerchance: of a round that met a body
+  float streak_half_wide = 0.8f, streak_long = 160;  // cg_tracerwidth, cg_tracerlength
+  float streak_speed = 4500;                         // cg_tracerSpeed
+  float turn_rate = 0.1f;  // cg_swingSpeed: degrees a ms, for legs, torso and head
+  bool blood = true;       // com_blood, off the picture's own switches
 };
 
 // The one the settings write.

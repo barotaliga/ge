@@ -61,9 +61,9 @@ void burn(RtcwGunVoices& v, Holder& h, const RtcwGunHolder& g, const V3& way, in
       g.body && g.weapon == gc::kRtcwWeaponFlamethrower && (g.told->flags & gc::kRtcwFlagDead) == 0;
   if (force <= 0 && !gun) return;
   const float same = way[0] * h.way[0] + way[1] * h.way[1] + way[2] * h.way[2];
-  v.loops.push_back({kHiss, g.at, force > 0 && same < kSwings ? 1.0f : kQuiet});
+  v.loops.push_back({h.entity, kHiss, g.at, force > 0 && same < kSwings ? 1.0f : kQuiet});
   if (force <= 0) return;
-  v.loops.push_back({crackles ? kCrackle : kJet, g.at, 1});
+  v.loops.push_back({h.entity, crackles ? kCrackle : kJet, g.at, 1});
   h.burned_ms = now_ms;
   h.fire = along(g.at, way, kOut * force);
 }
@@ -85,6 +85,26 @@ void zap(RtcwGunVoices& v, Holder& h, const RtcwGunHolder& g, const V3& way, int
   h.zaps_ms = now_ms + kEveryMs + ge::core::int_in(dice, 0, kEveryMs - 1);
   v.cues.push_back({kZap, -1, g.at});
   v.cues.push_back({kZap, -1, along(g.at, way, kOut)});
+}
+
+void seat_loops(RtcwGunVoices& v) {
+  std::array<bool, kRtcwGunLoops> free{}, kept{};
+  for (size_t n = 0; n < kRtcwGunLoops; ++n) free[n] = v.seats[n].file.empty();
+  for (const RtcwGunLoop& l : v.loops) {
+    size_t seat = kRtcwGunLoops;
+    for (size_t n = 0; n < kRtcwGunLoops && seat == kRtcwGunLoops; ++n) {
+      const RtcwGunLoop& was = v.seats[n];
+      if (!kept[n] && was.entity == l.entity && was.file == l.file && was.volume == l.volume)
+        seat = n;
+    }
+    for (size_t n = 0; n < kRtcwGunLoops && seat == kRtcwGunLoops; ++n)
+      if (free[n] && !kept[n]) seat = n;
+    if (seat == kRtcwGunLoops) continue;  // none to be had before the next frame
+    v.seats[seat] = l;
+    kept[seat] = true;
+  }
+  for (size_t n = 0; n < kRtcwGunLoops; ++n)
+    if (!kept[n]) v.seats[n] = {};
 }
 
 Holder& holder_of(RtcwGunVoices& v, int32_t entity) {
@@ -117,11 +137,12 @@ void step_rtcw_gun_voices(RtcwGunVoices& voices, std::span<const RtcwGunHolder> 
   });
   for (const Holder& h : voices.holders)
     if (h.burned_ms >= 0 && now_ms >= h.burned_ms && now_ms - h.burned_ms <= kDiesOutMs)
-      voices.loops.push_back({kRoar, h.fire, 1});
+      voices.loops.push_back({h.entity, kRoar, h.fire, 1});
   std::ranges::stable_sort(voices.loops, [](const RtcwGunLoop& a, const RtcwGunLoop& b) {
     return a.file != b.file ? a.file < b.file : a.volume > b.volume;
   });
   if (voices.loops.size() > kRtcwGunLoops) voices.loops.resize(kRtcwGunLoops);
+  seat_loops(voices);
 }
 
 }  // namespace shooters_edge::client

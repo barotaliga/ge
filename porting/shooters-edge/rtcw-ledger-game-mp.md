@@ -231,7 +231,7 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.g_fastResMsec | g_fastResMsec "1000" (A announce) | protection after a fast revive, ms | game | missing | rank 3:  |
 | cvar.g_knifeonly | g_knifeonly "0" (announce) | knife-only spawn loadouts, no MG42s | game | done | rank 3: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_enforcemaxlives | g_enforcemaxlives "1" (A announce) | temp-ban reconnects that would regain lives | game | missing | rank 3:  |
-| cvar.g_enableBreath | g_enableBreath "1" (SI announce) | cold-breath puffs on players (cgame reads it) | game | missing | rank 3:  |
+| cvar.g_enableBreath | g_enableBreath "1" (SI announce) | cold-breath puffs on players (cgame reads it) | game | done | rtcw/server/rtcw_match_settings; the client reads it |
 | cvar.g_testPain | g_testPain "0" (C) | AI pain debug (SP code) | game | missing | rank 3:  |
 | cvar.g_missionStats | g_missionStats "0" (R) | SP mission end stats; unused in MP | game | missing | rank 3:  |
 | cvar.developer | developer "0" (T) | developer prints | game | missing | rank 3:  |
@@ -469,11 +469,11 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 | wp.sten | Sten | silenced SMG for soldier/LT (either team): 14 damage [10]; 32 clip; reload 3.1 s; 110 ms; overheats (heat 700, cool 300); spread 200; own ammo pool | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
 | wp.mauser | Mauser rifle | soldier (weapon choice 6): 80 damage [20]; 10 clip, 10 reserve at spawn (max 50); 1.2 s between shots; spread 2000 unscoped | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
 | wp.sniperrifle | Sniper scope (scoped Mauser) | soldier with the Mauser: 80 damage [55]; 1.7 s between shots; spread 700; view sways while zoomed; muzzle kick after the shot | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
-| wp.panzerfaust | Panzerfaust | soldier: rocket 400 damage and 400 blast radius [100/120]; 4 rockets at spawn; 750 ms fire delay, 2 s between; soldier charge bar gates it; shakes the ground | game | missing | rank 1:  |
+| wp.panzerfaust | Panzerfaust | soldier: rocket 400 damage and 400 blast radius [100/120]; 4 rockets at spawn; 750 ms fire delay, 2 s between; soldier charge bar gates it; shakes the ground | game | done | `rtcw/defs/rtcw_charges.cpp`, `rtcw/server/rtcw_match_missiles.cpp`; drawn and heard by the client's trails, hits and event sounds |
 | wp.venom | Venom | soldier: rotary gun 20 damage [12]; 500 round belt; spins up 750 ms; 45 ms between shots; overheats (MP limit a quarter of SP's) | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
-| wp.flamethrower | Flamethrower | soldier: 200 fuel; flame chunks collide on the server; range 2500 in MP (850 SP); does not work underwater; sets players burning | game | missing | rank 1:  |
-| wp.grenade_axis | Stielhandgranate (Axis grenade) | 250 damage, blast radius 250 [100/150]; cookable fuse, thrown or dropped on death if held; soldiers 4, engineers 8, medics/LT 1 | game | missing | rank 1:  |
-| wp.grenade_allied | Pineapple grenade (Allied) | same numbers as the Axis grenade [80] | game | missing | rank 1:  |
+| wp.flamethrower | Flamethrower | soldier: 200 fuel; flame chunks collide on the server; range 2500 in MP (850 SP); does not work underwater; sets players burning | game | done | rtcw/server/rtcw_match_flames.cpp: the puffs, whom each finds and the burning; drawn in rtcw/client/rtcw_flames.cpp |
+| wp.grenade_axis | Stielhandgranate (Axis grenade) | 250 damage, blast radius 250 [100/150]; cookable fuse, thrown or dropped on death if held; soldiers 4, engineers 8, medics/LT 1 | game | done | `rtcw/defs/rtcw_charges.cpp`, `rtcw/server/rtcw_match_missiles.cpp`; drawn and heard by the client's trails, hits and event sounds |
+| wp.grenade_allied | Pineapple grenade (Allied) | same numbers as the Axis grenade [80] | game | done | `rtcw/defs/rtcw_charges.cpp`, `rtcw/server/rtcw_match_missiles.cpp`; drawn and heard by the client's trails, hits and event sounds |
 | wp.dynamite | Dynamite | engineer: thrown "Dynamite is set, but NOT armed!"; unarmed sinks away after 15 s; armed fuse 30 s; 600 damage, radius 600; cannot be shot in MP | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | wp.pliers | Pliers | engineer: arm/disarm dynamite, repair MG42 (see Class tools) | game | done | `rtcw/server/rtcw_match_mounted.hpp` |
 | wp.syringe | Syringe | medic: revive (10 per life, refunded on a miss) | game | done | `rtcw/server/rtcw_match_tools.hpp` |
@@ -492,18 +492,18 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 | move.speeds | run, sprint and crouch speed | g_speed 320 times the run scale 0.8; sprint 1.1; crouch 0.25 (set at every spawn) | game | missing | rank 1:  |
 | move.sprint | stamina and sprint | sprint while moving and not crouched drains the stamina bar (max 20000) at 5000 per second in MP; it refills at 500 per second, 1000 per second above 5000 | game | missing | rank 1:  |
 | move.sprint_powerup | stamina powerup | the no-fatigue powerup is spent first while sprinting and doubles recharge | game | missing | rank 2:  |
-| move.jump_cost | jump costs stamina in MP | each jump takes 2500 stamina; a new jump is refused within 850 ms of the last | game | missing | rank 1:  |
-| move.heavy_slow | heavy weapons slow you | holding the Venom or Panzerfaust halves speed; the flamethrower cuts it to 70% (only while held) | game | missing | rank 1:  |
-| move.lean | leaning | lean left/right up to 28 units over 200 ms (back in 300 ms), stopped by walls; no strafing while leaned; not while firing or throwing dynamite; grenades can't be thrown leaning | game | missing | rank 1:  |
+| move.jump_cost | jump costs stamina in MP | each jump takes 2500 stamina; a new jump is refused within 850 ms of the last | game | done | `rtcw/defs/rtcw_move.cpp`, held to the recorded moves |
+| move.heavy_slow | heavy weapons slow you | holding the Venom or Panzerfaust halves speed; the flamethrower cuts it to 70% (only while held) | game | done | rtcw/defs/rtcw_move_ways.cpp |
+| move.lean | leaning | lean left/right up to 28 units over 200 ms (back in 300 ms), stopped by walls; no strafing while leaned; not while firing or throwing dynamite; grenades can't be thrown leaning | game | done | `rtcw/defs/rtcw_move.cpp`, held to the recorded moves |
 | move.lock | locked while getting up | a revived player is frozen (2.1 s get-up) and limbo players can't move | game | done | `rtcw/server/rtcw_match.hpp` |
 | move.limbo | limbo movement | a limbo player has no body; their view follows a teammate | game | done | `rtcw/server/rtcw_match.hpp` |
-| move.pistol_semi | semi-automatic pistols | in MP the Luger and Colt refire as fast as the trigger is released and pressed (within 150 ms of the cycle) | game | missing | rank 2:  |
-| move.panzer_charge | Panzerfaust needs a full bar | it won't fire until the soldier (or LT) charge time has passed since the last class use; after firing, Panzerfaust, smoke and dynamite switch away (no ammo event) | game | missing | rank 1:  |
-| move.panzer_spinup | Panzerfaust spin-up | MP adds a spin-up sound and a 750 ms fire delay | game | missing | rank 2:  |
-| move.zoom_fire | LT fires while zoomed | zoomed binoculars in MP make the fire button call artillery (500 ms delay) instead of being ignored | game | missing | rank 1:  |
-| move.sniper_kick | rifle spread after a shot | the scoped rifle's aim spread jumps to full after each MP shot and centre-view is blocked for 1 s | game | missing | rank 2:  |
-| move.dynamite_timer | dynamite in hand | the dynamite timer starts at 5 s minimum in MP (SP counts up from 0) | game | missing | rank 3:  |
-| move.flame_range | flamethrower range | 2500 in MP, 850 in SP | game | missing | rank 2:  |
+| move.pistol_semi | semi-automatic pistols | in MP the Luger and Colt refire as fast as the trigger is released and pressed (within 150 ms of the cycle) | game | done | `rtcw/defs/rtcw_hands_mp.cpp`, held to the recorded steps |
+| move.panzer_charge | Panzerfaust needs a full bar | it won't fire until the soldier (or LT) charge time has passed since the last class use; after firing, Panzerfaust, smoke and dynamite switch away (no ammo event) | game | done | `rtcw/defs/rtcw_hands_mp.cpp`, held to the recorded steps |
+| move.panzer_spinup | Panzerfaust spin-up | MP adds a spin-up sound and a 750 ms fire delay | game | done | `rtcw/defs/rtcw_hands_mp.cpp`, held to the recorded steps; heard in `rtcw/client/rtcw_event_sounds.cpp` |
+| move.zoom_fire | LT fires while zoomed | zoomed binoculars in MP make the fire button call artillery (500 ms delay) instead of being ignored | game | done | `rtcw/server/rtcw_match_arms.hpp` (the artillery called) |
+| move.sniper_kick | rifle spread after a shot | the scoped rifle's aim spread jumps to full after each MP shot and centre-view is blocked for 1 s | game | done | `rtcw/defs/rtcw_hands_mp.cpp`, held to the recorded steps |
+| move.dynamite_timer | dynamite in hand | the dynamite timer starts at 5 s minimum in MP (SP counts up from 0) | game | done | `rtcw/defs/rtcw_hands_mp.cpp`, held to the recorded steps |
+| move.flame_range | flamethrower range | 2500 in MP, 850 in SP | game | done | rtcw/server/rtcw_match_flames.cpp |
 
 ## Spawn table: multiplayer-only and multiplayer-different entities
 
@@ -659,35 +659,35 @@ Lines read "<victim> <message> <killer><message2>" in the notify area; the wordi
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| obit.suicide | "committed suicide" | the kill command or a script suicide | game | missing | rank 1:  |
-| obit.falling | "fell to his death" | falling damage | game | missing | rank 1:  |
-| obit.crush | "was crushed" | a mover | game | missing | rank 1:  |
-| obit.water | "drowned" | drowning | game | missing | rank 1:  |
-| obit.slime | "died by toxic materials" | slime | game | missing | rank 1:  |
-| obit.trigger_hurt | "was killed" | a hurt brush | game | missing | rank 1:  |
-| obit.self.dynamite | "dynamited himself to pieces" | own dynamite | game | missing | rank 1:  |
-| obit.self.grenade | "dove on his own grenade" | own grenade | game | missing | rank 1:  |
-| obit.self.rocket | "vaporized himself" | own Panzerfaust | game | missing | rank 1:  |
-| obit.self.airstrike | "obliterated himself" | own airstrike or artillery | game | missing | rank 1:  |
-| obit.self.explosion | "died in his own explosion" | other own blasts | game | missing | rank 2:  |
-| obit.self.other | "killed himself" | any other self kill | game | missing | rank 1:  |
-| obit.knife | "was stabbed by" ... "'s knife" | knife | game | missing | rank 1:  |
-| obit.luger | "was killed by" ... "'s Luger 9mm" | Luger | game | missing | rank 1:  |
-| obit.colt | "was killed by" ... " 's .45ACP 1911" | Colt (note the space before the apostrophe, as shipped) | game | missing | rank 1:  |
-| obit.mp40 | "was killed by" ... "'s MP40" | MP40 | game | missing | rank 1:  |
-| obit.thompson | "was killed by" ... "'s Thompson" | Thompson | game | missing | rank 1:  |
-| obit.sten | "was killed by" ... "'s Sten" | Sten | game | missing | rank 1:  |
-| obit.mauser | "was killed by" ... "'s Mauser" | Mauser | game | missing | rank 1:  |
-| obit.sniper | "was killed by" ... "'s sniper rifle" | scoped Mauser | game | missing | rank 1:  |
-| obit.dynamite | "was blasted by" ... "'s dynamite" | dynamite | game | missing | rank 1:  |
-| obit.panzer | "was blasted by" ... "'s Panzerfaust" | Panzerfaust | game | missing | rank 1:  |
-| obit.grenade | "was exploded by" ... "'s grenade" | either grenade | game | missing | rank 1:  |
-| obit.venom | "was ventilated by" ... "'s Venom" | Venom | game | missing | rank 1:  |
-| obit.flamer | "was cooked by" ... "'s flamethrower" | flamethrower | game | missing | rank 1:  |
-| obit.mg42 | "was perforated by" ... "'s crew-served MG42" | mounted MG42 | game | missing | rank 1:  |
-| obit.support | "was blasted by" ... "'s support fire" | airstrike or artillery | game | missing | rank 1:  |
-| obit.default | "was killed by" | any other weapon | game | missing | rank 2:  |
-| obit.teamkill | "WAS KILLED BY TEAMMATE" (red) | team games: a teammate's kill, whatever the weapon | game | missing | rank 1:  |
+| obit.suicide | "committed suicide" | the kill command or a script suicide | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.falling | "fell to his death" | falling damage | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.crush | "was crushed" | a mover | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.water | "drowned" | drowning | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.slime | "died by toxic materials" | slime | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.trigger_hurt | "was killed" | a hurt brush | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.self.dynamite | "dynamited himself to pieces" | own dynamite | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.self.grenade | "dove on his own grenade" | own grenade | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.self.rocket | "vaporized himself" | own Panzerfaust | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.self.airstrike | "obliterated himself" | own airstrike or artillery | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.self.explosion | "died in his own explosion" | other own blasts | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.self.other | "killed himself" | any other self kill | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.knife | "was stabbed by" ... "'s knife" | knife | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.luger | "was killed by" ... "'s Luger 9mm" | Luger | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.colt | "was killed by" ... " 's .45ACP 1911" | Colt (note the space before the apostrophe, as shipped) | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.mp40 | "was killed by" ... "'s MP40" | MP40 | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.thompson | "was killed by" ... "'s Thompson" | Thompson | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.sten | "was killed by" ... "'s Sten" | Sten | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.mauser | "was killed by" ... "'s Mauser" | Mauser | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.sniper | "was killed by" ... "'s sniper rifle" | scoped Mauser | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.dynamite | "was blasted by" ... "'s dynamite" | dynamite | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.panzer | "was blasted by" ... "'s Panzerfaust" | Panzerfaust | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.grenade | "was exploded by" ... "'s grenade" | either grenade | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.venom | "was ventilated by" ... "'s Venom" | Venom | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.flamer | "was cooked by" ... "'s flamethrower" | flamethrower | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.mg42 | "was perforated by" ... "'s crew-served MG42" | mounted MG42 | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.support | "was blasted by" ... "'s support fire" | airstrike or artillery | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.default | "was killed by" | any other weapon | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
+| obit.teamkill | "WAS KILLED BY TEAMMATE" (red) | team games: a teammate's kill, whatever the weapon | game | done | `rtcw/hud/rtcw_match_deaths.cpp` |
 | obit.mg_unknown | "%s was riddled by machinegun fire" | a machinegun kill with no known attacker | game | missing | rank 2:  |
 | obit.unknown | "%s died." | anything else with no attacker | game | missing | rank 1:  |
 | obit.cp.you_killed | cp "You killed %s" / "You killed TEAMMATE %s" (red) | centre print to the killer in team games | game | missing | rank 1:  |

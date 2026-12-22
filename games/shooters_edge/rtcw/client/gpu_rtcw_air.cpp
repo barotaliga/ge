@@ -7,10 +7,12 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_air.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <iterator>
 #include <string>
 
 #include "gen3/figure.hpp"
+#include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_surfaces.hpp"
 
@@ -27,6 +29,13 @@ constexpr uint32_t kRibbonPieces = 2048;  // lengths of every ribbon
 
 constexpr uint32_t kFlatFaces[6] = {0, 1, 2, 0, 2, 3};
 constexpr float kFlatSt[4][2] = {{0, 0}, {0, 1}, {1, 1}, {1, 0}};
+
+// A number of a puff's own, the same for as long as it lasts.
+uint32_t mixed(const RtcwPuff& p) {
+  uint32_t n = static_cast<uint32_t>(p.from_ms);
+  for (const float c : p.at) n = (n ^ std::bit_cast<uint32_t>(c)) * 2654435761U;
+  return n >> 8;
+}
 
 }  // namespace
 
@@ -126,13 +135,25 @@ void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
   RtcwSpiritsTold told{.haunts = scene.haunts, .gates = scene.gates};
   std::copy_n(eye.at, 3, told.eye.begin());
   step_rtcw_spirits(spirits_, told, scene.time_ms, dice, haunted, trails);
+  RtcwEffectsTold& heard = rtcw_effects_told();
+  for (const RtcwEffectSound& sound : spirits_.heard) heard.hear(sound);
+  for (const RtcwSpirits::Touch& t : spirits_.touches)
+    heard.hurt({.whom = t.whom, .by = t.caller, .what = RtcwEffectBlow::kSpirit});
+  heard.hums = spirits_.hums;
+  heard.hums_ms = scene.time_ms;
+  if (std::ranges::any_of(spirits_.touches, [](const RtcwSpirits::Touch& t) { return t.darkens; }))
+    heard.dark_ms = scene.time_ms;
   step_rtcw_bolts(bolts_, sources, targets, eye, scene.time_ms, dice, sweep);
   std::ranges::copy(bolts_.lights, std::back_inserter(lights_));
 }
 
 // Every puff of one picture is one mesh.
 void RtcwAirDrawn::add_puffs(g3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms,
-                             bool particles) {
+                             const RtcwEffects& on) {
+  // One in so many is kept, and it is the same ones from frame to frame.
+  const auto kept = [&on](uint32_t n) {
+    return on.particles_thin <= 1 || n % static_cast<uint32_t>(on.particles_thin) == 0;
+  };
   puffs_.clear();
   for (const RtcwFlames::Shown& s : flames_.shown) {
     RtcwPuffLook& p = puffs_.emplace_back(RtcwPuffLook{.picture = flame_materials_ + s.picture});
@@ -141,10 +162,12 @@ void RtcwAirDrawn::add_puffs(g3::MeshList& list, const RtcwGlowEye& eye, int32_t
   }
   RtcwPuffLook look;
   for (const RtcwPuff& p : trails.puffs)
-    if ((particles || !rtcw_is_particle(p.kind)) && rtcw_puff_look(p, eye, now_ms, &look))
+    if ((!rtcw_is_particle(p.kind) || (on.particles && kept(mixed(p)))) &&
+        rtcw_puff_look(p, eye, now_ms, &look, on.particles_reach))
       puffs_.push_back(look);
+  uint32_t flake = 0;
   for (const RtcwSnow::Flake& f : snow_.flakes)
-    if (particles && rtcw_flake_look(f, eye, &look)) {
+    if (on.particles && kept(flake++) && rtcw_flake_look(f, eye, &look, on.particles_reach)) {
       look.picture = snow_materials_ + (f.bubble ? 1 : 0);
       puffs_.push_back(look);
     }
@@ -216,9 +239,10 @@ void RtcwAirDrawn::add_ribbons(g3::MeshList& list, const RtcwGlowEye& eye, int32
   }
 }
 
-void RtcwAirDrawn::add(g3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms, bool particles) {
+void RtcwAirDrawn::add(g3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms,
+                       const RtcwEffects& on) {
   add_ribbons(list, eye, now_ms);
-  add_puffs(list, eye, now_ms, particles);
+  add_puffs(list, eye, now_ms, on);
 }
 
 }  // namespace shooters_edge::client
