@@ -141,7 +141,8 @@ CasterRooms::CasterRooms(const Map& map, std::span<const CasterBox> boxes) : map
   std::array<uint32_t, 64> leaves;
   for (const CasterBox& b : boxes) {
     const std::array<float, 3> lo = in_map(b.lo), hi = in_map(b.hi);
-    const uint32_t n = box_leaves(map, lo.data(), hi.data(), leaves.data(), leaves.size());
+    const uint32_t n =
+        box_leaves(map, lo.data(), hi.data(), leaves.data(), uint32_t(leaves.size()));
     const std::span<const uint32_t> in =
         std::span(leaves).first(std::min<size_t>(n, leaves.size()));
     const size_t before = clusters_.size();

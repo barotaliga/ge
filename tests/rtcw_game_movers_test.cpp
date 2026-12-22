@@ -1,0 +1,176 @@
+// Moving brushes as seen and heard (rtcw/server/rtcw_game_movers.hpp): the model in a brush's
+// place, its light and size, and what doors say as they open, shut and are found locked.
+//
+// ge:summary Tests: Return to Castle Wolfenstein's movers' looks and the noises its doors make
+// ge:keywords test rtcw mover model2 modelscale door-sound locked quiet kicked
+// ge:skill shooter testing
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "brush/read.hpp"
+#include "brush/trace.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+
+namespace br = ge::brush;
+namespace sv = shooters_edge::server;
+
+namespace {
+
+// A floor with the player at its start, and the things named, numbered from 1 as given; a thing
+// with a model has the box of that number.
+class Yard {
+ public:
+  explicit Yard(const std::vector<std::string>& things, const std::string& script = {}) {
+    br::BrushWorld world;
+    world.models.resize(2);
+    const float floor[2][3] = {{-2000, -2000, -32}, {2000, 2000, 0}};
+    const float box[2][3] = {{-32, -8, -8}, {32, 8, 8}};
+    world.models[0].push_back(br::box_brush(floor[0], floor[1]));
+    world.models[1].push_back(br::box_brush(box[0], box[1]));
+    std::string text =
+        R"({"classname" "worldspawn"} {"classname" "info_player_start" "origin" "0 0 24"})";
+    for (const std::string& thing : things) text += "{" + thing + "}";
+    std::string why;
+    std::vector<uint8_t> bytes;
+    CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
+    CHECK_MSG(br::read_bsp(bytes, &map_, &why), why);
+    tracer_ = std::make_unique<br::BrushTracer>(map_);
+    r->set.max_clients = 2;
+    r->set.entity_script = script;
+    CHECK_MSG(sv::rtcw_rules_start(*r, text, sv::rtcw_brush_collide(*tracer_), now_, 5), r->fault);
+    CHECK(sv::rtcw_rules_connect(*r, 0, "\\name\\BJ", true).empty());
+    sv::rtcw_rules_begin(*r, 0);
+    r->game.clients[0].origin[2] = 24.125f;
+    pass(50);
+  }
+
+  void pass(int32_t ms) {
+    for (const int32_t end = now_ + ms; now_ < end;) sv::rtcw_rules_frame(*r, now_ += 50);
+  }
+  static int32_t number(int n) { return sv::kRtcwSpFirstEntity + n; }
+  sv::RtcwEnt& thing(int n) { return r->game.ents[size_t(number(n))]; }
+  // What thing `n` says now, by the files' names, first to last.
+  std::string says(int n) {
+    std::string out;
+    const auto& s = thing(n).s;
+    for (int32_t at = std::max(s.event_sequence - 4, 0); at < s.event_sequence; ++at)
+      out += name_of(s.event_parms[size_t(at & 3)]) + " ";
+    return out;
+  }
+  std::string name_of(int32_t sound) const {
+    return sound == 0 ? "none" : r->texts[size_t(sv::kRtcwSpTextSounds) + size_t(sound)];
+  }
+  void open(int n, sv::RtcwDoorManner manner) { r->breaks.doors.push_back({number(n), 0, manner}); }
+  void use(int n) { sv::rtcw_use_entity(*r, number(n), -1); }
+
+  std::unique_ptr<sv::RtcwGameRules> r = std::make_unique<sv::RtcwGameRules>();
+
+ private:
+  br::Map map_;
+  std::unique_ptr<br::BrushTracer> tracer_;
+  int32_t now_ = 1000;
+};
+
+}  // namespace
+
+TEST(a_mover_shows_the_model_the_light_and_the_size_its_map_gives_it) {
+  Yard y({R"("classname" "script_mover" "scriptname" "truck" "model" "*1" "origin" "0 300 60"
+             "model2" "models/truck.md3" "modelscale" "1.5" "light" "40" "color" "1 0.5 0")",
+          R"("classname" "func_static" "model" "*1" "origin" "0 600 60")"});
+  const auto& s = y.thing(1).s;
+  CHECK(y.r->texts[size_t(sv::kRtcwSpTextModels + s.model2)] == "models/truck.md3");
+  CHECK(s.density == sv::kRtcwMoverScaled && s.angles2[0] == 1.5f && s.angles2[2] == 1.5f);
+  CHECK(s.constant_light == (255 | 127 << 8 | 10 << 24));
+  CHECK(y.thing(2).s.model2 == 0 && y.thing(2).s.density == 0 && y.thing(2).s.constant_light == 0);
+}
+
+TEST(a_door_says_when_it_sets_out_and_comes_to_its_end) {
+  Yard y({R"("classname" "func_door" "model" "*1" "origin" "0 300 60" "type" "3" "angle" "0"
+             "wait" "1" "speed" "100")",
+          R"("classname" "func_door" "model" "*1" "origin" "0 600 60" "angle" "0")"});
+  y.pass(4000);
+  y.open(1, sv::RtcwDoorManner::kPlain);
+  y.open(2, sv::RtcwDoorManner::kPlain);
+  y.pass(100);
+  CHECK(y.says(1) == "door3_open ");
+  CHECK(y.name_of(y.thing(1).s.loop_sound) == "door3_loopo");
+  y.pass(600);
+  CHECK(y.says(1) == "door3_open door3_endo " && y.thing(1).s.loop_sound == 0);
+  y.pass(1000);
+  CHECK(y.name_of(y.thing(1).s.loop_sound) == "door3_loopc");
+  y.pass(600);
+  CHECK(y.says(1).ends_with("door3_close door3_endc ") && y.thing(1).s.loop_sound == 0);
+  CHECK(y.says(2).empty());  // no type, no noise
+  y.pass(1500);
+  CHECK(y.says(1).empty());
+}
+
+TEST(a_swinging_door_is_quiet_when_used_softly_and_loud_when_kicked) {
+  using Manner = sv::RtcwDoorManner;
+  for (const auto& [manner, said] :
+       {std::pair{Manner::kSoft, "door1_openq door1_endoq door1_closeq door1_endcq "},
+        std::pair{Manner::kKicked, "door1_kicked door1_kickedend door1_close door1_endc "}}) {
+    Yard y({R"("classname" "func_door_rotating" "model" "*1" "origin" "0 300 60" "type" "1"
+               "speed" "200" "wait" "0.1")"});
+    y.pass(4000);
+    y.open(1, manner);
+    y.pass(1000);
+    CHECK_MSG(y.says(1) == said, y.says(1));
+  }
+}
+
+TEST(a_door_that_starts_open_says_the_other_ways_words) {
+  Yard y({R"("classname" "func_door" "model" "*1" "origin" "0 300 60" "type" "2" "angle" "0"
+             "spawnflags" "1" "speed" "100")"});
+  y.pass(4000);
+  y.open(1, sv::RtcwDoorManner::kPlain);
+  y.pass(100);
+  CHECK(y.says(1) == "door2_close ");
+}
+
+TEST(a_locked_door_rattles_and_a_button_clicks) {
+  Yard y({R"("classname" "func_door" "model" "*1" "origin" "0 300 60" "type" "2" "key" "-1")",
+          R"("classname" "func_button" "model" "*1" "origin" "0 600 60" "angle" "0")"});
+  y.open(1, sv::RtcwDoorManner::kPlain);
+  y.pass(50);
+  CHECK(y.says(1) == "door2_locked ");
+  y.pass(4000);
+  y.open(2, sv::RtcwDoorManner::kPlain);
+  y.pass(50);
+  CHECK(y.says(2) == "sound/movers/switches/butn2.wav ");
+}
+
+TEST(no_door_is_heard_opening_in_the_first_four_seconds) {
+  Yard y({R"("classname" "func_door" "model" "*1" "origin" "0 300 60" "type" "2" "angle" "0")"});
+  y.open(1, sv::RtcwDoorManner::kPlain);
+  y.pass(50);
+  CHECK(y.says(1).empty() && y.thing(1).s.loop_sound == 0);
+}
+
+TEST(what_a_script_leaves_to_say_reaches_the_clients_once) {
+  Yard y({R"("classname" "script_mover" "scriptname" "truck" "model" "*1" "origin" "0 300 60")"});
+  auto& scene = y.r->campaign.scene;
+  const int32_t truck = y.number(1);
+  scene.loops.push_back({truck, "sound/vehicles/idle.wav"});
+  scene.words.emplace_back("mu_stop 500");
+  scene.music = {"sound/music/a", "sound/music/b"};
+  scene.stats = true;
+  y.r->game.anims.sounds.push_back({truck, "sound/vehicles/horn.wav"});
+  y.r->out.clear();
+  y.pass(50);
+  CHECK(y.name_of(y.thing(1).s.loop_sound) == "sound/vehicles/idle.wav");
+  CHECK(y.says(1) == "sound/vehicles/horn.wav ");
+  CHECK(y.r->out.size() == 1 && y.r->out[0].client == -1 && y.r->out[0].text == "mu_stop 500");
+  CHECK(y.r->texts[size_t(sv::kRtcwSpTextNextTrack)] == "sound/music/b");
+  CHECK(!scene.stats && scene.loops.empty() && scene.music.empty());
+  scene.loops.push_back({truck, ""});
+  y.pass(1500);
+  CHECK(y.thing(1).s.loop_sound == 0 && y.says(1).empty() && y.r->out.size() == 1);
+}

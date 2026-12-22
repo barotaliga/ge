@@ -154,10 +154,7 @@ int smallest_team(const SessionHost& h) {
 // A fresh token, never 0 (a new player's) and never one in use.
 uint64_t new_token(SessionHost& h) {
   for (;;) {
-    const auto hi = static_cast<uint64_t>(core::next(h.rng) * 4294967296.0);
-    const auto lo = static_cast<uint64_t>(core::next(h.rng) * 4294967296.0);
-    const uint64_t t = hi << 32 | lo;
-    if (t == 0) continue;
+    const uint64_t t = draw_secret(h.secrets);
     bool used = false;
     for (int s = 0; s < h.config.max_players; s++) used |= h.tokens[s] == t;
     if (!used) return t;
@@ -441,7 +438,7 @@ void session_host_init(SessionHost& host, const SessionConfig& config, Node& nod
   host.config.settings_max = std::min(config.settings_max, kMaxMessage - 8);
   host.config.chat_max = std::min(config.chat_max, kMaxMessage - 8);
   host.node = &node;
-  host.rng = core::make_rng(static_cast<uint32_t>(config.seed ^ (config.seed >> 32)));
+  host.secrets = {secret_seed(*node.transport, config.seed)};
   for (int s = 0; s < kMaxPlayers; s++) host.seat_peer[s] = -1;
   for (int p = 0; p < kMaxPeers; p++) host.peer_seat[p] = kNoPlayer;
   host.roster_at = now_us;

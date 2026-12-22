@@ -217,6 +217,16 @@ void stab(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
                 .cause = gc::kRtcwDeathKnife});
 }
 
+// The tesla gun drives the player who fires it back, along the ground however they aim.
+void drive_back(RtcwGameRules& r, int32_t slot) {
+  constexpr float kStanding = 100, kInAir = 32;
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const bool in_air = ps.ground_entity == gc::kRtcwEntityNone;
+  const sh::Vec3f ahead = sh::angle_vectors({0, ps.view_angles[1], ps.view_angles[2]}).forward;
+  ps.velocity[0] -= ahead.x * (in_air ? kInAir : kStanding);
+  ps.velocity[1] -= ahead.y * (in_air ? kInAir : kStanding);
+}
+
 void fire(RtcwGameRules& r, int32_t slot) {
   const int32_t weapon = r.game.clients[size_t(slot)].weapon;
   const gc::RtcwGun* gun = gc::rtcw_sp_gun(weapon);
@@ -237,6 +247,8 @@ void fire(RtcwGameRules& r, int32_t slot) {
     }
   }
   if (const gc::RtcwCharge* charge = gc::rtcw_sp_charge(weapon)) rtcw_launch(r, slot, *charge);
+  const bool cast = (r.game.ents[size_t(slot)].r.sv_flags & kRtcwSvCast) != 0;
+  if (weapon == gc::kRtcwWeaponTesla && !cast) drive_back(r, slot);
   rtcw_campaign_fired(r.game, r.campaign, slot, weapon);
 }
 

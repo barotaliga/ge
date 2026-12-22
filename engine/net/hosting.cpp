@@ -70,13 +70,6 @@ bool due(const Hosting& h, bool listed, int64_t now_us) {
   return !h.acked && now_us - h.sent_us >= h.config.ask_us;
 }
 
-uint64_t draw64(uint64_t seed) {
-  core::Rng rng = core::make_rng(static_cast<uint32_t>(seed ^ (seed >> 32)) ^ 0x5e551017u);
-  const auto hi = static_cast<uint64_t>(core::next(rng) * 4294967296.0);
-  const auto lo = static_cast<uint64_t>(core::next(rng) * 4294967296.0);
-  return (hi << 32 | lo) | 1;
-}
-
 }  // namespace
 
 const char* visibility_name(Visibility v) {
@@ -122,7 +115,10 @@ void start(Hosting& h, const HostingConfig& config, Node& node, SessionHost* ses
   h.unlist_left = 0;
   node.config.keep_foreign = true;  // the pings and the rendezvous's answers arrive there
   h.registering = config.visibility != Visibility::lan && config.rendezvous.family != Family::none;
-  if (h.registering && !h.config.session) h.config.session = draw64(config.seed);
+  if (h.registering && !h.config.session) {
+    SecretStream secrets{secret_seed(*node.transport, config.seed)};
+    h.config.session = draw_secret(secrets);
+  }
   if (!h.registering) h.config.session = 0;
   if (h.registering) {
     ReachConfig rc = config.reach;

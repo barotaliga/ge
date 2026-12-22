@@ -317,30 +317,17 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   return b;
 }
 
-}  // namespace
-
-size_t ragdoll_own_points(const Ragdoll& b, std::array<int32_t, rg::kMaxPoints>& own) {
-  size_t n = 0;
-  for (int32_t i = 0; i < b.body.points; i++)
-    if (b.own_points.none() || b.own_points[size_t(i)]) own[n++] = i;
-  return n;
-}
-
-namespace {
-
 // After a step: a body that has touched ground soaks up its fall and comes to rest (the constants
 // above).
 void settle(Ragdoll& b) {
   rg::Body& body = b.body;
   const double dt = body.s.dt_s;
   if (body.points <= 0) return;
-  std::array<int32_t, rg::kMaxPoints> own{};
-  const auto n = int32_t(ragdoll_own_points(b, own));
+  const auto n = size_t(body.points);
   bool down = false;
   double ground = 0, top = 0;
-  for (int32_t j = 0; j < n; j++) {
-    const auto k = size_t(own[size_t(j)]);
-    top = j == 0 ? body.at[k].y : std::max(top, body.at[k].y);
+  for (size_t k = 0; k < n; k++) {
+    top = k == 0 ? body.at[k].y : std::max(top, body.at[k].y);
     if (body.touch_n[k].y < kGroundUp) continue;
     ground = down ? std::min(ground, body.touch_at[k].y) : body.touch_at[k].y;
     down = true;
@@ -350,11 +337,10 @@ void settle(Ragdoll& b) {
   if (!lying && b.ground_s == 0) return;  // still standing or falling: the body has not landed
   b.ground_s += dt;
   Vec3 mean{0, 0, 0};
-  for (int32_t j = 0; j < n; j++) {
-    const auto k = size_t(own[size_t(j)]);
+  for (size_t k = 0; k < n; k++) {
     mean = add(mean, sub(body.at[k], body.last[k]));
   }
-  mean = mul(mean, 1.0 / n);
+  mean = mul(mean, 1.0 / double(n));
   // The whole body's slide along the ground loses kGripG of gravity's speed a second while it lies.
   Vec3 slide = mean;
   if (down) {
@@ -365,8 +351,7 @@ void settle(Ragdoll& b) {
     slide = Vec3{kept.x, mean.y, kept.z};
   }
   double fastest = 0;
-  for (int32_t j = 0; j < n; j++) {
-    const auto k = size_t(own[size_t(j)]);
+  for (size_t k = 0; k < n; k++) {
     const Vec3 v = add(slide, sub(sub(body.at[k], body.last[k]), mean));
     body.last[k] = sub(body.at[k], v);
     fastest = std::max(fastest, length(v) / dt);

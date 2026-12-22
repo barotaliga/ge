@@ -16,12 +16,6 @@ namespace ge::net {
 
 namespace {
 
-uint64_t draw64(core::Rng& rng) {
-  const auto hi = static_cast<uint64_t>(core::next(rng) * 4294967296.0);
-  const auto lo = static_cast<uint64_t>(core::next(rng) * 4294967296.0);
-  return (hi << 32 | lo) | 1;  // never 0, the "none in flight" nonce
-}
-
 void ask_page(Directory& d, int page, int64_t now_us) {
   uint8_t out[reach_wire::kListAsk];
   Writer w = make_writer(out, sizeof out);
@@ -174,7 +168,7 @@ void ping(Directory& d, int64_t now_us) {
   }
   if (!next) return;
   const int k = next->pings_sent++;
-  next->ping_nonce[k] = draw64(d.rng);
+  next->ping_nonce[k] = draw_secret(d.secrets);
   next->ping_at_us[k] = now_us;
   lan_probe(*d.transport, (next->from & kFoundLan) ? next->lan : next->internet, d.config.protocol,
             next->ping_nonce[k], now_us);
@@ -199,7 +193,7 @@ bool contains(const char* name, const char* part) {
 void directory_init(Directory& d, const DirectoryConfig& config, Transport& transport) {
   d.config = config;
   d.transport = &transport;
-  d.rng = core::make_rng(static_cast<uint32_t>(config.seed ^ (config.seed >> 32)));
+  d.secrets = {secret_seed(transport, config.seed)};
   d.refreshed_us = -1;
   d.entries.clear();
   d.stats = DirectoryStats{};
@@ -207,7 +201,7 @@ void directory_init(Directory& d, const DirectoryConfig& config, Transport& tran
 
 void directory_refresh(Directory& d, int64_t now_us) {
   d.entries.clear();
-  d.nonce = draw64(d.rng);
+  d.nonce = draw_secret(d.secrets);
   d.refreshed_us = now_us;
   d.next_ping_us = now_us;
   d.pages = 0;

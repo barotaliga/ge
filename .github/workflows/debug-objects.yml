@@ -1,0 +1,66 @@
+# MAIN'S DEBUG OBJECTS, COMPILED ONCE FOR EVERY DEVELOPMENT CONTAINER. A container builds the debug
+# preset (GCC, ASan), and merging main in had each one compile again what main changed. Here four
+# runners compile that preset after every merge, and `tools/ccache-share.sh pull`, which every build
+# runs first, takes the newest good run's artifacts into the container's compiler cache: the whole
+# tree then builds in about a minute, and a thread compiles only its own change.
+#
+# An entry is found by its compile line, so this one is a container's to the letter: the checkout's
+# path, the compiler's name (c++, CMake's own choice), and the launcher cmake/CompilerCache.cmake
+# writes. Setting CXX or CMAKE_CXX_COMPILER_LAUNCHER here would make every entry useless there.
+name: debug-objects
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write  # deleting the cache a newer one replaces
+
+# Dispatched on another branch it does all but the save, and GE_CCACHE_PULL_RUN=<its id> tries it.
+# A push that lands while one is compiling waits as the one pending run, on the newest tree.
+concurrency:
+  group: debug-objects-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+  CCACHE_MAXSIZE: 3G
+
+jobs:
+  # From an empty cache a share takes 20 minutes.
+  share:
+    name: compile (${{ matrix.share }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        share: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/compile-share
+        with:
+          preset: debug
+          cache: ccache-debug-tree
+          artifact: debug-objects
+          share: ${{ matrix.share }}
+          shares: 4
+          root: /home/user/ge
+          days: 2
+
+  save:
+    needs: share
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/join-shares
+        with:
+          artifact: debug-objects
+      - if: github.ref == 'refs/heads/main'
+        uses: ./.github/actions/save-ccache
+        with:
+          name: ccache-debug-tree
+          keep: 1

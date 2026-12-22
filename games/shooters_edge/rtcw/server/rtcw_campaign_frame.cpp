@@ -507,6 +507,10 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   for (const RtcwCastCall& call : std::exchange(c.calls, {}))
     if (const int32_t slot = rtcw_campaign_slot_named(c, call.name); slot >= 0)
       host.cast_event(slot, RtcwCastEvent::kTrigger, call.event);
+  for (const RtcwThingCall& call : std::exchange(c.things, {}))
+    if (const int32_t at = c.script_of[static_cast<size_t>(call.entity)]; at >= 0)
+      rtcw_script_event(c.scripts[static_cast<size_t>(at)].script, static_cast<uint8_t>(call.event),
+                        call.params, game.level_time, host);
   think_casts(game, c, host, ear, mood);
   for (int32_t i = 0; i < c.entity_scripts; ++i) go_on(game, c, host, i);
   for (int32_t s = 1; s < kRtcwWatchSlots; ++s)
