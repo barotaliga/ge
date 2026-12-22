@@ -56,6 +56,7 @@ struct Built {
 Built built(const std::vector<mc::Brush>& brushes, size_t threads, const mc::Onward& onward = {}) {
   Built b;
   std::vector<std::vector<int>> texinfos;
+  texinfos.reserve(brushes.size());
   for (const mc::Brush& br : brushes) texinfos.emplace_back(br.sides.size(), 0);
   std::vector<mc::BrushSides> sides;
   std::vector<std::string> warnings;

@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <bit>
 #include <cstdlib>
 #include <string>
 #include <thread>
@@ -24,6 +23,7 @@
 #include "gen3/aas.hpp"
 #include "gen3/aas_move.hpp"
 #include "gen3/botmap_movers.hpp"
+#include "gen3/botmap_spots.hpp"
 #include "gen3/contents.hpp"
 
 namespace ge::gen3 {
@@ -31,6 +31,7 @@ namespace ge::gen3 {
 namespace {
 
 namespace br = ge::brush;
+using namespace spots;
 
 // The routing's costs (hundredths).
 constexpr float kSillStride = 32;  // how far past a drop's landing a bot may come down
@@ -44,7 +45,7 @@ constexpr float kInStart = 0.1f, kInEnd = 5, kInWater = 15, kIn = 2;
 constexpr float kStepGap = 8;   // the widest sliver a step's bevel leaves between two floors
 constexpr float kLipReach = 4;  // how far past an overhanging floor edge its water jump starts
 constexpr float kLandIn = 64;   // how far onto its floor a drop that a slow start burns is aimed
-constexpr float kFloorUp = 0.7f, kOnePlane = 0.1f, kNear = 10, kGrid = 256, kWide = 4096;
+constexpr float kOnePlane = 0.1f, kNear = 10;
 // The highest fall a jump is planned to land from (its distance follows from it).
 constexpr float kJumpFallMost = 450;
 constexpr int32_t kForesightFrames = 30;
@@ -55,177 +56,6 @@ constexpr float kBoxSlack = 0.25f;
 // a stride to one side.
 constexpr int32_t kCostOntoTrap = 3000;  // a teleporter that sends a body out onto a trap
 constexpr sh::Vec3f kAsides[] = {{0, 0, 0}, {-16, 0, 0}, {16, 0, 0}, {0, -16, 0}, {0, 16, 0}};
-
-struct Rim {            // an edge of a floor (or of a level face in a liquid)
-  sh::Vec3f a, b, out;  // its ends, and level and away from its face
-  int32_t edge = 0;
-};
-
-// The box round rims: what two sets of them are held apart by before any of their points are.
-struct RimBox {
-  sh::Vec3f lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
-  void take_in(sh::Vec3f p) {
-    lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
-    hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
-  }
-};
-
-// How far apart two boxes are along each axis: never more than any of their points are.
-sh::Vec3f box_gap(const RimBox& a, const RimBox& b) {
-  return {std::max({0.0f, a.lo.x - b.hi.x, b.lo.x - a.hi.x}),
-          std::max({0.0f, a.lo.y - b.hi.y, b.lo.y - a.hi.y}),
-          std::max({0.0f, a.lo.z - b.hi.z, b.lo.z - a.hi.z})};
-}
-
-struct Spot {  // what the ways ask of an area
-  bool grounded = false, swims = false, stands = false, pad = false, gate = false, harms = false;
-  bool ladder = false;  // against a ladder (a version 38 map's)
-  sh::Vec3f mins, maxs;
-  sh::Vec3f into;  // a ladder area's: the level way to its ladder
-  std::vector<Rim> floors, wets;
-  RimBox floor_box;  // round every rim in `floors`
-};
-
-sh::Vec3f corner(const Aas& aas, int32_t signed_edge, int32_t end) {
-  const AasEdge& e = aas.edges[static_cast<size_t>(std::abs(signed_edge))];
-  return aas.corners[static_cast<size_t>(e.v[(signed_edge < 0) != (end == 1) ? 1 : 0])];
-}
-
-sh::Vec3f level(sh::Vec3f v) { return {v.x, v.y, 0}; }
-
-// The middle of a face's corners.
-sh::Vec3f face_mid(const Aas& aas, const AasFace& face) {
-  sh::Vec3f mid{};
-  for (int32_t k = 0; k < face.edge_count; ++k)
-    mid =
-        mid +
-        corner(aas, aas.edge_index[(static_cast<size_t>(face.first_edge) + static_cast<size_t>(k))],
-               0);
-  return mid * (1.0f / static_cast<float>(std::max(1, face.edge_count)));
-}
-
-// The rims of one face, each with its level direction away from the face's middle.
-void rims_of(const Aas& aas, const AasFace& face, std::vector<Rim>& into) {
-  sh::Vec3f mid{};
-  for (int32_t k = 0; k < face.edge_count; ++k)
-    mid =
-        mid +
-        corner(aas, aas.edge_index[(static_cast<size_t>(face.first_edge) + static_cast<size_t>(k))],
-               0);
-  mid = mid * (1.0f / static_cast<float>(std::max(1, face.edge_count)));
-  for (int32_t k = 0; k < face.edge_count; ++k) {
-    const int32_t signed_edge =
-        aas.edge_index[(static_cast<size_t>(face.first_edge) + static_cast<size_t>(k))];
-    Rim r{corner(aas, signed_edge, 0), corner(aas, signed_edge, 1), {}, std::abs(signed_edge)};
-    const sh::Vec3f along = level(r.b - r.a);
-    r.out = {along.y, -along.x, 0};
-    if (sh::normalize(r.out) < 1e-3f) continue;
-    if (sh::dot(r.out, level((r.a + r.b) * 0.5f - mid)) < 0) r.out = -r.out;
-    into.push_back(r);
-  }
-}
-
-std::vector<Spot> spots_of(const Aas& aas) {
-  std::vector<Spot> spots(aas.areas.size());
-  for (size_t i = 1; i < aas.areas.size(); ++i) {
-    const AasAreaSettings& s = aas.settings[i];
-    Spot& p = spots[i];
-    p.grounded = (s.flags & kAasGrounded) != 0;
-    p.swims = (s.flags & kAasLiquid) != 0;
-    p.stands = (s.presence & kAasPresenceStand) != 0;
-    p.pad = (s.contents & kAasJumpPad) != 0;
-    p.gate = (s.contents & kAasTeleporter) != 0;
-    p.harms = (s.contents & (kAasLava | kAasSlime)) != 0;
-    p.ladder = (s.flags & kAasLadder) != 0;
-    p.mins = aas.areas[i].mins;
-    p.maxs = aas.areas[i].maxs;
-    const AasArea& area = aas.areas[i];
-    for (int32_t k = 0; k < area.face_count; ++k) {
-      const int32_t signed_face =
-          aas.face_index[(static_cast<size_t>(area.first_face) + static_cast<size_t>(k))];
-      const AasFace& face = aas.faces[static_cast<size_t>(std::abs(signed_face))];
-      if ((face.flags & kAasFaceLadder) && p.ladder) {
-        // The ladder's way: along the face's normal, toward the face from the area's middle.
-        sh::Vec3f n = level(aas.planes[static_cast<size_t>(face.plane)].normal);
-        sh::normalize(n);
-        if (sh::dot(n, level(face_mid(aas, face) - aas.areas[i].center)) < 0) n = -n;
-        p.into = n;
-      }
-      if (face.flags & kAasFaceGround) {
-        rims_of(aas, face, p.floors);
-      } else if (p.swims) {
-        const sh::Vec3f n = aas.planes[static_cast<size_t>(face.plane)].normal;
-        if ((signed_face > 0 ? n.z : -n.z) >= kFloorUp) rims_of(aas, face, p.wets);
-      }
-    }
-    for (const Rim& r : p.floors) p.floor_box.take_in(r.a), p.floor_box.take_in(r.b);
-  }
-  return spots;
-}
-
-// The areas' boxes on a level grid: every cell a bit an area, set for each whose box touches it.
-struct Grid {
-  float lo_x = 0, lo_y = 0;
-  int32_t nx = 1, ny = 1;
-  size_t words = 0;  // a cell's
-  std::vector<uint64_t> bits;
-  int32_t cell(float v, float lo, int32_t n) const {
-    return std::clamp(static_cast<int32_t>((v - lo) / kGrid), 0, n - 1);
-  }
-  // Calls `body` with each cell that `p`'s box, `reach` wider every way, touches.
-  template <class Body>
-  void cells(const Spot& p, float reach, Body body) const {
-    const int32_t x0 = cell(p.mins.x - reach, lo_x, nx), x1 = cell(p.maxs.x + reach, lo_x, nx);
-    const int32_t y0 = cell(p.mins.y - reach, lo_y, ny), y1 = cell(p.maxs.y + reach, lo_y, ny);
-    for (int32_t y = y0; y <= y1; ++y)
-      for (int32_t x = x0; x <= x1; ++x)
-        body(static_cast<size_t>(y) * static_cast<size_t>(nx) + static_cast<size_t>(x));
-  }
-  // Every area whose box comes within `reach` of `p`'s box, level, in number order; `met` is kept
-  // between calls for its room only.
-  void near(const Spot& p, float reach, std::vector<uint64_t>& met,
-            std::vector<int32_t>& out) const {
-    out.clear();
-    met.assign(words, 0);
-    cells(p, reach, [&](size_t c) {
-      for (size_t w = 0; w < words; ++w) met[w] |= bits[c * words + w];
-    });
-    for (size_t w = 0; w < words; ++w)
-      for (uint64_t left = met[w]; left != 0; left &= left - 1)
-        out.push_back(static_cast<int32_t>(w * 64) + std::countr_zero(left));
-  }
-};
-
-Grid grid_of(const std::vector<Spot>& spots) {
-  Grid g;
-  float hi_x = -1e9f, hi_y = -1e9f;
-  g.lo_x = g.lo_y = 1e9f;
-  for (size_t i = 1; i < spots.size(); ++i) {
-    // A sliver's box may run far out of the map: it lies in the cells at the grid's edge, and
-    // the grid is no wider for it.
-    if (spots[i].maxs.x - spots[i].mins.x > kWide || spots[i].maxs.y - spots[i].mins.y > kWide)
-      continue;
-    g.lo_x = std::min(g.lo_x, spots[i].mins.x);
-    g.lo_y = std::min(g.lo_y, spots[i].mins.y);
-    hi_x = std::max(hi_x, spots[i].maxs.x);
-    hi_y = std::max(hi_y, spots[i].maxs.y);
-  }
-  if (g.lo_x > hi_x) g.lo_x = g.lo_y = hi_x = hi_y = 0;
-  g.nx = 1 + static_cast<int32_t>((hi_x - g.lo_x) / kGrid);
-  g.ny = 1 + static_cast<int32_t>((hi_y - g.lo_y) / kGrid);
-  g.words = (spots.size() + 63) / 64;
-  g.bits.assign(static_cast<size_t>(g.nx) * static_cast<size_t>(g.ny) * g.words, 0);
-  for (size_t i = 1; i < spots.size(); ++i)
-    g.cells(spots[i], 0,
-            [&](size_t c) { g.bits[c * g.words + i / 64] |= uint64_t{1} << (i % 64); });
-  return g;
-}
-
-bool apart(const Spot& a, const Spot& b, float reach, bool upright) {
-  if (a.mins.x > b.maxs.x + reach || a.maxs.x < b.mins.x - reach) return true;
-  if (a.mins.y > b.maxs.y + reach || a.maxs.y < b.mins.y - reach) return true;
-  return upright && (a.mins.z > b.maxs.z + reach || a.maxs.z < b.mins.z - reach);
-}
 
 // Where one rim meets another standing in its upright plane: the rise from the first to the
 // second, the points on each, and how long they run side by side.

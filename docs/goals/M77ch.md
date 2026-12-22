@@ -9,7 +9,7 @@ four cores and the peak fell to about half; the eight bot maps have the bytes th
 sides, boxes and candidate cuts in flat lists and cuts the lower parts of the tree on threads of
 their own; `shut_leaves` marks the leaves no body can stand in before `make_portals`, which then
 makes none between two of them; the areas remember which joins were refused; the ways skip pairs
-whose boxes are out of reach, and work the running jumps and ledges out on threads. A build with
+whose boxes are out of reach, (`botmap_spots.hpp`) and work the running jumps and ledges out on threads. A build with
 a `BotMapWatch` takes half the machine's threads, one waited for takes them all. The map compiler
 cuts its tree with the same `build_tree`, so building a map gains from it too.
 
