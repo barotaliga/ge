@@ -7,9 +7,13 @@
 // ge:skill testing
 #include "core/replace_file.hpp"
 
+#include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <string>
+#include <thread>
+#include <vector>
 
 #include "check.hpp"
 #include "temp_dir.hpp"
@@ -52,6 +56,26 @@ TEST(a_failed_write_says_why_and_leaves_the_old_file) {
   CHECK(why.find("folder exists") != std::string::npos);
   CHECK(!replace_file(dir / "folder", "x", &why));
   CHECK(why.find("is a folder") != std::string::npos);
+  CHECK(files_in(dir) == 1);
+  ge::test::clear_dir(dir);
+}
+
+TEST(writers_at_once_all_succeed_and_leave_one_whole_file) {
+  const fs::path dir = fs::temp_directory_path() / "ge_core_replace_file_race";
+  ge::test::clear_dir(dir);
+  fs::create_directories(dir);
+  const fs::path path = dir / "config.cfg";
+  std::atomic<int> failed{0};
+  std::vector<std::thread> writers;
+  for (char c = 'a'; c < 'e'; ++c)
+    writers.emplace_back([&failed, &path, c] {
+      for (int i = 0; i < 40; ++i)
+        if (!replace_file(path, std::string(5000, c))) ++failed;
+    });
+  for (std::thread& w : writers) w.join();
+  CHECK(failed == 0);
+  const std::string text = text_of(path);
+  CHECK(text.size() == 5000 && text == std::string(5000, text[0]));
   CHECK(files_in(dir) == 1);
   ge::test::clear_dir(dir);
 }

@@ -6,9 +6,11 @@
 // ge:test tests/core_replace_file_test.cpp
 #include "core/replace_file.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <fstream>
 #include <system_error>
+#include <thread>
 
 namespace ge::core {
 
@@ -21,12 +23,26 @@ bool no(std::string* why, std::string words) {
   return false;
 }
 
-// Two programs may save the same file at once, so each writes a file of its own.
+// Two programs, or two threads of one, may save the same file at once, so each writes a file of its
+// own: the clock tells programs apart, the count threads that ask within one tick of it.
 fs::path beside(const fs::path& path) {
+  static std::atomic<uint32_t> count{0};
   const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
   fs::path out = path;
-  out += ".part" + std::to_string(now);
+  out += ".part" + std::to_string(now) + "-" + std::to_string(count.fetch_add(1));
   return out;
+}
+
+// `part` renamed over `target`. Windows refuses while another writer is taking the same place or a
+// scanner is reading the old file, both over in moments, so there it is asked again for a second.
+void take_place(const fs::path& part, const fs::path& target, std::error_code& ec) {
+  fs::rename(part, target, ec);
+#ifdef _WIN32
+  for (int tries = 0; ec && tries < 100; ++tries) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    fs::rename(part, target, ec);
+  }
+#endif
 }
 
 }  // namespace
@@ -69,7 +85,7 @@ bool replace_file(const fs::path& path, std::span<const uint8_t> bytes, std::str
     fs::remove(part, ec);
     return no(why, "could not write all of " + target.string() + "; check that the disk has room");
   }
-  fs::rename(part, target, ec);
+  take_place(part, target, ec);
   if (ec) {
     const std::string what = ec.message();
     fs::remove(part, ec);
