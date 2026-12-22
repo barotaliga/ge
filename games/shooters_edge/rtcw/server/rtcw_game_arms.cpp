@@ -13,6 +13,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 
@@ -79,10 +80,31 @@ int32_t byte_of(sh::Vec3f way) {
   return gc::protocol::direction_index(d);
 }
 
-// The round's mark: blood on a body, a spark thrown back off anything else.
-void mark(RtcwGameRules& r, const Shooter& s, const RtcwTrace& met, sh::Vec3f from) {
-  const sh::Vec3f at = gc::rtcw_shot_mark(met.end, from);
-  if (rtcw_is_body(r, met.entity)) {
+// Whether the round `met` stopped is turned by a shield its body holds up.
+bool glances(RtcwGameRules& r, int32_t body) {
+  if (body < 0 || size_t(body) >= r.campaign.guards.size()) return false;
+  switch (r.campaign.guards[size_t(body)]) {
+    case RtcwGuard::kNone:
+      return false;
+    case RtcwGuard::kMost:
+      return ge::core::int_in(r.dice, 0, 2) < 2;
+    case RtcwGuard::kWhole:
+      return true;
+  }
+  return false;
+}
+
+// The round's mark: blood on a body, a spark thrown back off anything else, a raised shield among
+// it (`glanced`).
+void mark(RtcwGameRules& r, const Shooter& s, const RtcwTrace& met, sh::Vec3f from, bool glanced) {
+  constexpr float kShieldOut = 15;  // from its bearer's middle
+  sh::Vec3f at = gc::rtcw_shot_mark(met.end, from);
+  if (glanced) {
+    const sh::Vec3f& middle = r.game.ents[size_t(met.entity)].r.origin;
+    sh::Vec3f out = at - middle;
+    sh::normalize(out);
+    at = middle + out * kShieldOut;
+  } else if (rtcw_is_body(r, met.entity)) {
     RtcwEnt& told = rtcw_tell(r, at, kRtcwSpEventFleshHit);
     told.s.event_parm = met.entity;
     told.s.other_entity = s.slot;
@@ -93,7 +115,7 @@ void mark(RtcwGameRules& r, const Shooter& s, const RtcwTrace& met, sh::Vec3f fr
   RtcwEnt& told = rtcw_tell(r, at, kRtcwSpEventWallHit);
   told.s.event_parm = byte_of(back);
   told.s.other_entity = s.slot;
-  told.s.other_entity2 = gc::kRtcwEntityNone;
+  told.s.other_entity2 = glanced ? met.entity : gc::kRtcwEntityNone;
 }
 
 // Whether the shooter spares the body: a character does those of its own side.
@@ -102,16 +124,20 @@ bool spares(const RtcwGameRules& r, const Shooter& s, int32_t body) {
   return s.cast && n >= 0 && r.campaign.casts[size_t(n)].setup.team == s.cast->setup.team;
 }
 
-void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
-  constexpr int kMostBodies = 13;
+// Where a round aimed from `s` ends, `stray` units off at most at its reach.
+sh::Vec3f aimed_at(RtcwGameRules& r, const Shooter& s, float reach, float stray) {
   // The gun's stray across and up, then the character's own: four throws, in this order.
   float thrown[4];
   for (float& t : thrown) t = float(ge::core::range(r.dice, -1, 1));
-  const float stray = gun.stray * s.shake;
   const float across = thrown[0] * stray + thrown[2] * gc::kRtcwCastStray * s.astray;
   const float up = thrown[1] * stray + thrown[3] * gc::kRtcwCastStrayUp * s.astray;
+  return s.eye + s.way.forward * reach + s.way.right * across + s.way.up * up;
+}
+
+void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
+  constexpr int kMostBodies = 13;
   const float reach = !s.cast && gun.scoped ? 2 * gc::kRtcwShotReach : gc::kRtcwShotReach;
-  const sh::Vec3f end = s.eye + s.way.forward * reach + s.way.right * across + s.way.up * up;
+  sh::Vec3f end = aimed_at(r, s, reach, gun.stray * s.shake);
   const int32_t cause = gc::rtcw_sp_weapon(gun.weapon).death;
 
   RtcwBlow blow{.attacker = s.slot,
@@ -125,7 +151,8 @@ void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
     rtcw_campaign_bullet(r.game, r.campaign, {.from = s.slot, .start = from, .end = met.end});
     // The mark, and the next leg, start from the round's place in whole units.
     const sh::Vec3f at = gc::rtcw_shot_mark(met.end, from);
-    mark(r, s, met, from);
+    const bool glanced = glances(r, met.entity);
+    mark(r, s, met, from, glanced);
     if (rtcw_missile_shot(r, met.entity, blow.damage)) return;
     if (rtcw_break_harm(r, met.entity, s.slot, blow.damage, cause)) {
       if (!rtcw_is_broken(r, met.entity)) return;
@@ -134,7 +161,22 @@ void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
       from = at;
       continue;
     }
-    if (!rtcw_is_body(r, met.entity) || spares(r, s, met.entity)) return;
+    if (!rtcw_is_body(r, met.entity)) return;
+    if (glanced) {
+      // A shield turned to the round sends it back the way its bearer looks, still the shooter's.
+      constexpr float kTurnedAway = 0.6f, kGlanceStray = 2800;
+      const Shooter guard = shooter_of(r, met.entity, gun);
+      if (sh::dot(blow.way, guard.way.forward) < kTurnedAway) {
+        gc::rtcw_add_event(r.game.clients[size_t(met.entity)], kRtcwSpEventSound,
+                           rtcw_file_number(r, kRtcwSpTextSounds, "bulletRicochet"));
+        blow.way = guard.way.forward;
+        end = aimed_at(r, guard, gc::kRtcwShotReach, kGlanceStray);
+        from = guard.eye;
+        past = met.entity;
+        continue;
+      }
+    }
+    if (spares(r, s, met.entity)) return;
     blow.target = met.entity;
     blow.at = at;
     rtcw_harm(r, blow);

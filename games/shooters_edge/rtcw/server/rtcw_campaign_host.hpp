@@ -302,10 +302,10 @@ class RtcwScriptHost {
 
   // `alertentity`: a character wakes (one that has not joined yet, as it joins); anything else is
   // the game's to use.
-  void alert(int32_t number) {
+  void alert(int32_t number, bool by_cast = false) {
     const int32_t cast = c_.cast_of[static_cast<size_t>(number)];
     if (cast < 0) {
-      c_.alerts.push_back(number);
+      c_.alerts.push_back({number, by_cast});
       return;
     }
     RtcwCampaignCast& woken = c_.casts[static_cast<size_t>(cast)];
@@ -320,17 +320,17 @@ class RtcwScriptHost {
     const auto called = [&](std::string_view name) { return ge::gen3::same_text(name, a.text); };
     for (const RtcwCampaignCast& cast : c_.casts) {
       if (!called(cast.target_name)) continue;
-      alert(cast.spawner);
+      alert(cast.spawner, true);
       return true;
     }
     for (size_t n = 0; n < game_.sp.size(); ++n) {
       if (a.text.empty() || !called(game_.sp[n].target_name)) continue;
-      alert(static_cast<int32_t>(n));
+      alert(static_cast<int32_t>(n), true);
       return true;
     }
     for (const RtcwCampaignCast& cast : c_.casts) {
       if (a.text.empty() || !called(cast.name)) continue;
-      alert(cast.spawner);
+      alert(cast.spawner, true);
       return true;
     }
     fault(s.name + ": " + a.name + ": nothing is named " + a.text);
