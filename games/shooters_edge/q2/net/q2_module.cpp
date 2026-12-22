@@ -297,7 +297,9 @@ const NetModule q2_net_module{
     .asks = {.query = &q2_query,
              .lan_first = kQ2LanFirstPort,
              .lan_last = kQ2LanLastPort,
-             .master_port = kQ2MasterPort},
+             .master_port = kQ2MasterPort,
+             .rcon = &pack_rcon,
+             .read_rcon = &read_print_packet},
     .remote_bindings = &on_bindings,
     .listen = {.options = &listen, .commands = nullptr},
 };
