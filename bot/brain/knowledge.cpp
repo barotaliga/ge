@@ -37,6 +37,22 @@ float dist(sh::Vec3f a, sh::Vec3f b) {
   return std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
 }
 
+// Whether a fallen player's backpack gives what an item of kind `k` does: weapons and ammunition.
+bool pack_gives(ItemKind k) {
+  switch (k) {
+    case ItemKind::health:
+    case ItemKind::mega:
+    case ItemKind::armor1:
+    case ItemKind::armor2:
+    case ItemKind::armor3:
+    case ItemKind::quad:
+    case ItemKind::pent:
+      return false;
+    default:
+      return true;
+  }
+}
+
 // How far item spot `at` lies from a player at `self` for a rise on its bar: as `dist`, less up to
 // kOwnOver of the player's height over standing beside it (24 over the spot), so an item under a
 // hop's flight counts as near as one walked over (one taken 67 over its spot at 30 across read 74
@@ -243,18 +259,24 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
     for (int a = 0; a < st.arsenal->ammo_count && a < kMaxAmmo; a++)
       ammo |= st.ammo[a] > was.ammo[a];
     // An item gives what the bar shows: its own amount (a box's, a pack's is any), or up to the
-    // cap; a weapon its bit (or, held already, ammunition and no new bit).
+    // cap; a weapon its bit (or, held already, ammunition and no new bit). Health may show less
+    // than the box gave, a blow taken in the same moment; never less than half (a big box's rise
+    // is not laid to a small one, nor a small one's to the big).
     const auto rose_by = [](float was_v, float now, float amount, float cap) {
       if (now <= was_v) return false;
       if (amount <= 0) return true;  // no amount read off the map: any gain
       return std::fabs(now - was_v - amount) < 0.5f || now >= cap - 0.5f;
     };
+    const auto hurt_too = [&](float amount) {
+      const float rise = st.health - was.health;
+      return rise >= amount * 0.5f && rise < amount;
+    };
     const auto gives = [&](const ItemSpot& it) {
       switch (it.kind) {
         case ItemKind::health:
-          return rose_by(was.health, st.health, it.amount, 100);
+          return rose_by(was.health, st.health, it.amount, 100) || hurt_too(it.amount);
         case ItemKind::mega:
-          return rose_by(was.health, st.health, it.amount, 250);
+          return rose_by(was.health, st.health, it.amount, 250) || hurt_too(it.amount);
         case ItemKind::armor1:
         case ItemKind::armor2:
         case ItemKind::armor3:
@@ -282,8 +304,10 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
       if (it.ent < 0 || t - it.mine_at < kOwnLag_s || !gives(it)) continue;
       // One believed gone (a novice's guess, a sighting the view undid) only underfoot: a
       // dead player's pack dropped beside an item gives too.
+      // Health, armour and a power come from no pack: the item itself gave them, back sooner than
+      // he thought.
       const float d = own_dist(it.at, self);
-      if (!it.present && (d >= kOwnPickup || pack_by)) continue;
+      if (!it.present && pack_gives(it.kind) && (d >= kOwnPickup || pack_by)) continue;
       // Its own pickup there not a respawn ago: the spot is still empty (a pack on it gave).
       if (!it.present && t - it.mine_at < it.respawn_s) continue;
       if (d < best) {

@@ -153,7 +153,8 @@ std::string way_of(const ge::shooterbots::Fighter* f) {
   if (p.k + 1 < p.route.size()) {
     const sb::NavNode& from = p.g->nodes[static_cast<size_t>(p.route[p.k])];
     for (int32_t i = 0; i < from.links; i++) {
-      const sb::NavLink& l = p.g->links[static_cast<size_t>(from.first_link + i)];
+      const sb::NavLink& l =
+          p.g->links[static_cast<size_t>(from.first_link) + static_cast<size_t>(i)];
       if (l.to != p.route[p.k + 1]) continue;
       way += std::string(" ") + sb::nav_kind_name(l.kind);
       break;

@@ -65,10 +65,11 @@ void clusters_of_box(BspMap& b, const float lo[3], const float hi[3], uint32_t h
 
 bool box_seen(void* ctx, sh::Vec3f eye, sh::Vec3f lo, sh::Vec3f hi) {
   BspMap& b = *static_cast<BspMap*>(ctx);
-  if (b.eye.seen.empty() || std::memcmp(b.eye.key, &eye, sizeof b.eye.key) != 0) {
-    const float at[3] = {eye.x, eye.y, eye.z};
-    br::clusters_seen_from(b.map, at, kEyeSlack, b.eye.seen);
-    std::memcpy(b.eye.key, &eye, sizeof b.eye.key);
+  const float from[3] = {eye.x, eye.y, eye.z};
+  static_assert(sizeof b.eye.key == sizeof from);
+  if (b.eye.seen.empty() || std::memcmp(b.eye.key, from, sizeof from) != 0) {
+    br::clusters_seen_from(b.map, from, kEyeSlack, b.eye.seen);
+    std::memcpy(b.eye.key, from, sizeof from);
   }
   const float box[6] = {lo.x, lo.y, lo.z, hi.x, hi.y, hi.z};
   uint32_t k[6];
