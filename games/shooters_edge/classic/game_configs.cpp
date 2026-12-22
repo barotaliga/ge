@@ -84,11 +84,12 @@ std::string game_config_text(con::Console& c) {
   for (const con::BindChange& b : c.binds().changes()) changed.emplace(b.mode, b.key);
   for (const auto& [mode, key] : m.keys) {
     if (changed.contains({mode, key})) continue;  // in the text already
-    const std::string flag =
-        mode == con::BindMode::game ? "" : "-" + std::string(con::mode_name(mode)) + " ";
-    const std::string at = flag + "\"" + key + "\"";
     const std::string& command = c.binds().get(mode, key);
-    text += command.empty() ? "unbind " + at + "\n" : "bind " + at + " \"" + command + "\"\n";
+    text += command.empty() ? "unbind " : "bind ";
+    if (mode != con::BindMode::game) text.append("-").append(con::mode_name(mode)).append(" ");
+    text.append("\"").append(key).append("\"");
+    if (!command.empty()) text.append(" \"").append(command).append("\"");
+    text += "\n";
   }
   return con::saved_pretty(c, text);
 }
