@@ -417,7 +417,7 @@ void run(lab::Lab& l) {
             "game draws itself is a thin box with its number.",
             "texts inside their boxes, each picture in its place, nothing off the field",
             {{"list", l.arg("content").empty() ? "built in" : l.arg("list")}}},
-           std::move(out));
+           out);
   };
   if (!l.arg("keys").empty()) {
     walk(l, game, frame, settings, shoot, l.arg("keys"));
