@@ -10,14 +10,39 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
+#include <cstring>
+#include <iterator>
+#include <type_traits>
 
 #include "core/libm/libm.hpp"
+#include "relight/store.hpp"
+#include "save/xxh64.hpp"
 
 namespace ge::brush {
 
 namespace {
 
 namespace libm = core::libm;
+
+// Numbers end to end, with no padding between them.
+struct KeyBytes {
+  std::vector<uint8_t> bytes;
+
+  template <class T>
+  void add(const T& v) {
+    static_assert(std::is_arithmetic_v<T>);
+    const size_t at = bytes.size();
+    bytes.resize(at + sizeof v);
+    std::memcpy(&bytes[at], &v, sizeof v);
+  }
+  // How many, then each.
+  template <class Row>
+  void add_all(const Row& row) {
+    add(uint64_t{std::size(row)});
+    for (const auto& v : row) add(v);
+  }
+};
 
 constexpr double kShown = 2.2;  // the power a shown value is linear light by
 
@@ -86,15 +111,68 @@ relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain)
   };
 }
 
+std::string living_key(const Map& map, const MapScene& world, double mood_gain,
+                       const relight::Spec& spec) {
+  KeyBytes k;
+  const bake::Scene& s = world.scene;
+  k.add_all(s.positions);
+  k.add_all(s.indices);
+  k.add_all(s.tri_material);
+  for (const bake::Material& m : s.materials) {
+    k.add_all(m.albedo);
+    k.add_all(m.emit);
+    k.add(uint32_t{m.sky});
+  }
+  k.add_all(s.sky);
+  for (const bake::Light& l : s.lights) {
+    k.add(uint32_t(l.kind));
+    k.add_all(l.pos);
+    k.add_all(l.dir);
+    k.add_all(l.colour);
+    k.add(l.radius);
+    k.add(l.reach);
+    k.add(l.core);
+    k.add_all(l.cone_cos);
+  }
+  k.add(spec.spacing);
+  k.add(spec.max_tiles);
+  k.add(spec.lamp_samples);
+  k.add(spec.gather);
+  k.add(spec.bounces);
+  k.add(spec.fill);
+  k.add(spec.occlusion);
+  k.add(spec.faint);
+  k.add(spec.mood);
+  if (spec.mood > 0) {
+    k.add(mood_gain);
+    k.add_all(map.light_rgb);
+  }
+  char name[48];
+  std::snprintf(name, sizeof name, "field-%u-%016llx", relight::kFieldVersion,
+                static_cast<unsigned long long>(save::xxh64(k.bytes.data(), k.bytes.size())));
+  return name;
+}
+
 LivingLight living_light(const Map& map, const LivingInput& input, const relight::Spec& spec,
-                         double (*now_ms)()) {
+                         double (*now_ms)(), const FieldStore* store) {
   LivingLight out;
   out.world = map_scene(map, input.light, {.world_only = true});
   out.style = input.style;
   out.style.resize(out.world.scene.lights.size(), 0);
-  relight::MoodSample mood;
-  if (spec.mood > 0 && !map.light_rgb.empty()) mood = map_mood(map, out.world, input.mood_gain);
-  out.field = relight::build_field(out.world.scene, spec, mood, &out.stats, now_ms);
+  std::string key;
+  if (store) {
+    key = living_key(map, out.world, input.mood_gain, spec);
+    std::vector<uint8_t> bytes;
+    std::string why;
+    out.kept =
+        store->read(key, &bytes) && relight::read_field(bytes, out.world.scene, out.field, why);
+  }
+  if (!out.kept) {
+    relight::MoodSample mood;
+    if (spec.mood > 0 && !map.light_rgb.empty()) mood = map_mood(map, out.world, input.mood_gain);
+    out.field = relight::build_field(out.world.scene, spec, mood, &out.stats, now_ms);
+    if (store) store->write(key, relight::write_field(out.field));
+  }
   out.tree = bake::build_bvh(out.world.scene);
   return out;
 }

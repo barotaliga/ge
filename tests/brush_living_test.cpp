@@ -11,6 +11,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <map>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -126,4 +128,43 @@ TEST(living_light_of_the_fixture) {
   CHECK(levels.size() == in.light.lights.size());
   CHECK(std::fabs(levels[0] - std::pow(0.5f, 2.2f)) < 1e-6f);  // half as bright as shown
   for (size_t i = 1; i < levels.size(); i++) CHECK(levels[i] == 1.0f);
+}
+
+// A field is worked out once for one scene and Spec, read back after, and never for another's.
+TEST(living_light_is_kept) {
+  const Map m = fixture_map();
+  const LivingInput in = input_of(m);
+  ge::relight::Spec spec;
+  spec.spacing = 0.5;
+  spec.lamp_samples = 4;
+  spec.gather = 8;
+  spec.bounces = 1;
+  spec.workers = 2;
+  std::map<std::string, std::vector<uint8_t>> kept;
+  FieldStore store;
+  store.read = [&](const std::string& key, std::vector<uint8_t>* bytes) {
+    const auto it = kept.find(key);
+    if (it == kept.end()) return false;
+    *bytes = it->second;
+    return true;
+  };
+  store.write = [&](const std::string& key, std::span<const uint8_t> bytes) {
+    kept[key].assign(bytes.begin(), bytes.end());
+  };
+  const LivingLight first = living_light(m, in, spec, nullptr, &store);
+  CHECK(!first.kept);
+  CHECK(kept.size() == 1);
+  const LivingLight again = living_light(m, in, spec, nullptr, &store);
+  CHECK(again.kept);
+  CHECK(again.field.tiles.size() == first.field.tiles.size());
+
+  LivingInput dimmer = in;
+  dimmer.light.lights[0].colour[1] *= 0.5;
+  CHECK(!living_light(m, dimmer, spec, nullptr, &store).kept);
+  spec.fill = 2;
+  CHECK(!living_light(m, in, spec, nullptr, &store).kept);
+  CHECK(kept.size() == 3);
+
+  for (auto& [key, bytes] : kept) bytes.resize(bytes.size() / 2);  // cut short: worked out again
+  CHECK(!living_light(m, in, spec, nullptr, &store).kept);
 }

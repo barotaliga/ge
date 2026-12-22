@@ -8,6 +8,9 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,7 +20,10 @@
 #include "brush/light_sources.hpp"
 #include "brush/lights.hpp"
 #include "core/output.hpp"
+#include "gpu/pipeline_cache.hpp"
 #include "prof/zones.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
+#include "vfs/zstd.hpp"
 
 namespace shooters_edge::client {
 
@@ -29,6 +35,31 @@ double now_ms() {
   return std::chrono::duration<double, std::milli>(
              std::chrono::steady_clock::now().time_since_epoch())
       .count();
+}
+
+// The fields kept between runs, in the player's cache folder under living/, the oldest dropped past
+// kFieldCap. Packed fast: a field is small and alike, and the player waits for it.
+constexpr uint64_t kFieldCap = uint64_t{1} << 30;
+
+gb::FieldStore field_store() {
+  const std::filesystem::path root = ge::classic::default_cache_root();
+  if (root.empty()) return {};
+  auto blobs = std::make_shared<ge::gpu::BlobStore>(root / "living", kFieldCap);
+  gb::FieldStore out;
+  out.read = [blobs](const std::string& key, std::vector<uint8_t>* bytes) {
+    const auto name = std::as_bytes(std::span(key));
+    std::vector<uint8_t> packed(blobs->find(name));
+    if (packed.empty() || !blobs->load(name, std::as_writable_bytes(std::span(packed))))
+      return false;
+    bool cut = false;
+    std::string why;
+    return ge::vfs::zstd_unpack(packed, *bytes, cut, why) && !cut;
+  };
+  out.write = [blobs](const std::string& key, std::span<const uint8_t> bytes) {
+    const std::vector<uint8_t> packed = ge::vfs::zstd_pack(bytes, {.level = 3});
+    blobs->store(std::as_bytes(std::span(key)), std::as_bytes(std::span(packed)));
+  };
+  return out;
 }
 
 }  // namespace
@@ -54,13 +85,15 @@ void start_living(Living& living, const gb::app::Scene& scene, double mood) {
         ge::relight::Spec spec;
         spec.mood = mood;
         const double from = now_ms();
-        auto light =
-            std::make_shared<const gb::LivingLight>(gb::living_light(scene.map, *in, spec, now_ms));
-        ge::core::output::status("shooters_edge: the living light of " + scene.name + ": " +
-                                 std::to_string(in->light.lights.size()) + " lamps, " +
-                                 std::to_string(light->field.tiles.size()) +
-                                 " tiles, worked out in " +
-                                 std::to_string(std::lround(now_ms() - from)) + " ms");
+        const gb::FieldStore store = field_store();
+        auto light = std::make_shared<const gb::LivingLight>(
+            gb::living_light(scene.map, *in, spec, now_ms, store.read ? &store : nullptr));
+        ge::core::output::status(
+            "shooters_edge: the living light of " + scene.name + ": " +
+            std::to_string(in->light.lights.size()) + " lamps, " +
+            std::to_string(light->field.tiles.size()) +
+            (light->kept ? " tiles, read from the cache in " : " tiles, worked out in ") +
+            std::to_string(std::lround(now_ms() - from)) + " ms");
         return light;
       });
 }

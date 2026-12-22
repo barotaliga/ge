@@ -14,7 +14,9 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "bake/trace.hpp"
@@ -39,6 +41,7 @@ struct LivingLight {
   bake::Bvh tree;  // the world's, for what is lit by `light_body`
   std::vector<int> style;
   relight::Stats stats;
+  bool kept = false;  // the field was read from the store
 };
 
 // The irradiance the map's own lightmaps give at a point of a triangle of `world`, every light
@@ -46,9 +49,23 @@ struct LivingLight {
 // the face has no lightmap. Reads `map` and `world` when asked: both must outlive it.
 relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain = 1);
 
-// `map`'s light worked out (seconds of every core on a big map: a load's own thread).
+// Where a map's field is kept between runs, so its lamps are asked once: `read` fills `bytes` with
+// what `write` last kept for a key, false when it holds none. Both are called on the caller's
+// thread.
+struct FieldStore {
+  std::function<bool(const std::string& key, std::vector<uint8_t>* bytes)> read;
+  std::function<void(const std::string& key, std::span<const uint8_t> bytes)> write;
+};
+
+// Everything `living_light` works from, as a name: the scene, its lamps, the lightmap when `spec`
+// keeps to it, `spec` and the solver's version. The same light, the same key.
+std::string living_key(const Map& map, const MapScene& world, double mood_gain,
+                       const relight::Spec& spec);
+
+// `map`'s light: read from `store` when it holds it, else worked out (seconds of every core on a
+// big map: a load's own thread) and kept there. `stats` stay zero for a field that was read.
 LivingLight living_light(const Map& map, const LivingInput& input, const relight::Spec& spec = {},
-                         double (*now_ms)() = nullptr);
+                         double (*now_ms)() = nullptr, const FieldStore* store = nullptr);
 
 // Each lamp's level now from the light styles' (`styles[k]` style k's as shown, 1 the light as
 // built), in linear light.
