@@ -11,6 +11,7 @@
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
 
 namespace {
@@ -177,7 +178,7 @@ TEST(a_kill_by_the_objective_is_worth_more_and_of_its_carrier_most) {
     RtcwMatchField m(kKept, "r", "b");
     m.frames(500);
     m.stand(1, 0, -300);
-    if (carries) m.player(1).powerups[gc::kRtcwPowerRedflag] = 1 << 30;
+    if (carries) m.player(1).powerups[gc::kRtcwMpPowerRedflag] = 1 << 30;
     sv::rtcw_harm(*m.rules,
                   {.target = 1, .attacker = 0, .damage = 300, .cause = gc::kRtcwMpDeathFalling});
     return m.score(0);
@@ -191,7 +192,7 @@ TEST(a_field_takes_the_objective_once) {
   m.stand(1, 200, 0);
   sv::rtcw_switches_touched(*m.rules, 1);
   CHECK(m.score(1) == 0);
-  m.player(1).powerups[gc::kRtcwPowerRedflag] = 1 << 30;
+  m.player(1).powerups[gc::kRtcwMpPowerRedflag] = 1 << 30;
   sv::rtcw_switches_touched(*m.rules, 1);
   sv::rtcw_switches_touched(*m.rules, 1);
   CHECK(m.score(1) == 12);

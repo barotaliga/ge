@@ -12,6 +12,7 @@
 #include "check.hpp"
 #include "gen3/text.hpp"
 #include "rtcw_match_field.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
@@ -160,7 +161,7 @@ TEST(nobody_joins_the_side_that_has_more) {
 
 TEST(what_a_leaver_carried_stays) {
   Match m([](sv::RtcwRulesSettings&) {});
-  m.player(1).powerups[gc::kRtcwPowerRedflag] = 1 << 30;
+  m.player(1).powerups[gc::kRtcwMpPowerRedflag] = 1 << 30;
   const size_t before = m.rules->items.all.size();
   sv::rtcw_rules_gone(*m.rules, 1);
   CHECK(m.rules->items.all.size() == before + 1);

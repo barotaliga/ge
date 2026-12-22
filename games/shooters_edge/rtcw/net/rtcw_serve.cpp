@@ -34,6 +34,10 @@ void RtcwServe<R>::rules_frame(int32_t level_ms) {
   sv::rtcw_rules_frame(rules, level_ms);
   // A round whose end has been shown makes room for the next, on the same map; a warmup's end too.
   if (rules.match.round.over && this->restart_at == 0) this->restart_at = level_ms;
+  if (!bots) return;
+  std::vector<sv::RtcwBotCommand> thought;
+  sv::rtcw_match_bots_think(rules, *bots, thought);
+  for (const sv::RtcwBotCommand& c : thought) rules_move(c.slot, c.command, this->commands);
 }
 template <RtcwRelease R>
 int RtcwServe<R>::rules_seats() const {
@@ -185,6 +189,34 @@ bool rtcw_serve_level(RtcwServe<R>& serve, std::string_view map_name, std::strin
   return serve.serve_level(map_name, entities, map);
 }
 
+template <RtcwRelease R>
+void rtcw_serve_bot_map(RtcwServe<R>& serve, std::unique_ptr<ge::gen3::Aas> aas) {
+  if (!serve.bots) serve.bots = std::make_unique<sv::RtcwMatchBots>();
+  sv::rtcw_match_bots_level(*serve.bots, std::move(aas));
+  serve.rejoin = [&serve](bool restart) {
+    // Another level's bot map is no use: they stand until they are given this one's.
+    if (!restart) sv::rtcw_match_bots_level(*serve.bots, nullptr);
+    sv::rtcw_match_bots_rejoin(serve.rules, *serve.bots);
+  };
+}
+
+template <RtcwRelease R>
+int rtcw_serve_bot_joins(RtcwServe<R>& serve, const sv::RtcwBotJoin& how) {
+  auto& slots = serve.host.end.slots;
+  if (!serve.bots) return -1;
+  for (int slot = int(std::min(slots.size(), serve.rules.seats.size())) - 1; slot >= 0; --slot) {
+    if (slots[size_t(slot)].state != ge::gen3::SlotState::free || serve.rules_has(slot)) continue;
+    if (!sv::rtcw_match_bot_joins(serve.rules, *serve.bots, slot, how)) return -1;
+    serve.host.end.bots |= uint64_t{1} << slot;
+    return slot;
+  }
+  return -1;
+}
+
+template void rtcw_serve_bot_map(RtcwSpServe&, std::unique_ptr<ge::gen3::Aas>);
+template void rtcw_serve_bot_map(RtcwMpServe&, std::unique_ptr<ge::gen3::Aas>);
+template int rtcw_serve_bot_joins(RtcwSpServe&, const sv::RtcwBotJoin&);
+template int rtcw_serve_bot_joins(RtcwMpServe&, const sv::RtcwBotJoin&);
 template struct RtcwServe<RtcwRelease::kSingle>;
 template struct RtcwServe<RtcwRelease::kMulti>;
 template bool rtcw_serve_open(RtcwSpServe&, ge::net::Transport&, const RtcwServeConfig&,

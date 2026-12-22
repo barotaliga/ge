@@ -13,7 +13,7 @@
 #include "gen3/space.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 
@@ -120,8 +120,8 @@ bool rtcw_flag_field_touched(RtcwGameRules& r, int32_t entity, int32_t slot) {
   const auto carries = [&](int32_t power) {
     return r.game.clients[size_t(slot)].powerups[power] != 0;
   };
-  if (((e.spawnflags & kAxis) == 0 || !carries(gc::kRtcwPowerRedflag)) &&
-      ((e.spawnflags & kAllies) == 0 || !carries(gc::kRtcwPowerBlueflag)))
+  if (((e.spawnflags & kAxis) == 0 || !carries(gc::kRtcwMpPowerRedflag)) &&
+      ((e.spawnflags & kAllies) == 0 || !carries(gc::kRtcwMpPowerBlueflag)))
     return true;
   rtcw_match_score(r, slot,
                    std::atoi(std::string(rtcw_sp_spawn_value(e.pairs, "score", "20")).c_str()));

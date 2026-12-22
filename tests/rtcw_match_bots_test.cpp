@@ -1,0 +1,209 @@
+// Return to Castle Wolfenstein's multiplayer bots over a bot map built from the test's own field:
+// what they go for, and that they get it done.
+//
+// ge:summary Test: Return to Castle Wolfenstein's bots blow up, carry off, take flags, revive, fight
+// ge:keywords rtcw match bots bot-goal dynamite capture steal revive bot-map trace
+// ge:skill bots shooter testing
+#include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
+
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "check.hpp"
+#include "gen3/botmap.hpp"
+#include "rtcw_match_field.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+
+namespace {
+
+using namespace rtcw_test;
+using Deed = sv::RtcwBotDeed;
+
+constexpr std::string_view kSides = R"({
+"classname" "worldspawn"
+}
+{
+"classname" "team_CTF_redplayer"
+"origin" "0 -600 24"
+}
+{
+"classname" "team_CTF_redspawn"
+"spawnflags" "2"
+"origin" "0 -600 24"
+}
+{
+"classname" "team_CTF_blueplayer"
+"origin" "-500 0 24"
+}
+{
+"classname" "team_CTF_blueplayer"
+"origin" "-500 100 24"
+}
+{
+"classname" "team_CTF_bluespawn"
+"spawnflags" "2"
+"origin" "-500 0 24"
+}
+)";
+constexpr std::string_view kRadar = R"({
+"classname" "trigger_objective_info"
+"model" "*1"
+"spawnflags" "1"
+"track" "the Radar"
+"score" "10"
+"target" "radar"
+}
+{
+"classname" "target_relay"
+"targetname" "radar"
+}
+)";
+constexpr std::string_view kPapers = R"({
+"classname" "team_CTF_redflag"
+"origin" "0 500 20"
+}
+{
+"classname" "trigger_flagonly"
+"model" "*1"
+"spawnflags" "1"
+"scriptname" "radio"
+"score" "15"
+}
+)";
+constexpr std::string_view kPole = R"({
+"classname" "team_WOLF_checkpoint"
+"origin" "0 400 0"
+}
+)";
+
+// A field nobody but bots plays on: the two first seats watch.
+struct Bots : RtcwMatchField {
+  std::unique_ptr<sv::RtcwMatchBots> bots = std::make_unique<sv::RtcwMatchBots>();
+  ge::ai::Why* why = nullptr;
+
+  explicit Bots(std::string_view things)
+      : RtcwMatchField(std::string(kSides) + std::string(things), "s", "s",
+                       [](sv::RtcwRulesSettings& set) {
+                         set.max_clients = 6;
+                         set.wave_ms = {5000, 5000};
+                       }) {
+    ge::gen3::BotSettings settings = ge::gen3::bot_settings();
+    settings.body = &sv::kRtcwBotBody;
+    auto aas = std::make_unique<ge::gen3::Aas>();
+    std::string bytes, error;
+    CHECK_MSG(ge::gen3::botmap_build(map, 1, settings, {}, *aas, bytes, error), error);
+    sv::rtcw_match_bots_level(*bots, std::move(aas));
+  }
+  sv::RtcwBot& bot(int32_t slot) { return bots->all[size_t(slot)]; }
+  void joins(int32_t slot, std::string_view side, int32_t play_as, int32_t skill = 4) {
+    CHECK(sv::rtcw_match_bot_joins(
+        *rules, *bots, slot,
+        {.name = "Bot", .side = std::string(side), .play_as = play_as, .skill = skill}));
+    player(slot).powerups[gc::kRtcwPowerInvulnerable] = 0;
+  }
+  Deed wish(int32_t slot) { return sv::rtcw_bot_wish(*rules, *bots, slot).deed; }
+  void plays(int32_t ms) {
+    std::vector<sv::RtcwBotCommand> commands;
+    for (const int32_t until = now + ms; now < until;) {
+      frames(50);
+      commands.clear();
+      sv::rtcw_match_bots_think(*rules, *bots, commands, why);
+      for (const sv::RtcwBotCommand& c : commands) sv::rtcw_rules_move(*rules, c.slot, c.command);
+    }
+  }
+};
+
+}  // namespace
+
+// An engineer lays dynamite by the enemy's ground, arms it and it is blown.
+TEST(rtcw_match_bots_blow_up_ground) {
+  Bots f(kRadar);
+  f.joins(2, "b", gc::kRtcwMpEngineer);
+  CHECK(f.wish(2) == Deed::kBlow);
+  f.plays(20000);
+  CHECK(f.told(-1, "Dynamite planted near the Radar"));
+  // While it burns there is nothing more to do to that ground.
+  CHECK(f.wish(2) != Deed::kBlow);
+  f.plays(32000);
+  CHECK(f.rules->match.grounds[0].gone);
+}
+
+// The enemy's objective is carried off to the field that waits for it.
+TEST(rtcw_match_bots_carry_off_and_deliver) {
+  Bots f(kPapers);
+  f.joins(2, "b", gc::kRtcwMpSoldier);
+  CHECK(f.wish(2) == Deed::kSteal);
+  f.plays(8000);
+  CHECK(f.told(-1, "Allies have stolen"));
+  CHECK(f.wish(2) == Deed::kDeliver);
+  f.plays(8000);
+  CHECK(f.score(2) >= 25);  // ten for the theft, the field's fifteen
+}
+
+// A flag is taken by whoever does not fly it.
+TEST(rtcw_match_bots_take_a_flag) {
+  Bots f(kPole);
+  f.joins(2, "r", gc::kRtcwMpSoldier);
+  CHECK(f.wish(2) == Deed::kCapture);
+  f.plays(9000);
+  CHECK(f.rules->match.flags[0].side == sv::kRtcwTeamAxis);
+  CHECK(f.wish(2) == Deed::kGuard);
+}
+
+// A medic goes to its dead teammate and brings them back.
+TEST(rtcw_match_bots_revive) {
+  Bots f(kPole);
+  f.joins(2, "b", gc::kRtcwMpMedic);
+  f.joins(3, "b", gc::kRtcwMpSoldier);
+  f.plays(300);
+  f.stand(2, -500, 300);
+  f.stand(3, -500, 700);
+  sv::RtcwBlow blow;
+  blow.target = blow.attacker = 3;
+  blow.damage = 120;
+  sv::rtcw_match_harm(*f.rules, blow);
+  CHECK(f.wish(2) == Deed::kRevive);
+  f.plays(5000);
+  CHECK(f.player(3).stats[gc::kRtcwStatHealth] > 0);
+}
+
+// Two sides fight, and a trace of why changes nothing.
+TEST(rtcw_match_bots_fight_the_same_traced) {
+  struct Told {
+    int32_t deaths = 0;
+    std::vector<float> places;
+  };
+  const auto play = [](ge::ai::Why* why) {
+    Bots f(kPole);
+    f.why = why;
+    f.joins(2, "r", gc::kRtcwMpSoldier, 3);
+    f.joins(3, "b", gc::kRtcwMpSoldier, 1);
+    f.plays(30000);
+    Told t;
+    for (const int slot : {2, 3}) {
+      t.deaths += f.player(slot).persistant[8];
+      for (const float v : f.player(slot).origin) t.places.push_back(v);
+    }
+    return t;
+  };
+  ge::ai::Why why;
+  const Told plain = play(nullptr), traced = play(&why);
+  CHECK(plain.deaths > 0);
+  CHECK(plain.deaths == traced.deaths);
+  CHECK(plain.places == traced.places);
+  CHECK(!why.decisions().empty());
+}
+
+// A way that is given up on is left for a while.
+TEST(rtcw_match_bots_give_up_for_a_while) {
+  Bots f(kPapers);
+  f.joins(2, "b", gc::kRtcwMpSoldier);
+  const sv::RtcwBotGoal goal = sv::rtcw_bot_wish(*f.rules, *f.bots, 2);
+  f.bot(2).shut[0] = {goal.entity, f.now + 1000};
+  CHECK(f.wish(2) == Deed::kGuard);
+  f.frames(1100);
+  CHECK(f.wish(2) == Deed::kSteal);
+}
