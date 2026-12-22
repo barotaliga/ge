@@ -97,6 +97,7 @@ struct RtcwTester {
   int32_t tries = -1;            // the switch he tries, the step being shut off
   int32_t tried_at = 0;          // level ms he last pressed one
   int32_t tries_since = 0;       // level ms he came up to the one he tries
+  int32_t led_at = 0;            // level ms a way last led on
   int32_t hunts_until = 0;       // level ms: the step is shut off, and he hunts meanwhile
   int32_t waits_until = 0;       // level ms he stands still till, by whoever runs him
   bool checked = false;          // the plan's names were looked up

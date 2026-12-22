@@ -26,6 +26,7 @@ constexpr float kLadderRise = 16;
 constexpr int32_t kLadderRungs = 64;
 constexpr float kFlat = 0.7f;                   // the least a floor's normal points up
 constexpr float kHurts = 230, kHurtCost = 300;  // a fall deeper than this costs health
+constexpr int32_t kWeak = 60;                   // of his health: he takes no such fall
 constexpr float kSheer = 0.3f;                  // and a slope's he slides down
 constexpr float kHopCost = 60, kCrouchCost = 3, kFallCost = 40, kClimbCost = 2, kEdgeCost = 6,
                 kBrinkCost = 24;
@@ -189,6 +190,7 @@ std::vector<RtcwWayPoint> search(const RtcwGameRules& r, RtcwWays& ways, int32_t
     ways.doubted_at = r.game.level_time;
   }
   Feeler feeler{r, ways, slot};
+  const bool weak = r.game.clients[size_t(slot)].stats[gc::kRtcwStatHealth] < kWeak;
   const float(&o)[3] = r.game.clients[size_t(slot)].origin;
   RtcwStand start;
   start.at = {o[0], o[1], o[2]};
@@ -223,6 +225,8 @@ std::vector<RtcwWayPoint> search(const RtcwGameRules& r, RtcwWays& ways, int32_t
     for (const RtcwWayOut& out : ways.stands[size_t(here)].out) {
       Reached& there = reached[out.to];
       if (so_far + out.cost >= there.cost || so_far + out.cost > most) continue;
+      const float fall = ways.stands[size_t(here)].at.z - ways.stands[size_t(out.to)].at.z;
+      if (weak && fall > kHurts) continue;
       const float height = ways.stands[size_t(out.gait == RtcwGait::kFall ? here : out.to)].at.z;
       there = {so_far + out.cost, here, out.gait, height};
       next.emplace(there.cost + left(ways.stands[size_t(out.to)].at), out.to);

@@ -42,7 +42,7 @@ constexpr int32_t kStillMs = 2000, kStillJumpMs = 400, kStillSideMs = 900, kSide
 constexpr float kSidestep = 48;
 constexpr size_t kFarRound = 80, kFarRoundHurt = 250;  // points of a way
 constexpr int32_t kWantsMs = 8000, kWantsHurtMs = 20'000;
-constexpr int32_t kHuntMs = 10'000, kSeeMs = 3000, kTryMs = 4000;
+constexpr int32_t kHuntMs = 10'000, kSeeMs = 3000, kTryMs = 4000, kShutOffMs = 2000;
 constexpr float kDoorNear = 160, kHandReach = 80, kBeside = 40, kAimed = 4;
 constexpr float kByBrink = 0.6f;  // of his speed, beside a deep fall
 constexpr float kStepBack = -0.3f, kSwing = 80;
@@ -448,9 +448,10 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     // No way to it, or something stands between it and his hand.
     t.given_up.push_back({std::max(t.hunted, t.tries), now});
     t.tries = -1;
-  } else if (!leads && !rides && t.enemy < 0) {
+  } else if (!leads && !rides && t.enemy < 0 && now - t.led_at > kShutOffMs) {
     t.hunts_until = now + kHuntMs;
   }
+  if (leads || rides || t.enemy >= 0) t.led_at = now;
   if (t.tries < 0 || t.way_at + 1 < t.way.size()) t.tries_since = now;
   sh::Vec3f dir = leads ? next.at - vec(ps.origin) : sh::Vec3f{};
   if (leads && step.goal == Goal::kUse && goal >= 0 && t.way_at + 1 >= t.way.size() && wants < 0 &&
