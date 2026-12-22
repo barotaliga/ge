@@ -14,7 +14,8 @@
 //
 // ge:summary The calls every classic game's adapter shares: mods, programs, maps, textures, models
 // ge:keywords adapter-parts shared-adapter game-adapter list_mods find_program list_maps map_info
-// ge:keywords material_reading map_textures wal wall-texture open_model open_sound find_config open_locations
+// ge:keywords material_reading map_textures wal wall-texture open_model open_sound find_config
+// ge:keywords open_locations
 // ge:keywords list_demos find_demo stand_in replacement-texture remix mixed-files modes
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_adapter_test.cpp

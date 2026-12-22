@@ -81,7 +81,7 @@ TEST(a_maps_textures_are_read_by_the_rules_asked) {
   auto set = cc::q3_set_fixture(error);
   const std::vector<uint8_t> map = *file_of(set, std::string("maps/") + cc::kFixtureMap + ".bsp");
   const std::string_view script =
-      "textures/fixture/wall\n{\n{\nmapcomp textures/fixture/wall.tga\nrgbGen vertex\n}\n}\n";
+      "textures/fixture/wall\n{\n{\nmapnocomp textures/fixture/wall.tga\nrgbGen vertex\n}\n}\n";
   set.push_back({"scripts/wall.shader", {script.begin(), script.end()}});
   cc::SearchPath files;
   CHECK(cc::add_archive(files, "pak0.pk3", ge::vfs::write_stored_zip(set), error));
