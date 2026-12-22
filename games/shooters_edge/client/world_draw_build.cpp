@@ -157,11 +157,6 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       GE_ZONE("load.frame.taa");
       gr::create_taa(d, f.pipelines, f.taa, f.layout, gr::TaaSettings{});
     }
-    // MetalFX's side device and its pack, where the GPU has the scaler, for r_scale_smooth 4.
-    {
-      GE_ZONE("load.frame.metalfx");
-      f.metalfx_ready = gr::create_metalfx(d, f.pipelines, f.metalfx, &f.metalfx_why);
-    }
     gr::set_grade(
         d, f.post[0],
         look::gamma_grade(f.grade_software ? f.classic_grade : gr::identity_grade(), f.gamma));
