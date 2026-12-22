@@ -84,11 +84,11 @@ struct RtcwPredict {
 };
 
 // `frames` runs of `frame_ms` from `ps` (copied) with `cmd`. With `hit` 0 or more it stops on
-// touching `hit` (reached) or what `host.stops` names (stopped). Ending in the air, it drops onto
-// what lies up to 32 below.
+// touching `hit` (reached) or what `host.stops` names (stopped), and with `hit_at` each run after
+// the first heads straight there. Ending in the air, it drops onto what lies up to 32 below.
 RtcwPredict rtcw_cast_predict(ge::classic::RtcwPlayerState ps, ge::classic::RtcwCommand cmd,
                               int32_t frames, int32_t frame_ms, int32_t hit,
-                              const RtcwRunHost& host);
+                              const RtcwRunHost& host, const ge::shooter::Vec3f* hit_at = nullptr);
 
 // A search for somewhere to step aside to.
 struct RtcwAvoidAsk {

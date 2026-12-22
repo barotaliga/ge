@@ -6,8 +6,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <functional>
+#include <limits>
 
 #include "brush/app/bsp_cull.wgsl.hpp"
+#include "brush/app/face_reach.hpp"
 
 namespace ge::brush::app {
 
@@ -16,7 +19,7 @@ using BU = wgpu::BufferUsage;
 
 namespace {
 
-constexpr uint32_t kStatsAt = 2 * kKinds * 5;  // words before the counters (bsp_cull.wgsl)
+constexpr uint32_t kStatsAt = 2 * kCullDraws * 5;  // words before the counters (bsp_cull.wgsl)
 constexpr uint32_t kStats = 7;
 
 // The point `v` turned by the quaternion `q` about the origin, into `w`.
@@ -87,6 +90,60 @@ bool one_side(const Scene& scene, std::span<const uint32_t> ids, uint32_t first,
   return true;
 }
 
+// Chunk `i` where its brush model stands now.
+GpuChunk chunk_now(const BspCull& c, uint32_t i) {
+  const uint32_t mi = c.model[i];
+  GpuChunk g = c.placed[i];
+  if (mi == 0 || mi >= c.moves.size()) return g;
+  if (mi < c.turns.size() && c.turns[mi][3] != 1.0f) turned_box(c.turns[mi], g.lo, g.hi);
+  for (int k = 0; k < 3; ++k) g.lo[k] += c.moves[mi][size_t(k)], g.hi[k] += c.moves[mi][size_t(k)];
+  return g;
+}
+
+// The box every light of `lights` ends within.
+struct Reached {
+  std::array<float, 3> lo, hi;
+  explicit Reached(std::span<const std::array<float, 4>> lights) {
+    lo.fill(std::numeric_limits<float>::max());
+    hi.fill(std::numeric_limits<float>::lowest());
+    for (const auto& [x, y, z, reach] : lights) {
+      const std::array<float, 3> at = {x, y, z};
+      for (size_t k = 0; k < at.size(); ++k) {
+        lo[k] = std::min(lo[k], at[k] - reach);
+        hi[k] = std::max(hi[k], at[k] + reach);
+      }
+    }
+  }
+  bool meets(const GpuChunk& g) const {
+    bool apart = false;
+    for (size_t k = 0; k < lo.size(); ++k) apart |= g.lo[k] > hi[k] || g.hi[k] < lo[k];
+    return !apart;
+  }
+};
+
+// The bits of the solid faces' classes (FaceClass), for those in the set: the sky's row a mask over
+// the set's, the moment's a face at a time.
+void sort_by_light(BspCull& c, const CullAsks& asks) {
+  const size_t words = (size_t{c.chunks} + 31) / 32;
+  const std::span<uint32_t> rows(c.bits);
+  const std::span<const uint32_t> set = rows.first(words);
+  if (asks.sky)
+    std::ranges::transform(set, c.sky_seen, rows.subspan(2 * words).begin(), std::bit_and{});
+  if (asks.moment.empty()) return;
+  const Reached all(asks.moment);
+  const auto lit = [&](uint32_t i) {
+    const GpuChunk g = c.model[i] == 0 ? c.placed[i] : chunk_now(c, i);
+    return all.meets(g) && std::ranges::any_of(asks.moment, [&](const auto& l) {
+             return light_reaches_face(l.data(), l[3], g.lo, g.hi,
+                                       g.info[1] == 1 ? g.plane : nullptr);
+           });
+  };
+  for (uint32_t i = 0; i < c.solid; ++i) {
+    const uint32_t word = i / 32, bit = 1u << (i % 32);
+    if ((set[word] & bit) != 0 && lit(i)) rows[words + word] |= bit;
+  }
+}
+
 }  // namespace
 
 void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& c,
@@ -147,6 +204,17 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
     c.total = std::max(c.total, first + count);
   }
   c.chunks = uint32_t(chunks.size());
+  {
+    std::vector<uint8_t> sky(m.surfaces.size(), 0);
+    for (size_t i = 0; i < chunks.size(); ++i)
+      if (chunks[i].info[0] == uint32_t(kSky) && c.surface[i] < sky.size()) sky[c.surface[i]] = 1;
+    const std::vector<uint8_t> seen = faces_seeing_sky(m, sky);
+    c.solid = 0;
+    c.sky_seen.assign((chunks.size() + 31) / 32, 0);
+    for (size_t i = 0; i < chunks.size() && chunks[i].info[0] == uint32_t(kSolid); ++i, ++c.solid)
+      if (c.surface[i] >= seen.size() || seen[c.surface[i]] != 0)
+        c.sky_seen[i / 32] |= 1u << (i % 32);
+  }
   c.placed = chunks;
   c.moves.assign(std::max<size_t>(m.models.size(), 1), {0, 0, 0, 0});
   c.turns.assign(c.moves.size(), {0, 0, 0, 1});
@@ -155,7 +223,7 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
   c.chunk_buf = r::make_buffer(device, "bsp.cull.chunks", n * sizeof(GpuChunk), BU::Storage);
   if (!chunks.empty())
     device.queue.WriteBuffer(c.chunk_buf, 0, chunks.data(), chunks.size() * sizeof(GpuChunk));
-  c.pvs = r::make_buffer(device, "bsp.cull.pvs", ((n + 31) / 32) * 4, BU::Storage);
+  c.pvs = r::make_buffer(device, "bsp.cull.pvs", 3 * ((n + 31) / 32) * 4, BU::Storage);
   c.dst = r::make_buffer(device, "bsp.cull.indices", std::max<size_t>(c.total, 3) * 2 * 4,
                          BU::Storage | BU::Index);
   c.words = r::make_buffer(device, "bsp.cull.words", n * 8, BU::Storage);  // size, state
@@ -190,7 +258,7 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
   c.src = src;  // the renderer made it with Storage use
   c.group = nullptr;
   c.seen.clear();
-  c.bits.assign((n + 31) / 32, 0);
+  c.bits.assign(3 * ((n + 31) / 32), 0);
 }
 
 void create_bsp_cull_targets(gpu::Device& device, BspCull& c, const r::FrameTargets& targets) {
@@ -231,15 +299,13 @@ void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const
       ++c.in_set;
     }
   }
+  if (!asks.moment.empty() || asks.sky) sort_by_light(c, asks);
   if (c.moved) {
     // A moving model's boxes where it stands now.
     for (uint32_t i = 0; i < c.chunks; ++i) {
       const uint32_t mi = c.model[i];
       if (mi == 0 || mi >= c.moves.size()) continue;
-      GpuChunk g = c.placed[i];
-      if (mi < c.turns.size() && c.turns[mi][3] != 1.0f) turned_box(c.turns[mi], g.lo, g.hi);
-      for (int k = 0; k < 3; ++k)
-        g.lo[k] += c.moves[mi][size_t(k)], g.hi[k] += c.moves[mi][size_t(k)];
+      const GpuChunk g = chunk_now(c, i);
       device.queue.WriteBuffer(c.chunk_buf, uint64_t{i} * sizeof(GpuChunk), &g, sizeof g);
     }
     c.moved = false;
@@ -251,6 +317,18 @@ void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const
   const uint32_t params[4] = {c.chunks, std::max(c.total, 3u), pyramid_on ? 1u : 0u,
                               (facing_only ? 1u : 0u) | (asks.no_frustum ? 2u : 0u)};
   device.queue.WriteBuffer(c.params, 0, params, sizeof params);
+}
+
+bool sky_may_show(const BspCull& c, const Scene& scene, const float planes[5][4],
+                  const double eye[3]) {
+  const Map& m = scene.map;
+  if (c.eye_leaf >= m.leaves.size() || m.leaves[c.eye_leaf].cluster < 0) return true;
+  for (uint32_t i = c.solid; i < c.chunks; ++i) {
+    if (c.placed[i].info[0] != uint32_t(kSky) || (c.bits[i / 32] >> (i % 32) & 1u) == 0) continue;
+    const GpuChunk g = chunk_now(c, i);
+    if (box_may_show(planes, eye, g.lo, g.hi)) return true;
+  }
+  return false;
 }
 
 void encode_bsp_cull(const BspCull& c, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
@@ -314,7 +392,7 @@ void bsp_set_edges(const BspCull& c, const Scene& scene, const double eye[3], bo
     if (!culled && mi > 0 && mi < c.moves.size() && c.moves[mi][3] > 0.5f) continue;  // removed
     if (s >= scene.face_runs.size()) continue;
     last = s;
-    const auto [first, count] = scene.face_runs[s];
+    const uint32_t first = scene.face_runs[s][0], count = scene.face_runs[s][1];
     const bool moves = mi > 0 && mi < c.moves.size();
     const bool turns = moves && mi < c.turns.size() && c.turns[mi][3] != 1.0f;
     for (uint32_t t = first; t + 2 < first + count && t + 2 < scene.indices.size(); t += 3) {

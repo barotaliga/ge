@@ -3,9 +3,10 @@
 //
 // AN ENTRY is an IPv4 pattern of up to four numbers, a missing or `*` part matching any number, so
 // "10.0" and "10.0.*.*" both match the whole 10.0.x.x subnet; an optional `/<bits>` takes only the
-// first bits of what is written ("10.0.4.0/22"). Each entry is `ban` or `safe` (an exact entry a
-// player's vote may not ban) and may end at a time (Unix seconds; 0 never). Entries match by their
-// text as written: `remove` takes the same text.
+// first bits of what is written ("10.0.4.0/22"). An IPv6 entry is an address with `/<bits>` or
+// whole ("2001:db8::/32"); `*` alone matches every address of either kind. Each entry is `ban` or
+// `safe` (an exact entry a player's vote may not ban) and may end at a time (Unix seconds; 0
+// never). Entries match by their text as written: `remove` takes the same text.
 //
 // THE MODE (`sv_banmode`, classic `filterban`): 1, the list refuses the addresses it matches; 0,
 // only the addresses it matches are let in (a private server). An address a safe entry matches is
@@ -51,6 +52,8 @@ struct BanEntry {
   int level = 0;      // a VIP list's level (at least 1)
   uint32_t ip = 0;    // the pattern's address, most significant byte first
   uint32_t mask = 0;  // the bits that must match
+  int bits6 = -1;     // an IPv6 pattern's bits (0..128); -1: an IPv4 one
+  uint8_t ip6[16] = {};
   bool safe = false;  // never refused; a vote may not ban it
 };
 

@@ -208,7 +208,8 @@ bool rtcw_campaign_run_at(const RtcwGame& game, RtcwCampaign& c, int32_t slot,
   RunWorld w{&game, of, ps.weapon};
   const RtcwRunHost host = run_host(w);
   const gc::RtcwCommand cmd = host.command(host.ctx, dir, kRtcwRunSpeed);
-  if (rtcw_cast_predict(ps, cmd, kFrames, kFrameMs, enemy, host).stop != RtcwRunStop::kReached)
+  if (rtcw_cast_predict(ps, cmd, kFrames, kFrameMs, enemy, host, &foe.r.origin).stop !=
+      RtcwRunStop::kReached)
     return false;
   ge::gen3::bot_move(hands, dir, kRtcwRunSpeed);
   c.drives[static_cast<size_t>(slot)].ideal = ge::gen3::to_angles(dir);
@@ -223,14 +224,26 @@ bool rtcw_campaign_run_at(const RtcwGame& game, RtcwCampaign& c, int32_t slot,
 }
 
 RtcwPredict rtcw_campaign_carry_on(const RtcwGame& game, const RtcwCampaign& c, int32_t slot,
-                                   int32_t frame_ms, int32_t hit) {
+                                   int32_t frame_ms, int32_t hit, int32_t runs) {
   const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
   RtcwPredict out;
   out.end = to_vec(ps.origin);
   if (game.space == nullptr) return out;
   RunWorld w{&game, {}, ps.weapon};
-  return rtcw_cast_predict(ps, c.cast_commands[static_cast<size_t>(slot)], 1, frame_ms, hit,
+  return rtcw_cast_predict(ps, c.cast_commands[static_cast<size_t>(slot)], runs, frame_ms, hit,
                            run_host(w));
+}
+
+RtcwPredict rtcw_campaign_swerve(const RtcwGame& game, int32_t slot, const RtcwHandsOf& of,
+                                 sh::Vec3f dir, int32_t runs, int32_t run_ms, int32_t enemy) {
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  RtcwPredict out;
+  out.end = to_vec(ps.origin);
+  if (game.space == nullptr) return out;
+  RunWorld w{&game, of, ps.weapon};
+  const RtcwRunHost host = run_host(w);
+  return rtcw_cast_predict(ps, host.command(host.ctx, dir, kRtcwRunSpeed), runs, run_ms, enemy,
+                           host, &game.ents[static_cast<size_t>(enemy)].r.origin);
 }
 
 RtcwSightWorld rtcw_campaign_sight(const RtcwGame& game) {

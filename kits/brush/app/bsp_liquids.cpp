@@ -437,6 +437,44 @@ int eye_water_body(const Map& map, const LiquidWorld& lw, const double eye[3]) {
   return best;
 }
 
+bool pool_may_show(const Map& map, const float box[4], double level, const float view_proj[16],
+                   const double eye[3]) {
+  constexpr double kSwell = 0.5;  // m: the waves' most, and the leaves either side of the surface
+  // Past one side of the view whole (its corners, a wave up and a wave down), it is not on screen.
+  int past[5] = {0, 0, 0, 0, 0};
+  for (int c = 0; c < 8; ++c) {
+    const double p[3] = {(c & 1 ? box[2] + kSwell : box[0] - kSwell) - eye[0],
+                         level + (c & 2 ? kSwell : -kSwell) - eye[1],
+                         (c & 4 ? box[3] + kSwell : box[1] - kSwell) - eye[2]};
+    double clip[4];
+    for (int k = 0; k < 4; ++k)
+      clip[k] = view_proj[k] * p[0] + view_proj[4 + k] * p[1] + view_proj[8 + k] * p[2] +
+                view_proj[12 + k];
+    past[0] += clip[0] < -clip[3];
+    past[1] += clip[0] > clip[3];
+    past[2] += clip[1] < -clip[3];
+    past[3] += clip[1] > clip[3];
+    past[4] += clip[3] <= 0;
+  }
+  for (const int n : past)
+    if (n == 8) return false;
+  // No leaf at its surface in the eye's potentially visible set: a wall stands between, whole.
+  const float from[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
+  const int32_t cluster = map.leaves[leaf_at(map, from)].cluster;
+  if (cluster < 0 || map.clusters == 0) return true;
+  const double lo[3] = {(box[0] - kSwell) / kUnitM, (box[1] - kSwell) / kUnitM,
+                        (level - kSwell) / kUnitM};
+  const double hi[3] = {(box[2] + kSwell) / kUnitM, (box[3] + kSwell) / kUnitM,
+                        (level + kSwell) / kUnitM};
+  for (const Leaf& leaf : map.leaves) {
+    if (leaf.cluster < 0) continue;
+    bool meets = true;
+    for (int k = 0; k < 3; ++k) meets = meets && leaf.mins[k] <= hi[k] && leaf.maxs[k] >= lo[k];
+    if (meets && cluster_sees(map, cluster, leaf.cluster)) return true;
+  }
+  return false;
+}
+
 double pool_in_view(const Map& map, const float box[4], double level, const float view_proj[16],
                     const double eye[3]) {
   constexpr int kSide = 10;  // samples a side

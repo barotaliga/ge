@@ -64,16 +64,6 @@ constexpr float kChasesOver = 0.6f, kHidesUnder = 0.4f;
 constexpr float kAttackingNerve = 1.2f, kRestingNerve = 0.8f, kAimedAtNerve = 0.6f;
 constexpr float kInAim = 0.97f;  // the cosine of an aim that is on it
 
-// A character that can roll, standing still in its enemy's aim.
-bool in_aim(const RtcwFighter& f) {
-  if (f.enemy == nullptr || !f.enemy_armed || attribute(f, A::kTactical) <= 0.5f ||
-      (f.flags & gc::kRtcwCastRolls) == 0 || sh::length(to_vec(f.ps->velocity)) >= 1)
-    return false;
-  Vec3f from_enemy = to_vec(f.ps->origin) - f.enemy->body.origin;
-  sh::normalize(from_enemy);
-  return dot(sh::angle_vectors(f.enemy->view).forward, from_enemy) > kInAim;
-}
-
 // The short weapons whose holder goes on after its enemy: past `most` units, or while the enemy
 // was not hurt lately. `only` names the characters that do so (none: all).
 struct Pressing {
@@ -157,6 +147,15 @@ bool may_shoot(const RtcwFighter& f) {
 
 }  // namespace
 
+bool rtcw_cast_in_aim(const RtcwFighter& f) {
+  if (f.enemy == nullptr || !f.enemy_armed || attribute(f, A::kTactical) <= 0.5f ||
+      (f.flags & gc::kRtcwCastRolls) == 0 || sh::length(to_vec(f.ps->velocity)) >= 1)
+    return false;
+  Vec3f from_enemy = to_vec(f.ps->origin) - f.enemy->body.origin;
+  sh::normalize(from_enemy);
+  return dot(sh::angle_vectors(f.enemy->view).forward, from_enemy) > kInAim;
+}
+
 bool rtcw_cast_has_rounds(const RtcwFighter& f) {
   return f.ps->team == static_cast<int32_t>(gc::RtcwCastTeam::kMonster) ||
          rtcw_cast_arms_loaded(*f.ps, f.weapon);
@@ -186,7 +185,7 @@ bool rtcw_cast_hides(const RtcwFighter& f, bool attacking) {
   if (!monster && (f.weapon == 0 || !rtcw_cast_has_rounds(f))) return true;
   if (attribute(f, A::kAggression) == 1) return false;
   float nerve = attacking ? kAttackingNerve : kRestingNerve;
-  if (attacking && in_aim(f)) nerve *= kAimedAtNerve;
+  if (attacking && rtcw_cast_in_aim(f)) nerve *= kAimedAtNerve;
   return rtcw_cast_boldness(f) * nerve < kHidesUnder;
 }
 

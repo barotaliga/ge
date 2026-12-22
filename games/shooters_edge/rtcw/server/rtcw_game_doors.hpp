@@ -111,9 +111,10 @@ void rtcw_doors_finish(RtcwDoors& doors, RtcwEnt* ents,
                        const std::vector<const RtcwSpawnPairs*>& all, int32_t level_ms);
 
 // A character's (or the player's) use of `entity` with its body at `user_at`, holding `keys`
-// (the keys stat).
+// (the keys stat). `named`: through a thing that names the door, which opens one locked to that.
 RtcwDoorUse rtcw_door_use(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float user_at[3],
-                          int32_t keys, RtcwDoorManner manner, int32_t level_ms);
+                          int32_t keys, RtcwDoorManner manner, int32_t level_ms,
+                          bool named = false);
 
 // The lead `lead` moved this frame without being blocked: each part whose path ran out reaches
 // its end, and doors due to shut start shutting.

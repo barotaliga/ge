@@ -10,6 +10,7 @@
 // ge:keywords test render particles step_particle ring births sim ground settle draw
 // ge:skill render testing
 #include <cmath>
+#include <string>
 #include <vector>
 
 #include "check.hpp"
@@ -260,6 +261,41 @@ TEST(births_wrap_the_ring_and_a_clear_kills_every_slot) {
   r::clear_particles(d, s.particles);
   got = r::read_particles(d, s.particles);
   CHECK(r::live_particles(got) == 0);
+  CHECK(d.errors.load() == 0);
+}
+
+// The sim steps only the window's slots, wherever in the ring they lie: a birth far from the first
+// slot, after the ones before it have died, and a window that wraps past the last slot fly on.
+TEST(the_sim_steps_the_live_window_wherever_it_lies) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  Scene s;
+  make_scene(d, s);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  r::Particle brief = grain(200, 20, 150, 0, 0, 0);
+  brief.life = 0.05f;
+  const uint32_t early = kSlots - 100;
+  r::emit_particles(s.particles, std::vector<r::Particle>(early, brief));
+  for (int f = 0; f < 3; ++f) frame(d, s, out, 0.1, false);
+  CHECK(s.particles.span == 0);
+  const float dt = 1.0f / 60;
+  const auto flies = [&](uint32_t slot, const std::vector<r::Particle>& got, r::Particle want) {
+    r::step_particle(want, dt);
+    CHECK_MSG(near(got[slot].p[1], want.p[1], 1e-4) && near(got[slot].age, want.age, 1e-6),
+              "slot " + std::to_string(slot));
+  };
+  const r::Particle one = grain(250, 5, 120, 1, 2, -0.5f);
+  r::emit_particles(s.particles, std::vector<r::Particle>(1, one));
+  frame(d, s, out, dt, false);
+  flies(early, r::read_particles(d, s.particles), one);
+  // 110 more run past the end and on from the first slot.
+  r::emit_particles(s.particles, std::vector<r::Particle>(110, one));
+  frame(d, s, out, dt, false);
+  const std::vector<r::Particle> got = r::read_particles(d, s.particles);
+  flies(early + 1, got, one);
+  flies(kSlots - 1, got, one);
+  flies(10, got, one);
   CHECK(d.errors.load() == 0);
 }
 

@@ -12,10 +12,12 @@
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_roll.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_idle.hpp"
@@ -82,6 +84,7 @@ RtcwHandsOf rtcw_campaign_hands_of(const RtcwGame& game, const RtcwCampaign& c,
   of.can_crouch =
       cast.setup.attributes[static_cast<size_t>(gc::RtcwCastAttribute::kAttackCrouch)] != 0;
   of.on_ground = ps.ground_entity != gc::kRtcwEntityNone;
+  of.lock_turned = c.acting[static_cast<size_t>(slot)].view_held_until >= game.level_time;
   of.view_held = c.thinks[static_cast<size_t>(slot)].view_locked;
   of.has_enemy = mood.enemy >= 0;
   of.pause_until = mood.pause_until;
@@ -632,7 +635,7 @@ void rtcw_campaign_go_idle(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCa
 
 void rtcw_campaign_think_begins(const RtcwThinker& t) {
   rtcw_cast_think_begins(t.think());
-  t.ps().entity_flags &= ~kRtcwFlagHeadLook;
+  t.ps().entity_flags &= ~(kRtcwFlagHeadLook | kRtcwFlagTurnsWhole);
   if (t.mood().enemy >= 0) t.ps().entity_flags &= ~kRtcwFlagStandIdleTwo;
   rtcw_campaign_fight_begins(t);
 }
@@ -677,6 +680,10 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
       return rtcw_campaign_flush(t);
     case RtcwCastFunc::kKick:
       return rtcw_campaign_kick(t);
+    case RtcwCastFunc::kRoll:
+      return rtcw_campaign_roll(t);
+    case RtcwCastFunc::kOwnMove:
+      return rtcw_campaign_own_move(t);
   }
   if (t.think().func == func &&
       rtcw_cast_head_looks(t.mood().enemy >= 0, t.attribute(gc::RtcwCastAttribute::kTactical),
@@ -760,7 +767,8 @@ void rtcw_campaign_impact_heard(RtcwGame& game, RtcwCampaign& c, const RtcwCampa
   rtcw_cast_impact_start(h, game.level_time);
   pause_script(c, cast, h.wait_until);
   if (!ear.event(ear.ctx, slot, RtcwCastEvent::kBulletImpactSound, "").found)
-    ++c.waiting;  // its animation
+    rtcw_anims_event(game.anims, game.clients[static_cast<size_t>(slot)],
+                     gc::kRtcwEventBulletImpact, false, true);
   const sh::Vec3f origin = to_vec(game.clients[static_cast<size_t>(slot)].origin);
   if (!joined(game, h.impact_start, origin) && h.impact_from >= 0) {
     sh::Vec3f at;
@@ -784,7 +792,9 @@ void rtcw_campaign_noise_heard(RtcwGame& game, RtcwCampaign& c, const RtcwCampai
   if (a.denied) return;
   if (c.minds[static_cast<size_t>(slot)].state < gc::RtcwCastState::kAlert)
     ear.turn(ear.ctx, slot, gc::RtcwCastState::kAlert);
-  if (!a.found) ++c.waiting;  // its animation
+  if (!a.found)
+    rtcw_anims_event(game.anims, game.clients[static_cast<size_t>(slot)],
+                     gc::kRtcwEventInspectSound, false, true);
   RtcwHearing& h = c.hearings[static_cast<size_t>(slot)];
   h.wait_until = game.level_time + kRtcwInspectScriptWaitMs;
   pause_script(c, cast, h.wait_until);

@@ -289,7 +289,7 @@ The order, with what each stage is for:
 7. **Water** (`render/water.hpp`, `docs/water.md` § Drawn): the opaque frame's colour and
    depth copied (`water.copy`), then every body drawn over it (`water`), reading the copies
    for what lies under it and what it mirrors, testing and writing the depth, so what follows
-   sits in front of or behind it; both rows run empty with no water in view. With the eye
+   sits in front of or behind it; both rows run empty with no water in view (`box_in_view`, a body's box with room for its waves; a pool behind the eye costs nothing, and no scene copy). With the eye
    under a body, `water.below` draws the surface seen from under it of every body the eye is
    under (Snell's window, the world above bent through it, total internal reflection past it;
    a flooded passage's far pool too, the depth test keeping the nearest) into targets of its own,
@@ -1433,6 +1433,11 @@ screen misses, then bounce through probes):
 
 The baked lightmaps already hold the still light's bounce, so tracing never adds light the
 classic look does not have: it decides where the light that is there reaches.
+
+**A frame that traces nothing holds no walk.** The brush world's shader has the walks behind its
+`rays` feature and its modern pipelines are made twice, with it and without (`kLooksRays`,
+`kLooksModern`): a walk's stack slows every pixel of a shader that holds one, taken or not
+(`docs/perf.md` § Shooter's Edge's world frame). Turning `r_raytrace` on is a load step, as a look is.
 
 **The world's pass traces inline.** The brush world's fragment (`kits/brush/app/bsp.wgsl`'s
 `traced_shadow`) walks the tree itself for each light that casts, its faces one-sided as the shadow
@@ -2580,7 +2585,8 @@ draws one quad a slot with a dead one folded away in the vertex stage. The draw 
 the ring's live window: each slot's death is known when it is written (the sim only ages a
 particle or ends it early), so the window's tail steps past the slots whose time has come and
 a quiet pool draws a few quads, not 16384 (in slot order, two draws where the window wraps,
-so the unsorted blend lands as before). The flight is gravity
+so the unsorted blend lands as before). The sim steps that same window and nothing else, and a
+pool with nothing alive runs no sim at all. The flight is gravity
 times the particle's `fall` (1 a grain, about a tenth a fine that drifts), an exponential drag
 toward the still air, and the ground off the terrain's heights: a grain coming down on the
 snow is gone, a fine one settles and fades, and one under the snow and rising flies on (a ski

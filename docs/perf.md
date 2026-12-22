@@ -177,6 +177,102 @@ land 0.10 (the cloud marched at a quarter of the pixels costs what every pixel d
 | The bots' escapes from a liquid (`nav_add_escapes`) proven column by column on every thread, a batch of columns at a time, then taken in the columns' order counting the proof budget as one thread would: the same escapes, counts and links (checked on dm3, e1m1, e1m4, e1m7, e2m6, e3m6, e4m3 and start, five of them spending the whole budget) | `se-load --map=<m> --players=2 --minutes=0.01`, wall clock on four cores: dm3 3.0 → 2.0 s, e1m1 2.6 → 2.0 s | `shooterbots/escape.cpp` |
 | Shooter's Edge's `r_scale`: the 3D picture drawn at a share of the window a side and upscaled by TAA-U (default 1: unchanged). A setting the player or the quality slider trades for speed, not a free win | software adapter, `se-timedemo` demo1 at 640x360, stride 4, `--price-cvars`: all on 194 ms; 0.85 saves 8.7 ms, 0.75 22.5, 0.5 43.0 (span). The Mac, dm3 bots demo at 2560x1440, stride 4: 0.85 saves 0.80 ms, 0.75 1.82 (median 4.38, p95 9.39), 0.5 3.80 (median 2.33, p95 4.49); noise 0.4 | `shooters_edge/client/world_draw.cpp` |
 
+THE CODE A PIXEL DOES NOT TAKE (M124). The modern look's frame had grown to twice its time since
+the round above, and no switch's price added up to it. Knocking code OUT of the faces' shader, not
+switching it off, found why: with every ray off, the walks of `r_raytrace` compiled in cost Quake's
+demo1 0.6 ms of `bsp`'s 5.0, and the real-time lights' path (which a rebaked frame never enters)
+1.7 more. A GPU gives every pixel of a shader the registers and the stacks its longest path would
+need. So a path a whole frame does not take gets a pipeline of its own: ask what an entry REACHES
+(`ge shader sizes`), not what it runs.
+
+On the M3 Max at 2560x1440 in the modern look, release build, the GPU span's median, base and
+change run in turn with the Mac idle; `se-timedemo --stride=8` over Quake's demo1, Quake II's demo1
+and Quake III's four.dm_66. The classic look (`r_quality 0`) is byte for byte the same on Quake's
+e1m1, dm2 and dm3, Quake II's base1 and q2dm1 and Quake III's q3dm0, q3dm1 and q3dm17; the modern
+look is at 45 dB under dm3's water and 60 dB and up in every other view but one at 52, with
+`r_raytrace 3` too (`se-client`, `se-q3-world`).
+
+| Frame | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| GPU span before | 12.3 ms | 16.4 ms | 8.6 ms |
+| GPU span after | 7.4 ms | 7.7 ms | 5.3 ms |
+| of it the map's faces (`bsp`) | 5.73 → 2.59 | 6.48 → 2.85 | 4.33 → 1.50 |
+| of it the water's mirror and the other second views | 1.46 → 0.08 | 3.67 → 0.03 | |
+| of it the figures' shadows (`bsp.figures`) | 1.30 → 1.17 | 1.33 → 1.05 | 0.99 → 0.72 |
+
+| What changed | Where |
+| --- | --- |
+| The rays' walks are in a set of pipelines of their own (`kLooksRays`, the shader's `rays` feature), loaded when `r_raytrace` is on | `brush/app/bsp.wgsl`, `bsp_draw_looks.cpp` |
+| The faces lit by their lightmaps or the rebake are drawn by a pipeline with no real-time light in it; the few the rebake never reached (doors, lifts) by the lit one (`vs_live`) | the same |
+| The faces' depth first, then their colour where it is equal, in every modern frame and in the second views (the water's mirror and up view, the room's probe, a teleporter's window), so each pixel is shaded once | `bsp_draw.cpp`, `bsp_views.cpp` |
+| No mirror drawn for a pool no part of which can be on the screen: past one side of the view, or no leaf at its surface in the eye's visible set (`pool_may_show`) | `bsp_liquids.cpp` |
+| The mirror, the up view and the probe read their textures with two taps and no parallax: a wave blurs more than that away | `bsp.wgsl` |
+| Where a texel's four neighbours lie together in the atlas, the sampler blends them, not four loads | `bsp.wgsl` |
+| The figures' shadows look only at the map's lights with a figure in the way, and ask about pools once a pixel, only when a light lies in one | `bsp.wgsl`, `bsp_draw_prepare.cpp` |
+
+THE FACES SORTED BY THE LIGHT THAT CAN REACH THEM (M124). The same lesson a face at a time: the
+moment's lights (a flash, a blast, a glowing shot) and the sky in real time were in the shader of
+every face, and a face neither can reach paid for both. The cull now parts the solid faces in three
+runs (`FaceClass`), each drawn by the shortest entry that lights it right. The same demos and Mac,
+`--stride=24`, three runs each of base and change in turn:
+
+| Frame (GPU span, median ms) | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| Before | 7.92 | 8.12 | 5.89 |
+| After | 6.82 | 7.52 | 5.44 |
+| of it the map's faces (`bsp`) | 2.52 → 1.86 | 2.83 → 2.18 | 1.74 → 1.44 |
+| of it the figures' shadows (`bsp.figures`) | 0.99 → 0.82 | 0.87 → 0.77 | 0.66 → 0.54 |
+
+| What changed | Where |
+| --- | --- |
+| Each solid face drawn with the moment's lights only where one reaches its box from its lit side, with the sky only where its leaf can see one by the map's visibility, else with neither | `brush/app/face_reach.cpp`, `bsp_cull.wgsl`, `bsp.wgsl` |
+| The moment's lights read off the light grid's list for the pixel's cell, each one's place tested before the whole of it is read (Quake II's demo has 10 to 32 a frame) | `bsp.wgsl` |
+| The lights whose figures throw shadows in a short list of their own in the frame's uniforms, not found among all the map's lights at each pixel | `bsp.wgsl`, `bsp_draw_prepare.cpp` |
+
+The sorting costs the CPU 0.05 to 0.15 ms a frame (`bsp.cull`), which the graphics card's time hides.
+
+Tried and left out, for the figures' shadows: a draw a face, a draw a light, a cone's volume drawn
+for each light, and a compute pass that picks the 8 x 8 tiles a shadow can fall in (it costs 0.8 ms
+to find them, and the pass that draws only them is no shorter: 1.2 ms slower in Quake). The pictures:
+the classic look the same byte for byte in Quake and Quake II; the modern look too, but for 0.07%
+of the pixels on e1m1, a strip over a door in a room no sky can be seen from, which no longer shows
+the sky's light leaking in.
+
+NO SKY DRAWN WHERE NONE SHOWS (M124). The far land, the sky, its clouds, the veil over them and the
+fix-up of the depth each cross the whole picture, in a room with no window as under the open sky.
+A frame now asks whether a sky face of the eye's visible set lies within the view (`sky_may_show`;
+yes where the set is no answer: an eye in the solid), and with none leaves all five out. The same
+demos and Mac, `--stride=24`, medians of three runs each of base and change in turn:
+
+| Frame (GPU span, median ms) | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| Before | 6.97 | 7.51 | 5.35 |
+| After | 6.25 | 6.23 | 5.26 |
+| Average fps | 360 → 378 | 266 → 292 | 241 → 240 |
+
+Quake III's skies are its materials', so only the fix-up goes there. 27 modern stills (dm2, dm3, e1m1,
+base1, q2dm1) and their classic pairs are the same byte for byte.
+
+Tried and left out: both cull phases' faces in one pass over the depth already laid (no gain), and
+one cull phase with no depth pyramid (0.1 ms of 6, less where a map is deep).
+
+THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
+where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
+2560x1440 on the M3 Max, `--stride=24`, two runs each of base and change in turn (the lab's
+`cpu by zone`, medians, and its average fps):
+
+| Frame | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| The world's CPU time, ms | 1.21 → 1.13 | 2.20 → 1.90 | 2.76 → 2.57 |
+| of it the map's prepare (`world.bsp`) | 0.24 → 0.23 | 0.71 → 0.50 | 0.79 → 0.57 |
+| Average fps | 358 → 364 | 224 → 267 | 225 → 243 |
+
+| What changed | Where |
+| --- | --- |
+| A light's casters merged into its four cones by each cone's best partner, kept between merges, not by asking every pair again each time: up to 77 bodies and pieces a light in Quake II's demo, a third of its CPU frame at a small size. The same cones to the bit (both ways run side by side over 2000 lights in Quake II's demo and 2000 in Quake III's) | `brush/app/casters.cpp` |
+| A figure far from a light's way to a model passed over by its sphere before its capsule is worked out (`well_clear`) | `shooters_edge/app/effects.cpp` |
+| A march through the map (is the sky open over this smoke) steps over what cannot leave the leaf it is in | `brush/survey.cpp` |
+
 ## Shooter's Edge's start and map loads
 
 Measured on the M3 Max (Metal), release build, the remastered packs with their enhanced cache, a
@@ -479,6 +575,27 @@ build, ms a 1/60 s step with 8 workers asked (the one-thread time beside it):
 
 At the smallest grids the pool doubled the step; at 32² it was a wash within the container's
 noise (±5%, and wider at these sizes). Where: `engine/water/flow.cpp`.
+
+## The sanitizer build
+
+The debug preset (ASan + UBSan) compiled at `-O0 -g`; it compiles this tree at `-O1 -g1` now, and on
+Linux links its programs at a fixed address. Each check UBSan inserts holds pointers to its source
+line, and in a position-independent program each pointer is a relocation applied at every start:
+47 million of them in the `labs` program, 1.1 GB of the file. Measured in the 4-core container, one
+lab at its smoke flags at a time, every digest unchanged (all 376 labs):
+
+| | Before | After |
+| --- | --- | --- |
+| `se-senses` | 30.1 s, 2.6 GB | 15.8 s, 1.5 GB |
+| `se-pilot` | 19.6 s, 2.6 GB | 12.2 s, 1.5 GB |
+| `se-q2-unit` | 29.8 s, 2.5 GB | 9.8 s, 1.4 GB |
+| `se-bhop` | 226 s | 80 s |
+| `labs` on disk | 4.0 GB | 2.0 GB |
+| `build/debug` without the tests | 33 GB (some tests linked) | about 10 GB |
+
+Every lab once, four side by side, takes 10 minutes. A compile costs about a quarter more
+(22.7 to 28.0 s over 12 files). Where: `CMakeLists.txt` (`GE_SANITIZE`, `GE_DEBUGGER`),
+`tools/precheck.sh`.
 
 ## The load monitor
 

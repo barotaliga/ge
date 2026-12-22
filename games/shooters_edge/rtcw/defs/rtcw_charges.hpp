@@ -31,8 +31,7 @@ struct RtcwCharge {
   bool thrown = true;     // else it flies straight and bursts on what it meets
   int32_t blast = 0;      // at its middle, and what a rocket does to the one it strikes
   float reach = 0;        // the blast's
-  float speed = 0;        // the hardest throw, or the rocket's
-  float keeps = 0;        // of its speed, after a bounce
+  float speed = 0;        // a rocket's; a throw's is rtcw_missile_path.hpp's
   int32_t burst_death = kRtcwDeathUnknown;   // `RtcwDeath` of the blast
   int32_t strike_death = kRtcwDeathUnknown;  // of a rocket's strike
 };
@@ -51,19 +50,6 @@ RtcwLoad rtcw_sp_load(const RtcwCharge& charge, bool by_cast);
 // How long it burns on, thrown with `held_ms` left on the fuse in the hand (0: it was not lit
 // there). Dynamite is set in whole steps of five seconds.
 int32_t rtcw_sp_fuse(const RtcwCharge& charge, int32_t held_ms);
-
-// A throw from a hand at `hand`, looking along `ahead` pitched `pitch` degrees (down is more).
-struct RtcwThrow {
-  ge::shooter::Vec3f from, velocity;
-};
-RtcwThrow rtcw_sp_throw(const RtcwCharge& charge, ge::shooter::Vec3f hand, ge::shooter::Vec3f ahead,
-                        float pitch);
-
-// `velocity` thrown back off a surface facing `normal`, slowed as the charge is.
-ge::shooter::Vec3f rtcw_sp_bounce(const RtcwCharge& charge, ge::shooter::Vec3f velocity,
-                                  ge::shooter::Vec3f normal);
-// Whether it stays where it struck, at the speed it bounced with.
-bool rtcw_sp_settles(ge::shooter::Vec3f bounced, ge::shooter::Vec3f normal);
 
 // What the blast does `away` from its middle: 0 outside its reach.
 int32_t rtcw_blast_at(int32_t blast, float reach, float away);
