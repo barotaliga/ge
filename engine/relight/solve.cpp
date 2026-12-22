@@ -15,6 +15,7 @@
 #include "bake/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "core/parallel.hpp"
+#include "relight/crew.hpp"
 #include "relight/field.hpp"
 #include "relight/lattice.hpp"
 #include "relight/shaft.hpp"
@@ -321,7 +322,7 @@ struct Solver {
     std::vector<uint32_t> sheet_of(field.nodes.size());
     for (const Tile& t : field.tiles)
       for (const uint32_t n : t.node) sheet_of[n] = t.sheet;
-    core::parallel_bands(field.nodes.size(), workers, [&](size_t from, size_t to) {
+    crew(field.nodes.size(), workers, [&](size_t from, size_t to) {
       std::vector<Seen1> hits;
       for (size_t i = from; i < to; i++) {
         const Node& node = field.nodes[i];
@@ -537,7 +538,7 @@ struct Solver {
         tile.page[p] = static_cast<uint32_t>(pages++);
     }
     field.pages.assign(pages * kAll * kPageLamps, 0);
-    core::parallel_bands(field.tiles.size(), workers, [&](size_t from, size_t to) {
+    crew(field.tiles.size(), workers, [&](size_t from, size_t to) {
       for (size_t t = from; t < to; t++) {
         Tile& tile = field.tiles[t];
         const Work& w = work[t];
@@ -601,7 +602,7 @@ Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& 
   auto now = [&] { return now_ms != nullptr ? now_ms() : 0.0; };
   const double t0 = now();
   Solver s(scene, spec, mood, field);
-  s.workers = spec.workers ? spec.workers : core::default_workers();
+  s.workers = spec.workers ? spec.workers : crew_size();
   build_lattice(scene, spec, field, s.lattice);
   s.solid = bake::build_bvh(without_sky(scene));
   for (uint32_t t = 0; t < scene.triangles() && !s.shut; t++) s.shut = s.sky_face(t);
@@ -610,18 +611,11 @@ Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& 
   s.work.resize(field.tiles.size());
   s.corners();
   const double t1 = now();
-  // Small bands: a tile behind a hundred faces costs a hundred times an open one's.
-  const size_t bands = std::min<size_t>(field.tiles.size(), s.workers * 16);
-  std::atomic<size_t> next{0};
-  core::parallel_bands(s.workers, s.workers, [&](size_t, size_t) {
+  crew(field.tiles.size(), s.workers, [&](size_t from, size_t to) {
     TilePoints pts;
     Blockers scratch;
     std::vector<Took> took;
-    for (size_t b = next++; b < bands; b = next++) {
-      const size_t to = field.tiles.size() * (b + 1) / bands;
-      for (size_t t = field.tiles.size() * b / bands; t < to; t++)
-        s.tile_lamps(static_cast<uint32_t>(t), pts, scratch, took);
-    }
+    for (size_t t = from; t < to; t++) s.tile_lamps(static_cast<uint32_t>(t), pts, scratch, took);
   });
   const double t2 = now();
   s.gather();

@@ -71,7 +71,7 @@ struct Spec {
   // lightmap's brightness everywhere (over a metre or two; the edges and the colour are the
   // field's own).
   double mood = 0;
-  size_t workers = 0;  // 0: the pool's default
+  size_t workers = 0;  // 0: one a hardware thread
 };
 
 // The irradiance a map's own lightmap gives at point `p` of triangle `tri`; false: it has none
