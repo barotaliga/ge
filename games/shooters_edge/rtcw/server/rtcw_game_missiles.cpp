@@ -147,11 +147,12 @@ void bounce(RtcwGameRules& r, RtcwMissileInAir& m, RtcwFlight& flight, const Rtc
                    m.lid ? 0 : met.surface_flags >> kSurfaceKinds);
     return;
   }
-  if (!m.charge->laid || !r.game.single()) return;
-  // It is nobody's now, and small enough to need aiming at.
+  if (!m.charge->laid) return;
+  e.r.owner = gc::kRtcwEntityWorld;  // nobody's now: whoever laid it can reach it too
+  if (!r.game.single()) return;
+  // Small enough to need aiming at.
   constexpr float kHalf = 4;
   constexpr int32_t kTough = 5;
-  e.r.owner = gc::kRtcwEntityWorld;
   e.r.mins = {-kHalf, -kHalf, 0};
   e.r.maxs = {kHalf, kHalf, 2 * kHalf};
   m.health = kTough;

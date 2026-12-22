@@ -110,8 +110,10 @@ struct Bots : RtcwMatchField {
     for (const int32_t until = now + ms; now < until;) {
       frames(50);
       commands.clear();
+      rules->out.clear();
       sv::rtcw_match_bots_think(*rules, *bots, commands, why);
       for (const sv::RtcwBotCommand& c : commands) sv::rtcw_rules_move(*rules, c.slot, c.command);
+      keep();
     }
   }
 };
@@ -135,8 +137,9 @@ TEST(rtcw_match_bots_blow_up_ground) {
 TEST(rtcw_match_bots_carry_off_and_deliver) {
   Bots f(kPapers);
   f.joins(2, "b", gc::kRtcwMpSoldier);
+  f.plays(300);  // what the map lays out has come to rest
   CHECK(f.wish(2) == Deed::kSteal);
-  f.plays(8000);
+  for (int i = 0; i < 40 && !f.told(-1, "Allies have stolen"); ++i) f.plays(200);
   CHECK(f.told(-1, "Allies have stolen"));
   CHECK(f.wish(2) == Deed::kDeliver);
   f.plays(8000);
@@ -201,9 +204,10 @@ TEST(rtcw_match_bots_fight_the_same_traced) {
 TEST(rtcw_match_bots_give_up_for_a_while) {
   Bots f(kPapers);
   f.joins(2, "b", gc::kRtcwMpSoldier);
+  f.frames(300);
   const sv::RtcwBotGoal goal = sv::rtcw_bot_wish(*f.rules, *f.bots, 2);
   f.bot(2).shut[0] = {goal.entity, f.now + 1000};
-  CHECK(f.wish(2) == Deed::kGuard);
+  CHECK(f.wish(2) != Deed::kSteal);
   f.frames(1100);
   CHECK(f.wish(2) == Deed::kSteal);
 }

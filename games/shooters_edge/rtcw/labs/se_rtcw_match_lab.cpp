@@ -11,6 +11,7 @@
 // ge:skill labs bots shooter
 #include <algorithm>
 #include <array>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -130,6 +131,8 @@ Played play(const Ground& ground, double seconds, int32_t per_side) {
   out.paths.resize(2);
   out.paths[0].label = "Axis";
   out.paths[1].label = "Allies";
+  std::vector<gl::Trace> each(size_t(per_side) * 2);  // broken wherever a bot is put elsewhere
+  constexpr double kBreak = std::numeric_limits<double>::quiet_NaN();
   std::vector<ge::shooter::Vec3f> last(size_t(per_side) * 2);
   std::vector<sv::RtcwBotGoal> goals(last.size());
   std::vector<sv::RtcwBotCommand> commands;
@@ -159,9 +162,9 @@ Played play(const Ground& ground, double seconds, int32_t per_side) {
       constexpr float kLeap = 64;  // further in a step, it was put there
       if (step < kLeap) out.walked[slot % 2] += double(step);
       last[slot] = at;
-      if ((now / kStepMs) % 5 != 0 || step >= kLeap || step == 0) continue;
-      out.paths[slot % 2].x.push_back(double(at.x));
-      out.paths[slot % 2].y.push_back(double(at.y));
+      if (((now / kStepMs) % 5 != 0 || step == 0) && step < kLeap) continue;
+      each[slot].x.push_back(double(at.x));
+      each[slot].y.push_back(step < kLeap ? double(at.y) : kBreak);
     }
   }
   constexpr size_t kDeaths = 8;
@@ -169,6 +172,11 @@ Played play(const Ground& ground, double seconds, int32_t per_side) {
   out.winner = sv::rtcw_match_winner(r);
   out.scores = r.match.scores;
   for (size_t slot = 0; slot < last.size(); ++slot) {
+    gl::Trace& side = out.paths[slot % 2];
+    side.x.insert(side.x.end(), each[slot].x.begin(), each[slot].x.end());
+    side.y.insert(side.y.end(), each[slot].y.begin(), each[slot].y.end());
+    side.x.push_back(0);
+    side.y.push_back(kBreak);
     out.deaths[slot % 2] += r.game.clients[slot].persistant[kDeaths];
     out.reached += bots->all[slot].reached;
     out.gave_up += bots->all[slot].gave_up;
@@ -211,7 +219,10 @@ br::Map vault_map() {
       block({{"classname", name + "spawn"}, {"spawnflags", "2"}, {"origin", at}});
     }
   }
-  block({{"classname", "func_explosive"}, {"model", "*1"}, {"targetname", "wall"}});
+  block({{"classname", "func_explosive"},
+         {"model", "*1"},
+         {"targetname", "wall"},
+         {"health", "100000"}});
   block({{"classname", "trigger_objective_info"},
          {"model", "*2"},
          {"spawnflags", "1"},
@@ -290,7 +301,7 @@ void report(gl::Lab& lab, gl::LabTable& table, const Ground& ground, const Playe
   lab.metric(name + ".gave_up", p.gave_up, "count");
   lab.metric(name + ".walked", p.walked[0] + p.walked[1], "u");
   gl::LineChart c;
-  c.frame = {"RTCW MATCH: " + name + " FROM ABOVE", "every bot's path, by its side", "x (u)",
+  c.frame = {"RTCW MATCH: " + name + " FROM ABOVE", "where every bot went, by its side", "x (u)",
              "y (u)"};
   c.spikes = false;
   c.traces = p.paths;

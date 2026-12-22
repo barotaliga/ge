@@ -67,6 +67,7 @@ TEST(a_syringe_brings_a_teammate_back_where_they_lie) {
   const int32_t full = f.player(1).stats[gc::kRtcwStatMaxHealth];
   sv::rtcw_harm(*f.rules, {.target = 1, .damage = full + 20, .cause = gc::kRtcwMpDeathFalling});
   CHECK(f.player(1).move_type == gc::kRtcwMoveDead);
+  f.stand(0, 0, 0);
   f.fire(0, gc::kRtcwMpWeaponMedicSyringe, 60);
   CHECK(f.player(1).move_type == gc::kRtcwMoveNormal);
   CHECK(f.player(1).stats[gc::kRtcwStatHealth] == full / 2);

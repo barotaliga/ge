@@ -60,12 +60,21 @@ constexpr std::string_view kMap = R"({
 constexpr std::string_view kScript = R"(
 middle
 {
-  trigger axis_capture { wm_announce "Axis have it" }
-  trigger allied_capture { wm_announce "Allies have it" }
+  trigger axis_capture
+  {
+    wm_announce "Axis have it"
+  }
+  trigger allied_capture
+  {
+    wm_announce "Allies have it"
+  }
 }
 radio
 {
-  death { wm_announce "Sent!" }
+  death
+  {
+    wm_announce "Sent!"
+  }
 }
 )";
 

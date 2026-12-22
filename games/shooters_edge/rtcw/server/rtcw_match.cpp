@@ -50,7 +50,7 @@ int32_t number_of(std::string_view word) { return std::atoi(std::string(word).c_
 
 // A line in the middle of the screen: everyone's (-1), or one client's.
 void announce(RtcwGameRules& r, int client, const std::string& words, bool stays) {
-  r.out.push_back({client, "cp \"" + words + "\\n\"" + (stays ? " 3" : "")});
+  r.out.push_back({client, "cp \"" + words + "\n\"" + (stays ? " 3" : "")});
 }
 
 int32_t count_side(const RtcwGameRules& r, int32_t team, int except) {

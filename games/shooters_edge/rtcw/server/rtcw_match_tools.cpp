@@ -56,7 +56,7 @@ void inject(RtcwGameRules& r, int32_t slot) {
   }
   rtcw_match_revive(r, who);
   r.out.push_back(
-      {who, "cp \"You have been revived by [lof]" + r.seats[size_t(slot)].name + "!\\n\""});
+      {who, "cp \"You have been revived by [lof]" + r.seats[size_t(slot)].name + "!\n\""});
   RtcwEnt& told = rtcw_tell(r, r.game.ents[size_t(who)].r.origin, kRtcwSpEventSound);
   told.s.event_parm = rtcw_file_number(r, kRtcwSpTextSounds, "sound/multiplayer/vo_revive.wav");
   rtcw_match_score(r, slot, kRevived);
@@ -119,7 +119,7 @@ void defuse(RtcwGameRules& r, RtcwMissileInAir& m, int32_t slot) {
   if (std::ranges::any_of(near, [&](size_t i) { return r.match.grounds[i].side == side; }))
     rtcw_match_score(r, slot, kDefused);
   r.out.push_back({-1, std::string(axis ? "cp \"Axis" : "cp \"Allied") +
-                           " engineer disarmed the Dynamite!\\n\""});
+                           " engineer disarmed the Dynamite!\n\""});
   rtcw_match_hears(r, at, side,
                    axis ? "sound/multiplayer/axis/g-dynamite_defused.wav"
                         : "sound/multiplayer/allies/a-dynamite_defused.wav");

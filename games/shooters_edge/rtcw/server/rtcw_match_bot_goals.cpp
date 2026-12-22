@@ -122,7 +122,15 @@ void weigh_still(Weigh& w, RtcwBotDeed deed, double worth, int32_t entity, float
 
 // A thing that lies where it fell, or a body.
 void weigh_loose(Weigh& w, RtcwBotDeed deed, double worth, int32_t entity, sh::Vec3f at) {
-  weigh(w, deed, worth, entity, at, {{at, rtcw_cast_point_area(*w.bots.aas, at)}});
+  // The bot map's areas are where a body's middle fits: what lies on a floor is below them.
+  constexpr float kMiddle = 25;
+  sh::Vec3f reach = at;
+  int32_t area = rtcw_cast_point_area(*w.bots.aas, reach);
+  if (area == 0) {
+    reach.z += kMiddle;
+    area = rtcw_cast_point_area(*w.bots.aas, reach);
+  }
+  weigh(w, deed, worth, entity, at, {{reach, area}});
 }
 
 // Whose objective the item is; 0: it is none.

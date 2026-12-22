@@ -152,7 +152,7 @@ bool work_at(Turn& t, int32_t weapon, sh::Vec3f at, float reach) {
   t.weapon = weapon;
   t.looks_at = at;
   t.exactly = true;
-  t.fires = t.ps.weapon == weapon;
+  t.fires = t.ps.weapon == weapon && t.ps.grenade_time_left == 0;  // one in the hand is let go
   return true;
 }
 
@@ -399,7 +399,9 @@ bool rtcw_match_bot_joins(RtcwGameRules& r, RtcwMatchBots& bots, int32_t slot,
   if (slot < 0 || size_t(slot) >= r.seats.size() ||
       r.seats[size_t(slot)].state != RtcwSeatState::kEmpty)
     return false;
-  if (!rtcw_rules_connect(r, slot, "\\name\\" + how.name + "\\bot\\1", true).empty()) return false;
+  if (!rtcw_rules_connect(r, slot, "\\name\\" + how.name + "\\cg_autoactivate\\1\\bot\\1", true)
+           .empty())
+    return false;
   RtcwBot& b = bots.all[size_t(slot)];
   b = {};
   b.in = true;

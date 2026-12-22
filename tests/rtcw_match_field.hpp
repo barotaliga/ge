@@ -51,6 +51,8 @@ struct RtcwMatchField {
     box(0, {1500, -3000, 500}, {3000, 3000, 520});
     box(1, {150, -100, 0}, {250, 100, 100});
     std::string fault;
+    CHECK_MSG(br::parse_entities(entities, &world.entities, &fault), fault);
+    world.entities.erase(world.entities.begin());  // the world itself is written on its own
     std::vector<uint8_t> file;
     CHECK_MSG(br::write_brush_world(world, &file, &fault, br::Family::v46), fault);
     CHECK_MSG(br::read_bsp(file, &map, &fault), fault);
@@ -69,6 +71,8 @@ struct RtcwMatchField {
     sv::rtcw_rules_begin(*rules, slot);
     sv::rtcw_rules_typed(*rules, slot, {"team", side, "0", "0", "0", "0", "0"});
     player(slot).powerups[gc::kRtcwPowerInvulnerable] = 0;
+    player(slot).view_height = int32_t(player(slot).stand_view_height);  // as its first move sets
+    sv::rtcw_show_player(*rules, slot, true);
   }
   // The level started again in place, as the server does when the rules ask for it.
   void restart(std::string_view entities) {
