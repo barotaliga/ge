@@ -580,6 +580,24 @@ TEST(quake_twos_screenshots_are_numbered_quake000_up) {
   CHECK(v.find("scr_template")->value == "shotXX" && w.shots.name_template == "shotXX");
 }
 
+// Quake II's `serverrecord` and `serverstop` are `record` and `stop` while it is loaded, never a
+// line of chat; Quake has neither.
+TEST(q2_server_recording_words_are_the_window_s_record_and_stop) {
+  for (const pr::GameProfile& g : pr::kGameProfiles) {
+    Window w(g);
+    std::string ran;
+    for (const char* word : {"record", "stop"})
+      w.console.add_command(word, "", [&ran](ge::console::Console&, const ge::console::Args& a) {
+        ran += a[0] + (a.size() > 1 ? " " + a[1] : "") + ";";
+      });
+    w.console.execute("serverrecord m1");
+    w.console.execute("serverstop");
+    const size_t ends = ran.find(" m1;");
+    CHECK_MSG((ends != std::string::npos) == (std::string_view(g.id) == "q2"),
+              std::string(g.id) + ": " + ran);
+  }
+}
+
 // Quake II's words for the menu's pages run ours while it is loaded: its default F2, F3 and F5
 // keys (`menu_savegame`, `menu_loadgame`, `menu_startserver`) open SAVE, LOAD and START SERVER.
 // Quake has none of them.

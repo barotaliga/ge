@@ -494,6 +494,36 @@ TEST(a_declared_rule_changed_on_the_console_reaches_the_running_game) {
   server_close(s);
 }
 
+// The console's sv_cheats is the server's: the game reads it at `create`, and hears of it moved.
+TEST(cheats_allowed_on_the_console_or_the_command_line_reach_the_game) {
+  static int opened = -1, heard = -1;
+  static const auto sample_create = sample_game().create;
+  ServerGame game = sample_game();
+  game.create = [](const ServerConfig& c, std::string& error) {
+    opened = c.cheats;
+    return sample_create(c, error);
+  };
+  game.configured = [](void*, const ServerConfig& now, std::string&) {
+    heard = now.cheats;
+    return true;
+  };
+  ge::console::Console con(true);
+  ServerConfig c;
+  ServerCfg cfg;
+  std::string error;
+  CHECK_MSG(server_configure(con, {"+set", "sv_cheats", "1"}, c, cfg, game, error), error);
+  ge::net::SimNetwork net = ge::net::make_sim_network(1, {});
+  ge::net::Transport port;
+  ge::net::open_sim_transport(port, net, ge::net::sim_address(1, 27500));
+  Server s;
+  CHECK_MSG(server_open(s, game, c, &port, nullptr, error), error);
+  CHECK(opened == 1);
+  con.execute("sv_cheats 0\n");
+  CHECK_MSG(server_configured(s, c, error), error);
+  CHECK(heard == 0 && s.config.cheats == 0);
+  server_close(s);
+}
+
 // The core's own settings moved while a server runs: its status, its listing and its game go by the
 // new ones; what a server opens with stays, and a refused value changes nothing.
 TEST(a_core_setting_changed_on_the_console_reaches_the_running_server_and_its_game) {

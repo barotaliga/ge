@@ -24,6 +24,12 @@ void add_skins_command(ge::console::Console& con, Remote& r) {
   con.add_command("skins", "skins: Reads every player's model and skin again.",
                   [&r](ge::console::Console& c, const ge::console::Args&) {
                     const client::DemoState& st = r.demo.state;
+                    // In one's own game the figures are read off the disk with the level's.
+                    if (const auto again = c.commands().find("r_reload");
+                        !r.active && r.own_level && r.own_level() && again != c.commands().end()) {
+                      again->second.fn(c, {});
+                      return;
+                    }
                     if (!r.active || r.watch || st.map.empty()) {
                       c.print("Must be in a level to load skins.");
                       return;

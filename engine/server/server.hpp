@@ -113,6 +113,7 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   // `timescale`, `fixedtime` (loop/game_speed.hpp), for a game whose ServerGame::game_speed is set:
   // a dedicated server's frames waited for at the game's speed.
   loop::GameSpeed speed;
+  int32_t cheats = 0;              // sv_cheats: 1 lets the game take its cheats
   int32_t demo_max_kib = 0;        // sv_demo_maxsize: a recording past it is ended (0: none)
   int32_t demo_max_dir_kib = 0;    // sv_demo_maxdirsize: the folder's most (0: no limit)
   int32_t demo_clear_old = 0;      // sv_demo_clearold: the oldest removed when the folder is full
