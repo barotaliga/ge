@@ -167,19 +167,23 @@ TEST(rivets_are_found_and_stand_out) {
 }
 
 TEST(faces_level_out_and_edges_stand) {
-  // A plate a texel proud with a slight round to its back: the round goes, the step stays.
-  constexpr int kScale = 4, kSize = 16 * kScale;
-  bp::Plane round(kSize, kSize);
+  // A plate a texel proud with a ripple a texel and a half long on its face: the ripple goes, the
+  // step stays.
+  constexpr int kScale = 4, kSize = 24 * kScale, kHalf = 6 * kScale;
+  bp::Plane rippled(kSize, kSize);
   for (int y = 0; y < kSize; ++y)
-    for (int x = 0; x < kSize; ++x) {
-      const int off = std::abs(x - kSize / 2);
-      const float t = static_cast<float>(off) / (kSize / 4);
-      round.v[round.index(x, y)] = off < kSize / 4 ? 1.0f - 0.1f * t * t : 0.0f;
-    }
-  const bp::Plane flat = bp::squared_off(round, 0.35f, 1.2f, kScale);
+    for (int x = 0; x < kSize; ++x)
+      rippled.v[rippled.index(x, y)] =
+          std::abs(x - kSize / 2) < kHalf ? 1.0f + (x / 3 % 2 == 0 ? 0.04f : -0.04f) : 0.0f;
+  const bp::Plane flat = bp::squared_off(rippled, 0.35f, 1.2f, kScale);
   const auto at = [&](const bp::Plane& p, int x) { return p.v[p.index(kSize / 2 + x, 5)]; };
-  CHECK(at(flat, 0) - at(flat, 10) < 0.7f * (at(round, 0) - at(round, 10)));
-  CHECK(at(flat, kSize / 4 - 2) - at(flat, kSize / 4 + 1) > 0.7f);
+  const auto swing = [&](const bp::Plane& p) {
+    float least = at(p, 0), most = least;
+    for (int x = 1; x < 12; ++x) least = std::min(least, at(p, x)), most = std::max(most, at(p, x));
+    return most - least;
+  };
+  CHECK(swing(flat) < 0.25f * swing(rippled));
+  CHECK(at(flat, kHalf - kScale) - at(flat, kHalf + kScale) > 0.8f);
 }
 
 TEST(dither_is_not_taken_for_a_pattern) {

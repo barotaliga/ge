@@ -7,7 +7,7 @@ picture is a picture OF (the shapes, the painter's light, the materials, the riv
 a blueprint, and draws the surface again at the new size from the blueprint.
 
 It has no trained weights, no download and no GPU: a pure function of the texels, the same bytes on
-every compiler and OS. Nothing in a game uses it yet; a game's owner decides that.
+every compiler and OS. Nothing in a game uses it yet.
 
 ## Why not an upscaler
 
