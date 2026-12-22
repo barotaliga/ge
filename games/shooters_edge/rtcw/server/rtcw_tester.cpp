@@ -31,15 +31,20 @@ constexpr float kTurn = 500;        // degrees a second
 constexpr float kStillWithin = 24;  // about one place
 constexpr float kPassed = 12, kPassedHigh = 30, kStrayed = 72, kElsewhere = 48;
 constexpr float kEverywhere = 1e6f;
-constexpr int32_t kAskAgainMs = 1000;
+constexpr float kClearOfCharge = 220, kOnCharge = 0.999f;  // units from what will blow up
+constexpr int32_t kAskAgainMs = 500, kMostLost = 5;
 constexpr int32_t kStillMs = 2000, kStillJumpMs = 400, kStillSideMs = 900, kSideMs = 600;
+constexpr size_t kUpAfter = 2, kSeesGap = 5;
 constexpr size_t kFarRound = 80;  // points of a way
 constexpr int32_t kWantsMs = 8000;
 constexpr float kDoorNear = 160;
-constexpr float kBrake = 0.25f, kCareful = 48;
+constexpr float kBrake = 0.25f, kCareful = 48, kStep = 18;
 constexpr float kLookUp = -60, kRungAside = 8, kHangs = 4;  // up a ladder
+constexpr float kLeapSpeed = 200, kLeapEdge = -6, kLeapFar = 120, kFellShort = 60;
+constexpr float kLeapAside = 8, kLeapDrift = 40, kLeapBack = 56, kLeapThere = 12, kHalf = 0.5f;
+constexpr int32_t kBackMs = 1500, kChargeMs = 20000;
 constexpr float kStandoff = 700, kTooFar = 1100;  // past the first he shoots crouched and still
-constexpr int32_t kHoldMs = 4000;
+constexpr int32_t kHoldMs = 4000, kGoneMs = 3000;
 constexpr int8_t kFull = 127;
 
 sh::Vec3f vec(const float (&v)[3]) { return {v[0], v[1], v[2]}; }
@@ -172,8 +177,22 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
   while (t.way_at < t.way.size() && flat(t.way[t.way_at].at) < kPassed &&
          std::fabs(t.way[t.way_at].at.z - here.z) < kPassedHigh)
     ++t.way_at;
+  // Over a gap, however far past the place he aimed for.
+  if (t.way_at > 0 && t.way_at < t.way.size() && t.way[t.way_at].gait == RtcwGait::kLeap &&
+      ps.ground_entity != gc::kRtcwEntityNone) {
+    const sh::Vec3f edge = t.way[t.way_at - 1].at, over = t.way[t.way_at].at - edge;
+    const bool across = sh::dot(here - edge, over) > sh::dot(over, over) - kPassed * kPassed;
+    if (across && std::fabs(here.z - t.way[t.way_at].at.z) < kPassedHigh) ++t.way_at;
+  }
+  // Before a gap he goes for the run he takes at it, not for the last places on this side.
+  for (size_t i = t.way_at + 1; i < std::min(t.way.size(), t.way_at + kSeesGap); ++i)
+    if (t.way[i].gait == RtcwGait::kLeap && std::fabs(t.way[i - 1].at.z - here.z) < kPassed)
+      t.way_at = i;
   const bool elsewhere = sh::length((aim.lo + aim.hi - t.way_lo - t.way_hi) * 0.5f) > kElsewhere;
-  const bool strayed = t.way_at < t.way.size() && flat(t.way[t.way_at].at) > kStrayed;
+  const bool leaps = t.way_at < t.way.size() && t.way[t.way_at].gait == RtcwGait::kLeap;
+  const bool strayed =
+      t.way_at < t.way.size() && (flat(t.way[t.way_at].at) > kStrayed + (leaps ? kLeapFar : 0) ||
+                                  (leaps && t.way[t.way_at].at.z - here.z > kFellShort));
   if (elsewhere || strayed || t.way_at >= t.way.size()) {
     if (ps.ground_entity == gc::kRtcwEntityNone && !elsewhere && !t.way.empty()) {
       next = t.way.back();
@@ -185,7 +204,9 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
     t.way_at = t.way.size() > 1 ? 1 : 0;
     t.way_lo = aim.lo;
     t.way_hi = aim.hi;
-    t.ask_again_at = r.game.level_time + kAskAgainMs;
+    // Looking everywhere is long work: each time in a row he finds none, he waits twice as long.
+    t.lost_running = t.way.empty() ? std::min(t.lost_running + 1, kMostLost) : 0;
+    t.ask_again_at = r.game.level_time + (kAskAgainMs << t.lost_running);
     if (t.way.empty()) {
       ++t.lost;
       // What was felt while a door stood open or a thing moved may be a way again.
@@ -245,6 +266,67 @@ sh::Vec3f ladder_held(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int
   return {};
 }
 
+// Whether his way goes low here: he gets up again only a little way past it.
+bool stoops(const RtcwTester& t) {
+  const size_t from = t.way_at > kUpAfter ? t.way_at - kUpAfter : 0;
+  for (size_t i = from; i <= t.way_at && i < t.way.size(); ++i)
+    if (t.way[i].gait == RtcwGait::kCrouch) return true;
+  return false;
+}
+
+// Over the gap before him to `next`, `dir` the way he then moves: back for a run unless he already
+// has one straight at it, then on in a line and off the edge. True when he jumps now.
+bool leaps(RtcwTester& t, const gc::RtcwPlayerState& ps, const RtcwWayPoint& next, int32_t now,
+           sh::Vec3f& dir) {
+  if (ps.ground_entity == gc::kRtcwEntityNone) return false;
+  const sh::Vec3f edge = t.way[t.way_at > 0 ? t.way_at - 1 : 0].at, moves = vec(ps.velocity);
+  sh::Vec3f over = next.at - edge;
+  over.z = 0;
+  sh::normalize(over);
+  const sh::Vec3f side{over.y, -over.x, 0}, off = vec(ps.origin) - edge;
+  const float past = sh::dot(off, over), aside = sh::dot(off, side), drift = sh::dot(moves, side);
+  const bool lined = std::fabs(aside) < kLeapAside && std::fabs(drift) < kLeapDrift;
+  if (t.backs_since < 0) t.backs_since = now;
+  if (!t.runs) {
+    dir = over * (-kLeapBack - past) - side * aside - moves * kBrake * kBrake;
+    t.runs = lined && (past < kLeapThere - kLeapBack || sh::dot(moves, over) > kLeapSpeed);
+    t.runs |= now - t.backs_since > kBackMs;
+    dir.z = 0;
+    sh::normalize(dir);
+  }
+  if (!t.runs) return false;
+  dir = over - side * std::clamp((aside + drift * kBrake) / kLeapAside, -kHalf, kHalf);
+  sh::normalize(dir);
+  return past > kLeapEdge;
+}
+
+// With no way on, something that blows a wall down may make one: he goes where he can shoot it
+// from.
+void seek_charge(const RtcwGameRules& r, RtcwTester& t, int32_t slot) {
+  const int32_t now = r.game.level_time;
+  if (t.charge >= 0) {
+    sh::Vec3f at;
+    if (rtcw_tester_charge(r, slot, at) == t.charge && now < t.charge_until) return;
+    t.charge = -1;
+    t.way.clear();
+    t.ask_again_at = now;
+    t.lost_running = 0;
+    return;
+  }
+  if (t.lost_running == 0 || now < t.charge_until) return;
+  t.charge = rtcw_tester_charge(r, slot, t.charge_at);
+  if (t.charge < 0) return;
+  t.charge_until = now + kChargeMs;
+  t.way = rtcw_way_sight(r, t.ways, slot, t.charge_at, t.charge, kClearOfCharge);
+  t.way_at = 0;
+  if (t.way.empty()) {
+    t.charge = -1;
+    return;
+  }
+  t.charge_from = t.way.back().at;
+  t.way_lo = t.way_hi = t.charge_from;
+}
+
 void move_keys(gc::RtcwCommand& cmd, sh::Vec3f view, sh::Vec3f dir) {
   const sh::ViewAxes axes = sh::angle_vectors({0, view.y, 0});
   cmd.forward_move = int8_t(std::lround(sh::dot(dir, axes.forward) * kFull));
@@ -286,9 +368,15 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const RtcwTesterFoe foe = rtcw_tester_foe(r, slot, t.enemy);
   const int32_t left =
       foe.slot < 0 ? 0 : r.game.clients[size_t(foe.slot)].stats[gc::kRtcwStatHealth];
-  if (foe.slot != t.enemy || left < t.enemy_left) t.hurt_him_at = now;
+  // One who only slips out of sight for a moment is the one he fought before.
+  if (foe.slot >= 0) {
+    const bool anew = foe.slot != t.fought || now - t.seen_at > kGoneMs;
+    if (anew || left < t.enemy_left) t.hurt_him_at = now;
+    t.fought = foe.slot;
+    t.seen_at = now;
+    t.enemy_left = left;
+  }
   t.enemy = foe.slot;
-  t.enemy_left = left;
   // One far off, or that his fire does nothing to, does not hold him up.
   const bool goes_on = foe.away > kTooFar || now - t.hurt_him_at > kHoldMs;
   const int32_t gun =
@@ -309,6 +397,9 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   if (wants != t.wants) t.wants_since = now;
   t.wants = wants;
 
+  seek_charge(r, t, slot);
+  if (t.charge >= 0 && t.enemy < 0 && !hides) to = about(t.charge_from, 4);
+
   RtcwWayPoint next;
   const bool leads = follow(r, t, ps, slot, to, next);
   if (wants >= 0 && (!leads || t.way.size() > kFarRound || now - t.wants_since > kWantsMs)) {
@@ -319,7 +410,9 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const bool climbs = leads && next.gait == RtcwGait::kClimb;
   // Off an edge he goes slowly, and in the air he holds himself over where he is to land.
   const bool in_air = ps.ground_entity == gc::kRtcwEntityNone;
-  const bool careful = leads && !climbs && (next.gait == RtcwGait::kFall || in_air);
+  const bool leap = leads && next.gait == RtcwGait::kLeap;
+  const bool drops = in_air && ps.origin[2] - next.at.z > kStep;
+  const bool careful = leads && !climbs && (leap ? in_air : next.gait == RtcwGait::kFall || drops);
   if (careful) dir = dir - vec(ps.velocity) * kBrake;
   dir.z = 0;
   const float far = sh::normalize(dir);
@@ -348,6 +441,14 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const RtcwDoorPart* door = t.barred >= 0 ? rtcw_door_of(r.door_parts, t.barred) : nullptr;
   if (t.barred >= 0) want = ge::gen3::to_angles(bar_at - eyes.eye);
   if (t.enemy >= 0 && !(climbs && goes_on)) want = ge::gen3::to_angles(foe.aim - eyes.eye);
+  const sh::Vec3f to_charge = t.charge_at - eyes.eye;
+  const bool aims = t.charge >= 0 && foe.slot < 0 && t.barred < 0 &&
+                    sh::length(to_charge) > kClearOfCharge - kNear &&
+                    rtcw_tester_clear(r, slot, t.charge_at, t.charge);
+  if (aims) {
+    dir = {};
+    want = ge::gen3::to_angles(to_charge);
+  }
   turn(t.view, want, kTurn * float(now - r.game.previous_time) * 0.001f);
 
   bool fires = false;
@@ -357,7 +458,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
       // On his way.
     } else if (foe.away > kStandoff || rtcw_tester_scoped(gun)) {
       dir = {};
-      cmd.up_move = -kFull;
+      if (rtcw_tester_low_enough(r, slot, foe)) cmd.up_move = -kFull;
     } else {
       const float side = (now / kSideMs) % 2 == 0 ? 1.0f : -1.0f;
       dir = sh::angle_vectors({0, t.view.y, 0}).right * side;
@@ -374,6 +475,9 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     if (!shut) dir = dir * -0.3f;  // out of its swing
   } else if (t.barred >= 0) {
     fires = true;
+  } else if (aims) {
+    fires =
+        sh::dot(sh::angle_vectors(t.view).forward, to_charge) > kOnCharge * sh::length(to_charge);
   }
   // In a quiet moment the clip is filled.
   if (foe.slot < 0 && rtcw_tester_reloads(ps) && rtcw_tester_low(ps))
@@ -388,7 +492,14 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     ++t.shots;
   }
   if (leads && next.gait == RtcwGait::kJump && next.at.z - ps.origin[2] > 18) cmd.up_move = kFull;
-  if (leads && next.gait == RtcwGait::kCrouch) cmd.up_move = -kFull;
+  if (leads && stoops(t)) cmd.up_move = -kFull;
+  if (!leap) {
+    t.backs_since = -1;
+    t.runs = false;
+  } else if (leaps(t, ps, next, now, dir)) {
+    cmd.up_move = kFull;
+  }
+  if (leap && t.runs) cmd.buttons |= gc::kRtcwButtonSprint;
 
   if (sh::length(vec(ps.origin) - t.stood) > kStillWithin || t.enemy >= 0) {
     t.stood = vec(ps.origin);

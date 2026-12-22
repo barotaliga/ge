@@ -6,6 +6,7 @@
 // ge:test tests/rtcw_tester_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_tester_fight.hpp"
 
+#include <algorithm>
 #include <array>
 #include <span>
 
@@ -131,6 +132,16 @@ int32_t rtcw_tester_gun(const gc::RtcwPlayerState& ps, float away) {
   return gc::kRtcwWeaponKnife;
 }
 
+bool rtcw_tester_clear(const RtcwGameRules& r, int32_t slot, sh::Vec3f at, int32_t entity) {
+  return clear(r, slot, rtcw_tester_eye(r.game.clients[size_t(slot)]), at, entity);
+}
+
+bool rtcw_tester_low_enough(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe) {
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const sh::Vec3f eye{ps.origin[0], ps.origin[1], ps.origin[2] + ps.crouch_view_height};
+  return clear(r, slot, eye, foe.aim, foe.slot);
+}
+
 bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
                         sh::Vec3f view) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
@@ -146,6 +157,34 @@ bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFo
   const float strays =
       float(gun->stray) * gc::rtcw_sp_shake(ps.weapon, ps.aim_spread) * foe.away / kStrayAt;
   return strays < (foe.head ? kHeadWide : kWide);
+}
+
+int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at) {
+  const sh::Vec3f eye = rtcw_tester_eye(r.game.clients[size_t(slot)]);
+  float nearest = kSees;
+  int32_t found = -1;
+  const auto look = [&](int32_t entity) {
+    const RtcwSpEntity& e = r.game.sp[size_t(entity)];
+    if (e.target.empty()) return;
+    const bool walled = std::any_of(r.breaks.all.begin(), r.breaks.all.end(), [&](const auto& b) {
+      return b.state == RtcwBreakState::kWhole && b.tough &&
+             r.game.sp[size_t(b.entity)].target_name == e.target;
+    });
+    if (!walled) return;
+    const auto& box = r.game.ents[size_t(entity)].r;
+    const sh::Vec3f middle = (box.absmin + box.absmax) * 0.5f;
+    const float away = sh::length(middle - eye);
+    if (away >= nearest) return;
+    nearest = away;
+    found = entity;
+    at = middle;
+  };
+  for (const RtcwFurniture& f : r.furnishings.all)
+    if (f.barrel && f.state == RtcwFurnitureState::kStands) look(f.entity);
+  for (const RtcwBreakable& b : r.breaks.all)
+    if (b.state == RtcwBreakState::kWhole && !b.tough && b.by == RtcwBreakBy::kAnything)
+      look(b.entity);
+  return found;
 }
 
 sh::Vec3f rtcw_tester_dodges(const RtcwGameRules& r, int32_t slot) {

@@ -34,7 +34,7 @@
 namespace shooters_edge::server {
 
 // How the player gets to a place from the one before.
-enum class RtcwGait : uint8_t { kWalk, kCrouch, kJump, kFall, kClimb };
+enum class RtcwGait : uint8_t { kWalk, kCrouch, kJump, kFall, kClimb, kLeap };
 
 struct RtcwWayPoint {
   sh::Vec3f at;  // his origin, standing there
@@ -71,6 +71,10 @@ std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, 
 std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
                                          std::span<const sh::Vec3f> eyes, float most);
 // The ways out of the places within `within` of `at` are felt out anew when next asked for.
+// Its way to the nearest place that sees `mark` (a point of `entity`) from at least `clear` units
+// off.
+std::vector<RtcwWayPoint> rtcw_way_sight(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
+                                         sh::Vec3f mark, int32_t entity, float clear);
 void rtcw_way_forget(RtcwWays& ways, sh::Vec3f at, float within);
 
 }  // namespace shooters_edge::server

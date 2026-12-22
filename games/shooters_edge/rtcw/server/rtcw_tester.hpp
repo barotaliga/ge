@@ -61,22 +61,30 @@ struct RtcwTester {
   int32_t ask_again_at = 0, feel_again_at = 0;
   sh::Vec3f view;  // degrees
   sh::Vec3f stood;
-  int32_t stood_since = 0;  // level ms he has been about `stood`
-  int32_t step_since = 0;   // level ms the step was begun
-  int32_t enemy = -1;       // whom he fights: a client slot
-  int32_t enemy_left = 0;   // his health
-  int32_t hurt_him_at = 0;  // level ms he was last hurt, or first seen
+  int32_t stood_since = 0;           // level ms he has been about `stood`
+  int32_t step_since = 0;            // level ms the step was begun
+  int32_t enemy = -1;                // whom he fights: a client slot
+  int32_t enemy_left = 0;            // his health
+  int32_t fought = -1, seen_at = 0;  // whom he fought last, and the level ms he last saw him
+  int32_t hurt_him_at = 0;           // level ms he was last hurt, or first seen
   // Out of the enemies' sight: where, until when, and when he may hide again.
   bool hides = false;
   sh::Vec3f hide_at;
   int32_t hide_until = 0, hide_again_at = 0;
-  int32_t barred = -1;           // the entity in his way
-  float side = 1;                // which way he steps aside, 1 the right
-  bool pressed = false;          // the use key was down in his last command
-  int32_t shots = 0;             // commands with the trigger down
-  bool checked = false;          // the plan's names were looked up
-  bool cut = false;              // he asked for the scene to end
-  int32_t lost = 0;              // times he found no way
+  // No way on: the charge he goes to set off, from where, and until when.
+  int32_t charge = -1, charge_until = 0;
+  sh::Vec3f charge_at, charge_from;
+  // Before a gap: he steps back for a run, then runs.
+  int32_t backs_since = -1;  // level ms he began to step back; -1 not
+  bool runs = false;
+  int32_t barred = -1;   // the entity in his way
+  float side = 1;        // which way he steps aside, 1 the right
+  bool pressed = false;  // the use key was down in his last command
+  int32_t shots = 0;     // commands with the trigger down
+  bool checked = false;  // the plan's names were looked up
+  bool cut = false;      // he asked for the scene to end
+  int32_t lost = 0;      // times he found no way, and those in a row now
+  int32_t lost_running = 0;
   std::vector<int32_t> step_ms;  // level ms each step was done at
   std::string fault;
   ge::core::Rng dice = ge::core::make_rng(1);

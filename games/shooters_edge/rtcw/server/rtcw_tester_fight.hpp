@@ -47,9 +47,16 @@ std::vector<sh::Vec3f> rtcw_tester_watchers(const RtcwGameRules& r, int32_t slot
 int32_t rtcw_tester_gun(const ge::classic::RtcwPlayerState& ps, float away);
 // Whether the weapon is looked through a scope: he stands still for it.
 bool rtcw_tester_scoped(int32_t weapon);
+// Whether a shot of the player in `slot` at `at` meets `entity`, or nothing before it.
+bool rtcw_tester_clear(const RtcwGameRules& r, int32_t slot, sh::Vec3f at, int32_t entity);
+// Whether he would still have him in sight crouched.
+bool rtcw_tester_low_enough(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe);
 // Whether to pull the trigger with the view at `view` (degrees).
 bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
                         sh::Vec3f view);
+// The charge nearest to the player in `slot` (a barrel, a tank) that brings down a wall nothing of
+// his can break, and in `at` where to shoot it; -1 when there is none.
+int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at);
 // The way out from before what flies at the player in `slot` or is about to burst by him; no way at
 // all when nothing does.
 sh::Vec3f rtcw_tester_dodges(const RtcwGameRules& r, int32_t slot);
