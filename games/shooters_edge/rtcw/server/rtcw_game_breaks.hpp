@@ -86,6 +86,8 @@ struct RtcwBreaks {
 bool rtcw_break_spawn(RtcwGameRules& r, const RtcwSpEntity& e);
 // Whether a round or a missile passes on through `entity`: it is a breakable and broken.
 bool rtcw_is_broken(const RtcwGameRules& r, int32_t entity);
+// Whether one more blow of `damage` would break the breakable `entity`, or it is broken.
+bool rtcw_break_nearly(const RtcwGameRules& r, int32_t entity, int32_t damage);
 // Whether a blow can do something to `entity`, no body: a breakable, a fitting that can be shot (an
 // alarm box, a searchlight), a mounted gun, a chair or a barrel.
 bool rtcw_break_frail(const RtcwGameRules& r, int32_t entity);
