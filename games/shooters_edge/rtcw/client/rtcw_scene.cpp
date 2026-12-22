@@ -433,9 +433,11 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
   }
   const auto scoped = [&](int32_t weapon) {
     const bool single = book.release == RtcwRelease::kSingle;
-    return weapon == (single ? gc::kRtcwWeaponSniperrifle : gc::kRtcwMpWeaponSniperrifle) ||
-           weapon == (single ? gc::kRtcwWeaponSnooperscope : gc::kRtcwMpWeaponSnooperscope) ||
-           weapon == (single ? gc::kRtcwWeaponFg42scope : gc::kRtcwMpWeaponFg42scope);
+    return weapon ==
+               (single ? int32_t{gc::kRtcwWeaponSniperrifle} : gc::kRtcwMpWeaponSniperrifle) ||
+           weapon ==
+               (single ? int32_t{gc::kRtcwWeaponSnooperscope} : gc::kRtcwMpWeaponSnooperscope) ||
+           weapon == (single ? int32_t{gc::kRtcwWeaponFg42scope} : gc::kRtcwMpWeaponFg42scope);
   };
   switch (event) {
     case kFleshHit:

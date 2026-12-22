@@ -48,11 +48,11 @@ struct Splash {
   float high = 0, wide = 0, strength = 0.125f;
 };
 struct Blast {
-  std::array<Plume, 2> plumes;
-  Chips chips;
+  std::array<Plume, 2> plumes{};
+  Chips chips{};
   // Multiplayer's: loose earth under it, and what shows instead of all this one under water.
-  Splash earth;
-  std::array<Splash, 2> spray;
+  Splash earth{};
+  std::array<Splash, 2> spray{};
   float ring = 0;
   int32_t ring_ms = 1000;
 };

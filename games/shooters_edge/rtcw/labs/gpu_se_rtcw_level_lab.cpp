@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -84,14 +85,16 @@ struct Level {
   std::unique_ptr<sv::RtcwGameRules> rules;
   std::unique_ptr<sv::RtcwMatchBots> bots;
   cl::RtcwSceneBook book;
-  std::vector<cl::RtcwScene> scenes;  // the last `kLeadIn` server frames, oldest first
-  gc::RtcwSceneWatch watch;           // the campaign's scripted cameras
+  std::vector<cl::RtcwScene> scenes;  // the last `kept` server frames, oldest first
+  size_t kept = kLeadIn;
+  gc::RtcwSceneWatch watch;  // the campaign's scripted cameras
   shooters_edge::labs::RtcwLabWatched seen;
   bool in_scene = false;  // the last frame is seen through one
   std::string fault;
-  int shooter = -1;  // who fired on the last frame
-  int thrower = -1;  // who was made to send a missile off
-  sh::Vec3f sent{};  // from here
+  int shooter = -1;                     // who fired on the last frame
+  int thrower = -1;                     // who was made to send a missile off
+  sh::Vec3f sent{};                     // from here
+  std::optional<cl::RtcwSceneHit> hit;  // what was waited for
 };
 
 // The living body with the most room before it sends off what `weapon` launches or throws.
@@ -165,7 +168,7 @@ void keep_scene(Level& level) {
   cl::RtcwSceneIn in;
   in.entities = told;
   in.time_ms = game.level_time;
-  if (level.scenes.size() == kLeadIn) level.scenes.erase(level.scenes.begin());
+  if (level.scenes.size() >= level.kept) level.scenes.erase(level.scenes.begin());
   level.scenes.emplace_back();
   cl::rtcw_scene(level.book, in, &level.scenes.back());
 }
@@ -188,7 +191,7 @@ int shooter_in(const Level& level) {
 // The campaign's or a match's rules on `map`, run for `seconds` once the level has begun.
 Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::string& name,
            bool multiplayer, double seconds, int32_t per_side, const std::string& kept,
-           double wait_shot, int32_t launched) {
+           double wait_shot, int32_t launched, double after) {
   Level out;
   out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
   out.rules = std::make_unique<sv::RtcwGameRules>();
@@ -253,6 +256,22 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
     step();
     keep_scene(out);
   }
+  // And, if asked, until something strikes and for a while more.
+  if (after >= 0) {
+    const auto struck = [&] {
+      for (const cl::RtcwSceneHit& hit : out.scenes.back().hits)
+        if ((hit.kind < cl::RtcwHitKind::kRound) == (launched != 0) &&
+            hit.kind != cl::RtcwHitKind::kInBody)
+          return out.hit = hit, true;
+      return false;
+    };
+    constexpr int32_t kLongestWait = 8000;
+    const int32_t given_up = now + kLongestWait;
+    while (!struck() && now < given_up) step(), keep_scene(out);
+    const auto more = size_t(after * 1000) / size_t(kStepMs);
+    out.kept = kLeadIn + more;
+    for (size_t n = 0; n < more; ++n) step(), keep_scene(out);
+  }
   // Told once more: a figure or a model named meanwhile keeps its number.
   out.book = cl::rtcw_scene_book(r.texts, r.set.release, brushes);
   return out;
@@ -303,6 +322,18 @@ std::vector<Eye> eyes_of(const Level& level, int most, float far, float aspect) 
     const double across = std::tan(double(v.fov) / 2 * 0.017453292519943295);
     scene.view.fov_y = float(2 * std::atan(across * double(aspect)) * 57.29577951308232);
     out.push_back(std::move(scene));
+  }
+  // What struck is seen from the way it came, or from over it.
+  if (level.hit) {
+    const cl::RtcwSceneHit& hit = *level.hit;
+    const bool blast = hit.kind < cl::RtcwHitKind::kRound;
+    const sh::Vec3f at{hit.at[0], hit.at[1], hit.at[2]}, off{hit.way[0], hit.way[1], hit.way[2]};
+    sh::Vec3f back = blast ? level.sent - at : off;
+    sh::normalize(back);
+    back = back + sh::Vec3f{0, 0, 0.3f};
+    const sh::Vec3f from = at + off * 8.0f;
+    const auto met = trace(from, from + back * (blast ? 350.0f : 70.0f), gc::kRtcwEntityNone);
+    out.push_back(eye_at("hit", "where something struck", met.end, at, aspect));
   }
   // A missile sent off is seen from the side, where there is room.
   for (const cl::RtcwSceneFlight& f : level.scenes.back().flights) {
@@ -371,9 +402,10 @@ void run(gl::Lab& lab) {
     lab.fail("se-rtcw-level: " + error, "next: name a map the packs hold (--map=escape1)");
     return;
   }
-  const Level level = play(files, *map, name, multiplayer, lab.arg_num("seconds"),
-                           std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
-                           lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")));
+  const Level level =
+      play(files, *map, name, multiplayer, lab.arg_num("seconds"),
+           std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
+           lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")), lab.arg_num("after"));
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -505,6 +537,9 @@ const gl::LabSpec kSpec{
         {"bot-maps", "build/botmaps-rtcw", "where the game's maps' bot maps are kept once built"},
         {"wait-shot", "0", "then played on for at most this long until a body fires, seconds"},
         {"launch", "0", "a missile of this weapon number is sent off half a second before the end"},
+        {"after", "-1",
+         "then played on until that missile bursts (or, with none, a round strikes) and for this "
+         "long after, seconds; -1: not"},
         {"looks", "both", "both | classic | modern"},
         {"width", "640", "the frame's width"},
         {"height", "480", "the frame's height"},

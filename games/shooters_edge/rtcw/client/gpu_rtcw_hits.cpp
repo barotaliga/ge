@@ -10,8 +10,8 @@
 #include <string_view>
 #include <utility>
 
+#include "shooters_edge/rtcw/client/rtcw_mark.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_surfaces.hpp"
 
 namespace shooters_edge::client {
 
@@ -65,15 +65,11 @@ ba::MeshRoom RtcwHitsDrawn::room() {
 }
 
 void RtcwHitsDrawn::press(const RtcwMarkAsked& asked, const ge::brush::Map& map, int32_t now_ms) {
-  constexpr ge::brush::MarkRules kRules{
-      .bare_flags = static_cast<uint32_t>(gc::kRtcwSurfNoImpact | gc::kRtcwSurfNoMarks)};
   Mark mark;
   mark.kind = asked.kind;
   mark.since_ms = now_ms;
   std::copy_n(asked.way, 3, mark.way);
-  if (ge::brush::cut_mark(map, ge::brush::mark_square(asked.at, asked.way, asked.turn, asked.half),
-                          kRules, &mark.cut) == 0)
-    return;
+  if (cut_rtcw_mark(map, asked.at, asked.way, asked.turn, asked.half, &mark.cut) == 0) return;
   points_ += mark.cut.points.size();
   marks_.push_back(std::move(mark));
 }
@@ -89,7 +85,7 @@ void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
         from, to, kPoint, kPoint, water ? gc::kRtcwMaskWater : gc::rtcw_mask_shot(single));
     RtcwHitTrace out{.fraction = met.fraction, .surface = met.flags, .inside = met.start_solid};
     std::copy_n(met.end, 3, out.end);
-    if (met.fraction < 1) std::copy_n(met.plane.normal, 3, out.normal);
+    if (met.fraction < 1) std::copy_n(met.plane.n, 3, out.normal);
     return out;
   };
   world.wet = [&](const float(&at)[3]) { return (tracer.contents(at) & gc::kRtcwMaskWater) != 0; };
