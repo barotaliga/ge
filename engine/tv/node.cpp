@@ -376,8 +376,8 @@ bool tv_receive(Node& node, int link, std::span<const uint8_t> msg) {
       ChatLine line;
       line.who = in.text();
       line.text = in.text();
-      if (in.bad) return false;
-      if (!v->relay) line.who = v->name;  // a viewer speaks for itself; a relay for its own
+      if (in.bad || !v->greeted) return false;  // nameless, or turned away: this TV is full
+      if (!v->relay) line.who = v->name;        // a viewer speaks for itself; a relay for its own
       if (node.config.relay) {
         node.up.push_back(line);
       } else {
@@ -427,6 +427,12 @@ bool tv_receive(Node& node, int link, std::span<const uint8_t> msg) {
 int64_t tv_catch_up_blocks(const Node& node) {
   const int64_t s = start_block(node);
   return s < 0 ? 0 : node.released - s;
+}
+
+bool tv_greeted(const Node& node, int link) {
+  for (const Viewer& v : node.viewers)
+    if (v.link == link) return v.greeted;
+  return false;
 }
 
 int64_t tv_viewer_count(const Node& node) {

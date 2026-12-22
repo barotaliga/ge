@@ -16,12 +16,6 @@ namespace {
 
 using namespace reach_wire;
 
-uint64_t draw64(core::Rng& rng) {
-  const auto hi = static_cast<uint64_t>(core::next(rng) * 4294967296.0);
-  const auto lo = static_cast<uint64_t>(core::next(rng) * 4294967296.0);
-  return hi << 32 | lo;
-}
-
 RendezvousSession* find_session(Rendezvous& rv, uint64_t id) {
   for (RendezvousSession& s : rv.sessions) {
     if (s.id == id) return &s;
@@ -61,7 +55,7 @@ Relay* relay_for(Rendezvous& rv, uint64_t session, uint64_t nonce, int64_t now_u
   slot->address.port = slot->transport.local.port;
   slot->session = session;
   slot->nonce = nonce;
-  slot->key = draw64(rv.rng) | 1;
+  slot->key = draw_secret(rv.secrets);
   slot->host = slot->client = Address{};
   slot->host_bound = slot->client_bound = false;
   slot->last_us = now_us;
@@ -251,7 +245,7 @@ void rendezvous_init(Rendezvous& rv, const RendezvousConfig& config, Transport& 
   if (rv.config.public_address.family == Family::none) rv.config.public_address = transport.local;
   if (rv.config.max_relays < 0) rv.config.max_relays = 0;
   rv.transport = &transport;
-  rv.rng = core::make_rng(static_cast<uint32_t>(config.seed ^ (config.seed >> 32)));
+  rv.secrets = {secret_seed(transport, config.seed)};
   rv.sessions.clear();
   rv.sessions.reserve(static_cast<size_t>(rv.config.max_sessions > 0 ? rv.config.max_sessions : 0));
   rv.relays.clear();

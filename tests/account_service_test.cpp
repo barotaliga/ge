@@ -136,6 +136,18 @@ TEST(service_signs_up_signs_in_and_logs_a_classic_client_in_by_code) {
   CHECK(w.biggest_answer <= ga::kAccountAskSize);
 }
 
+// A wrong secret holds the address that asked, whichever port it asks from next.
+TEST(service_holds_an_address_whatever_its_port) {
+  World w;
+  w.ask(w.client, ga::Op::create, {"Niclas", "correct horse"}, 10);
+  const auto login = [&](const char* name, const char* player, uint8_t seed) {
+    return w.ask(w.server, ga::Op::login, {name, "aaaa-bbbb", player}, seed).reply.refusal;
+  };
+  CHECK(login("nobody", "10.0.0.7:27001", 11) == ga::Refusal::unknown);
+  CHECK(login("noone", "10.0.0.7:27002", 12) == ga::Refusal::held);
+  CHECK(login("noone", "10.0.0.8:27001", 13) == ga::Refusal::unknown);
+}
+
 TEST(service_answers_an_ask_sent_again_the_same_and_makes_the_account_once) {
   World w;
   gn::LinkConditions drop;

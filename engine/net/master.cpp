@@ -6,6 +6,7 @@
 // ge:test tests/net_master_test.cpp
 #include "net/master.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 
@@ -271,12 +272,12 @@ void master_query_update(MasterQuery& q, Transport& t, int64_t now_us) {
     bool left = false;
     for (size_t page = 0; page < s.asked_us.size(); page++) {
       if (s.asked_us[page] == -1) continue;  // answered
-      left = true;
       if (s.tries[page] >= q.config.tries) {
         // Asked as often as it may be: waited for once more, then given up on.
-        if (now_us - s.asked_us[page] >= q.config.ask_us) left = false;
+        if (now_us - s.asked_us[page] < q.config.ask_us) left = true;
         continue;
       }
+      left = true;
       if (s.asked_us[page] != INT64_MIN && now_us - s.asked_us[page] < q.config.ask_us) continue;
       uint8_t out[kMasterAskSize];
       Writer w = make_writer(out, sizeof out);
@@ -311,7 +312,7 @@ bool master_query_read(MasterQuery& q, const uint8_t* data, size_t size, const A
     MasterQueryState& s = q.masters[i];
     if (q.config.masters[i] != from || s.nonce != nonce) continue;
     if (s.total < 0) {
-      s.total = static_cast<int>(total);
+      s.total = static_cast<int>(std::min(total, static_cast<uint32_t>(kMasterQueryMost)));
       const int pages = s.total == 0 ? 1 : (s.total + kMasterPage - 1) / kMasterPage;
       s.asked_us.resize(static_cast<size_t>(pages), INT64_MIN);
       s.tries.resize(static_cast<size_t>(pages), 0);

@@ -164,6 +164,7 @@ void use_lead(RtcwDoors& doors, RtcwEnt* ents, RtcwDoorPart& lead, const float u
         for (RtcwDoorPart* p = &lead; p; p = rtcw_door_of(doors, p->next)) p->degrees = -p->degrees;
       }
       put_team(doors, ents, lead.entity, RtcwDoorState::kOpening, now + kStartLate);
+      doors.heard.push_back({lead.entity, RtcwDoorNoise::kOpening, lead.manner});
       doors.portals.push_back({lead.entity, true});
       ++doors.opened;
       break;
@@ -182,6 +183,9 @@ void use_lead(RtcwDoors& doors, RtcwEnt* ents, RtcwDoorPart& lead, const float u
 void reach(RtcwDoors& doors, RtcwDoorPart& p, RtcwEnt& e, int32_t now) {
   if (p.state == RtcwDoorState::kOpening) {
     put(doors, p, e, RtcwDoorState::kOpen, now);
+    doors.heard.push_back({p.entity, RtcwDoorNoise::kOpen, p.manner});
+    // A kick is over once it is open: it shuts as any other.
+    if (p.manner == RtcwDoorManner::kKicked) p.manner = RtcwDoorManner::kPlain;
     doors.reached.push_back({p.entity, p.user});
     if (p.toggle) {
       p.in_use = false;
@@ -191,6 +195,7 @@ void reach(RtcwDoors& doors, RtcwDoorPart& p, RtcwEnt& e, int32_t now) {
     }
   } else if (p.state == RtcwDoorState::kShutting) {
     put(doors, p, e, RtcwDoorState::kShut, now);
+    doors.heard.push_back({p.entity, RtcwDoorNoise::kShut, p.manner});
     if (p.lead == p.entity) doors.portals.push_back({p.entity, false});
   }
 }
@@ -227,6 +232,7 @@ bool rtcw_door_spawn(RtcwDoors& doors, RtcwEnt& e, const RtcwSpawnPairs& pairs) 
                                  : kDefaults.wait_s) *
                       1000);
   if (button) p.key = kRtcwDoorKeyNone;
+  p.noise = button ? kRtcwDoorClicks : int32_t(number_of(pairs, "type", 0));
   const std::string_view key = value_of(pairs, "key");
   if (!key.empty()) {
     const int32_t k = std::atoi(std::string(key).c_str());
@@ -244,6 +250,7 @@ bool rtcw_door_spawn(RtcwDoors& doors, RtcwEnt& e, const RtcwSpawnPairs& pairs) 
                            number_of(pairs, "lip", button ? kDefaults.push_lip : kDefaults.lip);
     for (int i = 0; i < 3; ++i) p.open[i] = p.shut[i] + way[i] * distance;
     if ((flags & kStartOpen) != 0) {
+      p.starts_open = true;
       for (int i = 0; i < 3; ++i) std::swap(p.shut[i], p.open[i]);
       if (back != 0) std::swap(speed, back);
     }
@@ -260,7 +267,7 @@ bool rtcw_door_spawn(RtcwDoors& doors, RtcwEnt& e, const RtcwSpawnPairs& pairs) 
     if ((flags & kSwingBack) != 0) p.degrees = -p.degrees;
     const int axis = (flags & kSwingRoll) != 0 ? 2 : (flags & kSwingPitch) != 0 ? 0 : 1;
     p.axis[axis] = 1;
-    p.always_heard = int32_t(number_of(pairs, "type", 0)) == kIronDoor;
+    p.always_heard = p.noise == kIronDoor;
     p.no_flip = (flags & kNoFlipCheck) != 0;
     p.stays_open = (flags & kStaysOpen) != 0;
   }
@@ -367,6 +374,7 @@ void rtcw_doors_frame(RtcwDoors& doors, RtcwEnt* ents, int32_t level_ms) {
     if (p.lead != p.entity || p.shut_at == 0 || level_ms < p.shut_at) continue;
     p.shut_at = 0;
     put_team(doors, ents, p.entity, RtcwDoorState::kShutting, level_ms);
+    doors.heard.push_back({p.entity, RtcwDoorNoise::kShutting, p.manner});
   }
 }
 

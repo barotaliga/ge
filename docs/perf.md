@@ -440,6 +440,17 @@ renderer on Mesa's llvmpipe), plays it at 259 fps; ours draws it at 180 to 190 f
 | The far land's horizons: the bearings' sines once, and a step whose slope is clearly under the best one skips its arc tangent (the mesh's bytes unchanged: every kind at two sites hashed before and after, `far-land`'s digest held) | 15.6 → 14.0 s for every kind's mesh twice, 10% | `engine/render/far_land.cpp` |
 | The load path's CPU: the cloud's two noise volumes built in slices on the bake pool (673 → 180 ms, the same bytes), the pk3's inflate decoding by a 9-bit table instead of bit by bit, CRC-32 by slicing-by-8, and the lab's allocation counters in 16 shards instead of three shared atomics | warm 2.7-2.9 → 2.0-2.5 s, cold 2.7-3.2 s; `load.map` 95 → 46 ms | `engine/render/clouds.cpp`, `engine/core/inflate.cpp`, `engine/prof/memory.cpp` |
 | A map read for the classic look (its materials' picture is the whole frame) makes none of the modern frame's pipelines, targets or extras: the sky, its clouds, the post pass, bloom, TAA, the effects, the liquids and flames | 3.7 → 1.15 s (−69%; measured before the three rows above) | `client/world_draw_build.cpp` (`WorldDraw::pictured`) |
+| The modern look's far land built on a thread of its own beside the rest of the load, and taken when the world is made (`WorldDraw::far_build`) | Quake `demo1` on the M3 Max at `r_quality 5`: 1.49 → 1.29 s (`load.read.sky` 281 → 66 ms) | `client/world_draw_read.cpp`, `world_draw_build.cpp` |
+| The enhanced cache's pictures unpacked side by side: a map's textures each a band of the bake pool (`TextureSource` is asked from several threads), the models' skins on threads of their own (the far land holds the pool then); and a skin's place in the atlas settled by the sizes alone, so each is redrawn once | Quake `demo1` with an enhanced cache at `r_quality 5`, container: `load.read` 3.2-3.8 → 1.1-1.2 s with the row above (textures 0.77-0.91 → 0.30-0.36 s, models 1.40-1.52 → 0.69-0.76 s), `load.world` 5.6-6.6 → 4.0-4.6 s | `brush/app/draw_data_atlas.cpp`, `client/world_models_read.cpp` |
+| A match's figures (their models, skins and animation tables) opened on threads of their own while the items and the weapons are read; a figure more costs the read little | `four` with its players, container: the figures' part of the read 54-61 → 29 ms, `load.read.sky` 178-185 → 161-170 | `q3/client/q3_things_lights.cpp` |
+| Memory: the pixels only the GPU reads (the relief, the cover, the palette indices, the sky box, a 46 map's pictures) freed once the world's draw is made (`free_uploaded`); the textures and lightmaps stay for the streamed pages and the map from above | Quake `demo1` with an enhanced cache: 49 MB less held; `four`: 27 MB | `brush/app/draw_data.cpp`, `client/world_draw_build.cpp`, `world_materials.cpp` |
+
+A frame of the same demo (`four` at `r_quality 1`, 480x270, container, means over the run, before
+and after on a quiet machine):
+
+| What changed | Before → after | Where |
+| --- | --- | --- |
+| A torn piece's limp body holds its own bones, points and joints alone (`part_of`). It kept the whole body's, so every piece swept and solved a full figure at every step | `world.gore.step` 0.64 → 0.16 ms, `world.gore` 0.85 → 0.35, `world` 3.9-4.0 → 3.2-3.6; the run's digest unchanged | `client/ragdoll_gore.cpp` |
 
 What is left of the load is the materials' read and scene (~0.65 s) and the materials' own
 pipelines.

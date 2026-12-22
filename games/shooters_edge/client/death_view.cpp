@@ -49,11 +49,11 @@ bool ragdoll_head(const Ragdolls& r, int entity, RagdollHead& out) {
   // His whole body; torn (r_gore), the piece that carries his head.
   const auto his = [entity](const Ragdoll& b) {
     return b.shape != nullptr &&
-           ((b.entity == entity && !b.burst) || (b.gore && b.torn_from == entity && b.head_piece));
+           ((b.entity == entity && !b.burst) || (b.gore && b.torn_from == entity && b.head >= 0));
   };
   for (const Ragdoll& b : r.bodies) {
     if (!his(b)) continue;
-    const int32_t bone = ge::ragdoll::head_bone(*b.shape, b.body, {0, 1, 0});
+    const int32_t bone = b.gore ? b.head : ge::ragdoll::head_bone(*b.shape, b.body, {0, 1, 0});
     if (bone < 0) return false;
     const ge::ragdoll::HeadPose h = ge::ragdoll::head_pose(b.body, bone);
     const ge::ragdoll::BoneFrame f = ge::ragdoll::bone_frame(b.body, bone);

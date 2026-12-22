@@ -48,7 +48,7 @@ struct HttpRequest {
   std::string host;              // the Host header ("" when none): the address the reader used
   size_t content_length = 0;     // a POST's body (Content-Length)
   bool forwarded_https = false;  // X-Forwarded-Proto: https (the operator's proxy added TLS)
-  std::string forwarded_for;     // X-Forwarded-For's first address ("" when none)
+  std::string forwarded_for;     // who the proxy says asked, X-Forwarded-For ("" none)
   bool gzip = false;             // Accept-Encoding names gzip: a viewer file may go packed
   // A demo master's upload (upload.hpp): X-Ge-Server, X-Ge-Claim and X-Ge-Signature.
   std::string upload_server, upload_claim, upload_signature;

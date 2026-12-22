@@ -8,6 +8,7 @@
 
 #include <cstring>
 
+#include "net/crypto.hpp"
 #include "net/reach_wire.hpp"
 #include "net/wire.hpp"
 
@@ -23,16 +24,10 @@ constexpr int64_t kBucketUs = 10000000;  // a cookie's bucket: ten seconds
 constexpr size_t kAskHead = 4 + 1 + 4 + 8 + 8;
 constexpr size_t kAddressSize = 19;
 
-uint64_t mix(uint64_t x) {
-  x += 0x9e3779b97f4a7c15ull;
-  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
-  x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
-  return x ^ (x >> 31);
-}
+constexpr uint64_t kStatusCookie = 3;  // a node's own labels are 1 and 2
 
 uint64_t cookie_for(uint64_t secret, const Address& from, int64_t bucket) {
-  const uint64_t c = mix(secret ^ mix(address_hash(from) ^ mix(static_cast<uint64_t>(bucket))));
-  return c ? c : 1;  // 0 is "no cookie yet"
+  return secret_hash(secret, kStatusCookie, address_hash(from), static_cast<uint64_t>(bucket));
 }
 
 size_t cut(const std::string& s, size_t limit) { return s.size() < limit ? s.size() : limit; }

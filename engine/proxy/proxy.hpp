@@ -177,7 +177,7 @@ struct ProxyNear {
   net::Address far;
   net::Address server;  // where every client's session goes
   std::vector<std::unique_ptr<NearClient>> clients;
-  uint64_t draws = 0;
+  uint64_t secret = 0, draws = 0;  // the sessions' salts
   uint64_t strays = 0, refused = 0, idle_drops = 0;
   std::string last_refusal;  // the far proxy's words the last time it refused a session
 };
