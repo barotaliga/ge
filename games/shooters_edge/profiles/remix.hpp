@@ -314,6 +314,7 @@ struct RemixBalance {
   int32_t strong_same = 2;    // copies of one strong weapon at most (0: no limit)
   int32_t weak_same = 2;      // copies of one weak weapon at most, the rest its ammo (0: no limit)
   float pool_radius = 160;    // u: small pickups this near one another are added up
+  bool operator==(const RemixBalance&) const = default;
 };
 
 // A small pickup one game scatters, by the pool it adds to and what it is worth there.

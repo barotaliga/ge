@@ -571,6 +571,38 @@ TEST(the_match_served_moves_the_players_by_another_games_physics_and_the_window_
   const double own = pace_after_letting_go(""), quake = pace_after_letting_go("q1");
   CHECK_MSG(own >= 0 && quake > own + 30, std::to_string(own) + " " + std::to_string(quake));
 }
+
+// The same changed while the match runs: the server's players move by it at once, the window is
+// told and goes on foreseeing them without a miss, and the empty name gives the game's own back.
+TEST(another_games_physics_taken_during_a_match_is_foreseen_too) {
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_physics_live", true), true)) return;
+  s.run(3);
+  Q3Remote& q = q3_remote(s.remote);
+  CHECK(q.join != nullptr);
+  if (!q.join) return;
+  br::Map map;
+  std::string error;
+  CHECK_MSG(br::read_bsp(floor_bsp(), &map, &error), error);
+  net_module("q3")->remote_world(s.remote, &map);
+  s.run(1);
+  CHECK(q.predict.collision == nullptr);
+  for (const char* physics : {"q1", ""}) {
+    CHECK(q3_dedicated_game().console(s.server.state,
+                                      std::string("set sv_physics \"") + physics + "\""));
+    s.run(1);
+    const bool worn = *physics != '\0';
+    CHECK((q.predict.collision != nullptr) == worn);
+    CHECK(q.predict.feel.friction == (worn ? 4 : 6));
+    const auto misses = q.predict.misses;  // the change itself may cost one
+    s.remote.hands.forward = 320;
+    s.run(1);
+    s.remote.hands.forward = 0;
+    s.run(1);
+    CHECK(s.remote.predicted);
+    CHECK_MSG(q.predict.misses == misses, std::to_string(q.predict.worst_miss));
+  }
+}
 #endif
 
 #if SE_BUILT_Q1  // Quake's weapons worn

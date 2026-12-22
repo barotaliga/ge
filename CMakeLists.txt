@@ -29,6 +29,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(GE_WERROR "Treat warnings as errors" ON)
 option(GE_SANITIZE "Build with address + undefined sanitizers" OFF)
+option(GE_DEBUGGER "A sanitizer build for stepping in a debugger: unoptimized, full debug information" OFF)
 
 # A MOBILE TARGET (iOS, the iOS Simulator, Android: docs/goals.md M11) builds one game's app
 # (GE_MOBILE_GAME) and what it links. The HOST TOOLS (the ge command line, the labs, the assets
@@ -111,6 +112,24 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   if(GE_SANITIZE)
     target_compile_options(ge_flags INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(ge_flags INTERFACE -fsanitize=address,undefined)
+    # A sanitizer build is run far more than it is stepped through, so it is optimized lightly and
+    # keeps line tables only (the sanitizers' stacks still name file and line): the labs run in half
+    # the time and the objects take half the disk (docs/perf.md). GE_DEBUGGER gives both up.
+    if(NOT GE_DEBUGGER)
+      target_compile_options(ge_flags INTERFACE -O1 -g1)
+      # The checks the sanitizers insert make GCC's flow warnings see paths no input takes. The
+      # release build, which has no such checks, holds the tree to both.
+      if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(ge_flags INTERFACE -Wno-maybe-uninitialized -Wno-format-truncation)
+      endif()
+    endif()
+    # Each check the sanitizers insert carries pointers to its source line. In a position-independent
+    # program every one is a relocation the loader applies at each start (47 million in the labs: a
+    # gigabyte on disk, and as much memory a process), so programs are linked at a fixed address.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      target_link_options(ge_flags INTERFACE
+        $<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:-no-pie>)
+    endif()
   endif()
   if(GE_ODR_CHECK)
     target_compile_options(ge_flags INTERFACE -O0 -flto=auto -fno-fat-lto-objects)

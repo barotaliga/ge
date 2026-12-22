@@ -226,13 +226,41 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
                      d.staged.faces[0] < 0.5f;
   // THE FIGURES' SHADOWS IN THEIR OWN PASS (BspDraw::figure_at): the modern look with the
   // figures' shadows over the lightmaps, in the frame's own view.
-  const bool own_ready = !equal && world_look(d) == WorldLook::modern && d.figure_group &&
-                         d.p_figure_draw != gpu::PipelineSet::kNone;
+  const bool modern = world_look(d) == WorldLook::modern;
+  const bool own_ready =
+      !equal && modern && d.figure_group && d.p_figures != gpu::PipelineSet::kNone;
   const bool figures = own_ready && d.staged.detail[3] > 0.5f;
   // R_RAYTRACE'S SHADOWS AT HALF RESOLUTION (BspDraw::rays): over the same points, before the
   // faces.
   const bool rays = own_ready && d.rays_now;
   const bool own = figures || rays;
+  const auto draw_faces = [&](wgpu::RenderPassEncoder& pass, int phase,
+                              std::span<const Kind> drawn) {
+    pass.SetVertexBuffer(0, d.vertices);
+    pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
+    for (Kind k : drawn) {
+      if (!drawn_here(d.options, k) || see_through(d.options, k)) continue;
+      if (d.range[k][1] == 0) continue;
+      // A teleporter's faces showing the other side read its view's picture in the bounce's place.
+      const bool window = k == kTele && tele_window_on(d);
+      if (window) pass.SetBindGroup(2, d.tele_group);
+      if (culled)
+        pass.DrawIndexedIndirect(d.cull.args, cull_args_at(phase, k));
+      else
+        pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
+      ++rec.current().draws;
+      if (window) pass.SetBindGroup(2, d.group);
+    }
+    // The pads' columns, standing only while a window shows (Scene::column_vertices).
+    if (drawn.size() > 1 && d.column_count > 0 && tele_window_on(d) &&
+        drawn_here(d.options, kTele) && !see_through(d.options, kTele)) {
+      pass.SetBindGroup(2, d.tele_group);
+      pass.SetVertexBuffer(0, d.column_vertices);
+      pass.SetIndexBuffer(d.column_indices, wgpu::IndexFormat::Uint32);
+      pass.DrawIndexed(d.column_count, 1, 0, 0, 0);
+      ++rec.current().draws;
+    }
+  };
   const auto draw_pass = [&](std::string_view name, int phase) {
     wgpu::RenderPassColorAttachment colours[3]{};
     colours[0].view = targets.hdr_view;
@@ -255,37 +283,22 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     desc.colorAttachments = colours;
     desc.depthStencilAttachment = &depth;
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
-    pass.SetPipeline(pipelines.render(equal ? d.p_soft_equal
-                                      : own ? d.p_figure_draw
-                                            : d.p_draw[size_t(world_look(d))]));
     pass.SetBindGroup(0, frame.ground);
     pass.SetBindGroup(1, d.trace.group);
     pass.SetBindGroup(2, d.group);
     if (d.pages) pass.SetBindGroup(3, d.pages->group());
-    pass.SetVertexBuffer(0, d.vertices);
-    pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
-    const Kind drawn[] = {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava};
-    for (Kind k : drawn) {
-      if (!drawn_here(d.options, k) || see_through(d.options, k)) continue;
-      if (d.range[k][1] == 0) continue;
-      // A teleporter's faces showing the other side read its view's picture in the bounce's place.
-      const bool window = k == kTele && tele_window_on(d);
-      if (window) pass.SetBindGroup(2, d.tele_group);
-      if (culled)
-        pass.DrawIndexedIndirect(d.cull.args, cull_args_at(phase, k));
-      else
-        pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
-      ++rec.current().draws;
-      if (window) pass.SetBindGroup(2, d.group);
+    static constexpr Kind kDrawn[] = {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava};
+    // The modern faces with no pass of their own before them: their depth first, so each pixel is
+    // shaded once.
+    if (modern && !own) {
+      pass.SetPipeline(pipelines.render(d.p_depth));
+      draw_faces(pass, phase, kDrawn);
     }
-    // The pads' columns, standing only while a window shows (Scene::column_vertices).
-    if (d.column_count > 0 && tele_window_on(d) && drawn_here(d.options, kTele) &&
-        !see_through(d.options, kTele)) {
-      pass.SetBindGroup(2, d.tele_group);
-      pass.SetVertexBuffer(0, d.column_vertices);
-      pass.SetIndexBuffer(d.column_indices, wgpu::IndexFormat::Uint32);
-      pass.DrawIndexed(d.column_count, 1, 0, 0, 0);
-      ++rec.current().draws;
+    pass.SetPipeline(pipelines.render(equal ? d.p_soft_equal : world_draw(d)));
+    draw_faces(pass, phase, kDrawn);
+    if (const uint32_t live = world_live(d); live != gpu::PipelineSet::kNone) {
+      pass.SetPipeline(pipelines.render(live));
+      draw_faces(pass, phase, std::span(kDrawn).first(1));
     }
     pass.End();
   };

@@ -12,3 +12,7 @@ though nothing is wrong: delete `build/debug/tests/*_test` and run
 at 1990 lines that this branch and another both grow passes each pull request and fails
 `agents-check` in the merge queue. When a change adds to a file within 50 lines of the cap, split
 it in the same change.
+
+Gates finished by hand after a precheck that ran out of disk need its whole list, not `ge test
+--affected`: precheck adds `cli_diagnostics_test` itself (it reads every source file, so no object
+reaches it), and the queue runs no tests, so a player line saying `next:` then turns main red.

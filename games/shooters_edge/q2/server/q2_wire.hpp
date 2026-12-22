@@ -96,6 +96,12 @@ struct Q2PlayerState {
 // "//info <key> <value>\n", since Quake II's protocol has no server info: our client reads it
 // (`DemoState::serverinfo`), a classic client runs it as a comment and does nothing.
 inline constexpr std::string_view kStuffedInfo = "//info ";
+// One such line, its value empty when the key is told no more.
+inline std::string q2_info_line(std::string_view key, std::string_view value) {
+  std::string line(kStuffedInfo);
+  line.append(key).append(" ").append(value).append("\n");
+  return line;
+}
 
 struct Q2WireOptions {
   int32_t server_count = 1;

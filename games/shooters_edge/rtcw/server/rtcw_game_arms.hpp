@@ -1,0 +1,30 @@
+// What a client's fire events do in Return to Castle Wolfenstein's single player: the round or the
+// blade traced from the eyes, its mark told to everyone near, and the blow struck (rtcw_game_harm).
+// Players and characters shoot alike; the campaign hears of every shot and of where each round
+// went.
+//
+// A ROUND flies from the eyes (leaned as the player leans), straying aside by the gun's own stray
+// as the aim shakes; a character's strays by its accuracy too. Through a scope the player's flies
+// true, to where the scope has swayed. It goes on through each body it leaves dead at half its
+// damage. A character's round stops harmlessly in one of its own side.
+//
+// Grenades, rockets, dynamite, the flamethrower and the tesla do nothing here yet.
+//
+// ge:summary Return to Castle Wolfenstein's shots in single player: rounds and blades traced from
+// ge:summary the eyes, their marks, the blows
+// ge:keywords rtcw arms fire shot bullet trace knife impact stray pass-through accuracy
+// ge:skill shooter
+// ge:test tests/rtcw_game_harm_test.cpp
+#pragma once
+
+#include <cstdint>
+
+namespace shooters_edge::server {
+
+struct RtcwGameRules;
+
+// The fire events the client in `slot` made since its state counted `events_before`, carried out.
+// Its entity stands where it is now, linked.
+void rtcw_fire_events(RtcwGameRules& r, int32_t slot, int32_t events_before);
+
+}  // namespace shooters_edge::server

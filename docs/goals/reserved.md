@@ -12,4 +12,3 @@ the same number twice. A row leaves this table in the pull request that adds it 
 | M46 | **Sound cleanup**: an offline denoise and declick a game's imported sounds pass through |
 | M122 | **Bug hunt, rendering** |
 | M123 | **Bug hunt, settings** |
-| M124 | **Bug hunt, optimisations** |

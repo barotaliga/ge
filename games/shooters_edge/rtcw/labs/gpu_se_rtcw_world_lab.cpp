@@ -44,6 +44,7 @@
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
+#include "shooters_edge/rtcw/client/rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "ui/draw.hpp"
 
@@ -114,6 +115,8 @@ void run(gl::Lab& lab) {
     lab.fail("se-rtcw-world: " + error, "next: name a map the packs hold (--map=escape1)");
     return;
   }
+  // The fog the map starts in, as its materials name it.
+  ge::brush::app::FrameFog fog;
   // The map's faces' materials as the world reads them: each one the scripts define but refuse is
   // drawn as the stand-in picture, so each is listed with why.
   {
@@ -126,6 +129,11 @@ void run(gl::Lab& lab) {
     game.material_options(game, files, map_name, options);
     const ge::classic::content::MaterialSet set =
         ge::classic::content::open_materials(files, options, map_name);
+    const cl::RtcwMapFogs fogs = cl::rtcw_map_fogs(map->bsp.map, set.book);
+    fog = cl::rtcw_frame_fog(
+        ge::classic::rtcw_map_fog(fogs.air).fog, fogs.sky,
+        multiplayer ? ge::classic::RtcwRelease::kMulti : ge::classic::RtcwRelease::kSingle);
+    fog.scene = cl::rtcw_sky_scene(map->bsp.map);
     gl::LabTable refused{
         "The map's materials drawn as the stand-in picture", {"material", "why"}, {}};
     const ge::brush::MaterialFiles has = ge::classic::content::material_files(files);
@@ -202,6 +210,7 @@ void run(gl::Lab& lab) {
       const lm::View& v = views[i];
       const ge::render::FrameView view = lm::frame_view(v.eye, v.eye.seconds);
       cl::FxFrame fx;
+      fx.distance_fog = &fog;
       ge::ui::DrawList overlay;
       overlay.begin(int(w), int(h));
       // Twice: the modern frame's history (its exposure, its temporal filter) settles on the eye.

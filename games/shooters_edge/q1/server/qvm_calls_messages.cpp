@@ -374,7 +374,7 @@ void cvar_set(QvmServer& s, const std::string& name, const std::string& value) {
     return;
   }
   s.cvars.set(name, value, ge::console::Source::code);
-  settings_from_cvars(s, s.sv.set, true);
+  apply_settings(s, s.tracer.get());
 }
 
 std::string float_text(float v) {

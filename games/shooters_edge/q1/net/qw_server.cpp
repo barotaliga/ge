@@ -7,6 +7,8 @@
 // ge:test tests/shooters_edge_qw_server_test.cpp
 #include "shooters_edge/q1/net/qw_server.hpp"
 
+#include <algorithm>
+
 #include "shooters_edge/q1/net/qw_server_internal.hpp"
 
 namespace shooters_edge::net {
@@ -209,6 +211,9 @@ bool bind_map(QwServer& s, const sv::RulesRunner& rules, std::string& error) {
   for (const auto& [k, v] : sh::changed_info(qc.sv.set))
     info_set(s.serverinfo, k, v, kServerInfoBytes);
   for (const auto& [k, v] : qc.serverinfo) info_set(s.serverinfo, k, v, kServerInfoBytes);
+  s.settings_told = qc.settings_changes;
+  s.map_move = qc.sv.set.move;
+  s.info_told = qc.serverinfo;
   for (const auto& [k, v] : s.cfg.info)
     if (!v.empty()) info_set(s.serverinfo, k, v, kServerInfoBytes);
   // The game's words the rules leave (its `stats`): answered before the rules call them bad.
@@ -356,6 +361,35 @@ void qw_set_serverinfo(QwServer& s, const std::string& key, const std::string& v
   m.strings = {key, value};
   for (int slot = 0; slot < sh::kMaxClients; slot++)
     if (s.clients[slot].state != ConnState::free) reliable_svc(s, slot, m);
+}
+
+void qw_tell_settings(QwServer& s) {
+  const sv::RulesCommon& qc = *s.game;
+  if (s.settings_told == qc.settings_changes) return;
+  s.settings_told = qc.settings_changes;
+  const sh::ServerSettings defaults;
+  sh::ServerSettings at_start;
+  at_start.move = s.map_move;
+  int count = 0;
+  const sh::Setting* table = sh::settings_table(count);
+  for (int i = 0; i < count; i++) {
+    const sh::Setting& set = table[i];
+    if (!set.live) continue;
+    const double now = set.get(qc.sv.set);
+    if (set.info) {
+      const bool told = set.always_info || now != set.get(defaults);
+      qw_set_serverinfo(s, set.name, told ? sh::setting_text(set, qc.sv.set) : std::string());
+    } else if (std::ranges::find(kMoveVars, std::string_view(set.name)) != kMoveVars.end() &&
+               (now != set.get(at_start) || !info_get(s.serverinfo, set.name).empty())) {
+      // Told from here on, back at its first value too: a client may have joined in between.
+      qw_set_serverinfo(s, set.name, sh::setting_text(set, qc.sv.set));
+    }
+  }
+  if (s.info_told == qc.serverinfo) return;
+  for (const auto& pair : qc.serverinfo)
+    if (std::ranges::find(s.info_told, pair) == s.info_told.end())
+      qw_set_serverinfo(s, pair.first, pair.second);
+  s.info_told = qc.serverinfo;
 }
 
 void qw_set_info(QwServer& s, int slot, const std::string& key, const std::string& value) {
@@ -710,6 +744,7 @@ void frame_body(QwServer& s, int64_t now_us) {
     if (s.clients[i].rules_active)
       antilag_record(s.antilag, i, s.game->sv.time,
                      s.game->sv.edicts[static_cast<size_t>(i) + 1].origin);
+  qw_tell_settings(s);
   route_events(s);
   tell_frags(s);
   qw_frag_frame(s);

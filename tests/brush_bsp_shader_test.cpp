@@ -5,8 +5,9 @@
 // emits what an entry reaches and no more, so the walk here (engine/shader's `reach` over the
 // embedded text, from each entry) is what each pipeline is made of. Held: every entry exists and
 // its two stages pass the same values; no look reaches another's functions; the lit frame reaches
-// no lightmap or rebake code; no pipeline is cut by a constant (a constant leaves the
-// folded code in the source); each entry has its own `#budget` line in the shader and stays
+// no lightmap or rebake code and the lightmapped one no real-time lights; the rays' walks are in
+// the text of the traced set alone; no pipeline is cut by a constant (a constant leaves the folded
+// code in the source); each entry has its own `#budget` line in the shader and stays
 // inside it; and the module a load makes for a look (the text pruned to the set's entries) holds
 // no other look's code, a load asking for the set of the look in force alone.
 //
@@ -114,11 +115,15 @@ std::vector<std::string_view> entries_of(uint32_t set) {
     out.emplace_back("fs_ids");
     out.emplace_back("fs_ids_over");
   }
-  if (set == ba::kLooksModern) {  // the figures' own pass and the faces' over it
+  if (set ==
+      ba::kLooksModern) {  // the depth first, the faces a mover lights live, the figures' pass
+    out.emplace_back("fs_view_depth");
+    out.emplace_back("vs_baked");
+    out.emplace_back("vs_live");
+    out.emplace_back("fs_lit");
     out.emplace_back("fs_figure_at");
     out.emplace_back("vs_figures");
     out.emplace_back("fs_figures");
-    out.emplace_back("fs_modern_figures");
     out.emplace_back("fs_rays");
   }
   return out;
@@ -193,7 +198,6 @@ TEST(each_look_reaches_its_own_code) {
   CHECK(reached("fs_gl").contains("gl_filtered"));
   CHECK(reached("vs_gl").contains("gl_ripple"));
   CHECK(reached("fs_modern").contains("rebaked"));
-  CHECK(reached("fs_modern").contains("real_time"));
   CHECK(reached("fs_lit").contains("real_time"));
 }
 
@@ -203,6 +207,27 @@ TEST(the_lit_frame_reaches_no_lightmap_or_rebake_code) {
   for (std::string_view name : kNotLit) {
     CHECK_MSG(all.contains(name), std::string(name).c_str());
     CHECK_MSG(!got.contains(name), ("fs_lit reaches " + std::string(name)).c_str());
+  }
+}
+
+// Code a pixel never takes still costs it on a tiled GPU (docs/perf.md): the faces lit by their
+// lightmaps are drawn by a pipeline with no light loop in it, and the faces lit live by fs_lit.
+TEST(the_lightmapped_faces_reach_no_real_time_lights) {
+  for (const char* entry : {"fs_modern", "fs_over_modern"})
+    CHECK_MSG(!reached(entry).contains("real_time"), entry);
+}
+
+TEST(the_rays_walks_are_in_the_traced_set_alone) {
+  const std::string traced = sh::cut(ba::world_shader(), std::vector<std::string>{"rays"}).text;
+  const sh::Module module = sh::parse_module(traced);
+  CHECK(module.faults.empty());
+  for (const char* entry : {"fs_modern", "fs_lit"}) {
+    const sh::Reach got = sh::reach(traced, module, entry);
+    CHECK_MSG(std::find(got.functions.begin(), got.functions.end(), "world_nearest") !=
+                  got.functions.end(),
+              entry);
+    CHECK_MSG(!reached(entry).contains("world_nearest"), entry);
+    CHECK_MSG(!reached(entry).contains("world_blocks"), entry);
   }
 }
 
@@ -240,7 +265,7 @@ TEST(each_entry_has_its_budget_line_and_stays_inside_it) {
   for (uint32_t set : {ba::kLooksModern, ba::kLooksGl, ba::kLooksSoft})
     for (std::string_view e : entries_of(set))
       if (std::find(entries.begin(), entries.end(), e) == entries.end()) entries.push_back(e);
-  CHECK(entries.size() == size_t(17));
+  CHECK(entries.size() == size_t(19));
   for (std::string_view entry : entries) {
     const auto& lines = world().declared.budgets;
     const bool own = std::any_of(lines.begin(), lines.end(),
@@ -300,8 +325,13 @@ TEST(a_load_asks_for_the_set_of_the_look_in_force) {
   CHECK(ba::looks_for(o, plain) == ba::kLooksGl);
   o.software = false;
   CHECK(ba::looks_for(o, indexed) == ba::kLooksGl);
-  // Every pipeline belongs to one set, and the three sets are all there is.
-  uint32_t seen = 0;
+  // Traced rays ask for the modern look's second set, in the modern look alone.
+  o.raytrace = 3;
+  CHECK(ba::looks_for(o, indexed) == ba::kLooksGl);
+  o.mode = ba::Mode::v2;
+  CHECK((ba::looks_for(o, indexed) & ba::kLooksRays) != 0);
+  // Every pipeline belongs to one set, and the three sets and the traced one are all there is.
+  uint32_t seen = ba::kLooksRays;
   for (const ba::WorldEntry& e : ba::world_entries()) seen |= ba::looks_of(e.look);
   CHECK(seen == ba::kLooksAll);
   CHECK(ba::looks_of(ba::WorldLook::lit) == ba::looks_of(ba::WorldLook::modern));
