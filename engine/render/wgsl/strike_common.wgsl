@@ -99,16 +99,17 @@ fn strike_light(s: Strike) -> vec3f {
   return s.light * white_luminance();
 }
 
-// The powder of a wall of colour `wall`: paler (twice at most), a little greyer, its own hue kept.
+// The broken inside of a wall of colour `wall`: paler, a little greyer, its own hue kept. A dark wall
+// is dark by its grime and its paint; what is under them never is, so it shows on the darkest.
 fn strike_pale(wall: vec3f) -> vec3f {
   let y = max(dot(wall, kLuma), 0.02);
-  let to = max(y, min(0.48, 1.9 * y));
-  return mix(wall * (to / y), vec3f(to), 0.25) * vec3f(1.0, 0.985, 0.955);
+  let to = max(y, min(0.48, 1.8 * y + 0.07));
+  return mix(wall * (to / y), vec3f(to), 0.18) * vec3f(1.0, 0.985, 0.955);
 }
 
 // The same thrown up in the light: finely ground, so whiter than any face of what it came from.
 fn strike_dust(wall: vec3f) -> vec3f {
   let y = max(dot(wall, kLuma), 0.02);
-  let to = max(y, min(0.55, 2.8 * y));
-  return mix(wall * (to / y), vec3f(to), 0.35) * vec3f(1.0, 0.985, 0.955);
+  let to = max(y, min(0.55, 2.4 * y + 0.13));
+  return mix(wall * (to / y), vec3f(to), 0.25) * vec3f(1.0, 0.985, 0.955);
 }

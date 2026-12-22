@@ -253,10 +253,12 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let ds = (t1 - t0) / f32(looks);
   var sum = vec3f(0.0);
   var smoke = 0.0;
-  // A small flame far off: its white-hot heart is a pixel or two that the glow round it would drown,
-  // so it is drawn as wide as an eye sees it, yellow-white. Near, the gas shows its own.
-  let seen_wide = f.shape.x / length(f.bound.xyz) * frame.size.y;
-  let heart = 2.4 * (1.0 - smoothstep(8.0, 24.0, seen_wide));
+  // A torch or smaller has a white-hot heart low in the gas. Far off that heart is a pixel or two
+  // that the glow round it would drown, so it is drawn as wide as an eye sees it.
+  let small = 1.0 - smoothstep(0.09, 0.15, f.shape.x);
+  let far = 1.0 - smoothstep(8.0, 40.0, f.shape.x / length(f.bound.xyz) * frame.size.y);
+  let heart = small * mix(1.6, 2.6, far);
+  let skin = mix(0.4, 0.1, far);
   let smoky = clamp((f.shape.x - kFlameSmoky) * 3.0, 0.0, 1.0);
   var last = flame_field(f, d * t0, t);
   for (var k = 1u; k <= looks; k++) {
@@ -279,7 +281,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
              flame_colour(hot, f.shape.y) * (fill * soot * (0.06 + 1.25 * deep) *
                                              (1.0 - 0.55 * smoothstep(0.35, 1.1, up))) +
              flame_colour(f.shape.y, f.shape.y) *
-                 (fill * heart * smoothstep(0.0, 0.45, deep) * (1.0 - smoothstep(0.2, 0.85, up)));
+                 (fill * heart * smoothstep(skin, skin + 0.4, deep) * (1.0 - smoothstep(0.15, 0.8, up)));
       let b0 = 0.5 * (g.blue + last.blue);
       sum += vec3f(0.10, 0.22, 1.0) * (0.6 * b0 * sheet);
       smoke += smoky * fill * smoothstep(0.25, 0.9, up) * (1.0 - smoothstep(0.4, 0.85, soot));
@@ -303,7 +305,13 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   // And, as an eye or a film does with a source far past white, each primary saturates on its own:
   // the hottest gas runs from orange through yellow to white, its cooler rim stays orange.
   let film = 1.0 - exp(-shown * kFlameFilm);
-  let hue = film / max(max(film.r, max(film.g, film.b)), 1e-6);
+  let bright = film / max(max(film.r, max(film.g, film.b)), 1e-6);
+  // A small flame keeps that order however bright it stands against its room: its rim orange and
+  // dim enough to stay so, its heart pale and then white, by the share of its own core's light.
+  let share = max(nits.r, max(nits.g, nits.b)) / max(core, 1e-6);
+  let pale = smoothstep(0.4, 2.6, share);
+  let ember = mix(shown / max(peak, 1e-6), vec3f(1.0, 0.4, 0.05), 0.75);
+  let hue = mix(bright, mix(ember * 0.32, vec3f(1.0, 0.84, 0.45), pale), small);
   let light = hue * squeezed / e;
   let lum = dot(light, vec3f(0.2126, 0.7152, 0.0722));
   let hide = 1.0 - exp(-1.6 * smoke * ds / f.shape.x);

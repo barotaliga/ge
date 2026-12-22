@@ -18,6 +18,7 @@ const kPuffs = 8u;
 const kLumps = 6u;
 const kCrumbs = 20u;
 const kSparks = 14u;
+const kStoneSparks = 2u;   // of them, hot ones off stone
 const kPuffVerts = 48u;    // kPuffs quads
 const kLumpVerts = 144u;   // kLumps lumps of eight faces
 const kCrumbVerts = 120u;  // kCrumbs quads
@@ -102,7 +103,7 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
     // The first card is its heart, small and thick; the rest are jets drawn out along their way.
     let k = vid / 6u;
     let heart = k == 0u;
-    let life = select(select(0.24, 0.13, heart), 1.6, wet);
+    let life = select(select(0.19, 0.12, heart), 1.6, wet);
     let x = age / (life * (0.7 + 0.6 * strike_dealt(s.seed, 0x40u + k)));
     if (s.powder < 0.02 || x >= 1.0) {
       return nowhere();
@@ -115,7 +116,7 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
     let c = at + s.normal * (s.radius * 0.35) + way * far * gone + vec3f(0.0, -0.12 * age, 0.0);
     let size = s.radius * select(0.3 + 1.0 * sqrt(x), 0.7 + 1.0 * sqrt(x), heart || wet);
     let l = strike_light(s);
-    let thick = min(s.powder, 1.2) * select(select(0.6, 0.95, heart), 0.3, wet) * (1.0 - x) *
+    let thick = min(s.powder, 1.2) * select(select(0.48, 0.9, heart), 0.3, wet) * (1.0 - x) *
                 (1.0 - x);
     let to_eye = normalize(-c);
     let flat_way = way - to_eye * dot(way, to_eye);
@@ -166,7 +167,7 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
     let alpha = cover * cover;
     let l = strike_light(s);
     // Broken faces are the wall's own inside, paler than the face it was painted or worn on.
-    let broken = mix(s.wall, strike_pale(s.wall), 0.8);
+    let broken = mix(s.wall, strike_dust(s.wall), 0.85);
     let how = s.kind & 15u;
     let inside = select(broken, s.wall * 1.05, how == 3u);
     if (!lump) {
@@ -204,10 +205,10 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
     }
     var n = normalize(cross(c[1] - c[0], c[2] - c[0]));
     n = select(n, -n, dot(n, c[0] + c[1] + c[2]) < 0.0);
-    // One side in three is the old face, the rest is fresh.
-    let body = select(inside, s.wall, (tri * 5u + k) % 8u < 3u);
-    let wide = 0.9 + 0.45 * n.y;
-    let lit = mix(wide, 1.35 * max(dot(n, s.to), 0.0) + 0.5, 0.65 * s.share);
+    // One side in eight is the old face, the rest is fresh.
+    let body = select(inside, s.wall, (tri * 5u + k) % 8u < 1u);
+    let wide = 0.95 + 0.4 * n.y;
+    let lit = mix(wide, 1.2 * max(dot(n, s.to), 0.0) + 0.55, 0.5 * s.share);
     // The floor under it keeps the light off its foot.
     let foot = 0.72 + 0.28 * smoothstep(-0.6, 0.5, c[j % 3u].y);
     o.position = frame.view_proj * vec4f(f.p + c[j % 3u] * size, 1.0);
@@ -244,8 +245,12 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
   }
   // THE SPARKS of metal; every other surface throws GRIT the same way, short streaks of its own
   // colour that fly fast, are stopped by the air and fall. No light of their own.
-  let grit = (s.kind & 15u) != 1u && (s.kind & kStrikeMolten) == 0u;
-  if (!grit && f32(k) >= s.sparks) {
+  // A hard wall strikes a few sparks among it.
+  let how = s.kind & 15u;
+  let molten = (s.kind & kStrikeMolten) != 0u;
+  let few = how == 0u && k < kStoneSparks && !molten;
+  let grit = how != 1u && !few && !molten;
+  if (!grit && !few && f32(k) >= s.sparks) {
     return nowhere();
   }
   let life = select(0.12 + 0.42 * d * d, 0.16 + 0.34 * d, grit);

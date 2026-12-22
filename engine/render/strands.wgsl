@@ -237,7 +237,13 @@ fn fs_gas(in: GasOut) -> Pixel {
     seen *= 0.5 + 0.5 * strand_erf((length(w.xyz / w.w) - t) / (kRoot2 * bell));
   }
   let age = mix(in.ages.x, in.ages.y, k);
-  let hot = exp(-age / l.glow_s);
+  var hot = exp(-age / l.glow_s);
+  if (l.burns > 0.5) {
+    // A flame ends: drawn in to a point that leaps to and fro, and the smoke starts from there.
+    let leap = 1.0 + 0.22 * sin(frame.time.x * 97.0) + 0.16 * sin(frame.time.x * 41.0 + 1.3);
+    let left = clamp(1.0 - age / (1.7 * l.glow_s * leap), 0.0, 1.0);
+    hot *= left * left;
+  }
   // Nothing at the card's edge.
   let rim = 1.0 - smoothstep(3.6, 6.7, x2);
   let body = exp(-0.5 * x2) * rim;
@@ -249,7 +255,7 @@ fn fs_gas(in: GasOut) -> Pixel {
   let torn = l.broken * (1.0 - exp(-age / 0.07));
   let billow = smoothstep(0.0, 1.0, body * 1.15 - (1.0 - clump) * 2.0 + 0.66) * 1.75;
   // Hot gas is clear: it takes a moment to turn to smoke, so the flame stands alone at its root.
-  let formed = smoothstep(0.012, 0.1, age);
+  let formed = smoothstep(0.016, 0.1, age);
   let there = mix(1.0, billow, torn);
   var o: Pixel;
   var a = 0.0;
