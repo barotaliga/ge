@@ -292,7 +292,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | scmd.scores | scores | scoreboard data: every client's score, ping, time and more | game | done | rtcw/hud/rtcw_match_told |
 | scmd.tinfo | tinfo | team overlay data: team mates' place, health, armour, weapon | game | done | rtcw/hud/rtcw_match_told |
 | scmd.map_restart | map_restart | map restarted: clear local effects, marks and the HUD state | game | done | rtcw/client/rtcw_demo_play_state |
-| scmd.remapshader | remapShader | swap one surface shader for another at a time offset | game | missing | rank 2: no RTCW client game to answer it |
+| scmd.remapshader | remapShader | swap one surface shader for another at a time offset | game | not-taken | no map of either release swaps a surface: no targetshader key, no script line |
 | scmd.loaddeferred | loaddeferred | load deferred player models now | game | done | rtcw/client/rtcw_demo_play_state |
 | scmd.clientlevelshot | clientLevelShot | next frame is a level shot for the menus (hide the HUD) | game | done | rtcw/client/rtcw_demo_play_state |
 | scmd.oid | oid | objective print: SP centre prints objective text by number; MP prints the objective text | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
@@ -332,13 +332,13 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cs.multi_objective1-6 | CS multi_objective1-6 (17-22/18-23) | objective texts (SP 17-22, MP 18-23) | game | done | rtcw/hud/rtcw_match_told |
 | cs.multi_obj_status1-6 | MP: CS multi_obj_status1-6 (24-29) | MP: objective status per objective, shown in the limbo and compass | game | done | rtcw/hud/rtcw_match_told |
 | cs.missionstats | SP: CS missionstats (23) | SP: mission statistics string, copied to g_missionStats for the exit screen | game | done | rtcw/hud/rtcw_hud_exit, drawn by rtcw/client/rtcw_game_screen |
-| cs.shaderstate | CS shaderstate (24/30) | shader remap state; re-applied when it changes (SP 24, MP 30) | game | missing | rank 2: no RTCW client game |
+| cs.shaderstate | CS shaderstate (24/30) | shader remap state; re-applied when it changes (SP 24, MP 30) | game | not-taken | no map of either release swaps a surface |
 | cs.music_queue | SP: CS music_queue (25) | SP: queued music track played after the current one | game | done | rtcw/client/rtcw_music, asked for by rtcw_game_screen |
 | cs.items | CS items (27/31) | string of 0s and 1s saying which items the level has (precaching) | game | missing | rank 2: no RTCW client game |
 | cs.screenfade | CS screenfade (28/32) | screen fade colour, alpha and time | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
 | cs.fogvars | CS fogvars (29/33) | fog state: start, end, colour, time (also kept in saves) | game | done | rtcw/client/rtcw_demo_play (fog_told), defs/rtcw_fog |
 | cs.skyboxorg | CS skyboxorg (30/34) | sky box portal camera origin, fov and fog | game | done | read from the map itself: rtcw/client/rtcw_demo_play (RtcwPlayMap::scene) |
-| cs.targeteffect | CS targeteffect (31/35) | target effect parameters | game | missing | rank 2: no RTCW client game |
+| cs.targeteffect | CS targeteffect (31/35) | target effect parameters | game | done | the debris wears the broken thing's own picture (`rtcw/client/rtcw_debris.hpp`) |
 | cs.wolfinfo | MP: CS wolfinfo (36) | MP: g_currentRound, g_nextTimeLimit, gamestate (stopwatch and warmup state) | game | done | rtcw/hud/rtcw_match_told |
 | cs.models | CS models (32+/64+) | model names indexed by entities; each registered when it changes | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
 | cs.sounds | CS sounds (after models) | sound names; a name without .wav is a sound script, a name starting with * is a player sound | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
@@ -346,10 +346,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cs.locations | CS locations (after players) | location names for the team overlay | game | done | rtcw/hud/rtcw_match_told |
 | cs.particles | CS particles (after locations) | particle area definitions (snow, rain, bubbles) | game | done | rtcw/client/rtcw_snow.cpp |
 | cs.multi_spawntargets | CS multi_spawntargets (after particles) | spawn point targets offered in limbo | game | done | rtcw/hud/rtcw_match_told |
-| cs.oid_triggers | MP: CS oid_triggers (after spawntargets) | MP: objective trigger names for the compass | game | missing | rank 2: no RTCW client game |
+| cs.oid_triggers | MP: CS oid_triggers (after spawntargets) | MP: objective trigger names for the compass | game | done | `rtcw/client/rtcw_grounds.hpp`, `tests/rtcw_grounds_test.cpp` |
 | cs.dlights | CS dlights (after) | dynamic light definitions (parsed, nothing done on change) | game | done | rtcw/client/rtcw_lamps.cpp |
 | cs.clipboards | CS clipboards (after dlights) | SP: clipboard menu names a popup event opens | game | done | rtcw/menu/rtcw_pages, opened by rtcw/client/rtcw_window_pages |
-| cs.splines | CS splines (after clipboards) | spline camera paths | game | missing | rank 2: no RTCW client game |
+| cs.splines | CS splines (after clipboards) | spline camera paths | game | done | a searchlight's sweep is read from it (`rtcw/client/rtcw_scene.cpp`) |
 | cs.tagconnects | CS tagconnects (after splines) | entities attached to another entity's tag | game | done | rtcw/client/rtcw_hung |
 
 ## Entity events and their effects
