@@ -28,6 +28,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -42,6 +43,7 @@
 #include "shooters_edge/rtcw/net/rtcw_net.hpp"
 #include "shooters_edge/rtcw/server/rtcw_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_pick.hpp"
 
 namespace shooters_edge::net {
@@ -70,6 +72,8 @@ struct RtcwServe
   RtcwHost<kRelease> host;
   server::RtcwGameRules rules;
   server::RtcwCollide collide;
+  // Multiplayer: the server's own players (null: none has been let in yet).
+  std::unique_ptr<server::RtcwMatchBots> bots;
   // Single player: the save a level is being resumed from, and what refusals call it.
   std::span<const uint8_t> resume_from;
   std::string resume_name;
@@ -104,7 +108,7 @@ struct RtcwServe
   bool rules_restore(int32_t& level_ms);
   ge::server::LobbyPhase rules_phase() const;
   bool rules_warmup_opens() const { return false; }
-  void rules_warmup_until(int32_t) {}
+  void rules_warmup_until(int32_t level_ms);
 
   // Seats: a client's way in, its commands and words, its way out.
   int rules_seats() const;
@@ -119,7 +123,7 @@ struct RtcwServe
   void rules_forget(int slot);
   int32_t rules_score(int slot) const { return rules.game.clients[size_t(slot)].persistant[0]; }
   const std::string& rules_name(int slot) const { return rules.seats[size_t(slot)].name; }
-  void rules_set_ping(int, int32_t) {}
+  void rules_set_ping(int slot, int32_t ms) { rules.seats[size_t(slot)].ping = ms; }
   bool rules_no_info(int slot) const;
 
   // Words the rules hand out: numbered texts, lines to clients, the console.
@@ -158,6 +162,12 @@ template <RtcwRelease kRelease>
 bool rtcw_serve_level(RtcwServe<kRelease>& serve, std::string_view map_name,
                       std::string_view entities, const server::RtcwCollide& collide,
                       const ge::brush::Map* map);
+// Multiplayer, on a level started: the bots walk over `aas`, those already in come along.
+template <RtcwRelease kRelease>
+void rtcw_serve_bot_map(RtcwServe<kRelease>& serve, std::unique_ptr<ge::gen3::Aas> aas);
+// A bot in the last free seat; its slot, or -1 when none is free or the rules refuse.
+template <RtcwRelease kRelease>
+int rtcw_serve_bot_joins(RtcwServe<kRelease>& serve, const server::RtcwBotJoin& how);
 
 // The level saved in `save` (rtcw_save.hpp; `name` is what refusals call it) started and the save
 // read over it: `config.rules` holds the files of the save's map, `rtcw_save_head` says which. It

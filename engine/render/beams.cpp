@@ -282,39 +282,29 @@ void prepare_beams(gpu::Device& device, Beams& beams, std::span<const BeamDraw> 
 void encode_beams(const Beams& beams, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                   const wgpu::BindGroup& frame, BeamParts parts) {
-  const char* name = parts == BeamParts::burns ? "burns" : "beams";
+  OverPass over{rec, encoder, targets, parts == BeamParts::burns ? "burns" : "beams"};
+  draw_beams(beams, pipelines, over, frame, parts);
+  over.end();
+}
+
+void draw_beams(const Beams& beams, const gpu::PipelineSet& pipelines, OverPass& over,
+                const wgpu::BindGroup& frame, BeamParts parts) {
   const bool burns = beams.burn_count > 0 && parts != BeamParts::ribbons;
   const bool ribbons = beams.seg_count > 0 && parts != BeamParts::burns;
-  if (!burns && !ribbons) return rec.idle(encoder, name);
-  wgpu::RenderPassColorAttachment colours[2]{};
-  colours[0].view = targets.hdr_view;
-  colours[1].view = targets.motion_view;
-  for (auto& c : colours) {
-    c.loadOp = wgpu::LoadOp::Load;
-    c.storeOp = wgpu::StoreOp::Store;
-  }
-  motion_ops(colours[1], targets);
-  wgpu::RenderPassDepthStencilAttachment depth{};
-  depth.view = targets.depth_view;
-  depth.depthReadOnly = true;
-  wgpu::RenderPassDescriptor desc{};
-  desc.colorAttachmentCount = 2;
-  desc.colorAttachments = colours;
-  desc.depthStencilAttachment = &depth;
-  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
+  if (!burns && !ribbons) return;
+  wgpu::RenderPassEncoder& pass = over.open();
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, beams.group);
   if (burns) {
     pass.SetPipeline(pipelines.render(beams.p_burn));
     pass.Draw(beams.burn_count);
-    ++rec.current().draws;
+    ++over.rec.current().draws;
   }
   if (ribbons) {
     pass.SetPipeline(pipelines.render(beams.p_beam));
     pass.Draw(6, beams.seg_count);
-    ++rec.current().draws;
+    ++over.rec.current().draws;
   }
-  pass.End();
 }
 
 }  // namespace ge::render

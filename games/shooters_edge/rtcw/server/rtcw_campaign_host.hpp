@@ -83,6 +83,10 @@ class RtcwScriptHost {
         rtcw_tell_failed(c_.scene, rtcw_mission_failed(c_.mission, a.text, game_.level_time));
         return true;
       default: {
+        if (!game_.single() && is_match_order(static_cast<RtcwEntityAction>(a.op))) {
+          c_.orders.push_back({static_cast<RtcwEntityAction>(a.op), cs.number, a.words});
+          return true;
+        }
         bool done = true;
         if (!rtcw_campaign_scene_command(game_, c_, cs, command, done)) ++c_.waiting;
         return done;
@@ -133,6 +137,11 @@ class RtcwScriptHost {
   }
 
  private:
+  static bool is_match_order(RtcwEntityAction op) {
+    using Act = RtcwEntityAction;
+    return (op >= Act::kMapDescription && op <= Act::kSetRoundTimeLimit) ||
+           (op >= Act::kObjectiveShortAxisText && op <= Act::kRemove);
+  }
   // An event sent to a script. While the level gathers, the player's runs nothing but its `spawn`:
   // any other event waits at its first action for the level to begin.
   void send(RtcwScript& s, uint8_t kind, std::string_view params) {

@@ -207,6 +207,9 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       var ll: vec3f;
       let i = light_grid.refs[cell.x + k];
       let e = lamp_irradiance(i, in.rel, &ll);
+      if (all(e == vec3f(0.0))) {
+        continue;  // out of its reach or its cone: nothing to shade nor shadow
+      }
       let lf = max(dot(n, ll), 0.0) + max(dot(-n, ll), 0.0) * 0.55 * mix(0.4, 1.0, in.along);
       lamps += e * (lf * lamp_shadow(i, in.rel, n, in.position.xyz));
     }

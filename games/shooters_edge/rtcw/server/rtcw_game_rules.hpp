@@ -74,6 +74,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_switches.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_targets.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match.hpp"
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
 
 namespace shooters_edge::server {
@@ -85,7 +86,33 @@ struct RtcwRulesSettings {
   int max_clients = 64;
   std::string map_name;
   bool cheats = false;  // the player may type them (rtcw_game_cheats.hpp)
-  // Single player: the map's entity script (`maps/<map>.script`) and cast script (`.ai`).
+  // Multiplayer (rtcw_match.hpp): how often each side's fallen come back (the Axis, the Allies),
+  // how many bodies a player has in all (0: no end), and a fight with knives alone.
+  std::array<int32_t, 2> wave_ms{30000, 30000};
+  int32_t most_lives = 0;
+  // The minutes a round lasts where the map's script sets none (0: no end); the server's own, in
+  // place of the script's (0: the script's), as for the seconds between waves.
+  double time_limit = 0;
+  int32_t own_time_limit = 0;
+  std::array<int32_t, 2> own_wave_s{};
+  bool knives_only = false;
+  bool friendly_fire = true;  // a teammate's blows hurt
+  // The match's stages (rtcw_match_stage.hpp): the seconds a warmup counts (below 0: a match is
+  // fought at once), and whether players keep their sides through a match, which then waits for
+  // `least_players`.
+  int32_t warmup_s = -1;
+  bool hold_sides = false;
+  int32_t least_players = 8;
+  bool even_sides = false;  // nobody joins the side that has more
+  // Votes and complaints (rtcw_match_votes.hpp): a bit for each kind of vote, what a teammate may
+  // be complained of before it is removed, and the line that changes the map (empty: none).
+  int32_t votes_allowed = 255, most_complaints = 3;
+  std::string next_map;
+  // How long each class's charge bar takes to fill.
+  int32_t soldier_charge_ms = 20000, medic_charge_ms = 45000, engineer_charge_ms = 30000,
+          lieutenant_charge_ms = 40000;
+  // The map's entity script (`maps/<map>.script`; a match: rtcw_match_script_file says which) and
+  // single player's cast script (`.ai`).
   std::string entity_script, cast_script;
   // Single player: the map's two bot maps (`maps/<map>_b0.aas` small, `_b1.aas` large), which the
   // characters walk over; empty leaves them standing.
@@ -124,6 +151,8 @@ struct RtcwSpot {
   std::string class_name;
   sh::Vec3f origin, angles;
   int32_t spawnflags = 0;
+  int32_t entity = -1;  // its number in the level
+  std::string name;     // what a flag moves it by
 };
 
 // The camera of a scene the player watches: its entity (-1: none), and where it is.
@@ -145,6 +174,7 @@ struct RtcwSeat {
   RtcwSeatState state = RtcwSeatState::kEmpty;
   std::string info, name;
   int32_t team = kRtcwTeamFree;
+  int32_t ping = 0;  // ms, as the server measured it
   gc::RtcwMoveKeep keep;
   gc::RtcwCommand last;
   gc::RtcwRecoil recoil;     // single player: the last shot through a scope
@@ -164,7 +194,7 @@ struct RtcwGameRules {
   RtcwGame game;
   RtcwSpace space;
   RtcwCampaign campaign;
-  RtcwSpLevel level;  // single player: what the map spawned
+  RtcwSpLevel level;  // what the map spawned
   // Single player: a level read from a save (rtcw_save.hpp) stands still until its player is back.
   bool held = false;
   int32_t fell_at = -1;  // single player: the level ms its player died, -1 while he lives
@@ -179,16 +209,18 @@ struct RtcwGameRules {
     none.fill(-1);
     return none;
   }();
-  // Single player: the level's doors (rtcw_game_doors.hpp).
+  // The level's doors (rtcw_game_doors.hpp).
   RtcwDoors door_parts;
-  RtcwBreaks breaks;      // single player: what can be broken (rtcw_game_breaks.hpp)
-  RtcwItems items;        // single player: what lies about (rtcw_game_items.hpp)
-  RtcwSwitches switches;  // single player: what sets other things off (rtcw_game_switches.hpp)
-  RtcwFittings fittings;  // single player: lights, alarms and the like (rtcw_game_lights.hpp)
-  RtcwFurnishings furnishings;  // single player: chairs and barrels (rtcw_game_furniture.hpp)
-  RtcwDevices devices;          // single player: turning brushes, wall rockets, emitters
+  RtcwBreaks breaks;            // what can be broken (rtcw_game_breaks.hpp)
+  RtcwItems items;              // what lies about (rtcw_game_items.hpp)
+  RtcwSwitches switches;        // what sets other things off (rtcw_game_switches.hpp)
+  RtcwFittings fittings;        // lights, alarms and the like (rtcw_game_lights.hpp)
+  RtcwFurnishings furnishings;  // chairs and barrels (rtcw_game_furniture.hpp)
+  RtcwDevices devices;          // turning brushes, wall rockets, emitters
   RtcwSwarms swarms;            // single player: bats and the spirits' gates
-  RtcwTargets targets;          // single player: moving parts a shot uses or hurts
+  RtcwTargets targets;          // moving parts a shot uses or hurts
+  RtcwMatch match;              // multiplayer: sides, waves, the fallen (rtcw_match.hpp)
+  RtcwRounds rounds;            // kept from one round to the next
   RtcwCamera camera;            // single player: the scene watched (rtcw_game_camera.hpp)
   int32_t noises = 0;  // single player: steps, landings and doors the characters could hear
   // Single player: what each client's body took this frame, and the events told at places.

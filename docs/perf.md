@@ -371,6 +371,28 @@ in at most 0.06 % of their pixels (57 dB or more), along the relief's edges. TRI
 scene kept for the reflections (`mirror.keep`, 0.16 to 0.20 ms) left out while no smooth floor and
 no wet blood is on screen: one is in 89 to 100 % of the demos' frames.
 
+ONE ROUND FOR THE WALLS (M124). The modern look drew the map in two rounds round a depth pyramid: the
+faces last frame's pyramid did not hide, a new pyramid off their depth, a second cull, and what that
+showed after all. That is six passes for a set the map's own visibility has already thinned, and
+since the faces' depth is drawn before they are shaded, a face behind another costs its triangles
+alone. The pyramid, the second cull and the second draws are gone (0.37 ms of passes for 0.05 to 0.09
+of more depth drawn), and the cull's three dispatches share a pass. The figures' own pass stores each
+pixel's view depth and normal, 8 bytes in place of its point's 16, and works the point out from the
+pixel's ray. Medians of three runs each in turn at 2560x1440, `--stride=1`:
+
+| Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| Median frame, ms | 6.08 → 5.91 | 5.41 → 5.25 | 4.69 → 4.52 |
+| GPU span, median ms | 5.11 → 4.87 | 4.49 → 4.28 | 3.60 → 3.42 |
+| Average fps | 151 → 156 | 171 → 177 | 196 → 202 |
+
+On the largest map tried (a 29 MB QuakeWorld hub of open halls) six fixed views' GPU spans fall from
+7.5, 5.1, 5.9, 6.3, 6.7 and 9.8 ms to 7.1, 4.4, 5.4, 5.6, 6.3 and 9.4 (`se-client --spans=120`). The
+stills of e1m1, dm2, base1, q3dm17 and q3dm7 are the same in both looks (two views of twelve differ
+by 91 dB or more), q2dm1's classic ones bit for bit and its modern ones in at most 0.06 % of their
+pixels. TRIED AND LEFT OUT: the figures' passes cut to the part of the screen their shadows can
+reach, which is 79 to 98 % of it.
+
 THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
 where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
 2560x1440 on the M3 Max, `--stride=24`, two runs each of base and change in turn (the lab's
@@ -514,6 +536,7 @@ and after on a quiet machine):
 | --- | --- | --- |
 | A torn piece's limp body holds its own bones, points and joints alone (`part_of`). It kept the whole body's, so every piece swept and solved a full figure at every step | `world.gore.step` 0.64 → 0.16 ms, `world.gore` 0.85 → 0.35, `world` 3.9-4.0 → 3.2-3.6; the run's digest unchanged | `client/ragdoll_gore.cpp` |
 | A torn piece is drawn as its own part of the body's mesh (`MeshList::append_solid`). Each piece was the whole figure with every other part folded to a point, all of it lit, copied and uploaded again every frame | `world` mean 3.79-3.92 → 3.47-3.56 ms, `world.bsp` 2.16-2.21 → 1.90-1.95, `world.gore` 0.38-0.40 → 0.29-0.30 (three runs each); the run's digest and the films of a torn body the same byte for byte | `kits/gen3/app/model_meshes.cpp`, `q3/client/q3_things_meshes.cpp` |
+| A map's rebaked light (`r_rebake`) is read in one call a file (`core::read_file`), its two bakes side by side, and the ratio of the two smoothed on every core. Each was read a byte at a time and smoothed on one thread. Loose files, enhanced sounds, saves and the rerelease's archive are read in one call too | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked, 4-core container: `load.read.rebake` 119-122 → 42-45 ms, `load.read.sky` round it 138-141 → 60-63; the run's digest unchanged | `client/world_draw_read.cpp`, `classic/enhance/cached.cpp`, `kits/brush/light_sources.cpp` |
 
 What is left of the load is the materials' read and scene (~0.65 s) and the materials' own
 pipelines.
@@ -532,13 +555,33 @@ originals' software renderers write their pixels straight to memory, which no GP
 match). The Mac's numbers (real GPUs) come from the combined run the Mac thread makes; they
 fill the last columns.
 
+On the Mac (M3 Max, main at d91e22c1a, 2026-12-22) every one is past the line, and past the original
+itself: medians of three timedemos each, ours at `r_quality 0` in the renderer named against the
+original's own.
+
+| Demo, size | Renderer | Original, fps | Ours, fps | Share | Ours, slowest 1% |
+| --- | --- | --- | --- | --- | --- |
+| Quake `demo1`, 1280x720 | software | 353 | 866 | 245% | 401 |
+| Quake `demo1`, 1280x720 | GL | 963 | 1184 | 123% | 392 |
+| Quake II `demo1`, 1280x720 | software | 296 | 663 | 224% | 306 |
+| Quake II `demo1`, 1280x720 | GL | 261 | 908 | 348% | 370 |
+| Quake II `demo2`, 1280x720 | software | 269 | 731 | 272% | 328 |
+| Quake II `demo2`, 1280x720 | GL | 258 | 1048 | 407% | 359 |
+| Quake III `four`, 1280x720 | GL | 432 | 1526 | 353% | 466 |
+| Quake II `demo1`, 480x270 | software | 745 | 1019 | 137% | 427 |
+| Quake II `demo1`, 480x270 | GL | 272 | 1201 | 442% | 428 |
+| Quake II `demo2`, 480x270 | software | 704 | 1137 | 162% | 463 |
+| Quake II `demo2`, 480x270 | GL | 255 | 1371 | 538% | 546 |
+
+The container's numbers, and the Mac's before the classic look's frame was cut:
+
 | Game, demo, 480x270 | Original GL (container) | 95% of it | Ours (container) | Ours on the Mac / best original on the Mac |
 | --- | --- | --- | --- | --- |
 | Quake III `four` | 260 fps | 247 fps | 180-190 fps (72%) | about 290% |
 | Quake `demo1`-`demo3` | 454-476 fps | 431-452 fps | 16-19 fps (4%) before PR 2455, 35-38 after | 76-82% at 480x270; 49-62% at 1280x720 (450-539 against GLQuake's 872-1032) |
 | Quake II `demo1`-`demo2` | 100-112 fps | 95-106 fps | 13-15 fps before PR 2455, 24-29 after | 71-85% at 480x270 against the software renderer (617-763 against 869-894); 109-130% at 1280x720 |
 
-The Mac's run (M3 Max, main at f90db9e, the classic look at `r_quality 0`, warm caches): Quake III
+The Mac's earlier run (M3 Max, main at f90db9e, the classic look at `r_quality 0`, warm caches): Quake III
 passes with room to spare and Quake II passes at 720p. Quake is the one below the line at every
 size, and Quake II only at the small size against its software renderer. Both of those are frames
 in the hundreds where a fixed cost a frame decides (a 1 ms frame is 1000 fps): ours spends about
@@ -761,6 +804,7 @@ on the M3 Max. Container, release, the same pixels compared over eight pictures:
 | --- | --- | --- | --- |
 | A file of 4 MB read in one call, not a byte at a time | 5.3 ms | 0.7 ms | `core/read_file.hpp` |
 | A 1024x512 picture unpacked: each row filter its own loop, the checksum's remainder every 5552 bytes and not every byte | 9.3 to 10.4 ms | 4.9 to 5.6 ms | `assets/image.cpp`, `core/inflate.cpp` |
+| A 1024x896 RGBA skin as the cache keeps it (stored, not deflated): its zlib stream read where it lies in the file, its room made once, the checksum summed 32 bytes at a time, the rows put straight into the picture | 5.9 ms | 3.6 ms | `assets/image.cpp`, `core/deflate.cpp`, `core/inflate.cpp` |
 
 ## The sanitizer build
 

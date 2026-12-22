@@ -61,6 +61,7 @@
 // ge:test tests/render_water_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -73,8 +74,10 @@
 
 namespace ge::render {
 
-inline constexpr uint32_t kWaterGrid = 64;    // a level's quads a side (water.wgsl's override)
-inline constexpr int kWaterLevels = 12;       // at most
+inline constexpr uint32_t kWaterGrid = 64;  // a level's quads a side (water.wgsl's override)
+inline constexpr int kWaterLevels = 12;     // at most
+// m: how far past the top's box the underside is laid (water_surface.wgsl's kUnderReach).
+inline constexpr double kWaterUnderReach = 6;
 inline constexpr int kWaterDetailWaves = 32;  // the detail components
 inline constexpr int kWaterChopWaves = 16;    // the chop's components
 inline constexpr int kWaterBodies = 8;        // bodies a Water draws
@@ -102,6 +105,21 @@ WaterDetail detail_waves(const water::Waves& laid, int count, uint32_t seed, dou
 // circle, shuffled against the lengths) and moving on the capillary-gravity dispersion.
 std::vector<water::Component> chop_waves(double rms_slope, int count, uint32_t seed,
                                          double longest = 1.2, double shortest = 0.05);
+
+// WHICH OF THE GRID a body needs. Every vertex is held inside the body's box, so a level off the
+// box, or its rows of quads off it, collapse to lines on its edge; and once one level's square
+// holds the whole box, every coarser one lies wholly under it. A pool a few metres across asks for
+// one or two levels and a share of their rows, the open sea for all of them.
+struct WaterLevels {
+  struct Rows {
+    uint32_t level, first, count;  // the level's quads from row `first`, `count` rows
+  };
+  std::array<Rows, kWaterLevels> at{};
+  int count = 0;
+};
+// `levels`: each level's square, its corner x, z and its quad (m), the finest first, `count` of
+// them (WaterGpuBody::levels); `box` x0, z0, x1, z1 (m).
+WaterLevels water_levels(const float (*levels)[4], int count, const double box[4]);
 
 // How a body is drawn, beside what engine/water says of it.
 struct WaterDraw {
@@ -268,6 +286,9 @@ struct Water {
     // splashes and its shore reach past it, meets the frustum). Drawn only then: a pool behind the
     // camera costs no copy of the scene, no grid and no full-screen shore band.
     bool seen = true;
+    // This frame's: the grid the top (and its other face from below) needs, and the underside's,
+    // laid kWaterUnderReach past the box.
+    WaterLevels top_levels, under_levels;
     double tall = 0;               // m: its waves' significant height
     float veil[4] = {0, 0, 0, 0};  // the fog a view under it looks through (water::Optics)
     double mss =

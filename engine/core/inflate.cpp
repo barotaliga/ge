@@ -11,6 +11,8 @@
 #include <array>
 #include <cstdint>
 
+#include "core/deflate.hpp"
+
 namespace ge::core {
 
 namespace {
@@ -242,30 +244,20 @@ bool inflate_blocks(Bits& bits, std::vector<uint8_t>& out, size_t most = SIZE_MA
 
 }  // namespace
 
-std::optional<std::vector<uint8_t>> inflate_zlib(std::span<const uint8_t> stream) {
+std::optional<std::vector<uint8_t>> inflate_zlib(std::span<const uint8_t> stream, size_t most) {
   if (stream.size() < 6 || (stream[0] & 0x0f) != 8 || ((stream[0] << 8) | stream[1]) % 31 != 0 ||
       (stream[1] & 0x20) != 0) {
     return std::nullopt;
   }
   Bits bits{stream.subspan(2, stream.size() - 6)};
   std::vector<uint8_t> out;
-  if (!inflate_blocks(bits, out)) return std::nullopt;
-  uint32_t a = 1;
-  uint32_t b = 0;
-  // The two sums brought back under 65521 every 5552 bytes: the most that cannot overflow them.
-  for (size_t i = 0; i < out.size();) {
-    const size_t end = i + std::min<size_t>(5552, out.size() - i);
-    for (; i < end; i++) {
-      a += out[i];
-      b += a;
-    }
-    a %= 65521;
-    b %= 65521;
-  }
+  // A damaged size is not worth its memory up front.
+  if (most != SIZE_MAX) out.reserve(std::min(most, stream.size() * 16));
+  if (!inflate_blocks(bits, out, most)) return std::nullopt;
   const size_t t = stream.size() - 4;
   const uint32_t want = (uint32_t(stream[t]) << 24) | (uint32_t(stream[t + 1]) << 16) |
                         (uint32_t(stream[t + 2]) << 8) | uint32_t(stream[t + 3]);
-  if (((b << 16) | a) != want) return std::nullopt;
+  if (adler32(out.data(), out.size()) != want) return std::nullopt;
   return out;
 }
 

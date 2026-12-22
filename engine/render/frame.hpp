@@ -24,7 +24,7 @@
 // ge:summary The frame's shared half: uniforms, named targets, the pass table and its stats
 // ge:keywords render frame uniforms frame-uniforms targets hdr depth reverse-z pass-table
 // ge:keywords pass-row named-targets check_pass_table frame-stats gpu-ms draws dispatches
-// ge:keywords cpu-ms prepare-ms render_part
+// ge:keywords cpu-ms prepare-ms render_part over-pass joined-passes
 // ge:keywords bind-group-layout make_layout slot fill_uniforms create_targets
 // ge:skill render gpu
 // ge:test tests/render_frame_test.cpp
@@ -241,6 +241,29 @@ struct FrameRecorder {
 wgpu::RenderPassEncoder open_over_pass(FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                                        const FrameTargets& t, std::string_view name,
                                        bool depth_writes = true);
+
+// ONE PASS FOR EVERYTHING SEE-THROUGH: an over pass (above, the depth read only) that opens at the
+// first draw that needs it, so a frame with nothing to draw opens none, and that every kind after
+// it shares. A pass costs its loads, its stores and the driver's work whatever it draws. Hand it to
+// draw_beams, draw_particles, draw_explosions, draw_flames and draw_bolts in the order their
+// encode_ twins would run, then `end`; the picture is theirs. What runs between them outside it
+// (a compute pass, a copy of the picture) must come before the first or after `end`:
+//   encode_explosion_march(...);
+//   OverPass over{rec, encoder, targets, "over"};
+//   draw_particles(..., over, frame);
+//   draw_explosions(..., over, frame);
+//   over.end();
+struct OverPass {
+  FrameRecorder& rec;
+  wgpu::CommandEncoder& encoder;
+  const FrameTargets& targets;
+  std::string_view name;
+  wgpu::RenderPassEncoder pass{};  // null until the first draw
+
+  wgpu::RenderPassEncoder& open();
+  // Ends the pass if anything opened it; with nothing drawn the name still has its (empty) row.
+  void end();
+};
 
 // ── Bind group layouts ──
 

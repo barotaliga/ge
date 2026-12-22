@@ -218,19 +218,14 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
   if (!world_look_made(d)) return;  // said once: no pipeline of this look in this load
   const bool v2 = d.options.mode == Mode::v2;
   encode_bsp_shadows(d, pipelines, rec, encoder);
-  // The map: every kind's faces, or (culled) a phase's, drawn into the targets; the late phase
-  // over what the early one drew.
+  // The map: every kind's faces, or (culled) those the cull keeps, drawn into the targets.
   const bool culled = d.options.cull && d.cull.chunks > 0;
-  // One cull phase (no depth pyramid: occlusion_culled): the cull runs first and its faces serve
-  // the face numbers and the draw alike.
-  const bool one_phase = culled && !occlusion_culled(d.options);
   const bool ids = d.staged.soft[3] > 0.5f && d.face_ids_view && d.runs_group;
   // The software look over the face numbers' depth (the same faces, the same vertex stage, so the
   // same depths): each pixel shaded once. Only where no fragment of the pass is left out (from
   // above, a face's own opacity): there the face behind must still be drawn.
-  const bool equal = ids && (!culled || one_phase) && world_look(d) == WorldLook::soft &&
-                     (d.looks_made & kLooksSoft) != 0 && d.staged.detail[2] < 0.5f &&
-                     d.staged.faces[0] < 0.5f;
+  const bool equal = ids && world_look(d) == WorldLook::soft && (d.looks_made & kLooksSoft) != 0 &&
+                     d.staged.detail[2] < 0.5f && d.staged.faces[0] < 0.5f;
   // THE FIGURES' SHADOWS IN THEIR OWN PASS (BspDraw::figure_at): the modern look with the
   // figures' shadows over the lightmaps, in the frame's own view.
   const bool modern = world_look(d) == WorldLook::modern;
@@ -241,8 +236,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
   // faces.
   const bool rays = own_ready && d.rays_now;
   const bool own = figures || rays;
-  const auto draw_faces = [&](wgpu::RenderPassEncoder& pass, int phase,
-                              std::span<const Kind> drawn) {
+  const auto draw_faces = [&](wgpu::RenderPassEncoder& pass, std::span<const Kind> drawn) {
     pass.SetVertexBuffer(0, d.vertices);
     pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
     for (Kind k : drawn) {
@@ -252,7 +246,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       const bool window = k == kTele && tele_window_on(d);
       if (window) pass.SetBindGroup(2, d.tele_group);
       if (culled)
-        pass.DrawIndexedIndirect(d.cull.args, cull_args_at(phase, k));
+        pass.DrawIndexedIndirect(d.cull.args, cull_args_at(k));
       else
         pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
       ++rec.current().draws;
@@ -268,28 +262,27 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       ++rec.current().draws;
     }
   };
-  const auto draw_pass = [&](std::string_view name, int phase) {
+  const auto draw_pass = [&] {
     wgpu::RenderPassColorAttachment colours[3]{};
     colours[0].view = targets.hdr_view;
     colours[1].view = targets.motion_view;
     colours[2].view = d.mask_view;
-    const auto load = phase == 1 ? wgpu::LoadOp::Load : wgpu::LoadOp::Clear;
     for (auto& c : colours) {
-      c.loadOp = load;
+      c.loadOp = wgpu::LoadOp::Clear;
       c.storeOp = wgpu::StoreOp::Store;
       c.clearValue = {0, 0, 0, 0};
     }
     unread_targets(d, colours);
     wgpu::RenderPassDepthStencilAttachment depth{};
     depth.view = targets.depth_view;
-    depth.depthLoadOp = equal || own ? wgpu::LoadOp::Load : load;
+    depth.depthLoadOp = equal || own ? wgpu::LoadOp::Load : wgpu::LoadOp::Clear;
     depth.depthStoreOp = wgpu::StoreOp::Store;
     depth.depthClearValue = 0.0f;
     wgpu::RenderPassDescriptor desc{};
     desc.colorAttachmentCount = 3;
     desc.colorAttachments = colours;
     desc.depthStencilAttachment = &depth;
-    wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
+    wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp");
     pass.SetBindGroup(0, frame.ground);
     pass.SetBindGroup(1, d.trace.group);
     pass.SetBindGroup(2, d.group);
@@ -299,7 +292,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     // shaded once.
     if (modern && !own) {
       pass.SetPipeline(pipelines.render(d.p_depth));
-      draw_faces(pass, phase, kDrawn);
+      draw_faces(pass, kDrawn);
     }
     if (culled && world_classed(d)) {
       // The solid faces a class at a time, the others (none lit by the moment's lights or the sky)
@@ -310,25 +303,25 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
         pass.SetIndexBuffer(d.cull.dst, wgpu::IndexFormat::Uint32);
         for (FaceClass c : {FaceClass::moment, FaceClass::sky, FaceClass::plain}) {
           pass.SetPipeline(pipelines.render(world_solid(d, c)));
-          pass.DrawIndexedIndirect(d.cull.args, cull_args_at(phase, c));
+          pass.DrawIndexedIndirect(d.cull.args, cull_args_at(c));
           ++rec.current().draws;
         }
       }
       pass.SetPipeline(pipelines.render(d.p_others));
-      draw_faces(pass, phase, std::span(kDrawn).subspan(1));
+      draw_faces(pass, std::span(kDrawn).subspan(1));
     } else {
       pass.SetPipeline(pipelines.render(equal ? d.p_soft_equal : world_draw(d)));
-      draw_faces(pass, phase, kDrawn);
+      draw_faces(pass, kDrawn);
     }
     if (const uint32_t live = world_live(d); live != gpu::PipelineSet::kNone) {
       pass.SetPipeline(pipelines.render(live));
-      draw_faces(pass, phase, std::span(kDrawn).first(1));
+      draw_faces(pass, std::span(kDrawn).first(1));
     }
     pass.End();
   };
-  if (one_phase) encode_bsp_cull(d.cull, pipelines, rec, encoder, frame, 0);
+  if (culled) encode_bsp_cull(d.cull, pipelines, rec, encoder, frame);
   // THE SOFTWARE LOOK'S FACE NUMBERS, before the faces are drawn: every face the passes below
-  // draw, whole (a face left out would break no run: one cull phase's faces are the drawn ones),
+  // draw, whole (a face left out would break no run: the cull's faces are the drawn ones),
   // its number a pixel where it is the nearest; its depth is the draw's (`equal`), else cleared.
   // `soft_span` reads the runs from it.
   if (ids) {
@@ -353,11 +346,11 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     pass.SetBindGroup(2, d.ids_group);
     if (d.pages) pass.SetBindGroup(3, d.pages->group());
     pass.SetVertexBuffer(0, d.vertices);
-    pass.SetIndexBuffer(one_phase ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
+    pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
     for (Kind k : {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava}) {
       if (!drawn_here(d.options, k) || see_through(d.options, k) || d.range[k][1] == 0) continue;
-      if (one_phase)
-        pass.DrawIndexedIndirect(d.cull.args, cull_args_at(0, k));
+      if (culled)
+        pass.DrawIndexedIndirect(d.cull.args, cull_args_at(k));
       else
         pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
       ++rec.current().draws;
@@ -366,25 +359,23 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     encode_runs(d, pipelines, rec, encoder);
   }
   if (own) {
-    // The faces' depth and points a cull phase at a time (the late phase's pyramid built from the
-    // early one's depth, as the faces' own passes would build it), the figures' light over them,
-    // then the faces of both phases over that depth.
-    const auto at_pass = [&](std::string_view name, int phase) {
+    // The faces' depth and points, the figures' light over them, then the faces over that depth.
+    {
       wgpu::RenderPassColorAttachment colour{};
       colour.view = d.figure_at_view;
-      colour.loadOp = phase == 1 ? wgpu::LoadOp::Load : wgpu::LoadOp::Clear;
+      colour.loadOp = wgpu::LoadOp::Clear;
       colour.storeOp = wgpu::StoreOp::Store;
       colour.clearValue = {0, 0, 0, 0};
       wgpu::RenderPassDepthStencilAttachment depth{};
       depth.view = targets.depth_view;
-      depth.depthLoadOp = phase == 1 ? wgpu::LoadOp::Load : wgpu::LoadOp::Clear;
+      depth.depthLoadOp = wgpu::LoadOp::Clear;
       depth.depthStoreOp = wgpu::StoreOp::Store;
       depth.depthClearValue = 0.0f;
       wgpu::RenderPassDescriptor desc{};
       desc.colorAttachmentCount = 1;
       desc.colorAttachments = &colour;
       desc.depthStencilAttachment = &depth;
-      wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
+      wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.figures.at");
       pass.SetPipeline(pipelines.render(d.p_figure_at));
       pass.SetBindGroup(0, frame.ground);
       pass.SetBindGroup(1, d.trace.group);
@@ -395,12 +386,12 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       for (Kind k : {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava}) {
         if (!drawn_here(d.options, k) || see_through(d.options, k) || d.range[k][1] == 0) continue;
         if (culled)
-          pass.DrawIndexedIndirect(d.cull.args, cull_args_at(phase, k));
+          pass.DrawIndexedIndirect(d.cull.args, cull_args_at(k));
         else
           pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
         ++rec.current().draws;
       }
-      if (phase == 0 && d.column_count > 0 && tele_window_on(d) && drawn_here(d.options, kTele) &&
+      if (d.column_count > 0 && tele_window_on(d) && drawn_here(d.options, kTele) &&
           !see_through(d.options, kTele)) {
         pass.SetVertexBuffer(0, d.column_vertices);
         pass.SetIndexBuffer(d.column_indices, wgpu::IndexFormat::Uint32);
@@ -408,15 +399,6 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
         ++rec.current().draws;
       }
       pass.End();
-    };
-    if (culled && !one_phase) {
-      encode_bsp_cull(d.cull, pipelines, rec, encoder, frame, 0);
-      at_pass("bsp.figures.at", 0);
-      r::encode_hiz(d.cull.hiz, pipelines, rec, encoder);
-      encode_bsp_cull(d.cull, pipelines, rec, encoder, frame, 1);
-      at_pass("bsp.figures.at.late", 1);
-    } else {
-      at_pass("bsp.figures.at", 0);
     }
     // One triangle over `view`; with no pipeline it is cleared alone.
     const auto hidden_pass = [&](const char* name, const wgpu::TextureView& view,
@@ -476,17 +458,8 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       const wgpu::Extent3D size{d.rays_out.GetWidth(), d.rays_out.GetHeight(), 1};
       encoder.CopyTextureToTexture(&from, &to, &size);
     }
-    draw_pass("bsp", 0);
-    if (culled && !one_phase) draw_pass("bsp.late", 1);
-  } else if (culled && !one_phase) {
-    encode_bsp_cull(d.cull, pipelines, rec, encoder, frame, 0);
-    draw_pass("bsp", 0);
-    r::encode_hiz(d.cull.hiz, pipelines, rec, encoder);
-    encode_bsp_cull(d.cull, pipelines, rec, encoder, frame, 1);
-    draw_pass("bsp.late", 1);
-  } else {
-    draw_pass("bsp", 0);
   }
+  draw_pass();
   if (with_over) encode_bsp_over(d, pipelines, rec, encoder, targets, frame);
   if (v2 && d.sky_shown) {
     wgpu::RenderPassDepthStencilAttachment depth{};
@@ -598,13 +571,11 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
               (!own_alpha(d.options, k) &&
                (!see_through(d.options, k) || alpha_of(d.options, k) <= 0)))
             continue;
-          for (int phase = 0; phase < (culled ? 2 : 1); ++phase) {
-            if (culled)
-              pass.DrawIndexedIndirect(d.cull.args, cull_args_at(phase, k));
-            else
-              pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
-            ++rec.current().draws;
-          }
+          if (culled)
+            pass.DrawIndexedIndirect(d.cull.args, cull_args_at(k));
+          else
+            pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
+          ++rec.current().draws;
         }
       }
       if (layer) {

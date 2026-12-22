@@ -192,6 +192,29 @@ static void command_in( usercmd_t *c, const RtcwOracleCommand *o ) {
 #endif
 }
 
+#ifdef RTCW_MP
+/* What the multiplayer server (and its clients) change in the tables as a map starts. */
+static void tables_as_played( void ) {
+	static const struct { const char *name; int slot; } guns[] = {
+		{ "MP40", WP_MP40 }, { "Thompson", WP_THOMPSON }, { "Sten", WP_STEN } };
+	static int done;
+	gitem_t *item;
+	int i;
+	if ( done ) {
+		return;
+	}
+	done = 1;
+	ammoTable[WP_VENOM].maxHeat *= 0.25;
+	ammoTable[WP_DYNAMITE].uses = 0;
+	for ( i = 0; i < 3; i++ ) {
+		item = BG_FindItem( guns[i].name );
+		if ( item ) {
+			item->giAmmoIndex = guns[i].slot;
+		}
+	}
+}
+#endif
+
 EXPORT int rtcw_oracle_init( const RtcwOracleHost *h, int state_size, int move_size ) {
 	static char empty[1];
 	animModelInfo_t *model;
@@ -211,6 +234,7 @@ EXPORT int rtcw_oracle_init( const RtcwOracleHost *h, int state_size, int move_s
 	model = &empty_model;
 #else
 	model = &scripts.modelInfo[0];
+	tables_as_played();
 #endif
 	/* an empty script: it makes `scripts` the one the animation code reads */
 	BG_AnimParseAnimScript( model, &scripts, 0, "harness", empty );

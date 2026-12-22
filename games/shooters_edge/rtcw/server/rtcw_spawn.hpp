@@ -213,7 +213,7 @@ enum RtcwSpawnClass : uint8_t {
 struct RtcwSpEntity {
   int32_t number = -1;  // the entity number it spawned at
   RtcwSpawnClass spawn = kRtcwSpawnNone;
-  int32_t item = 0;       // the item row (rtcw_sp_items) when it is an item
+  int32_t item = 0;       // the item row (rtcw_sp_items, rtcw_mp_items) when it is an item
   bool scripted = false;  // it has a level script
   std::string class_name, model, model2, target, target_name, target_death, message, team;
   std::string ai_attributes, ai_name, ai_skin, ai_head, light_style, shader, spawn_item, track;
@@ -258,7 +258,9 @@ bool rtcw_sp_spawn_left_out(const RtcwSpawnPairs& pairs, int32_t game_type);
 // Whether `e`'s class goes as it spawns in `game_type`.
 bool rtcw_sp_spawn_goes(const RtcwSpEntity& e, int32_t game_type);
 
-// A map's blocks, the world first, spawned for `game_type`.
-RtcwSpLevel rtcw_sp_spawn_level(const std::vector<RtcwSpawnPairs>& blocks, int32_t game_type);
+// A map's blocks, the world first, spawned for `game_type`, the first of them as entity `first`;
+// `multi`: in the multiplayer game, whose items are its own (rtcw_mp_items).
+RtcwSpLevel rtcw_sp_spawn_level(const std::vector<RtcwSpawnPairs>& blocks, int32_t game_type,
+                                int32_t first = kRtcwSpFirstEntity, bool multi = false);
 
 }  // namespace shooters_edge::server
