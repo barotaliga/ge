@@ -60,7 +60,11 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOut {
   let even = min(vec2f(1.0), kNearCell * 0.5 * f32(kGrid) / max(span, vec2f(1e-3)));
   let s = abs(side);
   let xz = e + sign(side) * span * s * (even + (1.0 - even) * s * s);
-  let y = body.info.x + ripple_height(xz, frame.time.x) + slime_height(xz).x;
+  // A hollow is drawn no deeper than a shallow pool holds: its slope, not its depth, says how deep
+  // it is, and the floor never shows bare through the middle of a splash.
+  let h = slime_height(xz).x;
+  let y = body.info.x + ripple_height(xz, frame.time.x) +
+          select(h, -kDeepest * (1.0 - exp(h / kDeepest)), h < 0.0);
   var out: VertexOut;
   out.rel = vec3f(xz.x, y, xz.y) - frame.eye.xyz;
   out.position = frame.view_proj * vec4f(out.rel, 1.0);
@@ -79,6 +83,8 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOut {
   out.hue = slime_hue();
   return out;
 }
+
+const kDeepest = 0.17;  // m
 
 // SMALL BUBBLES crowded on the surface at `p` in cells of `cell` m, `share` of the cells alive, each
 // popping and coming again every second or so (`quick` times faster): xy the slope of the dome the
@@ -112,13 +118,14 @@ fn foam_at(p: vec2f, cell: f32, share: f32, quick: f32, t: f32) -> vec4f {
   return out;
 }
 
-// The room round a surface under a roof, off which nothing on the screen is: brighter overhead, with
-// the soft patches a lit ceiling shows a wet floor.
+// The room round a surface under a roof, off which nothing on the screen is: its walls take in most
+// of the light that falls on them, so the liquid mirrors the dark, but for the soft patches a lit
+// ceiling shows a wet floor.
 fn room_mirror(r: vec3f, room: vec3f) -> vec3f {
   let up = clamp(r.y, 0.0, 1.0);
   let q = r.xz / (0.35 + up);
-  let soft = smoothstep(0.2, 0.9, value_noise(q * 0.9 + frame.eye.xz * 0.05));
-  return room * (0.35 + 0.75 * up + 0.9 * soft * smoothstep(0.05, 0.6, up));
+  let soft = smoothstep(0.45, 0.95, value_noise(q * 0.9 + frame.eye.xz * 0.05));
+  return room * (0.07 + 0.13 * up + 0.8 * soft * soft * smoothstep(0.05, 0.6, up));
 }
 
 // A lamp's glint held to `most`, its colour kept: on still slime it is a mirror's image of the lamp.
@@ -247,9 +254,9 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     let carried = p - flow.yz * 0.25;
     // The fat ones over the middling over the tiny: the first the point is on is the one seen.
     let quick = min(react, 1.0);
-    foam = foam_at(carried + 1.3, small * 7.0, own_rate * 1.7 + 0.8 * quick, 0.5 + 2.5 * quick, t);
+    foam = foam_at(carried + 1.3, small * 5.0, own_rate * 1.7 + 0.22 * quick, 0.5 + 2.5 * quick, t);
     if (foam.z < 0.5) {
-      foam = foam_at(carried, small * 2.6, crowd * 0.8, 0.8 + 5.0 * quick, t);
+      foam = foam_at(carried, small * 2.2, crowd * 0.6, 0.8 + 5.0 * quick, t);
     }
     if (foam.z < 0.5 && 2.0 * foot < small) {
       foam = foam_at(carried + 3.7, small * 1.15, crowd, 0.9 + 6.0 * quick, t);
@@ -276,6 +283,9 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let marble = slime_marble(p, foot);
   let vein_hue = slime_boil(hue, 1.1);
   let own_luma = slime_luma(own);
+  // One that bites is black between its threads; a milky one that does not stays milky.
+  let bites = smoothstep(0.0, 0.05, own_rate);
+  let deep = mix(vec3f(0.5, 0.52, 0.5), vec3f(0.16, 0.28, 0.32), bites);
   var threads = 0.0;
   var tone = vec3f(0.0);
   var left = 1.0;
@@ -287,22 +297,26 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       let q = p + shift * (0.035 * f32(j * j) + 0.02);
       m = slime_marble_deep(turn * q * (1.0 + 0.17 * f32(j)) + f32(j) * 3.1, foot * 1.5);
     }
-    let there = clamp(0.08 + 0.62 * m.x + 0.5 * m.y, 0.0, 0.95);
+    let bright = smoothstep(0.12, 0.88, m.x);
+    let there = clamp(0.06 + 0.66 * bright + 0.5 * m.y, 0.0, 0.95);
     // The deep is a dark cold green, a thread its own colour, a seam pale and hot.
-    let c = own * mix(vec3f(0.35, 0.5, 0.6), vec3f(1.15, 1.15, 0.9), m.x) + vein_hue * own_luma * 0.75 * m.y;
+    let c = own * mix(deep, vec3f(1.3, 1.3, 0.95), bright) + vein_hue * own_luma * 0.9 * m.y;
     let dim = 1.0 / (1.0 + 0.9 * f32(j));
     tone += left * there * dim * c;
-    threads += left * there * dim * (0.45 * m.x + 0.9 * m.y);
+    threads += left * there * dim * (0.45 * bright + 0.9 * m.y);
     left *= 1.0 - there * 0.8;
   }
-  tone += left * own * vec3f(0.05, 0.09, 0.11);
-  let depths = clamp(slime_luma(tone) / max(own_luma, 1e-4), 0.2, 2.0);
+  tone += left * own * mix(vec3f(0.4), vec3f(0.03, 0.06, 0.08), bites);
+  let depths = clamp(slime_luma(tone) / max(own_luma, 1e-4), 0.1, 2.0);
   var inside = tone * light / PI * 1.25;
   // A crest is thin, and light comes through it; a trough looks down into the dark.
   inside *= clamp(1.0 + 5.0 * hs.x + 0.6 * dot(hs.yz, vec2f(0.35, 0.25)), 0.4, 2.2);
   // Its own light hangs in the threads and breathes.
   let breath = 1.0 + body.glow.w * sin(t * 0.7 + value_noise(p * 0.3) * 6.0);
   inside += body.glow.rgb * frame.world.y / kSunLuxCd * breath * (0.18 + 2.6 * threads * threads + 0.5 * threads);
+  // A slime that bites glows where it is densest, however little it was given: it answers the
+  // room's light in its own colour, so its threads burn in a dark hall.
+  inside += mix(hue, vein_hue, marble.y) * white * bites * breath * 0.24 * threads * threads;
 
   // WHAT IT DISSOLVED: threads of blood, browning as they are eaten.
   let bled = smoothstep(0.03, 0.5, s0.a * (0.55 + 0.9 * s0.b));
@@ -316,12 +330,12 @@ fn fs_main(in: VertexOut) -> FragmentOut {
                    (0.45 + 2.2 * foam.w * bubbled + 1.1 * marble.y);
 
   // The froth's own whiteness, and what a bubble's skin shows: lighter at the top, dark at its foot.
-  let pale = mix(vec3f(0.62, 0.78, 0.24), min(own * 3.0, vec3f(0.8)), 0.4);
+  let pale = mix(vec3f(0.42, 0.72, 0.12), min(own * 3.0, vec3f(0.8)), 0.5);
   let foam_far = crowd * (1.0 - fine);  // too fine to see: its mean
-  let foam_share = clamp(froth * (0.25 + 0.75 * bubbled) + (0.15 + 0.8 * foam.w * foam.w) * bubbled + 0.5 * foam_far, 0.0, 0.92);
+  let foam_share = clamp(froth * (0.08 + 0.6 * bubbled) + (0.15 + 0.8 * foam.w * foam.w) * bubbled + 0.5 * foam_far, 0.0, 0.92);
   // A bubble: its rim a bright ring, its crown thin, the slime showing through.
   let ring = foam.w * foam.w * bubbled;
-  let foam_lit = mix(inside * 1.15, pale * light / PI * (0.7 + 0.5 * n.y), 0.25 + 0.75 * max(ring, froth));
+  let foam_lit = mix(inside * 1.15, pale * light / PI * (0.7 + 0.5 * n.y), 0.2 + 0.8 * max(ring, 0.4 * froth));
   inside = mix(inside, foam_lit, foam_share);
   inside += burn_light;
 
@@ -345,10 +359,12 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   }
   let grime = body.slime1.y;
   if (grime > 0.0) {
-    let g = (1.0 - s0.b) * 0.6 + fbm(p * 9.0) * 0.4;
-    let dirt = grime * smoothstep(0.55 - 0.5 * grime, 0.85 - 0.3 * grime, g) * parted;
-    into = mix(into, mix(vec3f(0.05, 0.04, 0.025), body.scum.rgb, 0.3 * g) * light_flat, dirt * 0.8);
-    cover = max(cover, dirt * 0.6);
+    // Oil and rust in shreds, drawn out by the flow: the dark between them stays dark.
+    let g = fbm(p * 9.0 + 2.3) * 0.55 + (1.0 - s0.b) * 0.25 + value_noise(p * 31.0) * 0.2 * fine;
+    let edge = 0.74 - 0.22 * grime;
+    let dirt = grime * smoothstep(edge, edge + 0.12, g) * parted;
+    into = mix(into, mix(vec3f(0.02, 0.016, 0.01), body.scum.rgb, 0.45 * g) * light_flat, dirt * 0.75);
+    cover = max(cover, dirt * 0.4);
   }
   // Floating bits, each in its own cell, bobbing with the flow and gone where it boils.
   let debris = body.slime1.z;
@@ -369,8 +385,15 @@ fn fs_main(in: VertexOut) -> FragmentOut {
         let rel = rides - (vec2f(kk) + h) * cell;
         let size = cell * (0.05 + 0.12 * h2.y);
         let along = dot(rel, axis) / size;
-        let across = dot(rel, vec2f(-axis.y, axis.x)) / (size * (0.18 + 0.6 * h.y));
-        let inside_it = 1.0 - smoothstep(0.7, 1.0, along * along + across * across);
+        let across = dot(rel, vec2f(-axis.y, axis.x)) / (size * (0.15 + 0.4 * h.y));
+        let round = along * along + across * across;
+        if (round > 1.7) {
+          continue;
+        }
+        // Gnawed: no two alike, and none whole.
+        let gnawed = value_noise(vec2f(along, across) * 1.7 + h * 57.0) * 1.1 +
+                     value_noise(vec2f(along, across) * 5.0 + h2 * 31.0) * 0.5;
+        let inside_it = 1.0 - smoothstep(0.55, 0.95, round + gnawed - 0.35);
         if (inside_it > fleck) {
           fleck = inside_it;
           shade = h2.y;
@@ -378,7 +401,9 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       }
     }
     fleck *= parted;
-    into = mix(into, mix(vec3f(0.035, 0.03, 0.02), vec3f(0.16, 0.12, 0.06), shade) * light_flat, fleck);
+    into = mix(into, mix(vec3f(0.02, 0.018, 0.01), vec3f(0.09, 0.07, 0.03), shade) * light_flat, fleck);
+    // Its edge is being eaten.
+    into += slime_boil(hue, 0.4) * slime_luma(inside) * 5.0 * fleck * (1.0 - fleck) * step(0.01, own_rate);
     cover = max(cover, fleck);
   }
   // Where it touches a wall or a thing standing in it: a bright fizzing line over a dark wet one.
@@ -406,7 +431,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     tint = mix(vec3f(1.0), film_tint(d, cos_v), 0.4 * oily * (1.0 - smoothstep(0.01, 0.06, foot)));
   }
   let spec = sun * ggx(n, v, frame.sun.xyz, max(rough, 0.05), 0.045);
-  let wet = Surface(min(own * depths, vec3f(0.9)), max(rough, 0.09), 0.0, 0.6, 0.0, 0.0);
+  let wet = Surface(min(own * depths * min(depths, 1.0), vec3f(0.9)), max(rough, 0.09), 0.0, 0.6, 0.0, 0.0);
   let lamps = held(local_lights(wet, in.rel, n, v, in.position.xyz), white * 5.0);
   var c = mix(into, mirror * tint, fr * (1.0 - cover) * (1.0 - 0.7 * bubbled)) + spec * tint + lamps;
 

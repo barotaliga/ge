@@ -132,7 +132,14 @@ fn fs_air(in: AirVertex) -> FragmentOut {
       w1 = mix(0.5, slime_curl(ride * 1.4 - vec2f(0.7 * drift, h * 1.5 + t * 0.2)), k1);
     }
     // What rises off a reaction leans and curls the more the higher it is.
-    let s = slime_stuff_at(w.xz + (vec2f(w0, w1) - 0.5) * (0.15 + 1.1 * h));
+    var s = slime_stuff_at(w.xz + (vec2f(w0, w1) - 0.5) * (0.15 + 1.1 * h)).rg;
+    if (step_m > 0.3) {
+      // A long stretch crosses more than one place says: the other half of it too.
+      let other = fract(turn + 0.5);
+      let uo = mix(u0, u1, other);
+      let far_m = select(t0 + (t1 - t0) * uo * uo, t1 - (t1 - t0) * (1.0 - uo) * (1.0 - uo), down);
+      s = 0.5 * (s + slime_stuff_at(w.xz + dir.xz * (far_m - at) - (vec2f(w0, w1) - 0.5) * (0.15 + 1.1 * h)).rg);
+    }
     let eaten = min(s.r + 0.35 * s.g, 1.6);
     let wisp = smoothstep(0.3, 0.85, 0.5 * w0 + 0.5 * w1);
     var tau = base * thin * (0.15 + 3.2 * wisp);

@@ -191,7 +191,8 @@ fn cs_step(@builtin(global_invocation_id) id: vec3u) {
   s.x += s.w * 0.22 * dt;
   s.y += s.x * field.info.z * dt;
   s.x *= exp(-dt * field.fade.x);
-  s.y *= exp(-dt * field.fade.y);
+  // The dark lanes swallow froth first, so a raft breaks up along the threads as it drifts off.
+  s.y *= exp(-dt * field.fade.y * (3.2 - 2.4 * s.z));
   s.w *= exp(-dt * field.fade.z);
   // The marbling keeps its edges (light and dark part from each other as a paint's do) and takes a
   // little new pigment, so it never blurs to one green nor settles.
