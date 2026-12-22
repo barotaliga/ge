@@ -32,6 +32,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
 
@@ -82,12 +83,16 @@ struct Level {
   const br::Map* map = nullptr;
   std::string entity_script, cast_script;
   std::vector<uint8_t> bot_small, bot_large, route_small, route_large;
+  const content::SearchPath* files = nullptr;  // the figures' animation scripts
 };
 
 struct Run {
   bool active = false;
   int snapshots = 0, most_entities = 0, brush_models = 0, spots = 0, scripts = 0;
   int casts = 0, casts_walked = 0;  // characters seated; those that left their spot by 32
+  // Of the dead, those a death clip holds; and the animation scripts that did not read.
+  int casts_fell = 0;
+  std::vector<std::string> faults;
   int casts_dead = 0, casts_fired = 0, stood = 0, health = 0, rounds_left = 0;
   int noises = 0, casts_heard = 0;  // steps, landings and doors; characters who heard one
   int doors = 0, door_teams = 0, doors_locked = 0, doors_opened = 0,
@@ -95,6 +100,9 @@ struct Run {
   // What can be broken: how many, how many the play broke, how many more one charge each did with
   // whatever those name, and the things named that nothing answered for.
   int breakables = 0, broken = 0, blown = 0, unanswered = 0;
+  // What lies about: the map's and the dead's, those of the dead, those inside a wall; what the
+  // player took walking, and what it took of the rest once offered them all.
+  int items = 0, items_dropped = 0, items_stuck = 0, items_taken = 0, items_given = 0;
   double distance = 0;
   std::string fault, end;  // the fault that stopped it; where the player ended
   gl::Trace path;
@@ -111,6 +119,27 @@ void blow_all(sv::RtcwGameRules& r, Run& out) {
   }
   out.blown = r.breaks.broken - out.broken;
   out.unanswered = r.breaks.unanswered;
+}
+
+// Single player, once all else is counted: each thing that lies about offered to a player in need.
+void take_all(sv::RtcwGameRules& r, Run& out) {
+  gc::RtcwPlayerState& ps = r.game.clients[0];
+  out.items = static_cast<int>(r.items.all.size());
+  out.items_stuck = r.items.stuck;
+  out.items_taken = r.items.taken;
+  std::vector<int32_t> lying;
+  for (const sv::RtcwItemOut& i : r.items.all) {
+    out.items_dropped += i.dropped ? 1 : 0;
+    if (i.there) lying.push_back(i.entity);
+  }
+  for (const int32_t entity : lying) {
+    ps.stats[gc::kRtcwStatHealth] = 1;
+    ps.stats[gc::kRtcwStatArmor] = ps.powerups[gc::kRtcwPowerNofatigue] = 0;
+    std::fill(std::begin(ps.ammo), std::end(ps.ammo), 0);
+    std::fill(std::begin(ps.ammo_clip), std::end(ps.ammo_clip), 0);
+    sv::rtcw_item_activate(r, entity, 0);
+  }
+  out.items_given = r.items.taken - out.items_taken;
 }
 
 // Single player: the nearest living character the player could shoot from its eyes (0: none).
@@ -180,6 +209,22 @@ int stand_before(sv::RtcwGameRules& r, int last) {
   return 0;
 }
 
+bool read_text(void* ctx, const std::string& path, std::string& text) {
+  std::vector<uint8_t> store;
+  const auto bytes = content::find_file(*static_cast<const content::SearchPath*>(ctx), path, store);
+  text.assign(bytes.begin(), bytes.end());
+  return !bytes.empty();
+}
+
+// Whether the client in `slot` lies dead by a clip of its figure made for that.
+bool fell_dead(const sv::RtcwGame& game, size_t slot) {
+  const gc::RtcwPlayerState& ps = game.clients[slot];
+  const auto& figure = game.anims.worn[slot];
+  if (ps.move_type != gc::kRtcwMoveDead || figure == nullptr) return false;
+  const auto clip = static_cast<size_t>(ps.legs_anim & (gc::kRtcwAnimToggle - 1));
+  return clip < figure->table.clips.size() && figure->table.clips[clip].name.rfind("death", 0) == 0;
+}
+
 template <gc::RtcwRelease kRelease>
 Run serve_one(const Level& level, double seconds) {
   using End = cn::RtcwEndGame<kRelease>;
@@ -200,6 +245,8 @@ Run serve_one(const Level& level, double seconds) {
   config.rules.bot_large = level.bot_large;
   config.rules.route_small = level.route_small;
   config.rules.route_large = level.route_large;
+  if (level.files != nullptr)
+    config.rules.anims = {const_cast<content::SearchPath*>(level.files), read_text};
   std::string error;
   if (!cn::rtcw_serve_open(*serve, socket, config, error)) {
     out.fault = error;
@@ -217,7 +264,7 @@ Run serve_one(const Level& level, double seconds) {
   g3::ClientEnd<End> client;
   g3::ClientConfig cc;
   cc.qport = 2001;
-  cc.info = "\\name\\BJ\\rate\\25000\\snaps\\20";
+  cc.info = "\\name\\BJ\\rate\\25000\\snaps\\20\\cg_autoactivate\\1";
   g3::client_start(client, cc, [&wire](const gn::Address&, std::span<const uint8_t> d) {
     wire.to_server.push_back({wire.client_at, {d.begin(), d.end()}});
   });
@@ -304,6 +351,7 @@ Run serve_one(const Level& level, double seconds) {
   }
   for (size_t slot = 1; slot < seen.size(); ++slot) {
     if (!seen[slot]) continue;
+    out.casts_fell += fell_dead(serve->rules.game, slot) ? 1 : 0;
     out.casts_dead += serve->rules.game.clients[slot].move_type == gc::kRtcwMoveDead ? 1 : 0;
     if (slot < sv::kRtcwWatchSlots)
       out.casts_fired += serve->rules.campaign.arms[slot].last_fired_at > 0 ? 1 : 0;
@@ -311,6 +359,7 @@ Run serve_one(const Level& level, double seconds) {
   out.health = serve->rules.game.clients[0].stats[gc::kRtcwStatHealth];
   out.rounds_left = serve->rules.game.clients[0].ammo_clip[gc::kRtcwWeaponMp40];
   out.noises = serve->rules.noises;
+  out.faults = serve->rules.game.anims.faults;
   out.casts_heard = static_cast<int>(std::count(heard.begin(), heard.end(), true));
   for (const sv::RtcwDoorPart& d : serve->rules.door_parts.parts) {
     ++out.doors;
@@ -323,6 +372,7 @@ Run serve_one(const Level& level, double seconds) {
   out.end = "side " + std::to_string(serve->rules.seats[0].team) + ", move type " +
             std::to_string(ps.move_type) + ", at " + to_fixed(ps.origin[0], 0) + " " +
             to_fixed(ps.origin[1], 0) + " " + to_fixed(ps.origin[2], 0);
+  if (kRelease == gc::RtcwRelease::kSingle) take_all(serve->rules, out);
   blow_all(serve->rules, out);
   return out;
 }
@@ -388,12 +438,26 @@ void report(gl::Lab& lab, gl::LabTable& table, const std::string& name, const ch
              std::to_string(r.casts_dead) + " shot dead, " + std::to_string(r.casts_fired) +
              " fired; the player ended with " + std::to_string(r.health) + " health and " +
              std::to_string(r.rounds_left) + " rounds in the clip");
+  if (r.casts > 0)
+    lab.note("rtcw-serve: " + name + ": " + std::to_string(r.casts_fell) +
+             " of the dead held by a death clip");
+  for (const std::string& f : r.faults) {
+    std::string line = "rtcw-serve: ";
+    line.append(name).append(": ").append(f);
+    lab.note(line);
+  }
   if (r.doors > 0)
     lab.note("rtcw-serve: " + name + ": " + std::to_string(r.doors) + " door parts in " +
              std::to_string(r.door_teams) + " doors, " + std::to_string(r.doors_locked) +
              " of them locked or opened only by what names them; characters opened " +
              std::to_string(r.doors_opened) + ", " + std::to_string(r.uses_refused) +
              " uses refused");
+  if (r.items > 0)
+    lab.note("rtcw-serve: " + name + ": " + std::to_string(r.items) + " items about, " +
+             std::to_string(r.items_dropped) + " of them dropped, " +
+             std::to_string(r.items_stuck) + " more lost in a wall; " +
+             std::to_string(r.items_taken) + " taken in play and " + std::to_string(r.items_given) +
+             " more when offered");
   if (r.breakables > 0)
     lab.note("rtcw-serve: " + name + ": " + std::to_string(r.breakables) + " things that break, " +
              std::to_string(r.broken) + " broken in play and " + std::to_string(r.blown) +
@@ -431,7 +495,7 @@ void run(gl::Lab& lab) {
        "distance (u)"},
       {}};
   const br::Map hall = hall_map();
-  const Level hall_level{"hall", &hall, {}, {}, {}, {}, {}, {}};
+  const Level hall_level{"hall", &hall, {}, {}, {}, {}, {}, {}, nullptr};
   const Run sp = serve_one<gc::RtcwRelease::kSingle>(hall_level, seconds);
   const Run mp = serve_one<gc::RtcwRelease::kMulti>(hall_level, seconds);
   report(lab, table, "hall-sp", "single player", sp);
@@ -470,7 +534,7 @@ void run(gl::Lab& lab) {
       lab.note(std::string("rtcw-serve: ").append(name).append(" did not read: ").append(error));
       continue;
     }
-    Level level{name, &map, {}, {}, {}, {}, {}, {}};
+    Level level{name, &map, {}, {}, {}, {}, {}, {}, &files};
     if (!mp_map) {
       level.entity_script = text_of(files, "maps/" + name + ".script");
       level.cast_script = text_of(files, "maps/" + name + ".ai");
