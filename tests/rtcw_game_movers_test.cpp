@@ -5,6 +5,7 @@
 // ge:keywords test rtcw mover crushed model2 modelscale door-sound locked quiet kicked
 // ge:skill shooter testing
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -220,6 +221,22 @@ TEST(a_scripted_mover_stops_for_no_one) {
   path.delta[2] = -400;
   y.pass(500);
   CHECK(y.r->game.clients[0].stats[ge::classic::kRtcwStatHealth] <= 0);
+}
+
+// Each frame the script sets its mover at its path's place: by then it has carried its rider there.
+TEST(a_scripted_mover_carries_who_stands_on_it) {
+  Yard y({R"("classname" "script_mover" "scriptname" "lift" "model" "*1" "origin" "0 0 0")",
+          R"("classname" "info_notnull" "targetname" "top" "origin" "0 100 100")"},
+         "lift\n{\n spawn\n {\n  wait 500\n  gotomarker top 100 accel wait\n }\n}\n");
+  gc::RtcwPlayerState& ps = y.r->game.clients[0];
+  const float(&at)[3] = ps.origin;
+  ps.origin[2] = 32.125f;
+  ps.ground_entity = Yard::number(1);
+  y.pass(300);
+  CHECK(y.thing(1).r.origin.z == 0 && at[1] == 0);
+  y.pass(5000);
+  CHECK(y.thing(1).r.origin.z == 100 && y.thing(1).r.origin.y == 100);
+  CHECK(std::fabs(at[1] - 100) < 0.1f && std::fabs(at[2] - 132.125f) < 0.25f);
 }
 
 TEST(an_item_under_a_door_is_gone) {

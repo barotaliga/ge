@@ -21,9 +21,10 @@ namespace shooters_edge::server {
 namespace {
 
 constexpr float kSkim = 1;  // under a beam there is no room for a step
-constexpr float kCell = 12, kStep = 18, kHop = 40, kDrop = 360, kTall = 48, kLow = 24;
+constexpr float kCell = 12, kStep = 18, kHop = 56, kDrop = 360, kTall = 48, kLow = 24;
 constexpr float kLadderRise = 16;
 constexpr int32_t kLadderRungs = 64, kCellHalf = 6;
+constexpr float kOffRungs = 48;                // from a rung to a floor beside the ladder
 constexpr int32_t kOuts = 8;                   // places tried to hang at, from the edge outward:
 constexpr float kLeastOut = 15, kOutStep = 3;  // this far out, and this much further each
 constexpr float kUnderEdge = 60;               // his box hangs clear of the ledge this far under it
@@ -31,19 +32,28 @@ constexpr float kFlat = 0.7f;                  // the least a floor's normal poi
 // On a slope just short of that one step aside sets him sliding: a road round it is worth its time.
 constexpr float kNearlySteep = 0.8f, kSteepCost = 12;
 constexpr float kHurts = 230, kHurtCost = 300;  // a fall deeper than this costs health
-constexpr int32_t kWeak = 60;   // of his health: he takes no such fall if he can help it
-constexpr float kSheer = 0.3f;  // and a slope's he slides down
+constexpr int32_t kWeak = 60;     // of his health: he takes no such fall if he can help it
+constexpr float kReach = 48;      // from a stand to what it is felt out against
+constexpr float kTurned = 0.05f;  // degrees
+constexpr float kSheer = 0.3f;    // and a slope's he slides down
 constexpr float kHopCost = 60, kCrouchCost = 3, kFallCost = 40, kClimbCost = 2, kDownCost = 1,
                 kEdgeCost = 6, kBrinkCost = 24;
+constexpr float kPlateCost = 600;   // a step on what it sets off, that nobody asked for
+constexpr float kByPlateCost = 20;  // and one beside it
+constexpr int32_t kBySteps = 8;     // a button's spawnflag: it is pressed by who touches it
 constexpr int32_t kSlick = 0x2;
 constexpr float kAfloat = 14;                   // his origin under the water's top, afloat
 constexpr float kWades = 26;                    // and as he stands in as much as he can wade
 constexpr float kPlunge = 1024, kSwimCost = 2;  // the deepest he drops into it
 constexpr float kDeep = 64;                     // a fall he had better not take unawares
 constexpr int32_t kDoubtMs = 1000;
-constexpr float kUseNear = 16;  // an unseen use area this near a door is on it
-constexpr float kHeadUp = 36;   // his head over his origin
+constexpr float kLeap = 176, kLeapCost = 150, kRunUp = 60,
+                kSpring = 48;                    // over a gap, and the run before it
+constexpr float kStride = 72, kStrideDown = 80;  // off a perch, over a gap to a floor below him
+constexpr float kUseNear = 16;                   // an unseen use area this near a door is on it
+constexpr float kHeadUp = 36;                    // his head over his origin
 constexpr std::array<float, 2> kSides = {-20, 20};
+constexpr float kPlateNear = 22;  // from his middle to where his foot may touch
 constexpr sh::Vec3f kMins{-18, -18, -24};
 
 struct Feeler {
@@ -63,6 +73,13 @@ struct Feeler {
     if ((met.fraction < 1 || met.start_solid) && met.entity < gc::kRtcwEntityWorld) doubt = true;
     return met;
   }
+  // Whether he treads on something there that sets a thing off.
+  bool on_plate(sh::Vec3f at, float near = kPlateNear) const {
+    return std::ranges::any_of(w.plates, [at, near](const auto& box) {
+      return at.x + near > box.first.x && at.x - near < box.second.x && at.y + near > box.first.y &&
+             at.y - near < box.second.y && std::fabs(at.z + kMins.z - box.second.z) < kStep;
+    });
+  }
   // The top of the water he comes into on his way straight down from `from`; false for none.
   bool pool(sh::Vec3f from, float deep, float& top) const {
     const RtcwTrace met = ge::gen3::space_trace(r.space, w.ents.data(), from, {}, {},
@@ -76,6 +93,12 @@ struct Feeler {
     const int64_t key = cell(at.x, kCell) << 40 | cell(at.y, kCell) << 20 | cell(at.z, kStep / 2);
     const auto [found, fresh] = w.by_cell.try_emplace(key, int32_t(w.stands.size()));
     if (fresh) w.stands.push_back({.at = at, .felt = false, .steep = sheer, .wet = wet, .out = {}});
+    RtcwStand& there = w.stands[size_t(found->second)];
+    if (std::exchange(there.shaky, false)) {
+      there.at = at;
+      there.steep = sheer;
+      there.wet = wet;
+    }
     return found->second;
   }
   // The box moved from `at` to the cell at `to` (its height ignored) with `rise` to spare over it,
@@ -107,20 +130,89 @@ struct Feeler {
     nearly = !steep && floor.normal.z < kNearlySteep;
     return down.z - at.z <= (steep || slides ? -kSkim : rise);
   }
+  // Up the ladder before him to the floors beside it: over its top, or off to one side.
   void climb(sh::Vec3f at, sh::Vec3f dir, RtcwStand& from) {
     const RtcwTrace face = sweep(at, at + dir * kCell, kTall);
     if (face.fraction == 1 || (face.surface_flags & gc::kRtcwSurfLadder) == 0) return;
+    const sh::Vec3f side{dir.y * kOffRungs, dir.x * kOffRungs, 0};
+    float last = at.z;
     bool under_roof = false;  // the last he tries is as high as he gets
     for (int32_t rung = 1; rung < kLadderRungs && !under_roof; ++rung) {
       const float up = float(rung) * kLadderRise;
       const RtcwTrace rise = sweep(face.end, face.end + sh::Vec3f{0, 0, up}, kTall);
       under_roof = rise.fraction < 1;
-      const RtcwTrace on = sweep(rise.end, rise.end + dir * (kCell * 2), kTall);
-      if (on.fraction < 1) continue;
-      const RtcwTrace floor = sweep(on.end, on.end - sh::Vec3f{0, 0, kLadderRise + kStep}, kTall);
-      if (floor.fraction == 1 || at.z - floor.end.z > kDeep) brink = true;
-      if (floor.fraction == 1 || floor.start_solid) continue;
-      from.out.push_back({stand(floor.end), up * kClimbCost, RtcwGait::kClimb});
+      for (int32_t to = 0; to < 3; ++to) {
+        const sh::Vec3f off = to == 0 ? dir * (kCell * 2) : side * (to == 1 ? 1.0f : -1.0f);
+        const RtcwTrace on = sweep(rise.end, rise.end + off, kTall);
+        if (on.fraction < 1) continue;
+        const RtcwTrace floor = sweep(on.end, on.end - sh::Vec3f{0, 0, kLadderRise + kStep}, kTall);
+        if (floor.fraction == 1 || at.z - floor.end.z > kDeep) brink = true;
+        if (floor.fraction == 1 || floor.start_solid || floor.end.z - last < kStep) continue;
+        from.out.push_back({stand(floor.end), up * kClimbCost, RtcwGait::kClimb, dir});
+        if (to == 0) return;
+        last = floor.end.z;
+      }
+    }
+  }
+  // Over a gap that begins at `at`, `cell` the step from one place to the next that way: a running
+  // jump to the first floor about as high on its other side.
+  void leap(sh::Vec3f at, sh::Vec3f snapped, sh::Vec3f cell, RtcwStand& from) {
+    const float each = sh::length(cell);
+    sh::Vec3f down;
+    if (slides || from.wet || !over(at, at - cell * (kRunUp / each), kStep, kTall, down) || steep ||
+        wet || at.z - down.z > kStep)
+      return;
+    const RtcwTrace up = sweep(at, at + sh::Vec3f{0, 0, kHop}, kTall);
+    if (up.fraction < 1 || up.start_solid) return;
+    const RtcwTrace across = sweep(up.end, up.end + cell * (kLeap / each), kTall);
+    const float reach = across.fraction * kLeap;
+    int32_t on = -1;
+    for (int32_t cells = 2; float(cells) * each <= reach; ++cells) {
+      sh::Vec3f to = snapped + cell * float(cells);
+      to.z = up.end.z;
+      const RtcwTrace floor = sweep(to, to - sh::Vec3f{0, 0, kHop + kStep}, kTall);
+      const bool lands = floor.fraction < 1 && !floor.start_solid && floor.normal.z >= kFlat &&
+                         floor.end.z - at.z <= kStep;
+      if (!lands && on >= 0) break;
+      if (!lands) continue;
+      const bool firm = on >= 0;  // a second place behind the edge
+      wet = false;
+      on = stand(floor.end);
+      if (firm) break;
+    }
+    if (on >= 0) from.out.push_back({on, reach + kLeapCost, RtcwGait::kLeap, {}});
+  }
+  // Up onto something a little way off, such as the next of a stack of crates: a jump over the gap
+  // between, for what lies higher than the jump over a gap comes down on.
+  void spring(sh::Vec3f at, sh::Vec3f snapped, sh::Vec3f cell, RtcwStand& from) {
+    if (slides || from.wet) return;
+    const RtcwTrace up = sweep(at, at + sh::Vec3f{0, 0, kHop}, kTall);
+    if (up.fraction < 1 || up.start_solid) return;
+    const float each = sh::length(cell);
+    for (int32_t cells = 2; float(cells) * each <= kSpring; ++cells) {
+      sh::Vec3f to = snapped + cell * float(cells);
+      to.z = up.end.z;
+      if (sweep(up.end, to, kTall).fraction < 1) return;
+      const RtcwTrace floor = sweep(to, to - sh::Vec3f{0, 0, kHop}, kTall);
+      if (floor.fraction == 1 || floor.start_solid || floor.normal.z < kFlat) continue;
+      wet = false;
+      from.out.push_back({stand(floor.end), float(cells) * each + kHopCost, RtcwGait::kJump, {}});
+      return;
+    }
+  }
+  // Off a perch too narrow for a run, such as a railing, over a gap to a floor lower than it.
+  void stride(sh::Vec3f at, sh::Vec3f snapped, sh::Vec3f cell, RtcwStand& from) {
+    if (slides || from.wet) return;
+    const float each = sh::length(cell);
+    for (int32_t cells = 2; float(cells) * each <= kStride; ++cells) {
+      const sh::Vec3f to = snapped + cell * float(cells);
+      if (sweep(at, to, kTall).fraction < 1) return;
+      const RtcwTrace floor = sweep(to, to - sh::Vec3f{0, 0, kStrideDown}, kTall);
+      if (floor.fraction == 1 || floor.start_solid || floor.normal.z < kFlat) continue;
+      if (at.z - floor.end.z < float(cells) * each / 2) return;  // too far for so short a drop
+      const float costs = float(cells) * each + kFallCost + at.z - floor.end.z;
+      wet = false;
+      from.out.push_back({stand(floor.end), costs, RtcwGait::kStride, {}});
       return;
     }
   }
@@ -165,8 +257,8 @@ struct Feeler {
     lip.at = at + side * (float(least + most) * 0.5f);
     if (!rungs(lip.at, dir, foot)) return;
     lip.felt = true;
-    lip.out.push_back({stand(foot), (at.z - foot.z) * kDownCost, RtcwGait::kDescend});
-    from.out.push_back({int32_t(w.stands.size()), kCell, RtcwGait::kWalk});
+    lip.out.push_back({stand(foot), (at.z - foot.z) * kDownCost, RtcwGait::kDescend, {}});
+    from.out.push_back({int32_t(w.stands.size()), kCell, RtcwGait::kWalk, {}});
     w.stands.push_back(std::move(lip));
   }
   // A gap no wider than he is, that no cell's middle lies in: he goes on along it, straight, from
@@ -177,7 +269,7 @@ struct Feeler {
       const sh::Vec3f to = from.at + (way < 2 ? sh::Vec3f{ahead, 0, 0} : sh::Vec3f{0, ahead, 0});
       sh::Vec3f down;
       if (over(from.at, to, kStep, kTall, down) && !steep && from.at.z - down.z <= kStep)
-        from.out.push_back({stand(down), kCell, wet ? RtcwGait::kSwim : RtcwGait::kWalk});
+        from.out.push_back({stand(down), kCell, wet ? RtcwGait::kSwim : RtcwGait::kWalk, {}});
     }
   }
   void feel(int32_t index) {
@@ -194,6 +286,7 @@ struct Feeler {
       const sh::Vec3f to = snapped + sh::Vec3f{dx * kCell, dy * kCell, 0};
       const float far = sh::length({to.x - from.at.x, to.y - from.at.y, 0});
       if (far == 0) continue;
+      const bool aside = way != 4;  // the middle of his own cell is not a way to leap
       sh::Vec3f down;
       const size_t known = from.out.size();
       if (over(from.at, to, kStep, kTall, down)) {
@@ -202,25 +295,44 @@ struct Feeler {
         const float costs = kFallCost + fell + (fell > kHurts && !wet ? kHurtCost : 0);
         const float walked = far * (nearly ? kSteepCost : wet ? kSwimCost : 1.0f);
         const RtcwGait level = wet ? RtcwGait::kSwim : RtcwGait::kWalk;
-        from.out.push_back(
-            {stand(down, steep), walked + (falls ? costs : 0), falls ? RtcwGait::kFall : level});
+        const bool sheer = steep;
+        from.out.push_back({stand(down, steep),
+                            walked + (falls ? costs : 0),
+                            falls ? RtcwGait::kFall : level,
+                            {}});
+        if (aside && fell > kStep) spring(from.at, snapped, {dx * kCell, dy * kCell, 0}, from);
+        if (aside && fell > kStrideDown)
+          stride(from.at, snapped, {dx * kCell, dy * kCell, 0}, from);
+        if (aside && (fell > kStep || sheer))
+          leap(from.at, snapped, {dx * kCell, dy * kCell, 0}, from);
       } else if (over(from.at, to, kSkim, kLow, down) || over(from.at, to, kStep, kLow, down)) {
-        from.out.push_back({stand(down, steep), far * kCrouchCost, RtcwGait::kCrouch});
+        from.out.push_back({stand(down, steep), far * kCrouchCost, RtcwGait::kCrouch, {}});
       } else if (over(from.at, to, kHop, kTall, down) || over(from.at, to, kHop, kLow, down)) {
-        from.out.push_back({stand(down, steep), far + kHopCost, RtcwGait::kJump});
-      } else if (dx == 0 || dy == 0) {
-        climb(from.at, {dx, dy, 0}, from);
+        from.out.push_back({stand(down, steep), far + kHopCost, RtcwGait::kJump, {}});
+      } else if (aside) {
+        wet = false;
+        if (dx == 0 || dy == 0) climb(from.at, {dx, dy, 0}, from);
+        leap(from.at, snapped, {dx * kCell, dy * kCell, 0}, from);
       }
       // A ladder under the edge, whatever else the edge may be got over by.
-      const RtcwGait last = from.out.size() > known ? from.out.back().gait : RtcwGait::kFall;
-      const bool level = last == RtcwGait::kWalk || last == RtcwGait::kSwim;
-      if (!level && (dx == 0 || dy == 0)) descend(from.at, {dx, dy, 0}, from);
+      const auto level = [](const RtcwWayOut& o) {
+        return o.gait == RtcwGait::kWalk || o.gait == RtcwGait::kSwim;
+      };
+      wet = false;
+      const bool flat = from.out.size() > known && level(from.out[known]);
+      if (!flat && (dx == 0 || dy == 0)) descend(from.at, {dx, dy, 0}, from);
     }
     if (from.out.empty()) squeeze(from);
     // Beside a wall or a brink he goes only when there is no room to keep clear of it.
     const auto walks = std::ranges::count(from.out, RtcwGait::kWalk, &RtcwWayOut::gait);
     if (walks < 8 && !from.wet)
       for (RtcwWayOut& out : from.out) out.cost += brink ? kBrinkCost : kEdgeCost;
+    for (RtcwWayOut& out : from.out) {
+      const sh::Vec3f there = w.stands[size_t(out.to)].at;
+      if (!on_plate(there, kPlateNear * 2)) continue;
+      const bool treads = on_plate(there) || on_plate((from.at + there) * 0.5f);  // or its corner
+      out.cost += treads ? kPlateCost : kByPlateCost;
+    }
     from.felt = true;
     from.brink = brink;
     ++w.felt;
@@ -266,6 +378,35 @@ void leave_out(const RtcwGameRules& r, std::vector<RtcwEnt>& ents) {
   }
 }
 
+// Its ways out are felt out anew, from where he then stands.
+void doubt_of(RtcwStand& s) {
+  s.felt = false;
+  s.shaky = true;
+}
+
+// What a thing's going from one place to another was ground at, or was a wall, is felt out anew.
+void follow_movers(const RtcwGameRules& r, RtcwWays& ways) {
+  const bool first = ways.stood.empty();
+  ways.stood.resize(r.game.ents.size());
+  for (size_t i = size_t(kRtcwGameClients); i < r.game.ents.size(); ++i) {
+    const RtcwShared& box = r.game.ents[i].r;
+    if (!box.linked || (box.contents & gc::kRtcwSolid) == 0) continue;
+    auto& [foot, angles] = ways.stood[i];
+    const sh::Vec3f gone = foot - box.absmin;
+    if (!first && sh::length(gone) < 1 && sh::length(angles - box.angles) < kTurned) continue;
+    foot = box.absmin;
+    angles = box.angles;
+    if (first || rtcw_door_of(r.door_parts, int32_t(i)) != nullptr) continue;
+    const auto within = [&](sh::Vec3f at) {
+      return at.x > box.absmin.x - kReach && at.x < box.absmax.x + kReach &&
+             at.y > box.absmin.y - kReach && at.y < box.absmax.y + kReach &&
+             at.z > box.absmin.z - kReach && at.z < box.absmax.z + kReach;
+    };
+    for (RtcwStand& s : ways.stands)
+      if (s.felt && (within(s.at) || within(s.at - gone))) doubt_of(s);
+  }
+}
+
 // Whether his box at `at`, or anywhere above it up to `from` (a fall's height), meets the goal's.
 bool meets(sh::Vec3f at, float from, sh::Vec3f lo, sh::Vec3f hi) {
   return at.x + 18 >= lo.x && at.x - 18 <= hi.x && at.y + 18 >= lo.y && at.y - 18 <= hi.y &&
@@ -279,9 +420,15 @@ template <class Done, class Left>
 std::vector<RtcwWayPoint> search(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, float most,
                                  bool weak, const Done& done, const Left& left) {
   leave_out(r, ways.ents);
+  if (ways.plates.empty())
+    for (const RtcwSpEntity& e : r.game.sp)
+      if (e.spawn == kRtcwSpawnFuncButton && (e.spawnflags & kBySteps) != 0)
+        ways.plates.emplace_back(r.game.ents[size_t(e.number)].r.absmin,
+                                 r.game.ents[size_t(e.number)].r.absmax);
+  follow_movers(r, ways);
   if (r.game.level_time - ways.doubted_at > kDoubtMs) {
     for (const int32_t i : std::exchange(ways.doubted, {}))
-      if (size_t(i) < ways.stands.size()) ways.stands[size_t(i)].felt = false;
+      if (size_t(i) < ways.stands.size()) doubt_of(ways.stands[size_t(i)]);
     ways.doubted_at = r.game.level_time;
   }
   Feeler feeler{r, ways, slot};
@@ -299,11 +446,12 @@ std::vector<RtcwWayPoint> search(const RtcwGameRules& r, RtcwWays& ways, int32_t
     int32_t from = -1;
     RtcwGait gait = RtcwGait::kWalk;
     float fell_from = 0;
+    sh::Vec3f in;
   };
   std::unordered_map<int32_t, Reached> reached;
   using Next = std::pair<float, int32_t>;
   std::priority_queue<Next, std::vector<Next>, std::greater<>> next;
-  reached[first] = {0, -1, RtcwGait::kWalk, start.at.z};
+  reached[first] = {0, -1, RtcwGait::kWalk, start.at.z, {}};
   next.emplace(left(start.at), first);
   int32_t at = -1;
   for (int32_t looked = 0; !next.empty() && looked < ways.most; ++looked) {
@@ -320,16 +468,19 @@ std::vector<RtcwWayPoint> search(const RtcwGameRules& r, RtcwWays& ways, int32_t
       Reached& there = reached[out.to];
       if (so_far + out.cost >= there.cost || so_far + out.cost > most) continue;
       const float fall = ways.stands[size_t(here)].at.z - ways.stands[size_t(out.to)].at.z;
-      if (weak && fall > kHurts && !ways.stands[size_t(out.to)].wet) continue;
+      if (weak && fall > kHurts && out.gait != RtcwGait::kDescend &&
+          !ways.stands[size_t(out.to)].wet)
+        continue;
       const float height = ways.stands[size_t(out.gait == RtcwGait::kFall ? here : out.to)].at.z;
-      there = {so_far + out.cost, here, out.gait, height};
+      there = {so_far + out.cost, here, out.gait, height, out.in};
       next.emplace(there.cost + left(ways.stands[size_t(out.to)].at), out.to);
     }
   }
   std::vector<RtcwWayPoint> way;
   for (; at >= 0; at = reached[at].from) {
     const RtcwStand& s = ways.stands[size_t(at)];
-    way.push_back({s.at, reached[at].gait, s.brink});
+    way.push_back(
+        {s.at, reached[at].gait, s.brink, feeler.on_plate(s.at, kPlateNear * 2), reached[at].in});
   }
   std::reverse(way.begin(), way.end());
   // His own place goes unless the cells found it a use: nothing leads to it but this asking.
@@ -355,7 +506,7 @@ const RtcwDoorPart* rtcw_way_leaf(const RtcwGameRules& r, const RtcwDoorPart& do
 
 void rtcw_way_forget(RtcwWays& ways, sh::Vec3f at, float within) {
   for (RtcwStand& s : ways.stands)
-    if (s.felt && sh::length(s.at - at) < within) s.felt = false;
+    if (s.felt && sh::length(s.at - at) < within) doubt_of(s);
 }
 
 std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
@@ -384,6 +535,20 @@ std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, 
   if (ps.stats[gc::kRtcwStatHealth] < kWeak)
     if (auto way = search(r, ways, slot, kAny, true, there, left); !way.empty()) return way;
   return search(r, ways, slot, kAny, false, there, left);  // when no other leads there he falls
+}
+
+std::vector<RtcwWayPoint> rtcw_way_sight(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
+                                         sh::Vec3f mark, int32_t entity, float clear, float most) {
+  const auto sees = [&](sh::Vec3f at, float) {
+    const sh::Vec3f eye = at + sh::Vec3f{0, 0, kHeadUp};
+    const float off = sh::length(mark - eye);
+    if (off < clear || off > most) return false;
+    const RtcwTrace line = ge::gen3::space_trace(r.space, r.game.ents.data(), eye, {}, {}, mark,
+                                                 slot, gc::rtcw_mask_shot(true));
+    return line.fraction == 1 || line.entity == entity;
+  };
+  return search(r, ways, slot, std::numeric_limits<float>::max(), false, sees,
+                [](sh::Vec3f) { return 0.0f; });
 }
 
 std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
