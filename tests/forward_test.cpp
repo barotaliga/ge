@@ -205,6 +205,19 @@ TEST(a_new_route_from_the_same_socket_takes_the_old_ones_place) {
   dial(w, d, client, nullptr);
   CHECK(d.state == fw::DialState::routed && said_at(two) == 1);
   CHECK(w.f1.clients.size() == 1);
+
+  // A full forwarder still lets the one who plays through it change server, and nobody else in.
+  w.f1.config.max_clients = 1;
+  fw::dial_start(d, std::vector<net::Address>{w.f1_at, net::sim_address(3, 27500)}, 7, w.now);
+  dial(w, d, client, nullptr);
+  CHECK(d.state == fw::DialState::routed && said_at(one) == 1);
+  net::Transport other;
+  net::open_sim_transport(other, w.sim, net::sim_address(1, 5000));
+  fw::Dial o;
+  fw::dial_start(o, std::vector<net::Address>{w.f1_at, net::sim_address(3, 27501)}, 8, w.now);
+  dial(w, o, other, nullptr);
+  CHECK(o.state == fw::DialState::refused);
+  CHECK(w.f1.clients.size() == 1);
 }
 
 TEST(a_destination_off_the_allow_list_is_refused_with_the_reason) {
