@@ -158,7 +158,8 @@ TEST(two_halves_of_a_pool_draw_the_rings_of_the_whole) {
   CHECK(apart(halves, shot(true, true)) == 0);
   // The churn faded, its code is left out too.
   v.time_s = 10;
-  CHECK(apart(shot(true, false), shot(true, true)) == 0);
+  const std::vector<uint8_t> faded = shot(true, false);
   CHECK(water.bodies[1].quiet && !water.bodies[1].churns);
+  CHECK(apart(faded, shot(true, true)) == 0);
   CHECK(d.errors.load() == 0);
 }
