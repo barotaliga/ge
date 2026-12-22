@@ -101,8 +101,10 @@ void create_explosions(gpu::Device& device, gpu::PipelineSet& pipelines, Explosi
   half.fragment = &half_fragment;
   ex.p_half = pipelines.add_render(device, half);
   // ... and laid over the picture by depth.
-  ex.up_layout = make_layout(device, "explosions.up", {Slot::texture_raw, Slot::depth},
-                             wgpu::ShaderStage::Fragment);
+  ex.up_layout =
+      make_layout(device, "explosions.up", {Slot::texture_raw, Slot::depth, Slot::sampler_point},
+                  wgpu::ShaderStage::Fragment);
+  ex.point = device.device.CreateSampler();
   const wgpu::ShaderModule up = gpu::create_shader(device, wgsl::explosions_up, "explosions_up");
   wgpu::FragmentState up_fragment{};
   up_fragment.module = up;
@@ -131,8 +133,8 @@ void bind_explosion_targets(gpu::Device& device, Explosions& ex, const FrameTarg
                          (targets.height + 1) / 2, 1, kHdrFormat,
                          wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
   ex.half_view = ex.half.CreateView();
-  ex.up_group =
-      make_group(device, "explosions.up", ex.up_layout, {ex.half_view, targets.depth_view});
+  ex.up_group = make_group(device, "explosions.up", ex.up_layout,
+                           {ex.half_view, targets.depth_view, ex.point});
 }
 
 namespace {
@@ -254,6 +256,21 @@ void cover(const GpuBlast& g, const CameraMatrices& cam, uint32_t width, uint32_
 
 }  // namespace
 
+uint32_t add_rect(ScreenRect* rects, uint32_t count, ScreenRect r) {
+  for (uint32_t k = 0; k < count;) {
+    const ScreenRect& o = rects[k];
+    if (r.x0 >= o.x1 || o.x0 >= r.x1 || r.y0 >= o.y1 || o.y0 >= r.y1) {
+      ++k;
+      continue;
+    }
+    r = {std::min(r.x0, o.x0), std::min(r.y0, o.y0), std::max(r.x1, o.x1), std::max(r.y1, o.y1)};
+    rects[k] = rects[--count];
+    k = 0;  // the larger one may meet those it missed
+  }
+  rects[count] = r;
+  return count + 1;
+}
+
 void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const FrameView& view,
                       uint32_t width, uint32_t height, std::span<const MuzzleFire> fires) {
   const CameraMatrices cam =
@@ -294,8 +311,8 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     ex.order.resize(kMaxExplosions);
   }
   ex.drawn = static_cast<uint32_t>(ex.order.size());
-  // The rectangle the staged balls cover on the screen (half size lays the fire over it alone).
-  double lo[2] = {1e30, 1e30}, hi[2] = {-1e30, -1e30};
+  // What the staged balls cover on the screen (half size lays the fire over that alone).
+  ex.rect_count = 0;
   for (uint32_t n = 0; n < ex.drawn; ++n) {
     const auto [dist, i] = ex.order[ex.drawn - 1 - n];
     const Ball o = i < nb ? ball_of(blasts[i], view.time_s) : ball_of(fires[i - nb], view.time_s);
@@ -334,19 +351,15 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     g.side[3] = static_cast<float>(o.prongs);
     for (int c = 0; c < 3; ++c) g.light[c] = o.light.lit[c];
     g.light[3] = static_cast<float>(o.light.sky);
+    double lo[2] = {1e30, 1e30}, hi[2] = {-1e30, -1e30};
     cover(g, cam, width, height, lo, hi);
-  }
-  ex.rect[0] = ex.rect[1] = ex.rect[2] = ex.rect[3] = 0;
-  if (ex.drawn > 0 && hi[0] > lo[0] && hi[1] > lo[1]) {
     // Two pixels more each way: the laying over reads the half-size texels round a pixel.
-    const auto x0 = static_cast<uint32_t>(std::clamp(std::floor(lo[0]) - 2, 0.0, double(width)));
-    const auto y0 = static_cast<uint32_t>(std::clamp(std::floor(lo[1]) - 2, 0.0, double(height)));
-    const auto x1 = static_cast<uint32_t>(std::clamp(std::ceil(hi[0]) + 2, 0.0, double(width)));
-    const auto y1 = static_cast<uint32_t>(std::clamp(std::ceil(hi[1]) + 2, 0.0, double(height)));
-    ex.rect[0] = x0;
-    ex.rect[1] = y0;
-    ex.rect[2] = x1 - x0;
-    ex.rect[3] = y1 - y0;
+    const double w = width, h_px = height;
+    const ScreenRect r{static_cast<uint32_t>(std::clamp(std::floor(lo[0]) - 2, 0.0, w)),
+                       static_cast<uint32_t>(std::clamp(std::floor(lo[1]) - 2, 0.0, h_px)),
+                       static_cast<uint32_t>(std::clamp(std::ceil(hi[0]) + 2, 0.0, w)),
+                       static_cast<uint32_t>(std::clamp(std::ceil(hi[1]) + 2, 0.0, h_px))};
+    if (r.x1 > r.x0 && r.y1 > r.y0) ex.rect_count = add_rect(ex.rects, ex.rect_count, r);
   }
 }
 
@@ -368,7 +381,7 @@ void prepare_explosions(gpu::Device& device, Explosions& ex, std::span<const Bla
 
 namespace {
 
-// Half size: the march into the half-size target, then laid over the picture in `ex.rect`.
+// Half size: the march into the half-size target, then laid over the picture in `ex.rects`.
 void encode_halved(const Explosions& ex, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame) {
@@ -403,9 +416,12 @@ void encode_halved(const Explosions& ex, const gpu::PipelineSet& pipelines, Fram
   up.SetPipeline(pipelines.render(ex.p_up));
   up.SetBindGroup(0, frame);
   up.SetBindGroup(1, ex.up_group);
-  up.SetScissorRect(ex.rect[0], ex.rect[1], ex.rect[2], ex.rect[3]);
-  up.Draw(3);
-  ++rec.current().draws;
+  for (uint32_t k = 0; k < ex.rect_count; ++k) {
+    const ScreenRect& r = ex.rects[k];
+    up.SetScissorRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+    up.Draw(3);
+    ++rec.current().draws;
+  }
   up.End();
 }
 
@@ -414,7 +430,8 @@ void encode_halved(const Explosions& ex, const gpu::PipelineSet& pipelines, Fram
 void encode_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                        const wgpu::BindGroup& frame) {
-  if (ex.halved && ex.drawn > 0 && ex.rect[2] > 0 && ex.rect[3] > 0) {
+  if (ex.drawn == 0) return rec.idle(encoder, "explosions");
+  if (ex.halved && ex.rect_count > 0) {
     encode_halved(ex, pipelines, rec, encoder, targets, frame);
     return;
   }
@@ -434,13 +451,11 @@ void encode_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, 
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "explosions");
-  if (ex.drawn > 0) {
-    pass.SetPipeline(pipelines.render(ex.p_draw));
-    pass.SetBindGroup(0, frame);
-    pass.SetBindGroup(1, ex.group);
-    pass.Draw(6, ex.drawn);
-    ++rec.current().draws;
-  }
+  pass.SetPipeline(pipelines.render(ex.p_draw));
+  pass.SetBindGroup(0, frame);
+  pass.SetBindGroup(1, ex.group);
+  pass.Draw(6, ex.drawn);
+  ++rec.current().draws;
   pass.End();
 }
 

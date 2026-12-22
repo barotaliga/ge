@@ -89,6 +89,7 @@ struct Ao {
   // the depth, its pipeline (0: not made).
   wgpu::BindGroupLayout apply_layout;
   wgpu::BindGroup apply_group;
+  wgpu::Sampler point;  // never filters: what the applied pass gathers its four texels by
   uint32_t p_apply = 0;
   // Traced (`create_ao_traced`): its pipeline (0: not made), the world's ray group it binds as
   // group 1, and whether this frame's search is the traced one.

@@ -60,6 +60,7 @@ struct Range {
               r.fault);
     CHECK(sv::rtcw_rules_connect(r, 0, "\\name\\BJ", true).empty());
     sv::rtcw_rules_begin(r, 0);
+    r.campaign.gathering = false;  // the level is under way
     // Down from where it appears, onto the floor.
     ps(0).origin[2] = 24.125f;
     sv::rtcw_rules_frame(r, 1000);

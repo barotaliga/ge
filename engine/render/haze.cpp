@@ -176,8 +176,8 @@ void encode_haze(const Haze& haze, const gpu::PipelineSet& pipelines, FrameRecor
                  wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                  const wgpu::BindGroup& frame) {
   if (haze.count == 0) {
-    rec.compute(encoder, "haze.copy").End();
-    rec.compute(encoder, "haze").End();
+    rec.idle(encoder, "haze.copy");
+    rec.idle(encoder, "haze");
     return;
   }
   {

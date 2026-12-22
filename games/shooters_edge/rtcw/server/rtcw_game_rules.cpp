@@ -6,6 +6,7 @@
 // ge:skill shooter net
 // ge:test tests/rtcw_serve_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -23,6 +24,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_cheats.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
@@ -280,6 +282,8 @@ std::string player_text(const RtcwGameRules& r, int slot) {
 
 // One client's command through the player move; its own body is out of the space while it
 // moves, so it never stops itself (the caller links it again where it ends).
+constexpr int32_t kClockBehindMs = 1000, kClockAheadMs = 200;
+
 // What the move touched is left in `touched`; the move is returned as it ended.
 gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
                        const gc::RtcwCommand& last, gc::RtcwMoveKeep& keep,
@@ -617,6 +621,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
     rtcw_match_stage_opens(r);
     rtcw_match_script_starts(r);
   }
+  r.campaign.gathering = !multi;
   rtcw_items_known(r);
   if (r.spots.empty()) {
     r.fault = "the map has no spot for a player to appear at";
@@ -708,8 +713,10 @@ void land_strikes(RtcwGameRules& r) {
 }  // namespace
 
 void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
+  if (r.held) return;
   r.game.previous_time = r.game.level_time;
   r.game.level_time = level_ms;
+  const bool opened = r.game.single() && rtcw_level_opens(r);
   if (r.game.single()) {
     if (!r.seats.empty()) {
       r.campaign.player_buttons = r.seats[0].last.buttons;
@@ -749,12 +756,16 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
     rtcw_show_wounds(r, slot);
     rtcw_show_player(r, slot, true);
   }
+  if (r.game.single()) {
+    rtcw_camera_frame(r);
+    rtcw_level_goes_on(r, opened);
+  }
 }
 
 std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, bool first) {
   if (slot < 0 || slot >= int(r.seats.size())) return "The server is full.";
   RtcwSeat& seat = r.seats[size_t(slot)];
-  if (first) seat = RtcwSeat{};
+  if (first && !r.held) seat = RtcwSeat{};
   seat.state = RtcwSeatState::kConnected;
   seat.info = std::move(info);
   seat.name = g3::info_get(seat.info, "name");
@@ -770,13 +781,29 @@ std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, boo
 void rtcw_rules_begin(RtcwGameRules& r, int slot) {
   if (r.set.release == gc::RtcwRelease::kSingle) {
     rtcw_appear(r, slot, rtcw_pick_spot(r, "info_player_deathmatch", true), false);
+    if (slot == 0) rtcw_campaign_player_spawns(r.game, r.campaign);
     return;
   }
   rtcw_match_begin(r, slot);
 }
 
-void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
+void rtcw_rules_resume(RtcwGameRules& r, int slot) {
+  if (!r.held) return rtcw_rules_begin(r, slot);
   RtcwSeat& seat = r.seats[size_t(slot)];
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  seat.last = {};
+  rtcw_turn_view(r, slot, {ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
+  seat.state = RtcwSeatState::kPlaying;
+  r.held = false;
+  rtcw_level_resumed(r);
+}
+
+void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
+  RtcwSeat& seat = r.seats[size_t(slot)];
+  gc::RtcwCommand cmd = rtcw_held_command(r, slot, asked);
+  // A client's clock may run a little off the level's, never further.
+  cmd.server_time = std::clamp(cmd.server_time, r.game.level_time - kClockBehindMs,
+                               r.game.level_time + kClockAheadMs);
   const int32_t pressed = cmd.buttons & ~seat.last.buttons;
   if (rtcw_match_at_end(r)) {
     seat.last = cmd;
@@ -811,7 +838,9 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
 }
 
 void rtcw_rules_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words) {
-  if (rtcw_peril_told(r, words) || rtcw_cheat_typed(r, slot, words)) return;
+  if (rtcw_peril_told(r, words) || rtcw_camera_told(r, slot, words) ||
+      rtcw_cheat_typed(r, slot, words))
+    return;
   if (r.set.release == gc::RtcwRelease::kMulti) rtcw_match_typed(r, slot, words);
 }
 

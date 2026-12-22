@@ -213,4 +213,6 @@ void rtcw_fire_columns_frame(RtcwGameRules& r) {
   }
 }
 
+const gc::RtcwCharge& rtcw_flung_charge() { return kFlying; }
+
 }  // namespace shooters_edge::server

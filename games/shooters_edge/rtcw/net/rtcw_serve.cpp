@@ -12,6 +12,8 @@
 
 #include "gen3/serve_impl.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
+#include "shooters_edge/rtcw/server/rtcw_opening.hpp"
+#include "shooters_edge/rtcw/server/rtcw_save.hpp"
 #include "shooters_edge/server/match_rules.hpp"
 
 namespace shooters_edge::net {
@@ -31,7 +33,16 @@ void RtcwServe<R>::rules_end() {
 }
 template <RtcwRelease R>
 void RtcwServe<R>::rules_frame(int32_t level_ms) {
-  sv::rtcw_rules_frame(rules, level_ms);
+  // A level read from a save waits for its player: its clock stands meanwhile.
+  if (rules.held)
+    this->time = rules.game.level_time;
+  else
+    sv::rtcw_rules_frame(rules, level_ms);
+  if (rules.campaign.leave != sv::RtcwLeaveNow::kNothing) leaves = rules.campaign.leave;
+  for (sv::RtcwOwnSave& s : std::exchange(rules.saves, {})) {
+    if (s.slot == sv::kRtcwSaveCurrent) last_save = s.bytes;
+    saves.push_back(std::move(s));
+  }
   // A round whose end has been shown makes room for the next, on the same map; a warmup's end too.
   if (rules.match.round.over && this->restart_at == 0) this->restart_at = level_ms;
   if (!bots) return;
@@ -57,8 +68,20 @@ std::string RtcwServe<R>::rules_connect(int slot, std::string info, bool first) 
   return sv::rtcw_rules_connect(rules, slot, std::move(info), first);
 }
 template <RtcwRelease R>
-void RtcwServe<R>::rules_begin(int slot, ge::gen3::ServeBegin /*how*/) {
-  sv::rtcw_rules_begin(rules, slot);
+void RtcwServe<R>::rules_begin(int slot, ge::gen3::ServeBegin how) {
+  if (how == ge::gen3::ServeBegin::resumed)
+    sv::rtcw_rules_resume(rules, slot);
+  else
+    sv::rtcw_rules_begin(rules, slot);
+  // The client's first message may still carry its last moves of the level before, whose clock ran
+  // further than this one's: the moves to come are not measured against those.
+  this->serve_end().slots[size_t(slot)].last_move.server_time = 0;
+}
+template <RtcwRelease R>
+bool RtcwServe<R>::rules_restore(int32_t& level_ms) {
+  if (!sv::rtcw_load(rules, resume_from, resume_name, rules.fault)) return false;
+  level_ms = rules.game.level_time;
+  return true;
 }
 
 // The command run now, and kept as a recording's commands track holds it.
@@ -185,6 +208,8 @@ template <RtcwRelease R>
 bool rtcw_serve_level(RtcwServe<R>& serve, std::string_view map_name, std::string_view entities,
                       const server::RtcwCollide& collide, const ge::brush::Map* map) {
   serve.collide = collide;
+  serve.leaves = server::RtcwLeaveNow::kNothing;
+  serve.last_save.clear();
   serve.rules.set.map_name = std::string(map_name);
   return serve.serve_level(map_name, entities, map);
 }
@@ -217,6 +242,40 @@ template void rtcw_serve_bot_map(RtcwSpServe&, std::unique_ptr<ge::gen3::Aas>);
 template void rtcw_serve_bot_map(RtcwMpServe&, std::unique_ptr<ge::gen3::Aas>);
 template int rtcw_serve_bot_joins(RtcwSpServe&, const sv::RtcwBotJoin&);
 template int rtcw_serve_bot_joins(RtcwMpServe&, const sv::RtcwBotJoin&);
+bool rtcw_serve_saved(RtcwSpServe& serve, std::span<const uint8_t> save, std::string_view name,
+                      std::string_view entities, const server::RtcwCollide& collide,
+                      const ge::brush::Map* map) {
+  sv::RtcwSaveHead head;
+  if (!sv::rtcw_save_head(save, name, head, serve.fault)) return false;
+  serve.collide = collide;
+  serve.leaves = sv::RtcwLeaveNow::kNothing;
+  serve.last_save.assign(save.begin(), save.end());
+  serve.rules.set.map_name = head.map;
+  serve.rules.set.skill = head.skill;
+  serve.resume_from = save;
+  serve.resume_name = std::string(name);
+  const bool ok = serve.serve_level_resumed(head.map, entities, map);
+  serve.resume_from = {};
+  return ok;
+}
+
+RtcwServePassage rtcw_serve_passage(RtcwSpServe& serve) {
+  RtcwServePassage out;
+  out.how = std::exchange(serve.leaves, sv::RtcwLeaveNow::kNothing);
+  if (out.how == sv::RtcwLeaveNow::kNextMap) {
+    out.map = serve.rules.campaign.mission.next_map;
+    serve.rules.set.carried = serve.rules.campaign.carried;
+  }
+  if (out.how != sv::RtcwLeaveNow::kRestart) return out;
+  const std::string entities = serve.entities;
+  const std::vector<uint8_t> save = std::exchange(serve.last_save, {});
+  if (save.empty())
+    rtcw_serve_level(serve, std::string(serve.map_name), entities, serve.collide, serve.sight.map);
+  else
+    rtcw_serve_saved(serve, save, "the last save", entities, serve.collide, serve.sight.map);
+  return out;
+}
+
 template struct RtcwServe<RtcwRelease::kSingle>;
 template struct RtcwServe<RtcwRelease::kMulti>;
 template bool rtcw_serve_open(RtcwSpServe&, ge::net::Transport&, const RtcwServeConfig&,

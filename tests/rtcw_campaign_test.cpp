@@ -96,9 +96,9 @@ TEST(rtcw_campaign_change_level_waits_for_objectives_then_leaves_after_the_delay
   CHECK(sv::rtcw_mission_tick(m, 8050) == sv::RtcwLeaveNow::kNextMap);
   CHECK(m.leaving == sv::RtcwLeaving::kNextMap && m.leave_at == 0);
   // the next level loads with the mark still set; it clears 1100 ms after
-  sv::rtcw_mission_loaded(m, 300);
+  sv::rtcw_mission_entered(m, 300);
   CHECK(sv::rtcw_mission_tick(m, 1400) == sv::RtcwLeaveNow::kNothing);
-  CHECK(m.leaving == sv::RtcwLeaving::kNextMap);
+  CHECK(m.leaving == sv::RtcwLeaving::kSave);
   sv::rtcw_mission_tick(m, 1450);
   CHECK(m.leaving == sv::RtcwLeaving::kNone);
 }

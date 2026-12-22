@@ -142,7 +142,7 @@ struct Table {
       g3::client_frame(client, now);
       if (client.stage >= g3::ClientStage::primed) {
         gc::RtcwCommand move{};
-        move.server_time = client.stream.newest.server_time;
+        move.server_time = client.stream.newest.valid ? client.stream.newest.server_time : 0;
         move.forward_move = forward;
         g3::client_move(client, move, now);
       }
@@ -187,6 +187,38 @@ TEST(a_campaign_player_appears_at_the_start_and_walks_into_a_crate) {
   for (const sv::RtcwEnt& e : t.serve.rules.game.ents) crates += e.r.linked && e.s.model == 1;
   CHECK(crates == 1);
   walks_into_the_crate(t, 0);
+}
+
+TEST(a_dead_players_level_goes_back_to_its_last_save_under_the_same_client) {
+  Table<gc::RtcwRelease::kSingle> t;
+  t.run(3000);
+  sv::RtcwGameRules& r = t.serve.rules;
+  CHECK(!t.serve.last_save.empty() && t.serve.saves.size() == 2);
+  t.forward = 127;
+  t.run(1500);
+  t.forward = 0;
+  const float far = t.player().origin[0];
+  CHECK_MSG(far > 100, "walked to x " + std::to_string(far));
+  sv::rtcw_harm(r, {.target = 0, .attacker = 0, .damage = 9000});
+  CHECK(t.player().stats[gc::kRtcwStatHealth] <= 0);
+  auto how = sv::RtcwLeaveNow::kNothing;
+  for (int i = 0; i < 1000 && how == sv::RtcwLeaveNow::kNothing; ++i) {
+    t.run(10);
+    how = cn::rtcw_serve_passage(t.serve).how;
+  }
+  CHECK(how == sv::RtcwLeaveNow::kRestart);
+  CHECK_MSG(t.serve.fault.empty(), t.serve.fault);
+  CHECK(r.held && r.campaign.mission.attempts == 1);
+  t.run(3000);
+  CHECK(!r.held && t.client.stage == g3::ClientStage::active);
+  CHECK(t.player().stats[gc::kRtcwStatHealth] > 0);
+  CHECK_MSG(std::fabs(t.player().origin[0]) < 1,
+            "back at x " + std::to_string(t.player().origin[0]));
+  // Under way again: he walks, and the client is told where he is.
+  t.forward = 127;
+  t.run(1500);
+  CHECK(t.player().origin[0] > 100);
+  CHECK(std::fabs(t.client.stream.newest.player.origin[0] - t.player().origin[0]) < 40);
 }
 
 TEST(a_multiplayer_client_watches_until_it_picks_a_side) {

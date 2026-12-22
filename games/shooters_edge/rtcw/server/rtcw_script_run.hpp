@@ -116,6 +116,23 @@ bool rtcw_script_own(RtcwScript& s, const RtcwScriptAction& a, int32_t time, Hos
 template <class Host>
 bool rtcw_script_run(RtcwScript& s, int32_t time, Host& host, bool force = false);
 
+// The event of `kind` with `params` that answers made the one `s` runs, from its first action; none
+// of it has run yet. False when nothing answers.
+inline bool rtcw_script_enter(RtcwScript& s, uint8_t kind, std::string_view params, int32_t time) {
+  const int index = rtcw_script_answer(s, kind, params);
+  if (index < 0) return false;
+  s.status.run.event = index;
+  s.status.run.action = 0;
+  s.status.run.changed_ms = time;
+  ++s.status.run.run_id;
+  if (s.kind == RtcwScriptKind::kCast) {
+    s.status.goto_id = -1;
+    s.status.goto_entity = -1;
+    s.status.flags |= kRtcwScriptFirstCall;
+  }
+  return true;
+}
+
 // Sends `s` an event of `kind` with `params` at `time`, starting the answering event.
 template <class Host>
 void rtcw_script_event(RtcwScript& s, uint8_t kind, std::string_view params, int32_t time,
@@ -264,18 +281,8 @@ bool rtcw_script_run(RtcwScript& s, int32_t time, Host& host, bool force) {
 template <class Host>
 void rtcw_script_event(RtcwScript& s, uint8_t kind, std::string_view params, int32_t time,
                        Host& host) {
-  const int index = rtcw_script_answer(s, kind, params);
-  if (index < 0) return;
   const RtcwScriptStatus before = s.status;
-  s.status.run.event = index;
-  s.status.run.action = 0;
-  s.status.run.changed_ms = time;
-  s.status.run.run_id = before.run.run_id + 1;
-  if (s.kind == RtcwScriptKind::kCast) {
-    s.status.goto_id = -1;
-    s.status.goto_entity = -1;
-    s.status.flags |= kRtcwScriptFirstCall;
-  }
+  if (!rtcw_script_enter(s, kind, params, time)) return;
   if (!rtcw_script_run(s, time, host, true)) return;
   // ended in this call: the earlier run carries on (a cast keeps its cleared goal)
   if (s.kind == RtcwScriptKind::kEntity) {

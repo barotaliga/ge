@@ -80,7 +80,7 @@ class RtcwScriptHost {
       case RtcwEntityAction::kMissionSuccess:
         return objective(s, a);
       case RtcwEntityAction::kMissionFailed:
-        rtcw_mission_failed(c_.mission, a.text, game_.level_time);
+        rtcw_tell_failed(c_.scene, rtcw_mission_failed(c_.mission, a.text, game_.level_time));
         return true;
       default: {
         if (!game_.single() && is_match_order(static_cast<RtcwEntityAction>(a.op))) {
@@ -111,7 +111,7 @@ class RtcwScriptHost {
     RtcwScript& s = c_.scripts[static_cast<size_t>(at)].script;
     const auto k = static_cast<uint8_t>(kind);
     const bool found = rtcw_script_answer(s, k, params) >= 0;
-    rtcw_script_event(s, k, params, game_.level_time, *this);
+    send(s, k, params);
     return {found, denied};
   }
 
@@ -142,6 +142,15 @@ class RtcwScriptHost {
     return (op >= Act::kMapDescription && op <= Act::kSetRoundTimeLimit) ||
            (op >= Act::kObjectiveShortAxisText && op <= Act::kRemove);
   }
+  // An event sent to a script. While the level gathers, the player's runs nothing but its `spawn`:
+  // any other event waits at its first action for the level to begin.
+  void send(RtcwScript& s, uint8_t kind, std::string_view params) {
+    if (c_.gathering && s.player && kind != static_cast<uint8_t>(RtcwCastEvent::kSpawn))
+      rtcw_script_enter(s, kind, params, game_.level_time);
+    else
+      rtcw_script_event(s, kind, params, game_.level_time, *this);
+  }
+
   static sh::Vec3f to_vec(const float v[3]) { return {v[0], v[1], v[2]}; }
   static void to_floats(const sh::Vec3f& v, float out[3]) {
     out[0] = v.x;
@@ -229,7 +238,7 @@ class RtcwScriptHost {
                              : static_cast<uint8_t>(RtcwEntityEvent::kTrigger);
     const int32_t id_before = s.status.run.run_id;
     ++depth_;
-    rtcw_script_event(t, kind, event, game_.level_time, *this);
+    send(t, kind, event);
     --depth_;
     return rtcw_script_trigger_done(s, id_before, &t == &s, t.kind == RtcwScriptKind::kCast);
   }
@@ -240,6 +249,16 @@ class RtcwScriptHost {
     const bool done = rtcw_mission_objective(c_.mission, a.text, player_alive(), notice, bad);
     if (!bad.empty()) fault(s.name + ": " + a.name + " " + a.text + ": " + bad);
     return done;
+  }
+
+  void change_level(const RtcwChangeLevel& to) {
+    RtcwFade fade;
+    const RtcwLeave came =
+        rtcw_mission_change_level(c_.mission, to, player_alive(), game_.level_time, fade);
+    if (came == RtcwLeave::kObjectivesMissing) rtcw_tell_unfinished(c_.scene);
+    if (came != RtcwLeave::kLeaving) return;
+    if (to.persistent && !to.credits) c_.carried = rtcw_carry(game_.clients[0], to.map);
+    rtcw_tell_left(c_.scene, fade);
   }
 
   bool cast_act(RtcwScript& s, const RtcwScriptAction& a) {
@@ -256,7 +275,7 @@ class RtcwScriptHost {
       case RtcwCastAction::kObjectiveMet:
         return objective(s, a);
       case RtcwCastAction::kMissionFailed:
-        rtcw_mission_failed(c_.mission, a.text, game_.level_time);
+        rtcw_tell_failed(c_.scene, rtcw_mission_failed(c_.mission, a.text, game_.level_time));
         return true;
       case RtcwCastAction::kGotoMarker:
         return cast_goto(s, a, RtcwStride::kOwn);
@@ -284,12 +303,9 @@ class RtcwScriptHost {
         return head_look(s, a);
       case RtcwCastAction::kNoAiDamage:
         return unharmed(s, a);
-      case RtcwCastAction::kChangeLevel: {
-        RtcwFade fade;
-        rtcw_mission_change_level(c_.mission, rtcw_change_level_read(a.text), player_alive(),
-                                  game_.level_time, fade);
+      case RtcwCastAction::kChangeLevel:
+        change_level(rtcw_change_level_read(a.text));
         return true;
-      }
       default:
         return order(s, a);
     }

@@ -339,7 +339,7 @@ void run(gl::Lab& lab) {
                       "posts reached", "ways given up", "walked A / B (u)"},
                      {}};
   const br::Map vault = vault_map();
-  const Ground own{"vault", &vault, kVaultScript};
+  const Ground own{"vault", &vault, kVaultScript, gc::kRtcwGameObjective, nullptr, {}};
   report(lab, table, own, play(own, seconds, per_side));
 
   const std::string root = lab.arg("content");

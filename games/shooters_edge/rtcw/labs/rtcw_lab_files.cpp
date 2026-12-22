@@ -12,10 +12,58 @@
 #include <vector>
 
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 
 namespace shooters_edge::labs {
 
 namespace content = ge::classic::content;
+
+namespace {
+
+template <class Bytes>
+Bytes whole(const content::SearchPath& files, const std::string& path) {
+  std::vector<uint8_t> store;
+  const auto bytes = content::find_file(files, path, store);
+  return {bytes.begin(), bytes.end()};
+}
+
+bool read_text(void* ctx, const std::string& path, std::string& text) {
+  text = whole<std::string>(*static_cast<const content::SearchPath*>(ctx), path);
+  return !text.empty();
+}
+
+}  // namespace
+
+void rtcw_lab_campaign(const content::SearchPath& files, const std::string& name,
+                       server::RtcwRulesSettings& rules) {
+  const std::string map = "maps/" + name;
+  rules.map_name = name;
+  rules.entity_script = whole<std::string>(files, map + ".script");
+  rules.cast_script = whole<std::string>(files, map + ".ai");
+  rules.bot_small = whole<std::vector<uint8_t>>(files, map + "_b0.aas");
+  rules.bot_large = whole<std::vector<uint8_t>>(files, map + "_b1.aas");
+  rules.route_small = whole<std::vector<uint8_t>>(files, map + "_b0.rcd");
+  rules.route_large = whole<std::vector<uint8_t>>(files, map + "_b1.rcd");
+  rules.anims = {const_cast<content::SearchPath*>(&files), read_text};
+}
+
+void rtcw_lab_match(const content::SearchPath& files, const std::string& name, int32_t game_type,
+                    server::RtcwRulesSettings& rules) {
+  rules.map_name = name;
+  rules.game_type = game_type;
+  rules.entity_script = whole<std::string>(files, server::rtcw_match_script_file(name, game_type));
+  rules.anims = {const_cast<content::SearchPath*>(&files), read_text};
+}
+
+std::vector<std::string> rtcw_lab_names(const std::string& list) {
+  std::vector<std::string> names;
+  for (size_t at = 0; at <= list.size();) {
+    const size_t end = std::min(list.find(',', at), list.size());
+    if (end > at) names.push_back(list.substr(at, end - at));
+    at = end + 1;
+  }
+  return names;
+}
 
 bool rtcw_lab_files(const std::string& root, bool multiplayer, content::SearchPath& out,
                     std::string& error) {

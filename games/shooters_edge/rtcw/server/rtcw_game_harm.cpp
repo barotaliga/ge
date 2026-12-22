@@ -6,6 +6,7 @@
 // ge:skill shooter
 // ge:test tests/rtcw_game_harm_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -246,7 +247,7 @@ void shed_plates(RtcwGameRules& r, int32_t slot) {
 
 int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   if (!r.game.single()) return rtcw_match_harm(r, blow);
-  if (!rtcw_is_body(r, blow.target)) return 0;
+  if (!rtcw_is_body(r, blow.target) || rtcw_out_of_play(r)) return 0;
   if (!rtcw_campaign_may_harm(r.campaign, blow.target, blow.attacker)) return 0;
   const RtcwEnt& e = r.game.ents[size_t(blow.target)];
   gc::RtcwPlayerState& ps = state_of(r, blow.target);
