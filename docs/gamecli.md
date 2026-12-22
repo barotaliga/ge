@@ -91,6 +91,9 @@ player's agent installs it with `secli skill > ~/.claude/skills/shooters-edge/SK
   (`engine/server/config.hpp`'s layers, in this process) and says where each value came from. A
   CLI that serves several games names the one meant with `Spec::server_game_of`, and tells the
   dedicated program with `Spec::dedicated_words`.
+- **A running server is asked in its game's language** (`server info`, `servers`, `players`, `rcon`,
+  `route`): a CLI that serves several games gives the protocol and the ports of the one meant with
+  `Spec::asks_of`.
 - **Checked and tidied** without running (`engine/console/cfg_tidy.hpp`): `settings check` and
   `server check` read a cfg (every config of the player's above, the install's `server.cfg`, or a file
   named) and list each line that sets a setting the game lacks (with the nearest name), a value
