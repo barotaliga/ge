@@ -176,6 +176,20 @@ TEST(a_shake_is_felt_near_by_fades_and_ends) {
   CHECK(s.at(3050).angles[0] == 0);
 }
 
+TEST(a_harder_shake_told_by_a_match_lasts_longer) {
+  Standing s;
+  cl::rtcw_eye_rock(s.eye, .5f, s.rng, 1000);
+  float early = 0, late = 0;
+  for (int32_t ms = 1000; ms < 1100; ms += 5)
+    early = std::max(early, std::fabs(s.at(ms).angles[1]));
+  for (int32_t ms = 1200; ms < 1250; ms += 5) late = std::max(late, std::fabs(s.at(ms).angles[1]));
+  CHECK(early > 4 && early <= 8 && late > 0 && late < 2);
+  CHECK(s.at(1250).angles[1] == 0);
+  cl::rtcw_eye_rock(s.eye, 1, s.rng, 2000);
+  CHECK(s.at(2900).angles[1] != 0);
+  CHECK(s.at(3000).angles[1] == 0);
+}
+
 TEST(no_more_than_four_shakes_run_at_once) {
   Standing s;
   for (int k = 0; k < 4; ++k) cl::rtcw_eye_shake(s.eye, .01f, 500, kHere, 200, 1000);

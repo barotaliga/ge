@@ -17,6 +17,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_host_page.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 
@@ -226,4 +227,40 @@ TEST(the_look_is_read_from_the_packs_and_refused_without_their_letters) {
   CHECK(menu::load_rtcw_look([](std::string_view, std::vector<uint8_t>&) {
           return std::span<const uint8_t>{};
         }) == nullptr);
+}
+
+TEST(a_match_is_started_with_what_its_page_says) {
+  ui::Menu m = menu::build_menu(menu::rtcw_menu());
+  ge::console::Console console;
+  std::string line;
+  console.add_command("hostdedicated", "hostdedicated: test",
+                      [&](ge::console::Console&, const ge::console::Args& a) {
+                        line.clear();
+                        for (size_t i = 1; i < a.size(); ++i) line += std::string(a[i]) + "|";
+                      });
+  const std::vector<std::string> maps = {"escape1", "mp_beach", "mp_depot"};
+  menu::Host host;
+  host.console = &console;
+  host.table = &menu::rtcw_menu();
+  host.maps = maps;
+  host.reading = true;
+  CHECK(m.page("multi")->find("host")->opens == menu::kRtcwHostPage);
+  m.open(menu::kRtcwHostPage);
+  ui::Page& page = *m.page(menu::kRtcwHostPage);
+  host.table->fill(host, page);
+  CHECK(page.find("map")->choices == (std::vector<std::string>{"mp_beach", "mp_depot"}));
+  page.find("map")->choice = 1;
+  page.find("g_gametype")->choice = 1;
+  page.find("bot_minplayers")->choice = 2;
+  page.find("g_userTimeLimit")->choice = 2;
+  page.find("sv_password")->entry = "a \"b\" c";
+  const ui::MenuEvent start{ui::EventKind::activated, std::string(menu::kRtcwHostPage), "start"};
+  CHECK(host.table->act(host, m, start));
+  CHECK_MSG(line.starts_with("mp_depot|g_gametype|6|g_userTimeLimit|10|g_maxlives|0|"), line);
+  CHECK_MSG(line.find("|bot_minplayers|6|g_spSkill|2|sv_password|") != std::string::npos, line);
+  CHECK_MSG(line.find("sv_hostname") == std::string::npos, line);
+  // With the campaign's packs alone there is nothing to start.
+  host.maps = {"escape1"};
+  host.table->fill(host, page);
+  CHECK(page.find("start")->disabled && menu::rtcw_host_line(page).empty());
 }

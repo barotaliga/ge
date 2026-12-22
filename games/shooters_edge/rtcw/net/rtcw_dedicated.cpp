@@ -21,6 +21,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/net/live_settings.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/rtcw/net/rtcw_dedicated_parts.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve_level.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 #include "shooters_edge/rtcw/server/rtcw_save.hpp"
@@ -166,20 +167,10 @@ void keep_save(Game& g, const sv::RtcwOwnSave& save) {
   if (!kept) g.said.push_back("The game could not be saved as \"" + save.slot + "\".");
 }
 
-void take_printed(Game& g) {
-  std::string& text = g.serve.printed;
-  for (size_t at = 0; at < text.size();) {
-    const size_t stop = std::min(text.find('\n', at), text.size());
-    if (stop > at) g.said.push_back(text.substr(at, stop - at));
-    at = stop + 1;
-  }
-  text.clear();
-}
-
 // What the last frame left for the server to do: saves to keep, a level to go to, the end.
 void look_after(Game& g) {
   for (const sv::RtcwOwnSave& save : std::exchange(g.serve.saves, {})) keep_save(g, save);
-  take_printed(g);
+  rtcw_take_printed(g.serve, g.said);
   for (const std::string& line : std::exchange(g.serve.asked, {}))
     g.said.push_back("The level asked for \"" + line + "\", which this server does not run.");
   const RtcwServePassage way = rtcw_serve_passage(g.serve);
@@ -261,12 +252,7 @@ void frame(void* game) {
   if (g.open) pass(g, g.clock_us += kPassUs);
 }
 
-int people(const void* game) {
-  const auto& slots = of(game).serve.host.end.slots;
-  return static_cast<int>(std::count_if(slots.begin(), slots.end(), [](const auto& slot) {
-    return slot.state >= g3::SlotState::connected;
-  }));
-}
+int people(const void* game) { return rtcw_people(of(game).serve); }
 
 uint64_t hash(const void* game) {
   const Game& g = of(game);
@@ -326,18 +312,11 @@ std::string drop_error(void* game) {
   return g.fault_told = g.serve.fault;
 }
 
-void crash(void* game, const std::string& text) {
-  auto& end = of(game).serve.host.end;
-  for (size_t n = 0; n < end.slots.size(); n++)
-    if (end.slots[n].state >= g3::SlotState::connected)
-      g3::server_drop(end, static_cast<int>(n), text);
-}
+void crash(void* game, const std::string& text) { rtcw_let_all_go(of(game).serve, text); }
 
 void quit(void* game, const std::string& reason, bool restart) {
   Game& g = of(game);
-  if (!g.open) return;
-  crash(game, !reason.empty() ? reason : restart ? "Server restarted" : "Server quit");
-  gen3_host_flush(g.serve.host, std::max<int64_t>(g.serve.last_us, 0));
+  if (g.open) rtcw_say_goodbye(g.serve, reason, restart);
 }
 
 void maps(const void* game, std::vector<std::string>& out) {
