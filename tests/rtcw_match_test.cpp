@@ -234,6 +234,10 @@ TEST(one_who_joins_late_waits_for_the_wave) {
   f.type(0, {"team", "b"});
   CHECK(f.waits(0));
   CHECK(!f.ent(0).r.linked && !f.ent(64).r.linked);
+  // With no friend to look through it hangs there, and its commands go on being counted.
+  f.until(62500);
+  CHECK(f.waits(0) && f.ps(0).move_type == gc::kRtcwMoveSpectator);
+  CHECK(f.ps(0).command_time == f.now);
   f.until(64000);
   CHECK(!f.waits(0) && f.ps(0).stats[gc::kRtcwStatHealth] == 100);
 }

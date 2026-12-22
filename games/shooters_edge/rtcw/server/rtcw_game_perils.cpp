@@ -157,7 +157,7 @@ void scald(RtcwGameRules& r, int32_t slot, bool suited) {
   rtcw_harm(r, {.target = slot,
                 .damage = kByDepth * p.depth,
                 .cause = cause_of(r, gc::kRtcwDeathLava, gc::kRtcwMpDeathLava)});
-  cry(r, slot, "sound/world/hurt_me.wav");
+  if (r.game.single()) cry(r, slot, "sound/world/hurt_me.wav");
   // The player's own cry sets when it next hurts; nothing shows a character's wounds.
   if (is_cast(r, slot)) w.quiet_until = now + kAgainMs;
 }

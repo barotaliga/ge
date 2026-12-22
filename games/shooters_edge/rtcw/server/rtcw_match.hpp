@@ -179,8 +179,9 @@ bool rtcw_match_typed(RtcwGameRules& r, int slot, const std::vector<std::string_
 void rtcw_match_give_up(RtcwGameRules& r, int slot);
 void rtcw_match_to_limbo(RtcwGameRules& r, int slot, bool leave_body);
 bool rtcw_match_in_limbo(const RtcwGameRules& r, int slot);
-// Buttons pressed by one that watches. True: it follows someone, and does not move of its own.
-bool rtcw_match_watch(RtcwGameRules& r, int slot, int32_t pressed);
+// Buttons pressed by one that watches, in a command of time `at_ms`. True: it follows someone or
+// waits to come back, and does not move of its own.
+bool rtcw_match_watch(RtcwGameRules& r, int slot, int32_t pressed, int32_t at_ms);
 // A living player's command of `ms`: healing and what wears off by the second.
 void rtcw_match_lived(RtcwGameRules& r, int slot, int32_t ms);
 // The dead `slot` stands up where it lies, with all it carried and half its health.

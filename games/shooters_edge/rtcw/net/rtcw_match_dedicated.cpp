@@ -94,18 +94,35 @@ bool has_file(const Game& g, const std::string& path) {
   return !gc::content::find_file(g.files, path, store).empty();
 }
 
-// The kind of match asked for, unless the map is not laid out for it: then the objectives.
-int32_t type_for(Game& g, const std::string& map) {
+// Whether `map`, whose world is flagged so, is laid out for that kind of match. A map says which
+// kinds it leaves out, and the checkpoints need a script of their own.
+bool laid_out(const Game& g, const std::string& map, int32_t flags, int32_t type) {
+  constexpr int32_t kNoObjectives = 1, kNoStopwatch = 2, kNoCheckpoints = 4;
+  switch (type) {
+    case gc::kRtcwGameObjective:
+      return (flags & kNoObjectives) == 0;
+    case gc::kRtcwGameStopwatch:
+      return (flags & kNoStopwatch) == 0;
+    default:
+      return (flags & kNoCheckpoints) == 0 && has_file(g, sv::rtcw_match_script_file(map, type));
+  }
+}
+
+// The kind of match asked for, unless the map is not laid out for it: then the objectives, or the
+// checkpoints on a map with nothing else.
+int32_t type_for(Game& g, const std::string& map, int32_t flags) {
   const con::Cvar* asked = g.cvars.find("g_gametype");
   const std::string& text = asked->has_latched ? asked->latched : asked->value;
   int32_t type = gc::rtcw_multi_game_type(std::atoi(text.c_str()));
   if (!asked->has_latched && g.set_aside != 0) type = g.set_aside;
   g.set_aside = 0;
-  if (type == gc::kRtcwGameObjective || has_file(g, sv::rtcw_match_script_file(map, type)))
-    return type;
-  g.said.push_back(map + " is not laid out for that kind of match, so its objectives are played.");
+  if (laid_out(g, map, flags, type)) return type;
+  const bool holds = !laid_out(g, map, flags, gc::kRtcwGameObjective) &&
+                     laid_out(g, map, flags, gc::kRtcwGameCheckpoint);
+  g.said.push_back(map + " is not laid out for that kind of match, so its " +
+                   (holds ? "checkpoints" : "objectives") + " are played.");
   g.set_aside = type;
-  return gc::kRtcwGameObjective;
+  return holds ? gc::kRtcwGameCheckpoint : gc::kRtcwGameObjective;
 }
 
 bool start_map(Game& g, const std::string& name, bool cheats) {
@@ -115,7 +132,9 @@ bool start_map(Game& g, const std::string& name, bool cheats) {
     g.said.push_back(why);
     return false;
   }
-  const int32_t type = type_for(g, fresh->name);
+  const int32_t type = type_for(g, fresh->name, fresh->map.entities.empty()
+                                                  ? 0
+                                                  : std::atoi(fresh->map.entities[0].get_any_case("spawnflags").c_str()));
   g.cvars.set("g_gametype", std::to_string(type), con::Source::code);
   sv::rtcw_match_settings_start(g.cvars, g.serve.settings_told);
   sv::RtcwRulesSettings& set = g.serve.rules.set;

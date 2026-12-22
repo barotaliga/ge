@@ -5,13 +5,14 @@
 //
 //   --server=<host:port>  the server; without it (the smoke run) the lab says "not run".
 //   --script=<file>       lines of `<seconds> <player> <word> <rest>`; '#' begins a remark.
-//   --out=<file>          the transcript.
+//   --transcript=<file>   the transcript.
 //
 // THE WORDS of a script (players count from 1; a player joins at his first line):
 //   say anything for the server:  `server team r 0 3 0 0`
 //   the hands:  `go <forward> <side>`, `jump 0|1`, `fire 0|1`, `use 0|1`, `duck 0|1`,
 //               `key +reload` (every word of the game's own keys), `setup <n>`
-//   the eyes:   `look <pitch> <yaw>`, `at <x> <y> <z>`, `face <client number>`
+//   the eyes:   `look <pitch> <yaw>`, `at <x> <y> <z>`, `face <client number>`,
+//               `sight <weapon number>`: the nearest thrown one of that weapon
 //   the way:    `to <x> <y> <z>` walks there in a straight line and stops
 //   `leave`, `join`; `vanish`: no goodbye, he is just gone; `rcon <password> <line>`;
 //   `record <file>`, `recorded`; `where`: his place and state in the transcript
@@ -26,7 +27,7 @@
 #include <chrono>
 #include <cmath>
 #include <fstream>
-#include <map>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <sstream>
@@ -83,8 +84,8 @@ struct Player {
   bool walks = false, looks_at = false;
   sh::Vec3f to, at;
   int faces = -1;
+  int32_t lies = 0;       // the weapon whose nearest thrown one he looks at
   std::string state;      // as last told
-  std::map<std::string, int> kinds;
   uint64_t frames = 0, levels = 0;
   int64_t misses = 0, answers = 0;
   float worst = 0;
@@ -124,7 +125,7 @@ bool joins(Run& run, size_t who) {
   }
   p.remote = std::make_unique<cn::Remote>();
   p.remote->game = [] { return cn::net_module("rtcw"); };
-  p.remote->packs_from = &run.files.packs;
+  p.remote->packs_from = &run.files.vfs;
   cn::JoinConfig cfg;
   cfg.name = "ge" + std::to_string(who + 1);
   cn::remote_start(*p.remote, p.link, run.server, cfg);
@@ -176,12 +177,14 @@ void does(Run& run, const Line& line) {
     const auto& me = half(p).join->end.stream.newest.player;
     r.view.x = to.x - float(me.delta_angles[0]) * 360 / 65536;
     r.view.y = to.y - float(me.delta_angles[1]) * 360 / 65536;
-    p.looks_at = false, p.faces = -1;
+    p.looks_at = false, p.faces = -1, p.lies = 0;
   } else if (line.word == "at") {
     rest >> p.at.x >> p.at.y >> p.at.z;
     p.looks_at = true, p.faces = -1;
   } else if (line.word == "face") {
     rest >> p.faces;
+  } else if (line.word == "sight") {
+    rest >> p.lies;
   } else if (line.word == "to") {
     rest >> p.to.x >> p.to.y >> p.to.z;
     p.walks = true;
@@ -245,6 +248,16 @@ void aims(Player& p) {
         at = {e.pos.base[0], e.pos.base[1], e.pos.base[2]};
         aims = true;
       }
+  float nearest = std::numeric_limits<float>::max();
+  for (int i = 0; p.lies != 0 && i < stream.newest.entity_count; ++i) {
+    const auto& e = stream.entity(stream.newest, i);
+    if (e.number < cn::kRtcwMaxClients || e.weapon != p.lies) continue;
+    const float away = std::hypot(e.pos.base[0] - me.origin[0], e.pos.base[1] - me.origin[1]);
+    if (away >= nearest) continue;
+    nearest = away;
+    at = {e.pos.base[0], e.pos.base[1], e.pos.base[2]};
+    aims = true;
+  }
   const auto turn = [&me](int k) { return float(me.delta_angles[k]) * 360 / 65536; };
   if (aims) {
     const float x = at.x - me.origin[0], y = at.y - me.origin[1], z = at.z - me.origin[2] - kEye;
@@ -371,7 +384,7 @@ void run_lab(gl::Lab& lab) {
   size_t most = 0;
   for (const Line& line : script) most = std::max(most, line.who + 1);
   run.players.resize(most);
-  if (const std::string out = lab.arg("out"); !out.empty()) run.out.open(out);
+  if (const std::string told = lab.arg("transcript"); !told.empty()) run.out.open(told);
 
   using Clock = std::chrono::steady_clock;
   const auto start = Clock::now();
@@ -428,7 +441,7 @@ const gl::LabSpec kSpec{
      {"script", "", "what each player does, and when"},
      {"seconds", "0", "wall seconds at least; the script's last line and one more otherwise"},
      {"events", "0", "1: each player's own events and missed moves in the transcript too"},
-     {"out", "", "the transcript's file"}},
+     {"transcript", "", "the transcript's file"}},
     "",
     run_lab,
 };

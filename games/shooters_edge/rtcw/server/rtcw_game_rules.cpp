@@ -831,7 +831,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
     return;
   }
   if (seat.state == RtcwSeatState::kPlaying &&
-      (r.game.single() || !rtcw_match_watch(r, slot, pressed))) {
+      (r.game.single() || !rtcw_match_watch(r, slot, pressed, cmd.server_time))) {
     std::vector<int32_t> touched;
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
     rtcw_recoil(r, slot, cmd);

@@ -428,7 +428,7 @@ void rtcw_match_to_limbo(RtcwGameRules& r, int slot, bool leave_body) {
     if (i != slot && fighter_of(r, i).follows == slot) follow_next(r, i);
 }
 
-bool rtcw_match_watch(RtcwGameRules& r, int slot, int32_t pressed) {
+bool rtcw_match_watch(RtcwGameRules& r, int slot, int32_t pressed, int32_t at_ms) {
   RtcwMatchPlayer& f = fighter_of(r, slot);
   const bool waits = rtcw_match_in_limbo(r, slot);
   if (f.watching == RtcwWatching::kNone && !waits) return false;
@@ -446,6 +446,13 @@ bool rtcw_match_watch(RtcwGameRules& r, int slot, int32_t pressed) {
     for (int i = 0; i < 3; ++i) ps.origin[i] = seen.origin[i];
     ps.origin[2] += kAbove;
     rtcw_turn_view(r, slot, seen.view_angles);
+  }
+  if (waits && f.watching != RtcwWatching::kFollow) {
+    // With nobody of its side to look through it hangs where it fell, but its commands count: a
+    // client whose clock stands calls the connection broken.
+    gc::RtcwPlayerState& ps = state_of(r, slot);
+    ps.move_type = gc::kRtcwMoveSpectator;
+    ps.command_time = std::max(ps.command_time, at_ms);
   }
   return waits || f.watching == RtcwWatching::kFollow;
 }

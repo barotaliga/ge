@@ -31,8 +31,12 @@ void RtcwServe<R>::rules_start(bool restart, uint32_t seed, const std::string& /
   const std::vector<std::string> before = std::exchange(rules.texts, {});
   sv::rtcw_rules_start(rules, this->entities, collide, this->time, seed);
   // Without the rules' own name here the original release's client leaves as it loads.
-  constexpr int32_t kTextRules = 12;
-  if (!rules.game.single()) sv::rtcw_set_text(rules, kTextRules, "RTCW-MP");
+  constexpr int32_t kTextTrack = 2, kTextPlace = 3, kTextRules = 12;
+  if (!rules.game.single()) {
+    sv::rtcw_set_text(rules, kTextRules, "RTCW-MP");
+    sv::rtcw_set_text(rules, kTextTrack, rules.level.music);
+    sv::rtcw_set_text(rules, kTextPlace, rules.level.message);
+  }
   if (!restart) return;
   // The players stay: they are told what the level said before and says no more or otherwise.
   for (size_t n = 0; n < std::min(before.size(), rules.texts.size()); ++n)
@@ -134,6 +138,15 @@ void RtcwServe<R>::rules_move(int slot, const gc::RtcwCommand& cmd,
 
 template <RtcwRelease R>
 void RtcwServe<R>::rules_words(int slot, const std::vector<std::string_view>& words) {
+  constexpr std::array<std::string_view, 3> kAlways = {"team", "setspawnpt", "score"};
+  constexpr int32_t kWordGapMs = 800;
+  if (paces_words && !words.empty() &&
+      std::ranges::none_of(kAlways, [&](std::string_view w) { return words[0].starts_with(w); })) {
+    int32_t& next = next_word_ms[size_t(slot)];
+    const int32_t left = next - rules.game.level_time;
+    next = rules.game.level_time + kWordGapMs;
+    if (left > 0 && left <= kWordGapMs) return;  // more: the clock of a level before this one
+  }
   sv::rtcw_rules_typed(rules, slot, words);
 }
 template <RtcwRelease R>
@@ -260,6 +273,8 @@ bool rtcw_serve_open(RtcwServe<R>& serve, ge::net::Transport& socket, const Rtcw
   if (config.settings && R == RtcwRelease::kMulti)
     sv::rtcw_match_settings_add(*config.settings, serve.rules.set);
   if (!gen3_host_open(serve.host, socket, config.host, error)) return false;
+  bool& paced = serve.host.end.config.flood_protect;
+  if (R == RtcwRelease::kMulti) serve.paces_words = std::exchange(paced, false);
   serve.serve_open(gc::kRtcwMaxEntities, kRtcwMaxClients);
   return true;
 }
