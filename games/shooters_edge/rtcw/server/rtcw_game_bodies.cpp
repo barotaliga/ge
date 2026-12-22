@@ -113,6 +113,11 @@ void rtcw_show_player(RtcwGameRules& r, int slot, bool snap) {
   const bool dead = ps.move_type == gc::kRtcwMoveDead;
   e.r.contents = !there ? 0 : dead ? gc::kRtcwCorpse : gc::kRtcwBody;
   e.r.sv_flags = r.set.release == gc::RtcwRelease::kSingle ? kRtcwSvCapsule : 0;
+  // A multiplayer watcher is nowhere in the level.
+  if (!r.game.single() && r.match.players[size_t(slot)].watching != RtcwWatching::kNone) {
+    if (e.r.linked) g3::space_unlink(r.space, e);
+    return;
+  }
   g3::space_link(r.space, e);
 }
 

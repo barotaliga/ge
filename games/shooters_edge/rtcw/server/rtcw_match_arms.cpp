@@ -14,6 +14,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
 
 namespace shooters_edge::server {
@@ -145,7 +146,7 @@ void rtcw_match_fire(RtcwGameRules& r, int32_t slot) {
   const int32_t weapon = r.game.clients[size_t(slot)].weapon;
   const gc::RtcwGun* gun = gc::rtcw_mp_gun(weapon);
   if (!gun) {
-    rtcw_match_launch(r, slot);
+    if (!rtcw_match_launch(r, slot)) rtcw_match_throw_pack(r, slot);
     return;
   }
   if (weapon == gc::kRtcwMpWeaponKnife) {

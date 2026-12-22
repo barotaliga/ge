@@ -52,12 +52,21 @@ struct RtcwMatchPlayer {
   bool first_body = true;                            // it has had no body for this side yet
   int32_t past_second = 0;                           // ms run since its last whole second
   std::array<int32_t, gc::kRtcwListEntries> kept{};  // its own kept values while it watches
+  int32_t held = 0;                                  // the gun in its hands as it fell
+  bool let_go = false;                               // the drop button is still down
+  int32_t carries = -1;                              // an objective: the entity it lay at
+  int32_t packs = 0;  // how many of the packs it threw a teammate took
 };
 
 // A place to fight for that a player may ask to appear by.
 struct RtcwObjectivePlace {
   sh::Vec3f origin;
   std::string words;
+};
+
+// Something the map's script is told of (rtcw_match_items.hpp): the script's name, and the word.
+struct RtcwMatchCall {
+  std::string_view script, word;
 };
 
 struct RtcwMatch {
@@ -67,6 +76,7 @@ struct RtcwMatch {
   std::array<int32_t, 2> scores{};   // the Axis, the Allies
   std::array<int32_t, 8> laid_at{};  // when each body was laid; 0: none there
   int32_t next_body = 0;
+  std::vector<RtcwMatchCall> calls;  // this frame's
 };
 
 // The entities the fallen lie in: the first eight after the players'.

@@ -168,8 +168,8 @@ void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
       constexpr float kTurnedAway = 0.6f, kGlanceStray = 2800;
       const Shooter guard = shooter_of(r, met.entity, gun);
       if (sh::dot(blow.way, guard.way.forward) < kTurnedAway) {
-        gc::rtcw_add_event(r.game.clients[size_t(met.entity)], kRtcwSpEventSound,
-                           rtcw_file_number(r, kRtcwSpTextSounds, "bulletRicochet"));
+        rtcw_tell_player(r, met.entity, kRtcwSpEventSound,
+                         rtcw_file_number(r, kRtcwSpTextSounds, "bulletRicochet"));
         blow.way = guard.way.forward;
         end = aimed_at(r, guard, gc::kRtcwShotReach, kGlanceStray);
         from = guard.eye;

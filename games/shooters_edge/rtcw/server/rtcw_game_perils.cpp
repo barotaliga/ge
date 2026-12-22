@@ -70,9 +70,7 @@ bool is_cast(const RtcwGameRules& r, int32_t entity) {
 }
 
 void cry(RtcwGameRules& r, int32_t slot, std::string_view sound) {
-  gc::rtcw_add_event(r.game.clients[size_t(slot)],
-                     r.game.single() ? kRtcwSpEventSound : kRtcwMpEventSound,
-                     rtcw_file_number(r, kRtcwSpTextSounds, sound));
+  rtcw_tell_player(r, slot, kRtcwSpEventSound, rtcw_file_number(r, kRtcwSpTextSounds, sound));
 }
 
 int32_t cause_of(const RtcwGameRules& r, int32_t single, int32_t multi) {

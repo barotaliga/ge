@@ -20,6 +20,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_spots.hpp"
 
 namespace shooters_edge::server {
@@ -320,7 +321,10 @@ void rtcw_match_to_limbo(RtcwGameRules& r, int slot, bool leave_body) {
   gc::RtcwPlayerState& ps = state_of(r, slot);
   RtcwMatchPlayer& f = fighter_of(r, slot);
   std::ranges::copy(ps.persistant, f.kept.begin());
-  if (leave_body) rtcw_match_lay_body(r, slot);
+  if (leave_body) {
+    rtcw_match_leave_gun(r, slot);
+    rtcw_match_lay_body(r, slot);
+  }
   RtcwEnt& e = r.game.ents[size_t(slot)];
   if (e.r.linked) g3::space_unlink(r.space, e);
   ps.move_flags |= gc::kRtcwFlagLimbo | kMoveFollow;
@@ -377,6 +381,7 @@ void rtcw_match_lived(RtcwGameRules& r, int slot, int32_t ms) {
 void rtcw_match_frame(RtcwGameRules& r) {
   rtcw_match_tell_places(r);
   rtcw_match_bodies_frame(r);
+  rtcw_match_items_frame(r);
   for (int slot = 0; slot < int(r.seats.size()); ++slot) {
     RtcwSeat& seat = r.seats[size_t(slot)];
     if (seat.state != RtcwSeatState::kPlaying) continue;
@@ -422,7 +427,12 @@ bool rtcw_match_typed(RtcwGameRules& r, int slot, const std::vector<std::string_
     return true;
   }
   if (!g3::same_word(words[0], "team")) return false;
-  if (words.size() < 2) return true;
+  if (words.size() < 2) {
+    static constexpr std::string_view kSides[] = {"Free", "Red", "Blue", "Spectator"};
+    r.out.push_back(
+        {slot, "print \"" + std::string(kSides[std::clamp(seat.team, 0, 3)]) + " team\n\""});
+    return true;
+  }
   // After the side: the class, the gun, the pistol and the grenade its side has anyway, the skin.
   const auto word = [&](size_t n) { return n < words.size() ? number_of(words[n]) : 0; };
   f.next_class = std::clamp(word(2), 0, 3);

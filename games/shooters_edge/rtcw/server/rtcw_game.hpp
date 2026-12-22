@@ -38,8 +38,8 @@ struct RtcwGame {
   int32_t level_time = 0, previous_time = 0, start_time = 0;  // ms
   std::vector<RtcwEnt> ents;                                  // by entity number
   std::vector<gc::RtcwPlayerState> clients;                   // by slot
-  std::vector<RtcwSpEntity> sp;  // by entity number; empty in multiplayer
-  RtcwSpace* space = nullptr;    // null until the server links one
+  std::vector<RtcwSpEntity> sp;                               // what the map said of each
+  RtcwSpace* space = nullptr;                                 // null until the server links one
   // What the clients' bodies play; the server hands in where its files are read from.
   RtcwBodyAnims anims;
 
@@ -47,7 +47,7 @@ struct RtcwGame {
 };
 
 // `g` made ready for a new level of `game_type` at `skill`: every entity and slot empty, the
-// clocks at zero, single player's half there only in single player.
+// clocks at zero.
 inline void rtcw_game_begin(RtcwGame& g, int32_t game_type, int32_t skill) {
   g = RtcwGame{};
   g.game_type = game_type;
@@ -55,7 +55,7 @@ inline void rtcw_game_begin(RtcwGame& g, int32_t game_type, int32_t skill) {
   g.anims.release = g.single() ? gc::RtcwRelease::kSingle : gc::RtcwRelease::kMulti;
   g.ents.assign(gc::kRtcwMaxEntities, RtcwEnt{});
   g.clients.assign(kRtcwGameClients, gc::RtcwPlayerState{});
-  if (g.single()) g.sp.assign(gc::kRtcwMaxEntities, RtcwSpEntity{});
+  g.sp.assign(gc::kRtcwMaxEntities, RtcwSpEntity{});
 }
 
 }  // namespace shooters_edge::server

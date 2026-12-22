@@ -131,14 +131,13 @@ void bounce(RtcwGameRules& r, RtcwMissileInAir& m, RtcwFlight& flight, const Rtc
   const int32_t was = r.game.previous_time, now = r.game.level_time;
   // One that lies under water bounces no less: nothing tells it it is there.
   const RtcwBounceAt at{.hit_ms = was + int32_t(float(now - was) * met.fraction), .now = now};
-  const int32_t bounced = r.game.single() ? kRtcwSpEventBounce : kRtcwMpEventBounce;
   const bool goes = rtcw_missile_bounce(flight, met, at);
   if (met.normal.z > kFloor) e.s.ground_entity = met.entity;
   e.s.pos = flight.path;
   e.r.origin = flight.at;
   if (goes) {
     if (!met.start_solid && !rtcw_is_body(r, met.entity))
-      rtcw_tell_on(r, e, m.lid ? kRtcwSpEventLidBounce : bounced,
+      rtcw_tell_on(r, e, m.lid ? kRtcwSpEventLidBounce : kRtcwSpEventBounce,
                    m.lid ? 0 : met.surface_flags >> kSurfaceKinds);
     return;
   }
@@ -170,6 +169,11 @@ bool lies_on(RtcwGameRules& r, RtcwMissileInAir& m) {
 bool go_on(RtcwGameRules& r, RtcwMissileInAir& m) {
   RtcwEnt& e = r.game.ents[size_t(m.entity)];
   if (m.unarmed && !lies_on(r, m)) return false;
+  if (m.unarmed && e.r.contents == 0) {  // it sinks, and strikes nothing on the way
+    e.r.origin = {e.s.pos.base[0], e.s.pos.base[1], e.s.pos.base[2]};
+    g3::space_link(r.space, e);
+    return true;
+  }
   if (!m.lid) warn(r, m);
   RtcwFlight flight = rtcw_missile_flight(e);
   sh::Vec3f way = g3::path_at(path_of(e.s.pos), r.game.level_time) - flight.at;

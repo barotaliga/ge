@@ -18,6 +18,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 
 namespace shooters_edge::server {
 
@@ -25,8 +26,7 @@ namespace g3 = ge::gen3;
 
 namespace {
 
-constexpr int32_t kKeptHits = 1;      // the health it took off enemies, less off its own side
-constexpr int32_t kTextSounds = 320;  // the first of the files a client hears by number
+constexpr int32_t kKeptHits = 1;  // the health it took off enemies, less off its own side
 
 gc::RtcwPlayerState& state_of(RtcwGameRules& r, int32_t slot) {
   return r.game.clients[size_t(slot)];
@@ -84,8 +84,8 @@ void cry(RtcwGameRules& r, int32_t slot) {
       {"sound/multiplayer/allies/a-medic3.wav", "sound/multiplayer/allies/a-medic2.wav"}};
   const size_t side = r.seats[size_t(slot)].team == kRtcwTeamAxis ? 0 : 1;
   const auto which = size_t(ge::core::int_in(r.dice, 0, 1));
-  gc::rtcw_add_event(state_of(r, slot), kRtcwMpEventSound,
-                     rtcw_file_number(r, kTextSounds, kCries[side][which]));
+  rtcw_tell_player(r, slot, kRtcwSpEventSound,
+                   rtcw_file_number(r, kRtcwSpTextSounds, kCries[side][which]));
 }
 
 void settle_score(RtcwGameRules& r, int32_t victim, int32_t killer) {
@@ -117,7 +117,7 @@ void rtcw_match_die(RtcwGameRules& r, const RtcwBlow& blow) {
   const int32_t killer = is_player(r, blow.attacker) ? blow.attacker : gc::kRtcwEntityWorld;
   const bool by_hand = blow.cause == gc::kRtcwMpDeathSuicide;
   ps.move_type = gc::kRtcwMoveDead;
-  RtcwEnt& told = rtcw_tell(r, e.r.origin, kRtcwMpEventObituary);
+  RtcwEnt& told = rtcw_tell(r, e.r.origin, kRtcwSpEventObituary);
   told.s.event_parm = blow.cause;
   told.s.other_entity = blow.target;
   told.s.other_entity2 = killer;
@@ -127,6 +127,11 @@ void rtcw_match_die(RtcwGameRules& r, const RtcwBlow& blow) {
 
   int32_t& health = ps.stats[gc::kRtcwStatHealth];
   if (health > gc::kRtcwMpGibLine && !by_hand) cry(r, blow.target);
+  // What it is changing to counts as the gun in its hands.
+  r.match.players[size_t(blow.target)].held = ps.weapon_state == gc::kRtcwMpHandsDropping
+                                                  ? r.seats[size_t(blow.target)].last.weapon
+                                                  : ps.weapon;
+  rtcw_match_let_go(r, blow.target);
   std::fill(std::begin(ps.powerups), std::end(ps.powerups), 0);
   ps.maxs[2] = e.r.maxs.z = kLyingTop;
   e.r.contents = gc::kRtcwCorpse;

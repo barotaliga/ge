@@ -38,7 +38,6 @@ inline constexpr int32_t kRtcwTypeMissile = 3;
 // Single player's events of a missile, on its own entity.
 inline constexpr int32_t kRtcwSpEventBounce = 67, kRtcwSpEventMissileHit = 72,
                          kRtcwSpEventMissileMiss = 73;
-inline constexpr int32_t kRtcwMpEventBounce = 66;
 
 struct RtcwMissileInAir {
   int32_t entity = 0;

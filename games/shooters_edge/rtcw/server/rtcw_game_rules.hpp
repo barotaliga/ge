@@ -91,6 +91,9 @@ struct RtcwRulesSettings {
   int32_t most_lives = 0;
   bool knives_only = false;
   bool friendly_fire = true;  // a teammate's blows hurt
+  // How long each class's charge bar takes to fill.
+  int32_t soldier_charge_ms = 20000, medic_charge_ms = 45000, engineer_charge_ms = 30000,
+          lieutenant_charge_ms = 40000;
   // Single player: the map's entity script (`maps/<map>.script`) and cast script (`.ai`).
   std::string entity_script, cast_script;
   // Single player: the map's two bot maps (`maps/<map>_b0.aas` small, `_b1.aas` large), which the
@@ -154,7 +157,7 @@ struct RtcwGameRules {
   RtcwGame game;
   RtcwSpace space;
   RtcwCampaign campaign;
-  RtcwSpLevel level;  // single player: what the map spawned
+  RtcwSpLevel level;  // what the map spawned
   std::vector<RtcwSeat> seats;
   // Single player: each seated character's move state and last command, by client slot (the
   // campaign fills `campaign.cast_commands`; the frame runs them through the player's move).
@@ -166,16 +169,16 @@ struct RtcwGameRules {
     none.fill(-1);
     return none;
   }();
-  // Single player: the level's doors (rtcw_game_doors.hpp).
+  // The level's doors (rtcw_game_doors.hpp).
   RtcwDoors door_parts;
-  RtcwBreaks breaks;      // single player: what can be broken (rtcw_game_breaks.hpp)
-  RtcwItems items;        // single player: what lies about (rtcw_game_items.hpp)
-  RtcwSwitches switches;  // single player: what sets other things off (rtcw_game_switches.hpp)
-  RtcwFittings fittings;  // single player: lights, alarms and the like (rtcw_game_lights.hpp)
-  RtcwFurnishings furnishings;  // single player: chairs and barrels (rtcw_game_furniture.hpp)
-  RtcwDevices devices;          // single player: turning brushes, wall rockets, emitters
+  RtcwBreaks breaks;            // what can be broken (rtcw_game_breaks.hpp)
+  RtcwItems items;              // what lies about (rtcw_game_items.hpp)
+  RtcwSwitches switches;        // what sets other things off (rtcw_game_switches.hpp)
+  RtcwFittings fittings;        // lights, alarms and the like (rtcw_game_lights.hpp)
+  RtcwFurnishings furnishings;  // chairs and barrels (rtcw_game_furniture.hpp)
+  RtcwDevices devices;          // turning brushes, wall rockets, emitters
   RtcwSwarms swarms;            // single player: bats and the spirits' gates
-  RtcwTargets targets;          // single player: moving parts a shot uses or hurts
+  RtcwTargets targets;          // moving parts a shot uses or hurts
   RtcwMatch match;              // multiplayer: sides, waves, the fallen (rtcw_match.hpp)
   int32_t noises = 0;  // single player: steps, landings and doors the characters could hear
   // Single player: what each client's body took this frame, and the events told at places.

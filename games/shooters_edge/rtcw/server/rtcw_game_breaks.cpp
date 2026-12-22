@@ -176,7 +176,7 @@ bool rtcw_break_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
   b.wait = e.wait;
   b.target = e.target;
 
-  ent.s.type = kRtcwTypeBreakable;
+  ent.s.type = rtcw_type_of(r, kRtcwTypeBreakable);
   if ((e.spawnflags & kShader) != 0) ent.s.flags |= kFlagOwnShader;
   if (!e.model2.empty()) {
     ent.s.model2 = rtcw_file_number(r, kRtcwSpTextModels, e.model2);

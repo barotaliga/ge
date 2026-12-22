@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
 namespace shooters_edge::server {
@@ -36,6 +38,10 @@ RtcwTold& take_number(RtcwGameRules& r) {
   });
 }
 
+int32_t number_of(const RtcwGameRules& r, int32_t event) {
+  return r.game.single() ? event : gc::rtcw_mp_event(event);
+}
+
 // Its entity as new, unlinked.
 RtcwEnt& clear(RtcwGameRules& r, RtcwTold& told) {
   told.since = r.game.level_time;
@@ -56,7 +62,7 @@ RtcwEnt& rtcw_tell(RtcwGameRules& r, sh::Vec3f at, int32_t event) {
   RtcwEnt& e = clear(r, take_number(r));
   e.r.event_time = r.game.level_time;
   e.r.origin = {std::trunc(at.x), std::trunc(at.y), std::trunc(at.z)};
-  e.s.type = kRtcwTypeEvents + event;
+  e.s.type = kRtcwTypeEvents + number_of(r, event);
   for (int i = 0; i < 3; ++i) e.s.origin[i] = e.s.pos.base[i] = e.r.origin[i];
   ge::gen3::space_link(r.space, e);
   return e;
@@ -80,9 +86,17 @@ void rtcw_give_back(RtcwGameRules& r, int32_t entity) {
 
 void rtcw_tell_on(RtcwGameRules& r, RtcwEnt& e, int32_t event, int32_t parm) {
   const auto at = size_t(e.s.event_sequence++ & (gc::kRtcwMaxEvents - 1));
-  e.s.events[at] = event;
+  e.s.events[at] = number_of(r, event);
   e.s.event_parms[at] = parm;
   e.r.event_time = r.game.level_time;
+}
+
+void rtcw_tell_player(RtcwGameRules& r, int32_t slot, int32_t event, int32_t parm) {
+  gc::rtcw_add_event(r.game.clients[size_t(slot)], number_of(r, event), parm);
+}
+
+int32_t rtcw_type_of(const RtcwGameRules& r, int32_t type) {
+  return r.game.single() ? type : gc::rtcw_mp_type(type);
 }
 
 void rtcw_hush(RtcwGameRules& r, RtcwEnt& e) {
@@ -108,7 +122,13 @@ void rtcw_set_text(RtcwGameRules& r, int32_t n, std::string text) {
   r.texts_changed.push_back(n);
 }
 
+void rtcw_say_text(RtcwGameRules& r, int32_t n, std::string text) {
+  if (!r.game.single()) n = gc::rtcw_mp_text(n);
+  if (n != 0) rtcw_set_text(r, n, std::move(text));
+}
+
 int32_t rtcw_file_number(RtcwGameRules& r, int32_t first, std::string_view name, int32_t most) {
+  if (!r.game.single()) first = gc::rtcw_mp_text(first);
   for (int32_t n = 1; n < most; ++n) {
     const int32_t at = first + n;
     const std::string& text = r.texts[size_t(at)];

@@ -20,7 +20,7 @@
 
 namespace shooters_edge::server {
 
-inline constexpr int32_t kRtcwMpEventSound = 67, kRtcwMpEventObituary = 85;
+inline constexpr int32_t kRtcwMpEventSound = 67;
 
 // The blow struck (its causes are multiplayer's): how much health it took.
 int32_t rtcw_match_harm(RtcwGameRules& r, const RtcwBlow& blow);

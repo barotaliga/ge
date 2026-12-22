@@ -8,8 +8,7 @@
 //   medic       1 grenade, their side's machine pistol with no spare, ten syringes, health packs
 //   engineer    8 grenades, their side's machine pistol with 32 spare rounds, dynamite, pliers
 //   lieutenant  1 grenade, any of the machine pistols with one spare magazine, binoculars,
-//   ammunition
-//               packs, the marker smoke and the call for artillery
+//               ammunition packs, the marker smoke and the call for artillery
 //
 // `RtcwMpGun` is the number a client asks for its gun by; one that names none, or one its class may
 // not carry, gives the side's own machine pistol. In a knives only match the guns and the

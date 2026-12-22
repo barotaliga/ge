@@ -85,7 +85,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | class.lieutenant | class 3 Lieutenant | knife, pistol, SMG (MP40, Thompson or Sten; 1 extra mag), binoculars, ammo packs, artillery (binocular-called), smoke grenade (airstrike marker), 1 grenade | game | missing | rank 1:  |
 | class.weapon_choice | spawn weapon numbers | team command's weapon index: 3 MP40, 4 Thompson, 5 Sten, 6 Mauser+sniper rifle, 8 Panzerfaust, 9 Venom (500 rounds), 10 flamethrower (200 fuel); LT above 5 gets the team SMG; invalid gives MP40 (Axis) or Thompson | game | missing | rank 1:  |
 | class.pickup_rules | weapon pickup by class | medics and engineers may only pick up weapons they already carry; lieutenants only MP40, Thompson, Sten; others only when that weapon bank is empty; ammo packs taken by anyone | game | missing | rank 1:  |
-| class.drop | drop secondary weapon | the drop button (soldier and LT) throws the carried two-handed weapon so another can be picked up | game | missing | rank 2:  |
+| class.drop | drop secondary weapon | the drop button (soldier and LT) throws the carried two-handed weapon so another can be picked up | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | class.knifeonly | g_knifeonly 1 | everyone spawns with only the knife (engineers keep dynamite and pliers, medics get 20 syringes and medkit); MG42s don't spawn | game | missing | rank 3:  |
 | class.latch | class change takes effect at spawn | a new class, weapon and skin chosen in limbo is latched and applied at the next (non-revive) spawn | game | done | `rtcw/server/rtcw_match.hpp` |
 
@@ -95,12 +95,12 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
 | tool.charge | class charge bar | one recharge timer per player; each class's full charge time is its g_*ChargeTime; spawning resets it to full | game | missing | rank 1:  |
-| tool.medkit | medic health pack | throwing costs a quarter of g_medicChargeTime; drops a "Med Health" item that sinks away after about 31 s; teammates (not medics) picking it up give the medic 1 point every 4th pickup | game | missing | rank 1:  |
+| tool.medkit | medic health pack | throwing costs a quarter of g_medicChargeTime; drops a "Med Health" item that sinks away after about 31 s; teammates (not medics) picking it up give the medic 1 point every 4th pickup | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | tool.medic_regen | medic regeneration | medics carry a regen powerup: +3 health/s up to max, then +2/s up to 112% of max; others above max lose 1/s | game | done | `rtcw/server/rtcw_match.hpp` |
 | tool.syringe | syringe revive | stabbing a dead teammate within 48 units respawns them where they lie at half their max health, keeping their weapons and ammo; 2 points; "You have been revived by %s!"; revive sound; 2.1 s locked getting up (fast with g_fastres) | game | missing | rank 1:  |
 | tool.revive_invuln | spawn and revive protection | 3 s invulnerability on every MP spawn; revives get g_fastResMsec instead when g_fastres is 1 | game | missing | rank 1:  |
 | tool.revive_push | revived player unstuck | a revived body overlapping others is pushed apart from them | game | missing | rank 3:  |
-| tool.ammopack | lieutenant ammo pack | throwing costs a quarter of g_LTChargeTime; "Ammo Pack" item refills two-handed weapons and adds a grenade up to the class limit (LT/medic 1, soldier 4, engineer 8); 1 point every 3rd pickup by a teammate | game | missing | rank 1:  |
+| tool.ammopack | lieutenant ammo pack | throwing costs a quarter of g_LTChargeTime; "Ammo Pack" item refills two-handed weapons and adds a grenade up to the class limit (LT/medic 1, soldier 4, engineer 8); 1 point every 3rd pickup by a teammate | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | tool.pliers_repair | engineer repairs MG42 | pliers on a destroyed misc_mg42 add 3 per hit up to 255 then restore it to 350 health; "You have repaired the MG42!"; 2 points | game | missing | rank 1:  |
 | tool.dynamite_plant | dynamite planting | thrown dynamite lies unarmed; pliers arm it (+7 per hit to 255): "Arming dynamite...", then "Dynamite is now armed with a 30 second timer!"; 30 s fuse; armed in an objective field: "Dynamite planted near %s!" (or "objective #%d") and team voice sound; 5 points to the planter when it destroys the objective | game | missing | rank 1:  |
 | tool.dynamite_defuse | dynamite defusing | an enemy engineer's pliers on armed dynamite (+3 per hit to 248): "Defusing dynamite..."; then "Axis engineer disarmed the Dynamite!" / "Allied engineer disarmed the Dynamite!", 5 points when it was at an objective | game | missing | rank 1:  |
@@ -118,7 +118,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | --- | --- | --- | --- | --- | --- |
 | limbo.wounded | wounded (revivable) state | at 0 health a player lies dead but revivable; pressing jump sends them to limbo; a medic can revive until then | game | done | `rtcw/server/rtcw_match_harm.hpp` |
 | limbo.gib | gibbed goes to limbo | below -175 health (gibbed) the player goes to limbo at once; below -150 (but above gib) damage also forces limbo with a corpse | game | done | `rtcw/server/rtcw_match_harm.hpp` |
-| limbo.enter | entering limbo | leaves a corpse (body queue) and drops the carried items/weapon unless in a no-drop area, saves score data, follows a living teammate (or stays put), joins the team's deploy queue | game | missing | rank 1:  |
+| limbo.enter | entering limbo | leaves a corpse (body queue) and drops the carried items/weapon unless in a no-drop area, saves score data, follows a living teammate (or stays put), joins the team's deploy queue | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | limbo.follow | limbo spectating | a limbo player cycles only through living teammates; anyone following a player who enters limbo is moved on | game | done | `rtcw/server/rtcw_match.hpp` |
 | limbo.wave | reinforcement waves | everyone in limbo on a team respawns together each time game time wraps a multiple of g_redlimbotime (Axis) or g_bluelimbotime (Allies), default every 30 s | game | done | `rtcw/server/rtcw_match.hpp` |
 | limbo.forcerespawn | g_forcerespawn | in MP sends a dead player to limbo after that many seconds (0 off) | game | missing | rank 3:  |
@@ -361,98 +361,98 @@ Every map entity whose classname is an item spawns that item; IT_TEAM items spaw
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| item.item_clipboard | item_clipboard | SP clipboard; no MP use | game | missing | rank 3:  |
-| item.item_treasure | item_treasure "Treasure Item" | SP treasure; no MP use | game | missing | rank 3:  |
-| item.item_health_small | item_health_small "Small Health" | health 5; heals 5 at skill 3; may go to twice max health | game | missing | rank 1:  |
-| item.item_health | item_health "Med Health" | health 25; the medic's thrown pack ("Med Health"); heals 20 at the MP default skill 3; sinks after about 31 s when thrown | game | missing | rank 1:  |
-| item.item_health_large | item_health_large "Large Health" | health 50; heals 50 at skill 3 | game | missing | rank 1:  |
-| item.item_health_turkey | item_health_turkey "Hot Meal" | health 15; heals 50 at skill 3; multi-stage plate | game | missing | rank 1:  |
-| item.item_health_wall | item_health_wall "Health" | health 25; heals 25 | game | missing | rank 1:  |
-| item.item_stamina_stein | item_stamina_stein "Stamina" | powerup 25; stamina powerup (no fatigue for a while) | game | missing | rank 1:  |
-| item.item_stamina_brandy | item_stamina_brandy "Stamina" | powerup 25; stamina powerup | game | missing | rank 1:  |
-| item.item_armor_body | item_armor_body "Flak Jacket" | armor 75; armor; MP gives no armor by command but the item still adds armor if a map places it | game | missing | rank 1:  |
-| item.item_armor_head | item_armor_head "Armored Helmet" | armor 25; armor helmet | game | missing | rank 1:  |
-| item.weapon_knife | weapon_knife "Knife" | weapon knife; carried by a class in MP | game | missing | rank 1:  |
-| item.weapon_knife2 | weapon_knife2 "Other Knife" | weapon knife2; not an MP weapon (give weapons skips it); second knife slot, unused by classes | game | missing | rank 1:  |
-| item.weapon_luger | weapon_luger "Luger" | weapon luger; carried by a class in MP | game | missing | rank 1:  |
-| item.weapon_mauserRifle | weapon_mauserRifle "Mauser Rifle" | weapon mauser; carried by a class in MP | game | missing | rank 1:  |
-| item.weapon_thompson | weapon_thompson "Thompson" | weapon thompson; carried by a class in MP | game | missing | rank 1:  |
-| item.weapon_sten | weapon_sten "Sten" | weapon sten; carried by a class in MP | game | missing | rank 1:  |
-| item.weapon_colt | weapon_colt "Colt" | weapon colt; carried by a class in MP | game | missing | rank 1:  |
-| item.weapon_mp40 | weapon_mp40 "MP40" | weapon mp40; carried by a class in MP | game | missing | rank 1:  |
-| item.weapon_panzerfaust | weapon_panzerfaust "Panzerfaust" | weapon panzerfaust; carried by a class in MP; soldier only; MP world model multi_pf.md3 | game | missing | rank 1:  |
-| item.weapon_grenadelauncher | weapon_grenadelauncher "Grenade" | weapon grenade_launcher; carried by a class in MP | game | missing | rank 1:  |
-| item.weapon_grenadepineapple | weapon_grenadepineapple "Pineapple" | weapon grenade_pineapple; carried by a class in MP | game | missing | rank 1:  |
-| item.weapon_grenadesmoke | weapon_grenadesmoke "smokeGrenade" | weapon smoke_grenade; carried by a class in MP; the lieutenant's smoke canister that marks an airstrike | game | missing | rank 1:  |
-| item.weapon_smoketrail | MP: weapon_smoketrail "smokeTrail" | weapon smoketrail; carried by a class in MP; internal smoke-trail weapon for the airstrike plane effect | game | missing | rank 1:  |
-| item.weapon_medic_heal | weapon_medic_heal "medicheal" | weapon medkit; carried by a class in MP; the medic's health-pack tool (medkit slot) | game | missing | rank 1:  |
-| item.weapon_dynamite | weapon_dynamite "Dynamite Weapon" | weapon dynamite; carried by a class in MP; the engineer's dynamite | game | missing | rank 1:  |
-| item.weapon_dynamite2 | weapon_dynamite2 "Dynamite Weapon" | weapon dynamite2; not an MP weapon (give weapons skips it); second dynamite slot, unused by classes | game | missing | rank 1:  |
-| item.weapon_venom | weapon_venom "Venom" | weapon venom; carried by a class in MP | game | missing | rank 1:  |
-| item.weapon_flamethrower | weapon_flamethrower "Flamethrower" | weapon flamethrower; carried by a class in MP | game | missing | rank 1:  |
-| item.weapon_sniperScope | weapon_sniperScope "Sniper Scope" | weapon sniperrifle; carried by a class in MP; scoped Mauser (soldier with weapon 6 gets Mauser plus scope) | game | missing | rank 1:  |
-| item.weapon_mortar | weapon_mortar "nopickup(WP_MORTAR)" | weapon mortar; not an MP weapon (give weapons skips it); no pickup; mortar unused in MP | game | missing | rank 1:  |
-| item.weapon_class_special | weapon_class_special "Special" | weapon pliers; carried by a class in MP; the engineer's pliers (arm/defuse/repair) | game | missing | rank 1:  |
-| item.weapon_arty | MP: weapon_arty "Artillery" | weapon arty; carried by a class in MP; the lieutenant's artillery call (binocular target) | game | missing | rank 1:  |
-| item.weapon_medic_syringe | MP: weapon_medic_syringe "Syringe" | weapon medic_syringe; carried by a class in MP; the medic's revive syringe (10 per life) | game | missing | rank 1:  |
-| item.weapon_magicammo | MP: weapon_magicammo "Ammo Pack" | weapon ammo; carried by a class in MP; the lieutenant's thrown ammo pack; tops up two-handed weapons and grenades by class | game | missing | rank 1:  |
-| item.weapon_binoculars | MP: weapon_binoculars "Binoculars" | weapon binoculars; not an MP weapon (give weapons skips it); binoculars weapon slot (lieutenants also get the binocular key item) | game | missing | rank 1:  |
-| item.ammo_9mm_small | ammo_9mm_small "9mm Rounds" | ammo for luger, 30 rounds | game | missing | rank 1:  |
-| item.ammo_9mm | ammo_9mm "9mm" | ammo for luger, 60 rounds | game | missing | rank 1:  |
-| item.ammo_9mm_large | ammo_9mm_large "9mm Box" | ammo for luger, 100 rounds | game | missing | rank 1:  |
-| item.ammo_45cal_small | ammo_45cal_small ".45cal Rounds" | ammo for colt, 20 rounds | game | missing | rank 1:  |
-| item.ammo_45cal | ammo_45cal ".45cal" | ammo for colt, 60 rounds | game | missing | rank 1:  |
-| item.ammo_45cal_large | ammo_45cal_large ".45cal Box" | ammo for colt, 100 rounds | game | missing | rank 1:  |
-| item.ammo_792mm_small | ammo_792mm_small "7.92mm Rounds" | ammo for mauser, 50 rounds | game | missing | rank 1:  |
-| item.ammo_792mm | ammo_792mm "7.92mm" | ammo for mauser, 10 rounds | game | missing | rank 1:  |
-| item.ammo_792mm_large | ammo_792mm_large "7.92mm Box" | ammo for mauser, 50 rounds | game | missing | rank 1:  |
-| item.ammo_30cal_small | ammo_30cal_small ".30cal Rounds" | ammo for garand, 50 rounds | game | missing | rank 3:  |
-| item.ammo_30cal | ammo_30cal ".30cal" | ammo for garand, 50 rounds | game | missing | rank 3:  |
-| item.ammo_30cal_large | ammo_30cal_large ".30cal Box" | ammo for garand, 50 rounds | game | missing | rank 3:  |
-| item.ammo_127mm | ammo_127mm "12.7mm" | ammo for venom, 100 rounds | game | missing | rank 1:  |
-| item.ammo_grenades | ammo_grenades "Grenades" | ammo for grenade_launcher, 5 rounds | game | missing | rank 1:  |
-| item.ammo_grenades_american | ammo_grenades_american "Pineapples" | ammo for grenade_pineapple, 5 rounds | game | missing | rank 1:  |
-| item.ammo_dynamite | ammo_dynamite "Dynamite" | ammo for dynamite, 1 rounds | game | missing | rank 1:  |
-| item.ammo_cell | ammo_cell "Cell" | ammo for tesla, 500 rounds | game | missing | rank 3:  |
-| item.ammo_fuel | ammo_fuel "Fuel" | ammo for flamethrower, 100 rounds | game | missing | rank 1:  |
-| item.ammo_speargun | ammo_speargun "Speargun Bolts" | ammo for speargun, 10 rounds | game | missing | rank 3:  |
-| item.ammo_speargun_co2 | ammo_speargun_co2 "C02 Speargun Bolts" | ammo for speargun_co2, 10 rounds | game | missing | rank 3:  |
-| item.ammo_panzerfaust | ammo_panzerfaust "Panzerfaust Rockets" | ammo for panzerfaust, 5 rounds | game | missing | rank 1:  |
-| item.ammo_rockets | ammo_rockets "Rockets" | ammo for rocket_launcher, 5 rounds | game | missing | rank 3:  |
-| item.ammo_charges | ammo_charges "Charges" | ammo for cross, 2 rounds | game | missing | rank 3:  |
-| item.ammo_monster_attack1 | ammo_monster_attack1 "MonsterAttack1" | ammo for monster_attack1, 60 rounds | game | missing | rank 3:  |
-| item.holdable_medkit | holdable_medkit "Medkit" | holdable medkit (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_wine | holdable_wine "1921 Chateau Lafite" | holdable wine (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_skull | holdable_skull "Skull of Invulnerability" | holdable skull (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_p_water | holdable_p_water "Breather" | holdable water (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_p_elec | holdable_p_elec "Electric Protection" | holdable electric (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_p_fire | holdable_p_fire "Fire Protection" | holdable fire (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_stamina | holdable_stamina "Added Stamina" | holdable stamina (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_book1 | holdable_book1 "Venom Tech Manual" | holdable book1 (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_book2 | holdable_book2 "Project Book" | holdable book2 (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_book3 | holdable_book3 "Dr. Zemph's Journal" | holdable book3 (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_11 | holdable_11 "11" | holdable 11 (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_12 | holdable_12 "12" | holdable 12 (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_13 | holdable_13 "13" | holdable 13 (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.holdable_14 | holdable_14 "14" | holdable 14 (SP inventory item; no MP use) | game | missing | rank 3:  |
-| item.team_CTF_redflag | team_CTF_redflag "Objective" | team 0; the stealable "Objective" (documents, gold) carried as the red-flag powerup; dropped on death; return/steal/capture script triggers | game | missing | rank 1:  |
-| item.team_CTF_blueflag | team_CTF_blueflag "Blue Flag" | team 0; Allied objective item carried as the blue-flag powerup | game | missing | rank 1:  |
-| item.key_skull1 | key_skull1 "Crystal Skull" | key slot 1 | game | missing | rank 3:  |
-| item.key_chalice2 | key_chalice2 "Chalice" | key slot 2 | game | missing | rank 3:  |
-| item.key_eye3 | key_eye3 "Eye of Isis" | key slot 3 | game | missing | rank 3:  |
-| item.key_radio4 | key_radio4 "Field Radio" | key slot 4 | game | missing | rank 3:  |
-| item.key_satchelcharge5 | key_satchelcharge5 "Satchel Charge" | key slot 5 | game | missing | rank 3:  |
-| item.key_binocs | key_binocs "Binoculars" | binocular inventory key; binoculars as an inventory key; lieutenants spawn with it | game | missing | rank 1:  |
-| item.key_goldbar | MP: key_goldbar "Gold Bars" | key slot 7; gold bars key (MP) | game | missing | rank 1:  |
-| item.key_key8 | key_key8 "Key 8" | key slot 8 | game | missing | rank 3:  |
-| item.key_key9 | key_key9 "Key 9" | key slot 9 | game | missing | rank 3:  |
-| item.key_key10 | key_key10 "Key 10" | key slot 10 | game | missing | rank 3:  |
-| item.key_key11 | key_key11 "Key 11" | key slot 11 | game | missing | rank 3:  |
-| item.key_key12 | key_key12 "Key 12" | key slot 12 | game | missing | rank 3:  |
-| item.key_key13 | key_key13 "Key 13" | key slot 13 | game | missing | rank 3:  |
-| item.key_key14 | key_key14 "Key 14" | key slot 14 | game | missing | rank 3:  |
-| item.key_key15 | key_key15 "Key 15" | key slot 15 | game | missing | rank 3:  |
-| item.key_key16 | key_key16 "Key 16" | key slot 16 | game | missing | rank 3:  |
+| item.item_clipboard | item_clipboard | SP clipboard; no MP use | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.item_treasure | item_treasure "Treasure Item" | SP treasure; no MP use | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.item_health_small | item_health_small "Small Health" | health 5; heals 5 at skill 3; may go to twice max health | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.item_health | item_health "Med Health" | health 25; the medic's thrown pack ("Med Health"); heals 20 at the MP default skill 3; sinks after about 31 s when thrown | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.item_health_large | item_health_large "Large Health" | health 50; heals 50 at skill 3 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.item_health_turkey | item_health_turkey "Hot Meal" | health 15; heals 50 at skill 3; multi-stage plate | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.item_health_wall | item_health_wall "Health" | health 25; heals 25 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.item_stamina_stein | item_stamina_stein "Stamina" | powerup 25; stamina powerup (no fatigue for a while) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.item_stamina_brandy | item_stamina_brandy "Stamina" | powerup 25; stamina powerup | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.item_armor_body | item_armor_body "Flak Jacket" | armor 75; armor; MP gives no armor by command but the item still adds armor if a map places it | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.item_armor_head | item_armor_head "Armored Helmet" | armor 25; armor helmet | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_knife | weapon_knife "Knife" | weapon knife; carried by a class in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_knife2 | weapon_knife2 "Other Knife" | weapon knife2; not an MP weapon (give weapons skips it); second knife slot, unused by classes | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_luger | weapon_luger "Luger" | weapon luger; carried by a class in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_mauserRifle | weapon_mauserRifle "Mauser Rifle" | weapon mauser; carried by a class in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_thompson | weapon_thompson "Thompson" | weapon thompson; carried by a class in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_sten | weapon_sten "Sten" | weapon sten; carried by a class in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_colt | weapon_colt "Colt" | weapon colt; carried by a class in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_mp40 | weapon_mp40 "MP40" | weapon mp40; carried by a class in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_panzerfaust | weapon_panzerfaust "Panzerfaust" | weapon panzerfaust; carried by a class in MP; soldier only; MP world model multi_pf.md3 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_grenadelauncher | weapon_grenadelauncher "Grenade" | weapon grenade_launcher; carried by a class in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_grenadepineapple | weapon_grenadepineapple "Pineapple" | weapon grenade_pineapple; carried by a class in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_grenadesmoke | weapon_grenadesmoke "smokeGrenade" | weapon smoke_grenade; carried by a class in MP; the lieutenant's smoke canister that marks an airstrike | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_smoketrail | MP: weapon_smoketrail "smokeTrail" | weapon smoketrail; carried by a class in MP; internal smoke-trail weapon for the airstrike plane effect | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_medic_heal | weapon_medic_heal "medicheal" | weapon medkit; carried by a class in MP; the medic's health-pack tool (medkit slot) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_dynamite | weapon_dynamite "Dynamite Weapon" | weapon dynamite; carried by a class in MP; the engineer's dynamite | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_dynamite2 | weapon_dynamite2 "Dynamite Weapon" | weapon dynamite2; not an MP weapon (give weapons skips it); second dynamite slot, unused by classes | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_venom | weapon_venom "Venom" | weapon venom; carried by a class in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_flamethrower | weapon_flamethrower "Flamethrower" | weapon flamethrower; carried by a class in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_sniperScope | weapon_sniperScope "Sniper Scope" | weapon sniperrifle; carried by a class in MP; scoped Mauser (soldier with weapon 6 gets Mauser plus scope) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_mortar | weapon_mortar "nopickup(WP_MORTAR)" | weapon mortar; not an MP weapon (give weapons skips it); no pickup; mortar unused in MP | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_class_special | weapon_class_special "Special" | weapon pliers; carried by a class in MP; the engineer's pliers (arm/defuse/repair) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_arty | MP: weapon_arty "Artillery" | weapon arty; carried by a class in MP; the lieutenant's artillery call (binocular target) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_medic_syringe | MP: weapon_medic_syringe "Syringe" | weapon medic_syringe; carried by a class in MP; the medic's revive syringe (10 per life) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_magicammo | MP: weapon_magicammo "Ammo Pack" | weapon ammo; carried by a class in MP; the lieutenant's thrown ammo pack; tops up two-handed weapons and grenades by class | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.weapon_binoculars | MP: weapon_binoculars "Binoculars" | weapon binoculars; not an MP weapon (give weapons skips it); binoculars weapon slot (lieutenants also get the binocular key item) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_9mm_small | ammo_9mm_small "9mm Rounds" | ammo for luger, 30 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_9mm | ammo_9mm "9mm" | ammo for luger, 60 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_9mm_large | ammo_9mm_large "9mm Box" | ammo for luger, 100 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_45cal_small | ammo_45cal_small ".45cal Rounds" | ammo for colt, 20 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_45cal | ammo_45cal ".45cal" | ammo for colt, 60 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_45cal_large | ammo_45cal_large ".45cal Box" | ammo for colt, 100 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_792mm_small | ammo_792mm_small "7.92mm Rounds" | ammo for mauser, 50 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_792mm | ammo_792mm "7.92mm" | ammo for mauser, 10 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_792mm_large | ammo_792mm_large "7.92mm Box" | ammo for mauser, 50 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_30cal_small | ammo_30cal_small ".30cal Rounds" | ammo for garand, 50 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_30cal | ammo_30cal ".30cal" | ammo for garand, 50 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_30cal_large | ammo_30cal_large ".30cal Box" | ammo for garand, 50 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_127mm | ammo_127mm "12.7mm" | ammo for venom, 100 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_grenades | ammo_grenades "Grenades" | ammo for grenade_launcher, 5 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_grenades_american | ammo_grenades_american "Pineapples" | ammo for grenade_pineapple, 5 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_dynamite | ammo_dynamite "Dynamite" | ammo for dynamite, 1 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_cell | ammo_cell "Cell" | ammo for tesla, 500 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_fuel | ammo_fuel "Fuel" | ammo for flamethrower, 100 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_speargun | ammo_speargun "Speargun Bolts" | ammo for speargun, 10 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_speargun_co2 | ammo_speargun_co2 "C02 Speargun Bolts" | ammo for speargun_co2, 10 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_panzerfaust | ammo_panzerfaust "Panzerfaust Rockets" | ammo for panzerfaust, 5 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_rockets | ammo_rockets "Rockets" | ammo for rocket_launcher, 5 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_charges | ammo_charges "Charges" | ammo for cross, 2 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.ammo_monster_attack1 | ammo_monster_attack1 "MonsterAttack1" | ammo for monster_attack1, 60 rounds | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_medkit | holdable_medkit "Medkit" | holdable medkit (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_wine | holdable_wine "1921 Chateau Lafite" | holdable wine (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_skull | holdable_skull "Skull of Invulnerability" | holdable skull (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_p_water | holdable_p_water "Breather" | holdable water (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_p_elec | holdable_p_elec "Electric Protection" | holdable electric (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_p_fire | holdable_p_fire "Fire Protection" | holdable fire (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_stamina | holdable_stamina "Added Stamina" | holdable stamina (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_book1 | holdable_book1 "Venom Tech Manual" | holdable book1 (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_book2 | holdable_book2 "Project Book" | holdable book2 (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_book3 | holdable_book3 "Dr. Zemph's Journal" | holdable book3 (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_11 | holdable_11 "11" | holdable 11 (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_12 | holdable_12 "12" | holdable 12 (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_13 | holdable_13 "13" | holdable 13 (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.holdable_14 | holdable_14 "14" | holdable 14 (SP inventory item; no MP use) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.team_CTF_redflag | team_CTF_redflag "Objective" | team 0; the stealable "Objective" (documents, gold) carried as the red-flag powerup; dropped on death; return/steal/capture script triggers | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.team_CTF_blueflag | team_CTF_blueflag "Blue Flag" | team 0; Allied objective item carried as the blue-flag powerup | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_skull1 | key_skull1 "Crystal Skull" | key slot 1 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_chalice2 | key_chalice2 "Chalice" | key slot 2 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_eye3 | key_eye3 "Eye of Isis" | key slot 3 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_radio4 | key_radio4 "Field Radio" | key slot 4 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_satchelcharge5 | key_satchelcharge5 "Satchel Charge" | key slot 5 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_binocs | key_binocs "Binoculars" | binocular inventory key; binoculars as an inventory key; lieutenants spawn with it | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_goldbar | MP: key_goldbar "Gold Bars" | key slot 7; gold bars key (MP) | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_key8 | key_key8 "Key 8" | key slot 8 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_key9 | key_key9 "Key 9" | key slot 9 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_key10 | key_key10 "Key 10" | key slot 10 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_key11 | key_key11 "Key 11" | key slot 11 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_key12 | key_key12 "Key 12" | key slot 12 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_key13 | key_key13 "Key 13" | key slot 13 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_key14 | key_key14 "Key 14" | key slot 14 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_key15 | key_key15 "Key 15" | key slot 15 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
+| item.key_key16 | key_key16 "Key 16" | key slot 16 | game | done | `rtcw/defs/rtcw_mp_items.hpp` |
 
 ## Weapons as multiplayer plays them
 
@@ -477,8 +477,8 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 | wp.dynamite | Dynamite | engineer: thrown "Dynamite is set, but NOT armed!"; unarmed sinks away after 15 s; armed fuse 30 s; 600 damage, radius 600; cannot be shot in MP | game | missing | rank 1:  |
 | wp.pliers | Pliers | engineer: arm/disarm dynamite, repair MG42 (see Class tools) | game | missing | rank 1:  |
 | wp.syringe | Syringe | medic: revive (10 per life, refunded on a miss) | game | missing | rank 1:  |
-| wp.medkit | Medkit (health packs) | medic: throws "Med Health" packs on charge | game | missing | rank 1:  |
-| wp.ammo | Ammo packs | lieutenant: throws "Ammo Pack" on charge | game | missing | rank 1:  |
+| wp.medkit | Medkit (health packs) | medic: throws "Med Health" packs on charge | game | done | `rtcw/server/rtcw_match_items.hpp` |
+| wp.ammo | Ammo packs | lieutenant: throws "Ammo Pack" on charge | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | wp.binoculars | Binoculars | lieutenant: zoom view; artillery call target | game | missing | rank 1:  |
 | wp.arty | Artillery call | lieutenant: binocular-aimed artillery (see Class tools) | game | missing | rank 1:  |
 | wp.smoke | Smoke grenade (airstrike marker) | lieutenant: marks the airstrike spot; 140 damage if it lands on someone | game | missing | rank 1:  |
@@ -533,7 +533,7 @@ Only classnames that exist only in the MP game, or that the MP game spawns or ru
 | ent.ai_helpers | ai_marker, ai_effect, ai_trigger | freed at once in MP | game | missing | rank 3:  |
 | ent.props_sparks | props_sparks | freed at once in MP (comment: too much network traffic) | game | missing | rank 3:  |
 | ent.target_autosave | target_autosave | does nothing in MP (no saves) | game | missing | rank 3:  |
-| ent.team_items | items with the team type (objective documents, red and blue flags) | spawned only in CTF and the Wolf game types | game | missing | rank 1:  |
+| ent.team_items | items with the team type (objective documents, red and blue flags) | spawned only in CTF and the Wolf game types | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | ent.item_respawn | item respawn times | MP items come back: keys 4 s, armor 25, team weapons 30, health 35, ammo 40, holdables 60, megahealth and powerups 120; SP items never respawn | game | missing | rank 2:  |
 | ent.key.notteam | entity key "notteam" | 1 removes the entity in team games | game | missing | rank 2:  |
 | ent.key.notfree | entity key "notfree" | 1 removes the entity in free-for-all games | game | missing | rank 3:  |
@@ -621,9 +621,9 @@ Text in square brackets [lof] and [lon] inside the original strings are translat
 | msg.capturelimit | print "Red hit the capturelimit." / "Blue hit the capturelimit." | Q3 leftovers | game | missing | rank 3:  |
 | msg.bad_gametype | print "Invalid gametype was specified, Restarting" | on a g_gametype outside the playable range: the map restarts as Wolf | game | missing | rank 2:  |
 | msg.gametype_range | "g_gametype %i is out of range, defaulting to GT_WOLF(5)" | server console at init | game | missing | rank 2:  |
-| msg.flag.stolen | cp "Axis have stolen %s!" / "Allies have stolen %s!" | to everyone when an objective is picked up (named by the item's name) | game | missing | rank 1:  |
-| msg.flag.returned_named | cp "Axis have returned %s!" / "Allies have returned %s!" | to everyone when a dropped objective is touched back | game | missing | rank 1:  |
-| msg.flag.returned | cp "Axis have returned the objective!" / "Allies have returned the objective!" | to everyone when a dropped objective times out home | game | missing | rank 1:  |
+| msg.flag.stolen | cp "Axis have stolen %s!" / "Allies have stolen %s!" | to everyone when an objective is picked up (named by the item's name) | game | done | `rtcw/server/rtcw_match_items.hpp` |
+| msg.flag.returned_named | cp "Axis have returned %s!" / "Allies have returned %s!" | to everyone when a dropped objective is touched back | game | done | `rtcw/server/rtcw_match_items.hpp` |
+| msg.flag.returned | cp "Axis have returned the objective!" / "Allies have returned the objective!" | to everyone when a dropped objective times out home | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | msg.flag.held | cp "Flag will be held in %i seconds!" | to the capturer of a checkpoint with a hold time | game | missing | rank 1:  |
 | msg.ctf | "%s got the %s flag!", "%s captured the %s flag!", "%s returned the %s flag!", "The %s flag has returned!", "%s fragged %s's flag carrier!", "%s defends ...", "%s gets an assist for fragging the %s flag carrier!", "Don't know what team the flag is on." | Q3 CTF prints kept in the MP code for g_gametype 4 | game | missing | rank 3: our q3 module has the Q3 ones |
 | msg.revived | cp "You have been revived by %s!" | to a revived player | game | missing | rank 1:  |
@@ -730,7 +730,7 @@ Lines read "<victim> <message> <killer><message2>" in the notify area; the wordi
 | cs.objective | MP: objectives 1-6 (18-23) | keys axis_desc, allied_desc, short_axis_desc, short_allied_desc, image | game | missing | rank 1:  |
 | cs.obj_status | MP: objective status 1-6 (24-29) | key status: -1 neutral, 0 Axis, 1 Allies | game | missing | rank 1:  |
 | cs.shaderstate | shader state (30) | remapped shaders | game | missing | rank 2:  |
-| cs.items | items (31) | a string of 0 and 1 for the items present (MP marks only weapons MP has) | game | missing | rank 2:  |
+| cs.items | items (31) | a string of 0 and 1 for the items present (MP marks only weapons MP has) | game | done | `rtcw/server/rtcw_game_items.hpp` |
 | cs.screenfade | screen fade (32) | fade to black or back | game | missing | rank 3:  |
 | cs.fog | fog vars (33) | fog state | game | missing | rank 3:  |
 | cs.skybox | skybox origin (34) | where the sky portal views from | game | missing | rank 2:  |

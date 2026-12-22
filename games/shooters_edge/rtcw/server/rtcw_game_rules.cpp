@@ -26,6 +26,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_cheats.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_server_message.hpp"
@@ -94,9 +95,9 @@ void link_brush(RtcwGameRules& r, int32_t number, const RtcwSpawnPairs& pairs) {
   }
   constexpr int32_t kWaits = 1, kStops = 2;
   const bool scripted = class_name == "script_mover";
-  if (r.game.single() && class_name == "alarm_box") e.s.type = kTypeAlarmBox;
-  if (r.game.single() && class_name == "func_leaky") e.s.type = kTypeLeaky;
-  if (r.game.single() && (scripted || class_name == "ai_trigger")) {
+  if (class_name == "alarm_box") e.s.type = rtcw_type_of(r, kTypeAlarmBox);
+  if (class_name == "func_leaky") e.s.type = rtcw_type_of(r, kTypeLeaky);
+  if (scripted || class_name == "ai_trigger") {
     const int32_t flags = std::atoi(std::string(rtcw_sp_spawn_value(pairs, "spawnflags")).c_str());
     if (scripted) {
       e.r.contents = (flags & kStops) != 0 ? gc::kRtcwSolid : 0;
@@ -196,8 +197,7 @@ struct RtcwPushes {
                 path_at(part.s.apos, r.game.level_time));
   }
   void blocked(RtcwEnt& lead, RtcwEnt& obstacle) const {
-    const bool scripted =
-        r.game.single() && r.game.sp[size_t(lead.s.number)].spawn == kRtcwSpawnScriptMover;
+    const bool scripted = r.game.sp[size_t(lead.s.number)].spawn == kRtcwSpawnScriptMover;
     if (scripted || rtcw_door_of(r.door_parts, lead.s.number)) crush(obstacle, lead);
     rtcw_door_blocked(r.door_parts, r.game.ents.data(), lead.s.number, r.game.level_time);
   }
@@ -282,6 +282,12 @@ gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
   const gc::RtcwWorld world{&ctx, move_trace, move_contents};
   gc::RtcwMoveRules rules = gc::rtcw_move_rules(r.set.release);
   rules.game_type = r.set.game_type;
+  if (!single) {
+    rules.soldier_charge_ms = r.set.soldier_charge_ms;
+    rules.medic_charge_ms = r.set.medic_charge_ms;
+    rules.engineer_charge_ms = r.set.engineer_charge_ms;
+    rules.lieutenant_charge_ms = r.set.lieutenant_charge_ms;
+  }
   gc::RtcwMove m;
   m.cmd = cmd;
   m.old_cmd = last;
@@ -299,6 +305,7 @@ gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
 }
 
 void make_noise(RtcwGameRules& r, int32_t from, sh::Vec3f at, float range) {
+  if (!r.game.single()) return;  // nobody but the campaign's characters listens
   ++r.noises;
   rtcw_campaign_noise(r.game, r.campaign, {.from = from, .at = at, .range = range});
 }
@@ -369,13 +376,15 @@ bool use_area(RtcwGameRules& r, int32_t entity, int slot, RtcwDoorManner manner)
   return true;
 }
 
-// Single player: the player's activate button went down in `cmd`.
+// The player's activate button went down in `cmd`.
 void use_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
   const RtcwTrace ahead = reach_of(r, slot);
   if ((ahead.surface_flags & kSurfaceNoImpact) != 0) return;
   if (rtcw_furniture_ahead(r, ahead, slot)) return;
-  if (rtcw_is_body(r, ahead.entity) && ahead.entity != slot)
-    return rtcw_campaign_used(r.game, r.campaign, ahead.entity, slot);
+  if (rtcw_is_body(r, ahead.entity) && ahead.entity != slot) {
+    if (r.game.single()) rtcw_campaign_used(r.game, r.campaign, ahead.entity, slot);
+    return;
+  }
   if (rtcw_item_activate(r, ahead.entity, slot) || rtcw_fitting_ahead(r, ahead.entity, slot))
     return;
   if (use_area(r, ahead.entity, slot,
@@ -471,11 +480,12 @@ void use_as_characters(RtcwGameRules& r) {
   }
 }
 
-// Single player, after a client's move with its body linked where it ends: the campaign looks at
-// what it touched, and the doors its characters are to use are used as them.
+// After a client's move with its body linked where it ends: the campaign looks at what it touched,
+// the doors its characters are to use are used as them, and it takes what it reaches.
 void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched) {
-  if (!r.game.single()) return;
-  rtcw_campaign_moved(r.game, r.campaign, slot, touched);
+  // One that only watches touches nothing.
+  if (!r.game.single() && r.match.players[size_t(slot)].watching != RtcwWatching::kNone) return;
+  if (r.game.single()) rtcw_campaign_moved(r.game, r.campaign, slot, touched);
   use_as_characters(r);
   for (const int32_t entity : touched) rtcw_break_touch(r, entity, slot);
   for (const int32_t entity : touched) {
@@ -491,6 +501,28 @@ void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched)
   rtcw_items_reached(r, slot);
   open_named_doors(r);
   settle_doors(r);
+}
+
+// One thing of the map's, by its class.
+void spawn_block(RtcwGameRules& r, const RtcwSpEntity& e) {
+  r.game.sp[size_t(e.number)] = e;
+  RtcwEnt& ent = r.game.ents[size_t(e.number)];
+  place(ent, {e.origin[0], e.origin[1], e.origin[2]}, {e.angles[0], e.angles[1], e.angles[2]});
+  r.entity_count = std::max(r.entity_count, e.number + 1);
+  if (e.spawn == kRtcwSpawnTeamWOLFObjective && !r.game.single())
+    rtcw_match_place(r, {e.origin[0], e.origin[1], e.origin[2]},
+                     rtcw_sp_spawn_value(e.pairs, "description"));
+  link_brush(r, e.number, e.pairs);
+  rtcw_mover_look(r, e);
+  rtcw_target_spawn(r, e);
+  if (rtcw_door_spawn(r.door_parts, ent, e.pairs)) {
+    g3::space_link(r.space, ent);
+  } else if (e.item > 0) {
+    rtcw_item_spawn(r, e);
+  } else if (!rtcw_break_spawn(r, e) && !rtcw_switch_spawn(r, e) && !rtcw_fitting_spawn(r, e) &&
+             !rtcw_device_spawn(r, e) && !rtcw_swarm_spawn(r, e)) {
+    rtcw_furniture_spawn(r, e);
+  }
 }
 
 }  // namespace
@@ -526,38 +558,29 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
     return false;
   }
   rtcw_read_spots(r, blocks);
-  if (r.game.single()) {
-    std::vector<RtcwSpawnPairs> pairs;
-    pairs.reserve(blocks.size());
-    for (const ge::brush::Entity& b : blocks) pairs.push_back(b.pairs);
-    r.level = rtcw_sp_spawn_level(pairs, set.game_type);
-    if (!r.level.fault.empty()) {
-      r.fault = r.level.fault;
-      return false;
-    }
-    for (const RtcwSpEntity& e : r.level.entities) {
-      if (e.number < 0 || size_t(e.number) >= r.game.ents.size()) continue;
-      r.game.sp[size_t(e.number)] = e;
-      place(r.game.ents[size_t(e.number)], {e.origin[0], e.origin[1], e.origin[2]},
-            {e.angles[0], e.angles[1], e.angles[2]});
-      r.entity_count = std::max(r.entity_count, e.number + 1);
-      link_brush(r, e.number, e.pairs);
-      rtcw_mover_look(r, e);
-      rtcw_target_spawn(r, e);
-      if (rtcw_door_spawn(r.door_parts, r.game.ents[size_t(e.number)], e.pairs))
-        g3::space_link(r.space, r.game.ents[size_t(e.number)]);
-      else if (e.item > 0)
-        rtcw_item_spawn(r, e);
-      else if (!rtcw_break_spawn(r, e) && !rtcw_switch_spawn(r, e) && !rtcw_fitting_spawn(r, e) &&
-               !rtcw_device_spawn(r, e) && !rtcw_swarm_spawn(r, e))
-        rtcw_furniture_spawn(r, e);
-    }
-    std::vector<const RtcwSpawnPairs*> named(size_t(r.entity_count), nullptr);
-    for (const RtcwSpEntity& e : r.level.entities)
-      if (e.number >= 0 && e.number < r.entity_count) named[size_t(e.number)] = &e.pairs;
-    rtcw_doors_finish(r.door_parts, r.game.ents.data(), named, time);
-    rtcw_door_noises_known(r);
-    settle_doors(r);
+  std::vector<RtcwSpawnPairs> pairs;
+  pairs.reserve(blocks.size());
+  for (const ge::brush::Entity& b : blocks) pairs.push_back(b.pairs);
+  // Multiplayer: the first eight numbers after the players' are the fallen's.
+  const bool multi = !r.game.single();
+  const int32_t first = kRtcwSpFirstEntity + (multi ? kRtcwMatchBodies : 0);
+  r.entity_count = std::max(r.entity_count, first);
+  r.level = rtcw_sp_spawn_level(pairs, set.game_type, first, multi);
+  if (!r.level.fault.empty()) {
+    r.fault = r.level.fault;
+    return false;
+  }
+  for (const RtcwSpEntity& e : r.level.entities) {
+    if (e.number < 0 || size_t(e.number) >= r.game.sp.size()) continue;
+    spawn_block(r, e);
+  }
+  std::vector<const RtcwSpawnPairs*> named(size_t(r.entity_count), nullptr);
+  for (const RtcwSpEntity& e : r.level.entities)
+    if (e.number >= 0 && e.number < r.entity_count) named[size_t(e.number)] = &e.pairs;
+  rtcw_doors_finish(r.door_parts, r.game.ents.data(), named, time);
+  rtcw_door_noises_known(r);
+  settle_doors(r);
+  if (!multi) {
     const RtcwScriptFile entity_file(RtcwScriptKind::kEntity, "maps/" + set.map_name + ".script",
                                      set.entity_script);
     const RtcwScriptFile cast_file(RtcwScriptKind::kCast, "maps/" + set.map_name + ".ai",
@@ -565,21 +588,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
     rtcw_campaign_start(r.game, r.campaign, r.level, entity_file, cast_file,
                         RtcwBotMaps{set.bot_small, set.bot_large},
                         RtcwRouteCaches{set.route_small, set.route_large});
-    rtcw_items_known(r);
-  } else {
-    // The first eight numbers after the players' are the fallen's.
-    int32_t next = kRtcwSpFirstEntity + kRtcwMatchBodies;
-    r.entity_count = std::max(r.entity_count, next);
-    for (const ge::brush::Entity& b : blocks) {
-      if (rtcw_sp_spawn_value(b.pairs, "classname") == "team_WOLF_objective")
-        rtcw_match_place(r, rtcw_spawn_vector(rtcw_sp_spawn_value(b.pairs, "origin")),
-                         rtcw_sp_spawn_value(b.pairs, "description"));
-      const std::string_view model = rtcw_sp_spawn_value(b.pairs, "model");
-      if (model.size() < 2 || model[0] != '*') continue;
-      if (next >= gc::kRtcwEntityWorld) break;
-      link_brush(r, next++, b.pairs);
-    }
   }
+  rtcw_items_known(r);
   if (r.spots.empty()) {
     r.fault = "the map has no spot for a player to appear at";
     return false;
@@ -679,19 +689,22 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
   settle_doors(r);
   rtcw_missiles_frame(r);
-  if (r.game.single()) {
-    rtcw_switches_frame(r);
-    rtcw_fittings_frame(r);
-    rtcw_devices_frame(r);
-    rtcw_swarms_frame(r);
-    rtcw_furniture_frame(r);
-    rtcw_breaks_frame(r);
-    rtcw_items_frame(r);
-    open_named_doors(r);
-    settle_doors(r);
+  rtcw_switches_frame(r);
+  rtcw_fittings_frame(r);
+  rtcw_devices_frame(r);
+  if (r.game.single()) rtcw_swarms_frame(r);
+  rtcw_furniture_frame(r);
+  rtcw_breaks_frame(r);
+  if (!r.game.single()) {
+    r.match.calls.clear();
+    r.campaign.calls.clear();  // no scripts listen in a match yet
+    r.campaign.things.clear();
   }
+  rtcw_items_frame(r);
+  open_named_doors(r);
+  settle_doors(r);
   rtcw_perils_frame(r);
-  if (r.game.single()) rtcw_door_noises(r);
+  rtcw_door_noises(r);
   if (r.game.single()) rtcw_scene_told(r);
   if (!r.game.single()) rtcw_match_frame(r);
   rtcw_sounds_told(r);
@@ -744,15 +757,17 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
     rtcw_show_player(r, slot, true);
     rtcw_peril_moved(r, slot, moved.water_level, moved.water_type, events);
     rtcw_fire_events(r, slot, events);
-    if (!r.game.single()) rtcw_match_down(r, slot, cmd.up_move > 0);
+    if (!r.game.single()) {
+      rtcw_match_down(r, slot, cmd.up_move > 0);
+      rtcw_match_drop_button(r, slot, (cmd.weapon_buttons & gc::kRtcwWeaponDrop) != 0);
+    }
     if (r.game.single()) {
       rtcw_held_used(r, slot, events);
       kick_ahead(r, slot, cmd);
     }
     hear_move(r, slot, events, cmd.buttons);
     after_move(r, slot, touched);
-    if (r.game.single() && (cmd.buttons & ~seat.last.buttons & gc::kRtcwButtonActivate) != 0)
-      use_ahead(r, slot, cmd);
+    if ((cmd.buttons & ~seat.last.buttons & gc::kRtcwButtonActivate) != 0) use_ahead(r, slot, cmd);
   }
   seat.last = cmd;
 }

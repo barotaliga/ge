@@ -10,8 +10,8 @@
 #include <span>
 
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 
 namespace ge::classic {
 
@@ -109,7 +109,7 @@ void rtcw_mp_outfit(RtcwPlayerState& ps, RtcwMpOutfit& want) {
     if (want.play_as == kRtcwMpMedic) pack(ps, kRtcwMpWeaponMedicSyringe, kKnifeFightSyringes, 0);
     return;
   }
-  if (want.play_as == kRtcwMpLieutenant) ps.stats[kRtcwStatKeys] |= 1 << kRtcwKeyBinocs;
+  if (want.play_as == kRtcwMpLieutenant) ps.stats[kRtcwStatKeys] |= 1 << kRtcwMpKeyBinocs;
   pack(ps, want.axis ? kRtcwMpWeaponLuger : kRtcwMpWeaponColt, kPistolLoaded, kPistolSpare);
   pack(ps, want.axis ? kRtcwMpWeaponGrenadeLauncher : kRtcwMpWeaponGrenadePineapple,
        grenades_of(want.play_as), 0);

@@ -124,8 +124,7 @@ void use_speaker(RtcwGameRules& r, const RtcwSwitch& s, int32_t flags, int32_t u
   if ((flags & kLoops) != 0) {
     e.s.loop_sound = e.s.loop_sound != 0 ? 0 : s.sound;
   } else if (s.on || (flags & kOnUser) != 0) {
-    if (rtcw_is_body(r, user))
-      gc::rtcw_add_event(r.game.clients[size_t(user)], kRtcwSpEventSound, s.sound);
+    if (rtcw_is_body(r, user)) rtcw_tell_player(r, user, kRtcwSpEventSound, s.sound);
   } else {
     rtcw_tell_on(r, e, (flags & kEverywhere) != 0 ? kRtcwSpEventSoundAll : kRtcwSpEventSound,
                  s.sound);
@@ -162,7 +161,7 @@ void use_fog(RtcwGameRules& r, const RtcwSpEntity& e) {
                 double(int32_t(number_of(e, "distance", 0))), 1.0, double(e.color[0]),
                 double(e.color[1]), double(e.color[2]),
                 int32_t(number_of(e, "time", kTime) * 1000.0f));
-  rtcw_set_text(r, kRtcwSpTextFog, text);
+  rtcw_say_text(r, kRtcwSpTextFog, text);
 }
 
 // A trigger set off: its targets used, then it rests, or is done for good.
@@ -384,7 +383,7 @@ void set_up_speaker(RtcwGameRules& r, RtcwSwitch& s, const RtcwSpEntity& e) {
   s.sound = sound_of(r, noise);
   s.on = !noise.empty() && noise[0] == '*';  // a voice of whoever uses it
   RtcwEnt& ent = ent_of(r, e.number);
-  ent.s.type = kRtcwTypeSpeaker;
+  ent.s.type = rtcw_type_of(r, kRtcwTypeSpeaker);
   ent.s.event_parm = s.sound;
   ent.s.frame = int32_t(number_of(e, "wait", 0) * 10);
   ent.s.client = int32_t(number_of(e, "random", 0) * 10);
@@ -479,7 +478,7 @@ bool rtcw_switch_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
       s.start_sound = sound_of(r, text_of(e, "startnoise"));
       s.end_sound = sound_of(r, text_of(e, "endnoise"));
       s.on = !first;
-      ent.s.type = kRtcwTypeRumble;
+      ent.s.type = rtcw_type_of(r, kRtcwTypeRumble);
       g3::space_link(r.space, ent);
       break;
     case kRtcwSpawnFuncStatic:

@@ -11,6 +11,7 @@
 #include <iterator>
 
 #include "gen3/text.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 
 namespace shooters_edge::server {
@@ -386,7 +387,8 @@ bool rtcw_sp_spawn_goes(const RtcwSpEntity& e, int32_t game_type) {
   }
 }
 
-RtcwSpLevel rtcw_sp_spawn_level(const std::vector<RtcwSpawnPairs>& blocks, int32_t game_type) {
+RtcwSpLevel rtcw_sp_spawn_level(const std::vector<RtcwSpawnPairs>& blocks, int32_t game_type,
+                                int32_t first, bool multi) {
   RtcwSpLevel level;
   if (blocks.empty()) {
     level.fault = "the map has no entities";
@@ -400,17 +402,18 @@ RtcwSpLevel rtcw_sp_spawn_level(const std::vector<RtcwSpawnPairs>& blocks, int32
   level.message = rtcw_sp_spawn_value(blocks[0], "message");
   level.gravity = read_float(rtcw_sp_spawn_value(blocks[0], "gravity", "800"));
   constexpr int32_t kCtf = 4, kWolf = 5;
-  int32_t next = kRtcwSpFirstEntity;
+  int32_t next = first;
+  const auto items = multi ? cl::rtcw_mp_items() : cl::rtcw_sp_items();
+  const bool flags = game_type == kCtf || (multi ? game_type >= kWolf : game_type == kWolf);
   for (size_t b = 1; b < blocks.size(); ++b) {
     if (rtcw_sp_spawn_left_out(blocks[b], game_type)) {
       ++level.dropped;
       continue;
     }
     RtcwSpEntity e = rtcw_sp_read_entity(blocks[b]);
-    e.item = cl::rtcw_sp_find_item(e.class_name);
+    e.item = multi ? cl::rtcw_mp_find_item(e.class_name) : cl::rtcw_sp_find_item(e.class_name);
     if (e.item != 0) {
-      if (cl::rtcw_sp_items()[static_cast<size_t>(e.item)].kind == cl::kRtcwItemTeam &&
-          game_type != kCtf && game_type != kWolf) {
+      if (items[static_cast<size_t>(e.item)].kind == cl::kRtcwItemTeam && !flags) {
         continue;  // a flag outside the flag-carrying games: left out, without a note
       }
     } else {
