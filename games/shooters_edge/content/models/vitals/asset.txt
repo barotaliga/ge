@@ -1,0 +1,15 @@
+# Health and armour items of our own for every first-person game here: what heals is the warden's
+# ember kept in glass, what armours is his harness, a layer more at each step. ../../players/warden
+# is their world, SPEC.md what they must hold; nothing of any game's own items is read by the
+# builder. Built by `ge asset build vitals`.
+builder: build.py
+source: sculpt.py
+source: coat.py
+source: ../../kit/sdf.py
+source: ../../kit/shapes.py
+source: ../../kit/charts.py
+source: ../../kit/mesh.py
+source: ../../kit/light.py
+source: ../../kit/palette.py
+source: ../../kit/png.py
+budget-kib: 7168

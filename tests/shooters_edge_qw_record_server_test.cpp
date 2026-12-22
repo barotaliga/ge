@@ -3,7 +3,7 @@
 // hooks (games/shooters_edge/q1/net/qw_game_tv.hpp). A match of sebot clients on the halls, served
 // on the simulated network, is recorded with a keyframe every 2 s; played back, every slot's view
 // equals the live server's at every frame, from the start and after a seek into the middle. Offline
-// (no port, no endpoint) the broadcast is empty.
+// (no port, no endpoint) there is no broadcast, and a recording is refused.
 //
 // ge:summary Tests: the classic dedicated server's match recorded and played back from every view
 // ge:keywords test classic-game record playback player-view seek keyframe multiview server-record
@@ -101,17 +101,12 @@ TEST(a_classic_match_plays_back_as_every_player_saw_it) {
   CHECK_MSG(wrong == 0, std::to_string(wrong) + " views differ after a seek");
 }
 
-TEST(an_offline_classic_server_broadcasts_nothing) {
+TEST(an_offline_classic_server_has_nothing_to_record) {
   sv::Server s;
   std::string error;
   CHECK_MSG(sv::server_open(s, se::qw_game(), arena(), nullptr, nullptr, error), error);
   sv::Recording rec;
-  CHECK_MSG(sv::record_begin(rec, s, error), error);
-  for (int f = 0; f < 100; f++) {
-    sv::server_frame(s);
-    sv::record_frame(rec, s);
-  }
-  sv::record_finish(rec, s);
-  CHECK(rec.frame_bytes == 0);
+  CHECK(!sv::record_begin(rec, s, error));
+  CHECK_MSG(error.find("has no broadcast for what it is playing now") != std::string::npos, error);
   sv::server_close(s);
 }
