@@ -408,8 +408,8 @@ void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, Water
       layout("water.net.throw", {Slot::uniform, Slot::texture_array, Slot::storage});
   sheets.gather_layout =
       make_layout(device, "water.net.gather",
-                  {Slot::uniform, Slot::texture_array, Slot::storage, Slot::store_layers},
-                  kCompute, kGatherReads);
+                  {Slot::uniform, Slot::texture_array, Slot::storage, Slot::store_layers}, kCompute,
+                  kGatherReads);
   sheets.mip_layout = layout("water.sheet.mip", {Slot::texture_array, Slot::store_layers});
   sheets.plan_layout = layout("water.plan", {Slot::uniform, Slot::storage_shade, Slot::store_2d});
 
