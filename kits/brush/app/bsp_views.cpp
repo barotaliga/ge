@@ -73,6 +73,9 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
     c.storeOp = wgpu::StoreOp::Store;
     c.clearValue = {0, 0, 0, 0};
   }
+  // Past the last face, a map that plays its own sky has nothing, never the engine's sky (the
+  // alpha of 0 the reader would fill): the row where its sky's foot meets the water.
+  if (d.options.sky_played && v.staged.planes[4][0] > 0) colours[0].clearValue.a = 1;
   if (!keep) colours[1].storeOp = colours[2].storeOp = wgpu::StoreOp::Discard;
   wgpu::RenderPassDepthStencilAttachment depth{};
   depth.view = v.depth_view;

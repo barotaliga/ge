@@ -525,8 +525,11 @@ void create_models(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines, Wor
 // Where the map's own brush models stand this frame (doors, plats, buttons): each one an entity
 // of `placed` holds offset by that entity's origin and turned by its angles (a rotating door, a
 // fan); one no entity holds (removed by the game) is hidden. Empty when the models were loaded with
-// no server's list.
-void place_brushes(const WorldModels& m, std::span<const Placed> placed, double t,
+// no server's list. `rest` (a 46 map's models where it built them; empty otherwise): those the
+// list does not name stand there, as `place_brush_models` has them, and with `running` false (no
+// game's frame: the map alone) every one of them does.
+void place_brushes(const WorldModels& m, std::span<const Placed> placed,
+                   std::span<const ge::brush::app::PlacedModel> rest, bool running, double t,
                    std::vector<ge::brush::app::Mover>& out);
 // The same for a map drawn by its materials (brush/app/material_draw.hpp): each of the map's brush
 // models an entity of `placed` holds, where it stands and as it is turned, in the entities' order.

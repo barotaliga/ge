@@ -197,6 +197,17 @@ TEST(a_frames_doors_and_lifts_stand_where_its_entities_have_them) {
   CHECK(out.size() == 2 && out[0].model == 4);
   sc::place_brush_models(models, {}, {}, out);
   CHECK(out.empty());
+  // The modern look's movers the same: 1 and 3 by their entities, 2 gone, 4 and 5 at rest.
+  std::vector<ge::brush::app::Mover> movers;
+  sc::place_brushes(models, frame, rest, true, 0, movers);
+  CHECK(movers.size() == 5);
+  if (movers.size() != 5) return;
+  CHECK(!movers[0].hidden && movers[1].hidden && !movers[2].hidden && !movers[3].hidden);
+  CHECK(std::fabs(movers[2].offset[1] - 96 * ge::brush::kUnitM) < 1e-6);
+  CHECK(std::fabs(movers[4].offset[1] - 5 * ge::brush::kUnitM) < 1e-6);
+  // The map alone: every one where the map built it.
+  sc::place_brushes(models, {}, rest, false, 0, movers);
+  for (const ge::brush::app::Mover& mv : movers) CHECK(!mv.hidden);
 }
 
 TEST(quake_iii_arenas_light_settings_make_the_look_a_map_is_read_with) {

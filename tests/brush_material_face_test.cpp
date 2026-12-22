@@ -490,6 +490,29 @@ textures/t/head_still
 		rgbGen vertex
 	}
 }
+textures/t/terrain
+{
+	surfaceparm nolightmap
+	{
+		map textures/t/grass.tga
+		rgbGen vertex
+		alphaGen vertex
+		tcMod scale 0.125 0.125
+	}
+	{
+		map textures/t/rock.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+		tcMod scale 0.25 0.25
+	}
+	{
+		map textures/t/dirt_shade.tga
+		blendFunc GL_ZERO GL_SRC_COLOR
+		rgbGen identity
+		tcMod scale 0.01 0.01
+	}
+}
 textures/t/mirror
 {
 	portal
@@ -1109,4 +1132,36 @@ TEST(a_maps_sun_is_the_one_its_sky_names) {
   map.textures.back().name = "textures/t/clouds";
   map.family = br::Family::v38;
   CHECK(br::map_sun(map, b) == nullptr);
+}
+
+TEST(a_picture_blended_by_the_corners_alpha_is_the_faces_second_one) {
+  const br::MaterialBook b = book();
+  const br::Material* m = b.find("textures/t/terrain");
+  CHECK(m != nullptr);
+  if (m == nullptr) return;
+  // Where the corners' alpha fades: the first picture sizes the face at its own scale, the second
+  // is apart, and the shade spread wide over both is an average.
+  const br::MaterialFace f = br::material_face(*m, {}, true);
+  CHECK(f.kind == br::FaceKind::solid && f.picture == "textures/t/grass.tga");
+  CHECK(f.repeats[0] == 0.125f && f.repeats[1] == 0.125f);
+  CHECK(f.blend.picture == "textures/t/rock.tga" && f.blend.repeats[0] == 2);
+  CHECK(f.blend_shade.size() == 1 && f.blend_shade[0] == "textures/t/dirt_shade.tga");
+  CHECK(f.layers.size() == 2 && f.layers.back().even);
+  // Where every corner's alpha is whole the second picture covers the first, and nothing blends.
+  const br::MaterialFace whole = br::material_face(*m);
+  CHECK(whole.blend.picture.empty() && whole.blend_shade.empty());
+}
+
+TEST(where_the_stages_play_over_the_frame_a_pane_is_left_to_them) {
+  br::Map map;
+  map.family = br::Family::v46;
+  map.textures.resize(2);
+  map.textures[0].name = "textures/t/pane";
+  map.textures[1].name = "textures/t/wall";
+  const br::MaterialBook b = book();
+  const std::vector<br::MapPicture> alone = br::material_pictures(map, b, picture);
+  CHECK(alone[0].opacity > 0 && !alone[0].hidden && !alone[0].pane);
+  const std::vector<br::MapPicture> played = br::material_pictures(map, b, picture, true);
+  CHECK(played[0].opacity < 0 && played[0].hidden && played[0].pane);
+  CHECK(!played[1].hidden && !played[1].pane);
 }

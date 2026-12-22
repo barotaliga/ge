@@ -323,6 +323,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   // pictured face's later stages that add light.
   r.played = br::textures_played_over(map, r.set.book, {}, true);
   for (size_t i = 0; i < r.played.size() && i < r.pictures.size(); ++i) {
+    if (i < r.pictures.size() && r.pictures[i].pane) r.played[i] = ~0u;
     const bool whole = r.played[i] == ~0u;
     const br::Material* m = r.set.book.find(map.textures[i].name);
     const bool is_sky = m != nullptr && m->sky;

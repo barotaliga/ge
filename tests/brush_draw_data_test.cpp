@@ -986,6 +986,60 @@ TEST(a_46_maps_coordinates_light_and_face_marks_become_the_scenes) {
     CHECK(ba::seen_both_sides(s, si) == (map.surfaces[si].texture == met[3]));
 }
 
+TEST(a_second_picture_is_mixed_by_each_corners_alpha_at_its_own_scale) {
+  namespace br = ge::brush;
+  std::vector<uint8_t> file;
+  std::string error;
+  CHECK_MSG(br::write_bsp(br::sample_fixture(), br::Family::v46, &file, &error), error);
+  uint32_t lump[2];  // the vertex lump, as above
+  std::memcpy(lump, &file[8 + 10 * 8], 8);
+  for (uint32_t i = 0; i < lump[1] / 44; ++i) file[lump[0] + i * 44 + 43] = uint8_t(i * 31 % 256);
+  br::Map map;
+  CHECK_MSG(br::read_bsp(file, &map, &error), error);
+  ba::Pack pack;
+  pack.bytes = file;
+  pack.files.push_back({"maps/hall.bsp", 0, uint32_t(file.size())});
+  std::vector<br::MapPicture> pictures(map.textures.size());
+  for (size_t i = 0; i < pictures.size(); ++i) {
+    br::MapPicture& p = pictures[i];
+    p.name = map.textures[i].name;
+    p.rgba.assign(size_t{8} * 4 * 4, 90);
+    p.rgba_width = 8, p.rgba_height = 4;
+    p.repeats[0] = 0.5f, p.repeats[1] = 0.25f;
+    p.reflection_name = "rock";
+    p.reflection_width = 16, p.reflection_height = 8;
+    p.reflection.assign(size_t{16} * 8 * 4, 140);
+    p.reflection_blends = true;
+    p.reflection_run.repeats[0] = 2, p.reflection_run.repeats[1] = 3;
+  }
+  ba::TextureSource source;
+  source.pictures = &pictures;
+  ba::Scene s;
+  CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", grey_palette(), &s, &error, source), error);
+  int seen = 0;
+  for (size_t i = 0; i < s.marks.size(); ++i) {
+    const uint32_t mark = s.marks[i];
+    if ((mark & ba::kKindBlends) == 0) continue;
+    ++seen;
+    const ba::DrawVertex& v = s.vertices[i];
+    CHECK(mark >> ba::kKindBlendShift == map.vertex_rgba[size_t(v.source) * 4 + 3]);
+    // Half and a quarter of the 8 x 4 picture a step: its texels at the material's own scale.
+    CHECK(std::fabs(v.st[0] - map.vertices[v.source].st[0] * 4) < 1e-3f);
+    CHECK(std::fabs(v.st[1] - map.vertices[v.source].st[1] * 1) < 1e-3f);
+    const uint32_t frame = (mark >> ba::kKindReflectShift) & ba::kKindBlendFrames;
+    CHECK(frame >= 1 && frame < s.frames.size());
+    if (frame < 1 || frame >= s.frames.size()) continue;
+    const auto& r = s.frames[frame - 1];
+    CHECK(r[2] == 16 && r[3] == 8);
+    const auto& across = s.frames[frame];
+    CHECK(across[0] == 2 && across[1] == 3);
+    // Its alpha is kept in the atlas: it says how much of it shows.
+    const size_t at = (size_t(r[1]) * s.textures.width + size_t(r[0])) * 4;
+    CHECK(s.textures.levels[0][at] == 140 && s.textures.levels[0][at + 3] == 140);
+  }
+  CHECK(seen > 0);
+}
+
 TEST(a_46_maps_curves_are_cut_as_finely_as_the_read_asks) {
   // The sample's vault (a curved patch) read at a tight error has more corners than at the
   // default 4 units, and at the loosest fewer: the scene takes the map as it was read.
@@ -1125,6 +1179,28 @@ TEST(a_46_maps_teleporter_field_carries_the_way_down_from_its_top) {
     }
     CHECK((marked > 0) == fields && (tops > 0) == fields && (feet > 0) == fields);
   }
+}
+
+TEST(a_46_maps_texture_is_a_sky_when_its_material_says_so) {
+  namespace br = ge::brush;
+  br::Fixture f = br::sample_fixture();
+  f.rooms[1].wall = "textures/skies/late";  // the map marks no sky on it
+  std::vector<uint8_t> file;
+  std::string error;
+  CHECK_MSG(br::write_bsp(f, br::Family::v46, &file, &error), error);
+  const auto skies = [&](const br::ReadOptions& read) {
+    br::Map map;
+    CHECK_MSG(br::read_bsp(file, &map, &error, read), error);
+    int faces = 0;
+    for (const br::Surface& sf : map.surfaces)
+      if (map.textures[sf.texture].name == "textures/skies/late")
+        faces += sf.kind == br::SurfaceKind::sky && map.textures[sf.texture].sky ? 1 : 0;
+    return faces;
+  };
+  CHECK(skies({}) == 0);
+  br::ReadOptions read;
+  read.sky_of = [](std::string_view name) { return name == "textures/skies/late"; };
+  CHECK(skies(read) > 0);
 }
 
 TEST(a_46_maps_flame_faces_become_a_fire_when_the_read_asks) {

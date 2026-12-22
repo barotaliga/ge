@@ -111,6 +111,7 @@ void lay_frames(Loading& L) {
     L.reflection_frame.push_back(uint32_t(s.frames.size()));
     s.frames.push_back({float(p.x), float(p.y), float(p.w), float(p.h)});
     const RunningPicture& run = reflections[r]->reflection_run;
+    // How it repeats and slides (one laid by the view slides alone), then how it sways.
     s.frames.push_back({run.repeats[0], run.repeats[1], run.slide[0], run.slide[1]});
     if (!reflections[r]->reflection_runs) continue;
     s.frames.push_back({run.sway[0], run.sway[1], run.sway_hz, run.sway_from});
@@ -199,9 +200,12 @@ void lay_vertices(Loading& L) {
     // Texture coordinates in texels: a family that stores whole textures is scaled by the
     // picture's size.
     const auto [texels_w, texels_h] = L.size_of(sf.texture);
+    const MapPicture* pic = sf.texture < mips.size() ? &mips[sf.texture] : nullptr;
     const float st_scale[2] = {
-        float(scale_of[sf.texture]) * (m.st_texels ? 1.0f : float(texels_w)),
-        float(scale_of[sf.texture]) * (m.st_texels ? 1.0f : float(texels_h))};
+        float(scale_of[sf.texture]) * (m.st_texels ? 1.0f : float(texels_w)) *
+            (pic != nullptr ? pic->repeats[0] : 1.0f),
+        float(scale_of[sf.texture]) * (m.st_texels ? 1.0f : float(texels_h)) *
+            (pic != nullptr ? pic->repeats[1] : 1.0f)};
     // A plain face the light step left without a lightmap, on a version 29 or BSP2 map that has
     // lighting, gets no light at all: the light that reached it was none. Drawn black, as the
     // original game draws it (e4m4's start looks into a dark hall lit only by its flames). Quake
@@ -344,14 +348,21 @@ void lay_vertices(Loading& L) {
         s.marks.resize(s.vertices.size(), 0);
         s.marks.back() |= kKindPolished;
       }
-      if (shines_of[sf.texture] && kind == kSolid) {
-        const MapPicture& pic = mips[sf.texture];
+      if (pic != nullptr && pic->reflection_blends && kind == kSolid) {
+        const uint32_t r = reflection_of[sf.texture];
+        const uint32_t at = r != UINT32_MAX ? reflection_frame[r] + 1 : 0;
+        if (at != 0 && at <= kKindBlendFrames && size_t(v) * 4 + 3 < m.vertex_rgba.size()) {
+          s.marks.resize(s.vertices.size(), 0);
+          s.marks.back() |= kKindBlends | (at << kKindReflectShift) |
+                            (uint32_t(m.vertex_rgba[size_t(v) * 4 + 3]) << kKindBlendShift);
+        }
+      } else if (shines_of[sf.texture] && kind == kSolid) {
         const uint32_t r = reflection_of[sf.texture];
         uint32_t mark = kKindFinish;
         if (r != UINT32_MAX)
           mark |= ((reflection_frame[r] + 1) << kKindReflectShift) |
-                  (pic.reflection_lit ? kKindReflectLit : 0u) |
-                  (pic.reflection_runs ? kKindReflectRuns : 0u);
+                  (pic->reflection_lit ? kKindReflectLit : 0u) |
+                  (pic->reflection_runs ? kKindReflectRuns : 0u);
         else
           mark |= kKindShines;
         s.marks.resize(s.vertices.size(), 0);
