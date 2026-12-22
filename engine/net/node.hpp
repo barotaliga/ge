@@ -30,8 +30,8 @@
 // all and from one address, and the payloads a connected peer may send a second. What exceeds
 // them is dropped before any work is done on it (and counted in NodeStats).
 //
-// The clock is the caller's; the salts and the secret come off `seed` (a real node passes
-// os_entropy()).
+// The clock is the caller's; the salts and the secret come off the OS's random source
+// on a real socket, and off `seed` on the simulated network (transport.hpp's secret_seed).
 //
 // ge:summary A node: host, client or peer; handshake, up to 32 peers, timeouts, events, flush
 // ge:keywords net node host server client peer session connect accept deny handshake challenge
@@ -47,8 +47,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "core/prng.hpp"
 #include "net/connection.hpp"
+#include "net/crypto.hpp"
 #include "net/token.hpp"
 #include "net/transport.hpp"
 
@@ -88,7 +88,7 @@ struct NodeConfig {
   int64_t keepalive_us = 100000;         // an idle peer still gets a packet this often
   int64_t connect_timeout_us = 5000000;  // a connect not accepted by then fails
   int64_t retry_us = 100000;             // a request or a response sent again
-  uint64_t seed = 0;                     // the salts' and the secret's stream
+  uint64_t seed = 0;                     // the salts and the secret on a simulated network
   // Keep the datagrams that are not this protocol's (a rendezvous's or a STUN server's answer on
   // the node's own socket, reach.hpp) in `foreign` for the caller instead of only counting them.
   bool keep_foreign = false;
@@ -185,8 +185,8 @@ struct Node {
   NodeConfig config;
   Transport* transport = nullptr;
   uint64_t secret = 0;
-  core::Rng rng{0};
-  bool closed = false;  // a host that takes no one more (denies `closed`)
+  SecretStream secrets;  // the salts
+  bool closed = false;   // a host that takes no one more (denies `closed`)
   std::vector<Peer> peers;
   std::vector<Event> events;
   std::vector<uint8_t> event_bytes;

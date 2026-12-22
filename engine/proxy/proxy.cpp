@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "net/crypto.hpp"
 #include "net/wire.hpp"
 
 namespace ge::proxy {
@@ -38,13 +39,6 @@ uint32_t widen(uint32_t near, uint16_t low) {
       static_cast<int16_t>(static_cast<uint16_t>(low - static_cast<uint16_t>(near)));
   const int64_t v = int64_t{near} + step;
   return v > 0 && v <= int64_t{UINT32_MAX} ? static_cast<uint32_t>(v) : 0;
-}
-
-uint64_t mix(uint64_t z) {
-  z += 0x9e3779b97f4a7c15ull;
-  z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
-  z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
-  return z ^ (z >> 31);
 }
 
 net::Writer frame(uint8_t* buf, size_t cap, Kind kind, uint32_t session) {
@@ -99,9 +93,11 @@ bool allowed(const ProxyConfig& c, const net::Address& to) {
   return false;
 }
 
+// What each hash of a secret is for (secret_hash's label).
+constexpr uint64_t kCookieOf = 4, kSaltOf = 5;
+
 uint64_t make_cookie(const ProxyFar& f, const net::Address& from, uint64_t salt) {
-  const uint64_t c = mix(f.secret ^ mix(net::address_hash(from) ^ mix(salt)));
-  return c ? c : 1;
+  return net::secret_hash(f.secret, kCookieOf, net::address_hash(from), salt);
 }
 
 }  // namespace
@@ -321,6 +317,7 @@ void proxy_near_init(ProxyNear& n, const ProxyConfig& config, net::Transport& cl
   n.link_port = &link_port;
   n.far = far;
   n.server = server;
+  n.secret = net::secret_seed(link_port, config.seed);
 }
 
 namespace {
@@ -378,7 +375,7 @@ void proxy_near_update(ProxyNear& n, int64_t now_us) {
       }
       auto k = std::make_unique<NearClient>();
       k->from = from;
-      k->salt = mix(n.config.seed ^ mix(net::address_hash(from)) ^ ++n.draws) | 1;
+      k->salt = net::secret_hash(n.secret, kSaltOf, net::address_hash(from), ++n.draws);
       k->link.config = n.config.link;
       k->link.session = static_cast<uint32_t>(k->salt >> 32) | 1;
       k->since_us = k->last_us = now_us;
@@ -478,7 +475,7 @@ void proxy_far_init(ProxyFar& f, const ProxyConfig& config, net::Transport& link
   f.config = config;
   f.link_port = &link_port;
   f.open_upstream = std::move(open_upstream);
-  f.secret = mix(config.seed ^ 0x70726f7879ull);
+  f.secret = net::secret_seed(link_port, config.seed);
 }
 
 void proxy_far_close(ProxyFar& f) {
