@@ -2,7 +2,8 @@
 // that light the wall behind it, shaded at the pixel, with its own parts and the other figures
 // before each of them, and the room's light from six ways. Include after wgsl/relight.wgsl.
 //
-// ge:summary Living light on a figure's pixel: its lamps by height, own shadow, the room from six ways
+// ge:summary Living light on a figure's pixel: its lamps by height, own shadow, the room from six
+// ge:summary ways
 // ge:keywords relight relight_body figure-light ambient-cube player item self-shadow wgsl library
 // ge:skill render
 

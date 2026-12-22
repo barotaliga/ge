@@ -8,7 +8,7 @@
 // that goes behind a pillar fades instead of switching, and a figure at rest costs nothing.
 //
 // ge:summary A figure's light off the living lightmap: lamps seen, the room's light from six ways
-// ge:keywords relight BodyLight light_body carry_body figure-light ambient-cube probe player item
+// ge:keywords relight body-light light_body carry_body figure-light ambient-cube probe player item
 // ge:skill render
 // ge:test tests/relight_field_test.cpp
 #pragma once

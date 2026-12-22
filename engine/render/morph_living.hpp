@@ -7,7 +7,8 @@
 // encode_morph_shades; then the opaque pass with draw_morph_living in draw_morph's place.
 //
 // ge:summary Morph figures under the living light: lit by the lamps they see, cast into their tiles
-// ge:keywords morph relight living-light figure shade-tile cast create_morph_living draw_morph_living
+// ge:keywords morph relight living-light figure shade-tile cast create_morph_living
+// ge:keywords draw_morph_living
 // ge:keywords encode_morph_shades figure-shadow self-shadow
 // ge:skill render
 // ge:test tests/render_relight_test.cpp

@@ -15,9 +15,10 @@
 // world's pass, the pairs drawn into the atlas by whoever owns the figures (`RelightPair::view`),
 // then the world's draws with `group` bound at 3 and wgsl/relight.wgsl's `relight_surface`.
 //
-// ge:summary Living light on the GPU: the field uploaded, guests traced by tile, bounce, figure shades
+// ge:summary Living light on the GPU: the field uploaded, guests traced by tile, bounce, figure
+// ge:summary shades
 // ge:keywords relight living-light create_relight prepare_relight encode_relight guest-lamp bounce
-// ge:keywords figure-shadow shade-atlas RelightPair moving-light rocket-light flicker
+// ge:keywords figure-shadow shade-atlas relight-pair moving-light rocket-light flicker
 // ge:skill render
 // ge:test tests/render_relight_test.cpp
 #pragma once

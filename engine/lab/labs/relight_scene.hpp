@@ -3,7 +3,8 @@
 // the layout is `read_relight_scene`'s, one field after another) or built here: two rooms and a
 // doorway, a pillar, a grating, a lava trough and five lamps, so the labs need no file.
 //
-// ge:summary The living-light labs' world: a scene file read, or two rooms with a pillar and a grating
+// ge:summary The living-light labs' world: a scene file read, or two rooms with a pillar and a
+// ge:summary grating
 // ge:keywords lab relight scene-file rlsc built-in-room lamps lightmap mood textures
 // ge:skill render labs
 #pragma once

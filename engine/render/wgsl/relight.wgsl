@@ -10,7 +10,8 @@
 // Light here is the field's: irradiance, shown = albedo x irradiance (a lamp's colour is what it
 // gives a face 1 m away), so the caller scales the sum to its frame's luminance once.
 //
-// ge:summary Living light in a world's shader: a tile's lamps, shadow edges, guests, figures, bounce
+// ge:summary Living light in a world's shader: a tile's lamps, shadow edges, guests, figures,
+// ge:summary bounce
 // ge:keywords relight relight_surface relight_place living-light lamp-slots shadow-edge guest-lamp
 // ge:keywords figure-shadow penumbra pcss bounce rest lean specular wgsl library
 // ge:skill render

@@ -4,8 +4,10 @@
 // - some: each point's rays are tried against those few faces alone, not the world's.
 // So a shadow edge is never missed between two samples, and open floor costs one walk.
 //
-// ge:summary A shaft from a tile to a lamp: the faces inside it, and the share of the lamp each point sees
-// ge:keywords relight shaft shaft-culling occluder visibility soft-shadow penumbra area-light samples
+// ge:summary A shaft from a tile to a lamp: the faces inside it, and the share of the lamp each
+// ge:summary point sees
+// ge:keywords relight shaft shaft-culling occluder visibility soft-shadow penumbra area-light
+// ge:keywords samples
 // ge:skill render perf
 // ge:test tests/relight_field_test.cpp
 #pragma once

@@ -1,7 +1,8 @@
 // THE LIVING-LIGHT LAB'S WORLD (gpu_relight_lab.cpp): a room's faces with their textures, lit by
 // wgsl/relight.wgsl, or by the lightmap the world came with, or shown as the light alone.
 //
-// ge:summary The living-light lab's faces: textured, bumped, lit live or by the world's old lightmap
+// ge:summary The living-light lab's faces: textured, bumped, lit live or by the world's old
+// ge:summary lightmap
 // ge:keywords lab relight world-shader lightmap-compare light-alone lava sky bump
 // ge:skill render labs
 #include "render/wgsl/frame.wgsl"

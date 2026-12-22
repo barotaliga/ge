@@ -27,8 +27,10 @@
 // UNITS are the bake's (bake/scene.hpp): metres, y up; a lamp's colour is the irradiance it gives a
 // face 1 m away; shown = albedo x irradiance.
 //
-// ge:summary The light field: tiles that name the lamps they see, their shadow edges and bounce links
-// ge:keywords relight light-field living-lightmap visibility lamp-slots tile sheet lattice view-page
+// ge:summary The light field: tiles that name the lamps they see, their shadow edges and bounce
+// ge:summary links
+// ge:keywords relight light-field living-lightmap visibility lamp-slots tile sheet lattice view-
+// ge:keywords page
 // ge:keywords rest bounce radiosity links gain mood build_field shadow lightmap dynamic-light
 // ge:skill render
 // ge:test tests/relight_field_test.cpp
