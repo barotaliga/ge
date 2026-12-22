@@ -28,6 +28,7 @@
 #include <utility>
 #include <vector>
 
+#include "brush/app/bsp_cull.hpp"
 #include "brush/app/bsp_flames.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/material_scene.hpp"
@@ -917,6 +918,7 @@ TEST(a_46_maps_coordinates_light_and_face_marks_become_the_scenes) {
   pictures[met[0]].light = br::FaceLight::vertices;
   pictures[met[1]].hidden = true;
   pictures[met[2]].opacity = 0.3f;
+  pictures[met[3]].both_sides = true;  // a grate, seen from behind too
   ba::TextureSource source;
   source.pictures = &pictures;
   ba::Scene s;
@@ -980,6 +982,8 @@ TEST(a_46_maps_coordinates_light_and_face_marks_become_the_scenes) {
     }
   }
   CHECK(paged > 0 && blocks > 0 && hidden > 0 && windows > 0 && side_by_side);
+  for (uint32_t si = 0; si < map.surfaces.size(); ++si)
+    CHECK(ba::seen_both_sides(s, si) == (map.surfaces[si].texture == met[3]));
 }
 
 TEST(a_46_maps_curves_are_cut_as_finely_as_the_read_asks) {

@@ -81,6 +81,8 @@ struct MapPicture {
   // the face's own (`reflection_run`).
   bool reflection_runs = false;
   RunningPicture reflection_run;
+  // `both_sides`: its faces are seen from behind too, so none is left out for facing away.
+  bool both_sides = false;
 };
 
 // Every texture's pictures in a 29 or BSP2 map file; none for another family.

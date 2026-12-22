@@ -101,6 +101,10 @@ struct CullStats {
   uint32_t drawn = 0;
 };
 
+// Whether `surface`'s faces are seen from behind too (Scene::both_sides), so never left out for
+// facing away from the eye.
+bool seen_both_sides(const Scene& scene, uint32_t surface);
+
 // The chunks for `scene` over the renderer's kind-sorted `src` (made with Storage use; `sorted`
 // its indices on the CPU): `chunk_of` (first, count, kind, surface) in the source's order. A
 // surface may be cut into several chunks (a curved patch into meshlets); `cones` holds each

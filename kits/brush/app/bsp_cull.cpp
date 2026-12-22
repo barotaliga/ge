@@ -176,6 +176,12 @@ void sort_by_light(BspCull& c, const CullAsks& asks) {
 
 }  // namespace
 
+bool seen_both_sides(const Scene& scene, uint32_t surface) {
+  if (surface >= scene.map.surfaces.size()) return false;
+  const uint32_t t = scene.map.surfaces[surface].texture;
+  return t < scene.both_sides.size() && scene.both_sides[t] != 0;
+}
+
 void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& c,
                      const Scene& scene, const std::vector<std::array<uint32_t, 4>>& chunk_of,
                      std::span<const uint32_t> sorted, std::span<const std::array<float, 4>> cones,
@@ -219,11 +225,13 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
     g.count = count;
     g.info[0] = kind;
     // Only the world's solid faces: a model's turn moves its planes, a liquid is seen from both
-    // sides, and a sky or a see-through face is drawn as its map's own rules say.
+    // sides, a sky or a see-through face is drawn as its map's own rules say, and a grate's
+    // material shows its back too.
     const bool world = surface < own.size() && own[surface];
-    if (world && kind == kSolid && one_side(scene, sorted, first, count, g.plane)) {
+    const bool turns_away = world && kind == kSolid && !seen_both_sides(scene, surface);
+    if (turns_away && one_side(scene, sorted, first, count, g.plane)) {
       g.info[1] = 1;
-    } else if (world && kind == kSolid && at < cones.size() && cones[at][3] < 1.0f) {
+    } else if (turns_away && at < cones.size() && cones[at][3] < 1.0f) {
       for (int k = 0; k < 4; ++k) g.plane[k] = cones[at][k];
       g.info[1] = 2;
     }

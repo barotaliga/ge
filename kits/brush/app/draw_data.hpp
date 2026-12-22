@@ -313,6 +313,9 @@ struct Scene {
   // world's: a moving model's faces are moved by their run (bsp_draw.hpp's `set_movers`).
   std::vector<std::array<uint32_t, 2>> model_vertices;
   std::vector<LiquidPatch> liquids;
+  // A byte a texture of the map, 1 when its faces are seen from both sides
+  // (MapPicture::both_sides); empty when none is.
+  std::vector<uint8_t> both_sides;
   std::vector<Portal> portals;  // the teleporters' panels, largest first
   // A pad teleporter with no face of its own (Quake II's `misc_teleporter`): a column of kTele
   // faces stands over each pad, drawn only while a teleporter window shows (bsp_draw's main pass),
