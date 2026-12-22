@@ -245,4 +245,36 @@ bool lightmap_at(const Map& map, int32_t lightmap, const float uv[2], float rgb[
   return true;
 }
 
+LightGrid floor_light_grid(const LightProbe& probe, const Map& map) {
+  LightGrid grid;
+  if (map.models.empty() || probe.tris.empty()) return grid;
+  const Model& world = map.models[0];
+  for (int k = 0; k < 3; ++k) {
+    grid.origin[k] = std::ceil(world.mins[k] / grid.cell[k]) * grid.cell[k];
+    const float last = std::floor(world.maxs[k] / grid.cell[k]) * grid.cell[k];
+    grid.count[k] = std::max(1, static_cast<int32_t>((last - grid.origin[k]) / grid.cell[k]) + 1);
+  }
+  constexpr size_t kPointBytes = 8;  // the light all round, the one-sided light, its way's angles
+  const auto nx = static_cast<size_t>(grid.count[0]), ny = static_cast<size_t>(grid.count[1]);
+  grid.points.assign(nx * ny * static_cast<size_t>(grid.count[2]) * kPointBytes, 0);
+  uint8_t* point = grid.points.data();
+  for (int z = 0; z < grid.count[2]; ++z)
+    for (int y = 0; y < grid.count[1]; ++y)
+      for (int x = 0; x < grid.count[0]; ++x, point += kPointBytes) {
+        const float at[3] = {grid.origin[0] + static_cast<float>(x) * grid.cell[0],
+                             grid.origin[1] + static_cast<float>(y) * grid.cell[1],
+                             grid.origin[2] + static_cast<float>(z) * grid.cell[2]};
+        const uint32_t leaf = leaf_at(map, at);
+        if (leaf >= map.leaves.size() || map.leaves[leaf].solid) continue;
+        float rgb[3];
+        if (!light_below(probe, map, at, rgb)) continue;
+        for (int k = 0; k < 3; ++k) {
+          // Never none: a point that stores no light at all reads as one in a wall.
+          const float lit = std::clamp(rgb[k] * 255.0f, 1.0f, 255.0f);
+          point[k] = point[k + 3] = static_cast<uint8_t>(lit);
+        }
+      }
+  return grid;
+}
+
 }  // namespace ge::brush

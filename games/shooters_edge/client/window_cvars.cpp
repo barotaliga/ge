@@ -41,6 +41,7 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                    &w.show_pause);
   con.cvars().bind({.name = "showturtle",
                     .fallback = "0",
+                    .flags = ge::console::kArchive,
                     .help = "Whether the turtle picture shows in the top-left corner while the "
                             "game runs at ten frames a second or fewer.",
                     .kind = ge::console::CvarKind::boolean,

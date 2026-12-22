@@ -108,14 +108,20 @@ void coop_frame(CoopMode& m, Listen& l, bool has_campaign, const std::string& st
       if (con::Cvar* there = server_cvar(l, mine->name.c_str());
           there != nullptr && there->value != mine->value)
         l.server->cvars.set(*there, mine->value, con::Source::local);
-  // The episodes done, in any campaign (single player or coop): either side's bits are both's.
-  if (con::Cvar* there = l.campaign_host ? server_cvar(l, "sv_episodes_done") : nullptr) {
-    const uint32_t mine = static_cast<uint32_t>(m.episodes->integer());
-    const uint32_t theirs = static_cast<uint32_t>(there->integer());
-    const uint32_t both = (mine | theirs) & 15u;
-    if (both != mine) m.window->set(*m.episodes, bits_text(both), con::Source::code);
-    if (both != theirs) l.server->cvars.set(*there, bits_text(both), con::Source::local);
+  // The episodes done, in any campaign (single player or coop): either side's bits are both's,
+  // save where the player changed them while it runs: then theirs are the window's.
+  con::Cvar* there = l.campaign_host ? server_cvar(l, "sv_episodes_done") : nullptr;
+  if (there == nullptr) {
+    m.episodes_seen.reset();
+    return;
   }
+  const uint32_t mine = static_cast<uint32_t>(m.episodes->integer());
+  const uint32_t theirs = static_cast<uint32_t>(there->integer());
+  const bool changed = m.episodes_seen && *m.episodes_seen != mine;
+  const uint32_t both = (changed ? mine : mine | theirs) & 15u;
+  if (both != mine) m.window->set(*m.episodes, bits_text(both), con::Source::code);
+  if (both != theirs) l.server->cvars.set(*there, bits_text(both), con::Source::local);
+  m.episodes_seen = both;
 }
 
 }  // namespace shooters_edge::client

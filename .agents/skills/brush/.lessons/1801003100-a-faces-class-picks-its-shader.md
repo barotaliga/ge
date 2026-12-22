@@ -12,7 +12,17 @@ A new term in the modern look goes in the class that needs it, never in `fs_mode
 - The figures' shadows did NOT gain from being narrowed: a draw a face, a draw a light, a cone's
   volume and an 8 x 8 tile pick by compute were each slower than the one screen triangle. One of
   them read 1 ms faster only because its triangle was wound backwards and culled: check the
-  picture before believing a time.
+  picture before believing a time. What did gain: the CPU marks a grid of cells and the ways round
+  each light (`figure_cells.hpp`), so a pixel's first read says no.
+- `se-client --spans=100` at fixed views is steady to about 1%; `se-timedemo`'s median moves by 5%.
+  Judge a step by the first, report both.
+- Average fps comes from `se-timedemo --stride=1` alone: with a stride the GPU catches up in the
+  frames that are not timed, and the figure reads up to twice too high.
 - Base and change run in turn, three times each: one run's median moves by 0.4 ms.
 - Which term costs is found by taking its code out of a scratch build, not by its cvar.
 - `se-client --game=<dir> --map=<m> --views=<getpos> --spans=200` times one spot a player reports.
+- A kind only some faces are (the sky, a teleporter, a liquid) costs the walls too: the solid faces'
+  own sets (`#set solid*`) took 0.3 to 0.6 ms off. A new kind's code in `modern_face` goes inside
+  `#if !solid`, a finish's inside `#if !dull`, a fog's inside `#if !clear`.
+- To price terms by the dozen, put a scratch `override` bit mask in the shader set from an
+  environment variable: one build, one run a bit. Past the first few terms the saving stops adding.

@@ -26,6 +26,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   if (c.cvars().find("con_chat") != nullptr)
     c.cvars().add({.name = "con_chat",
                    .fallback = "2",
+                   .flags = con::kArchive,
                    .help = "What a line typed in the console without a / is: a command, or "
                            "something said.",
                    .kind = con::CvarKind::integer,
@@ -86,6 +87,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   if (b.light_intensity != nullptr) {
     c.cvars().add({.name = "r_intensity",
                    .fallback = "1",
+                   .flags = con::kArchive,
                    .help = "How bright the walls' textures are: their colours times this.",
                    .min = 1,
                    .max = 2.5,

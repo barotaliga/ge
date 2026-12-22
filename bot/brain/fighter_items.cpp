@@ -14,6 +14,7 @@
 #include "ai/choose.hpp"
 #include "ai/memory.hpp"
 #include "bot/brain/fighter_parts.hpp"
+#include "bot/brain/foe_ledger.hpp"
 #include "bot/brain/knowledge.hpp"
 #include "bot/brain/map_plan.hpp"
 #include "bot/brain/mind.hpp"
@@ -63,9 +64,13 @@ constexpr float kRocketsLow = 25;       // a launcher with fewer rockets than th
 constexpr float kRocketsStock = 50;     // rockets stocked with no launcher yet, up to this
 constexpr double kRocketsStockWorth = 15;  // and worth this from none
 constexpr float kOnTheWayRise = 40;        // a short goal's floor within this of the player's
-constexpr float kFeet = 24;                // a player's origin over the floor
-constexpr float kBeside = 96;              // nearer than this, any way it lies
-constexpr float kAhead = 0.34f;            // else the cosine off its motion, at least
+constexpr float kArmed = 1.35f;            // arms over a second shotgun's or a light gun's
+constexpr double kArmingWorth = 100;   // (`arms_first`) a gun's worth by its arms to one with none
+constexpr float kLightWorth = 50;      // a light one's, which only tides him over
+constexpr double kUnarmedShare = 0.3;  // and anything else's share of its own
+constexpr float kFeet = 24;            // a player's origin over the floor
+constexpr float kBeside = 96;          // nearer than this, any way it lies
+constexpr float kAhead = 0.34f;        // else the cosine off its motion, at least
 
 float dist(sh::Vec3f a, sh::Vec3f b) {
   const sh::Vec3f d = a - b;
@@ -95,7 +100,7 @@ double raw_value(const ItemSpot& it, const Stats& st) {
     case ItemKind::pent:
       return (st.items & kItPent) ? 0 : 130;
     case ItemKind::weapon: {
-      if (st.items & it.weapon) return 4;
+      if (st.items & it.weapon) return it.stays ? 0 : 4;  // one that stays gives its owner nothing
       // The launcher wins a team game (people take it 60 times in 20 min): worth a long run
       // while it is there, not a long wait while it is away.
       if (it.weapon == st.arsenal->launcher) return it.present ? kLauncherWorth : 120;
@@ -181,7 +186,36 @@ Stats after_taking(Stats st, const ItemSpot& it) {
   return st;
 }
 
+// A gun's worth to a player who has none (`arms_first`): any good one will do, so the near one
+// wins over the best one across the map; a light one is worth the few steps to it.
+double arming_worth(const ItemSpot& it, const Stats& st) {
+  const BotWeapon* w = weapon_row(*st.arsenal, it.weapon);
+  if ((st.items & it.weapon) != 0) return it.stays ? 0 : 4;
+  if (!w) return 4;
+  if (w->arms < kArmed) return std::fmax(4.f, kLightWorth * (w->arms - 1) / (kArmed - 1));
+  return kArmingWorth * w->arms;
+}
+
+// And what anything is worth to him: a box goes with the gun it feeds, not before it.
+double arming_share(const ItemSpot& it, const Stats& st, double v) {
+  if (it.kind == ItemKind::weapon) return arming_worth(it, st);
+  if (heals(it) || it.kind == ItemKind::quad || it.kind == ItemKind::pent) return v * kUnarmedShare;
+  const int a = st.arsenal->item_ammo(it.kind);
+  for (const BotWeapon& w : st.arsenal->weapons)
+    if (w.ammo == a && (st.items & w.bit) != 0) return v * kUnarmedShare;
+  return 0;
+}
+
 }  // namespace
+
+bool gun_had(const Fighter& f, const Stats& st, int32_t i) {
+  const ItemSpot& it = f.items[static_cast<size_t>(i)];
+  return it.stays && it.kind == ItemKind::weapon && (st.items & it.weapon) != 0;
+}
+
+bool arms_first(const Fighter& f, const Stats& st) {
+  return f.features[sb::Feature::armfirst] && small_match(f) && own_might(st).arms < kArmed;
+}
 
 // What an item is worth to it now, as it rates the map.
 double item_value(const ItemSpot& it, const Stats& st) { return raw_value(it, st) * it.weight; }
@@ -197,6 +231,7 @@ bool door_shut(const ge::shooterbots::BotView& s, const ItemSpot& it) {
 int32_t best_item(const Fighter& f, const ge::shooterbots::BotView& s, const Stats& st,
                   sh::Vec3f me, double t, bool heal, const sh::Vec3f* enemy, ai::Why* why,
                   int32_t skip) {
+  const bool arming = !heal && arms_first(f, st);
   const auto score = [&](int32_t i) {
     const ItemSpot& it = f.items[static_cast<size_t>(i)];
     if (i == skip || it.node < 0 || (heal && !heals(it)) || route_lost(f, i, t)) return 0.0;
@@ -236,6 +271,7 @@ int32_t best_item(const Fighter& f, const ge::shooterbots::BotView& s, const Sta
     // takes the health near him, not the room every hurt player of both teams runs to.
     if (heal && it.kind == ItemKind::mega) v = std::fmax(0.f, 100 - st.health) + kMegaHealBonus;
     if (v <= 0) return 0.0;
+    if (arming) v = arming_share(it, st, v);
     // The team's base (the map plan's) is where a hurt player falls back to.
     if (heal && f.plan && f.plan->base >= 0 && plan_area_of(*f.plan, it.node) == f.plan->base)
       v *= kBaseHeal;
@@ -248,8 +284,8 @@ int32_t best_item(const Fighter& f, const ge::shooterbots::BotView& s, const Sta
     // (`routetime`, M18r.md 3) The run by the route's time (the reach's, worked out each second),
     // not the straight line: e1m2's YA is near in a line from below and 13 s by its stairs, and
     // as the route went round other items came nearer in a line: 6 of 371 trips took it.
-    const bool by_route = f.features[sb::Feature::routetime] && f.reach_at >= 0 && it.node >= 0 &&
-                          f.reach.reached(it.node);
+    const bool by_route = small_habit(f, sb::Feature::routetime) && f.reach_at >= 0 &&
+                          it.node >= 0 && f.reach.reached(it.node);
     const double run = (fields && !by_dive ? field_run
                         : by_route         ? f.reach.cost(it.node)
                                            : dist(me, it.at) / kRun) +
@@ -287,7 +323,8 @@ int32_t best_item(const Fighter& f, const ge::shooterbots::BotView& s, const Sta
     }
     if (i == f.goal_item) sc *= kKeepGoal;  // the goal held unless another is clearly better
     if (i == f.tired_item && t < f.tired_until) sc *= kTired;  // gone for in vain lately
-    if (enemy && (heal || f.outmatched) && dist(*enemy, it.at) < dist(me, it.at)) sc *= 0.2;
+    if (enemy && (heal || f.outmatched || arming) && dist(*enemy, it.at) < dist(me, it.at))
+      sc *= 0.2;
     // A teammate who said he goes for it has it; one in sight it is no use to, or the quad's
     // carrier, gets it; a strong player leaves health to the others; a point is followed.
     if (mate_going(f, i, t)) sc *= 0.15;

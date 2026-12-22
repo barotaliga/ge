@@ -9,6 +9,7 @@
 
 #include "brush/app/atlas_pages.hpp"
 #include "brush/app/bsp_draw_internal.hpp"
+#include "brush/app/bsp_sky.hpp"
 
 namespace ge::brush::app {
 
@@ -143,6 +144,57 @@ void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view) {
   }
 }
 
+// The map's lights that throw a figure's shadow over the lightmaps (bsp.wgsl's figures_hidden),
+// those before `moment` in the frame's, and where their shadows can fall (figure_cells.hpp).
+void stage_figure_lights(gpu::Device& device, BspDraw& d, const r::FrameView& view, size_t moment) {
+  GE_ZONE("bsp.figure_cells");
+  std::array<FigureLight, kCasterLights> throwing;
+  std::array<size_t, kCasterLights + 1> first{};  // each one's casters in `figure_ways`
+  d.figure_ways.clear();
+  const CasterRooms rooms(d.scene->map, d.caster_boxes);
+  size_t n = 0;
+  for (size_t i = 0; i < moment && n < throwing.size(); ++i) {
+    const GpuLight& g = d.frame_lights[i];
+    if (g.more[0] < 0 || g.info[0] < 0) continue;
+    set4(d.staged.figure_lights[n * 2], g.pos[0], g.pos[1], g.pos[2], g.pos[3]);
+    set4(d.staged.figure_lights[n * 2 + 1], double(i), g.more[0], g.more[3], 0);
+    throwing[n] = {{g.pos[0], g.pos[1], g.pos[2]}, g.pos[3], g.more[1], {}};
+    rooms.boxes_seen(g.pos, d.caster_boxes, &d.figure_boxes);
+    caster_ways(g, d.figure_boxes, &d.figure_ways);
+    first[++n] = d.figure_ways.size();
+  }
+  for (size_t i = 0; i < n; ++i)
+    throwing[i].casters = std::span(d.figure_ways).subspan(first[i], first[i + 1] - first[i]);
+  d.staged.pool_info[3] = float(n);
+  const std::span<const FigureLight> all = std::span(throwing).first(n);
+  const r::CameraMatrices camera =
+      r::camera_matrices(view, d.mask ? double(d.mask.GetWidth()) / d.mask.GetHeight() : 1);
+  const FigureView seen{d.mask ? camera.planes : nullptr, view.eye};
+  const std::span<uint32_t> words(d.figure_words);
+  const FigureCells cells = mark_figure_cells(all, seen, words.first<kFigureCellWords>());
+  for (size_t i = 0; i < n; ++i)
+    mark_figure_ways(all[i], seen,
+                     words.subspan(kFigureCellWords + i * kWayWords).first<kWayWords>());
+  // Whose light may come bent through a pool's surface: a bit a light.
+  uint32_t in_water = 0, by_water = 0;
+  for (size_t i = 0; i < size_t(d.staged.pool_info[0]); ++i) {
+    const float *plan = d.staged.pools[i * 2], level = d.staged.pools[i * 2 + 1][0];
+    for (size_t k = 0; k < n; ++k) {
+      const std::array<float, 3>& p = all[k].at;
+      const bool in =
+          p[1] < level && p[0] >= plan[0] && p[0] <= plan[2] && p[2] >= plan[1] && p[2] <= plan[3];
+      in_water |= uint32_t(in) << k;
+      by_water |= uint32_t(reaches_pool(all[k], plan, level)) << k;
+    }
+  }
+  d.figures_dry = by_water == 0;  // a light in a pool reaches it
+  set4(d.staged.figure_corner, cells.corner[0], cells.corner[1], cells.corner[2], in_water);
+  set4(d.staged.figure_per_m, cells.per_m[0], cells.per_m[1], cells.per_m[2], by_water);
+  if (n > 0)
+    device.queue.WriteBuffer(d.grid, uint64_t{kFigureWordsAt} * sizeof(uint32_t), words.data(),
+                             (kFigureCellWords + n * kWayWords) * sizeof(uint32_t));
+}
+
 void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, const Options& o) {
   const Scene& s = *d.scene;
   d.options = o;
@@ -179,8 +231,11 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
         to.push_back(l);
       }
     };
-    scaled(d.lava, o.lava_lights ? o.lava_glow : 0, d.lava_points);
-    scaled(d.slime, o.slime_glow, d.slime_points);
+    // By day as many times brighter as the eye is darker than by the rooms' light, as their
+    // surfaces are drawn (bsp_sky.hpp's `own_light_gain`).
+    const double own = own_light_gain(view);
+    scaled(d.lava, o.lava_lights ? o.lava_glow * own : 0, d.lava_points);
+    scaled(d.slime, o.slime_glow * own, d.slime_points);
     // The dynamic lights as point lights of the classic's brightness: the radius its reach.
     for (const DynamicLight& dl : d.dynamic) {
       PointLight l;
@@ -478,18 +533,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   } else {
     d.caster_held.clear();
   }
-  // The map's lights that throw a figure's shadow over the lightmaps (bsp.wgsl's figures_hidden).
-  {
-    size_t n = 0;
-    for (size_t i = 0; i < dynamic_first && n < size_t(kCasterLights); ++i) {
-      const GpuLight& g = d.frame_lights[i];
-      if (g.more[0] < 0 || g.info[0] < 0) continue;
-      set4(d.staged.figure_lights[n * 2], g.pos[0], g.pos[1], g.pos[2], g.pos[3]);
-      set4(d.staged.figure_lights[n * 2 + 1], double(i), g.more[0], g.more[3], 0);
-      ++n;
-    }
-    d.staged.pool_info[3] = float(n);
-  }
+  stage_figure_lights(device, d, view, dynamic_first);
   // The sun's map and the zenith's over the whole map.
   const double centre[3] = {(s.mins[0] + s.maxs[0]) / 2, (s.mins[1] + s.maxs[1]) / 2,
                             (s.mins[2] + s.maxs[2]) / 2};

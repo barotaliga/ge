@@ -61,7 +61,8 @@ float wave(const RtcwFighter& f) {
 }
 
 constexpr float kChasesOver = 0.6f, kHidesUnder = 0.4f;
-constexpr float kAttackingNerve = 1.2f, kRestingNerve = 0.8f, kAimedAtNerve = 0.6f;
+constexpr float kAttackingNerve = 1.2f, kRestingNerve = 0.8f, kAimedAtNerve = 0.6f,
+                kInCompanyNerve = 3;
 constexpr float kInAim = 0.97f;  // the cosine of an aim that is on it
 
 // The short weapons whose holder goes on after its enemy: past `most` units, or while the enemy
@@ -185,6 +186,7 @@ bool rtcw_cast_hides(const RtcwFighter& f, bool attacking) {
   if (!monster && (f.weapon == 0 || !rtcw_cast_has_rounds(f))) return true;
   if (attribute(f, A::kAggression) == 1) return false;
   float nerve = attacking ? kAttackingNerve : kRestingNerve;
+  if (f.led) nerve *= kInCompanyNerve;
   if (attacking && rtcw_cast_in_aim(f)) nerve *= kAimedAtNerve;
   return rtcw_cast_boldness(f) * nerve < kHidesUnder;
 }
@@ -195,7 +197,8 @@ bool rtcw_cast_retreats(const RtcwFighter& f, ge::core::Rng& rng) {
   const bool monster = f.ps->team == static_cast<int32_t>(gc::RtcwCastTeam::kMonster);
   if (!monster && (f.weapon == 0 || !rtcw_cast_has_rounds(f))) return true;
   const float tactical = attribute(f, A::kTactical);
-  if (f.large || (attribute(f, A::kAggression) >= 1 && tactical <= kReckless)) return false;
+  if (f.led || f.large || (attribute(f, A::kAggression) >= 1 && tactical <= kReckless))
+    return false;
   const auto drawn = static_cast<float>(ge::core::next(rng));
   if (tactical <= kTacticalLeast + drawn * kTacticalSpread) return false;
   if (f.ps->weapon_time > kBusyMs) return true;

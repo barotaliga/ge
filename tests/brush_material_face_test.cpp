@@ -97,7 +97,7 @@ textures/t/mouth
 {
 	{
 		map textures/t/fire.tga
-		tcMod scroll 0 1
+		tcMod scroll 0 .001
 		tcMod scale 2 2
 		rgbGen identity
 	}
@@ -304,6 +304,93 @@ textures/t/chromed
 		blendFunc GL_DST_COLOR GL_ZERO
 	}
 }
+textures/t/steel_pane
+{
+	{
+		map textures/t/chrome.tga
+		tcGen environment
+		tcMod scale .25 2
+		rgbGen identity
+	}
+	{
+		map textures/t/steel_pane.tga
+		blendFunc GL_ONE_MINUS_SRC_ALPHA GL_SRC_ALPHA
+		rgbGen identity
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+}
+textures/t/tin_pane
+{
+	{
+		map textures/t/chrome.tga
+		tcGen environment
+	}
+	{
+		map textures/t/tin_pane.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+	}
+}
+textures/t/cracks
+{
+	{
+		map textures/t/fire.tga
+		tcMod scroll 0 1
+		tcMod turb 0 .25 .5 1.6
+		tcMod scale 2 4
+		blendFunc GL_ONE GL_ZERO
+	}
+	{
+		map textures/t/pane.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+}
+textures/t/noise_screen
+{
+	{
+		map textures/t/fire.tga
+		tcMod scroll 3 3
+	}
+	{
+		map textures/t/sheen.tga
+		tcGen environment
+		blendFunc GL_ONE GL_ONE
+		rgbGen wave sin .98 .02 0 5
+	}
+	{
+		map textures/t/pane.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ONE_MINUS_DST_ALPHA
+	}
+}
+textures/t/banner
+{
+	{
+		map textures/t/pane.tga
+	}
+	{
+		map textures/t/sheen.tga
+		tcMod scroll .1 .7
+		blendFunc GL_ONE GL_ONE
+	}
+	{
+		map textures/t/pane.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+}
 textures/t/chrome_last
 {
 	{
@@ -317,6 +404,31 @@ textures/t/chrome_last
 		map textures/t/chrome.tga
 		tcGen environment
 		blendFunc GL_ONE GL_ONE
+	}
+}
+textures/t/head
+{
+	{
+		map textures/t/fire.tga
+		tcMod scroll 0.1 1
+		rgbGen identity
+	}
+	{
+		map textures/t/mouth.tga
+		blendFunc blend
+		rgbGen vertex
+	}
+}
+textures/t/head_still
+{
+	{
+		map textures/t/fire.tga
+		rgbGen vertex
+	}
+	{
+		map textures/t/mouth.tga
+		blendFunc blend
+		rgbGen vertex
 	}
 }
 textures/t/mirror
@@ -629,6 +741,74 @@ TEST(a_reflection_that_later_stages_multiply_is_carried_with_the_face) {
   CHECK(br::face_picture("l", last, picture).shine.empty());
 }
 
+TEST(paint_over_a_reflecting_metal_lets_the_reflection_through) {
+  const br::MaterialBook b = book();
+  // A steel door: its paint covers where its alpha is CLEAR, the metal shows where it is solid.
+  const br::MaterialFace steel = face_of(b, "textures/t/steel_pane");
+  CHECK(steel.kind == br::FaceKind::solid && steel.picture == "textures/t/steel_pane.tga");
+  CHECK(steel.reflection == "textures/t/chrome.tga" && steel.reflection_lit);
+  CHECK(steel.layers.size() == 1 && steel.layers[0].join == br::FaceJoin::by_clear);
+  const br::MapPicture door = br::face_picture("s", steel, picture);
+  const auto paint = int(std::string_view("textures/t/steel_pane.tga").size() * 3);
+  const int alpha[4] = {60, 100, 140, 180};  // the picture's, as `picture` writes it
+  CHECK(door.rgba.size() == 16 && door.shine.size() == 4 && door.reflection_lit);
+  for (size_t i = 0; i < 4 && door.shine.size() == 4; ++i) {
+    CHECK(door.rgba[i * 4] == uint8_t((paint * (255 - alpha[i]) + 127) / 255));
+    CHECK(door.rgba[i * 4 + 3] == 255 && door.shine[i] == uint8_t(alpha[i]));
+  }
+  // The reflection by the script's scale: a quarter across, twice down, under a name of its own.
+  CHECK(steel.reflection_repeats[0] == 0.25f && steel.reflection_repeats[1] == 2.0f);
+  CHECK(door.reflection_width == 2 && door.reflection_height == 4);
+  CHECK(door.reflection.size() == 32 && door.reflection_name != steel.reflection);
+  // Laid by its alpha as usual, the metal shows where the paint's is clear; no light: unlit.
+  const br::MaterialFace tin = face_of(b, "textures/t/tin_pane");
+  CHECK(tin.reflection == "textures/t/chrome.tga" && !tin.reflection_lit);
+  const br::MapPicture sheet = br::face_picture("t", tin, picture);
+  CHECK(sheet.shine.size() == 4);
+  for (size_t i = 0; i < 4 && sheet.shine.size() == 4; ++i)
+    CHECK(sheet.shine[i] == uint8_t(255 - alpha[i]));
+}
+
+TEST(a_picture_that_moves_behind_a_wall_is_carried_apart_from_it) {
+  const br::MaterialBook b = book();
+  const int alpha[4] = {60, 100, 140, 180};  // the pane's, as `picture` writes it
+  const auto pane = int(std::string_view("textures/t/pane.tga").size() * 3);
+  // A fire that slides and sways behind a wall's cracks: the wall is drawn over dark, and the fire
+  // shows by how clear the wall is, moving as its script's steps in order make it.
+  const br::MaterialFace cracks = face_of(b, "textures/t/cracks");
+  CHECK(cracks.kind == br::FaceKind::solid && cracks.picture == "textures/t/pane.tga");
+  CHECK(cracks.reflection_runs && cracks.reflection == "textures/t/fire.tga");
+  CHECK(cracks.reflection_lit);
+  const br::RunningPicture& run = cracks.run;
+  CHECK(run.repeats[0] == 2 && run.repeats[1] == 4 && run.slide[0] == 0 && run.slide[1] == 4);
+  CHECK(run.sway[0] == 0.5f && run.sway[1] == 1 && run.sway_hz == 1.6f && run.sway_from == 0.5f);
+  const br::MapPicture wall = br::face_picture("w", cracks, picture);
+  CHECK(wall.shine.size() == 4 && wall.reflection_runs && wall.reflection_run.slide[1] == 4);
+  for (size_t i = 0; i < 4 && wall.shine.size() == 4; ++i) {
+    CHECK(wall.rgba[i * 4] == uint8_t((pane * alpha[i] + 127) / 255));
+    CHECK(wall.shine[i] == uint8_t(255 - alpha[i]) && wall.rgba[i * 4 + 3] == 255);
+  }
+  // A screen's noise under its glass: the noise runs, the glass is a faint even light.
+  const br::MaterialFace screen = face_of(b, "textures/t/noise_screen");
+  CHECK(screen.reflection_runs && screen.reflection == "textures/t/fire.tga");
+  const br::MapPicture glass = br::face_picture("s", screen, picture);
+  const auto sheen = int(std::string_view("textures/t/sheen.tga").size() * 3) / 2;
+  for (size_t i = 0; i < 4; ++i) {
+    const int want = (pane * alpha[i] + sheen * (255 - alpha[i]) + 127) / 255;
+    CHECK(glass.rgba[i * 4] == uint8_t(want) && glass.shine[i] == uint8_t(255 - alpha[i]));
+  }
+  // A sheen that crosses a banner under its cloth's solid part: the cloth whole, the sheen apart.
+  const br::MaterialFace banner = face_of(b, "textures/t/banner");
+  CHECK(banner.reflection_runs && banner.reflection == "textures/t/sheen.tga");
+  const br::MapPicture cloth = br::face_picture("b", banner, picture);
+  CHECK(cloth.rgba[0] == uint8_t(pane) && cloth.shine.size() == 4);
+  if (cloth.shine.size() == 4) CHECK(cloth.shine[3] == uint8_t(255 - alpha[3]));
+  // One that all but stands still is part of the face, and a reflection is no running picture.
+  CHECK(!face_of(b, "textures/t/mouth").reflection_runs);
+  CHECK(face_of(b, "textures/t/mouth").reflection.empty());
+  CHECK(!face_of(b, "textures/t/steel_pane").reflection_runs);
+}
+
 TEST(light_added_to_the_finished_surface_is_played_over_it) {
   const br::MaterialBook b = book();
   // A lamp's lit part is its last stage, with nothing after it: light on the finished face.
@@ -721,6 +901,23 @@ TEST(light_added_under_a_cut_face_makes_a_frame_that_plays_stages_play_it_whole)
   CHECK(plain.size() == 1 && played.size() == 1);
   if (plain.size() != 1 || played.size() != 1) return;
   CHECK(!plain[0].hidden && played[0].hidden);
+}
+
+// A map's model with a fire running inside it, its stone laid over by its alpha and lit by the
+// vertices: the stone covers the fire but for its holes, and such a frame plays both.
+TEST(a_picture_running_under_one_lit_by_its_vertices_is_played_whole) {
+  const br::MaterialBook b = book();
+  const br::Material* head = b.find("textures/t/head");
+  CHECK(head != nullptr);
+  if (head == nullptr) return;
+  const br::MaterialFace face = br::material_face(*head);
+  CHECK(face.kind == br::FaceKind::solid && face.picture == "textures/t/mouth.tga");
+  CHECK(face.layers.size() == 2 && face.layers[1].join == br::FaceJoin::by_alpha);
+  CHECK(face.light_under && br::stages_played_over(*head, face) == ~0u);
+  // With nothing running one still picture holds both.
+  const br::MaterialFace still = face_of(b, "textures/t/head_still");
+  CHECK(!still.light_under && still.layers.size() == 2);
+  CHECK(still.light == br::FaceLight::vertices);
 }
 
 TEST(a_portals_surface_is_looked_through_and_left_out_of_a_frame_that_plays_it) {

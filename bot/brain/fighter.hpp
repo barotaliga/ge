@@ -125,6 +125,8 @@ struct ItemSpot {
   bool confirmed = true;      // seen there since it was last gone (or the match's start)
   bool in_sight = false;      // its spot in sight at the last think
   bool watched = false;       // and the item there with it
+  bool stays =
+      false;  // a weapon under `Fighter::weapons_stay`: `present` while this player lacks it
   // (`itemglance`, knowledge.hpp) a pass by its spot under way, and whether it is looked at in it
   bool glance_pass = false, glance_want = false;
   int32_t stand_node = -2;  // (`holdpoint`) where a holder stands off it (-1 none, -2 not sought)
@@ -454,6 +456,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // The game's weapons as it reads them (bot_arsenal.hpp), set by `fighter_init`.
   const BotArsenal* arsenal = nullptr;
   std::vector<ItemSpot> items;
+  bool weapons_stay = false;  // the server's rules leave a taken weapon lying (its serverinfo)
   // (a party beside people, party.hpp `party_leave_items`) by item: left to a person who needs it
   // more; never gone for while marked
   std::vector<uint8_t> left_to_people;
@@ -608,7 +611,6 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   int32_t noroute_item = -1, bridge_button = -1, bridge_k = -1;
   // And with it a pilot found idle on no route plans anew from where it stands (fighter.cpp's
   // "a goal no way leads to"): a bot whose jumps up were all missed stood there for good.
-  bool noroute_on() const { return features[sb::Feature::noroute]; }
   int32_t objective = -1;   // a goal set from outside (way_through.hpp): taken before any item
   int32_t mega_watch = -1;  // the mega it took, its timer waiting on its health (knowledge.hpp)
   int32_t goal_node = -1;
@@ -724,6 +726,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   sb::AimSkill skill = sb::AimSkill::expert;
   bool outmatched = false;   // turned from the fight in sight: armour, a weapon or the team first
   double unreached_at = -1;  // (`outreach`) since when a foe in sight lay past a blade's reach
+  bool arming = false;       // nothing better than his first gun in hand: one to be had first
   bool item_first =
       false;  // (`itemfirst`) a key item of its own due: the fight's feet keep the route
   sb::Traits traits = sb::traits_of(sb::AimSkill::expert, sb::Temper::balanced);  // traits.hpp

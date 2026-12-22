@@ -49,21 +49,6 @@ int32_t number_of(const RtcwSpEntity& e, std::string_view key, int32_t otherwise
   return text.empty() ? otherwise : std::atoi(std::string(text).c_str());
 }
 
-// The number a client loads the file `name` by, from the texts after `first`.
-int32_t file_number(RtcwGameRules& r, int32_t first, std::string_view name) {
-  constexpr int32_t kMost = 256;
-  for (int32_t n = 1; n < kMost; ++n) {
-    const int32_t at = first + n;
-    std::string& text = r.texts[size_t(at)];
-    if (text == name) return n;
-    if (!text.empty()) continue;
-    text = name;
-    r.texts_changed.push_back(at);
-    return n;
-  }
-  return 0;
-}
-
 RtcwBreakable* find(RtcwBreaks& breaks, int32_t entity) {
   for (RtcwBreakable& b : breaks.all)
     if (b.entity == entity && b.state != RtcwBreakState::kGone) return &b;
@@ -194,7 +179,7 @@ bool rtcw_break_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
   ent.s.type = kRtcwTypeBreakable;
   if ((e.spawnflags & kShader) != 0) ent.s.flags |= kFlagOwnShader;
   if (!e.model2.empty()) {
-    ent.s.model2 = file_number(r, kRtcwSpTextModels, e.model2);
+    ent.s.model2 = rtcw_file_number(r, kRtcwSpTextModels, e.model2);
     ent.s.effect_times[2] = number_of(e, "numLivingFrames", 0);
     ent.s.density = number_of(e, "numDeadFrames", 0);
   }
@@ -204,7 +189,7 @@ bool rtcw_break_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
                                  : stuff < kStuff.size() ? kStuff[stuff].sound
                                                          : std::string_view{};
   if (!sound.empty() && !g3::same_word(sound, "nosound"))
-    ent.s.light_intensity = file_number(r, kRtcwSpTextSounds, sound);
+    ent.s.light_intensity = rtcw_file_number(r, kRtcwSpTextSounds, sound);
   if ((e.spawnflags & kUnseen) != 0) {
     b.state = RtcwBreakState::kUnseen;
     g3::space_unlink(r.space, ent);
@@ -222,10 +207,11 @@ bool rtcw_is_broken(const RtcwGameRules& r, int32_t entity) {
 bool rtcw_break_harm(RtcwGameRules& r, int32_t entity, int32_t attacker, int32_t damage,
                      int32_t cause) {
   RtcwBreakable* b = find(r.breaks, entity);
-  if (!b) return false;
-  if (b->state != RtcwBreakState::kWhole || b->tough || !hurt_by(b->by, cause)) return true;
   // What eases an explosive for the player eases it for the furniture.
-  b->health -= std::max(gc::rtcw_sp_eased(damage, cause, r.game.skill), 1);
+  const int32_t eased = std::max(gc::rtcw_sp_eased(damage, cause, r.game.skill), 1);
+  if (!b) return rtcw_fitting_harm(r, entity, attacker, eased);
+  if (b->state != RtcwBreakState::kWhole || b->tough || !hurt_by(b->by, cause)) return true;
+  b->health -= eased;
   if (b->health <= 0) go_to_pieces(r, *b, attacker);
   return true;
 }
@@ -243,11 +229,13 @@ void rtcw_break_touch(RtcwGameRules& r, int32_t entity, int32_t body) {
 
 void rtcw_use_named(RtcwGameRules& r, std::string_view name, int32_t by, int32_t user) {
   if (name.empty()) return;
-  // By number: what is used may take entities away.
+  // By number, by a name of its own: what is used may take entities away, the asker among them.
+  const std::string named(name);
   for (size_t n = 0; n < r.game.sp.size(); ++n) {
     const RtcwSpEntity& e = r.game.sp[n];
-    if (e.number >= 0 && e.number != by && g3::same_word(e.target_name, name))
+    if (e.number >= 0 && e.number != by && g3::same_word(e.target_name, named))
       rtcw_use_entity(r, e.number, user);
+    if (by >= 0 && r.game.sp[size_t(by)].number < 0) return;
   }
 }
 
@@ -256,9 +244,15 @@ void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user) {
   if (RtcwBreakable* b = find(r.breaks, entity)) {
     use(r, *b, user);
   } else if (rtcw_door_of(r.door_parts, entity)) {
-    r.breaks.doors.push_back({entity, user});
+    r.breaks.doors.push_back({entity, user, r.breaks.manner});
   } else if (e.spawn == kRtcwSpawnTargetEffect) {
     effect(r, e, user);
+  } else if (rtcw_item_use(r, entity) || rtcw_switch_use(r, entity, user) ||
+             rtcw_fitting_use(r, entity, user)) {
+    return;
+  } else if (e.spawn == kRtcwSpawnScriptMover) {
+    // One that waited is there from now on.
+    g3::space_link(r.space, r.game.ents[size_t(entity)]);
   } else if (e.spawn != kRtcwSpawnInfoNotnull) {
     ++r.breaks.unanswered;
   }

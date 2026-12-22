@@ -175,8 +175,11 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
   // A map of the family that carries brushes runs on the rules of the game module that takes it
   // (Quake II's), whatever the program: the programs' rules trace clip hulls (docs/goals/M18v.md,
   // M18v2). Classic remix (client/remix.hpp) plays such a map on the program's rules instead, its
-  // models traced through their brushes (`program_rules`).
-  const sv::GameModule* module = map->program_rules ? nullptr : sv::module_for_map(map->spec);
+  // models traced through their brushes (`program_rules`), or on the played game's own module.
+  const sv::GameModule* module = nullptr;
+  if (!map->program_rules)
+    module =
+        map->from_game.empty() ? sv::module_for_map(map->spec) : sv::game_module(map->played_by);
   const bool brushes = module != nullptr;
   if (!g.native_library.empty()) {
     // The mod's own rules: its game library hosted unchanged by the module whose interface it

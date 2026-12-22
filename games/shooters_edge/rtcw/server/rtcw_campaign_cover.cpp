@@ -12,6 +12,7 @@
 #include "gen3/angles.hpp"
 #include "gen3/bot_spots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_company.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 
@@ -165,6 +166,7 @@ bool sit_in_cover(const RtcwThinker& t, const Lookout& look) {
     rtcw_campaign_battle_start(t);
     return true;
   }
+  if (rtcw_campaign_left_behind(t)) return false;  // it is up and off once its hiding is over
   if (t.cover().ducks || t.attribute(A::kAttackCrouch) > kCrouches)
     f.crouch_until = t.now() + kDownMs;
   return false;
@@ -407,6 +409,7 @@ void rtcw_campaign_hunt(const RtcwThinker& t) {
         ideal = {0, yaw, ideal.z};
       break;
     case RtcwHuntStep::kGo:
+      if (rtcw_campaign_led(t)) break;  // it does not leave its leader for a trail
       if (!rtcw_campaign_move_to(t, to, m.enemy))
         return rtcw_campaign_go_idle(t.game, t.c, t.cast, t.slot, true);
       rtcw_campaign_slow_for(t, sh::length(to - t.origin()), kReach);
@@ -471,6 +474,7 @@ bool rtcw_campaign_to_attack_spot(const RtcwThinker& t) {
   constexpr float kWithin = 512, kReached = 32;
   RtcwCover& v = t.cover();
   RtcwBotWorld& w = t.bots();
+  const int32_t leader = t.c.company[t.at()].leader;
   if (w.lib == nullptr || w.routes == nullptr) return false;
   if (v.spot_until < t.now() && v.spot_look_at < t.now()) {
     v.spot_look_at = soon(t, kAgainMs, kAgainMs);
@@ -479,8 +483,9 @@ bool rtcw_campaign_to_attack_spot(const RtcwThinker& t) {
       Hiding asks{&t, t.mood().enemy, {}, {}};
       ge::gen3::BotAttack attack;
       attack.self = attack.centre = t.origin();
+      if (leader >= 0) attack.centre = place_of(t, leader);
       attack.enemy = place_of(t, t.mood().enemy);
-      attack.range = kWithin;
+      attack.range = leader >= 0 ? kRtcwLeaderFar : kWithin;
       attack.allowed = rtcw_cast_ways();
       attack.can_attack = {&Hiding::hits, &asks};
       if (ge::gen3::bot_attack_spot(*w.lib, *w.routes, attack, w.attack, v.spot) != 0)
@@ -488,13 +493,14 @@ bool rtcw_campaign_to_attack_spot(const RtcwThinker& t) {
     }
   }
   if (v.spot_until <= t.now()) return false;
-  if (!rtcw_campaign_move_to(t, v.spot, -1)) {
+  const bool astray = leader >= 0 && sh::length(v.spot - place_of(t, leader)) > kRtcwLeaderFar;
+  if (astray || !rtcw_campaign_move_to(t, v.spot, -1)) {
     v.spot_until = 0;
     return false;
   }
   if (sh::length(v.spot - t.origin()) < kReached) {
     v.spot_until = 0;
-    v.spot_look_at = t.now() + kRestMs;
+    if (leader < 0) v.spot_look_at = t.now() + kRestMs;
   }
   return true;
 }

@@ -17,10 +17,9 @@
 // spawner, which maps sink into the floor, facing the spawner's way, at the view height of 40,
 // with the speeds, run and sprint scales, stamina and view heights every client spawns with, and
 // the character's box, crouch, friction, side, health and weapons; its clock at the level's time)
-// and its entity (numbered
-// as its slot, a body of the cast, linked into the entity space: one that waits asleep for its
-// script stands there solid too); the spawner's own rows are cleared. Slot 0 is never seated: it is
-// the player's.
+// and its entity (numbered as its slot, a body of the cast, linked into the entity space unless it
+// waits asleep for its script: rtcw_campaign_host.hpp wakes it); the spawner's own rows are
+// cleared. Slot 0 is never seated: it is the player's.
 //
 // ge:summary Return to Castle Wolfenstein's character joins: the spawners' queue, the line, the
 // ge:summary four-a-frame cap and the client slots
@@ -39,7 +38,7 @@
 
 namespace shooters_edge::server {
 
-inline constexpr int kRtcwJoinSlots = 32;         // the campaign's client slots, the player's first
+inline constexpr int kRtcwJoinSlots = 64;         // the campaign's client slots, the player's first
 inline constexpr int32_t kRtcwJoinFrameMs = 100;  // a spawner's think step
 
 struct RtcwCastWaiting {

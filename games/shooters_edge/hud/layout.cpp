@@ -110,6 +110,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   con.cvars().bind(
       {.name = "hud_style",
        .fallback = std::string(look_name(Look::modern)),
+       .flags = ge::console::kArchive,
        .help = "The HUD's look.",
        .kind = ge::console::CvarKind::text,
        .values = "classic: the status bar; modern: the corners (the default); compact: an arch at "
@@ -121,6 +122,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   con.cvars().bind(
       {.name = "viewsize",
        .fallback = "100",
+       .flags = ge::console::kArchive,
        .help = "How much of the status bars is drawn.",
        .kind = ge::console::CvarKind::integer,
        .min = 100,
@@ -143,6 +145,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   con.cvars().bind(
       {.name = "hud_sbar",
        .fallback = "1",
+       .flags = ge::console::kArchive,
        .help = "How solid the classic look's status bar and inventory bar panels are.",
        .kind = ge::console::CvarKind::number,
        .min = 0,
@@ -153,6 +156,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
       &hud.sbar);
   con.cvars().bind({.name = "hud_fragfeed_lines",
                     .fallback = "4",
+                    .flags = ge::console::kArchive,
                     .help = "How many lines the frag feed shows at most.",
                     .kind = ge::console::CvarKind::integer,
                     .min = 1,
@@ -163,6 +167,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                    &hud.fragfeed_lines);
   con.cvars().bind({.name = "hud_fragfeed_time",
                     .fallback = "4",
+                    .flags = ge::console::kArchive,
                     .help = "How long a line of the frag feed stays before it fades, in seconds.",
                     .kind = ge::console::CvarKind::number,
                     .min = 0.5,
@@ -173,6 +178,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                    &hud.fragfeed_time);
   con.cvars().bind({.name = "hud_team_self",
                     .fallback = "1",
+                    .flags = ge::console::kArchive,
                     .help = "Whether the team overlay has a row for you too.",
                     .kind = ge::console::CvarKind::boolean,
                     .values = "0: your teammates alone; 1: you too (the default)",
@@ -180,6 +186,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                    &hud.team_self);
   con.cvars().bind({.name = "hud_names_short",
                     .fallback = "0",
+                    .flags = ge::console::kArchive,
                     .help = "Whether a clan's tag is cut from the front of its players' names on "
                             "the frag feed, the team overlay and the watching line.",
                     .kind = ge::console::CvarKind::boolean,
@@ -189,6 +196,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                    &hud.names_short);
   con.cvars().bind({.name = "hud_names_prefixes",
                     .fallback = "",
+                    .flags = ge::console::kArchive,
                     .help = "Tags cut from the front of any player's name on the frag feed, the "
                             "team overlay and the watching line, with spaces between them.",
                     .kind = ge::console::CvarKind::text,
@@ -199,6 +207,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   con.cvars().bind(
       {.name = "hud_swap",
        .fallback = "0",
+       .flags = ge::console::kArchive,
        .help = "The side the see-through classic bar's column of guns and ammunition stands on.",
        .kind = ge::console::CvarKind::boolean,
        .values = "0: the right edge (the default); 1: the left edge",
@@ -207,6 +216,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   con.cvars().bind(
       {.name = "hud_vitals",
        .fallback = "left",
+       .flags = ge::console::kArchive,
        .help =
            "The side of the screen health and armour stand on, in every look but the classic one.",
        .kind = ge::console::CvarKind::text,
@@ -216,6 +226,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   con.cvars().bind(
       {.name = "hud_guns",
        .fallback = "look",
+       .flags = ge::console::kArchive,
        .help = "How the guns are laid out.",
        .kind = ge::console::CvarKind::text,
        .values = "ammo: two to a line by ammunition, each line led by its count; pairs: the same "
@@ -223,12 +234,14 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
       &hud.guns);
   con.cvars().bind({.name = "hud_guns_all",
                     .fallback = "1",
+                    .flags = ge::console::kArchive,
                     .help = "Whether every gun is shown, those not owned dim.",
                     .kind = ge::console::CvarKind::boolean,
                     .values = "0: the guns owned alone; 1: every gun (the default)"},
                    &hud.guns_all);
   con.cvars().bind({.name = "hud_ammo_all",
                     .fallback = "1",
+                    .flags = ge::console::kArchive,
                     .help = "Whether all four ammunition counts are shown.",
                     .kind = ge::console::CvarKind::boolean,
                     .values = "0: the ammunition in hand alone; 1: all four (the default)"},
@@ -243,6 +256,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
 void add_game_look(ge::console::Cvars& cvars, std::string_view game) {
   cvars.add({.name = "hud_style",
              .fallback = std::string(look_name(Look::classic)),
+             .flags = ge::console::kArchive,
              .help = "The HUD's look.",
              .kind = ge::console::CvarKind::text,
              .values = "classic: " + std::string(game) +

@@ -7,6 +7,8 @@
 #include "render/blackbody.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstring>
 
 #include "core/libm/libm.hpp"
@@ -33,27 +35,61 @@ double cie_z(double nm) {
   return 1.217 * lobe(nm, 437.0, 11.8, 36.0) + 0.681 * lobe(nm, 459.0, 26.0, 13.8);
 }
 
-// Spectral radiance, W / (sr m^2 m), at wavelength `nm` and temperature `k`.
-double planck(double nm, double k) {
-  constexpr double kH = 6.62607015e-34, kC = 2.99792458e8, kB = 1.380649e-23;
-  const double l = nm * 1e-9;
-  return 2 * kH * kC * kC / (l * l * l * l * l) / lm::expm1(kH * kC / (l * kB * k));
+constexpr int kFromNm = 380, kToNm = 780;
+
+// What a wavelength gives whatever the temperature. Planck's law, W / (sr m^2 m), is
+// `scale` / expm1(kHc / (`lk` * T)).
+struct Band {
+  double scale, lk;
+  double x, y, z;  // the observer's weights
+};
+constexpr double kH = 6.62607015e-34, kC = 2.99792458e8, kB = 1.380649e-23;
+constexpr double kHc = kH * kC;
+
+using Bands = std::array<Band, kToNm - kFromNm + 1>;
+const Bands& bands() {
+  static const Bands table = [] {
+    Bands b{};
+    for (int nm = kFromNm; nm <= kToNm; ++nm) {
+      const double l = nm * 1e-9;
+      b[static_cast<size_t>(nm - kFromNm)] = {2 * kH * kC * kC / (l * l * l * l * l), l * kB,
+                                              cie_x(nm), cie_y(nm), cie_z(nm)};
+    }
+    return b;
+  }();
+  return table;
 }
 
 struct Xyz {
   double x, y, z;
 };
 
-// The tristimulus values of a blackbody at `k`: W/(sr m^2) weighted by each function.
-Xyz tristimulus(double k) {
-  k = std::clamp(k, 200.0, 40000.0);
+Xyz integrate(double k) {
   Xyz s{0, 0, 0};
-  for (int nm = 380; nm <= 780; ++nm) {
-    const double b = planck(nm, k) * 1e-9;  // per nm
-    s.x += b * cie_x(nm);
-    s.y += b * cie_y(nm);
-    s.z += b * cie_z(nm);
+  for (const Band& w : bands()) {
+    const double b = w.scale / lm::expm1(kHc / (w.lk * k)) * 1e-9;  // per nm
+    s.x += b * w.x;
+    s.y += b * w.y;
+    s.z += b * w.z;
   }
+  return s;
+}
+
+// The tristimulus values of a blackbody at `k`: W/(sr m^2) weighted by each function. The last few
+// temperatures' are kept, since a fire asks for its own every frame and torches share one.
+Xyz tristimulus(double k) {
+  struct Kept {
+    double k = 0;  // 0: none (the clamp's floor is above it)
+    Xyz xyz{};
+  };
+  thread_local std::array<Kept, 8> kept;
+  thread_local size_t next = 0;
+  k = std::clamp(k, 200.0, 40000.0);
+  for (const Kept& e : kept)
+    if (e.k == k) return e.xyz;
+  const Xyz s = integrate(k);
+  kept[next] = {k, s};
+  next = (next + 1) % kept.size();
   return s;
 }
 

@@ -65,10 +65,11 @@ struct FogRows {
   // bright as this whited the melt out (dm2), and 25 times this the whole view.
   double lava_glow[3] = {250, 60, 8};
   float lava_flicker = 0.2f;
-  // The faint green haze over a pool of slime.
+  // The faint green haze over a pool of slime. Its light is set against the rooms the eye is
+  // adapted to at night (about 5 cd/m2): much more hides the pool in neon.
   bool slime = true;
   double slime_height = 1, slime_density = 0.08;
-  double slime_glow[3] = {40, 160, 28};
+  double slime_glow[3] = {0.4, 1.6, 0.3};
   // The day's air (null: none) and the solar hour it is asked at: the fog it lays over each pool
   // of water and slime. Its wind drifts the fog along the map's +x, by the pool's sky share.
   const wind::Climate* air = nullptr;
@@ -76,9 +77,11 @@ struct FogRows {
   // A 46 map's fog brushes (Map::fogs), each by its material's colour and depth in `book` (null:
   // none): a uniform fog glowing its own colour, as thick at its depth as the game's opaque. The
   // game's fog is a flat colour, never lit, so the room's light takes only `brush_albedo` of it
-  // (the rest of its colour would come out redder under warm lamps).
+  // (the rest of its colour would come out redder under warm lamps). Its glow is set, as the
+  // liquids' are, against the rooms the eye is adapted to at night: whoever draws it by day
+  // multiplies it by `own_light_gain`.
   const MaterialBook* book = nullptr;
-  double brush_glow = 6000;   // cd/m2 a metre of extinction, at the colour's full white
+  double brush_glow = 5;      // cd/m2 a metre of extinction, at the colour's full white
   double brush_albedo = 0.1;  // the share of the colour it scatters of the light round it
 };
 
