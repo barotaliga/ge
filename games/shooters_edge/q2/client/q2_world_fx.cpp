@@ -488,10 +488,11 @@ void q2_sustains(FxState& s, double t, FxFrame& out) {
                     &out.births);
 }
 
-bool q2_named_trail(FxState& s, const Effect& e, const double from[3], const double to[3], double t,
-                    FxFrame& out) {
+bool q2_named_trail(const FxScene& /*l*/, FxState& s, const Effect& e, const double from[3],
+                    const double to[3], double t, FxFrame& out) {
   if (e.name == "sq_bubbles" || e.name == "sq_bubbles2") {
     const bool second = e.name == "sq_bubbles2";
+    if (s.on.trails && !second) return true;  // the round's own line bubbles there (r_trails)
     if (!s.on.bubbles) {
       fx::q2_bubbles(from, to, second, s.seed++, s.palette, &out.births);
       return true;

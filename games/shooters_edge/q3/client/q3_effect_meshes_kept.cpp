@@ -133,7 +133,7 @@ void Q3EffectMeshes::bubbles(const Vec3f& from, const Vec3f& to, float spacing) 
 
 // A spark off each plasma ball in flight, every frame.
 void Q3EffectMeshes::plasma_sparks(const Q3Scene& scene) {
-  if (on_.old_plasma || on_.no_trails || materials_.rings < 0) return;
+  if (on_.old_plasma || on_.no_trails || shared_.trails || materials_.rings < 0) return;
   for (const Q3SceneShot& shot : scene.shots) {
     if (shot.weapon != gc::kQ3PlasmaGun || shot.resting) continue;
     const float here[3] = {shot.origin.x, shot.origin.y, shot.origin.z};
@@ -155,7 +155,7 @@ void Q3EffectMeshes::plasma_sparks(const Q3Scene& scene) {
 
 // The rings wound round a rail, in its shooter's second colour.
 void Q3EffectMeshes::rail_rings(const Q3SceneEffect& rail) {
-  if (on_.old_rail || materials_.rings < 0) return;
+  if (on_.old_rail || shared_.beams || materials_.rings < 0) return;
   for (const Q3Mote& r : q3_rail_rings(rail.at, rail.to)) {
     Kept kept;
     kept.mote = true;
@@ -202,7 +202,9 @@ void Q3EffectMeshes::trails(const Q3Scene& scene) {
     for (const Trail& t : kTrails) {
       if (t.weapon == shot.weapon) trail = &t;
     }
-    if (trail == nullptr || (shared_.trails && q3_shared_shot(shot.weapon))) continue;
+    if (trail == nullptr ||
+        (shared_.trails && (q3_shared_shot(shot.weapon) || q3_shared_trail(shot.weapon))))
+      continue;
     const auto seen = trail_ms_.find(shot.entity);
     // New to the frame (or the clock ran back): its smoke starts here.
     const int32_t last =

@@ -419,6 +419,11 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
   }
   out.births.clear();
   out.liquid_hits.clear();
+  out.strikes.clear();
+  out.trails.clear();
+  out.trail_lines.clear();
+  out.orbs.clear();
+  out.gusts.clear();
   out.areas = l.areas;
   for (size_t k = 0; k < out.light_styles.size();
        k++)  // assigned in place: no allocation once warm
@@ -477,6 +482,7 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     const uint8_t code =
         s.explosions_seen < l.explosion_codes.size() ? l.explosion_codes[s.explosions_seen] : 0;
     s.blows.push_back(blast_blow(p, t));  // what pushes a limp body (v_ragdoll)
+    if (s.on.trails) out.gusts.push_back({p[0], p[1], p[2]});
     BlastSays says;
     l.arms_fx->blast_says(s, l, code, says);
     const bool no_specks = says.no_specks;
@@ -518,12 +524,11 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
           if (q.bounce <= 0) q.bounce = ge::render::kSurfaceBounce;
         }
       }
-      // Its scorch on the surface it went off against.
-      ge::render::Scorch sc;
-      if (against && s.on.decals && ge::render::scorch_of(s.blasts[first], sc)) {
-        const double on[3] = {p[0] - normal[0] * off, p[1] - normal[1] * off,
-                              p[2] - normal[2] * off};
-        blast_scorch(s, on, normal, p, sc, t);  // on every face round it that looks at it
+      // The crater it tears out of the surface it went off against, burnt black round it.
+      if (against) {
+        const ge::camera::Vec3 on = {p[0] - normal[0] * off, p[1] - normal[1] * off,
+                                     p[2] - normal[2] * off};
+        strike_blast_mark(l, s, s.blasts[first], boom, map_point(on), out);
       }
       s.mains.push_back(s.blasts[first]);   // its light
       if (no_ball) s.blasts.resize(first);  // and no ball of fire
@@ -759,6 +764,7 @@ void fire_held(HeldFire& f, const view::HandFrame& hand, bool on, double now_s, 
     across.entity = kArcEntity;
     across.across = true;
     across.shot.seed ^= 0x5bd1e995u;
+    across.shot.lands = false;
     for (int k = 0; k < 3; ++k) {
       across.shot.from[k] = hand.arc_from[k];
       across.shot.to[k] = hand.arc_to[k];

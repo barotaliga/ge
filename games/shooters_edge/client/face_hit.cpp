@@ -18,7 +18,7 @@ namespace sh = ge::shooter;
 
 bool face_hit(const ge::brush::Map& m, const sh::Vec3f& from, const sh::Vec3f& at,
               uint32_t* texture, sh::Vec3f* n, ge::detail::SurfaceClass* surface, float light[3],
-              float st[2]) {
+              float st[2], sh::Vec3f* on) {
   const double d[3] = {at.x - from.x, at.y - from.y, at.z - from.z};
   const double len = ge::core::hypot3(d[0], d[1], d[2]);
   if (len < 1e-3 || m.leaves.empty()) return false;
@@ -65,6 +65,9 @@ bool face_hit(const ge::brush::Map& m, const sh::Vec3f& from, const sh::Vec3f& a
       *n = {static_cast<float>(sign * nn[0] / nl), static_cast<float>(sign * nn[1] / nl),
             static_cast<float>(sign * nn[2] / nl)};
       *texture = sf.texture;
+      if (on != nullptr)
+        *on = {static_cast<float>(o[0] + u[0] * dist), static_cast<float>(o[1] + u[1] * dist),
+               static_cast<float>(o[2] + u[2] * dist)};
       // The face's own baked light where the line crossed it (first style; -1: none).
       const float* la = m.vertices[m.indices[sf.first + t]].lm;
       const float* lb = m.vertices[m.indices[sf.first + t + 1]].lm;

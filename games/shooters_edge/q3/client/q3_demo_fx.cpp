@@ -7,6 +7,7 @@
 #include "shooters_edge/q3/client/q3_demo_fx.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <limits>
 
 #include "shooter/vec.hpp"
@@ -30,6 +31,24 @@ bool q3_shared_hit(int32_t weapon) {
          weapon == gc::kQ3Nailgun;
 }
 
+std::string_view q3_round_name(int32_t weapon) {
+  switch (weapon) {
+    case gc::kQ3Machinegun:
+    case gc::kQ3Chaingun:
+      return "round.bullet";
+    case gc::kQ3Shotgun:
+      return "round.pellet";
+    case gc::kQ3Nailgun:
+      return "round.spike";
+    case gc::kQ3Railgun:
+      return "round.slug";
+    case gc::kQ3PlasmaGun:
+      return "round.plasma";
+    default:
+      return {};
+  }
+}
+
 std::string_view q3_glow_name(int32_t weapon) {
   if (weapon == gc::kQ3Railgun) return "q3_slug_mark";
   if (weapon == gc::kQ3PlasmaGun) return "q3_bolt_mark";
@@ -40,6 +59,10 @@ std::string_view q3_glow_name(int32_t weapon) {
 bool q3_shared_shot(int32_t weapon) {
   return weapon == gc::kQ3RocketLauncher || weapon == gc::kQ3GrenadeLauncher ||
          weapon == gc::kQ3ProxLauncher;
+}
+
+bool q3_shared_trail(int32_t weapon) {
+  return weapon == gc::kQ3PlasmaGun || weapon == gc::kQ3Bfg || weapon == gc::kQ3Nailgun;
 }
 
 std::span<const std::string_view> q3_hand_fires() {
@@ -92,6 +115,7 @@ void q3_pellet_rounds(const Q3Scene& scene, const Q3SceneEffect& spread, DemoFx&
     Effect round;
     round.kind = reach < 1 ? EffectKind::blood : EffectKind::impact;
     round.line = true;
+    round.round = q3_round_name(gc::kQ3Shotgun);
     round.end = spread.at;
     round.at = ge::shooter::mad(spread.at, reach, end - spread.at);
     fx.effects.push_back(round);
@@ -111,10 +135,18 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     if (fig.own) fx.game_own = fig.entity + 1;
   }
   for (const Q3SceneShot& shot : scene.shots) {
-    if (shot.hook || !q3_shared_shot(shot.weapon)) continue;
+    if (shot.hook || (!q3_shared_shot(shot.weapon) && !q3_shared_trail(shot.weapon))) continue;
     Missile m;
     m.entity = shot.entity;
     m.origin = shot.origin;
+    if (!q3_shared_shot(shot.weapon)) {  // drawn by its own drawer: its trail alone
+      m.trail_only = true;
+      m.plasma = shot.weapon == gc::kQ3PlasmaGun;
+      m.bolt = m.plasma;  // a glowing ball, no nail
+      m.bfg = shot.weapon == gc::kQ3Bfg;
+      fx.missiles.push_back(m);
+      continue;
+    }
     m.rocket = true;  // something that explodes
     m.grenade = shot.weapon != gc::kQ3RocketLauncher;
     m.yaw = shot.angles.y;
@@ -146,6 +178,18 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
       bubbles_along(e.to, e.at, kQ3ShotBubbleSpace, fx);
       newest = std::max(newest, e.born_ms);
     }
+    if (e.kind == Q3EffectKind::rail) {
+      Effect rail;
+      rail.kind = EffectKind::named_trail;
+      rail.name = kQ3RailStrand;
+      rail.at = e.at;
+      rail.end = e.to;
+      for (const float c : e.colour)
+        rail.colour = rail.colour << 8 | int(std::clamp(c, 0.0f, 1.0f) * 255);
+      fx.effects.push_back(rail);
+      newest = std::max(newest, e.born_ms);
+      continue;
+    }
     if (e.kind == Q3EffectKind::blood) {  // a body struck
       Effect blood;
       blood.kind = EffectKind::blood;
@@ -166,6 +210,18 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
     }
     if (e.kind != Q3EffectKind::burst) continue;
     bool taken = false;
+    if (!std::getenv("GE_OLD_HITS") && !e.ball && !q3_round_name(e.weapon).empty()) {  // TEMP
+      // A round's hit on a wall: a bullet's, a nail's, a slug's or a bolt of plasma's strike.
+      Effect hit;
+      hit.kind = EffectKind::impact;
+      hit.at = e.at;
+      hit.way = e.facing;
+      if (e.from_muzzle) hit.end = e.to;
+      hit.round = q3_round_name(e.weapon);
+      fx.effects.push_back(hit);
+      newest = std::max(newest, e.born_ms);
+      continue;
+    }
     if (e.mark != Q3Mark::none && !q3_glow_name(e.weapon).empty()) {
       // A slug's, a bolt's or a ball's mark on the wall: the shared glowing melt (r_decals),
       // pressed on the face it stood off.

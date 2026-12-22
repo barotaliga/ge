@@ -219,12 +219,13 @@ void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, dou
   fire_held(f, hand, s.on.muzzles, now_s, fx);
   // The muzzle as drawn, for his next frame's own shots (own_shots.hpp).
   own_shots_muzzle(s.own_shots, hand.drawn && hand.lowered < 1, hand.muzzle_at);
+  barrel_wisp(s, hand.drawn && hand.lowered < 1, hand.flashing, hand.muzzle_at, t, fx);
   held_cases(s.cases, f, hand, s.on.shells, t);
   if (heard != nullptr) hear_fx(fx, *heard, most);
 }
 
 void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muzzle,
-                   const ge::render::FrameView& view, bool on, FxFrame& out) {
+                   const ge::render::FrameView& view, FxState& s, FxFrame& out) {
   if (h.game != &game) {  // another game loaded: its own guns' looks
     h = {};
     h.game = &game;
@@ -268,9 +269,11 @@ void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muz
     ge::viewmodel::view_to_world(eye, tip, end);
     for (int k = 0; k < 3; ++k) to[n][k] = end[k] - pose.at[k];
   }
+  own_shots_muzzle(s.own_shots, muzzle.held, pose.at);  // his next lines' (own_shots.hpp)
+  barrel_wisp(s, muzzle.held, fresh, pose.at, view.time_s, out);
   const auto w = static_cast<size_t>(muzzle.weapon);
   const ge::render::MuzzleLook* look =
-      on && muzzle.held && w < h.fire.looks.size() ? &h.fire.looks[w] : nullptr;
+      s.on.muzzles && muzzle.held && w < h.fire.looks.size() ? &h.fire.looks[w] : nullptr;
   effects::step_muzzle(h.fire.shots, look, fresh, pose, view.time_s, &out.births, &out.puffs,
                        &out.flames);
 }

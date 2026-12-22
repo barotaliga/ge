@@ -115,12 +115,6 @@ void burns_of(const FxState& s, double t, std::vector<ge::render::BurnVertex>& o
   if (s.receivers) ge::render::mark_burns(s.marks, t, s.mark_light, out);
 }
 
-// A map point (units) from an engine one (metres), and a map direction from an engine one.
-sh::Vec3f map_point(const ge::camera::Vec3& e) {
-  const double u = 1 / ge::brush::kUnitM;
-  return {static_cast<float>(e.x * u), static_cast<float>(e.z * u), static_cast<float>(e.y * u)};
-}
-
 // `b` traced again from this frame's eye along its aim (`own_beam`), its sparks thrown at the new
 // end when the server's message owed them.
 void turn_own(const FxScene& l, FxState& s, HeldBeam& b, FxFrame& out) {
@@ -252,6 +246,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
                       ge::render::beam_burns(fx::bolt_look(), b.shot, t, b.trail, burn);
            ++i)
         beam_mark(s, b, burn);
+      if (b.shot.end_s < 0) land_bolt(l, s, b, t, out);
       out.beams.push_back(b);
       fx::Light ll[ge::render::kBeamLights];
       const int n = fx::bolt_lights(b.shot, t, ll);

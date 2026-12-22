@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 
 #include "brush/light_probe.hpp"
@@ -313,6 +314,23 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         // A round of the viewer's through a liquid's surface on its way: its splash.
         if (map != nullptr && sent != &struck && own_aim_at(l, eye_map, e.at))
           shot_into_liquid(s, *map, eye_map, e.at, out);
+        if (!std::getenv("GE_OLD_HITS")) {  // TEMP
+          double normal[3], dir[3];
+          if (s.on.hits) {
+            // the game's own hit, in its own colour (a shield's sparks), else ours
+            face(e.line ? e.end : eye_map, normal, dir);
+            if (l.game_fx->pack_hit(s, e.code, p, normal, t, out)) break;
+          }
+          strike_effect(l, s, e, eye_map, t, out);
+          if (!s.on.hits && !own.effect(FxStage::puff, here, s, t, out)) {  // the game's own puff
+            // 20 specks a pellet, 10 a nail, 20 a big nail.
+            const int specks = e.kind == EffectKind::spike ? 10 * e.count : 20 * e.count;
+            if (!throw_scripted(s, e.kind == EffectKind::spike ? "spike" : "gunshot", p,
+                                toward(p, eye).data(), e.count, -1e9, t, out))
+              fx::impact(p, specks, s.seed++, s.palette, &out.births);
+          }
+          break;
+        }
         double normal[3], dir[3];
         ge::detail::SurfaceClass sc = ge::detail::SurfaceClass::unknown;
         // Seen along the round's own line where it came as one, else from the eye.
@@ -489,10 +507,10 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         put(engine_point(trail.at), from);
         put(engine_point(trail.end), to);
         // The game's own trails along their lines (bubbles, force walls).
-        if (l.game_fx->named_trail(s, trail, from, to, t, out)) break;
+        if (l.game_fx->named_trail(l, s, trail, from, to, t, out)) break;
         // Another game's own line by its name's module (a remixed weapon's: `q3_railtrail`).
         if (const FxModule& by = fx_named_by(e.name);
-            &by != l.game_fx && by.named_trail(s, trail, from, to, t, out))
+            &by != l.game_fx && by.named_trail(l, s, trail, from, to, t, out))
           break;
         if (l.game_fx->named_beam(s, e, s.on.beams, t)) break;  // a hot strip under r_beams
         // The game's own lines held by their sources (bolts, heat beams).

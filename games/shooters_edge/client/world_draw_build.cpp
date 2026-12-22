@@ -182,6 +182,21 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       GE_ZONE("load.effects.explosions");
       gr::create_explosions(d, f.pipelines, f.explosions, f.layout);
     }
+    f.strikes_later = f.modern_later;  // made by the first frame with a hit
+    if (!f.strikes_later) {
+      GE_ZONE("load.effects.strikes");
+      gr::create_strikes(d, f.pipelines, f.strikes, f.layout);
+    }
+    f.strands_later = f.modern_later;  // made by the first frame with a trail
+    if (!f.strands_later) {
+      GE_ZONE("load.effects.strands");
+      gr::create_strands(d, f.pipelines, f.strands, f.layout);
+    }
+    f.orbs_later = f.modern_later;  // made by the first frame with a ball of light
+    if (!f.orbs_later) {
+      GE_ZONE("load.effects.orbs");
+      gr::create_orbs(d, f.pipelines, f.orbs, f.layout);
+    }
     {
       // The marks' burns too (world_fx.hpp's marks, render/marks.hpp); their atlas is filled once
       // the bake thread has made it, or on the first frame with a burn.

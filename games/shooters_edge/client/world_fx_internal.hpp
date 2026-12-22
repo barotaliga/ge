@@ -78,6 +78,12 @@ bool surface_near(const LoadedMap& m, const sh::Vec3f& at, double normal[3], dou
 // none is within kFloorReachU.
 constexpr float kFloorReachU = 1024;
 
+// A map point (units) from an engine one (metres).
+inline sh::Vec3f map_point(const ge::camera::Vec3& e) {
+  const double u = 1 / ge::brush::kUnitM;
+  return {static_cast<float>(e.x * u), static_cast<float>(e.z * u), static_cast<float>(e.y * u)};
+}
+
 double floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& shooter);
 
 int press(FxState& s, const ge::detail::DecalAt& placed);

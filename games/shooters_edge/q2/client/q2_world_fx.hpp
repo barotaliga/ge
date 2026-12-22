@@ -22,8 +22,8 @@ namespace shooters_edge::client {
 // flying entity's effect-bit mark (`Q2Look::Missile`) and spinning lights at `to` (`moved`: it has
 // a stretch from `from`) at `t` s.
 void q2_named_fx(FxState& s, const Effect& e, const double p[3], bool dust, double t, FxFrame& out);
-bool q2_named_trail(FxState& s, const Effect& e, const double from[3], const double to[3], double t,
-                    FxFrame& out);
+bool q2_named_trail(const FxScene& l, FxState& s, const Effect& e, const double from[3],
+                    const double to[3], double t, FxFrame& out);
 // QUAKE II'S MODEL EFFECTS in the classic look (q2/client/q2_world_fx.cpp, q2_model_fx.hpp): the
 // pool's effects of kind `code` at `at` off a face along `way` (map units); a blast of kind `code`
 // (its specks unless `no_specks`, its ball or burst and its light; false: not one of Quake II's

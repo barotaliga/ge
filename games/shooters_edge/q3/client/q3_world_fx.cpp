@@ -56,11 +56,18 @@ constexpr double kRailCoreUnits = 6, kRailFadeS = 0.4;
 using detail::q3_effect_meshes::kRailDropFar;  // the drops its own drawer gives it
 using detail::q3_effect_meshes::kRailDropNear;
 constexpr float kRailCoreRgb[3] = {0, 0, 0.75f};
-bool rail_line(FxState& s, const double from[3], const double to[3], double t) {
+constexpr uint32_t kRailTint = 0x4060ff;  // that blue as light
+bool rail_line(const FxScene& l, FxState& s, const Effect& e, const double from[3],
+               const double to[3], double t, FxFrame& out) {
   SlugLine slug;
   for (int k = 0; k < 3; ++k) slug.from[k] = from[k], slug.to[k] = to[k];
   slug.t = t;
   s.slugs.push_back(slug);
+  if (s.on.beams) {  // the shared line, in its core's colour
+    static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
+    trail_line(l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out, kRailTint);
+    return true;
+  }
   HeldBeam b;         // held by no one: it stays where it was fired
   b.q2_trail = true;  // the shared fading line, drawn in either look
   b.shot.born_s = t;
@@ -82,11 +89,18 @@ bool rail_line(FxState& s, const double from[3], const double to[3], double t) {
 // stretch under water by the shared loop): the engine's rising bubbles under r_bubbles, one every
 // `count` units, each starting, drifting and lasting as its drawer's own would; else nothing of
 // the shared loop's (its drawer's own bubbles stand).
-bool q3_named_trail(FxState& s, const Effect& e, const double* from, const double* to, double t,
-                    FxFrame&) {
-  if (e.name == gc::kQ3RailLine) return rail_line(s, from, to, t);
+bool q3_named_trail(const FxScene& l, FxState& s, const Effect& e, const double* from,
+                    const double* to, double t, FxFrame& out) {
+  if (e.name == gc::kQ3RailLine) return rail_line(l, s, e, from, to, t, out);
+  if (e.name == kQ3RailStrand) {  // else its drawer's own core and rings
+    static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
+    if (s.on.beams)
+      trail_line(l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out, uint32_t(e.colour));
+    return true;
+  }
   if (e.name != kQ3BubblesTrail) return false;
-  if (!s.on.bubbles) return true;
+  // The trails' own strands boil and bubble there (r_trails: missiles, rounds and rails).
+  if (s.on.trails || !s.on.bubbles) return true;
   const uint32_t seed = s.seed++;
   for (const Q3Mote& m : q3_bubbles_along(e.end, e.at, float(e.count), seed)) {
     effects::RisingBubble b;

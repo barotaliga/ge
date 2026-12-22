@@ -214,7 +214,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       const Vec3f far = {e.to.x, e.to.y, e.to.z - (on_.old_rail ? kRailDropFar : 0)};
       const Vec3f near = {e.at.x, e.at.y,
                           e.at.z - (on_.old_rail ? kRailDropNear : kRailDropNear - kRailDropFar)};
-      if (on_.rail_core <= 0) return;
+      if (on_.rail_core <= 0 || shared_.beams) return;  // else the shared line
       d.strips(far, near, float(on_.rail_core), 1, 0.25f, mesh);
       return;
     }
@@ -396,8 +396,9 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     if (starts_[i] == 0 || e.mark == Q3Mark::none || !on_.marks) continue;
     if (shared_.scorches && e.kind == Q3EffectKind::burst && e.ball && q3_shared_shot(e.weapon))
       continue;  // the shared blast's scorch
-    if (shared_.holes && e.kind == Q3EffectKind::burst && !e.ball && q3_shared_hit(e.weapon))
-      continue;  // the shared hit's hole
+    if (shared_.holes && e.kind == Q3EffectKind::burst && !e.ball &&
+        !q3_round_name(e.weapon).empty())
+      continue;  // the shared strike's hole
     if (shared_.glows && e.kind == Q3EffectKind::burst && !q3_glow_name(e.weapon).empty())
       continue;  // the shared glowing melt
     if (shared_.burns && e.kind == Q3EffectKind::burst && e.weapon == gc::kQ3LightningGun)

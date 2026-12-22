@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <numbers>
 #include <sstream>
+#include <unordered_map>
 #include <vector>
 
 #include "assets/pcx.hpp"
@@ -49,6 +50,9 @@
 #include "render/particles.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
+#include "render/orb.hpp"
+#include "render/strands.hpp"
+#include "render/strikes.hpp"
 #include "render/taa.hpp"
 #include "render/ui_pass.hpp"
 #include "render/viewmodel.hpp"
@@ -96,6 +100,11 @@ struct WorldDraw {
   // The classic load leaves the fireballs' march unmade too, until a frame has a blast or a flame
   // to draw (make_explosions_late): its shaders are a load's few milliseconds the look rarely uses.
   bool explosions_later = false;
+  // Nor the rounds' strikes, until a frame has a hit (world_draw_strikes.cpp).
+  bool strikes_later = false;
+  // Nor the trails, until something flies (world_draw_strands.cpp).
+  bool strands_later = false;
+  bool orbs_later = false;  // nor the energy balls (world_draw_orbs.cpp)
   // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
   // the switches as drawn, which the extras read.
   look::Stops stops;
@@ -194,7 +203,20 @@ struct WorldDraw {
   gr::Particles particles;
   gr::Explosions explosions;  // the muzzle fire, the enhanced blasts, a rocket's flame, hits' dust
   gr::Beams beams;            // the arc guns' bolts (r_beams)
-  gr::Haze haze;              // the hot air behind a nail or a rocket (r_trails)
+  gr::Strikes strikes;        // the rounds' holes and what flies out of them (r_hits, r_decals)
+  gr::Strands strands;        // what flies' trails (r_trails)
+  gr::Orbs orbs;              // the energy balls in flight (r_trails, r_missiles)
+  // The trails being laid, by FxFrame::trails' keys, and the clock they were last laid at.
+  struct Trail {
+    uint32_t id = 0, begun = 0;
+    const gr::StrandLook* look = nullptr;
+    bool now = false;
+  };
+  std::unordered_map<int, Trail> trails;
+  double trails_at = 0;
+  // Each texture's colour, as the first round to strike it found it (world_draw_strikes.cpp).
+  std::unordered_map<uint32_t, std::array<float, 3>> strike_walls;
+  gr::Haze haze;                                // the hot air behind a nail or a rocket (r_trails)
   std::vector<Placed> kept_models;              // this frame's models less those the player hides
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
@@ -397,6 +419,9 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
       f.post_group[p][k] = gr::post_group(d, f.post[p], inputs[k], f.bloom.view);
   gr::bind_particle_targets(d, f.particles, f.targets);
   if (!f.explosions_later) gr::bind_explosion_targets(d, f.explosions, f.targets);
+  if (!f.strikes_later) gr::bind_strike_targets(d, f.strikes, f.targets);
+  if (!f.strands_later) gr::bind_strand_targets(d, f.strands, f.targets);
+  if (!f.orbs_later) gr::bind_orb_targets(d, f.orbs, f.targets);
   gr::bind_beam_targets(d, f.beams, f.targets);
   gr::bind_haze_targets(d, f.haze, f.targets);
   if (f.has_map) ba::create_bsp_targets(d, f.bsp, f.targets);
@@ -410,6 +435,19 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
 ge::render::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
                                const ge::render::FrameView& view, bool engine_fire, float shown,
                                std::span<const effects::Light> moment);
+
+// The frame's hits handed to the strikes' pass and the pass made ready (world_draw_strikes.cpp).
+void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                           const ge::render::FrameView& view);
+
+// The frame's trails handed to the strands' pass and the pass made ready (world_draw_strands.cpp).
+void prepare_world_strands(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                           const ge::render::FrameView& view);
+// The frame's energy balls handed to their pass (world_draw_orbs.cpp).
+void prepare_world_orbs(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                        const ge::render::FrameView& view);
+// The light at a point (engine metres), for the smoke there (world_draw.cpp).
+ge::render::BlastLight light_at(const WorldDraw& f, const double e[3]);
 
 // THE MAP'S DEBUG VIEWS (world_debug_views.cpp). Quake III Arena's cheats on its classic picture's
 // view, the eye's cluster and area noted while r_showcluster asks; r_measureOverdraw's line once

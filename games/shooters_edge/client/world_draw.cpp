@@ -81,17 +81,16 @@ using namespace detail::world_draw;
 
 namespace {
 
-// THE LIGHT AT A POINT (engine metres), for the smoke there: the open sky's share (1 when a march
-// straight up the map's tree meets a sky leaf before a solid one) and the lightmap's light on the
-// floor under it, in whites (a luxel of 128 a surface as painted). No map: the open air's.
 constexpr float kSkyStepU = 32;
 
 constexpr int kSkySteps = 128;  // 4096 units up
-// How strongly a 46 map's teleporter field adds its glow to what the room shows through it
-// (bsp.wgsl's fs_over_modern).
-constexpr double kFieldGlowAlpha = 0.9;
 
-gr::BlastLight light_at(const WorldDraw& f, const double e[3]) {
+}  // namespace
+
+// THE LIGHT AT A POINT: the open sky's share (1 when a march straight up the map's tree meets a sky
+// leaf before a solid one) and the lightmap's light on the floor under it, in whites (a luxel of
+// 128 a surface as painted). No map: the open air's.
+gr::BlastLight detail::world_draw::light_at(const WorldDraw& f, const double e[3]) {
   gr::BlastLight l;
   if (!f.has_map) return l;
   const ge::brush::Map& m = f.scene.map;
@@ -108,6 +107,12 @@ gr::BlastLight light_at(const WorldDraw& f, const double e[3]) {
           : 0;
   return l;
 }
+
+namespace {
+
+// How strongly a 46 map's teleporter field adds its glow to what the room shows through it
+// (bsp.wgsl's fs_over_modern).
+constexpr double kFieldGlowAlpha = 0.9;
 
 // The open sky's light on a smoke puff, in whites, as `light_at`'s share of it.
 constexpr float kOpenWhites = 0.8f;
@@ -785,6 +790,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                  : b.rail              ? &effects::rail_look()
                                  : b.plasma            ? &effects::plasma_look()
                                  : b.across            ? &effects::prong_arc_look()
+                                 : b.wet               ? &effects::wet_bolt_look()
                                                        : &effects::bolt_look();
       gr::build_beam(*look, b.shot, view.time_s, shape);
       if (shape.count > 0) f.beam_draws.push_back({&shape, look, b.shot.seed});
@@ -795,6 +801,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                    : 0.0f;
     gr::prepare_beams(d, f.beams, f.beam_draws, fx.burns, view, gr::kHotEmberCd, paint_mirror);
     gr::prepare_haze(d, f.haze, fx.haze, view);
+    prepare_world_strikes(d, f, fx, view);
+    prepare_world_strands(d, f, fx, view);
+    prepare_world_orbs(d, f, fx, view);
   }
   if (f.has_map) {
     GE_ZONE("world.models");
@@ -982,6 +991,13 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // them here, under the liquids, the particles and the smoke, which lie over them.
     if (!fx.burns.empty())
       gr::encode_beams(f.beams, f.pipelines, f.rec, e, f.targets, f.frame, gr::BeamParts::burns);
+    // The rounds' holes, broken into the walls and floors in the same place.
+    const bool struck = !f.strikes_later && f.strikes.live > 0;
+    if (struck) {
+      gr::OverPass marks{f.rec, e, f.targets, "strike.marks"};
+      gr::draw_strike_marks(f.strikes, f.pipelines, marks, f.frame);
+      marks.end();
+    }
     // A 46 map's own sky is its material's, played over the frame below: no sky of the engine's
     // under it, nor its land, cloud or veil.
     const bool map_sky = f.materials && materials_own_sky(*f.materials) && !f.own_sky;
@@ -1011,6 +1027,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // What is see-through and writes no depth, in one pass: each pass costs its loads and stores.
     gr::OverPass smoke{f.rec, e, f.targets, "over"};
     if (flames_later) draw_extras_flames(*f.extras, f.pipelines, smoke, f.frame);
+    if (struck) gr::draw_strike_flying(f.strikes, f.pipelines, smoke, f.frame);
+    if (!f.strands_later && gr::strands_live(f.strands))
+      gr::draw_strands(f.strands, f.pipelines, smoke, f.frame);
+    if (!f.orbs_later && f.orbs.count > 0) gr::draw_orbs(f.orbs, f.pipelines, smoke, f.frame);
     gr::draw_particles(f.particles, f.pipelines, smoke, f.frame);
     gr::draw_explosions(f.explosions, f.pipelines, smoke, f.frame);
     // The beams' ribbons over the smoke they shine through.

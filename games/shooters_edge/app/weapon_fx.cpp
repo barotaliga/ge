@@ -444,6 +444,11 @@ const gr::BeamLook& bolt_look() {
   return l;
 }
 
+const gr::BeamLook& wet_bolt_look() {
+  static const gr::BeamLook l = gr::wet_beam(bolt_look());
+  return l;
+}
+
 const gr::BeamLook& prong_arc_look() {
   static const gr::BeamLook l = [] {
     gr::BeamLook a = make_bolt();

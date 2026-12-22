@@ -58,10 +58,11 @@ struct BirthsCut {
   }
 };
 
-// The hot air a nail's flight and a rocket's motor leave (render/haze.hpp's presets).
-const ge::render::HazeLook* const kNailHaze = ge::render::haze_look("haze.nail");
-
+// The hot air a rocket's motor leaves (render/haze.hpp's preset).
 const ge::render::HazeLook* const kRocketHaze = ge::render::haze_look("haze.rocket");
+
+// The smoke and embers a burning stone trails.
+const ge::render::StrandLook* const kEmber = ge::render::strand_look("strand.ember");
 
 constexpr double kBleedJumpM = 10;  // a piece that moved this far in a frame jumped: no trail
 // A piece's size: half the widest side of its model's first frame's box (m); a head counts as too
@@ -108,6 +109,15 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
                       std::vector<Missile>& missiles) {
   s.monster_next.clear();
   s.monster_gone.clear();
+  // The balls of light among them, flown once the models are walked (each takes its model's place).
+  struct Flying {
+    int entity;
+    ShotOrb orb;
+    ge::camera::Vec3 at;
+    double dir[3];
+  };
+  thread_local std::vector<Flying> flying;
+  flying.clear();
   const bool modern = s.on.monsters;
   if (s.models != nullptr) {
     for (const Placed& m : out.models) {
@@ -140,7 +150,7 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
           if (!modern)
             now.count =
                 fx::classic_tracer(kind, from, to, now.count, s.seed++, s.palette, &out.births);
-          else
+          else if (kind != fx::MonsterShot::lava || kEmber == nullptr)  // a burning stone's: below
             fx::monster_trail(kind, from, to, s.seed++, &out.births);
         }
       }
@@ -151,7 +161,10 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
           speed =
               std::min(ge::core::hypot3(now.at.x - a.x, now.at.y - a.y, now.at.z - a.z) / dt, 60.0);
         }
-        fx::monster_head(kind, to, now.dir, speed, &out.births);
+        if (const ShotOrb orb = monster_orb(kind); orb.look != nullptr)
+          flying.push_back({m.entity, orb, now.at, {now.dir[0], now.dir[1], now.dir[2]}});
+        else
+          fx::monster_head(kind, to, now.dir, speed, &out.births);
         fx::Light light;
         if (fx::monster_glow(kind, to, now.dir, uint32_t(m.entity), t, &light))
           out.lights.push_back(light);
@@ -160,6 +173,7 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
         // up smoothly as the stone slows at the top of its arc instead of turning over there.
         double flame_dir[3] = {now.dir[0], now.dir[1], now.dir[2]};
         if (kind == fx::MonsterShot::lava) {
+          if (kEmber != nullptr) lay_trail(out, m.entity, *kEmber, to);
           constexpr double kFlameLiftMps = 4;
           for (int c = 0; c < 3; ++c) flame_dir[c] = now.dir[c] * speed;
           flame_dir[1] -= kFlameLiftMps;  // engine y is up; the head points against the tail
@@ -172,6 +186,11 @@ void monster_missiles(const FxScene& l, FxState& s, double t, double dt, FxFrame
       }
       s.monster_next[m.entity] = now;
     }
+  }
+  for (const Flying& f : flying) {
+    double at[3];
+    put(f.at, at);
+    fly_orb(s, out, f.entity, f.orb, at, f.dir, t);
   }
   // A monster's flash (the entity's muzzle-flash bit: a soldier's or an enforcer's shot, a caster's
   // throw): a light at its hands, and under r_missiles the muzzle fire at a gun's (`monster.gun`).
@@ -415,13 +434,23 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     double to[3];
     put(at, to);
     const auto was = s.last.find(m.entity);
-    // The hot air behind a nail and a rocket's motor (a grenade is not hot), a stretch a frame.
-    if (was != s.last.end() && s.on.trails && !m.grenade && lit && m.q2_mark == 0 && !m.q2_spin) {
+    if (s.on.trails)
+      if (const ge::render::StrandLook* strand = missile_strand(m); strand != nullptr)
+        lay_trail(out, m.entity, *strand, to, m.tint);
+    const ShotOrb orb = s.on.trails ? missile_orb(m) : ShotOrb{};
+    if (orb.look != nullptr) {
+      double way[3];
+      engine_dir(s.flights_next[m.entity].dir, way);
+      fly_orb(s, out, m.entity, orb, to, way, t);
+    }
+    if (m.trail_only) continue;
+    // The hot air behind a rocket's motor, a stretch a frame.
+    if (was != s.last.end() && s.on.trails && m.rocket && !m.grenade && lit) {
       ge::render::HazeTrail h;
       put(was->second, h.a);
       put(at, h.b);
       h.born_s = t;
-      h.look = m.rocket ? kRocketHaze : kNailHaze;
+      h.look = kRocketHaze;
       h.seed = static_cast<uint32_t>(m.entity);
       s.haze.push_back(h);
     }
@@ -435,45 +464,7 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     // modern look a trail of shining specks behind it.
     if (m.bolt || m.bfg) {
       const float* rgb = m.bfg ? fx::kBfgRgb : fx::kBoltRgb;
-      if (s.on.trails && was != s.last.end()) {
-        double from[3];
-        put(was->second, from);
-        if (m.bolt && s.on.beams) {  // a streak of plasma riding the bolt, shedding sparks
-          const double d[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
-          const double len = ge::core::hypot3(d[0], d[1], d[2]);
-          if (len > 1e-3) {
-            auto it = std::find_if(s.beams.begin(), s.beams.end(), [&](const HeldBeam& b) {
-              return b.plasma && b.entity == m.entity && b.shot.end_s < 0;
-            });
-            const bool fresh = it == s.beams.end();
-            if (fresh) {
-              HeldBeam b;
-              b.entity = m.entity;
-              b.plasma = true;
-              b.shot.born_s = t;
-              b.shot.seed = s.seed++;
-              s.beams.push_back(b);
-              it = s.beams.end() - 1;
-            }
-            // Grown from the stretch it flew since the last frame to its full tail.
-            const double grown =
-                fresh ? 0
-                      : ge::core::hypot3(to[0] - it->shot.from[0], to[1] - it->shot.from[1],
-                                         to[2] - it->shot.from[2]);
-            const double tail = std::min(fx::kPlasmaTailM, grown + len);
-            for (int k = 0; k < 3; ++k) {
-              it->shot.from[k] = to[k] - d[k] / len * tail;
-              it->shot.to[k] = to[k];
-              it->shot.normal[k] = -d[k] / len;
-            }
-            it->seen = t;
-          }
-          fx::plasma_sheds(from, to, s.seed++, &out.births);
-        } else {
-          fx::glow_trail(from, to, rgb, m.bfg ? 0.12 : 0.035, m.bfg ? 0.05 : 0.04, s.seed++,
-                         &out.births);
-        }
-      } else if (was != s.last.end()) {  // the game's own bolt's specks
+      if (!s.on.trails && was != s.last.end()) {  // the game's own bolt's specks
         double from[3];
         put(was->second, from);
         own.flight(FlightStage::bolt, l, s, m, from, to, t, out);
@@ -495,13 +486,9 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
         } else {
           fx::rocket_trail(from, to, s.seed++, s.palette, &out.births);
         }
-      } else if (m.grenade) {
-        fx::smoke_trail(from, to, s.seed++, &out.births);
-      } else if (!lit) {  // out of the tube, the motor not yet lit: a little smoke
-        fx::smoke_trail(from, to, s.seed++, &out.births);
+      } else if (!m.grenade && !lit) {  // out of the tube, the motor not yet lit
         continue;
-      } else {
-        fx::fire_trail(from, to, s.seed++, &out.births);
+      } else if (!m.grenade) {
         const double d[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
         const double len = ge::core::hypot3(d[0], d[1], d[2]);
         double dir[3] = {0, 0, 0};
@@ -536,6 +523,7 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
   }
   std::swap(s.last, s.next);
   std::erase_if(s.launched, [&](const auto& kv) { return !s.last.contains(kv.first); });
+  std::erase_if(s.orbs, [&](const auto& kv) { return kv.second.seen != t; });
   std::erase_if(s.q2_trails, [&](const auto& kv) { return !s.last.contains(kv.first); });
   std::erase_if(s.haze,
                 [&](const ge::render::HazeTrail& h) { return ge::render::haze_cold(h, t); });

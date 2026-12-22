@@ -385,7 +385,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
               &listen.sounds, cl::kMostListenSounds);
   cl::own_muzzle_fx(r.late.own_hand, cl::fx_of(adapter.game->id), cl::world_own_muzzle(world.get()),
-                    view, fx_state.on.muzzles, fx);
+                    view, fx_state, fx);
   overlay.begin(w, h);
   voice.draw_hurt(overlay, w, h);  // cr_hurt's blood on the view, under the HUD (remix_hurt.hpp)
   if (listen.campaign.end == cl::LevelEnd::none) {

@@ -10,6 +10,7 @@
 // ge:test tests/shooters_edge_q2_pack_fx_test.cpp
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 #include "core/num.hpp"
 #include "shooters_edge/app/effects.hpp"
@@ -26,6 +27,8 @@ namespace shooters_edge::client {
 namespace fx = shooters_edge::effects;
 
 namespace {
+
+constexpr float kGreenBolt[3] = {0.35f, 1.0f, 0.3f};  // Ground Zero's bolt, what it leaves molten
 
 // A map direction as a unit one in the engine's axes (straight up when it has no length).
 void unit_engine(const sh::Vec3f& d, double out[3]) {
@@ -71,9 +74,20 @@ bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
     return true;
   }
   if (e.name == "te_blaster" || e.name == "te_blaster2") {
+    if (!std::getenv("GE_OLD_HITS")) {  // TEMP
+      // On a wall: its scald, glowing as it cools; the green bolt's in its own colour.
+      static const ge::render::StrikeRound* const kBolt = ge::render::strike_round("round.bolt");
+      ge::render::StrikeRound round = *kBolt;
+      if (e.name == "te_blaster2")
+        for (int k = 0; k < 3; ++k) round.glow[k] = kGreenBolt[k];
+      Effect bolt = e;
+      bolt.kind = EffectKind::impact;
+      bolt.round = round.id;
+      strike_effect(h.l, s, bolt, h.eye_map, t, out, &round);
+      return true;
+    }
     // The bolt landing: yellow sparks; Ground Zero's green bolt's are green.
     fx::blaster_hit(p, s.seed++, &out.births, e.name == "te_blaster2");
-    // On a wall: a small glowing mark, the bolt's heat left in it.
     double normal[3], dir[3];
     const ge::detail::SurfaceClass sc = h.at_face(h.eye_map, normal, dir);
     if (*h.on_face && sc != ge::detail::SurfaceClass::sky && sc != ge::detail::SurfaceClass::liquid)
@@ -127,30 +141,19 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
   for (int k = 0; k < 3; ++k) slug.from[k] = from[k], slug.to[k] = to[k];
   slug.t = t;
   s.slugs.push_back(slug);
-  // The rail: a beam and a line circling it (r_beams).
+  // The rail: one thread of light and vapour with a bright line wound round it (r_beams).
+  static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
   if (s.on.beams) {
-    HeldBeam beam;
-    beam.entity = e.entity;
-    beam.rail = true;
-    beam.shot.born_s = t;
-    beam.shot.end_s = t + 0.05;
-    beam.shot.seed = s.seed++;
-    for (int k = 0; k < 3; ++k) {
-      beam.shot.from[k] = from[k];
-      beam.shot.to[k] = to[k];
-    }
-    double normal[3], dir[3];
-    h.at_face(e.end, normal, dir);
-    for (int k = 0; k < 3; ++k) beam.shot.normal[k] = normal[k];
-    beam.seen = t;
-    s.beams.push_back(beam);
-    beam.coil = true;  // and the line circling it
-    s.beams.push_back(beam);
-    fx::ion_trail(from, to, s.seed++, &out.births);  // its vapour
+    trail_line(h.l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out);
   } else {
     fx::rail_spiral(from, to, s.seed++, &out.births);  // the classic coil of specks
   }
-  // Where it struck a wall (the line run on a little past its end): a small glowing mark.
+  // Where it struck a wall: the slug's hole, white-hot and cooling.
+  if (!std::getenv("GE_OLD_HITS")) {  // TEMP
+    static const ge::render::StrikeRound* const kSlug = ge::render::strike_round("round.slug");
+    strike_map(h.l, s, e.at, e.end, *kSlug, t, out);
+    return true;
+  }
   const float dx = e.end.x - e.at.x, dy = e.end.y - e.at.y, dz = e.end.z - e.at.z;
   const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
   sh::Vec3f fn{};

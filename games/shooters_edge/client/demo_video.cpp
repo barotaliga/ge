@@ -778,8 +778,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     // The fire on a gun the game draws itself in the viewer's hands (Quake III's), as the window's.
     thread_local OwnHandFire own_hand;
     if (s.module != nullptr)
-      own_muzzle_fx(own_hand, fx_of(s.module->id), world_own_muzzle(world.get()), view,
-                    fx_state.on.muzzles, fx);
+      own_muzzle_fx(own_hand, fx_of(s.module->id), world_own_muzzle(world.get()), view, fx_state,
+                    fx);
     draw_world(device, *world, view, fx, nullptr, 1.0 / o.fps, overlay, out.view);
     const ge::gpu::Image img = ge::gpu::read_now(device, out);
     const ge::lab::Picture p{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};

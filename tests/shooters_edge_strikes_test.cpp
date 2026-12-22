@@ -1,0 +1,153 @@
+// A ROUND'S HIT ON THE MAP AS A STRIKE (client/world_fx_strikes.cpp): the round each message says,
+// the way it came (its own line, the missile that flew there), the face and stuff it broke, a
+// shot's pellets each on the wall it reaches, a moving door's hit with no hole left in the air,
+// and what r_hits and r_decals each take away.
+//
+// ge:summary Tests: a round's hit as an engine strike: its round, its way, its wall, its pellets
+// ge:keywords test strike strike_map strike_effect struck_round nail pellet hole r_hits r_decals
+// ge:skill render shooter testing
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+
+namespace cl = shooters_edge::client;
+namespace br = ge::brush;
+namespace sh = ge::shooter;
+
+namespace {
+
+// The fixture halls: a brick hall 512 by 384 units, 256 high, a metal doorway in its east wall.
+std::unique_ptr<cl::LoadedMap> halls() {
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(br::write_bsp(br::sample_fixture(), br::Family::v29, &bytes, &error), error);
+  std::unique_ptr<cl::LoadedMap> map = cl::map_from_bytes(bytes, "halls", error);
+  CHECK_MSG(map != nullptr, error);
+  return map;
+}
+
+struct Stage {
+  std::unique_ptr<cl::LoadedMap> map = halls();
+  cl::FxScene scene;
+  cl::FxState state;
+  cl::FxFrame out;
+  Stage() {
+    scene.map = map.get();
+    state.on.hits = state.on.decals = true;
+  }
+};
+
+constexpr sh::Vec3f kEye = {128, 192, 46};
+
+cl::Effect hit_at(cl::EffectKind kind, sh::Vec3f at, int count = 1) {
+  cl::Effect e;
+  e.kind = kind;
+  e.at = at;
+  e.count = count;
+  return e;
+}
+
+}  // namespace
+
+TEST(each_message_names_the_round_it_stands_for) {
+  using K = cl::EffectKind;
+  CHECK(cl::struck_round(hit_at(K::impact, {})).id == "round.pellet");
+  CHECK(cl::struck_round(hit_at(K::spike, {})).id == "round.nail");
+  CHECK(cl::struck_round(hit_at(K::spike, {}, 2)).id == "round.spike");
+  cl::Effect big = hit_at(K::spike, {});
+  big.code = 1;
+  CHECK(cl::struck_round(big).id == "round.spike");
+  cl::Effect q2 = hit_at(K::impact, {});
+  q2.q2_specks = 40;
+  CHECK(cl::struck_round(q2).id == "round.bullet");
+  q2.code = 4;  // its shotgun's
+  CHECK(cl::struck_round(q2).id == "round.pellet");
+  q2.round = "round.slug";  // what the game said goes first
+  CHECK(cl::struck_round(q2).id == "round.slug");
+}
+
+TEST(a_round_breaks_the_face_its_line_meets) {
+  Stage s;
+  if (!s.map) return;
+  // Along a slant into the hall's north wall (y 384), told a little short of it as a server does.
+  cl::Effect e = hit_at(cl::EffectKind::spike, {300, 381, 60});
+  e.end = {200, 192, 60};
+  cl::strike_effect(s.scene, s.state, e, kEye, 2.0, s.out);
+  CHECK(s.out.strikes.size() == 1);
+  if (s.out.strikes.size() != 1) return;
+  const cl::RoundHit& h = s.out.strikes[0];
+  CHECK(h.round.id == "round.nail" && h.round.crater_m > 0 && h.round.nail_m > 0);
+  CHECK(std::abs(h.strike.at[2] - 384 * br::kUnitM) < 1e-4);  // on the wall itself
+  CHECK(h.strike.normal[2] < -0.99);                          // facing back into the hall
+  CHECK(h.strike.dir[0] > 0.3 && h.strike.dir[2] > 0.8);
+  CHECK(h.strike.surface != nullptr && h.strike.born_s == 2.0 && !h.strike.wet);
+  CHECK(std::abs(h.strike.floor_y) < 0.1);  // the hall's floor under it
+}
+
+TEST(a_nail_came_the_way_its_missile_flew_not_from_the_eye) {
+  Stage s;
+  if (!s.map) return;
+  cl::FxState::Flight f;
+  f.at = {300, 300, 60};
+  f.dir = {0, 1, 0};
+  f.nail = true;
+  s.state.flights_was[7] = f;
+  cl::strike_effect(s.scene, s.state, hit_at(cl::EffectKind::spike, {300, 382, 60}), kEye, 1.0,
+                    s.out);
+  CHECK(s.out.strikes.size() == 1);
+  if (s.out.strikes.size() == 1) CHECK(s.out.strikes[0].strike.dir[2] > 0.999);
+}
+
+TEST(a_shots_pellets_each_strike_the_wall_they_reach) {
+  Stage s;
+  if (!s.map) return;
+  cl::Effect e = hit_at(cl::EffectKind::impact, {500, 381, 60}, 14);
+  e.end = {380, 192, 60};
+  cl::strike_effect(s.scene, s.state, e, kEye, 1.0, s.out);
+  CHECK_MSG(s.out.strikes.size() == 14, std::to_string(s.out.strikes.size()));
+  int north = 0, east = 0;
+  for (const cl::RoundHit& h : s.out.strikes) {
+    const bool on_north = std::abs(h.strike.at[2] - 384 * br::kUnitM) < 1e-3;
+    const bool on_east = std::abs(h.strike.at[0] - 512 * br::kUnitM) < 1e-3;
+    CHECK(on_north || on_east);
+    north += on_north, east += on_east;
+  }
+  CHECK(north > 0 && east > 0);  // across the corner: both walls
+}
+
+TEST(a_hit_on_what_moves_leaves_no_hole_in_the_air) {
+  Stage s;
+  if (!s.map) return;
+  cl::Effect e = hit_at(cl::EffectKind::spike, {256, 192, 100});  // a lift in the open hall
+  e.end = {200, 192, 100};
+  cl::strike_effect(s.scene, s.state, e, kEye, 1.0, s.out);
+  CHECK(s.out.strikes.size() == 1);
+  if (s.out.strikes.size() != 1) return;
+  const cl::RoundHit& h = s.out.strikes[0];
+  CHECK(h.round.crater_m == 0 && h.round.nail_m == 0 && h.round.throws > 0);
+  CHECK(h.strike.normal[0] < -0.99);  // thrown back the way it came
+}
+
+TEST(r_hits_takes_what_flies_and_r_decals_the_hole) {
+  Stage s;
+  if (!s.map) return;
+  cl::Effect e = hit_at(cl::EffectKind::impact, {300, 381, 60});
+  e.end = {300, 192, 60};
+  s.state.on.hits = false;
+  cl::strike_effect(s.scene, s.state, e, kEye, 1.0, s.out);
+  s.state.on.hits = true, s.state.on.decals = false;
+  cl::strike_effect(s.scene, s.state, e, kEye, 1.0, s.out);
+  s.state.on.hits = false;
+  cl::strike_effect(s.scene, s.state, e, kEye, 1.0, s.out);  // neither: nothing
+  CHECK(s.out.strikes.size() == 2);
+  if (s.out.strikes.size() != 2) return;
+  CHECK(s.out.strikes[0].round.throws == 0 && s.out.strikes[0].round.crater_m > 0);
+  CHECK(s.out.strikes[1].round.throws > 0 && s.out.strikes[1].round.crater_m == 0);
+}

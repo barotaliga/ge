@@ -29,6 +29,7 @@
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/q2/defs/q2_look.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -124,7 +125,9 @@ void missiles_of(const Listen& l, std::vector<Missile>& out) {
     o.grenade = r.shot == sv::WorldShot::grenade;
     o.bolt = r.shot == sv::WorldShot::bolt;
     o.bfg = r.shot == sv::WorldShot::ball;
-    o.streak = o.bolt && (r.effects & 8) != 0 && (game_fires_q2_arms(l) || listen_q2_arms(l));
+    const bool q2_bolt = o.bolt && (game_fires_q2_arms(l) || listen_q2_arms(l));
+    o.streak = q2_bolt && (r.effects & 8) != 0;
+    if (q2_bolt) o.tint = ge::classic::q2_bolt_tint(static_cast<uint32_t>(r.effects));
     out.push_back(o);
   }
 }

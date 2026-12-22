@@ -95,13 +95,14 @@ TEST(a_bullets_hit_on_a_wall_is_a_hit_for_the_shared_effects_once) {
                    blast_of(gc::kQ3PlasmaGun, 1990, false), blast_of(gc::kQ3Nailgun, 1995, false)};
   cl::DemoFx fx;
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.effects.size() == 2 && fx.explosions.empty());  // a nail's hit is a bullet's too
-  if (fx.effects.size() == 2) {
-    CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].at.x == 1990.0f);
-    CHECK(fx.effects[1].kind == cl::EffectKind::impact && fx.effects[1].at.x == 1995.0f);
+  CHECK(fx.effects.size() == 3 && fx.explosions.empty());  // plasma's and a nail's are hits too
+  if (fx.effects.size() == 3) {
+    CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].round == "round.plasma");
+    CHECK(fx.effects[2].kind == cl::EffectKind::impact && fx.effects[2].at.x == 1995.0f);
+    CHECK(fx.effects[2].round == "round.spike");
   }
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.effects.size() == 2);
+  CHECK(fx.effects.size() == 3);
 }
 
 TEST(the_shared_beam_burns_the_lightning_guns_mark_only_with_r_decals) {
@@ -184,7 +185,7 @@ TEST(a_players_teleport_flash_is_a_warp_for_the_shared_effects_once) {
   CHECK(fx.game_warps.empty());
 }
 
-TEST(a_rails_plasmas_and_bfgs_mark_is_the_shared_glowing_melt_once) {
+TEST(a_rails_hit_is_a_slugs_strike_and_a_bfgs_mark_the_shared_glowing_melt_once) {
   cl::Q3Scene scene;
   scene.time_ms = 2000;
   cl::Q3SceneEffect rail = blast_of(gc::kQ3Railgun, 1990, false);
@@ -198,10 +199,11 @@ TEST(a_rails_plasmas_and_bfgs_mark_is_the_shared_glowing_melt_once) {
   cl::DemoFx fx;
   cl::q3_scene_fx(scene, fx);
   CHECK(fx.effects.size() == 2 && fx.explosions.empty());
-  CHECK(fx.effects[0].kind == cl::EffectKind::named && fx.effects[0].name == "q3_slug_mark");
+  CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].round == "round.slug");
   CHECK(fx.effects[0].at.x == 1990.0f && fx.effects[0].way.z == 1.0f);
   CHECK(fx.effects[1].name == "q3_ball_mark");
-  CHECK(cl::q3_glow_name(gc::kQ3PlasmaGun) == "q3_bolt_mark");
+  CHECK(cl::q3_round_name(gc::kQ3PlasmaGun) == "round.plasma");
+  CHECK(cl::q3_round_name(gc::kQ3Bfg).empty());
   CHECK(cl::q3_glow_name(gc::kQ3LightningGun).empty());
   cl::q3_scene_fx(scene, fx);  // the same scene again
   CHECK(fx.effects.size() == 2);
@@ -306,9 +308,9 @@ TEST(shots_and_missiles_send_their_bubbles_as_lines_which_r_bubbles_keeps_as_the
   wet.line = false;
   const double p[3] = {0, 0, 0};
   cl::FxFrame out;
-  CHECK(q3.named_trail(s, wet, p, p, 1.0, out) && s.own_bubbles.empty());
+  CHECK(q3.named_trail(cl::FxScene{}, s, wet, p, p, 1.0, out) && s.own_bubbles.empty());
   s.on.bubbles = true;
-  CHECK(q3.named_trail(s, wet, p, p, 1.0, out));
+  CHECK(q3.named_trail(cl::FxScene{}, s, wet, p, p, 1.0, out));
   CHECK(s.own_bubbles.size() >= size_t{9} && s.own_bubbles.size() <= size_t{10});
   for (const cl::FxState::OwnBubble& b : s.own_bubbles) {
     CHECK(b.b.at[0] >= 0 && b.b.at[0] < 320 && b.b.vel[2] > 0 && b.born == 1.0);
@@ -320,7 +322,7 @@ TEST(shots_and_missiles_send_their_bubbles_as_lines_which_r_bubbles_keeps_as_the
   CHECK(s.own_bubbles.empty());
   cl::Effect other = wet;
   other.name = "q3_other";
-  CHECK(!q3.named_trail(s, other, p, p, 1.0, out));
+  CHECK(!q3.named_trail(cl::FxScene{}, s, other, p, p, 1.0, out));
 }
 
 TEST(the_games_own_figures_stand_in_the_shared_scene_for_what_burns_them) {
@@ -389,7 +391,7 @@ TEST(a_shotgun_blast_leaves_one_hole_a_pellet) {
   s.on.hits = s.on.decals = true;
   cl::FxFrame out;
   cl::step_fx(shared, s, 1.0, 0.01, out);
-  const auto holes =
-      std::ranges::count_if(s.marks.decals, [](const ge::detail::Decal& d) { return d.live; });
+  const auto holes = std::ranges::count_if(
+      out.strikes, [](const cl::RoundHit& h) { return h.round.crater_m > 0; });
   CHECK_MSG(holes == gc::kQ3PelletCount, std::to_string(holes));
 }
