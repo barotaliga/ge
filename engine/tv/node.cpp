@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <utility>
 
 namespace ge::tv {
 
@@ -248,26 +249,55 @@ bool load_held(const Node& node, const std::string& key, std::vector<uint8_t>& o
   return false;
 }
 
+// The `part`s still owed of a message begun earlier; false when the link is full first.
+bool send_parts(Node& node, Viewer& v, const Send& send) {
+  while (v.big_at < v.big.size()) {
+    const size_t n = std::min(kPiece, v.big.size() - v.big_at);
+    auto m = msg_of(Msg::part);
+    m.push_back(v.big_at + n < v.big.size() ? 1 : 0);
+    m.insert(m.end(), v.big.begin() + static_cast<std::ptrdiff_t>(v.big_at),
+             v.big.begin() + static_cast<std::ptrdiff_t>(v.big_at + n));
+    if (!send(v.link, m)) return false;
+    node.bytes_out += static_cast<int64_t>(m.size());
+    v.big_at += n;
+  }
+  v.big = {};
+  v.big_at = 0;
+  return true;
+}
+
+// `m` sent whole, or taken on to go as `part`s when no one message holds it (the parts the link
+// does not take now go first on later updates). False when it was not taken: ask again.
+bool send_message(Node& node, Viewer& v, const Send& send, std::vector<uint8_t> m) {
+  if (m.size() > kPiece) {
+    v.big = std::move(m);
+    v.big_at = 0;
+    send_parts(node, v, send);
+    return true;
+  }
+  if (!send(v.link, m)) return false;
+  node.bytes_out += static_cast<int64_t>(m.size());
+  return true;
+}
+
 // The library's list, the playlist and the asked file, as far as the link takes them; false when
 // it is full.
 bool send_files(Node& node, Viewer& v, const Send& send, int64_t now_ms) {
+  if (!send_parts(node, v, send)) return false;
   if (v.want_playlist) {
-    const auto m = playlist_msg(node, now_ms);
-    if (!send(v.link, m)) return false;
-    node.bytes_out += static_cast<int64_t>(m.size());
+    if (!send_message(node, v, send, playlist_msg(node, now_ms))) return false;
     v.want_playlist = false;
+    if (!v.big.empty()) return false;
   }
   if (v.want_shelf) {
-    const auto m = shelf_msg(node);
-    if (!send(v.link, m)) return false;
-    node.bytes_out += static_cast<int64_t>(m.size());
+    if (!send_message(node, v, send, shelf_msg(node))) return false;
     v.want_shelf = false;
+    if (!v.big.empty()) return false;
   }
   if (v.want_list) {
-    const auto m = files_msg(node);
-    if (!send(v.link, m)) return false;
-    node.bytes_out += static_cast<int64_t>(m.size());
+    if (!send_message(node, v, send, files_msg(node))) return false;
     v.want_list = false;
+    if (!v.big.empty()) return false;
   }
   if (!v.fetching) return true;
   if (!v.waiting.empty()) {  // a file the caller fetches: here yet, or never coming?
@@ -433,9 +463,9 @@ void tv_update(Node& node, int64_t now_ms, const Send& send) {
       if (!node.have_header) continue;
       auto m = msg_of(Msg::header);
       m.insert(m.end(), node.header.begin(), node.header.end());
-      if (!send(v.link, m)) continue;
-      node.bytes_out += static_cast<int64_t>(m.size());
+      if (!send_message(node, v, send, std::move(m))) continue;
       v.started = true;
+      if (!v.big.empty()) continue;
     }
     if (v.next < 0) v.next = start_block(node);
     for (const ChatLine& line : node.down) {
@@ -616,6 +646,19 @@ bool watch_receive(Watch& w, std::span<const uint8_t> msg, std::vector<uint8_t>*
       w.fetched.insert(w.fetched.end(), msg.begin() + 2, msg.end());
       if (msg[1] == 0) w.fetch_done = true;
       return true;
+    }
+    case Msg::part: {
+      if (msg.size() < 2 || msg[1] > 1) break;
+      if (w.parts.size() + msg.size() > kMostJoined) {
+        w.error = "a message in parts past " + std::to_string(kMostJoined) + " bytes";
+        return false;
+      }
+      w.parts.insert(w.parts.end(), msg.begin() + 2, msg.end());
+      if (msg[1] == 1) return true;
+      const std::vector<uint8_t> whole = std::exchange(w.parts, {});
+      if (!whole.empty() && whole[0] == static_cast<uint8_t>(Msg::part)) break;
+      w.bytes -= static_cast<int64_t>(whole.size());  // counted as its parts came
+      return watch_receive(w, whole, fresh);
     }
     default:
       break;

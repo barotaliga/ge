@@ -125,8 +125,8 @@ constexpr Setting kSettings[] = {
      GE_SETTING_SWITCH(move.airclimb), false, "pm_airstep"},
     {"pm_collision",
      "Whose collision the players' boxes move by: the slide along a wall, the steps climbed and "
-     "the ground found under the feet, from the next map.",
-     0, 3, false, false, true,
+     "the ground found under the feet.",
+     0, 3, true, false, true,
      "0: Quake's own (the default); 1: Quake's own by its number; 2: Quake II's; 3: Quake III "
      "Arena's",
      [](const ServerSettings& s) {

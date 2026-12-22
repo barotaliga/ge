@@ -466,6 +466,11 @@ struct QwServer {
   // can connect, but the rules run no frame and the level's clock stands.
   bool resting = false;
   int64_t frames = 0;
+  // What the clients were told of the rules' settings (`qw_tell_settings`): the rules' count as
+  // last read, the move as the map started and the rules' server info keys as last told.
+  uint32_t settings_told = 0;
+  sh::MoveSettings map_move;
+  std::vector<std::pair<std::string, std::string>> info_told;
   std::vector<sh::Packet> packets;
   std::vector<std::string> log;  // connects, rejects and drops, in order (the lab, the tests)
   ServerCounts counts;
@@ -579,6 +584,10 @@ void qw_shutdown(QwServer& s, const std::string& text);
 // One key of the server info set (empty: removed) and told to every client in the game; nothing
 // when it already holds the value.
 void qw_set_serverinfo(QwServer& s, const std::string& key, const std::string& value);
+// What changed during the map told to everyone in the game (each frame, nothing when nothing did):
+// the move's settings, those the server data carried as keys too (`kMoveVars`), and the rules' own
+// server info keys (classic remix's `cr_`), so a client predicts and shows the match as it is now.
+void qw_tell_settings(QwServer& s);
 // One server frame at the network's time `now_us`.
 void qw_frame(QwServer& s, int64_t now_us);
 // Drops a client with a reason (it is told with a disconnect).

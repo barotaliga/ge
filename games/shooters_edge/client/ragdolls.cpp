@@ -16,7 +16,9 @@
 #include "shooters_edge/app/corpse_burst.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
 #include "shooters_edge/client/ragdoll_gore.hpp"
+#include "shooters_edge/client/ragdoll_held.hpp"
 #include "shooters_edge/client/ragdoll_rigs.hpp"
+#include "shooters_edge/client/ragdoll_sweep.hpp"
 
 namespace shooters_edge::client {
 
@@ -60,107 +62,6 @@ constexpr double kRestLatestS = 1.0;
 constexpr double kGroundUp = 0.5;  // a surface whose normal is at least this far up holds a body
 constexpr int64_t kMaxStepsAFrame = 30;  // a slow frame drops time rather than steps
 constexpr double kMinRadiusM = 0.02;
-constexpr double kLiftOutM = 0.3;  // how far under a surface a point is brought back up from
-
-// World m to the map's units, z up (brush/map.hpp's `to_engine` the other way); and back.
-sh::Vec3f to_map(const Vec3& e) {
-  const double u = ge::brush::kUnitM;
-  return {float(e.x / u), float(e.z / u), float(e.y / u)};
-}
-Vec3 to_world(const sh::Vec3f& q) {
-  const double u = ge::brush::kUnitM;
-  return {double(q.x) * u, double(q.z) * u, double(q.y) * u};
-}
-
-// A ball of `radius` from `from` to `to` through the map's point hull: the trace runs on past
-// `to` by the radius, and where it meets a plane the ball stops the radius off it. A point that
-// starts in solid moves freely, so a limb fitted into a wall can come out of it.
-//
-// A figure that died on something that moves (a lift, a bridge: the map's brush models, which the
-// world's hull does not hold) lies on a level GROUND at the height its feet were, met the same way.
-struct Sweep {
-  const sh::Hull* hull = nullptr;
-  ge::brush::BrushTracer* brushes = nullptr;
-  uint32_t mask = 0;  // the brushes' contents that stop it
-  bool ground = false;
-  double ground_y = 0;
-};
-
-// A line through the map, in map units: where it stops, the plane it met (facing the start) and
-// whether it began inside a solid. The point hull and the brushes answer alike.
-struct MapLine {
-  bool start_solid = true;
-  float fraction = 1;
-  sh::Vec3f end{};
-  sh::Vec3f normal{};
-};
-
-MapLine map_line(const sh::Hull* hull, ge::brush::BrushTracer* brushes, uint32_t mask,
-                 const sh::Vec3f& a, const sh::Vec3f& b) {
-  MapLine m;
-  if (hull != nullptr) {
-    const sh::HullTrace tr = sh::trace_hull(*hull, a, b);
-    m.start_solid = tr.startsolid || tr.allsolid;
-    m.fraction = tr.fraction;
-    m.end = tr.endpos;
-    m.normal = tr.plane.normal;
-  } else if (brushes != nullptr) {
-    const float from[3] = {a.x, a.y, a.z}, to[3] = {b.x, b.y, b.z}, zero[3] = {0, 0, 0};
-    const ge::brush::Trace tr = brushes->trace(from, to, zero, zero, int(mask));
-    m.start_solid = tr.start_solid || tr.all_solid;
-    m.fraction = tr.fraction;
-    m.end = {tr.end[0], tr.end[1], tr.end[2]};
-    m.normal = {tr.plane.n[0], tr.plane.n[1], tr.plane.n[2]};
-  }
-  return m;
-}
-
-rg::Contact sweep_map(const Sweep& w, const Vec3& from, const Vec3& to, double radius) {
-  rg::Contact c;
-  const Vec3 d = sub(to, from);
-  const double len = length(d);
-  const Vec3 way = len > 1e-9 ? mul(d, 1 / len) : Vec3{0, -1, 0};
-  const Vec3 end = add(to, mul(way, radius));
-  MapLine tr = map_line(w.hull, w.brushes, w.mask, to_map(from), to_map(end));
-  if (tr.start_solid) {
-    // On or into a surface (a foot on the floor it stood on, a limb sunk into it): from above, so
-    // it comes out on top.
-    const Vec3 above = add(from, Vec3{0, radius + kLiftOutM, 0});
-    tr = map_line(w.hull, w.brushes, w.mask, to_map(above), to_map(end));
-  }
-  if (tr.start_solid || tr.fraction >= 1) {
-    // Nothing in its way, but a ball sliding along a floor moves across it, not into it: what lies
-    // within its radius straight below is touched all the same (the floor that holds it and drags
-    // on it).
-    tr = map_line(w.hull, w.brushes, w.mask, to_map(to), to_map(add(to, Vec3{0, -radius, 0})));
-    if (tr.start_solid || tr.fraction >= 1) return {};
-  }
-  const Vec3 n = ge::detail::normalized(to_world(tr.normal));
-  c.hit = true;
-  c.normal = n;
-  // `to` put back out of the plane by the radius: straight out along its normal, so the surface
-  // stops the ball's way into it and adds nothing along it.
-  const double off = dot(n, sub(to, to_world(tr.end)));
-  c.at = add(to, mul(n, std::max(0.0, radius - off)));
-  return c;
-}
-
-rg::Contact sweep(void* ctx, const Vec3& from, const Vec3& to, double radius) {
-  const auto* w = static_cast<const Sweep*>(ctx);
-  rg::Contact c = sweep_map(*w, from, to, radius);
-  if (!w->ground) return c;
-  const double floor = w->ground_y + radius;
-  if (to.y >= floor || from.y < floor - radius) return c;  // above it, or already under it
-  // Where the way down crosses the ground, unless the map stopped it first.
-  const double share =
-      from.y - to.y > 1e-9 ? std::clamp((from.y - floor) / (from.y - to.y), 0.0, 1.0) : 0.0;
-  const Vec3 at = add(from, mul(sub(to, from), share));
-  if (c.hit && length(sub(c.at, from)) <= length(sub(at, from))) return c;
-  c.hit = true;
-  c.normal = {0, 1, 0};
-  c.at = {to.x, floor, to.z};
-  return c;
-}
 
 // The vertices' normals from the triangles round each, turned outward by `sign`.
 void normals_of(std::span<const Vec3> v, std::span<const uint32_t> tris, float sign,
@@ -340,6 +241,7 @@ struct BodyStart {
   // The blows of the last moments before its death still push it; not when `velocity` is the
   // game's own, which holds them already.
   bool born_blows = true;
+  std::span<const uint8_t> pieces = {};  // what it holds, with `rig` (RagdollIn::pieces)
 };
 
 // The one of `movers` a figure whose feet are at `feet` (world m) over (`x`, `z`) stands on: its
@@ -383,8 +285,9 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   settings.gravity = {0, -world.gravity_m, 0};
   Ragdoll b;
   b.shape = s.shape;
+  b.held = held_pieces(s.verts, s.pieces);
   b.body = figure_body(*s.shape, s.rig, s.verts, s.tris, frame, s.velocity, settings, kMinRadiusM,
-                       b.skin);
+                       b.skin, b.held);
   b.normal_sign = winding_sign(s.verts, s.tris, scratch);
   b.place[0] = s.origin.x;
   b.place[1] = s.origin.y;
@@ -398,7 +301,7 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   double feet = 1e30;
   for (const Vec3& v : s.verts) feet = std::min(feet, v.y);
   b.ground_y = feet;
-  const Sweep map_only{world.hull, world.brushes, world.brush_mask, false, 0};
+  const LimbSweep map_only{world.hull, world.brushes, world.brush_mask, false, 0};
   const bool near = sweep_map(map_only, s.origin, Vec3{s.origin.x, feet - 0.35, s.origin.z}, 0).hit;
   const bool further =
       sweep_map(map_only, s.origin, Vec3{s.origin.x, feet - kDropReachM, s.origin.z}, 0).hit;
@@ -491,8 +394,8 @@ void run_body(Ragdoll& b, const RagdollWorld& world, double t, BlowsOn* blew = n
   }
   b.blows_t = std::max(b.blows_t, t);
   ride_mover(b, world.movers);
-  Sweep ways{world.hull, world.brushes, world.brush_mask, b.ground, b.ground_y};
-  const rg::World hull_world{sweep, &ways};
+  LimbSweep ways{world.hull, world.brushes, world.brush_mask, b.ground, b.ground_y};
+  const rg::World hull_world{sweep_limb, &ways};
   const int64_t due = int64_t(std::floor((t - b.born_t) / b.body.s.dt_s));
   int64_t ran = 0;
   while (b.steps < due && ran < kMaxStepsAFrame) {
@@ -544,7 +447,8 @@ std::vector<Ragdoll>::iterator new_body(Ragdolls& r, const RagdollWorld& world, 
                         ge::core::rotate(q, Vec3{0, 1, 0}),
                         ge::core::rotate(q, Vec3{1, 0, 0}),  // the file's +x, the way it faces
                         velocity,
-                        born_blows};
+                        born_blows,
+                        in.pieces};
   Ragdoll b = start_body(world, start, t, r.normals);
   b.entity = in.entity;
   b.modelindex = in.modelindex;
@@ -586,13 +490,18 @@ void note_burst(Ragdolls& r, Ragdoll& b, const BlowsOn& blew, double t) {
 }
 
 // Its pose into a spare frame (and its caps', torn), unless both already hold it.
-void write_frame(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r, Ragdoll& b) {
+void write_frame(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
+                 const RagdollWorld& world, Ragdoll& b) {
   if (b.written >= 2) return;
   b.flip ^= 1u;
   b.written++;
   const uint32_t bn = b.mesh->vertex_count();
   r.verts.resize(bn);
   rg::pose_skin(b.body, b.skin, r.verts, {});
+  if (!b.held.empty() && !b.gore && (world.hull != nullptr || world.brushes != nullptr)) {
+    LimbSweep ways{world.hull, world.brushes, world.brush_mask, b.ground, b.ground_y};
+    keep_held_out(b.held, {sweep_limb, &ways}, r.verts);
+  }
   normals_of(r.verts, b.mesh->indices, b.normal_sign, r.normals);
   r.packed.resize(size_t(bn) * 4);
   std::vector<float>& cpu = b.mesh->positions[b.spare + b.slot * 2 + b.flip];
@@ -919,7 +828,7 @@ bool ragdoll_pose(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
     pose.scale = 0;
     return true;
   }
-  write_frame(device, morph, r, b);
+  write_frame(device, morph, r, world, b);
   pose = gr::MorphPose{};
   for (int k = 0; k < 3; k++) pose.position[k] = b.place[k];
   pose.frame_a = pose.frame_b = b.spare + b.slot * 2 + b.flip;
@@ -1016,7 +925,7 @@ void step_gore(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
     b.gore_ran = r.frame;
     b.seen = r.frame;
     if (world.hull != nullptr || world.brushes != nullptr) run_body(b, world, t);
-    write_frame(device, morph, r, b);
+    write_frame(device, morph, r, world, b);
     // Drawn as the body it was torn from was, in its own frame and about its own place.
     gr::MorphDraw g = b.look;
     g.model = b.model;

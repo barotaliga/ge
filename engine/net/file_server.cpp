@@ -420,7 +420,6 @@ void file_server_step(FileServer& s, double now_s) {
       if (n == 0) continue;
       put(c, c.file->data() + c.at, n);
       c.at += n;
-      c.moved_s = now_s;
       s.stats.bytes += n;
       s.people[p].sent += n;
       if (o.rate > 0) s.tokens -= static_cast<double>(n);
@@ -437,10 +436,13 @@ void file_server_step(FileServer& s, double now_s) {
       std::vector<uint8_t> plain;
       tls_step(*c.tls, plain);
     }
-    if (sent || now_s - c.moved_s > o.idle_s) {
-      if (c.stream.out_head < c.stream.out.size()) continue;  // the last bytes still going
-      c.stream.closed = true;
+    // Moved: bytes the client's side took, not those queued, so one that stopped reading does not
+    // hold its place for good.
+    if (c.stream.sent != c.gone) {
+      c.gone = c.stream.sent;
+      c.moved_s = now_s;
     }
+    if ((sent && backlog(c) == 0) || now_s - c.moved_s > o.idle_s) c.stream.closed = true;
   }
   for (size_t i = s.conns.size(); i-- > 0;) {
     FileConn& c = s.conns[i];

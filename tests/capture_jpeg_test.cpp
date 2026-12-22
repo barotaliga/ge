@@ -130,3 +130,37 @@ TEST(files_it_does_not_take_are_refused_with_the_reason) {
   cut.resize(cut.size() / 2);
   CHECK(!gc::decode_jpeg(cut, error));
 }
+
+// Where the segment of marker `m` starts in `j` (its 0xFF).
+size_t segment(const std::vector<uint8_t>& j, uint8_t m) {
+  for (size_t i = 2; i + 1 < j.size(); ++i)
+    if (j[i] == 0xFF && j[i + 1] == m) return i;
+  return 0;
+}
+
+TEST(damaged_headers_are_refused_not_followed) {
+  const std::vector<uint8_t> whole = gc::encode_jpeg(16, 16, frame(16, 16), 90, false);
+  std::string error;
+  // A scan naming Huffman tables 15 of the four there are.
+  std::vector<uint8_t> tables = whole;
+  tables[segment(whole, 0xDA) + 6] = 0xFF;
+  CHECK(!gc::decode_jpeg(tables, error));
+  CHECK_MSG(error.find("did not define") != std::string::npos, error);
+  // A size the file's data cannot hold: refused before its planes (12 GB) are asked for.
+  std::vector<uint8_t> huge = whole;
+  for (size_t k = 5; k < 9; ++k) huge[segment(whole, 0xC0) + k] = 0xFF;
+  CHECK(!gc::decode_jpeg(huge, error));
+  CHECK_MSG(error.find("too short for a picture of 65535 x 65535") != std::string::npos, error);
+  // A scan header cut before its components, at the file's end.
+  std::vector<uint8_t> scan(whole.begin(), whole.begin() + long(segment(whole, 0xDA)));
+  scan.insert(scan.end(), {0xFF, 0xDA, 0, 3, 3});
+  CHECK(!gc::decode_jpeg(scan, error));
+  // Two frame headers.
+  const size_t sof = segment(whole, 0xC0);
+  const size_t len = size_t(whole[sof + 2]) << 8 | whole[sof + 3];
+  std::vector<uint8_t> twice = whole;
+  twice.insert(twice.begin() + long(sof), whole.begin() + long(sof),
+               whole.begin() + long(sof + 2 + len));
+  CHECK(!gc::decode_jpeg(twice, error));
+  CHECK_MSG(error.find("second frame") != std::string::npos, error);
+}

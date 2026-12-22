@@ -177,6 +177,36 @@ TEST(a_game_plays_through_a_chain_of_two_forwarders) {
   net::close_transport(server_port);
 }
 
+// A game keeps one socket from server to server, so the same address dials the next route.
+TEST(a_new_route_from_the_same_socket_takes_the_old_ones_place) {
+  World w;
+  net::Transport client, one, two;
+  net::open_sim_transport(client, w.sim, net::sim_address(0, 5000));
+  net::open_sim_transport(one, w.sim, net::sim_address(3, 27500));
+  net::open_sim_transport(two, w.sim, net::sim_address(3, 27501));
+  const auto said_at = [&](net::Transport& server) {
+    const uint8_t hello[4] = {'g', 'a', 'm', 'e'};
+    net::transport_send(client, w.f1_at, hello, sizeof hello, w.now);
+    int got = 0;
+    for (int i = 0; i < 10; i++) {
+      w.advance(5000);
+      w.forwarders();
+      uint8_t buf[net::kMaxDatagram];
+      net::Address from;
+      while (net::transport_receive(server, buf, sizeof buf, from, w.now) >= 0) got++;
+    }
+    return got;
+  };
+  fw::Dial d;
+  fw::dial_start(d, std::vector<net::Address>{w.f1_at, net::sim_address(3, 27500)}, 5, w.now);
+  dial(w, d, client, nullptr);
+  CHECK(d.state == fw::DialState::routed && said_at(one) == 1);
+  fw::dial_start(d, std::vector<net::Address>{w.f1_at, net::sim_address(3, 27501)}, 6, w.now);
+  dial(w, d, client, nullptr);
+  CHECK(d.state == fw::DialState::routed && said_at(two) == 1);
+  CHECK(w.f1.clients.size() == 1);
+}
+
 TEST(a_destination_off_the_allow_list_is_refused_with_the_reason) {
   World w;
   net::Transport client_port;

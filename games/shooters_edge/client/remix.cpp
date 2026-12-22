@@ -84,8 +84,8 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
   cvars.bind({.name = "cr_items",
               .fallback = "",
               .flags = kServerSetting,
-              .help = "Whose items a map is played with under classic remix; the HUD follows "
-                      "them.",
+              .help = "Whose items a map is played with under classic remix, from the next map; "
+                      "the HUD follows them.",
               .kind = ge::console::CvarKind::text,
               .values = kEveryGameValues,
               .related = "cr_monsters cr_player cr_sounds"},
@@ -93,8 +93,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
   cvars.bind({.name = "cr_player",
               .fallback = "",
               .flags = kServerSetting,
-              .help = "Whose figure the players are drawn as under classic remix, from the next "
-                      "map.",
+              .help = "Whose figure the players are drawn as under classic remix.",
               .kind = ge::console::CvarKind::text,
               .values = kEveryGameValues,
               .related = "cr_items cr_sounds cr_player_collision"},
@@ -114,7 +113,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .flags = kServerSetting,
               .help = "Whose movement the players run, jump and strafe with under classic remix, "
                       "and whose collision carries them along walls, up steps and onto the "
-                      "ground, from the next map.",
+                      "ground.",
               .kind = ge::console::CvarKind::text,
               .values = kPhysicsValues,
               .related = "cr_items"},
@@ -558,7 +557,7 @@ std::string remix_off_line(const std::string& why) {
   return !why.empty()
              ? why
              : "Classic remix is off, so the cr_ settings change nothing: set cr_enabled 1 "
-               "first, then start the map again.";
+               "first.";
 }
 
 std::string worn_line(const RemixFiles& r) {
@@ -571,8 +570,8 @@ std::string worn_line(const RemixFiles& r) {
     const std::string_view named = other != nullptr ? other->what : profiles::physics_game(id);
     return std::string(named.empty() ? id : named) + "'s";
   };
-  std::string line = items.empty() ? "From the next map the weapons and armour are the game's own"
-                                   : "From the next map the weapons and armour are " + whose(items);
+  std::string line = items.empty() ? "The weapons and armour are the game's own"
+                                   : "The weapons and armour are " + whose(items);
   line += r.figure == nullptr ? "; the players are the game's own"
                               : "; the players are " + whose(r.figure->player);
   line += r.physics == nullptr ? " and move as its own."

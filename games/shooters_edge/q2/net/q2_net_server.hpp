@@ -313,14 +313,18 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int nodelta = 0;          // the whole frames it asked for (a move acknowledging none)
   bool heard_once = false;  // a packet came since it connected (sv_ghosttime)
   int64_t moves = 0, bad_checksums = 0, frames = 0, full_frames = 0;
-  bool told_origins = false;         // agreed the download origin (`*ge_ext` bit 4)
-  bool told_moves = false;           // agreed the other players' moves (`*ge_ext` bit 8)
-  bool told_share = false;           // agreed the easy jump's share (`*ge_ext` bit 16)
-  int share_sent = -1;               // the share last told, thousandths (-1: none yet)
-  bool told_tag = false;             // agreed the logins' key tag (`*ge_ext` bit 32)
-  bool tag_sent = false;             // and was told it
-  bool told_feel = false;            // agreed the move's feel (`*ge_ext` bit 64)
-  std::vector<uint8_t> feel_sent;    // the feel's message last sent (empty: none yet)
+  bool told_origins = false;       // agreed the download origin (`*ge_ext` bit 4)
+  bool told_moves = false;         // agreed the other players' moves (`*ge_ext` bit 8)
+  bool told_share = false;         // agreed the easy jump's share (`*ge_ext` bit 16)
+  int share_sent = -1;             // the share last told, thousandths (-1: none yet)
+  bool told_tag = false;           // agreed the logins' key tag (`*ge_ext` bit 32)
+  bool tag_sent = false;           // and was told it
+  bool told_feel = false;          // agreed the move's feel (`*ge_ext` bit 64)
+  std::vector<uint8_t> feel_sent;  // the feel's message last sent (empty: none yet)
+  // The rules' server info keys as his signon told them, and the rules' count then: one changed
+  // during the map (classic remix's `cr_`) is stuffed to him as the signon's are.
+  std::vector<std::pair<std::string, std::string>> info_sent;
+  uint32_t info_seen = 0;
   bool told_voice = false;           // agreed voice (`*ge_ext` bit 128)
   bool told_frames = false;          // agreed every rules frame (`*ge_ext` bit 256)
   bool told_hits = false;            // agreed the damage it dealt (`*ge_ext` bit 1024)

@@ -277,3 +277,23 @@ TEST(file_server_total_cap_and_the_clients_own_cap) {
   CHECK_MSG(took2 > 2.0 && took2 < 3.5, std::to_string(took2));
   file_server_close(s.server);
 }
+
+TEST(file_server_lets_go_of_a_client_that_stopped_reading) {
+  Served s;
+  s.map = pattern(24 << 20);  // more than the two sockets' buffers hold
+  if (!open(s)) return;
+  TcpStream c;
+  std::string err;
+  CHECK(tcp_connect(c, s.server.listener.local, &err));
+  const std::string ask = "GET /qw/maps/dm3.bsp HTTP/1.1\r\nHost: x\r\n\r\n";
+  tcp_send_bytes(c, reinterpret_cast<const uint8_t*>(ask.data()), ask.size());
+  double now = 0;
+  for (int i = 0; i < 2000 && s.asked.empty(); ++i) {
+    tcp_pump(c);
+    file_server_step(s.server, now += 0.001);
+  }
+  CHECK(s.server.conns.size() == 1);
+  for (int i = 0; i < 2000 && !s.server.conns.empty(); ++i) file_server_step(s.server, now += 0.5);
+  CHECK(s.server.conns.empty());
+  tcp_close(c);
+}

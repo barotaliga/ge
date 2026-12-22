@@ -56,7 +56,7 @@
 // ge:keywords level implied explicit restore include cycle meta_members cvar-layer layer drop_layer
 // ge:keywords overlap clash same-name one-name-one-meaning own same game-scope per-game-cvar shadow
 // ge:keywords set-aside retired lock unlock locked held-value clamp clamp-range ruleset
-// ge:keywords competition-lock
+// ge:keywords competition-lock begin_defaults keep_defaults shipped-default default-cfg
 // ge:skill console
 // ge:test tests/console_cvar_test.cpp
 #pragma once
@@ -66,6 +66,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -186,6 +187,14 @@ struct Cvar {
   std::string below;
   std::string implied_by;
   bool explicit_set = false;
+  // The player chose the default of the setting's home layer while a game with a default of its
+  // own (`same`) was loaded: the save keeps saying it, as `set <name> <value>`, whatever game is
+  // loaded then, or that game would come back with its own default.
+  bool default_chosen = false;
+  // THE GAME'S OWN DEFAULTS (Cvars): the value the loaded game's own files gave it, its default
+  // while that game is loaded, and the value a config read since gave it, the player's.
+  std::optional<std::string> shipped;
+  std::optional<std::string> said;
   // LAYERS (above): who registered it, the fields a `same` layer added, what it replaced, and
   // whether its layer was dropped (hidden from every lookup until registered again).
   std::string layer;
@@ -203,7 +212,9 @@ struct Cvar {
 
   bool on() const { return number != 0; }
   int32_t integer() const;
-  bool is_default() const { return value == fallback; }
+  // Its default now: what the loaded game's own files gave it, else the registered one.
+  const std::string& game_default() const { return shipped ? *shipped : fallback; }
+  bool is_default() const { return value == game_default(); }
 };
 
 // Another name for a cvar (SYNONYMS above).
@@ -259,6 +270,13 @@ struct CvarClash {
 };
 // Every field `c` writes (its own and a `same` layer's), from its value.
 void write_fields(const Cvar& c);
+
+// The value the player gave `c`, whatever holds the live one now: a scope's own value (`scope` the
+// loaded one), a lock, a meta's level or a wait for a latch.
+const std::string& player_value(const Cvar& c, const std::string& scope);
+// Whether `value` is on `c` only because the loaded game's own files set it (THE GAME'S OWN
+// DEFAULTS, Cvars): what they gave it, and no config of the player's said the same.
+bool left_by_files(const Cvar& c, std::string_view value);
 
 // One line naming the clash and the next action.
 std::string clash_text(const CvarClash& c);
@@ -319,8 +337,13 @@ class Cvars {
                 uint32_t extra_flags = 0);
   // The same on a cvar in hand.
   SetResult set(Cvar& cvar, std::string_view value, Source source);
-  // Back to the fallback.
+  // Back to its default: what the loaded game's own files gave it, else the fallback.
   SetResult reset(Cvar& cvar, Source source);
+  // The same by any name a line may set: a synonym puts back what it names (a split one each of
+  // its settings, a part one its word alone).
+  SetResult reset(std::string_view name, Source source);
+  // What `name` reads as: a cvar's value, or a synonym's in its own values; none for neither.
+  std::optional<std::string> value_of(std::string_view name) const;
   // A cvar `set` made (kCreated) taken away, as if never set; false when `name` is none or code
   // registered it.
   bool remove_created(std::string_view name);
@@ -458,6 +481,28 @@ class Cvars {
   std::vector<CvarChange>* noting() const { return changes_; }
   bool reading_config() const { return config_; }
 
+  // SAVED VALUES HELD (Console's read of a saved config): a value the saved config gives a name
+  // no code has registered yet is held, not dropped, and given to the setting when the code
+  // registers it (as the player's own value, set by the config), so a setting a game registers
+  // after its configs ran keeps its saved value. A later hold of the name replaces the earlier;
+  // a name never registered is never made, so the next save leaves it out. `chosen`: the saved
+  // line said a default the player chose (`Cvar::default_chosen`).
+  void hold_saved(std::string_view name, std::string_view value, bool chosen = false);
+  // Whether a saved value waits for `name` to be registered.
+  bool holds_saved(std::string_view name) const;
+
+  // THE GAME'S OWN DEFAULTS: a game's own files (its default.cfg) may set a value other than the
+  // registered default. Between `begin_defaults` and `keep_defaults` every value set from outside
+  // code is the loaded game's default (`Cvar::shipped`) and not the player's: a save leaves it out
+  // while it stands, unless a config of the player's says the same value, and writes the player's
+  // own choice even where that is the registered default. `begin_defaults` first puts back what
+  // the last game's files left and the player never changed, so no game inherits another's.
+  // A game that is loaded calls `begin_defaults`, runs its own files, calls `keep_defaults`, and
+  // then reads the player's; `console::start` does so itself for an order with a `keep_defaults`
+  // step.
+  void begin_defaults();
+  void keep_defaults() { defaults_ = false; }
+
   // Every cvar, sorted by name (a fresh vector: for listing, not for a frame).
   std::vector<const Cvar*> sorted() const;
   std::vector<Cvar*> sorted();
@@ -473,11 +518,14 @@ class Cvars {
   std::vector<CvarClash> clashes_;
   std::string scope_;
   bool config_ = false;
+  bool defaults_ = false;  // the game's own files are running (THE GAME'S OWN DEFAULTS)
+  void mark_said(Cvar& cvar, std::string_view text);  // by the game's files or the player's
   bool applying_ = false;  // a scope's value going live: not the player's common value
   bool locking_ = false;   // a lock putting its value in place (LOCKS)
   void store(Cvar& cvar, std::string_view text);
   void note(const Cvar& cvar, const std::string& now);  // UNDO: a move noted in changes_
-  void put(Cvar& cvar, std::string_view text);          // a meta's value: latched when the cvar is
+  void put_back(Cvar& cvar);  // the player's value given up for the registered default
+  void put(Cvar& cvar, std::string_view text);  // a meta's value: latched when the cvar is
   void apply_meta(const Meta& meta);
   std::vector<std::unique_ptr<Cvar>> all_;
   std::vector<Meta> metas_;
@@ -490,6 +538,11 @@ class Cvars {
   bool cheats_held_ = false;
   Watch watch_;
   std::vector<CvarChange>* changes_ = nullptr;  // UNDO: where moved values are noted, or null
+  struct Held {
+    std::string value;
+    bool chosen = false;
+  };
+  std::map<std::string, Held, std::less<>> held_;  // SAVED VALUES HELD, by name
 };
 
 // Registers into `layer` while it lives, then gives the registry back its layer before.

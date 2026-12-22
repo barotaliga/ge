@@ -100,10 +100,20 @@ again revives it at the same address) and what it replaced or set aside comes ba
 A command has synonyms too (`Console::add_command_synonym(name, target)`, registered in the
 cvars' current layer); `Console::drop_layer` takes a layer's cvars, setting synonyms and command
 synonyms away together. When the layer of a `same` row is dropped, a value the player set stays (one setting) and an unset
-one goes back to the earlier layer's default. The same layer registering a name twice gets the
+one goes back to the earlier layer's default. A player's value equal to the first layer's default, but not to
+the loaded game's, is saved as `set <name> <value>` (`Cvar::default_chosen`), and stays saved while any game is loaded. The same layer registering a name twice gets the
 first, as it always did. Clashes are never printed to a player; a test fails on them. The rule
 for placing a setting and declaring a name, and another game's spelling of one of ours as a
 synonym, is `docs/porting-games.md` § One name, one meaning.
+
+**The game's own defaults** (`Cvars::begin_defaults`, `keep_defaults`). A game's own files (its
+`default.cfg`) may set another value than the one registered. A program that loads a game calls
+`cvars().begin_defaults()`, runs the game's own files, calls `cvars().keep_defaults()`, and then
+reads the player's configs. What those files set is that game's default: a save leaves it out, the
+next game's `begin_defaults` puts the registered default back, and `reset` goes back to it. The
+player's choice of the registered default over it is saved as `set <name> <value>`, and a value one
+of the player's configs says stays saved even where the game's files set the same. `console::start`
+makes both calls itself for an order with a `keep_defaults` step.
 
 **Saving one part** (`Console::save_text(SaveScope)`, `cfg.hpp`): the binds or not, and only the
 settings of the layers a filter accepts, each with the value it has there (a set-aside `own`
@@ -261,8 +271,8 @@ the stuffed text (`docs/networking.md` § Configs over the session).
 A game reads, in order:
 
 1. `default.cfg`: the game's shipped defaults and binds.
-2. `config.cfg`: what `cfg_save` last wrote. The binds and aliases `default.cfg` left are kept as
-   the defaults first, so a save holds only the player's.
+2. `config.cfg`: what `cfg_save` last wrote. The settings, binds and aliases `default.cfg` left are
+   kept as the defaults first, so a save holds only the player's.
 3. The config layers a program added (`Console::add_config_layer`): a game's own
    `config.<game>.cfg`, standing over `config.cfg`.
 4. `autoexec.cfg`: the player's own file, which the game never writes.

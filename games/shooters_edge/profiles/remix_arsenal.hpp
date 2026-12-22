@@ -540,7 +540,7 @@ constexpr const RemixFigure* remix_figure(std::string_view played, std::string_v
 // Each game's move keeps its own body (the step's order, the duck, the timers); what differs is
 // set on it: the running speed, the ground's friction, how the air steers, the water, and the
 // collision set under the body (shooter/collision_sets.hpp: the other game's slide, steps, ground
-// check and trace rules). `lines` are the played game's server lines from the next map: Quake's
+// check and trace rules). `lines` are the played game's server lines, set at once: Quake's
 // rules' move told Quake II's (300 and 6, the air steered at 1 by the whole wish, the landing
 // pause, `pm_collision 2`) or Quake III Arena's; Quake II's and Quake III Arena's told another
 // game's by `sv_physics` (`q2_feel_as`, `q3_physics_as`).

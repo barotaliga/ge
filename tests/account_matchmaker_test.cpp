@@ -93,6 +93,9 @@ TEST(matchmaker_pairs_duos_two_on_two_and_refuses_a_duo_not_yours) {
   CHECK(ga::ladder_duo_ask(l, 4, 3, "Blues") == ga::DuoAnswer::made);
   ga::Matchmaker mm;
   CHECK(ga::matchmaker_join(mm, l, 5, "se", "2on2", "Reds", kT) == ga::QueueAnswer::no_duo);
+  // The case of its letters does not count, as when the duo was made.
+  CHECK(ga::matchmaker_join(mm, l, 1, "se", "2on2", "reds", kT) == ga::QueueAnswer::queued);
+  CHECK(ga::matchmaker_leave(mm, 1));
   CHECK(ga::matchmaker_join(mm, l, 2, "se", "2on2", "Reds", kT) == ga::QueueAnswer::queued);
   CHECK(ga::matchmaker_join(mm, l, 3, "se", "2on2", "Blues", kT) == ga::QueueAnswer::queued);
   ga::matchmaker_offer(mm, server_key(1), "se", "2on2", "a:1", 3, kT);

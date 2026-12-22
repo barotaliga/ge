@@ -62,6 +62,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <span>
 #include <string>
@@ -360,6 +361,10 @@ struct Blow {
 struct Listen {
   const ge::progs::Progs* progs = nullptr;
   ListenOptions opt;
+  // Classic remix's lines the server plays with now (remix_live.hpp's `listen_remix` brings them up
+  // to date during a map), and what its settings were before a line given during a map set them.
+  std::vector<std::string> remix_on;
+  std::map<std::string, std::string> before_remix;
   std::shared_ptr<LoadedMap> map;    // the map playing (a match's is the server's too)
   sv::RulesRunner* rules = nullptr;  // the rules playing: the match server's, or the campaign's
   // The next game's rules made aside for their settings (`listen_settings`): the game they are

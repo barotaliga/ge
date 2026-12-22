@@ -232,3 +232,47 @@ TEST(the_writer_thread_answers_each_post_in_order) {
   CHECK(w.with([](Store& s) { return s.list().size(); }) == 2);
   CHECK(w.poll().empty());
 }
+
+// A disk that refuses one call and lives on: a full one, or a rename the system will not do.
+struct FullDisk final : Disk {
+  SimDisk under;
+  bool full = false;
+  std::string no_rename_from;
+  std::string why;
+  using Disk::read;
+  bool read(const std::string& n, std::vector<uint8_t>& out, size_t most) override {
+    return under.read(n, out, most);
+  }
+  bool write(const std::string& n, std::span<const uint8_t> b) override {
+    if (!full) return under.write(n, b);
+    under.write(n, b.first(b.size() / 2));  // the half that fitted
+    why = "no space left";
+    return false;
+  }
+  bool rename(const std::string& a, const std::string& b) override {
+    if (a != no_rename_from) return under.rename(a, b);
+    why = "refused";
+    return false;
+  }
+  bool remove(const std::string& n) override { return under.remove(n); }
+  bool sync() override { return under.sync(); }
+  std::vector<DiskFile> list() override { return under.list(); }
+  const std::string& problem() const override { return why.empty() ? under.problem() : why; }
+};
+
+TEST(a_write_that_fails_leaves_the_old_save_and_no_half) {
+  FullDisk disk;
+  Store s(disk, spec());
+  CHECK(s.open());
+  CHECK(s.write("slot-1", save_of("old")));
+  disk.full = true;
+  CHECK(!s.write("slot-1", save_of("new")));
+  CHECK(s.problem().find("no space left") != std::string::npos);
+  CHECK(title_in(s, "slot-1") == "old" && disk.under.files.count("slot-1.tmp") == 0);
+  disk.full = false;
+  disk.no_rename_from = "slot-1.tmp";
+  CHECK(!s.write("slot-1", save_of("new")));
+  CHECK(title_in(s, "slot-1") == "old");
+  CHECK(disk.under.files.count("slot-1") == 1 && disk.under.files.count("slot-1.bak") == 0 &&
+        disk.under.files.count("slot-1.tmp") == 0);
+}

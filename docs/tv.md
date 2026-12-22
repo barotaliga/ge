@@ -177,7 +177,8 @@ take fewer bytes.
   web viewer watches by (`docs/hub.md`).
 - **Finished files** (`library.hpp`): `library_scan` lists a folder's `.ged` files by the SHA-256
   of their bytes, with name, size, game and header meta. A viewer sends `list` and gets `files`, and
-  sends `get` with a hash and gets the file in pieces, or a "not here". A viewer whose hello says
+  sends `get` with a hash and gets the file in pieces, or a "not here". A list too long for one
+  message goes as `part`s the viewer joins. A viewer whose hello says
   *files* gets no live stream and is not counted as watching (the hub's archive fetching a file).
 - **The master** (`tv_host_list`): the host beats to masters as a TV node from its own socket and
   answers status asks there with its name, the match's game and map, its viewers and the delay.

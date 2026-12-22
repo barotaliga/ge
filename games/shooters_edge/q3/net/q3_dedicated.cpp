@@ -154,6 +154,12 @@ void pass(Game& g, int64_t now_us) {
   // Resting or standing under a window's menu, no brain runs either.
   const bool bots_think = g.own_bots && !g.serve.resting && !g.serve.paused;
   g.bots.commands.clear();
+  // `sv_physics` changed during a map: the players move by it from this frame, their windows told.
+  if (g.serve.running && g.level && !g.serve.game->module &&
+      sv::q3_read_feel(g.cvars, g.serve.game->set)) {
+    g.level->tracer->set_rules(sv::q3_trace_rules(g.serve.game->set));
+    q3_serve_settings_told(g.serve);
+  }
   if (bots_think) q3_serve_bots_before(g.bots, g.serve, now_us);
   q3_serve_frame(g.serve, now_us);
   repo_step(g);

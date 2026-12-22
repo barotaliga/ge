@@ -229,6 +229,13 @@ NativeSetting& native_setting(NativeHost& h, const std::string& name, const std:
   return c;
 }
 
+void native_trace_as_worn(NativeHost& h) {
+  if (h.tracer != nullptr)
+    h.tracer->set_rules(
+        ge::classic::q2_collision_of(h.worn_feel != nullptr ? *h.worn_feel : ge::classic::Q2Feel{})
+            .trace_rules);
+}
+
 void native_set(NativeHost& h, NativeSetting& c, const std::string& value, bool force) {
   const bool info = (c.rec.flags & (native::kCvarUserInfo | native::kCvarServerInfo)) != 0;
   if (info && !info_safe(value)) return;
@@ -250,7 +257,10 @@ void native_set(NativeHost& h, NativeSetting& c, const std::string& value, bool 
   }
   c.has_latched = false;
   c.rec.latched_string = nullptr;
-  if (c.name == "sv_physics") h.asked_feel = shooters_edge::profiles::q2_feel_as(value);
+  if (c.name == "sv_physics") {
+    h.worn_feel = shooters_edge::profiles::q2_feel_as(value);
+    native_trace_as_worn(h);
+  }
   if (value == c.value) return;
   c.value = value;
   c.rec.string = c.value.data();

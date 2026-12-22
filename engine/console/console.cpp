@@ -20,6 +20,7 @@
 #include "console/lex.hpp"
 #include "console/words.hpp"
 #include "core/output.hpp"
+#include "core/replace_file.hpp"
 #include "core/safe_path.hpp"
 
 namespace ge::console {
@@ -277,7 +278,11 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
     at = end + 1;
     std::vector<std::string> w = tokenize(line);
     const bool seta = w.size() >= 2 && lower(w[0]) == "seta";
-    const std::string name = seta ? w[1] : w.empty() ? std::string() : w[0];
+    // A default the player chose (Cvar::default_chosen) is the only `set` a save writes.
+    const bool chosen = w.size() == 3 && w[0] == "set";
+    if (chosen)
+      if (Cvar* c = cvars_.find(w[1]); c != nullptr) c->default_chosen = true;
+    const std::string name = seta || chosen ? w[1] : w.empty() ? std::string() : w[0];
     std::string scope, base;
     const bool scoped = cvars_.split_scoped(name, scope, base);
     // Left out: a game's own value of a setting no game has (`seta q1:r_old 1`), in either file;
@@ -288,6 +293,10 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
                           : seta ? older && gone_name(name)
                                  : !older && w.size() >= 2 && gone_name(name);
     if (left_out) {
+      // Held, not lost: a setting the game registers after this file ran takes its saved value
+      // then (Cvars::hold_saved); one it never registers is gone, and the next save drops it.
+      const size_t value_at = seta || chosen ? 2 : 1;
+      if (!scoped && w.size() > value_at) cvars_.hold_saved(name, w[value_at], chosen);
       gone.append(gone.empty() ? "" : ", ").append(lower(name));
       ++dropped;
       out += "\n";  // the line kept as an empty one, so later lines keep their numbers
@@ -295,12 +304,13 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
     }
     out.append(line).append("\n");
   }
-  // Said once, in the scrollback alone: nothing for the player to do, the next save drops them.
+  // Said once, in the scrollback alone: nothing for the player to do. A setting registered later
+  // takes its held value; the next save drops the rest.
   if (dropped > 0)
     print_quiet(where.file + ": " + std::to_string(dropped) +
-                (dropped == 1 ? " setting the game no longer has was"
-                              : " settings the game no longer has were") +
-                " left out: " + gone + ".");
+                (dropped == 1 ? " setting the game has not registered was"
+                              : " settings the game has not registered were") +
+                " held until it does (or dropped at the next save): " + gone + ".");
   return out;
 }
 
@@ -389,13 +399,13 @@ void Console::past_sleep(const std::function<void()>& work) {
   wake_s_ = std::max(wake, wake_s_);
 }
 
-int Console::execute(std::string_view text, Source source) {
+int Console::execute(std::string_view text, Source source, const Origin& where) {
   if (sleeping()) {  // a recipe's `sleep` holds the buffer: the host's line runs now, past it
     int n = 0;
-    past_sleep([&] { n = execute(text, source); });
+    past_sleep([&] { n = execute(text, source, where); });
     return n;
   }
-  append(text, source);
+  append(text, source, where);
   int n = 0;
   int frames = 0;
   while (pending() && frames++ < kMaxFrames) n += run();
@@ -430,8 +440,8 @@ std::string Console::expand_text(std::string_view text) const {
         expanded_team_ = true;
         ++team_reads_;
       }
-    } else if (const Cvar* c = cvars_.find(key); c != nullptr) {
-      out = c->value;
+    } else if (auto value = cvars_.value_of(key)) {  // a setting, by any name it has
+      out = std::move(*value);
     } else {
       return false;
     }
@@ -680,7 +690,8 @@ void Console::with_files(Reader read, const std::function<void()>& run) {
 }
 
 bool operators_words(Source source, const Origin& from) {
-  return source != Source::server && (from.file.empty() || from.file == kCommandLine);
+  return source != Source::server && !from.remote &&
+         (from.file.empty() || from.file == kCommandLine);
 }
 
 bool Console::read_file(std::string_view name, std::string& text) const {
@@ -710,20 +721,14 @@ bool Console::write_file(std::string_view name, std::string_view text) const {
   if (!config_.empty() && name == kConfigFile) {
     std::error_code ec;
     if (config_.has_parent_path()) std::filesystem::create_directories(config_.parent_path(), ec);
-    std::ofstream out(config_, std::ios::binary);
-    if (!out) return false;
-    out << text;
-    return static_cast<bool>(out);
+    return core::replace_file(config_, text);
   }
   if (writer_) return writer_(name, text);
   const std::filesystem::path dir = search_.empty() ? std::filesystem::path(".") : search_[0];
   std::error_code ec;
   const std::filesystem::path path = dir / std::filesystem::path(std::string(name));
   std::filesystem::create_directories(path.parent_path(), ec);  // a folder in the name made too
-  std::ofstream out(path, std::ios::binary);
-  if (!out) return false;
-  out << text;
-  return static_cast<bool>(out);
+  return core::replace_file(path, text);
 }
 
 bool Console::exec_file(std::string_view name, Source source, const Origin& from) {

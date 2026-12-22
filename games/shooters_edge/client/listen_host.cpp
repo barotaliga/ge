@@ -39,6 +39,7 @@
 
 namespace sb = ge::shooterbots;
 #include "shooters_edge/client/listen_internal.hpp"
+#include "shooters_edge/client/remix_live.hpp"
 
 namespace shooters_edge::client {
 
@@ -239,6 +240,7 @@ void entered(Listen& l) {
   l.blows.clear();
   l.effects.clear();
   l.entries++;
+  l.remix_on = listen_remix_lines(l);
   l.sounds.clear();
   l.voices.clear();
   l.static_sounds.clear();  // the map's load sets its loops off before the first frame
@@ -393,6 +395,7 @@ void pick_port(Listen& l, std::string_view what) {
 
 bool start_map(Listen& l, std::string& error) {
   close_match(l);
+  l.before_remix.clear();
   if (l.opt.game == nullptr) {
     error = "the game is built wrong: it has no server game for the match";
     return false;

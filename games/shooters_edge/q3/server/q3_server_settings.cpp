@@ -27,8 +27,8 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
          .fallback = "",
          .flags = con::kServer,
          .help = "Whose physics the players' bodies take (running, friction, the air, swimming, "
-                 "the slide along walls, the steps climbed and the ground found), from the next "
-                 "map (classic remix).",
+                 "the slide along walls, the steps climbed and the ground found) (classic "
+                 "remix).",
          .kind = con::CvarKind::text,
          .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
   c.add({.name = "sv_body",
