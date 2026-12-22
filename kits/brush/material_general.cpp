@@ -82,6 +82,14 @@ constexpr DeformWord kDeformWords[] = {
        if (by == 0) r.note("deformVertexes wave divides by 0: the spread is 100");
        d.spread = by == 0 ? 100.0f : float(1.0 / by);
        wave_of(r, &d.wave);
+       // The second generation's sign on the frequency is not the clock's: it says which way the
+       // vertex goes (`along_rise`), and past -999 the number under it is the pace of a drip.
+       if (r.rules() != MaterialRules::q3 && d.wave.frequency < 0) {
+         constexpr float kDrip = 999;
+         const float pace = -d.wave.frequency;
+         d.along_rise = pace > kDrip ? -1 : 1;
+         d.wave.frequency = pace > kDrip ? pace - kDrip : pace;
+       }
        return true;
      }},
     {"move", false, DeformKind::move,

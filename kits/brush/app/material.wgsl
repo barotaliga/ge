@@ -85,7 +85,7 @@ struct Deform {
   turn: f32,
   kind: u32,
   cycle: u32,
-  pad: u32,
+  down: u32,
 };
 // A mesh played on the GPU (material_morph.hpp's StageMorph): the grid's light on it, and its
 // two frames' rows less the surface's first vertex, the older frame's share, and how (0 its own
@@ -121,7 +121,7 @@ struct Record {
   warp_from: vec4f,
   // A figure's burns (material_scene.hpp's `burn`): charred, embers, etched, seed; all 0 none.
   burn: vec4f,
-  rise: vec4f,  // alpha modes 3 and 4: the way up in the map, w the upper bound
+  rise: vec4f,  // alpha modes 3 and 4, deform 5: the way up in the map, w the modes' upper bound
 };
 @group(0) @binding(1) var<storage, read> records: array<Record>;
 // 1 x 1: red is the white of the frame played over (its luminance for a display value of 1).
@@ -256,6 +256,14 @@ fn played(record: u32, v: VertexIn) -> VertexIn {
   return out;
 }
 
+// The way the record's fire rises, in the model's own axes.
+fn own_rise(record: u32) -> vec3f {
+  let up = records[record].rise.xyz;
+  let own = records[record].place[0].xyz * up.x + records[record].place[1].xyz * up.y +
+            records[record].place[2].xyz * up.z;
+  return own / max(length(own), 1e-6);
+}
+
 // A vertex and its normal where the record's deforms leave them.
 struct Moved {
   pos: vec3f,
@@ -282,6 +290,15 @@ fn deformed(record: u32, v: VertexIn) -> Moved {
       let lean = vec3f(drift(vec4f(at, d.y)), drift(vec4f(at.x + 100.0, at.yz, d.y)),
                        drift(vec4f(at.x + 200.0, at.yz, d.y)));
       nrm = normalize(nrm + lean * d.x);
+    } else if (kind == 5u) {
+      // Flames licking up: the wave along the way the fire rises, never back against it. Fire
+      // swept aside by a run reaches less far: 0.4 of it lying flat, squared since the shortened
+      // way is both what the normal is measured against and what the vertex moves by.
+      let place = (d.z + (pos.x + pos.y + pos.z) * d.w) + records[record].deforms[k].turn;
+      let wave = d.x + table_value(records[record].deforms[k].cycle, place) * d.y;
+      let reach = 0.4 + 0.6 * abs(records[record].rise.z);
+      let way = own_rise(record) * select(reach, -reach, records[record].deforms[k].down == 1u);
+      pos = pos + way * max(wave * dot(nrm, way), 0.0);
     }
   }
   return Moved(pos, nrm);
