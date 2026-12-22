@@ -1,4 +1,4 @@
-// ONE STEP OF THE ACID'S FIELD (render/slime_field.hpp): a thick, shallow liquid that stirs
+// ONE STEP OF THE ACID'S FIELD (render/slime.hpp): a thick, shallow liquid that stirs
 // itself, is pushed about by what is in it, and carries what the acid makes of it.
 //
 // - THE FLOW: the shallow-water equations for a syrup. The velocity is carried along itself,

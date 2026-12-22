@@ -251,6 +251,20 @@ void liquid_splash(const Liquids& liquids, int index, const double at[3], double
   const double up = 4 / std::sqrt(v);
   const int n = static_cast<int>(std::lround(std::clamp(strength, 0.0, 1.0) * 20 / std::sqrt(v)));
   core::Rng r = core::make_rng(seed);
+  if (!lava) {
+    // An acid's: a crown thrown up and out round it, ropes of the thick stuff and fine spits.
+    for (int i = 0; i < 2 * n; ++i) {
+      const double a = core::range(r, 0, kTwoPi), k = core::next(r);
+      const double out_mps = core::range(r, 0.35, 1.1) * (1.1 - 0.5 * k);
+      Particle d =
+          slime_drop(at[0] + 0.12 * libm::cos(a), level + 0.02, at[2] + 0.12 * libm::sin(a),
+                     out_mps * libm::cos(a), up * (0.45 + 0.6 * k), out_mps * libm::sin(a),
+                     0.016 + 0.07 * (1 - k) * core::next(r), core::range(r, 0.6, 1.1));
+      d.floor_y = static_cast<float>(level);
+      out.push_back(d);
+    }
+    return;
+  }
   for (int i = 0; i < n; ++i) {
     Particle d{};
     const double a = core::range(r, 0, kTwoPi), out_mps = core::range(r, 0.2, 0.9) / std::sqrt(v);
@@ -267,16 +281,11 @@ void liquid_splash(const Liquids& liquids, int index, const double at[3], double
     d.streak = 0.02f;
     d.opacity = 1;
     d.floor_y = static_cast<float>(level);
-    if (lava) {
-      // Molten orange cooling to the crust's black-brown.
-      d.kelvin = -1.6f;
-      d.cool_s = 0.35f;  // a skin on it at once: dark specks over the melt
-      d.albedo = 0.08f;
-      d.tint[0] = 1.0f, d.tint[1] = 0.38f, d.tint[2] = 0.06f;
-    } else {
-      d.albedo = 0.35f;
-      d.tint[0] = 0.45f, d.tint[1] = 0.75f, d.tint[2] = 0.15f;
-    }
+    // Molten orange cooling to the crust's black-brown.
+    d.kelvin = -1.6f;
+    d.cool_s = 0.35f;  // a skin on it at once: dark specks over the melt
+    d.albedo = 0.08f;
+    d.tint[0] = 1.0f, d.tint[1] = 0.38f, d.tint[2] = 0.06f;
     out.push_back(d);
   }
 }

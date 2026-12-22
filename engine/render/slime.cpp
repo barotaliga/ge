@@ -71,12 +71,12 @@ void make_field(gpu::Device& device, const Slime& slime, SlimeField& f) {
   using U = wgpu::BufferUsage;
   std::array<wgpu::TextureView, 2> flow, stuff;
   for (size_t k = 0; k < 2; ++k) {
-    f.flow[k] =
-        make_texture(device, "slime.flow", kSlimeSide, kSlimeSide, 1,
-                     wgpu::TextureFormat::RGBA16Float, T::StorageBinding | T::TextureBinding);
-    f.stuff[k] =
-        make_texture(device, "slime.stuff", kSlimeSide, kSlimeSide, 1,
-                     wgpu::TextureFormat::RGBA16Float, T::StorageBinding | T::TextureBinding);
+    f.flow[k] = make_texture(device, "slime.flow", kSlimeSide, kSlimeSide, 1,
+                             wgpu::TextureFormat::RGBA16Float,
+                             T::StorageBinding | T::TextureBinding | T::CopySrc);
+    f.stuff[k] = make_texture(device, "slime.stuff", kSlimeSide, kSlimeSide, 1,
+                              wgpu::TextureFormat::RGBA16Float,
+                              T::StorageBinding | T::TextureBinding | T::CopySrc);
     flow[k] = f.flow[k].CreateView();
     stuff[k] = f.stuff[k].CreateView();
   }
@@ -473,6 +473,54 @@ void encode_slime_field(const Liquids& liquids, const gpu::PipelineSet& pipeline
       pass.End();
       flip = 1 - flip;
     }
+  }
+}
+
+Particle slime_drop(double x, double y, double z, double vx, double vy, double vz, double size,
+                    double life_s) {
+  Particle d{};
+  d.p[0] = static_cast<float>(x), d.p[1] = static_cast<float>(y), d.p[2] = static_cast<float>(z);
+  d.v[0] = static_cast<float>(vx), d.v[1] = static_cast<float>(vy), d.v[2] = static_cast<float>(vz);
+  d.size = static_cast<float>(size);
+  d.life = static_cast<float>(life_s);
+  d.drag = 0.25f;
+  d.fall = 1;
+  d.streak = 0.03f;  // a drop of thick stuff is drawn out as it flies
+  d.opacity = 1;
+  d.albedo = 0.45f;
+  d.tint[0] = 0.42f, d.tint[1] = 0.88f, d.tint[2] = 0.10f;
+  return d;
+}
+
+void slime_spatter(const Liquids& liquids, double dt, uint32_t seed, std::vector<Particle>& out) {
+  core::Rng r = core::make_rng(seed);
+  const auto thrown = [&](double x, double level, double z, double round, double up, double wide,
+                          double size) {
+    const double a = core::range(r, 0, kTwoPi), v = wide * core::range(r, 0.3, 1.0);
+    Particle d =
+        slime_drop(x + round * lm::sin(a), level + 0.02, z + round * lm::cos(a), v * lm::sin(a),
+                   up * core::range(r, 0.45, 1.0), v * lm::cos(a), size, core::range(r, 0.45, 0.9));
+    d.floor_y = static_cast<float>(level);
+    out.push_back(d);
+  };
+  for (const SlimeBurst& b : liquids.slime.bursts) {
+    const int n = 4 + static_cast<int>(36 * b.radius);
+    for (int i = 0; i < n; ++i)
+      thrown(b.x, b.y, b.z, 0.7 * b.radius, 1.2 + 3.2 * b.radius, 0.7,
+             core::range(r, 0.018, 0.03 + 0.12 * b.radius));
+  }
+  for (const water::Contact& c : liquids.contacts.now) {
+    if (c.id == 0 || c.body < 0 || c.body >= static_cast<int>(liquids.bodies.size())) continue;
+    const Liquids::Slot& s = liquids.bodies[static_cast<size_t>(c.body)];
+    if (!is_slime(s) || c.depth > c.height + 0.2) continue;
+    const double bite = s.acid * water::acid_bite(c.matter).reaction * water::bite_after(c.soaked) *
+                        std::min(c.radius / 0.3, 1.5);
+    const double want = 34 * bite * dt;
+    int n = static_cast<int>(want);
+    if (core::chance(r, want - n)) ++n;
+    for (int i = std::min(n, 8); i > 0; --i)
+      thrown(c.x, s.staged.info[0], c.z, c.radius, 1.1 + 1.3 * bite, 0.6,
+             core::range(r, 0.012, 0.035));
   }
 }
 

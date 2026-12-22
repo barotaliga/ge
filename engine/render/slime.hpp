@@ -32,6 +32,7 @@
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
+#include "render/particles.hpp"
 #include "water/contacts.hpp"
 
 namespace ge::render {
@@ -126,6 +127,13 @@ void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view)
 // "liquid.field": the steps.
 void encode_slime_field(const Liquids& liquids, const gpu::PipelineSet& pipelines,
                         FrameRecorder& rec, wgpu::CommandEncoder& encoder);
+// THE DROPS the acid throws this frame, `dt` s long: a crown of them off each dome that burst, and
+// spits off what it is eating, the fiercer the more. They fall back onto the level and lie there
+// fading. `seed`: a frame's own, so a run repeats. Call it after prepare_liquid.
+void slime_spatter(const Liquids& liquids, double dt, uint32_t seed, std::vector<Particle>& out);
+// One drop of slime thrown from (x, y, z) at (vx, vy, vz) m/s, `size` m across.
+Particle slime_drop(double x, double y, double z, double vx, double vy, double vz, double size,
+                    double life_s);
 // The field's group for body `index`'s draws (bind group 2 of the slime's pipelines).
 const wgpu::BindGroup& slime_read(const Liquids& liquids, int index);
 

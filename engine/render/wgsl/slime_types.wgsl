@@ -1,4 +1,4 @@
-// THE ACID'S FIELD, what its step and its readers share (render/slime_field.hpp).
+// THE ACID'S FIELD, what its step and its readers share (render/slime.hpp).
 //
 // The field is a torus of kSide x kSide cells of `window.z` metres laid on the world: a point of
 // the plan reads the cell its place names, wherever the window stands, so moving the window moves
