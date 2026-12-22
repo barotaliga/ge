@@ -227,6 +227,17 @@ void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
   s.kick = {};
 }
 
+// The objective a match's player stands beside, said for as long as they do.
+void near_told(Play& p, const RtcwDemoView& v) {
+  if (p.release != gc::RtcwRelease::kMulti || !p.map || !p.texts) return;
+  const int32_t n = rtcw_near_ground(p.map->grounds, v.entities, v.player);
+  if (n < 0) return;
+  const size_t row = size_t{kRtcwTextGrounds} + size_t(n);
+  if (row >= p.texts->size()) return;
+  p.hud.objective = "You are near " + (*p.texts)[row];
+  p.hud.objective_since = p.time_ms;
+}
+
 void fades_of_camera(Play& p) {
   auto& fades = p.camera.fades;
   while (!fades.empty() && fades.front().at_ms <= p.time_ms) {
@@ -337,21 +348,6 @@ void sway_between(const RtcwHeldSway& from, const RtcwHeldSway& to, float f, Rtc
   for (size_t k = 0; k < 3; ++k) out.kick[k] = mix(from.kick[k], to.kick[k]);
 }
 
-// A match's player in the ground of an objective is told what he is near, as long as he is.
-void near_told(Play& p, const Shot& shot) {
-  const Player& ps = shot.player;
-  if (p.release != gc::RtcwRelease::kMulti || !p.map || p.map->grounds.empty()) return;
-  if (ps.stats[gc::kRtcwStatHealth] <= 0 ||
-      (ps.move_type != gc::kRtcwMoveNormal && ps.move_type != gc::kRtcwMoveSpectator))
-    return;
-  for (const Entity& e : shot.entities) {
-    if (e.type != kRtcwMpTypeGround || e.team < 0 || e.team >= kRtcwMpMostGrounds) continue;
-    if (!rtcw_in_ground(p.map->grounds, e.model, ps.origin, ps.mins, ps.maxs)) continue;
-    p.hud.objective = "You are near " + (*p.texts)[size_t(kRtcwMpTextGrounds) + size_t(e.team)];
-    p.hud.objective_since = p.time_ms;
-  }
-}
-
 // The fog at the view's own moment.
 void view_fog_now(RtcwDemoView& v) {
   v.fog = {};
@@ -414,9 +410,9 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   list_entities(s, p, *view);
 
   look(s, p, *view, std::max(frame_ms, 0));
+  near_told(p, *view);
   view->scene.hand = hand_of(p, *view);
   fades_of_camera(p);
-  near_told(p, shot);
   hud::rtcw_hud_watch(ps, p.time_ms, p.hud);
   p.hud.chosen = ps.weapon;
   view->hud = p.hud;

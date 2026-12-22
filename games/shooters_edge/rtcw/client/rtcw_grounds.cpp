@@ -1,55 +1,73 @@
-// ge:summary Return to Castle Wolfenstein's objective grounds read off a map and met by a box
-// ge:keywords rtcw multiplayer rtcw_grounds rtcw_in_ground objective-ground box-in-brush
+// See rtcw_grounds.hpp.
+//
+// ge:summary The unseen brushes round a match's objectives, and the player's box held against them
+// ge:keywords rtcw objective-ground near-objective trigger-touch box-in-brush
 // ge:skill shooter
 // ge:test tests/rtcw_grounds_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
 
 #include <algorithm>
-#include <cstdlib>
-#include <string>
+#include <cstddef>
+#include <utility>
 
-#include "brush/map.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 
 namespace shooters_edge::client {
 
-namespace br = ge::brush;
+namespace {
 
-std::vector<RtcwGroundPart> rtcw_grounds(const br::Map& map) {
-  std::vector<RtcwGroundPart> out;
-  for (const br::Entity& e : map.entities) {
-    if (e.get("classname") != "trigger_objective_info") continue;
-    const std::string& model = e.get("model");
-    const int part = model.starts_with('*') ? std::atoi(model.c_str() + 1) : 0;
-    if (part <= 0 || size_t(part) >= map.models.size()) continue;
-    RtcwGroundPart& ground = out.emplace_back();
-    ground.part = part;
-    const br::Model& of = map.models[size_t(part)];
-    for (uint32_t b = of.first_brush; b < of.first_brush + of.brush_count; ++b) {
-      std::vector<RtcwGroundPart::Side>& solid = ground.solids.emplace_back();
-      const br::Brush& brush = map.brushes[b];
-      for (uint32_t n = brush.first_side; n < brush.first_side + brush.sides; ++n) {
-        const br::Plane& plane = map.planes[map.brush_sides[n].plane];
-        solid.push_back({.n = {plane.n[0], plane.n[1], plane.n[2]}, .d = plane.d});
-      }
+namespace br = ge::brush;
+namespace gc = ge::classic;
+
+// How far the corner of the player's box deepest behind the side stands from it; above 0: outside.
+float deepest(const br::Plane& side, const gc::RtcwPlayerState& ps) {
+  float far = -side.d;
+  for (size_t k = 0; k < 3; ++k)
+    far += side.n[k] * (ps.origin[k] + (side.n[k] < 0 ? ps.maxs[k] : ps.mins[k]));
+  return far;
+}
+
+bool touches(const RtcwGroundBrush& b, const gc::RtcwPlayerState& ps) {
+  return std::none_of(b.sides.begin(), b.sides.end(),
+                      [&](const br::Plane& side) { return deepest(side, ps) > 0; });
+}
+
+bool reads(const gc::RtcwPlayerState& ps) {
+  if (ps.stats[gc::kRtcwStatHealth] <= 0) return false;
+  return ps.move_type == gc::kRtcwMoveNormal || ps.move_type == gc::kRtcwMoveSpectator ||
+         (ps.move_flags & gc::kRtcwFlagLimbo) != 0;
+}
+
+}  // namespace
+
+std::vector<RtcwGroundBrush> rtcw_map_grounds(const br::Map& map) {
+  constexpr int32_t kTells = 0x40000000;
+  std::vector<RtcwGroundBrush> out;
+  for (size_t m = 1; m < map.models.size(); ++m) {
+    const br::Model& part = map.models[m];
+    for (size_t n = 0; n < part.brush_count; ++n) {
+      const br::Brush& brush = map.brushes[part.first_brush + n];
+      if ((brush.contents & kTells) == 0 || brush.sides == 0) continue;
+      RtcwGroundBrush b{.model = static_cast<int32_t>(m), .sides = {}};
+      for (size_t s = 0; s < brush.sides; ++s)
+        b.sides.push_back(map.planes[map.brush_sides[brush.first_side + s].plane]);
+      out.push_back(std::move(b));
     }
   }
   return out;
 }
 
-bool rtcw_in_ground(const std::vector<RtcwGroundPart>& grounds, int32_t part, const float (&at)[3],
-                    const float (&mins)[3], const float (&maxs)[3]) {
-  // How far the box's innermost corner stands outside a side; not at all is inside it.
-  const auto behind = [&](const RtcwGroundPart::Side& side) {
-    float out = -side.d;
-    for (size_t k = 0; k < 3; ++k) out += side.n[k] * (at[k] + (side.n[k] < 0 ? maxs[k] : mins[k]));
-    return out <= 0;
-  };
-  for (const RtcwGroundPart& ground : grounds) {
-    if (ground.part != part) continue;
-    for (const std::vector<RtcwGroundPart::Side>& solid : ground.solids)
-      if (!solid.empty() && std::all_of(solid.begin(), solid.end(), behind)) return true;
+int32_t rtcw_near_ground(std::span<const RtcwGroundBrush> brushes,
+                         std::span<const gc::RtcwEntityState> entities,
+                         const gc::RtcwPlayerState& ps) {
+  int32_t near = -1;
+  if (!reads(ps)) return near;
+  for (const gc::RtcwEntityState& e : entities) {
+    if (e.type != kRtcwTypeGround || e.team < 0 || e.team >= kRtcwMostGrounds) continue;
+    for (const RtcwGroundBrush& b : brushes)
+      if (b.model == e.model && touches(b, ps)) near = e.team;
   }
-  return false;
+  return near;
 }
 
 }  // namespace shooters_edge::client

@@ -310,13 +310,13 @@ TEST(the_air_stands_in_the_maps_fog_until_the_server_asks_for_another) {
 TEST(a_match_player_is_told_the_objective_whose_ground_he_stands_in) {
   // Part 7 of the map is all that lies past x = 150.
   auto map = std::make_shared<cl::RtcwPlayMap>();
-  map->grounds = {{.part = 7, .solids = {{{.n = {-1, 0, 0}, .d = -150}}}}};
+  map->grounds = {{.model = 7, .sides = {{.n = {-1, 0, 0}, .d = -150}}}};
   cl::rtcw_play_map(map);
   Tape<cn::RtcwMpRecords> t(60);
   t.game.strings[4] = "Play fair";
-  t.game.strings[cl::kRtcwMpTextGrounds + 1] = "the Main Gate";
+  t.game.strings[cl::kRtcwTextGrounds + 1] = "the Main Gate";
   t.now.entities = {crate(70, 0)};
-  t.now.entities[0].type = cl::kRtcwMpTypeGround;
+  t.now.entities[0].type = cl::kRtcwTypeGround;
   t.now.entities[0].team = 1;
   t.now.player.origin[0] = 100;
   t.now.player.maxs[0] = 18;
