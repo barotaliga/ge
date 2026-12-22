@@ -144,6 +144,15 @@ port. `coopgame N` and `sv_coop 1` start N companions so once the game runs. Com
 alone: without it installed, `addbot` says so, and the games seat none of their own. In a companion's game the nav is built on the campaign's grid from the people's start
 (`SquadGame::coop_nav`, `coop_start_class`).
 
+## The warm-up show
+
+While a server's lobby waits for its match (Quake and Quake II; `SquadClient::lobby_waits`), a bot
+with no foe in hand shows off as people do (`bot/brain/warmup.hpp`): it arms itself, runs laps of
+the map, hops, flies some hops facing back, takes the map's rocket jumps, and now and then rocket
+jumps for the fun of it. It steers the fighter through its `objective` and lets go at once when a
+foe comes or the match starts. A campaign's companion and an arena's bots do not do it.
+`labs sebot-q1-team --warmup=1` counts the laps and jumps.
+
 ## Rocket Arena
 
 On an arena server (one duel at a time out of a line of players, "winner stays, loser goes") the
@@ -254,5 +263,6 @@ its key area with past the match's opening (`bot/brain/nets.hpp`). A path not fo
 read under the game's folder (`<basedir>/id1/nets/dm.genet` for `nets/dm.genet`). A file that does
 not read, is damaged or was trained on another view leaves the bots on their own pilot or rules,
 and `sebot` says why as it starts. QuakeWorld's bots play with the where head that ships in the repository
-(`bot/brain/nets/where.genet`, compiled in) when `--where` names none; `--where=off` leaves them on
-their own rules.
+(`kits/shooterbots/nets/where.genet`, compiled in) when `--where` names none, unless the game's
+folder holds a server's own (`<basedir>/<game>/nets/where.genet`, grown by `sv_botnets` from the
+matches it records, or by `secli bots refine`); `--where=off` leaves them on their own rules.

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "rtcw_campaign_crowd.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 
@@ -158,31 +159,6 @@ const std::vector<sv::RtcwSpawnPairs> kCrowd = {
     {{"classname", "info_player_start"}, {"origin", "200 0 0"}},
 };
 
-// A world with nothing in it: every line gets through, no place holds anything; the level's box
-// is a cube of 8192 units.
-struct Nothing {
-  static void cube(void*, int32_t, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) {
-    constexpr float kHalf = 4096;
-    lo = {-kHalf, -kHalf, -kHalf};
-    hi = {kHalf, kHalf, kHalf};
-  }
-  static sv::RtcwTrace clear(void*, ge::shooter::Vec3f, ge::shooter::Vec3f to, ge::shooter::Vec3f,
-                             ge::shooter::Vec3f, int32_t, ge::shooter::Vec3f, ge::shooter::Vec3f,
-                             int32_t) {
-    return sv::RtcwTrace{.end = to, .normal = {}};
-  }
-  static int32_t empty(void*, ge::shooter::Vec3f, int32_t, ge::shooter::Vec3f, ge::shooter::Vec3f) {
-    return 0;
-  }
-};
-
-sv::RtcwCollide nothing_there() {
-  using G = sv::RtcwSpaceGame;
-  return sv::RtcwCollide{nullptr,         &Nothing::cube,
-                         &Nothing::clear, &ge::gen3::sweep_box<G>,
-                         &Nothing::empty, &ge::gen3::box_contents<G>};
-}
-
 }  // namespace
 
 // Characters join a frame at a time into client slots, the awake one's spawn event runs, and once
@@ -191,7 +167,7 @@ TEST(casts_join_and_look) {
   sv::RtcwGame game;
   sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
   auto space = std::make_unique<sv::RtcwSpace>();
-  ge::gen3::space_clear(*space, nothing_there());
+  ge::gen3::space_clear(*space, rtcw_crowd::open_level());
   game.space = space.get();
   const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(kCrowd, gc::kRtcwGameSingle);
   CHECK(level.fault.empty());
@@ -241,16 +217,13 @@ TEST(casts_join_and_look) {
   CHECK(c.minds[1].seen[2].seen_at == 0);  // fritz is asleep
   // Hans holds the player as an enemy from the first sighting and looks out: into combat.
   CHECK(c.minds[1].state == gc::RtcwCastState::kCombat);
-  // Holding an enemy he leaves his second idle and his head stops looking round; fritz keeps his.
-  CHECK((game.clients[1].entity_flags & (sv::kRtcwFlagStandIdleTwo | sv::kRtcwFlagHeadLook)) == 0);
-  CHECK((game.clients[2].entity_flags & sv::kRtcwFlagStandIdleTwo) != 0);
   // The player's move touches the world and hans: hans sees the player at once, nothing to use.
   game.level_time = 470;
   const int32_t touched[] = {gc::kRtcwEntityWorld, 1};
   sv::rtcw_campaign_moved(game, c, 0, touched);
   CHECK(c.minds[1].seen[0].seen_at == 470);
   CHECK(c.uses.empty());
-  CHECK(c.moods[1].enemy == 0 && c.moods[1].last_enemy == 0);
+  CHECK(c.moods[1].enemy == 0 && c.moods[1].last_enemy == -1);
   CHECK(c.minds[2].state == gc::RtcwCastState::kRelaxed);
   // Hans has a command for the frame; fritz, asleep, none.
   CHECK(c.cast_fresh[1] && c.cast_commands[1].server_time == 450);
@@ -266,6 +239,9 @@ TEST(casts_join_and_look) {
   game.level_time = 500;
   sv::rtcw_campaign_frame(game, c);
   CHECK(c.thinks[1].func == sv::RtcwCastFunc::kChaseIdle && c.thinks[1].changed_at == 500);
+  // Holding an enemy he leaves his second idle and his head stops looking round; fritz keeps his.
+  CHECK((game.clients[1].entity_flags & (sv::kRtcwFlagStandIdleTwo | sv::kRtcwFlagHeadLook)) == 0);
+  CHECK((game.clients[2].entity_flags & sv::kRtcwFlagStandIdleTwo) != 0);
   // Gone past the reach again: he chases once more.
   game.clients[0].origin[0] = 200;
   player.r.origin = {200, 0, 0};
@@ -301,7 +277,7 @@ TEST(cast_goes_to_see_a_dead_friend) {
   sv::RtcwGame game;
   sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
   auto space = std::make_unique<sv::RtcwSpace>();
-  ge::gen3::space_clear(*space, nothing_there());
+  ge::gen3::space_clear(*space, rtcw_crowd::open_level());
   game.space = space.get();
   const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(kFriends, gc::kRtcwGameSingle);
   for (const sv::RtcwSpEntity& e : level.entities) game.sp[static_cast<size_t>(e.number)] = e;
@@ -340,6 +316,108 @@ TEST(cast_goes_to_see_a_dead_friend) {
   frame(time + 50);
   CHECK(c.mission.met == 1u);
   CHECK(c.thinks[1].func == sv::RtcwCastFunc::kInspectFriend && !c.idles[1].on_way);
+}
+
+namespace {
+
+const char* kEarScript = R"(hans
+{
+	inspectsoundstart hans
+	{
+		objectivemet 1
+	}
+	bulletimpactsound
+	{
+		objectivemet 2
+	}
+	bulletimpact
+	{
+		objectivemet 3
+	}
+}
+)";
+
+const std::vector<sv::RtcwSpawnPairs> kListener = {
+    {{"classname", "worldspawn"}},
+    {{"classname", "ai_soldier"}, {"ainame", "hans"}, {"origin", "0 0 0"}, {"angle", "0"}},
+    {{"classname", "info_player_start"}, {"origin", "-1500 0 0"}},
+};
+
+}  // namespace
+
+// A character hears a noise beside it: its script hears `inspectsoundstart`, it goes alert, looks
+// round until its wait is over and faces as it spawned. Then a bullet strikes near it: its script
+// hears `bulletimpact` and `bulletimpactsound`, it faces the strike, then where the shot came from.
+TEST(cast_looks_into_a_noise_then_a_bullet) {
+  sv::RtcwGame game;
+  sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
+  auto space = std::make_unique<sv::RtcwSpace>();
+  ge::gen3::space_clear(*space, rtcw_crowd::open_level());
+  game.space = space.get();
+  const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(kListener, gc::kRtcwGameSingle);
+  for (const sv::RtcwSpEntity& e : level.entities) game.sp[static_cast<size_t>(e.number)] = e;
+  sv::RtcwEnt& player = game.ents[0];
+  player.s.type = gc::kRtcwTypePlayer;
+  player.r.origin = {-1500, 0, 0};
+  game.clients[0].stats[gc::kRtcwStatHealth] = 100;
+  const sv::RtcwScriptFile entities(sv::RtcwScriptKind::kEntity, "maps/t.script", "");
+  const sv::RtcwScriptFile casts(sv::RtcwScriptKind::kCast, "maps/t.ai", kEarScript);
+  sv::RtcwCampaign c;
+  sv::rtcw_campaign_start(game, c, level, entities, casts);
+  CHECK(c.faults.empty());
+  int32_t time = 0;
+  const auto frame = [&](int32_t t) {
+    time = t;
+    game.previous_time = game.level_time;
+    game.level_time = t;
+    sv::rtcw_campaign_frame(game, c);
+  };
+  for (const int32_t t : {100, 350, 400}) frame(t);
+  CHECK(c.casts[0].slot == 1);
+  game.clients[1].ground_entity = gc::kRtcwEntityWorld;
+  // A noise from the player beside hans: heard, looked into 200 to 499 ms later.
+  sv::rtcw_campaign_noise(game, c, {0, {40, 0, 0}, 512, false});
+  CHECK(c.moods[1].heard_at >= 600 && c.moods[1].heard_at <= 899);
+  while (c.thinks[1].func != sv::RtcwCastFunc::kInspectNoise && time < 1500) frame(time + 50);
+  CHECK_MSG(c.thinks[1].func == sv::RtcwCastFunc::kInspectNoise, std::to_string(time));
+  CHECK(c.mission.met == 1u && c.moods[1].heard_at == 0);
+  CHECK(c.minds[1].state == gc::RtcwCastState::kAlert);
+  const int32_t until = time + 4000;
+  CHECK(c.hearings[1].wait_until == until);
+  CHECK(c.scripts[static_cast<size_t>(c.casts[0].script)].script.pause_until == until);
+  // Already there: it looks round.
+  frame(time + 50);
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kInspectNoise && c.drives[1].ideal.y != 0.0f);
+  CHECK(c.hearings[1].hunt_look_at > time);
+  while (time <= until) frame(time + 50);
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kIdle && c.drives[1].ideal.y == 0.0f);
+  // A shot from the player strikes beside hans.
+  sv::rtcw_campaign_bullet(game, c, {0, {-1500, 0, 0}, {100, 30, 0}});
+  CHECK(c.mission.met == 5u);  // bulletimpact
+  CHECK(c.moods[1].impact_at >= time + 100 && c.moods[1].impact_at <= time + 299);
+  const int32_t shot = time;
+  while (c.thinks[1].func != sv::RtcwCastFunc::kInspectImpact && time < shot + 1000)
+    frame(time + 50);
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kInspectImpact);
+  CHECK(c.mission.met == 7u);                               // bulletimpactsound
+  CHECK(c.hearings[1].impact_ignore_until == time + 5000);  // it starts on it next frame
+  // It turns its view to the strike (renewing its wait), then turns back to where the shot came
+  // from and waits 3.5 s.
+  while (c.hearings[1].turning && time < shot + 3000) {
+    CHECK(c.hearings[1].wait_until == time + 1000);
+    frame(time + 50);
+  }
+  CHECK_MSG(!c.hearings[1].turning, std::to_string(c.drives[1].view.y));
+  if (c.hearings[1].look_back) frame(time + 50);
+  CHECK(!c.hearings[1].look_back);
+  CHECK(c.drives[1].ideal.y == 180.0f);
+  CHECK(c.hearings[1].wait_until == time + 3500);
+  // A second shot meanwhile goes unheeded.
+  sv::rtcw_campaign_bullet(game, c, {0, {-1500, 0, 0}, {100, 30, 0}});
+  CHECK(c.mission.met == 7u);
+  const int32_t wait = c.hearings[1].wait_until;
+  while (time <= wait) frame(time + 50);
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kIdle && c.drives[1].ideal.y == 0.0f);
 }
 
 // Out of single player the step does nothing.

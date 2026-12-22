@@ -356,6 +356,49 @@ KNOWN_DEFAULTS.forEach(([p, snip], k) => {
   if (!knownSeen.has(k)) err(`KNOWN_DEFAULTS in tools/check-plugins.mjs lists "${snip}" in ${SE}/${p}, which is no longer there: take the line out (and its line in docs/goals/M106.md's audit, if the row is done).`);
 });
 
+// A FILE THAT BUILDS WITHOUT A MODULE NAMES NONE OF ITS HEADERS, GUARDED OR NOT (M121). A single-game
+// build (SE_GAMES) drops every source that includes a left-out module's headers
+// ("shooters_edge/<id>/...", its defs/ excepted), whatever #if is round the include
+// (CMakeLists.txt's ge_without_off_modules greps the lines, it does not preprocess). So a test or a
+// lab that guards with SE_BUILT_<ID> because it means to build without the game, and registers a
+// TEST or GE_LAB where the game may be off (outside a positive guard), must not include the
+// module's headers at all: it would vanish from that build without a word. Reach the game through
+// a shared seam, or split the part that needs the module into a file of its own.
+const GUARDED_IDS = ["q1", "q2", "q3", "rtcw"];
+for (const f of files(".").filter((p) => /\.cpp$/.test(p) && !p.startsWith("build/"))) {
+  const text = readFileSync(join(ROOT, f), "utf8");
+  if (!/\bSE_BUILT_[A-Z0-9]+\b/.test(text)) continue;
+  for (const id of GUARDED_IDS) {
+    const macro = `SE_BUILT_${id.toUpperCase()}`;
+    if (f.startsWith(`${SE}/${id}/`) || !new RegExp(`\\b${macro}\\b`).test(text)) continue;
+    // Walk the conditionals: a registration is built only with the module on when some enclosing
+    // block is the positive branch of a test of the macro (`#if SE_BUILT_Q3`, or the #else of
+    // `#if !SE_BUILT_Q3`).
+    const stack = [];
+    let loose = 0;
+    text.split("\n").forEach((line, i) => {
+      const pp = line.match(/^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)$/);
+      if (pp) {
+        const [, kw, rest] = pp;
+        const names = new RegExp(`\\b${macro}\\b`).test(rest);
+        const neg = kw === "ifndef" || new RegExp(`!\\s*(?:defined\\s*\\(?\\s*)?${macro}\\b`).test(rest);
+        if (kw.startsWith("if")) stack.push({ names, neg, inElse: false });
+        else if (kw === "elif" && stack.length) Object.assign(stack.at(-1), { names: stack.at(-1).names || names, neg, inElse: false });
+        else if (kw === "else" && stack.length) stack.at(-1).inElse = true;
+        else if (kw === "endif") stack.pop();
+        return;
+      }
+      if (loose || !/^\s*(?:TEST|GE_LAB)\s*\(/.test(line)) return;
+      if (!stack.some((s) => s.names && s.neg === s.inElse)) loose = i + 1;
+    });
+    if (!loose) continue;
+    const header = new RegExp(`^#include "shooters_edge/${id}/(?!defs/)[^"]*"`, "m");
+    const own = f.replace(/\.cpp$/, ".hpp");
+    const hit = [f, own].filter((p) => existsSync(join(ROOT, p))).map((p) => readFileSync(join(ROOT, p), "utf8").match(header)).find(Boolean);
+    if (hit) err(`${f}:${loose} registers a test or lab where ${macro} may be off, yet names the module's header (${hit[0]}). A single-game build leaves out every file that names a left-out module's header, guarded or not (CMakeLists.txt's ge_without_off_modules), so it vanishes from that build without a word: reach the game through a shared seam, or move the part that needs the module into a file of its own.`);
+  }
+}
+
 // The engine never reaches up into a plugin.
 for (const f of files("engine")) {
   if (!/\.(cpp|hpp|h)$/.test(f)) continue;

@@ -8,6 +8,7 @@
 // ge:test tests/rtcw_adapter_test.cpp
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -64,7 +65,23 @@ TEST(the_game_has_a_row_and_its_adapter_answers_every_call) {
   CHECK(a.list_mods && a.find_program && a.list_maps && a.map_info && a.map_textures &&
         a.open_model && a.open_sound && a.pictures && a.find_config && a.open_locations &&
         a.held_weapons && a.crosshairs && a.menu && a.modes && a.list_demos && a.find_demo &&
-        a.open_demo);
+        a.open_demo && a.material_options);
+}
+
+TEST(a_maps_scripts_are_read_with_the_games_words_and_its_compressed_pictures) {
+  const cl::GameAdapter& a = cl::rtcw_adapter();
+  const auto has = [](const ge::brush::MaterialOptions& o, std::string_view word) {
+    for (const ge::brush::SurfaceWord& w : o.surface_words)
+      if (w.word == word) return true;
+    return false;
+  };
+  ge::brush::MaterialOptions single, multi;
+  a.material_options(a, cl::SearchPath{}, "escape1", single);
+  a.material_options(a, cl::SearchPath{}, "mp_beach", multi);
+  CHECK(has(single, "carpetsteps") && has(multi, "carpetsteps"));
+  CHECK(has(single, "ai_nosight") && !has(multi, "ai_nosight"));  // the campaign's alone
+  CHECK(single.compression_offered && single.compressed_textures == 1);
+  CHECK(single.colour_bits == 32 && multi.colour_bits == 32);
 }
 
 TEST(the_console_is_written_in_the_games_letters_over_its_drifting_smoke) {

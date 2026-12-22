@@ -1,13 +1,14 @@
 // The TCP sockets over each OS's API (os_socket.hpp), and the frames on them.
 //
 // ge:summary TCP listen, accept, connect and the length-framed byte pump over BSD and Winsock
-// ge:keywords net tcp socket listen accept connect frame pump send recv select so-error flush
+// ge:keywords net tcp socket listen accept connect frame pump send recv poll so-error flush
 // ge:skill net
 // ge:test tests/net_tcp_socket_test.cpp
 #include "net/tcp_socket.hpp"
 
 #include "net/os_socket.hpp"
 
+#include <algorithm>
 #include <chrono>
 
 namespace ge::net {
@@ -27,20 +28,57 @@ bool prepare(Handle h) {
   return set_nonblocking(h);
 }
 
-// Whether a connect in flight has finished: true once it is up or failed (`ok` says which).
-bool connect_done(Handle h, bool& ok) {
-  fd_set w, e;
+// Waits up to `ms` for a socket to take or give bytes. `poll` rather than `select`: a set of
+// `select` holds descriptors under 1024 only, and a busy server or hub passes that. (Windows keeps
+// `select`: its set is a list of handles, 64 of them, with no such bound, and it names a failed
+// connect.)
+struct Awaited {
+  Handle h;
+  bool write;
+  bool ready = false;
+  bool failed = false;
+};
+int await_any(std::vector<Awaited>& set, int ms) {
+#if defined(_WIN32)
+  fd_set r, w, e;
+  FD_ZERO(&r);
   FD_ZERO(&w);
   FD_ZERO(&e);
-  FD_SET(h, &w);
-  FD_SET(h, &e);
-  timeval zero{0, 0};
-  const int n = ::select(static_cast<int>(h) + 1, nullptr, &w, &e, &zero);
-  if (n <= 0) return false;
+  for (const Awaited& a : set) {
+    FD_SET(a.h, a.write ? &w : &r);
+    FD_SET(a.h, &e);
+  }
+  timeval wait{ms / 1000, ms % 1000 * 1000};
+  const int n = ::select(0, &r, &w, &e, &wait);
+  if (n <= 0) return n;
+  for (Awaited& a : set) {
+    a.failed = FD_ISSET(a.h, &e) != 0;
+    a.ready = a.failed || FD_ISSET(a.h, a.write ? &w : &r) != 0;
+  }
+  return n;
+#else
+  std::vector<pollfd> fds;
+  fds.reserve(set.size());
+  for (const Awaited& a : set)
+    fds.push_back({a.h, static_cast<short>(a.write ? POLLOUT : POLLIN), 0});
+  const int n = ::poll(fds.data(), static_cast<nfds_t>(fds.size()), ms);
+  if (n <= 0) return n;
+  for (size_t i = 0; i < set.size(); ++i) {
+    set[i].ready = fds[i].revents != 0;
+    set[i].failed = (fds[i].revents & (POLLERR | POLLNVAL)) != 0;
+  }
+  return n;
+#endif
+}
+
+// Whether a connect in flight has finished: true once it is up or failed (`ok` says which).
+bool connect_done(Handle h, bool& ok) {
+  std::vector<Awaited> one{{h, true}};
+  if (await_any(one, 0) <= 0) return false;
   int err = 0;
   SockLen len = sizeof err;
   getsockopt(h, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&err), &len);
-  ok = err == 0 && !FD_ISSET(h, &e);
+  ok = err == 0 && !one[0].failed;
   return true;
 }
 
@@ -107,12 +145,8 @@ bool tcp_accept(TcpListener& l, TcpStream& out) {
 
 bool tcp_waiting(const TcpListener& l) {
   if (l.handle == -1) return false;
-  const Handle h = handle_of(l.handle);
-  fd_set r;
-  FD_ZERO(&r);
-  FD_SET(h, &r);
-  timeval zero{0, 0};
-  return ::select(static_cast<int>(h) + 1, &r, nullptr, nullptr, &zero) > 0;
+  std::vector<Awaited> one{{handle_of(l.handle), false}};
+  return await_any(one, 0) > 0;
 }
 
 bool tcp_connect(TcpStream& s, const Address& to, std::string* error) {
@@ -216,26 +250,19 @@ void tcp_pump(TcpStream& s) {
 bool tcp_flush(const std::vector<TcpStream*>& streams, double seconds) {
   const auto until = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
   for (;;) {
-    fd_set w;
-    FD_ZERO(&w);
-    Handle top = 0;
-    bool queued = false;
+    std::vector<Awaited> queued;
     for (TcpStream* s : streams) {
       tcp_pump(*s);
       if (s->handle == -1 || s->closed || (!s->connecting && s->out_head == s->out.size()))
         continue;
-      queued = true;
-      const Handle h = handle_of(s->handle);
-      FD_SET(h, &w);
-      if (h > top) top = h;
+      queued.push_back({handle_of(s->handle), true});
     }
-    if (!queued) return true;
-    const auto left = std::chrono::duration_cast<std::chrono::microseconds>(
+    if (queued.empty()) return true;
+    const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
         until - std::chrono::steady_clock::now());
     if (left.count() <= 0) return false;
-    timeval wait{static_cast<decltype(timeval::tv_sec)>(left.count() / 1000000),
-                 static_cast<decltype(timeval::tv_usec)>(left.count() % 1000000)};
-    ::select(static_cast<int>(top) + 1, nullptr, &w, nullptr, &wait);  // until one can take more
+    await_any(queued,
+              static_cast<int>(std::min<int64_t>(left.count(), 1000)));  // until one can take more
   }
 }
 

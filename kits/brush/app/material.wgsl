@@ -26,6 +26,11 @@ fn white_luminance() -> f32 {
 
 #include "render/wgsl/warp.wgsl"
 
+struct DistanceFog {
+  colour: vec4f,  // rgb the fog's, w its density a map unit (exponential)
+  span: vec4f,    // x its form (0 none, 1 linear, 2 exponential), y its start, z 1 over its length,
+                  // w the measure: 0 from the eye, 1 straight ahead
+};
 struct Frame {
   clip: mat4x4f,  // map units to clip space
   eye: vec4f,     // the eye, map units
@@ -45,6 +50,8 @@ struct Frame {
   // width and height, the volume's column read at the pixel's place on it.
   area: vec4f,
   screen: vec4f,
+  // The classic picture's distance fog (distance_fog.hpp): the air's, then the sky's own.
+  distance: array<DistanceFog, 2>,
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
 
@@ -69,7 +76,9 @@ struct Fog {
   eye_depth: f32,
   fade: u32,
   outside: u32,
-  flat: u32,  // how the draw gives way to the frame's flat fog (`flat_fogged`)
+  // How the draw gives way to the frame's flat fog (`flat_fogged`); in the classic picture 5 and
+  // 6 the distance fog it takes, the air's or the sky's own (`distance_fogged`).
+  flat: u32,
 };
 struct Deform {
   v: vec4f,
@@ -147,7 +156,8 @@ struct VertexOut {
   @location(2) uv1: vec2f,
   @location(3) @interpolate(flat) record: u32,
   @location(4) kept: f32,
-  @location(5) far: f32,  // map units from the eye (1e30: the sky, at the far plane)
+  // Map units from the eye (1e30: the sky, at the far plane); in a distance fog, by its measure.
+  @location(5) far: f32,
   // The warp's place: the point in the mesh's own frame (m), and how far along the sweep (m).
   @location(6) warp_at: vec4f,
 };
@@ -361,6 +371,11 @@ fn vs_main(given: VertexIn) -> VertexOut {
   let w = records[v.record].warp;
   o.warp_at = vec4f(pos * w.d.w, dot((placed - records[v.record].warp_from.xyz) * w.d.w, w.b.xyz));
   o.far = select(length(placed - frame.eye.xyz), 1e30, records[v.record].at_far == 1u);
+  let mist = records[v.record].fog.flat;
+  if (mist >= 5u) {
+    o.far = select(length(placed - frame.eye.xyz), abs(o.clip.w),
+                   frame.distance[mist - 5u].span.w > 0.5);
+  }
   if (records[v.record].at_far == 1u) {
     // The sky: behind everything.
     o.clip.z = select(o.clip.w, 0.0, frame.over.x > 0.5);
@@ -467,6 +482,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     }
   }
   var c = stage_colour(in);
+  if (records[in.record].fog.flat >= 5u) {
+    c = distance_fogged(in, c);
+  }
   let b = records[in.record].burn;
   if (any(b.xyz > vec3f(0.0))) {
     c = vec4f(burnt_skin(b, c.rgb, in.warp_at.xyz), c.a);
@@ -475,6 +493,17 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     c = vec4f(warp_shade(w, c.rgb, burn), c.a);
   }
   return area_fogged(in, flat_fogged(in, c));
+}
+
+// The distance fog over a draw's own colour, whatever its blend: a share of the fog's colour by how
+// far it lies, the alpha kept.
+fn distance_fogged(in: VertexOut, c: vec4f) -> vec4f {
+  let fog = frame.distance[records[in.record].fog.flat - 5u];
+  var share = 1.0 - exp(-fog.colour.w * in.far);
+  if (fog.span.x < 1.5) {
+    share = clamp((in.far - fog.span.y) * fog.span.z, 0.0, 1.0);
+  }
+  return vec4f(mix(min(c.rgb, vec3f(1.0)), fog.colour.rgb, share), c.a);
 }
 
 // The frame's fog in areas over a draw's colour, as its blend takes it (`Fog::flat`), so a stage

@@ -220,6 +220,7 @@ bool save(std::string_view store, const std::vector<KeptFolder>& kept, std::stri
   {
     std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     out << write_kept_folders(kept);
+    out.close();  // a full disk may show only here
     if (!out) {
       if (why != nullptr) *why = "could not write " + temp + "; check that its folder exists";
       return false;

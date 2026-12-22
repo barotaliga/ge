@@ -9,6 +9,8 @@
 #include <filesystem>
 #include <fstream>
 
+#include "core/replace_file.hpp"
+
 namespace ge::account {
 
 namespace fs = std::filesystem;
@@ -35,16 +37,9 @@ bool account_file_write(const std::string& path, const AccountFile& s) {
   std::error_code ec;
   const fs::path parent = fs::path(path).parent_path();
   if (!parent.empty()) fs::create_directories(parent, ec);
-  {
-    std::ofstream f(path, std::ios::trunc);
-    if (!f) return false;
-    f << "master " << s.master << "\nkey " << s.key << "\n";
-    if (!s.ticket.empty()) f << "name " << s.name << "\nticket " << s.ticket << "\n";
-    if (!f) return false;
-  }
-  fs::permissions(path, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::replace,
-                  ec);
-  return true;
+  std::string text = "master " + s.master + "\nkey " + s.key + "\n";
+  if (!s.ticket.empty()) text += "name " + s.name + "\nticket " + s.ticket + "\n";
+  return core::replace_file(path, text, nullptr, core::FileGuard::kOwnerOnly);
 }
 
 std::string bytes_to_hex(const std::vector<uint8_t>& bytes) {

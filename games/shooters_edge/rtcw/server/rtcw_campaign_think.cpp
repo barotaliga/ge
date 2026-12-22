@@ -12,7 +12,11 @@
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_idle.hpp"
 
 namespace shooters_edge::server {
@@ -22,7 +26,8 @@ namespace {
 sh::Vec3f to_vec(const float v[3]) { return {v[0], v[1], v[2]}; }
 
 // What a character's body gives its move.
-RtcwMoveBody move_body(const RtcwGame& game, const RtcwCampaignCast& cast, int32_t slot) {
+RtcwMoveBody move_body(const RtcwGame& game, const RtcwCampaign& c, const RtcwCampaignCast& cast,
+                       int32_t slot) {
   const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
   RtcwMoveBody b;
   b.slot = slot;
@@ -36,6 +41,8 @@ RtcwMoveBody move_body(const RtcwGame& game, const RtcwCampaignCast& cast, int32
   b.on_ground = ps.ground_entity != gc::kRtcwEntityNone;
   b.ducked = (ps.move_flags & gc::kRtcwFlagDucked) != 0;
   b.knocked = (ps.move_flags & gc::kRtcwFlagTimeKnockback) != 0 && ps.move_time > 0;
+  b.fired = c.fights[static_cast<size_t>(slot)].attacks;
+  b.walk_forward = (cast.setup.flags & gc::kRtcwCastWalksForward) != 0;
   b.water_jump = (ps.move_flags & gc::kRtcwFlagTimeWaterJump) != 0 && ps.move_time > 0;
   return b;
 }
@@ -77,6 +84,10 @@ RtcwHandsOf rtcw_campaign_hands_of(const RtcwGame& game, const RtcwCampaign& c,
   of.view_held = c.thinks[static_cast<size_t>(slot)].view_locked;
   of.has_enemy = mood.enemy >= 0;
   of.pause_until = mood.pause_until;
+  of.hold_move_until = c.holds[static_cast<size_t>(slot)].still_until;
+  of.walk_forward = (cast.setup.flags & gc::kRtcwCastWalksForward) != 0;
+  of.reload = c.fights[static_cast<size_t>(slot)].reloads;
+  of.trigger_free_at = c.fights[static_cast<size_t>(slot)].released_until;
   return of;
 }
 
@@ -102,7 +113,7 @@ bool move_over_map(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast
   RtcwBotWorld& w = c.worlds[static_cast<size_t>(cast.world)];
   RtcwCastMove& m = c.moves[static_cast<size_t>(slot)];
   const RtcwMoveOut out = rtcw_cast_move_to(*w.lib, c.thinks[static_cast<size_t>(slot)], m,
-                                            move_body(game, cast, slot), goal);
+                                            move_body(game, c, cast, slot), goal);
   if (out.view_set) c.drives[static_cast<size_t>(slot)].ideal = out.ideal;
   rtcw_campaign_look_blocked(game, c, cast, slot, rtcw_campaign_hands_of(game, c, cast, slot), goal,
                              out.on_obstacle, {&ear, blocked_heard});
@@ -114,16 +125,24 @@ bool move_over_map(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast
   return true;
 }
 
-// A character asked to step aside walks to where it found to go, for this frame's stride.
-void step_aside(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot,
+// A character asked to step aside moves to where it found to go: true while it is asked.
+bool move_aside(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot,
                 Ear& ear) {
   const RtcwBlock& b = c.blocks[static_cast<size_t>(slot)];
+  if (b.aside_until <= game.level_time) return false;
   RtcwBotWorld& w = c.worlds[static_cast<size_t>(cast.world)];
-  if (b.aside_until <= game.level_time || w.lib == nullptr) return;
+  if (w.lib == nullptr) return true;
   RtcwMoveGoal goal;
   goal.at = b.aside_at;
   goal.area = rtcw_cast_goal_area(*w.aas, nullptr, game.level_time, goal.at);
   move_over_map(game, c, cast, slot, goal, ear);
+  return true;
+}
+
+// The same, walking for this frame unless it crouches.
+void step_aside(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot,
+                Ear& ear) {
+  if (!move_aside(game, c, cast, slot, ear)) return;
   RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
   if (t.stride != RtcwStride::kCrouch) t.stride = RtcwStride::kWalk;
   t.stride_frame = true;
@@ -200,6 +219,9 @@ void look_round(RtcwGame& game, RtcwCampaign& c, int32_t slot, bool may_pick) {
                       now, c.rng, {&lines, yaw_line});
 }
 
+// A character not aggressive past this goes to a noise crouching.
+constexpr float kCrouchingAggression = 0.8F;
+
 float attribute_of(const RtcwCampaignCast& cast, gc::RtcwCastAttribute a) {
   return cast.setup.attributes[static_cast<size_t>(a)];
 }
@@ -216,6 +238,71 @@ void rest(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t
     return;
   }
   look_round(game, c, slot, attribute_of(cast, gc::RtcwCastAttribute::kTactical) != 0);
+}
+
+// The enemy a look found that it takes: the nearest, or a further one its weapon can hit now.
+int32_t taken_enemy(const RtcwThinker& t, const RtcwLook& look) {
+  for (int32_t i = 1; i < look.count; ++i) {
+    if (const int32_t e = look.who[static_cast<size_t>(i)]; rtcw_campaign_can_hit(t, e)) return e;
+  }
+  return look.who[0];
+}
+
+// The look of one looking into something: true when it turned to a fight or to something else.
+bool looks_up(const RtcwThinker& t) {
+  const RtcwLook look = t.ear.look(t.ear.ctx, t.slot);
+  if (look.out != RtcwLookOut::kEnemies) return rtcw_campaign_look_into(t, look);
+  t.mood().enemy = taken_enemy(t, look);
+  return rtcw_campaign_battle_start(t);
+}
+
+// One not bold enough to chase the enemy it found hides from it when that sees or can hit it.
+bool hides_at_rest(const RtcwThinker& t) {
+  constexpr float kTactical = 0.4F;
+  constexpr int32_t kOutMs = 2000, kOutSpreadMs = 3000;
+  using A = gc::RtcwCastAttribute;
+  if (t.attribute(A::kTactical) <= kTactical || t.attribute(A::kAggression) >= 1 ||
+      rtcw_campaign_chases(t))
+    return false;
+  const RtcwThinker it = rtcw_campaign_other(t, t.mood().enemy);
+  return (rtcw_campaign_aware(it, t.slot, true) || rtcw_campaign_can_hit(it, t.slot)) &&
+         rtcw_campaign_hide(t, t.seen(t.mood().enemy).seen_pos, kOutMs, kOutSpreadMs);
+}
+
+// The look of one at rest: true when its think ends there.
+bool rest_looks(const RtcwThinker& t) {
+  constexpr float kStandsOnIt = 16;
+  const RtcwLook look = t.ear.look(t.ear.ctx, t.slot);
+  if (look.out != RtcwLookOut::kEnemies) return rtcw_campaign_look_into(t, look);
+  int32_t& enemy = t.mood().enemy;
+  enemy = -1;
+  for (int32_t i = 0; i < look.count; ++i) {
+    const int32_t e = look.who[static_cast<size_t>(i)];
+    if (sh::length(t.seen(e).seen_pos - t.origin()) <= kStandsOnIt) continue;
+    if (enemy < 0) {
+      enemy = e;
+    } else if (rtcw_campaign_can_hit(t, e)) {
+      enemy = e;
+      rtcw_campaign_battle_start(t);
+      return true;
+    }
+  }
+  if (enemy < 0) return false;
+  if (!hides_at_rest(t)) rtcw_campaign_battle_start(t);
+  return true;
+}
+
+// Its last enemy, alive and long out of sight, taken up again.
+bool resumes(const RtcwThinker& t) {
+  constexpr int32_t kLostMs = 5000;
+  const int32_t last = t.mood().last_enemy;
+  const int32_t lost = t.now() - kLostMs;
+  if (last < 0 || t.game.clients[static_cast<size_t>(last)].stats[gc::kRtcwStatHealth] <= 0 ||
+      t.seen(last).direct_at >= lost || t.fight().cover_at >= lost)
+    return false;
+  t.mood().enemy = last;
+  rtcw_campaign_battle_start(t);
+  return true;
 }
 
 // The character's script waits while it looks into a friend.
@@ -246,15 +333,21 @@ void inspect_friend(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cas
   now.has_enemy = c.moods[static_cast<size_t>(slot)].enemy >= 0;
   switch (rtcw_cast_inspect_step(idle, now)) {
     case RtcwInspectStep::kFight:
-      return rtcw_campaign_go_idle(game, c, cast, slot, false);  // the fight is held for now
+      rtcw_campaign_battle_start({game, c, cast, slot, *ear.ear});
+      return;
     case RtcwInspectStep::kWait:
       return stand_by(game, c, cast, slot, f, kRtcwInspectReach);
     case RtcwInspectStep::kIdle:
       return rtcw_campaign_go_idle(game, c, cast, slot, true);
     case RtcwInspectStep::kMove:
       if (!way_to(game, c, cast, slot, f, ear)) {
-        const sh::Vec3f dir = game.ents[static_cast<size_t>(f)].r.origin - to_vec(ps.origin);
-        c.drives[static_cast<size_t>(slot)].ideal = ge::gen3::to_angles(dir);
+        const sh::Vec3f origin = to_vec(ps.origin);
+        const sh::Vec3f at = game.ents[static_cast<size_t>(f)].r.origin;
+        if (!idle.route_seen) {
+          idle.route_seen = rtcw_campaign_first_seen(c, cast, at, origin, idle.route_at);
+          if (!idle.route_seen) idle.route_at = at;
+        }
+        c.drives[static_cast<size_t>(slot)].ideal = ge::gen3::to_angles(idle.route_at - origin);
       }
       break;
     case RtcwInspectStep::kBody:
@@ -270,10 +363,151 @@ void inspect_friend(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cas
     case RtcwInspectStep::kStay:
       break;
   }
+  if (looks_up({game, c, cast, slot, *ear.ear})) return;
   look_round(game, c, slot, true);
 }
+
+// The character's script waits until `until` (ms) while it looks into something.
+void pause_script(RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t until) {
+  if (cast.script >= 0) c.scripts[static_cast<size_t>(cast.script)].script.pause_until = until;
+}
+
+// Script event `kind` heard at once, its script's wait set aside for it.
+RtcwMoodAnswer forced_event(RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot,
+                            RtcwCastEvent kind, const Ear& ear) {
+  RtcwScript* script =
+      cast.script >= 0 ? &c.scripts[static_cast<size_t>(cast.script)].script : nullptr;
+  const int32_t paused = script != nullptr ? script->pause_until : 0;
+  if (script != nullptr) script->pause_until = 0;
+  const RtcwMoodAnswer a = ear.ear->event(ear.ear->ctx, slot, kind, rtcw_campaign_name_of(c, slot));
+  if (script != nullptr) script->pause_until = paused;
+  return a;
+}
+
+// A character that never had an enemy faces as it spawned.
+void look_home(const RtcwGame& game, RtcwCampaign& c, int32_t slot) {
+  const RtcwMood& mood = c.moods[static_cast<size_t>(slot)];
+  if (mood.enemy >= 0 || mood.last_enemy >= 0) return;
+  const float* a = game.ents[static_cast<size_t>(slot)].s.angles;
+  c.drives[static_cast<size_t>(slot)].ideal = {a[0], a[1], a[2]};
+}
+
+// Whether two places are joined by sight (every place is, with no space).
+bool joined(const RtcwGame& game, sh::Vec3f a, sh::Vec3f b) {
+  return game.space == nullptr || ge::gen3::space_sees(*game.space, a, b);
+}
+
+// A character looking into a bullet: it faces the strike, then the shot's start as it goes
+// alert, then waits; it ends idle.
+void inspect_impact(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot,
+                    const Ear& ear) {
+  RtcwHearing& h = c.hearings[static_cast<size_t>(slot)];
+  RtcwCastDrive& d = c.drives[static_cast<size_t>(slot)];
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  const sh::Vec3f origin = to_vec(ps.origin);
+  const int32_t now = game.level_time;
+  bool facing = false;
+  if (h.turning) {
+    d.ideal = ge::gen3::to_angles(h.impact_end - origin);
+    const float off = d.ideal.y - d.view.y;
+    facing = off > -1 && off < 1;
+  }
+  switch (rtcw_cast_impact_step(h, facing, now)) {
+    case RtcwImpactStep::kTurn:
+      pause_script(c, cast, h.wait_until);
+      return;
+    case RtcwImpactStep::kLookBack: {
+      d.ideal = ge::gen3::to_angles(h.impact_start - origin);
+      if (c.minds[static_cast<size_t>(slot)].state < gc::RtcwCastState::kAlert) {
+        if (!ear.ear->turn(ear.ear->ctx, slot, gc::RtcwCastState::kAlert)) {
+          look_home(game, c, slot);
+          pause_script(c, cast, 0);
+          rtcw_campaign_go_idle(game, c, cast, slot, false);
+          return;
+        }
+        if (c.thinks[static_cast<size_t>(slot)].func != RtcwCastFunc::kInspectImpact) return;
+      }
+      if (ps.legs_timer != 0) h.wait_until = now + ps.legs_timer;
+      pause_script(c, cast, h.wait_until);
+      break;
+    }
+    case RtcwImpactStep::kWatch:
+      break;
+    case RtcwImpactStep::kDone:
+      look_home(game, c, slot);
+      rtcw_campaign_go_idle(game, c, cast, slot, false);
+      return;
+  }
+  const RtcwThinker t{game, c, cast, slot, *ear.ear};
+  rtcw_campaign_idle_reload(t);
+  looks_up(t);
+}
+
+// A character looking into a noise: it goes there (or looks at the first point of the route it
+// sees), its script hears `inspectsoundend`, and it looks round until its wait is over.
+void inspect_noise(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot,
+                   Ear& ear) {
+  RtcwHearing& h = c.hearings[static_cast<size_t>(slot)];
+  RtcwCastDrive& d = c.drives[static_cast<size_t>(slot)];
+  RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  const sh::Vec3f origin = to_vec(ps.origin);
+  RtcwNoiseNow now;
+  now.now = game.level_time;
+  now.distance = sh::length(h.noise_at - origin);
+  now.settled = ps.ground_entity != gc::kRtcwEntityNone;
+  now.has_enemy = c.moods[static_cast<size_t>(slot)].enemy >= 0;
+  switch (rtcw_cast_noise_step(h, now, d.ideal.y, c.rng)) {
+    case RtcwNoiseStep::kFight:
+      rtcw_campaign_battle_start({game, c, cast, slot, *ear.ear});
+      return;
+    case RtcwNoiseStep::kMove: {
+      if (attribute_of(cast, gc::RtcwCastAttribute::kAggression) <= kCrouchingAggression) {
+        t.stride = RtcwStride::kCrouch;
+        t.stride_frame = true;
+      }
+      RtcwBotWorld& w = c.worlds[static_cast<size_t>(cast.world)];
+      RtcwMoveGoal goal;
+      goal.at = h.noise_at;
+      if (w.lib != nullptr) {
+        goal.area = rtcw_cast_goal_area(*w.aas, nullptr, game.level_time, goal.at);
+        if (move_over_map(game, c, cast, slot, goal, ear)) break;
+      }
+      sh::Vec3f at;
+      if (rtcw_campaign_first_seen(c, cast, h.noise_at, origin, at)) {
+        h.looking = true;
+        d.ideal = ge::gen3::to_angles(at - origin);
+        return;
+      }
+      look_home(game, c, slot);
+      rtcw_campaign_go_idle(game, c, cast, slot, false);
+      return;
+    }
+    case RtcwNoiseStep::kArrived:
+      if (forced_event(c, cast, slot, RtcwCastEvent::kInspectSoundEnd, ear).denied)
+        return rtcw_campaign_go_idle(game, c, cast, slot, false);
+      break;
+    case RtcwNoiseStep::kLook:
+      if (h.looking) return;  // it only waits
+      break;
+    case RtcwNoiseStep::kDone:
+      look_home(game, c, slot);
+      rtcw_campaign_go_idle(game, c, cast, slot, false);
+      return;
+  }
+  const RtcwThinker me{game, c, cast, slot, *ear.ear};
+  if (!looks_up(me)) rtcw_campaign_idle_reload(me);
+}
+
+// Whether a character doing `f` may start looking into a bullet, or into a noise.
+bool rests(RtcwCastFunc f) {
+  return f == RtcwCastFunc::kIdle || f == RtcwCastFunc::kChase || f == RtcwCastFunc::kChaseIdle;
+}
+
 // A character standing by what it chased: idle, waiting, chasing it again, or facing.
-void chase_idle(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot) {
+void chase_idle(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot,
+                Ear& ear) {
+  const RtcwThinker me{game, c, cast, slot, *ear.ear};
   RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
   RtcwCastMove& m = c.moves[static_cast<size_t>(slot)];
   const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
@@ -299,22 +533,30 @@ void chase_idle(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, i
     case RtcwChaseIdleStep::kStay:
       break;
   }
-  if (mood.enemy >= 0) return;  // its fight takes its view
   sh::Vec3f& ideal = c.drives[static_cast<size_t>(slot)].ideal;
-  if (mood.last_enemy >= 0) {
-    const RtcwSeen& seen =
-        c.minds[static_cast<size_t>(slot)].seen[static_cast<size_t>(mood.last_enemy)];
-    const sh::Vec3f dir = seen.seen_pos - origin;
+  if (move_aside(game, c, cast, slot, ear)) {
+    t.pace = me.attribute(gc::RtcwCastAttribute::kWalkingSpeed) /
+             me.attribute(gc::RtcwCastAttribute::kRunningSpeed);
+  } else if (mood.enemy >= 0) {
+    rtcw_campaign_attack(me);
+  } else if (mood.last_enemy >= 0) {
+    const sh::Vec3f dir = me.seen(mood.last_enemy).seen_pos - origin;
     if (sh::length(dir) < 1)
       ideal.x = 0;
     else
       ideal = ge::gen3::to_angles(dir);
+    rtcw_campaign_idle_reload(me);
   } else if (follow < kRtcwGameClients) {
     sh::Vec3f dir = game.ents[static_cast<size_t>(follow)].r.origin - origin;
     dir.z +=
         static_cast<float>(game.clients[static_cast<size_t>(follow)].view_height - ps.view_height);
     ideal = ge::gen3::to_angles(dir);
   }
+  const RtcwLook look = ear.ear->look(ear.ear->ctx, slot);
+  if (look.out == RtcwLookOut::kEnemies)
+    mood.enemy = look.who[0];
+  else
+    rtcw_campaign_look_into(me, look);
 }
 
 // A chasing character's frame: it goes idle, stands by, or moves towards what it chases over its
@@ -354,6 +596,26 @@ void chase(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_
   rtcw_cast_chase_slows(
       t, distance, false,
       {attribute(A::kRunningSpeed), attribute(A::kWalkingSpeed), attribute(A::kCrouchingSpeed)});
+  step_aside(game, c, cast, slot, ear);
+  const RtcwThinker me{game, c, cast, slot, *ear.ear};
+  if (me.mood().enemy >= 0) return rtcw_campaign_attack(me);
+  const RtcwLook look = ear.ear->look(ear.ear->ctx, slot);
+  if (look.out == RtcwLookOut::kEnemies)
+    me.mood().enemy = taken_enemy(me, look);
+  else if (rtcw_campaign_look_into(me, look))
+    return;
+  rtcw_campaign_idle_reload(me);
+}
+
+// A character's frame at rest.
+void idle(const RtcwThinker& t, Ear& ear) {
+  if (rest_looks(t)) return;
+  if (t.mind().state >= gc::RtcwCastState::kCombat)
+    ear.ear->turn(ear.ear->ctx, t.slot, gc::RtcwCastState::kAlert);
+  if (resumes(t)) return;
+  rest(t.game, t.c, t.cast, t.slot);
+  step_aside(t.game, t.c, t.cast, t.slot, ear);
+  rtcw_campaign_idle_reload(t);
 }
 
 }  // namespace
@@ -367,38 +629,87 @@ void rtcw_campaign_go_idle(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCa
   stand_idle_two(game, cast, slot);
 }
 
-void rtcw_campaign_think_begins(RtcwGame& game, const RtcwCampaign& c, int32_t slot) {
-  int32_t& flags = game.clients[static_cast<size_t>(slot)].entity_flags;
-  flags &= ~kRtcwFlagHeadLook;
-  if (c.moods[static_cast<size_t>(slot)].enemy >= 0) flags &= ~kRtcwFlagStandIdleTwo;
+void rtcw_campaign_think_begins(const RtcwThinker& t) {
+  rtcw_cast_think_begins(t.think());
+  t.ps().entity_flags &= ~kRtcwFlagHeadLook;
+  if (t.mood().enemy >= 0) t.ps().entity_flags &= ~kRtcwFlagStandIdleTwo;
+  rtcw_campaign_fight_begins(t);
 }
 
 void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
                          int32_t slot, const RtcwCastEar& ear) {
   Ear e{&ear, &c};
-  const RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
-  switch (t.func) {
+  const RtcwThinker t{game, c, cast, slot, ear};
+  if (rtcw_campaign_turns_from_danger(t)) return;
+  const RtcwCastFunc func = t.think().func;
+  switch (func) {
     case RtcwCastFunc::kIdle:
-      rest(game, c, cast, slot);
+      idle(t, e);
       break;
     case RtcwCastFunc::kChase:
       chase(game, c, cast, slot, e);
       break;
     case RtcwCastFunc::kChaseIdle:
-      chase_idle(game, c, cast, slot);
+      chase_idle(game, c, cast, slot, e);
       break;
     case RtcwCastFunc::kInspectFriend:
       inspect_friend(game, c, cast, slot, e);
       break;
+    case RtcwCastFunc::kInspectImpact:
+      return inspect_impact(game, c, cast, slot, e);
+    case RtcwCastFunc::kInspectNoise:
+      inspect_noise(game, c, cast, slot, e);
+      break;
+    case RtcwCastFunc::kBattle:
+      return rtcw_campaign_battle(t);
+    case RtcwCastFunc::kBattleChase:
+      return rtcw_campaign_battle_chase(t);
+    case RtcwCastFunc::kTakeCover:
+      return rtcw_campaign_take_cover(t);
+    case RtcwCastFunc::kHunt:
+      return rtcw_campaign_hunt(t);
+    case RtcwCastFunc::kAmbush:
+      return rtcw_campaign_ambush(t);
+    case RtcwCastFunc::kAvoidDanger:
+      return rtcw_campaign_avoid_danger(t);
   }
-  step_aside(game, c, cast, slot, e);
-  if (rtcw_cast_head_looks(c.moods[static_cast<size_t>(slot)].enemy >= 0,
-                           attribute_of(cast, gc::RtcwCastAttribute::kTactical),
-                           c.idles[static_cast<size_t>(slot)].no_head_look))
-    game.clients[static_cast<size_t>(slot)].entity_flags |= kRtcwFlagHeadLook;
+  if (t.think().func == func &&
+      rtcw_cast_head_looks(t.mood().enemy >= 0, t.attribute(gc::RtcwCastAttribute::kTactical),
+                           c.idles[t.at()].no_head_look))
+    t.ps().entity_flags |= kRtcwFlagHeadLook;
 }
 
-void rtcw_campaign_inspect_asked(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+bool rtcw_campaign_move_over_map(const RtcwThinker& t, const RtcwMoveGoal& goal) {
+  Ear e{&t.ear, &t.c};
+  return move_over_map(t.game, t.c, t.cast, t.slot, goal, e);
+}
+
+bool rtcw_campaign_move_aside(const RtcwThinker& t) {
+  Ear e{&t.ear, &t.c};
+  return move_aside(t.game, t.c, t.cast, t.slot, e);
+}
+
+bool rtcw_campaign_look_into(const RtcwThinker& t, const RtcwLook& look) {
+  const bool calm = t.mind().state < gc::RtcwCastState::kCombat;
+  switch (look.out) {
+    case RtcwLookOut::kNothing:
+    case RtcwLookOut::kEnemies:
+      return false;
+    case RtcwLookOut::kQuery:
+      return true;
+    case RtcwLookOut::kInspect:
+      return rtcw_campaign_inspect_asked(t.game, t.c, t.cast, t.slot, look.who[0], t.ear);
+    case RtcwLookOut::kHeard:
+      if (calm) rtcw_campaign_noise_heard(t.game, t.c, t.cast, t.slot, t.ear);
+      return calm;
+    case RtcwLookOut::kImpact:
+      if (calm) rtcw_campaign_impact_heard(t.game, t.c, t.cast, t.slot, t.ear);
+      return calm;
+  }
+  return false;
+}
+
+bool rtcw_campaign_inspect_asked(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
                                  int32_t slot, int32_t friend_slot, const RtcwCastEar& ear) {
   RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
   RtcwIdle& idle = c.idles[static_cast<size_t>(slot)];
@@ -407,7 +718,7 @@ void rtcw_campaign_inspect_asked(RtcwGame& game, RtcwCampaign& c, const RtcwCamp
   };
   if (t.func == RtcwCastFunc::kInspectFriend &&
       !(health(idle.inspect) <= 0 && health(friend_slot) > 0))
-    return;
+    return false;
   RtcwInspectAsk ask;
   ask.dead = health(friend_slot) <= 0;
   ask.fighting = c.minds[static_cast<size_t>(friend_slot)].state >= gc::RtcwCastState::kCombat;
@@ -417,10 +728,66 @@ void rtcw_campaign_inspect_asked(RtcwGame& game, RtcwCampaign& c, const RtcwCamp
                            rtcw_campaign_name_of(c, friend_slot))
                      .denied;
   RtcwSeen& seen = c.minds[static_cast<size_t>(slot)].seen[static_cast<size_t>(friend_slot)];
-  if (!rtcw_cast_inspect_start(idle, friend_slot, seen, ask)) return;
+  if (!rtcw_cast_inspect_start(idle, friend_slot, seen, ask)) return false;
+  // a timid one hides from a fight rather than go to it
+  constexpr float kTimid = 0.3F;
+  constexpr int32_t kHidesMs = 10000;
+  const RtcwThinker me{game, c, cast, slot, ear};
+  if (!ask.dead && ask.fighting && me.attribute(gc::RtcwCastAttribute::kAggression) < kTimid &&
+      rtcw_campaign_find_cover(me, friend_slot,
+                               to_vec(game.clients[static_cast<size_t>(friend_slot)].origin))) {
+    me.fight().cover_at = game.level_time + kHidesMs;
+    pause_script(c, cast, me.fight().cover_at);
+    rtcw_campaign_take_cover_start(me);
+    return true;
+  }
   rtcw_cast_chase_start(t, friend_slot, kRtcwInspectReach, false);
   t.func = RtcwCastFunc::kInspectFriend;
   rtcw_cast_turned(t, c.moves[static_cast<size_t>(slot)], game.level_time);
+  return true;
+}
+
+void rtcw_campaign_impact_heard(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+                                int32_t slot, const RtcwCastEar& ear) {
+  RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
+  if (!rests(t.func)) return;
+  RtcwHearing& h = c.hearings[static_cast<size_t>(slot)];
+  rtcw_cast_impact_start(h, game.level_time);
+  pause_script(c, cast, h.wait_until);
+  if (!ear.event(ear.ctx, slot, RtcwCastEvent::kBulletImpactSound, "").found)
+    ++c.waiting;  // its animation
+  const sh::Vec3f origin = to_vec(game.clients[static_cast<size_t>(slot)].origin);
+  if (!joined(game, h.impact_start, origin) && h.impact_from >= 0) {
+    sh::Vec3f at;
+    if (rtcw_campaign_first_seen(c, cast, game.ents[static_cast<size_t>(h.impact_from)].r.origin,
+                                 origin, at))
+      h.impact_start = at;
+  }
+  RtcwCastMove& m = c.moves[static_cast<size_t>(slot)];
+  rtcw_cast_idle(t, m, game.level_time, false);
+  t.func = RtcwCastFunc::kInspectImpact;
+  rtcw_cast_turned(t, m, game.level_time);
+}
+
+void rtcw_campaign_noise_heard(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+                               int32_t slot, const RtcwCastEar& ear) {
+  RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
+  if (!rests(t.func) && t.func != RtcwCastFunc::kInspectNoise) return;
+  c.moods[static_cast<size_t>(slot)].heard_at = 0;
+  const Ear e{&ear, &c};
+  const RtcwMoodAnswer a = forced_event(c, cast, slot, RtcwCastEvent::kInspectSoundStart, e);
+  if (a.denied) return;
+  if (c.minds[static_cast<size_t>(slot)].state < gc::RtcwCastState::kAlert)
+    ear.turn(ear.ctx, slot, gc::RtcwCastState::kAlert);
+  if (!a.found) ++c.waiting;  // its animation
+  RtcwHearing& h = c.hearings[static_cast<size_t>(slot)];
+  h.wait_until = game.level_time + kRtcwInspectScriptWaitMs;
+  pause_script(c, cast, h.wait_until);
+  h.looking = false;
+  RtcwCastMove& m = c.moves[static_cast<size_t>(slot)];
+  rtcw_cast_idle(t, m, game.level_time, false);
+  t.func = RtcwCastFunc::kInspectNoise;
+  rtcw_cast_turned(t, m, game.level_time);
 }
 
 }  // namespace shooters_edge::server

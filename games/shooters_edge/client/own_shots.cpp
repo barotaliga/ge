@@ -127,6 +127,13 @@ Vec3f own_line_shift(OwnShots& o, int32_t key, const Vec3f& from) {
   return s->shift;
 }
 
+Vec3f own_held_root(const OwnShots& o, const Vec3f& root) {
+  if (!o.on) return root;
+  Vec3f shift;
+  if (!to_muzzle(o, root, shift)) return root;
+  return o.to_muzzle ? o.muzzle : root + shift;
+}
+
 void own_shots_end(OwnShots& o) {
   for (std::vector<OwnShots::Shot>* list : {&o.shots, &o.lines}) {
     std::erase_if(*list, [](const OwnShots::Shot& s) { return !s.seen; });

@@ -123,6 +123,25 @@ TEST(modern_look_starts_his_missile_at_the_drawn_muzzle) {
   CHECK(!o.on && o.shots.empty());
 }
 
+TEST(his_held_beam_starts_at_the_muzzle_or_where_the_game_has_it) {
+  const sh::Vec3f root = {0, 0, 0};  // his origin, 22 under the eye
+  cl::OwnShots o;
+  cl::own_shots_begin(o, {0, 0, 0}, kEye, kAhead);
+  CHECK(near(cl::own_held_root(o, root), root));  // the classic look: from his origin
+  cl::own_shots_begin(o, kShift, kEye, kAhead);
+  CHECK(near(cl::own_held_root(o, root), root + kShift));  // the gun moved: with it
+  cl::own_shots_muzzle(o, true, sh::Vec3f{20, -5, 10});
+  cl::own_shots_toward(o, kEye, kAhead);
+  CHECK(near(cl::own_held_root(o, root), sh::Vec3f{20, -5, 10}));
+  // It follows the gun as the player turns: not kept from the frame it first showed.
+  cl::own_shots_muzzle(o, true, sh::Vec3f{5, 20, 10});
+  cl::own_shots_toward(o, kEye, {0, 1, 0});
+  CHECK(near(cl::own_held_root(o, root), sh::Vec3f{5, 20, 10}));
+  cl::own_shots_muzzle(o, false, sh::Vec3f{5, 20, 10});  // no weapon drawn
+  cl::own_shots_toward(o, kEye, kAhead);
+  CHECK(near(cl::own_held_root(o, root), root));
+}
+
 TEST(the_guns_shift_is_the_players_move_mirrored_and_widened) {
   sv::ViewSettings s;
   s.gun_units[0] = 4, s.gun_units[1] = -2, s.gun_units[2] = 3;

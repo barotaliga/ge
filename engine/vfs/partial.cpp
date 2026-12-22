@@ -75,6 +75,7 @@ bool write_atomic(const fs::path& p, std::span<const uint8_t> bytes, std::string
   {
     std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
     out.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    out.close();  // a full disk may show only here
     if (!out)
       return fail(error, "could not write " + tmp.string() + ": check the folder is writable");
   }

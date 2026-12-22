@@ -396,12 +396,29 @@ size_t records_of(const SceneMaterial& m, bool over) {
 
 namespace detail::material_draw {
 
-// The frame's two groups. The classic picture reads no white: the scene's own white picture
-// stands there; nor any frame under it: the white again. Over another frame, the frame under
-// it once read; the view through a portal reads none (the 1 x 1 white).
+void make_view_room(gpu::Device& device, MaterialDraw& d, uint32_t views) {
+  const auto room = [&](const char* name, uint64_t each, size_t stride, wgpu::BufferUsage use,
+                        wgpu::Buffer& into) {
+    const uint64_t held = each * views;
+    into = r::make_buffer(device, name, held * stride, use);
+    return held;
+  };
+  using enum wgpu::BufferUsage;
+  d.views_room = views;
+  d.record_room =
+      uint32_t(room("material.records", d.view_records, sizeof(StageRecord), Storage, d.records));
+  d.own_vertex_room =
+      room("material.own.vertices", d.view_vertices, sizeof(SceneVertex), Vertex, d.own_vertices);
+  d.own_index_room =
+      room("material.own.indices", d.view_indices, sizeof(uint32_t), Index, d.own_indices);
+}
+
+// The frame's groups, a view each. The classic picture reads no white: the scene's own white
+// picture stands there; nor any frame under it: the white again. Over another frame, the frame
+// under it once read; the view through a portal reads none (the 1 x 1 white).
 void make_frame_groups(gpu::Device& device, MaterialDraw& d) {
   const wgpu::TextureView white = d.over ? d.over_made.white : d.views[kWhitePicture];
-  for (int v = 0; v < 2; ++v) {
+  for (int v = 0; v < 3; ++v) {
     const bool reads = v == 0 && d.under_width != 0;
     d.frame_groups[v] =
         r::make_group(device, "material.frame", d.frame_layout,
@@ -468,7 +485,7 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
     frame = r::make_buffer(device, "material.frame", sizeof(GpuFrame), wgpu::BufferUsage::Uniform);
   }
   // A scene with a portal draws two views a frame: everything a frame stages has room for both.
-  const size_t views = scene.portals.empty() ? 1 : 2;
+  const uint32_t views = scene.portals.empty() ? 1 : 2;
   // A record a drawn stage of every run and one for its fog, and six more for a sky's box: the
   // most a frame stages.
   size_t most = 1;
@@ -495,10 +512,7 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   d.light_room = d.over ? 0 : std::min<uint32_t>(meshes.lights, uint32_t(kMostMovingLights));
   most += size_t(d.light_room) * 64;
   if (d.over) most += scene.portals.size();  // their windows
-  most *= views;
-  d.record_room = uint32_t(most);
-  d.records = r::make_buffer(device, "material.records", most * sizeof(StageRecord),
-                             wgpu::BufferUsage::Storage);
+  d.view_records = most;
 
   d.textures.resize(scene.pictures.size());
   d.views.resize(scene.pictures.size());
@@ -562,7 +576,6 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
                                  {Slot::texture, Slot::sampler, Slot::texture, Slot::sampler},
                                  wgpu::ShaderStage::Fragment);
   send_morphs(device, scene.morphs, d.morph);
-  make_frame_groups(device, d);
 
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::material, "material");
   const auto need = [&](const MaterialDraw::State& state) {
@@ -602,24 +615,17 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
     const Material& m = scene.materials[row].material;
     if (!scene.fogs.empty() && m.fog_pass != FogPass::none) need(fog_state(m, d.over));
   }
-  const uint64_t vertex_room = (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunVertices +
-                                uint64_t(d.sprite_room) * 4 + meshes.vertices) *
-                               views;
-  d.own_vertex_room = vertex_room;
+  d.view_vertices = uint64_t(std::max(d.sky_room, 1u)) * kSkyRunVertices +
+                    uint64_t(d.sprite_room) * 4 + meshes.vertices;
   // Any run may be drawn by indices of its own: what of it is in sight, its patches thinned.
   uint64_t thinned_room = 0;
   for (const SceneRun& run : scene.runs) thinned_room += run.count;
   // And once more for the surfaces the moving lights are drawn over.
   const uint64_t lit_room = d.light_room > 0 ? thinned_room : 0;
-  const uint64_t index_room =
-      (uint64_t(std::max(d.sky_room, 1u)) * kSkyRunIndices + uint64_t(d.sprite_room) * 6 +
-       thinned_room + lit_room + meshes.indices) *
-      views;
-  d.own_index_room = index_room;
-  d.own_vertices = r::make_buffer(device, "material.own.vertices",
-                                  vertex_room * sizeof(SceneVertex), wgpu::BufferUsage::Vertex);
-  d.own_indices = r::make_buffer(device, "material.own.indices", index_room * sizeof(uint32_t),
-                                 wgpu::BufferUsage::Index);
+  d.view_indices = uint64_t(std::max(d.sky_room, 1u)) * kSkyRunIndices +
+                   uint64_t(d.sprite_room) * 6 + thinned_room + lit_room + meshes.indices;
+  make_view_room(device, d, views);
+  make_frame_groups(device, d);
   create_material_lines(device, pipelines, d.lines, d.over ? d.over_made.colour : d.colour.format,
                         d.over ? d.over_made.depth : kDepth);
   create_material_sheet(device, pipelines, d.sheet, d.over ? d.over_made.colour : d.colour.format,
@@ -681,30 +687,39 @@ void encode_calls(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& 
 
 void encode_material_draw(gpu::Device& device, MaterialDraw& d, const gpu::PipelineSet& pipelines,
                           wgpu::CommandEncoder& encoder) {
-  // Two views at most: the one through a portal, then the frame's own over it with the depth
-  // started again (only the portal's surface, blended, lets the first show through).
-  const size_t parts[3] = {0, d.portal_calls, d.calls.size()};
-  for (int part = d.portal_calls != 0 ? 0 : 1; part < 2; ++part) {
-    const bool over = part == 1 && d.portal_calls != 0;
+  // Three views at most: the sky scene's, the one through a portal, then the frame's own over
+  // them, each with the depth started again (the sky's place shows the first, only the portal's
+  // surface, blended, the second).
+  struct Part {
+    const char* label;
+    int frame;
+    size_t from, to;
+  };
+  const Part parts[3] = {{"material.sky_scene", 2, 0, d.scene_calls},
+                         {"material.portal", 1, d.scene_calls, d.portal_calls},
+                         {"material", 0, d.portal_calls, d.calls.size()}};
+  bool over = false;  // a view is drawn already
+  for (const Part& part : parts) {
+    if (part.from == part.to && part.frame != 0) continue;
     wgpu::RenderPassColorAttachment colour{};
     colour.view = d.colour.view;
     colour.loadOp = over ? wgpu::LoadOp::Load : wgpu::LoadOp::Clear;
     colour.storeOp = wgpu::StoreOp::Store;
-    colour.clearValue = {0, 0, 0, 1};
+    colour.clearValue = {d.clear[0], d.clear[1], d.clear[2], 1};
     wgpu::RenderPassDepthStencilAttachment depth{};
     depth.view = d.depth_view;
     depth.depthLoadOp = wgpu::LoadOp::Clear;
     depth.depthStoreOp = wgpu::StoreOp::Store;
     depth.depthClearValue = 1.0f;
     wgpu::RenderPassDescriptor desc{};
-    desc.label = part == 0 ? "material.portal" : "material";
+    desc.label = part.label;
     desc.colorAttachmentCount = 1;
     desc.colorAttachments = &colour;
     desc.depthStencilAttachment = &depth;
     wgpu::RenderPassEncoder pass = gpu::begin_render_pass(encoder, desc);
-    encode_calls(device, d, pipelines, pass, part == 0 ? 1 : 0, parts[part], parts[part + 1],
-                 d.width, d.height);
+    encode_calls(device, d, pipelines, pass, part.frame, part.from, part.to, d.width, d.height);
     pass.End();
+    over = true;
   }
 }
 

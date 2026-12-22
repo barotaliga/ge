@@ -8,9 +8,11 @@
 // ge:skill net testing
 #include "hub/http.hpp"
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "check.hpp"
@@ -98,16 +100,23 @@ TEST(hub_reads_its_flags) {
 
 namespace {
 
+// What has come on `c`, added to `got`; a real wait when nothing has: loopback bytes land when the
+// system gets to them, which on a busy machine is later than any number of tries in a row.
+void take(TcpStream& c, std::string& got) {
+  tcp_pump(c);
+  std::vector<uint8_t> bytes;
+  tcp_take_bytes(c, bytes);
+  if (bytes.empty()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  got.append(bytes.begin(), bytes.end());
+}
+
 std::string fetch_until(TcpStream& c, HttpServer& s, const Poller& p, const HubSpec& spec,
                         const std::string& want, int64_t& now) {
   std::string got;
-  for (int i = 0; i < 400 && got.find(want) == std::string::npos; i++) {
+  for (int i = 0; i < 900 && got.find(want) == std::string::npos; i++) {
     now += 10000;
     http_update(s, p, spec, now);
-    tcp_pump(c);
-    std::vector<uint8_t> bytes;
-    tcp_take_bytes(c, bytes);
-    got.append(bytes.begin(), bytes.end());
+    take(c, got);
   }
   return got;
 }
@@ -188,14 +197,47 @@ TEST(http_serves_an_answer_larger_than_the_streams_backlog_whole) {
        i++) {
     now += 1000;
     http_update(s, p, spec, now);
-    tcp_pump(c);
-    std::vector<uint8_t> bytes;
-    tcp_take_bytes(c, bytes);
-    got.append(bytes.begin(), bytes.end());
+    take(c, got);
   }
   const size_t head = got.find("\r\n\r\n");
   CHECK(got.rfind("HTTP/1.1 200 OK", 0) == 0 && head != std::string::npos);
   CHECK(got.substr(head + 4) == big);
+  tcp_close(c);
+  http_close(s);
+  ge::test::clear_dir(dir);
+}
+
+TEST(http_lets_go_of_a_client_that_stopped_reading) {
+  HttpServer s;
+  std::string err;
+  if (!http_open(s, loopback_v4(0), err)) {
+    ge::test::skip("no loopback TCP socket here: " + err);
+    return;
+  }
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge-hub-http-stall";
+  ge::test::clear_dir(dir);
+  std::filesystem::create_directories(dir);
+  std::ofstream(dir / "big.wasm", std::ios::binary) << std::string(24 << 20, 'x');
+  s.viewer_dir = dir.string();
+  HubSpec spec;
+  spec.game = "Test";
+  const Poller p;
+  TcpStream c;
+  CHECK(tcp_connect(c, s.listener.local, &err));
+  const std::string req = "GET /viewer/big.wasm HTTP/1.1\r\nHost: hub\r\n\r\n";
+  tcp_send_bytes(c, reinterpret_cast<const uint8_t*>(req.data()), req.size());
+  int64_t now = 0;
+  for (int i = 0; i < 2000 && (s.conns.empty() || !s.conns[0].answered); ++i) {
+    tcp_pump(c);
+    http_update(s, p, spec, now += 1000);
+  }
+  CHECK(s.conns.size() == 1);
+  // Its buffers fill, then nothing more goes: still kept half the time allowed, gone after it.
+  for (int i = 0; i < 400; ++i) http_update(s, p, spec, now += 1000);
+  http_update(s, p, spec, now += kReadStallUs / 2);
+  CHECK(s.conns.size() == 1);
+  http_update(s, p, spec, now + kReadStallUs);
+  CHECK(s.conns.empty());
   tcp_close(c);
   http_close(s);
   ge::test::clear_dir(dir);

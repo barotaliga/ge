@@ -277,6 +277,8 @@ void set_up(BotTeam& t, BotSeat& s) {
   sb::net_pilot_init(s.fighter->bot.net, t.cfg.net,
                      t.cfg.seed + 977u * static_cast<uint32_t>(s.index));
   s.fighter->mind.where = t.cfg.where;
+  s.warmup = {};
+  s.warmup.rng = ge::core::make_rng(t.cfg.seed + 1409u * static_cast<uint32_t>(s.index + 1));
   if (t.game->fighter_setup != nullptr) t.game->fighter_setup(*s.fighter);
   if (!t.cfg.coop.empty()) {  // a companion waits in the water for a parked lift
     s.fighter->bot.pilot.pilot.set.swim_waits = true;
@@ -492,7 +494,15 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   for (; s.arena_centred < centres.size(); s.arena_centred++)
     sebot::brain::arena_centre(s.arena, centres[s.arena_centred]);
   f.arena_round = s.arena.phase == sebot::brain::ArenaPhase::fight;
+  // A lobby's warmup is a show: laps, hops, rocket jumps. A campaign's helper has work to do.
+  const bool warms = t.cfg.coop.empty() && !s.arena.arena && c.lobby_waits();
+  const sh::Edict& self = s.mirror->s.sv.edicts[static_cast<size_t>(me)];
+  const auto health = static_cast<float>(c.health());
+  sebot::brain::warmup_plan(s.warmup, f, self.origin, health, warms, s.mirror->s.sv.time);
   sh::MoveCmd cmd = bt::fighter_command(f, s.mirror->s, c.slot(), bt::kPilotMsec);
+  sebot::brain::warmup_command(s.warmup, f, self.origin,
+                               (static_cast<int>(self.flags) & sh::kFlagOnGround) != 0, health,
+                               s.mirror->s.sv.time, bt::kPilotMsec, cmd);
   // A rocket arena's line and countdown: waiting unseen, then no shot before the round is on.
   sebot::brain::arena_command(s.arena, cmd);
   if (s.arena.phase != s.arena_said) {
@@ -977,7 +987,8 @@ std::string bot_team_report(const BotTeam& t) {
                                         : std::string()) +
          " goal " + goal + " at " +
          (f.locs ? ge::classic::loc_name_at(*f.locs, at) : std::string("?")) + " frags " +
-         std::to_string(c.frags(c.slot())) + "\n";
+         std::to_string(c.frags(c.slot()));
+    r += sebot::brain::warmup_report(s.warmup, f.bot.pilot.pilot.stats.rocket_jumps) + "\n";
   }
   return r;
 }

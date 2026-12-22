@@ -78,13 +78,14 @@ class Console;
 struct Origin {
   std::string file;
   int line = 0;
+  bool remote = false;  // came over the network with a password (rcon): not the operator's hands
 };
 
 // The origin the program's own command line's lines carry.
 inline constexpr std::string_view kCommandLine = "command line";
 // Whether a line is the operator's own words (typed here, or the program's command line), which
-// may name any file; a line from a cfg or a server names files only inside the game's folders
-// (core/safe_path.hpp: `exec`, `cfg_save`).
+// may name any file; a line from a cfg, a server or a remote console (`Origin::remote`) names
+// files only inside the game's folders (core/safe_path.hpp: `exec`, `cfg_save`, `writemanual`).
 bool operators_words(Source source, const Origin& from);
 
 struct Args {
@@ -321,7 +322,7 @@ class Console {
   int run();
   // `text` appended and run to the end, `wait`s included (a tool's or a test's way in). While a
   // `sleep` holds the buffer, `text` runs at once and the held commands wait on behind it.
-  int execute(std::string_view text, Source source = Source::local);
+  int execute(std::string_view text, Source source = Source::local, const Origin& where = {});
   bool pending() const { return !buffer_.empty(); }
 
   // UNDO: each line typed at the console or run by `execute` (a menu's, a tool's) is one step, and

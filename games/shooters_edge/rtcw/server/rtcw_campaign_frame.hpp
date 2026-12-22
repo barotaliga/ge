@@ -12,12 +12,11 @@
 // - **A frame** (`rtcw_campaign_frame`): the mission's play time ages and its leaving mark moves
 //   on; the sight pass runs over the player and the joined characters in the entity space
 //   (rtcw_cast_watch.hpp: its script events go to the scripts at once, a friend's alarm changes
-//   the mood); each awake living character looks out (rtcw_cast_mood.hpp: a query runs on, or the
-//   look-out changes its mood and holds the nearest enemy it is aware of; leaving combat with none
-//   it goes alert); each awake living joined character thinks unless it queries or is paused (its
-//   chase moves it on over its bot map, rtcw_cast_move.hpp, looking for what blocks it after each
-//   move and stepping aside, rtcw_campaign_way.hpp; asked to make way it walks aside, chasing or
-//   idle) and its script runs on; then each
+//   the mood); each awake living joined character thinks (rtcw_campaign_think.hpp): in query it
+//   does only that, taking up the fight when it ends in combat; else, unless it is paused, it does
+//   what it is at (rest, chase, fight: rtcw_campaign_fight.hpp), looking out as part of it, what it
+//   turns to starting on the next frame; then its script runs on, which may hold it in its place
+//   or send it back there (rtcw_campaign_orders.hpp); then each
 //   scripted entity's script,
 //   in number order: each keeps what its run stood at as the frame began, carries on a move under
 //   way, and runs on (rtcw_script_run.hpp). Nothing runs while the mission's figures are on the
@@ -28,6 +27,14 @@
 // - **After a client's move** (`rtcw_campaign_moved`, called by the game after each single player
 //   move, the player's and each character's): rtcw_cast_block.hpp's after-move half; the brush
 //   movers a character is to use are left in `uses` for the game to use and clear.
+// - **What characters hear** (`rtcw_campaign_bullet`, `rtcw_campaign_noise`, called by the game
+//   when a bullet flies and a noise is made; `rtcw_campaign_fired`, when a client fires):
+//   rtcw_cast_hear.hpp over the joined characters, whose look-out then has them look into it
+//   (rtcw_campaign_think.hpp).
+// - **What characters run from** (rtcw_campaign_danger.hpp): once everyone has looked, the weapons
+// in
+//   others' hands and fire on themselves; and the missiles under way, which the game reports each
+//   frame (`rtcw_campaign_missile`).
 // - **The characters' commands**: last, every awake living joined character turns its view
 //   towards where it wants to look and makes its client's command (rtcw_cast_hands.hpp), left in
 //   `cast_commands` for the game's move to run, from the hands its move left (its stride and the
@@ -38,14 +45,15 @@
 //   run), `missionsuccess`, `missionfailed` and the run's own actions. A cast's `trigger`,
 //   `objectivemet`, `missionfailed`, `changelevel`, `deny` (the event that asked is denied),
 //   `gotomarker`, `walktomarker`, `crouchtomarker`, `gotocast` (`runtocast`), `walktocast`,
-//   `crouchtocast`, `followcast`, `noavoid` and `avoid` too. Every other command finishes at once
-//   and is counted in `waiting` until the step that does it lands (the cast's other moves, fights,
-//   sounds, animations, cameras).
+//   `crouchtocast`, `followcast`, `noavoid`, `avoid` and `headlook` too, and the orders about its
+//   weapons, its fight and its waiting (rtcw_campaign_orders.hpp). Every other command finishes at
+//   once and is counted in `waiting` until the step that does it lands (sounds, animations,
+//   cameras).
 //
 // ge:summary Return to Castle Wolfenstein's campaign step over the game: scripts started and run
 // ge:keywords rtcw campaign campaign-frame rtcw_campaign_frame rtcw_campaign_start level-script
 // ge:keywords gotomarker trigger missionsuccess missionfailed spawn-event script-frame cast-join
-// ge:keywords sight-pass gotocast followcast
+// ge:keywords sight-pass gotocast followcast bullet-impact audible-event
 // ge:skill shooter
 // ge:test tests/rtcw_campaign_frame_test.cpp
 #pragma once
@@ -58,10 +66,17 @@
 #include <vector>
 
 #include "core/prng.hpp"
+#include "gen3/aas_cache.hpp"
+#include "gen3/bot_spots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_cover.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_danger.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_idle.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_mood.hpp"
@@ -107,17 +122,33 @@ struct RtcwCampaignCast {
 struct RtcwBotMaps {
   std::span<const uint8_t> small, large;
 };
+// Their route caches' bytes (`maps/<map>_b0.rcd`, `_b1.rcd`), whose area sight finds the first
+// point of a route a character sees; empty or not made for its bot map, that look is not taken.
+struct RtcwRouteCaches {
+  std::span<const uint8_t> small, large;
+};
 
-// A bot map read and the bot library over it.
+// A bot map read, the bot library over it and its route cache.
 struct RtcwBotWorld {
   std::unique_ptr<ge::gen3::Aas> aas;
   std::unique_ptr<ge::gen3::BotLib> lib;
+  std::unique_ptr<ge::gen3::AasCache> routes;  // none when not given or not made for it
+  ge::gen3::BotHideWork hide;                  // the searches' buffers
+  ge::gen3::BotAttackWork attack;
 };
 
 // A brush mover a character's move touched, for the game to use as the character (doors open).
 struct RtcwUse {
   int32_t entity = 0;
   int32_t user = 0;  // the character's slot
+};
+
+// A character held where it stands by its script's `wait`.
+struct RtcwHold {
+  int32_t still_until = 0;  // ms: it does not move through this time
+  int32_t back_until = 0;   // ms: it goes back to its place through this time
+  bool goes_back = false;   // this frame it does
+  ge::shooter::Vec3f at;    // its place
 };
 
 struct RtcwCampaign {
@@ -144,7 +175,15 @@ struct RtcwCampaign {
   std::array<RtcwBotWorld, 2> worlds;
   std::array<RtcwBlock, kRtcwWatchSlots> blocks{};
   std::array<RtcwIdle, kRtcwWatchSlots> idles{};
+  std::array<RtcwHearing, kRtcwWatchSlots> hearings{};
+  std::array<RtcwArms, kRtcwWatchSlots> arms{};
+  std::array<RtcwFight, kRtcwWatchSlots> fights{};
+  std::array<RtcwHold, kRtcwWatchSlots> holds{};
+  std::array<RtcwCover, kRtcwWatchSlots> covers{};
+  std::array<RtcwDanger, kRtcwWatchSlots> dangers{};
+  int32_t spot_asked_at = 0;  // ms: one character a frame looks for a spot to attack from
   RtcwBlockShared block_shared;
+  int32_t player_buttons = 0;  // of the player's last command: the game leaves them here
   // Each joined character's command this frame, by client slot, for the game's move to run;
   // `cast_fresh` marks the slots given one this frame.
   std::array<gc::RtcwCommand, kRtcwGameClients> cast_commands{};
@@ -157,7 +196,7 @@ struct RtcwCampaign {
 // script files, and every scripted entity sent its `spawn` event.
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
                          const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file,
-                         const RtcwBotMaps& maps = {});
+                         const RtcwBotMaps& maps = {}, const RtcwRouteCaches& routes = {});
 
 // One frame of the campaign at `game.level_time`.
 void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign);
@@ -167,5 +206,39 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign);
 // use go into `uses`. Single player only.
 void rtcw_campaign_moved(RtcwGame& game, RtcwCampaign& campaign, int32_t slot,
                          std::span<const int32_t> touched);
+
+// A bullet `from` fired from `start` struck or ended at `end`: the characters who hear it
+// (rtcw_cast_hear.hpp) and whose script does not deny `bulletimpact` will look into it.
+struct RtcwShot {
+  int32_t from = 0;
+  ge::shooter::Vec3f start, end;
+};
+void rtcw_campaign_bullet(RtcwGame& game, RtcwCampaign& campaign, const RtcwShot& shot);
+
+// A noise of `range` that `from` made at `at` (a footstep, a door, a blast): the characters who
+// hear it will look into it. A source marked not to be targeted makes none.
+struct RtcwNoise {
+  int32_t from = 0;
+  ge::shooter::Vec3f at;
+  float range = 0;
+  bool not_target = false;
+};
+void rtcw_campaign_noise(RtcwGame& game, RtcwCampaign& campaign, const RtcwNoise& noise);
+
+// A missile under way, reported by the game each frame it flies or lies: the characters near where
+// it will burst run from it. One that will not burst is not reported.
+struct RtcwMissile {
+  int32_t entity = 0;
+  ge::shooter::Vec3f at;         // where it is
+  ge::shooter::Vec3f bursts_at;  // where it will be then
+  int32_t bursts_ms = 0;         // the level time it bursts
+  float range = 0;               // its blast's radius
+  std::string_view name;         // what scripts call it: `grenade`, `rocket`, `dynamite`
+};
+void rtcw_campaign_missile(RtcwGame& game, RtcwCampaign& campaign, const RtcwMissile& missile);
+
+// The client in `slot` fired `weapon` this frame: its shot is heard as far as that weapon's is,
+// and a character's special attack waits from now.
+void rtcw_campaign_fired(RtcwGame& game, RtcwCampaign& campaign, int32_t slot, int32_t weapon);
 
 }  // namespace shooters_edge::server

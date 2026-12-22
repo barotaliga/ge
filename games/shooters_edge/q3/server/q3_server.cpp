@@ -31,10 +31,11 @@ bool q3_start(void* r, const MapSpec& map, std::string& error) {
   s.cvars.apply_latched();
   s.game.set.cheats = s.cvars.cheats();  // the console's sv_cheats, as it stands at a map's start
   q3_read_item_settings(s.cvars, s.game.set);
+  q3_read_physics(s.cvars, s.game.set);
   s.sv.set.maxclients = s.game.set.max_clients;
   s.map = map.brushes;
   s.tracer = std::make_unique<ge::brush::BrushTracer>(*s.map);
-  wear_physics(s);
+  s.tracer->set_rules(q3_trace_rules(s.game.set));
   s.map_name = map.name;
   s.game.set.map_name = map.name;
   s.pending_map.clear();
@@ -275,6 +276,23 @@ void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set) {
   }
 }
 
+void q3_read_physics(const ge::console::Cvars& cvars, Q3Settings& set) {
+  const con::Cvar* physics = cvars.find("sv_physics");
+  const con::Cvar* body = cvars.find("sv_body");
+  const profiles::Q3Physics* worn =
+      physics != nullptr ? profiles::q3_physics_as(physics->value) : nullptr;
+  set.physics = worn != nullptr ? sh::collision_by_number(worn->collision)->id : std::string_view();
+  set.feel = worn != nullptr ? worn->feel : gc::Q3Feel{};
+  set.worn_speed = worn != nullptr ? static_cast<float>(worn->speed) : 0;
+  set.collision = worn != nullptr ? sh::collision_by_number(worn->collision) : nullptr;
+  set.body = body != nullptr ? sh::body_boxes(body->value) : nullptr;
+  if (set.body == &sh::kQ3Body) set.body = nullptr;  // the game's own
+}
+
+ge::brush::TraceRules q3_trace_rules(const Q3Settings& set) {
+  return (set.collision != nullptr ? *set.collision : sh::q3_collision()).trace_rules;
+}
+
 void q3_settle_settings(ge::console::Cvars& cvars, const Q3Settings& set) {
   if (set.list_entities) return;
   if (con::Cvar* asked = cvars.find("g_listentity"); asked != nullptr && asked->number != 0)
@@ -302,7 +320,8 @@ void q3_borrowed_level(Q3Server& s, std::shared_ptr<const ge::brush::Map> map,
                        const std::string& name, bool restart) {
   s.map = std::move(map);
   s.entities.clear();
-  s.tracer = s.map ? std::make_unique<ge::brush::BrushTracer>(*s.map) : nullptr;
+  s.tracer = s.map ? std::make_unique<ge::brush::BrushTracer>(*s.map, q3_trace_rules(s.game.set))
+                   : nullptr;
   s.map_name = name;
   s.sv.set.maxclients = s.game.set.max_clients;
   if (s.map == nullptr) return;
