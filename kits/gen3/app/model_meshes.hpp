@@ -28,7 +28,7 @@
 // ge:summary Third-generation models as CPU-built meshes of the classic picture: blended, lit
 // ge:keywords model_look add_model add_model_by_eye placed-mesh mesh-list md3 entity-light
 // ge:keywords light-grid detail-level lod skin-file classic-picture quality-0 moving-light
-// ge:keywords own-body-cut v_body portal-eye model_detail_level
+// ge:keywords own-body-cut v_body portal-eye model_detail_level append_solid
 // ge:skill gen3 brush morph render
 // ge:test tests/gen3_model_meshes_test.cpp
 #pragma once
@@ -94,6 +94,10 @@ class MeshList {
   // The meshes of `from` from its `first` on, added as they are (a mesh built once and kept);
   // their vertices as added here.
   std::span<brush::app::SceneVertex> append(const MeshList& from, size_t first = 0);
+  // The same without what covers nothing: a triangle with two corners at one place is left out,
+  // and a vertex no triangle left names, and a mesh with none (a torn body's piece is its whole
+  // figure's mesh with every other part folded to a point).
+  void append_solid(const MeshList& from, size_t first = 0);
   // Meshes [first, first + count) come into being by `warp` (PlacedMesh::warp: its axis in the
   // map's axes), its sweep measured from `from` (map units).
   void warp(size_t first, size_t count, const ge::render::MorphWarp& warp, const float from[3]);
