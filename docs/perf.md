@@ -611,6 +611,22 @@ in them did work the picture never showed:
 The same pictures: the post, explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
 unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
 
+## Weapon effects and flames
+
+Measured on the software adapter (Mesa's lavapipe) in the 4-core Linux x86-64 container, the median
+of repeated runs of each build one after the other. Compare the columns, not the milliseconds: a GPU
+is far faster, and it gains the same share of the work.
+
+| Change | Before | After | Where |
+| --- | --- | --- | --- |
+| Explosions marched one ray a 2 x 2 block at every common size, the depth each ray stopped at kept for the laying over (24 blasts over each other at 960 x 540, less the empty frame) | young 211 ms, mid 283, old 272 | young 57 ms, mid 82, old 88 | `explosions.wgsl`, `explosions_up.wgsl` |
+| Flames as one skin met in closed form in place of a march through a volume (640 wide) | a torch close by 4.4 ms, a campfire 3.9, a hall of them 0.60 | 2.2 ms, 3.1, 0.23 | `flame.wgsl` |
+| The lightning bolt's channel crinkled per pixel | 0.121 ms | 0.097 ms | `beams.wgsl` |
+
+Hits, trails, energy balls, spent cases and blasts under water are records written once and aged by
+the shader: their CPU cost is a copy of 64 to 160 bytes as they happen (a spent case's whole flight is
+solved at the throw, about 1.5 us) and nothing on the frames after.
+
 ## Quake III Arena's compiled modules
 
 Every Quake III game, client game and menu module runs on the compiled-module VM
