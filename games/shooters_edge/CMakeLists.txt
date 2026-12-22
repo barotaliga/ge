@@ -491,7 +491,10 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_draw_read|world_debug_views|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q1_world_fx|q2_world_fx|q2_world_fx_hits|q3_world_fx|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_corpse_gibs|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_read|world_models_place|ragdolls|ragdoll_gore|ragdoll_rigs|own_rig|death_view|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_draw_read|world_debug_views|world_draw_build|world_extras|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_corpse_gibs|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_read|world_models_place|ragdolls|ragdoll_gore|ragdoll_rigs|own_rig|death_view|burning|demo_video|title|map_load)\.cpp$")
+# Every module's client files that need the GPU, by their names: `<id>/client/<id>_world_fx.cpp`
+# and `<id>/client/gpu_<anything>.cpp` go into shooters_edge_client_gpu (below), never in here.
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0-9]+_world_fx|gpu_[^/]*)\\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
@@ -547,10 +550,8 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/window_frame_gen.cpp
       client/world_fx.cpp client/world_fx_flights.cpp client/world_fx_effects.cpp
       client/world_fx_lights.cpp client/world_fx_module.cpp client/world_fx_book.cpp
-      client/world_fx_blood.cpp ${CMAKE_CURRENT_SOURCE_DIR}/q1/client/q1_world_fx.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/q2_world_fx.cpp
+      client/world_fx_blood.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/q2_world_fx_hits.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_world_fx.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_team_bases.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_team_arena_looks.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_things.cpp
@@ -576,6 +577,10 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/burning.cpp
       client/death_view.cpp
       client/demo_video.cpp client/title.cpp client/map_load.cpp)
+# A module's own, by the naming rule above.
+file(GLOB se_module_gpu_files CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*/client/*_world_fx.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/*/client/gpu_*.cpp)
+list(APPEND se_client_gpu_files ${se_module_gpu_files})
 foreach(file IN LISTS se_client_gpu_files)
   get_filename_component(file ${file} ABSOLUTE)
   set_property(GLOBAL APPEND PROPERTY GE_CLIENT_GPU_SOURCES ${file})
