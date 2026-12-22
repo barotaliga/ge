@@ -190,7 +190,7 @@ void run(gl::Lab& lab) {
   const std::chrono::duration<double, std::micro> took = std::chrono::steady_clock::now() - t0;
   lab.metric("cpu.throw", took.count() / (20.0 * static_cast<double>(burst.size())), "us",
              Det::measured);
-  lab.metric("landings", static_cast<double>(heard) / 2000, "each");
+  lab.metric("landings", static_cast<double>(heard) / 2000, "each", Det::measured);
 
   const uint32_t errors = device->errors.load();
   const uint32_t late = device->pipelines_after_load;

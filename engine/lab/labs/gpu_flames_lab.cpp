@@ -264,7 +264,8 @@ void run(gl::Lab& lab) {
   lab.metric("candle.candela", gr::flame_light(gr::candle_flame(origin, 1)).candela, "cd");
   lab.metric("campfire.candela", gr::flame_light(gr::campfire_flame(origin, 1)).candela, "cd");
 
-  const std::vector<std::string> ids = {"hall-dark", "hall-lit", "torch-close", "kinds", "wind"};
+  const std::vector<std::string> ids = {"hall-dark", "hall-lit", "torch-close",
+                                        "kinds",     "wind",     "camp"};
   auto device = ge::gpu::create_device({.label = "gpu-flames", .validation = 1});
   if (!device) {
     if (gpu_required()) {

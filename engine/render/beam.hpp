@@ -1,19 +1,16 @@
-// A BEAM OF LIGHTNING held on a target (docs/rendering.md § Beams): an electric arc a weapon, a
-// machine or a spell keeps burning from a point to whatever it hits for as long as it is held,
-// drawn as a channel of glowing segments, lighting the world round it and scorching where it
-// lands. One code and a `BeamLook` of knobs; the presets are three ways an arc can read.
+// A BEAM OF LIGHTNING held on a target (docs/rendering.md § Beams): an electric arc burning from a
+// point to whatever it hits for as long as it is held, drawn as a channel of glowing segments,
+// lighting the world and scorching where it lands. One code and a `BeamLook` of knobs.
 //
 // - THE CHANNEL (`build_beam`): a walk from the source to the hit in `step_m` steps, each point
 //   pushed sideways by a random kick (`wander`, a share of the step) and pulled back toward the
-//   straight line (`pull`), pinned at both ends; so a beam stays as straight as its pull keeps it
-//   and kinks as much as its wander lets it. `filaments` channels share the axis, each its own
+//   straight line (`pull`), pinned at both ends; `filaments` channels share the axis, each its own
 //   walk wound round it on a helix (`braid_m` off the axis, `twist` turns a metre, spinning at
 //   `spin_hz`), a plasma rope. A channel forks (`fork_chance` a step) into a short side branch
 //   `fork_m` long, dimmer and thinner, that dies before the channel re-forms; never in the first
 //   1.5 m off the source, where by the eye a fork would fill the view.
-//   Between two points of the walk the channel is still not straight: the shader draws it CRINKLED
-//   (`crinkle_m`), a wiggle in closed form measured per pixel, so a few long segments carry
-//   detail down to a hand's breadth and the beam pinches and swells along its length.
+//   Between two points of the walk the shader draws it CRINKLED (`crinkle_m`), a wiggle in closed
+//   form measured per pixel, so a few long segments carry detail down to a hand's breadth.
 // - RE-FORMING: a real arc's channel does not move, it is struck again. The walk is redrawn
 //   `strike_hz` times a second, each strike off its own hash of the beam's seed and its number,
 //   never a smooth morph; two frames inside one strike show the same channel. THE PATHS IT LEFT are
@@ -28,8 +25,7 @@
 //   it boils is the strands' (render/strand.hpp, a wet line).
 // - THE LIGHT (`beam_level`): a strike flashes up and settles (its first `flash_s` brighter by
 //   `flash`), each strike a little brighter or dimmer than the last (`flicker`), the whole beam
-//   swelling in over `attack_s` when fired and dying over `release_s` when let go. The shader
-//   adds a shimmer along its length (`shimmer`) on top: what moves inside one strike.
+//   swelling in over `attack_s` and dying over `release_s`; the shader adds a `shimmer` along it.
 // - THE LOOK: a white-hot core `core_m` wide in `core_rgb`, a glowing sheath `glow_m` wide in
 //   `glow_rgb` (the ionised air round it), both in cd/m^2 at full level (`core_cd`, `glow_cd`) so
 //   the frame's exposure takes them as it takes the sun and the lamps; or, with `core_keys` and
@@ -57,10 +53,9 @@
 // random draw a hash of the shot's seed, the strike and the step; ge::core::libm for the sines).
 //
 // ge:summary Lightning beams: the channel, re-striking, flicker, the lights, scorches and embers
-// ge:keywords render beam lightning arc bolt electric plasma channel strike flicker shimmer
+// ge:keywords render beam lightning arc bolt electric plasma channel strike burn-line melt
 // ge:keywords filament braid fork branch core glow sheath scorch burn ember beam_level
-// ge:keywords build_beam beam_lights beam_burns beam_knobs thunderbolt weapon-effect core_keys
-// ge:keywords burn-line melt glow_keys keyed-brightness exposure night
+// ge:keywords build_beam beam_lights beam_burns beam_knobs thunderbolt weapon-effect glow_keys
 // ge:skill render
 // ge:test tests/render_beam_test.cpp
 #pragma once
