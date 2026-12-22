@@ -6,6 +6,7 @@
 //   everyone within four times that.
 // - The panzerfaust's rocket goes straight where the eyes look, from beside them, and its tube
 //   empties the player's charge.
+// - A live grenade in the hand of one who dies slips out and goes on burning.
 //
 // In flight they are rtcw_game_missiles.hpp's.
 //
@@ -26,6 +27,8 @@ struct RtcwGameRules;
 
 // The player's weapon thrown or launched; false for one that is neither.
 bool rtcw_match_launch(RtcwGameRules& r, int32_t slot);
+// The live grenade in the hand of `slot` slips out of it as it dies, its fuse still burning.
+void rtcw_match_drop_live(RtcwGameRules& r, int32_t slot);
 // Everyone with a body within `reach` of `at` has their view shaken, the nearer the harder.
 void rtcw_match_shake(RtcwGameRules& r, sh::Vec3f at, float reach);
 

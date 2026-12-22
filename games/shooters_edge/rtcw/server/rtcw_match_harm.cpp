@@ -20,6 +20,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_votes.hpp"
@@ -129,6 +130,7 @@ void rtcw_match_die(RtcwGameRules& r, const RtcwBlow& blow) {
   told.s.other_entity2 = killer;
   told.r.sv_flags = kRtcwSvBroadcast;
   ++ps.persistant[kRtcwKeptDeaths];
+  rtcw_match_drop_live(r, blow.target);
   settle_score(r, blow.target, killer);
 
   int32_t& health = ps.stats[gc::kRtcwStatHealth];

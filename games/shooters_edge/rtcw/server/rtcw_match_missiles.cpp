@@ -74,10 +74,38 @@ RtcwFlight thrown(const RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& ch
   return go;
 }
 
+// The thrown `charge` out of the hand of `slot`, its fuse as far on as it was there.
+void let_fly(RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge, const RtcwFlight& go) {
+  constexpr int32_t kUnlitMs = 2500, kUnarmedMs = 16500, kCallsMs = 4000;
+  const bool smoke = charge.weapon == gc::kRtcwMpWeaponSmokeGrenade;
+  const int32_t left = std::exchange(r.game.clients[size_t(slot)].grenade_time_left, 0);
+  RtcwMissileInAir m;
+  m.charge = &charge;
+  m.load = {0, charge.blast, charge.reach, charge.speed};
+  m.shooter = slot;
+  m.unarmed = charge.laid;
+  m.calls = smoke;
+  m.bursts_ms = r.game.level_time + (smoke         ? kCallsMs
+                                     : charge.laid ? kUnarmedMs
+                                     : left != 0   ? left
+                                                   : kUnlitMs);
+  RtcwEnt& e = rtcw_missile_send(r, m, go);
+  if (smoke) {
+    e.s.other_entity2 = r.seats[size_t(slot)].team == kRtcwTeamAxis ? 1 : 0;  // its colour
+    rtcw_match_hears(r, e.r.origin, 0, "sound/multiplayer/airstrike_01.wav");
+  }
+  if (!charge.laid) return;
+  e.s.team = r.seats[size_t(slot)].team + kRtcwUnarmedTeam;
+  e.r.mins = {-12, -12, 0};
+  e.r.maxs = {12, 12, 20};
+  ge::gen3::space_link(r.space, e);
+  r.out.push_back({slot, "cp \"Dynamite is set, but NOT armed!\""});
+}
+
 }  // namespace
 
 bool rtcw_match_launch(RtcwGameRules& r, int32_t slot) {
-  constexpr int32_t kRocketMs = 20000, kUnlitMs = 2500, kUnarmedMs = 16500, kCallsMs = 4000;
+  constexpr int32_t kRocketMs = 20000;
   constexpr float kKick = 64;
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const gc::RtcwCharge* charge = gc::rtcw_mp_charge(ps.weapon);
@@ -85,13 +113,13 @@ bool rtcw_match_launch(RtcwGameRules& r, int32_t slot) {
   const int32_t now = r.game.level_time;
   const bool smoke = charge->weapon == gc::kRtcwMpWeaponSmokeGrenade;
   if (smoke && now - ps.class_weapon_time < r.set.lieutenant_charge_ms / 2) return true;
-  RtcwMissileInAir m;
-  m.charge = charge;
-  m.load = {charge->thrown ? 0 : charge->blast, charge->blast, charge->reach, charge->speed};
-  m.shooter = slot;
   if (!charge->thrown || charge->laid || smoke)
     ps.class_weapon_time = now;  // the charge bar, empty
   if (!charge->thrown) {
+    RtcwMissileInAir m;
+    m.charge = charge;
+    m.load = {charge->blast, charge->blast, charge->reach, charge->speed};
+    m.shooter = slot;
     const sh::ViewAxes look =
         sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
     const sh::Vec3f eye =
@@ -103,23 +131,23 @@ bool rtcw_match_launch(RtcwGameRules& r, int32_t slot) {
     for (int i = 0; i < 3; ++i) ps.velocity[i] -= look.forward[i] * kKick;
     return true;
   }
-  const RtcwFlight go = thrown(r, slot, *charge);
-  const int32_t left = std::exchange(ps.grenade_time_left, 0);
-  m.unarmed = charge->laid;
-  m.calls = smoke;
-  m.bursts_ms = now + (smoke ? kCallsMs : charge->laid ? kUnarmedMs : left != 0 ? left : kUnlitMs);
-  RtcwEnt& e = rtcw_missile_send(r, m, go);
-  if (smoke) {
-    e.s.other_entity2 = r.seats[size_t(slot)].team == kRtcwTeamAxis ? 1 : 0;  // its colour
-    rtcw_match_hears(r, e.r.origin, 0, "sound/multiplayer/airstrike_01.wav");
-  }
-  if (!charge->laid) return true;
-  e.s.team = r.seats[size_t(slot)].team + kRtcwUnarmedTeam;
-  e.r.mins = {-12, -12, 0};
-  e.r.maxs = {12, 12, 20};
-  ge::gen3::space_link(r.space, e);
-  r.out.push_back({slot, "cp \"Dynamite is set, but NOT armed!\""});
+  let_fly(r, slot, *charge, thrown(r, slot, *charge));
   return true;
+}
+
+void rtcw_match_drop_live(RtcwGameRules& r, int32_t slot) {
+  constexpr float kTossed = 160, kOver = 40;
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const gc::RtcwCharge* charge = gc::rtcw_mp_charge(ps.weapon);
+  if (!charge || !charge->thrown || charge->laid || ps.grenade_time_left == 0) return;
+  const auto x = float(ge::core::range(r.dice, -1, 1));
+  const auto y = float(ge::core::range(r.dice, -1, 1));
+  const auto z = float(ge::core::range(r.dice, 0, 1));
+  RtcwFlight go = flight_from(r, r.game.ents[size_t(slot)].r.origin + sh::Vec3f{0, 0, kOver},
+                              sh::Vec3f{x, y, z} * kTossed, gc::kRtcwTrGravity);
+  go.owner = slot;
+  go.flags = kRtcwMissileBounceMask;
+  let_fly(r, slot, *charge, go);
 }
 
 void rtcw_match_shake(RtcwGameRules& r, sh::Vec3f at, float reach) {

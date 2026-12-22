@@ -110,6 +110,22 @@ TEST(a_grenade_burns_on_what_was_left_in_the_hand_and_shakes_who_is_near) {
   CHECK(f.told("shake 0."));
 }
 
+TEST(a_live_grenade_slips_out_of_a_dying_hand) {
+  Range f;
+  const auto dies_with = [&](int32_t weapon) {
+    f.me().weapon = weapon;
+    f.me().grenade_time_left = 800;
+    sv::rtcw_match_drop_live(*f.rules, 0);
+  };
+  dies_with(gc::kRtcwMpWeaponDynamite);
+  dies_with(gc::kRtcwMpWeaponKnife);
+  CHECK(f.rules->missiles.empty());
+  dies_with(gc::kRtcwMpWeaponGrenadeLauncher);
+  CHECK(f.rules->missiles.size() == 1 && f.rules->missiles[0].bursts_ms == f.now + 800);
+  CHECK(f.flying().s.pos.base[2] > 60 && f.speed() < 280);
+  CHECK(f.me().grenade_time_left == 0);
+}
+
 TEST(a_rocket_flies_straight_and_kicks) {
   Range f;
   f.launch(gc::kRtcwMpWeaponPanzerfaust, 0);
