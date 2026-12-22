@@ -335,7 +335,8 @@ bool remix_sync(MainRun& r, bool starting) {
   if (starting) remix.balance = r.early.remix_settings.balance;  // the next map read weighs by them
   const auto open = std::pair(asked.enabled, asked.expansions);
   const bool same_files = open == remix_open && remix_for == args.basedir;
-  if (!same_files || cl::remix_parts(asked) != remix_items ||
+  const bool changed = cl::remix_parts(asked) != remix_items;
+  if (!same_files || changed ||
       (starting && remix.mod_rules != cl::rules_keep_own(game_content, remix, listen.opt))) {
     // A world being read may hold the other game's files: next frame.
     if (cl::busy(r.loader) || cl::busy(r.demo_load)) return false;
@@ -349,10 +350,10 @@ bool remix_sync(MainRun& r, bool starting) {
         console.print(said), remix_off = remix.state.on ? "" : said;
     }
     // A cr_ setting changed while the remix is off takes nothing: the console says why.
-    if (same_files && !remix.state.on)
-      console.print(cl::remix_off_line(remix_off));
-    else
+    if (!same_files || remix.state.on)
       remix_wear(r, asked, !same_files, starting);
+    else if (changed)
+      console.print(cl::remix_off_line(remix_off));
   }
   if (!starting && !theirs && remix.state.on)
     if (const std::string waits =
