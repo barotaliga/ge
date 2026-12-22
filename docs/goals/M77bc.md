@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Flames that lick upward**: a material's wave that says so moves a mesh's flames the way its fire rises, not out along its normals
 Exit: under the second generation's rules a wave deform of negative frequency runs at the positive one and moves a vertex along the entity's rise (straight up for a map), as far as its normal faces that way and never back against it, less the flatter the way lies; under the first generation's rules the wave runs backward as before; fog and moving lights laid on such a mesh move with it
 Labs: none (`tests/brush_material_rtcw_test.cpp`, `tests/brush_material_scene_test.cpp`)

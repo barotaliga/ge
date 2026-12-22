@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **A stage that fades by the way its surface faces**: fire on a body is whole on its flanks and gone at its top and underside
 Exit: `AlphaFrom::normal_z_fade` is worked out at each vertex in both its forms, against the way the entity's fire rises and by the entity's own alpha, held by a test of the stage's record
 Labs: `se-rtcw-world`
