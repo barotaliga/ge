@@ -72,6 +72,7 @@ class Floor {
     const std::string info = std::string("\\name\\BJ\\cg_autoactivate\\") + (asks ? "1" : "0");
     CHECK(sv::rtcw_rules_connect(*r, 0, info, true).empty());
     sv::rtcw_rules_begin(*r, 0);
+    r->campaign.gathering = false;  // the level is under way
     pass(300);
   }
 

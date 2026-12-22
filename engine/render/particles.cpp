@@ -345,6 +345,7 @@ void encode_particles_sim(const Particles& ps, const gpu::PipelineSet& pipelines
 void encode_particles(const Particles& ps, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                       wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                       const wgpu::BindGroup& frame) {
+  if (ps.span == 0) return rec.idle(encoder, "particles");
   wgpu::RenderPassEncoder pass = open_over_pass(rec, encoder, targets, "particles", false);
   draw_particles(ps, pipelines, rec, pass, frame);
   pass.End();

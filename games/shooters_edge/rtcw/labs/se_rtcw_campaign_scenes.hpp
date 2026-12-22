@@ -37,11 +37,9 @@ using Thing = server::RtcwEntityAction;
 
 inline bool to_come(const server::RtcwScript& s, uint8_t op) {
   if (s.kind == server::RtcwScriptKind::kEntity)
-    return op == static_cast<uint8_t>(Thing::kStartCam) ||
-           op == static_cast<uint8_t>(Thing::kAttachToTag);
-  for (const Cast c :
-       {Cast::kSaveGame, Cast::kSavePersistant, Cast::kEndGame, Cast::kSpawnCast, Cast::kStartCam,
-        Cast::kStartCamBlack, Cast::kStopCam, Cast::kLightningDamage})
+    return op == static_cast<uint8_t>(Thing::kAttachToTag);
+  for (const Cast c : {Cast::kSaveGame, Cast::kSavePersistant, Cast::kEndGame, Cast::kSpawnCast,
+                       Cast::kLightningDamage})
     if (op == static_cast<uint8_t>(c)) return true;
   return false;
 }

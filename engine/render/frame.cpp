@@ -481,6 +481,9 @@ wgpu::BindGroupLayout make_layout(gpu::Device& device, std::string_view label,
       case Slot::sampler:
         e.sampler.type = wgpu::SamplerBindingType::Filtering;
         break;
+      case Slot::sampler_point:
+        e.sampler.type = wgpu::SamplerBindingType::NonFiltering;
+        break;
       case Slot::texture:
         e.texture.sampleType = wgpu::TextureSampleType::Float;
         e.texture.viewDimension = wgpu::TextureViewDimension::e2D;

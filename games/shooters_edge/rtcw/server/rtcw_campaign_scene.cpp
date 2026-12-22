@@ -350,6 +350,20 @@ void secret(RtcwCampaign& c) {
   c.scene.stats = true;
 }
 
+// A camera sent to the player's client, or called back (rtcw_game_camera.hpp).
+std::string start_camera(std::string_view name, bool black) {
+  return "startCam " + std::string(name) + (black ? " 1" : " 0");
+}
+
+void camera(const RtcwOrder& o, std::string& fault) {
+  if (o.action.words.empty()) {
+    fault = "must name a camera";
+    return;
+  }
+  const bool black = static_cast<Act>(o.action.op) == Act::kStartCamBlack;
+  o.c.scene.words.push_back(start_camera(o.action.words[0], black));
+}
+
 // ---- an entity ----
 
 // The first frame of the command the script stands at.
@@ -464,6 +478,10 @@ constexpr AtOnce kAtOnce[] = {
     {teleports, Act::kTeleport},
     {pushes, Act::kPushAway},
     {setting, Act::kCvar},
+    {camera, Act::kStartCam},
+    {camera, Act::kStartCamBlack},
+    {[](const RtcwOrder& o, std::string&) { o.c.scene.words.emplace_back("stopCam"); },
+     Act::kStopCam},
     {nothing, Act::kPrint},
     {nothing, Act::kAbortIfLoadGame},
 };
@@ -517,6 +535,9 @@ bool rtcw_campaign_scene_command(RtcwGame& game, RtcwCampaign& c, RtcwCampaignSc
       return true;
     case Command::kSetHealth:
       game.sp[static_cast<size_t>(cs.number)].health = command.health;
+      return true;
+    case Command::kStartCam:
+      c.scene.words.push_back(start_camera(command.name, false));
       return true;
     case Command::kPrint:
       return true;

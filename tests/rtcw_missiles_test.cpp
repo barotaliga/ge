@@ -62,6 +62,7 @@ struct Yard {
               rules->fault);
     CHECK(sv::rtcw_rules_connect(*rules, 0, "\\name\\BJ", true).empty());
     sv::rtcw_rules_begin(*rules, 0);
+    rules->campaign.gathering = false;  // the level is under way
     me().origin[2] = 24.125f;
     run(1);
   }

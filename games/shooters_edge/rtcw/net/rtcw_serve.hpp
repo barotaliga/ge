@@ -28,6 +28,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -69,6 +70,14 @@ struct RtcwServe
   RtcwHost<kRelease> host;
   server::RtcwGameRules rules;
   server::RtcwCollide collide;
+  // Single player: the save a level is being resumed from, and what refusals call it.
+  std::span<const uint8_t> resume_from;
+  std::string resume_name;
+  // Single player: how the level is to be left, once it is (rtcw_serve_passage takes it), and the
+  // last save of it, which a failure and a death go back to.
+  server::RtcwLeaveNow leaves = server::RtcwLeaveNow::kNothing;
+  std::vector<uint8_t> last_save;
+  std::vector<server::RtcwOwnSave> saves;  // what the level saved of itself, for the host to keep
 
   static constexpr ge::gen3::PickRules kPick =
       server::rtcw_pick_rules(kRelease == RtcwRelease::kSingle);
@@ -92,6 +101,7 @@ struct RtcwServe
   void rules_start(bool restart, uint32_t seed, const std::string& server_info);
   void rules_frame(int32_t level_ms);
   void rules_end();
+  bool rules_restore(int32_t& level_ms);
   ge::server::LobbyPhase rules_phase() const;
   bool rules_warmup_opens() const { return false; }
   void rules_warmup_until(int32_t) {}
@@ -148,5 +158,23 @@ template <RtcwRelease kRelease>
 bool rtcw_serve_level(RtcwServe<kRelease>& serve, std::string_view map_name,
                       std::string_view entities, const server::RtcwCollide& collide,
                       const ge::brush::Map* map);
+
+// The level saved in `save` (rtcw_save.hpp; `name` is what refusals call it) started and the save
+// read over it: `config.rules` holds the files of the save's map, `rtcw_save_head` says which. It
+// stands still until its player is in. False with `serve.fault`.
+bool rtcw_serve_saved(RtcwSpServe& serve, std::span<const uint8_t> save, std::string_view name,
+                      std::string_view entities, const server::RtcwCollide& collide,
+                      const ge::brush::Map* map);
+
+// Where a single player level leads, asked after each `serve_frame`.
+struct RtcwServePassage {
+  // `kNextMap`: the host reads the files of `map` into `rules.set` and calls `rtcw_serve_level`;
+  // what the player carries is in `rules.set` already. `kCredits`: the game is over.
+  server::RtcwLeaveNow how = server::RtcwLeaveNow::kNothing;
+  std::string map;
+};
+// A failure or a death is answered here: the level goes back to its last save by itself, or, when
+// it has none, starts again. `serve.fault` says why when it could not.
+RtcwServePassage rtcw_serve_passage(RtcwSpServe& serve);
 
 }  // namespace shooters_edge::net

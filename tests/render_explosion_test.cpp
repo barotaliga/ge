@@ -320,6 +320,24 @@ TEST(a_fireball_lands_where_it_is_and_is_gone_after_its_life) {
   CHECK(d.errors.load() == 0);
 }
 
+// The fire is blended over the picture once a pixel: no two of its rectangles may overlap, and all
+// that was asked for is covered.
+TEST(the_rectangles_the_fire_is_laid_in_never_overlap) {
+  r::ScreenRect got[8];
+  uint32_t n = r::add_rect(got, 0, {0, 0, 10, 10});
+  n = r::add_rect(got, n, {20, 0, 30, 10});
+  CHECK(n == 2);  // apart: each its own
+  n = r::add_rect(got, n, {10, 0, 20, 10});
+  CHECK(n == 3);  // touching along an edge is no overlap
+  n = r::add_rect(got, n, {5, 5, 25, 8});
+  CHECK(n == 1 && got[0].x0 == 0 && got[0].y0 == 0 && got[0].x1 == 30 && got[0].y1 == 10);
+  // One that only meets a rectangle after it has grown over another takes that one in too.
+  n = r::add_rect(got, 0, {0, 0, 10, 40});
+  n = r::add_rect(got, n, {30, 30, 40, 40});
+  n = r::add_rect(got, n, {5, 0, 35, 10});
+  CHECK(n == 1 && got[0].x1 == 40 && got[0].y1 == 40);
+}
+
 TEST(at_half_size_the_fire_lands_alike_and_only_in_its_rectangle) {
   auto device = ge::test::test_device();
   if (!device) return;
@@ -336,9 +354,9 @@ TEST(at_half_size_the_fire_lands_alike_and_only_in_its_rectangle) {
   const ge::gpu::Image a = frame(d, full, out, one, 0.1);
   const ge::gpu::Image b = frame(d, half, out, one, 0.1);
   // The staged ball's rectangle holds the middle of the picture and not its edges.
-  const uint32_t* rect = half.explosions.rect;
-  CHECK(rect[0] > 8 && rect[0] < kW / 2 && rect[0] + rect[2] > kW / 2 &&
-        rect[0] + rect[2] < kW - 8);
+  CHECK(half.explosions.rect_count == 1);
+  const r::ScreenRect& rect = half.explosions.rects[0];
+  CHECK(rect.x0 > 8 && rect.x0 < kW / 2 && rect.x1 > kW / 2 && rect.x1 < kW - 8);
   // The same fire, a texel's blur apart: as much change as at full size, about the same place.
   double fire_a = 0, fire_b = 0, edge = 0, at_a[2] = {0, 0}, at_b[2] = {0, 0};
   for (uint32_t y = 0; y < kH; ++y) {

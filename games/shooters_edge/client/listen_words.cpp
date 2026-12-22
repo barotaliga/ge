@@ -278,6 +278,14 @@ bool listen_setting_word(ge::console::Console& con, Listen& l, std::string_view 
   return true;
 }
 
+std::string take_asked(ListenOptions& opt) {
+  std::string out;
+  for (const auto& [name, value] : opt.asked)
+    out.append(" ").append(name).append(" \"").append(value).append("\"");
+  opt.asked.clear();
+  return out;
+}
+
 bool listen_admin(Listen& l, const std::string& line, std::string& out) {
   if (!l.host || l.host->admin == nullptr || l.host->game == nullptr || l.match == nullptr)
     return false;

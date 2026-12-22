@@ -12,6 +12,7 @@
 
 @group(0) @binding(0) var ao_map: texture_2d<f32>;
 @group(0) @binding(1) var depth: texture_depth_2d;  // reversed-z: 0 where nothing was drawn
+@group(0) @binding(2) var point: sampler;           // never filters, holds the edge
 
 struct ApplyOut {
   @builtin(position) clip: vec4f,
@@ -31,19 +32,21 @@ fn fs_main(in: ApplyOut) -> @location(0) vec4f {
   if (z <= 0.0) {
     return vec4f(1.0);
   }
-  let dims = vec2i(textureDimensions(ao_map));
   let q = in.clip.xy * 0.5 - 0.5;
-  let b = vec2i(floor(q));
-  let f = q - floor(q);
+  let b = floor(q);
+  let f = q - b;
+  // The four texels by the corner they share, row by row (a gather answers them round the square).
+  let at = (b + 1.0) / vec2f(textureDimensions(ao_map));
+  let shut = textureGather(0, ao_map, point, at).wzxy;
+  let key = textureGather(1, ao_map, point, at).wzxy;
   var sum = 0.0;
   var weights = 0.0;
   for (var k = 0; k < 4; k++) {
     let o = vec2i(k & 1, k >> 1);
-    let t = textureLoad(ao_map, clamp(b + o, vec2i(0), dims - 1), 0);
     let near = select(1.0 - f, f, vec2<bool>(o.x == 1, o.y == 1));
-    let like = max(1.0 - 10.0 * abs(t.g - z) / max(z, 1e-6), 1e-3);
+    let like = max(1.0 - 10.0 * abs(key[k] - z) / max(z, 1e-6), 1e-3);
     let w = near.x * near.y * like;
-    sum += t.r * w;
+    sum += shut[k] * w;
     weights += w;
   }
   return vec4f(vec3f(1.0 - sum / max(weights, 1e-6)), 1.0);
