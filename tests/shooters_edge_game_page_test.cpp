@@ -3,6 +3,7 @@
 // opens the console, and that a game without one asks nothing.
 //
 // ge:summary Tests a game's page over the level: the one up, drawn, and no bind pressed under it
+// ge:keywords view_box
 // ge:keywords test page page_screen page_takes_keys draw_page game-screen briefing notebook binds
 // ge:skill ui testing
 // ge:test tests/shooters_edge_game_page_test.cpp
@@ -32,6 +33,9 @@ struct Paper final : cl::GameScreen {
   int drawn = 0;
   cl::PageAsk page() const override { return ask; }
   void draw_page(ge::ui::DrawList&, double, int, int) override { ++drawn; }
+  cl::ViewRect view_box(int width, int height) const override {
+    return ask.up ? cl::ViewRect{width / 8, height / 4, width / 2, height / 2} : cl::ViewRect{};
+  }
 };
 
 struct Plain final : cl::GameScreen {
@@ -61,6 +65,18 @@ TEST(the_first_screen_whose_page_is_up_has_it_and_is_drawn) {
   // A screen with no page of its own leaves ESCAPE to the menu.
   CHECK(!screens[0]->page_input({}));
   CHECK(!screens[0]->page().up && !screens[0]->page().stands);
+}
+
+TEST(a_page_says_where_the_game_goes_on_only_while_it_is_up) {
+  cl::GameScreens screens;
+  screens.push_back(std::make_unique<Plain>());
+  auto paper = std::make_unique<Paper>();
+  Paper* const p = paper.get();
+  screens.push_back(std::move(paper));
+  CHECK(cl::screens_view_box(screens, 640, 480).w == 0);
+  p->ask.up = true;
+  const cl::ViewRect box = cl::screens_view_box(screens, 640, 480);
+  CHECK(box.x == 80 && box.y == 120 && box.w == 320 && box.h == 240);
 }
 
 TEST(no_bind_runs_under_a_page) {

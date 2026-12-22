@@ -222,6 +222,21 @@ TEST(fade_by_the_normal_fire_rise_coordinates_and_the_swap) {
   CHECK(first.scripted && has_note(first, "unknown alphaGen") && has_note(first, "unknown tcMod"));
 }
 
+TEST(a_wave_of_negative_frequency_goes_the_way_fire_rises) {
+  const auto wave = [](const std::string& text, const gb::MaterialOptions& o) {
+    return material_of("deformVertexes " + text + "\n{\nmap a.tga\n}", o);
+  };
+  gb::Material m = wave("wave 45 sin 0 10 0 -.6", kSingle);
+  CHECK(m.deforms.size() == 1 && m.deforms[0].along_rise == 1);
+  CHECK(m.deforms[0].wave.frequency == 0.6f && m.deforms[0].wave.amplitude == 10);
+  m = wave("wave 45 sin 0 10 0 -1001", kMulti);
+  CHECK(m.deforms[0].along_rise == -1 && m.deforms[0].wave.frequency == 2);
+  m = wave("wave 45 sin 0 10 0 .6", kSingle);
+  CHECK(m.deforms[0].along_rise == 0 && m.deforms[0].wave.frequency == 0.6f);
+  m = wave("wave 45 sin 0 10 0 -.6", rules(gb::MaterialRules::q3));  // there the wave runs backward
+  CHECK(m.deforms[0].along_rise == 0 && m.deforms[0].wave.frequency == -0.6f);
+}
+
 TEST(a_game_hands_in_its_surface_words) {
   constexpr gb::SurfaceWord kOwn[] = {{"glass", 0x1, 0x2}, {"rubble", 0x4, 0}};
   gb::MaterialOptions own = kSingle;

@@ -29,6 +29,7 @@ struct MorphLiving {
   wgpu::BindGroupLayout casts_layout, none_layout;
   wgpu::BindGroup casts_group, none_group;
   uint32_t p_draw = 0, p_blend = 0, p_shade = 0;
+  uint32_t p_material = 0, p_material_blend = 0;  // a skin with a material (MorphDraw::material)
   struct Cast {
     uint32_t pair, draw;  // into Relight::pairs, and the staged draws
   };

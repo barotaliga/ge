@@ -13,9 +13,11 @@
 #include <cstdio>
 #include <map>
 #include <optional>
+#include <span>
 #include <tuple>
 
 #include "assets/image.hpp"
+#include "assets/jpeg.hpp"
 #include "core/libm/libm.hpp"
 #include "core/read_file.hpp"
 
@@ -441,14 +443,17 @@ struct Loader {
           "a texture outside the file's buffers (a URI image) is skipped: its base colour factor "
           "is used");
     } else if (const uint8_t* bytes = cgltf_buffer_view_data(img->buffer_view)) {
-      if (std::optional<Image> out = decode_png({bytes, img->buffer_view->size})) {
+      const std::span<const uint8_t> file(bytes, img->buffer_view->size);
+      std::optional<Image> out = decode_png(file);
+      if (!out) out = decode_jpeg(file);
+      if (out) {
         return &images.emplace(i, std::move(*out)).first->second;
       }
     }
     if (img->buffer_view) {
       note(
-          "a texture that is not an 8-bit PNG (a JPEG, a 16-bit or interlaced PNG) is "
-          "skipped: its base colour factor is used");
+          "a texture that is neither an 8-bit PNG nor a JPEG (a 16-bit or interlaced PNG, a "
+          "damaged file) is skipped: its base colour factor is used");
     }
     unread.push_back(i);
     return nullptr;

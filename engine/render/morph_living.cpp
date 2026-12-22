@@ -23,6 +23,8 @@ struct GpuCast {
 static_assert(sizeof(GpuCast) == 80, "match morph.wgsl's Cast");
 
 constexpr std::array<std::string_view, 1> kLiving = {"living"};
+constexpr std::array<std::string_view, 2> kLivingMaterial = {"living", "material"};
+constexpr std::array<std::string_view, 2> kDrawn = {"vs_main", "fs_main"};
 constexpr std::array<std::string_view, 3> kEntries = {"vs_main", "fs_main", "vs_shade"};
 
 }  // namespace
@@ -38,6 +40,18 @@ void create_morph_living(gpu::Device& device, gpu::PipelineSet& pipelines, Morph
   living.none_layout = make_layout(device, "morph.none", {}, wgpu::ShaderStage::Fragment);
   living.none_group = make_group(device, "morph.none", living.none_layout, {});
   living.staged.reserve(kMorphCasts);
+  if (morph.material_layout) {
+    living.p_material = pipelines.find("morph.living.material.draw");
+    living.p_material_blend = pipelines.find("morph.living.material.blend");
+    if (living.p_material == gpu::PipelineSet::kNone ||
+        living.p_material_blend == gpu::PipelineSet::kNone)
+      add_morph_draws(
+          device, pipelines, "morph.living.material",
+          gpu::create_shader(device, wgsl::morph, gpu::ShaderCut{kLivingMaterial, kDrawn}, "morph"),
+          make_pipeline_layout(device, "morph.living.material",
+                               {frame, morph.layout, morph.material_layout, relight.layout}),
+          &living.p_material, &living.p_material_blend);
+  }
   if (const uint32_t solid = pipelines.find("morph.living.draw"),
       blend = pipelines.find("morph.living.blend"), shade = pipelines.find("morph.shade");
       solid != gpu::PipelineSet::kNone && blend != gpu::PipelineSet::kNone &&
@@ -118,9 +132,16 @@ void draw_morph_living(const MorphLiving& living, const Morph& morph, const Reli
   pass.SetBindGroup(1, morph.group);
   pass.SetBindGroup(2, living.none_group);
   pass.SetBindGroup(3, relight.group);
+  uint32_t set = gpu::PipelineSet::kNone, worn = kNoMaterial;
   for (uint32_t k = 0; k < morph.drawn; k++) {
-    if (k == 0) pass.SetPipeline(pipelines.render(living.p_draw));
-    if (k == morph.solid) pass.SetPipeline(pipelines.render(living.p_blend));
+    const uint32_t material = morph.staged_material[k];
+    const bool made = material != kNoMaterial, solid = k < morph.solid;
+    const uint32_t wanted = made ? (solid ? living.p_material : living.p_material_blend)
+                                 : (solid ? living.p_draw : living.p_blend);
+    if (wanted != set) pass.SetPipeline(pipelines.render(set = wanted));
+    if (material != worn)
+      pass.SetBindGroup(2, made ? morph.materials[material] : living.none_group);
+    worn = material;
     pass.Draw(morph.index_counts[morph.staged_models[k]], 1, 0, k);
     rec.current().draws++;
   }

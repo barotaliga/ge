@@ -11,7 +11,7 @@
 //   a mesh with no skin is a rigid part bound whole to its node's joint;
 // - each skin's inverse bind matrices (a joint no skin names gets the inverse of its rest);
 // - each material's base colour factor (linear), and its base colour texture BAKED INTO PARTS:
-//   an embedded PNG (assets/image.hpp, palettes included) read at its TEXCOORD set (and its
+//   an embedded PNG or JPEG (assets/image.hpp, jpeg.hpp) read at its TEXCOORD set (and its
 //   KHR_texture_transform), each triangle taking the texel at its middle, linear, times the
 //   factor, as a part of its own a colour (`<material>#rrggbb`), the vertices two colours share
 //   split. A low-poly kit's colour atlas draws exactly, and every pass that draws parts draws

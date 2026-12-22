@@ -10,7 +10,7 @@
 //
 // ge:summary The 2D switch and the frame-time graph every classic game shares, their cvars and draw
 // ge:keywords scr_draw2d r_drawhud scr_timegraph r_timegraph scr_debuggraph
-// ge:keywords bottom-graph hud-switch screenshot frame-time viewsize view_rect
+// ge:keywords bottom-graph hud-switch screenshot frame-time viewsize view_rect view_box
 // ge:keywords screen_scale scr_scale centre-print centerprint console-letters
 // ge:skill ui console
 // ge:test tests/shooters_edge_screen_2d_test.cpp
@@ -99,6 +99,9 @@ struct ViewRect {
   int x = 0, y = 0, w = 0, h = 0;
 };
 ViewRect view_rect(int width, int height, int percent);
+// The same with a part of the screen asked for (GameScreen::view_box): `box` held inside the
+// screen, or `percent`'s rectangle where `box` is empty or wholly outside.
+ViewRect view_rect(int width, int height, int percent, const ViewRect& box);
 
 // The whole number every 2D element is drawn larger by on a `width` x `height` window: `setting`
 // (a game's scr_scale) 1..10 as given, past 10 held to it; 0 by the window: by the height on a

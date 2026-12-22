@@ -133,7 +133,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.cg_uselessnostalgia | MP: cg_uselessNostalgia | the old-style option toggle (menus' "nostalgia" setting) (default 0, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
 | cvar.cg_viewsize | cg_viewsize | Size of the 3D view in percent (registered here so the client can read it) (default 100, ARCHIVE) | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars_screen.cpp) |
 | cvar.cg_voicespritetime | MP: cg_voiceSpriteTime | how long the voice chat icon shows over a player, ms (default 6000, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
-| cvar.cg_wolfparticles | cg_wolfparticles | Draw the game's particle effects (default 1, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
+| cvar.cg_wolfparticles | cg_wolfparticles | Draw the game's particle effects (default 1, ARCHIVE) | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_zoomdefaultsniper | MP: cg_zoomDefaultSniper | the sniper scope's starting zoom (default 20, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
 | cvar.cg_zoomstepsniper | MP: cg_zoomstepsniper | zoom step per wheel click with the sniper scope (default 2, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
 | cvar.cl_allowdownload | cl_allowDownload | Download missing pk3s from the server (default 0, ARCHIVE) | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_net_cvars.cpp) |
@@ -216,7 +216,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| cvar.cg_shadows | cg_shadows | Shadow style, registered by the renderer so it can draw stencil shadows (0 off, 1 blob, 2 stencil, 3 projected) (default 1) | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars_screen.cpp) |
+| cvar.cg_shadows | cg_shadows | Shadow style, registered by the renderer so it can draw stencil shadows (0 off, 1 blob, 2 stencil, 3 projected) (default 1) | engine | done | rtcw/client/rtcw_effects.cpp: the soft one at 1; 2 and 3 draw none, as the stencil and projected kinds are not taken |
 | cvar.cg_skybox | cg_skybox | Registered by the renderer: draw the sky box (default 1) | game | missing | rank 3: not in our tree (no rtcw module) |
 | cvar.r_allowextensions | r_allowExtensions | Use any OpenGL extension at all (default 1, ARCHIVE LATCH) | engine | not-taken | our design: the GPU backend (engine/gpu over Dawn) picks device features itself (docs/rendering.md) |
 | cvar.r_ambientscale | r_ambientScale | Scale of the light grid's ambient light on models (default 0.5, CHEAT) | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars_map.cpp) |

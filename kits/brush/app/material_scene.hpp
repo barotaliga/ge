@@ -399,11 +399,13 @@ struct StageLayer {
 // One deform as a vertex shader applies it. kind 0: nothing. 1: along the normal by
 // v[0] + v[1] · table((v[2] + (x + y + z) · v[3]) + turn), the table `cycle`'s (Cycle's number).
 // 2: by the vector v. 3: along the normal by v[1] · sine table at (s · v[0] + v[2]) radians.
-// 4: the normal alone leaned by v[0], drifting with v[1] (what mirrors the eye crawls).
+// 4: the normal alone leaned by v[0], drifting with v[1] (what mirrors the eye crawls). 5: by 1's
+// value along the record's `rise` (`down` 1: against it), times how far the normal faces that way,
+// a vertex the value would send the other way left where it is (shorter the flatter `rise` lies).
 struct StageDeform {
   float v[4] = {};
   float turn = 0;
-  uint32_t kind = 0, cycle = 0, pad = 0;
+  uint32_t kind = 0, cycle = 0, down = 0;
 };
 // A run's fog volume on a frame. A vertex's fog coordinates: across, its dot with `distance`
 // plus distance[3]; down, from its depth under the fog's surface (its dot with `depth` plus
@@ -455,7 +457,9 @@ struct StageRecord {
   // A figure's burns (render/morph.hpp's MorphBurn: charred, embers, etched, seed), patches of
   // its skin by the warp's noise in its own frame; all 0: none.
   float burn[4] = {};
-  float rise[4] = {};  // alpha modes 3 and 4: the way up in the map, the upper bound
+  // Alpha modes 3 and 4 and deform 5: the way up in the map (a mesh's its fire's), then the modes'
+  // upper bound.
+  float rise[4] = {};
 };
 static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176 + 80 + 80 + 16 + 16);
 

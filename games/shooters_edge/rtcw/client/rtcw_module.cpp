@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
 #include "shooters_edge/rtcw/client/rtcw_play_words.hpp"
@@ -32,6 +33,7 @@ void add_settings(ge::console::Console& c, GameCvarValues& values, const GameBin
   add_rtcw_hand_cvars(c.cvars(), rtcw_own_hands());
   add_rtcw_play_words(c, rtcw_own_hands().playing);
   add_rtcw_view_cvars(c.cvars(), rtcw_own_view());
+  add_rtcw_effect_cvars(c.cvars(), rtcw_effects());
   for (const auto& screen : values.screens)
     if (auto* ours = dynamic_cast<RtcwGameScreen*>(screen.get()))
       add_rtcw_hud_cvars(c.cvars(), ours->on);

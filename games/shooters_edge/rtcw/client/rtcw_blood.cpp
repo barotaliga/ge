@@ -308,6 +308,7 @@ bool fly(Scene& s, Piece& p) {
 }  // namespace
 
 void bleed(Scene& s, const RtcwSceneHit& hit) {
+  if (!s.hits.effects.blood) return;
   RtcwHitBody body;
   const V3 at = of(hit.at);
   if (s.world.body && s.world.body(hit.body, &body)) {
@@ -339,6 +340,7 @@ void bleed(Scene& s, const RtcwSceneHit& hit) {
 }
 
 void blow_apart(Scene& s, const RtcwSceneHit& hit) {
+  if (!s.hits.effects.blood) return;
   RtcwHitBody body;
   if (!s.world.body || !s.world.body(hit.body, &body)) return;
   part_company(s, body, make_of(body.character), of(hit.way));

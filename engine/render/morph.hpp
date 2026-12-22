@@ -43,11 +43,11 @@
 //   ETCHED bleaches and pits it (an acid). All three 0: the shader skips it.
 // - THE BLOOD (`MorphBlood`): wounds as soaked patches with blood run down from them, fixed to the
 //   model's rest frame (frame 0), darkening as they dry. No wound: the shader skips it.
-// - THE SHADOW (`MorphDraw::flat`): a copy squashed flat onto the floor, black, see-through.
+// - THE SHADOW (`MorphDraw::flat`): a copy squashed flat onto the floor, black (a blob-shadow).
 // - ITS OWN SHADOW (`MorphDraw::self_shadow`): its parts shadow each other from `shade_dir`, by a
 //   depth tile of the figure from that light (`encode_morph_shadows`; docs/rendering.md).
+// - THE MATERIAL (`MorphSkin::has_material`): lit as the held weapon is (render/viewmodel.hpp).
 // - THE PASS: after the opaque world, depth tested and written, back faces culled, one draw each.
-// - THE CPU TWINS (`pose_morph`, `morph_texel`, `warp_cut`, `wound_cover`, ...): the shader's.
 // ge:summary Morph meshes drawn: vertex-animated models, frames blended on the GPU, tinted skins
 // ge:keywords burn charred embers etched morph_burn scorch-skin blood morph_blood morph_wound
 // ge:keywords wound_cover wound-stain blood-run soaked bloodied hole cut-out alpha see-through
@@ -56,7 +56,7 @@
 // ge:keywords dissolve materialize dematerialize spawn teleport fade-in fade-out warp_vertex
 // ge:keywords warp_field warp_cut pack_warp ash dust crumble burning-edge shimmer pinch worn-skin
 // ge:keywords create_morph prepare_morph encode_morph pose_morph morph_texel lazy-skin
-// ge:keywords pack_morph_atlas pack_morph_models skin-slots set_morph_slot slot_texels blob-shadow
+// ge:keywords pack_morph_atlas pack_morph_models skin-slots set_morph_slot material set_morph_probe
 // ge:skill render
 // ge:test tests/render_morph_test.cpp
 #pragma once
@@ -68,6 +68,7 @@
 #include <span>
 #include <vector>
 
+#include "assets/image.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
@@ -101,6 +102,15 @@ struct MorphSkin {
   uint32_t width = 0, height = 0;
   std::vector<uint8_t> rgba;   // sRGB, four a texel, rows from the top (a's ignored)
   std::vector<uint8_t> marks;  // one a texel (empty: all plain)
+  // THE MATERIAL, for a skin that has one (any of `normal` and `surface`): viewmodel::Skin's
+  // pictures, the same way (the normal's red along u and green up the picture; the surface's red
+  // the occlusion, green the roughness, blue the metalness; the emissive sRGB, times
+  // `emissive_rgb` and the draw's `glow`). With no emissive picture a glowing texel lights itself
+  // by its colour. A hole stays a hole; a tint is not read.
+  assets::Image normal = {}, surface = {}, emissive = {};
+  float emissive_rgb[3] = {1, 1, 1};
+  float rough = 0.5f, metal = 0;  // where there is no `surface` picture
+  bool has_material() const { return !normal.rgba.empty() || !surface.rgba.empty(); }
 };
 
 struct MorphModel {
@@ -172,7 +182,7 @@ struct MorphBlood {
 // twin of morph.wgsl's `wound_cover`.
 float wound_cover(const MorphWound& w, const float rest[3]);
 
-inline constexpr uint32_t kOwnSkin = ~0u, kNoSlot = ~0u;
+inline constexpr uint32_t kOwnSkin = ~0u, kNoSlot = ~0u, kNoMaterial = ~0u;
 
 struct MorphDraw {
   uint32_t model = 0;
@@ -203,6 +213,9 @@ struct MorphDraw {
   uint32_t skin = kOwnSkin;
   // A slot it wears instead (`set_morph_slot`), over `skin`; kNoSlot: none.
   uint32_t slot = kNoSlot;
+  // Lit as the material the skin it wears says it is, where that skin has one (off: by its colour
+  // alone, as a classic look draws it). A worn slot, a shell and a shadow never are.
+  bool material = true;
   // A SHELL (`shell_push` over 0): the model untextured, each point pushed this far out along its
   // normal (m), one flat colour `shell` (linear 0..1, in the scene's white) that no light changes;
   // drawn over a plain copy of the same model, usually see-through (`alpha`).
@@ -323,6 +336,18 @@ struct Morph {
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup group;
   uint32_t p_draw = 0, p_blend = 0;
+  // THE MATERIAL LOOK, made when a skin has one: each such skin's pictures and what a draw wearing
+  // it binds, its own two pipelines (the plain ones draw every other skin as they always have),
+  // and the skin each staged draw is lit by (kNoMaterial: none).
+  std::vector<wgpu::Texture> material_maps;
+  std::vector<wgpu::TextureView> material_views;
+  std::vector<wgpu::BindGroup> materials;  // a model each; null: no material
+  wgpu::BindGroupLayout material_layout;
+  wgpu::Sampler material_sampler;
+  wgpu::Texture no_room;
+  wgpu::TextureView no_room_view;
+  uint32_t p_material = 0, p_material_blend = 0;
+  std::vector<uint32_t> staged_material;
   std::vector<uint32_t> index_counts;  // a model each
   std::vector<uint8_t> staged;         // kMaxMorphDraws GpuDraws
   std::vector<uint32_t> staged_models;
@@ -359,6 +384,10 @@ void add_morph_draws(gpu::Device& device, gpu::PipelineSet& pipelines, std::stri
 // Writes `skin` into slot `slot`, stretched to the slot by the nearest texel (each keeps its mark).
 // False for a slot past the count or an empty skin.
 bool set_morph_slot(gpu::Device& device, Morph& morph, uint32_t slot, const MorphSkin& skin);
+// The room the materials reflect: a cube made `soft` (render/room_probe.hpp), or null for none. A
+// draw into one of that cube's own faces needs `MorphDraw::material` off: no pass reads the cube it
+// draws into.
+void set_morph_probe(gpu::Device& device, Morph& morph, const wgpu::TextureView* cube);
 // The CPU twin of the stretch: `skin` as the slot holds it, RGBA with the mark in alpha.
 std::vector<uint8_t> slot_texels(const MorphSkin& skin);
 // This frame's draws, relative to `view`'s eye.

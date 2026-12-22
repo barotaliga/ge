@@ -160,6 +160,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   warp[15] = float(kUnitM);
   const auto keep = [&](StageRecord record) {
     place_record(pass.eye.at, &mesh.place, &record);
+    std::copy_n(mesh.rise, 3, record.rise);  // its fog and lights move with its flames
     record.morph = morph;
     if (warped || burnt) std::copy_n(warp, 16, record.warp);
     if (warped) std::copy_n(mesh.warp_from, 3, record.warp_from);
