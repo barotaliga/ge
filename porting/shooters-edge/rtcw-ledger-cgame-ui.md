@@ -87,11 +87,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_gunY | cg_gunY "0" (cheat) | held weapon offset sideways (cheat) | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
 | cvar.cg_gunZ | cg_gunZ "0" (cheat) | held weapon offset up (cheat) | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
 | cvar.cg_centertime | cg_centertime "3"/"5" (cheat) | seconds a centre print stays on screen | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_runpitch | cg_runpitch "0.002" (archive) | view pitch change with speed | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_runroll | cg_runroll "0.005" (archive) | view roll with sideways speed | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_bobup | cg_bobup "0.005" (archive) | vertical view bob | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_bobpitch | cg_bobpitch "0.002" (archive) | pitch view bob | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_bobroll | cg_bobroll "0.002" (archive) | roll view bob | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_runpitch | cg_runpitch "0.002" (archive) | view pitch change with speed | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not register it yet |
+| cvar.cg_runroll | cg_runroll "0.005" (archive) | view roll with sideways speed | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not register it yet |
+| cvar.cg_bobup | cg_bobup "0.005" (archive) | vertical view bob | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not register it yet |
+| cvar.cg_bobpitch | cg_bobpitch "0.002" (archive) | pitch view bob | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not register it yet |
+| cvar.cg_bobroll | cg_bobroll "0.002" (archive) | roll view bob | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not register it yet |
 | cvar.cg_autoactivate | cg_autoactivate "1" (archive) | pick up items by walking over them instead of with the use key | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_emptyswitch | SP: cg_emptyswitch "0" (archive) | switch weapons automatically when the current one is empty | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_particleDist | SP: cg_particleDist "1024" (archive) | distance beyond which particles are not drawn | game | missing | rank 2: no RTCW client game; cvar not registered |
@@ -368,10 +368,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.footsplash | EV_FOOTSPLASH | splash footstep in shallow water | game | missing | rank 2: no RTCW client game event handling |
 | ev.footwade | EV_FOOTWADE | wading sound | game | missing | rank 2: no RTCW client game event handling |
 | ev.swim | EV_SWIM | swimming sound | game | missing | rank 2: no RTCW client game event handling |
-| ev.step_4 | EV_STEP_4 | stair step of 4 units: smooths the view height | game | missing | rank 2: no RTCW client game event handling |
-| ev.step_8 | EV_STEP_8 | stair step of 8 units | game | missing | rank 2: no RTCW client game event handling |
-| ev.step_12 | EV_STEP_12 | stair step of 12 units | game | missing | rank 2: no RTCW client game event handling |
-| ev.step_16 | EV_STEP_16 | stair step of 16 units | game | missing | rank 2: no RTCW client game event handling |
+| ev.step_4 | EV_STEP_4 | stair step of 4 units: smooths the view height | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not call it yet |
+| ev.step_8 | EV_STEP_8 | stair step of 8 units | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not call it yet |
+| ev.step_12 | EV_STEP_12 | stair step of 12 units | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not call it yet |
+| ev.step_16 | EV_STEP_16 | stair step of 16 units | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not call it yet |
 | ev.fall_short | EV_FALL_SHORT | short fall landing sound | game | missing | rank 2: no RTCW client game event handling |
 | ev.fall_medium | MP: EV_FALL_MEDIUM | medium fall: landing sound and the player's fall cry | game | missing | rank 2: no RTCW client game event handling |
 | ev.fall_far | MP: EV_FALL_FAR | far fall: landing sound and fall cry | game | missing | rank 2: no RTCW client game event handling |
@@ -475,9 +475,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.exert2 | EV_EXERT2 | exertion grunt 2 | game | missing | rank 2: no RTCW client game event handling |
 | ev.exert3 | EV_EXERT3 | exertion grunt 3 | game | missing | rank 2: no RTCW client game event handling |
 | ev.snowflurry | EV_SNOWFLURRY | snow flurry particles | game | missing | rank 2: no RTCW client game event handling |
-| ev.concussive | EV_CONCUSSIVE | concussion: shake and push the view | game | missing | rank 2: no RTCW client game event handling |
+| ev.concussive | EV_CONCUSSIVE | concussion: shake and push the view | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not call it yet |
 | ev.dust | EV_DUST | dust cloud particles | game | missing | rank 2: no RTCW client game event handling |
-| ev.rumble_efx | EV_RUMBLE_EFX | rumble: shake the camera by strength | game | missing | rank 2: no RTCW client game event handling |
+| ev.rumble_efx | EV_RUMBLE_EFX | rumble: shake the camera by strength | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not call it yet |
 | ev.gunsparks | EV_GUNSPARKS | bullet impact sparks | game | missing | rank 2: no RTCW client game event handling |
 | ev.flamethrower_effect | EV_FLAMETHROWER_EFFECT | flamethrower flame chunks from a non-player | game | missing | rank 2: no RTCW client game event handling |
 | ev.sniper_sound | EV_SNIPER_SOUND | sniper shot sound heard by all | game | missing | rank 2: no RTCW client game event handling |
@@ -695,7 +695,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
 | fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | done | rtcw/client/rtcw_blood.cpp: the pieces of gibs.cfg from the joints; a body without joints throws none |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | missing | rank 2: no RTCW client effects |
-| fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | missing | rank 2: no RTCW client effects |
+| fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not call it yet |
 | fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
 | fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, gpu_rtcw_things.cpp; not explosions, flames and entities |
 | fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | missing | rank 2: no RTCW client effects |
