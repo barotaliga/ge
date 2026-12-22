@@ -315,7 +315,11 @@ gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
     rules.lieutenant_charge_ms = r.set.lieutenant_charge_ms;
   }
   gc::RtcwMove m;
-  if (!single) m.gun = rtcw_match_gun_hold(r, slot);
+  if (!single) {
+    m.gun = rtcw_match_gun_hold(r, slot);
+    const std::string& told = r.seats[size_t(slot)].info;
+    m.auto_reload = std::atoi(g3::info_get(told, "cg_autoReload").c_str()) != 0;
+  }
   m.cmd = cmd;
   m.old_cmd = last;
   m.dice = {&r.dice, roll};

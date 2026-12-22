@@ -47,7 +47,10 @@ struct RtcwOwnHands {
   uint32_t held = 0;     // a bit a key, in the order of the words' table
   uint32_t pressed = 0;  // went down since the last move
   std::vector<RtcwHandsWord> words;
-  bool playing = false;  // the window is in a level of the campaign
+  bool playing = false;    // the window is in a level of the campaign
+  int32_t looked_at = 0;   // the client last under the crosshair, in a match
+  bool reloads = true;     // an empty weapon reloads by itself, in a match
+  int8_t match_setup = 0;  // the class and the weapon picked, as a match's moves carry them
   RtcwSelectKeys keys;
   RtcwZoomSettings zoom;
 };

@@ -32,28 +32,31 @@ void* made() { return new RtcwRemote(); }
 void freed(void* state) { delete static_cast<RtcwRemote*>(state); }
 
 JoinedEnd* end_of(Remote& r) {
-  RtcwRemote& q = rtcw_remote(r);
-  return q.join ? &q.shared : nullptr;
+  return rtcw_joined(rtcw_remote(r), [](auto& q) { return q.join ? &q.shared : nullptr; });
 }
 
 void to_server(Remote& r, const std::string& line) {
-  if (auto* join = rtcw_remote(r).join.get()) ge::gen3::client_command(join->end, line);
+  rtcw_joined(rtcw_remote(r), [&line](auto& q) {
+    if (q.join) ge::gen3::client_command(q.join->end, line);
+  });
 }
 
 std::string foot(const Remote& r, double& progress) {
-  const RtcwRemote& q = rtcw_remote(r);
-  return gen3_remote_foot(q, q.join.get(), progress);
+  return rtcw_joined(rtcw_remote(r), [&progress](const auto& q) {
+    return gen3_remote_foot(q, q.join.get(), progress);
+  });
 }
 
 void status(const Remote& r, std::vector<std::string>& lines) {
-  const RtcwRemote& q = rtcw_remote(r);
-  if (!q.join) return;
-  const RtcwSpClientEnd& end = q.join->end;
-  std::string line = "  in " + std::to_string(end.messages_in);
-  line.append(" messages, ").append(std::to_string(end.snapshots)).append(" snapshots; out ");
-  line.append(std::to_string(end.moves_out)).append(" moves; the player run ahead by ");
-  line.append(std::to_string(q.ahead.replayed)).append(" moves, ");
-  lines.push_back(line.append(std::to_string(q.ahead.misses)).append(" misses"));
+  rtcw_joined(rtcw_remote(r), [&lines](const auto& q) {
+    if (!q.join) return;
+    const auto& end = q.join->end;
+    std::string line = "  in " + std::to_string(end.messages_in);
+    line.append(" messages, ").append(std::to_string(end.snapshots)).append(" snapshots; out ");
+    line.append(std::to_string(end.moves_out)).append(" moves; the player run ahead by ");
+    line.append(std::to_string(q.ahead.replayed)).append(" moves, ");
+    lines.push_back(line.append(std::to_string(q.ahead.misses)).append(" misses"));
+  });
 }
 
 // A question this game has nothing to say to: whatever it is asked, the empty answer.
@@ -89,6 +92,9 @@ constexpr void answer_joined(NetModule& m) {
   m.remote_status = &status;
   m.remote_stop = &rtcw_remote_stop;
   m.remote_free = &freed;
+  m.remote_multiplayer = [](const Remote& r) {
+    return rtcw_remote(r).release == RtcwRelease::kMulti;
+  };
 }
 
 constexpr NetModule campaign_row() {

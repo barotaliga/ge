@@ -6,8 +6,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <numbers>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "camera/pose.hpp"
@@ -15,7 +17,11 @@
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/directed_music.hpp"
+#include "shooters_edge/client/map_line.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 
 namespace shooters_edge::client {
 
@@ -24,6 +30,7 @@ extern const ClientModule rtcw_client_module;  // rtcw_module.cpp
 namespace {
 
 constexpr float kWide = 640, kHigh = 480;
+constexpr float kToldY = 360, kToldCell = 8;  // what a player will come back as
 constexpr float kBand = 36;  // a scene's black bands: 85 of 100 of the height is seen
 
 }  // namespace
@@ -31,8 +38,11 @@ constexpr float kBand = 36;  // a scene's black bands: 85 of 100 of the height i
 RtcwGameScreen::RtcwGameScreen(const ClientModule& m, const ScreenSetup& setup)
     : GameScreen(m),
       pages(art, setup.binds, setup.console),
+      match_pages(art, setup.console),
       files_(setup.files),
-      shared_2d_(setup.shared_2d) {
+      shared_2d_(setup.shared_2d),
+      binds_(setup.binds),
+      console_(setup.console) {
   if (setup.console == nullptr) return;
   using ge::console::Args, ge::console::Console;
   setup.console->add_command("notebook",
@@ -46,6 +56,7 @@ void RtcwGameScreen::set_aside() {
   if (opened_) rtcw_play_files(nullptr);
   opened_ = false;
   pages.close();
+  match_pages.close();
   art = {};
   on = {};
 }
@@ -73,7 +84,9 @@ void RtcwGameScreen::open_files() {
   files->words = art.words;
   std::string why;  // a script the packs lack is silent
   read_rtcw_sound_book(files->open, &files->sounds, &why);
+  read_rtcw_voices(files->open, &files->voices, &why);
   pages.read(files->open);
+  match_pages.read(files->open);
   rtcw_play_files(std::move(files));
 }
 
@@ -98,11 +111,51 @@ bool RtcwGameScreen::demo_fov_y(const DemoState& ds, double /*own*/, bool /*reco
   return true;
 }
 
+bool RtcwGameScreen::direct_music(const MusicHear& hear, MusicAsk& ask) {
+  const RtcwDemoView* view = hear.shown != nullptr ? rtcw_demo_view(*hear.shown) : nullptr;
+  if (view == nullptr) return false;
+  const RtcwMusicNow now =
+      rtcw_music_follow(music_, view->music, hear.shown->levels, view->time_ms, hear.ended);
+  ask = {.file = std::string(now.file),
+         .loop = now.again,
+         .starts = now.starts,
+         .music = now.volume,
+         .sounds = now.all};
+  return true;
+}
+
 int32_t RtcwGameScreen::clock(const RtcwDemoView& view, double t) {
   constexpr double kMost = 100;  // ms: a stream that stopped holds the clock
   if (view.time_ms != told_ms_) told_ms_ = view.time_ms, told_at_ = t;
   return view.time_ms + int32_t(std::clamp((t - told_at_) * 1000, 0.0, kMost));
 }
+
+int32_t RtcwGameScreen::frames_a_second(double t) {
+  // Over the last few frames, so that it can be read.
+  double& oldest = drawn_at_[frames_++ % drawn_at_.size()];
+  const double took = t - std::exchange(oldest, t);
+  return took > 0 && frames_ > drawn_at_.size() ? int32_t(double(drawn_at_.size()) / took) : 0;
+}
+
+namespace {
+
+constexpr size_t kClockText = 13;  // when the level's clock started, in either release
+
+// What the menu's strip offers: a joined match's sides and votes, or the campaign's saves.
+void tell_menu(const RtcwDemoView& view, bool joined) {
+  menu::RtcwMenuNow& now = menu::rtcw_menu_now();
+  now.match = joined && view.release == ge::classic::RtcwRelease::kMulti;
+  now.players.clear();
+  now.votable = hud::kRtcwVoteAll;
+  if (!now.match || !view.match.texts) return;
+  now.votable = view.match.texts->votable;
+  const std::vector<hud::RtcwMatchPlayerText>& players = view.match.texts->players;
+  for (size_t n = 0; n < players.size(); ++n)
+    if (players[n].side != 0 && int32_t(n) != view.match.own)
+      now.players.push_back({int32_t(n), players[n].name});
+}
+
+}  // namespace
 
 bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
                                    const ge::hud::NetHistory* lag, int /*unanswered*/, double t,
@@ -111,10 +164,16 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   const RtcwDemoView* view = rtcw_demo_view(ds);
   if (view == nullptr) return false;
   open_files();
-  if (lag != nullptr)
+  tell_menu(*view, lag != nullptr);
+  if (lag != nullptr && view->release == ge::classic::RtcwRelease::kMulti) {
+    match_pages.pops_up = on.side_page;
+    match_pages.say_by_number = on.say_by_number;
+    match_pages.follow(*view, view->time_ms);
+  } else if (lag != nullptr) {
     pages.follow(*view, ds.map, ds.levels);
-  else if (view->waits)
+  } else if (view->waits) {
     rtcw_play_starts();
+  }
   // The note goes once the notebook was read.
   hud::RtcwHudMemory memory = view->hud;
   if (lag != nullptr) memory.note = pages.pages.notebook.news;
@@ -126,6 +185,10 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   in.words = &art.words;
   in.time = clock(*view, t);
   in.camera = view->camera;
+  in.corner = {.told_ms = view->time_ms, .message = view->message, .command = view->command};
+  in.corner.frames = frames_a_second(t);
+  if (view->texts && view->texts->size() > kClockText)
+    in.corner.begun = std::atoi((*view->texts)[kClockText].c_str());
   in.on = on;
   in.on.draw_2d = on.draw_2d && draw_2d != 0;
   in.on.status = on.status && draw_2d != 1;
@@ -137,6 +200,27 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     in.on.crosshair_x = on.crosshair_x + float(crosshair->offset[0]);
     in.on.crosshair_y = on.crosshair_y + float(crosshair->offset[1]);
   }
+  const bool plays = view->release == ge::classic::RtcwRelease::kMulti && view->match.texts;
+  if (plays) {
+    const server::BspMap* world = shared_2d_ != nullptr ? shared_2d_->world : nullptr;
+    const RtcwClearLine clear = [world](ge::shooter::Vec3f a, ge::shooter::Vec3f b) {
+      if (world == nullptr) return true;
+      const ge::shooter::Vec3f end = line_end(*world, a, b);
+      return end.x == b.x && end.y == b.y && end.z == b.z;
+    };
+    if (match.see(*view, ds, clear, in.time, lag != nullptr, binds_) && console_ != nullptr)
+      console_->execute("cmd score");
+    match.now.side_menu = match_pages.pages.sides_up();
+    rtcw_own_hands().match_setup = match_pages.pages.pick.setup();
+    in.match = &match.now;
+    if (!match_pages.told.empty() && match_pages.told_at >= memory.centre_since) {
+      memory.centre = match_pages.told;
+      memory.centre_since = match_pages.told_at;
+      memory.centre_y = kToldY;
+      memory.centre_cell = kToldCell;
+    }
+    memory.chosen = rtcw_play_weapon(view->release, memory.chosen);
+  }
   if (view->camera)
     for (const float y : {0.0f, kHigh - kBand}) {
       hud::RtcwHudOp& band = ops.emplace_back();
@@ -144,7 +228,7 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
       band.at = {0, y, kWide, kBand};
       band.tint = {0, 0, 0, 1};
     }
-  hud::rtcw_hud_ops(art.file, in, ops);
+  hud::rtcw_hud_ops(plays ? art.match_file : art.file, in, ops);
   draw_rtcw_hud(dl, art, ops, width, height);
   draw_screen_graph(dl, graph_, shared_2d_, t, width, height, std::max(1, height / 480));
   return true;

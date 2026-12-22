@@ -9,7 +9,9 @@
 
 #include <algorithm>
 
+#include "shooters_edge/rtcw/client/rtcw_held.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 
@@ -29,7 +31,9 @@ enum Event : int32_t {  // NOLINT(performance-enum-size): compared with the stat
   kSplashStep = 9,
   kSwim = 11,
   kFallSoft = 16,
+  kFallDeadly = 19,
   kFallHurt10 = 20,
+  kFallHurtLast = 23,
   kJumpPad = 24,
   kJump = 25,
   kWaterTouch = 26,
@@ -66,6 +70,7 @@ enum Event : int32_t {  // NOLINT(performance-enum-size): compared with the stat
   kFlakLast = 125,
   kExert = 126,
   kExertLast = 128,
+  kSpinUp = 104,
   kSniper = 135,
 };
 
@@ -169,6 +174,22 @@ constexpr Simple kSimple[] = {
     {"sound/weapons/mauser/mauserf1.wav", kSniper, Channel::kWeapon},
 };
 
+// What a match sounds otherwise, or alone; false: as the campaign.
+bool match_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
+  if (ask.event >= kFallDeadly && ask.event <= kFallHurtLast)
+    return add(out, "sound/multiplayer/land_hurt.wav", Channel::kAuto), true;
+  if (ask.event == kSpinUp) {
+    if (ask.weapon == gc::kRtcwWeaponPanzerfaust)
+      add(out, "sound/multiplayer/p_charge1.wav", Channel::kAuto);
+    return true;
+  }
+  if (ask.event == gc::kRtcwSpEventChangeWeapon)
+    return add(out, kRtcwSwitchSound, Channel::kAuto), true;
+  if (ask.event != kRtcwMatchGunMended) return false;
+  add(out, rtcw_weapon_sounds(gc::kRtcwWeaponMauser).reload, Channel::kWeapon);
+  return true;
+}
+
 bool simple_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
   for (const Simple& s : kSimple) {
     if (s.event != ask.event) continue;
@@ -192,13 +213,14 @@ void gib_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
 // Things ------------------------------------------------------------------------------------
 
 void pickup_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
-  const auto items = gc::rtcw_sp_items();
+  const auto items = ask.match ? gc::rtcw_mp_items() : gc::rtcw_sp_items();
   if (ask.parm < 1 || size_t(ask.parm) >= items.size()) return;
   const gc::RtcwSpItem& item = items[size_t(ask.parm)];
   if (ask.event == kPickupAll) return add(out, item.pickup_sound, Channel::kAuto, From::kEars);
   // A power or a flag is heard by all through the other event.
   const bool shared = item.kind == gc::kRtcwItemPowerup || item.kind == gc::kRtcwItemTeam;
-  add(out, shared ? "sound/items/n_health.wav" : item.pickup_sound, Channel::kAuto);
+  const std::string_view its = ask.match ? "sound/misc/w_pkup.wav" : "sound/items/n_health.wav";
+  add(out, shared ? its : item.pickup_sound, Channel::kAuto);
 }
 
 void use_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
@@ -264,6 +286,7 @@ constexpr RtcwWeaponSounds as(int32_t weapon, RtcwWeaponSounds sounds) {
   return sounds;
 }
 
+constexpr std::string_view kPackTossed = "sound/multiplayer/bag_toss.wav";
 constexpr RtcwWeaponSounds kWeapons[] = {
     {.weapon = gc::kRtcwWeaponKnife,
      .fire = {"sound/weapons/knife/knife_slash1.wav", "sound/weapons/knife/knife_slash2.wav"}},
@@ -333,7 +356,16 @@ constexpr RtcwWeaponSounds kWeapons[] = {
      .reload = "sound/weapons/tesla/tesla_reload.wav",
      .overheat = "sound/weapons/tesla/tesla_overheat.wav"},
     {.weapon = gc::kRtcwWeaponGauntlet, .fire = {kBoot}},
+    {.weapon = kRtcwHeldMedPack, .fire = {kPackTossed}},
+    {.weapon = kRtcwHeldAmmoPack, .fire = {kPackTossed}},
 };
+
+// A shot's echo reaches the ears from its own side, and only from so far.
+void echo_heard(std::string_view echo, float distance, RtcwHeard& out) {
+  constexpr float kFrom = 512, kTo = 4096;
+  if (echo.empty() || distance <= kFrom || distance >= kTo) return;
+  out.cues.push_back({std::string(echo), Channel::kWeapon, From::kToward, false});
+}
 
 bool thrown(int32_t weapon) {
   return weapon == gc::kRtcwWeaponGrenadeLauncher || weapon == gc::kRtcwWeaponGrenadePineapple ||
@@ -355,16 +387,18 @@ void shot_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
   const size_t choices = w.fire[1].empty() ? 1 : 2;
   const std::string_view fire = last ? w.last : w.fire[ask.roll % choices];
   add(out, fire, Channel::kWeapon);
-  constexpr float kEchoFrom = 512, kEchoTo = 4096;
-  if (fire.empty() || w.echo.empty() || ask.distance <= kEchoFrom || ask.distance >= kEchoTo)
-    return;
-  out.cues.push_back({std::string(w.echo), Channel::kWeapon, From::kToward, false});
+  if (!fire.empty()) echo_heard(rtcw_weapon_echo(ask.weapon, ask.match), ask.distance, out);
 }
 
-// A mounted gun's own event: it is heard as it shakes, then as any shot of it is.
+// A mounted gun's own event: it is heard as it shakes (in a match, from afar), then as any shot
+// of it is.
 void mounted_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
-  out.shakes.push_back({.05f, 100, 100});
-  add(out, kMountedGun, Channel::kWeapon);
+  if (ask.match) {
+    echo_heard("sound/multiplayer/mg42_far.wav", ask.distance, out);
+  } else {
+    out.shakes.push_back({.05f, 100, 100});
+    add(out, kMountedGun, Channel::kWeapon);
+  }
   shot_heard(ask, out);
 }
 
@@ -383,24 +417,37 @@ struct Blast {
   RtcwCueShake shake;
   std::string_view sound = kBlast;
   std::string_view far = {};  // heard by everyone, wherever
+  float ahead = 0;            // in a match: how near the ears the far sound stands
 };
 constexpr Blast kBlasts[] = {
-    {gc::kRtcwWeaponGrenadeLauncher, {.15f, 1000, 600}},
-    {gc::kRtcwWeaponGrenadePineapple, {.15f, 1000, 600}},
-    {gc::kRtcwWeaponPanzerfaust, {.15f, 800, 1000}},
-    {gc::kRtcwWeaponMortar, {.15f, 600, 700}},
+    {gc::kRtcwWeaponGrenadeLauncher, {.15f, 1000, 600}, kBlast, {}, 1400},
+    {gc::kRtcwWeaponGrenadePineapple, {.15f, 1000, 600}, kBlast, {}, 1400},
+    {gc::kRtcwWeaponPanzerfaust, {.15f, 800, 1000}, kBlast, {}, 800},
+    {gc::kRtcwWeaponMortar, {.15f, 600, 700}, kBlast, {}, 1200},
     {gc::kRtcwWeaponDynamite,
      {.25f, 2800, 8192},
      "sound/weapons/dynamite/dynamite_exp.wav",
-     "sound/weapons/dynamite/dynamite_exp_dist.wav"},
-    {gc::kRtcwWeaponVeryBigExplosion, {.2f, 1000, 1200}},
+     "sound/weapons/dynamite/dynamite_exp_dist.wav",
+     400},
+    {gc::kRtcwWeaponVeryBigExplosion, {.2f, 1000, 1200}, kBlast, {}, 800},
 };
 
-void blast_heard(int32_t weapon, RtcwHeard& out) {
+// A match's blast from afar: from its own side, once the shaking of the view can't tell it.
+void far_blast_heard(const Blast& b, float distance, RtcwHeard& out) {
+  constexpr float kFrom = 1200, kTo = 8000;
+  if (distance <= kFrom || distance >= kTo) return;
+  const std::string_view name = b.far.empty() ? "sound/multiplayer/artillery_exp01.wav" : b.far;
+  out.cues.push_back({std::string(name), Channel::kWeapon, From::kToward, false, b.ahead});
+}
+
+void blast_heard(const RtcwSoundAsk& ask, int32_t weapon, RtcwHeard& out) {
   for (const Blast& b : kBlasts) {
     if (b.weapon != weapon) continue;
     add(out, b.sound, Channel::kAuto, From::kPlace);
-    add(out, b.far, Channel::kAuto, From::kEars);
+    if (ask.match)
+      far_blast_heard(b, ask.distance, out);
+    else
+      add(out, b.far, Channel::kAuto, From::kEars);
     out.shakes.push_back(b.shake);
   }
   if (weapon == gc::kRtcwWeaponKnife)
@@ -416,7 +463,7 @@ void body_hit_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
   if (ask.weapon != gc::kRtcwWeaponGrenadeLauncher && ask.weapon != gc::kRtcwWeaponPanzerfaust)
     return;
   out.shakes.push_back({.1f, 500, 100});
-  blast_heard(ask.weapon, out);
+  blast_heard(ask, ask.weapon, out);
 }
 
 void flesh_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
@@ -476,6 +523,7 @@ constexpr Answer kAnswers[] = {
     {kExert, kExertLast, voice_heard},
     {kGib, kGib, gib_heard},
     {kLidBounce, kLidBounce, lid_heard},
+    {kRtcwMatchGunFlesh, kRtcwMatchGunFlesh, flesh_heard},
 };
 
 }  // namespace
@@ -486,13 +534,15 @@ void RtcwStepTurn::turn(uint32_t roll) {
 }
 
 void rtcw_event_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
+  if (ask.match && match_heard(ask, out)) return;
   if (simple_heard(ask, out)) return;
   for (const Answer& a : kAnswers)
     if (ask.event >= a.first && ask.event <= a.last) return a.heard(ask, out);
-  if (ask.event == gc::kRtcwSpEventGrenadeSuicide) blast_heard(gc::kRtcwWeaponGrenadeLauncher, out);
+  if (ask.event == gc::kRtcwSpEventGrenadeSuicide)
+    blast_heard(ask, gc::kRtcwWeaponGrenadeLauncher, out);
   if (ask.event == kMissileMiss || ask.event == kSpitHit || ask.event == kSpitMiss)
-    blast_heard(ask.weapon, out);
-  if (ask.event == kLargeBlast) blast_heard(gc::kRtcwWeaponVeryBigExplosion, out);
+    blast_heard(ask, ask.weapon, out);
+  if (ask.event == kLargeBlast) blast_heard(ask, gc::kRtcwWeaponVeryBigExplosion, out);
   if (ask.event == kSmallBlast) {
     add(out, kBlast, Channel::kAuto, From::kPlace);
     out.shakes.push_back({.05f, 300, 300});
@@ -508,7 +558,7 @@ void rtcw_event_heard(const RtcwSoundAsk& ask, RtcwHeard& out) {
 
 void rtcw_wall_heard(const RtcwWallHit& hit, RtcwHeard& out) {
   constexpr float kNear = 384;
-  if (hit.weapon == gc::kRtcwWeaponKnife) return blast_heard(hit.weapon, out);
+  if (hit.weapon == gc::kRtcwWeaponKnife) return blast_heard({}, hit.weapon, out);
   if (hit.sparks) add(out, whine(hit.roll), Channel::kAuto, From::kPlace);
   if (hit.into_water) return;
   const uint32_t roll = hit.roll >> 5;
@@ -524,6 +574,13 @@ const RtcwWeaponSounds& rtcw_weapon_sounds(int32_t weapon) {
   for (const RtcwWeaponSounds& w : kWeapons)
     if (w.weapon == weapon) return w;
   return kNone;
+}
+
+std::string_view rtcw_weapon_echo(int32_t weapon, bool match) {
+  if (match && weapon == gc::kRtcwWeaponThompson) return "sound/multiplayer/thompson_far.wav";
+  if (match && weapon == gc::kRtcwWeaponVenom) return "sound/multiplayer/venom_far.wav";
+  if (match && weapon == gc::kRtcwWeaponPanzerfaust) return "sound/multiplayer/artillery_exp01.wav";
+  return rtcw_weapon_sounds(weapon).echo;
 }
 
 std::string_view rtcw_grenade_tick(int32_t before_ms, int32_t now_ms) {

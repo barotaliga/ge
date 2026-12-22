@@ -7,6 +7,7 @@
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -57,7 +58,17 @@ constexpr gs::GameWord kWords[] = {
      "savegame"},
 };
 
+std::atomic<int> campaigns_here = 0;
+// A campaign counted for as long as it lives, on whatever thread that is.
+struct Counted {
+  Counted() { ++campaigns_here; }
+  ~Counted() { --campaigns_here; }
+  Counted(const Counted&) = delete;
+  Counted& operator=(const Counted&) = delete;
+};
+
 struct Game {
+  Counted counted;
   gc::content::SearchPath files;
   std::string root;
   gs::ServerConfig told;
@@ -412,6 +423,8 @@ const gs::ServerGame& rtcw_campaign_game() {
 }
 
 RtcwSpServe& rtcw_campaign_serve(void* game) { return of(game).serve; }
+
+bool rtcw_campaign_served_here() { return campaigns_here > 0; }
 
 std::string rtcw_save_path(const std::string& root, std::string_view slot) {
   constexpr std::string_view kPlain =

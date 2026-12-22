@@ -13,6 +13,7 @@
 // ge:keywords rtcw add_rtcw_hud_cvars add_rtcw_view_cvars rtcw_own_view cg_cursorhints cg_hudalpha
 // ge:keywords cg_drawcrosshair cg_crosshairalpha cg_reticlebrightness cg_drawspreadscale
 // ge:keywords cg_bobup cg_runpitch cg_footsteps com_blood cg_drawgun
+// ge:keywords cg_drawtimer cg_drawfps cg_drawsnapshot cg_drawnotifytext
 // ge:skill console ui
 // ge:test tests/rtcw_cvars_play_test.cpp
 #pragma once
@@ -27,7 +28,15 @@ class Cvars;
 
 namespace shooters_edge::client {
 
+// What of a match's callouts (rtcw_voices.hpp) and chat reaches the player.
+struct RtcwCallSwitches {
+  int32_t sign_ms = 6000;  // the usual sign; one with a meaning of its own stays twice that
+  bool side_only = false;  // nothing said to everyone
+  bool no_taunts = false, no_voices = false, no_lines = false;
+};
+
 struct RtcwOwnView {
+  RtcwCallSwitches calls;
   ge::classic::StrideFeel stride;
   bool footsteps = true;  // steps, splashes and strokes in water heard
 };

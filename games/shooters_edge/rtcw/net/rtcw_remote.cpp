@@ -1,4 +1,4 @@
-// ge:summary The campaign's half of the shared join: the move, the choice, the zoom and the eye
+// ge:summary Either release's half of the shared join: the move, the choice, the zoom and the eye
 // ge:keywords rtcw remote join hands-move own-events weapon-switch zoom view_own server-words
 // ge:skill net shooter
 // ge:test tests/rtcw_remote_test.cpp
@@ -18,6 +18,7 @@
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
 
 namespace shooters_edge::net {
@@ -61,11 +62,13 @@ int8_t step_of(int units, int32_t most) {
 }
 
 // The server's clock as it has run on since the newest snapshot.
-int32_t server_now(const RtcwRemote& q, int32_t now_ms) {
+template <class Q>
+int32_t server_now(const Q& q, int32_t now_ms) {
   return q.join->end.stream.newest.server_time + (now_ms - q.snapshot_ms);
 }
 
-RtcwCommand hands_move(const Remote& r, const RtcwRemote& q, int32_t now_ms) {
+template <RtcwRelease kRelease>
+RtcwCommand hands_move(const Remote& r, const RtcwJoined<kRelease>& q, int32_t now_ms) {
   const Player& me = q.join->end.stream.newest.player;
   RtcwCommand move;
   move.server_time = std::max(server_now(q, now_ms), q.move_time + 1);
@@ -82,7 +85,7 @@ RtcwCommand hands_move(const Remote& r, const RtcwRemote& q, int32_t now_ms) {
   if ((buttons & sh::kButtonUse) != 0) down |= gc::kRtcwButtonActivate;
   move.buttons = uint8_t(down);
   cl::rtcw_hands_command(cl::rtcw_own_hands(), move);
-  if (me.persistant[gc::rtcw_player_look(gc::RtcwRelease::kSingle).gun_kept] != 0)
+  if (me.persistant[gc::rtcw_player_look(kRelease).gun_kept] != 0)
     move.forward_move = move.right_move = move.up_move = move.kick = 0;
   // A key held brings the dead back; one that a page or the console has is not held.
   const bool any = (move.buttons & ~gc::kRtcwButtonWalking) != 0 || move.weapon_buttons != 0 ||
@@ -91,13 +94,17 @@ RtcwCommand hands_move(const Remote& r, const RtcwRemote& q, int32_t now_ms) {
     move.buttons |= uint8_t(gc::kRtcwButtonTalk);
   else if (any)
     move.buttons |= uint8_t(gc::kRtcwButtonAny);
+  if constexpr (kRelease == gc::RtcwRelease::kMulti) {
+    move.identify_client = int8_t(cl::rtcw_own_hands().looked_at);
+    move.class_setup = cl::rtcw_own_hands().match_setup;
+  }
   move.weapon = uint8_t(q.select.chosen);
   move.holdable = uint8_t(q.select.held);
   return move;
 }
 
 // One word of the player's for a weapon, an item or the zoom.
-void take_word(RtcwRemote& q, const cl::RtcwHandsWord& w, const cl::RtcwSelectSeen& seen) {
+void take_word(RtcwOwnHalf& q, const cl::RtcwHandsWord& w, const cl::RtcwSelectSeen& seen) {
   const cl::RtcwOwnHands& hands = cl::rtcw_own_hands();
   const auto zooms = [&](bool closer) {
     cl::rtcw_zoom_key(q.zoom, hands.zoom, seen.ps.weapon, closer);
@@ -110,13 +117,13 @@ void take_word(RtcwRemote& q, const cl::RtcwHandsWord& w, const cl::RtcwSelectSe
 }
 
 // What the snapshot says happened to the player, for the choice of weapon.
-void own_events(RtcwRemote& q, const cl::RtcwSelectSeen& seen) {
+void own_events(RtcwOwnHalf& q, const cl::RtcwSelectSeen& seen) {
   const Player& me = seen.ps;
   if (q.events_taken < 0 || q.events_taken > me.event_sequence) q.events_taken = me.event_sequence;
   const int32_t first = std::max(q.events_taken, me.event_sequence - gc::kRtcwMaxEvents);
   for (int32_t n = first; n < me.event_sequence; ++n) {
     const auto slot = size_t(n & (gc::kRtcwMaxEvents - 1));
-    const int32_t event = me.events[slot] & ~kEventCount;
+    const int32_t event = cl::rtcw_play_event(q.select.release, me.events[slot] & ~kEventCount);
     if (event >= gc::kRtcwSpEventFire && event <= gc::kRtcwSpEventFireLast)
       cl::rtcw_select_fired(q.select, me.weapon);
     else if (event == gc::kRtcwSpEventNoAmmo)
@@ -132,16 +139,17 @@ void own_events(RtcwRemote& q, const cl::RtcwSelectSeen& seen) {
 }
 
 // The choice as it now stands: each change of weapon zooms, and is kept to be heard.
-void choice_made(RtcwRemote& q, int32_t now) {
+void choice_made(RtcwOwnHalf& q, int32_t now) {
   for (const cl::RtcwSwitch& s : q.select.switches) {
     cl::rtcw_zoom_weapon(q.zoom, cl::rtcw_own_hands().zoom, s.from, s.to, now);
-    q.heard.push_back(s);
+    // In a match an event tells the change.
+    if (q.select.release == gc::RtcwRelease::kSingle) q.heard.push_back(s);
   }
   q.select.switches.clear();
 }
 
 // The mouse's turn since the last step made slower by the lens.
-void slow_turn(Remote& r, RtcwRemote& q) {
+void slow_turn(Remote& r, RtcwOwnHalf& q) {
   if (q.view_known && q.lens.turn != 1) {
     constexpr float kRound = 360;
     const auto slowed = [&q](float was, float is) {
@@ -155,32 +163,81 @@ void slow_turn(Remote& r, RtcwRemote& q) {
   q.view_known = true;
 }
 
-struct RtcwRemoteGame : Gen3RemoteGame<RtcwSpEndGame, RtcwRemote> {
+constexpr int32_t kLives = 4;  // the kept value that counts a match's lives
+
+bool watches(const Player& ps) { return (ps.move_flags & gc::kRtcwFlagFollow) != 0; }
+
+// What the server says of the move: how long a class's tools take to charge, and the length the
+// moves are cut into.
+void told_rules(RtcwJoined<RtcwRelease::kMulti>& q) {
+  const auto& strings = q.join->end.stream.game.strings;
+  const std::string& info = strings[size_t(ge::gen3::kCsServerInfo)];
+  const std::string& system = strings[size_t(ge::gen3::kCsSystemInfo)];
+  gc::RtcwMoveRules& rules = q.ahead.rules;
+  const auto number = [](const std::string& from, const char* key, int32_t unset) {
+    const std::string told = ge::gen3::packet_info_value(from, key);
+    return told.empty() ? unset : int32_t(std::atoi(told.c_str()));
+  };
+  rules.game_type = number(info, "g_gametype", gc::kRtcwGameObjective);
+  rules.soldier_charge_ms = number(info, "g_soldierChargeTime", 20000);
+  rules.engineer_charge_ms = number(info, "g_engineerChargeTime", 30000);
+  rules.medic_charge_ms = number(info, "g_medicChargeTime", 45000);
+  rules.lieutenant_charge_ms = number(info, "g_LTChargeTime", 40000);
+  constexpr int32_t kUsualMs = 8, kLongestMs = 33;
+  const bool cut = number(system, "pmove_fixed", 0) != 0;
+  q.ahead.fixed_ms =
+      cut ? std::clamp(number(system, "pmove_msec", kUsualMs), kUsualMs, kLongestMs) : 0;
+}
+
+// A match's keys of the user info that no setting of the window holds yet.
+constexpr std::pair<const char*, const char*> kMatchInfo[] = {{"model", "multi"},
+                                                              {"color", "4"},
+                                                              {"sex", "male"},
+                                                              {"cl_anonymous", "0"},
+                                                              {"cg_predictItems", "1"}};
+
+template <RtcwRelease kRelease>
+struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kRelease>> {
+  using Q = RtcwJoined<kRelease>;
+  using Tell = typename Gen3RemoteGame<RtcwEndGame<kRelease>, Q>::Tell;
+  static constexpr bool kMatch = kRelease == RtcwRelease::kMulti;
   static constexpr const ge::gen3::PackGame& kPacks = kRtcwPackGame;
 
-  static RtcwRemote& state(Remote& r) { return rtcw_remote(r); }
+  static Q& state(Remote& r) {
+    if constexpr (kMatch)
+      return rtcw_remote(r).multi;
+    else
+      return rtcw_remote(r).single;
+  }
 
   static std::string user_info(Remote& r, const JoinConfig& cfg) {
     std::string info;
     ge::gen3::packet_info_set(info, "name", cfg.name);
     ge::gen3::packet_info_set(info, "rate", std::to_string(std::max(cfg.rate, 1000)));
     ge::gen3::packet_info_set(info, "snaps", "20");
-    ge::gen3::packet_info_set(info, "model", "bj2");
+    if constexpr (kMatch)
+      for (const auto& [key, value] : kMatchInfo) ge::gen3::packet_info_set(info, key, value);
+    else
+      ge::gen3::packet_info_set(info, "model", "bj2");
     ge::gen3::packet_info_set(info, "head", "default");
     ge::gen3::packet_info_set(info, "handicap", "100");
     ge::gen3::packet_info_set(info, "cg_autoactivate", "1");
     if (!cfg.password.empty()) ge::gen3::packet_info_set(info, "password", cfg.password);
+    if constexpr (kMatch) ge::gen3::packet_info_set(info, "cg_autoReload", "1");
     if (r.setting)
-      if (const std::string takes = r.setting("cg_autoactivate"); !takes.empty())
-        ge::gen3::packet_info_set(info, "cg_autoactivate", takes);
+      tell_info(r, [&info](const auto& key, const auto& value) {
+        ge::gen3::packet_info_set(info, key, value);
+      });
     return info;
   }
   static void tell_info(Remote& r, const Tell& tell) {
-    if (const std::string takes = r.setting("cg_autoactivate"); !takes.empty())
-      tell("cg_autoactivate", takes);
+    for (const char* key : {"cg_autoactivate", "cg_autoReload"}) {
+      if (!kMatch && key == std::string_view("cg_autoReload")) continue;
+      if (const std::string is = r.setting(key); !is.empty()) tell(key, is);
+    }
   }
 
-  static void read_begin(cl::Demo& d) { cl::rtcw_play_begin(d, gc::RtcwRelease::kSingle); }
+  static void read_begin(cl::Demo& d) { cl::rtcw_play_begin(d, kRelease); }
   // A step may read several snapshots and draws the last: what each has for the server is kept.
   static cl::DemoRead read(cl::Demo& d, std::string& error) {
     const cl::DemoRead got = cl::rtcw_play_next(d, error);
@@ -196,9 +253,7 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwSpEndGame, RtcwRemote> {
             float(me.delta_angles[2]) * kDegrees};
   }
 
-  static RtcwCommand move(Remote& r, RtcwRemote& q, int32_t now_ms) {
-    return hands_move(r, q, now_ms);
-  }
+  static RtcwCommand move(Remote& r, Q& q, int32_t now_ms) { return hands_move(r, q, now_ms); }
 
   static bool view_ms(const cl::DemoModuleView* view, double& ms) {
     const auto* own = dynamic_cast<const cl::RtcwDemoView*>(view);
@@ -210,7 +265,7 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwSpEndGame, RtcwRemote> {
     cl::rtcw_view_between(was, is, t, out, {});
   }
 
-  static void weapon_key(Remote&, RtcwRemote&, int key) {
+  static void weapon_key(Remote&, Q&, int key) {
     auto& words = cl::rtcw_own_hands().words;
     if (key == kKeys.next || key == kKeys.before)
       words.push_back({key == kKeys.next ? "weapnext" : "weapprev", 0});
@@ -218,15 +273,25 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwSpEndGame, RtcwRemote> {
       words.push_back({"weaponbank", key});
   }
 
-  static void snapshot(Remote& r, RtcwRemote& q) {
+  static void snapshot(Remote& r, Q& q) {
     const Player& me = q.join->end.stream.newest.player;
     const int32_t now = server_now(q, int32_t(r.now_us / 1000));
+    if constexpr (kMatch) {
+      const int32_t lives = me.persistant[kLives];
+      const bool another = lives != std::exchange(q.lives, lives) || watches(me);
+      if (another && me.weapon != q.select.chosen) {
+        cl::rtcw_select_reborn(q.select, {me, now});
+        q.zoom = {};
+        q.zoom.release = kRelease;
+        cl::rtcw_zoom_weapon(q.zoom, cl::rtcw_own_hands().zoom, 0, me.weapon, now);
+      }
+    }
     own_events(q, {me, now});
     cl::rtcw_select_frame(q.select, {me, now});
     choice_made(q, now);
   }
 
-  static void playing(Remote& r, RtcwRemote& q, double /*wall_s*/) {
+  static void playing(Remote& r, Q& q, double /*wall_s*/) {
     slow_turn(r, q);
     const cl::RtcwSelectSeen seen{q.join->end.stream.newest.player,
                                   server_now(q, int32_t(r.now_us / 1000))};
@@ -236,12 +301,15 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwSpEndGame, RtcwRemote> {
   }
 
   // A level begins, or a save is loaded: the choice, the zoom and the run ahead with it.
-  static void level(Remote& r, RtcwRemote& q) {
+  static void level(Remote& r, Q& q) {
     // The server turns the player the way a level or a save has him from a view of nought.
     r.view = {};
     q.view_was = {};
     q.select = {};
+    q.select.release = kRelease;
     q.zoom = {};
+    q.zoom.release = kRelease;
+    q.lives = -1;
     q.lens = {};
     q.events_taken = -1;
     q.view_known = false;
@@ -249,23 +317,24 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwSpEndGame, RtcwRemote> {
     q.solids = {};
     q.tracer.reset();
     q.ahead = {};
+    q.ahead.solids = &q.solids;
+    if constexpr (kMatch) told_rules(q);
     cl::rtcw_own_hands().words.clear();
     cl::rtcw_own_hands().playing = true;
   }
 
-  static void stuffed(Remote& r, RtcwRemote& q, const std::string& line) {
+  static void stuffed(Remote& r, Q& q, const std::string& line) {
     if (line.starts_with(kToServer))
       ge::gen3::client_command(q.join->end, line.substr(1));
     else if (line == kOver)
       r.own_run.emplace_back("credits");
   }
 
-  static bool ahead(Remote& r, RtcwRemote& q, bool fresh, double wall_s,
-                    std::vector<std::string>& said);
+  static bool ahead(Remote& r, Q& q, bool fresh, double wall_s, std::vector<std::string>& said);
 };
 
 // The lens as it stands now, and what the HUD shows of it, on the drawn view's own clock.
-void see_through(const Remote& r, RtcwRemote& q, const Player& me, int32_t now,
+void see_through(const Remote& r, RtcwOwnHalf& q, const Player& me, int32_t now,
                  cl::RtcwDemoView& v) {
   const std::string told = r.setting ? r.setting("fov") : std::string();
   const float own = told.empty() ? kLens.fov : std::strtof(told.c_str(), nullptr);
@@ -284,8 +353,9 @@ void see_through(const Remote& r, RtcwRemote& q, const Player& me, int32_t now,
   }
 }
 
-bool RtcwRemoteGame::ahead(Remote& r, RtcwRemote& q, bool /*fresh*/, double wall_s,
-                           std::vector<std::string>& /*said*/) {
+template <RtcwRelease kRelease>
+bool RtcwRemoteGame<kRelease>::ahead(Remote& r, Q& q, bool /*fresh*/, double wall_s,
+                                     std::vector<std::string>& /*said*/) {
   cl::DemoState& st = r.demo.state;
   const auto* told = cl::rtcw_demo_view(st);
   if (told == nullptr) return false;
@@ -299,9 +369,11 @@ bool RtcwRemoteGame::ahead(Remote& r, RtcwRemote& q, bool /*fresh*/, double wall
     return gen3_remote_detail::setting_number(r, name, unset);
   };
   q.ahead.off = number("cg_nopredict", 0) != 0 || !r.predict;
+  q.ahead.reloads = cl::rtcw_own_hands().reloads;
   q.ahead.error_decay_ms = number("cg_errordecay", 100);
   sh::Vec3f drawn;
-  const bool ran = ge::gen3::run_ahead_step<RtcwAheadGame>(q.ahead, q.join->end, wall_s, drawn);
+  const bool ran =
+      ge::gen3::run_ahead_step<RtcwAheadGame<kRelease>>(q.ahead, q.join->end, wall_s, drawn);
   if (v.camera) {
     st.eye = v.camera_at;
     st.angles = v.camera_angles;
@@ -321,7 +393,10 @@ bool RtcwRemoteGame::ahead(Remote& r, RtcwRemote& q, bool /*fresh*/, double wall
     st.angles.x += q.lens.sway_pitch;
     st.angles.y += q.lens.sway_yaw;
   }
-  v.scene.hand.shown = !cl::rtcw_held_hidden(v.player, {.chosen = q.select.chosen});
+  Player hands = v.player;
+  hands.weapon = cl::rtcw_play_held(kRelease, hands.weapon);
+  const int32_t chosen = cl::rtcw_play_held(kRelease, q.select.chosen);
+  v.scene.hand.shown = !cl::rtcw_held_hidden(hands, {.chosen = chosen});
   return on;
 }
 
@@ -338,31 +413,50 @@ RtcwRemote& rtcw_remote(Remote& r) {
 }
 const RtcwRemote& rtcw_remote(const Remote& r) { return rtcw_remote(const_cast<Remote&>(r)); }
 
-bool rtcw_remote_user_info(Remote& r) { return gen3_remote_settings<RtcwRemoteGame>(r); }
+template <class F>
+decltype(auto) with_release(RtcwRelease release, F&& f) {
+  return release == RtcwRelease::kSingle ? f(RtcwRemoteGame<RtcwRelease::kSingle>{})
+                                         : f(RtcwRemoteGame<RtcwRelease::kMulti>{});
+}
+
+bool rtcw_remote_user_info(Remote& r) {
+  return with_release(rtcw_remote(r).release,
+                      [&r](auto game) { return gen3_remote_settings<decltype(game)>(r); });
+}
 
 void rtcw_remote_start(Remote& r, const JoinConfig& cfg) {
-  rtcw_remote(r) = RtcwRemote{};
-  gen3_remote_start<RtcwRemoteGame>(r, cfg);
+  RtcwRemote& q = rtcw_remote(r);
+  // The campaign is played alone, on a server in this program; every other server is a match's.
+  const bool campaign = ge::gen3::this_machine(r.server) && rtcw_campaign_served_here();
+  q = RtcwRemote{};
+  q.release = campaign ? RtcwRelease::kSingle : RtcwRelease::kMulti;
+  with_release(q.release, [&](auto game) { gen3_remote_start<decltype(game)>(r, cfg); });
 }
 
 RemoteStep rtcw_remote_step(Remote& r, double wall_s, std::vector<std::string>& said) {
-  return gen3_remote_step<RtcwRemoteGame>(r, wall_s, said);
+  return with_release(rtcw_remote(r).release,
+                      [&](auto game) { return gen3_remote_step<decltype(game)>(r, wall_s, said); });
 }
 
 void rtcw_remote_world(Remote& r, const ge::brush::Map* level) {
-  RtcwRemote& q = rtcw_remote(r);
-  q.ahead = {};
-  q.solids = {};
-  q.tracer.reset();
-  if (level == nullptr || level->models.empty()) return;
-  q.tracer = std::make_shared<ge::brush::BrushTracer>(*level, ge::brush::TraceRules::q3);
-  q.solids.map = server::rtcw_brush_collide(*q.tracer);
-  q.ahead.solids = &q.solids;
+  rtcw_joined(rtcw_remote(r), [level]<RtcwRelease kRelease>(RtcwJoined<kRelease>& q) {
+    const gc::RtcwMoveRules rules = q.ahead.rules;
+    const int32_t fixed = q.ahead.fixed_ms;
+    q.ahead = {};
+    q.ahead.rules = rules;
+    q.ahead.fixed_ms = fixed;
+    q.solids = {};
+    q.tracer.reset();
+    if (level == nullptr || level->models.empty()) return;
+    q.tracer = std::make_shared<ge::brush::BrushTracer>(*level, ge::brush::TraceRules::q3);
+    q.solids.map = server::rtcw_brush_collide(*q.tracer);
+    q.ahead.solids = &q.solids;
+  });
 }
 
 void rtcw_remote_stop(Remote& r) {
   cl::rtcw_own_hands().playing = false;
-  gen3_remote_stop<RtcwRemoteGame>(r);
+  with_release(rtcw_remote(r).release, [&r](auto game) { gen3_remote_stop<decltype(game)>(r); });
 }
 
 }  // namespace shooters_edge::net

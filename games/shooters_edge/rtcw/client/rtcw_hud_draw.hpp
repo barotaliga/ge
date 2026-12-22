@@ -30,7 +30,7 @@
 namespace shooters_edge::client {
 
 struct RtcwHudArt : ge::gen3::PictureBook {
-  hud::RtcwHudFile file;
+  hud::RtcwHudFile file, match_file;  // the campaign's, a match's
   hud::RtcwWords words;
   ge::classic::content::MaterialSet scripts;  // what `materials` points at
 };

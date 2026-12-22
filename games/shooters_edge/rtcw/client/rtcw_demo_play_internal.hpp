@@ -18,6 +18,7 @@
 #include "shooters_edge/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_event_sounds.hpp"
+#include "shooters_edge/rtcw/client/rtcw_own_sounds.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
@@ -80,6 +81,8 @@ struct Play final : DemoModuleState {
   RtcwEye eye;
   ge::core::Rng rng{1};
   RtcwStepTurn step;
+  RtcwOwnSounds own_sounds;
+  RtcwMatchCalls calls;
   std::shared_ptr<const RtcwPlayFiles> files;
   RtcwSoundBook sounds;  // the files' book with what was played last
   std::shared_ptr<const RtcwPlayMap> map;
@@ -87,8 +90,10 @@ struct Play final : DemoModuleState {
   gc::RtcwSceneWatch camera;
   CameraAsked asked;
   hud::RtcwHudMemory hud;
+  hud::RtcwMatchTold match;  // a multiplayer server's words for the HUD
+  bool match_due = false;    // a text of its changed
   int32_t taken_item = 0;
-  RtcwMusic music;
+  RtcwMusicTold music;
   RtcwPagesTold pages;
   bool waits = false;
   int32_t starts = 0;  // the levels begun as this playback last looked
@@ -111,6 +116,12 @@ void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,
 void take_command(Demo& d, Play& p, std::vector<std::string>& strings, std::string text);
 // The scene's book made again from the texts, and the lists the shared state has of it.
 void write_book(DemoState& s, Play& p);
+// The match's texts read again after one changed.
+void write_match(Play& p);
+// A line of what happened: on the console, and a match's also at the top of the screen.
+void notice(DemoState& s, Play& p, std::string line);
+// The message in the middle of a match's screen, if none that matters more stands there.
+void match_centre(Play& p, std::string text, int32_t rank, bool longer);
 // The camera asked for, begun and opened as far as can be now.
 void camera_opens(DemoState& s, Play& p);
 // The fog the server's words ask for turned to; the map's own while they ask for none.
@@ -122,7 +133,7 @@ int32_t brush_number(DemoState& s, const Play& p, int32_t brush);
 
 // rtcw_demo_play_events.cpp
 void start_sound(DemoState& s, Play& p, std::string_view name, RtcwChannel channel,
-                 RtcwCueFrom from, const Happened& h);
+                 RtcwCueFrom from, const Happened& h, float ahead = 64);
 void take_happened(DemoState& s, Play& p, const Happened& h);
 void take_entity_events(DemoState& s, Play& p, const Entity& e, const float (&at)[3]);
 void take_own_events(DemoState& s, Play& p, const Player& ps);

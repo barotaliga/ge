@@ -25,12 +25,14 @@ void RtcwHeldThings::read(const ThingsRead& r) {
     return gc::content::find_file(*r.files, name, store);
   };
   // Sized once: a look keeps the address of the model it belongs to.
-  weapons_ = std::vector<Weapon>(size_t(gc::kRtcwWeaponCount));
+  weapons_ = std::vector<Weapon>(size_t(kRtcwHeldCount));
   room_ = {};
-  for (int32_t w = 1; w < gc::kRtcwWeaponCount; ++w) {
+  const bool match = !r.figures.empty() && r.figures[0] == "multi";
+  const gc::RtcwRelease release = match ? gc::RtcwRelease::kMulti : gc::RtcwRelease::kSingle;
+  for (int32_t w = 1; w < kRtcwHeldCount; ++w) {
     Weapon& out = weapons_[size_t(w)];
     std::string why;
-    if (!load_rtcw_held(find, w, &out.held, &why)) continue;
+    if (!load_rtcw_held(find, w, &out.held, &why, release)) continue;
     ge::brush::app::MeshRoom need;
     const auto learn = [&](const g3::LodModel& model) {
       if (model.levels.empty()) return;
@@ -44,6 +46,7 @@ void RtcwHeldThings::read(const ThingsRead& r) {
     learn(out.held.gun);
     learn(out.held.flash);
     learn(out.held.scope);
+    learn(out.held.sleeve);
     for (const g3::LodModel& part : out.held.parts) learn(part);
     room_.meshes = std::max(room_.meshes, need.meshes);
     room_.vertices = std::max(room_.vertices, need.vertices);
@@ -84,6 +87,7 @@ bool RtcwHeldThings::add(const RtcwHeldTold& told, const ThingsFrame& f, int32_t
                    {.owns_scope = told.owns_scope,
                     .shot_ms = told.shot_at_ms > 0 ? now_ms - told.shot_at_ms : 1 << 20,
                     .second_pistol = told.second_pistol,
+                    .axis = told.axis,
                     .flash_roll = float(ge::core::range(dice_, -10, 10))},
                    &pose_);
   for (const RtcwHeldPiece& p : pose_.pieces) {
