@@ -5,10 +5,10 @@
 // and with its lamps; the crust's cover from open melt to crusted over; a close look at the
 // plates, their cracks and the ropy folds; the crust carried by a flow, four moments two seconds
 // apart; the surface frame to frame over 20 s, still and flowing (no plate or phase popping); the
-// heat shimmer across the lake, off and on; three stones breaking the crust, at four moments; the
-// eye under the level; and the named looks side by side. It holds the glow's brightness to the
-// black body's (a molten pixel's luminance at night against the table's), and fails on a GPU error,
-// a pipeline made after the load, or a view with no lava in it.
+// heat shimmer across the lake, off and on; three stones breaking the crust, at four moments; legs
+// wading and a body falling in; the eye under the level; and the named looks side by side. It holds
+// the glow's brightness to the black body's (a molten pixel's luminance at night against the
+// table's), and fails on a GPU error, a pipeline made after the load, or a view with no lava in it.
 //
 // ge:summary Lab: lava drawn: day, dusk, night, cover, close, flow, shimmer, crust, from below
 // ge:keywords lab gpu lava crust plates cracks glow blackbody night dusk flow cover pahoehoe
@@ -358,8 +358,9 @@ void run(gl::Lab& lab) {
     if (worst > 0.1) {
       lab.fail("the lava's surface jumps between frames 0.2 s apart (" + ls::fixed(worst * 100, 1) +
                    "% of the pixels at once over the usual frame's change)",
-               "A plate's age or the flow's phase wraps where it is seen: check lava_at's `gone` "
-               "and lava_flowing's weights in engine/render/liquid.wgsl. Skill: render.");
+               "A raft appears, breaks or wraps where it is seen: check step_lava's grow and "
+               "freeze rates in engine/water/lava_rafts.cpp and lava_seen in "
+               "engine/render/lava.wgsl. Skill: render.");
     }
     gl::LineChart line;
     line.frame = {"THE LAVA'S SURFACE FRAME TO FRAME",
@@ -408,7 +409,8 @@ void run(gl::Lab& lab) {
     lab.metric("shimmer.changed-share", share, "", Det::measured);
     if (share < 0.005) {
       lab.fail("the shimmer bends nothing (" + ls::fixed(share * 100, 2) + "% changed by it)",
-               "Check bend and fs_shimmer in engine/render/liquid.wgsl. Skill: render.");
+               "Check bend in engine/render/wgsl/liquid_heat.wgsl and fs_air in liquid.wgsl. "
+               "Skill: render.");
     }
     lab.shot({"shimmer",
               "THE HEAT SHIMMER",
@@ -429,23 +431,31 @@ void run(gl::Lab& lab) {
     ls::make_scene(ds, small, kBasalt, static_cast<uint32_t>(tw), static_cast<uint32_t>(th));
     gr::LiquidLook l = look_of("lava-crusted");
     put(ds, small, "lava-crusted", l);
+    std::vector<gl::Picture> pics;
+    std::vector<std::string> labels;
+    // Drawn every 0.4 s between the moments kept: the lake is stepped by the frames drawn.
+    const auto shoot = [&](double from, double to, const std::string& label) {
+      for (double at = from + 0.4; at < to + 0.2; at += 0.4) {
+        gr::FrameView over = ls::view_at(ls::kPitX, ls::kLevel + 12, ls::kPitZ, 0.0,
+                                         -kPi / 2 + 0.01, 0.1, 2.4, std::min(at, to));
+        over.adapt_cd = gr::adapt_for(l, 1.5);
+        gl::Picture pic = ls::draw(ds, small, over);
+        if (at + 0.4 >= to + 0.2) pics.push_back(std::move(pic));
+      }
+      labels.push_back(label);
+    };
+    shoot(t - 1, t, "BEFORE");
     gr::break_liquid_crust(small.liquids, 0, ls::kPitX - 3, ls::kPitZ + 1, 1.2, t);
     gr::break_liquid_crust(small.liquids, 0, ls::kPitX + 3.5, ls::kPitZ - 2, 0.6, t);
     gr::break_liquid_crust(small.liquids, 0, ls::kPitX + 1, ls::kPitZ + 4, 2.0, t);
-    std::vector<gl::Picture> pics;
-    std::vector<std::string> labels;
-    for (const double after : {-1.0, 0.4, 4.0, 20.0}) {
-      gr::FrameView over = ls::view_at(ls::kPitX, ls::kLevel + 12, ls::kPitZ, 0.0, -kPi / 2 + 0.01,
-                                       0.1, 2.4, t + after);
-      over.adapt_cd = gr::adapt_for(l, 1.5);
-      pics.push_back(ls::draw(ds, small, over));
-      labels.push_back(after < 0 ? "BEFORE" : "T = " + ls::fixed(after, 1) + " S");
-    }
+    shoot(t, t + 0.4, "T = 0.4 S");
+    shoot(t + 0.4, t + 4, "T = 4 S");
+    shoot(t + 4, t + 20, "T = 20 S");
     const double share = ls::changed(pics[0], pics[1]);
     lab.metric("crust-broken.changed-share", share, "", Det::measured);
     if (share < 0.01) {
       lab.fail("the crust shows no break where the stones fell in",
-               "Check broken_at in engine/render/liquid.wgsl and break_liquid_crust. "
+               "Check break_liquid_crust and touch_lava in engine/water/lava_rafts.cpp. "
                "Skill: render.");
     }
     lab.shot({"crust-broken",
@@ -457,6 +467,61 @@ void run(gl::Lab& lab) {
               "holes skinning over, the small one shrunk to a spot by the end",
               {}},
              strip(pics, labels, 2), Det::measured);
+  }
+  // WADED: legs walking through the crust and a body falling in, seen from the rim at night, with
+  // the level a lamp of the pool would be given over the seconds (lava_lamp_level).
+  {
+    ls::Scene small;
+    ge::gpu::Device& ds = fresh();
+    ls::make_scene(ds, small, kBasalt, static_cast<uint32_t>(tw), static_cast<uint32_t>(th));
+    const gr::LiquidLook l = look_of("lava");
+    put(ds, small, "lava", l);
+    std::vector<gl::Picture> pics;
+    std::vector<std::string> labels;
+    double least = 1e9, most = 0;
+    for (int i = 0; i <= 200; ++i) {
+      const double at = i * 0.05;
+      if (at > 1 && at < 6) {
+        for (const double side : {-0.12, 0.12}) {
+          gr::touch_lava_body(small.liquids, 0,
+                              {.x = ls::kPitX - 3 + 1.2 * (at - 1),
+                               .z = ls::kPitZ - 9 + side,
+                               .vx = 1.2,
+                               .vz = 0,
+                               .radius = 0.12});
+        }
+      }
+      if (i == 140) gr::break_liquid_crust(small.liquids, 0, ls::kPitX, ls::kPitZ - 8, 0.9, t + at);
+      gr::FrameView v =
+          ls::view_at(ls::kPitX, ls::kLevel + 3.2, ls::kPitZ - 14, 0.0, -0.5, -0.2, 2.4, t + at);
+      v.adapt_cd = gr::adapt_for(l, 1.5);
+      gl::Picture pic = ls::draw(ds, small, v);
+      const double level = gr::lava_lamp_level(small.liquids, 0, ls::kPitX, ls::kPitZ - 8, 2.5);
+      least = std::min(least, level);
+      most = std::max(most, level);
+      if (i == 18 || i == 80 || i == 116 || i == 143 || i == 160 || i == 200) {
+        pics.push_back(std::move(pic));
+        labels.push_back("T = " + ls::fixed(at, 1) + " S");
+      }
+    }
+    const double share = ls::changed(pics[0], pics[1]);
+    lab.metric("waded.changed-share", share, "", Det::measured);
+    lab.metric("waded.lamp-level-least", least, "ratio", Det::measured);
+    lab.metric("waded.lamp-level-most", most, "ratio", Det::measured);
+    if (!(most > least + 0.05)) {
+      lab.fail("a lamp of the pool keeps one level while legs and a body break its crust",
+               "Check lava_lamp_level in engine/render/liquid.cpp and lava_level in "
+               "engine/water/lava_rafts.cpp. Skill: water.");
+    }
+    lab.shot(
+        {"waded",
+         "WADED, THEN SOMETHING FALLS IN",
+         "From 3 m over the lake at night: nothing yet, legs walking east through the crust "
+         "from 1 to 6 s, and a body falling in at 7 s (a break of 0.9 m).",
+         "a bright torn wake behind the legs, the plates beside it pushed and cracked, a white "
+         "hot hole with thrown drops at the fall, both skinning over",
+         {}},
+        strip(pics, labels, 2), Det::measured);
   }
   // FROM BELOW: the eye 0.6 m under the level in the lake, looking across and up.
   {
@@ -483,7 +548,7 @@ void run(gl::Lab& lab) {
     lab.metric("from-below.changed-share", share, "", Det::measured);
     if (share < 0.5) {
       lab.fail("the lava seen from under its level does not fill the view",
-               "Check fs_under in engine/render/liquid.wgsl and Liquids::eye_under. "
+               "Check fs_under in engine/render/lava.wgsl and Liquids::eye_under. "
                "Skill: render.");
     }
     lab.shot({"from-below",

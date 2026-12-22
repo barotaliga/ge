@@ -1,0 +1,3 @@
+# per plate: rafts, their digest, a raft's x, the cover, a level (water_lava_rafts_test)
+421 6a2d7e8b014db34a 3fcb48d390bea9fd 3fe1d3371a4bc1ec 3ff1c02d94b5406c
+195 11beaecb4414bff8 40493a37841091bb 3fe24f7e55fdd2fc 3fed7e9568c84db9

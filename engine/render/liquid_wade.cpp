@@ -84,6 +84,25 @@ WadeWaves wade_waves(const WadeLook& look, bool crust) {
   return w;
 }
 
+namespace {
+
+// A body wading through lava pushes its rafts every frame, at its speed over its last stride.
+void push_crust(Liquids& liquids, int body, const LiquidWader& w, const LiquidWading::Track& tr,
+                double dx, double dz, double span) {
+  const Liquids::Slot& slot = liquids.bodies[static_cast<size_t>(body)];
+  if (slot.lake < 0) return;
+  const double per = tr.body == body && span > 1e-3 ? 1 / std::max(span, 0.05) : 0;
+  touch_lava_body(liquids, body,
+                  {.x = w.feet[0],
+                   .z = w.feet[2],
+                   .vx = std::clamp(dx * per, -8.0, 8.0),
+                   .vz = std::clamp(dz * per, -8.0, 8.0),
+                   .radius = slot.wade.leg_m,
+                   .strength = strength_of(slot.staged.info[0] - w.feet[1], w.height_m)});
+}
+
+}  // namespace
+
 void wade_liquids(Liquids& liquids, LiquidWading& wading, std::span<const LiquidWader> waders,
                   double t_s, bool on) {
   const bool jump = wading.last_t >= 0 && (t_s < wading.last_t || t_s - wading.last_t > 1);
@@ -120,6 +139,7 @@ void wade_liquids(Liquids& liquids, LiquidWading& wading, std::span<const Liquid
       const Liquids::Slot& slot = liquids.bodies[static_cast<size_t>(body)];
       const double dx = w.feet[0] - tr->x, dz = w.feet[2] - tr->z;
       const bool fresh = tr->body != body;
+      push_crust(liquids, body, w, *tr, dx, dz, fresh ? 0 : t_s - tr->t);
       const double span = fresh ? 0 : t_s - tr->t;
       if (!fresh && dx * dx + dz * dz < slot.wade.spacing_m * slot.wade.spacing_m && span < kIdleS)
         continue;
@@ -195,6 +215,8 @@ int plunge_liquid(Liquids& liquids, LiquidWading& wading, double x, double y, do
   std::vector<WadeStamp>& list = wading.stamps[static_cast<size_t>(body)];
   if (list.size() >= static_cast<size_t>(kLiquidWades)) list.erase(list.begin());
   list.push_back(s);
+  touch_lava_body(liquids, body,
+                  {.x = x, .z = z, .radius = 0.45, .strength = s.strength, .hit = true});
   return body;
 }
 
