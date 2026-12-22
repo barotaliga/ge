@@ -881,6 +881,13 @@ std::vector<RtcwBoltTarget> RtcwThings::targets(const RtcwScene& scene) const {
 // The fire and lightning a body throws from its gun, or breathes from its mouth, or has on it.
 void RtcwThings::hold_fire(const RtcwSceneFigure& told, const Figure& fig,
                            const gc::RtcwFigurePose& pose, const RtcwSceneHeld* held) {
+  if (told.alight > 0) {
+    RtcwBurning& body =
+        air_.burning.emplace_back(RtcwBurning{.entity = told.entity,
+                                              .upright = std::fabs(motions_[told.entity].rise[2]),
+                                              .viewer = told.own});
+    std::copy_n(told.origin, 3, body.at.begin());
+  }
   if (told.dead) return;
   const g3::FigureAxes looks = g3::figure_axes(told.angles);
   RtcwNozzle n{.entity = told.entity, .way = looks[0], .facing = looks[0]};

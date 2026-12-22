@@ -227,13 +227,14 @@ RtcwBreath breath_told(const DemoState& s) {
 // What hums with no entity of the game's hums from a number no entity has, counted down from the
 // last: the same one for as long as it lasts, unless an entity comes to need it.
 void list_hums(DemoState& s, const Play& p, const RtcwEffectsTold& told) {
-  constexpr int32_t kOldMs = 1000, kNumbers = 64;
+  constexpr int32_t kOldMs = 1000, kNumbers = 256;
   if (std::abs(p.time_ms - told.hums_ms) > kOldMs) return;
   for (const RtcwEffectHum& hum : told.hums) {
     DemoEntity& x = s.entities[s.entities.size() - 3 - size_t(hum.cause % kNumbers)];
     if (x.present) continue;
     x.origin = {hum.at[0], hum.at[1], hum.at[2]};
     x.loop = listed_sound(s, hum.name);
+    x.loop_volume = int(hum.loud * 255);
     x.present = x.own_drawn = true;
   }
 }

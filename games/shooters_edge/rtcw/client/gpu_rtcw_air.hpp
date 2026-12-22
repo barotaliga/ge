@@ -6,6 +6,7 @@
 //   air.read(read, release);                        // with the world, last: smoke hides flame
 //   air.begin();                                    // each frame, then fill:
 //   air.nozzles, air.sources                        //   what throws fire and lightning
+//   air.burning                                     //   who is alight, for the sound of it
 //   air.trails                                      //   what flies and hits drop puffs in
 //   air.step(scene, tracer, targets, eye, dice);    // air.lights() are the frame's then
 //   air.add(list, eye, now);                        // at most `room()`
@@ -26,6 +27,7 @@
 #include "gen3/app/model_meshes.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_bolts.hpp"
+#include "shooters_edge/rtcw/client/rtcw_burning_heard.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_flames.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
@@ -61,6 +63,7 @@ class RtcwAirDrawn {
   RtcwTrails trails;
   std::vector<RtcwNozzle> nozzles;      // the frame's
   std::vector<RtcwBoltSource> sources;  // the frame's
+  std::vector<RtcwBurning> burning;     // the frame's
 
  private:
   void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye,
