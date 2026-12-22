@@ -2884,6 +2884,23 @@ squeezed along its flight so a bolt six times as long as it is wide costs the sa
   game's `LocalLight`; a great ball's arcs to those near it are beams. The lab `gpu-orbs` shows
   every look, a stream and the great ball, and times them.
 
+### Cases
+
+A gun's spent case (`render/casing.hpp`, `render/casings.hpp`) is one event. `fly_casing` follows it
+through the game's own world the moment it is thrown (a trace the game hands in: about thirty short
+ones), and folds the flight into at most six arcs: falls with the air's drag in closed form, each
+ended by a bounce, then a slide laid along the floor that stops short of a wall and never hangs over
+an edge. The record goes to the GPU once; the vertex shader stands the case where the clock says, so
+a frame costs one draw however many lie about, and the CPU nothing. The landings come back with
+their times and speeds, so the game plays each clink when it is due. Under water the same arcs have
+a drag that stops the case in a hand's breadth and lets it sink.
+
+The case is turned on a lathe in the vertex shader (rim, groove, body, shoulder, neck, mouth), so it
+has no model: `case.pistol`, `case.rifle`, `case.heavy`, `case.steel`, and `case.shell`, a red hull
+over a brass base. Brass is a mirror of the room: bright above, dark along the horizon, one hard
+glint of the lamp sliding along it. A round body whose far side is culled needs no depth of its own;
+its rings are laid farthest first. A soft shade under it tightens as it lands. Lab: `gpu-casings`.
+
 ### Beams
 
 A held electric beam (a weapon's lightning gun, a machine's arc, a spell) is a channel of

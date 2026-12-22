@@ -31,6 +31,7 @@
 #include "lab/labs/water_scene.hpp"
 #include "lab/raster.hpp"
 #include "render/beams.hpp"
+#include "render/casings.hpp"
 #include "render/explosion.hpp"
 #include "render/explosions.hpp"
 #include "render/frame.hpp"
@@ -92,6 +93,7 @@ struct Scene {
   std::vector<gr::Orb> balls;
   gr::Strands strands;  // trails, for the labs that lay any
   gr::Strikes strikes;  // rounds' hits, for the labs that add any
+  gr::Casings casings;  // spent cases, likewise
   gr::Post post;
   gr::FrameRecorder rec;
   ge::core::Heightfield field;
@@ -145,6 +147,7 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   gr::create_lights(d, s.lights);
   gr::create_beams(d, s.pipelines, s.beams, s.layout, gr::mark_beam_settings(kYardMarks));
   gr::create_strikes(d, s.pipelines, s.strikes, s.layout);
+  gr::create_casings(d, s.pipelines, s.casings, s.layout);
   gr::create_strands(d, s.pipelines, s.strands, s.layout);
   gr::create_orbs(d, s.pipelines, s.orbs, s.layout);
   gr::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
@@ -155,6 +158,7 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   gr::bind_explosion_targets(d, s.explosions, s.targets);
   gr::bind_beam_targets(d, s.beams, s.targets);
   gr::bind_strike_targets(d, s.strikes, s.targets);
+  gr::bind_casing_targets(d, s.casings, s.targets);
   gr::bind_strand_targets(d, s.strands, s.targets);
   gr::bind_orb_targets(d, s.orbs, s.targets);
   s.faces = yard_faces();
@@ -221,6 +225,7 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
   mark_blasts(s, blasts, v.time_s);
   gr::prepare_beams(d, s.beams, {}, s.burns, v, gr::kHotEmberCd);
   gr::prepare_strikes(d, s.strikes, v);
+  gr::prepare_casings(d, s.casings, v);
   gr::prepare_strands(d, s.strands, v);
   gr::prepare_orbs(d, s.orbs, s.balls, v);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
@@ -240,6 +245,11 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
     gr::OverPass flying{s.rec, e, s.targets, "strikes.flying"};
     gr::draw_strike_flying(s.strikes, s.pipelines, flying, s.frame);
     flying.end();
+  }
+  if (gr::casings_live(s.casings)) {
+    gr::OverPass brass{s.rec, e, s.targets, "casings"};
+    gr::draw_casings(s.casings, s.pipelines, brass, s.frame);
+    brass.end();
   }
   if (gr::strands_live(s.strands)) {
     gr::OverPass trails{s.rec, e, s.targets, "strands"};
