@@ -59,7 +59,7 @@ bp::LabPlanes painted(uint32_t seed, float a, float b, float grain, const Lightn
   for (int y = 0; y < kSide; ++y)
     for (int x = 0; x < kSide; ++x) {
       const float speckle = grain * (2 * static_cast<float>(ge::core::next(rng)) - 1);
-      p.set(static_cast<size_t>(y * kSide + x), {dithered(at(x, y) + speckle, x, y), a, b});
+      p.set(p.l.index(x, y), {dithered(at(x, y) + speckle, x, y), a, b});
     }
   return p;
 }
@@ -140,7 +140,7 @@ TEST(joints_sink_and_the_colour_shrinks_back) {
   int joints = 0, faces = 0;
   for (int y = 0; y < g.h; ++y)
     for (int x = 0; x < g.w; ++x) {
-      const float z = g.height.v[static_cast<size_t>(y * g.w + x)];
+      const float z = g.height.v[g.height.index(x, y)];
       if (in_joint(x / 4, y / 4))
         joint += static_cast<double>(z), ++joints;
       else
@@ -160,7 +160,7 @@ TEST(rivets_are_found_and_stand_out) {
              std::fabs(q.y - static_cast<float>(r[1])) < 1.2f;
     });
     CHECK(found);
-    const auto high = [&](int x, int y) { return g.height.v[static_cast<size_t>(y * g.w + x)]; };
+    const auto high = [&](int x, int y) { return g.height.v[g.height.index(x, y)]; };
     CHECK(high(4 * r[0] + 2, 4 * r[1] + 2) > high(4 * r[0] + 2, 4 * (r[1] + 5)) + 0.2f);
   }
   CHECK(bp::find_studs(bricks()).all.empty());
@@ -206,16 +206,16 @@ TEST(what_tiles_goes_on_tiling) {
   const bp::Grown g = grown(bricks(), bp::Kind::brick);
   // The step across the wrapped edge is no more than that at any joint inside, bar the grain, in
   // every map and both ways.
-  const auto held = [&](const std::vector<float>& v, int parts, bool across) {
+  const auto held = [&](const std::vector<float>& v, size_t parts, bool across) {
     double edge = 0, inner = 0;
     const int lines = across ? g.w : g.h, along = across ? g.h : g.w;
     for (int n = 0; n < lines; ++n) {
       double step = 0;
       for (int k = 0; k < along; ++k)
-        for (int c = 0; c < parts; ++c) {
+        for (size_t c = 0; c < parts; ++c) {
           const auto at = [&](int line) {
             const int x = across ? line : k, y = across ? k : line;
-            return static_cast<double>(v[static_cast<size_t>(parts * (y * g.w + x) + c)]);
+            return static_cast<double>(v[parts * g.height.index(x, y) + c]);
           };
           step += std::fabs(at(n) - at((n + 1) % lines));
         }
