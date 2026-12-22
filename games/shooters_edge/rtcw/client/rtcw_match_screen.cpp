@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 #include "shooter/vec.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -20,6 +21,7 @@ namespace sh = ge::shooter;
 namespace {
 
 constexpr float kFar = 8192;
+constexpr int32_t kKeptAttacker = 7, kClients = 64;
 constexpr int32_t kBrush = 0xffffff;  // a solid that is a model of the map, no box
 
 struct Box {
@@ -76,10 +78,17 @@ bool RtcwMatchScreen::see(const RtcwDemoView& view, const DemoState& ds, const R
   if (time < seen_ms_ || view.player.client != client_) {
     now = {};
     asked_ms_ = 0;
+    hurt_by_ = -1;
+    blows_ = view.player.damage_event;
   }
   seen_ms_ = time;
+  if (std::exchange(blows_, view.player.damage_event) != blows_ && view.player.damage_count != 0) {
+    const int32_t by = view.player.persistant[kKeptAttacker];
+    hurt_by_ = by >= 0 && by < kClients && by != view.player.client ? by : -1;
+  }
   client_ = view.player.client;
   now.told = &view.match;
+  texts_ = view.match.texts;
   now.entities = view.entities;
   now.key = [binds](std::string_view word) {
     if (binds != nullptr)
@@ -100,6 +109,16 @@ bool RtcwMatchScreen::see(const RtcwDemoView& view, const DemoState& ds, const R
   if (asked_ms_ != 0 && time - asked_ms_ < kAskEveryMs) return false;
   asked_ms_ = time;
   return true;
+}
+
+int32_t RtcwMatchScreen::aimed_at() const {
+  constexpr int32_t kRememberedMs = 1000;
+  return seen_ms_ - now.looked_since <= kRememberedMs ? now.looked_at : -1;
+}
+
+std::string RtcwMatchScreen::name_of(int32_t client) const {
+  const bool known = texts_ && client >= 0 && size_t(client) < texts_->players.size();
+  return known ? texts_->players[size_t(client)].name : std::to_string(client);
 }
 
 }  // namespace shooters_edge::client

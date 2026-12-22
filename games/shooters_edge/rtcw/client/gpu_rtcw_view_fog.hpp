@@ -6,14 +6,14 @@
 //   fade.turn(rtcw_map_fog(fogs.air), {}, now_ms);            // the level starts in it
 //   const DistanceFog sky = distance_fog(fogs.sky);           // once a map
 //   const SkyScene scene = rtcw_sky_scene(map);               // once a map
-//   FrameFog fog = rtcw_frame_fog(fade.at(now_ms), sky, release);  // each frame
-//   fog.scene = scene;
+//   FrameFog fog = rtcw_frame_fog(fade.at(now_ms), sky);  // each frame
+//   fog.scene = scene;                                       // then rtcw_sky_haze.hpp's clouds
 //
 // - **What a map names** is the last of its faces' materials, in the faces' order, that names one:
 //   each of the three (the air's, the water's, the sky's own) apart.
-// - **The sky's own fog** lies over it only while the air has one.
-// - **The distance** is the straight line from the eye in single player, straight ahead of it in
-//   multiplayer (each release's default).
+// - **The sky's own fog** lies over it only while the air has one; a sky without its own takes the
+//   air's (rtcw_sky_haze.hpp).
+// - **The distance** is the depth straight ahead of the eye.
 // - **The scene behind the sky** stands where the map's sky portal does (the last, of more): the
 //   far land drawn from there behind the map. Any of its three fog keys fogs it, by distance.
 //

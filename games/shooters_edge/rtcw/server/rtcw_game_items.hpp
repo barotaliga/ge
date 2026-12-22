@@ -10,9 +10,9 @@
 // each falls to the floor under it unless the map hangs it where it is, and rides what it lies on.
 // One with a name is not there until something uses it. One inside a wall is dropped and counted.
 //
-// TAKING: a player who walks within reach (50 ahead, 36 to a side) takes what is of use, when its
-// client asks for that (`cg_autoactivate`); the use key takes the thing looked at in any case. A
-// clipboard is only taken by the use key: its page opens, and it may stay. The taker's client is
+// TAKING: a player who walks within reach (36 to a side, in the campaign 50 ahead) takes what is of
+// use, when its client asks for that (`cg_autoactivate`); the use key takes the thing looked at in
+// any case. A clipboard is only taken by the use key: its page opens, and it may stay. The taker is
 // told which item it was, the item's own targets are used, and it is gone for good unless the map
 // brings it back. A meal goes in helpings and leaves its plate.
 //
