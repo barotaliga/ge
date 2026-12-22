@@ -177,6 +177,9 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   // is saved as `+jump` (Quake's `+moveup` only swims up).
   c.add_command_own("+moveup", "+jump");
   c.add_command_own("-moveup", "-jump");
+  // Its server's recording: `record` keeps every player of a game this window hosts.
+  c.add_command_synonym("serverrecord", "record");
+  c.add_command_synonym("serverstop", "stop");
   c.add_command_synonym("ogg", "music");       // its music player (engine/audio/music_console.hpp)
   c.add_command_synonym("seek", "demo_jump");  // its spelling: a time, or + or - and one
   v.add({.name = "menu_demo_sort",             // its demo browser lists by name (demos_page.hpp)
