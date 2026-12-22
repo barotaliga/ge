@@ -410,13 +410,39 @@ double past_capsule(const Upright& c, const double p[3], const double q[3], doub
   return x * x * (3 - 2 * x);
 }
 
+// Whether `box` stands so far from the way from `p` to `q` that no capsule in it takes any of the
+// light (`past_capsule` 1): further than its own sphere and the widest the penumbra gets there.
+bool well_clear(const ge::brush::app::CasterBox& box, const double p[3], const double q[3],
+                double size) {
+  double r2 = 0, along = 0, len2 = 0, to[3], d[3];
+  // A box flatter than it is wide holds a capsule that stands over its top (`upright_of`).
+  const double wide = std::min(double(box.hi[0]) - box.lo[0], double(box.hi[2]) - box.lo[2]);
+  for (int i = 0; i < 3; i++) {
+    double half = 0.5 * (double(box.hi[i]) - box.lo[i]);
+    if (i == 1) half = std::max(half, wide);
+    r2 += half * half;
+    to[i] = 0.5 * (double(box.hi[i]) + box.lo[i]) - p[i];
+    d[i] = q[i] - p[i];
+    along += to[i] * d[i];
+    len2 += d[i] * d[i];
+  }
+  const double s = len2 > 0 ? std::clamp(along / len2, 0.0, 1.0) : 0;
+  double miss2 = 0;
+  for (int i = 0; i < 3; i++) miss2 += (to[i] - s * d[i]) * (to[i] - s * d[i]);
+  // The penumbra is at most the light's size and a fiftieth of the way; (r + w)^2 <= 2 (r^2 + w^2).
+  const double w = std::max(size, 0.02) + 0.02 * std::sqrt(len2);
+  return miss2 > 2.0 * (r2 + w * w) + 1e-6;
+}
+
 }  // namespace
 
 double figures_pass(std::span<const ge::brush::app::CasterBox> figures, const double lamp[3],
                     const double p[3], const ge::water::Crossing& bent, double size) {
   double seen = 1;
   for (const ge::brush::app::CasterBox& box : figures) {
-    if (box.lamp || holds(box, p, 0.05) || holds(box, lamp, ge::brush::app::kLampMarginM)) continue;
+    if (box.lamp) continue;
+    if (!bent.crosses && well_clear(box, p, lamp, size)) continue;
+    if (holds(box, p, 0.05) || holds(box, lamp, ge::brush::app::kLampMarginM)) continue;
     const Upright c = upright_of(box);
     if (!bent.crosses) {
       seen *= past_capsule(c, p, lamp, size);

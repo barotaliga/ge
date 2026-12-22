@@ -238,6 +238,41 @@ the classic look the same byte for byte in Quake and Quake II; the modern look t
 of the pixels on e1m1, a strip over a door in a room no sky can be seen from, which no longer shows
 the sky's light leaking in.
 
+NO SKY DRAWN WHERE NONE SHOWS (M124). The far land, the sky, its clouds, the veil over them and the
+fix-up of the depth each cross the whole picture, in a room with no window as under the open sky.
+A frame now asks whether a sky face of the eye's visible set lies within the view (`sky_may_show`;
+yes where the set is no answer: an eye in the solid), and with none leaves all five out. The same
+demos and Mac, `--stride=24`, medians of three runs each of base and change in turn:
+
+| Frame (GPU span, median ms) | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| Before | 6.97 | 7.51 | 5.35 |
+| After | 6.25 | 6.23 | 5.26 |
+| Average fps | 360 → 378 | 266 → 292 | 241 → 240 |
+
+Quake III's skies are its materials', so only the fix-up goes there. 27 modern stills (dm2, dm3, e1m1,
+base1, q2dm1) and their classic pairs are the same byte for byte.
+
+Tried and left out: both cull phases' faces in one pass over the depth already laid (no gain), and
+one cull phase with no depth pyramid (0.1 ms of 6, less where a map is deep).
+
+THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
+where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
+2560x1440 on the M3 Max, `--stride=24`, two runs each of base and change in turn (the lab's
+`cpu by zone`, medians, and its average fps):
+
+| Frame | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| The world's CPU time, ms | 1.21 → 1.13 | 2.20 → 1.90 | 2.76 → 2.57 |
+| of it the map's prepare (`world.bsp`) | 0.24 → 0.23 | 0.71 → 0.50 | 0.79 → 0.57 |
+| Average fps | 358 → 364 | 224 → 267 | 225 → 243 |
+
+| What changed | Where |
+| --- | --- |
+| A light's casters merged into its four cones by each cone's best partner, kept between merges, not by asking every pair again each time: up to 77 bodies and pieces a light in Quake II's demo, a third of its CPU frame at a small size. The same cones to the bit (both ways run side by side over 2000 lights in Quake II's demo and 2000 in Quake III's) | `brush/app/casters.cpp` |
+| A figure far from a light's way to a model passed over by its sphere before its capsule is worked out (`well_clear`) | `shooters_edge/app/effects.cpp` |
+| A march through the map (is the sky open over this smoke) steps over what cannot leave the leaf it is in | `brush/survey.cpp` |
+
 ### The colour of fire
 
 `render::blackbody` integrates Planck's law over 401 wavelengths, and every flame and live blast

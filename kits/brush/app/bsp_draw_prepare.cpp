@@ -51,7 +51,7 @@ void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view) {
   const auto facing = [&](size_t si, Box* box) {
     if (si >= s.face_runs.size() || si >= d.face_draws.size() || s.face_runs[si][1] < 3)
       return false;
-    const auto [first, count] = s.face_runs[si];
+    const uint32_t first = s.face_runs[si][0], count = s.face_runs[si][1];
     const DrawVertex& v = s.vertices[s.indices[first]];
     if (v.kind != kGlass && v.kind != kGlassThin && v.kind != kWarpGlass &&
         v.kind != kWarpGlassThin)
@@ -675,7 +675,11 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
                       .moment = std::span(moment).first(world_classed(d) ? moments : 0),
                       .sky = world_classed(d) && d.staged.bounce_info[3] > 0});
     ++d.culled_frames;
+    const double aspect = d.mask ? double(d.mask.GetWidth()) / d.mask.GetHeight() : 0;
+    d.sky_shown =
+        aspect <= 0 || sky_may_show(d.cull, s, r::camera_matrices(view, aspect).planes, view.eye);
   } else {
+    d.sky_shown = true;
     d.culled_frames = 0;
   }
   if (face_mips) {

@@ -80,3 +80,22 @@ TEST(a_light_reaches_a_face_by_its_box_and_its_plane) {
   const float away[4] = {-0.70710678f, -0.70710678f, 0, 7.0710678f};  // the slope's other side
   CHECK(!ba::light_reaches_face(inside, 2, slo, shi, away));
 }
+
+TEST(a_box_past_a_side_of_the_view_is_not_on_screen) {
+  // An eye at (10, 0, 0) looking along +z through a square lens a quarter turn wide.
+  const float r = 0.70710678f;
+  const float planes[5][4] = {
+      {r, 0, r, 0}, {-r, 0, r, 0}, {0, r, r, 0}, {0, -r, r, 0}, {0, 0, 1, -0.1f}};
+  const double eye[3] = {10, 0, 0};
+  const auto shown = [&](float x0, float y0, float z0, float x1, float y1, float z1) {
+    const float lo[3] = {x0, y0, z0}, hi[3] = {x1, y1, z1};
+    return ba::box_may_show(planes, eye, lo, hi);
+  };
+  CHECK(shown(9, -1, 5, 11, 1, 6));
+  CHECK(!shown(9, -1, -6, 11, 1, -5));      // behind
+  CHECK(!shown(-20, -1, 5, -10, 1, 6));     // past the left side
+  CHECK(shown(-20, -1, 5, 6, 1, 6));        // across it
+  CHECK(!shown(9, 20, 5, 11, 21, 6));       // over the top
+  CHECK(shown(-90, -90, -90, 90, 90, 90));  // round the eye
+  CHECK(shown(16.01f, -1, 5, 17, 1, 6));    // a hair past the side: within the slack
+}

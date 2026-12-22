@@ -103,6 +103,11 @@ int32_t rtcw_anims_turn(RtcwBodyAnims& anims, gc::RtcwPlayerState& ps, int32_t f
 bool rtcw_anims_clip(RtcwBodyAnims& anims, gc::RtcwPlayerState& ps, std::string_view clip,
                      int8_t part, int32_t& ms);
 
+// How many clips past the one named `clip` its torso's clip is in the figure's table; -1 before it,
+// or with no such clip.
+int32_t rtcw_anims_clip_past(const RtcwBodyAnims& anims, const gc::RtcwPlayerState& ps,
+                             std::string_view clip);
+
 gc::RtcwBodyAnim rtcw_anims_for_move(RtcwBodyAnims& anims);
 
 }  // namespace shooters_edge::server

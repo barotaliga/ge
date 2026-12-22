@@ -83,13 +83,17 @@ struct LoginSeat {
 };
 
 // A name asked of a master elsewhere (`Op::name`): whether an account reserves it. Kept while the
-// server runs (at most kNameChecks, the oldest answered dropped), so a name is asked once.
+// server runs (at most kNameChecks, the oldest answered dropped), so a name is asked once; a name
+// found free is asked again when it is used after kNameFree_us, for somebody may have registered it
+// since.
 struct NameCheck {
   std::string key;  // the name folded by the game's rules
   account::Ask ask;
+  int64_t asked_us = 0;
   bool answered = false, reserved = false;
 };
 inline constexpr size_t kNameChecks = 256;
+inline constexpr int64_t kNameFree_us = int64_t{600} * 1000000;
 
 struct LoginOut {
   // unname: a guest's name turned out registered; the game names the seat its default name

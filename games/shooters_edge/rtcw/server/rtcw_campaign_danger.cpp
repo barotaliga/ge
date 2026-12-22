@@ -195,7 +195,7 @@ bool rtcw_campaign_turns_from_danger(const RtcwThinker& t) {
   constexpr int32_t kAfterMs = 1000;
   const RtcwCastFunc func = t.think().func;
   if (func == RtcwCastFunc::kAvoidDanger || func == RtcwCastFunc::kKick ||
-      rtcw_campaign_throwing(t) || !danger_of(t).on(t.now()))
+      func == RtcwCastFunc::kOwnMove || rtcw_campaign_throwing(t) || !danger_of(t).on(t.now()))
     return false;
   if (!search(t)) {
     if (busy(func)) return false;

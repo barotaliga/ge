@@ -85,13 +85,18 @@ fn jitter(px: vec2f) -> f32 {
   return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
 }
 
-// The light of gas at `kelvin`, in the frame's units.
+// The light of gas at `kelvin`, in the frame's units, never brighter on the screen than the same gas
+// by day: an eye opened to the dark would see the whole ball clip to white and the bloom spread it
+// over the picture. Its temperatures keep their colours and their steps, since all dim alike.
+const kFireDayCd = 25000.0;  // a white face's luminance on a clear day, cd/m^2
 fn fire_light(kelvin: f32) -> vec3f {
   let x = blackbody_coord(kelvin);
   let i = u32(x);
   let lo = xp.table[i];
   let hi = xp.table[min(i + 1u, kBlackbodyRows - 1u)];
-  return blackbody_mix(lo, hi, x - f32(i), 1.0) * xp.info.z * frame.world.y / kSunLux;
+  let unit = frame.world.y / kSunLux;
+  let by_day = kWhiteKey / (kFireDayCd * unit * max(exposure(), 1e-20));
+  return blackbody_mix(lo, hi, x - f32(i), 1.0) * xp.info.z * unit * min(1.0, by_day);
 }
 
 // A vector with its part along `axis` shrunk by `stretch`.

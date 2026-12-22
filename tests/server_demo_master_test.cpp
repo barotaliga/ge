@@ -153,6 +153,19 @@ bool fake_done(void* game, std::string& path) {
 
 }  // namespace
 
+// The server hands the setting over every frame: one it cannot use is told once.
+TEST(a_setting_that_is_no_address_is_told_once) {
+  const fs::path root = fs::temp_directory_path() / "ge_demo_master_told_once";
+  DemoMaster m;
+  std::vector<std::string> lines;
+  for (int frame = 0; frame < 5; frame++) demo_master_set(m, "http://", root, lines);
+  CHECK(!m.on);
+  CHECK_MSG(lines.size() == 1, std::to_string(lines.size()));
+  demo_master_set(m, "", root, lines);
+  demo_master_set(m, "http://", root, lines);  // set again: told again
+  CHECK(lines.size() == 2);
+}
+
 TEST(a_games_own_recordings_join_the_outbox) {
   const fs::path root = fs::temp_directory_path() / "ge-server-demo-master-take";
   fs::remove_all(root);

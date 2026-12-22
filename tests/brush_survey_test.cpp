@@ -13,6 +13,7 @@
 #include "brush/survey.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "core/prng.hpp"
 
 namespace br = ge::brush;
 
@@ -140,6 +141,42 @@ TEST(a_march_up_meets_a_38_or_46_maps_sky_face_and_the_halls_ceiling) {
   br::Map m = fixture(br::Family::v29);
   const double up[3] = {0, 0, 1}, hall[3] = {256, 192, 32};
   CHECK(br::march(m, hall, up, 4096, 8) == br::Cell::solid);
+}
+
+TEST(a_march_ends_where_looking_at_every_step_would) {
+  // The march passes over the steps that cannot leave a leaf; the end is the same.
+  for (const br::Family family : {br::Family::v29, br::Family::v38, br::Family::v46}) {
+    std::vector<uint8_t> bytes;
+    std::string error;
+    br::Map m;
+    CHECK_MSG(br::write_bsp(br::yard_fixture(), family, &bytes, &error), error);
+    CHECK_MSG(br::read_bsp(bytes, &m, &error), error);
+    ge::core::Rng rng = ge::core::make_rng(7);
+    int met = 0;
+    for (int i = 0; i < 400; ++i) {
+      const double from[3] = {ge::core::range(rng, 0, 640), ge::core::range(rng, -400, 1000),
+                              ge::core::range(rng, 0, 160)};
+      double dir[3] = {ge::core::range(rng, -1, 1), ge::core::range(rng, -1, 1),
+                       ge::core::range(rng, -1, 1)};
+      if (i % 4 == 0) dir[0] = dir[1] = 0, dir[2] = 1;
+      const double len = std::sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
+      for (double& v : dir) v /= len;
+      const double step = 8, reach = 1024;
+      bool stops = false, sky = false;
+      for (int k = 1; k <= int(reach / step) && !stops; ++k) {
+        const float p[3] = {float(from[0] + dir[0] * step * k), float(from[1] + dir[1] * step * k),
+                            float(from[2] + dir[2] * step * k)};
+        const br::Cell c = br::leaf_cell(m, m.leaves[br::leaf_at(m, p)]);
+        sky = c == br::Cell::sky;
+        stops = sky || c == br::Cell::solid;
+      }
+      const br::Cell got = br::march(m, from, dir, reach, step);
+      CHECK((got != br::Cell::empty) == stops);
+      if (sky) CHECK(got == br::Cell::sky);
+      met += stops ? 1 : 0;
+    }
+    CHECK(met > 40);
+  }
 }
 
 TEST(a_clear_line_stays_in_the_hall_and_a_wall_or_ceiling_blocks_it) {

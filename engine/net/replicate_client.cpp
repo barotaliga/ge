@@ -236,8 +236,8 @@ void choose_world(ReplicateClient& c, const Snap& snap, const double* own) {
     const Predicted* was = find_predicted(c, row.id);
     if (d2 > (was && was->active ? keep2 : r2)) continue;
     Pick p{d2, row.id, &row};
+    if (count == 64 && d2 >= picks[63].d2) continue;
     int at = count < 64 ? count++ : 63;
-    if (at == 63 && count == 64 && d2 >= picks[63].d2) continue;
     while (at > 0 &&
            (picks[at - 1].d2 > d2 || (picks[at - 1].d2 == d2 && picks[at - 1].id > row.id))) {
       picks[at] = picks[at - 1];
