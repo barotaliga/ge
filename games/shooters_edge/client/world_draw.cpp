@@ -814,7 +814,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                            .full_lit_once = on.beams,
                            .soft_light = o.mode == ba::Mode::classic && f.picture->software(),
                            .grey_light = !coloured,
-                           .own_light_items = o.mode == ba::Mode::classic};
+                           .own_light_items = o.mode == ba::Mode::classic,
+                           .relief = o.mode != ba::Mode::classic && f.picture->ce.relief};
     f.models.skin_choice = {.noskins = f.picture->noskins,
                             .stock = f.picture->stock_figures,
                             .base = f.picture->base_skin,
