@@ -8,6 +8,7 @@
 // ge:skill classic testing
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "brush/map.hpp"
@@ -71,6 +72,33 @@ TEST(mounted_the_script_is_read_and_every_texture_of_the_map_has_a_picture) {
   int pictured = 0;
   for (const br::MapPicture& p : pictures) pictured += p.rgba.empty() ? 0 : 1;
   CHECK(pictured >= 2);  // the wall and the floor at the least
+}
+
+TEST(a_maps_textures_are_read_by_the_rules_asked) {
+  // The wall's script draws it by a word only the second generation's rules take: by them it has
+  // its picture, by the first rules it does not read and has none.
+  std::string error;
+  auto set = cc::q3_set_fixture(error);
+  const std::vector<uint8_t> map = *file_of(set, std::string("maps/") + cc::kFixtureMap + ".bsp");
+  const std::string_view script =
+      "textures/fixture/wall\n{\n{\nmapnocomp textures/fixture/wall.tga\nrgbGen vertex\n}\n}\n";
+  set.push_back({"scripts/wall.shader", {script.begin(), script.end()}});
+  cc::SearchPath files;
+  CHECK(cc::add_archive(files, "pak0.pk3", ge::vfs::write_stored_zip(set), error));
+  const auto pictured = [&](br::MaterialRules rules) {
+    br::MaterialOptions reads;
+    reads.rules = rules;
+    std::vector<uint8_t> store;
+    const auto pictures = cc::map_textures(files, cc::kFixtureMap, map, store, false, reads);
+    const auto wall = std::find_if(pictures.begin(), pictures.end(), [](const br::MapPicture& p) {
+      return p.name.ends_with("wall");
+    });
+    CHECK(wall != pictures.end());
+    return wall != pictures.end() && !wall->rgba.empty();
+  };
+  CHECK(!pictured(br::MaterialRules::q3));
+  CHECK(pictured(br::MaterialRules::rtcw_single));
+  CHECK(pictured(br::MaterialRules::rtcw_multi));
 }
 
 TEST(a_files_family_is_told_by_its_first_bytes) {

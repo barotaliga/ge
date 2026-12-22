@@ -95,13 +95,13 @@ TEST(a_games_adapter_is_asked_how_its_maps_scripts_are_read) {
   sc::MaterialsReadPtr read =
       sc::read_materials(set.files, cc::kFixtureMap, set.map_file, true, 1.0f, {}, &game);
   CHECK(read != nullptr);
-  CHECK(options_asked == 1);
+  CHECK(options_asked == 2);
   CHECK(options_map == cc::kFixtureMap);
   CHECK(options_rules == ge::brush::MaterialRules::q3);
   // No game: the first rules, and no adapter asked.
   read = sc::read_materials(set.files, cc::kFixtureMap, set.map_file, true, 1.0f);
   CHECK(read != nullptr);
-  CHECK(options_asked == 1);
+  CHECK(options_asked == 2);
 }
 
 TEST(a_map_of_another_family_asks_nothing_of_its_materials) {
