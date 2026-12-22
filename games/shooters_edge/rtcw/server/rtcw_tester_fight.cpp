@@ -36,7 +36,7 @@ constexpr float kDodgeWithin = 1.2f, kDodgeClear = 100;  // seconds, and units p
 constexpr float kThere = 20;
 constexpr int32_t kHurt = 35, kHideMs = 2500, kHideReloadMs = 5000, kHideAgainMs = 6000;
 constexpr float kStrayAt = 8192;  // the range a gun's stray is given at
-constexpr int32_t kStout = 150, kGiant = 600;
+constexpr int32_t kStout = 160, kGiant = 600;  // over a guard, a walking corpse
 constexpr float kBlast = 320, kBlastStill = 240;  // where a rocket does him no harm
 constexpr float kArms = 180,
                 kStepsOff = 24;           // how near hands are a danger, and a step worth taking

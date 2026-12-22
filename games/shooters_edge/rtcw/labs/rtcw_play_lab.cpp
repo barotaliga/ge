@@ -159,7 +159,8 @@ bool start(const Level& level, Play& p, std::string& error) {
 }
 
 // The saves he makes on his way, as a person does: in a quiet moment, in fair health, and loaded
-// when he dies. One that he dies from `kTriesOfOne` times is behind him, and he goes further back.
+// when he dies. One that he dies from `kTriesOfOne` times is behind him, and he goes further back:
+// by one save more each time, till he gets a step further than he ever was.
 class Saves {
  public:
   int loads = 0;
@@ -175,6 +176,8 @@ class Saves {
     Kept kept;
     std::string why;
     if (!sv::rtcw_save(r, 1, kept.bytes, why)) return;
+    if (p.tester.step > furthest_) setbacks_ = 0;
+    furthest_ = std::max(furthest_, p.tester.step);
     kept.tester = p.tester;
     kept_.push_back(std::move(kept));
     last_ = now;
@@ -182,8 +185,13 @@ class Saves {
 
   // The last save he can still go on from, in `p`; false when there is none, or `error`.
   bool load(const Level& level, Play& p, std::string& error) {
-    while (kept_.size() > 1 && kept_.back().tries >= kTriesOfOne) kept_.pop_back();
     if (kept_.empty()) return false;
+    const auto spent = [&] { return kept_.size() > 1 && kept_.back().tries >= kTriesOfOne; };
+    if (spent()) {
+      ++setbacks_;
+      for (int back = 0; back < setbacks_ && kept_.size() > 1; ++back) kept_.pop_back();
+    }
+    while (spent()) kept_.pop_back();
     Kept& kept = kept_.back();
     if (!start(level, p, error) || !sv::rtcw_load(*p.rules, kept.bytes, "the bot's save", error))
       return false;
@@ -206,6 +214,8 @@ class Saves {
     int tries = 0;
   };
   std::vector<Kept> kept_;
+  size_t furthest_ = 0;
+  int setbacks_ = 0;
   int32_t last_ = 0;
 };
 
