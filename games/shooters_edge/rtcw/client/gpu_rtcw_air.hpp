@@ -1,0 +1,76 @@
+// WHAT HANGS IN THE AIR, AS MESHES: smoke and flame as pictures turned to the eye, ribbons, a
+// flamethrower's stream and lightning. When and how each looks is their own modules'
+// (rtcw_trails.hpp, rtcw_puff.hpp, rtcw_flames.hpp, rtcw_bolts.hpp); here they are traced against
+// the map, sorted by material and put in the frame's list.
+//
+//   air.read(read, release);                        // with the world, last: smoke hides flame
+//   air.begin();                                    // each frame, then fill:
+//   air.nozzles, air.sources                        //   what throws fire and lightning
+//   air.trails                                      //   what flies and hits drop puffs in
+//   air.step(scene, tracer, targets, eye, dice);    // air.lights() are the frame's then
+//   air.add(list, eye, now);                        // at most `room()`
+//
+// ge:summary Smoke, flames, ribbons and lightning traced against the map and drawn as flat meshes
+// ge:keywords rtcw return-to-castle-wolfenstein smoke flames ribbons lightning puffs gpu
+// ge:keywords put_rtcw_flat billboard placed-mesh
+// ge:skill render
+// ge:test tests/rtcw_flames_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "brush/trace.hpp"
+#include "gen3/app/model_meshes.hpp"
+#include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/rtcw/client/rtcw_bolts.hpp"
+#include "shooters_edge/rtcw/client/rtcw_flames.hpp"
+#include "shooters_edge/rtcw/client/rtcw_glow.hpp"
+#include "shooters_edge/rtcw/client/rtcw_puff.hpp"
+#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_trails.hpp"
+
+namespace shooters_edge::client {
+
+// The four corners of a flat picture turned to the eye, from vertex `at` of an open mesh.
+void put_rtcw_flat(const ge::gen3::MeshList::Open& open, size_t at, const float (&corners)[4][3],
+                   const RtcwGlowEye& eye);
+
+class RtcwAirDrawn {
+ public:
+  void read(const ThingsRead& r, ge::classic::RtcwRelease release);
+  static ge::brush::app::MeshRoom room();
+  void begin();
+  void step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
+            std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye, ge::core::Rng& dice);
+  std::span<const RtcwTrailLight> lights() const { return lights_; }
+  float shocked(int32_t entity, int32_t now_ms) const {
+    return rtcw_shocked(bolts_, entity, now_ms);
+  }
+  void add(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
+
+  RtcwTrails trails;
+  std::vector<RtcwNozzle> nozzles;      // the frame's
+  std::vector<RtcwBoltSource> sources;  // the frame's
+
+ private:
+  void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye,
+                   ge::core::Rng& dice);
+  void add_ribbons(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
+  void add_puffs(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
+
+  ge::classic::RtcwRelease release_ = ge::classic::RtcwRelease::kSingle;
+  RtcwFlames flames_;
+  RtcwBolts bolts_;
+  std::vector<RtcwTrailLight> lights_;                         // the frame's, but the trails'
+  std::array<uint32_t, kRtcwRibbonLooks> ribbon_materials_{};  // by RtcwRibbonLook
+  // By `rtcw_puff_pictures`, then from `flame_materials_` on by `rtcw_flame_pictures`.
+  std::vector<uint32_t> puff_materials_;
+  size_t flame_materials_ = 0;
+  std::vector<RtcwPuffLook> puffs_;  // the frame's, by picture
+  std::vector<RtcwRibbonPiece> pieces_;
+};
+
+}  // namespace shooters_edge::client
