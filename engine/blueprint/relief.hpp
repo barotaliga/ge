@@ -5,8 +5,10 @@
 // solved for the surface that would be shaded so under a lamp from above, and thin dark lines are
 // joints however they are lit.
 //
-// ge:summary Height from the light painted into a texture: paint taken out, slope solved, joints cut
-// ge:keywords relief height shape-from-shading painted-light bevel joint cavity depth lamp blueprint
+// ge:summary Height from the light painted into a texture: paint taken out, slope solved, joints
+// ge:summary cut
+// ge:keywords relief height shape-from-shading painted-light bevel joint cavity depth lamp
+// ge:keywords blueprint
 // ge:skill textures
 // ge:test tests/blueprint_grow_test.cpp
 #pragma once

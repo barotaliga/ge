@@ -5,8 +5,10 @@
 //
 // Shrunk back, the colour map is the source again (`proof` says how nearly).
 //
-// ge:summary A small painted texture grown into colour, height, normal, roughness, metal and occlusion
-// ge:keywords grow texture upscale upscaler blueprint maps albedo normal height roughness metal occlusion
+// ge:summary A small painted texture grown into colour, height, normal, roughness, metal and
+// ge:summary occlusion
+// ge:keywords grow texture upscale upscaler blueprint maps albedo normal height roughness metal
+// ge:keywords occlusion
 // ge:skill textures
 // ge:test tests/blueprint_grow_test.cpp
 #pragma once

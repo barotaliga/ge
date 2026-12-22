@@ -1,6 +1,7 @@
 // Studs found and stamped (studs.hpp).
 //
-// ge:summary The painter's rivet as a template: normalised correlation, a least squares fit, a stamp
+// ge:summary The painter's rivet as a template: normalised correlation, a least squares fit, a
+// ge:summary stamp
 // ge:keywords stud rivet dome template correlation inpaint stamp blueprint
 // ge:skill textures
 // ge:test tests/blueprint_grow_test.cpp

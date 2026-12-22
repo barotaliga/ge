@@ -4,7 +4,8 @@
 // tells, else from the picture, and one texture may hold several: rust and verdigris on a metal,
 // moss on a stone, told apart by their colour a texel at a time.
 //
-// ge:summary The materials a texture is made of, from its name and its colours, and how each breaks up
+// ge:summary The materials a texture is made of, from its name and its colours, and how each
+// ge:summary breaks up
 // ge:keywords material kind classify name rust verdigris moss metal stone wood grass blueprint
 // ge:skill textures
 // ge:test tests/blueprint_grow_test.cpp

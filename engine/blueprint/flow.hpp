@@ -3,8 +3,10 @@
 // shocking ACROSS it pulls the blur back into an edge. Together a rounded, stair-stepped ring
 // becomes a ring.
 //
-// ge:summary The way lines run in a picture, and lines redrawn along it: smoothed along, shocked across
-// ge:keywords flow structure-tensor coherence line-integral shock-filter sharpen antialias blueprint
+// ge:summary The way lines run in a picture, and lines redrawn along it: smoothed along, shocked
+// ge:summary across
+// ge:keywords flow structure-tensor coherence line-integral shock-filter sharpen antialias
+// ge:keywords blueprint
 // ge:skill textures
 // ge:test tests/blueprint_grow_test.cpp
 #pragma once

@@ -4,7 +4,8 @@
 // blade); then the finer grain below a texel, whose strength follows the source's grain where it
 // lies. One set of marks draws every map, so a pit is dark, deep and rough in the same place.
 //
-// ge:summary The source's grain broken into flakes and finer grain shaped by the material, for every map
+// ge:summary The source's grain broken into flakes and finer grain shaped by the material, for
+// ge:summary every map
 // ge:keywords marks flakes mosaic cells grit pits fibres scratches grain synthesis blueprint
 // ge:skill textures
 // ge:test tests/blueprint_grow_test.cpp
