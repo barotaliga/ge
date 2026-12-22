@@ -409,6 +409,27 @@ where the frame waits on the CPU; the pictures differ by no more than two runs o
 | A figure far from a light's way to a model passed over by its sphere before its capsule is worked out (`well_clear`) | `shooters_edge/app/effects.cpp` |
 | A march through the map (is the sky open over this smoke) steps over what cannot leave the leaf it is in | `brush/survey.cpp` |
 
+A second pass over the same half, medians of three runs each in turn at 480x270, `--stride=1`:
+
+| Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| Average fps | 565 → 563 | 435 → 480 | 438 → 480 |
+| Median frame, ms | 1.59 → 1.63 | 2.24 → 1.97 | 2.31 → 2.01 |
+| The world's CPU time, ms | 1.00 → 1.01 | 1.70 → 1.38 | 1.38 → 1.22 |
+| The things placed (`placed`), ms | 0.05 → 0.05 | 0.10 → 0.10 | 0.48 → 0.25 |
+
+Quake's frame waits on the GPU even there, so it is unchanged. The stills of e1m1, dm2, base1, q2dm1,
+q3dm17 and q3dm7 are the same in both looks.
+
+| What changed | Where |
+| --- | --- |
+| The dust of a figure arriving: when a flake lands is a search of 30 halvings, asked of all 1400 each frame. A table of the landing at 257 even shares leaves out the flakes that cannot set off in this frame, and the search is asked of the rest | `shooters_edge/app/effects.cpp` (`Landing`) |
+| Which figures may stand between a light and a model tested 32 at once as balls in floats (`FigureRounds`), before any is looked at closely | `shooters_edge/app/effects.cpp` |
+| What the map says of a pool's surface (its leaves' clusters, which parts are over liquid) kept from frame to frame. Choosing the pool to mirror read every leaf of the map for each pool, 11 % of Quake II's frame | `brush/app/bsp_liquids.cpp` (`PoolSurface`) |
+| Two cones' union asked its arc cosine only where their chord does not already say it is wider than the best found | `brush/app/casters.cpp` (`surely_wider`) |
+| The lights of the moment against the walls: 32 faces' boxes at once, the plane asked of those near | `brush/app/bsp_cull.cpp` (`near_light`) |
+| A figure's shadow triangles written in place, each of a Quake III mesh's points turned once and not once a corner | `shooters_edge/client/world_models_place.cpp`, `world_materials.cpp` |
+
 ### The colour of fire
 
 `render::blackbody` integrates Planck's law over 401 wavelengths, and every flame and live blast

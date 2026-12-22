@@ -501,14 +501,49 @@ int eye_water_body(const Map& map, const LiquidWorld& lw, const double eye[3]) {
   return best;
 }
 
-bool pool_may_show(const Map& map, const float box[4], double level, const float view_proj[16],
+namespace {
+
+constexpr double kSwell = 0.5;  // m: the waves' most, and the leaves either side of the surface
+
+}  // namespace
+
+PoolSurface pool_surface(const Map& map, const float box[4], double level) {
+  PoolSurface out;
+  std::copy_n(box, out.box.size(), out.box.begin());
+  out.level = level;
+  const double lo[3] = {(box[0] - kSwell) / kUnitM, (box[1] - kSwell) / kUnitM,
+                        (level - kSwell) / kUnitM};
+  const double hi[3] = {(box[2] + kSwell) / kUnitM, (box[3] + kSwell) / kUnitM,
+                        (level + kSwell) / kUnitM};
+  for (const Leaf& leaf : map.leaves) {
+    if (leaf.cluster < 0) continue;
+    bool meets = true;
+    for (int k = 0; k < 3; ++k) meets = meets && leaf.mins[k] <= hi[k] && leaf.maxs[k] >= lo[k];
+    if (meets) out.clusters.push_back(leaf.cluster);
+  }
+  std::ranges::sort(out.clusters);
+  const auto again = std::ranges::unique(out.clusters);
+  out.clusters.erase(again.begin(), again.end());
+  constexpr int kSide = PoolSurface::kSide;
+  const double w = (box[2] - box[0]) / kSide, l = (box[3] - box[1]) / kSide;
+  for (int j = 0; j < kSide; ++j)
+    for (int i = 0; i < kSide; ++i) {
+      const double x = box[0] + (i + 0.5) * w, z = box[1] + (j + 0.5) * l;
+      const bool wet = liquid(cell_of(map, x, level - 0.1, z)) ||  // else past the pool's shore
+                       liquid(cell_of(map, x, level + 0.1, z));
+      out.wet[size_t(j) * kSide + size_t(i)] = wet ? 1 : 0;
+    }
+  return out;
+}
+
+bool pool_may_show(const Map& map, const PoolSurface& pool, const float view_proj[16],
                    const double eye[3]) {
-  constexpr double kSwell = 0.5;  // m: the waves' most, and the leaves either side of the surface
+  const auto& box = pool.box;
   // Past one side of the view whole (its corners, a wave up and a wave down), it is not on screen.
   int past[5] = {0, 0, 0, 0, 0};
   for (int c = 0; c < 8; ++c) {
     const double p[3] = {(c & 1 ? box[2] + kSwell : box[0] - kSwell) - eye[0],
-                         level + (c & 2 ? kSwell : -kSwell) - eye[1],
+                         pool.level + (c & 2 ? kSwell : -kSwell) - eye[1],
                          (c & 4 ? box[3] + kSwell : box[1] - kSwell) - eye[2]};
     double clip[4];
     for (int k = 0; k < 4; ++k)
@@ -526,22 +561,15 @@ bool pool_may_show(const Map& map, const float box[4], double level, const float
   const float from[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
   const int32_t cluster = map.leaves[leaf_at(map, from)].cluster;
   if (cluster < 0 || map.clusters == 0) return true;
-  const double lo[3] = {(box[0] - kSwell) / kUnitM, (box[1] - kSwell) / kUnitM,
-                        (level - kSwell) / kUnitM};
-  const double hi[3] = {(box[2] + kSwell) / kUnitM, (box[3] + kSwell) / kUnitM,
-                        (level + kSwell) / kUnitM};
-  for (const Leaf& leaf : map.leaves) {
-    if (leaf.cluster < 0) continue;
-    bool meets = true;
-    for (int k = 0; k < 3; ++k) meets = meets && leaf.mins[k] <= hi[k] && leaf.maxs[k] >= lo[k];
-    if (meets && cluster_sees(map, cluster, leaf.cluster)) return true;
-  }
-  return false;
+  return std::ranges::any_of(pool.clusters,
+                             [&](int32_t at) { return cluster_sees(map, cluster, at); });
 }
 
-double pool_in_view(const Map& map, const float box[4], double level, const float view_proj[16],
+double pool_in_view(const Map& map, const PoolSurface& pool, const float view_proj[16],
                     const double eye[3]) {
-  constexpr int kSide = 10;  // samples a side
+  constexpr int kSide = PoolSurface::kSide;
+  const auto& box = pool.box;
+  const double level = pool.level;
   const double w = (box[2] - box[0]) / kSide, l = (box[3] - box[1]) / kSide;
   const double part = w * l, dy = level - eye[1];
   // Just off the surface on the eye's side, so the sight line ends in what the eye is in.
@@ -550,6 +578,7 @@ double pool_in_view(const Map& map, const float box[4], double level, const floa
   double seen = 0;
   for (int j = 0; j < kSide; ++j) {
     for (int i = 0; i < kSide; ++i) {
+      if (pool.wet[size_t(j) * kSide + size_t(i)] == 0) continue;
       const double x = box[0] + (i + 0.5) * w, z = box[1] + (j + 0.5) * l;
       const double p[3] = {x - eye[0], dy, z - eye[2]};
       double clip[4];
@@ -558,8 +587,6 @@ double pool_in_view(const Map& map, const float box[4], double level, const floa
                   view_proj[12 + k];
       if (clip[3] <= 0 || std::fabs(clip[0]) > clip[3] || std::fabs(clip[1]) > clip[3]) continue;
       const double to[3] = {x / kUnitM, z / kUnitM, near / kUnitM};
-      if (!liquid(cell_of(map, x, level - 0.1, z)) && !liquid(cell_of(map, x, level + 0.1, z)))
-        continue;  // the box past the pool's shore
       if (!line_clear(map, from, to)) continue;
       // The part's solid angle, held finite for the one the eye stands right over.
       const double d2 = p[0] * p[0] + dy * dy + p[2] * p[2] + part;

@@ -822,8 +822,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       pools.push_back({{w.box[0], w.box[1], w.box[2], w.box[3]}, w.level, w.extinction});
     // r_figure_shadows: the other figures in the way, or none.
     const bool shade = !f.picture || f.picture->figure_shadows > 0.5;
+    f.figure_rounds.take(shade ? std::span<const ba::CasterBox>(f.caster_boxes)
+                               : std::span<const ba::CasterBox>());
     const effects::LightWay way{.figures = shade ? std::span<const ba::CasterBox>(f.caster_boxes)
                                                  : std::span<const ba::CasterBox>(),
+                                .rounds = &f.figure_rounds,
                                 .pools = pools,
                                 .lamps = f.bsp.frame_lights,
                                 .placed = f.scene.lights};

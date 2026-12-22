@@ -497,7 +497,8 @@ bool body_triangles(const WorldModels& m, const Placed& placed, double time_s,
   if (model >= m.shapes.size()) return false;
   const gr::MorphModel& shape = m.shapes[model];
   if (shape.positions.empty()) return false;
-  out.reserve(shape.indices.size() * 3);
+  out.resize(shape.indices.size() * 3);
+  float* put = out.data();
   // A limp body (v_ragdoll) is where its last draw laid it, not where its animation stands: the
   // spare frame about the place it died (world m), turned back into the model's own frame so it
   // is placed as any other (shadows, wounds).
@@ -517,9 +518,9 @@ bool body_triangles(const WorldModels& m, const Placed& placed, double time_s,
         v[c] = limp->second.position[c] + lie[size_t(i) * 3 + c] - w[c];
       const double t[3] = {2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]),
                            2 * (x * v[1] - y * v[0])};
-      out.push_back(float(v[0] + s * t[0] + (y * t[2] - z * t[1])));
-      out.push_back(float(v[1] + s * t[1] + (z * t[0] - x * t[2])));
-      out.push_back(float(v[2] + s * t[2] + (x * t[1] - y * t[0])));
+      *put++ = float(v[0] + s * t[0] + (y * t[2] - z * t[1]));
+      *put++ = float(v[1] + s * t[1] + (z * t[0] - x * t[2]));
+      *put++ = float(v[2] + s * t[2] + (x * t[1] - y * t[0]));
     }
     return !out.empty();
   }
@@ -527,12 +528,12 @@ bool body_triangles(const WorldModels& m, const Placed& placed, double time_s,
   float f = 0;
   frames_of(k, p, at, a, b, f);
   const auto last = uint32_t(shape.positions.size() - 1);
-  const std::vector<float>& pa = shape.positions[std::min(a, last)];
-  const std::vector<float>& pb = shape.positions[std::min(b, last)];
+  const float* pa = shape.positions[std::min(a, last)].data();
+  const float* pb = f > 0 ? shape.positions[std::min(b, last)].data() : pa;
   for (const uint32_t i : shape.indices)
     for (size_t c = 0; c < 3; c++) {
       const float va = pa[size_t(i) * 3 + c];
-      out.push_back(f > 0 ? va + (pb[size_t(i) * 3 + c] - va) * f : va);
+      *put++ = f > 0 ? va + (pb[size_t(i) * 3 + c] - va) * f : va;
     }
   return !out.empty();
 }
@@ -640,13 +641,16 @@ void placed_in_world(const WorldModels& m, const Placed& p, bool alias, std::spa
   float q[4];
   models::rotation_of(ang, alias && m.alias_pitch_up, q);
   const double x = q[0], y = q[1], z = q[2], s = q[3];
-  for (size_t i = 0; i + 2 < body.size(); i += 3) {
+  const size_t points = body.size() / 3, first = out.size();
+  out.resize(first + points * 3);
+  float* put = out.data() + first;
+  for (size_t i = 0; i < points * 3; i += 3) {
     const double v[3] = {body[i], body[i + 1], body[i + 2]};
     const double t[3] = {2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]),
                          2 * (x * v[1] - y * v[0])};
-    out.push_back(float(w[0] + v[0] + s * t[0] + (y * t[2] - z * t[1])));
-    out.push_back(float(w[1] + v[1] + s * t[1] + (z * t[0] - x * t[2])));
-    out.push_back(float(w[2] + v[2] + s * t[2] + (x * t[1] - y * t[0])));
+    *put++ = float(w[0] + v[0] + s * t[0] + (y * t[2] - z * t[1]));
+    *put++ = float(w[1] + v[1] + s * t[1] + (z * t[0] - x * t[2]));
+    *put++ = float(w[2] + v[2] + s * t[2] + (x * t[1] - y * t[0]));
   }
 }
 
