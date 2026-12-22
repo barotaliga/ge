@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **A film of a recording shows its figures**: the recording export draws a match's characters, as the window does
 Exit: `demo_video` makes its world with the figures the recording shows (`demo_models`) and makes it again when they change (`figures_due`)
 Labs: `se-demo-video`

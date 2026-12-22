@@ -11,6 +11,8 @@
 // - **Out of sight** (`rtcw_tester_hides`): with an empty clip, or badly hurt, before an enemy he
 //   goes to the nearest place none of them sees, reloads there, and comes out again. Hurt alone, he
 //   hides at most `kHideMs`, and not again for a while.
+// - **Out of the way** (`rtcw_tester_dodges`): he steps aside from a rocket that comes at him, and
+//   away from what lies near and is about to burst.
 //
 // ge:summary Return to Castle Wolfenstein's tester's fighting: the enemy, the gun, the shot
 // ge:keywords rtcw tester fight enemy target head-shot aim stray burst gun-by-distance mounted-gun
@@ -43,13 +45,20 @@ RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t befo
 std::vector<sh::Vec3f> rtcw_tester_watchers(const RtcwGameRules& r, int32_t slot);
 // The weapon to fight with at `away` units; the knife when no gun has rounds.
 int32_t rtcw_tester_gun(const ge::classic::RtcwPlayerState& ps, float away);
+// Whether the weapon is looked through a scope: he stands still for it.
+bool rtcw_tester_scoped(int32_t weapon);
 // Whether to pull the trigger with the view at `view` (degrees).
 bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
                         sh::Vec3f view);
+// The way out from before what flies at the player in `slot` or is about to burst by him; no way at
+// all when nothing does.
+sh::Vec3f rtcw_tester_dodges(const RtcwGameRules& r, int32_t slot);
 // Whether the player keeps out of sight now; `t.hide_at` is where.
 bool rtcw_tester_hides(const RtcwGameRules& r, RtcwTester& t, int32_t slot);
 // Whether the gun in his hands is short of a full clip and he has rounds to fill it.
 bool rtcw_tester_reloads(const ge::classic::RtcwPlayerState& ps);
+// Whether that clip is under half full.
+bool rtcw_tester_low(const ge::classic::RtcwPlayerState& ps);
 // Whether that clip has nothing left in it.
 bool rtcw_tester_empty(const ge::classic::RtcwPlayerState& ps);
 

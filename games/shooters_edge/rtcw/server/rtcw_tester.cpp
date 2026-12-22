@@ -2,7 +2,7 @@
 // and the keys all that comes to (rtcw_tester.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's tester: his plan for a level, his fighting and his keys
-// ge:keywords rtcw tester playthrough plan escape1 fight door breakable give-up command
+// ge:keywords rtcw tester playthrough plan fight door breakable give-up command
 // ge:skill shooter bots
 // ge:test tests/rtcw_tester_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_tester.hpp"
@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester_fight.hpp"
+#include "shooters_edge/rtcw/server/rtcw_tester_plans.hpp"
 
 namespace shooters_edge::server {
 namespace {
@@ -37,29 +38,9 @@ constexpr int32_t kWantsMs = 8000;
 constexpr float kDoorNear = 160;
 constexpr float kBrake = 0.25f, kCareful = 48;
 constexpr float kLookUp = -60, kRungAside = 8, kHangs = 4;  // up a ladder
-constexpr float kStandoff = 700, kTooFar = 1100;
-constexpr int32_t kHoldMs = 4000;  // past it he shoots crouched and still
+constexpr float kStandoff = 700, kTooFar = 1100;  // past the first he shoots crouched and still
+constexpr int32_t kHoldMs = 4000;
 constexpr int8_t kFull = 127;
-
-constexpr std::array<RtcwTesterStep, 17> kEscape1 = {{
-    {Goal::kPlace, "the luger by the cell", {1740, 1478, -760}},
-    {Goal::kTrigger, "action1", {}},
-    {Goal::kTrigger, "action1b", {}},
-    {Goal::kTrigger, "action3", {}},
-    {Goal::kTrigger, "action4", {}},
-    {Goal::kTrigger, "action17", {}},
-    {Goal::kTrigger, "action5", {}},
-    {Goal::kTrigger, "action7", {}},
-    {Goal::kTrigger, "action8", {}},
-    {Goal::kTrigger, "action9", {}},
-    {Goal::kTrigger, "action10b", {}},
-    {Goal::kTrigger, "action11", {}},
-    {Goal::kTrigger, "action18", {}},
-    {Goal::kTrigger, "action13", {}},
-    {Goal::kTrigger, "action21", {}},
-    {Goal::kTrigger, "action14", {}},
-    {Goal::kTrigger, "endmap", {}},
-}};
 
 sh::Vec3f vec(const float (&v)[3]) { return {v[0], v[1], v[2]}; }
 float half_turn(float degrees) { return std::remainder(degrees, 360.0f); }
@@ -217,27 +198,30 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
 }
 
 // What stands in his way to `next`, that is no body and no part of the map; -1 for nothing. A way
-// that goes down where he stands is barred by what he stands on, one up a ladder by what is over
-// it.
+// up a ladder is barred by what is over it, and one that goes down by what he stands on, when
+// nothing is before him.
 int32_t bar(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot, sh::Vec3f dir,
             const RtcwWayPoint& next, sh::Vec3f& at) {
   const sh::Vec3f from = vec(ps.origin), lift{0, 0, 18};
-  const bool down = sh::length({next.at.x - from.x, next.at.y - from.y, 0}) < kPassed &&
-                    next.at.z < from.z - kPassedHigh;
-  const bool up = next.gait == RtcwGait::kClimb;
-  const sh::Vec3f to = down ? from - sh::Vec3f{0, 0, kAhead}
-                       : up ? from + sh::Vec3f{0, 0, kAhead}
-                            : from + dir * kAhead;
-  const RtcwTrace ahead =
-      ge::gen3::space_trace(r.space, r.game.ents.data(), from, vec(ps.mins) + lift, vec(ps.maxs),
-                            to, slot, gc::kRtcwMaskPlayerSolid);
-  if (ahead.fraction == 1 || ahead.entity >= gc::kRtcwEntityWorld || client(ahead.entity))
-    return -1;
-  const RtcwShared& box = r.game.ents[size_t(ahead.entity)].r;
+  const auto met = [&](sh::Vec3f to) {
+    const RtcwTrace ahead =
+        ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), from, vec(ps.mins) + lift,
+                                      vec(ps.maxs), to, slot, gc::kRtcwMaskPlayerSolid);
+    const bool none =
+        ahead.fraction == 1 || ahead.entity >= gc::kRtcwEntityWorld || client(ahead.entity);
+    return none ? -1 : ahead.entity;
+  };
+  const bool up = next.gait == RtcwGait::kClimb, down = next.at.z < from.z - kPassedHigh;
+  const bool under = down && sh::length({next.at.x - from.x, next.at.y - from.y, 0}) < kPassed;
+  int32_t what = up || under ? -1 : met(from + dir * kAhead);
+  const bool level = what >= 0;
+  if (up) what = met(from + sh::Vec3f{0, 0, kAhead});
+  if (down && what < 0) what = met(from - sh::Vec3f{0, 0, kAhead});
+  if (what < 0) return -1;
+  const RtcwShared& box = r.game.ents[size_t(what)].r;
   at = (box.absmin + box.absmax) * 0.5f;
-  if (!down && !up)
-    at.z = std::clamp(from.z + float(ps.view_height), box.absmin.z + 4, box.absmax.z - 4);
-  return ahead.entity;
+  if (level) at.z = std::clamp(from.z + float(ps.view_height), box.absmin.z + 4, box.absmax.z - 4);
+  return what;
 }
 
 // The way into the face of the ladder his way goes up next: straight along the plan's x or y.
@@ -270,7 +254,8 @@ void move_keys(gc::RtcwCommand& cmd, sh::Vec3f view, sh::Vec3f dir) {
 }  // namespace
 
 std::span<const RtcwTesterStep> rtcw_tester_plan(std::string_view map) {
-  if (map == "escape1") return kEscape1;
+  for (const auto plan : {rtcw_tester_plan_1_3, rtcw_tester_plan_4_5, rtcw_tester_plan_6_7})
+    if (const auto steps = plan(map); !steps.empty()) return steps;
   return {};
 }
 
@@ -370,7 +355,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     fires = rtcw_tester_shoots(r, slot, foe, t.view);
     if (hides || knife || goes_on) {
       // On his way.
-    } else if (foe.away > kStandoff) {
+    } else if (foe.away > kStandoff || rtcw_tester_scoped(gun)) {
       dir = {};
       cmd.up_move = -kFull;
     } else {
@@ -389,6 +374,13 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     if (!shut) dir = dir * -0.3f;  // out of its swing
   } else if (t.barred >= 0) {
     fires = true;
+  }
+  // In a quiet moment the clip is filled.
+  if (foe.slot < 0 && rtcw_tester_reloads(ps) && rtcw_tester_low(ps))
+    cmd.weapon_buttons |= gc::kRtcwWeaponReload;
+  if (const sh::Vec3f away = rtcw_tester_dodges(r, slot); sh::length(away) > 0 && !climbs) {
+    dir = away;
+    cmd.up_move = 0;
   }
   t.pressed = (cmd.buttons & gc::kRtcwButtonActivate) != 0;
   if (fires) {
