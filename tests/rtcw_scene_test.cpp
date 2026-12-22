@@ -147,6 +147,22 @@ TEST(a_gun_lies_larger_on_its_side_and_other_items_stand) {
   CHECK(s.models[0].shone && s.models[1].shone);
 }
 
+TEST(a_gun_is_told_the_stand_named_after_it_and_the_tag_of_its_word) {
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
+  gc::RtcwEntityState gun = told(70, 2), food = told(71, 2);
+  gun.model = item_row("weapon_mp40");
+  gun.frame = 2;
+  food.model = item_row("item_health");
+  const cl::RtcwScene s = drawn(book, {gun, food});
+  CHECK(s.models.size() == size_t{2});
+  if (s.models.size() != 2) return;
+  const cl::RtcwSceneStand& stand = s.models[0].stand;
+  CHECK(book.models[size_t(stand.model)] == "models/weapons2/mp40/mp40_stand.md3");
+  CHECK(stand.word == 2);
+  CHECK(stand.axes[2][2] > 1.49f && stand.axes[2][2] < 1.51f);  // upright, not on its side
+  CHECK(s.models[1].stand.model == 0);
+}
+
 TEST(a_mover_is_its_brushes_or_the_model_it_names) {
   const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
   gc::RtcwEntityState door = told(80, 4), chair = told(81, 4);

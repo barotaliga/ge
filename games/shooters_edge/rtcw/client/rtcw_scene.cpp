@@ -116,6 +116,12 @@ void list_items(RtcwSceneBook& book) {
     for (size_t i = 0; i < row.size(); ++i)
       if (item.kind != gc::kRtcwItemWeapon || i != 1) row[i] = model_number(book, item.models[i]);
     book.items.push_back(row);
+    // A gun's stand is named after the gun; most have none, which the pictures' side finds out.
+    const std::string_view gun = item.models[0];
+    int32_t stand = 0;
+    if (item.kind == gc::kRtcwItemWeapon && !gun.empty())
+      stand = model_number(book, std::string(gun.substr(0, gun.rfind('.'))) + "_stand.md3");
+    book.stands.push_back(stand);
   }
 }
 
@@ -288,8 +294,11 @@ void add_item(Told& t) {
   }
   int32_t model = models[0];
   float size = 1;
+  RtcwSceneStand stand;
   if (item.kind == gc::kRtcwItemWeapon) {
     size = 1.5f;
+    stand = {t.book.stands[n], t.s.frame, g3::figure_axes(angles)};
+    lengthen(stand.axes, {size, size, size});
     if (models[2] != 0) {
       model = models[2];
     } else {
@@ -307,6 +316,7 @@ void add_item(Told& t) {
   add_model(t, model, axes, false, true);
   if (t.out.models.size() == before) return;
   t.out.models.back().treasure = item.kind == gc::kRtcwItemTreasure;
+  t.out.models.back().stand = stand;
   t.out.models.back().steams = item.class_name == kHotMeal && t.s.density < kStates;
 }
 

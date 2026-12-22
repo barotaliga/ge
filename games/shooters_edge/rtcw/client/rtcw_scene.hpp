@@ -71,6 +71,7 @@ struct RtcwSceneBook {
   std::vector<std::string> brushes;           // "", "*1", "*2", ...: a brush model's own name
   std::vector<int32_t> look_of;               // by client: its row of `figures`, 0 none
   std::vector<std::array<int32_t, 3>> items;  // by item: its models' numbers, 0 none
+  std::vector<int32_t> stands;                // by item: what a weapon of it lies on, 0 none
   std::vector<int32_t> thrown;                // by weapon: what flies from it, 0 nothing
   std::vector<RtcwLampLevels> lamps;          // those that flicker
   int32_t bat = 0;                            // the model a bat is drawn as
@@ -102,6 +103,12 @@ struct RtcwSceneFigure {
 // A fighter plane's own: its propeller turns, and its two guns flame.
 enum class RtcwPlane : uint8_t { kNone, kFlies, kFires };
 
+// What a weapon lies on, if that model is there: the weapon hangs on its tag of `word`.
+struct RtcwSceneStand {
+  int32_t model = 0, word = 0;  // `word` 0 is the plain tag
+  ge::gen3::FigureAxes axes{};
+};
+
 struct RtcwSceneModel {
   int32_t entity = 0, model = 0;
   float origin[3] = {};
@@ -112,6 +119,7 @@ struct RtcwSceneModel {
   bool treasure = false;  // glows when it is looked at
   bool steams = false;    // a hot meal, or a wreck that smokes
   RtcwPlane plane = RtcwPlane::kNone;
+  RtcwSceneStand stand;
 };
 
 struct RtcwSceneBrush {

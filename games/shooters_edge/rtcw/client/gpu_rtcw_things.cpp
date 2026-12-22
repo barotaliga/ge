@@ -479,8 +479,24 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
 }
 
 void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
-  if (const auto at = models_.find(told.model); at != models_.end())
-    place_model(f, at->second, told);
+  const auto at = models_.find(told.model);
+  if (at == models_.end()) return;
+  const auto stand = models_.find(told.stand.model);
+  if (stand == models_.end()) return place_model(f, at->second, told);
+  // On its stand, which itself is not seen; without the tag asked for, where the stand is.
+  RtcwSceneModel hung = told;
+  hung.axes = told.stand.axes;
+  std::string tag = "tag_stand";
+  if (told.stand.word != 0) tag += std::to_string(told.stand.word);
+  ge::morph::TagPose on;
+  if (ge::morph::tag_between(stand->second.lod.levels[0], tag, 0, 0, 0, &on)) {
+    ge::morph::TagPose place{.axis = told.stand.axes};
+    std::ranges::copy(told.origin, place.origin.begin());
+    place = ge::morph::hung_on(place, on);
+    std::ranges::copy(place.origin, std::begin(hung.origin));
+    hung.axes = place.axis;
+  }
+  place_model(f, at->second, hung);
 }
 
 void RtcwThings::place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told) {
