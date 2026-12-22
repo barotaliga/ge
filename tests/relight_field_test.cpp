@@ -273,3 +273,25 @@ TEST(a_flat_wall_is_one_sheet_wherever_its_plane_rounds) {
   CHECK(f.tri_sheet[last] == f.tri_sheet[last - 1]);
   CHECK(f.sheets.size() == before + 1);
 }
+
+// A map closed by faces of its own sky has nothing past them: a ray that meets no face went out
+// through a crack, and must not bring the sky's colour to the foot of a wall. With no such face the
+// open is sky.
+TEST(only_a_face_of_sky_shows_it_where_there_is_one) {
+  b::Scene s;
+  s.materials.push_back({{0.3f, 0.3f, 0.3f}, {0, 0, 0}, false});
+  const float lo[3] = {-2, 0, -2}, x[3] = {4, 0, 0}, z[3] = {0, 0, 4};
+  quad(s, lo, z, x);
+  s.sky[0] = 1;
+  const double p[3] = {0.5, 0, 0.5};
+  float e[3];
+  rl::field_light(rl::build_field(s, lamps_alone()), s, 1, p, nullptr, e);
+  CHECK(near(e[0], 1, 0.05));
+  // The same floor, and a window of sky far under it that it cannot see.
+  s.materials.push_back({{0, 0, 0}, {0, 0, 0}, true});
+  const float under[3] = {-2, -9, -2};
+  quad(s, under, z, x);
+  s.tri_material[2] = s.tri_material[3] = 1;
+  rl::field_light(rl::build_field(s, lamps_alone()), s, 1, p, nullptr, e);
+  CHECK(e[0] < 1e-6f);
+}
