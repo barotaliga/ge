@@ -18,6 +18,10 @@ namespace ge::cli {
 
 namespace fs = std::filesystem;
 
+namespace {
+std::string size_text(int w, int h) { return std::to_string(w) + "x" + std::to_string(h); }
+}  // namespace
+
 Outcome run_texture_grow(const fs::path& repo, const std::vector<std::string>& files, int scale,
                          const std::string& material, const std::string& out) {
   Outcome o;
@@ -36,17 +40,18 @@ Outcome run_texture_grow(const fs::path& repo, const std::vector<std::string>& f
   std::vector<std::string> grown;
   for (const std::string& file : files) {
     const fs::path path = fs::absolute(repo / file);
-    const std::optional<lab::Picture> p = lab::read_png(path.string());
-    if (!p) {
+    const std::optional<lab::Picture> read = lab::read_png(path.string());
+    if (!read) {
       o.findings.push_back({Severity::error, "not a PNG the reader takes (8-bit RGB or RGBA)",
                             rel_path(repo, path), "write it again as 8-bit RGBA"});
       continue;
     }
+    const lab::Picture& p = *read;
     // A side of 4096 grown is the largest texture every GPU tier takes.
-    if (p->width * scale > 4096 || p->height * scale > 4096) {
+    if (p.width * scale > 4096 || p.height * scale > 4096) {
       o.findings.push_back({Severity::error,
-                            std::to_string(p->width) + "x" + std::to_string(p->height) + " grown " +
-                                std::to_string(scale) + "x is over 4096 pixels a side",
+                            size_text(p.width, p.height) + " grown " + std::to_string(scale) +
+                                "x is over 4096 pixels a side",
                             rel_path(repo, path), "pass a smaller --scale"});
       continue;
     }
@@ -54,7 +59,7 @@ Outcome run_texture_grow(const fs::path& repo, const std::vector<std::string>& f
     how.kind = material.empty() ? blueprint::kind_of_name(name) : told;
     const auto t0 = std::chrono::steady_clock::now();
     const blueprint::Grown g =
-        blueprint::grow(blueprint::planes_of(p->rgba, p->width, p->height), how);
+        blueprint::grow(blueprint::planes_of(p.rgba, p.width, p.height), how);
     const double ms =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     const blueprint::MapSet m = blueprint::pack(g);
@@ -73,9 +78,9 @@ Outcome run_texture_grow(const fs::path& repo, const std::vector<std::string>& f
     }
     o.written.insert(o.written.end(), written.begin(), written.end());
     const std::string kind(blueprint::kind_name(g.kind));
-    o.text += name + ": " + kind + ", " + std::to_string(p->width) + "x" +
-              std::to_string(p->height) + " to " + std::to_string(m.w) + "x" + std::to_string(m.h) +
-              " in " + core::num::to_fixed(ms, 0) + " ms\n";
+    o.text.append(name).append(": ").append(kind).append(", ");
+    o.text.append(size_text(p.width, p.height)).append(" to ").append(size_text(m.w, m.h));
+    o.text.append(" in ").append(core::num::to_fixed(ms, 0)).append(" ms\n");
     grown.push_back(json_obj({{"texture", json_str(name)},
                               {"material", json_str(kind)},
                               {"width", json_num(static_cast<long long>(m.w))},

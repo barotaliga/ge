@@ -57,7 +57,7 @@ bp::LabPlanes painted(uint32_t seed, float a, float b, float grain, const Lightn
   for (int y = 0; y < kSide; ++y)
     for (int x = 0; x < kSide; ++x) {
       const float speckle = grain * (2 * static_cast<float>(ge::core::next(rng)) - 1);
-      p.set(static_cast<size_t>(y * kSide + x), {dithered(at(x, y) + speckle, x, y), a, b});
+      p.set(p.l.index(x, y), {dithered(at(x, y) + speckle, x, y), a, b});
     }
   return p;
 }
@@ -138,7 +138,7 @@ TEST(joints_sink_and_the_colour_shrinks_back) {
   int joints = 0, faces = 0;
   for (int y = 0; y < g.h; ++y)
     for (int x = 0; x < g.w; ++x) {
-      const float z = g.height.v[static_cast<size_t>(y * g.w + x)];
+      const float z = g.height.v[g.height.index(x, y)];
       if (in_joint(x / 4, y / 4))
         joint += static_cast<double>(z), ++joints;
       else
@@ -151,7 +151,7 @@ TEST(joints_sink_and_the_colour_shrinks_back) {
 TEST(rivets_stand_out) {
   const bp::Grown g = grown(plate(), bp::Kind::metal);
   for (const auto& r : kRivets) {
-    const auto high = [&](int x, int y) { return g.height.v[static_cast<size_t>(y * g.w + x)]; };
+    const auto high = [&](int x, int y) { return g.height.v[g.height.index(x, y)]; };
     CHECK(high(4 * r[0] + 2, 4 * r[1] + 2) > high(4 * r[0] + 2, 4 * (r[1] + 5)) + 0.2f);
   }
 }

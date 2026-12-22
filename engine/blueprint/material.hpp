@@ -11,6 +11,7 @@
 // ge:test tests/blueprint_grow_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 #include <vector>
 
@@ -20,7 +21,7 @@ namespace ge::blueprint {
 
 struct Reading;  // reader.hpp
 
-enum class Kind {
+enum class Kind : uint8_t {
   unknown,
   stone,
   brick,
