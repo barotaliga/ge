@@ -253,6 +253,10 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let ds = (t1 - t0) / f32(looks);
   var sum = vec3f(0.0);
   var smoke = 0.0;
+  // A small flame far off: its white-hot heart is a pixel or two that the glow round it would drown,
+  // so it is drawn as wide as an eye sees it, yellow-white. Near, the gas shows its own.
+  let seen_wide = f.shape.x / length(f.bound.xyz) * frame.size.y;
+  let heart = 2.4 * (1.0 - smoothstep(8.0, 24.0, seen_wide));
   let smoky = clamp((f.shape.x - kFlameSmoky) * 3.0, 0.0, 1.0);
   var last = flame_field(f, d * t0, t);
   for (var k = 1u; k <= looks; k++) {
@@ -273,7 +277,9 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       let hot = f.shape.y * fade * (0.8 + 0.2 * sqrt(deep));
       sum += flame_colour(f.shape.y * 0.8 * fade, f.shape.y) * (sheet * 0.55 * (0.35 + 0.65 * soot)) +
              flame_colour(hot, f.shape.y) * (fill * soot * (0.06 + 1.25 * deep) *
-                                             (1.0 - 0.55 * smoothstep(0.35, 1.1, up)));
+                                             (1.0 - 0.55 * smoothstep(0.35, 1.1, up))) +
+             flame_colour(f.shape.y, f.shape.y) *
+                 (fill * heart * smoothstep(0.0, 0.45, deep) * (1.0 - smoothstep(0.2, 0.85, up)));
       let b0 = 0.5 * (g.blue + last.blue);
       sum += vec3f(0.10, 0.22, 1.0) * (0.6 * b0 * sheet);
       smoke += smoky * fill * smoothstep(0.25, 0.9, up) * (1.0 - smoothstep(0.4, 0.85, soot));
