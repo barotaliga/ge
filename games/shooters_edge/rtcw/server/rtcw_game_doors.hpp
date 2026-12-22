@@ -19,6 +19,9 @@
 // - **The frame** (`rtcw_doors_frame`, after the movers moved): each lead whose path has run out
 //   reaches its end: an opened door waits `wait` (2 s; never with -1) and then shuts, a shut one
 //   rests. A toggle door waits for the next use.
+// - **A button** (`func_button`) is a sliding door with a button's own speed (40), wait (1 s) and
+//   lip (4) and no lock but a `target_lock`'s.
+// - **Come all the way open**, each part is left in `doors.reached`, to set off what it names.
 // - **Blocked** (`rtcw_door_blocked`): a door that cannot move turns back from where it is (a
 //   crusher keeps on); a swinging one tells the characters to leave it be for 2 s.
 //
@@ -28,7 +31,8 @@
 //
 // ge:summary Return to Castle Wolfenstein's campaign doors: spawn, teams, locks, use, waits, the
 // ge:summary blocked turn back
-// ge:keywords rtcw door func_door func_door_rotating swinging-door sliding-door mover-team
+// ge:keywords rtcw door func_door func_button button func_door_rotating swinging-door
+// ge:keywords sliding-door mover-team
 // ge:keywords door-key locked-door door-wait toggle-door door-blocked activate
 // ge:skill shooter
 // ge:test tests/rtcw_game_doors_test.cpp
@@ -77,6 +81,7 @@ struct RtcwDoorPart {
   int32_t key = kRtcwDoorKeyUnset;
   bool in_use = false;      // opened by a use and not yet shut again
   int32_t shut_at = 0;      // level ms when an open door starts to shut (0: not set)
+  int32_t user = -1;        // who last had it opened (-1: nobody; only the lead's is known)
   int32_t leave_until = 0;  // level ms until which characters should not try it
   std::string name, team;
 };
@@ -88,13 +93,20 @@ struct RtcwDoorPortal {
   bool open = false;
 };
 
+// A part that has come all the way open, which sets off what it names.
+struct RtcwDoorOpened {
+  int32_t entity = 0;
+  int32_t user = -1;
+};
+
 struct RtcwDoors {
   std::vector<RtcwDoorPart> parts;
   std::vector<int32_t> part_of;  // by entity number: index in `parts`, -1 for none
   std::vector<int32_t> moved;    // entities whose paths changed, for the rules to place
   std::vector<RtcwDoorPortal> portals;
-  int32_t refused = 0;  // uses that hit no door or a locked one
-  int32_t opened = 0;   // doors opened by a use
+  std::vector<RtcwDoorOpened> reached;  // for the rules to set off and clear
+  int32_t refused = 0;                  // uses that hit no door or a locked one
+  int32_t opened = 0;                   // doors opened by a use
 };
 
 // The part an entity is, or nullptr.
@@ -115,6 +127,9 @@ void rtcw_doors_finish(RtcwDoors& doors, RtcwEnt* ents,
 RtcwDoorUse rtcw_door_use(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float user_at[3],
                           int32_t keys, RtcwDoorManner manner, int32_t level_ms,
                           bool named = false);
+
+// The entity is a door no more: it is taken out of its level.
+void rtcw_door_gone(RtcwDoors& doors, int32_t entity);
 
 // The lead `lead` moved this frame without being blocked: each part whose path ran out reaches
 // its end, and doors due to shut start shutting.

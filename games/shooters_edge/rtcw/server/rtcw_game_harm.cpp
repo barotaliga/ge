@@ -228,6 +228,10 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
     if (blow.target == blow.attacker && gc::rtcw_sp_leaps(blow.cause)) ps.velocity[2] *= 0.25f;
   }
   if (marks.unharmed) return 0;
+  // Behind its shield nothing hurts it, though a blast still shoves it.
+  if (size_t(blow.target) < r.campaign.guards.size() &&
+      r.campaign.guards[size_t(blow.target)] == RtcwGuard::kWhole)
+    return 0;
   const bool dynamite =
       blow.cause == gc::kRtcwDeathDynamite || blow.cause == gc::kRtcwDeathDynamiteSplash;
   if ((blow.target == blow.attacker && !dynamite) || (dynamite && who == C::kHelga)) damage /= 2;

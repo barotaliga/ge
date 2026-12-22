@@ -11,6 +11,7 @@
 // ge:test tests/brush_bsp_casters_test.cpp
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -116,6 +117,15 @@ std::vector<Capsule> shadow_capsules(std::span<const CasterBox> boxes, const dou
 // sphere; past kCasterCones of them, the two cones whose union is narrowest merge. The skip changes
 // no pixel: outside the cones the search would find no blocker.
 inline constexpr int kCasterCones = 4;
+// One caster seen from a light: its bounding sphere's middle as a unit way and the half-angle the
+// sphere fills, radians (pi: the light is in it, every way), and how near the light it comes, m.
+struct CasterWay {
+  std::array<double, 3> axis = {0, 0, 0};
+  double half = 0, nearest = 0;
+};
+// The casters a light reaches (the lamps cast nothing), in the boxes' order, added to `out`.
+void caster_ways(const GpuLight& light, std::span<const CasterBox> boxes,
+                 std::vector<CasterWay>* out);
 struct CasterCones {
   float cone[kCasterCones][4];
   float nearest = 0;  // the nearest any caster comes to the light, m (its reach: none in it)

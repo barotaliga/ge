@@ -142,6 +142,17 @@ struct RtcwUse {
   int32_t user = 0;  // the character's slot
 };
 
+// A thing a script's `alertentity` names, for the game to use with nobody using it.
+struct RtcwAlert {
+  int32_t entity = 0;
+  bool by_cast = false;  // a character's script asked: only some kinds of things answer those
+};
+
+// A `trigger` event a thing of the map sends the script of the character, or the `player`, named.
+struct RtcwCastCall {
+  std::string name, event;
+};
+
 // A weapon a dying character let go of, for the game to put in the world.
 struct RtcwDrop {
   int32_t slot = 0;  // whose, lying where it fell
@@ -298,9 +309,10 @@ struct RtcwCampaign {
   std::array<bool, kRtcwGameClients> cast_fresh{};
   // What characters' moves and deaths left to use; the game uses and clears them.
   std::vector<RtcwUse> uses;
-  std::vector<int32_t> alerts;  // things a script's `alertentity` names: used by nobody
-  std::vector<RtcwDrop> drops;  // the game puts them in the world and clears them
-  std::vector<int32_t> bursts;  // bodies' slots the game bursts now, and clears
+  std::vector<RtcwAlert> alerts;
+  std::vector<RtcwCastCall> calls;  // the game adds them; the frame runs them
+  std::vector<RtcwDrop> drops;      // the game puts them in the world and clears them
+  std::vector<int32_t> bursts;      // bodies' slots the game bursts now, and clears
   RtcwScene scene;
   std::vector<RtcwStrike> strikes;  // the game harms with them after each frame and clears them
 };

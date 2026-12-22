@@ -6,6 +6,8 @@
 // ge:test tests/rtcw_campaign_frame_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 
+#include <utility>
+
 #include "gen3/angles.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
@@ -21,6 +23,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_orders.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_voice.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_wake.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 
@@ -500,6 +503,9 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   const RtcwCastEar ear = think_ear(think);
   host.listen(&ear);
   rtcw_campaign_dangers(game, c, ear);
+  for (const RtcwCastCall& call : std::exchange(c.calls, {}))
+    if (const int32_t slot = rtcw_campaign_slot_named(c, call.name); slot >= 0)
+      host.cast_event(slot, RtcwCastEvent::kTrigger, call.event);
   think_casts(game, c, host, ear, mood);
   for (int32_t i = 0; i < c.entity_scripts; ++i) go_on(game, c, host, i);
   for (int32_t s = 1; s < kRtcwWatchSlots; ++s)
