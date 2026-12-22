@@ -67,6 +67,14 @@ Shared<RtcwPlayMap>& shared_map() {
   return map;
 }
 
+struct Greeting {
+  std::string map, words;
+};
+Shared<Greeting>& shared_greeting() {
+  static Shared<Greeting> greeting;
+  return greeting;
+}
+
 std::atomic<int32_t>& shared_starts() {
   static std::atomic<int32_t> starts{0};
   return starts;
@@ -329,6 +337,21 @@ void sway_between(const RtcwHeldSway& from, const RtcwHeldSway& to, float f, Rtc
   for (size_t k = 0; k < 3; ++k) out.kick[k] = mix(from.kick[k], to.kick[k]);
 }
 
+// A match's player in the ground of an objective is told what he is near, as long as he is.
+void near_told(Play& p, const Shot& shot) {
+  const Player& ps = shot.player;
+  if (p.release != gc::RtcwRelease::kMulti || !p.map || p.map->grounds.empty()) return;
+  if (ps.stats[gc::kRtcwStatHealth] <= 0 ||
+      (ps.move_type != gc::kRtcwMoveNormal && ps.move_type != gc::kRtcwMoveSpectator))
+    return;
+  for (const Entity& e : shot.entities) {
+    if (e.type != kRtcwMpTypeGround || e.team < 0 || e.team >= kRtcwMpMostGrounds) continue;
+    if (!rtcw_in_ground(p.map->grounds, e.model, ps.origin, ps.mins, ps.maxs)) continue;
+    p.hud.objective = "You are near " + (*p.texts)[size_t(kRtcwMpTextGrounds + e.team)];
+    p.hud.objective_since = p.time_ms;
+  }
+}
+
 // The fog at the view's own moment.
 void view_fog_now(RtcwDemoView& v) {
   v.fog = {};
@@ -393,6 +416,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   look(s, p, *view, std::max(frame_ms, 0));
   view->scene.hand = hand_of(p, *view);
   fades_of_camera(p);
+  near_told(p, shot);
   hud::rtcw_hud_watch(ps, p.time_ms, p.hud);
   p.hud.chosen = ps.weapon;
   view->hud = p.hud;
@@ -507,6 +531,16 @@ void rtcw_play_files(std::shared_ptr<const RtcwPlayFiles> files) {
 
 void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map) { shared_map().set(std::move(map)); }
 
+void rtcw_play::greeted(std::string map, std::string words) {
+  shared_greeting().set(
+      std::make_shared<const Greeting>(Greeting{std::move(map), std::move(words)}));
+}
+
+std::string rtcw_play_greeting(std::string_view map) {
+  const auto held = shared_greeting().held();
+  return held && held->map == map ? held->words : std::string();
+}
+
 void rtcw_play_starts() { ++shared_starts(); }
 
 bool rtcw_play_reads(std::span<const uint8_t> bytes) { return release_of(bytes).has_value(); }
@@ -607,7 +641,7 @@ FrameThings rtcw_frame_things(const DemoState& s) {
   FrameThings things;
   things.scene = &v->scene;
   things.figures = s.figure_keys;
-  if (v->map) things.distance_fog = &v->fog;
+  if (v->map && rtcw_own_view().fog) things.distance_fog = &v->fog;
   if (v->texts) things.material_swaps = (*v->texts)[size_t(swaps)];
   return things;
 }

@@ -315,7 +315,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cs.systeminfo | CS systeminfo (1) | system info string: the client reads sv_cheats to show "CHEATS ARE ENABLED" on the loading screen | game | not-taken | never drawn in the kinds of game its maps are played in |
 | cs.music | CS music (2) | background music track and loop; started when it changes | game | done | rtcw/client/rtcw_music, asked for by rtcw_game_screen |
 | cs.message | CS message (3) | level name from the worldspawn message, shown on the loading screen | game | partial | the level is named; the loading page shows its briefing instead |
-| cs.motd | CS motd (4) | server message of the day, shown on the loading screen | game | missing | rank 2: no RTCW client game |
+| cs.motd | CS motd (4) | server message of the day, shown on the loading screen | game | done | rtcw/client/rtcw_match_loading.cpp:rtcw_greeting_pieces |
 | cs.warmup | CS warmup (5) | warmup end time; drives the warmup countdown | game | done | no setting: told by the server's info lines, read in rtcw/net/rtcw_remote and rtcw/hud/rtcw_match_told |
 | cs.scores1 | CS scores1 (6) | first team score | game | not-taken | only in game types the game does not ship |
 | cs.scores2 | CS scores2 (7) | second team score | game | not-taken | only in game types the game does not ship |
@@ -346,7 +346,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cs.locations | CS locations (after players) | location names for the team overlay | game | done | rtcw/hud/rtcw_match_told |
 | cs.particles | CS particles (after locations) | particle area definitions (snow, rain, bubbles) | game | done | rtcw/client/rtcw_snow.cpp |
 | cs.multi_spawntargets | CS multi_spawntargets (after particles) | spawn point targets offered in limbo | game | done | rtcw/hud/rtcw_match_told |
-| cs.oid_triggers | MP: CS oid_triggers (after spawntargets) | MP: objective trigger names for the compass | game | missing | rank 2: no RTCW client game |
+| cs.oid_triggers | MP: CS oid_triggers (after spawntargets) | MP: objective trigger names for the compass | game | done | rtcw/client/rtcw_grounds.cpp, rtcw_demo_play.cpp:near_told |
 | cs.dlights | CS dlights (after) | dynamic light definitions (parsed, nothing done on change) | game | done | rtcw/client/rtcw_lamps.cpp |
 | cs.clipboards | CS clipboards (after dlights) | SP: clipboard menu names a popup event opens | game | done | rtcw/menu/rtcw_pages, opened by rtcw/client/rtcw_window_pages |
 | cs.splines | CS splines (after clipboards) | spline camera paths | game | missing | rank 2: no RTCW client game |
@@ -1134,7 +1134,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | md.cg_newmessage | SP: CG_NEWMESSAGE = 82 | client game ownerdraw: newmessage | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
 | md.ui_handicap | UI_HANDICAP = 200 | menu ownerdraw: handicap | game | not-taken | no menu file in the packs uses it |
 | md.ui_effects | UI_EFFECTS = 201 | menu ownerdraw: effects | game | not-taken | no menu file in the packs uses it |
-| md.ui_playermodel | UI_PLAYERMODEL = 202 | menu ownerdraw: playermodel | game | missing | rank 2: no RTCW menu ownerdraws |
+| md.ui_playermodel | UI_PLAYERMODEL = 202 | menu ownerdraw: playermodel | game | not-taken | nothing to carry: the game's own pages leave the figure out (its lines in the side page are struck, the main page gives it no room) |
 | md.ui_clanname | UI_CLANNAME = 203 | menu ownerdraw: clanname | game | not-taken | no menu file in the packs uses it |
 | md.ui_clanlogo | UI_CLANLOGO = 204 | menu ownerdraw: clanlogo | game | not-taken | no menu file in the packs uses it |
 | md.ui_gametype | UI_GAMETYPE = 205 | menu ownerdraw: gametype | game | not-taken | no menu file in the packs uses it |
@@ -1346,7 +1346,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui_browserShowPunkBuster | MP: ui_browserShowPunkBuster "0" (archive) | browser filter: PunkBuster servers | game | not-taken | our design: no PunkBuster; servers carry no PunkBuster flag |
 | cvar.ui_browserShowAntilag | MP: ui_browserShowAntilag "0" (archive) | browser filter: antilag servers | game | missing | rank 1: no RTCW menu module; cvar not registered |
 | cvar.ui_Q3Model | MP: ui_Q3Model "1" (none) | player model preview mode | game | not-taken | a leftover of another game, with no page or use in this one |
-| cvar.headModel | MP: headModel "" (none) | head model preview | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.headModel | MP: headModel "" (none) | head model preview | game | not-taken | nothing to carry: the game's own pages leave the figure out (its lines in the side page are struck, the main page gives it no room) |
 | cvar.ui_limboPrevOptions | MP: ui_limboPrevOptions "0" (none) | previous limbo options page | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.ui_limboObjective | MP: ui_limboObjective "0" (none) | objective shown in limbo | game | done | no setting: the picks are kept by rtcw/menu/rtcw_match_pages |
 | cvar.ui_objective | MP: ui_objective "" (none) | objective text shown in limbo | game | done | no setting: the picks are kept by rtcw/menu/rtcw_match_pages |
@@ -1541,7 +1541,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | limbo.spawn | spawn | spawn point pick from the map's spawn targets (feeder 17) | game | done | rtcw/menu/rtcw_match_pages |
 | limbo.objectives | MP: objectives | objective list with descriptions and status (ui_limboObjective, ui_objective) | game | done | rtcw/menu/rtcw_match_pages |
 | limbo.chat | chat | limbo chat window (lchat, ownerdraw 259) | game | done | games/shooters_edge/rtcw/menu/rtcw_match_pages.cpp:chat_lines |
-| limbo.model | model | limbo player model of the chosen team and class | game | missing | rank 2: no RTCW menu module |
+| limbo.model | model | limbo player model of the chosen team and class | game | not-taken | nothing to carry: the game's own pages leave the figure out (its lines in the side page are struck, the main page gives it no room) |
 | limbo.message | message | "You will spawn as ..." centre print after choosing | game | done | rtcw/menu/rtcw_match_pages |
 | limbo.spectator | MP: spectator | spectators see scores and an objective view tab | game | done | rtcw/client/rtcw_match_window |
 | quickmsg.menu | menu | quick message menu of voice chats by key, the alternative numbered menu in MP | game | done | rtcw/client/rtcw_match_window |

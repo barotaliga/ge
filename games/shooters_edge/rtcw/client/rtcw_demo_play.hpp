@@ -45,6 +45,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_eye.hpp"
 #include "shooters_edge/rtcw/client/rtcw_frame_fog.hpp"
+#include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
 #include "shooters_edge/rtcw/client/rtcw_music.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_select.hpp"
@@ -73,10 +74,13 @@ struct RtcwPlayMap {
   ge::classic::RtcwNamedFog air;
   ge::brush::app::DistanceFog sky;
   ge::brush::app::SkyScene scene;
-  ge::classic::RtcwNamedFog water;  // while the player's eyes are under, single player only
+  ge::classic::RtcwNamedFog water;      // while the player's eyes are under, single player only
+  std::vector<RtcwGroundPart> grounds;  // of a match's objectives
 };
 // The map last read. A playback takes it on with its next snapshot.
 void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map);
+// The message of the day of the server that last began level `map`; empty: none, or another level.
+std::string rtcw_play_greeting(std::string_view map);
 // The player begins the level that waits (`RtcwDemoView::waits`): its picture comes up over three
 // seconds from the next snapshot on. On a playback of a recording nobody is asked.
 void rtcw_play_starts();

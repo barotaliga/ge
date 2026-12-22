@@ -57,6 +57,17 @@ TEST(each_step_has_its_own_words) {
   CHECK(shown(at(Step::level, 0, "main/mine.pk3"))[2].text.text == "Downloading: main/mine.pk3");
 }
 
+TEST(a_servers_message_of_the_day_stands_on_a_strip) {
+  ge::gen3::MenuFonts fonts = letters();
+  std::vector<g3::MenuPiece> out;
+  cl::rtcw_greeting_pieces("", fonts, out);
+  CHECK(out.empty());
+  cl::rtcw_greeting_pieces("Play fair", fonts, out);
+  CHECK(out.size() == 2);
+  CHECK(out[0].kind == g3::MenuPieceKind::fill && out[0].rect.y == 448 && out[0].rect.h == 14);
+  CHECK(out[1].text.text == "Play fair" && out[1].text.x > 250 && out[1].text.x < 320);
+}
+
 TEST(a_level_is_shown_by_its_name) {
   CHECK(cl::rtcw_level_shot("mp_beach") == "levelshots/mp_beach.tga");
   CHECK(cl::rtcw_level_shot("") == "menu/art/unknownmap");

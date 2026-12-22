@@ -111,6 +111,9 @@ int32_t weapon_of(gc::RtcwRelease release, int32_t told);
 
 const std::string& text_of(const Play& p, int32_t n);
 
+// Kept for the picture the level loads behind.
+void greeted(std::string map, std::string words);
+
 // rtcw_demo_play_state.cpp
 void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,
                std::span<const Entity> baselines, int32_t client);

@@ -122,7 +122,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.cg_drawgun | MP: cg_drawGun | draw the held weapon (default 1, ARCHIVE) | game | done | in the game's window a spelling of r_viewmodel |
 | cvar.cg_drawnotifytext | MP: cg_drawNotifyText | draw console notify lines on screen (default 1, ARCHIVE) | game | done | registered in the game's window |
 | cvar.cg_drawteamoverlay | MP: cg_drawTeamOverlay | team overlay of teammates' class, health and place (default 2, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.cg_emptyswitch | SP: cg_emptyswitch | userinfo: switch weapon when the current one is empty (default 0, USERINFO ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
+| cvar.cg_emptyswitch | SP: cg_emptyswitch | userinfo: switch weapon when the current one is empty (default 0, USERINFO ARCHIVE) | game | not-taken | our design: the game sends it and its server keeps it, but nothing reads it: setting it changes nothing |
 | cvar.cg_novoicechats | MP: cg_noVoiceChats | do not play voice chat sounds (default 0, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_novoicetext | MP: cg_noVoiceText | do not print voice chat text (default 0, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_popuplimbomenu | MP: cg_popupLimboMenu | open the limbo menu on death (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
@@ -233,15 +233,15 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.r_colormiplevels | r_colorMipLevels | Tints each mip level a colour to show them (default 0, LATCH) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_compressmodels | r_compressModels | Compress md3 models to mdc on load (default 0) | game | not-taken | our design: a graphics driver workaround of its day |
 | cvar.r_customaspect | r_customaspect | Pixel aspect for r_mode -1 (default 1, ARCHIVE LATCH) | engine | not-taken | decided for this technology: our design: pixels are square |
-| cvar.r_customheight | r_customheight | Height for r_mode -1 (default 1024, ARCHIVE LATCH) | engine | done | rtcw/client/rtcw_module.cpp, classic/video_modes.hpp |
-| cvar.r_customwidth | r_customwidth | Width for r_mode -1 (default 1600, ARCHIVE LATCH) | engine | done | rtcw/client/rtcw_module.cpp, classic/video_modes.hpp |
+| cvar.r_customheight | r_customheight | Height for r_mode -1 (default 1024, ARCHIVE LATCH) | engine | missing | rank 2: classic/video_modes.hpp holds the settings; the table of sizes by number is Quake III's and is to be shared by the kit |
+| cvar.r_customwidth | r_customwidth | Width for r_mode -1 (default 1600, ARCHIVE LATCH) | engine | missing | rank 2: classic/video_modes.hpp holds the settings; the table of sizes by number is Quake III's and is to be shared by the kit |
 | cvar.r_debuglight | r_debuglight | Prints the light on entities (default 0, TEMP) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_debugsort | r_debugSort | Shows surface sort values (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_debugsurface | r_debugSurface | Draws the collision patch debug surface (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_depthbits | r_depthbits | Depth buffer bits asked of the display (default 0, ARCHIVE LATCH) | engine | not-taken | decided for this technology: our design: the frame's targets are fixed (`docs/rendering.md`) |
 | cvar.r_detailtextures | r_detailtextures | Draw detail texture stages (default 1, ARCHIVE LATCH) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
 | cvar.r_directedscale | r_directedScale | Scale of the light grid's directed light on models (default 1, CHEAT) | engine | done | registered in the game's window |
-| cvar.r_displayrefresh | r_displayRefresh | Display refresh rate to ask for (default 0, LATCH) | engine | done | rtcw/client/rtcw_module.cpp, classic/video_modes.hpp |
+| cvar.r_displayrefresh | r_displayRefresh | Display refresh rate to ask for (default 0, LATCH) | engine | missing | rank 2: classic/video_modes.hpp holds the settings; the table of sizes by number is Quake III's and is to be shared by the kit |
 | cvar.r_dlightbacks | r_dlightBacks | Light the back faces of surfaces with dynamic lights (default 1, ARCHIVE) | engine | not-taken | decided for this technology: the game registers it (archived) and nothing reads it: setting it changes nothing, so there is nothing to carry |
 | cvar.r_dlightscale | SP: r_dlightScale | scale of dynamic light radius (default 1.0, ARCHIVE) | game | not-taken | our design: each effect says its own light |
 | cvar.r_drawbuffer | r_drawBuffer | Which GL buffer to draw to (default GL_BACK, CHEAT) | engine | not-taken | decided for this technology: our design: no OpenGL |
@@ -289,7 +289,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.r_maxpolys | r_maxpolys | Most polygons cgame may add a frame (4096) (default 4096) | engine | not-taken | decided for this technology: our design: no fixed pool of that size |
 | cvar.r_maxpolyverts | r_maxpolyverts | Most polygon vertexes a frame (8192) (default 8192) | engine | not-taken | decided for this technology: our design: no fixed pool of that size |
 | cvar.r_measureoverdraw | r_measureOverdraw | Counts overdraw with the stencil buffer (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.r_mode | r_mode | Video mode number (3 = 640x480, -1 custom) (default 3, ARCHIVE LATCH) | engine | done | rtcw/client/rtcw_module.cpp, classic/video_modes.hpp |
+| cvar.r_mode | r_mode | Video mode number (3 = 640x480, -1 custom) (default 3, ARCHIVE LATCH) | engine | missing | rank 2: classic/video_modes.hpp holds the settings; the table of sizes by number is Quake III's and is to be shared by the kit |
 | cvar.r_nobind | r_nobind | Skip texture binds (default 0, CHEAT) | engine | not-taken | decided for this technology: our design: no OpenGL |
 | cvar.r_nocull | r_nocull | Do not cull (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
 | cvar.r_nocurves | r_nocurves | Do not draw curved surfaces (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
@@ -333,7 +333,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.r_verbose | r_verbose | Prints renderer details (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_vertexlight | r_vertexLight | Vertex lighting instead of lightmaps (default 0, ARCHIVE LATCH) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
 | cvar.r_waterfogcolor | SP: r_waterFogColor | read-only: the underwater fog colour (default 0, ROM) | game | not-taken | read-only copy of the fog told by the level; ours keeps it in the level and the save |
-| cvar.r_wolffog | r_wolffog | Draw the game's distance fog (MP: a cheat) (default SP 1; MP 1, CHEAT) | game | missing | rank 2: not in our tree (no rtcw module) |
+| cvar.r_wolffog | r_wolffog | Draw the game's distance fog (MP: a cheat) (default SP 1; MP 1, CHEAT) | game | done | rtcw/client/rtcw_cvars_play.cpp |
 | cvar.r_zfar | r_zfar | Far clip distance (0: from the fog or visibility) (default 0, CHEAT) | game | not-taken | our design: the map and its fog say how far is drawn |
 | cvar.r_znear | r_znear | Near clip distance (default 4, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
 | cvar.sys_cpustring | sys_cpustring | The CPU type the renderer detected (default "") | engine | not-taken | developer-only switch for the original's internals; ours answer the same questions through the labs |
@@ -347,7 +347,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.shaderlist | shaderlist | Lists loaded shaders | engine | done | registered in the game's window |
 | cmd.skinlist | skinlist | Lists loaded skins | engine | done | registered in the game's window |
 | cmd.modellist | modellist | Lists loaded models | engine | done | registered in the game's window |
-| cmd.modelist | modelist | Lists the numbered video modes | engine | done | rtcw/client/rtcw_module.cpp, classic/video_modes.hpp |
+| cmd.modelist | modelist | Lists the numbered video modes | engine | missing | rank 2: classic/video_modes.hpp holds the settings; the table of sizes by number is Quake III's and is to be shared by the kit |
 | cmd.screenshot | screenshot | Saves a TGA screenshot (shotNNNN or a name; "silent" hides the message) | engine | done | engine/capture/screenshot.cpp (verify: matched by name) |
 | cmd.screenshotjpeg | screenshotJPEG | Saves a JPEG screenshot | engine | done | in the game's window a spelling of screenshotjpg |
 | cmd.gfxinfo | gfxinfo | Prints the GL vendor, renderer, extensions and the video settings in use | engine | done | games/shooters_edge/client/main_setup.cpp (verify: matched by name) |

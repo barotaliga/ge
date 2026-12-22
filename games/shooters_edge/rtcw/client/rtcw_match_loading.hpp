@@ -7,9 +7,12 @@
 //   requests sent so far, then `Awaiting gamestate...`; the name of a file in its place while one
 //   comes down.
 //
+// While a level loads, the server's message of the day stands on a grey strip near the foot.
+//
 // ge:summary Return to Castle Wolfenstein's match loading picture and connecting screen, as pieces
 // ge:keywords rtcw connecting-screen connecting-to awaiting-challenge awaiting-connection levelshot
-// ge:keywords awaiting-gamestate match-loading unknownmap rtcw_joining_pieces rtcw_loading_piece
+// ge:keywords awaiting-gamestate message-of-the-day motd match-loading unknownmap
+// ge:keywords rtcw_joining_pieces rtcw_loading_piece
 // ge:skill ui net
 // ge:test tests/rtcw_match_loading_test.cpp
 #pragma once
@@ -28,6 +31,9 @@ namespace shooters_edge::client {
 std::string rtcw_level_shot(std::string_view map);
 // `picture` over the whole field.
 ge::gen3::MenuPiece rtcw_loading_piece(std::string picture);
+// The server's message of the day over it; nothing for an empty one.
+void rtcw_greeting_pieces(std::string_view words, const ge::gen3::MenuFonts& fonts,
+                          std::vector<ge::gen3::MenuPiece>& out);
 // The connecting screen, its picture first.
 void rtcw_joining_pieces(const JoinShown& shown, const ge::gen3::MenuFonts& fonts,
                          std::vector<ge::gen3::MenuPiece>& out);

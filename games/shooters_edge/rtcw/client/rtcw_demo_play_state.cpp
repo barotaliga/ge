@@ -353,6 +353,8 @@ void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,
   // What a player keeps through a level: the packs' files, the release. All else begins again.
   p.long_string.clear();
   p.texts = std::make_shared<const std::vector<std::string>>(strings);
+  constexpr size_t kGreeting = 4;
+  greeted(g3::packet_info_value(strings[size_t(kTextServer)], "mapname"), strings[kGreeting]);
   p.seen.fill({});
   p.own_read = false;
   p.own = {};

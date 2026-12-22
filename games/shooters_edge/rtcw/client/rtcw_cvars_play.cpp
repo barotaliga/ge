@@ -275,6 +275,13 @@ void add_rtcw_view_cvars(con::Cvars& v, RtcwOwnView& view) {
           .max = 60000,
           .values = "0: never; 1..60000: that long (6000 the default)"},
          &view.calls.sign_ms);
+  v.bind({.name = "r_wolffog",
+          .fallback = "1",
+          .flags = con::kCheat,
+          .help = "Whether the air grows thick with distance where a map says so, and under water.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: clear air everywhere (a cheat); 1: the map's fog (the default)"},
+         &view.fog);
   v.bind({.name = "cg_footsteps",
           .fallback = "1",
           .flags = con::kCheat,

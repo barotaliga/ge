@@ -16,14 +16,15 @@ namespace g3 = ge::gen3;
 
 constexpr float kServerFoot = 178, kStepFoot = 210, kLetters = 0.4F;
 
-g3::MenuPiece centred(std::string line, float foot, const g3::MenuFonts& fonts) {
+g3::MenuPiece centred(std::string line, float foot, const g3::MenuFonts& fonts,
+                      float letters = kLetters) {
   g3::MenuPiece piece;
   piece.kind = g3::MenuPieceKind::text;
   g3::MenuTextRun& run = piece.text;
-  run.scale = kLetters;
+  run.scale = letters;
   run.style = g3::kMenuShadowMore;
   run.colour = {1, 1, 1, 1};
-  run.x = (g3::kFieldWide - float(fonts.width(line, kLetters))) / 2;
+  run.x = (g3::kFieldWide - float(fonts.width(line, letters))) / 2;
   run.y = foot;
   run.text = std::move(line);
   return piece;
@@ -54,6 +55,16 @@ g3::MenuPiece rtcw_loading_piece(std::string picture) {
   piece.rect = {0, 0, g3::kFieldWide, g3::kFieldHigh};
   piece.picture = std::move(picture);
   return piece;
+}
+
+void rtcw_greeting_pieces(std::string_view words, const g3::MenuFonts& fonts,
+                          std::vector<g3::MenuPiece>& out) {
+  if (words.empty()) return;
+  constexpr float kStripTop = 448, kStripHigh = 14, kSmall = 0.22F;
+  g3::MenuPiece& strip = out.emplace_back();
+  strip.rect = {0, kStripTop, g3::kFieldWide, kStripHigh};
+  strip.colour = {0.5F, 0.5F, 0.5F, 0.3F};
+  out.push_back(centred(std::string(words), kStripTop + kStripHigh - 3, fonts, kSmall));
 }
 
 void rtcw_joining_pieces(const JoinShown& shown, const g3::MenuFonts& fonts,
