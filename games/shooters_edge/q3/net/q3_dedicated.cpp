@@ -33,123 +33,37 @@ void drain(Game& g) {
   q3_serve_settings_told(g.serve);
 }
 
-int seats_taken(const Game& g) {
-  int n = 0;
-  for (const Q3ServerSlot& slot : g.serve.host.end.slots)
-    n += slot.state >= Q3SlotState::connected ? 1 : 0;
-  return n;
-}
-
-// The masters named now, resolved when the names moved; then a heartbeat to each when one is due.
+// The masters named now, told this server is up when it is time (gen3/masters.hpp).
 void beat(Game& g, int64_t now_us, bool force) {
   if (g.serve.host.socket == &g.idle) return;  // offline: no master is so much as looked up
-  std::string named;
-  for (const std::string& m : g.masters) named += m + "\n";
-  if (named != g.masters_read) {
-    g.masters_read = named;
-    g.beats.masters.clear();
-    g.master_names.clear();
-    g.beats.next_ms = 0;
-    for (const std::string& m : g.masters) {
-      if (m.empty()) continue;
-      ge::net::Address to;
-      std::string why;
-      g.said.push_back("Looking up the master " + m + ".");
-      if (ge::net::parse_address(m, to) || ge::net::resolve_ipv4(m, kQ3MasterPort, to, &why)) {
-        g.beats.masters.push_back(to);
-        g.master_names.push_back(m);
-        g.said.push_back("The master " + m + " is at " + ge::net::to_string(to) + ".");
-      } else {
-        g.said.push_back("The master " + m + " was not found.");
-      }
-    }
-  }
-  if (!g.listed) return;
-  const std::string text = ge::gen3::heartbeat_text(kQ3HeartbeatWord);
-  const std::vector<uint8_t> packet = ge::gen3::oob_text(text);
-  for (const ge::net::Address& to : ge::gen3::beats_due(g.beats, now_us / 1000, seats_taken(g),
-                                                        g.config.host.server.max_clients, force)) {
-    for (size_t i = 0; i < g.beats.masters.size(); i++)
-      if (g.beats.masters[i] == to)
-        g.said.push_back("Telling the master " + g.master_names[i] + " this server is up.");
-    ge::net::transport_send(*g.serve.host.socket, to, packet.data(), packet.size(), now_us);
-  }
-}
-
-// The server end's lines for this console; then the remote console's lines that passed the
-// password: each run as the server's console runs one, what it printed sent back to its sender.
-void run_rcons(Game& g) {
-  Q3ServerEnd& end = g.serve.host.end;
-  for (std::string& note : std::exchange(end.rcon_notes, {})) g.said.push_back(std::move(note));
-  for (std::string& note : std::exchange(end.notes, {})) g.said.push_back(std::move(note));
-  for (const Q3RconAsk& ask : std::exchange(end.rcon_asked, {})) {
-    const size_t before = g.said.size();
-    std::vector<std::string> words;
-    ge::gen3::line_words(ask.line, words);
-    if (!words.empty() && !console_line(&g, ask.line) && g.said.size() == before)
-      g.said.push_back("Unknown command \"" + words[0] + "\"");
-    std::string answer;
-    for (size_t i = before; i < g.said.size(); i++) answer += g.said[i] + "\n";
-    q3_server_rcon_answer(end, ask.from, answer);
-  }
-}
-
-// THE MATCH LOG ON DISK: whatever the rules logged since the last pass is added to the file's
-// end, so a file kept across matches holds them one after another. A file that cannot be opened
-// is said once and asked for again only under another name.
-void keep_log(Game& g) {
-  MatchLog& log = g.log;
-  const sv::Q3Game& game = *g.serve.game;
-  if (log.of != &game || game.log.size() < log.at) {
-    log.of = &game;
-    log.at = 0;
-  }
-  const std::string path = log.name.empty() ? std::string() : log.folder + "/" + log.name;
-  if (path != log.open) {
-    if (log.file.is_open()) log.file.close();
-    log.file.clear();
-    log.open = path;
-    if (!path.empty()) {
-      log.file.open(path, std::ios::app | std::ios::binary);
-      if (!log.file) g.said.push_back("The match log " + path + " could not be opened.");
-    }
-  }
-  const std::string_view fresh = std::string_view(game.log).substr(log.at);
-  log.at = game.log.size();
-  if (fresh.empty() || !log.file.is_open()) return;
-  log.file.write(fresh.data(), std::streamsize(fresh.size()));
-  if (log.sync) log.file.flush();
+  ge::gen3::masters_beat(g.masters,
+                         {.names = g.set.masters,
+                          .port = kQ3MasterPort,
+                          .game_word = kQ3HeartbeatWord,
+                          .listed = g.set.listed,
+                          .clients = ge::gen3::server_people(g.serve.host.end),
+                          .max_clients = g.config.host.server.max_clients,
+                          .force = force},
+                         *g.serve.host.socket, now_us, g.said);
 }
 
 void pass(Game& g, int64_t now_us) {
   g.now_s = double(now_us) / 1e6;
   Q3ServerConfig& told = g.serve.host.end.config;  // the settings the end reads as they stand
-  told.max_rate = g.max_rate;
-  told.lan_force_rate = g.lan_unpaced;
-  told.min_ping = g.min_ping;
-  told.max_ping = g.max_ping;
   // Standing under a window's menu, nobody's silence counts against them (q3_serve.hpp).
-  told.timeout_ms = g.serve.paused ? std::numeric_limits<int32_t>::max() : g.timeout_s * 1000;
-  told.zombie_ms = g.zombie_s * 1000;
-  told.reconnect_ms = g.reconnect_s * 1000;
-  told.flood_protect = g.flood_protect;
-  told.private_clients = std::min(g.reserved, told.max_clients);
-  told.private_password = g.reserved_password;
-  told.show_packets = g.show_packets;
-  told.show_drop = g.show_drop;
+  ge::gen3::server_settings_apply(g.set, g.serve.paused, told);
   told.single_player_active = g.single_player;
-  g.serve.config.keywords = g.keywords;
+  g.serve.config.keywords = g.set.keywords;
   g.serve.host.end.game_folder = g.mod;
-  g.serve.host.end.config.pad_packets = g.pad_packets;
   // The level clock is 32 bits of milliseconds: well before it runs out everyone is let go and
   // the next map starts it from nothing.
-  if (g.serve.running && g.serve.time > kClockEndMs) {
-    empty_server(g, "Restarting server due to time wrapping");
+  if (g.serve.running && g.serve.time > ge::gen3::kServerClockEndMs) {
+    ge::gen3::server_empty(g.serve.host.end, "Restarting server due to time wrapping", g.said);
     g.serve.time = 0;
     next_map(g);
   }
-  if (g.kill) {
-    empty_server(g, "Server was killed.");
+  if (g.set.kill) {
+    ge::gen3::server_empty(g.serve.host.end, "Server was killed.", g.said);
     g.cvars.set("sv_killserver", "0", con::Source::local);
   }
   // Resting or standing under a window's menu, no brain runs either.
@@ -169,19 +83,20 @@ void pass(Game& g, int64_t now_us) {
     q3_serve_bots_after(g.bots, g.serve);
     for (std::string& line : std::exchange(g.bots.said, {})) g.said.push_back(std::move(line));
   }
-  if (std::exchange(g.map_start_due, false) && g.serve.running && !g.map_start.empty()) {
-    const std::string lines = g.map_start;  // a line of it may set it anew
+  if (std::exchange(g.map_start_due, false) && g.serve.running && !g.set.map_start.empty()) {
+    const std::string lines = g.set.map_start;  // a line of it may set it anew
     run_line(g, lines, [&g](std::string_view one) { q3_serve_console(g.serve, std::string(one)); });
   }
   if (g.serve.game) sv::q3_settle_settings(g.cvars, g.serve.game->set);
   if (g.serve.paused != (g.cvars.find("sv_paused")->integer() != 0))
     g.cvars.set("sv_paused", g.serve.paused ? "1" : "0", con::Source::code);
-  keep_log(g);
+  ge::gen3::keep_match_log(g.log, g.serve.game.get(), g.serve.game->log, g.said);
   drain(g);
-  run_rcons(g);
+  ge::gen3::server_run_rcons(g.serve.host.end, g.said,
+                             [&g](const std::string& line) { return console_line(&g, line); });
   for (std::string& line : std::exchange(g.serve.host.end.channel_notes, {}))
     g.said.push_back(std::move(line));
-  beat(g, now_us, std::exchange(g.beat_asked, false));
+  beat(g, now_us, std::exchange(g.desk.beat_asked, false));
 }
 
 }  // namespace detail::q3_dedicated
@@ -211,11 +126,11 @@ void frame(void* game) {
 // Players and bots: the bots (the server's own and a mod's) sit in slots no client holds.
 int seated(const void* game) {
   const Game& g = of(game);
-  return seats_taken(g) + std::popcount(g.serve.host.end.bots);
+  return ge::gen3::server_people(g.serve.host.end) + std::popcount(g.serve.host.end.bots);
 }
 
 // The people: every connected client is one (a bot holds no client's slot).
-int people(const void* game) { return seats_taken(of(game)); }
+int people(const void* game) { return ge::gen3::server_people(of(game).serve.host.end); }
 
 // ONLY BOTS LEFT (the core's `sv_bots_rest`): the match stands until a person connects.
 void rest(void* game, bool resting) { of(game).serve.resting = resting; }
@@ -293,7 +208,7 @@ bool configured(void* game, const gs::ServerConfig& c, std::string&) {
   g.serve.host.end.config.rcon_password = c.rcon_password;
   if (c.cheats != g.told.cheats) g.serve.game->set.cheats = c.cheats != 0;
   g.serve.config.host_name = c.hostname;
-  g.timeout_s = static_cast<int32_t>(c.timeout_s);
+  g.set.timeout_s = static_cast<int32_t>(c.timeout_s);
   for (std::string& line : settings_for_the_next_start(g.told, c))
     g.said.push_back(std::move(line));
   g.told = c;
@@ -371,64 +286,9 @@ std::string status(const void* game) {
   return "frames=" + std::to_string(s.frames) + " snapshots=" + std::to_string(s.snapshots);
 }
 
-// `status`: the map and every client held, a line each: its slot, score, ping (CNCT while it
-// loads, ZMBI once dropped), name, the time since it last sent, its address, qport and rate.
-void say_status(Game& g) {
-  const Q3Serve& s = g.serve;
-  g.said.push_back("map: " + g.level->name);
-  g.said.push_back("num score ping name            lastmsg address               qport rate");
-  g.said.push_back("--- ----- ---- --------------- ------- --------------------- ----- -----");
-  const Q3ServerEnd& end = s.host.end;
-  const auto cell = [](std::string& row, const std::string& text, size_t width, bool right) {
-    const size_t pad = width > text.size() ? width - text.size() : 0;
-    row += right ? std::string(pad, ' ') + text : text + std::string(pad, ' ');
-    row += ' ';
-  };
-  for (size_t n = 0; n < end.slots.size() && int(n) < s.game->set.max_clients; n++) {
-    const Q3ServerSlot& slot = end.slots[n];
-    if (slot.state == Q3SlotState::free) continue;
-    const sv::Q3Client& c = s.game->clients[n];
-    std::string row;
-    cell(row, std::to_string(n), 3, true);
-    cell(row, std::to_string(c.ps.persistant[gc::kQ3PersScore]), 5, true);
-    cell(row,
-         slot.state == Q3SlotState::zombie  ? "ZMBI"
-         : slot.state < Q3SlotState::active ? "CNCT"
-                                            : std::to_string(std::min(c.ps.ping, 9999)),
-         4, true);
-    cell(row, slot.name, 15, false);
-    cell(row, std::to_string(std::max(0, end.now_ms - slot.last_packet_ms)), 7, true);
-    cell(row, ge::net::to_string(slot.address), 21, false);
-    cell(row, std::to_string(slot.channel.qport), 5, true);
-    cell(row, std::to_string(slot.rate), 5, true);
-    row.pop_back();
-    g.said.push_back(std::move(row));
-  }
-  for (int n = 0; n < 64; n++) {
-    if (!bot_in(g, n)) continue;  // a bot of the server's own or the mod's: no address
-    std::string row;
-    cell(row, std::to_string(n), 3, true);
-    cell(row, std::to_string(s.game->clients[n].ps.persistant[gc::kQ3PersScore]), 5, true);
-    cell(row, "0", 4, true);
-    cell(row, ge::gen3::info_get(s.game->user_info[n], "name"), 15, false);
-    cell(row, "0", 7, true);
-    cell(row, "bot", 21, false);
-    cell(row, "0", 5, true);
-    cell(row, "0", 5, true);
-    row.pop_back();
-    g.said.push_back(std::move(row));
-  }
-}
-
 bool console_line(void* game, const std::string& line) {
   Game& g = of(game);
   if (!g.open) return false;
-  if (std::vector<std::string> words; ge::gen3::line_words(line, words), !words.empty()) {
-    if (ge::gen3::same_word(words[0], "status")) {
-      say_status(g);
-      return true;
-    }
-  }
   if (std::vector<std::string> words; ge::gen3::line_words(line, words), words.size() > 1) {
     if (ge::gen3::same_word(words[0], "vstr")) {  // a setting's text run: its commands, one by one
       run_line(g, line, [&g](std::string_view one) {
@@ -472,10 +332,7 @@ std::string drop_error(void* game) {
 }
 
 void crash(void* game, const std::string& text) {
-  Game& g = of(game);
-  Q3ServerEnd& end = g.serve.host.end;
-  for (size_t n = 0; n < end.slots.size(); n++)
-    if (end.slots[n].state >= Q3SlotState::connected) q3_server_drop(end, int(n), text);
+  ge::gen3::server_drop_all(of(game).serve.host.end, text);
 }
 
 void quit(void* game, const std::string& reason, bool restart) {
