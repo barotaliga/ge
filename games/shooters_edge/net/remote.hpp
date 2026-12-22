@@ -57,6 +57,7 @@
 // ge:keywords cl_speedjump pm_speedjump easy-jump assisted_command kstockshare
 // ge:keywords voice voice-chat cl_voip push-to-talk microphone remote_mic autologin accountkey
 // ge:keywords client-presence invites q2-join remote_command cl_physfps move-rate
+// ge:keywords remote_mount_program mount_program two-programs
 // ge:skill net shooter
 // ge:test tests/shooters_edge_remote_test.cpp
 #pragma once
@@ -348,6 +349,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // The game's mounted files (null: not told), for a module whose servers check a client's
   // packs (Quake III Arena's: q3/net/q3_remote.hpp).
   const ge::vfs::SearchPath* packs_from = nullptr;
+  // The window's packs changed to the single player or the multiplayer program's, true when they
+  // were not mounted yet (NetModule::remote_multiplayer); null: the window holds what it opened.
+  std::function<bool(bool multiplayer)> mount_program;
   // Set while joined to a server that checks packs, so the game's files give only the loose files
   // such a server lets through (classic/content/files.hpp `SearchPath::pure`); null: not told.
   bool* pure_files = nullptr;
@@ -458,6 +462,12 @@ void remote_disconnect(Remote& r);
 // followed while a new player's game is copied in) is asked again in the game's own protocol, the
 // server having answered or not; one given up over two minutes ago is not.
 void remote_leave_game(Remote& r, bool game_was_open);
+
+// The window's packs made those of the program the join is of, when its game has two and says
+// (`NetModule::remote_multiplayer`); true when others were mounted, so what the join read of them
+// is read again. Called from a join's step, never from a console command: the window's menu may be
+// the caller of that.
+bool remote_mount_program(Remote& r);
 // One window frame of `wall_s` s: the ticks due run (each sending `r.hands` with `r.view`), every
 // packet read, the drawn state brought up to the newest. `said` takes the stages reached; what
 // every frame read carried (prints, sounds started and stopped, voice, a centre message) is kept

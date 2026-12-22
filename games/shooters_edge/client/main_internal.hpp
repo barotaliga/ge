@@ -595,6 +595,12 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f);
 // shown as it goes (main_calls.cpp).
 bool open_folder(MainRun& r, const std::string& basedir);
 
+// The game's folder mounted again with the packs of its multiplayer or its single player program
+// (content/load_order.hpp's `two_programs`), what was read from the others let go and read again:
+// the world, the menu, the pictures, the weapons, the sounds. A match hosted here ends. False,
+// nothing changed, when they are mounted already, do not open, or the game has one program.
+bool mount_program(MainRun& r, bool multiplayer);
+
 // The benchmark over: its report, vsync back, the listen server's world again; false: quit.
 bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player = false);
 

@@ -937,6 +937,9 @@ int run_main(int argc, char** argv) {
                     .remix_now = {by_ref(remix_now)},
                     .content_row = {by_ref(content_row)}};
   stages = &stage_run;
+  remote.mount_program = [&stage_run](bool multiplayer) {
+    return main_window::mount_program(stage_run, multiplayer);
+  };
   // However the window closes, both ends hear it, before what they read (the game's module) goes: a
   // server joined is left (else it holds the player's place until it times him out), the players of
   // a match hosted here are told, and the window's own server and bots end.

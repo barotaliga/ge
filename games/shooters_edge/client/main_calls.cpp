@@ -143,7 +143,79 @@ namespace se = shooters_edge::hud;
 namespace sn = shooters_edge::net;
 namespace slm = shooters_edge::livemap;
 namespace sp = shooters_edge::profiles;
+
+// What reads the packs mounted or was made from them let go, before others take their place: the
+// loads on their threads, the world, the match hosted here (its settings gone with it).
+void let_go_files(MainRun& r) {
+  cl::cancel_load(r.loader);
+  if (r.first_pictures.valid()) r.first_pictures.wait();
+  r.first_pictures = {};
+  r.world.reset();
+  r.late.world_current = false;
+  cl::listen_stop(r.early.listen);
+  r.menu_host.server = nullptr;
+}
+
+// The held weapons and their fire read from the packs mounted now.
+void read_weapons(MainRun& r) {
+  auto& in_hand = r.late.in_hand;
+  r.late.weapons.clear();
+  in_hand = {};
+  in_hand.hand.at_eye =
+      cl::load_held_set(r.adapter, r.early.files, r.late.model_dirs, r.late.weapons);
+  if (std::string why;
+      !cl::load_held_fire(r.late.held_fire, &why, r.held_names(in_hand.hand.at_eye)))
+    out::error("shooters_edge: " + why + "; next: fix the weapon's fire in its table");
+  r.late.fx_palette_read = false;
+}
+
+// The DEMOS page's list, from the packs mounted now and the game's folder.
+void list_recordings(MainRun& r) {
+  cl::list_demos(r.early.game_menu.demos(), r.early.files.vfs, r.adapter.game->demo_extensions,
+                 cl::settings_dir(r.args.basedir, r.args.game).parent_path().string());
+}
+
 }  // namespace
+
+bool mount_program(MainRun& r, bool multiplayer) {
+  auto& files = r.early.files;
+  auto& game_menu = r.early.game_menu;
+  auto& remote = r.early.remote;
+  auto& menu_host = r.menu_host;
+  if (files.multiplayer == multiplayer || r.adapter.game == nullptr) return false;
+  const ge::classic::content::Profile& content = sp::content_of(*r.adapter.game);
+  if (!ge::classic::content::two_programs(content)) return false;
+  cl::SearchPath fresh;
+  fresh.groups = files.groups;  // the player's own map groups and links go on
+  fresh.links = files.links;
+  if (std::string why; !cl::open_game_dir(r.args.basedir, r.args.game, fresh, why, content,
+                                          multiplayer)) {  // what is mounted plays on, said once
+    r.early.console.print("The game's files could not be opened again: " + why);
+    files.multiplayer = multiplayer;
+    return false;
+  }
+  fresh.own = files.own;
+  fresh.pure = files.pure;  // the server joined goes on checking them
+  if (remote.active) sn::remote_world(remote, nullptr, nullptr, nullptr);  // the old level's
+  let_go_files(r);
+  r.back_to_listen();  // the joined level drawn, its sounds and its loads let go too
+  r.heard_here.stop();
+  r.directed.forget();
+  files = std::move(fresh);
+  r.menu_sounds.forget();
+  r.late.remix_for.clear();  // the remix opens its own copy of these packs again
+  const bool up = game_menu.open();
+  if (up) game_menu.hide();
+  menu_host.table = &game_menu.set_table(r.adapter.menu(r.adapter), files);
+  menu_host.maps = r.adapter.list_maps(r.adapter, files);
+  r.pictures_enhanced = r.load_pictures(false);
+  read_weapons(r);
+  list_recordings(r);
+  if (up) game_menu.show(menu_host);
+  out::status(std::string("shooters_edge: the ") + (multiplayer ? "multiplayer" : "single player") +
+              " game's packs in " + files.folder);
+  return true;
+}
 
 bool open_folder(MainRun& r, const std::string& basedir) {
   auto& adapter = r.adapter;
@@ -155,22 +227,16 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   auto& console = r.early.console;
   auto& error = r.early.error;
   auto& files = r.early.files;
-  auto& first_pictures = r.first_pictures;
-  auto& fx_palette_read = r.late.fx_palette_read;
   auto& game_content = r.late.game_content;
   auto& game_cvars = r.early.game_cvars;
   auto& game_menu = r.early.game_menu;
   auto& game_start = r.early.game_start;
-  auto& held_fire = r.late.held_fire;
-  auto& in_hand = r.late.in_hand;
   auto& listen = r.early.listen;
   auto& load_ask = r.late.load_ask;
-  auto& loader = r.loader;
   auto& measured = r.measured;
   auto& menu_host = r.menu_host;
   auto& menu_sounds = r.menu_sounds;
   auto& directed = r.directed;
-  auto& model_dirs = r.late.model_dirs;
   auto& next_map = r.early.next_map;
   auto& nquake = r.early.nquake;
   auto& pack_ask = r.pack_ask;
@@ -179,10 +245,6 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   auto& remote = r.early.remote;
   auto& shots = r.shots;
   auto& switching = r.late.switching;
-  auto& weapons = r.late.weapons;
-  auto& world = r.world;
-  auto& world_current = r.late.world_current;
-  auto& held_names = r.held_names;
   auto& load_pictures = r.load_pictures;
   auto& save_settings = r.save_settings;
   auto& switch_step = r.switch_step;
@@ -203,12 +265,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   cl::SearchPath fresh;
   const std::string game_folder = cl::folder_over(basedir, *content, &pack_ask);
   if (!cl::open_game_dir(basedir, game_folder, fresh, error, *content)) return false;
-  cl::cancel_load(loader);  // its threads read the old packs
-  if (first_pictures.valid()) first_pictures.wait();
-  first_pictures = {};
-  world.reset();
-  world_current = false;
-  cl::listen_stop(listen), menu_host.server = nullptr;  // its settings are gone with it
+  let_go_files(r);
   // Every server this window started for the game left (its own in-process one, a dedicated
   // program), so the next game finds its ports free.
   if (cl::stop_window_servers()) console.print("Stopped the server you started for the last game.");
@@ -254,18 +311,12 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   switch_step("Loading the game's pictures...");
   pictures_enhanced = load_pictures(true);
   switch_step("Loading the weapons...");  // the console in the new game's look from here
-  weapons.clear();
-  in_hand = {};
-  in_hand.hand.at_eye = cl::load_held_set(adapter, files, model_dirs, weapons);
-  if (std::string why; !cl::load_held_fire(held_fire, &why, held_names(in_hand.hand.at_eye)))
-    out::error("shooters_edge: " + why + "; next: fix the weapon's fire in its table");
-  fx_palette_read = false;
+  read_weapons(r);
   // A map typed while the game was copied in or switched (`map e1m1` at the console) is kept.
   if (next_map.empty()) next_map = game_content.first_map;
   game_menu.set_game(basedir);
   shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
-  cl::list_demos(game_menu.demos(), files.vfs, adapter.game->demo_extensions,
-                 cl::settings_dir(args.basedir, args.game).parent_path().string());
+  list_recordings(r);
   cl::keep_base_game(console.cvars(), base, content->id, basedir, &base_seen);
   save_settings();  // the player's settings go on in the new folder
   out::status("shooters_edge: loaded " + basedir + " (" + files.folder + ")");
@@ -344,8 +395,8 @@ bool remix_sync(MainRun& r, bool starting) {
     if (!same_files) {
       remix_open = open;
       remix_for = args.basedir;
-      if (const std::string said =
-              cl::open_remix_for(remix, asked, base, args.profile, args.basedir, args.game);
+      if (const std::string said = cl::open_remix_for(
+              remix, asked, base, args.profile, args.basedir, args.game, r.early.files.multiplayer);
           !said.empty())
         console.print(said), remix_off = remix.state.on ? "" : said;
     }
