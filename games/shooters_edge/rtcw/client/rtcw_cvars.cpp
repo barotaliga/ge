@@ -17,6 +17,7 @@
 #include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
 #include "shooters_edge/rtcw/client/rtcw_play_words.hpp"
+#include "shooters_edge/rtcw/client/rtcw_talk_words.hpp"
 
 namespace shooters_edge::client {
 
@@ -31,8 +32,10 @@ void add_rtcw_cvars(ge::console::Console& c, GameCvarValues& values, const GameB
   add_rtcw_view_cvars(c.cvars(), rtcw_own_view());
   add_rtcw_effect_cvars(c.cvars(), rtcw_effects());
   for (const auto& screen : values.screens)
-    if (auto* ours = dynamic_cast<RtcwGameScreen*>(screen.get()))
+    if (auto* ours = dynamic_cast<RtcwGameScreen*>(screen.get())) {
       add_rtcw_hud_cvars(c.cvars(), ours->on);
+      add_rtcw_talk_words(c, ours->match, b.console_view);
+    }
   ge::classic::add_gen3_spellings(c);
   ge::console::set_game_key_names(&ge::classic::gen3_key_spelling);
 }

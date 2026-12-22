@@ -361,6 +361,7 @@ void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,
   p.keep = {};
   p.eye = {};
   p.shot_ms = 0;
+  p.run_on = {};
   p.camera = {};
   p.asked = {};
   p.hud = {};

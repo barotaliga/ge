@@ -21,8 +21,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.toggleconsole | toggleconsole | Drops or raises the console | engine | done | engine/console/view.cpp (verify: matched by name) |
 | cmd.messagemode | messagemode | Opens the chat line to say something to everyone | engine | done | engine/console/talk.cpp (verify: matched by name) |
 | cmd.messagemode2 | messagemode2 | Opens the chat line to say something to the own team | engine | done | engine/console/talk.cpp (verify: matched by name) |
-| cmd.messagemode3 | messagemode3 | Opens the chat line addressed to the player under the crosshair (ends at once when nobody is there) | engine | done | engine/console/talk.cpp (verify: matched by name) |
-| cmd.messagemode4 | messagemode4 | Opens the chat line addressed to the last player who hurt you | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cmd.messagemode3 | messagemode3 | Opens the chat line addressed to the player under the crosshair (ends at once when nobody is there) | engine | done | rtcw/client/rtcw_talk_words |
+| cmd.messagemode4 | messagemode4 | Opens the chat line addressed to the last player who hurt you | engine | done | rtcw/client/rtcw_talk_words |
 | cmd.startlimbomode | startLimboMode | Marks the chat as typed from the limbo (team/class) menu | game | missing | rank 3: not in our tree (no rtcw module) |
 | cmd.stoplimbomode | stopLimboMode | Clears the limbo chat mark | game | missing | rank 3: not in our tree (no rtcw module) |
 | cmd.clear | clear | Empties the console's scrollback | engine | done | engine/console/view.cpp (verify: matched by name) |
@@ -126,7 +126,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.cg_novoicechats | MP: cg_noVoiceChats | do not play voice chat sounds (default 0, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_novoicetext | MP: cg_noVoiceText | do not print voice chat text (default 0, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_popuplimbomenu | MP: cg_popupLimboMenu | open the limbo menu on death (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.cg_predictitems | cg_predictItems | Userinfo: predict item pickups on the client (default 1, USERINFO ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cg_predictitems | cg_predictItems | Userinfo: predict item pickups on the client (default 1, USERINFO ARCHIVE) | engine | done | rtcw/client/rtcw_own_hands, told to the server in net/rtcw_remote |
 | cvar.cg_quickmessagealt | MP: cg_quickMessageAlt | quick chat menu picks by number keys instead of letters (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_recoilpitch | cg_recoilPitch | Read-only: the weapon recoil pitch the client adds to the view (default 0, ROM) | game | not-taken | read-only state passed between the original's modules |
 | cvar.cg_teamchatsonly | MP: cg_teamChatsOnly | show only team chat (default 0, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |

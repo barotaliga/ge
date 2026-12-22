@@ -189,6 +189,12 @@ void add_rtcw_hand_cvars(con::Cvars& v, RtcwOwnHands& hands) {
           .kind = con::CvarKind::boolean,
           .values = "0: only with the reload key; 1: by itself (the default)"},
          &hands.reloads);
+  v.add({.name = "cg_predictItems",
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "In a match, what you walk over is yours at once, not when the server answers.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: when the server says so; 1: at once (the default)"});
   for (const Lens& l : kLenses) {
     v.bind({.name = l.open,
             .fallback = l.open_at,

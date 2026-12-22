@@ -28,6 +28,7 @@
 // ge:keywords rtcw demo-play recording playback snapshot rtcw_play_begin rtcw_play_next
 // ge:keywords rtcw_demo_view rtcwdemoview rtcw_play_files demo-state scripted-camera notebook
 // ge:keywords rtcw_play_map rtcwplaymap distance-fog rtcw_look_ahead rtcw_switch_heard
+// ge:keywords rtcw_look_told own-events-ahead stairs-glide
 // ge:skill shooter replay
 // ge:test tests/rtcw_demo_play_test.cpp
 #pragma once
@@ -141,9 +142,13 @@ const RtcwDemoView* rtcw_demo_view(const DemoState& s);
 
 // The view of the frame drawn, `v` a copy of it, put where the player has been run on to by his own
 // moves (net/rtcw_remote.hpp): the eye with its swing, kicks and shakes worked out afresh for
-// `ahead`, whose place is drawn at `at`, and the weapon's sway with it.
+// `ahead`, whose place is drawn at `at`, and the weapon in his hand with it. What his moves did (a
+// shot, a landing, a thing picked up) is heard and felt now, and not again when a snapshot tells of
+// it; stairs climbed lift the eye evenly.
 void rtcw_look_ahead(Demo& d, const ge::classic::RtcwPlayerState& ahead, ge::shooter::Vec3f at,
                      RtcwDemoView& v);
+// The player is drawn where the snapshots have him again.
+void rtcw_look_told(Demo& d);
 // The change of weapon `s` heard by the player.
 void rtcw_switch_heard(DemoState& s, const RtcwSwitch& change);
 
