@@ -51,12 +51,12 @@
 // ge:summary Morph meshes drawn: vertex-animated models, frames blended on the GPU, tinted skins
 // ge:keywords burn charred embers etched morph_burn scorch-skin blood morph_blood morph_wound
 // ge:keywords wound_cover wound-stain blood-run soaked bloodied hole cut-out alpha see-through
-// ge:keywords render morph morph-mesh vertex-animation frames blend interpolation skin atlas tint
-// ge:keywords team-colours player-colours ramp glow fullbright sharp smooth nearest mark-hole warp
-// ge:keywords morph-warp dissolve materialize dematerialize spawn teleport fade-in fade-out
-// ge:keywords warp_vertex warp_field warp_cut pack_warp ash dust crumble burning-edge shimmer
-// ge:keywords pinch create_morph prepare_morph encode_morph pose_morph morph_texel lazy-skin
-// ge:keywords pack_morph_atlas pack_morph_models skin-slots set_morph_slot slot_texels worn-skin blob-shadow
+// ge:keywords render morph vertex-animation frames blend interpolation skin atlas tint team-colours
+// ge:keywords player-colours ramp glow fullbright sharp smooth nearest mark-hole warp morph-warp
+// ge:keywords dissolve materialize dematerialize spawn teleport fade-in fade-out warp_vertex
+// ge:keywords warp_field warp_cut pack_warp ash dust crumble burning-edge shimmer pinch worn-skin
+// ge:keywords create_morph prepare_morph encode_morph pose_morph morph_texel lazy-skin
+// ge:keywords pack_morph_atlas pack_morph_models skin-slots set_morph_slot slot_texels blob-shadow
 // ge:skill render
 // ge:test tests/render_morph_test.cpp
 #pragma once
