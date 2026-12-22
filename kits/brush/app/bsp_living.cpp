@@ -358,11 +358,11 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
 }
 
 void prepare_bsp_living(gpu::Device& device, BspDraw& d, std::span<const bake::Light> guests,
-                        std::span<const r::RelightFigure> figures) {
+                        std::span<const r::RelightFigure> figures, const r::FrameUniforms* seen) {
   GE_ZONE("bsp.living");
   BspLiving& l = *d.living;
   l.figures.insert(l.figures.end(), figures.begin(), figures.end());
-  r::prepare_relight(device, l.relight, guests, l.figures);
+  r::prepare_relight(device, l.relight, guests, l.figures, seen);
 }
 
 void encode_bsp_living(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,

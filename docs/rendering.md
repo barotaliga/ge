@@ -1505,6 +1505,15 @@ shader does, for the tests. A world's shader takes group 3 (`kRelightGroup`), ca
   Quake III Arena's lighting materials are lamps too: faces of one texture close together make one lamp
   as wide as they are, a long strip a row of them, since a tile names few lamps and one split in
   thirty would crowd out the rest. Their faces then glow no more for the solver.
+- **How strong, and which colour** (`living_lamps.cpp`). As the map's own compile had it. A Quake II
+  face gives its own light value times 0.4 times its area in its picture's mean colour, and a face
+  of a lit sky that gives none is a dark wall. A colour the map names was multiplied as it is shown,
+  so its hue is decoded before it is light. A bulb with no colour beside a lamp's panel takes the
+  panel's. A Quake III Arena sky with no light picture has its sun's colour.
+- **Carried off** (a teleporter, a new life): a figure or a held weapon more than 3 m from where it
+  was a frame ago takes the new place's lamps at once; one that walks fades from lamp to lamp.
+- **The view asks for less.** With one view in the frame, the moving lights ask fewer rays of the
+  walls out of it (`prepare_relight`'s `seen`); a teleporter's view is a second one, so all are asked.
 - **Curved walls** have a sheet a triangle, which a shared vertex cannot say, so they are drawn after
   the flat ones from vertices of their own.
 - **What it replaces.** While it lights the map the lightmaps, the rebake, the figures' own shadow

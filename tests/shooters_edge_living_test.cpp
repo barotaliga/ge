@@ -1,17 +1,21 @@
 // games/shooters_edge/client/figures_living.hpp: a light of the moment handed to the living light
 // falls off as the modern look's does, a light keeps its seat while brighter ones come and go, and
-// a posed model's box holds every vertex of it.
+// a posed model's box holds every vertex of it, and what is carried far off in one frame (a
+// teleporter) is lit there by the lamps of the new place.
 //
-// ge:summary Test: the window's living light: guests of the moment's lights, their seats, a pose's box
-// ge:keywords test r_living living-light guest_of seat_guests guest-slot pose_box figures
+// ge:summary Test: the window's living light: guests of the moment's lights, their seats, a pose's box, a teleport
+// ge:keywords test r_living living-light guest_of seat_guests guest-slot pose_box figures living_held teleport
 // ge:skill testing shooter
 #include "shooters_edge/client/figures_living.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <memory>
 #include <vector>
 
+#include "bake/trace.hpp"
+#include "brush/living.hpp"
 #include "check.hpp"
 #include "relight/field.hpp"
 
@@ -87,4 +91,44 @@ TEST(pose_box_holds_the_model) {
   pose.frame_a = pose.frame_b = 5;
   pose_box(shape, pose, lo, hi);
   CHECK(std::fabs(hi[0] - lo[0] - 12) < 1e-3);
+}
+
+// A long floor with four lamps over one end and one over the other. A held weapon at the first
+// end has every seat for a lamp taken; carried to the other end between two frames it is lit by
+// that end's lamp at once, not by four that fade.
+TEST(held_light_follows_a_teleport) {
+  auto light = std::make_shared<ge::brush::LivingLight>();
+  ge::bake::Scene& scene = light->world.scene;
+  scene.positions = {0, 0, 0, 0, 0, 4, 30, 0, 4, 30, 0, 0};
+  scene.indices = {0, 1, 2, 0, 2, 3};
+  scene.materials.resize(1);
+  scene.tri_material = {0, 0};
+  scene.tri_chart = {ge::bake::kNoChart, ge::bake::kNoChart};
+  for (const double x : {1.0, 1.5, 2.0, 2.5, 28.0}) {
+    ge::bake::Light l;
+    l.pos[0] = x;
+    l.pos[1] = 2;
+    l.pos[2] = 2;
+    l.reach = 6;
+    scene.lights.push_back(l);
+  }
+  light->tree = ge::bake::build_bvh(scene);
+  ge::relight::Spec spec;
+  spec.spacing = 0.25;
+  light->field = ge::relight::build_field(scene, spec);
+  ge::brush::app::BspLiving world;
+  world.light = light;
+  world.levels.assign(scene.lights.size(), 1.0f);
+  world.share = 0.1f;
+
+  FiguresLiving::Kept kept;
+  ge::viewmodel::Probe probe;
+  std::vector<ge::viewmodel::PointLight> lamps;
+  const double first[3] = {1.75, 1, 2}, other[3] = {28, 1, 2};
+  living_held(kept, world, first, 1.0, probe, lamps);
+  CHECK(lamps.size() == 4);
+  lamps.clear();
+  living_held(kept, world, other, 1.016, probe, lamps);
+  CHECK(lamps.size() == 1);
+  if (lamps.size() == 1) CHECK(std::fabs(lamps[0].position[0] - 28.0) < 1e-6);
 }

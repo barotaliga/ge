@@ -895,7 +895,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
                    &f.burning, fx.bloodied, f.picture->ce.ragdolls ? &limp : nullptr,
                    modern && !o.living ? &way : nullptr);
-    if (o.living) prepare_models_living(d, f.models, f.bsp);
+    if (o.living) prepare_models_living(d, f.models, f.bsp, f.tele.panel < 0 ? &f.staged : nullptr);
   }
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
   const bool round = f.extras && liquid_round_eye(*f.extras);

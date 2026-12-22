@@ -841,9 +841,10 @@ void add_living_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, Worl
   m.living_made = true;
 }
 
-void prepare_models_living(ge::gpu::Device& d, WorldModels& m, ba::BspDraw& bsp) {
+void prepare_models_living(ge::gpu::Device& d, WorldModels& m, ba::BspDraw& bsp,
+                           const gr::FrameUniforms* seen) {
   if (m.in_living.world == nullptr) return;
-  ba::prepare_bsp_living(d, bsp, m.in_living.guests.lights, m.in_living.figures);
+  ba::prepare_bsp_living(d, bsp, m.in_living.guests.lights, m.in_living.figures, seen);
   if (m.has_morph && m.living_made)
     gr::prepare_morph_shades(d, m.living, m.morph, bsp.living->relight);
 }

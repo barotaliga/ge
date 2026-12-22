@@ -74,9 +74,11 @@ void living_options(Options& options);
 // The frame's lamps' levels and its brush models' light, before prepare_bsp (it sends the movers).
 void stage_bsp_living(BspDraw& draw, const render::FrameView& view, const Options& options);
 // The frame's: `guests` the lamps that move, the strongest first, `figures` those lit and casting:
-// figure i's number is the count of `BspLiving::figures` as staged and i more.
+// figure i's number is the count of `BspLiving::figures` as staged and i more. `seen`: the frame's
+// block when it draws one view, for the walls out of it are asked less (render/relight.hpp).
 void prepare_bsp_living(gpu::Device& device, BspDraw& draw, std::span<const bake::Light> guests,
-                        std::span<const render::RelightFigure> figures);
+                        std::span<const render::RelightFigure> figures,
+                        const render::FrameUniforms* seen = nullptr);
 void encode_bsp_living(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
 // The solid faces in encode_bsp's pass, over the depth drawn before them; leaves the groups its

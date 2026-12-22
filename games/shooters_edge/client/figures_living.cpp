@@ -31,6 +31,9 @@ constexpr double kSameLightM = 2.5;
 // for the lamps that were switched and the doors that opened.
 constexpr double kMovedM = 0.2;
 constexpr double kAgainS = 0.7;
+// Moved this far since (m), it was carried there (a teleporter, a new life): the new place's light
+// at once, for the lamps of the old one fading out would leave no room for those it stands by.
+constexpr double kCarriedOffM = 3;
 constexpr double kHeldHalfM = 0.15;  // half a held weapon's height, m
 constexpr double kSunM = 1000;       // how far off a held weapon has the sun stand, m
 // A thing this small this near a guest carries it (a rocket, a fireball): not lit by it, no shadow.
@@ -161,7 +164,8 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   }
   bool lit_by_guest = false;
   for (const uint16_t l : k.now.lamp) lit_by_guest |= l != rl::kNoLamp && l >= still;
-  const bool fresh = k.worked_s < 0 || k.frame + 1 != f.frame;
+  const bool fresh =
+      k.worked_s < 0 || k.frame + 1 != f.frame || far2(k.at, at) > kCarriedOffM * kCarriedOffM;
   // Each at its own beat, so they do not all fall on one frame.
   const double beat = kAgainS * (1 + 0.37 * ((entity * 7) % 5) / 5.0);
   if (fresh || reached || lit_by_guest || far2(k.at, at) > kMovedM * kMovedM ||
@@ -196,7 +200,8 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
   const ge::brush::LivingLight& light = *world.light;
   const std::vector<ge::bake::Light>& all = light.world.scene.lights;
   const double since = time_s - kept.worked_s;
-  const bool fresh = kept.worked_s < 0 || since < 0 || since > 1;
+  const bool fresh = kept.worked_s < 0 || since < 0 || since > 1 ||
+                     far2(kept.at, gun) > kCarriedOffM * kCarriedOffM;
   if (fresh || far2(kept.at, gun) > kMovedM * kMovedM || since > kAgainS) {
     GE_ZONE("living.held");
     kept.now = rl::light_body(light.field, light.world.scene, light.tree, gun, kHeldHalfM,
