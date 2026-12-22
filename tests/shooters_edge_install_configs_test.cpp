@@ -538,7 +538,11 @@ TEST(a_game_switched_to_leaves_the_players_name_and_mouse_speed) {
   fs::create_directories(series.parent_path());
   write(series, "name anna\nsensitivity 1.5\n");
   Marks m;
-  for (const char* name : {"name", "sensitivity", "crosshair"})
+  m.con.cvars().add({.name = "name",
+                     .fallback = "player",
+                     .flags = ge::console::kArchive,
+                     .kind = ge::console::CvarKind::text});
+  for (const char* name : {"sensitivity", "crosshair"})
     m.con.cvars().add({.name = name, .fallback = "0", .flags = ge::console::kArchive});
   m.con.set_search_path(cl::config_dirs(root.string(), "id1", first()));
   cl::SeriesConfig config;

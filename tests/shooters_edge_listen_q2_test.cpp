@@ -56,6 +56,7 @@
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
 #include "temp_dir.hpp"
@@ -107,17 +108,17 @@ void lift_hall_files(cl::SearchPath& files, const char* origin) {
   CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/fixture.bsp", bsp}}), error));
 }
 
-// That hall on Quake II's rules.
-bool open_lift_hall(cl::Listen& l, const char* origin) {
+// That hall on Quake II's rules: a match, or the single-player game (`alone`).
+bool open_lift_hall(cl::Listen& l, const char* origin, bool alone = false) {
   cl::SearchPath files;
   lift_hall_files(files, origin);
   std::string error;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "fixture", error);
   CHECK_MSG(map != nullptr, error);
   if (!map) return false;
-  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map),
-                             shooters_edge::net::game_listen_options("q2"), error),
-            error);
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
+  if (alone) opt.console = {"deathmatch 0", "coop 0"};
+  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
   return l.rules != nullptr;
 }
 
@@ -194,7 +195,7 @@ TEST(a_q2_mission_pack_in_the_window_plays_its_own_rules) {
 TEST(a_q2_save_loaded_from_the_title_is_drawn) {
   namespace net = shooters_edge::net;
   cl::Listen first;
-  if (!open_lift_hall(first, "300 300 24")) return;
+  if (!open_lift_hall(first, "300 300 24", true)) return;
   for (int i = 0; i < 30; i++) cl::listen_frame(first, {});
   std::vector<uint8_t> save;
   std::string error;
