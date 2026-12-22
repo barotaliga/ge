@@ -308,6 +308,8 @@ these cuts and the one with the figures' shadows:
 | Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
 | --- | --- | --- | --- |
 | Average fps | 71 → 134 | 63 → 153 | 111 → 177 |
+| Median frame, ms | 13.6 → 6.9 | 16.2 → 6.1 | 8.7 → 5.3 |
+| GPU span, median ms | 12.5 → 5.7 | 15.2 → 5.1 | 7.5 → 4.0 |
 
 THE SOLID FACES BY A SHADER OF THEIR OWN (M124). The modern look's faces were all drawn by a shader
 that knew every kind: the sky, liquids and teleporters, the fog and the polished materials' finish,
@@ -330,8 +332,24 @@ walls by them too. Medians of three runs each in turn at 2560x1440, the means of
 84 stills over eight maps of the three games, both looks and one map in thick fog, are the same bit
 for bit. A map's load takes as long as before, with the driver's shader cache empty or full. dm2
 stays on the fog's set: the haze over its lava is in reach nearly everywhere.
-| Median frame, ms | 13.6 → 6.9 | 16.2 → 6.1 | 8.7 → 5.3 |
-| GPU span, median ms | 12.5 → 5.7 | 15.2 → 5.1 | 7.5 → 4.0 |
+
+A MOVING LIGHT'S SHADOW CUBE IN ONE PASS, OF WHAT IT REACHES (M124). A lamp's cube is drawn once and
+kept, but a rocket's, a blast's or a flash's is drawn again every frame, about two of them a frame
+in all three demos, and each was six passes of the whole map (13 to 24 thousand triangles a side).
+A side now draws only the faces whose box its light's reach comes to (`cube_faces.hpp`, runs of the
+index buffer chosen on the CPU in a few microseconds), and a cube is one layer with its six sides as
+tiles, so one pass. Faces alone won about 1 %; the passes were the cost, on the GPU and in the
+driver's submit alike. Medians of three runs each in turn at 2560x1440, `--stride=1`:
+
+| Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| Median frame, ms | 6.40 → 6.25 | 5.73 → 5.55 | 5.12 → 4.78 |
+| Submit, median ms | 1.38 → 1.15 | 0.67 → 0.58 | 0.71 → 0.60 |
+| Average fps | 144 → 148 | 164 → 166 | 183 → 193 |
+
+The stills of dm2, e1m1, base1 and q2dm1 in both looks and of q3dm1, q3dm7 and q3dm17 in the classic
+look are the same bit for bit; Quake III's modern stills differ by one or two steps of 255 in a few
+pixels (a tile's place is a third of its layer's width, which no float holds exactly).
 
 THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
 where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
@@ -451,6 +469,7 @@ and after on a quiet machine):
 | What changed | Before → after | Where |
 | --- | --- | --- |
 | A torn piece's limp body holds its own bones, points and joints alone (`part_of`). It kept the whole body's, so every piece swept and solved a full figure at every step | `world.gore.step` 0.64 → 0.16 ms, `world.gore` 0.85 → 0.35, `world` 3.9-4.0 → 3.2-3.6; the run's digest unchanged | `client/ragdoll_gore.cpp` |
+| A torn piece is drawn as its own part of the body's mesh (`MeshList::append_solid`). Each piece was the whole figure with every other part folded to a point, all of it lit, copied and uploaded again every frame | `world` mean 3.79-3.92 → 3.47-3.56 ms, `world.bsp` 2.16-2.21 → 1.90-1.95, `world.gore` 0.38-0.40 → 0.29-0.30 (three runs each); the run's digest and the films of a torn body the same byte for byte | `kits/gen3/app/model_meshes.cpp`, `q3/client/q3_things_meshes.cpp` |
 
 What is left of the load is the materials' read and scene (~0.65 s) and the materials' own
 pipelines.

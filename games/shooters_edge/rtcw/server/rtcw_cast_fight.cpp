@@ -138,11 +138,11 @@ struct Try {
 constexpr float kInset = 0.9f;
 constexpr std::array<Try, 6> kTries{{{1, -1}, {-1, -1}, {1, 0}, {-1, 0}, {1, 1}, {-1, 1}}};
 
-bool may_shoot(const RtcwFighter& f) {
+bool may_shoot(const RtcwFighter& f, bool mounted) {
   const gc::RtcwPlayerState& ps = *f.ps;
   const bool airborne = ps.ground_entity == gc::kRtcwEntityNone && !f.in_water &&
                         ps.powerups[gc::kRtcwPowerFlight] == 0;
-  return f.weapon != 0 && !airborne && ps.stats[gc::kRtcwStatHealth] > 0 &&
+  return f.weapon != 0 && (mounted || !airborne) && ps.stats[gc::kRtcwStatHealth] > 0 &&
          rtcw_cast_arms_loaded(ps, f.weapon);
 }
 
@@ -256,30 +256,38 @@ Vec3f rtcw_cast_aim(const RtcwFighter& f) {
 }
 
 bool rtcw_cast_can_hit(const RtcwFighter& f, const RtcwHitFrom& from, const RtcwHitWorld& world) {
-  if (f.enemy == nullptr || !may_shoot(f)) return false;
+  const bool mounted = from.stands_on >= 0;
+  if (f.enemy == nullptr || !may_shoot(f, mounted)) return false;
   // a warrior's battle cry needs no aim
   if (f.character == C::kWarriorZombie && f.weapon == gc::kRtcwWeaponMonsterAttack2) return true;
-  if (f.seen->direct_at != f.seen->direct_checked_at) return false;
+  if (!from.through && f.seen->direct_at != f.seen->direct_checked_at) return false;
 
   const RtcwSightBody& foe = f.enemy->body;
   const Vec3f eye = from.origin + Vec3f{0, 0, from.view_height};
   const sh::ViewAxes ax =
       sh::angle_vectors(ge::gen3::to_angles(foe.origin + Vec3f{0, 0, foe.view_height} - eye));
-  const Muzzle m = muzzle_of(f.weapon);
+  constexpr float kGunAhead = 16;
+  const Muzzle m = mounted ? Muzzle{.right = 0, .up = kGunAhead} : muzzle_of(f.weapon);
   Vec3f start = eye + ax.right * m.right + ax.up * m.up;
+  if (mounted) start = start + ax.forward * kGunAhead;
   start = {whole(start.x), whole(start.y), whole(start.z)};
   const float away = sh::length(foe.origin - start);
   if (from.range <= away && from.range < away - foe.maxs.x) return false;
 
   const Vec3f along = start + ax.forward * std::min(from.range, away);
   const float half = (foe.maxs.z - foe.mins.z) / 2;
-  const Vec3f reach = swept_half(f.weapon);
-  const int32_t mask =
-      flies_a_missile(f.weapon) ? gc::rtcw_mask_missile_shot(true) : gc::rtcw_mask_shot(true);
+  const Vec3f reach = mounted ? Vec3f{} : swept_half(f.weapon);
+  const int32_t mask = !mounted && flies_a_missile(f.weapon) ? gc::rtcw_mask_missile_shot(true)
+                                                             : gc::rtcw_mask_shot(true);
+  bool own_side = false;  // one of its side stands before the enemy
   const auto lands = [&](Vec3f end) {
-    const RtcwTrace t = world.box(world.ctx, start, Vec3f{} - reach, reach, end, f.slot, mask);
+    const RtcwTrace t = world.box(world.ctx, start, Vec3f{} - reach, reach, end,
+                                  mounted ? from.stands_on : f.slot, mask);
     if (t.fraction == 1) return !t.start_solid;
-    return t.entity == foe.number || world.live_prop(world.ctx, t.entity);
+    if (t.entity == foe.number || world.live_prop(world.ctx, t.entity)) return true;
+    if (!from.through || t.start_solid) return false;
+    own_side = world.own_side(world.ctx, t.entity);
+    return !own_side;
   };
   if (!world.joined(world.ctx, start, along)) return false;
   if (lands(along)) return true;
@@ -288,6 +296,7 @@ bool rtcw_cast_can_hit(const RtcwFighter& f, const RtcwHitFrom& from, const Rtcw
     end.z = foe.origin.z + foe.mins.z + half;
     end = end + ax.up * (half * kInset * t.height);
     if (!world.joined(world.ctx, start, end)) return false;
+    if (own_side) return false;
     if (lands(end)) return true;
   }
   return false;
