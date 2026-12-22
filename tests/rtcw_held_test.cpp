@@ -13,9 +13,11 @@
 
 #include "check.hpp"
 #include "morph/write.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_held.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace {
@@ -136,6 +138,39 @@ TEST(rtcw_held_no_model) {
   CHECK(!cl::load_rtcw_held(none, gc::kRtcwWeaponMp40, &out, &why));
   CHECK(why == std::string("models/weapons2/mp40/v_mp40.md3: not in the packs"));
   CHECK(!cl::load_rtcw_held(none, gc::kRtcwWeaponNone, &out, &why));
+}
+
+// A match's packs: a class's tool of its own, and the Axis's sleeve in place of the gun or a part.
+TEST(rtcw_held_in_a_match) {
+  Files files = packs("models/multiplayer/syringe/v_syringe");
+  files.merge(packs("models/weapons2/mp40/v_mp40"));
+  const std::vector<uint8_t> sleeve = mo::write_model3(model(1, {}));
+  files["models/multiplayer/syringe/v_syringe_axis.md3"] = sleeve;
+  files["models/multiplayer/mp40/v_mp40_barrel3_axis.md3"] = sleeve;
+  const auto find = [&files](const std::string& name, std::vector<uint8_t>&) {
+    const auto it = files.find(name);
+    return it == files.end() ? std::span<const uint8_t>() : std::span<const uint8_t>(it->second);
+  };
+  std::string why;
+  cl::RtcwHeldModel held;
+  CHECK(!cl::load_rtcw_held(find, cl::kRtcwHeldSyringe, &held, &why));  // the campaign has none
+  for (const int32_t weapon : {int32_t{cl::kRtcwHeldSyringe}, int32_t{gc::kRtcwWeaponMp40}}) {
+    CHECK(cl::load_rtcw_held(find, weapon, &held, &why, gc::RtcwRelease::kMulti));
+    const ge::gen3::LodModel& worn = weapon == gc::kRtcwWeaponMp40 ? held.parts[2] : held.gun;
+    cl::RtcwHeldPose pose;
+    cl::rtcw_held_pieces(held, {}, {}, {.axis = true}, &pose);
+    CHECK(piece(pose, held.sleeve) != nullptr);
+    CHECK(piece(pose, worn) == nullptr);
+    cl::rtcw_held_pieces(held, {}, {}, {}, &pose);
+    CHECK(piece(pose, held.sleeve) == nullptr);
+    CHECK(piece(pose, worn) != nullptr);
+  }
+  using gc::RtcwRelease;
+  CHECK(cl::rtcw_play_held(RtcwRelease::kMulti, gc::kRtcwMpWeaponMedicSyringe) ==
+        cl::kRtcwHeldSyringe);
+  CHECK(cl::rtcw_play_held(RtcwRelease::kMulti, gc::kRtcwMpWeaponSten) == gc::kRtcwWeaponSten);
+  CHECK(cl::rtcw_play_held(RtcwRelease::kSingle, gc::kRtcwWeaponGauntlet) ==
+        gc::kRtcwWeaponGauntlet);
 }
 
 // A clip is blended into; raising the weapon starts at once.

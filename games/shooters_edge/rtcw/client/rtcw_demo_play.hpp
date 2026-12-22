@@ -49,7 +49,9 @@
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_select.hpp"
 #include "shooters_edge/rtcw/client/rtcw_sound_scripts.hpp"
+#include "shooters_edge/rtcw/client/rtcw_voices.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_hud.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_match_told.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_words.hpp"
 
 namespace shooters_edge::client {
@@ -60,6 +62,7 @@ struct RtcwPlayFiles {
   std::function<bool(const std::string&)> has;  // whether a file is there
   RtcwSoundBook sounds;
   hud::RtcwWords words;
+  RtcwVoices voices;  // a multiplayer match's
 };
 // Null: none. Every playback begun or read after it uses these.
 void rtcw_play_files(std::shared_ptr<const RtcwPlayFiles> files);
@@ -98,8 +101,10 @@ struct RtcwDemoView final : DemoModuleView {
   RtcwScene scene;
   RtcwHeldSway sway;
   hud::RtcwHudMemory hud;
-  int32_t taken_item = 0;  // the row of what `hud.taken` names
-  RtcwMusic music;
+  hud::RtcwMatchTold match;          // of a multiplayer server alone
+  int32_t message = 0, command = 0;  // the numbers of the snapshot and the newest server command
+  int32_t taken_item = 0;            // the row of what `hud.taken` names
+  RtcwMusicTold music;
   RtcwPagesTold pages;
   std::shared_ptr<const RtcwPlayMap> map;  // null: none read yet
   ge::classic::RtcwFogFade fade;           // the fog as the server's words turn it
@@ -134,6 +139,12 @@ void rtcw_look_ahead(Demo& d, const ge::classic::RtcwPlayerState& ahead, ge::sho
                      RtcwDemoView& v);
 // The change of weapon `s` heard by the player.
 void rtcw_switch_heard(DemoState& s, const RtcwSwitch& change);
+
+// The campaign's number of an event or a weapon `release` told; 0 for one the campaign has not.
+int32_t rtcw_play_event(ge::classic::RtcwRelease release, int32_t told);
+int32_t rtcw_play_weapon(ge::classic::RtcwRelease release, int32_t told);
+// The same for what is seen in the hand: a class's tool has a number too (RtcwHeldTool).
+int32_t rtcw_play_held(ge::classic::RtcwRelease release, int32_t told);
 
 // ClientModule's hooks (client_module.hpp).
 FrameThings rtcw_frame_things(const DemoState& s);

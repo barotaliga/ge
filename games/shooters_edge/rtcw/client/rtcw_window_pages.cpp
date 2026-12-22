@@ -7,22 +7,19 @@
 #include <utility>
 #include <vector>
 
-#include "console/binds.hpp"
 #include "gen3/keys.hpp"
 #include "gen3/menu_show.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_page_keys.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
 
 namespace g3 = ge::gen3;
-namespace in = ge::input;
 
-constexpr std::string_view kPointer = "ui/assets/3_cursor3";
-constexpr float kPointerSize = 32;
 constexpr std::string_view kSoundFolder = "sound/";
 constexpr std::string_view kBookWord = "notebook";
 constexpr std::string_view kBook = "hbook", kBriefing = "pregame";
@@ -32,39 +29,10 @@ constexpr const char* kOutsideList = "ui/outside.txt";
 constexpr const char* kOutside = R"({ loadMenu { "ui/main.menu" }
   loadMenu { "ui/briefing.menu" } loadMenu { "ui/credit.menu" } })";
 
-g3::ScreenField field_of(int width, int height) {
-  g3::ScreenField field;
-  field.wide = float(width);
-  field.high = float(height);
-  field.split_tall = false;
-  return field;
-}
-
 std::string lowered(std::string_view name) {
   std::string out(name);
   for (char& c : out) c = char(g3::lower_letter(c));
   return out;
-}
-
-// A bind's name for a key as the pages number it; -1: none of theirs.
-int32_t page_key(std::string_view name) {
-  struct Arrow {
-    std::string_view name;
-    int32_t key;
-  };
-  constexpr Arrow kArrows[] = {{"up", g3::kKeyyUp},
-                               {"down", g3::kKeyyDown},
-                               {"left", g3::kKeyyLeft},
-                               {"right", g3::kKeyyRight}};
-  for (const Arrow& arrow : kArrows)
-    if (arrow.name == name) return arrow.key;
-  return name.empty() ? -1 : g3::key_number(name);
-}
-
-int32_t mouse_key(uint16_t button) {
-  constexpr int32_t kKeys[in::kMouseButtons] = {g3::kKeyyMouse1, g3::kKeyyMouse3, g3::kKeyyMouse2,
-                                                g3::kKeyyMouse3 + 1, g3::kKeyyMouse3 + 2};
-  return button < in::kMouseButtons ? kKeys[button] : -1;
 }
 
 }  // namespace
@@ -187,34 +155,15 @@ void RtcwWindowPages::key(int32_t key, bool down, bool book_key) {
 
 bool RtcwWindowPages::input(const PageInput& ask) {
   if (!front().up() || ask.queue == nullptr) return false;
-  if (ask.pointer && ask.width > 0 && ask.height > 0) {
-    const g3::FieldFit fit =
-        field_of(ask.width, ask.height).fit({0, 0, g3::kFieldWide, g3::kFieldHigh});
-    pointer_x_ = (ask.pointer_x - fit.x) / fit.sx;
-    pointer_y_ = (ask.pointer_y - fit.y) / fit.sy;
-    front().pointer(pointer_x_, pointer_y_);
-  }
+  if (rtcw_page_pointer(ask, pointer_x_, pointer_y_)) front().pointer(pointer_x_, pointer_y_);
   bool escape = false;
-  for (const in::Event& e : ask.queue->events) {
-    const bool down = e.v[0] != 0;
-    if (e.type == in::EventType::key) {
-      const std::string name(ge::console::usage_key(e.code));
-      const int32_t number = page_key(name);
-      const auto bound = binds_ != nullptr ? binds_->find(name) : decltype(binds_->end()){};
-      const bool book = binds_ != nullptr && bound != binds_->end() && bound->second == kBookWord;
-      escape = escape || (number == g3::kKeyyEscape && down && front().up());
-      key(number, down, book);
-    } else if (e.type == in::EventType::text) {
-      constexpr float kFirst = 32, kLast = 126;
-      if (e.v[0] >= kFirst && e.v[0] <= kLast) key(int32_t(e.v[0]) | g3::kCharFlag, true, false);
-    } else if (e.type == in::EventType::mouse_button) {
-      key(mouse_key(e.code), down, false);
-    } else if (e.type == in::EventType::mouse_wheel && e.v[1] != 0) {
-      const int32_t turn = e.v[1] > 0 ? g3::kKeyyWheelUp : g3::kKeyyWheelDown;
-      key(turn, true, false);
-      key(turn, false, false);
-    }
-  }
+  rtcw_page_keys(ask, [&](int32_t number, bool down, std::string_view name) {
+    const auto bound =
+        binds_ != nullptr ? binds_->find(std::string(name)) : decltype(binds_->end()){};
+    const bool book = binds_ != nullptr && bound != binds_->end() && bound->second == kBookWord;
+    escape = escape || (number == g3::kKeyyEscape && down && front().up());
+    key(number, down, book);
+  });
   return escape;
 }
 
@@ -224,7 +173,8 @@ bool RtcwWindowPages::draw_loading(ge::ui::DrawList& dl, std::string_view map, i
   coming_ = lowered(map.substr(0, map.find('.')));
   std::vector<g3::MenuPiece> pieces;
   const bool drawn = outside.draw_loading(pieces);
-  if (drawn) g3::draw_menu_pieces(dl, art_, outside.fonts(), pieces, field_of(width, height));
+  if (drawn)
+    g3::draw_menu_pieces(dl, art_, outside.fonts(), pieces, rtcw_page_field(width, height));
   coming_.clear();
   return drawn;
 }
@@ -235,15 +185,9 @@ void RtcwWindowPages::draw(ge::ui::DrawList& dl, double t, int width, int height
   shown.advance(int32_t(int64_t(t * 1000)));
   std::vector<g3::MenuPiece> pieces;
   shown.draw(pieces);
-  const g3::ScreenField field = field_of(width, height);
+  const g3::ScreenField field = rtcw_page_field(width, height);
   g3::draw_menu_pieces(dl, art_, shown.fonts(), pieces, field);
-  if (const g3::NamedPicture* pic = g3::named_picture(art_, kPointer)) {
-    const g3::FieldFit fit = field.fit({0, 0, g3::kFieldWide, g3::kFieldHigh});
-    g3::draw_named_picture(dl, art_, *pic,
-                           fit({pointer_x_ - kPointerSize / 2, pointer_y_ - kPointerSize / 2,
-                                kPointerSize, kPointerSize}),
-                           0, 0, 1, 1, {1, 1, 1, 1});
-  }
+  draw_rtcw_page_pointer(dl, art_, field, pointer_x_, pointer_y_);
 }
 
 }  // namespace shooters_edge::client

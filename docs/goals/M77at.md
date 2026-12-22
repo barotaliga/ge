@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **The window's join shared by the third generation**: a game on the kit joins a server with its hands, its predicted step and its scene, and nothing else of its own
 Exit: `games/shooters_edge/net/gen3_remote.hpp` holds the join over the kit's client end, and Quake III Arena's join is what it hands in, its tests and its lab's digest unchanged
 Labs: `se-q3-join`

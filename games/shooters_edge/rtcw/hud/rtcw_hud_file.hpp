@@ -12,6 +12,9 @@
 // picks one of three: up to 0.25 the small one, over 0.4 the big one, else the usual. The packs'
 // HUD names only the big one, and asks for no other.
 //
+// A MATCH'S HUD (`in.match`) is laid out by a list of its own, `kRtcwMatchHudList`; its items, and
+// what is drawn round them, are rtcw_match_hud.hpp's.
+//
 // THE SIDES: a menu whose middle is in the field's first 160 units, or its last,
 // is held to that edge of a wide screen whole, so its parts stay together.
 //
@@ -37,10 +40,12 @@ struct RtcwHudFile {
 };
 
 inline constexpr const char* kRtcwHudList = "ui/hud.txt";
+inline constexpr const char* kRtcwMatchHudList = "ui_mp/hud.txt";  // the multiplayer release's
 
 // False with the reason in `why` when no item could be read; a fault that lost only a part of it
 // is told too, and what was read stands.
-bool read_rtcw_hud(const ge::gen3::ScriptOpen& open, RtcwHudFile& out, std::string* why);
+bool read_rtcw_hud(const ge::gen3::ScriptOpen& open, RtcwHudFile& out, std::string* why,
+                   const char* list = kRtcwHudList);
 
 void rtcw_hud_ops(const RtcwHudFile& file, const RtcwHudInput& in, RtcwHudOps& out);
 

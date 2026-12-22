@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Two programs' packs in one window**: a game whose single player and multiplayer programs share a folder and read different packs plays both, each from its own
 Exit: the window holds one program's packs at a time; a game's network module says which program a join is of, and the window mounts that one's before the server hears of its packs and before the level is read, everything read from the others read again; the single player's are back once the server is left; a recording says which program made it; a game with one program is as it was
 Labs: none (`tests/shooters_edge_q3_remote_servers_test.cpp`, `tests/shooters_edge_demo_kept_test.cpp`, `tests/classic_content_files_test.cpp`)
