@@ -169,6 +169,17 @@ struct Feeler {
     from.out.push_back({int32_t(w.stands.size()), kCell, RtcwGait::kWalk});
     w.stands.push_back(std::move(lip));
   }
+  // A gap no wider than he is, that no cell's middle lies in: he goes on along it, straight, from
+  // where he is.
+  void squeeze(RtcwStand& from) {
+    for (int32_t way = 0; way < 4; ++way) {
+      const float ahead = way % 2 == 0 ? kCell : -kCell;
+      const sh::Vec3f to = from.at + (way < 2 ? sh::Vec3f{ahead, 0, 0} : sh::Vec3f{0, ahead, 0});
+      sh::Vec3f down;
+      if (over(from.at, to, kStep, kTall, down) && !steep && from.at.z - down.z <= kStep)
+        from.out.push_back({stand(down), kCell, wet ? RtcwGait::kSwim : RtcwGait::kWalk});
+    }
+  }
   void feel(int32_t index) {
     doubt = brink = false;
     RtcwStand from;
@@ -205,6 +216,7 @@ struct Feeler {
       const bool level = last == RtcwGait::kWalk || last == RtcwGait::kSwim;
       if (!level && (dx == 0 || dy == 0)) descend(from.at, {dx, dy, 0}, from);
     }
+    if (from.out.empty()) squeeze(from);
     // Beside a wall or a brink he goes only when there is no room to keep clear of it.
     const auto walks = std::ranges::count(from.out, RtcwGait::kWalk, &RtcwWayOut::gait);
     if (walks < 8 && !from.wet)
