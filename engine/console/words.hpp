@@ -28,6 +28,7 @@
 //   0: no limit; 1..32: that many     a number range, both ends included; N for no bound that
 //                                     way ("1..N": one and up)
 //   lan: ...; invite: ...; listed: .. literal words
+//   mono, square: that charset        any one of these, the same meaning for each
 //   "": none                          the empty value
 //   N: ...                            any number
 //   TEXT: ...                         any text

@@ -5,7 +5,7 @@
 //   - a setting this game does not have (`set` of a name nothing reads, or a word that is no
 //     setting, command or alias): a warning, with the nearest name when there is one;
 //   - a value that fits none of the setting's own values (console/words.hpp's `value_fits`): a
-//     warning with what the setting takes;
+//     warning with what the setting takes (its own default, the game's too, always fits);
 //   - a setting set twice: a warning on the first, which the later one overrides.
 // A part synonym (one word of a setting that holds several) is a setting of its own here, its
 // value left to the server, which checks the whole.

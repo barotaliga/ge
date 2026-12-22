@@ -645,19 +645,46 @@ int server_main(int argc, char** argv, const ServerGame& game, const console::Ma
   return 1;
 }
 
+namespace {
+
+// The line a setting's move is offered to the game as: as typed, a value the console's reader would
+// split quoted.
+std::string setting_line(const std::string& name, const std::string& value) {
+  const bool bare = !value.empty() && value.find_first_of(" \t;\"") == std::string::npos;
+  return name + (bare ? " " + value : " \"" + value + "\"");
+}
+
+// The game's declared rules that moved since it last had them, offered to it.
+int sync_rules(ServerConfig& c, const ServerGame& game, void* state) {
+  int taken = 0;
+  for (int i = 0; i < game.rule_count; i++) {
+    const std::string name = game.rules[i].name;
+    const auto now = c.rules.find(name);
+    if (now == c.rules.end()) continue;
+    const auto [had, fresh] = c.rules_told.try_emplace(name, now->second);
+    if (!fresh && had->second == now->second) continue;
+    had->second = now->second;
+    // Empty is the game's own default, which only its next create can go back to: a line with no
+    // value would set the rule to nothing.
+    if (state == nullptr || game.console == nullptr || now->second.empty()) continue;
+    if (game.console(state, setting_line(name, now->second))) taken++;
+  }
+  return taken;
+}
+
+}  // namespace
+
 int sync_created(const console::Console& con, ServerConfig& c, const ServerGame& game,
                  void* state) {
   std::map<std::string, std::string> now;
-  int taken = 0;
+  int taken = sync_rules(c, game, state);
   for (const console::Cvar* v : con.cvars().sorted()) {
     if ((v->flags & console::kCreated) == 0) continue;
     now[v->name] = v->value;
     if (state == nullptr || game.console == nullptr) continue;
     const auto was = c.created.find(v->name);
     if (was != c.created.end() && was->second == v->value) continue;
-    // The line as typed; a value the console's reader would split is quoted.
-    const bool bare = !v->value.empty() && v->value.find_first_of(" \t;\"") == std::string::npos;
-    if (game.console(state, v->name + (bare ? " " + v->value : " \"" + v->value + "\""))) taken++;
+    if (game.console(state, setting_line(v->name, v->value))) taken++;
   }
   c.created = std::move(now);
   return taken;

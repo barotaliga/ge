@@ -445,6 +445,35 @@ TEST(a_created_setting_changed_on_the_console_reaches_the_running_game) {
   server_close(s);
 }
 
+// A rule the game declares is read at create; one moved on the running server is told once, and one
+// put back to empty (the game's own default) is not sent as a line that would set it to nothing.
+TEST(a_declared_rule_changed_on_the_console_reaches_the_running_game) {
+  ServerGame game = sample_game();
+  const GameRule rules[] = {{"goal", "The cell the players run to."}};
+  game.rules = rules;
+  game.rule_count = 1;
+  ge::console::Console con(true);
+  ServerConfig c;
+  ServerCfg cfg;
+  std::string error;
+  CHECK_MSG(server_configure(con, {"--offline", "+set", "goal", "30"}, c, cfg, game, error), error);
+  CHECK(sync_created(con, c, game, nullptr) == 0);
+  CHECK(c.rules["goal"] == "30" && c.created.count("goal") == 0);
+  Server s;
+  CHECK_MSG(server_open(s, game, c, nullptr, nullptr, error), error);
+  CHECK(sync_created(con, c, game, s.state) == 0);  // what create took is not told again
+  con.execute("goal 50\n");
+  CHECK(sync_created(con, c, game, s.state) == 1);
+  CHECK(goal_of(game, s) == "50");
+  CHECK(sync_created(con, c, game, s.state) == 0);
+  con.execute("goal \"\"\n");
+  CHECK(sync_created(con, c, game, s.state) == 0);
+  CHECK(goal_of(game, s) == "50");
+  con.execute("goal 50\n");
+  CHECK(sync_created(con, c, game, s.state) == 1);
+  server_close(s);
+}
+
 // A game that takes the core's game speed has timescale and fixedtime on its server, as cheats
 // bound to the config; one that does not (it has none, or names them itself) has neither.
 TEST(a_game_takes_the_cores_game_speed_by_asking) {

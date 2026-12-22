@@ -24,6 +24,7 @@ TEST(the_values_grammar_parses_and_its_patterns_match) {
   CHECK(con::pattern_fits("N", "-2.5") && !con::pattern_fits("N", "x"));
   CHECK(con::pattern_fits("lan", "lan") && !con::pattern_fits("lan", "listed"));
   CHECK(con::pattern_fits("\"\"", "") && !con::pattern_fits("\"\"", "a"));
+  CHECK(con::pattern_fits("mono, square", "square") && !con::pattern_fits("mono, square", "round"));
   CHECK(con::pattern_fits("TEXT", "any words at all"));
   CHECK(con::pattern_fits("N S T", "10 1 1") == false);  // S and T are literal words here
   CHECK(con::pattern_fits("N N N", "10 1 1") && !con::pattern_fits("N N N", "10 1"));
