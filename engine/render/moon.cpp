@@ -198,19 +198,32 @@ std::vector<std::vector<uint8_t>> moon_mips(const std::vector<uint8_t>& top, uin
   return out;
 }
 
+// The face's levels as it is now; `hold` keeps them while they are read.
+const MoonMips& made_mips(std::unique_lock<std::mutex>& hold) {
+  static std::mutex lock;
+  static MoonMips mips;
+  hold = std::unique_lock<std::mutex>(lock);
+  const uint32_t generation = moon_face_generation();
+  if (!mips.made || mips.generation != generation) {
+    mips.levels = moon_mips(moon_albedo(), moon_levels());
+    mips.generation = generation;
+    mips.made = true;
+  }
+  return mips;
+}
+
 }  // namespace
+
+void prepare_moon_face() {
+  std::unique_lock<std::mutex> hold;
+  (void)made_mips(hold);
+}
 
 void upload_moon_texture(MoonTexture& t) {
   const uint32_t levels = moon_levels();
-  t.generation = moon_face_generation();
-  static std::mutex lock;
-  static MoonMips mips;
-  const std::lock_guard<std::mutex> hold(lock);
-  if (!mips.made || mips.generation != t.generation) {
-    mips.levels = moon_mips(moon_albedo(), levels);
-    mips.generation = t.generation;
-    mips.made = true;
-  }
+  std::unique_lock<std::mutex> hold;
+  const MoonMips& mips = made_mips(hold);
+  t.generation = mips.generation;
   uint32_t w = kMoonMapWidth, h = kMoonMapHeight;
   for (uint32_t mip = 0; mip < levels; ++mip) {
     const std::vector<uint8_t>& bytes = mips.levels[mip];
