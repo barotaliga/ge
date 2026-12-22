@@ -786,9 +786,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         f.beam_looks[f.beam_draws.size()] =
             effects::q2_rail_trail_look(b.trail_m, b.trail_radius_m, b.trail_rgb, b.trail_fade_s);
       const gr::BeamLook* look = b.laser || b.q2_trail ? &f.beam_looks[f.beam_draws.size()]
-                                 : b.coil              ? &effects::rail_coil_look()
-                                 : b.rail              ? &effects::rail_look()
-                                 : b.plasma            ? &effects::plasma_look()
+                                 : b.bfg               ? &effects::bfg_laser_look()
                                  : b.across            ? &effects::prong_arc_look()
                                  : b.wet               ? &effects::wet_bolt_look()
                                                        : &effects::bolt_look();

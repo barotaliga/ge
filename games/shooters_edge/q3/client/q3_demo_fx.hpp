@@ -48,8 +48,7 @@ struct Q3SharedFx {
   bool explosions = false;  // their balls of fire, films and lights
   bool scorches = false;    // and the marks those leave (r_explosions with r_decals)
   bool hits = false;        // bullets' hits on walls (r_hits)
-  bool holes = false;       // and the holes they leave (r_hits with r_decals)
-  bool glows = false;       // the rail's, plasma's and BFG's marks as glowing melts (r_decals)
+  bool holes = false;       // and the holes and burns they leave (r_hits with r_decals)
   bool blood = false;       // blood where a body is struck (r_blood)
   bool shells = false;      // the spent cases a shot throws (r_shells)
   bool muzzles = false;     // the fire on the viewer's own gun's muzzle (r_muzzleflash_smoke)
@@ -73,10 +72,6 @@ bool q3_shared_trail(int32_t weapon);
 // The round `weapon` strikes a wall with, as the engine's strikes name it (render/strike.hpp), in
 // place of its own hit and mark there; "" for a weapon that fires none.
 std::string_view q3_round_name(int32_t weapon);
-// The name of the shared glowing melt (r_decals) that takes `weapon`'s mark on a wall in place of
-// its own ("q3_slug_mark" the rail's, "q3_bolt_mark" the plasma's, "q3_ball_mark" the BFG's); ""
-// for a weapon whose mark stays its own.
-std::string_view q3_glow_name(int32_t weapon);
 // A shotgun's `spread` (its shot's event: muzzle, aim, seed) as its pellets' rounds for the shared
 // effects, each sent as its line (Effect::line): blood on the first living body it meets but its
 // shooter's, else a hit where the walls stop it.

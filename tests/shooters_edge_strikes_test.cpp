@@ -1,10 +1,12 @@
 // A ROUND'S HIT ON THE MAP AS A STRIKE (client/world_fx_strikes.cpp): the round each message says,
 // the way it came (its own line, the missile that flew there), the face and stuff it broke, a
 // shot's pellets each on the wall it reaches, a moving door's hit with no hole left in the air,
-// and what r_hits and r_decals each take away.
+// what r_hits and r_decals each take away, the crater a blast breaks out of a wall, and the globe
+// of gas one is under water.
 //
 // ge:summary Tests: a round's hit as an engine strike: its round, its way, its wall, its pellets
 // ge:keywords test strike strike_map strike_effect struck_round nail pellet hole r_hits r_decals
+// ge:keywords strike_blast_mark crater blast_under_water globe
 // ge:skill render shooter testing
 #include <cmath>
 #include <memory>
@@ -14,6 +16,7 @@
 #include "brush/map.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 
@@ -150,4 +153,40 @@ TEST(r_hits_takes_what_flies_and_r_decals_the_hole) {
   if (s.out.strikes.size() != 2) return;
   CHECK(s.out.strikes[0].round.throws == 0 && s.out.strikes[0].round.crater_m > 0);
   CHECK(s.out.strikes[1].round.throws > 0 && s.out.strikes[1].round.crater_m == 0);
+}
+
+TEST(a_blast_against_a_wall_breaks_a_crater_out_of_it) {
+  Stage s;
+  if (!s.map) return;
+  std::vector<ge::render::Blast> blasts;
+  shooters_edge::effects::Particles births;
+  const double at[3] = {300 * br::kUnitM, 60 * br::kUnitM, 380 * br::kUnitM},
+               out_of[3] = {0, 0, -1};
+  shooters_edge::effects::blast(at, out_of, 7, 1.0, &blasts, &births);
+  cl::strike_blast_mark(s.scene, s.state, blasts[0], {300, 370, 60}, {300, 384, 60}, s.out);
+  CHECK(s.out.strikes.size() == 1);
+  if (s.out.strikes.size() != 1) return;
+  CHECK(s.out.strikes[0].round.id == "round.blast" && s.out.strikes[0].strike.normal[2] < -0.99);
+  s.state.on.decals = false;  // r_decals off: no crater
+  cl::strike_blast_mark(s.scene, s.state, blasts[0], {300, 370, 60}, {300, 384, 60}, s.out);
+  CHECK(s.out.strikes.size() == 1);
+}
+
+TEST(a_blast_under_water_is_a_globe_of_gas_with_the_surface_over_it) {
+  Stage s;
+  if (!s.map) return;
+  std::vector<ge::render::Blast> blasts;
+  shooters_edge::effects::Particles births;
+  const double at[3] = {256 * br::kUnitM, 60 * br::kUnitM, 192 * br::kUnitM};
+  shooters_edge::effects::blast(at, nullptr, 7, 1.0, &blasts, &births);
+  CHECK(!cl::blast_under_water(s.scene, s.state, blasts[0], nullptr, 1.0, s.out));  // in air
+  CHECK(s.out.globes.empty() && s.state.wet_flashes.empty());
+  for (br::Leaf& leaf : s.map->bsp.map.leaves)  // the whole hall filled, to its ceiling
+    if (!leaf.solid) leaf.contents = -3;
+  CHECK(cl::blast_under_water(s.scene, s.state, blasts[0], nullptr, 1.0, s.out));
+  CHECK(s.out.globes.size() == 1 && s.state.wet_flashes.size() == 1);
+  if (s.out.globes.size() != 1) return;
+  const ge::render::GasGlobe& g = s.out.globes[0];
+  CHECK(g.born_s == 1.0 && g.radius_m > 0.3);
+  CHECK(std::abs(g.surface_y - 256 * br::kUnitM) < 1 * br::kUnitM);
 }

@@ -1,9 +1,9 @@
 // games/shooters_edge/client/shells.hpp: each game's guns throw the cases they should (Quake's
 // shotguns hulls, a pump one and a break two later; Quake II's machine guns brass at once, the
 // chain gun as many as its flash says, its soldiers' shotguns hulls and its tanks' guns heavy
-// brass; the guns that throw none, none); a case leaves the gun's port to its right and up; the
-// model angles a case is drawn at turn its axes as its flight does; the sounds' names are the
-// cases'.
+// brass; the guns that throw none, none); a case leaves the gun's port to its right and up, long
+// axis along the gun; a tumbling body's model angles turn it as its flight does; the sounds' names
+// are the cases'.
 //
 // ge:summary Test: the guns' spent shells per game, the throw, the drawn angles, the sounds' names
 // ge:keywords test shells spent-case eject ejection angles_of_turn r_shells
@@ -31,7 +31,8 @@ TEST(each_games_guns_throw_their_own_cases) {
   if (pump == nullptr || brk == nullptr) return;
   CHECK(pump->casing == ge::classic::Casing::hull && pump->count == 1 && pump->delay_s > 0);
   CHECK(brk->count == 2 && brk->delay_s > pump->delay_s);
-  CHECK(cl::held_ejection("progs/v_nail.mdl") == nullptr);
+  CHECK(cl::held_ejection("progs/v_nail.mdl") == nullptr);  // a nail has no case
+  CHECK(cl::own_set_ejection(int(shooters_edge::view::Weapon::nailgun)) == nullptr);
   CHECK(cl::held_ejection("progs/v_rock.mdl") == nullptr);
   const cl::Ejection* mg = cl::held_ejection("models/weapons/v_machn/tris.md2");
   CHECK(mg != nullptr && mg->casing == ge::classic::Casing::brass && mg->delay_s == 0);
@@ -74,13 +75,13 @@ TEST(a_case_leaves_the_port_to_the_guns_right_and_up) {
   cl::case_port(e, at, fwd, up, port);
   CHECK(port[0] > at[0] && port[1] < at[1] && port[2] < at[2]);
   cl::throw_case(c, e, port, fwd, up, still, 0);
-  CHECK(ge::detail::debris_count(c.pool) == 1);
-  const ge::detail::Debris& d = c.pool.pieces[0];
-  CHECK(d.at.x == port[0] && d.vel.x > 0 && d.vel.y > 0 && d.vel.z < 0);
-  CHECK(d.kind == uint16_t(ge::classic::Casing::brass));
-  // Its long axis along the gun.
-  const ge::core::Vec3 x = ge::core::rotate(d.turn, {1, 0, 0});
-  CHECK(std::fabs(x.z - 1) < 1e-12);
+  CHECK(c.thrown.size() == 1);
+  if (c.thrown.empty()) return;
+  CHECK(c.thrown[0].casing == ge::classic::Casing::brass);
+  const ge::render::CasingThrow& f = c.thrown[0].flight;
+  CHECK(f.at[0] == port[0] && f.vel[0] > 0 && f.vel[1] > 0 && f.vel[2] < 0);
+  CHECK(f.look != nullptr && f.scale >= 1 && f.life_s > cl::kCaseLieS / 2);
+  CHECK(std::fabs(f.way[2] - 1) < 1e-12);  // its long axis along the gun
   // Owed: two hulls of a break at their moments.
   const cl::Ejection& b = *cl::held_ejection("progs/v_shot2.mdl");
   cl::owe_cases(c, b, port, fwd, up, true, 10);
@@ -88,7 +89,7 @@ TEST(a_case_leaves_the_port_to_the_guns_right_and_up) {
         c.due[1].due > c.due[0].due);
 }
 
-TEST(a_cases_drawn_angles_turn_it_as_its_flight_does) {
+TEST(a_tumbling_bodys_angles_turn_it_as_its_flight_does) {
   const ge::core::Quat turns[] = {
       ge::core::identity(),
       ge::core::from_axis_angle(0, 1, 0, 0.7),

@@ -34,8 +34,6 @@ CasingSize casing_size(Casing c) {
       return {2.4f, "brass", "case.rifle"};
     case Casing::heavy:
       return {5.0f, "heavy", "case.heavy"};
-    case Casing::steel:
-      return {2.4f, "steel", "case.steel"};
   }
   return {3.2f, "hull", "case.shell"};
 }
@@ -80,7 +78,6 @@ audio::Pcm casing_sound(Casing c, detail::SurfaceClass on, int variant) {
   // The case's own modes: a free tube's partials (brass rings; the plastic hull's head rings
   // briefly under its knock).
   const double f0 = (c == Casing::brass   ? 3300
-                     : c == Casing::steel ? 4100
                      : c == Casing::heavy ? 1700
                                           : 2400) *
                     core::range(rng, 0.94, 1.06);

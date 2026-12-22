@@ -753,6 +753,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     thread_local FxScene scene;
     demo_fx_scene(s, demo_fx, map.get(), view, scene);
     step_fx(scene, fx_state, at, 1.0 / o.fps, fx);
+    for (const RoundHit& hit : fx.strikes) report.holes += hit.round.crater_m > 0;
     {
       const int entity = fx.has_own ? fx.own.entity : 0;
       fx.own_body = death_view_wants_body(death_mode, fx.own_dead);
@@ -794,7 +795,6 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   report.to_s = from + report.seconds;
   for (const ge::detail::Decal& m : fx_state.marks.decals) {
     if (!m.live) continue;
-    if (m.kind == ge::detail::DecalKind::bullet_hole) report.holes++;
     if (ge::detail::is_blood(m.kind)) report.blood++;
   }
   if (gif) {

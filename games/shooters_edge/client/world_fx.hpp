@@ -185,9 +185,7 @@ struct HeldBeam {
   int melt_slot = -1;
   uint32_t melt_serial = 0;
   bool across = false;  // the arc across the player's gun's prongs (fx::prong_arc_look)
-  bool rail = false;    // Quake II's rail (fx::rail_look): fired once, then fading
-  bool coil = false;    // with `rail`: the line circling it (fx::rail_coil_look)
-  bool plasma = false;  // a bolt's streak (fx::plasma_look), riding it while it flies
+  bool bfg = false;     // a line from a BFG's ball to what it reaches (fx::bfg_laser_look)
   // A rail trail beam (fx::q2_rail_trail_look, Quake III's rail), drawn in either look: its width
   // or (the spiral) its radius off the axis, m; its colour; its fade, s.
   bool q2_trail = false;
@@ -245,8 +243,6 @@ inline constexpr uint32_t kMarks = 256;
 // bright at a level of 1 (the lightmaps' units).
 inline constexpr int kMarkGlowLights = 6;
 inline constexpr double kMarkGlowGain = 3;
-inline constexpr double kHoleM = 0.28, kNailHoleM = 0.32;
-inline constexpr double kPelletSpread = 0.04;  // a shot's pellets' cone, rad: one message's holes
 // THE WOUNDS (r_decals): where a round struck a body, a hole with blood splattered round it,
 // pinned to the body's own triangle there (body_triangles, the point's place on it), so it rides
 // the figure's frames and turns; drawn each frame as specks lit by the room. A body keeps
@@ -1129,11 +1125,6 @@ bool trail_scripted(FxState& s, std::string_view name, const double from[3], con
 void scripted_lights(FxState& s, double t, FxFrame& out);
 
 // The effects of the wall frame of `dt` s at time `t` s.
-// A glowing hit mark (r_decals) pressed on the map's faces at `at` (engine m) out along `n`:
-// white-hot, cooling to black over `m.glow_s` and lighting the room while it glows (a slug's
-// hit: app/weapon_fx.hpp's kSlugMark; a big energy ball's burst: kEnergyBallMark).
-void glow_mark(FxState& s, const double at[3], const double n[3], const ge::render::GlowMark& m,
-               double t);
 void step_fx(const FxScene& scene, FxState& s, double t, double dt, FxFrame& out);
 // The screen's tints this frame into `out.blend` and `out.blend_dry` (client/world_fx_screen.cpp):
 // the classic's for a single-player program's player, ours in a match; the powers by the items

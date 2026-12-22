@@ -28,7 +28,6 @@
 #include "console/ruleset.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
-#include "detail/debris.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/chart.hpp"

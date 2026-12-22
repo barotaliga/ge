@@ -185,7 +185,7 @@ TEST(a_players_teleport_flash_is_a_warp_for_the_shared_effects_once) {
   CHECK(fx.game_warps.empty());
 }
 
-TEST(a_rails_hit_is_a_slugs_strike_and_a_bfgs_mark_the_shared_glowing_melt_once) {
+TEST(a_rails_hit_is_a_slugs_strike_and_a_bfgs_ball_burns_the_wall_once) {
   cl::Q3Scene scene;
   scene.time_ms = 2000;
   cl::Q3SceneEffect rail = blast_of(gc::kQ3Railgun, 1990, false);
@@ -201,10 +201,9 @@ TEST(a_rails_hit_is_a_slugs_strike_and_a_bfgs_mark_the_shared_glowing_melt_once)
   CHECK(fx.effects.size() == 2 && fx.explosions.empty());
   CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].round == "round.slug");
   CHECK(fx.effects[0].at.x == 1990.0f && fx.effects[0].way.z == 1.0f);
-  CHECK(fx.effects[1].name == "q3_ball_mark");
+  CHECK(fx.effects[1].kind == cl::EffectKind::impact && fx.effects[1].round == "round.great");
   CHECK(cl::q3_round_name(gc::kQ3PlasmaGun) == "round.plasma");
-  CHECK(cl::q3_round_name(gc::kQ3Bfg).empty());
-  CHECK(cl::q3_glow_name(gc::kQ3LightningGun).empty());
+  CHECK(cl::q3_round_name(gc::kQ3LightningGun).empty());
   cl::q3_scene_fx(scene, fx);  // the same scene again
   CHECK(fx.effects.size() == 2);
 }

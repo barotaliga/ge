@@ -59,7 +59,7 @@ bool q2_flight(FlightStage stage, const FxScene& l, FxState& s, const Missile& m
 bool q2_piece_trail(FxState& s, const Placed& m, const double from[3], const double to[3],
                     int& count, FxFrame& out);
 void q2_scene_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
-void q2_laser(FxState& s, const Effect& e, double t);
+void q2_laser(FxState& s, const Effect& e, double t, bool arc);
 // Ground Zero's: a tesla's bolt or a heat beam held by its source (false for any other effect),
 // and a point effect by our rules' name (q2_temp_fx.hpp's kQ2PackTes; false for any other).
 bool q2_held_line(FxState& s, const Effect& e, double t);

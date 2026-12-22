@@ -3,7 +3,8 @@
 // classic enhance's (shooters_edge/classic/enhance/shells.hpp), their flight and their look the
 // engine's (render/casing.hpp): solved whole the moment a case leaves its gun, so none is stepped.
 //
-// - WHO THROWS. The player's own gun (the hand's shot: `held_cases`, by the held weapon's model or,
+// - WHO THROWS. (A nail has no case: the nail guns throw none.) The player's own gun (the hand's
+// shot: `held_cases`, by the held weapon's model or,
 //   for Shooter's Edge's own set, its weapon); another player in Quake (his gun's flash on a
 //   shotgun's firing frame, `shotatt*`) and a monster with a shotgun (its flash; Quake's soldier);
 //   in Quake II every gun's flash value, a player's or a monster's (its shotguns throw hulls, its
@@ -17,7 +18,7 @@
 //
 // ge:summary The guns' spent shells: each game's ejecting guns, thrown, drawn and heard
 // ge:keywords shells spent-case casing eject ejection r_shells shotgun machinegun chaingun
-// ge:keywords held_cases step_cases case-sound FlownCase nail-case angles_of_turn
+// ge:keywords held_cases step_cases case-sound FlownCase angles_of_turn
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_shells_test.cpp
 #pragma once
@@ -65,9 +66,6 @@ inline constexpr Ejection kBrass{Casing::brass, 1, 0, 0.03f, 8, 2, 1, 1.8f, 1.6f
 inline constexpr Ejection kBrass2{Casing::brass, 2, 0, 0.03f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
 inline constexpr Ejection kBrass3{Casing::brass, 3, 0, 0.025f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
 inline constexpr Ejection kHeavy{Casing::heavy, 1, 0, 0.03f, 16, 4, 2, 1.8f, 1.6f, 0.3f};
-// The nail guns' powder charges, small ones, the big gun's in steel.
-inline constexpr Ejection kNailCase{Casing::brass, 1, 0, 0.03f, 10, 2, 1, 1.7f, 1.4f, 0.4f};
-inline constexpr Ejection kSpikeCase{Casing::steel, 1, 0, 0.03f, 10, 2, 1, 1.9f, 1.5f, 0.4f};
 // A monster's shotgun: its pump a moment after.
 inline constexpr Ejection kMonsterPump{Casing::hull, 1, 0.25f, 0.03f, 4, 2, 2, 1.4f, 1.6f, 0.3f};
 

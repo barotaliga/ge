@@ -3,7 +3,7 @@
 //
 // ge:summary The world's effects each frame: the stages in order, models, explosions, warps, held
 // ge:summary fire
-// ge:keywords world-fx step_fx explosions warps lerp-models holograms held-fire fire_held glow_mark
+// ge:keywords world-fx step_fx explosions warps lerp-models holograms held-fire fire_held
 // ge:keywords player_dust fx_switches
 // ge:skill render shooter
 #include "shooters_edge/client/world_fx.hpp"
@@ -130,7 +130,7 @@ int press(FxState& s, const ge::detail::DecalAt& placed) {
 
 bool turned_own(const FxScene& l, const FxState& s, const HeldBeam& b) {
   return s.on.fake_shaft > 0 && l.own > 0 && b.entity == l.me.entity && l.map != nullptr &&
-         !b.grapple && !b.rail && !b.plasma && !b.q2_trail && !b.laser && !b.across;
+         !b.grapple && !b.q2_trail && !b.laser && !b.across;
 }
 
 void cross_edge(const FxScene& l, HeldBeam& b, const sh::Vec3f& from, const sh::Vec3f& dir) {
@@ -250,22 +250,6 @@ std::shared_ptr<const MarkFaces> receivers_of(const ge::brush::Map& m) {
 }
 
 }  // namespace
-
-void glow_mark(FxState& s, const double at[3], const double n[3], const ge::render::GlowMark& m,
-               double t) {
-  if (!s.on.decals) return;
-  ge::detail::DecalAt d;
-  d.at = {at[0], at[1], at[2]};
-  d.normal = {n[0], n[1], n[2]};
-  d.size_m = m.size_m;
-  d.ember_s = m.glow_s;
-  d.now_s = t;
-  const uint32_t own = s.seed++;  // its own variant and turn
-  d.variant = own;
-  d.spin_rad = static_cast<double>(own * 2654435761u % 360) * ge::core::kPi / 180;
-  d.kind = ge::detail::DecalKind::melt;
-  press(s, d);
-}
 
 void warp_dust(const Warp& w, const fx::Dust& d, double was, double age, uint32_t seed,
                fx::Particles* out) {
@@ -742,7 +726,7 @@ void fire_held(HeldFire& f, const view::HandFrame& hand, bool on, double now_s, 
   for (HeldFire::Left& l : f.left) l.drawn = false;
   for (HeldBeam& b : out.beams) {
     if (b.entity != out.own_entity) continue;
-    if (!(b.rail || b.q2_trail)) {  // held: it follows the muzzle
+    if (!b.q2_trail) {  // held: it follows the muzzle
       if (hand.drawn)
         for (int k = 0; k < 3; ++k) b.shot.from[k] = hand.muzzle_at[k];
       continue;

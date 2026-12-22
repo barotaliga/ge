@@ -31,8 +31,6 @@ constexpr HeldRow kHeld[] = {
     // Quake's.
     {"progs/v_shot.mdl", &kPump},
     {"progs/v_shot2.mdl", &kBreak},
-    {"progs/v_nail.mdl", &kNailCase},
-    {"progs/v_nail2.mdl", &kSpikeCase},
     // Quake II's.
     {"models/weapons/v_shotg/tris.md2", &kQ2Pump},
     {"models/weapons/v_shotg2/tris.md2", &kQ2Break},
@@ -57,14 +55,11 @@ const Ejection* held_ejection(std::string_view model) {
 const Ejection* own_set_ejection(int weapon) {
   if (weapon == static_cast<int>(view::Weapon::shotgun)) return &kPump;
   if (weapon == static_cast<int>(view::Weapon::double_shotgun)) return &kBreak;
-  if (weapon == static_cast<int>(view::Weapon::nailgun)) return &kNailCase;
-  if (weapon == static_cast<int>(view::Weapon::heavy_nailgun)) return &kSpikeCase;
   return nullptr;
 }
 
 const Ejection* q1_player_ejection(std::string_view frame) {
   // The shotguns' firing frames (the super shotgun's are the same: one hull for either).
-  if (frame.starts_with("nailatt")) return &kNailCase;  // both nail guns' too
   return frame.starts_with("shotatt") ? &kPump : nullptr;
 }
 

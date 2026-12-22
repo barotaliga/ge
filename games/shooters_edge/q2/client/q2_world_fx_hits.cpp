@@ -10,7 +10,6 @@
 // ge:test tests/shooters_edge_q2_pack_fx_test.cpp
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 
 #include "core/num.hpp"
 #include "shooters_edge/app/effects.hpp"
@@ -29,17 +28,6 @@ namespace fx = shooters_edge::effects;
 namespace {
 
 constexpr float kGreenBolt[3] = {0.35f, 1.0f, 0.3f};  // Ground Zero's bolt, what it leaves molten
-
-// A map direction as a unit one in the engine's axes (straight up when it has no length).
-void unit_engine(const sh::Vec3f& d, double out[3]) {
-  const ge::camera::Vec3 v = engine_point(d);
-  out[0] = v.x;
-  out[1] = v.y;
-  out[2] = v.z;
-  const double n = ge::core::hypot3(out[0], out[1], out[2]);
-  for (int k = 0; k < 3; ++k) out[k] = n > 0 ? out[k] / n : 0;
-  if (n == 0) out[1] = 1;
-}
 
 // A round's puff off the face (q2_temp_fx.hpp), its smoke and flash with our weapons.
 bool puff(const FxHit& h, FxState& s, double t, FxFrame& out) {
@@ -63,6 +51,15 @@ bool blood_puff(const FxHit& h, FxState& s, FxFrame& out) {
   return true;
 }
 
+// What an energy shot's `round` burns into the wall it landed on.
+void burn_wall(const FxHit& h, FxState& s, const ge::render::StrikeRound& round, double t,
+               FxFrame& out) {
+  Effect hit = h.e;
+  hit.kind = EffectKind::impact;
+  hit.round = round.id;
+  strike_effect(h.l, s, hit, h.eye_map, t, out, &round);
+}
+
 // The blaster's bolt and the BFG's burst where they land.
 bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
   const Effect& e = h.e;
@@ -74,32 +71,19 @@ bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
     return true;
   }
   if (e.name == "te_blaster" || e.name == "te_blaster2") {
-    if (!std::getenv("GE_OLD_HITS")) {  // TEMP
-      // On a wall: its scald, glowing as it cools; the green bolt's in its own colour.
-      static const ge::render::StrikeRound* const kBolt = ge::render::strike_round("round.bolt");
-      ge::render::StrikeRound round = *kBolt;
-      if (e.name == "te_blaster2")
-        for (int k = 0; k < 3; ++k) round.glow[k] = kGreenBolt[k];
-      Effect bolt = e;
-      bolt.kind = EffectKind::impact;
-      bolt.round = round.id;
-      strike_effect(h.l, s, bolt, h.eye_map, t, out, &round);
-      return true;
-    }
-    // The bolt landing: yellow sparks; Ground Zero's green bolt's are green.
-    fx::blaster_hit(p, s.seed++, &out.births, e.name == "te_blaster2");
-    double normal[3], dir[3];
-    const ge::detail::SurfaceClass sc = h.at_face(h.eye_map, normal, dir);
-    if (*h.on_face && sc != ge::detail::SurfaceClass::sky && sc != ge::detail::SurfaceClass::liquid)
-      glow_mark(s, p, normal, fx::kBoltMark, t);
+    // On a wall: its scald, glowing as it cools; the green bolt's in its own colour.
+    static const ge::render::StrikeRound* const kBolt = ge::render::strike_round("round.bolt");
+    ge::render::StrikeRound round = *kBolt;
+    if (e.name == "te_blaster2")
+      for (int k = 0; k < 3; ++k) round.glow[k] = kGreenBolt[k];
+    burn_wall(h, s, round, t, out);
     return true;
   }
   if (e.name == "te_bfg_bigexplosion") {  // the BFG's burst (its blast is an explosion's)
     if (s.on.explosions) fx::bfg_burst(p, s.seed++, &out.births);
-    // On a wall (the face seen from the eye at the burst): a large glowing mark, slow to cool.
-    double normal[3], dir[3];
-    h.at_face(h.eye_map, normal, dir);
-    if (*h.on_face) glow_mark(s, p, normal, fx::kEnergyBallMark, t);
+    // On a wall: a great dish burnt into it, glowing and slow to cool.
+    static const ge::render::StrikeRound* const kGreat = ge::render::strike_round("round.great");
+    burn_wall(h, s, *kGreat, t, out);
     return true;
   }
   return false;
@@ -149,25 +133,8 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
     fx::rail_spiral(from, to, s.seed++, &out.births);  // the classic coil of specks
   }
   // Where it struck a wall: the slug's hole, white-hot and cooling.
-  if (!std::getenv("GE_OLD_HITS")) {  // TEMP
-    static const ge::render::StrikeRound* const kSlug = ge::render::strike_round("round.slug");
-    strike_map(h.l, s, e.at, e.end, *kSlug, t, out);
-    return true;
-  }
-  const float dx = e.end.x - e.at.x, dy = e.end.y - e.at.y, dz = e.end.z - e.at.z;
-  const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
-  sh::Vec3f fn{};
-  ge::detail::SurfaceClass sc = ge::detail::SurfaceClass::unknown;
-  uint32_t texture = 0;
-  float light[3] = {-1, -1, -1}, st[2] = {0, 0};
-  if (h.map != nullptr && len > 1 &&
-      face_hit(*h.map, e.at,
-               {e.end.x + dx / len * 8, e.end.y + dy / len * 8, e.end.z + dz / len * 8}, &texture,
-               &fn, &sc, light, st)) {
-    double normal[3];
-    unit_engine(fn, normal);
-    glow_mark(s, to, normal, fx::kSlugMark, t);
-  }
+  static const ge::render::StrikeRound* const kSlug = ge::render::strike_round("round.slug");
+  strike_map(h.l, s, e.at, e.end, *kSlug, t, out);
   return true;
 }
 

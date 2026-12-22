@@ -197,8 +197,8 @@ bool q2_named_pack_hit(FxState& s, const Effect& e, const double p[3], double t,
 }
 
 bool q2_beam(FxState& s, const Effect& e, bool beams, double t) {
-  if (e.code == 23) {  // the BFG's laser: a strip for a tenth of a second
-    q2_laser(s, e, t);
+  if (e.code == 23) {  // the BFG's laser, a tenth of a second: a green arc, else a strip
+    q2_laser(s, e, t, beams);
     return true;
   }
   if (beams && (e.code == 38 || e.code == 39)) {  // a heat beam: a hot strip
@@ -243,8 +243,9 @@ bool q2_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxF
   return true;
 }
 
-void q2_laser(FxState& s, const Effect& e, double t) {
+void q2_laser(FxState& s, const Effect& e, double t, bool arc) {
   Q2FxState::Laser z;
+  z.arc = arc;
   z.from = e.at;
   z.to = e.end;
   z.born = t;
@@ -309,13 +310,16 @@ void q2_draw_model_fx(FxState& s, int effect_models, const PlayerState& me, int 
     place_chain(from, c.to, chain, roll, entity, out.models);
   }
   q2_draw_held(s, first, me, me_entity, t, entity, out);
-  // The BFG's lasers: a strip 4 units wide in their shade, a tenth of a second each.
+  // The BFG's lasers, a tenth of a second each: a crackling green arc (r_beams), else a strip 4
+  // units wide in their shade.
   std::erase_if(q2_fx(s).lasers,
                 [&](const Q2FxState::Laser& z) { return t - z.born >= kQ2BfgLaserS; });
   for (const Q2FxState::Laser& z : q2_fx(s).lasers) {
     HeldBeam b;
     b.entity = entity--;
-    b.laser = true;
+    b.laser = !z.arc;
+    b.bfg = z.arc;
+    b.shot.lands = false;  // it goes through what it meets: no mark
     b.laser_m = static_cast<float>(z.width_u * ge::brush::kUnitM);
     for (int k = 0; k < 3; ++k) b.laser_rgb[k] = z.rgb[k];
     b.shot.born_s = t - 1;  // long on: no swell

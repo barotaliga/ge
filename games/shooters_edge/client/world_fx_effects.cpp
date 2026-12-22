@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdlib>
 #include <memory>
 
 #include "brush/light_probe.hpp"
@@ -58,72 +57,6 @@ bool near_warp(const WarpWatch& w, const sh::Vec3f& at, double t) {
     if (t - v.t0 < 0.25 && dx * dx + dy * dy + dz * dz < 96.0f * 96.0f) return true;
   }
   return false;
-}
-
-// The mean colour of texture `index` (linear), off the pack's palette; kept a map. All below 0
-// without the texture's pixels or a palette.
-void wall_colour(FxState& s, const ge::brush::Map& m, uint32_t index, float out[3]) {
-  out[0] = out[1] = out[2] = -1;
-  if (const auto c = s.wall_colours.find(index); c != s.wall_colours.end()) {
-    for (int k = 0; k < 3; ++k) out[k] = c->second[k];
-    return;
-  }
-  std::array<float, 3> mean = {-1, -1, -1};
-  if (index < m.textures.size() && !m.textures[index].indexed.empty() && s.palette.size() >= 768) {
-    double sum[3] = {0, 0, 0};
-    const std::vector<uint8_t>& px = m.textures[index].indexed;
-    for (const uint8_t i : px)
-      for (int k = 0; k < 3; ++k) {
-        sum[k] += ge::brush::srgb_decode(s.palette[size_t(i) * 3 + size_t(k)]);
-      }
-    for (int k = 0; k < 3; ++k) mean[k] = static_cast<float>(sum[k] / double(px.size()));
-  }
-  s.wall_colours[index] = mean;
-  for (int k = 0; k < 3; ++k) out[k] = mean[k];
-}
-
-// THE COLOUR WHERE A ROUND WENT IN: the texture's own texels round the point `st` (Vertex::st's
-// kind) the hole is pressed at, kHolePatch across and wrapping as the texture tiles, their mean in
-// linear light through the palette; the whole texture's mean (`wall_colour`) where the map holds no
-// pixels for it or its coordinates are not texels. So what a hit tears off a brick is the brick's,
-// off the mortar the mortar's.
-constexpr int kHolePatch = 4;  // texels: about a hole's width on a classic wall
-
-void hole_colour(FxState& s, const ge::brush::Map& m, uint32_t index, const float st[2],
-                 float out[3]) {
-  const ge::brush::Texture* tex = index < m.textures.size() ? &m.textures[index] : nullptr;
-  if (tex == nullptr || !m.st_texels || tex->width == 0 || tex->height == 0 ||
-      tex->indexed.size() < size_t(tex->width) * tex->height || s.palette.size() < 768) {
-    wall_colour(s, m, index, out);
-    return;
-  }
-  const int w = static_cast<int>(tex->width), h = static_cast<int>(tex->height);
-  const int x0 = static_cast<int>(std::floor(st[0])) - kHolePatch / 2;
-  const int y0 = static_cast<int>(std::floor(st[1])) - kHolePatch / 2;
-  double sum[3] = {0, 0, 0};
-  for (int dy = 0; dy < kHolePatch; ++dy)
-    for (int dx = 0; dx < kHolePatch; ++dx) {
-      const int x = ((x0 + dx) % w + w) % w, y = ((y0 + dy) % h + h) % h;
-      const uint8_t i = tex->indexed[size_t(y) * size_t(w) + size_t(x)];
-      for (int k = 0; k < 3; ++k) {
-        sum[k] += ge::brush::srgb_decode(s.palette[size_t(i) * 3 + size_t(k)]);
-      }
-    }
-  for (int k = 0; k < 3; ++k) out[k] = static_cast<float>(sum[k] / (kHolePatch * kHolePatch));
-}
-
-// A square mark pressed onto the receivers (nothing without them).
-void mark(FxState& s, ge::detail::DecalKind kind, const double at[3], const double n[3],
-          double size_m, double spin, uint32_t variant, double t) {
-  ge::detail::DecalAt d;
-  d.at = {at[0], at[1], at[2]};
-  d.normal = {n[0], n[1], n[2]};
-  d.size_m = size_m;
-  d.spin_rad = spin;
-  d.now_s = t;
-  d.variant = variant;
-  d.kind = kind;
-  press(s, d);
 }
 
 // Where a flier's spit or a knight's fire bolt landed (the temporary entity's codes 7 and 8):
@@ -314,76 +247,14 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         // A round of the viewer's through a liquid's surface on its way: its splash.
         if (map != nullptr && sent != &struck && own_aim_at(l, eye_map, e.at))
           shot_into_liquid(s, *map, eye_map, e.at, out);
-        if (!std::getenv("GE_OLD_HITS")) {  // TEMP
-          double normal[3], dir[3];
-          if (s.on.hits) {
-            // the game's own hit, in its own colour (a shield's sparks), else ours
-            face(e.line ? e.end : eye_map, normal, dir);
-            if (l.game_fx->pack_hit(s, e.code, p, normal, t, out)) break;
-          }
-          strike_effect(l, s, e, eye_map, t, out);
-          if (!s.on.hits && !own.effect(FxStage::puff, here, s, t, out)) {  // the game's own puff
-            // 20 specks a pellet, 10 a nail, 20 a big nail.
-            const int specks = e.kind == EffectKind::spike ? 10 * e.count : 20 * e.count;
-            if (!throw_scripted(s, e.kind == EffectKind::spike ? "spike" : "gunshot", p,
-                                toward(p, eye).data(), e.count, -1e9, t, out))
-              fx::impact(p, specks, s.seed++, s.palette, &out.births);
-          }
-          break;
-        }
         double normal[3], dir[3];
-        ge::detail::SurfaceClass sc = ge::detail::SurfaceClass::unknown;
-        // Seen along the round's own line where it came as one, else from the eye.
-        if (s.on.hits || s.on.decals) sc = face(e.line ? e.end : eye_map, normal, dir);
-        const bool nail = e.kind == EffectKind::spike;
-        // The hole it leaves in a solid face (none in the sky or a liquid).
-        if (s.on.decals && on_face && sc != ge::detail::SurfaceClass::sky &&
-            sc != ge::detail::SurfaceClass::liquid) {
-          // One hole a pellet where it hit; a message that stands for several pellets (a classic
-          // program's one gunshot a shot) has them spread round its point as the shot's cone
-          // spreads them at that range.
-          const int holes = nail ? 1 : std::clamp(e.count, 1, 16);
-          const double range =
-              ge::core::hypot3(eye.x - p[0], eye.y - p[1], eye.z - p[2]) * kPelletSpread;
-          double ta[3], tb[3];
-          tangents(normal, ta, tb);
-          for (int i = 0; i < holes; ++i) {
-            const uint32_t h = s.seed++ * 2654435761u;
-            const double u = holes > 1 ? ((h & 0xff) / 127.5 - 1) * range : 0;
-            const double w = holes > 1 ? (((h >> 16) & 0xff) / 127.5 - 1) * range : 0;
-            const double q[3] = {p[0] + ta[0] * u + tb[0] * w, p[1] + ta[1] * u + tb[1] * w,
-                                 p[2] + ta[2] * u + tb[2] * w};
-            mark(s, ge::detail::DecalKind::bullet_hole, q, normal, nail ? kNailHoleM : kHoleM,
-                 (h >> 8) % 628 / 100.0, h >> 24, t);
-          }
-        }
         if (s.on.hits) {
-          // the game's own hit, in its own colour, else ours
+          // the game's own hit, in its own colour (a shield's sparks), else ours
+          face(e.line ? e.end : eye_map, normal, dir);
           if (l.game_fx->pack_hit(s, e.code, p, normal, t, out)) break;
-          // A gunshot's count is its pellets (a match's); each its own hit.
-          fx::WallHit w;
-          for (int k = 0; k < 3; ++k) {
-            w.at[k] = p[k];
-            w.normal[k] = normal[k];
-            w.dir[k] = dir[k];
-          }
-          w.surface = ge::detail::surface_name(sc);
-          w.nail = nail;
-          if (on_face && map != nullptr) hole_colour(s, *map, face_texture, face_st, w.colour);
-          // The light on the face where it hit (its own lightmap there).
-          for (int k = 0; k < 3; ++k) w.light[k] = face_light[k] >= 0 ? 2 * face_light[k] : -1;
-          if (l.map)  // the face's normal in map units (engine x, y up, z: map x, z, y)
-            w.floor_y = wall_floor_under(
-                *l.map, e.at, {float(normal[0]), float(normal[2]), float(normal[1])}, eye_map);
-          const int hits = nail ? 1 : std::clamp(e.count, 1, 4);
-          for (int i = 0; i < hits; ++i) fx::hit(w, s.seed++, &out.births);
-          // A nail off metal strikes sparks, and their flick lights the face round it.
-          if (nail && sc == ge::detail::SurfaceClass::metal) {
-            const double off[3] = {p[0] + normal[0] * 0.1, p[1] + normal[1] * 0.1,
-                                   p[2] + normal[2] * 0.1};
-            s.sparked.push_back({{off[0], off[1], off[2]}, t, e.at});
-          }
-        } else if (!own.effect(FxStage::puff, here, s, t, out)) {  // else the game's own puff
+        }
+        strike_effect(l, s, e, eye_map, t, out);
+        if (!s.on.hits && !own.effect(FxStage::puff, here, s, t, out)) {  // the game's own puff
           // 20 specks a pellet, 10 a nail, 20 a big nail.
           const int specks = e.kind == EffectKind::spike ? 10 * e.count : 20 * e.count;
           if (!throw_scripted(s, e.kind == EffectKind::spike ? "spike" : "gunshot", p,

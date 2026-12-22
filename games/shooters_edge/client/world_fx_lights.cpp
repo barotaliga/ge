@@ -208,9 +208,6 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   std::erase_if(s.beams, [&](const HeldBeam& b) {
     const double release = b.q2_trail    ? b.trail_fade_s
                            : !s.on.beams ? 0
-                           : b.coil      ? fx::rail_coil_look().release_s
-                           : b.rail      ? fx::rail_look().release_s
-                           : b.plasma    ? fx::plasma_look().release_s
                                          : fx::bolt_look().release_s;
     return b.shot.end_s >= 0 && t > b.shot.end_s + release;
   });
@@ -224,16 +221,6 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   for (HeldBeam& b : s.beams) {
     if (b.q2_trail) {  // the game's own trail beam: drawn in either look
       out.beams.push_back(b);
-      continue;
-    }
-    if (b.rail || b.plasma) {  // a rail's or a bolt's streak: drawn, no burns
-      if (!s.on.beams) continue;
-      out.beams.push_back(b);
-      if (b.rail && !b.coil) {  // the rail's soft light along its line
-        fx::Light ll[fx::kRailLights];
-        const int n = fx::rail_lights(b.shot, t, ll);
-        out.lights.insert(out.lights.end(), ll, ll + n);
-      }
       continue;
     }
     if (s.on.beams) {
