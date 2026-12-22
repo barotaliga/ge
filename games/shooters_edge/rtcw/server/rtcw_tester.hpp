@@ -14,9 +14,10 @@
 //   presses), and he backs out of its swing; something that breaks is shot, under his feet too when
 //   the way goes down through it. Stood still for two seconds he jumps, then steps
 //   aside, a side by the dice.
-// - **Fighting**: the nearest living enemy he sees within `kSees` is faced at `kTurn` degrees a
-//   second and shot at once the shot from his eye meets it, with the best gun he has rounds for,
-//   while he steps from side to side.
+// - **Fighting** (rtcw_tester_fight.hpp): the nearest enemy he sees is faced at `kTurn` degrees a
+//   second and shot at the head with the gun for the distance. Near by he steps from side to side,
+//   far off he crouches and holds still, one too far or that nothing hurts he shoots at in passing,
+//   and with an empty clip or badly hurt he goes out of sight.
 //
 // ge:summary Return to Castle Wolfenstein's tester: a bot that plays a campaign level through
 // ge:keywords rtcw tester playthrough campaign-bot player-bot plan step play-through
@@ -60,9 +61,15 @@ struct RtcwTester {
   int32_t ask_again_at = 0, feel_again_at = 0;
   sh::Vec3f view;  // degrees
   sh::Vec3f stood;
-  int32_t stood_since = 0;       // level ms he has been about `stood`
-  int32_t step_since = 0;        // level ms the step was begun
-  int32_t enemy = -1;            // whom he fights: a client slot
+  int32_t stood_since = 0;  // level ms he has been about `stood`
+  int32_t step_since = 0;   // level ms the step was begun
+  int32_t enemy = -1;       // whom he fights: a client slot
+  int32_t enemy_left = 0;   // his health
+  int32_t hurt_him_at = 0;  // level ms he was last hurt, or first seen
+  // Out of the enemies' sight: where, until when, and when he may hide again.
+  bool hides = false;
+  sh::Vec3f hide_at;
+  int32_t hide_until = 0, hide_again_at = 0;
   int32_t barred = -1;           // the entity in his way
   float side = 1;                // which way he steps aside, 1 the right
   bool pressed = false;          // the use key was down in his last command

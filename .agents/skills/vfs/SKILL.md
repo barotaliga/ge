@@ -42,7 +42,9 @@ loose files, every name answered by the source that wins it. Roadmap row M18a's 
   `find` never allocates (`tests/vfs_search_test.cpp` counts the allocations).
 - **Order is the contract.** Within a game directory: packs by number (pak10 after pak2), then
   pk3s and pk3dirs together by name, then loose files; a later game directory over an earlier one.
-  `tests/golden/vfs_search.txt` pins the winner of every name in the fixture tree.
+  `tests/golden/vfs_search.txt` pins the winner of every name in the fixture tree. A game whose
+  client ranks them otherwise says so in its `GameLayout`: `off_prefixes` leaves archives out by
+  the start of their names, `top_prefixes` mounts them over all the directory's others.
 - **No content in the tree.** Tests and labs make their own archives with `write_pak`. A lab may
   open an archive the user passes at run time (`labs bsp --pak=<file> --map=maps/<name>.bsp`);
   nothing from such an archive is committed, and no doc or lesson names the game it came from.

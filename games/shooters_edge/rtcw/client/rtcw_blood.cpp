@@ -120,6 +120,7 @@ Piece& launch(Scene& s, const RtcwHitBody& body, Make make, const V3& at, const 
   p.from_ms = p.laid_ms = s.now;
   p.until_ms = s.now + (make == Make::kBoss ? 999000 : 20000 + static_cast<int32_t>(s.aside(5000)));
   p.wet = make != Make::kUndead;
+  p.lands = p.wet ? RtcwLanding::kFlesh : RtcwLanding::kBone;
   if (make == Make::kUndead) {
     p.keeps = 0.5f;
     for (float& rate_of_turn : p.turning) rate_of_turn = s.aside(400);
@@ -182,6 +183,7 @@ void throw_hat(Scene& s, const RtcwHitBody& body, const V3& blow) {
   Piece& p = launch(s, body, Make::kFlesh, of(body.mouth), rate);
   p.piece = kRtcwHatPiece;
   p.wet = false;
+  p.lands = RtcwLanding::kSilent;
   p.keeps = 0.2f;
   p.turning[0] = 0, p.turning[1] = s.up_to(500) - 200, p.turning[2] = 400;
 }
@@ -227,7 +229,6 @@ void shatter(Scene& s, const Piece& p) {
     --bit.breaks;
     bit.until_ms += s.now - p.from_ms;
     bit.fades_ms = 5000;
-    if (bit.size * kSmaller < kSmallest) bit.wet = false;
     bit.size = std::max(kSmallest, bit.size * kSmaller);
     V3 turned = s.strayed({}, 1);
     unit(turned);
@@ -255,6 +256,41 @@ void trail(Scene& s, Piece& p) {
   }
 }
 
+// Half of what lands is heard, and only the first time: bone always.
+void land(Scene& s, Piece& p) {
+  const RtcwLanding lands = std::exchange(p.lands, RtcwLanding::kSilent);
+  p.wet = false;
+  if (lands == RtcwLanding::kSilent) return;
+  const char* name = "sound/world/boardbreak.wav";
+  if (lands != RtcwLanding::kBone) {
+    if (s.whole(1) == 0) return;
+    // The first of the three is heard twice as often as either other.
+    constexpr const char* kFlesh[] = {"sound/player/gibimp1.wav", "sound/player/gibimp2.wav",
+                                      "sound/player/gibimp3.wav"};
+    constexpr const char* kRock[] = {"sound/world/block.wav", "sound/world/brick.wav",
+                                     "sound/world/brick2.wav"};
+    const auto which = static_cast<size_t>(std::max(0, s.whole(3) - 1));
+    const bool flesh = lands == RtcwLanding::kFlesh;
+    // A match has only the second of flesh's.
+    if (flesh && s.hits.release == gc::RtcwRelease::kMulti && which != 1) return;
+    name = flesh ? kFlesh[which] : kRock[which];
+  }
+  s.hits.sounds.push_back({.name = name, .at = {p.at[0], p.at[1], p.at[2]}});
+}
+
+// A stone on its way down from `from` to `to` strikes the head it passes through.
+void strike(Scene& s, Piece& p, const V3& from, const V3& to) {
+  const RtcwHead& head = s.world.head;
+  if (!p.hurts || head.entity < 0 || to[2] >= from[2]) return;
+  constexpr float kHalf = 12;
+  for (size_t i = 0; i < 3; ++i) {
+    const float top = i == 2 ? from[2] : to[i];
+    if (top + kHalf < head.least[i] || to[i] - kHalf > head.most[i]) return;
+  }
+  p.hurts = false;
+  ++s.hits.struck;
+}
+
 // False: it broke. New pieces are only added after the last one of `most`.
 bool fly(Scene& s, Piece& p) {
   const int32_t before = std::exchange(p.laid_ms, s.now);
@@ -267,6 +303,7 @@ bool fly(Scene& s, Piece& p) {
     return true;
   }
   const ge::shooter::Vec3f to = g3::path_at(p.path, s.now);
+  strike(s, p, of(p.at), {to.x, to.y, to.z});
   const RtcwHitTrace met = s.trace(of(p.at), {to.x, to.y, to.z});
   std::copy_n(met.end, 3, p.at);
   if (met.fraction >= 1) {
@@ -277,6 +314,7 @@ bool fly(Scene& s, Piece& p) {
     p.laid_ms = s.now;
     return true;
   }
+  land(s, p);
   const auto when =
       before + static_cast<int32_t>(static_cast<float>(s.now - before) * met.fraction);
   const ge::shooter::Vec3f rate = g3::path_rate_at(p.path, when);
