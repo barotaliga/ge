@@ -73,6 +73,10 @@ constexpr const char* kFiguresEntry = "fs_figures";
 // The faces the rebake never reached, lit in real time (`vs_live`).
 constexpr const char* kLiveVertex = "vs_live";
 constexpr const char* kLiveEntry = "fs_lit";
+// The modern look's faces no light of the moment's reaches, and those the sky cannot either
+// (FaceClass).
+constexpr const char* kSkyEntry = "fs_modern_sky";
+constexpr const char* kPlainEntry = "fs_modern_plain";
 // R_raytrace's shadows at half resolution (fs_rays, BspDraw::rays), over the same triangle.
 constexpr const char* kRaysEntry = "fs_rays";
 
@@ -109,6 +113,10 @@ uint32_t world_live(const BspDraw& d) {
       u.bounce_info[1] > 0.5f)
     return gpu::PipelineSet::kNone;
   return looks_staged(d) == kLooksRays ? d.p_live_traced : d.p_live;
+}
+
+bool world_classed(const BspDraw& d) {
+  return d.options.cull && looks_staged(d) == kLooksModern && world_look(d) == WorldLook::modern;
 }
 
 bool world_look_made(const BspDraw& d) {
@@ -201,7 +209,12 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       reach(kFiguresEntry);
       reach(kLiveVertex);
       reach(kLiveEntry);
-      if (traced) reach(kRaysEntry);
+      if (traced) {
+        reach(kRaysEntry);
+      } else {
+        reach(kSkyEntry);
+        reach(kPlainEntry);
+      }
     }
     const wgpu::ShaderModule module =
         gpu::create_shader(device, text, gpu::ShaderCut{features, entries}, set.module);
@@ -281,6 +294,13 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       colours[2].format = wgpu::TextureFormat::R8Unorm;
       (traced ? d.p_live_traced : d.p_live) =
           pipeline("bsp.draw.live", kLiveVertex, kLiveEntry, colours, equal, true);
+      if (!traced) {
+        const auto by_class = [&](FaceClass c) -> uint32_t& { return d.p_modern[size_t(c)]; };
+        by_class(FaceClass::plain) =
+            pipeline("bsp.draw.plain", "vs_baked", kPlainEntry, colours, equal);
+        by_class(FaceClass::sky) = pipeline("bsp.draw.sky", "vs_baked", kSkyEntry, colours, equal);
+        by_class(FaceClass::moment) = d.p_draw[size_t(WorldLook::modern)];
+      }
       wgpu::ColorTargetState none[3] = {colours[0], colours[1], colours[2]};
       for (auto& c : none) c.writeMask = wgpu::ColorWriteMask::None;
       d.p_depth = pipeline("bsp.draw.depth", "vs_modern", kViewDepthEntry, none, depth);
