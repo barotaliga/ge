@@ -92,11 +92,19 @@ fn sheet_slope(xz: vec2f, dx: vec2f, dy: vec2f, gust: f32) -> vec3f {
     slope += near * (c.xy - c.zw);
     sea += c.zw;
   }
+  // The gusts raise and lay the wind's share of the sea.
+  let chop = body.chop.x * max(body.chop.z - body.chop.y, 0.0);
+  let wind = body.wind.x * max(body.wind.z - body.wind.y, 0.0);
+  let raised = sqrt(mix(1.0, gust * gust, wind / max(chop + wind, 1e-9)));
   let wide = in_window(xz, body.cells.y);
   let w = sheet_tap(kLayerWide, body.cells.y, xz, px, py);
-  let ws = sheet_tap(kLayerSea, body.cells.y, xz, px, py);
-  slope += wide * (w.yz - ws.xy);
-  sea += ws.xy;
+  if (near < 1.0 || raised != 1.0) {
+    let ws = sheet_tap(kLayerSea, body.cells.y, xz, px, py);
+    slope += wide * (w.yz - ws.xy);
+    sea += ws.xy;
+  } else {
+    slope += w.yz;  // the whole of it by the one tap: nothing asks for the sea apart
+  }
   if (foot < 3.0 * body.cells.w) {
     let a = sheet_tap(kLayerRipple, body.cells.z, xz, px, py);
     let b = sheet_tap(kLayerRipple, body.cells.w, xz, px, py);
@@ -118,11 +126,7 @@ fn sheet_slope(xz: vec2f, dx: vec2f, dy: vec2f, gust: f32) -> vec3f {
     let far = 0.5 * (1.0 - near);
     sea = (sea * (1.0 - far) + back * o * far) / sqrt((1.0 - far) * (1.0 - far) + far * far);
   }
-  // The gusts raise and lay the wind's share of the sea.
-  let chop = body.chop.x * max(body.chop.z - body.chop.y, 0.0);
-  let wind = body.wind.x * max(body.wind.z - body.wind.y, 0.0);
-  let blown = wind / max(chop + wind, 1e-9);
-  slope += sea * sqrt(mix(1.0, gust * gust, blown));
+  slope += sea * raised;
   let cut = log(6.2831853 / (3.0 * max(foot, 1e-4)));
   let lost = band_past(body.chop.xyz, cut) + band_past(body.wind.xyz, cut) * gust * gust;
   return vec3f(slope, lost);
@@ -147,21 +151,26 @@ fn sheet_inside(xz: vec2f) -> f32 {
   return mix(-1.0, d, in);
 }
 
-fn net_tap(q: vec2f, slice: i32, lod: f32) -> f32 {
-  let v = textureSampleLevel(sheets, sheet_sampler, q / (body.cells.x * kSheetSide),
-                             sheet_layer(kLayerNet + (slice >> 2)), lod);
-  return v[slice & 3];
+fn net_taps(q: vec2f, layer: i32, lod: f32) -> vec4f {
+  return textureSampleLevel(sheets, sheet_sampler, q / (body.cells.x * kSheetSide),
+                            sheet_layer(kLayerNet + layer), lod);
 }
 
-// THE NET at a place `q` of the surface the light crossed: between two slices from `first`.
+// THE NET at a place `q` of the surface the light crossed: between two slices from `first`, by one
+// tap where both lie in one layer.
 fn net_between(q: vec2f, first: i32, count: i32, at: f32, lod: f32) -> f32 {
   let f = clamp(at, 0.0, f32(count) - 1.001);
-  let i = i32(f);
+  let i = first + i32(f);
+  let v = net_taps(q, i >> 2, lod);
   if (at < 0.0) {
     // Nearer the surface than the first slice: the light not yet gathered.
-    return mix(1.0, net_tap(q, first, lod), clamp(1.0 + 0.5 * at, 0.0, 1.0));
+    return mix(1.0, v[i & 3], clamp(1.0 + 0.5 * at, 0.0, 1.0));
   }
-  return mix(net_tap(q, first + i, lod), net_tap(q, first + i + 1, lod), fract(f));
+  var next = v[(i + 1) & 3];
+  if ((i & 3) == 3) {
+    next = net_taps(q, (i + 1) >> 2, lod).x;
+  }
+  return mix(v[i & 3], next, fract(f));
 }
 
 // The light on a point `depth` m under the surface over the mean there (1), seen at `foot` m a
@@ -182,7 +191,7 @@ fn net_under(xz: vec2f, depth: f32, foot: f32, soft: f32) -> f32 {
 const kShaftSlice = 3;
 fn net_shaft(xz: vec2f, depth: f32, foot: f32) -> f32 {
   let q = xz + body.key.xz / min(body.key.y, -0.2) * depth;
-  let v = net_tap(q, kShaftSlice, log2(max(foot, 0.05 + 0.01 * depth) / body.cells.x));
+  let v = net_taps(q, 0, log2(max(foot, 0.05 + 0.01 * depth) / body.cells.x))[kShaftSlice];
   return min(v * v, 6.0) - 0.8;
 }
 

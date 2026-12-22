@@ -184,8 +184,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       // (r_reflections_probe), the ray marched on through it instead.
       var room = m.rgb;
       if (m.a <= -1.5) {
-        let met = glance_scene(in.rel, r);
-        room = mix(vec3f(white_luminance() * body.emission.w * kRoomAlbedo), met.rgb, met.a);
+        room = glance_room(in.rel, r, dot(n, v), vec3f(white_luminance() * body.emission.w * kRoomAlbedo));
       }
       let cube = probe_along(room_probe, linear_clamp, in.rel, r, kWaterProbeReach);
       seen = vec4f(mix(room, cube.rgb, cube.a), 1.0);
@@ -198,8 +197,8 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     // sky's model unveiled is far brighter.
     let v = -in.rel / dist;
     let r0 = reflect(-v, n);
-    let met = glance_scene(in.rel, normalize(vec3f(r0.x, max(r0.y, 0.01), r0.z)));
-    seen = vec4f(mix(vec3f(white_luminance() * body.emission.w * kRoomAlbedo), met.rgb, met.a),
+    let walls = vec3f(white_luminance() * body.emission.w * kRoomAlbedo);
+    seen = vec4f(glance_room(in.rel, normalize(vec3f(r0.x, max(r0.y, 0.01), r0.z)), dot(n, v), walls),
                  1.0);
     sun_seen = 0.0;
   }

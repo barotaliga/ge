@@ -291,9 +291,9 @@ struct Water {
     // rectangle (x, y, width, height in pixels; a width of 0 draws none: no band, or none seen).
     double shore_grow = 0;
     uint32_t shore_rect[4] = {0, 0, 0, 0};
-    // The same for the slab its dapples light (`WaterQuality::dapples`), up to kDappleTop m over
+    // This frame's: its light runs over the room round it (`WaterQuality::dapples`), the eye over
     // it.
-    uint32_t dapple_rect[4] = {0, 0, 0, 0};
+    bool dapples = false;
     bool hidden = false;      // the caller's switch: not drawn (a lab's dry picture)
     bool shown = true;        // this frame's: not hidden and seen from over its level
     bool under = false;       // this frame's: the eye is in the water and under this body's level

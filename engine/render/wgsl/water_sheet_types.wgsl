@@ -32,7 +32,8 @@ struct SheetStep {
   ripple: vec4f,  // the two ripple tiles' texels (m), the stir (rms slope), the stir's clock
   light: vec4f,   // the key light's way down through the water (unit; y < 0), its softness
   lens: array<vec4f, 12>,  // a slice of the net each: texels the light moves a unit of slope, how
-                           // many halvings the surface is eased by (water_net.wgsl)
+                           // many halvings the surface is eased by (water_net.wgsl), the texels
+                           // it moves it by the sea's part alone, 1 where the slice is thrown
   info: vec4f,    // rings this step, the walls' pieces, 0, 0
   rings: array<SheetRing, 48>,
 }

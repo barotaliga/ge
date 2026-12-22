@@ -116,9 +116,13 @@ fn cs_fft(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) 
     }
     let k = j % span;
     let angle = turn * 2.0 * kPi * f32(k) / f32(span * 4u);
-    v[1] = times(v[1], vec2f(cos(angle), sin(angle)));
-    v[2] = times(v[2], vec2f(cos(2.0 * angle), sin(2.0 * angle)));
-    v[3] = times(v[3], vec2f(cos(3.0 * angle), sin(3.0 * angle)));
+    if (stage > 0u) {  // the first round's angles are all none
+      let w1 = vec2f(cos(angle), sin(angle));
+      let w2 = mul(w1, w1);
+      v[1] = times(v[1], w1);
+      v[2] = times(v[2], w2);
+      v[3] = times(v[3], mul(w2, w1));
+    }
     let a = v[0] + v[2];
     let b = v[0] - v[2];
     let c = v[1] + v[3];

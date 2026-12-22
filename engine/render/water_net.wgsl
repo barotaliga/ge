@@ -15,6 +15,8 @@
 // CROSSED THE SURFACE at, were the water still, so a slanting light's slices lie over each other
 // and a place between two depths mixes the same threads. `cs_gather`: a slice's texels eased
 // over their neighbours (the light's own width), four slices to a layer. Still water: 1 everywhere.
+// ONLY WHAT IS SEEN is thrown: nothing off the texels far behind a wall, no slice deeper than the
+// water goes, none over it where no light runs on the room (`lens.w`): those read 1.
 //
 // ge:summary Caustics thrown a texel at a time: eight depths under the water, four heights over it
 // ge:keywords water net caustics photon splat atomic refracted reflected ceiling dapple shafts slices
@@ -27,28 +29,41 @@
 @group(0) @binding(1) var pictures: texture_2d_array<f32>;  // the throw's: this sheet's own, its mips
 @group(0) @binding(2) var<storage, read_write> landed: array<atomic<u32>>;
 @group(0) @binding(3) var out: texture_storage_2d_array<rgba16float, write>;  // the gather's
+@group(0) @binding(4) var smooth_repeat: sampler;                                // the throw's
+@group(0) @binding(5) var plan: texture_2d<f32>;  // render/water_plan.wgsl: the nearest wall
 
 // A scale's whole slopes, `level` halvings down its mips, at a place `q` in texels of its first
-// one: the cubic B-spline, whose slopes run on without a crease (a crease would show as a line of
-// light).
+// one: the cubic B-spline by four filtered taps, whose slopes run on without a crease (a crease
+// would show as a line of light).
 fn slope_at(layer: u32, q: vec2f, level: u32) -> vec4f {
+  let side = f32(256u >> level);
   let p = q / f32(1u << level) - 0.5;
-  let i = vec2i(floor(p));
-  let f = p - floor(p);
+  let i = floor(p);
+  let f = p - i;
   let g = 1.0 - f;
-  let w = array<vec2f, 4>(g * g * g / 6.0, (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0,
-                          (4.0 - 6.0 * g * g + 3.0 * g * g * g) / 6.0, f * f * f / 6.0);
-  let m = vec2i((256 >> level) - 1);
-  var sum = vec4f(0.0);
-  for (var y = 0; y < 4; y++) {
-    var row = vec4f(0.0);
-    for (var x = 0; x < 4; x++) {
-      let t = textureLoad(pictures, (i + vec2i(x, y) - 1) & m, layer, level);
-      row += w[x].x * select(t, vec4f(t.yz, 0.0, 0.0), layer == kLayerWide);
-    }
-    sum += w[y].y * row;
-  }
-  return sum;
+  let w0 = g * g * g / 6.0;
+  let w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+  let w3 = f * f * f / 6.0;
+  let a = w0 + w1;
+  let b = 1.0 - a;
+  let lo = (i - 0.5 + w1 / a) / side;
+  let hi = (i + 1.5 + w3 / b) / side;
+  let l = f32(level);
+  let t = a.y * (a.x * textureSampleLevel(pictures, smooth_repeat, lo, layer, l) +
+                 b.x * textureSampleLevel(pictures, smooth_repeat, vec2f(hi.x, lo.y), layer, l)) +
+          b.y * (a.x * textureSampleLevel(pictures, smooth_repeat, vec2f(lo.x, hi.y), layer, l) +
+                 b.x * textureSampleLevel(pictures, smooth_repeat, hi, layer, l));
+  return select(t, vec4f(t.yz, 0.0, 0.0), layer == kLayerWide);
+}
+
+// How far past the water's walls a texel's light is still thrown, m (its light may land inside),
+// and how far past them a slice is gathered.
+const kThrowPast = 0.9;
+const kGatherPast = 0.4;
+
+// How far inside the walls a fine texel's place `p` is, m.
+fn inside_at(p: vec2f) -> f32 {
+  return plan_at(plan, p).z;
 }
 
 fn land(slice: u32, q: vec2f) {
@@ -68,6 +83,9 @@ fn land(slice: u32, q: vec2f) {
 fn cs_throw(@builtin(global_invocation_id) id: vec3u) {
   let c = id.xy;
   let p = torus_place(c, step.window.z, step.window.xy);
+  if (inside_at(p) < -kThrowPast) {
+    return;
+  }
   // The wide scale eased out at the window's rim, where the torus comes round to another place.
   let e = abs(p - step.window.xy) / (0.5 * step.window.z * kNf);
   let rim = 1.0 - smoothstep(0.8, 0.98, max(e.x, e.y));
@@ -80,6 +98,9 @@ fn cs_throw(@builtin(global_invocation_id) id: vec3u) {
                               slope_at(kLayerFine, q, 3u) + rim * slope_at(kLayerWide, wide, 1u));
   for (var i = 0u; i < kNetDepths + kNetHeights; i++) {
     let lens = step.lens[i];
+    if (lens.w <= 0.0) {
+      continue;
+    }
     let k = min(u32(lens.y), 2u);
     let bent = mix(eased[k], eased[k + 1u], lens.y - f32(k));
     land(i, vec2f(c) + bent.xy * lens.x + bent.zw * lens.z);
@@ -103,7 +124,12 @@ fn gathered(slice: u32, c: vec2u, side: f32) -> f32 {
 fn cs_gather(@builtin(global_invocation_id) id: vec3u) {
   let c = id.xy;
   var v: array<f32, 12>;
+  let wet = inside_at(torus_place(c, step.window.z, step.window.xy)) > -kGatherPast;
   for (var i = 0u; i < 12u; i++) {
+    v[i] = 1.0;
+    if (!wet || step.lens[i].w <= 0.0) {
+      continue;
+    }
     let way = select(net_depth(f32(i)), 4.0 * net_height(f32(i) - 8.0), i >= kNetDepths);
     v[i] = gathered(i, c, clamp(0.4 + step.light.w * way / step.window.z, 0.5, 1.0));
   }

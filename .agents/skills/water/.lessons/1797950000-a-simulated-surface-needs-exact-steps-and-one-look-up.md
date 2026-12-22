@@ -18,3 +18,6 @@ a wall is only the water's mirror image written past it before the step.
   the waves that focus there, never off the whole surface.
 - A walls' map smaller than the wide window makes everything past it dry; a map that does not hold
   every wall must say so and call the rest open water.
+- Judge light off the water in a cave lit by torches (e1m4), not only under a sky: a dapple that also
+  darkens reads as spots of paint, so it only ever ADDS light, softly, and stretched tall on a wall.
+- Shafts belong to a sun. A room's soft light has no beam, and marching one tints the whole view.

@@ -2,7 +2,8 @@
 // off in a still pool runs out, turns back off the walls and dies away, the surface outside the
 // walls never read; the field a second on is the same however many frames stepped it there; a cut
 // (a clock that jumps) shows the rings of the last second at their ages; the sea has the slope it
-// was asked for; and the light the surface throws is all of the light: a slice's mean is 1.
+// was asked for; and the light the surface throws is all of the light, a slice's mean is 1, and is
+// thrown only on the depths the pool has; frames shorter than a step share one.
 //
 // ge:summary Tests for the living water sheet: rings, walls, steps, cuts, the sea, the net's light
 // ge:keywords test water sheet simulation rings walls reflection step cut slope net caustics
@@ -254,7 +255,32 @@ TEST(the_sea_is_as_steep_as_asked_and_throws_all_its_light) {
     }
     const double mean = sum / (kN * kN), spread = std::sqrt(square / (kN * kN) - mean * mean);
     CHECK(std::fabs(mean - 1) < 0.01);  // no light lost, none made
-    CHECK(spread > 0.02 && spread < 3);
+    // The pool is 1.5 m deep: the depths past its floor (0.35 * 1.55^(slice - 1) m) stay flat.
+    if (slice >= 5 && slice < 8)
+      CHECK(spread == 0);
+    else
+      CHECK(spread > 0.02 && spread < 3);
   }
+  CHECK(s.device->errors.load() == 0);
+}
+
+TEST(short_frames_share_a_step) {
+  Stage s({});
+  if (!s.device) return;
+  const gw::Wakes w = one_ring(0, 0, 10);
+  s.rings(w, 10);
+  s.frame(10);
+  int stepped = 0;
+  const auto run = [&](double from, double hz) {
+    stepped = 0;
+    for (int i = 1; i <= hz / 10; ++i) {
+      s.frame(from + i / hz);
+      for (const auto& sheet : s.water.sheets.at) stepped += sheet.steps > 0;
+    }
+  };
+  run(10, 60);
+  CHECK(stepped == 6);
+  run(10.1, 300);
+  CHECK(stepped > 4 && stepped < 10);
   CHECK(s.device->errors.load() == 0);
 }

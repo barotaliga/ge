@@ -377,6 +377,11 @@ void create_water(gpu::Device& device, gpu::PipelineSet& pipelines, Water& water
       return pipelines.add_render(device, desc);
     };
     water.p_shore = add(wgsl::water_shore, "water.shore", "fs_shore");
+    // The dapples' box: its far faces, kept where the scene stands in front of them.
+    desc.vertex.entryPoint = "vs_box";
+    desc.primitive.topology = wgpu::PrimitiveTopology::TriangleStrip;
+    desc.primitive.cullMode = wgpu::CullMode::Front;
+    depth.depthCompare = wgpu::CompareFunction::Less;
     water.p_dapple = add(wgsl::water_dapple, "water.dapple", "fs_dapple");
   }
   {
@@ -585,6 +590,17 @@ bool in_view(const Water::Slot& slot, const CameraMatrices& cam, const double ey
   return box_in_view(cam, eye, lo, hi);
 }
 
+// Whether the air its light reaches (render/water_dapple.wgsl's box) may be on the screen.
+bool dapples_in_view(const Water::Slot& slot, const CameraMatrices& cam, const double eye[3]) {
+  const WaterGpuBody& b = slot.staged;
+  const double lean = std::sqrt(double{b.key[0]} * b.key[0] + double{b.key[2]} * b.key[2]) * 1.333 /
+                      std::max(-double{b.key[1]}, 0.2);
+  const double m = 0.3 + kDappleTop * std::max(0.45, lean);
+  const double lo[3] = {b.box[0] - m, b.info[0], b.box[1] - m};
+  const double hi[3] = {b.box[2] + m, b.info[0] + kDappleTop, b.box[3] + m};
+  return box_in_view(cam, eye, lo, hi);
+}
+
 }  // namespace
 
 void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int eye_in) {
@@ -641,15 +657,9 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
     device.queue.WriteBuffer(slot.uniform, 0, &b, sizeof b);
     const double runup = b.surf[1];
     std::fill(std::begin(slot.shore_rect), std::end(slot.shore_rect), 0u);
-    std::fill(std::begin(slot.dapple_rect), std::end(slot.dapple_rect), 0u);
     if (slot.shown && slot.seen && runup >= 0) {
       slab_rect(slot, slot.shore_grow, -0.05, 1.3 * runup, cam, view.eye, water.width, water.height,
                 slot.shore_rect);
-    }
-    // The water's light on the room: only off a surface of its own with a key light on it.
-    if (water.quality.dapples && !slot.hidden && b.sheet[3] > 0 && b.wind[3] != 0) {
-      slab_rect(slot, 1.0, 0, kDappleTop, cam, view.eye, water.width, water.height,
-                slot.dapple_rect);
     }
     b.sun[0] = sunlit;
     b.view[0] = mirror;
@@ -658,6 +668,11 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
   // the body's water reaching down to it (a flooded passage's far pool, never a pool upstairs).
   for (Water::Slot& slot : water.bodies) {
     const WaterGpuBody& b = slot.staged;
+    // The water's light on the room: only off a surface of its own with a key light on it, and
+    // never for an eye under water, whose view up and scene were drawn before it.
+    slot.dapples = water.quality.dapples && water.quality.sunlight && water.eye_under < 0 &&
+                   !slot.hidden && b.sheet[3] > 0 && b.wind[3] != 0 &&
+                   dapples_in_view(slot, cam, view.eye);
     slot.quiet = b.foam[1] <= 0 && b.surf[0] <= kSurfFrom;
     slot.churns = view.time_s < slot.churn_until;
     slot.under = water.eye_under >= 0 && !slot.hidden && view.eye[1] < slot.staged.info[0] &&
@@ -712,12 +727,11 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
                   const FrameGroup& frame) {
   // Nothing drawn and no eye under the water: the rows run empty (no copy), so every later pass
   // keeps its timing row.
-  const bool drawn =
-      std::any_of(water.bodies.begin(), water.bodies.end(),
-                  [](const Water::Slot& s) {
-                    return (s.seen && (s.shown || s.from_under)) || s.dapple_rect[2] > 0;
-                  }) ||
-      water.streams.count > 0;
+  const bool drawn = std::any_of(water.bodies.begin(), water.bodies.end(),
+                                 [](const Water::Slot& s) {
+                                   return (s.seen && (s.shown || s.from_under)) || s.dapples;
+                                 }) ||
+                     water.streams.count > 0;
   // The living sheets first, for every pass after them that reads a body's surface.
   encode_water_sheets(water, pipelines, rec, encoder);
   if (!drawn && water.eye_under < 0) {
@@ -764,19 +778,23 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   pass.SetBindGroup(0, frame.water);
   // The shore's wet band and the dapples of every body first: the ground and the room over the
   // level, which the water then leaves alone.
-  const auto over_level = [&](uint32_t pipeline, const Water::Slot& slot, const uint32_t* r) {
-    if (r[2] == 0 || r[3] == 0) return;
-    pass.SetPipeline(pipelines.render(pipeline));
-    pass.SetScissorRect(r[0], r[1], r[2], r[3]);
-    pass.SetBindGroup(1, slot.group);
-    pass.Draw(3);
-    ++rec.current().draws;
-  };
   for (const Water::Slot& slot : water.bodies) {
-    if (water.quality.shore) over_level(water.p_shore, slot, slot.shore_rect);
-    over_level(water.p_dapple, slot, slot.dapple_rect);
+    const uint32_t* r = slot.shore_rect;
+    if (water.quality.shore && r[2] > 0 && r[3] > 0) {
+      pass.SetPipeline(pipelines.render(water.p_shore));
+      pass.SetScissorRect(r[0], r[1], r[2], r[3]);
+      pass.SetBindGroup(1, slot.group);
+      pass.Draw(3);
+      ++rec.current().draws;
+      pass.SetScissorRect(0, 0, targets.width, targets.height);
+    }
+    if (slot.dapples) {
+      pass.SetPipeline(pipelines.render(water.p_dapple));
+      pass.SetBindGroup(1, slot.group);
+      pass.Draw(14);
+      ++rec.current().draws;
+    }
   }
-  pass.SetScissorRect(0, 0, targets.width, targets.height);
   pass.SetIndexBuffer(water.indices, wgpu::IndexFormat::Uint32);
   int set = -1;  // the pipeline set: p_draw's index
   for (const Water::Slot& slot : water.bodies) {

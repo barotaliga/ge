@@ -29,9 +29,11 @@ namespace lm = core::libm;
 constexpr double kPi = 3.14159265358979323846;
 constexpr uint64_t kSlabBytes = uint64_t{kSheetTexels} * kSheetTexels * 16;
 constexpr uint32_t kSlabs = 6;
-constexpr uint32_t kNetSlices = 12;  // wgsl/water_net_slices.wgsl's depths and heights
-constexpr int kWarmSteps = 10;       // a cut's: the last second run up
-constexpr double kCutAfter = 1.0;    // s: a clock further on than this is a cut
+constexpr uint32_t kNetSlices = 12;      // wgsl/water_net_slices.wgsl's depths and heights
+constexpr int kWarmSteps = 10;           // a cut's: the last second run up
+constexpr double kSheetPace = 1 / 75.0;  // s: frames shorter than this share a step
+constexpr double kNetPace = 1 / 40.0;    // s: and a throw of its light, and a farther level's step
+constexpr double kCutAfter = 1.0;        // s: a clock further on than this is a cut
 constexpr double kPoolLoss = 0.25;   // 1/s: how fast a walled pool forgets what was stirred in it
 constexpr double kOpenLoss = 0.05;   // open water, whose waves run off instead
 constexpr double kSheerBack = 0.92;  // what a standing wall gives back of a wave
@@ -40,7 +42,8 @@ constexpr double kRoomKey = 1.0;     // how much of a room's light falls as one 
 constexpr double kPlanSlack = 0.11;  // how far the window moves before its walls' map is baked
                                      // again, of the map's side
 
-constexpr uint32_t kGatherReads = 0b1101;  // water_net.wgsl's bindings `cs_gather` reads
+// water_net.wgsl's bindings `cs_throw` and `cs_gather` read.
+constexpr uint32_t kThrowReads = 0b110111, kGatherReads = 0b101101;
 
 uint64_t mixed(uint64_t h, uint64_t v) {
   h ^= v + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
@@ -83,8 +86,14 @@ std::vector<Pool> pools_of(const Water& water, const FrameView& view, int eye_in
     });
     if (pool == pools.end()) pool = pools.insert(pools.end(), Pool{});
     pool->bodies.push_back(i);
-    // Only one that may be seen, over its level or from under it, is worth a sheet.
-    if (!slot.seen && i != eye_in && view.eye[1] >= level) continue;
+    // Only one that may be seen is worth a sheet: the eye's own (its light is on the bed whether
+    // the surface is in view or not), one seen from over its level, one the eye looks up at from
+    // under the water it reaches down into, and one hung over the air the eye is in.
+    if (i != eye_in) {
+      if (!slot.seen) continue;
+      if (view.eye[1] < level && !(eye_in >= 0 ? view.eye[1] > slot.floor : slot.draw.open_below))
+        continue;
+    }
     const double far = i == eye_in ? -1 : far_from(slot.staged, view.eye);
     if (far < pool->far) {
       pool->far = far;
@@ -124,10 +133,12 @@ void make_sheet(gpu::Device& device, WaterSheets& sheets, WaterSheet& s, uint32_
   // The passes past the steps read the last one's uniform, written to the first as well.
   s.out_group = make_group(device, "water.sheet.out", sheets.out_layout,
                            {s.uniforms[0], s.work, level(0), plan});
-  s.throw_group = make_group(device, "water.net.throw", sheets.throw_layout,
-                             {s.uniforms[0], level(0, 4), sheets.landed});
-  s.gather_group = make_group(device, "water.net.gather", sheets.gather_layout,
-                              {s.uniforms[0], level(0), sheets.landed, level(0)}, kGatherReads);
+  s.throw_group = make_group(
+      device, "water.net.throw", sheets.throw_layout,
+      {s.uniforms[0], level(0, 4), sheets.landed, level(0), sheets.sampler, plan}, kThrowReads);
+  s.gather_group = make_group(
+      device, "water.net.gather", sheets.gather_layout,
+      {s.uniforms[0], level(0), sheets.landed, level(0), sheets.sampler, plan}, kGatherReads);
   s.plan_group =
       make_group(device, "water.plan", sheets.plan_layout, {s.uniforms[0], s.pieces, plan});
   for (uint32_t m = 0; m + 1 < kSheetMips; ++m)
@@ -256,7 +267,7 @@ void place_walls(gpu::Device& device, WaterSheet& s, const Water& water) {
 // the surface eased by as many halvings as bring it there, and water too still for a net of its own
 // is helped to one: the whole surface up to `kRing` times, the sea's part alone (which a swimmer's
 // rings are not in, or they would throw a blot) up to `kHelp`.
-void focus(SheetStep& u) {
+void focus(SheetStep& u, const std::array<bool, kNetSlices>& slices) {
   constexpr double kSharp = 1.25, kHelp = 30, kRing = 2.5, kDeepest = 3;
   // The rms curvature (1/m) of the surface eased `level` halvings: the sea's bands and the stir.
   const auto curved = [&](double level) {
@@ -287,8 +298,27 @@ void focus(SheetStep& u) {
     const double help = std::clamp(kSharp / std::max(std::fabs(way) * bent[at], 1e-9), 0.05, kHelp);
     const double ring = std::min(help, kRing);
     put(u.lens[i], {way * ring / kSheetFine, kDeepest * at / (kLevels - 1),
-                    way * (help - ring) / kSheetFine, 0});
+                    way * (help - ring) / kSheetFine, slices[i] ? 1.0 : 0.0});
   }
+}
+
+// Which slices of the net (wgsl/water_net_slices.wgsl) anything reads: the depths down to the first
+// under the water's floor, seen through its surface or from in it; the heights where its light runs
+// over the room, the eye over it. An eye under another water's reads none of this one's.
+std::array<bool, kNetSlices> slices_of(const Water& water, const Water::Slot& slot, double depth,
+                                       const FrameView& view, bool in) {
+  std::array<bool, kNetSlices> out{};
+  const bool over = !in && view.eye[1] >= slot.staged.info[0];
+  if (!water.quality.sunlight || (!in && !over)) return out;
+  for (int i = 0; i < 8; ++i) out[static_cast<size_t>(i)] = 0.35 * lm::pow(1.55, i - 1) < depth;
+  // The shafts read the fourth whatever the depth (wgsl/water_sheet_read.wgsl's kShaftSlice).
+  if (in) out[3] = true;
+  for (int i = 8; i < 12; ++i) out[static_cast<size_t>(i)] = water.quality.dapples && over;
+  return out;
+}
+
+double depth_of(const Water::Slot& slot) {
+  return slot.floor > -1e299 ? slot.staged.info[0] - slot.floor : slot.outline.depth;
 }
 
 // What a step's uniform holds but its clock, its rings and its rain.
@@ -296,7 +326,7 @@ SheetStep stage_step(const WaterSheet& s, const Water::Slot& slot, const Water& 
                      const FrameView& view) {
   SheetStep u{};
   put(u.window, {s.centre[0], s.centre[1], kSheetFine, s.wide});
-  const double depth = slot.floor > -1e299 ? slot.staged.info[0] - slot.floor : slot.outline.depth;
+  const double depth = depth_of(slot);
   u.clock[2] = slot.staged.sun[1];
   u.clock[3] = static_cast<float>(std::clamp(depth, 0.3, 50.0));
   const double viscosity = slot.staged.wake[3] > 0 ? slot.staged.wake[3] : water::kPondViscosity;
@@ -326,7 +356,7 @@ SheetStep stage_step(const WaterSheet& s, const Water::Slot& slot, const Water& 
   }
   const double len = std::sqrt(down[0] * down[0] + down[1] * down[1] + down[2] * down[2]);
   put(u.light, {down[0] / len, down[1] / len, down[2] / len, soft});
-  focus(u);
+  focus(u, s.slices);
   return u;
 }
 
@@ -359,7 +389,7 @@ void write_steps(gpu::Device& device, WaterSheet& s, SheetStep u, const Water::S
 }
 
 void step_sheet(gpu::Device& device, WaterSheet& s, const Water& water, const Pool& pool,
-                const FrameView& view) {
+                const FrameView& view, int eye_in, double pace) {
   const Water::Slot& slot = water.bodies[static_cast<size_t>(pool.nearest)];
   s.bodies = pool.bodies;
   s.level = slot.staged.info[0];
@@ -368,6 +398,13 @@ void step_sheet(gpu::Device& device, WaterSheet& s, const Water& water, const Po
   const double wide = s.wide;
   centre_over(water, pool, view.eye, s);
   place_walls(device, s, water);
+  double depth = 0;  // the deepest of its bodies'
+  for (const int i : s.bodies)
+    depth = std::max(depth, depth_of(water.bodies[static_cast<size_t>(i)]));
+  const std::array<bool, kNetSlices> slices =
+      slices_of(water, slot, depth, view, pool.nearest == eye_in);
+  const bool other_slices = slices != s.slices;
+  s.slices = slices;
   const SheetStep u = stage_step(s, slot, water, view);
   const double jump = 0.25 * kSheetTexels * kSheetFine, dt = view.time_s - s.time;
   s.fresh = dt < 0 || dt > kCutAfter || s.wide != wide ||
@@ -382,15 +419,29 @@ void step_sheet(gpu::Device& device, WaterSheet& s, const Water& water, const Po
   }
   gather_rings(s, water);
   s.steps = s.fresh ? kWarmSteps : static_cast<int>(std::ceil(dt / kSheetStep - 1e-6));
+  // A SHORT FRAME LEAVES THE FIELD AS IT STANDS: a step is exact whatever its length, and the water
+  // moves a few millimetres in `pace`.
+  s.shown = true;
+  std::memcpy(s.key, u.light, sizeof s.key);
+  if (!s.fresh && dt > 0 && dt < pace - 1e-6 && !s.plan_dirty && !other_slices) {
+    s.steps = 0;
+    s.net = false;
+    s.centre[0] = s.was[0];
+    s.centre[1] = s.was[1];
+    return;
+  }
   // What changed at a standing clock (its walls, the rain, a ring) takes a step of no time to be
   // seen.
-  const bool changed = s.plan_dirty || !s.waiting.empty() || s.rain != view.weather.rain;
+  const bool changed =
+      s.plan_dirty || other_slices || !s.waiting.empty() || s.rain != view.weather.rain;
   s.rain = view.weather.rain;
   s.steps = std::clamp(s.steps, changed ? 1 : 0, kSheetSteps);
-  s.shown = true;
   write_steps(device, s, u, slot, view);
   s.time = view.time_s;
-  std::memcpy(s.key, u.light, sizeof s.key);
+  // Its light moves less than a texel in kNetPace.
+  s.net = s.steps > 0 && s.slices[0] &&
+          (s.fresh || changed || std::fabs(s.time - s.net_time) >= kNetPace - 1e-6);
+  if (s.net) s.net_time = s.time;
 }
 
 }  // namespace
@@ -404,12 +455,14 @@ void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, Water
       layout("water.sheet.step", {Slot::uniform, Slot::storage, Slot::texture_raw});
   sheets.out_layout = layout("water.sheet.out", {Slot::uniform, Slot::storage_shade,
                                                  Slot::store_layers, Slot::texture_raw});
-  sheets.throw_layout =
-      layout("water.net.throw", {Slot::uniform, Slot::texture_array, Slot::storage});
-  sheets.gather_layout =
-      make_layout(device, "water.net.gather",
-                  {Slot::uniform, Slot::texture_array, Slot::storage, Slot::store_layers}, kCompute,
-                  kGatherReads);
+  sheets.throw_layout = make_layout(device, "water.net.throw",
+                                    {Slot::uniform, Slot::texture_array, Slot::storage,
+                                     Slot::store_layers, Slot::sampler, Slot::texture_raw},
+                                    kCompute, kThrowReads);
+  sheets.gather_layout = make_layout(device, "water.net.gather",
+                                     {Slot::uniform, Slot::texture_array, Slot::storage,
+                                      Slot::store_layers, Slot::sampler, Slot::texture_raw},
+                                     kCompute, kGatherReads);
   sheets.mip_layout = layout("water.sheet.mip", {Slot::texture_array, Slot::store_layers});
   sheets.plan_layout = layout("water.plan", {Slot::uniform, Slot::storage_shade, Slot::store_2d});
 
@@ -478,12 +531,19 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
   std::array<bool, kWaterSheets> taken{};
   const std::vector<Pool> pools = pools_of(water, view, eye_in);
   int first = -1;
+  bool net = false;  // the nearest one's is thrown this frame
   for (const Pool& pool : pools) {
     WaterSheet& s = sheet_for(sheets, pool, taken);
     const auto index = static_cast<uint32_t>(&s - sheets.at.data());
     make_sheet(device, sheets, s, index);
-    step_sheet(device, s, water, pool, view);
-    if (first < 0) first = static_cast<int>(index);
+    // The ones behind the nearest are stepped less often, and between the frames its light is
+    // thrown.
+    const double pace = first < 0 ? kSheetPace : net ? 2 * kNetPace : kNetPace;
+    step_sheet(device, s, water, pool, view, eye_in, pace);
+    if (first < 0) {
+      first = static_cast<int>(index);
+      net = s.net;
+    }
   }
   // What each body reads: its own level's sheet, or the nearest one's sea alone.
   for (int i = 0; i < static_cast<int>(water.bodies.size()); ++i) {
@@ -524,7 +584,11 @@ void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, 
   }
   for (const WaterSheet& s : sheets.at) {
     if (!s.shown || s.steps == 0) continue;
-    if (water.quality.sunlight) encoder.ClearBuffer(sheets.landed);
+    if (s.net) {
+      for (uint64_t i = 0; i < kNetSlices; ++i) {
+        if (s.slices[i]) encoder.ClearBuffer(sheets.landed, i * kSlabBytes / 4, kSlabBytes / 4);
+      }
+    }
     wgpu::ComputePassEncoder pass = rec.compute_part(encoder, "water.sheet", part++, parts);
     const auto run = [&](uint32_t pipeline, const wgpu::BindGroup& group, uint32_t x, uint32_t y,
                          uint32_t z = 1) {
@@ -550,12 +614,13 @@ void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, 
       const uint32_t side = std::max((kSheetTexels >> (m + 1)) / 8, 1u);
       run(sheets.p_mip, s.mip_groups[m], side, side, layers);
     };
-    if (water.quality.sunlight) {
+    if (s.net) {
       for (uint32_t m = 0; m < 3; ++m) halve(m, 2);  // the slopes the light is thrown by, eased
       run(sheets.p_throw, s.throw_group, kGroups, kGroups);
       run(sheets.p_gather, s.gather_group, kGroups, kGroups);
     }
-    for (uint32_t m = 0; m + 1 < kSheetMips; ++m) halve(m, kSheetLayers);
+    for (uint32_t m = 0; m + 1 < kSheetMips; ++m)
+      halve(m, s.net || s.fresh ? kSheetLayers : 4);  // the net's last
     pass.End();
   }
 }

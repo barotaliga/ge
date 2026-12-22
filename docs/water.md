@@ -437,8 +437,9 @@ pixel no longer adds up waves; it looks the surface up.
   that focus about there (`focus`), so the net's cells grow with the depth and its threads stay
   threads. `net_under`, `net_over` and `net_shaft` read it.
 - **The dapples** (`water_dapple.wgsl`): the light a pool throws on the walls and the ceiling round it,
-  up to 5 m over the level, drawn before the bodies as one triangle cut to the slab of the screen
-  it can reach. It multiplies the wall's own light, and a thread, however tight, lifts it by half at
+  up to 5 m over the level, drawn before the bodies as the box of air over the pool it can
+  reach, its far faces, and only where the scene stands inside it. Not drawn with the eye under
+  water. It multiplies the wall's own light, and a thread, however tight, lifts it by half at
   most (`kDappleSoft`): a cave by a torch glints, it does not sparkle. Off at a key light of none.
 - **The room is a light too**: where no sun reaches the water, the key light is the room's
   (`kRoomKey`), so an indoor pool has a net on its bed. Its water is too still for one of its own:
@@ -448,6 +449,11 @@ pixel no longer adds up waves; it looks the surface up.
   in ten steps, so one frame looks as the thousandth. The same clock and rings give the same
   picture at any frame rate; a step of a different length moves a ring by nothing measurable
   (`render_water_sheet_test`).
+- **Only what is seen is worked out.** The light is thrown on the depths the pool has, on the
+  heights where dapples are drawn, and for no other water when the eye is under one (`slices_of`);
+  no pool behind the eye's own water steps unless its opening shows. Frames shorter than 1/75 s
+  share a step (`kSheetPace`), and those shorter than 1/40 s a throw of the light and a step of the
+  levels behind the nearest (`kNetPace`), so a fast machine does not pay a simulation a frame.
 
 What it does not do: a wake past the wide window is not drawn, the net repeats every 10 m, and
 the game reads nothing of it back: what floats and swims asks `water::sample`, as before.
@@ -476,7 +482,9 @@ With no body shown both rows run empty. What it draws:
   (a march that leaves a side goes on along the edge's column), else the sky's own model. Under a
   roof, where the march finds nothing, and in place of the march with `WaterQuality::reflect` off,
   a GLANCE (`glance_scene`, ten long strides) takes the last thing the ray stood in front of, so a
-  pool with no mirror shows its room's walls and dark corners, never one flat tone. The view up
+  pool with no mirror shows its room's walls and dark corners, never one flat tone. Looking
+  down, where the water mirrors a fiftieth, one look at the picture's top edge stands in for the
+  ten (`glance_room`). The view up
   out of the water with no `up` view of its own falls back the same way. The
   water seen into is the scene behind, bent by the normal, dimmed over the view's path and the
   light's way down to the bed by the body's optics, over the light the water itself sends

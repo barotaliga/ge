@@ -71,14 +71,17 @@ struct WaterSheet {
   double level = 0;
   double centre[2] = {0, 0}, was[2] = {0, 0};  // the window's, now and a frame ago
   double time = -1e300;                        // the water's clock it stands at
-  double wide = kSheetWide;     // m: its wide scale's texel, by how far its water goes
-  double rain = 0;              // mm/h its pictures were made in
-  bool fresh = true;            // laid anew this frame
-  int steps = 0;                // this frame's
-  bool shown = false;           // this frame's: some body of it may be seen
-  float sea[8] = {};            // what the sea at rest was laid for (SheetStep::sea and wind)
-  float key[4] = {};            // the key light's way down through the water, its softness
-  std::vector<uint64_t> given;  // the rings already set off (their keys, sorted)
+  double wide = kSheetWide;       // m: its wide scale's texel, by how far its water goes
+  double rain = 0;                // mm/h its pictures were made in
+  bool fresh = true;              // laid anew this frame
+  int steps = 0;                  // this frame's
+  bool shown = false;             // this frame's: some body of it may be seen
+  bool net = false;               // this frame's: its light is thrown
+  double net_time = -1e300;       // the clock its light was last thrown at
+  float sea[8] = {};              // what the sea at rest was laid for (SheetStep::sea and wind)
+  std::array<bool, 12> slices{};  // of the net: which are thrown (water_net.wgsl)
+  float key[4] = {};              // the key light's way down through the water, its softness
+  std::vector<uint64_t> given;    // the rings already set off (their keys, sorted)
   std::vector<SheetRing> waiting;
   WaterPlan walls;
   uint64_t walls_key = 0;  // the bodies' shapes `walls` is of
@@ -109,9 +112,8 @@ struct WaterSheets {
 
 void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, WaterSheets& sheets);
 // This frame's sheets: the levels nearest the eye that may be seen (the eye's own body's,
-// `eye_in`, first), their windows, their steps up to `view.time_s`, and what each body reads of
-// them
-// (`WaterGpuBody::sheet` on). After `Water::Slot::seen` is known.
+// `eye_in`, first), their windows, their steps up to `view.time_s`, and what each body reads
+// of them (`WaterGpuBody::sheet` on). After `Water::Slot::seen` is known.
 void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view, int eye_in);
 // "water.sheet": the steps placed, the pictures and their light.
 void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
