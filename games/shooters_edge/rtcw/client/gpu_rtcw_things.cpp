@@ -29,7 +29,9 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_held_things.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_shades.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_signs.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
+#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_debris.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
@@ -107,13 +109,16 @@ class RtcwThings final : public WorldThings {
   ba::MeshRoom room() const override {
     const ba::MeshRoom hand = hand_.room();
     const ba::MeshRoom hits = RtcwHitsDrawn::room(), air = RtcwAirDrawn::room(),
-                       beams = RtcwBeamsDrawn::room(), shades = RtcwShadesDrawn::room();
+                       beams = RtcwBeamsDrawn::room(), shades = RtcwShadesDrawn::room(),
+                       signs = RtcwSignsDrawn::room();
     return {kFigures * figure_.meshes + kModels * model_.meshes + kGlows + kFinds + hits.meshes +
-                air.meshes + hand.meshes + beams.meshes + shades.meshes,
+                air.meshes + hand.meshes + beams.meshes + shades.meshes + signs.meshes,
             kFigures * figure_.vertices + kModels * model_.vertices + (kGlows + kFinds) * 4 +
-                hits.vertices + air.vertices + hand.vertices + beams.vertices + shades.vertices,
+                hits.vertices + air.vertices + hand.vertices + beams.vertices + shades.vertices +
+                signs.vertices,
             kFigures * figure_.indices + kModels * model_.indices + (kGlows + kFinds) * 6 +
-                hits.indices + air.indices + hand.indices + beams.indices + shades.indices,
+                hits.indices + air.indices + hand.indices + beams.indices + shades.indices +
+                signs.indices,
             ba::kMostMovingLights};
   }
   ThingsDrawn frame(const ThingsFrame& f) override;
@@ -208,6 +213,7 @@ class RtcwThings final : public WorldThings {
   std::vector<Find> finds_;  // the frame's treasures, and where each lies
   RtcwBeamsDrawn beams_;
   RtcwShadesDrawn shades_;
+  RtcwSignsDrawn signs_;
   RtcwEffects effects_{};  // as of this frame
   RtcwBreath breath_ = RtcwBreath::kInTheCold;
   RtcwWisps wisps_;
@@ -367,6 +373,7 @@ void RtcwThings::read(const ThingsRead& r) {
   }
   hits_.read(r);
   shades_.read(r);
+  signs_.read(r, release_);
   figures_.resize(looks_.size());
   for (size_t i = 1; i < looks_.size(); ++i) {
     read_figure(r, find, looks_[i], figures_[i]);
@@ -663,9 +670,11 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
 // An item the eye rests on brightens.
 void RtcwThings::light_items(const RtcwScene& scene, const RtcwGlowEye& eye) {
   item_light_.clear();
+  const int32_t finds = rtcw_own_view().finds;
   for (const RtcwSceneModel& told : scene.models) {
     if (!told.item) continue;
-    const bool seen = rtcw_looks_at(eye, told.origin) && in_sight(scene, eye.at, told.origin);
+    const bool seen = finds > 1 || (finds > 0 && rtcw_looks_at(eye, told.origin) &&
+                                    in_sight(scene, eye.at, told.origin));
     item_light_[told.entity] = step_rtcw_find(item_fades_[told.entity], seen, scene.time_ms);
   }
 }
@@ -876,6 +885,13 @@ std::vector<RtcwBoltTarget> RtcwThings::targets(const RtcwScene& scene) const {
 // The fire and lightning a body throws from its gun, or breathes from its mouth, or has on it.
 void RtcwThings::hold_fire(const RtcwSceneFigure& told, const Figure& fig,
                            const gc::RtcwFigurePose& pose, const RtcwSceneHeld* held) {
+  if (told.alight > 0) {
+    RtcwBurning& body =
+        air_.burning.emplace_back(RtcwBurning{.entity = told.entity,
+                                              .upright = std::fabs(motions_[told.entity].rise[2]),
+                                              .viewer = told.own});
+    std::copy_n(told.origin, 3, body.at.begin());
+  }
   if (told.dead) return;
   const g3::FigureAxes looks = g3::figure_axes(told.angles);
   RtcwNozzle n{.entity = told.entity, .way = looks[0], .facing = looks[0]};
@@ -1056,7 +1072,12 @@ void RtcwThings::add_glows(const RtcwGlowEye& eye, const RtcwScene& scene) {
     if (weighed == kGlows || effects_.glows == 0) break;
     const bool towards = rtcw_glow_in_view(glow, eye, reach);
     if (towards) ++weighed;
-    const bool seen = towards && in_sight(scene, eye.at, glow.origin);
+    const bool seen = towards &&
+                      std::ranges::none_of(scene.bodies,
+                                           [&](const RtcwSceneBox& body) {
+                                             return rtcw_box_between(body, eye.at, glow.origin);
+                                           }) &&
+                      in_sight(scene, eye.at, glow.origin);
     add_glow(glow, seen, eye, scene.time_ms, glow_material_);
   }
   for (const RtcwSceneGlow& glare : beams_.glares())
@@ -1148,6 +1169,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   air_.add(list_, eye, scene->time_ms, effects_);
   hits_.add_flying(list_, eye, scene->time_ms);
   beams_.add(list_, eye);
+  signs_.add(list_, *scene, eye);
   add_glows(eye, *scene);
   if (motions_.size() > size_t{4} * kFigures)
     std::erase_if(motions_, [&](const auto& kept) {

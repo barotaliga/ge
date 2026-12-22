@@ -66,8 +66,11 @@ if(GE_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
     set(ge_launcher "${GE_CCACHE_PROGRAM}")
     # ccache 4.8+ takes settings before the compiler. Three make the keys the same on every machine
     # that builds this tree: base_dir hashes paths under the checkout as relative ones (another
-    # checkout path, a worktree), and compiler_check=content hashes the compiler by its bytes,
-    # not by its file's time (the same compiler installed on another day in another container), and
+    # checkout path, a worktree), and compiler_check=string: names the compiler by its make, its
+    # version and the distribution, not by its file's bytes or time: a distribution's repackaging
+    # of the same version (Ubuntu's 13.3.0-6ubuntu2~24.04.1 to ~24.04.2) moves both, and every
+    # container then compiled the whole tree. What an update does change in the headers a file
+    # reads still misses, since ccache hashes those by content; and
     # sloppiness=locale leaves LANG out (set on GitHub's runners, not in a container; it moves only
     # the language of the compiler's messages).
     # Without them a cache carried to a new container (tools/ccache-share.sh) can miss on every
@@ -77,8 +80,16 @@ if(GE_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
       execute_process(COMMAND "${GE_CCACHE_PROGRAM}" --version OUTPUT_VARIABLE ge_ccache_out
                       ERROR_QUIET)
       if(ge_ccache_out MATCHES "version ([0-9]+\\.[0-9]+)" AND CMAKE_MATCH_1 VERSION_GREATER_EQUAL 4.8)
-        list(APPEND ge_launcher "base_dir=${PROJECT_SOURCE_DIR}" "compiler_check=content"
-             "sloppiness=locale")
+        # GCC's and Clang's versions name a compiler; MSVC's and Apple's are hashed by content.
+        set(ge_compiler_check content)
+        if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_VERSION
+           AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$" AND NOT CMAKE_CROSSCOMPILING)
+          cmake_host_system_information(RESULT ge_distro QUERY DISTRIB_ID DISTRIB_VERSION_ID)
+          string(JOIN "-" ge_compiler_check "string:${CMAKE_CXX_COMPILER_ID}"
+                 "${CMAKE_CXX_COMPILER_VERSION}" ${ge_distro} "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+        endif()
+        list(APPEND ge_launcher "base_dir=${PROJECT_SOURCE_DIR}"
+             "compiler_check=${ge_compiler_check}" "sloppiness=locale")
         if(NOT MSVC)
           list(APPEND ge_launcher "hash_dir=false")
           set(ge_ccache_debug_map ON)
