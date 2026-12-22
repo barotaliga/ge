@@ -441,9 +441,10 @@ void rtcw_held_used(RtcwGameRules& r, int32_t slot, int32_t events_before) {
   }
 }
 
-void rtcw_send_stats(RtcwGameRules& r) {
+bool rtcw_send_stats(RtcwGameRules& r) {
   bool can_leave = false;
   rtcw_set_text(r, kRtcwSpTextStats, rtcw_mission_stats(r.campaign.mission, can_leave));
+  return can_leave;
 }
 
 }  // namespace shooters_edge::server

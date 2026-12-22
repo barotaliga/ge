@@ -10,7 +10,7 @@ const kFoamTaps = 10;     // moments looked back at
 const kFoamStep = 0.3;    // s between them
 const kFoamLife = 2.0;    // s: a patch's share falls by e in this
 const kFoamEdge = 0.6;    // the Jacobian's span either side of the fold's threshold, in its spreads
-const kSurfFrom = 0.15;     // m: the least Hs that surfs white
+const kSurfFrom = 0.15;     // m: the least Hs that surfs white (render/water.cpp's kSurfFrom)
 const kWetDark = 0.3;       // the share of its light wet ground loses (render/water_shore.wgsl's)
 const kFoamShortest = 1.5;  // m: the shortest wave that folds (render/water.hpp's kFoamShortest)
 
@@ -212,14 +212,17 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   }
   // THE FOAM: the whitecaps and the surf (their trails with them), and a line of it where the water
   // laps the shore, drawn as lace.
-  let depth = select(1e6, bed_depth, behind.w > 0.5);
-  var foam = foam_at(in.xz, t, foot, depth);
-  let hs = body.surf.x;
-  if (hs > kSurfFrom && behind.w > 0.5) {
-    foam = max(foam, (1.0 - smoothstep(0.0, 0.02 + 0.3 * hs, bed_depth)) *
-                         smoothstep(kSurfFrom, 2.5 * kSurfFrom, hs));
+  var foam = 0.0;
+  if (!kQuiet) {
+    let depth = select(1e6, bed_depth, behind.w > 0.5);
+    foam = foam_at(in.xz, t, foot, depth);
+    let hs = body.surf.x;
+    if (hs > kSurfFrom && behind.w > 0.5) {
+      foam = max(foam, (1.0 - smoothstep(0.0, 0.02 + 0.3 * hs, bed_depth)) *
+                           smoothstep(kSurfFrom, 2.5 * kSurfFrom, hs));
+    }
+    foam = max(foam_lace(in.xz, t, foam, foot), churn_at(in.xz, t, foot));
   }
-  foam = max(foam_lace(in.xz, t, foam, foot), churn_at(in.xz, t, foot));
   let c = shade_water_lit(n, in.rel, in.xz, in.position.xyz, body.info.x, lost, body.rough.z,
                           Optics(body.c.rgb, body.kd.rgb, body.deep.rgb, body.emission.rgb), foam,
                           body.rough.w, body.emission.w, body.air.x, seen, sun_seen, bed_light);

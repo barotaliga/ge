@@ -181,6 +181,7 @@ struct RtcwSeat {
   gc::RtcwRecoil recoil;     // single player: the last shot through a scope
   bool tireless = false;     // a cheat: its legs never tire
   int32_t recoil_until = 0;  // level ms it throws the view about until
+  int32_t hint_due = 0;      // level ms what it looks at is next looked up (rtcw_game_hints.hpp)
   int32_t kick_until = 0;    // level ms: the leg is out, and no other kick starts, until then
 };
 

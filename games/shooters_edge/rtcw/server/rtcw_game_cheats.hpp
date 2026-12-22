@@ -5,11 +5,14 @@
 //   through walls), `nofatigue` (the legs never tire): each on or off, and says which.
 // - `give all|health|weapons|holdable|ammo|allammo|armor|keys`, with an amount after health, ammo
 //   (then the weapon in hand's alone), allammo and armor; or an item by its name on the screen.
+// - `setviewpos x y z yaw`: the player stood there; `entitycount`: the level's things and its dead
+//   on the host's console. Neither asks whether the player lives.
 //
-// `kill` ends the player's life and needs no leave.
+// `kill` ends the player's life and `where` tells his place; neither needs leave.
 //
 // ge:summary Return to Castle Wolfenstein's cheats: god, notarget, noclip, nofatigue, give, kill
 // ge:keywords rtcw cheat cheats god notarget noclip nofatigue give kill client-command
+// ge:keywords where setviewpos entitycount
 // ge:skill shooter
 // ge:test tests/rtcw_game_cheats_test.cpp
 #pragma once
