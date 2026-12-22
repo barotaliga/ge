@@ -301,7 +301,7 @@ std::string first_run_note() {
 
 std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::string_view playing,
                                                     const std::string& playing_install,
-                                                    std::string_view remixed,
+                                                    std::span<const std::string> remixed,
                                                     std::string_view playing_folder) {
   std::vector<shooters_edge::menu::GameRow> rows;
   for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles) {
@@ -321,7 +321,7 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
       g.edition = std::string(edition_words(edition_of(basedir, p), p));
     else if (!g.playing)
       continue;
-    g.remixed = !g.playing && remixed == p.id;
+    g.remixed = !g.playing && std::ranges::find(remixed, p.id) != remixed.end();
     const bool on = g.playing;
     const auto packs = there ? packs_of(basedir, p) : decltype(packs_of(basedir, p)){};
     const auto pack_playing = [&](const ge::classic::content::MissionPack* m) {

@@ -19,6 +19,7 @@
 
 #include "brush/cells.hpp"
 #include "brush/read.hpp"
+#include "brush/rule_bits.hpp"
 #include "progs/entity_text.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/hosted_movers.hpp"
@@ -27,6 +28,7 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/load_order.hpp"
+#include "shooters_edge/client/remix_arena_map.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -473,6 +475,60 @@ std::string remix_line(const RemixReport& r, std::string_view to) {
   return line;
 }
 
+namespace {
+
+// Every mission pack of `content` its install at `basedir` holds, mounted over `files`.
+bool add_packs(SearchPath& files, const ge::classic::content::Profile& content,
+               const std::string& basedir, std::string& why) {
+  for (const ge::classic::content::MissionPack& p : content.packs) {
+    const std::string dir = pack_folder(basedir, p.folder);
+    if (!dir.empty() &&
+        !ge::vfs::add_game(&files.vfs, basedir, dir, &why, load_order_of(content).layout))
+      return false;
+  }
+  return true;
+}
+
+// The sources of `from` mounted over `files`, in their order.
+bool add_sources(SearchPath& files, std::vector<ge::vfs::Source> from, std::string& why) {
+  for (ge::vfs::Source& src : from) {
+    const bool ok =
+        src.kind == ge::vfs::SourceKind::directory
+            ? ge::vfs::add_directory(&files.vfs, src.path, src.game, &why)
+            : ge::vfs::add_archive(&files.vfs, src.path, std::move(src.bytes), src.game, &why);
+    if (!ok) return false;
+  }
+  return true;
+}
+
+// One game's whole install: its mission packs (`packs`), its base game over them.
+bool add_other_game(SearchPath& files, const ge::classic::content::Profile& content,
+                    const std::string& basedir, bool packs, std::string& why) {
+  SearchPath base;
+  return open_game_dir(basedir, "", base, why, content) &&
+         (!packs || add_packs(files, content, basedir, why)) &&
+         add_sources(files, std::move(base.vfs.sources), why);
+}
+
+// "Quake II's", "Quake II's and Quake III Arena's": the games whose maps a remix plays.
+std::string whose_maps(const RemixState& st) {
+  std::vector<std::string> ids = {st.other};
+  for (const KnownGame& g : st.more) ids.push_back(g.id);
+  std::string out;
+  for (size_t i = 0; i < ids.size(); i++) {
+    const ge::classic::content::Profile* p = ge::classic::content::find_profile(ids[i]);
+    if (i > 0) out += i + 1 == ids.size() ? " and " : ", ";
+    out += (p != nullptr ? std::string(p->what) : ids[i]) + "'s";
+  }
+  return out;
+}
+
+}  // namespace
+
+std::string remix_on_line(const RemixState& st) {
+  return "Classic remix is on: " + whose_maps(st) + " maps can be played too.";
+}
+
 bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
                 const std::string& basedir, const std::string& game, std::string& error) {
   const pf::RemixBalance keep = r.balance;
@@ -494,33 +550,29 @@ bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
     r.files = {};
     return false;
   }
+  // The further games' files under the other's (`RemixState::more`), each as the other's are laid.
+  for (const KnownGame& g : state.more) {
+    const ge::classic::content::Profile* p = ge::classic::content::find_profile(g.id);
+    if (p != nullptr && add_other_game(r.files, *p, g.basedir, state.expansions, why)) continue;
+    error = "Classic remix could not open the games' files: " + why;
+    r.files = {};
+    return false;
+  }
   // The other game's mission packs first (`cr_expansions`), under its base game, so only what the
   // packs alone hold (their maps) comes from them; then the played game's over both.
-  if (state.expansions)
-    for (const ge::classic::content::MissionPack& p : other->packs) {
-      const std::string dir = pack_folder(state.other_basedir, p.folder);
-      if (!dir.empty() && !ge::vfs::add_game(&r.files.vfs, state.other_basedir, dir, &why,
-                                             load_order_of(*other).layout)) {
-        error = "Classic remix could not open the games' files: " + why;
-        r.files = {};
-        return false;
-      }
-    }
+  if (state.expansions && !add_packs(r.files, *other, state.other_basedir, why)) {
+    error = "Classic remix could not open the games' files: " + why;
+    r.files = {};
+    return false;
+  }
   r.other_sources = r.files.vfs.sources.size() + base.vfs.sources.size();
-  std::vector<ge::vfs::Source> sources = std::move(base.vfs.sources);
-  for (ge::vfs::Source& src : own.vfs.sources) sources.push_back(std::move(src));
   for (const ge::classic::content::MissionPack& p : mine->packs)
     if (state.expansions && lower_ascii(game) == p.folder) r.pack = std::string(p.folder);
-  for (ge::vfs::Source& src : sources) {  // the other's base, then the played game's over it
-    const bool ok =
-        src.kind == ge::vfs::SourceKind::directory
-            ? ge::vfs::add_directory(&r.files.vfs, src.path, src.game, &why)
-            : ge::vfs::add_archive(&r.files.vfs, src.path, std::move(src.bytes), src.game, &why);
-    if (!ok) {
-      error = "Classic remix could not open the games' files: " + why;
-      r.files = {};
-      return false;
-    }
+  if (!add_sources(r.files, std::move(base.vfs.sources), why) ||  // the other's base, then the
+      !add_sources(r.files, std::move(own.vfs.sources), why)) {   // played game's over it
+    error = "Classic remix could not open the games' files: " + why;
+    r.files = {};
+    return false;
   }
   r.files.folder = own.folder;
   r.state = state;
@@ -534,9 +586,7 @@ std::string open_remix_for(RemixFiles& r, const RemixSettings& s, const BaseGame
   std::string why;
   if (!open_remix(r, st, played, basedir, game, why)) return why;
   if (!st.on) return st.why;
-  const ge::classic::content::Profile* other = ge::classic::content::find_profile(st.other);
-  return "Classic remix is on: " + std::string(other != nullptr ? other->what : st.other) +
-         "'s maps can be played too.";
+  return remix_on_line(st);
 }
 
 bool remix_monsters(std::string_view text, std::string_view played, std::string_view to,
@@ -561,6 +611,40 @@ bool remix_monsters(std::string_view text, std::string_view played, std::string_
   return true;
 }
 
+bool find_other_map(std::span<const KnownGame> others, bool expansions, const std::string& name,
+                    std::vector<uint8_t>& bytes) {
+  const std::string file = "maps/" + name + ".bsp";
+  std::string why;
+  const auto holds = [&](const SearchPath& files) {
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> found = ge::classic::content::find_file(files, file, store);
+    bytes.assign(found.begin(), found.end());
+    return !bytes.empty();
+  };
+  for (const KnownGame& g : others) {
+    const ge::classic::content::Profile* p = ge::classic::content::find_profile(g.id);
+    if (p == nullptr || g.basedir.empty()) continue;
+    SearchPath base, packs;
+    if (open_game_dir(g.basedir, "", base, why, *p) && holds(base)) return true;
+    base = {};
+    if (expansions && add_packs(packs, *p, g.basedir, why) && holds(packs)) return true;
+  }
+  return false;
+}
+
+std::string_view game_of_family(ge::brush::Family family) {
+  switch (family) {
+    case ge::brush::Family::v29:
+    case ge::brush::Family::bsp2:
+      return "q1";
+    case ge::brush::Family::v38:
+      return "q2";
+    case ge::brush::Family::v46:
+      return "q3";
+  }
+  return "";
+}
+
 std::unique_ptr<LoadedMap> load_remixed_map(const SearchPath& files, const std::string& name,
                                             const RemixFiles* remix, std::string& error,
                                             std::string* said) {
@@ -572,10 +656,12 @@ std::unique_ptr<LoadedMap> load_remixed_map(const SearchPath& files, const std::
   std::string why;
   std::unique_ptr<LoadedMap> m = load_named_map(remix->files, name, why);
   if (!m) return nullptr;  // the played game's own refusal stands
+  const std::string from(game_of_family(m->bsp.map.family));
+  if (from.empty() || from == remix->played) return nullptr;
   const ge::classic::content::Profile* mine = ge::classic::content::find_profile(remix->played);
   const std::string whose = mine != nullptr ? std::string(mine->what) : remix->played;
-  // Quake II's rules trace brushes: a map of the classic family is given them, its point
-  // tree's cells made brushes (brush/cells.hpp).
+  // Quake II's and Quake III Arena's rules trace brushes: a map of the classic family is given
+  // them, its point tree's cells made brushes (brush/cells.hpp).
   std::shared_ptr<ge::brush::Map> cells;
   if (m->spec.brushes == nullptr && remix->played != "q1") {
     if (!m->from_file) {
@@ -585,29 +671,44 @@ std::unique_ptr<LoadedMap> load_remixed_map(const SearchPath& files, const std::
     cells = std::make_shared<ge::brush::Map>(m->bsp.map);
     ge::brush::cells_as_brushes(*cells);
   }
+  m->from_game = from;
+  m->played_by = remix->played;
+  // Quake III Arena's own server makes the entities its own as it reads the map, and tells the
+  // window what stands there: the window's copy is what the players collide with.
+  if (remix->played == "q3") {
+    if (!cells) cells = std::make_shared<ge::brush::Map>(*m->spec.brushes);
+    ge::brush::rule_bits(*cells, ge::brush::Family::v46);  // the server's copy says the same
+    m->spec.brushes = std::move(cells);
+    if (said != nullptr) *said = "";
+    return m;
+  }
   RemixReport rep;
   std::string text;
-  if (!remix_entities(m->spec.entities, remix->state.other, remix->played, text, &rep, why,
-                      remix->balance, {remix->state.expansions, remix->pack})) {
+  const auto unread = [&] {
     error = "Classic remix could not read " + name + "'s items: " + why;
     return nullptr;
+  };
+  if (!remix_entities(m->spec.entities, from, remix->played, text, &rep, why, remix->balance,
+                      {remix->state.expansions, remix->pack}))
+    return unread();
+  if (from == "q3") {  // its pads, teleporters and movers as the played rules read them
+    std::string mine_now;
+    if (!arena_map_entities(text, m->bsp.map, remix->played, mine_now, why)) return unread();
+    text = std::move(mine_now);
   }
+  // The brushes' own entities are the same text: Quake II's rules read them there.
+  if (!cells && m->spec.brushes != nullptr)
+    cells = std::make_shared<ge::brush::Map>(*m->spec.brushes);
   if (cells) {
     std::string moved;
-    if (!ge::classic::hosted_movers(text, *cells, remix->state.other, remix->played, moved, why)) {
-      error = "Classic remix could not read " + name + "'s doors and buttons: " + why;
-      return nullptr;
-    }
+    if (!ge::classic::hosted_movers(text, *cells, from, remix->played, moved, why)) return unread();
     text = std::move(moved);
-    if (!ge::brush::parse_entities(text, &cells->entities, &why)) {
-      error = "Classic remix could not read " + name + "'s items: " + why;
-      return nullptr;
-    }
+    if (!ge::brush::parse_entities(text, &cells->entities, &why)) return unread();
     cells->entity_text = text;
+    ge::brush::rule_bits(*cells, ge::brush::Family::v38);  // the bits both other games' rules read
     m->spec.brushes = std::move(cells);
   }
   m->spec.entities = std::move(text);
-  m->from_game = remix->state.other;
   m->program_rules = m->spec.brushes != nullptr && remix->played == "q1";
   if (said != nullptr) *said = remix_line(rep, remix->played);
   if (!monsters_of(*m, *remix, error, said)) return nullptr;

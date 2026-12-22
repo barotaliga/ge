@@ -32,6 +32,7 @@
 
 #include <filesystem>
 #include <map>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -123,15 +124,16 @@ std::string first_run_note();
 
 // SELECT GAME's rows: each classic game added on this computer (its `fs_basedir_<id>` set in
 // `base`, the folder still holding it), in the profiles' order; the game `playing` (a profile id,
-// "" none) is one of them, from `playing_install`; `remixed` the one classic remix plays it with
-// ("" none). Each with its edition. A game never added is not listed: ADD GAME adds it. Under a
-// game's row, a row for each of its mission packs that install holds (`<install>/<pack folder>/`
-// with its first pack), the one playing when `playing_folder` (the game folder playing over the
-// install) is the pack's. Mods are not listed (Niclas, 2026-12-10: "only show expansions in the
-// select game menu, don't show mods"): the console's `gamedir` plays them (install_search.hpp).
+// "" none) is one of them, from `playing_install`; `remixed` those classic remix plays it with
+// (none while it is off). Each with its edition. A game never added is not listed: ADD GAME adds
+// it. Under a game's row, a row for each of its mission packs that install holds (`<install>/<pack
+// folder>/` with its first pack), the one playing when `playing_folder` (the game folder playing
+// over the install) is the pack's. Mods are not listed (Niclas, 2026-12-10: "only show expansions
+// in the select game menu, don't show mods"): the console's `gamedir` plays them
+// (install_search.hpp).
 std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::string_view playing,
                                                     const std::string& playing_install,
-                                                    std::string_view remixed = {},
+                                                    std::span<const std::string> remixed = {},
                                                     std::string_view playing_folder = {});
 
 // The game folder to play over the install at `basedir`: the folder `*pack` names when it is one
