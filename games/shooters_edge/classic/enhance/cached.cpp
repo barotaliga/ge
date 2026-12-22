@@ -14,18 +14,58 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <utility>
 
 #include "assets/sha256.hpp"
 #include "core/parallel.hpp"
 #include "core/read_file.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/stored_png.hpp"
 
 namespace ge::classic {
 
 namespace fs = std::filesystem;
 
 namespace {
+
+// The cache's picture at `path`: straight off the disk as the cache writes them, else (one packed
+// by hand) as any PNG. Nothing when it is missing or damaged.
+std::optional<lab::Picture> read_picture(const std::string& path) {
+  StoredPng png;
+  if (!png.open(path)) return lab::read_png(path);
+  lab::Picture p;
+  p.width = png.width;
+  p.height = png.height;
+  const size_t stride = size_t(png.width) * 4;
+  p.rgba.resize(stride * size_t(png.height));
+  for (size_t y = 0; y < size_t(png.height); ++y)
+    if (!png.row(&p.rgba[y * stride])) return {};
+  return p;
+}
+
+// The relief packed as its three pictures are read, a row of each at a time; false when one of
+// them is not as the cache writes them.
+bool packed_relief(const fs::path& at, uint32_t w, uint32_t h, std::vector<uint8_t>& rgba) {
+  StoredPng normal, height, rough;
+  for (const auto& [png, name] :
+       {std::pair{&normal, "normal.png"}, std::pair{&height, "height.png"},
+        std::pair{&rough, "roughness.png"}})
+    if (!png->open(at / name) || uint32_t(png->width) != w || uint32_t(png->height) != h)
+      return false;
+  const size_t stride = size_t(w) * 4;
+  std::vector<uint8_t> hv(stride), rv(stride);
+  rgba.resize(stride * h);
+  for (uint32_t y = 0; y < h; ++y) {
+    uint8_t* to = &rgba[y * stride];
+    if (!normal.row(to) || !height.row(hv.data()) || !rough.row(rv.data())) return false;
+    for (size_t i = 0; i < stride; i += 4) {
+      to[i + 2] = hv[i];
+      to[i + 3] = rv[i];
+    }
+  }
+  return true;
+}
 
 // The multiple of w x h a picture is at (1, 2, 4 or 8); 0 when it is none of them.
 uint32_t scale_of(const lab::Picture& p, uint32_t w, uint32_t h) {
@@ -218,11 +258,11 @@ bool cached_texture(const fs::path& dir, std::string_view name, uint32_t w, uint
                     std::vector<uint8_t>* rgba) {
   if (dir.empty() || left_to_pack(name)) return false;
   const fs::path at = dir / "textures" / safe_name(std::string(name));
-  std::optional<lab::Picture> colour = lab::read_png((at / "albedo.png").string());
+  std::optional<lab::Picture> colour = read_picture((at / "albedo.png").string());
   if (!colour || scale_of(*colour, w, h) == 0) return false;
   std::error_code ec;
   const fs::path glow = at / "emissive.png";
-  mark_glow(*colour, fs::exists(glow, ec) ? lab::read_png(glow.string()) : std::nullopt);
+  mark_glow(*colour, fs::exists(glow, ec) ? read_picture(glow.string()) : std::nullopt);
   *rgba = std::move(colour->rgba);
   return true;
 }
@@ -231,9 +271,13 @@ bool cached_surface(const fs::path& dir, std::string_view name, uint32_t w, uint
                     std::vector<uint8_t>* rgba) {
   if (dir.empty() || left_to_pack(name) || w == 0 || h == 0) return false;
   const fs::path at = dir / "textures" / safe_name(std::string(name));
-  const std::optional<lab::Picture> normal = lab::read_png((at / "normal.png").string());
-  const std::optional<lab::Picture> height = lab::read_png((at / "height.png").string());
-  const std::optional<lab::Picture> rough = lab::read_png((at / "roughness.png").string());
+  if (std::vector<uint8_t> packed; packed_relief(at, w, h, packed)) {
+    *rgba = std::move(packed);
+    return true;
+  }
+  const std::optional<lab::Picture> normal = read_picture((at / "normal.png").string());
+  const std::optional<lab::Picture> height = read_picture((at / "height.png").string());
+  const std::optional<lab::Picture> rough = read_picture((at / "roughness.png").string());
   const auto fits = [&](const std::optional<lab::Picture>& p) {
     return p && uint32_t(p->width) == w && uint32_t(p->height) == h &&
            p->rgba.size() == size_t(w) * h * 4;
@@ -261,10 +305,10 @@ bool cached_skins(const fs::path& dir, std::string_view name, uint32_t w, uint32
   for (int k = 0;; ++k) {
     const fs::path file = at / ("skin" + std::to_string(k) + ".png");
     if (!fs::exists(file, ec)) break;
-    std::optional<lab::Picture> p = lab::read_png(file.string());
+    std::optional<lab::Picture> p = read_picture(file.string());
     if (!p || scale_of(*p, w, h) == 0) return false;
     const fs::path glow = at / ("glow" + std::to_string(k) + ".png");
-    mark_glow(*p, fs::exists(glow, ec) ? lab::read_png(glow.string()) : std::nullopt);
+    mark_glow(*p, fs::exists(glow, ec) ? read_picture(glow.string()) : std::nullopt);
     out.push_back({p->width, p->height, std::move(p->rgba)});
   }
   if (out.empty()) return false;
@@ -295,7 +339,7 @@ uint32_t cached_picture(const fs::path& dir, std::string_view name, uint32_t w, 
   const fs::path file = dir / "pictures" / "enhanced" / (std::string(name) + ".png");
   std::error_code ec;
   if (!fs::exists(file, ec)) return 0;
-  std::optional<lab::Picture> p = lab::read_png(file.string());
+  std::optional<lab::Picture> p = read_picture(file.string());
   if (!p) return 0;
   const uint32_t k = scale_of(*p, w, h);
   if (k == 0) return 0;
@@ -313,12 +357,12 @@ uint32_t cached_skin(const fs::path& dir, std::string_view path, uint32_t w, uin
   const fs::path at = dir / "skins" / safe_name(stem);
   std::error_code ec;
   if (!fs::exists(at / "albedo.png", ec)) return 0;
-  std::optional<lab::Picture> p = lab::read_png((at / "albedo.png").string());
+  std::optional<lab::Picture> p = read_picture((at / "albedo.png").string());
   if (!p) return 0;
   const uint32_t k = scale_of(*p, w, h);
   if (k == 0) return 0;
   std::optional<lab::Picture> alpha;
-  if (fs::exists(at / "alpha.png", ec)) alpha = lab::read_png((at / "alpha.png").string());
+  if (fs::exists(at / "alpha.png", ec)) alpha = read_picture((at / "alpha.png").string());
   const bool fits = alpha && alpha->width == p->width && alpha->height == p->height;
   if (glow != nullptr) {
     glow->width = p->width;
