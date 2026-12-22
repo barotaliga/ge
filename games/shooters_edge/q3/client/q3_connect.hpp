@@ -8,18 +8,13 @@
 //   requests sent so far, then `Awaiting gamestate...`;
 // - while a file comes down instead of the step: `Downloading:`, `Estimated time left:` and
 //   `Transfer rate:` at the left (8 px in; 128, 160 and 224 down), and beside them, past the
-//   longest by 16 px, the file with its share (`maps.pk3 (40%)`), the time left (`estimating`
-//   until 4 KB came over a whole second; `<n> sec`, `<m> min <n> sec`, `<h> hr <m> min`), the
-//   bytes come (`(400 KB of 1.20 MB copied)`, without `of` while the size is untold) and the rate
-//   (`25 KB/Sec`, none while it is 0).
-//
-// Sizes are told in whole bytes and KB, and in MB and GB with two decimals, each unit from just
-// above the one before (1024 bytes are still `1024 bytes`).
+//   longest by 16 px, the shared download's words (client/download_words.hpp): the file with its
+//   share, the time left, the bytes come and the rate.
 //
 // ge:summary Quake III Arena's connecting screen: connecting, the steps and a download's progress
 // ge:keywords q3 connect connecting-screen connecting-to awaiting-challenge awaiting-connection
 // ge:keywords awaiting-gamestate downloading estimated-time-left transfer-rate copied
-// ge:keywords q3_connect_lines draw_q3_connect q3_readable_size q3_time_left
+// ge:keywords q3_connect_lines draw_q3_connect
 // ge:skill ui net
 // ge:test tests/shooters_edge_q3_connect_test.cpp
 #pragma once
@@ -33,11 +28,6 @@
 #include "ui/draw.hpp"
 
 namespace shooters_edge::client {
-
-// A byte count as the screen tells it: `512 bytes`, `400 KB`, `1.20 MB`, `2.05 GB`.
-std::string q3_readable_size(int64_t bytes);
-// Whole seconds as the screen tells them: `42 sec`, `3 min 5 sec`, `2 hr 10 min`.
-std::string q3_time_left(int64_t seconds);
 
 // A line of the screen on the 640 by 480 field: where it stands and how large.
 struct Q3ConnectLine {

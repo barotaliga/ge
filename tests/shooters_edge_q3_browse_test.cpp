@@ -179,11 +179,12 @@ TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master)
 
 TEST(the_server_list_reads_a_status_answer_and_a_masters_list) {
   uint8_t ask[64];
-  size_t n = q3_status_query(ask, sizeof ask);
+  const gn::ServerQuery q = q3_query();
+  size_t n = q.status(ask, sizeof ask);
   CHECK(std::string(reinterpret_cast<const char*>(ask), n) == "\xff\xff\xff\xffgetstatus");
-  n = q3_master_query(ask, sizeof ask);
+  n = q.master(ask, sizeof ask);
   CHECK(std::string(reinterpret_cast<const char*>(ask) + 4, n - 4) == "getservers 68 empty full");
-  CHECK(q3_status_query(ask, 5) == 0);
+  CHECK(q.status(ask, 5) == 0);
 
   ge::gen3::BrowseFacts f = facts();
   f.server_info += "\\sv_maxclients\\8\\g_needpass\\1\\game\\osp";
@@ -191,32 +192,32 @@ TEST(the_server_list_reads_a_status_answer_and_a_masters_list) {
   const std::string answer = "\xff\xff\xff\xff" + ge::gen3::status_answer(f, "");
   gn::ServerInfo info;
   const auto* bytes = reinterpret_cast<const uint8_t*>(answer.data());
-  CHECK(q3_read_status(bytes, answer.size(), info));
+  CHECK(q.read_status(bytes, answer.size(), info));
   CHECK(info.name == "Arena Night" && info.map == "q3dm6" && info.mode == "team");
   f.server_info.replace(f.server_info.find("g_gametype\\3"), 12, "g_gametype\\6");
   const std::string overload = "\xff\xff\xff\xff" + ge::gen3::status_answer(f, "");
   gn::ServerInfo team_arena;
-  CHECK(q3_read_status(reinterpret_cast<const uint8_t*>(overload.data()), overload.size(),
-                       team_arena) &&
+  CHECK(q.read_status(reinterpret_cast<const uint8_t*>(overload.data()), overload.size(),
+                      team_arena) &&
         team_arena.mode == "overload");
   CHECK(info.game == "osp" && info.locked && info.max_players == 8 && info.players == 2);
   CHECK(info.roster.size() == 2 && info.roster[0].name == "Walker" && info.roster[0].frags == 12 &&
         info.roster[0].ping_ms == 48);
   CHECK(info.keys.size() == 7 && info.keys[0].first == "sv_hostname" &&
         info.keys[6].second == "osp");
-  CHECK(!q3_read_status(bytes + 1, answer.size() - 1, info));
+  CHECK(!q.read_status(bytes + 1, answer.size() - 1, info));
   // A mod's server that names no folder names itself in `gamename`; the base game's is no mod.
   const auto named = [&](std::string_view pairs) {
     const std::string text =
         std::string("\xff\xff\xff\xffstatusResponse\n") + std::string(pairs) + "\n";
     gn::ServerInfo got;
-    CHECK(q3_read_status(reinterpret_cast<const uint8_t*>(text.data()), text.size(), got));
+    CHECK(q.read_status(reinterpret_cast<const uint8_t*>(text.data()), text.size(), got));
     return got.game;
   };
   CHECK(named("\\sv_hostname\\x\\gamename\\cpma") == "cpma");
   CHECK(named("\\sv_hostname\\x\\gamename\\baseq3").empty());
   const std::string other = "\xff\xff\xff\xffinfoResponse\n\\a\\b";
-  CHECK(!q3_read_status(reinterpret_cast<const uint8_t*>(other.data()), other.size(), info));
+  CHECK(!q.read_status(reinterpret_cast<const uint8_t*>(other.data()), other.size(), info));
 
   // Two servers and the end word; an address that starts like the end word is still one.
   std::string list = "\xff\xff\xff\xffgetserversResponse";
@@ -228,12 +229,12 @@ TEST(the_server_list_reads_a_status_answer_and_a_masters_list) {
   list += "\\EOT";
   list.append(3, '\0');
   std::vector<gn::Address> found;
-  CHECK(q3_read_master(reinterpret_cast<const uint8_t*>(list.data()), list.size(), found));
+  CHECK(q.read_master(reinterpret_cast<const uint8_t*>(list.data()), list.size(), found));
   CHECK(found.size() == 2);
   if (found.size() == 2)
     CHECK(gn::to_string(found[0]) == "10.1.2.3:27960" &&
           gn::to_string(found[1]) == "69.79.84.9:27961");
-  CHECK(!q3_read_master(bytes, answer.size(), found));
+  CHECK(!q.read_master(bytes, answer.size(), found));
 }
 
 TEST(the_engines_server_list_finds_the_dedicated_server_through_a_master) {

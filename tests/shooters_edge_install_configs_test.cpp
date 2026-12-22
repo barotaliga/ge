@@ -259,6 +259,20 @@ TEST(q3_starts_on_its_logo_film_and_the_intro_once_when_no_command_is_given) {
   CHECK(films.size() == 2 && films[0] == "idlogo.RoQ" && films[1] == "intro.RoQ");
 }
 
+TEST(rtcw_opens_on_its_intro_once_and_has_no_logo) {
+  const ge::classic::content::Profile* game = ge::classic::content::find_profile("rtcw");
+  if (game == nullptr) return;
+  const auto& single = ge::classic::content::load_order_of(*game, false);
+  const auto& multi = ge::classic::content::load_order_of(*game, true);
+  Marks m;
+  m.con.cvars().add(
+      {.name = "com_introplayed", .fallback = "0", .kind = ge::console::CvarKind::boolean});
+  CHECK(cl::start_films(m.con, multi).empty());  // the matches' program: none, and none marked
+  CHECK(m.con.cvars().find("com_introplayed")->value == "0");
+  CHECK(cl::start_films(m.con, single) == "wolfintro.RoQ");
+  CHECK(cl::start_films(m.con, single).empty());
+}
+
 TEST(a_game_change_runs_quake_ii_s_autoexecs_after_its_settings_when_fs_autoexec_is_on) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
