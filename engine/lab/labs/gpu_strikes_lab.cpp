@@ -139,7 +139,8 @@ void run(gl::Lab& lab) {
       lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
-    placeholders(lab, {"craters", "life", "spread", "graze", "wet", "molten", "blast"}, w, h);
+    placeholders(lab, {"craters", "life", "spread", "graze", "wet", "molten", "blast", "room"}, w,
+                 h);
     return;
   }
   es::Scene s;

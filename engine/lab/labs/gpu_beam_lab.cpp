@@ -716,7 +716,7 @@ void run(gl::Lab& lab) {
     }
     placeholders(
         lab,
-        {"arc", "arc-after", "bolt", "bolt-after", "braid", "braid-after", "three", "close", "wet"},
+        {"arc", "arc-after", "bolt", "bolt-after", "braid", "braid-after", "close", "wet", "three"},
         w, h);
     return;
   }
