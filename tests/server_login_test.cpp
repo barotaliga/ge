@@ -286,6 +286,12 @@ TEST(login_remote_master_keeps_a_registered_name_from_a_guest) {
   CHECK(w.logins.out.empty());
   CHECK(gs::login_name(w.logins, 0, name) == gs::NameVerdict::free);
   CHECK(w.logins.stats.names_asked == 2);
+  // Long after, it is asked again: an account may hold it by then.
+  w.now += gs::kNameFree_us;
+  w.run(0.5);
+  CHECK(gs::login_name(w.logins, 0, name) == gs::NameVerdict::free);
+  CHECK(w.logins.stats.names_asked == 3);
+  w.run(0.5);
   // A seat still connecting is renamed silently and told on joining.
   name = "Ann";
   CHECK(gs::login_name(w.logins, 2, name, true) == gs::NameVerdict::free);

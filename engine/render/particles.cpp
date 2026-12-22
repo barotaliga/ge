@@ -249,6 +249,23 @@ void clear_particles(gpu::Device& device, Particles& ps) {
   device.queue.WriteBuffer(ps.slots, 0, dead.data(), dead.size() * sizeof(Particle));
 }
 
+namespace {
+
+// The sim's workgroups over the live window: the whole ring once it wraps past the last slot.
+struct SimGroups {
+  uint32_t first = 0, count = 0;
+};
+SimGroups sim_groups(const Particles& ps) {
+  if (ps.span == 0 || ps.dt <= 0) return {};
+  const uint32_t cap = ps.settings.capacity;
+  const uint32_t tail = (ps.head + cap - ps.span) % cap;
+  if (tail + ps.span > cap) return {0, (cap + kGroup - 1) / kGroup};
+  const uint32_t first = tail / kGroup;
+  return {first, (tail + ps.span - 1) / kGroup - first + 1};
+}
+
+}  // namespace
+
 void prepare_particles(gpu::Device& device, Particles& ps, double dt, double near_m,
                        const double* air) {
   const uint32_t cap = ps.settings.capacity;
@@ -288,6 +305,7 @@ void prepare_particles(gpu::Device& device, Particles& ps, double dt, double nea
   p.info[0] = cap;
   p.info[1] = static_cast<uint32_t>(ps.settings.shape);
   p.info[2] = ps.settings.additive ? 1 : 0;
+  p.info[3] = sim_groups(ps).first * kGroup;
   for (int k = 0; k < 3; ++k) p.air[k] = air ? static_cast<float>(air[k]) : 0.0f;
   p.glow[0] = ps.glow_cd * ps.settings.glow;
   std::memcpy(p.table, ps.glow_table, sizeof p.table);
@@ -314,10 +332,12 @@ void prepare_particles(gpu::Device& device, Particles& ps, double dt, const Fram
 
 void encode_particles_sim(const Particles& ps, const gpu::PipelineSet& pipelines,
                           FrameRecorder& rec, wgpu::CommandEncoder& encoder) {
+  const SimGroups groups = sim_groups(ps);
+  if (groups.count == 0) return;  // nothing alive, or time held still
   wgpu::ComputePassEncoder pass = rec.compute(encoder, "particles.sim");
   pass.SetPipeline(pipelines.compute(ps.p_sim));
   pass.SetBindGroup(0, ps.sim_group);
-  pass.DispatchWorkgroups((ps.settings.capacity + kGroup - 1) / kGroup);
+  pass.DispatchWorkgroups(groups.count);
   ++rec.current().dispatches;
   pass.End();
 }

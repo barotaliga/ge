@@ -82,11 +82,16 @@ class Reverb {
 
  private:
   void control();  // the glides and the coefficients, every kControl frames
+  void rest();     // the lines cleared, and left alone until something is sent
+  void stop();     // rest, and no longer active
+  bool gone_dry() const;
 
   RoomSound target_{};
   float glide_ = 1;
   bool active_ = false;
-  int quiet_ = 0;  // control steps the output has been silent, once the target is dry
+  bool resting_ = false;  // the lines are clear and nothing has been sent since
+  int quiet_ = 0;         // control steps nothing has been heard
+  int unsent_ = 0;        // control steps nothing has been sent
   // the gliding numbers
   float wet_ = 0, decay_ = 1, damp_ = 6000, predelay_ = 10, echo_ = 1;
   std::array<float, kEarlyTaps> tap_delay_{}, tap_gain_{}, tap_pan_{}, tap_damp_{};
@@ -105,7 +110,7 @@ class Reverb {
   std::array<std::vector<float>, 4> diffuse_{};  // the input's allpasses
   std::array<int, 4> diffuse_at_{};
   std::array<float, kEarlyTaps> tap_lp_{};
-  float peak_ = 0;
+  float peak_ = 0, sent_ = 0;  // the loudest heard and sent since the last control step
 };
 
 }  // namespace ge::audio

@@ -73,6 +73,7 @@ namespace ge::net {
 
 enum class VoiceMode : uint8_t { push_to_talk, activity, open };
 
+inline constexpr int kVoiceAnother = 64;   // a sequence this far back is another voice's
 inline constexpr int kVoiceSlots = 32;     // a talker's jitter buffer: 640 ms of frames
 inline constexpr int kVoiceQueue = 8;      // a sender's encoded frames waiting to be sent
 inline constexpr size_t kVoiceHeader = 8;  // an up or down message's bytes before the frame
@@ -221,6 +222,7 @@ struct VoiceTalker {
   VoiceDecoder decoder;
   VoiceSlot slots[kVoiceSlots];
   bool playing = false;
+  bool fresh = false;  // another voice began on the seat and has not played yet: `next` is not its
   uint16_t next = 0;   // the frame whose turn is next
   int target = 0;      // the playout delay, frames
   bool raise = false;  // a frame came late: one more frame of delay at the next spurt

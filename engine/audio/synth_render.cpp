@@ -20,11 +20,17 @@ SampleVoice* Synth::Impl::sample_of(uint32_t id) {
   return nullptr;
 }
 
-// A free slot, or the quietest voice's (the oldest among equals): a far sound gives way first.
+// A free slot, or the quietest voice's (the oldest among equals): a far sound gives way first, and
+// a voice kept (music) only once it is fading out or every other is kept too.
 SampleVoice& Synth::Impl::claim_sample() {
   SampleVoice* pick = &samples[0];
   for (SampleVoice& s : samples) {
     if (!s.live) return s;
+    const bool held = s.keep && !s.stopping, pick_held = pick->keep && !pick->stopping;
+    if (held != pick_held) {
+      if (pick_held) pick = &s;
+      continue;
+    }
     if (s.t_gain < pick->t_gain || (s.t_gain == pick->t_gain && s.order < pick->order)) {
       pick = &s;
     }

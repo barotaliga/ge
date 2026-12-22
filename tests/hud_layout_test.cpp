@@ -305,7 +305,7 @@ TEST(a_saved_layout_comes_back_the_same_in_a_fresh_start) {
   add_hud_console(console, t.l);
   console.execute(
       "hud_element b x 0.1; hud_element right anchor bottom; hud_element a scale 1.5; "
-      "hud_element c show 0; seta hud_alpha 0.8");
+      "hud_element c parent b; hud_element c x 40; hud_element c y -3; seta hud_alpha 0.8");
   const auto before = draw(t);
   const std::string saved = console.save_text();
   Three fresh;
@@ -320,4 +320,8 @@ TEST(a_saved_layout_comes_back_the_same_in_a_fresh_start) {
     CHECK(a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h);
   }
   CHECK(fresh.l.alpha == 0.8);
+  CHECK(fresh.l[static_cast<size_t>(fresh.c)].place.x == 40);
+  // Off its parent again: at its anchor, not 40 screens away.
+  again.execute("hud_element c parent none");
+  CHECK(fresh.l[static_cast<size_t>(fresh.c)].place.x == 0);
 }
