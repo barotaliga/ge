@@ -45,6 +45,9 @@ enum class Type : uint8_t {
   kMountedGun = 22,
   kBarrel = 24,
   kPart = 26,
+  kColumn = 27,
+  kSmokyColumn = 28,
+  kJet = 29,
   kFlying = 30,
   kLoose = 32,
   kBat = 33,
@@ -141,13 +144,16 @@ const g3::PathKinds& path_kinds() {
   return k;
 }
 
+g3::Path path_of(const gc::RtcwTrajectory& t) {
+  return {.kind = path_kinds().of(t.kind),
+          .time = t.time,
+          .duration = t.duration,
+          .base = {t.base[0], t.base[1], t.base[2]},
+          .delta = {t.delta[0], t.delta[1], t.delta[2]}};
+}
+
 void at_time(const gc::RtcwTrajectory& t, int32_t ms, float (&out)[3]) {
-  const g3::Path p{.kind = path_kinds().of(t.kind),
-                   .time = t.time,
-                   .duration = t.duration,
-                   .base = {t.base[0], t.base[1], t.base[2]},
-                   .delta = {t.delta[0], t.delta[1], t.delta[2]}};
-  const ge::shooter::Vec3f at = g3::path_at(p, ms);
+  const ge::shooter::Vec3f at = g3::path_at(path_of(t), ms);
   out[0] = at.x;
   out[1] = at.y;
   out[2] = at.z;
@@ -282,7 +288,53 @@ void add_item(Told& t) {
   add_model(t, model, axes, false, true);
 }
 
+// What a missile leaves behind it and the light it carries, by its kind or its weapon.
+void add_flight(Told& t) {
+  const bool single = t.book.release == RtcwRelease::kSingle;
+  const auto from = [&](int32_t sp, int32_t mp) { return t.s.weapon == (single ? sp : mp); };
+  RtcwSceneFlight f;
+  if (t.type == Type::kPart) {
+    f.trail = RtcwTrailKind::kPart;
+  } else if (t.type == Type::kColumn) {
+    f.trail = RtcwTrailKind::kColumn;
+  } else if (t.type == Type::kSmokyColumn) {
+    f.trail = RtcwTrailKind::kSmokyColumn;
+  } else if (t.type == Type::kJet) {
+    f.trail = RtcwTrailKind::kJet;
+  } else if (from(gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust)) {
+    f.trail = t.type == Type::kBarrel ? RtcwTrailKind::kBurning : RtcwTrailKind::kSmoke;
+    f.light[0] = 0.75f, f.light[1] = 0.3f;
+    f.reach = 200;
+  } else if (from(gc::kRtcwWeaponGrenadeLauncher, gc::kRtcwMpWeaponGrenadeLauncher) ||
+             from(gc::kRtcwWeaponGrenadePineapple, gc::kRtcwMpWeaponGrenadePineapple) ||
+             from(gc::kRtcwWeaponMortar, gc::kRtcwMpWeaponMortar)) {
+    f.trail = RtcwTrailKind::kRibbon;
+  } else if (from(gc::kRtcwWeaponGrenadeSmoke, gc::kRtcwMpWeaponSmokeGrenade) ||
+             (!single && t.s.weapon == gc::kRtcwMpWeaponSmoketrail)) {
+    f.trail = RtcwTrailKind::kDye;
+    f.blue = t.s.other_entity2 == 0;
+  } else if (!single && t.s.weapon == gc::kRtcwMpWeaponDynamite) {
+    f.charge = true;
+    // One not armed yet carries its side past these.
+    f.armed_ms = t.s.team < 4 ? t.s.effect_times[0] : -1;
+  } else {
+    return;
+  }
+  f.entity = t.s.number;
+  f.path = path_of(t.s.pos);
+  f.weave = static_cast<float>(t.s.density);
+  f.lasts_ms = static_cast<int32_t>(t.s.angles[0]);
+  f.size = std::trunc(t.s.angles[1]), f.grown = std::trunc(t.s.angles[2]);
+  for (size_t i = 0; i < 3; ++i) {
+    f.origin[i] = t.origin[i];
+    f.weave_about[i] = t.s.apos.base[i];
+  }
+  t.out.flights.push_back(f);
+}
+
 void add_missile(Told& t) {
+  add_flight(t);
+  if (t.type == Type::kColumn || t.type == Type::kSmokyColumn || t.type == Type::kJet) return;
   int32_t model = 0;
   if (t.type == Type::kPart || t.type == Type::kFlying) {
     model = t.s.model;
@@ -429,6 +481,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->brushes.clear();
   out->standins.clear();
   out->glows.clear();
+  out->flights.clear();
   for (const RtcwEntityState& s : in.entities) {
     if ((s.flags & gc::kRtcwFlagNoDraw) != 0) continue;
     const int32_t type =
@@ -447,6 +500,9 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
       case Type::kMissile:
       case Type::kBarrel:
       case Type::kPart:
+      case Type::kColumn:
+      case Type::kSmokyColumn:
+      case Type::kJet:
       case Type::kFlying:
         add_missile(t);
         break;

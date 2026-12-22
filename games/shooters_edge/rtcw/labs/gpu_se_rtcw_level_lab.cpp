@@ -49,10 +49,13 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_view_fog.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
 #include "ui/draw.hpp"
 
 namespace {
@@ -72,6 +75,7 @@ using gl::Det;
 constexpr float kStandingEye = 40;  // the game's standing eye over the player's origin
 constexpr int32_t kStepMs = 50, kStartMs = 1000;
 constexpr int32_t kLongestStart = 10000;  // a level that has not begun by then never will
+constexpr int32_t kFlownMs = 500;         // how long a missile sent off has flown in the picture
 constexpr size_t kLeadIn = 12;            // the scenes drawn before the picture's: clips take hold
 
 // A level being played, and what was seen of it last.
@@ -86,7 +90,40 @@ struct Level {
   bool in_scene = false;  // the last frame is seen through one
   std::string fault;
   int shooter = -1;  // who fired on the last frame
+  int thrower = -1;  // who was made to send a missile off
+  sh::Vec3f sent{};  // from here
 };
+
+// The living body with the most room before it sends off what `weapon` launches or throws.
+void launch(Level& level, int32_t weapon) {
+  constexpr float kRoom = 1500;
+  sv::RtcwGameRules& r = *level.rules;
+  float most = -1;
+  for (int slot = 0; slot < int(r.game.clients.size()); ++slot) {
+    const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+    if (!sv::rtcw_is_body(r, slot) || ps.stats[0] <= 0) continue;
+    if (!level.bots && slot != 0) continue;
+    const sh::Vec3f eye{ps.origin[0], ps.origin[1], ps.origin[2] + kStandingEye};
+    const sh::ViewAxes look =
+        sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
+    const float free = g3::space_trace(r.space, r.game.ents.data(), eye, {}, {},
+                                       eye + look.forward * kRoom, slot, gc::rtcw_mask_shot(true))
+                           .fraction;
+    if (free <= most) continue;
+    most = free;
+    level.thrower = slot;
+    level.sent = eye;
+  }
+  if (level.thrower < 0) return;
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(level.thrower)];
+  if (r.set.release == gc::RtcwRelease::kMulti) {
+    const int32_t held = std::exchange(ps.weapon, weapon);
+    sv::rtcw_match_launch(r, level.thrower);
+    ps.weapon = held;
+  } else if (const gc::RtcwCharge* charge = gc::rtcw_sp_charge(weapon)) {
+    sv::rtcw_launch(r, level.thrower, *charge);
+  }
+}
 
 std::unique_ptr<g3::Aas> bot_map_of(const cl::SearchPath& files, const std::string& name,
                                     const std::string& kept, std::string& error) {
@@ -151,7 +188,7 @@ int shooter_in(const Level& level) {
 // The campaign's or a match's rules on `map`, run for `seconds` once the level has begun.
 Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::string& name,
            bool multiplayer, double seconds, int32_t per_side, const std::string& kept,
-           double wait_shot) {
+           double wait_shot, int32_t launched) {
   Level out;
   out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
   out.rules = std::make_unique<sv::RtcwGameRules>();
@@ -204,6 +241,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   const int32_t until = now + int32_t(seconds * 1000);
   while (now < until) {
     step();
+    if (launched != 0 && out.thrower < 0 && now + kFlownMs >= until) launch(out, launched);
     if (now + int32_t(kLeadIn) * kStepMs < until) continue;
     if (out.book.models.empty()) out.book = cl::rtcw_scene_book(r.texts, r.set.release, brushes);
     keep_scene(out);
@@ -266,6 +304,26 @@ std::vector<Eye> eyes_of(const Level& level, int most, float far, float aspect) 
     scene.view.fov_y = float(2 * std::atan(across * double(aspect)) * 57.29577951308232);
     out.push_back(std::move(scene));
   }
+  // A missile sent off is seen from the side, where there is room.
+  for (const cl::RtcwSceneFlight& f : level.scenes.back().flights) {
+    if (level.thrower < 0) break;
+    const sh::Vec3f now{f.origin[0], f.origin[1], f.origin[2]};
+    const sh::Vec3f middle = (level.sent + now) * 0.5f, way = now - level.sent;
+    const float flat = std::sqrt(way.x * way.x + way.y * way.y);
+    if (flat < 1) continue;
+    float room = -1;
+    sh::Vec3f best{};
+    for (const float side : {1.0f, -1.0f}) {
+      const float off = std::max(flat, 200.0f) * 0.6f * side / flat;
+      const sh::Vec3f to{middle.x - way.y * off, middle.y + way.x * off, middle.z + 30};
+      const auto met = trace(middle, to, level.thrower);
+      if (met.fraction <= room) continue;
+      room = met.fraction;
+      best = met.end;
+    }
+    out.push_back(eye_at("flight", "beside a missile in the air", best, middle, aspect));
+    break;
+  }
   constexpr int kTurns = 8;
   static constexpr float kAway[kTurns] = {20, -20, 50, -50, 90, -90, 135, 180};
   std::vector<int> slots;
@@ -315,7 +373,7 @@ void run(gl::Lab& lab) {
   }
   const Level level = play(files, *map, name, multiplayer, lab.arg_num("seconds"),
                            std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
-                           lab.arg_num("wait-shot"));
+                           lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")));
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -446,6 +504,7 @@ const gl::LabSpec kSpec{
         {"bots", "4", "a match's bots a side"},
         {"bot-maps", "build/botmaps-rtcw", "where the game's maps' bot maps are kept once built"},
         {"wait-shot", "0", "then played on for at most this long until a body fires, seconds"},
+        {"launch", "0", "a missile of this weapon number is sent off half a second before the end"},
         {"looks", "both", "both | classic | modern"},
         {"width", "640", "the frame's width"},
         {"height", "480", "the frame's height"},
