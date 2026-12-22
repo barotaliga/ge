@@ -47,11 +47,12 @@
 
 namespace shooters_edge::server {
 
-enum class RtcwTesterGoal : uint8_t { kTrigger, kPlace, kUse, kRide };
+enum class RtcwTesterGoal : uint8_t { kTrigger, kPlace, kUse, kRide, kKill };
 
 struct RtcwTesterStep {
   RtcwTesterGoal goal = RtcwTesterGoal::kPlace;
-  // The trigger's target, a door's name, a switch's name or target; a place's is for people.
+  // The trigger's target, a door's name, a switch's name or target, the name of the character he is
+  // to kill; a place's is for people.
   std::string_view name;
   sh::Vec3f at;  // the place; where to stand to use a thing, when anywhere beside it will not do
 };

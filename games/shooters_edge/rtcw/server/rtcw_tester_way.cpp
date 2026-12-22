@@ -18,18 +18,24 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 
 namespace shooters_edge::server {
+bool rtcw_way_swims(const RtcwGameRules& r, sh::Vec3f at) {
+  return (ge::gen3::space_point_contents(r.space, r.game.ents.data(), at, -1) &
+          gc::kRtcwMaskWater) != 0;
+}
+
 namespace {
 
 constexpr float kSkim = 1;  // under a beam there is no room for a step
-constexpr float kCell = 12, kStep = 18, kHop = 56, kDrop = 360, kTall = 48, kLow = 24;
+constexpr float kCell = 12, kStep = 18, kHop = 49, kDrop = 360, kTall = 48, kLow = 24;
 constexpr float kLadderRise = 16;
 constexpr int32_t kLadderRungs = 64;
 constexpr float kFlat = 0.7f;                   // the least a floor's normal points up
 constexpr float kHurts = 230, kHurtCost = 300;  // a fall deeper than this costs health
 constexpr int32_t kWeak = 60;                   // of his health: he takes no such fall
 constexpr float kSheer = 0.3f;                  // and a slope's he slides down
+constexpr float kSwimCost = 4;  // times as dear as on dry ground
 constexpr float kHopCost = 60, kCrouchCost = 3, kFallCost = 40, kClimbCost = 2, kEdgeCost = 6,
-                kBrinkCost = 24;
+                kBrinkCost = 24, kNearBrinkCost = 12;
 constexpr int32_t kSlick = 0x2;
 constexpr float kDeep = 64;  // a fall he had better not take unawares
 constexpr int32_t kDoubtMs = 1000;
@@ -79,6 +85,7 @@ struct Feeler {
     if ((floor.surface_flags & kSlick) != 0) return false;  // the top of a banister: he slides off
     down = floor.end;
     steep = floor.normal.z < kFlat;
+    brink |= steep && down.z < at.z - kStep / 2;  // he would slide off
     return down.z - at.z <= (steep || slides ? -kSkim : rise);
   }
   void climb(sh::Vec3f at, sh::Vec3f dir, RtcwStand& from) {
@@ -141,6 +148,15 @@ struct Feeler {
       return;
     }
   }
+  // Whether it goes deep down, or steeply, a few steps off: at a run he goes further than he means.
+  bool nears(sh::Vec3f at) {
+    sh::Vec3f down;
+    brink = false;
+    for (const sh::Vec3f way : {sh::Vec3f{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}})
+      if (over(at, at + way * (kCell * 3), kStep, kTall, down) || brink)
+        if (brink || (steep && down.z < at.z)) return true;
+    return false;
+  }
   void feel(int32_t index) {
     doubt = brink = false;
     RtcwStand from;
@@ -154,6 +170,7 @@ struct Feeler {
       const sh::Vec3f to = snapped + sh::Vec3f{dx * kCell, dy * kCell, 0};
       const float far = sh::length({to.x - from.at.x, to.y - from.at.y, 0});
       if (far == 0) continue;
+      const bool own = way == 4;  // the middle of his own cell: no way to jump to
       sh::Vec3f down;
       if (over(from.at, to, kStep, kTall, down)) {
         const bool falls = from.at.z - down.z > kStep || steep;
@@ -161,13 +178,13 @@ struct Feeler {
         const float costs = kFallCost + fell + (fell > kHurts ? kHurtCost : 0);
         from.out.push_back({stand(down, steep), far + (falls ? costs : 0),
                             falls ? RtcwGait::kFall : RtcwGait::kWalk});
-        if (fell > kStep) spring(from.at, snapped, {dx * kCell, dy * kCell, 0}, from);
-        if (fell > kHop) leap(from.at, snapped, {dx * kCell, dy * kCell, 0}, from);
+        if (fell > kStep && !own) spring(from.at, snapped, {dx * kCell, dy * kCell, 0}, from);
+        if (fell > kHop && !own) leap(from.at, snapped, {dx * kCell, dy * kCell, 0}, from);
       } else if (over(from.at, to, kSkim, kLow, down) || over(from.at, to, kStep, kLow, down)) {
         from.out.push_back({stand(down, steep), far * kCrouchCost, RtcwGait::kCrouch});
       } else if (over(from.at, to, kHop, kTall, down) || over(from.at, to, kHop, kLow, down)) {
         from.out.push_back({stand(down, steep), far + kHopCost, RtcwGait::kJump});
-      } else {
+      } else if (!own) {
         if (dx == 0 || dy == 0) climb(from.at, {dx, dy, 0}, from);
         leap(from.at, snapped, {dx * kCell, dy * kCell, 0}, from);
       }
@@ -176,6 +193,12 @@ struct Feeler {
     const auto walks = std::ranges::count(from.out, RtcwGait::kWalk, &RtcwWayOut::gait);
     if (walks < 8)
       for (RtcwWayOut& out : from.out) out.cost += brink ? kBrinkCost : kEdgeCost;
+    if (rtcw_way_swims(r, from.at))
+      for (RtcwWayOut& out : from.out) out.cost *= kSwimCost;
+    if (!brink && nears(from.at)) {
+      for (RtcwWayOut& out : from.out) out.cost += kNearBrinkCost;
+      brink = true;
+    }
     from.felt = true;
     from.brink = brink;
     ++w.felt;

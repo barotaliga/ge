@@ -73,6 +73,9 @@ struct RtcwWays {
 // when there is none.
 std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
                                         sh::Vec3f lo, sh::Vec3f hi);
+// Whether one who stands at `at` is in water to the waist, and so swims.
+bool rtcw_way_swims(const RtcwGameRules& r, ge::shooter::Vec3f at);
+
 // The way to the nearest place none of `eyes` sees a player standing at, no dearer than `most`
 // units; empty when there is none.
 std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
