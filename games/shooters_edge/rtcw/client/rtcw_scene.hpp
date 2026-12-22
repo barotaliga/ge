@@ -129,6 +129,9 @@ struct RtcwSceneModel {
   bool steams = false;    // a hot meal, or a wreck that smokes
   RtcwPlane plane = RtcwPlane::kNone;
   RtcwSceneStand stand;
+  // Drawn in its place where the game's packs lack `model`: most guns have none made to lie about.
+  int32_t instead = 0;
+  ge::gen3::FigureAxes instead_axes{};
 };
 
 // A fire trap or an emitter that burns.

@@ -27,6 +27,7 @@
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
 
@@ -180,6 +181,7 @@ class RtcwThings final : public WorldThings {
   // The frame's figures as posed, `standing_` of them: every light is known before one is lit.
   std::vector<std::pair<const RtcwSceneFigure*, gc::RtcwPosedFigure>> posed_figures_;
   size_t standing_ = 0;
+  int32_t now_ms_ = 0;
   bool stood_in_ = false;
 };
 
@@ -477,7 +479,7 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
   used_.vertices += size.vertices;
   used_.indices += size.indices;
   const auto count = static_cast<uint32_t>(list_.size()) - first;
-  add_skins(told, posed, f.fx->scene->time_ms);
+  add_skins(told, posed, now_ms_);
   if (!told.own) casters_.push_back({first, count, told.entity});
 }
 
@@ -526,12 +528,16 @@ void RtcwThings::add_skins(const RtcwSceneFigure& told, const gc::RtcwPosedFigur
 }
 
 void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
-  const auto at = models_.find(told.model);
+  auto at = models_.find(told.model);
+  RtcwSceneModel hung = told;
+  if (at == models_.end() && told.instead != 0) {
+    at = models_.find(told.instead);
+    hung.axes = told.instead_axes;
+  }
   if (at == models_.end()) return;
   const auto stand = models_.find(told.stand.model);
-  if (stand == models_.end()) return place_model(f, at->second, told);
+  if (stand == models_.end()) return place_model(f, at->second, hung);
   // On its stand, which itself is not seen; without the tag asked for, where the stand is.
-  RtcwSceneModel hung = told;
   hung.axes = told.stand.axes;
   std::string tag = "tag_stand";
   if (told.stand.word != 0) tag += std::to_string(told.stand.word);
@@ -827,6 +833,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   finds_.clear();
   wisp_bodies_.clear();
   standing_ = 0;
+  now_ms_ = scene->time_ms;
   for (const RtcwSceneFigure& told : scene->figures) pose_figure(told, scene->time_ms);
   step_models(*scene);
   trace_on(*f.map);

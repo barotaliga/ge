@@ -327,6 +327,7 @@ void add_item(Told& t) {
     angles[0] = angles[2] = 0;
     angles[1] = static_cast<float>(t.in.time_ms & 2047) * 360.0f / 2048.0f;
   }
+  float on_side[3] = {angles[0], angles[1], angles[2]};
   int32_t model = models[0];
   float size = 1;
   RtcwSceneStand stand;
@@ -334,24 +335,29 @@ void add_item(Told& t) {
     size = 1.5f;
     stand = {t.book.stands[n], t.s.frame, g3::figure_axes(angles)};
     lengthen(stand.axes, {size, size, size});
+    on_side[2] += 90;
     if (models[2] != 0) {
       model = models[2];
     } else {
-      angles[2] += 90;
+      std::ranges::copy(on_side, std::begin(angles));
     }
   } else if (item.kind == gc::kRtcwItemHealth || item.kind == gc::kRtcwItemAmmo ||
              item.kind == gc::kRtcwItemPowerup) {
     if (t.s.density >= 0 && t.s.density < kStates)
       model = t.s.density < 3 ? models[static_cast<size_t>(t.s.density)] : 0;
   }
-  if (t.s.model2 != 0) model = t.s.model2;
-  g3::FigureAxes axes = g3::figure_axes(angles);
+  int32_t instead = model == models[2] ? models[0] : 0;
+  if (t.s.model2 != 0) instead = models[0], model = t.s.model2;
+  g3::FigureAxes axes = g3::figure_axes(angles), instead_axes = g3::figure_axes(on_side);
   lengthen(axes, {size, size, size});
+  lengthen(instead_axes, {size, size, size});
   const size_t before = t.out.models.size();
   add_model(t, model, axes, false, true);
   if (t.out.models.size() == before) return;
   t.out.models.back().treasure = item.kind == gc::kRtcwItemTreasure;
   t.out.models.back().stand = stand;
+  t.out.models.back().instead = instead;
+  t.out.models.back().instead_axes = instead_axes;
   t.out.models.back().steams = item.class_name == kHotMeal && t.s.density < kStates;
 }
 

@@ -6,6 +6,7 @@
 // ge:skill shooter testing
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -145,6 +146,10 @@ TEST(a_gun_lies_larger_on_its_side_and_other_items_stand) {
   CHECK(!name_of(book, s.models[0]).empty());
   CHECK(!name_of(book, s.models[1]).empty());
   CHECK(s.models[0].shone && s.models[1].shone);
+  // The packs hold no luger made to lie about: the one that is held lies on its side.
+  CHECK(book.models[size_t(s.models[0].instead)] == "models/weapons2/luger/luger.md3");
+  CHECK(std::fabs(s.models[0].instead_axes[2][2]) < 0.01f);
+  CHECK(s.models[1].instead == 0);
 }
 
 TEST(a_gun_is_told_the_stand_named_after_it_and_the_tag_of_its_word) {

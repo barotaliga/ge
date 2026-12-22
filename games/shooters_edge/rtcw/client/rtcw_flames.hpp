@@ -80,7 +80,7 @@ struct RtcwFlames {
     std::array<std::array<float, 3>, 4> corners{};  // round from the lower left
     size_t picture = 0;                             // a row of `rtcw_flame_pictures`
   };
-  float range = 850;  // how far a gun's fire reaches
+  float range = 1250;  // how far a gun's fire reaches
   int32_t now_ms = -1;
   std::vector<Stream> streams;
   // The frame's.

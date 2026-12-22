@@ -283,6 +283,7 @@ void rtcw_item_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
 
   ent.s.type = kRtcwTypeItem;
   ent.s.model = e.item;
+  ent.s.frame = e.stand;  // the tag of its stand
   if (!e.model.empty()) ent.s.model2 = rtcw_file_number(r, kRtcwSpTextModels, e.model);
   if ((e.spawnflags & kSpins) != 0) ent.s.flags |= kSpinning;
   ent.s.density = helpings_of(item);

@@ -76,7 +76,8 @@ void run_bolt(Frame& f, const V3& from, const V3& to, float wide, bool fades, ui
   const float length = whole / static_cast<float>(pieces);
   const float picture = static_cast<float>(core::range(own, 15, 30));
   const float widest = wide * kDrawn;
-  RtcwRibbon ribbon{.look = RtcwRibbonLook::kBolt};
+  RtcwRibbon ribbon;
+  ribbon.look = RtcwRibbonLook::kBolt;
   const V3 eye{f.eye.at[0], f.eye.at[1], f.eye.at[2]};
   V3 at = from;
   float run = kRuns * (1 - static_cast<float>(f.now % 1000) / 1000) / picture;

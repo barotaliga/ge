@@ -68,7 +68,7 @@ void RtcwAirDrawn::begin() {
   sources.clear();
 }
 
-void RtcwAirDrawn::step_flames(const RtcwScene& scene, const ge::brush::BrushTracer& tracer,
+void RtcwAirDrawn::step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
                                const RtcwGlowEye& eye, ge::core::Rng& dice) {
   for (const RtcwSceneFlame& f : scene.flames) {
     const g3::FigureAxes axes = g3::figure_axes(f.angles);
@@ -94,7 +94,7 @@ void RtcwAirDrawn::step_flames(const RtcwScene& scene, const ge::brush::BrushTra
   std::ranges::copy(flames_.lights, std::back_inserter(lights_));
 }
 
-void RtcwAirDrawn::step(const RtcwScene& scene, const ge::brush::BrushTracer& tracer,
+void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
                         std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye,
                         ge::core::Rng& dice) {
   lights_.clear();

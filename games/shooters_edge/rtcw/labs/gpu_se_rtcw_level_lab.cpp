@@ -59,6 +59,7 @@
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
@@ -83,9 +84,17 @@ constexpr float kStandingEye = 40;  // the game's standing eye over the player's
 constexpr int32_t kStepMs = 50, kStartMs = 1000;
 constexpr int32_t kLongestStart = 10000;  // a level that has not begun by then never will
 constexpr int32_t kFlownMs = 500;         // how long a missile sent off has flown in the picture
-constexpr size_t kLeadIn = 12;            // the scenes drawn before the picture's: clips take hold
+constexpr size_t kLeadIn = 36;            // scenes played before the picture's: clips and fire
 
 // A level being played, and what was seen of it last.
+// What the last frames kept say that the game did not: client `firing` holds `weapon` and fires it,
+// client `burning` is alight.
+struct Staged {
+  std::string used;  // fired by name as the level begins, a comma between
+  int firing = 0, burning = 0;
+  int32_t weapon = 0;
+};
+
 struct Level {
   std::unique_ptr<ge::brush::BrushTracer> tracer;
   std::unique_ptr<sv::RtcwGameRules> rules;
@@ -96,6 +105,7 @@ struct Level {
   gc::RtcwSceneWatch watch;  // the campaign's scripted cameras
   shooters_edge::labs::RtcwLabWatched seen;
   bool in_scene = false;  // the last frame is seen through one
+  Staged staged;
   std::string fault;
   int shooter = -1;                     // who fired on the last frame
   int thrower = -1;                     // who was made to send a missile off
@@ -233,6 +243,13 @@ void keep_scene(Level& level) {
   std::vector<gc::RtcwEntityState> told;
   for (const sv::RtcwEnt& e : game.ents)
     if (e.r.linked && (e.r.sv_flags & sv::kRtcwSvNoClient) == 0) told.push_back(e.s);
+  const Staged& staged = level.staged;
+  for (gc::RtcwEntityState& s : told) {
+    constexpr int32_t kFires = 0x100, kLongMs = 10000;
+    if (s.number > 0 && s.number == staged.firing) s.weapon = staged.weapon, s.flags |= kFires;
+    if (s.number > 0 && s.number == staged.burning)
+      s.fire_start = game.level_time - kLongMs, s.fire_end = game.level_time + kLongMs;
+  }
   cl::RtcwSceneIn in;
   in.entities = told;
   in.time_ms = game.level_time;
@@ -259,8 +276,9 @@ int shooter_in(const Level& level) {
 // The campaign's or a match's rules on `map`, run for `seconds` once the level has begun.
 Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::string& name,
            bool multiplayer, double seconds, int32_t per_side, const std::string& kept,
-           double wait_shot, int32_t launched, Aim aim, double after) {
+           double wait_shot, int32_t launched, Aim aim, double after, Staged staged) {
   Level out;
+  out.staged = std::move(staged);
   out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
   out.rules = std::make_unique<sv::RtcwGameRules>();
   sv::RtcwGameRules& r = *out.rules;
@@ -308,6 +326,10 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
     r.texts_changed.clear();
   };
   while (!multiplayer && r.campaign.gathering && now < kStartMs + kLongestStart) step();
+  constexpr int32_t kThingsSetUp = 4;  // frames
+  for (int32_t n = out.staged.used.empty() ? kThingsSetUp : 0; n < kThingsSetUp; ++n) step();
+  std::istringstream names(out.staged.used);
+  for (std::string one; std::getline(names, one, ',');) sv::rtcw_use_named(r, one, 0, 0);
   const auto brushes = int32_t(map.bsp.map.models.size());
   const int32_t until = now + int32_t(seconds * 1000);
   const int32_t sent_before = fires_rounds(r.set.release, launched) ? kStepMs : kFlownMs;
@@ -497,7 +519,9 @@ void run(gl::Lab& lab) {
       play(files, *map, name, multiplayer, lab.arg_num("seconds"),
            std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
            lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")),
-           {int(lab.arg_num("at-body")), float(lab.arg_num("aim-pitch"))}, lab.arg_num("after"));
+           {int(lab.arg_num("at-body")), float(lab.arg_num("aim-pitch"))}, lab.arg_num("after"),
+           {lab.arg("use"), int(lab.arg_num("firing")), int(lab.arg_num("burning")),
+            int32_t(lab.arg_num("holds"))});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -640,6 +664,10 @@ const gl::LabSpec kSpec{
         {"after", "-1",
          "then played on until that missile bursts (or, with none, a round strikes) and for this "
          "long after, seconds; -1: not"},
+        {"use", "", "what the map names so is fired as the level begins, a comma between names"},
+        {"firing", "0", "N: client N is drawn firing the weapon of number --holds"},
+        {"holds", "0", "the weapon --firing fires"},
+        {"burning", "0", "N: client N is drawn on fire"},
         {"looks", "both", "both | classic | modern"},
         {"width", "640", "the frame's width"},
         {"height", "480", "the frame's height"},

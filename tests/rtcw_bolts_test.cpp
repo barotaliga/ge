@@ -78,6 +78,7 @@ TEST(rtcw_a_tesla_with_no_foe_stays_on_the_walls_it_finds) {
 
 TEST(rtcw_a_bolt_that_struck_nobody_dies_away) {
   Run run;
+  run.eye.at[0] = 100, run.eye.at[2] = 400;  // as far from either end
   run.step({.entity = 1}, {}, 1000, wall);
   const auto& bolt = run.bolts.ribbons.back().joints;
   CHECK(bolt.front().strength == 1 && bolt.back().strength == 0);

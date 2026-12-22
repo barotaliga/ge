@@ -43,7 +43,7 @@ class RtcwAirDrawn {
   void read(const ThingsRead& r, ge::classic::RtcwRelease release);
   static ge::brush::app::MeshRoom room();
   void begin();
-  void step(const RtcwScene& scene, const ge::brush::BrushTracer& tracer,
+  void step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
             std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye, ge::core::Rng& dice);
   std::span<const RtcwTrailLight> lights() const { return lights_; }
   float shocked(int32_t entity, int32_t now_ms) const {
@@ -56,8 +56,8 @@ class RtcwAirDrawn {
   std::vector<RtcwBoltSource> sources;  // the frame's
 
  private:
-  void step_flames(const RtcwScene& scene, const ge::brush::BrushTracer& tracer,
-                   const RtcwGlowEye& eye, ge::core::Rng& dice);
+  void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye,
+                   ge::core::Rng& dice);
   void add_ribbons(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
   void add_puffs(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
 
