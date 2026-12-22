@@ -35,6 +35,7 @@
 #include <vector>
 
 #include "assets/model.hpp"
+#include "core/libm/libm.hpp"
 #include "lab/lab.hpp"
 #include "lab/model_view.hpp"
 #include "lab/raster.hpp"
@@ -140,7 +141,7 @@ gl::ViewCam scale_cam(const as::Box& round, double azimuth, double elevation) {
   for (int c = 0; c < 3; c++) to[c] = (at.min[c] + at.max[c]) / 2;
   gl::ViewCam cam = gl::close_cam(to, 1, azimuth, elevation, kLens);
   // From where the lens's half height at the point looked at is kHalfM.
-  const double away = kHalfM / std::tan(kLens / 2 * 3.14159265358979 / 180);
+  const double away = kHalfM / ge::core::libm::tan(kLens / 2 * 3.14159265358979 / 180);
   double way[3], len = 0;
   for (int c = 0; c < 3; c++) way[c] = cam.eye[c] - cam.target[c], len += way[c] * way[c];
   for (int c = 0; c < 3; c++) cam.eye[c] = cam.target[c] + way[c] * away / std::sqrt(len);
