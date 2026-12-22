@@ -127,6 +127,13 @@ void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
     const sh::Vec3f at = gc::rtcw_shot_mark(met.end, from);
     mark(r, s, met, from);
     if (rtcw_missile_shot(r, met.entity, blow.damage)) return;
+    if (rtcw_break_harm(r, met.entity, s.slot, blow.damage, cause)) {
+      if (!rtcw_is_broken(r, met.entity)) return;
+      // On through the pieces, none the weaker.
+      past = met.entity;
+      from = at;
+      continue;
+    }
     if (!rtcw_is_body(r, met.entity) || spares(r, s, met.entity)) return;
     blow.target = met.entity;
     blow.at = at;
@@ -145,7 +152,7 @@ void stab(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
   const sh::Vec3f& at = r.game.ents[size_t(s.slot)].r.origin;
   const float height = float(r.game.clients[size_t(s.slot)].view_height);
   const sh::Vec3f hand = at + sh::Vec3f{0, 0, height} + s.way.right * kAside - s.way.up * kBelow;
-  const sh::Vec3f from{std::nearbyint(hand.x), std::nearbyint(hand.y), std::nearbyint(hand.z)};
+  const sh::Vec3f from{std::trunc(hand.x), std::trunc(hand.y), std::trunc(hand.z)};
   const RtcwTrace met = shot_trace(r, from, from + s.way.forward * gc::kRtcwKnifeReach, s.slot);
   if (met.fraction >= 1 || (met.surface_flags & kNoMarks) != 0) return;
   const bool body = rtcw_is_body(r, met.entity);
@@ -153,14 +160,18 @@ void stab(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
   told.s.other_entity = met.entity;
   told.s.event_parm = byte_of(met.normal);
   told.s.weapon = gun.weapon;
-  if (!body) return;
+  const int32_t damage = gun.damage + ge::core::int_in(r.dice, 0, kLuck - 1);
+  if (!body) {
+    rtcw_break_harm(r, met.entity, s.slot, damage, gc::kRtcwDeathKnife);
+    return;
+  }
   const int32_t n = met.entity < kRtcwWatchSlots ? r.campaign.cast_in[size_t(met.entity)] : -1;
   if (n >= 0 && gc::rtcw_sp_blade_proof(r.campaign.casts[size_t(n)].setup.character)) return;
   rtcw_harm(r, {.target = met.entity,
                 .attacker = s.slot,
                 .way = {},
                 .at = met.end,
-                .damage = gun.damage + ge::core::int_in(r.dice, 0, kLuck - 1),
+                .damage = damage,
                 .cause = gc::kRtcwDeathKnife});
 }
 
@@ -176,7 +187,7 @@ void fire(RtcwGameRules& r, int32_t slot) {
         constexpr float kStreak = 4096;
         RtcwEnt& told = rtcw_tell(r, s.eye, kRtcwSpEventVenom);
         const sh::Vec3f far = s.way.forward * kStreak;
-        for (int i = 0; i < 3; ++i) told.s.origin2[i] = std::nearbyint(far[i]);
+        for (int i = 0; i < 3; ++i) told.s.origin2[i] = std::trunc(far[i]);
         told.s.event_parm = ge::core::int_in(r.dice, 0, 255);
         told.s.other_entity = slot;
       }

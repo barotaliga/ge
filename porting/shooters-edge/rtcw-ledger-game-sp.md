@@ -35,7 +35,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.info_camp | info_camp | positional target for tools, removed in game | game | missing | rank 3:  |
 | ent.func_plat | func_plat | a lift that rises when stood on; lip 8, height from model, speed 200, dmg 2 | game | missing | rank 2:  |
 | ent.func_button | func_button | moves along its angle when touched or shot, fires targets, returns after wait 1; speed 40, lip 4; flags TOUCH STAYOPEN | game | missing | rank 1:  |
-| ent.func_explosive | func_explosive | a breakable brush that bursts into debris of a type (glass wood metal gibs brick rock fabric), with optional radius damage, an item, a sound, leaks; health 100, mass 75; flags START_INVIS TOUCHABLE USESHADER LOWGRAV NOBLOCKAAS EXPLO (only explosives hurt it) DYNOMITE (only dynamite) | game | missing | rank 1: breakables everywhere in the campaign |
+| ent.func_explosive | func_explosive | a breakable brush that bursts into debris of a type (glass wood metal gibs brick rock fabric), with optional radius damage, an item, a sound, leaks; health 100, mass 75; flags START_INVIS TOUCHABLE USESHADER LOWGRAV NOBLOCKAAS EXPLO (only explosives hurt it) DYNOMITE (only dynamite) | game | partial | spawn, health, what hurts it, touch, breaking, its blast, sound and debris told to the client in rtcw/server/rtcw_game_breaks.cpp; the leaks, the pieces drawn at the client and the freed bot path missing (rank 1 for the rest) |
 | ent.func_door | func_door | sliding door; key (-1 locked, n needs key n), speed 100, closespeed, wait 3, lip 8, dmg 2, health (shoot open), team sync, noisescale for AI hearing, type 0-7 picks the sound set; flags START_OPEN TOGGLE CRUSHER TOUCH SHOOT-THRU (with shoot_thru_scale) | game | missing | rank 1:  |
 | ent.func_door_rotating | func_door_rotating | hinged door turning degrees (90) in time ms or at speed; kickable by the player; key, type sound sets, team; flags TOGGLE X_AXIS Y_AXIS REVERSE FORCE (opens though blocked) STAYOPEN | game | missing | rank 1:  |
 | ent.func_secret | func_secret | a secret door that slides back then aside; wait 2; flags REVERSE CRUSHER TOUCH | game | missing | rank 2:  |
@@ -79,7 +79,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.target_alarm | target_alarm | acts as a relay (alarm not done) | game | missing | rank 3:  |
 | ent.target_counter | target_counter | adds to the counter it points at (count) | game | missing | rank 3:  |
 | ent.target_lock | target_lock | sets the targeted door to need key n (key) | game | missing | rank 2:  |
-| ent.target_effect | target_effect | an effect burst when used: debris of mass, radius dmg, rubble type, shader; flags TNT explode smoke rubble gore lowgrav debris player_damage | game | missing | rank 1:  |
+| ent.target_effect | target_effect | an effect burst when used: debris of mass, radius dmg, rubble type, shader; flags TNT explode smoke rubble gore lowgrav debris player_damage | game | partial | told with its mass, kind and blast in rtcw/server/rtcw_game_breaks.cpp; its shader, and the pieces drawn at the client missing (rank 1 for the rest) |
 | ent.target_fog | target_fog | changes the fog colour and distance (or density) when used; 0 gives control back to the sky shader | game | missing | rank 2:  |
 | ent.target_autosave | target_autosave | saves the game to the autosave slot when triggered, then removes itself | game | missing | rank 1: campaign autosaves |
 | ent.target_smoke | target_smoke | emits smoke puffs with delay, size, duration; flags Black White SmokeON Gravity STEAM | game | missing | rank 2:  |
@@ -306,14 +306,14 @@ Numbers are single player. Times in ms. Spread is the bullet cone with `g_userAi
 | wpn.aimspread | aim spread | each shot and fast view turning or moving widen the spread (0-255) which recovers over time; the player's best accuracy floor is 0.4 for pistols, 0.3 Panzerfaust, 0.15 others; AI spread comes from their accuracy | game | missing | rank 1:  |
 | wpn.binoculars | binoculars | with the binoculars item, the zoom key looks through them unless a scope or an MG42 is in use | game | missing | rank 1:  |
 | wpn.bullet_range | bullet range | hitscan to 8192 (scoped 16384) | game | done | rtcw/defs/rtcw_shots.cpp |
-| wpn.passthrough | shot through bodies | a bullet that kills a person goes on at half damage; through a broken func_explosive at full; up to 12 hops; a pass-through hit is never a headshot kill | game | partial | rounds pass on through a killed body in rtcw/server/rtcw_game_arms.cpp; through broken explosives missing (rank 2 for the rest) |
+| wpn.passthrough | shot through bodies | a bullet that kills a person goes on at half damage; through a broken func_explosive at full; up to 12 hops; a pass-through hit is never a headshot kill | game | partial | rounds pass on through a killed body in rtcw/server/rtcw_game_arms.cpp; and through what breaks at full strength; its head never counted twice is in rtcw/defs/rtcw_shots.cpp |
 | wpn.deflect | bullets deflected | a target in a guard defence (the protosoldier's shield, crouch defence 2 in 3) sends bullets back inaccurately with a ricochet | game | missing | rank 2:  |
 | wpn.headshot | headshots | within g_headshotMaxDist (1024) bullet weapons hit the head box for double damage times the target's head scale; the player's headshot kills soldiers, Americans, elite guards, partisans, civilians outright (black guard only after his helmet is off); first headshot knocks off the hat; zombies, Helga, lopers, venoms take none; AI only headshot with rifles unless on the hardest skill | game | partial | the head box, the doubling, the kill outright and the helmets in rtcw/defs/rtcw_shots.cpp and rtcw/server/rtcw_game_harm.cpp; the hat knocked off and the head off the posed model missing (rank 2 for the rest) |
 | wpn.armor | armor | absorbs 66% of damage until it runs out | game | done | rtcw/server/rtcw_game_harm.cpp |
 | wpn.ai_vs_ai | AI hurting AI | casts on the same side do not hurt each other; AI on AI damage is halved | game | missing | rank 2:  |
 | wpn.skill_explosive | explosive damage by skill | grenades and rockets hurt the player x0.25 (skill 0), x0.75 (1), x0.9 (2 and 3) | game | done | rtcw/defs/rtcw_charges.cpp |
 | wpn.knockback | knockback | damage pushes by g_knockback (1000) over mass, capped at 60 so dynamite jumps stay small | game | done | rtcw/server/rtcw_game_harm.cpp |
-| wpn.mover_damage | shooting movers | shooting an untargetable mover uses it (buttons); a named mover takes only grenade and rocket damage; EXPLO/DYNOMITE explosives take only explosives / dynamite | game | missing | rank 2:  |
+| wpn.mover_damage | shooting movers | shooting an untargetable mover uses it (buttons); a named mover takes only grenade and rocket damage; EXPLO/DYNOMITE explosives take only explosives / dynamite | game | partial | explosives-only and dynamite-only breakables in rtcw/server/rtcw_game_breaks.cpp; shooting a button or a named mover missing (rank 2 for the rest) |
 | wpn.ammo_kinds | ammo kinds | 9mm (Luger, silencer, MP40, Sten), .45 (Colt, Dual Colts, Thompson), 7.92mm (Mauser, sniper, FG42), .30 (rifle, Snooper), 12.7mm (Venom), cells, fuel, rockets, stick grenades, pineapples, dynamite | game | partial | the ammo and clip columns in rtcw/defs/rtcw_sp_items.hpp and the rows in rtcw_sp_weapons.hpp; carrying missing (rank 1 for the rest) |
 | wpn.holdables_use | using a holdable | the use-item key uses the selected holdable (wine, stamina, books); "using nothing" when empty | game | missing | rank 2:  |
 
@@ -604,9 +604,9 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aib.roll_dive_flip | roll, dive and flip | characters with those animations roll or dive to cover and flip out of the way | game | missing | rank 2:  |
 | aib.mg42 | manning MG42s | casts mount a nearby MG42 and fire at the enemy within its arcs | game | missing | rank 1:  |
 | aib.weapon_choice | weapon choice | picks the best weapon for range and ammo; reloads unless no-reload | game | missing | rank 1:  |
-| aib.pain | pain | flinches by a pain threshold scaled per character; pain script event | game | missing | rank 1:  |
-| aib.death | death | death animations and sounds (silent death for knife and sniper kills, flame death); gibbing with com_blood | game | missing | rank 1:  |
-| aib.zombie_rise | zombies rise again | a zombie killed without being gibbed gets up after 5-7 s with less health, once (NoRevive stops it) | game | missing | rank 1:  |
+| aib.pain | pain | flinches by a pain threshold scaled per character; pain script event | game | partial | alert, pain and painenemy events in rtcw/server/rtcw_game_harm.cpp and rtcw_campaign_harm.cpp; the flinch missing (rank 1 for the rest) |
+| aib.death | death | death animations and sounds (silent death for knife and sniper kills, flame death); gibbing with com_blood | game | partial | falls, bursts, uses its targets, death event in rtcw/server/rtcw_game_harm.cpp and rtcw_campaign_harm.cpp; the animations and sounds missing (rank 1 for the rest) |
+| aib.zombie_rise | zombies rise again | a zombie killed without being gibbed gets up after 5-7 s with less health, once (NoRevive stops it) | game | done | rtcw/server/rtcw_campaign_harm.cpp, told by rtcw_game_harm.cpp |
 | aib.flame_burn | burning | flame damage sets casts burning and running; some characters are immune | game | missing | rank 1:  |
 | aib.no_ai_damage | friends do not hurt friends | casts on one side never hurt each other; scripts can also stop AI damage | game | missing | rank 2:  |
 | aib.avoid | moving out of the way | casts step aside when a friend or the player wants to pass, unless no-avoid | game | missing | rank 2:  |
@@ -632,8 +632,8 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiev.sight | sight [name] | a non-enemy seen for the first time (once only) | game | partial | rank 1: rtcw/server/rtcw_cast_seen says when a sighting calls it; calling it from the frame is missing |
 | aiev.enemydead | enemydead [name] | the character's enemy has died | game | missing | rank 1:  |
 | aiev.trigger | trigger <name> | another script triggered this character by an identifier | game | missing | rank 1:  |
-| aiev.pain | pain [health] | the character was hurt; a number answers when the hit took the health from above it to at or below it | game | missing | rank 1:  |
-| aiev.death | death [name] | the character died, filtered by the killer's name | game | missing | rank 1:  |
+| aiev.pain | pain [health] | the character was hurt; a number answers when the hit took the health from above it to at or below it | game | done | rtcw/server/rtcw_game_harm.cpp and rtcw_campaign_harm.cpp |
+| aiev.death | death [name] | the character died, filtered by the killer's name | game | done | rtcw/server/rtcw_game_harm.cpp and rtcw_campaign_harm.cpp |
 | aiev.activate | activate [name] | someone used the character (the player pressing use on an ally) | game | missing | rank 1:  |
 | aiev.enemysightcorpse | enemysightcorpse [name] | an enemy's corpse seen for the first time | game | partial | rank 2: rtcw/server/rtcw_cast_seen says when a sighting calls it; calling it from the frame is missing |
 | aiev.friendlysightcorpse | friendlysightcorpse | a friend's corpse seen for the first time | game | partial | rank 2: rtcw/server/rtcw_cast_seen says when a sighting calls it (once a level); calling it from the frame is missing |

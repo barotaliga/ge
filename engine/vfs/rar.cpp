@@ -7,6 +7,10 @@
 // ge:test tests/vfs_rar_test.cpp
 #include "vfs/rar.hpp"
 
+// On Windows archive_entry.h brings in windows.h, whose min and max macros would break std::min.
+#if defined(_WIN32) && !defined(NOMINMAX)
+#define NOMINMAX
+#endif
 #include <archive.h>
 #include <archive_entry.h>
 

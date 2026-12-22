@@ -18,7 +18,7 @@ std::string_view world_shader() { return wgsl::bsp; }
 std::span<const WorldEntry> world_entries() {
   static constexpr WorldEntry kEntries[] = {
       {"bsp.draw.lit", "vs_modern", "fs_lit", WorldLook::lit, false},
-      {"bsp.draw", "vs_modern", "fs_modern", WorldLook::modern, false},
+      {"bsp.draw", "vs_baked", "fs_modern", WorldLook::modern, false},
       {"bsp.draw.liquids", "vs_modern", "fs_over_modern", WorldLook::modern, true},
       {"bsp.draw.gl", "vs_gl", "fs_gl", WorldLook::gl, false},
       {"bsp.draw.liquids.gl", "vs_gl", "fs_over_gl", WorldLook::gl, true},
@@ -57,18 +57,26 @@ struct LookSet {
 };
 constexpr LookSet kLookSets[] = {
     {kLooksModern, "bsp.modern", "modern"},
+    {kLooksRays, "bsp.rays", "ray-traced modern"},
     {kLooksGl, "bsp.gl", "GL"},
     {kLooksSoft, "bsp.soft", "software"},
 };
 // The software look's face numbers (bsp.wgsl's fs_ids and fs_ids_over), its set's other two.
 constexpr const char* kIdsEntry = "fs_ids";
 constexpr const char* kIdsOverEntry = "fs_ids_over";
-// The figures' own pass (bsp.wgsl's fs_figure_at, vs_figures, fs_figures) and the faces' pass
-// over it (fs_modern_figures), in the modern set.
+// The figures' own pass (bsp.wgsl's fs_figure_at, vs_figures, fs_figures), in the modern sets.
 constexpr const char* kFigureAtEntry = "fs_figure_at";
+// The faces' depth alone, before them (fs_view_depth: a second view's, a frame's with no figures).
+constexpr const char* kViewDepthEntry = "fs_view_depth";
 constexpr const char* kFiguresVertex = "vs_figures";
 constexpr const char* kFiguresEntry = "fs_figures";
-constexpr const char* kFigureDrawEntry = "fs_modern_figures";
+// The faces the rebake never reached, lit in real time (`vs_live`).
+constexpr const char* kLiveVertex = "vs_live";
+constexpr const char* kLiveEntry = "fs_lit";
+// The modern look's faces no light of the moment's reaches, and those the sky cannot either
+// (FaceClass).
+constexpr const char* kSkyEntry = "fs_modern_sky";
+constexpr const char* kPlainEntry = "fs_modern_plain";
 // R_raytrace's shadows at half resolution (fs_rays, BspDraw::rays), over the same triangle.
 constexpr const char* kRaysEntry = "fs_rays";
 
@@ -80,7 +88,7 @@ uint32_t looks_of(WorldLook look) {
 }
 
 uint32_t looks_for(const Options& options, const Scene& scene) {
-  if (options.mode == Mode::v2) return kLooksModern;
+  if (options.mode == Mode::v2) return options.raytrace > 0 ? kLooksRays : kLooksModern;
   return options.software && soft_scene(scene) ? kLooksSoft : kLooksGl;
 }
 
@@ -89,8 +97,30 @@ bool world_looks_made(const BspDraw& d, uint32_t looks) {
   return (asked & ~d.looks_made) == 0;
 }
 
-bool world_look_made(const BspDraw& d) {
+uint32_t looks_staged(const BspDraw& d) {
   const uint32_t set = looks_of(world_look(d));
+  return set == kLooksModern && d.staged.glow[1] > 0.5f ? kLooksRays : set;
+}
+
+uint32_t world_draw(const BspDraw& d) {
+  const size_t look = size_t(world_look(d));
+  return looks_staged(d) == kLooksRays ? d.p_traced[look] : d.p_draw[look];
+}
+
+uint32_t world_live(const BspDraw& d) {
+  const GpuBsp& u = d.staged;
+  if (!d.live_faces || world_look(d) != WorldLook::modern || u.info[1] < 1.5f ||
+      u.bounce_info[1] > 0.5f)
+    return gpu::PipelineSet::kNone;
+  return looks_staged(d) == kLooksRays ? d.p_live_traced : d.p_live;
+}
+
+bool world_classed(const BspDraw& d) {
+  return d.options.cull && looks_staged(d) == kLooksModern && world_look(d) == WorldLook::modern;
+}
+
+bool world_look_made(const BspDraw& d) {
+  const uint32_t set = looks_staged(d);
   if ((d.looks_made & set) != 0) return true;
   if ((d.looks_missed & set) == 0) {
     d.looks_missed |= set;
@@ -142,9 +172,6 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
          : r::make_pipeline_layout(device, "bsp.draw", {frame, d.trace.layout, d.layout});
   std::string text(wgsl::bsp);
   if (vt) text += "\n" + d.pages->wgsl(3);
-  static constexpr std::string_view kVt[] = {"vt"};
-  const std::span<const std::string_view> features =
-      vt ? std::span<const std::string_view>(kVt) : std::span<const std::string_view>{};
   wgpu::DepthStencilState depth{};
   depth.format = r::kDepthFormat;
   depth.depthWriteEnabled = true;
@@ -152,6 +179,13 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
 
   for (const LookSet& set : kLookSets) {
     if ((add & set.bit) == 0) continue;
+    // The modern look twice: with the code of r_raytrace's walks and without (bsp.wgsl's `rays`).
+    const bool traced = set.bit == kLooksRays;
+    const uint32_t looks_bit = traced ? uint32_t(kLooksModern) : set.bit;
+    const bool modern = looks_bit == kLooksModern;
+    std::vector<std::string_view> features;
+    if (vt) features.push_back("vt");
+    if (traced) features.push_back("rays");
     // The set's module: the shader's text pruned to what the set's entries reach, so the GPU's
     // compiler is handed this look's code and no other's.
     std::vector<std::string_view> entries;
@@ -160,7 +194,7 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
         entries.push_back(entry);
     };
     for (const WorldEntry& e : world_entries()) {
-      if (looks_of(e.look) != set.bit) continue;
+      if (looks_of(e.look) != looks_bit) continue;
       reach(e.vertex);
       reach(e.fragment);
     }
@@ -168,12 +202,19 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       reach(kIdsEntry);
       reach(kIdsOverEntry);
     }
-    if (set.bit == kLooksModern) {
+    if (modern) {
       reach(kFigureAtEntry);
+      reach(kViewDepthEntry);
       reach(kFiguresVertex);
       reach(kFiguresEntry);
-      reach(kFigureDrawEntry);
-      reach(kRaysEntry);
+      reach(kLiveVertex);
+      reach(kLiveEntry);
+      if (traced) {
+        reach(kRaysEntry);
+      } else {
+        reach(kSkyEntry);
+        reach(kPlainEntry);
+      }
     }
     const wgpu::ShaderModule module =
         gpu::create_shader(device, text, gpu::ShaderCut{features, entries}, set.module);
@@ -187,8 +228,10 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
     // One pipeline: the one another world on this set made under the label, else made now.
     const auto pipeline = [&](const char* plain, const char* vertex, const char* fragment,
                               std::span<const wgpu::ColorTargetState> targets,
-                              const wgpu::DepthStencilState& pass_depth) {
-      const std::string named = vt ? std::string(plain) + "+vt" : std::string(plain);
+                              const wgpu::DepthStencilState& pass_depth, bool own_set = false) {
+      // `own_set`: another pipeline with r_raytrace's code than without it.
+      std::string named = vt ? std::string(plain) + "+vt" : std::string(plain);
+      if (own_set && traced) named += "+rays";
       const char* label = named.c_str();
       const uint32_t have = pipelines.find(label);
       if (have != gpu::PipelineSet::kNone) return have;
@@ -206,10 +249,14 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       if (std::string_view(vertex) == kFiguresVertex) one.vertex.bufferCount = 0;
       return pipelines.add_render(device, one);
     };
+    // Over a depth already drawn: only the nearest face's fragments run.
+    wgpu::DepthStencilState equal = depth;
+    equal.depthWriteEnabled = wgpu::OptionalBool::False;
+    equal.depthCompare = wgpu::CompareFunction::Equal;
     // The look's pass, and its see-through pass (`over`: blended over the world by the faces'
     // alpha, the depth tested and kept, the motion and the mask left as the world wrote them).
     for (const WorldEntry& e : world_entries()) {
-      if (looks_of(e.look) != set.bit) continue;
+      if (looks_of(e.look) != looks_bit) continue;
       wgpu::ColorTargetState colours[3] = {};
       colours[0].format = r::kHdrFormat;
       colours[1].format = r::kMotionFormat;
@@ -226,12 +273,13 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
         colours[2].writeMask = wgpu::ColorWriteMask::None;
         pass_depth.depthWriteEnabled = false;
       }
-      (e.over ? d.p_liquid : d.p_draw)[size_t(e.look)] =
-          pipeline(e.label, e.vertex, e.fragment, colours, pass_depth);
+      if (!e.over && e.look == WorldLook::modern) pass_depth = equal;
+      auto& made = e.over ? d.p_liquid : traced ? d.p_traced : d.p_draw;
+      made[size_t(e.look)] = pipeline(e.label, e.vertex, e.fragment, colours, pass_depth, !e.over);
     }
-    if (set.bit == kLooksModern) {
+    if (modern) {
       // The figures' own pass (BspDraw::figure_at): the faces' depth and points, the light the
-      // figures hide at each (one triangle over the screen, no depth), the faces tested equal.
+      // figures hide at each (one triangle over the screen, no depth).
       wgpu::ColorTargetState at_target{};
       at_target.format = kFigureAtFormat;
       d.p_figure_at =
@@ -244,14 +292,23 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       colours[0].format = r::kHdrFormat;
       colours[1].format = r::kMotionFormat;
       colours[2].format = wgpu::TextureFormat::R8Unorm;
-      wgpu::DepthStencilState equal = depth;
-      equal.depthWriteEnabled = wgpu::OptionalBool::False;
-      equal.depthCompare = wgpu::CompareFunction::Equal;
-      d.p_figure_draw = pipeline("bsp.draw.figures", "vs_modern", kFigureDrawEntry, colours, equal);
+      (traced ? d.p_live_traced : d.p_live) =
+          pipeline("bsp.draw.live", kLiveVertex, kLiveEntry, colours, equal, true);
+      if (!traced) {
+        const auto by_class = [&](FaceClass c) -> uint32_t& { return d.p_modern[size_t(c)]; };
+        by_class(FaceClass::plain) =
+            pipeline("bsp.draw.plain", "vs_baked", kPlainEntry, colours, equal);
+        by_class(FaceClass::sky) = pipeline("bsp.draw.sky", "vs_baked", kSkyEntry, colours, equal);
+        by_class(FaceClass::moment) = d.p_draw[size_t(WorldLook::modern)];
+      }
+      wgpu::ColorTargetState none[3] = {colours[0], colours[1], colours[2]};
+      for (auto& c : none) c.writeMask = wgpu::ColorWriteMask::None;
+      d.p_depth = pipeline("bsp.draw.depth", "vs_modern", kViewDepthEntry, none, depth);
       wgpu::ColorTargetState rays_target{};
       rays_target.format = kRaysFormat;
-      d.p_rays = pipeline("bsp.rays", kFiguresVertex, kRaysEntry, {&rays_target, 1},
-                          wgpu::DepthStencilState{});
+      if (traced)
+        d.p_rays = pipeline("bsp.rays", kFiguresVertex, kRaysEntry, {&rays_target, 1},
+                            wgpu::DepthStencilState{});
     }
     if (set.bit != kLooksSoft) continue;
     // The software look's face numbers: the same faces, a number a pixel; then the see-through
@@ -268,9 +325,6 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
     colours[0].format = r::kHdrFormat;
     colours[1].format = r::kMotionFormat;
     colours[2].format = wgpu::TextureFormat::R8Unorm;
-    wgpu::DepthStencilState equal = depth;
-    equal.depthWriteEnabled = wgpu::OptionalBool::False;
-    equal.depthCompare = wgpu::CompareFunction::Equal;
     d.p_soft_equal = pipeline("bsp.draw.soft.equal", "vs_soft", "fs_soft", colours, equal);
   }
   d.looks_made |= add;

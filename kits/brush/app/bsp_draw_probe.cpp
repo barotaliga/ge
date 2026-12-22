@@ -410,6 +410,12 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
 
   d.p_draw.fill(gpu::PipelineSet::kNone);
   d.p_liquid.fill(gpu::PipelineSet::kNone);
+  d.p_traced.fill(gpu::PipelineSet::kNone);
+  d.p_live = d.p_live_traced = gpu::PipelineSet::kNone;
+  d.p_modern.fill(gpu::PipelineSet::kNone);
+  d.live_faces = std::any_of(scene.vertices.begin(), scene.vertices.end(), [](const DrawVertex& v) {
+    return (v.kind & 0xffu) == uint32_t(kSolid) && v.lm2[0] < 0;
+  });
   d.p_ids = d.p_ids_over = gpu::PipelineSet::kNone;
   d.looks_made = d.looks_missed = 0;
   add_world_looks(device, pipelines, d, looks);

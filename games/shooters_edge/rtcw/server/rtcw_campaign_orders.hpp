@@ -37,6 +37,9 @@ int32_t rtcw_campaign_cast_named(const RtcwGame& game, const RtcwCampaign& c,
 std::string_view rtcw_campaign_target_name(const RtcwGame& game, const RtcwCampaign& c,
                                            int32_t number);
 
+// The entity with that target name, or the character of that name: its number, -1.
+int32_t rtcw_campaign_named(const RtcwGame& game, const RtcwCampaign& c, std::string_view name);
+
 // One order carried out. `ear` is the think's (none outside a frame's thinks: a wait then only
 // starts); `fault` is left what the order got wrong.
 struct RtcwOrder {

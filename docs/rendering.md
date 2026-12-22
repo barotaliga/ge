@@ -1434,6 +1434,11 @@ screen misses, then bounce through probes):
 The baked lightmaps already hold the still light's bounce, so tracing never adds light the
 classic look does not have: it decides where the light that is there reaches.
 
+**A frame that traces nothing holds no walk.** The brush world's shader has the walks behind its
+`rays` feature and its modern pipelines are made twice, with it and without (`kLooksRays`,
+`kLooksModern`): a walk's stack slows every pixel of a shader that holds one, taken or not
+(`docs/perf.md` § Shooter's Edge's world frame). Turning `r_raytrace` on is a load step, as a look is.
+
 **The world's pass traces inline.** The brush world's fragment (`kits/brush/app/bsp.wgsl`'s
 `traced_shadow`) walks the tree itself for each light that casts, its faces one-sided as the shadow
 cubes see them, and meets the figures as capsules kept in its own uniform block: on Mesa's
