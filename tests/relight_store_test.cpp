@@ -76,8 +76,9 @@ TEST(a_field_comes_back_as_it_was_written) {
   CHECK(why.empty());
   CHECK(rl::write_field(back) == bytes);
   double worst = 0;
-  for (double x = -2.9; x < 3; x += 0.37) {
-    for (double z = -2.9; z < 3; z += 0.41) {
+  for (int i = 0; i < 16; i++) {
+    for (int j = 0; j < 15; j++) {
+      const double x = -2.9 + i * 0.37, z = -2.9 + j * 0.41;
       const double p[3] = {x, 0, z};
       // The floor's two halves meet on x = z.
       const uint32_t tri = x < z ? 0 : 1;

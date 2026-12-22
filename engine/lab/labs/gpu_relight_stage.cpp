@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "assets/image.hpp"
 #include "core/libm/libm.hpp"
 #include "lab/labs/gpu_relight_world.wgsl.hpp"
 
@@ -38,11 +39,6 @@ struct SkinBlock {
   float rough, spec, spare;
   float mean[4];
 };
-
-double decode(uint8_t c) {
-  const double x = c / 255.0;
-  return x <= 0.04045 ? x / 12.92 : core::libm::pow((x + 0.055) / 1.055, 2.4);
-}
 
 // A texture and its mips; `linear` averages the values as they are (a bump).
 wgpu::TextureView upload(gpu::Device& d, const char* label, std::vector<uint8_t> px, uint32_t w,
@@ -298,8 +294,7 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
     b.spec = 0.3f;
     for (size_t i = 0; i < t.rgba.size(); i++)
       if (i % 4 < 3)
-        b.mean[i % 4] +=
-            static_cast<float>(decode(t.rgba[i]) * 4 / static_cast<double>(t.rgba.size()));
+        b.mean[i % 4] += assets::srgb_to_linear(t.rgba[i]) * 4 / static_cast<float>(t.rgba.size());
     skin.block = gr::make_buffer(d, "relight-lab.skin", sizeof b, wgpu::BufferUsage::Uniform);
     d.queue.WriteBuffer(skin.block, 0, &b, sizeof b);
     skin.group =

@@ -150,8 +150,9 @@ TEST(the_edge_holds_the_share_of_the_lamp_seen) {
   const rl::Field f = rl::build_field(s, lamps_alone());
   double worst = 0, sum = 0;
   int n = 0, partial = 0;
-  for (double x = 1.2; x < 3.9; x += 0.11) {
-    for (double z = -3.5; z < 3.6; z += 0.37) {
+  for (int i = 0; i < 25; i++) {
+    for (int j = 0; j < 20; j++) {
+      const double x = 1.2 + i * 0.11, z = -3.5 + j * 0.37;
       const double dx = s.lights[0].pos[0] - x, dz = s.lights[0].pos[2] - z;
       const double d = std::sqrt(dx * dx + 9 + dz * dz);
       const double whole = 8 * rl::lamp_fall(s.lights[0], d) * 3 / d;
@@ -197,8 +198,9 @@ TEST(a_map_with_a_mood_keeps_its_brightness) {
   });
   double sum = 0;
   int n = 0;
-  for (double x = -3; x < 0; x += 0.5) {
-    for (double z = -3; z <= 3; z += 0.5) {
+  for (int i = 0; i < 6; i++) {
+    for (int j = 0; j < 13; j++) {
+      const double x = -3 + i * 0.5, z = -3 + j * 0.5;
       const double p[3] = {x, 0, z};
       float e[3];
       rl::field_light(f, s, floor_under(tree, x, z), p, nullptr, e);
@@ -270,4 +272,26 @@ TEST(a_flat_wall_is_one_sheet_wherever_its_plane_rounds) {
   CHECK(f.tri_sheet[last] != rl::kNone);
   CHECK(f.tri_sheet[last] == f.tri_sheet[last - 1]);
   CHECK(f.sheets.size() == before + 1);
+}
+
+// A map closed by faces of its own sky has nothing past them: a ray that meets no face went out
+// through a crack, and must not bring the sky's colour to the foot of a wall. With no such face the
+// open is sky.
+TEST(only_a_face_of_sky_shows_it_where_there_is_one) {
+  b::Scene s;
+  s.materials.push_back({{0.3f, 0.3f, 0.3f}, {0, 0, 0}, false});
+  const float lo[3] = {-2, 0, -2}, x[3] = {4, 0, 0}, z[3] = {0, 0, 4};
+  quad(s, lo, z, x);
+  s.sky[0] = 1;
+  const double p[3] = {0.5, 0, 0.5};
+  float e[3];
+  rl::field_light(rl::build_field(s, lamps_alone()), s, 1, p, nullptr, e);
+  CHECK(near(e[0], 1, 0.05));
+  // The same floor, and a window of sky far under it that it cannot see.
+  s.materials.push_back({{0, 0, 0}, {0, 0, 0}, true});
+  const float under[3] = {-2, -9, -2};
+  quad(s, under, z, x);
+  s.tri_material[2] = s.tri_material[3] = 1;
+  rl::field_light(rl::build_field(s, lamps_alone()), s, 1, p, nullptr, e);
+  CHECK(e[0] < 1e-6f);
 }

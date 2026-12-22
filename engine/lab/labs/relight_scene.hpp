@@ -18,7 +18,7 @@
 
 namespace ge::lab::relight_scene {
 
-enum class Stuff : uint32_t { solid, liquid, lava, sky };
+enum class Stuff : uint8_t { solid, liquid, lava, sky };
 
 struct Texture {
   uint32_t width = 0, height = 0;

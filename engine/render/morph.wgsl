@@ -419,8 +419,10 @@ fn morph_blood(d: Draw, a: vec3f, p: vec3f) -> vec3f {
 }
 
 #if living
-const kFigureRough = 0.55;  // cloth, leather and worn metal, painted into one skin
-const kFigureSpec = 0.4;
+// Cloth, leather and worn metal, painted into one skin. Any smoother, and the room's light on a
+// surface seen at a glance covers a dark skin's picture.
+const kFigureRough = 0.75;
+const kFigureSpec = 0.4;  // where the paint is bright; a black part gleams little
 #endif
 
 struct FragmentOut {
@@ -580,7 +582,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   if (d.self_tile.z > 0.0) {
     var skin = matte(s.rgb);
     skin.rough = kFigureRough;
-    skin.spec = kFigureSpec;
+    skin.spec = kFigureSpec * clamp(dot(s.rgb, vec3f(0.2126, 0.7152, 0.0722)) * 6.0, 0.0, 1.0);
     let turn = relight_turn(in.position.xy);
     let sum = relight_body(u32(d.self_tile.z) - 1u, skin, in.rel + frame.eye.xyz, n,
                            -normalize(in.rel), turn);

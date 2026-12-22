@@ -16,9 +16,10 @@
 //   whose shadow edge crosses the tile stores its share seen at each point (a VIEW PAGE holds
 //   four); one that is hidden is not named at all. So a map's still shadows cost memory only along
 //   their edges.
-// - THE REST is what comes from no named lamp: the light that bounced, the glow of lava and the
-// open
-//   sky, and lamps too many or too weak to name.
+// - THE REST is what comes from no named lamp: the light that bounced, the glow of lava, the open
+//   sky, and lamps too many or too weak to name. Where a scene has faces of sky, only they show it:
+//   a ray that finds no face at all went out through a crack and is not asked again. Where it has
+//   none, all that is open is sky.
 // - LINKS say which tiles each tile corner sees and how much of its view each fills, so a change in
 //   any lamp, or a rocket passing, bounces round the room on the GPU (render/relight.hpp).
 // - THE GAIN holds a map to its own mood: at each tile corner, what the light must be multiplied by

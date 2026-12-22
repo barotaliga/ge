@@ -137,7 +137,7 @@ void node_parts(Io& io, T& n) {
   io.one(n.count);
   io.run(n.light, 3);
 }
-constexpr size_t kNodeBytes = 10 * 4;
+constexpr size_t kNodeBytes = 10 * sizeof(float);
 
 uint32_t zigzag(uint32_t from, uint32_t to) {
   const auto d = static_cast<int32_t>(to - from);
@@ -147,10 +147,10 @@ uint32_t unzigzag(uint32_t from, uint32_t z) { return from + (z >> 1 ^ (0u - (z 
 
 // Every number that names another part names one there is.
 bool holds(const Field& f, const bake::Scene& scene) {
-  const size_t tiles = f.tiles.size(), page = size_t{kPoints} * kPoints * kPageLamps;
+  const size_t tiles = f.tiles.size(), page = size_t{kPoints} * kPoints * kPageLamps,
+               spots = tiles * kRestPoints * kRestPoints;
   if (f.tri_sheet.size() != scene.triangles() || f.pages.size() % page != 0 ||
-      f.rest.size() != tiles * kRestPoints * kRestPoints * 3 ||
-      f.lean.size() != tiles * kRestPoints * kRestPoints * 4)
+      f.rest.size() != spots * 3 || f.lean.size() != spots * 4)
     return false;
   const auto within = [](uint32_t i, size_t n) { return i == kNone || i < n; };
   for (const uint32_t s : f.tri_sheet)
