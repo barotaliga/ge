@@ -216,7 +216,8 @@ bool MenuStage::perform(const std::string& word, MenuArgs& args, MenuSpot from) 
              int32_t every = 0;
              float share = 0;
              if (a.text(name) && a.rect(start) && a.rect(end) && a.whole(every) && a.number(share))
-               s.each_named(at.menu, name, [&](MenuSpot i) { s.glide(i, start, end, every, share); });
+               s.each_named(at.menu, name,
+                            [&](MenuSpot i) { s.glide(i, start, end, every, share); });
            }},
       Word{"orbit",
            [](MenuStage& s, MenuArgs& a, MenuSpot at) {
