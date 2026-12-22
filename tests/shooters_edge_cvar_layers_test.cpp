@@ -201,12 +201,8 @@ TEST(no_layer_meets_another_without_saying_how_in_any_game) {
 // lost at every restart, however it was set. So each unsaved setting is on this list, by its kind.
 // A new name belongs here only when the player should have to set it again at every start.
 constexpr std::string_view kUnsavedOnPurpose[] = {
-    // To leave this list once saved where they are registered: the engine's HUD layout (engine/hud)
-    // and Return to Castle Wolfenstein's light (games/shooters_edge/rtcw).
+    // To leave this list once Return to Castle Wolfenstein saves it (games/shooters_edge/rtcw).
     "r_mapoverbrightbits",
-    "hud_alpha",
-    "hud_margin",
-    "hud_scale",
     // Read-outs for whoever debugs the game or the line.
     "cg_errordecay",
     "cg_nopredict",

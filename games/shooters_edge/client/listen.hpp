@@ -281,6 +281,9 @@ struct ListenOptions {
   // A mod folder's game library of Quake II's interface (GameContent's `native_library`) that
   // plays a match in place of the program; null or empty: none.
   const std::string* native_library = nullptr;
+  // Settings asked for by name before the next match of a game whose matches are its own server's
+  // (`timelimit 5`): each name's value, told that server as the match starts (`take_asked`).
+  std::map<std::string, std::string> asked;
   // Server lines before each map loads; the first, kDefaultRules, is a match's until a line set
   // after it says otherwise (`listen_rules_set`).
   std::vector<std::string> console = {std::string(kDefaultRules)};
@@ -374,10 +377,7 @@ struct Listen {
   // The next game's rules made aside for their settings (`listen_settings`): the game they are
   // of and the lines run on them.
   sv::RulesRunner ahead;
-  // The same for a game whose rules are a program's, which is not loaded yet: the settings alone.
-  std::unique_ptr<sv::RulesCommon> ahead_program;
   std::string ahead_game;
-  bool took_sets = false;  // `listen_take_sets` has run
   std::vector<std::string> ahead_lines;
   sv::RulesCommon* server = nullptr;  // what they keep (`*rules`'s): the loop, the lists, the sink
   // A match: the engine's server on `opt.game` and the window's content it was opened with; its
@@ -621,18 +621,6 @@ bool listen_rules_word(Listen& l, const std::string& line);
 // 0's own command; false for any other line or game. On any Quake server (deathmatch too), `tell`
 // and `ping` go to it as slot 0's.
 bool listen_campaign_word(Listen& l, const std::string& line);
-// A line that names a setting of the server the window runs (`timelimit 10`, `skill`), or, with
-// none running, of the game's next one: with a value it is set, there and for the next maps; alone,
-// `said` is what it holds. False for any other line.
-bool listen_setting_word(Listen& l, const std::string& line, std::string& said);
-// The settings of the next game typed at the window (`g_gametype 4` before `map`), each once, for
-// a game whose matches are its own server's: that server starts with them (host_dedicated.hpp).
-std::vector<std::pair<std::string, std::string>> listen_typed_settings(const Listen& l);
-// The next game's settings among those the command line `set` (`+set deathmatch 1 +map q2dm1`),
-// taken once, when the next game's settings are first known (`listen_settings`).
-void listen_take_sets(Listen& l, ge::console::Console& con);
-// A setting typed to such a server while it runs, kept for the one started after it.
-void listen_keep_setting(Listen& l, const std::string& line);
 // `pause` in a game whose rules read the player's own words (Quake II's, Quake III's): the game
 // stops, or goes on. With someone else in it, `said` is why not. False for any other line or game.
 bool listen_pause_word(Listen& l, const std::string& line, std::string& said);
@@ -651,6 +639,14 @@ int listen_players(const Listen& l);
 // run on them, so a hosting page's rows are lit and show what was chosen before the first map.
 // Null when nothing is hosted and the game's rules are a program's.
 const ge::console::Cvars* listen_settings(Listen& l, std::string_view game);
+// A server's setting typed by its own name (`timelimit 10`, `fraglimit`): one of `listen_settings`
+// set as `sv <line>` sets it, on the match hosted and the maps after it, or described on `con`
+// when no value is given; false when the line names none.
+bool listen_setting_word(ge::console::Console& con, Listen& l, std::string_view game,
+                         const std::string& line);
+// `ListenOptions::asked` as the end of a `hostdedicated` line (` timelimit "5"`), and emptied: the
+// server told them keeps them.
+std::string take_asked(ListenOptions& opt);
 // An administrator's line on the window's own server (`users`, `status`, `speedjump`: ListenHost's
 // `admin`): false when no match is hosted or the line is none of them, the answer in `out`.
 bool listen_admin(Listen& l, const std::string& line, std::string& out);

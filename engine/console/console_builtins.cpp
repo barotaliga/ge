@@ -27,7 +27,7 @@ namespace {
 void set_cmd(Console& c, const Args& a, uint32_t extra, std::string_view cmd) {
   if (a.size() < 3) {
     c.error(std::string(cmd) + " needs a name and a value",
-            "write `" + std::string(cmd) + " <name> <value>`");
+            "usage: " + std::string(cmd) + " <name> <value>");
     return;
   }
   // A preset's name reads as a setting's and is a command: its level is what was meant. Another
@@ -69,7 +69,7 @@ void info_cmd(Console& c, const Args& a, uint32_t flag, uint32_t extra) {
     return;
   }
   if (a.size() < 3) {
-    c.error(a[0] + " needs a key and a value", "write `" + a[0] + " <key> <value>`");
+    c.error(a[0] + " needs a key and a value", "usage: " + a[0] + " <key> <value>");
     return;
   }
   Cvar* v = c.cvars().find(a[1]);

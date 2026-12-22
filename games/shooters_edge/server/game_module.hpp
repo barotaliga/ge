@@ -89,9 +89,6 @@ struct GameModule {
   bool (*takes_map)(const MapSpec& map);
   // Its rules, made from the server's numbers.
   RulesRunner (*make_rules)(const ModuleRules& opt);
-  // The settings its rules keep, added to `out` with no program loaded; null: `make_rules` needs
-  // none, so its rules made aside tell them.
-  void (*settings)(RulesCommon& out) = nullptr;
   // The map a save of its own rules' game names (empty with `error` when `bytes` is none it
   // reads); null: its rules keep no saves of their own.
   std::string (*save_map)(std::span<const uint8_t> bytes, std::string_view name,

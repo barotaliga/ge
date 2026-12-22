@@ -653,7 +653,7 @@ struct WireMenuToGame {
 };
 void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a);
 
-void add_client_commands(MainEarly& early);
+void add_client_commands(MainEarly& early, const std::string& profile);
 // Where a bot of the window's plays (bot_children.hpp): the server joined, else the deathmatch
 // the window hosts; a loopback port opened for the bots when `open`; why none in `said`.
 shooters_edge::client::BotPlace bot_place(MainEarly& early, bool open, std::string& said);

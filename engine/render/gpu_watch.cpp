@@ -110,8 +110,15 @@ void add_gpustats(console::Console& con, GpuWatch& w) {
                   "gpustats [frames] [all]: Prints what the next frames cost on the GPU, the most "
                   "costly parts first. all lists every part.",
                   [&w](console::Console& c, const console::Args& a) {
-                    start_gpu_watch(w, a.size() > 1 ? std::atoi(a[1].c_str()) : 60, false,
-                                    a.size() > 2 && a[2] == "all");
+                    int frames = 60;
+                    bool all = false;  // in either order, and alone
+                    for (size_t i = 1; i < a.size(); ++i) {
+                      if (a[i] == "all")
+                        all = true;
+                      else
+                        frames = std::atoi(a[i].c_str());
+                    }
+                    start_gpu_watch(w, frames, false, all);
                     c.print("gpustats: reading the next " + std::to_string(w.left) + " frames...");
                   });
   con.set_command_related("gpustats", "gpudebug profile framestats");

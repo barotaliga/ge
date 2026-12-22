@@ -282,7 +282,7 @@ int run_main(int argc, char** argv) {
                         if (!said.empty()) c.print(said.substr(0, said.size() - 1));
                       });
   const auto to_server = [&remote](const std::string& w) { return sn::remote_lobby(remote, w); };
-  main_window::add_client_commands(early);
+  main_window::add_client_commands(early, args.profile);
   auto& hud = early.hud;
   ge::hud::Feed classic_notices;  // never drawn: the classic HUD's notices are the console's
   const auto tell = [&](const std::string& line, double at, bool chat = false) {  // and the HUD

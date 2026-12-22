@@ -200,6 +200,8 @@ bool repo_waits(Game& g, const std::string& name, std::function<void(Game&)> the
 void repo_step(Game& g);
 std::span<const gs::GameRule> all_rules();
 std::string text_of(const Game& g, std::string_view name);
+// The server's own settings (q3_dedicated_settings.cpp) bound to `g`, the rules' being bound.
+void bind_server_settings(Game& g);
 void next_map(Game& g);
 void empty_server(Game& g, const std::string& told);
 bool open_on(Game& g, ge::net::Transport& port, std::string& error);

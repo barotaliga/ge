@@ -49,15 +49,12 @@ void lobby_team(const RulesRunner& rules, int slot, int team) {
         ge::progs::as_word(static_cast<float>(team));
 }
 
-// The settings every Quake program reads: the window takes one typed before the map (`skill 2`).
-void settings(RulesCommon& out) { add_mod_settings(out, ge::shooter::ServerSettings{}); }
-
-// The same for the manual of Quake's and QuakeWorld's passes.
+// The settings every Quake program reads, for the manual of Quake's and QuakeWorld's passes.
 bool manual(std::string_view game, const std::string& layer,
             std::vector<ge::console::ManualEntry>& out) {
   if (game != "q1" && game != "qw") return false;
   auto rules = std::make_unique<RulesCommon>();
-  settings(*rules);
+  add_mod_settings(*rules, ge::shooter::ServerSettings{});
   const std::vector<ge::console::ManualEntry> made =
       ge::console::describe_settings(rules->cvars, layer);
   out.insert(out.end(), made.begin(), made.end());
@@ -71,7 +68,6 @@ const GameModule q1_game_module{.id = "q1",
                                 .name = "Quake",
                                 .takes_map = &takes_map,
                                 .make_rules = &make_rules,
-                                .settings = &settings,
                                 .runs = &runs,
                                 .lobby_team = &lobby_team,
                                 .manual = &manual};

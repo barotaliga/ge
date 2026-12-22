@@ -329,7 +329,7 @@ jobs:
       CCACHE_BASEDIR: ${{ github.workspace }}
       # The debug preset's ASan objects fill about 1.1 GB; at 500 MB the row evicted most of what
       # main saved and hit 20%.
-      CCACHE_MAXSIZE: ${{ matrix.preset == 'debug' && '1500M' || (startsWith(matrix.os, 'ubuntu') && '1200M' || '800M') }}
+      CCACHE_MAXSIZE: ${{ matrix.preset == 'debug' && '1500M' || '1200M' }}
     steps:
       # The debug row's 1,200 ASan test executables outgrow the runner's free disk (ld died of a
       # bus error 300 links from the end): the image's Android, .NET, Haskell and CodeQL kits,
@@ -624,7 +624,8 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
-      CCACHE_MAXSIZE: 800M
+      # At 800M it was full: every run evicted what the next one needed and hit 66%.
+      CCACHE_MAXSIZE: 1200M
       # Depend mode: a miss takes its headers from MSVC's /showIncludes (Ninja asks for it anyway)
       # instead of running the preprocessor first, which made the first, empty-cache build take
       # 34 minutes against 19 with no cache. No CCACHE_BASEDIR here: depend mode compiles with

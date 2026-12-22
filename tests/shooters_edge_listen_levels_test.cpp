@@ -131,13 +131,6 @@ TEST(changelevel_typed_in_a_hosted_q2_coop_game_is_not_said_as_chat) {
   if (l.rules == nullptr) return;
   for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
   std::string told;
-  CHECK(cl::listen_setting_word(l, "timelimit 15", told));  // a setting of the server's, no chat
-  CHECK_MSG(told.empty(), told);
-  CHECK(cl::listen_setting_word(l, "timelimit", told));
-  CHECK_MSG(told == "\"timelimit\" is \"15\"", told);
-  CHECK(cl::listen_setting(l.opt, "timelimit", "0") == "15");  // the next map's too
-  CHECK(!cl::listen_setting_word(l, "inven", told));
-  told.clear();
   CHECK(cl::listen_pause_word(l, "pause", told));
   CHECK_MSG(told.empty() && l.server->paused, told);
   shooters_edge::menu::ClassicArt art;  // held, the pack's `pause` picture is on the screen
@@ -350,49 +343,4 @@ TEST(a_map_of_brushes_plays_on_the_rules_that_trace_brushes_and_the_player_walks
       dy > 100.0f && std::fabs(dx) < 1.0f,
       "the player did not walk the start's way: " + std::to_string(dx) + ", " + std::to_string(dy));
   CHECK(std::fabs(walked.z - stood.z) < 1.0f);  // on the same floor
-}
-
-// A setting of the next game typed at the title, or `set` on the command line, before any server
-// runs: each is kept once, by its value, for the game `map` starts.
-TEST(settings_given_before_the_game_are_the_next_ones) {
-  cl::Listen l;
-  ge::console::Console con;
-  con.append("set deathmatch 1; set fraglimit 7; set my_own 3", ge::console::Source::local,
-             {.file = "command line", .line = 1});
-  con.run();
-  CHECK(cl::listen_settings(l, "q2") != nullptr);
-  CHECK(!cl::listen_rules_set(l.opt));  // nothing asked: `map` is the single player's
-  cl::listen_take_sets(l, con);
-  CHECK(cl::listen_rules_set(l.opt));
-  CHECK(!cl::wants_campaign(l.opt));
-  CHECK(cl::listen_setting(l.opt, "fraglimit", "0") == "7");
-  // The window keeps none by those names, so they reach the game typed again; its own stay.
-  CHECK(con.cvars().find("fraglimit") == nullptr);
-  CHECK(con.cvars().find("my_own") != nullptr);
-  std::string told;
-  CHECK(cl::listen_setting_word(l, "fraglimit \"9\"", told));  // as `set` hands it on
-  CHECK(cl::listen_setting_word(l, "deathmatch \"0\"", told));
-  CHECK(cl::wants_campaign(l.opt));
-  CHECK(cl::listen_settings(l, "q2") != nullptr);
-  CHECK(cl::listen_setting_word(l, "fraglimit", told));
-  CHECK_MSG(told == "\"fraglimit\" is \"9\"", told);
-  const auto typed = cl::listen_typed_settings(l);
-  CHECK(std::count(typed.begin(), typed.end(),
-                   std::pair<std::string, std::string>("fraglimit", "9")) == 1);
-}
-
-// Quake's rules are a program's, read with the map: its settings are known by name all the same,
-// so `skill 2` typed at the title is the new game's.
-TEST(quakes_settings_typed_at_the_title_are_the_next_games) {
-  cl::Listen l;
-  std::string told;
-  CHECK(!cl::listen_setting_word(l, "skill 2", told));  // no game known yet
-  CHECK(cl::listen_settings(l, "q1") == nullptr);       // no rules for a menu to show
-  CHECK(cl::listen_setting_word(l, "skill 2", told));
-  CHECK(cl::listen_setting(l.opt, "skill", "1") == "2");
-  CHECK(cl::listen_setting_word(l, "skill", told));
-  CHECK_MSG(told == "\"skill\" is \"2\"", told);
-  CHECK(!cl::listen_setting_word(l, "capturelimit 3", told));
-  CHECK(cl::listen_settings(l, "q3") != nullptr);  // another game loaded: its own
-  CHECK(cl::listen_setting_word(l, "capturelimit 3", told));
 }

@@ -278,7 +278,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   // (host_dedicated.hpp), never read here behind the match played.
   if (!next_map.empty() && remote.active && !bench.active && adapter.game != nullptr &&
       adapter.game->module_rules) {
-    console.execute("hostdedicated " + next_map);
+    console.execute("hostdedicated " + next_map + cl::take_asked(listen.opt));
     next_map.clear();
   }
   const bool elsewhere = bench.active || remote.active || bench_map;  // the world is theirs

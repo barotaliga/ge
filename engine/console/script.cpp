@@ -404,13 +404,13 @@ void set_calc(Console& c, const Args& a) {
 
 void step(Console& c, const Args& a, double sign) {
   if (a.size() < 2) {
-    c.error(a[0] + " needs a cvar", "write `" + a[0] + " <name> [<by>]`");
+    c.error(a[0] + " needs a cvar", "usage: " + a[0] + " <name> [<by>]");
     return;
   }
   double x = 0, by = 1;
   parse_number(value_of(c, a[1]), x);
   if (a.size() > 2 && !parse_number(a[2], by)) {
-    c.error(a[0] + ": '" + a[2] + "' is not a number", "write `" + a[0] + " <name> [<by>]`");
+    c.error(a[0] + ": '" + a[2] + "' is not a number", "usage: " + a[0] + " <name> [<by>]");
     return;
   }
   store(c, a, a[1], number_text(x + sign * by));
@@ -419,13 +419,13 @@ void step(Console& c, const Args& a, double sign) {
 // `mul` and `div`: a cvar times or over a number (1 when left out).
 void scale(Console& c, const Args& a, bool over) {
   if (a.size() < 2) {
-    c.error(a[0] + " needs a cvar", "write `" + a[0] + " <name> [<by>]`");
+    c.error(a[0] + " needs a cvar", "usage: " + a[0] + " <name> [<by>]");
     return;
   }
   double x = 0, by = 1;
   parse_number(value_of(c, a[1]), x);
   if (a.size() > 2 && !parse_number(a[2], by)) {
-    c.error(a[0] + ": '" + a[2] + "' is not a number", "write `" + a[0] + " <name> [<by>]`");
+    c.error(a[0] + ": '" + a[2] + "' is not a number", "usage: " + a[0] + " <name> [<by>]");
     return;
   }
   if (over && by == 0) {

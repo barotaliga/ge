@@ -144,7 +144,7 @@ std::vector<std::string> speeds_report(const SpeedsWatch& w, int level, const Fr
   if (passes.size() > kDearest) passes.resize(kDearest);
   for (const PassStat* p : passes)
     out.push_back("  " + std::string(p->name) + ": " +
-                  (timed ? fixed(p->gpu_ms, 2) + " ms GPU, " : std::string()) +
+                  (std::isfinite(p->gpu_ms) ? fixed(p->gpu_ms, 2) + " ms GPU, " : std::string()) +
                   fixed(p->cpu_ms, 2) + " ms CPU, " + std::to_string(p->draws) + " draws, " +
                   std::to_string(p->dispatches) + " dispatches");
   return out;

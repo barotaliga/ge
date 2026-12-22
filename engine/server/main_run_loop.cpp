@@ -254,7 +254,9 @@ int ServerRun::frame() {
   print_lines();
   if (s.resting != was_resting)  // sv_bots_rest: only bots on, or a person back
     con.print(s.resting ? "Only bots are left, so the match rests until a player joins."
-                        : "A player is on: the match goes on.");
+              : game.people != nullptr && game.people(s.state) > 0
+                  ? "A player is on: the match goes on."
+                  : "The match no longer rests.");
   router_now = s.now_us;  // sv_open_port: the home router asked to forward the game port
   router_keep(router, c.offline || c.open_port == 0 ? 0 : static_cast<uint16_t>(c.port), c.gateway,
               router_now);

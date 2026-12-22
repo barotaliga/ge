@@ -11,8 +11,11 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
+#include <map>
 #include <memory>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -20,17 +23,21 @@
 #include <vector>
 
 #include "console/console.hpp"
+#include "console/manual.hpp"
 #include "console/view.hpp"
 #include "core/output.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/map_versions.hpp"
+#include "shooters_edge/client/host_local.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/client/team_point.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/server/rules_manual.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/search.hpp"
 
@@ -43,11 +50,105 @@ constexpr std::string_view kPlayWords[] = {
     "god",  "give", "notarget", "noclip",  "fly",         "kill",    "use",
     "drop", "wave", "tell",     "gamemap", "changelevel", "restart", "map_restart"};
 
+// Whether `name` is a setting of the server a game whose matches are its server's runs: its rules'
+// own, or one its server keeps beside them.
+bool server_has_setting(std::string_view game, std::string_view name) {
+  static std::map<std::string, std::set<std::string>, std::less<>> known;  // read once a game
+  auto at = known.find(game);
+  if (at == known.end()) {
+    std::vector<ge::console::ManualEntry> entries;
+    server::rules_manual(game, entries);
+    if (const NetModule* m = net_module(game); m != nullptr && m->server_manual != nullptr)
+      for (ge::console::ManualEntry& e : m->server_manual("")) entries.push_back(std::move(e));
+    std::set<std::string> names;
+    for (const ge::console::ManualEntry& e : entries) names.insert(e.name);
+    at = known.emplace(std::string(game), std::move(names)).first;
+  }
+  std::string low(name);
+  for (char& c : low) c = char(std::tolower(uint8_t(c)));
+  return at->second.count(low) != 0;
+}
+
 }  // namespace
+
+bool hosted_setting_word(ge::console::Console& con, client::Listen& listen, const Remote& remote,
+                         std::string_view profile, const std::string& line) {
+  const profiles::GameProfile& game = profiles::game_or_home(profile);
+  if (!game.module_rules) {
+    if (remote.active) return false;
+    if (client::listen_setting_word(con, listen, game.id, line)) return true;
+    // Quake's rules are a program, there to ask only once a map runs: its settings by the manual.
+    const std::string asked = line.substr(0, line.find_first_of(" \t"));
+    if (listen.server != nullptr || !server_has_setting(game.id, asked)) return false;
+    if (line.find_first_not_of(" \t", asked.size()) != std::string::npos)
+      listen.opt.console.push_back(line);
+    else
+      con.print("\"" + asked + "\" is \"" + client::listen_setting(listen.opt, asked, "") +
+                "\" for the next map");
+    return true;
+  }
+  client::LocalServer& own = client::local_server();
+  const bool on_own = remote.active && client::local_is(own, remote.server_name);
+  std::string name = line.substr(0, line.find_first_of(" \t"));
+  if ((remote.active && !on_own) || !server_has_setting(game.id, name)) return false;
+  if (on_own) {
+    own.run.console(line);  // answered by the window's next frame
+    return true;
+  }
+  // No match yet: kept for the next one's server.
+  for (char& c : name) c = char(std::tolower(uint8_t(c)));
+  const size_t at = line.find_first_not_of(" \t", name.size());
+  if (at != std::string::npos) {
+    std::string value = line.substr(at);
+    std::erase(value, '"');
+    listen.opt.asked[name] = std::move(value);
+  } else if (const auto it = listen.opt.asked.find(name); it != listen.opt.asked.end()) {
+    con.print("\"" + name + "\" is \"" + it->second + "\" for the next match");
+  } else {
+    con.print("\"" + name + "\" is the game's own for the next match");
+  }
+  return true;
+}
+
+void take_set_words(ge::console::Console& con, client::Listen& listen, const Remote& remote,
+                    const std::string* profile) {
+  using ge::console::Args;
+  using ge::console::Console;
+  for (const char* word : {"set", "seta"}) {
+    const auto was = con.commands().find(word);
+    if (was == con.commands().end()) continue;
+    const Console::Command old = was->second;
+    con.add_command(
+        word, old.help,
+        [&listen, &remote, profile, plain = old.fn, keeps = std::string_view(word) == "seta"](
+            Console& c, const Args& a) {
+          const ge::console::Cvar* own = a.size() >= 3 ? c.cvars().find(a[1]) : nullptr;
+          // A setting of the window's own, or a line a server sent: the console's word alone.
+          if (a.size() < 3 || a.source == ge::console::Source::server ||
+              (own != nullptr && (own->flags & ge::console::kCreated) == 0) ||
+              (own == nullptr && c.cvars().value_of(a[1]).has_value()))
+            return plain(c, a);
+          std::string value = a[2];  // every word after the name, as `set` takes it
+          for (size_t i = 3; i < a.size(); i++) value.append(" ").append(a[i]);
+          const bool bare = !value.empty() && value.find_first_of(" \t;") == std::string::npos;
+          const std::string line = a[1] + (bare ? " " + value : " \"" + value + "\"");
+          if (c.has_command(a[1])) {
+            // `deathmatch` and `coop` are the window's words for the next map.
+            if (a[1] != "deathmatch" && a[1] != "coop") return plain(c, a);
+            c.execute(line, a.source, a.where);
+            return;
+          }
+          if (!hosted_setting_word(c, listen, remote, *profile, line) || keeps) plain(c, a);
+        },
+        old.flags);
+    con.set_command_related(word, old.related);
+  }
+}
 
 void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
                       client::Listen& listen, Remote& remote, std::string& next_map,
-                      const std::function<bool(const std::string& line)>* first) {
+                      const std::function<bool(const std::string& line)>* first,
+                      const std::string* profile) {
   using CArgs = ge::console::Args;
   using Con = ge::console::Console;
   con.add_command("map", "map <name>: Plays the map. map arena is the built-in arena.",
@@ -78,20 +179,25 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
                   (set ? client::listen_setting(listen.opt, word, "0") : "0") + "\"");
         });
 
-  con.add_command("sv", "sv <line>: Sends a line to the server's console.",
-                  [&](Con& c, const CArgs& a) {
-                    std::string out;  // the administrator's words first (users, speedjump)
-                    if (client::listen_admin(listen, a.rest(0), out)) {
-                      for (size_t at = 0; at < out.size();) {
-                        const size_t end = std::min(out.find('\n', at), out.size());
-                        c.print(out.substr(at, end - at));
-                        at = end + 1;
-                      }
-                      return;
-                    }
-                    listen.opt.console.push_back(a.rest(0));
-                    if (listen.server) listen.rules->console(a.rest(0));
-                  });
+  con.add_command(
+      "sv", "sv <line>: Sends a line to the server's console.",
+      [&, profile](Con& c, const CArgs& a) {
+        std::string out;  // the administrator's words first (users, speedjump)
+        if (client::listen_admin(listen, a.rest(0), out)) {
+          for (size_t at = 0; at < out.size();) {
+            const size_t end = std::min(out.find('\n', at), out.size());
+            c.print(out.substr(at, end - at));
+            at = end + 1;
+          }
+          return;
+        }
+        // A setting's name alone is answered with what it is now.
+        if (profile != nullptr && !profiles::game_or_home(*profile).module_rules &&
+            client::listen_setting_word(c, listen, profiles::game_or_home(*profile).id, a.rest(0)))
+          return;
+        listen.opt.console.push_back(a.rest(0));
+        if (listen.server) listen.rules->console(a.rest(0));
+      });
 
   view.set_chat([&](ge::console::ChatTo to, std::string_view nick, std::string_view text) {
     using ge::console::ChatTo;
@@ -127,17 +233,15 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
                   });
   con.set_command_related("v_cshift", "gamma");
 
-  // Any other line the window does not know: a setting of its own server's, `pause`, or a word for
-  // Quake II's rules (`use Railgun`, `drop`).
-  con.set_unknown([&, first](const CArgs& a) {
+  // A setting of the server the window runs (`timelimit 10`) is set there. Any other line the
+  // window does not know is `pause`, or goes to Quake II's rules (`use Railgun`, `drop`).
+  con.set_unknown([&, first, profile](const CArgs& a) {
     if (first != nullptr && *first && (*first)(a.raw)) return true;
-    if (remote_rules_word(remote, a.raw)) {
-      if (remote.own_server) client::listen_keep_setting(listen, a.raw);
+    if (profile != nullptr && hosted_setting_word(con, listen, remote, *profile, a.raw))
       return true;
-    }
+    if (remote_rules_word(remote, a.raw)) return true;
     std::string said;
-    if (!remote.active && (client::listen_setting_word(listen, a.raw, said) ||
-                           client::listen_pause_word(listen, a.raw, said))) {
+    if (!remote.active && client::listen_pause_word(listen, a.raw, said)) {
       if (!said.empty()) con.print(said);
       return true;
     }
@@ -154,31 +258,7 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
     return true;
   });
 
-  // `set` (or `seta`) with a setting of the server the window runs, or of its next game's, sets it
-  // there, as its name alone does: the window has none by that name.
-  for (const char* word : {"set", "seta"}) {
-    const auto at = con.commands().find(word);
-    if (at == con.commands().end()) continue;
-    const Con::Command was = at->second;
-    con.add_command(
-        word, was.help,
-        [&listen, &remote, was](Con& c, const CArgs& a) {
-          std::string said;
-          const ge::console::Cvar* v = a.size() == 3 ? c.cvars().find(a[1]) : nullptr;
-          if (a.size() == 3 && (v == nullptr || c.created_at(v->name) != nullptr)) {
-            const std::string line = a[1] + " \"" + a[2] + "\"";
-            if (remote.active ? remote.own_server && remote_rules_word(remote, line)
-                              : client::listen_setting_word(listen, line, said)) {
-              if (remote.active) client::listen_keep_setting(listen, line);
-              return;
-            }
-          }
-          was.fn(c, a);
-        },
-        was.flags);
-    con.set_command_values(word, was.values);
-    con.set_command_related(word, was.related);
-  }
+  if (profile != nullptr) take_set_words(con, listen, remote, profile);
 
   // The vote on a setting (engine/server/vote.hpp): to the server joined, else the window's own.
   for (const char* word : {"vote", "yes", "no"})

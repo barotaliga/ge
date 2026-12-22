@@ -140,6 +140,7 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
          &notify_time_);
   v.bind({.name = "con_chat",
           .fallback = "0",
+          .flags = kArchive,
           .help = "What a line typed in the console without a / is: a command, or something said.",
           .kind = CvarKind::integer,
           .min = 0,

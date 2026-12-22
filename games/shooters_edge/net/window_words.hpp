@@ -7,10 +7,12 @@
 //   refused while watching a broadcast or with nobody to read it.
 // - `v_cshift <r> <g> <b> <strength>`: a tint over the view in open air (a mod stuffs it).
 // - `vote`, `yes`, `no`: the vote on a setting (engine/server/vote.hpp).
+// - A setting of the server the window runs (`timelimit 10`): set there.
 // - Any other word the window does not know: to Quake II's rules, then to the campaign's.
 //
 // ge:summary The window's own words over the game it plays: map, sv, chat, v_cshift, vote, the rest
 // ge:keywords map sv chat say say_team say_near v_cshift vote yes no unknown-word window-words
+// ge:keywords hosted_setting_word host-setting timelimit fraglimit
 // ge:skill shooter console
 // ge:test tests/shooters_edge_game_commands_test.cpp
 #pragma once
@@ -19,6 +21,7 @@
 
 #include <span>
 #include <string>
+#include <string_view>
 
 #include "shooters_edge/classic/content/files.hpp"
 
@@ -36,12 +39,28 @@ namespace shooters_edge::net {
 struct Remote;
 
 // The words above on `con` and the chat line on `view`, over `listen`, `remote` and the map asked
-// for next (`next_map`); each must outlive `con`. `first`, when set, sees a line the console does
-// not know before the games do (the window's own: `pause` over a demo played), true when it took
-// it.
+// for next (`next_map`); each must outlive `con`, as `profile` (the window's game, as it changes)
+// must, whose server's settings are then taken by name (`hosted_setting_word`). `first`, when set,
+// sees a line the console does not know before the games do (the window's own: `pause` over a demo
+// played), true when it took it.
 void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
                       client::Listen& listen, Remote& remote, std::string& next_map,
-                      const std::function<bool(const std::string& line)>* first = nullptr);
+                      const std::function<bool(const std::string& line)>* first = nullptr,
+                      const std::string* profile = nullptr);
+
+// A SERVER'S SETTING TYPED BY ITS NAME (`timelimit 10`) while the window hosts the match, or
+// before its next map: set on the window's own server as `sv timelimit 10` sets it, or described
+// when no value is given. `profile` is the window's game. False when the line names none, or on
+// someone else's server.
+bool hosted_setting_word(ge::console::Console& con, client::Listen& listen, const Remote& remote,
+                         std::string_view profile, const std::string& line);
+
+// `set timelimit 10` (and `seta`) over the console's own words: a name that is no setting of the
+// window's but one of the server it hosts goes there as `hosted_setting_word` sends it, on the
+// command line and in a cfg too. Any other name is the console's as before. `profile`, the
+// window's game as it changes, must outlive `con`, as the other two must.
+void take_set_words(ge::console::Console& con, client::Listen& listen, const Remote& remote,
+                    const std::string* profile);
 
 // The team chat's lines (client/team_chat.hpp) to the server joined, else to the match hosted: its
 // sending, whether a teammate is in the game, and the scene its %-codes read.

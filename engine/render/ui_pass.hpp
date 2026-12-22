@@ -35,7 +35,8 @@
 //
 // IMAGES. A box's `ui::Image` is uploaded the first time a list draws it and kept, keyed by its
 // address; it is uploaded again when its `revision` moves (or by `ui_image`) after its pixels
-// change. A picture the GPU already has
+// change, and dropped once no list has drawn it for `kUiPictureKeep` lists, so the pictures of a
+// game or a page long closed do not stay on the GPU. A picture the GPU already has
 // (the live frame under a menu) is bound to a key with `ui_texture`, and a box that names that
 // key draws it.
 //
@@ -127,9 +128,11 @@ struct UiPass {
     uint32_t width = 0, height = 0;
     uint64_t revision = 0;  // the image's when it was uploaded
     uint64_t serial = 0;    // the image's (ui/image.hpp): another image at its address is not it
-    bool external = false;  // bound by ui_texture: never uploaded from the image
+    bool external = false;  // bound by ui_texture: never uploaded from the image, never dropped
+    uint64_t used = 0;      // the last list that drew it (`lists`)
   };
   std::unordered_map<const ui::Image*, Picture> pictures;
+  uint64_t lists = 0;  // the lists prepared
   wgpu::BindGroup blank;
 
   // The prepared list: its instances and paints (kept for their capacity) and its draws.
@@ -144,6 +147,10 @@ struct UiPass {
   std::vector<Range> ranges;
   uint32_t width = 0, height = 0;
 };
+
+// The lists prepared without a picture before its texture is dropped (it is uploaded again if a
+// list draws it after): over five minutes of frames at 60 a second, over one at 300.
+inline constexpr uint64_t kUiPictureKeep = 20000;
 
 // Which of the pass's four blend states (UiPass::p_blend) a box in mode `b` draws with.
 uint32_t ui_blend_pipeline(ui::Blend b);
