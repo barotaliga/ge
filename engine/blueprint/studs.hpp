@@ -9,6 +9,7 @@
 // ge:summary Rivets found by their painted shading, lifted from the source, stamped back as domes
 // ge:keywords stud rivet bolt dome template matching primitive recognition stamp blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #pragma once
 
 #include <vector>

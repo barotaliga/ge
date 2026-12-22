@@ -3,6 +3,7 @@
 // ge:summary Blades hashed off each texel, the topmost found a sample, two by two samples a pixel
 // ge:keywords strokes blade hash taper bend supersample grass blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/strokes.hpp"
 
 #include <cmath>
@@ -16,8 +17,8 @@ constexpr int kBlades = 3;  // a texel
 constexpr int kReach = 3;   // texels a blade can lie from its root
 
 struct Blade {
-  float rx = 0, ry = 0;      // the root in its texel
-  float dx = 0, dy = 1;      // its way, unit
+  float rx = 0, ry = 0;  // the root in its texel
+  float dx = 0, dy = 1;  // its way, unit
   float inv_length = 0, bend = 0, width = 0, lift = 0;
   Lab colour;
 };
@@ -25,7 +26,8 @@ struct Blade {
 
 void grow_blades(Marks& marks, const Structure& s, const Plane& where, int scale, uint32_t seed) {
   const int tw = s.grain.l.w, th = s.grain.l.h, w = tw * scale, h = th * scale;
-  const Plane l = shrunk(s.drawing.l, scale), a = shrunk(s.drawing.a, scale), b = shrunk(s.drawing.b, scale);
+  const Plane l = shrunk(s.drawing.l, scale), a = shrunk(s.drawing.a, scale),
+              b = shrunk(s.drawing.b, scale);
   std::vector<Blade> blades(l.v.size() * kBlades);
   for (size_t t = 0; t < l.v.size(); ++t) {
     const Lab own = Lab{l.v[t], a.v[t], b.v[t]} + s.grain.get(t);
@@ -58,8 +60,11 @@ void grow_blades(Marks& marks, const Structure& s, const Plane& where, int scale
         Lab sum{0, 0, 0};
         float rise = 0, ridge = 0, share = 0;
         for (int sample = 0; sample < 4; ++sample) {
-          const float px = (static_cast<float>(x) + 0.25f + 0.5f * static_cast<float>(sample & 1)) / static_cast<float>(scale);
-          const float py = (static_cast<float>(y) + 0.25f + 0.5f * static_cast<float>(sample >> 1)) / static_cast<float>(scale);
+          const float px = (static_cast<float>(x) + 0.25f + 0.5f * static_cast<float>(sample & 1)) /
+                           static_cast<float>(scale);
+          const float py =
+              (static_cast<float>(y) + 0.25f + 0.5f * static_cast<float>(sample >> 1)) /
+              static_cast<float>(scale);
           const int cx = static_cast<int>(px), cy = static_cast<int>(py);
           float top = -1e9f, along = 0, side = 0;
           const Blade* over = nullptr;
@@ -67,7 +72,8 @@ void grow_blades(Marks& marks, const Structure& s, const Plane& where, int scale
             for (int i = -kReach; i <= kReach; ++i) {
               const Blade* q = &blades[l.index(wrap(cx + i, tw), wrap(cy + j, th)) * kBlades];
               for (int k = 0; k < kBlades; ++k, ++q) {
-                const float ox = px - static_cast<float>(cx + i) - q->rx, oy = py - static_cast<float>(cy + j) - q->ry;
+                const float ox = px - static_cast<float>(cx + i) - q->rx,
+                            oy = py - static_cast<float>(cy + j) - q->ry;
                 const float t = (ox * q->dx + oy * q->dy) * q->inv_length;
                 if (t < 0 || t > 1) continue;
                 const float lift = q->lift + 0.35f * t;

@@ -4,13 +4,14 @@
 // ge:keywords trace region-merging heap crack-following corner-detection straighten scanline-fill
 // ge:keywords blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/trace.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <unordered_map>
 #include <map>
 #include <queue>
+#include <unordered_map>
 
 #include "core/parallel.hpp"
 
@@ -140,10 +141,18 @@ struct Walker {
   // The texels beside the step from corner (x, y) in direction d.
   void sides(int x, int y, int d, int& lx, int& ly, int& rx, int& ry) const {
     switch (d) {
-      case 0: lx = x, ly = y - 1, rx = x, ry = y; break;
-      case 1: lx = x, ly = y, rx = x - 1, ry = y; break;
-      case 2: lx = x - 1, ly = y, rx = x - 1, ry = y - 1; break;
-      default: lx = x - 1, ly = y - 1, rx = x, ry = y - 1; break;
+      case 0:
+        lx = x, ly = y - 1, rx = x, ry = y;
+        break;
+      case 1:
+        lx = x, ly = y, rx = x - 1, ry = y;
+        break;
+      case 2:
+        lx = x - 1, ly = y, rx = x - 1, ry = y - 1;
+        break;
+      default:
+        lx = x - 1, ly = y - 1, rx = x, ry = y - 1;
+        break;
     }
   }
   bool crack(int x, int y, int d) const {
@@ -313,7 +322,8 @@ void straighten(std::vector<Border>& borders, const std::vector<Strand>& strands
       if (k < 3) continue;
       const auto pull = [&](int at, size_t end, size_t beside) {
         Knot& j = knot[n_of(at)];
-        if (j.arms < 4) j.pull[j.arms++] = {q[beside].x - t.home[end].x, q[beside].y - t.home[end].y};
+        if (j.arms < 4)
+          j.pull[j.arms++] = {q[beside].x - t.home[end].x, q[beside].y - t.home[end].y};
       };
       if (t.from >= 0) pull(t.from, 0, 1);
       if (t.to >= 0) pull(t.to, n_of(k - 1), n_of(k - 2));
@@ -378,7 +388,8 @@ void find_shading(Shapes& s, const LabPlanes& p) {
   const size_t n = s.regions.size();
   s.shaded.assign((n * n + 63) / 64, 0);
   struct Step {
-    Lab at{0, 0, 0}, over{0, 0, 0};  // summed over the border: across it, and a texel wider each way
+    Lab at{0, 0, 0},
+        over{0, 0, 0};  // summed over the border: across it, and a texel wider each way
     float count = 0;
   };
   std::unordered_map<size_t, Step> steps;
@@ -386,7 +397,9 @@ void find_shading(Shapes& s, const LabPlanes& p) {
     for (int x = 0; x < s.w; ++x)
       for (int d = 0; d < 2; ++d) {
         const int dx = d == 0 ? 1 : 0, dy = 1 - dx;
-        const auto texel = [&](int k) { return p.l.index(wrap(x + k * dx, s.w), wrap(y + k * dy, s.h)); };
+        const auto texel = [&](int k) {
+          return p.l.index(wrap(x + k * dx, s.w), wrap(y + k * dy, s.h));
+        };
         const int a = s.label[texel(0)], b = s.label[texel(1)];
         if (a == b) continue;
         Lab at = p.get(texel(1)) - p.get(texel(0)), over = p.get(texel(2)) - p.get(texel(-1));
@@ -395,7 +408,8 @@ void find_shading(Shapes& s, const LabPlanes& p) {
         t.at = t.at + at, t.over = t.over + over, t.count += 1;
       }
   for (const auto& [pair, t] : steps) {
-    const float at = std::sqrt(dot(t.at, t.at)) / t.count, over = std::sqrt(dot(t.over, t.over)) / t.count;
+    const float at = std::sqrt(dot(t.at, t.at)) / t.count,
+                over = std::sqrt(dot(t.over, t.over)) / t.count;
     if (at > 0.025f && at > 0.44f * over) continue;
     const size_t a = pair / n, b = pair % n;
     for (const size_t bit : {a * n + b, b * n + a}) s.shaded[bit >> 6] |= uint64_t{1} << (bit & 63);
@@ -443,7 +457,8 @@ void trace_borders(Shapes& s, const LabPlanes& p) {
     if (!closed) strand.to = walk.texel(x, y);
     strand.home = b.points;
     const Point &first = b.points.front(), &last = b.points.back();
-    strand.ring = closed && std::fabs(first.x - last.x) < 2.0f && std::fabs(first.y - last.y) < 2.0f;
+    strand.ring =
+        closed && std::fabs(first.x - last.x) < 2.0f && std::fabs(first.y - last.y) < 2.0f;
     strands.push_back(std::move(strand));
     s.borders.push_back(std::move(b));
   };

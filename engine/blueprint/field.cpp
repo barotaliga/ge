@@ -3,6 +3,7 @@
 // ge:summary Coverage from the filled labels, and the plane fits weighted by region
 // ge:keywords field coverage moving-least-squares gaussian region weight blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/field.hpp"
 
 #include <algorithm>

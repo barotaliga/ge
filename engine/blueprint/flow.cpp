@@ -3,6 +3,7 @@
 // ge:summary The structure tensor's minor axis, streamlines averaged, and min/max steps across them
 // ge:keywords flow structure-tensor eigenvector streamline shock-filter laplacian blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/flow.hpp"
 
 #include <algorithm>
@@ -48,8 +49,9 @@ Flow flow_of(const LabPlanes& p, float near, float scale) {
     for (int x = 0; x < w; ++x) {
       const size_t i = p.l.index(x, y);
       for (const Plane* q : planes) {
-        const float a = q->wrapped(x - 1, y - 1), b = q->wrapped(x, y - 1), c = q->wrapped(x + 1, y - 1),
-                    d = q->wrapped(x - 1, y), e = q->wrapped(x + 1, y), f = q->wrapped(x - 1, y + 1),
+        const float a = q->wrapped(x - 1, y - 1), b = q->wrapped(x, y - 1),
+                    c = q->wrapped(x + 1, y - 1), d = q->wrapped(x - 1, y),
+                    e = q->wrapped(x + 1, y), f = q->wrapped(x - 1, y + 1),
                     g = q->wrapped(x, y + 1), k = q->wrapped(x + 1, y + 1);
         const float gx = 0.1875f * (c + k - a - f) * 0.5f + 0.3125f * (e - d);
         const float gy = 0.1875f * (f + k - a - c) * 0.5f + 0.3125f * (g - b);
@@ -73,8 +75,10 @@ Flow flow_of(const LabPlanes& p, float near, float scale) {
       float ax = big - c, ay = b;
       if (a < c) ax = b, ay = big - a;
       const float n = std::sqrt(ax * ax + ay * ay);
-      if (n > 1e-12f) f.x.v[i] = -ay / n, f.y.v[i] = ax / n;
-      else f.x.v[i] = 1, f.y.v[i] = 0;
+      if (n > 1e-12f)
+        f.x.v[i] = -ay / n, f.y.v[i] = ax / n;
+      else
+        f.x.v[i] = 1, f.y.v[i] = 0;
       f.sure.v[i] = root / (a + c + 1e-9f);
       f.slope.v[i] = std::sqrt(big) * scale;
     }
@@ -95,7 +99,8 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how, float grain) {
     each_row(h, [&](int y) {
       for (int x = 0; x < w; ++x) {
         const size_t i = p.l.index(x, y);
-        const float amount = ramp(low * 0.7f, high * 0.8f, f.slope.v[i]) * ramp(0.25f, 0.7f, f.sure.v[i]);
+        const float amount =
+            ramp(low * 0.7f, high * 0.8f, f.slope.v[i]) * ramp(0.25f, 0.7f, f.sure.v[i]);
         if (amount <= 0) continue;
         float sum[3] = {p.l.v[i], p.a.v[i], p.b.v[i]}, n = 1;
         for (int side = -1; side <= 1; side += 2) {
@@ -109,7 +114,10 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how, float grain) {
             for (int c = 0; c < 3; ++c) sum[c] += g * read(*planes[c], at);
             n += g;
             // The next step's way, turned to go on forwards; a line that turns hard stops there.
-            const size_t j = at.k[0] > 0.25f ? at.i[0] : at.k[1] > 0.25f ? at.i[1] : at.k[2] > 0.25f ? at.i[2] : at.i[3];
+            const size_t j = at.k[0] > 0.25f   ? at.i[0]
+                             : at.k[1] > 0.25f ? at.i[1]
+                             : at.k[2] > 0.25f ? at.i[2]
+                                               : at.i[3];
             float nx = f.x.v[j], ny = f.y.v[j];
             const float dot = nx * tx + ny * ty;
             if (std::fabs(dot) < 0.85f) break;
@@ -148,9 +156,9 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how, float grain) {
           }
           if (pick == nullptr) continue;
           // An edge blurred over a texel bends sharply for its slope; shading hardly bends.
-          const float q = amount * ramp(0.06f, 0.30f, std::fabs(curve) / (0.4f * f.slope.v[i] + 1e-6f));
-          for (int c = 0; c < 3; ++c)
-            planes[c]->v[i] = mix(src[c]->v[i], read(*src[c], *pick), q);
+          const float q =
+              amount * ramp(0.06f, 0.30f, std::fabs(curve) / (0.4f * f.slope.v[i] + 1e-6f));
+          for (int c = 0; c < 3; ++c) planes[c]->v[i] = mix(src[c]->v[i], read(*src[c], *pick), q);
         }
       });
     }

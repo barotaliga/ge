@@ -7,6 +7,7 @@
 // ge:summary The materials a texture is made of, from its name and its colours, and how each breaks up
 // ge:keywords material kind classify name rust verdigris moss metal stone wood grass blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #pragma once
 
 #include <string_view>
@@ -15,24 +16,37 @@
 
 namespace ge::blueprint {
 
-enum class Kind { unknown, stone, brick, plaster, metal, wood, dirt, grass, glass, fluid, cloth, count };
+enum class Kind {
+  unknown,
+  stone,
+  brick,
+  plaster,
+  metal,
+  wood,
+  dirt,
+  grass,
+  glass,
+  fluid,
+  cloth,
+  count
+};
 std::string_view kind_name(Kind k);
 Kind kind_of_name(std::string_view texture_name);
 
 // How a material looks closer than its source shows.
 struct Habit {
   // The flakes a texel's grain breaks into.
-  float ragged = 0.5f;    // how far a flake's outline strays, texels
-  float crisp = 6.0f;     // how hard a flake's edge is
-  float stretch = 1.0f;   // how much longer than wide, along the fibres
+  float ragged = 0.5f;   // how far a flake's outline strays, texels
+  float crisp = 6.0f;    // how hard a flake's edge is
+  float stretch = 1.0f;  // how much longer than wide, along the fibres
   // The finer grain nobody drew: its strength against the grain that was, and its shape.
   float fine = 0.5f;
-  float pits = 0.0f;      // -1 raised grit .. 1 pits
-  float fibre = 0.0f;     // 0 even .. 1 all along the fibres
-  float facet = 0.0f;     // how steeply a flake leans, a slope: stone breaks into planes
-  float scratches = 0.0f; // long thin cuts across the grain
-  float wear = 0.0f;      // how much a proud edge is rubbed bright and smooth
-  float lamp = 0.05f;     // how strongly the painter's lamp lights the marks in the colour map
+  float pits = 0.0f;       // -1 raised grit .. 1 pits
+  float fibre = 0.0f;      // 0 even .. 1 all along the fibres
+  float facet = 0.0f;      // how steeply a flake leans, a slope: stone breaks into planes
+  float scratches = 0.0f;  // long thin cuts across the grain
+  float wear = 0.0f;       // how much a proud edge is rubbed bright and smooth
+  float lamp = 0.05f;      // how strongly the painter's lamp lights the marks in the colour map
   // Depth, texels a unit of lightness, for the flakes and for the fine grain.
   float flake_relief = 2.0f;
   float fine_relief = 2.0f;
@@ -44,10 +58,10 @@ const Habit& habit_of(Kind k);
 
 struct Makeup {
   Kind kind = Kind::unknown;
-  Plane rust;     // 0..1 a texel: a warm crust on metal
-  Plane growth;   // 0..1 a texel: moss on stone, verdigris on metal
-  Plane coat;     // 0..1 a texel: paint over metal
-  Plane blades;   // 0..1 a texel: where grass grows, in a texture that holds some
+  Plane rust;              // 0..1 a texel: a warm crust on metal
+  Plane growth;            // 0..1 a texel: moss on stone, verdigris on metal
+  Plane coat;              // 0..1 a texel: paint over metal
+  Plane blades;            // 0..1 a texel: where grass grows, in a texture that holds some
   Plane fibre_x, fibre_y;  // the way the fibres run, a texel each, unit
 };
 // `hint` is what the caller knows (Kind::unknown when nothing).

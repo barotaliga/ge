@@ -3,6 +3,7 @@
 // ge:summary Paint edges removed by a gradient solve, the lamp picked by evidence, height solved
 // ge:keywords relief retinex gradient poisson lamp-direction shape-from-shading joints blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/relief.hpp"
 
 #include <algorithm>
@@ -83,8 +84,7 @@ Relief read_relief(const LabPlanes& p, const Plane& noise, int scale) {
   }
   r.lit = ramp(0.40f, 0.62f, r.lit);
   // Lightness to slope: a painter's full light-to-dark step is about a 45 degree edge.
-  Plane slope = height_from_shade(r.shade, r.lamp.x, r.lamp.y, 0.35f,
-                                  0.02f / (k * k));
+  Plane slope = height_from_shade(r.shade, r.lamp.x, r.lamp.y, 0.35f, 0.02f / (k * k));
   const float gain = 4.5f / k;  // a height in pixels to one in texels, times the slope
   Plane joints = r.shade;
   const Plane fine = blurred(r.shade, 0.25f * k), mid = blurred(r.shade, 4.0f * k);
@@ -94,8 +94,8 @@ Relief read_relief(const LabPlanes& p, const Plane& noise, int scale) {
   }
   r.height = Plane(p.l.w, p.l.h);
   for (size_t i = 0; i < r.height.v.size(); ++i)
-    r.height.v[i] = gain * slope.v[i] * mix(0.35f, 1.0f, r.lit) +
-                    8.0f * joints.v[i] * mix(1.0f, 0.55f, r.lit);
+    r.height.v[i] =
+        gain * slope.v[i] * mix(0.35f, 1.0f, r.lit) + 8.0f * joints.v[i] * mix(1.0f, 0.55f, r.lit);
   const float m = mean_of(r.height);
   for (float& x : r.height.v) x -= m;
   return r;

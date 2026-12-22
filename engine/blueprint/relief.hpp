@@ -8,6 +8,7 @@
 // ge:summary Height from the light painted into a texture: paint taken out, slope solved, joints cut
 // ge:keywords relief height shape-from-shading painted-light bevel joint cavity depth lamp blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #pragma once
 
 #include "blueprint/colour.hpp"
@@ -16,10 +17,10 @@
 namespace ge::blueprint {
 
 struct Relief {
-  Plane height;     // in texels of the source, mean 0: how far proud
-  Plane shade;      // the painted light, in OKLab lightness, mean 0
-  Point lamp;       // the way the painted light travels over the tile (y down), unit
-  float lit = 0;    // 0..1: how much the painting is lit from one side, against dark in its joints
+  Plane height;   // in texels of the source, mean 0: how far proud
+  Plane shade;    // the painted light, in OKLab lightness, mean 0
+  Point lamp;     // the way the painted light travels over the tile (y down), unit
+  float lit = 0;  // 0..1: how much the painting is lit from one side, against dark in its joints
 };
 
 // `picture` at `scale` pixels a source texel.

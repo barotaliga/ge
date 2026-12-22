@@ -3,6 +3,7 @@
 // ge:summary Region fields grown, standout texels cored back in, lines redrawn, the grain left over
 // ge:keywords structure coring residual back-projection grain deviation blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/structure.hpp"
 
 #include <algorithm>
@@ -17,7 +18,8 @@ namespace ge::blueprint {
 namespace {
 LabPlanes left_over(const LabPlanes& source, const LabPlanes& drawing, int scale) {
   LabPlanes r(source.l.w, source.l.h);
-  const Plane small[3] = {shrunk(drawing.l, scale), shrunk(drawing.a, scale), shrunk(drawing.b, scale)};
+  const Plane small[3] = {shrunk(drawing.l, scale), shrunk(drawing.a, scale),
+                          shrunk(drawing.b, scale)};
   for (size_t i = 0; i < r.l.v.size(); ++i) {
     r.l.v[i] = source.l.v[i] - small[0].v[i];
     r.a.v[i] = source.a.v[i] - small[1].v[i];
@@ -54,7 +56,8 @@ Plane usual(const Plane& p) {
 // A texel's line was a thinner, stronger one before it was averaged into the texel: each ridge of
 // what is added is drawn in towards its crest and deepened there.
 void add_thin(LabPlanes& to, const LabPlanes& what, int scale) {
-  const Plane l = grown_true(what.l, scale), a = grown_true(what.a, scale), b = grown_true(what.b, scale);
+  const Plane l = grown_true(what.l, scale), a = grown_true(what.a, scale),
+              b = grown_true(what.b, scale);
   Plane power(l.w, l.h);
   for (size_t i = 0; i < power.v.size(); ++i) power.v[i] = l.v[i] * l.v[i];
   power = blurred(power, 0.75f * static_cast<float>(scale));
@@ -153,7 +156,8 @@ LabPlanes undithered(const LabPlanes& source) {
   LabPlanes out = source;
   for (size_t i = 0; i < out.l.v.size(); ++i) {
     const Lab n = near.get(i), v = wide.get(i), patch = n - v;
-    const float paint = ramp(0.5f, 1.3f, std::sqrt(dot(patch, patch)) / (0.45f * noise.v[i] + 0.004f));
+    const float paint =
+        ramp(0.5f, 1.3f, std::sqrt(dot(patch, patch)) / (0.45f * noise.v[i] + 0.004f));
     const float own = ramp(2.5f, 4.0f, size.v[i] / (noise.v[i] + 0.006f));
     out.set(i, v + patch * paint + lost.get(i) * own);
   }

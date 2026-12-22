@@ -3,6 +3,7 @@
 // ge:summary The painter's rivet as a template: normalised correlation, a least squares fit, a stamp
 // ge:keywords stud rivet dome template correlation inpaint stamp blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/studs.hpp"
 
 #include <algorithm>
@@ -14,10 +15,10 @@ namespace {
 
 constexpr std::array<float, 4> kRadii = {1.5f, 1.9f, 2.4f, 3.0f};
 constexpr std::array<Point, 3> kLamps = {{{0.0f, 1.0f}, {0.6f, 0.8f}, {-0.6f, 0.8f}}};
-constexpr float kSure = 0.80f;    // likeness enough by itself
-constexpr float kAmong = 0.66f;   // enough among others of its size
+constexpr float kSure = 0.80f;   // likeness enough by itself
+constexpr float kAmong = 0.66f;  // enough among others of its size
 constexpr float kLeastLight = 0.05f;
-constexpr float kShadow = 3.0f;   // how far the shadow runs, radii
+constexpr float kShadow = 3.0f;  // how far the shadow runs, radii
 
 // The light on the painter's rivet at u, v (radii from its middle): 0 is a flat face. A cap lit
 // on the side to the lamp, dark all around and under it, and a narrower shadow running off.
@@ -32,9 +33,9 @@ float painted(float u, float v, Point lamp) {
 }
 
 struct Window {
-  int near = 0, far = 0;            // texels from the middle, against and along the lamp
-  std::vector<float> want;          // the pattern, mean 0 and length 1
-  std::vector<float> plain;         // as painted
+  int near = 0, far = 0;     // texels from the middle, against and along the lamp
+  std::vector<float> want;   // the pattern, mean 0 and length 1
+  std::vector<float> plain;  // as painted
 };
 
 Window window_of(float r, Point lamp, float ox, float oy) {
@@ -48,7 +49,8 @@ Window window_of(float r, Point lamp, float ox, float oy) {
       for (int j = 0; j < 4; ++j)
         for (int i = 0; i < 4; ++i)
           sum += painted((static_cast<float>(x) + 0.25f * static_cast<float>(i) - 0.375f - ox) / r,
-                         (static_cast<float>(y) + 0.25f * static_cast<float>(j) - 0.375f - oy) / r, lamp);
+                         (static_cast<float>(y) + 0.25f * static_cast<float>(j) - 0.375f - oy) / r,
+                         lamp);
       w.plain.push_back(sum / 16);
       mean += sum / 16;
     }
@@ -70,7 +72,8 @@ std::vector<Stud> search(const LabPlanes& p, Point lamp) {
   const int w = p.l.w, h = p.l.h;
   for (const float r : kRadii)
     for (int half = 0; half < 4; ++half) {
-      const float ox = 0.5f * static_cast<float>(half & 1), oy = 0.5f * static_cast<float>(half >> 1);
+      const float ox = 0.5f * static_cast<float>(half & 1),
+                  oy = 0.5f * static_cast<float>(half >> 1);
       const Window win = window_of(r, lamp, ox, oy);
       const float count = static_cast<float>(win.want.size());
       for (int cy = 0; cy < h; ++cy)
@@ -91,8 +94,12 @@ std::vector<Stud> search(const LabPlanes& p, Point lamp) {
           pp -= pm * pm / count;
           const float light = match / std::sqrt(pp);
           if (light < kLeastLight) continue;
-          found.push_back({static_cast<float>(cx) + 0.5f + ox, static_cast<float>(cy) + 0.5f + oy, r,
-                           {(sum - light * pm) / count, 0, 0}, light, likeness});
+          found.push_back({static_cast<float>(cx) + 0.5f + ox,
+                           static_cast<float>(cy) + 0.5f + oy,
+                           r,
+                           {(sum - light * pm) / count, 0, 0},
+                           light,
+                           likeness});
         }
     }
   std::sort(found.begin(), found.end(), [](const Stud& a, const Stud& b) {
@@ -111,7 +118,8 @@ std::vector<Stud> search(const LabPlanes& p, Point lamp) {
   std::vector<Stud> sure;
   for (const Stud& s : kept) {
     const auto alike = std::count_if(kept.begin(), kept.end(), [&](const Stud& o) {
-      return o.likeness > kSure - 0.06f && std::fabs(o.r - s.r) < 0.6f && o.light > 0.5f * s.light && o.light < 2 * s.light;
+      return o.likeness > kSure - 0.06f && std::fabs(o.r - s.r) < 0.6f &&
+             o.light > 0.5f * s.light && o.light < 2 * s.light;
     });
     if (s.likeness > kSure || alike >= 2) sure.push_back(s);
   }
@@ -136,7 +144,8 @@ Studs find_studs(const LabPlanes& source) {
     const int cx = static_cast<int>(s.x), cy = static_cast<int>(s.y);
     for (int y = -reach; y <= reach; ++y)
       for (int x = -reach; x <= reach; ++x) {
-        const float dx = static_cast<float>(cx + x) + 0.5f - s.x, dy = static_cast<float>(cy + y) + 0.5f - s.y;
+        const float dx = static_cast<float>(cx + x) + 0.5f - s.x,
+                    dy = static_cast<float>(cy + y) + 0.5f - s.y;
         if (dx * dx + dy * dy > s.r * s.r) continue;
         a += source.a.wrapped(cx + x, cy + y), b += source.b.wrapped(cx + x, cy + y), n += 1;
       }
@@ -155,8 +164,10 @@ LabPlanes without_studs(const LabPlanes& source, const Studs& studs) {
         float dx = static_cast<float>(x) + 0.5f - s.x, dy = static_cast<float>(y) + 0.5f - s.y;
         dx -= static_cast<float>(w) * std::floor(dx / static_cast<float>(w) + 0.5f);
         dy -= static_cast<float>(h) * std::floor(dy / static_cast<float>(h) + 0.5f);
-        const float down = dx * studs.lamp.x + dy * studs.lamp.y, side = std::fabs(dy * studs.lamp.x - dx * studs.lamp.y);
-        if (dx * dx + dy * dy < (s.r + 0.6f) * (s.r + 0.6f) || (down > 0 && down < kShadow * s.r && side < s.r))
+        const float down = dx * studs.lamp.x + dy * studs.lamp.y,
+                    side = std::fabs(dy * studs.lamp.x - dx * studs.lamp.y);
+        if (dx * dx + dy * dy < (s.r + 0.6f) * (s.r + 0.6f) ||
+            (down > 0 && down < kShadow * s.r && side < s.r))
           keep.v[keep.index(x, y)] = 0;
       }
   LabPlanes out = source;
@@ -171,7 +182,8 @@ LabPlanes without_studs(const LabPlanes& source, const Studs& studs) {
     }
     for (size_t i = 0; i < done.v.size(); ++i)
       if (done.v[i] < 0.5f && weight.v[i] > 0.08f) {
-        out.set(i, {part[0].v[i] / weight.v[i], part[1].v[i] / weight.v[i], part[2].v[i] / weight.v[i]});
+        out.set(i, {part[0].v[i] / weight.v[i], part[1].v[i] / weight.v[i],
+                    part[2].v[i] / weight.v[i]});
         done.v[i] = 1;
       }
   }
@@ -201,10 +213,12 @@ void stamp_studs(LabPlanes& colour, Plane& dome, Plane& cover, const Studs& stud
         if (in > 0) {
           const float light = painted(std::min(1.0f, 0.99f / std::max(far, 0.99f)) * u,
                                       std::min(1.0f, 0.99f / std::max(far, 0.99f)) * v, studs.lamp);
-          const Lab head{mix(ground, s.paint.l, 0.6f) + s.light * light, mix(c.a, s.paint.a, 0.6f), mix(c.b, s.paint.b, 0.6f)};
+          const Lab head{mix(ground, s.paint.l, 0.6f) + s.light * light, mix(c.a, s.paint.a, 0.6f),
+                         mix(c.b, s.paint.b, 0.6f)};
           c = c * (1 - in) + head * in;
           const float flat = far * far;
-          dome.v[i] = std::max(dome.v[i], 0.55f * s.r * std::max(0.0f, 1 - flat * flat) + 0.12f * s.r * in);
+          dome.v[i] =
+              std::max(dome.v[i], 0.55f * s.r * std::max(0.0f, 1 - flat * flat) + 0.12f * s.r * in);
           cover.v[i] = std::max(cover.v[i], in);
         }
         colour.set(i, c);

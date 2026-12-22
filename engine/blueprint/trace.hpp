@@ -9,6 +9,7 @@
 // ge:keywords trace vectorize vectorise region segmentation merge mumford-shah contour border
 // ge:keywords curve corner polyline outline scanline rasterize blueprint label
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #pragma once
 
 #include <cstdint>

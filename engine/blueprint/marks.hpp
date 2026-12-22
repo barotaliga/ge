@@ -7,6 +7,7 @@
 // ge:summary The source's grain broken into flakes and finer grain shaped by the material, for every map
 // ge:keywords marks flakes mosaic cells grit pits fibres scratches grain synthesis blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #pragma once
 
 #include "blueprint/material.hpp"

@@ -3,6 +3,7 @@
 // ge:summary The planes' definitions: separable blur, cubic grow, mixed-radix FFT, solves
 // ge:keywords plane blur fft mixed-radix poisson periodic-solve cubic blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/plane.hpp"
 
 #include <algorithm>
@@ -198,7 +199,8 @@ float deviation_of(const Plane& p) {
 
 float quantile(const Plane& p, float share) {
   std::vector<float> s = p.v;
-  const size_t k = std::min(s.size() - 1, static_cast<size_t>(share * static_cast<float>(s.size())));
+  const size_t k =
+      std::min(s.size() - 1, static_cast<size_t>(share * static_cast<float>(s.size())));
   std::nth_element(s.begin(), s.begin() + static_cast<std::ptrdiff_t>(k), s.end());
   return s[k];
 }
@@ -210,8 +212,8 @@ Plane height_from_shade(const Plane& shade, float dx, float dy, float cross, flo
       const double u = bin(x, shade.w), v = bin(y, shade.h);
       const double along = u * static_cast<double>(dx) + v * static_cast<double>(dy);
       const double over = u * static_cast<double>(dy) - v * static_cast<double>(dx);
-      const double d = along * along + static_cast<double>(cross) * over * over +
-                       static_cast<double>(floor_);
+      const double d =
+          along * along + static_cast<double>(cross) * over * over + static_cast<double>(floor_);
       a[shade.index(x, y)] *= C(0.0, -along) / d;
     }
   a[0] = 0;

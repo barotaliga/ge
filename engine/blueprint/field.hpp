@@ -6,6 +6,7 @@
 // ge:summary Region-bound moving least squares: a plane a texel grown to any scale, borders crisp
 // ge:keywords field region-aware moving-least-squares upsample edge-preserving coverage blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #pragma once
 
 #include <span>

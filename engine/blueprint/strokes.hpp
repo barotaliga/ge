@@ -6,6 +6,7 @@
 // ge:summary Grass drawn as blades, each the colour of the texel it grew from
 // ge:keywords strokes blades grass tuft layering root tip blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #pragma once
 
 #include "blueprint/marks.hpp"

@@ -3,6 +3,7 @@
 // ge:summary The steps in order, the colour held to its source, the maps written off one height
 // ge:keywords grow back-projection occlusion normal roughness metal delight blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/draw.hpp"
 
 #include <algorithm>
@@ -24,7 +25,8 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   const LabPlanes lines = combed(source);
   Shapes shapes = merge_regions(lines, kMerge, kLeastTexels);
   LabPlanes between(source.l.w, source.l.h);
-  for (size_t i = 0; i < source.l.v.size(); ++i) between.set(i, (source.get(i) + lines.get(i)) * 0.5f);
+  for (size_t i = 0; i < source.l.v.size(); ++i)
+    between.set(i, (source.get(i) + lines.get(i)) * 0.5f);
   trace_borders(shapes, between);
   find_shading(shapes, between);
   const Structure s = build_structure(source, shapes, o.scale);
@@ -49,15 +51,19 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   for (int y = 0; y < g.h; ++y)
     for (int x = 0; x < g.w; ++x) {
       const size_t i = lit.index(x, y);
-      const float gx = 0.5f * px * (marks.height.wrapped(x + 1, y) - marks.height.wrapped(x - 1, y));
-      const float gy = 0.5f * px * (marks.height.wrapped(x, y + 1) - marks.height.wrapped(x, y - 1));
+      const float gx =
+          0.5f * px * (marks.height.wrapped(x + 1, y) - marks.height.wrapped(x - 1, y));
+      const float gy =
+          0.5f * px * (marks.height.wrapped(x, y + 1) - marks.height.wrapped(x, y - 1));
       const float slope = 1.6f * (gx * r.lamp.x + gy * r.lamp.y);
       const float pit = std::min(0.0f, marks.height.v[i] - level.v[i]) * 5.0f;
       const float light = slope / (1 + std::fabs(slope)) + pit / (1 - pit);
-      wear.v[i] = habit.wear * ramp(0.02f, 0.22f, shape.v[i] - around.v[i] + 0.5f * marks.colour.l.v[i]);
+      wear.v[i] =
+          habit.wear * ramp(0.02f, 0.22f, shape.v[i] - around.v[i] + 0.5f * marks.colour.l.v[i]);
       const float nook = ramp(0.02f, 0.25f, around.v[i] - shape.v[i]);
       const float tone = std::min(1.0f, 0.35f + 1.3f * s.drawing.l.v[i]);
-      lit.v[i] += tone * (1.5f * marks.lamp.v[i] * light + 0.07f * wear.v[i] - 0.06f * nook + 0.05f * marks.cut.v[i]);
+      lit.v[i] += tone * (1.5f * marks.lamp.v[i] * light + 0.07f * wear.v[i] - 0.06f * nook +
+                          0.05f * marks.cut.v[i]);
     }
   // The studs lie on the rest: the finished ground first, then they and their shadows.
   Plane dome(g.w, g.h), studded(g.w, g.h);
@@ -65,14 +71,16 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   if (!studs.all.empty()) {
     const LabPlanes bare = without_studs(given, studs);
     for (size_t i = 0; i < target.l.v.size(); ++i)
-      if (dot(given.get(i) - bare.get(i), given.get(i) - bare.get(i)) > 0) target.set(i, given.get(i));
+      if (dot(given.get(i) - bare.get(i), given.get(i) - bare.get(i)) > 0)
+        target.set(i, given.get(i));
   }
   const Plane* add[] = {&lit, &marks.colour.a, &marks.colour.b};
   const Plane* from[] = {&target.l, &target.a, &target.b};
   for (int c = 0; c < 3; ++c)
     for (size_t i = 0; i < count; ++i) planes[c]->v[i] += add[c]->v[i];
   stamp_studs(g.colour, dome, studded, studs, o.scale);
-  for (size_t i = 0; i < count; ++i) g.colour.l.v[i] += studded.v[i] * (0.8f * marks.colour.l.v[i] + 0.02f * marks.fine.v[i]);
+  for (size_t i = 0; i < count; ++i)
+    g.colour.l.v[i] += studded.v[i] * (0.8f * marks.colour.l.v[i] + 0.02f * marks.fine.v[i]);
   for (int c = 0; c < 3; ++c) {
     // Held to the source: what is missing in a texel is given back smoothly.
     for (int pass = 0; pass < 2; ++pass) {
@@ -85,7 +93,9 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
     }
   }
   g.height = r.height;
-  for (size_t i = 0; i < count; ++i) g.height.v[i] = o.relief * (r.height.v[i] + marks.height.v[i] * (1 - 0.7f * studded.v[i]) + dome.v[i]);
+  for (size_t i = 0; i < count; ++i)
+    g.height.v[i] =
+        o.relief * (r.height.v[i] + marks.height.v[i] * (1 - 0.7f * studded.v[i]) + dome.v[i]);
   if (o.delight > 0)
     for (size_t i = 0; i < count; ++i) g.colour.l.v[i] -= o.delight * r.shade.v[i];
   // Occlusion: how far below its surroundings, near and wide.
@@ -93,7 +103,8 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   const Plane near = blurred(g.height, 0.7f * k), wide = blurred(g.height, 2.5f * k);
   g.occlusion = Plane(g.w, g.h);
   for (size_t i = 0; i < count; ++i) {
-    const float deep = 1.1f * std::max(0.0f, near.v[i] - g.height.v[i]) + 0.8f * std::max(0.0f, wide.v[i] - g.height.v[i]);
+    const float deep = 1.1f * std::max(0.0f, near.v[i] - g.height.v[i]) +
+                       0.8f * std::max(0.0f, wide.v[i] - g.height.v[i]);
     g.occlusion.v[i] = 1.0f / (1.0f + deep);
   }
   g.normal.resize(3 * count);

@@ -4,6 +4,7 @@
 // ge:summary sRGB, linear light and OKLab, as planes and as single colours
 // ge:keywords colour color srgb linear oklab lab chroma hue blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #pragma once
 
 #include <array>

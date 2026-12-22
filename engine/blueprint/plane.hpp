@@ -6,6 +6,7 @@
 // ge:keywords plane wrap periodic blur gaussian downsample box upsample cubic bspline fft poisson
 // ge:keywords blueprint shape-from-shading
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #pragma once
 
 #include <cmath>

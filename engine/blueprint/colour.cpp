@@ -3,6 +3,7 @@
 // ge:summary The colour conversions' definitions: the sRGB table, OKLab both ways
 // ge:keywords srgb linear oklab conversion table blueprint
 // ge:skill textures
+// ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/colour.hpp"
 
 #include <algorithm>
