@@ -669,7 +669,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
       else if (e.item > 0)
         rtcw_item_spawn(r, e);
       else if (!rtcw_break_spawn(r, e) && !rtcw_mounted_spawn(r, e) && !rtcw_switch_spawn(r, e) &&
-               !rtcw_fitting_spawn(r, e) && !rtcw_device_spawn(r, e) && !rtcw_swarm_spawn(r, e))
+               !rtcw_fitting_spawn(r, e) && !rtcw_device_spawn(r, e) && !rtcw_swarm_spawn(r, e) &&
+               !rtcw_dressing_spawn(r, e))
         rtcw_furniture_spawn(r, e);
     }
     rtcw_mounted_finish(r);
@@ -813,6 +814,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
     rtcw_devices_frame(r);
     rtcw_swarms_frame(r);
     rtcw_furniture_frame(r);
+    rtcw_dressings_frame(r);
     rtcw_breaks_frame(r);
     rtcw_items_frame(r);
     open_named_doors(r);

@@ -63,6 +63,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_devices.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_dressing.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_furniture.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
@@ -181,7 +182,9 @@ struct RtcwGameRules {
   RtcwSwitches switches;  // single player: what sets other things off (rtcw_game_switches.hpp)
   RtcwFittings fittings;  // single player: lights, alarms and the like (rtcw_game_lights.hpp)
   RtcwFurnishings furnishings;  // single player: chairs and barrels (rtcw_game_furniture.hpp)
+  RtcwDressings dressings;      // single player: the models that dress a level
   RtcwDevices devices;          // single player: turning brushes, wall rockets, emitters
+  std::vector<RtcwHung> hung;   // single player: what level scripts hung on other things
   RtcwSwarms swarms;            // single player: bats and the spirits' gates
   RtcwTargets targets;          // single player: moving parts a shot uses or hurts
   RtcwCamera camera;            // single player: the scene watched (rtcw_game_camera.hpp)

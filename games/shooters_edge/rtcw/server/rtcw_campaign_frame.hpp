@@ -272,7 +272,13 @@ struct RtcwScene {
   struct Setting {
     std::string name, value;
   };
+  // `entity` hangs on the point `tag` of `on`'s model from now on.
+  struct Hanging {
+    int32_t entity = 0, on = 0;
+    std::string tag;
+  };
   std::vector<Loop> loops;
+  std::vector<Hanging> hangings;
   std::vector<std::string> words;  // sent to every client, in order
   std::vector<std::string> music;  // the tracks to follow the one playing: the last counts
   std::vector<Setting> settings;
@@ -296,6 +302,8 @@ struct RtcwCampaign {
   std::vector<RtcwCampaignCast> casts;             // in spawn order
   std::vector<int32_t> cast_of;                    // by spawner number: its cast, -1 for none
   std::array<int32_t, kRtcwWatchSlots> cast_in{};  // by client slot: its cast, -1 for none
+  // By client slot, how deep in water its last move left it: 1 the feet, 2 the middle, 3 the eyes.
+  std::array<int32_t, kRtcwWatchSlots> depths{};
   RtcwCastQueue queue;
   std::array<RtcwWatchMind, kRtcwWatchSlots> minds{};
   RtcwWatchCursor watch;

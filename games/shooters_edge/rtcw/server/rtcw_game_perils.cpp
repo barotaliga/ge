@@ -191,6 +191,7 @@ void rtcw_peril_moved(RtcwGameRules& r, int32_t slot, int32_t depth, int32_t liq
   RtcwPeril& p = r.perils[size_t(slot)];
   p.depth = depth;
   p.liquid = liquid;
+  r.campaign.depths[size_t(slot)] = depth;
   // Copied: the harm adds events of its own to the ring.
   const gc::RtcwPlayerState moved = r.game.clients[size_t(slot)];
   const int32_t end = moved.event_sequence;

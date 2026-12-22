@@ -213,8 +213,9 @@ TEST(monsters_strikes_land_once) {
 TEST(the_dead_lie_low_and_fall_with_no_command) {
   Range t;
   t.stand(1, 100, C::kSoldier);
+  t.ent(1).s.loop_sound = 5;
   sv::rtcw_harm(*t.rules, {.target = 1, .attacker = 0, .damage = 101});
-  CHECK(t.ps(1).weapon == gc::kRtcwWeaponNone);
+  CHECK(t.ps(1).weapon == gc::kRtcwWeaponNone && t.ent(1).s.loop_sound == 0);
   CHECK(t.ent(1).r.contents == gc::kRtcwCorpse && t.ent(1).r.maxs.z == -8);
   float& z = t.ps(1).origin[2];
   const float lifted = z += 40;

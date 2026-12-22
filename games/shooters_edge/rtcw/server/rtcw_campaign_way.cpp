@@ -74,8 +74,8 @@ gc::RtcwCommand run_command(void* ctx, sh::Vec3f dir, float speed) {
 }
 
 // The trials' host over the level.
-RtcwRunHost run_host(RunWorld& w) {
-  return {&w, {&w, run_trace, run_contents}, run_stops, run_command};
+RtcwRunHost run_host(RunWorld& w, int32_t depth) {
+  return {&w, {&w, run_trace, run_contents}, run_stops, run_command, depth};
 }
 
 // The blocked look over the level: the character's bot map for route times to its goal, the
@@ -137,7 +137,7 @@ bool search_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, RtcwAsi
   RunWorld run{&game, {}, 0};
   BlockWorld block{&game, &c, nullptr, 0, entity, {}};
   RtcwBlockHost host;
-  host.run = run_host(run);
+  host.run = run_host(run, c.depths[static_cast<size_t>(entity)]);
   RtcwAvoidAsk ask;
   ask.ps = game.clients[static_cast<size_t>(entity)];
   ask.cmd = c.cast_commands[static_cast<size_t>(entity)];
@@ -177,25 +177,25 @@ bool rtcw_campaign_run_straight(const RtcwGame& game, RtcwCampaign& c, const Rtc
   const sh::Vec3f origin = to_vec(ps.origin);
   const sh::Vec3f at = rtcw_campaign_followed_at(game, c, slot);
   const float running = cast.setup.attributes[static_cast<size_t>(A::kRunningSpeed)];
-  const bool grounded = ps.ground_entity != gc::kRtcwEntityNone;
-  if (!grounded) return false;
+  const bool afoot = rtcw_campaign_afoot(game, c, slot);
+  if (!afoot) return false;
   bool clear = false;
   if (running >= kRtcwRunSlowRunner) {
     const RtcwTrace line = ge::gen3::space_trace(*game.space, game.ents.data(), origin, {}, {}, at,
                                                  slot, gc::kRtcwMaskPlayerSolid);
     clear = line.entity == t.follow || line.fraction == 1;
   }
-  if (!rtcw_cast_run_tries(grounded, running, clear)) return false;
-  sh::Vec3f dir;
-  const float distance = rtcw_cast_run_way(origin, at, false, dir);
+  if (!rtcw_cast_run_tries(afoot, running, clear)) return false;
   RunWorld w{&game, of, ps.weapon};
-  const RtcwRunHost host = run_host(w);
+  const RtcwRunHost host = run_host(w, c.depths[static_cast<size_t>(slot)]);
+  sh::Vec3f dir;
+  const float distance = rtcw_cast_run_way(origin, at, host.depth > 0, dir);
   RtcwRunGoal goal;
   goal.entity = t.follow;
   goal.at = at;
   goal.marker = t.follow != kRtcwFollowsPlace &&
                 game.sp[static_cast<size_t>(t.follow)].spawn == kRtcwSpawnAiMarker;
-  const RtcwRunTrial trial = rtcw_cast_run_trial(ps, goal, false, host);
+  const RtcwRunTrial trial = rtcw_cast_run_trial(ps, goal, host.depth > 0, host);
   if (!rtcw_cast_run_taken(trial, distance, static_cast<float>(ps.speed), ps.run_speed_scale))
     return false;
   ge::gen3::bot_move(hands, dir, kRtcwRunSpeed);
@@ -209,7 +209,7 @@ bool rtcw_campaign_run_at(const RtcwGame& game, RtcwCampaign& c, int32_t slot,
   constexpr float kStill = 50, kCornerGap = 10;
   constexpr int32_t kSidleMs = 6000, kSidleRightMs = 2000;
   const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
-  if (game.space == nullptr || ps.ground_entity == gc::kRtcwEntityNone) return false;
+  if (game.space == nullptr || !rtcw_campaign_afoot(game, c, slot)) return false;
   const sh::Vec3f origin = to_vec(ps.origin);
   const RtcwEnt& foe = game.ents[static_cast<size_t>(enemy)];
   const auto reaches = [&](sh::Vec3f mins, sh::Vec3f maxs) {
@@ -220,9 +220,9 @@ bool rtcw_campaign_run_at(const RtcwGame& game, RtcwCampaign& c, int32_t slot,
   if (!reaches({}, {})) return false;
   sh::Vec3f dir = foe.r.origin - origin;
   const float away = sh::normalize(dir);
-  dir.z = 0;
   RunWorld w{&game, of, ps.weapon};
-  const RtcwRunHost host = run_host(w);
+  const RtcwRunHost host = run_host(w, c.depths[static_cast<size_t>(slot)]);
+  if (host.depth == 0) dir.z = 0;
   const gc::RtcwCommand cmd = host.command(host.ctx, dir, kRtcwRunSpeed);
   if (rtcw_cast_predict(ps, cmd, kFrames, kFrameMs, enemy, host, &foe.r.origin).stop !=
       RtcwRunStop::kReached)
@@ -247,17 +247,18 @@ RtcwPredict rtcw_campaign_carry_on(const RtcwGame& game, const RtcwCampaign& c, 
   if (game.space == nullptr) return out;
   RunWorld w{&game, {}, ps.weapon};
   return rtcw_cast_predict(ps, c.cast_commands[static_cast<size_t>(slot)], runs, frame_ms, hit,
-                           run_host(w));
+                           run_host(w, c.depths[static_cast<size_t>(slot)]));
 }
 
-RtcwPredict rtcw_campaign_swerve(const RtcwGame& game, int32_t slot, const RtcwHandsOf& of,
-                                 sh::Vec3f dir, int32_t runs, int32_t run_ms, int32_t enemy) {
+RtcwPredict rtcw_campaign_swerve(const RtcwGame& game, const RtcwCampaign& c, int32_t slot,
+                                 const RtcwHandsOf& of, sh::Vec3f dir, int32_t runs, int32_t run_ms,
+                                 int32_t enemy) {
   const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
   RtcwPredict out;
   out.end = to_vec(ps.origin);
   if (game.space == nullptr) return out;
   RunWorld w{&game, of, ps.weapon};
-  const RtcwRunHost host = run_host(w);
+  const RtcwRunHost host = run_host(w, c.depths[static_cast<size_t>(slot)]);
   return rtcw_cast_predict(ps, host.command(host.ctx, dir, kRtcwRunSpeed), runs, run_ms, enemy,
                            host, &game.ents[static_cast<size_t>(enemy)].r.origin);
 }
@@ -288,7 +289,9 @@ void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const Rtc
   const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
   RunWorld run{&game, of, ps.weapon};
   BlockWorld w{&game, &c, &bots, goal.area, slot, ear};
-  const RtcwBlockHost host{&w, run_host(run), block_travel, block_blocker, block_ask, block_heard};
+  const RtcwBlockHost host{&w,           run_host(run, c.depths[static_cast<size_t>(slot)]),
+                           block_travel, block_blocker,
+                           block_ask,    block_heard};
   RtcwBlockNow now;
   now.ps = ps;
   now.cmd = rtcw_cast_command(hands, of);

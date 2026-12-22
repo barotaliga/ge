@@ -44,8 +44,8 @@ bool rtcw_campaign_dodges(const RtcwThinker& t) {
   sh::Vec3f way = sh::angle_vectors(t.ear.bodies[static_cast<size_t>(enemy)].view).right;
   if (t.now() % (2 * kSideMs) < kSideMs) way = way * -1.0F;
   const RtcwPredict next =
-      rtcw_campaign_swerve(t.game, t.slot, rtcw_campaign_hands_of(t.game, t.c, t.cast, t.slot), way,
-                           kRuns, kRunMs, enemy);
+      rtcw_campaign_swerve(t.game, t.c, t.slot, rtcw_campaign_hands_of(t.game, t.c, t.cast, t.slot),
+                           way, kRuns, kRunMs, enemy);
   const bool down = static_cast<float>(ps.view_height) == ps.crouch_view_height;
   if (next.ground != gc::kRtcwEntityWorld ||
       sh::length(next.end - t.origin()) <= kLookS * t.attribute(A::kRunningSpeed) * kFar ||

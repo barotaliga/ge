@@ -114,6 +114,7 @@ void die(RtcwGameRules& r, const RtcwBlow& blow) {
   ps.weapon = gc::kRtcwWeaponNone;
   ps.maxs[2] = e.r.maxs.z = kLyingTop;
   e.r.contents = gc::kRtcwCorpse;
+  e.s.loop_sound = 0;
   // It lies level, facing as it did.
   ps.view_angles[0] = ps.view_angles[2] = 0;
   if (!cast) rtcw_furniture_let_go(r);
