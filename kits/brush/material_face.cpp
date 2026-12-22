@@ -7,6 +7,7 @@
 #include "brush/material_face.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <optional>
@@ -93,6 +94,19 @@ bool moves(const Stage& stage) {
     if (own_picture(layer) == nullptr) continue;
     return std::any_of(layer.moves.begin(), layer.moves.end(), [](const CoordMove& move) {
       return move.kind != MoveKind::scale && move.kind != MoveKind::none;
+    });
+  }
+  return false;
+}
+
+// Its own picture turns or swells about its middle (a fan, a floor's ring, a gear over a fire).
+bool turns(const Stage& stage) {
+  for (const Layer& layer : stage.layers) {
+    if (own_picture(layer) == nullptr) continue;
+    return std::any_of(layer.moves.begin(), layer.moves.end(), [](const CoordMove& move) {
+      return (move.kind == MoveKind::rotate && move.rotate_speed != 0) ||
+             (move.kind == MoveKind::stretch && move.wave.amplitude != 0 &&
+              move.wave.frequency != 0);
     });
   }
   return false;
@@ -265,6 +279,21 @@ void make_even(std::vector<uint8_t>& rgba) {
   for (size_t i = 0; i < rgba.size(); ++i) sum[i % 4] += rgba[i];
   const uint64_t texels = std::max<size_t>(1, rgba.size() / 4);
   for (size_t i = 0; i < rgba.size(); ++i) rgba[i] = uint8_t(sum[i % 4] / (2 * texels));
+}
+
+// The colour of what lies over a reflection, `rest`'s average over its own brightness, in steps:
+// what the reflection's picture is tinted by, since a texel keeps only how bright `rest` is.
+// All ones where that is all but grey.
+std::array<float, 3> hue_over(const std::vector<uint8_t>& rest) {
+  double sum[3] = {};
+  for (size_t i = 0; i + 3 < rest.size(); i += 4)
+    for (size_t k = 0; k < 3; ++k) sum[k] += rest[i + k];
+  const double bright = (sum[0] * 77 + sum[1] * 150 + sum[2] * 29) / 256;
+  std::array<float, 3> hue = {1, 1, 1};
+  if (bright <= 0) return hue;
+  constexpr double kSteps = 16;  // coarse, so materials of one colour share one picture
+  for (size_t k = 0; k < 3; ++k) hue[k] = float(std::round(sum[k] / bright * kSteps) / kSteps);
+  return hue;
 }
 
 // The texel a repeating picture of `size` texels shows at `along` (1 a whole picture).
@@ -544,6 +573,9 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
     f.light = FaceLight::vertices;
   else
     f.light = FaceLight::full;
+  // A reflection coloured by the vertices is dimmed by them as the picture over it is.
+  if (!f.reflection.empty() && f.light == FaceLight::vertices && by_vertices(stage_at(reflect_at)))
+    f.reflection_lit = true;
   // The later stages that add light; the first still picture among them is the face's glow,
   // unless the first stage's own second picture already is. Those with nothing but more light
   // after them are light on the finished surface (`light_stages`): one a later stage covers or
@@ -564,6 +596,8 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
     }
   }
   if (glows_already) f.glow_played = false;
+  for (int i = 0; i <= finished; ++i)
+    f.light_under = f.light_under || (!stage_at(i).detail && turns(stage_at(i)));
   return f;
 }
 
@@ -674,6 +708,12 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
       if (const float* times = face.reflection_repeats; times[0] != 1 || times[1] != 1) {
         env = repeated(env, times);
         out.reflection_name += " x" + std::to_string(times[0]) + " x" + std::to_string(times[1]);
+      }
+      if (const std::array<float, 3> hue = hue_over(rest); hue != std::array<float, 3>{1, 1, 1}) {
+        for (size_t i = 0; i < env.rgba.size(); ++i)
+          if (i % 4 != 3) env.rgba[i] = uint8_t(std::min(255.0f, float(env.rgba[i]) * hue[i % 4]));
+        out.reflection_name += " in";
+        for (const float v : hue) out.reflection_name += " " + std::to_string(v);
       }
       out.reflection_width = uint32_t(env.width);
       out.reflection_height = uint32_t(env.height);

@@ -108,6 +108,107 @@ TEST(light_added_while_the_frame_is_scaled_by_the_colour_is_two_draws) {
   CHECK(is(p.part[1], Factor::src_alpha, Factor::one, OverColour::light));
 }
 
+// A picture laid down before its lightmap multiplies it is not held to white first; one nothing
+// multiplies after is, and a detail stage does not count.
+TEST(a_stage_a_later_one_multiplies_keeps_its_light_past_white) {
+  const br::MaterialBook book = book_of(R"(textures/t/fire
+{
+	{
+		map textures/t/fire.tga
+	}
+	{
+		map textures/t/ring.tga
+		blendFunc blend
+	}
+	{
+		map textures/t/shade.tga
+		blendFunc GL_DST_COLOR GL_ONE_MINUS_DST_ALPHA
+	}
+	{
+		map textures/t/glow.tga
+		blendFunc add
+	}
+}
+)");
+  const br::Material* m = book.find("textures/t/fire");
+  CHECK(m != nullptr && m->drawn() == 4);
+  if (m == nullptr || m->drawn() != 4) return;
+  CHECK(ba::dimmed_after(*m, 0));
+  CHECK(ba::dimmed_after(*m, 1));
+  CHECK(!ba::dimmed_after(*m, 2));
+  CHECK(!ba::dimmed_after(*m, 3));
+}
+
+TEST(a_stack_of_added_layers_is_held_to_white_by_its_last) {
+  // A torch's two flames and its ball come to more than white together: held to it, the orange
+  // goes yellow as a display's clamp makes it, not pale pink. One layer alone holds nothing; a
+  // cut-out's lightmap (equal depth) dims nothing round it, a lightmap over the whole face does.
+  const br::MaterialBook book = book_of(R"(textures/t/torch
+{
+	{
+		map textures/t/one.tga
+		blendFunc add
+	}
+	{
+		map textures/t/two.tga
+		blendFunc add
+	}
+}
+textures/t/lamp
+{
+	{
+		map textures/t/glow.tga
+		blendFunc add
+	}
+}
+textures/t/ring
+{
+	{
+		map textures/t/one.tga
+		blendFunc add
+	}
+	{
+		map textures/t/two.tga
+		blendFunc add
+	}
+	{
+		map textures/t/cut.tga
+		alphaFunc GE128
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+		depthFunc equal
+	}
+}
+textures/t/dimmed
+{
+	{
+		map textures/t/one.tga
+		blendFunc add
+	}
+	{
+		map textures/t/two.tga
+		blendFunc add
+	}
+	{
+		map textures/t/shade.tga
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+}
+)");
+  const br::Material* torch = book.find("textures/t/torch");
+  const br::Material* lamp = book.find("textures/t/lamp");
+  const br::Material* ring = book.find("textures/t/ring");
+  const br::Material* dimmed = book.find("textures/t/dimmed");
+  CHECK(torch && lamp && ring && dimmed);
+  if (!torch || !lamp || !ring || !dimmed) return;
+  CHECK(!ba::held_after(*torch, 0) && ba::held_after(*torch, 1));
+  CHECK(!ba::held_after(*lamp, 0));
+  CHECK(!ba::held_after(*ring, 0) && ba::held_after(*ring, 1) && !ba::held_after(*ring, 2));
+  CHECK(!ba::held_after(*dimmed, 1) && ba::dimmed_after(*dimmed, 1));
+}
+
 // A frame's records: a mesh by the widest material but a sky's (no mesh is drawn by one), and
 // never more than the device binds at once, or its buffer is refused and nothing is drawn.
 TEST(a_frames_records_fit_what_the_device_binds) {

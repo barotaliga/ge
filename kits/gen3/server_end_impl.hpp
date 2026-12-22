@@ -566,13 +566,18 @@ void take_moves(ServerEnd<G>& end, int index, BitReader& r, bool delta, int32_t 
     if (slot.state == SlotState::active) send_game_state(end, index, now_ms);
     return;
   }
-  // The first move after a game state puts the client in the game.
+  // The first move after a game state puts the client in the game. One later than the newest was
+  // made on the level before, whose clock ran ahead of this one's.
   if (slot.state == SlotState::primed) {
     slot.state = SlotState::active;
     slot.delta_message = -1;
     slot.next_snapshot_ms = now_ms;
-    slot.last_move = moves[0];
-    event(end, EventKind::began, index, {}, moves[0]);
+    const typename G::Command& first =
+        *std::find_if(moves, moves + count, [&](const typename G::Command& m) {
+          return m.server_time <= moves[count - 1].server_time;
+        });
+    slot.last_move = first;
+    event(end, EventKind::began, index, {}, first);
   }
   if (slot.state != SlotState::active) {
     slot.delta_message = -1;
