@@ -105,6 +105,55 @@ fn march_scene(rel: vec3f, r: vec3f, first: f32, hit: ptr<function, f32>) -> vec
   return vec4f(0.0);
 }
 
+// THE SAME FOR LITTLE (render/water.hpp's WaterQuality::reflect off): ten long strides over the
+// depth copy, the first thing the ray passes behind taken as what it meets. A ray that leaves the
+// screen, or ends short, takes the last thing it stood in front of, which is most like what lies
+// just past the edge: a still pool shows its room's walls and dark corners, never one flat tone.
+// The weight is 0 only where that is the sky.
+fn glance_scene(rel: vec3f, r: vec3f) -> vec4f {
+  let size = vec2i(frame.size.xy);
+  var step = max(0.03 * length(rel), 0.3);
+  var p = rel;
+  var at = vec2f(-1.0);
+  for (var i = 0; i < 10; i++) {
+    p += r * step;
+    let c = frame.view_proj * vec4f(p, 1.0);
+    if (c.w <= 0.0) {
+      break;
+    }
+    let uv = vec2f(clamp(0.5 + 0.5 * c.x / c.w, 0.0, 1.0), 0.5 - 0.5 * c.y / c.w);
+    at = vec2f(uv.x, clamp(uv.y, 0.002, 0.998));
+    if (uv.y < 0.0 || uv.y > 1.0) {
+      break;
+    }
+    if (textureLoad(scene_depth, clamp(vec2i(uv * frame.size.xy), vec2i(0), size - 1), 0).r >
+        c.z / c.w) {
+      // Back by halves to where it went behind.
+      var back = -0.5 * step;
+      for (var k = 0; k < 4; k++) {
+        let q = p + r * back;
+        let cq = frame.view_proj * vec4f(q, 1.0);
+        let uq = clamp(vec2f(0.5 + 0.5 * cq.x / cq.w, 0.5 - 0.5 * cq.y / cq.w), vec2f(0.0),
+                       vec2f(1.0));
+        let z = textureLoad(scene_depth, clamp(vec2i(uq * frame.size.xy), vec2i(0), size - 1), 0).r;
+        if (z > cq.z / cq.w) {
+          p = q;
+          at = uq;
+        }
+        back *= 0.5;
+      }
+      break;
+    }
+    step *= 1.5;
+  }
+  if (at.x < 0.0) {
+    return vec4f(0.0);
+  }
+  let z = textureLoad(scene_depth, clamp(vec2i(at * frame.size.xy), vec2i(0), size - 1), 0).r;
+  return vec4f(textureSampleLevel(scene_colour, linear_clamp, at, 0.0).rgb,
+               select(0.0, 1.0, z > 0.0));
+}
+
 // Smith's share of the facets a ray at `cos_t` to the mean surface sees past the others, for
 // Beckmann's slopes of mean square `mss` (the rational fit): nearly all from overhead, few at a
 // graze, where the facets hide each other.
@@ -171,7 +220,13 @@ fn shade_water_lit(n: vec3f, rel: vec3f, xz: vec2f, position: vec3f, level: f32,
                                max(0.02 * dist, 0.25));
   }
   let room = vec3f(white_luminance() * room_share);
-  let sky = mix(mix(room * kRoomAlbedo, sky_luminance(r), open), mirrored.rgb, mirrored.a);
+  var walls = room * kRoomAlbedo;
+  if (mirrored.a < 0.99 && open < 0.5) {
+    // Under a roof what the march missed is still the room: what a glance finds of it.
+    let met = glance_scene(rel, r);
+    walls = mix(walls, met.rgb, met.a);
+  }
+  let sky = mix(mix(walls, sky_luminance(r), open), mirrored.rgb, mirrored.a);
 
   // Into the water: the scene behind the surface, bent by the normal.
   let size = vec2i(frame.size.xy);

@@ -180,19 +180,27 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     } else {
       // Off the mirror's picture (the view tilted down at the water: the reflected rays climb out
       // of the mirror's top): the map along the mirror's edge row, what lies just past it, else
-      // the room's walls lit as the room is; no sun. Where the room round the eye is drawn
+      // a glance at the scene; no sun. Where the room round the eye is drawn
       // (r_reflections_probe), the ray marched on through it instead.
-      let flat = vec3f(white_luminance() * body.emission.w * kRoomAlbedo);
-      let room = select(flat, m.rgb, m.a > -1.5);
+      var room = m.rgb;
+      if (m.a <= -1.5) {
+        let met = glance_scene(in.rel, r);
+        room = mix(vec3f(white_luminance() * body.emission.w * kRoomAlbedo), met.rgb, met.a);
+      }
       let cube = probe_along(room_probe, linear_clamp, in.rel, r, kWaterProbeReach);
       seen = vec4f(mix(room, cube.rgb, cube.a), 1.0);
       sun_seen = 0.0;
     }
   } else if (body.view.x < -0.5) {
-    // No reflection (render/water.hpp's WaterQuality::reflect off): the room's walls, lit as the
-    // room is, nothing marched. Not the sky's model over the open share: a pool among a
-    // courtyard's walls mirrors mostly the walls, and the sky's model unveiled is far brighter.
-    seen = vec4f(vec3f(white_luminance() * body.emission.w * kRoomAlbedo), 1.0);
+    // No mirror and no fine march (render/water.hpp's WaterQuality::reflect off): a glance at the
+    // scene, and where it finds only sky the room's walls, lit as the room is. Not the sky's model
+    // over the open share: a pool among a courtyard's walls mirrors mostly the walls, and the
+    // sky's model unveiled is far brighter.
+    let v = -in.rel / dist;
+    let r0 = reflect(-v, n);
+    let met = glance_scene(in.rel, normalize(vec3f(r0.x, max(r0.y, 0.01), r0.z)));
+    seen = vec4f(mix(vec3f(white_luminance() * body.emission.w * kRoomAlbedo), met.rgb, met.a),
+                 1.0);
     sun_seen = 0.0;
   }
   // A body under a roof (a cave's pool) sees the sky through `open` of its dome (rough.w) and the
