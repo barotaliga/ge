@@ -322,7 +322,9 @@ void take_command(Demo& d, Play& p, std::string text) {
   std::vector<std::string> words;
   ge::gen3::line_words(text, words);
   if (words.empty()) return;
-  const std::string rest = words.size() > 1 ? words[1] : std::string();
+  std::string rest = words.size() > 1 ? words[1] : std::string();
+  if (words[0] == "chat" || words[0] == "tchat")
+    std::erase(rest, '\x19');  // the mark that sets the speaker's name off, never shown
   if (words[0] == "print")
     s.prints.push_back({2, rest});
   else if (words[0] == "tchat" || (words[0] == "chat" && !q3_play_switches().team_chats_only))

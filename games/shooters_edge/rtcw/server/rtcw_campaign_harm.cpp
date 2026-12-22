@@ -118,6 +118,24 @@ void lies(const RtcwGame& game, gc::RtcwPlayerState& ps, const RtcwLife& life) {
     ps.entity_flags |= kLastFrame;
 }
 
+// A body that sinks away: the client draws it lower and lower from the time told, and when it is
+// under the floor its slot is free again. True once it is gone.
+bool sinks(RtcwGame& game, RtcwCampaign& c, int32_t slot) {
+  const auto at = static_cast<size_t>(slot);
+  const int32_t from = c.lives[at].sinks_at;
+  if (from == 0 || game.clients[at].stats[gc::kRtcwStatHealth] <= kRtcwBurstHealth) return false;
+  RtcwEnt& e = game.ents[at];
+  e.s.effect_times[2] = from;
+  if (from + kRtcwSinksMs >= game.level_time) return false;
+  if (game.space != nullptr && e.r.linked) ge::gen3::space_unlink(*game.space, e);
+  e = RtcwEnt{};
+  c.casts[static_cast<size_t>(c.cast_in[at])].slot = -1;
+  c.cast_in[at] = c.script_of[at] = -1;
+  c.lives[at] = RtcwLife{};
+  c.queue.taken[at] = false;
+  return true;
+}
+
 }  // namespace
 
 bool rtcw_campaign_may_harm(const RtcwCampaign& c, int32_t target, int32_t attacker) {
@@ -175,6 +193,8 @@ RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hu
   const RtcwFell fell = rtcw_cast_falls(life, hit, c.rng);
   health = c.fights[at].health_last = fell.health;
   if (fell.fall == RtcwFall::kNothing) return fell.fall;
+  if (c.warriors_sink && hit.character == C::kWarriorZombie && life.sinks_at == 0)
+    life.sinks_at = game.level_time + kRtcwSinksAfterMs;
   if (!hit.lying) lets_go(game, c, hit.character, hurt.slot);
   if (fell.fall != RtcwFall::kBursts) rtcw_campaign_shows_death(game, hurt);
   rtcw_campaign_dying_voice(game, c, hurt);
@@ -201,7 +221,7 @@ bool rtcw_campaign_down(RtcwGame& game, RtcwCampaign& c, int32_t slot) {
   if (life.rises_at != 0 && life.rises_at < game.level_time) gets_up(game, *cast, life, slot);
   if (life.over && cast->setup.character == C::kZombie) ps.entity_flags |= kCloud;
   rtcw_campaign_boss_lies(game, c, slot);
-  if (life.died_at != 0) lies(game, ps, life);
+  if (life.died_at != 0 && !sinks(game, c, slot)) lies(game, ps, life);
   return true;
 }
 

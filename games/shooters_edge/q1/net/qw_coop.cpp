@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 
+#include "shooters_edge/q1/net/qw_admin.hpp"
 #include "shooters_edge/q1/net/qw_login.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
@@ -105,12 +106,16 @@ bool frame(void* d, const sh::Packet* local, int count, int64_t now_us, std::str
   if (o.login) qw_login_frame(*o.login);
   sv::Campaign& c = *o.c;
   const sv::RulesCommon& now = *c.server;
-  if (now.pending_map.empty()) return true;
+  if (now.pending_map.empty() || !sv::campaign_next_read(c)) return true;
   const std::string map = now.pending_map;
   const sv::MapChange change = now.pending_change;
   qw_unbind(o.s);
   if (!sv::campaign_change(c, change, map, error)) return false;
   return qw_change(o.s, c.server, error);
+}
+
+bool admin(void* d, const std::string& line, std::string& out) {
+  return qw_admin(door(d).s, line, out);
 }
 
 int joined(const void* d) {
@@ -141,7 +146,7 @@ void close(void* d) {
 
 const client::CampaignDoor& qw_coop() {
   static const client::CampaignDoor d{open,   seat,   unseat, frame, unbind,
-                                      rebind, logins, joined, close};
+                                      rebind, logins, joined, close, admin};
   return d;
 }
 

@@ -42,6 +42,7 @@ int seats_taken(const Game& g) {
 
 // The masters named now, resolved when the names moved; then a heartbeat to each when one is due.
 void beat(Game& g, int64_t now_us, bool force) {
+  if (g.serve.host.socket == &g.idle) return;  // offline: no master is so much as looked up
   std::string named;
   for (const std::string& m : g.masters) named += m + "\n";
   if (named != g.masters_read) {
@@ -63,7 +64,7 @@ void beat(Game& g, int64_t now_us, bool force) {
       }
     }
   }
-  if (g.serve.host.socket == &g.idle || !g.listed) return;
+  if (!g.listed) return;
   const std::string text = ge::gen3::heartbeat_text(kQ3HeartbeatWord);
   const std::vector<uint8_t> packet = ge::gen3::oob_text(text);
   for (const ge::net::Address& to : ge::gen3::beats_due(g.beats, now_us / 1000, seats_taken(g),

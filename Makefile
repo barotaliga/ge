@@ -348,10 +348,13 @@ lint: build
 # the change since BASE reaches: the warnings GCC does not have and the macOS build does. It
 # configures build/clang and builds nothing but the generated headers (tools/clang-syntax.mjs);
 # HEADERS=build/debug reads those from a built directory instead, so every file is checked.
+# Then the integers that become floats with no cast, which only MSVC refuses
+# (tools/msvc-narrowing.mjs).
 HEADERS ?=
 clang-syntax:
 	node tools/clang-syntax.mjs build/clang --configure \
 	  $(if $(HEADERS),--headers-from=$(HEADERS),--generate) $(if $(BASE),--base=$(BASE))
+	node tools/msvc-narrowing.mjs build/clang $(if $(HEADERS),--headers-from=$(HEADERS)) $(if $(BASE),--base=$(BASE))
 
 # Every embedded WGSL shader compiled by Tint offline, every entry point (cmake/Wgsl.cmake): a
 # shader error fails here with its file and line, no GPU needed. Needs GE_GPU (Dawn's tint).

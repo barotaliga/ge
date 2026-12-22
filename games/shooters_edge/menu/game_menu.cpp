@@ -102,6 +102,7 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
   // A mod's own menus, when the game has the hook and the mod carries them.
   own_screen_.reset();
   hosted_.reset();
+  theirs_ = false;
   if (const HostedMenus* hook = game_table(*table_).hosted;
       hook != nullptr && game_files_ != nullptr && con_ != nullptr)
     hosted_ = hook->start({.files = game_files_, .console = con_});
@@ -150,8 +151,13 @@ void GameMenu::own_backdrop(ge::ui::DrawList& list, int width, int height) const
 }
 
 void GameMenu::show(Host& host, std::string_view page) {
-  if (hosted_) {  // every page is the mod's own: the one over a level, or its main one
+  // A mod's own menus: the first page, the one over a level and the quit box are theirs. Any other
+  // was asked for by its name (`menu_servers`, a key bound to a page) and is ours.
+  theirs_ = hosted_ != nullptr && (page == "main" || page == "quit" || page == first_page(host));
+  if (theirs_) {
+    if (con_ != nullptr) server_page_.leave(*con_);
     game_table(*table_).hosted->open(hosted_.get(), host.in_level);
+    in_gallery_ = in_servers_ = in_demos_ = in_games_ = false;
     open_ = true;
     return;
   }
@@ -353,7 +359,10 @@ void GameMenu::update_servers(const ui::MenuInput& in, Host& host) {
     case ServersAction::leave:
       cue(ui::MenuCue::back);
       in_servers_ = false;
-      refresh_main(host);
+      if (hosted_)  // opened from the mod's own menus, which are what is under it
+        show(host, first_page(host));
+      else
+        refresh_main(host);
       return;
     case ServersAction::join:
       if (host.console != nullptr && servers_.finds_routes())  // sb_findroutes

@@ -43,12 +43,13 @@ void add_adapter_commands(ge::console::Console& con, const GameAdapter& adapter,
                     if (mods.empty()) c.print("mods: no mod folders in " + basedir);
                     for (const ModFolder& m : mods) {
                       std::string line = m.folder;
-                      line += ": " + std::to_string(m.archives) + " archives";
+                      line += ": " + std::to_string(m.archives) +
+                              (m.archives == 1 ? " archive" : " archives");
                       for (const std::string& p : m.programs) line += ", " + p;
                       c.print(line);
                     }
                   });
-  con.set_command_related("mods", "mod");
+  con.set_command_related("mods", "gamedir");
   con.add_command("maps", "maps: Lists the maps in the game's files, with their titles.",
                   [&adapter, &files](Con& c, const Args&) {
                     for (const std::string& name : adapter.list_maps(adapter, files)) {

@@ -9,6 +9,7 @@
 // ge:skill shooter net testing
 #include <cstdint>
 #include <cstring>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -347,4 +348,10 @@ TEST(a_carried_link_keeps_a_compact_header_widened_back_whole) {
   const Wire ack = send(client, "", now);
   deliver(server, ack, now);
   CHECK(server.reliable.size == 0);
+}
+
+TEST(two_clients_behind_one_address_have_their_own_qport) {
+  std::set<uint16_t> seen;
+  for (int64_t process = 4000; process < 5000; process++) seen.insert(sp::start_qport(process, 17));
+  CHECK(seen.size() == 1000 && !seen.contains(0));
 }

@@ -89,6 +89,11 @@ constexpr int column(std::string_view game) {
 }
 }  // namespace remix_monsters_detail
 
+// Whether `game` has monsters to lend, and runs another's: Quake III Arena does neither.
+constexpr bool lends_monsters(std::string_view game) {
+  return remix_monsters_detail::column(game) >= 0;
+}
+
 // Whether `classname` is a monster of the table (either game's).
 constexpr bool is_matched_monster(std::string_view classname) {
   for (const MonsterMatch& m : kMonsterMatches)

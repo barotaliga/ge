@@ -13,6 +13,7 @@
 #include "core/num.hpp"
 #include "progs/vm.hpp"
 #include "shooter/frame.hpp"
+#include "shooters_edge/q1/server/builtins.hpp"
 #include "shooters_edge/q1/server/campaign_episodes.hpp"
 #include "shooters_edge/q1/server/commands.hpp"
 
@@ -221,6 +222,15 @@ bool campaign_reopen(Campaign& c, const pg::Progs& progs, const CampaignOptions&
   return start_level(c, map, "load ", false, error);
 }
 
+bool campaign_next_read(Campaign& c) {
+  std::string error;
+  if (c.opt.read_ahead == nullptr || c.opt.read_ahead(c.opt.load_ctx, c.server->pending_map, error))
+    return true;
+  c.server->pending_map.clear();
+  if (QcServer* s = qc_of(c.server); s != nullptr) print_to(*s, all_clients(*s), 2, error + "\n");
+  return false;
+}
+
 bool campaign_frame(Campaign& c, const sh::Packet* packets, int count, std::string& error) {
   if (!c.server) {
     error = "No game is running.";
@@ -228,7 +238,7 @@ bool campaign_frame(Campaign& c, const sh::Packet* packets, int count, std::stri
   }
   c.server.frame(packets, count);
   const RulesCommon& s = *c.server;
-  if (s.pending_map.empty()) return true;
+  if (s.pending_map.empty() || !campaign_next_read(c)) return true;
   const std::string map = s.pending_map;
   const MapChange change = s.pending_change;
   return campaign_change(c, change, map, error);

@@ -41,8 +41,7 @@ bool playing(const Q2Match& m, int i) {
 void say(Q2Match& m, int to, const std::string& line) {
   const std::string text = line.ends_with('\n') ? line : line + "\n";
   for (int i = 0; i < kSlots && i < sh::kMaxClients; i++)
-    if ((to < 0 || to == i) && m.net->clients[i].stage == Q2Slot::active)
-      q2_net_print(*m.net, i, text);
+    if ((to < 0 || to == i) && q2_told(*m.net, i)) q2_net_print(*m.net, i, text);
 }
 
 double number(const Q2Match& m, const char* name) {
@@ -114,7 +113,7 @@ void announce_turn(Q2Match& m) {
   for (const sv::NetEvent& e : m.announcer.pending) {
     if (e.kind != sv::EventKind::print && e.kind != sv::EventKind::centerprint) continue;
     for (int i = 0; i < kSlots && i < sh::kMaxClients; i++)
-      if (((e.to >> i) & 1u) != 0 && m.net->clients[i].stage == Q2Slot::active)
+      if (((e.to >> i) & 1u) != 0 && q2_told(*m.net, i))
         q2_net_print(*m.net, i, e.text.ends_with('\n') ? e.text : e.text + "\n");
   }
   m.announcer.pending.clear();
@@ -436,8 +435,7 @@ bool coach_chat(Q2Match& m, int slot, const std::string& line) {
   const gs::ChatLine out = gs::chat_route(seats, slot, true, false, sv::chat_in_match(**m.rules),
                                           gs::chat_settings((*m.rules)->cvars), said);
   for (int i = 0; i < kSlots && i < sh::kMaxClients; i++)
-    if (((out.to >> i) & 1u) != 0 && m.net->clients[i].stage == Q2Slot::active)
-      q2_net_print(*m.net, i, out.text);
+    if (((out.to >> i) & 1u) != 0 && q2_told(*m.net, i)) q2_net_print(*m.net, i, out.text);
   return true;
 }
 
@@ -717,6 +715,7 @@ void make_report(Q2Match& m, const std::string& map) {
 // intermission when the rules reach a limit, else when the map changes under the match.
 void match_end(Q2Match& m) {
   m.end_said = true;
+  if (number(m, "deathmatch") == 0) return;  // a level left, alone or in coop, is no match's end
   say_result(m);
   if (!keep_stats(m)) return;
   std::vector<int> slots;  // every player on the map, one who never fired or was hit too

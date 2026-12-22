@@ -26,6 +26,7 @@
 #include "server/operator.hpp"
 #include "server/rate.hpp"
 #include "shooters_edge/classic/content/web_downloads.hpp"
+#include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/ge_ext.hpp"
 #include "shooters_edge/net/native.hpp"
@@ -59,7 +60,7 @@ constexpr uint8_t kSvcGeFeel = 122;        // the game's own: the move's feel
 constexpr uint8_t kSvcGeBack = 119;        // the game's own: an item taken and when it comes back
 constexpr uint8_t kSvcGeArsenal = 118;     // the game's own: the weapons held, the ammunition
 constexpr uint8_t kSvcGeMoved = 117;       // the game's own: the newest move through the node run
-constexpr uint8_t kSvcGeMatch = 116;       // the game's own: the match's phase (net/ge_ext.hpp)
+constexpr uint8_t kSvcGeMatch = 114;       // the game's own: the match's phase (net/ge_ext.hpp)
 constexpr uint8_t kSvcGeScores = 115;      // the game's own: every player's frags (net/ge_ext.hpp)
 constexpr size_t kVoiceTickBytes = 1200;   // the voices one client is sent a tick, at most
 constexpr size_t kMovesBlockMost = 1200;   // the frame with the moves, at most (under a datagram)

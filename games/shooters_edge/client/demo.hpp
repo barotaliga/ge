@@ -728,7 +728,7 @@ struct Demo {
   // frame said (svc 117): the classic packet's sequence it rode. `moved_told` once one came.
   uint32_t moved = 0;
   bool moved_told = false;
-  // The match's phase our server of Quake II last told (svc 116; QuakeWorld's `status` words:
+  // The match's phase our server of Quake II last told (svc 114; QuakeWorld's `status` words:
   // Standby, Countdown, In progress, End; "" no lobby), `match_told` once one came.
   std::string match_status;
   bool match_told = false;

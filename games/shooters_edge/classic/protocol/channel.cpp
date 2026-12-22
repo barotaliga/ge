@@ -393,6 +393,12 @@ bool peek_qport(const uint8_t* data, size_t size, uint16_t& qport) {
   return true;
 }
 
+uint16_t start_qport(int64_t process, int64_t clock) {
+  // The factor shares none with 65000, so processes started at one moment never meet.
+  const uint64_t mixed = static_cast<uint64_t>(process) * 40503U + static_cast<uint64_t>(clock);
+  return static_cast<uint16_t>(1 + mixed % 65000);
+}
+
 bool is_out_of_band(const uint8_t* data, size_t size) {
   return size >= 4 && data[0] == 0xff && data[1] == 0xff && data[2] == 0xff && data[3] == 0xff;
 }

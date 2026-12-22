@@ -298,7 +298,7 @@ same result as the lock).
 | `sv_demo_master` | the hub every finished recording is sent to, signed with the server's own key (§ Sent to a demo master); empty: none (the default) | server |
 | `sv_mod` | the mod's game directory, mounted over the base | server, latched |
 | `sv_admin` | how to reach the server's owner, shown in its info | server info |
-| `sv_timeout` | seconds a client may go unheard before it is dropped (65): a dead link, not an idle player | server |
+| `sv_timeout` | seconds a client may go unheard before it is dropped (65, or the game's `ServerGame::default_timeout_s`): a dead link, not an idle player | server |
 | `sv_floodprot`, `sv_floodprot_msg` | the chat flood rule, `"N S T"`: N lines in any S seconds, else silent for T (`10 1 1`), and what a flooder is told (`engine/server/guards.hpp`) | server |
 | `sv_vote` | 1: players may vote on the settings for the map (`vote <setting> <value>`, § Votes) | server |
 | `sv_vote_time`, `sv_vote_wait` | seconds a vote stays open (30); seconds a player whose vote failed waits before calling another (30) | server |
@@ -416,6 +416,14 @@ anything since the last, the dedicated server offers each created setting whose 
 each new one, to the game as the line `<name> <value>` (`sync_created`, `engine/server/main.hpp`):
 the same line the game takes when the name was never `set` at all. A game that does not take the
 line (a setting that is not its rule) is left alone, and the console keeps the value.
+
+**The core's own settings stay live too.** Before a frame, whenever the console set anything, the
+server takes the settings as they stand (`server_configured`): its status, its listing, the remote
+console and the recordings go by the new password, name or limit, and a game that copied any at
+`create` hears of them through `ServerGame::configured`. What a server is opened with waits for the
+next start: the map, the seats (a map change takes them), the bots, the seed and `sv_visibility`; a
+setting marked latched waits as its name says. A value the core or the game refuses is printed with
+the reason, and the server keeps every setting it had.
 
 The game's DECLARED rules (`ServerGame::rules`: `timelimit`, `fraglimit`) go the same road: `create`
 reads them once from `ServerConfig::rules`, and one that moves afterwards is offered as its line. One

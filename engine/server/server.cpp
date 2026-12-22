@@ -379,6 +379,29 @@ void server_frame(Server& s) {
   gn::node_flush(s.node, s.now_us);
 }
 
+bool server_configured(Server& s, const ServerConfig& config, std::string& error) {
+  if (s.state == nullptr) return true;  // the next server_open reads it all
+  FloodRule flood;
+  if (!parse_flood_rule(config.floodprot, flood, error)) return false;
+  ServerConfig next = config;
+  next.map = s.config.map;
+  next.maxclients = s.config.maxclients;
+  next.bots = s.config.bots;
+  next.seed = s.config.seed;
+  next.visibility = s.config.visibility;
+  if (s.game->configured != nullptr && !s.game->configured(s.state, next, error)) return false;
+  s.config = std::move(next);
+  // The listing says the new name and lock from its next answer on.
+  if (s.hosting.node == nullptr) return true;
+  gn::HostingConfig& hc = s.hosting.config;
+  hc.name = s.config.hostname;
+  hc.locked = !s.config.password.empty();
+  gn::advert_name(s.hosting.advert, hc.name.c_str());
+  s.hosting.advert.flags = static_cast<uint8_t>((s.hosting.advert.flags & ~gn::kAdvertLocked) |
+                                                (hc.locked ? gn::kAdvertLocked : 0));
+  return true;
+}
+
 bool server_set_seats(Server& s, int seats, std::string& error) {
   const ServerGame& game = *s.game;
   const int most = game.max_clients < kMaxClients ? game.max_clients : kMaxClients;
