@@ -16,6 +16,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 
 namespace shooters_edge::server {
@@ -70,6 +71,9 @@ RtcwArmsNow arms_now(const RtcwThinker& t, int32_t enemy) {
     a.enemy_away = enemy_away(t, enemy);
     a.enemy_half = body_of(t, enemy).body.maxs.x;
     a.enemy_missed_at = t.seen(enemy).missed_at;
+    // only its script has it hold a grenade to fight with
+    if (const int32_t w = t.arms().weapon; rtcw_cast_grenade(w) || w == gc::kRtcwWeaponDynamite)
+      a.throw_safe = rtcw_campaign_throw_safe(t, w, enemy);
   }
   if (a.character != gc::RtcwCastCharacter::kLoper) return a;
   const RtcwBotWorld& w = t.bots();
@@ -165,15 +169,6 @@ void give_room(const RtcwThinker& t) {
   t.c.blocks[t.at()].aside_until = found ? t.now() + kRestMs : t.now() - 1;
 }
 
-// Another enemy its weapons could hit now, -1.
-int32_t better_enemy(const RtcwThinker& t, const RtcwLook& look) {
-  for (int32_t i = 0; i < look.count; ++i) {
-    const int32_t e = look.who[static_cast<size_t>(i)];
-    if (e != t.mood().enemy && rtcw_campaign_can_hit(t, e)) return e;
-  }
-  return -1;
-}
-
 // Whether where its enemy was last seen is a place characters keep out of.
 bool forbidden(const RtcwThinker& t, sh::Vec3f at) {
   if (t.game.space == nullptr) return false;
@@ -256,6 +251,7 @@ bool loses_sight(const RtcwThinker& t) {
   if (!rtcw_cast_chases(f) && rested && rtcw_cast_hides(f, false) &&
       rtcw_campaign_hide(t, last, kAfraidMs, kAfraidSpreadMs))
     return true;
+  if (rtcw_campaign_flushes(t, RtcwFlushFrom::kLosing)) return true;
   rtcw_campaign_go_after(t);
   return true;
 }
@@ -320,6 +316,27 @@ bool clip_empty(const RtcwThinker& t) {
 }
 
 }  // namespace
+
+int32_t rtcw_campaign_better_enemy(const RtcwThinker& t, const RtcwLook& look) {
+  for (int32_t i = 0; i < look.count; ++i) {
+    const int32_t e = look.who[static_cast<size_t>(i)];
+    if (e != t.mood().enemy && rtcw_campaign_can_hit(t, e)) return e;
+  }
+  return -1;
+}
+
+bool rtcw_campaign_takes_shot(const RtcwThinker& t, const RtcwLook& look) {
+  if (look.out != RtcwLookOut::kEnemies) return false;
+  t.mood().enemy = look.who[0];
+  for (int32_t i = 0; i < look.count; ++i) {
+    const int32_t e = look.who[static_cast<size_t>(i)];
+    if (!rtcw_campaign_can_hit(t, e) && !rtcw_campaign_can_hit(rtcw_campaign_other(t, e), t.slot))
+      continue;
+    t.mood().enemy = e;
+    return true;
+  }
+  return false;
+}
 
 void rtcw_campaign_choose(const RtcwThinker& t, bool special) {
   rtcw_cast_arms_choose(t.arms(), t.ps(), arms_now(t, t.mood().enemy), special);
@@ -510,6 +527,7 @@ void rtcw_campaign_battle(const RtcwThinker& t) {
   if (!rtcw_campaign_stands(t)) return rtcw_campaign_go_after(t);
   if (free && t.ps().weapon_time < kReadyMs && !rtcw_campaign_can_hit(t, m.enemy) && loses_sight(t))
     return;
+  if (rtcw_campaign_flushes(t, RtcwFlushFrom::kBattle)) return;
   if (rtcw_campaign_move_aside(t))
     t.think().pace = t.attribute(A::kWalkingSpeed) / t.attribute(A::kRunningSpeed);
   else
@@ -555,7 +573,7 @@ void rtcw_campaign_battle_chase(const RtcwThinker& t) {
   if (look.out == RtcwLookOut::kInspect && rtcw_campaign_look_into(t, look)) return;
   if (look.out == RtcwLookOut::kEnemies) {
     choose(t, Choice::kSpecial);
-    const int32_t other = better_enemy(t, look);
+    const int32_t other = rtcw_campaign_better_enemy(t, look);
     if (other >= 0) {
       m.enemy = other;
       rtcw_campaign_battle_start(t);
@@ -564,6 +582,7 @@ void rtcw_campaign_battle_chase(const RtcwThinker& t) {
     choose(t, Choice::kPlain);
   }
   rtcw_campaign_idle_reload(t);
+  if (rtcw_campaign_flushes(t, RtcwFlushFrom::kChase)) return;
   if (!pursue(t, to) && no_way(t)) return;
   pace_pursuit(t, left, kReach);
   foresee(t);

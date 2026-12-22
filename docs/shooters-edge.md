@@ -1210,6 +1210,13 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   game's sizes whose sum comes nearest the total, both ways round: a pool needing more pickups
   than it had spots stacks the rest on them (one of Quake's fifteens on Quake II's rules is a box of
   ten and two stimpacks, fourteen), and a pool nearer nothing than the smallest size is left out.
+- **Changed during a map** (`client/remix_live.hpp`): the movement, the figures, the sounds, the
+  announcer, the awards, the blood, the hit beep, the menu and the crosshair switch at once, the
+  running server given the lines that differ (`listen_remix`) and telling them to everyone in it: a
+  client of ours lays the told settings over those the level started with, so its prediction runs
+  the same move. The items and their balance, the monsters, the mission packs, the bots and the
+  players' boxes wait for the next map, and the console names the ones that wait. A dedicated
+  server reads its cr_ rules as it starts.
 - **Another game's items** (`cr_items`: empty the played game's, `q1` Quake's, `q2`
   Quake II's): a game's own maps played with the other game's items, and the HUD that shows them is
   that game's (M18u4). The played game's rules keep their numbers and the map its class names;
@@ -1229,7 +1236,7 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   that game stands it, and the window colours the classic models through the classic palette
   and spreads Quake II hand's firing frames over the classic view models' own.
   The players' figure is a part of its own: `cr_player` (empty each game's own, `q1`
-  Quake's, `q2` Quake II's) draws every player as that game's figure from the next map, its frames
+  Quake's, `q2` Quake II's) draws every player as that game's figure, its frames
   played from the played game's by kind (Quake II's marine with its weapon in hand on the
   classic game's players; the classic figure, its weapon in its own mesh, on Quake II's).
   So are the players' boxes: `cr_player_collision` (`q1`, `q2` or `q3`; no content needed) gives
@@ -1239,7 +1246,7 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   traced by their clip hulls, a narrower box runs in the hull cut for Quake's.
   So is the body's physics: `cr_physics` (`q1`, `q2` or `q3`; a body needs none of the named
   game's content) gives the played game's move another game's running
-  speed, friction, air, landing pause, swimming, harm from a fall and collision from the next map
+  speed, friction, air, landing pause, swimming, harm from a fall and collision
   (the classic rules by the settings `sv_maxspeed`, `sv_friction`, `pm_airaccel`, `pm_airwish`,
   `pm_landpause`, `sv_waterfriction`, `pm_swimscale`, `pm_waterjump`, `pm_collision` and the
   arena's `sv_falldamage`; Quake II's and Quake III Arena's by `sv_physics`), each move keeping

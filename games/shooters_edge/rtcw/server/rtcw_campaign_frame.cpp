@@ -12,6 +12,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_orders.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
@@ -233,6 +234,8 @@ class Host {
         return true;
       case RtcwCastAction::kHeadLook:
         return head_look(s, a);
+      case RtcwCastAction::kNoAiDamage:
+        return unharmed(s, a);
       case RtcwCastAction::kChangeLevel: {
         RtcwFade fade;
         rtcw_mission_change_level(c_.mission, rtcw_change_level_read(a.text), player_alive(),
@@ -300,14 +303,30 @@ class Host {
     return rtcw_cast_goto_stride(t, out, stride, now.nostop, sh::length(to_vec(ps.velocity)) != 0);
   }
 
+  // An action's `on` or `off` into `on`; neither is a fault, and leaves it.
+  bool read_switch(const RtcwScript& s, const RtcwScriptAction& a, bool& on) {
+    const bool said_on = !a.words.empty() && ge::gen3::same_text(a.words[0], "on");
+    if (!said_on && (a.words.empty() || !ge::gen3::same_text(a.words[0], "off"))) {
+      fault(s.name + ": " + a.name + " must be on or off");
+      return false;
+    }
+    on = said_on;
+    return true;
+  }
+
   // `headlook on|off`: whether the character's head may look round.
   bool head_look(RtcwScript& s, const RtcwScriptAction& a) {
-    const bool on = !a.words.empty() && ge::gen3::same_text(a.words[0], "on");
-    if (!on && (a.words.empty() || !ge::gen3::same_text(a.words[0], "off"))) {
-      fault(s.name + ": headlook must be on or off");
-      return true;
-    }
-    c_.idles[static_cast<size_t>(owner(s).number)].no_head_look = !on;
+    bool on = false;
+    if (read_switch(s, a, on)) c_.idles[static_cast<size_t>(owner(s).number)].no_head_look = !on;
+    return true;
+  }
+
+  // `noaidamage on|off`: whether other characters can harm this one.
+  bool unharmed(RtcwScript& s, const RtcwScriptAction& a) {
+    constexpr uint32_t kMark = kRtcwScriptUnharmed;
+    bool on = false;
+    if (read_switch(s, a, on))
+      s.status.flags = on ? s.status.flags | kMark : s.status.flags & ~kMark;
     return true;
   }
 
@@ -385,6 +404,8 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     c.hearings[static_cast<size_t>(j.slot)] = RtcwHearing{};
     c.holds[static_cast<size_t>(j.slot)] = RtcwHold{};
     c.dangers[static_cast<size_t>(j.slot)] = RtcwDanger{};
+    c.lives[static_cast<size_t>(j.slot)] = RtcwLife{};
+    c.lives[static_cast<size_t>(j.slot)].last = cast.setup.no_revive;
     c.arms[static_cast<size_t>(j.slot)] = RtcwArms{};
     gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(j.slot)];
     c.arms[static_cast<size_t>(j.slot)].weapon = ps.weapon;
@@ -431,6 +452,7 @@ RtcwWatchBody watch_body(const RtcwGame& game, const RtcwCampaign& c, int32_t sl
   }
   if (!b.in_use) return b;
   b.health = ps.stats[gc::kRtcwStatHealth];
+  b.died_at = c.lives[static_cast<size_t>(slot)].died_at;
   b.body.number = slot;
   b.body.origin = e.r.origin;
   b.body.mins = e.r.mins;
@@ -591,17 +613,24 @@ void go_back(const RtcwThinker& t) {
   rtcw_campaign_move_over_map(t, goal);
 }
 
-// Each joined, awake, living character thinks: a query runs on alone; else, unless it is paused,
-// what it does runs, then its script.
+// Script `at` runs on for the frame.
+void go_on(const RtcwGame& game, RtcwCampaign& c, Host& host, int32_t at) {
+  RtcwScript& script = c.scripts[static_cast<size_t>(at)].script;
+  rtcw_script_frame_begins(script);
+  rtcw_script_run(script, game.level_time, host);
+}
+
+// The player's script runs on; then each joined, awake, living character thinks: a query runs on
+// alone; else, unless it is paused, what it does runs, then its script.
 void think_casts(RtcwGame& game, RtcwCampaign& c, Host& host, const RtcwCastEar& ear,
                  const RtcwMoodHost& mood) {
   rtcw_campaign_mark_pain(game, c, 0);
+  if (const int32_t player = c.script_of[0]; player >= 0) go_on(game, c, host, player);
   for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
     const int32_t at = c.cast_in[static_cast<size_t>(s)];
     if (at < 0) continue;
     const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(at)];
-    if (cast.setup.inactive || game.clients[static_cast<size_t>(s)].stats[gc::kRtcwStatHealth] <= 0)
-      continue;
+    if (cast.setup.inactive || rtcw_campaign_down(game, c, s)) continue;
     const RtcwThinker t{game, c, cast, s, ear};
     rtcw_campaign_think_begins(t);
     if (t.mind().state == gc::RtcwCastState::kQuery) {
@@ -610,11 +639,7 @@ void think_casts(RtcwGame& game, RtcwCampaign& c, Host& host, const RtcwCastEar&
     }
     if (t.mood().pause_until >= game.level_time) continue;
     rtcw_campaign_think(game, c, cast, s, ear);
-    if (cast.script >= 0) {
-      RtcwScript& script = c.scripts[static_cast<size_t>(cast.script)].script;
-      rtcw_script_frame_begins(script);
-      rtcw_script_run(script, game.level_time, host);
-    }
+    if (cast.script >= 0) go_on(game, c, host, cast.script);
     go_back(t);
   }
 }
@@ -626,7 +651,8 @@ void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatc
   const float think_s = static_cast<float>(game.level_time - game.previous_time) / 1000;
   for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
     const RtcwWatchBody& b = bodies[static_cast<size_t>(s)];
-    if (!b.in_use || b.inactive || b.health <= 0) continue;
+    if (!b.in_use || b.inactive || b.health <= 0 || c.lives[static_cast<size_t>(s)].down())
+      continue;
     const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(c.cast_in[static_cast<size_t>(s)])];
     const auto attribute = [&](A a) { return cast.setup.attributes[static_cast<size_t>(a)]; };
     const RtcwWatchMind& mind = c.minds[static_cast<size_t>(s)];
@@ -710,6 +736,7 @@ void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLev
     cast.spawner = e.number;
     cast.name = e.ai_name;
     cast.target_name = e.target_name;
+    cast.target = e.target;
     cast.read = cast_file.read(e.ai_name);
     const bool readable = cast.read.found && cast.read.fault.empty();
     if (readable) block_secrets += cast.read.block.secrets;
@@ -748,11 +775,7 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   host.listen(&ear);
   rtcw_campaign_dangers(game, c, ear);
   think_casts(game, c, host, ear, mood);
-  for (int32_t i = 0; i < c.entity_scripts; ++i) {
-    RtcwScript& s = c.scripts[static_cast<size_t>(i)].script;
-    rtcw_script_frame_begins(s);
-    rtcw_script_run(s, game.level_time, host);
-  }
+  for (int32_t i = 0; i < c.entity_scripts; ++i) go_on(game, c, host, i);
   join_casts(game, c, host);
   for (int32_t s = 0; s < kRtcwWatchSlots; ++s)
     bodies[static_cast<size_t>(s)] = watch_body(game, c, s);
@@ -820,6 +843,18 @@ void rtcw_campaign_moved(RtcwGame& game, RtcwCampaign& campaign, int32_t slot,
 
 namespace {
 
+// `does` run between frames with an ear over everyone as they stand now.
+template <class Does>
+void with_ear(RtcwGame& game, RtcwCampaign& c, const Does& does) {
+  Host host(game, c);
+  MoodCalls calls{&game, &c, &host};
+  std::array<RtcwWatchBody, kRtcwWatchSlots> bodies;
+  for (int32_t s = 0; s < kRtcwWatchSlots; ++s)
+    bodies[static_cast<size_t>(s)] = watch_body(game, c, s);
+  ThinkCalls think{&game, &c, &host, mood_host(calls), bodies};
+  does(think_ear(think));
+}
+
 // The side the client in `slot` is on: the player the allies'.
 int32_t team_of(const RtcwGame& game, int32_t slot) {
   return slot == 0 ? static_cast<int32_t>(gc::RtcwCastTeam::kAllies)
@@ -844,13 +879,23 @@ const RtcwCampaignCast* listener(const RtcwGame& game, const RtcwCampaign& c, in
 
 void rtcw_campaign_missile(RtcwGame& game, RtcwCampaign& campaign, const RtcwMissile& missile) {
   if (!game.single()) return;
-  Host host(game, campaign);
-  MoodCalls calls{&game, &campaign, &host};
-  std::array<RtcwWatchBody, kRtcwWatchSlots> bodies;
-  for (int32_t s = 0; s < kRtcwWatchSlots; ++s)
-    bodies[static_cast<size_t>(s)] = watch_body(game, campaign, s);
-  ThinkCalls think{&game, &campaign, &host, mood_host(calls), bodies};
-  rtcw_campaign_missile_seen(game, campaign, missile, think_ear(think));
+  with_ear(game, campaign, [&](const RtcwCastEar& ear) {
+    rtcw_campaign_missile_seen(game, campaign, missile, ear);
+  });
+}
+
+void rtcw_campaign_hurt(RtcwGame& game, RtcwCampaign& campaign, const RtcwHurt& hurt) {
+  if (!game.single()) return;
+  with_ear(game, campaign,
+           [&](const RtcwCastEar& ear) { rtcw_campaign_feels(game, campaign, hurt, ear); });
+}
+
+RtcwFall rtcw_campaign_died(RtcwGame& game, RtcwCampaign& campaign, const RtcwHurt& hurt) {
+  RtcwFall fall = RtcwFall::kNothing;
+  if (!game.single()) return fall;
+  with_ear(game, campaign,
+           [&](const RtcwCastEar& ear) { fall = rtcw_campaign_falls(game, campaign, hurt, ear); });
+  return fall;
 }
 
 void rtcw_campaign_bullet(RtcwGame& game, RtcwCampaign& campaign, const RtcwShot& shot) {

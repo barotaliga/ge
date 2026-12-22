@@ -263,6 +263,9 @@ struct QwClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   // The move's settings the server info tells (its `pm_` switches, the collision set it runs),
   // read off `serverinfo` whenever it changes; `client_move_settings` lays `movevars` over them.
   sh::MoveSettings told_move;
+  // The server data's settings one of our servers changed during the map (`qw_tell_settings`), by
+  // `kMoveVars`' order: laid over `movevars` while told.
+  std::optional<float> movevars_told[kMoveVars.size()];
   sh::MoveCmd sent[64];        // each move's newest command, by its packet's sequence mod 64
   uint32_t sent_seq[64] = {};  // the sequence each `sent` slot holds (0: none)
   double sent_at[64] = {};     // the network's time each `sent` slot went, s

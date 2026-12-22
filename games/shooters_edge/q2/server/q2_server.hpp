@@ -717,7 +717,7 @@ struct Q2Server : RulesCommon {
   // The players' bodies' physics (`sv_physics`): Quake II's own, or another game's (classic
   // remix's `cr_physics`): its ground, air, landing and water and its collision set
   // (`worn_feel`, null the game's own), and under Quake's (`&profiles::kQ1Feel`) no harm from a
-  // fall. Read as a map starts.
+  // fall. Taken as it is set (`wear_physics`).
   const profiles::MoveFeel* worn_feel = nullptr;
   // The boxes the players stand, duck and lie dead in (`sv_body`, classic remix's
   // `cr_player_collision`, shooter/body_boxes.hpp): null Quake II's own. Read as a map starts.

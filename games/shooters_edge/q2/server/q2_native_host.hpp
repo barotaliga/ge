@@ -102,9 +102,8 @@ struct NativeHost {
   float air_accelerate = 0;
   // `sv_physics` (classic remix's `cr_physics`, also over a mod under `cr_over_mods`): the players
   // move with another game's ground, air and collision set (profiles/remix_arsenal.hpp's
-  // `q2_feel_as`; null: Quake II's own). `native_set` keeps what is asked for and a level takes it
-  // as it starts, with the trace rules of the set it names, so the two never part mid-level.
-  const ge::classic::Q2Feel* asked_feel = nullptr;
+  // `q2_feel_as`; null: Quake II's own). `native_set` takes it at once, the trace rules of the set
+  // it names with it (`native_trace_as_worn`), so the two never part.
   const ge::classic::Q2Feel* worn_feel = nullptr;
   // The library is the newer interface (version 3302, q2_native_abi.hpp): its client records, its
   // player state and its move record are the newer ones. Set as the library loads, before `init`.
@@ -187,6 +186,8 @@ void native_make_current(NativeHost* h);
 NativeHost* native_current();
 NativeSetting& native_setting(NativeHost& h, const std::string& name, const std::string& value,
                               int flags);
+// The trace set to the rules of the collision now played (`worn_feel`), on a map of brushes.
+void native_trace_as_worn(NativeHost& h);
 void native_set(NativeHost& h, NativeSetting& c, const std::string& value, bool force);
 // map_noareas set: every area joined to every other, the portals ignored.
 bool native_no_areas(const NativeHost& h);

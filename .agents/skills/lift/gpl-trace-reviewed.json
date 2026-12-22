@@ -300,6 +300,12 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "comments: the copyright line the file's data carries (each release's numbers the move reads: the weapon, character, power and event numbers a player state and the wire hold, the jump's wait and the lean's box); the five-word phrases in common are that line alone; held line by line by tests/rtcw_move_test.cpp against the game's own move"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_shots.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: data the game fixes and our rules must match: each single player gun's damage and stray by its weapon number, the numbers the campaign is played by; held by tests/rtcw_shots_test.cpp. The copyright line the data carries is in the file's header"
     }
   ]
 }

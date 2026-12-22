@@ -256,6 +256,7 @@ void GameMenu::update_figure(const ui::MenuInput& in, const Host& host, double d
   look.top = ge::console::parse_number(host_value(host, "topcolor"), x) ? static_cast<int>(x) : 0;
   look.bottom =
       ge::console::parse_number(host_value(host, "bottomcolor"), x) ? static_cast<int>(x) : 0;
+  look.own = host_value(host, "r_player_model");
   if (look.q2) look.top = look.bottom = -1;  // Quake II's figures wear their skins' own colours
   look.vweps = ge::console::parse_number(host_value(host, "r_drawvweps"), x) && x != 0;
   if (const ui::Item* w = main_.top().find("figweapon"); w != nullptr) look.weapon = w->choice;

@@ -685,11 +685,10 @@ int run_main(int argc, char** argv) {
   };
   in_hand.hand.at_eye = weapons_at_eye;
   const auto remix_now = [&]() -> const auto& { return told.of(remix_settings); };
-  const auto remix_wear = [&](bool reopened) { return main_window::remix_wear(*stages, reopened); };
-  const auto remix_sync = [&]() { return main_window::remix_sync(*stages); };
+  const auto remix_sync = [&](bool starting) { return main_window::remix_sync(*stages, starting); };
   // A campaign's own change of map (a level's exit, the start map's skill gates) takes the cr_
   // settings changed during the map before it reads the next one, as the console's `map` does.
-  listen.opt.before_map = [&] { remix_sync(); };
+  listen.opt.before_map = [&] { remix_sync(true); };
   ge::platform::DevicesPtr devices = ge::platform::open_devices();
   if (!devices) return 1;
   const auto pull = [](float* out, int frames, void* user) {
@@ -925,7 +924,6 @@ int run_main(int argc, char** argv) {
                     .held_names = {by_ref(held_names)},
                     .switch_step = {by_ref(switch_step)},
                     .remix_now = {by_ref(remix_now)},
-                    .remix_wear = {by_ref(remix_wear)},
                     .content_row = {by_ref(content_row)}};
   stages = &stage_run;
   // The window's own server ends with the window, before what it reads (the game's module) goes.
