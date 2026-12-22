@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <vector>
 
 #include "gen3/angles.hpp"
@@ -16,6 +17,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
@@ -121,6 +123,11 @@ void die(RtcwGameRules& r, const RtcwBlow& blow) {
   ps.stats[gc::kRtcwStatDeadYaw] =
       int32_t(by_body && killer != blow.target ? g3::yaw_of(to) : ps.view_angles[1]);
   gc::rtcw_add_event(ps, kRtcwSpEventDeath, killer);
+  RtcwHurt own;
+  own.slot = blow.target;
+  own.attacker = killer;
+  own.inflictor = blow.inflictor;
+  rtcw_campaign_shows_death(r.game, own);
   RtcwEnt& told = rtcw_tell(r, e.r.origin, kRtcwSpEventObituary);
   told.s.event_parm = blow.cause;
   told.s.other_entity = blow.target;
@@ -139,12 +146,19 @@ int32_t left_with(int32_t health, C who, const RtcwBlow& blow) {
   return giant ? -1 : std::max(health, -999);
 }
 
-RtcwHurt told_of(const RtcwBlow& blow, int32_t take) {
+RtcwHurt told_of(const RtcwGameRules& r, const RtcwBlow& blow, int32_t take) {
+  const bool struck = sh::length(blow.way) > 0;
+  const int32_t part =
+      struck ? rtcw_part_struck(r.game.ents[size_t(blow.target)].r.origin,
+                                r.game.clients[size_t(blow.target)].view_angles[1], blow.at)
+             : 0;
   return {.slot = blow.target,
           .attacker = blow.attacker,
           .take = take,
           .at = blow.at,
-          .blast = blow.blast};
+          .blast = blow.blast,
+          .inflictor = blow.inflictor,
+          .part = part};
 }
 
 // The body has no health left: the campaign says what becomes of a character, and what that one
@@ -152,7 +166,7 @@ RtcwHurt told_of(const RtcwBlow& blow, int32_t take) {
 bool falls(RtcwGameRules& r, const RtcwBlow& blow, int32_t take) {
   RtcwCampaign& c = r.campaign;
   const size_t before = c.uses.size();
-  const RtcwFall fall = rtcw_campaign_died(r.game, c, told_of(blow, take));
+  const RtcwFall fall = rtcw_campaign_died(r.game, c, told_of(r, blow, take));
   // Taken out first: using one can end another character here.
   const std::vector<RtcwUse> uses(c.uses.begin() + ptrdiff_t(before), c.uses.end());
   c.uses.resize(before);
@@ -167,6 +181,25 @@ bool rtcw_is_body(const RtcwGameRules& r, int32_t entity) {
   if (entity < 0 || entity >= kRtcwGameClients) return false;
   const RtcwEnt& e = r.game.ents[size_t(entity)];
   return e.r.linked && e.s.type == gc::kRtcwTypePlayer;
+}
+
+int32_t rtcw_part_struck(sh::Vec3f origin, float yaw, sh::Vec3f at) {
+  // Ahead, to the right and up from the origin, which stands 24 above the soles.
+  constexpr sh::Vec3f kParts[] = {{0, 0, 38}, {0, 0, 24},  {0, 0, 10},  {0, 0, -2},
+                                  {0, 9, 26}, {0, -9, 26}, {2, 5, -12}, {2, -5, -12}};
+  const auto turned = sh::angle_vectors({0, yaw, 0});
+  size_t nearest = 0;
+  float best = 0;
+  for (size_t i = 0; i < std::size(kParts); ++i) {
+    const sh::Vec3f& p = kParts[i];
+    const sh::Vec3f place =
+        origin + turned.forward * p.x + turned.right * p.y + sh::Vec3f{0, 0, p.z};
+    const float far = sh::length(at - place);
+    if (i != 0 && far >= best) continue;
+    nearest = i;
+    best = far;
+  }
+  return int32_t(nearest) + 1;
 }
 
 int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
@@ -226,7 +259,7 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   const bool was_up = health > 0;
   health = left_with(health - take, who, blow);
   if (health > 0) {
-    rtcw_campaign_hurt(r.game, r.campaign, told_of(blow, take));
+    rtcw_campaign_hurt(r.game, r.campaign, told_of(r, blow, take));
     return take;
   }
   if (was_up) die(r, blow);

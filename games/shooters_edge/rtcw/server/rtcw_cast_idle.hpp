@@ -54,6 +54,7 @@ namespace shooters_edge::server {
 
 // A client's entity flags the characters' AI sets.
 inline constexpr int32_t kRtcwFlagHeadLook = 0x20000;      // its head looks round
+inline constexpr int32_t kRtcwFlagTurnsWhole = 0x800000;   // its parts all face one way
 inline constexpr int32_t kRtcwFlagStandIdleTwo = 0x40000;  // standing, it plays its second idle
 // How near a character goes to a friend it looks into, and how long its script waits meanwhile.
 inline constexpr float kRtcwInspectReach = 64;

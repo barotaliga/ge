@@ -5,6 +5,7 @@
 #include "brush/app/face_reach.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include "brush/survey.hpp"
 
@@ -65,6 +66,23 @@ bool light_reaches_face(const float at[3], float reach, const float lo[3], const
     d2 += d * d;
   }
   return d2 <= reach * reach;
+}
+
+bool box_may_show(const float planes[5][4], const double eye[3], const float lo[3],
+                  const float hi[3]) {
+  constexpr double kSlack = 0.004;  // of the corner's distance: over a pixel at any size drawn
+  for (int side = 0; side < 5; ++side) {
+    const float* plane = planes[side];
+    // The corner deepest inside the plane: outside there, the whole box is.
+    double inside = plane[3], far = 0;
+    for (int k = 0; k < 3; ++k) {
+      const double corner = double(plane[k] >= 0 ? hi[k] : lo[k]) - eye[k];
+      inside += plane[k] * corner;
+      far += std::fabs(corner);
+    }
+    if (inside < -kSlack * far) return false;
+  }
+  return true;
 }
 
 }  // namespace ge::brush::app
