@@ -298,7 +298,7 @@ void rtcw_blast(RtcwGameRules& r, const RtcwBlast& blast) {
     const bool body = rtcw_is_body(r, entity);
     const bool brush = e.r.brush_model;
     if (!body && e.s.type != kRtcwTypeBreakable && e.s.type != kRtcwTypeMissile &&
-        !rtcw_fitting_frail(r, entity))
+        !rtcw_fitting_frail(r, entity) && !rtcw_mounted_part(r, entity))
       continue;
     const sh::Vec3f away = e.r.origin - blast.at;
     const float far = brush ? outside(blast.at, e) : sh::length(away);

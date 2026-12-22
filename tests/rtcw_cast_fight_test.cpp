@@ -158,3 +158,24 @@ TEST(trigger_lets_go_now_and_then) {
   d.fight.released_until = 0;
   for (int i = 0; i < 100; ++i) CHECK(sv::rtcw_cast_trigger(d.fight, d.f, rng));
 }
+
+// A mounted gun shoots from its own place, in the air or not, and through what hides an enemy when
+// that will do, but not through one of its own side.
+TEST(can_hit_with_a_mounted_gun) {
+  Duel d;
+  d.ps.ground_entity = gc::kRtcwEntityNone;
+  sv::RtcwHitFrom from{.origin = {}, .range = 8192, .stands_on = 90};
+  const auto over = [](const Wall& wall) {
+    sv::RtcwHitWorld w = behind(wall);
+    w.own_side = [](const void*, int32_t entity) { return entity == 5; };
+    return w;
+  };
+  const Wall open{.top = -1000}, high{.top = 500}, friendly{.top = 500, .entity = 5};
+  CHECK(sv::rtcw_cast_can_hit(d.f, from, over(open)));
+  CHECK(!sv::rtcw_cast_can_hit(d.f, from, over(high)));
+  d.seen.direct_checked_at = 20050;
+  CHECK(!sv::rtcw_cast_can_hit(d.f, from, over(open)));
+  from.through = true;
+  CHECK(sv::rtcw_cast_can_hit(d.f, from, over(high)));
+  CHECK(!sv::rtcw_cast_can_hit(d.f, from, over(friendly)));
+}

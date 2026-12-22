@@ -474,6 +474,12 @@ void use_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
   if ((ahead.surface_flags & kSurfaceNoImpact) != 0) return;
   if (rtcw_is_body(r, ahead.entity) && ahead.entity != slot)
     return rtcw_campaign_used(r.game, r.campaign, ahead.entity, slot);
+  if (rtcw_mounted_activate(r, ahead.entity, slot)) {
+    open_named_doors(r);
+    settle_doors(r);
+    return;
+  }
+  rtcw_mounted_leave(r, slot);
   if (rtcw_item_activate(r, ahead.entity, slot) || rtcw_fitting_ahead(r, ahead.entity, slot))
     return;
   if (use_area(r, ahead.entity, slot,
@@ -493,8 +499,8 @@ void kick_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
   RtcwSeat& seat = r.seats[size_t(slot)];
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const int32_t now = r.game.level_time;
-  if (cmd.kick != 0 && ps.stats[gc::kRtcwStatHealth] > 0 && ps.lean == 0 &&
-      now >= seat.kick_until) {
+  if (cmd.kick != 0 && !rtcw_gun_of(r.game.guns, slot) && ps.stats[gc::kRtcwStatHealth] > 0 &&
+      ps.lean == 0 && now >= seat.kick_until) {
     seat.kick_until = now + kKickMs;
     ps.persistant[kRtcwKeptKick] = 1;
     const RtcwTrace ahead = reach_of(r, slot);
@@ -534,6 +540,7 @@ void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched)
       use_door(r, entity, slot, RtcwDoorManner::kPlain, {});
   }
   rtcw_switches_touched(r, slot);
+  rtcw_mounted_touch(r, slot);
   use_as_characters(r);
   rtcw_items_reached(r, slot);
   open_named_doors(r);
@@ -593,9 +600,10 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
         g3::space_link(r.space, r.game.ents[size_t(e.number)]);
       else if (e.item > 0)
         rtcw_item_spawn(r, e);
-      else if (!rtcw_break_spawn(r, e) && !rtcw_switch_spawn(r, e))
+      else if (!rtcw_break_spawn(r, e) && !rtcw_mounted_spawn(r, e) && !rtcw_switch_spawn(r, e))
         rtcw_fitting_spawn(r, e);
     }
+    rtcw_mounted_finish(r);
     std::vector<const RtcwSpawnPairs*> named(size_t(r.entity_count), nullptr);
     for (const RtcwSpEntity& e : r.level.entities)
       if (e.number >= 0 && e.number < r.entity_count) named[size_t(e.number)] = &e.pairs;
@@ -680,6 +688,13 @@ void sound_anims(RtcwGameRules& r) {
   r.game.anims.sounds.clear();
 }
 
+// The characters whose use key went down this frame.
+void press_uses(RtcwGameRules& r) {
+  for (const int32_t slot : std::exchange(r.campaign.presses, {}))
+    if (r.game.clients[size_t(slot)].stats[gc::kRtcwStatHealth] > 0)
+      use_ahead(r, slot, r.cast_last[size_t(slot)]);
+}
+
 // The blows and blasts monsters' own moves brought this frame.
 void land_strikes(RtcwGameRules& r) {
   for (const RtcwStrike& s : std::exchange(r.campaign.strikes, {})) {
@@ -717,6 +732,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
       r.campaign.cast_commands[0] = r.seats[0].last;
     }
     rtcw_campaign_frame(r.game, r.campaign);
+    press_uses(r);
     land_strikes(r);
     rtcw_rules_run_casts(r);
   }
@@ -725,6 +741,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   settle_doors(r);
   if (r.game.single()) {
     rtcw_missiles_frame(r);
+    rtcw_mounted_frame(r);
     rtcw_switches_frame(r);
     rtcw_fittings_frame(r);
     rtcw_breaks_frame(r);

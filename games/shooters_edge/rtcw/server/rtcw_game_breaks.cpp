@@ -209,7 +209,8 @@ bool rtcw_break_harm(RtcwGameRules& r, int32_t entity, int32_t attacker, int32_t
   RtcwBreakable* b = find(r.breaks, entity);
   // What eases an explosive for the player eases it for the furniture.
   const int32_t eased = std::max(gc::rtcw_sp_eased(damage, cause, r.game.skill), 1);
-  if (!b) return rtcw_fitting_harm(r, entity, attacker, eased);
+  if (!b)
+    return rtcw_mounted_harm(r, entity, eased) || rtcw_fitting_harm(r, entity, attacker, eased);
   if (b->state != RtcwBreakState::kWhole || b->tough || !hurt_by(b->by, cause)) return true;
   b->health -= eased;
   if (b->health <= 0) go_to_pieces(r, *b, attacker);
@@ -247,8 +248,8 @@ void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user) {
     r.breaks.doors.push_back({entity, user, r.breaks.manner});
   } else if (e.spawn == kRtcwSpawnTargetEffect) {
     effect(r, e, user);
-  } else if (rtcw_item_use(r, entity) || rtcw_switch_use(r, entity, user) ||
-             rtcw_fitting_use(r, entity, user)) {
+  } else if (rtcw_item_use(r, entity) || rtcw_mounted_use(r, entity) ||
+             rtcw_switch_use(r, entity, user) || rtcw_fitting_use(r, entity, user)) {
     return;
   } else if (e.spawn == kRtcwSpawnScriptMover) {
     // One that waited is there from now on.

@@ -97,8 +97,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.misc_light_surface | misc_light_surface | limits a targeting light to the nearest surface | game | missing | rank 3:  |
 | ent.misc_grabber_trap | misc_grabber_trap | a ceiling grabber that wakes within adist 64 and swipes within bdist 32 for dmg 10; health 100, range 64 | game | missing | rank 3:  |
 | ent.misc_spotlight | misc_spotlight | a spotlight following a camera spline; flags START_ON BACK_AND_FORTH | game | done | rtcw/server/rtcw_game_lights.cpp |
-| ent.misc_mg42 | misc_mg42 | a mounted machine gun the player or AI can man; harc 115, varc 45, grabarc, health 50, damage for AI users, accuracy; flags HIGH NOTRIPOD | game | missing | rank 1:  |
-| ent.misc_flak | misc_flak | a mounted flak gun | game | missing | rank 2:  |
+| ent.misc_mg42 | misc_mg42 | a mounted machine gun the player or AI can man; harc 115, varc 45, grabarc, health 50, damage for AI users, accuracy; flags HIGH NOTRIPOD | game | done | rtcw/server/rtcw_game_mounted.hpp |
+| ent.misc_flak | misc_flak | a mounted flak gun | game | missing | rank 3: no campaign map has one |
 | ent.misc_firetrails | misc_firetrails | a fire stream attached to its target plane, toggled by use, killed by alertentity | game | missing | rank 3:  |
 | ent.misc_tagemitter | misc_tagemitter | an emitter attached to a script mover's tag, toggled by use | game | missing | rank 3:  |
 | ent.misc_spawner | misc_spawner | spawns the item named by spawnitem (pickup name) each time used | game | missing | rank 2:  |
@@ -295,7 +295,7 @@ Numbers are single player. Times in ms. Spread is the bullet cone with `g_userAi
 | wpn.venom | Venom | rotary gun: spins up 750 before firing, 10 pellets of 15 damage in a spread of 20 every 45, clip 500, reserve 1000, reload 3000, overheats after 5000 of firing, cools 200 per s | game | partial | spin, clip and heat in rtcw/defs/rtcw_hands_sp.cpp, its pellets in rtcw/server/rtcw_game_arms.cpp; the client side missing (rank 1 for the rest) |
 | wpn.flamethrower | Flamethrower | flame stream drawn and hit-tested by the client, which reports hits; 5 per hit, sets targets alight (a burning player takes 1 now and then, a burning AI 2 per frame, AI catch fire past 50 flame damage); fuel 150, 50 between puffs; AI flee from it | game | missing | rank 1:  |
 | wpn.tesla | Tesla Gun | lightning to targets in range 800 (super soldier 2000), reported by the client: 8 per hit from the player, 4 from AI; no effect on proto/super soldiers, lopers, stim soldiers; pushes the firer back 100 (32 in the air); cells 300 | game | missing | rank 1:  |
-| wpn.mg42 | mounted MG42 | the misc_mg42 gun: player bullets 18 damage spread 200, AI users 9 or the gun's damage key, spread divided by accuracy; turns 300 degrees per s; manned within 46 units; overheats | game | missing | rank 1:  |
+| wpn.mg42 | mounted MG42 | the misc_mg42 gun: player bullets 18 damage spread 200, AI users 9 or the gun's damage key, spread divided by accuracy; turns 300 degrees per s; manned within 46 units; overheats | game | done | rtcw/server/rtcw_game_mounted.hpp (fired; in single player it does not overheat) |
 | wpn.monster_attacks | monster attacks 1-3 | zombie spit (1 s apart), the loper's leap and electric attack (1 s apart), warzombie and others' melee (250 apart) as weapons | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp (the swings) and rtcw_campaign_powers.cpp (the loper, flame, spirits); Heinrich in rtcw_campaign_heinrich.cpp; the stim soldier is missing |
 | wpn.mortar | mortar | the shooter_mortar's shell, damage 100 | game | missing | rank 3:  |
 | wpn.alt_modes | alt key (weapon alternate) | swaps to the weapon's other mode with its own animation: Luger and silencer, Colt and Dual Colts, Mauser and Sniper Scope, .30 rifle and Snooper, FG42 and scope | game | partial | the pairs in rtcw/defs/rtcw_sp_weapons.hpp (rtcw_sp_weapon_alternate); the switch missing (rank 1 for the rest) |
@@ -331,9 +331,9 @@ Numbers are single player. Times in ms. Spread is the bullet cone with `g_userAi
 | move.prone | no prone | single player has no prone | game | missing | rank 3: nothing to build; noted so no one adds it |
 | move.lean | lean | lean left or right up to 28 units over 280 ms, back in 350 ms; only while not moving forward or jumping; not while firing, holding a chair or on an MG42; stops at walls | game | missing | rank 1:  |
 | move.kick | kick | the kick key boots ahead once a second for 15 damage; kicks rotating doors open, uses buttons and invisible users (unless NOT_KICKABLE), flips tables; kicking a locked door makes AI hear it; no kick while leaning | game | missing | rank 1:  |
-| move.activate | activate | the activate key uses what is ahead: doors (quietly with the walk key), buttons, invisible users, footlockers, script movers, items, mounts an MG42 or flak gun, picks up a chair | game | missing | rank 1:  |
+| move.activate | activate | the activate key uses what is ahead: doors (quietly with the walk key), buttons, invisible users, footlockers, script movers, items, mounts an MG42 or flak gun, picks up a chair | game | missing | rank 1: only the chair is left |
 | move.chairs | carrying and throwing chairs | a picked-up chair is carried as a melee weapon and thrown with attack, breaking on impact | game | missing | rank 2:  |
-| move.mg42 | manning a mounted gun | the player locks onto an MG42 or flak gun, aims it within its arcs and leaves with activate | game | missing | rank 1:  |
+| move.mg42 | manning a mounted gun | the player locks onto an MG42 or flak gun, aims it within its arcs and leaves with activate | game | done | rtcw/server/rtcw_game_mounted.hpp (taken, held within its arcs, left) |
 | move.ladders | ladders | climbing ladder surfaces, up and down by look and move, ladder friction 14 | game | missing | rank 1:  |
 | move.water | swimming | swim at 0.5 speed (0.7 sprinting), wade at 0.7; water friction 1, acceleration 4; water jump out at edges | game | missing | rank 1:  |
 | move.slag | slag | a thicker liquid: swim 0.3, wade 0.7, acceleration 2 | game | missing | rank 3:  |
@@ -602,7 +602,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aib.grenade_flush | grenade flush | throws a grenade to drive a hidden enemy out | game | done | rtcw/server/rtcw_campaign_grenade.cpp |
 | aib.grenade_kick | grenade return | casts with catch-grenade pick up or kick back grenades landing near them | game | done | rtcw/server/rtcw_campaign_grenade.cpp |
 | aib.roll_dive_flip | roll, dive and flip | characters with those animations roll or dive to cover and flip out of the way | game | done | rtcw/server/rtcw_campaign_roll.cpp: the roll out of the enemy's aim; the dives to cover and the flips ask for more ground than a character covers in the look ahead, so they never happen in play |
-| aib.mg42 | manning MG42s | casts mount a nearby MG42 and fire at the enemy within its arcs | game | missing | rank 1:  |
+| aib.mg42 | manning MG42s | casts mount a nearby MG42 and fire at the enemy within its arcs | game | done | rtcw/server/rtcw_campaign_mount.hpp |
 | aib.weapon_choice | weapon choice | picks the best weapon for range and ammo; reloads unless no-reload | game | done | rtcw/server/rtcw_cast_arms.cpp |
 | aib.pain | pain | flinches by a pain threshold scaled per character; pain script event | game | done | rtcw/server/rtcw_cast_pain.cpp, rtcw_campaign_anims.cpp, rtcw_campaign_voice.cpp |
 | aib.death | death | death animations and sounds (silent death for knife and sniper kills, flame death); gibbing with com_blood | game | done | rtcw/server/rtcw_game_harm.cpp, rtcw_campaign_harm.cpp, rtcw_campaign_anims.cpp, rtcw_campaign_voice.cpp |
@@ -648,7 +648,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiev.bulletimpactsound | bulletimpactsound | a bullet impact was heard | game | done | rtcw/server/rtcw_campaign_think.cpp |
 | aiev.inspectfriendlycombatstart | inspectfriendlycombatstart | the character goes to help a friend in a fight | game | done | rtcw/server/rtcw_campaign_think.cpp |
 | aiev.painenemy | painenemy [name] | the character hurt its enemy | game | done | rtcw/server/rtcw_campaign_harm.cpp |
-| aiev.forced_mg42_unmount | forced_mg42_unmount | the character was pushed off a mounted gun | game | missing | rank 3:  |
+| aiev.forced_mg42_unmount | forced_mg42_unmount | the character was pushed off a mounted gun | game | done | rtcw/server/rtcw_campaign_mount.hpp (heard as all enemies leave the arc) |
 | aiev.player_block | the player's block | the player has an ainame "player" block in the same file; its events run on the player | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 
 ## AI script actions
@@ -694,8 +694,8 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiac.print | print <text> | print text to the console (developer aid) | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.facetargetangles | facetargetangles <targetname> | turn to a marker's angles | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.resetscript | resetscript | stop the running block and return to idle | game | done | rtcw/server/rtcw_campaign_anims.cpp |
-| aiac.mount | mount <targetname> | get on a mounted gun | game | missing | rank 2:  |
-| aiac.unmount | unmount | get off a mounted gun | game | missing | rank 2:  |
+| aiac.mount | mount <targetname> | get on a mounted gun | game | done | rtcw/server/rtcw_campaign_mount.hpp |
+| aiac.unmount | unmount | get off a mounted gun | game | done | rtcw/server/rtcw_campaign_mount.hpp |
 | aiac.savepersistant | savepersistant <next_mapname> | save the player's state to carry into the next map | game | missing | rank 1:  |
 | aiac.changelevel | changelevel <mapname> [exitTime] <persistent> <silent> | end the level and load the next, keeping the player's state if persistent, with or without the stats screen | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp (rtcw_change_level_read, rtcw_mission_change_level) |
 | aiac.endgame | endgame | end the campaign (the last level): the engine's end-game command shows the credits | game | missing | rank 1:  |
