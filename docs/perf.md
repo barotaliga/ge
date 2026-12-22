@@ -496,6 +496,9 @@ in them did work the picture never showed:
 - **The air round a flame.** Most of a flame's bounding sphere is empty, and each of a ray's 14 steps
   there drew the spine's sway (four hashes) before it was told so; the sway's widest is now tested
   first.
+- **The air over lava and slime.** `liquid.air` was a pass of its own over the surfaces' three
+  targets, opened even with no air to draw; it draws on in the `liquid` pass now, whose time holds
+  both.
 - **The fog's froxels out of the sun.** Each asked how far the medium runs toward the sun and straight
   up (six steps each, over every volume) and read the cloud over it, in a closed room too. The key
   light's shadow is now looked up first: where it is none, only a volume with a share of the sky's
