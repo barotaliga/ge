@@ -46,7 +46,7 @@ struct Habit {
   float fibre = 0.0f;      // 0 even .. 1 all along the fibres
   float facet = 0.0f;      // how steeply a flake leans, a slope: stone breaks into planes
   float scratches = 0.0f;  // long thin cuts across the grain
-  float square = 0.0f;    // how flat its faces are and how short its bevels, 0 round .. 1
+  float square = 0.0f;     // how flat its faces are and how short its bevels, 0 round .. 1
   float wear = 0.0f;       // how much a proud edge is rubbed bright and smooth
   float lamp = 0.05f;      // how strongly the painter's lamp lights the marks in the colour map
   // Depth, texels a unit of lightness, for the flakes and for the fine grain.

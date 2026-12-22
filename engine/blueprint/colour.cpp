@@ -13,26 +13,20 @@
 namespace ge::blueprint {
 namespace {
 
-std::array<float, 256> linear_table() {
-  std::array<float, 256> t{};
-  for (size_t i = 0; i < 256; ++i) {
-    const double c = static_cast<double>(i) / 255.0;
-    t[i] = static_cast<float>(c <= 0.04045 ? c / 12.92 : core::libm::pow((c + 0.055) / 1.055, 2.4));
-  }
-  return t;
+// An sRGB value to linear light, both 0..1.
+float decoded(double c) {
+  return static_cast<float>(c <= 0.04045 ? c / 12.92 : core::libm::pow((c + 0.055) / 1.055, 2.4));
 }
-const std::array<float, 256> kLinear = linear_table();
 
-// The linear value halfway to each next sRGB step, so encoding is a search and never a pow.
-std::array<float, 255> step_table() {
-  std::array<float, 255> t{};
-  for (size_t i = 0; i < 255; ++i) {
-    const double c = (static_cast<double>(i) + 0.5) / 255.0;
-    t[i] = static_cast<float>(c <= 0.04045 ? c / 12.92 : core::libm::pow((c + 0.055) / 1.055, 2.4));
-  }
+template <size_t kCount>
+std::array<float, kCount> table_from(double offset) {
+  std::array<float, kCount> t{};
+  for (size_t i = 0; i < kCount; ++i) t[i] = decoded((static_cast<double>(i) + offset) / 255.0);
   return t;
 }
-const std::array<float, 255> kSteps = step_table();
+const std::array<float, 256> kLinear = table_from<256>(0);
+// The linear value halfway to each next sRGB step, so encoding is a search and never a pow.
+const std::array<float, 255> kSteps = table_from<255>(0.5);
 
 float cube_root(float x) {
   return static_cast<float>(core::libm::cbrt(static_cast<double>(std::max(x, 0.0f))));
