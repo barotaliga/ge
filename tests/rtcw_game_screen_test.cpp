@@ -17,6 +17,7 @@
 #include "hud/crosshair.hpp"
 #include "rtcw_tape.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/directed_music.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
 #include "ui/draw.hpp"
@@ -134,4 +135,24 @@ TEST(another_games_frame_is_left_to_the_shared_screen) {
   CHECK(!w.draw(cl::DemoState{}));
   double lens = 0;
   CHECK(!w.lens_of(cl::DemoState{}, &lens));
+}
+
+TEST(the_servers_music_is_asked_for_and_its_end_followed) {
+  Tape<cn::RtcwSpRecords> t(49);
+  t.game.strings[2] = "sound/music/in sound/music/on";
+  t.begin();
+  t.tick();
+  t.tick({"snd_fade 0.5 0"});
+  t.tick();
+  Watch play(std::move(t.file));
+  Window w;
+  cl::MusicAsk ask;
+  CHECK(!w.screen.direct_music({}, ask));
+  play.next();
+  CHECK(w.screen.direct_music({.shown = &play.demo.state}, ask));
+  CHECK_MSG(ask.file == "sound/music/in.wav" && !ask.loop && ask.music == 1, ask.file);
+  play.next();
+  CHECK(w.screen.direct_music({.shown = &play.demo.state, .ended = true}, ask));
+  CHECK_MSG(ask.file == "sound/music/on.wav" && ask.loop, ask.file);
+  CHECK(ask.music == 0.5f && ask.sounds == 0.5f);
 }

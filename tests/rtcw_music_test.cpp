@@ -104,3 +104,33 @@ TEST(all_sound_fades_with_the_music_in_it) {
   CHECK(p.at(1000).file == "a.wav" && p.at(1000).volume == 0);
   CHECK(!p.order("print hello"));
 }
+
+TEST(what_a_level_was_told_is_followed_a_word_once) {
+  using Kind = se::RtcwMusicWord::Kind;
+  se::RtcwMusicTold told;
+  se::RtcwMusicPlayer p;
+  CHECK(se::rtcw_music_follow(p, told, 1, 0, false).file.empty());
+  se::rtcw_music_tell(told, Kind::level, "intro loop", 0);
+  CHECK(!se::rtcw_music_tell(told, Kind::words, "cp hello", 0) && told->size() == 1);
+  CHECK(se::rtcw_music_follow(p, told, 1, 50, false).file == "intro.wav");
+  // Its end is known to the one who plays it, and stays so when another word comes.
+  CHECK(se::rtcw_music_follow(p, told, 1, 900, true).file == "loop.wav");
+  CHECK(se::rtcw_music_tell(told, Kind::words, "mu_fade 0.5 100", 1000));
+  const se::RtcwMusicNow faded = se::rtcw_music_follow(p, told, 1, 1200, false);
+  CHECK(faded.file == "loop.wav" && faded.again && faded.volume == 0.5f);
+  // Wound back, or another level: from the first word, the file from its beginning.
+  const uint32_t starts = faded.starts;
+  const se::RtcwMusicNow again = se::rtcw_music_follow(p, told, 1, 100, false);
+  CHECK(again.file == "intro.wav" && again.starts != starts);
+  CHECK(se::rtcw_music_follow(p, nullptr, 2, 100, false).file.empty());
+}
+
+TEST(a_watcher_who_comes_late_hears_what_plays_by_then) {
+  using Kind = se::RtcwMusicWord::Kind;
+  se::RtcwMusicTold told;
+  se::rtcw_music_tell(told, Kind::level, "a", 0);
+  se::rtcw_music_tell(told, Kind::words, "mu_stop 100", 200);
+  se::rtcw_music_tell(told, Kind::queue, "b", 1000);
+  se::RtcwMusicPlayer p;
+  CHECK(se::rtcw_music_follow(p, told, 1, 1100, false).file == "b.wav");
+}

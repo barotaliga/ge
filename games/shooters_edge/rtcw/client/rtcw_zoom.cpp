@@ -8,11 +8,13 @@
 
 #include "core/libm/libm.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 
 #include <algorithm>
+#include <iterator>
 
 namespace shooters_edge::client {
 
@@ -43,6 +45,14 @@ float within(RtcwLens lens, float width) {
   return std::clamp(width, l.narrowest, l.widest);
 }
 
+bool multi(const RtcwZoom& zoom) { return zoom.release == gc::RtcwRelease::kMulti; }
+
+// The width a glass opens at: in multiplayer every one at the sniper's, so none sees further.
+float opens(const RtcwZoom& zoom, const RtcwZoomSettings& set, RtcwLens lens) {
+  if (!multi(zoom) || lens == RtcwLens::kNone) return set.open[size_t(lens)];
+  return within(RtcwLens::kSniper, set.open[size_t(RtcwLens::kSniper)]);
+}
+
 // The binoculars go up and down with the player state, and a dead man drops everything.
 void follow(RtcwZoom& zoom, const RtcwZoomSettings& set, const gc::RtcwPlayerState& ps,
             int32_t now_ms) {
@@ -50,7 +60,7 @@ void follow(RtcwZoom& zoom, const RtcwZoomSettings& set, const gc::RtcwPlayerSta
   if (up != zoom.binoculars) {
     zoom.binoculars = up;
     zoom.since = now_ms;
-    zoom.width = set.open[size_t(up ? RtcwLens::kBinoculars : rtcw_lens(ps.weapon))];
+    zoom.width = opens(zoom, set, up ? RtcwLens::kBinoculars : rtcw_lens(zoom.release, ps.weapon));
   }
   if (ps.stats[gc::kRtcwStatHealth] > 0) return;
   zoom.binoculars = false;
@@ -84,25 +94,32 @@ float turn_of(const RtcwZoom& zoom, RtcwLens scope, float height) {
 
 }  // namespace
 
-RtcwLens rtcw_lens(int32_t weapon) {
-  if (weapon == gc::kRtcwWeaponSniperrifle) return RtcwLens::kSniper;
-  if (weapon == gc::kRtcwWeaponSnooperscope) return RtcwLens::kSnooper;
-  return weapon == gc::kRtcwWeaponFg42scope ? RtcwLens::kFg42 : RtcwLens::kNone;
+RtcwLens rtcw_lens(gc::RtcwRelease release, int32_t weapon) {
+  const bool single = release == gc::RtcwRelease::kSingle;
+  const int32_t scoped[] = {
+      single ? int32_t{gc::kRtcwWeaponSniperrifle} : int32_t{gc::kRtcwMpWeaponSniperrifle},
+      single ? int32_t{gc::kRtcwWeaponSnooperscope} : int32_t{gc::kRtcwMpWeaponSnooperscope},
+      single ? int32_t{gc::kRtcwWeaponFg42scope} : int32_t{gc::kRtcwMpWeaponFg42scope}};
+  constexpr RtcwLens kEach[] = {RtcwLens::kSniper, RtcwLens::kSnooper, RtcwLens::kFg42};
+  for (size_t n = 0; n < std::size(kEach); ++n) {
+    if (scoped[n] == weapon) return kEach[n];
+  }
+  return RtcwLens::kNone;
 }
 
 void rtcw_zoom_weapon(RtcwZoom& zoom, const RtcwZoomSettings& set, int32_t from, int32_t to,
                       int32_t now_ms) {
   if (from == to) return;
-  const RtcwLens lens = rtcw_lens(to);
+  const RtcwLens lens = rtcw_lens(zoom.release, to);
   zoom.flash_ms = kLenses[size_t(lens)].flash_ms;
   zoom.width = 0;
   if (lens == RtcwLens::kNone) return;
-  zoom.width = within(lens, set.open[size_t(lens)]);
+  zoom.width = multi(zoom) ? opens(zoom, set, lens) : within(lens, set.open[size_t(lens)]);
   zoom.since = now_ms;
 }
 
 void rtcw_zoom_key(RtcwZoom& zoom, const RtcwZoomSettings& set, int32_t weapon, bool closer) {
-  RtcwLens lens = rtcw_lens(weapon);
+  RtcwLens lens = rtcw_lens(zoom.release, weapon);
   if (lens == RtcwLens::kNone && zoom.binoculars) lens = RtcwLens::kBinoculars;
   if (lens == RtcwLens::kNone) return;
   const float step = set.step[size_t(lens)];
@@ -116,11 +133,12 @@ RtcwZoomView rtcw_zoom_view(RtcwZoom& zoom, const RtcwZoomSettings& set,
   const bool mounted = (ps.entity_flags & gc::kRtcwFlagMountedGun) != 0;
   RtcwZoomView view;
   if (ps.move_type != gc::kRtcwMoveIntermission) {
-    view.fov_x = width_of(zoom, std::clamp(fov, 1.0f, 160.0f), now_ms);
+    const float least = multi(zoom) ? 90.0f : 1.0f;  // no narrow view beside others
+    view.fov_x = width_of(zoom, std::clamp(fov, least, 160.0f), now_ms);
   }
   if (mounted) view.fov_x = kMountedWidth;
   view.fov_y = height_of(view.fov_x, aspect);
-  view.turn = turn_of(zoom, rtcw_lens(ps.weapon), view.fov_y);
+  view.turn = turn_of(zoom, rtcw_lens(zoom.release, ps.weapon), view.fov_y);
   if (zoom.width != 0 && !mounted) {
     const ge::shooter::Vec3f sway = gc::rtcw_sp_sway({}, ps.aim_spread, now_ms);
     view.sway_pitch = sway.x;
