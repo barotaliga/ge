@@ -141,14 +141,15 @@ uint32_t cell(double x) {
 // The rms slope over a square of the pool, `half` m either way of (x, z).
 double steep(const std::vector<float>& p, double x, double z, double half) {
   double sum = 0;
-  int n = 0;
-  for (double a = x - half; a < x + half; a += r::kSheetFine) {
-    for (double b = z - half; b < z + half; b += r::kSheetFine, ++n) {
-      const float* t = texel(p, 0, cell(a), cell(b));
+  const int n = static_cast<int>(std::ceil(2 * half / r::kSheetFine));
+  for (int a = 0; a < n; ++a) {
+    for (int b = 0; b < n; ++b) {
+      const float* t =
+          texel(p, 0, cell(x - half + a * r::kSheetFine), cell(z - half + b * r::kSheetFine));
       sum += t[0] * t[0] + t[1] * t[1];
     }
   }
-  return std::sqrt(sum / n);
+  return std::sqrt(sum / (n * n));
 }
 
 gw::Wakes one_ring(double x, double z, double t0) {
@@ -181,8 +182,8 @@ TEST(a_ring_runs_out_turns_back_and_dies_away) {
   // the ring's own way back over the place it was set off at.
   const std::vector<float> met = run_to(105, 135);
   double across = 0, along = 0;
-  for (double z = -2; z < 2; z += r::kSheetFine) {
-    const float* at = texel(met, 0, cell(-3 + 0.5 * r::kSheetFine), cell(z));
+  for (int i = 0; i * r::kSheetFine < 4; ++i) {
+    const float* at = texel(met, 0, cell(-3 + 0.5 * r::kSheetFine), cell(-2 + i * r::kSheetFine));
     across += at[0] * at[0];
     along += at[1] * at[1];
   }

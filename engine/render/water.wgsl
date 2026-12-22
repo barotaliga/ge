@@ -184,7 +184,8 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       // (r_reflections_probe), the ray marched on through it instead.
       var room = m.rgb;
       if (m.a <= -1.5) {
-        room = glance_room(in.rel, r, dot(n, v), vec3f(white_luminance() * body.emission.w * kRoomAlbedo));
+        room = glance_room(in.rel, r, dot(n, v),
+                           vec3f(white_luminance() * body.emission.w * kRoomAlbedo));
       }
       let cube = probe_along(room_probe, linear_clamp, in.rel, r, kWaterProbeReach);
       seen = vec4f(mix(room, cube.rgb, cube.a), 1.0);
@@ -198,8 +199,8 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     let v = -in.rel / dist;
     let r0 = reflect(-v, n);
     let walls = vec3f(white_luminance() * body.emission.w * kRoomAlbedo);
-    seen = vec4f(glance_room(in.rel, normalize(vec3f(r0.x, max(r0.y, 0.01), r0.z)), dot(n, v), walls),
-                 1.0);
+    let r = normalize(vec3f(r0.x, max(r0.y, 0.01), r0.z));
+    seen = vec4f(glance_room(in.rel, r, dot(n, v), walls), 1.0);
     sun_seen = 0.0;
   }
   // A body under a roof (a cave's pool) sees the sky through `open` of its dome (rough.w) and the

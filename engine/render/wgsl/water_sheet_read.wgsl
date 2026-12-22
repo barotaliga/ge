@@ -82,9 +82,12 @@ fn sheet_slope(xz: vec2f, dx: vec2f, dy: vec2f, gust: f32) -> vec3f {
   var slope = vec2f(0.0);
   var sea = vec2f(0.0);  // the sea alone, where it is what is read
   let near = in_window(xz, body.cells.x);
+  // Water drawn for less (no mirror and no march: the caller's `view.x`) reads a near wave by one tap
+  // and has one of the two ripple tiles.
+  let less = body.view.x < -0.5;
   if (foot < 6.0 * body.cells.x) {
     var c = vec4f(0.0);
-    if (foot < 0.35 * body.cells.x) {
+    if (foot < 0.35 * body.cells.x && !less) {
       c = sheet_smooth(kLayerFine, body.cells.x, xz);
     } else {
       c = sheet_tap(kLayerFine, body.cells.x, xz, px, py);
@@ -106,9 +109,10 @@ fn sheet_slope(xz: vec2f, dx: vec2f, dy: vec2f, gust: f32) -> vec3f {
     slope += w.yz;  // the whole of it by the one tap: nothing asks for the sea apart
   }
   if (foot < 3.0 * body.cells.w) {
-    let a = sheet_tap(kLayerRipple, body.cells.z, xz, px, py);
-    let b = sheet_tap(kLayerRipple, body.cells.w, xz, px, py);
-    sea += a.xy + b.zw;
+    sea += sheet_tap(kLayerRipple, body.cells.w, xz, px, py).zw;
+    if (!less) {
+      sea += sheet_tap(kLayerRipple, body.cells.z, xz, px, py).xy;
+    }
   }
   // Past the window the same sea turned by about 37 degrees and drawn 1.31 times as wide, laid
   // half and half over it: two tiles that never line up.

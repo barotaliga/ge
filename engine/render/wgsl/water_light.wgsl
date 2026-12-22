@@ -109,7 +109,7 @@ fn march_scene(rel: vec3f, r: vec3f, first: f32, hit: ptr<function, f32>) -> vec
   return vec4f(0.0);
 }
 
-// THE SAME FOR LITTLE (render/water.hpp's WaterQuality::reflect off): ten long strides over the
+// THE SAME FOR LITTLE (render/water.hpp's WaterQuality::reflect off): six long strides over the
 // depth copy, the first thing the ray passes behind taken as what it meets. A ray that leaves the
 // screen, or ends short, takes the last thing it stood in front of, which is most like what lies
 // just past the edge: a still pool shows its room's walls and dark corners, never one flat tone.
@@ -118,10 +118,10 @@ fn glance_scene(rel: vec3f, r: vec3f) -> vec4f {
   let size = vec2i(frame.size.xy);
   let c0 = frame.view_proj * vec4f(rel, 1.0);
   let cr = frame.view_proj * vec4f(r, 0.0);
-  var step = max(0.03 * length(rel), 0.3);
+  var step = max(0.04 * length(rel), 0.4);
   var p = 0.0;
   var at = vec2f(-1.0);
-  for (var i = 0; i < 10; i++) {
+  for (var i = 0; i < 6; i++) {
     p += step;
     let c = c0 + cr * p;
     if (c.w <= 0.0) {
@@ -150,7 +150,7 @@ fn glance_scene(rel: vec3f, r: vec3f) -> vec4f {
       }
       break;
     }
-    step *= 1.5;
+    step *= 1.9;
   }
   if (at.x < 0.0) {
     return vec4f(0.0);
@@ -160,21 +160,22 @@ fn glance_scene(rel: vec3f, r: vec3f) -> vec4f {
                select(0.0, 1.0, z > 0.0));
 }
 
-// What a glance finds of the room along `r`, `walls` where it finds only sky, for a surface the eye
-// meets at `cos_v`. Looking down into the water, where it mirrors a fiftieth, the ray climbs out
-// over the picture's top edge: what stands there is taken as met, in one look instead of ten.
+// What a glance finds of the room along `r`, `walls` where it finds only sky or nothing, for a
+// surface the eye meets at `cos_v`. Looking down into the water, where it mirrors a fiftieth to a
+// twentieth, the ray climbs out over the picture's top edge: what stands there is taken as met, in
+// one look instead of six.
 fn glance_room(rel: vec3f, r: vec3f, cos_v: f32, walls: vec3f) -> vec3f {
-  let shows = smoothstep(0.03, 0.045, fresnel(cos_v));
-  var room = walls;
+  let shows = smoothstep(0.035, 0.06, fresnel(cos_v));
+  var room = vec3f(0.0);
   if (shows < 1.0) {
     let c0 = frame.view_proj * vec4f(rel, 1.0);
     let cr = frame.view_proj * vec4f(r, 0.0);
     let p = (c0.w - c0.y) / (cr.y - cr.w);
     let c = c0 + cr * max(p, 0.0);
-    if (p > 0.0 && c.w > 0.0) {
-      let at = vec2f(clamp(0.5 + 0.5 * c.x / c.w, 0.0, 1.0), 0.002);
-      room = textureSampleLevel(scene_colour, linear_clamp, at, 0.0).rgb;
-    }
+    // One that climbs back past the eye never crosses it: the edge over the pixel's own column.
+    let x = select(c0.x / c0.w, c.x / c.w, p > 0.0 && c.w > 0.0);
+    let at = vec2f(clamp(0.5 + 0.5 * x, 0.0, 1.0), 0.002);
+    room = textureSampleLevel(scene_colour, linear_clamp, at, 0.0).rgb;
   }
   if (shows > 0.0) {
     let met = glance_scene(rel, r);

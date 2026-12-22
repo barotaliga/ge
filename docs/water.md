@@ -451,9 +451,12 @@ pixel no longer adds up waves; it looks the surface up.
   (`render_water_sheet_test`).
 - **Only what is seen is worked out.** The light is thrown on the depths the pool has, on the
   heights where dapples are drawn, and for no other water when the eye is under one (`slices_of`);
-  no pool behind the eye's own water steps unless its opening shows. Frames shorter than 1/75 s
+  no pool behind the eye's own water steps unless its opening shows. Frames shorter than 1/65 s
   share a step (`kSheetPace`), and those shorter than 1/40 s a throw of the light and a step of the
   levels behind the nearest (`kNetPace`), so a fast machine does not pay a simulation a frame.
+  Every step, its light and its mips run in one compute pass, three mips a dispatch.
+- **Drawn for less** (`WaterQuality::reflect` off): steps at up to 45 a second and light at up to
+  25, a near wave read by one tap instead of a spline's four, one ripple tile of the two.
 
 What it does not do: a wake past the wide window is not drawn, the net repeats every 10 m, and
 the game reads nothing of it back: what floats and swims asks `water::sample`, as before.
@@ -481,10 +484,10 @@ With no body shown both rows run empty. What it draws:
   is the opaque scene along the reflected ray, marched in screen space through the depth copy
   (a march that leaves a side goes on along the edge's column), else the sky's own model. Under a
   roof, where the march finds nothing, and in place of the march with `WaterQuality::reflect` off,
-  a GLANCE (`glance_scene`, ten long strides) takes the last thing the ray stood in front of, so a
+  a GLANCE (`glance_scene`, six long strides) takes the last thing the ray stood in front of, so a
   pool with no mirror shows its room's walls and dark corners, never one flat tone. Looking
-  down, where the water mirrors a fiftieth, one look at the picture's top edge stands in for the
-  ten (`glance_room`). The view up
+  down, where the water mirrors a twentieth or less, one look at the picture's top edge stands in for the
+  six (`glance_room`). The view up
   out of the water with no `up` view of its own falls back the same way. The
   water seen into is the scene behind, bent by the normal, dimmed over the view's path and the
   light's way down to the bed by the body's optics, over the light the water itself sends

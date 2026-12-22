@@ -94,14 +94,14 @@ struct WaterSheet {
   wgpu::Texture plan;
   std::array<wgpu::BindGroup, kSheetSteps> step_groups;
   wgpu::BindGroup out_group, throw_group, gather_group, plan_group;
-  std::array<wgpu::BindGroup, kSheetMips - 1> mip_groups;
+  std::array<wgpu::BindGroup, 4> mip_groups;  // the slopes' first halvings and last, the net's
 };
 
 struct WaterSheets {
   wgpu::BindGroupLayout step_layout, out_layout, throw_layout, gather_layout, mip_layout,
       plan_layout;
-  uint32_t p_walls = 0, p_turn = 0, p_sea = 0, p_out = 0, p_throw = 0, p_gather = 0, p_mip = 0,
-           p_plan = 0;
+  uint32_t p_walls = 0, p_turn = 0, p_sea = 0, p_out = 0, p_clear = 0, p_throw = 0, p_gather = 0,
+           p_mip = 0, p_plan = 0;
   uint32_t p_fft[2][2] = {};  // forward, inverse; rows, columns
   wgpu::Texture pictures;     // kWaterSheets x kSheetLayers layers
   wgpu::TextureView view;     // all of it, as the surface reads it

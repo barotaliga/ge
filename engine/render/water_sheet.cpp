@@ -29,11 +29,15 @@ namespace lm = core::libm;
 constexpr double kPi = 3.14159265358979323846;
 constexpr uint64_t kSlabBytes = uint64_t{kSheetTexels} * kSheetTexels * 16;
 constexpr uint32_t kSlabs = 6;
-constexpr uint32_t kNetSlices = 12;      // wgsl/water_net_slices.wgsl's depths and heights
-constexpr int kWarmSteps = 10;           // a cut's: the last second run up
-constexpr double kSheetPace = 1 / 75.0;  // s: frames shorter than this share a step
-constexpr double kNetPace = 1 / 40.0;    // s: and a throw of its light, and a farther level's step
-constexpr double kCutAfter = 1.0;        // s: a clock further on than this is a cut
+constexpr uint32_t kSlopeLayers = 4;  // the pictures before the net's
+constexpr uint32_t kNetSlices = 12;   // wgsl/water_net_slices.wgsl's depths and heights
+constexpr int kWarmSteps = 10;        // a cut's: the last second run up
+// THE PACE: frames shorter than this, s, share a step of the water, and a throw of its light (and a
+// step of a farther level); the second of each for water drawn for less (`WaterQuality::reflect`
+// off).
+constexpr double kSheetPace[2] = {1 / 65.0, 1 / 45.0};
+constexpr double kNetPace[2] = {1 / 40.0, 1 / 25.0};
+constexpr double kCutAfter = 1.0;    // s: a clock further on than this is a cut
 constexpr double kPoolLoss = 0.25;   // 1/s: how fast a walled pool forgets what was stirred in it
 constexpr double kOpenLoss = 0.05;   // open water, whose waves run off instead
 constexpr double kSheerBack = 0.92;  // what a standing wall gives back of a wave
@@ -121,13 +125,14 @@ void make_sheet(gpu::Device& device, WaterSheets& sheets, WaterSheet& s, uint32_
     s.step_groups[i] =
         make_group(device, "water.sheet.step", sheets.step_layout, {s.uniforms[i], s.work, plan});
   }
-  const auto level = [&](uint32_t mip, uint32_t count = 1) {
+  const auto level = [&](uint32_t mip, uint32_t count = 1, uint32_t layer = 0,
+                         uint32_t layers = kSheetLayers) {
     wgpu::TextureViewDescriptor vd{};
     vd.dimension = wgpu::TextureViewDimension::e2DArray;
     vd.baseMipLevel = mip;
     vd.mipLevelCount = count;
-    vd.baseArrayLayer = index * kSheetLayers;
-    vd.arrayLayerCount = kSheetLayers;
+    vd.baseArrayLayer = index * kSheetLayers + layer;
+    vd.arrayLayerCount = layers;
     return sheets.pictures.CreateView(&vd);
   };
   // The passes past the steps read the last one's uniform, written to the first as well.
@@ -141,9 +146,13 @@ void make_sheet(gpu::Device& device, WaterSheets& sheets, WaterSheet& s, uint32_
       {s.uniforms[0], level(0), sheets.landed, level(0), sheets.sampler, plan}, kGatherReads);
   s.plan_group =
       make_group(device, "water.plan", sheets.plan_layout, {s.uniforms[0], s.pieces, plan});
-  for (uint32_t m = 0; m + 1 < kSheetMips; ++m)
-    s.mip_groups[m] =
-        make_group(device, "water.sheet.mip", sheets.mip_layout, {level(m), level(m + 1)});
+  for (uint32_t i = 0; i < 4; ++i) {
+    const uint32_t from = i % 2 * 3, layer = i < 2 ? 0 : kSlopeLayers;
+    const uint32_t layers = i < 2 ? kSlopeLayers : kSheetLayers - kSlopeLayers;
+    const auto at = [&](uint32_t m) { return level(from + m, 1, layer, layers); };
+    s.mip_groups[i] =
+        make_group(device, "water.sheet.mip", sheets.mip_layout, {at(0), at(1), at(2), at(3)});
+  }
 }
 
 // The sheet that carries `pool`: the one that already has a body of it, else the one longest
@@ -186,7 +195,7 @@ void centre_over(const Water& water, const Pool& pool, const double eye[3], Wate
   for (int a = 0; a < 2; ++a) {
     const double lo = box[a], hi = box[a + 2];
     const double in = std::min(0.5 * (hi - lo), 0.4 * kSheetTexels * kSheetFine);
-    s.centre[a] = std::clamp(eye[a * 2], lo + in, hi - in);
+    s.centre[a] = std::clamp(eye[size_t{2} * static_cast<size_t>(a)], lo + in, hi - in);
   }
   // The wide scale's texel: the finest whose window holds the water from side to side.
   const double across = std::max(box[2] - box[0], box[3] - box[1]);
@@ -235,6 +244,7 @@ void place_walls(gpu::Device& device, WaterSheet& s, const Water& water) {
   if (other) {
     s.walls_key = key;
     std::vector<const water::Body*> bodies;
+    bodies.reserve(s.bodies.size());
     for (const int i : s.bodies) bodies.push_back(&water.bodies[static_cast<size_t>(i)].outline);
     s.walls = plan_walls(bodies, s.level);
     if (s.walls.walls.size() > size_t{kPlanWalls}) s.walls.walls.clear();
@@ -409,8 +419,8 @@ void step_sheet(gpu::Device& device, WaterSheet& s, const Water& water, const Po
   const double jump = 0.25 * kSheetTexels * kSheetFine, dt = view.time_s - s.time;
   s.fresh = dt < 0 || dt > kCutAfter || s.wide != wide ||
             std::fabs(s.centre[0] - s.was[0]) > jump || std::fabs(s.centre[1] - s.was[1]) > jump ||
-            std::memcmp(s.sea, u.sea, sizeof u.sea) != 0 ||
-            std::memcmp(s.sea + 4, u.wind, sizeof u.wind) != 0;
+            !std::equal(std::begin(u.sea), std::end(u.sea), s.sea) ||
+            !std::equal(std::begin(u.wind), std::end(u.wind), s.sea + 4);
   if (s.fresh) {
     std::memcpy(s.sea, u.sea, sizeof u.sea);
     std::memcpy(s.sea + 4, u.wind, sizeof u.wind);
@@ -440,7 +450,8 @@ void step_sheet(gpu::Device& device, WaterSheet& s, const Water& water, const Po
   s.time = view.time_s;
   // Its light moves less than a texel in kNetPace.
   s.net = s.steps > 0 && s.slices[0] &&
-          (s.fresh || changed || std::fabs(s.time - s.net_time) >= kNetPace - 1e-6);
+          (s.fresh || changed ||
+           std::fabs(s.time - s.net_time) >= kNetPace[water.quality.reflect ? 0 : 1] - 1e-6);
   if (s.net) s.net_time = s.time;
 }
 
@@ -463,7 +474,8 @@ void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, Water
                                      {Slot::uniform, Slot::texture_array, Slot::storage,
                                       Slot::store_layers, Slot::sampler, Slot::texture_raw},
                                      kCompute, kGatherReads);
-  sheets.mip_layout = layout("water.sheet.mip", {Slot::texture_array, Slot::store_layers});
+  sheets.mip_layout = layout("water.sheet.mip", {Slot::texture_array, Slot::store_layers,
+                                                 Slot::store_layers, Slot::store_layers});
   sheets.plan_layout = layout("water.plan", {Slot::uniform, Slot::storage_shade, Slot::store_2d});
 
   const auto add = [&](const wgpu::ShaderModule& module, const char* entry, const char* label,
@@ -495,6 +507,7 @@ void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, Water
   sheets.p_mip = add(gpu::create_shader(device, wgsl::water_sheet_mip, "water.sheet.mip"),
                      "cs_main", "water.sheet.mip", sheets.mip_layout);
   const wgpu::ShaderModule net = gpu::create_shader(device, wgsl::water_net, "water.net");
+  sheets.p_clear = add(net, "cs_clear", "water.net.clear", sheets.gather_layout);
   sheets.p_throw = add(net, "cs_throw", "water.net.throw", sheets.throw_layout);
   sheets.p_gather = add(net, "cs_gather", "water.net.gather", sheets.gather_layout);
   sheets.p_plan = add(gpu::create_shader(device, wgsl::water_plan, "water.plan"), "cs_main",
@@ -515,7 +528,7 @@ void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, Water
   sd.addressModeU = sd.addressModeV = wgpu::AddressMode::Repeat;
   sd.magFilter = sd.minFilter = wgpu::FilterMode::Linear;
   sd.mipmapFilter = wgpu::MipmapFilterMode::Linear;
-  sd.maxAnisotropy = 8;
+  sd.maxAnisotropy = 4;
   sheets.sampler = device.device.CreateSampler(&sd);
   sheets.landed = make_buffer(device, "water.net.landed",
                               uint64_t{kNetSlices} * kSheetTexels * kSheetTexels * 4,
@@ -532,13 +545,14 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
   const std::vector<Pool> pools = pools_of(water, view, eye_in);
   int first = -1;
   bool net = false;  // the nearest one's is thrown this frame
+  const size_t cheap = water.quality.reflect ? 0 : 1;
   for (const Pool& pool : pools) {
     WaterSheet& s = sheet_for(sheets, pool, taken);
     const auto index = static_cast<uint32_t>(&s - sheets.at.data());
     make_sheet(device, sheets, s, index);
     // The ones behind the nearest are stepped less often, and between the frames its light is
     // thrown.
-    const double pace = first < 0 ? kSheetPace : net ? 2 * kNetPace : kNetPace;
+    const double pace = first < 0 ? kSheetPace[cheap] : (net ? 2 : 1) * kNetPace[cheap];
     step_sheet(device, s, water, pool, view, eye_in, pace);
     if (first < 0) {
       first = static_cast<int>(index);
@@ -576,27 +590,25 @@ void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, 
                          wgpu::CommandEncoder& encoder) {
   const WaterSheets& sheets = water.sheets;
   constexpr uint32_t kGroups = kSheetTexels / 8;
-  int parts = 0, part = 0;
-  for (const WaterSheet& s : sheets.at) parts += s.shown && s.steps > 0 ? 1 : 0;
-  if (parts == 0) {
+  if (std::none_of(sheets.at.begin(), sheets.at.end(),
+                   [](const WaterSheet& s) { return s.shown && s.steps > 0; })) {
     rec.idle(encoder, "water.sheet");
     return;
   }
+  // One pass for them all: a pass's end is a stop of the GPU, and there is work for a millisecond's
+  // tenth.
+  wgpu::ComputePassEncoder pass = rec.compute(encoder, "water.sheet");
+  const auto run = [&](uint32_t pipeline, const wgpu::BindGroup& group, uint32_t x, uint32_t y,
+                       uint32_t z = 1) {
+    pass.SetPipeline(pipelines.compute(pipeline));
+    pass.SetBindGroup(0, group);
+    pass.DispatchWorkgroups(x, y, z);
+    rec.current().dispatches += 1;
+  };
   for (const WaterSheet& s : sheets.at) {
     if (!s.shown || s.steps == 0) continue;
-    if (s.net) {
-      for (uint64_t i = 0; i < kNetSlices; ++i) {
-        if (s.slices[i]) encoder.ClearBuffer(sheets.landed, i * kSlabBytes / 4, kSlabBytes / 4);
-      }
-    }
-    wgpu::ComputePassEncoder pass = rec.compute_part(encoder, "water.sheet", part++, parts);
-    const auto run = [&](uint32_t pipeline, const wgpu::BindGroup& group, uint32_t x, uint32_t y,
-                         uint32_t z = 1) {
-      pass.SetPipeline(pipelines.compute(pipeline));
-      pass.SetBindGroup(0, group);
-      pass.DispatchWorkgroups(x, y, z);
-      rec.current().dispatches += 1;
-    };
+    // A sea with no waves of its own has no ripples: their slab stays level.
+    const uint32_t back = s.sea[0] > 0 || s.sea[4] > 0 || s.fresh ? 3 : 2;
     if (s.plan_dirty) run(sheets.p_plan, s.plan_group, kPlanTexels / 8, kPlanTexels / 8);
     if (s.fresh) run(sheets.p_sea, s.step_groups[0], kGroups, kGroups);
     for (int i = 0; i < s.steps; ++i) {
@@ -606,23 +618,23 @@ void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, 
       run(sheets.p_fft[0][0], group, kSheetTexels, 1);
       run(sheets.p_fft[0][1], group, kSheetTexels, 1);
       run(sheets.p_turn, group, kGroups, kGroups);
-      run(sheets.p_fft[1][1], group, kSheetTexels, 3);
-      run(sheets.p_fft[1][0], group, kSheetTexels, 3);
+      run(sheets.p_fft[1][1], group, kSheetTexels, back);
+      run(sheets.p_fft[1][0], group, kSheetTexels, back);
     }
     run(sheets.p_out, s.out_group, kGroups, kGroups);
-    const auto halve = [&](uint32_t m, uint32_t layers) {
-      const uint32_t side = std::max((kSheetTexels >> (m + 1)) / 8, 1u);
-      run(sheets.p_mip, s.mip_groups[m], side, side, layers);
+    const auto halve = [&](size_t of, uint32_t layers) {
+      run(sheets.p_mip, s.mip_groups[of], kSheetTexels / 16, kSheetTexels / 16, layers);
+      run(sheets.p_mip, s.mip_groups[of + 1], kSheetTexels / 128, kSheetTexels / 128, layers);
     };
+    halve(0, kSlopeLayers);
     if (s.net) {
-      for (uint32_t m = 0; m < 3; ++m) halve(m, 2);  // the slopes the light is thrown by, eased
+      run(sheets.p_clear, s.gather_group, kGroups, kGroups);
       run(sheets.p_throw, s.throw_group, kGroups, kGroups);
       run(sheets.p_gather, s.gather_group, kGroups, kGroups);
     }
-    for (uint32_t m = 0; m + 1 < kSheetMips; ++m)
-      halve(m, s.net || s.fresh ? kSheetLayers : 4);  // the net's last
-    pass.End();
+    if (s.net || s.fresh) halve(2, kSheetLayers - kSlopeLayers);
   }
+  pass.End();
 }
 
 }  // namespace ge::render

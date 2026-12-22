@@ -107,6 +107,17 @@ fn cs_throw(@builtin(global_invocation_id) id: vec3u) {
   }
 }
 
+// Every slice about to be thrown, emptied.
+@compute @workgroup_size(8, 8)
+fn cs_clear(@builtin(global_invocation_id) id: vec3u) {
+  let at = texel_of(id.xy);
+  for (var i = 0u; i < kNetDepths + kNetHeights; i++) {
+    if (step.lens[i].w > 0.0) {
+      atomicStore(&landed[i * kSlab + at], 0u);
+    }
+  }
+}
+
 fn gathered(slice: u32, c: vec2u, side: f32) -> f32 {
   let base = slice * kSlab;
   var sum = 0.0;
