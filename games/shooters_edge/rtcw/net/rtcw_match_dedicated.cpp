@@ -46,7 +46,7 @@ struct Game {
   con::Cvars cvars;  // outlives the match, whose rules it is bound to
   RtcwServeConfig config;
   RtcwMpServe serve;
-  RtcwTv tv;
+  RtcwServeTv tv;
   RtcwRoster roster;
   std::unique_ptr<RtcwServeLevel> level;
   ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
@@ -501,13 +501,13 @@ Game& watched(const void* game) { return of(const_cast<void*>(game)); }
 void add_tv(gs::ServerGame& s) {
   rtcw_tv_watch_hooks(s);
   s.tv_frame = [](const void* game, std::vector<uint8_t>& out) {
-    rtcw_tv_frame(watched(game).tv, watched(game).serve, out);
+    ge::gen3::serve_tv_frame(watched(game).tv, watched(game).serve, out);
   };
   s.tv_keyframe = [](const void* game, std::vector<uint8_t>& out) {
-    rtcw_tv_keyframe(watched(game).tv, watched(game).serve, out);
+    ge::gen3::serve_tv_keyframe(watched(game).tv, watched(game).serve, out);
   };
   s.player_view = [](const void* game, int player, std::vector<uint8_t>& out) {
-    rtcw_tv_player_view(watched(game).serve, player, out);
+    ge::gen3::serve_player_view<RtcwMpEndGame>(watched(game).serve, player, out);
   };
   s.tv_commands = [](const void* game, std::vector<ge::replay::PlayerCommand>& out) {
     const auto& ran = of(game).serve.commands;  // the bots' among them
