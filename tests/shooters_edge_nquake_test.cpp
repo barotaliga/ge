@@ -161,6 +161,8 @@ TEST(the_preset_keeps_to_quake_and_under_the_player_s_choices_at_a_game_change) 
   con::Console c;
   player_console(c);
   c.cvars().set("cfg_nquake", "1", con::Source::local);
+  c.append("sleep 5\n");  // a script waiting meanwhile holds nothing of the pack back
+  (void)c.run();
   cl::run_game_settings(c, dir.string(), "id1", content, p.under(c));
   CHECK(p.laid && sensitivity(c) == 7.4);
   const std::string key = c.binds().get(con::BindMode::game, "e");

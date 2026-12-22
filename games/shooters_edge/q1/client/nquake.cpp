@@ -110,8 +110,10 @@ int run_nquake(con::Console& c) {
         return false;
       },
       [&c] {
-        c.exec_file("autoexec.cfg", con::Source::local, con::Origin{"nquake", 1});
-        for (int n = 0; n < con::kMaxFrames && c.pending(); ++n) c.run();
+        c.past_sleep([&c] {  // ahead of a script that sleeps, while the pack's files are found
+          c.exec_file("autoexec.cfg", con::Source::local, con::Origin{"nquake", 1});
+          for (int n = 0; n < con::kMaxFrames && c.pending(); ++n) c.run();
+        });
       });
   for (const auto& [at, command] : kept)
     if (c.binds().get(at.first, at.second).empty()) c.binds().set(at.first, at.second, command);
