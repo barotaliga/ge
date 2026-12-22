@@ -44,6 +44,10 @@ inline constexpr double kBonfireLight = 1.6;
 // A lantern's flame under bonfires: its height, units (a large flame's 41, a bonfire's 80), how
 // many times a large flame's width it burns, and how much brighter its light is.
 inline constexpr double kLanternHeight = 58, kLanternWidth = 1.5, kLanternLight = 1.25;
+// A flame that burns in place of the map's flame faces (PointLight::fire_box): how tall its gas
+// stands and its body's radius, shares of the faces' height and width. The painted fire fills its
+// face: at a wall torch's own size a skull's bowl of fire burnt as thin as a candle.
+inline constexpr double kFaceFireTall = 0.7, kFaceFireRadius = 0.45;
 // A bonfire's sparks a second.
 inline constexpr double kBonfireSparks = 12;
 

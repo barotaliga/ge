@@ -312,14 +312,18 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   const std::vector<uint32_t> swappable = ge::classic::app::q3_swap_sources(map);
   for (const uint32_t t : swappable)
     if (t < r.played.size() && r.played[t] == 0) r.played[t] = kSwapOnly;
-  // r_fog_areas: the fog brushes go to the frame's area fog, and none is laid over it here.
+  // r_fog_areas: the fog brushes go to the frame's area fog; only a thin one is laid over it here.
   if (r.area_fogs) {
     ba::FogRows rows;
     rows.book = &r.set.book;
     r.brush_fogs = ba::brush_fogs(map, rows);
   }
-  const bool fogged = !r.area_fogs && std::any_of(map.surfaces.begin(), map.surfaces.end(),
-                                                  [](const br::Surface& s) { return s.fog >= 0; });
+  const auto laid = [&](int32_t fog) {
+    return fog >= 0 &&
+           (!r.area_fogs || (size_t(fog) < map.fogs.size() && ba::thin_fog(map.fogs[size_t(fog)])));
+  };
+  const bool fogged = std::any_of(map.surfaces.begin(), map.surfaces.end(),
+                                  [&](const br::Surface& s) { return laid(s.fog); });
   // A game with things of its own plays them over the frame, whatever the map plays.
   r.plays = fogged || make_things != nullptr ||
             std::any_of(r.played.begin(), r.played.end(), [](uint32_t b) { return b != 0; });
@@ -327,7 +331,8 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   if (!ba::build_material_scene(map, r.set.book, source, r.look, &r.over.scene, &error, r.played)) {
     return false;
   }
-  if (r.area_fogs) r.over.scene.fogs.clear();
+  for (size_t f = 0; f < r.over.scene.fogs.size(); ++f)
+    r.over.scene.fogs[f].laid = laid(int32_t(f));
   join(r.over.scene);
   open_world_films(r.over_films, files, r.over.scene);
   if (!swappable.empty()) {

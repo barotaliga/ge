@@ -541,4 +541,40 @@ int over_parts(const Stage& stage, OverPart out[2]) {
   return 2;
 }
 
+bool dimmed_after(const Material& m, int stage) {
+  // A stage drawn where the depth is equal multiplies only what wrote it: a cut-out ring's
+  // lightmap leaves the glow round the ring as it is.
+  bool wrote = false;
+  for (int i = 0; i <= stage; ++i) {
+    const Stage& s = m.stages[size_t(i)];
+    wrote = wrote || (s.depth_write && s.alpha_test == AlphaTest::none);
+  }
+  for (int i = stage + 1; i < m.drawn(); ++i) {
+    OverPart parts[2];
+    over_parts(m.stages[size_t(i)], parts);
+    const Stage& s = m.stages[size_t(i)];
+    if (s.detail || (s.depth == DepthTest::equal && !wrote)) continue;
+    if (parts[0].colour == OverColour::factor) return true;
+  }
+  return false;
+}
+
+bool held_after(const Material& m, int stage) {
+  const auto adds = [&](int i) {
+    OverPart parts[2];
+    return over_parts(m.stages[size_t(i)], parts) == 2 && parts[0].colour != OverColour::factor &&
+           parts[0].colour != OverColour::factor_left;
+  };
+  if (!adds(stage) || dimmed_after(m, stage)) return false;
+  int before = 0;
+  for (int i = 0; i < stage; ++i) {
+    OverPart parts[2];
+    const int count = over_parts(m.stages[size_t(i)], parts);
+    before += parts[count - 1].colour == OverColour::light ? 1 : 0;
+  }
+  for (int i = stage + 1; i < m.drawn(); ++i)
+    if (adds(i)) return false;
+  return before > 0;
+}
+
 }  // namespace ge::brush::app

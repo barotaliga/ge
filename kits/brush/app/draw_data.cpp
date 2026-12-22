@@ -332,6 +332,9 @@ void flame_faces_fires(Scene& s) {
     }
     by->fire = f.hi[2] - f.lo[2] < kFlameLarge ? Fire::wall_torch : Fire::large;
     by->fire_placed = true;
+    const float wide = std::max(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1]), tall = f.hi[2] - f.lo[2];
+    by->fire_box[0] = uint8_t(std::clamp(wide, 0.0f, 255.0f));
+    by->fire_box[1] = uint8_t(std::clamp(tall, 0.0f, 255.0f));
     for (int k = 0; k < 3; ++k) by->fire_at[k] = at[k];
   }
 }

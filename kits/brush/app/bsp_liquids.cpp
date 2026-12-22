@@ -45,6 +45,48 @@ bool reaches_sky(const Map& map, double x, double y, double z, double dx, double
   return ray_meets(map, x, y, z, dx, dy, dz, reach) == Cell::sky;
 }
 
+// The room (m, a cell of `room`'s nx by nz over the pool) held under the lit see-through faces laid
+// over a liquid within `reach`: a grate or a glass floor no brush of which is solid (46,
+// Texture::clear). Unlit ones are light in the air (a beam, a flame) and hold nothing.
+void under_grates(const Map& map, const LiquidPatch& p, double reach, int nx, int nz,
+                  std::vector<double>& room) {
+  const double dx = (p.box[2] - p.box[0]) / nx, dz = (p.box[3] - p.box[1]) / nz;
+  for (const Surface& sf : map.surfaces) {
+    if (sf.lightmap < 0 || sf.texture >= map.textures.size()) continue;
+    const Texture& t = map.textures[sf.texture];
+    if (!t.clear || t.sky || t.liquid != Liquid::none) continue;
+    for (uint32_t i = sf.first; i + 2 < sf.first + sf.count; i += 3) {
+      double x[3], y[3], z[3];
+      for (uint32_t k = 0; k < 3; ++k) {
+        const float* at = map.vertices[map.indices[i + k]].pos;
+        x[k] = at[0] * kUnitM, y[k] = at[2] * kUnitM, z[k] = at[1] * kUnitM;
+      }
+      if (std::min({y[0], y[1], y[2]}) > p.level + reach || std::max({y[0], y[1], y[2]}) <= p.level)
+        continue;
+      const double area = (x[1] - x[0]) * (z[2] - z[0]) - (x[2] - x[0]) * (z[1] - z[0]);
+      if (std::fabs(area) < 1e-9) continue;  // upright: over nothing
+      const auto cell = [](double at, double from, double wide, int most) {
+        return std::clamp(int(std::floor((at - from) / wide)), 0, most - 1);
+      };
+      const int i0 = cell(std::min({x[0], x[1], x[2]}), p.box[0], dx, nx);
+      const int i1 = cell(std::max({x[0], x[1], x[2]}), p.box[0], dx, nx);
+      const int j0 = cell(std::min({z[0], z[1], z[2]}), p.box[1], dz, nz);
+      const int j1 = cell(std::max({z[0], z[1], z[2]}), p.box[1], dz, nz);
+      for (int b = j0; b <= j1; ++b) {
+        for (int a = i0; a <= i1; ++a) {
+          const double px = p.box[0] + (a + 0.5) * dx, pz = p.box[1] + (b + 0.5) * dz;
+          const double u = ((px - x[0]) * (z[2] - z[0]) - (x[2] - x[0]) * (pz - z[0])) / area;
+          const double v = ((x[1] - x[0]) * (pz - z[0]) - (px - x[0]) * (z[1] - z[0])) / area;
+          if (u < 0 || v < 0 || u + v > 1) continue;
+          const double up = y[0] + u * (y[1] - y[0]) + v * (y[2] - y[0]) - p.level;
+          double& here = room[size_t(b) * size_t(nx) + size_t(a)];
+          if (up > 0 && up <= reach && here >= 0) here = std::min(here, up);
+        }
+      }
+    }
+  }
+}
+
 }  // namespace
 
 render::LiquidCover air_cover(const Map& map, const LiquidPatch& p) {
@@ -89,6 +131,7 @@ HazeCover haze_cover(const Map& map, const LiquidPatch& p, double top_m, double 
       room[size_t(j) * size_t(c.nx) + size_t(i)] = up <= reach + 1e-9 ? up - kStepM : kOpen;
     }
   }
+  under_grates(map, p, reach, c.nx, c.nz, room);
   const int r = int(std::ceil(bleed_m / std::min(dx / c.nx, dz / c.nz)));
   c.cells.assign(room.size(), 0);
   for (int j = 0; j < c.nz; ++j) {
@@ -218,6 +261,27 @@ void light_pools_by_sun(render::Water& water, const Map& map, LiquidWorld& lw,
     if (slot >= int(water.bodies.size())) break;
     render::set_water_sunlit(water, slot++, pool_sunlit(map, lw.patches[i], sun));
   }
+}
+
+LiquidRows rows_of(Family family) {
+  LiquidRows rows;
+  // Looked down on, through little of the haze that dims and warms a tall hall's lava, the whole
+  // glow of the bare melt came out pink-white.
+  constexpr double kBareLava = 0.2;
+  if (family == Family::v38 || family == Family::v46) rows.lava_emissivity *= kBareLava;
+  if (family != Family::v46) return rows;
+  // "nordic-clear" takes all the light in a few metres: a pool ten metres deep over a lit bed was
+  // black, looked straight down on.
+  rows.water_look = rows.opaque_water_look = "pool";
+  rows.slime_grime = {.scum = 0.05,
+                      .grime = 0.35,
+                      .debris = 0,
+                      .film = 0,
+                      .bubbles = 3,
+                      .glow = 1,
+                      .light = {0.01, 0.9, 0.07},
+                      .absorb = {140, 20, 110}};
+  return rows;
 }
 
 LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind, double from) {
@@ -363,16 +427,14 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
         render::SlimeLook& sl = here.slime;
         const LiquidRows::Grime& g = rows.slime_grime;
         const double k = 0.5 + g.murk;
-        sl.absorb = {45 * k, 24 * k, 190 * k};
+        sl.absorb = {g.absorb.r * k, g.absorb.g * k, g.absorb.b * k};
         sl.scatter = {40 * k, 40 * k, 40 * k};
         sl.rough = 0.2 + 0.25 * g.grime;
         sl.scum = g.scum;
         sl.scum_albedo = {0.09, 0.085, 0.035};
         sl.bubbles = g.bubbles;
         sl.bubble_size = 0.05;
-        // A dull yellow-green, no brighter than the lamps' light on it: the scum and the grime
-        // show.
-        sl.glow = {0.3 * g.glow, 0.6 * g.glow, 0.025 * g.glow};
+        sl.glow = {g.light.r * g.glow, g.light.g * g.glow, g.light.b * g.glow};
         sl.pulse = 0.2;
         sl.film = g.film;
         sl.grime = g.grime;

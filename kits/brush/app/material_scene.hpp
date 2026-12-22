@@ -218,6 +218,7 @@ struct SceneFog {
   float colour[3] = {};
   float scale = 0;
   bool has_surface = false;
+  bool laid = true;  // over the faces and things in it; false: the frame has it as a volume
   float surface[4] = {};
 };
 
@@ -472,6 +473,14 @@ static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176 + 80 + 80 +
 //   from it, and the light that comes to it is what the draw gives (one draw). A layer drawn
 //   after that read counts in light as it stands. With nothing read (a portal's view), the
 //   colour is `light`.
+// - `light_to_dim`: `light` that a later stage of the material multiplies (`dimmed_after`), so it
+//   is not held to the display's white: a fire twice as bright as white under a lightmap of a half
+//   is the fire, and held to white first it lost its red.
+// - `hold`: no light at all: what is there held to the frame's white, each colour by itself (the
+//   lesser of the two), after a stack of added layers (`held_after`). A display clamps there, so
+//   an orange fire laid over itself goes yellow; light past white went pale pink in the tone curve.
+// - `mist`: `light` laid over by a fog's cover, the cover brought from display values to light
+//   (`kMistOver`): blended in light by the display's share a thin mist hid the floor under it.
 enum class OverColour : uint8_t {
   display,
   light,
@@ -483,13 +492,18 @@ enum class OverColour : uint8_t {
   lift_alpha,
   under_blend,
   under_add,
-  under_add_alpha
+  under_add_alpha,
+  light_to_dim,
+  hold,
+  mist
 };
 // The lift's gain. The whole difference would take 5 over one layer, but layers of light over
 // each other each lift what the ones before them left (a beam's, a ball's), and nothing clamps
 // a frame that keeps light as a display clamps at white: 2 takes back about half the difference
 // over a lit wall and leaves a stack of layers its colour.
 inline constexpr float kOverLift = 2;
+// What a mist's cover is made right over: a surface this share of the mist's own display value.
+inline constexpr float kMistOver = 0.25f;
 struct OverPart {
   Factor src = Factor::one, dst = Factor::zero;
   OverColour colour = OverColour::light;
@@ -500,6 +514,11 @@ struct OverPart {
 // to the whole of what is there is two draws too: what is there lifted, then the light. The
 // frame keeps no alpha: a factor that reads it reads 1.
 int over_parts(const Stage& stage, OverPart out[2]);
+// A stage of `m` after `stage` multiplies what is there (its lightmap over a picture).
+bool dimmed_after(const Material& m, int stage);
+// What `stage` leaves is held to white (`OverColour::hold`): it adds light to that of a stage
+// before it, no later stage adds more, and none multiplies them.
+bool held_after(const Material& m, int stage);
 
 // What a stage reads of the entity it is drawn on (a mesh that is not the map): its own colour.
 // Its vertices carry the light the grid gives them, so a stage lit by the grid takes the vertex
