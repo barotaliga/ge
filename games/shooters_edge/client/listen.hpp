@@ -644,6 +644,9 @@ const ge::console::Cvars* listen_settings(Listen& l, std::string_view game);
 // when no value is given; false when the line names none.
 bool listen_setting_word(ge::console::Console& con, Listen& l, std::string_view game,
                          const std::string& line);
+// The window's options once its game is open, with the settings asked for before them kept: the
+// command line's `+set deathmatch 1` is read as the configs are, long before.
+void take_options(Listen& l, ListenOptions opt);
 // `ListenOptions::asked` as the end of a `hostdedicated` line (` timelimit "5"`), and emptied: the
 // server told them keeps them.
 std::string take_asked(ListenOptions& opt);

@@ -630,7 +630,7 @@ bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const Sear
   std::vector<std::string_view> renamed;
   if (remix.worn != nullptr) {
     dressed.held_weapons = remix.worn->held;
-  } else {
+  } else if (remix.looks != nullptr || remix.arms != nullptr) {
     const auto looks = remix.looks != nullptr ? remix.looks->looks : remix.arms->looks;
     for (const std::string_view model : played) {
       const profiles::Look* l = profiles::look_of(looks, model);

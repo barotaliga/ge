@@ -355,3 +355,32 @@ TEST(a_word_of_play_typed_with_no_game_on_says_to_start_a_map) {
   con.execute("nosuchword");  // still an unknown word
   CHECK(said.size() == 1 && said[0].find("unknown command") != std::string::npos);
 }
+
+// The command line's `+set` is read before the window's options are made: each setting of the
+// game's is the next match's all the same.
+TEST(a_match_setting_given_on_the_command_line_is_the_next_match_s) {
+  const auto given = [](const std::string& game, cl::Listen& listen) {
+    ge::console::Console con;
+    sn::Remote remote;
+    sn::take_set_words(con, listen, remote, &game);
+    con.append_command_line(
+        {"+set", "deathmatch", "1", "+set", "fraglimit", "7", "+set", "mine", "3"});
+    con.run();
+    cl::ListenOptions made;
+    made.player = "Walker";
+    cl::take_options(listen, made);
+    CHECK(listen.opt.player == "Walker" && listen.opt.console.front() == cl::kDefaultRules);
+    CHECK(con.cvars().find("fraglimit") == nullptr && con.cvars().find("mine") != nullptr);
+  };
+  for (const char* game : {"q1", "q2"}) {
+    cl::Listen listen;
+    given(game, listen);
+    CHECK_MSG(cl::listen_setting(listen.opt, "fraglimit", "0") == "7", game);
+    CHECK(cl::listen_rules_set(listen.opt));
+  }
+#if SE_BUILT_Q3
+  cl::Listen q3;
+  given("q3", q3);
+  CHECK(q3.opt.asked["fraglimit"] == "7");
+#endif
+}

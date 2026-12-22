@@ -244,8 +244,8 @@ void add_q3_config_names(con::Console& c) {
   c.add_command_synonym("vstr", "setting_run");
   // Its other words for a map, beside `map`: on this window's own server
   // (client/host_dedicated.hpp).
-  const auto starts = [&c](const char* word, const char* help, std::string host,
-                           std::string settings) {
+  const auto starts = [&c](const char* word, const char* help, const std::string& host,
+                           const std::string& settings) {
     c.add_command(word, help, [host, settings](con::Console& k, const con::Args& a) {
       if (a.size() < 2)
         k.print("Name the map to play after the word.");

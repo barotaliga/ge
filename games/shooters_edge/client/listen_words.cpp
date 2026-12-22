@@ -304,6 +304,15 @@ bool listen_setting_word(ge::console::Console& con, Listen& l, std::string_view 
   return true;
 }
 
+void take_options(Listen& l, ListenOptions opt) {
+  const std::vector<std::string>& before = l.opt.console;
+  const size_t own = !before.empty() && before[0] == kDefaultRules ? 1 : 0;
+  opt.console.insert(opt.console.end(), before.begin() + static_cast<std::ptrdiff_t>(own),
+                     before.end());
+  opt.asked.insert(l.opt.asked.begin(), l.opt.asked.end());
+  l.opt = std::move(opt);
+}
+
 std::string take_asked(ListenOptions& opt) {
   std::string out;
   for (const auto& [name, value] : opt.asked)
