@@ -19,9 +19,9 @@
 // variance a pixel cannot resolve (the faded components' and the spectrum's tail past the
 // detail band) becomes the sun's glitter's roughness, so far water glints as a broad path and
 // never shimmers. The WAKES' rings (water/wake.hpp, render/wgsl/water_rings.wgsl) are summed
-// once a frame into the wakes' map, three nested squares round the eye (render/water_wakes.wgsl);
+// once a frame into the body's wakes' map, three nested squares round the eye (render/water_wakes.wgsl);
 // the vertex and the pixel read the level whose texel their footprint resolves (`wake_read`),
-// so a swimmer's hundred rings cost a few taps a pixel. A body without the map sums them here.
+// so a swimmer's hundred rings cost a few taps a pixel. A body without a map sums them here.
 //
 // THE RAIN'S RINGS (`rain_rings`): every drop of 2 mm and more that lands sets off a ring that
 // runs out at about the slowest a ripple runs (0.25 m/s) and dies in about a second, its
@@ -72,7 +72,7 @@ const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid
 // The view up's depth (reversed: near / height over the level; 0 where it shows the sky).
 @group(1) @binding(10) var up_depth: texture_depth_2d;
 // The wakes baked this frame (render/water_wakes.wgsl, set_water_wakes): three levels stacked
-// down the texture, rgba the height, its slope (x, z) and the slope variance too fine for a level.
+// down the texture, a body's map beside another's, rgba the height, its slope (x, z) and the slope variance too fine for a level.
 @group(1) @binding(11) var wake_map: texture_2d<f32>;
 
 #include "render/wgsl/water_light.wgsl"
@@ -228,6 +228,7 @@ fn rain_rings(xz: vec2f, t: f32, foot: f32) -> vec3f {
 // eased into the next one up across each factor of four, and out to the next coarser one at its
 // square's edge; nothing past the coarsest's.
 const kWakeTexels = 256.0;
+const kWakeMaps = 4.0;  // side by side in the texture, this body's the body.wakes.w'th (from 1)
 struct WakeTap {
   v: vec4f,  // the level's height, slope (x, z) and variance
   w: f32,    // its weight there: 1 inside its square, falling to 0 at its edge
@@ -243,7 +244,8 @@ fn wake_level(xz: vec2f, level: f32) -> WakeTap {
   // Kept half a texel inside its own rows, so the filter never reads the level beside it.
   let half = 0.5 / kWakeTexels;
   let row = clamp(uv, vec2f(half), vec2f(1.0 - half));
-  let c = textureSampleLevel(wake_map, linear_clamp, vec2f(row.x, (row.y + level) / 3.0), 0.0);
+  let c = textureSampleLevel(wake_map, linear_clamp, vec2f((row.x + body.wakes.w - 1.0) / kWakeMaps,
+                                                          (row.y + level) / 3.0), 0.0);
   return WakeTap(c, w);
 }
 fn wake_read(xz: vec2f, shortest: f32) -> vec4f {
@@ -286,7 +288,7 @@ fn surface_slope(xz: vec2f, t: f32, foot: f32) -> vec3f {
     let phi = dot(w.dir.xy, xz) - w.dir.w * t + w.more.x;
     slope += keep * (a * cos(phi) + k * a * a * sin(2.0 * phi)) * w.dir.xy;
   }
-  // The map where this body is the one baked; a second body's rings (rare) summed here.
+  // The body's map, or its rings summed here (more bodies with rings on screen than maps).
   var wake = vec4f(0.0);
   if (body.wakes.w > 0.5) {
     wake = wake_read(xz, 2.0 * foot);
@@ -383,7 +385,7 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) level: u32)
   xz = clamp(xz, body.box.xy - reach, body.box.zw + reach);
   var y = select(body.info.x, body.sun.z, kUnderside) + height_at(xz, frame.time.x, 4.0 * s);
   if (!kUnderside) {
-    // The wakes' map's height where this body is baked (a level whose texels keep no wave
+    // The wakes' map's height where this body has one (a level whose texels keep no wave
     // shorter than the vertex's), else the rings summed.
     if (body.wakes.w > 0.5) {
       y += wake_read(xz, 4.0 * s).x;
