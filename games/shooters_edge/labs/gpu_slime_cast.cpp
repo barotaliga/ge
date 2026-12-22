@@ -27,6 +27,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/labs/liquid_spot.hpp"
 #include "shooters_edge/labs/slime_cast.hpp"
+#include "shooters_edge/menu/quality.hpp"
 
 namespace shooters_edge::labs {
 
@@ -114,6 +115,7 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
   look::Picture look;
   ge::console::Console con;
   look::add_picture_cvars(con, look);
+  menu::add_quality(con);  // `--cvars="r_quality 0"`: the first picture, which has none of it
   con.execute(lab.cvars());
   cl::ModelLoad models;
   models.names = stage.models;
