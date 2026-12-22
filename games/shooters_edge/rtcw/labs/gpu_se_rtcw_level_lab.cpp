@@ -463,6 +463,22 @@ Eye eye_at(std::string id, std::string before, sh::Vec3f at, sh::Vec3f to, float
   return out;
 }
 
+// `scene` as its player sees it with `weapon` in hand, firing it a shot every tenth of a second,
+// the last as the scene `last_ms` is drawn; 0: with no weapon in the picture.
+cl::RtcwScene through_own_eye(cl::RtcwScene scene, int32_t weapon, int32_t last_ms) {
+  constexpr int32_t kApartMs = 100;
+  for (cl::RtcwSceneFigure& f : scene.figures) {
+    f.own = f.entity == 0;
+    if (f.own) std::copy_n(f.origin, 3, scene.hand.lit_at);
+  }
+  if (weapon <= 0) return scene;
+  scene.hand.weapon = weapon;
+  scene.hand.shown = scene.hand.firing = scene.hand.shooting = true;
+  scene.hand.shot_at_ms = last_ms - (last_ms - scene.time_ms + kApartMs - 1) / kApartMs * kApartMs;
+  scene.hand.sway.now_ms = scene.time_ms;
+  return scene;
+}
+
 // The player's own eye, then one before each of `most` living bodies from
 // client `first` on: `far` units off, on the
 // floor, on the side they look to where there is room.
@@ -608,7 +624,11 @@ void run(gl::Lab& lab) {
   lab.metric("movers", double(last.brushes.size()), "count", Det::measured);
   std::vector<Eye> eyes = eyes_of(level, int(lab.arg_num("views")), int(lab.arg_num("at-body")),
                                   float(lab.arg_num("far")), float(h) / float(w));
-  for (Eye& e : eye_from(lab.arg("spot"), float(h) / float(w))) eyes.push_back(std::move(e));
+  const auto held = int32_t(lab.arg_num("hand"));
+  for (Eye& e : eye_from(lab.arg("spot"), float(h) / float(w))) {
+    e.own = held > 0;
+    eyes.push_back(std::move(e));
+  }
   gl::LabTable stood{"Where each view stands", {"view", "before", "eye", "pitch yaw"}, {}};
   for (const Eye& e : eyes)
     stood.rows.push_back(
@@ -688,10 +708,12 @@ void run(gl::Lab& lab) {
     };
     for (const Eye& eye : eyes) {
       // The last moments are played before each eye: blends and lamps' glows are under way.
-      for (const cl::RtcwScene& scene : level.scenes) draw(eye, scene);
-      cl::RtcwScene seen = last;
-      if (eye.own)  // the viewer's own body shows only in mirrors
-        for (cl::RtcwSceneFigure& f : seen.figures) f.own = f.entity == 0;
+      // The viewer's own body shows only in mirrors.
+      const auto as_seen = [&](const cl::RtcwScene& scene) {
+        return eye.own ? through_own_eye(scene, held, last.time_ms) : scene;
+      };
+      for (const cl::RtcwScene& scene : level.scenes) draw(eye, held > 0 ? as_seen(scene) : scene);
+      const cl::RtcwScene seen = as_seen(last);
       // Twice in the modern look: its history (the exposure, the temporal filter) settles.
       for (int pass = 0; pass < (classic ? 1 : 2); ++pass) draw(eye, seen);
       ge::gpu::Image img = ge::gpu::read_now(d, out);
@@ -748,6 +770,7 @@ const gl::LabSpec kSpec{
          "seconds played on the client first: smoke that hangs needs its whole life"},
         {"use", "", "what the map names so is fired as the level begins, a comma between names"},
         {"firing", "0", "N: client N is drawn firing the weapon of number --holds"},
+        {"hand", "0", "the weapon the player's own eye and the one at --spot see in hand, firing"},
         {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},
         {"burning", "0", "N: client N is drawn on fire"},
         {"calling", "0", "N: client N, a zombie or Helga, sends its spirits after the player"},

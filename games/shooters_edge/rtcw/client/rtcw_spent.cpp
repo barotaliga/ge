@@ -38,7 +38,8 @@ void spend(Scene& s, const RtcwShooter& from) {
   const g3::FigureAxes axes = g3::figure_axes(from.angles);
   const V3 out = turned(axes, beside), rate = turned(axes, thrown);
   RtcwHits::Piece& p = s.hits.pieces.emplace_back();
-  for (size_t i = 0; i < 3; ++i) p.at[i] = from.at[i] + out[i];
+  const bool small = from.breech.has_value() && !tube && !from.mounted;
+  for (size_t i = 0; i < 3; ++i) p.at[i] = small ? (*from.breech)[i] : from.at[i] + out[i];
   p.path.kind = g3::PathKind::gravity;
   p.path.time = s.now - s.whole(15);
   p.path.base = {p.at[0], p.at[1], p.at[2]};
@@ -54,7 +55,7 @@ void spend(Scene& s, const RtcwShooter& from) {
     p.until_ms = s.now + 8 * kLiesMs + s.whole(kLiesMs);
     return;
   }
-  p.model = static_cast<int32_t>(kRtcwSpentCase);
+  p.model = static_cast<int32_t>(small ? kRtcwSpentSmallCase : kRtcwSpentCase);
   for (float& turn : p.turned) turn = static_cast<float>(s.whole(31));
   p.until_ms = s.now + kLiesMs + s.whole(kLiesMs / 4);
 }

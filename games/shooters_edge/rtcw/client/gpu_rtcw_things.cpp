@@ -160,8 +160,10 @@ class RtcwThings final : public WorldThings {
   std::vector<RtcwBoltTarget> targets(const RtcwScene& scene) const;
   void hold_fire(const RtcwSceneFigure& told, const Figure& fig, const gc::RtcwFigurePose& pose,
                  const RtcwSceneHeld* held);
+  void own_hand(const ThingsFrame& f, const RtcwScene& scene);
 
-  RtcwHeldThings hand_;  // the viewer's own weapon
+  RtcwHeldThings hand_;   // the viewer's own weapon
+  int32_t own_shot_ = 0;  // their last shot that threw a case
   gc::RtcwRelease release_ = gc::RtcwRelease::kSingle;
   std::vector<std::string> looks_, names_;
   std::vector<Figure> figures_;                             // by the book's row
@@ -873,6 +875,56 @@ void RtcwThings::hold_fire(const RtcwSceneFigure& told, const Figure& fig,
   air_.nozzles.push_back(n);
 }
 
+// What the viewer's own gun does to the world: its case, its light, its smoke, fire and lightning
+// leave the gun as it stands before the eye.
+void RtcwThings::own_hand(const ThingsFrame& f, const RtcwScene& scene) {
+  constexpr int32_t kJustNow = 200;
+  const RtcwHeldTold& told = scene.hand;
+  const bool drawn = hand_.step(told, f, scene.time_ms);
+  const auto self = std::ranges::find_if(scene.figures, [](const auto& who) { return who.own; });
+  if (self == scene.figures.end() || self->dead || told.weapon <= 0 ||
+      static_cast<size_t>(told.weapon) >= weapons_.size())
+    return;
+  const RtcwSceneHeld& gun = weapons_[static_cast<size_t>(told.weapon)];
+  const ge::morph::TagPose& muzzle = hand_.pose().muzzle;
+  const int32_t since = told.shot_at_ms > 0 ? scene.time_ms - told.shot_at_ms : -1;
+  const bool mounted = (self->flags & kMounted) != 0;
+  if (since >= 0 && since < kJustNow &&
+      std::exchange(own_shot_, told.shot_at_ms) != told.shot_at_ms && (drawn || mounted)) {
+    RtcwShooter from{.throws = mounted ? RtcwSpent::kCase : gun.spent, .mounted = mounted};
+    std::copy_n(self->origin, 3, from.at);
+    std::copy_n(self->angles, 3, from.angles);
+    if (drawn) std::ranges::copy(hand_.pose().brass.origin, from.breech.emplace().begin());
+    if (from.throws != RtcwSpent::kNone) shooters_.push_back(from);
+  }
+  if (!drawn) return;
+  std::array<float, 3> at{};
+  std::ranges::copy(muzzle.origin, at.begin());
+  std::erase_if(muzzles_, [&](const RtcwMuzzle& m) { return m.entity == self->entity; });
+  std::ranges::copy(at, muzzles_.emplace_back(RtcwMuzzle{.entity = self->entity}).at);
+  wisp_bodies_.push_back({.entity = self->entity,
+                          .barrel = gun.barrel,
+                          .muzzle = at,
+                          .shot_ms = since < 0 ? -1 : told.shot_at_ms,
+                          .hot_ms = motions_[self->entity].hot_ms});
+  if (told.firing && (gun.steady || (since >= 0 && since < kFlashMs)))
+    add_light(muzzle.origin, gun.light, static_cast<float>(200 + ge::core::int_in(dice_, 0, 31)));
+  const float angles[3] = {f.eye->pitch, f.eye->yaw, f.eye->roll};
+  const g3::FigureAxes looks = g3::figure_axes(angles);
+  if (gun.burns)
+    air_.nozzles.push_back({.entity = self->entity,
+                            .burns = told.firing,
+                            .at = at,
+                            .way = told.firing ? looks[0] : muzzle.axis[0],
+                            .facing = looks[0]});
+  if (gun.bolts && told.firing) {
+    RtcwBoltSource bolts{.entity = self->entity, .at = at, .angles = {}, .team = self->team};
+    std::copy_n(self->origin, 3, bolts.body.begin());
+    std::copy_n(angles, 3, bolts.angles.begin());
+    air_.sources.push_back(bolts);
+  }
+}
+
 void RtcwThings::add_glow(const RtcwSceneGlow& glow, bool seen, const RtcwGlowEye& eye, int32_t now,
                           uint32_t material) {
   const float shown = step_rtcw_glow(glow_fades_[glow.entity], seen, now);
@@ -994,6 +1046,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   standing_ = 0;
   now_ms_ = scene->time_ms;
   for (const RtcwSceneFigure& told : scene->figures) pose_figure(told, scene->time_ms);
+  own_hand(f, *scene);
   step_models(*scene);
   trace_on(*f.map);
   const RtcwGlowEye eye = glow_eye(*f.eye);
@@ -1025,7 +1078,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   for (const auto& [model, where] : in_hand_) place_model(f, *model, where);
   add_pieces(f);
   add_spirits(f);
-  hand_.add(scene->hand, f, scene->time_ms, list_);
+  hand_.add(scene->hand, f, list_);
   hits_.add_marks(list_, scene->time_ms);
   shades_.add(list_);
   beams_.add_discs(list_);

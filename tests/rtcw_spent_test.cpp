@@ -4,6 +4,7 @@
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw_spent brass shell-casing panzerfaust test
 // ge:skill testing render
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -61,6 +62,17 @@ TEST(rtcw_a_case_leaves_to_the_right_and_up_and_goes_after_a_while) {
   CHECK(y.hits.pieces.size() == size_t{1});
   y.shoot({}, 2600);
   CHECK(y.hits.pieces.empty());
+}
+
+TEST(rtcw_the_viewers_own_gun_throws_a_small_case_from_its_breech) {
+  Yard y;
+  cl::RtcwShooter who{.breech = std::array<float, 3>{7, 8, 9}};
+  y.shoot({&who, 1}, 1000);
+  CHECK(y.hits.pieces.size() == size_t{1} && y.hits.pieces[0].at[0] == 7 &&
+        model_of(y.hits.pieces[0]).ends_with("sm_shell.md3"));
+  who.mounted = true;  // the gun on the stand is no gun in the hand
+  y.shoot({&who, 1}, 1010);
+  CHECK(y.hits.pieces.size() == size_t{2} && y.hits.pieces[1].at[0] == 32);
 }
 
 TEST(rtcw_a_case_under_water_barely_moves) {

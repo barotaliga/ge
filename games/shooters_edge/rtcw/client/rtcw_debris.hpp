@@ -51,8 +51,10 @@ inline constexpr auto kRtcwDebrisModels = std::to_array<std::string_view>({
     // What guns throw out (rtcw_spent.hpp).
     "models/weapons2/shells/m_shell.md3",
     "models/weapons2/shells/pf_shell.md3",
+    "models/weapons2/shells/sm_shell.md3",
 });
-inline constexpr size_t kRtcwMortarFlash = kRtcwDebrisModels.size() - 3;
-inline constexpr size_t kRtcwSpentCase = kRtcwMortarFlash + 1, kRtcwSpentTube = kRtcwSpentCase + 1;
+inline constexpr size_t kRtcwMortarFlash = kRtcwDebrisModels.size() - 4;
+inline constexpr size_t kRtcwSpentCase = kRtcwMortarFlash + 1, kRtcwSpentTube = kRtcwSpentCase + 1,
+                        kRtcwSpentSmallCase = kRtcwSpentTube + 1;
 
 }  // namespace shooters_edge::client
