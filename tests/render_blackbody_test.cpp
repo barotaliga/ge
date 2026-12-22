@@ -43,7 +43,8 @@ TEST(a_temperature_gives_the_same_bits_whatever_was_asked_before) {
 }
 
 TEST(a_cooling_light_reads_the_blackbody_to_two_thousandths) {
-  for (double k = 590; k < 7020; k += 3.7) {
+  for (int i = 0; i < 1738; ++i) {  // 590 K to 7017 K
+    const double k = 590 + 3.7 * i;
     const r::HeatLight got = r::heat_light(k);
     const r::Blackbody want = r::blackbody(k);
     for (int c = 0; c < 3; ++c)
