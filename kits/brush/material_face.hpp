@@ -32,6 +32,7 @@
 // ge:summary A material read as one face: its picture, cut or window, its light, its glow
 // ge:keywords material face material-face modern-look one-picture base-stage cutout window glow
 // ge:keywords hidden face-light material_face face_picture material_pictures map-picture q3
+// ge:keywords terrain blend corner-alpha vertex-alpha second-picture tcmod-scale repeats
 // ge:keywords played_over played-over additive flame beam decal shine highlight lighting-specular
 // ge:skill brush
 // ge:test tests/brush_material_face_test.cpp
@@ -66,7 +67,9 @@ struct FaceLayer {
   bool shines = false;           // its stage is the face's shine (MaterialFace::shine)
   bool runs = false;             // drawn apart (MaterialFace::reflection_runs): here only dark
   bool over_reflection = false;  // its stage lies over the face's reflection, or multiplies it
-  bool even = false;  // a sheen under it all, laid as its picture's average (no room for two apart)
+  // Laid as its picture's average: a sheen under it all (no room for two apart), or a shade
+  // spread wider than the face's picture (a cloud's shadow), which would show each repeat's edge.
+  bool even = false;
 };
 
 struct MaterialFace {
@@ -120,11 +123,21 @@ struct MaterialFace {
   // shows of it. The face's own picture then holds everything else.
   bool reflection_runs = false;
   RunningPicture run;
+  // THE SECOND PICTURE of a terrain: a stage blended by the corners' stored alpha over an opaque
+  // one, rock running into grass. `blend` names it ("" none), its `repeats` counted across the
+  // face's picture; it takes the reflection's place (a face carries one picture apart from its
+  // own). What later stages multiply over both is in `blend_shade` too, each as its average.
+  FaceLayer blend;
+  std::vector<std::string> blend_shade;
+  // How many times `picture` repeats across one step of the surface's own coordinates.
+  float repeats[2] = {1, 1};
 };
 
 // `files` says which pictures are there (a sky whose far box is not in the files is read from
 // its cloud layers); none given: every picture is.
-MaterialFace material_face(const Material& m, const MaterialFiles& files = {});
+// `fades`: some corner of the faces that wear it stores an alpha that is not whole, so a stage
+// blended by the corners' alpha is a second picture (`blend`), not one that covers the first.
+MaterialFace material_face(const Material& m, const MaterialFiles& files = {}, bool fades = false);
 
 // A face with no picture whose material still draws: light added to the frame (a flame, a beam,
 // a teleporter's glow), a decal laid over another surface, a tint multiplied into what is
@@ -170,7 +183,9 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
                                           const FacePictures& pictures);
 // The same for a renderer that plays `textures_played_over` over its frame (`light_played`): a
 // face whose glow is one of the stages played (`glow_played`) is made without it, so that light
-// is in the frame once, and a face that is `looked_through` or has `light_under` is hidden.
+// is in the frame once, and a face that is `looked_through` or has `light_under` is hidden, as is
+// a window with an opacity on the still world (`MapPicture::pane`: every stage of its material is
+// to be played; one a door or a lift wears too stays a window).
 std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
                                           const FacePictures& pictures, bool light_played);
 

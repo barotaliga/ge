@@ -120,13 +120,20 @@ static_assert(sizeof(DrawVertex) == 80);
 // - kKindReflectRuns: that picture is laid along the face and moves (MapPicture::reflection_runs):
 // two more rows of `frames` after its rectangle say how (its repeats and its slide; its sway, the
 // sway's rate and where it starts);
-// - above kKindReflectShift: its reflection's picture's place in `frames`, plus 1 (0: none).
+// - kKindBlends: that picture is mixed over the face's own (MapPicture::reflection_blends) by its
+// alpha times the corner's, which each vertex carries in the top byte (kKindBlendShift); one more
+// row of `frames` after its rectangle holds its repeats;
+// - above kKindReflectShift: its reflection's picture's place in `frames`, plus 1 (0: none), up to
+// kKindBlendFrames of them where the corner's alpha is above.
 inline constexpr uint32_t kKindFinish = 1u << 8;
 inline constexpr uint32_t kKindShines = 1u << 9;
 inline constexpr uint32_t kKindReflectLit = 1u << 10;
 inline constexpr uint32_t kKindPolished = 1u << 11;
 inline constexpr uint32_t kKindReflectRuns = 1u << 12;
-inline constexpr uint32_t kKindReflectShift = 13;
+inline constexpr uint32_t kKindBlends = 1u << 13;
+inline constexpr uint32_t kKindReflectShift = 14;
+inline constexpr uint32_t kKindBlendShift = 24;
+inline constexpr uint32_t kKindBlendFrames = (1u << (kKindBlendShift - kKindReflectShift)) - 1;
 // DrawVertex::anim's flowing bit: the texture slides toward −s, kFlowWidths of its widths a
 // second (kFlowWarpWidths on a warped liquid's face), each whole width seamless.
 inline constexpr uint32_t kAnimFlowing = 1u << 23;

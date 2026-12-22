@@ -31,6 +31,7 @@
 #include "brush/app/world_rays.hpp"
 #include "brush/light_probe.hpp"
 #include "brush/map.hpp"
+#include "brush/srgb.hpp"
 #include "brush/survey.hpp"
 #include "camera/pose.hpp"
 #include "core/output.hpp"
@@ -170,10 +171,15 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
   gr::fog_uniforms(f.area_fog, f.staged);
 }
 
-gr::FlatFog world_fog(const WorldDraw& f) {
+// The game's own air (`FxFrame::distance_fog`) stands for the map's until a player types one.
+gr::FlatFog world_fog(const WorldDraw& f, const FxFrame& fx) {
   if (!f.picture->ce.fog) return {};  // r_fog 0: clear air
   ge::brush::MapFog fog = f.fog;
-  if (f.picture->fog_serial != f.made.fog_serial) ge::brush::parse_fog(f.picture->fog, &fog);
+  if (f.picture->fog_serial != f.made.fog_serial)
+    ge::brush::parse_fog(f.picture->fog, &fog);
+  else if (fx.distance_fog != nullptr && fx.distance_fog->air.on())
+    return ba::flat_distance_fog(*fx.distance_fog,
+                                 float(1 << std::clamp(f.picture->q3fx.bright_bits, 0, 2)));
   return ba::map_flat_fog(fog, f.picture->sky_fog);
 }
 
@@ -354,7 +360,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // The map's own sky (its pick), keeping the eye and the look the caller set.
   const ba::SkyPick sky = dress_world_sky(f, view);
   view.altitude_m = 100;
-  view.flat_fog = world_fog(f);
+  view.flat_fog = world_fog(f, fx);
   if (!f.own_sky) {  // a map's cloud seen through its sky faces: every pixel, every frame
     view.clouds.quarter = false;
     view.clouds.spread = false;
@@ -368,7 +374,15 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // A 46 map's own sky is its materials', played over the frame where its surfaces left the depth
   // clear: its sky faces are left clear for it whatever r_skies says, never drawn as the sky's
   // bare picture with the layers played over that.
-  if (f.materials && materials_own_sky(*f.materials) && !f.own_sky) o.pack_sky = false;
+  if (f.materials && materials_own_sky(*f.materials) && !f.own_sky) {
+    o.pack_sky = false;
+    // What mirrors the sky mirrors that one: its picture's mean.
+    if (const ba::SkyColours& c = f.scene.sky_colours; c.found && !o.fast_sky) {
+      o.sky_played = true;
+      for (int k = 0; k < 3; ++k)
+        o.sky_colour[k] = ge::brush::srgb_encode(c.back[k] * (1 - c.cover) + c.cloud[k] * c.cover);
+    }
+  }
   // r_colored_lights: the light's colour, or every light grey (the lightmaps here, the moment's
   // lights below).
   const bool coloured = !f.has_map || look::lights_coloured(*f.picture, f.scene.map.family);
@@ -556,7 +570,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         materials_casters(*f.materials, view.eye, kCasterReachM, f.casters, f.caster_boxes);
     }
     ba::set_shadow_casters(f.bsp, f.casters, f.caster_boxes);
-    place_brushes(f.models, fx.models, view.time_s, f.movers);
+    // A 46 map's doors and lifts rest where it built them until a game's frame says otherwise.
+    const bool running = fx.q3 != nullptr || fx.scene != nullptr;
+    place_brushes(f.models, fx.models,
+                  f.materials ? materials_rest(*f.materials) : std::span<const ba::PlacedModel>{},
+                  running, view.time_s, f.movers);
     ba::set_movers(f.bsp, f.movers);
     // Quake II's world turns its textures twice a second.
     ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);

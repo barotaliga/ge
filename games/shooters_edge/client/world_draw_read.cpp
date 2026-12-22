@@ -290,6 +290,12 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // Its teleporters' fields drawn as the modern look's shimmering field (r_teleports).
   read.portal_fields = picture.ce.teleports && look::look_of(picture) != look::Look::classic;
   read.flame_fires = picture.ce.flames && look::look_of(picture) != look::Look::classic;
+  // A sky by its material, whatever the map marked.
+  if (by_materials)
+    read.sky_of = [&book = materials_book(*r->materials)](std::string_view name) {
+      const ge::brush::Material* m = book.find(name);
+      return m != nullptr && !m->refused() && m->sky;
+    };
   // Its lamps' faces (their materials' q3map_surfacelight) as a 38 map's light panels: the real
   // sources r_light_sources sorts its lights by, in the modern look.
   if (by_materials && look::look_of(picture) != look::Look::classic)

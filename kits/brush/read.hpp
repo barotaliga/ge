@@ -63,6 +63,9 @@ struct ReadOptions {
   // lamp's, a real source the lights are sorted by (light_sources.hpp) and a panel's light.
   // Unset: no 46 texture is a lamp.
   std::function<int32_t(std::string_view name)> lamp_of;
+  // Whether a 46 map's texture of this name is a sky by its material though the map did not mark
+  // it (a script given its sky after the map was compiled). Unset: the map's marks alone.
+  std::function<bool(std::string_view name)> sky_of;
 };
 
 // The map in `bytes`; false with the reason in `*error` (`*out` is then unspecified).

@@ -272,13 +272,13 @@ bool read_whole(const FacePictures& pictures, std::string_view name, assets::Ima
          out->rgba.size() == size_t(out->width) * size_t(out->height) * 4;
 }
 
-// Every texel half the average of them all: the running picture is added to it as light, and a
-// whole average drowns a dark one's noise.
-void make_even(std::vector<uint8_t>& rgba) {
+// Every texel the average of them all over `by`: 2 for a sheen under a running picture, which is
+// added to it as light (a whole average drowns a dark one's noise), 1 for a shade.
+void make_even(std::vector<uint8_t>& rgba, uint64_t by) {
   uint64_t sum[4] = {};
   for (size_t i = 0; i < rgba.size(); ++i) sum[i % 4] += rgba[i];
   const uint64_t texels = std::max<size_t>(1, rgba.size() / 4);
-  for (size_t i = 0; i < rgba.size(); ++i) rgba[i] = uint8_t(sum[i % 4] / (2 * texels));
+  for (size_t i = 0; i < rgba.size(); ++i) rgba[i] = uint8_t(sum[i % 4] / (by * texels));
 }
 
 // The colour of what lies over a reflection, `rest`'s average over its own brightness, in steps:
@@ -340,7 +340,7 @@ std::vector<uint32_t> textures_played_over(const Map& map, const MaterialBook& b
   return out;
 }
 
-MaterialFace material_face(const Material& m, const MaterialFiles& files) {
+MaterialFace material_face(const Material& m, const MaterialFiles& files, bool fades) {
   MaterialFace f;
   const int drawn = m.drawn();
   const auto stage_at = [&m](int i) -> const Stage& { return m.stages[size_t(i)]; };
@@ -545,8 +545,16 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
     if (stage.detail || own_picture(stage) == nullptr) continue;
     if (!blends(how) && how != Lays::multiplied) continue;
     if (colour_varies(stage)) continue;
+    if (fades && how == Lays::by_alpha && stage.alpha == AlphaFrom::vertex) {
+      // By the corners' alpha: the face's second picture, where it is still and has the room.
+      const bool room = f.blend.picture.empty() && reflect_at < 0 && f.kind == FaceKind::solid;
+      if (room && !moves(stage)) f.blend = layer_of(stage, FaceJoin::by_alpha);
+      continue;
+    }
     if (blends(how) && !lies_whole(stage)) continue;
     layers.push_back(layer_of(stage, join_of(how)));
+    if (how == Lays::multiplied && !f.blend.picture.empty())
+      f.blend_shade.push_back(layers.back().picture);
     layers.back().shines = shines(stage) && !layers.front().shines;
     layers.back().over_reflection = reflect_at >= 0 && i > reflect_at;
     if (sized_by < 0 && !moves(stage)) {
@@ -556,15 +564,21 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
   }
   layers[0].over_reflection = metal;
   for (const FaceLayer& layer : layers) f.shine = f.shine || layer.shines;
+  // Every layer's repeats are counted across the sizing one, whose own the face keeps.
+  for (const FaceLayer& layer : layers)
+    if (layer.picture == f.picture)
+      for (int k = 0; k < 2; ++k) f.repeats[k] = layer.repeats[k];
+  for (FaceLayer& layer : layers) {
+    for (int k = 0; k < 2; ++k) layer.repeats[k] /= f.repeats[k];
+    constexpr float kSpread = 0.5f;  // of a repeat across the face's picture: wider is a shade
+    if (layer.join == FaceJoin::multiplied && !layer.shines && !layer.over_reflection)
+      layer.even = std::fabs(layer.repeats[0]) < kSpread && std::fabs(layer.repeats[1]) < kSpread;
+  }
+  for (int k = 0; k < 2; ++k) {
+    f.run.repeats[k] /= f.repeats[k];
+    f.blend.repeats[k] /= f.repeats[k];
+  }
   if (layers.size() > 1 || layers[0].join != FaceJoin::over) {
-    // Every layer's repeats are counted across the sizing one.
-    float across[2] = {1, 1};
-    for (const FaceLayer& layer : layers)
-      if (layer.picture == f.picture)
-        for (int k = 0; k < 2; ++k) across[k] = layer.repeats[k];
-    for (FaceLayer& layer : layers)
-      for (int k = 0; k < 2; ++k) layer.repeats[k] /= across[k];
-    for (int k = 0; k < 2; ++k) f.run.repeats[k] /= across[k];
     f.layers = std::move(layers);
   }
   if (lit_by_map)
@@ -606,6 +620,7 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
   MapPicture out;
   out.name = std::string(name);
   out.light = face.light;
+  for (size_t k = 0; k < 2; ++k) out.repeats[k] = face.repeats[k];
   if (face.kind == FaceKind::hidden) {
     out.hidden = true;
     return out;
@@ -626,7 +641,7 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
     for (const FaceLayer& layer : face.layers) {
       assets::Image from;
       if (!read_whole(pictures, layer.picture, &from)) continue;
-      if (layer.even) make_even(from.rgba);
+      if (layer.even) make_even(from.rgba, layer.join == FaceJoin::added ? 2 : 1);
       for (int y = 0; y < img.height; ++y) {
         const int fy =
             wrapped((double(y) + 0.5) / img.height * double(layer.repeats[1]), from.height);
@@ -701,6 +716,26 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
       }
     }
   }
+  if (assets::Image over;
+      !face.blend.picture.empty() && read_whole(pictures, face.blend.picture, &over)) {
+    out.reflection_name = face.blend.picture + " blends";
+    for (const std::string& over_it : face.blend_shade) {
+      assets::Image shade;
+      if (!read_whole(pictures, over_it, &shade)) continue;
+      make_even(shade.rgba, 1);
+      for (size_t i = 0; i < over.rgba.size(); ++i)
+        if (i % 4 != 3) over.rgba[i] = uint8_t((int(over.rgba[i]) * shade.rgba[i % 4] + 127) / 255);
+      out.reflection_name += " under " + over_it;
+    }
+    for (size_t k = 0; k < 2; ++k) {
+      out.reflection_run.repeats[k] = face.blend.repeats[k];
+      out.reflection_name += " " + std::to_string(face.blend.repeats[k]);
+    }
+    out.reflection_width = uint32_t(over.width);
+    out.reflection_height = uint32_t(over.height);
+    out.reflection = std::move(over.rgba);
+    out.reflection_blends = true;
+  }
   if (!rest.empty() && reflects) {
     assets::Image env;
     if (read_whole(pictures, face.reflection, &env) && env.width > 0 && env.height > 0) {
@@ -770,7 +805,7 @@ namespace {
 enum class Pick : uint8_t { marked, none, face };
 
 Pick pick_face(const Map& map, const MaterialBook& book, const Texture& t, const MaterialFiles& has,
-               bool light_played, MaterialFace* face) {
+               bool light_played, bool fades, MaterialFace* face) {
   // The map's own mark: a face the compiler kept for the game alone (a clip, a hint).
   if (map.family == Family::v46 && (t.flags & kNotDrawn) != 0) return Pick::marked;
   const Material* scripted = book.find(t.name);
@@ -780,16 +815,42 @@ Pick pick_face(const Map& map, const MaterialBook& book, const Texture& t, const
                       : plain                                     ? &*plain
                                                                   : nullptr;
   if (m == nullptr) return Pick::none;  // refused, or no picture of the name: the scene's check
-  *face = material_face(*m, has);
+  *face = material_face(*m, has, fades);
   if (light_played && face->glow_played) face->glow.clear();
   if (light_played && (looked_through(*m) || face->light_under)) face->kind = FaceKind::hidden;
   return Pick::face;
 }
 
+// Whether some corner of the faces that wear each texture of a 46 map stores an alpha that is
+// not whole.
+std::vector<bool> textures_fading(const Map& map) {
+  std::vector<bool> out(map.textures.size(), false);
+  if (map.vertex_rgba.size() < map.vertices.size() * 4) return out;
+  for (const Surface& s : map.surfaces) {
+    if (s.texture >= out.size()) continue;
+    for (uint32_t i = s.first; i < s.first + s.count && !out[s.texture]; ++i)
+      out[s.texture] = map.vertex_rgba[size_t(map.indices[i]) * 4 + 3] < 255;
+  }
+  return out;
+}
+
+// Whether each texture is on a door, a lift or another model of the map's own: the stages played
+// over a frame are the still world's alone, so a pane there stays one.
+std::vector<bool> textures_on_movers(const Map& map) {
+  std::vector<bool> out(map.textures.size(), false);
+  for (size_t m = 1; m < map.models.size(); ++m) {
+    const Model& model = map.models[m];
+    for (uint32_t s = model.first_surface; s < model.first_surface + model.surface_count; ++s)
+      if (s < map.surfaces.size() && map.surfaces[s].texture < out.size())
+        out[map.surfaces[s].texture] = true;
+  }
+  return out;
+}
+
 // The pictures the faces of `map` will ask for, found by asking as if every picture were there
 // (one that is not may make a face ask for others: those are read when asked), each name once.
-std::vector<std::string> pictures_asked(const Map& map, const MaterialBook& book,
-                                        bool light_played) {
+std::vector<std::string> pictures_asked(const Map& map, const MaterialBook& book, bool light_played,
+                                        const std::vector<bool>& fades) {
   std::vector<std::string> names;
   std::map<std::string, bool, std::less<>> seen;
   const auto ask = [&](std::string_view name) {
@@ -802,10 +863,13 @@ std::vector<std::string> pictures_asked(const Map& map, const MaterialBook& book
     ask(name);
     return true;
   };
-  for (const Texture& t : map.textures) {
+  for (size_t i = 0; i < map.textures.size(); ++i) {
     MaterialFace face;
-    if (pick_face(map, book, t, every, light_played, &face) != Pick::face) continue;
+    if (pick_face(map, book, map.textures[i], every, light_played, fades[i], &face) != Pick::face)
+      continue;
     ask(face.picture);
+    ask(face.blend.picture);
+    for (const std::string& name : face.blend_shade) ask(name);
     for (const FaceLayer& layer : face.layers) ask(layer.picture);
     ask(face.glow);
     ask(face.reflection);
@@ -821,8 +885,9 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
   // A picture is asked for once: the plain materials ask whether theirs is there before it is
   // read. With a batch, the pictures the faces will ask for are read first, side by side.
   std::map<std::string, std::optional<assets::Image>, std::less<>> read;
+  const std::vector<bool> fades = textures_fading(map);
   if (batch) {
-    std::vector<std::string> names = pictures_asked(map, book, light_played);
+    std::vector<std::string> names = pictures_asked(map, book, light_played, fades);
     std::vector<std::optional<assets::Image>> got = batch(names);
     for (size_t i = 0; i < names.size() && i < got.size(); ++i)
       read.emplace(std::move(names[i]), std::move(got[i]));
@@ -839,6 +904,7 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
     *out = *it->second;
     return true;
   };
+  const std::vector<bool> moving = textures_on_movers(map);
   MaterialFiles has;
   has.has_picture = [&read, &once](std::string_view name) {
     const auto it = read.find(name);
@@ -848,11 +914,18 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
   };
   std::vector<MapPicture> out;
   out.reserve(map.textures.size());
-  for (const Texture& t : map.textures) {
+  for (size_t i = 0; i < map.textures.size(); ++i) {
+    const Texture& t = map.textures[i];
     MaterialFace face;
-    const Pick pick = pick_face(map, book, t, has, light_played, &face);
+    const Pick pick = pick_face(map, book, t, has, light_played, fades[i], &face);
     if (pick == Pick::face) {
       out.push_back(face_picture(t.name, face, once));
+      MapPicture& made = out.back();
+      if (light_played && made.opacity >= 0 && !moving[i]) {
+        // Its stages show it by each texel's alpha and its own light: no pane of one opacity.
+        made.hidden = made.pane = true;
+        made.opacity = -1;
+      }
       continue;
     }
     MapPicture entry;

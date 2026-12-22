@@ -3,13 +3,14 @@
 // shader's half is pictured by the look labs.
 //
 // ge:summary Test: distance fog by its words, its share, its stages, each view's
-// ge:keywords test brush distance-fog fog_share distance_fog stage_takes_fog view_fog nofog
+// ge:keywords test brush flat_distance_fog distance-fog fog_share distance_fog stage_takes_fog view_fog nofog
 // ge:skill brush testing
 #include <algorithm>
 #include <cmath>
 #include <string>
 
 #include "brush/app/distance_fog.hpp"
+#include "brush/map.hpp"
 #include "brush/material.hpp"
 #include "check.hpp"
 
@@ -83,6 +84,25 @@ TEST(a_sky_scene_has_the_sky_to_itself_in_a_fog_of_its_own) {
   CHECK(ba::view_fog(frame, true).sky.density == 0.1f);
   frame.air.form = ba::FogForm::linear;
   CHECK(!ba::view_fog(frame, true).draws_sky);
+}
+
+TEST(the_other_looks_take_the_nearest_flat_fog) {
+  ba::FrameFog frame;
+  CHECK(ba::flat_distance_fog(frame, 2).density == 0);
+  const auto share = [](const ge::render::FlatFog& f, double units) {
+    const double t = std::max(f.density * units * br::kUnitM - f.bias, 0.0);
+    return 1 - std::exp(-t * t);
+  };
+  frame.air = {ba::FogForm::linear, {0.25f, 0.1f, 1}, 500, 2500, 0};
+  const ge::render::FlatFog flat = ba::flat_distance_fog(frame, 2);
+  CHECK(std::abs(share(flat, 1500) - 0.5) < 1e-6 && std::abs(share(flat, 2300) - 0.9) < 1e-6);
+  CHECK(share(flat, 400) < 0.01 && flat.sky == 1);
+  // the colour as the display brightens it, no further than its white
+  CHECK(std::abs(flat.colour[0] - 0.214) < 0.001 && flat.colour[2] == 1);
+  frame.air = {ba::FogForm::exponential, {0.1f, 0.1f, 0.1f}, 0, 0, 0.001f};
+  const ge::render::FlatFog thin = ba::flat_distance_fog(frame, 1);
+  CHECK(std::abs(share(thin, std::log(2.0) / 0.001) - 0.5) < 1e-4);
+  CHECK(thin.sky == 0);  // the sky has no fog of its own
 }
 
 TEST(a_material_without_fog_keeps_it_for_the_stages_that_ask) {

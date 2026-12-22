@@ -135,7 +135,8 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
   reflection_of.assign(n_tex, UINT32_MAX);
   for (size_t i = 0; i < n_tex && i < mips.size(); ++i) {
     const MapPicture& p = mips[i];
-    if (p.reflection.empty() || p.shine.size() != size_t(p.rgba_width) * p.rgba_height ||
+    const bool shines = p.shine.size() == size_t(p.rgba_width) * p.rgba_height;
+    if (p.reflection.empty() || (!shines && !p.reflection_blends) ||
         p.reflection.size() != size_t(p.reflection_width) * p.reflection_height * 4)
       continue;
     const auto same =
@@ -163,6 +164,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
   shines_of.assign(n_tex, false);
   for (size_t r = 0; r < reflections.size(); ++r) {
     own[n_tex + r] = reflections[r]->reflection;
+    if (reflections[r]->reflection_blends) continue;  // its alpha is how it blends
     for (size_t at = 3; at < own[n_tex + r].size(); at += 4) own[n_tex + r][at] = 0;  // no glow
   }
   // Each texture alone, side by side: the pictures' sizes and what a source reads for each differ

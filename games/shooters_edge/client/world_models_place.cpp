@@ -433,10 +433,11 @@ Placed hologram_of(const Placed& item, const ge::classic::HologramLook& h) {
   return p;
 }
 
-void place_brushes(const WorldModels& m, std::span<const Placed> placed, double t,
+void place_brushes(const WorldModels& m, std::span<const Placed> placed,
+                   std::span<const ba::PlacedModel> rest, bool running, double t,
                    std::vector<ba::Mover>& out) {
   out.clear();
-  if (m.kinds.empty() || m.brushes < 2) return;
+  if ((m.kinds.empty() && rest.empty()) || m.brushes < 2) return;
   out.resize(m.brushes - 1);
   for (uint32_t k = 1; k < m.brushes; k++) {
     out[k - 1].model = k;
@@ -461,6 +462,17 @@ void place_brushes(const WorldModels& m, std::span<const Placed> placed, double 
     mv.frame = -1;  // no Quake II in this build: no brush model carries its animation bits
     (void)t;
 #endif
+  }
+  for (const ba::PlacedModel& still : rest) {
+    if (still.model == 0 || still.model > out.size()) continue;
+    ba::Mover& mv = out[still.model - 1];
+    const bool named =
+        std::find(m.brush_of.begin(), m.brush_of.end(), still.model) != m.brush_of.end();
+    if (!mv.hidden || (running && named)) continue;
+    mv.hidden = false;
+    to_world({still.origin[0], still.origin[1], still.origin[2]}, mv.offset);
+    const float ang[3] = {still.pitch, still.yaw, still.roll};
+    if (ang[0] != 0 || ang[1] != 0 || ang[2] != 0) models::rotation_of(ang, false, mv.rotation);
   }
 }
 

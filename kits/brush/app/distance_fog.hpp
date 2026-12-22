@@ -35,12 +35,14 @@
 //   there is fogged, its sky neither.
 // - Linear air still hides the sky, in the scene too.
 //
-// Only the classic picture reads it: a draw played over another frame stands in that frame's own
-// fog (`MaterialView::flat_fog`).
+// Only the classic picture draws it so: a draw played over another frame stands in that frame's
+// own fog (`MaterialView::flat_fog`), and the other looks take the air's as the nearest flat fog
+// (`flat_distance_fog`).
 //
 // ge:summary The classic picture's distance fog: its two forms, the passes that take it, the sky
 // ge:keywords distance-fog fog global-fog linear-fog exponential-fog fogvars skyfogvars map_fog
 // ge:keywords sky_fog no_fog fog_on fog-measure from-eye quality-0 classic-picture far-plane
+// ge:keywords flat_distance_fog modern-look
 // ge:keywords sky-scene sky-portal skybox-view second-view
 // ge:skill brush render
 // ge:test tests/brush_distance_fog_test.cpp
@@ -50,6 +52,7 @@
 
 #include "brush/app/material_scene.hpp"
 #include "brush/material.hpp"
+#include "render/view.hpp"
 
 namespace ge::brush::app {
 
@@ -96,6 +99,11 @@ inline constexpr float kSkyFogReach = 8;
 DistanceFog distance_fog(const FogVars& words);
 // The share of the fog's colour at `distance` map units, 0..1.
 float fog_share(const DistanceFog& fog, float distance);
+// The renderer's flat fog (render/view.hpp) nearest to a frame's air: a linear one's half and nine
+// tenths, an exponential one's half, lie as far off. `brightening`: how many times the display
+// brightens a frame's colour, which the fog's is before. Its share of the sky: whole under linear
+// air (the sky is not to be seen), else what the sky's own fog hides at `kSkyFogReach`.
+render::FlatFog flat_distance_fog(const FrameFog& frame, float brightening);
 // Whether stage `stage` of a material takes the distance fog.
 bool stage_takes_fog(const Material& m, int stage);
 
