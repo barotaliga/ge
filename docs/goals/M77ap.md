@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **A game's page over the level**: a briefing, a notebook or a paper read gets the keys and the pointer while the level goes on or stands still
 Exit: a game's screen says its page is up (`GameScreen::page`), reads the frame's keys and pointer (`page_input`) before the menu does, and is drawn over the HUD (`draw_page`); no bind runs and the player does not move under it
 Labs: none (`tests/shooters_edge_game_page_test.cpp`)
@@ -11,4 +11,4 @@ the console, and the main menu and the console are drawn over the page. A page t
 stands the level still for a player alone in it, hosted in the window or joined on the window's own
 server, which hears it as an open menu. A game whose screen has no page plays as before.
 
-Next: the campaign's briefing, notebook and papers as such pages.
+The campaign's briefing, notebook and papers are such pages (M77j).

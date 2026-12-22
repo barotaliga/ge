@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Every pack of an install taken in**: a game whose programs each have packs of their own comes in whole
 Exit: a content row names the other stems its packs go by (`Profile::more_stems`), and taking the game in copies every numbered pack by them; an install taken in before is taken in again once
 Labs: none (`tests/classic_content_import_test.cpp`)
