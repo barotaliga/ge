@@ -23,6 +23,7 @@ constexpr int32_t kStartOpen = 1, kToggle = 2, kCrusher = 4, kSwingRoll = 4, kSw
                   kSwingBack = 16, kNoFlipCheck = 32, kStaysOpen = 64;
 
 struct Defaults {
+  float push_speed = 40, push_wait_s = 1, push_lip = 4;  // a button's
   float slide_speed = 400, swing_ms = 1000, lip = 8, wait_s = 2, degrees = 90;
 };
 constexpr Defaults kDefaults;
@@ -181,6 +182,7 @@ void use_lead(RtcwDoors& doors, RtcwEnt* ents, RtcwDoorPart& lead, const float u
 void reach(RtcwDoors& doors, RtcwDoorPart& p, RtcwEnt& e, int32_t now) {
   if (p.state == RtcwDoorState::kOpening) {
     put(doors, p, e, RtcwDoorState::kOpen, now);
+    doors.reached.push_back({p.entity, p.user});
     if (p.toggle) {
       p.in_use = false;
       p.shut_at = 0;
@@ -208,8 +210,10 @@ const RtcwDoorPart* rtcw_door_of(const RtcwDoors& doors, int32_t entity) {
 bool rtcw_door_spawn(RtcwDoors& doors, RtcwEnt& e, const RtcwSpawnPairs& pairs) {
   const std::string_view class_name = value_of(pairs, "classname");
   const bool swings = class_name == "func_door_rotating";
-  if (!swings && class_name != "func_door") return false;
-  const auto flags = int32_t(number_of(pairs, "spawnflags", 0));
+  const bool button = class_name == "func_button";
+  if (!swings && !button && class_name != "func_door") return false;
+  // A button slides as a door does, with none of a door's flags.
+  const int32_t flags = button ? 0 : int32_t(number_of(pairs, "spawnflags", 0));
   RtcwDoorPart p;
   p.entity = e.s.number;
   p.lead = p.entity;
@@ -218,7 +222,11 @@ bool rtcw_door_spawn(RtcwDoors& doors, RtcwEnt& e, const RtcwSpawnPairs& pairs) 
   p.name = std::string(value_of(pairs, "targetname"));
   p.team = std::string(value_of(pairs, "team"));
   const float wait = number_of(pairs, "wait", 0);
-  p.wait_ms = int32_t((wait != 0 ? wait : kDefaults.wait_s) * 1000);
+  p.wait_ms = int32_t((wait != 0 ? wait
+                       : button  ? kDefaults.push_wait_s
+                                 : kDefaults.wait_s) *
+                      1000);
+  if (button) p.key = kRtcwDoorKeyNone;
   const std::string_view key = value_of(pairs, "key");
   if (!key.empty()) {
     const int32_t k = std::atoi(std::string(key).c_str());
@@ -228,12 +236,12 @@ bool rtcw_door_spawn(RtcwDoors& doors, RtcwEnt& e, const RtcwSpawnPairs& pairs) 
   if (!swings) {
     p.crusher = (flags & kCrusher) != 0;
     float speed = number_of(pairs, "speed", 0);
-    if (speed == 0) speed = kDefaults.slide_speed;
+    if (speed == 0) speed = button ? kDefaults.push_speed : kDefaults.slide_speed;
     float back = number_of(pairs, "closespeed", 0);
     const sh::Vec3f way = way_of(pairs);
     const sh::Vec3f size = e.r.maxs - e.r.mins;
     const float distance = sh::dot({std::abs(way.x), std::abs(way.y), std::abs(way.z)}, size) -
-                           number_of(pairs, "lip", kDefaults.lip);
+                           number_of(pairs, "lip", button ? kDefaults.push_lip : kDefaults.lip);
     for (int i = 0; i < 3; ++i) p.open[i] = p.shut[i] + way[i] * distance;
     if ((flags & kStartOpen) != 0) {
       for (int i = 0; i < 3; ++i) std::swap(p.shut[i], p.open[i]);
@@ -301,6 +309,22 @@ void rtcw_doors_finish(RtcwDoors& doors, RtcwEnt* ents,
   }
   for (RtcwDoorPart& p : doors.parts)
     if (p.lead == p.entity) put_team(doors, ents, p.entity, RtcwDoorState::kShut, level_ms);
+}
+
+void rtcw_door_gone(RtcwDoors& doors, int32_t entity) {
+  RtcwDoorPart* gone = rtcw_door_of(doors, entity);
+  if (gone == nullptr) return;
+  const int32_t next = gone->next, lead = gone->lead;
+  gone->shut_at = 0;
+  gone->next = -1;
+  gone->team.clear();
+  doors.part_of[size_t(entity)] = -1;
+  int32_t heir = lead;
+  if (lead == entity) heir = next;
+  for (RtcwDoorPart& p : doors.parts) {
+    if (p.next == entity) p.next = next;
+    if (p.lead == lead) p.lead = heir;
+  }
 }
 
 RtcwDoorUse rtcw_door_use(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float user_at[3],

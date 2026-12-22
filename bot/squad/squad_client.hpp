@@ -110,6 +110,8 @@ class SquadClient {
   virtual double latency() const = 0;  // the round trip, s, smoothed
   // Whether the server rewinds hitscan shots to what the shooter saw (no lead needed for them).
   virtual bool rewound() const = 0;
+  // Whether the server's rules leave a taken weapon lying for the next player.
+  virtual bool weapons_stay() const { return false; }
   // Whether the server's lobby waits for `ready` (its warmup).
   virtual bool lobby_waits() const = 0;
   virtual float yaw() const = 0;  // the view the server last set, degrees

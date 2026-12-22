@@ -441,3 +441,18 @@ TEST(precache_vwep_model_lists_visible_weapons) {
   fx.call(532, {"w_late.mdl"});
   CHECK(fx.fault);
 }
+
+// A mod that asks for the shortest server step wants its game kept to real time: the loop's step
+// is the server's, so the ask changes nothing (taken as said, the game ran thirteen times slow).
+TEST(a_mod_cannot_shorten_the_servers_step) {
+  Fixture fx;
+  const std::string least = fx.s->cvars.find("sv_mintic")->value;
+  const std::string most = fx.s->cvars.find("sv_maxtic")->value;
+  fx.call(72, {"sv_mintic", "0.001"});
+  fx.call(72, {"sv_maxtic", "0.001"});
+  CHECK(!fx.fault);
+  CHECK(fx.s->cvars.find("sv_mintic")->value == least);
+  CHECK(fx.s->cvars.find("sv_maxtic")->value == most);
+  fx.call(72, {"sv_gravity", "500"});
+  CHECK(fx.s->cvars.find("sv_gravity")->on() && fx.s->cvars.find("sv_gravity")->value == "500");
+}

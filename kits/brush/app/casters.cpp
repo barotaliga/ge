@@ -291,15 +291,13 @@ bool box_in_face(const CasterBox& b, const float pos[3], float reach, int face) 
   return true;
 }
 
-CasterCones caster_cones(const GpuLight& light, std::span<const CasterBox> boxes, double widen) {
-  CasterCones out{};
-  out.nearest = light.pos[3];
-  std::vector<Cone> cones;
-  bool everywhere = false;
+void caster_ways(const GpuLight& light, std::span<const CasterBox> boxes,
+                 std::vector<CasterWay>* out) {
   for (const CasterBox& b : boxes) {
     if (b.lamp) continue;
-    double to[3], r2 = 0, d2 = 0;
-    for (int k = 0; k < 3; ++k) {
+    std::array<double, 3> to;
+    double r2 = 0, d2 = 0;
+    for (size_t k = 0; k < 3; ++k) {
       to[k] = (double(b.lo[k]) + b.hi[k]) / 2 - light.pos[k];
       const double h = (double(b.hi[k]) - b.lo[k]) / 2;
       r2 += h * h;
@@ -307,13 +305,30 @@ CasterCones caster_cones(const GpuLight& light, std::span<const CasterBox> boxes
     }
     const double r = std::sqrt(r2), d = std::sqrt(d2);
     if (d - r >= double(light.pos[3])) continue;  // wholly past the reach: hides nothing in it
-    out.nearest = std::min(out.nearest, float(std::max(d - r, 0.0)));
-    if (d <= r * 1.0001 + 1e-4) {
-      everywhere = true;
-      continue;
+    CasterWay w;
+    w.nearest = std::max(d - r, 0.0);
+    w.half = kPi;
+    if (d > r * 1.0001 + 1e-4) {
+      w.axis = {to[0] / d, to[1] / d, to[2] / d};
+      w.half = std::asin(r / d);
     }
-    Cone c{{to[0] / d, to[1] / d, to[2] / d}, std::asin(r / d)};
-    cones.push_back(c);
+    out->push_back(w);
+  }
+}
+
+CasterCones caster_cones(const GpuLight& light, std::span<const CasterBox> boxes, double widen) {
+  CasterCones out{};
+  out.nearest = light.pos[3];
+  std::vector<CasterWay> ways;
+  caster_ways(light, boxes, &ways);
+  std::vector<Cone> cones;
+  bool everywhere = false;
+  for (const CasterWay& w : ways) {
+    out.nearest = std::min(out.nearest, float(w.nearest));
+    if (w.half >= kPi)
+      everywhere = true;
+    else
+      cones.push_back({{w.axis[0], w.axis[1], w.axis[2]}, w.half});
   }
   // Too many: merge the pair whose union is narrowest, until kCasterCones are left.
   merge_narrowest(cones, size_t(kCasterCones));

@@ -931,7 +931,13 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // A 46 map's own sky is its material's, played over the frame below: no sky of the engine's
     // under it, nor its land, cloud or veil.
     const bool map_sky = f.materials && materials_own_sky(*f.materials) && !f.own_sky;
-    if (!map_sky && !o.no_world) {  // r_drawworld 0: no sky
+    // Nor in a room that shows none of its sky faces: these passes would each cross the whole
+    // picture to fill nothing.
+    const bool sky_shown = !f.has_map || f.bsp.sky_shown;
+    if (!sky_shown) {
+      for (const char* pass : {"far_land", "sky", "clouds", "bsp.veil"})
+        f.rec.compute(e, pass).End();
+    } else if (!map_sky && !o.no_world) {  // r_drawworld 0: no sky
       gr::encode_far_land(f.far, f.pipelines, f.rec, e, f.targets, f.frame, false);
       gr::encode_sky(f.skypass, f.pipelines, f.rec, e, f.targets, f.frame);
       // The map's cloud from the skies' medium stop up (none to fill under the pack's own sky).

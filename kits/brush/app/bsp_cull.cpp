@@ -319,6 +319,18 @@ void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const
   device.queue.WriteBuffer(c.params, 0, params, sizeof params);
 }
 
+bool sky_may_show(const BspCull& c, const Scene& scene, const float planes[5][4],
+                  const double eye[3]) {
+  const Map& m = scene.map;
+  if (c.eye_leaf >= m.leaves.size() || m.leaves[c.eye_leaf].cluster < 0) return true;
+  for (uint32_t i = c.solid; i < c.chunks; ++i) {
+    if (c.placed[i].info[0] != uint32_t(kSky) || (c.bits[i / 32] >> (i % 32) & 1u) == 0) continue;
+    const GpuChunk g = chunk_now(c, i);
+    if (box_may_show(planes, eye, g.lo, g.hi)) return true;
+  }
+  return false;
+}
+
 void encode_bsp_cull(const BspCull& c, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
                      wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame, int phase) {
   const char* name = phase == 0 ? "bsp.cull" : "bsp.cull.late";
@@ -380,7 +392,7 @@ void bsp_set_edges(const BspCull& c, const Scene& scene, const double eye[3], bo
     if (!culled && mi > 0 && mi < c.moves.size() && c.moves[mi][3] > 0.5f) continue;  // removed
     if (s >= scene.face_runs.size()) continue;
     last = s;
-    const auto [first, count] = scene.face_runs[s];
+    const uint32_t first = scene.face_runs[s][0], count = scene.face_runs[s][1];
     const bool moves = mi > 0 && mi < c.moves.size();
     const bool turns = moves && mi < c.turns.size() && c.turns[mi][3] != 1.0f;
     for (uint32_t t = first; t + 2 < first + count && t + 2 < scene.indices.size(); t += 3) {

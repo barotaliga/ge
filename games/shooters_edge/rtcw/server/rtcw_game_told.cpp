@@ -102,4 +102,21 @@ void rtcw_told_frame(RtcwGameRules& r) {
   }
 }
 
+void rtcw_set_text(RtcwGameRules& r, int32_t n, std::string text) {
+  if (r.texts[size_t(n)] == text) return;
+  r.texts[size_t(n)] = std::move(text);
+  r.texts_changed.push_back(n);
+}
+
+int32_t rtcw_file_number(RtcwGameRules& r, int32_t first, std::string_view name, int32_t most) {
+  for (int32_t n = 1; n < most; ++n) {
+    const int32_t at = first + n;
+    const std::string& text = r.texts[size_t(at)];
+    if (!text.empty() && text != name) continue;
+    rtcw_set_text(r, at, std::string(name));
+    return n;
+  }
+  return 0;
+}
+
 }  // namespace shooters_edge::server
