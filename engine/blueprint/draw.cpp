@@ -17,6 +17,8 @@ namespace ge::blueprint {
 namespace {
 constexpr float kMerge = 0.002f;  // the least contrast times length a border is kept for
 constexpr int kLeastTexels = 6;
+constexpr float kBevel = 0.35f;  // the least slope that is an edge and not a face
+constexpr float kFace = 1.2f;    // how far a face levels out, texels
 }  // namespace
 
 Grown grow(const LabPlanes& given, const GrowOptions& o) {
@@ -31,7 +33,12 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   find_shading(shapes, between);
   const Structure s = build_structure(source, shapes, o.scale);
   const Makeup m = read_makeup(source, s, o.kind);
-  const Relief r = read_relief(s.drawing, s.noise, o.scale);
+  Relief r = read_relief(s.drawing, s.noise, o.scale);
+  if (const float square = habit_of(m.kind).square; square > 0) {
+    const Plane flat = squared_off(r.height, kBevel, kFace, o.scale);
+    for (size_t i = 0; i < flat.v.size(); ++i)
+      r.height.v[i] = mix(r.height.v[i], flat.v[i], square);
+  }
   const Marks marks = grow_marks(s, m, o.scale, o.seed);
   Grown g;
   g.kind = m.kind;

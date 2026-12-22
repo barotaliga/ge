@@ -101,4 +101,42 @@ Relief read_relief(const LabPlanes& p, const Plane& noise, int scale) {
   return r;
 }
 
+Plane squared_off(const Plane& height, float least, float reach, int scale) {
+  // Heat that will not cross a steep place, a step at a time to the four neighbours. What is
+  // steep is read off a softened height, or every small wave would harden into a stair.
+  constexpr int kHold = 8;  // steps between two readings
+  const int w = height.w, h = height.h;
+  const float k = static_cast<float>(scale), stop = k * k / (least * least);
+  const int steps = static_cast<int>(std::ceil(2.5f * reach * reach * k * k));
+  Plane now = height, next(w, h), flow(w, h);
+  for (int n = 0; n < steps; ++n) {
+    if (n % kHold == 0) {
+      const Plane soft = blurred(now, 0.3f * k);
+      for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+          const size_t i = soft.index(x, y);
+          const float a = soft.wrapped(x + 1, y) - soft.v[i];
+          const float b = soft.wrapped(x, y + 1) - soft.v[i];
+          // One steepness for both ways, so a slanted bevel is held as a straight one is.
+          flow.v[i] = 0.2f / (1 + stop * (a * a + b * b));
+        }
+    }
+    for (int y = 0; y < h; ++y) {
+      const size_t up = now.index(0, wrap(y - 1, h)), row = now.index(0, y);
+      const size_t down = now.index(0, wrap(y + 1, h));
+      for (int x = 0; x < w; ++x) {
+        const size_t c = static_cast<size_t>(x), left = static_cast<size_t>(x == 0 ? w - 1 : x - 1);
+        const size_t right = static_cast<size_t>(x + 1 == w ? 0 : x + 1);
+        const float z = now.v[row + c];
+        next.v[row + c] = z + flow.v[row + c] * (now.v[row + right] - z) +
+                          flow.v[row + left] * (now.v[row + left] - z) +
+                          flow.v[row + c] * (now.v[down + c] - z) +
+                          flow.v[up + c] * (now.v[up + c] - z);
+      }
+    }
+    std::swap(now, next);
+  }
+  return now;
+}
+
 }  // namespace ge::blueprint

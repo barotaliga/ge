@@ -40,9 +40,7 @@ constexpr Word kWords[] = {
     {"wall", Kind::stone},     {"city", Kind::stone},     {"water", Kind::fluid},
     {"lava", Kind::fluid},     {"slime", Kind::fluid},    {"tele", Kind::fluid},
     {"carpet", Kind::cloth},   {"stucco", Kind::plaster}, {"plaster", Kind::plaster},
-    {"concrete", Kind::stone}, {"cobble", Kind::stone},   {"ashlar", Kind::stone},
-    {"slab", Kind::stone},     {"bolt", Kind::metal},     {"rivet", Kind::metal},
-    {"rust", Kind::metal},     {"patina", Kind::metal}};
+    {"concrete", Kind::stone}, {"rivet", Kind::metal}};
 
 constexpr std::array<Habit, kKinds> kHabits = {{
     /*unknown*/ {.ragged = 0.55f, .crisp = 5, .fine = 0.5f, .rough = 0.75f},
@@ -87,6 +85,7 @@ constexpr std::array<Habit, kKinds> kHabits = {{
      .fibre = 0.35f,
      .facet = 0.05f,
      .scratches = 0.5f,
+     .square = 0.9f,
      .wear = 1.0f,
      .lamp = 0.05f,
      .flake_relief = 0.5f,

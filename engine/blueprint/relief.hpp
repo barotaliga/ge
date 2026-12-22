@@ -28,4 +28,9 @@ struct Relief {
 // `picture` at `scale` pixels a source texel.
 Relief read_relief(const LabPlanes& picture, const Plane& noise, int scale);
 
+// Shading read as slopes gives every part a round back. What is cast, sawn or laid has flat faces
+// and short bevels: slopes under `least` (texels a texel) level out over about `reach` texels, and
+// steeper ones stand and close up.
+Plane squared_off(const Plane& height, float least, float reach, int scale);
+
 }  // namespace ge::blueprint
