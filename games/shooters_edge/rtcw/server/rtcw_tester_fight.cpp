@@ -36,7 +36,8 @@ constexpr float kDodgeWithin = 1.2f, kDodgeClear = 100;  // seconds, and units p
 constexpr float kThere = 20;
 constexpr int32_t kHurt = 35, kHideMs = 2500, kHideReloadMs = 5000, kHideAgainMs = 6000;
 constexpr float kStrayAt = 8192;  // the range a gun's stray is given at
-constexpr int32_t kStout = 200;
+constexpr int32_t kStout = 150, kGiant = 600;
+constexpr float kBlast = 320, kBlastStill = 240;  // where a rocket does him no harm
 constexpr float kArms = 180,
                 kStepsOff = 24;           // how near hands are a danger, and a step worth taking
 constexpr float kRunOut = 72, kLow = 72;  // how far a step carries him, and a drop he takes
@@ -134,7 +135,7 @@ RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t befo
     best = {.slot = i, .head = head_shows, .aim = head_shows ? up : mid, .away = away};
   }
   if (best.slot >= 0) {
-    best.stout = r.game.clients[size_t(best.slot)].stats[gc::kRtcwStatMaxHealth] >= kStout;
+    best.stands = r.game.clients[size_t(best.slot)].stats[gc::kRtcwStatMaxHealth];
     best.brawls = brawls(r, best.slot);
   }
   return best;
@@ -196,8 +197,13 @@ bool rtcw_tester_scoped(int32_t weapon) {
 }
 
 int32_t rtcw_tester_gun(const gc::RtcwPlayerState& ps, float away, RtcwTesterManner manner,
-                        bool stout) {
-  if (stout && away < kFar && loaded(ps, gc::kRtcwWeaponVenom)) return gc::kRtcwWeaponVenom;
+                        int32_t stands) {
+  const bool rocket = ps.weapon == gc::kRtcwWeaponPanzerfaust;
+  if (stands >= kGiant && away > (rocket ? kBlastStill : kBlast) &&
+      loaded(ps, gc::kRtcwWeaponPanzerfaust))
+    return gc::kRtcwWeaponPanzerfaust;
+  if (stands >= kStout && away < kFar && loaded(ps, gc::kRtcwWeaponVenom))
+    return gc::kRtcwWeaponVenom;
   const bool far_out = rtcw_tester_scoped(ps.weapon) || ps.weapon == gc::kRtcwWeaponMauser;
   const std::span<const int32_t> guns =
       away > (far_out ? kFarStill : kFar) ? std::span<const int32_t>(kFarGuns) : kNearGuns;

@@ -31,7 +31,7 @@ constexpr float kFlat = 0.7f;                  // the least a floor's normal poi
 // On a slope just short of that one step aside sets him sliding: a road round it is worth its time.
 constexpr float kNearlySteep = 0.8f, kSteepCost = 12;
 constexpr float kHurts = 230, kHurtCost = 300;  // a fall deeper than this costs health
-constexpr int32_t kWeak = 60;                   // of his health: he takes no such fall
+constexpr int32_t kWeak = 60;                   // of his health: he takes no such fall if he can help it
 constexpr float kSheer = 0.3f;                  // and a slope's he slides down
 constexpr float kHopCost = 60, kCrouchCost = 3, kFallCost = 40, kClimbCost = 2, kDownCost = 1,
                 kEdgeCost = 6, kBrinkCost = 24;
@@ -261,10 +261,11 @@ bool meets(sh::Vec3f at, float from, sh::Vec3f lo, sh::Vec3f hi) {
 }
 
 // The cheapest way from where the player is to a place `done` takes (given how high he comes to it
-// from), looked for first where `left` says least is left to go, no dearer than `most`.
+// from), looked for first where `left` says least is left to go, no dearer than `most`. One who is
+// `weak` takes no fall that hurts.
 template <class Done, class Left>
 std::vector<RtcwWayPoint> search(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, float most,
-                                 const Done& done, const Left& left) {
+                                 bool weak, const Done& done, const Left& left) {
   leave_out(r, ways.ents);
   if (r.game.level_time - ways.doubted_at > kDoubtMs) {
     for (const int32_t i : std::exchange(ways.doubted, {}))
@@ -272,7 +273,6 @@ std::vector<RtcwWayPoint> search(const RtcwGameRules& r, RtcwWays& ways, int32_t
     ways.doubted_at = r.game.level_time;
   }
   Feeler feeler{r, ways, slot};
-  const bool weak = r.game.clients[size_t(slot)].stats[gc::kRtcwStatHealth] < kWeak;
   const float(&o)[3] = r.game.clients[size_t(slot)].origin;
   RtcwStand start;
   start.at = {o[0], o[1], o[2]};
@@ -347,12 +347,31 @@ void rtcw_way_forget(RtcwWays& ways, sh::Vec3f at, float within) {
 }
 
 std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
-                                        sh::Vec3f lo, sh::Vec3f hi) {
+                                        sh::Vec3f lo, sh::Vec3f hi, int32_t trigger) {
+  constexpr float kApart = 24;
   const sh::Vec3f middle = (lo + hi) * 0.5f;
-  return search(
-      r, ways, slot, std::numeric_limits<float>::max(),
-      [&](sh::Vec3f at, float from) { return meets(at, from, lo, hi); },
-      [&](sh::Vec3f at) { return sh::length(middle - at); });
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const sh::Vec3f under{ps.mins[0], ps.mins[1], ps.mins[2]},
+      over{ps.maxs[0], ps.maxs[1], ps.maxs[2]};
+  // Somewhere on his fall to `at` counts too.
+  const auto touches = [&](sh::Vec3f at, float from) {
+    const int steps = int(std::max(from - at.z, 0.0f) / kApart);
+    for (int i = 0; i <= steps; ++i) {
+      const sh::Vec3f there = at + sh::Vec3f{0, 0, float(i) * kApart};
+      if (ge::gen3::space_contact_capsule(r.space, there + under, there + over,
+                                          r.game.ents[size_t(trigger)]))
+        return true;
+    }
+    return false;
+  };
+  const auto there = [&](sh::Vec3f at, float from) {
+    return meets(at, from, lo, hi) && (trigger < 0 || touches(at, from));
+  };
+  const auto left = [&](sh::Vec3f at) { return sh::length(middle - at); };
+  constexpr float kAny = std::numeric_limits<float>::max();
+  if (ps.stats[gc::kRtcwStatHealth] < kWeak)
+    if (auto way = search(r, ways, slot, kAny, true, there, left); !way.empty()) return way;
+  return search(r, ways, slot, kAny, false, there, left);  // when no other leads there he falls
 }
 
 std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
@@ -372,7 +391,8 @@ std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways,
       }
     return true;
   };
-  return search(r, ways, slot, most, hidden, [](sh::Vec3f) { return 0.0f; });
+  const bool weak = r.game.clients[size_t(slot)].stats[gc::kRtcwStatHealth] < kWeak;
+  return search(r, ways, slot, most, weak, hidden, [](sh::Vec3f) { return 0.0f; });
 }
 
 }  // namespace shooters_edge::server

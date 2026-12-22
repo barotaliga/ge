@@ -33,8 +33,8 @@ struct RtcwTester;
 struct RtcwTesterFoe {
   int32_t slot = -1;    // the client slot; -1 none
   bool head = false;    // he aims at the head
-  bool stout = false;   // it takes many rounds to bring down
-  bool brawls = false;  // it strikes with its own hands
+  int32_t stands = 0;   // the health it has when whole
+  bool brawls = false;  // it runs at him and strikes with its own hands
   sh::Vec3f aim;        // where to shoot him
   float away = 0;       // from the eye
 };
@@ -53,10 +53,12 @@ RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t befo
                               int32_t heeds = -1);
 // The eyes of every enemy with a clear line to the player in `slot`.
 std::vector<sh::Vec3f> rtcw_tester_watchers(const RtcwGameRules& r, int32_t slot);
-// The weapon to fight with at `away` units, `stout` what takes many rounds; the knife when no gun
-// has any.
+// The weapon to fight with at `away` units one that `stands` so much: what takes many rounds gets
+// the big gun, and a giant a rocket from as far as it does him no harm. The knife when no gun has
+// any.
 int32_t rtcw_tester_gun(const ge::classic::RtcwPlayerState& ps, float away,
-                        RtcwTesterManner manner = RtcwTesterManner::kLoud, bool stout = false);
+                        RtcwTesterManner manner = RtcwTesterManner::kLoud,
+                        int32_t stands = 0);
 // How far he can step `way`, his feet on a floor where he comes to rest; 0 where there is none.
 float rtcw_tester_room(const RtcwGameRules& r, int32_t slot, sh::Vec3f way);
 // Which way he backs off from `foe` when one that strikes with its hands is near: out of all their

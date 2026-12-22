@@ -10,14 +10,16 @@
 //   go quietly or not. A step is done when the player's box touches the trigger, comes within
 //   `kNear` of the place, the door has moved, the switch was pressed, the thing is broken or the
 //   character dead. What a plan names and the level lacks is a fault.
-// - **Shut off**: when no way leads to the step's place he tries the switches he can get to, the
-//   nearest first, and waits `kSeeMs` for what each does. When there is none to try, or the step's
+// - **Shut off**: when no way leads to the step's place he tries the switches he can get to, and
+//   the places that unlock a door for whoever comes there, the nearest first, and waits `kSeeMs`
+//   for what each does. When there is none to try, or the step's
 //   trigger still sleeps, he hunts whoever of the enemy is left and can be got at, as many a level
 //   opens its next part by the fallen.
 // - **Moving**: along the way his own pathfinder finds (rtcw_tester_way.hpp) to the step's place;
 //   an enemy he only has a knife for, and things worth having near by, come first (a thing with no
 //   way to it, a long one, one up a ladder, or not had in `kWantsMs`, he gives up on for a while).
-//   Badly hurt he remembers what heals a long way off. Off an edge and beside a deep fall he goes
+//   Badly hurt he remembers what heals a long way off, and near his end he runs for it out of a
+//   fight. Off an edge and beside a deep fall he goes
 //   slowly, and his speed across the way is held down so that he stays on it.
 // - **What bars the way**: a shut door ahead is looked at and used (the use key let go between
 //   presses), and he waits out of its swing till it stands open; something that breaks is shot,
@@ -26,7 +28,8 @@
 // - **Fighting** (rtcw_tester_fight.hpp): the nearest enemy he sees is faced at `kTurn` degrees a
 //   second and shot at the head with the gun for the distance. Near by he steps from side to side,
 //   far off he crouches and holds still, one too far or that nothing hurts he shoots at in passing,
-//   and with an empty clip or badly hurt he goes out of sight.
+//   and with an empty clip or badly hurt he goes out of sight. What takes many rounds gets the big
+//   gun, a giant a rocket from far off, and from what runs at him with its hands he backs away.
 // - **Whoever runs him** may save the level and copy him, and go on from both when he dies, as the
 //   `rtcw-play` lab does; `waits_until` then makes him take his time, so that he does not do the
 //   same again.
@@ -97,6 +100,7 @@ struct RtcwTester {
   int32_t quiet_since = 0;  // level ms he last saw an enemy
   int32_t step_since = 0;   // level ms the step was begun, or last got on with
   int32_t prey_health = 0;  // the health left in the one the step is after (0: not looked at yet)
+  int32_t awake = -1;       // the trigger he is after, when it could go off a moment ago
   int32_t enemy = -1;       // whom he fights: a client slot
   int32_t enemy_left = 0;   // his health
   int32_t hurt_him_at = 0;  // level ms he was last hurt, or first seen

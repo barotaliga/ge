@@ -72,10 +72,10 @@ struct RtcwWays {
   int32_t doubted_at = 0;              // level ms they were last felt out anew
 };
 
-// The way of the player in `slot` from where he is to a place whose box meets `lo`..`hi`; empty
-// when there is none.
+// The way of the player in `slot` from where he is to a place whose box meets `lo`..`hi`, and
+// touches the entity `trigger` when one is given; empty when there is none.
 std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
-                                        sh::Vec3f lo, sh::Vec3f hi);
+                                        sh::Vec3f lo, sh::Vec3f hi, int32_t trigger = -1);
 // The way to the nearest place none of `eyes` sees a player standing at, no dearer than `most`
 // units; empty when there is none.
 std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
