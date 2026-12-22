@@ -363,51 +363,64 @@ struct Wish {
   double worth;
 };
 
-// The lamp's view of the figure: a tight cone round it.
-bool aim(const float from[3], const RelightFigure& f, GpuShade& s, RelightPair& p) {
-  double a[3], d = 0;
-  for (int k = 0; k < 3; k++) {
-    a[k] = double{f.centre[k]} - from[k];
-    d += a[k] * a[k];
+// The two ways across a cone's axis `a`, as relight.wgsl takes them: from a turned copy of the axis
+// (y up, or the axis itself turned).
+void ways_across(const double a[3], double u[3], double v[3]) {
+  const bool steep = std::fabs(a[1]) >= 0.95;
+  const double side[3] = {steep ? a[1] : 0, steep ? a[2] : 1, steep ? a[0] : 0};
+  double sum = 0;
+  for (int k = 0, i = 1, j = 2; k < 3; i = j, j = k++) {
+    u[k] = side[i] * a[j] - side[j] * a[i];
+    sum += u[k] * u[k];
   }
-  d = std::sqrt(d);
-  if (d < f.radius * 1.05) return false;
-  for (double& x : a) x /= d;
-  // The cone's tangent: the round's tangent line from the lamp, with a texel's room.
-  const double t = f.radius / std::sqrt(d * d - double{f.radius} * f.radius) * 1.03;
-  const double near = std::max(d - f.radius, 0.02), far = d + f.radius;
-  // relight.wgsl's axes: across from a turned copy of the axis (y up, or the axis itself turned).
-  double side[3] = {0, 1, 0};
-  if (std::fabs(a[1]) >= 0.95) side[0] = a[1], side[1] = a[2], side[2] = a[0];
-  double u[3] = {side[1] * a[2] - side[2] * a[1], side[2] * a[0] - side[0] * a[2],
-                 side[0] * a[1] - side[1] * a[0]};
-  const double ul = std::sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
-  for (double& x : u) x /= ul;
-  const double v[3] = {a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2],
-                       a[0] * u[1] - a[1] * u[0]};
-  for (int k = 0; k < 3; k++) s.axis[k] = static_cast<float>(a[k]);
-  s.axis[3] = static_cast<float>(t);
-  s.range[0] = static_cast<float>(near);
-  s.range[1] = static_cast<float>(far);
-  const double A = far / (far - near);
-  double at[4] = {0, 0, 0, 0};  // the lamp along u, v, a
-  for (int k = 0; k < 3; k++) {
-    at[0] += from[k] * u[k];
-    at[1] += from[k] * v[k];
-    at[2] += from[k] * a[k];
-    p.eye[k] = from[k];
-  }
-  for (int k = 0; k < 3; k++) {
-    p.view[k * 4 + 0] = static_cast<float>(u[k] / t);
-    p.view[k * 4 + 1] = static_cast<float>(v[k] / t);
-    p.view[k * 4 + 2] = static_cast<float>(a[k] * A);
-    p.view[k * 4 + 3] = static_cast<float>(a[k]);
-  }
-  p.view[12] = static_cast<float>(-at[0] / t);
-  p.view[13] = static_cast<float>(-at[1] / t);
-  p.view[14] = static_cast<float>(-at[2] * A - A * near);
-  p.view[15] = static_cast<float>(-at[2]);
+  const double unit = 1 / std::sqrt(sum);
+  for (int k = 0; k < 3; k++) u[k] *= unit;
+  for (int k = 0, i = 1, j = 2; k < 3; i = j, j = k++) v[k] = a[i] * u[j] - a[j] * u[i];
+}
+
+// A tight cone from a lamp round a figure.
+struct Cone {
+  double axis[3], u[3], v[3];
+  double tan, near, far;
+};
+
+bool cone_round(const float from[3], const RelightFigure& f, Cone& c) {
+  const double way[3] = {double{f.centre[0]} - from[0], double{f.centre[1]} - from[1],
+                         double{f.centre[2]} - from[2]};
+  const double round = double{f.radius} * f.radius,
+               apart = way[0] * way[0] + way[1] * way[1] + way[2] * way[2];
+  if (apart < round * 1.1025) return false;  // the lamp is inside it
+  const double d = std::sqrt(apart);
+  std::transform(way, way + 3, c.axis, [d](double x) { return x / d; });
+  ways_across(c.axis, c.u, c.v);
+  c.tan = f.radius / std::sqrt(apart - round) * 1.03;  // a texel's room past its outline
+  c.near = std::max(d - f.radius, 0.02);
+  c.far = d + f.radius;
   return true;
+}
+
+// The cone as the shader reads it and as the figure is drawn through it: a point's place on each
+// row's axis from the lamp, the depth 0 at `near` and 1 at `far`, over its distance along the cone.
+void look_through(const Cone& c, const float from[3], GpuShade& s, RelightPair& p) {
+  const double deep = c.far / (c.far - c.near);
+  const struct {
+    const double* axis;
+    double scale, less;
+  } rows[4] = {
+      {c.u, 1 / c.tan, 0}, {c.v, 1 / c.tan, 0}, {c.axis, deep, deep * c.near}, {c.axis, 1, 0}};
+  for (size_t r = 0; r < 4; r++) {
+    double lamp = 0;
+    for (size_t k = 0; k < 3; k++) {
+      p.view[k * 4 + r] = static_cast<float>(rows[r].axis[k] * rows[r].scale);
+      lamp += rows[r].axis[k] * from[k];
+    }
+    p.view[12 + r] = static_cast<float>(-lamp * rows[r].scale - rows[r].less);
+  }
+  std::copy_n(from, 3, p.eye);
+  for (size_t k = 0; k < 3; k++) s.axis[k] = static_cast<float>(c.axis[k]);
+  s.axis[3] = static_cast<float>(c.tan);
+  s.range[0] = static_cast<float>(c.near);
+  s.range[1] = static_cast<float>(c.far);
 }
 
 void stage_bodies(Relight& r, std::span<const RelightFigure> figures) {
@@ -475,7 +488,9 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
     const auto at = static_cast<uint32_t>(r.pairs.size());
     RelightPair p;
     GpuShade& s = u.shades[at];
-    if (!aim(from, figures[w.figure], s, p)) continue;
+    Cone cone;
+    if (!cone_round(from, figures[w.figure], cone)) continue;
+    look_through(cone, from, s, p);
     p.figure = w.figure;
     p.x = at % across * kRelightShadeTile;
     p.y = at / across * kRelightShadeTile;
