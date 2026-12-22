@@ -207,3 +207,19 @@ TEST(rtcw_a_round_into_water_rings_and_makes_no_hole) {
   CHECK(f.puffs(cl::RtcwPuffKind::kSpray) == 6);
   CHECK(f.hits.marks.empty());
 }
+
+TEST(rtcw_a_matchs_round_strings_bubbles_through_the_water_it_went) {
+  for (const gc::RtcwRelease release : kReleases) {
+    Floor f{.release = release, .deep = 40};
+    f.play(hit(Kind::kRound), 0);  // from the air: some 396 units of it under water
+    const bool match = release == gc::RtcwRelease::kMulti;
+    CHECK(f.puffs(cl::RtcwPuffKind::kBubble) == (match ? 49u : 0u) ||
+          (match && f.puffs(cl::RtcwPuffKind::kBubble) == 50));
+    for (const cl::RtcwPuff& p : f.trails.puffs)
+      if (p.kind == cl::RtcwPuffKind::kBubble) CHECK(p.at[2] <= 40.01f);
+
+    Floor all_wet{.release = release, .deep = 500};
+    all_wet.play(hit(Kind::kRound), 0);
+    CHECK((all_wet.puffs(cl::RtcwPuffKind::kBubble) > 120) == match);
+  }
+}

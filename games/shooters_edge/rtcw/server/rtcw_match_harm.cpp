@@ -172,7 +172,7 @@ int32_t rtcw_match_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   const bool dead = ps.move_type == gc::kRtcwMoveDead;
   const bool driven = sh::length(blow.way) > 0;
   if (friends && !r.set.friendly_fire) return 0;
-  if (driven && !dead) {
+  if ((driven || blow.staggers) && !dead) {
     shove(ps, blow.way, blow.damage);
     if (own && gc::rtcw_mp_leaps(blow.cause)) ps.velocity[2] *= 0.25f;
   }
@@ -191,8 +191,8 @@ int32_t rtcw_match_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   }
   RtcwWounds& w = r.wounds[size_t(blow.target)];
   w.taken += take;
-  w.way = driven ? blow.way : e.r.origin;
-  w.all_round = !driven;
+  w.way = driven || blow.staggers ? blow.way : e.r.origin;
+  w.all_round = !driven && !blow.staggers;
   ps.persistant[kRtcwKeptAttacker] =
       is_player(r, blow.attacker) ? blow.attacker : gc::kRtcwEntityWorld;
 

@@ -55,6 +55,7 @@ struct RtcwSceneFlight {
   float weave = 0, weave_about[3] = {};  // it winds this far round its path, from these angles
   int32_t lasts_ms = 0;                  // a column's flames, 0: as they come
   float size = 0, grown = 0;
+  float bubble = 0;   // half the size of the bubbles it leaves under water; 0: none
   bool blue = false;  // a marker's dye: the allies', else red
   float light[3] = {}, reach = 0;
   // Dynamite glows: counting down since `armed_ms`, or not yet armed at -1.
@@ -101,6 +102,10 @@ struct RtcwTrails {
   int32_t now_ms = -1;
   float wind = 2;  // the way dye drifts, -1 .. 1; 2: not drawn yet
 };
+
+// Bubbles strung from `from` to `to` through water, rising slowly.
+void add_rtcw_bubbles(RtcwTrails& trails, const float (&from)[3], const float (&to)[3], float half,
+                      ge::core::Rng& dice);
 
 // The most puffs kept; past it the oldest go.
 inline constexpr size_t kRtcwMostPuffs = 1024;
