@@ -525,6 +525,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   ModelsRead m;
   m.alias_pitch_up = !game.pitch_down;
   m.skin_fullbrights = game.game == nullptr || game.game->skin_fullbrights;
+  if (game.game != nullptr) m.map_flares = game.game->map_flares;
   const std::string_view own_player = game.game != nullptr ? game.game->player_model : kPlayerModel;
   std::vector<gr::MorphModel>& morphs = m.morphs;
   std::vector<CacheSkins> cache_skins;  // asked of the cache together, after the list
@@ -935,6 +936,7 @@ void finish_models(ModelsRead& m, const br::Map& map) {
   if (!map.flares.empty()) {  // the map's own flares (46's), drawn under r_flares
     m.map_flare = uint32_t(frames.size());
     frames.push_back(gr::flare_frame(kFlarePx));
+    m.lamp_flares = ge::brush::lamp_flares(map.flares);
   }
   if (!map.models.empty()) m.probe = models::make_probe(map);
 }

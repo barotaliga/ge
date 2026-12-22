@@ -51,6 +51,7 @@
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/material_draw.hpp"
 #include "brush/app/material_show.hpp"
+#include "brush/app/sky_behind.hpp"
 #include "brush/map.hpp"
 #include "brush/pictures.hpp"
 #include "gpu/device.hpp"
@@ -215,6 +216,13 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const ge
                             const ge::render::FrameUniforms& staged, double white_share,
                             const wgpu::TextureView* fog_volume = nullptr);
 // The view through a portal, before the map's own passes.
+// Before that: what lies behind the map's own sky this frame (brush/app/sky_behind.hpp), the scene
+// of `fog` (null: none) and the flat fog's colour; nothing for a map that plays no sky.
+void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
+                              const ge::brush::app::SkyBehindRoom& room,
+                              const ge::render::FrameUniforms& staged,
+                              const ge::brush::app::FrameFog* fog, float brightening,
+                              bool sky_shown);
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w,
                              const ge::brush::app::BspDraw& bsp,
                              const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,

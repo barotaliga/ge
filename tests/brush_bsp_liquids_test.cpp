@@ -292,3 +292,24 @@ TEST(a_slime_takes_the_colour_its_map_paints_it) {
   CHECK(ba::rows_of(ge::brush::Family::v38).slime_painted);
   CHECK(!ba::rows_of(ge::brush::Family::v29).slime_painted);
 }
+
+TEST(a_game_that_paints_its_water_gives_it_a_share_of_the_beds_light) {
+  ba::LiquidWorld lw;
+  lw.kinds = {ba::kWater, ba::kSlime};
+  lw.sites.resize(2);
+  for (ba::PoolSite& site : lw.sites)
+    for (double& channel : site.light) channel = 0.5;
+  ge::render::Water water;
+  ge::render::Liquids liquids;
+  water.bodies.resize(1);
+  liquids.bodies.resize(1);
+  ba::LiquidRows rows;
+  ba::light_rooms(water, liquids, lw, rows, 0, 1);
+  CHECK(std::abs(water.bodies[0].draw.room - 0.5) < 1e-6);
+  rows.water_lit = 0.2;
+  ba::light_rooms(water, liquids, lw, rows, 0, 1);
+  CHECK(std::abs(water.bodies[0].draw.room - 0.1) < 1e-6);
+  CHECK(water.bodies[0].staged.emission[3] == float(water.bodies[0].draw.room));
+  // Slime has a light of its own: the share is the water's alone.
+  CHECK(std::abs(liquids.bodies[0].staged.flow[3] - 0.5) < 1e-6);
+}

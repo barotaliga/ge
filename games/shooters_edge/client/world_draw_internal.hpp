@@ -129,8 +129,9 @@ struct WorldDraw {
   const gr::FarLandKind* far_later = nullptr;
   gr::FarSite far_later_site;
   ba::SkyPick sky;
-  ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
-  bool dark = false;  // its sky texture is dark: the map is seen under its night (dark_sky)
+  ba::SkyPick night;     // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
+  double water_lit = 1;  // the game's (GameProfile::water_lit)
+  bool dark = false;     // its sky texture is dark: the map is seen under its night (dark_sky)
   bool grade_software = true;  // vid_ref soft as the classic grade was last made
   ge::brush::MapFog fog;       // the map's own fog (its worldspawn's `fog` and `skyfog`)
   double liquid_alpha[4] = {-1, -1, -1, -1};  // the map's own `wateralpha` and kin (-1: none)
@@ -269,6 +270,7 @@ struct WorldRead {
   ba::Scene scene;
   ba::SkyPick sky;
   ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk
+  double water_lit = 1;
   bool dark = false;
   double top_y = 0;
   std::vector<uint8_t> grade_palette;

@@ -73,12 +73,12 @@ WorldExtrasPtr create_extras(ge::gpu::Device& device, ge::gpu::PipelineSet& pipe
                              const ge::brush::app::AirCvars& air,
                              const shooters_edge::look::Stops& stops, const ge::render::Sky& sky);
 // The same in parts, so a window can make one a frame (each parses its shaders: 10 to 20 ms):
-// `new_extras`, then every part from 0 to kExtrasParts - 1 in order (0 the water, 1 the lava and
-// slime, 2 the flames and the map's bodies laid out).
+// `new_extras` (`water_lit`: the game's, bsp_liquids.hpp), then every part from 0 to kExtrasParts -
+// 1 in order (0 the water, 1 the lava and slime, 2 the flames and the map's bodies laid out).
 inline constexpr int kExtrasParts = 3;
 WorldExtrasPtr new_extras(const ge::brush::app::Scene& scene, const ge::classic::Switches& switches,
                           const ge::brush::app::AirCvars& air,
-                          const shooters_edge::look::Stops& stops);
+                          const shooters_edge::look::Stops& stops, double water_lit = 1);
 void create_extras_part(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines,
                         const wgpu::BindGroupLayout& frame, const ge::render::Sky& sky,
                         WorldExtras& x, int part);

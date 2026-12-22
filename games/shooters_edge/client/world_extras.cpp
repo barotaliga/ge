@@ -48,6 +48,7 @@ struct WorldExtras {
   const shooters_edge::look::Stops* stops = nullptr;
   bool flames_drawn = true;  // r_drawflame
   ba::LiquidRows rows;
+  double water_lit = 1;  // the game's (GameProfile::water_lit)
   ba::LiquidWorld world;
   // Each water body's top and underside as the map has them (surface_of), made when first asked.
   std::vector<std::array<std::optional<ba::PoolSurface>, 2>> surfaces;
@@ -115,8 +116,10 @@ struct WorldExtras {
 void WorldExtrasDeleter::operator()(WorldExtras* x) const { delete x; }
 
 WorldExtrasPtr new_extras(const ba::Scene& scene, const ge::classic::Switches& switches,
-                          const ba::AirCvars& air, const shooters_edge::look::Stops& stops) {
+                          const ba::AirCvars& air, const shooters_edge::look::Stops& stops,
+                          double water_lit) {
   WorldExtrasPtr x(new WorldExtras);
+  x->water_lit = water_lit;
   x->scene = &scene;
   x->on = &switches;
   x->air = &air;
@@ -152,6 +155,7 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
     x.rows = ba::rows_of(x.scene->map.family);
     // A deathmatch map's pools are jumped into all game long: never glass, wind or none.
     x.rows.chop = kPoolChop;
+    x.rows.water_lit = x.water_lit;
     x.world = ba::liquid_world(*x.scene, x.rows, x.wind, x.from);
     // A pool's ripples as real pool water keeps them: down to a few centimetres long (the
     // surface draws only those its pixels can show), damped by the surface film, never steeper

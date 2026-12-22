@@ -761,7 +761,13 @@ void encode_material_portal_calls(gpu::Device& device, MaterialDraw& d,
                                   const gpu::PipelineSet& pipelines,
                                   wgpu::RenderPassEncoder& pass) {
   // Nothing the eye holds is seen through a portal: the pass keeps its whole depth.
-  if (d.portal_calls != 0) encode_calls(device, d, pipelines, pass, 1, 0, d.portal_calls, 0, 0);
+  if (d.portal_calls > d.scene_calls)
+    encode_calls(device, d, pipelines, pass, 1, d.scene_calls, d.portal_calls, 0, 0);
+}
+
+void encode_material_scene_calls(gpu::Device& device, MaterialDraw& d,
+                                 const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass) {
+  if (d.scene_calls != 0) encode_calls(device, d, pipelines, pass, 2, 0, d.scene_calls, 0, 0);
 }
 
 }  // namespace ge::brush::app

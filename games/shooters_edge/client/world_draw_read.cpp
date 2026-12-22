@@ -319,6 +319,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
       by_materials ? std::vector<ge::brush::MapPicture>{}
                    : map_game.map_textures(map_game, files, map.name, map.file, picture_store);
   source.pictures = by_materials ? &materials_pictures(*r->materials) : &pictures;
+  if (by_materials) source.picture_gamma = material_look.picture_gamma;
   if (!by_materials && make_things != nullptr)
     r->materials =
         read_things_materials(files, map.name, picture.q3fx.flame_pace, material_look, game);
@@ -409,6 +410,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->night = r->sky;
   ba::night_over(r->night, map.name);
   r->dark = ba::dark_sky(r->sky);
+  r->water_lit = double(game.game->water_lit);
   r->top_y = r->scene.maxs[1];
   if (r->materials && !by_materials)  // what lights those things where the map stores no grid
     r->scene.map.light_grid =

@@ -224,42 +224,45 @@ void add_glow_discs(WorldModels& m, const gr::FrameView& view,
   }
 }
 
-// The map's own flares under r_flares (46's billboards at its lights): each within reach whose
-// light faces the eye, nearest first while the sprites have room, as a glow in its light's colour.
-void add_map_flares(WorldModels& m, const br::Map& map, const gr::FrameView& view) {
+// The map's own flares under r_flares (46's billboards at its lights, one a lamp): each within
+// reach whose light faces the eye, nearest first while the sprites have room, as a glow in its
+// light's colour.
+void add_map_flares(WorldModels& m, const gr::FrameView& view) {
   if (!m.has_sprites || m.map_flare == ModelKind::kNone) return;
+  const float eye[3] = {float(view.eye[0] / br::kUnitM), float(view.eye[2] / br::kUnitM),
+                        float(view.eye[1] / br::kUnitM)};
   thread_local std::vector<std::pair<double, size_t>> near;
   near.clear();
-  for (size_t i = 0; i < map.flares.size(); i++) {
-    const br::Flare& fl = map.flares[i];
-    double w[3];
-    to_world({fl.origin[0], fl.origin[1], fl.origin[2]}, w);
-    const double d[3] = {view.eye[0] - w[0], view.eye[1] - w[1], view.eye[2] - w[2]};
-    const double dist_sq = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-    const double reach = kMapFlareReach * br::kUnitM;
-    if (dist_sq > reach * reach) continue;
-    // Its light's way in the engine's axes (z up becomes y up): seen from behind, it is dark.
-    const double facing = d[0] * fl.normal[0] + d[1] * fl.normal[2] + d[2] * fl.normal[1];
-    if (facing < 0) continue;
+  for (size_t i = 0; i < m.lamp_flares.size(); i++) {
+    const br::LampFlare& lamp = m.lamp_flares[i];
+    double dist_sq = 0;
+    for (size_t a = 0; a < 3; a++) {
+      const double d = double(eye[a]) - double(lamp.flare.origin[a]);
+      dist_sq += d * d;
+    }
+    if (dist_sq > kMapFlareReach * kMapFlareReach || !br::lamp_faces(lamp, eye)) continue;
     near.push_back({dist_sq, i});
   }
   std::sort(near.begin(), near.end());
   for (const auto& [dist_sq, i] : near) {
     if (m.sprite_draws.size() >= gr::kMaxSprites) break;
-    const br::Flare& fl = map.flares[i];
+    const br::LampFlare& lamp = m.lamp_flares[i];
     gr::SpriteDraw s;
     s.frame = m.map_flare;
     s.facing = gr::SpriteFacing::parallel;
     s.blend = gr::SpriteBlend::add;
     s.outdoor = 0;
     s.smooth = true;
-    s.glow = float(kMapFlareGlow);
-    s.scale = float(kMapFlareM / kFlarePx);
-    const float top = std::max({fl.colour[0], fl.colour[1], fl.colour[2], 1e-3f});
+    s.glow = float(kMapFlareGlow * m.map_flares);
+    s.scale = float(kMapFlareM * m.map_flares / kFlarePx);
+    const float* colour = lamp.flare.colour;
+    const float top = std::max({colour[0], colour[1], colour[2], 1e-3f});
     for (int c = 0; c < 3; c++)
-      s.colour[c] = float(kMapFlareWhite + (1 - kMapFlareWhite) * fl.colour[c] / top);
+      s.colour[c] = float(kMapFlareWhite + (1 - kMapFlareWhite) * colour[c] / top);
+    float at[3];
+    br::lamp_flare_at(lamp, eye, at);
     double w[3];
-    to_world({fl.origin[0], fl.origin[1], fl.origin[2]}, w);
+    to_world({at[0], at[1], at[2]}, w);
     for (int a = 0; a < 3; a++) s.position[a] = s.last[a] = float(w[a]);
     m.sprite_draws.push_back(s);
   }
@@ -282,10 +285,12 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.vweps = read.vweps;
   m.glow_disc = read.glow_disc;
   m.map_flare = read.map_flare;
+  m.lamp_flares = std::move(read.lamp_flares);
   m.skin_files = std::move(read.skin_files);
   m.files = read.files;
   m.palette = std::move(read.palette);
   m.skin_fullbrights = read.skin_fullbrights;
+  m.map_flares = read.map_flares;
   m.slots = {};
   std::vector<gr::MorphModel>& morphs = read.morphs;
   const std::vector<gr::SpriteFrame>& frames = read.frames;
@@ -796,7 +801,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   }
   m.flash_tint = 0;
   if (in_place.flash_blend) add_glow_discs(m, view, dynamic, in_place.self);
-  if (in_place.flares) add_map_flares(m, map, view);
+  if (in_place.flares) add_map_flares(m, view);
   // r_gore: the bodies torn from their own models, drawn whatever their entities do.
   if (ragdolls != nullptr && m.has_morph)
     step_gore(&d, &m.morph, m.ragdolls, limp_world, t, m.morph_draws);
