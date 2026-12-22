@@ -256,7 +256,9 @@ TEST(a_sky_boxs_dusk_is_seen_as_deep_as_its_pictures) {
   CHECK(box.tint[0] == 1 && box.tint[1] < 0.07 && box.tint[1] < wall.tint[1]);
   ba::SkyPick night = box;
   ba::night_over(night, "base1");
-  CHECK(night.sky_seen >= 1);
+  ba::SkyPick bare = ba::pick_sky(ba::SkyColours{});
+  ba::night_over(bare, "base1");
+  CHECK(night.sky_seen == bare.sky_seen);
 }
 
 TEST(the_maps_own_sun_stands_where_its_sky_names_it_by_day) {
