@@ -1,5 +1,5 @@
 ---
-type: Performance
+type: Changed
 title: Limp bodies cost a third less and texture folders load faster
 ---
 
