@@ -22,6 +22,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_server_message.hpp"
@@ -35,7 +36,6 @@ namespace {
 // An entity's type when it is a brush that moves, and when it is anything else.
 constexpr int32_t kFlagPassable = 0x2;  // single player: a brush model nobody is stopped by
 // A sound heard from a body: the event, and multiplayer's first sound text.
-constexpr int32_t kEventSoundSp = 68, kEventSoundMp = 67, kMpTextSounds = 320;
 constexpr std::string_view kMpFigure = "multi";  // the figure every multiplayer body wears
 constexpr int32_t kTypeGeneral = 0, kTypeItem = 2, kTypeMissile = 3, kTypeMover = 4,
                   kTypeAlarmBox = 16, kTypeLeaky = 21;  // the last two single player's
@@ -429,6 +429,8 @@ void use_door(RtcwGameRules& r, int32_t entity, int32_t user, RtcwDoorManner man
   const bool kicked = manner == RtcwDoorManner::kKicked;
   // A character lets a locked door be without a sound; only a player's hand or foot rattles it.
   const bool player = (r.game.ents[size_t(user)].r.sv_flags & kRtcwSvCast) == 0;
+  if (came == RtcwDoorUse::kLocked && player)
+    r.door_parts.heard.push_back({entity, RtcwDoorNoise::kLocked, manner});
   if (came == RtcwDoorUse::kLocked && player && manner != RtcwDoorManner::kSoft)
     make_noise(r, user, locked_at, kicked ? kLockKickHeard : kLockHeard);
   const RtcwDoorPart* part = rtcw_door_of(r.door_parts, entity);
@@ -639,6 +641,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
             {e.angles[0], e.angles[1], e.angles[2]});
       r.entity_count = std::max(r.entity_count, e.number + 1);
       link_brush(r, e.number, e.pairs);
+      rtcw_mover_look(r, e);
       rtcw_target_spawn(r, e);
       if (rtcw_door_spawn(r.door_parts, r.game.ents[size_t(e.number)], e.pairs))
         g3::space_link(r.space, r.game.ents[size_t(e.number)]);
@@ -652,6 +655,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
     for (const RtcwSpEntity& e : r.level.entities)
       if (e.number >= 0 && e.number < r.entity_count) named[size_t(e.number)] = &e.pairs;
     rtcw_doors_finish(r.door_parts, r.game.ents.data(), named, time);
+    rtcw_door_noises_known(r);
     settle_doors(r);
     const RtcwScriptFile entity_file(RtcwScriptKind::kEntity, "maps/" + set.map_name + ".script",
                                      set.entity_script);
@@ -724,17 +728,6 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
 }
 
 namespace {
-// The sounds the bodies' animations asked for, each heard from the body that played it.
-void sound_anims(RtcwGameRules& r) {
-  const bool single = r.game.single();
-  const int32_t event = single ? kEventSoundSp : kEventSoundMp;
-  const int32_t first = single ? kRtcwSpTextSounds : kMpTextSounds;
-  for (const RtcwAnimSound& s : r.game.anims.sounds)
-    if (const int32_t n = rtcw_file_number(r, first, s.sound); n != 0)
-      gc::rtcw_add_event(r.game.clients[size_t(s.slot)], event, n);
-  r.game.anims.sounds.clear();
-}
-
 // The blows and blasts monsters' own moves brought this frame.
 void land_strikes(RtcwGameRules& r) {
   for (const RtcwStrike& s : std::exchange(r.campaign.strikes, {})) {
@@ -791,8 +784,10 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
     open_named_doors(r);
     settle_doors(r);
     rtcw_perils_frame(r);
+    rtcw_door_noises(r);
   }
-  sound_anims(r);
+  if (r.game.single()) rtcw_scene_told(r);
+  rtcw_sounds_told(r);
   rtcw_told_frame(r);
   for (int slot = 0; slot < int(r.seats.size()); ++slot) {
     if (r.seats[size_t(slot)].state != RtcwSeatState::kPlaying) continue;

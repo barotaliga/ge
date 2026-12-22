@@ -169,6 +169,7 @@ struct RtcwGameRules {
   std::array<RtcwWounds, kRtcwGameClients> wounds{};
   std::array<RtcwPeril, kRtcwGameClients> perils{};  // single player: fire, air and depth
   std::vector<RtcwTold> told;
+  std::vector<int32_t> speaking;  // things that are no body and said something, until hushed
   std::vector<RtcwMissileInAir> missiles;  // single player: the charges thrown and launched
   std::vector<RtcwSpot> spots;
   int entity_count = 0;  // one past the highest entity number in use

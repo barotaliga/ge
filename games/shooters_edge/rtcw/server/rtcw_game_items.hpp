@@ -72,4 +72,7 @@ bool rtcw_item_activate(RtcwGameRules& r, int32_t entity, int32_t slot);
 // Something used the item by name: it is there again. False when `entity` is no item.
 bool rtcw_item_use(RtcwGameRules& r, int32_t entity);
 
+// The mission's figures sent anew to the clients.
+void rtcw_send_stats(RtcwGameRules& r);
+
 }  // namespace shooters_edge::server

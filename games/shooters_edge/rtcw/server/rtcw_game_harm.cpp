@@ -20,6 +20,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
 namespace shooters_edge::server {
@@ -97,6 +98,7 @@ void blow_apart(RtcwGameRules& r, const RtcwBlow& blow) {
 void mission_lost(RtcwGameRules& r) {
   r.out.push_back({-1, "mu_play sound/music/l_failed_1.wav 0\n"});
   r.out.push_back({-1, "cp missionfail0"});
+  rtcw_set_text(r, kRtcwSpTextNextTrack, "");
 }
 
 void die(RtcwGameRules& r, const RtcwBlow& blow) {
