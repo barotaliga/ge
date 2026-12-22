@@ -65,9 +65,12 @@ void blend_texel(const assets::Image& img, float u, float v, float out[4]) {
   }
 }
 
-float decode(float byte) {  // an sRGB value between two bytes as light
-  const float c = byte / 255.0f;
-  return c <= 0.04045f ? c / 12.92f : power((c + 0.055f) / 1.055f, 2.4f);
+// An sRGB value between two bytes as light: straight between the two bytes' own.
+float decode(float byte) {
+  const float under = std::floor(byte);
+  const float at = assets::srgb_to_linear(static_cast<uint8_t>(under));
+  if (byte <= under) return at;
+  return at + (assets::srgb_to_linear(static_cast<uint8_t>(under + 1)) - at) * (byte - under);
 }
 
 // surface.wgsl's surface_specular over 1/pi: the held unit's 1 is a white face lit white.
