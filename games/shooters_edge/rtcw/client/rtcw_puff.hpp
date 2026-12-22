@@ -51,12 +51,15 @@ enum class RtcwPuffKind : uint8_t {
   kSoot,
   kDirty,
   kOil,
+  kBubble,
 };
-inline constexpr size_t kRtcwPuffKinds = 17;
+inline constexpr size_t kRtcwPuffKinds = 18;
 
-// What `cg_wolfparticles 0` leaves out: all but a breath and what dyes the water behind a thing.
+// What `cg_wolfparticles 0` leaves out: all but a breath, bubbles and what dyes the water
+// behind a thing.
 constexpr bool rtcw_is_particle(RtcwPuffKind kind) {
-  return kind != RtcwPuffKind::kDye && kind != RtcwPuffKind::kBreath;
+  return kind != RtcwPuffKind::kDye && kind != RtcwPuffKind::kBreath &&
+         kind != RtcwPuffKind::kBubble;
 }
 
 struct RtcwPuff {

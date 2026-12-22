@@ -89,6 +89,9 @@ struct ServerConfig {
   int32_t zombie_ms = 2000;     // how long a dropped client's slot is kept
   int32_t timeout_ms = 200000;  // silence that drops a client
   int32_t max_rate = 0;         // bytes a second at most, whatever a client asks (0: its own)
+  // The ceiling while a client is sent a pack, in place of `max_rate`; its messages then go as fast
+  // as that allows, whatever pace of snapshots it asks for. 0: no other ceiling, the usual pace.
+  int32_t download_rate = 0;
   // The handshake's round trip (challenge out, connect in) a client must be within to be let
   // in, in milliseconds; 0: no limit. One on the server's own network is never held to them.
   int32_t min_ping = 0, max_ping = 0;
@@ -110,6 +113,8 @@ struct ServerConfig {
   // The menu's single-player ladder is on: no challenge and no info ask is answered, as while
   // the server info's `g_gametype` is the single-player game (`getstatus` is held by that alone).
   bool single_player_active = false;
+  // The game's own pairs in the short answer to a browser (`BrowseFacts::more`).
+  std::vector<std::pair<std::string, std::string>> info_more;
 };
 
 // A remote console line that passed the password, for the host to run and answer

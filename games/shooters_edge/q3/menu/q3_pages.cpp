@@ -299,16 +299,17 @@ void q3_fill_cinematics(std::string_view videos, ge::ui::Page& page) {
 std::span<const Choice> video_modes() {
   static const std::vector<std::string> words = [] {
     std::vector<std::string> out;
-    out.reserve(ge::classic::kQ3VideoModes.size());
-    for (const ge::classic::ClassicMode& m : ge::classic::kQ3VideoModes)
+    out.reserve(ge::classic::kGen3VideoModes.size());
+    for (const ge::classic::ClassicMode& m : ge::classic::kGen3VideoModes)
       out.push_back(std::to_string(m.width) + "x" + std::to_string(m.height) +
                     (m.note.empty() ? "" : " " + std::string(m.note) + " screen"));
     return out;
   }();
   static const std::vector<std::string> numbers = [] {
     std::vector<std::string> out;
-    out.reserve(ge::classic::kQ3VideoModes.size());
-    for (size_t i = 0; i < ge::classic::kQ3VideoModes.size(); ++i) out.push_back(std::to_string(i));
+    out.reserve(ge::classic::kGen3VideoModes.size());
+    for (size_t i = 0; i < ge::classic::kGen3VideoModes.size(); ++i)
+      out.push_back(std::to_string(i));
     return out;
   }();
   static const std::vector<Choice> choices = [] {

@@ -29,6 +29,8 @@ struct RtcwGameRules;
 // The fire events the client in `slot` made since its state counted `events_before`, carried out.
 // Its entity stands where it is now, linked.
 void rtcw_fire_events(RtcwGameRules& r, int32_t slot, int32_t events_before);
+// Whether `slot` shot the weapon in its hands since its event number `events_before`.
+bool rtcw_fired_since(const RtcwGameRules& r, int32_t slot, int32_t events_before);
 // Before the player's move by `cmd`: the view still thrown about by a shot through a scope.
 void rtcw_recoil(RtcwGameRules& r, int32_t slot, const gc::RtcwCommand& cmd);
 

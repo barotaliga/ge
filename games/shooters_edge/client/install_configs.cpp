@@ -468,14 +468,15 @@ bool commands_given(const std::vector<std::string>& plus) {
   return false;
 }
 
-std::string start_films(con::Console& c) {
-  std::string films = "idlogo.RoQ";
+std::string start_films(con::Console& c, const LoadOrder& order) {
+  std::string films(order.logo_film);
   if (const con::Cvar* played = c.cvars().find("com_introplayed");
-      played != nullptr && !played->on()) {
+      !order.intro_film.empty() && played != nullptr && !played->on()) {
     c.cvars().set("com_introplayed", "1", con::Source::local);
-    films += "+intro.RoQ";
+    if (!films.empty()) films += '+';
+    films += order.intro_film;
   }
-  c.append("cinematic " + films + "\n");  // run once the window's film player is up
+  if (!films.empty()) c.append("cinematic " + films + "\n");  // run once the film player is up
   return films;
 }
 
@@ -625,7 +626,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
   restore_console_keys(c, console_keys);
   counting(false);
   files_quiet.reset();
-  if (order.start_films && !commands_given(plus)) out.films = start_films(c);
+  if (!commands_given(plus)) out.films = start_films(c, order);
   return out;
 }
 

@@ -1,6 +1,6 @@
-// The fire of rtcw_flames.hpp: licks fed, moved and swelled, then what of each stream shows.
+// The fire of rtcw_flames.hpp: what of each stream of licks shows.
 //
-// ge:summary How licks of fire are fed, pushed, turned by walls, joined and drawn
+// ge:summary How licks of fire are joined, left out behind one another and drawn
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw_flames flamethrower fire stream jet lick
 // ge:skill render
 // ge:test tests/rtcw_flames_test.cpp
@@ -14,23 +14,24 @@
 
 namespace shooters_edge::client {
 
+namespace gc = ge::classic;
+
 namespace {
 
 using V3 = std::array<float, 3>;
-using Lick = RtcwFlames::Lick;
-using Stream = RtcwFlames::Stream;
+using Lick = gc::RtcwLick;
+using Stream = gc::RtcwFireStream;
 
-constexpr float kLeaves = 950;     // units a second, at the nozzle
-constexpr float kLeastSpeed = 60;  // of one still on its way
-constexpr float kOnWall = 20;      // the most along a wall
-constexpr float kApart = 4;        // units between two licks as they leave
-constexpr int32_t kMostAtOnce = 30;
-constexpr float kSwells = 140, kWidest = 200;
-constexpr int32_t kYoungMs = 242;  // 230 units at the first speed
-constexpr int32_t kPushEvery = 50, kMoveEvery = 20;
-constexpr float kPastRange = 50;
 constexpr size_t kPictures = 45;
-constexpr int32_t kMostCovering = 3;  // pictures the eye stands in, a frame
+// How alike two licks are that join: near each other for their size, by the age; and pictures the
+// eye may stand in, a frame. The campaign's, a match's.
+struct Joining {
+  float young, near;
+  int32_t within_ms;
+  float same_way;
+  int32_t most_covering;
+};
+constexpr Joining kJoining[] = {{0.2f, 0.2f, 50, 0.999f, 3}, {0.1f, 0.35f, 100, 0.99f, 9}};
 
 float dot(const V3& a, const V3& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 V3 along(const V3& from, const V3& way, float far) {
@@ -38,144 +39,6 @@ V3 along(const V3& from, const V3& way, float far) {
 }
 V3 minus(const V3& a, const V3& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
 float length(const V3& v) { return std::sqrt(dot(v, v)); }
-V3 unit(const V3& v) {
-  const float n = length(v);
-  return n > 0 ? along({}, v, 1 / n) : v;
-}
-V3 between(const V3& a, const V3& b, float part) { return along(along({}, a, 1 - part), b, part); }
-float seconds(int32_t ms) { return static_cast<float>(ms) * 0.001f; }
-
-// A gun's lick lives this long: the range, and a little, at the speed it leaves with.
-float life_ms(const RtcwFlames& flames) { return (flames.range + kPastRange) / kLeaves * 1000; }
-
-Lick new_lick(const RtcwFlames& flames, const RtcwNozzle& n, const V3& at, const V3& way,
-              int32_t born_ms, int32_t now_ms, ge::core::Rng& dice) {
-  Lick l;
-  l.born_ms = l.moved_ms = l.swelled_ms = born_ms;
-  l.gone_ms = born_ms + static_cast<int32_t>(life_ms(flames) / (0.5f + 0.5f * n.force));
-  l.from = l.at = at;
-  l.way = way;
-  l.facing = n.facing;
-  const float pace = 0.3f + 0.7f * n.force;
-  l.speed = kLeaves * pace;
-  l.size = n.force;
-  l.most = std::min(kWidest, kSwells * pace);
-  l.young_ms = n.burns ? kYoungMs : kYoungMs / 2;
-  l.slowed_ms = l.pushed_ms = now_ms;
-  l.roll = static_cast<float>(ge::core::range(dice, -179, 179));
-  return l;
-}
-
-// The licks that left the nozzle since the last frame, each from where it then was.
-void feed(RtcwFlames& flames, const RtcwNozzle& n, int32_t now_ms, ge::core::Rng& dice,
-          const RtcwFlameSweep& sweep) {
-  Stream* stream = nullptr;
-  for (Stream& s : flames.streams)
-    if (s.entity == n.entity && s.fed) stream = &s;
-  if (stream != nullptr && (stream->pilot == n.burns || stream->licks.empty())) {
-    stream->fed = false;
-    stream = nullptr;
-  }
-  if (stream == nullptr) {
-    if (sweep(n.at, n.at, n.entity).stuck) return;
-    stream = &flames.streams.emplace_back();
-    stream->entity = n.entity;
-    stream->pilot = !n.burns;
-    stream->licks.push_back(new_lick(flames, n, n.at, n.way, now_ms, now_ms, dice));
-  } else if (const int32_t from = stream->licks.back().born_ms; now_ms > from) {
-    const auto gap = static_cast<float>(now_ms - from);
-    const float every = std::max(1000 * (n.burns ? 1.0f : 0.5f) * kApart / (kLeaves * n.force),
-                                 gap / static_cast<float>(kMostAtOnce));
-    const auto leave = static_cast<int32_t>(gap / every);
-    for (int32_t k = 1; k <= leave; ++k) {
-      // The last leaves right now, so the jet always starts at the nozzle.
-      const float when = k == leave ? gap : every * static_cast<float>(k), part = when / gap;
-      const V3 at = between(stream->last.at, n.at, part);
-      if (sweep(at, at, n.entity).stuck) {
-        stream->fed = false;
-        return;
-      }
-      stream->licks.push_back(new_lick(flames, n, at, unit(between(stream->last.way, n.way, part)),
-                                       from + static_cast<int32_t>(when), now_ms, dice));
-    }
-  }
-  stream->fed = true;
-  stream->held = n.burns;
-  stream->last = n;
-  // The fire behind pushes on what left while its holder looked the same way.
-  constexpr float kSame = 0.99f;
-  for (Lick& l : stream->licks) {
-    if (now_ms - l.pushed_ms <= kPushEvery) continue;
-    const float held = seconds(now_ms - std::exchange(l.pushed_ms, now_ms));
-    const float same = (dot(n.facing, l.facing) - kSame) / (1 - kSame);
-    if (same < 0) continue;
-    l.speed = std::max(kLeastSpeed, l.speed + 0.5f * held * kLeaves * same * same * same * same);
-  }
-}
-
-void swell(const RtcwFlames& flames, Lick& l, int32_t to_ms) {
-  const bool young = l.swelled_ms - l.born_ms < l.young_ms;
-  const float a_ms = young ? kSwells / life_ms(flames) : l.most / life_ms(flames) / 0.6f;
-  if (l.size < l.most)
-    l.size = std::min(l.most, l.size + a_ms * static_cast<float>(to_ms - l.swelled_ms));
-  l.swelled_ms = to_ms;
-}
-
-V3 place(const Lick& l, bool pilot, int32_t now_ms) {
-  V3 at = along(l.from, l.way, l.speed * seconds(now_ms - l.moved_ms));
-  constexpr float kRises = 150;
-  const float lived = seconds(now_ms - l.born_ms);
-  if (pilot) at[2] += kRises * lived * lived;
-  return at;
-}
-
-void move(Lick& l, bool pilot, int32_t entity, int32_t now_ms, const RtcwFlameSweep& sweep) {
-  if (l.speed > 1 && now_ms - l.slowed_ms > kPushEvery) {
-    l.speed = std::max(kLeastSpeed, l.speed - kLeaves * seconds(now_ms - l.slowed_ms));
-    l.slowed_ms = now_ms;
-  }
-  constexpr float kPasses = 0.4f;  // the young go through what they begin in
-  while (l.speed > 1 && now_ms - l.moved_ms > kMoveEvery) {
-    const V3 to = place(l, pilot, now_ms);
-    RtcwFlameMet met = sweep(l.from, to, entity);
-    if (met.stuck) {
-      if (l.age >= kPasses) {
-        l.speed = 0;
-        break;
-      }
-      met.part = 1;
-    }
-    if (met.sky) break;
-    l.from = between(l.from, to, met.part);
-    // Some way on is kept even where nothing was gained, or a corner would hold it for ever.
-    l.moved_ms +=
-        std::max(1, static_cast<int32_t>(static_cast<float>(now_ms - l.moved_ms) * met.part));
-    if (met.part >= 1) break;
-    const float into = dot(l.way, met.normal);
-    l.way = unit(along(l.way, met.normal, -1.3f * into));
-    l.speed = std::min(kOnWall, l.speed * 0.5f * (0.25f + 0.375f * (into + 1)));
-    l.facing = l.way;
-  }
-  l.at = place(l, pilot, now_ms);
-  l.age = static_cast<float>(l.moved_ms - l.born_ms) / static_cast<float>(l.gone_ms - l.born_ms);
-}
-
-void move_all(RtcwFlames& flames, int32_t now_ms, const RtcwFlameSweep& sweep) {
-  for (Stream& s : flames.streams) {
-    std::erase_if(s.licks, [&](const Lick& l) {
-      return now_ms > l.gone_ms || (s.pilot && now_ms - l.born_ms > l.young_ms);
-    });
-    for (Lick& l : s.licks) {
-      const int32_t grown = l.born_ms + l.young_ms;
-      if (l.swelled_ms < grown && now_ms >= grown) swell(flames, l, grown);
-      swell(flames, l, now_ms);
-      move(l, s.pilot, s.entity, now_ms, sweep);
-    }
-  }
-  // A pilot flame goes out as the fire starts.
-  std::erase_if(flames.streams,
-                [](const Stream& s) { return s.licks.empty() || (s.pilot && !s.fed); });
-}
 
 // One stream as it is drawn, from the nozzle on.
 class Picture {
@@ -197,9 +60,10 @@ class Picture {
       if (s_.pilot || lived * 5 <= l.young_ms) continue;
       while (!jet && n > 0 && lie_together(s_.licks[n], s_.licks[n - 1])) join(n), --n;
       Lick& left = s_.licks[n];
-      if (drew_ && hidden(left)) continue;
+      if (flames_.fire.laws.single && drew_ && hidden(left)) continue;
       const float first = 0.2f * static_cast<float>(left.young_ms);
-      put(left, (static_cast<float>(lived) - first) / (life_ms(flames_) - first));
+      put(left,
+          (static_cast<float>(lived) - first) / (gc::rtcw_lick_life(flames_.fire.laws) - first));
       drew_ = true, last_ = left.at;
     }
     for (RtcwRibbon* r : {&cone_, &jet_})
@@ -263,10 +127,11 @@ class Picture {
     flames_.ribbons.push_back(r);
   }
 
-  static bool lie_together(const Lick& l, const Lick& older) {
-    return length(minus(l.at, older.at)) < (0.2f + 0.8f * l.age) * l.size * 0.2f &&
-           std::fabs(l.size - older.size) < 40 && l.born_ms - older.born_ms < 50 &&
-           dot(l.way, older.way) > 0.999f;
+  bool lie_together(const Lick& l, const Lick& older) const {
+    const Joining& j = kJoining[flames_.fire.laws.single ? 0 : 1];
+    return length(minus(l.at, older.at)) < (j.young + (1 - j.young) * l.age) * l.size * j.near &&
+           std::fabs(l.size - older.size) < 40 && l.born_ms - older.born_ms < j.within_ms &&
+           dot(l.way, older.way) > j.same_way;
   }
 
   // The older one goes on in the newer one's stead.
@@ -293,7 +158,8 @@ class Picture {
     for (size_t i = 0; i < 3; ++i) ahead += (l.at[i] - eye_.at[i]) * eye_.axes[0][i];
     if (ahead <= 0) return;
     const bool covers = ahead < l.size * 0.6f;
-    if (covers && covering_++ >= kMostCovering) return;
+    const int32_t most = kJoining[flames_.fire.laws.single ? 0 : 1].most_covering;
+    if (covers && covering_++ >= most) return;
     constexpr double kDegree = 0.017453292519943295;
     constexpr float kFlat = 1 / 1.481f;
     const int32_t squared = static_cast<int32_t>(l.roll) / 90 * 90;  // to the nearest side
@@ -360,13 +226,9 @@ void step_rtcw_flames(RtcwFlames& flames, std::span<const RtcwNozzle> nozzles,
                       const RtcwGlowEye& eye, int32_t now_ms, ge::core::Rng& dice,
                       const RtcwFlameSweep& sweep) {
   flames.shown.clear(), flames.ribbons.clear(), flames.lights.clear();
-  if (now_ms < flames.now_ms) flames.streams.clear();
-  flames.now_ms = now_ms;
-  for (Stream& s : flames.streams) s.held = false;
-  for (const RtcwNozzle& n : nozzles) feed(flames, n, now_ms, dice, sweep);
-  move_all(flames, now_ms, sweep);
+  gc::rtcw_fire_step(flames.fire, nozzles, now_ms, dice, sweep);
   int32_t covering = 0;
-  for (Stream& s : flames.streams) {
+  for (Stream& s : flames.fire.streams) {
     Picture(flames, s, eye, now_ms, covering).draw();
     if (s.pilot) light(flames, s, now_ms);
   }

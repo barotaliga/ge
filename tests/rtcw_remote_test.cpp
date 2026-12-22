@@ -154,6 +154,7 @@ struct Match {
     world.entities.push_back(
         {{{"classname", "info_player_intermission"}, {"origin", "-256 0 128"}}});
     world.entities.push_back({{{"classname", "team_CTF_redplayer"}, {"origin", "-128 0 24"}}});
+    world.entities.push_back({{{"classname", "weapon_magicammo"}, {"origin", "120 0 24"}}});
     CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
     CHECK_MSG(br::read_bsp(bytes, &level, &why), why);
     tracer = std::make_unique<br::BrushTracer>(level);
@@ -183,9 +184,18 @@ struct Match {
       serve->serve_frame(now_us);
       const cn::RemoteStep step = cn::remote_step(remote, double(kFrameUs) * 1e-6, said);
       if (step == cn::RemoteStep::new_level) cn::net_module("rtcw")->remote_world(remote, &level);
+      for (const cl::DemoSound& s : remote.demo.state.started) heard.emplace_back(s.name);
       remote.demo.state.started.clear();
+      const auto& ahead = cn::rtcw_remote(remote).multi.ahead;
+      if (!ahead.taken.empty() && serve->rules.items.taken == 0) ++taken_first;
     }
   }
+  int64_t sounded(std::string_view part) const {
+    return std::ranges::count_if(
+        heard, [part](const std::string& s) { return s.find(part) != std::string::npos; });
+  }
+  std::vector<std::string> heard;
+  int taken_first = 0;  // frames in which a thing was his before the server gave it
 };
 
 }  // namespace
@@ -290,4 +300,25 @@ TEST(a_match_is_joined_and_walked_ahead_of_its_server) {
                                           " misses, the worst by " +
                                           std::to_string(q.ahead.worst_miss));
   CHECK_MSG(std::fabs(me.origin[0] - 281) < 2, "he stands at x " + std::to_string(me.origin[0]));
+
+  // The pack on his way was his before the server said so, and was heard once.
+  std::string sounds;
+  for (const std::string& h : w.heard) sounds.append(h).append(" ");
+  CHECK(w.serve->rules.items.taken == 1);
+  CHECK(w.taken_first > 0);
+  CHECK_MSG(w.sounded("pkup") == 1, sounds);
+
+  // His shots are heard as he makes them: as many as the server counts, each once.
+  w.remote.hands.forward = 0;
+  w.heard.clear();
+  const int32_t before = me.ammo_clip[gc::kRtcwMpWeaponLuger];
+  w.remote.hands.buttons = 1;
+  w.run(0.9);
+  w.remote.hands.buttons = 0;
+  w.run(0.5);
+  const int32_t shots = before - me.ammo_clip[gc::kRtcwMpWeaponLuger];
+  CHECK(shots > 0);
+  sounds.clear();
+  for (const std::string& h : w.heard) sounds.append(h).append(" ");
+  CHECK_MSG(w.sounded("luger") == shots, std::to_string(shots) + " shots: " + sounds);
 }

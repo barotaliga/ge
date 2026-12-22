@@ -1,11 +1,12 @@
 // The kit's mover push (gen3/push.hpp) over a toy game of boxes in an empty world: a rider
 // carried up with its view turned, a rider a wall meets stopping the lift or, when the game asks,
-// found a spot round its landing, a shove stopped by a wall and put back, a
-// crushing pusher that never stops, a pusher that carries only its riders, and a team whose
-// stopped part costs every part the frame.
+// found a spot round its landing, a rider on a tilting deck kept by its capsule, a shove stopped by
+// a wall and put back, a crushing pusher that never stops, a pusher that carries only its riders,
+// and a team whose stopped part costs every part the frame.
 //
 // ge:summary Test: the mover push over a toy game: carried, left, searched, stopped, crushed, teams
 // ge:keywords test mover-push push_part push_team carry put-back crush mover-stop push-search
+// ge:keywords tilting-floor
 // ge:skill gen3 shooter testing
 #include <cstdint>
 #include <vector>
@@ -72,7 +73,7 @@ struct ToyPushes {
   int32_t ground[ToyGame::kMaxEntities] = {-1, -1, -1, -1, -1, -1, -1, -1};
   int32_t view[ToyGame::kMaxEntities] = {};
   bool body[ToyGame::kMaxEntities] = {};
-  bool stop = false, crushing = false, search = false;
+  bool stop = false, crushing = false, search = false, round = false;
   std::vector<int32_t> crushed, lost;
   int32_t in_the_way = -1;
   int32_t chain[ToyGame::kMaxEntities] = {-1, -1, -1, -1, -1, -1, -1, -1};
@@ -98,6 +99,7 @@ struct ToyPushes {
   void crush(ToyEnt& victim, ToyEnt&) { crushed.push_back(victim.s.number); }
   static void fault(const char*) {}
   bool push_search() const { return search; }
+  bool capsule(const ToyEnt&) const { return round; }
   int32_t next_part(const ToyEnt& e) const { return chain[e.s.number]; }
   void part_move(const ToyEnt& e, sh::Vec3f& move, sh::Vec3f& amove) const {
     move = part_moves[e.s.number];
@@ -172,6 +174,62 @@ TEST(a_rider_a_wall_meets_stops_the_lift_unless_the_game_searches_round_it) {
       CHECK(w.game.at[2].x == -4 && w.game.at[2].y == -4 && w.game.at[2].z == 33);
       CHECK(w.game.ground[2] == 1);
       CHECK(push.count == 1);
+    }
+  }
+}
+
+namespace {
+
+// A deck without an edge, its top through its origin, rolled by `angles.z`: how far a body's
+// lowest point along the deck's up is above it.
+float above_deck(sh::Vec3f at, sh::Vec3f origin, sh::Vec3f angles, bool round) {
+  const float turn[3] = {angles.x, angles.y, angles.z};
+  const sh::Vec3f up = gn::view_axes(turn).up;
+  const auto part = [](float v) { return v < 0 ? -v : v; };
+  const float reach = round ? 16 + 8 * part(up.z) : 16 * part(up.x) + 16 * part(up.y) + 24 * up.z;
+  return sh::dot(at - origin, up) - reach;
+}
+
+template <bool kRound>
+ToyTrace meet_deck(void*, sh::Vec3f start, sh::Vec3f end, sh::Vec3f, sh::Vec3f, int32_t model,
+                   sh::Vec3f origin, sh::Vec3f angles, int32_t) {
+  ToyTrace t;
+  t.end = end;
+  t.start_solid = model != 0 && above_deck(start, origin, angles, kRound) < 0;
+  if (t.start_solid) t.fraction = 0;
+  return t;
+}
+
+}  // namespace
+
+TEST(a_rider_stays_on_a_deck_that_tilts_when_it_is_tested_by_its_capsule) {
+  for (const bool round : {false, true}) {
+    World w;
+    gn::Collide<ToyTrace> c = empty_world();
+    c.sweep = meet_deck<false>;
+    c.sweep_capsule = meet_deck<true>;
+    gn::space_clear(w.space, c);
+    w.game.round = round;
+    ToyEnt& deck = w.ents[1];
+    deck.r.brush_model = true;
+    deck.s.model = 1;
+    w.lift(1);
+    w.body(2, {20, 30, 24.125f});
+    w.game.ground[2] = 1;
+    int carried = 0;
+    const int frames = 60;  // three seconds: a ride along x, rolling 2 degrees each way
+    for (int i = 0; i < frames; ++i) {
+      const float roll = i % 40 < 10 || i % 40 >= 30 ? 0.2f : -0.2f;
+      auto push = w.push();
+      if (gn::push_part(push, deck, {5, 0, 0.5f}, {0, 0, roll}) && push.count == 1) ++carried;
+    }
+    if (round) {
+      CHECK(carried == frames);
+      CHECK(w.game.ground[2] == 1);
+      const sh::Vec3f arm = w.game.at[2] - deck.r.origin;
+      CHECK(arm.x > 19.9f && arm.x < 20.1f && arm.y > 29.5f && arm.y < 30.5f);
+    } else {
+      CHECK(carried < frames);
     }
   }
 }

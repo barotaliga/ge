@@ -832,7 +832,9 @@ nobody else (`engine/server/aids.hpp`, every game's), and says so to everyone.
 `engine/server/record.hpp` and `playback.hpp`. A game whose `ServerGame` fills `tv_frame` and
 `tv_keyframe` is recorded as it runs: `record_begin`, `record_frame` after each server frame,
 `record_finish` at the end, into a replay file (version 2, `docs/tv.md`) with a block a second and
-the whole state as a keyframe every few seconds. The dedicated server writes it with
+the whole state as a keyframe every few seconds. A game that broadcasts only some of
+what it plays gives no keyframe bytes for the rest, and `record_begin` refuses it as it refuses a game
+with no broadcast. The dedicated server writes the file with
 `--record=PATH` and prints the bytes and frames at the end. The same bytes feed a TV node as they
 are written, so a source with a delay, its relays and their viewers see the match live
 (`docs/tv.md` § The server as a source).

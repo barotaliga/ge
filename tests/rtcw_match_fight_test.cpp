@@ -156,6 +156,25 @@ TEST(a_round_from_the_eyes_finds_the_head_and_takes_the_hat) {
   CHECK(f.ps(0).view_angles[0] < -1.9f);
 }
 
+TEST(rtcw_a_rounds_own_kick_does_not_spread_that_round) {
+  Fight f;
+  f.stand(1, 0, 500, 0);
+  f.stand(2, 0, -500, 0);
+  gc::RtcwPlayerState& ps = f.ps(0);
+  ps.weapon = gc::kRtcwMpWeaponLuger;
+  // At rest the pistol strays 90 of its 600 at full range; after a kick it would stray more.
+  constexpr float kFar = 8192, kAtRest = 600 * 0.15f;
+  f.rules->aim_was[0] = 0;
+  ps.aim_spread = 255;
+  float most = 0;
+  for (int n = 0; n < 40; ++n) sv::rtcw_match_fire(*f.rules, 0);
+  for (const sv::RtcwEnt& e : f.rules->game.ents) {
+    if (!e.r.linked || e.s.type < sv::kRtcwTypeEvents) continue;
+    most = std::max(most, std::abs(e.r.origin.y) / std::max(1.0f, e.r.origin.x) * kFar);
+  }
+  CHECK_MSG(most > 0 && most <= kAtRest + 30, std::to_string(most));
+}
+
 TEST(a_round_stops_at_the_first_body) {
   Fight f;
   f.ps(0).weapon = gc::kRtcwMpWeaponSniperrifle;

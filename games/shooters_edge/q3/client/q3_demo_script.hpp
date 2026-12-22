@@ -19,6 +19,7 @@ namespace shooters_edge::client {
 
 struct Q3DemoScript {
   std::string map = "q3dm17";
+  int protocol = 68;  // as the server info names it (0: not named)
   int snapshots = 200;
   int step_ms = 50;       // between snapshots
   int first_message = 7;  // the first block's sequence

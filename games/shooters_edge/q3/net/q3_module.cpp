@@ -2,8 +2,8 @@
 // (`sesv +set fs_basegame q3`, q3_dedicated.hpp), the window joined to its servers
 // (q3_remote.hpp), and its TV node, which `setv +set fs_basegame q3` opens: one of our servers'
 // broadcast, or a recording one made played round and round, shown to the game's own clients on
-// port 27961 unless told another (q3_tv_relay.hpp), and with `--wire=<port>` to our own windows on
-// the engine's TV wire (q3_tv_wire.hpp).
+// port 27961 unless told another (net/gen3_tv_node.hpp), and with `--wire=<port>` to our own
+// windows on the engine's TV wire (q3_tv_wire.hpp).
 //
 // ge:summary Quake III Arena's network module row: its server game, the window's join, its TV
 // ge:keywords q3 net-module module-row q3_net_module dedicated-server fs_basegame q3-tv setv
@@ -17,6 +17,7 @@
 
 #include "console/ruleset.hpp"
 #include "replay/stream.hpp"
+#include "shooters_edge/net/gen3_tv_node.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
@@ -33,111 +34,6 @@ namespace shooters_edge::net {
 namespace {
 
 namespace gn = ge::net;
-constexpr int kTvPort = 27961;
-
-// ITS TV NODE (q3_tv_relay.hpp): one of our servers' broadcast, or a recording one made, shown to
-// the game's own clients.
-struct Q3TvNode {
-  gn::Transport up, face, wire;  // wire: our own windows' (--wire), when asked for
-  Q3TvRelay relay;
-  size_t logged = 0;
-};
-
-void tv_update(void* node, int64_t now_us, std::vector<std::string>& log) {
-  Q3TvNode& n = *static_cast<Q3TvNode*>(node);
-  q3_tv_relay_update(n.relay, now_us);
-  for (; n.logged < n.relay.log.size(); n.logged++) log.push_back(n.relay.log[n.logged]);
-}
-
-std::string tv_status(const void* node) {
-  return "Quake III Arena tv: " + q3_tv_relay_status(static_cast<const Q3TvNode*>(node)->relay) +
-         ". ";
-}
-
-void tv_close(void* node) {
-  auto* n = static_cast<Q3TvNode*>(node);
-  q3_tv_relay_close(n->relay, n->relay.now_us);
-  n->relay.wire_host.reset();
-  gn::close_transport(n->up);
-  gn::close_transport(n->face);
-  gn::close_transport(n->wire);
-  delete n;
-}
-
-bool tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string& error,
-             std::string& next) {
-  if (o.demo.empty() && !o.has_server && !o.has_watch) {
-    error = "a Quake III Arena TV watches one server or plays one recording";
-    next =
-        "--server=<host:port> (our server's tv_port), --watch=<host:port> (any server of the "
-        "game, as a spectator) or --demo=<file.ged or file.dm_68>";
-    return false;
-  }
-  auto n = std::make_unique<Q3TvNode>();
-  gn::Address bind = o.bind;
-  if (bind.port == 0) bind.port = kTvPort;
-  Q3TvRelayConfig rc;
-  rc.face.name = o.name.empty() ? "Shooter's Edge TV" : o.name;
-  rc.face.password = o.password;
-  rc.delay_s = o.delay_s;
-  rc.masters = o.masters;
-  for (gn::Address& m : rc.masters)
-    if (m.port == 0) m.port = kQ3MasterPort;
-  if (!o.demo.empty()) {
-    if (!q3_tv_relay_play(n->relay, n->face, o.demo_bytes, rc, error)) {
-      error = o.demo + ": " + error;
-      next =
-          "name a recording a Quake III Arena server of ours made (.ged) or a player's own "
-          "(.dm_68)";
-      return false;
-    }
-  }
-  if (!gn::open_udp_transport(n->face, bind, &error)) {
-    error = "the TV's socket did not open on " + gn::to_string(bind) + ": " + error;
-    next = "pick a free --port";
-    return false;
-  }
-  if (!o.demo.empty()) {
-    said =
-        "Quake III Arena tv on " + gn::to_string(bind) + ", playing " + o.demo + " round and round";
-  } else {
-    if (!gn::open_udp_transport(n->up, gn::ipv4(0, 0, 0, 0, 0), nullptr)) {
-      gn::close_transport(n->face);
-      error = "the socket to the server did not open";
-      next = "check the machine's sockets";
-      return false;
-    }
-    if (o.has_watch) {
-      gn::Address game = o.watch;
-      if (game.port == 0) game.port = kPortQ3;
-      rc.server_password = o.server_password;
-      q3_tv_relay_watch(n->relay, n->up, n->face, game, rc, 0);
-    } else {
-      q3_tv_relay_open(n->relay, n->up, n->face, o.server, rc, 0);
-    }
-    said = "Quake III Arena tv on " + gn::to_string(bind) +
-           (o.has_watch ? ", a spectator on " + gn::to_string(o.watch)
-                        : ", watching " + gn::to_string(o.server)) +
-           ", " + std::to_string(int(o.delay_s)) + " s behind";
-  }
-  if (o.wire_bind.port != 0) {  // our own windows on the engine's TV wire too
-    if (!gn::open_udp_transport(n->wire, o.wire_bind, &error)) {
-      gn::close_transport(n->face);
-      gn::close_transport(n->up);
-      error = "the socket for our own windows did not open on " + gn::to_string(o.wire_bind) +
-              ": " + error;
-      next = "pick a free --wire port";
-      return false;
-    }
-    q3_tv_relay_serve_wire(n->relay, n->wire, 32);
-    said += "; our own windows on " + gn::to_string(o.wire_bind) + " (se -tv)";
-  }
-  out.node = n.release();
-  out.update = &tv_update;
-  out.status = &tv_status;
-  out.close = &tv_close;
-  return true;
-}
 
 // THE WINDOW JOINED TO ITS SERVERS (q3_remote.hpp).
 
@@ -271,8 +167,8 @@ const NetModule q3_net_module{
     .name = "Quake III Arena",
     .server_game = &q3_dedicated_game,
     .server_manual = &q3_server_manual,
-    .tv_port = kTvPort,
-    .tv_open = &tv_open,
+    .tv_port = Q3Relayed::kTvPort,
+    .tv_open = &gen3_tv_open<Q3Relayed>,
     .port = kPortQ3,
     .rcon_unjoined = "You must be connected, or set rcon_address, to send rcon commands.",
     .connect_second = "The second argument to connect is ignored.",

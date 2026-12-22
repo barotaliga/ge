@@ -131,6 +131,7 @@ struct Q3Serve : ge::gen3::Serve<Q3Serve, Q3EndGame, server::Q3ClientText> {
   int32_t rules_link_count(int n) const;
   void rules_bounds(int n, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) const;
   Q3EntityState& rules_state(int n);
+  const Q3EntityState& rules_state(int n) const;
   ge::gen3::PickEnt rules_pick(int n) const;
   ge::classic::Q3PlayerState rules_player(int slot) const;
   ge::gen3::PickEye rules_eye(const ge::classic::Q3PlayerState& player) const;

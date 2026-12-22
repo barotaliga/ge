@@ -4,7 +4,8 @@
 // - **`getinfo [challenge]`** is answered `infoResponse` and one info string: the challenge
 //   word back as it came (an asker tells its own answers from a stranger's by it), the protocol,
 //   the host's name, the map, how many clients are in, the seats, the game type and whether
-//   the files are checked. Short: a list asks every server for it.
+//   the files are checked, then the game's own pairs (`BrowseFacts::more`: a game's client may
+//   list only servers that name it). Short: a list asks every server for it.
 // - **`getstatus [challenge]`** is answered `statusResponse`, the whole server info with the
 //   challenge, and a line a client in: his score, his ping and his name in quotes. A client
 //   past what one datagram holds is left out.
@@ -12,13 +13,12 @@
 //   datagrams larger than the asks. The answers are drawn from a bucket (`BrowseBucket`): ten
 //   at once, ten more a second, the asks past it left unanswered.
 // - **A heartbeat** (`heartbeat <the game's word>`) tells a master the server is up; the master
-// then
-//   asks `getinfo` itself. One goes to each master every five minutes, and at once when the
+//   then asks `getinfo` itself. One goes to each master every five minutes, and at once when the
 //   server goes from empty to not, from full to not, or back (`Beats`).
 //
 // ge:summary Browser answers: getinfo, getstatus, the bucket, master heartbeats
 // ge:keywords browse getinfo getstatus inforesponse statusresponse challenge heartbeat master
-// ge:keywords server-list lan amplification bucket info_answer status_answer beats_due
+// ge:keywords server-list lan amplification bucket gamename info_answer status_answer beats_due
 // ge:skill gen3 net
 // ge:test tests/gen3_browse_test.cpp
 #pragma once
@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "net/address.hpp"
@@ -51,6 +52,8 @@ struct BrowseFacts {
   std::string game_folder;             // a mod's folder; "" for the base game
   int32_t min_ping = 0, max_ping = 0;  // the join's ping limits, told when set (ms)
   std::vector<BrowsePlayer> players;
+  // The game's own pairs told in an info answer after the others, in this order.
+  std::vector<std::pair<std::string, std::string>> more;
 };
 
 // The answers' text, the connectionless marker not in them. `challenge` is the asker's word; one

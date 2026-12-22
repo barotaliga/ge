@@ -217,6 +217,29 @@ struct RtcwPushes {
   }
 };
 
+}  // namespace
+}  // namespace shooters_edge::server
+
+namespace ge::gen3::push_detail {
+
+// The game's own word on a stuck body, in place of the kit's box: a client's is the capsule, whose
+// round foot a floor that tilts under him does not dig into (docs/goals/M77ca.md).
+template <>
+bool stuck(Push<shooters_edge::server::RtcwSpaceGame, shooters_edge::server::RtcwPushes>& push,
+           const shooters_edge::server::RtcwEnt& e) {
+  const auto trace = push.game.client(e) ? space_trace_capsule<shooters_edge::server::RtcwSpaceGame>
+                                         : space_trace<shooters_edge::server::RtcwSpaceGame>;
+  const sh::Vec3f at = push.game.body_at(e);
+  return trace(push.space, push.ents, at, e.r.mins, e.r.maxs, at, e.s.number,
+               push.game.clip_mask(e))
+      .start_solid;
+}
+
+}  // namespace ge::gen3::push_detail
+
+namespace shooters_edge::server {
+namespace {
+
 // Movers on a path (a script's gotomarker, a door) move to where the path is now, carrying their
 // riders and shoving what is in their way; one that is blocked loses the frame.
 void follow_paths(RtcwGameRules& r) {
@@ -355,12 +378,12 @@ void hear_move(RtcwGameRules& r, int slot, int32_t events_before, int32_t button
 // A door used by `user` in `manner`, with what the characters hear of it: a swinging one opening
 // (at its hinge), or one found locked (at `locked_at`).
 void use_door(RtcwGameRules& r, int32_t entity, int32_t user, RtcwDoorManner manner,
-              sh::Vec3f locked_at, bool named = false) {
+              sh::Vec3f locked_at, RtcwDoorBy by = RtcwDoorBy::kHand) {
   const sh::Vec3f at = r.game.ents[size_t(user)].r.origin;
   const float user_at[3] = {at.x, at.y, at.z};
   const RtcwDoorUse came = rtcw_door_use(r.door_parts, r.game.ents.data(), entity, user_at,
                                          r.game.clients[size_t(user)].stats[gc::kRtcwStatKeys],
-                                         manner, r.game.level_time, named);
+                                         manner, r.game.level_time, by);
   const bool kicked = manner == RtcwDoorManner::kKicked;
   // A character lets a locked door be without a sound; only a player's hand or foot rattles it.
   const bool player = (r.game.ents[size_t(user)].r.sv_flags & kRtcwSvCast) == 0;
@@ -390,7 +413,10 @@ void open_named_doors(RtcwGameRules& r) {
   for (const RtcwDoorOpened& d : std::exchange(r.door_parts.reached, {}))
     rtcw_use_named(r, r.game.sp[size_t(d.entity)].target, d.entity, d.user);
   for (const RtcwDoorNamed& d : r.breaks.doors)
-    use_door(r, d.entity, rtcw_is_body(r, d.user) ? d.user : 0, d.manner, {}, true);
+    if (rtcw_is_body(r, d.user))
+      use_door(r, d.entity, d.user, d.manner, {}, RtcwDoorBy::kNamed);
+    else
+      use_door(r, d.entity, 0, d.manner, {}, RtcwDoorBy::kNobody);
   r.breaks.doors.clear();
 }
 // The unseen use area `entity` used by the player in `slot`, the doors it names opening in the
@@ -755,6 +781,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
   settle_doors(r);
   rtcw_missiles_frame(r);
+  r.game.single() ? rtcw_fires_frame(r) : rtcw_match_flames_frame(r);
   r.game.single() ? rtcw_mounted_frame(r) : rtcw_match_guns_frame(r);
   rtcw_switches_frame(r);
   rtcw_fittings_frame(r);
@@ -862,6 +889,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
       (r.game.single() || !rtcw_match_watch(r, slot, pressed))) {
     std::vector<int32_t> touched;
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
+    r.aim_was[size_t(slot)] = r.game.clients[size_t(slot)].aim_spread;
     rtcw_recoil(r, slot, cmd);
     constexpr int32_t kFreshMs = 20000;
     if (seat.tireless) r.game.clients[size_t(slot)].sprint_time = kFreshMs;

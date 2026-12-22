@@ -1,9 +1,9 @@
-# The warden's texture charts: triangles merged into charts that lie flat enough to be projected
-# along one direction, as large as they can be. Few large charts keep the texture for the figure
+# A mesh's texture charts: triangles merged into charts that lie flat enough to be projected
+# along one direction, as large as they can be. Few large charts keep the texture for the mesh
 # instead of for the gaps between crumbs, and hide their seams better.
 #
-# ge:summary Groups the warden's triangles into flat texture charts and projects each on its plane
-# ge:keywords player-figure warden texture-charts uv unwrap islands merge projection overlap
+# ge:summary Groups a mesh's triangles into flat texture charts and projects each on its plane
+# ge:keywords texture-charts uv unwrap islands merge projection overlap
 # ge:skill assets
 
 import heapq

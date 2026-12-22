@@ -10,6 +10,7 @@
 // ge:keywords test classicenhance profile content-profile asset-kind pack-name palette
 // ge:keywords rtcw release-pack known_release_pack off-prefixes load-order
 // ge:skill classicenhance testing
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <span>
@@ -24,6 +25,7 @@
 #include "shooters_edge/classicenhance/texture.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
+#include "vfs/zip.hpp"
 
 TEST(the_first_row_is_the_default_and_found_by_id) {
   const ge::classic::content::Profile& p = ge::classic::content::q1_profile();
@@ -216,11 +218,52 @@ TEST(each_program_of_return_to_castle_wolfenstein_leaves_the_other_s_packs_unmou
     return out;
   };
   CHECK((names(false) == std::vector<std::string>{"pak0.pk3", "sp_pak1.pk3", "sp_pak2.pk3"}));
-  CHECK((names(true) == std::vector<std::string>{"mp_bin.pk3", "mp_pak0.pk3", "pak0.pk3"}));
+  CHECK((names(true) == std::vector<std::string>{"pak0.pk3", "mp_bin.pk3", "mp_pak0.pk3"}));
   CHECK(cc::load_order_of(*rtcw).main_files[0] == "wolfconfig.cfg");
   CHECK(cc::load_order_of(*rtcw, true).main_files[0] == "wolfconfig_mp.cfg");
   // Quake III Arena's folder mounts every zip in it.
   const cc::Profile* q3 = cc::find_profile("q3");
-  CHECK(q3 != nullptr && cc::load_order_of(*q3, true).layout.off_prefixes.empty());
+  CHECK(q3 != nullptr && cc::load_order_of(*q3, true).layout.off_prefixes.empty() &&
+        cc::load_order_of(*q3, true).layout.top_prefixes.empty());
+  fs::remove_all(root);
+}
+
+TEST(a_file_both_programs_have_is_read_from_the_program_s_own_pack) {
+  namespace cc = ge::classic::content;
+  namespace fs = std::filesystem;
+  const fs::path root = fs::temp_directory_path() / "ge_rtcw_own_pack_test";
+  fs::remove_all(root);
+  fs::create_directories(root / "main");
+  using Files = std::vector<std::pair<std::string, std::string>>;
+  const auto pack = [&](const char* name, const Files& files) {
+    std::vector<std::pair<std::string, std::vector<uint8_t>>> in;
+    for (const auto& [path, text] : files)
+      in.emplace_back(path, std::vector<uint8_t>(text.begin(), text.end()));
+    const std::vector<uint8_t> bytes = ge::vfs::write_stored_zip(in);
+    std::ofstream(root / "main" / name, std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes.data()),
+               static_cast<std::streamsize>(bytes.size()));
+  };
+  pack("pak0.pk3", {{"default.cfg", "shared"}, {"both.txt", "shared"}});
+  pack("mp_pak0.pk3", {{"default.cfg", "matches"}, {"match.txt", "matches"}});
+  pack("sp_pak1.pk3", {{"both.txt", "campaign"}, {"campaign.txt", "campaign"}});
+  const cc::Profile* rtcw = cc::find_profile("rtcw");
+  CHECK(rtcw != nullptr);
+  if (rtcw == nullptr) return;
+  // What `path` reads as in one program: "" when that program does not have it.
+  const auto read = [&](bool multiplayer, const char* path) -> std::string {
+    ge::vfs::SearchPath search;
+    std::string error;
+    CHECK_MSG(ge::vfs::add_game(&search, root.string(), "main", &error,
+                                cc::load_order_of(*rtcw, multiplayer).layout),
+              error);
+    const ge::vfs::FileRef* file = ge::vfs::find(search, path);
+    std::vector<uint8_t> bytes;
+    if (file == nullptr || !ge::vfs::read(search, *file, &bytes, &error)) return "";
+    return {bytes.begin(), bytes.end()};
+  };
+  CHECK(read(true, "default.cfg") == "matches" && read(false, "default.cfg") == "shared");
+  CHECK(read(true, "both.txt") == "shared" && read(false, "both.txt") == "campaign");
+  CHECK(read(true, "campaign.txt").empty() && read(false, "match.txt").empty());
   fs::remove_all(root);
 }
