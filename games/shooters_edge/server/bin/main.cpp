@@ -18,11 +18,13 @@
 // ge:keywords fs_basegame fs_basedir game-folder
 // ge:skill shooter net
 // ge:test tests/shooters_edge_qw_game_test.cpp
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "server/main.hpp"
@@ -145,6 +147,16 @@ int main(int argc, char** argv) {
   // The rules' own settings (deathmatch, coop...), which the console hands to the game's rules.
   manual.more = [](std::string_view games, std::vector<ge::console::ManualEntry>& out) {
     shooters_edge::server::rules_manual(games, out);
+    // Then those the pass's server keeps beside its rules' (Quake III Arena's sv_pure).
+    const std::string first(games.substr(0, games.find(',')));
+    for (const shooters_edge::net::NetModule* m : shooters_edge::net::net_modules()) {
+      if (m->server_manual == nullptr || first != (m->served_id != nullptr ? m->served_id : m->id))
+        continue;
+      for (ge::console::ManualEntry& e : m->server_manual("game:" + first))
+        if (std::none_of(out.begin(), out.end(),
+                         [&e](const ge::console::ManualEntry& had) { return had.name == e.name; }))
+          out.push_back(std::move(e));
+    }
   };
   return ge::server::server_main(static_cast<int>(args.size()), args.data(), game, manual);
 }

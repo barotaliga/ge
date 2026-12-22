@@ -157,11 +157,31 @@ std::vector<uint8_t> deflate_raw(std::span<const uint8_t> in) {
 
 uint32_t adler32(const uint8_t* bytes, size_t n, uint32_t a) {
   uint32_t lo = a & 0xFFFFu, hi = a >> 16;
-  for (size_t i = 0; i < n; i++) {
-    lo = (lo + bytes[i]) % 65521u;
-    hi = (hi + lo) % 65521u;
+  // A block of 32 bytes at a time: the first sum gains their total, the second 32 times the first
+  // sum before them and each byte once for every byte from it to the block's end. Both are plain
+  // sums over the block, which the compiler adds many bytes at once. The two are brought back under
+  // 65521 every 5536 bytes (173 blocks), which cannot overflow them.
+  constexpr size_t kBlock = 32, kRun = 173 * kBlock;
+  size_t i = 0;
+  while (n - i >= kBlock) {
+    const size_t end = i + std::min(kRun, (n - i) / kBlock * kBlock);
+    for (; i < end; i += kBlock) {
+      uint32_t total = 0, weighted = 0;
+      for (uint32_t k = 0; k < kBlock; ++k) {
+        total += bytes[i + k];
+        weighted += (static_cast<uint32_t>(kBlock) - k) * bytes[i + k];
+      }
+      hi += static_cast<uint32_t>(kBlock) * lo + weighted;
+      lo += total;
+    }
+    lo %= 65521u;
+    hi %= 65521u;
   }
-  return hi << 16 | lo;
+  for (; i < n; i++) {
+    lo += bytes[i];
+    hi += lo;
+  }
+  return (hi % 65521u) << 16 | (lo % 65521u);
 }
 
 void deflate_sync(DeflateStream& s, std::span<const uint8_t> bytes, std::vector<uint8_t>& out) {

@@ -13,6 +13,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
@@ -118,24 +119,34 @@ RtcwFighter fighter(const RtcwThinker& t, int32_t enemy) {
   return f;
 }
 
-// Whether a shot from `at`, or from its place, standing or crouched as `view_height` says, would
-// hit.
-bool hits_at(const RtcwThinker& t, int32_t enemy, sh::Vec3f at, float view_height) {
+// Whether a shot `from` there would hit.
+bool hits(const RtcwThinker& t, int32_t enemy, const RtcwHitFrom& from) {
   if (t.game.space == nullptr) return false;
   RtcwHitWorld w;
-  w.ctx = &t.game;
+  w.ctx = &t;
   w.box = [](const void* ctx, sh::Vec3f a, sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f b,
              int32_t pass, int32_t mask) {
-    const auto& g = *static_cast<const RtcwGame*>(ctx);
+    const RtcwGame& g = static_cast<const RtcwThinker*>(ctx)->game;
     return ge::gen3::space_trace(*g.space, g.ents.data(), a, mins, maxs, b, pass, mask);
   };
   w.joined = [](const void* ctx, sh::Vec3f a, sh::Vec3f b) {
-    return ge::gen3::space_sees(*static_cast<const RtcwGame*>(ctx)->space, a, b);
+    return ge::gen3::space_sees(*static_cast<const RtcwThinker*>(ctx)->game.space, a, b);
   };
   w.live_prop = [](const void* ctx, int32_t entity) {
-    return rtcw_campaign_live_prop(*static_cast<const RtcwGame*>(ctx), entity);
+    return rtcw_campaign_live_prop(static_cast<const RtcwThinker*>(ctx)->game, entity);
   };
-  return rtcw_cast_can_hit(fighter(t, enemy), {at, view_height, weapon_range(t, enemy)}, w);
+  w.own_side = [](const void* ctx, int32_t entity) {
+    const auto& me = *static_cast<const RtcwThinker*>(ctx);
+    return entity < kRtcwWatchSlots &&
+           rtcw_cast_same_side(me.ps().team, body_of(me, entity).team,
+                               (me.seen(entity).marks & kRtcwSeenEnemy) != 0);
+  };
+  return rtcw_cast_can_hit(fighter(t, enemy), from, w);
+}
+// The same with its own weapon from `at`, standing or crouched as `view_height` says.
+bool hits_at(const RtcwThinker& t, int32_t enemy, sh::Vec3f at, float view_height) {
+  return hits(t, enemy,
+              {.origin = at, .view_height = view_height, .range = weapon_range(t, enemy)});
 }
 bool hits_from(const RtcwThinker& t, int32_t enemy, float view_height) {
   return hits_at(t, enemy, t.origin(), view_height);
@@ -422,6 +433,15 @@ bool rtcw_campaign_can_hit(const RtcwThinker& t, int32_t enemy) {
     f.hit_weapon = t.arms().weapon;
   }
   return f.hit;
+}
+
+bool rtcw_campaign_gun_hits(const RtcwThinker& t, const RtcwGunPost& gun, int32_t enemy,
+                            bool through) {
+  return hits(t, enemy,
+              {.origin = t.game.ents[static_cast<size_t>(gun.entity)].r.origin,
+               .range = gc::kRtcwShotReach,
+               .stands_on = gun.base >= 0 ? gun.base : t.slot,
+               .through = through});
 }
 
 void rtcw_campaign_go_after(const RtcwThinker& t) {

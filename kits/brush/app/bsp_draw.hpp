@@ -72,6 +72,7 @@
 #include "bake/trace.hpp"
 #include "brush/app/bsp_cull.hpp"
 #include "brush/app/casters.hpp"
+#include "brush/app/cube_faces.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/light_grid.hpp"
 #include "brush/app/light_pick.hpp"
@@ -222,11 +223,11 @@ struct Options {
   // figure's shadow there would be cast by nothing: 1 by default (the same price as 2, measured
   // on the M3 Max at 1440p: the shadows' lookups are not what the mirror costs).
   int view_shadows = 1;
-  // The cubes drawn a frame at most for lights new to the shadowed few (each one the map drawn six
-  // times); the rest wait their turn unshadowed. 0 draws none new. The map's first frame that
-  // shadows (no cube drawn yet: its first, or the first after frames that cast none, a classic
-  // look's) draws every cube whatever this says (it is the load's), unless `first_all` is off: a
-  // window that warms a new map's world up offscreen over a few frames before it shows it
+  // The cubes drawn a frame at most for lights new to the shadowed few (each one a pass of
+  // the faces in its reach); the rest wait their turn unshadowed. 0 draws none new. The map's first
+  // frame that shadows (no cube drawn yet: its first, or the first after frames that cast none, a
+  // classic look's) draws every cube whatever this says (it is the load's), unless `first_all` is
+  // off: a window that warms a new map's world up offscreen over a few frames before it shows it
   // (shadows_waiting says when every cube is in). `fresh_cube_budget` decides.
   int fresh_cubes = 2;
   bool first_all = true;
@@ -806,7 +807,7 @@ struct BspDraw {
   std::vector<CasterBox> figure_boxes;  // those the last light sees
   bool figures_dry = false;
   wgpu::Texture cubes, orthos;
-  std::vector<wgpu::TextureView> cube_layers;  // a view a cube face
+  std::vector<wgpu::TextureView> cube_layers;  // a view a cube, its six sides in it
   // The moving casters (set_shadow_casters): their triangles, world m, and this frame's cubes.
   std::vector<float> casters;
   std::vector<CasterBox> caster_boxes;
@@ -882,11 +883,15 @@ struct BspDraw {
   // light takes a slot (or moves) and kept while it holds it, and an orthographic map when its
   // camera changes. A slot's key is its light's place and reach as the GPU sees them.
   CubeSlots slots;  // light_pick.hpp: each slot's light, when it was last read
-  // The cubes this device holds: kMaxShadowed, or fewer where its texture array is shorter
-  // (a browser's default limit is 256 layers: 42 cubes).
+  // The cubes this device holds, a layer each: kMaxShadowed, or its texture array's most.
   int cube_slots = kMaxShadowed;
   int shadows_waiting = 0;       // this frame's casters over the budget, unshadowed (prepare_bsp)
   std::vector<int> fresh_slots;  // this frame's slots to draw (prepare_bsp)
+  // What each of them draws (cube_faces.hpp): the map's faces that cast, and for each fresh slot
+  // its six sides' runs of them in `cube_draws`.
+  ShadowFaces shadow_faces;
+  std::vector<uint32_t> cube_draws;
+  std::vector<std::array<uint32_t, 7>> cube_first;
   // This frame's lights chosen (light_pick.hpp), kept to reuse their room; `reach` the clusters
   // each of the map's lights touches (made once).
   std::vector<LightOffer> offers;
