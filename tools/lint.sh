@@ -118,11 +118,13 @@ if [[ "$(uname -s)" == Darwin ]]; then
     --extra-arg=-isystem "--extra-arg=$libcxx")
 fi
 
+# The compile database is the build's, so a GCC build names warnings Clang does not have.
 echo "lint: clang-tidy over ${#files[@]} files, $jobs at a time."
 # xargs exits non-zero when any clang-tidy did. Its progress and "N warnings generated" lines
 # (the suppressed ones, from system headers) are dropped, so only findings are printed.
 set +e
-printf '%s\n' "${files[@]}" | xargs -P "$jobs" -n 4 clang-tidy -p "$build" --quiet ${extra[@]+"${extra[@]}"} 2>&1 |
+printf '%s\n' "${files[@]}" | xargs -P "$jobs" -n 4 clang-tidy -p "$build" --quiet \
+    --extra-arg=-Wno-unknown-warning-option ${extra[@]+"${extra[@]}"} 2>&1 |
   grep -vE '^[0-9]+ warnings? (and [0-9]+ errors? )?generated\.$|^\[[0-9]+/[0-9]+\] Processing file |^Suppressed [0-9]+ warnings|^Use -header-filter|^\.?$'
 status=${PIPESTATUS[1]}
 set -e

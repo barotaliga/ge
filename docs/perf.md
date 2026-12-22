@@ -273,6 +273,19 @@ where the frame waits on the CPU; the pictures differ by no more than two runs o
 | A figure far from a light's way to a model passed over by its sphere before its capsule is worked out (`well_clear`) | `shooters_edge/app/effects.cpp` |
 | A march through the map (is the sky open over this smoke) steps over what cannot leave the leaf it is in | `brush/survey.cpp` |
 
+### The colour of fire
+
+`render::blackbody` integrates Planck's law over 401 wavelengths, and every flame and live blast
+asked for it anew each frame: about 29% of the main thread's time in Quake III's four on the M3 Max
+(`se-timedemo --look=modern --size=480,270`, sampled). The same bits come back (compared over 8,000
+temperatures from 150 to 45,000 K; the container's release build, one call):
+
+| Change | One temperature | Where |
+| --- | --- | --- |
+| What a wavelength gives whatever the temperature worked out once (the observer's weights, Planck's scale) | 35.7 → 5.8 µs | `render/blackbody.cpp` |
+| The last eight temperatures' answers kept: torches share one, and a blast's colour and candela ask for the same | 5.8 → 0.01 µs when it is among them | `render/blackbody.cpp` |
+| A flame's waver worked out without its light's colour | 35.7 µs a flame drawn → none | `render/flame.cpp` |
+
 ## Shooter's Edge's start and map loads
 
 Measured on the M3 Max (Metal), release build, the remastered packs with their enhanced cache, a
