@@ -334,8 +334,8 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | hud.teamchat | the team chat box | the last few team lines over the lower left, on the team's colour, for `cg_teamChatTime` | done | games/shooters_edge/q3/hud/q3_hud.cpp, q3/hud/q3_hud_feed.cpp |
 | hud.vote | the vote line | `VOTE(<seconds>):<what> yes:<n> no:<n>` at the upper left; a beep when a vote is called | done | `games/shooters_edge/q3/hud/q3_hud.cpp`; the beep `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | hud.teamvote | the team vote line | `TEAMVOTE(<seconds>):<what> yes:<n> no:<n>` under it | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |
-| hud.lagometer | the lag graph | frames against snapshots above, each snapshot's ping below (green, yellow when held back for rate, red when lost), `snc` when the server runs the moves | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp`, `q3/client/q3_game_screen.cpp` |
-| hud.disconnect | `Connection Interrupted` | the words and a blinking plug when the server stops answering | done | `games/shooters_edge/q3/hud/q3_lagometer.cpp` |
+| hud.lagometer | the lag graph | frames against snapshots above, each snapshot's ping below (green, yellow when held back for rate, red when lost), `snc` when the server runs the moves | done | `kits/gen3/lag_graph.cpp`, `q3/client/q3_game_screen.cpp` |
+| hud.disconnect | `Connection Interrupted` | the words and a blinking plug when the server stops answering | done | `kits/gen3/lag_graph.cpp` |
 | hud.ur.teamoverlay | the team overlay, upper right | each team mate's name, place, health, armour, weapon and powers | done | games/shooters_edge/q3/hud/q3_hud.cpp |
 | hud.ur.snapshot | the snapshot line | `time:<n> snap:<n> cmd:<n>` | done | `cg_drawSnapshot` (see `cvar.cg_drawsnapshot`) |
 | hud.ur.fps | the frame rate | `<n>fps` | done | `games/shooters_edge/q3/hud/q3_hud.cpp` |

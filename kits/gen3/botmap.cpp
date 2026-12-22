@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #include "gen3/botmap.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -90,16 +91,32 @@ std::string botmap_key(std::string_view name, int32_t checksum, const BotSetting
          hex(ge::brush::md4_word(bytes_of(recipe))) + ".aas";
 }
 
+// Where the space and the areas end, of the build's whole time (as a large multiplayer map spends
+// it).
+constexpr double kSpaceEnd = 0.6, kAreasEnd = 0.64;
+
 bool botmap_build(const br::Map& map, int32_t checksum, const BotSettings& settings,
-                  const BlastGear& gear, Aas& out, std::string& bytes, std::string& error) {
+                  const BlastGear& gear, Aas& out, std::string& bytes, std::string& error,
+                  BotMapWatch* watch) {
+  mapc::Onward onward;
+  if (watch != nullptr)
+    onward = [watch](double share) {
+      watch->done.store(std::max(watch->done.load(), static_cast<float>(std::min(share, 1.0))));
+      return !watch->stop.load();
+    };
+  const auto part = [&](double from, double to) { return mapc::stretch(onward, from, to); };
   BotSpace space;
-  if (!botmap_space(map, space, error, settings.body)) return false;
+  if (!botmap_space(map, space, error, settings.body, part(0, kSpaceEnd))) return false;
   BotAreas areas;
-  if (!botmap_areas(space, checksum, areas, error)) return false;
+  if (!botmap_areas(space, checksum, areas, error, part(kSpaceEnd, kAreasEnd))) return false;
   Aas built;
   if (!aas_read(aas_bytes(areas.aas), built, error)) return false;
   BotWays ways;
-  botmap_ways(built, map, settings, gear, ways);
+  if (!botmap_ways(built, map, settings, gear, ways, part(kAreasEnd, 1))) {
+    error = kBotMapGivenUp;
+    return false;
+  }
+  if (watch != nullptr) watch->done.store(1);
   const std::vector<uint8_t> file = aas_bytes(built);
   bytes.assign(file.begin(), file.end());
   return aas_read(bytes_of(bytes), out, error);
@@ -107,7 +124,7 @@ bool botmap_build(const br::Map& map, int32_t checksum, const BotSettings& setti
 
 BotMapFrom botmap_for(std::string_view name, const BotMapFiles& files, const BotSettings& settings,
                       const BlastGear& gear, Aas& out, std::vector<std::string>& said,
-                      std::string& error) {
+                      std::string& error, BotMapWatch* watch) {
   const std::string n(name);
   const std::string aas_path = "maps/" + n + ".aas";
   std::string map_bytes, aas_bytes, why;
@@ -138,8 +155,13 @@ BotMapFrom botmap_for(std::string_view name, const BotMapFiles& files, const Bot
     return BotMapFrom::none;
   }
   std::string built;
-  if (!botmap_build(map, checksum, settings, gear, out, built, why)) {
+  if (!botmap_build(map, checksum, settings, gear, out, built, why, watch)) {
     error = "no bot map could be built for " + n + ": " + why;
+    return BotMapFrom::none;
+  }
+  if (watch != nullptr && watch->stop.load()) {  // stopped in its last moment: not kept either
+    out = {};
+    error = "no bot map could be built for " + n + ": " + kBotMapGivenUp;
     return BotMapFrom::none;
   }
   said.push_back("Built a bot map for " + n + " from its map file.");
