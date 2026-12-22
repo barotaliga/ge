@@ -131,6 +131,7 @@ int peek_block(std::span<const uint8_t> bytes, size_t at, BlockPeek& out, std::s
     error = "no block at offset " + std::to_string(at) + "; next: the stream is damaged there";
     return -1;
   }
+  if (have < 4) return 0;  // the block's mark is still arriving
   In in{bytes, at + 4};
   const auto body = in.bytes();
   const auto sum_bytes = in.take(4);
@@ -250,7 +251,8 @@ bool read_stream_header(std::span<const uint8_t> bytes, StreamReader& r, std::st
     error = "not a version 2 replay file (no \"gereplay\" at its start)";
     return false;
   }
-  const int version = in.byte() | (in.byte() << 8);
+  const int low = in.byte();
+  const int version = low | (in.byte() << 8);
   if (version != kStreamVersion) {
     error = "a replay file of version " + std::to_string(version) + "; this engine reads version " +
             std::to_string(kStreamVersion) + "; next: open it with the engine that wrote it";
