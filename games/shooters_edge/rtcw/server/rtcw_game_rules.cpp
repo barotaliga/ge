@@ -384,13 +384,20 @@ RtcwTrace reach_of(const RtcwGameRules& r, int slot) {
                          gc::kRtcwSolid | gc::kRtcwBody | gc::kRtcwCorpse | gc::kRtcwTrigger);
 }
 
-// The doors that what broke names, opened for whoever broke it; the map's own breaking opens them
-// as its last wall fell to nobody.
+// The doors that what was used or broke names, opened for whoever did it; what the map itself does,
+// a script's order or a wall that fell to nobody, opens them whatever locks them.
 void open_named_doors(RtcwGameRules& r) {
   for (const RtcwDoorOpened& d : std::exchange(r.door_parts.reached, {}))
     rtcw_use_named(r, r.game.sp[size_t(d.entity)].target, d.entity, d.user);
-  for (const RtcwDoorNamed& d : r.breaks.doors)
+  for (const RtcwDoorNamed& d : r.breaks.doors) {
+    if (d.user < 0) {
+      const sh::Vec3f at = r.game.ents[size_t(d.by < 0 ? d.entity : d.by)].r.origin;
+      const float from[3] = {at.x, at.y, at.z};
+      rtcw_door_by_map(r.door_parts, r.game.ents.data(), d.entity, from, r.game.level_time);
+      continue;
+    }
     use_door(r, d.entity, rtcw_is_body(r, d.user) ? d.user : 0, d.manner, {}, true);
+  }
   r.breaks.doors.clear();
 }
 // The unseen use area `entity` used by the player in `slot`, the doors it names opening in the
@@ -738,6 +745,11 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   r.game.previous_time = r.game.level_time;
   r.game.level_time = level_ms;
   const bool opened = r.game.single() && rtcw_level_opens(r);
+  // What moves on its own moves first, with its riders: a script that asks where its lift is now
+  // would otherwise find it there already, and leave them behind.
+  follow_paths(r);
+  rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
+  settle_doors(r);
   if (r.game.single()) {
     if (!r.seats.empty()) {
       r.campaign.player_buttons = r.seats[0].last.buttons;
@@ -751,9 +763,6 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   } else {
     rtcw_match_script_frame(r);
   }
-  follow_paths(r);
-  rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
-  settle_doors(r);
   rtcw_missiles_frame(r);
   r.game.single() ? rtcw_mounted_frame(r) : rtcw_match_guns_frame(r);
   rtcw_switches_frame(r);

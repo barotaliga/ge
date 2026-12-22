@@ -36,7 +36,8 @@ constexpr int32_t kHurt = 80, kBadlyHurt = 60;
 constexpr int32_t kGiveUpMs = 30'000;
 constexpr float kTurn = 500;        // degrees a second
 constexpr float kStillWithin = 24;  // about one place
-constexpr float kPassed = 12, kPassedLow = 8, kPassedHigh = 30, kStrayed = 72, kTooHigh = 44, kElsewhere = 48;
+constexpr float kPassed = 12, kPassedLow = 8, kPassedHigh = 30, kStrayed = 72, kTooHigh = 44,
+                kElsewhere = 48;
 constexpr float kClearOfCharge = 220, kOnCharge = 0.999f;  // units from what will blow up
 constexpr int32_t kAskAgainMs = 500, kMostLost = 5;
 constexpr int32_t kStillMs = 2000, kStillJumpMs = 400, kStillSideMs = 900, kSideMs = 600;
@@ -56,6 +57,8 @@ constexpr float kLeapAside = 8, kLeapDrift = 40, kLeapBack = 56, kLeapThere = 12
 constexpr int32_t kBackMs = 1500, kChargeMs = 20000;
 constexpr float kStandoff = 700, kTooFar = 1100;  // past the first he shoots crouched and still
 constexpr int32_t kHoldMs = 4000, kGoneMs = 3000;
+constexpr int32_t kCutAgainMs = 1000;
+constexpr float kFirmly = 4;  // units from the middle of a place he jumps on from
 constexpr int8_t kFull = 127;
 constexpr int32_t kHands =
     gc::kRtcwSolid | gc::kRtcwBody | gc::kRtcwCorpse | gc::kRtcwTrigger;  // what the use key meets
@@ -71,6 +74,16 @@ bool has(const gc::RtcwPlayerState& ps, int32_t weapon) {
 bool is_switch(const RtcwSpEntity& e) {
   return e.class_name == "func_invisible_user" || e.class_name == "func_button";
 }
+// A button behind a use area of its own is pressed through that area.
+int32_t pressed_through(const RtcwGameRules& r, const RtcwSpEntity& button) {
+  if (button.class_name != "func_button" || button.target_name.empty()) return button.number;
+  for (const RtcwSpEntity& e : r.game.sp)
+    if (e.number >= 0 && e.class_name == "func_invisible_user" && e.target == button.target_name &&
+        r.game.ents[size_t(e.number)].r.linked)
+      return e.number;
+  return button.number;
+}
+
 // The entity of the plan's name: a trigger by what it sets off (one that is awake before one that
 // sleeps), a switch by that too, another by its own name.
 int32_t named(const RtcwGameRules& r, const RtcwTesterStep& s) {
@@ -88,7 +101,7 @@ int32_t named(const RtcwGameRules& r, const RtcwTesterStep& s) {
                            ? e.class_name == "ai_trigger" && e.target == s.name
                            : e.target_name == s.name || (is_switch(e) && e.target == s.name);
     if (!found) continue;
-    if (r.game.ents[size_t(e.number)].r.linked) return e.number;
+    if (r.game.ents[size_t(e.number)].r.linked) return pressed_through(r, e);
     if (best < 0) best = e.number;
   }
   return best;
@@ -269,7 +282,6 @@ sh::Vec3f across(sh::Vec3f v, sh::Vec3f dir) {
 
 // The next point of his way to `aim`, the way found anew when he has none, strayed off it, or
 // goes elsewhere. False when there is none.
-constexpr float kFirmly = 4;  // units from the middle of a place he jumps on from
 
 bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps, int32_t slot,
             const Aim& aim, RtcwWayPoint& next) {
@@ -511,8 +523,13 @@ void rtcw_tester_hears(RtcwGameRules& r, RtcwTester& t, int32_t slot) {
     if (sent.text.starts_with("startCam ")) rtcw_rules_typed(r, slot, {"startCamera"});
     if (sent.text == "stopCam") rtcw_rules_typed(r, slot, {"stopCamera"});
   }
-  if (rtcw_watches(r) && !t.cut) rtcw_rules_typed(r, slot, {"cameraInterrupt"});
-  t.cut = rtcw_watches(r);
+  // He keeps asking: a level may let a scene's start be seen before it lets go.
+  if (!rtcw_watches(r)) {
+    t.cut_again = 0;
+  } else if (r.game.level_time >= t.cut_again) {
+    rtcw_rules_typed(r, slot, {"cameraInterrupt"});
+    t.cut_again = r.game.level_time + kCutAgainMs;
+  }
 }
 
 gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot) {

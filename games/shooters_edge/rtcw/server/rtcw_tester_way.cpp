@@ -33,7 +33,7 @@ constexpr float kFlat = 0.7f;                   // the least a floor's normal po
 constexpr float kHurts = 230, kHurtCost = 300;  // a fall deeper than this costs health
 constexpr int32_t kWeak = 60;                   // of his health: he takes no such fall
 constexpr float kSheer = 0.3f;                  // and a slope's he slides down
-constexpr float kSwimCost = 4;  // times as dear as on dry ground
+constexpr float kSwimCost = 4;                  // times as dear as on dry ground
 constexpr float kHopCost = 60, kCrouchCost = 3, kFallCost = 40, kClimbCost = 2, kEdgeCost = 6,
                 kBrinkCost = 24, kNearBrinkCost = 12;
 constexpr int32_t kSlick = 0x2;
@@ -44,7 +44,24 @@ constexpr float kLeap = 136, kLeapCost = 150, kRunUp = 60,
 constexpr float kUseNear = 16;  // an unseen use area this near a door is on it
 constexpr float kHeadUp = 36;   // his head over his origin
 constexpr std::array<float, 2> kSides = {-20, 20};
-constexpr sh::Vec3f kMins{-18, -18, -24};
+constexpr sh::Vec3f kMins{-18, -18, -24}, kMaxs{18, 18, 48};
+constexpr int32_t kRealHarm = 50;  // a place that takes this at a touch is a wall while it does
+
+// A place that does harm, on or off.
+struct Harm {
+  sh::Vec3f lo, hi;
+  bool on = false;
+};
+std::vector<Harm> harms_of(const RtcwGameRules& r) {
+  std::vector<Harm> all;
+  for (const RtcwSwitch& s : r.switches.all) {
+    const RtcwSpEntity& e = r.game.sp[size_t(s.entity)];
+    if (e.spawn != kRtcwSpawnTriggerHurt || e.damage < kRealHarm) continue;
+    const RtcwShared& box = r.game.ents[size_t(s.entity)].r;
+    if (box.linked) all.push_back({box.absmin, box.absmax, s.on});
+  }
+  return all;
+}
 
 struct Feeler {
   const RtcwGameRules& r;
@@ -53,7 +70,23 @@ struct Feeler {
   bool slides = false;  // he is on a steep floor
   bool steep = false;   // the floor `over` came down on is one
   bool brink = false;   // somewhere beside the place felt out it goes deep down
-  bool doubt = false;   // a sweep since this was last cleared met something that may move
+  bool doubt = false;   // a sweep since this was last cleared met something that may change
+  std::vector<Harm> harms = harms_of(r);
+
+  // Whether his box moved from `a` to `b` meets what does him real harm.
+  bool harmed(sh::Vec3f a, sh::Vec3f b) {
+    const auto [lo, hi] =
+        std::pair{sh::Vec3f{std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)} + kMins,
+                  sh::Vec3f{std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)} + kMaxs};
+    for (const Harm& h : harms) {
+      if (h.lo.x > hi.x || h.hi.x < lo.x || h.lo.y > hi.y || h.hi.y < lo.y || h.lo.z > hi.z ||
+          h.hi.z < lo.z)
+        continue;
+      doubt = true;
+      if (h.on) return true;
+    }
+    return false;
+  }
 
   RtcwTrace sweep(sh::Vec3f from, sh::Vec3f to, float top) {
     const RtcwTrace met = ge::gen3::space_trace_capsule(
@@ -83,6 +116,7 @@ struct Feeler {
     if (floor.fraction == 1 || at.z - floor.end.z > kDeep) brink = true;
     if (floor.fraction == 1 || floor.start_solid || floor.normal.z < kSheer) return false;
     if ((floor.surface_flags & kSlick) != 0) return false;  // the top of a banister: he slides off
+    if (harmed(up.end, across.end) || harmed(across.end, floor.end)) return false;
     down = floor.end;
     steep = floor.normal.z < kFlat;
     brink |= steep && down.z < at.z - kStep / 2;  // he would slide off
@@ -129,7 +163,8 @@ struct Feeler {
       on = stand(floor.end);
       if (firm) break;
     }
-    if (on >= 0) from.out.push_back({on, reach + kLeapCost, RtcwGait::kLeap});
+    if (on >= 0 && !harmed(at, w.stands[size_t(on)].at))
+      from.out.push_back({on, reach + kLeapCost, RtcwGait::kLeap});
   }
   // Up onto something a little way off, such as the next of a stack of crates: a jump over the gap
   // between, for what lies higher than the jump over a gap comes down on.
@@ -144,6 +179,7 @@ struct Feeler {
       if (sweep(up.end, to, kTall).fraction < 1) return;
       const RtcwTrace floor = sweep(to, to - sh::Vec3f{0, 0, kHop}, kTall);
       if (floor.fraction == 1 || floor.start_solid || floor.normal.z < kFlat) continue;
+      if (harmed(up.end, to)) return;
       from.out.push_back({stand(floor.end), float(cells) * each + kHopCost, RtcwGait::kJump});
       return;
     }

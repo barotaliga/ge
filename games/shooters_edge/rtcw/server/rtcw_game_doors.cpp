@@ -363,6 +363,24 @@ RtcwDoorUse rtcw_door_use(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const
   return RtcwDoorUse::kOpens;
 }
 
+bool rtcw_door_by_map(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float from[3],
+                      int32_t level_ms) {
+  const RtcwDoorPart* p = rtcw_door_of(doors, entity);
+  if (p == nullptr) return false;
+  RtcwDoorPart& lead = *rtcw_door_of(doors, p->lead);
+  const bool opens = lead.state == RtcwDoorState::kShut;
+  if (opens || lead.state == RtcwDoorState::kOpen) {
+    use_lead(doors, ents, lead, from, level_ms);
+  } else {
+    doors.heard.push_back({lead.entity,
+                           lead.state == RtcwDoorState::kOpening ? RtcwDoorNoise::kShutting
+                                                                 : RtcwDoorNoise::kOpening,
+                           lead.manner});
+    rtcw_door_blocked(doors, ents, lead.entity, level_ms);
+  }
+  return opens;
+}
+
 void rtcw_doors_frame(RtcwDoors& doors, RtcwEnt* ents, int32_t level_ms) {
   for (RtcwDoorPart& p : doors.parts) {
     const RtcwEnt& e = ents[p.entity];

@@ -109,7 +109,7 @@ struct RtcwTester {
   int32_t hunts_until = 0;  // level ms: the step is shut off, and he hunts meanwhile
   int32_t waits_until = 0;  // level ms he stands still till, by whoever runs him
   bool checked = false;     // the plan's names were looked up
-  bool cut = false;         // he asked for the scene to end
+  int32_t cut_again = 0;     // when he next asks for the scene he watches to end
   int32_t lost = 0;         // times he found no way, and those in a row now
   int32_t lost_running = 0;
   std::vector<int32_t> step_ms;  // level ms each step was done at

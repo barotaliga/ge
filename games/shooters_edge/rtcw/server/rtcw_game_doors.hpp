@@ -152,6 +152,10 @@ void rtcw_doors_finish(RtcwDoors& doors, RtcwEnt* ents,
 RtcwDoorUse rtcw_door_use(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float user_at[3],
                           int32_t keys, RtcwDoorManner manner, int32_t level_ms,
                           bool named = false);
+// The map itself uses door `entity` with nobody behind it, as a script's order through a relay at
+// `from` does: no lock holds it, one open waits anew, one under way turns back. True when it opens.
+bool rtcw_door_by_map(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float from[3],
+                      int32_t level_ms);
 
 // The entity is a door no more: it is taken out of its level.
 void rtcw_door_gone(RtcwDoors& doors, int32_t entity);
