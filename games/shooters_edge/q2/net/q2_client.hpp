@@ -153,7 +153,7 @@ struct Q2ClientConfig {
   // `ask_arsenal`: asks our server for the weapons the player holds and his ammunition (`*ge_ext`
   // bit 4096), the weapon prediction's knowledge of a change (q2/net/q2_weapon.hpp).
   bool ask_arsenal = false;
-  // `ask_match`: asks our server for its match's phase (`*ge_ext` bit 65536, svc 116), so a match
+  // `ask_match`: asks our server for its match's phase (`*ge_ext` bit 65536, svc 114), so a match
   // there is recorded on its own as on QuakeWorld's (client/match_auto.hpp).
   bool ask_match = false;
   // `ask_scores`: asks our server for every player's frags (`*ge_ext` bit 131072, svc 115), so the

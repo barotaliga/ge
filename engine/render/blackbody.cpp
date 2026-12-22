@@ -116,6 +116,34 @@ Blackbody blackbody(double kelvin) {
 
 double blackbody_cd(double kelvin) { return 683.0 * tristimulus(kelvin).y; }
 
+HeatLight heat_light(double kelvin) {
+  const auto exact = [](double k) {
+    const Blackbody b = blackbody(k);
+    return HeatLight{{b.rgb[0], b.rgb[1], b.rgb[2]}, blackbody_cd(k)};
+  };
+  if (!(kelvin >= kHeatLoK && kelvin < kHeatHiK)) return exact(kelvin);
+  // `cd` kept as its logarithm, near straight over a step; 0: not worked out yet.
+  constexpr size_t kRows = static_cast<size_t>((kHeatHiK - kHeatLoK) / kHeatStepK) + 1;
+  thread_local std::array<HeatLight, kRows> rows{};
+  const auto row = [&](size_t i) -> const HeatLight& {
+    HeatLight& r = rows[i];
+    if (r.cd == 0) {
+      r = exact(kHeatLoK + kHeatStepK * static_cast<double>(i));
+      r.cd = lm::log(r.cd);
+    }
+    return r;
+  };
+  const double at = (kelvin - kHeatLoK) / kHeatStepK;
+  const size_t i = static_cast<size_t>(at);
+  const double f = at - static_cast<double>(i);
+  const HeatLight &a = row(i), &b = row(i + 1);
+  HeatLight out{};
+  for (int c = 0; c < 3; ++c)
+    out.rgb[c] = static_cast<float>(a.rgb[c] + (static_cast<double>(b.rgb[c]) - a.rgb[c]) * f);
+  out.cd = lm::exp(a.cd + (b.cd - a.cd) * f);
+  return out;
+}
+
 const BlackbodyRows& blackbody_rows() {
   static const BlackbodyRows table = [] {
     BlackbodyRows t{};

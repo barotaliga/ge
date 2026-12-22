@@ -42,6 +42,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
+#include "shooters_edge/net/live_settings.hpp"
 #include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/server_words.hpp"
@@ -93,7 +94,8 @@ struct Game {
   sv::RulesRunner rules;               // reads `progs`
   std::unique_ptr<QwServer> qw;        // serves `rules` once the core hands it the port
   ServerConfig cfg;
-  gs::ServerConfig settings;  // what the server was opened with: every map is made from it
+  gs::ServerConfig settings;  // the settings now, a vote's with them: every map is made from it
+  gs::ServerConfig typed;     // the console's as last taken (`configured`), no vote's in them
   // The game folder the maps are read from (empty: the arena only): a dedicated server's own, a
   // listen server's the window's, read in place (the whole folder's packs are not copied at
   // every map; the window's files outlive the listen, and a change of them starts it afresh).
@@ -216,6 +218,7 @@ bool match_report(void* g, ge::net::MatchReport& out);
 int seated(const void* g);
 std::string status(const void* g);
 Game& of(void* g);
+bool configured(void* g, const gs::ServerConfig& c, std::string& error);
 gs::ServerGame make();
 
 }  // namespace detail::qw_game

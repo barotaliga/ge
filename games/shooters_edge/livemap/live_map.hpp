@@ -100,10 +100,13 @@ struct Plate : ge::overview::Picture {
 
 // The map file `bytes` (`maps/<name>.bsp`, any family the brush plugin reads) as a plate `max_px`
 // px on its long side; false with the reason when it does not read. A map that keeps its textures
-// outside (38) takes them from `files` (read from any thread: the archives are held in memory).
+// outside (38, 46) takes them from `files` (read from any thread: the archives are held in
+// memory), a 46 map's scripts by the rules of `game`, the content row it belongs to (null: the
+// first rules).
 bool build_plate(std::span<const uint8_t> bytes, const std::string& name,
                  std::span<const uint8_t> palette, int max_px, Plate* out, std::string* error,
-                 const client::SearchPath* files = nullptr);
+                 const client::SearchPath* files = nullptr,
+                 const ge::classic::content::Profile* game = nullptr);
 
 // Where and how the frame is drawn.
 struct LiveView {

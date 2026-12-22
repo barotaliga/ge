@@ -313,6 +313,14 @@ void http_close(HttpServer& s) {
   gn::tcp_close_listener(s.listener);
 }
 
+namespace {
+int open_streams(const HttpServer& s) {
+  int n = 0;
+  for (const HttpConn& c : s.conns) n += c.events ? 1 : 0;
+  return n;
+}
+}  // namespace
+
 void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t now_us) {
   for (;;) {
     HttpConn c;
@@ -409,7 +417,11 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         const Answer a = hub_answer(p, spec, req.target, now_us,
                                     Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip,
                                          s.stills, s.relays, s.relay_demos});
-        if (a.events && a.code == 200) {
+        if (a.events && a.code == 200 && open_streams(s) >= kMaxEventStreams) {
+          s.stats.refused++;
+          send(c, http_error(503, "the hub has too many event streams open",
+                             "ask /v1/servers/{address} again every few seconds instead"));
+        } else if (a.events && a.code == 200) {
           const HubNode* n = poller_find(p, a.node);
           c.answered = false;
           c.events = true;

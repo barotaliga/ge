@@ -39,6 +39,7 @@ constexpr size_t kMaxRequest = 8192;             // a request's head: more is re
 constexpr int64_t kRequestTimeoutUs = 10000000;  // a request not whole by then: closed
 constexpr int64_t kEventPingUs = 15000000;       // an open event stream's comment line
 constexpr int kMaxConnections = 256;
+constexpr int kMaxEventStreams = 192;  // of those, the ones open for good: pages keep the rest
 constexpr int64_t kUploadStallUs =
     30000000;                               // an upload's body with no byte for this long: dropped
 constexpr int64_t kReadStallUs = 60000000;  // a client that takes none of its answer: closed

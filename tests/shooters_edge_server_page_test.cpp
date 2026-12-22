@@ -209,6 +209,31 @@ TEST(an_owners_row_is_changed_over_the_remote_console_by_its_password_holder) {
   CHECK(!w.sent("cmd timelimit 11") && w.sent("serversheet changed"));
 }
 
+// "0: no limit; 1..N: that many captures" at 8 read THAT MANY CAPTURES, a host's name THE SERVER'S
+// NAME: the meaning of a range or a kind of value is not the value's.
+TEST(a_value_the_grammar_only_ranges_over_shows_itself) {
+  World w;
+  gs::SettingsSheet s;
+  s.whole = true;
+  s.revision = 1;
+  gs::sheet_put(s, {.name = "capturelimit",
+                    .words = "Capture limit",
+                    .value = "8",
+                    .values = "0: no limit; 1..N: that many captures"});
+  gs::sheet_put(
+      s, {.name = "sv_hostname", .words = "Name", .value = "den", .values = "TEXT: its name"});
+  Menu m = sm::build_menu();
+  sm::ServerPage page;
+  page.fill(m, &s, {}, false, false);
+  const auto now = [&m](std::string_view id) {
+    const Item* it = item(m, "server", id);
+    return it != nullptr ? it->choices[static_cast<size_t>(it->choice)] : std::string("none");
+  };
+  CHECK_MSG(now("capturelimit") == "8", now("capturelimit"));
+  CHECK_MSG(now("sv_hostname") == "den", now("sv_hostname"));
+  CHECK(item(m, "server", "capturelimit")->choices[0] == "NO LIMIT");
+}
+
 TEST(add_to_favorites_keeps_the_server_joined_and_shows_only_on_a_server) {
   World w;
   const gs::SettingsSheet s = sheet();

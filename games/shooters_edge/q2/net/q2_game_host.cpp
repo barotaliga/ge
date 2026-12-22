@@ -127,6 +127,11 @@ void host_tap(void* ctx, const sv::RulesCommon& rules) {
   if (h != nullptr && h->tap != nullptr) h->tap(h->ctx, rules);
 }
 
+void host_print(void* ctx, int level, const std::string& text) {
+  const auto* h = static_cast<const cl::ListenHost*>(ctx);
+  if (h != nullptr && h->print != nullptr) h->print(h->ctx, level, text);
+}
+
 void take_host_moves(Game& g, std::vector<sh::Packet>& out) {
   out.insert(out.end(), g.host_moves.begin(), g.host_moves.end());
   g.host_moves.clear();

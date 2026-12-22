@@ -16,7 +16,7 @@
 //
 // ge:summary Blackbody colour and luminance by temperature, and the table shaders lerp
 // ge:keywords render blackbody planck temperature kelvin colour-temperature glow fire flame
-// ge:keywords ember spark cie colour-matching luminance blackbody_table blackbody_cd
+// ge:keywords ember spark cie colour-matching luminance blackbody_table blackbody_cd heat_light
 // ge:skill render
 // ge:test tests/render_blackbody_test.cpp
 #pragma once
@@ -32,6 +32,18 @@ struct Blackbody {
 
 // The colour and relative luminance of a blackbody at `kelvin` (clamped to 200..40000 K).
 Blackbody blackbody(double kelvin);
+
+// The colour and the luminance (cd/m^2) of a blackbody at `kelvin`, read between two kept
+// temperatures kHeatStepK apart instead of integrated, for a light that cools every frame (a
+// blast's, a muzzle flash's): within two thousandths of `blackbody` and `blackbody_cd`. A
+// temperature first met is integrated once a thread; one outside kHeatLoK..kHeatHiK is integrated
+// every time.
+struct HeatLight {
+  float rgb[3];  // linear sRGB, its luminance 1
+  double cd;
+};
+HeatLight heat_light(double kelvin);
+inline constexpr double kHeatStepK = 8, kHeatLoK = 600, kHeatHiK = 7000;
 
 // A perfect radiator's luminance at `kelvin`, cd/m^2.
 double blackbody_cd(double kelvin);

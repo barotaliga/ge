@@ -14,6 +14,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "loop/game_speed.hpp"
+#include "net/sim_network.hpp"
 #include "replay/series.hpp"
 #include "server/autorecord.hpp"
 #include "server/listen_console.hpp"
@@ -490,6 +491,74 @@ TEST(a_declared_rule_changed_on_the_console_reaches_the_running_game) {
   CHECK(rule_note(game, s.state, goal).empty());  // the same number
   con.execute("goal 50\n");
   CHECK(sync_created(con, c, game, s.state) == 1);
+  server_close(s);
+}
+
+// The core's own settings moved while a server runs: its status, its listing and its game go by the
+// new ones; what a server opens with stays, and a refused value changes nothing.
+TEST(a_core_setting_changed_on_the_console_reaches_the_running_server_and_its_game) {
+  static std::string password;
+  static double timeout_s = 0;
+  ServerGame game = sample_game();
+  game.default_timeout_s = 200;
+  game.configured = [](void*, const ServerConfig& now, std::string& error) {
+    if (now.timeout_s == 13) {
+      error = "sv_timeout 13 is not for this game";
+      return false;
+    }
+    password = now.password;
+    timeout_s = now.timeout_s;
+    return true;
+  };
+  ge::console::Console con(true);
+  ServerConfig c;
+  ServerCfg cfg;
+  std::string error;
+  CHECK_MSG(server_configure(con, {"+set", "sv_map", "ring"}, c, cfg, game, error), error);
+  CHECK(c.timeout_s == 200);  // the game's own default
+  ge::net::SimNetwork net = ge::net::make_sim_network(1, {});
+  ge::net::Transport port;
+  ge::net::open_sim_transport(port, net, ge::net::sim_address(1, 27500));
+  Server s;
+  CHECK_MSG(server_configured(s, c, error), error);  // no server is open: nothing to tell
+  CHECK_MSG(server_open(s, game, c, &port, nullptr, error), error);
+  CHECK(!server_public_status(s).locked);
+
+  con.execute("sv_password secret; sv_hostname After; sv_timeout 40; rcon_password far\n");
+  con.execute("sv_map elsewhere\n");
+  CHECK_MSG(server_configured(s, c, error), error);
+  CHECK(password == "secret" && timeout_s == 40);
+  const ge::net::Status st = server_public_status(s);
+  CHECK(st.locked && st.name == "After");
+  CHECK(std::string(s.hosting.advert.name) == "After");
+  CHECK((s.hosting.advert.flags & ge::net::kAdvertLocked) != 0);
+  CHECK(s.config.rcon_password == "far");
+  CHECK(s.config.map == "ring");  // the map the server opened with
+
+  con.execute("sv_password \"\"; sv_timeout 13\n");  // the game refuses it: all as it was
+  CHECK(!server_configured(s, c, error) && error == "sv_timeout 13 is not for this game");
+  CHECK(password == "secret" && server_public_status(s).locked && s.config.timeout_s == 40);
+  con.execute("sv_timeout 50; sv_floodprot fast\n");  // the core refuses it
+  CHECK(!server_configured(s, c, error) && error.find("sv_floodprot") == 0);
+  CHECK(password == "secret" && timeout_s == 40);
+  con.execute("sv_floodprot \"4 2 3\"\n");
+  CHECK_MSG(server_configured(s, c, error), error);
+  CHECK(password.empty() && timeout_s == 50 && !server_public_status(s).locked);
+  CHECK((s.hosting.advert.flags & ge::net::kAdvertLocked) == 0);
+
+  // On the running host a refused value goes back to the last one taken, and only that one.
+  TakenSettings taken;
+  CHECK(server_take_settings(s, c, con.cvars(), taken).empty() && !taken.empty());
+  con.execute("sv_password again; sv_timeout 13; sv_hostname Later\n");
+  const std::string why = server_take_settings(s, c, con.cvars(), taken);
+  CHECK_MSG(why == "sv_timeout 13 is not for this game. sv_timeout is 50 again.", why);
+  CHECK(con.cvars().find("sv_timeout")->value == "50" && c.timeout_s == 50);
+  CHECK(password == "again" && server_public_status(s).name == "Later");
+  con.execute("sv_timeout 13; sv_floodprot fast\n");  // two at once: both back
+  CHECK(!server_take_settings(s, c, con.cvars(), taken).empty());
+  CHECK(c.timeout_s == 50 && c.floodprot == "4 2 3");
+  con.execute("sv_timeout 60\n");  // and nothing stands in a later change's way
+  CHECK(server_take_settings(s, c, con.cvars(), taken).empty() && timeout_s == 60);
   server_close(s);
 }
 

@@ -379,6 +379,70 @@ void server_frame(Server& s) {
   gn::node_flush(s.node, s.now_us);
 }
 
+bool server_configured(Server& s, const ServerConfig& config, std::string& error) {
+  if (s.state == nullptr) return true;  // the next server_open reads it all
+  FloodRule flood;
+  if (!parse_flood_rule(config.floodprot, flood, error)) return false;
+  ServerConfig next = config;
+  next.map = s.config.map;
+  next.maxclients = s.config.maxclients;
+  next.bots = s.config.bots;
+  next.seed = s.config.seed;
+  next.visibility = s.config.visibility;
+  if (s.game->configured != nullptr && !s.game->configured(s.state, next, error)) return false;
+  s.config = std::move(next);
+  // The listing says the new name and lock from its next answer on.
+  if (s.hosting.node == nullptr) return true;
+  gn::HostingConfig& hc = s.hosting.config;
+  hc.name = s.config.hostname;
+  hc.locked = !s.config.password.empty();
+  gn::advert_name(s.hosting.advert, hc.name.c_str());
+  s.hosting.advert.flags = static_cast<uint8_t>((s.hosting.advert.flags & ~gn::kAdvertLocked) |
+                                                (hc.locked ? gn::kAdvertLocked : 0));
+  return true;
+}
+
+std::string server_take_settings(Server& s, const ServerConfig& config, cn::Cvars& cvars,
+                                 TakenSettings& taken) {
+  const auto note = [&] {
+    for (const cn::Cvar* v : cvars.sorted())
+      if ((v->flags & cn::kServer) != 0) taken[v->name] = v->value;
+  };
+  std::string error;
+  if (taken.empty() || server_configured(s, config, error)) {
+    note();
+    return {};
+  }
+  // Of the values that moved since, the refused one is the one whose return ends the refusal or
+  // brings on the next one's; the others stay as set.
+  std::vector<cn::Cvar*> moved;
+  for (cn::Cvar* v : cvars.sorted()) {
+    const auto was = taken.find(v->name);
+    if (was != taken.end() && was->second != v->value) moved.push_back(v);
+  }
+  std::string said, refused = error;
+  for (size_t i = 0; i < moved.size() && !refused.empty();) {
+    cn::Cvar& v = *moved[i];
+    const std::string now = v.value;
+    cvars.set(v, taken[v.name], cn::Source::code);
+    std::string next;
+    if (!server_configured(s, config, next) && next == refused) {
+      cvars.set(v, now, cn::Source::code);
+      ++i;
+      continue;
+    }
+    said += (said.empty() ? "" : "\n") + refused + ". " + v.name + " is " +
+            (v.value.empty() ? "empty" : v.value) + " again.";
+    refused = next;
+    moved.erase(moved.begin() + static_cast<std::ptrdiff_t>(i));
+    i = 0;
+  }
+  if (!refused.empty())
+    said += (said.empty() ? "" : "\n") + refused + ". The server keeps the settings it had.";
+  note();
+  return said;
+}
+
 bool server_set_seats(Server& s, int seats, std::string& error) {
   const ServerGame& game = *s.game;
   const int most = game.max_clients < kMaxClients ? game.max_clients : kMaxClients;

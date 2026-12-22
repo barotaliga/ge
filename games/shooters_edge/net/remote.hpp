@@ -212,13 +212,12 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   double frame_old_s = -1, frame_new_s = -1;  // lerp: the last two frames' times (network clock)
   const std::vector<sh::BrushModel>* world = nullptr;  // prediction: the level's models ([0] world)
   std::string server_name;                             // as asked ("host:port")
-  std::string asked;  // `connect`'s address as typed: a join asked again reads its port anew
-  // The game the window played when it was asked, when (the steady clock, s), and whether a
-  // server answered it: one no server answered is asked again once the game changes.
-  const NetModule* asked_under = nullptr;
+  // The join or the broadcast asked for last, as a console line with the address as typed (asked
+  // again, it reads its port anew), and when (the steady clock, s); "" once left by hand.
+  std::string asked;
   double asked_at_s = 0;
-  bool asked_answered = false;
-  std::string why;                    // why it dropped
+  std::string ask_again;  // `asked`, to run next frame in the game just opened (remote_leave_game)
+  std::string why;        // why it dropped
   ge::classic::FairFacts fair_facts;  // what an f_ruleset answer says (remote_rulesets.hpp)
   ge::classic::FairReplies fair;      // when the last answer was said
   std::string fakeshaft_seen;         // cl_fakeshaft as last seen: a change in a match is said
@@ -303,6 +302,8 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // A console setting's value by name, for a server's setting bans (Q2ClientConfig::setting);
   // set by add_remote_commands to the window's console.
   std::function<std::string(const std::string& name)> setting;
+  // True while the window plays a level it hosts itself; set by the window (null: never).
+  std::function<bool()> own_level;
   // A setting only the window writes, set by name where the game loaded has it.
   std::function<void(const std::string& name, const std::string& value)> told;
   // The user info settings the player made (`setu`, or `set` on a name flagged so), name and
@@ -433,10 +434,6 @@ std::string remote_queue_step(Remote& r, std::vector<std::string>& said);
 // The window's frame of it: its news printed on the console, and `connect` run once found; then the
 // match recorded on its own (match_record.hpp) and the answers to an rcon sent while not joined.
 void remote_queue_frame(Remote& r, ge::console::Console& con);
-// A join no server answered that went out in another game's protocol than the window's now (asked
-// before the game's folder had opened), given up or not, in its first two minutes:
-// `remote_queue_frame` asks it again in the game's own.
-bool remote_join_outlived_its_game(const Remote& r);
 // What the server stuffed (`stuffed_run`) run in `con`: a Quake II server's as typed
 // (cl_ignore_stufftext filtered it), a QuakeWorld server's as the server's (console.hpp: only the
 // commands a game lets a server run, and only the server's own settings); then the player's own
@@ -457,13 +454,10 @@ void remote_teleporters(Remote& r, const ge::brush::Map* level);
 // Leaves: the server told (a disconnect, three times), the socket closed, the state cleared.
 void remote_disconnect(Remote& r);
 // Another game loaded in the window: the server joined plays the game left, so the window leaves
-// it; with `game_was_open` its join is never asked again in the new game's protocol (only a join
-// asked before any game opened is: remote_join_outlived_its_game).
-inline void remote_leave_game(Remote& r, bool game_was_open) {
-  remote_disconnect(r);
-  r.left = false;  // the new game opens its own title, not a left server's
-  if (game_was_open) r.asked.clear();
-}
+// it. Without `game_was_open` the first game opened: what was asked for before it (a join link
+// followed while a new player's game is copied in) is asked again in the game's own protocol, the
+// server having answered or not; one given up over two minutes ago is not.
+void remote_leave_game(Remote& r, bool game_was_open);
 // One window frame of `wall_s` s: the ticks due run (each sending `r.hands` with `r.view`), every
 // packet read, the drawn state brought up to the newest. `said` takes the stages reached; what
 // every frame read carried (prints, sounds started and stopped, voice, a centre message) is kept

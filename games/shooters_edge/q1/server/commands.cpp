@@ -19,6 +19,18 @@
 
 namespace shooters_edge::server {
 
+void print_to(QcServer& s, uint32_t to, int level, const std::string& text) {
+  NetEvent ev;
+  ev.kind = EventKind::print;
+  ev.to = to;
+  ev.reliable = true;
+  ev.time = s.sv.time;
+  ev.level = level;
+  ev.text = text;
+  s.out.events.push_back(std::move(ev));
+  s.out.events_total++;
+}
+
 namespace {
 
 constexpr int kFlagGodmode = 64, kFlagNotarget = 128;  // the program's `flags` bits
@@ -36,18 +48,6 @@ bool listed(const char* const (&list)[N], const char* w) {
   for (const char* x : list)
     if (std::strcmp(x, w) == 0) return true;
   return false;
-}
-
-void print_to(QcServer& s, uint32_t to, int level, const std::string& text) {
-  NetEvent ev;
-  ev.kind = EventKind::print;
-  ev.to = to;
-  ev.reliable = true;
-  ev.time = s.sv.time;
-  ev.level = level;
-  ev.text = text;
-  s.out.events.push_back(std::move(ev));
-  s.out.events_total++;
 }
 
 bool players_left(const QcServer& s) {

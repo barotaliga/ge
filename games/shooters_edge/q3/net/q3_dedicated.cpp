@@ -42,6 +42,7 @@ int seats_taken(const Game& g) {
 
 // The masters named now, resolved when the names moved; then a heartbeat to each when one is due.
 void beat(Game& g, int64_t now_us, bool force) {
+  if (g.serve.host.socket == &g.idle) return;  // offline: no master is so much as looked up
   std::string named;
   for (const std::string& m : g.masters) named += m + "\n";
   if (named != g.masters_read) {
@@ -63,7 +64,7 @@ void beat(Game& g, int64_t now_us, bool force) {
       }
     }
   }
-  if (g.serve.host.socket == &g.idle || !g.listed) return;
+  if (!g.listed) return;
   const std::string text = ge::gen3::heartbeat_text(kQ3HeartbeatWord);
   const std::vector<uint8_t> packet = ge::gen3::oob_text(text);
   for (const ge::net::Address& to : ge::gen3::beats_due(g.beats, now_us / 1000, seats_taken(g),
@@ -284,6 +285,27 @@ const char* mode_of(int32_t game_type) {
 // Every match here is of Quake III: the hub files its recordings under it.
 std::string variant(const void*) { return "q3"; }
 
+// The core's settings moved while the server runs: the ones the match reads of them, in force at
+// once and told to the clients. The rules' own came line by line (console_line).
+bool configured(void* game, const gs::ServerConfig& c, std::string&) {
+  Game& g = of(game);
+  if (c.password != g.told.password) g.cvars.set("g_password", c.password, con::Source::local);
+  g.serve.host.end.config.rcon_password = c.rcon_password;
+  g.serve.config.host_name = c.hostname;
+  g.timeout_s = static_cast<int32_t>(c.timeout_s);
+  for (std::string& line : settings_for_the_next_start(g.told, c))
+    g.said.push_back(std::move(line));
+  g.told = c;
+  if (g.serve.running) q3_serve_settings_told(g.serve);
+  return true;
+}
+
+// What the rules play by for the setting `name`: their own cvar's value, "" when they have none.
+std::string rule_now(const void* g, const char* name) {
+  const con::Cvar* v = of(g).cvars.find(name);
+  return v != nullptr ? v->value : std::string();
+}
+
 void fill_status(const void* game, ge::net::Status& st) {
   const Game& g = of(game);
   const Q3Serve& s = g.serve;
@@ -496,6 +518,14 @@ const gs::ServerGame& make() {
     static constexpr gs::SettingName kNames[] = {{"rconpassword", "rcon_password"}};
     s.names = kNames;
     s.name_count = int(std::size(kNames));
+    // Then what the rules and their server bind for themselves (g_speed, timelimit).
+    static const std::vector<gs::GameRule> rules = [&s] {
+      std::vector<gs::GameRule> all(all_rules().begin(), all_rules().end());
+      for (const gs::GameRule& r : rules_own_settings("q3", s)) all.push_back(r);
+      return all;
+    }();
+    s.rules = rules.data();
+    s.rule_count = int(rules.size());
     s.create = create;
     s.destroy = destroy;
     s.frame_seconds = frame_seconds;
@@ -520,6 +550,9 @@ const gs::ServerGame& make() {
     s.maps = maps;
     s.status = status;
     s.fill_status = fill_status;
+    s.rule_now = rule_now;
+    s.configured = configured;
+    s.default_timeout_s = 200;
     s.variant = variant;
     s.serve = serve;
     s.net_frame = net_frame;

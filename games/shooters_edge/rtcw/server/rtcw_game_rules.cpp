@@ -282,6 +282,19 @@ std::string player_text(const RtcwGameRules& r, int slot) {
          "\\model\\multi\\head\\default\\c1\\4\\hc\\100\\w\\0\\l\\0";
 }
 
+// How the character in `slot` looks, told once it is seated: what a client draws it by.
+void tell_look(RtcwGameRules& r, int slot) {
+  const int32_t owner = r.campaign.cast_in[size_t(slot)];
+  const int32_t text = rtcw_player_text(r.set.release) + slot;
+  if (owner >= int32_t(r.campaign.casts.size())) return;  // a body with no character behind it
+  if (owner < 0 || (owner == r.cast_owner[size_t(slot)] && !r.texts[size_t(text)].empty())) return;
+  const RtcwCampaignCast& cast = r.campaign.casts[size_t(owner)];
+  std::string told = "n\\";
+  told.append(cast.name).append("\\t\\0\\model\\").append(cast.setup.skin);
+  told.append("\\head\\").append(cast.setup.head).append("\\c1\\4\\hc\\100\\w\\0\\l\\0");
+  rtcw_set_text(r, text, std::move(told));
+}
+
 // One client's command through the player move; its own body is out of the space while it
 // moves, so it never stops itself (the caller links it again where it ends).
 constexpr int32_t kClockBehindMs = 1000, kClockAheadMs = 200;
@@ -640,6 +653,7 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
   for (int slot = 1; slot < kRtcwGameClients; ++slot) {
     RtcwEnt& e = r.game.ents[size_t(slot)];
     // The dead are given no command: they lie still, and fall where nothing holds them.
+    if (slot < kRtcwWatchSlots) tell_look(r, slot);
     const bool dead = r.game.clients[size_t(slot)].move_type == gc::kRtcwMoveDead;
     if (!r.campaign.cast_fresh[size_t(slot)] && !dead) continue;
     r.campaign.cast_fresh[size_t(slot)] = false;

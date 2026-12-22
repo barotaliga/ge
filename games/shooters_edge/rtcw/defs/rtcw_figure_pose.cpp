@@ -181,9 +181,11 @@ void add_weapon(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose
   if (!w.barrel.levels.empty())
     add_frames(w.barrel, rest, rolled_tag(w.gun, "tag_barrel", at, pose.barrel_roll), nullptr,
                "barrel", pose, out);
+  const Place muzzle = rolled_tag(w.gun, "tag_flash", at, pose.flash_roll);
+  out->has_muzzle = true;
+  std::copy_n(muzzle.origin.begin(), 3, out->muzzle);
   if (pose.flash && !w.flash.levels.empty())
-    add_frames(w.flash, rest, rolled_tag(w.gun, "tag_flash", at, pose.flash_roll), nullptr, "flash",
-               pose, out);
+    add_frames(w.flash, rest, muzzle, nullptr, "flash", pose, out);
 }
 
 void add_armour(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose,
@@ -224,17 +226,21 @@ void add_spinner(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pos
 
 float rtcw_spinner_yaw(int32_t ms, bool dead) { return dead ? 0.0f : -(float(ms) * 0.3f); }
 
+gen3::FigureClip rtcw_kit_clip(const RtcwClip& clip) {
+  return {.first = clip.first,
+          .count = clip.frames,
+          .repeat = clip.loop_frames,
+          .frame_ms = clip.frame_ms,
+          .lead_ms = clip.initial_ms};
+}
+
 morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms) {
   morph::FramePair out;
   out.from = out.to = clip.first;
   if (clip.frame_ms <= 0 || clip.frames <= 0) return out;
   // The kit's part clock, the clip started at 0 and blended in over its own lead, run as a client
   // runs it but a step each millisecond, so every frame shows on time.
-  const gen3::FigureClip kit{.first = clip.first,
-                             .count = clip.frames,
-                             .repeat = clip.loop_frames,
-                             .frame_ms = clip.frame_ms,
-                             .lead_ms = clip.initial_ms};
+  const gen3::FigureClip kit = rtcw_kit_clip(clip);
   gen3::PartClock part;
   gen3::reset_part(kit, part, 0, 0);
   for (int32_t now = 0; now <= ms; ++now) gen3::run_part(kit, part, 0, now, 1.0f);
@@ -246,29 +252,38 @@ morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms) {
 
 void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosedFigure* out) {
   out->meshes.clear();
+  out->has_muzzle = false;
   Frame fr;
   const float scale = f.files.scale[0];
+  fr.legs.axis = pose.legs_axes;
   if (scale != 0) {
-    for (int k = 0; k < 3; ++k) fr.legs.axis[size_t(k)][size_t(k)] = f.files.scale[size_t(k)];
+    for (size_t k = 0; k < 3; ++k)
+      for (float& c : fr.legs.axis[k]) c *= f.files.scale[k];
     fr.legs.origin[2] = -gen3::kFigureFootDrop * (1.0f - f.files.scale[2]);
   }
-  fr.legs_frames = frames_of(f, pose.legs_clip, pose.legs_ms);
-  fr.torso_frames = frames_of(f, pose.torso_clip, pose.torso_ms);
+  fr.legs_frames = pose.timed ? pose.legs_frames : frames_of(f, pose.legs_clip, pose.legs_ms);
+  fr.torso_frames = pose.timed ? pose.torso_frames : frames_of(f, pose.torso_clip, pose.torso_ms);
   const morph::FramePair rest{};
 
   if (f.files.skeletal) {
     morph::BonePose bp;
     bp.legs = fr.legs_frames;
     bp.torso = fr.torso_frames;
+    bp.torso_axes = pose.torso_axes;
     morph::pose_bones(f.body, bp, &fr.bones);
     add_body(f, fr, pose, out);
     fr.torso = fr.legs;
-    fr.head = body_tag(f, fr, "tag_head");
+    morph::TagPose tag, turn;
+    turn.axis = pose.head_axes;
+    fr.head = morph::bone_tag(f.body, fr.bones, "tag_head", 0, &tag) < 0
+                  ? fr.legs
+                  : morph::hung_on(fr.legs, tag, turn);
   } else if (!f.legs.levels.empty() && !f.torso.levels.empty()) {
     // Two models: the kit's tag chain hangs the torso on the legs and the head on the torso.
     gen3::FigurePose chain;
-    for (gen3::FigureAxes* axes : {&chain.legs, &chain.torso, &chain.head})
-      for (int k = 0; k < 3; ++k) (*axes)[size_t(k)][size_t(k)] = 1;
+    chain.legs = pose.legs_axes;
+    chain.torso = pose.torso_axes;
+    chain.head = pose.head_axes;
     chain.legs_before = fr.legs_frames.from;
     chain.legs_frame = fr.legs_frames.to;
     chain.legs_back = 1.0f - fr.legs_frames.part;

@@ -34,6 +34,7 @@
 #include "server/server.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/net/server_words.hpp"
 #include "shooters_edge/q1/net/qw_browse.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_endpoint_cfg.hpp"
@@ -587,4 +588,16 @@ TEST(classic_game_the_server_console_answers_the_admin_words) {
   for (const std::string& l : said) named += l.find("visitor") != std::string::npos ? 1 : 0;
   CHECK_MSG(named == 2, std::to_string(named) + " lines name the player");
   CHECK(r.s.game->console(r.s.state, "kick visitor"));
+  // A word nobody knows is left to the server's own console to answer, once.
+  said.clear();
+  CHECK(!r.s.game->console(r.s.state, "nosuchword"));
+  r.s.game->console_lines(r.s.state, said);
+  for (const std::string& l : said) CHECK_MSG(l.find("nosuchword") == std::string::npos, l);
+  // Every word the console lists is one the server takes (`say` and the map's words want more
+  // than their name).
+  for (const ge::server::GameWord& w : se::kQwServerWords) {
+    const std::string word = w.name;
+    if (word == "say" || word == "map" || word == "changelevel" || word == "restart") continue;
+    CHECK_MSG(r.s.game->console(r.s.state, word), word + " is listed and refused");
+  }
 }

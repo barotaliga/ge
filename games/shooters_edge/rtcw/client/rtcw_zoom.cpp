@@ -1,0 +1,132 @@
+// Return to Castle Wolfenstein's scopes and binoculars (rtcw_zoom.hpp).
+//
+// ge:summary Return to Castle Wolfenstein's zoom: each lens's range, the view's width and turn
+// ge:keywords rtcw rtcw_zoom zoom scope binoculars fov zoom-step zoom-sway mouse-sensitivity
+// ge:skill shooter camera classic
+// ge:test tests/rtcw_select_test.cpp
+#include "shooters_edge/rtcw/client/rtcw_zoom.hpp"
+
+#include "core/libm/libm.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+
+#include <algorithm>
+
+namespace shooters_edge::client {
+
+namespace gc = ge::classic;
+namespace libm = ge::core::libm;
+
+namespace {
+
+constexpr int32_t kEntityBinoculars = 0x400000;  // the player state's: held to the eyes
+constexpr int32_t kOpenMs = 150;                 // the binoculars up or down
+constexpr float kMountedWidth = 55;              // behind a mounted gun
+constexpr double kPi = 3.14159265358979323846;
+
+struct Lens {
+  float widest, narrowest;  // degrees
+  int32_t flash_ms;
+};
+constexpr Lens kLenses[] = {
+    {.widest = 0, .narrowest = 0, .flash_ms = 0},
+    {.widest = 36, .narrowest = 8, .flash_ms = 0},  // the binoculars
+    {.widest = 20, .narrowest = 4, .flash_ms = 900},
+    {.widest = 60, .narrowest = 20, .flash_ms = 800},
+    {.widest = 55, .narrowest = 55, .flash_ms = 1},
+};
+
+float within(RtcwLens lens, float width) {
+  const Lens& l = kLenses[size_t(lens)];
+  return std::clamp(width, l.narrowest, l.widest);
+}
+
+// The binoculars go up and down with the player state, and a dead man drops everything.
+void follow(RtcwZoom& zoom, const RtcwZoomSettings& set, const gc::RtcwPlayerState& ps,
+            int32_t now_ms) {
+  const bool up = (ps.entity_flags & kEntityBinoculars) != 0;
+  if (up != zoom.binoculars) {
+    zoom.binoculars = up;
+    zoom.since = now_ms;
+    zoom.width = set.open[size_t(up ? RtcwLens::kBinoculars : rtcw_lens(ps.weapon))];
+  }
+  if (ps.stats[gc::kRtcwStatHealth] > 0) return;
+  zoom.binoculars = false;
+  zoom.since = 0;
+  zoom.width = 0;
+}
+
+float width_of(RtcwZoom& zoom, float fov, int32_t now_ms) {
+  const float open = std::min(1.0f, float(now_ms - zoom.since) / float(kOpenMs));
+  if (zoom.width == 0) return zoom.last_width + open * (fov - zoom.last_width);
+  const float to = std::clamp(zoom.width, 1.0f, 160.0f);
+  zoom.last_width = zoom.binoculars ? fov + open * (to - fov) : to;
+  return zoom.last_width;
+}
+
+// The picture's height in degrees for its width.
+float height_of(float width, float aspect) {
+  const double edge = libm::tan(double(width) * kPi / 360) * double(aspect);
+  return float(2 * libm::atan(edge) * 180 / kPi);
+}
+
+// How fast the mouse turns the view: by the picture's height through the binoculars, by its width
+// through a scope, the night scope half as fast as the others.
+float turn_of(const RtcwZoom& zoom, RtcwLens scope, float height) {
+  constexpr float kPlainHeight = 75, kPlainWidth = 90;
+  if (zoom.binoculars) return height / kPlainHeight;
+  if (zoom.width == 0) return 1;
+  constexpr float kDay = 0.6f, kNight = kDay / 2;
+  return zoom.width / kPlainWidth * (scope == RtcwLens::kSnooper ? kNight : kDay);
+}
+
+}  // namespace
+
+RtcwLens rtcw_lens(int32_t weapon) {
+  if (weapon == gc::kRtcwWeaponSniperrifle) return RtcwLens::kSniper;
+  if (weapon == gc::kRtcwWeaponSnooperscope) return RtcwLens::kSnooper;
+  return weapon == gc::kRtcwWeaponFg42scope ? RtcwLens::kFg42 : RtcwLens::kNone;
+}
+
+void rtcw_zoom_weapon(RtcwZoom& zoom, const RtcwZoomSettings& set, int32_t from, int32_t to,
+                      int32_t now_ms) {
+  if (from == to) return;
+  const RtcwLens lens = rtcw_lens(to);
+  zoom.flash_ms = kLenses[size_t(lens)].flash_ms;
+  zoom.width = 0;
+  if (lens == RtcwLens::kNone) return;
+  zoom.width = within(lens, set.open[size_t(lens)]);
+  zoom.since = now_ms;
+}
+
+void rtcw_zoom_key(RtcwZoom& zoom, const RtcwZoomSettings& set, int32_t weapon, bool closer) {
+  RtcwLens lens = rtcw_lens(weapon);
+  if (lens == RtcwLens::kNone && zoom.binoculars) lens = RtcwLens::kBinoculars;
+  if (lens == RtcwLens::kNone) return;
+  const float step = set.step[size_t(lens)];
+  zoom.width = within(lens, zoom.width + (closer ? -step : step));
+}
+
+RtcwZoomView rtcw_zoom_view(RtcwZoom& zoom, const RtcwZoomSettings& set,
+                            const gc::RtcwPlayerState& ps, float fov, float aspect,
+                            int32_t now_ms) {
+  follow(zoom, set, ps, now_ms);
+  const bool mounted = (ps.entity_flags & gc::kRtcwFlagMountedGun) != 0;
+  RtcwZoomView view;
+  if (ps.move_type != gc::kRtcwMoveIntermission) {
+    view.fov_x = width_of(zoom, std::clamp(fov, 1.0f, 160.0f), now_ms);
+  }
+  if (mounted) view.fov_x = kMountedWidth;
+  view.fov_y = height_of(view.fov_x, aspect);
+  view.turn = turn_of(zoom, rtcw_lens(ps.weapon), view.fov_y);
+  if (zoom.width != 0 && !mounted) {
+    const ge::shooter::Vec3f sway = gc::rtcw_sp_sway({}, ps.aim_spread, now_ms);
+    view.sway_pitch = sway.x;
+    view.sway_yaw = sway.y;
+  }
+  return view;
+}
+
+}  // namespace shooters_edge::client

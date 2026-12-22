@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "gen3/serve_impl.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 #include "shooters_edge/rtcw/server/rtcw_save.hpp"
@@ -25,6 +26,7 @@ using ge::gen3::serve_pair;
 template <RtcwRelease R>
 void RtcwServe<R>::rules_start(bool restart, uint32_t seed, const std::string& /*server_info*/) {
   if (!restart) rules.rounds = {};
+  if (this->config.settings) sv::rtcw_match_settings_start(*this->config.settings, settings_told);
   sv::rtcw_rules_start(rules, this->entities, collide, this->time, seed);
 }
 template <RtcwRelease R>
@@ -38,6 +40,8 @@ void RtcwServe<R>::rules_frame(int32_t level_ms) {
     this->time = rules.game.level_time;
   else
     sv::rtcw_rules_frame(rules, level_ms);
+  if (this->config.settings)
+    sv::rtcw_match_settings_tell(*this->config.settings, settings_told, rules.out);
   if (rules.campaign.leave != sv::RtcwLeaveNow::kNothing) leaves = rules.campaign.leave;
   for (sv::RtcwOwnSave& s : std::exchange(rules.saves, {})) {
     if (s.slot == sv::kRtcwSaveCurrent) last_save = s.bytes;
@@ -122,6 +126,15 @@ bool RtcwServe<R>::rules_console(const std::vector<std::string_view>& words) {
                              : sv::rtcw_match_ordered(rules, words);
 }
 template <RtcwRelease R>
+bool RtcwServe<R>::rules_console_line(const std::string& /*line*/,
+                                      const std::vector<std::string>& words) {
+  if (!this->config.settings || words.size() != 2) return false;
+  ge::console::Cvar* setting = this->config.settings->find(words[0]);
+  if (!setting) return false;
+  this->config.settings->set(*setting, words[1], ge::console::Source::local);
+  return true;
+}
+template <RtcwRelease R>
 void RtcwServe<R>::rules_warmup_until(int32_t level_ms) {
   constexpr int32_t kTextCount = 5;
   if (!rules.game.single()) sv::rtcw_set_text(rules, kTextCount, std::to_string(level_ms));
@@ -165,6 +178,7 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
   serve_pair(info, "sv_maxclients", std::to_string(rules.set.max_clients));
   serve_pair(info, "protocol", std::to_string(gc::rtcw_protocol(R)));
   serve_pair(info, "g_gameskill", std::to_string(rules.set.skill));
+  if (this->config.settings) sv::rtcw_match_settings_show(*this->config.settings, info);
   serve_pair(info, "gamename", "main");
   serve_pair(info, "status", sv::phase_status(this->serve_phase()));
 }
@@ -200,6 +214,8 @@ bool rtcw_serve_open(RtcwServe<R>& serve, ge::net::Transport& socket, const Rtcw
   serve.rules.set = config.rules;
   serve.rules.set.release = R;
   serve.rules.set.max_clients = max_clients;
+  if (config.settings && R == RtcwRelease::kMulti)
+    sv::rtcw_match_settings_add(*config.settings, serve.rules.set);
   if (!gen3_host_open(serve.host, socket, config.host, error)) return false;
   serve.serve_open(gc::kRtcwMaxEntities, kRtcwMaxClients);
   return true;

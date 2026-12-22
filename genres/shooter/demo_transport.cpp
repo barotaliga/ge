@@ -7,6 +7,8 @@
 #include "shooter/demo_transport.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <utility>
 
@@ -104,8 +106,18 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
   console.add_command("demo_speed",
                       "demo_speed <x>: Sets the playing demo's speed, from 0 to 20; 0 pauses it.",
                       [&p](Con& c, const CArgs& a) {
-                        if (a.size() > 1) p.speed = std::clamp(std::atof(a[1].c_str()), 0.0, 20.0);
-                        c.print("demo_speed " + std::to_string(p.speed));
+                        if (a.size() > 1) {
+                          char* end = nullptr;
+                          const double x = std::strtod(a[1].c_str(), &end);
+                          if (end == a[1].c_str() || *end != '\0' || !std::isfinite(x)) {
+                            c.print("demo_speed takes a number from 0 to 20 (demo_speed 2)");
+                            return;
+                          }
+                          p.speed = std::clamp(x, 0.0, 20.0);
+                        }
+                        char said[48];
+                        std::snprintf(said, sizeof said, "demo_speed %g", p.speed);
+                        c.print(said);
                       });
   console.set_command_related("demo_speed", "demo_pause");
   console.add_command(

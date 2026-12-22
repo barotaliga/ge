@@ -287,7 +287,8 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   CHECK(v.find("v_damagecshift_frac")->value == "0.2" && w.picture.damage_frac == 0.2);
   v.set("gl_swapinterval", "1", con::Source::local);  // its spelling of the window's vsync
   CHECK(v.find("vid_vsync")->value == "1");
-  CHECK(w.console.has_command("demo"));  // its spelling of playdemo
+  CHECK(w.console.has_command("demo"));  // its spellings of playdemo
+  CHECK(w.console.has_command("demomap"));
   CHECK(!w.console.has_command("s_restart"));
   CHECK(v.find("maxplayers") == nullptr && v.synonym("maxplayers") == nullptr);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {});
@@ -577,6 +578,24 @@ TEST(quake_twos_screenshots_are_numbered_quake000_up) {
   CHECK(w.shots.name_template == "shotXX");
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], b);  // one setting: the player's
   CHECK(v.find("scr_template")->value == "shotXX" && w.shots.name_template == "shotXX");
+}
+
+// Quake II's `serverrecord` and `serverstop` are `record` and `stop` while it is loaded, never a
+// line of chat; Quake has neither.
+TEST(q2_server_recording_words_are_the_window_s_record_and_stop) {
+  for (const pr::GameProfile& g : pr::kGameProfiles) {
+    Window w(g);
+    std::string ran;
+    for (const char* word : {"record", "stop"})
+      w.console.add_command(word, "", [&ran](ge::console::Console&, const ge::console::Args& a) {
+        ran += a[0] + (a.size() > 1 ? " " + a[1] : "") + ";";
+      });
+    w.console.execute("serverrecord m1");
+    w.console.execute("serverstop");
+    const size_t ends = ran.find(" m1;");
+    CHECK_MSG((ends != std::string::npos) == (std::string_view(g.id) == "q2"),
+              std::string(g.id) + ": " + ran);
+  }
 }
 
 // Quake II's words for the menu's pages run ours while it is loaded: its default F2, F3 and F5

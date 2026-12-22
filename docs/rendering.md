@@ -2108,6 +2108,10 @@ colour along its reflected ray and the share that colour counts for.
   particles, the rain. The frame of lag is not seen at 60 Hz; the march reprojects each step
   into the last frame's view (`prev_view_proj` and the eye's move), so a turning camera mirrors
   the right pixel.
+- **How much is kept** (`MirrorKeep`): the pass writes every pixel of the render, so a game asks for
+  what the next frame can read: `full` for a true mirror in view or a pool, `half` (a quarter of the
+  pixels) when only rough surfaces reflect, `none` when nothing in view does, which costs nothing.
+  The next frame binds `mirror_view` of what was kept, so an older picture is never read.
 - **The march**: 24 steps from the surface, growing with the distance out to 120 m, then five
   halvings down onto the kept surface; a step behind it by more than its thickness (half a metre,
   more far off) passes behind it. A rough surface takes four taps round the hit, spread by its

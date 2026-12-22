@@ -442,6 +442,7 @@ temperatures from 150 to 45,000 K; the container's release build, one call):
 | What a wavelength gives whatever the temperature worked out once (the observer's weights, Planck's scale) | 35.7 → 5.8 µs | `render/blackbody.cpp` |
 | The last eight temperatures' answers kept: torches share one, and a blast's colour and candela ask for the same | 5.8 → 0.01 µs when it is among them | `render/blackbody.cpp` |
 | A flame's waver worked out without its light's colour | 35.7 µs a flame drawn → none | `render/flame.cpp` |
+| A cooling light (a blast's, a muzzle flash's) read between two kept temperatures 8 K apart (`heat_light`; within two thousandths, held by a test) | 5.9 → 0.02 µs (0.07 while the temperatures are first met) | `render/explosion.cpp`, `render/muzzle.cpp` |
 
 Together on the M3 Max (Quake III's `four`, the modern look, three runs each way): the median CPU
 frame 4.15 → 2.55 ms at 480x270, `world.extras` 0.88 → 0.02 ms. At 2560x1440 with every frame played
@@ -487,6 +488,13 @@ Before, the start drew nothing for about 12 s: the first world made before the w
 (3.3 s: 1.65 s waiting on Dawn's pipeline compiles, 1.3 s of PNG decode, the rest hashing), the
 pictures and the enhance run's start (0.8 s and 0.95 s, both hashing the pack), then the same
 world made again when the background run ended with every stage up to date.
+
+**The models' upload.** `create_morph` wrote every frame's vertices, then the 4096-texel-wide skin
+atlas a texel at a time, on one thread: 20.8 of Quake demo1's 162 ms load on the M3 Max. Each part's
+place is now known first (`pack_morph_models`), so frames and skins are written side by side; a
+normal's rounding calls no library function, and the atlas's empty texels are never written. The
+bytes are the same (a test, with one worker and with eight). 1.6 million vertices and 90 skins in the
+container's four threads: 37–67 → 11–13 ms, 23–37 ms on one thread.
 
 ## Shooter's Edge's server frame
 
@@ -538,6 +546,14 @@ in them did work the picture never showed:
 - **The air round a flame.** Most of a flame's bounding sphere is empty, and each of a ray's 14 steps
   there drew the spine's sway (four hashes) before it was told so; the sway's widest is now tested
   first.
+- **The smoke of a blast that fills the view.** Every pixel of a ball worked out the sun and the sky
+  on it, the eye's exposure and the fire's light at its heart, one answer for the whole ball, and
+  every pixel of a puff or a speck its heat's light and the sky's: the vertices do it now, once a
+  quad. Each step in the smoke read the billows twice more toward the sun even in a closed room,
+  where no sun comes in, and looked up the light of fire that had gone out: both are left out. On the
+  container's software adapter at 960x540, a ball near the eye in a closed room took 69 to 49 ms at
+  half a second and 68 to 49 ms at one and a half (the frame less the same frame without it); in the
+  open, about the same as before.
 - **The air over lava and slime.** `liquid.air` was a pass of its own over the surfaces' three
   targets, opened even with no air to draw; it draws on in the `liquid` pass now, whose time holds
   both.

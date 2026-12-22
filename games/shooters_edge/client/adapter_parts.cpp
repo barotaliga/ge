@@ -14,9 +14,11 @@
 #include <utility>
 
 #include "progs/layout.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::client::parts {
@@ -134,11 +136,20 @@ GameModes modes(const GameAdapter& self) {
           .multi = !self.game->multiplayer_programs.empty()};
 }
 
-std::vector<ge::brush::MapPicture> map_textures(const GameAdapter&, const SearchPath& files,
+void material_reading(const GameAdapter& self, const SearchPath& files, std::string_view map,
+                      ge::brush::MaterialOptions& options) {
+  if (self.game == nullptr) return;
+  options.rules = content::material_rules_of_map(profiles::content_of(*self.game), map);
+  if (self.material_options != nullptr) self.material_options(self, files, map, options);
+}
+
+std::vector<ge::brush::MapPicture> map_textures(const GameAdapter& self, const SearchPath& files,
                                                 std::string_view map,
                                                 std::span<const uint8_t> map_file,
                                                 std::vector<uint8_t>& store) {
-  return content::map_textures(files, map, map_file, store);
+  ge::brush::MaterialOptions reads;
+  material_reading(self, files, map, reads);
+  return content::map_textures(files, map, map_file, store, false, reads);
 }
 
 std::vector<std::string> list_demos(const GameAdapter& self, const SearchPath& files) {

@@ -20,15 +20,41 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VertexOut {
   return out;
 }
 
+// How far from the eye the surface at depth `z` lies along the pixel position `at` (the full
+// picture's pixels), m; 0 where nothing was drawn.
+fn distance_at(at: vec2f, z: f32) -> f32 {
+  if (z <= 0.0) {
+    return 0.0;
+  }
+  let uv = at * frame.size.zw;
+  let w = frame.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
+  return length(w.xyz / w.w);
+}
+
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let px = vec2i(in.position.xy);
   let z = textureLoad(depth, px, 0);
-  var dist = 0.0;
-  if (z > 0.0) {
-    let uv = in.position.xy * frame.size.zw;
-    let w = frame.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
-    dist = length(w.xyz / w.w);
+  return vec4f(textureLoad(hdr, px, 0).rgb, distance_at(in.position.xy, z));
+}
+
+// HALF THE SIZE, for rough surfaces alone: the mean of the texel's four pixels and the distance of
+// the nearest (the depth's greatest: it is reversed), so a thin thing in front is still met.
+@fragment
+fn fs_half(in: VertexOut) -> @location(0) vec4f {
+  let last = vec2i(textureDimensions(depth)) - 1;
+  let first = vec2i(in.position.xy) * 2;
+  var colour = vec3f(0.0);
+  var z = 0.0;
+  var at = first;
+  for (var i = 0; i < 4; i++) {
+    let px = min(first + vec2i(i & 1, i >> 1), last);
+    colour += textureLoad(hdr, px, 0).rgb;
+    let near = textureLoad(depth, px, 0);
+    if (near > z) {
+      z = near;
+      at = px;
+    }
   }
-  return vec4f(textureLoad(hdr, px, 0).rgb, dist);
+  return vec4f(colour * 0.25, distance_at(vec2f(at) + 0.5, z));
 }

@@ -30,6 +30,9 @@ bool is_endpoint_rule(const std::string& name);
 std::string qw_recorded(void* game, const ge::server::ServerConfig& c, const std::string& path);
 // The endpoint's own settings from the rules: false with `error` on a value out of range.
 bool endpoint_settings(const ge::server::ServerConfig& c, ServerConfig& cfg, std::string& error);
+// Those with the core's own (its name, passwords, silence and flood limits) and what the server
+// info says of the place it stands: read as the server is made, and again when one moves.
+bool server_settings(const ge::server::ServerConfig& c, ServerConfig& cfg, std::string& error);
 // The stream port's settings from the rules: false with `error` on a value out of range.
 bool qtv_settings(const ge::server::ServerConfig& c, int& port, QtvConfig& q, std::string& error);
 

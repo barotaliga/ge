@@ -29,7 +29,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
 | cvar.cg_ignore | cg_ignore "0" (none) | debugging switch that ignores client game frames (does nothing visible) | game | missing | rank 3: no RTCW client game; cvar not registered |
-| cvar.cg_autoswitch | cg_autoswitch "2" (archive) | switch to a newly picked-up weapon (0 off, 1 always, 2 only if better) | game | missing | rank 1: no RTCW client game; cvar not registered |
+| cvar.cg_autoswitch | cg_autoswitch "2" (archive) | switch to a newly picked-up weapon (0 off, 1 always, 2 only if better) | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
 | cvar.cg_drawGun | cg_drawGun "1" (archive) | draw the first-person weapon | game | missing | rank 1: no RTCW client game; cvar not registered |
 | cvar.cg_drawGamemodels | cg_drawGamemodels "1" (cheat) | draw the map's static game models (cheat) | game | missing | rank 1: no RTCW client game; cvar not registered |
 | cvar.cg_drawFPGun | cg_drawFPGun "1" (archive) | draw the held weapon in first person (separate from the 2D off switch) | game | missing | rank 1: no RTCW client game; cvar not registered |
@@ -37,14 +37,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_cursorHints | cg_cursorHints "1" (archive) | style of the use/hint icon under the crosshair: 0 off, 1 size pulse, 2 one-way pulse, 3 alpha pulse, 4+ still | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_hintFadeTime | SP: cg_hintFadeTime "500" (archive) | time in ms a cursor hint takes to fade | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_zoomfov | cg_zoomfov "22.5" (archive) | field of view used when zoomed without a scoped weapon | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_zoomDefaultBinoc | cg_zoomDefaultBinoc "22.5" (archive) | starting zoom fov of the binoculars | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_zoomDefaultSniper | cg_zoomDefaultSniper "15"/"20" (archive) | starting zoom fov of the sniper rifle scope | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_zoomDefaultSnooper | cg_zoomDefaultSnooper "40" (archive) | starting zoom fov of the snooper rifle scope | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_zoomDefaultFG | cg_zoomDefaultFG "55" (archive) | starting zoom fov of the FG42 scope | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_zoomStepBinoc | cg_zoomStepBinoc "3" (archive) | fov step per zoom in/out with binoculars | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_zoomStepSniper | cg_zoomStepSniper "2" (archive) | fov step per zoom in/out with the sniper scope | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_zoomStepSnooper | cg_zoomStepSnooper "5" (archive) | fov step per zoom in/out with the snooper scope | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_zoomStepFG | cg_zoomStepFG "10" (archive) | fov step per zoom in/out with the FG42 scope | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_zoomDefaultBinoc | cg_zoomDefaultBinoc "22.5" (archive) | starting zoom fov of the binoculars | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
+| cvar.cg_zoomDefaultSniper | cg_zoomDefaultSniper "15"/"20" (archive) | starting zoom fov of the sniper rifle scope | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
+| cvar.cg_zoomDefaultSnooper | cg_zoomDefaultSnooper "40" (archive) | starting zoom fov of the snooper rifle scope | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
+| cvar.cg_zoomDefaultFG | cg_zoomDefaultFG "55" (archive) | starting zoom fov of the FG42 scope | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
+| cvar.cg_zoomStepBinoc | cg_zoomStepBinoc "3" (archive) | fov step per zoom in/out with binoculars | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
+| cvar.cg_zoomStepSniper | cg_zoomStepSniper "2" (archive) | fov step per zoom in/out with the sniper scope | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
+| cvar.cg_zoomStepSnooper | cg_zoomStepSnooper "5" (archive) | fov step per zoom in/out with the snooper scope | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
+| cvar.cg_zoomStepFG | cg_zoomStepFG "10" (archive) | fov step per zoom in/out with the FG42 scope | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
 | cvar.cg_fov | cg_fov "90" (archive+cheat/archive) | horizontal field of view | game | missing | rank 1: no RTCW client game; cvar not registered |
 | cvar.cg_viewsize | cg_viewsize "100" (archive) | size of the 3D view as a percentage of the screen (sizeup/sizedown) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_letterbox | cg_letterbox "0" (temp) | cinematic letterbox bars (set by cameras) | game | missing | rank 2: no RTCW client game; cvar not registered |
@@ -67,9 +67,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_drawCrosshairPickups | cg_drawCrosshairPickups "1" (archive) | show pickup names/icons under the crosshair | game | missing | rank 1: no RTCW client game; cvar not registered |
 | cvar.cg_drawRewards | cg_drawRewards "1" (archive) | draw reward medals (also reused as a flame chunk debug threshold) | game | missing | rank 1: no RTCW client game; cvar not registered |
 | cvar.cg_hudAlpha | cg_hudAlpha "0.8"/"1" (archive) | opacity of the HUD | game | missing | rank 1: no RTCW client game; cvar not registered |
-| cvar.cg_useWeapsForZoom | cg_useWeapsForZoom "1" (archive) | next/previous weapon keys zoom in and out while scoped | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_weaponCycleDelay | cg_weaponCycleDelay "150" (archive) | ms between weapon cycle steps | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_cycleAllWeaps | cg_cycleAllWeaps "1" (archive) | weapnext/weapprev cycle through every weapon, not only the current bank | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_useWeapsForZoom | cg_useWeapsForZoom "1" (archive) | next/previous weapon keys zoom in and out while scoped | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
+| cvar.cg_weaponCycleDelay | cg_weaponCycleDelay "150" (archive) | ms between weapon cycle steps | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
+| cvar.cg_cycleAllWeaps | cg_cycleAllWeaps "1" (archive) | weapnext/weapprev cycle through every weapon, not only the current bank | game | not-taken | docs/goals/M77j.md: the setting changes nothing in the game |
 | cvar.cg_drawAllWeaps | cg_drawAllWeaps "1" (archive) | draw every owned weapon in the weapon selection bar | game | missing | rank 1: no RTCW client game; cvar not registered |
 | cvar.cg_crosshairSize | cg_crosshairSize "24"/"48" (archive) | crosshair size in virtual pixels | game | missing | rank 1: no RTCW client game; cvar not registered |
 | cvar.cg_crosshairAlpha | SP: cg_crosshairAlpha "0.5" (archive) | crosshair opacity | game | missing | rank 2: no RTCW client game; cvar not registered |
@@ -164,7 +164,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_animState | cg_animState "0" (cheat) | force an animation state for testing (cheat) | game | missing | rank 3: no RTCW client game; cvar not registered |
 | cvar.g_missionStats | g_missionStats "0" (rom) | mission statistics string shown on the loading and exit screens | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cl_waitForFire | cl_waitForFire "0" (rom) | set while the loading screen waits for "press fire to continue" | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_loadWeaponSelect | SP: cg_loadWeaponSelect "0" (rom) | weapon to select after loading a saved game | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_loadWeaponSelect | SP: cg_loadWeaponSelect "0" (rom) | weapon to select after loading a saved game | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
 | cvar.com_expectedhunkusage | com_expectedhunkusage "0" (rom) | expected memory use of the map for the loading bar | game | missing | rank 3: no RTCW client game; cvar not registered |
 | cvar.mp_playerType | mp_playerType "0" (none) | limbo choice: class | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.mp_team | mp_team "0" (none) | limbo choice: team | game | missing | rank 2: no RTCW client game; cvar not registered |
@@ -212,20 +212,20 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cmd.minus_scores | -scores | hide the scoreboard | game | missing | rank 2: no RTCW client game commands |
 | cmd.plus_inventory | +inventory | show the inventory/items list while held | game | missing | rank 2: no RTCW client game commands |
 | cmd.minus_inventory | -inventory | hide the inventory | game | missing | rank 2: no RTCW client game commands |
-| cmd.zoomin | zoomin | zoom a scoped weapon or binoculars in one step | game | missing | rank 1: no RTCW client game commands |
-| cmd.zoomout | zoomout | zoom out one step | game | missing | rank 1: no RTCW client game commands |
+| cmd.zoomin | zoomin | zoom a scoped weapon or binoculars in one step | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
+| cmd.zoomout | zoomout | zoom out one step | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
 | cmd.sizeup | sizeup | grow the 3D view by 10 percent | game | missing | rank 2: no RTCW client game commands |
 | cmd.sizedown | sizedown | shrink the 3D view by 10 percent | game | missing | rank 2: no RTCW client game commands |
-| cmd.weaplastused | weaplastused | switch to the previously used weapon | game | missing | rank 2: no RTCW client game commands |
-| cmd.weapnextinbank | weapnextinbank | next weapon in the current weapon bank | game | missing | rank 2: no RTCW client game commands |
-| cmd.weapprevinbank | weapprevinbank | previous weapon in the current weapon bank | game | missing | rank 2: no RTCW client game commands |
-| cmd.weapnext | weapnext | next weapon (all banks with cg_cycleAllWeaps) | game | missing | rank 1: no RTCW client game commands |
-| cmd.weapprev | weapprev | previous weapon | game | missing | rank 1: no RTCW client game commands |
-| cmd.weapalt | weapalt | switch to the alternate mode of the weapon (silencer, scope, rifle grenade, akimbo) | game | missing | rank 1: no RTCW client game commands |
-| cmd.weapon | weapon | select a weapon by number | game | missing | rank 1: no RTCW client game commands |
-| cmd.weaponbank | weaponbank | select a weapon bank by number, cycling within it | game | missing | rank 2: no RTCW client game commands |
-| cmd.itemnext | itemnext | next holdable item | game | missing | rank 2: no RTCW client game commands |
-| cmd.itemprev | itemprev | previous holdable item | game | missing | rank 2: no RTCW client game commands |
+| cmd.weaplastused | weaplastused | switch to the previously used weapon | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
+| cmd.weapnextinbank | weapnextinbank | next weapon in the current weapon bank | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
+| cmd.weapprevinbank | weapprevinbank | previous weapon in the current weapon bank | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
+| cmd.weapnext | weapnext | next weapon (all banks with cg_cycleAllWeaps) | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
+| cmd.weapprev | weapprev | previous weapon | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
+| cmd.weapalt | weapalt | switch to the alternate mode of the weapon (silencer, scope, rifle grenade, akimbo) | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
+| cmd.weapon | weapon | select a weapon by number | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
+| cmd.weaponbank | weaponbank | select a weapon bank by number, cycling within it | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
+| cmd.itemnext | itemnext | next holdable item | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
+| cmd.itemprev | itemprev | previous holdable item | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
 | cmd.item | item | select a holdable item by number | game | missing | rank 2: no RTCW client game commands |
 | cmd.tell_target | tell_target | send a private message to the player under the crosshair | game | missing | rank 2: no RTCW client game commands |
 | cmd.tell_attacker | tell_attacker | send a private message to the last attacker | game | missing | rank 2: no RTCW client game commands |
@@ -389,13 +389,13 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.item_pickup | EV_ITEM_PICKUP | item picked up: pickup sound, the pickup line on the HUD, weapon auto-switch | game | missing | rank 1: no RTCW client game event handling |
 | ev.item_pickup_quiet | EV_ITEM_PICKUP_QUIET | silent pickup (no sound) with the HUD line | game | missing | rank 1: no RTCW client game event handling |
 | ev.global_item_pickup | EV_GLOBAL_ITEM_PICKUP | pickup sound heard by everyone (powerups) | game | missing | rank 2: no RTCW client game event handling |
-| ev.noitem | EV_NOITEM | a holdable item ran out: switch to the next one | game | missing | rank 2: no RTCW client game event handling |
-| ev.noammo | EV_NOAMMO | out of ammo: click sound and a weapon change | game | missing | rank 2: no RTCW client game event handling |
+| ev.noitem | EV_NOITEM | a holdable item ran out: switch to the next one | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
+| ev.noammo | EV_NOAMMO | out of ammo: click sound and a weapon change | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
 | ev.emptyclip | EV_EMPTYCLIP | clip emptied (no effect) | game | missing | rank 3: no RTCW client game event handling |
 | ev.fill_clip | EV_FILL_CLIP | reload sound of the weapon | game | missing | rank 2: no RTCW client game event handling |
 | ev.mg42_fixed | MP: EV_MG42_FIXED | the mounted MG42 was repaired: sound | game | missing | rank 2: no RTCW client game event handling |
 | ev.weap_overheat | EV_WEAP_OVERHEAT | weapon overheated: its overheat sound | game | missing | rank 2: no RTCW client game event handling |
-| ev.change_weapon | EV_CHANGE_WEAPON | weapon switched (MP: switch sound) | game | missing | rank 2: no RTCW client game event handling |
+| ev.change_weapon | EV_CHANGE_WEAPON | weapon switched (MP: switch sound) | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
 | ev.fire_weapon | EV_FIRE_WEAPON | weapon fired: muzzle flash, sound, brass, recoil | game | missing | rank 1: no RTCW client game event handling |
 | ev.fire_weaponb | EV_FIRE_WEAPONB | alternate fire | game | missing | rank 1: no RTCW client game event handling |
 | ev.fire_weapon_lastshot | EV_FIRE_WEAPON_LASTSHOT | last shot of the clip (its own sound) | game | missing | rank 1: no RTCW client game event handling |
@@ -551,7 +551,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | hud.weapon_recharge | MP: weapon recharge | class power bar: medic, engineer, lieutenant, soldier charge (ownerdraw 82) | game | missing | rank 1: no RTCW HUD |
 | hud.holdable | holdable | holdable item icon and count (ownerdraws 76, 79) | game | missing | rank 2: no RTCW HUD |
 | hud.inventory | inventory | items list while +inventory is held (ownerdraw 77) | game | missing | rank 2: no RTCW HUD |
-| hud.weapon_bar | weapon bar | weapon selection bar across the weapon banks (ownerdraw 78, cg_drawAllWeaps) | game | missing | rank 1: no RTCW HUD |
+| hud.weapon_bar | weapon bar | weapon selection bar across the weapon banks (ownerdraw 78, cg_drawAllWeaps) | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
 | hud.powerups | powerups | powerup timers (ownerdraws 36, 75) | game | missing | rank 3: no RTCW HUD |
 | hud.crosshair | crosshair | crosshair picture, size, alpha, health tint, offset; MP per-weapon crosshair | game | missing | rank 1: no RTCW HUD |
 | hud.crosshair_names | crosshair names | name (and MP health bar) of the player under the crosshair | game | missing | rank 1: no RTCW HUD |
@@ -651,27 +651,27 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.venom | venom | Venom: venomsu1 spin up, venomsd1 spin down, venomf1 fire, venom_reload, venom_overheat, spinning barrel; MP venom_far distant sound | game | missing | rank 1: no RTCW weapon visuals or sounds |
 | wv.flamethrower | flamethrower | flamethrower: flame chunks, pilot light, fire sounds (separate flame code below) | game | missing | rank 1: no RTCW weapon visuals or sounds |
 | wv.tesla | SP: tesla | Tesla gun: teslaf1, tesla_reload, tesla_overheat, lightning bolts to targets | game | missing | rank 2: no RTCW weapon visuals or sounds |
-| wv.smoke_grenade | MP: smoke grenade | lieutenant smoke grenade: smokegrenade model, artillery_exp01 (air strike marker) | game | missing | rank 2: no RTCW weapon visuals or sounds |
+| wv.smoke_grenade | MP: smoke grenade | lieutenant smoke grenade: smokegrenade model, artillery_exp01 (air strike marker) | game | partial | rtcw/client/rtcw_trails.cpp; not its sound |
 | wv.medkit_ammo | MP: medkit ammo | medic health packs and lieutenant ammo packs thrown: bag_toss sound | game | missing | rank 2: no RTCW weapon visuals or sounds |
 | wv.pliers_syringe | MP: pliers syringe | engineer pliers and medic syringe as held items | game | missing | rank 2: no RTCW weapon visuals or sounds |
-| wv.binoculars | binoculars | binoculars held with the zoom (SP item, MP weapon slot) | game | missing | rank 2: no RTCW weapon visuals or sounds |
+| wv.binoculars | binoculars | binoculars held with the zoom (SP item, MP weapon slot) | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
 | wv.mg42 | mg42 | mounted MG42: its own fire sounds, flash, barrel heat; shaken view in SP | game | missing | rank 1: no RTCW weapon visuals or sounds |
 | wv.monster_attacks | SP: monster attacks | AI-only attack weapons (no view model) | game | missing | rank 2: no RTCW weapon visuals or sounds |
 | wv.gauntlet | gauntlet | left over fist weapon (fstrun, fstatck) | game | missing | rank 2: no RTCW weapon visuals or sounds |
 | wv.weapon_cfg | weapon cfg | each weapon reads <weapon path>weapon.cfg: optional "newfmt", then first frame, length, fps for the idle 1-2, attack 1-2, last shot, drop, raise, reload 1-3, alt switch from/to animations | game | missing | rank 1: no RTCW weapon visuals |
 | wv.view_model | view model | first-person model built from the weapon and hand models with tagged parts (barrel, second barrel, hand) and per-weapon skins | game | missing | rank 1: no RTCW weapon visuals |
 | wv.world_model | world model | third-person weapon on the player's hand tag, and the item model on the ground | game | missing | rank 2: no RTCW weapon visuals |
-| wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | missing | rank 1: no RTCW weapon visuals |
+| wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | missing | rank 2: no RTCW weapon visuals |
 | wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | missing | rank 2: no RTCW weapon visuals |
 | wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | missing | rank 2: no RTCW weapon visuals |
 | wv.recoil_sway | recoil sway | weapon kick on firing, bob and sway with movement, lag behind turns | game | missing | rank 1: no RTCW weapon visuals |
 | wv.alt_switch | alt switch | animated switch to the alternate weapon (silencer on/off, scope, rifle grenade, akimbo) | game | missing | rank 2: no RTCW weapon visuals |
-| wv.scope_zoom | scope zoom | scoped weapons zoom by steps (cg_zoomStep*), zoom defaults per scope, zoom transition | game | missing | rank 1: no RTCW weapon visuals |
-| wv.weapon_bank | weapon bank | weapon banks and cycling order used by weaponbank, weapnext, weapprev | game | missing | rank 2: no RTCW weapon visuals |
+| wv.scope_zoom | scope zoom | scoped weapons zoom by steps (cg_zoomStep*), zoom defaults per scope, zoom transition | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
+| wv.weapon_bank | weapon bank | weapon banks and cycling order used by weaponbank, weapnext, weapprev | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
 | wv.overheat | overheat | heat build-up on automatics and its HUD bar | game | missing | rank 2: no RTCW weapon visuals |
 | wv.reload_sounds | reload sounds | reload sound per weapon and the out-of-ammo click | game | missing | rank 2: no RTCW weapon visuals |
-| wv.select_sounds | select sounds | weapon switch sounds | game | missing | rank 2: no RTCW weapon visuals |
+| wv.select_sounds | select sounds | weapon switch sounds | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
 | wv.ejection_smoke | ejection smoke | smoke from the barrel after sustained fire | game | missing | rank 2: no RTCW weapon visuals |
 
 ## Effects, sounds and the entities the client game draws
@@ -681,23 +681,23 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 |---|---|---|---|---|---|
 | fx.sound_scripts | sound scripts | sound scripts: sound/scripts/filelist.txt lists .sounds files; each named block has "channel" (local, announcer, body, voice, weapon, item, auto), "global", "streaming", "looping", "shake", and "sound" lines picked at random | game | missing | rank 1: no RTCW client effects |
 | fx.particles_weather | particles weather | particle areas from config strings: snow, rain-like weather, bubbles, with ranges by type 0-7, turned on/off by events | game | missing | rank 2: no RTCW client effects |
-| fx.particles_smoke | particles smoke | smoke particles (column, puff, impact smoke, black smoke animation) | game | missing | rank 1: no RTCW client effects |
+| fx.particles_smoke | particles smoke | smoke particles (column, puff, impact smoke, black smoke animation) | game | partial | rtcw/client/rtcw_puff.cpp; not columns and impacts |
 | fx.particles_blood | particles blood | blood particles and blood pools | game | missing | rank 1: no RTCW client effects |
 | fx.particles_sparks | particles sparks | spark particles, bullet sparks | game | missing | rank 1: no RTCW client effects |
 | fx.particles_dust | particles dust | dust clouds | game | missing | rank 2: no RTCW client effects |
 | fx.particles_bats | particles bats | bat swarms (SP crypts) | game | missing | rank 2: no RTCW client effects |
 | fx.particles_oil | particles oil | oil particles and oil slicks | game | missing | rank 3: no RTCW client effects |
-| fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | missing | rank 1: no RTCW client effects |
+| fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | partial | rtcw/client/rtcw_puff.cpp; not explode1 and expblue |
 | fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | missing | rank 2: no RTCW client effects |
 | fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | missing | rank 1: no RTCW client effects |
-| fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | missing | rank 2: no RTCW client effects |
+| fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | partial | rtcw/client/rtcw_trails.cpp; not sparks and gibs |
 | fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | missing | rank 1: no RTCW client effects |
 | fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
 | fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | missing | rank 2: the list is read (rtcw_gib_models in rtcw_figure_files.hpp); no effect yet |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | missing | rank 2: no RTCW client effects |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | missing | rank 2: no RTCW client effects |
-| fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | missing | rank 2: no RTCW client effects |
-| fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | missing | rank 2: no RTCW client effects |
+| fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
+| fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, gpu_rtcw_things.cpp; not explosions, flames and entities |
 | fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | missing | rank 2: no RTCW client effects |
 | fx.fog | fog | fog state from config strings and underwater fog | game | missing | rank 2: no RTCW client effects |
 | fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | missing | rank 3: no RTCW client effects |
@@ -708,37 +708,37 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.mp_sounds | MP: mp sounds | two-minute and thirty-second warnings per team, with worldspawn keys twoMinuteSound_axis, twoMinuteSound_allied, thirtySecondSound_axis, thirtySecondSound_allied (client-side worldspawn parse) | game | missing | rank 2: no RTCW client effects |
 | fx.voice_chats | MP: voice chats | voice chat lists scripts/wm_axis_chat.voice and scripts/wm_allies_chat.voice (and male/female voice files); vchat plays the line, the icon and text (cg_noVoiceChats, cg_noVoiceText, cg_noTaunt) | game | missing | rank 1: no RTCW client effects |
 | fx.translation | translation | text/strings.txt translation table and text/pickupnames.txt pickup names | game | missing | rank 2: no RTCW client effects |
-| ent.draw.general | entity type general | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.player | entity type player | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.corpse | MP: entity type corpse (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.item | entity type item | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.missile | entity type missile | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.mover | entity type mover | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.general | entity type general | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.player | entity type player | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp, rtcw_figure_motion |
+| ent.draw.corpse | MP: entity type corpse (MP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp, rtcw_figure_motion |
+| ent.draw.item | entity type item | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.missile | entity type missile | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.mover | entity type mover | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.beam | entity type beam | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.portal | entity type portal | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.speaker | entity type speaker | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.push_trigger | entity type push trigger | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.teleport_trigger | entity type teleport trigger | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.invisible | entity type invisible | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.game_model | entity type game model | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.fp_parts | entity type fp parts | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.explosive | entity type explosive | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.invisible | entity type invisible | how the client game draws this entity type | game | done | not drawn: rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.game_model | entity type game model | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.fp_parts | entity type fp parts | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.explosive | entity type explosive | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.explosive_indicator | MP: entity type explosive indicator (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.explo_part | entity type explo part | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.prop | entity type prop | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.explo_part | entity type explo part | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.prop | entity type prop | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.trap | entity type trap | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.alarm_box | entity type alarm box | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.alarm_box | entity type alarm box | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.camera | entity type camera | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.corona | entity type corona | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.fire_column | entity type fire column | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.fire_column_smoke | entity type fire column smoke | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.flamebarrel | entity type flamebarrel | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.ramjet | entity type ramjet | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.corona | entity type corona | how the client game draws this entity type | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
+| ent.draw.fire_column | entity type fire column | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
+| ent.draw.fire_column_smoke | entity type fire column smoke | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
+| ent.draw.flamebarrel | entity type flamebarrel | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.ramjet | entity type ramjet | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
 | ent.draw.smoker | MP: entity type smoker (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.oid_trigger | MP: entity type oid trigger (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.concussive_trigger | MP: entity type concussive trigger (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.footlocker | entity type footlocker | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.mg42_barrel | entity type mg42 barrel (MP) / mg42 (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.footlocker | entity type footlocker | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.mg42_barrel | entity type mg42 barrel (MP) / mg42 (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.tesla_effect | entity type tesla effect | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.spotlight_effect | entity type spotlight effect | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.leaky | SP: entity type leaky (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |

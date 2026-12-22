@@ -42,9 +42,11 @@
 #include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/net/live_settings.hpp"
 #include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/net/rules_settings.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_bots.hpp"
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
@@ -70,6 +72,8 @@ constexpr gs::GameRule kRules[] = {
     {"sv_protocol", kProtocolHelp, "hybrid", kProtocolValues},
     shooters_edge::client::kHotRules[0],
     {"sv_packrules", sv::kPackRulesHelp, "0", sv::kPackRulesValues, false},
+    {"cheats", "Whether the first map is served with the cheats on, as devmap serves one.", nullptr,
+     "0: no cheats (the default); 1: cheats, set at start", false, "devmap sv_cheats"},
 };
 
 // The match log kept as a file (g_log under the base folder; "" keeps none), each write pushed
@@ -90,6 +94,7 @@ struct Game {
   const gc::content::Profile* content = nullptr;
   Q3Serve serve;
   Q3ServeConfig config;
+  gs::ServerConfig told;  // the console's settings as last taken (`configured`)
   std::unique_ptr<Q3ServeLevel> level;
   ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
   bool open = false;
@@ -188,6 +193,7 @@ constexpr int32_t kClockEndMs = 0x70000000;  // about 21 days
 
 bool run_own(Game& g, std::string_view line);
 bool console_line(void* game, const std::string& line);
+bool configured(void* game, const gs::ServerConfig& c, std::string& error);
 bool bot_in(const Game& g, int n);
 bool drop_bot(Game& g, int n, const char* why = "was kicked");
 void say_lines(Game& g, std::string_view text);

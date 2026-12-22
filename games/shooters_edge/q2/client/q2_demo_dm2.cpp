@@ -260,6 +260,7 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         break;
       }
       case kGeMatch:  // the match's phase, in QuakeWorld's `status` words
+      case kGeMatchKept:
         d.match_status = m.str();
         d.match_told = true;
         break;
