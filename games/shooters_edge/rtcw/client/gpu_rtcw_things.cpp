@@ -1055,7 +1055,12 @@ void RtcwThings::add_glows(const RtcwGlowEye& eye, const RtcwScene& scene) {
     if (weighed == kGlows || effects_.glows == 0) break;
     const bool towards = rtcw_glow_in_view(glow, eye, reach);
     if (towards) ++weighed;
-    const bool seen = towards && in_sight(scene, eye.at, glow.origin);
+    const bool seen = towards &&
+                      std::ranges::none_of(scene.bodies,
+                                           [&](const RtcwSceneBox& body) {
+                                             return rtcw_box_between(body, eye.at, glow.origin);
+                                           }) &&
+                      in_sight(scene, eye.at, glow.origin);
     add_glow(glow, seen, eye, scene.time_ms, glow_material_);
   }
   for (const RtcwSceneGlow& glare : beams_.glares())
