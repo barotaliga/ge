@@ -521,7 +521,10 @@ bool console_line(void* g, const std::string& line) {
     print_lines(game, "Usage: gamemode <dm|coop|sp|?>\n");
     return true;
   }
-  return game.rules.console(line);
+  const std::string asked = game.rules->pending_map;
+  const bool taken = game.rules.console(line);
+  if (game.rules->pending_map != asked) game.typed_map = game.rules->pending_map;
+  return taken;
 }
 
 // What the server printed since the last call: the endpoint's lines (joins, drops, refusals, bans,

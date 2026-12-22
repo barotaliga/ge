@@ -506,6 +506,7 @@ bool start_map(Listen& l, std::string& error) {
 
 bool campaign_read_ahead(void* ctx, const std::string& name, std::string& error) {
   Listen& l = *static_cast<Listen*>(ctx);
+  if (l.next && l.next->name == name) return true;  // read already, or handed over
   // Through classic remix (its monsters `cr_monsters`'s) as the console's `map` reads it, the
   // cr_ settings changed during the last map taken first.
   if (l.opt.before_map) l.opt.before_map();
@@ -523,7 +524,7 @@ bool campaign_read_ahead(void* ctx, const std::string& name, std::string& error)
 
 bool campaign_map(void* ctx, const std::string& name, sv::MapSpec& out, std::string& error) {
   Listen& l = *static_cast<Listen*>(ctx);
-  if ((!l.next || l.next->name != name) && !campaign_read_ahead(ctx, name, error)) return false;
+  if (!campaign_read_ahead(ctx, name, error)) return false;
   std::unique_ptr<LoadedMap> m = std::move(l.next);
   // Null keeps the campaign's: a map handed over read (`listen_start`) is of the same files.
   const SearchPath* files = std::exchange(l.next_files, nullptr);

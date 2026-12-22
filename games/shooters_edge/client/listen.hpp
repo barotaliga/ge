@@ -228,6 +228,8 @@ struct CampaignDoor {
   bool (*logins)(void* door, const ge::server::ServerConfig& c, std::string& error) = nullptr;
   int (*joined)(const void* door) = nullptr;  // clients that joined over the network, playing
   void (*close)(void* door) = nullptr;
+  // An administrator's line (`status`, `users`, `kick`) answered in `out`; false when it is none.
+  bool (*admin)(void* door, const std::string& line, std::string& out) = nullptr;
 };
 
 // The rules a listen server starts from until a line sets others: a match.

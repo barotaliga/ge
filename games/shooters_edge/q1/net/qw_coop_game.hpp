@@ -56,7 +56,9 @@ struct CoopGame {
   size_t entered = 0;    // the campaign's history whose map sets are taken
   std::string hostname;
   uint32_t seed = 1;
-  std::string failed;  // why the last map change did not happen ("": it did)
+  std::vector<std::string> said;  // lines for the server's console, not handed on yet
+  size_t told = 0, told_map = 0;  // the running rules' own lines handed on, and of which map
+  std::string failed;             // why the last map change did not happen ("": it did)
   ~CoopGame();
 };
 
@@ -75,5 +77,10 @@ void coop_net_frame(CoopGame& g, int64_t now_us);  // on the network
 int coop_seated(const CoopGame& g);                // joined players
 uint64_t coop_hash(const CoopGame& g);
 std::string coop_status(const CoopGame& g);
+// A line of the server's console: an administrator's word, else the campaign's (`changelevel`,
+// `skill`, `say`). False when it is neither.
+bool coop_console(CoopGame& g, const std::string& line);
+// The lines said to the server's console since the last call.
+void coop_console_lines(CoopGame& g, std::vector<std::string>& out);
 
 }  // namespace shooters_edge::net

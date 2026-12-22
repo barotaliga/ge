@@ -146,8 +146,9 @@ struct Game {
   // is slot 0, a seat with no connection the window moves; a map the rules ask for is read by the
   // window (`host->asked`) and handed back (`host_change`).
   cl::ListenHost* host = nullptr;
-  std::vector<sh::Packet> host_moves;       // the window's player's moves for the next frame
-  std::string host_asked;                   // the map last asked of the window, until it comes
+  std::vector<sh::Packet> host_moves;  // the window's player's moves for the next frame
+  std::string host_asked;              // the map last asked of the window, until it comes
+  std::string typed_map;  // the map a console's line asked for (`map`, `gamemap`), until it starts
   std::shared_ptr<cl::LoadedMap> supplied;  // the map the window read for the change under way
   // sv_map_repo (net/map_repo_host.hpp): a map the server lacks fetched before the change, which
   // waits on it; `repo_failed` says why the last one did not come.
