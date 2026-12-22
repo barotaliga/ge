@@ -34,9 +34,9 @@ void draw_menu_pieces(ui::DrawList& dl, PictureBook& art, const MenuFonts& fonts
         if (const NamedPicture* pic = named_picture(art, p.picture)) {
           const bool mirrored = r.w < 0, upturned = r.h < 0;
           const ui::Rect over{r.x, r.y, std::fabs(r.w), std::fabs(r.h)};
-          draw_named_picture(dl, art, *pic, field.place(over, side, true), mirrored ? 1.0F : 0.0F,
-                             upturned ? 1.0F : 0.0F, mirrored ? 0.0F : 1.0F, upturned ? 0.0F : 1.0F,
-                             screen_colour(p.colour));
+          draw_named_picture(dl, art, *pic, field.place(over, side, field.split_tall),
+                             mirrored ? 1.0F : 0.0F, upturned ? 1.0F : 0.0F, mirrored ? 0.0F : 1.0F,
+                             upturned ? 0.0F : 1.0F, screen_colour(p.colour));
         }
         break;
       case MenuPieceKind::text:

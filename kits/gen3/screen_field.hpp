@@ -8,6 +8,8 @@
 // - **In shape** on a taller one: the width's scale both ways. A HUD's things are held to the top
 //   or the bottom by the half their middle is in (`split_tall`), a page's stay together in the
 //   middle. A thing that `fills` and spans the field's height is stretched down the screen.
+// - **A page** (`split_tall` off) is one picture made of many, so on either screen only what covers
+//   the whole field may fill the screen (its plain backdrop); a band across it stays with it.
 // - **A square thing** keeps its shape about its centre however the field is stretched: its side is
 //   the height's scale on a stretched field.
 //
@@ -43,16 +45,22 @@ struct ScreenField {
   bool keep_shape = true;
   bool split_tall = true;
 
+  bool spans(const ui::Rect& r, bool across) const {
+    const bool wide_enough = r.x <= 0 && r.x + r.w >= kFieldWide;
+    const bool high_enough = r.y <= 0 && r.y + r.h >= kFieldHigh;
+    return split_tall ? (across ? wide_enough : high_enough) : wide_enough && high_enough;
+  }
+
   FieldFit fit(ui::Rect thing, FieldSide side = FieldSide::middle, bool fills = false) const {
     FieldFit f{wide / kFieldWide, high / kFieldHigh, 0, 0};
     if (!keep_shape || f.sx == f.sy) return f;
     if (f.sx > f.sy) {
-      if (fills && thing.x <= 0 && thing.x + thing.w >= kFieldWide) return f;
+      if (fills && spans(thing, true)) return f;
       f.sx = f.sy;
       const float spare = wide - kFieldWide * f.sx;
       f.x = side == FieldSide::left ? 0 : side == FieldSide::right ? spare : spare / 2;
     } else {
-      if (fills && thing.y <= 0 && thing.y + thing.h >= kFieldHigh) return f;
+      if (fills && spans(thing, false)) return f;
       f.sy = f.sx;
       const float spare = high - kFieldHigh * f.sy;
       f.y = !split_tall ? spare / 2 : thing.y + thing.h / 2 > kFieldHigh / 2 ? spare : 0;

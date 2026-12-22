@@ -52,6 +52,13 @@ TEST(a_tall_screen_splits_a_hud_and_keeps_a_page_together) {
   CHECK(is(f.place(low), 0, 680, 100, 20));
 }
 
+TEST(a_page_s_bands_stay_with_it_and_its_backdrop_fills_the_screen) {
+  gn::ScreenField f{1920, 960};
+  f.split_tall = false;
+  CHECK(is(f.place({0, 100, 640, 60}, Side::middle, true), 320, 200, 1280, 120));
+  CHECK(is(f.place({0, 0, 640, 480}, Side::middle, true), 0, 0, 1920, 960));
+}
+
 TEST(a_4_to_3_screen_is_the_same_every_way) {
   for (const bool shape : {false, true}) {
     const gn::ScreenField f{1024, 768, shape};
