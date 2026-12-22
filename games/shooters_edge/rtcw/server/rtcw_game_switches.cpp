@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_wake.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 
 namespace shooters_edge::server {
 
@@ -523,6 +524,7 @@ bool rtcw_switch_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
     case kRtcwSpawnTargetKill:
     case kRtcwSpawnTargetLock:
     case kRtcwSpawnTargetScriptTrigger:
+    case kRtcwSpawnTargetScore:
     case kRtcwSpawnTargetAlarm:
     case kRtcwSpawnTargetFog:
     case kRtcwSpawnTriggerAidoor:
@@ -565,8 +567,16 @@ bool rtcw_switch_use(RtcwGameRules& r, int32_t entity, int32_t user) {
       break;
     case kRtcwSpawnTargetScriptTrigger:
       if (!e.ai_name.empty()) r.campaign.calls.push_back({"player", e.target});
+      if (!r.game.single() && !e.script_name.empty())
+        r.campaign.things.push_back({entity, RtcwEntityEvent::kTrigger, e.target});
       use_targets(r, entity, user);
       break;
+    case kRtcwSpawnTargetScore: {
+      const int32_t worth = std::atoi(std::string(text_of(e, "count")).c_str());
+      if (!r.game.single() && user >= 0 && user < int32_t(r.seats.size()))
+        rtcw_match_score(r, user, worth != 0 ? worth : 1);
+      break;
+    }
     case kRtcwSpawnTargetAlarm:
       use_targets(r, entity, user);
       break;

@@ -126,6 +126,13 @@ void rtcw_show_player(RtcwGameRules& r, int slot, bool snap) {
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   RtcwEnt& e = r.game.ents[size_t(slot)];
   gc::rtcw_player_to_entity(ps, r.seats[size_t(slot)].keep, e.s, r.set.release, snap);
+  if (!r.game.single() && r.set.smooth_others) {
+    constexpr int32_t kAheadMs = 50;
+    e.s.pos.kind = gc::kRtcwTrLinearStop;
+    e.s.pos.time = ps.command_time;
+    e.s.pos.duration = kAheadMs;
+    for (int i = 0; i < 3; ++i) e.s.pos.delta[i] = ps.velocity[i];
+  }
   e.s.anim_move = rtcw_anims_movetype(r.game.anims, ps);
   e.r.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
   for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];

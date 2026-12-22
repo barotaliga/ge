@@ -7,6 +7,7 @@
 #include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
 
 #include <algorithm>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <utility>
@@ -21,6 +22,8 @@
 #include "shooters_edge/rtcw/net/rtcw_dedicated_parts.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_roster.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve_level.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
 
@@ -39,6 +42,14 @@ constexpr int64_t kPassUs = 5000;
 
 using Words = std::vector<std::string>;
 
+// The match's log kept as a file (g_log, under the game's folder; "" keeps none).
+struct LogFile {
+  std::string name;
+  std::string open;  // the path `file` is open on
+  std::ofstream file;
+  bool at_once = false;  // each line is on the disk as it is written
+};
+
 struct Game {
   gc::content::SearchPath files;
   gs::ServerConfig told;
@@ -46,6 +57,7 @@ struct Game {
   RtcwServeConfig config;
   RtcwMpServe serve;
   RtcwRoster roster;
+  LogFile log;
   std::unique_ptr<RtcwServeLevel> level;
   ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
   Words said, rotation;
@@ -83,6 +95,44 @@ void bind_bot_settings(con::Cvars& v, RtcwRoster& roster) {
          &roster.skill);
 }
 
+void bind_log_settings(con::Cvars& v, LogFile& log) {
+  v.bind({.name = "g_log",
+          .fallback = "",
+          .flags = con::kServer,
+          .help = "The file, in the game's folder, that the match's log is added to: who comes and "
+                  "goes, kills, things picked up, what is said, and the scores.",
+          .kind = con::CvarKind::text,
+          .values = "empty: no log (the default); a file's name, such as games.log",
+          .related = "g_logSync"},
+         &log.name);
+  v.bind({.name = "g_logSync",
+          .fallback = "0",
+          .flags = con::kServer,
+          .help = "Whether each line of the match's log is on the disk as soon as it is written.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: when the system writes it (the default); 1: at once",
+          .related = "g_log"},
+         &log.at_once);
+}
+
+// What the match logged since the last look, added to the file's end. A file that does not open is
+// told of once, and tried again only under another name.
+void keep_log(Game& g) {
+  LogFile& log = g.log;
+  const std::string fresh = std::exchange(g.serve.rules.match.log, {});
+  const std::string path = log.name.empty() ? std::string() : g.roster.keep + "/" + log.name;
+  if (path != log.open) {
+    log.file = {};
+    log.open = path;
+    if (!path.empty()) log.file.open(path, std::ios::app | std::ios::binary);
+    if (!path.empty() && !log.file) g.said.push_back("The match's log " + path + " did not open.");
+  }
+  g.serve.rules.set.keeps_log = !path.empty();
+  if (fresh.empty() || !log.file.is_open()) return;
+  log.file.write(fresh.data(), std::streamsize(fresh.size()));
+  if (log.at_once) log.file.flush();
+}
+
 Words words_apart(const std::string& text) {
   Words out;
   for (const std::string_view w : g3::split_words(text)) out.emplace_back(w);
@@ -98,7 +148,10 @@ bool has_file(const Game& g, const std::string& path) {
 int32_t type_for(Game& g, const std::string& map) {
   const con::Cvar* asked = g.cvars.find("g_gametype");
   const std::string& text = asked->has_latched ? asked->latched : asked->value;
-  int32_t type = gc::rtcw_multi_game_type(std::atoi(text.c_str()));
+  const int32_t number = std::atoi(text.c_str());
+  int32_t type = gc::rtcw_multi_game_type(number);
+  if (type != number)
+    g.said.push_back("There is no kind of match " + text + ", so the objectives are played.");
   if (!asked->has_latched && g.set_aside != 0) type = g.set_aside;
   g.set_aside = 0;
   if (type == gc::kRtcwGameObjective || has_file(g, sv::rtcw_match_script_file(map, type)))
@@ -121,6 +174,8 @@ bool start_map(Game& g, const std::string& name, bool cheats) {
   sv::RtcwRulesSettings& set = g.serve.rules.set;
   set.cheats = cheats;
   rtcw_match_files(g.files, fresh->name, type, set);
+  keep_log(g);
+  if (g.log.name.empty()) g.said.emplace_back("Not logging to disk.");
   g.serve.rules.rounds = {};
   g.serve.rules.match = {};
   const bool ok = rtcw_serve_level(g.serve, fresh->name, fresh->map.entity_text,
@@ -290,6 +345,7 @@ void pass(Game& g, int64_t now_us) {
     g.serve.goes_on = !g.rotation.empty() || !g.cvars.find("nextmap")->value.empty();
   g.serve.serve_frame(now_us);
   look_after(g);
+  keep_log(g);
   rtcw_roster_frame(g.roster, g.serve, g.said);
 }
 
@@ -327,6 +383,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   }
   if (!gc::content::open_game_dir(c.root, c.mod, g->files, error, *content, true)) return nullptr;
   bind_bot_settings(g->cvars, g->roster);
+  bind_log_settings(g->cvars, g->log);
   g->roster.files = &g->files;
   g->roster.keep = c.root + "/" + std::string(content->base_dir);
   g->roster.waits = c.offline;
@@ -347,6 +404,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   to.host_name = c.hostname;
   to.version = kProgramVersion;
   to.password = c.password;
+  if (!c.motd.empty()) g->cvars.set("g_motd", c.motd, con::Source::code, true);
   to.settings = &g->cvars;
   if (c.offline && !open_on(*g, g->idle, error)) return nullptr;
   return g.release();
@@ -459,7 +517,7 @@ void fill_status(const void* game, ge::net::Status& st) {
   st.keys.emplace_back("*game", "rtcw");
   st.mode = type_name(g.serve.rules.set.game_type);
   st.max_players = g.config.host.server.max_clients;
-  st.locked = !g.serve.config.password.empty();
+  st.locked = sv::rtcw_match_asks_password(g.serve.rules.set);
   for (size_t n = 0; n < g.serve.rules.seats.size() && g.serve.running; ++n) {
     if (!g.serve.rules_has(int(n))) continue;
     ge::net::StatusPlayer p;
@@ -472,8 +530,9 @@ void fill_status(const void* game, ge::net::Status& st) {
 
 bool configured(void* game, const gs::ServerConfig& c, std::string& /*error*/) {
   Game& g = of(game);
-  g.serve.config.password = c.password;
+  if (c.password != g.told.password) rtcw_serve_password(g.serve, c.password);
   g.serve.config.host_name = c.hostname;
+  if (c.motd != g.told.motd) g.cvars.set("g_motd", c.motd, con::Source::code);
   g.serve.host.end.config.rcon_password = c.rcon_password;
   if (c.cheats != g.told.cheats) g.serve.rules.set.cheats = c.cheats != 0;
   if (c.maprotation != g.told.maprotation) {
@@ -502,7 +561,15 @@ gs::ServerGame made() {
   s.default_map = kFirstMatchMap;
   s.base_dir = "main";
   s.create = create;
-  s.destroy = [](void* game) { delete static_cast<Game*>(game); };
+  s.destroy = [](void* game) {
+    Game& g = of(game);
+    if (g.serve.running) {
+      sv::rtcw_match_logs(g.serve.rules, "ShutdownGame:");
+      sv::rtcw_match_logs(g.serve.rules, sv::kRtcwLogRule);
+      keep_log(g);
+    }
+    delete &g;
+  };
   s.frame_seconds = [](const void*) { return double(kPassUs) / 1e6; };
   s.frame = frame;
   s.seated = seated;

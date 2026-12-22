@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <utility>
 
+#include "gen3/angles.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
@@ -20,8 +21,11 @@
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_past.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_spots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
@@ -79,8 +83,12 @@ int32_t medics_of(const RtcwGameRules& r, int32_t team) {
   return n;
 }
 
-int32_t lives_at_first(const RtcwGameRules& r) {
-  return r.set.most_lives > 0 ? r.set.most_lives - 1 : -1;
+// The lives left to a player of `team` after its first; -1: no end of them.
+int32_t lives_at_first(const RtcwGameRules& r, int32_t team) {
+  const std::array<int32_t, 2>& own = r.set.side_lives;
+  int32_t lives = r.set.most_lives;
+  if (own[0] > 0 || own[1] > 0) lives = fights(team) ? own[team == kRtcwTeamAxis ? 0 : 1] : 0;
+  return lives > 0 ? lives - 1 : -1;
 }
 
 // Whether `watcher` may follow `slot`: a player with a body, and a waiting one its own side's.
@@ -126,6 +134,7 @@ void dress(RtcwGameRules& r, int slot, const RtcwSpot* spot,
   RtcwMatchPlayer& f = fighter_of(r, slot);
   const int32_t flags = state_of(r, slot).entity_flags;
   rtcw_appear(r, slot, spot, false);
+  rtcw_match_past_dropped(r, slot);
   gc::RtcwPlayerState& ps = state_of(r, slot);
   std::ranges::copy(kept, std::begin(ps.persistant));
   ps.persistant[kRtcwKeptTeam] = seat.team;
@@ -139,6 +148,7 @@ void dress(RtcwGameRules& r, int slot, const RtcwSpot* spot,
   gc::rtcw_mp_outfit(ps, outfit);
   f.gun = outfit.gun;
   ps.powerups[gc::kRtcwPowerInvulnerable] = r.game.level_time + kGuardedMs;
+  f.idle_until = 0;  // counted afresh from its first command
   // What cheats made of the last body goes with it.
   r.campaign.marks[size_t(slot)].unharmed = r.campaign.marks[size_t(slot)].not_target = false;
   r.seats[size_t(slot)].tireless = false;
@@ -167,8 +177,17 @@ void stand_up(RtcwGameRules& r, int slot, const std::array<int32_t, gc::kRtcwLis
 
 // Among the watchers, where the map looks over its middle.
 void stand_aside(RtcwGameRules& r, int slot) {
-  const RtcwSpot* watch = rtcw_pick_spot(r, "info_player_intermission", false);
-  rtcw_appear(r, slot, watch ? watch : rtcw_pick_spot(r, "info_player_deathmatch", false), true);
+  const RtcwSpot* view = rtcw_match_view(r);
+  rtcw_appear(r, slot, view ? view : rtcw_pick_spot(r, "info_player_deathmatch", false), true);
+  gc::RtcwPlayerState& ps = state_of(r, slot);
+  // Bare hands, and exactly where the map says.
+  ps.weapon = 0;
+  std::ranges::fill(ps.weapons, 0);
+  std::ranges::fill(ps.ammo, 0);
+  std::ranges::fill(ps.ammo_clip, 0);
+  if (view)
+    std::ranges::copy(std::array{view->origin.x, view->origin.y, view->origin.z}, ps.origin);
+  rtcw_show_player(r, slot, true);
 }
 
 struct Asked {
@@ -209,7 +228,7 @@ bool may_change(RtcwGameRules& r, int slot, int32_t team) {
   const RtcwSeat& seat = r.seats[size_t(slot)];
   const RtcwMatchPlayer& f = fighter_of(r, slot);
   const int32_t now = r.game.level_time;
-  if (r.set.most_lives > 0 && fights(seat.team) && f.kept[kRtcwMpKeptLives] == 0 &&
+  if (rtcw_lives_counted(r.set) && fights(seat.team) && f.kept[kRtcwMpKeptLives] == 0 &&
       rtcw_match_in_limbo(r, slot)) {
     announce(r, slot, "You can't switch teams because you are out of lives.", true);
     return false;
@@ -241,7 +260,10 @@ bool may_change(RtcwGameRules& r, int slot, int32_t team) {
 void change_side(RtcwGameRules& r, int slot, std::string_view word) {
   RtcwSeat& seat = r.seats[size_t(slot)];
   RtcwMatchPlayer& f = fighter_of(r, slot);
-  const Asked asked = read_side(r, slot, word);
+  Asked asked = read_side(r, slot, word);
+  if (r.set.most_fighting > 0 &&
+      count_side(r, kRtcwTeamAxis, -1) + count_side(r, kRtcwTeamAllies, -1) >= r.set.most_fighting)
+    asked.team = kRtcwTeamSpectator;
   if (asked.team == seat.team && asked.team != kRtcwTeamSpectator) return;
   if (!may_change(r, slot, asked.team)) return;
   const int32_t before = seat.team;
@@ -396,9 +418,11 @@ void rtcw_match_connected(RtcwGameRules& r, int slot, bool first) {
   RtcwMatchPlayer& f = fighter_of(r, slot);
   if (first) f = {};
   f.connected_at = r.game.level_time;
+  rtcw_match_logs(r, "ClientConnect: " + std::to_string(slot));
 }
 
 void rtcw_match_carry_over(const RtcwMatch& from, RtcwMatch& to) {
+  to.log = from.log;
   for (size_t slot = 0; slot < to.players.size(); ++slot) {
     const RtcwMatchPlayer& was = from.players[slot];
     RtcwMatchPlayer& is = to.players[slot];
@@ -410,6 +434,7 @@ void rtcw_match_carry_over(const RtcwMatch& from, RtcwMatch& to) {
     is.next_skin = was.next_skin;
     is.objective = was.objective;
     is.chose = was.chose;
+    is.at_home = was.at_home;
   }
 }
 
@@ -418,9 +443,11 @@ void rtcw_match_begin(RtcwGameRules& r, int slot) {
   RtcwMatchPlayer& f = fighter_of(r, slot);
   f.entered_at = r.game.level_time;
   f.first_body = true;
+  rtcw_match_logs(r, "ClientBegin: " + std::to_string(slot));
   std::array<int32_t, gc::kRtcwListEntries> kept{};
   kept[kRtcwMpKeptSpawns] = state_of(r, slot).persistant[kRtcwMpKeptSpawns];
-  kept[kRtcwMpKeptLives] = lives_at_first(r);
+  kept[kRtcwMpKeptLives] = lives_at_first(r, seat.team);
+  rtcw_match_counted_in(r, slot);
   state_of(r, slot).move_flags &= ~gc::kRtcwFlagLimbo;
   if (!fights(seat.team)) {
     f.watching = RtcwWatching::kFree;
@@ -436,8 +463,18 @@ void rtcw_match_begin(RtcwGameRules& r, int slot) {
   gc::RtcwPlayerState& ps = state_of(r, slot);
   ps.stats[gc::kRtcwStatHealth] = 0;
   ps.move_type = gc::kRtcwMoveDead;
-  if (r.set.most_lives > 0) ++ps.persistant[kRtcwMpKeptLives];
+  if (ps.persistant[kRtcwMpKeptLives] >= 0) ++ps.persistant[kRtcwMpKeptLives];
   rtcw_match_to_limbo(r, slot, false);
+}
+
+void rtcw_match_put_on_side(RtcwGameRules& r, std::string_view word, std::string_view side) {
+  std::string why;
+  const int slot = rtcw_match_who(r, word, why);
+  if (slot >= 0) return change_side(r, slot, side);
+  // The marks for the players' own language mean nothing at the console.
+  for (const std::string_view mark : {"[lof]", "[lon]"})
+    if (const size_t at = why.find(mark); at != std::string::npos) why.erase(at, mark.size());
+  r.printed += why + "\n";
 }
 
 void rtcw_match_give_up(RtcwGameRules& r, int slot) {
@@ -453,7 +490,8 @@ void rtcw_match_revive(RtcwGameRules& r, int slot) {
   std::ranges::copy(was.persistant, kept.begin());
   RtcwSpot here;
   here.origin = {was.origin[0], was.origin[1], was.origin[2]};
-  here.angles = {0, float(was.stats[gc::kRtcwStatDeadYaw]), 0};
+  const int32_t faced = was.stats[gc::kRtcwStatDeadYaw];
+  here.angles = {0, faced == gc::kRtcwLooksAbout ? was.view_angles[1] : float(faced), 0};
   dress(r, slot, &here, kept);
   gc::RtcwPlayerState& ps = state_of(r, slot);
   std::ranges::copy(was.origin, std::begin(ps.origin));
@@ -469,11 +507,50 @@ void rtcw_match_revive(RtcwGameRules& r, int slot) {
       r.space, r.game.ents.data(), here.origin, {ps.mins[0], ps.mins[1], ps.mins[2]},
       {ps.maxs[0], ps.maxs[1], kStanding}, here.origin, slot, gc::kRtcwMaskPlayerSolid);
   if (room.all_solid) ps.move_flags |= gc::kRtcwFlagDucked;
-  ps.move_time = kRisesMs;
-  rtcw_anims_event(r.game.anims, ps, gc::kRtcwEventRevive, false, true);
-  ps.move_flags |= gc::kRtcwFlagTimeLoad;  // it is held in place while it gets up
+  if (r.set.quick_revival > 0) {
+    rtcw_anims_event(r.game.anims, ps, gc::kRtcwEventJump, false, true);
+  } else {
+    ps.move_time = kRisesMs;
+    rtcw_anims_event(r.game.anims, ps, gc::kRtcwEventRevive, false, true);
+    ps.move_flags |= gc::kRtcwFlagTimeLoad;  // it is held in place while it gets up
+  }
+  if (r.set.quick_revival == 1)
+    ps.powerups[gc::kRtcwPowerInvulnerable] = r.game.level_time + r.set.quick_guard_ms;
   rtcw_show_player(r, slot, true);
   r.game.ents[size_t(slot)].s.effect_times[2] = r.game.level_time;
+}
+
+void rtcw_match_look_for_medic(RtcwGameRules& r, int slot) {
+  constexpr float kFarthest = 1024, kSeen = 0.95f;
+  constexpr int32_t kLooksAtBody = 7;
+  gc::RtcwPlayerState& ps = state_of(r, slot);
+  if (ps.stats[gc::kRtcwStatHealth] > 0 || rtcw_match_in_limbo(r, slot)) return;
+  const auto eye_of = [&r](int who) {
+    const float(&at)[3] = r.game.ents[size_t(who)].s.pos.base;
+    return sh::Vec3f{at[0], at[1], at[2] + float(state_of(r, who).view_height)};
+  };
+  const sh::Vec3f eye = eye_of(slot);
+  float nearest = kFarthest;
+  ps.view_locked = ps.view_locked_entity = 0;
+  ps.stats[gc::kRtcwStatDeadYaw] = gc::kRtcwLooksAbout;
+  for (int other = 0; other < int(r.seats.size()); ++other) {
+    const RtcwSeat& seat = r.seats[size_t(other)];
+    if (other == slot || seat.state != RtcwSeatState::kPlaying ||
+        seat.team != r.seats[size_t(slot)].team || rtcw_match_in_limbo(r, other) ||
+        fighter_of(r, other).play_as != gc::kRtcwMpMedic ||
+        state_of(r, other).stats[gc::kRtcwStatHealth] <= 0)
+      continue;
+    const sh::Vec3f there = eye_of(other);
+    const float far = sh::length(there - eye);
+    if (far >= nearest) continue;
+    if (g3::space_trace(r.space, r.game.ents.data(), eye, {}, {}, there, slot, gc::kRtcwSolid)
+            .fraction < kSeen)
+      continue;
+    nearest = far;
+    ps.view_locked = kLooksAtBody;
+    ps.view_locked_entity = other;
+    ps.stats[gc::kRtcwStatDeadYaw] = int32_t(g3::yaw_of(there - eye));
+  }
 }
 
 void rtcw_match_hears(RtcwGameRules& r, sh::Vec3f at, int32_t team, std::string_view file) {
@@ -563,12 +640,18 @@ void rtcw_match_frame(RtcwGameRules& r) {
     if (r.seats[size_t(slot)].state == RtcwSeatState::kPlaying &&
         (rtcw_match_in_limbo(r, slot) || fighter_of(r, slot).watching == RtcwWatching::kFollow))
       look_through(r, slot);
+  // What each side has scored, for whoever shows it.
+  constexpr int32_t kTextScores = 6;
+  for (int32_t side = 0; side < 2; ++side)
+    rtcw_set_text(r, kTextScores + side, std::to_string(r.match.scores[size_t(side)]));
   rtcw_match_votes_frame(r);
   rtcw_match_where_frame(r);
+  rtcw_match_past_kept(r);
 }
 
 void rtcw_match_left(RtcwGameRules& r, int slot) {
   rtcw_match_complaints_dropped(r, slot);
+  rtcw_match_logs(r, "ClientDisconnect: " + std::to_string(slot));
   const RtcwSeat& seat = r.seats[size_t(slot)];
   if (seat.state == RtcwSeatState::kPlaying && fights(seat.team) && !rtcw_match_in_limbo(r, slot))
     rtcw_match_let_go(r, slot);

@@ -38,6 +38,12 @@ struct RtcwGameRules;
 
 enum class RtcwWatching : uint8_t { kNone, kFree, kFollow, kScores };
 
+// Where a body was at one moment of the level (rtcw_match_past.hpp).
+struct RtcwPlace {
+  int32_t at_ms = 0;
+  sh::Vec3f origin, mins, maxs;
+};
+
 struct RtcwMatchPlayer {
   // As it was last given a body, and what it asked for since.
   int32_t play_as = 0, gun = 0, skin = 0;
@@ -64,7 +70,13 @@ struct RtcwMatchPlayer {
   int32_t complaints = 0;  // against it
   // What it calls out (rtcw_match_talk.hpp): how much it called lately, as of when (level ms).
   int32_t called_out = 0, called_out_at = 0;
-  int32_t place = 0;  // the named place it is near (rtcw_match_where.hpp), 0: none
+  // On the server's own machine, a bot among them: never asked for a password nor dropped for
+  // doing nothing; and the level ms it is dropped at if it still has (0: not yet counted).
+  bool at_home = false, idle_told = false;
+  int32_t idle_until = 0;
+  int32_t place = 0;              // the named place it is near (rtcw_match_where.hpp), 0: none
+  std::vector<RtcwPlace> places;  // where its body was, oldest first (rtcw_match_past.hpp)
+  int32_t aimed_ms = 0;           // level ms its last command was made at, as it said
 };
 
 // A place to fight for that a player may ask to appear by.
@@ -89,7 +101,10 @@ struct RtcwFlag {
   int32_t sound = 0;       // the text of what it plays as it changes hands
   int32_t settles_ms = 0;  // level ms: it moves, and nobody takes it, until then; 0: at rest
   int32_t counts_ms = 0;   // level ms: its holders' time is next counted; 0: never
-  std::string target;      // the places to appear at that go with it
+  // One taken with the use key: how far it is the Allies' (0 none, 10 all), when a hand was last on
+  // it, and when what was won so far is lost again (level ms; 0: nothing to lose).
+  int32_t grip = 0, gripped_ms = -1, slips_ms = 0;
+  std::string target;  // the places to appear at that go with it
 };
 
 // How the round stands (rtcw_match_round.hpp).
@@ -161,6 +176,7 @@ struct RtcwMatch {
   std::array<int32_t, 2> scores{};   // the Axis, the Allies
   std::array<int32_t, 8> laid_at{};  // when each body was laid; 0: none there
   int32_t next_body = 0;
+  std::string log;                   // since the host last took it (rtcw_match_log.hpp)
   std::vector<RtcwMatchCall> calls;  // this frame's
   std::vector<RtcwGround> grounds;
   std::vector<RtcwShell> shells;
@@ -169,6 +185,7 @@ struct RtcwMatch {
   RtcwVote vote;
   std::vector<RtcwNamedPlace> named;  // numbered from 1
   bool named_told = false;
+  std::vector<std::string> played;   // the ids of those who have had this round's lives
   int32_t sides_told_ms = 0;         // level ms each side was last told of its own players
   int32_t count_ends_ms = 0;         // level ms the warmup's count runs out; 0: none runs
   std::array<int32_t, 2> wave_ms{};  // between each side's waves: the settings' or the map's
@@ -188,6 +205,8 @@ void rtcw_match_connected(RtcwGameRules& r, int slot, bool first);
 void rtcw_match_begin(RtcwGameRules& r, int slot);
 // Who `word` means, a number or a name; -1 when nobody in the match, and `why` says so.
 int rtcw_match_who(const RtcwGameRules& r, std::string_view word, std::string& why);
+// The operator has the player `word` means join `side`, as if it had asked to.
+void rtcw_match_put_on_side(RtcwGameRules& r, std::string_view word, std::string_view side);
 // A client's command of the match; false when `words` are none.
 bool rtcw_match_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words);
 // The player's life ends by its own hand, and it goes to wait. (`leave_body`: it lies there.)
@@ -198,8 +217,11 @@ bool rtcw_match_in_limbo(const RtcwGameRules& r, int slot);
 bool rtcw_match_watch(RtcwGameRules& r, int slot, int32_t pressed);
 // A living player's command of `ms`: healing and what wears off by the second.
 void rtcw_match_lived(RtcwGameRules& r, int slot, int32_t ms);
-// The dead `slot` stands up where it lies, with all it carried and half its health.
+// The dead `slot` stands up where it lies, with all it carried and half its health: held there
+// while it does, or at once where the server has them quick.
 void rtcw_match_revive(RtcwGameRules& r, int slot);
+// The fallen `slot` turns to the nearest medic of its side in sight, or looks about as it likes.
+void rtcw_match_look_for_medic(RtcwGameRules& r, int slot);
 // `file` to every client's ears, for the players of `team`.
 void rtcw_match_hears(RtcwGameRules& r, sh::Vec3f at, int32_t team, std::string_view file);
 // Each frame, before the players are shown: waves, those followed, the bodies.
