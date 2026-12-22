@@ -3,7 +3,8 @@
 // shader's half is pictured by the look labs.
 //
 // ge:summary Test: distance fog by its words, its share, its stages, each view's
-// ge:keywords test brush flat_distance_fog distance-fog fog_share distance_fog stage_takes_fog view_fog nofog
+// ge:keywords test brush flat_distance_fog distance-fog
+// ge:keywords fog_share distance_fog stage_takes_fog view_fog nofog
 // ge:skill brush testing
 #include <algorithm>
 #include <cmath>
