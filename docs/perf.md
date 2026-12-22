@@ -759,6 +759,32 @@ Quake's classic frame draws the modern passes as well: `sky.tables` 20.4 ms (the
 Quake III's classic frame spends 0.9 ms on the GPU in all. Which passes a look encodes is the
 game's choice; the engine's own passes are unchanged by it.
 
+## Bot maps
+
+`botmap_build` over the eight multiplayer maps that ship no bot map, an optimised build in the
+4-core Linux container: one build a process, its whole time and its peak resident memory. After is
+one build at a time. Before is three at a time on the same machine; the two builds taken alone since
+were mp_base 38.8 s and mp_beach 110.0 s, so read the gain as 7 to 9 times where that column says
+more. Every bot map has the same bytes before and after.
+
+| Map | Before, three at a time | After | Peak memory |
+| --- | --- | --- | --- |
+| mp_assault | 190.6 s | 9.9 s | 1069 → 533 MB |
+| mp_base | 71.9 s | 5.7 s | 609 → 384 MB |
+| mp_beach | 191.8 s | 11.9 s | 1081 → 648 MB |
+| mp_castle | 166.2 s | 11.0 s | 927 → 552 MB |
+| mp_depot | 387.7 s | 24.1 s | 1840 → 969 MB |
+| mp_destruction | 308.6 s | 9.2 s | 1114 → 586 MB |
+| mp_sub | 192.0 s | 19.2 s | 1596 → 940 MB |
+| mp_village | 142.8 s | 9.3 s | 1203 → 677 MB |
+
+| Change | mp_beach, alone | Where |
+| --- | --- | --- |
+| The tree's sides, boxes and candidate planes lie in flat lists, a plane already weighed at a node is not weighed again, a plane that cannot win is left early, and the parts below 256 pieces are cut on threads of their own and put together in one order | the tree 63.0 → 5.7 s | `brush/compile/tree_split.cpp`, `geom.cpp` |
+| Leaves no body can stand in are shut before the portals, so none is made between two of them; the check of each leaf's middle asks a grid of brushes | portals and check 6.0 → 1.9 s | `brush/compile/tree.cpp`, `gen3/botmap_space.cpp` |
+| A join of two areas refused once is not tried again until one of them changes; clusters look areas up by a stamp and a search in a sorted list; the space is let go before the ways | areas 3.3 → 1.6 s | `gen3/botmap_areas.cpp`, `botmap_clusters.cpp`, `botmap.cpp` |
+| Pairs whose boxes are out of reach are skipped, the grid of areas is bits, and the running jumps and ledges run on threads, 32 areas a piece | ways 37.7 → 2.8 s | `gen3/botmap_ways.cpp` |
+
 ## r_gore's torn pieces in Quake III Arena
 
 `labs se-timedemo --basedir=<q3> --game=baseq3 --demo=demos/four.dm_66 --size=640,360

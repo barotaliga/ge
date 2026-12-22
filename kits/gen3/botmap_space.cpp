@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdlib>
 #include <deque>
+#include <span>
 #include <string_view>
 
 #include "brush/cells.hpp"
@@ -116,6 +117,43 @@ bool holds_point(const mapc::Brush& b, const std::array<V3, 2>& box, const V3& p
   return std::all_of(b.sides.begin(), b.sides.end(),
                      [&](const mapc::Side& s) { return mapc::dist(s.plane, p) < -mapc::kOnEps; });
 }
+
+// The brushes that stop a box by where they lie from above, so a point is tried against the few
+// over it and under it.
+class PointGrid {
+ public:
+  PointGrid(const std::vector<std::array<V3, 2>>& bounds, const std::vector<int32_t>& stops) {
+    for (size_t b = 0; b < bounds.size(); ++b) {
+      if (stops[b] == 0 || bounds[b][0][0] > bounds[b][1][0]) continue;
+      for (size_t k = 0; k < 2; ++k) {
+        lo_[k] = std::min(lo_[k], bounds[b][0][k]);
+        hi_[k] = std::max(hi_[k], bounds[b][1][k]);
+      }
+    }
+    if (lo_[0] > hi_[0]) return;
+    for (size_t k = 0; k < 2; ++k) n_[k] = 1 + static_cast<size_t>((hi_[k] - lo_[k]) / kCell);
+    cells_.resize(n_[0] * n_[1]);
+    for (size_t b = 0; b < bounds.size(); ++b) {
+      if (stops[b] == 0 || bounds[b][0][0] > bounds[b][1][0]) continue;
+      for (size_t y = cell(1, bounds[b][0][1]); y <= cell(1, bounds[b][1][1]); ++y)
+        for (size_t x = cell(0, bounds[b][0][0]); x <= cell(0, bounds[b][1][0]); ++x)
+          cells_[y * n_[0] + x].push_back(static_cast<uint32_t>(b));
+    }
+  }
+  // The brushes whose box may hold `p`, in order.
+  std::span<const uint32_t> over(const V3& p) const {
+    for (size_t k = 0; k < 2; ++k)
+      if (p[k] < lo_[k] || p[k] > hi_[k]) return {};
+    return cells_[cell(1, p[1]) * n_[0] + cell(0, p[0])];
+  }
+
+ private:
+  static constexpr double kCell = 128;
+  size_t cell(size_t k, double v) const { return static_cast<size_t>((v - lo_[k]) / kCell); }
+  std::array<double, 2> lo_ = {mapc::kHuge, mapc::kHuge}, hi_ = {-mapc::kHuge, -mapc::kHuge};
+  std::array<size_t, 2> n_ = {0, 0};
+  std::vector<std::vector<uint32_t>> cells_;
+};
 
 // Where a player is put or an item lies: the flood starts there.
 bool seeds_flood(const br::Entity& e) {
@@ -492,10 +530,10 @@ std::vector<BotBox> bot_boxes(const ge::shooter::BodyBoxes* body) {
 }
 
 // Where the tree and its portals end, of the space's whole time; its leaves judged are the rest.
-constexpr double kTreeEnd = 0.85, kPortalsEnd = 0.97;
+constexpr double kTreeEnd = 0.74, kPortalsEnd = 0.96;
 
 bool botmap_space(const br::Map& source, BotSpace& out, std::string& error,
-                  const ge::shooter::BodyBoxes* body, const mapc::Onward& onward) {
+                  const ge::shooter::BodyBoxes* body, const mapc::Onward& onward, size_t threads) {
   out = {};
   out.boxes = bot_boxes(body);
   if (source.models.empty()) {
@@ -610,10 +648,27 @@ bool botmap_space(const br::Map& source, BotSpace& out, std::string& error,
   const V3 lo{region[0][0] - 16, region[0][1] - 16, region[0][2] - 16};
   const V3 hi{region[1][0] + 16, region[1][1] + 16, region[1][2] + 16};
   if (!mapc::build_tree(std::move(pieces), lo, hi, &out.planes, &out.tree,
-                        mapc::stretch(onward, 0, kTreeEnd))) {
+                        mapc::stretch(onward, 0, kTreeEnd), threads)) {
     error = kBotMapGivenUp;
     return false;
   }
+  // What blocks a leaf by the brushes it kept a piece of. One that takes no box is looked out of
+  // by nobody, and most are: no portal is made between two of them.
+  const size_t leaves = out.tree.nodes.size();
+  int32_t every = 0;
+  for (const BotBox& box : boxes) every |= box.presence;
+  std::vector<int32_t> blocks(leaves, 0), held_by(leaves, 0);
+  std::vector<char> shut(leaves, 0);
+  for (size_t n = 0; n < leaves; ++n) {
+    std::vector<int>& in = out.tree.nodes[n].brushes;
+    for (const int b : in) {
+      blocks[n] |= stops[static_cast<size_t>(b)];
+      held_by[n] |= holds[static_cast<size_t>(b)];
+    }
+    shut[n] = (every & ~blocks[n]) == 0 ? 1 : 0;
+    std::vector<int>().swap(in);
+  }
+  mapc::shut_leaves(shut, &out.tree);
   if (!mapc::make_portals(&out.planes, &out.tree, mapc::stretch(onward, kTreeEnd, kPortalsEnd))) {
     error = kBotMapGivenUp;
     return false;
@@ -621,8 +676,7 @@ bool botmap_space(const br::Map& source, BotSpace& out, std::string& error,
 
   // Each leaf judged by the grown brushes it is inside.
   const mapc::Onward judged = mapc::stretch(onward, kPortalsEnd, 1);
-  int32_t every = 0;
-  for (const BotBox& box : boxes) every |= box.presence;
+  const PointGrid stopping(bounds, stops);
   out.presence.assign(out.tree.nodes.size(), 0);
   out.holds.assign(out.tree.nodes.size(), 0);
   for (size_t n = 0; n < out.tree.nodes.size(); ++n) {
@@ -632,19 +686,14 @@ bool botmap_space(const br::Map& source, BotSpace& out, std::string& error,
       return false;
     }
     if (node.plane >= 0 || node.outside) continue;
-    int32_t blocked = 0, held = 0;
-    for (const int b : node.brushes) {
-      blocked |= stops[static_cast<size_t>(b)];
-      held |= holds[static_cast<size_t>(b)];
-    }
+    int32_t blocked = blocks[n];
+    const int32_t held = held_by[n];
     // A sliver the tree's cuts lost its piece in: an open leaf whose middle a grown brush holds
     // is that brush's, the same as one it kept a piece of.
     if ((every & ~blocked) != 0) {
       const V3 mid = leaf_middle(out.tree, node);
-      for (size_t b = 0; b < grown_brushes.size(); ++b) {
-        if (stops[b] == 0 || (blocked & stops[b]) != 0 ||
-            !holds_point(grown_brushes[b], bounds[b], mid))
-          continue;
+      for (const uint32_t b : stopping.over(mid)) {
+        if ((blocked & stops[b]) != 0 || !holds_point(grown_brushes[b], bounds[b], mid)) continue;
         blocked |= stops[b];
         out.mended += 1;
       }
