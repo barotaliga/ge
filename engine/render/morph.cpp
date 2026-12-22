@@ -15,10 +15,13 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <memory>
+#include <new>
 #include <numeric>
 
 #include "core/libm/libm.hpp"
 #include "core/output.hpp"
+#include "core/parallel.hpp"
 #include "core/quat.hpp"
 #include "core/size.hpp"
 #include "render/morph.wgsl.hpp"
@@ -28,6 +31,9 @@ namespace ge::render {
 namespace {
 
 using BU = wgpu::BufferUsage;
+
+// The bands a load's parts are cut into: more than the workers, since the parts differ in size.
+constexpr size_t kLoadBands = 32;
 
 // The self-shadow pass's culling: the faces turned toward the light, by the engine's winding.
 constexpr wgpu::CullMode kSelfCull = wgpu::CullMode::Back;
@@ -290,8 +296,11 @@ uint32_t fold_normal(const float n[3]) {
     y = fy;
   }
   auto snorm = [](float v) {
-    const float c = std::clamp(v, -1.0f, 1.0f) * 32767.0f;
-    return static_cast<uint32_t>(static_cast<uint16_t>(static_cast<int16_t>(std::lround(c))));
+    const double c = double{std::clamp(v, -1.0f, 1.0f) * 32767.0f};
+    // Halves away from zero, as std::lround, without its call: a load folds a million of them. The
+    // sum is exact in a double; no number (a face with no area) reads as 0.
+    const int32_t i = c == c ? static_cast<int32_t>(c + (c < 0 ? -0.5 : 0.5)) : 0;
+    return static_cast<uint32_t>(static_cast<uint16_t>(static_cast<int16_t>(i)));
   };
   return snorm(x) | (snorm(y) << 16);
 }
@@ -324,48 +333,90 @@ void pack_warp(const MorphWarp& w, float out[16]) {
   std::memcpy(out, v, sizeof v);
 }
 
+MorphPacked pack_morph_models(std::span<const MorphModel> models, std::span<const AtlasRect> rects,
+                              size_t workers) {
+  MorphPacked out;
+  // Where each model's and each frame's part begins, so every part is written on its own.
+  struct Frame {
+    uint32_t model, frame;
+    size_t word;
+  };
+  std::vector<Frame> frames;
+  uint32_t uvs = 0, indices = 0;
+  for (size_t m = 0; m < models.size(); ++m) {
+    const MorphModel& mm = models[m];
+    const uint32_t n = mm.vertex_count();
+    out.first.push_back({static_cast<uint32_t>(out.vertex_words / 4), indices, uvs});
+    for (size_t f = 0; f < mm.positions.size(); ++f) {
+      frames.push_back({static_cast<uint32_t>(m), static_cast<uint32_t>(f), out.vertex_words});
+      out.vertex_words += size_t{n} * 4;
+    }
+    uvs += n;
+    indices += static_cast<uint32_t>(mm.indices.size());
+    out.atlas_h = std::max(out.atlas_h, rects[m].y + rects[m].h);
+  }
+  out.vertices = std::make_unique_for_overwrite<uint32_t[]>(out.vertex_words);
+  out.uvs.assign(size_t{uvs} * 2, 0);
+  out.indices.resize(indices);
+  out.atlas.reset(static_cast<uint8_t*>(std::calloc(out.atlas_bytes(), 1)));
+  if (out.atlas == nullptr) throw std::bad_alloc();
+  // More bands than workers: models and frames differ in size, and a thread takes the next left.
+  const size_t bands = workers <= 1 ? 1 : kLoadBands;
+  core::parallel_bands(frames.size(), bands, [&](size_t from, size_t to) {
+    for (size_t i = from; i < to; ++i) {
+      const MorphModel& mm = models[frames[i].model];
+      const float* p = mm.positions[frames[i].frame].data();
+      const float* q = mm.normals[frames[i].frame].data();
+      uint32_t* w = out.vertices.get() + frames[i].word;
+      for (uint32_t v = 0, n = mm.vertex_count(); v < n; ++v, p += 3, q += 3, w += 4)
+        pack_morph_vertex(p, q, w);
+    }
+  });
+  core::parallel_bands(models.size(), bands, [&](size_t from, size_t to) {
+    for (size_t m = from; m < to; ++m) {
+      const MorphModel& mm = models[m];
+      const size_t n = mm.vertex_count();
+      if (mm.uv.size() >= n * 2)
+        std::copy_n(mm.uv.begin(), n * 2, out.uvs.begin() + size_t{out.first[m].uv} * 2);
+      std::copy(mm.indices.begin(), mm.indices.end(), out.indices.begin() + out.first[m].index);
+      // The skin's colour, its marks in alpha.
+      const MorphSkin& s = mm.skin;
+      for (uint32_t y = 0; y < s.height; ++y) {
+        const size_t row = size_t{y} * s.width;
+        const uint8_t* src = s.rgba.data() + row * 4;
+        const uint8_t* mark = s.marks.empty() ? nullptr : s.marks.data() + row;
+        uint8_t* dst =
+            &out.atlas[(size_t{rects[m].y + y} * kMorphAtlasSize + rects[m].x) * size_t{4}];
+        std::memcpy(dst, src, size_t{s.width} * 4);
+        for (uint32_t x = 0; x < s.width; ++x)
+          dst[size_t{x} * 4 + 3] = mark == nullptr ? kMarkPlain : mark[x];
+      }
+    }
+  });
+  return out;
+}
+
 bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph,
                   const wgpu::BindGroupLayout& frame, std::span<const MorphModel> models,
                   const TintRamps& ramps, uint32_t slot_count) {
   std::vector<AtlasRect> rects;
   if (models.empty() || !pack_morph_atlas(models, rects)) return false;
-  // Every model's frames, coordinates and triangles, one after another.
+  const MorphPacked packed = pack_morph_models(models, rects, core::default_workers());
   std::vector<GpuModel> table(models.size());
-  std::vector<uint32_t> vertices;  // four words a vertex (pack_morph_vertex)
-  std::vector<float> uvs;
-  std::vector<uint32_t> indices;
-  uint32_t atlas_h = 1;
   morph.index_counts.clear();
   for (size_t m = 0; m < models.size(); ++m) {
-    const MorphModel& mm = models[m];
-    const uint32_t n = mm.vertex_count();
-    table[m] = {static_cast<uint32_t>(vertices.size() / 4),
-                n,
-                static_cast<uint32_t>(indices.size()),
-                static_cast<uint32_t>(uvs.size() / 2),
+    const MorphPacked::First& a = packed.first[m];
+    table[m] = {a.vertex,
+                models[m].vertex_count(),
+                a.index,
+                a.uv,
                 {rects[m].x, rects[m].y, rects[m].w, rects[m].h}};
-    for (size_t f = 0; f < mm.positions.size(); ++f) {
-      for (uint32_t v = 0; v < n; ++v) {
-        const float* p = &mm.positions[f][size_t{v} * 3];
-        const float* q = &mm.normals[f][size_t{v} * 3];
-        uint32_t w[4];
-        pack_morph_vertex(p, q, w);
-        vertices.insert(vertices.end(), w, w + 4);
-      }
-    }
-    for (uint32_t v = 0; v < n; ++v) {
-      const bool has = mm.uv.size() >= size_t{n} * 2;
-      uvs.push_back(has ? mm.uv[size_t{v} * 2] : 0);
-      uvs.push_back(has ? mm.uv[size_t{v} * 2 + 1] : 0);
-    }
-    indices.insert(indices.end(), mm.indices.begin(), mm.indices.end());
-    morph.index_counts.push_back(static_cast<uint32_t>(mm.indices.size()));
-    atlas_h = std::max(atlas_h, rects[m].y + rects[m].h);
+    morph.index_counts.push_back(static_cast<uint32_t>(models[m].indices.size()));
   }
   // A buffer past the device's largest storage binding cannot be bound: say so and draw none.
   const uint64_t cap = device.limits.maxStorageBufferBindingSize;
-  const uint64_t vertex_bytes = vertices.size() * sizeof(uint32_t);
-  const uint64_t index_bytes = indices.size() * sizeof(uint32_t);
+  const uint64_t vertex_bytes = packed.vertex_words * sizeof(uint32_t);
+  const uint64_t index_bytes = packed.indices.size() * sizeof(uint32_t);
   if (vertex_bytes > cap || index_bytes > cap) {
     core::output::error(
         "render: the morph models' " + std::string(vertex_bytes > cap ? "vertices" : "triangles") +
@@ -374,19 +425,6 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
         "; their models are not drawn. next: fewer frames or models in one "
         "create_morph, or a device with a larger maxStorageBufferBindingSize");
     return false;
-  }
-  // The atlas: each skin's colour, its marks in alpha.
-  std::vector<uint8_t> atlas(size_t{kMorphAtlasSize} * atlas_h * 4, 0);
-  for (size_t m = 0; m < models.size(); ++m) {
-    const MorphSkin& s = models[m].skin;
-    for (uint32_t y = 0; y < s.height; ++y) {
-      for (uint32_t x = 0; x < s.width; ++x) {
-        const size_t src = size_t{y} * s.width + x;
-        const size_t dst = (size_t{rects[m].y + y} * kMorphAtlasSize + rects[m].x + x) * 4;
-        std::memcpy(&atlas[dst], &s.rgba[src * 4], 3);
-        atlas[dst + 3] = s.marks.empty() ? kMarkPlain : s.marks[src];
-      }
-    }
   }
   std::vector<float> ramp4;
   for (size_t i = 0; i + 2 < ramps.rgb.size(); i += 3) {
@@ -400,21 +438,21 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
     return b;
   };
   morph.models = upload("morph.models", table.data(), table.size() * sizeof(GpuModel));
-  morph.vertices = upload("morph.vertices", vertices.data(), core::to_size(vertex_bytes));
-  morph.uvs = upload("morph.uvs", uvs.data(), uvs.size() * sizeof(float));
-  morph.indices = upload("morph.indices", indices.data(), core::to_size(index_bytes));
+  morph.vertices = upload("morph.vertices", packed.vertices.get(), core::to_size(vertex_bytes));
+  morph.uvs = upload("morph.uvs", packed.uvs.data(), packed.uvs.size() * sizeof(float));
+  morph.indices = upload("morph.indices", packed.indices.data(), core::to_size(index_bytes));
   morph.ramps = upload("morph.ramps", ramp4.data(), ramp4.size() * sizeof(float));
   morph.draws = make_buffer(device, "morph.draws", kMaxMorphDraws * sizeof(GpuDraw), BU::Storage);
-  morph.atlas = make_texture(device, "morph.atlas", kMorphAtlasSize, atlas_h, 1,
+  morph.atlas = make_texture(device, "morph.atlas", kMorphAtlasSize, packed.atlas_h, 1,
                              wgpu::TextureFormat::RGBA8Unorm,
                              wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
   wgpu::TexelCopyTextureInfo dst{};
   dst.texture = morph.atlas;
   wgpu::TexelCopyBufferLayout layout{};
   layout.bytesPerRow = kMorphAtlasSize * 4;
-  layout.rowsPerImage = atlas_h;
-  wgpu::Extent3D size{kMorphAtlasSize, atlas_h, 1};
-  device.queue.WriteTexture(&dst, atlas.data(), atlas.size(), &layout, &size);
+  layout.rowsPerImage = packed.atlas_h;
+  wgpu::Extent3D size{kMorphAtlasSize, packed.atlas_h, 1};
+  device.queue.WriteTexture(&dst, packed.atlas.get(), packed.atlas_bytes(), &layout, &size);
   // The slots: a layer each (one when none, so the binding has a texture).
   morph.slot_count = slot_count;
   wgpu::TextureDescriptor sd{};
@@ -430,7 +468,9 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   morph.staged_models.assign(kMaxMorphDraws, 0);
   morph.blended.reserve(kMaxMorphDraws);
   morph.bounds.assign(models.size() * 4, 0);
-  for (size_t m = 0; m < models.size(); ++m) bound_model(models[m], &morph.bounds[m * 4]);
+  core::parallel_bands(models.size(), kLoadBands, [&](size_t from, size_t to) {
+    for (size_t m = from; m < to; ++m) bound_model(models[m], &morph.bounds[m * 4]);
+  });
   morph.self_dealt.reserve(kMaxMorphDraws);
   morph.self_tiles.reserve(kMaxSelfShadows);
   morph.self_atlas =

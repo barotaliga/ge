@@ -489,6 +489,13 @@ Before, the start drew nothing for about 12 s: the first world made before the w
 pictures and the enhance run's start (0.8 s and 0.95 s, both hashing the pack), then the same
 world made again when the background run ended with every stage up to date.
 
+**The models' upload.** `create_morph` wrote every frame's vertices, then the 4096-texel-wide skin
+atlas a texel at a time, on one thread: 20.8 of Quake demo1's 162 ms load on the M3 Max. Each part's
+place is now known first (`pack_morph_models`), so frames and skins are written side by side; a
+normal's rounding calls no library function, and the atlas's empty texels are never written. The
+bytes are the same (a test, with one worker and with eight). 1.6 million vertices and 90 skins in the
+container's four threads: 37–67 → 11–13 ms, 23–37 ms on one thread.
+
 ## Shooter's Edge's server frame
 
 Measured with `build/release/labs se-load --basedir=<the full game> --map=dm3
