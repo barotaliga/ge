@@ -1,10 +1,10 @@
 // Tests: Quake III Arena's connecting screen (games/shooters_edge/q3/client/q3_connect.cpp) and
-// what a join shows it (games/shooters_edge/q3/net/q3_remote.cpp `q3_join_shown`): sizes and
+// what a join shows it (games/shooters_edge/q3/net/q3_remote.cpp `gen3_join_shown`): sizes and
 // times as the screen tells them, each step's line, a download's rows from the first bytes to a
 // guessed time left, and the join's steps read off its end until the level's picture takes over.
 //
 // ge:summary Tests: Quake III Arena's connecting screen: steps, download rows, sizes and times
-// ge:keywords test q3 connect connecting-screen download-progress q3_join_shown
+// ge:keywords test q3 connect connecting-screen download-progress gen3_join_shown
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_connect_test.cpp
 #include <memory>
@@ -103,29 +103,29 @@ TEST(a_download_shows_the_file_its_share_the_time_left_and_the_rate) {
 TEST(a_join_shows_its_steps_until_the_level_is_named) {
   net::Q3Remote q;
   client::JoinShown shown;
-  CHECK(!net::q3_join_shown(q, "far", 0, shown));  // nothing joined
+  CHECK(!net::gen3_join_shown(q, q.join.get(), "far", 0, shown));  // nothing joined
   q.join = std::make_unique<net::Q3Join>();
   net::Q3ClientEnd& end = q.join->end;
   end.stage = net::Q3ClientStage::asking;
   end.tries = 2;
-  CHECK(net::q3_join_shown(q, "far", 0, shown));
+  CHECK(net::gen3_join_shown(q, q.join.get(), "far", 0, shown));
   CHECK(shown.server == "far" && shown.step == Step::challenge && shown.asked == 2);
   end.stage = net::Q3ClientStage::connecting;
-  CHECK(net::q3_join_shown(q, "far", 0, shown) && shown.step == Step::connection);
+  CHECK(net::gen3_join_shown(q, q.join.get(), "far", 0, shown) && shown.step == Step::connection);
   end.stage = net::Q3ClientStage::connected;
-  CHECK(net::q3_join_shown(q, "far", 0, shown) && shown.step == Step::level);
+  CHECK(net::gen3_join_shown(q, q.join.get(), "far", 0, shown) && shown.step == Step::level);
   // A pack coming, timed from when it was first seen.
   q.loading = "q3dm6";
   end.fetch.name = "extra.pk3";
   end.fetch.size = 4000;
   end.fetch.bytes.assign(1000, 0);
-  CHECK(net::q3_join_shown(q, "far", 2'000'000, shown));
-  CHECK(net::q3_join_shown(q, "far", 5'000'000, shown));
+  CHECK(net::gen3_join_shown(q, q.join.get(), "far", 2'000'000, shown));
+  CHECK(net::gen3_join_shown(q, q.join.get(), "far", 5'000'000, shown));
   CHECK(shown.file == "extra.pk3" && shown.got == 1000 && shown.size == 4000);
   CHECK(shown.for_s == 3.0 && shown.map == "q3dm6");
   // Nothing coming and the level named: the loading picture's turn.
   end.fetch = {};
-  CHECK(!net::q3_join_shown(q, "far", 6'000'000, shown));
+  CHECK(!net::gen3_join_shown(q, q.join.get(), "far", 6'000'000, shown));
   end.stage = net::Q3ClientStage::active;
-  CHECK(!net::q3_join_shown(q, "far", 6'000'000, shown));
+  CHECK(!net::gen3_join_shown(q, q.join.get(), "far", 6'000'000, shown));
 }

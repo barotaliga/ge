@@ -1,0 +1,32 @@
+// THE THIRD GENERATION'S OWN SPELLINGS, the same words in every game on that technology: the
+// settings, commands and key names its configs and its menus are written with, each a synonym of
+// ours. A game calls `add_gen3_spellings` once its settings are registered, then registers what it
+// means otherwise under a name of its own.
+//
+// ge:summary The third generation's spellings of our settings, commands and keys, for every
+// ge:summary game on its technology
+// ge:keywords gen3 spellings synonym config-names cl_freelook s_volume com_maxfps cg_fov r_gamma
+// ge:keywords cg_drawgun cg_thirdperson vstr key-spelling joy1 aux1 hex-key-name
+// ge:skill classic console
+// ge:test tests/classic_gen3_spellings_test.cpp
+#pragma once
+
+#include <string>
+#include <string_view>
+
+namespace ge::console {
+class Console;
+}
+
+namespace ge::classic {
+
+// Each spelling of a setting registered now becomes a synonym of ours (one ours does not have is
+// left out), a value a config set under it before carried over; then the commands' spellings and
+// `vstr`.
+void add_gen3_spellings(ge::console::Console& c);
+
+// A key as the generation's configs name it, in our name: the pad's buttons by joystick number
+// (`JOY1`), its hat (`AUX1` to `AUX4`), a key by its number in hex; "" when it is none of these.
+std::string gen3_key_spelling(std::string_view part);
+
+}  // namespace ge::classic

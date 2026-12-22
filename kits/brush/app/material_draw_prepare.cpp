@@ -140,6 +140,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   if (in_fog) fog = fog_on_frame(scene.fogs[size_t(mesh.fog)], pass.eye.at, forward, &mesh.place);
   StageEntity entity;
   std::copy_n(mesh.colour, 4, entity.colour);
+  std::copy_n(mesh.rise, 3, entity.rise);
   const SceneRun unlit;  // a mesh has no lightmap page: a layer asking for one reads white
   const float clock = view.seconds - mesh.clock_from;
   const float seconds = material_seconds(m, clock);

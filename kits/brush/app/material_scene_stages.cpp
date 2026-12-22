@@ -12,6 +12,8 @@
 // ge:test tests/brush_material_scene_test.cpp
 #include "brush/app/material_scene.hpp"
 
+#include <algorithm>
+
 #include "brush/app/material_scene_internal.hpp"
 #include "core/libm/libm.hpp"
 
@@ -121,6 +123,9 @@ float clamped(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 void set_all(float v[4], float to) { v[0] = v[1] = v[2] = v[3] = to; }
 void set_rgb(float v[4], float to) { v[0] = v[1] = v[2] = to; }
 
+// A direction's fade with this for a bound has none: its second form (AlphaFrom::normal_z_fade).
+constexpr float kFadeNoBound = -1000.0f;
+
 void fill_colour(const Stage& s, float seconds, const MaterialLook& look, const StageEntity* entity,
                  StageRecord* r) {
   const bool scaled = look.light_scale != 1.0f;
@@ -210,9 +215,17 @@ void fill_colour(const Stage& s, float seconds, const MaterialLook& look, const 
     case AlphaFrom::portal:
       r->alpha_mode = 2;
       break;
-    case AlphaFrom::normal_z_fade:  // drawn at its peak until the renderer reads the normal
-      alpha(255.0f * clamped(s.fade_alpha), 0);
+    case AlphaFrom::normal_z_fade: {
+      // By the vertex's direction: of the peak, or of the entity's own alpha alone where the
+      // bounds are marked out of reach.
+      const bool by_entity = s.fade_low <= kFadeNoBound || s.fade_high <= kFadeNoBound;
+      const float own = entity != nullptr ? float(entity->colour[3]) : 255.0f;
+      alpha(by_entity ? own : own * clamped(s.fade_alpha), 0);
+      r->alpha_mode = by_entity ? 4 : 3;
+      std::copy_n(entity != nullptr ? entity->rise : StageEntity{}.rise, 3, r->rise);
+      r->rise[3] = s.fade_high;
       break;
+    }
   }
 }
 
@@ -491,7 +504,7 @@ StageRecord fill_stage(const Material& m, int stage, float seconds, const Materi
     r.fog.fade = uint32_t(s.fog_fade);
   }
   r.alpha_test = uint32_t(s.alpha_test);
-  r.range = m.portal_range;
+  r.range = s.alpha == AlphaFrom::normal_z_fade ? s.fade_low : m.portal_range;
   fill_layer(s.layers[0], seconds, &r.layers[0]);
   if (stage == 0 && m.combine != Combine::none) {
     r.combine = uint32_t(m.combine);

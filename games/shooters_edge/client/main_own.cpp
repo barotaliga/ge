@@ -286,12 +286,13 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   const bool movie = cl::film_step(listen.film, listen.cinematic, files, synth, cmd.buttons != 0,
                                    ui_up, !listen.pending_map.empty(), t);
   for (const std::string& line : std::exchange(listen.film.said, {})) tell(line, t);
-  const cl::GameScreen* page = cl::page_screen(game_cvars.screens);
-  const bool waits = (game_cvars.session.autopause && ui_up) || (page && page->page().stands);
+  const bool page_stands = cl::page_stands(game_cvars.screens);
+  const bool waits = (game_cvars.session.autopause && ui_up) || page_stands;
   const bool paused =
       movie || (waits && listen.server != nullptr && cl::listen_players(listen) <= 1);
   const double moved = cl::session_game_dt(game_cvars.session, win.host_framerate, wall);
-  cl::session_frame(console, game_cvars.session, remote, listen, paused, game_menu.open());
+  cl::session_frame(console, game_cvars.session, remote, listen, paused,
+                    game_menu.open() || page_stands);
   const int frames = paused ? 0 : cl::listen_advance(listen, moved, cmd);
   const bool frozen = paused || cl::game_stands(remote, listen);  // `pause`, a menu's stand
   const double drawn_dt = frozen ? 0 : wall, drawn_t = t - (game_paused += wall - drawn_dt);

@@ -627,6 +627,29 @@ models/test/shell
   CHECK(r.sign[0] == 0 && r.add[0] == 0 && r.add[1] == 0 && r.add[2] == 0);
 }
 
+TEST(a_stage_that_fades_by_direction_carries_its_peak_bounds_and_way_up) {
+  br::Material m;
+  m.stages.resize(1);
+  br::Stage& s = m.stages[0];
+  s.alpha = br::AlphaFrom::normal_z_fade;
+  s.fade_alpha = 0.5f, s.fade_low = -0.25f, s.fade_high = 0.75f;
+  const ba::MaterialLook look;
+  // The map: straight up, whole.
+  ba::StageRecord r = ba::fill_stage(m, 0, 0, look);
+  CHECK(r.alpha_mode == 3 && r.add[3] == 127.5f && r.sign[3] == 0);
+  CHECK(r.range == -0.25f && r.rise[2] == 1 && r.rise[3] == 0.75f);
+  // An entity: its own way up, its alpha a share of the peak.
+  ba::StageEntity entity;
+  entity.colour[3] = 51;
+  entity.rise[0] = 1, entity.rise[2] = 0;
+  r = ba::fill_stage(m, 0, 0, look, nullptr, &entity);
+  CHECK(r.alpha_mode == 3 && r.add[3] == 25.5f && r.rise[0] == 1 && r.rise[2] == 0);
+  // A bound out of reach: the entity's alpha alone, by the direction's own rule.
+  s.fade_low = -1000;
+  r = ba::fill_stage(m, 0, 0, look, nullptr, &entity);
+  CHECK(r.alpha_mode == 4 && r.add[3] == 51);
+}
+
 TEST(a_ball_lies_in_the_first_fog_volume_its_box_reaches_into) {
   br::Fog low, high;
   low.mins[0] = low.mins[1] = low.mins[2] = 0;

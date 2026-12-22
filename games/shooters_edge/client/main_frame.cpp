@@ -412,8 +412,9 @@ FrameEnd main_frame(MainRun& r) {
     sn::remote_run_stuffed(remote, console);  // what the server stuffed, run in the console
     if (!remote.active && bench_map && !back_to_listen()) return exit_with(1);
   }
-  sn::remote_queue_frame(remote, console);  // `ranked`: the game found is joined
-  cl::session_joined(console, game_cvars.session, remote, game_menu.open());  // cl_paused ...
+  sn::remote_queue_frame(remote, console);                 // `ranked`: the game found is joined
+  cl::session_joined(console, game_cvars.session, remote,  // cl_paused ...
+                     game_menu.open() || cl::page_stands(game_cvars.screens));
   sn::remote_console_foot(remote, con_view);  // the file coming, its bar, the console held down
   copy_in.show(con_view);                     // the game being copied in, the same way
   if (std::exchange(remote.left, false) && !remote.active && !listen.map && !bench.active &&

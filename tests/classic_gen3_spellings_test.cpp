@@ -1,0 +1,46 @@
+// The third generation's spellings (classic/gen3_spellings.hpp) on a console holding a few of our
+// settings: a line of a game's config sets ours, the two that run the other way turned round, a
+// name whose setting is missing left alone, `vstr`, and the pad by joystick numbers.
+//
+// ge:summary Test: the third generation's config names, vstr and key names set ours
+// ge:keywords test gen3 spellings synonym inverse mapped loose-setting vstr joy1 hex-key-name
+// ge:skill classic console testing
+#include <cmath>
+#include <string>
+
+#include "check.hpp"
+#include "console/binds.hpp"
+#include "console/console.hpp"
+#include "shooters_edge/classic/gen3_spellings.hpp"
+
+namespace con = ge::console;
+namespace gc = ge::classic;
+
+TEST(a_config_of_the_generation_sets_our_settings) {
+  con::Console c;
+  con::Cvars& v = c.cvars();
+  double volume = 0.5, gamma = 1, cap = 0;
+  bool ramp = true;
+  v.bind({.name = "volume", .fallback = "0.5", .min = 0, .max = 1}, &volume);
+  v.bind({.name = "gamma", .fallback = "1", .min = 0.3, .max = 3}, &gamma);
+  v.bind({.name = "vid_hwgamma", .fallback = "1", .kind = con::CvarKind::boolean}, &ramp);
+  v.bind({.name = "cl_maxfps", .fallback = "0", .min = 0, .max = 1000}, &cap);
+  // Read before the game was loaded: a loose name, carried to ours.
+  c.execute("seta com_maxfps 85\n");
+  gc::add_gen3_spellings(c);
+  CHECK(cap == 85);
+  c.execute("seta s_volume 0.8; seta r_gamma 1.25; seta r_ignorehwgamma 1\n");
+  CHECK(volume == 0.8 && std::abs(gamma - 0.8) < 1e-9 && !ramp);
+  CHECK(v.find("s_musicvolume") == nullptr);  // ours is not here, so neither is its spelling
+  // A setting run as commands, the one it names next.
+  c.execute("set loud \"s_volume 1; set act vstr quiet\"; set quiet \"s_volume 0.2\"\n");
+  c.execute("vstr loud; vstr act\n");
+  CHECK(volume == 0.2);
+}
+
+TEST(a_key_by_joystick_number_hat_or_hex_is_ours) {
+  CHECK(gc::gen3_key_spelling("joy1") == "pad_a" && gc::gen3_key_spelling("joy12") == "pad_rt");
+  CHECK(gc::gen3_key_spelling("aux4") == "pad_left" && gc::gen3_key_spelling("0x41") == "a");
+  CHECK(gc::gen3_key_spelling("joy13").empty() && gc::gen3_key_spelling("aux5").empty());
+  CHECK(gc::gen3_key_spelling("0x01").empty() && gc::gen3_key_spelling("space").empty());
+}

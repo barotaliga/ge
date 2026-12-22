@@ -104,9 +104,10 @@ double session_game_dt(const Session& s, double host_framerate, double wall);
 void session_step(ge::console::Console& con, Session& s, bool joined, std::string_view map,
                   bool hosting, bool paused, int client_paused = -1);
 // The same off the window's server joined and the game it hosts (`paused`: held this frame, as
-// by cl_autopause, or its server paused). `ui_up`: the menu or console is over the game, told
-// to a joined server of ours on this machine (`Remote::menu_up`), which stands when nobody else
-// is in: then sv_running and sv_paused say so, as for a game hosted here.
+// by cl_autopause, or its server paused). `ui_up`: the menu, or a game's page that stands
+// the level, is over the game, told to a joined server of ours on this machine
+// (`Remote::menu_up`), which stands when nobody else is in: then sv_running and sv_paused say so,
+// as for a game hosted here.
 void session_frame(ge::console::Console& con, Session& s, net::Remote& remote, const Listen& listen,
                    bool paused, bool ui_up);
 // The joined half of it alone, each frame a server is joined (nothing when none is).
