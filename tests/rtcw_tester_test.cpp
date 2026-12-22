@@ -70,6 +70,9 @@ class Passage {
     world.models.push_back({brush({800, 808, 1, 499})});
     world.models.push_back({brush({640, 648, 40, 48}, 60, 64)});  // a button on the wall
     world.models.push_back({brush({560, 600, 1, 60}, 30, 64)});   // an area by the wall
+    // Two blocks at his back, with just room for him between them.
+    world.models.push_back({brush({-100, -26, 1, 200}, -64, -12.6f)});
+    world.models.push_back({brush({-100, -26, 1, 200}, 24.4f, 64)});
     std::string text = R"({"classname" "worldspawn"}
 {"classname" "info_player_start" "origin" "0 0 24"}
 {"classname" "func_explosive" "model" "*2" "spawnflags" "4" "type" "wood" "health" ")";
@@ -162,6 +165,21 @@ TEST(a_door_nobody_opens_ends_the_way) {
   Passage p(R"( "key" "-1")");
   CHECK(p.way({600, 0, 24}).size() > 10);
   CHECK(p.way(kTop).empty());
+}
+
+TEST(out_of_a_gap_as_wide_as_himself_he_goes_along_it) {
+  Passage p(kStays, R"({"classname" "func_static" "model" "*5"}
+{"classname" "func_static" "model" "*6"})");
+  p.stand({-70, 5.9f, 24.125f});
+  const auto way = p.way({100, 0, 24});
+  CHECK(way.size() > 8);
+  // Straight on until he is clear of them.
+  for (const sv::RtcwWayPoint& at : way) CHECK(at.at.x > -8 || at.at.y == 5.9f);
+  p.stand({-70, 5.9f, 24.125f});
+  sv::RtcwTester t;
+  t.plan = kUp;
+  p.play(t, 3000);
+  CHECK(p.r->game.clients[0].origin[0] > 60);
 }
 
 TEST(boards_no_gun_breaks_end_the_way) {

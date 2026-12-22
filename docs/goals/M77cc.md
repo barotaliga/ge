@@ -14,6 +14,8 @@ number of times is the lab's `loads`.
 - He goes down ladders and steep slopes, swims, and falls into deep water. A fall that hurts is
   for when no other way leads there.
 - A place that unlocks a door for whoever comes to it is tried like a switch (dark's secret room).
+- A gap no wider than he is, off the way finder's grid (beside castle's open coffin lid), is gone
+  along straight.
 - A trigger that is not a box is come into where it really is: his box in its bounds is not enough.
 - A giant gets the rocket from afar and the venom gun near by; from what runs at him with its hands
   he backs away over floor alone; near his end he runs for what heals him.
