@@ -116,22 +116,37 @@ TEST(a_lamp_glows_as_the_textures_stage_has_it) {
   CHECK(e.emissive.rgba == today.emissive.rgba);
 }
 
+// A texture of `name`, `side` texels square (0: as the fixture has it), paletted or full colour.
+struct LeftCase {
+  const char* name;
+  ce::Material material;
+  bool paletted;
+  int side;
+  bool left;
+  const char* why;
+};
+
 TEST(what_moves_or_is_too_small_is_left_to_the_textures_stage) {
-  ce::PackTexture small = blocks("wbrick1");
-  small.width = small.height = 8;
-  CHECK(ce::left_as_enhanced(small, ce::Material::stone, 4));
-  CHECK(ce::left_as_enhanced(blocks("*water0"), ce::Material::liquid, 4));
-  CHECK(ce::left_as_enhanced(blocks("sky1"), ce::Material::sky, 4));
-  // A full-colour game marks its skies and liquids by their paths.
-  for (const char* name : {"textures/skies/dim", "textures/liquids/pool", "textures/sfx/Flame1",
-                           "textures/base/chrome_env"})
-    CHECK_MSG(ce::left_as_enhanced(coloured(name), ce::Material::other, 4), name);
-  ce::PackTexture vast = coloured("textures/base/wall");
-  vast.width = vast.height = 2048;
-  CHECK(ce::left_as_enhanced(vast, ce::Material::other, 4));
-  CHECK(!ce::left_as_enhanced(blocks("wbrick1"), ce::Material::stone, 4));
-  for (const char* name : {"textures/base/wall", "textures/base/skylight1"})
-    CHECK_MSG(!ce::left_as_enhanced(coloured(name), ce::Material::other, 4), name);
+  using M = ce::Material;
+  constexpr LeftCase kCases[] = {
+      {"wbrick1", M::stone, true, 0, false, "a wall is redrawn"},
+      {"wbrick1", M::stone, true, 8, true, "under 16 texels there is no shape to trace"},
+      {"*water0", M::liquid, true, 0, true, "a liquid"},
+      {"sky1", M::sky, true, 0, true, "a sky"},
+      // A full-colour game marks its skies and liquids by their paths.
+      {"textures/base/wall", M::other, false, 0, false, "a full-colour wall"},
+      {"textures/base/skylight1", M::other, false, 0, false, "a window, not a sky"},
+      {"textures/base/wall", M::other, false, 2048, true, "too large drawn four times the size"},
+      {"textures/skies/dim", M::other, false, 0, true, "a sky by its path"},
+      {"textures/liquids/pool", M::other, false, 0, true, "a liquid by its path"},
+      {"textures/sfx/Flame1", M::other, false, 0, true, "a flame, whatever the case"},
+      {"textures/base/chrome_env", M::other, false, 0, true, "what a shiny wall mirrors"},
+  };
+  for (const LeftCase& c : kCases) {
+    ce::PackTexture t = c.paletted ? blocks(c.name) : coloured(c.name);
+    if (c.side > 0) t.width = t.height = c.side;
+    CHECK_MSG(ce::left_as_enhanced(t, c.material, 4) == c.left, std::string(c.name) + ": " + c.why);
+  }
 }
 
 TEST(several_at_once_write_what_one_at_a_time_does) {

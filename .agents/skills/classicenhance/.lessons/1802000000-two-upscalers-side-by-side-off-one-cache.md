@@ -2,7 +2,7 @@
 title: Two upscalers side by side on a real map come off one cache, by the setting alone
 date: 2026-12-22
 scope: games/shooters_edge/classicenhance/redrawn.cpp, games/shooters_edge/classic/enhance/upscalers.hpp
-concepts: [r_upscaler, blueprint, before-after, se-client, se-q3-world, find_cache, limit, side-by-side]
+concepts: [r-upscaler, blueprint, before-after, se-client, se-q3-world, find-cache, limit, side-by-side]
 ---
 
 Both sets of walls live in one cache (`textures/`, `textures-blueprint/`), so a before-and-after is
