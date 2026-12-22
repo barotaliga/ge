@@ -415,7 +415,7 @@ void run(gl::Lab& lab) {
     if (word == "all")
       looks |= ba::kLooksAll;
     else if (word == "modern")
-      looks |= ba::kLooksModern;
+      looks |= ba::kLooksModern | ba::kLooksRays;
     else if (word == "gl")
       looks |= ba::kLooksGl;
     else if (word == "soft")

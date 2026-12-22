@@ -343,7 +343,8 @@ request runs the gates (fmt-check, agents-check, libm-check, release-check, the 
 cheap, and the queue's combined tree needs them) and `clang-syntax`: Clang's front end over the
 changed files with the tree's warnings and -Werror, no build (`tools/clang-syntax.mjs`), which
 catches what GCC lets through and Apple Clang refuses; the merge queue adds the Linux GCC release
-compile (`linux-gcc`: what a narrow change reaches by `tools/change-scope.mjs`, everything
+compile (`linux-gcc`, its compiling spread over four runners: what a narrow change reaches by
+`tools/change-scope.mjs`, everything
 otherwise) and the same Clang check after it, and beside it Shooter's Edge with each game alone
 (`se-alone`), all on the compiler cache `cache.yml` saves after each merge. THE
 MATRIX RUNS ON MAIN: every push to main runs Windows (MSVC: its warnings, its CRT) and macOS (Apple

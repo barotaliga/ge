@@ -39,6 +39,9 @@ RtcwEnt& rtcw_tell(RtcwGameRules& r, sh::Vec3f at, int32_t event);
 // A number for a longer life (a missile's), its entity cleared and not yet linked; and its end.
 RtcwEnt& rtcw_borrow(RtcwGameRules& r);
 void rtcw_give_back(RtcwGameRules& r, int32_t entity);
+// `event` said by `e` itself; and, each frame, its words forgotten a second after the last.
+void rtcw_tell_on(RtcwGameRules& r, RtcwEnt& e, int32_t event, int32_t parm);
+void rtcw_hush(RtcwGameRules& r, RtcwEnt& e);
 // Each frame: what has been told for a second falls silent.
 void rtcw_told_frame(RtcwGameRules& r);
 

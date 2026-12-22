@@ -38,6 +38,7 @@
 
 #include <cstdint>
 
+#include "shooters_edge/rtcw/defs/rtcw_anim_play.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
@@ -87,7 +88,6 @@ enum RtcwHandsAnim : int32_t {  // NOLINT(performance-enum-size): 32 bits in the
   kRtcwHandsAltFrom,  // leaving a weapon's other mode
   kRtcwHandsAltTo,
 };
-inline constexpr int32_t kRtcwAnimToggle = 512;
 
 // The body's animation events the hands ask for, by the animation script's numbers.
 inline constexpr int32_t kRtcwBodyFire = 2, kRtcwBodyDropWeapon = 6, kRtcwBodyRaiseWeapon = 7,
