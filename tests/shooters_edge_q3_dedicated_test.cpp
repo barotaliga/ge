@@ -474,7 +474,7 @@ TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off)
   c.rules["cheats"] = "1";
   Table fresh;
   if (!fresh.open(c)) return;
-  fresh.run(1);
+  fresh.stall(1);
   CHECK(fresh.serve().game->set.cheats);
   gs::server_close(fresh.server);
   ge::test::clear_dir(root);

@@ -734,6 +734,7 @@ TEST(a_remix_in_quake_ii_holds_quake_iii_s_weapons_with_quake_s_not_installed) {
   if (remix.arms == nullptr) return;  // a build without Quake III Arena has no such row
   const cl::SearchPath own = weapons_pack(false, false);
   remix.files = weapons_pack(false, true);
+  remix.files.folder = "a game's folder";  // named, so the set is its files' and no directory's
   std::vector<ge::viewmodel::HeldModel> held;
   CHECK(cl::load_worn_held(cl::q2_adapter(), remix, own, {}, held));
   CHECK(held.size() == size_t(sv::kSqWeaponCount));
