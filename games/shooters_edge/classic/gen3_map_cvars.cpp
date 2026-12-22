@@ -9,7 +9,7 @@
 // ge:skill console render
 // ge:test tests/classic_gen3_map_switches_test.cpp
 #include "console/cvar.hpp"
-#include "shooters_edge/classic/app/gen3_map_switches.hpp"
+#include "shooters_edge/classic/gen3_map_switches.hpp"
 
 namespace ge::classic {
 

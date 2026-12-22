@@ -1,4 +1,4 @@
-// The third generation's map picture settings (games/shooters_edge/classic/app/
+// The third generation's map picture settings (games/shooters_edge/classic/
 // gen3_map_switches.hpp) over a game's own switches: the defaults registered are the fields', the
 // cheats are refused without cheats, and the walls' brightness moves our light.
 //
@@ -7,7 +7,7 @@
 // ge:skill classic console testing
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/classic/app/gen3_map_switches.hpp"
+#include "shooters_edge/classic/gen3_map_switches.hpp"
 
 namespace con = ge::console;
 namespace gc = ge::classic;

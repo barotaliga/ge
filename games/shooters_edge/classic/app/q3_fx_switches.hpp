@@ -30,7 +30,7 @@
 
 #include <cstdint>
 
-#include "shooters_edge/classic/app/gen3_map_switches.hpp"
+#include "shooters_edge/classic/gen3_map_switches.hpp"
 
 namespace ge::classic {
 
