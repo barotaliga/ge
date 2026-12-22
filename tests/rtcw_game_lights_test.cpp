@@ -44,6 +44,7 @@ class Hall {
     CHECK_MSG(sv::rtcw_rules_start(*r, text, sv::rtcw_brush_collide(*tracer_), now_, 5), r->fault);
     CHECK(sv::rtcw_rules_connect(*r, 0, "\\name\\BJ", true).empty());
     sv::rtcw_rules_begin(*r, 0);
+    r->campaign.gathering = false;  // the level is under way
     r->game.clients[0].origin[2] = 24.125f;
   }
 

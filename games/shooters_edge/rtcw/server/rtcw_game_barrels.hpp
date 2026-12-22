@@ -16,6 +16,8 @@
 
 #include <cstdint>
 
+#include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
+
 namespace shooters_edge::server {
 
 struct RtcwGameRules;
@@ -37,5 +39,7 @@ void rtcw_barrel_goes_on(RtcwGameRules& r, RtcwFurniture& f);
 void rtcw_barrel_driven(RtcwGameRules& r, const RtcwFurniture& f);
 // The map's jets of flame that were used, let fly.
 void rtcw_fire_columns_frame(RtcwGameRules& r);
+// What a barrel flings about: its lid, and itself.
+const ge::classic::RtcwCharge& rtcw_flung_charge();
 
 }  // namespace shooters_edge::server
