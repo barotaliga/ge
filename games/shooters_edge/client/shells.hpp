@@ -1,7 +1,7 @@
 // THE GUNS' SPENT SHELLS (r_shells, the modern look): each classic game's guns that throw out a
-// case as they fire, and when and how, as the game's own data; the cases themselves (their kinds,
-// model and sound) are classic enhance's (shooters_edge/classic/enhance/shells.hpp) and their
-// flight the engine's thrown debris (detail/debris.hpp).
+// case as they fire, and when and how, as the game's own data; the cases' kinds and sounds are
+// classic enhance's (shooters_edge/classic/enhance/shells.hpp), their flight and their look the
+// engine's (render/casing.hpp): solved whole the moment a case leaves its gun, so none is stepped.
 //
 // - WHO THROWS. The player's own gun (the hand's shot: `held_cases`, by the held weapon's model or,
 //   for Shooter's Edge's own set, its weapon); another player in Quake (his gun's flash on a
@@ -11,13 +11,13 @@
 // - WHEN. A pump or a break throws its hulls a moment after the shot (`Ejection::delay_s`); a
 //   machine gun at once. The chain gun's flash value says how many rounds left it.
 // - WHERE. From the gun's port, a little back from its muzzle and to its right, out to the right
-//   and up with the shooter's own speed; each case on its own seed, so a burst sprays. They fall
-//   under the game's gravity, bounce off the map's faces (the marks' receivers), clatter by what
-//   they land on (the face's texture's class), lie for kCaseLife and fade.
+//   and up with the shooter's own speed; each case on its own seed, so a burst sprays. They bounce
+//   off the map's faces (the marks' receivers), clatter by what they land on (the face's texture's
+//   class), sink slowly under water and lie for kCaseLieS.
 //
 // ge:summary The guns' spent shells: each game's ejecting guns, thrown, drawn and heard
 // ge:keywords shells spent-case casing eject ejection r_shells shotgun machinegun chaingun
-// ge:keywords held_cases step_cases case-sound case-model angles_of_turn
+// ge:keywords held_cases step_cases case-sound FlownCase nail-case angles_of_turn
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_shells_test.cpp
 #pragma once
@@ -28,9 +28,14 @@
 #include <vector>
 
 #include "core/quat.hpp"
-#include "detail/debris.hpp"
+#include "detail/surfaces.hpp"
+#include "render/casing.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
+
+namespace ge::brush {
+struct Map;
+}
 
 namespace shooters_edge::client {
 
@@ -60,6 +65,9 @@ inline constexpr Ejection kBrass{Casing::brass, 1, 0, 0.03f, 8, 2, 1, 1.8f, 1.6f
 inline constexpr Ejection kBrass2{Casing::brass, 2, 0, 0.03f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
 inline constexpr Ejection kBrass3{Casing::brass, 3, 0, 0.025f, 8, 2, 1, 1.8f, 1.6f, 0.3f};
 inline constexpr Ejection kHeavy{Casing::heavy, 1, 0, 0.03f, 16, 4, 2, 1.8f, 1.6f, 0.3f};
+// The nail guns' powder charges, small ones, the big gun's in steel.
+inline constexpr Ejection kNailCase{Casing::brass, 1, 0, 0.03f, 10, 2, 1, 1.7f, 1.4f, 0.4f};
+inline constexpr Ejection kSpikeCase{Casing::steel, 1, 0, 0.03f, 10, 2, 1, 1.9f, 1.5f, 0.4f};
 // A monster's shotgun: its pump a moment after.
 inline constexpr Ejection kMonsterPump{Casing::hull, 1, 0.25f, 0.03f, 4, 2, 2, 1.4f, 1.6f, 0.3f};
 
@@ -76,13 +84,11 @@ const Ejection* q1_monster_ejection(std::string_view model);
 // effects carry flash values (client_module.hpp); null for none.
 const Ejection* flash_ejection(int value, bool monster);
 
-// The pool's size, the gravity the cases fall under (the classic games' 800 units a second
-// squared), how long a case lies before it fades, and the landings heard in one frame at most.
-inline constexpr uint32_t kCases = 96;
-inline constexpr double kCaseGravity = 20;
+// How long a case lies once it is still, and the landings heard in one frame at most.
+inline constexpr double kCaseLieS = 9;
 inline constexpr int kCaseSoundsAFrame = 6;
-// A drawn case's entity: this plus its slot (its own last pose for the models' draw).
-inline constexpr int kCaseEntity = 1 << 23;
+// The shots' cases waiting at most.
+inline constexpr uint32_t kCasesOwed = 96;
 
 // A shot's cases waiting for their moment (a pump's) where the gun was.
 struct DueCase {
@@ -93,20 +99,40 @@ struct DueCase {
   bool held = false;  // the player's own: thrown from the hand's gun as it is then
 };
 
+// A case on its way out of a gun: what the engine flies (world_fx_shells.cpp's `fly_cases`).
+struct ThrownCase {
+  Casing casing = Casing::hull;
+  ge::render::CasingThrow flight;
+};
+// A case flown this frame, for the cases' pass, which lights it where it comes to lie.
+struct FlownCase {
+  ge::render::CasingFlight flight;
+  double born_s = 0;
+};
+// A landing whose moment is to come.
+struct DueClink {
+  double due = 0;
+  double at[3] = {0, 0, 0};  // engine m
+  float volume = 0;
+  const char* name = nullptr;
+};
+
 // Everything the shells keep between frames.
 struct Cases {
-  ge::detail::DebrisPool pool;
+  std::vector<ThrownCase> thrown;  // since the last were flown
+  std::vector<DueClink> clinks;
+  std::vector<FlownCase> about;  // the cases still flying or lying, for the labs' counts and views
   std::vector<DueCase> due;
   std::unordered_map<int, double> fired;  // each shooter's last throw (a flash held for frames)
   std::size_t effects_seen = 0;           // of FxScene::effects (Quake II's flashes)
-  const void* classed = nullptr;          // the map the texture classes are for
+  const ge::brush::Map* map = nullptr;    // the map they fly in, its textures' classes below
   std::vector<uint8_t> texture_class;     // each texture's surface class (detail/surfaces.hpp)
   double carry[3] = {0, 0, 0};            // the player's own speed, engine m/s
   uint32_t seed = 0x5be11u;
 };
 
 // A case thrown now from `port` (engine m) of a gun pointing `fwd` with its top `up` (unit), at
-// `carry` m/s more (the shooter's own speed).
+// `carry` m/s more (the shooter's own speed): into `thrown`, flown by this frame's step.
 void throw_case(Cases& c, const Ejection& e, const double port[3], const double fwd[3],
                 const double up[3], const double carry[3], double now_s);
 

@@ -802,8 +802,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     gr::prepare_beams(d, f.beams, f.beam_draws, fx.burns, view, gr::kHotEmberCd, paint_mirror);
     gr::prepare_haze(d, f.haze, fx.haze, view);
     prepare_world_strikes(d, f, fx, view);
+    prepare_world_casings(d, f, fx, view);
     prepare_world_strands(d, f, fx, view);
     prepare_world_orbs(d, f, fx, view);
+    prepare_world_globes(d, f, fx, view);
   }
   if (f.has_map) {
     GE_ZONE("world.models");
@@ -1028,6 +1030,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     gr::OverPass smoke{f.rec, e, f.targets, "over"};
     if (flames_later) draw_extras_flames(*f.extras, f.pipelines, smoke, f.frame);
     if (struck) gr::draw_strike_flying(f.strikes, f.pipelines, smoke, f.frame);
+    if (!f.cases_later && gr::casings_live(f.casings))
+      gr::draw_casings(f.casings, f.pipelines, smoke, f.frame);
+    if (!f.globes_later && gr::globes_live(f.globes))
+      gr::draw_globes(f.globes, f.pipelines, smoke, f.frame);
     if (!f.strands_later && gr::strands_live(f.strands))
       gr::draw_strands(f.strands, f.pipelines, smoke, f.frame);
     if (!f.orbs_later && f.orbs.count > 0) gr::draw_orbs(f.orbs, f.pipelines, smoke, f.frame);

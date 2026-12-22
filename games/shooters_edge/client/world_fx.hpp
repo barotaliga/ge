@@ -77,12 +77,14 @@
 #include "camera/pose.hpp"
 #include "camera/subject.hpp"
 #include "core/prng.hpp"
+#include "detail/debris.hpp"
 #include "detail/decals.hpp"
 #include "detail/surfaces.hpp"
 #include "particles/effect.hpp"
 #include "render/beam.hpp"
 #include "render/beams.hpp"
 #include "render/explosions.hpp"
+#include "render/gas_globe.hpp"
 #include "render/haze.hpp"
 #include "render/mark_fire.hpp"
 #include "render/marks.hpp"
@@ -195,7 +197,7 @@ struct HeldBeam {
   bool laser = false;
   float laser_m = 0;
   float laser_rgb[3] = {1, 0, 0};
-  bool wet = false;  // its root or its end under water (land_bolt): fx::wet_bolt_look
+  bool wet = false;        // its root or its end under water (land_bolt): fx::wet_bolt_look
   double boiled_s = -1e9;  // when it last boiled a line of the water it is in
   double seen = 0;
   // The line the server sent last (map units), the player's own beam turned from it each frame
@@ -297,6 +299,14 @@ struct GameFxFree {
   }
 };
 
+// A blast's flash under water: its light as it goes off, gone within kWetFlashS (the water takes
+// what the gas globe's first white moment throws).
+struct WetFlash {
+  effects::Light light;
+  double born = 0;
+};
+inline constexpr double kWetFlashS = 0.1;
+
 struct FxState {
   FxSwitches on;  // set by the caller each frame
   // The player's held-weapon settings (r_viewmodel_*: its place, sway and idle), set by the caller
@@ -316,6 +326,7 @@ struct FxState {
   std::vector<uint8_t> palette;  // the pack's (gfx/palette.lmp), set once: the classic specks'
   std::vector<ge::render::Blast> blasts;  // the enhanced explosions' and hits' puffs, live
   std::vector<ge::render::Blast> mains;   // the explosions' main balls, for their light
+  std::vector<WetFlash> wet_flashes;      // the flashes of the blasts under water, a moment each
   std::vector<HeldBeam> beams;            // the arc guns' beams, held or fading
   // The rounds that drew blood and the explosions of the last kBlowKeepS (ragdolls.hpp): what
   // pushes a body falling limp.
@@ -594,6 +605,8 @@ struct FxFrame {
   std::vector<TrailPoint> trails;            // what is in flight this frame
   std::vector<TrailLine> trail_lines;        // the lines laid this frame
   std::vector<ge::render::Orb> orbs;         // the energy balls in the air
+  std::vector<FlownCase> cases;              // the spent cases thrown this frame (shells.hpp)
+  std::vector<ge::render::GasGlobe> globes;  // the blasts gone off under water this frame
   std::vector<std::array<double, 3>> gusts;  // the blasts that threw the smoke round them aside
   std::vector<uint8_t> areas;  // the areas the world draws (FxScene::areas); empty, all
   // Each light style's pattern the world plays (FxScene::light_styles); "" steady.
@@ -809,6 +822,11 @@ void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& ey
 // it while it cools.
 bool strike_map(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
                 const ge::render::StrikeRound& round, double t, FxFrame& out);
+// A BLAST UNDER WATER (r_explosions): `normal` the surface it went off against or null, as its
+// globe of gas into `out.globes` and its flash; false in the air.
+bool blast_under_water(const FxScene& l, FxState& s, const ge::render::Blast& blast,
+                       const double* normal, double t, FxFrame& out);
+
 // The shot's or the spike's hit `e` as its rounds' strikes, each where its round went: a message
 // that stands for several pellets has them spread as the gun spreads them at that range. `as`: a
 // round of the caller's own instead of the one `e` says (a bolt of another colour).
@@ -1173,11 +1191,11 @@ struct ThingsMuzzle;
 void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muzzle,
                    const ge::render::FrameView& view, FxState& s, FxFrame& out);
 
-// The guns' spent cases this frame (shells.hpp), from step_fx: the shooters' new shots, the pool
-// stepped, the cases placed in `out.models` and their landings in `out.sounds`.
-void step_cases(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
-// The hand's shot's cases (`on`: r_shells), owed and thrown from its gun as it is at their moment.
-void held_cases(Cases& c, const HeldFire& f, const view::HandFrame& hand, bool on, double t);
+// The guns' spent cases this frame (shells.hpp), from step_fx: the shooters' new shots, the cases
+// thrown flown whole into `out.cases` and the landings whose moment has come in `out.sounds`.
+void step_cases(const FxScene& l, FxState& s, double t, FxFrame& out);
+// The hand's shot's cases (r_shells), owed and thrown from its gun as it is at their moment.
+void held_cases(FxState& s, const HeldFire& f, const view::HandFrame& hand, double t, FxFrame& out);
 // The frame's effects' own sounds (the cases landing) moved into `into`, at most `most` there.
 void hear_fx(FxFrame& fx, std::vector<DemoSound>& into, std::size_t most = SIZE_MAX);
 // The player's own hand this frame, in every mode (a map played here, a server joined, a demo):

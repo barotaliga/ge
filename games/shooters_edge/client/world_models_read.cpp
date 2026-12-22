@@ -42,7 +42,6 @@
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
-#include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/classic/figure_parts.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
@@ -507,12 +506,6 @@ void finish_cache_skins(SkinsAhead& a) {
 
 }  // namespace
 
-int made_case(std::string_view name) {
-  for (int k = 0; k < ge::classic::kCasings; ++k)
-    if (name == kEffectModels[size_t(EffectModel::case_hull) + size_t(k)]) return k;
-  return -1;
-}
-
 ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette,
                        const br::Map& map, const ModelLoad& load, const GameAdapter& game) {
   ModelsRead m = start_models(files, palette, load, game);
@@ -630,9 +623,6 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
         kept = it->second.get();
     if (kept != nullptr || from_own) {
       // Read at the level's start or an earlier growth of the list, or our own figure's.
-    } else if (const int made = own ? made_case(name) : -1; made >= 0) {  // the spent cases
-      read_now.form = ModelForm::morph;
-      read_now.morph = ge::classic::casing_model(static_cast<ge::classic::Casing>(made), palette);
     } else if (std::optional<ge::classic::ShotGlow> glow =
                    ge::classic::names_material(name) ? shot_glow(name) : std::nullopt) {
       // Another game's shot drawn as its glow, added facing the eye (Quake III Arena's plasma).

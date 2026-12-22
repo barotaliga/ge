@@ -192,6 +192,16 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       GE_ZONE("load.effects.strands");
       gr::create_strands(d, f.pipelines, f.strands, f.layout);
     }
+    f.cases_later = f.modern_later;  // made by the first case thrown
+    if (!f.cases_later) {
+      GE_ZONE("load.effects.casings");
+      gr::create_casings(d, f.pipelines, f.casings, f.layout, {.capacity = kCasesDrawn});
+    }
+    f.globes_later = f.modern_later;  // made by the first blast under water
+    if (!f.globes_later) {
+      GE_ZONE("load.effects.globes");
+      gr::create_globes(d, f.pipelines, f.globes, f.layout);
+    }
     f.orbs_later = f.modern_later;  // made by the first frame with a ball of light
     if (!f.orbs_later) {
       GE_ZONE("load.effects.orbs");

@@ -423,6 +423,8 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
   out.trails.clear();
   out.trail_lines.clear();
   out.orbs.clear();
+  out.cases.clear();
+  out.globes.clear();
   out.gusts.clear();
   out.areas = l.areas;
   for (size_t k = 0; k < out.light_styles.size();
@@ -461,6 +463,7 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     s.last.clear();
     s.blasts.clear();
     s.mains.clear();
+    s.wet_flashes.clear();
     s.flights.clear();
     s.launched.clear();
     s.haze.clear();
@@ -502,7 +505,9 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
                              : grenade_near(s.flights, boom) ? fx::BlastOf::grenade
                                                              : fx::BlastOf::common;
       fx::blast(p, against ? normal : nullptr, s.seed++, t, &s.blasts, &out.births, of);
-      if (no_specks) out.births.resize(thrown);
+      const bool wet =
+          !no_ball && blast_under_water(l, s, s.blasts[first], against ? normal : nullptr, t, out);
+      if (no_specks || wet) out.births.resize(thrown);
       // What it throws that falls meets what the frame draws (the pool collides); one flung out of
       // the view has the floor under the blast to come down on, and hops there.
       if (l.map) {
@@ -530,8 +535,8 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
                                      p[2] - normal[2] * off};
         strike_blast_mark(l, s, s.blasts[first], boom, map_point(on), out);
       }
-      s.mains.push_back(s.blasts[first]);   // its light
-      if (no_ball) s.blasts.resize(first);  // and no ball of fire
+      if (!wet) s.mains.push_back(s.blasts[first]);  // its light
+      if (no_ball || wet) s.blasts.resize(first);    // and no ball of fire
     } else if (l.arms_fx->classic_blast(s, code, l.explosions[s.explosions_seen], p, no_specks, t,
                                         out)) {
       // the game's own: its specks, its ball or burst and its light

@@ -39,18 +39,20 @@
 #include "render/ao.hpp"
 #include "render/beams.hpp"
 #include "render/bloom.hpp"
+#include "render/casings.hpp"
 #include "render/clouds.hpp"
 #include "render/explosions.hpp"
 #include "render/far_land.hpp"
 #include "render/fog.hpp"
 #include "render/frame.hpp"
+#include "render/gas_globe.hpp"
 #include "render/haze.hpp"
 #include "render/metalfx.hpp"
 #include "render/mirror.hpp"
+#include "render/orb.hpp"
 #include "render/particles.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
-#include "render/orb.hpp"
 #include "render/strands.hpp"
 #include "render/strikes.hpp"
 #include "render/taa.hpp"
@@ -104,7 +106,9 @@ struct WorldDraw {
   bool strikes_later = false;
   // Nor the trails, until something flies (world_draw_strands.cpp).
   bool strands_later = false;
-  bool orbs_later = false;  // nor the energy balls (world_draw_orbs.cpp)
+  bool orbs_later = false;    // nor the energy balls (world_draw_orbs.cpp)
+  bool globes_later = false;  // nor the blasts under water (world_draw_orbs.cpp)
+  bool cases_later = false;   // nor the guns' spent cases (world_draw_casings.cpp)
   // This frame's stops of the dear rows (look.hpp's Stops: each switch and its level as set) and
   // the switches as drawn, which the extras read.
   look::Stops stops;
@@ -206,6 +210,10 @@ struct WorldDraw {
   gr::Strikes strikes;        // the rounds' holes and what flies out of them (r_hits, r_decals)
   gr::Strands strands;        // what flies' trails (r_trails)
   gr::Orbs orbs;              // the energy balls in flight (r_trails, r_missiles)
+  gr::Casings casings;        // the guns' spent cases (r_shells)
+  gr::GasGlobes globes;       // the blasts under water (r_explosions)
+  double globes_at = 0;
+  double casings_at = 0;
   // The trails being laid, by FxFrame::trails' keys, and the clock they were last laid at.
   struct Trail {
     uint32_t id = 0, begun = 0;
@@ -422,6 +430,8 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   if (!f.strikes_later) gr::bind_strike_targets(d, f.strikes, f.targets);
   if (!f.strands_later) gr::bind_strand_targets(d, f.strands, f.targets);
   if (!f.orbs_later) gr::bind_orb_targets(d, f.orbs, f.targets);
+  if (!f.globes_later) gr::bind_globe_targets(d, f.globes, f.targets);
+  if (!f.cases_later) gr::bind_casing_targets(d, f.casings, f.targets);
   gr::bind_beam_targets(d, f.beams, f.targets);
   gr::bind_haze_targets(d, f.haze, f.targets);
   if (f.has_map) ba::create_bsp_targets(d, f.bsp, f.targets);
@@ -443,6 +453,19 @@ void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
 // The frame's trails handed to the strands' pass and the pass made ready (world_draw_strands.cpp).
 void prepare_world_strands(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                            const ge::render::FrameView& view);
+// The way the light at a place of front `normal` comes from: the map's lamps that reach it, each by
+// its strength there, `toward` as render/strike.hpp's. None in reach: left as it was.
+void lamps_from(const WorldDraw& f, const double at[3], const double normal[3], float toward[3]);
+
+// The cases kept to draw: a chain gun's and a nail gun's last seconds at once.
+inline constexpr uint32_t kCasesDrawn = 256;
+// The cases thrown this frame, lit where they come to lie, handed to their pass
+// (world_draw_casings.cpp).
+void prepare_world_casings(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                           const ge::render::FrameView& view);
+// The frame's blasts under water handed to their pass (world_draw_orbs.cpp).
+void prepare_world_globes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                          const ge::render::FrameView& view);
 // The frame's energy balls handed to their pass (world_draw_orbs.cpp).
 void prepare_world_orbs(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                         const ge::render::FrameView& view);

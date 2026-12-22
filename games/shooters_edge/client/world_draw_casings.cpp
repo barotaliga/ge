@@ -1,0 +1,73 @@
+// THE GUNS' SPENT CASES IN THE WORLD'S FRAME (world_draw_internal.hpp): the cases thrown this frame
+// (FxFrame::cases, world_fx_shells.cpp: solved whole as they left their guns) handed to the
+// engine's ring (render/casings.hpp), which draws them from the clock alone; each lit as the place
+// it comes to lie is, by the map's own light there and from its lamps.
+//
+// ge:summary The frame's spent cases handed to the engine's casings, lit where they come to lie
+// ge:keywords shells casings prepare_world_casings spent-case brass hull late-pass floor-light
+// ge:skill render shooter
+// ge:test labs/gpu_se_weapon_fx_lab.cpp
+#include <cmath>
+
+#include "brush/light_probe.hpp"
+#include "gpu/device.hpp"
+#include "prof/zones.hpp"
+#include "render/casings.hpp"
+#include "shooters_edge/client/world_draw_internal.hpp"
+
+namespace shooters_edge::client::detail::world_draw {
+
+namespace gr = ge::render;
+
+namespace {
+
+constexpr double kRewindS = 1;       // a clock run back this far is another moment
+constexpr double kLieAboveM = 0.05;  // the light read this far over where a case lies
+
+void light_case(const WorldDraw& f, gr::CasingFlight& flight) {
+  double at[3], way[3];
+  gr::casing_at(flight.record, 1e3, at, way);  // where it lies for good
+  if (flight.landing_count > 0 && (flight.record.arc_count & gr::kCasingFalls) != 0)
+    for (int k = 0; k < 3; ++k) at[k] = flight.landings[flight.landing_count - 1].at[k];
+  at[1] += kLieAboveM;
+  float rgb[3] = {0.5f, 0.5f, 0.5f};
+  const float p[3] = {float(at[0] / ge::brush::kUnitM), float(at[2] / ge::brush::kUnitM),
+                      float(at[1] / ge::brush::kUnitM)};
+  if (f.has_map) ge::brush::light_below(f.probe, f.scene.map, p, rgb);
+  for (int k = 0; k < 3; ++k) flight.record.light[k] = 2 * rgb[k];
+  const double up[3] = {0, 1, 0};
+  float toward[3] = {0, 0, 0};
+  lamps_from(f, at, up, toward);
+  const double share = std::sqrt(double(toward[0]) * toward[0] + double(toward[1]) * toward[1] +
+                                 double(toward[2]) * toward[2]);
+  if (share < 0.35) return;  // no lamp to speak of: from above, as the flight was solved
+  for (int k = 0; k < 3; ++k) flight.record.to[k] = float(toward[k] / share);
+  flight.record.share = float(share);
+}
+
+}  // namespace
+
+void prepare_world_casings(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                           const gr::FrameView& view) {
+  if (f.cases_later) {
+    if (fx.cases.empty()) return;
+    GE_ZONE("load.casings");
+    const bool in_load = d.loading;
+    if (!in_load) ge::gpu::begin_load(d);
+    gr::create_casings(d, f.pipelines, f.casings, f.layout, {.capacity = kCasesDrawn});
+    f.pipelines.finish(d);  // a pipeline that fails is said by the set
+    if (!in_load) ge::gpu::end_load(d);
+    f.cases_later = false;
+    gr::bind_casing_targets(d, f.casings, f.targets);
+  }
+  if (view.time_s < f.casings_at - kRewindS) gr::clear_casings(f.casings);
+  f.casings_at = view.time_s;
+  for (const FlownCase& c : fx.cases) {
+    gr::CasingFlight lit = c.flight;
+    light_case(f, lit);
+    gr::keep_casing(f.casings, lit, c.born_s);
+  }
+  gr::prepare_casings(d, f.casings, view);
+}
+
+}  // namespace shooters_edge::client::detail::world_draw

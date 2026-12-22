@@ -487,7 +487,7 @@ void run(gl::Lab& lab) {
         cl::step_fx(l, shown, fx_state, t, kTic, fx);
         hand = cl::step_held(l, shown, held, {}, weapons, t, kTic);
         cl::fire_held(held_fire, hand, fx_state.on.muzzles, t, fx);
-        cl::held_cases(fx_state.cases, held_fire, hand, fx_state.on.shells, t);  // r_shells
+        cl::held_cases(fx_state, held_fire, hand, t, fx);  // r_shells
         cl::draw_world(*device, *frame, v, fx, &hand, kTic, {}, out.view);
       };
       sh::MoveCmd aim;
@@ -575,15 +575,15 @@ void run(gl::Lab& lab) {
       if (shot.shells) {
         // The cases lying or flying (measured: the pictures show them).
         lab.metric(std::string(shot.id) + "-" + look_name + ".cases",
-                   static_cast<double>(ge::detail::debris_count(fx_state.cases.pool)), "count",
-                   gl::Det::measured);
+                   static_cast<double>(fx_state.cases.about.size()), "count", gl::Det::measured);
         // Down at where the cases lie, from half a metre above them on the player's side, so a
         // heap beside him and a pair dropped at his feet are both seen close.
         double mid[3] = {0, 0, 0};
         int n = 0;
-        for (const ge::detail::Debris& d : fx_state.cases.pool.pieces) {
-          if (d.serial == 0) continue;
-          mid[0] += d.at.x, mid[1] += d.at.y, mid[2] += d.at.z;
+        for (const cl::FlownCase& c : fx_state.cases.about) {
+          double lies[3], way[3];
+          ge::render::casing_at(c.flight.record, t - c.born_s, lies, way);
+          for (int k = 0; k < 3; ++k) mid[k] += lies[k];
           ++n;
         }
         if (n > 0) {

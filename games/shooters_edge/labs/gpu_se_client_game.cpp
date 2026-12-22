@@ -883,8 +883,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         if (fire_film > 0 && in_hand) {  // the hand's lit flash, fire and cases, as the game's
           cl::hand_fx(fx_state, held_fire, hand, looks[1].muzzle_flash == 1, t, t, fx);
         }
-        if (fire_film > 0)
-          cases_most = std::max(cases_most, ge::detail::debris_count(fx_state.cases.pool));
+        if (fire_film > 0) cases_most = std::max(cases_most, fx_state.cases.about.size());
         // --fire-film: the shot in the enhanced look, a frame every other host frame (1/38 s):
         // the flash, the kick, a spent case thrown out and landing.
         if (i < fire_film && i % 2 == 0) {

@@ -194,6 +194,14 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     out.lights.push_back(reach_light(say, light));
     return false;
   });
+  std::erase_if(s.wet_flashes, [&](const WetFlash& f) {
+    const double age = t - f.born;
+    if (age < 0 || age >= kWetFlashS) return true;
+    fx::Light light = f.light;
+    for (double& c : light.colour) c *= 1 - age / kWetFlashS;
+    out.lights.push_back(reach_light(say, light));
+    return false;
+  });
   // The beams: let go once the program stops sending one, gone once faded; their lights.
   for (HeldBeam& b : s.beams)
     if (b.shot.end_s < 0 && t - b.seen > kBeamHoldS) b.shot.end_s = b.seen + kBeamHoldS;
@@ -321,7 +329,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     out.models.push_back(spr);
   }
   l.arms_fx->draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
-  step_cases(l, s, t, dt, out);    // the guns' spent cases (r_shells)
+  step_cases(l, s, t, out);        // the guns' spent cases (r_shells)
   step_corpses(l, s, t, dt, out);  // the dead shot apart (v_ragdoll_gibs)
   l.game_fx->place_bubbles(s, l.effect_models, t, out);
 

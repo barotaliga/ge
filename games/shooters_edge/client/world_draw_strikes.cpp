@@ -27,8 +27,7 @@ namespace gr = ge::render;
 
 namespace {
 
-constexpr double kRewindS = 1;      // a clock run back this far is another moment: no hit stands
-constexpr float kLampShare = 0.8f;  // the most of a wall's light one lamp is taken to be
+constexpr double kRewindS = 1;  // a clock run back this far is another moment: no hit stands
 constexpr float kUnknownWall[3] = {0.4f, 0.38f, 0.35f};
 constexpr uint32_t kTexelsEach = 24;  // a texture's colour is the mean of this many a side
 
@@ -69,26 +68,6 @@ const std::array<float, 3>& texture_colour(WorldDraw& f, uint32_t texture) {
   return it->second;
 }
 
-// The way the light on the hit comes from: the map's lamps that reach it, each by its strength
-// there. None in reach: left unknown (from above).
-void lit_from(const WorldDraw& f, gr::Strike& s) {
-  double way[3] = {0, 0, 0}, all = 0;
-  for (const ba::PointLight& l : f.scene.lights) {
-    double to[3], d2 = 0;
-    for (int k = 0; k < 3; ++k) to[k] = l.pos[k] - s.at[k], d2 += to[k] * to[k];
-    if (d2 >= l.reach * l.reach || d2 < 1e-6) continue;
-    const double d = std::sqrt(d2);
-    double face = 0;
-    for (int k = 0; k < 3; ++k) face += to[k] / d * s.normal[k];
-    if (face <= 0) continue;
-    const double w = l.value * (1 - d / l.reach) * face;
-    for (int k = 0; k < 3; ++k) way[k] += w * to[k] / d;
-    all += w;
-  }
-  if (all <= 0) return;
-  for (int k = 0; k < 3; ++k) s.toward[k] = float(way[k] / all) * kLampShare;
-}
-
 // The strikes' pass, made with the modern look's or by the first hit after a classic load.
 void make_strikes(ge::gpu::Device& d, WorldDraw& f) {
   GE_ZONE("load.strikes");
@@ -102,6 +81,25 @@ void make_strikes(ge::gpu::Device& d, WorldDraw& f) {
 }
 
 }  // namespace
+
+void lamps_from(const WorldDraw& f, const double at[3], const double normal[3], float toward[3]) {
+  constexpr float kLampShare = 0.8f;  // the most of a place's light its lamps are taken to be
+  double way[3] = {0, 0, 0}, all = 0;
+  for (const ba::PointLight& l : f.scene.lights) {
+    double to[3], d2 = 0;
+    for (int k = 0; k < 3; ++k) to[k] = l.pos[k] - at[k], d2 += to[k] * to[k];
+    if (d2 >= l.reach * l.reach || d2 < 1e-6) continue;
+    const double d = std::sqrt(d2);
+    double face = 0;
+    for (int k = 0; k < 3; ++k) face += to[k] / d * normal[k];
+    if (face <= 0) continue;
+    const double w = l.value * (1 - d / l.reach) * face;
+    for (int k = 0; k < 3; ++k) way[k] += w * to[k] / d;
+    all += w;
+  }
+  if (all <= 0) return;
+  for (int k = 0; k < 3; ++k) toward[k] = float(way[k] / all) * kLampShare;
+}
 
 void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                            const gr::FrameView& view) {
@@ -124,7 +122,7 @@ void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
       if (f.has_map) ge::brush::light_below(f.probe, f.scene.map, p, rgb);
       for (int k = 0; k < 3; ++k) s.light[k] = 2 * rgb[k];
     }
-    lit_from(f, s);
+    lamps_from(f, s.at, s.normal, s.toward);
     gr::add_strike(f.strikes, s);
   }
   gr::prepare_strikes(d, f.strikes, view);

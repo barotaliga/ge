@@ -138,12 +138,13 @@ bool place_of(const std::string& text, float out[5]) {
 // The view moved to half a metre above where the cases lie (their middle), on the side the view
 // was on, and turned down at them: a pair dropped at the feet and a spray across a room both seen
 // close. Unchanged while there are none.
-void aim_at_cases(const ge::detail::DebrisPool& pool, ge::render::FrameView& v) {
+void aim_at_cases(const cl::Cases& cases, double t, ge::render::FrameView& v) {
   double mid[3] = {0, 0, 0};
   int n = 0;
-  for (const ge::detail::Debris& d : pool.pieces) {
-    if (d.serial == 0) continue;
-    mid[0] += d.at.x, mid[1] += d.at.y, mid[2] += d.at.z;
+  for (const cl::FlownCase& c : cases.about) {
+    double at[3], way[3];
+    ge::render::casing_at(c.flight.record, t - c.born_s, at, way);
+    for (int k = 0; k < 3; ++k) mid[k] += at[k];
     ++n;
   }
   if (n == 0) return;
@@ -378,8 +379,8 @@ void run(gl::Lab& lab) {
       if (hand.flashing)
         fx[k].lights.push_back(shooters_edge::effects::muzzle_light(hand.flash.position));
       cl::fire_held(held_fire[k], hand, fx_state[k].on.muzzles, t, fx[k]);
-      cl::held_cases(fx_state[k].cases, held_fire[k], hand, fx_state[k].on.shells, t);
-      cases_most[k] = std::max(cases_most[k], ge::detail::debris_count(fx_state[k].cases.pool));
+      cl::held_cases(fx_state[k], held_fire[k], hand, t, fx[k]);
+      cases_most[k] = std::max(cases_most[k], fx_state[k].cases.about.size());
       births[k] += static_cast<double>(fx[k].births.size());
       if (device && draw && draw_all) {
         const ge::render::FrameView view = cl::frame_view(l, shown, 0, t, 0);
@@ -414,7 +415,7 @@ void run(gl::Lab& lab) {
         pose.fov_y = 1.2;
         ge::camera::to_frame_view(pose, view);
         view.time_s = t;
-        if (shells_side) aim_at_cases(fx_state[1].cases.pool, view);
+        if (shells_side) aim_at_cases(fx_state[1].cases, t, view);
       }
       for (int k = 0; k < 2; ++k) {
         cl::FxFrame still = fx[k];

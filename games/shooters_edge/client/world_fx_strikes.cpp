@@ -61,6 +61,8 @@ constexpr float kNearFaceU = 16;        // a face this near the point along an a
 constexpr double kSparkHard = 0.7;      // a round this hard off metal lights the face it sparks on
 constexpr double kHotReachU = 72;       // how far a molten or white-hot hole lights the room
 constexpr double kHotLightK = 1800;     // a hole this hot does
+constexpr double kGlobeShare = 0.65;    // a blast's gas under water against its ball in the air
+constexpr float kDeepestU = 4096;       // the water's surface looked for this far over a blast
 constexpr double kHotLightMostS = 0.8;  // and for this long at most
 
 // The mean colour of texture `index` (linear), off the pack's palette; kept a map. All below 0
@@ -294,6 +296,40 @@ void strike_blast_mark(const FxScene& l, FxState& s, const gr::Blast& blast, con
   h.round = *h.strike.round;
   meet_face(l, s, f, true, boom, h);
   out.strikes.push_back(h);
+}
+
+bool blast_under_water(const FxScene& l, FxState& s, const gr::Blast& blast, const double* normal,
+                       double t, FxFrame& out) {
+  if (l.map == nullptr) return false;
+  const ge::brush::Map& map = l.map->bsp.map;
+  const auto in_water = [&map](const sh::Vec3f& at) {
+    const float p[3] = {at.x, at.y, at.z};
+    const ge::brush::Cell c = ge::brush::cell_at(map, p);
+    return c == ge::brush::Cell::water || c == ge::brush::Cell::slime;
+  };
+  const double radius = kGlobeShare * gr::look_of(blast).radius_m * blast.scale;
+  gr::GasGlobe g;
+  for (int k = 0; k < 3; ++k)
+    g.at[k] = blast.at[k] + (normal != nullptr ? normal[k] * radius * 0.5 : 0);
+  // Told at the globe's middle: the blast itself may be just inside what it struck.
+  const sh::Vec3f middle = map_point({g.at[0], g.at[1], g.at[2]});
+  if (!in_water(middle)) return false;
+  // The surface over it: by strides up out of the water, then halved down on.
+  float wet = 0, dry = 0;
+  while (dry < kDeepestU && in_water({middle.x, middle.y, middle.z + dry})) wet = dry, dry += 32;
+  for (int i = 0; i < 6; ++i) {
+    const float mid = (wet + dry) / 2;
+    (in_water({middle.x, middle.y, middle.z + mid}) ? wet : dry) = mid;
+  }
+  g.radius_m = radius;
+  g.surface_y = g.at[1] + double(wet) * ge::brush::kUnitM;
+  g.born_s = t;
+  g.seed = blast.seed;
+  out.globes.push_back(g);
+  WetFlash flash;
+  flash.born = t;
+  if (effects::blast_light(blast, blast.born_s, &flash.light)) s.wet_flashes.push_back(flash);
+  return true;
 }
 
 void strike_effect(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3f& eye_map,
