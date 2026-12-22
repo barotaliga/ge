@@ -66,23 +66,23 @@ int32_t feet_of(const RtcwFigureMotion& m, const RtcwSceneFigure& told,
 // Flames point away from where the body went in the last twentieth of a second, two units up
 // against that, and lean over to it by three parts in ten each such time.
 void lean_flames(RtcwFigureMotion& m, const RtcwSceneFigure& told, int32_t ms) {
-  constexpr float kUp = 2, kBeatMs = 50, kShare = 0.3f;
-  const auto unit = [](std::array<float, 3> v) {
-    const float length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    if (length < 0.1f) return std::array<float, 3>{0, 0, 1};
-    return std::array<float, 3>{v[0] / length, v[1] / length, v[2] / length};
+  using Lean = std::array<float, 3>;
+  constexpr Lean kStraight{0, 0, 1};
+  constexpr float kDraught = 2, kBeatMs = 50, kGives = 0.3f;
+  if (told.alight <= 0) std::ranges::copy(kStraight, std::begin(m.rise));
+  if (told.alight <= 0 || ms <= 0) return;
+  const auto whole = [kStraight](const Lean& v) {
+    const float size = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    return size < 0.1f ? kStraight : Lean{v[0] / size, v[1] / size, v[2] / size};
   };
-  if (told.alight <= 0 || ms <= 0) {
-    if (told.alight <= 0) std::ranges::copy(std::array<float, 3>{0, 0, 1}, std::begin(m.rise));
-    return;
-  }
-  const float beats = std::min(static_cast<float>(ms) / kBeatMs, 4.0f);
-  std::array<float, 3> away{0, 0, kUp};
-  for (size_t i = 0; i < 3; ++i)
-    away[i] += (m.at[i] - told.origin[i]) * kBeatMs / static_cast<float>(ms);
-  away = unit(away);
-  for (size_t i = 0; i < 3; ++i) away[i] = m.rise[i] + kShare * beats * away[i];
-  std::ranges::copy(unit(away), std::begin(m.rise));
+  const float beats = static_cast<float>(ms) / kBeatMs;
+  Lean wake{};
+  for (size_t axis = 0; axis < 3; ++axis) wake[axis] = (m.at[axis] - told.origin[axis]) / beats;
+  wake[2] += kDraught;
+  wake = whole(wake);
+  const float share = kGives * std::min(beats, 4.0f);
+  for (size_t axis = 0; axis < 3; ++axis) wake[axis] = m.rise[axis] + share * wake[axis];
+  std::ranges::copy(whole(wake), std::begin(m.rise));
 }
 
 // How far a player hurt a moment ago is thrown aside, degrees.
