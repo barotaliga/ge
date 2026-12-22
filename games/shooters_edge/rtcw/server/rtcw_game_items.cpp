@@ -354,6 +354,30 @@ bool rtcw_item_use(RtcwGameRules& r, int32_t entity) {
   return true;
 }
 
+bool rtcw_item_crushed(RtcwGameRules& r, int32_t entity) {
+  RtcwItemOut* i = find(r.items, entity);
+  if (!i) return false;
+  hide(r, *i);
+  i->back_ms = 0;
+  return true;
+}
+
+void rtcw_held_used(RtcwGameRules& r, int32_t slot, int32_t events_before) {
+  constexpr int32_t kWineHeals = 25, kFreshMs = 60000;
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const int32_t last = ps.event_sequence;
+  for (int32_t n = std::max(events_before, last - gc::kRtcwMaxEvents); n < last; ++n) {
+    const int32_t held =
+        (ps.events[n & (gc::kRtcwMaxEvents - 1)] & 0xff) - gc::kRtcwSpEventUseItem0;
+    int32_t& health = ps.stats[gc::kRtcwStatHealth];
+    if (held == gc::kRtcwHoldWine)
+      health = std::min(health + kWineHeals, ps.stats[gc::kRtcwStatMaxHealth]);
+    if (held == gc::kRtcwHoldStamina) ps.powerups[gc::kRtcwPowerNofatigue] = kFreshMs;
+    if (held >= gc::kRtcwHoldBook1 && held <= gc::kRtcwHoldBook3)
+      gc::rtcw_add_event(ps, kRtcwSpEventBook, held - gc::kRtcwHoldBook1 + 1);
+  }
+}
+
 void rtcw_send_stats(RtcwGameRules& r) {
   bool can_leave = false;
   rtcw_set_text(r, kRtcwSpTextStats, rtcw_mission_stats(r.campaign.mission, can_leave));

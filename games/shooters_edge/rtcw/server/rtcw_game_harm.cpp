@@ -1,10 +1,12 @@
 // Return to Castle Wolfenstein's harm in single player (rtcw_game_harm.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's blows: shove, armour, head, health, death
-// ge:keywords rtcw harm damage knockback armor headshot death gib obituary
+// ge:keywords rtcw armour-plates protosoldier supersoldier
+// ge:keywords harm damage knockback armor headshot death gib obituary
 // ge:skill shooter
 // ge:test tests/rtcw_game_harm_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -206,8 +208,44 @@ int32_t rtcw_part_struck(sh::Vec3f origin, float yaw, sh::Vec3f at) {
   return int32_t(nearest) + 1;
 }
 
+namespace {
+
+// The pieces of armour a body of `who` wears, each with a bit of its own.
+int32_t plates_of(C who) {
+  if (who == C::kProtosoldier) return 9;
+  if (who == C::kSuperSoldier) return 14;
+  return who == C::kHeinrich ? 16 : 0;
+}
+
+// An armoured giant sheds its plates as its health goes, whichever they are, and with nearly all of
+// them gone a flame takes on it. A plate shed leaves one of two looks: the bits above say which.
+void shed_plates(RtcwGameRules& r, int32_t slot) {
+  const int32_t plates = plates_of(character_of(r, slot));
+  if (plates == 0) return;
+  const gc::RtcwPlayerState& ps = state_of(r, slot);
+  const float left =
+      float(ps.stats[gc::kRtcwStatHealth]) / float(std::max(ps.stats[gc::kRtcwStatMaxHealth], 1));
+  const int32_t shed = std::clamp(int32_t((1 - left) * float(plates)), 0, plates);
+  if (shed * 6 >= plates * 5)
+    r.campaign.casts[size_t(r.campaign.cast_in[size_t(slot)])].setup.flags &=
+        ~gc::kRtcwCastFlameProof;
+  auto bits = uint32_t(r.game.ents[size_t(slot)].s.damage_flags);
+  std::vector<int32_t> on;
+  for (int32_t p = 0; p < plates; ++p)
+    if ((bits >> p & 1) == 0) on.push_back(p);
+  while (plates - int32_t(on.size()) < shed) {
+    const auto at = on.begin() + ge::core::int_in(r.dice, 0, int32_t(on.size()) - 1);
+    bits |= 1U << *at;
+    if (ge::core::int_in(r.dice, 0, 1) != 0) bits |= 1U << (plates + *at);
+    on.erase(at);
+  }
+  r.game.ents[size_t(slot)].s.damage_flags = int32_t(bits);
+}
+
+}  // namespace
+
 int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
-  if (!rtcw_is_body(r, blow.target)) return 0;
+  if (!rtcw_is_body(r, blow.target) || rtcw_out_of_play(r)) return 0;
   if (!rtcw_campaign_may_harm(r.campaign, blow.target, blow.attacker)) return 0;
   const RtcwEnt& e = r.game.ents[size_t(blow.target)];
   gc::RtcwPlayerState& ps = state_of(r, blow.target);
@@ -238,7 +276,7 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
     // One's own grenade or rocket throws one up a quarter as far: no leaping on it.
     if (blow.target == blow.attacker && gc::rtcw_sp_leaps(blow.cause)) ps.velocity[2] *= 0.25f;
   }
-  if (marks.unharmed) return 0;
+  if (marks.unharmed || ps.move_type == gc::kRtcwMoveNoclip) return 0;
   // Behind its shield nothing hurts it, though a blast still shoves it.
   if (size_t(blow.target) < r.campaign.guards.size() &&
       r.campaign.guards[size_t(blow.target)] == RtcwGuard::kWhole)
@@ -281,9 +319,11 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   health = left_with(health - take, who, blow);
   if (health > 0) {
     rtcw_campaign_hurt(r.game, r.campaign, told_of(r, blow, take));
+    shed_plates(r, blow.target);
     return take;
   }
   if (was_up) die(r, blow);
+  shed_plates(r, blow.target);
   if (falls(r, blow, take)) blow_apart(r, blow);
   return take;
 }

@@ -102,8 +102,11 @@ int add_command_names(console::Console& console, const ServerGame& game);
 // one whose value moved, or that is new, is offered to `ServerGame::console` as the line `<name>
 // <value>` (the value quoted when it has a space, a semicolon or nothing in it); a game that does
 // not take the line is left alone. `state` null: `config.created` filled, nobody told. Returns
-// the lines the game took. The dedicated server calls it before a frame whenever the console set
-// anything since the last (`ServerCfg::sets`).
+// the lines the game took. THE GAME'S DECLARED RULES (`ServerGame::rules`) go the same way:
+// `create` reads them once from `ServerConfig::rules`, and one that moved since is offered as its
+// line; one put back to empty (the game's own default) is not, as no line says that: the next map's
+// create reads it. The dedicated server calls it before a frame whenever the console set anything
+// since the last (`ServerCfg::sets`).
 int sync_created(const console::Console& console, ServerConfig& config, const ServerGame& game,
                  void* state);
 

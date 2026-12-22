@@ -351,6 +351,26 @@ The stills of dm2, e1m1, base1 and q2dm1 in both looks and of q3dm1, q3dm7 and q
 look are the same bit for bit; Quake III's modern stills differ by one or two steps of 255 in a few
 pixels (a tile's place is a third of its layer's width, which no float holds exactly).
 
+THE RELIEF, THE SKY OVER A SPECK, AND THE MOTION (M124). Three small cuts of the modern look's frame.
+The relief's march (`parallax` in `bsp.wgsl`) worked out its texture's place in the atlas and four
+clamped texels at each of its up to 14 steps; it works the place out once and takes one filtered
+read a step. Each puff and speck asks whether the sky is over it by a march up the map
+(`brush::march`), which walked down the tree from its root at every step; it now starts from the
+first node whose answer may have changed. And the motion target is stored only when something reads
+it (an upscale, or made frames), not on every modern frame. Medians of three runs each in turn at
+2560x1440, `--stride=1` (Quake III's walls have no relief, and its gain is within the noise):
+
+| Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| Median frame, ms | 6.25 → 6.15 | 5.54 → 5.43 | 4.71 → 4.72 |
+| GPU span, median ms | 5.22 → 5.07 | 4.68 → 4.51 | 3.65 → 3.61 |
+| Average fps | 147 → 150 | 166 → 170 | 195 → 195 |
+
+The classic look's stills are the same bit for bit, and so are Quake III's; the modern look's differ
+in at most 0.06 % of their pixels (57 dB or more), along the relief's edges. TRIED AND LEFT OUT: the
+scene kept for the reflections (`mirror.keep`, 0.16 to 0.20 ms) left out while no smooth floor and
+no wet blood is on screen: one is in 89 to 100 % of the demos' frames.
+
 THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
 where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
 2560x1440 on the M3 Max, `--stride=24`, two runs each of base and change in turn (the lab's
@@ -379,6 +399,10 @@ temperatures from 150 to 45,000 K; the container's release build, one call):
 | What a wavelength gives whatever the temperature worked out once (the observer's weights, Planck's scale) | 35.7 → 5.8 µs | `render/blackbody.cpp` |
 | The last eight temperatures' answers kept: torches share one, and a blast's colour and candela ask for the same | 5.8 → 0.01 µs when it is among them | `render/blackbody.cpp` |
 | A flame's waver worked out without its light's colour | 35.7 µs a flame drawn → none | `render/flame.cpp` |
+
+Together on the M3 Max (Quake III's `four`, the modern look, three runs each way): the median CPU
+frame 4.15 → 2.55 ms at 480x270, `world.extras` 0.88 → 0.02 ms. At 2560x1440 with every frame played
+it stays at about 167 frames a second: the GPU is the limit there.
 
 ## Shooter's Edge's start and map loads
 
@@ -421,6 +445,26 @@ digest (046dfeb9959ec726) held.
 | Change | 16 bots a frame (us, three runs) | Where |
 | --- | --- | --- |
 | The fastest link kept per graph (every route scanned every link, a root each, for its heuristic's speed: a mate's run to an item, `route_s`, routed several times a think) | 1925, 1918, 1888 → 1679, 1682, 1687 (−12%) | `kits/shooterbots/nav.cpp` `nav_fastest` |
+
+## The small full-screen passes
+
+At 2560x1440 the passes round the world's draw took about 3.6 ms of a 6 ms GPU frame. Three things
+in them did work the picture never showed:
+
+- **Passes with nothing to draw.** The explosions, the particles, the beams, the bolts and the held
+  weapon each opened a render pass whether or not anything was staged. On a GPU that draws in
+  tiles, a pass loads its targets from memory and stores them back: colour at 8 bytes a pixel and
+  depth at 4, each way, is about 88 MB of traffic at that size for no picture. They now end as an
+  empty compute pass under their own name (`FrameRecorder::idle`), so the stats keep the row.
+- **The fire laid over the picture** (`explosions.up`) covered one rectangle round every staged
+  ball: two blasts in opposite corners laid the whole screen. It is now a rectangle a ball, those
+  that overlap grown into one (`add_rect`), so no pixel is blended twice.
+- **Texel reads.** `explosions.up` read 16 depths a pixel one at a time, and `ao.apply` four
+  texels; both now gather four at a time (4 reads and 2). The gathered values are the ones the
+  single reads gave.
+
+The same pictures: the explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
+unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
 
 ## Quake III Arena's compiled modules
 

@@ -200,6 +200,7 @@ int host_dedicated(Ctx& ctx, const HostAsk& ask) {
   sp.open_port = ask.open_port;
   sp.gateway = ask.gateway;
   sp.rendezvous = ask.rendezvous;
+  if (ctx.spec.dedicated_words != nullptr) ctx.spec.dedicated_words(ctx, sp.extra);
   if (ctx.has("cfg")) {
     std::ifstream f(ctx.flag("cfg"), std::ios::binary);
     if (!f)

@@ -74,6 +74,11 @@ float far_from(const MaterialScene& scene, const float at[3]) {
   return float(std::sqrt(far_sq)) + 64.0f;
 }
 
+// Whether fog volume `row` of the map (-1: none) is laid over what lies in it.
+bool fog_laid(const MaterialScene& scene, int32_t row) {
+  return row >= 0 && size_t(row) < scene.fogs.size() && scene.fogs[size_t(row)].laid;
+}
+
 // A distance fog as the frame's block holds it (GpuFrame::distance).
 void fill_distance_fog(const DistanceFog& fog, FogMeasure measure, float out[2][4]) {
   std::copy_n(fog.colour, 3, out[0]);
@@ -130,7 +135,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   }
   ++d.meshes_drawn;
 
-  const bool in_fog = mesh.fog >= 0 && size_t(mesh.fog) < scene.fogs.size();
+  const bool in_fog = fog_laid(scene, mesh.fog);
   StageFog fog;
   if (in_fog) fog = fog_on_frame(scene.fogs[size_t(mesh.fog)], pass.eye.at, forward, &mesh.place);
   StageEntity entity;
@@ -179,7 +184,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
           shown(scene, unlit, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
     }
     StageRecord record = fill_stage(m, s, clock, scene.look, in_fog ? &fog : nullptr, &entity);
-    StagePart parts[2];
+    StagePart parts[kStageParts];
     const int count = stage_parts(d.over, m, stage, parts, true);
     for (int p = 0; p < count; ++p) {
       call.pipeline = pipe(parts[p].state);
@@ -195,7 +200,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
     call.first_picture = kFogPicture;
     call.second_picture = kWhitePicture;
     StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(mesh.fog)], fog, clock);
-    cover.over = own_light;
+    cover.over = own_light != 0 ? uint32_t(OverColour::mist) : 0;
     cover.fog.flat = fade_of(d, pass, m, fog_state(m, d.over), stage_takes_fog(m, m.drawn() - 1));
     keep(cover);
     ++d.fog_passes;
@@ -387,7 +392,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       place_record(eye, place, &record);
       d.staged.push_back(record);
     };
-    const bool in_fog = run.fog >= 0 && size_t(run.fog) < scene.fogs.size();
+    const bool in_fog = fog_laid(scene, run.fog);
     StageFog fog;
     if (in_fog) fog = fog_on_frame(scene.fogs[size_t(run.fog)], eye, axes.forward, place);
     const StageFog* fogged = in_fog ? &fog : nullptr;
@@ -442,7 +447,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           call.from = 1;
           StageRecord layer = fill_stage(m, s, view.seconds, scene.look, fogged);
           layer.at_far = 1;
-          StagePart parts[2];
+          StagePart parts[kStageParts];
           const int part_count = stage_parts(d.over, m, stage, parts);
           for (int p = 0; p < part_count; ++p) {
             call.pipeline = pipe(parts[p].state);
@@ -462,7 +467,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           d.calls.push_back(call);
           StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, view.seconds);
           cover.at_far = 1;
-          cover.over = own_light;
+          cover.over = own_light != 0 ? uint32_t(OverColour::mist) : 0;
           cover.fog.flat =
               fade_of(d, pass, m, fog_state(m, d.over), stage_takes_fog(m, m.drawn() - 1));
           keep(cover);
@@ -553,7 +558,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       call.count = count;
       call.from = from;
       StageRecord record = fill_stage(m, s, clock, scene.look, fogged);
-      StagePart parts[2];
+      StagePart parts[kStageParts];
       const int part_count = stage_parts(d.over, m, stage, parts);
       for (int p = 0; p < part_count; ++p) {
         call.pipeline = pipe(parts[p].state);
@@ -576,7 +581,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       call.from = from;
       d.calls.push_back(call);
       StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, clock);
-      cover.over = own_light;
+      cover.over = own_light != 0 ? uint32_t(OverColour::mist) : 0;
       // A light's pass leaves the fog on for the cover after it, whatever the stages asked.
       cover.fog.flat = fade_of(d, pass, m, fog_state(m, d.over),
                                d.light_draws != lights_before || stage_takes_fog(m, m.drawn() - 1));

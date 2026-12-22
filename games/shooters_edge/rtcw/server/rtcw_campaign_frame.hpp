@@ -83,6 +83,7 @@
 #include "shooters_edge/rtcw/server/rtcw_cast_pain.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_watch.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
+#include "shooters_edge/rtcw/server/rtcw_passage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_run.hpp"
@@ -275,6 +276,7 @@ struct RtcwScene {
   std::vector<std::string> words;  // sent to every client, in order
   std::vector<std::string> music;  // the tracks to follow the one playing: the last counts
   std::vector<Setting> settings;
+  std::string fade;    // the screen's fade to be set (rtcw_passage.hpp); empty: none new
   bool stats = false;  // the mission's figures are to be sent anew
 };
 
@@ -285,8 +287,11 @@ struct RtcwCampaign {
   std::vector<int32_t> number_of;               // by the level's entity index: its number
   int32_t entity_scripts = 0;                   // the first scripts are the entities'
   RtcwLeaveNow leave = RtcwLeaveNow::kNothing;  // what the last frame's mission tick said
-  int32_t waiting = 0;                          // commands finished at once, their step not in yet
-  std::vector<std::string> faults;              // scripts that could not go on
+  // The level has not begun: its characters join, and nothing else goes on (rtcw_opening.hpp).
+  bool gathering = false;
+  RtcwLuggage carried;  // what the player takes to the next level, once this one is being left
+  int32_t waiting = 0;  // commands finished at once, their step not in yet
+  std::vector<std::string> faults;  // scripts that could not go on
   ge::core::Rng rng = ge::core::make_rng(1);
   std::vector<RtcwCampaignCast> casts;             // in spawn order
   std::vector<int32_t> cast_of;                    // by spawner number: its cast, -1 for none
@@ -350,6 +355,13 @@ struct RtcwCampaign {
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
                          const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file,
                          const RtcwBotMaps& maps = {}, const RtcwRouteCaches& routes = {});
+
+// The player has come in: his script is sent `spawn`, which runs at once, while the level gathers.
+void rtcw_campaign_player_spawns(RtcwGame& game, RtcwCampaign& campaign);
+
+// The player's script sent `playerstart`, which it first runs in the next frame: a save made in
+// between has it still to come.
+void rtcw_campaign_player_starts(const RtcwGame& game, RtcwCampaign& campaign);
 
 // One frame of the campaign at `game.level_time`.
 void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign);

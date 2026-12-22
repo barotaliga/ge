@@ -22,6 +22,8 @@
 // - **`missionfailed [seconds] [means]`** (6 s and means 0 unless given; a negative means is 0):
 //   the failure music, the failure notice of that means, a fade from 250 ms on over the seconds,
 //   the sound over them, and the last save is loaded 1000 ms plus the seconds later.
+// - **The player's death**: once he has lain 1.7 s, the screen fades from 2 s on over 4, the sound
+//   over 6 s, and the last save is loaded 6 s later.
 // - **Leaving**, once the delay has passed: the next map starts (with cheats as a cheats map), the
 //   credits start, or the level restarts from the save. After a level has loaded, the leaving mark
 //   clears 1100 ms on.
@@ -109,7 +111,9 @@ RtcwFade rtcw_mission_failed(RtcwMission& m, std::string_view params, int32_t ti
 enum class RtcwLeaveNow : uint8_t { kNothing, kNextMap, kCredits, kRestart };
 // What happens this frame (the leaving mark moves on; a load's mark clears).
 RtcwLeaveNow rtcw_mission_tick(RtcwMission& m, int32_t time);
-// A level loaded at `time`: the leaving mark clears 1100 ms later.
-void rtcw_mission_loaded(RtcwMission& m, int32_t time);
+// The player fell and has lain long enough: the last save loads after the fade.
+RtcwFade rtcw_mission_fallen(RtcwMission& m, int32_t time);
+// A level entered at `time`, started or loaded: it counts as being left until 1100 ms later.
+void rtcw_mission_entered(RtcwMission& m, int32_t time);
 
 }  // namespace shooters_edge::server

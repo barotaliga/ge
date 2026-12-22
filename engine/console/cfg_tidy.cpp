@@ -202,6 +202,7 @@ std::vector<CfgFinding> check_cfg(const Console& c, std::string_view text) {
     }
     if (!s.has_value) continue;
     if (s.part < 0 && !s.mapped && s.value.find('$') == std::string::npos &&
+        s.value != s.cvar->fallback && s.value != s.cvar->game_default() &&
         !value_fits(*s.cvar, s.value)) {
       out.push_back(
           {it.line, "'" + s.cvar->name + "' is \"" + s.value + "\", which is not one of its values",

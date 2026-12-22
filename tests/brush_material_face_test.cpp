@@ -252,6 +252,37 @@ textures/t/rings
 		depthFunc equal
 	}
 }
+textures/t/gear
+{
+	{
+		map textures/t/fire.tga
+		tcMod scroll 0 1
+	}
+	{
+		clampmap textures/t/gear.tga
+		blendFunc blend
+		tcMod rotate 30
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+}
+textures/t/ring_glow
+{
+	{
+		map textures/t/wall.tga
+	}
+	{
+		map $lightmap
+		blendFunc GL_DST_COLOR GL_ZERO
+	}
+	{
+		clampmap textures/t/swirl.tga
+		blendFunc add
+		tcMod stretch sin .8 0.2 0 .2
+	}
+}
 textures/t/tin
 {
 	{
@@ -769,6 +800,51 @@ TEST(paint_over_a_reflecting_metal_lets_the_reflection_through) {
     CHECK(sheet.shine[i] == uint8_t(255 - alpha[i]));
 }
 
+// A grille of brown metal under its sheen: a texel keeps only how bright the grille is there, so
+// the brown is given to the sheen's own picture, under a name of its own.
+TEST(a_reflection_takes_the_colour_of_the_picture_that_multiplies_it) {
+  const br::MaterialBook b = book();
+  const auto brown = [](std::string_view name, ge::assets::Image* out) {
+    const uint8_t to[3] = {160, 120, 60};
+    const bool sheen = name.find("chrome") != std::string_view::npos;
+    if (!picture(name, out)) return false;
+    for (size_t i = 0; i < out->rgba.size(); ++i)
+      if (i % 4 != 3) out->rgba[i] = sheen ? 100 : to[i % 4];
+    return true;
+  };
+  const br::MapPicture made = br::face_picture("g", face_of(b, "textures/t/grille"), brown);
+  CHECK(made.reflection.size() == 16 && made.reflection_name != "textures/t/chrome.tga");
+  if (made.reflection.size() != 16 || made.shine.size() != 4) return;
+  // 160, 120, 60 over its brightness of 125, in sixteenths.
+  CHECK(made.reflection[0] == 125 && made.reflection[1] == 93 && made.reflection[2] == 50);
+  CHECK(made.reflection[3] == 255 && made.shine[0] == 125);
+}
+
+// A model's metal coloured by its vertices: the reflection is as dark as its dark corners.
+TEST(a_reflection_coloured_by_the_vertices_is_dimmed_with_the_face) {
+  const br::ScriptFile file{"scripts/desk.shader", R"(models/t/desk
+{
+	{
+		map textures/t/chrome.tga
+		tcGen environment
+		rgbGen vertex
+	}
+	{
+		map models/t/desk.tga
+		blendFunc blend
+		rgbGen vertex
+	}
+}
+)"};
+  const br::MaterialBook b = br::read_materials({&file, 1}, {}, {});
+  const br::Material* desk = b.find("models/t/desk");
+  CHECK(desk != nullptr);
+  if (desk == nullptr) return;
+  const br::MaterialFace face = br::material_face(*desk);
+  CHECK(face.light == br::FaceLight::vertices && face.reflection == "textures/t/chrome.tga");
+  CHECK(face.reflection_lit);
+}
+
 TEST(a_picture_that_moves_behind_a_wall_is_carried_apart_from_it) {
   const br::MaterialBook b = book();
   const int alpha[4] = {60, 100, 140, 180};  // the pane's, as `picture` writes it
@@ -918,6 +994,20 @@ TEST(a_picture_running_under_one_lit_by_its_vertices_is_played_whole) {
   const br::MaterialFace still = face_of(b, "textures/t/head_still");
   CHECK(!still.light_under && still.layers.size() == 2);
   CHECK(still.light == br::FaceLight::vertices);
+}
+
+// A gear turning over a fire: a still picture of it stops the gear. A ring of light that swells on
+// a finished wall is played on the wall's own face, which stays.
+TEST(a_picture_that_turns_is_played_whole_and_a_light_that_turns_over_a_wall_is_not) {
+  const br::MaterialBook b = book();
+  const br::Material* gear = b.find("textures/t/gear");
+  const br::Material* glow = b.find("textures/t/ring_glow");
+  CHECK(gear != nullptr && glow != nullptr);
+  if (gear == nullptr || glow == nullptr) return;
+  CHECK(br::stages_played_over(*gear, br::material_face(*gear)) == ~0u);
+  const br::MaterialFace wall = br::material_face(*glow);
+  CHECK(wall.kind == br::FaceKind::solid && !wall.light_under);
+  CHECK(br::stages_played_over(*glow, wall) == 1u << 2);
 }
 
 TEST(a_portals_surface_is_looked_through_and_left_out_of_a_frame_that_plays_it) {

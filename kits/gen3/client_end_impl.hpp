@@ -98,7 +98,8 @@ void write_message(ClientEnd<G>& end, int32_t now_ms) {
   const int repeats = std::clamp(end.config.packet_repeats, 0, 5);
   const int32_t sequence = end.channel.outgoing_sequence;
   const auto& before = end.sent[size_t((sequence - 1 - repeats) & (kSnapshotBackup - 1))];
-  const int count = std::min(end.move_number - before.move_number, kMovesAMessage);
+  const int count =
+      std::min(end.move_number - std::max(before.move_number, end.moves_before), kMovesAMessage);
   if (count >= 1) {
     typename G::Command list[kMovesAMessage];
     for (int i = 0; i < count; i++)
@@ -149,7 +150,8 @@ int32_t round_trip(const ClientEnd<G>& end, int32_t now_ms) {
   const int32_t newest = end.channel.outgoing_sequence - 1;
   for (int32_t back = 0; back < kSnapshotBackup && newest - back >= 0; back++) {
     const auto& sent = end.sent[size_t((newest - back) & (kSnapshotBackup - 1))];
-    if (sent.move_number <= 0 || sent.move_number + kMovesHeld <= end.move_number) break;
+    if (sent.move_number <= end.moves_before || sent.move_number + kMovesHeld <= end.move_number)
+      break;
     if (end.moves[size_t(sent.move_number & (kMovesHeld - 1))].server_time <= ran)
       return std::clamp(now_ms - sent.ms, 0, 999);
   }
@@ -230,6 +232,8 @@ void take_message(ClientEnd<G>& end, std::span<const uint8_t> message, int32_t n
   if (news.game_state) {
     end.game_states++;
     end.long_string.clear();
+    end.moves = {};
+    end.moves_before = end.move_number;
     set_string(end, kSystemInfo, end.stream.game.strings[size_t(kSystemInfo)]);
     end.stage = ClientStage::primed;
     // A server that checks packs lets nobody in before this.

@@ -76,6 +76,9 @@ bool parse_values(std::string_view values, std::vector<ValueEntry>& out) {
 bool pattern_fits(std::string_view pattern, std::string_view value) {
   if (pattern == "\"\"") return trim(value).empty();
   if (pattern == "TEXT") return true;  // any text, spaces and all
+  if (const size_t comma = pattern.find(", "); comma != std::string_view::npos)
+    return pattern_fits(trim(pattern.substr(0, comma)), value) ||
+           pattern_fits(trim(pattern.substr(comma + 2)), value);
   const std::vector<std::string_view> p = words_of(pattern), v = words_of(value);
   if (p.size() != v.size()) return false;
   for (size_t i = 0; i < p.size(); i++)

@@ -1254,14 +1254,20 @@ void run(gl::Lab& lab) {
       // `r_skies` off under a map with its own sky: the sky is the map's materials' either way,
       // so the frame is the same (the sky's bare picture is never drawn under its layers).
       if (drawn == 1 && l == &kLooks[1] && cl::world_materials_stats(*world).own_sky) {
+        // Against a frame drawn just before it, not `ours`: a haze settles over many frames
+        // (q3dm15's lava), and that drift is not the setting's.
+        const auto after_two = [&] {
+          for (int pass = 0; pass < 2; ++pass)
+            cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
+          ge::gpu::Image i = ge::gpu::read_now(d, out);
+          return gl::Picture{int(i.width), int(i.height), std::move(i.rgba)};
+        };
+        const gl::Picture before = after_two();
         const bool was = std::exchange(picture.ce.skies, !picture.ce.skies);
-        for (int pass = 0; pass < 2; ++pass)
-          cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
-        ge::gpu::Image again = ge::gpu::read_now(d, out);
+        const gl::Picture other = after_two();
         picture.ce.skies = was;
-        const gl::Picture other{int(again.width), int(again.height), std::move(again.rgba)};
         double kept = 0, loose = 0, off = 0;
-        lm::parted(ours, other, &kept, &loose, &off);
+        lm::parted(before, other, &kept, &loose, &off);
         lab.metric(pre + "skies-off.within-4", kept, "%", Det::measured);
         if (kept < 99)
           lab.fail("se-q3-world: with r_skies turned " + std::string(was ? "off" : "on") +
@@ -1358,7 +1364,7 @@ void run(gl::Lab& lab) {
                    ls::fixed(share, 1) + "% of the classic picture's mean level, more than " +
                    ls::fixed(apart, 0) + "% apart",
                "The game's lights reach the modern frame through client/world_materials.cpp "
-               "(kThingsLightBoost, kThingsLightReach): compare a wall beside a rocket in both "
+               "(kThingsLightBoost, things_light): compare a wall beside a rocket in both "
                "looks. Skill: render.");
   }
   if (!scores.rows.empty()) {
