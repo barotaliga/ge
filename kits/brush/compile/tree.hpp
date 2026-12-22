@@ -67,6 +67,7 @@ struct Node {
   int child[2] = {-1, -1};  // [0] in front, [1] behind
   uint32_t contents = kEmpty;
   bool outside = false;      // the leaf beyond the region's box
+  bool shut = false;         // no way through is asked of it: no portal joins two shut nodes
   std::vector<int> brushes;  // a leaf's source brushes
   std::vector<int> portals;
   std::vector<int> faces;  // a node's faces (on its plane); a leaf's marked faces
@@ -129,9 +130,15 @@ inline bool going_on(const Onward& onward, size_t i, size_t n) {
 }
 
 // The tree over `pieces`; `lo..hi` the region. False when `onward` gave it up (no tree to use).
+// Built on up to `threads` threads (0: as many as the machine has); the same tree on any number,
+// and `onward` is asked on the caller's alone.
 bool build_tree(std::vector<Piece> pieces, const V3& lo, const V3& hi, Planes* planes, Tree* tree,
-                const Onward& onward = {});
-// The windings between neighbouring leaves; false when `onward` gave it up.
+                const Onward& onward = {}, size_t threads = 0);
+// Before make_portals, for a caller that only looks out of some leaves: those `leaves` (one a node)
+// says nobody looks out of, and every node over nothing else, are `shut`.
+void shut_leaves(const std::vector<char>& leaves, Tree* tree);
+// The windings between neighbouring leaves (but none from a shut one to another, or to the
+// outside); false when `onward` gave it up.
 bool make_portals(Planes* planes, Tree* tree, const Onward& onward = {});
 // The leaf a point is in.
 int leaf_at(const Tree& tree, const Planes& planes, const V3& p);
