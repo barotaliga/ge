@@ -72,7 +72,8 @@
 #budget fs_figure_at 8000
 #budget fs_view_depth 5300
 #budget vs_figures 300
-#budget fs_figures 17500
+#budget fs_figures 18500
+#budget fs_figures_dry 18200
 #budget fs_rays 14000
 
 struct Bsp {
@@ -182,6 +183,10 @@ struct Bsp {
   // the light's place and reach; then its row in `lights`, its casters' cube's row, the nearest a
   // caster comes to it. Theirs alone, so a pixel never walks the frame's other lights for them.
   figure_lights: array<vec4f, 32>,
+  // The box those shadows lie in (figure_cells.hpp): its corner; its cells a metre each way. In
+  // w, a bit a light: those in a pool's water; those that reach one's.
+  figure_corner: vec4f,
+  figure_per_m: vec4f,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -279,6 +284,36 @@ struct Mover {
 // bsp_draw.hpp's kGridX, kGridY, kGridZ and kGridCells
 const kGridDims = vec3f(32.0, 16.0, 32.0);
 const kGridCells = 16384u;
+
+// figure_cells.hpp's kFigureCellsX, Y and Z, and where they start in `grid` (kFigureWordsAt).
+const kFigureCellDims = vec3u(32u, 16u, 32u);
+const kFigureCellsAt = 81921u;
+
+// The lights of `figure_lights` whose figures could hide something at `p`, a bit each: 0 outside
+// the box every such shadow lies in.
+fn figure_cell(p: vec3f) -> u32 {
+  let c = (p - bsp.figure_corner.xyz) * bsp.figure_per_m.xyz;
+  if (any(c < vec3f()) || any(c >= vec3f(kFigureCellDims))) {
+    return 0u;
+  }
+  let i = vec3u(c);
+  let at = i.x + kFigureCellDims.x * (i.y + kFigureCellDims.y * i.z);
+  return (grid[kFigureCellsAt + (at >> 1u)] >> (16u * (at & 1u))) & 0xffffu;
+}
+
+// figure_cells.hpp's kWaySide, and where the lights' ways start in `grid`: after the cells.
+const kWaySide = 32u;
+const kFigureWaysAt = 90113u;
+
+// Whether a caster could stand between figure light `i` and a point `q` from it, `share` of its
+// reach away: one that a search along the way could meet comes nearer the light than that.
+fn figure_in_way(i: u32, q: vec3f, share: f32) -> bool {
+  let c = cube_uv(q);
+  let x = min(vec2u(c.xy * f32(kWaySide)), vec2u(kWaySide - 1u));
+  let at = ((i * 6u + u32(c.z)) * kWaySide + x.y) * kWaySide + x.x;
+  let nearest = (grid[kFigureWaysAt + (at >> 1u)] >> (16u * (at & 1u))) & 0xffffu;
+  return nearest != 0xffffu && share * 65534.0 >= f32(nearest);
+}
 
 // The grid's cell `p` lies in, -1 outside it or with no grid.
 fn grid_cell(p: vec3f) -> i32 {
@@ -1883,16 +1918,16 @@ fn under_pool(p: vec3f) -> f32 {
 // Whether no light of the frame can reach `p` across a pool's surface: neither it nor any light
 // (pool_info.z 0) lies in a pool's water. Asked once a pixel, before a loop over the lights.
 fn clear_of_pools(p: vec3f) -> bool {
-  if (bsp.pool_info.z > 0.5) {
-    return false;
-  }
+  return bsp.pool_info.z < 0.5 && !in_pool(p);
+}
+fn in_pool(p: vec3f) -> bool {
   for (var i = 0u; i < u32(bsp.pool_info.x); i++) {
     let w = bsp.pools[i];
     if (p.y < w.level.x && p.x >= w.box.x && p.x <= w.box.z && p.z >= w.box.y && p.z <= w.box.w) {
-      return false;
+      return true;
     }
   }
-  return true;
+  return false;
 }
 
 fn across_pools(light: vec3f, p: vec3f) -> Through {
@@ -2134,11 +2169,22 @@ fn spot_edge(l: Light, c: f32) -> f32 {
 // 1): the light of the lightmaps' (their units) the moving casters hide at `p` (on the face of
 // normal `nf`), by the lights nearest the eye, so a figure darkens the floor by what of the room's
 // light it hides and no more (0 where no picked light reaches).
-fn figures_hidden(p: vec3f, nf: vec3f, spin: vec2f) -> f32 {
+// `no_pool`: no light that throws them reaches a pool's water (BspDraw::figures_dry), a constant
+// the compiler drops the way through the surface by.
+fn figures_hidden(p: vec3f, nf: vec3f, spin: vec2f, no_pool: bool) -> f32 {
   var full = 0.0;
   var left = 0.0;
-  let dry = clear_of_pools(p);
-  for (var i = 0u; i < u32(bsp.pool_info.w); i++) {
+  // The lights whose way here may cross a pool's surface, a bit each: those in its water, and from
+  // under it those that reach it.
+  var bends = 0u;
+  if (!no_pool) {
+    bends = u32(bsp.figure_corner.w) | select(0u, u32(bsp.figure_per_m.w), in_pool(p));
+  }
+  // The lights that can hide something here; through a pool's surface, any of them.
+  var asked = figure_cell(p) | bends;
+  while (asked != 0u) {
+    let i = firstTrailingBit(asked);
+    asked &= asked - 1u;
     let lamp = bsp.figure_lights[i * 2u];
     let q = p - lamp.xyz;
     let d2 = dot(q, q);
@@ -2151,10 +2197,11 @@ fn figures_hidden(p: vec3f, nf: vec3f, spin: vec2f) -> f32 {
     if (flat <= 0.0) {
       continue;
     }
-    // No figure in the straight way from the light (`soft_shadow`'s own test): it hides nothing
+    // No figure in the straight way from the light (figure_cells.hpp): it hides nothing
     // here, unless its light comes bent through a pool. Most pixels of most frames end here.
     let row = bsp.figure_lights[i * 2u + 1u];
-    let clear = d <= row.z || !in_caster_cone(q / max(d, 1e-4), i32(row.y));
+    let clear = !figure_in_way(i, q, d / reach);
+    let dry = ((bends >> i) & 1u) == 0u;
     if (clear && dry) {
       continue;
     }
@@ -3194,12 +3241,19 @@ fn vs_figures(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
 
 @fragment
 fn fs_figures(@builtin(position) clip: vec4f) -> @location(0) vec4f {
-  let at = textureLoad(figure_at, vec2i(clip.xy), 0);
+  return figures_at(clip.xy, false);
+}
+@fragment
+fn fs_figures_dry(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  return figures_at(clip.xy, true);
+}
+fn figures_at(pixel: vec2f, no_pool: bool) -> vec4f {
+  let at = textureLoad(figure_at, vec2i(pixel), 0);
   if (at.w < 0.5) {
     return vec4f(0.0);
   }
-  return vec4f(figures_hidden(at.xyz, figure_normal_unpack(at.w), disc_spin(clip.xy)), 0.0, 0.0,
-               1.0);
+  return vec4f(figures_hidden(at.xyz, figure_normal_unpack(at.w), disc_spin(pixel), no_pool), 0.0,
+               0.0, 1.0);
 }
 
 // "bsp.rays" (BspDraw::rays): one triangle over the half-resolution target, each texel the traced

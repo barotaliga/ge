@@ -92,7 +92,7 @@ EarNews fighter_hear(Fighter& f, const ge::shooterbots::BotView& s, int me, sh::
         place = it.at;
         const bool times =
             f.timing == MapSense::expert || (f.timing == MapSense::average && !key_item(it));
-        it.present = it.confirmed = false;
+        it.present = it.confirmed = it.stays;
         it.timed = times;
         it.back_at = t + it.respawn_s * (it.timed ? 1.f : kGuessLate);
         f.stats.taken++;

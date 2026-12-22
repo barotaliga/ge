@@ -72,7 +72,7 @@ TEST(a_script_wakes_who_sleeps_and_uses_what_does_not) {
   }
   CHECK(w.c.mission.met == 4);  // otto heard his spawn
   CHECK(w.c.alerts.size() == 1);
-  CHECK(w.game.sp[static_cast<size_t>(w.c.alerts.at(0))].target_name == "bell");
+  CHECK(w.game.sp[static_cast<size_t>(w.c.alerts.at(0).entity)].target_name == "bell");
   w.run(50);
   CHECK(w.c.cast_fresh[static_cast<size_t>(cast(w, 0).slot)]);
 }

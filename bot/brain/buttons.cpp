@@ -173,6 +173,57 @@ std::vector<uint8_t> reach_without(const sb::NavGraph& g, const std::vector<int3
   return seen;
 }
 
+// The entity that draws brush model `model`, or -1.
+int entity_on(const ge::shooterbots::BotView& s, const char* model) {
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const ge::shooter::WorldEntity& d = s.world.entities[static_cast<size_t>(e)];
+    if (!d.free && d.modelindex > 0 && static_cast<size_t>(d.modelindex) < s.models.size() &&
+        s.models[static_cast<size_t>(d.modelindex)] == model)
+      return e;
+  }
+  return -1;
+}
+
+// A SECRET DOOR A SHOT OPENS keeps the items the spawns reach only with it open: the door is then
+// its own button, shot from where it is seen (dm6's lightning under its floor: a player who
+// knows the map shoots the floor, a bot waited on it for it to open). One with a name opens by
+// what fires it unless it says a shot does too (spawnflag 16); 8 says a shot does not.
+void shot_doors_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotView& s,
+                     const std::vector<sb::EntityBlock>& blocks,
+                     const std::vector<int32_t>& spawns) {
+  if (spawns.empty() || f.sense == MapSense::novice) return;
+  std::vector<uint8_t> open_reach;
+  for (const sb::EntityBlock& b : blocks) {
+    const char* cn = sb::block_value(b, "classname");
+    const char* model = sb::block_value(b, "model");
+    const char* flags = sb::block_value(b, "spawnflags");
+    const int bits = flags ? std::atoi(flags) : 0;
+    if (!cn || !model || std::strcmp(cn, "func_door_secret") != 0 || (bits & 8) != 0 ||
+        (sb::block_value(b, "targetname") && (bits & 16) == 0))
+      continue;
+    ButtonSpot door;
+    door.ent = entity_on(s, model);
+    if (door.ent < 0) continue;
+    const ge::shooter::WorldEntity& de = s.world.entities[static_cast<size_t>(door.ent)];
+    door.at = middle(de);
+    door.shoot = true;
+    door.node = button_node(g, s, door, 900, nullptr);
+    if (open_reach.empty()) open_reach = reach_without(g, spawns, {});
+    const std::vector<uint8_t> shut_reach = reach_without(g, spawns, {door.ent});
+    for (ItemSpot& it : f.items) {
+      if (it.node < 0 || it.door_ent >= 0 || !open_reach[static_cast<size_t>(it.node)] ||
+          shut_reach[static_cast<size_t>(it.node)])
+        continue;
+      it.door_ent = door.ent;
+      it.door_rest = de.origin;
+      it.button_at = door.at;
+      it.button_shoot = true;
+      it.button_ent = door.ent;
+      it.button_node = door.node;
+    }
+  }
+}
+
 }  // namespace
 
 std::vector<std::string> button_fires(const std::vector<sb::EntityBlock>& blocks,
@@ -280,15 +331,6 @@ void buttons_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
   std::vector<sb::EntityBlock> blocks;
   std::string error;
   if (!entities || !sb::parse_entity_text(entities, blocks, error)) return;
-  const auto entity_on = [&](const char* model) {
-    for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
-      const ge::shooter::WorldEntity& d = s.world.entities[static_cast<size_t>(e)];
-      if (!d.free && d.modelindex > 0 && static_cast<size_t>(d.modelindex) < s.models.size() &&
-          s.models[static_cast<size_t>(d.modelindex)] == model)
-        return e;
-    }
-    return -1;
-  };
   // (`doorway`) What the spawns reach with every door open: an item reached so and not with a
   // door left shut is behind that door; one reached either way is not (dm2's red armour by the
   // gate a shot button far off opens: the bots ran to the button first on 63 % of their trips).
@@ -313,7 +355,7 @@ void buttons_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
     const bool lever = door_is_lever(blocks, b);
     if (!cn || (std::strcmp(cn, "func_button") != 0 && !lever) || !model) continue;
     ButtonSpot bs;
-    bs.ent = entity_on(model);
+    bs.ent = entity_on(s, model);
     if (bs.ent < 0) continue;
     bs.lever = lever;
     if (lever) bs.rest_angles = s.sv.edicts[static_cast<size_t>(bs.ent)].angles;
@@ -331,7 +373,7 @@ void buttons_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
     const std::vector<std::string> fired = button_fires(blocks, target);
     const auto fires = [&](const sb::EntityBlock& d) {
       const char* dm = sb::block_value(d, "model");
-      return dm && button_opens(fired, d) ? entity_on(dm) : -1;
+      return dm && button_opens(fired, d) ? entity_on(s, dm) : -1;
     };
     // (`doorway`) What the spawns reach with this button's doors all shut.
     std::vector<uint8_t> shut_reach;
@@ -402,6 +444,7 @@ void buttons_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
     }
     f.button_spots.push_back(std::move(bs));
   }
+  shot_doors_init(f, g, s, blocks, spawns);
 }
 
 void exits_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotView& s,

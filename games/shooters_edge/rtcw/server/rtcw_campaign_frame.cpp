@@ -6,6 +6,8 @@
 // ge:test tests/rtcw_campaign_frame_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 
+#include <utility>
+
 #include "gen3/angles.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
@@ -16,9 +18,11 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_guard.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_host.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_orders.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_wake.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 
@@ -268,6 +272,7 @@ RtcwCastEar think_ear(ThinkCalls& calls) {
     const auto at = static_cast<size_t>(slot);
     return rtcw_cast_turn(slot, t.c->minds[at], t.c->moods[at], to, t.game->level_time, t.mood);
   };
+  e.wake = [](void* ctx, int32_t slot) { static_cast<ThinkCalls*>(ctx)->host->wake(slot); };
   e.look = [](void* ctx, int32_t slot) {
     auto& t = *static_cast<ThinkCalls*>(ctx);
     const auto at = static_cast<size_t>(slot);
@@ -384,7 +389,7 @@ void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatc
     if (t.stride == RtcwStride::kCrouch || c.fights[static_cast<size_t>(s)].crouched)
       d.hands.actions |= ge::gen3::botact::kCrouch;
     d.pace.scale = t.pace;
-    d.pace.walk = t.stride == RtcwStride::kWalk;
+    d.pace.walk = t.stride == RtcwStride::kWalk || rtcw_campaign_heinrich_walks(game, c, s);
     rtcw_cast_pace(d.pace, d.hands.speed, (d.hands.actions & ge::gen3::botact::kCrouch) != 0,
                    attribute(A::kRunningSpeed), attribute(A::kWalkingSpeed));
     d.hands.speed = d.pace.speed;
@@ -488,6 +493,9 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   const RtcwCastEar ear = think_ear(think);
   host.listen(&ear);
   rtcw_campaign_dangers(game, c, ear);
+  for (const RtcwCastCall& call : std::exchange(c.calls, {}))
+    if (const int32_t slot = rtcw_campaign_slot_named(c, call.name); slot >= 0)
+      host.cast_event(slot, RtcwCastEvent::kTrigger, call.event);
   think_casts(game, c, host, ear, mood);
   for (int32_t i = 0; i < c.entity_scripts; ++i) go_on(game, c, host, i);
   for (int32_t s = 1; s < kRtcwWatchSlots; ++s)

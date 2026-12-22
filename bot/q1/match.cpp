@@ -288,6 +288,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
             const std::string antilag = info_get(c->serverinfo, "sv_antilag");
             sp->fighter.bot.rewound = !antilag.empty() && antilag != "0";
           }
+          sp->fighter.weapons_stay = q1_weapons_stay(c->serverinfo);
           const sh::MoveCmd cmd = bt::fighter_command(sp->fighter, w, c->playernum, bt::kPilotMsec);
           if (hook != nullptr) hook(hook_ctx, k, sp->fighter, w, cmd);
           // The fighter's team messages, as a player types them.

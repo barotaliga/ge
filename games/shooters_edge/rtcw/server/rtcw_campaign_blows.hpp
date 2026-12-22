@@ -11,7 +11,8 @@
 //   or done, it fights on. Helga's script goes nowhere while she swings.
 // - **The black guard's kick**: 300 ms into the clip, one blow that also throws its enemy back.
 // - **The warrior's guard** is rtcw_campaign_guard.hpp's.
-// - **Flame, spirits, the loper's leap and shock** are rtcw_campaign_powers.hpp's.
+// - **Flame, spirits, the loper's leap and shock** are rtcw_campaign_powers.hpp's; Heinrich's
+//   attacks rtcw_campaign_heinrich.hpp's.
 // - **Its cry** (`rtcw_campaign_cries`): at most every five seconds, its script asked first
 //   (`attacksound`, which may deny it); one with a pistol calls its orders, any other its attack.
 //   A shot has it cry at its next think.
@@ -33,6 +34,10 @@ bool rtcw_campaign_own_move_start(const RtcwThinker& t, gc::RtcwCastAttack move)
 void rtcw_campaign_own_move(const RtcwThinker& t);
 // Whether its script has to wait for it to go anywhere.
 bool rtcw_campaign_own_move_holds(const RtcwCampaign& c, int32_t slot);
+
+// The blow along its view from its hand, in whole units, as far as `reach`: what it met of its
+// enemy, false for nothing.
+bool rtcw_campaign_blow_meets(const RtcwThinker& t, float reach, RtcwStrike& s);
 
 // The clip of its weapon's attack, picked by its animation script and started.
 void rtcw_campaign_attack_clip(const RtcwThinker& t);

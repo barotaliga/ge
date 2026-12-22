@@ -173,7 +173,10 @@ struct RulesCommon {
   // The map's visibility and hearing sets: whether `to` is in the set of `from` (`see` false: the
   // hearing set). Null until the map carries them (M18b): every point is in every set.
   bool (*vis)(void* ctx, sh::Vec3f from, sh::Vec3f to, bool see) = nullptr;
-  void* vis_ctx = nullptr;
+  // Whether an eye at `eye` may see any of the box `lo`..`hi`: what a client is sent goes by this,
+  // so a body half round a corner is there before its middle is. Null: every box is seen.
+  bool (*vis_box)(void* ctx, sh::Vec3f eye, sh::Vec3f lo, sh::Vec3f hi) = nullptr;
+  void* vis_ctx = nullptr;  // both hooks'
 
   // Lag compensation: called before (`begin`) and after a trace a player shoots (traceline or
   // tracebox whose pass entity, or its owner, is a client) so the protocol's server can move the

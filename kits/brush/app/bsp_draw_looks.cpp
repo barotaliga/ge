@@ -70,6 +70,7 @@ constexpr const char* kFigureAtEntry = "fs_figure_at";
 constexpr const char* kViewDepthEntry = "fs_view_depth";
 constexpr const char* kFiguresVertex = "vs_figures";
 constexpr const char* kFiguresEntry = "fs_figures";
+constexpr const char* kFiguresDryEntry = "fs_figures_dry";
 // The faces the rebake never reached, lit in real time (`vs_live`).
 constexpr const char* kLiveVertex = "vs_live";
 constexpr const char* kLiveEntry = "fs_lit";
@@ -207,6 +208,7 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       reach(kViewDepthEntry);
       reach(kFiguresVertex);
       reach(kFiguresEntry);
+      reach(kFiguresDryEntry);
       reach(kLiveVertex);
       reach(kLiveEntry);
       if (traced) {
@@ -288,6 +290,8 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       hidden_target.format = kFigureHiddenFormat;
       d.p_figures = pipeline("bsp.figures", kFiguresVertex, kFiguresEntry, {&hidden_target, 1},
                              wgpu::DepthStencilState{});
+      d.p_figures_dry = pipeline("bsp.figures.dry", kFiguresVertex, kFiguresDryEntry,
+                                 {&hidden_target, 1}, wgpu::DepthStencilState{});
       wgpu::ColorTargetState colours[3] = {};
       colours[0].format = r::kHdrFormat;
       colours[1].format = r::kMotionFormat;
