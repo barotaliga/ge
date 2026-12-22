@@ -2130,7 +2130,7 @@ colour along its reflected ray and the share that colour counts for.
 
 - **A classic map's faces** (`r_reflections`, the modern look, either classic game;
   `brush/app/bsp_draw.hpp`'s `Options::reflections`): the window keeps the scene before the
-  weapon in hand, and every SHINY floor (a face turned up past 0.7) mirrors it by Fresnel (4 % head
+  weapon in hand, at half its size (whole under `r_raytrace 2`, which polishes the floors), and every SHINY floor (a face turned up past 0.7) mirrors it by Fresnel (4 % head
   on), its gloss and `r_reflections_strength` (0.1 the default, a hint of the room). The gloss is the enhanced textures' baked
   roughness, nothing from 0.45 up and all of it at 0; a face with no roughness map is rough, so
   rough stone and rough metal mirror nothing. The ray bounces off the face's own plane, never the
