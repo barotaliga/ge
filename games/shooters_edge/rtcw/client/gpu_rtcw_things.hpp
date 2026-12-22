@@ -13,7 +13,7 @@
 //   parts meet; an item is lit at its own and keeps a little light in the dark.
 // - The motion of each character (rtcw_figure_motion.hpp) is kept by its entity.
 //
-// Not here yet: muzzle flashes, flames on the burning, smoke, a gun's own hands in the view.
+// Not here yet: flames on the burning, blood, a gun's own hands in the view.
 //
 // ge:summary Return to Castle Wolfenstein's characters, items and furniture as a frame's meshes
 // ge:keywords rtcw return-to-castle-wolfenstein things make_rtcw_things figures items models

@@ -1,3 +1,6 @@
+// Copyright (C) 1999-2010 id Software LLC, a ZeniMax Media company. (GPL-3.0-or-later)
+// (each blast's and round's pieces, speeds and sizes: numbers the game's look fixes)
+//
 // What a hit leaves (rtcw_hits.hpp).
 //
 // ge:summary The blasts' table; rounds by surface; chips and sparks stepped; streaks' corners
@@ -319,16 +322,21 @@ RtcwHits::Thrown& throw_one(Scene& s, const V3& at, const V3& rate, int32_t for_
   return t;
 }
 
-void chips(Scene& s, const Chips& look, const V3& at, const V3& way) {
-  if (look.count == 0) return;
-  const float speed = look.speed + s.up_to(look.speed_more);
-  const int32_t lasts = look.for_ms + s.whole(look.for_more);
-  for (int32_t n = look.count + s.whole(look.more); n > 0; --n) {
-    V3 off = s.strayed(way, 0.9f);
-    off[2] = std::abs(way[2]) > 0.5f ? way[2] * (0.2f + s.up_to(0.8f)) : s.up_to(0.6f);
-    const float share = 0.8f * static_cast<float>(lasts);
-    throw_one(s, at, along({}, off, speed + s.aside(speed / 2)),
-              lasts + static_cast<int32_t>(s.aside(share)));
+// The way one chip flies off a face: up or down with a floor or a ceiling, up a little off a wall.
+V3 chip_way(Scene& s, const V3& off) {
+  V3 way = s.strayed(off, 0.9f);
+  const bool level = std::abs(off[2]) > 0.5f;
+  way[2] = level ? off[2] * (1 - s.up_to(0.8f)) : s.up_to(0.6f);
+  return way;
+}
+
+void chips(Scene& s, const Chips& look, const V3& at, const V3& off) {
+  const int32_t thrown = look.count == 0 ? 0 : look.count + s.whole(look.more);
+  const float fast = look.speed + s.up_to(look.speed_more);
+  const auto lasts = static_cast<float>(look.for_ms + s.whole(look.for_more));
+  for (int32_t n = 0; n < thrown; ++n) {
+    const V3 rate = along({}, chip_way(s, off), fast * (1 + s.aside(0.5f)));
+    throw_one(s, at, rate, static_cast<int32_t>(lasts * (1 + s.aside(0.8f))));
   }
 }
 
@@ -390,37 +398,25 @@ RtcwMarkKind hole_in(int32_t surface, float* half) {
   return RtcwMarkKind::kRound;
 }
 
+// What a round throws up: count, speed and what is added to it, stray, how long, how high and wide,
+// how strong.
+struct Ground {
+  Splash snow, earth;
+};
+constexpr std::array<Ground, 2> kGrounds = {{
+    {{3, 120, 0, 0.6f, 900, 20, 4, 0.3f}, {3, 190, 0, 0.1f, 800, 60, 10, 0.5f}},  // the campaign's
+    {{5, 190, 0, 0.25f, 900, 80, 32, 0.5f}, {5, 190, 0, 0.5f, 900, 80, 16, 0.5f}},  // a match's
+}};
+
 // What flies off a wall where a round struck it.
 void strike(Scene& s, const RtcwSceneHit& hit, int32_t surface) {
   if ((surface & gc::kRtcwSurfSky) != 0) return;
   const bool single = s.hits.release == gc::RtcwRelease::kSingle;
   const V3 at = of(hit.at), way = of(hit.way);
-  constexpr Splash kSnow{.count = 3,
-                         .speed = 120,
-                         .stray = 0.6f,
-                         .for_ms = 900,
-                         .high = 20,
-                         .wide = 4,
-                         .strength = 0.3f};
-  constexpr Splash kMatchSnow{.count = 5,
-                              .speed = 190,
-                              .stray = 0.25f,
-                              .for_ms = 900,
-                              .high = 80,
-                              .wide = 32,
-                              .strength = 0.5f};
-  constexpr Splash kEarth{.count = 3,
-                          .speed = 190,
-                          .stray = 0.1f,
-                          .for_ms = 800,
-                          .high = 60,
-                          .wide = 10,
-                          .strength = 0.5f};
-  constexpr Splash kMatchEarth{
-      .count = 5, .speed = 190, .for_ms = 900, .high = 80, .wide = 16, .strength = 0.5f};
+  const Ground& ground = kGrounds[single ? 0 : 1];
   const bool snow = (surface & gc::kRtcwSurfSnow) != 0, loose = (surface & kLoose) != 0;
-  if (snow) splash(s, Puff::kSpray, single ? kSnow : kMatchSnow, at, way);
-  if (loose && (single || !snow)) splash(s, Puff::kEarth, single ? kEarth : kMatchEarth, at, way);
+  if (snow) splash(s, Puff::kSpray, ground.snow, at, way);
+  if (loose && (single || !snow)) splash(s, Puff::kEarth, ground.earth, at, way);
   if (!loose && (single || !snow)) {
     RtcwPuff& p = s.puff(Puff::kHaze, along(at, way, 12), {0, 0, 20}, 500);
     p.size = 8 + static_cast<float>(s.whole(3)), p.across = 8 + static_cast<float>(s.whole(3));

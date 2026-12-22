@@ -52,7 +52,11 @@
 #include "shooters_edge/rtcw/client/rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
@@ -97,7 +101,30 @@ struct Level {
   std::optional<cl::RtcwSceneHit> hit;  // what was waited for
 };
 
-// The living body with the most room before it sends off what `weapon` launches or throws.
+// Whether `weapon` fires rounds, rather than something that flies and bursts.
+bool fires_rounds(gc::RtcwRelease release, int32_t weapon) {
+  return release == gc::RtcwRelease::kMulti ? gc::rtcw_mp_gun(weapon) != nullptr
+                                            : gc::rtcw_sp_gun(weapon) != nullptr;
+}
+
+// `slot` fires eight rounds of `weapon` at once.
+void fire_burst(sv::RtcwGameRules& r, int slot, int32_t weapon) {
+  constexpr int32_t kAtOnce = 4, kTimes = 2;
+  const int32_t shot = gc::kRtcwSpEventFire + (r.game.single() ? 0 : 1);
+  for (int32_t n = 0; n < kTimes; ++n) {
+    gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+    const auto events = std::to_array(ps.events);
+    const int32_t held = std::exchange(ps.weapon, weapon), told = ps.event_sequence;
+    for (auto& event : ps.events) event = shot;
+    ps.event_sequence += kAtOnce;
+    sv::rtcw_fire_events(r, slot, told);
+    std::ranges::copy(events, ps.events);
+    ps.event_sequence = told, ps.weapon = held;
+  }
+}
+
+// The living body with the most room before it sends off what `weapon` launches or throws, or
+// fires a burst of its rounds.
 void launch(Level& level, int32_t weapon) {
   constexpr float kRoom = 1500;
   sv::RtcwGameRules& r = *level.rules;
@@ -118,6 +145,7 @@ void launch(Level& level, int32_t weapon) {
     level.sent = eye;
   }
   if (level.thrower < 0) return;
+  if (fires_rounds(r.set.release, weapon)) return fire_burst(r, level.thrower, weapon);
   gc::RtcwPlayerState& ps = r.game.clients[size_t(level.thrower)];
   if (r.set.release == gc::RtcwRelease::kMulti) {
     const int32_t held = std::exchange(ps.weapon, weapon);
@@ -242,9 +270,10 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   while (!multiplayer && r.campaign.gathering && now < kStartMs + kLongestStart) step();
   const auto brushes = int32_t(map.bsp.map.models.size());
   const int32_t until = now + int32_t(seconds * 1000);
+  const int32_t sent_before = fires_rounds(r.set.release, launched) ? kStepMs : kFlownMs;
   while (now < until) {
     step();
-    if (launched != 0 && out.thrower < 0 && now + kFlownMs >= until) launch(out, launched);
+    if (launched != 0 && out.thrower < 0 && now + sent_before >= until) launch(out, launched);
     if (now + int32_t(kLeadIn) * kStepMs < until) continue;
     if (out.book.models.empty()) out.book = cl::rtcw_scene_book(r.texts, r.set.release, brushes);
     keep_scene(out);
@@ -259,14 +288,15 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   // And, if asked, until something strikes and for a while more.
   if (after >= 0) {
     const auto struck = [&] {
-      for (const cl::RtcwSceneHit& hit : out.scenes.back().hits)
-        if ((hit.kind < cl::RtcwHitKind::kRound) == (launched != 0) &&
-            hit.kind != cl::RtcwHitKind::kInBody)
-          return out.hit = hit, true;
+      const bool blast = launched != 0 && !fires_rounds(r.set.release, launched);
+      for (const cl::RtcwScene& scene : out.scenes)
+        for (const cl::RtcwSceneHit& hit : scene.hits)
+          if ((hit.kind < cl::RtcwHitKind::kRound) == blast && hit.kind != cl::RtcwHitKind::kInBody)
+            return out.hit = hit, true;
       return false;
     };
-    constexpr int32_t kLongestWait = 8000;
-    const int32_t given_up = now + kLongestWait;
+    constexpr int32_t kLeastWait = 8000;
+    const int32_t given_up = now + std::max(kLeastWait, int32_t(wait_shot * 1000));
     while (!struck() && now < given_up) step(), keep_scene(out);
     const auto more = size_t(after * 1000) / size_t(kStepMs);
     out.kept = kLeadIn + more;
@@ -536,7 +566,9 @@ const gl::LabSpec kSpec{
         {"bots", "4", "a match's bots a side"},
         {"bot-maps", "build/botmaps-rtcw", "where the game's maps' bot maps are kept once built"},
         {"wait-shot", "0", "then played on for at most this long until a body fires, seconds"},
-        {"launch", "0", "a missile of this weapon number is sent off half a second before the end"},
+        {"launch", "0",
+         "half a second before the end a missile of this weapon number is sent off, or eight "
+         "rounds"},
         {"after", "-1",
          "then played on until that missile bursts (or, with none, a round strikes) and for this "
          "long after, seconds; -1: not"},
