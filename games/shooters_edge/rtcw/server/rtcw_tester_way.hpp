@@ -5,16 +5,18 @@
 // - **A place** is a cell of the plan with the floor under it. From one the box goes to each of
 //   the eight round it as the player's move would: up a step, across, and down on the floor there.
 //   Where standing does not fit, it is tried crouched; where a step is not enough, a jump's height.
-//   A floor lower than `kDrop` is too deep to fall. A ladder's face ahead leads up it to the first
-//   ledge the box goes on to.
+//   A floor lower than `kDrop` is too deep to fall, and one too steep to stand on is slid down. A
+//   ladder's face ahead leads up it to the first ledge the box goes on to.
 // - **What opens is open**: doors (but those locked for good, or to a switch away from them),
 //   what breaks, and every body are left out of the collision, as the player gets past them. A door
 //   that stands open is a wall where it stands, and the rest of the level's brushes stand where
 //   they are when the way is asked for.
 // - **The way** (`rtcw_way_find`): the cheapest over the places, by the distance with a jump, a
 //   crouch and a fall costing more, to the first place where his box, or his fall to it, meets the
-//   goal's. The places are kept, so a level is felt out once; `rtcw_way_forget` has those about a
-//   place felt anew, as when a door stands open in the way.
+//   goal's. The places are kept, so a level is felt out once, but for those beside or on a thing
+//   that may move (a lock that opens, a lift): they are felt out anew every `kDoubtMs`.
+//   `rtcw_way_forget` has those about a place felt anew, as when a door stands open in the way.
+// - **Cover** (`rtcw_way_cover`): the same search for the nearest place out of the enemies' sight.
 //
 // ge:summary Return to Castle Wolfenstein's tester's ways: standing places and the way over them
 // ge:keywords rtcw tester pathfinding navigation grid standing-places a-star ladder crouch jump
@@ -23,6 +25,8 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
@@ -37,6 +41,7 @@ enum class RtcwGait : uint8_t { kWalk, kCrouch, kJump, kFall, kClimb };
 struct RtcwWayPoint {
   sh::Vec3f at;  // his origin, standing there
   RtcwGait gait = RtcwGait::kWalk;
+  bool brink = false;  // it goes deep down beside him there
 };
 
 // A place's way out: the place it leads to, how, and its cost in units.
@@ -47,23 +52,34 @@ struct RtcwWayOut {
 };
 struct RtcwStand {
   sh::Vec3f at;
-  bool felt = false;  // its ways out are known
+  bool felt = false;   // its ways out are known
+  bool steep = false;  // too steep to stand on: he slides on down
+  bool brink = false;  // and one goes deep down
   std::vector<RtcwWayOut> out;
 };
 
 struct RtcwWays {
   std::vector<RtcwStand> stands;
   std::unordered_map<int64_t, int32_t> by_cell;
-  std::vector<RtcwEnt> ents;  // the level's, what opens left out
-  int32_t felt = 0;           // places felt out so far
-  int32_t most = 200'000;     // places one asking may look at
+  std::vector<RtcwEnt> ents;           // the level's, what opens left out
+  int32_t felt = 0;                    // places felt out so far
+  int32_t most = 200'000;              // places one asking may look at
+  std::map<int32_t, sh::Vec3f> stops;  // what shuts a way off, by entity, and where he last met it
+  std::vector<int32_t> doubted;        // places something of the level that may move has to do with
+  int32_t doubted_at = 0;              // level ms they were last felt out anew
 };
 
 // The way of the player in `slot` from where he is to a place whose box meets `lo`..`hi`; empty
 // when there is none.
 std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
                                         sh::Vec3f lo, sh::Vec3f hi);
+// The way to the nearest place none of `eyes` sees a player standing at, no dearer than `most`
+// units; empty when there is none.
+std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
+                                         std::span<const sh::Vec3f> eyes, float most);
 // The ways out of the places within `within` of `at` are felt out anew when next asked for.
 void rtcw_way_forget(RtcwWays& ways, sh::Vec3f at, float within);
+// Whether `door` has come to rest open: one built to stay open never says so itself.
+bool rtcw_stands_open(const RtcwGameRules& r, const RtcwDoorPart& door);
 
 }  // namespace shooters_edge::server

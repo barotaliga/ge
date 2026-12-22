@@ -34,6 +34,8 @@ namespace ge::classic {
 
 inline constexpr int32_t kRtcwTypeInvisible = 10;     // sent for its events alone, never drawn
 inline constexpr int32_t kRtcwFlagMountedGun = 0x40;  // behind a mounted gun: no flash of its own
+inline constexpr int32_t kRtcwFlagTyping = 0x1000;    // or in a menu
+inline constexpr int32_t kRtcwFlagUnheard = 0x2000;   // nothing came from his machine for a while
 
 // The two numbers the releases hold apart.
 struct RtcwPlayerLook {

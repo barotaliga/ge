@@ -8,11 +8,13 @@
 // - What a page tests is asked of what it set itself, then of what the server tells (the level's
 //   name, the episode, the objectives met), then of the settings.
 // - A briefing the packs do not have begins the level at once.
+// - While a scene's camera has the view, ESCAPE, SPACE and ENTER ask the level to end the scene,
+//   and no key opens the menu.
 // - The credits roll over the last level; put away, the game is left for the title.
 //
 // ge:summary Return to Castle Wolfenstein's briefing, notebook, books and papers over the window
 // ge:keywords rtcw window-pages rtcwwindowpages notebook briefing page_input draw_page pointer
-// ge:keywords key-of-usage level-begins objectives episode
+// ge:keywords key-of-usage level-begins objectives episode skip-scene
 // ge:skill ui shooter
 // ge:test tests/rtcw_window_pages_test.cpp
 #pragma once
@@ -62,6 +64,7 @@ class RtcwWindowPages {
   void leave();  // the game is over: for the title
   std::string setting(std::string_view name) const;
   void key(int32_t key, bool down, bool book_key);
+  bool skips_scene(const PageInput& in);  // true: by ESCAPE
   menu::RtcwPages& front() { return rolling_ ? outside : pages; }
 
   ge::gen3::PictureBook& art_;
@@ -73,6 +76,7 @@ class RtcwWindowPages {
   int levels_ = -1;
   int32_t opened_ = 0, closed_ = 0, told_ = 0;  // as last followed
   bool playing_ = false, rolling_ = false;      // rolling: the credits are up
+  bool scene_ = false;                          // a scene's camera has the view
   float pointer_x_ = 0, pointer_y_ = 0;         // on the field of 640 x 480
 };
 
