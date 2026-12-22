@@ -678,6 +678,7 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
     const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
     gc::rtcw_player_to_entity(r.game.clients[size_t(slot)], r.cast_keep[size_t(slot)], e.s,
                               r.set.release, true);
+    e.s.anim_move = rtcw_anims_movetype(r.game.anims, ps);
     e.r.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
     for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];
     g3::space_link(r.space, e);

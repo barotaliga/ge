@@ -51,6 +51,7 @@
 #include "gen3/lod_model.hpp"
 #include "morph/bone_model.hpp"
 #include "morph/skin_file.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_anim_script.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_files.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
@@ -76,6 +77,7 @@ struct RtcwFigure {
   gen3::LodModel spinner;                   // the loper's; no levels for every other figure
   RtcwAnimTable table;
   bool has_table = false;
+  RtcwAnimScript script;           // no items when there is none, or it does not read
   std::vector<std::string> notes;  // what was left off, and why
 };
 
