@@ -3,7 +3,8 @@
 // opens the console, and that a game without one asks nothing.
 //
 // ge:summary Tests a game's page over the level: the one up, drawn, and no bind pressed under it
-// ge:keywords view_box test page page_screen page_takes_keys draw_page game-screen briefing notebook binds
+// ge:keywords view_box
+// ge:keywords test page page_screen page_takes_keys draw_page game-screen briefing notebook binds
 // ge:skill ui testing
 // ge:test tests/shooters_edge_game_page_test.cpp
 #include <memory>
