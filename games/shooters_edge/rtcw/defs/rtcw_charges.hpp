@@ -31,9 +31,12 @@ struct RtcwCharge {
   bool thrown = true;     // else it flies straight and bursts on what it meets
   int32_t blast = 0;      // at its middle, and what a rocket does to the one it strikes
   float reach = 0;        // the blast's
-  float speed = 0;        // a rocket's; a throw's is rtcw_missile_path.hpp's
+  float speed = 0;        // a rocket's; a multiplayer throw's hardest (single player's is
+                          // rtcw_missile_path.hpp's)
+  float aside = 0;        // multiplayer: how far right of the eye it starts
   int32_t burst_death = kRtcwDeathUnknown;   // `RtcwDeath` of the blast
   int32_t strike_death = kRtcwDeathUnknown;  // of a rocket's strike
+  bool laid = false;                         // dynamite: heavy, it lies where it lands
 };
 
 // The charge's row; null for a weapon that throws or launches none.

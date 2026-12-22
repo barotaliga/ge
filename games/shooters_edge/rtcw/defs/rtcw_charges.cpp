@@ -30,7 +30,8 @@ constexpr std::array<RtcwCharge, 4> kCharges = {{
      .name = "dynamite",
      .blast = 400,
      .reach = 400,
-     .burst_death = kRtcwDeathDynamiteSplash},
+     .burst_death = kRtcwDeathDynamiteSplash,
+     .laid = true},
     {.weapon = kRtcwWeaponPanzerfaust,
      .name = "rocket",
      .thrown = false,
@@ -61,7 +62,7 @@ RtcwLoad rtcw_sp_load(const RtcwCharge& charge, bool by_cast) {
 int32_t rtcw_sp_fuse(const RtcwCharge& charge, int32_t held_ms) {
   constexpr int32_t kRocketMs = 20000, kUnlitMs = 2500, kStepMs = 5000, kHeldWorth = 5;
   if (!charge.thrown) return kRocketMs;
-  const bool stepped = charge.weapon == kRtcwWeaponDynamite;
+  const bool stepped = charge.laid;
   if (held_ms == 0) return stepped ? kStepMs : kUnlitMs;
   return stepped ? (held_ms * kHeldWorth / kStepMs + 1) * kStepMs : held_ms;
 }

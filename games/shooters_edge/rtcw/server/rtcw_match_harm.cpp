@@ -156,7 +156,10 @@ int32_t rtcw_match_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   const bool dead = ps.move_type == gc::kRtcwMoveDead;
   const bool driven = sh::length(blow.way) > 0;
   if (friends && !r.set.friendly_fire) return 0;
-  if (driven && !dead) shove(ps, blow.way, blow.damage);
+  if (driven && !dead) {
+    shove(ps, blow.way, blow.damage);
+    if (own && gc::rtcw_mp_leaps(blow.cause)) ps.velocity[2] *= 0.25f;
+  }
   const bool spared = size_t(blow.target) < r.campaign.marks.size() &&
                       r.campaign.marks[size_t(blow.target)].unharmed;
   if (spared || ps.powerups[gc::kRtcwPowerInvulnerable] != 0) return 0;

@@ -678,8 +678,8 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   follow_paths(r);
   rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
   settle_doors(r);
+  rtcw_missiles_frame(r);
   if (r.game.single()) {
-    rtcw_missiles_frame(r);
     rtcw_switches_frame(r);
     rtcw_fittings_frame(r);
     rtcw_devices_frame(r);

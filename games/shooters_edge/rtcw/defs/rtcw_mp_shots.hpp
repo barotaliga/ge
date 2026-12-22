@@ -12,6 +12,7 @@
 #include <cstdint>
 
 #include "shooter/vec.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 
@@ -31,6 +32,10 @@ inline constexpr int32_t kRtcwMpMostWhole = 190;
 // The gun's row, by its multiplayer number; null for anything that fires no rounds. Its `scoped`
 // rounds stray no further than the scope sways, and fly twice as far.
 const RtcwGun* rtcw_mp_gun(int32_t weapon);
+// What the weapon throws or launches; null when it does neither.
+const RtcwCharge* rtcw_mp_charge(int32_t weapon);
+// A blast its own maker is lifted by only a quarter as far.
+bool rtcw_mp_leaps(int32_t cause);
 // How much of the gun's stray a round takes at an aim spread of `aim_spread` (0..255).
 float rtcw_mp_shake(const RtcwGun& gun, int32_t aim_spread, bool in_air);
 // Whether a round by `cause` finds heads, and what one that would take `take` takes there.

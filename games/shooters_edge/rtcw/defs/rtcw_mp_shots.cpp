@@ -25,7 +25,50 @@ constexpr RtcwGun kGuns[] = {
     {kRtcwMpWeaponVenom, 20, 600},
 };
 
+// A blast reaches as many units as it takes health in its middle.
+constexpr RtcwCharge grenade(int32_t weapon) {
+  return {.weapon = weapon,
+          .name = "grenade",
+          .blast = 250,
+          .reach = 250,
+          .speed = 900,
+          .aside = 20,
+          .burst_death = kRtcwDeathGrenadeSplash};
+}
+
+constexpr RtcwCharge kCharges[] = {
+    grenade(kRtcwMpWeaponGrenadeLauncher),
+    grenade(kRtcwMpWeaponGrenadePineapple),
+    {.weapon = kRtcwMpWeaponDynamite,
+     .name = "dynamite",
+     .blast = 600,
+     .reach = 600,
+     .speed = 400,
+     .aside = 20,
+     .burst_death = kRtcwDeathDynamiteSplash,
+     .laid = true},
+    {.weapon = kRtcwMpWeaponPanzerfaust,
+     .name = "rocket",
+     .thrown = false,
+     .blast = 400,
+     .reach = 400,
+     .speed = 2500,
+     .aside = 10,
+     .burst_death = kRtcwDeathRocketSplash,
+     .strike_death = kRtcwDeathRocket},
+};
+
 }  // namespace
+
+const RtcwCharge* rtcw_mp_charge(int32_t weapon) {
+  for (const RtcwCharge& c : kCharges)
+    if (c.weapon == weapon) return &c;
+  return nullptr;
+}
+
+bool rtcw_mp_leaps(int32_t cause) {
+  return rtcw_sp_leaps(cause) || cause == kRtcwDeathDynamite || cause == kRtcwDeathDynamiteSplash;
+}
 
 const RtcwGun* rtcw_mp_gun(int32_t weapon) {
   for (const RtcwGun& g : kGuns)

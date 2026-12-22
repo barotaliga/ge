@@ -31,12 +31,14 @@
 
 namespace shooters_edge::server {
 
+struct RtcwFlight;
 struct RtcwGameRules;
 
 inline constexpr int32_t kRtcwTypeMissile = 3;
 // Single player's events of a missile, on its own entity.
 inline constexpr int32_t kRtcwSpEventBounce = 67, kRtcwSpEventMissileHit = 72,
                          kRtcwSpEventMissileMiss = 73;
+inline constexpr int32_t kRtcwMpEventBounce = 66;
 
 struct RtcwMissileInAir {
   int32_t entity = 0;
@@ -46,6 +48,7 @@ struct RtcwMissileInAir {
   int32_t bursts_ms = 0;  // level time
   int32_t health = 0;     // dynamite at rest: what shooting it off takes (0: cannot be)
   bool lid = false;       // it bounces off all it cannot hurt, and just goes when its time is up
+  bool unarmed = false;   // multiplayer's dynamite until it is armed: it sinks away unburst
   int32_t burst_at = -1;  // level time it burst: it tells of it for a second (-1: not yet)
 };
 
@@ -55,6 +58,8 @@ void rtcw_launch(RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge);
 // The thing `entity` sends `charge` from `at` along `way` (length 1), as strong as the player's.
 void rtcw_launch_from(RtcwGameRules& r, int32_t entity, sh::Vec3f at, sh::Vec3f way,
                       const gc::RtcwCharge& charge);
+// `m` in the world on its way `go`: its entity.
+RtcwEnt& rtcw_missile_send(RtcwGameRules& r, RtcwMissileInAir& m, const RtcwFlight& go);
 // One frame of every missile.
 void rtcw_missiles_frame(RtcwGameRules& r);
 // Entity `entity`, a missile in a mover's way, is gone without a burst.
