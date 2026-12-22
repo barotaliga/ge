@@ -266,7 +266,7 @@ void rtcw_ribbon_strip(const RtcwRibbon& ribbon, const RtcwGlowEye& eye, int32_t
     piece.spark = ribbon.spark;
     if (ribbon.spark) {
       const auto all = static_cast<float>(joints.size() - 1);
-      piece.along[0] = static_cast<float>(n) / all,
+      piece.along[0] = static_cast<float>(n) / all;
       piece.along[1] = static_cast<float>(n - 1) / all;
     }
     const bool newest = n + 1 == joints.size() && !ribbon.spark;

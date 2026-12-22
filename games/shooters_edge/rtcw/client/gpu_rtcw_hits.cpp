@@ -1,0 +1,191 @@
+// The marks, rings and streaks of hits as meshes (gpu_rtcw_hits.hpp).
+//
+// ge:summary Marks cut, kept and faded; the level asked for a hit's traces; rings and streaks
+// ge:keywords rtcw return-to-castle-wolfenstein marks decals ripple tracer cut_mark
+// ge:skill render
+// ge:test tests/rtcw_hits_test.cpp
+#include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
+
+#include <algorithm>
+#include <string_view>
+#include <utility>
+
+#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_surfaces.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+namespace ba = ge::brush::app;
+namespace gc = ge::classic;
+namespace g3 = ge::gen3;
+
+constexpr size_t kMostPoints = 4096;
+constexpr uint32_t kFlats = 192;  // rings and streaks on a frame
+constexpr uint32_t kFlatFaces[6] = {0, 1, 2, 0, 2, 3};
+constexpr float kFlatSt[4][2] = {{0, 0}, {0, 1}, {1, 1}, {1, 0}};
+
+constexpr std::array<std::string_view, kRtcwMarkKinds> kMarkPictures = {
+    "gfx/damage/bullet_mrk",  "gfx/damage/metal_mrk", "gfx/damage/wood_mrk",
+    "gfx/damage/ceramic_mrk", "gfx/damage/glass_mrk", "gfx/damage/burn_med_mrk"};
+
+int32_t life_of(gc::RtcwRelease release) {
+  return release == gc::RtcwRelease::kSingle ? 20000 : 10000;
+}
+
+void put_flat(const g3::MeshList::Open& open, const float (&corners)[4][3],
+              const float (&faces)[3]) {
+  for (size_t v = 0; v < 4; ++v) {
+    ba::SceneVertex& to = open.vertices[v];
+    to = {};
+    std::copy_n(corners[v], 3, to.pos);
+    std::copy_n(faces, 3, to.nrm);
+    std::copy_n(kFlatSt[v], 2, to.st);
+  }
+  std::copy_n(kFlatFaces, 6, open.indices.begin());
+}
+
+}  // namespace
+
+void RtcwHitsDrawn::read(const ThingsRead& r) {
+  if (!r.figures.empty() && r.figures[0] == "multi") hits_.release = gc::RtcwRelease::kMulti;
+  const auto material = [&r](std::string_view name) {
+    return ba::add_entity_material(*r.scene, *r.book, *r.pictures, std::string(name));
+  };
+  for (size_t i = 0; i < kRtcwMarkKinds; ++i) mark_materials_[i] = material(kMarkPictures[i]);
+  ring_material_ = material("wakeAnim");
+  streak_material_ = material("gfx/misc/tracer");
+}
+
+ba::MeshRoom RtcwHitsDrawn::room() {
+  constexpr auto kPoints = static_cast<uint32_t>(kMostPoints);
+  return {static_cast<uint32_t>(kRtcwMarkKinds) + kFlats, kPoints + kFlats * 4,
+          kPoints * 3 + kFlats * 6, 0};
+}
+
+void RtcwHitsDrawn::press(const RtcwMarkAsked& asked, const ge::brush::Map& map, int32_t now_ms) {
+  constexpr ge::brush::MarkRules kRules{
+      .bare_flags = static_cast<uint32_t>(gc::kRtcwSurfNoImpact | gc::kRtcwSurfNoMarks)};
+  Mark mark;
+  mark.kind = asked.kind;
+  mark.since_ms = now_ms;
+  std::copy_n(asked.way, 3, mark.way);
+  if (ge::brush::cut_mark(map, ge::brush::mark_square(asked.at, asked.way, asked.turn, asked.half),
+                          kRules, &mark.cut) == 0)
+    return;
+  points_ += mark.cut.points.size();
+  marks_.push_back(std::move(mark));
+}
+
+void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
+                         ge::brush::BrushTracer& tracer, std::span<const RtcwMuzzle> muzzles,
+                         RtcwTrails& trails, ge::core::Rng& dice, const RtcwGlowEye& eye) {
+  const bool single = hits_.release == gc::RtcwRelease::kSingle;
+  RtcwHitWorld world;
+  world.trace = [&](const float(&from)[3], const float(&to)[3], bool water) {
+    constexpr float kPoint[3] = {};
+    const ge::brush::Trace met = tracer.trace(
+        from, to, kPoint, kPoint, water ? gc::kRtcwMaskWater : gc::rtcw_mask_shot(single));
+    RtcwHitTrace out{.fraction = met.fraction, .surface = met.flags, .inside = met.start_solid};
+    std::copy_n(met.end, 3, out.end);
+    if (met.fraction < 1) std::copy_n(met.plane.normal, 3, out.normal);
+    return out;
+  };
+  world.wet = [&](const float(&at)[3]) { return (tracer.contents(at) & gc::kRtcwMaskWater) != 0; };
+  world.muzzle = [&](int32_t entity, float(*at)[3]) {
+    for (const RtcwMuzzle& m : muzzles)
+      if (m.entity == entity) return std::copy_n(m.at, 3, *at), true;
+    return false;
+  };
+  std::copy_n(eye.at, 3, world.eye);
+
+  const int32_t now = scene.time_ms, life = life_of(hits_.release);
+  if (now < hits_.now_ms) marks_.clear();
+  step_rtcw_hits(hits_, trails, scene.hits, world, now, dice);
+  for (const RtcwMarkAsked& asked : hits_.marks) press(asked, map, now);
+  size_t gone = 0;
+  points_ = 0;
+  for (const Mark& m : marks_) points_ += m.cut.points.size();
+  while (gone < marks_.size() && (points_ > kMostPoints || now - marks_[gone].since_ms >= life))
+    points_ -= marks_[gone++].cut.points.size();
+  marks_.erase(marks_.begin(), marks_.begin() + static_cast<std::ptrdiff_t>(gone));
+}
+
+void RtcwHitsDrawn::add_marks(g3::MeshList& list, int32_t now_ms) const {
+  const int32_t life = life_of(hits_.release);
+  for (size_t kind = 0; kind < kRtcwMarkKinds; ++kind) {
+    size_t points = 0, corners = 0;
+    for (const Mark& m : marks_) {
+      if (static_cast<size_t>(m.kind) != kind) continue;
+      points += m.cut.points.size();
+      for (const ge::brush::MarkPiece& p : m.cut.pieces) corners += size_t{3} * (p.count - 2);
+    }
+    if (points == 0 || mark_materials_[kind] == g3::kNoMaterial) continue;
+    ba::PlacedMesh mesh;
+    mesh.material = mark_materials_[kind];
+    const g3::MeshList::Open open =
+        list.add(mesh, static_cast<uint32_t>(points), static_cast<uint32_t>(corners));
+    uint32_t vertex = 0;
+    size_t corner = 0;
+    for (const Mark& m : marks_) {
+      if (static_cast<size_t>(m.kind) != kind) continue;
+      const float left = std::min(
+          1.0f, 2 * static_cast<float>(life - (now_ms - m.since_ms)) / static_cast<float>(life));
+      const auto faded = static_cast<uint8_t>(std::max(0.0f, left) * 255);
+      const bool burn = m.kind == RtcwMarkKind::kBurn;  // it darkens by its colour
+      for (const ge::brush::MarkPiece& p : m.cut.pieces)
+        for (uint32_t n = 2; n < p.count; ++n)
+          for (const uint32_t at : {p.first, p.first + n - 1, p.first + n})
+            open.indices[corner++] = vertex + at;
+      for (const ge::brush::MarkPoint& p : m.cut.points) {
+        ba::SceneVertex& to = open.vertices[vertex++];
+        to = {};
+        std::copy_n(p.pos, 3, to.pos);
+        std::copy_n(m.way, 3, to.nrm);
+        to.st[0] = p.s, to.st[1] = p.t;
+        std::fill_n(to.rgba, 3, burn ? faded : uint8_t{255});
+        to.rgba[3] = burn ? uint8_t{255} : faded;
+      }
+    }
+  }
+}
+
+void RtcwHitsDrawn::add_flying(g3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms) const {
+  uint32_t room = kFlats;
+  if (ring_material_ != g3::kNoMaterial)
+    for (const RtcwRing& ring : hits_.rings) {
+      if (room == 0) return;
+      --room;
+      constexpr float kCorner[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
+      float corners[4][3];
+      for (size_t v = 0; v < 4; ++v) {
+        corners[v][0] = ring.at[0] + kCorner[v][0] * ring.half;
+        corners[v][1] = ring.at[1] + kCorner[v][1] * ring.half;
+        corners[v][2] = ring.at[2];
+      }
+      ba::PlacedMesh mesh;
+      mesh.material = ring_material_;
+      mesh.clock_from = static_cast<float>(ring.since_ms) * 0.001f;
+      const g3::MeshList::Open open = list.add(mesh, 4, 6);
+      put_flat(open, corners, {0, 0, 1});
+      const float left =
+          1 - static_cast<float>(now_ms - ring.since_ms) / static_cast<float>(ring.for_ms);
+      for (ba::SceneVertex& v : open.vertices)
+        v.rgba[3] = static_cast<uint8_t>(std::clamp(left, 0.0f, 1.0f) * 255);
+    }
+  if (streak_material_ == g3::kNoMaterial) return;
+  const float faces[3] = {-eye.axes[0][0], -eye.axes[0][1], -eye.axes[0][2]};
+  for (const RtcwStreak& streak : hits_.streaks) {
+    if (room == 0) return;
+    --room;
+    ba::PlacedMesh mesh;
+    mesh.material = streak_material_;
+    mesh.shown = 1;
+    float corners[4][3];
+    rtcw_streak_corners(streak, eye, now_ms, corners);
+    put_flat(list.add(mesh, 4, 6), corners, faces);
+  }
+}
+
+}  // namespace shooters_edge::client

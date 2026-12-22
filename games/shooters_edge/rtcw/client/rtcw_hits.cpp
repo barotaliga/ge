@@ -429,12 +429,12 @@ void strike(Scene& s, const RtcwSceneHit& hit, int32_t surface) {
     p.pull = -20;
     p.colour[3] = 63;
     specks(s, at, way);
-    // One in thirty of the campaign's, one in four of a match's.
-    const bool rings = single ? s.whole(31) >= 29 : s.whole(3) != 0;
-    if (rings && s.whole(2) == 0) sparks(s, at, way);
+    // Few of the campaign's rounds may spark, three in four of a match's.
+    const bool may = single ? s.whole(31) >= 29 : s.whole(3) != 0;
+    if (may && s.whole(2) == 0) sparks(s, at, way);
   }
   const V3 off{at[0] - s.world.eye[0], at[1] - s.world.eye[1], at[2] - s.world.eye[2]};
-  if (hit.shooter != s.world.scoped && dot(off, off) >= kHolesSeen * kHolesSeen) return;
+  if (!hit.scoped && dot(off, off) >= kHolesSeen * kHolesSeen) return;
   float half = 1.5f + static_cast<float>(s.whole(1));
   const RtcwMarkKind kind = hole_in(surface, &half);
   s.mark(kind, at, way, half);

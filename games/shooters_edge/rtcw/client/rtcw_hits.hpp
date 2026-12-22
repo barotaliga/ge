@@ -56,6 +56,7 @@ struct RtcwSceneHit {
   float at[3] = {}, way[3] = {};  // `way`: off what was hit
   int32_t shooter = -1;           // the entity whose muzzle the round left
   int32_t off = -1;               // the body whose shield threw it back
+  bool scoped = false;            // aimed through a scope, its hole seen at any reach
 };
 
 // The level as a hit asks of it, by the caller.
@@ -70,7 +71,6 @@ struct RtcwHitWorld {
   // Where `entity`'s gun ends; false: it is not seen.
   std::function<bool(int32_t entity, float (*at)[3])> muzzle;
   float eye[3] = {};
-  int32_t scoped = -1;  // an entity who aims through a scope, its rounds' holes seen at any reach
 };
 
 enum class RtcwMarkKind : uint8_t { kRound, kMetal, kWood, kCeramic, kGlass, kBurn };
