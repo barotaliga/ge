@@ -174,10 +174,12 @@ save_one() {
     "$((SECONDS - t)) s) to $share" >&2
 }
 
-# Every share of debug-objects.yml's newest good run on main, side by side. Entries this cache holds
-# already are left alone. The line it prints names the commit they were compiled from: a branch that
-# merges a newer main compiles what came after. Every failure is one line and no more: the build then
-# compiles the files.
+# Every share of debug-objects.yml's newest good run on main, side by side. Every entry is written
+# with the time of now, those this cache holds already too: ccache evicts by age, so a full cache
+# makes room out of its own oldest entries. With the times GitHub gave them, a container that had
+# compiled since that run threw out the download instead. The line it prints names the commit they
+# were compiled from: a branch that merges a newer main compiles what came after. Every failure is
+# one line and no more: the build then compiles the files.
 pull_main() {
   [[ "${GE_CCACHE_PULL:-on}" != off && "$tag" == Linux-x86_64 ]] || return 0
   command -v ccache >/dev/null && command -v gh >/dev/null || return 0
@@ -209,7 +211,7 @@ pull_main() {
         python3 -I -c 'import shutil, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z, z.open(z.namelist()[0]) as f:
     shutil.copyfileobj(f, sys.stdout.buffer, 1 << 20)' "$tmp/$id.zip" |
-          tar -xf - -C "$dir" --skip-old-files --no-same-owner
+          tar -xmf - -C "$dir" --no-same-owner
         rm -f "$tmp/$id.zip"
       ) &
       pids+=($!)
@@ -221,8 +223,9 @@ with zipfile.ZipFile(sys.argv[1]) as z, z.open(z.namelist()[0]) as f:
         "compiles what is missing" >&2
     else
       echo "$run" >"$stamp"
-      # The entries were written behind ccache's back: its counters taken again, its limit held.
-      ccache --cleanup >/dev/null 2>&1 || true
+      # The entries were written behind ccache's back. The first cleanup only takes its counters
+      # again (it decides by the old ones); the second holds the limit, oldest entries first.
+      ccache --cleanup >/dev/null 2>&1 && ccache --cleanup >/dev/null 2>&1 || true
       sha="$(timeout 20 gh api "repos/$repo/actions/runs/$run" -q '.head_sha[0:9]' 2>/dev/null || true)"
       echo "ccache-share: main's debug objects taken from GitHub's run $run ($((SECONDS - t)) s);" \
         "they are main at ${sha:-an unknown commit}, so merging that commit (git merge ${sha:-origin/main})" \
