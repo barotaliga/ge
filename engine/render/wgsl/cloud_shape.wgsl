@@ -127,6 +127,15 @@ fn cloud_shape(l: CloudRows, rel: vec2f, h: f32, lod: f32, fine: bool) -> Shape 
   // Bent before it is read, so no lump is round and none lines up with the next.
   let bend = textureSampleLevel(shapes, linear_repeat, q * 0.5 + vec3f(0.31, 0.17, 0.73), lod).ga - 0.5;
   q += vec3f(bend.x, 0.35 * (bend.x + bend.y), bend.y) * 0.16;
+  if (l.form.w > 0.0 && heap < 0.5) {
+    // RIPPLES: a patched sheet rides on waves of the air, rows of it across the wind and a weaker
+    // set athwart them, whole waves to the tile so its wrap never shows. They come and go.
+    let waves = max(round(1.7 * l.shape.w / march.carry.z), 1.0);
+    let bent = (bend.x + bend.y) * 5.0;
+    let rows = cos(2.0 * PI * (q.z * waves + bent)) +
+               0.7 * cos(2.0 * PI * (q.x * waves + round(waves * 0.25) * q.z - bent * 0.7));
+    body += (rows * 0.5 - 0.3) * smoothstep(0.3, 0.55, 0.5 + bend.x * 1.5) * l.form.w;
+  }
   let big = textureSampleLevel(shapes, linear_repeat, q, lod).r;
   // The lumps grow from the base up: a heap's base is flat, its top boils.
   let boil = bite * mix(1.0, mix(0.35, 1.15, smoothstep(0.0, 0.45, h)), heap);

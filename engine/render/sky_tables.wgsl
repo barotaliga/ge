@@ -17,7 +17,7 @@
 @group(1) @binding(1) var out_3d: texture_storage_3d<rgba16float, write>;
 
 struct SkyLight {
-  irradiance_up: vec4f,  // the sun's sky's irradiance on an up-facing surface, per unit sun
+  irradiance_up: vec4f,  // the sun's sky's irradiance on an up-facing surface, per unit sun; w: `bright_side`
   sun_at_eye: vec4f,     // the sun's transmittance to the eye
   moon_up: vec4f,        // the moon's sky's, per unit of its light
   moon_at_eye: vec4f,    // the moon's transmittance to the eye
@@ -227,13 +227,33 @@ fn irradiance_of(sky: texture_2d<f32>, r: f32, toward: vec3f) -> vec3f {
   return e;
 }
 
+// THE SKY'S BRIGHT SIDE: the mean luminance of the sky from the horizon to 25 degrees up, over the
+// 120 degrees about the light. By day it is well under a white face's; with the light low or gone
+// it is many times that, and it, not the ground, is what an eye looking about adapts to
+// (frame.wgsl's `white_luminance`).
+fn bright_side(sky: texture_2d<f32>, r: f32, toward: vec3f) -> f32 {
+  let az = normalize(vec2f(toward.x, toward.z) + vec2f(1e-6, 0.0));
+  var sum = 0.0;
+  for (var b = -3; b <= 3; b++) {
+    let phi = f32(b) * 0.3;
+    let h = vec2f(az.x * cos(phi) - az.y * sin(phi), az.x * sin(phi) + az.y * cos(phi));
+    for (var a = 0; a < 3; a++) {
+      let e = 0.05 + 0.18 * f32(a);
+      let d = vec3f(h.x * cos(e), sin(e), h.y * cos(e));
+      let l = textureSampleLevel(sky, lut_sampler, skyview_uv(r, d.y, azimuth_cos(d, toward)), 0.0).rgb;
+      sum += dot(l, vec3f(0.2126, 0.7152, 0.0722));
+    }
+  }
+  return sum / 21.0;
+}
+
 // The sky's light, after its sky view (table_a: the sky-view table, table_b: transmittance):
 // the sun's and, at night, the moon's.
 @compute @workgroup_size(1)
 fn sky_light_main() {
   let r = eye_radius();
   let sun = frame.night_sun.xyz;
-  sky_light.irradiance_up = vec4f(irradiance_of(table_a, r, sun), 1.0);
+  sky_light.irradiance_up = vec4f(irradiance_of(table_a, r, sun), bright_side(table_a, r, sun));
   sky_light.sun_at_eye = vec4f(transmittance_to_top(table_b, lut_sampler, r, sun.y), 1.0);
 }
 
@@ -241,6 +261,6 @@ fn sky_light_main() {
 fn sky_light_moon() {
   let r = eye_radius();
   let moon = frame.moon.xyz;
-  sky_light.moon_up = vec4f(irradiance_of(table_a, r, moon), 1.0);
+  sky_light.moon_up = vec4f(irradiance_of(table_a, r, moon), bright_side(table_a, r, moon));
   sky_light.moon_at_eye = vec4f(transmittance_to_top(table_b, lut_sampler, r, moon.y), 1.0);
 }

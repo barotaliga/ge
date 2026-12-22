@@ -40,11 +40,12 @@
 @group(0) @binding(5) var aerial_volume: texture_3d<f32>;
 
 struct SkyLight {
-  // the sun's sky's irradiance on an up-facing surface, per unit sun
+  // the sun's sky's irradiance on an up-facing surface, per unit sun; w: the mean luminance of
+  // its bright side (sky_tables.wgsl's `bright_side`), per unit sun
   irradiance_up: vec4f,
   // the sun's transmittance to the eye
   sun_at_eye: vec4f,
-  // the moon's sky's, per unit of its light (zero by day)
+  // the moon's sky's, per unit of its light (zero by day), both
   moon_up: vec4f,
   // the moon's transmittance to the eye
   moon_at_eye: vec4f,
@@ -530,12 +531,23 @@ const kAdaptLux = 14.0;
 const kAdaptGain = 0.6;
 const kDarkestLux = 1e-4;
 
-// A white Lambertian face's luminance under the key light and the sky, the sun's units.
+// What the sky's bright side weighs beside a level white face.
+const kBrightSide = 3.2;
+
+// THE WHITE the picture is keyed to, the sun's units: a level white Lambertian face's luminance
+// under the key light and the sky, or, once the light is so low that its side of the sky outshines
+// it many times over, that side's: a sunset's ground is dark under a burning sky, not grey under
+// a white one.
 fn white_luminance() -> f32 {
   let sun = key_at_eye() * frame.sun.w * frame.weather.x * max(frame.sun.y, 0.0);
   let sky = sky_irradiance(vec3f(0.0, 1.0, 0.0));
   // The scene's own lights (a lava lake at night) key it when they outshine the sky and lamps.
-  return max(max(dot((sun + sky) / PI, kLuma) + frame.time.z, frame.time.w),
+  let level = dot((sun + sky) / PI, kLuma);
+  let side = kBrightSide * (1.0 - frame.weather.y) *
+             (sky_light.irradiance_up.w * frame.night_sun.w + sky_light.moon_up.w * frame.moon.w);
+  let a = level * level;
+  let b = side * side;
+  return max(max(sqrt(sqrt(a * a + b * b)) + frame.time.z, frame.time.w),
              kDarkestLux * frame.world.y / (PI * kSunLux));
 }
 

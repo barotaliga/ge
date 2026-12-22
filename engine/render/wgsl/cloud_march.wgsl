@@ -124,8 +124,8 @@ fn march_ray(d: vec3f, limit: f32, texel: f32, jitter: f32) -> CloudRay {
     // left after many, which leaves a sheet as a diffusion does, through its top.
     let slow = mix(1.0 / (1.0 + 0.12 * tau_up / toward) * top_lit, 1.0 / (1.0 + 0.3 * tau), l.look.y);
     // The creases between the lumps take less of the light that has been about a while.
-    let hollow = mix(1.0, 0.4, smoothstep(-0.1, 0.6, sh.body) * l.form.y);
-    let lit = phase * exp(-tau) + 0.9 * phase2 * exp(-0.35 * tau) + 1.9 * phase3 * slow * mix(1.0, hollow, 0.6);
+    let hollow = mix(1.0, 0.5, smoothstep(-0.1, 0.6, sh.body) * l.form.y);
+    let lit = phase * exp(-tau) + 0.9 * phase2 * exp(-0.35 * tau) + 2.7 * phase3 * slow * mix(1.0, hollow, 0.6);
     let open = mix(0.45, 1.0, h) * hollow / (1.0 + 0.16 * tau_up);
     let kept = exp(-sh.sigma * dt);
     let gain = out.through * (1.0 - kept);
