@@ -118,7 +118,8 @@ void RtcwServe<R>::rules_gone(int slot) {
 }
 template <RtcwRelease R>
 bool RtcwServe<R>::rules_console(const std::vector<std::string_view>& words) {
-  return !rules.game.single() && sv::rtcw_match_ordered(rules, words);
+  return rules.game.single() ? sv::rtcw_save_ordered(rules, words)
+                             : sv::rtcw_match_ordered(rules, words);
 }
 template <RtcwRelease R>
 void RtcwServe<R>::rules_warmup_until(int32_t level_ms) {

@@ -123,9 +123,9 @@ struct WorldDraw {
   // The far land's mesh being built beside the load (WorldRead's, handed on), until finish_world
   // takes it for `far_later`'s land.
   gr::FarLandBuild far_build;
-  // A far land the map was read without (the classic look, or a 46 map's own sky over it): its
-  // mesh built the first frame that draws it (a switch to the modern look, the title's sky), so
-  // such a load never pays for it.
+  // A far land the map was read without (the classic look, the skies below their top stop, or a
+  // 46 map's own sky over it): its mesh built the first frame that draws it (a switch to the
+  // modern look or a higher quality, the title's sky), so such a load never pays for it.
   const gr::FarLandKind* far_later = nullptr;
   gr::FarSite far_later_site;
   ba::SkyPick sky;
@@ -153,7 +153,7 @@ struct WorldDraw {
   // r_scale_smooth 4: MetalFX's temporal scaler in TAA-U's place on Apple GPUs (`metalfx_why`:
   // why it cannot run here; its flags sit with the other flags below).
   gr::MetalFx metalfx;
-  std::string metalfx_why;
+  std::string metalfx_why = "its pass did not build";
   gr::Sky skypass;
   gr::CloudPass clouds;
   gr::Bloom bloom;
@@ -192,6 +192,7 @@ struct WorldDraw {
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
+  effects::FigureRounds figure_rounds;      // and its ball, for the models' light (effects.hpp)
   std::vector<FigureBox> figures;           // this frame's figures by the water (swim_extras)
   // The players seen through walls while watching (demo_xray, xray.hpp): this frame's figures as
   // world triangles, a body each.
@@ -228,9 +229,10 @@ struct WorldDraw {
   bool held_fresh = true;
   bool own_sky = false;     // the view's sky as the caller dressed it (the title's)
   bool from_above = false;  // the level seen from above (the live map's fly-down)
-  // MetalFX's side device came up at the build; the targets are made for it (else the temporal
-  // FSR resolve stands in); the log was told it is missing or failed.
-  bool metalfx_ready = false, metalfx_on = false, metalfx_said = false;
+  // MetalFX's side device was asked for (the first targets that want it), and came up; the targets
+  // are made for it (else the temporal FSR resolve stands in); the log was told it is missing or
+  // failed.
+  bool metalfx_tried = false, metalfx_ready = false, metalfx_on = false, metalfx_said = false;
   ge::brush::LightProbe probe;
   WorldExtrasPtr extras;  // the modern look's water, liquids and flames (a map's only)
   // A 46 map's materials (world_materials.hpp): the classic picture, or the stages played over
@@ -308,9 +310,20 @@ inline bool wants_metalfx(const WorldDraw& f) {
   return f.picture && f.scale < 1 && f.picture->scale_smooth == 4;
 }
 
-// MetalFX's shared images and scaler for the targets and the window's size. False where it cannot
-// run here, said once to the player; the temporal FSR resolve then stands in.
+// MetalFX's shared images and scaler for the targets and the window's size, its side device and its
+// pack made the first time they are wanted (about 27 ms on an M3 Max, which a load at full size
+// never pays). False where it cannot run here, said once to the player; the temporal FSR resolve
+// then stands in.
 inline bool make_metalfx_targets(ge::gpu::Device& d, WorldDraw& f) {
+  if (!f.metalfx_tried) {
+    GE_ZONE("load.metalfx");
+    f.metalfx_tried = true;
+    const bool in_load = d.loading;
+    if (!in_load) ge::gpu::begin_load(d);
+    f.metalfx_ready =
+        gr::create_metalfx(d, f.pipelines, f.metalfx, &f.metalfx_why) && f.pipelines.finish(d);
+    if (!in_load) ge::gpu::end_load(d);
+  }
   std::string why = f.metalfx_why;
   bool ok = f.metalfx_ready;
   if (ok) {

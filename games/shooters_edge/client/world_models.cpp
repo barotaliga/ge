@@ -816,6 +816,14 @@ void encode_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipe
   if (m.has_sprites) gr::encode_sprites(m.sprites, pipelines, rec, e, targets, frame);
 }
 
+bool draw_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
+                        gr::OverPass& over, const wgpu::BindGroup& frame) {
+  if (!m.has_sprites) return true;
+  if (m.sprites.cutouts > 0) return false;
+  if (m.sprites.blended > 0) gr::draw_sprites(m.sprites, pipelines, over.rec, over.open(), frame);
+  return true;
+}
+
 void drawn_angles(const ModelKind& k, const Placed& p, double t, float ang[3]) {
   ang[0] = p.angles.x, ang[1] = p.angles.y, ang[2] = p.angles.z;
   const bool turns = p.turns || (p.turns_as_q2 && k.q2_turns);

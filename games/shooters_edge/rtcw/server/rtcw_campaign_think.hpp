@@ -91,6 +91,14 @@ struct RtcwThinker {
   bool marked(uint32_t flag) const { return (cast.setup.flags & flag) != 0; }
 };
 
+// Whether the body in `slot` has something to push off from: the ground, or water at least `depth`
+// deep about it.
+inline bool rtcw_campaign_afoot(const RtcwGame& game, const RtcwCampaign& c, int32_t slot,
+                                int32_t depth = 2) {
+  const auto at = static_cast<size_t>(slot);
+  return game.clients[at].ground_entity != gc::kRtcwEntityNone || c.depths[at] >= depth;
+}
+
 // The name a script event about client slot `slot` gives (`player`, a character's name, or none).
 std::string_view rtcw_campaign_name_of(const RtcwCampaign& c, int32_t slot);
 

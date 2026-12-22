@@ -8,6 +8,7 @@
 
 #include <utility>
 
+#include "gen3/oob.hpp"
 #include "save/file.hpp"
 #include "save/xxh64.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
@@ -16,7 +17,7 @@
 
 namespace shooters_edge::server {
 
-RTCW_SAVED(RtcwSaveHead, map, skill, level_ms);
+RTCW_SAVED(RtcwSaveHead, map, skill, level_ms, health, episode);
 
 namespace {
 
@@ -29,6 +30,13 @@ constexpr double kMsPerSecond = 1000;
 // A door, by its team's first part, that is not shut: sight goes through.
 bool open_lead(const RtcwDoorPart& p) {
   return p.lead == p.entity && p.state != RtcwDoorState::kShut;
+}
+
+std::string episode_of(const RtcwGameRules& r) {
+  std::string episode;
+  for (const RtcwScene::Setting& s : r.campaign.scene.settings)
+    if (ge::gen3::same_word(s.name, "g_episode")) episode = s.value;
+  return episode;
 }
 
 // The file opened, its game, its versions and its head checked.
@@ -79,7 +87,11 @@ bool rtcw_save_now(const RtcwGameRules& r, int64_t saved_unix, std::vector<uint8
   meta.saved_unix = saved_unix;
   save::FileWriter f(out, meta);
   f.put(kHead, 0, kChunkVersion,
-        RtcwSaveHead{.map = r.set.map_name, .skill = r.set.skill, .level_ms = r.game.level_time});
+        RtcwSaveHead{.map = r.set.map_name,
+                     .skill = r.set.skill,
+                     .level_ms = r.game.level_time,
+                     .health = r.game.clients[0].stats[gc::kRtcwStatHealth],
+                     .episode = episode_of(r)});
   f.put(kLevel, 0, kChunkVersion, r);
   return f.finish(&error);
 }

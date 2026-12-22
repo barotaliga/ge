@@ -4,6 +4,7 @@
 #include "brush/app/bsp_cull.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -121,6 +122,25 @@ struct Reached {
   }
 };
 
+// Which of the `n` (32 at most) solid faces from `first` on have a box a light (x y z, its reach)
+// comes to, a bit each: light_reaches_face's, their planes not asked.
+uint32_t near_light(const std::array<std::vector<float>, 6>& sides, uint32_t first, uint32_t n,
+                    const std::array<float, 4>& light) {
+  std::array<float, 32> d2 = {};
+  for (size_t k = 0; k < 3; ++k) {
+    const float *lo = sides[k].data() + first, *hi = sides[k + 3].data() + first;
+    const float at = light[k];
+    for (uint32_t i = 0; i < n; ++i) {
+      const float d = std::max(std::max(lo[i] - at, at - hi[i]), 0.0f);
+      d2[i] += d * d;
+    }
+  }
+  const float most = light[3] * light[3];
+  uint32_t bits = 0;
+  for (uint32_t i = 0; i < n; ++i) bits |= uint32_t(d2[i] <= most) << i;
+  return bits;
+}
+
 // The bits of the solid faces' classes (FaceClass), for those in the set: the sky's row a mask over
 // the set's, the moment's a face at a time.
 void sort_by_light(BspCull& c, const CullAsks& asks) {
@@ -131,16 +151,26 @@ void sort_by_light(BspCull& c, const CullAsks& asks) {
     std::ranges::transform(set, c.sky_seen, rows.subspan(2 * words).begin(), std::bit_and{});
   if (asks.moment.empty()) return;
   const Reached all(asks.moment);
-  const auto lit = [&](uint32_t i) {
-    const GpuChunk g = c.model[i] == 0 ? c.placed[i] : chunk_now(c, i);
-    return all.meets(g) && std::ranges::any_of(asks.moment, [&](const auto& l) {
-             return light_reaches_face(l.data(), l[3], g.lo, g.hi,
-                                       g.info[1] == 1 ? g.plane : nullptr);
-           });
+  const auto lit_by = [](const std::array<float, 4>& l, const GpuChunk& g) {
+    return light_reaches_face(l.data(), l[3], g.lo, g.hi, g.info[1] == 1 ? g.plane : nullptr);
   };
-  for (uint32_t i = 0; i < c.solid; ++i) {
+  for (const auto& light : asks.moment) {
+    for (uint32_t first = 0; first < c.solid; first += 32) {
+      const uint32_t word = first / 32;
+      if ((set[word] & ~rows[words + word]) == 0) continue;  // none in the set still unlit
+      const uint32_t near = near_light(c.sides, first, std::min(c.solid - first, 32u), light);
+      for (uint32_t ask = near & set[word] & ~rows[words + word]; ask != 0; ask &= ask - 1)
+        if (lit_by(light, c.placed[first + uint32_t(std::countr_zero(ask))]))
+          rows[words + word] |= ask & (~ask + 1);
+    }
+  }
+  for (const uint32_t i : c.moving) {
     const uint32_t word = i / 32, bit = 1u << (i % 32);
-    if ((set[word] & bit) != 0 && lit(i)) rows[words + word] |= bit;
+    if ((set[word] & bit) == 0) continue;
+    const GpuChunk g = chunk_now(c, i);
+    if (all.meets(g) &&
+        std::ranges::any_of(asks.moment, [&](const auto& light) { return lit_by(light, g); }))
+      rows[words + word] |= bit;
   }
 }
 
@@ -214,6 +244,16 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
     for (size_t i = 0; i < chunks.size() && chunks[i].info[0] == uint32_t(kSolid); ++i, ++c.solid)
       if (c.surface[i] >= seen.size() || seen[c.surface[i]] != 0)
         c.sky_seen[i / 32] |= 1u << (i % 32);
+  }
+  for (std::vector<float>& side : c.sides) side.assign(c.solid, 0);
+  c.moving.clear();
+  for (uint32_t i = 0; i < c.solid; ++i) {
+    const bool still = c.model[i] == 0;
+    if (!still) c.moving.push_back(i);
+    for (size_t k = 0; k < 3; ++k) {
+      c.sides[k][i] = still ? chunks[i].lo[k] : std::numeric_limits<float>::max();
+      c.sides[k + 3][i] = still ? chunks[i].hi[k] : std::numeric_limits<float>::lowest();
+    }
   }
   c.placed = chunks;
   c.moves.assign(std::max<size_t>(m.models.size(), 1), {0, 0, 0, 0});
@@ -306,12 +346,13 @@ void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const
   device.queue.WriteBuffer(c.params, 0, params, sizeof params);
 }
 
-bool sky_may_show(const BspCull& c, const Scene& scene, const float planes[5][4],
-                  const double eye[3]) {
+bool kinds_may_show(const BspCull& c, const Scene& scene, uint32_t kinds, const float planes[5][4],
+                    const double eye[3]) {
   const Map& m = scene.map;
   if (c.eye_leaf >= m.leaves.size() || m.leaves[c.eye_leaf].cluster < 0) return true;
   for (uint32_t i = c.solid; i < c.chunks; ++i) {
-    if (c.placed[i].info[0] != uint32_t(kSky) || (c.bits[i / 32] >> (i % 32) & 1u) == 0) continue;
+    if ((kinds >> c.placed[i].info[0] & 1u) == 0 || (c.bits[i / 32] >> (i % 32) & 1u) == 0)
+      continue;
     const GpuChunk g = chunk_now(c, i);
     if (box_may_show(planes, eye, g.lo, g.hi)) return true;
   }

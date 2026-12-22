@@ -110,6 +110,7 @@ RtcwFighter fighter(const RtcwThinker& t, int32_t enemy) {
   f.skill = static_cast<float>(t.game.skill) / kHardest;
   f.character = t.cast.setup.character;
   f.large = t.cast.world == 1;
+  f.in_water = t.c.depths[t.at()] > 0;
   f.led = rtcw_campaign_led(t);
   if (enemy < 0) return f;
   f.enemy = &body_of(t, enemy);

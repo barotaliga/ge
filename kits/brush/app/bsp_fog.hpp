@@ -62,8 +62,9 @@ struct FogRows {
   bool lava = true;
   double lava_height = 1.6, lava_density = 0.12, lava_falloff = 1.5;
   // A faint heat haze, never a glare: looked down into a pit, a haze four times as thick and as
-  // bright as this whited the melt out (dm2), and 25 times this the whole view.
-  double lava_glow[3] = {250, 60, 8};
+  // bright as this whited the melt out (dm2); at three times this a pool across a room was a flat
+  // pale band (e1m6, start).
+  double lava_glow[3] = {75, 18, 2.4};
   float lava_flicker = 0.2f;
   // The faint green haze over a pool of slime. Its light is set against the rooms the eye is
   // adapted to at night (about 5 cd/m2): much more hides the pool in neon.
