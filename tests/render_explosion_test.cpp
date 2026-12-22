@@ -92,6 +92,21 @@ TEST(a_rocket_and_a_grenade_differ_where_they_should) {
   CHECK_BITS(r::fireball_at(c, 1).smoke, r::fireball_at(d, 1).smoke);
 }
 
+TEST(a_plasma_burst_glows_in_its_own_colour_and_throws_nothing) {
+  const r::BlastLook& plasma = *r::blast_look_by_id("explosion.plasma");
+  r::Blast green = ground_blast(0, 0, 4), hot = green;
+  green.look = &plasma;
+  r::BlastLook plain = plasma;
+  for (float& c : plain.fire_rgb) c = 0;
+  hot.look = &plain;
+  const r::Flash g = r::flash_at(green, 0.05), h = r::flash_at(hot, 0.05);
+  CHECK(g.colour[1] > 4 * g.colour[0] && g.colour[1] > 4 * g.colour[2]);
+  CHECK(h.colour[0] > h.colour[1]);
+  // Only the colour is its own: as bright as the heat it stands for.
+  CHECK_BITS(g.candela, h.candela);
+  CHECK(r::blast_births_max(plasma, 1) == 0);
+}
+
 TEST(a_fireball_swells_rises_cools_and_turns_to_smoke) {
   const r::Blast b = ground_blast(0, 0, 3);
   const r::Fireball before = r::fireball_at(b, -0.01);

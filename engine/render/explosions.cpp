@@ -164,7 +164,8 @@ struct Ball {
   double core_k, fire, smoke, age_s;
   uint32_t seed, prongs = 0;
   double prong_depth = 0;
-  double glow = 1;  // the emission's share of a blackbody's
+  double glow = 1;                // the emission's share of a blackbody's
+  float fire_rgb[3] = {0, 0, 0};  // its own colour in place of the heat's; all 0: none
   double billows, fray, billow_size, roll;
   double soot[3] = {0, 0, 0};
   BlastLight light;
@@ -185,7 +186,10 @@ Ball ball_of(const Blast& b, double now_s) {
   o.fray = k.fray;
   o.billow_size = k.billow_size;
   o.roll = k.roll;
-  for (int c = 0; c < 3; ++c) o.soot[c] = k.smoke_albedo * k.smoke_tint[c];
+  for (int c = 0; c < 3; ++c) {
+    o.soot[c] = k.smoke_albedo * k.smoke_tint[c];
+    o.fire_rgb[c] = k.fire_rgb[c];
+  }
   o.light = b.light;
   return o;
 }
@@ -353,7 +357,10 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     g.more[0] = dist < bound * 1.02 + 2 * view.near_m ? 1.0f : 0.0f;
     g.more[1] = static_cast<float>(o.prong_depth);
     g.more[2] = static_cast<float>(o.glow);
-    g.more[3] = 0;
+    g.more[3] = 0;  // the fire's own colour, seven bits each: a whole number a float holds exactly
+    for (int c = 2; c >= 0; --c) {
+      g.more[3] = g.more[3] * 128 + std::round(127 * std::clamp(o.fire_rgb[c], 0.0f, 1.0f));
+    }
     g.shape[0] = static_cast<float>(o.billows);
     g.shape[1] = static_cast<float>(o.fray);
     g.shape[2] = static_cast<float>(kNoiseTiles / o.billow_size);

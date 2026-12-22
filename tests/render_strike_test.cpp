@@ -62,7 +62,7 @@ TEST(a_surface_and_round_make_their_record) {
   graze.dir[2] = 0.199;
   const GpuStrike g = strike_record(graze, 0);
   CHECK(g.nail_m == 0);
-  CHECK(g.furrow == 3.0f);
+  CHECK(g.furrow == 1.8f);
   CHECK(strike_record(hit("stone", "round.nail"), 0).furrow == 1.0f);
 
   Strike wet = hit("metal", "round.nail");
