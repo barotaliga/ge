@@ -24,7 +24,7 @@ ba::Atlas sample_atlas() {
   a.width = 300;
   a.height = 200;
   a.mips = 2;
-  std::vector<uint8_t> top(size_t(a.width) * a.height * 4);
+  ba::Texels top(size_t(a.width) * a.height * 4);
   for (uint32_t y = 0; y < a.height; ++y) {
     for (uint32_t x = 0; x < a.width; ++x) {
       uint8_t* t = &top[((size_t(y) * a.width) + x) * 4];
