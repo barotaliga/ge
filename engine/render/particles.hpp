@@ -224,6 +224,10 @@ void encode_particles(const Particles& particles, const gpu::PipelineSet& pipeli
 void draw_particles(const Particles& particles, const gpu::PipelineSet& pipelines,
                     FrameRecorder& rec, wgpu::RenderPassEncoder& pass,
                     const wgpu::BindGroup& frame);
+// ... or into a pass shared with the other see-through kinds (render/frame.hpp's OverPass); nothing
+// with none alive.
+void draw_particles(const Particles& particles, const gpu::PipelineSet& pipelines, OverPass& over,
+                    const wgpu::BindGroup& frame);
 
 // Labs and tests (blocks): every slot as the GPU holds it.
 std::vector<Particle> read_particles(gpu::Device& device, const Particles& particles);

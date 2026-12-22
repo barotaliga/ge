@@ -33,7 +33,6 @@ constexpr std::array<Words, size_t(RtcwDoorNoise::kCount)> kWords = {{
     {"loopo", "loopo", "loopo"},     // while it opens
     {"loopc", "loopc", "loopc"},     // while it shuts
 }};
-constexpr int32_t kMpEventSound = 67, kMpTextSounds = 320;  // multiplayer's numbers
 constexpr std::string_view kClick = "sound/movers/switches/butn2.wav";
 
 // The noise of one that starts open: it says what the other way would.
@@ -115,16 +114,20 @@ void light_up(RtcwEnt& ent, std::string_view light, std::string_view color) {
 }
 
 void size_up(RtcwEnt& ent, const RtcwSpEntity& e) {
-  const float all = number_in(rtcw_sp_spawn_value(e.pairs, "modelscale"), 1);
-  float each[3] = {all, all, all};
-  std::sscanf(std::string(rtcw_sp_spawn_value(e.pairs, "modelscale_vec")).c_str(), "%f %f %f",
-              &each[0], &each[1], &each[2]);
+  float each[3];
+  rtcw_spawn_size(e, each);
   if (each[0] == 1 && each[1] == 1 && each[2] == 1) return;
   ent.s.density = kRtcwMoverScaled;
   std::copy_n(each, 3, ent.s.angles2);
 }
 
 }  // namespace
+
+void rtcw_spawn_size(const RtcwSpEntity& e, float (&each)[3]) {
+  each[0] = each[1] = each[2] = number_in(rtcw_sp_spawn_value(e.pairs, "modelscale"), 1);
+  std::sscanf(std::string(rtcw_sp_spawn_value(e.pairs, "modelscale_vec")).c_str(), "%f %f %f",
+              &each[0], &each[1], &each[2]);
+}
 
 void rtcw_mover_look(RtcwGameRules& r, const RtcwSpEntity& e) {
   constexpr int32_t kWaits = 1;
@@ -166,19 +169,16 @@ void rtcw_door_noises(RtcwGameRules& r) {
 }
 
 void rtcw_sounds_told(RtcwGameRules& r) {
-  const bool single = r.game.single();
-  const int32_t first = single ? kRtcwSpTextSounds : kMpTextSounds;
   std::erase_if(r.speaking, [&](int32_t n) {
     RtcwEnt& e = r.game.ents[size_t(n)];
     rtcw_hush(r, e);
     return e.r.event_time == 0;
   });
   for (const RtcwAnimSound& s : std::exchange(r.game.anims.sounds, {})) {
-    const int32_t n = rtcw_file_number(r, first, s.sound);
+    const int32_t n = rtcw_file_number(r, kRtcwSpTextSounds, s.sound);
     if (n == 0 || s.slot < 0 || s.slot >= int32_t(r.game.ents.size())) continue;
     if (s.slot < kRtcwGameClients) {
-      gc::rtcw_add_event(r.game.clients[size_t(s.slot)], single ? kRtcwSpEventSound : kMpEventSound,
-                         n);
+      rtcw_tell_player(r, s.slot, kRtcwSpEventSound, n);
       continue;
     }
     rtcw_tell_on(r, r.game.ents[size_t(s.slot)], kRtcwSpEventSound, n);
@@ -191,6 +191,8 @@ void rtcw_scene_told(RtcwGameRules& r) {
   RtcwScene& scene = r.campaign.scene;
   for (const RtcwScene::Loop& l : std::exchange(scene.loops, {}))
     r.game.ents[size_t(l.entity)].s.loop_sound = number_for(r, l.sound);
+  for (const RtcwScene::Hanging& h : std::exchange(scene.hangings, {}))
+    rtcw_hang(r, h.entity, h.on, h.tag);
   for (std::string& w : std::exchange(scene.words, {})) r.out.push_back({-1, std::move(w)});
   for (std::string& track : std::exchange(scene.music, {}))
     rtcw_set_text(r, kRtcwSpTextNextTrack, std::move(track));

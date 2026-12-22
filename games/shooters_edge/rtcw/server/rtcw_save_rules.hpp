@@ -29,7 +29,7 @@ RTCW_SAVED(RtcwSpEntity, number, spawn, item, scripted, class_name, model, model
            count, health, damage, ai_team, key, stand, radius, start_size, end_size, pairs);
 RTCW_SAVED(RtcwGunPost, entity, base, rest, arc_h, arc_v, grab_arc, accuracy, damage, health,
            base_health, user, hold, high, wrecked, wanted, next_think, strained_at, flash,
-           flash_until);
+           flash_until, taken_from, swings_until);
 RTCW_SAVED(RtcwAnimSound, slot, sound);
 
 // Each body's figure by its name: its files are read again.
@@ -63,7 +63,7 @@ void describe(Io& io, RtcwGame& v) {
   }
 }
 
-RTCW_SAVED(RtcwSeat, state, info, name, team, keep, last, recoil, tireless, recoil_until,
+RTCW_SAVED(RtcwSeat, state, info, name, team, ping, keep, last, recoil, tireless, recoil_until,
            kick_until);
 RTCW_SAVED(RtcwCamera, entity, at);
 RTCW_SAVED(RtcwDoorPart, entity, lead, next, swings, toggle, crusher, no_flip, stays_open,
@@ -77,7 +77,8 @@ RTCW_SAVED(RtcwBreakable, entity, state, by, gives_way, light, health, tough, bl
            wait, goes_ms, target);
 RTCW_SAVED(RtcwDoorNamed, entity, user, manner);
 RTCW_SAVED(RtcwBreaks, all, manner, doors, broken, unanswered);
-RTCW_SAVED(RtcwItemOut, entity, item, there, dropped, hangs, back_ms, sound, page);
+RTCW_SAVED(RtcwItemOut, entity, item, there, dropped, hangs, back_ms, sound, page, by, count,
+           gone_ms, home);
 RTCW_SAVED(RtcwItems, all, down_ms, taken, stuck);
 RTCW_SAVED(RtcwSwitch, entity, on, spent, due_ms, rest_ms, began_ms, user, left, key, sound,
            start_sound, end_sound, wait, spread);
@@ -89,7 +90,12 @@ RTCW_SAVED(RtcwFurniture, entity, due_ms, health, shards, frames, held_frame, gr
            lid_ms, dry_ms, puff_ms, puffs);
 RTCW_SAVED(RtcwFireColumn, entity, wanted);
 RTCW_SAVED(RtcwFurnishings, all, columns, carried, broken);
+RTCW_SAVED(RtcwDressing, entity, flags, health, shards, last_frame, loop_from, due_ms, strikes_ms,
+           steps, damage, stuff, statue, frail, gone);
+RTCW_SAVED(RtcwLeak, entity, stuff, force, lasts_ms, left);
+RTCW_SAVED(RtcwDressings, all, leaks, spots, broken);
 RTCW_SAVED(RtcwDevice, entity, kind, due_ms, mark, hangs_on);
+RTCW_SAVED(RtcwHung, entity, on);
 RTCW_SAVED(RtcwBat, entity, off);
 RTCW_SAVED(RtcwSwarm, entity, out, over, gate, waited, due_ms, corner, from, to, since_ms, takes_ms,
            radius, bats);
@@ -101,7 +107,8 @@ RTCW_SAVED(RtcwTold, entity, since, heard, lent);
 // The charge by its weapon: it is a row of the game's table, or what a barrel flings.
 template <class Io>
 void describe(Io& io, RtcwMissileInAir& v) {
-  auto& [entity, charge, load, shooter, bursts_ms, health, lid, burst_at] = v;
+  auto& [entity, charge, load, shooter, bursts_ms, health, lid, unarmed, work, left_alone_until,
+         calls, trail, burst_at] = v;
   int32_t weapon = charge != nullptr ? charge->weapon : gc::kRtcwWeaponNone;
   bool flung = charge == &rtcw_flung_charge();
   ge::classic::save_all(io, weapon, flung);
@@ -109,21 +116,24 @@ void describe(Io& io, RtcwMissileInAir& v) {
     charge = flung ? &rtcw_flung_charge() : gc::rtcw_sp_charge(weapon);
     if (charge == nullptr) io.fail("a missile of a weapon that sends none");
   }
-  ge::classic::save_all(io, entity, load, shooter, bursts_ms, health, lid, burst_at);
+  ge::classic::save_all(io, entity, load, shooter, bursts_ms, health, lid, unarmed, work,
+                        left_alone_until, calls, trail, burst_at);
 }
 
+// A match is never saved: its players are other people.
 template <class Io>
 void describe(Io& io, RtcwGameRules& v) {
   auto& [set, game, space, campaign, level, held, fell_at, seats, cast_keep, cast_last, cast_owner,
-         door_parts, breaks, items, switches, fittings, furnishings, devices, swarms, targets,
-         camera, noises, wounds, perils, crushed, told, speaking, missiles, spots, entity_count,
-         dice, voice, texts, texts_changed, out, drops, doors, saves, console, printed, fault] = v;
+         door_parts, breaks, items, switches, fittings, furnishings, dressings, devices, hung,
+         swarms, targets, match, rounds, camera, noises, wounds, perils, crushed, told, speaking,
+         missiles, spots, entity_count, dice, voice, texts, texts_changed, out, drops, doors, saves,
+         console, printed, fault] = v;
   const size_t places = seats.size();
   const size_t text_count = texts.size();
   ge::classic::save_all(io, game, space, campaign, fell_at, seats, cast_keep, cast_last, cast_owner,
-                        door_parts, breaks, items, switches, fittings, furnishings, devices, swarms,
-                        targets, camera, noises, wounds, perils, told, speaking, missiles,
-                        entity_count, dice, voice, texts);
+                        door_parts, breaks, items, switches, fittings, furnishings, dressings,
+                        devices, hung, swarms, targets, camera, noises, wounds, perils, told,
+                        speaking, missiles, entity_count, dice, voice, texts);
   if constexpr (Io::kReading) {
     if (seats.size() != places || texts.size() != text_count)
       io.fail("a game of other seats or texts than this one's");

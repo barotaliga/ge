@@ -3,6 +3,10 @@
 // second and then gone; its number rests a second more before it carries another, so no client
 // mistakes the new one for the old.
 //
+// Events, entity types and texts are named by the campaign's numbers in both games; what is told
+// in multiplayer carries multiplayer's (defs/rtcw_numbers.hpp). `rtcw_set_text` alone takes the
+// number as it is.
+//
 // ge:summary Return to Castle Wolfenstein's event entities: one event told at a place, a second
 // ge:summary long, their numbers rested and used again
 // ge:keywords rtcw event-entity temp-entity told impact obituary entity-number reuse
@@ -47,8 +51,15 @@ void rtcw_hush(RtcwGameRules& r, RtcwEnt& e);
 // Each frame: what has been told for a second falls silent.
 void rtcw_told_frame(RtcwGameRules& r);
 
+// `event` said by the player in `slot`, to itself and those who see it.
+void rtcw_tell_player(RtcwGameRules& r, int32_t slot, int32_t event, int32_t parm);
+// The campaign's entity type `type` as this game numbers it.
+int32_t rtcw_type_of(const RtcwGameRules& r, int32_t type);
+
 // Config text `n`, sent to the clients when it changes.
 void rtcw_set_text(RtcwGameRules& r, int32_t n, std::string text);
+// The campaign's text `n`, wherever this game keeps it (nowhere: it goes unsaid).
+void rtcw_say_text(RtcwGameRules& r, int32_t n, std::string text);
 // The number a client loads the file `name` by, from the texts after `first`; 0 with none left.
 int32_t rtcw_file_number(RtcwGameRules& r, int32_t first, std::string_view name,
                          int32_t most = 256);

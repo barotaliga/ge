@@ -259,7 +259,10 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
       v.density = rows.lava_density;
       v.falloff = rows.lava_falloff;
       v.albedo[0] = 0.5, v.albedo[1] = 0.42, v.albedo[2] = 0.36;
-      for (int k = 0; k < 3; ++k) v.glow[k] = rows.lava_glow[k];
+      // Dimmed with the melt under it: left as bright, a lake seen along its haze was a white band
+      // that hid the crust (fact3).
+      const double share = lava_share(s.map.family);
+      for (int k = 0; k < 3; ++k) v.glow[k] = rows.lava_glow[k] * share;
       v.wind[1] = 0.5;
       v.flicker = rows.lava_flicker;
       v.rate_hz = 3;
@@ -269,6 +272,15 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
       v.falloff = 0.8;
       v.albedo[0] = 0.6, v.albedo[1] = 0.75, v.albedo[2] = 0.55;
       for (int k = 0; k < 3; ++k) v.glow[k] = rows.slime_glow[k];
+      if (rows_of(s.map.family).slime_painted) {
+        // The ooze's own colour (bsp_liquids.hpp), as bright as the green haze: a red vat's is red.
+        const water::Rgb c = paint_of(s, p);
+        const double hue[3] = {c.r, c.g, c.b}, top = std::max({c.r, c.g, c.b});
+        for (int k = 0; k < 3; ++k) {
+          v.glow[k] = rows.slime_glow[1] * hue[k] / top;
+          v.albedo[k] = 0.4 + 0.35 * hue[k] / top;
+        }
+      }
       v.wind[1] = 0.1;
     }
     v.sky = float(sky_share(s, v));

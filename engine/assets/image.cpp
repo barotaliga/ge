@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 #include "core/inflate.hpp"
 #include "core/libm/libm.hpp"
@@ -78,7 +79,10 @@ std::optional<Image> decode_png(std::span<const uint8_t> bytes) {
   bool indexed = false;
   std::vector<uint8_t> palette;      // rgba a colour
   std::vector<uint8_t> grey_or_rgb;  // the colour type's own transparency, unused but read
-  std::vector<uint8_t> z;
+  // The picture's zlib stream: where it lies in `bytes` while it is one chunk, copied together when
+  // it is several.
+  std::span<const uint8_t> z;
+  std::vector<uint8_t> joined;
   size_t at = 8;
   while (at + 12 <= bytes.size()) {
     const uint32_t len = get32(&bytes[at]);
@@ -113,7 +117,13 @@ std::optional<Image> decode_png(std::span<const uint8_t> bytes) {
           palette[size_t{i} * 4 + 3] = data[i];
       }
     } else if (std::equal(type, type + 4, "IDAT")) {
-      z.insert(z.end(), data, data + len);
+      if (z.empty()) {
+        z = {data, len};
+      } else {
+        if (joined.empty()) joined.assign(z.begin(), z.end());
+        joined.insert(joined.end(), data, data + len);
+        z = joined;
+      }
     } else if (std::equal(type, type + 4, "IEND")) {
       break;
     }
@@ -121,15 +131,15 @@ std::optional<Image> decode_png(std::span<const uint8_t> bytes) {
   }
   if (width == 0 || height == 0 || width > 1u << 15 || height > 1u << 15) return {};
   if (indexed && palette.empty()) return {};
-  const auto raw = core::inflate_zlib(z);
   // A row's bytes: whole bytes for 8 bits a channel, packed indices below that.
   const size_t stride = (size_t{width} * static_cast<size_t>(channels) * depth + 7) / 8;
+  const auto raw = core::inflate_zlib(z, (stride + 1) * height);
   if (!raw) return {};
   const std::vector<uint8_t>& inflated = *raw;
   if (inflated.size() != (stride + 1) * height) return {};
   // Undo each row's filter in place, against the row above (zeros above the first). The filter's
   // byte step is a pixel's bytes, at least one.
-  std::vector<uint8_t> rows(stride * height);
+  std::vector<uint8_t> rows(stride * height);  // RGBA's are the picture itself
   const std::vector<uint8_t> above_first(stride);
   const size_t bpp = std::max<size_t>(1, static_cast<size_t>(channels) * depth / 8);
   for (size_t y = 0; y < height; y++) {
@@ -144,6 +154,10 @@ std::optional<Image> decode_png(std::span<const uint8_t> bytes) {
     if (!ok) return {};
   }
   Image p{static_cast<int>(width), static_cast<int>(height), {}};
+  if (channels == 4) {
+    p.rgba = std::move(rows);
+    return p;
+  }
   p.rgba.resize(size_t{width} * height * 4);
   for (size_t y = 0; y < height; y++) {
     const uint8_t* row = &rows[y * stride];
@@ -158,12 +172,12 @@ std::optional<Image> decode_png(std::span<const uint8_t> bytes) {
         continue;
       }
       const uint8_t* s = &row[x * static_cast<size_t>(channels)];
-      if (channels >= 3) {
+      if (channels == 3) {
         d[0] = s[0], d[1] = s[1], d[2] = s[2];
       } else {
         d[0] = d[1] = d[2] = s[0];
       }
-      d[3] = channels == 4 ? s[3] : channels == 2 ? s[1] : 255;
+      d[3] = channels == 2 ? s[1] : 255;
     }
   }
   return p;

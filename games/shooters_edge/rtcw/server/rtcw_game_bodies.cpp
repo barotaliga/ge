@@ -1,0 +1,182 @@
+// Return to Castle Wolfenstein's players put into a level (rtcw_game_bodies.hpp).
+//
+// ge:summary Return to Castle Wolfenstein's spawn spots read and picked, bodies placed and linked
+// ge:keywords rtcw spawn-spot spot-taken appear player-entity rtcw_appear rtcw_pick_spot
+// ge:skill shooter
+// ge:test tests/rtcw_serve_test.cpp
+#include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <string>
+#include <utility>
+
+#include "gen3/angles.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+
+namespace shooters_edge::server {
+
+namespace g3 = ge::gen3;
+
+namespace {
+
+constexpr std::string_view kMpFigure = "multi";  // the figure every multiplayer body wears
+constexpr float kAboveSpot = 9;                  // a player appears this far above the spot's point
+
+// Where the first block named `name` stands; null when none is.
+const ge::brush::Entity* named_block(const std::vector<ge::brush::Entity>& blocks,
+                                     std::string_view name) {
+  const auto at = std::ranges::find_if(blocks, [&](const ge::brush::Entity& b) {
+    return rtcw_sp_spawn_value(b.pairs, "targetname") == name;
+  });
+  return at == blocks.end() ? nullptr : &*at;
+}
+
+}  // namespace
+
+sh::Vec3f rtcw_spawn_vector(std::string_view text) {
+  sh::Vec3f v{};
+  std::string owned(text);
+  char* at = owned.data();
+  for (float* part : {&v.x, &v.y, &v.z}) *part = std::strtof(at, &at);
+  return v;
+}
+
+sh::Vec3f rtcw_spawn_facing(const RtcwSpawnPairs& pairs) {
+  const std::string_view angles = rtcw_sp_spawn_value(pairs, "angles");
+  if (!angles.empty()) return rtcw_spawn_vector(angles);
+  return {0, rtcw_spawn_vector(rtcw_sp_spawn_value(pairs, "angle")).x, 0};
+}
+
+void rtcw_read_spots(RtcwGameRules& r, const std::vector<ge::brush::Entity>& blocks) {
+  static constexpr std::string_view kClasses[] = {"info_player_deathmatch",   "info_player_start",
+                                                  "info_player_intermission", "team_CTF_redspawn",
+                                                  "team_CTF_bluespawn",       "team_CTF_redplayer",
+                                                  "team_CTF_blueplayer"};
+  auto next = r.level.entities.begin();  // in the blocks' order, those left out missing
+  for (const ge::brush::Entity& b : blocks) {
+    const bool spawned = next != r.level.entities.end() && next->pairs == b.pairs;
+    const int32_t entity = spawned ? (next++)->number : -1;
+    if (rtcw_sp_spawn_left_out(b.pairs, r.set.game_type)) continue;
+    const std::string_view class_name = rtcw_sp_spawn_value(b.pairs, "classname");
+    if (std::find(std::begin(kClasses), std::end(kClasses), class_name) == std::end(kClasses))
+      continue;
+    RtcwSpot spot;
+    spot.entity = entity;
+    spot.name = rtcw_sp_spawn_value(b.pairs, "targetname");
+    // A start is a deathmatch spot by another name.
+    spot.class_name = class_name == "info_player_start" ? "info_player_deathmatch" : class_name;
+    spot.origin = rtcw_spawn_vector(rtcw_sp_spawn_value(b.pairs, "origin"));
+    spot.angles = rtcw_spawn_facing(b.pairs);
+    if (const std::string_view aim = rtcw_sp_spawn_value(b.pairs, "target"); !aim.empty())
+      if (const ge::brush::Entity* to = named_block(blocks, aim)) {
+        const sh::Vec3f at = rtcw_spawn_vector(rtcw_sp_spawn_value(to->pairs, "origin"));
+        spot.angles =
+            g3::to_angles({at.x - spot.origin.x, at.y - spot.origin.y, at.z - spot.origin.z});
+      }
+    spot.spawnflags = std::atoi(std::string(rtcw_sp_spawn_value(b.pairs, "spawnflags")).c_str());
+    r.spots.push_back(std::move(spot));
+  }
+}
+
+bool rtcw_spot_taken(const RtcwGameRules& r, sh::Vec3f at) {
+  const sh::Vec3f mins{at.x - gc::kRtcwBoxHalf, at.y - gc::kRtcwBoxHalf, at.z + gc::kRtcwBoxLow};
+  const sh::Vec3f maxs{at.x + gc::kRtcwBoxHalf, at.y + gc::kRtcwBoxHalf, at.z + gc::kRtcwBoxHigh};
+  int32_t found[64];
+  const int n = g3::space_entities_in_box(r.space, r.game.ents.data(), mins, maxs, found, 64);
+  for (int i = 0; i < n; ++i)
+    if (found[i] < r.set.max_clients && r.game.ents[size_t(found[i])].r.contents == gc::kRtcwBody)
+      return true;
+  return false;
+}
+
+const RtcwSpot* rtcw_pick_spot(RtcwGameRules& r, std::string_view class_name, bool initial) {
+  std::vector<const RtcwSpot*> free, all;
+  for (const RtcwSpot& s : r.spots) {
+    if (s.class_name != class_name) continue;
+    all.push_back(&s);
+    if (!rtcw_spot_taken(r, s.origin)) free.push_back(&s);
+  }
+  if (all.empty()) return nullptr;
+  if (initial)
+    for (const RtcwSpot* s : free)
+      if ((s->spawnflags & 1) != 0) return s;
+  if (free.empty()) return all.front();
+  return free[size_t(ge::core::int_in(r.dice, 0, int32_t(free.size()) - 1))];
+}
+
+// Whether a living player's body and another's fill the same place, as when one gets up under the
+// feet of the other: they may then walk out of each other.
+bool stands_in_another(const RtcwGameRules& r, int slot) {
+  const RtcwEnt& e = r.game.ents[size_t(slot)];
+  for (int i = 0; i < int(r.seats.size()); ++i) {
+    const RtcwEnt& other = r.game.ents[size_t(i)];
+    if (i == slot || !other.r.linked || (other.r.contents & gc::kRtcwBody) == 0) continue;
+    bool apart = false;
+    for (int k = 0; k < 3; ++k)
+      apart |= e.r.origin[k] + e.r.mins[k] >= other.r.origin[k] + other.r.maxs[k] ||
+               e.r.origin[k] + e.r.maxs[k] <= other.r.origin[k] + other.r.mins[k];
+    if (!apart) return true;
+  }
+  return false;
+}
+
+void rtcw_show_player(RtcwGameRules& r, int slot, bool snap) {
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  RtcwEnt& e = r.game.ents[size_t(slot)];
+  gc::rtcw_player_to_entity(ps, r.seats[size_t(slot)].keep, e.s, r.set.release, snap);
+  e.r.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
+  for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];
+  e.r.mins = {ps.mins[0], ps.mins[1], ps.mins[2]};
+  e.r.maxs = {ps.maxs[0], ps.maxs[1], ps.maxs[2]};
+  // One watching, or blown apart, is not there to be met; the dead lie as corpses.
+  const bool there = e.s.type == gc::kRtcwTypePlayer;
+  const bool dead = ps.move_type == gc::kRtcwMoveDead;
+  e.r.contents = !there ? 0 : dead ? gc::kRtcwCorpse : gc::kRtcwBody;
+  e.r.sv_flags = r.set.release == gc::RtcwRelease::kSingle ? kRtcwSvCapsule : 0;
+  // A multiplayer watcher is nowhere in the level.
+  if (!r.game.single() && r.match.players[size_t(slot)].watching != RtcwWatching::kNone) {
+    if (e.r.linked) g3::space_unlink(r.space, e);
+    return;
+  }
+  g3::space_link(r.space, e);
+  if (!r.game.single() && there && !dead && stands_in_another(r, slot))
+    e.r.contents = gc::kRtcwCorpse;
+}
+
+void rtcw_appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
+  RtcwSeat& seat = r.seats[size_t(slot)];
+  const sh::Vec3f at =
+      spot ? sh::Vec3f{spot->origin.x, spot->origin.y, spot->origin.z + kAboveSpot} : sh::Vec3f{};
+  gc::RtcwPlayerState ps = gc::rtcw_spawn_state(at);
+  ps.client = slot;
+  ps.ai_state = gc::kRtcwCombat;  // a player always moves as one in a fight
+  if (!r.game.single()) rtcw_anims_wear(r.game.anims, slot, kMpFigure);
+  ps.command_time = r.game.level_time;
+  ps.persistant[kRtcwKeptTeam] = seat.team;
+  ps.team = seat.team;
+  if (watch) {
+    ps.move_type = gc::kRtcwMoveSpectator;
+    ps.stats[gc::kRtcwStatHealth] = 100;
+  }
+  r.game.clients[size_t(slot)] = ps;
+  const sh::Vec3f facing = spot ? spot->angles : sh::Vec3f{};
+  rtcw_turn_view(r, slot, {facing.x, facing.y, facing.z});
+  seat.keep = {};
+  r.wounds[size_t(slot)] = {};
+  rtcw_peril_clear(r, slot);
+  seat.state = RtcwSeatState::kPlaying;
+  rtcw_show_player(r, slot, true);
+}
+
+void rtcw_turn_view(RtcwGameRules& r, int slot, const float (&angles)[3]) {
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  for (int i = 0; i < 3; ++i) {
+    ps.delta_angles[i] =
+        (gc::rtcw_angle_to_short(angles[i]) - r.seats[size_t(slot)].last.angles[i]) & 65535;
+    ps.view_angles[i] = angles[i];
+  }
+}
+
+}  // namespace shooters_edge::server

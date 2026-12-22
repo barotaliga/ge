@@ -71,10 +71,12 @@ RTCW_SAVED(RtcwUse, entity, user);
 RTCW_SAVED(RtcwAlert, entity, by_cast);
 RTCW_SAVED(RtcwCastCall, name, event);
 RTCW_SAVED(RtcwThingCall, entity, event, params);
+RTCW_SAVED(RtcwMatchOrder, op, entity, words);
 RTCW_SAVED(RtcwDrop, slot, weapon);
 RTCW_SAVED(RtcwScene::Loop, entity, sound);
 RTCW_SAVED(RtcwScene::Setting, name, value);
-RTCW_SAVED(RtcwScene, loops, words, music, settings, fade, stats);
+RTCW_SAVED(RtcwScene::Hanging, entity, on, tag);
+RTCW_SAVED(RtcwScene, loops, hangings, words, music, settings, fade, stats);
 RTCW_SAVED(RtcwLuggage, map, weapon, weapons, ammo, clips, stats, kept, powerups, holdable);
 RTCW_SAVED(RtcwStrike, slot, target, damage, reach, cause, way, at, normal, thrown);
 
@@ -92,11 +94,11 @@ void describe(Io& io, RtcwBotWorld& v) {
 }
 
 RTCW_SAVED(RtcwCampaign, mission, scripts, script_of, number_of, entity_scripts, leave, gathering,
-           carried, waiting, faults, rng, casts, cast_of, cast_in, queue, minds, watch, moods,
-           denied, drives, thinks, moves, worlds, blocks, idles, hearings, arms, fights, holds,
-           covers, dangers, lives, tosses, acting, dodged_at, waking, own_moves, guards, cries,
-           marks, company, doorways, dismounting, heinrich, spirits_at, guarded_at, flushed_at,
-           kicked_at, spot_asked_at, block_shared, player_buttons, cast_commands, cast_fresh, uses,
-           alerts, presses, calls, things, drops, bursts, scene, strikes);
+           carried, waiting, faults, rng, casts, cast_of, cast_in, depths, queue, minds, watch,
+           moods, denied, drives, thinks, moves, worlds, blocks, idles, hearings, arms, fights,
+           holds, covers, dangers, lives, tosses, acting, dodged_at, waking, own_moves, guards,
+           cries, marks, company, doorways, dismounting, heinrich, spirits_at, guarded_at,
+           flushed_at, kicked_at, spot_asked_at, block_shared, player_buttons, cast_commands,
+           cast_fresh, uses, alerts, presses, calls, things, orders, drops, bursts, scene, strikes);
 
 }  // namespace shooters_edge::server

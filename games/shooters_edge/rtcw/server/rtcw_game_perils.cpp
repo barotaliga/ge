@@ -12,12 +12,14 @@
 #include "gen3/oob.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_internal.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 
 namespace shooters_edge::server {
 
@@ -68,8 +70,11 @@ bool is_cast(const RtcwGameRules& r, int32_t entity) {
 }
 
 void cry(RtcwGameRules& r, int32_t slot, std::string_view sound) {
-  gc::rtcw_add_event(r.game.clients[size_t(slot)], kRtcwSpEventSound,
-                     rtcw_file_number(r, kRtcwSpTextSounds, sound));
+  rtcw_tell_player(r, slot, kRtcwSpEventSound, rtcw_file_number(r, kRtcwSpTextSounds, sound));
+}
+
+int32_t cause_of(const RtcwGameRules& r, int32_t single, int32_t multi) {
+  return r.game.single() ? single : multi;
 }
 
 // One more lick of flame from `by`: whether the body is alight now is in its fire times.
@@ -137,7 +142,9 @@ void drown(RtcwGameRules& r, int32_t slot, bool suited) {
         ge::core::int_in(r.dice, 0, 1) != 0 ? "sound/player/gurp1.wav" : "sound/player/gurp2.wav";
   cry(r, slot, sound);
   r.wounds[size_t(slot)].quiet_until = now + kQuietMs;
-  rtcw_harm(r, {.target = slot, .damage = p.choke, .cause = gc::kRtcwDeathWater});
+  rtcw_harm(r, {.target = slot,
+                .damage = p.choke,
+                .cause = cause_of(r, gc::kRtcwDeathWater, gc::kRtcwMpDeathWater)});
 }
 
 void scald(RtcwGameRules& r, int32_t slot, bool suited) {
@@ -147,7 +154,9 @@ void scald(RtcwGameRules& r, int32_t slot, bool suited) {
   const int32_t now = r.game.level_time;
   if (p.depth == 0 || (p.liquid & gc::kRtcwLava) == 0 || suited) return;
   if (health_of(r, slot) <= 0 || w.quiet_until > now) return;
-  rtcw_harm(r, {.target = slot, .damage = kByDepth * p.depth, .cause = gc::kRtcwDeathLava});
+  rtcw_harm(r, {.target = slot,
+                .damage = kByDepth * p.depth,
+                .cause = cause_of(r, gc::kRtcwDeathLava, gc::kRtcwMpDeathLava)});
   cry(r, slot, "sound/world/hurt_me.wav");
   // The player's own cry sets when it next hurts; nothing shows a character's wounds.
   if (is_cast(r, slot)) w.quiet_until = now + kAgainMs;
@@ -172,7 +181,9 @@ void land(RtcwGameRules& r, int32_t slot, const Fall& fall, bool slick) {
     std::fill(std::begin(ps.velocity), std::end(ps.velocity), 0.0f);
   }
   r.wounds[size_t(slot)].quiet_until = r.game.level_time + kQuietMs;
-  rtcw_harm(r, {.target = slot, .damage = fall.harm, .cause = gc::kRtcwDeathFalling});
+  rtcw_harm(r, {.target = slot,
+                .damage = fall.harm,
+                .cause = cause_of(r, gc::kRtcwDeathFalling, gc::kRtcwMpDeathFalling)});
 }
 
 bool number_in(std::string_view word, int32_t most, int32_t& out) {
@@ -191,6 +202,7 @@ void rtcw_peril_moved(RtcwGameRules& r, int32_t slot, int32_t depth, int32_t liq
   RtcwPeril& p = r.perils[size_t(slot)];
   p.depth = depth;
   p.liquid = liquid;
+  r.campaign.depths[size_t(slot)] = depth;
   // Copied: the harm adds events of its own to the ring.
   const gc::RtcwPlayerState moved = r.game.clients[size_t(slot)];
   const int32_t end = moved.event_sequence;
@@ -267,7 +279,9 @@ void rtcw_crushed(RtcwGameRules& r, const RtcwCrush& c) {
   const bool dead = r.game.clients[size_t(c.entity)].stats[gc::kRtcwStatHealth] <= 0;
   const int32_t damage = door == nullptr || (door->swings && dead) ? kRtcwCrushed : door->harm;
   if (damage > 0)
-    rtcw_harm(r, {.target = c.entity, .damage = damage, .cause = gc::kRtcwDeathCrush});
+    rtcw_harm(r, {.target = c.entity,
+                  .damage = damage,
+                  .cause = cause_of(r, gc::kRtcwDeathCrush, gc::kRtcwMpDeathCrush)});
 }
 
 }  // namespace shooters_edge::server

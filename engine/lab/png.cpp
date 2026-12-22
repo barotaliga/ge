@@ -14,6 +14,7 @@
 #include <fstream>
 
 #include "assets/image.hpp"
+#include "core/deflate.hpp"
 #include "core/read_file.hpp"
 #include "lab/deflate.hpp"
 
@@ -69,12 +70,7 @@ std::vector<uint8_t> encode_png(const Picture& picture) {
              raw.begin() + static_cast<std::ptrdiff_t>(at + len));
     at += len;
   } while (at < raw.size());
-  uint32_t a = 1, b = 0;
-  for (const uint8_t byte : raw) {
-    a = (a + byte) % 65521;
-    b = (b + a) % 65521;
-  }
-  put32(z, (b << 16) | a);
+  put32(z, core::adler32(raw.data(), raw.size()));
 
   std::vector<uint8_t> out{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
   std::vector<uint8_t> ihdr;

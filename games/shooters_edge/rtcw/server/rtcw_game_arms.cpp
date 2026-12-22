@@ -16,6 +16,8 @@
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_arms.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
 
 namespace shooters_edge::server {
 
@@ -152,6 +154,7 @@ void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
     // The mark, and the next leg, start from the round's place in whole units.
     const sh::Vec3f at = gc::rtcw_shot_mark(met.end, from);
     const bool glanced = glances(r, met.entity);
+    rtcw_dressing_shot(r, met);
     mark(r, s, met, from, glanced);
     if (rtcw_missile_shot(r, met.entity, blow.damage)) return;
     if (rtcw_break_harm(r, met.entity, s.slot, blow.damage, cause)) {
@@ -167,8 +170,8 @@ void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
       constexpr float kTurnedAway = 0.6f, kGlanceStray = 2800;
       const Shooter guard = shooter_of(r, met.entity, gun);
       if (sh::dot(blow.way, guard.way.forward) < kTurnedAway) {
-        gc::rtcw_add_event(r.game.clients[size_t(met.entity)], kRtcwSpEventSound,
-                           rtcw_file_number(r, kRtcwSpTextSounds, "bulletRicochet"));
+        rtcw_tell_player(r, met.entity, kRtcwSpEventSound,
+                         rtcw_file_number(r, kRtcwSpTextSounds, "bulletRicochet"));
         blow.way = guard.way.forward;
         end = aimed_at(r, guard, gc::kRtcwShotReach, kGlanceStray);
         from = guard.eye;
@@ -228,6 +231,10 @@ void drive_back(RtcwGameRules& r, int32_t slot) {
 }
 
 void fire(RtcwGameRules& r, int32_t slot) {
+  if (!r.game.single()) {
+    rtcw_match_fire(r, slot);
+    return;
+  }
   const int32_t weapon = r.game.clients[size_t(slot)].weapon;
   const gc::RtcwGun* gun = gc::rtcw_sp_gun(weapon);
   if (gun) {
@@ -265,15 +272,23 @@ void rtcw_fire_events(RtcwGameRules& r, int32_t slot, int32_t events_before) {
   for (int32_t n = std::max(events_before, last - gc::kRtcwMaxEvents); n < last; ++n) {
     const int32_t event =
         r.game.clients[size_t(slot)].events[size_t(n & (gc::kRtcwMaxEvents - 1))] & 0xff;
-    if (event == gc::kRtcwSpEventFire || event == gc::kRtcwSpEventFireLeft ||
-        event == gc::kRtcwSpEventFireLast)
+    // Multiplayer numbers the same three events one higher.
+    const int32_t shot = event - (r.game.single() ? 0 : 1);
+    if (shot == gc::kRtcwSpEventFire || shot == gc::kRtcwSpEventFireLeft ||
+        shot == gc::kRtcwSpEventFireLast)
       fire(r, slot);
-    else if (event == gc::kRtcwSpEventGrenadeSuicide)
+    else if (!r.game.single() && event == gc::kRtcwMpEventFireMountedGun)
+      rtcw_match_gun_fire(r, slot);
+    else if (r.game.single() && event == gc::kRtcwSpEventGrenadeSuicide)
       rtcw_kill(r, slot, gc::kRtcwDeathSuicide);
   }
 }
 
 void rtcw_recoil(RtcwGameRules& r, int32_t slot, const gc::RtcwCommand& cmd) {
+  if (!r.game.single()) {
+    rtcw_match_recoil(r, slot, cmd);
+    return;
+  }
   const RtcwSeat& seat = r.seats[size_t(slot)];
   const int32_t left = seat.recoil_until - r.game.level_time;
   if (left < 0 || seat.recoil_until == 0) return;

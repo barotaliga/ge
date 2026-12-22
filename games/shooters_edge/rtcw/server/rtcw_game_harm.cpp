@@ -24,6 +24,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 
 namespace shooters_edge::server {
 
@@ -115,6 +116,7 @@ void die(RtcwGameRules& r, const RtcwBlow& blow) {
   ps.weapon = gc::kRtcwWeaponNone;
   ps.maxs[2] = e.r.maxs.z = kLyingTop;
   e.r.contents = gc::kRtcwCorpse;
+  e.s.loop_sound = 0;
   // It lies level, facing as it did.
   ps.view_angles[0] = ps.view_angles[2] = 0;
   if (!cast) rtcw_furniture_let_go(r);
@@ -245,6 +247,7 @@ void shed_plates(RtcwGameRules& r, int32_t slot) {
 }  // namespace
 
 int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
+  if (!r.game.single()) return rtcw_match_harm(r, blow);
   if (!rtcw_is_body(r, blow.target) || rtcw_out_of_play(r)) return 0;
   if (!rtcw_campaign_may_harm(r.campaign, blow.target, blow.attacker)) return 0;
   const RtcwEnt& e = r.game.ents[size_t(blow.target)];

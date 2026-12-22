@@ -393,6 +393,26 @@ TEST(host_and_join_as_dry_runs) {
   ge::test::clear_dir(root);
 }
 
+#if SE_BUILT_Q2
+TEST(the_dedicated_server_and_its_settings_are_the_game_played_s) {
+  const fs::path root = fresh("ge_gamecli_dedicated_game");
+  own_home(root);
+  const auto q2 = [&root](std::vector<std::string> args, std::string& out) {
+    args.insert(args.begin(),
+                {"--fs_basegame=q2", "--fs_basedir_q2=" + root.string(),
+                 "--state=" + (root / "state").string(), "--logs=" + (root / "logs").string()});
+    return gc::run(se(), args, out, (root / "bin").string());
+  };
+  std::string out;
+  CHECK_MSG(q2({"host", "--dedicated", "--map=q2dm1", "--dry-run", "--json"}, out) == 0, out);
+  const std::string cmd = parse(out)["result.command"].text;
+  CHECK_MSG(cmd.find("+set fs_basegame q2") != std::string::npos, cmd);
+  CHECK_MSG(q2({"server", "set", "timelimit", "20"}, out) == 0, out);
+  CHECK(fs::is_regular_file(root / "baseq2" / "server.cfg") && !fs::exists(root / "id1"));
+  ge::test::clear_dir(root);
+}
+#endif
+
 TEST(host_open_port_asks_the_router_for_a_dedicated_server_and_the_window) {
   const fs::path root = fresh("ge_gamecli_open_port");
   std::string out;

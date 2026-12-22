@@ -89,7 +89,8 @@ constexpr const char* kEntities =
     "{\n\"classname\" \"worldspawn\"\n}\n"
     "{\n\"classname\" \"info_player_start\"\n\"origin\" \"0 0 24\"\n\"angle\" \"0\"\n}\n"
     "{\n\"classname\" \"info_player_intermission\"\n\"origin\" \"-256 0 128\"\n}\n"
-    "{\n\"classname\" \"team_CTF_redspawn\"\n\"origin\" \"-128 0 24\"\n\"angle\" \"0\"\n}\n"
+    "{\n\"classname\" \"team_CTF_redplayer\"\n\"origin\" \"-128 0 "
+    "24\"\n\"angle\" \"0\"\n}\n"
     "{\n\"classname\" \"func_static\"\n\"model\" \"*1\"\n}\n"
     "{\n\"classname\" \"func_door\"\n\"model\" \"*2\"\n\"angle\" \"0\"\n}\n";
 
