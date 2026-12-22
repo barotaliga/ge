@@ -31,7 +31,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_ignore | cg_ignore "0" (none) | debugging switch that ignores client game frames (does nothing visible) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_autoswitch | cg_autoswitch "2" (archive) | switch to a newly picked-up weapon (0 off, 1 always, 2 only if better) | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
 | cvar.cg_drawGun | cg_drawGun "1" (archive) | draw the first-person weapon | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
-| cvar.cg_drawGamemodels | cg_drawGamemodels "1" (cheat) | draw the map's static game models (cheat) | game | missing | rank 1: no RTCW client game; cvar not registered |
+| cvar.cg_drawGamemodels | cg_drawGamemodels "1" (cheat) | draw the map's static game models (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
 | cvar.cg_drawFPGun | cg_drawFPGun "1" (archive) | draw the held weapon in first person (separate from the 2D off switch) | game | missing | rank 1: no RTCW client game; cvar not registered |
 | cvar.cg_gun_frame | cg_gun_frame "0" (temp) | force the held weapon to one animation frame (testing) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_cursorHints | cg_cursorHints "1" (archive) | style of the use/hint icon under the crosshair: 0 off, 1 size pulse, 2 one-way pulse, 3 alpha pulse, 4+ still | game | done | registered in rtcw/client/rtcw_cvars_play |
@@ -82,7 +82,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_reticleBrightness | cg_reticleBrightness "0.7" (archive) | brightness of the scope reticle overlay | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_marktime | cg_marktime "20000"/"10000" (archive) | ms spent impact marks stay on walls | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_lagometer | cg_lagometer "1"/"0" (archive) | draw the network lagometer | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_railTrailTime | cg_railTrailTime "400" (archive) | ms a beam trail stays (beams, debug lines) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_railTrailTime | cg_railTrailTime "400" (archive) | ms a beam trail stays (beams, debug lines) | game | not-taken | nothing in the game draws such a beam: a developer's line |
 | cvar.cg_gunX | cg_gunX "0" (cheat) | held weapon offset forward (cheat) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | cvar.cg_gunY | cg_gunY "0" (cheat) | held weapon offset sideways (cheat) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | cvar.cg_gunZ | cg_gunZ "0" (cheat) | held weapon offset up (cheat) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
@@ -97,7 +97,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_particleDist | SP: cg_particleDist "1024" (archive) | distance beyond which particles are not drawn | game | done | rtcw/client/rtcw_effects, read by rtcw_puff's and rtcw_snow's looks |
 | cvar.cg_particleLOD | SP: cg_particleLOD "0" (archive) | particle level of detail (thins particle effects) | game | done | rtcw/client/rtcw_effects; the same puffs stay from frame to frame (gpu_rtcw_air) |
 | cvar.cg_useSuggestedWeapons | SP: cg_useSuggestedWeapons "1" (archive) | switch to the weapon the game suggests on pickup (EV_SUGGESTWEAP) | game | not-taken | the setting changes nothing in the game |
-| cvar.cg_swingSpeed | cg_swingSpeed "0.1" (cheat) | speed at which the torso and legs swing to the view yaw (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_swingSpeed | cg_swingSpeed "0.1" (cheat) | speed at which the torso and legs swing to the view yaw (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
 | cvar.cg_bloodTime | cg_bloodTime "120" (archive) | seconds blood marks stay | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.com_hunkUsed | com_hunkUsed "0" (none) | hunk memory in use, read for the loading bar | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.hunk_soundadjust | hunk_soundadjust "0" (none) | sound memory correction for the loading bar | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
@@ -111,10 +111,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_noplayeranims | cg_noplayeranims "0" (cheat) | freeze player animations (cheat) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_showmiss | cg_showmiss "0" (none) | print prediction misses | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_footsteps | cg_footsteps "1" (cheat) | play footstep sounds (cheat) | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.cg_tracerchance | cg_tracerchance "0.4" (cheat) | chance a bullet draws a tracer (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_tracerwidth | cg_tracerwidth "0.8" (cheat) | tracer width (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_tracerSpeed | cg_tracerSpeed "4500" (cheat) | tracer travel speed (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_tracerlength | cg_tracerlength "160" (cheat) | tracer length (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_tracerchance | cg_tracerchance "0.4" (cheat) | chance a bullet draws a tracer (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
+| cvar.cg_tracerwidth | cg_tracerwidth "0.8" (cheat) | tracer width (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
+| cvar.cg_tracerSpeed | cg_tracerSpeed "4500" (cheat) | tracer travel speed (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
+| cvar.cg_tracerlength | cg_tracerlength "160" (cheat) | tracer length (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
 | cvar.cg_thirdPersonRange | cg_thirdPersonRange "40"/"80" (none/cheat) | third person camera distance | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
 | cvar.cg_thirdPersonAngle | cg_thirdPersonAngle "0" (cheat) | third person camera angle around the player | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
 | cvar.cg_thirdPerson | cg_thirdPerson "0" (none/cheat) | third person view | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
@@ -128,7 +128,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_drawTeamOverlay | cg_drawTeamOverlay "0"/"2" (archive) | team overlay of team mates' health, armour and place (0 off, 1 upper right, 2 lower right) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_stats | cg_stats "0" (none) | print client frame statistics | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_blinktime | cg_blinktime "100" (archive) | ms between eye blinks on player heads | game | done | rtcw/client/rtcw_effects, into rtcw_figure_motion |
-| cvar.g_enableBreath | g_enableBreath "1" (serverinfo) | server rule (read by the client) for cold breath fog from players | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.g_enableBreath | g_enableBreath "1" (serverinfo) | server rule (read by the client) for cold breath fog from players | game | done | read from the server's own settings (rtcw_demo_play), into RtcwScene::breath |
 | cvar.cg_cameraOrbit | cg_cameraOrbit "0" (cheat) | orbit the camera around the player (cheat; set by the orbit commands) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_cameraOrbitDelay | cg_cameraOrbitDelay "50" (archive) | ms between camera orbit steps | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_timescaleFadeEnd | cg_timescaleFadeEnd "1" (none) | timescale to fade to | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
@@ -401,7 +401,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.fire_weapon_lastshot | EV_FIRE_WEAPON_LASTSHOT | last shot of the clip (its own sound) | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.fire_quickgren | EV_FIRE_QUICKGREN | quick grenade throw (no effect) | game | not-taken | makes no sound and draws nothing in the game: its files are never loaded |
 | ev.nofire_underwater | EV_NOFIRE_UNDERWATER | trying to fire under water: a click | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
-| ev.fire_weapon_mg42 | EV_FIRE_WEAPON_MG42 | mounted MG42 fired: sound and flash; SP shakes the camera | game | partial | rtcw/client/rtcw_demo_play: its sound and the shake; no flash at the gun yet |
+| ev.fire_weapon_mg42 | EV_FIRE_WEAPON_MG42 | mounted MG42 fired: sound and flash; SP shakes the camera | game | done | rtcw/client/rtcw_demo_play: its sound and the shake; the flame at a match's gun in gpu_rtcw_things (the campaign's original shows none) |
 | ev.suggestweap | SP: EV_SUGGESTWEAP | the game suggests a weapon after a pickup (cg_useSuggestedWeapons) | game | not-taken | the setting changes nothing in the game |
 | ev.grenade_suicide | SP: EV_GRENADE_SUICIDE | a grenade held too long goes off in the hand: the explosion effect | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.use_item0-15 | EV_USE_ITEM0-15 | holdable item used: its use sound (wine, stamina, book, ...) | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
@@ -700,7 +700,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, rtcw_lamps.cpp, gpu_rtcw_things.cpp; not flames |
 | fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | done | the kit draws the scene behind the sky: RtcwPlayMap::scene, rtcw_frame_fog |
 | fx.fog | fog | fog state from config strings and underwater fog | game | done | defs/rtcw_fog, rtcw/client/rtcw_frame_fog, rtcw_demo_play_events (the water's) |
-| fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | partial | rtcw/client/rtcw_wisps.cpp; the server rule g_enableBreath is not read |
+| fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | done | rtcw/client/rtcw_wisps.cpp, by the server's g_enableBreath |
 | fx.spawn_effect | spawn effect | teleport/spawn effect | game | not-taken | makes no sound and draws nothing in the game: its files are never loaded |
 | fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | done | rtcw/client/rtcw_bolts.cpp: the gun, the loper and coils; rtcw_beams.cpp: spotlight beams; rtcw_hits.cpp: alarm box sparks, scorch marks |
 | fx.cameras | SP: cameras | scripted spline cameras (cameras/<name>.camera) with letterbox and fades | game | done | rtcw/defs/rtcw_camera_path.cpp, rtcw/defs/rtcw_scene_watch.cpp, drawn through rtcw_demo_play |

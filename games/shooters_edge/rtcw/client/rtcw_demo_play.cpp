@@ -193,6 +193,14 @@ RtcwHead head_of(const Play& p, const Player& ps) {
   return head;
 }
 
+RtcwBreath breath_told(const DemoState& s) {
+  const auto rule = std::ranges::find(s.serverinfo, "g_enableBreath",
+                                      &std::pair<std::string, std::string>::first);
+  if (rule == s.serverinfo.end()) return RtcwBreath::kInTheCold;
+  const int32_t told = g3::packet_number(rule->second);
+  return told == 0 ? RtcwBreath::kNone : told == 1 ? RtcwBreath::kInTheCold : RtcwBreath::kAll;
+}
+
 // What hums with no entity of the game's hums from a number no entity has, counted down from the
 // last: the same one for as long as it lasts, unless an entity comes to need it.
 void list_hums(DemoState& s, const Play& p, const RtcwEffectsTold& told) {
@@ -460,6 +468,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   near_told(p, *view);
   view->scene.hand = hand_of(p, *view);
   view->scene.head = head_of(p, copy);
+  view->scene.breath = breath_told(s);
   fades_of_camera(p);
   hud::rtcw_hud_watch(ps, p.time_ms, p.hud);
   p.hud.chosen = ps.weapon;
@@ -700,6 +709,7 @@ void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, flo
   // What the hands do is the earlier frame's until the later one is reached.
   out.scene.hand = a.scene.hand;
   out.scene.head = a.scene.head;
+  out.scene.breath = a.scene.breath;
   sway_between(a.scene.hand.sway, b.scene.hand.sway, f, out.scene.hand.sway);
   out.time_ms = a.time_ms + int32_t(float(b.time_ms - a.time_ms) * f);
   if (a.camera && b.camera) camera_between(a, b, f, out);

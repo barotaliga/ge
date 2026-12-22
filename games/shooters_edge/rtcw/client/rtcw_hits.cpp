@@ -216,7 +216,6 @@ constexpr std::array<Blast, kBlasts> kMatch = {{
 constexpr float kFireWide = 1.405f;  // the fire's pictures end this much wider than high
 constexpr float kBurn = 64;
 constexpr float kHolesSeen = 384;
-constexpr float kStreakSpeed = 4500, kStreakLong = 160;
 constexpr int32_t kChipStep = 50, kSparkStep = 16;
 constexpr size_t kMostThrown = 128;
 constexpr int32_t kLoose = gc::kRtcwSurfGrass | gc::kRtcwSurfGravel;
@@ -389,6 +388,7 @@ void strike(Scene& s, const RtcwSceneHit& hit, int32_t surface) {
 }
 
 void round(Scene& s, const RtcwSceneHit& hit) {
+  const RtcwEffects& on = s.hits.effects;
   float barrel[3];
   if (!s.world.muzzle(hit.off >= 0 ? hit.off : hit.shooter, &barrel)) return;
   const V3 from = of(barrel), at = of(hit.at);
@@ -397,20 +397,20 @@ void round(Scene& s, const RtcwSceneHit& hit) {
   RtcwStreak streak;
   put(from, streak.from), put(way, streak.way);
   streak.since_ms = s.now;
-  streak.length = kStreakLong;
+  streak.length = on.streak_long, streak.half_wide = on.streak_half_wide;
   if (hit.kind == RtcwHitKind::kInBody) {
     bleed(s, hit);
     constexpr float kLeast = 100;
-    if (far < kLeast || s.up_to(1) >= 0.4f) return;
+    if (far < kLeast || s.up_to(1) >= on.streak_chance) return;
     const float begins = 50 + s.up_to(far - 60);
     put(along(from, way, begins), streak.from);
-    streak.length = std::min(kStreakLong, far - begins);
+    streak.length = std::min(on.streak_long, far - begins);
     s.hits.streaks.push_back(streak);
     return;
   }
-  if (far >= 2 * kStreakLong) {
-    streak.speed = kStreakSpeed;
-    streak.for_ms = static_cast<int32_t>(1000 * (far - kStreakLong) / kStreakSpeed);
+  if (on.streak_chance > 0 && on.streak_speed > 0 && far >= 2 * on.streak_long) {
+    streak.speed = on.streak_speed;
+    streak.for_ms = static_cast<int32_t>(1000 * (far - on.streak_long) / on.streak_speed);
     s.hits.streaks.push_back(streak);
   }
   if (!s.wet(from) && s.wet(at)) {
@@ -656,7 +656,6 @@ void step_rtcw_wrecks(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSc
 
 void rtcw_streak_corners(const RtcwStreak& streak, const RtcwGlowEye& eye, int32_t now_ms,
                          float (&out)[4][3]) {
-  constexpr float kHalfWide = 0.8f;
   const float flown = streak.speed * static_cast<float>(now_ms - streak.since_ms) * 0.001f;
   const V3 way = of(streak.way);
   const V3 near = along(of(streak.from), way, flown), far = along(near, way, streak.length);
@@ -665,10 +664,10 @@ void rtcw_streak_corners(const RtcwStreak& streak, const RtcwGlowEye& eye, int32
   V3 side{};
   for (size_t i = 0; i < 3; ++i) side[i] = eye.axes[1][i] * up - eye.axes[2][i] * left;
   unit(side);
-  put(along(far, side, kHalfWide), out[0]);
-  put(along(far, side, -kHalfWide), out[1]);
-  put(along(near, side, -kHalfWide), out[2]);
-  put(along(near, side, kHalfWide), out[3]);
+  put(along(far, side, streak.half_wide), out[0]);
+  put(along(far, side, -streak.half_wide), out[1]);
+  put(along(near, side, -streak.half_wide), out[2]);
+  put(along(near, side, streak.half_wide), out[3]);
 }
 
 }  // namespace shooters_edge::client

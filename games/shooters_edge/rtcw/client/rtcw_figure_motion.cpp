@@ -23,7 +23,6 @@ constexpr int32_t kLastFrame = 0x2;  // it lies on its clip's last frame
 constexpr int32_t kFires = 0x100, kFired = 0x40000000;
 constexpr int32_t kTurnsWhole = 0x800000, kForcedTurn = 0x200000;
 constexpr uint32_t kIdle = 1U << 1U, kIdleCrouched = 1U << 2U;  // the script's movetypes
-constexpr float kSwing = 0.1f;                                  // degrees a ms at 20 degrees off
 constexpr int32_t kForgotten = 1000;
 
 const gc::RtcwClip* clip_of(const gc::RtcwFigure& look, int32_t playing) {
@@ -164,11 +163,12 @@ Turns turn(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc::RtcwClip*
   }
   if (!idle || fires) m.torso_yaw.turning = m.torso_pitch.turning = true;
   if (!idle) m.legs_yaw.turning = true;
-  follow(torso_to, {30, whole || fires ? 40.0f : 60.0f, kSwing * (fires ? 4.0f : 0.5f)}, ms,
+  follow(torso_to, {30, whole || fires ? 40.0f : 60.0f, m.turn_rate * (fires ? 4.0f : 0.5f)}, ms,
          m.torso_yaw);
   const bool stands = (ways & kIdle) != 0;
-  follow(legs_to, {aside ? 0.0f : 50.0f, 90, kSwing * (stands ? 0.75f : 1.0f)}, ms, m.legs_yaw);
-  follow(tilt, {15, 30, kSwing}, ms, m.torso_pitch);
+  follow(legs_to, {aside ? 0.0f : 50.0f, 90, m.turn_rate * (stands ? 0.75f : 1.0f)}, ms,
+         m.legs_yaw);
+  follow(tilt, {15, 30, m.turn_rate}, ms, m.torso_pitch);
   return {m.legs_yaw.angle, m.torso_yaw.angle, g3::angle_apart(m.torso_pitch.angle, 0)};
 }
 

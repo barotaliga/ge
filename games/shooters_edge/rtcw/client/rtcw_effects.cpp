@@ -48,6 +48,30 @@ constexpr Whole kWholes[] = {
      "0 and up: that long (100 the default)"},
 };
 
+struct Part {
+  const char* name;
+  float RtcwEffects::*field;
+  const char* fallback;
+  double most;
+  const char* help;
+  const char* values;
+};
+// The game's own tuning of what it draws: a cheat each.
+constexpr Part kParts[] = {
+    {"cg_tracerchance", &RtcwEffects::streak_chance, "0.4", 1,
+     "How many of the rounds that meet a body are seen to fly.",
+     "0: no round is seen, whatever it meets; 1: all; between: that share (0.4 the default)"},
+    {"cg_tracerwidth", &RtcwEffects::streak_half_wide, "0.8", 64,
+     "Half the width of a round's streak, in map units.", "0..64 (0.8 the default)"},
+    {"cg_tracerlength", &RtcwEffects::streak_long, "160", 8192,
+     "How long a round's streak is, in map units.", "0..8192 (160 the default)"},
+    {"cg_tracerSpeed", &RtcwEffects::streak_speed, "4500", 100000,
+     "How fast a round's streak flies, in map units a second.", "0..100000 (4500 the default)"},
+    {"cg_swingSpeed", &RtcwEffects::turn_rate, "0.1", 10,
+     "How fast a figure's legs, torso and head turn after its view.",
+     "0: they do not turn; up to 10 (0.1 the default)"},
+};
+
 }  // namespace
 
 RtcwEffects& rtcw_effects() {
@@ -77,6 +101,22 @@ void add_rtcw_effect_cvars(con::Cvars& v, RtcwEffects& on) {
             .max = w.most,
             .values = w.values},
            &(on.*w.field));
+  for (const Part& p : kParts)
+    v.bind({.name = p.name,
+            .fallback = p.fallback,
+            .flags = con::kCheat,
+            .help = p.help,
+            .min = 0,
+            .max = p.most,
+            .values = p.values},
+           &(on.*p.field));
+  v.bind({.name = "cg_drawGamemodels",
+          .fallback = "1",
+          .flags = con::kCheat,
+          .help = "The map's models that stand about.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: none; 1: drawn (the default)"},
+         &on.scenery);
   v.bind({.name = "cg_coronafardist",
           .fallback = "1536",
           .flags = con::kArchive,

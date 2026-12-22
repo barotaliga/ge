@@ -35,7 +35,12 @@ struct RtcwEffects {
   float particles_reach = 1024;  // cg_particleDist
   int32_t particles_thin = 0;    // cg_particleLOD: one in so many is drawn; under 2: all
   int32_t blink_ms = 100;        // cg_blinktime
-  bool blood = true;             // com_blood, off the picture's own switches
+  bool scenery = true;           // cg_drawGamemodels
+  float streak_chance = 0.4f;    // cg_tracerchance: of a round that met a body
+  float streak_half_wide = 0.8f, streak_long = 160;  // cg_tracerwidth, cg_tracerlength
+  float streak_speed = 4500;                         // cg_tracerSpeed
+  float turn_rate = 0.1f;  // cg_swingSpeed: degrees a ms, for legs, torso and head
+  bool blood = true;       // com_blood, off the picture's own switches
 };
 
 // The one the settings write.

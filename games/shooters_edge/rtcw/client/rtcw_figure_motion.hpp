@@ -44,6 +44,7 @@
 namespace shooters_edge::client {
 
 struct RtcwFigureMotion {
+  float turn_rate = 0.1f;  // of legs, torso and head: degrees a ms at 20 degrees off
   int32_t shuts_ms = 100;  // how long its eyes stay shut in a blink
   int32_t seen_ms = -1;    // the last frame it was stepped on; -1: never
   ge::gen3::PartClock legs, torso;

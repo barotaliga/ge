@@ -164,7 +164,7 @@ struct RtcwMarkAsked {
 
 struct RtcwStreak {
   float from[3] = {}, way[3] = {};
-  float speed = 0, length = 0;
+  float speed = 0, length = 0, half_wide = 0.8f;
   int32_t since_ms = 0, for_ms = 0;
 };
 
