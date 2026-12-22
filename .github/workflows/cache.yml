@@ -65,51 +65,6 @@ jobs:
         with:
           name: ccache-ubuntu-24.04-g++-release
 
-  # The same for the debug preset (ASan), which is what every development container builds: its
-  # artifacts are what tools/ccache-share.sh `pull` takes, so a thread that merges main in compiles
-  # its own change and not main's. From an empty cache a share takes 20 minutes. An entry is found
-  # by its compile line, so this one is a container's to the letter: the checkout's path, the
-  # compiler's name, and the launcher cmake/CompilerCache.cmake writes when none is set.
-  debug:
-    name: compile debug (${{ matrix.share }}/4)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      matrix:
-        share: [0, 1, 2, 3]
-    env:
-      CXX: c++
-      CMAKE_C_COMPILER_LAUNCHER: ""
-      CMAKE_CXX_COMPILER_LAUNCHER: ""
-      CCACHE_MAXSIZE: 3G
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/compile-share
-        with:
-          preset: debug
-          cache: ccache-debug-tree
-          artifact: debug-objects
-          share: ${{ matrix.share }}
-          shares: 4
-          root: /home/user/ge
-          days: 3
-
-  save-debug:
-    name: save (debug)
-    needs: debug
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/join-shares
-        with:
-          artifact: debug-objects
-      - if: github.ref == 'refs/heads/main'
-        uses: ./.github/actions/save-ccache
-        with:
-          name: ccache-debug-tree
-          keep: 1
-
   # Shooter's Edge with one game's module, which `se-alone` reads.
   alone:
     name: compile (${{ matrix.games }})

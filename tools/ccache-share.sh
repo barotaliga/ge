@@ -17,9 +17,9 @@
 #                                   tools/precheck.sh and tools/session-start.sh call it after a
 #                                   good build. --now: in the foreground, whatever the age.
 #   tools/ccache-share.sh pull      main's debug objects as GitHub compiled them after its last merge
-#                                   (cache.yml's `debug-objects` artifacts, about RESULT), into
+#                                   (debug-objects.yml's artifacts, 1.2 GB in half a minute), into
 #                                   the local cache: a thread that merges main in then compiles its
-#                                   own change and not main's. Once a run of cache.yml; nothing
+#                                   own change and not main's. Once for each of its runs; nothing
 #                                   without `gh` signed in, off Linux x86-64, or when the compiler
 #                                   differs (the entries then never match). `restore` calls it.
 #                                   GE_CCACHE_PULL=off turns it off; GE_CCACHE_PULL_RUN=<id> takes
@@ -173,7 +173,7 @@ save_one() {
     "$((SECONDS - t)) s) to $share" >&2
 }
 
-# The four shares of cache.yml's newest good run on main, side by side. Entries this cache holds
+# The four shares of debug-objects.yml's newest good run on main, side by side. Entries this cache holds
 # already are left alone. Every failure is one line and no more: the build then compiles the files.
 pull_main() {
   [[ "${GE_CCACHE_PULL:-on}" != off && "$tag" == Linux-x86_64 ]] || return 0
@@ -184,7 +184,7 @@ pull_main() {
   repo="$(git config --get remote.origin.url | sed -E 's#^.*[:/]([^/:]+/[^/]+)$#\1#; s#\.git$##')"
   [[ -n "$dir" && -n "$repo" ]] || return 0
   run="${GE_CCACHE_PULL_RUN:-$(timeout 20 gh api \
-    "repos/$repo/actions/workflows/cache.yml/runs?branch=main&status=success&per_page=1" \
+    "repos/$repo/actions/workflows/debug-objects.yml/runs?branch=main&status=success&per_page=1" \
     -q '.workflow_runs[0].id' 2>/dev/null || true)}"
   [[ "$run" =~ ^[0-9]+$ ]] || return 0
   mkdir -p "$dir"
@@ -220,7 +220,7 @@ with zipfile.ZipFile(sys.argv[1]) as z, z.open(z.namelist()[0]) as f:
       echo "$run" >"$stamp"
       # The entries were written behind ccache's back: its counters taken again, its limit held.
       ccache --cleanup >/dev/null 2>&1 || true
-      echo "ccache-share: main's debug objects taken from cache.yml's run $run ($((SECONDS - t)) s)" >&2
+      echo "ccache-share: main's debug objects taken from GitHub's run $run ($((SECONDS - t)) s)" >&2
     fi
   fi
   exec 7>&-

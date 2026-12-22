@@ -205,11 +205,11 @@ false`, so one row's golden failure shows alongside the others.
   exactly. Try a change to it by dispatching it on your branch, where it saves nothing. The caches share
   the repository's 10 GB, so each row keeps its two newest. A size limit a build fills
   (`ccache --show-stats`: cleanups above zero, size at the limit) evicts what the next run needs:
-  raise it. The same workflow compiles the debug preset for the development containers
-  (`debug-objects`, taken by `tools/ccache-share.sh pull`). A cache entry is found by its compile
-  line, so that job builds at the container's path, as `c++`, through the launcher
-  `cmake/CompilerCache.cmake` writes; when a pulled cache misses, compare `CCACHE_DEBUG=1`'s
-  `ccache-input-text` of one file on both sides. Linux jobs share their setup, `.github/actions/linux-setup`.
+  raise it. `debug-objects.yml` compiles the debug preset for the
+  development containers (`tools/ccache-share.sh pull` takes it). An entry is found by its compile
+  line, so it builds at a container's path, as `c++`, through the launcher
+  `cmake/CompilerCache.cmake` writes, and the locale stays out of the key; when a pulled cache
+  misses, compare `CCACHE_DEBUG=1`'s `ccache-input-text` of one file on both sides. Linux jobs share their setup, `.github/actions/linux-setup`.
 - **Kept fast**: ctest runs four cases at
   once (`CTEST_PARALLEL_LEVEL`; `make test` uses every core), the labs' smoke pass is
   `GE_LABS_SHARDS` (12) CTest cases (`labs_smoke_1`..`_12`, `labs --all --smoke --shard=I/N`) and
