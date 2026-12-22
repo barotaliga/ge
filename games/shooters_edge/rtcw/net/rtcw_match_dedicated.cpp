@@ -361,6 +361,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   to.host.node_seed = uint64_t(c.seed) + 1;
   const auto cheats = c.rules.find("cheats");
   to.rules.cheats = c.cheats != 0 || (cheats != c.rules.end() && cheats->second == "1");
+  to.rules.keeps_talk = true;
   to.seed = c.seed;
   to.host_name = c.hostname;
   to.version = kProgramVersion;

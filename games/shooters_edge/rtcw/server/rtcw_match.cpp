@@ -15,6 +15,7 @@
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
@@ -26,7 +27,9 @@
 #include "shooters_edge/rtcw/server/rtcw_match_spots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_strikes.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_talk.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_votes.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_where.hpp"
 
 namespace shooters_edge::server {
 
@@ -89,13 +92,14 @@ bool may_follow(const RtcwGameRules& r, int watcher, int slot) {
   return !rtcw_match_in_limbo(r, watcher) || seat.team == r.seats[size_t(watcher)].team;
 }
 
-// On to the next one to watch after the one watched now; with none, it flies about.
-void follow_next(RtcwGameRules& r, int slot) {
+// On to the next one to watch after the one watched now, or back (`way` -1) to the one before;
+// with none, it flies about.
+void follow_next(RtcwGameRules& r, int slot, int way = 1) {
   RtcwMatchPlayer& f = fighter_of(r, slot);
   const int n = int(r.seats.size());
   const int from = f.follows >= 0 ? f.follows : slot;
   for (int step = 1; step <= n; ++step) {
-    const int next = (from + step) % n;
+    const int next = (from + (way < 0 ? n - step : step)) % n;
     if (!may_follow(r, slot, next)) continue;
     f.follows = next;
     f.watching = RtcwWatching::kFollow;
@@ -136,6 +140,9 @@ void dress(RtcwGameRules& r, int slot, const RtcwSpot* spot,
   gc::rtcw_mp_outfit(ps, outfit);
   f.gun = outfit.gun;
   ps.powerups[gc::kRtcwPowerInvulnerable] = r.game.level_time + kGuardedMs;
+  // What cheats made of the last body goes with it.
+  r.campaign.marks[size_t(slot)].unharmed = r.campaign.marks[size_t(slot)].not_target = false;
+  r.seats[size_t(slot)].tireless = false;
   ps.stats[gc::kRtcwStatHealth] = ps.stats[gc::kRtcwStatMaxHealth] =
       gc::rtcw_mp_health(medics_of(r, seat.team));
 }
@@ -285,6 +292,54 @@ void look_through(RtcwGameRules& r, int slot) {
   own.stats[gc::kRtcwStatPlayerClass] = f.play_as;
 }
 
+// One that follows flies about again, from a little above where it looked.
+void let_go_of(RtcwGameRules& r, int slot) {
+  constexpr float kAbove = 16;
+  RtcwMatchPlayer& f = fighter_of(r, slot);
+  if (rtcw_match_in_limbo(r, slot) || f.watching != RtcwWatching::kFollow) return;
+  const gc::RtcwPlayerState seen = state_of(r, slot);
+  f.watching = RtcwWatching::kFree;
+  f.follows = -1;
+  stand_aside(r, slot);
+  gc::RtcwPlayerState& ps = state_of(r, slot);
+  for (int i = 0; i < 3; ++i) ps.origin[i] = seen.origin[i];
+  ps.origin[2] += kAbove;
+  rtcw_turn_view(r, slot, seen.view_angles);
+}
+
+// Whether `slot` is among the watchers, where one who fights goes first.
+bool steps_aside(RtcwGameRules& r, int slot) {
+  if (fights(r.seats[size_t(slot)].team)) change_side(r, slot, "spectator");
+  return !fights(r.seats[size_t(slot)].team);
+}
+
+// `follow <player>`, `follow` alone to let go, `follownext` and `followprev`.
+bool follow_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words) {
+  const bool next = g3::same_word(words[0], "follownext");
+  if (next || g3::same_word(words[0], "followprev")) {
+    // One that waits keeps its side, and looks among its own.
+    if (rtcw_match_in_limbo(r, slot) || steps_aside(r, slot)) follow_next(r, slot, next ? 1 : -1);
+    return true;
+  }
+  if (!g3::same_word(words[0], "follow")) return false;
+  if (words.size() != 2) {
+    let_go_of(r, slot);
+    return true;
+  }
+  std::string why;
+  const int who = rtcw_match_who(r, words[1], why);
+  if (who < 0) {
+    r.out.push_back({slot, "print \"" + why + "\n\""});
+    return true;
+  }
+  const bool there =
+      who != slot && fights(r.seats[size_t(who)].team) && !rtcw_match_in_limbo(r, who);
+  if (!there || !steps_aside(r, slot)) return true;
+  fighter_of(r, slot).watching = RtcwWatching::kFollow;
+  fighter_of(r, slot).follows = who;
+  return true;
+}
+
 // Whether `team`'s wave came between the last frame and this one.
 bool wave_comes(const RtcwGameRules& r, int32_t team) {
   const int32_t every = r.match.wave_ms[team == kRtcwTeamAxis ? 0 : 1];
@@ -296,6 +351,27 @@ bool wave_comes(const RtcwGameRules& r, int32_t team) {
 
 bool rtcw_match_in_limbo(const RtcwGameRules& r, int slot) {
   return (r.game.clients[size_t(slot)].move_flags & gc::kRtcwFlagLimbo) != 0;
+}
+
+int rtcw_match_who(const RtcwGameRules& r, std::string_view word, std::string& why) {
+  const auto playing = [](const RtcwSeat& s) { return s.state == RtcwSeatState::kPlaying; };
+  if (!word.empty() && word[0] >= '0' && word[0] <= '9') {
+    const int slot = number_of(word);
+    if (slot < 0 || slot >= int(r.seats.size())) {
+      why = "Bad client slot: [lof]" + std::to_string(slot);
+      return -1;
+    }
+    if (playing(r.seats[size_t(slot)])) return slot;
+    why = "Client[lof] " + std::to_string(slot) + " [lon]is not active";
+    return -1;
+  }
+  const std::string wanted = g3::clean_text(word);
+  for (int slot = 0; slot < int(r.seats.size()); ++slot) {
+    const RtcwSeat& seat = r.seats[size_t(slot)];
+    if (playing(seat) && g3::same_word(g3::clean_text(seat.name), wanted)) return slot;
+  }
+  why = "User [lof]" + std::string(word) + " [lon]is not on the server";
+  return -1;
 }
 
 bool rtcw_match_unseen(const RtcwGameRules& r, int slot) {
@@ -434,18 +510,8 @@ bool rtcw_match_watch(RtcwGameRules& r, int slot, int32_t pressed, int32_t at_ms
   if (f.watching == RtcwWatching::kNone && !waits) return false;
   if ((pressed & gc::kRtcwButtonAttack) != 0) {
     follow_next(r, slot);
-  } else if (!waits && f.watching == RtcwWatching::kFollow &&
-             (pressed & gc::kRtcwButtonActivate) != 0) {
-    // It lets go a little above where it looked from.
-    constexpr float kAbove = 16;
-    const gc::RtcwPlayerState seen = state_of(r, slot);
-    f.watching = RtcwWatching::kFree;
-    f.follows = -1;
-    stand_aside(r, slot);
-    gc::RtcwPlayerState& ps = state_of(r, slot);
-    for (int i = 0; i < 3; ++i) ps.origin[i] = seen.origin[i];
-    ps.origin[2] += kAbove;
-    rtcw_turn_view(r, slot, seen.view_angles);
+  } else if ((pressed & gc::kRtcwButtonActivate) != 0) {
+    let_go_of(r, slot);
   }
   if (waits && f.watching != RtcwWatching::kFollow) {
     // With nobody of its side to look through it hangs where it fell, but its commands count: a
@@ -500,12 +566,18 @@ void rtcw_match_frame(RtcwGameRules& r) {
     }
     for (int32_t& until : state_of(r, slot).powerups)
       if (until < r.game.level_time) until = 0;
+    // Told until he is next heard from, when he is shown anew.
+    constexpr int32_t kUnheardMs = 1000;
+    if (!rtcw_match_in_limbo(r, slot) &&
+        r.game.level_time - state_of(r, slot).command_time > kUnheardMs)
+      r.game.ents[size_t(slot)].s.flags |= gc::kRtcwFlagUnheard;
   }
   for (int slot = 0; slot < int(r.seats.size()); ++slot)
     if (r.seats[size_t(slot)].state == RtcwSeatState::kPlaying &&
         (rtcw_match_in_limbo(r, slot) || fighter_of(r, slot).watching == RtcwWatching::kFollow))
       look_through(r, slot);
   rtcw_match_votes_frame(r);
+  rtcw_match_where_frame(r);
 }
 
 void rtcw_match_left(RtcwGameRules& r, int slot) {
@@ -523,6 +595,7 @@ bool rtcw_match_typed(RtcwGameRules& r, int slot, const std::vector<std::string_
     rtcw_match_tell_scores(r, slot);
     return true;
   }
+  if (rtcw_match_talk_typed(r, slot, words)) return true;
   if (rtcw_match_at_end(r) && !g3::same_word(words[0], "team")) return true;
   if (rtcw_match_vote_typed(r, slot, words)) return true;
   if (g3::same_word(words[0], "kill")) {
@@ -535,16 +608,7 @@ bool rtcw_match_typed(RtcwGameRules& r, int slot, const std::vector<std::string_
     if (words.size() == 2) f.objective = number_of(words[1]);
     return true;
   }
-  if (g3::same_word(words[0], "follow")) {
-    if (words.size() == 2 && !fights(seat.team)) {
-      const int who = number_of(words[1]);
-      if (who >= 0 && who < int(r.seats.size()) && may_follow(r, slot, who)) {
-        f.watching = RtcwWatching::kFollow;
-        f.follows = who;
-      }
-    }
-    return true;
-  }
+  if (follow_typed(r, slot, words)) return true;
   if (!g3::same_word(words[0], "team")) return false;
   if (words.size() < 2) {
     static constexpr std::string_view kSides[] = {"Free", "Red", "Blue", "Spectator"};

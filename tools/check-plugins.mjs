@@ -269,19 +269,14 @@ const SHAPE = [
 // request that adds a system's folder lands without touching this file; whoever edits this file
 // next takes the line out.
 const KNOWN_GAPS = {
-  // Return to Castle Wolfenstein: the module has its defs only; each seam comes with its system.
+  // Return to Castle Wolfenstein, still being filled in: each line names the row that closes it.
   rtcw: {
-    "hud/": "M77 (built as the game's systems land)",
-    "menu/": "M77 (built as the game's systems land)",
-    "bots/": "M77 (built as the game's systems land)",
-    "net rows": "M77 (built as the game's systems land)",
-    "server rows": "M77 (built as the game's systems land)",
-    "bots rows": "M77 (built as the game's systems land)",
-    "cvars": "M77 (built as the game's systems land)",
-    "net cvars": "M77 (built as the game's systems land)",
-    "OwnLook": "M77 (built as the game's systems land)",
-    "effects row": "M77 (built as the game's systems land)",
-    "TV in net/": "M77 (built as the game's systems land)",
+    "bots/": "M77k (its bots play a match from server/ today; the seam that seats them elsewhere is left)",
+    "server rows": "M77k",
+    "bots rows": "M77k",
+    "cvars": "M77j (its settings stand in two files, neither by the shape's name)",
+    "net cvars": "M77j",
+    "TV in net/": "M77k",
   },
 };
 // The games being ported now: a line left behind for a closed gap warns. A game leaves this set with
@@ -333,8 +328,8 @@ for (const id of STILL_FILLING) {
 // (docs/porting-games.md § The shell is the default). KNOWN_DEFAULTS lists each one there is
 // today, with the row that ends it or why it is not a default: a hit not listed fails, and so
 // does a listed one that is gone, until its line is taken out (the list only shrinks).
-const GAME_WORD = "(?:quake|q1|qw|nq|q2|q3|quake2|quake3|quakeworld)";
-const GAME_TEXT = '"(?:q1|qw|nq|q2|q3|quake|quake2|quake3|quakeworld|id1|baseq2|baseq3)"';
+const GAME_WORD = "(?:quake|q1|qw|nq|q2|q3|rtcw|quake2|quake3|quakeworld)";
+const GAME_TEXT = '"(?:q1|qw|nq|q2|q3|rtcw|quake|quake2|quake3|quakeworld|id1|baseq2|baseq3)"';
 const GAME_DEFAULTS = [
   ["a default naming a game", new RegExp(`\\b[\\w:<>]+[\\s*&]+\\w+\\s*=\\s*(?:\\w+::${GAME_WORD}|${GAME_TEXT})\\s*[;,)]`)],
   ["a fallback naming a game", new RegExp(`(?:\\?[^:;]*:\\s*|value_or\\(\\s*)(?:\\w+::${GAME_WORD}|${GAME_TEXT})\\s*[;)]`)],
@@ -343,7 +338,7 @@ const GAME_DEFAULTS = [
 // A function's last word naming a game (its `return` right before the function's closing brace):
 // what every other case falls back to.
 const LAST_RETURN = new RegExp(`^\\s*return\\s+(?:\\w+::${GAME_WORD}|${GAME_TEXT})\\s*;`);
-const SHARED_SKIP = new Set(["q1", "q2", "q3", "labs", "bots", "assets", "content", "mods"]);
+const SHARED_SKIP = new Set(["q1", "q2", "q3", "rtcw", "labs", "bots", "assets", "content", "mods"]);
 const KNOWN_DEFAULTS = [
   ["classic/flash_blend.hpp", "game = FlashGame::quake", "not a default: the flash is Quake's and QuakeWorld's alone (its enum names only those two)"],
   ["classic/weapon_predict.hpp", "WeaponRules::quake", "not a default: the prediction is Quake's and its mission packs' alone (its enum names only those)"],

@@ -40,6 +40,21 @@ bool rtcw_glow_in_view(const RtcwSceneGlow& glow, const RtcwGlowEye& eye, float 
   return off > 0 && off <= reach && ahead > kCone * off;
 }
 
+bool rtcw_box_between(const RtcwSceneBox& box, const float (&from)[3], const float (&to)[3]) {
+  float in = 0, out = 1;  // the share of the way at which it is entered and left
+  for (size_t i = 0; i < 3; ++i) {
+    const float way = to[i] - from[i];
+    if (way == 0) {
+      if (from[i] < box.least[i] || from[i] > box.most[i]) return false;
+      continue;
+    }
+    const float a = (box.least[i] - from[i]) / way, b = (box.most[i] - from[i]) / way;
+    in = std::max(in, std::min(a, b));
+    out = std::min(out, std::max(a, b));
+  }
+  return in <= out;
+}
+
 bool rtcw_looks_at(const RtcwGlowEye& eye, const float (&at)[3]) {
   constexpr float kNear = 255, kWide = 0.94f, kNarrows = 0.057f;
   float ahead = 0, square = 0;
