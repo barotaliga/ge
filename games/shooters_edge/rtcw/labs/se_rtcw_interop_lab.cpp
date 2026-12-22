@@ -342,9 +342,9 @@ bool reads_script(gl::Lab& lab, const std::string& path, std::vector<Line>& scri
     std::istringstream words(row);
     Line line;
     if (!(words >> line.at_s >> line.who >> line.word) || line.who < 1 || line.who > 16) {
-      lab.fail("se-rtcw-interop: line " + std::to_string(number) + " of " + path + " reads '" +
-                   row + "'",
-               "next: write `<seconds> <player 1 to 16> <word> <rest>`");
+      std::string what = "se-rtcw-interop: line " + std::to_string(number);
+      what.append(" of ").append(path).append(" reads '").append(row).append("'");
+      lab.fail(what, "next: write `<seconds> <player 1 to 16> <word> <rest>`");
       return false;
     }
     line.who--;

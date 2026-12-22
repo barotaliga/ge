@@ -160,7 +160,7 @@ TEST(what_happens_to_the_objective_is_told_and_answered) {
 
 TEST(an_objective_blown_by_its_ground_counts_for_the_side_that_blew_it) {
   Match m;
-  sv::rtcw_use_named(*m.rules, "bridge", 0, 1);  // the ground dynamite went off on names it
+  sv::rtcw_use_named(*m.rules, "bridge", -1, 1);  // the ground dynamite went off on names it
   m.frames(50);
   CHECK(sv::rtcw_match_winner(*m.rules) == 1);
   CHECK(m.rules->match.round.ended);
