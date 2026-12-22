@@ -10,6 +10,7 @@
 #include "audio/meter.hpp"
 #include "audio/synth.hpp"
 #include "audio/wav.hpp"
+#include "core/math.hpp"
 #include "core/num_text.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -80,7 +81,7 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
   }
   const auto along = [&](float f, int k) { return a[k] + (b[k] - a[k]) * f; };
   // A place on the cast's row: the walk's own, drawn in round its middle when it is long.
-  const float drawn = std::min(1.0f, 220 / std::hypot(b[0] - a[0], b[1] - a[1]));
+  const float drawn = std::min(1.0f, float(220 / ge::core::hypot(b[0] - a[0], b[1] - a[1])));
   const auto row = [&](float f, int k) { return along(0.5f + (f - 0.5f) * drawn, k); };
   const float mid[3] = {along(0.5f, 0), along(0.5f, 1), a[2]};
   Eye eye;

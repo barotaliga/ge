@@ -17,6 +17,7 @@
 #include "brush/map.hpp"
 #include "brush/survey.hpp"
 #include "core/libm/libm.hpp"
+#include "core/math.hpp"
 
 namespace shooters_edge::labs {
 
@@ -84,7 +85,7 @@ inline bool find_walk(const br::Map& m, int c, float a[3], float b[3], float wad
         }
         while (contents(m, x, y, z + 2) == c) z += 2;
         if (contents(m, x, y, z + 2) != kEmpty) continue;
-        if (near != nullptr && std::hypot(x - near[0], y - near[1]) > 160) continue;
+        if (near != nullptr && ge::core::hypot(x - near[0], y - near[1]) > 160) continue;
         for (int k = 0; k < 8; ++k) {
           const double ang = k * kPi / 4;
           const float dx = static_cast<float>(libm::cos(ang)),
