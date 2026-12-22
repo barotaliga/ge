@@ -40,7 +40,7 @@ struct RtcwGame {
   std::vector<RtcwEnt> ents;                                  // by entity number
   std::vector<gc::RtcwPlayerState> clients;                   // by slot
   std::vector<RtcwSpEntity> sp;                               // what the map said of each
-  std::vector<RtcwGunPost> guns;                              // single player's mounted guns
+  std::vector<RtcwGunPost> guns;                              // the mounted guns
   RtcwSpace* space = nullptr;                                 // null until the server links one
   // What the clients' bodies play; the server hands in where its files are read from.
   RtcwBodyAnims anims;

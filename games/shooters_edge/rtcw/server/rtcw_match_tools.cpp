@@ -16,12 +16,11 @@
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_grounds.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
 
 namespace shooters_edge::server {
 
 namespace {
-
-constexpr int32_t kKeptMountedGun = 12;  // the kept value that says its hands are on one
 
 gc::RtcwPlayerState& state_of(RtcwGameRules& r, int32_t slot) {
   return r.game.clients[size_t(slot)];
@@ -30,7 +29,8 @@ gc::RtcwPlayerState& state_of(RtcwGameRules& r, int32_t slot) {
 int32_t side_of(const RtcwGameRules& r, int32_t slot) { return r.seats[size_t(slot)].team; }
 
 // What `slot` reaches straight ahead from its eyes, `lean` counted, past the entity `past`.
-RtcwTrace reached(RtcwGameRules& r, int32_t slot, float reach, bool lean, int32_t past) {
+RtcwTrace reached(RtcwGameRules& r, int32_t slot, float reach, bool lean, int32_t past,
+                  int32_t also = 0) {
   const gc::RtcwPlayerState& ps = state_of(r, slot);
   const sh::ViewAxes way =
       sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
@@ -38,7 +38,7 @@ RtcwTrace reached(RtcwGameRules& r, int32_t slot, float reach, bool lean, int32_
       sh::Vec3f{ps.origin[0], ps.origin[1], ps.origin[2] + float(ps.view_height)} +
       way.right * (lean ? ps.lean : 0);
   return ge::gen3::space_trace(r.space, r.game.ents.data(), eye, {}, {}, eye + way.forward * reach,
-                               past, gc::rtcw_mask_shot(false));
+                               past, gc::rtcw_mask_shot(false) | also);
 }
 
 void inject(RtcwGameRules& r, int32_t slot) {
@@ -128,7 +128,9 @@ void defuse(RtcwGameRules& r, RtcwMissileInAir& m, int32_t slot) {
 void work(RtcwGameRules& r, int32_t slot) {
   constexpr float kReach = 64;
   constexpr int32_t kNoImpact = 0x10;
-  if (state_of(r, slot).persistant[kKeptMountedGun] != 0) return;
+  if (state_of(r, slot).persistant[kRtcwMpKeptMountedGun] != 0) return;
+  const RtcwTrace first = reached(r, slot, kReach, false, slot, gc::kRtcwTrigger);
+  if (first.fraction < 1 && rtcw_match_gun_mend(r, first.entity, slot)) return;
   RtcwTrace met = reached(r, slot, kReach, false, slot);
   // Someone standing over it is reached past.
   if (met.fraction < 1 && rtcw_is_body(r, met.entity)) {

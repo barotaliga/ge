@@ -8,8 +8,7 @@
 //   Either takes a few seconds of work. Armed, it bursts half a minute later; armed near an
 //   objective of the other side, or the enemy's defused near one, it is news to everyone
 //   (rtcw_match_grounds.hpp).
-//
-// Not yet: the pliers mending a broken mounted gun, until a match has those.
+//   They also mend a broken mounted gun (rtcw_match_mounted.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's medic syringe and engineer pliers: revive, arm, defuse
 // ge:keywords rtcw match medic-syringe revive engineer pliers arm-dynamite defuse class-weapon

@@ -17,6 +17,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_arms.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
 
 namespace shooters_edge::server {
 
@@ -275,6 +276,8 @@ void rtcw_fire_events(RtcwGameRules& r, int32_t slot, int32_t events_before) {
     if (shot == gc::kRtcwSpEventFire || shot == gc::kRtcwSpEventFireLeft ||
         shot == gc::kRtcwSpEventFireLast)
       fire(r, slot);
+    else if (!r.game.single() && event == gc::kRtcwMpEventFireMountedGun)
+      rtcw_match_gun_fire(r, slot);
     else if (r.game.single() && event == gc::kRtcwSpEventGrenadeSuicide)
       rtcw_kill(r, slot, gc::kRtcwDeathSuicide);
   }

@@ -20,6 +20,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_votes.hpp"
 
@@ -136,6 +137,8 @@ void rtcw_match_die(RtcwGameRules& r, const RtcwBlow& blow) {
   r.match.players[size_t(blow.target)].held = ps.weapon_state == gc::kRtcwMpHandsDropping
                                                   ? r.seats[size_t(blow.target)].last.weapon
                                                   : ps.weapon;
+  // One at a mounted gun has nothing in its hands to drop.
+  if (ps.persistant[kRtcwMpKeptMountedGun] != 0) r.match.players[size_t(blow.target)].held = 0;
   rtcw_match_let_go(r, blow.target);
   std::fill(std::begin(ps.powerups), std::end(ps.powerups), 0);
   ps.maxs[2] = e.r.maxs.z = kLyingTop;

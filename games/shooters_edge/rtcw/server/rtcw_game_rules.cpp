@@ -30,6 +30,7 @@
 #include "shooters_edge/rtcw/server/rtcw_match_grounds.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
@@ -295,6 +296,7 @@ gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
     rules.lieutenant_charge_ms = r.set.lieutenant_charge_ms;
   }
   gc::RtcwMove m;
+  if (!single) m.gun = rtcw_match_gun_hold(r, slot);
   m.cmd = cmd;
   m.old_cmd = last;
   m.dice = {&r.dice, roll};
@@ -384,6 +386,7 @@ bool use_area(RtcwGameRules& r, int32_t entity, int slot, RtcwDoorManner manner)
 
 // The player's activate button went down in `cmd`.
 void use_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
+  if (!r.game.single() && rtcw_match_gun_leave(r, slot)) return;
   const RtcwTrace ahead = reach_of(r, slot);
   if ((ahead.surface_flags & kSurfaceNoImpact) != 0) return;
   if (rtcw_furniture_ahead(r, ahead, slot)) return;
@@ -391,12 +394,13 @@ void use_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
     if (r.game.single()) rtcw_campaign_used(r.game, r.campaign, ahead.entity, slot);
     return;
   }
-  if (rtcw_mounted_activate(r, ahead.entity, slot)) {
+  if (r.game.single() ? rtcw_mounted_activate(r, ahead.entity, slot)
+                      : rtcw_match_gun_take(r, ahead.entity, slot)) {
     open_named_doors(r);
     settle_doors(r);
     return;
   }
-  rtcw_mounted_leave(r, slot);
+  if (r.game.single()) rtcw_mounted_leave(r, slot);
   if (rtcw_item_activate(r, ahead.entity, slot) || rtcw_fitting_ahead(r, ahead.entity, slot))
     return;
   if (use_area(r, ahead.entity, slot,
@@ -510,7 +514,7 @@ void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched)
   rtcw_furniture_moved(r, slot, touched);
   for (const int32_t entity : touched) rtcw_flag_touched(r, entity, slot);
   rtcw_switches_touched(r, slot);
-  rtcw_mounted_touch(r, slot);
+  r.game.single() ? rtcw_mounted_touch(r, slot) : rtcw_match_gun_touch(r, slot);
   use_as_characters(r);
   rtcw_items_reached(r, slot);
   open_named_doors(r);
@@ -534,8 +538,8 @@ void spawn_block(RtcwGameRules& r, const RtcwSpEntity& e) {
   } else if (e.item > 0) {
     rtcw_item_spawn(r, e);
   } else if (!rtcw_ground_spawn(r, e) && !rtcw_flag_spawn(r, e) && !rtcw_break_spawn(r, e) &&
-             !(r.game.single() && rtcw_mounted_spawn(r, e)) && !rtcw_switch_spawn(r, e) &&
-             !rtcw_fitting_spawn(r, e) && !rtcw_device_spawn(r, e) && !rtcw_swarm_spawn(r, e)) {
+             !rtcw_mounted_spawn(r, e) && !rtcw_switch_spawn(r, e) && !rtcw_fitting_spawn(r, e) &&
+             !rtcw_device_spawn(r, e) && !rtcw_swarm_spawn(r, e)) {
     rtcw_furniture_spawn(r, e);
   }
 }
@@ -723,7 +727,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
   settle_doors(r);
   rtcw_missiles_frame(r);
-  rtcw_mounted_frame(r);
+  r.game.single() ? rtcw_mounted_frame(r) : rtcw_match_guns_frame(r);
   rtcw_switches_frame(r);
   rtcw_fittings_frame(r);
   rtcw_devices_frame(r);

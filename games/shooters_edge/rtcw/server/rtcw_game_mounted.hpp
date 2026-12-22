@@ -18,6 +18,9 @@
 //   off at once and nobody takes it again. Naming the gun (`rtcw_mounted_use`) throws its user off
 //   too.
 //
+// A match's guns are spawned, broken and named here too; how they are held is
+// rtcw_match_mounted.hpp's.
+//
 // Not yet: the client's own view behind the gun, and the crosshair's hint over it.
 //
 // ge:summary Return to Castle Wolfenstein's mounted guns in the campaign: taken, turned, fired,
