@@ -104,6 +104,10 @@ struct PostSettings {
   bool bloom_switch = false;
 };
 
+// The effects only some frames have: `set_post_view`, `set_post_ripple`, `set_post_warp` and
+// `set_post_edge_blend`.
+inline constexpr uint32_t kPassingView = 1, kPassingRipple = 2, kPassingWarp = 4, kPassingEdge = 8;
+
 struct Post {
   PostSettings settings;
   wgpu::BindGroupLayout layout;
@@ -118,10 +122,14 @@ struct Post {
   wgpu::Texture flat;  // 1 x 1 depth: the depth the pass reads when nothing blurs
   wgpu::TextureView flat_view;
   wgpu::Buffer look;  // PostLook's strengths, as the shader reads them
-  uint32_t p_draw = 0;
-  uint32_t p_dry = 0;    // the bloom compiled out (PostSettings::bloom_switch)
-  bool has_dry = false;  // p_dry was built
-  bool bloom_on = true;  // which of the two draws (set_post_bloom)
+  // Each pipeline twice: [0] with none of the passing effects' code, [1] with all of it.
+  uint32_t p_draw[2] = {};
+  uint32_t p_dry[2] = {};  // the bloom compiled out (PostSettings::bloom_switch)
+  bool has_dry = false;    // p_dry was built
+  bool bloom_on = true;    // which of the two draws (set_post_bloom)
+  // The passing effects on now, a bit each (kPassing...), kept by their setters beside the uniform
+  // they write: none on, the pass draws with the pipeline that lacks their code.
+  mutable uint32_t passing = 0;
 };
 
 // Add the post pipeline for an output of `format` to the manifest; the grade starts as the
