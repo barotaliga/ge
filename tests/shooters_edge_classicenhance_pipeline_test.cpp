@@ -52,6 +52,7 @@
 #include "vfs/zip.hpp"
 
 namespace ce = ge::classicenhance;
+using ce::Stage;
 namespace fs = std::filesystem;
 
 namespace {
@@ -96,6 +97,18 @@ std::vector<uint8_t> fixture_pack() {
   return out;
 }
 
+// The run's result for one stage.
+const ce::StageResult& of(const ce::RunReport& report, ce::Stage stage) {
+  return report.stages.at(size_t(stage));
+}
+
+// Whether the run found every stage up to date (the redrawn walls only when asked for).
+bool all_current(const ce::RunReport& report) {
+  for (const ce::StageResult& r : report.stages)
+    if (r.ran || (r.note != "up to date" && r.stage != ce::Stage::redrawn)) return false;
+  return report.stages.size() == std::size(ce::kStages);
+}
+
 // Whether `report`'s run ran exactly the stages of `asked`.
 bool ran_only(const ce::RunReport& report, std::initializer_list<ce::Stage> asked) {
   for (const ce::StageResult& r : report.stages)
@@ -131,7 +144,6 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   const fs::path dir = ge::classic::pack_dir(root, sha);
   CHECK(report.dir == dir);
   // Every stage but the redrawn walls, which today's upscalers never ask for.
-  using ce::Stage;
   CHECK(ran_only(report, {Stage::pack, Stage::textures, Stage::lightmaps, Stage::sounds,
                           Stage::models, Stage::pictures}));
   for (const ce::StageResult& r : report.stages) CHECK(r.files > 0 || !r.ran);
@@ -210,8 +222,7 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   // A rerun skips every stage; a new scale reruns the textures, the rebake that reads their
   // colours and the pictures upscaled at it; --force reruns all.
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
-  for (const ce::StageResult& r : report.stages)
-    CHECK(!r.ran && (r.note == "up to date" || r.stage == Stage::redrawn));
+  CHECK(all_current(report));
   // The upscaler that draws the walls apart (r_upscaler 2) runs its own stage and no other, into
   // its own folder and record; back to the default, everything is still current.
   const std::string enhanced = read_text(dir / "textures" / "index.txt");
@@ -415,9 +426,10 @@ TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_re
   opts.sounds.extend = 0;  // keep the fixture quick
   ce::RunReport report;
   CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
-  CHECK(report.stages.size() == 6);
+  CHECK(report.stages.size() == std::size(ce::kStages));
   const fs::path dir = report.dir;
   for (const ce::StageResult& r : report.stages) {
+    if (r.stage == Stage::redrawn) continue;  // the default upscaler has no walls of its own
     const bool left = r.stage == ce::Stage::sounds;
     CHECK_MSG(r.ran && (left ? r.files == 0 && r.note.find("left as the packs hold them") == 0
                              : r.files > 0),
@@ -437,7 +449,7 @@ TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_re
   }
   // A rerun skips every stage, the left one too.
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
-  for (const ce::StageResult& r : report.stages) CHECK(!r.ran && r.note == "up to date");
+  CHECK(all_current(report));
   ge::test::clear_dir(root);
 }
 
@@ -563,10 +575,12 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
   opts.sounds.extend = 0;  // keep the fixture quick
   ce::RunReport report;
   CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
-  CHECK(report.stages.size() == 6);
-  CHECK(report.stages[0].ran && report.stages[1].ran && report.stages[1].files > 0);
+  CHECK(report.stages.size() == std::size(ce::kStages));
+  CHECK(of(report, Stage::pack).ran && of(report, Stage::textures).ran &&
+        of(report, Stage::textures).files > 0);
   // The map's light rebaked over its 46 faces and patches, a place for every vertex.
-  CHECK_MSG(report.stages[2].ran && report.stages[2].files == 1, report.stages[2].note);
+  CHECK_MSG(of(report, Stage::lightmaps).ran && of(report, Stage::lightmaps).files == 1,
+            of(report, Stage::lightmaps).note);
   {
     std::ifstream f(report.dir / "lightmaps" / "halls.gerb", std::ios::binary);
     const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),
@@ -576,8 +590,9 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
     CHECK(baked.width > 0 && !baked.lm.empty() && baked.bounce.size() == baked.rgb9e5.size());
   }
   // The sound at 48 kHz under its own path; the file that is no sound left as it is.
-  CHECK_MSG(report.stages[3].ran && report.stages[3].files == 2, report.stages[3].note);
-  CHECK(report.stages[3].note.find("1 that do not read") != std::string::npos);
+  CHECK_MSG(of(report, Stage::sounds).ran && of(report, Stage::sounds).files == 2,
+            of(report, Stage::sounds).note);
+  CHECK(of(report, Stage::sounds).note.find("1 that do not read") != std::string::npos);
   {
     std::ifstream f(report.dir / "sounds" / "world" / "deep" / "hum.wav", std::ios::binary);
     const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(f), {}};
@@ -586,9 +601,9 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
     CHECK(got.rate == 48000);
   }
   // The model's skin enhanced the textures' way, under the skins' folder by its path.
-  CHECK_MSG(
-      report.stages[4].ran && report.stages[4].note.find(" model skins at ") != std::string::npos,
-      report.stages[4].note);
+  CHECK_MSG(of(report, Stage::models).ran &&
+                of(report, Stage::models).note.find(" model skins at ") != std::string::npos,
+            of(report, Stage::models).note);
   {
     const fs::path at =
         report.dir / "skins" / ge::classic::safe_name("models/players/fixture/body");
@@ -606,9 +621,10 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
   }
   // The 2D pictures at the textures' scale, their soft alpha kept, read back by name; the one
   // that does not read left out.
-  CHECK_MSG(report.stages[5].ran && report.stages[5].note.find("2 pictures") == 0,
-            report.stages[5].note);
-  CHECK(report.stages[5].note.find("1 that do not read") != std::string::npos);
+  CHECK_MSG(
+      of(report, Stage::pictures).ran && of(report, Stage::pictures).note.find("2 pictures") == 0,
+      of(report, Stage::pictures).note);
+  CHECK(of(report, Stage::pictures).note.find("1 that do not read") != std::string::npos);
   {
     ge::assets::Image sheet;
     CHECK(ge::classic::cached_picture(report.dir, "gfx/2d/bigchars", 32, 32, &sheet) == 2);
@@ -633,13 +649,9 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
     if (albedo) CHECK(albedo->width == t.width * 2 && albedo->height == t.height * 2);
     CHECK(index.find(t.name + " ") != std::string::npos);
   }
-  // A rerun finds the textures and the light current.
+  // A rerun finds every stage current.
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
-  CHECK(!report.stages[1].ran && report.stages[1].note == "up to date");
-  CHECK(!report.stages[2].ran && report.stages[2].note == "up to date");
-  CHECK(!report.stages[3].ran && report.stages[3].note == "up to date");
-  CHECK(!report.stages[4].ran && report.stages[4].note == "up to date");
-  CHECK(!report.stages[5].ran && report.stages[5].note == "up to date");
+  CHECK(all_current(report));
   ge::test::clear_dir(game);
   ge::test::clear_dir(root);
 }
