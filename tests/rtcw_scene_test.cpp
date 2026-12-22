@@ -101,6 +101,28 @@ TEST(a_player_is_drawn_by_its_look_unless_it_is_hidden_or_unknown) {
   CHECK(s.figures[1].angles[1] == 90.0f);
 }
 
+TEST(a_shot_told_is_the_figures_and_not_another_event) {
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
+  gc::RtcwEntityState guard = told(3, 1);
+  guard.client = 3;
+  guard.event_sequence = 258;  // sent as a byte
+  guard.events[0] = 39 | 0x100;
+  guard.events[1] = 38;
+  const cl::RtcwScene s = drawn(book, {guard});
+  CHECK(s.figures.size() == size_t{1});
+  if (s.figures.empty()) return;
+  CHECK(s.figures[0].events == 2);
+  CHECK(s.figures[0].shots == 1);
+}
+
+TEST(a_rifle_flashes_a_sten_only_lights_and_a_knife_does_neither) {
+  const std::vector<cl::RtcwSceneHeld> held = cl::rtcw_scene_held(gc::RtcwRelease::kSingle);
+  CHECK(held[gc::kRtcwWeaponMauser].flashes && held[gc::kRtcwWeaponMauser].light[0] == 1);
+  CHECK(!held[gc::kRtcwWeaponSten].flashes && held[gc::kRtcwWeaponSten].light[0] == 1);
+  CHECK(!held[gc::kRtcwWeaponKnife].flashes && held[gc::kRtcwWeaponKnife].light[0] == 0);
+  CHECK(held[gc::kRtcwWeaponTesla].steady);
+}
+
 TEST(a_gun_lies_larger_on_its_side_and_other_items_stand) {
   const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
   gc::RtcwEntityState gun = told(70, 2), food = told(71, 2);

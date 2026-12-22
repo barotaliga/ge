@@ -8,11 +8,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <string_view>
 
 #include "core/libm/libm.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/path.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
@@ -237,6 +239,13 @@ void add_figure(Told& t) {
   f.weapon = t.s.weapon;
   f.damage = t.s.damage_flags;
   f.flags = t.s.flags;
+  const bool wire = t.in.wire;
+  for (const int32_t shot :
+       {gc::kRtcwSpEventFire, gc::kRtcwSpEventFireLeft, gc::kRtcwSpEventFireLast})
+    for (size_t n = 0; n < std::size(t.s.events); ++n)
+      if ((t.s.events[n] & 0xff) == (wire ? gc::rtcw_mp_event(shot) : shot))
+        f.shots = static_cast<uint8_t>(f.shots | (1U << n));
+  f.events = t.s.event_sequence & 0xff;
   f.dead = (t.s.flags & gc::kRtcwFlagDead) != 0;
   f.own = t.s.number == t.in.own_client;
   t.out.figures.push_back(f);
@@ -358,6 +367,43 @@ RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, RtcwRelease re
   return book;
 }
 
+namespace {
+
+// The weapons that burn powder, by each release's numbers.
+constexpr auto kGuns = std::to_array<int32_t>(
+    {gc::kRtcwWeaponLuger, gc::kRtcwWeaponMp40, gc::kRtcwWeaponMauser, gc::kRtcwWeaponFg42,
+     gc::kRtcwWeaponVenom, gc::kRtcwWeaponColt, gc::kRtcwWeaponThompson, gc::kRtcwWeaponGarand,
+     gc::kRtcwWeaponSniperrifle, gc::kRtcwWeaponSnooperscope, gc::kRtcwWeaponFg42scope,
+     gc::kRtcwWeaponSten, gc::kRtcwWeaponSilencer, gc::kRtcwWeaponAkimbo});
+constexpr auto kMpGuns = std::to_array<int32_t>(
+    {gc::kRtcwMpWeaponLuger, gc::kRtcwMpWeaponMp40, gc::kRtcwMpWeaponMauser, gc::kRtcwMpWeaponFg42,
+     gc::kRtcwMpWeaponVenom, gc::kRtcwMpWeaponColt, gc::kRtcwMpWeaponThompson,
+     gc::kRtcwMpWeaponGarand, gc::kRtcwMpWeaponSniperrifle, gc::kRtcwMpWeaponSnooperscope,
+     gc::kRtcwMpWeaponFg42scope, gc::kRtcwMpWeaponSten, gc::kRtcwMpWeaponSilencer,
+     gc::kRtcwMpWeaponAkimbo});
+
+// What shows at a weapon's muzzle as it fires.
+void set_fire(RtcwRelease release, int32_t weapon, RtcwSceneHeld& held) {
+  const bool single = release == RtcwRelease::kSingle;
+  const auto is = [&](int32_t sp, int32_t mp) { return weapon == (single ? sp : mp); };
+  const auto lit = [&held](float r, float g, float b) {
+    held.light[0] = r, held.light[1] = g, held.light[2] = b;
+  };
+  const std::span<const int32_t> guns = single ? std::span(kGuns) : std::span(kMpGuns);
+  if (std::find(guns.begin(), guns.end(), weapon) != guns.end()) {
+    held.flashes = !is(gc::kRtcwWeaponSten, gc::kRtcwMpWeaponSten);
+    lit(1, 0.6f, 0.23f);
+  } else if (is(gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust)) {
+    held.flashes = true;
+    lit(0.75f, 0.3f, 0);
+  } else if (is(gc::kRtcwWeaponTesla, gc::kRtcwMpWeaponTesla)) {
+    held.steady = true;
+    lit(0.2f, 0.6f, 1);
+  }
+}
+
+}  // namespace
+
 std::vector<RtcwSceneHeld> rtcw_scene_held(RtcwRelease release) {
   const int32_t venom = release == RtcwRelease::kSingle ? int32_t{gc::kRtcwWeaponVenom}
                                                         : int32_t{gc::kRtcwMpWeaponVenom};
@@ -371,6 +417,7 @@ std::vector<RtcwSceneHeld> rtcw_scene_held(RtcwRelease release) {
     held.gun = item.models[0];
     held.skeletal = item.models[2];
     held.spun_barrel = item.tag == venom;
+    set_fire(release, item.tag, held);
   }
   return out;
 }

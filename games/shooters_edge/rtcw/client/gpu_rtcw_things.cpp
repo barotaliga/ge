@@ -40,9 +40,11 @@ constexpr uint32_t kFigures = 32, kModels = 192;
 // The most glows a frame weighs: the first told of those the eye looks towards, seen or not.
 // Past it none is drawn, so a hall of lamps shows the lights its maker saw.
 static constexpr uint32_t kGlows = 32;
-constexpr float kLitOver = 31;     // a figure's light is read this far over its origin
-constexpr float kFigureBall = 48;  // the ball a figure's fog is picked by
-constexpr float kLeastLight = 32;  // the light the kit adds to everything, of 255
+constexpr float kLitOver = 31;      // a figure's light is read this far over its origin
+constexpr float kFigureBall = 48;   // the ball a figure's fog is picked by
+constexpr int32_t kFlashMs = 30;    // a shot's flame and light stay this long
+constexpr int32_t kFiring = 0x100;  // the flag of one whose trigger is held
+constexpr float kLeastLight = 32;   // the light the kit adds to everything, of 255
 
 struct Size {
   uint32_t meshes = 0, vertices = 0, indices = 0;
@@ -77,7 +79,8 @@ class RtcwThings final : public WorldThings {
   ba::MeshRoom room() const override {
     return {kFigures * figure_.meshes + kModels * model_.meshes + kGlows,
             kFigures * figure_.vertices + kModels * model_.vertices + kGlows * 4,
-            kFigures * figure_.indices + kModels * model_.indices + kGlows * 6, 0};
+            kFigures * figure_.indices + kModels * model_.indices + kGlows * 6,
+            ba::kMostMovingLights};
   }
   ThingsDrawn frame(const ThingsFrame& f) override;
   bool stood_in() const override { return stood_in_; }
@@ -95,7 +98,10 @@ class RtcwThings final : public WorldThings {
                    Figure& out);
   void learn(const ThingsRead& r, const gc::RtcwPosedFigure& posed);
   bool fits(const Size& more) const;
-  void add_figure(const ThingsFrame& f, const RtcwSceneFigure& told, int32_t now);
+  void pose_figure(const RtcwSceneFigure& told, int32_t now);
+  void add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
+                  const gc::RtcwPosedFigure& posed);
+  void add_light(const float (&at)[3], const float (&colour)[3], float reach);
   void add_model(const ThingsFrame& f, const RtcwSceneModel& told);
   bool in_sight(const RtcwScene& scene, const float (&eye)[3], const float (&at)[3]) const;
   void add_glows(const ThingsFrame& f, const RtcwScene& scene);
@@ -117,6 +123,11 @@ class RtcwThings final : public WorldThings {
   std::vector<ThingsCaster> casters_;
   g3::FrameEyes eyes_;
   ge::core::Rng dice_ = ge::core::make_rng(1);
+  std::vector<RtcwSceneHeld> weapons_;  // by weapon: what shows as it fires
+  std::vector<ba::MovingLight> lights_;
+  // The frame's figures as posed, `standing_` of them: every light is known before one is lit.
+  std::vector<std::pair<const RtcwSceneFigure*, gc::RtcwPosedFigure>> posed_figures_;
+  size_t standing_ = 0;
   bool stood_in_ = false;
 };
 
@@ -160,7 +171,7 @@ void RtcwThings::read_figure(const ThingsRead& r, const g3::LodFind& find, std::
       release_, &out.figure, &why);
   if (!out.read) return;
   gc::RtcwFigurePose pose;
-  pose.timed = pose.blink = true;
+  pose.timed = pose.blink = pose.flash = true;
   if (const gc::RtcwArmourSet set = armour_of(model); set != gc::RtcwArmourSet::kNone) {
     gc::load_rtcw_armour(find, set, model, &out.armour);
     pose.armour = &out.armour;
@@ -190,7 +201,8 @@ void RtcwThings::read(const ThingsRead& r) {
   names_.assign(r.models.begin(), r.models.end());
   if (!looks_.empty() && looks_[0] == "multi") release_ = gc::RtcwRelease::kMulti;
   std::string why;
-  for (const RtcwSceneHeld& h : rtcw_scene_held(release_)) {
+  weapons_ = rtcw_scene_held(release_);
+  for (const RtcwSceneHeld& h : weapons_) {
     const gc::RtcwWeaponNames names{
         .third_person = h.gun, .skeletal = h.skeletal, .spun_barrel = h.spun_barrel};
     gc::RtcwHeldWeapon plain, skeletal;
@@ -221,7 +233,15 @@ bool RtcwThings::fits(const Size& more) const {
          used_.indices + more.indices <= most.indices;
 }
 
-void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told, int32_t now) {
+void RtcwThings::add_light(const float (&at)[3], const float (&colour)[3], float reach) {
+  if (lights_.size() >= ba::kMostMovingLights || colour[0] + colour[1] + colour[2] <= 0) return;
+  ba::MovingLight& light = lights_.emplace_back();
+  std::copy_n(at, 3, light.origin);
+  std::copy_n(colour, 3, light.colour);
+  light.radius = reach;
+}
+
+void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   if (told.look <= 0 || static_cast<size_t>(told.look) >= figures_.size() ||
       !figures_[static_cast<size_t>(told.look)].read) {
     stood_in_ = true;
@@ -229,9 +249,9 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told, i
   }
   const Figure& fig = figures_[static_cast<size_t>(told.look)];
   gc::RtcwFigurePose pose;
+  RtcwFigureMotion& motion = motions_[told.entity];
   step_rtcw_motion(
-      motions_[told.entity], told, fig.figure, now,
-      [this] { return ge::core::int_in(dice_, 0, 32767); }, &pose);
+      motion, told, fig.figure, now, [this] { return ge::core::int_in(dice_, 0, 32767); }, &pose);
   const std::vector<gc::RtcwHeldWeapon>& guns = fig.figure.files.skeletal ? skeletal_ : held_;
   // A gunner at a mounted gun has both hands on it.
   if (told.weapon > 0 && static_cast<size_t>(told.weapon) < guns.size() &&
@@ -241,8 +261,27 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told, i
     pose.armour = &fig.armour;
     pose.damage = told.damage;
   }
-  gc::pose_rtcw_figure(fig.figure, pose, &posed_);
-  const Size size = size_of(posed_);
+  const bool shot = motion.shot_ms >= 0 && now - motion.shot_ms < kFlashMs;
+  const RtcwSceneHeld* fire =
+      pose.weapon != nullptr ? &weapons_[static_cast<size_t>(told.weapon)] : nullptr;
+  if (fire != nullptr && fire->flashes && shot) {
+    pose.flash = true;
+    pose.flash_roll = static_cast<float>(ge::core::range(dice_, -10, 10));
+  }
+  if (standing_ == posed_figures_.size()) posed_figures_.emplace_back();
+  auto& [who, posed] = posed_figures_[standing_++];
+  who = &told;
+  gc::pose_rtcw_figure(fig.figure, pose, &posed);
+  if (fire != nullptr && !told.own && (shot || fire->steady) && (told.flags & kFiring) != 0) {
+    float at[3];
+    for (size_t i = 0; i < 3; ++i) at[i] = told.origin[i] + posed.muzzle[i];
+    add_light(at, fire->light, static_cast<float>(200 + ge::core::int_in(dice_, 0, 31)));
+  }
+}
+
+void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
+                            const gc::RtcwPosedFigure& posed) {
+  const Size size = size_of(posed);
   if (!fits(size)) return;
 
   const float lit[3] = {told.origin[0], told.origin[1], told.origin[2] + kLitOver};
@@ -254,7 +293,7 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told, i
     light.ambient_bytes[i] = static_cast<uint8_t>(light.ambient[i]);
   }
   const auto first = static_cast<uint32_t>(list_.size());
-  for (const gc::RtcwMesh& m : posed_.meshes) {
+  for (const gc::RtcwMesh& m : posed.meshes) {
     const auto row = materials_.find(m.material);
     if (row == materials_.end() || row->second == g3::kNoMaterial || m.indices.empty()) continue;
     ba::PlacedMesh mesh;
@@ -376,14 +415,19 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   eyes_.eye = ba::eye_of(*f.eye);
   eyes_.fov_y = f.eye->fov_y;
   eyes_.through = f.through;
-  for (const RtcwSceneFigure& told : scene->figures) add_figure(f, told, scene->time_ms);
+  lights_.clear();
+  standing_ = 0;
+  for (const RtcwSceneFigure& told : scene->figures) pose_figure(told, scene->time_ms);
+  list_.lights = lights_;
+  for (size_t i = 0; i < standing_; ++i)
+    add_figure(f, *posed_figures_[i].first, posed_figures_[i].second);
   for (const RtcwSceneModel& told : scene->models) add_model(f, told);
   add_glows(f, *scene);
   if (motions_.size() > size_t{4} * kFigures)
     std::erase_if(motions_, [&](const auto& kept) {
       return scene->time_ms - kept.second.seen_ms > 10000 || kept.second.seen_ms > scene->time_ms;
     });
-  return {list_.placed(), {}, casters_};
+  return {list_.placed(), lights_, casters_};
 }
 
 }  // namespace

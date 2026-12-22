@@ -116,6 +116,8 @@ struct RtcwMesh {
 
 struct RtcwPosedFigure {
   std::vector<RtcwMesh> meshes;
+  bool has_muzzle = false;  // a gun is in the hand
+  float muzzle[3] = {};     // where its flash hangs, in the figure's space
 };
 
 void pose_rtcw_figure(const RtcwFigure& figure, const RtcwFigurePose& pose, RtcwPosedFigure* out);

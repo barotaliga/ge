@@ -125,6 +125,11 @@ void step_rtcw_motion(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc
     m.speed = static_cast<float>(std::sqrt(dx * dx + dy * dy) * 1000.0 / static_cast<double>(ms));
   }
   m.seen_ms = now_ms;
+  // Those told since the last frame, no more than the ring holds. One met anew tells of nothing.
+  const int32_t since = fresh ? 0 : std::min((told.events - m.events) & 0xff, gc::kRtcwMaxEvents);
+  for (int32_t n = 1; n <= since; ++n)
+    if ((told.shots >> ((told.events - n) & (gc::kRtcwMaxEvents - 1)) & 1) != 0) m.shot_ms = now_ms;
+  m.events = told.events;
   std::copy_n(told.origin, 3, m.at);
 
   const gc::RtcwClip* legs = clip_of(look, told.legs_anim);

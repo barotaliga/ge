@@ -54,6 +54,9 @@ inline constexpr int32_t kRtcwSceneNumbered = 256;
 struct RtcwSceneHeld {
   std::string gun, skeletal;
   bool spun_barrel = false;
+  bool flashes = false;  // a flame at its muzzle as it fires
+  bool steady = false;   // lit for as long as it is fired, not shot by shot
+  float light[3] = {};   // its shot's light, red green blue; none at 0
 };
 
 struct RtcwSceneBook {
@@ -80,6 +83,10 @@ struct RtcwSceneFigure {
   float heading = 0;  // the legs' turn off the view, degrees
   int32_t legs_anim = 0, torso_anim = 0;
   int32_t weapon = 0, damage = 0, flags = 0;
+  // The events told of it so far, a byte's worth, and which of the last four were its shots (bit
+  // n: the ring's place n).
+  int32_t events = 0;
+  uint8_t shots = 0;
   bool dead = false, own = false;  // `own`: the viewer's body, drawn only in mirrors
 };
 

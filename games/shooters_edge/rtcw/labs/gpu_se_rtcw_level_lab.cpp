@@ -85,6 +85,7 @@ struct Level {
   shooters_edge::labs::RtcwLabWatched seen;
   bool in_scene = false;  // the last frame is seen through one
   std::string fault;
+  int shooter = -1;  // who fired on the last frame
 };
 
 std::unique_ptr<g3::Aas> bot_map_of(const cl::SearchPath& files, const std::string& name,
@@ -132,9 +133,25 @@ void keep_scene(Level& level) {
   cl::rtcw_scene(level.book, in, &level.scenes.back());
 }
 
+// Who but the player fired between the last two frames kept, -1 no one.
+int shooter_in(const Level& level) {
+  if (level.scenes.size() < 2) return -1;
+  const std::vector<cl::RtcwSceneHeld> held = cl::rtcw_scene_held(level.book.release);
+  const cl::RtcwScene &before = level.scenes[level.scenes.size() - 2], &last = level.scenes.back();
+  for (const cl::RtcwSceneFigure& f : last.figures) {
+    if (f.own || f.dead || !held[size_t(f.weapon) % held.size()].flashes) continue;
+    for (const cl::RtcwSceneFigure& was : before.figures)
+      if (was.entity == f.entity && was.events != f.events &&
+          ((f.shots >> ((f.events - 1) & 3)) & 1) != 0)
+        return f.entity;
+  }
+  return -1;
+}
+
 // The campaign's or a match's rules on `map`, run for `seconds` once the level has begun.
 Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::string& name,
-           bool multiplayer, double seconds, int32_t per_side, const std::string& kept) {
+           bool multiplayer, double seconds, int32_t per_side, const std::string& kept,
+           double wait_shot) {
   Level out;
   out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
   out.rules = std::make_unique<sv::RtcwGameRules>();
@@ -191,6 +208,13 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
     if (out.book.models.empty()) out.book = cl::rtcw_scene_book(r.texts, r.set.release, brushes);
     keep_scene(out);
   }
+  // Then on, if asked, until another than the player fires.
+  const int32_t latest = now + int32_t(wait_shot * 1000);
+  for (out.shooter = shooter_in(out); out.shooter < 0 && now < latest;
+       out.shooter = shooter_in(out)) {
+    step();
+    keep_scene(out);
+  }
   // Told once more: a figure or a model named meanwhile keeps its number.
   out.book = cl::rtcw_scene_book(r.texts, r.set.release, brushes);
   return out;
@@ -244,7 +268,11 @@ std::vector<Eye> eyes_of(const Level& level, int most, float far, float aspect) 
   }
   constexpr int kTurns = 8;
   static constexpr float kAway[kTurns] = {20, -20, 50, -50, 90, -90, 135, 180};
-  for (int slot = level.bots ? 0 : 1; slot < int(r.game.clients.size()); ++slot) {
+  std::vector<int> slots;
+  if (level.shooter >= 0) slots.push_back(level.shooter);
+  for (int slot = level.bots ? 0 : 1; slot < int(r.game.clients.size()); ++slot)
+    if (slot != level.shooter) slots.push_back(slot);
+  for (const int slot : slots) {
     if (int(out.size()) > most) break;
     const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
     if (!sv::rtcw_is_body(r, slot) || ps.stats[0] <= 0) continue;
@@ -286,7 +314,8 @@ void run(gl::Lab& lab) {
     return;
   }
   const Level level = play(files, *map, name, multiplayer, lab.arg_num("seconds"),
-                           std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"));
+                           std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
+                           lab.arg_num("wait-shot"));
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -416,6 +445,7 @@ const gl::LabSpec kSpec{
         {"far", "130", "how far from a body the eye stands, units"},
         {"bots", "4", "a match's bots a side"},
         {"bot-maps", "build/botmaps-rtcw", "where the game's maps' bot maps are kept once built"},
+        {"wait-shot", "0", "then played on for at most this long until a body fires, seconds"},
         {"looks", "both", "both | classic | modern"},
         {"width", "640", "the frame's width"},
         {"height", "480", "the frame's height"},

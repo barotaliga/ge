@@ -181,9 +181,11 @@ void add_weapon(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose
   if (!w.barrel.levels.empty())
     add_frames(w.barrel, rest, rolled_tag(w.gun, "tag_barrel", at, pose.barrel_roll), nullptr,
                "barrel", pose, out);
+  const Place muzzle = rolled_tag(w.gun, "tag_flash", at, pose.flash_roll);
+  out->has_muzzle = true;
+  std::copy_n(muzzle.origin.begin(), 3, out->muzzle);
   if (pose.flash && !w.flash.levels.empty())
-    add_frames(w.flash, rest, rolled_tag(w.gun, "tag_flash", at, pose.flash_roll), nullptr, "flash",
-               pose, out);
+    add_frames(w.flash, rest, muzzle, nullptr, "flash", pose, out);
 }
 
 void add_armour(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose,
@@ -250,6 +252,7 @@ morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms) {
 
 void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosedFigure* out) {
   out->meshes.clear();
+  out->has_muzzle = false;
   Frame fr;
   const float scale = f.files.scale[0];
   fr.legs.axis = pose.legs_axes;
