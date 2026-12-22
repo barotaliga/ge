@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "core/prng.hpp"
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/look.hpp"
 
@@ -920,4 +921,31 @@ TEST(explosion2_takes_its_colours_in_turn_and_a_burst_its_colours_row) {
     CHECK(row);
     CHECK(p.v[0] == 0.5f && p.life <= 0.43f);
   }
+}
+
+TEST(a_figure_well_clear_of_a_lights_way_is_passed_over_to_the_same_shade) {
+  // The way through a pool is never cut short: one that "crosses" at the lamp itself is the
+  // straight way asked in full, so both answers are the same bits, near the figure and far.
+  int shaded = 0, clear = 0;
+  ge::core::Rng rng = ge::core::make_rng(5);
+  const auto at = [&](double span) { return ge::core::range(rng, 0, span); };
+  for (int i = 0; i < 4000; ++i) {
+    ge::brush::app::CasterBox box{};
+    const double size[3] = {0.2 + at(1), 0.1 + at(2), 0.2 + at(1)};
+    for (int k = 0; k < 3; ++k) {
+      box.lo[k] = float(at(4));
+      box.hi[k] = float(box.lo[k] + size[k]);
+    }
+    const double lamp[3] = {at(4), at(4), at(4)}, p[3] = {at(4), at(4), at(4)};
+    ge::water::Crossing whole;
+    whole.crosses = true;
+    whole.far = 1;
+    for (int k = 0; k < 3; ++k) whole.at[k] = lamp[k];
+    const double light = 0.05 + at(0.5);
+    const std::span<const ge::brush::app::CasterBox> one(&box, 1);
+    const double quick = fx::figures_pass(one, lamp, p, {}, light);
+    CHECK(quick == fx::figures_pass(one, lamp, p, whole, light));
+    (quick < 1 ? shaded : clear)++;
+  }
+  CHECK(shaded > 100 && clear > 1000);
 }

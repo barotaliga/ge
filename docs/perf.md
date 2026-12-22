@@ -238,6 +238,23 @@ the classic look the same byte for byte in Quake and Quake II; the modern look t
 of the pixels on e1m1, a strip over a door in a room no sky can be seen from, which no longer shows
 the sky's light leaking in.
 
+THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
+where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
+2560x1440 on the M3 Max, `--stride=24`, two runs each of base and change in turn (the lab's
+`cpu by zone`, medians, and its average fps):
+
+| Frame | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| The world's CPU time, ms | 1.21 → 1.13 | 2.20 → 1.90 | 2.76 → 2.57 |
+| of it the map's prepare (`world.bsp`) | 0.24 → 0.23 | 0.71 → 0.50 | 0.79 → 0.57 |
+| Average fps | 358 → 364 | 224 → 267 | 225 → 243 |
+
+| What changed | Where |
+| --- | --- |
+| A light's casters merged into its four cones by each cone's best partner, kept between merges, not by asking every pair again each time: up to 77 bodies and pieces a light in Quake II's demo, a third of its CPU frame at a small size. The same cones to the bit (both ways run side by side over 2000 lights in Quake II's demo and 2000 in Quake III's) | `brush/app/casters.cpp` |
+| A figure far from a light's way to a model passed over by its sphere before its capsule is worked out (`well_clear`) | `shooters_edge/app/effects.cpp` |
+| A march through the map (is the sky open over this smoke) steps over what cannot leave the leaf it is in | `brush/survey.cpp` |
+
 ## Shooter's Edge's start and map loads
 
 Measured on the M3 Max (Metal), release build, the remastered packs with their enhanced cache, a
