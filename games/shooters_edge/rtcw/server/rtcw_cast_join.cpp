@@ -131,7 +131,7 @@ void rtcw_cast_seat(RtcwGame& game, int32_t slot, int32_t spawner, const RtcwCas
   if (game.space != nullptr && old.r.linked) ge::gen3::space_unlink(*game.space, old);
   old = RtcwEnt{};
   from = RtcwSpEntity{};
-  if (game.space != nullptr) ge::gen3::space_link(*game.space, e);
+  if (game.space != nullptr && !setup.inactive) ge::gen3::space_link(*game.space, e);
 }
 
 }  // namespace shooters_edge::server
