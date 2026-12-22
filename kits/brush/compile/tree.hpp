@@ -30,6 +30,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -117,9 +118,21 @@ struct BrushSides {
 std::vector<Piece> make_pieces(const std::vector<Brush>& brushes,
                                const std::vector<std::vector<int>>& texinfos, Planes* planes,
                                std::vector<BrushSides>* sides, std::vector<std::string>* warnings);
-// The tree over `pieces`; `lo..hi` the region.
-void build_tree(std::vector<Piece> pieces, const V3& lo, const V3& hi, Planes* planes, Tree* tree);
-void make_portals(Planes* planes, Tree* tree);
+// Long work asked whether to go on: called now and then with the share done (0 to 1; a loop
+// gone round again may say less than before); false gives the work up. Empty: never asked.
+using Onward = std::function<bool(double share)>;
+// The stretch `from` to `to` of `whole`, as work of its own.
+Onward stretch(const Onward& whole, double from, double to);
+// Step `i` of `n`, asked at every 32nd.
+inline bool going_on(const Onward& onward, size_t i, size_t n) {
+  return !onward || i % 32 != 0 || onward(double(i) / double(n));
+}
+
+// The tree over `pieces`; `lo..hi` the region. False when `onward` gave it up (no tree to use).
+bool build_tree(std::vector<Piece> pieces, const V3& lo, const V3& hi, Planes* planes, Tree* tree,
+                const Onward& onward = {});
+// The windings between neighbouring leaves; false when `onward` gave it up.
+bool make_portals(Planes* planes, Tree* tree, const Onward& onward = {});
 // The leaf a point is in.
 int leaf_at(const Tree& tree, const Planes& planes, const V3& p);
 

@@ -340,15 +340,15 @@ void boards(gl::Lab& lab, client::Q3HudArt& art, bool have_pack,
 
   // THE LAGOMETER (q3/hud/q3_lagometer.hpp) over a troubled connection: frames drifting ahead of
   // the snapshots and back, a ping that climbs, a run held back for the rate and three lost.
-  hud::Q3LagMemory lag;
+  ge::gen3::LagMemory lag;
   for (int i = 0; i < 48; ++i) {
-    hud::q3_lag_frame(lag, i < 20 ? -40 + i * 2 : i < 34 ? (i - 20) * 22 : -30);
+    ge::gen3::lag_frame(lag, i < 20 ? -40 + i * 2 : i < 34 ? (i - 20) * 22 : -30);
     if (i >= 30 && i < 33)
-      hud::q3_lag_snapshot(lag, hud::kQ3LagLost);
+      ge::gen3::lag_snapshot(lag, ge::gen3::kLagLost);
     else
-      hud::q3_lag_snapshot(lag, 60 + i * 9, i >= 12 && i < 18);
+      ge::gen3::lag_snapshot(lag, 60 + i * 9, i >= 12 && i < 18);
   }
-  hud::Q3LagInput lag_in;
+  ge::gen3::LagShown lag_in;
   lag_in.interrupted = true;
   lag_in.time = 512;  // the plug in its hidden half, so the graph under it shows
   std::vector<hud::Q3HudOp> ops;

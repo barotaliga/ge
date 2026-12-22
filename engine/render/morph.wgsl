@@ -18,6 +18,10 @@
 // between a point and the shade's way: `vs_self` draws the tile, `self_lit` reads it.
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/warp.wgsl"
+#include "render/wgsl/skin_material.wgsl"
+// THE MATERIAL LOOK: a skin with a normal or a surface picture (MorphSkin::has_material).
+#feature material
+#set material = material
 
 struct Model {
   first_vertex: u32,  // the model's frame 0, vertex 0, in vertices (a vec4u each)
@@ -25,6 +29,7 @@ struct Model {
   first_index: u32,
   first_uv: u32,
   rect: vec4u,  // its skin in the atlas: x, y, w, h (texels)
+  glow: vec4f,  // its emissive picture's strength, rgb
 }
 
 struct Draw {
@@ -85,6 +90,13 @@ const kTintSteps = 16u;
 @group(1) @binding(8) var self_atlas: texture_depth_2d;
 const kSelfTile = 128u;
 const kSelfAcross = 8u;
+
+#if material
+// The worn skin's pictures (render/material_maps.hpp), and the room round the eye (or a blank).
+@group(2) @binding(0) var maps: texture_2d_array<f32>;
+@group(2) @binding(1) var maps_sampler: sampler;
+@group(2) @binding(2) var room: texture_cube<f32>;
+#endif
 
 const kSlotSize = 512u;  // render/morph.hpp's kMorphSlotSize
 
@@ -380,6 +392,44 @@ struct FragmentOut {
   @location(1) motion: vec4f,  // rg: the screen motion (uv), b: reactive (0: a solid surface)
 }
 
+#if material
+// A point of the figure as its material: what it is made of there, and how it is turned.
+struct Skinned {
+  s: Surface,
+  face: vec3f,  // the smooth surface's normal; the fine one is `n`
+  n: vec3f,
+  occ: f32,
+  own: vec3f,  // its own light, the scene's white
+}
+
+// The worn skin's pictures at a point; read before anything is left out, for the derivatives.
+fn skinned(in: VertexOut, face: vec3f, m: Model) -> Skinned {
+  let px = dpdx(in.rel);
+  let py = dpdy(in.rel);
+  let ux = dpdx(in.uv);
+  let uy = dpdy(in.uv);
+  let look = textureSampleGrad(maps, maps_sampler, in.uv, 0, ux, uy);
+  let feel = textureSampleGrad(maps, maps_sampler, in.uv, 1, ux, uy);
+  var k: Skinned;
+  k.face = face;
+  k.n = skin_normal(skin_unpack(feel.rg), face, px, py, ux, uy);
+  k.s = Surface(srgb_decode(look.rgb), skin_rough(feel.b, dpdx(face), dpdy(face)), feel.a, 0.5,
+                0.0, 0.0);
+  k.occ = look.a;
+  if (textureNumLayers(maps) > 2u) {
+    k.own = srgb_decode(textureSampleGrad(maps, maps_sampler, in.uv, 2, ux, uy).rgb) * m.glow.rgb;
+  }
+  return k;
+}
+
+// The light (an irradiance square to `l`) off it toward `v`: none of the highlight from behind the
+// smooth surface, whatever the fine normal says.
+fn skinned_lit(k: Skinned, v: vec3f, l: vec3f, e: vec3f) -> vec3f {
+  let over = clamp(1.0 + 4.0 * dot(k.face, l), 0.0, 1.0);
+  return e * over * surface_brdf(k.s, k.n, v, l);
+}
+#endif
+
 @fragment
 fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   let d = draws[in.draw];
@@ -388,12 +438,16 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   if (!front) {
     n = -n;
   }
+#if material
+  var k = skinned(in, n, m);
+#endif
   if (see_through_gone(d.shade_dir.w, in.position.xy, frame.time.y)) {
     discard;
   }
   if (d.cut.w > 0.0 && in.stood > d.cut.x) {  // above the draw's level cut
     discard;
   }
+#if !material
   if (is_shell(d)) {  // one flat colour in the scene's white, whatever the light
     var shell: FragmentOut;
     let c = shell_colour(d) * white_luminance();
@@ -401,6 +455,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     shell.motion = vec4f(screen_motion(frame, vec4f(in.last_rel, 1.0), in.position.xy), 0.0, 0.0);
     return shell;
   }
+#endif
   if (hole_at(in.uv, m, d)) {
     discard;
   }
@@ -408,7 +463,11 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   if (burn < 0.0) {
     discard;
   }
+#if material
+  var s = vec4f(k.s.albedo, 0.0);
+#else
   var s = skin_at(in.uv, m, d);
+#endif
   var ember = 0.0;
   if (any(d.burn.xyz > vec3f(0.0))) {
     let burnt = morph_burn(d.burn, s.rgb, in.local.xyz, frame.time.x);
@@ -420,6 +479,36 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   }
   let y = in.rel.y + frame.eye.y;
   let outdoor = d.blends.w;
+#if material
+  k.s.albedo = s.rgb;
+  let v = -normalize(in.rel);
+  let l = normalize(d.shade_dir.xyz + vec3f(0.0, 1e-6, 0.0));
+  let open = self_lit(d, in.rel, k.face);
+  let unit = select(1.0, PI * white_luminance(), d.ambient.w > 0.5);
+  // Light from everywhere (the draw's ambient less what a face turned away loses, the sky's) and
+  // light from one way (the shade, the sun).
+  let turned = d.shade.rgb * (d.shade.w * min(dot(k.n, l), 0.0));
+  let even = max(d.ambient.rgb + turned, vec3f(0.0)) * unit;
+  var c = s.rgb / PI * (1.0 - k.s.metal) * (even + outdoor * sky_irradiance(k.n)) * k.occ;
+  c += skinned_lit(k, v, l, d.shade.rgb * (unit * open));
+  if (outdoor > 0.0) {
+    c += skinned_lit(k, v, frame.sun.xyz, sun_light_open(y) * outdoor);
+  }
+  c += local_lights(k.s, in.rel, k.n, v, in.position.xyz);
+  // What it reflects: the room where the game drew one round the eye, else the light it stands in
+  // and outdoors the sky's.
+  let ray = reflect(-v, k.n);
+  var other = d.ambient.rgb * (unit / PI * room_shape(ray.y, k.s.rough));
+  if (outdoor > 0.0) {
+    let up = normalize(vec3f(ray.x, max(ray.y, 0.02), ray.z));
+    let blur = smoothstep(0.2, 0.75, k.s.rough);
+    other += mix(sky_luminance(up), sky_irradiance(up) / PI, blur) * outdoor;
+  }
+  let nv = max(dot(k.n, v), 1e-4);
+  c += room_along(room, linear_clamp, in.rel, ray, k.s.rough, other, 16.0 * white_luminance()) *
+       env_brdf(surface_f0(k.s), k.s.rough, nv) * skin_seen(k.occ, k.s.rough, nv, ray, k.face);
+  c += k.own * (d.blends.z * white_luminance());
+#else
   let sun = sun_light_open(y) * max(dot(n, frame.sun.xyz), 0.0);
   // Toward the light it gains the shade; turned away it loses `shade.w` of it (MorphDraw::shade_back).
   let toward = dot(n, d.shade_dir.xyz);
@@ -434,6 +523,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   var c = s.rgb / PI * light + s.rgb * (s.w * d.blends.z * white_luminance());
   // The lamps on its skin (a torch carried past, a muzzle's flash), on a matte face.
   c += local_lights(matte(s.rgb), in.rel, n, -normalize(in.rel), in.position.xyz);
+#endif
   // The embers' light: a deep orange-red, a few times the picture's white at their brightest.
   c += vec3f(1.0, 0.32, 0.06) * (ember * 3.0 * white_luminance());
   c = warp_shade(d.warp, c, burn);

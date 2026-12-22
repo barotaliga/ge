@@ -491,8 +491,11 @@ std::vector<BotBox> bot_boxes(const ge::shooter::BodyBoxes* body) {
   return {box(kAasPresenceStand, standing), box(kAasPresenceCrouch, ducked)};
 }
 
+// Where the tree and its portals end, of the space's whole time; its leaves judged are the rest.
+constexpr double kTreeEnd = 0.85, kPortalsEnd = 0.97;
+
 bool botmap_space(const br::Map& source, BotSpace& out, std::string& error,
-                  const ge::shooter::BodyBoxes* body) {
+                  const ge::shooter::BodyBoxes* body, const mapc::Onward& onward) {
   out = {};
   out.boxes = bot_boxes(body);
   if (source.models.empty()) {
@@ -606,16 +609,28 @@ bool botmap_space(const br::Map& source, BotSpace& out, std::string& error,
   }
   const V3 lo{region[0][0] - 16, region[0][1] - 16, region[0][2] - 16};
   const V3 hi{region[1][0] + 16, region[1][1] + 16, region[1][2] + 16};
-  mapc::build_tree(std::move(pieces), lo, hi, &out.planes, &out.tree);
-  mapc::make_portals(&out.planes, &out.tree);
+  if (!mapc::build_tree(std::move(pieces), lo, hi, &out.planes, &out.tree,
+                        mapc::stretch(onward, 0, kTreeEnd))) {
+    error = kBotMapGivenUp;
+    return false;
+  }
+  if (!mapc::make_portals(&out.planes, &out.tree, mapc::stretch(onward, kTreeEnd, kPortalsEnd))) {
+    error = kBotMapGivenUp;
+    return false;
+  }
 
   // Each leaf judged by the grown brushes it is inside.
+  const mapc::Onward judged = mapc::stretch(onward, kPortalsEnd, 1);
   int32_t every = 0;
   for (const BotBox& box : boxes) every |= box.presence;
   out.presence.assign(out.tree.nodes.size(), 0);
   out.holds.assign(out.tree.nodes.size(), 0);
   for (size_t n = 0; n < out.tree.nodes.size(); ++n) {
     mapc::Node& node = out.tree.nodes[n];
+    if (!mapc::going_on(judged, n, out.tree.nodes.size())) {
+      error = kBotMapGivenUp;
+      return false;
+    }
     if (node.plane >= 0 || node.outside) continue;
     int32_t blocked = 0, held = 0;
     for (const int b : node.brushes) {

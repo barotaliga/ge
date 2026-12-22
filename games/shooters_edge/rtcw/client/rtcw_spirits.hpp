@@ -7,7 +7,7 @@
 //
 // - **Four circle their caller**, each at its own pace, breathing in and out and up and down, and
 //   lay a pale ribbon. They fade in as they are called and sink back when the calling ends; one
-//   that sinks into a wall is gone.
+//   that sinks into a wall is gone. The level grows dark round their caller for as long.
 // - **One at a time is let loose**, once it flies towards the prey (or its caller is dead); another
 //   takes its place. It hunts what the caller last saw: it bends its flight to it, keeps its pace,
 //   shies from walls while they hide the prey, and is gone at the first thing it strikes.
@@ -91,12 +91,17 @@ struct RtcwSpirits {
   struct Touch {
     int32_t caller = 0, whom = 0;
   };
+  // The dark round one who calls: the light within `reach` is less by `depth` of it, 0 .. 1.
+  struct Gloom {
+    float at[3] = {}, reach = 0, depth = 0;
+  };
   std::unordered_map<int32_t, Ring> rings;  // by the caller's entity
   std::vector<Loose> loose;
   int32_t loosed_ms = 0, now_ms = -1;
   // The frame's.
   std::vector<Shown> shown;
   std::vector<Touch> touches;
+  std::vector<Gloom> glooms;
 };
 
 struct RtcwSpiritMet {

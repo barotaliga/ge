@@ -39,10 +39,10 @@ constexpr std::array<std::string_view, kRtcwMarkKinds> kMarkPictures = {"gfx/dam
                                                                         "blood_dot4",
                                                                         "blood_dot5"};
 
-int32_t life_of(gc::RtcwRelease release, RtcwMarkKind kind) {
+int32_t life_of(const RtcwHits& hits, RtcwMarkKind kind) {
   if (kind == RtcwMarkKind::kShock) return 300;
-  if (kind >= RtcwMarkKind::kBlood) return 120000;
-  return release == gc::RtcwRelease::kSingle ? 20000 : 10000;
+  if (kind >= RtcwMarkKind::kBlood) return hits.effects.stains_s * 1000;
+  return rtcw_mark_ms(hits.effects, hits.release);
 }
 
 void put_flat(const g3::MeshList::Open& open, const float (&corners)[4][3],
@@ -58,6 +58,16 @@ void put_flat(const g3::MeshList::Open& open, const float (&corners)[4][3],
 }
 
 }  // namespace
+
+void put_rtcw_flat(const g3::MeshList::Open& open, const std::array<float, 3>& at, float half) {
+  constexpr float kCorner[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
+  float corners[4][3];
+  for (size_t v = 0; v < 4; ++v) {
+    for (size_t i = 0; i < 2; ++i) corners[v][i] = at[i] + kCorner[v][i] * half;
+    corners[v][2] = at[2];
+  }
+  put_flat(open, corners, {0, 0, 1});
+}
 
 size_t rtcw_cut_corners(const ge::brush::MarkCut& cut) {
   size_t corners = 0;
@@ -100,6 +110,7 @@ ba::MeshRoom RtcwHitsDrawn::room() {
 }
 
 void RtcwHitsDrawn::press(const RtcwMarkAsked& asked, const ge::brush::Map& map, int32_t now_ms) {
+  if (life_of(hits_, asked.kind) <= 0) return;
   Mark mark;
   mark.kind = asked.kind;
   mark.since_ms = now_ms;
@@ -146,8 +157,7 @@ void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
   step_rtcw_hits(hits_, trails, scene.hits, world, now, dice);
   step_rtcw_wrecks(hits_, trails, scene.wrecks, now, dice);
   for (const RtcwMarkAsked& asked : hits_.marks) press(asked, map, now);
-  std::erase_if(marks_,
-                [&](const Mark& m) { return now - m.since_ms >= life_of(hits_.release, m.kind); });
+  std::erase_if(marks_, [&](const Mark& m) { return now - m.since_ms >= life_of(hits_, m.kind); });
   points_ = 0;
   for (const Mark& m : marks_) points_ += m.cut.points.size();
   size_t gone = 0;
@@ -157,7 +167,7 @@ void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
 
 void RtcwHitsDrawn::add_marks(g3::MeshList& list, int32_t now_ms) const {
   for (size_t kind = 0; kind < kRtcwMarkKinds; ++kind) {
-    const int32_t life = life_of(hits_.release, static_cast<RtcwMarkKind>(kind));
+    const int32_t life = life_of(hits_, static_cast<RtcwMarkKind>(kind));
     size_t points = 0, corners = 0;
     for (const Mark& m : marks_) {
       if (static_cast<size_t>(m.kind) != kind) continue;
@@ -191,24 +201,17 @@ void RtcwHitsDrawn::add_flying(g3::MeshList& list, const RtcwGlowEye& eye, int32
     for (const RtcwRing& ring : hits_.rings) {
       if (room == 0) return;
       --room;
-      constexpr float kCorner[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
-      float corners[4][3];
-      for (size_t v = 0; v < 4; ++v) {
-        corners[v][0] = ring.at[0] + kCorner[v][0] * ring.half;
-        corners[v][1] = ring.at[1] + kCorner[v][1] * ring.half;
-        corners[v][2] = ring.at[2];
-      }
       ba::PlacedMesh mesh;
       mesh.material = ring_material_;
       mesh.clock_from = static_cast<float>(ring.since_ms) * 0.001f;
       const g3::MeshList::Open open = list.add(mesh, 4, 6);
-      put_flat(open, corners, {0, 0, 1});
+      put_rtcw_flat(open, {ring.at[0], ring.at[1], ring.at[2]}, ring.half);
       const float left =
           1 - static_cast<float>(now_ms - ring.since_ms) / static_cast<float>(ring.for_ms);
       for (ba::SceneVertex& v : open.vertices)
         v.rgba[3] = static_cast<uint8_t>(std::clamp(left, 0.0f, 1.0f) * 255);
     }
-  if (slick_material_ != g3::kNoMaterial)
+  if (slick_material_ != g3::kNoMaterial && hits_.effects.particles)
     for (const RtcwSlick& slick : hits_.slicks) {
       if (room == 0) return;
       --room;

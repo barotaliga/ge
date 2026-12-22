@@ -71,6 +71,35 @@ TEST(zip_unpacks_a_deflated_entry) {
   std::vector<uint8_t> out;
   CHECK_MSG(vfs::zip_unpack(zip, dir.entries[0], &out, &error), error);
   CHECK(std::string(out.begin(), out.end()) == want);
+
+  // The same entry read out of the file on disk, its directory and its bytes alone.
+  const auto path = std::filesystem::temp_directory_path() / "ge_vfs_zip_one_test.zip";
+  const auto save = [&](const std::vector<uint8_t>& z) {
+    std::ofstream f(path, std::ios::binary);
+    f.write(reinterpret_cast<const char*>(z.data()), std::streamsize(z.size()));
+  };
+  const std::string name = dir.entries[0].name;
+  save(zip);
+  out.clear();
+  CHECK_MSG(vfs::read_zip_file(path.string(), name, &out, &error), error);
+  CHECK(std::string(out.begin(), out.end()) == want);
+  CHECK(vfs::read_zip_file(path.string(), name, nullptr, &error));
+  CHECK(!vfs::read_zip_file(path.string(), "none", &out, &error) &&
+        error.find("holds no none") != std::string::npos);
+  // Damage is refused naming the entry: its checksum, its method, its local header, its size.
+  const auto refused = [&](size_t at, uint8_t value, const char* word) {
+    std::vector<uint8_t> z = zip;
+    z[at] = value;
+    save(z);
+    return !vfs::read_zip_file(path.string(), name, &out, &error) &&
+           error.find(name) != std::string::npos && error.find(word) != std::string::npos;
+  };
+  CHECK_MSG(refused(central + 16, uint8_t(~zip[central + 16]), "CRC-32"), error);
+  CHECK_MSG(refused(central + 10, 6, "method 6"), error);
+  CHECK_MSG(refused(central + 8, 1, "encrypted"), error);
+  CHECK_MSG(refused(0, 0, "local header"), error);
+  CHECK_MSG(refused(central + 23, 0x7f, "past the end"), error);
+  std::filesystem::remove(path);
 }
 
 TEST(zip_refuses_damage) {

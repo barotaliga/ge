@@ -14,7 +14,6 @@ namespace shooters_edge::client {
 
 namespace {
 
-constexpr float kReach = 1536;       // no glow is looked for further off
 constexpr float kCone = 0.6f;        // the least cosine off the way the eye looks
 constexpr float kShare = 1 / 16.0f;  // of the screen's width, for a glow of size 1
 constexpr float kNearShare = 8;      // and this many units' worth of it, by its distance ahead
@@ -33,12 +32,12 @@ float ahead_of(const RtcwSceneGlow& glow, const RtcwGlowEye& eye, float (&way)[3
 
 }  // namespace
 
-bool rtcw_glow_in_view(const RtcwSceneGlow& glow, const RtcwGlowEye& eye) {
+bool rtcw_glow_in_view(const RtcwSceneGlow& glow, const RtcwGlowEye& eye, float reach) {
   float way[3];
   const float ahead = ahead_of(glow, eye, way);
   const auto off = static_cast<float>(
       std::sqrt(static_cast<double>(way[0] * way[0] + way[1] * way[1] + way[2] * way[2])));
-  return off > 0 && off <= kReach && ahead > kCone * off;
+  return off > 0 && off <= reach && ahead > kCone * off;
 }
 
 bool rtcw_looks_at(const RtcwGlowEye& eye, const float (&at)[3]) {

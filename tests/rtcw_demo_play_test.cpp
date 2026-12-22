@@ -135,6 +135,34 @@ TEST(what_happens_is_heard_once_and_not_for_what_stood_there_before) {
   }
 }
 
+TEST(a_speaker_with_chance_in_its_wait_sounds_on_its_own) {
+  constexpr int32_t kSpeaker = 7;
+  Tape<cn::RtcwSpRecords> t(49);
+  t.game.strings[288 + 5] = "sound/world/owl.wav";
+  cn::RtcwEntityState owl;
+  owl.number = 80;
+  owl.type = kSpeaker;
+  owl.event_parm = 5;
+  owl.frame = 4, owl.client = 1;  // four tenths of a second, one either way
+  cn::RtcwEntityState still = owl;
+  still.number = 81, still.client = 0;  // no chance in it: the game says when
+  t.now.entities = {owl, still};
+  t.begin();
+  constexpr int kFrames = 40;  // two seconds
+  for (int n = 0; n < kFrames; ++n) t.tick();
+  Watch w(std::move(t.file));
+  int32_t times = 0, last = -1;
+  for (int n = 0; n < kFrames; ++n) {
+    w.next();
+    const int32_t now = heard(w.demo.state, "world/owl.wav");
+    CHECK(now <= 1 && (n > 0 || now == 1));
+    if (now == 0) continue;
+    if (last >= 0) CHECK_MSG(n - last >= 6 && n - last <= 10, std::to_string(n - last));
+    last = n, ++times;
+  }
+  CHECK(times >= 4 && times <= 7);
+}
+
 TEST(the_servers_words_reach_the_hud_the_pages_and_the_lists) {
   constexpr int32_t kPageOpens = 136, kPageGiven = 138;
   Tape<cn::RtcwSpRecords> t(49);

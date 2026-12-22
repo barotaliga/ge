@@ -416,12 +416,6 @@
       "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
     },
     {
-      "file": "engine/render/morph.cpp",
-      "name": "srgb_to_linear",
-      "level": "warn",
-      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4 and 0.0031308, 1/2.4), defined by IEC 61966-2-1; any conversion between sRGB and linear light holds them"
-    },
-    {
       "file": "engine/render/sprites.cpp",
       "name": "normalise",
       "level": "warn",

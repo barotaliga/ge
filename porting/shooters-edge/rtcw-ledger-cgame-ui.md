@@ -49,8 +49,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_viewsize | cg_viewsize "100" (archive) | size of the 3D view as a percentage of the screen (sizeup/sizedown) | game | missing | rank 2: the view's share of the window, once the shared screen gives it |
 | cvar.cg_letterbox | cg_letterbox "0" (temp) | cinematic letterbox bars (set by cameras) | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.cg_stereoSeparation | cg_stereoSeparation "0.4" (archive) | eye separation for stereo rendering | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| cvar.cg_shadows | cg_shadows "1" (archive) | player and model shadows (blob or stencil) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_gibs | cg_gibs "1" (archive) | show gibs when a body is blown apart | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_shadows | cg_shadows "1" (archive) | player and model shadows (blob or stencil) | game | done | rtcw/client/rtcw_effects.cpp: the soft one at 1; 2 and 3 draw none, as the stencil and projected kinds are not taken |
+| cvar.cg_gibs | cg_gibs "1" (archive) | show gibs when a body is blown apart | game | not-taken | it only thins the pieces of a body whose model has no joints to come apart at, and every one has |
 | cvar.cg_draw2D | cg_draw2D "1" (archive/cheat) | draw the whole 2D HUD | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
 | cvar.cg_drawSpreadScale | cg_drawSpreadScale "1" (archive) | draw the weapon spread/aim stability bar (1 only for scoped rifles, 2 always) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_drawFrags | cg_drawFrags "1" (archive) | draw the frag count (non single-player games) | game | not-taken | the setting changes nothing in the game |
@@ -76,11 +76,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_crosshairHealth | cg_crosshairHealth "1" (archive) | tint the crosshair by health | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_crosshairX | cg_crosshairX "0" (archive) | horizontal crosshair offset | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
 | cvar.cg_crosshairY | cg_crosshairY "0" (archive) | vertical crosshair offset | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
-| cvar.cg_brassTime | cg_brassTime "1250"/"2500" (archive) | ms spent shell casings stay in the world | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_brassTime | cg_brassTime "1250"/"2500" (archive) | ms spent shell casings stay in the world | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_simpleItems | cg_simpleItems "0" (archive) | draw items as flat sprites instead of models | game | not-taken | the setting changes nothing in the game |
 | cvar.cg_reticles | cg_reticles "1" (cheat) | draw the scope and binocular reticle overlays (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_reticleBrightness | cg_reticleBrightness "0.7" (archive) | brightness of the scope reticle overlay | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.cg_marktime | cg_marktime "20000"/"10000" (archive) | ms spent impact marks stay on walls | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_marktime | cg_marktime "20000"/"10000" (archive) | ms spent impact marks stay on walls | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_lagometer | cg_lagometer "1"/"0" (archive) | draw the network lagometer | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_railTrailTime | cg_railTrailTime "400" (archive) | ms a beam trail stays (beams, debug lines) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_gunX | cg_gunX "0" (cheat) | held weapon offset forward (cheat) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
@@ -98,7 +98,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_particleLOD | SP: cg_particleLOD "0" (archive) | particle level of detail (thins particle effects) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_useSuggestedWeapons | SP: cg_useSuggestedWeapons "1" (archive) | switch to the weapon the game suggests on pickup (EV_SUGGESTWEAP) | game | not-taken | the setting changes nothing in the game |
 | cvar.cg_swingSpeed | cg_swingSpeed "0.1" (cheat) | speed at which the torso and legs swing to the view yaw (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_bloodTime | cg_bloodTime "120" (archive) | seconds blood marks stay | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_bloodTime | cg_bloodTime "120" (archive) | seconds blood marks stay | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.com_hunkUsed | com_hunkUsed "0" (none) | hunk memory in use, read for the loading bar | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.hunk_soundadjust | hunk_soundadjust "0" (none) | sound memory correction for the loading bar | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.cg_skybox | cg_skybox "1" (cheat) | draw the sky box portal view (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
@@ -121,8 +121,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_teamChatTime | cg_teamChatTime "3000"/"8000" (archive) | ms a chat line stays in the HUD chat area | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_teamChatHeight | cg_teamChatHeight "8" (archive) | number of chat lines in the HUD chat area | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_forceModel | SP: cg_forceModel "0" (archive) | draw every player with your own model | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_coronafardist | cg_coronafardist "1536" (archive) | distance beyond which coronas are not drawn | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_coronas | cg_coronas "1" (archive) | draw light coronas | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_coronafardist | cg_coronafardist "1536" (archive) | distance beyond which coronas are not drawn | game | done | rtcw/client/rtcw_effects.cpp |
+| cvar.cg_coronas | cg_coronas "1" (archive) | draw light coronas | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_predictItems | cg_predictItems "1" (archive) | predict item pickups on the client | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_deferPlayers | cg_deferPlayers "1" (archive) | defer loading new player models until a safe moment | game | done | rtcw/client/rtcw_demo_play_state |
 | cvar.cg_drawTeamOverlay | cg_drawTeamOverlay "0"/"2" (archive) | team overlay of team mates' health, armour and place (0 off, 1 upper right, 2 lower right) | game | done | registered in rtcw/client/rtcw_cvars_play |
@@ -147,7 +147,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.g_syncronousClients | SP: g_syncronousClients "0" (none) | synchronous clients rule, read for prediction (misspelled in SP) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_currentSelectedPlayer | cg_currentSelectedPlayer "0" (archive) | index of the team mate selected in the team overlay | game | not-taken | a leftover of another game, with no page or use in this one |
 | cvar.cg_currentSelectedPlayerName | cg_currentSelectedPlayerName "" (archive) | name of the selected team mate | game | not-taken | a leftover of another game, with no page or use in this one |
-| cvar.cg_wolfparticles | cg_wolfparticles "1" (archive) | draw the game's own particle effects (smoke, sparks, snow) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_wolfparticles | cg_wolfparticles "1" (archive) | draw the game's own particle effects (smoke, sparks, snow) | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.g_gametype | g_gametype "0" (none) | game type copied from the server info | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.cg_norender | cg_norender "0" (none) | stop drawing the world (SP: until the briefing is closed) | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.g_gameskill | g_gameskill "2"/"3" (none) | difficulty level copied for the HUD and menus | game | done | registered in rtcw/client/rtcw_play_words |
@@ -184,7 +184,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_voiceSpriteTime | MP: cg_voiceSpriteTime "6000" (archive) | ms the voice chat icon stays over a talking player | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_noVoiceChats | MP: cg_noVoiceChats "0" (archive) | mute voice chats | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_noVoiceText | MP: cg_noVoiceText "0" (archive) | hide the text of voice chats | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.cg_showblood | MP: cg_showblood "1" (archive) | show blood effects | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_showblood | MP: cg_showblood "1" (archive) | show blood effects | game | done | a spelling of com_blood, rtcw/client/rtcw_cvars_play.cpp |
 | cvar.g_synchronousClients | MP: g_synchronousClients "0" (none) | synchronous clients rule, read for prediction | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.mp_currentPlayerType | MP: mp_currentPlayerType "0" (none) | class the player currently plays | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.mp_currentTeam | MP: mp_currentTeam "0" (none) | team the player is currently on | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
@@ -336,8 +336,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cs.music_queue | SP: CS music_queue (25) | SP: queued music track played after the current one | game | done | rtcw/client/rtcw_music, asked for by rtcw_game_screen |
 | cs.items | CS items (27/31) | string of 0s and 1s saying which items the level has (precaching) | game | missing | rank 2: no RTCW client game |
 | cs.screenfade | CS screenfade (28/32) | screen fade colour, alpha and time | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
-| cs.fogvars | CS fogvars (29/33) | fog state: start, end, colour, time (also kept in saves) | game | missing | rank 2: no RTCW client game |
-| cs.skyboxorg | CS skyboxorg (30/34) | sky box portal camera origin, fov and fog | game | missing | rank 2: no RTCW client game |
+| cs.fogvars | CS fogvars (29/33) | fog state: start, end, colour, time (also kept in saves) | game | done | rtcw/client/rtcw_demo_play (fog_told), defs/rtcw_fog |
+| cs.skyboxorg | CS skyboxorg (30/34) | sky box portal camera origin, fov and fog | game | done | read from the map itself: rtcw/client/rtcw_demo_play (RtcwPlayMap::scene) |
 | cs.targeteffect | CS targeteffect (31/35) | target effect parameters | game | missing | rank 2: no RTCW client game |
 | cs.wolfinfo | MP: CS wolfinfo (36) | MP: g_currentRound, g_nextTimeLimit, gamestate (stopwatch and warmup state) | game | done | rtcw/hud/rtcw_match_told |
 | cs.models | CS models (32+/64+) | model names indexed by entities; each registered when it changes | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
@@ -350,7 +350,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cs.dlights | CS dlights (after) | dynamic light definitions (parsed, nothing done on change) | game | done | rtcw/client/rtcw_lamps.cpp |
 | cs.clipboards | CS clipboards (after dlights) | SP: clipboard menu names a popup event opens | game | done | rtcw/menu/rtcw_pages, opened by rtcw/client/rtcw_window_pages |
 | cs.splines | CS splines (after clipboards) | spline camera paths | game | missing | rank 2: no RTCW client game |
-| cs.tagconnects | CS tagconnects (after splines) | entities attached to another entity's tag | game | missing | rank 2: no RTCW client game |
+| cs.tagconnects | CS tagconnects (after splines) | entities attached to another entity's tag | game | done | rtcw/client/rtcw_hung |
 
 ## Entity events and their effects
 
@@ -396,7 +396,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.mg42_fixed | MP: EV_MG42_FIXED | the mounted MG42 was repaired: sound | game | done | rtcw/client/rtcw_event_sounds, rtcw_own_sounds, played by rtcw_demo_play_events |
 | ev.weap_overheat | EV_WEAP_OVERHEAT | weapon overheated: its overheat sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.change_weapon | EV_CHANGE_WEAPON | weapon switched (MP: switch sound) | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
-| ev.fire_weapon | EV_FIRE_WEAPON | weapon fired: muzzle flash, sound, brass, recoil | game | partial | rtcw/client/rtcw_demo_play and gpu_rtcw_held_things: sound, flash and recoil in the window; no spent case yet |
+| ev.fire_weapon | EV_FIRE_WEAPON | weapon fired: muzzle flash, sound, brass, recoil | game | done | rtcw/client/rtcw_demo_play, gpu_rtcw_held_things, rtcw_spent |
 | ev.fire_weaponb | EV_FIRE_WEAPONB | alternate fire | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.fire_weapon_lastshot | EV_FIRE_WEAPON_LASTSHOT | last shot of the clip (its own sound) | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.fire_quickgren | EV_FIRE_QUICKGREN | quick grenade throw (no effect) | game | not-taken | makes no sound and draws nothing in the game: its files are never loaded |
@@ -416,15 +416,15 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.global_client_sound | MP: EV_GLOBAL_CLIENT_SOUND | play a sound only for one client | game | done | rtcw/client/rtcw_event_sounds, rtcw_own_sounds, played by rtcw_demo_play_events |
 | ev.bullet_hit_flesh | EV_BULLET_HIT_FLESH | bullet hit a body: blood, sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.bullet_hit_wall | EV_BULLET_HIT_WALL | bullet hit a wall: mark, sparks, sound; MP also ejects brass for others' shots | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
-| ev.mg42bullet_hit_flesh | MP: EV_MG42BULLET_HIT_FLESH | mounted MG42 bullet hit a body | game | partial | heard (rtcw_event_sounds); not drawn yet |
-| ev.mg42bullet_hit_wall | MP: EV_MG42BULLET_HIT_WALL | mounted MG42 bullet hit a wall | game | partial | heard (rtcw_event_sounds); not drawn yet |
+| ev.mg42bullet_hit_flesh | MP: EV_MG42BULLET_HIT_FLESH | mounted MG42 bullet hit a body | game | done | rtcw/client/rtcw_scene.cpp, rtcw_hits.cpp |
+| ev.mg42bullet_hit_wall | MP: EV_MG42BULLET_HIT_WALL | mounted MG42 bullet hit a wall | game | done | rtcw/client/rtcw_scene.cpp, rtcw_hits.cpp |
 | ev.missile_hit | EV_MISSILE_HIT | missile hit a body: explosion on the player | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.missile_miss | EV_MISSILE_MISS | missile hit a wall: explosion and mark | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.missile_miss_small | EV_MISSILE_MISS_SMALL | small explosion on a wall | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.missile_miss_large | EV_MISSILE_MISS_LARGE | large explosion on a wall | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.railtrail | EV_RAILTRAIL | beam trail between two points | game | not-taken | the original draws it only for a developer's debug boxes |
-| ev.venom | EV_VENOM | Venom gun fired (barrel spin, flash, sound) | game | missing | rank 2: no RTCW client game event handling |
-| ev.venomfull | EV_VENOMFULL | Venom full burst | game | missing | rank 2: no RTCW client game event handling |
+| ev.venom | EV_VENOM | Venom gun fired (barrel spin, flash, sound) | game | not-taken | the shot that sends it is called by nothing in the original |
+| ev.venomfull | EV_VENOMFULL | Venom full burst | game | not-taken | the shot that sends it is called by nothing in the original |
 | ev.bullet | EV_BULLET | generic bullet effect (no case: unused) | game | not-taken | makes no sound and draws nothing in the game: its files are never loaded |
 | ev.lose_hat | EV_LOSE_HAT | a helmet flies off a head | game | done | rtcw/client/rtcw_blood.cpp |
 | ev.gib_head | EV_GIB_HEAD | head shot off: gib sound and head gibs | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
@@ -433,7 +433,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.death1 | EV_DEATH1 | death sound 1 | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.death2 | EV_DEATH2 | death sound 2 | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.death3 | EV_DEATH3 | death sound 3 (SP also stops the cast's streaming speech) | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
-| ev.entdeath | SP: EV_ENTDEATH | an entity died: its explosion of debris | game | missing | rank 2: no RTCW client game event handling |
+| ev.entdeath | SP: EV_ENTDEATH | an entity died: its explosion of debris | game | done | rtcw/client/rtcw_hits: the alarm box, the only thing that sends it on a map |
 | ev.obituary | EV_OBITUARY | kill message (table below) and the "You killed"/"You fragged" centre print | game | done | rtcw/hud/rtcw_match_deaths |
 | ev.powerup_quad | EV_POWERUP_QUAD | quad sound (left over) | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.powerup_battlesuit | EV_POWERUP_BATTLESUIT | battle suit sound sound/items/protect3.wav (left over) | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
@@ -444,11 +444,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.stopstreamingsound | EV_STOPSTREAMINGSOUND | stop an entity's streaming sound | game | done | rtcw/client/rtcw_event_sounds, rtcw_own_sounds, played by rtcw_demo_play_events |
 | ev.taunt | EV_TAUNT | taunt sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.smoke | EV_SMOKE | smoke puff or smoke column particles | game | done | rtcw/client/rtcw_blown.cpp |
-| ev.sparks | EV_SPARKS | sparks with tracers | game | missing | rank 2: no RTCW client game event handling |
+| ev.sparks | EV_SPARKS | sparks with tracers | game | not-taken | its one sender, props_sparks, gives up before it sends |
 | ev.sparks_electric | EV_SPARKS_ELECTRIC | electric sparks (no effect) | game | not-taken | makes no sound and draws nothing in the game: its files are never loaded |
-| ev.bats | EV_BATS | a swarm of bats | game | missing | rank 2: no RTCW client game event handling |
-| ev.bats_updateposition | EV_BATS_UPDATEPOSITION | move the bat swarm | game | missing | rank 2: no RTCW client game event handling |
-| ev.bats_death | EV_BATS_DEATH | a bat dies | game | missing | rank 2: no RTCW client game event handling |
+| ev.bats | EV_BATS | a swarm of bats | game | not-taken | the particle swarm that sends it is on no map; func_bats is rtcw_game_bats |
+| ev.bats_updateposition | EV_BATS_UPDATEPOSITION | move the bat swarm | game | not-taken | as ev.bats |
+| ev.bats_death | EV_BATS_DEATH | a bat dies | game | not-taken | as ev.bats |
 | ev.explode | EV_EXPLODE | breakable entity explodes into debris of its material | game | done | rtcw/client/rtcw_debris.cpp: its pieces by stuff and mass, wearing its own picture; no bounce sound, no harm to the player by falling rock |
 | ev.effect | EV_EFFECT | scripted effect: explosion, debris, sound | game | done | rtcw/client/rtcw_hits.cpp: blast, fire, smoke, rubble, chips |
 | ev.mortarefx | EV_MORTAREFX | mortar firing effect | game | done | rtcw/client/rtcw_hits.cpp (lobbed); told by rtcw/server/rtcw_game_devices.cpp; seen on mp_beach |
@@ -456,30 +456,30 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.testid1 | MP: EV_TESTID1 | test event (no effect) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | ev.testid2 | MP: EV_TESTID2 | test event (no effect) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | ev.endtest | MP: EV_ENDTEST | test event (no effect) | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| ev.snow_on | EV_SNOW_ON | turn a snow particle area on | game | missing | rank 2: no RTCW client game event handling |
-| ev.snow_off | EV_SNOW_OFF | turn a snow particle area off | game | missing | rank 2: no RTCW client game event handling |
+| ev.snow_on | EV_SNOW_ON | turn a snow particle area on | game | done | rtcw/client/rtcw_snow draws an area wherever it is in sight, unasked |
+| ev.snow_off | EV_SNOW_OFF | turn a snow particle area off | game | done | as ev.snow_on |
 | ev.wolfkick_hit_flesh | EV_WOLFKICK_HIT_FLESH | kick hit a body: sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.wolfkick_hit_wall | EV_WOLFKICK_HIT_WALL | kick hit a wall: sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.wolfkick_miss | EV_WOLFKICK_MISS | kick missed: whoosh | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.spit_hit | EV_SPIT_HIT | zombie spit hit: splash | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.spit_miss | EV_SPIT_MISS | zombie spit missed (no effect) | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.shard | EV_SHARD | glass, wood, metal or ceramic shards | game | done | rtcw/client/rtcw_debris.cpp |
-| ev.junk | EV_JUNK | junk debris | game | missing | rank 2: no RTCW client game event handling |
+| ev.junk | EV_JUNK | junk debris | game | not-taken | no code of the original sends it |
 | ev.emitter | EV_EMITTER | a particle emitter local entity | game | done | rtcw/client/rtcw_blown.cpp |
 | ev.oilparticles | EV_OILPARTICLES | oil particles | game | not-taken | the server never tells it |
 | ev.oilslick | EV_OILSLICK | oil slick mark | game | done | rtcw/client/rtcw_blown.cpp |
 | ev.oilslickremove | EV_OILSLICKREMOVE | remove an oil slick | game | done | rtcw/client/rtcw_blown.cpp |
-| ev.mg42efx | EV_MG42EFX | MG42 muzzle flash and smoke | game | missing | rank 2: no RTCW client game event handling |
+| ev.mg42efx | EV_MG42EFX | MG42 muzzle flash and smoke | game | not-taken | no code of the original sends it |
 | ev.flakgun1-4 | EV_FLAKGUN1-4 | flak gun barrel 1 to 4 firing effect | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.exert1 | EV_EXERT1 | exertion grunt 1 | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.exert2 | EV_EXERT2 | exertion grunt 2 | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.exert3 | EV_EXERT3 | exertion grunt 3 | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
-| ev.snowflurry | EV_SNOWFLURRY | snow flurry particles | game | missing | rank 2: no RTCW client game event handling |
+| ev.snowflurry | EV_SNOWFLURRY | snow flurry particles | game | not-taken | props_snowGenerator is on no map |
 | ev.concussive | EV_CONCUSSIVE | concussion: shake and push the view | game | done | rtcw/client/rtcw_eye, called by rtcw_demo_play |
 | ev.dust | EV_DUST | dust cloud particles | game | done | rtcw/client/rtcw_blown.cpp |
 | ev.rumble_efx | EV_RUMBLE_EFX | rumble: shake the camera by strength | game | done | rtcw/client/rtcw_eye, called by rtcw_demo_play |
-| ev.gunsparks | EV_GUNSPARKS | bullet impact sparks | game | missing | rank 2: no RTCW client game event handling |
-| ev.flamethrower_effect | EV_FLAMETHROWER_EFFECT | flamethrower flame chunks from a non-player | game | missing | rank 2: no RTCW client game event handling |
+| ev.gunsparks | EV_GUNSPARKS | bullet impact sparks | game | not-taken | props_gunsparks is on no map |
+| ev.flamethrower_effect | EV_FLAMETHROWER_EFFECT | flamethrower flame chunks from a non-player | game | done | rtcw/client/rtcw_flames: the fire trap told as an entity, not an event |
 | ev.sniper_sound | EV_SNIPER_SOUND | sniper shot sound heard by all | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.popup | EV_POPUP | SP: open the clipboard menu named by a config string (also sets cg_clipboardName); MP reads the name only | game | done | rtcw/menu/rtcw_pages, opened by rtcw/client/rtcw_window_pages |
 | ev.popupbook | EV_POPUPBOOK | SP: open book menu hbook1-3 | game | done | rtcw/menu/rtcw_pages, opened by rtcw/client/rtcw_window_pages |
@@ -649,7 +649,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.grenades | grenades | stick and pineapple grenades: grenade1/pineapple models, grenlf1a throw, grenlf_reload | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.dynamite | dynamite | dynamite: SP models/ammo/dynamite with the grenade sounds; MP its own model and dynamite_01 sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.venom | venom | Venom: venomsu1 spin up, venomsd1 spin down, venomf1 fire, venom_reload, venom_overheat, spinning barrel; MP venom_far distant sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
-| wv.flamethrower | flamethrower | flamethrower: flame chunks, pilot light, fire sounds (separate flame code below) | game | missing | rank 1: no RTCW weapon visuals or sounds |
+| wv.flamethrower | flamethrower | flamethrower: flame chunks, pilot light, fire sounds (separate flame code below) | game | partial | rtcw/client/rtcw_flames.cpp, gpu_rtcw_things.cpp; not its sounds |
 | wv.tesla | SP: tesla | Tesla gun: teslaf1, tesla_reload, tesla_overheat, lightning bolts to targets | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.smoke_grenade | MP: smoke grenade | lieutenant smoke grenade: smokegrenade model, artillery_exp01 (air strike marker) | game | done | rtcw/client/rtcw_held, rtcw_trails.cpp; the sound it names is never heard in the original either |
 | wv.medkit_ammo | MP: medkit ammo | medic health packs and lieutenant ammo packs thrown: bag_toss sound | game | done | rtcw/client/rtcw_event_sounds; in the hand: rtcw_held |
@@ -662,9 +662,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.view_model | view model | first-person model built from the weapon and hand models with tagged parts (barrel, second barrel, hand) and per-weapon skins | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.world_model | world model | third-person weapon on the player's hand tag, and the item model on the ground | game | done | rtcw/defs/rtcw_figure_load, rtcw_figure_pose, drawn by rtcw/client/gpu_rtcw_things |
 | wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp; the player's own: rtcw/client/rtcw_held.hpp |
-| wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | partial | rtcw/client/rtcw_spent.hpp: everybody else's; the viewer's own and cg_brassTime are not in yet |
+| wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | done | rtcw/client/rtcw_spent.hpp: everybody's; one landing is silent, as in the original |
 | wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | partial | rtcw/client/rtcw_hits.cpp; no settings |
-| wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | partial | rtcw/client/rtcw_hits.cpp, rtcw_mark.cpp; not sounds, no setting |
+| wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | partial | rtcw/client/rtcw_hits.cpp, rtcw_mark.cpp; not sounds |
 | wv.recoil_sway | recoil sway | weapon kick on firing, bob and sway with movement, lag behind turns | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.alt_switch | alt switch | animated switch to the alternate weapon (silencer on/off, scope, rifle grenade, akimbo) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.scope_zoom | scope zoom | scoped weapons zoom by steps (cg_zoomStep*), zoom defaults per scope, zoom transition | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
@@ -672,7 +672,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.overheat | overheat | heat build-up on automatics and its HUD bar | game | done | rtcw/hud/rtcw_hud_items |
 | wv.reload_sounds | reload sounds | reload sound per weapon and the out-of-ammo click | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.select_sounds | select sounds | weapon switch sounds | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
-| wv.ejection_smoke | ejection smoke | smoke from the barrel after sustained fire | game | missing | rank 2: no RTCW weapon visuals |
+| wv.ejection_smoke | ejection smoke | smoke from the barrel after sustained fire | game | done | rtcw/client/rtcw_wisps.cpp |
 
 ## Effects, sounds and the entities the client game draws
 
@@ -689,17 +689,17 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.particles_oil | particles oil | oil particles and oil slicks | game | done | rtcw/client/rtcw_blown.cpp: slicks and what leaks from pipes |
 | fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | done | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp |
 | fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | missing | rank 2: no RTCW client effects |
-| fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | partial | rtcw/client/rtcw_flames.cpp: the stream, pilot flame, burning bodies; its sounds, the harm a client tells and the own one in first person are left |
+| fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | partial | rtcw/client/rtcw_flames.cpp: the stream, pilot flame, burning bodies; the player's own too; its sounds and the harm a client tells are left |
 | fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | partial | rtcw/client/rtcw_trails.cpp; not sparks |
-| fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | partial | rtcw/client/rtcw_mark.cpp, blood too; no setting |
+| fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | done | rtcw/client/rtcw_mark.cpp, blood too; rtcw_effects.cpp |
 | fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
 | fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | done | rtcw/client/rtcw_blood.cpp: the pieces of gibs.cfg from the joints; a body without joints throws none |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | done | rtcw/client/rtcw_debris.cpp; pieces go at once instead of thinning out |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | done | rtcw/client/rtcw_eye, called by rtcw_demo_play |
 | fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
 | fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, rtcw_lamps.cpp, gpu_rtcw_things.cpp; not flames |
-| fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | missing | rank 2: no RTCW client effects |
-| fx.fog | fog | fog state from config strings and underwater fog | game | missing | rank 2: no RTCW client effects |
+| fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | done | the kit draws the scene behind the sky: RtcwPlayMap::scene, rtcw_frame_fog |
+| fx.fog | fog | fog state from config strings and underwater fog | game | done | defs/rtcw_fog, rtcw/client/rtcw_frame_fog, rtcw_demo_play_events (the water's) |
 | fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | partial | rtcw/client/rtcw_wisps.cpp; the server rule g_enableBreath is not read |
 | fx.spawn_effect | spawn effect | teleport/spawn effect | game | not-taken | makes no sound and draws nothing in the game: its files are never loaded |
 | fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | done | rtcw/client/rtcw_bolts.cpp: the gun, the loper and coils; rtcw_beams.cpp: spotlight beams; rtcw_hits.cpp: alarm box sparks, scorch marks |
@@ -714,9 +714,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ent.draw.item | entity type item | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.missile | entity type missile | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.mover | entity type mover | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
-| ent.draw.beam | entity type beam | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.portal | entity type portal | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.speaker | entity type speaker | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.beam | entity type beam | how the client game draws this entity type | game | not-taken | target_laser is on no map |
+| ent.draw.portal | entity type portal | how the client game draws this entity type | game | not-taken | misc_portal_surface is on no map |
+| ent.draw.speaker | entity type speaker | how the client game draws this entity type | game | done | rtcw/client/rtcw_demo_play_events.cpp: one with chance in its wait sounds on its own |
 | ent.draw.push_trigger | entity type push trigger | how the client game draws this entity type | game | done | nothing is drawn for it, as in the original (rtcw/client/rtcw_scene.cpp) |
 | ent.draw.teleport_trigger | entity type teleport trigger | how the client game draws this entity type | game | done | nothing is drawn for it, as in the original (rtcw/client/rtcw_scene.cpp) |
 | ent.draw.invisible | entity type invisible | how the client game draws this entity type | game | done | not drawn: rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
@@ -726,7 +726,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ent.draw.explosive_indicator | MP: entity type explosive indicator (MP) | how the client game draws this entity type | game | done | nothing is drawn for it, as in the original (rtcw/client/rtcw_scene.cpp) |
 | ent.draw.explo_part | entity type explo part | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.prop | entity type prop | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
-| ent.draw.trap | entity type trap | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.trap | entity type trap | how the client game draws this entity type | game | not-taken | the locker that is one is on no map |
 | ent.draw.alarm_box | entity type alarm box | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.camera | entity type camera | how the client game draws this entity type | game | done | nothing is drawn for it, as in the original (rtcw/client/rtcw_scene.cpp) |
 | ent.draw.corona | entity type corona | how the client game draws this entity type | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
@@ -734,7 +734,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ent.draw.fire_column_smoke | entity type fire column smoke | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
 | ent.draw.flamebarrel | entity type flamebarrel | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.ramjet | entity type ramjet | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
-| ent.draw.smoker | MP: entity type smoker (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.smoker | MP: entity type smoker (MP) | how the client game draws this entity type | game | not-taken | a match's target_smoke is on no map |
 | ent.draw.oid_trigger | MP: entity type oid trigger (MP) | how the client game draws this entity type | game | done | nothing is drawn for it, as in the original (rtcw/client/rtcw_scene.cpp) |
 | ent.draw.concussive_trigger | MP: entity type concussive trigger (MP) | how the client game draws this entity type | game | done | nothing is drawn for it, as in the original (rtcw/client/rtcw_scene.cpp) |
 | ent.draw.footlocker | entity type footlocker | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
@@ -742,14 +742,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ent.draw.tesla_effect | entity type tesla effect | how the client game draws this entity type | game | done | rtcw/client/rtcw_bolts.cpp, rtcw_scene.cpp |
 | ent.draw.spotlight_effect | entity type spotlight effect | how the client game draws this entity type | game | done | rtcw/client/rtcw_beams.cpp |
 | ent.draw.leaky | SP: entity type leaky (SP) | how the client game draws this entity type | game | done | nothing is drawn for it, as in the original (rtcw/client/rtcw_scene.cpp) |
-| ent.draw.crowbar | SP: entity type crowbar (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.crowbar | SP: entity type crowbar (SP) | how the client game draws this entity type | game | not-taken | its missile is thrown by nothing in the original |
 | ent.draw.flamethrower_prop | SP: entity type flamethrower prop (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_flames.cpp, rtcw_scene.cpp |
 | ent.draw.rumble | SP: entity type rumble (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene, rtcw_demo_play_events: a rumble's shake of the view |
-| ent.draw.zombie_spit | SP: entity type zombie spit (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.zombie_spit | SP: entity type zombie spit (SP) | how the client game draws this entity type | game | not-taken | never thrown in play: a zombie breathes fire as its first attack instead, and no map holds the spitting shooter |
 | ent.draw.spirit_spawner | SP: entity type spirit spawner (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_spirits.cpp: seen only by the spirits it sends |
 | ent.draw.bat | entity type bat | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp |
 | ent.draw.ai_effect | entity type ai effect | how the client game draws this entity type | game | done | nothing is drawn for it, as in the original (rtcw/client/rtcw_scene.cpp) |
-| ent.draw.effect3 | entity type effect3 | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.effect3 | entity type effect3 | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp (an emitter), rtcw_flames.cpp |
 
 ## The player figure and its animation on the client
 
@@ -766,14 +766,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | pl.armor_parts | SP: armor parts | armour plates of heavy casts (protosoldier, supersoldier, heinrich, dark) drawn and shot off | game | done | rtcw/defs/rtcw_figure_armour |
 | pl.ghost | SP: ghost | ghost overlays for the beast and supersoldier | game | missing | rank 3: no RTCW player figure |
 | pl.weapon_on_hand | weapon on hand | third-person weapon at the hand tag, akimbo second weapon | game | done | rtcw/defs/rtcw_figure_load, rtcw_figure_pose, drawn by rtcw/client/gpu_rtcw_things |
-| pl.shadows | shadows | blob or stencil shadows (cg_shadows) | game | missing | rank 2: no RTCW player figure |
+| pl.shadows | shadows | blob or stencil shadows (cg_shadows) | game | partial | rtcw/client/rtcw_shade.hpp: the blob shadows; not the stencil and projected kinds |
 | pl.deferred | deferred | deferred loading of player models (cg_deferPlayers, loaddeferred) | game | done | rtcw/client/rtcw_demo_play_state |
 | pl.movespeeds | movespeeds | the client measures animation move speeds on request (mvspd) | game | done | rtcw/client/rtcw_demo_play_state |
-| pl.tag_connects | tag connects | entities attached to another entity's tag | game | missing | rank 2: no RTCW player figure |
+| pl.tag_connects | tag connects | entities attached to another entity's tag | game | done | rtcw/client/rtcw_hung, rtcw_scene.cpp |
 | pl.pain_death_sounds | pain death sounds | pain, death and other per-model sounds (*death%i.wav) | game | done | rtcw/client/rtcw_event_sounds, rtcw_own_sounds, played by rtcw_demo_play_events |
 | pl.footstep_types | footstep types | footstep sound sets by the model's foot type | game | done | rtcw/client/rtcw_event_sounds, rtcw_own_sounds, played by rtcw_demo_play_events |
 | pl.on_fire | on fire | burning players and casts | game | done | rtcw/client/gpu_rtcw_things.cpp: two fires over the body |
-| pl.class_skins | MP: class skins | team and class skins on the multi model | game | missing | rank 1: no RTCW player figure |
+| pl.class_skins | MP: class skins | team and class skins on the multi model | game | done | rtcw/server/rtcw_match.cpp names the look, rtcw/client/rtcw_scene.cpp (list_look) draws it |
 | pl.prediction | prediction | movement prediction with the shared player move (pmove_fixed, pmove_msec, cg_nopredict, cg_errordecay) | game | done | rtcw/net/rtcw_ahead over kits/gen3/run_ahead |
 
 ## The menu language (ui_shared): global assets, menu and item keywords, script commands
@@ -1292,11 +1292,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui_browserSortKey | ui_browserSortKey "4" (archive) | server browser sort column (0 host, 1 map, 2 clients, 3 game, 4 ping, MP 5 PunkBuster) | game | done | the shared JOIN A GAME page (engine/browser) |
 | cvar.ui_browserShowFull | ui_browserShowFull "1" (archive) | show full servers | game | done | the shared JOIN A GAME page (engine/browser) |
 | cvar.ui_browserShowEmpty | ui_browserShowEmpty "1" (archive) | show empty servers | game | done | the shared JOIN A GAME page (engine/browser) |
-| cvar.ui.cg_brassTime | cg_brassTime "1250"/"2500" (archive) | options menu copy: shell casing time | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui.cg_brassTime | cg_brassTime "1250"/"2500" (archive) | options menu copy: shell casing time | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.ui.cg_drawCrosshair | cg_drawCrosshair "4" (archive) | options menu copy: crosshair (MP menu default 4, client game default 1) | game | done | the shared settings: a game's name is a spelling (classic/gen3_spellings) |
 | cvar.ui.cg_drawCrosshairNames | cg_drawCrosshairNames "1" (archive) | options menu copy: crosshair names | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.ui.cg_drawCrosshairPickups | cg_drawCrosshairPickups "1" (archive) | options menu copy: crosshair pickups | game | missing | rank 2: no RTCW menu module; cvar not registered |
-| cvar.ui.cg_marktime | cg_marktime "20000" (archive) | options menu copy: mark time | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui.cg_marktime | cg_marktime "20000" (archive) | options menu copy: mark time | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.ui.cg_autoactivate | cg_autoactivate "1" (archive) | options menu copy: auto pickup | game | done | rtcw/menu/rtcw_menu |
 | cvar.ui.cg_useSuggestedWeapons | SP: cg_useSuggestedWeapons "1" (archive) | options menu copy: suggested weapons | game | missing | rank 2: no RTCW menu module; cvar not registered |
 | cvar.ui.cg_emptyswitch | SP: cg_emptyswitch "0" (archive) | options menu copy: switch on empty | game | not-taken | the setting it copies is not taken |
