@@ -21,6 +21,7 @@
 #include "brush/app/warp_grid.hpp"
 #include "brush/bytes.hpp"
 #include "brush/lights.hpp"
+#include "brush/own_threads.hpp"
 #include "brush/read.hpp"
 #include "brush/srgb.hpp"
 #include "brush/survey.hpp"
@@ -178,7 +179,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     for (size_t at = 3; at < own[n_tex + r].size(); at += 4) own[n_tex + r][at] = 0;  // no glow
   }
   // Each texture alone, side by side: the pictures' sizes and what a source reads for each differ
-  // by much, so each is a band of its own.
+  // by much, so each is a piece of its own, the largest first (one begun last is waited for alone).
   std::vector<uint8_t> shines(n_tex, 0);
   const auto own_one = [&](size_t i) {
     const MapPicture& p = mips[i];
@@ -236,8 +237,15 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     s.both_sides.resize(m.textures.size(), 0);
     s.both_sides[i] = 1;
   }
+  std::vector<size_t> largest(owned);
+  std::iota(largest.begin(), largest.end(), size_t{0});
+  std::stable_sort(largest.begin(), largest.end(), [&](size_t a, size_t b) {
+    const auto [aw, ah] = L.size_of(a);
+    const auto [bw, bh] = L.size_of(b);
+    return size_t(aw) * ah > size_t(bw) * bh;
+  });
   ge::core::parallel_bands(owned, owned, [&](size_t begin, size_t end) {
-    for (size_t i = begin; i < end; ++i) own_one(i);
+    for (size_t n = begin; n < end; ++n) own_one(largest[n]);
   });
   for (size_t i = 0; i < owned; ++i) shines_of[i] = shines[i] != 0;
   const auto replace_one = [&](size_t i) {
@@ -265,10 +273,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
         relief.size() == own[i].size())
       own_surface[i] = std::move(relief);
   };
-  if (source.replace)
-    ge::core::parallel_bands(owned, owned, [&](size_t begin, size_t end) {
-      for (size_t i = begin; i < end; ++i) replace_one(i);
-    });
+  if (source.replace) on_own_threads(owned, [&](size_t n) { replace_one(largest[n]); });
   {
     // A cycle's frames (its main and alternate ones) at one scale, or none replaced.
     for (const TextureSet& set : anims.sets) {

@@ -25,14 +25,15 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 
 #include "assets/image.hpp"
 #include "assets/tga.hpp"
 #include "brush/light_probe.hpp"
+#include "brush/own_threads.hpp"
 #include "brush/read.hpp"
 #include "core/output.hpp"
-#include "core/parallel.hpp"
 #include "morph/read.hpp"
 #include "render/sprite_shapes.hpp"
 #include "shooters_edge/app/effects.hpp"
@@ -93,17 +94,23 @@ uint32_t scale_of(const gr::MorphSkin& skin, const ge::assets::Image& big) {
 void enhance_skin(gr::MorphSkin& skin, const ge::assets::Image& big, uint32_t from, uint32_t k) {
   const uint32_t w = skin.width * k, h = skin.height * k, step = from / k;
   if (step == 0) return;
-  std::vector<uint8_t> rgba(size_t(w) * h * 4);
-  for (uint32_t y = 0; y < h; y++) {
-    for (uint32_t x = 0; x < w; x++) {
-      uint32_t sum[4] = {0, 0, 0, 0};
-      for (uint32_t j = 0; j < step; j++)
-        for (uint32_t i = 0; i < step; i++) {
-          const size_t at = ((size_t(y) * step + j) * size_t(big.width) + size_t(x) * step + i) * 4;
-          for (int c = 0; c < 4; c++) sum[c] += big.rgba[at + size_t(c)];
-        }
-      for (int c = 0; c < 4; c++)
-        rgba[(size_t(y) * w + x) * 4 + size_t(c)] = uint8_t(sum[c] / (step * step));
+  std::vector<uint8_t> rgba;
+  if (step == 1) {
+    rgba = big.rgba;
+  } else {
+    // Each texel the mean of its step x step: a row of them summed, then divided.
+    rgba.resize(size_t(w) * h * 4);
+    std::vector<uint32_t> sums(size_t(w) * 4);
+    for (uint32_t y = 0; y < h; y++) {
+      std::fill(sums.begin(), sums.end(), 0u);
+      for (uint32_t j = 0; j < step; j++) {
+        const uint8_t* in = &big.rgba[(size_t(y) * step + j) * size_t(big.width) * 4];
+        for (size_t x = 0; x < w; x++)
+          for (uint32_t i = 0; i < step; i++, in += 4)
+            for (size_t c = 0; c < 4; c++) sums[x * 4 + c] += in[c];
+      }
+      uint8_t* out = &rgba[size_t(y) * w * 4];
+      for (size_t n = 0; n < sums.size(); n++) out[n] = uint8_t(sums[n] / (step * step));
     }
   }
   std::vector<uint8_t> marks;
@@ -189,16 +196,53 @@ const OpenedModel* open_kept(const GameAdapter& game, const SearchPath& files,
   return kept;
 }
 
+std::string morph_key(const std::string& name, size_t skin) {
+  return name + "#" + std::to_string(skin);
+}
+
 // Skin `skin` of the file `name` made a morph model, or the one `memo` kept from an earlier read.
 gr::MorphModel made_morph(ModelMemo* memo, const std::string& name, const mo::Model& model,
                           std::span<const uint8_t> palette, size_t skin) {
   if (memo == nullptr) return models::morph_from_alias(model, palette, int(skin));
-  std::string key = name;
-  key.append("#").append(std::to_string(skin));
+  const std::string key = morph_key(name, skin);
   auto it = memo->morphs.find(key);
   if (it == memo->morphs.end())
     it = memo->morphs.emplace(key, models::morph_from_alias(model, palette, int(skin))).first;
   return it->second;
+}
+
+// The listed files opened and made morph models into `memo` before the list is walked, which then
+// takes each from there: the opening in turn (what it says of a damaged file is said here), the
+// making, most of the time, side by side. A file that does not open is left for the walk to name.
+void make_morphs_ahead(const SearchPath& files, std::span<const uint8_t> palette, ModelMemo& memo,
+                       const GameAdapter& game, std::span<const std::string> names) {
+  struct Ahead {
+    std::string key;
+    const mo::Model* model;
+    size_t skin;
+    gr::MorphModel made;
+  };
+  std::vector<Ahead> list;
+  std::unordered_set<std::string> seen;
+  for (size_t i = 0; i < names.size(); i++) {
+    const std::string& name = names[i];
+    // The map, its own brush models, a carried weapon's name and a shot's glow are no file here.
+    if (i == 1 || name.empty() || name[0] == '*' || name[0] == '#' ||
+        ge::classic::names_material(name) || memo.missing.contains(name) ||
+        !seen.insert(name).second)
+      continue;
+    OpenedModel scratch;
+    std::string error;
+    const OpenedModel* opened = open_kept(game, files, name, &memo, scratch, error);
+    if (opened == nullptr || opened->form != ModelForm::morph) continue;
+    for (size_t s = 0; s < std::max<size_t>(1, opened->morph.skins.size()); s++)
+      if (std::string key = morph_key(name, s); !memo.morphs.contains(key))
+        list.push_back({std::move(key), &opened->morph, s, {}});
+  }
+  br::on_own_threads(list.size(), [&](size_t n) {
+    list[n].made = models::morph_from_alias(*list[n].model, palette, int(list[n].skin));
+  });
+  for (Ahead& a : list) memo.morphs.emplace(std::move(a.key), std::move(a.made));
 }
 
 // THE FIGURES: every folder under `players/` with a figure (`tris.md2`, else `tris.mdl`; at most
@@ -391,29 +435,13 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
   }
 }
 
-// `one(i)` for every i below `count`, on this thread and a few of its own: the engine's shared
-// workers (core/parallel.hpp) are busy with the far land while the models are read, and a call
-// made then would run here alone.
-template <class One>
-void beside_the_load(size_t count, const One& one) {
-  std::atomic<size_t> next{0};
-  const auto run = [&] {
-    for (size_t i = next++; i < count; i = next++) one(i);
-  };
-  std::vector<std::future<void>> others;
-  const size_t threads = std::min(count, ge::core::default_workers());
-  for (size_t t = 1; t < threads; t++) others.push_back(std::async(std::launch::async, run));
-  run();
-  for (std::future<void>& o : others) o.get();
-}
-
 // A model whose skins the enhanced cache may hold: its first morph model, how many skins it has,
 // its name there and its first skin's size; `big` the cache's copies, none when it has none.
 struct CacheSkins {
   size_t first = 0, skins = 0;
   std::string stem;
   uint32_t width = 0, height = 0;
-  std::vector<ge::assets::Image> big;
+  std::shared_ptr<const std::vector<ge::assets::Image>> big;  // held by the memo too
 };
 
 std::string key_of(const CacheSkins& c) {
@@ -455,9 +483,11 @@ std::shared_ptr<SkinsAhead> start_cache_skins(const ModelLoad& load, std::vector
   }
   if (!a->ask.empty())
     a->unpacked = std::async(std::launch::async, [at = a.get()] {
-      beside_the_load(at->ask.size(), [&](size_t n) {
+      br::on_own_threads(at->ask.size(), [&](size_t n) {
         CacheSkins& c = at->list[at->ask[n]];
-        if (!ge::classic::cached_skins(at->cache, c.stem, c.width, c.height, &c.big)) c.big.clear();
+        std::vector<ge::assets::Image> big;
+        if (ge::classic::cached_skins(at->cache, c.stem, c.width, c.height, &big))
+          c.big = std::make_shared<const std::vector<ge::assets::Image>>(std::move(big));
       });
     });
   return a;
@@ -469,7 +499,7 @@ void finish_cache_skins(SkinsAhead& a) {
   if (a.unpacked.valid()) a.unpacked.get();
   if (a.memo != nullptr)
     for (const size_t i : a.ask)
-      if (!a.list[i].big.empty()) a.memo->enhanced.emplace(key_of(a.list[i]), a.list[i].big);
+      if (a.list[i].big != nullptr) a.memo->enhanced.emplace(key_of(a.list[i]), a.list[i].big);
   for (size_t i = 0; i < a.list.size(); i++)
     if (const size_t from = a.held.at(key_of(a.list[i])); from != i)
       a.list[i].big = a.list[from].big;
@@ -567,6 +597,8 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     if (!book) book = ge::classic::content::open_materials(files);
     return ge::classic::shot_glow(files, book->book, name);
   };
+  if (load.memo != nullptr && load.own_figure == nullptr)
+    make_morphs_ahead(files, palette, *load.memo, game, std::span(names).first(load.names.size()));
   m.kinds.assign(names.size(), {});
   m.brush_of.assign(names.size(), 0);
   for (size_t i = 0; i < names.size(); i++) {
@@ -837,7 +869,7 @@ void finish_models(ModelsRead& m, const br::Map& map) {
   // The skins with enhanced copies: the morph model, the copy and its scale.
   struct Enhanced {
     size_t at;
-    ge::assets::Image big;
+    const ge::assets::Image* big;
     uint32_t from;
   };
   std::vector<Enhanced> enhanced;
@@ -845,13 +877,13 @@ void finish_models(ModelsRead& m, const br::Map& map) {
   if (m.ahead) {
     finish_cache_skins(*m.ahead);
     // The cache's copies of the skins, in the list's order.
-    for (CacheSkins& c : m.ahead->list) {
-      if (c.big.size() != c.skins) continue;
-      for (size_t s = 0; s < c.big.size(); s++) {
-        const uint32_t from = scale_of(morphs[c.first + s].skin, c.big[s]);
+    for (const CacheSkins& c : m.ahead->list) {
+      if (c.big == nullptr || c.big->size() != c.skins) continue;
+      for (size_t s = 0; s < c.big->size(); s++) {
+        const uint32_t from = scale_of(morphs[c.first + s].skin, (*c.big)[s]);
         if (from == 0) continue;
         most = std::max(most, from);
-        enhanced.push_back({c.first + s, std::move(c.big[s]), from});
+        enhanced.push_back({c.first + s, &(*c.big)[s], from});
       }
     }
   }
@@ -884,9 +916,9 @@ void finish_models(ModelsRead& m, const br::Map& map) {
       }
     }
     for (size_t i = 0; i < enhanced.size(); i++) size_to(i, 1);
-    beside_the_load(enhanced.size(), [&](size_t i) {
+    br::on_own_threads(enhanced.size(), [&](size_t i) {
       const Enhanced& e = enhanced[i];
-      if (at_scale[i] > 1) enhance_skin(morphs[e.at].skin, e.big, e.from, at_scale[i]);
+      if (at_scale[i] > 1) enhance_skin(morphs[e.at].skin, *e.big, e.from, at_scale[i]);
     });
     size_t kept = 0;
     for (const uint32_t k : at_scale) kept += k > 1;
