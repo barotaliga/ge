@@ -158,7 +158,8 @@ TEST(a_box_is_in_view_when_any_of_it_may_be_on_the_screen) {
     (seen ? in : out) += 1;
     // Never said to be out while a point of it projects onto the screen.
     for (int i = 0; i < 5 * 5 * 5 && !seen; ++i) {
-      const double t[3] = {(i % 5) / 4.0, (i / 5 % 5) / 4.0, (i / 25) / 4.0};
+      const int row = i / 5 % 5, plane = i / 25;
+      const double t[3] = {(i % 5) / 4.0, row / 4.0, plane / 4.0};
       float p[4] = {0, 0, 0, 1}, q[4];
       for (int a = 0; a < 3; ++a)
         p[a] = static_cast<float>(lo[a] + (hi[a] - lo[a]) * t[a] - v.eye[a]);

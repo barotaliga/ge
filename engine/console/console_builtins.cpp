@@ -33,8 +33,8 @@ void set_cmd(Console& c, const Args& a, uint32_t extra, std::string_view cmd) {
   // A preset's name reads as a setting's and is a command: its level is what was meant. Another
   // command's name would make a setting nothing reads.
   const Cvar* made = c.cvars().find(a[1]);  // one an earlier line made is no setting of the game's
-  const bool real = made != nullptr ? (made->flags & kCreated) == 0
-                                    : c.cvars().value_of(a[1]).has_value();
+  const bool real =
+      made != nullptr ? (made->flags & kCreated) == 0 : c.cvars().value_of(a[1]).has_value();
   if (!real && c.has_command(a[1])) {
     if (c.preset(lower(a[1])) != nullptr) {
       std::string line = lower(a[1]);

@@ -95,8 +95,7 @@ TEST(set_on_a_preset_is_the_level_and_on_a_command_is_refused) {
   con.execute("set fly 1");
   CHECK(ran == 0 && con.cvars().find("fly") == nullptr);
   CHECK_MSG(con.output().back().find("fly is a command") != std::string::npos ||
-                con.output()[con.output().size() - 2].find("fly is a command") !=
-                    std::string::npos,
+                con.output()[con.output().size() - 2].find("fly is a command") != std::string::npos,
             con.output().back());
 }
 
