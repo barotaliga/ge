@@ -1,7 +1,7 @@
 // A classic install's configs run in its own order (install_configs.hpp).
 //
 // ge:summary A classic install's configs run in its own order: default, main config, autoexec
-// ge:keywords install-configs start_configs config_dirs
+// ge:keywords install-configs start_configs config_dirs second-program two_programs default-keys
 // ge:skill shooter console
 // ge:test tests/shooters_edge_install_configs_test.cpp
 #include "shooters_edge/client/install_configs.hpp"
@@ -247,6 +247,27 @@ void restore_console_keys(con::Console& c, const KeptKeys& k) {
     if (c.binds().get(at.first, at.second).empty()) c.binds().set(at.first, at.second, command);
 }
 
+// The other program's keys (two_programs, content/load_order.hpp): a game whose multiplayer program
+// ships a default.cfg of its own in packs its single player one never opens. Each key that file
+// binds and the game's own left free is bound as it says, among the game's defaults, so the one
+// window has both programs' keys; a key both use keeps the single player's.
+void run_second_program_keys(con::Console& c, const fs::path& root, const std::string& game,
+                             const ge::classic::content::Profile& content, ConfigsRun& out) {
+  if (!ge::classic::content::two_programs(content)) return;
+  std::string text, from;
+  if (!defaults_from_packs(root, game, content, load_order_of(content, true), text, from)) return;
+  std::string added;
+  for (const con::Line& line : con::split_commands(text)) {
+    const std::vector<std::string> words = con::tokenize(line.text);
+    if (words.size() >= 3 && lower(words[0]) == "bind" &&
+        c.binds().get(con::BindMode::game, words[1]).empty())
+      added += line.text + "\n";
+  }
+  if (added.empty()) return;
+  run_text(c, added, from);
+  out.files.push_back(from);
+}
+
 // The text of `name` in the packs of the game folder `folder` (the winner first); false when none
 // holds it.
 bool folder_pack_text(const fs::path& root, std::string_view folder, const LoadOrder& order,
@@ -311,6 +332,7 @@ void run_defaults(con::Console& c, const fs::path& root, const std::string& game
     restore_move_keys(c, moves);
     restore_window_settings(c, settings);
     out.files.push_back(from);
+    run_second_program_keys(c, root, game, content, out);
   } else {
     run_named(c, con::kDefaultFile, out);
     if (!order.defaults_in_packs) run_mod_default_additions(c, root, game, content, order, out);
