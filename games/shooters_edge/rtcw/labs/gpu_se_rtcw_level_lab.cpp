@@ -246,7 +246,14 @@ void keep_scene(Level& level) {
   const Staged& staged = level.staged;
   for (gc::RtcwEntityState& s : told) {
     constexpr int32_t kFires = 0x100, kLongMs = 10000;
-    if (s.number > 0 && s.number == staged.firing) s.weapon = staged.weapon, s.flags |= kFires;
+    if (s.number > 0 && s.number == staged.firing) {
+      constexpr int32_t kOwnFire = 0x10000, kTookIn = 1000;
+      if (staged.weapon != 0) {
+        s.weapon = staged.weapon, s.flags |= kFires;
+      } else {
+        s.flags |= kOwnFire, s.frame = 1, s.effect_times[2] = game.level_time - kTookIn;
+      }
+    }
     if (s.number > 0 && s.number == staged.burning)
       s.fire_start = game.level_time - kLongMs, s.fire_end = game.level_time + kLongMs;
   }
@@ -329,7 +336,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   constexpr int32_t kThingsSetUp = 4;  // frames
   for (int32_t n = out.staged.used.empty() ? kThingsSetUp : 0; n < kThingsSetUp; ++n) step();
   std::istringstream names(out.staged.used);
-  for (std::string one; std::getline(names, one, ',');) sv::rtcw_use_named(r, one, 0, 0);
+  for (std::string one; std::getline(names, one, ',');) sv::rtcw_use_named(r, one, -1, 0);
   const auto brushes = int32_t(map.bsp.map.models.size());
   const int32_t until = now + int32_t(seconds * 1000);
   const int32_t sent_before = fires_rounds(r.set.release, launched) ? kStepMs : kFlownMs;
@@ -666,7 +673,7 @@ const gl::LabSpec kSpec{
          "long after, seconds; -1: not"},
         {"use", "", "what the map names so is fired as the level begins, a comma between names"},
         {"firing", "0", "N: client N is drawn firing the weapon of number --holds"},
-        {"holds", "0", "the weapon --firing fires"},
+        {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},
         {"burning", "0", "N: client N is drawn on fire"},
         {"looks", "both", "both | classic | modern"},
         {"width", "640", "the frame's width"},
