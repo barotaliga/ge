@@ -37,6 +37,7 @@
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
 #include "server/process.hpp"
+#include "shooters_edge/classic/game_configs.hpp"
 #include "shooters_edge/cli/map_pack.hpp"
 #include "shooters_edge/cli/mod_run.hpp"
 #include "shooters_edge/cli/spec_internal.hpp"
@@ -340,11 +341,33 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   out.install = a.basedir;
   out.settings = cl::settings_dir(a.basedir, a.game).string();
   out.series = series_file(ctx).string();
+  // The game's own config over the series' (classic/game_configs.hpp), read last when it is there.
+  if (const auto* played = profiles::find_game(base_game(ctx).game); played != nullptr)
+    out.own =
+        (fs::path(out.settings) / ge::classic::game_config_name(cl::game_scope(*played))).string();
   add_places(ctx, a, out);
   if (const net::NetModule* home = net::home_net_module();
       home != nullptr && home->asks.install_masters != nullptr)
     out.masters = home->asks.install_masters(a.basedir);
   return true;
+}
+
+// The dedicated server of the game played (`fs_basegame`): its settings, its folder and its ladder;
+// the home game's when none is played or its server is not in this build.
+const net::NetModule* served(const gc::Ctx& ctx) {
+  const net::NetModule* m = net::net_module(base_game(ctx).game);
+  return m != nullptr ? m : net::home_net_module();
+}
+
+const ge::server::ServerGame* server_game_of(const gc::Ctx& ctx) {
+  const net::NetModule* m = served(ctx);
+  return m != nullptr ? &m->server_game() : nullptr;
+}
+
+// Which game `sesv` serves; its folder is the CLI's `--root`.
+void dedicated_words(const gc::Ctx& ctx, std::vector<std::string>& w) {
+  if (const net::NetModule* m = served(ctx); m != nullptr)
+    w.insert(w.end(), {"+set", std::string(cl::kBaseGame), std::string(m->id)});
 }
 
 void join_words(const gc::Ctx& ctx, const std::string& address, std::vector<std::string>& w) {
@@ -498,6 +521,8 @@ gc::Spec make() {
     s.rcon = home->asks.rcon;
     s.read_rcon = home->asks.read_rcon;
   }
+  s.server_game_of = server_game_of;
+  s.dedicated_words = dedicated_words;
   s.add_cvars = add_cvars;
   s.add_script = add_script;
   s.add_game_layer = add_game_layer;

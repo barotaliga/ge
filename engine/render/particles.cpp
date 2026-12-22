@@ -369,6 +369,11 @@ void draw_particles(const Particles& ps, const gpu::PipelineSet& pipelines, Fram
   ++rec.current().draws;
 }
 
+void draw_particles(const Particles& ps, const gpu::PipelineSet& pipelines, OverPass& over,
+                    const wgpu::BindGroup& frame) {
+  if (ps.span > 0) draw_particles(ps, pipelines, over.rec, over.open(), frame);
+}
+
 std::vector<Particle> read_particles(gpu::Device& device, const Particles& ps) {
   const uint64_t bytes = uint64_t{ps.settings.capacity} * sizeof(Particle);
   std::vector<Particle> out(ps.settings.capacity);

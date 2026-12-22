@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
-#include <iterator>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -18,6 +17,7 @@
 
 #include "assets/sha256.hpp"
 #include "core/parallel.hpp"
+#include "core/read_file.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 
@@ -275,12 +275,12 @@ bool cached_skins(const fs::path& dir, std::string_view name, uint32_t w, uint32
 bool cached_rebake(const fs::path& dir, std::string_view name, size_t vertices, brush::Rebaked* out,
                    bool sourced) {
   if (dir.empty() || name.empty()) return false;
-  std::ifstream f(dir / "lightmaps" /
-                      (safe_name(std::string(name)) + (sourced ? kSourcedRebake : "") + ".gerb"),
-                  std::ios::binary);
-  if (!f) return false;
-  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),
-                                   std::istreambuf_iterator<char>());
+  std::vector<uint8_t> bytes;
+  if (!core::read_file(
+          dir / "lightmaps" /
+              (safe_name(std::string(name)) + (sourced ? kSourcedRebake : "") + ".gerb"),
+          bytes))
+    return false;
   brush::Rebaked baked;
   std::string error;
   if (!brush::read_rebaked(bytes, &baked, &error) || baked.lm.size() != vertices * 2) return false;
@@ -368,11 +368,8 @@ bool cached_sound(const fs::path& dir, std::string_view name, std::vector<uint8_
       if (!found) return false;
     }
   }
-  std::ifstream in(at, std::ios::binary);
-  if (!in) return false;
-  std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),
-                             std::istreambuf_iterator<char>());
-  if (bytes.empty()) return false;
+  std::vector<uint8_t> bytes;
+  if (!core::read_file(at, bytes) || bytes.empty()) return false;
   *wav = std::move(bytes);
   return true;
 }

@@ -344,6 +344,14 @@ void go_on(const RtcwGame& game, RtcwCampaign& c, Host& host, int32_t at) {
   rtcw_script_run(script, game.level_time, host);
 }
 
+// What befell the map's things since the last frame, told to their scripts.
+void things_told(const RtcwGame& game, RtcwCampaign& c, Host& host) {
+  for (const RtcwThingCall& call : std::exchange(c.things, {}))
+    if (const int32_t at = c.script_of[static_cast<size_t>(call.entity)]; at >= 0)
+      rtcw_script_event(c.scripts[static_cast<size_t>(at)].script, static_cast<uint8_t>(call.event),
+                        call.params, game.level_time, host);
+}
+
 // The player's script runs on; then each joined, awake, living character thinks: a query runs on
 // alone; else, unless it is paused, what it does runs, then its script.
 void think_casts(RtcwGame& game, RtcwCampaign& c, Host& host, const RtcwCastEar& ear,
@@ -479,7 +487,7 @@ void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLev
   }
   rtcw_mission_count(c.mission, level, block_secrets);
   constexpr std::string_view kPlayerFigure = "bj2";
-  rtcw_anims_wear(game.anims, 0, kPlayerFigure);
+  if (game.single()) rtcw_anims_wear(game.anims, 0, kPlayerFigure);
   Host host(game, c);
   for (int32_t i = 0; i < c.entity_scripts; ++i) {
     rtcw_script_event(c.scripts[static_cast<size_t>(i)].script,
@@ -499,8 +507,14 @@ void rtcw_campaign_player_starts(const RtcwGame& game, RtcwCampaign& campaign) {
 }
 
 void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
-  if (!game.single()) return;
   RtcwCampaign& c = campaign;
+  if (!game.single()) {
+    // A match has no characters and no mission: the map's things follow their scripts.
+    Host host(game, c);
+    things_told(game, c, host);
+    for (int32_t i = 0; i < c.entity_scripts; ++i) go_on(game, c, host, i);
+    return;
+  }
   if (c.gathering) {
     Host host(game, c);
     if (const int32_t at = c.script_of[0]; at >= 0) {
@@ -534,10 +548,7 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   for (const RtcwCastCall& call : std::exchange(c.calls, {}))
     if (const int32_t slot = rtcw_campaign_slot_named(c, call.name); slot >= 0)
       host.cast_event(slot, RtcwCastEvent::kTrigger, call.event);
-  for (const RtcwThingCall& call : std::exchange(c.things, {}))
-    if (const int32_t at = c.script_of[static_cast<size_t>(call.entity)]; at >= 0)
-      rtcw_script_event(c.scripts[static_cast<size_t>(at)].script, static_cast<uint8_t>(call.event),
-                        call.params, game.level_time, host);
+  things_told(game, c, host);
   think_casts(game, c, host, ear, mood);
   for (int32_t i = 0; i < c.entity_scripts; ++i) go_on(game, c, host, i);
   for (int32_t s = 1; s < kRtcwWatchSlots; ++s)

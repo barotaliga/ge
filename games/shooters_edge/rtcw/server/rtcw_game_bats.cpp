@@ -75,7 +75,7 @@ void let_out(RtcwGameRules& r, RtcwSwarm& s, const RtcwSpEntity& e) {
   const sh::Vec3f middle = leader_at(s, r.game.level_time);
   for (int32_t n = e.count != 0 ? e.count : kUsual; n > 0; --n) {
     RtcwEnt& bat = rtcw_borrow(r);
-    bat.s.type = kRtcwTypeBat;
+    bat.s.type = rtcw_type_of(r, kRtcwTypeBat);
     bat.r.owner = s.entity;
     sh::Vec3f off{either_way(r), either_way(r), either_way(r)};
     sh::normalize(off);
@@ -160,7 +160,7 @@ bool rtcw_swarm_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
     s.gate = true;
     s.due_ms = r.game.level_time + int32_t(e.wait * 1000);
     RtcwEnt& ent = r.game.ents[size_t(e.number)];
-    ent.s.type = kRtcwTypeSpiritGate;
+    ent.s.type = rtcw_type_of(r, kRtcwTypeSpiritGate);
     ent.s.time = int32_t(e.delay * 1000);
     ent.r.sv_flags |= kRtcwSvBroadcast;
     g3::space_link(r.space, ent);

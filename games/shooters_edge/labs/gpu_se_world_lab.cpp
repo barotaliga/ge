@@ -5,8 +5,8 @@
 // texture's animation, the effects (an explosion, a rocket's trail, a hit, a teleport, lava thrown
 // up, with their dynamic lights) in both looks, the screen's blends, and the sky a switch
 // (r_skies: our sky, or the pack's under the modern look). Every view is drawn culled
-// (the eye's potentially visible set, then two-phase Hi-Z; brush/app/bsp_cull.hpp); and the GPU's
-// half of the cull (the frustum and the pyramid, the set off) must draw the same pixels as drawing
+// (the eye's potentially visible set, then the frustum; brush/app/bsp_cull.hpp); and the GPU's
+// half of the cull (the frustum, the set off) must draw the same pixels as drawing
 // every face that faces the eye (a flat solid face seen from behind is drawn by no view). The set
 // is the map's own data and not held so: the arena's rooms see two doorways deep, so a face three
 // aligned doorways off is dropped by it, as a map with a coarse vis does. Last, a build without
@@ -559,7 +559,7 @@ void run(gl::Lab& lab) {
     for (lk::Look look : {lk::Look::classic, lk::Look::modern}) {
       pics.push_back(draw(d, f, m, fv, look, true));
       const ba::CullStats cs = ba::read_bsp_cull(d, m.bsp.cull);
-      // The GPU's half held exact: the frustum and the pyramid alone against everything (the
+      // The GPU's half held exact: the frustum alone against everything (the
       // set is the map's own data: the arena's rooms see two doorways deep, no further).
       const gl::Picture gpu = draw(d, f, m, fv, look, true, 0, nullptr, false);
       const ba::CullStats gs = ba::read_bsp_cull(d, m.bsp.cull);
@@ -570,13 +570,10 @@ void run(gl::Lab& lab) {
       const std::string key = view.id + "." + lk::look_name(look);
       lab.metric(key + ".faces", double(cs.chunks), "count", Det::measured);
       lab.metric(key + ".faces.pvs-culled", double(cs.pvs), "count", Det::measured);
-      lab.metric(key + ".faces.drawn", double(cs.early + cs.late), "count", Det::measured);
+      lab.metric(key + ".faces.drawn", double(cs.drawn), "count", Det::measured);
       lab.metric(key + ".faces.frustum-culled", double(cs.frustum), "count", Det::measured);
       lab.metric(key + ".faces.away", double(cs.away), "count", Det::measured);
-      lab.metric(key + ".faces.hidden", double(cs.hidden), "count", Det::measured);
-      lab.metric(key + ".faces.late", double(cs.late), "count", Det::measured);
-      lab.metric(key + ".faces.drawn-without-pvs", double(gs.early + gs.late), "count",
-                 Det::measured);
+      lab.metric(key + ".faces.drawn-without-pvs", double(gs.drawn), "count", Det::measured);
       lab.metric(key + ".cull-differs", double(n), "px", Det::measured);
       if (n > 0) {
         // Where they differ, red over the unculled frame, to read the face the cull lost.

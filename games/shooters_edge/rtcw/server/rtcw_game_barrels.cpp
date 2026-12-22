@@ -29,8 +29,8 @@ constexpr int32_t kFrameMs = 100;
 RtcwEnt& ent_of(RtcwGameRules& r, int32_t entity) { return r.game.ents[size_t(entity)]; }
 
 // What it strikes takes the most of a rocket, and little is left for those beside it.
-constexpr gc::RtcwCharge kFlying = {.weapon = gc::kRtcwWeaponPanzerfaust,
-                                    .name = "",
+constexpr gc::RtcwCharge kFlying = {.name = "",
+                                    .weapon = gc::kRtcwWeaponPanzerfaust,
                                     .thrown = false,
                                     .blast = 20,
                                     .reach = 60,
@@ -53,7 +53,7 @@ RtcwEnt& let_fly(RtcwGameRules& r, int32_t entity, sh::Vec3f from, sh::Vec3f way
   m.lid = true;
   RtcwEnt& e = rtcw_borrow(r);
   m.entity = e.s.number;
-  e.s.type = kRtcwTypeLid;
+  e.s.type = rtcw_type_of(r, kRtcwTypeLid);
   e.s.weapon = kFlying.weapon;
   e.s.flags = kRtcwMissileBouncesHalf;
   e.s.pos.kind = gc::kRtcwTrGravity;
@@ -201,7 +201,8 @@ void rtcw_fire_columns_frame(RtcwGameRules& r) {
     }
     RtcwEnt& fire = let_fly(r, c.entity, from, way, e.speed != 0 ? e.speed : kFlying.speed,
                             e.duration != 0 ? int32_t(e.duration * 1000.0f) : kForMs);
-    fire.s.type = (e.spawnflags & kSmoky) != 0 ? kRtcwTypeSmokeColumn : kRtcwTypeFireColumn;
+    fire.s.type =
+        rtcw_type_of(r, (e.spawnflags & kSmoky) != 0 ? kRtcwTypeSmokeColumn : kRtcwTypeFireColumn);
     fire.s.pos.kind = (e.spawnflags & kFalls) != 0    ? gc::kRtcwTrGravity
                       : (e.spawnflags & kFloats) != 0 ? gc::kRtcwTrGravityLow
                                                       : gc::kRtcwTrLinear;

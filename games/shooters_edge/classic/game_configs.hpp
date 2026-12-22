@@ -46,6 +46,7 @@ namespace ge::classic {
 
 // `config.<scope>.cfg` for the loaded game's scope (`config.game.cfg` with none).
 std::string game_config_name(const ge::console::Console& con);
+std::string game_config_name(const std::string& scope);
 // Whether the loaded game has its own config in the console's first search directory.
 bool has_game_config(const ge::console::Console& con);
 // The loaded game's own config run to its end; false when it has none.

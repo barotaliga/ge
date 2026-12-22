@@ -260,6 +260,12 @@
       "why": "comments: data the game fixes and our reader must match: the words the game's material scripts write and the surface and contents bits each sets, the bits the compiled maps carry; held by tests/rtcw_surface_words_test.cpp. The copyright line the data carries is in the file's header"
     },
     {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_mp_items.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "numbers: data the game fixes and our module must match: the multiplayer item rows in the order their numbers go on the wire (an entity's item and the pickup event carry the row), with each row's quantities, skill amounts, sounds and model paths that the packs and recordings name; held row by row by tests/rtcw_mp_items_test.cpp. The copyright line the data carries is in the file's header"
+    },
+    {
       "file": "games/shooters_edge/rtcw/defs/rtcw_sp_items.cpp",
       "name": "(file scope)",
       "level": "fail",

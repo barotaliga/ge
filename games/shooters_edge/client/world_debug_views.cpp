@@ -1,10 +1,9 @@
 // The map's debugging views on the world's frame: Quake III Arena's cheats on its classic
 // picture's view (Q3FxSwitches: the eye's cluster and area, r_measureOverdraw's line), and the same
 // switches over Quake's and Quake II's maps (29, 38): `r_drawworld 0` leaves the world's own faces
-// and sky out (doors and lifts still drawn), `r_nocull` the view's edges and the depth pyramid
-// (the map's visibility still decides; r_novis is world_draw.cpp's), and `r_showtris` (Quake II's
-// `gl_showtris`) draws the edges of every triangle the frame's set holds in white over the picture,
-// under the 2D.
+// and sky out (doors and lifts still drawn), `r_nocull` the view's edges (the map's visibility
+// still decides; r_novis is world_draw.cpp's), and `r_showtris` (Quake II's `gl_showtris`) draws
+// the edges of every triangle the frame's set holds in white over the picture, under the 2D.
 //
 // ge:summary The map's debug views on the frame: r_showtris, r_drawworld, r_nocull, overdraw
 // ge:keywords debug-view r_showtris gl_showtris r_drawworld r_nocull r_showcluster

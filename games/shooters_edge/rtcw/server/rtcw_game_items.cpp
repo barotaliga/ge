@@ -1,4 +1,4 @@
-// Return to Castle Wolfenstein's items in single player (rtcw_game_items.hpp).
+// Return to Castle Wolfenstein's items (rtcw_game_items.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's items: put down, thrown by the dead, reached, taken
 // ge:keywords rtcw item pickup drop dropped-weapon treasure clipboard respawn autoactivate
@@ -14,8 +14,11 @@
 #include "gen3/contents.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_pickup.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_pickup.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_missile_path.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 
@@ -30,7 +33,9 @@ constexpr int32_t kHangs = 1, kSpins = 2, kStays = 4, kComesBack = 8;
 constexpr float kHalf = 10;
 constexpr int32_t kSpinning = 0x400;
 
-const gc::RtcwSpItem& row_of(const RtcwItemOut& i) { return gc::rtcw_sp_items()[size_t(i.item)]; }
+const gc::RtcwSpItem& row_of(const RtcwGameRules& r, int32_t item) {
+  return r.game.single() ? gc::rtcw_sp_items()[size_t(item)] : gc::rtcw_mp_items()[size_t(item)];
+}
 
 RtcwItemOut* find(RtcwItems& items, int32_t entity) {
   const auto at = std::find_if(items.all.begin(), items.all.end(),
@@ -143,58 +148,43 @@ void drop(RtcwGameRules& r, const RtcwDrop& d) {
   if (item == 0) return;
   const RtcwEnt& body = r.game.ents[size_t(d.slot)];
   const float yaw = r.game.clients[size_t(d.slot)].view_angles[1];
-  const sh::Vec3f from{body.s.pos.base[0], body.s.pos.base[1], body.s.pos.base[2]};
   sh::Vec3f way = sh::angle_vectors({0, yaw, 0}).forward * kAhead;
   way.z += kUp + float(ge::core::range(r.dice, -1, 1)) * kUpBy;
+  const float(&at)[3] = body.s.pos.base;
+  rtcw_item_toss(r, {.item = item, .by = d.slot, .from = {at[0], at[1], at[2]}, .way = way});
+}
 
-  RtcwEnt& e = rtcw_borrow(r);
-  e.s.type = kRtcwTypeItem;
-  e.s.model = item;
-  e.s.other_entity2 = 1;  // the clients know a dropped one by this
-  e.s.flags = kRtcwMissileBouncesHalf;
-  e.r.mins = {-kHalf, -kHalf, 0};
-  e.r.maxs = {kHalf, kHalf, 2 * kHalf};
-  e.r.contents = gc::kRtcwTrigger | gc::kRtcwItem;
-  rest_at(e, from);
-  e.s.pos.kind = gc::kRtcwTrGravity;
-  e.s.pos.time = r.game.level_time;
-  for (int k = 0; k < 3; ++k) e.s.pos.delta[k] = way[k];
-  e.s.ground_entity = gc::kRtcwEntityNone;
-  RtcwItemOut& i = r.items.all.emplace_back();
-  i.entity = e.s.number;
-  i.item = item;
-  i.dropped = true;
-  show(r, i);
+// How many seconds a kind of thing stays away for before it comes back; 0: for good.
+float back_after(const gc::RtcwSpItem& item, bool multi) {
+  constexpr int32_t kGreatHealth = 100;
+  switch (item.kind) {
+    case gc::kRtcwItemWeapon:
+      return 5;
+    case gc::kRtcwItemAmmo:
+      return 40;
+    case gc::kRtcwItemHoldable:
+      return 60;
+    case gc::kRtcwItemPowerup:
+      return 120;
+    case gc::kRtcwItemKey:
+      return 4;
+    case gc::kRtcwItemArmor:
+      return multi ? 25 : 0;
+    case gc::kRtcwItemHealth:
+      return !multi ? 0 : item.quantity == kGreatHealth ? 120 : 35;
+    default:
+      return 0;
+  }
 }
 
 // How long until the map brings it back, in ms; 0: never.
 int32_t gone_for(RtcwGameRules& r, const RtcwItemOut& i) {
   constexpr int32_t kSecondMs = 1000;
-  constexpr int32_t kWeapon = 5, kAmmo = 40, kHoldable = 60, kPower = 120, kKey = 4;
   if (i.dropped) return 0;
   const RtcwSpEntity& e = r.game.sp[size_t(i.entity)];
-  float seconds = 0;
-  if ((e.spawnflags & kComesBack) != 0) {
-    switch (row_of(i).kind) {
-      case gc::kRtcwItemWeapon:
-        seconds = kWeapon;
-        break;
-      case gc::kRtcwItemAmmo:
-        seconds = kAmmo;
-        break;
-      case gc::kRtcwItemHoldable:
-        seconds = kHoldable;
-        break;
-      case gc::kRtcwItemPowerup:
-        seconds = kPower;
-        break;
-      case gc::kRtcwItemKey:
-        seconds = kKey;
-        break;
-      default:
-        break;
-    }
-  }
+  const bool multi = !r.game.single();
+  float seconds =
+      multi || (e.spawnflags & kComesBack) != 0 ? back_after(row_of(r, i.item), multi) : 0;
   if (e.wait != 0) seconds = e.wait;
   if (e.random != 0)
     seconds = std::max(seconds + float(ge::core::range(r.dice, -1, 1)) * e.random, 1.0f);
@@ -208,35 +198,63 @@ bool read_page(RtcwGameRules& r, const RtcwItemOut& i, gc::RtcwPlayerState& ps) 
   return i.dropped || (r.game.sp[size_t(i.entity)].spawnflags & kStays) == 0;
 }
 
+// Whether only the use key takes it.
+bool by_hand_only(const RtcwGameRules& r, int32_t item) {
+  const int32_t kind = row_of(r, item).kind;
+  return kind == gc::kRtcwItemClipboard ||
+         (!r.game.single() && (kind == gc::kRtcwItemHoldable || kind == gc::kRtcwItemTreasure));
+}
+
+// The gift of `i` to `ps`, by the list of the game played; false when it is of no use to it.
+bool give(RtcwGameRules& r, const RtcwItemOut& i, gc::RtcwPlayerState& ps, int32_t helpings) {
+  const gc::RtcwSpItem& item = row_of(r, i.item);
+  const int32_t count = i.dropped ? i.count : r.game.sp[size_t(i.entity)].count;
+  if (r.game.single()) {
+    const gc::RtcwOffer offer{.item = &item,
+                              .helpings = helpings,
+                              .count = i.dropped ? 0 : count,
+                              .skill = r.game.skill,
+                              .now = r.game.level_time};
+    if (!gc::rtcw_sp_wants(offer, ps)) return false;
+    gc::rtcw_sp_take(offer, ps, r.dice);
+    return true;
+  }
+  const gc::RtcwMpOffer offer{.item = &item,
+                              .helpings = helpings,
+                              .count = count,
+                              .let_go = i.dropped,
+                              .now = r.game.level_time};
+  if (!gc::rtcw_mp_wants(offer, ps)) return false;
+  gc::rtcw_mp_take(offer, ps);
+  return true;
+}
+
 void take(RtcwGameRules& r, RtcwItemOut& i, int32_t slot) {
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   RtcwEnt& e = r.game.ents[size_t(i.entity)];
-  const gc::RtcwSpItem& item = row_of(i);
+  const gc::RtcwSpItem& item = row_of(r, i.item);
   const RtcwSpEntity* by = i.dropped ? nullptr : &r.game.sp[size_t(i.entity)];
   const bool in_parts = item.kind == gc::kRtcwItemHealth || item.kind == gc::kRtcwItemPowerup;
-  const gc::RtcwOffer offer{.item = &item,
-                            .helpings = in_parts ? e.s.density : 0,
-                            .count = by ? by->count : 0,
-                            .skill = r.game.skill,
-                            .now = r.game.level_time};
-  if (!i.there || ps.stats[gc::kRtcwStatHealth] < 1 || !gc::rtcw_sp_wants(offer, ps)) return;
-  gc::rtcw_sp_take(offer, ps, r.dice);
+  const int32_t helpings = in_parts ? e.s.density : 0;
+  if (!i.there || (e.r.contents & gc::kRtcwItem) == 0 || ps.stats[gc::kRtcwStatHealth] < 1) return;
+  if (!give(r, i, ps, helpings)) return;
+  if (!r.game.single() && rtcw_match_item_taken(r, i, slot)) return;
   if (item.kind == gc::kRtcwItemClipboard && !read_page(r, i, ps)) return;
   ++r.items.taken;
   if (item.kind == gc::kRtcwItemTreasure) {
     ++r.campaign.mission.treasure_found;
     rtcw_send_stats(r);
   }
-  if (i.sound != 0) gc::rtcw_add_event(ps, kRtcwSpEventSound, i.sound);
-  gc::rtcw_add_event(ps, i.sound != 0 ? kRtcwSpEventPickupQuiet : kRtcwSpEventPickup, i.item);
-  if (item.kind == gc::kRtcwItemPowerup) {
+  if (i.sound != 0) rtcw_tell_player(r, slot, kRtcwSpEventSound, i.sound);
+  rtcw_tell_player(r, slot, i.sound != 0 ? kRtcwSpEventPickupQuiet : kRtcwSpEventPickup, i.item);
+  if (item.kind == gc::kRtcwItemPowerup || item.kind == gc::kRtcwItemTeam) {
     RtcwEnt& told = rtcw_tell(r, e.r.origin, kRtcwSpEventPickupAll);
     told.s.event_parm = i.item;
     told.r.sv_flags |= kRtcwSvBroadcast;
   }
   // By number from here: what its targets do may move the list.
-  const int32_t entity = i.entity, helpings = offer.helpings;
-  const bool forever = by && by->wait == -1;
+  const int32_t entity = i.entity;
+  const bool forever = (by && by->wait == -1) || item.kind == gc::kRtcwItemTeam;
   if (by) rtcw_use_named(r, by->target, entity, slot);
   RtcwItemOut* left = find(r.items, entity);
   if (!left) return;
@@ -254,7 +272,7 @@ void take(RtcwGameRules& r, RtcwItemOut& i, int32_t slot) {
 
 void rtcw_item_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
   constexpr int32_t kSettleMs = 200, kPages = 64;
-  const gc::RtcwSpItem& item = gc::rtcw_sp_items()[size_t(e.item)];
+  const gc::RtcwSpItem& item = row_of(r, e.item);
   RtcwEnt& ent = r.game.ents[size_t(e.number)];
   RtcwItemOut& i = r.items.all.emplace_back();
   i.entity = e.number;
@@ -282,16 +300,57 @@ void rtcw_item_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
 }
 
 void rtcw_items_known(RtcwGameRules& r) {
-  std::string known(gc::rtcw_sp_items().size(), '0');
+  const bool multi = !r.game.single();
+  std::string known(multi ? gc::rtcw_mp_items().size() : gc::rtcw_sp_items().size(), '0');
   const auto mark = [&](int32_t item) {
     if (item > 0) known[size_t(item)] = '1';
   };
-  mark(gc::rtcw_sp_find_item_by_pickup("Med Health"));
+  if (multi) {
+    // Whatever a class carries is known, and so what it leaves behind.
+    for (int32_t w = 1; w < gc::kRtcwMpWeaponCount; ++w) mark(gc::rtcw_mp_find_weapon_item(w));
+    mark(gc::rtcw_mp_find_item("item_health"));
+  } else {
+    mark(gc::rtcw_sp_find_item_by_pickup("Med Health"));
+  }
   for (const RtcwItemOut& i : r.items.all) mark(i.item);
   for (const RtcwCampaignCast& c : r.campaign.casts)
     for (const RtcwCastWeapon& w : c.setup.weapons) mark(gc::rtcw_sp_find_weapon_item(w.weapon));
-  rtcw_set_text(r, kRtcwSpTextItems, known);
-  rtcw_send_stats(r);
+  rtcw_say_text(r, kRtcwSpTextItems, known);
+  if (!multi) rtcw_send_stats(r);
+}
+
+RtcwEnt& rtcw_item_toss(RtcwGameRules& r, const RtcwItemToss& toss) {
+  RtcwEnt& e = rtcw_borrow(r);
+  e.s.type = kRtcwTypeItem;
+  e.s.model = toss.item;
+  e.s.other_entity2 = 1;  // the clients know a dropped one by this
+  e.s.flags = kRtcwMissileBouncesHalf;
+  e.r.mins = {-kHalf, -kHalf, 0};
+  e.r.maxs = {kHalf, kHalf, 2 * kHalf};
+  e.r.contents = gc::kRtcwTrigger | gc::kRtcwItem;
+  rest_at(e, toss.from);
+  e.s.pos.kind = gc::kRtcwTrGravity;
+  e.s.pos.time = r.game.level_time;
+  for (int k = 0; k < 3; ++k) e.s.pos.delta[k] = toss.way[k];
+  e.s.ground_entity = gc::kRtcwEntityNone;
+  RtcwItemOut& i = r.items.all.emplace_back();
+  i.entity = e.s.number;
+  i.item = toss.item;
+  i.dropped = true;
+  i.by = toss.by;
+  i.count = toss.count;
+  i.gone_ms = toss.gone_ms;
+  show(r, i);
+  return e;
+}
+
+RtcwItemOut* rtcw_item_at(RtcwGameRules& r, int32_t entity) { return find(r.items, entity); }
+
+void rtcw_item_away(RtcwGameRules& r, int32_t entity) {
+  RtcwItemOut* i = find(r.items, entity);
+  if (!i) return;
+  hide(r, *i);
+  i->back_ms = 0;
 }
 
 void rtcw_items_frame(RtcwGameRules& r) {
@@ -304,6 +363,10 @@ void rtcw_items_frame(RtcwGameRules& r) {
     rtcw_hush(r, e);
     if (i.back_ms != 0 && now >= i.back_ms) rtcw_item_use(r, i.entity);
     if (!i.there) continue;
+    if (i.gone_ms != 0 && now >= i.gone_ms) {
+      hide(r, i);
+      continue;
+    }
     if (e.s.pos.kind != gc::kRtcwTrGravity) {
       // Pushed off what it lay on, it falls.
       if (i.hangs || e.s.ground_entity != gc::kRtcwEntityNone) continue;
@@ -315,6 +378,7 @@ void rtcw_items_frame(RtcwGameRules& r) {
   // A dropped one that was taken or lost is no more.
   std::erase_if(r.items.all, [&](const RtcwItemOut& i) {
     if (!i.dropped || i.there) return false;
+    rtcw_match_item_lost(r, i);
     rtcw_give_back(r, i.entity);
     return true;
   });
@@ -322,11 +386,12 @@ void rtcw_items_frame(RtcwGameRules& r) {
 
 void rtcw_items_reached(RtcwGameRules& r, int32_t slot) {
   constexpr float kAhead = 44, kBehind = 50, kAside = 36;
-  if (slot != 0 || std::atoi(g3::info_get(r.seats[0].info, "cg_autoactivate").c_str()) == 0) return;
-  const float(&at)[3] = r.game.clients[0].origin;
+  if (r.game.single() && slot != 0) return;
+  if (std::atoi(g3::info_get(r.seats[size_t(slot)].info, "cg_autoactivate").c_str()) == 0) return;
+  const float(&at)[3] = r.game.clients[size_t(slot)].origin;
   std::vector<int32_t> near;
   for (const RtcwItemOut& i : r.items.all) {
-    if (!i.there || row_of(i).kind == gc::kRtcwItemClipboard) continue;
+    if (!i.there || by_hand_only(r, i.item)) continue;
     float lies[3];
     rtcw_path_at(r.game.ents[size_t(i.entity)].s.pos, r.game.level_time, lies);
     const float dx = at[0] - lies[0];
@@ -355,10 +420,8 @@ bool rtcw_item_use(RtcwGameRules& r, int32_t entity) {
 }
 
 bool rtcw_item_crushed(RtcwGameRules& r, int32_t entity) {
-  RtcwItemOut* i = find(r.items, entity);
-  if (!i) return false;
-  hide(r, *i);
-  i->back_ms = 0;
+  if (!find(r.items, entity)) return false;
+  rtcw_item_away(r, entity);
   return true;
 }
 

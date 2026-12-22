@@ -168,7 +168,7 @@ void move_on(RtcwGameRules& r, RtcwDressing& d) {
 void place_model(RtcwGameRules& r, const RtcwSpEntity& e) {
   constexpr int32_t kFacesUs = 1, kTrunkHigh = 256;
   RtcwEnt& ent = ent_of(r, e.number);
-  ent.s.type = kRtcwTypePlacedModel;
+  ent.s.type = rtcw_type_of(r, kRtcwTypePlacedModel);
   ent.s.model = rtcw_file_number(r, kRtcwSpTextModels, e.model);
   rtcw_spawn_size(e, ent.s.angles2);
   if (const int32_t trunk = whole_of(e, "trunk", 0); trunk != 0) {
@@ -208,7 +208,7 @@ void own_spots(RtcwGameRules& r) {
       continue;
     }
     RtcwEnt& e = ent_of(r, spots[i]);
-    e.s.type = kRtcwTypeCastEffect;
+    e.s.type = rtcw_type_of(r, kRtcwTypeCastEffect);
     e.s.other_entity = slot;
     e.r.sv_flags |= kRtcwSvBroadcast;
     g3::space_link(r.space, e);
@@ -263,7 +263,7 @@ bool rtcw_dressing_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
     if ((d.flags & kMovesFromStart) != 0) wake(r, d);
   }
   if (e.spawn == kRtcwSpawnPropsDecorationScale) {
-    ent.s.type = kRtcwTypePlacedModel;
+    ent.s.type = rtcw_type_of(r, kRtcwTypePlacedModel);
     rtcw_spawn_size(e, ent.s.angles2);
   }
   if (d.statue || (d.flags & kUnseen) == 0) g3::space_link(r.space, ent);

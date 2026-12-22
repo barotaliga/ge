@@ -156,5 +156,8 @@ enum class BeamParts : uint8_t { all, burns, ribbons };
 void encode_beams(const Beams& beams, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                   const wgpu::BindGroup& frame, BeamParts parts = BeamParts::all);
+// The same draws into a pass shared with the other see-through kinds (render/frame.hpp's OverPass).
+void draw_beams(const Beams& beams, const gpu::PipelineSet& pipelines, OverPass& over,
+                const wgpu::BindGroup& frame, BeamParts parts = BeamParts::all);
 
 }  // namespace ge::render

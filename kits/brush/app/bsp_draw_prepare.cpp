@@ -716,20 +716,17 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       const GpuLight& g = d.frame_lights[i];
       moment[moments++] = {g.pos[0], g.pos[1], g.pos[2], g.pos[3]};
     }
-    prepare_bsp_cull(device, d.cull, s, view.eye, d.culled_frames > 0 && occlusion_culled(o),
-                     o.pvs && !see_through_any(o), d.areas, own_water,
+    prepare_bsp_cull(device, d.cull, s, view.eye, o.pvs && !see_through_any(o), d.areas, own_water,
                      {.facing_only = o.cull_facing_only,
                       .no_frustum = o.no_frustum,
                       .no_world = o.no_world,
                       .moment = std::span(moment).first(world_classed(d) ? moments : 0),
                       .sky = world_classed(d) && d.staged.bounce_info[3] > 0});
-    ++d.culled_frames;
     const double aspect = d.mask ? double(d.mask.GetWidth()) / d.mask.GetHeight() : 0;
     d.sky_shown =
         aspect <= 0 || sky_may_show(d.cull, s, r::camera_matrices(view, aspect).planes, view.eye);
   } else {
     d.sky_shown = true;
-    d.culled_frames = 0;
   }
   if (face_mips) {
     // After the cull: a world face outside the potentially visible set is never drawn.
