@@ -521,6 +521,16 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                       "ice; xeno: an alien land; ember: an ember land; rime: a rime land"},
            &picture.far_land),
       "off");
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_player_model",
+            .flags = gc::kArchive,
+            .help = "The figure every player is drawn as in Quake and QuakeWorld.",
+            .kind = gc::CvarKind::text,
+            .values = "classic: the game's own (the default), in the skins players choose; warden: "
+                      "a battle-worn warrior in plate, in each player's shirt and pants colours"},
+           &picture.player_model),
+      "classic");
   bind(cv,
        {.name = "r_skyname",
         .flags = gc::kArchive,

@@ -295,7 +295,7 @@ void if_exists(Console& c, const Args& a) {
   const std::string kind = lower(a[1]), name = lower(a[2]);
   bool yes = false;
   if (kind == "cvar") {
-    yes = c.cvars().find(name) != nullptr;
+    yes = c.cvars().value_of(name).has_value();
   } else if (kind == "alias") {
     yes = c.aliases().count(name) != 0;
   } else if (kind == "trigger") {
@@ -319,8 +319,7 @@ void store(Console& c, const Args& a, const std::string& name, const std::string
 }
 
 std::string value_of(Console& c, const std::string& name) {
-  const Cvar* v = c.cvars().find(name);
-  return v == nullptr ? std::string() : v->value;
+  return c.cvars().value_of(name).value_or(std::string());
 }
 
 void set_calc(Console& c, const Args& a) {

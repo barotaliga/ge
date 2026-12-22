@@ -305,7 +305,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
       gn::tcp_close(c.stream);
       continue;
     }
-    c.opened_us = now_us;
+    c.opened_us = c.gone_us = now_us;
     s.conns.push_back(std::move(c));
   }
 
@@ -432,6 +432,15 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
     if (c.uploading && c.stream.closed && s.uploads != nullptr) {
       upload_release(*s.uploads, c.upload, c.from);
       c.uploading = false;
+    }
+  }
+  // One that stopped reading does not keep its place, nor an event stream's backlog grow, for good.
+  for (HttpConn& c : s.conns) {
+    if (c.stream.sent != c.gone || drained(c)) {
+      c.gone = c.stream.sent;
+      c.gone_us = now_us;
+    } else if (now_us - c.gone_us > kReadStallUs) {
+      c.stream.closed = true;
     }
   }
   s.conns.erase(std::remove_if(s.conns.begin(), s.conns.end(),

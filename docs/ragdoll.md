@@ -199,6 +199,12 @@ flesh. For a biped `derive_rig` first tries `anatomical_rig` (`engine/ragdoll/an
   the game does not give, keeps the tree (`Rig::anatomical` false). A facing worked out from the
   mesh's mirror symmetry was 15 to 75 degrees off on game models, so it is not guessed.
 
+**A figure built with bones** needs no such search: the template is laid on its own joints. A game
+that knows the skeleton fills the `Rig` itself (Shooter's Edge's player figures,
+`games/shooters_edge/client/own_rig.hpp`): the joints as its rest pose has them, a vertex the limb it
+weighs most to, a joint's range what the figure's frames reach and 15 degrees more, and what it
+holds bound stiffly to the limb it touches at death.
+
 On the game models' death dumps (4 blows each, against the tree): Quake's soldier 1.6-2.0x worst
 stretch (2.1-2.2x), its skin at most 0.1 cm under the floor (0.4-1.3 cm); the ogre 2.1-2.5x (1.8-2.0x); Quake
 II's gunner 1.7-1.9x (1.5-1.8x). The bodies settle in 2.5-6 s against 2-3 s (the games' own settle

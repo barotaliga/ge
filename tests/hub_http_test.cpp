@@ -206,3 +206,39 @@ TEST(http_serves_an_answer_larger_than_the_streams_backlog_whole) {
   http_close(s);
   ge::test::clear_dir(dir);
 }
+
+TEST(http_lets_go_of_a_client_that_stopped_reading) {
+  HttpServer s;
+  std::string err;
+  if (!http_open(s, loopback_v4(0), err)) {
+    ge::test::skip("no loopback TCP socket here: " + err);
+    return;
+  }
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge-hub-http-stall";
+  ge::test::clear_dir(dir);
+  std::filesystem::create_directories(dir);
+  std::ofstream(dir / "big.wasm", std::ios::binary) << std::string(24 << 20, 'x');
+  s.viewer_dir = dir.string();
+  HubSpec spec;
+  spec.game = "Test";
+  const Poller p;
+  TcpStream c;
+  CHECK(tcp_connect(c, s.listener.local, &err));
+  const std::string req = "GET /viewer/big.wasm HTTP/1.1\r\nHost: hub\r\n\r\n";
+  tcp_send_bytes(c, reinterpret_cast<const uint8_t*>(req.data()), req.size());
+  int64_t now = 0;
+  for (int i = 0; i < 2000 && (s.conns.empty() || !s.conns[0].answered); ++i) {
+    tcp_pump(c);
+    http_update(s, p, spec, now += 1000);
+  }
+  CHECK(s.conns.size() == 1);
+  // Its buffers fill, then nothing more goes: still kept half the time allowed, gone after it.
+  for (int i = 0; i < 400; ++i) http_update(s, p, spec, now += 1000);
+  http_update(s, p, spec, now += kReadStallUs / 2);
+  CHECK(s.conns.size() == 1);
+  http_update(s, p, spec, now + kReadStallUs);
+  CHECK(s.conns.empty());
+  tcp_close(c);
+  http_close(s);
+  ge::test::clear_dir(dir);
+}

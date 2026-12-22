@@ -106,6 +106,11 @@ TEST(a_damaged_or_unknown_file_gives_nothing_with_a_reason) {
   short_px.insert(short_px.end(), {1, 2, 3, 4});
   CHECK(!as::decode_tga(short_px, &why));
   CHECK_MSG(why.find("run out") != std::string::npos, why);
+  // A size no file this short holds is refused before its memory (16 GB) is asked for.
+  std::vector<uint8_t> huge = header(10, 65535, 65535, 24, 0);
+  huge.insert(huge.end(), {0xff, 1, 2, 3});
+  CHECK(!as::decode_tga(huge, &why));
+  CHECK_MSG(why.find("run out") != std::string::npos, why);
   std::vector<uint8_t> long_run = header(10, 2, 1, 24, 0);
   long_run.insert(long_run.end(), {0x85, 1, 2, 3});  // a run of 6 in a picture of 2
   CHECK(!as::decode_tga(long_run, &why));

@@ -200,6 +200,7 @@ void real(gl::Lab& lab, const std::string& folder) {
   const cl::ModelLoad load{names, {}, kList};
   shooters_edge::look::Picture look;
   look.classic = lab.arg("look").empty() || lab.arg("look") == "classic";
+  if (!lab.arg("figure").empty()) look.player_model = lab.arg("figure");
   cl::WorldDrawPtr world =
       cl::create_world_draw(*device, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, look, {},
                             error, load, cl::qw_adapter());
@@ -229,8 +230,8 @@ void real(gl::Lab& lab, const std::string& folder) {
     const double side = (i - 3.5) * 30;
     p.origin = {float(at[0] + right[0] * side), float(at[1] + right[1] * side), float(at[2])};
     p.angles = {0, float(at[3] - 50), 0};  // turned a little, the weapon seen from the side
-    p.top = uint32_t(i % 2 == 0 ? 4 : 13) * 16;
-    p.bottom = uint32_t(i % 2 == 0 ? 4 : 13) * 16;
+    p.top = uint32_t(i % 2 == 0 ? 4 : 13);
+    p.bottom = uint32_t(i % 2 == 0 ? 4 : 13);
     p.vwep = i + 1;
     row.push_back(p);
   }
@@ -243,7 +244,9 @@ void real(gl::Lab& lab, const std::string& folder) {
     pics.push_back(draw(s, row, eye, mid, 64));
   }
   const std::vector<std::pair<std::string, std::string>> params = {
-      {"map", map_name}, {"look", look.classic ? "classic" : "modern"}};
+      {"map", map_name},
+      {"look", look.classic ? "classic" : "modern"},
+      {"figure", look.player_model}};
   lab.shot({"row-plain", "R_DRAWVWEPS 0: EVERY FIGURE ITS OWN GUN",
             "Eight players on " + map_name +
                 ", left to right holding the axe, shotgun, super shotgun, nailgun, super "
@@ -335,6 +338,7 @@ const gl::LabSpec kSpec{
      {"map", "dm6", "the map with --game"},
      {"at", "", "x,y,z,yaw: where the row stands (default: before the first deathmatch spawn)"},
      {"look", "classic", "the picture's look: classic or modern"},
+     {"figure", "classic", "the players' figure (r_player_model): classic, or one of ours by name"},
      {"size", "1280,720", "the frame's width and height, px"}},
     "",
     run,

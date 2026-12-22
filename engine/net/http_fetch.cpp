@@ -146,10 +146,11 @@ bool read_head(const std::vector<uint8_t>& raw, Head& h, bool& bad) {
   return true;
 }
 
-// The chunked body from `at` decoded into `out`: 1 whole, 0 more to come, -1 not chunks.
-int read_chunks(const std::vector<uint8_t>& raw, size_t at, std::vector<uint8_t>& out,
+// The chunks that are whole from `at` on added to `out`, `at` moved past them (so a large body is
+// decoded once, however many reads it comes in): 1 the last one read, 0 more to come, -1 not
+// chunks, -2 over `most` (told by a chunk's size, before its bytes are kept).
+int read_chunks(const std::vector<uint8_t>& raw, size_t& at, std::vector<uint8_t>& out,
                 size_t most) {
-  out.clear();
   while (true) {
     size_t line = at;
     while (line + 1 < raw.size() && !(raw[line] == '\r' && raw[line + 1] == '\n')) ++line;
@@ -163,18 +164,18 @@ int read_chunks(const std::vector<uint8_t>& raw, size_t at, std::vector<uint8_t>
       if (c >= 'a' && c <= 'f') v = c - 'a' + 10;
       if (c >= 'A' && c <= 'F') v = c - 'A' + 10;
       if (v < 0) break;  // an extension after `;`
-      if (n > most) return -1;
+      if (n > most) return -2;
       n = n * 16 + static_cast<size_t>(v);
       ++digits;
     }
     if (digits == 0) return -1;
-    at = line + 2;
     if (n == 0) return 1;  // trailers are not read: the stream closes after
-    if (raw.size() < at + n + 2) return 0;
-    out.insert(out.end(), raw.begin() + static_cast<ptrdiff_t>(at),
-               raw.begin() + static_cast<ptrdiff_t>(at + n));
-    if (out.size() > most) return -1;
-    at += n + 2;
+    if (n > most || out.size() > most - n) return -2;
+    const size_t body = line + 2;
+    if (raw.size() < body + n + 2) return 0;
+    out.insert(out.end(), raw.begin() + static_cast<ptrdiff_t>(body),
+               raw.begin() + static_cast<ptrdiff_t>(body + n));
+    at = body + n + 2;
   }
 }
 
@@ -243,7 +244,7 @@ bool open(HttpFetch& f, double now_s) {
   f.head_end = 0;
   f.chunked = false;
   f.length = -1;
-  f.seen = 0;
+  f.chunk_at = 0;
   f.body_at = 0;
   f.body_going = false;
   f.tokens = 0;
@@ -499,8 +500,9 @@ bool http_step(HttpFetch& f, double now_s) {
   }
   bool closed = f.stream.closed;
   if (f.body_going) {
+    const size_t sent = f.body_at;
     push_body(f);
-    f.last_byte_s = now_s;  // the stall clock waits for the answer once the body is out
+    if (f.body_at != sent) f.last_byte_s = now_s;  // the stall clock runs while none of it goes
   }
   if (f.tunnel || f.tls) {
     std::vector<uint8_t> wire;
@@ -560,12 +562,16 @@ bool http_step(HttpFetch& f, double now_s) {
       fail(f, "Transferred a partial file");
       return true;
     }
-    if (h.status == 100) {  // the server takes the body: it goes now, the answer after it
+    // A word before the answer (100, 103's early hints): the answer comes after it. 100 to a body
+    // held back says the server takes it, so it goes now.
+    if (h.status >= 100 && h.status < 200 && h.status != 101) {
       f.raw.erase(f.raw.begin(), f.raw.begin() + static_cast<ptrdiff_t>(h.end));
-      f.body_going = true;
       f.last_byte_s = now_s;
-      push_body(f);
-      tcp_pump(f.stream);
+      if (h.status == 100 && f.options.expect_continue && f.body_at == 0) {
+        f.body_going = true;
+        push_body(f);
+        tcp_pump(f.stream);
+      }
       return false;
     }
     f.status = h.status;
@@ -614,19 +620,17 @@ bool http_step(HttpFetch& f, double now_s) {
   const auto offset = f.options.to >= 0 ? size_t{0} : static_cast<size_t>(f.offset);
   const size_t most = offset < f.options.most_bytes ? f.options.most_bytes - offset : 0;
   bool whole = false;
-  if (f.status == 204 || f.status == 304 || (f.status >= 100 && f.status < 200)) {
+  if (f.status == 204 || f.status == 304 || f.status == 101) {
     whole = true;
     f.body.clear();
   } else if (f.chunked) {
-    if (f.raw.size() != f.seen || closed) {  // decoded again only when bytes came
-      f.seen = f.raw.size();
-      const int r = read_chunks(f.raw, f.head_end, f.body, most);
-      if (r < 0) {
-        fail(f, f.body.size() > most ? "Maximum file size exceeded" : "Transferred a partial file");
-        return true;
-      }
-      whole = r == 1;
+    if (f.chunk_at == 0) f.chunk_at = f.head_end;
+    const int r = read_chunks(f.raw, f.chunk_at, f.body, most);
+    if (r < 0) {
+      fail(f, r == -2 ? "Maximum file size exceeded" : "Transferred a partial file");
+      return true;
     }
+    whole = r == 1;
   } else if (f.length >= 0) {
     whole = have >= static_cast<size_t>(f.length);
     if (whole)
