@@ -112,7 +112,8 @@ struct FrameFog;
 
 namespace shooters_edge::client {
 
-struct Q3Scene;  // a game module's own (q3/client/q3_scene.hpp)
+struct Q3Scene;    // a game module's own (q3/client/q3_scene.hpp)
+struct GameScene;  // any other game's (client_module.hpp)
 struct ThingsRead;
 class WorldThings;
 struct ThingsHead;
@@ -635,6 +636,8 @@ struct FxFrame {
   // drawn by its materials (world_things.hpp); null and empty for another game. Read while the
   // frame is drawn and never kept: they live as long as the frame they came from.
   const Q3Scene* q3 = nullptr;
+  // Any other game's (client_module.hpp's `FrameThings::scene`), its own things' to read back.
+  const GameScene* scene = nullptr;
   std::span<const std::string> q3_figures, q3_skins;
   // The map materials the rules swap now, as the server sends them ("" none; 46 maps).
   std::string_view material_swaps;

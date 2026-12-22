@@ -173,7 +173,7 @@ std::vector<std::string> pictures(const gc::Ctx& ctx, sb::HotSpots& h, const fs:
     return out;
   }
   lv::Plate plate;
-  if (!lv::build_plate(bsp, h.map, palette, size, &plate, &why, &files)) return out;
+  if (!lv::build_plate(bsp, h.map, palette, size, &plate, &why, &files, profile)) return out;
   lv::name_liquids(h, plate);
   struct Shot {
     const char* suffix;
