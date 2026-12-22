@@ -240,6 +240,26 @@ bool same_host(const Address& a, const Address& b) {
   return a.family == b.family && std::memcmp(a.bytes, b.bytes, sizeof a.bytes) == 0;
 }
 
+std::string host_key(const Address& a) {
+  Address host = a;
+  host.port = 0;
+  if (a.family == Family::ipv6) std::memset(host.bytes + 8, 0, 8);
+  std::string s = to_string(host);
+  return s.substr(0, s.rfind(':'));  // the port's; "none" has none and stays whole
+}
+
+bool private_host(const Address& a) {
+  const uint8_t* b = a.bytes;
+  if (a.family == Family::ipv4)
+    return b[0] == 10 || b[0] == 127 || (b[0] == 172 && (b[1] & 0xf0) == 16) ||
+           (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254) ||
+           (b[0] == 100 && (b[1] & 0xc0) == 64);
+  if (a.family != Family::ipv6) return false;
+  bool one = b[15] == 1;  // [::1]
+  for (int i = 0; i < 15; i++) one = one && b[i] == 0;
+  return one || (b[0] & 0xfe) == 0xfc || (b[0] == 0xfe && (b[1] & 0xc0) == 0x80);
+}
+
 uint64_t address_hash(const Address& a) {
   uint64_t h = 0xcbf29ce484222325ull;
   const auto mix = [&h](uint8_t v) {

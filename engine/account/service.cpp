@@ -138,6 +138,12 @@ net::Key fresh_key(Service& svc) {
   return k;
 }
 
+// A player's address as their server wrote it, as the throttle counts it (net::host_key).
+std::string player_key(std::string_view text) {
+  net::Address a;
+  return net::parse_address(text, a) ? net::host_key(a) : std::string(text);
+}
+
 // The op's answer from the store.
 Answer run(Service& svc, Op op, const std::vector<std::string>& f, const net::Address& from,
            int64_t now_us, Ticket* ticket, std::vector<uint8_t>& listed) {
@@ -148,7 +154,7 @@ Answer run(Service& svc, Op op, const std::vector<std::string>& f, const net::Ad
   if (static_cast<uint8_t>(op) >= static_cast<uint8_t>(Op::friend_))
     return friends_run(svc, op, f, now_us / 1000000, listed);
   Store& s = svc.store;
-  const std::string at = net::to_string(from);
+  const std::string at = net::host_key(from);
   Answer a;
   auto need = [&](size_t n) {
     if (f.size() == n) return true;
@@ -170,7 +176,7 @@ Answer run(Service& svc, Op op, const std::vector<std::string>& f, const net::Ad
       }
       break;
     case Op::login:
-      if (need(3)) a = login_game(s, f[0], f[1], at + ">" + f[2], now_us);
+      if (need(3)) a = login_game(s, f[0], f[1], at + ">" + player_key(f[2]), now_us);
       break;
     case Op::recover:
       if (need(3)) a = recover(s, f[0], f[1], f[2], at, now_us, fresh_key(svc));
@@ -238,7 +244,7 @@ const Recent* recent_of(const Service& svc, const net::Key& asker) {
 Answer service_login(Service& svc, std::string_view name, std::string_view code,
                      std::string_view player, int64_t now_us, Ticket& ticket) {
   svc.stats.by_op[static_cast<size_t>(Op::login)]++;
-  Answer a = login_game(svc.store, name, code, "self>" + std::string(player), now_us);
+  Answer a = login_game(svc.store, name, code, "self>" + player_key(player), now_us);
   if (a.refusal != Refusal::none) return a;
   const Account* acc = find(svc.store, a.id);
   if (acc) {
