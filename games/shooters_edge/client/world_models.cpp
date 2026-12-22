@@ -34,6 +34,7 @@
 #include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/model_lamps.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
@@ -547,6 +548,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
           rig_fits(rig, p.scale, m.shapes[g.model].vertex_count())) {
         in.rig = rig;
         in.shape = &rig->shape;
+        in.pieces = k.pieces;
       }
       in.mesh = &m.shapes[g.model];
       in.base = m.morph_base[g.model];
@@ -568,6 +570,11 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     g.tint[1] = p.bottom;
     models::forced_colours(m.skin_choice, p.side, &g.tint[0], &g.tint[1]);
     g.skin = worn.model;
+    if (k.worn_texels_m > 0 && worn.model == k.worn && in_place.view_px > 0) {
+      const double off = std::hypot(w[0] - view.eye[0], w[1] - view.eye[1], w[2] - view.eye[2]);
+      const double px_m = in_place.view_px / (2 * std::tan(view.fov_y / 2) * std::max(off, 0.1));
+      g.skin += uint32_t(ge::classic::own_picture_step(k.worn_texels_m, px_m));
+    }
     // Your own body in your eyes (v_body): a Quake figure without the gun it holds, in its skin.
     if (p.cut && k.unarmed != ModelKind::kNone && g.model >= k.first) {
       if (g.skin == gr::kOwnSkin) g.skin = g.model;

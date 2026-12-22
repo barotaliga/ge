@@ -16,6 +16,16 @@ using namespace detail::q2_server;
 
 namespace detail::q2_server {
 
+// The physics `sv_physics` names (null: the game's own) and the trace's rules, which go with the
+// collision the match plays, whatever family the map is.
+void wear_physics(Q2Server& s) {
+  s.worn_feel = profiles::q2_feel_as(s.cvars.find("sv_physics")->value);
+  if (s.tracer != nullptr)
+    s.tracer->set_rules(
+        ge::classic::q2_collision_of(s.worn_feel != nullptr ? *s.worn_feel : profiles::MoveFeel{})
+            .trace_rules);
+}
+
 bool sq_start(void* r, const MapSpec& map, std::string& error) {
   Q2Server& s = sq(r);
   if (map.brushes == nullptr) {
@@ -31,13 +41,9 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   q2_leave(s);  // the level left kept for a return within its unit, or the unit's forgotten
   s.map = map.brushes;
   s.tracer = std::make_unique<ge::brush::BrushTracer>(*s.map);
-  s.worn_feel = profiles::q2_feel_as(s.cvars.find("sv_physics")->value);
+  wear_physics(s);
   s.body = ge::shooter::body_boxes(s.cvars.find("sv_body")->value);
   if (s.body == &ge::shooter::kQ2Body) s.body = nullptr;  // the game's own
-  // The trace's rules go with the collision the match plays, whatever family the map is.
-  s.tracer->set_rules(
-      ge::classic::q2_collision_of(s.worn_feel != nullptr ? *s.worn_feel : profiles::MoveFeel{})
-          .trace_rules);
   s.light = std::make_unique<ge::brush::LightProbe>(ge::brush::make_light_probe(*s.map));
   s.map_name = map.name;
   s.looks = {};
@@ -404,6 +410,7 @@ bool sq_console(void* r, const std::string& line) {
       s.serverinfo.emplace_back(key, value);
     else
       at->second = value;
+    s.settings_changes++;
     return true;
   }
   if (cmd == "set" && w.count >= 3 && s.cvars.find(ge::progs::word(w, 1)) != nullptr)
@@ -413,6 +420,7 @@ bool sq_console(void* r, const std::string& line) {
       s.cvars.set(cmd, ge::progs::word(w, 1), con::Source::local);
       if (cmd == "pm_speedjump")
         s.sv.set.move.speedjump = static_cast<float>(s.cvars.find(cmd)->number);
+      if (cmd == "sv_physics") wear_physics(s);
     } else
       s.console.push_back(cmd + " is \"" + s.cvars.find(cmd)->value + "\"");
     return true;

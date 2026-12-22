@@ -8,6 +8,7 @@
 // ge:keywords test brush bsp liquids eye_water_body under-water snell-window lava slime eye-in
 // ge:keywords pool_in_view mirror-pick
 // ge:skill brush testing
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -91,6 +92,26 @@ TEST(a_pool_fills_the_view_only_where_it_is_looked_at_and_no_wall_hides_it) {
   CHECK_MSG(seen(kEye[0], kUp, kEye[2], 0, 1.4) == 0, "looking up from over it");
   // The same look from far past the room's walls: they stand between.
   CHECK_MSG(seen(kEye[0], kUp + 40, kEye[2], 0, -1.4) == 0, "through the ceiling");
+}
+
+TEST(a_pool_past_the_views_side_or_out_of_the_visible_set_may_not_show) {
+  ba::Scene s = fixture_scene();
+  const float box[4] = {2, -19, 14, -8};
+  const auto may = [&](const br::Map& map, double y, double pitch) {
+    ge::render::FrameView v;
+    v.eye[0] = kEye[0], v.eye[1] = y, v.eye[2] = kEye[2];
+    v.pitch = pitch;
+    const ge::render::CameraMatrices m = ge::render::camera_matrices(v, 16.0 / 9);
+    return ba::pool_may_show(map, box, 0, m.view_proj.m, v.eye);
+  };
+  CHECK_MSG(may(s.map, 1.2, -1.4), "looking down at the pool");
+  CHECK_MSG(!may(s.map, 1.2, 1.57), "looking straight up from over it");
+  // The same look down where the map's visibility says the eye's room sees nothing.
+  br::Map blind = s.map;
+  if (blind.clusters > 0) {
+    std::fill(blind.pvs.begin(), blind.pvs.end(), uint8_t{0});
+    CHECK_MSG(!may(blind, 1.2, -1.4), "out of the visible set");
+  }
 }
 
 TEST(a_pools_air_stands_over_its_liquid_and_not_over_the_floor_round_it) {

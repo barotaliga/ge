@@ -108,6 +108,7 @@
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_live.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/remix_video.hpp"
 #include "shooters_edge/client/remix_voice.hpp"
@@ -248,11 +249,6 @@ struct RemixNow {
   const shooters_edge::client::RemixSettings& operator()() const { return f(); }
 };
 
-struct RemixWear {
-  std::function<bool(bool)> f;
-  bool operator()(bool a0) const { return f(a0); }
-};
-
 struct ContentRow {
   std::function<const ge::classic::content::Profile&()> f;
   const ge::classic::content::Profile& operator()() const { return f(); }
@@ -362,9 +358,9 @@ struct MainLate {
   OwnHandFire own_hand;        // the fire on a gun the game draws itself (Quake III's)
   bool world_current = false;  // the world is the server's map's (not the last map's)
   HeldState in_hand;
-  ServerRemix told;  // a server's or a demo's remix, not the player's own (remix.hpp)
-  // `cr_items` (remix.hpp's `worn_arsenal`): worn from the next map; `reopened`: worn again.
-  std::string worn_said;                          // the last worn_line printed (worn_news)
+  ServerRemix told;          // a server's or a demo's remix, not the player's own (remix.hpp)
+  RemixPlayed remix_played;  // the cr_ settings the map played started with (remix_live.hpp)
+  std::string worn_said;     // the last worn_line printed (worn_news)
   std::pair<bool, bool> remix_open{false, true};  // cr_enabled and cr_expansions as opened
   std::string remix_for;
   std::string remix_off;     // why the remix is off though cr_enabled is on
@@ -504,7 +500,7 @@ struct MainRun {
   std::function<bool()> start_attract;
   std::function<void()> configure_surface;  // the surface at the window's size and vid_vsync
   LobbyElsewhere to_server;                 // the lobby's words to a server joined
-  std::function<bool()> remix_sync;
+  std::function<bool(bool)> remix_sync;
   std::function<void(FxState&)> ready_fx;
   std::function<void()> present_frame;
   std::function<ge::hud::Style()> hud_look;
@@ -524,7 +520,6 @@ struct MainRun {
   HeldNames held_names;
   SwitchStep switch_step;
   RemixNow remix_now;
-  RemixWear remix_wear;
   ContentRow content_row;
 };
 
@@ -592,16 +587,19 @@ bool open_folder(MainRun& r, const std::string& basedir);
 // The benchmark over: its report, vsync back, the listen server's world again; false: quit.
 bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player = false);
 
-// The cr_ settings worn as they stand; false: the loader is busy, in step next frame.
-bool remix_sync(MainRun& r);
+// The cr_ settings worn as they stand (`starting`: a map is about to be read, or none is played),
+// or during a map those that apply at once (remix_live.hpp); false: the loader is busy, in step
+// next frame.
+bool remix_sync(MainRun& r, bool starting);
 bool use_pictures(MainRun& r, shooters_edge::client::ClassicPictures pics, bool say);
 bool load_pictures(MainRun& r, bool say);
 void mic_frame(MainRun& r, double t);
 void mouse_frame(MainRun& r, const ge::input::CaptureFacts& facts);
 void bar_chat_lines(MainRun& r, GameScreen& bar, const shooters_edge::hud::Status& status);
 
-// The remix worn from the next map (`reopened`: worn again as its settings say).
-bool remix_wear(MainRun& r, bool reopened);
+// The remix `asked` worn: by the next map (`starting`), or by the one played (`reopened`: worn
+// again, its files opened again).
+bool remix_wear(MainRun& r, const RemixSettings& asked, bool reopened, bool starting);
 
 // The new map's first view: where the player stands.
 LoadWindow window_at(MainRun& r, double t);

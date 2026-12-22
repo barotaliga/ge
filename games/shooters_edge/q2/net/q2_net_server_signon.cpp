@@ -92,6 +92,8 @@ void start_signon(Q2NetServer& s, int slot) {
   if (judge_userinfo(s, slot)) return;
   reliable(c, c.signon.server_data);
   for (const std::vector<uint8_t>& one : c.signon.info) reliable(c, one);  // remix's keys
+  c.info_sent = (*s.rules)->serverinfo;
+  c.info_seen = (*s.rules)->settings_changes;
   c.signon_queue.clear();
   if (c.protocol == kQ2NetProtocol && s.cfg.wire.show.empty())  // a show: the server data alone
     stuff(c, "cmd configstrings " + std::to_string(s.count) + " 0\n");
