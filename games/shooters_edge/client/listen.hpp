@@ -120,6 +120,8 @@ struct LoadedMap {
   // rules (the played game's), its models traced through their brushes, instead of the rules
   // that trace brushes.
   std::string from_game;
+  // The game whose rules play such a map, whatever family it is ("" with `from_game`).
+  std::string played_by;
   bool program_rules = false;
 };
 

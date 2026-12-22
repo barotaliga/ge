@@ -71,6 +71,8 @@ constexpr const char* kViewDepthEntry = "fs_view_depth";
 constexpr const char* kFiguresVertex = "vs_figures";
 constexpr const char* kFiguresEntry = "fs_figures";
 constexpr const char* kFiguresDryEntry = "fs_figures_dry";
+constexpr const char* kFiguresHalfEntry = "fs_figures_half";
+constexpr const char* kFiguresHalfDryEntry = "fs_figures_half_dry";
 // The faces the rebake never reached, lit in real time (`vs_live`).
 constexpr const char* kLiveVertex = "vs_live";
 constexpr const char* kLiveEntry = "fs_lit";
@@ -209,6 +211,8 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       reach(kFiguresVertex);
       reach(kFiguresEntry);
       reach(kFiguresDryEntry);
+      reach(kFiguresHalfEntry);
+      reach(kFiguresHalfDryEntry);
       reach(kLiveVertex);
       reach(kLiveEntry);
       if (traced) {
@@ -292,6 +296,12 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
                              wgpu::DepthStencilState{});
       d.p_figures_dry = pipeline("bsp.figures.dry", kFiguresVertex, kFiguresDryEntry,
                                  {&hidden_target, 1}, wgpu::DepthStencilState{});
+      wgpu::ColorTargetState half_target{};
+      half_target.format = kFigureHalfFormat;
+      d.p_figures_half = pipeline("bsp.figures.half", kFiguresVertex, kFiguresHalfEntry,
+                                  {&half_target, 1}, wgpu::DepthStencilState{});
+      d.p_figures_half_dry = pipeline("bsp.figures.half.dry", kFiguresVertex, kFiguresHalfDryEntry,
+                                      {&half_target, 1}, wgpu::DepthStencilState{});
       wgpu::ColorTargetState colours[3] = {};
       colours[0].format = r::kHdrFormat;
       colours[1].format = r::kMotionFormat;
@@ -614,10 +624,13 @@ void make_bsp_group(gpu::Device& device, BspDraw& d) {
   const wgpu::TextureView rays = d.rays_out_view ? d.rays_out_view : blank;
   d.group = make("bsp", d.rebake_bounce.CreateView(), faces, hidden, blank, rays);
   d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank, blank, blank, blank);
-  d.figure_group = {};
-  if (d.figure_at_view)
-    d.figure_group =
-        make("bsp.figures", d.rebake_bounce.CreateView(), blank, blank, d.figure_at_view, blank);
+  d.figure_half_group = d.figure_group = {};
+  if (d.figure_at_view) {
+    d.figure_half_group = make("bsp.figures.half", d.rebake_bounce.CreateView(), blank, blank,
+                               d.figure_at_view, blank);
+    d.figure_group = make("bsp.figures", d.rebake_bounce.CreateView(), blank, d.figure_half_view,
+                          d.figure_at_view, blank);
+  }
   // "bsp.rays": the last frame's target where the face numbers stand (22), the points (24).
   d.rays_group = {};
   if (d.figure_at_view && d.rays_history_view)

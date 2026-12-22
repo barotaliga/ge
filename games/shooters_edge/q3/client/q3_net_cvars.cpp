@@ -30,6 +30,7 @@ void add_q3_net_cvars(con::Console& c) {
   v.add_synonym("cl_maxpackets", "cl_c2spps");
   v.add({.name = "cl_timenudge",
          .fallback = "0",
+         .flags = con::kArchive,
          .help = "Moves the time the match is drawn at against the server's, in milliseconds.",
          .kind = con::CvarKind::integer,
          .min = -30,

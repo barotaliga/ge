@@ -105,10 +105,15 @@ void lay_frames(Loading& L) {
   }
 
   // The reflections' pictures as frames of their own (DrawVertex::kind's kKindReflectShift).
-  L.first_reflection = uint32_t(s.frames.size());
+  L.reflection_frame.clear();
   for (size_t r = 0; r < reflections.size(); ++r) {
     const Placed& p = placed[n_tex + r];
+    L.reflection_frame.push_back(uint32_t(s.frames.size()));
     s.frames.push_back({float(p.x), float(p.y), float(p.w), float(p.h)});
+    if (!reflections[r]->reflection_runs) continue;
+    const RunningPicture& run = reflections[r]->reflection_run;
+    s.frames.push_back({run.repeats[0], run.repeats[1], run.slide[0], run.slide[1]});
+    s.frames.push_back({run.sway[0], run.sway[1], run.sway_hz, run.sway_from});
   }
 
   // ── Which models are hidden (the triggers), by the entities that name them ──
@@ -146,7 +151,7 @@ void lay_vertices(Loading& L) {
   const std::vector<uint32_t>& first_block = L.first_block;
   const std::vector<LmPlace>& strips = L.strips;
   const std::vector<uint32_t>& anim_of = L.anim_of;
-  const uint32_t first_reflection = L.first_reflection;
+  const std::vector<uint32_t>& reflection_frame = L.reflection_frame;
   const std::vector<bool>& hidden = L.hidden;
   const std::vector<int32_t>& model_of = L.model_of;
   // ── The vertices, a surface's own, and the liquids' tops ──
@@ -344,8 +349,9 @@ void lay_vertices(Loading& L) {
         const uint32_t r = reflection_of[sf.texture];
         uint32_t mark = kKindFinish;
         if (r != UINT32_MAX)
-          mark |= ((first_reflection + r + 1) << kKindReflectShift) |
-                  (pic.reflection_lit ? kKindReflectLit : 0u);
+          mark |= ((reflection_frame[r] + 1) << kKindReflectShift) |
+                  (pic.reflection_lit ? kKindReflectLit : 0u) |
+                  (pic.reflection_runs ? kKindReflectRuns : 0u);
         else
           mark |= kKindShines;
         s.marks.resize(s.vertices.size(), 0);

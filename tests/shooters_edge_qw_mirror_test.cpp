@@ -89,6 +89,22 @@ TEST(a_mods_bot_drawn_as_an_entity_is_a_player) {
   CHECK(m.s.world.clients[23].name == "figure" && m.s.world.clients[23].numbers.frags == 4);
   frame(3, 1.2, 132, 50);  // a death frame: a body
   CHECK(sv.edicts[24].health == 0);
+  // Come back while his corpse lies there, under a lower number: he is the one on his feet, at the
+  // speed he moves.
+  const auto beside_corpse = [&](uint32_t seq, double now, float x) {
+    frame(seq, now, x, 0);
+    cn::ClientFrame& f = c.ring[seq & 63];
+    cn::EntityState corpse = f.ents[0];
+    corpse.number = 30;
+    corpse.frame = 60;
+    corpse.origin = {132, 0, 24};
+    f.ents.insert(f.ents.begin(), corpse);
+    m.update();
+  };
+  beside_corpse(3, 1.3, 400);
+  beside_corpse(3, 1.4, 430);
+  CHECK(sv.edicts[24].health > 0 && sv.edicts[24].origin.x == 430);
+  CHECK_MSG(sv.edicts[24].velocity.x >= 0, std::to_string(sv.edicts[24].velocity.x));
   // His sounds come from his own entity (40): heard as the slot's player's, also in a packet that
   // no longer carries his figure.
   c.sounds = {"", "items/armor1.wav"};

@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_voice.hpp"
 
 namespace shooters_edge::server {
 
@@ -176,6 +177,7 @@ RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hu
   if (fell.fall == RtcwFall::kNothing) return fell.fall;
   if (!hit.lying) lets_go(game, c, hit.character, hurt.slot);
   if (fell.fall != RtcwFall::kBursts) rtcw_campaign_shows_death(game, hurt);
+  rtcw_campaign_dying_voice(game, c, hurt);
   if (fell.fall == RtcwFall::kWaits) {
     ear.event(ear.ctx, hurt.slot, RtcwCastEvent::kFakeDeath, "");
     return fell.fall;

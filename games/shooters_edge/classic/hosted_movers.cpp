@@ -19,10 +19,11 @@ namespace {
 
 using ge::brush::Entity;
 
-constexpr int kNoTouch = 1;        // a trigger's
-constexpr int kApart = 4;          // a door's: joined to no other
-constexpr int kDoorKept = 1 | 32;  // starts open, toggles
-constexpr float kLinkReach = 2;    // two boxes this near touch: each is linked a unit wider
+constexpr int kNoTouch = 1;                           // a trigger's
+constexpr int kApart = 4;                             // a door's: joined to no other
+constexpr int kWhen = 0x100 | 0x200 | 0x400 | 0x800;  // the skills and the match it is left out of
+constexpr int kDoorKept = 1 | 32 | kWhen;             // starts open, toggles
+constexpr float kLinkReach = 2;  // two boxes this near touch: each is linked a unit wider
 
 void set(Entity& e, const char* key, std::string value) {
   for (auto& [k, v] : e.pairs)
@@ -123,7 +124,7 @@ bool hosted_movers(std::string_view text, const ge::brush::Map& map, std::string
       if (unset(e, "speed")) set(e, "speed", "150");
     } else if ((kind == "trigger_multiple" || kind == "trigger_once") && (flags & kNoTouch) != 0) {
       set(e, "classname", host == "q3" ? "target_relay" : "trigger_relay");
-      set(e, "spawnflags", "0");
+      set(e, "spawnflags", std::to_string(flags & kWhen));
     }
   }
   out = text_of(entities);

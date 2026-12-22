@@ -124,6 +124,7 @@ void load_world(MapLoad& l, const SearchPath& files, const LoadedMap& map,
   copy->from_file = map.from_file;
   copy->file = map.file;
   copy->from_game = map.from_game;
+  copy->played_by = map.played_by;
   std::shared_ptr<const LoadedMap> at = std::move(copy);
   // Another game's map (classic remix): its world from both games' files, its textures in its own
   // palette (world_draw.cpp); the same files for a game's own map whose rules wear the other

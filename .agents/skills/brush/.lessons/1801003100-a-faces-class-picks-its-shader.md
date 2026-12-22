@@ -16,6 +16,8 @@ A new term in the modern look goes in the class that needs it, never in `fs_mode
   each light (`figure_cells.hpp`), so a pixel's first read says no.
 - `se-client --spans=100` at fixed views is steady to about 1%; `se-timedemo`'s median moves by 5%.
   Judge a step by the first, report both.
+- Average fps comes from `se-timedemo --stride=1` alone: with a stride the GPU catches up in the
+  frames that are not timed, and the figure reads up to twice too high.
 - Base and change run in turn, three times each: one run's median moves by 0.4 ms.
 - Which term costs is found by taking its code out of a scratch build, not by its cvar.
 - `se-client --game=<dir> --map=<m> --views=<getpos> --spans=200` times one spot a player reports.

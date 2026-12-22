@@ -123,6 +123,7 @@ float modern_pace(const br::Material& m, float flame) {
 
 struct MaterialsRead {
   bool classic = false;
+  bool things_only = false;    // a map of another family: the game's things alone
   std::vector<uint8_t> store;  // the bytes of picture files read loose
   std::vector<br::MapPicture> pictures;
   cc::MaterialSet set;
@@ -210,6 +211,25 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   return r;
 }
 
+MaterialsReadPtr read_things_materials(const SearchPath& files, std::string_view name,
+                                       float flame_pace, const ba::MaterialLook& look,
+                                       const GameAdapter& game) {
+  MaterialsReadPtr r(new MaterialsRead);
+  r->things_only = true;
+  r->look = look;
+  br::MaterialOptions options;
+  options.merge_add = true;
+  options.vertex_light = look.vertex_light;
+  options.detail_stages = look.detail_stages;
+  options.pace_of = [flame_pace](const br::Material& m) { return modern_pace(m, flame_pace); };
+  if (game.game != nullptr) {
+    options.rules = cc::material_rules_of_map(profiles::content_of(*game.game), name);
+    if (game.material_options != nullptr) game.material_options(game, files, name, options);
+  }
+  r->set = cc::open_materials(files, options, name);
+  return r;
+}
+
 ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on, bool coloured) {
   // The frame is brightened past white by at most two bits; what the map's light asks beyond
   // that is shifted into its light as it is read, never below none.
@@ -232,6 +252,10 @@ ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on, bool colo
 const std::vector<br::MapPicture>& materials_pictures(const MaterialsRead& r) { return r.pictures; }
 
 const br::MaterialBook& materials_book(const MaterialsRead& r) { return r.set.book; }
+
+bool materials_read_classic(const MaterialsRead& r) { return r.classic; }
+
+bool materials_read_map(const MaterialsRead& r) { return !r.things_only; }
 
 void materials_area_fogs(MaterialsRead& r, bool on) { r.area_fogs = on; }
 
@@ -258,8 +282,6 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     *out = std::move(*img);
     return true;
   };
-  r.models = ge::classic::app::q3_rest_models(map);
-  r.portals = ge::classic::app::q3_rest_portals(map);
   // The game's things join a scene as it is built: a draw takes no material later.
   const auto join = [&](ba::MaterialScene& scene) {
     if (make_things == nullptr) return;
@@ -273,6 +295,14 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     read.models = models;
     r.things = make_things(read);
   };
+  if (r.things_only) {
+    r.over.scene = ba::things_scene(map, r.look);
+    r.plays = make_things != nullptr;
+    join(r.over.scene);
+    return true;
+  }
+  r.models = ge::classic::app::q3_rest_models(map);
+  r.portals = ge::classic::app::q3_rest_portals(map);
   // The team pictures the rules may put on the team textures: a team's name with a space is
   // scripted, the rest are pictures alone.
   const auto team_pictures = [&] {
@@ -416,6 +446,8 @@ void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* 
 }
 
 bool materials_classic(const WorldMaterials& w) { return w.read->classic; }
+
+bool materials_map(const WorldMaterials& w) { return !w.read->things_only; }
 
 std::span<const ba::MaterialSwap> materials_swaps(WorldMaterials& w, std::string_view text) {
   // The classic picture's scene, or the one played over the modern frame.

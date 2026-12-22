@@ -472,7 +472,8 @@ bool use_area(RtcwGameRules& r, int32_t entity, int slot, RtcwDoorManner manner)
 void use_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
   const RtcwTrace ahead = reach_of(r, slot);
   if ((ahead.surface_flags & kSurfaceNoImpact) != 0) return;
-  if (rtcw_item_activate(r, ahead.entity, slot)) return;
+  if (rtcw_item_activate(r, ahead.entity, slot) || rtcw_fitting_ahead(r, ahead.entity, slot))
+    return;
   if (use_area(r, ahead.entity, slot,
                (cmd.buttons & gc::kRtcwButtonWalking) != 0 ? RtcwDoorManner::kSoft
                                                            : RtcwDoorManner::kPlain))
@@ -585,8 +586,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
         g3::space_link(r.space, r.game.ents[size_t(e.number)]);
       else if (e.item > 0)
         rtcw_item_spawn(r, e);
-      else if (!rtcw_break_spawn(r, e))
-        rtcw_switch_spawn(r, e);
+      else if (!rtcw_break_spawn(r, e) && !rtcw_switch_spawn(r, e))
+        rtcw_fitting_spawn(r, e);
     }
     std::vector<const RtcwSpawnPairs*> named(size_t(r.entity_count), nullptr);
     for (const RtcwSpEntity& e : r.level.entities)
@@ -718,6 +719,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   if (r.game.single()) {
     rtcw_missiles_frame(r);
     rtcw_switches_frame(r);
+    rtcw_fittings_frame(r);
     rtcw_breaks_frame(r);
     rtcw_items_frame(r);
     open_named_doors(r);

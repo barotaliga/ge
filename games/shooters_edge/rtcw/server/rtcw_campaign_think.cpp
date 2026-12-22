@@ -47,6 +47,7 @@ RtcwMoveBody move_body(const RtcwGame& game, const RtcwCampaign& c, const RtcwCa
   b.knocked = (ps.move_flags & gc::kRtcwFlagTimeKnockback) != 0 && ps.move_time > 0;
   b.fired = c.fights[static_cast<size_t>(slot)].attacks;
   b.walk_forward = (cast.setup.flags & gc::kRtcwCastWalksForward) != 0;
+  b.route_by_hand = c.marks[static_cast<size_t>(slot)].routed;
   b.water_jump = (ps.move_flags & gc::kRtcwFlagTimeWaterJump) != 0 && ps.move_time > 0;
   return b;
 }
@@ -91,6 +92,7 @@ RtcwHandsOf rtcw_campaign_hands_of(const RtcwGame& game, const RtcwCampaign& c,
   of.pause_until = mood.pause_until;
   of.hold_move_until = c.holds[static_cast<size_t>(slot)].still_until;
   of.walk_forward = (cast.setup.flags & gc::kRtcwCastWalksForward) != 0;
+  of.zooming = c.marks[static_cast<size_t>(slot)].zooming;
   of.reload = c.fights[static_cast<size_t>(slot)].reloads;
   of.trigger_free_at = c.fights[static_cast<size_t>(slot)].released_until;
   return of;

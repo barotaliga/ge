@@ -79,7 +79,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
                       "and items, which needs two classic games loaded as full games.",
               .kind = ge::console::CvarKind::boolean,
               .values = "0: each game plays with its own maps and items alone (the default); 1: "
-                        "the other full game's maps load too, and cr_items may swap the items"},
+                        "the other full games' maps load too, and cr_items may swap the items"},
              &out->enabled);
   cvars.bind({.name = "cr_items",
               .fallback = "",
@@ -291,9 +291,7 @@ std::vector<KnownGame> known_games(const BaseGame& base, std::string_view played
     g.id = std::string(p.id);
     g.basedir = p.id == played ? played_basedir : base.dir(p.id);
     std::string found, why;
-    // Every game installed, its matches its own server's or not (Quake III Arena's: played, it
-    // takes the other game's parts by its server's settings; installed, it lends its announcer
-    // and its bots); `remix_check` keeps the other game to one whose maps the remix can mount.
+    // Every game installed: its maps, and what the settings take of it.
     if (g.basedir.empty() || !check_game_folder(g.basedir, &found, &why, p)) continue;
     g.basedir = found;
     g.edition = edition_of(found, p);
@@ -319,11 +317,13 @@ RemixState remix_check(const RemixSettings& s, std::string_view played,
   bool played_full = false, found = false;
   const KnownGame* other = nullptr;
   for (const KnownGame& g : games) {
+    if (profiles::find_game(g.id) == nullptr) continue;  // a game this shell only reads files of
     if (g.id == played) {
       found = true;
       played_full = played_full || g.edition == Edition::full;
-    } else if (g.edition == Edition::full && other == nullptr && remixed_in(g.id)) {
-      other = &g;
+    } else if (g.edition == Edition::full &&
+               (other == nullptr || (!remixed_in(other->id) && remixed_in(g.id)))) {
+      other = &g;  // a game whose matches are its own server's is the other one when alone
     }
   }
   const ge::classic::content::Profile* mine = ge::classic::content::find_profile(played);
@@ -346,6 +346,10 @@ RemixState remix_check(const RemixSettings& s, std::string_view played,
   st.on = true;
   st.other = other->id;
   st.other_basedir = other->basedir;
+  for (const KnownGame& g : games)
+    if (g.id != played && g.id != other->id && g.edition == Edition::full &&
+        profiles::find_game(g.id) != nullptr)
+      st.more.push_back(g);
   st.expansions = s.expansions;
   return st;
 }
@@ -483,9 +487,17 @@ std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFil
                                                      : std::string_view();
   const std::string_view physics =
       r.state.on && r.physics != nullptr ? r.physics->physics : std::string_view();
-  return {{"sv_wear", std::string(wear)},
-          {"sv_physics", std::string(physics)},
-          {"sv_body", std::string(r.state.on ? r.body : std::string_view())}};
+  std::vector<std::pair<std::string, std::string>> out = {
+      {"sv_wear", std::string(wear)},
+      {"sv_physics", std::string(physics)},
+      {"sv_body", std::string(r.state.on ? r.body : std::string_view())},
+      {"cr_enabled", r.state.on ? "1" : "0"},
+      {"cr_expansions", r.state.expansions ? "1" : "0"}};
+  // The installs whose maps the server may play, each by the setting that names it.
+  if (!r.state.on) return out;
+  out.emplace_back(basedir_setting(r.state.other), r.state.other_basedir);
+  for (const KnownGame& g : r.state.more) out.emplace_back(basedir_setting(g.id), g.basedir);
+  return out;
 }
 
 std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixSettings& s,

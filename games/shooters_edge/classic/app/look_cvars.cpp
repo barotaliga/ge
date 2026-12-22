@@ -45,6 +45,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_fx_lights",
+            .flags = gc::kArchive,
             .help = "How much light explosions, rockets and shots throw in the modern look.",
             .min = 0,
             .max = 4,
@@ -62,6 +63,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_fx_glow",
+            .flags = gc::kArchive,
             .help = "How bright sparks and embers glow in the modern look.",
             .min = 0,
             .max = 4,
@@ -91,6 +93,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_bloom_strength",
+            .flags = gc::kArchive,
             .help = "The modern look's bloom, read when the picture is built.",
             .min = 0,
             .max = 1,
@@ -99,6 +102,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_lava_glow",
+            .flags = gc::kArchive,
             .help = "How much the lava lights the walls round it in the modern look.",
             .min = 0,
             .max = 4,
@@ -106,6 +110,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
            &picture.lava_glow));
   ge::classic::classic_mode(bind(cv,
                                  {.name = "r_lava_bright",
+                                  .flags = gc::kArchive,
                                   .help = "How brightly the lava itself glows in the modern look.",
                                   .min = 0,
                                   .max = 8,
@@ -325,6 +330,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_slime_glow",
+            .flags = gc::kArchive,
             .help = "How much the slime's green glow lights the walls round it in the modern look.",
             .min = 0,
             .max = 4,
@@ -333,6 +339,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_slime_fumes",
+            .flags = gc::kArchive,
             .help = "How high the fumes stand over the slime in the modern look.",
             .min = 0,
             .max = 4,
@@ -513,6 +520,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_farland",
+            .flags = gc::kArchive,
             .help = "The land round the map seen over its walls from high up.",
             .kind = gc::CvarKind::text,
             .values = "auto: one to suit the map's sky (the default); off: none; alps: alpine "

@@ -87,6 +87,7 @@ struct Q3Settings {
   int32_t warmup = 20;
   bool do_warmup = false;
   bool dedicated = false;
+  bool remixed = false;  // the level is another game's map (classic remix), as clients are told
   float speed = 320, gravity = 800, knockback = 1000, quad_factor = 3;
   // Another game's physics under the players (the server's `sv_physics`, read each frame):
   // the body's numbers, the running speed in place of `speed` (0: `speed`) and the collision set

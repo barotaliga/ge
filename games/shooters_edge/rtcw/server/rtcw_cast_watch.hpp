@@ -55,8 +55,8 @@
 
 namespace shooters_edge::server {
 
-// The campaign's client slots: the player and up to 31 characters.
-inline constexpr int kRtcwWatchSlots = 32;
+// The campaign's client slots: the player and up to 63 characters.
+inline constexpr int kRtcwWatchSlots = 64;
 
 // One slot as the pass reads it this frame.
 struct RtcwWatchBody {

@@ -144,6 +144,12 @@ class Q2SquadClient final : public SquadClient {
     return row >= 0 ? std::string(sv2::kSqWeapons[row].name) : std::string("-");
   }
   double latency() const override { return c.latency; }
+  // Its `dmflags` 4 (weapons stay), where the server tells its players.
+  bool weapons_stay() const override {
+    for (const auto& [k, v] : st().serverinfo)
+      if (k == "dmflags") return (std::atoi(v.c_str()) & 4) != 0;
+    return false;
+  }
   bool rewound() const override {
     for (const auto& [k, v] : st().serverinfo)
       if (k == "sv_antilag") return !v.empty() && v != "0";

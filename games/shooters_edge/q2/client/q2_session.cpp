@@ -51,6 +51,7 @@ void add_q2_session_cvars(con::Cvars& v, Session& s) {
          &s.autopause);
   v.bind({.name = "in_enable",
           .fallback = "1",
+          .flags = con::kArchive,
           .help = "Whether the mouse turns your view; the keys work either way.",
           .kind = con::CvarKind::boolean,
           .values = "1: it does (the default); 0: the mouse is left alone",
@@ -67,6 +68,7 @@ void add_q2_session_cvars(con::Cvars& v, Session& s) {
   // The later protocols (q2/net/q2_proto_in.hpp), read at each `connect`.
   v.add({.name = "cl_protocol",
          .fallback = "0",
+         .flags = con::kArchive,
          .help = "Which protocol joining a server speaks.",
          .kind = con::CvarKind::integer,
          .values = "0: the newest the server offers (the default); 36, 35: that one, or the next "
@@ -83,6 +85,7 @@ void add_q2_session_cvars(con::Cvars& v, Session& s) {
          .related = "cl_protocol"});
   v.add({.name = "net_chantype",
          .fallback = "1",
+         .flags = con::kArchive,
          .help = "Which packet format joining a server on protocol 36 asks for.",
          .kind = con::CvarKind::integer,
          .min = 0,
@@ -92,12 +95,14 @@ void add_q2_session_cvars(con::Cvars& v, Session& s) {
          .related = "cl_protocol"});
   v.add({.name = "cl_batchcmds",
          .fallback = "1",
+         .flags = con::kArchive,
          .help = "Whether moves on protocol 36 go several to a packet.",
          .kind = con::CvarKind::boolean,
          .values = "1: they do (the default); 0: one packet a move, as the original",
          .related = "cl_packetdup cl_instantpacket"});
   v.add({.name = "cl_packetdup",
          .fallback = "1",
+         .flags = con::kArchive,
          .help =
              "How many earlier packets' moves each packet on protocol 36 carries again, against "
              "losses.",
@@ -123,6 +128,7 @@ void add_q2_session_cvars(con::Cvars& v, Session& s) {
   v.add_synonym("cl_maxpackets", "cl_c2spps");
   v.add({.name = "cl_instantpacket",
          .fallback = "1",
+         .flags = con::kArchive,
          .help = "Whether pressing attack or use on protocol 36 sends a packet at once, past "
                  "cl_maxpackets.",
          .kind = con::CvarKind::boolean,

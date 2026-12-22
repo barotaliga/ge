@@ -32,6 +32,10 @@ bool door_shut(const ge::shooterbots::BotView& s, const ItemSpot& it);
 int32_t best_item(const Fighter& f, const ge::shooterbots::BotView& s, const Stats& st,
                   sh::Vec3f me, double t, bool heal, const sh::Vec3f* enemy, ge::ai::Why* why,
                   int32_t skip = -1);
+// A player in a small match with nothing better than what he spawned with: a gun first.
+bool arms_first(const Fighter& f, const Stats& st);
+// Item `i` is a gun that stays, and he has it: no goal to him.
+bool gun_had(const Fighter& f, const Stats& st, int32_t i);
 int32_t chain_after(const Fighter& f, const ge::shooterbots::BotView& s, const Stats& st, int32_t i,
                     double t, bool heal, const sh::Vec3f* enemy);
 int32_t on_the_way(const Fighter& f, const ge::shooterbots::BotView& s, const Stats& st,

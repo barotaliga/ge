@@ -29,6 +29,7 @@
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_arena_map.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix.hpp"
@@ -480,21 +481,29 @@ TEST(the_remix_wants_two_full_games_and_cr_enabled) {
   CHECK(no.why.find("next:") == std::string::npos && no.why.find('`') == std::string::npos);
 }
 
-// A game whose matches are its own server's (Quake III Arena) is played remixed with another full
-// game's parts, but is never the other game itself: its maps are not mounted by the remix.
-TEST(a_game_on_its_own_server_is_remixed_but_never_the_other_game) {
+// Every game installed in full lends its maps and its parts to the one played, whichever server
+// it runs on; a game with a server of its own (Quake III Arena) is told them by its settings.
+TEST(every_classic_game_installed_lends_the_others_its_maps_and_parts) {
   cl::RemixSettings s;
   s.enabled = true;
   const std::vector<cl::KnownGame> q3_and_q1 = {{"q1", "/games/one", cl::Edition::full},
                                                 {"q3", "/games/three", cl::Edition::full}};
   const cl::RemixState on = cl::remix_check(s, "q3", q3_and_q1);
   CHECK(on.on && on.other == "q1" && on.other_basedir == "/games/one");
-  const cl::RemixState off = cl::remix_check(s, "q1", q3_and_q1);
-  CHECK(!off.on && off.why.find("second classic game") != std::string::npos);
+  const cl::RemixState back = cl::remix_check(s, "q1", q3_and_q1);
+  CHECK(back.on && back.other == "q3" && back.more.empty());
+  // With all three, the one the others share a server with is the first, and the third is kept.
+  const std::vector<cl::KnownGame> all = {{"q1", "/games/one", cl::Edition::full},
+                                          {"q2", "/games/two", cl::Edition::full},
+                                          {"q3", "/games/three", cl::Edition::full}};
+  const cl::RemixState three = cl::remix_check(s, "q1", all);
+  CHECK(three.on && three.other == "q2");
+  CHECK(three.more.size() == 1 && three.more[0].id == "q3");
   // Its server takes the parts by its own settings, each "" while off, so it goes back to its own.
   cl::RemixFiles r;
-  for (const auto& [name, value] : cl::own_server_remix(r)) CHECK_MSG(value.empty(), name);
-  CHECK(cl::own_server_remix(r).size() == 3);
+  for (const auto& [name, value] : cl::own_server_remix(r))
+    CHECK_MSG(value.empty() || value == "0" || name == "cr_expansions", name);
+  CHECK(cl::own_server_remix(r).size() == 5);
 #if SE_REMIX_Q1_Q3
   r.state = on;
   r.arms = pf::remix_arms("q3", "q1");
@@ -504,6 +513,8 @@ TEST(a_game_on_its_own_server_is_remixed_but_never_the_other_game) {
   CHECK(set[0] == std::make_pair(std::string("sv_wear"), std::string("q1")));
   CHECK(set[1] == std::make_pair(std::string("sv_physics"), std::string("q1")));
   CHECK(set[2] == std::make_pair(std::string("sv_body"), std::string("q1")));
+  CHECK(set[3] == std::make_pair(std::string("cr_enabled"), std::string("1")));
+  CHECK(set[5] == std::make_pair(std::string("fs_basedir_q1"), std::string("/games/one")));
   r.mod_rules = true;  // a mod's own rules keep their weapons
   CHECK(cl::own_server_remix(r)[0].second.empty());
 #endif
@@ -517,7 +528,7 @@ TEST(a_running_match_s_next_map_takes_the_remix_settings_as_they_stand_now) {
                                             {"q3", "/games/three", cl::Edition::full}};
   cl::RemixSettings s;
   for (const auto& [name, value] : cl::own_server_remix(s, "q3", games, false))
-    CHECK_MSG(value.empty(), name);
+    CHECK_MSG(value.empty() || value == "0" || name == "cr_expansions", name);
   s.enabled = true;
   s.physics = "q1";
   const auto physics = [&](bool mod_rules) {
@@ -531,6 +542,45 @@ TEST(a_running_match_s_next_map_takes_the_remix_settings_as_they_stand_now) {
   CHECK(physics(false).empty());
 }
 #endif
+
+// A Quake III Arena map as Quake's rules read it: a pad pushes to the top of the flight its target
+// marks, whoever a teleporter lands is as high as there, a mover keeps its own game's pace, and a
+// match's leavings are gone.
+TEST(an_arena_map_s_pads_teleporters_and_movers_are_the_played_game_s) {
+  ge::brush::Map map;
+  map.models.resize(2);
+  for (int k = 0; k < 3; k++) map.models[1].mins[k] = 0, map.models[1].maxs[k] = 64;
+  const char* text = R"({"classname" "worldspawn"}
+{"classname" "trigger_push" "model" "*1" "target" "top"}
+{"classname" "target_position" "targetname" "top" "origin" "32 32 488"}
+{"classname" "trigger_teleport" "model" "*1" "target" "there"}
+{"classname" "misc_teleporter_dest" "targetname" "there" "origin" "0 0 100"}
+{"classname" "func_door" "model" "*1"}
+{"classname" "func_static" "model" "*1"}
+{"classname" "misc_model" "origin" "0 0 0"}
+{"classname" "info_player_deathmatch" "notfree" "1" "origin" "1 2 3"}
+{"classname" "info_player_deathmatch" "origin" "4 5 6" "angle" "90"})";
+  std::string out, error;
+  CHECK_MSG(cl::arena_map_entities(text, map, "q1", out, error), error);
+  std::vector<std::string> classes;
+  for (const ge::progs::EntityBlock& b : blocks_of(out)) {
+    const std::string cls = value(b, "classname");
+    classes.push_back(cls);
+    if (cls == "trigger_push") {
+      // 400 up under a gravity of 800 starts at 800 a second, a tenth of it written.
+      CHECK(value(b, "speed") == "80" && value(b, "angles") == "-90 0 0");
+    } else if (cls == "info_teleport_destination") {
+      CHECK(value(b, "origin") == "0 0 74");
+    } else if (cls == "func_door") {
+      CHECK(value(b, "speed") == "400" && value(b, "wait") == "2");
+    } else if (cls == "info_player_start") {  // a game alone starts where the match first does
+      CHECK(value(b, "origin") == "4 5 6" && value(b, "angle") == "90");
+    }
+  }
+  CHECK(classes == std::vector<std::string>({"worldspawn", "trigger_push", "trigger_teleport",
+                                             "info_teleport_destination", "func_door", "func_wall",
+                                             "info_player_deathmatch", "info_player_start"}));
+}
 
 TEST(cr_items_names_whose_items_a_map_gets) {
   ge::console::Cvars cvars;

@@ -22,6 +22,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_host.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_orders.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_voice.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_wake.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
@@ -74,7 +75,7 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     if (j.slot < 0) {
       c.faults.push_back(cast.name +
                          ": no client slot is free for it (the level holds more "
-                         "characters than the 31 a level can)");
+                         "characters than the 63 a level can)");
       continue;
     }
     rtcw_cast_seat(game, j.slot, j.spawner, cast.setup);
@@ -155,6 +156,9 @@ RtcwWatchBody watch_body(const RtcwGame& game, const RtcwCampaign& c, int32_t sl
   b.velocity = to_vec(ps.velocity);
   b.eye = e.r.origin + sh::Vec3f{0, 0, b.body.view_height};
   b.view = to_vec(ps.view_angles);
+  const RtcwMarks& marks = c.marks[static_cast<size_t>(slot)];
+  b.body.not_target = marks.not_target;
+  b.zooming = marks.zooming;
   return b;
 }
 
@@ -173,7 +177,10 @@ RtcwMoodHost mood_host(MoodCalls& calls) {
   h.name = [](void* ctx, int32_t slot) {
     return rtcw_campaign_name_of(*static_cast<MoodCalls*>(ctx)->c, slot);
   };
-  h.sight_sound = [](void* ctx, int32_t) { ++static_cast<MoodCalls*>(ctx)->c->waiting; };
+  h.sight_sound = [](void* ctx, int32_t slot) {
+    const auto& m = *static_cast<MoodCalls*>(ctx);
+    rtcw_campaign_voice(*m.game, *m.c, slot, gc::RtcwCastSound::kSight);
+  };
   h.turned = [](void* ctx, int32_t slot, gc::RtcwCastState from, gc::RtcwCastState to) {
     RtcwGame& game = *static_cast<MoodCalls*>(ctx)->game;
     return rtcw_anims_turn(game.anims, game.clients[static_cast<size_t>(slot)],
@@ -204,8 +211,11 @@ void watch_call(void* ctx, const RtcwWatchCall& call) {
                    rtcw_campaign_name_of(*w.c, call.about));
       break;
     case RtcwWatchCallKind::kEnemySight:
-      w.mood.event(w.mood.ctx, call.slot, RtcwCastEvent::kEnemySight,
-                   rtcw_campaign_name_of(*w.c, call.about));
+      if (!w.mood
+               .event(w.mood.ctx, call.slot, RtcwCastEvent::kEnemySight,
+                      rtcw_campaign_name_of(*w.c, call.about))
+               .denied)
+        w.mood.sight_sound(w.mood.ctx, call.slot);
       break;
     case RtcwWatchCallKind::kEnemySightCorpse:
       w.mood.event(w.mood.ctx, call.slot, RtcwCastEvent::kEnemySightCorpse,
@@ -654,6 +664,7 @@ void rtcw_campaign_noise(RtcwGame& game, RtcwCampaign& campaign, const RtcwNoise
   if (!game.single() || noise.not_target) return;
   RtcwCampaign& c = campaign;
   const bool client = noise.from >= 0 && noise.from < kRtcwWatchSlots;
+  if (client && c.marks[static_cast<size_t>(noise.from)].not_target) return;
   for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
     const RtcwCampaignCast* cast = listener(game, c, s);
     if (s == noise.from || cast == nullptr) continue;

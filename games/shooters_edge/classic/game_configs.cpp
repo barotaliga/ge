@@ -9,7 +9,14 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 #include "console/cfg.hpp"
 #include "console/cfg_tidy.hpp"
@@ -26,6 +33,65 @@ std::string named_or_own(const con::Console& c, const con::Args& a) {
 
 std::filesystem::path first_dir(const con::Console& c) {
   return c.search_path().empty() ? std::filesystem::path(".") : c.search_path()[0];
+}
+
+// What the series' config may say (game_configs.hpp § the file): every setting and key that has
+// been the player's since the configs ran.
+struct Moved {
+  std::set<std::string> settings;
+  std::set<std::pair<con::BindMode, std::string>> keys;
+};
+
+Moved& moved(con::Console& c) {
+  std::shared_ptr<void>& slot = c.named_block("game-config-moved");
+  if (!slot) slot = std::make_shared<Moved>();
+  return *static_cast<Moved*>(slot.get());
+}
+
+// A setting just put back is nobody's choice: the next game's own default reaches it.
+void nobodys(con::Cvar& v) {
+  if (v.is_default()) v.explicit_set = false;
+}
+
+bool at_a_default(const con::Cvar& v) { return v.is_default() || v.value == v.fallback; }
+
+// The game's own config as text: what the player changed, and each setting and key they moved and
+// put back, said too, or the series' value would stand in this game at the next start.
+std::string game_config_text(con::Console& c) {
+  note_series_config(c);
+  Moved& m = moved(c);
+  // Said as the player's for this text alone: the series' config leaves a default out.
+  struct Was {
+    con::Cvar* v;
+    bool explicit_set, default_chosen;
+    std::optional<std::string> said;
+  };
+  std::vector<Was> was;
+  for (const std::string& name : m.settings) {
+    con::Cvar* v = c.cvars().find(name);
+    if (v == nullptr || !at_a_default(*v) || v->scoped.contains(c.cvars().scope())) continue;
+    was.push_back({v, v->explicit_set, v->default_chosen, v->said});
+    v->explicit_set = v->default_chosen = true;
+    v->said = v->value;
+  }
+  std::string text = c.save_text();
+  for (Was& w : was) {
+    w.v->explicit_set = w.explicit_set;
+    w.v->default_chosen = w.default_chosen;
+    w.v->said = std::move(w.said);
+  }
+  std::set<std::pair<con::BindMode, std::string>> changed;
+  for (const con::BindChange& b : c.binds().changes()) changed.emplace(b.mode, b.key);
+  for (const auto& [mode, key] : m.keys) {
+    if (changed.contains({mode, key})) continue;  // in the text already
+    const std::string& command = c.binds().get(mode, key);
+    text += command.empty() ? "unbind " : "bind ";
+    if (mode != con::BindMode::game) text.append("-").append(con::mode_name(mode)).append(" ");
+    text.append("\"").append(key).append("\"");
+    if (!command.empty()) text.append(" \"").append(command).append("\"");
+    text += "\n";
+  }
+  return con::saved_pretty(c, text);
 }
 
 }  // namespace
@@ -47,9 +113,21 @@ bool run_game_config(con::Console& con) {
   return ran;
 }
 
+void note_series_config(con::Console& con) {
+  Moved& m = moved(con);
+  for (const con::Cvar* v : con.cvars().sorted())
+    if ((v->flags & (con::kArchive | con::kReadOnly)) == con::kArchive &&
+        (v->default_chosen || !v->is_default() || v->value != v->fallback))
+      m.settings.insert(v->name);
+  for (const con::BindChange& b : con.binds().changes()) m.keys.emplace(b.mode, b.key);
+}
+
 bool save_game_config(con::Console& con) {
-  if (!has_game_config(con)) return false;
-  con.write_file(game_config_name(con), con::saved_pretty(con, con.save_text()));
+  if (!has_game_config(con)) {
+    note_series_config(con);  // the series' config is about to say these
+    return false;
+  }
+  con.write_file(game_config_name(con), game_config_text(con));
   return true;
 }
 
@@ -57,11 +135,15 @@ int put_back_defaults(con::Console& con, const std::function<bool(std::string_vi
   int put_back = 0;
   for (con::Cvar* v : con.cvars().sorted()) {
     if ((v->flags & con::kArchive) == 0 || (v->flags & con::kReadOnly) != 0) continue;
-    if (v->name == "game" || v->is_default() || (keeps && keeps(v->name))) continue;
+    if (v->name == "game" || (keeps && keeps(v->name))) continue;
+    const bool there = v->is_default();  // the player's word on it is taken back all the same
     const con::SetResult r = con.cvars().reset(*v, con::Source::local);
+    nobodys(*v);
+    if (there) continue;
     if (r == con::SetResult::changed || r == con::SetResult::latched) ++put_back;
   }
   con.binds().restore_defaults();
+  moved(con) = {};
   return put_back;
 }
 
@@ -79,7 +161,11 @@ void add_game_config_commands(con::Console& con, const GameConfigHost& host) {
       "read after your config for every game, so it wins in this game alone, and it is kept up "
       "to date when the game saves on its own. With a name, saves <name>.cfg in the same folder "
       "instead (.cfg may be left off), which changes only when you save it again.",
-      [](con::Console& c, const con::Args& a) { con::save_named(c, "", named_or_own(c, a)); });
+      [](con::Console& c, const con::Args& a) {
+        const std::string file = named_or_own(c, a);
+        // The engine's checks and words, then the text with what was put back to a default.
+        if (con::save_named(c, "", file)) c.write_file(file, game_config_text(c));
+      });
   con.set_command_related("cfg_save_game", "cfg_load_game cfg_reset_game cfg_save");
   con.add_command(
       "cfg_load_game",
@@ -93,22 +179,26 @@ void add_game_config_commands(con::Console& con, const GameConfigHost& host) {
   con.add_command(
       "cfg_reset_game",
       "cfg_reset_game [<name>]: Puts this game's settings and keys back to their defaults and "
-      "deletes its own config, but keeps your games: the ones added on SELECT GAME, their folders "
-      "and the game you play. cfg_reset resets everything, games too. With a name, deletes that "
-      "saved config (cfg_save_game <name>) instead.",
+      "keeps your games: the ones added on SELECT GAME, their folders and the game you play. When "
+      "this game has its own config (cfg_save_game), your other games keep their settings; "
+      "otherwise the settings they share go back too. cfg_reset resets everything, games too. With "
+      "a name, deletes that saved config (cfg_save_game <name>) instead.",
       [&host](con::Console& c, const con::Args& a) {
-        const std::string file = named_or_own(c, a);
-        std::error_code ec;
-        const bool was = std::filesystem::remove(first_dir(c) / file, ec);
-        if (ec) {
-          c.print("Couldn't delete " + file + ".");
-          return;
-        }
         if (a.size() > 1) {
-          c.print(was ? "Deleted " + file + "." : "There is no " + file + ".");
+          const std::string file = named_or_own(c, a);
+          std::error_code ec;
+          const bool was = std::filesystem::remove(first_dir(c) / file, ec);
+          c.print(ec    ? "Couldn't delete " + file + "."
+                  : was ? "Deleted " + file + "."
+                        : "There is no " + file + ".");
           return;
         }
+        // Its own config stays and says the defaults over what the series' config has, so the
+        // other games keep theirs.
+        note_series_config(c);
+        Moved over = has_game_config(c) ? moved(c) : Moved{};
         const int put_back = put_back_defaults(c, host.keeps);
+        moved(c) = std::move(over);
         if (host.save) host.save(c);  // the configs read at the next start say so too
         c.print(std::to_string(put_back) + (put_back == 1 ? " setting" : " settings") +
                 " and every key put back to default. Your games and their folders are kept.");
@@ -129,6 +219,8 @@ void add_game_config_commands(con::Console& con, const GameConfigHost& host) {
           all.words.resize(1);
           all.words.emplace_back("all");
           reset(c, all);
+          for (con::Cvar* v : c.cvars().sorted()) nobodys(*v);
+          moved(c) = {};
         });
     con.set_command_related("cfg_reset", "cfg_reset_game resetall cfg_save cfg_load reset");
   }
