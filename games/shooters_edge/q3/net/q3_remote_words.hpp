@@ -56,9 +56,10 @@ void q3_sweep_step(Q3Sweep& s, int64_t now_us, std::vector<std::string>& said);
 
 void add_q3_remote_words(ge::console::Console& con, Remote& r);
 // A word of the game's own server console typed in the window (`addbot sarge 4`, `botlist`,
-// `forceteam`, the ban list) while the server joined is the one this machine started: run on
-// that server's console through `hostline`, as a game hosted in the window hears it. False:
-// another word, or another server, and the line goes on to the server as a player's.
+// `forceteam`, the ban list, `timelimit 7` and the game's other settings, `map_restart`) while the
+// server joined is the one this machine started: run on that server's console through `hostline`,
+// as a game hosted in the window hears it. False: another word, or another server, and the line
+// goes on to the server as a player's.
 bool q3_own_server_line(Remote& r, const std::string& line);
 
 }  // namespace shooters_edge::net

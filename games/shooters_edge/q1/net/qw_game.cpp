@@ -261,7 +261,8 @@ void console_lines(void* g, std::vector<std::string>& out) {
   Game& game = *static_cast<Game*>(g);
   for (std::string& line : game.repo_said) out.push_back(std::move(line));
   game.repo_said.clear();
-  if (game.coop || !game.rules) return;
+  if (game.coop) return coop_console_lines(*game.coop, out);
+  if (!game.rules) return;
   const sv::RulesCommon& now = *game.rules;
   if (&now != game.told_rules || game.told > now.console.size()) {
     game.told_rules = &now;
@@ -273,22 +274,23 @@ void console_lines(void* g, std::vector<std::string>& out) {
   if (game.qw) qw_pov_lines(*game.qw, out);
 }
 
-// A server console line the core does not know: the endpoint's admin words (users, status, kick,
-// the aids; qw_admin.hpp), then the rules' own (`map`, a mod's words).
 // Whether `line` sets one of the server's settings the running rules have no word for: the
 // endpoint's own (`sv_maxrate`), which `configured` takes, so the rules are not asked about it.
 bool endpoint_setting(const Game& g, const std::string& line) {
   const std::string name = line.substr(0, line.find(' '));
-  if (name.size() == line.size() || g.rules->cvars.find(name) != nullptr) return false;
+  if (name.size() == line.size() || (g.rules && g.rules->cvars.find(name) != nullptr)) return false;
   const gs::ServerGame& served = shooters_edge::net::qw_game();
   for (int i = 0; i < served.rule_count; i++)
     if (name == served.rules[i].name) return true;
   return false;
 }
 
+// A server console line the core does not know: the endpoint's admin words (users, status, kick,
+// the aids; qw_admin.hpp), then the rules' own (`map`, a mod's words).
 bool console_line(void* g, const std::string& line) {
   Game& game = *static_cast<Game*>(g);
-  if (!game.coop && masters_line(game, line)) return true;
+  if (game.coop) return coop_console(*game.coop, line) || endpoint_setting(game, line);
+  if (masters_line(game, line)) return true;
   std::string answer;
   if (game.qw && qw_admin(*game.qw, line, answer)) {
     size_t at = 0;
@@ -300,9 +302,12 @@ bool console_line(void* g, const std::string& line) {
     }
     return true;
   }
-  if (game.coop || !game.rules) return false;
+  if (!game.rules) return false;
   if (endpoint_setting(game, line)) return true;
-  return game.rules.console(line);
+  const size_t before = game.rules->console.size();
+  if (game.rules.console(line)) return true;
+  game.rules->console.resize(before);  // its own "Unknown command": the server's console says so
+  return false;
 }
 
 // The settings moved while the server runs: the endpoint's in force at once, the rules' for every

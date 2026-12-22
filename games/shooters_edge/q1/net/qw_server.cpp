@@ -455,6 +455,7 @@ void qw_shutdown(QwServer& s, const std::string& text) {
   }
   if (s.pov != nullptr)  // the players still joining: their files end here too
     for (int j = 0; j < sh::kMaxClients; j++) pov_end(*s.pov, s, j);
+  if (s.tunnel) gn::tunnel_flush(*s.tunnel, static_cast<int64_t>(s.now * 1e6));  // no frame follows
 }
 
 int qw_count(const QwServer& s, ConnState at_least) {

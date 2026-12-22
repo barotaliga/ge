@@ -37,7 +37,13 @@ enum : uint8_t {
   kConfigStream = 25,
   kBaselineStream = 26,
 };
-constexpr int kGameOwnFirst = 115, kGameOwnLast = 127;  // the game's own messages (q2_demo_dm2.cpp)
+constexpr int kGameOwnFirst = 114, kGameOwnLast = 127;  // the game's own messages (q2_demo_dm2.cpp)
+
+// One of the game's own messages. Protocols 35 and 36 keep a frame's flags in the top three bits
+// of its id, so 116 in that range is a frame (20) with two of them set, never one of ours.
+constexpr bool game_own(int byte) {
+  return byte >= kGameOwnFirst && byte <= kGameOwnLast && (byte & 31) != kFrame;
+}
 constexpr size_t kMostBlock = 1400;
 constexpr size_t kMostInflated = 32768;
 constexpr size_t kMostDownload = size_t(256) << 20;  // a compressed download's largest file
@@ -594,7 +600,7 @@ struct Run {
     while (!m.done()) {
       const size_t at = m.at;
       const int byte = m.u8();
-      if (byte >= kGameOwnFirst && byte <= kGameOwnLast) {
+      if (game_own(byte)) {
         if (!copy(b, m, at)) return false;
         continue;
       }

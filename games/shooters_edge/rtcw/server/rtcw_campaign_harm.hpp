@@ -41,7 +41,8 @@ void rtcw_campaign_feels(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hurt,
 RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hurt,
                              const RtcwCastEar& ear);
 
-// A frame of the character in `slot` between its lives: false when it is up, with nothing done.
+// A frame of the character in `slot` between its lives, or sinking away: false when it is up, with
+// nothing done.
 bool rtcw_campaign_down(RtcwGame& game, RtcwCampaign& c, int32_t slot);
 
 }  // namespace shooters_edge::server

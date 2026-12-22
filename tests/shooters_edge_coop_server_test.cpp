@@ -196,6 +196,37 @@ TEST(a_password_typed_on_a_coop_server_locks_it) {
   CHECK(r.status().find("needpass") == std::string::npos);
 }
 
+// The server's own console on a coop game: who plays, a setting, a word nobody knows, and a level
+// typed: one that is not there is told and the level goes on, one that is there is played.
+TEST(the_coop_servers_console_takes_its_words) {
+  Rig r;
+  if (!r.g) return;
+  for (int f = 0; f < 400 && r.visitor.stage != se::ClientStage::active; f++) r.run(1);
+  r.run(72);
+  const auto told = [&] {
+    std::vector<std::string> lines;
+    se::coop_console_lines(*r.g, lines);
+    std::string all;
+    for (const std::string& l : lines) all += l + "\n";
+    return all;
+  };
+  told();
+  CHECK(se::coop_console(*r.g, "status"));
+  const std::string status = told();
+  CHECK_MSG(status.find("visitor") != std::string::npos, status);
+  CHECK(told().empty());
+  CHECK(!se::coop_console(*r.g, "nosuchword"));
+  CHECK_MSG(told().empty(), "the caller says an unknown word is one");
+  r.g->supply = [](const std::string& name) { return name == "nosuch" ? nullptr : coop_map(name); };
+  CHECK(se::coop_console(*r.g, "changelevel nosuch"));
+  r.run(72);
+  CHECK(r.g->campaign.server->map_name == "start");
+  CHECK_MSG(!told().empty(), "a map that is not there is told");
+  CHECK(se::coop_console(*r.g, "changelevel second"));
+  r.run(72);
+  CHECK_MSG(r.g->campaign.server->map_name == "second", r.g->campaign.server->map_name);
+}
+
 TEST(the_server_table_hands_a_coop_game_to_the_campaign) {
   // Without a game folder holding a single-player program the coop server is refused, naming it.
   gs::ServerConfig c = coop_config();

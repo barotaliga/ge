@@ -454,6 +454,10 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // never given to a client; `local_tap` sees each frame's rules before they are sent.
   int local_seat = -1;
   void (*local_tap)(void* ctx, const sv::RulesCommon& rules) = nullptr;
+  // The lines that player reads: the rules' prints to him, by his `msg` as the wire filters a
+  // client's, and the server's own (`q2_net_print`).
+  void (*local_print)(void* ctx, int level, const std::string& text) = nullptr;
+  int64_t local_read = 0;  // the rules' events already read for them (their sink's count)
   void* local_ctx = nullptr;
   // A client's `nextserver <count>` (a cinematic or picture level watched to its end, while
   // `cfg.wire.show` names one): the game decides (q2_game.cpp); null: ignored.
@@ -492,6 +496,11 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   std::vector<gn::Address> acks;  // masters' acknowledgements, for the game to read
   uint32_t junk = 0x2545F491u;    // the forced reconnect's random strings' state
 };
+
+// Whether a line told to everyone reaches `slot`: a client that plays, or the window's own player.
+inline bool q2_told(const Q2NetServer& s, int slot) {
+  return s.clients[slot].stage == Q2Slot::active || slot == s.local_seat;
+}
 
 // Serves the started Quake II runner `rules` (a map loaded) on `t`. False when `rules` is not the
 // Quake II's.

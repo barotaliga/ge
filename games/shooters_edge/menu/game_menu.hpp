@@ -252,6 +252,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void show_gallery();
   void update_gallery(const ge::ui::MenuInput& in, Host& host);
   void show_servers();
+  void update_page(const ge::ui::MenuInput& real, bool escape, Host& host, double dt);
   void update_servers(const ge::ui::MenuInput& in, Host& host);
   void show_demos();
   void update_demos(const ge::ui::MenuInput& in, Host& host);
@@ -284,7 +285,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void cue(ge::ui::MenuCue c) { cue_ = ge::ui::louder(cue_, c); }
   bool toggle_ = false;
   bool settle_ = false;
-  std::string toggle_page_ = "main";  // the page a command opens
+  std::string_view first_page(const Host& host) const;
+  std::string toggle_page_ = "main";  // the page a command opens; "": the one ESCAPE would
   bool toggle_open_ = false;          // pushmenu: opened even when the menu is up at the root
   int pending_ = 0;                   // 1: popmenu (one page back), 2: forcemenuoff
   int help_page_ = 0;
@@ -313,6 +315,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   std::unique_ptr<ScriptMenu> script_;  // the game's menu script read over it
   const ge::classic::content::SearchPath* game_files_ = nullptr;  // set_table's
   std::shared_ptr<void> hosted_;      // a mod's own menus started (hosted_menus.hpp), or null
+  bool theirs_ = false;               // the page up is one of those menus', not ours
   std::shared_ptr<void> own_screen_;  // the game's own screen up (own_screen.hpp), or null
   std::string own_words_;             // `menu_own`'s words, for the next frame to open it with
   bool own_asked_ = false;

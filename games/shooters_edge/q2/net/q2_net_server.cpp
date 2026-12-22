@@ -127,8 +127,7 @@ void drop_told(Q2NetServer& s, int slot, const std::string& reason, Told how, bo
   if (how != Told::silent) {
     if (c.stage == Q2Slot::active)
       for (int k = 0; k < sh::kMaxClients; k++)
-        if (k != slot && s.clients[k].stage == Q2Slot::active)
-          q2_net_print(s, k, c.name + tail + "\n");
+        if (k != slot && q2_told(s, k)) q2_net_print(s, k, c.name + tail + "\n");
     q2_net_print(s, slot, c.name + tail + "\n");
   }
   if (logged) note(s, c.name + "[" + gn::to_string(c.address) + "]" + tail);
@@ -174,6 +173,26 @@ void q2_net_antilag(Q2NetServer& s) {
 }
 
 namespace detail::q2_net_server {}  // namespace detail::q2_net_server
+
+// The rules' prints of the frame to the window's own player, in order.
+void read_local_prints(Q2NetServer& s) {
+  if (s.local_print == nullptr || s.local_seat < 0 || !*s.rules) return;
+  const sv::RulesCommon& g = **s.rules;
+  if (s.local_read > g.out.events_total) s.local_read = 0;  // another match's rules
+  int msg = 0;
+  for (const auto& [k, v] : g.clients[s.local_seat].userinfo)
+    if (k == "msg") msg = ge::classic::protocol::msg_level_of(v);
+  const int64_t first = g.out.events_total - static_cast<int64_t>(g.out.events.size());
+  for (size_t i = static_cast<size_t>(std::max<int64_t>(0, s.local_read - first));
+       i < g.out.events.size(); i++) {
+    const sv::NetEvent& e = g.out.events[i];
+    if (e.kind != sv::EventKind::print || ((e.to >> s.local_seat) & 1u) == 0) continue;
+    const int level = std::clamp(e.level, 0, 3);
+    if (ge::classic::protocol::print_reaches(level, msg, false))
+      s.local_print(s.local_ctx, level, e.text);
+  }
+  s.local_read = g.out.events_total;
+}
 
 // The rules keep their events across frames (each reader marks how far it took them): once the
 // frame is out, the ones every client's wire and the multiview recorder have written go, so the
@@ -291,13 +310,12 @@ void frame_body(Q2NetServer& s, int64_t now_us) {
                   ge::core::num::to_fixed(ratio, 3));
     if (skew == ge::server::Skew::kick) {
       for (int k = 0; k < sh::kMaxClients; k++)
-        if (k != i && s.clients[k].stage == Q2Slot::active)
+        if (k != i && q2_told(s, k))
           q2_net_print(s, k, c.name + " was dropped for a fast clock.\n");
       drop(s, i, "time skew too high");
     } else if (c.stage == Q2Slot::active && ge::server::idle_over(c.idle, s.now, s.cfg.idle_time)) {
       for (int k = 0; k < sh::kMaxClients; k++)
-        if (k != i && s.clients[k].stage == Q2Slot::active)
-          q2_net_print(s, k, c.name + " was dropped for idling.\n");
+        if (k != i && q2_told(s, k)) q2_net_print(s, k, c.name + " was dropped for idling.\n");
       q2_net_print(s, i, "You were dropped for idling.\n");
       drop(s, i, "idling");
     }
@@ -312,6 +330,7 @@ void frame_body(Q2NetServer& s, int64_t now_us) {
   s.local_moves.clear();
   s.rules->frame(packets.data(), static_cast<int>(packets.size()));
   if (s.local_tap != nullptr) s.local_tap(s.local_ctx, **s.rules);
+  read_local_prints(s);
   if (s.game != nullptr)  // a seat watches as the rules say: a switch mid-match lands here
     for (int i = 0; i < sh::kMaxClients; i++)
       if (s.clients[i].stage == Q2Slot::active)
@@ -364,7 +383,12 @@ void q2_net_level(Q2NetServer& s, const sv::Q2WireOptions& wire) {
 }
 
 void q2_net_print(Q2NetServer& s, int slot, const std::string& text) {
-  if (slot < 0 || slot >= sh::kMaxClients || !q2_held(s.clients[slot])) return;
+  if (slot < 0 || slot >= sh::kMaxClients) return;
+  if (slot == s.local_seat) {
+    if (s.local_print != nullptr) s.local_print(s.local_ctx, 2, text);
+    return;
+  }
+  if (!q2_held(s.clients[slot])) return;
   std::vector<uint8_t> b = {kSvcPrint, 2};
   b.insert(b.end(), text.begin(), text.end());
   b.push_back(0);
@@ -535,6 +559,7 @@ void q2_net_shutdown(Q2NetServer& s, const std::string& text, bool reconnect) {
   for (int pass = 0; pass < 2; pass++)
     for (Q2NetClient& c : s.clients)
       if (q2_held(c)) transmit(s, c, b.data(), b.size());
+  if (s.tunnel) gn::tunnel_flush(*s.tunnel, static_cast<int64_t>(s.now * 1e6));  // no frame follows
   for (int i = 0; i < sh::kMaxClients; i++) {
     q2_pov_end(s, i);
     if ((**s.rules).clients[i].active && q2_held(s.clients[i])) s.rules->drop(i);

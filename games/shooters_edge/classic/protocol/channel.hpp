@@ -170,6 +170,9 @@ bool channel_sending_pieces(const Channel& c);
 void channel_whole_header(const Channel& c, uint8_t out[8]);
 // The qport a client's packet carries (after the 8 header bytes); false when too short.
 bool peek_qport(const uint8_t* data, size_t size, uint16_t& qport);
+// A client's qport for this start (1 to 65000), from its process's id and the clock: a server takes
+// a client of the same address and qport for one that came back, so two behind one router differ.
+uint16_t start_qport(int64_t process, int64_t clock);
 // True when a datagram is out of band (its first word 0xFFFFFFFF).
 bool is_out_of_band(const uint8_t* data, size_t size);
 

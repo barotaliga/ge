@@ -55,7 +55,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Packets sent shown | `showpackets` | `cl_showpackets` over the channel's trace (`shooters_edge/classic/protocol/channel.hpp`) | its own | its own |
 | Held weapon's sway | ours (`r_viewmodel_sway`) | the server's gun angles and place (`client/held.cpp`'s `q2_gun_sway` over `viewmodel/place.hpp`'s `game_turn`, `game_shift_m`), ours set aside | its own | its own |
 | Configs on a game change | `fs_default`'s default.cfg, the game's own settings | the same, then `fs_autoexec`'s autoexecs and postexec.cfg (`client/install_configs.cpp`) | the game's own settings | the engine's |
-| The connection's number | `qport` (from the name) | `qport` (from the name) | `qport`, 0 from the name (`net/remote.cpp`) | the classic layer's |
+| The connection's number | `qport` (picked each start) | `qport` (picked each start) | `qport`, 0 picked each start (`classic/protocol/channel.cpp`) | the classic layer's |
 | Floating items still | none | `cl_nobob` (the picture's `items_still`, `client/world_models.cpp`) | its own | its own |
 | The client's own port | `net_clientport` (its spelling `cl_net_clientport`), every game's | `net_clientport`, moved at once (`net/remote.cpp`'s `own_port`) | the classic layer's | the classic layer's |
 | The console's stamps | `con_timestamps` on chat lines (`client/chat_lines.hpp`) | its own `con_timestamps` on every line (`console/view.hpp`'s stamps) | its own | its own |

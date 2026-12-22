@@ -72,6 +72,8 @@ constexpr gs::GameRule kRules[] = {
     {"sv_protocol", kProtocolHelp, "hybrid", kProtocolValues},
     shooters_edge::client::kHotRules[0],
     {"sv_packrules", sv::kPackRulesHelp, "0", sv::kPackRulesValues, false},
+    {"cheats", "Whether the first map is served with the cheats on, as devmap serves one.", nullptr,
+     "0: no cheats (the default); 1: cheats, set at start", false, "devmap sv_cheats"},
 };
 
 // The match log kept as a file (g_log under the base folder; "" keeps none), each write pushed
