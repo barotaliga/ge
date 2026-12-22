@@ -71,6 +71,7 @@ TOOLS=(
   "clang++ 17 clang clang-18"
   "clang-format 18 clang-format clang-format-18 exact"
   "clang-tidy 18 clang-tidy clang-tidy-18 exact"
+  "clang-query 18 clang-tools clang-tools-18 exact"
   "ccache 4.0 ccache ccache"
   "ld.lld 14 lld lld-18"
   "pkg-config 0.29 pkg-config pkg-config"
@@ -261,7 +262,8 @@ if ((${#want[@]})); then
   if ((legacy)); then
     # The unversioned names CMake, the Makefile and tools/lint.sh call, at the highest priority.
     for pair in gcc:gcc-13 g++:g++-13 clang:clang-18 clang++:clang++-18 \
-      clang-format:clang-format-18 clang-tidy:clang-tidy-18 ld.lld:ld.lld-18; do
+      clang-format:clang-format-18 clang-tidy:clang-tidy-18 clang-query:clang-query-18 \
+      ld.lld:ld.lld-18; do
       [[ -x "/usr/bin/${pair#*:}" ]] || continue
       "${SUDO[@]}" update-alternatives --install "/usr/bin/${pair%%:*}" "${pair%%:*}" \
         "/usr/bin/${pair#*:}" 1000 >/dev/null

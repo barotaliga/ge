@@ -228,6 +228,11 @@ false`, so one row's golden failure shows alongside the others.
   `.cpp`, and each `.cpp` whose object includes a changed header, read off Ninja's deps); a
   change to `.clang-tidy`, `tools/lint.sh` or the CMake lints everything (main is never linted
   again after the queue).
+- **MSVC's int-to-float warning without MSVC** (`tools/msvc-narrowing.mjs`, run by `make
+  clang-syntax` after the check below, precheck's `narrowing` gate): `return on ? 5 : 10;` as a
+  float is C4244 on Windows, and no GCC or Clang flag has it, since both see that the values
+  fit. A clang-query over the same changed files finds an integer worked out at run time that is
+  returned, assigned, passed or initialises a float with no cast. Write `5.0f : 10.0f`.
 - **Clang's warnings without a Clang build** (`tools/clang-syntax.mjs`, `make clang-syntax`,
   precheck's `clang-syntax` gate): the tree is compiled with GCC before a push and in the queue,
   and Apple Clang meets it only on main, so a warning GCC does not have (`-Wunused-const-variable`
