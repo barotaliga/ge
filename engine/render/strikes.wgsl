@@ -318,8 +318,10 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
       let half_v = normalize(s.to + v);
       // Scuffed steel under the paint: its gleam goes with how bright the wall is kept, or a dent in
       // dark plate reads as a coin stuck on it.
-      let gleam = min(1.1 * wall_y, 0.5);
-      add += in.light * (open * (1.0 - h.z) * gleam * pow(max(dot(face, half_v), 0.0), 26.0));
+      // Laid over what is there, as the stone is: dents one on another never add up to a white ring.
+      let gleam = open * (1.0 - h.z) * pow(max(dot(face, half_v), 0.0), 26.0);
+      keep = min(keep, 1.0) * (1.0 - gleam);
+      add = add * (1.0 - open) + in.light * (gleam * min(1.9 * wall_y, 0.6));
     } else if (!wet) {
       // The powder dusted round it: pale, in rays the way it was blown, thickest at the rim.
       let a = atan2(q.y, q.x);
