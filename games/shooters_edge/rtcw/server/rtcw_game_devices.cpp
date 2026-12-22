@@ -1,7 +1,8 @@
 // Return to Castle Wolfenstein's things a map sets going (rtcw_game_devices.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's turning brushes, wall rockets, things hung on movers
-// ge:keywords rtcw func_rotating shooter_rocket shooter_mortar misc_tagemitter misc_firetrails spin stray
+// ge:keywords rtcw func_rotating shooter_rocket misc_tagemitter misc_firetrails spin stray
+// ge:keywords shooter_mortar mortar
 // ge:skill shooter
 // ge:test tests/rtcw_game_devices_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_devices.hpp"
