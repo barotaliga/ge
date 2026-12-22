@@ -35,9 +35,9 @@
 #include <span>
 #include <string_view>
 
-#include "render/lights.hpp"
-
 namespace ge::render {
+
+struct LocalLight;  // render/lights.hpp
 
 // How a surface breaks: the shader's crater for it.
 enum class StrikeBreak : uint32_t { spall, dent, splinter, crumble, shatter };

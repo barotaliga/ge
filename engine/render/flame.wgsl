@@ -1,10 +1,17 @@
-// THE FLAMES DRAWN (render/flame.hpp): one quad a flame, facing the eye over its bounding sphere
-// (the whole screen when the eye is inside it), and per pixel a march through the gas: a
-// teardrop torn by rising turbulence, its temperature hottest on the axis low down, every
-// temperature's colour and brightness off the blackbody table. Optically thin: added to the
-// picture, the march stopped at the scene's depth. Writes the motion target's reactive channel
-// so the resolve keeps only a couple of frames of the fire. The gas moves as a real flame's
-// (render/flame.hpp § THE MOTION): read in its own frame as it accelerates up, puffing.
+// THE FLAMES DRAWN (render/flame.hpp): one card a flame, facing the eye over the gas's own hull
+// (the whole screen when the eye is inside it), and per pixel a few looks through the gas.
+//
+// A flame is mostly a SKIN: the fuel's gas and the air meet in a thin wrinkled sheet, and that sheet
+// is where it burns, with a paler glow of hot soot filling what it wraps. So the gas is a field, how
+// far inside the sheet a point is (`flame_field`), and between two looks along the ray the light is
+// the integral of the sheet and the soot over the field's change, in closed form. The sheet stays a
+// sharp bright edge however far apart the looks are, which is why so few of them do, and nothing
+// is left for the resolve to average.
+//
+// Every wrinkle is read out of the frame's tileable noise in the gas's own frame: the moment it
+// left the fuel. It climbs as it speeds up, puffing (render/flame.hpp § THE MOTION). Light is
+// added to the picture; a big fire's smoky lanes hide a little of what is behind them. The motion
+// target's reactive channel keeps the resolve to a couple of frames of it.
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/blackbody.wgsl"
 
@@ -12,7 +19,7 @@ struct GpuFlame {
   base: vec4f,   // camera-relative base, m; the height at this level
   shape: vec4f,  // radius; the hottest gas, K; the core's luminance, cd/m^2 (negative: times a
                  // white face's under the scene's light); the seed's phase
-  wind: vec4f,   // the tip's offset a metre of height (x, z); the rise, m/s; the blue base
+  wind: vec4f,   // the tip's offset a metre of height (x, z); the puffs a second; the blue base
   bound: vec4f,  // the bounding sphere's camera-relative centre and radius
 }
 
@@ -20,34 +27,50 @@ struct GpuFlame {
 @group(1) @binding(1) var<storage, read> flames: array<GpuFlame>;
 @group(1) @binding(2) var scene_depth: texture_depth_2d;
 
-// The march's steps: the per-pixel jitter and the resolve average their banding away, so 14 (half
-// the 28 they were) show the same fire for half the noise.
-const kFlameSteps = 14u;
+const kFlameLooks = 9u;      // looks through the gas, near; a far flame takes fewer
+const kFlameSheet = 0.07;    // the burning sheet's half width, of the field
 const kFlameReactive = 0.5;  // the new frame's share of the resolve over the gas at most
-const kFlameFilm = 0.5;  // how fast each primary saturates past white
-const kFlameKnee = 0.4;   // the gas shows kFlameGlare x log2(1 + its light / this), in the
-const kFlameGlare = 0.38; // picture's units (white is about 1): every doubling a step brighter
+const kFlameFilm = 0.5;      // how fast each primary saturates past white
+const kFlameKnee = 0.4;      // the gas shows kFlameGlare x log2(1 + its light / this), in the
+const kFlameGlare = 0.38;    // picture's units (white is about 1): every doubling a step brighter
+const kFlameSmoky = 0.28;    // m: past this radius a fire carries lanes of soot
 
 struct VertexOut {
   @builtin(position) position: vec4f,
   @location(0) @interpolate(flat) id: u32,
+  @location(1) @interpolate(flat) looks: u32,
 }
 
 const kFlameCorners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
                                       vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
 
+// The hull's radius about its leaning axis, and its foot and top, m.
+fn flame_hull(f: GpuFlame) -> vec3f {
+  return vec3f(f.shape.x * 1.75 + 0.05 * f.base.w, -0.1 * f.base.w, 1.36 * f.base.w);
+}
+
+// How far the axis has leaned at height `y` of the flame's, m a unit of wind.
+fn flame_lean(f: GpuFlame, y: f32) -> f32 {
+  return y * f.base.w * clamp(y, 0.0, 1.3);
+}
+
 @vertex
 fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> VertexOut {
   var out: VertexOut;
   out.id = iid;
-  let b = flames[iid].bound;
+  let f = flames[iid];
+  let b = f.bound;
   let corner = kFlameCorners[vid];
   let dist = length(b.xyz);
+  // A pixel's size there: a flame a few dozen pixels wide needs no more than four looks.
+  let wide = f.shape.x / dist * frame.size.y;
+  out.looks = u32(clamp(3.0 + wide * 0.12, 4.0, f32(kFlameLooks)));
   if (dist < b.w * 1.2) {
-    // The eye inside (or at) the sphere: the whole screen, every pixel's ray tested.
+    // The eye inside (or at) the gas: the whole screen, every pixel's ray tested.
     out.position = vec4f(corner, 0.5, 1.0);
     return out;
   }
+  let hull = flame_hull(f);
   let to_eye = -b.xyz / dist;
   var side = cross(vec3f(0.0, 1.0, 0.0), to_eye);
   if (dot(side, side) < 1e-6) {
@@ -55,38 +78,18 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   }
   let right = normalize(side);
   let up = cross(to_eye, right);
-  // The sphere's silhouette seen in perspective is wider than its radius.
-  let r = b.w * 1.05 * dist / sqrt(max(dist * dist - b.w * b.w, 1e-6));
-  let p = b.xyz + to_eye * b.w + (right * corner.x + up * corner.y) * r;
-  out.position = frame.view_proj * vec4f(p, 1.0);
+  // The hull seen from the eye: its lean drawn across, its height foreshortened, both grown by
+  // how much nearer its near side is.
+  let lean = flame_lean(f, 1.36) * f.wind.xy;
+  let across = abs(dot(vec3f(lean.x, 0.0, lean.y), right));
+  let level = length(vec2f(to_eye.x, to_eye.z));
+  let half_h = 0.5 * (hull.z - hull.y);
+  let big = dist / max(dist - hull.x - length(lean) * 0.5, 0.3 * dist);
+  let w = (hull.x + 0.5 * across) * big;
+  let h = (half_h * level + (hull.x + 0.5 * length(lean)) * abs(to_eye.y)) * big;
+  let mid = f.base.xyz + vec3f(lean.x, hull.z + hull.y, lean.y) * 0.5;
+  out.position = frame.view_proj * vec4f(mid + right * (corner.x * w) + up * (corner.y * h), 1.0);
   return out;
-}
-
-fn flame_hash(p: vec3i) -> f32 {
-  var h = (u32(p.x) * 0x8da6b343u) ^ (u32(p.y) * 0xd8163841u) ^ (u32(p.z) * 0xcb1ab31fu);
-  h ^= h >> 16u;
-  h *= 0x7feb352du;
-  h ^= h >> 15u;
-  h *= 0x846ca68bu;
-  h ^= h >> 16u;
-  return f32(h) * (1.0 / 4294967295.0);
-}
-
-// Smooth 3D value noise, 0..1.
-fn flame_noise(p: vec3f) -> f32 {
-  let i = vec3i(floor(p));
-  let f = fract(p);
-  let u = f * f * (3.0 - 2.0 * f);
-  let a = mix(flame_hash(i), flame_hash(i + vec3i(1, 0, 0)), u.x);
-  let b = mix(flame_hash(i + vec3i(0, 1, 0)), flame_hash(i + vec3i(1, 1, 0)), u.x);
-  let c = mix(flame_hash(i + vec3i(0, 0, 1)), flame_hash(i + vec3i(1, 0, 1)), u.x);
-  let d = mix(flame_hash(i + vec3i(0, 1, 1)), flame_hash(i + vec3i(1, 1, 1)), u.x);
-  return mix(mix(a, b, u.y), mix(c, d, u.y), u.z);
-}
-
-fn flame_fbm(p: vec3f) -> f32 {
-  return 0.5 * flame_noise(p) + 0.3 * flame_noise(p * 2.03 + vec3f(17.1, 3.3, 9.7)) +
-         0.2 * flame_noise(p * 4.11 + vec3f(3.7, 41.2, 27.5));
 }
 
 // The blackbody's colour times its brightness relative to the flame's hottest gas.
@@ -110,14 +113,6 @@ fn flame_profile(y: f32) -> f32 {
   return 1.05 * root * pow(clamp(1.0 - y, 0.0, 1.0), 0.6) * smoothstep(-0.06, 0.0, y);
 }
 
-// Smooth 1D value noise over time, 0..1, on channel `k`.
-fn flame_noise1(x: f32, k: i32) -> f32 {
-  let i = i32(floor(x));
-  let u = fract(x);
-  let w = u * u * (3.0 - 2.0 * u);
-  return mix(flame_hash(vec3i(i, k, 7)), flame_hash(vec3i(i + 1, k, 7)), w);
-}
-
 // The puffs' phase at `t` (render/flame.hpp's flame_puff_phase): the rate a little unsteady.
 fn flame_puff(hz: f32, t: f32, phase: f32) -> f32 {
   let c = hz * t;
@@ -134,88 +129,83 @@ fn flame_age(y: f32) -> f32 {
   return (sqrt(max(y, 0.0) + 0.04) - 0.2) / (sqrt(1.04) - 0.2);
 }
 
-// The light the gas gives off per metre of the ray at camera-relative `p`, in cd/m^2 per radius.
-fn flame_glow(f: GpuFlame, p: vec3f, t: f32) -> vec3f {
-  let h = f.base.w;
+struct Gas {
+  inside: f32,  // how far inside the burning sheet: 0 on it, 1 on the axis, below 0 in the air
+  y: f32,       // the height it burns at, of the flame's
+  soot: f32,    // how thick the glowing soot is, in streaks the flow drew out
+  blue: f32,    // the blue base's share
+}
+
+// The gas at camera-relative `p`.
+fn flame_field(f: GpuFlame, p: vec3f, t: f32) -> Gas {
+  var g: Gas;
   let radius = f.shape.x;
   var q = p - f.base.xyz;
-  let y = q.y / h;
-  if (y < -0.1 || y > 1.4) {
-    return vec3f(0.0);
-  }
+  let y = q.y / f.base.w;
   let hz = f.wind.z;
   let phase = f.shape.w;
+  let yc = clamp(y, 0.0, 1.3);
   // When the gas here left the fuel: every motion below is read in the gas's own frame, so a
   // parcel keeps its eddies as it climbs and stretches as it speeds up.
   let born = t - flame_age(y) * kTransit / hz;
-  let yc = clamp(y, 0.0, 1.3);
-  // Bent downwind, more toward the tip.
   let bend = q.y * yc;
-  let amp = radius * (0.25 + 1.6 * yc * yc);
-  let reach = 1.8 * (1.05 * 1.16 * radius + 1e-5);
-  // Out past the widest the spine can snake too (half its span an axis, 0.71 of it across): most of
-  // a flame's bounding sphere, left before any noise is read. The picture is the same.
-  let snake = 1.6 * radius * yc * sqrt(yc);
-  if (length(q.xz - f.wind.xy * bend) - 0.72 * snake - 1.93 * amp >= reach) {
-    return vec3f(0.0);
+  q = vec3f(q.x - f.wind.x * bend, q.y, q.z - f.wind.y * bend);
+  // Air no eddy can bring the sheet to: nothing to look up.
+  let reach = radius * (1.3 + 1.6 * yc * sqrt(yc));
+  let axis = length(q.xz);
+  g.y = y;
+  if (axis > reach || y < -0.07 || y > 1.36) {
+    g.inside = -1.0;
+    return g;
   }
-  // The spine snakes: the fuel's sway carried up at the gas's speed, wider the higher it is.
-  let sway_t = born * hz * 0.55 + phase * 37.0;
-  let sway = vec2f(flame_noise1(sway_t, 1), flame_noise1(sway_t, 2)) - 0.5;
-  let spine = sway * snake;
-  q = vec3f(q.x - f.wind.x * bend - spine.x, q.y, q.z - f.wind.y * bend - spine.y);
-  // Where no eddy can carry the gas: every term below is zero past m = 1.8 (the blue shell's past
-  // 1.35), the profile is at most 1.05 radii times the puff's 1.16 swell and the eddies move a
-  // point at most 1.35 amp an axis (1.91 amp across), so a point that far out is skipped before
-  // any noise is drawn: the picture is the same, and most of a flame's bounding sphere is air.
-  if (length(q.xz) - 1.92 * amp >= reach) {
-    return vec3f(0.0);
-  }
-  // The turbulence in the gas's frame: across, in cells of a few radii; along, the moment it left
-  // the fuel (two cells a puff), so the same eddy is read again as it rises.
-  let cell = radius * 2.5;
-  let s = vec3f(q.x / cell + phase * 11.0, -born * hz * 2.0 + phase * 5.3, q.z / cell + phase * 7.1);
-  // Two scales of eddy: the big sway and a finer churn that grows toward the tip.
-  let n1 = flame_fbm(s * 0.8) + 0.35 * (flame_noise(s * 3.1 + vec3f(5.0, 1.0, 9.0)) - 0.5);
-  let n2 = flame_fbm(s * 0.8 + vec3f(31.7, 5.1, 12.9)) +
-           0.35 * (flame_noise(s * 3.1 + vec3f(41.0, 8.0, 2.0)) - 0.5);
-  let xz = q.xz + (vec2f(n1, n2) - 0.5) * 2.0 * amp;
-  // The same test with the sway known, before the tip's lick and the soot's streaks are drawn.
-  if (length(xz) >= reach) {
-    return vec3f(0.0);
-  }
-  // The puff this gas rode up in: its ring vortex swells the body low down and, high up, pinches
-  // the flame off between two puffs, so the top leaves as a pocket that rises and burns out.
+  // The rows of noise its eddies lie in: across in cells of a few radii, along the moment it left.
+  // The noise's own cell is an eighth of its tile.
+  let rise = vec3f(phase * 1.37, -born * hz * 0.17 + phase * 0.66, phase * 0.89);
+  // A broad fire's eddies are no wider than a torch's twice over, so it parts into several tongues.
+  let cell = radius / (1.0 + 2.6 * max(radius - 0.1, 0.0));
+  let across = vec3f(q.x, 0.0, q.z) / (cell * 20.0);
+  let slow = textureSampleLevel(cloud_noise, linear_repeat, across * 0.45 + rise * 0.5, 0.0).rg;
+  let eddy = textureSampleLevel(cloud_noise, linear_repeat, across + rise + vec3f(0.37, 0.0, 0.61),
+                                0.0).rg;
+  // The fuel's sway carried up, wider the higher it is, and the eddies on it.
+  let drift = (vec2f(slow.r, slow.g * 0.6 + eddy.r * 0.4) - vec2f(0.5, 0.45)) *
+              (cell * (0.5 + 3.4 * yc * sqrt(yc)));
+  let tear = (vec2f(eddy.r, eddy.g) - vec2f(0.5, 0.42)) * (cell * (0.35 + 2.2 * yc));
+  let r = length(q.xz + drift + tear);
+  // The puff this gas rode up in: its ring swells the body low down and, high up, pinches the
+  // flame off between two puffs, so the top leaves as a pocket that rises and burns out.
   let puff = cos(kTau * flame_puff(hz, born, phase));
-  let n3 = flame_fbm(s * 1.6 + vec3f(11.3, 23.9, 2.1));
-  // The tip licks up and falls back: the profile read at a height the noise lifts or lowers.
-  let ye = y - (n3 - 0.5) * 0.35 * clamp(y * 1.5, 0.0, 1.0);
+  let ye = y - (slow.r - 0.5) * 0.55 * yc;
   let swell = 1.0 + 0.16 * puff * smoothstep(0.05, 0.35, ye);
-  // Past the neck a pocket burns on the puff's crest only, and its share shrinks as it climbs.
-  let pocket = smoothstep(-0.12, 0.12, 0.5 + 0.5 * puff - 1.4 * (ye - 0.55) + 0.3 * (n3 - 0.5));
-  // Above the tip the body's profile is spent: a pocket is a blob round the spine, its own size.
-  let shape = max(flame_profile(min(ye, 0.93)), 0.0) * swell;
-  let m = length(xz) / (radius * shape + 1e-5);
-  // The gas thins out past its body smoothly (a Gaussian in its radius), so its edge fades over
-  // decades of light rather than ending at a line; the body's own share sets its temperature.
-  let body = clamp(1.0 - m, 0.0, 1.0);
-  // High up the tongues tear loose: the gas is cut where the noise falls under the height.
-  let cut = smoothstep(0.0, 0.25, n3 * 1.3 - ye * 0.75 + 0.45) * pocket;
-  var glow = vec3f(0.0);
-  if (m < 1.8 && cut > 0.0) {
-    // A pocket cools as it climbs past the tip.
-    let kelvin = f.shape.y * (0.62 + 0.38 * sqrt(body)) * (1.0 - 0.3 * clamp(ye, 0.0, 1.3));
-    // The soot glows in streaks drawn up by the flow: noise stretched along the rise.
-    let streak = flame_noise(vec3f(s.x * 3.0, s.y * 1.1, s.z * 3.0) + vec3f(7.0, 0.0, 3.0));
-    glow = flame_colour(kelvin, f.shape.y) * (exp(-3.5 * m * m) * cut * (0.25 + 1.5 * streak));
+  let body = max(flame_profile(min(ye, 0.94)), 0.0) * swell * radius;
+  let pinch = max(1.4 * (ye - 0.55) - 0.5 - 0.5 * puff, 0.0);
+  let deep = 0.45 + 2.9 * yc;
+  g.inside = min(1.0 - r / (body + 1e-5) - pinch * 2.2, (y + 0.07) * 7.0);
+  g.y = ye;
+  if (g.inside + 0.2 * deep < -0.3) {
+    return g;
   }
-  // The blue base: a thin shell round the bottom of a candle's or a gas flame's body.
-  if (f.wind.w > 0.0) {
-    let shell = smoothstep(0.35, 0.85, m) * (1.0 - smoothstep(0.95, 1.35, m));
-    let low = 1.0 - smoothstep(0.0, 0.25, ye);
-    glow += vec3f(0.10, 0.22, 1.0) * (0.35 * f.wind.w * shell * low * smoothstep(-0.05, 0.02, y));
+  // Fingers: the sheet drawn up into tongues with clear air between them, deeper toward the tip.
+  let fine = textureSampleLevel(cloud_noise, linear_repeat,
+                                vec3f(across.x * 2.9, rise.y * 1.25, across.z * 2.9) +
+                                  vec3f(phase, 0.21, 0.83), 0.0).rg;
+  let finger = (0.62 * fine.g + 0.38 * fine.r) - 0.36;
+  g.inside -= finger * deep;
+  if (g.inside < -0.25) {
+    return g;
   }
-  return glow;
+  let lick = textureSampleLevel(cloud_noise, linear_repeat,
+                                vec3f(across.x * 5.0, rise.y * 1.6, across.z * 5.0) +
+                                  vec3f(phase * 2.1, 0.0, 0.4), 0.0).r;
+  let vein = smoothstep(0.36, 0.7, 0.55 * lick + 0.45 * fine.r);
+  g.soot = mix(0.9, 0.06 + 2.1 * vein * vein, smoothstep(-0.05, 0.3, ye));
+  g.blue = f.wind.w * (1.0 - smoothstep(0.0, 0.25, ye)) * smoothstep(-0.05, 0.02, y);
+  return g;
+}
+
+// The integral of a bell of half width `w` about 0, from below up to `x`.
+fn flame_bell(x: f32, w: f32) -> f32 {
+  return w * tanh(x / w);
 }
 
 struct FragmentOut {
@@ -228,38 +218,67 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let f = flames[in.id];
   let uv = in.position.xy * frame.size.zw;
   let d = view_ray(frame, uv);
-  // The ray against the bounding sphere.
-  let c = f.bound.xyz;
-  let b = dot(d, c);
-  let disc = b * b - (dot(c, c) - f.bound.w * f.bound.w);
+  // The ray against the hull: a cylinder round the axis to where it has leaned by the tip's height,
+  // widened by how far the bent axis strays from that line, between its foot and its top.
+  let hull = flame_hull(f);
+  let lean = f.wind.xy * f.base.w;
+  let radius = hull.x + 0.3 * length(lean);
+  let slope = f.wind.xy * 1.1;
+  let o = -f.base.xyz;
+  let a = d.xz - slope * d.y;
+  let b = o.xz - slope * o.y;
+  let aa = max(dot(a, a), 1e-9);
+  let ab = dot(a, b);
+  let disc = ab * ab - aa * (dot(b, b) - radius * radius);
   if (disc <= 0.0) {
     discard;
   }
   let root = sqrt(disc);
-  let t0 = max(b - root, 0.0);
-  var t1 = b + root;
+  let dy = select(d.y, 1e-6, abs(d.y) < 1e-6);
+  let y0 = (hull.y - o.y) / dy;
+  let y1 = (hull.z - o.y) / dy;
+  let t0 = max(max((-ab - root) / aa, min(y0, y1)), 0.0);
+  var t1 = min((-ab + root) / aa, max(y0, y1));
   // Stopped at what is in front: the scene's depth along this ray.
   let z = textureLoad(scene_depth, vec2i(in.position.xy), 0);
   if (z > 0.0) {
-    let ndc = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
-    let w = frame.inv_view_proj * ndc;
+    let w = frame.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
     t1 = min(t1, length(w.xyz / w.w));
   }
   if (t1 <= t0) {
     discard;
   }
-  let ds = (t1 - t0) / f32(kFlameSteps);
-  // A per-pixel offset into the first step: a white hash a pixel (no lattice a still could show),
-  // stepped by the golden ratio each frame, so each pixel covers its step evenly over a few frames
-  // (a fresh hash every frame left a grain that boiled at the frame rate) and the resolve's few
-  // frames of history average it out.
-  let px = vec2i(in.position.xy);
-  let jitter = fract(flame_hash(vec3i(px, 911)) + f32(i32(frame.time.y) & 255) * 0.6180340);
   let t = frame.time.x;
+  let looks = in.looks;
+  let ds = (t1 - t0) / f32(looks);
   var sum = vec3f(0.0);
-  for (var k = 0u; k < kFlameSteps; k++) {
-    let p = d * (t0 + (f32(k) + jitter) * ds);
-    sum += flame_glow(f, p, t);
+  var smoke = 0.0;
+  let smoky = clamp((f.shape.x - kFlameSmoky) * 3.0, 0.0, 1.0);
+  var last = flame_field(f, d * t0, t);
+  for (var k = 1u; k <= looks; k++) {
+    let g = flame_field(f, d * (t0 + f32(k) * ds), t);
+    let most = max(g.inside, last.inside);
+    if (most > -0.35) {
+      // The sheet's and the soot's share of this stretch, as if the field ran straight across it.
+      let low = min(g.inside, last.inside);
+      let run = max(most - low, 1e-3);
+      let sheet = (flame_bell(most - 0.1, kFlameSheet) - flame_bell(low - 0.1, kFlameSheet)) / run;
+      let fill = (max(most, 0.0) - max(low, 0.0)) / run;
+      let y = 0.5 * (g.y + last.y);
+      let deep = clamp(most, 0.0, 1.0);
+      let up = clamp(y, 0.0, 1.25);
+      let soot = 0.5 * (g.soot + last.soot);
+      // The sheet is cooler than the soot it feeds; both cool as they climb.
+      let fade = 1.0 - 0.33 * up;
+      let hot = f.shape.y * fade * (0.8 + 0.2 * sqrt(deep));
+      sum += flame_colour(f.shape.y * 0.8 * fade, f.shape.y) * (sheet * 0.55 * (0.35 + 0.65 * soot)) +
+             flame_colour(hot, f.shape.y) * (fill * soot * (0.06 + 1.25 * deep) *
+                                             (1.0 - 0.55 * smoothstep(0.35, 1.1, up)));
+      let b0 = 0.5 * (g.blue + last.blue);
+      sum += vec3f(0.10, 0.22, 1.0) * (0.6 * b0 * sheet);
+      smoke += smoky * fill * smoothstep(0.25, 0.9, up) * (1.0 - smoothstep(0.4, 0.85, soot));
+    }
+    last = g;
   }
   // Through the core's width the sum is about the core's luminance (a negative: that many white
   // faces' under the scene's own light, taken to cd/m^2).
@@ -281,13 +300,14 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let hue = film / max(max(film.r, max(film.g, film.b)), 1e-6);
   let light = hue * squeezed / e;
   let lum = dot(light, vec3f(0.2126, 0.7152, 0.0722));
-  if (lum <= 0.0) {
+  let hide = 1.0 - exp(-1.6 * smoke * ds / f.shape.x);
+  if (lum <= 1e-7 && hide <= 0.0) {
     discard;
   }
   var out: FragmentOut;
-  out.colour = vec4f(light, 0.0);
+  out.colour = vec4f(light, 0.6 * hide);
   // Reactive, but not wholly: the resolve keeps about two frames of history over the gas (its
-  // motion is slow beside a frame), which averages the march's steps without smearing the fire.
-  out.motion = vec4f(0.0, 0.0, kFlameReactive * clamp(lum * 4.0, 0.0, 1.0), 0.0);
+  // motion is slow beside a frame) without smearing the fire.
+  out.motion = vec4f(0.0, 0.0, kFlameReactive * clamp(lum * 4.0 + hide, 0.0, 1.0), 0.0);
   return out;
 }

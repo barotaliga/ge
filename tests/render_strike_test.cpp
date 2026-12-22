@@ -13,6 +13,7 @@
 #include <cstring>
 
 #include "check.hpp"
+#include "render/lights.hpp"
 
 using namespace ge::render;
 

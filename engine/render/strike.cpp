@@ -10,6 +10,8 @@
 #include <array>
 #include <cmath>
 
+#include "render/lights.hpp"
+
 namespace ge::render {
 
 namespace {

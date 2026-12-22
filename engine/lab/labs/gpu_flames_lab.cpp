@@ -464,6 +464,44 @@ void run(gl::Lab& lab) {
               inputs},
              sheet, Det::measured);
   }
+  // A camp fire from two metres over a second, and what the closest looks cost.
+  {
+    const double mid[3] = {kCamp[0], kCamp[1] + 0.5, kCamp[2]};
+    const double eye_at[3] = {mid[0] + 0.5, mid[1] + 0.35, mid[2] - 2.1};
+    gl::Picture sheet = gl::create_picture(static_cast<int>(w) * 2, static_cast<int>(h), {0, 0, 0});
+    const double near_floor[3] = {mid[0], 0.05, mid[2] - 1.2};
+    for (int k = 0; k < 8; ++k) {
+      gr::FrameView c = look(eye_at, mid, t + k / 8.0);
+      c.lamp_lux = kNightKey * std::max(gr::lamp_lux_at(lamps, near_floor, t), 0.5);
+      paste(sheet, half(draw(d, s, c, lamps, burning)), (k % 4) * static_cast<int>(w) / 2,
+            (k / 4) * static_cast<int>(h) / 2);
+    }
+    lab.shot({"camp", "A CAMP FIRE OVER A SECOND",
+              "The 1.2 m fire from two metres, eight frames an eighth of a second apart.",
+              "a broad bed of flame parting into several tongues that rise, thin and break off, "
+              "no two frames alike",
+              inputs},
+             sheet, Det::measured);
+    const auto cost = [&](const double from[3], const double toward[3]) {
+      std::vector<double> ms;
+      for (int k = 0; k < 9; ++k) {
+        draw(d, s, look(from, toward, t + k * 0.21), lamps, burning);
+        for (int i = 0; i < s.rec.stats.count; ++i) {
+          const gr::PassStat& p = s.rec.stats.passes[static_cast<size_t>(i)];
+          if (p.name == "flames" && p.gpu_ms == p.gpu_ms) ms.push_back(p.gpu_ms);
+        }
+      }
+      if (ms.empty()) return 0.0;
+      std::sort(ms.begin(), ms.end());
+      return ms[ms.size() / 2];
+    };
+    const double torch[3] = {kCx - kTorchX, kTorchY + 0.15, kCz + kTorchZ[1]};
+    const double close[3] = {torch[0] + 0.35, torch[1], torch[2] - 0.2};
+    const double hall_eye[3] = {kCx, 1.7, kCz + 0.6}, hall_at[3] = {kCx, 1.9, kCz + 9};
+    lab.metric("pass.torch-close", cost(close, torch), "ms", Det::measured);
+    lab.metric("pass.camp-close", cost(eye_at, mid), "ms", Det::measured);
+    lab.metric("pass.hall", cost(hall_eye, hall_at), "ms", Det::measured);
+  }
   checked(lab, static_cast<int>(d.errors.load()), static_cast<int>(d.pipelines_after_load));
 }
 
