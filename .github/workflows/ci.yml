@@ -10,12 +10,12 @@
 # digests are held on both. The merge queue adds the installed package on Windows and macOS, and
 # `ge new`'s scaffold when the change reaches it. A push to main runs the whole matrix (macOS,
 # Windows and the Linux rows), since a pull request may have merged with `skip-ci`; a red main
-# run opens the `main-red` issue (flakes.yml), and a newer push cancels the older run. A change that touches only prose (docs, skills, lessons, root Markdown,
-# changeset fragments) runs the gates alone. A pull request labelled `full-ci` also runs the Linux
-# rows (GCC debug+ASan, GCC and Clang release, arm64), the lint and the shaders' check, and the
-# whole packaging. Once a day, at 05:00 in Stockholm, main runs all of that (the lint over the
-# whole tree), in a run nothing cancels; a push to main runs only while the merge queue is empty
-# (else it cancels itself: the queue's next run, on the tree that lands, answers for it).
+# run opens the `main-red` issue (flakes.yml). A main run that has started always finishes; a newer
+# push replaces only the one still waiting, which GitHub then shows as cancelled. A change that
+# touches only prose (docs, skills, lessons, root Markdown, changeset fragments) runs the gates
+# alone. A pull request labelled `full-ci` also runs the Linux rows (GCC debug+ASan, GCC and Clang
+# release, arm64), the lint and the shaders' check, and the whole packaging. Once a day, at 05:00 in
+# Stockholm, main runs all of that (the lint over the whole tree), in a run nothing cancels.
 #
 # Every queued group that changes more than prose is also compiled with Linux GCC (no tests),
 # `skip-ci` or not. A pull request labelled `skip-ci` runs nothing else, on the PR and in the

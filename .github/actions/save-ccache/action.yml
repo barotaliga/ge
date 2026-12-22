@@ -1,0 +1,27 @@
+name: Save a compiler cache
+description: >
+  Saves .cache/ccache under <name>-<commit> and deletes main's older caches of that name but one.
+inputs:
+  name:
+    description: The cache's name, which its key starts with
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/save@v4
+      with:
+        path: .cache/ccache
+        key: ${{ inputs.name }}-${{ github.sha }}
+    # The repository's caches share 10 GB, and past it GitHub drops the longest unread, the daily
+    # run's among them: the two newest of this name are kept (a queue run may be reading the older).
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        NAME: ${{ inputs.name }}
+      run: |
+        gh api -X GET "repos/$REPO/actions/caches" -f key="$NAME-" -f ref=refs/heads/main \
+          -f sort=created_at -f direction=desc -f per_page=100 --jq '.actions_caches[2:][].id' |
+          while read -r id; do
+            gh api -X DELETE "repos/$REPO/actions/caches/$id" > /dev/null || true
+          done

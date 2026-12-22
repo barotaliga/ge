@@ -199,7 +199,9 @@ false`, so one row's golden failure shows alongside the others.
   job), so there is no cap on macOS or Windows jobs.
 - **The queue's compiler cache is `cache.yml`'s.** Every push to main compiles there what the queue
   compiles (`linux-gcc`'s build and each `se-alone` game) and saves it within minutes, because
-  ci.yml's own runs on main wait for one another and lag several merges behind. The caches share
+  ci.yml's own runs on main wait for one another and lag several merges behind. Four runners share
+  the whole tree's compile (`tools/queue-build.sh used`) and what they hand over is one tree's cache
+  exactly. Try a change to it by dispatching it on your branch, where it saves nothing. The caches share
   the repository's 10 GB, so each row keeps its two newest. A size limit a build fills
   (`ccache --show-stats`: cleanups above zero, size at the limit) evicts what the next run needs:
   raise it. Linux jobs share their setup, `.github/actions/linux-setup`.
