@@ -29,8 +29,8 @@
 //
 // ge:summary The light field: tiles that name the lamps they see, their shadow edges and bounce
 // ge:summary links
-// ge:keywords relight light-field living-lightmap visibility lamp-slots tile sheet lattice view-
-// ge:keywords page
+// ge:keywords relight light-field living-lightmap visibility lamp-slots tile sheet lattice
+// ge:keywords view-page
 // ge:keywords rest bounce radiosity links gain mood build_field shadow lightmap dynamic-light
 // ge:skill render
 // ge:test tests/relight_field_test.cpp

@@ -11,6 +11,7 @@
 #include <cstring>
 
 #include "core/libm/libm.hpp"
+#include "relight/store.hpp"
 #include "render/relight_bounce.wgsl.hpp"
 #include "render/relight_guests.wgsl.hpp"
 
@@ -74,24 +75,6 @@ GpuLamp pack_lamp(const bake::Light& l, float level) {
 
 uint32_t halves(float a, float b) {
   return static_cast<uint32_t>(float_to_half(a)) | static_cast<uint32_t>(float_to_half(b)) << 16;
-}
-
-// Three floats at one exponent (rgb9e5ufloat).
-uint32_t shared_exponent(const float c[3]) {
-  const float most = std::clamp(std::max({c[0], c[1], c[2]}), 0.0f, 65408.0f);
-  if (most < 1e-8f) return 0;
-  int e = 0;
-  std::frexp(most, &e);
-  e = std::max(e, -15);
-  float scale = std::ldexp(1.0f, 9 - e);
-  if (most * scale + 0.5f >= 512.0f) {
-    e++;
-    scale *= 0.5f;
-  }
-  uint32_t out = static_cast<uint32_t>(e + 15) << 27;
-  for (int k = 0; k < 3; k++)
-    out |= std::min(static_cast<uint32_t>(std::max(c[k], 0.0f) * scale + 0.5f), 511u) << (9 * k);
-  return out;
 }
 
 double brightest(const bake::Light& l) { return std::max({l.colour[0], l.colour[1], l.colour[2]}); }
@@ -223,15 +206,13 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
       sheets.push_back(a == s.n ? static_cast<float>(s.d) : 0.0f);
     }
   }
-  // The links behind their nodes' firsts; a weight past a half (a tile that fills a corner's view)
-  // is held to it.
+  // The links behind their nodes' firsts.
   std::vector<uint32_t> links(field.links.size() + r.nodes + 1);
   for (uint32_t n = 0; n < r.nodes; n++) links[n] = field.nodes[n].first + r.nodes + 1;
   links[r.nodes] = static_cast<uint32_t>(links.size());
-  for (size_t l = 0; l < field.links.size(); l++) {
-    const auto w = static_cast<uint32_t>(std::min(field.links[l].weight * 2, 1.0f) * 1023 + 0.5f);
-    links[r.nodes + 1 + l] = field.links[l].tile << 10 | w;
-  }
+  for (size_t l = 0; l < field.links.size(); l++)
+    links[r.nodes + 1 + l] =
+        field.links[l].tile << 10 | relight::pack_link_weight(field.links[l].weight);
   r.book = upload(device, "relight.book", book.data(), book.size() * 4);
   r.grounds = upload(device, "relight.grounds", grounds.data(), grounds.size() * 4);
   r.sheets = upload(device, "relight.sheets", sheets.data(), sheets.size() * 4);
@@ -248,7 +229,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   r.info = make_buffer(device, "relight.info", sizeof(GpuInfo), BU::Uniform);
 
   std::vector<uint32_t> rest(field.rest.size() / 3);
-  for (size_t i = 0; i < rest.size(); i++) rest[i] = shared_exponent(&field.rest[i * 3]);
+  for (size_t i = 0; i < rest.size(); i++) rest[i] = relight::pack_light(&field.rest[i * 3]);
   uint32_t pages_h = 0, rest_h = 0, guest_h = 0;
   r.pages = page_atlas(device, "relight.pages", wgpu::TextureFormat::RGBA8Unorm, field.pages.data(),
                        static_cast<uint32_t>(field.page_count()), kPageSide, kPageRow, &pages_h);
@@ -373,7 +354,8 @@ void stage_jobs(Relight& r, std::span<const bake::Light> guests, const FrameUnif
   }
   const size_t room = size_t{most} * 2 - r.staged_jobs.size();
   const auto rest = static_cast<std::ptrdiff_t>(std::min(room, r.staged_unseen.size()));
-  r.staged_jobs.insert(r.staged_jobs.end(), r.staged_unseen.begin(), r.staged_unseen.begin() + rest);
+  r.staged_jobs.insert(r.staged_jobs.end(), r.staged_unseen.begin(),
+                       r.staged_unseen.begin() + rest);
 }
 
 struct Wish {
