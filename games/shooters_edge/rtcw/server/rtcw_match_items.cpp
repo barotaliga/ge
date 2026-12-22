@@ -16,6 +16,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_pickup.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 
@@ -244,6 +245,31 @@ void rtcw_match_items_frame(RtcwGameRules& r) {
     e.r.contents = 0;
     e.s.pos.base[2] -= kSinksBy;
   }
+}
+
+bool rtcw_match_objective_guarded(RtcwGameRules& r, int32_t victim, int32_t killer) {
+  constexpr int32_t kCarrier = 10, kKeeper = 5;
+  constexpr float kNear = 400;
+  const int32_t team = r.seats[size_t(killer)].team;
+  const int32_t own = team == kRtcwTeamAxis ? gc::kRtcwMpPowerRedflag : gc::kRtcwMpPowerBlueflag;
+  if (state_of(r, victim).powerups[own] != 0) {
+    rtcw_match_score(r, killer, kCarrier);
+    return true;
+  }
+  const auto kept = std::ranges::find_if(r.items.all, [&](const RtcwItemOut& i) {
+    const gc::RtcwSpItem& row = gc::rtcw_mp_items()[size_t(i.item)];
+    return !i.dropped && row.kind == gc::kRtcwItemTeam && side_of(row) == team;
+  });
+  if (kept == r.items.all.end()) return false;
+  const sh::Vec3f lies = r.game.ents[size_t(kept->entity)].r.origin;
+  for (const int32_t who : {victim, killer}) {
+    const float(&o)[3] = state_of(r, who).origin;
+    const sh::Vec3f at{o[0], o[1], o[2]};
+    if (sh::length(at - lies) >= kNear && !rtcw_open_between(r, at, kept->entity)) continue;
+    rtcw_match_score(r, killer, kKeeper);
+    return true;
+  }
+  return false;
 }
 
 }  // namespace shooters_edge::server

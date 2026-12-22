@@ -44,5 +44,8 @@ bool rtcw_match_item_taken(RtcwGameRules& r, const RtcwItemOut& item, int32_t sl
 void rtcw_match_item_lost(RtcwGameRules& r, const RtcwItemOut& item);
 // Each frame: packs nobody took sink.
 void rtcw_match_items_frame(RtcwGameRules& r);
+// `killer` struck down `victim`, of the other side: more points when that one carried the
+// killer's objective, or either stood near where it is kept or in sight of it. False when neither.
+bool rtcw_match_objective_guarded(RtcwGameRules& r, int32_t victim, int32_t killer);
 
 }  // namespace shooters_edge::server

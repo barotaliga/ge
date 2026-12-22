@@ -212,21 +212,6 @@ bool go_on(RtcwGameRules& r, RtcwMissileInAir& m) {
   return true;
 }
 
-// Whether the blast's middle sees the box from `lo` to `hi`: its middle, or a little to a side.
-bool reaches(const RtcwGameRules& r, sh::Vec3f from, const RtcwEnt& e, int32_t entity) {
-  constexpr float kAside = 15;
-  static constexpr std::array<std::array<float, 2>, 5> kLooks = {
-      {{0, 0}, {kAside, kAside}, {kAside, -kAside}, {-kAside, kAside}, {-kAside, -kAside}}};
-  const sh::Vec3f middle = (e.r.absmin + e.r.absmax) * 0.5f;
-  for (size_t i = 0; i < kLooks.size(); ++i) {
-    const sh::Vec3f to = middle + sh::Vec3f{kLooks[i][0], kLooks[i][1], 0};
-    const RtcwTrace way = g3::space_trace(r.space, r.game.ents.data(), from, {}, {}, to,
-                                          gc::kRtcwEntityNone, gc::kRtcwMaskSolid);
-    if (way.fraction == 1 || (i == 0 && way.entity == entity)) return true;
-  }
-  return false;
-}
-
 // How far `at` lies outside the entity's box.
 float outside(sh::Vec3f at, const RtcwEnt& e) {
   sh::Vec3f off{};
@@ -358,6 +343,21 @@ bool rtcw_missile_shot(RtcwGameRules& r, int32_t entity, int32_t damage) {
   return true;
 }
 
+bool rtcw_open_between(const RtcwGameRules& r, sh::Vec3f from, int32_t entity) {
+  constexpr float kAside = 15;
+  static constexpr std::array<std::array<float, 2>, 5> kLooks = {
+      {{0, 0}, {kAside, kAside}, {kAside, -kAside}, {-kAside, kAside}, {-kAside, -kAside}}};
+  const RtcwEnt& e = r.game.ents[size_t(entity)];
+  const sh::Vec3f middle = (e.r.absmin + e.r.absmax) * 0.5f;
+  for (size_t i = 0; i < kLooks.size(); ++i) {
+    const sh::Vec3f to = middle + sh::Vec3f{kLooks[i][0], kLooks[i][1], 0};
+    const RtcwTrace way = g3::space_trace(r.space, r.game.ents.data(), from, {}, {}, to,
+                                          gc::kRtcwEntityNone, gc::kRtcwMaskSolid);
+    if (way.fraction == 1 || (i == 0 && way.entity == entity)) return true;
+  }
+  return false;
+}
+
 void rtcw_blast(RtcwGameRules& r, const RtcwBlast& blast) {
   constexpr float kCorner = 1.41421356f;  // the box searched holds the whole ball
   constexpr float kLift = 24;             // bodies are driven up more than away
@@ -375,7 +375,7 @@ void rtcw_blast(RtcwGameRules& r, const RtcwBlast& blast) {
     if (!body && e.s.type != kRtcwTypeMissile && !rtcw_break_frail(r, entity)) continue;
     const sh::Vec3f away = e.r.origin - blast.at;
     const float far = brush ? outside(blast.at, e) : sh::length(away);
-    if (far >= std::max(blast.reach, 1.0f) || !reaches(r, blast.at, e, entity)) continue;
+    if (far >= std::max(blast.reach, 1.0f) || !rtcw_open_between(r, blast.at, entity)) continue;
     const int32_t damage = gc::rtcw_blast_at(blast.damage, blast.reach, far);
     if (!body) {
       if (!rtcw_break_harm(r, entity, blast.shooter, damage, blast.cause, gc::kRtcwEntityWorld))

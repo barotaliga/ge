@@ -94,7 +94,7 @@ struct RtcwServe
   void rules_end();
   ge::server::LobbyPhase rules_phase() const;
   bool rules_warmup_opens() const { return false; }
-  void rules_warmup_until(int32_t) {}
+  void rules_warmup_until(int32_t level_ms);
 
   // Seats: a client's way in, its commands and words, its way out.
   int rules_seats() const;

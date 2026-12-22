@@ -47,8 +47,8 @@ bool rtcw_ground_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
   if (e.spawn != kRtcwSpawnTriggerObjectiveInfo) return false;
   std::vector<RtcwGround>& all = r.match.grounds;
   if (all.size() == kMostGrounds) {
-    r.console.push_back("this map names more than " + std::to_string(kMostGrounds) +
-                        " objectives' grounds; the rest are left out");
+    r.printed.append("this map names more than " + std::to_string(kMostGrounds) +
+                     " objectives' grounds; the rest are left out\n");
     return true;
   }
   RtcwGround g{.entity = e.number, .name = e.track, .target = e.target};

@@ -22,10 +22,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | gt.2 | 2 Single Player | the SP game type; in MP it is clamped away; much MP code branches "not single player" (AI casts, ai_marker, props_sparks freed) | game | missing | rank 3: dead in MP |
 | gt.3 | 3 Team Deathmatch | Q3 leftover; clamped away; first team type (team-only rules apply to >= 3) | game | missing | rank 3: dead in MP |
 | gt.4 | 4 Capture the Flag | Q3 leftover; clamped away; capturelimit check only here | game | missing | rank 3: dead in MP |
-| gt.5 | 5 Wolf Multiplayer (objective) | the default: Axis vs Allies, map script decides the winner, timelimit ends the round with the defender winning by script; vote name "Wolf Multiplayer" | game | missing | rank 1: the core MP mode |
-| gt.6 | 6 Wolf Stopwatch | two rounds on one map with sides swapped; round 1's completion time becomes round 2's timelimit (g_nextTimeLimit); g_currentRound flips at each exit; vote name "Wolf Stopwatch" | game | missing | rank 1: stopwatch rules missing |
-| gt.7 | 7 Wolf Checkpoint | checkpoint flags (team_WOLF_checkpoint) decide the round; a map with NO_GT_WOLF falls back to 7; vote name "Wolf Checkpoint" | game | missing | rank 1: checkpoint mode missing |
-| gt.8 | 8 Capture & Hold (CPH) | checkpoint flags held over time: every second each held flag adds to its team's capture time; at timelimit the team with more capture time is set winner; not in the vote name list (index out of the gameNames list) | game | missing | rank 2: CPH missing; vote display has no name for 8 |
+| gt.5 | 5 Wolf Multiplayer (objective) | the default: Axis vs Allies, map script decides the winner, timelimit ends the round with the defender winning by script; vote name "Wolf Multiplayer" | game | done | `rtcw/server/rtcw_match_round.hpp` |
+| gt.6 | 6 Wolf Stopwatch | two rounds on one map with sides swapped; round 1's completion time becomes round 2's timelimit (g_nextTimeLimit); g_currentRound flips at each exit; vote name "Wolf Stopwatch" | game | done | `rtcw/server/rtcw_match_round.hpp` |
+| gt.7 | 7 Wolf Checkpoint | checkpoint flags (team_WOLF_checkpoint) decide the round; a map with NO_GT_WOLF falls back to 7; vote name "Wolf Checkpoint" | game | done | `rtcw/server/rtcw_match_round.hpp` |
+| gt.8 | 8 Capture & Hold (CPH) | checkpoint flags held over time: every second each held flag adds to its team's capture time; at timelimit the team with more capture time is set winner; not in the vote name list (index out of the gameNames list) | game | done | `rtcw/server/rtcw_match_round.hpp` |
 
 ## Map support flags for game types (worldspawn spawnflags)
 
@@ -42,17 +42,17 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| gs.initialize | gamestate -1 initialize | set by map/devmap; at game start becomes waiting-for-players when g_noTeamSwitching is on, else warmup | game | missing | rank 1: MP state machine missing |
-| gs.playing | gamestate 0 playing | the round runs; kills score, exits are allowed (LogExit refuses outside playing), kill command allowed only here | game | missing | rank 1:  |
-| gs.warmup_countdown | gamestate 1 warmup countdown | the warmup clock (CS_WARMUP) runs; when it passes the server does map_restart 0 into playing (g_restarted 1); changing g_warmup during it restarts the countdown | game | missing | rank 1:  |
-| gs.warmup | gamestate 2 warmup | entered after a restart; immediately sets the countdown to g_warmup+1 s (g_warmup under 6 is forced to 5 and the delay to 7 s) and goes to countdown | game | missing | rank 1:  |
-| gs.intermission | gamestate 3 intermission | set while the intermission shows; MP intermission is a flat 10 s then "vstr nextmap" | game | missing | rank 1:  |
-| gs.waiting | gamestate 4 waiting for players | with g_noTeamSwitching: held until g_minGameClients players are in (then map_restart 0 2); falls back here when 1 or fewer players remain | game | missing | rank 2: tournament-style matches |
-| gs.reset | gamestate 5 reset | transient restart target; the engine turns it into waiting or warmup | game | missing | rank 3:  |
-| flow.no_score_warmup | no scoring during warmup | AddScore does nothing while a warmup time is set; deaths in warmup don't count | game | missing | rank 1:  |
-| flow.timelimit | timelimit end | after timelimit minutes: if the map winner is unset (-1) the round does not end (sudden death); in Wolf types the game_manager script gets trigger "timelimit_hit"; then "Timelimit hit." printed and logged | game | missing | rank 1:  |
-| flow.elimination | elimination end with max lives | with any max-lives cvar set: when every Axis player is out of lives the Allies win ("Axis team eliminated.") and the reverse ("Allied team eliminated.") | game | missing | rank 2:  |
-| flow.intermission_point | intermission camera choice | before the end a spectator uses the info_player_intermission with no flags; at the end the one flagged for the winner (1 Axis, 2 Allied) is used; facing its target | game | missing | rank 2:  |
+| gs.initialize | gamestate -1 initialize | set by map/devmap; at game start becomes waiting-for-players when g_noTeamSwitching is on, else warmup | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| gs.playing | gamestate 0 playing | the round runs; kills score, exits are allowed (LogExit refuses outside playing), kill command allowed only here | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| gs.warmup_countdown | gamestate 1 warmup countdown | the warmup clock (CS_WARMUP) runs; when it passes the server does map_restart 0 into playing (g_restarted 1); changing g_warmup during it restarts the countdown | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| gs.warmup | gamestate 2 warmup | entered after a restart; immediately sets the countdown to g_warmup+1 s (g_warmup under 6 is forced to 5 and the delay to 7 s) and goes to countdown | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| gs.intermission | gamestate 3 intermission | set while the intermission shows; MP intermission is a flat 10 s then "vstr nextmap" | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| gs.waiting | gamestate 4 waiting for players | with g_noTeamSwitching: held until g_minGameClients players are in (then map_restart 0 2); falls back here when 1 or fewer players remain | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| gs.reset | gamestate 5 reset | transient restart target; the engine turns it into waiting or warmup | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| flow.no_score_warmup | no scoring during warmup | AddScore does nothing while a warmup time is set; deaths in warmup don't count | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| flow.timelimit | timelimit end | after timelimit minutes: if the map winner is unset (-1) the round does not end (sudden death); in Wolf types the game_manager script gets trigger "timelimit_hit"; then "Timelimit hit." printed and logged | game | done | `rtcw/server/rtcw_match_round.hpp` |
+| flow.elimination | elimination end with max lives | with any max-lives cvar set: when every Axis player is out of lives the Allies win ("Axis team eliminated.") and the reverse ("Allied team eliminated.") | game | done | `rtcw/server/rtcw_match_round.hpp` |
+| flow.intermission_point | intermission camera choice | before the end a spectator uses the info_player_intermission with no flags; at the end the one flagged for the winner (1 Axis, 2 Allied) is used; facing its target | game | done | `rtcw/server/rtcw_match_round.hpp` |
 | flow.exit_log | end-of-round log | LogExit writes "Exit: ...", red/blue scores, a line per player "score: N  ping: N  client: N name", sends gameCompleteStatus to the masters, and sets CS_INTERMISSION 1 | game | missing | rank 3: log format |
 
 ## Stopwatch rules (g_gametype 6)
@@ -60,12 +60,12 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| sw.round1_time | round 1 sets the clock | at round 1's exit: if the defender (CS_MULTI_INFO "defender") won, g_nextTimeLimit = timelimit; otherwise the time the attackers took | game | missing | rank 1:  |
-| sw.round2_reset | round 2 clears the clock | at round 2's exit g_nextTimeLimit is set to 0; g_currentRound flips 0/1 at each exit | game | missing | rank 1:  |
-| sw.swap | sides swap between rounds | when the restarted map starts its warmup in round 1 (or always with g_altStopwatchMode 1) every Axis player becomes Allied and the reverse | game | missing | rank 1:  |
-| sw.round_timelimit | script sets the round clock | the setroundtimelimit script action uses g_nextTimeLimit in stopwatch when set, else g_userTimeLimit when set, else the script's value | game | missing | rank 1:  |
-| sw.reset_match | reset_match in stopwatch | puts g_currentRound and g_nextTimeLimit back to 0 | game | missing | rank 2:  |
-| sw.swap_teams | swap_teams in stopwatch | also resets round and clock; sets g_swapteams 1 and restarts in warmup | game | missing | rank 2:  |
+| sw.round1_time | round 1 sets the clock | at round 1's exit: if the defender (CS_MULTI_INFO "defender") won, g_nextTimeLimit = timelimit; otherwise the time the attackers took | game | done | `rtcw/server/rtcw_match_round.hpp` |
+| sw.round2_reset | round 2 clears the clock | at round 2's exit g_nextTimeLimit is set to 0; g_currentRound flips 0/1 at each exit | game | done | `rtcw/server/rtcw_match_round.hpp` |
+| sw.swap | sides swap between rounds | when the restarted map starts its warmup in round 1 (or always with g_altStopwatchMode 1) every Axis player becomes Allied and the reverse | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| sw.round_timelimit | script sets the round clock | the setroundtimelimit script action uses g_nextTimeLimit in stopwatch when set, else g_userTimeLimit when set, else the script's value | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| sw.reset_match | reset_match in stopwatch | puts g_currentRound and g_nextTimeLimit back to 0 | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| sw.swap_teams | swap_teams in stopwatch | also resets round and clock; sets g_swapteams 1 and restarts in warmup | game | done | `rtcw/server/rtcw_match_stage.hpp` |
 
 ## Teams and the four classes
 
@@ -76,7 +76,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | team.allies | Allies (blue team) | team 2; model multi, skins "blue<class><n>"; grenade is the pineapple; pistol Colt | game | missing | rank 1:  |
 | team.spectator | Spectator | team 3; free fly, follow, scoreboard view; may not vote, call votes, or chat to players | game | missing | rank 1:  |
 | team.pick | auto team pick | joining with no team letter puts you on the smaller team, or on ties the team with the lower score (Allied on full tie) | game | missing | rank 2:  |
-| team.balance | g_teamForceBalance | refuses a join that makes your team bigger: "The Axis has too many players." / "The Allies have too many players." | game | missing | rank 2:  |
+| team.balance | g_teamForceBalance | refuses a join that makes your team bigger: "The Axis has too many players." / "The Allies have too many players." | game | done | `rtcw/server/rtcw_match.hpp` |
 | team.switch_wait | 30 s team switch wait | after the first spawn, connected over 10 s, changing team within 30 s of entering prints "You must wait %i seconds before joining a new team." | game | missing | rank 2:  |
 | team.join_limbo | late joiner starts in limbo | a player who joins a team more than 60 s after connecting starts dead in limbo and waits for the next wave | game | done | `rtcw/server/rtcw_match.hpp` |
 | class.soldier | class 0 Soldier | knife, pistol (8+24), 4 grenades, the chosen heavy or SMG weapon with 2 extra mags; only class allowed Mauser/sniper rifle, Panzerfaust, Venom, flamethrower; picks up any weapon | game | missing | rank 1:  |
@@ -133,24 +133,24 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| score.frag | enemy kill | +1 | game | missing | rank 1:  |
-| score.teamkill | teammate kill | -3 | game | missing | rank 1:  |
-| score.suicide | suicide or world death | -1 | game | missing | rank 1:  |
-| score.capture | objective captured | +15 to the carrier who delivers it (and team script trigger) | game | missing | rank 1:  |
-| score.steal | objective stolen | +10 for taking the enemy objective | game | missing | rank 1:  |
-| score.secure | objective secured | +10 for returning your team's dropped objective | game | missing | rank 1:  |
-| score.carrier_frag | carrier killed | +10 for killing the enemy objective carrier | game | missing | rank 2:  |
-| score.flag_defense | objective defense | +5 for a kill near your objective | game | missing | rank 2:  |
-| score.cp_capture | checkpoint taken | +3 taking a free checkpoint, +5 taking an enemy-held one | game | missing | rank 2:  |
-| score.sp_capture | spawn checkpoint taken | +1 free, +2 enemy-held | game | missing | rank 2:  |
-| score.cp_protect | protecting a checkpoint | +3 (checkpoint) or +1 (spawn checkpoint) for a kill within 600 units | game | missing | rank 3:  |
+| score.frag | enemy kill | +1 | game | done | `rtcw/server/rtcw_match_harm.hpp` |
+| score.teamkill | teammate kill | -3 | game | done | `rtcw/server/rtcw_match_harm.hpp` |
+| score.suicide | suicide or world death | -1 | game | done | `rtcw/server/rtcw_match_harm.hpp` |
+| score.capture | objective captured | +15 to the carrier who delivers it (and team script trigger) | game | done | `rtcw/server/rtcw_match_items.hpp` |
+| score.steal | objective stolen | +10 for taking the enemy objective | game | done | `rtcw/server/rtcw_match_items.hpp` |
+| score.secure | objective secured | +10 for returning your team's dropped objective | game | done | `rtcw/server/rtcw_match_items.hpp` |
+| score.carrier_frag | carrier killed | +10 for killing the enemy objective carrier | game | done | `rtcw/server/rtcw_match_items.hpp` |
+| score.flag_defense | objective defense | +5 for a kill near your objective | game | done | `rtcw/server/rtcw_match_items.hpp` |
+| score.cp_capture | checkpoint taken | +3 taking a free checkpoint, +5 taking an enemy-held one | game | done | `rtcw/server/rtcw_match_flags.hpp` |
+| score.sp_capture | spawn checkpoint taken | +1 free, +2 enemy-held | game | done | `rtcw/server/rtcw_match_flags.hpp` |
+| score.cp_protect | protecting a checkpoint | +3 (checkpoint) or +1 (spawn checkpoint) for a kill within 600 units | game | done | `rtcw/server/rtcw_match_flags.hpp` |
 | score.revive | medic revive | +2 | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | score.repair | engineer repairs MG42 | +2 | game | missing | rank 2:  |
 | score.dynamite_plant | dynamite destroys objective | +5 to the planter | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | score.dynamite_defuse | dynamite defused at objective | +5 | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | score.objective_field | trigger_objective_info score | blowing up an objective inside the field adds its "score" (mp_sub's "the Axis Submarine" is forced to 15) | game | done | `rtcw/server/rtcw_match_grounds.hpp` |
-| score.flagonly | trigger_flagonly score | delivering the objective into the field adds its "score" (default 20) | game | missing | rank 2:  |
-| score.health_ammo | packs picked up by teammates | +1 per 4th health-pack pickup (medic) or per 3rd ammo-pack pickup (LT) | game | missing | rank 2:  |
+| score.flagonly | trigger_flagonly score | delivering the objective into the field adds its "score" (default 20) | game | done | `rtcw/server/rtcw_match_flags.hpp` |
+| score.health_ammo | packs picked up by teammates | +1 per 4th health-pack pickup (medic) or per 3rd ammo-pack pickup (LT) | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | score.target_score | target_score | adds its count to the activator | game | missing | rank 3:  |
 | score.headshot_ratio | g_showHeadshotRatio | prints the server's headshot ratio for debugging | game | missing | rank 3:  |
 
@@ -303,8 +303,8 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cmd.follownext | follownext | follow the next player (limbo players only cycle living teammates) | game | missing | rank 1:  |
 | cmd.followprev | followprev | follow the previous player | game | missing | rank 1:  |
 | cmd.where | where | prints your origin | game | missing | rank 3:  |
-| cmd.callvote | callvote <what> [arg] | starts a vote, see Votes | game | missing | rank 1:  |
-| cmd.vote | vote <yes or no> | casts a vote; while a complaint is pending it answers the complaint instead | game | missing | rank 1:  |
+| cmd.callvote | callvote <what> [arg] | starts a vote, see Votes | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| cmd.vote | vote <yes or no> | casts a vote; while a complaint is pending it answers the complaint instead | game | done | `rtcw/server/rtcw_match_votes.hpp` |
 | cmd.gc | gc <clientnum> <order> | sends a canned order as a tell: 0 "hold your position", 1 "hold this position", 2 "come here", 3 "cover me", 4 "guard location", 5 "search and destroy", 6 "report" | game | missing | rank 3:  |
 | cmd.setviewpos | setviewpos x y z yaw | cheat teleport; "usage: setviewpos x y z yaw" | game | missing | rank 3:  |
 | cmd.entitycount | entitycount | cheat; prints entity count and AI kill counts | game | missing | rank 3:  |
@@ -324,9 +324,9 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | svcmd.removeip | removeip <mask> | removes a mask ("Removed." / "Didn't find %s.") | game | missing | rank 2:  |
 | svcmd.listip | listip | prints g_banIPs | game | missing | rank 3:  |
 | svcmd.listmaxlivesip | MP: listmaxlivesip | prints the max-lives GUID list | game | missing | rank 3:  |
-| svcmd.start_match | MP: start_match | with g_noTeamSwitching and 2+ players, leaves waiting-for-players into warmup; "g_noTeamSwitching not activated.", "Not enough playing clients to start match.", "Match is already in progress." | game | missing | rank 2:  |
-| svcmd.reset_match | MP: reset_match | restarts into warmup (or waiting with g_noTeamSwitching and too few players); stopwatch back to round 1 | game | missing | rank 2:  |
-| svcmd.swap_teams | MP: swap_teams | restarts in warmup with every player swapped; refused "Match must be in progress to swap teams." | game | missing | rank 2:  |
+| svcmd.start_match | MP: start_match | with g_noTeamSwitching and 2+ players, leaves waiting-for-players into warmup; "g_noTeamSwitching not activated.", "Not enough playing clients to start match.", "Match is already in progress." | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| svcmd.reset_match | MP: reset_match | restarts into warmup (or waiting with g_noTeamSwitching and too few players); stopwatch back to round 1 | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| svcmd.swap_teams | MP: swap_teams | restarts in warmup with every player swapped; refused "Match must be in progress to swap teams." | game | done | `rtcw/server/rtcw_match_stage.hpp` |
 | svcmd.say | say <text> (dedicated) | broadcasts "server: <text>" | game | missing | rank 2:  |
 | svcmd.fallthrough | other text (dedicated) | any unknown console line on a dedicated server is broadcast as "server: <line>" | game | missing | rank 3:  |
 
@@ -335,24 +335,24 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| vote.map_restart | callvote map_restart [arg] | restart the map (flag 1) | game | missing | rank 1:  |
-| vote.reset_match | callvote reset_match | flag 2 | game | missing | rank 2:  |
-| vote.start_match | callvote start_match | flag 4 | game | missing | rank 2:  |
-| vote.nextmap | callvote nextmap | runs "vstr nextmap" (flag 8); refused "nextmap not set." | game | missing | rank 1:  |
-| vote.swap_teams | callvote swap_teams | flag 16 | game | missing | rank 2:  |
-| vote.g_gametype | callvote g_gametype <5-8> | flag 32; shown with the game type's name; others "Invalid gametype." | game | missing | rank 2:  |
-| vote.kick | callvote kick <name> | flag 64; name matched with colours removed, becomes clientkick; else "Client not on server." | game | missing | rank 1:  |
-| vote.clientkick | callvote clientkick <num> | flag 64 | game | missing | rank 2:  |
-| vote.map | callvote map <name> | flag 128; keeps the nextmap rotation | game | missing | rank 1:  |
-| vote.refusals | vote refusals | "Voting not enabled on this server.", "A vote is already in progress.", "You have called the maximum number of votes." (3 per player), "Not allowed to call a vote as spectator.", "Invalid vote string." (also for ';'), "Voting for %s disabled on this server" | game | missing | rank 2:  |
-| vote.help | vote list text | invalid vote prints "Vote commands are: map_restart, nextmap, start_match, swap_teams, reset_match, map <mapname>, g_gametype <n>, kick <player>, clientkick <clientnum>" | game | missing | rank 2:  |
-| vote.called | vote start | "%s called a vote."; the caller votes yes; CS_VOTE_TIME/STRING/YES/NO config strings | game | missing | rank 1:  |
-| vote.cast | vote cast | "Vote cast.", "No vote in progress.", "Vote already cast.", "Not allowed to vote as spectator." | game | missing | rank 1:  |
-| vote.result | vote result | passes with more than half the voting clients ("Vote passed.", runs 3 s later); fails at half no or after 30 s ("Vote failed.") | game | missing | rank 1:  |
+| vote.map_restart | callvote map_restart [arg] | restart the map (flag 1) | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.reset_match | callvote reset_match | flag 2 | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.start_match | callvote start_match | flag 4 | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.nextmap | callvote nextmap | runs "vstr nextmap" (flag 8); refused "nextmap not set." | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.swap_teams | callvote swap_teams | flag 16 | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.g_gametype | callvote g_gametype <5-8> | flag 32; shown with the game type's name; others "Invalid gametype." | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.kick | callvote kick <name> | flag 64; name matched with colours removed, becomes clientkick; else "Client not on server." | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.clientkick | callvote clientkick <num> | flag 64 | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.map | callvote map <name> | flag 128; keeps the nextmap rotation | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.refusals | vote refusals | "Voting not enabled on this server.", "A vote is already in progress.", "You have called the maximum number of votes." (3 per player), "Not allowed to call a vote as spectator.", "Invalid vote string." (also for ';'), "Voting for %s disabled on this server" | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.help | vote list text | invalid vote prints "Vote commands are: map_restart, nextmap, start_match, swap_teams, reset_match, map <mapname>, g_gametype <n>, kick <player>, clientkick <clientnum>" | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.called | vote start | "%s called a vote."; the caller votes yes; CS_VOTE_TIME/STRING/YES/NO config strings | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.cast | vote cast | "Vote cast.", "No vote in progress.", "Vote already cast.", "Not allowed to vote as spectator." | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| vote.result | vote result | passes with more than half the voting clients ("Vote passed.", runs 3 s later); fails at half no or after 30 s ("Vote failed.") | game | done | `rtcw/server/rtcw_match_votes.hpp` |
 | vote.testids | hidden vote words | three scrambled hidden vote words broadcast test events (EV_TESTID1/2, EV_ENDTEST) when passed | game | missing | rank 3: easter egg |
-| complaint.offer | team-kill complaint | a player team-killed is offered a complaint (vote yes/no); answers "complaint -1/-2/-3" go back to the client | game | missing | rank 2:  |
-| complaint.file | complaint filed | the killer is told "Warning: Complaint filed against you. (%d until kicked)" | game | missing | rank 2:  |
-| complaint.kick | complaint kick | at g_complaintlimit complaints the killer is dropped "kicked after too many complaints." (not the local host) | game | missing | rank 2:  |
+| complaint.offer | team-kill complaint | a player team-killed is offered a complaint (vote yes/no); answers "complaint -1/-2/-3" go back to the client | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| complaint.file | complaint filed | the killer is told "Warning: Complaint filed against you. (%d until kicked)" | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| complaint.kick | complaint kick | at g_complaintlimit complaints the killer is dropped "kicked after too many complaints." (not the local host) | game | done | `rtcw/server/rtcw_match_votes.hpp` |
 
 ## MP item list (bg_itemlist as MP builds it)
 
@@ -517,17 +517,17 @@ Only classnames that exist only in the MP game, or that the MP game spawns or ru
 | ent.team_CTF_redplayer | team_CTF_redplayer | Axis initial spawn point for the round's first spawn; STARTDISABLED flag; toggled by use | game | done | `rtcw/server/rtcw_game_bodies.hpp` |
 | ent.team_CTF_blueplayer | team_CTF_blueplayer | Allied initial spawn point, as the Axis one | game | done | `rtcw/server/rtcw_game_bodies.hpp` |
 | ent.team_WOLF_objective | team_WOLF_objective | a spawn area a player can pick in the limbo menu; key "description" (default "WARNING: No objective description set"); its place and team go into the spawn-target config strings, at most 16 | game | missing | rank 1:  |
-| ent.team_WOLF_checkpoint | team_WOLF_checkpoint | a capturable flag on a pole; spawnflags SPAWNPOINT, CP_HOLD, AXIS_ONLY, ALLIED_ONLY; needs a scriptname (error otherwise); touching it swings it to your team with a sound ("noise", default door6_open); fires axis_capture/allied_capture; the spawnpoint kind toggles the spawns it targets | game | missing | rank 1:  |
+| ent.team_WOLF_checkpoint | team_WOLF_checkpoint | a capturable flag on a pole; spawnflags SPAWNPOINT, CP_HOLD, AXIS_ONLY, ALLIED_ONLY; needs a scriptname (error otherwise); touching it swings it to your team with a sound ("noise", default door6_open); fires axis_capture/allied_capture; the spawnpoint kind toggles the spawns it targets | game | done | `rtcw/server/rtcw_match_flags.hpp` |
 | ent.info_player_checkpoint | info_player_checkpoint | MP-only spawn point owned by a checkpoint flag: active for whichever team holds it | game | missing | rank 1:  |
 | ent.trigger_objective_info | trigger_objective_info | a brush round an objective: spawnflags AXIS_OBJECTIVE, ALLIED_OBJECTIVE; key "track" (mandatory, error otherwise) is the name the HUD shows when you stand in it ("You are near ..."); key "score"; at most 16; puts an explosive indicator on the map when it guards a dynamite target | game | done | `rtcw/server/rtcw_match_grounds.hpp` |
-| ent.trigger_flagonly | trigger_flagonly | a brush that fires only for a carrier of the enemy's objective; spawnflags RED_FLAG, BLUE_FLAG; key "score" (default 20) to the carrier; uses its targets and fires the script "death" | game | missing | rank 1:  |
+| ent.trigger_flagonly | trigger_flagonly | a brush that fires only for a carrier of the enemy's objective; spawnflags RED_FLAG, BLUE_FLAG; key "score" (default 20) to the carrier; uses its targets and fires the script "death" | game | done | `rtcw/server/rtcw_match_flags.hpp` |
 | ent.trigger_concussive_dust | trigger_concussive_dust | MP-only brush that throws a concussion dust effect on clients when triggered | game | missing | rank 3:  |
-| ent.script_multiplayer | script_multiplayer | the map's game-manager entity; must carry scriptname "game_manager" (error otherwise; only one); runs the map's MP script (spawn, timelimit_hit, objective events) | game | missing | rank 1:  |
+| ent.script_multiplayer | script_multiplayer | the map's game-manager entity; must carry scriptname "game_manager" (error otherwise; only one); runs the map's MP script (spawn, timelimit_hit, objective events) | game | done | `rtcw/server/rtcw_match_script.hpp` |
 | ent.misc_mounted_gunner | misc_mounted_gunner | MP-only mounted gun with a gunner; fires gunner_start_attack, gunner_end_attack and gunner_death script events | game | missing | rank 3:  |
 | ent.misc_mg42 | misc_mg42 | the mounted MG42: in MP health 350 by default (SP 100), damage 25 a bullet by default; when destroyed it smokes and can be repaired by an engineer instead of being gone | game | missing | rank 1:  |
 | ent.func_explosive | func_explosive | in MP its spawnflags EXPLO and DYNOMITE make it breakable only by explosives or only by dynamite, and its death fires the objective's script and score | game | missing | rank 1:  |
 | ent.target_script_trigger | target_script_trigger | in the Wolf game types it also fires the named brush entity's script trigger | game | missing | rank 2:  |
-| ent.info_player_intermission | info_player_intermission | MP adds spawnflags AXIS and ALLIED: the camera at the end of a round shows the winners' intermission spot | game | missing | rank 2:  |
+| ent.info_player_intermission | info_player_intermission | MP adds spawnflags AXIS and ALLIED: the camera at the end of a round shows the winners' intermission spot | game | done | `rtcw/server/rtcw_match_round.hpp` |
 | ent.info_player_deathmatch | info_player_deathmatch | MP spawnflags: initial, nobots, nohumans; used only for gametypes below the Wolf types | game | missing | rank 3:  |
 | ent.ai_casts | ai_soldier, ai_american, ai_zombie, ai_warzombie, ai_femzombie, ai_undead, ai_venom, ai_loper, ai_sealoper, ai_boss_helga, ai_boss_heinrich, ai_eliteguard, ai_stimsoldier_dual, ai_stimsoldier_rocket, ai_stimsoldier_tesla, ai_supersoldier, ai_protosoldier, ai_rejectxcreature, ai_frogman, ai_blackguard, ai_partisan, ai_civilian, ai_chimp | in the spawn table but never create anything in MP (the cast creation refuses outside single player) | game | missing | rank 3: map compatibility only: an MP map that holds one spawns nothing |
 | ent.ai_helpers | ai_marker, ai_effect, ai_trigger | freed at once in MP | game | missing | rank 3:  |
@@ -548,27 +548,27 @@ The MP game reads the same per-entity script blocks as SP; listed are the words 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| script.event.spawn | event spawn | runs when the entity (or the game manager) is spawned; on map_restart too | game | missing | rank 1:  |
-| script.event.trigger | event trigger <name> | runs when something fires this entity's trigger by that name | game | missing | rank 1:  |
+| script.event.spawn | event spawn | runs when the entity (or the game manager) is spawned; on map_restart too | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.event.trigger | event trigger <name> | runs when something fires this entity's trigger by that name | game | done | `rtcw/server/rtcw_match_script.hpp` |
 | script.event.pain | event pain <low> <high> | runs when the entity's health falls into the range | game | missing | rank 2:  |
-| script.event.death | event death | runs when the entity dies; in MP also when a func_explosive breaks and when a flag carrier touches a trigger_flagonly or an objective trigger fires | game | missing | rank 1:  |
+| script.event.death | event death | runs when the entity dies; in MP also when a func_explosive breaks and when a flag carrier touches a trigger_flagonly or an objective trigger fires | game | done | `rtcw/server/rtcw_match_script.hpp` |
 | script.event.activate | event activate <name> | runs when a player uses the entity | game | missing | rank 2:  |
 | script.event.stopcam | event stopcam | runs when a camera started for a player ends | game | missing | rank 3:  |
-| script.trig.timelimit_hit | trigger timelimit_hit (game_manager) | fired on the game manager when the round's time runs out, so the map decides the winner (usually the defenders) | game | missing | rank 1:  |
-| script.trig.axis_object_stolen | trigger axis_object_stolen | fired on the game manager when an Allied player picks up the Axis objective | game | missing | rank 1:  |
-| script.trig.allied_object_stolen | trigger allied_object_stolen | fired when an Axis player picks up the Allied objective | game | missing | rank 1:  |
-| script.trig.axis_object_returned | trigger axis_object_returned | fired when the Axis objective goes back (touched by an Axis player or timed out) | game | missing | rank 1:  |
-| script.trig.allied_object_returned | trigger allied_object_returned | fired when the Allied objective goes back | game | missing | rank 1:  |
-| script.trig.axis_capture | trigger axis_capture (checkpoint) | fired on a checkpoint flag when the Axis take it | game | missing | rank 1:  |
-| script.trig.allied_capture | trigger allied_capture (checkpoint) | fired on a checkpoint flag when the Allies take it | game | missing | rank 1:  |
+| script.trig.timelimit_hit | trigger timelimit_hit (game_manager) | fired on the game manager when the round's time runs out, so the map decides the winner (usually the defenders) | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.trig.axis_object_stolen | trigger axis_object_stolen | fired on the game manager when an Allied player picks up the Axis objective | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.trig.allied_object_stolen | trigger allied_object_stolen | fired when an Axis player picks up the Allied objective | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.trig.axis_object_returned | trigger axis_object_returned | fired when the Axis objective goes back (touched by an Axis player or timed out) | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.trig.allied_object_returned | trigger allied_object_returned | fired when the Allied objective goes back | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.trig.axis_capture | trigger axis_capture (checkpoint) | fired on a checkpoint flag when the Axis take it | game | done | `rtcw/server/rtcw_match_flags.hpp` |
+| script.trig.allied_capture | trigger allied_capture (checkpoint) | fired on a checkpoint flag when the Allies take it | game | done | `rtcw/server/rtcw_match_flags.hpp` |
 | script.trig.gunner | trigger gunner_start_attack, gunner_end_attack, gunner_death | the mounted gunner's documented triggers for its script | game | missing | rank 3:  |
 | script.act.gotomarker | gotomarker | moves a script mover to a path marker (with speed, accel/deccel, wait, turntotarget) | game | missing | rank 1:  |
 | script.act.playsound | playsound | plays a sound on the entity (looping, volume) | game | missing | rank 2:  |
 | script.act.playanim | playanim | plays frames of a script model | game | missing | rank 3:  |
-| script.act.wait | wait | holds the block for milliseconds (or "forever") | game | missing | rank 1:  |
-| script.act.trigger | trigger <entity> <name> | fires a named trigger on another scripted entity ("global" for all) | game | missing | rank 1:  |
-| script.act.alertentity | alertentity | uses a targetnamed entity as if triggered | game | missing | rank 1:  |
-| script.act.accum | accum | per-entity counters: set, inc, abort_if_less_than, abort_if_greater_than, abort_if_not_equal, abort_if_equal, bitset, bitreset, abort_if_bitset, abort_if_not_bitset, random | game | missing | rank 1:  |
+| script.act.wait | wait | holds the block for milliseconds (or "forever") | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.trigger | trigger <entity> <name> | fires a named trigger on another scripted entity ("global" for all) | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.alertentity | alertentity | uses a targetnamed entity as if triggered | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.accum | accum | per-entity counters: set, inc, abort_if_less_than, abort_if_greater_than, abort_if_not_equal, abort_if_equal, bitset, bitreset, abort_if_bitset, abort_if_not_bitset, random | game | done | `rtcw/server/rtcw_match_script.hpp` |
 | script.act.missionfailed | missionfailed | in MP kills the player named "player" if any and prints "Mission Failed..."; an SP leftover | game | missing | rank 3:  |
 | script.act.missionsuccess | missionsuccess <level> | in MP prints "Mission Success!!!!"; an SP leftover | game | missing | rank 3:  |
 | script.act.print | print <text> | prints a line to the server console (debug) | game | missing | rank 3:  |
@@ -579,19 +579,19 @@ The MP game reads the same per-entity script blocks as SP; listed are the words 
 | script.act.stopsound | stopsound | stops the entity's looping sound | game | missing | rank 2:  |
 | script.act.entityscriptname | entityscriptname | switches to another entity's script name | game | missing | rank 3:  |
 | script.act.aiscriptname | aiscriptname | names an AI cast script (inert in MP) | game | missing | rank 3:  |
-| script.act.remove | MP: remove | frees the entity on the next frame | game | missing | rank 1:  |
-| script.act.wm_mapdescription | wm_mapdescription "<text>" | sets the long map description shown in the limbo menu | game | missing | rank 1:  |
-| script.act.wm_respawntime | wm_axis_respawntime / wm_allied_respawntime <seconds> | sets the Axis or Allied reinforcement wave (g_redlimbotime / g_bluelimbotime), unless the server forces g_userAxisRespawnTime / g_userAlliedRespawnTime | game | missing | rank 1:  |
-| script.act.wm_number_of_objectives | wm_number_of_objectives <n> | how many objectives the menu and scoreboard list (1-6) | game | missing | rank 1:  |
-| script.act.wm_objective_desc | wm_objective_axis_desc / wm_objective_allied_desc <n> "<text>" | each side's long description of objective n | game | missing | rank 1:  |
-| script.act.wm_objective_short_desc | MP: wm_objective_short_axis_desc / wm_objective_short_allied_desc <n> "<text>" | each side's one-line text of objective n on the scoreboard | game | missing | rank 1:  |
-| script.act.wm_objective_image | MP: wm_objective_image <n> <shader> | the picture of objective n in the menu; MP: wm_overview_image <shader> sets the map overview picture | game | missing | rank 2:  |
-| script.act.wm_setwinner | wm_setwinner <team> | -1 none, 0 Axis, 1 Allies: who wins if the round ends now (ignored during intermission) | game | missing | rank 1:  |
-| script.act.wm_set_objective_status | wm_set_objective_status <n> <status> | -1 neutral, 0 held by Axis, 1 held by Allies; shown on the scoreboard | game | missing | rank 1:  |
-| script.act.wm_set_defending_team | MP: wm_set_defending_team <team> | 0 Axis, 1 Allies: the defenders, for stopwatch and the time-out winner | game | missing | rank 1:  |
-| script.act.wm_announce | wm_announce "<text>" | centre-prints the text to every player (ignored during intermission) | game | missing | rank 1:  |
-| script.act.wm_endround | wm_endround | ends the round now (log "Wolf EndRound.") with the winner set | game | missing | rank 1:  |
-| script.act.wm_set_round_timelimit | wm_set_round_timelimit <minutes> | the round's timelimit; in stopwatch's second round the first round's time (g_nextTimeLimit) wins, and g_userTimeLimit overrides it | game | missing | rank 1:  |
+| script.act.remove | MP: remove | frees the entity on the next frame | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_mapdescription | wm_mapdescription "<text>" | sets the long map description shown in the limbo menu | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_respawntime | wm_axis_respawntime / wm_allied_respawntime <seconds> | sets the Axis or Allied reinforcement wave (g_redlimbotime / g_bluelimbotime), unless the server forces g_userAxisRespawnTime / g_userAlliedRespawnTime | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_number_of_objectives | wm_number_of_objectives <n> | how many objectives the menu and scoreboard list (1-6) | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_objective_desc | wm_objective_axis_desc / wm_objective_allied_desc <n> "<text>" | each side's long description of objective n | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_objective_short_desc | MP: wm_objective_short_axis_desc / wm_objective_short_allied_desc <n> "<text>" | each side's one-line text of objective n on the scoreboard | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_objective_image | MP: wm_objective_image <n> <shader> | the picture of objective n in the menu; MP: wm_overview_image <shader> sets the map overview picture | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_setwinner | wm_setwinner <team> | -1 none, 0 Axis, 1 Allies: who wins if the round ends now (ignored during intermission) | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_set_objective_status | wm_set_objective_status <n> <status> | -1 neutral, 0 held by Axis, 1 held by Allies; shown on the scoreboard | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_set_defending_team | MP: wm_set_defending_team <team> | 0 Axis, 1 Allies: the defenders, for stopwatch and the time-out winner | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_announce | wm_announce "<text>" | centre-prints the text to every player (ignored during intermission) | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_endround | wm_endround | ends the round now (log "Wolf EndRound.") with the winner set | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| script.act.wm_set_round_timelimit | wm_set_round_timelimit <minutes> | the round's timelimit; in stopwatch's second round the first round's time (g_nextTimeLimit) wins, and g_userTimeLimit overrides it | game | done | `rtcw/server/rtcw_match_script.hpp` |
 | script.sp_only | SP: startcam, backupscript, restorescript, sethealth, mu_start, mu_play, mu_stop, mu_fade, mu_queue | SP actions the MP game does not know (startcam is commented out); an MP script using them stops with an unknown-action error | game | missing | rank 3: belongs to the SP ledger |
 
 ## Messages: prints, centre prints and log lines (MP game)
@@ -616,7 +616,7 @@ Text in square brackets [lof] and [lon] inside the original strings are translat
 | msg.setviewpos | print "usage: setviewpos x y z yaw" | wrong arguments | game | missing | rank 3:  |
 | msg.inactive | cp "Ten seconds until inactivity drop!" | g_inactivity warning | game | missing | rank 2:  |
 | msg.cvar_change | print "Server: %s changed to %s" | to everyone when an announced server cvar changes | game | missing | rank 1:  |
-| msg.timelimit | print "Timelimit hit." | the round ends on time | game | missing | rank 1:  |
+| msg.timelimit | print "Timelimit hit." | the round ends on time | game | done | `rtcw/server/rtcw_match_round.hpp` |
 | msg.fraglimit | print "Red hit the fraglimit." / "Blue hit the fraglimit." / "%s hit the fraglimit." | Q3 leftovers for the non-Wolf types | game | missing | rank 3:  |
 | msg.capturelimit | print "Red hit the capturelimit." / "Blue hit the capturelimit." | Q3 leftovers | game | missing | rank 3:  |
 | msg.bad_gametype | print "Invalid gametype was specified, Restarting" | on a g_gametype outside the playable range: the map restarts as Wolf | game | missing | rank 2:  |
@@ -632,15 +632,15 @@ Text in square brackets [lof] and [lon] inside the original strings are translat
 | msg.dyn.armed | cp "Dynamite is now armed with a 30 second timer!" | to the engineer when armed | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | msg.dyn.defusing | cp "Defusing dynamite..." | to the engineer while defusing | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | msg.dyn.disarmed | cp "Axis engineer disarmed the Dynamite!" / "Allied engineer disarmed the Dynamite!" | to everyone when dynamite is defused | game | done | `rtcw/server/rtcw_match_tools.hpp` |
-| msg.team.locked | cp "You cannot switch during a match, please wait until the round ends." | g_noTeamSwitching refuses a switch | game | missing | rank 2:  |
-| msg.team.full | cp "The Axis has too many players." / "The Allies have too many players." | team balance refuses a join (g_teamForceBalance) | game | missing | rank 1:  |
+| msg.team.locked | cp "You cannot switch during a match, please wait until the round ends." | g_noTeamSwitching refuses a switch | game | done | `rtcw/server/rtcw_match.hpp` |
+| msg.team.full | cp "The Axis has too many players." / "The Allies have too many players." | team balance refuses a join (g_teamForceBalance) | game | done | `rtcw/server/rtcw_match.hpp` |
 | msg.team.lives | cp "You can't switch teams because you are out of lives." | max lives | game | missing | rank 2:  |
 | msg.team.wait | cp "You must wait %i seconds before joining a new team." | team switch too soon (yellow) | game | missing | rank 2:  |
-| msg.start_match | print "g_noTeamSwitching not activated." / "Not enough playing clients to start match." / "Match is already in progress." | answers to the start_match command | game | missing | rank 2:  |
-| msg.swap | print "Match must be in progress to swap teams." | swap_teams refused | game | missing | rank 2:  |
+| msg.start_match | print "g_noTeamSwitching not activated." / "Not enough playing clients to start match." / "Match is already in progress." | answers to the start_match command | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| msg.swap | print "Match must be in progress to swap teams." | swap_teams refused | game | done | `rtcw/server/rtcw_match_stage.hpp` |
 | msg.team_print | print "Blue team" / "Red team" / "Free team" / "Spectator team" | answer to team with no argument | game | missing | rank 2:  |
-| msg.vote.* | print "Voting not enabled on this server.", "A vote is already in progress.", "You have called the maximum number of votes.", "Not allowed to call a vote as spectator.", "Invalid vote string.", "Vote commands are: map_restart, nextmap, start_match, swap_teams, reset_match, map <mapname>, g_gametype <n>, kick <player>, clientkick <clientnum>", "Voting for %s disabled on this server", "Invalid gametype.", "nextmap not set.", "Client not on server.", "%s called a vote.", "No vote in progress.", "Vote already cast.", "Not allowed to vote as spectator.", "Vote cast.", "Vote passed.", "Vote failed." | the vote prints (see Votes) | game | missing | rank 1:  |
-| msg.complaint | print "Warning: Complaint filed against you. (%d until kicked)" | to a team killer after a complaint | game | missing | rank 2:  |
+| msg.vote.* | print "Voting not enabled on this server.", "A vote is already in progress.", "You have called the maximum number of votes.", "Not allowed to call a vote as spectator.", "Invalid vote string.", "Vote commands are: map_restart, nextmap, start_match, swap_teams, reset_match, map <mapname>, g_gametype <n>, kick <player>, clientkick <clientnum>", "Voting for %s disabled on this server", "Invalid gametype.", "nextmap not set.", "Client not on server.", "%s called a vote.", "No vote in progress.", "Vote already cast.", "Not allowed to vote as spectator.", "Vote cast.", "Vote passed.", "Vote failed." | the vote prints (see Votes) | game | done | `rtcw/server/rtcw_match_votes.hpp` |
+| msg.complaint | print "Warning: Complaint filed against you. (%d until kicked)" | to a team killer after a complaint | game | done | `rtcw/server/rtcw_match_votes.hpp` |
 | msg.voicespam | print "Spam Protection: VoiceChat ignored" | voice chat flood | game | missing | rank 2:  |
 | msg.unknown_cmd | print "unknown cmd %s" | a client command the game does not know | game | missing | rank 1:  |
 | msg.levelshot | print "Must be in g_gametype 0 for levelshot" | levelshot refused | game | missing | rank 3:  |
@@ -706,7 +706,7 @@ Lines read "<victim> <message> <killer><message2>" in the notify area; the wordi
 | svc.vchat | MP: vchat / vtchat / vtell <id> | voice chats to all, the team, or one player: the client plays the line and shows its text | game | missing | rank 1:  |
 | svc.scores | scores <n> <red> <blue> then per player | the scoreboard (MP adds each player's class, lives and respawn) | game | missing | rank 1:  |
 | svc.tinfo | tinfo | team overlay: each teammate's place, health, weapon | game | missing | rank 2:  |
-| svc.complaint | MP: complaint <client> / -1 / -2 / -3 / -4 | asks a team-killed player whether to file a complaint (client number), or tells the outcome: filed, not filed, kicked, no complaint allowed | game | missing | rank 2:  |
+| svc.complaint | MP: complaint <client> / -1 / -2 / -3 / -4 | asks a team-killed player whether to file a complaint (client number), or tells the outcome: filed, not filed, kicked, no complaint allowed | game | done | `rtcw/server/rtcw_match_votes.hpp` |
 | svc.clientLevelShot | clientLevelShot | levelshot command support | game | missing | rank 3:  |
 | svc.startCam | startCam <camera> | starts a spline camera on a client | game | missing | rank 3:  |
 | svc.mvspd | mvspd | music/voice speed hint from scripts | game | missing | rank 3:  |
@@ -720,13 +720,13 @@ Lines read "<victim> <message> <killer><message2>" in the notify area; the wordi
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| cs.warmup | warmup (5) | server time the match starts when warmup ends | game | missing | rank 1:  |
-| cs.vote | vote time, string, yes, no (8-11) | the running vote for the HUD | game | missing | rank 1:  |
+| cs.warmup | warmup (5) | server time the match starts when warmup ends | game | done | `rtcw/server/rtcw_match_stage.hpp` |
+| cs.vote | vote time, string, yes, no (8-11) | the running vote for the HUD | game | done | `rtcw/server/rtcw_match_votes.hpp` |
 | cs.levelstart | level start time (13) | the round clock | game | missing | rank 1:  |
-| cs.intermission | intermission (14) | set when the round's end screen is about to show | game | missing | rank 1:  |
+| cs.intermission | intermission (14) | set when the round's end screen is about to show | game | done | `rtcw/server/rtcw_match_round.hpp` |
 | cs.multi_info | MP: multi info (15) | keys numspawntargets, defender, numobjectives, overviewimage | game | missing | rank 1:  |
 | cs.mapwinner | MP: map winner (16) | key winner: -1, 0 Axis, 1 Allies | game | missing | rank 1:  |
-| cs.mapdesc | MP: map description (17) | the long text from wm_mapdescription | game | missing | rank 1:  |
+| cs.mapdesc | MP: map description (17) | the long text from wm_mapdescription | game | done | `rtcw/server/rtcw_match_script.hpp` |
 | cs.objective | MP: objectives 1-6 (18-23) | keys axis_desc, allied_desc, short_axis_desc, short_allied_desc, image | game | missing | rank 1:  |
 | cs.obj_status | MP: objective status 1-6 (24-29) | key status: -1 neutral, 0 Axis, 1 Allies | game | missing | rank 1:  |
 | cs.shaderstate | shader state (30) | remapped shaders | game | missing | rank 2:  |
@@ -735,7 +735,7 @@ Lines read "<victim> <message> <killer><message2>" in the notify area; the wordi
 | cs.fog | fog vars (33) | fog state | game | missing | rank 3:  |
 | cs.skybox | skybox origin (34) | where the sky portal views from | game | missing | rank 2:  |
 | cs.targeteffect | target effect (35) | effect state | game | missing | rank 3:  |
-| cs.wolfinfo | MP: wolf info (36) | the cvars flagged for it: g_nextTimeLimit, g_currentRound, gamestate | game | missing | rank 1:  |
+| cs.wolfinfo | MP: wolf info (36) | the cvars flagged for it: g_nextTimeLimit, g_currentRound, gamestate | game | done | `rtcw/server/rtcw_match_stage.hpp` |
 | cs.spawntargets | MP: spawn targets (16 slots after the particles block) | each team_WOLF_objective's description, place and team for the limbo menu's spawn picker (key spawn_targ) | game | missing | rank 1:  |
 | cs.oid_triggers | MP: objective triggers (16 slots) | each trigger_objective_info's track name, for the HUD's "near objective" text | game | done | `rtcw/server/rtcw_match_grounds.hpp` |
 

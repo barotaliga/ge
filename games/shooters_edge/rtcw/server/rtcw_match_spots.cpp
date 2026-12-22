@@ -87,8 +87,8 @@ void drop_on(RtcwGameRules& r, RtcwEnt& e) {
 
 void rtcw_match_place(RtcwGameRules& r, int32_t entity, sh::Vec3f origin, std::string_view words) {
   if (r.match.places.size() == kMostPlaces) {
-    r.console.push_back("this map has more than " + std::to_string(kMostPlaces) +
-                        " objectives to appear by; the rest are left out");
+    r.printed.append("this map has more than " + std::to_string(kMostPlaces) +
+                     " objectives to appear by; the rest are left out\n");
     return;
   }
   r.match.places.push_back({entity, origin, std::string(words)});

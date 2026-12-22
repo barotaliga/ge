@@ -20,6 +20,8 @@
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_votes.hpp"
 
 namespace shooters_edge::server {
 
@@ -97,14 +99,15 @@ void settle_score(RtcwGameRules& r, int32_t victim, int32_t killer) {
   }
   const bool own = one_side(r, victim, killer);
   rtcw_match_score(r, killer, own ? kFriend : kEnemy);
-  if (!own) rtcw_flags_guarded(r, victim, killer);
-  // The victim may complain of a teammate.
-  if (own && killer != victim) r.out.push_back({victim, "complaint " + std::to_string(killer)});
+  if (!own && !rtcw_match_objective_guarded(r, victim, killer))
+    rtcw_flags_guarded(r, victim, killer);
+  if (own && killer != victim) rtcw_match_may_complain(r, victim, killer);
 }
 
 }  // namespace
 
 void rtcw_match_score(RtcwGameRules& r, int32_t slot, int32_t points) {
+  if (r.match.count_ends_ms != 0) return;  // the warmup counts for nothing
   const int32_t team = r.seats[size_t(slot)].team;
   state_of(r, slot).persistant[kRtcwKeptScore] += points;
   if (team == kRtcwTeamAxis || team == kRtcwTeamAllies)
@@ -158,7 +161,7 @@ int32_t rtcw_match_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   const RtcwEnt& e = r.game.ents[size_t(blow.target)];
   gc::RtcwPlayerState& ps = state_of(r, blow.target);
   if (ps.move_type == gc::kRtcwMoveNoclip) return 0;
-  if (r.match.round.ended) return 0;  // the round is settled
+  if (r.match.round.ended || !rtcw_match_fought(r)) return 0;  // settled, or not begun
   const bool own = blow.target == blow.attacker;
   const bool friends = !own && one_side(r, blow.target, blow.attacker);
   const bool dead = ps.move_type == gc::kRtcwMoveDead;

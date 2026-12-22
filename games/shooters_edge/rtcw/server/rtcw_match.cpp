@@ -24,7 +24,9 @@
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_spots.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_strikes.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_votes.hpp"
 
 namespace shooters_edge::server {
 
@@ -185,6 +187,17 @@ Asked read_side(const RtcwGameRules& r, int slot, std::string_view word) {
   return side;
 }
 
+// Whether `team` has more players than the other, `slot` aside.
+bool crowded(const RtcwGameRules& r, int slot, int32_t team) {
+  int32_t here = 0, there = 0;
+  for (int n = 0; n < int(r.seats.size()); ++n) {
+    const RtcwSeat& s = r.seats[size_t(n)];
+    if (n == slot || s.state == RtcwSeatState::kEmpty || !fights(s.team)) continue;
+    ++(s.team == team ? here : there);
+  }
+  return here > there;
+}
+
 // Why `slot` may not change to `team` now, told to it; true when it may.
 bool may_change(RtcwGameRules& r, int slot, int32_t team) {
   const RtcwSeat& seat = r.seats[size_t(slot)];
@@ -195,8 +208,21 @@ bool may_change(RtcwGameRules& r, int slot, int32_t team) {
     announce(r, slot, "You can't switch teams because you are out of lives.", true);
     return false;
   }
+  if (r.set.hold_sides && team != seat.team && fights(team) &&
+      r.rounds.stage == RtcwStage::kFight) {
+    announce(r, slot, "You cannot switch during a match, please wait until the round ends.", false);
+    return false;
+  }
+  if (r.set.even_sides && fights(team) && crowded(r, slot, team)) {
+    announce(r, slot,
+             team == kRtcwTeamAxis ? "The Axis has too many players."
+                                   : "The Allies have too many players.",
+             false);
+    return false;
+  }
   const int32_t since = now - f.entered_at;
-  if (team != seat.team && f.chose && now - f.connected_at > kSettleMs && since < kChangeEveryMs) {
+  if (team != seat.team && r.match.count_ends_ms == 0 && f.chose &&
+      now - f.connected_at > kSettleMs && since < kChangeEveryMs) {
     const int32_t wait = 30 - since / 1000;
     announce(r, slot,
              "^3You must wait " + std::to_string(wait) + " seconds before joining ^3a new team.",
@@ -451,6 +477,7 @@ void rtcw_match_frame(RtcwGameRules& r) {
   rtcw_match_strikes_frame(r);
   rtcw_flags_frame(r);
   rtcw_match_round_frame(r);
+  rtcw_match_stage_frame(r);
   if (rtcw_match_at_end(r)) return;  // nobody comes back, and all see the same
   for (int slot = 0; slot < int(r.seats.size()); ++slot) {
     RtcwSeat& seat = r.seats[size_t(slot)];
@@ -471,6 +498,14 @@ void rtcw_match_frame(RtcwGameRules& r) {
     if (r.seats[size_t(slot)].state == RtcwSeatState::kPlaying &&
         (rtcw_match_in_limbo(r, slot) || fighter_of(r, slot).watching == RtcwWatching::kFollow))
       look_through(r, slot);
+  rtcw_match_votes_frame(r);
+}
+
+void rtcw_match_left(RtcwGameRules& r, int slot) {
+  rtcw_match_complaints_dropped(r, slot);
+  const RtcwSeat& seat = r.seats[size_t(slot)];
+  if (seat.state == RtcwSeatState::kPlaying && fights(seat.team) && !rtcw_match_in_limbo(r, slot))
+    rtcw_match_let_go(r, slot);
 }
 
 bool rtcw_match_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words) {
@@ -482,8 +517,10 @@ bool rtcw_match_typed(RtcwGameRules& r, int slot, const std::vector<std::string_
     return true;
   }
   if (rtcw_match_at_end(r) && !g3::same_word(words[0], "team")) return true;
+  if (rtcw_match_vote_typed(r, slot, words)) return true;
   if (g3::same_word(words[0], "kill")) {
-    if (seat.state == RtcwSeatState::kPlaying && fights(seat.team) && !rtcw_match_in_limbo(r, slot))
+    if (seat.state == RtcwSeatState::kPlaying && fights(seat.team) && rtcw_match_fought(r) &&
+        !rtcw_match_in_limbo(r, slot))
       rtcw_match_give_up(r, slot);
     return true;
   }

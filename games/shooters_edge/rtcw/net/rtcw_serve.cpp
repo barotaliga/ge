@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "gen3/serve_impl.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/server/match_rules.hpp"
 
 namespace shooters_edge::net {
@@ -20,8 +21,8 @@ namespace sv = shooters_edge::server;
 using ge::gen3::serve_pair;
 
 template <RtcwRelease R>
-void RtcwServe<R>::rules_start(bool /*restart*/, uint32_t seed,
-                               const std::string& /*server_info*/) {
+void RtcwServe<R>::rules_start(bool restart, uint32_t seed, const std::string& /*server_info*/) {
+  if (!restart) rules.rounds = {};
   sv::rtcw_rules_start(rules, this->entities, collide, this->time, seed);
 }
 template <RtcwRelease R>
@@ -31,8 +32,8 @@ void RtcwServe<R>::rules_end() {
 template <RtcwRelease R>
 void RtcwServe<R>::rules_frame(int32_t level_ms) {
   sv::rtcw_rules_frame(rules, level_ms);
-  // A round whose end has been shown makes room for the next, on the same map.
-  if (std::exchange(rules.match.round.over, false)) this->restart_at = level_ms;
+  // A round whose end has been shown makes room for the next, on the same map; a warmup's end too.
+  if (rules.match.round.over && this->restart_at == 0) this->restart_at = level_ms;
 }
 template <RtcwRelease R>
 int RtcwServe<R>::rules_seats() const {
@@ -89,12 +90,26 @@ void RtcwServe<R>::rules_gone(int slot) {
   sv::rtcw_rules_gone(rules, slot);
 }
 template <RtcwRelease R>
-bool RtcwServe<R>::rules_console(const std::vector<std::string_view>& /*words*/) {
-  return false;
+bool RtcwServe<R>::rules_console(const std::vector<std::string_view>& words) {
+  return !rules.game.single() && sv::rtcw_match_ordered(rules, words);
+}
+template <RtcwRelease R>
+void RtcwServe<R>::rules_warmup_until(int32_t level_ms) {
+  constexpr int32_t kTextCount = 5;
+  if (!rules.game.single()) sv::rtcw_set_text(rules, kTextCount, std::to_string(level_ms));
 }
 template <RtcwRelease R>
 ge::server::LobbyPhase RtcwServe<R>::rules_phase() const {
-  return ge::server::LobbyPhase::match;
+  using ge::server::LobbyPhase;
+  if (sv::rtcw_match_fought(rules)) return LobbyPhase::match;
+  switch (rules.rounds.stage) {
+    case sv::RtcwStage::kCounting:
+      return LobbyPhase::countdown;
+    case sv::RtcwStage::kShown:
+      return LobbyPhase::intermission;
+    default:
+      return LobbyPhase::warmup;
+  }
 }
 
 template <RtcwRelease R>

@@ -31,6 +31,7 @@
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_server_message.hpp"
@@ -599,7 +600,10 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
   rtcw_campaign_start(r.game, r.campaign, r.level, entity_file, cast_file,
                       RtcwBotMaps{set.bot_small, set.bot_large},
                       RtcwRouteCaches{set.route_small, set.route_large});
-  if (multi) rtcw_match_script_starts(r);
+  if (multi) {
+    rtcw_match_stage_opens(r);
+    rtcw_match_script_starts(r);
+  }
   rtcw_items_known(r);
   if (r.spots.empty()) {
     r.fault = "the map has no spot for a player to appear at";
@@ -798,6 +802,7 @@ void rtcw_rules_info(RtcwGameRules& r, int slot, std::string info) {
 }
 
 void rtcw_rules_gone(RtcwGameRules& r, int slot) {
+  if (!r.game.single()) rtcw_match_left(r, slot);
   RtcwEnt& e = r.game.ents[size_t(slot)];
   if (e.r.linked) g3::space_unlink(r.space, e);
   e = RtcwEnt{};

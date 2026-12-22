@@ -70,6 +70,19 @@ struct RtcwMatchField {
     sv::rtcw_rules_typed(*rules, slot, {"team", side, "0", "0", "0", "0", "0"});
     player(slot).powerups[gc::kRtcwPowerInvulnerable] = 0;
   }
+  // The level started again in place, as the server does when the rules ask for it.
+  void restart(std::string_view entities) {
+    CHECK(sv::rtcw_rules_start(*rules, entities, sv::rtcw_brush_collide(*tracer), now, 4));
+    for (int slot = 0; slot < 2; ++slot) {
+      CHECK(sv::rtcw_rules_connect(*rules, slot, rules->seats[size_t(slot)].info, false).empty());
+      sv::rtcw_rules_begin(*rules, slot);
+    }
+  }
+  void types(int slot, const std::vector<std::string_view>& words) {
+    rules->out.clear();
+    sv::rtcw_rules_typed(*rules, slot, words);
+    keep();
+  }
   gc::RtcwPlayerState& player(int slot) { return rules->game.clients[size_t(slot)]; }
   int32_t score(int slot) { return player(slot).persistant[sv::kRtcwKeptScore]; }
   void stand(int slot, float x, float y, float z = 24) {

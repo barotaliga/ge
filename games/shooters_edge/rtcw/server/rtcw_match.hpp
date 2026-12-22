@@ -56,6 +56,12 @@ struct RtcwMatchPlayer {
   bool let_go = false;                               // the drop button is still down
   int32_t carries = -1;                              // an objective: the entity it lay at
   int32_t packs = 0;  // how many of the packs it threw a teammate took
+  // Votes and complaints (rtcw_match_votes.hpp).
+  int32_t votes_called = 0;
+  bool voted = false;         // in the vote that is, or was last, on
+  int32_t complains_of = -1;  // the teammate it may complain of, until then (level ms)
+  int32_t complains_until = 0;
+  int32_t complaints = 0;  // against it
 };
 
 // A place to fight for that a player may ask to appear by.
@@ -86,9 +92,22 @@ struct RtcwRound {
   sh::Vec3f view_from, view_angles;  // what everyone sees at the end
 };
 
-// What one round leaves to the next on the same map: two make a stopwatch match.
+// What the match is at (rtcw_match_stage.hpp), by the numbers the players are told.
+enum class RtcwStage : int32_t {
+  kNew = -1,      // a map just loaded
+  kFight = 0,     // the round is fought
+  kCounting = 1,  // the warmup counts down to it
+  kWarmup = 2,    // the count starts with the next frame
+  kShown = 3,     // the end is shown
+  kWaiting = 4    // for enough players
+};
+
+// What one start of a level leaves to the next on the same map: two rounds make a stopwatch match.
 struct RtcwRounds {
-  double next_limit = 0;  // the time to beat, minutes; 0: none
+  RtcwStage stage = RtcwStage::kNew;
+  RtcwStage asked = RtcwStage::kFight;  // what the next start is for
+  bool swap = false;                    // the sides change places at the next start
+  double next_limit = 0;                // the time to beat, minutes; 0: none
   bool second = false;
 };
 
@@ -117,6 +136,14 @@ struct RtcwShell {
   bool whistles = false;  // it is still to be heard coming
 };
 
+// The vote that is on (rtcw_match_votes.hpp).
+struct RtcwVote {
+  int32_t called_ms = 0;  // level ms; 0: none is on
+  int32_t runs_ms = 0;    // level ms a passed one is carried out at; 0: none is to be
+  int32_t yes = 0, no = 0;
+  std::string line;  // what the server runs
+};
+
 struct RtcwMatch {
   std::array<RtcwMatchPlayer, kRtcwGameClients> players{};
   std::vector<RtcwObjectivePlace> places;
@@ -129,6 +156,8 @@ struct RtcwMatch {
   std::vector<RtcwShell> shells;
   std::vector<RtcwFlag> flags;
   RtcwRound round;
+  RtcwVote vote;
+  int32_t count_ends_ms = 0;         // level ms the warmup's count runs out; 0: none runs
   std::array<int32_t, 2> wave_ms{};  // between each side's waves: the settings' or the map's
 };
 
@@ -160,6 +189,8 @@ void rtcw_match_revive(RtcwGameRules& r, int slot);
 void rtcw_match_hears(RtcwGameRules& r, sh::Vec3f at, int32_t team, std::string_view file);
 // Each frame, before the players are shown: waves, those followed, the bodies.
 void rtcw_match_frame(RtcwGameRules& r);
+// `slot` leaves the server: what it carried stays behind.
+void rtcw_match_left(RtcwGameRules& r, int slot);
 // Whether `slot` has no entity of its own to show: it follows another, or waits.
 bool rtcw_match_unseen(const RtcwGameRules& r, int slot);
 // What everyone is told of a player: name, side, model and skin.

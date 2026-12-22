@@ -156,6 +156,36 @@ TEST(a_kill_near_a_flag_of_ones_own_is_worth_more) {
   CHECK(m.score(0) == before + 1 + 3);
 }
 
+TEST(a_kill_by_the_objective_is_worth_more_and_of_its_carrier_most) {
+  constexpr std::string_view kKept = R"({
+"classname" "worldspawn"
+}
+{
+"classname" "team_CTF_redplayer"
+"origin" "0 0 24"
+}
+{
+"classname" "team_CTF_blueplayer"
+"origin" "-500 0 24"
+}
+{
+"classname" "team_CTF_redflag"
+"origin" "0 -400 20"
+}
+)";
+  const auto kill = [&](bool carries) {
+    RtcwMatchField m(kKept, "r", "b");
+    m.frames(500);
+    m.stand(1, 0, -300);
+    if (carries) m.player(1).powerups[gc::kRtcwPowerRedflag] = 1 << 30;
+    sv::rtcw_harm(*m.rules,
+                  {.target = 1, .attacker = 0, .damage = 300, .cause = gc::kRtcwMpDeathFalling});
+    return m.score(0);
+  };
+  CHECK(kill(false) == 1 + 5);
+  CHECK(kill(true) == 1 + 10);
+}
+
 TEST(a_field_takes_the_objective_once) {
   Poles m;
   m.stand(1, 200, 0);

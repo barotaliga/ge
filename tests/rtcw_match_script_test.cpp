@@ -112,10 +112,7 @@ TEST(the_script_tells_the_players_what_the_map_is_about) {
 
 TEST(an_order_that_makes_no_sense_is_left_out_and_said) {
   const Match m;
-  bool said = false;
-  for (const std::string& line : m.rules->console)
-    said = said || line.find("an objective's number must be 1 to 6") != std::string::npos;
-  CHECK(said);
+  CHECK(m.rules->printed.find("an objective's number must be 1 to 6") != std::string::npos);
 }
 
 TEST(the_waves_and_the_clock_are_the_maps_unless_the_server_has_its_own) {

@@ -83,6 +83,8 @@ struct RtcwBlast {
   int32_t missile = -1;                  // what burst, -1 when no missile did
   int32_t spared = gc::kRtcwEntityNone;  // the entity it does nothing to
 };
+// Whether `from` sees the box of `entity`: its middle, or a little to a side of it.
+bool rtcw_open_between(const RtcwGameRules& r, sh::Vec3f from, int32_t entity);
 // Everyone a blast can see within its reach hurt, less the further away, and charges at rest set
 // off.
 void rtcw_blast(RtcwGameRules& r, const RtcwBlast& blast);

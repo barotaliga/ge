@@ -55,8 +55,8 @@ struct Doing {
 
   void refuse(std::string_view why) const {
     const std::string& name = r.game.sp[size_t(order.entity)].script_name;
-    r.console.push_back("the map's script for " + name + ": " + std::string(why) +
-                        "; the command is left out");
+    r.printed.append("the map's script for " + name + ": " + std::string(why) +
+                     "; the command is left out\n");
   }
 
   // The word `n` as a number from `low` to `high`, into `to`.

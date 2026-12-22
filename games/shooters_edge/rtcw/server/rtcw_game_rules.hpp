@@ -96,6 +96,17 @@ struct RtcwRulesSettings {
   std::array<int32_t, 2> own_wave_s{};
   bool knives_only = false;
   bool friendly_fire = true;  // a teammate's blows hurt
+  // The match's stages (rtcw_match_stage.hpp): the seconds a warmup counts (below 0: a match is
+  // fought at once), and whether players keep their sides through a match, which then waits for
+  // `least_players`.
+  int32_t warmup_s = -1;
+  bool hold_sides = false;
+  int32_t least_players = 8;
+  bool even_sides = false;  // nobody joins the side that has more
+  // Votes and complaints (rtcw_match_votes.hpp): a bit for each kind of vote, what a teammate may
+  // be complained of before it is removed, and the line that changes the map (empty: none).
+  int32_t votes_allowed = 255, most_complaints = 3;
+  std::string next_map;
   // How long each class's charge bar takes to fill.
   int32_t soldier_charge_ms = 20000, medic_charge_ms = 45000, engineer_charge_ms = 30000,
           lieutenant_charge_ms = 40000;

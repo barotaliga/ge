@@ -16,6 +16,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 
 namespace shooters_edge::server {
 
@@ -137,7 +138,7 @@ std::vector<int> by_score(const RtcwGameRules& r) {
 
 void rtcw_match_end_round(RtcwGameRules& r) {
   RtcwRound& round = r.match.round;
-  if (round.ended) return;
+  if (round.ended || !rtcw_match_fought(r)) return;
   round.ended = true;
   rtcw_set_text(r, kTextEnding, "1");
   if (r.set.game_type != gc::kRtcwGameStopwatch) return;
@@ -145,7 +146,7 @@ void rtcw_match_end_round(RtcwGameRules& r) {
   const double took = (r.game.level_time - r.game.start_time) / kMinute;
   const double to_beat = held ? round.limit_minutes : took;
   r.rounds.next_limit = r.rounds.second ? 0 : to_beat;
-  r.rounds.second = !r.rounds.second;
+  r.rounds.second = r.rounds.swap = !r.rounds.second;  // each side has its turn
 }
 
 bool rtcw_match_at_end(const RtcwGameRules& r) { return r.match.round.shown_ms != 0; }
@@ -196,6 +197,7 @@ void rtcw_match_round_frame(RtcwGameRules& r) {
     return;
   }
   if (round.ended) return show_end(r);
+  if (!rtcw_match_fought(r)) return;
   if (round.limit_minutes > 0 && now - r.game.start_time >= round.limit_minutes * kMinute) {
     time_is_up(r);
     if (round.ended) return;
