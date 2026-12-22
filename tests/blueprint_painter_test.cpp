@@ -5,6 +5,7 @@
 // ge:summary Tests the painter: digests, seams, the small picture against the fine one, materials
 // ge:keywords test blueprint painter synthetic seed digest seam tile truth kinds
 // ge:skill testing textures
+// test-links: ge_blueprint_painter
 #include "blueprint/painter/painter.hpp"
 
 #include <cmath>

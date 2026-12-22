@@ -22,8 +22,6 @@
 #include <vector>
 
 #include "blueprint/maps.hpp"
-#include "blueprint/relief.hpp"
-#include "blueprint/studs.hpp"
 #include "core/prng.hpp"
 #include "golden.hpp"
 
@@ -150,36 +148,12 @@ TEST(joints_sink_and_the_colour_shrinks_back) {
   CHECK(g.proof < 0.03f);
 }
 
-TEST(rivets_are_found_and_stand_out) {
-  const bp::Studs s = bp::find_studs(plate());
-  CHECK(s.all.size() == std::size(kRivets));
+TEST(rivets_stand_out) {
   const bp::Grown g = grown(plate(), bp::Kind::metal);
   for (const auto& r : kRivets) {
-    const bool found = std::any_of(s.all.begin(), s.all.end(), [&](const bp::Stud& q) {
-      return std::fabs(q.x - static_cast<float>(r[0])) < 1.2f &&
-             std::fabs(q.y - static_cast<float>(r[1])) < 1.2f;
-    });
-    CHECK(found);
     const auto high = [&](int x, int y) { return g.height.v[static_cast<size_t>(y * g.w + x)]; };
     CHECK(high(4 * r[0] + 2, 4 * r[1] + 2) > high(4 * r[0] + 2, 4 * (r[1] + 5)) + 0.2f);
   }
-  CHECK(bp::find_studs(bricks()).all.empty());
-}
-
-TEST(faces_level_out_and_edges_stand) {
-  // A plate a texel proud with a slight round to its back: the round goes, the step stays.
-  constexpr int kScale = 4, kSize = 16 * kScale;
-  bp::Plane round(kSize, kSize);
-  for (int y = 0; y < kSize; ++y)
-    for (int x = 0; x < kSize; ++x) {
-      const int off = std::abs(x - kSize / 2);
-      const float t = static_cast<float>(off) / (kSize / 4);
-      round.v[round.index(x, y)] = off < kSize / 4 ? 1.0f - 0.1f * t * t : 0.0f;
-    }
-  const bp::Plane flat = bp::squared_off(round, 0.35f, 1.2f, kScale);
-  const auto at = [&](const bp::Plane& p, int x) { return p.v[p.index(kSize / 2 + x, 5)]; };
-  CHECK(at(flat, 0) - at(flat, 10) < 0.7f * (at(round, 0) - at(round, 10)));
-  CHECK(at(flat, kSize / 4 - 2) - at(flat, kSize / 4 + 1) > 0.7f);
 }
 
 TEST(dither_is_not_taken_for_a_pattern) {

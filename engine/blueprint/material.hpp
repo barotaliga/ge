@@ -12,10 +12,13 @@
 #pragma once
 
 #include <string_view>
+#include <vector>
 
-#include "blueprint/structure.hpp"
+#include "blueprint/colour.hpp"
 
 namespace ge::blueprint {
+
+struct Reading;  // reader.hpp
 
 enum class Kind {
   unknown,
@@ -58,15 +61,14 @@ struct Habit {
 };
 const Habit& habit_of(Kind k);
 
+// What stands where: a texture may hold several materials, and each texel has its own habit.
 struct Makeup {
-  Kind kind = Kind::unknown;
-  Plane rust;              // 0..1 a texel: a warm crust on metal
-  Plane growth;            // 0..1 a texel: moss on stone, verdigris on metal
-  Plane coat;              // 0..1 a texel: paint over metal
-  Plane blades;            // 0..1 a texel: where grass grows, in a texture that holds some
-  Plane fibre_x, fibre_y;  // the way the fibres run, a texel each, unit
+  Kind kind = Kind::unknown;  // what most of it is
+  int w = 0, h = 0;           // texels
+  std::vector<Habit> habit;   // a texel each, mixed by how likely it is each material
+  Plane blades;               // 0..1 a texel: where grass grows
+  Plane fibre_x, fibre_y;     // the way the fibres run, a texel each, unit
 };
-// `hint` is what the caller knows (Kind::unknown when nothing).
-Makeup read_makeup(const LabPlanes& source, const Structure& s, Kind hint);
+Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint);
 
 }  // namespace ge::blueprint

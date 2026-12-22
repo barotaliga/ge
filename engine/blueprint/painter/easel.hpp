@@ -14,7 +14,6 @@
 #include "blueprint/colour.hpp"
 #include "blueprint/material.hpp"
 #include "blueprint/plane.hpp"
-#include "blueprint/trace.hpp"
 #include "core/prng.hpp"
 
 namespace ge::blueprint::painter {

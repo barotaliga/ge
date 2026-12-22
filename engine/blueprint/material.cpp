@@ -8,14 +8,15 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <string>
 
 #include "blueprint/flow.hpp"
+#include "blueprint/reader.hpp"
 
 namespace ge::blueprint {
 namespace {
-constexpr size_t kKinds = static_cast<size_t>(Kind::count);
 constexpr std::array<std::string_view, kKinds> kNames = {"unknown", "stone", "brick", "plaster",
                                                          "metal",   "wood",  "dirt",  "grass",
                                                          "glass",   "fluid", "cloth"};
@@ -156,6 +157,17 @@ constexpr std::array<Habit, kKinds> kHabits = {{
      .rough = 0.95f,
      .rough_swing = 0},
 }};
+// Rust on a metal: flakes that stand off it.
+constexpr Habit kCrust{.ragged = 0.8f,
+                       .crisp = 11,
+                       .fine = 1.0f,
+                       .pits = 0.5f,
+                       .facet = 0.3f,
+                       .lamp = 0.08f,
+                       .flake_relief = 2.4f,
+                       .fine_relief = 2.4f,
+                       .rough = 0.92f,
+                       .rough_swing = 0.1f};
 }  // namespace
 
 std::string_view kind_name(Kind k) { return kNames[static_cast<size_t>(k)]; }
@@ -170,62 +182,49 @@ Kind kind_of_name(std::string_view name) {
   return Kind::unknown;
 }
 
-Makeup read_makeup(const LabPlanes& source, const Structure& s, Kind hint) {
-  const int w = source.l.w, h = source.l.h;
+Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
   Makeup m;
-  m.kind = hint;
-  if (hint == Kind::unknown) {
-    // Green all over is grass; a smooth picture is worked metal; the rest is stone.
-    const float a = mean_of(source.a), b = mean_of(source.b), grain = mean_of(s.noise);
-    m.kind = a < -0.035f && b > 0.03f ? Kind::grass : grain < 0.02f ? Kind::metal : Kind::stone;
+  m.w = source.l.w, m.h = source.l.h;
+  const size_t count = source.l.v.size();
+  // Lone texels of another material are the reader's doubt, not a material.
+  std::array<Plane, kKinds> share;
+  float most = -1;
+  for (size_t k = 0; k < kKinds; ++k) {
+    share[k] = blurred(r.kind[k], 0.8f);
+    if (const float mean = mean_of(share[k]); mean > most)
+      most = mean, m.kind = static_cast<Kind>(k);
   }
-  m.rust = Plane(w, h);
-  m.growth = Plane(w, h);
-  LabPlanes near(w, h);
-  near.l = blurred(source.l, 0.6f), near.a = blurred(source.a, 0.6f),
-  near.b = blurred(source.b, 0.6f);
-  for (size_t i = 0; i < m.rust.v.size(); ++i) {
-    const Lab c = near.get(i);
-    const float light = std::max(c.l, 0.12f);
-    // The hue's pull against the lightness, so a dark rust is as rusty as a lit one.
-    const float warm = (0.75f * c.a + 0.66f * c.b) / light, green = -c.a / light;
-    if (m.kind == Kind::metal) {
-      m.rust.v[i] = ramp(0.10f, 0.24f, warm);
-      m.growth.v[i] = ramp(0.05f, 0.13f, green);
-    } else if (m.kind != Kind::grass && m.kind != Kind::glass && m.kind != Kind::fluid) {
-      m.growth.v[i] = ramp(0.06f, 0.14f, green);
+  if (hint != Kind::unknown) m.kind = hint;
+  const Plane metal = shrunk(r.metal, kReaderScale), rough = shrunk(r.rough, kReaderScale);
+  constexpr size_t kFields = sizeof(Habit) / sizeof(float);
+  using Fields = std::array<float, kFields>;
+  m.habit.resize(count);
+  m.blades = Plane(m.w, m.h);
+  for (size_t i = 0; i < count; ++i) {
+    Fields sum{};
+    float all = 0;
+    const auto add = [&](const Habit& h, float w) {
+      const Fields f = std::bit_cast<Fields>(h);
+      for (size_t q = 0; q < kFields; ++q) sum[q] += w * f[q];
+      all += w;
+    };
+    for (size_t k = 0; k < kKinds; ++k) {
+      float w = share[k].v[i];
+      w *= w;  // the likeliest leads
+      const Kind kind = static_cast<Kind>(k);
+      if (kind == hint) w += 0.15f;
+      if (kind == Kind::metal) {  // where it is no longer bare, it is crusted or painted over
+        const float crust = ramp(0.6f, 0.3f, metal.v[i]) * ramp(0.68f, 0.85f, rough.v[i]);
+        add(kCrust, w * crust);
+        w *= 1 - crust;
+      }
+      add(kHabits[k], w);
     }
-  }
-  m.coat = Plane(w, h);
-  if (m.kind == Kind::metal) {
-    // Bare metal is all but grey. A hue that holds over a place is a coat on it: rust where it
-    // leans to red, paint where it does not.
-    LabPlanes wide(w, h);
-    wide.l = blurred(source.l, 2.2f), wide.a = blurred(source.a, 2.2f),
-    wide.b = blurred(source.b, 2.2f);
-    for (size_t i = 0; i < m.rust.v.size(); ++i) {
-      const Lab c = wide.get(i);
-      const float light = std::max(c.l, 0.12f);
-      const float hue = std::sqrt(c.a * c.a + c.b * c.b) / light;
-      const float red = ramp(0.25f, 0.6f, c.a / (std::fabs(c.b) + 0.004f)) * ramp(0.0f, 0.01f, c.b);
-      const float coated = ramp(0.045f, 0.095f, hue);
-      m.rust.v[i] = std::max(m.rust.v[i], red * ramp(0.07f, 0.15f, hue));
-      m.coat.v[i] = coated * (1 - m.rust.v[i]);
-      m.growth.v[i] *= 1 - m.coat.v[i];
-    }
-  }
-  m.blades = Plane(w, h, m.kind == Kind::grass ? 1.0f : 0.0f);
-  if (m.kind == Kind::grass) {
-    // Tufts among stones: green gathered in places and missing in others. Green all over, or
-    // specks of it everywhere, is a lawn, and all of it grows.
-    Plane green(w, h);
-    for (size_t i = 0; i < green.v.size(); ++i) {
-      const Lab c = near.get(i);
-      green.v[i] = ramp(0.015f, 0.055f, (0.6f * c.b - c.a) / std::max(c.l, 0.12f));
-    }
-    const Plane patch = blurred(green, 2.5f);
-    if (quantile(patch, 0.15f) < 0.12f && quantile(patch, 0.95f) > 0.25f)
-      m.blades = blurred(green, 0.7f);
+    for (float& f : sum) f /= all;
+    m.habit[i] = std::bit_cast<Habit>(sum);
+    m.blades.v[i] =
+        ramp(0.35f, 0.7f,
+             share[static_cast<size_t>(Kind::grass)].v[i] + (hint == Kind::grass ? 0.25f : 0.0f));
   }
   const Flow f = flow_of(source, 3.5f, 1.0f);
   m.fibre_x = f.x;
