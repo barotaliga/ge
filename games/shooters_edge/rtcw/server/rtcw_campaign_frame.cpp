@@ -100,6 +100,7 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     c.cries[static_cast<size_t>(j.slot)] = RtcwCry{};
     c.dodged_at[static_cast<size_t>(j.slot)] = kRtcwNever;
     c.waking[static_cast<size_t>(j.slot)] = false;
+    c.dismounting[static_cast<size_t>(j.slot)] = false;
     rtcw_anims_wear(game.anims, j.slot, rtcw_skin_figure(cast.setup.skin));
     if (rtcw_anims_knows(game.anims, j.slot, gc::kRtcwEventRoll))
       cast.setup.flags |= gc::kRtcwCastRolls;
