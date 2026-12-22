@@ -248,6 +248,8 @@ class RtcwScriptHost {
     std::string bad;
     const bool done = rtcw_mission_objective(c_.mission, a.text, player_alive(), notice, bad);
     if (!bad.empty()) fault(s.name + ": " + a.name + " " + a.text + ": " + bad);
+    // The notebook has something new to read: an objective met.
+    if (notice) c_.scene.settings.push_back({"cg_yougotmail", "2"});
     return done;
   }
 

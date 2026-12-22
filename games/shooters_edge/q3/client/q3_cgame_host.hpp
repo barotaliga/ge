@@ -73,6 +73,8 @@ struct Q3Cgame {
   int32_t catcher = 0;                // what it says takes the keys
   int32_t weapon_choice = 0;          // the value it set to go with the player's commands
   float sensitivity = 1;
+  std::string level;       // the map of the game state it started from
+  int32_t newest_ms = -1;  // the newest snapshot's time at its last frame, -1 before one
 };
 
 // Loads `file`; false with the reason when it is not a module the VM runs.
@@ -84,6 +86,9 @@ bool q3_cgame_start(Q3Cgame& cg, const net::Q3ServerStream& stream, int32_t serv
 // One frame drawn at `server_time` (ms), `real_ms` the wall clock it reads; `watching` a recording.
 bool q3_cgame_frame(Q3Cgame& cg, const net::Q3ServerStream& stream, int32_t server_time,
                     int32_t real_ms, bool watching, Q3CgameFrame& out);
+// Whether the server has begun another game since the module started (its next map, or the same one
+// again with its clock run back): what the module holds is of the last, so it must start over.
+bool q3_cgame_left_behind(const Q3Cgame& cg, const net::Q3ServerStream& stream);
 // A console line it may claim (one of `cg.commands`): true when it took it.
 bool q3_cgame_console(Q3Cgame& cg, std::span<const std::string_view> words, Q3CgameFrame& out);
 // The name a handle stands for, "" for none.

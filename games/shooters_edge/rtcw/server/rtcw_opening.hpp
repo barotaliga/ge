@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
@@ -52,6 +53,9 @@ void rtcw_level_resumed(RtcwGameRules& r);
 
 // The level saved into `slot` of the player's saves, nobody asked whether it can be.
 void rtcw_keep_save(RtcwGameRules& r, std::string slot);
+// The host's `savegame <name>` in `words`: the game saved under that name, or why it cannot be on
+// the console. False when they are no such words.
+bool rtcw_save_ordered(RtcwGameRules& r, const std::vector<std::string_view>& words);
 
 // Whether nobody can be hurt now: the level has not begun, or is being left.
 bool rtcw_out_of_play(const RtcwGameRules& r);

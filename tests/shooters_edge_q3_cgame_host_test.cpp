@@ -33,7 +33,7 @@ namespace sv = shooters_edge::server;
 
 // Where the module keeps the records it is handed.
 constexpr int32_t kScreen = 1024, kState = 12400, kSnap = 32512, kNum = 86300, kTime = 86304,
-                  kHandle = 86308, kDataEnd = 86400;
+                  kHandle = 86308, kLimit = 86328, kDataEnd = 86400;
 
 void call(gp::QvmAsm& m, int32_t n) { m.op(gp::kOpConst, -(n + 1)).op(gp::kOpCall).op(gp::kOpPop); }
 // A call whose answer is stored at `to`.
@@ -57,7 +57,7 @@ std::vector<uint8_t> test_module(bool with_bad_call = false) {
     return at;
   };
   const int32_t hello = text("the test client game is here\n"), picture = text("gfx/2d/test"),
-                model = text("models/missing.md3");
+                model = text("models/missing.md3"), limit = text("fraglimit");
   m.bss = 4096;
   const auto when = [&](int32_t command) {
     m.op(gp::kOpLocal, 72).op(gp::kOpLoad4).op(gp::kOpConst, command);
@@ -77,6 +77,12 @@ std::vector<uint8_t> test_module(bool with_bad_call = false) {
   call(m, 50);
   call_into(m, 39, kHandle, {picture});
   call_into(m, 37, kHandle + 4, {model});
+  // A limit of the server's, printed.
+  m.op(gp::kOpConst, limit).op(gp::kOpArg, 8).op(gp::kOpConst, kLimit).op(gp::kOpArg, 12);
+  m.op(gp::kOpConst, 16).op(gp::kOpArg, 16);
+  call(m, 6);
+  m.op(gp::kOpConst, kLimit).op(gp::kOpArg, 8);
+  call(m, 0);
   if (with_bad_call) call(m, 95);
   give(0);
   m.patch(skip, m.here());
@@ -111,7 +117,7 @@ std::vector<uint8_t> test_module(bool with_bad_call = false) {
 
 net::Q3ServerStream test_stream() {
   net::Q3ServerStream st;
-  st.game.strings[0] = "\\mapname\\q3dm17";
+  st.game.strings[0] = "\\mapname\\q3dm17\\fraglimit\\20";
   st.game.client = 3;
   net::Q3Snapshot s;
   s.valid = true;
@@ -159,6 +165,7 @@ TEST(the_client_game_starts_reads_its_records_and_draws_what_it_was_told) {
   client::Q3CgameFrame frame;
   CHECK_MSG(client::q3_cgame_start(cg, st, 5, 0, st.game.client, frame), cg.fault);
   CHECK(frame.printed.find("the test client game is here") != std::string::npos);
+  CHECK(frame.printed.ends_with("20"));  // the server's limit, which the console does not hold
   CHECK(client::q3_cgame_name(cg, client::Q3CgameName::picture, 1) == "gfx/2d/test");
   CHECK(client::q3_cgame_name(cg, client::Q3CgameName::model, 1).empty());  // missing: no handle
   frame.clear();
@@ -202,6 +209,27 @@ TEST(a_snapshot_the_stream_no_longer_holds_is_not_handed_over) {
   frame.clear();
   CHECK(client::q3_cgame_frame(cg, st, 1234, 50, true, frame));
   CHECK(bits(frame.pictures.at(0).s1) == 0);
+}
+
+// The server's next map, or the same one with its clock run back: the module of the last game is
+// left behind and starts over, instead of stopping on a snapshot older than the one it holds.
+TEST(the_servers_next_game_leaves_the_client_game_behind) {
+  ge::console::Cvars cvars(false);
+  client::Q3Cgame cg;
+  std::string error;
+  CHECK_MSG(client::q3_cgame_load(cg, test_module(), lend(cvars), error), error);
+  net::Q3ServerStream st = test_stream();
+  client::Q3CgameFrame frame;
+  CHECK(client::q3_cgame_start(cg, st, 5, 0, 0, frame));
+  CHECK(client::q3_cgame_frame(cg, st, 1234, 50, true, frame));
+  CHECK(!client::q3_cgame_left_behind(cg, st));
+  st.newest.server_time = 1300;
+  CHECK(!client::q3_cgame_left_behind(cg, st));
+  st.newest.server_time = 64;
+  CHECK(client::q3_cgame_left_behind(cg, st));
+  st.newest.server_time = 1300;
+  st.game.strings[0] = "\\mapname\\q3dm1";
+  CHECK(client::q3_cgame_left_behind(cg, st));
 }
 
 // cg_widehud: a module told a 4:3 screen 960 wide has its frame moved onto the 1280 one.
@@ -255,6 +283,26 @@ TEST(the_shared_helpers_answer_settings_the_date_and_the_entity_text) {
   CHECK(sv::q3vm::word(m, 2) == "b c");
   CHECK(sv::q3vm::word(m, 5).empty());
   CHECK(sv::q3vm::words_after_first(m) == "a b c");
+}
+
+// The game's own spelling of a setting of ours reads in the game's values, and a module's default
+// for it leaves the player's alone: read as nothing, "draw the screen" was 0 and a mod's HUD was
+// blank.
+TEST(a_setting_spelled_with_the_games_own_values_reads_in_them) {
+  ge::console::Cvars cvars(false);
+  cvars.add({.name = "scr_draw2d", .fallback = "2"});
+  cvars.add({.name = "crosshair_size", .fallback = "1"});
+  CHECK(cvars.add_mapped_synonym("cg_draw2D", "scr_draw2d", {{"0", "0"}, {"1", "2"}}));
+  CHECK(cvars.add_scaled_synonym("cg_crosshairSize", "crosshair_size", 24));
+  cvars.set("crosshair_size", "2", ge::console::Source::code);
+  sv::Q3ModuleCore m;
+  m.host.cvars = &cvars;
+  CHECK(sv::q3vm::setting_value(m, "cg_draw2D") == "1");
+  sv::q3vm::register_setting(m, 0, "cg_crosshairSize", "24");
+  CHECK(sv::q3vm::setting_value(m, "cg_crosshairSize") == "48");
+  cvars.set("scr_draw2d", "0", ge::console::Source::code);
+  sv::q3vm::register_setting(m, 0, "cg_draw2D", "1");
+  CHECK(sv::q3vm::setting_value(m, "cg_draw2D") == "0");
 }
 
 TEST(a_script_source_hands_out_its_tokens_through_the_preprocessor) {

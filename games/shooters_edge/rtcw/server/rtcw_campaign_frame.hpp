@@ -279,7 +279,13 @@ struct RtcwScene {
   struct Setting {
     std::string name, value;
   };
+  // `entity` hangs on the point `tag` of `on`'s model from now on.
+  struct Hanging {
+    int32_t entity = 0, on = 0;
+    std::string tag;
+  };
   std::vector<Loop> loops;
+  std::vector<Hanging> hangings;
   std::vector<std::string> words;  // sent to every client, in order
   std::vector<std::string> music;  // the tracks to follow the one playing: the last counts
   std::vector<Setting> settings;
@@ -296,13 +302,18 @@ struct RtcwCampaign {
   RtcwLeaveNow leave = RtcwLeaveNow::kNothing;  // what the last frame's mission tick said
   // The level has not begun: its characters join, and nothing else goes on (rtcw_opening.hpp).
   bool gathering = false;
+  bool warriors_sink = false;  // dead warrior zombies sink away: the last level raises many
+  std::string track;           // the music the clients were last told to play; empty: the map's own
   RtcwLuggage carried;  // what the player takes to the next level, once this one is being left
   int32_t waiting = 0;  // commands finished at once, their step not in yet
   std::vector<std::string> faults;  // scripts that could not go on
+  size_t faults_told = 0;           // of those, how many the host's console has been told
   ge::core::Rng rng = ge::core::make_rng(1);
   std::vector<RtcwCampaignCast> casts;             // in spawn order
   std::vector<int32_t> cast_of;                    // by spawner number: its cast, -1 for none
   std::array<int32_t, kRtcwWatchSlots> cast_in{};  // by client slot: its cast, -1 for none
+  // By client slot, how deep in water its last move left it: 1 the feet, 2 the middle, 3 the eyes.
+  std::array<int32_t, kRtcwWatchSlots> depths{};
   RtcwCastQueue queue;
   std::array<RtcwWatchMind, kRtcwWatchSlots> minds{};
   RtcwWatchCursor watch;

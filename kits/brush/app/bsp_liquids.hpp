@@ -23,10 +23,12 @@
 // ge:keywords bsp brush liquids water lava slime body volume hull v2 add_bsp_liquids
 // ge:keywords pool-site pool_site wind-exposure shelter still-pool depth room-light light_rooms
 // ge:keywords water-pace pool-pace r_water_speed relay_liquid_pace slow-water
-// ge:keywords pool_in_view pool_may_show mirror-pick
+// ge:keywords pool_in_view pool_may_show pool_surface mirror-pick
 // ge:skill brush water render
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -66,6 +68,8 @@ struct LiquidRows {
   // The slime drawn murky and grimy (a dark green ooze, scummed, dirtied, things afloat, a faint
   // glow) like the classic maps', not the toxic row's bright opaque green; false: the row's look.
   bool murky_slime = true;
+  // Each pool of slime the colour its map paints it (`paint_of`), not `slime_grime`'s.
+  bool slime_painted = false;
   struct Grime {
     double murk = 1;       // how thick the ooze is to see into: 0 clearish, 1 murky, 2 opaque
     double scum = 0.35;    // the share a scum covers
@@ -100,6 +104,15 @@ struct LiquidRows {
 // its slime a bright green ooze that lights itself.
 LiquidRows rows_of(Family family);
 
+// The colour a map paints a pool's top (linear light): its texture's, the bright texels counting
+// for the most.
+water::Rgb paint_of(const Scene& scene, const LiquidPatch& p);
+
+// How much of the melt's and its haze's glow a family's lava shows (`rows_of`, bsp_fog.hpp).
+constexpr double lava_share(Family family) {
+  return family == Family::v38 || family == Family::v46 ? 0.2 : 1.0;
+}
+
 // What the map says of a pool, worked out once (`pool_site`).
 struct PoolSite {
   double depth = 0;     // m: the deepest the liquid reaches under its top
@@ -110,6 +123,7 @@ struct PoolSite {
   // Open air under its water somewhere (no bed: a pool a player drops through to a room below),
   // so its underside is seen from there (render/water.hpp's WaterDraw::open_below).
   bool open_below = false;
+  water::Rgb paint{};  // a slime's own colour (`paint_of`), where the rows paint it
 };
 
 struct LiquidWorld {
@@ -147,6 +161,11 @@ double open_sky_of(const Map& map, const LiquidPatch& patch);
 // The pool's depth, whether open air lies under it, its sky, its share of the wind from `from`
 // (rad, the bearing it blows from) and its bed's light, read off `map`.
 PoolSite pool_site(const Map& map, const LiquidPatch& patch, double from);
+
+// One light over each pool of lava or slime that several patches make (a channel round a walkway,
+// drawn as rectangles): the sky's share and the bed's light, by area. Each its own, the rectangles
+// showed as strips.
+void share_pool_light(LiquidWorld& lw);
 
 // The share of a pool's top the sun reaches along `sun` (unit, toward it): points on a grid over
 // it from which the way to the sun meets the sky before a wall.
@@ -191,16 +210,26 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
 // metres): the water body whose box holds it, or the nearest over it (a flooded passage beyond
 // the top's box); -1 in the air or in lava or slime. render/water.hpp's `prepare_water` takes it.
 int eye_water_body(const Map& map, const LiquidWorld& world, const double eye[3]);
-// Whether a pool can be on screen at all: false only when its box at `level` (as `pool_in_view`'s)
-// lies wholly past a side of the view, or no leaf at its surface is in the eye's potentially
-// visible set. A frame that shows no pool draws no mirror.
-bool pool_may_show(const Map& map, const float box[4], double level, const float view_proj[16],
+// What the map alone says of a pool's surface: the plane y = `level` over `box` (x0, z0, x1, z1,
+// m). Made once a pool (it asks every leaf of the map) and kept for the two below, asked each
+// frame.
+struct PoolSurface {
+  static constexpr int kSide = 10;  // samples a side
+  std::array<float, 4> box = {};
+  double level = 0;
+  std::vector<int32_t> clusters;                        // of the leaves at it, once each
+  std::array<uint8_t, size_t{kSide} * kSide> wet = {};  // 1 where a sample is over the liquid
+};
+PoolSurface pool_surface(const Map& map, const float box[4], double level);
+// Whether a pool can be on screen at all: false only when its box lies wholly past a side of the
+// view, or no leaf at its surface is in the eye's potentially visible set. A frame that shows no
+// pool draws no mirror.
+bool pool_may_show(const Map& map, const PoolSurface& pool, const float view_proj[16],
                    const double eye[3]);
-// How much of the view a pool fills (its solid angle, sr, about): the plane y = `level` over
-// `box` (x0, z0, x1, z1, m) sampled where the map holds liquid just under it, each part counted
+// How much of the view a pool fills (its solid angle, sr, about): each wet part of it counted
 // where `view_proj` (camera-relative metres to clip) shows it and no wall stands between it and
 // `eye` (m). 0: out of sight. Which pool a frame's one planar mirror is worth drawing for.
-double pool_in_view(const Map& map, const float box[4], double level, const float view_proj[16],
+double pool_in_view(const Map& map, const PoolSurface& pool, const float view_proj[16],
                     const double eye[3]);
 
 }  // namespace ge::brush::app

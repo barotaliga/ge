@@ -8,6 +8,7 @@
 #include "shooters_edge/q2/net/q2_game_internal.hpp"
 
 #include <ctime>
+#include <utility>
 
 namespace shooters_edge::net {
 
@@ -121,6 +122,10 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->host = static_cast<cl::ListenHost*>(c.host);
   if (g->host != nullptr) {
     if (g->host->files != nullptr) g->files = *g->host->files;
+    // The folder the window's files are of: a mission pack's rules play its maps.
+    if (const std::string own = std::filesystem::path(g->files.folder).filename().string();
+        mod.empty() && !own.empty())
+      g->folder = own;
   } else if (!cl::open_game_dir(c.root, g->folder, g->files, error, *q2)) {
     return nullptr;
   }
@@ -620,7 +625,8 @@ bool save_words(Game& g, const std::vector<std::string>& w, std::string& out) {
 }
 
 // The map the rules asked for (an intermission's end, `map`, `changelevel`, `restart`) loaded and
-// the rules started on it, the clients told; a map that cannot be read starts this one again.
+// the rules started on it, the clients told; a map that cannot be read starts this one again (an
+// intermission has nowhere else to go), but one typed at the console leaves the level as it is.
 // An exit's shows come first (take_shows).
 void change_level(Game& g) {
   sv::RulesCommon& s = *g.rules;
@@ -655,6 +661,7 @@ void change_level(Game& g) {
       if (!g.repo_failed.empty()) {
         if (g.net) g.net->log.push_back("the level stays on " + g.map->name + ": " + g.repo_failed);
         s.pending_map.clear();
+        g.typed_map.clear();
       }
       return;
     }
@@ -663,14 +670,20 @@ void change_level(Game& g) {
     next = cl::load_remixed_map(g.files, asked, &g.remix, error);
     if (next) mend(g, *next);
   }
+  if (next && next->spec.brushes == nullptr) {
+    error = "maps/" + asked + ".bsp is not a map of Quake II's family";
+    next.reset();
+  }
+  const bool typed = std::exchange(g.typed_map, "") == asked;
+  if (!next && typed) {  // a name mistyped at the console: the level being played goes on
+    if (g.net) g.net->log.push_back("the level stays on " + g.map->name + ": " + error);
+    s.pending_map.clear();
+    return;
+  }
   if (!g.mode.empty()) {  // gamemode: the three modes set together for the map that starts
     g.rules.console(std::string("deathmatch ") + (g.mode == "dm" ? "1" : "0"));
     g.rules.console(std::string("coop ") + (g.mode == "coop" ? "1" : "0"));
     g.mode.clear();
-  }
-  if (next && next->spec.brushes == nullptr) {
-    error = "maps/" + asked + ".bsp is not a map of Quake II's family";
-    next.reset();
   }
   if (s.pending_change != sv::MapChange::restart)
     q2_votes_map_over(g.votes);  // a vote's restart keeps them

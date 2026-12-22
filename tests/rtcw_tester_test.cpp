@@ -1,0 +1,160 @@
+// The tester of Return to Castle Wolfenstein's campaign (rtcw/server/rtcw_tester.hpp) and his ways
+// (rtcw_tester_way.hpp), on a passage that holds one of everything a level puts in the way: a step,
+// a ledge to jump up, a drop, a beam to duck under, a door, boards to break and a ladder.
+//
+// ge:summary Tests: Return to Castle Wolfenstein's tester finds his way and plays a level through
+// ge:keywords rtcw tester playthrough pathfinding ladder crouch jump door breakable test
+// ge:skill shooter bots testing
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "brush/read.hpp"
+#include "brush/trace.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/rtcw/server/rtcw_tester.hpp"
+
+namespace {
+
+namespace br = ge::brush;
+namespace gc = ge::classic;
+namespace sv = shooters_edge::server;
+using sv::sh::Vec3f;
+
+struct Box {
+  float x0, x1, z0, z1;
+  int32_t flags = 0;
+};
+// The passage along +x, 128 wide between walls.
+constexpr std::array<Box, 6> kPassage = {{
+    {-100, 1300, -32, 0},                       // the floor
+    {200, 300, 0, 16},                          // a step
+    {300, 400, 0, 52},                          // a ledge a jump up, and a drop behind it
+    {500, 540, 52, 500},                        // a beam
+    {1000, 1300, 0, 200, gc::kRtcwSurfLadder},  // a cliff with a ladder up its face
+    {1290, 1300, 200, 500},                     // the end
+}};
+constexpr Vec3f kTop{1150, 0, 224};
+
+br::WorldBrush brush(const Box& b, float y0 = -64, float y1 = 64) {
+  const float lo[3] = {b.x0, y0, b.z0}, hi[3] = {b.x1, y1, b.z1};
+  br::WorldBrush made = br::box_brush(lo, hi);
+  for (br::WorldSide& side : made.sides) side.flags = b.flags;
+  return made;
+}
+
+class Passage {
+ public:
+  explicit Passage(std::string_view door_keys = "", std::string_view more = "") {
+    br::BrushWorld world;
+    world.models.resize(1);
+    for (const Box& b : kPassage) world.models[0].push_back(brush(b));
+    const Box whole{-100, 1300, -32, 500};
+    world.models[0].push_back(brush(whole, -80, -64));
+    world.models[0].push_back(brush(whole, 64, 80));
+    world.models[0].push_back(brush({-116, -100, -32, 500}));
+    world.models.push_back({brush({700, 712, 1, 120})});
+    world.models.push_back({brush({800, 808, 1, 499})});
+    std::string text = R"({"classname" "worldspawn"}
+{"classname" "info_player_start" "origin" "0 0 24"}
+{"classname" "func_explosive" "model" "*2" "health" "5" "spawnflags" "4" "type" "wood"}
+{"classname" "ai_trigger" "ainame" "player" "target" "reached" "origin" "1150 0 224"}
+{"classname" "func_door" "model" "*1" "angle" "-1" "wait" "-1")";
+    text += std::string(door_keys) + "}" + std::string(more);
+    std::string why;
+    std::vector<uint8_t> bytes;
+    CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
+    CHECK_MSG(br::read_bsp(bytes, &map_, &why), why);
+    tracer_ = std::make_unique<br::BrushTracer>(map_);
+    r->set.max_clients = 2;
+    r->set.map_name = "passage";
+    CHECK_MSG(sv::rtcw_rules_start(*r, text, sv::rtcw_brush_collide(*tracer_), 1000, 5), r->fault);
+    CHECK(sv::rtcw_rules_connect(*r, 0, "\\name\\BJ\\cg_autoactivate\\1", true).empty());
+    sv::rtcw_rules_begin(*r, 0);
+    r->campaign.gathering = false;
+    r->game.clients[0].origin[2] = 24.125f;
+    sv::rtcw_rules_frame(*r, now_ += 50);
+  }
+  std::vector<sv::RtcwWayPoint> way(Vec3f to) {
+    const Vec3f wide{8, 8, 8};
+    return sv::rtcw_way_find(*r, ways, 0, to - wide, to + wide);
+  }
+  // Played by `t` for at most `ms`, till its plan is through or it finds a fault.
+  void play(sv::RtcwTester& t, int32_t ms) {
+    for (const int32_t end = now_ + ms; now_ < end && t.step < t.plan.size() && t.fault.empty();) {
+      sv::rtcw_rules_frame(*r, now_ += 50);
+      sv::rtcw_tester_hears(*r, t, 0);
+      sv::rtcw_rules_move(*r, 0, sv::rtcw_tester_think(*r, t, 0));
+    }
+  }
+
+  std::unique_ptr<sv::RtcwGameRules> r = std::make_unique<sv::RtcwGameRules>();
+  sv::RtcwWays ways;
+
+ private:
+  br::Map map_;
+  std::unique_ptr<br::BrushTracer> tracer_;
+  int32_t now_ = 1000;
+};
+
+bool goes(const std::vector<sv::RtcwWayPoint>& way, sv::RtcwGait gait) {
+  return std::ranges::any_of(way, [&](const sv::RtcwWayPoint& p) { return p.gait == gait; });
+}
+
+constexpr std::array<sv::RtcwTesterStep, 1> kUp = {{{sv::RtcwTesterGoal::kPlace, "up", kTop}}};
+
+}  // namespace
+
+TEST(his_way_has_every_gait_the_passage_asks_for) {
+  Passage p;
+  const auto way = p.way(kTop);
+  CHECK(!way.empty());
+  for (const sv::RtcwGait gait : {sv::RtcwGait::kWalk, sv::RtcwGait::kJump, sv::RtcwGait::kFall,
+                                  sv::RtcwGait::kCrouch, sv::RtcwGait::kClimb})
+    CHECK(goes(way, gait));
+  CHECK(way.front().at.x == 0 && way.back().at.z > 200);
+  // The level is felt out once: the same way asked for again looks at his own place alone.
+  const int32_t felt = p.ways.felt;
+  CHECK(p.way(kTop).size() == way.size() && p.ways.felt == felt + 1);
+}
+
+TEST(a_door_nobody_opens_ends_the_way) {
+  Passage p(R"( "key" "-1")");
+  CHECK(p.way({600, 0, 24}).size() > 10);
+  CHECK(p.way(kTop).empty());
+}
+
+TEST(he_plays_the_passage_to_its_end) {
+  Passage p;
+  sv::RtcwTester t;
+  t.plan = kUp;
+  p.play(t, 60'000);
+  CHECK(t.fault.empty() && t.step == 1 && t.step_ms.size() == 1);
+  CHECK(t.shots > 0 && p.r->door_parts.opened == 1);
+}
+
+TEST(a_plan_the_level_does_not_hold_is_a_fault) {
+  Passage p;
+  constexpr std::array<sv::RtcwTesterStep, 1> kNowhere = {
+      {{sv::RtcwTesterGoal::kTrigger, "nowhere", {}}}};
+  sv::RtcwTester t;
+  t.plan = kNowhere;
+  p.play(t, 1000);
+  CHECK(t.fault.find("nowhere") != std::string::npos);
+  CHECK(sv::rtcw_tester_plan("escape1").size() == 17 && sv::rtcw_tester_plan("hall").empty());
+}
+
+TEST(he_gives_up_on_what_he_sees_but_cannot_reach) {
+  Passage p("", R"({"classname" "item_health_large" "origin" "150 0 180" "spawnflags" "1"})");
+  p.r->game.clients[0].stats[gc::kRtcwStatHealth] = 50;
+  sv::RtcwTester t;
+  t.plan = kUp;
+  p.play(t, 60'000);
+  CHECK(t.given_up.size() == 1 && t.step == 1);
+}

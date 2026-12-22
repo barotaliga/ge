@@ -105,8 +105,11 @@ void draw_scores(ge::ui::DrawList& dl, const Listen& l, const shooters_edge::men
                  bool teams_held, bool show_pause, double print_speed, float bar_unit) {
   const CampaignView& c = l.campaign;
   // The game paused (`pause`): its picture, over whatever else is drawn below.
-  if (show_pause && l.campaign_host && l.server != nullptr && l.server->paused)
-    menu::draw_plaque(dl, art, w, h, "pause");
+  // Rules with their own campaign in the listen server (Quake II's) have it a little lower.
+  const bool own_rules =
+      l.rules != nullptr && l.rules->calls != nullptr && l.rules->calls->own_words;
+  if (show_pause && (l.campaign_host || own_rules) && l.server != nullptr && l.server->paused)
+    menu::draw_plaque(dl, art, w, h, "pause", !l.campaign_host);
   if (l.campaign_host && c.end == LevelEnd::intermission) {
     menu::draw_intermission(dl, art, w, h, level_stats_of(l));
     return;

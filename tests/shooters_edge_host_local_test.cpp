@@ -53,6 +53,8 @@ TEST(the_windows_own_server_opens_from_an_ask_says_its_lines_and_stops) {
   CHECK(s.run.server()->frame >= 1);
   // The cfg's set reached the server's console.
   CHECK(s.run.server()->config.maxclients == 5);
+  // Nobody is held to a command a second in a player's own window.
+  CHECK(s.run.server()->config.created.at("sv_floodprotect") == "0");
   cl::local_stop(s);
   CHECK(!cl::local_running(s) && s.port == 0);
   cl::local_stop(s);  // nothing when none runs
@@ -103,6 +105,11 @@ TEST(the_administrators_words_reach_the_windows_own_server_and_no_other) {
   con.run_now("sv echo from-the-window");
   cl::local_frame(s, con);
   CHECK(printed(con, "from-the-window"));
+  // What players say to each other is not repeated on the host's console: it hears its own.
+  s.lines.emplace_back("(Red\x19): the other side's plan", false);
+  cl::local_frame(s, con);
+  CHECK(!printed(con, "the other side's plan"));
+  CHECK(s.lines.empty());
   // Left running: the server closes with `s`, its last lines said to nobody.
   fs::remove_all(root);
 }

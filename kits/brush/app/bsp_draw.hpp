@@ -920,10 +920,12 @@ struct BspDraw {
   // Over the lightmaps: each dynamic light's cube (its first layer, -1 none) and the cube's far,
   // m, so the lightmaps' own path shadows it (bsp.wgsl's dynamic_light).
   std::vector<std::array<float, 2>> dynamic_cubes;
-  // This frame's: whether a sky face can be on screen (`sky_may_show`). When not, the passes that
+  // This frame's: whether a sky face can be on screen (`kinds_may_show`). When not, the passes that
   // fill the sky's pixels have none: "bsp.sky" and "bsp.veil" are empty, and the caller may leave
   // out its own (the far land, the sky, the clouds).
   bool sky_shown = true;
+  // Whether a see-through face drawn here can be: when not, there is no "bsp.liquids" pass.
+  bool over_shown = true;
   // The scene's lava lights and teleporters' lights (made once).
   std::vector<PointLight> lava, slime, portals;
   std::vector<PointLight> lava_points, slime_points;  // this frame's, at the options' strengths
@@ -1021,7 +1023,9 @@ void encode_bsp(const BspDraw& draw, const gpu::PipelineSet& pipelines, render::
                 wgpu::CommandEncoder& encoder, const render::FrameTargets& targets,
                 const render::FrameGroup& frame, bool with_over = true);
 // "bsp.liquids" alone (`encode_bsp` with `with_over` false drew the rest): the see-through faces
-// blended over the frame as it is, the depth tested and kept. Nothing when none is see-through.
+// blended over the frame as it is, the depth tested and kept. Nothing when none is see-through or
+// none can be on screen (`over_drawn`).
+bool over_drawn(const BspDraw& draw);
 void encode_bsp_over(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                      const render::FrameTargets& targets, const render::FrameGroup& frame);

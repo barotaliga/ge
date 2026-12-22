@@ -3728,7 +3728,13 @@ fn lit_face(albedo: vec3f, e: vec3f) -> vec3f {
     // be nearly five times its light and a pure blue fourteen: both bleach to pink and white).
     l *= min(max(l.r, max(l.g, l.b)) / max(dot(l, kLuma), 1e-4), kColourLift);
   }
-  return srgb_to_linear(linear_to_srgb(albedo) * l);
+  var shown = linear_to_srgb(albedo) * l;
+  if (bsp.faces.w < 0.0) {
+    // The display held no more than its white: a lamp's face under its own light went to twenty
+    // times white here, and the tone curve bleached its yellow to pink. Its hue is kept instead.
+    shown /= max(1.0, max(shown.r, max(shown.g, shown.b)));
+  }
+  return srgb_to_linear(shown);
 }
 
 fn srgb_to_linear(c: vec3f) -> vec3f {

@@ -230,6 +230,12 @@ TEST(rtcw_cast_block_one_search_a_frame_on_the_ground) {
   ask.ps.ground_entity = gc::kRtcwEntityNone;
   CHECK(!sv::rtcw_cast_avoid(air, shared, ask, host_of(f), rng, at));  // in the air
   CHECK(air.search_after == 0);
+  // Water about its middle bears it as the ground does.
+  sv::RtcwBlockHost afloat = host_of(f);
+  afloat.run.depth = 1;
+  CHECK(!sv::rtcw_cast_avoid(air, shared, ask, afloat, rng, at));
+  afloat.run.depth = 2;
+  CHECK(sv::rtcw_cast_avoid(air, shared, ask, afloat, rng, at));
 }
 
 TEST(rtcw_cast_block_after_a_move_sides_making_way_and_movers_used) {

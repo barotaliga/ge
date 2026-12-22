@@ -117,6 +117,8 @@ bool start_map(Listen& l, std::string& error);
 // The campaign host's map loader: the map read ahead when it is the one asked for, else read from
 // the search path. The listen keeps it (the spec's models point into it) until the next call.
 bool campaign_map(void* ctx, const std::string& name, sv::MapSpec& out, std::string& error);
+// The map `name` read into `Listen::next` (`ctx` the Listen), for `campaign_map` to hand over.
+bool campaign_read_ahead(void* ctx, const std::string& name, std::string& error);
 
 // The campaign's map now playing, as the listen's: the server, its sets, the player's arrival.
 void campaign_entered(Listen& l);

@@ -116,7 +116,10 @@ int32_t hand_text(ModuleCore& m, int32_t to, int32_t size, std::string_view what
 float as_float(int32_t bits);
 
 // Settings (see the header's comment); each answers the call's 0.
+// A name that spells a setting of ours with values or units of its own (a mapped or scaled synonym)
+// reads in them, and is there already: a module's default never overwrites the player's.
 std::string setting_value(ModuleCore& m, std::string_view name);
+bool has_setting(ModuleCore& m, std::string_view name);
 int32_t register_setting(ModuleCore& m, int32_t record, std::string name,
                          const std::string& fallback);
 int32_t refresh_setting(ModuleCore& m, int32_t record);

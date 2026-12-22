@@ -313,6 +313,8 @@ struct ServerGame {
   const char* default_map = "";
   // The name in the browser and the lobby while nothing sets `sv_hostname` (null: "server").
   const char* default_hostname = nullptr;
+  // How long a silent client keeps its slot while nothing sets `sv_timeout`, s.
+  double default_timeout_s = ServerConfig{}.timeout_s;
   const char* base_dir = "base";    // the base game directory, whose server.cfg is read first
   const GameRule* rules = nullptr;  // the game's own rules, `rule_count` of them
   int rule_count = 0;
@@ -352,6 +354,12 @@ struct ServerGame {
   // other than the dedicated one (main.cpp) copies the settings into `Server::config.speed` each
   // frame for the change to be seen. Null: the game need not know.
   void (*speed)(void* game, const loop::GameSpeed& speed) = nullptr;
+  // THE CORE'S SETTINGS CHANGED while the game runs (`server_configured`): `config` as it stands
+  // now (the password, the name, the timeout, the rates, the flood rule), for a game that copied
+  // any of them at `create`. Called after any setting is set, so it may find nothing new; `config`
+  // is only good for the call. False with `error` (what is wrong with the value, for the operator)
+  // changes nothing: the game keeps all it had. Null: a change waits for the next `create`.
+  bool (*configured)(void* game, const ServerConfig& config, std::string& error) = nullptr;
   // The game's slots changed to `seats` while it runs (`server_set_seats`: a dedicated server's
   // `sv_maxclients` taken at a map change). False with `error` keeps the count it has (a player in
   // a slot past it). Null: the core's seats alone change.
@@ -476,6 +484,12 @@ struct ServerGame {
   // game is always in its match.
   LobbyPhase (*phase)(const void* game) = nullptr;
 
+  // What the running match plays by for the declared rule `name` (`rules`): its own value as text,
+  // "" when it has none to say. A rule nobody set is empty on the console, and a vote or the map
+  // may move the match's value past it, so the rule's name typed alone says this one too where it
+  // differs (main.hpp's rule_note). Null: the console's value is the whole answer.
+  std::string (*rule_now)(const void* game, const char* name) = nullptr;
+
   // THE SETTINGS SHEET (sheet.hpp): what the player in `slot` may read and change of the server
   // now (its map, mode, limits, rules and aids, each with how it changes), for a client's server
   // settings page. The game sends it to its clients in its own protocol; a listen server's window
@@ -567,6 +581,13 @@ bool server_open(Server& s, const ServerGame& game, const ServerConfig& config,
 bool server_bots_alone(const Server& s);
 // One frame: the game's, then the network at the frame's time.
 void server_frame(Server& s);
+// `config` taken by the running server and told to its game (ServerGame::configured): the status,
+// the listing, the remote console, the recordings and the game itself go by the new values from
+// here. What a server is opened with stays as it was until the next `server_open`: the map, the
+// seats
+// (`server_set_seats`), the bots, the seed and `sv_visibility`. False with `error` when the core or
+// the game refuses a value; the server then keeps every value it had.
+bool server_configured(Server& s, const ServerConfig& config, std::string& error);
 // The seats changed to `seats` while the server runs: the game's (ServerGame::set_seats), the
 // core node's slots, the session's seats and the count its listing shows, and `config.maxclients`.
 // False with `error` (the game's, a count outside 1..its most, fewer than its bots, a seat past

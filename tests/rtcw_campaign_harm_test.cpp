@@ -115,6 +115,23 @@ TEST(it_dies_once_drops_its_weapon_and_uses_its_targets) {
   CHECK(!w.c.cast_fresh[1] && w.c.lives[1].down());
 }
 
+TEST(a_dead_warrior_sinks_away_where_the_level_says_so) {
+  for (const bool sinks : {false, true}) {
+    Post w("ai_warzombie");
+    w.c.warriors_sink = sinks;
+    w.hit(w.health() + 5);
+    const int32_t died = w.game.level_time;
+    w.run(sv::kRtcwSinksAfterMs + sv::kRtcwSinksMs);
+    CHECK(w.c.casts[0].slot == 1 && w.game.ents[1].r.linked);
+    CHECK(w.game.ents[1].s.effect_times[2] == (sinks ? died + sv::kRtcwSinksAfterMs : 0));
+    w.run(100);
+    CHECK(w.c.casts[0].slot == (sinks ? -1 : 1) && w.c.cast_in[1] == (sinks ? -1 : 0));
+    CHECK(w.game.ents[1].r.linked == !sinks && w.c.queue.taken[1] == !sinks);
+    w.run(1000);  // the level goes on without it
+    CHECK(w.c.faults.empty() && w.c.casts[1].slot == 2);
+  }
+}
+
 TEST(a_zombie_rises_when_its_place_is_free) {
   Post w("ai_zombie");
   w.game.clients[1].move_type = gc::kRtcwMoveDead;
@@ -147,6 +164,10 @@ TEST(who_may_harm_whom) {
         sv::rtcw_campaign_may_harm(soldiers.c, 1, 0));
   Post lopers("ai_loper", "", "ai_loper");
   CHECK(!sv::rtcw_campaign_may_harm(lopers.c, 1, 2) && sv::rtcw_campaign_may_harm(lopers.c, 0, 1));
+  // Both hum from the moment they join; a soldier makes no such sound.
+  CHECK(lopers.c.scene.loops.size() == 2 &&
+        lopers.c.scene.loops[0].sound == "sound/world/electloop.wav" &&
+        soldiers.c.scene.loops.empty());
   Post spared("ai_soldier",
               "hans\n{\nspawn\n{\nnoaidamage on\nwait 1000\nnoaidamage off\nwait 100\n}\n}\n");
   CHECK(!sv::rtcw_campaign_may_harm(spared.c, 1, 2) && sv::rtcw_campaign_may_harm(spared.c, 2, 1));

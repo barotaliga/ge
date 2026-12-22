@@ -6,7 +6,7 @@
 // would have shown.
 //
 // ge:summary Which light can reach a map's face: the sky by the visibility, a light by its box
-// ge:keywords box_may_show sky_may_show sky_shown
+// ge:keywords box_may_show kinds_may_show sky_shown over_shown
 // ge:keywords face reach sky-seen faces_seeing_sky light_reaches_face face-class cull pvs
 // ge:skill brush render
 // ge:test tests/brush_face_reach_test.cpp

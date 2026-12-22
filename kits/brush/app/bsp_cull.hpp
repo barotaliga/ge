@@ -73,7 +73,11 @@ struct BspCull {
   // Three rows of a bit a chunk (bsp_cull.wgsl's pvs): in the set, a light of the moment's
   // reaching it, the sky (`sky_seen`, when this frame lights by it).
   std::vector<uint32_t> bits;
-  uint32_t solid = 0;              // the solid faces, the first chunks
+  uint32_t solid = 0;  // the solid faces, the first chunks
+  // The world's own solid faces' boxes, a row a side (lo x y z, hi x y z), so a light is tested
+  // against many at once; a brush model's face an empty box here, its number in `moving`.
+  std::array<std::vector<float>, 6> sides;
+  std::vector<uint32_t> moving;
   std::vector<uint32_t> sky_seen;  // a bit a chunk: a solid face the sky may light (face_reach.hpp)
   // The map's visibility seeing on into its water (brush/map.hpp's `see_into_water`), made the
   // first frame a see-through water asks for it.
@@ -81,11 +85,11 @@ struct BspCull {
   bool into_water_made = false;
 };
 
-// Whether a sky face of this frame's set can be on screen (after prepare_bsp_cull; `planes` as
-// box_may_show's). True too where the set is no answer: an eye in the solid or outside the map sees
-// past the faces.
-bool sky_may_show(const BspCull& cull, const Scene& scene, const float planes[5][4],
-                  const double eye[3]);
+// Whether a face of `kinds` (a bit a Kind) in this frame's set can be on screen (after
+// prepare_bsp_cull; `planes` as box_may_show's). True too where the set is no answer: an eye in the
+// solid or outside the map sees past the faces.
+bool kinds_may_show(const BspCull& cull, const Scene& scene, uint32_t kinds,
+                    const float planes[5][4], const double eye[3]);
 
 // What the last frame's cull did, in chunks (faces).
 struct CullStats {

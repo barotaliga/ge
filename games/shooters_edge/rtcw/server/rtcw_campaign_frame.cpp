@@ -80,6 +80,9 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
       continue;
     }
     rtcw_cast_seat(game, j.slot, j.spawner, cast.setup);
+    if (const std::string_view hum = gc::rtcw_cast_row(cast.setup.character).loop_sound;
+        !hum.empty())
+      c.scene.loops.push_back({j.slot, std::string(hum)});
     cast.slot = j.slot;
     c.cast_in[static_cast<size_t>(j.slot)] = at;
     c.minds[static_cast<size_t>(j.slot)] = RtcwWatchMind{};

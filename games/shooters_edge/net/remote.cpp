@@ -396,22 +396,18 @@ constexpr double kAskAgainWithinS = 120;
 
 }  // namespace detail::remote
 
-bool remote_join_outlived_its_game(const Remote& r) {
-  if (r.watch || r.asked.empty() || r.asked_answered) return false;
-  return window_module(r) != r.asked_under && steady_s() - r.asked_at_s < kAskAgainWithinS;
+void remote_leave_game(Remote& r, bool game_was_open) {
+  const bool wanted = r.active || steady_s() - r.asked_at_s < kAskAgainWithinS;
+  remote_disconnect(r);
+  r.left = false;  // the new game opens its own title, not a left server's
+  if (!game_was_open && wanted) r.ask_again = r.asked;
+  r.asked.clear();
 }
 
 void remote_queue_frame(Remote& r, ge::console::Console& con) {
   for (const NetModule* m : net_modules())  // each game's join's own (Quake's follow and localid)
     if (m->quirks.each_frame != nullptr) m->quirks.each_frame(r, con);
-  // A server answered the join once it is past its first ask; one no server answered, sent before
-  // the game opened, is asked again in the game's protocol.
-  if (r.active && !r.asked.empty() && !r.asked_answered) {
-    const JoinedEnd* theirs = joined_end(r);
-    const ClientStage at = theirs != nullptr ? theirs->stage : ClientStage::challenge;
-    r.asked_answered = at != ClientStage::challenge;
-  }
-  if (remote_join_outlived_its_game(r)) con.execute("connect " + std::string(r.asked));
+  if (!r.ask_again.empty()) con.execute(std::exchange(r.ask_again, {}));
   remote_rulesets_frame(r, con);  // the ruleset: its book, locked while joined
   std::vector<std::string> said;
   const std::string found = remote_queue_step(r, said);

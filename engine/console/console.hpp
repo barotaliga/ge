@@ -382,6 +382,14 @@ class Console {
   // window driving bots takes `skill expert` and `bot1 skill expert`). Null: refused as unknown.
   void set_unknown(std::function<bool(const Args&)> run) { unknown_ = std::move(run); }
   const std::function<bool(const Args&)>& unknown() const { return unknown_; }
+  // A host's own line under a setting's value when its name is typed alone (what a running match
+  // plays by, where that is not what the console holds); "" adds none. Null: no setting has one.
+  void set_answer_note(std::function<std::string(const Cvar&)> note) {
+    answer_note_ = std::move(note);
+  }
+  std::string answer_note(const Cvar& cvar) const {
+    return answer_note_ ? answer_note_(cvar) : std::string();
+  }
   bool read_file(std::string_view name, std::string& text) const;
   bool write_file(std::string_view name, std::string_view text) const;
 
@@ -643,6 +651,7 @@ class Console {
   Reader reader_;
   Reader fallback_;
   std::function<bool(const Args&)> unknown_;
+  std::function<std::string(const Cvar&)> answer_note_;
   std::map<std::string, ArgValues, std::less<>> arg_values_;
   Writer writer_;
   std::map<std::string, std::shared_ptr<void>, std::less<>> named_;         // named_block

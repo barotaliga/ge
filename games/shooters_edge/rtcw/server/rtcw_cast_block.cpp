@@ -157,7 +157,7 @@ RtcwPredict rtcw_cast_predict(gc::RtcwPlayerState ps, gc::RtcwCommand cmd, int32
       out.stop = touch_stop(m.touch[i], ps.ground_entity, hit, host);
     if (hit_at == nullptr) continue;
     sh::Vec3f dir;
-    rtcw_cast_run_way(origin_of(ps), *hit_at, false, dir);
+    rtcw_cast_run_way(origin_of(ps), *hit_at, host.depth > 0, dir);
     cmd = host.command(host.ctx, dir, kRtcwRunSpeed);
   }
   out.end = origin_of(ps);
@@ -178,7 +178,7 @@ RtcwPredict rtcw_cast_predict(gc::RtcwPlayerState ps, gc::RtcwCommand cmd, int32
 
 bool rtcw_cast_avoid(RtcwBlock& b, RtcwBlockShared& shared, const RtcwAvoidAsk& ask,
                      const RtcwBlockHost& host, core::Rng& rng, sh::Vec3f& at) {
-  if (ask.ps.ground_entity == gc::kRtcwEntityNone) return false;
+  if (ask.ps.ground_entity == gc::kRtcwEntityNone && host.run.depth <= 1) return false;
   if (b.search_after > ask.now - core::int_in(rng, 0, kRest.grace_ms - 1)) return false;
   b.search_after = ask.now + kRest.least_ms + core::int_in(rng, 0, kRest.spread_ms - 1);
   if (shared.searched_at == ask.now) return false;

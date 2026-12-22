@@ -41,6 +41,7 @@
 // ge:test tests/shooters_edge_effects_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -300,10 +301,18 @@ struct Dust {
 // each point of its skin the cut passed, each on a way of its own (a wide cone round the wind,
 // some lifted, some sinking, each slowed and held up by the air its own amount).
 void dust_off(const Dust& d, double from, double to, uint32_t seed, Particles* out);
+// WHEN EACH SHARE OF A FIGURE LANDS: `land_s(share)` s into the arrival, later the larger the
+// share, and its values at even shares, so a frame asks it of the few flakes that can set off in
+// it.
+struct Landing {
+  double (*land_s)(double share);
+  std::array<double, 257> even;  // at 0, 1/256 ... 1
+  explicit Landing(double (*land)(double share));
+};
 // The ash of a figure arriving over a frame, from `was` to `age` s into it (`was` < 0: its first):
 // each flake flies its own way and time (0.1 to 0.5 s) to a point of the skin and ends there as
-// that point appears, `land_s(share)` s in; the ones that must set off in this frame are born.
-void dust_in(const Dust& d, double was, double age, double (*land_s)(double share), uint32_t seed,
+// that point appears, `land` s in; the ones that must set off in this frame are born.
+void dust_in(const Dust& d, double was, double age, const Landing& land, uint32_t seed,
              Particles* out);
 
 // The flash at a muzzle (one frame's; kLightMuzzle), a rocket's glow, and an explosion's light
@@ -313,6 +322,12 @@ Light muzzle_light(const double at[3]);
 Light rocket_light(const double at[3]);
 bool explosion_light(const double at[3], double age, Light* out);
 
+// The figures as balls (`FigureRounds::take`, once a frame, of the same `figures`): most ways pass
+// most figures far off, which a pass over four arrays tells sooner than a box at a time.
+struct FigureRounds {
+  std::vector<float> x, y, z, r2;  // m, and the radius squared (under 0: it hides nothing)
+  void take(std::span<const ge::brush::app::CasterBox> figures);
+};
 // THE DYNAMIC LIGHTS ON A MODEL: the light the frame's dynamic lights add at `w` (engine metres)
 // in the floor probe's units (a luxel's byte over 255, what `light_under` reads), the classic's
 // rule: each light's level falls in a straight line from its middle to nothing at its radius,
@@ -331,6 +346,7 @@ bool explosion_light(const double at[3], double age, Light* out);
 // those that throw a figure's shadow), for `lamps_hidden`.
 struct LightWay {
   std::span<const ge::brush::app::CasterBox> figures;
+  const FigureRounds* rounds = nullptr;  // `figures`' own, or none
   std::span<const ge::water::SurfacePool> pools;
   std::span<const ge::brush::app::GpuLight> lamps;
   // Every light the map placed (fill lights too): what a model's own shading reads
@@ -347,7 +363,8 @@ double lamps_hidden(const LightWay& way, const double p[3]);
 // The share of a light of radius `size` (m) at `lamp` that reaches `p` past `figures`, straight
 // or along `bent` (when it crosses a pool's surface).
 double figures_pass(std::span<const ge::brush::app::CasterBox> figures, const double lamp[3],
-                    const double p[3], const ge::water::Crossing& bent, double size);
+                    const double p[3], const ge::water::Crossing& bent, double size,
+                    const FigureRounds* rounds = nullptr);
 void dynamic_light_at(std::span<const Light> lights, const double w[3], double strength,
                       double rgb[3], double toward[3], int self = 0, const LightWay* way = nullptr);
 

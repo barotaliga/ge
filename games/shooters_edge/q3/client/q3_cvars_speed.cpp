@@ -37,9 +37,12 @@ void add_q3_game_speed(con::Console& c) {
                    .max = s.max,
                    .values = s.values,
                    .related = s.related});
-    // Told to the window's own server, which runs the match and checks its own cheats.
-    c.cvars().on_change(s.name, [&c, name = std::string(s.name)](const con::Cvar& cv) {
-      if (!c.has_command("hostline")) return;
+    // Told to the window's own server, which runs the match and checks its own cheats; a game
+    // switched to puts them back to what they already were, with nothing to tell.
+    c.cvars().on_change(s.name, [&c, name = std::string(s.name),
+                                 last = std::string(s.fallback)](const con::Cvar& cv) mutable {
+      const std::string was = std::exchange(last, cv.value);
+      if ((was == cv.fallback && was == cv.value) || !c.has_command("hostline")) return;
       c.execute("hostline " + name + " " + cv.value);
     });
   }
