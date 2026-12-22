@@ -3247,6 +3247,19 @@ a few bubbles.
 
 The lab is `gpu-strikes`.
 
+## Gas globes
+
+A blast under water (M130, `engine/render/gas_globe.hpp`) has no fireball and no smoke: there is no
+air to burn. Its gas pushes the water back into one globe, lit from inside for a twentieth of a second
+by fire in billows; the weight round it crushes it to a third at 0.19 s, with a blue-white spark as
+it is squeezed; it swells once more, ragged, and tears at 0.32 s into eleven bubbles, the big ones
+wide caps that wobble up as fast as their size is worth and burst at the surface (`surface_y`). Gas seen from the water is a
+mirror past the critical angle, so each has a bright rim like quicksilver and a clear middle.
+
+One blast is one 64-byte record; the vertex shader works out the rest from its age (`globe_radius`
+is the CPU's twin of the two beats, for a sound or a ring on the surface). Sixteen at once are one
+draw. The lab is `gpu-globes`.
+
 ## Strands
 
 What a moving thing leaves in the air (M130): `engine/render/strand.hpp` holds the looks (rocket,

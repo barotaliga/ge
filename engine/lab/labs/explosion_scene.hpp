@@ -35,6 +35,7 @@
 #include "render/explosion.hpp"
 #include "render/explosions.hpp"
 #include "render/frame.hpp"
+#include "render/gas_globe.hpp"
 #include "render/lights.hpp"
 #include "render/marks.hpp"
 #include "render/orb.hpp"
@@ -91,9 +92,10 @@ struct Scene {
   gr::Beams beams;  // the marks' burns
   gr::Orbs orbs;    // energy balls, and those in the air now
   std::vector<gr::Orb> balls;
-  gr::Strands strands;  // trails, for the labs that lay any
-  gr::Strikes strikes;  // rounds' hits, for the labs that add any
-  gr::Casings casings;  // spent cases, likewise
+  gr::Strands strands;   // trails, for the labs that lay any
+  gr::Strikes strikes;   // rounds' hits, for the labs that add any
+  gr::Casings casings;   // spent cases, likewise
+  gr::GasGlobes globes;  // blasts under water, likewise
   gr::Post post;
   gr::FrameRecorder rec;
   ge::core::Heightfield field;
@@ -148,6 +150,7 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   gr::create_beams(d, s.pipelines, s.beams, s.layout, gr::mark_beam_settings(kYardMarks));
   gr::create_strikes(d, s.pipelines, s.strikes, s.layout);
   gr::create_casings(d, s.pipelines, s.casings, s.layout);
+  gr::create_globes(d, s.pipelines, s.globes, s.layout);
   gr::create_strands(d, s.pipelines, s.strands, s.layout);
   gr::create_orbs(d, s.pipelines, s.orbs, s.layout);
   gr::create_post(d, s.pipelines, s.post, s.layout, wgpu::TextureFormat::RGBA8Unorm);
@@ -159,6 +162,7 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   gr::bind_beam_targets(d, s.beams, s.targets);
   gr::bind_strike_targets(d, s.strikes, s.targets);
   gr::bind_casing_targets(d, s.casings, s.targets);
+  gr::bind_globe_targets(d, s.globes, s.targets);
   gr::bind_strand_targets(d, s.strands, s.targets);
   gr::bind_orb_targets(d, s.orbs, s.targets);
   s.faces = yard_faces();
@@ -226,6 +230,7 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
   gr::prepare_beams(d, s.beams, {}, s.burns, v, gr::kHotEmberCd);
   gr::prepare_strikes(d, s.strikes, v);
   gr::prepare_casings(d, s.casings, v);
+  gr::prepare_globes(d, s.globes, v);
   gr::prepare_strands(d, s.strands, v);
   gr::prepare_orbs(d, s.orbs, s.balls, v);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
@@ -245,6 +250,11 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
     gr::OverPass flying{s.rec, e, s.targets, "strikes.flying"};
     gr::draw_strike_flying(s.strikes, s.pipelines, flying, s.frame);
     flying.end();
+  }
+  if (gr::globes_live(s.globes)) {
+    gr::OverPass gas{s.rec, e, s.targets, "globes"};
+    gr::draw_globes(s.globes, s.pipelines, gas, s.frame);
+    gas.end();
   }
   if (gr::casings_live(s.casings)) {
     gr::OverPass brass{s.rec, e, s.targets, "casings"};
