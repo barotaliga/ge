@@ -269,7 +269,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   // A frame of the game's own stands the map's doors and lifts where it has them; before the
   // first one (the map just loaded, a picture of the map alone) they rest where the map has them.
   ba::MaterialView eye = materials_view(view, f.out_w, f.out_h);
-  const bool placed = fx.q3 != nullptr;
+  const bool placed = fx.q3 != nullptr || fx.scene != nullptr;
   if (placed) {
     place_brush_models(f.models, fx.models, materials_rest(*f.materials), f.placed_brushes);
     eye.models = f.placed_brushes;

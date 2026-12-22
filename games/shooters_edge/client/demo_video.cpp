@@ -443,6 +443,7 @@ void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
   // The game's own things of this frame, for the drawer of them.
   FrameThings own;
   if (s.module != nullptr && s.module->frame_things != nullptr) own = s.module->frame_things(s);
+  out.scene = own.scene;
   out.q3 = own.q3, out.q3_figures = own.figures, out.q3_skins = own.skins;
   out.material_swaps = own.material_swaps;
   out.distance_fog = own.distance_fog;
@@ -762,6 +763,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     // The game's own things of this frame, as a window's frame hands them to their drawer.
     if (s.module != nullptr && s.module->frame_things != nullptr) {
       const FrameThings own = s.module->frame_things(s);
+      fx.scene = own.scene;
       fx.q3 = own.q3, fx.q3_figures = own.figures, fx.q3_skins = own.skins;
       fx.material_swaps = own.material_swaps;
       fx.distance_fog = own.distance_fog;
