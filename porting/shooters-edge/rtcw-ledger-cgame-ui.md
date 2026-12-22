@@ -662,7 +662,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.view_model | view model | first-person model built from the weapon and hand models with tagged parts (barrel, second barrel, hand) and per-weapon skins | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
 | wv.world_model | world model | third-person weapon on the player's hand tag, and the item model on the ground | game | missing | rank 2: no RTCW weapon visuals |
 | wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp; the player's own: rtcw/client/rtcw_held.hpp |
-| wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | missing | rank 2: no RTCW weapon visuals |
+| wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | partial | rtcw/client/rtcw_spent.hpp: everybody else's; the viewer's own and cg_brassTime are not in yet |
 | wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | partial | rtcw/client/rtcw_hits.cpp; no settings |
 | wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | partial | rtcw/client/rtcw_hits.cpp, rtcw_mark.cpp; not sounds, no setting |
 | wv.recoil_sway | recoil sway | weapon kick on firing, bob and sway with movement, lag behind turns | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |

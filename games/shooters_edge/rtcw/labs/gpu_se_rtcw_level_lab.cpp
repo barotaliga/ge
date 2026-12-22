@@ -55,6 +55,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
@@ -268,6 +269,13 @@ void keep_scene(Level& level) {
       constexpr int32_t kOwnFire = 0x10000, kTookIn = 1000;
       if (staged.weapon != 0) {
         s.weapon = staged.weapon, s.flags |= kFires;
+        // A shot every tenth of a second; of what takes long to load, one in two seconds.
+        const bool multi = level.book.release == gc::RtcwRelease::kMulti;
+        const bool slow = s.weapon == (multi ? int32_t{gc::kRtcwMpWeaponPanzerfaust}
+                                             : int32_t{gc::kRtcwWeaponPanzerfaust});
+        constexpr int32_t kShot = gc::kRtcwSpEventFire;
+        s.event_sequence = game.level_time / (slow ? 2000 : 100);
+        std::ranges::fill(s.events, multi ? gc::rtcw_mp_event(kShot) : kShot);
       } else {
         s.flags |= kOwnFire, s.frame = 1, s.effect_times[2] = game.level_time - kTookIn;
       }

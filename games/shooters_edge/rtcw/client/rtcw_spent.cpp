@@ -61,12 +61,15 @@ void spend(Scene& s, const RtcwShooter& from) {
 
 // The less, the longer it has lain.
 void smoke_on(Scene& s, const RtcwHits::Piece& p, float passed) {
-  constexpr float kApartMs = 80;  // between two puffs, as a rule
+  constexpr float kApartMs = 55;   // between two puffs, as a rule
+  constexpr V3 kMouth{27, -3, 2};  // of the tube, from its middle
   if (s.up_to(kApartMs) >= passed) return;
   const auto left = static_cast<float>(p.until_ms - s.now);
   const auto whole = static_cast<float>(std::max(1, p.until_ms - p.from_ms));
   const auto strength = static_cast<uint8_t>(63 * std::clamp(left / whole, 0.0f, 1.0f));
-  hit_scene::haze(s, hit_scene::of(p.at), 8, 1000, 20, strength);
+  const V3 mouth = turned(g3::figure_axes(p.turned), kMouth);
+  const V3 at{p.at[0] + mouth[0], p.at[1] + mouth[1], p.at[2] + mouth[2]};
+  hit_scene::haze(s, at, 8, 1000, 20, strength);
 }
 
 }  // namespace
