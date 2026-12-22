@@ -223,7 +223,8 @@ bool q3_foreign_entities(const ge::brush::Map& map, std::string_view game, std::
   out.clear();
   const auto write = [&out](const EntityBlock& b) {
     out += "{\n";
-    for (const auto& [k, v] : b.pairs) out.append("\"" + k + "\" \"" + v + "\"\n");
+    for (const auto& [k, v] : b.pairs)
+      out.append("\"").append(k).append("\" \"").append(v).append("\"\n");
     out += "}\n";
   };
   for (size_t i = 0; i < blocks.size(); i++)

@@ -109,6 +109,7 @@ struct Game {
   bool sends = false;       // sv_allowdownload
   bool lan_unpaced = true;  // sv_lanforcerate
   bool flood_protect = true;
+  bool remix = false, remix_packs = true;  // cr_enabled, cr_expansions (`installs` below)
   // sv_minping, sv_maxping (ms); sv_timeout, sv_zombietime, sv_reconnectlimit (s); sv_floodprotect
   int32_t min_ping = 0, max_ping = 0, timeout_s = 200, zombie_s = 2, reconnect_s = 3;
   bool beat_asked = false;     // `heartbeat`: the masters told at the next pass
@@ -128,7 +129,6 @@ struct Game {
   // Classic remix (`cr_enabled`): the installs of the games whose maps are played when this game's
   // files hold none by the name (`fs_basedir_q1`, `fs_basedir_q2`), with their mission packs' maps
   // while `cr_expansions`.
-  bool remix = false, remix_packs = true;
   std::string installs[2];
   std::string mod;  // the mod folder ("" the base game alone)
   // The map packs levels were played out of, by the alias clients fetch them under
