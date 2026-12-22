@@ -109,6 +109,10 @@ struct RtcwRulesSettings {
   // be complained of before it is removed, and the line that changes the map (empty: none).
   int32_t votes_allowed = 255, most_complaints = 3;
   std::string next_map;
+  // Chat (rtcw_match_talk.hpp): how many voice lines a player may call in half a minute, and
+  // whether the server's log keeps what is said.
+  int32_t voice_calls = 4;
+  bool keeps_talk = false;
   // How long each class's charge bar takes to fill.
   int32_t soldier_charge_ms = 20000, medic_charge_ms = 45000, engineer_charge_ms = 30000,
           lieutenant_charge_ms = 40000;
@@ -257,6 +261,9 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms);
 // Single player, within the frame: each character's command the campaign made this frame
 // (`campaign.cast_fresh`) run through the player move, its entity linked where it ends.
 void rtcw_rules_run_casts(RtcwGameRules& r);
+// A player's name as everyone reads it: at most 35 letters, none of them black, no spaces before it
+// and at most three together; one with no letters is "UnnamedPlayer".
+std::string rtcw_seemly_name(std::string_view asked);
 // "" lets the client in; else why not, in a player's words.
 std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, bool first);
 void rtcw_rules_begin(RtcwGameRules& r, int slot);

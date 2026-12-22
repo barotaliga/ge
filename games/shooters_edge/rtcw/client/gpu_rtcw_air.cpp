@@ -79,6 +79,7 @@ ba::MeshRoom RtcwAirDrawn::room() {
 void RtcwAirDrawn::begin() {
   nozzles.clear();
   sources.clear();
+  burning.clear();
 }
 
 void RtcwAirDrawn::step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
@@ -143,6 +144,7 @@ void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
   for (const RtcwSpirits::Touch& t : spirits_.touches)
     heard.hurt({.whom = t.whom, .by = t.caller, .what = RtcwEffectBlow::kSpirit});
   heard.hums = spirits_.hums;
+  for (const RtcwBurning& body : burning) rtcw_burning_heard(body, release_, &heard.hums);
   heard.hums_ms = scene.time_ms;
   if (std::ranges::any_of(spirits_.touches, [](const RtcwSpirits::Touch& t) { return t.darkens; }))
     heard.dark_ms = scene.time_ms;

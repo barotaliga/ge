@@ -41,7 +41,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.moveright | +moveright / -moveright | Held: sidestep right | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cmd.speed | +speed / -speed | Held: toggles walk and run against cl_run | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cmd.attack | +attack / -attack | Held: fire the weapon (primary fire) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
-| cmd.button1 | +button1 / -button1 | Held: the talk button (shows the chat balloon) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cmd.button1 | +button1 / -button1 | Held: the talk button (shows the chat balloon) | engine | partial | rtcw/net/rtcw_remote.cpp tells it while a menu is open; no command of that name |
 | cmd.useitem | +useitem / -useitem | Held: use the selected inventory item (SP holdables) | engine | done | rtcw/client/rtcw_own_hands |
 | cmd.salute | +salute / -salute | Held: the salute/gesture button | game | done | rtcw/client/rtcw_own_hands |
 | cmd.button4 | +button4 / -button4 | Held: walk button (slow, quiet movement) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
