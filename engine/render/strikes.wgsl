@@ -1,0 +1,311 @@
+// THE CRATERS (render/strikes.hpp): a box round each hit, whose every pixel is placed on the
+// surface by the depth behind it, then marched into the crater's own height field and lit by the
+// light on the wall. The result MULTIPLIES the picture (the blend's source alpha) and adds the
+// powder's paleness and the heat, so whatever the wall is painted with runs on into the hole.
+//
+// The crater is a function of the point alone, in the crater's own radii: how the surface breaks
+// is `strike_height`'s switch (stone spalls, metal dents, wood splinters, dirt slumps, tile
+// shatters, and an energy round leaves a molten pool), its raggedness read out of the frame's
+// tileable noise at the hit's own place in it. Far away the finest detail is let go before it can
+// shimmer, and a crater under a pixel is not drawn.
+#include "render/wgsl/frame.wgsl"
+#include "render/wgsl/blackbody.wgsl"
+#include "render/wgsl/strike_common.wgsl"
+
+@group(1) @binding(2) var strike_depth: texture_depth_2d;
+
+// How far past the crater's own radius its cracks and powder reach, in radii.
+const kStrikeApron = 2.6;
+const kStrikeSteps = 7;
+
+struct MarkOut {
+  @builtin(position) position: vec4f,
+  @location(0) @interpolate(flat) id: u32,
+  @location(1) @interpolate(flat) axis: vec3f,
+  @location(2) @interpolate(flat) light: vec3f,
+}
+
+const kBoxCorners = array<u32, 36>(0u, 2u, 1u, 1u, 2u, 3u, 4u, 5u, 6u, 5u, 7u, 6u,
+                                   0u, 1u, 4u, 1u, 5u, 4u, 2u, 6u, 3u, 3u, 6u, 7u,
+                                   0u, 4u, 2u, 2u, 4u, 6u, 1u, 3u, 5u, 3u, 7u, 5u);
+
+@vertex
+fn vs_mark(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> MarkOut {
+  var o: MarkOut;
+  o.id = iid;
+  o.position = vec4f(0.0, 0.0, -1.0, 1.0);
+  let s = strikes[iid];
+  let at = s.at - frame.eye.xyz;
+  let dist = length(at);
+  // Seen from behind its face, or smaller than a pixel: nothing.
+  if (dot(at, s.normal) > 0.0 || s.radius * s.furrow < dist * clock.pixel * 0.7) {
+    return o;
+  }
+  let axes = strike_axes(s);
+  let c = kBoxCorners[vid];
+  let half_w = vec3f(s.radius * kStrikeApron * s.furrow, s.radius * kStrikeApron,
+                     max(s.radius * 0.6, 0.012 + 0.002 * dist));
+  let q = (vec3f(f32(c & 1u), f32((c >> 1u) & 1u), f32(c >> 2u)) * 2.0 - 1.0) * half_w;
+  o.position = frame.view_proj * vec4f(at + axes[0] * q.x + axes[1] * q.y + s.normal * q.z, 1.0);
+  o.axis = axes[0];
+  o.light = strike_light(s);
+  return o;
+}
+
+// THE KNAPPED FACES of a stone or tile crater, dealt once a pixel: two rings of planes, each its way
+// out (xy) and how far it stands from the middle (z). Their upper envelope is a pit of flat faces
+// meeting in edges, as stone breaks.
+const kFacets = 6;
+var<private> facets: array<vec3f, 12>;
+
+fn strike_facets(s: Strike) {
+  for (var k = 0; k < kFacets * 2; k++) {
+    let u = u32(k);
+    let a = 6.2831853 * (f32(k % kFacets) + 0.9 * strike_dealt(s.seed, 0x100u + u)) / f32(kFacets);
+    let far = select(0.62 + 0.5 * strike_dealt(s.seed, 0x120u + u),
+                     0.2 + 0.34 * strike_dealt(s.seed, 0x120u + u), k >= kFacets);
+    facets[k] = vec3f(cos(a), sin(a), far);
+  }
+}
+
+// The pit of ring `ring` at `q`: 0 at its rim and past it (rising on), -1 at its middle.
+fn strike_pit(q: vec2f, ring: i32) -> f32 {
+  var h = -1.0;
+  for (var k = ring * kFacets; k < (ring + 1) * kFacets; k++) {
+    let f = facets[k];
+    h = max(h, dot(q, f.xy) / f.z - 1.0);
+  }
+  return h;
+}
+
+// The crater at `q` (its own radii, x along it): x the height in its depths (0 the wall, negative
+// in), y the share of it that is broken open (its fresh inside shows), z how dark the round's own
+// smear is, w the cracks.
+fn strike_height(s: Strike, q_in: vec2f, fine: f32) -> vec4f {
+  let how = s.kind & 15u;
+  let seat = vec3f(strike_dealt(s.seed, 1u), strike_dealt(s.seed, 2u), strike_dealt(s.seed, 3u));
+  var q = q_in;
+  if ((s.kind & kStrikeMolten) != 0u) {
+    let n = textureSampleLevel(cloud_noise, linear_repeat, vec3f(q * 0.09, 0.0) + seat, 0.0).rg;
+    let r = length(q) * (1.0 + 0.7 * (n.r - 0.5));
+    let pool = 1.0 - smoothstep(0.42, 0.72, r);
+    let lip = exp(-pow((r - 0.74) / 0.1, 2.0));
+    return vec4f(-pool * (0.8 + 0.4 * n.g) + 0.55 * lip, 0.0, 1.0 - smoothstep(0.5, 1.5, r), 0.0);
+  }
+  if (how == 2u) {
+    // Wood: long along the grain (x), torn into fibres across it.
+    q = vec2f(q.x * 0.5, q.y * 1.15);
+    let f = textureSampleLevel(cloud_noise, linear_repeat,
+                               vec3f(q.x * 0.05, q.y * 0.55, 0.0) + seat, 0.0).rg;
+    let tear = abs(q.x) * (1.0 + 1.5 * (f.r - 0.5)) + 0.0;
+    let r = length(vec2f(tear, q.y));
+    let open = 1.0 - smoothstep(0.55, 0.85, r);
+    let core = 1.0 - smoothstep(0.12, 0.24, length(vec2f(q.x * 2.0, q.y)));
+    let lift = exp(-pow((r - 0.85) / 0.14, 2.0)) * smoothstep(0.45, 0.7, f.g);
+    return vec4f(-open * (0.35 + 0.75 * f.r) - core * 0.9 + 0.35 * lift * fine, open, core,
+                 fine * open * smoothstep(0.62, 0.72, f.g));
+  }
+  let n = textureSampleLevel(cloud_noise, linear_repeat, vec3f(q * 0.1, 0.0) + seat, 0.0).rg;
+  let r = length(q);
+  let long = 1.0 + 0.6 * (s.furrow - 1.0);
+  // The broken face's grain: grit and small breaks, let go of before a pixel is as big.
+  var grit = 0.0;
+  if (fine > 0.01 && how != 1u && r < 1.6) {
+    let g = textureSampleLevel(cloud_noise, linear_repeat,
+                               vec3f(q.y, -q.x * long, 0.4) * 0.62 + seat.yzx, 0.0).rg;
+    grit = (0.7 * g.r + 0.6 * g.g - 0.65) * fine;
+  }
+  if (how == 1u) {
+    // Metal: a smooth dish, a rolled lip, the paint gone where it stretched.
+    let rr = r * (1.0 + 0.22 * (n.r - 0.5));
+    let dish = max(1.0 - rr * rr, 0.0);
+    let lip = exp(-pow((rr - 1.02) / 0.15, 2.0));
+    let bare = 1.0 - smoothstep(0.9, 1.35, rr + 0.7 * (n.g - 0.5));
+    return vec4f(-dish * dish + 0.24 * lip, bare, 0.75 * (1.0 - smoothstep(0.1, 0.45, rr)), 0.0);
+  }
+  if (how == 3u) {
+    // Dirt, grass, sand: a soft pit, its rim crumbled up round it.
+    let rr = r * (1.0 + 0.8 * (n.r - 0.5));
+    let pit = 1.0 - smoothstep(0.0, 0.95, rr);
+    let rim = exp(-pow((rr - 1.05) / 0.28, 2.0)) * (0.4 + 0.9 * n.g);
+    return vec4f(-pit + 0.4 * rim + grit * 0.75 * (1.0 - smoothstep(1.0, 1.6, rr)), 1.0 - smoothstep(0.8, 1.25, rr + 0.5 * (n.g - 0.5)),
+                 0.2 * (1.0 - smoothstep(0.1, 0.5, rr)), 0.0);
+  }
+  // Stone and tile: a pit of knapped faces, a deep little hole where the round went in.
+  let shatters = how == 4u;
+  let q2 = q + (n - vec2f(0.5)) * select(0.62, 0.3, shatters);
+  let outer = strike_pit(q2, 0);
+  let inner = min(strike_pit(q2, 1), 0.0);
+  let open = 1.0 - smoothstep(-0.07, 0.0, outer);
+  let rough = (n.g - 0.5) * 0.3 * open * fine + grit * 0.55 * open;
+  let core = 1.0 - smoothstep(0.13, 0.24, r);
+  // The cracks: a few, each its own way and length, wandering.
+  var crack = 0.0;
+  if (fine > 0.01 && r > 0.2) {
+    let a = atan2(q.y, q.x) + 1.3 * (n.r - 0.5);
+    let rays = select(4.0, 7.0, shatters);
+    let turn = a / 6.2831853 * rays + seat.x * 8.0;
+    let ray = floor(turn);
+    let lucky = strike_dealt(s.seed, u32(i32(ray) + 64) % u32(rays) + 71u);
+    let off = abs(fract(turn) - 0.5) / rays * 6.2831853 * r;
+    let past = smoothstep(-0.12, 0.05, outer);
+    let out = 0.8 + 1.7 * lucky * lucky;
+    crack = past * (1.0 - smoothstep(0.008, 0.034, off)) * (1.0 - smoothstep(out * 0.55, out, r)) * fine;
+  }
+  return vec4f(0.62 * min(outer, 0.0) + 0.5 * inner + rough - 0.8 * core, open, core, crack);
+}
+
+struct MarkPixel {
+  @location(0) colour: vec4f,
+  @location(1) motion: vec4f,
+}
+
+@fragment
+fn fs_mark(in: MarkOut) -> MarkPixel {
+  var o: MarkPixel;
+  let depth = textureLoad(strike_depth, vec2i(in.position.xy), 0);
+  if (depth <= 0.0) {
+    discard;
+  }
+  let s = strikes[in.id];
+  let uv = in.position.xy * frame.size.zw;
+  let clip = frame.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+  let p = clip.xyz / clip.w;
+  let dist = length(p);
+  let v = -p / dist;
+  let n = s.normal;
+  let rel = p - (s.at - frame.eye.xyz);
+  let up = dot(rel, n);
+  let slab = max(s.radius * 0.5, 0.008 + 0.002 * dist);
+  if (abs(up) > slab) {
+    discard;
+  }
+  let t = in.axis;
+  let b = cross(n, t);
+  let scale = vec2f(1.0 / (s.radius * s.furrow), 1.0 / s.radius);
+  var q = vec2f(dot(rel, t), dot(rel, b)) * scale;
+  if (dot(q, q) > kStrikeApron * kStrikeApron) {
+    discard;
+  }
+  // A pixel's size in the crater's radii; the fine detail goes as it nears the detail's own.
+  let nv = max(dot(n, v), 0.12);
+  let px = dist * clock.pixel / s.radius;
+  let fine = 1.0 - smoothstep(0.06, 0.3, px);
+  let deep = s.depth / s.radius;
+
+  strike_facets(s);
+
+  // INTO THE CRATER: down the eye's ray until it meets the height, when near enough to see in.
+  var h = strike_height(s, q, fine);
+  if (px < 0.22 && dot(q, q) < 2.0) {
+    let slide = -vec2f(dot(v, t), dot(v, b)) / nv * vec2f(1.0 / s.furrow, 1.0) * deep;
+    let floor_h = 1.65;
+    let dh = floor_h / f32(kStrikeSteps);
+    var last = 0.0;
+    var under = -h.x;
+    var level = 0.0;
+    var at = q;
+    for (var k = 0; k < kStrikeSteps; k++) {
+      if (under <= level) {
+        break;
+      }
+      last = under - level;
+      level += dh;
+      at = q + slide * level;
+      h = strike_height(s, at, fine);
+      under = -h.x;
+    }
+    if (level > 0.0) {
+      // Between the last two steps, where the ray crossed.
+      let past = max(level - under, 0.0);
+      let back = dh * past / max(past + last, 1e-4);
+      q = q + slide * (level - back);
+      h = strike_height(s, q, fine);
+    }
+  }
+  let r = length(q);
+
+  // ITS SLOPE and the light on it, against the light on the flat wall.
+  let e = max(0.05, px * 0.7);
+  let hx = strike_height(s, q + vec2f(e, 0.0), fine).x;
+  let hy = strike_height(s, q + vec2f(0.0, e), fine).x;
+  let slope = vec2f(hx - h.x, hy - h.x) / e * deep * vec2f(1.0 / s.furrow, 1.0);
+  let face = normalize(n - t * slope.x - b * slope.y);
+  let flat_l = max(dot(n, s.to), 0.05);
+  let sunk = clamp(-h.x, 0.0, 1.6);
+  // What the walls of the hole keep off it: the wide light by how deep, the straight light by how
+  // low it stands over the rim it comes past.
+  let away = vec2f(dot(s.to, t), dot(s.to, b));
+  let ahead = q + normalize(away + vec2f(1e-5)) * 0.42;
+  let rim = strike_height(s, ahead, fine).x - h.x;
+  let hidden = smoothstep(0.1, 0.75, rim * deep * length(away) / max(flat_l, 0.15) / 0.42 * 0.8);
+  let direct = max(dot(face, s.to), 0.0) / flat_l * (1.0 - 0.8 * hidden);
+  let wide = (0.55 + 0.45 * face.y) / (0.55 + 0.45 * n.y) /
+             (1.0 + 1.1 * sunk * min(deep * 3.0, 1.0));
+  var keep = mix(wide, min(direct, 2.2), s.share);
+
+  // ITS TONE: the fresh inside, the round's smear at the bottom, the cracks.
+  let wet = (s.kind & kStrikeWet) != 0u;
+  let open = h.y;
+  let molten = (s.kind & kStrikeMolten) != 0u;
+  let age = clock.now - s.born;
+  var add = vec3f(0.0);
+  let wall_y = max(dot(s.wall, kLuma), 0.02);
+  if (molten) {
+    // Glassed: dark, smooth, catching the light; a stain of soot thinning out round it.
+    // In rays the way it splashed.
+    let ray = textureSampleLevel(cloud_noise, linear_repeat,
+                                 vec3f(normalize(q + vec2f(1e-5)) * 0.85, r * 0.06 + strike_dealt(s.seed, 9u)),
+                                 0.0).r;
+    let soot = 1.0 - smoothstep(0.55, 1.05 + 1.35 * smoothstep(0.35, 0.75, ray), r);
+    keep *= mix(1.0, 0.36, soot * soot);
+    let glass = 1.0 - smoothstep(0.55, 0.8, r);
+    let half_v = normalize(s.to + v);
+    add += in.light * (glass * 0.5 * pow(max(dot(face, half_v), 0.0), 40.0));
+  } else {
+    // Never past what a pale face can send back.
+    let fresh = min(s.fresh, 0.85 / wall_y);
+    keep *= mix(1.0, fresh, open) * mix(1.0, 0.38, h.z) * mix(1.0, 0.45, h.w);
+    // The broken inside is greyer than the painted face.
+    let grey = 0.22 * open;
+    add += vec3f(wall_y) * in.light * (grey * keep);
+    keep *= 1.0 - grey;
+    if ((s.kind & 15u) == 1u) {
+      let half_v = normalize(s.to + v);
+      add += in.light * (open * (1.0 - h.z) * 0.9 * pow(max(dot(face, half_v), 0.0), 26.0));
+    } else if (!wet) {
+      // The powder dusted round it: pale, in rays the way it was blown, thickest at the rim.
+      let a = atan2(q.y, q.x);
+      let ray = textureSampleLevel(cloud_noise, linear_repeat,
+                                   vec3f(a * 0.22, r * 0.05, strike_dealt(s.seed, 9u)), 0.0).r;
+      let dust = s.powder * 0.34 * (1.0 - open) * (1.0 - smoothstep(0.9, kStrikeApron, r + 2.2 * (ray - 0.4))) * (1.0 - smoothstep(2.0, kStrikeApron, r));
+      let pale = strike_pale(s.wall);
+      keep *= 1.0 - dust;
+      add += pale * in.light * dust;
+    }
+  }
+
+  // ITS HEAT: hottest in the middle, the edge cold first. A pool skins over as it cools: dark
+  // plates, the light left in the seams between them.
+  if (s.heat_k > 0.0 && age < s.heat_s * 5.0) {
+    let spread = select(0.42, 0.72, molten);
+    var k = s.heat_k * exp(-age / s.heat_s) * (1.0 - 0.3 * smoothstep(0.0, spread, r));
+    if (molten) {
+      let skin = textureSampleLevel(cloud_noise, linear_repeat,
+                                    vec3f(q * 0.42, strike_dealt(s.seed, 5u)), 0.0).g;
+      let skinned = smoothstep(0.1, 0.5, age / s.heat_s);
+      k *= 1.0 + 0.3 * skinned * (0.45 - smoothstep(0.35, 0.75, skin));
+      // The round's own light, white where it is thickest.
+      let burn = exp(-age / 0.085);
+      let heart = exp(-r * r * 5.0);
+      add += mix(s.glow, vec3f(max(s.glow.r, max(s.glow.g, s.glow.b))), 0.75 * heart) *
+             (white_luminance() * burn * (2.2 * heart + 0.8 * exp(-r * r * 1.6) * (1.0 - smoothstep(1.4, 2.4, r))));
+    }
+    add += strike_heat(k) * (1.0 - smoothstep(spread * 0.8, spread * 1.2, r));
+  }
+  // Gone before a crater's own pixels are.
+  let small = smoothstep(0.7, 1.6, s.radius / (dist * clock.pixel));
+  o.colour = vec4f(add * small, mix(1.0, max(keep, 0.03), small));
+  o.motion = vec4f(0.0);
+  return o;
+}

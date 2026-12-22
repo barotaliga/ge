@@ -1,0 +1,123 @@
+// A STRIKE'S RECORD held to what its surface and round say (render/strike.hpp), and a thrown
+// piece's flight to the ground: metal dents and sparks where stone spalls and throws, a graze
+// draws the crater out and leaves no nail, nothing glows or sparks under water, the ring's record
+// is the same for the same hit, and no piece passes through the floor.
+//
+// ge:summary Test: a strike's record by surface, round, angle and water; a piece's flight
+// ge:keywords test render strike record crater nail graze wet flight lamps
+// ge:skill render testing
+#include "render/strike.hpp"
+
+#include <array>
+#include <cmath>
+#include <cstring>
+
+#include "check.hpp"
+
+using namespace ge::render;
+
+namespace {
+
+Strike hit(const char* surface, const char* round, uint32_t seed = 5) {
+  Strike s;
+  s.normal[0] = 0;
+  s.normal[1] = 0;
+  s.normal[2] = -1;
+  s.dir[0] = 0;
+  s.dir[1] = 0;
+  s.dir[2] = 1;
+  s.surface = strike_surface(surface);
+  s.round = strike_round(round);
+  s.seed = seed;
+  return s;
+}
+
+}  // namespace
+
+TEST(a_surface_and_round_make_their_record) {
+  CHECK(strike_surface("sky") == nullptr);
+  CHECK(strike_surface("liquid") == nullptr);
+  CHECK(strike_surface("something new")->id == "stone");
+  CHECK(strike_round("round.none") == nullptr);
+
+  const GpuStrike stone = strike_record(hit("stone", "round.nail"), 0);
+  const GpuStrike metal = strike_record(hit("metal", "round.nail"), 0);
+  CHECK(metal.radius < stone.radius);
+  CHECK(metal.sparks > stone.sparks);
+  CHECK(metal.chips < stone.chips);
+  CHECK(metal.powder < stone.powder);
+
+  // The same hit, the same bits.
+  const GpuStrike again = strike_record(hit("stone", "round.nail"), 0);
+  CHECK(std::memcmp(&again, &stone, sizeof stone) == 0);
+
+  // A nail always stands in wood hit square, never where it glances off.
+  CHECK(strike_record(hit("wood", "round.nail"), 0).nail_m > 0);
+  CHECK(strike_record(hit("wood", "round.pellet"), 0).nail_m == 0);
+  Strike graze = hit("wood", "round.nail");
+  graze.surface = strike_surface("stone");
+  graze.dir[0] = 0.98;
+  graze.dir[2] = 0.199;
+  const GpuStrike g = strike_record(graze, 0);
+  CHECK(g.nail_m == 0);
+  CHECK(g.furrow == 3.0f);
+  CHECK(strike_record(hit("stone", "round.nail"), 0).furrow == 1.0f);
+
+  Strike wet = hit("metal", "round.nail");
+  wet.wet = true;
+  const GpuStrike w = strike_record(wet, 0);
+  CHECK(w.sparks == 0);
+  CHECK(w.heat_k == 0);
+  CHECK((w.kind & kStrikeWet) != 0);
+}
+
+TEST(no_strike_asks_for_more_than_a_draw_holds) {
+  // More than one draw holds is never asked for.
+  for (const StrikeSurface& f : strike_surfaces()) {
+    for (const StrikeRound& r : strike_rounds()) {
+      Strike s = hit("stone", "round.nail");
+      s.surface = &f;
+      s.round = &r;
+      const GpuStrike k = strike_record(s, 0);
+      CHECK(k.chips <= float{kStrikeChips});
+      CHECK(k.sparks <= float{kStrikeSparks});
+      CHECK(k.radius > 0);
+      CHECK(k.depth > 0);
+    }
+  }
+}
+
+TEST(the_lamps_round_a_hit_turn_its_light) {
+  // The lamps: one to the right lights the face and turns the light its way; one behind does not.
+  Strike lit = hit("stone", "round.nail");
+  for (float& c : lit.light) c = 0.1f;
+  LocalLight lamp;
+  lamp.position[0] = 2;
+  lamp.position[2] = -1;
+  lamp.candela = 500;
+  Strike behind = lit;
+  strike_lamps(lit, {&lamp, 1}, 100, 0);
+  CHECK(lit.light[0] > 0.1f);
+  CHECK(lit.toward[0] > 0.5f);
+  lamp.position[2] = 1;
+  strike_lamps(behind, {&lamp, 1}, 100, 0);
+  CHECK(behind.light[0] == 0.1f);
+}
+
+TEST(a_thrown_piece_lies_on_the_floor) {
+  // A piece falls, hops and lies on the floor, never under it.
+  const std::array<float, 3> p0{0, 1, 0}, v{1, 2, 0};
+  std::array<float, 3> p{};
+  float last_x = 0;
+  for (int k = 0; k <= 300; ++k) {
+    const bool moves = strike_flight(p0.data(), v.data(), 0.01f * static_cast<float>(k), 9.81f, 0,
+                                     0.35f, p.data());
+    CHECK(p[1] >= -1e-4f);
+    CHECK(p[0] >= last_x);
+    last_x = p[0];
+    if (k == 300) {
+      CHECK(!moves);
+      CHECK(p[1] == 0);
+    }
+  }
+}

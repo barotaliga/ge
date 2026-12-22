@@ -3151,6 +3151,47 @@ normal), so the hole and the burst never depend on each other. A game classes th
 hit by its texture and hands the impact here and the hole to the decals (M18, M42f); a light for
 the metal's sparks; chips tinted by the surface's own texture rather than its shade.
 
+
+## Strikes
+
+What a round does to the surface it hits, whole (M130). An impact (above) throws a burst and leaves
+a dark spot; a strike breaks the surface. `engine/render/strike.hpp` says what a hit is and
+`engine/render/strikes.hpp` draws it.
+
+**One hit is one record.** `add_strike` folds the hit (the point, the normal, the round's way, the
+surface's word, the round, the wall's colour and light, a seed, the clock) into 160 bytes in a ring
+of 512 on the GPU, uploaded once. Everything after that is a function of the record and the clock:
+no particle is born, no triangle clipped, nothing is stepped. A frame costs one clock written and
+three draws. The hits with something still in the air are the ring's newest run, so the flying
+draw starts there and the CPU walks nothing.
+
+**The crater is a height, not a picture.** Each hit draws a box whose pixels are put on the surface
+by the depth behind them, so a crater wraps the edge it lands on and needs no receivers. The eye's
+ray is marched seven steps into the crater's height, and its slope is lit by the light on the wall
+against how the flat wall is lit. The pass multiplies the picture by the ratio, so the wall's own
+texture, lightmap and shadows run on into the hole. How it breaks is the surface's
+(`StrikeBreak`): stone spalls in flat knapped faces round a small deep hole, with a few cracks past
+the rim and pale powder dusted round; metal dishes, with a rolled lip and its paint gone to bright steel;
+wood tears into fibres along its grain; dirt, grass and sand slump into a pit with a crumbled rim;
+tile shatters. A round that grazes draws its crater out along its way, up to three times. Fine
+detail fades before it is as small as a pixel, and a crater under a pixel is not drawn.
+
+**What flies** is placed by the vertex shader in closed form (`strike_flight`, held by its test):
+up to 14 chips in the wall's colour, the inside faces paler, tumbling, hopping twice on the floor;
+up to 10 sparks as thin capsules laid along their own flight; and five puffs of powder stopped by
+the air within a hand's breadth and gone in 0.3 s, so no smoke hangs on a wall. **A nail stays**
+where it hits square, standing out along the way it came, shaking for a moment as it sticks and
+hot at the wall.
+
+**Energy rounds** (`StrikeRound::melt`) leave a glassed pool: the round's own colour for a tenth of a
+second, white at its heart, then the pool cools through orange and red, skinning over in dark
+plates with the light left in the seams.
+
+**Under water** (`Strike::wet`) nothing sparks or glows: silt instead of powder, chips that sink,
+a few bubbles.
+
+The lab is `gpu-strikes`.
+
 ## Heat haze
 
 Air that something hot has just passed through bends the light crossing it, as the air over a road
