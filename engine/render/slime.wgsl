@@ -372,12 +372,14 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     let cell = inverseSqrt(debris);
     let rides = p - body.flow.xy * t - flow.yz * 0.6;
     let q = rides / cell;
-    let k = vec2i(floor(q));
+    // One reaches 0.23 of a cell at the most: only the cells that near can hold it.
+    let k0 = vec2i(floor(q - 0.23));
+    let k1 = vec2i(floor(q + 0.23));
     var fleck = 0.0;
     var shade = 0.0;
-    for (var dy = -1; dy <= 1; dy++) {
-      for (var dx = -1; dx <= 1; dx++) {
-        let kk = k + vec2i(dx, dy);
+    for (var ky = k0.y; ky <= k1.y; ky++) {
+      for (var kx = k0.x; kx <= k1.x; kx++) {
+        let kk = vec2i(kx, ky);
         let h = hash2(kk);
         let h2 = hash2(kk + vec2i(71, 13));
         let ang = h2.x * 6.2831853 + 0.15 * sin(t * 0.4 + h.x * 9.0);
@@ -430,7 +432,11 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     // Its bands are finer than a far pixel, which shows their mean: no colour.
     tint = mix(vec3f(1.0), film_tint(d, cos_v), 0.4 * oily * (1.0 - smoothstep(0.01, 0.06, foot)));
   }
-  let spec = sun * ggx(n, v, frame.sun.xyz, max(rough, 0.05), 0.045);
+  let sunny = sun.y > 0.0;
+  var spec = vec3f(0.0);
+  if (sunny) {
+    spec = sun * ggx(n, v, frame.sun.xyz, max(rough, 0.05), 0.045);
+  }
   let wet = Surface(min(own * depths * min(depths, 1.0), vec3f(0.9)), max(rough, 0.09), 0.0, 0.6, 0.0, 0.0);
   let lamps = held(local_lights(wet, in.rel, n, v, in.position.xyz), white * 5.0);
   var c = mix(into, mirror * tint, fr * (1.0 - cover) * (1.0 - 0.7 * bubbled)) + spec * tint + lamps;
@@ -462,8 +468,10 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     let ff = fresnel(cs, 0.08);
     let glint = Surface(own * 0.5, 0.09, 0.0, 0.8, 0.0, 0.0);
     let lit = held(local_lights(glint, dir * dome.hit, m, v, in.position.xyz), white * 5.0);
-    let over = mix(hollow, skin, dense) * (1.0 - ff) + shine * colours * ff * 1.6 +
-               sun * ggx(m, v, frame.sun.xyz, 0.06, 0.05) + lit;
+    var over = mix(hollow, skin, dense) * (1.0 - ff) + shine * colours * ff * 1.6 + lit;
+    if (sunny) {
+      over += sun * ggx(m, v, frame.sun.xyz, 0.06, 0.05);
+    }
     c = mix(c, over, dome.cover);
   }
 
