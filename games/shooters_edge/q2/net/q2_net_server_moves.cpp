@@ -84,8 +84,7 @@ bool take_userinfo(Q2NetServer& s, int slot, std::string info) {
       note(s, line + name);
       if (ge::server::rename_told(s.cfg.names, !c.spectator))
         for (int k = 0; k < sh::kMaxClients; k++)
-          if (s.clients[k].stage == Q2Slot::active)
-            q2_net_print(s, k, ge::server::rename_notice(old, name));
+          if (q2_told(s, k)) q2_net_print(s, k, ge::server::rename_notice(old, name));
     }
   }
   return true;

@@ -259,11 +259,12 @@ void cmd_spawn(QwServer& s, int slot, int n) {
 
 // The player and eyes models a client loaded, by the CRC-16 it puts in `pmodel` and `emodel`,
 // against the server's own: a mismatch is announced to everyone (a see-through or glowing figure
-// is the usual reason), the player kept. Once a map, at his `begin`; a seat in this process, or a
-// server with no game folder to read the models from, is not checked.
+// is the usual reason), the player kept. Once a map, at his `begin`; a seat in this process, a
+// spectator (a TV with no game files among them), or a server with no game folder to read the
+// models from, is not checked.
 void model_check(QwServer& s, int slot) {
   const QwClient& c = s.clients[slot];
-  if (c.local || !s.cfg.read_file) return;
+  if (c.local || c.spectator || !s.cfg.read_file) return;
   for (const auto& [file, key] : {std::pair<const char*, const char*>{"progs/player.mdl", "pmodel"},
                                   {"progs/eyes.mdl", "emodel"}}) {
     std::vector<uint8_t> bytes;

@@ -314,11 +314,12 @@ RemixState remix_check(const RemixSettings& s, std::string_view played,
                        std::span<const KnownGame> games) {
   RemixState st;
   if (!s.enabled) return st;
-  bool played_full = false;
+  bool played_full = false, found = false;
   const KnownGame* other = nullptr;
   for (const KnownGame& g : games) {
     if (profiles::find_game(g.id) == nullptr) continue;  // a game this shell only reads files of
     if (g.id == played) {
+      found = true;
       played_full = played_full || g.edition == Edition::full;
     } else if (g.edition == Edition::full &&
                (other == nullptr || (!remixed_in(other->id) && remixed_in(g.id)))) {
@@ -327,6 +328,10 @@ RemixState remix_check(const RemixSettings& s, std::string_view played,
   }
   const ge::classic::content::Profile* mine = ge::classic::content::find_profile(played);
   const std::string name = mine != nullptr ? std::string(mine->what) : std::string(played);
+  if (!found) {  // the title, with no game's files yet
+    st.why = "Classic remix starts with a game: load one in SELECT GAME.";
+    return st;
+  }
   if (!played_full) {
     st.why = "Classic remix needs the full game: " + name + " is loaded from its " +
              "shareware or demo files. Load its full game in SELECT GAME.";
@@ -589,7 +594,8 @@ std::string worn_line(const RemixFiles& r) {
   line += r.physics == nullptr ? " and move as its own."
                                : " and move as " + whose(r.physics->physics) + ".";
   if (!r.heard.empty() && r.heard != r.played) line += " The sounds are " + whose(r.heard) + ".";
-  if (!r.monsters.empty() && r.monsters != r.played)
+  if (r.monsters != r.played && profiles::lends_monsters(r.monsters) &&
+      profiles::lends_monsters(r.played))
     line += " The monsters are " + whose(r.monsters) + ".";
   return line;
 }
@@ -609,20 +615,25 @@ bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const Sear
   if (const server::GameModule* m =
           remix.files.vfs.sources.empty() ? nullptr : server::folder_library(own.folder, lib))
     return load_held_set(adapter_of(m->id), remix.files, dirs, out);
-  if (remix.worn == nullptr && remix.looks == nullptr) return load_held_set(game, own, dirs, out);
+  // Rules that name their weapons in code list their view models themselves, in weapon order: with
+  // the other game's names for their own (`looks`), or its weapons on rows of their own (`arms`).
+  std::vector<std::string_view> played;
+  if (remix.worn == nullptr && (remix.looks != nullptr || remix.arms != nullptr))
+    if (const ClientModule* m =
+            client_module(remix.looks != nullptr ? remix.looks->played : remix.arms->played);
+        m != nullptr && m->held_view_models != nullptr)
+      m->held_view_models(played);
+  if (remix.worn == nullptr && played.empty()) return load_held_set(game, own, dirs, out);
   profiles::GameProfile dressed = *game.game;
   dressed.pack_held_weapons = {};  // the worn game's weapons only: no mission pack's after them
   // The renamed rules' own view models, in their weapon order, by the names the players are told.
   std::vector<std::string_view> renamed;
   if (remix.worn != nullptr) {
     dressed.held_weapons = remix.worn->held;
-  } else {
-    std::vector<std::string_view> played;  // the played rules' view models, in weapon order
-    if (const ClientModule* m = client_module(remix.looks->played);
-        m != nullptr && m->held_view_models != nullptr)
-      m->held_view_models(played);
+  } else if (remix.looks != nullptr || remix.arms != nullptr) {
+    const auto looks = remix.looks != nullptr ? remix.looks->looks : remix.arms->looks;
     for (const std::string_view model : played) {
-      const profiles::Look* l = profiles::look_of(remix.looks->looks, model);
+      const profiles::Look* l = profiles::look_of(looks, model);
       renamed.push_back(l != nullptr ? l->to : model);
     }
     dressed.held_weapons = renamed;

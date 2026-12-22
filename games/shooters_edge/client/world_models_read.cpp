@@ -350,6 +350,8 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
     OpenedModel opened;
     std::string error;
     if (parts) {
+      std::vector<uint8_t> legs;
+      if (find_file(files, path + "lower.md3", legs).empty()) continue;  // not these files' game
       if (!ge::classic::figure_parts(files, f.folder, opened, error)) {
         if (!error.empty()) not_drawn("model", path, error);
         continue;

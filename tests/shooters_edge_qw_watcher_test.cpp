@@ -66,7 +66,12 @@ struct Rig {
     gn::open_sim_transport(pt, net, gn::sim_address(1, cn::kPortClient));
     gn::open_sim_transport(wt, net, gn::sim_address(2, cn::kPortClient));
     rules = sv::qc_runner_over(*qc);
-    if (!cn::qw_start(server, rules, st, cn::ServerConfig{}, error)) return false;
+    cn::ServerConfig sc;
+    sc.read_file = [](const std::string& path, std::vector<uint8_t>* out) {
+      if (path == "progs/player.mdl") out->assign(64, 1);  // no client here holds this one
+      return !out->empty();
+    };
+    if (!cn::qw_start(server, rules, st, sc, error)) return false;
     cn::ClientConfig pc;
     pc.name = "runner";
     pc.qport = 4242;
@@ -119,6 +124,20 @@ TEST(a_spectators_view_reaches_every_viewer_whole_through_a_tv_node) {
   CHECK_MSG(r.watcher.client.stage == cn::ClientStage::active,
             std::string("the watcher is at ") + cn::client_stage_name(r.watcher.client.stage));
   CHECK(r.watcher.client.full_frames + r.watcher.client.delta_frames > 500);
+  // It names QuakeWorld's player and eyes models, for the servers that check a spectator's too,
+  // and is told the game folder a server without a mod names. Our server warns of the player's
+  // models, which are not its own, and never of the watcher's.
+  const std::string& seat = r.server.clients[r.watcher.client.playernum].userinfo;
+  CHECK(cn::info_get(seat, "pmodel") == "13845" && cn::info_get(seat, "emodel") == "6967");
+  CHECK(r.watcher.client.gamedir == "qw");
+  int warned = 0;
+  for (const cn::QwClientEnd* c : {&r.player, &r.watcher.client})
+    for (const std::string& p : c->prints)
+      if (p.find("non standard player") != std::string::npos) {
+        CHECK_MSG(p.find("watcher") == std::string::npos, p);
+        warned++;
+      }
+  CHECK(warned > 0);
   cn::watcher_stop(r.watcher);
   r.feed();
   tv::tv_end(r.node);

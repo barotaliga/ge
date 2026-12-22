@@ -74,8 +74,9 @@ void draw_level_text(ge::ui::DrawList& dl, const ClassicArt& art, int width, int
                      std::string_view text, size_t typed, bool title = false);
 // A picture of the pack's (gfx/<name>) centred in the view above the status bar: `pause` while
 // the game is paused (`pause`, under `scr_showpause`), `loading` while the next level loads.
+// `below_middle`: its top 8 px under the screen's middle instead (Quake II's place for it).
 void draw_plaque(ge::ui::DrawList& dl, const ClassicArt& art, int width, int height,
-                 std::string_view name);
+                 std::string_view name, bool below_middle = false);
 // The level's statistics while the scores key is held: `title` the map's message (or its name).
 void draw_level_stats(ge::ui::DrawList& dl, const ClassicArt& art, int width, int height,
                       std::string_view title, const LevelStats& s);

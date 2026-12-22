@@ -261,7 +261,8 @@ void console_lines(void* g, std::vector<std::string>& out) {
   Game& game = *static_cast<Game*>(g);
   for (std::string& line : game.repo_said) out.push_back(std::move(line));
   game.repo_said.clear();
-  if (game.coop || !game.rules) return;
+  if (game.coop) return coop_console_lines(*game.coop, out);
+  if (!game.rules) return;
   const sv::RulesCommon& now = *game.rules;
   if (&now != game.told_rules || game.told > now.console.size()) {
     game.told_rules = &now;
@@ -277,7 +278,8 @@ void console_lines(void* g, std::vector<std::string>& out) {
 // the aids; qw_admin.hpp), then the rules' own (`map`, a mod's words).
 bool console_line(void* g, const std::string& line) {
   Game& game = *static_cast<Game*>(g);
-  if (!game.coop && masters_line(game, line)) return true;
+  if (game.coop) return coop_console(*game.coop, line);
+  if (masters_line(game, line)) return true;
   std::string answer;
   if (game.qw && qw_admin(*game.qw, line, answer)) {
     size_t at = 0;
@@ -289,8 +291,11 @@ bool console_line(void* g, const std::string& line) {
     }
     return true;
   }
-  if (game.coop || !game.rules) return false;
-  return game.rules.console(line);
+  if (!game.rules) return false;
+  const size_t before = game.rules->console.size();
+  if (game.rules.console(line)) return true;
+  game.rules->console.resize(before);  // its own "Unknown command": the server's console says so
+  return false;
 }
 
 // The match that just ended, once (tally.hpp).

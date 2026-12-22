@@ -7,6 +7,10 @@
 // ge:skill net shooter
 #include "shooters_edge/net/remote_internal.hpp"
 
+#include <chrono>
+
+#include "net/local_pipe.hpp"
+
 namespace shooters_edge::net {
 
 using namespace detail::remote;
@@ -158,11 +162,12 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     }
     cfg.voice = r.voip;
     cfg.live_mic = true;  // the window's microphone (remote_mic), while a voice key is held
-    // qport: the number the server knows this client by when a NAT moves its port; 0 one
-    // picked from the name, so the same player keeps it from run to run.
+    // qport: the number the server knows this client by when a NAT moves its port; 0 this
+    // start's own, so two players behind one router are never taken for one who came back.
+    static const uint16_t kStarted = start_qport(
+        ge::net::local_process_id(), std::chrono::system_clock::now().time_since_epoch().count());
     const int qport = std::atoi(cvar("qport", "0").c_str());
-    cfg.qport = qport > 0 ? static_cast<uint16_t>(qport)
-                          : static_cast<uint16_t>(1 + std::hash<std::string>{}(cfg.name) % 65000);
+    cfg.qport = qport > 0 ? static_cast<uint16_t>(qport) : kStarted;
     cfg.timeout = std::atof(cvar("cl_timeout", "60").c_str());  // 0: never
     cfg.trace = &r.trace;                                       // showpackets, showdrop
     // Read at call time: a `+connect` on the command line joins before the window wires the files.
@@ -203,10 +208,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
       c.print("connect: " + error);
       return;
     }
-    r.asked = address;
-    r.asked_under = window_module(r);
+    r.asked = "connect " + address;
     r.asked_at_s = steady_s();
-    r.asked_answered = false;
     if (!r.port_note.empty()) c.print(r.port_note);
     if (!cfg.prx.empty()) r.server_name = address;  // reconnect: the server, through the chain
     c.print(remote_status(r));
@@ -240,8 +243,11 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
         std::string error;
         if (!remote_watch(r, a[1], name, a.size() >= 3 ? a[2] : std::string(), error))
           c.print("watch: " + error);
-        else
+        else {
+          r.asked = "watch " + a.rest(0);
+          r.asked_at_s = steady_s();
           c.print(remote_status(r));
+        }
       });
   con.set_command_related("watch", "tv_streamport");
   con.add_command(
@@ -353,8 +359,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                      .kind = ge::console::CvarKind::integer,
                      .min = 0,
                      .max = 65535,
-                     .values = "0: one picked from your name (the default); 1..65535: that "
-                               "number",
+                     .values = "0: one picked each time the game starts (the default); "
+                               "1..65535: that number",
                      .related = "net_clientport"});
     con.cvars().add({.name = "rcon_password",
                      .flags = ge::console::kArchive,

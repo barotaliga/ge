@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <set>
@@ -43,6 +44,11 @@
 namespace shooters_edge::net {
 
 namespace {
+
+// The words the classic games' players know that ask something of the game being played.
+constexpr std::string_view kPlayWords[] = {
+    "god",  "give", "notarget", "noclip",  "fly",         "kill",    "use",
+    "drop", "wave", "tell",     "gamemap", "changelevel", "restart", "map_restart"};
 
 // Whether `name` is a setting of the server a game whose matches are its server's runs: its rules'
 // own, or one its server keeps beside them.
@@ -228,12 +234,28 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
   con.set_command_related("v_cshift", "gamma");
 
   // A setting of the server the window runs (`timelimit 10`) is set there. Any other line the
-  // window does not know goes to Quake II's rules (`use Railgun`, `drop`).
+  // window does not know is `pause`, or goes to Quake II's rules (`use Railgun`, `drop`).
   con.set_unknown([&, first, profile](const CArgs& a) {
     if (first != nullptr && *first && (*first)(a.raw)) return true;
     if (profile != nullptr && hosted_setting_word(con, listen, remote, *profile, a.raw))
       return true;
-    return remote_rules_word(remote, a.raw) || client::listen_unknown_word(listen, a.raw);
+    if (remote_rules_word(remote, a.raw)) return true;
+    std::string said;
+    if (!remote.active && client::listen_pause_word(listen, a.raw, said)) {
+      if (!said.empty()) con.print(said);
+      return true;
+    }
+    if (client::listen_unknown_word(listen, a.raw)) return true;
+    // With no game on, a word of play says what it waits for, not the nearest setting's name.
+    if (remote.active || listen.server != nullptr || a.size() == 0) return false;
+    if (a[0] == "gamemap" && a.size() > 1) {  // Quake II's other word for a map: a unit starts
+      next_map = a[1];
+      return true;
+    }
+    if (std::find(std::begin(kPlayWords), std::end(kPlayWords), a[0]) == std::end(kPlayWords))
+      return false;
+    con.print(a[0] + " works while you play. Start a map first: map <name>.");
+    return true;
   });
 
   if (profile != nullptr) take_set_words(con, listen, remote, profile);
@@ -339,9 +361,9 @@ bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::strin
 }
 
 // Whether the server's game folder `gamedir` is the window's own game: none named, the game's own
-// or its base folder, or a folder the install does not hold (our own server names `edge` when it
-// runs no mod): then what it sends is kept in, and read from, the game the window plays, so the
-// level finds it. Only a mod the player has is a folder of its own.
+// or its base folder, or a folder the install does not hold (a QuakeWorld server with no
+// mod names `qw`, which few hold): then what it sends is kept in, and read from, the game the
+// window plays, so the level finds it. Only a mod the player has is a folder of its own.
 static bool own_game_dir(const std::string& basedir, const std::string& gamedir,
                          const std::string& game, std::string_view base) {
   if (gamedir.empty() || gamedir == game || gamedir == base) return true;

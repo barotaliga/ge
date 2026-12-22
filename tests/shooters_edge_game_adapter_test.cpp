@@ -16,7 +16,8 @@
 // ge:keywords map_textures list_demos find_demo demo_folder attract mission-pack pack-pictures
 // ge:keywords qwprogs open_model open_sound replacement-skin
 // ge:keywords pictures replacement-picture find_config read_configs_from open_locations
-// ge:keywords held_weapons menu-table game-modes hud_art_of pitch_down alias_pitch_up
+// ge:keywords held_weapons load_worn_held menu-table game-modes hud_art_of
+// ge:keywords pitch_down alias_pitch_up
 // ge:skill shooter testing
 #include <cmath>
 #include <filesystem>
@@ -50,9 +51,11 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "shooters_edge/q1/menu/q1_menu_art.hpp"
@@ -660,15 +663,9 @@ TEST(q2_s_own_held_weapons_load_from_its_packs_with_no_quake_weapon_asked_for) {
   for (const ge::viewmodel::HeldModel& h : held) CHECK(!h.frames.empty());
 }
 
-TEST(a_remix_in_quake_ii_holds_quake_s_weapons_with_no_mission_pack_loaded) {
-  // Quake II wearing Quake's things (`cr_items q1`) lists every row of its weapons, the mission
-  // packs' by their own names. With the base game's packs and Quake's alone, the set still loads:
-  // the packs' rows kept by the blaster's model, never drawn, and every other row its own.
+// A pack with Quake II's base view models, and those of the arsenals asked for but `without`.
+static cl::SearchPath weapons_pack(bool quake, bool arena, std::string_view without = {}) {
   namespace sv = shooters_edge::server;
-  pf::GameProfile dressed = *pf::find_game("q2");
-  std::vector<std::string_view> every;
-  for (const sv::SqWeaponRow& row : sv::kSqWeapons) every.push_back(row.view_model);
-  dressed.held_weapons = every;
   ge::assets::IndexedImage colormap;
   colormap.width = colormap.height = 1;
   colormap.indices = {0};
@@ -677,8 +674,10 @@ TEST(a_remix_in_quake_ii_holds_quake_s_weapons_with_no_mission_pack_loaded) {
       {"pics/colormap.pcx", ge::assets::encode_pcx(colormap)},
       {"gfx/palette.lmp", std::vector<uint8_t>(768, 90)}};
   for (const sv::SqWeaponRow& row : sv::kSqWeapons) {
-    if (row.pack != gc::Q2Pack::base) continue;
     const std::string name = row.view_model;
+    if (row.pack != gc::Q2Pack::base || name == without) continue;
+    if (row.arsenal == sv::SqArsenal::quake && !quake) continue;
+    if (row.arsenal == sv::SqArsenal::arena && !arena) continue;
     // Quake III Arena's weapons are their own family, held by their hands' tag_weapon.
     if (name.ends_with(".md3")) {
       ge::morph::Model weapon = ge::morph::sample_model();
@@ -702,6 +701,19 @@ TEST(a_remix_in_quake_ii_holds_quake_s_weapons_with_no_mission_pack_loaded) {
   CHECK(ge::vfs::write_pak(listed, &pak, &error));
   cl::SearchPath files;
   CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
+  return files;
+}
+
+TEST(a_remix_in_quake_ii_holds_quake_s_weapons_with_no_mission_pack_loaded) {
+  // Quake II wearing Quake's things (`cr_items q1`) lists every row of its weapons, the mission
+  // packs' by their own names. With the base game's packs and Quake's alone, the set still loads:
+  // the packs' rows kept by the blaster's model, never drawn, and every other row its own.
+  namespace sv = shooters_edge::server;
+  pf::GameProfile dressed = *pf::find_game("q2");
+  std::vector<std::string_view> every;
+  for (const sv::SqWeaponRow& row : sv::kSqWeapons) every.push_back(row.view_model);
+  dressed.held_weapons = every;
+  const cl::SearchPath files = weapons_pack(true, true);
   cl::GameAdapter wearing = cl::q2_adapter();
   wearing.game = &dressed;
   std::vector<ge::viewmodel::HeldModel> held;
@@ -709,6 +721,47 @@ TEST(a_remix_in_quake_ii_holds_quake_s_weapons_with_no_mission_pack_loaded) {
   CHECK_MSG(wearing.held_weapons(wearing, files, held, why), why);
   CHECK(held.size() == size_t(sv::kSqWeaponCount));
   for (const ge::viewmodel::HeldModel& h : held) CHECK(!h.frames.empty());
+}
+
+TEST(a_remix_in_quake_ii_holds_quake_iii_s_weapons_with_quake_s_not_installed) {
+  // `cr_items q3`: the rules fire Quake III Arena's weapons on rows of their own, nothing renamed,
+  // and the set in the hand is read from its files, not from Quake II's alone (which left the
+  // blaster in the hand for every one of them).
+  namespace sv = shooters_edge::server;
+  cl::RemixFiles remix;
+  for (const pf::RemixArms& arms : pf::kRemixArms)
+    if (arms.played == "q2" && arms.items == "q3") remix.arms = &arms;
+  if (remix.arms == nullptr) return;  // a build without Quake III Arena has no such row
+  const cl::SearchPath own = weapons_pack(false, false);
+  remix.files = weapons_pack(false, true);
+  remix.files.folder = "a game's folder";  // named, so the set is its files' and no directory's
+  std::vector<ge::viewmodel::HeldModel> held;
+  CHECK(cl::load_worn_held(cl::q2_adapter(), remix, own, {}, held));
+  CHECK(held.size() == size_t(sv::kSqWeaponCount));
+  if (held.size() != size_t(sv::kSqWeaponCount)) return;
+  int arena = 0;
+  for (size_t w = 0; w < held.size(); w++) {
+    if (sv::kSqWeapons[w].arsenal != sv::SqArsenal::arena) continue;
+    arena++;
+    // Its own hands' one frame, not the blaster's run of them.
+    CHECK_MSG(held[w].frames.size() == 1 && held[0].frames.size() > 1,
+              sv::kSqWeapons[w].view_model);
+  }
+  CHECK(arena == 9);
+  // A set with one of its files gone is refused by name, never held as the blaster.
+  std::vector<std::string_view> every;
+  std::string_view gone;
+  for (const sv::SqWeaponRow& row : sv::kSqWeapons) {
+    every.push_back(row.view_model);
+    if (row.arsenal == sv::SqArsenal::arena) gone = row.view_model;
+  }
+  pf::GameProfile dressed = *pf::find_game("q2");
+  dressed.held_weapons = every;
+  cl::GameAdapter wearing = cl::q2_adapter();
+  wearing.game = &dressed;
+  std::string why;
+  CHECK(!wearing.held_weapons(wearing, weapons_pack(false, true, gone), held, why));
+  CHECK_MSG(why.find(gone) != std::string::npos, why);
 }
 
 TEST(a_games_menu_modes_and_hud_are_its_own) {

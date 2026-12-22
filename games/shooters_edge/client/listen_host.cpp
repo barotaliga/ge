@@ -504,24 +504,30 @@ bool start_map(Listen& l, std::string& error) {
   return true;
 }
 
+bool campaign_read_ahead(void* ctx, const std::string& name, std::string& error) {
+  Listen& l = *static_cast<Listen*>(ctx);
+  if (l.next && l.next->name == name) return true;  // read already, or handed over
+  // Through classic remix (its monsters `cr_monsters`'s) as the console's `map` reads it, the
+  // cr_ settings changed during the last map taken first.
+  if (l.opt.before_map) l.opt.before_map();
+  if (l.opt.files == nullptr) {
+    error = "the game is built wrong: it has no files to read maps/" + name + ".bsp from";
+    return false;
+  }
+  std::string said;
+  l.next = load_remixed_map(*l.opt.files, name, l.opt.remix, error, &said);
+  if (!l.next) return false;
+  l.next_files = l.opt.files;  // its models are sized from the files it is read from
+  if (!said.empty()) say(l, said);
+  return true;
+}
+
 bool campaign_map(void* ctx, const std::string& name, sv::MapSpec& out, std::string& error) {
   Listen& l = *static_cast<Listen*>(ctx);
+  if (!campaign_read_ahead(ctx, name, error)) return false;
   std::unique_ptr<LoadedMap> m = std::move(l.next);
-  const SearchPath* files = nullptr;  // kept unless the map is read here
-  if (!m || m->name != name) {
-    // Through classic remix (its monsters `cr_monsters`'s) as the console's `map` reads it, the
-    // cr_ settings changed during the last map taken first.
-    if (l.opt.before_map) l.opt.before_map();
-    if (l.opt.files == nullptr) {
-      error = "the game is built wrong: it has no files to read maps/" + name + ".bsp from";
-      return false;
-    }
-    files = l.opt.files;  // the next map's models sized from the files it is read from
-    std::string said;
-    m = load_remixed_map(*l.opt.files, name, l.opt.remix, error, &said);
-    if (!m) return false;
-    if (!said.empty()) say(l, said);
-  }
+  // Null keeps the campaign's: a map handed over read (`listen_start`) is of the same files.
+  const SearchPath* files = std::exchange(l.next_files, nullptr);
   // The program the window has for the campaign now (classic remix's `remix_campaign`): the next
   // map's server runs it, the players' parms carried into it as into any map.
   const pg::Progs* program = campaign_program(l.opt);

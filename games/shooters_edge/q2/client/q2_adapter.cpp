@@ -72,13 +72,31 @@ ge::ui::Image pcx_picture(const SearchPath& files, std::string_view name, int cl
 // The menu's pictures by name: the main menu's plates (each with its lit copy, `_sel`), the plaque
 // and the logo down the left, the spinning cursor's fifteen frames, each page's banner and the
 // quit question (`quit`, drawn on QUIT in place of a box).
-constexpr std::string_view kMenuPictures[] = {
-    "m_main_game",           "m_main_multiplayer",   "m_main_options",         "m_main_quit",
-    "m_main_video",          "m_main_game_sel",      "m_main_multiplayer_sel", "m_main_options_sel",
-    "m_main_quit_sel",       "m_main_video_sel",     "m_main_plaque",          "m_main_logo",
-    "m_banner_game",         "m_banner_multiplayer", "m_banner_options",       "m_banner_video",
-    "m_banner_start_server", "m_banner_join_server", "m_banner_plauer_setup",  "m_banner_load_game",
-    "m_banner_save_game",    "m_banner_customize",   "m_banner_addressbook",   "quit"};
+constexpr std::string_view kMenuPictures[] = {"m_main_game",
+                                              "m_main_multiplayer",
+                                              "m_main_options",
+                                              "m_main_quit",
+                                              "m_main_video",
+                                              "m_main_game_sel",
+                                              "m_main_multiplayer_sel",
+                                              "m_main_options_sel",
+                                              "m_main_quit_sel",
+                                              "m_main_video_sel",
+                                              "m_main_plaque",
+                                              "m_main_logo",
+                                              "m_banner_game",
+                                              "m_banner_multiplayer",
+                                              "m_banner_options",
+                                              "m_banner_video",
+                                              "m_banner_start_server",
+                                              "m_banner_join_server",
+                                              "m_banner_plauer_setup",
+                                              "m_banner_load_game",
+                                              "m_banner_save_game",
+                                              "m_banner_customize",
+                                              "m_banner_addressbook",
+                                              "quit",
+                                              "pause"};
 constexpr int kCursorFrames = 15;
 // The plates the menu's missing words are cut from (classic_view.cpp), in the print's order.
 constexpr int kPrinted = 5;
@@ -290,6 +308,11 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
   };
   int found = 0;
   std::string missing;
+  // Another game's rows by their own names: how many the files have, and what they lack. A game
+  // whose rows are all lacking is not worn (its files are not open); one that has some must have
+  // the rest.
+  std::array<int, 3> theirs{};
+  std::array<std::string, 3> lacking;
   for (size_t w = 0; w < size_t(server::kSqWeaponCount); w++) {
     const std::string name = worn && w < self.game->held_weapons.size()
                                  ? std::string(self.game->held_weapons[w])
@@ -307,6 +330,11 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
       // the packs' by their own names: one the files lack is kept the same way.
       const server::SqWeaponRow& row = server::kSqWeapons[w];
       const bool pack_own = row.pack != gc::Q2Pack::base && name == row.view_model;
+      if (worn && row.arsenal != server::SqArsenal::own && name == row.view_model) {
+        lacking[static_cast<size_t>(row.arsenal)] += " " + name;
+        out.emplace_back();
+        continue;
+      }
       if (((row.pack != gc::Q2Pack::base || row.arsenal != server::SqArsenal::own) &&
            (!worn || w >= self.game->held_weapons.size())) ||
           pack_own) {
@@ -319,6 +347,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
       continue;
     }
     found++;
+    theirs[static_cast<size_t>(server::kSqWeapons[w].arsenal)]++;
     const bool first_family = name.ends_with(".mdl");
     ge::viewmodel::HeldModel h =
         ge::classic::held_from_morph(m.morph, first_family ? classic : palette, 0);
@@ -343,6 +372,8 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     }
     out.push_back(std::move(h));
   }
+  for (size_t a = 1; a < theirs.size(); a++)
+    if (theirs[a] > 0) missing += lacking[a];
   if (missing.empty()) {
     for (ge::viewmodel::HeldModel& h : out)
       if (h.frames.empty()) h = out[0];

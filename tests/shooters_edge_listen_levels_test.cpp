@@ -36,6 +36,7 @@
 #include "shooters_edge/client/listen_sound.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/weapon_groups.hpp"
@@ -129,6 +130,23 @@ TEST(changelevel_typed_in_a_hosted_q2_coop_game_is_not_said_as_chat) {
   CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
   if (l.rules == nullptr) return;
   for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  std::string told;
+  CHECK(cl::listen_pause_word(l, "pause", told));
+  CHECK_MSG(told.empty() && l.server->paused, told);
+  shooters_edge::menu::ClassicArt art;  // held, the pack's `pause` picture is on the screen
+  art.pictures["pause"] = ge::ui::make_image(8, 8, {});
+  shooters_edge::menu::BoardView board;
+  const auto drawn = [&] {
+    ge::ui::DrawList dl;
+    dl.begin(320, 200);
+    cl::draw_scores(dl, l, art, 320, 200, false, false, board, false);
+    return dl.size();
+  };
+  CHECK(drawn() > 0);
+  CHECK(cl::listen_pause_word(l, "pause", told));
+  CHECK_MSG(told.empty() && !l.server->paused, told);
+  CHECK(drawn() == 0);
+  CHECK(!cl::listen_pause_word(l, "pausing", told));
   const size_t said = l.prints.size();
   CHECK(cl::listen_unknown_word(l, "changelevel next"));
   for (int i = 0; i < 30 && l.pending_map.empty(); i++) cl::listen_frame(l, {});
@@ -169,6 +187,9 @@ TEST(a_coop_level_change_on_brush_maps_carries_the_players_body) {
     CHECK_MSG(cl::listen_change(l, std::move(next), error), error);
     for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
     CHECK(l.map->name == "next");
+    if (coop)  // a level left is no match's end: no table of frags
+      for (const std::string& line : l.prints)
+        CHECK_MSG(line.find("Player statistics") == std::string::npos, line);
     shooters_edge::server::Q2Server* after = shooters_edge::server::q2_of(*l.rules);
     CHECK(after != nullptr);
     if (after == nullptr) return;

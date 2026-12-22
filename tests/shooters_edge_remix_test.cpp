@@ -475,6 +475,8 @@ TEST(the_remix_wants_two_full_games_and_cr_enabled) {
   const std::vector<cl::KnownGame> mine_demo = {{"q1", "/games/one", cl::Edition::shareware},
                                                 {"q2", "/games/two", cl::Edition::full}};
   CHECK(!cl::remix_check(s, "q1", mine_demo).on);
+  const cl::RemixState title = cl::remix_check(s, "q1", {});  // no game's files yet
+  CHECK(!title.on && title.why.find("shareware") == std::string::npos);
   // A player's line: no command syntax in it.
   CHECK(no.why.find("next:") == std::string::npos && no.why.find('`') == std::string::npos);
 }

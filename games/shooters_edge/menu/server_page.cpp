@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cctype>
 
+#include "console/words.hpp"
+
 namespace shooters_edge::menu {
 
 std::vector<std::string> server_page_maps(const std::vector<std::string>& own,
@@ -48,9 +50,20 @@ std::string cased(std::string_view s, bool lower) {
 
 std::string group_page(std::string_view group) { return "server/" + std::string(group); }
 
-// What a choice shows: its meaning when short, else the value.
-std::string shown(const gs::SheetChoice& c, bool lower, size_t most) {
-  if (!c.meaning.empty() && c.meaning.size() <= most) return cased(c.meaning, lower);
+// Whether the row's grammar names `value` itself ("0: no limit"), not by a range or a kind of value
+// it falls in ("1..N: that many captures", "TEXT: the server's name").
+bool named(const gs::SheetRow& row, std::string_view value) {
+  std::vector<ge::console::ValueEntry> entries;
+  if (!ge::console::parse_values(row.values, entries)) return false;
+  return std::any_of(entries.begin(), entries.end(), [value](const ge::console::ValueEntry& e) {
+    return e.pattern == value || (value.empty() && e.pattern == "\"\"");
+  });
+}
+
+// What a choice shows: its meaning when short and of that value alone, else the value.
+std::string shown(const gs::SheetRow& row, const gs::SheetChoice& c, bool lower, size_t most) {
+  if (!c.meaning.empty() && c.meaning.size() <= most && named(row, c.value))
+    return cased(c.meaning, lower);
   return c.value.empty() ? std::string("-") : c.value;  // a value as the server writes it
 }
 
@@ -104,7 +117,7 @@ void ServerPage::fill(ge::ui::Menu& menu, const gs::SettingsSheet* sheet,
         values.push_back(c.value);
         it.choices.push_back(c.value.empty() && c.meaning.empty()
                                  ? std::string("-")
-                                 : shown(c, lower, meaning_chars_));
+                                 : shown(r, c, lower, meaning_chars_));
       }
       const std::string& want = pending_ && pending_->name == r.name ? pending_->value : r.value;
       const auto at = std::find(values.begin(), values.end(), want);
@@ -216,9 +229,10 @@ void ServerPage::event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, ge::conso
       return;
     }
     const std::vector<gs::SheetChoice> choices = gs::sheet_choices(*row);
-    const auto said = [&choices, this](const std::string& v) {
+    const auto said = [&choices, row, this](const std::string& v) {
       for (const gs::SheetChoice& c : choices)
-        if (c.value == v && !c.meaning.empty() && c.meaning.size() <= meaning_chars_)
+        if (c.value == v && !c.meaning.empty() && c.meaning.size() <= meaning_chars_ &&
+            named(*row, v))
           return c.meaning;
       return v.empty() ? std::string("-") : v;
     };
