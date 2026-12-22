@@ -33,7 +33,10 @@ enum Clip : uint8_t {
   kJet,                 // `both_attack1`: 4000 ms
   kLeap,                // `legs_extra3`: 500 ms
   kLand,                // `legs_extra4`: 1450 ms
-  kDig                  // `legs_extra5`: 2100 ms
+  kDig,                 // `legs_extra5`: 2100 ms
+  kStomp,               // `attack7`: 2000 ms
+  kSideSlash,           // `attack8`: 1600 ms
+  kLunge                // `attack9`: 2150 ms
 };
 
 // Every figure's files are these, except that of `nobody`, which has none; `acrobat` rolls
@@ -65,6 +68,9 @@ both_attack1 370 79 0 20 0 0 50
 legs_extra3 450 9 0 20 0 0 50
 legs_extra4 460 28 0 20 0 0 50
 legs_extra5 490 41 0 20 0 0 50
+attack7 540 39 0 20 0 0 50
+attack8 580 31 0 20 0 0 50
+attack9 620 42 0 20 0 0 50
 ENDANIMS
 )"
                : R"(ANIMATIONS
