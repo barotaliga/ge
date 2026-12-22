@@ -1,5 +1,5 @@
 // ge:summary Searchlights' camera paths read, their beams traced, and beams and discs as meshes
-// ge:keywords rtcw searchlight spotlight beam RtcwBeamsDrawn lightBeam misc_spotlight client
+// ge:keywords rtcw searchlight spotlight beam light-shaft misc_spotlight client
 // ge:skill render
 // ge:test tests/rtcw_beams_test.cpp
 #include "shooters_edge/rtcw/client/gpu_rtcw_beams.hpp"
@@ -70,8 +70,8 @@ void RtcwBeamsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
     int32_t& since = since_.try_emplace(told.entity, scene.time_ms).first->second;
     if (since > scene.time_ms) since = scene.time_ms;
     const auto path = paths_.find(told.path);
-    const RtcwBeamWay aim = rtcw_beam_way(told, path == paths_.end() ? nullptr : &path->second,
-                                          since, scene.time_ms);
+    const RtcwBeamWay aim =
+        rtcw_beam_way(told, path == paths_.end() ? nullptr : &path->second, since, scene.time_ms);
     if (!aim.points) continue;
     Lamp& lamp = lamps_.emplace_back();
     std::copy_n(told.origin, 3, lamp.origin);

@@ -48,11 +48,11 @@ enum class RtcwHitKind : uint8_t {
   kMortar,
   kGreat,  // a barrel or the like, larger than a rocket's
   kSmall,
-  kRound,     // on a wall
-  kInBody,    // a round, in a body
-  kBlade,     // a blade on a wall, or in a body
-  kInPieces,  // a body blown apart
-  kHatOff,    // a hat or a helmet knocked off a head
+  kRound,      // on a wall
+  kInBody,     // a round, in a body
+  kBlade,      // a blade on a wall, or in a body
+  kInPieces,   // a body blown apart
+  kHatOff,     // a hat or a helmet knocked off a head
   kAlarmGone,  // an alarm box shot to bits
 };
 

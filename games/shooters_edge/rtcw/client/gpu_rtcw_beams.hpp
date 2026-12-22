@@ -2,7 +2,7 @@
 // disc of light cut to what it strikes, and the light and the glare it gives.
 //
 // ge:summary Searchlights drawn: beams, the discs they throw, their light and their glare
-// ge:keywords rtcw return-to-castle-wolfenstein searchlight spotlight beam RtcwBeamsDrawn client
+// ge:keywords rtcw return-to-castle-wolfenstein searchlight spotlight beam light-shaft client
 // ge:skill render
 // ge:test tests/rtcw_beams_test.cpp
 #pragma once

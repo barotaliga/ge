@@ -165,7 +165,7 @@ class RtcwThings final : public WorldThings {
   RtcwHitsDrawn hits_;
   std::vector<RtcwMuzzle> muzzles_;
   Model glass_, cigarette_, propeller_, gun_flame_;
-  Model lamp_head_, lamp_wreck_, lamp_foot_;  // a searchlight's
+  Model lamp_head_, lamp_wreck_, lamp_foot_;                      // a searchlight's
   std::vector<std::pair<const Model*, RtcwSceneModel>> in_hand_;  // the frame's
   std::vector<RtcwWispBody> wisp_bodies_;
   struct Find {
@@ -745,8 +745,8 @@ void RtcwThings::hold_fire(const RtcwSceneFigure& told, const Figure& fig,
   air_.nozzles.push_back(n);
 }
 
-void RtcwThings::add_glow(const RtcwSceneGlow& glow, bool seen, const RtcwGlowEye& eye,
-                          int32_t now, uint32_t material) {
+void RtcwThings::add_glow(const RtcwSceneGlow& glow, bool seen, const RtcwGlowEye& eye, int32_t now,
+                          uint32_t material) {
   const float shown = step_rtcw_glow(glow_fades_[glow.entity], seen, now);
   float corners[4][3];
   if (material == g3::kNoMaterial || shown <= 0 || !rtcw_glow_corners(glow, eye, corners)) return;
@@ -822,10 +822,10 @@ void RtcwThings::add_glows(const RtcwGlowEye& eye, const RtcwScene& scene) {
     add_glow(glow, seen, eye, scene.time_ms, glow_material_);
   }
   for (const RtcwSceneGlow& glare : beams_.glares())
-    add_glow(glare,
-             glare.size > 0 && rtcw_glow_in_view(glare, eye) &&
-                 in_sight(scene, eye.at, glare.origin),
-             eye, scene.time_ms, beams_.glare_material());
+    add_glow(
+        glare,
+        glare.size > 0 && rtcw_glow_in_view(glare, eye) && in_sight(scene, eye.at, glare.origin),
+        eye, scene.time_ms, beams_.glare_material());
   for (const Find& find : finds_)
     add_glow(find.glow, rtcw_looks_at(eye, find.at) && in_sight(scene, eye.at, find.at), eye,
              scene.time_ms, glow_material_);

@@ -173,10 +173,11 @@ void at_time(const gc::RtcwTrajectory& t, int32_t ms, float (&out)[3]) {
   out[2] = at.z;
 }
 
-void to_unit(float (&v)[3]) {
-  const float far = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-  if (far > 0)
-    for (float& c : v) c /= far;
+// Angles read as if they were a way, one long.
+void way_of_angles(const float (&angles)[3], float (&way)[3]) {
+  ge::shooter::Vec3f v{angles[0], angles[1], angles[2]};
+  ge::shooter::normalize(v);
+  way[0] = v.x, way[1] = v.y, way[2] = v.z;
 }
 
 void lengthen(g3::FigureAxes& axes, const float (&by)[3]) {
@@ -419,8 +420,7 @@ void add_wreck(Told& t, bool smokes) {
   RtcwSceneWreck& w = t.out.wrecks.emplace_back();
   w.smokes = smokes;
   std::copy_n(t.origin, 3, w.at);
-  std::copy_n(t.angles, 3, w.way);
-  to_unit(w.way);
+  way_of_angles(t.angles, w.way);
 }
 
 void add_searchlight(Told& t) {
@@ -548,8 +548,8 @@ void add_glow(Told& t) {
 constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73, kHatOff = 78,
                   kAlarmGone = 85, kInPieces = 90, kSmallBlast = 107, kGreatBlast = 108;
 int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
-  for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone, kInPieces,
-                          kSmallBlast, kGreatBlast})
+  for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone,
+                          kInPieces, kSmallBlast, kGreatBlast})
     if ((in.wire ? gc::rtcw_mp_event(e) : e) == number) return e;
   return 0;
 }
@@ -643,10 +643,7 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
   const auto& ways = gc::protocol::directions();
   if (parm >= 0 && static_cast<size_t>(parm) < ways.size())
     std::copy_n(std::begin(ways[static_cast<size_t>(parm)]), 3, h.way);
-  if (event == kAlarmGone) {
-    std::copy_n(s.apos.base, 3, h.way);
-    to_unit(h.way);
-  }
+  if (event == kAlarmGone) way_of_angles(s.apos.base, h.way);
   out.hits.push_back(h);
 }
 
