@@ -69,7 +69,7 @@ void tell_sides(RtcwGameRules& r) {
   for (int slot = 0; slot < seats; ++slot) {
     const RtcwSeat& seat = r.seats[size_t(slot)];
     if (!on_side(seat)) continue;
-    const auto looked = int32_t(seat.last.identify_client);
+    const int8_t looked = seat.last.identify_client;
     const bool known = looked >= 0 && looked < seats;
     const int32_t health = known ? r.game.clients[size_t(looked)].stats[gc::kRtcwStatHealth] : 0;
     r.out.push_back({slot, "tinfo " + std::to_string(known ? looked : -1) + " " +
