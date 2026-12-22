@@ -422,7 +422,9 @@ struct StageFog {
 };
 // A stage's colour at a vertex, a byte a channel: floor((add + sign · vertex) · scale), over
 // 255. Its alpha modes: 0 as computed, 1 a highlight toward the map's fixed light, 2 fading in
-// with distance up to `range`.
+// with distance up to `range`, 3 and 4 by how far the surface faces `rise`: 3 whole midway between
+// `range` and `rise[3]`, falling in a straight line to nothing at both, 4 half again at none,
+// falling half a whole for a surface facing it (`add[3]` the alpha either is a share of).
 struct StageRecord {
   float add[4] = {};
   float sign[4] = {};
@@ -453,8 +455,9 @@ struct StageRecord {
   // A figure's burns (render/morph.hpp's MorphBurn: charred, embers, etched, seed), patches of
   // its skin by the warp's noise in its own frame; all 0: none.
   float burn[4] = {};
+  float rise[4] = {0, 0, 1, 1};  // alpha modes 3 and 4: the way up in the map, the upper bound
 };
-static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176 + 80 + 80 + 16);
+static_assert(sizeof(StageRecord) == 80 + 64 + 48 + 3 * 32 + 2 * 176 + 80 + 80 + 16 + 16);
 
 // ── A stage over a frame that keeps light ──
 
@@ -526,11 +529,13 @@ bool dimmed_after(const Material& m, int stage);
 // before it, no later stage adds more, and none multiplies them.
 bool held_after(const Material& m, int stage);
 
-// What a stage reads of the entity it is drawn on (a mesh that is not the map): its own colour.
+// What a stage reads of the entity it is drawn on (a mesh that is not the map): its own colour,
+// and the way up a stage fading by its surface's direction measures from.
 // Its vertices carry the light the grid gives them, so a stage lit by the grid takes the vertex
 // colour as it stands.
 struct StageEntity {
   uint8_t colour[4] = {255, 255, 255, 255};
+  float rise[3] = {0, 0, 1};  // the way its fire rises, in the map's axes
 };
 
 // Stage `stage` of `m` at `seconds` of the material's clock; on a run lying in fog, `fog` is its

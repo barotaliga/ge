@@ -146,6 +146,7 @@ struct ModelOnFrame {
   morph::TagPose place;           // where it stands and its axes
   std::array<float, 3> lit_at{};  // where its light is read
   uint8_t colour[4] = {255, 255, 255, 255};
+  std::array<float, 3> rise{0, 0, 1};  // the way its fire rises (`PlacedMesh::rise`)
   float clock_from = 0;   // its materials' clock counts from here, seconds
   uint8_t shown = 0;      // `PlacedMesh::shown`
   int32_t material = -1;  // 0 or more: every surface is drawn with this material instead
