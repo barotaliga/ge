@@ -202,7 +202,6 @@ void RtcwHitsDrawn::add_flying(g3::MeshList& list, const RtcwGlowEye& eye, int32
     --room;
     ba::PlacedMesh mesh;
     mesh.material = streak_material_;
-    mesh.shown = 1;
     float corners[4][3];
     rtcw_streak_corners(streak, eye, now_ms, corners);
     put_flat(list.add(mesh, 4, 6), corners, faces);

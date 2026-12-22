@@ -185,6 +185,8 @@ class File {
   bool ready(RtcwCameraPath& path) {
     if (!has_way_ || path.way.corners.empty()) return broken("the file names no camera");
     measure(path.way);
+    // The whole scene's length, whatever the way itself says: a searchlight's says nothing.
+    path.way.time_ms = in_ms(seconds_);
     for (RtcwCameraWay& t : path.targets) {
       if (t.corners.empty()) return broken("a target has no place");
       measure(t);

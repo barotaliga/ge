@@ -5,9 +5,10 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_beams.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include "core/libm/libm.hpp"
-#include "shooters_edge/classic/content/search.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_air.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_mark.hpp"
@@ -129,7 +130,6 @@ void RtcwBeamsDrawn::add(g3::MeshList& list, const RtcwGlowEye& eye) {
   if (sheets_.empty() || beam_material_ == g3::kNoMaterial) return;
   ba::PlacedMesh mesh;
   mesh.material = beam_material_;
-  mesh.shown = 1;
   const auto count = static_cast<uint32_t>(sheets_.size());
   const g3::MeshList::Open open = list.add(mesh, count * 4, count * 6);
   for (size_t n = 0; n < count; ++n) {
