@@ -39,4 +39,13 @@ TEST(a_whole_file_is_read) {
   fs::remove_all(dir);
 }
 
+#ifdef __linux__
+TEST(a_file_with_no_size_is_read_to_its_end) {
+  std::vector<uint8_t> got;
+  CHECK(ge::core::read_file("/proc/self/maps", got));
+  CHECK(!got.empty());
+  CHECK(got.back() == '\n');
+}
+#endif
+
 }  // namespace

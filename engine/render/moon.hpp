@@ -75,6 +75,8 @@ struct MoonTexture {
   uint32_t generation = 0;  // the face uploaded (moon_face_generation)
 };
 MoonTexture create_moon_texture(gpu::Device& device);
+// The face's levels worked out (once a face): what an upload finds made (render/bakes.hpp).
+void prepare_moon_face();
 // The face as it is now, every level, into `t` (the sky calls it when the face's count moved).
 void upload_moon_texture(MoonTexture& t);
 
