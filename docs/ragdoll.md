@@ -238,17 +238,6 @@ head or the feet turns the body as well as throwing it; one at the centre of mas
 (`tests/ragdoll_body_test.cpp`). The camera half is `engine/camera/head_view.hpp`
 (`docs/camera.md` § The death camera).
 
-## The head and the spin
-
-`engine/ragdoll/head.hpp` gives a game what a death camera rides: `head_bone` (the bone ending at
-the joint called "head" or "nose"; a derived rig, whose joints have no such names, the free end
-highest along the world's up), `head_pose` (an eye on that bone's axis, 0.8 of the way out, and the
-bone's turn since death) and `spin_of` (the body's spin about its centre of mass: its angular
-momentum over its inertia tensor). A blow lands on the bone nearest its point, so a blast at the
-head or the feet turns the body as well as throwing it; one at the centre of mass turns it less (it still lands on one bone)
-(`tests/ragdoll_body_test.cpp`). The camera half is `engine/camera/head_view.hpp`
-(`docs/camera.md` § The death camera).
-
 ## Labs
 
 `ragdoll` (engine): a biped's deaths under no blow, a shot in the back, a shot in the chest, a
