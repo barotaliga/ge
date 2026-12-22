@@ -1111,6 +1111,9 @@ void run(gl::Lab& lab) {
     const int share = std::clamp(
         lab.arg("viewsize").empty() ? 100 : std::atoi(lab.arg("viewsize").c_str()), 30, 100);
     picture.view_size = share;
+    // `--view-box="10 158 420 312"`: the view in a part of the screen, as a page asks for it.
+    if (std::istringstream box(lab.arg("view-box")); !lab.arg("view-box").empty())
+      box >> picture.view_box.x >> picture.view_box.y >> picture.view_box.w >> picture.view_box.h;
     picture.all_figures = lab.arg("remix-figures");  // classic remix's cr_player
     // `--cvars="r_quality 5"`: the modern look's picture as the console sets it.
     ge::console::Console con;
@@ -1409,6 +1412,8 @@ const gl::LabSpec kSpec{
      {"look", "both", "classic, modern or both"},
      {"cvars", "", "the modern look's cvars, as the console takes them (r_quality 5)"},
      {"viewsize", "100", "the game's cg_viewsize: the view's share of the screen, 30..100"},
+     {"view-box", "",
+      "the view drawn in a part of the screen, as a game's page asks (x y w h, pixels)"},
      {"fx", "",
       "the player's effect and map picture settings in either look (cg_marks 0; r_nocurves 1)"},
      {"time", "0", "the clock the materials are played at, s (0: each view's own)"},

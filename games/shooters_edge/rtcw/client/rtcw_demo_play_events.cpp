@@ -1,0 +1,408 @@
+// What happens in a playback's snapshot: sounds started, the view shaken, pages opened, things
+// picked up (rtcw_demo_play.hpp).
+//
+// ge:summary Return to Castle Wolfenstein's playback: events heard, felt and told to the HUD
+// ge:keywords rtcw demo-play event event-ring sound-start named-sound global-sound rumble
+// ge:keywords concussion pickup notebook popup landing shot-kick
+// ge:skill shooter replay audio
+// ge:test tests/rtcw_demo_play_test.cpp
+#include <algorithm>
+#include <cmath>
+
+#include "gen3/oob.hpp"
+#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_match_deaths.hpp"
+
+namespace shooters_edge::client::rtcw_play {
+
+namespace {
+
+// The events answered here, by the campaign's numbers; the rest are rtcw_event_sounds.hpp's.
+enum Event : int32_t {  // NOLINT(performance-enum-size): compared with the state's 32 bits
+  kSwimLast = 11,       // steps, splashes and strokes in water, up to here
+  kFallSoft = 16,
+  kFallHurt = 20,
+  kFallHurtLast = 23,
+  kEyesUnder = 28,
+  kEyesOut = 29,
+  kPickup = 30,
+  kPickupQuiet = 31,
+  kNamedSound = 68,
+  kNamedEverywhere = 69,
+  kWallHit = 71,
+  kSoundEnds = 92,
+  kStreamEnds = 93,
+  kDied = 86,
+  kConcussion = 130,
+  kRumble = 132,
+  kPageOpens = 136,
+  kBookOpens = 137,
+  kPageGiven = 138,
+  kPagesClose = 139,
+  kEventLast = 139,
+};
+constexpr int32_t kCountBits = 0x300;  // turned each time, so the same event twice is seen
+constexpr int32_t kCountRound = 0x100, kRing = gc::kRtcwMaxEvents;
+constexpr int32_t kStillBurningMs = 100;
+
+struct Pair {
+  int32_t multi, single;
+};
+constexpr Pair kWeapons[] = {
+    {gc::kRtcwMpWeaponKnife, gc::kRtcwWeaponKnife},
+    {gc::kRtcwMpWeaponKnife2, gc::kRtcwWeaponKnife},
+    {gc::kRtcwMpWeaponLuger, gc::kRtcwWeaponLuger},
+    {gc::kRtcwMpWeaponMp40, gc::kRtcwWeaponMp40},
+    {gc::kRtcwMpWeaponMauser, gc::kRtcwWeaponMauser},
+    {gc::kRtcwMpWeaponFg42, gc::kRtcwWeaponFg42},
+    {gc::kRtcwMpWeaponGrenadeLauncher, gc::kRtcwWeaponGrenadeLauncher},
+    {gc::kRtcwMpWeaponPanzerfaust, gc::kRtcwWeaponPanzerfaust},
+    {gc::kRtcwMpWeaponVenom, gc::kRtcwWeaponVenom},
+    {gc::kRtcwMpWeaponFlamethrower, gc::kRtcwWeaponFlamethrower},
+    {gc::kRtcwMpWeaponTesla, gc::kRtcwWeaponTesla},
+    {gc::kRtcwMpWeaponColt, gc::kRtcwWeaponColt},
+    {gc::kRtcwMpWeaponThompson, gc::kRtcwWeaponThompson},
+    {gc::kRtcwMpWeaponGarand, gc::kRtcwWeaponGarand},
+    {gc::kRtcwMpWeaponGrenadePineapple, gc::kRtcwWeaponGrenadePineapple},
+    {gc::kRtcwMpWeaponSniperrifle, gc::kRtcwWeaponSniperrifle},
+    {gc::kRtcwMpWeaponSnooperscope, gc::kRtcwWeaponSnooperscope},
+    {gc::kRtcwMpWeaponFg42scope, gc::kRtcwWeaponFg42scope},
+    {gc::kRtcwMpWeaponSten, gc::kRtcwWeaponSten},
+    {gc::kRtcwMpWeaponSilencer, gc::kRtcwWeaponSilencer},
+    {gc::kRtcwMpWeaponAkimbo, gc::kRtcwWeaponAkimbo},
+    {gc::kRtcwMpWeaponDynamite, gc::kRtcwWeaponDynamite},
+    {gc::kRtcwMpWeaponDynamite2, gc::kRtcwWeaponDynamite},
+    {gc::kRtcwMpWeaponMortar, gc::kRtcwWeaponMortar},
+    {gc::kRtcwMpWeaponVeryBigExplosion, gc::kRtcwWeaponVeryBigExplosion},
+};
+
+struct Place {
+  ge::shooter::Vec3f at;
+  int32_t entity = kNowhere;
+  float attenuation = 1;
+};
+
+Place place_of(const DemoState& s, RtcwCueFrom from, const Happened& h, float ahead) {
+  constexpr float kFarther = 3;
+  const ge::shooter::Vec3f there{h.at[0], h.at[1], h.at[2]}, way = there - s.eye;
+  if (from == RtcwCueFrom::kEars) return {s.eye, s.player, 0};
+  if (from == RtcwCueFrom::kThrice) return {s.eye + way * kFarther};
+  if (from == RtcwCueFrom::kPlace) return {there};
+  if (from == RtcwCueFrom::kToward) {
+    const float far = std::sqrt(way.x * way.x + way.y * way.y + way.z * way.z);
+    return {s.eye + way * (ahead / std::max(far, 1.0f))};
+  }
+  return {there, h.who != nullptr ? h.who->number : kNowhere};
+}
+
+// The voice file of whoever `h` happened to.
+std::string voice_of(const Play& p, std::string_view cue, const Happened& h) {
+  const int32_t client = h.who != nullptr ? h.who->client : -1;
+  std::string model;
+  if (client >= 0 && client < kClients)
+    model = ge::gen3::packet_info_value(text_of(p, kTextPlayers + client), "model");
+  model.resize(std::min(model.find('/'), model.size()));
+  std::string file = rtcw_voice_file(model, cue);
+  const bool there = !p.files || !p.files->has || p.files->has(file);
+  return there ? file : rtcw_voice_stand_in(cue);
+}
+
+uint32_t roll_of(const Play& p, const Happened& h) {
+  uint32_t r = uint32_t(p.time_ms) * 2654435761U;
+  r ^= uint32_t(h.event) * 40503U + uint32_t(h.who != nullptr ? h.who->number : 0) * 2246822519U;
+  return r ^ r >> 15;
+}
+
+float distance_of(const DemoState& s, const Happened& h) {
+  const float x = h.at[0] - s.eye.x, y = h.at[1] - s.eye.y, z = h.at[2] - s.eye.z;
+  return std::sqrt(x * x + y * y + z * z);
+}
+
+std::string_view item_name(const Play& p, int32_t row) {
+  const auto items =
+      p.release == gc::RtcwRelease::kSingle ? gc::rtcw_sp_items() : gc::rtcw_mp_items();
+  return row > 0 && size_t(row) < items.size() ? items[size_t(row)].pickup_name
+                                               : std::string_view();
+}
+
+// The campaign's water has a fog of its own while the eyes are under it.
+void water_fog(Play& p, bool under) {
+  if (p.release != gc::RtcwRelease::kSingle || !p.map) return;
+  if (!under) return fog_told(p);
+  bool changes = false;
+  const gc::RtcwFogTurn turn = gc::rtcw_water_fog(p.map->water, changes);
+  if (changes) p.fade.turn(turn, gc::rtcw_map_fog(p.map->air).fog, p.time_ms);
+}
+
+// What the player feels and is told of their own.
+void own_felt(Play& p, const Happened& h) {
+  const int32_t e = h.event;
+  if (e == kFallSoft) rtcw_eye_land(p.eye, RtcwFall::kSoft, h.at, p.time_ms);
+  if (e >= kFallHurt && e <= kFallHurtLast)
+    rtcw_eye_land(p.eye, RtcwFall(e - kFallHurt + 1), h.at, p.time_ms);
+  if (e >= gc::kRtcwSpEventFire && e <= gc::kRtcwSpEventFireLast) {
+    p.shot_ms = p.time_ms;
+    p.second_pistol = e != gc::kRtcwSpEventFireLeft;
+    rtcw_eye_shot(p.eye, weapon_of(p.release, h.who->weapon), h.at, p.rng, p.time_ms);
+  }
+  if (e == kEyesUnder || e == kEyesOut) return water_fog(p, e == kEyesUnder);
+  if (e != kPickup && e != kPickupQuiet) return;
+  const std::string_view name = item_name(p, h.parm);
+  if (name.empty()) return;
+  p.taken_item = h.parm;
+  p.hud.taken = name;
+  p.hud.taken_since = p.time_ms;
+}
+
+// Who died, how and by whom; the one who did it is told in the middle of the screen.
+void death_told(DemoState& s, Play& p, const Happened& h) {
+  if (!p.match.texts) return;
+  const hud::RtcwDeathTold told = hud::rtcw_match_death(*p.match.texts, h.who->other_entity,
+                                                        h.who->other_entity2, h.parm, s.player);
+  if (!told.line.empty()) notice(s, p, told.line);
+  if (!told.killer.empty()) match_centre(p, told.killer, 1, true);
+}
+
+// The notebook and the papers; false: no event of theirs.
+bool page_told(Play& p, const Happened& h) {
+  if (h.event == kPageOpens || h.event == kBookOpens) {
+    p.pages.page =
+        h.event == kBookOpens ? "hbook" + std::to_string(h.parm) : text_of(p, kTextPages + h.parm);
+    ++p.pages.opened;
+  } else if (h.event == kPageGiven) {
+    p.pages.held |= uint32_t(h.parm);
+    p.pages.news = p.hud.note = 1;
+    ++p.pages.told;
+  } else if (h.event == kPagesClose) {
+    ++p.pages.closed;
+  } else {
+    return false;
+  }
+  return true;
+}
+
+void event_heard(DemoState& s, Play& p, const Happened& h) {
+  const Entity& e = *h.who;
+  Seen& was = p.seen[size_t(e.number)];
+  RtcwHeard heard;
+  const int32_t weapon = rtcw_play_held(p.release, e.weapon);  // a thrown pack is heard too
+  const uint32_t roll = roll_of(p, h);
+  if (h.event == kWallHit || h.event == kRtcwMatchGunWall) {
+    constexpr uint32_t kOneIn = 10;
+    rtcw_wall_heard({.weapon = weapon,
+                     .distance = distance_of(s, h),
+                     .sparks = roll / 32 % kOneIn == 0,
+                     .roll = roll},
+                    heard);
+  } else {
+    RtcwSoundAsk ask;
+    ask.event = h.event;
+    ask.parm = h.parm;
+    ask.weapon = weapon;
+    if (p.release == gc::RtcwRelease::kSingle && e.ai_character > 0 &&
+        e.ai_character < int32_t(gc::RtcwCastCharacter::kCount))
+      ask.who = gc::RtcwCastCharacter(e.ai_character);
+    ask.step = p.step.at;
+    ask.own = h.own;
+    ask.quad = (e.powerups & 1 << gc::kRtcwPowerQuad) != 0;
+    ask.mounted = (e.flags & gc::kRtcwFlagMountedGun) != 0;
+    ask.scripted_gun = h.scripted_gun;
+    ask.already_firing = was.burned_ms != 0 && p.time_ms - was.burned_ms <= kStillBurningMs;
+    ask.low_throw = e.apos.base[0] > 0;
+    ask.match = p.release == gc::RtcwRelease::kMulti;
+    ask.distance = distance_of(s, h);
+    ask.roll = roll;
+    rtcw_event_heard(ask, heard);
+    p.step.turn(roll);
+  }
+  if (h.event == gc::kRtcwSpEventFire && weapon == gc::kRtcwWeaponFlamethrower)
+    was.burned_ms = p.time_ms;
+  for (const RtcwCue& c : heard.cues) {
+    const RtcwChannel channel = c.cuts ? c.channel : RtcwChannel::kAuto;
+    start_sound(s, p, c.name, channel, c.from, h, c.ahead);
+  }
+  for (const RtcwCueShake& k : heard.shakes)
+    rtcw_eye_shake(p.eye, k.strength, k.for_ms, h.at, k.radius, p.time_ms);
+}
+
+}  // namespace
+
+int32_t event_of(gc::RtcwRelease release, int32_t told) {
+  if (release == gc::RtcwRelease::kSingle || told == 0) return told;
+  for (int32_t n = 1; n <= kEventLast; ++n)
+    if (gc::rtcw_mp_event(n) == told) return n;
+  for (const int32_t e :
+       {kRtcwMatchGunMended, kRtcwMatchToldOne, kRtcwMatchGunFlesh, kRtcwMatchGunWall})
+    if (e - kRtcwMatchOnly == told) return e;
+  return 0;
+}
+
+int32_t weapon_of(gc::RtcwRelease release, int32_t told) {
+  if (release == gc::RtcwRelease::kSingle) return told;
+  for (const Pair& w : kWeapons)
+    if (w.multi == told) return w.single;
+  return gc::kRtcwWeaponNone;
+}
+
+void start_sound(DemoState& s, Play& p, std::string_view name, RtcwChannel channel,
+                 RtcwCueFrom from, const Happened& h, float ahead) {
+  std::string file(name);
+  if (file.starts_with('*')) {
+    file = voice_of(p, file, h);
+  } else if (!rtcw_sound_is_file(file)) {
+    RtcwSoundScript* script = p.sounds.find(file);
+    if (script == nullptr) return;
+    file = rtcw_sound_pick(*script, p.time_ms);
+    channel = script->channel;
+    if (script->everywhere) from = RtcwCueFrom::kEars;
+    if (script->shake > 0)
+      rtcw_eye_shake(p.eye, script->shake, script->shake_ms, h.at, script->shake_radius, p.time_ms);
+  }
+  constexpr std::string_view kFolder = "sound/";
+  if (file.starts_with(kFolder)) file.erase(0, kFolder.size());
+  if (file.empty()) return;
+  const Place place = place_of(s, from, h, ahead);
+  DemoSound sound;
+  sound.entity = place.entity;
+  sound.channel = int(channel);
+  sound.name = kept_name(std::move(file));
+  sound.attenuation = place.attenuation;
+  sound.origin = place.at;
+  s.started.push_back(sound);
+}
+
+void take_happened(DemoState& s, Play& p, const Happened& h) {
+  if (h.event <= 0 || page_told(p, h)) return;
+  const Entity& e = *h.who;
+  if (h.event == kNamedSound || h.event == kNamedEverywhere) {
+    const bool all = h.event == kNamedEverywhere;
+    return start_sound(s, p, text_of(p, kTextSounds + h.parm),
+                       all ? RtcwChannel::kAuto : RtcwChannel::kVoice,
+                       all ? RtcwCueFrom::kEars : RtcwCueFrom::kEntity, h);
+  }
+  if (h.event == kRtcwMatchToldOne) {
+    if (e.team != s.player) return;
+    return start_sound(s, p, text_of(p, kTextSounds + h.parm), RtcwChannel::kAuto,
+                       RtcwCueFrom::kEars, h);
+  }
+  if (h.event == kSoundEnds || h.event == kStreamEnds) {
+    for (const RtcwChannel c : {RtcwChannel::kVoice, RtcwChannel::kWeapon})
+      s.stopped.emplace_back(e.number, int(c));
+    return;
+  }
+  if (h.event == kDied && p.release == gc::RtcwRelease::kMulti) return death_told(s, p, h);
+  if (h.event == kRumble) return rtcw_eye_rattle(p.eye, e.angles[0], e.angles[1], p.rng);
+  if (h.event == kConcussion) return rtcw_eye_blast(p.eye, distance_of(s, h), p.rng);
+  if (h.own) own_felt(p, h);
+  if (h.event <= kSwimLast && !rtcw_own_view().footsteps) return;
+  event_heard(s, p, h);
+}
+
+namespace {
+
+// An owl, guns far off: a speaker told how much chance there is in its wait sounds on its own, as
+// it is first seen and then after each wait (both in tenths of a second).
+void speak(DemoState& s, Play& p, const Entity& e, const float (&at)[3]) {
+  constexpr int32_t kSpeaker = 7, kTenthMs = 100;
+  if (e.type != kSpeaker || e.client == 0) return;
+  Seen& was = p.seen[size_t(e.number)];
+  if (p.time_ms < was.speaks_ms) return;
+  Happened h;
+  h.who = &e;
+  std::copy_n(at, 3, h.at);
+  start_sound(s, p, text_of(p, kTextSounds + e.event_parm), RtcwChannel::kItem,
+              RtcwCueFrom::kEntity, h);
+  const double either_way = ge::core::next(p.rng) * 2 - 1;
+  was.speaks_ms =
+      p.time_ms + e.frame * kTenthMs + int32_t(double(e.client * kTenthMs) * either_way);
+}
+
+}  // namespace
+
+void take_entity_events(DemoState& s, Play& p, const Entity& e, const float (&at)[3]) {
+  constexpr int32_t kAtAPlace = 40;  // an entity that is one event alone: its type, over this
+  Seen& was = p.seen[size_t(e.number)];
+  Happened h;
+  h.who = &e;
+  std::copy_n(at, 3, h.at);
+  const auto take = [&](int32_t told, int32_t parm) {
+    h.event = event_of(p.release, told & ~kCountBits);
+    h.parm = parm;
+    take_happened(s, p, h);
+  };
+  if (e.type > kAtAPlace) {
+    if (was.event != e.type) take(e.type - kAtAPlace, e.event_parm);
+    was.event = e.type;
+    return;
+  }
+  speak(s, p, e, at);
+  const bool old = was.here;  // what stood here before it was seen tells nothing
+  int32_t fresh = (e.event_sequence - was.sequence) & (kCountRound - 1);
+  if (!old || e.event_sequence == 0) fresh = 0;
+  fresh = std::min(fresh, kRing);
+  bool told_twice = false;
+  for (int32_t n = e.event_sequence - fresh; n < e.event_sequence; ++n) {
+    const auto slot = size_t(n & (kRing - 1));
+    told_twice |= (e.events[slot] & ~kCountBits) == (e.event & ~kCountBits);
+    take(e.events[slot], e.event_parms[slot]);
+  }
+  // The single event of a campaign's entity, unless the ring held it too.
+  if (p.release == gc::RtcwRelease::kSingle && old && e.event != was.event && !told_twice)
+    take(e.event, e.event_parm);
+  was.sequence = e.event_sequence & (kCountRound - 1);
+  was.event = e.event;
+}
+
+void take_own_events(DemoState& s, Play& p, const Player& ps) {
+  if (!p.own_read || p.own_client != ps.client || p.own_events > ps.event_sequence)
+    p.own_events = ps.event_sequence;  // another's eyes, or the first look: nothing old
+  p.own_read = true;
+  p.own_client = ps.client;
+  Happened h;
+  h.who = &p.own;
+  h.own = true;
+  h.scripted_gun = ps.gun_fx != 0;
+  std::copy_n(ps.origin, 3, h.at);
+  for (int32_t n = std::max(p.own_events, ps.event_sequence - kRing); n < ps.event_sequence; ++n) {
+    const auto slot = size_t(n & (kRing - 1));
+    h.event = event_of(p.release, ps.events[slot] & ~kCountBits);
+    h.parm = ps.event_parms[slot];
+    take_happened(s, p, h);
+  }
+  p.own_events = ps.event_sequence;
+}
+
+}  // namespace shooters_edge::client::rtcw_play
+
+namespace shooters_edge::client {
+
+int32_t rtcw_play_event(ge::classic::RtcwRelease release, int32_t told) {
+  return rtcw_play::event_of(release, told);
+}
+int32_t rtcw_play_weapon(ge::classic::RtcwRelease release, int32_t told) {
+  return rtcw_play::weapon_of(release, told);
+}
+int32_t rtcw_play_held(ge::classic::RtcwRelease release, int32_t told) {
+  namespace gc = ge::classic;
+  using rtcw_play::Pair;
+  static constexpr Pair kTools[] = {
+      {gc::kRtcwMpWeaponMedicSyringe, kRtcwHeldSyringe},
+      {gc::kRtcwMpWeaponMedkit, kRtcwHeldMedPack},
+      {gc::kRtcwMpWeaponAmmo, kRtcwHeldAmmoPack},
+      {gc::kRtcwMpWeaponPliers, kRtcwHeldPliers},
+      {gc::kRtcwMpWeaponSmokeGrenade, kRtcwHeldSmokeGrenade},
+  };
+  if (release == gc::RtcwRelease::kMulti)
+    for (const Pair& t : kTools)
+      if (t.multi == told) return t.single;
+  return rtcw_play::weapon_of(release, told);
+}
+
+}  // namespace shooters_edge::client

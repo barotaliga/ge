@@ -1,7 +1,7 @@
 // A classic install's configs run in its own order (install_configs.hpp).
 //
 // ge:summary A classic install's configs run in its own order: default, main config, autoexec
-// ge:keywords install-configs start_configs config_dirs
+// ge:keywords install-configs start_configs config_dirs second-program two_programs default-keys
 // ge:skill shooter console
 // ge:test tests/shooters_edge_install_configs_test.cpp
 #include "shooters_edge/client/install_configs.hpp"
@@ -84,15 +84,23 @@ std::vector<fs::path> main_configs(const fs::path& root, const std::string& game
 }
 
 // The text of default.cfg from the packs of the game folders (the mod's first), each folder's
-// packs searched before its loose copy as its client ranks them; false when none holds one.
+// packs searched before its loose copy as its client ranks them; false when none holds one. With
+// `beside`, only the packs that order leaves unopened are searched.
 bool defaults_from_packs(const fs::path& root, const std::string& game,
                          const ge::classic::content::Profile& content, const LoadOrder& order,
-                         std::string& text, std::string& from) {
+                         std::string& text, std::string& from, const LoadOrder* beside = nullptr) {
   for (const std::string_view folder : game_folders(game, content)) {
     const fs::path dir = entry_named(root, folder);
     if (dir.empty()) continue;
-    const std::vector<std::string> archives =
+    std::vector<std::string> archives =
         ge::vfs::game_archives(root.string(), dir.filename().string(), order.layout);
+    if (beside != nullptr) {
+      const std::vector<std::string> shared =
+          ge::vfs::game_archives(root.string(), dir.filename().string(), beside->layout);
+      std::erase_if(archives, [&](const std::string& pack) {
+        return std::ranges::find(shared, pack) != shared.end();
+      });
+    }
     for (const std::string& pack : archives | std::views::reverse) {  // the winner first
       std::vector<uint8_t> bytes;
       if (!ge::vfs::read_from_pack(pack, con::kDefaultFile, &bytes, nullptr)) continue;
@@ -100,7 +108,7 @@ bool defaults_from_packs(const fs::path& root, const std::string& game,
       from = pack + "/" + std::string(con::kDefaultFile);
       return true;
     }
-    if (order.layout.archives_over_loose) {
+    if (order.layout.archives_over_loose && beside == nullptr) {
       std::ifstream f(dir / con::kDefaultFile, std::ios::binary);
       if (!f) continue;
       text.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
@@ -247,6 +255,29 @@ void restore_console_keys(con::Console& c, const KeptKeys& k) {
     if (c.binds().get(at.first, at.second).empty()) c.binds().set(at.first, at.second, command);
 }
 
+// The other program's keys (two_programs, content/load_order.hpp): a game whose multiplayer program
+// ships a default.cfg of its own in packs its single player one never opens. Each key that file
+// binds and the game's own left free is bound as it says, among the game's defaults, so the one
+// window has both programs' keys; a key both use keeps the single player's.
+void run_second_program_keys(con::Console& c, const fs::path& root, const std::string& game,
+                             const ge::classic::content::Profile& content, ConfigsRun& out) {
+  if (!ge::classic::content::two_programs(content)) return;
+  std::string text, from;
+  if (!defaults_from_packs(root, game, content, load_order_of(content, true), text, from,
+                           &load_order_of(content, false)))
+    return;
+  std::string added;
+  for (const con::Line& line : con::split_commands(text)) {
+    const std::vector<std::string> words = con::tokenize(line.text);
+    if (words.size() >= 3 && lower(words[0]) == "bind" &&
+        c.binds().get(con::BindMode::game, words[1]).empty())
+      added += line.text + "\n";
+  }
+  if (added.empty()) return;
+  run_text(c, added, from);
+  out.files.push_back(from);
+}
+
 // The text of `name` in the packs of the game folder `folder` (the winner first); false when none
 // holds it.
 bool folder_pack_text(const fs::path& root, std::string_view folder, const LoadOrder& order,
@@ -311,6 +342,7 @@ void run_defaults(con::Console& c, const fs::path& root, const std::string& game
     restore_move_keys(c, moves);
     restore_window_settings(c, settings);
     out.files.push_back(from);
+    run_second_program_keys(c, root, game, content, out);
   } else {
     run_named(c, con::kDefaultFile, out);
     if (!order.defaults_in_packs) run_mod_default_additions(c, root, game, content, order, out);

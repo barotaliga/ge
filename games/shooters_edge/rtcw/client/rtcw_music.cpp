@@ -104,4 +104,46 @@ RtcwMusicNow rtcw_music_frame(RtcwMusic& m, int32_t now_ms, bool ended) {
           .all = all};
 }
 
+bool rtcw_music_tell(RtcwMusicTold& told, RtcwMusicWord::Kind kind, std::string_view text,
+                     int32_t at_ms) {
+  RtcwMusic tried;
+  if (kind == RtcwMusicWord::Kind::words && !rtcw_music_order(tried, text, at_ms)) return false;
+  auto more = told ? std::make_shared<std::vector<RtcwMusicWord>>(*told)
+                   : std::make_shared<std::vector<RtcwMusicWord>>();
+  more->push_back({.text = std::string(text), .at_ms = at_ms, .kind = kind});
+  told = std::move(more);
+  return true;
+}
+
+RtcwMusicNow rtcw_music_follow(RtcwMusicPlayer& p, const RtcwMusicTold& told, int32_t level,
+                               int32_t now_ms, bool ended) {
+  const size_t many = told ? told->size() : 0;
+  if (level != p.level || now_ms < p.last_ms || many < p.taken) {
+    const uint32_t starts = p.music.starts;
+    p = {};
+    p.music.starts = starts;  // the same file is another start
+    p.level = level;
+    ended = false;
+  }
+  p.last_ms = now_ms;
+  // What ended was what played before the new words.
+  if (ended) rtcw_music_frame(p.music, now_ms, true);
+  for (; p.taken < many; ++p.taken) {
+    const RtcwMusicWord& said = (*told)[p.taken];
+    rtcw_music_frame(p.music, said.at_ms, false);  // a fade that was over by then
+    switch (said.kind) {
+      case RtcwMusicWord::Kind::level:
+        rtcw_music_level(p.music, said.text, said.at_ms);
+        break;
+      case RtcwMusicWord::Kind::queue:
+        rtcw_music_queue(p.music, said.text);
+        break;
+      case RtcwMusicWord::Kind::words:
+        rtcw_music_order(p.music, said.text, said.at_ms);
+        break;
+    }
+  }
+  return rtcw_music_frame(p.music, now_ms, false);
+}
+
 }  // namespace shooters_edge::client

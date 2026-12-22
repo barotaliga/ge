@@ -50,11 +50,14 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
+#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
@@ -118,6 +121,7 @@ struct Level {
   std::unique_ptr<sv::RtcwGameRules> rules;
   std::unique_ptr<sv::RtcwMatchBots> bots;
   cl::RtcwSceneBook book;
+  std::unique_ptr<cl::RtcwTagModels> tags;
   std::vector<cl::RtcwScene> scenes;  // the last `kept` server frames, oldest first
   size_t kept = kLeadIn, lead_in = kLeadIn;
   gc::RtcwSceneWatch watch;  // the campaign's scripted cameras
@@ -268,6 +272,13 @@ void keep_scene(Level& level) {
       constexpr int32_t kOwnFire = 0x10000, kTookIn = 1000;
       if (staged.weapon != 0) {
         s.weapon = staged.weapon, s.flags |= kFires;
+        // A shot every tenth of a second; of what takes long to load, one in two seconds.
+        const bool multi = level.book.release == gc::RtcwRelease::kMulti;
+        const bool slow = s.weapon == (multi ? int32_t{gc::kRtcwMpWeaponPanzerfaust}
+                                             : int32_t{gc::kRtcwWeaponPanzerfaust});
+        constexpr int32_t kShot = gc::kRtcwSpEventFire;
+        s.event_sequence = game.level_time / (slow ? 2000 : 100);
+        std::ranges::fill(s.events, multi ? gc::rtcw_mp_event(kShot) : kShot);
       } else {
         s.flags |= kOwnFire, s.frame = 1, s.effect_times[2] = game.level_time - kTookIn;
       }
@@ -285,6 +296,8 @@ void keep_scene(Level& level) {
   cl::RtcwSceneIn in;
   in.entities = told;
   in.time_ms = game.level_time;
+  in.wire = level.book.release == gc::RtcwRelease::kMulti;
+  in.tags = level.tags.get();
   if (level.scenes.size() >= level.kept) level.scenes.erase(level.scenes.begin());
   level.scenes.emplace_back();
   cl::rtcw_scene(level.book, in, &level.scenes.back());
@@ -332,6 +345,13 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   out.staged = std::move(staged);
   out.kept = out.lead_in = out.staged.lead_in;
   out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
+  out.tags =
+      std::make_unique<cl::RtcwTagModels>([&files](const std::string& path, std::string& text) {
+        std::vector<uint8_t> store;
+        const auto file = content::find_file(files, path, store);
+        text.assign(file.begin(), file.end());
+        return !file.empty();
+      });
   out.rules = std::make_unique<sv::RtcwGameRules>();
   sv::RtcwGameRules& r = *out.rules;
   if (multiplayer) {
@@ -452,6 +472,23 @@ Eye eye_at(std::string id, std::string before, sh::Vec3f at, sh::Vec3f to, float
   out.view.fov_x = 90;
   out.view.fov_y = float(2 * std::atan(double(aspect)) * kDegrees);
   return out;
+}
+
+// `scene` as its player sees it with `weapon` in hand, firing it a shot every tenth of a second,
+// the last as the scene `last_ms` is drawn; 0: with no weapon in the picture.
+cl::RtcwScene through_own_eye(cl::RtcwScene scene, int32_t weapon, int32_t last_ms) {
+  constexpr int32_t kApartMs = 100;
+  for (cl::RtcwSceneFigure& f : scene.figures) {
+    f.own = f.entity == 0;
+    if (f.own) std::copy_n(f.origin, 3, scene.hand.lit_at);
+  }
+  if (weapon <= 0) return scene;
+  scene.hand.weapon = weapon;
+  scene.hand.anim = gc::kRtcwHandsAttack1;
+  scene.hand.shown = scene.hand.firing = scene.hand.shooting = true;
+  scene.hand.shot_at_ms = last_ms - (last_ms - scene.time_ms + kApartMs - 1) / kApartMs * kApartMs;
+  scene.hand.sway.now_ms = scene.time_ms;
+  return scene;
 }
 
 // The player's own eye, then one before each of `most` living bodies from
@@ -599,7 +636,11 @@ void run(gl::Lab& lab) {
   lab.metric("movers", double(last.brushes.size()), "count", Det::measured);
   std::vector<Eye> eyes = eyes_of(level, int(lab.arg_num("views")), int(lab.arg_num("at-body")),
                                   float(lab.arg_num("far")), float(h) / float(w));
-  for (Eye& e : eye_from(lab.arg("spot"), float(h) / float(w))) eyes.push_back(std::move(e));
+  const auto held = int32_t(lab.arg_num("hand"));
+  for (Eye& e : eye_from(lab.arg("spot"), float(h) / float(w))) {
+    e.own = held > 0;
+    eyes.push_back(std::move(e));
+  }
   gl::LabTable stood{"Where each view stands", {"view", "before", "eye", "pitch yaw"}, {}};
   for (const Eye& e : eyes)
     stood.rows.push_back(
@@ -627,7 +668,8 @@ void run(gl::Lab& lab) {
   const content::MaterialSet set = content::open_materials(files, options, name);
   const cl::RtcwMapFogs fogs = cl::rtcw_map_fogs(map->bsp.map, set.book);
   ge::brush::app::FrameFog fog =
-      cl::rtcw_frame_fog(gc::rtcw_map_fog(fogs.air).fog, fogs.sky, level.rules->set.release);
+      cl::rtcw_frame_fog(gc::rtcw_map_fog(fogs.air).fog, ge::brush::app::distance_fog(fogs.sky),
+                         level.rules->set.release);
   fog.scene = cl::rtcw_sky_scene(map->bsp.map);
 
   const std::string looks = lab.arg("looks");
@@ -638,12 +680,13 @@ void run(gl::Lab& lab) {
     picture.classic = classic;
     ge::console::Console con;
     cl::add_rtcw_map_cvars(con.cvars(), picture.q3fx);
+    cl::add_rtcw_blood_cvar(con.cvars(), picture.q3fx);
+    cl::add_rtcw_effect_cvars(con.cvars(), cl::rtcw_effects());
     if (!classic) {
       shooters_edge::look::add_picture_cvars(con, picture);
       shooters_edge::menu::add_quality(con);
-      con.execute(lab.arg("cvars"));
-      con.execute(lab.cvars());
     }
+    con.execute(lab.cvars());
     cl::ModelLoad models;
     models.names = level.book.brushes;
     models.listed = level.book.models;
@@ -678,10 +721,12 @@ void run(gl::Lab& lab) {
     };
     for (const Eye& eye : eyes) {
       // The last moments are played before each eye: blends and lamps' glows are under way.
-      for (const cl::RtcwScene& scene : level.scenes) draw(eye, scene);
-      cl::RtcwScene seen = last;
-      if (eye.own)  // the viewer's own body shows only in mirrors
-        for (cl::RtcwSceneFigure& f : seen.figures) f.own = f.entity == 0;
+      // The viewer's own body shows only in mirrors.
+      const auto as_seen = [&](const cl::RtcwScene& scene) {
+        return eye.own ? through_own_eye(scene, held, last.time_ms) : scene;
+      };
+      for (const cl::RtcwScene& scene : level.scenes) draw(eye, held > 0 ? as_seen(scene) : scene);
+      const cl::RtcwScene seen = as_seen(last);
       // Twice in the modern look: its history (the exposure, the temporal filter) settles.
       for (int pass = 0; pass < (classic ? 1 : 2); ++pass) draw(eye, seen);
       ge::gpu::Image img = ge::gpu::read_now(d, out);
@@ -738,6 +783,7 @@ const gl::LabSpec kSpec{
          "seconds played on the client first: smoke that hangs needs its whole life"},
         {"use", "", "what the map names so is fired as the level begins, a comma between names"},
         {"firing", "0", "N: client N is drawn firing the weapon of number --holds"},
+        {"hand", "0", "the weapon the player's own eye and the one at --spot see in hand, firing"},
         {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},
         {"burning", "0", "N: client N is drawn on fire"},
         {"calling", "0", "N: client N, a zombie or Helga, sends its spirits after the player"},
@@ -745,7 +791,8 @@ const gl::LabSpec kSpec{
         {"looks", "both", "both | classic | modern"},
         {"width", "640", "the frame's width"},
         {"height", "480", "the frame's height"},
-        {"cvars", "", "console lines for the modern look's picture (\"r_quality 5\")"},
+        {"cvars", "",
+         "console lines: the game's settings, and the modern look's (\"r_quality 5\")"},
     },
     "",
     run,

@@ -1,6 +1,6 @@
 // Return to Castle Wolfenstein's adapter: how the window finds the game's maps, models, sounds,
 // configs and recordings in its packs (client/game_adapter.hpp), and what it draws of the game's
-// own while the game's screen and menus are still to come.
+// own while the game's screen is still to come.
 //
 // ge:summary Return to Castle Wolfenstein's game adapter: its files for the window, its console
 // ge:keywords rtcw rtcw_adapter game-adapter client-module install console crosshairs

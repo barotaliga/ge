@@ -9,8 +9,8 @@
 //
 //  - `rtcw_hud_item` draws the item a number names in the rectangle it is given: health, armour,
 //    what is carried and what is in the clip, the weapon's icon (swelling each second while a
-//    grenade is held), the stamina, heat and steadiness bars, the hint for what is looked at, the
-//    held item and the notebook's note.
+//    grenade is held), the stamina, heat and steadiness bars, the hint for what is looked at
+//    (at an exit the level's board too: rtcw_hud_exit.hpp), the held item and the notebook's note.
 //  - `rtcw_hud_value` is the value a colour range is picked by, whole or as a share of the most.
 //  - `rtcw_hud_shown` answers an item's conditions.
 //
@@ -61,15 +61,19 @@ struct RtcwHudOp {
     line,     // `text` in the menu font `font` at `scale`, from `at.x` with its foot on `at.y`
     letters,  // `text` in the console's letters, each `at.w` by `at.h`
   };
+  // The edge of a screen wider than the field it stands against.
+  enum class Side : uint8_t { middle, left, right };
   Kind kind = Kind::picture;
+  Side side = Side::middle;
   uint8_t shadow = 0;  // how far down and right a black copy lies under the text, 0 none
   bool flip_x = false, flip_y = false;  // a picture mirrored
   bool square = false;                  // keeps its shape about its centre on a wide screen
   int32_t font = 0;                     // the menu's font number
   float scale = 0;
+  float turn = 0;  // a picture turned about its middle, degrees clockwise
   RtcwRect at;
   RtcwTint tint;
-  std::string name, text;
+  std::string name, text;  // letters: `name` is their sheet, empty the console's
 };
 
 // The items a HUD file names by number (the ones this game's own file uses, and their kin).
@@ -122,15 +126,35 @@ struct RtcwHudSwitches {
   bool crosshair_health = true;
   float night_sight = 0.7F;  // how bright the night scope's picture is
   float centre_seconds = 3;
+  bool snapshot = false, frame_rate = false, timer = false;  // the corner's lines
+  // A multiplayer match's alone:
+  bool names = true, compass = true, watcher_help = true;
+  bool notices = true;        // what happened is told at the top too, not on the console alone
+  bool side_page = true;      // the page of the sides opens by itself
+  bool say_by_number = true;  // what to say is picked by its number
+  int32_t side_list = 2;      // the side's players: 0 none, 1 with no place, 2 and where each is
+  int32_t chat_ms = 8000, chat_rows = 8;
+};
+
+// One weapon of the bar down the right edge (client/rtcw_select.hpp lays it out).
+struct RtcwBarIcon {
+  RtcwRect at;
+  int32_t weapon = 0;
+  bool lit = false;      // the one chosen
+  bool crossed = false;  // no round left for it
 };
 
 // What the client remembers between states, ms on the client's clock (0: never).
 struct RtcwHudMemory {
   ge::classic::RtcwHint hint = ge::classic::RtcwHint::kNone;  // the last thing looked at
   int32_t hint_since = 0, hint_value = 0;
-  int32_t chosen = 0;       // the weapon chosen (the one in hand may still be the last one)
-  int32_t held = 0;         // the held item chosen for use (a RtcwHoldable)
-  bool binoculars = false;  // held to the eyes
+  int32_t exit_since = 0;        // when the exit now looked at was first seen
+  std::string exit_numbers;      // the level's, as the server tells them (rtcw_hud_exit.hpp)
+  int32_t chosen = 0;            // the weapon chosen (the one in hand may still be the last one)
+  int32_t held = 0;              // the held item chosen for use (a RtcwHoldable)
+  std::vector<RtcwBarIcon> bar;  // the weapons beside the one chosen
+  int32_t bar_since = 0, held_bar_since = 0;  // the last key for a weapon, for a held item
+  bool binoculars = false;                    // held to the eyes
   int32_t zoom_since = 0, zoom_ms = 0;  // the last change of zoom and its flash (0 ms: the usual)
   int32_t unburnt_since = 0;            // the last moment not on fire
   int32_t shocked_since = 0;
@@ -151,15 +175,29 @@ struct RtcwHudMemory {
   int32_t fade_since = 0, fade_ms = 0;
 };
 
+// What the corner's lines tell (rtcw_hud_corner).
+struct RtcwCorner {
+  int32_t told_ms = 0, message = 0, command = 0;  // the newest snapshot's time and number, the
+                                                  // server's newest command
+  int32_t begun = 0;                              // when the level's clock started, ms
+  int32_t frames = 0;                             // drawn a second
+};
+
+struct RtcwWords;     // rtcw_words.hpp
+struct RtcwMatchNow;  // rtcw_match_hud.hpp
+
 struct RtcwHudInput {
   const ge::classic::RtcwPlayerState* player = nullptr;
   const RtcwHudMemory* memory = nullptr;
-  int32_t time = 0;       // ms: the client's clock
-  int32_t game_type = 2;  // 2 one player alone, 3 and up teams, 1 a duel
-  bool camera = false;    // a scene's camera is watched
-  bool paused = false;    // a menu is up
-  bool outside = false;   // the player is seen from outside
+  const RtcwWords* words = nullptr;     // the packs' texts; none: their names are shown
+  const RtcwMatchNow* match = nullptr;  // a multiplayer match's; none: the campaign's HUD
+  int32_t time = 0;                     // ms: the client's clock
+  int32_t game_type = 2;                // 2 one player alone, 3 and up teams, 1 a duel
+  bool camera = false;                  // a scene's camera is watched
+  bool paused = false;                  // a menu is up
+  bool outside = false;                 // the player is seen from outside
   RtcwHudSwitches on;
+  RtcwCorner corner;
   // How wide `text` is in the menu font `font` at `scale`, in the field's units.
   std::function<float(std::string_view text, int32_t font, float scale)> width;
 };
@@ -180,6 +218,16 @@ bool rtcw_hud_items_up(const RtcwHudInput& in);
 // What is drawn before the items and after them, added to `out`.
 void rtcw_hud_under(const RtcwHudInput& in, RtcwHudOps& out);
 void rtcw_hud_over(const RtcwHudInput& in, RtcwHudOps& out);
+
+// The corner's lines that are on, from `top` down (rtcw_hud_corner.cpp).
+void rtcw_hud_corner(const RtcwHudInput& in, float top, RtcwHudOps& out);
+
+// The weapons and the held items to choose among, each for a while after a key for one.
+void rtcw_hud_bars(const RtcwHudInput& in, RtcwHudOps& out);
+// The held items' bar stands: what was picked up is not named under it.
+bool rtcw_hud_choosing_held(const RtcwHudInput& in);
+// The picture of a held item with that many uses left; "" for none.
+std::string rtcw_held_picture(int32_t held, int32_t uses);
 
 // The icon under the crosshair for a hint; "" for one with none.
 std::string_view rtcw_hint_picture(ge::classic::RtcwHint hint);

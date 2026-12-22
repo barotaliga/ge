@@ -33,7 +33,8 @@ void rtcw_keep_save(RtcwGameRules& r, std::string slot) {
   if (rtcw_save_now(r, r.set.started_unix, s.bytes, error))
     r.saves.push_back(std::move(s));
   else
-    r.console.push_back("The level could not be saved as " + s.slot + ": " + error);
+    r.out.push_back(
+        {-1, "print \"The level could not be saved as " + s.slot + ": " + error + "\n\""});
 }
 
 bool rtcw_level_opens(RtcwGameRules& r) {
@@ -95,7 +96,7 @@ bool rtcw_save_ordered(RtcwGameRules& r, const std::vector<std::string_view>& wo
   else
     wrong = rtcw_save_problem(r);
   if (!wrong.empty()) {
-    r.console.push_back(std::move(wrong));
+    r.out.push_back({-1, "print \"" + wrong + "\n\""});
     return true;
   }
   const size_t before = r.saves.size();

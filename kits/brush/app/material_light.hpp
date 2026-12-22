@@ -6,7 +6,8 @@
 // - **The blob** (`light_picture`): 16 x 16, white falling off with the square of the distance
 //   from its middle, dark at its rim. A light's draw multiplies it by the light's colour and
 //   adds the product of that and the frame to the frame (`additive`: adds it as it is), where
-//   the surface's own depth stands.
+//   the surface's own depth stands. A light that `darkens` leaves of the frame what one less the
+//   blob comes to: a pool of shadow on the level's surfaces, which no entity's own light feels.
 // - **Where it falls** (material_scene.hpp's `fill_light_pass`, material.wgsl): across, a vertex's
 // x and y from the
 //   light over its radius; its strength by the vertex's height from the light: whole within
@@ -36,6 +37,7 @@
 // ge:summary the tree and what is held from before; the blob picture; which materials take them
 // ge:keywords material moving-light dynamic-light dlight rocket-glow muzzle-flash light-blob
 // ge:keywords walk_world_lights mark_model_lights takes_moving_lights light_picture light-memory
+// ge:keywords darkens light_blend shadow-pool
 // ge:keywords quality-0 classic-picture q3 brush-model first-leaf
 // ge:skill brush render
 // ge:test tests/brush_material_light_test.cpp
@@ -59,7 +61,13 @@ struct MovingLight {
   float radius = 0;  // map units; none at 0 or under
   float colour[3] = {1, 1, 1};
   bool additive = false;  // added to the frame as it is, not multiplied into what is there
+  bool darkens = false;   // takes light away: what is there times one less the blob; no entity's
 };
+// How a light's draw is laid on the frame.
+struct LightBlend {
+  Factor src = Factor::dst_colour, dst = Factor::one;
+};
+LightBlend light_blend(const MovingLight& light);
 // A frame takes the first this many.
 inline constexpr size_t kMostMovingLights = 32;
 

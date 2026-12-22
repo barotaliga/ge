@@ -301,6 +301,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   // What the program stuffed into the player's console runs there, as the original's does.
   for (const std::string& line : std::exchange(listen.stuffed, {}))
     console.execute(line, ge::console::Source::server);
+  cl::direct_music(r.directed, music, game_cvars.screens, {.rules = listen.rules, .t = t}, files);
   // A track the program asked for (the intermission's, an episode's end) plays, looping.
   if (const int track = std::exchange(listen.campaign.cdtrack, -1); track >= 0)
     ge::audio::play_level_music(music, track);
@@ -332,7 +333,9 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   }
   // The eyes on the player and what the world throws, then the overlay: the HUD, the console.
   shown.lerp = picture.lerp_move != 0;  // r_lerpmove: the eye between the server's frames too
-  shown.aspect = h > 0 ? static_cast<double>(w) / h : shown.aspect;  // cl_adjustfov 0's
+  const cl::ViewRect seen = cl::picture_rect(picture, w, h);  // the 3D view's part of the window
+  shown.aspect =
+      seen.h > 0 ? static_cast<double>(seen.w) / seen.h : shown.aspect;  // cl_adjustfov 0
   cl::apply_view_cvars(camera_cvars, stride_cvars, shown);
   shown.body = camera_cvars.body;  // v_body, on the game's figure's build
   shown.body_build = cl::own_body_of_game(camera_cvars, adapter.game->id);

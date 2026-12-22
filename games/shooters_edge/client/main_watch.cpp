@@ -274,7 +274,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   if (std::exchange(playback.jumped, false)) con_view.clear_notify();  // as a jump does
   // A paced demo is drawn between its frames (demo_lerp.hpp), so it moves smoothly.
   const cl::DemoState& ds = drawn_remote ? remote.demo.state : cl::demo_drawn(bench);
-  cl::demo_music(music, ds);     // the track its server names
+  if (!cl::direct_music(r.directed, music, game_cvars.screens, {.shown = &ds, .t = t}, files))
+    cl::demo_music(music, ds);   // the track its server names, unless the game directs its music
   cl::see_from(place_seen, ds);  // where it stands, looks, and what it draws
   place_seen.map = game_cvars.screen_2d.world = bench_map ? &bench_map->bsp : nullptr;
   // The place names the recording kept (or the server stuffed) are the ones it played with:
@@ -419,10 +420,11 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   const ge::shooter::BrushModel* ground =
       bench_map && !bench_map->spec.models.empty() ? &bench_map->spec.models[0] : nullptr;
   cl::third_person_eyes(playback, !drawn_remote || sn::remote_watching(remote), demo_eyes);
+  const cl::ViewRect seen = cl::picture_rect(picture, w, h);  // the 3D view's part of the window
   ge::render::FrameView view = cl::demo_eyes_view(
       ds, ds_read, demo_eyes, shown.row, ground, body,
-      cl::screens_demo_fov_y(game_cvars.screens, ds, camera_cvars.fov, !drawn_remote, w, h,
-                             shown.row.fov_y),  // fov, as on a map played here
+      cl::screens_demo_fov_y(game_cvars.screens, ds, camera_cvars.fov, !drawn_remote, seen.w,
+                             seen.h, shown.row.fov_y),  // fov, as on a map played here
       drawn_remote      ? t
       : bench.clock < 0 ? ds.time
                         : bench.clock,

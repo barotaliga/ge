@@ -175,37 +175,6 @@ bool Q3GameScreen::draw_joining(ge::ui::DrawList& dl, const JoinShown& shown, do
   return draw_q3_connect(dl, loading, art, shown, width, height);
 }
 
-// The moves a join may leave unanswered before the connection is called interrupted.
-constexpr int kUnansweredCut = 63;
-
-void Q3GameScreen::feed_lag(const ge::hud::NetHistory& lag, int time, bool held_back, double t) {
-  // The snapshots: every packet the history took since the last frame, oldest first.
-  if (lag.count < lag_taken_) lag_taken_ = lag.count, lag_memory = hud::Q3LagMemory{};
-  const uint32_t fresh = std::min<uint32_t>(lag.count - lag_taken_, ge::hud::kNetPackets);
-  // The frame's snapshot is the newest packet when its time is new: its wait for the rate is
-  // that packet's.
-  const bool newest_waited = held_back && time != snapshot_time_;
-  for (int i = static_cast<int>(fresh) - 1; i >= 0; i--) {
-    const ge::hud::PacketMark mark = ge::hud::net_mark(lag, i);
-    if (mark == ge::hud::PacketMark::lost)
-      hud::q3_lag_snapshot(lag_memory, hud::kQ3LagLost);
-    else if (mark != ge::hud::PacketMark::none)
-      hud::q3_lag_snapshot(
-          lag_memory,
-          static_cast<int>(std::lround(std::max(0.0f, ge::hud::net_round_trip(lag, i)))),
-          i == 0 && newest_waited);
-  }
-  lag_taken_ = lag.count;
-  // The frame: behind the newest snapshot by one snapshot's time as it comes, ahead of it once
-  // the next is late.
-  if (time != snapshot_time_) {
-    snapshot_gap_ms_ = std::clamp(time - snapshot_time_, 0, 1000);
-    snapshot_time_ = time, snapshot_at_ = t;
-  }
-  const double since_ms = std::clamp((t - snapshot_at_) * 1000.0, 0.0, 10000.0);
-  hud::q3_lag_frame(lag_memory, static_cast<int>(std::lround(since_ms)) - snapshot_gap_ms_);
-}
-
 void draw_q3_view_border(ge::ui::DrawList& dl, Q3HudArt& art, int share, int width, int height) {
   if (share >= 100 || width <= 0 || height <= 0) return;
   const Q3HudPicture* tile = q3_hud_picture(art, "gfx/2d/backtile");
@@ -430,10 +399,8 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     key_was_ = false;
     fragged_by_.clear();
     asked_at_ = 0;
-    lag_memory = hud::Q3LagMemory{};
+    lag_feed.restart(lag, time, t);
     team_said_ = view->team_said;
-    lag_taken_ = lag != nullptr ? lag->count : 0;
-    snapshot_time_ = time, snapshot_gap_ms_ = 0, snapshot_at_ = t;
     orbit_next_ = 0;
   }
   last_time_ = time;
@@ -462,7 +429,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   // A match restarted with no warm-up: "FIGHT!" high up, in letters twice the largest.
   if (std::exchange(fights_, view->fights) < view->fights)
     hud::q3_hud_centre(memory, "FIGHT!", time, 120, 64);
-  if (lag != nullptr) feed_lag(*lag, time, view->held_back, t);
+  if (lag != nullptr) lag_feed.frame(*lag, time, view->held_back, t);
   if (view->stream != nullptr) q3_hosted_menus_match(view->stream->game);
   const int draw2d = shared_2d_ != nullptr ? shared_2d_->draw2d : 2;
   ops.clear();
@@ -572,14 +539,14 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   hud::q3_hud_layout(in, ops);
   if (lag != nullptr && !in.intermission) {  // a game joined: the graph, and the notice when
                                              // nothing answers; the level's end draws neither
-    hud::Q3LagInput li;
+    ge::gen3::LagShown li;
     li.time = static_cast<int>(std::lround(t * 1000.0));
     li.graph = show_lag;
     // A column a pixel of the graph's square, at the field's width as drawn (q3_hud_draw.hpp).
     const int field_w = on.wide ? std::min(width, height * 4 / 3) : width;
     li.columns = std::max(1, 48 * field_w / 640);
-    li.interrupted = unanswered >= kUnansweredCut;
-    hud::q3_lagometer_layout(lag_memory, li, ops);
+    li.interrupted = unanswered >= ge::gen3::kLagUnanswered;
+    hud::q3_lagometer_layout(lag_feed.memory, li, ops);
   }
   ops.insert(ops.end(), std::make_move_iterator(board_ops.begin()),
              std::make_move_iterator(board_ops.end()));

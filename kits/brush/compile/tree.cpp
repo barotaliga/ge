@@ -161,11 +161,25 @@ int choose_split(const std::vector<Piece>& pieces, const Planes& planes) {
 
 uint32_t strongest(uint32_t a, uint32_t b) { return std::max(a, b); }
 
-int build(std::vector<Piece>& pieces, V3 lo, V3 hi, Planes* planes, Tree* tree) {
+// How far the tree is, each node's `share` of it split between its children by their pieces.
+struct Going {
+  const Onward& onward;
+  double done = 0;
+  bool on = true;
+
+  void leaf(double share) {
+    done += share;
+    if (onward) on = onward(done);
+  }
+};
+
+int build(std::vector<Piece>& pieces, V3 lo, V3 hi, Planes* planes, Tree* tree, Going& going,
+          double share) {
   const int id = int(tree->nodes.size());
   tree->nodes.emplace_back();
   tree->nodes[size_t(id)].lo = lo;
   tree->nodes[size_t(id)].hi = hi;
+  if (!going.on) return id;
   const int split = choose_split(pieces, *planes);
   if (split < 0) {
     Node& leaf = tree->nodes[size_t(id)];
@@ -175,6 +189,7 @@ int build(std::vector<Piece>& pieces, V3 lo, V3 hi, Planes* planes, Tree* tree) 
     }
     std::sort(leaf.brushes.begin(), leaf.brushes.end());
     leaf.brushes.erase(std::unique(leaf.brushes.begin(), leaf.brushes.end()), leaf.brushes.end());
+    going.leaf(share);
     return id;
   }
   std::vector<Piece> fs, bs;
@@ -202,8 +217,9 @@ int build(std::vector<Piece>& pieces, V3 lo, V3 hi, Planes* planes, Tree* tree) 
     bhi[size_t(type)] = std::min(hi[size_t(type)], d);
   }
   tree->nodes[size_t(id)].plane = split;
-  const int f = build(fs, flo, fhi, planes, tree);
-  const int b = build(bs, blo, bhi, planes, tree);
+  const double in_front = share * (double(fs.size()) + 1) / double(fs.size() + bs.size() + 2);
+  const int f = build(fs, flo, fhi, planes, tree, going, in_front);
+  const int b = build(bs, blo, bhi, planes, tree, going, share - in_front);
   tree->nodes[size_t(id)].child[0] = f;
   tree->nodes[size_t(id)].child[1] = b;
   return id;
@@ -214,7 +230,10 @@ void remove_portal(Node* n, int p) {
   if (it != n->portals.end()) n->portals.erase(it);
 }
 
-void portalize(const Planes& planes, Tree* tree, int node) {
+void portalize(const Planes& planes, Tree* tree, int node, Going& going) {
+  // A node is numbered before all below it, so its number is how far the walk is.
+  going.on = going.on && going_on(going.onward, size_t(node), tree->nodes.size());
+  if (!going.on) return;
   if (tree->nodes[size_t(node)].plane < 0) return;
   const int plane = tree->nodes[size_t(node)].plane;
   const PlaneD pl = planes.canonical(plane);
@@ -265,8 +284,8 @@ void portalize(const Planes& planes, Tree* tree, int node) {
       tree->portals[size_t(pid)].nodes[0] = tree->portals[size_t(pid)].nodes[1] = -1;
     }
   }
-  portalize(planes, tree, f);
-  portalize(planes, tree, b);
+  portalize(planes, tree, f, going);
+  portalize(planes, tree, b, going);
 }
 
 // The side in `leaf` on oriented plane `id` facing out of its brush, among `brushes`.
@@ -336,14 +355,22 @@ std::vector<Piece> make_pieces(const std::vector<Brush>& brushes,
   return out;
 }
 
-void build_tree(std::vector<Piece> pieces, const V3& lo, const V3& hi, Planes* planes, Tree* tree) {
+Onward stretch(const Onward& whole, double from, double to) {
+  if (!whole) return {};
+  return [whole, from, to](double share) { return whole(from + (to - from) * share); };
+}
+
+bool build_tree(std::vector<Piece> pieces, const V3& lo, const V3& hi, Planes* planes, Tree* tree,
+                const Onward& onward) {
   tree->nodes.clear();
   tree->lo = lo;
   tree->hi = hi;
-  tree->head = build(pieces, lo, hi, planes, tree);
+  Going going{onward};
+  tree->head = build(pieces, lo, hi, planes, tree, going, 1);
+  return going.on;
 }
 
-void make_portals(Planes* planes, Tree* tree) {
+bool make_portals(Planes* planes, Tree* tree, const Onward& onward) {
   tree->portals.clear();
   tree->outside = int(tree->nodes.size());
   Node out;
@@ -378,7 +405,9 @@ void make_portals(Planes* planes, Tree* tree) {
       tree->nodes[size_t(tree->outside)].portals.push_back(id);
     }
   }
-  portalize(*planes, tree, tree->head);
+  Going going{onward};
+  portalize(*planes, tree, tree->head, going);
+  return going.on;
 }
 
 int leaf_at(const Tree& tree, const Planes& planes, const V3& p) {

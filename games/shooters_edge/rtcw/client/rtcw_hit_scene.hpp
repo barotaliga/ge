@@ -92,6 +92,8 @@ void dust(Scene& s, const RtcwSceneHit& hit);
 void leak(Scene& s, const RtcwSceneHit& hit);
 void slick(Scene& s, const RtcwSceneHit& hit);
 void step_leaks(Scene& s);
+// A puff that rises, turns and grows to twice its size (rtcw_hits.cpp).
+void haze(Scene& s, const V3& at, float rise, int32_t for_ms, float spin, uint8_t strength = 63);
 // The pieces moved on to now.
 void step_pieces(Scene& s);
 

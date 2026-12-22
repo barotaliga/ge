@@ -27,11 +27,14 @@
 
 #include <cstdint>
 
+#include "gen3/path.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
 namespace shooters_edge::server {
 
+// The path in the kit's terms (the back-and-forth stop has no rule: it rests at its base).
+ge::gen3::Path rtcw_kit_path(const ge::classic::RtcwTrajectory& path);
 // Where a path is at `ms` (the kit's path rules, under single player gravity).
 void rtcw_path_at(const ge::classic::RtcwTrajectory& path, int32_t ms, float out[3]);
 // How fast it moves then, units a second.

@@ -160,6 +160,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   warp[15] = float(kUnitM);
   const auto keep = [&](StageRecord record) {
     place_record(pass.eye.at, &mesh.place, &record);
+    std::copy_n(mesh.rise, 3, record.rise);  // its fog and lights move with its flames
     record.morph = morph;
     if (warped || burnt) std::copy_n(warp, 16, record.warp);
     if (warped) std::copy_n(mesh.warp_from, 3, record.warp_from);
@@ -254,14 +255,14 @@ void stage_run_lights(MaterialDraw& d, const MaterialView& view, const Pass& pas
       float at[3] = {light.origin[0], light.origin[1], light.origin[2]};
       if (place != nullptr) into_place(*place, light.origin, at);
       MaterialDraw::Call call;
-      call.pipeline = pipe(light_state(m, light.additive));
+      call.pipeline = pipe(light_state(m, light));
       call.first_picture = d.light_view;
       call.first = mark;
       call.count = listed;
       call.from = 2;
       d.calls.push_back(call);
       StageRecord lit = fill_light_pass(m, view.seconds, at, light.radius, light.colour);
-      lit.fog.flat = fade_of(d, pass, m, light_state(m, light.additive), false);
+      lit.fog.flat = fade_of(d, pass, m, light_state(m, light), false);
       keep(lit);
       ++d.light_draws;
     }

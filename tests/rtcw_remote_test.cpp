@@ -1,0 +1,293 @@
+// The window's join to the campaign's server (rtcw/net/rtcw_remote.hpp) over a wire in memory:
+// the level is told and drawn, the player walks ahead of the server's word without a miss, his
+// weapon words choose what he holds, and he leaves. A match is joined the same way.
+//
+// ge:summary Tests of the window's join to Return to Castle Wolfenstein's campaign
+// ge:keywords rtcw remote join run-ahead weapon-choice campaign test
+// ge:skill net shooter
+#include <algorithm>
+#include <cmath>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "brush/read.hpp"
+#include "brush/trace.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "net/transport.hpp"
+#include "server/server.hpp"
+#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
+#include "shooters_edge/rtcw/net/rtcw_remote.hpp"
+#include "shooters_edge/rtcw/net/rtcw_serve.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match.hpp"
+#include "temp_dir.hpp"
+
+namespace {
+
+namespace br = ge::brush;
+namespace cl = shooters_edge::client;
+namespace cn = shooters_edge::net;
+namespace fs = std::filesystem;
+namespace gc = ge::classic;
+namespace gn = ge::net;
+namespace gs = ge::server;
+namespace sv = shooters_edge::server;
+
+// One wide level with a wall across it, 300 units ahead of the player's spot.
+br::BrushWorld yard() {
+  br::BrushWorld world;
+  world.models.resize(1);
+  const float floor_lo[3] = {-1024, -1024, -16}, floor_hi[3] = {1024, 1024, 0};
+  const float wall_lo[3] = {300, -1024, 0}, wall_hi[3] = {332, 1024, 256};
+  world.models[0].push_back(br::box_brush(floor_lo, floor_hi));
+  world.models[0].push_back(br::box_brush(wall_lo, wall_hi));
+  world.entities.push_back({{{"classname", "info_player_start"}, {"origin", "0 0 24"}}});
+  return world;
+}
+
+// One end of the wire: what was sent to it, and from whom the other end's datagrams come.
+struct End {
+  std::deque<std::vector<uint8_t>> mail;
+  End* other = nullptr;
+  gn::Address other_at;
+
+  static bool send(void* ctx, const gn::Address& /*to*/, const uint8_t* data, size_t size) {
+    static_cast<End*>(ctx)->other->mail.emplace_back(data, data + size);
+    return true;
+  }
+  static int receive(void* ctx, uint8_t* buffer, size_t capacity, gn::Address& from) {
+    End& end = *static_cast<End*>(ctx);
+    if (end.mail.empty()) return -1;
+    const std::vector<uint8_t> first = std::move(end.mail.front());
+    end.mail.pop_front();
+    from = end.other_at;
+    const size_t n = std::min(capacity, first.size());
+    std::copy_n(first.begin(), n, buffer);
+    return int(n);
+  }
+};
+
+struct Window {
+  // Both on one machine: the campaign's server lets nobody else in.
+  const gn::Address served_at = gn::loopback_v4(cn::kPortRtcw);
+  End served{{}, &window, gn::loopback_v4(cn::kPortRtcw + 1)};
+  End window{{}, &served, served_at};
+  gn::Transport port, mine;
+  gs::Server server;
+  cn::Remote remote;
+  br::Map level;
+  std::vector<std::string> said;
+  int levels = 0, frames = 0;
+
+  bool open(const fs::path& root) {
+    std::vector<uint8_t> bytes;
+    std::string why;
+    CHECK_MSG(br::write_brush_world(yard(), &bytes, &why, br::Family::v46), why);
+    fs::create_directories(root / "main" / "maps");
+    std::ofstream(root / "main" / "maps" / "yard.bsp", std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    CHECK_MSG(br::read_bsp(bytes, &level, &why), why);
+
+    CHECK(gn::open_pipe_transport(port, gn::DatagramPipe{End::send, End::receive, &served}));
+    CHECK(gn::open_pipe_transport(mine, gn::DatagramPipe{End::send, End::receive, &window}));
+    gs::ServerConfig c;
+    c.root = root.string();
+    c.map = "yard";
+    c.maxclients = 1;
+    c.rules["sv_protocol"] = "classic";
+    CHECK_MSG(gs::server_open(server, cn::rtcw_campaign_game(), c, &port, nullptr, why), why);
+    if (server.state == nullptr) return false;
+    remote.game = [] { return cn::net_module("rtcw"); };
+    cn::JoinConfig cfg;
+    cfg.name = "BJ";
+    cn::remote_start(remote, mine, served_at, cfg);
+    return true;
+  }
+  void run(double seconds) {
+    const int64_t until = server.now_us + int64_t(seconds * 1e6);
+    while (server.now_us < until) {
+      const int64_t before = server.now_us;
+      gs::server_frame(server);
+      if (!remote.active) continue;
+      const cn::RemoteStep step =
+          cn::remote_step(remote, double(server.now_us - before) * 1e-6, said);
+      if (step == cn::RemoteStep::new_level) {
+        ++levels;
+        cn::net_module("rtcw")->remote_world(remote, &level);
+      }
+      frames += step == cn::RemoteStep::frame ? 1 : 0;
+      remote.demo.state.started.clear();
+    }
+  }
+  const cl::RtcwDemoView* view() const { return cl::rtcw_demo_view(remote.demo.state); }
+};
+
+// A match's server beside the window.
+struct Match {
+  const gn::Address served_at = gn::loopback_v4(cn::kPortRtcw);
+  End served{{}, &window, gn::loopback_v4(cn::kPortRtcw + 1)};
+  End window{{}, &served, served_at};
+  gn::Transport port, mine;
+  br::Map level;
+  std::unique_ptr<br::BrushTracer> tracer;
+  std::unique_ptr<cn::RtcwMpServe> serve = std::make_unique<cn::RtcwMpServe>();
+  cn::Remote remote;
+  std::vector<std::string> said;
+  int64_t now_us = 0;
+
+  bool open() {
+    std::vector<uint8_t> bytes;
+    std::string why;
+    br::BrushWorld world = yard();
+    world.entities.push_back(
+        {{{"classname", "info_player_intermission"}, {"origin", "-256 0 128"}}});
+    world.entities.push_back({{{"classname", "team_CTF_redplayer"}, {"origin", "-128 0 24"}}});
+    CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
+    CHECK_MSG(br::read_bsp(bytes, &level, &why), why);
+    tracer = std::make_unique<br::BrushTracer>(level);
+    CHECK(gn::open_pipe_transport(port, gn::DatagramPipe{End::send, End::receive, &served}));
+    cn::RtcwServeConfig c;
+    c.host.server.max_clients = 4;
+    c.host.protocol = "classic";
+    c.rules.game_type = gc::kRtcwGameObjective;
+    CHECK_MSG(cn::rtcw_serve_open(*serve, port, c, why), why);
+    CHECK_MSG(cn::rtcw_serve_level(*serve, "yard", level.entity_text,
+                                   sv::rtcw_brush_collide(*tracer), &level),
+              serve->fault);
+    remote.game = [] { return cn::net_module("rtcw"); };
+    return join();
+  }
+  bool join() {
+    CHECK(gn::open_pipe_transport(mine, gn::DatagramPipe{End::send, End::receive, &window}));
+    cn::JoinConfig cfg;
+    cfg.name = "Blazko";
+    cn::remote_start(remote, mine, served_at, cfg);
+    return remote.active;
+  }
+  void run(double seconds) {
+    constexpr int64_t kFrameUs = 10'000;
+    for (const int64_t until = now_us + int64_t(seconds * 1e6); now_us < until;) {
+      now_us += kFrameUs;
+      serve->serve_frame(now_us);
+      const cn::RemoteStep step = cn::remote_step(remote, double(kFrameUs) * 1e-6, said);
+      if (step == cn::RemoteStep::new_level) cn::net_module("rtcw")->remote_world(remote, &level);
+      remote.demo.state.started.clear();
+    }
+  }
+};
+
+}  // namespace
+
+TEST(the_window_joins_the_campaign_and_walks_ahead_of_its_server) {
+  const fs::path root = fs::temp_directory_path() / "ge_rtcw_remote";
+  ge::test::clear_dir(root);
+  cl::rtcw_own_hands() = {};
+  Window w;
+  if (!w.open(root)) return;
+  w.remote.view.y = 120;  // turned in the level before; this one says where he looks
+  w.run(4);
+  std::string all;
+  for (const std::string& line : w.said) all += line + "\n";
+  if (w.levels != 1) {
+    double share = 0;
+    all += cn::net_module("rtcw")->remote_foot(w.remote, share);
+    const auto& q = cn::rtcw_remote(w.remote).single;
+    if (q.join)
+      all += " stage " + std::to_string(int(q.join->end.stage)) + " in " +
+             std::to_string(q.join->end.messages_in);
+  }
+  CHECK_MSG(w.levels == 1, all);
+  CHECK(w.remote.demo.state.map == "yard");
+  CHECK(w.remote.view.y == 0);
+  CHECK(w.view() != nullptr);
+  if (w.view() == nullptr) return;
+  CHECK(w.frames > 100);
+
+  // The server's own player armed; he begins the level at rest and then runs at the wall.
+  cn::RtcwSpServe& serve = cn::rtcw_campaign_serve(w.server.state);
+  auto& me = serve.rules.game.clients[0];
+  for (const int32_t weapon : {int32_t(gc::kRtcwWeaponLuger), int32_t(gc::kRtcwWeaponMp40)}) {
+    me.weapons[weapon / 32] |= 1 << (weapon % 32);
+    me.ammo_clip[weapon] = 8;
+  }
+  w.run(0.5);
+  cl::rtcw_own_hands().words.push_back({"weaponbank", 3});
+  w.run(1.5);
+  CHECK(me.weapon == gc::kRtcwWeaponMp40);
+  CHECK(w.view()->hud.chosen == gc::kRtcwWeaponMp40);
+
+  const auto& q = cn::rtcw_remote(w.remote).single;
+  w.remote.hands.forward = 320;
+  w.run(0.6);
+  CHECK(q.ahead.predicted);
+  CHECK(q.ahead.replayed > 0);
+  CHECK(q.ahead.answers > 5);
+  CHECK_MSG(q.ahead.misses == 0, std::to_string(q.ahead.misses) + " misses, the worst by " +
+                                     std::to_string(q.ahead.worst_miss));
+  CHECK(me.origin[0] > 40);
+  CHECK(w.remote.demo.state.eye.x >= me.origin[0] - 1);
+  w.run(2);
+  CHECK(std::fabs(me.origin[0] - 281) < 2);  // the wall, half a body before it
+  CHECK_MSG(q.ahead.misses == 0, std::to_string(q.ahead.misses));
+
+  // The binoculars are looked through by their own width; the mouse turns slower.
+  w.remote.hands.forward = 0;
+  cl::rtcw_own_hands().words.push_back({"weaponbank", 2});
+  w.run(1);
+  CHECK(me.weapon == gc::kRtcwWeaponLuger);
+  cn::remote_disconnect(w.remote);
+  w.run(0.5);
+  CHECK(cn::rtcw_campaign_game().people(w.server.state) == 0);
+  ge::test::clear_dir(root);
+}
+
+TEST(a_match_is_joined_and_walked_ahead_of_its_server) {
+  cl::rtcw_own_hands() = {};
+  Match w;
+  if (!w.open()) return;
+  w.run(3);
+  std::string all;
+  for (const std::string& l : w.said) all.append(l).append("\n");
+  CHECK_MSG(w.remote.demo.state.map == "yard", all + w.serve->fault);
+  const auto& q = cn::rtcw_remote(w.remote).multi;
+  CHECK(cn::rtcw_remote(w.remote).release == gc::RtcwRelease::kMulti);
+  CHECK(w.remote.demo.state.map == "yard");
+  CHECK(q.ahead.rules.soldier_charge_ms == 20000);
+  const auto& me = w.serve->rules.game.clients[0];
+  CHECK(me.move_type == gc::kRtcwMoveSpectator);
+
+  // The Axis's soldier with his machine pistol: the choice is what he comes into the match with.
+  cn::net_module("rtcw")->remote_command(w.remote, "team r 0 3 0 0");
+  w.run(1.5);
+  CHECK(w.serve->rules.seats[0].team == sv::kRtcwTeamAxis);
+  CHECK(me.weapon == gc::kRtcwMpWeaponMp40);
+  CHECK(q.select.chosen == me.weapon);
+
+  // His pistol by its key, and he runs at the wall with no miss.
+  cl::rtcw_own_hands().words.push_back({"weaponbank", 2});
+  w.run(1.5);
+  CHECK(me.weapon == gc::kRtcwMpWeaponLuger);
+  const int64_t misses = q.ahead.misses;
+  const float from = me.origin[0];
+  w.remote.hands.forward = 320;
+  w.run(0.6);
+  CHECK(q.ahead.predicted && q.ahead.replayed > 0);
+  CHECK(me.origin[0] > from + 40);
+  w.run(2.5);
+  CHECK_MSG(q.ahead.misses == misses, std::to_string(q.ahead.misses - misses) +
+                                          " misses, the worst by " +
+                                          std::to_string(q.ahead.worst_miss));
+  CHECK_MSG(std::fabs(me.origin[0] - 281) < 2, "he stands at x " + std::to_string(me.origin[0]));
+}

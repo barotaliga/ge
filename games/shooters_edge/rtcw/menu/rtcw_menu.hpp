@@ -1,0 +1,38 @@
+// RETURN TO CASTLE WOLFENSTEIN'S MENU TABLE: the shell's pages (main_menu.hpp) with the game's own
+// doors: its root (PLAY, LOAD GAME, OPTIONS and the rest on one line), the strip ESCAPE opens in a
+// level, the four pages of its keys, its saves and its sounds, all drawn in its look
+// (rtcw_look.hpp). What the packs lay out themselves (the briefing, the notebook) is
+// rtcw_pages.hpp.
+//
+// ge:summary Return to Castle Wolfenstein's menu table: root, in-level strip, controls, saves
+// ge:keywords rtcw menu rtcw_menu menu-table root ingame leave controls look move shoot misc
+// ge:keywords quicksave save-slots call-vote
+// ge:skill ui
+// ge:test tests/rtcw_look_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_match_told.hpp"
+
+namespace shooters_edge::menu {
+
+// What is played as the menu opens: the strip offers a match's sides and its votes, and the
+// campaign's saves. The game's window keeps it.
+struct RtcwMenuNow {
+  struct Player {
+    int32_t client = 0;
+    std::string name;
+  };
+  bool match = false;  // joined to a multiplayer server
+  std::vector<Player> players;
+  int32_t votable = hud::kRtcwVoteAll;  // what its server lets be voted on (RtcwVotable)
+};
+RtcwMenuNow& rtcw_menu_now();
+
+const MenuTable& rtcw_menu();
+
+}  // namespace shooters_edge::menu

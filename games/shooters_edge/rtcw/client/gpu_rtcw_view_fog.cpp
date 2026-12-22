@@ -59,21 +59,6 @@ RtcwMapFogs rtcw_map_fogs(const br::Map& map, const br::MaterialBook& book) {
   return out;
 }
 
-br::app::FrameFog rtcw_frame_fog(const gc::RtcwFog& air, const br::FogVars& sky,
-                                 gc::RtcwRelease release) {
-  br::app::FrameFog out;
-  out.measure = release == gc::RtcwRelease::kSingle ? br::app::FogMeasure::from_eye
-                                                    : br::app::FogMeasure::ahead;
-  if (!air.on) return out;
-  out.air.form = air.by_distance ? br::app::FogForm::linear : br::app::FogForm::exponential;
-  std::copy_n(air.colour, 3, out.air.colour);
-  out.air.start = air.start;
-  out.air.end = air.end;
-  out.air.density = air.density;
-  out.sky = br::app::distance_fog(sky);
-  return out;
-}
-
 br::app::SkyScene rtcw_sky_scene(const br::Map& map) {
   br::app::SkyScene out;
   for (const br::Entity& e : map.entities) {

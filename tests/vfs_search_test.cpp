@@ -273,6 +273,13 @@ TEST(a_layout_with_archives_over_loose_ranks_as_its_game_does) {
   CHECK(std::string(one.begin(), one.end()) == "pak2");
   CHECK(!vfs::read_from_pack((g / "pak2.pak").string(), "a.txt", &one, &error));
   CHECK(!vfs::read_from_pack((g / "a.txt").string(), "a.txt", &one, &error));
+  // The same out of a zip, whatever its ending.
+  CHECK_MSG(vfs::read_from_pack((g / "z.pkz").string(), "B.TXT", &one, &error), error);
+  CHECK(std::string(one.begin(), one.end()) == "z.pkz");
+  CHECK(vfs::read_from_pack((g / "z.pkz").string(), "d.txt", nullptr, &error));
+  CHECK(!vfs::read_from_pack((g / "z.pkz").string(), "a.txt", &one, &error));
+  CHECK_MSG(error.find("z.pkz") != std::string::npos && error.find("a.txt") != std::string::npos,
+            error);
   // Whether the folder holds a file, nothing mounted: a pack's directory, a zip, a loose file.
   CHECK(vfs::read_from_pack((g / "pak2.pak").string(), "b.txt", nullptr, &error));
   CHECK(vfs::game_has_file(root.string(), "g", "B.TXT", layout));
@@ -280,6 +287,30 @@ TEST(a_layout_with_archives_over_loose_ranks_as_its_game_does) {
   CHECK(vfs::game_has_file(root.string(), "g", "E.txt", layout));
   CHECK(!vfs::game_has_file(root.string(), "g", "f.txt", layout));
   CHECK(!vfs::game_has_file(root.string(), "none", "a.txt", layout));
+  ge::test::clear_dir(root);
+}
+
+TEST(a_start_config_is_read_out_of_an_install_of_zips) {
+  const fs::path root = fs::temp_directory_path() / "ge_vfs_search_zip_config";
+  ge::test::clear_dir(root);
+  const fs::path g = root / "main";
+  put(g / "pak0.pk3",
+      vfs::write_stored_zip({{"default.cfg", text("bind f +use")}, {"maps/a.bsp", text("map")}}));
+  put(g / "sp_pak1.pk3", vfs::write_stored_zip({{"Default.cfg", text("bind f +activate")}}));
+  put(g / "sp_pak2.pk3", vfs::write_stored_zip({{"maps/b.bsp", text("map")}}));
+  // The highest archive that holds it answers, nothing mounted, as the mounted path would.
+  const std::vector<std::string> order = vfs::game_archives(root.string(), "main");
+  CHECK(order.size() == 3);
+  std::vector<uint8_t> cfg;
+  std::string error;
+  bool read = false;
+  for (size_t i = order.size(); i-- > 0 && !read;)
+    read = vfs::read_from_pack(order[i], "default.cfg", &cfg, &error);
+  CHECK_MSG(read, error);
+  CHECK(std::string(cfg.begin(), cfg.end()) == "bind f +activate");
+  vfs::SearchPath sp;
+  CHECK_MSG(vfs::add_game(&sp, root.string(), "main", &error), error);
+  CHECK(contents(sp, "default.cfg") == "bind f +activate");
   ge::test::clear_dir(root);
 }
 

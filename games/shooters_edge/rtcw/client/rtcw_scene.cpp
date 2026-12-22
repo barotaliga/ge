@@ -62,7 +62,7 @@ enum class Type : uint8_t {
 constexpr int32_t kTypes = 40;
 
 // The entity flags read here.
-constexpr int32_t kSpins = 0x400, kFramesFlow = 0x20000000;
+constexpr int32_t kSpins = 0x400, kHangs = 0x80000, kFramesFlow = 0x20000000;
 // The solid word of an entity that is a brush model of the map.
 constexpr int32_t kBrushSolid = 0xffffff;
 // A mover's density word that scales its model by its second angles.
@@ -233,6 +233,16 @@ struct Told {
   RtcwScene& out;
 };
 
+// The frame a thing is drawn at. A mover flows from frame to frame only where it says so; what
+// stands always does.
+RtcwPosed posed(const RtcwEntityState& s, bool mover, float between) {
+  RtcwPosed p{.frame = s.frame, .before = s.frame};
+  if (s.frame <= 0 || (mover && (s.flags & kFramesFlow) == 0)) return p;
+  --p.before;
+  p.part = 1.0f - between;
+  return p;
+}
+
 void add_model(Told& t, int32_t model, const g3::FigureAxes& axes, bool frames, bool shone) {
   if (model <= 0 || static_cast<size_t>(model) >= t.book.models.size()) return;
   RtcwSceneModel m;
@@ -241,13 +251,8 @@ void add_model(Told& t, int32_t model, const g3::FigureAxes& axes, bool frames, 
   for (size_t i = 0; i < 3; ++i) m.origin[i] = t.origin[i];
   m.axes = axes;
   if (frames) {
-    m.frame = m.before = t.s.frame;
-    // A mover flows from frame to frame only where it says so; what stands always does.
-    const bool flows = t.type != Type::kMover || (t.s.flags & kFramesFlow) != 0;
-    if (flows && m.frame > 0) {
-      --m.before;
-      m.back = 1.0f - t.in.between;
-    }
+    const RtcwPosed p = posed(t.s, t.type == Type::kMover, t.in.between);
+    m.frame = p.frame, m.before = p.before, m.back = p.part;
   }
   m.shone = shone;
   constexpr int32_t kWrecked = 2;
@@ -342,6 +347,8 @@ void add_figure(Told& t) {
       sinks != 0 && t.in.time_ms > sinks)
     f.origin[2] -= kDeep * static_cast<float>(t.in.time_ms - sinks) / kDeepIn;
   f.team = t.s.team;
+  constexpr float kCommon = 18;  // half as wide as a body is
+  f.girth = static_cast<float>(t.s.solid & 0xff) / kCommon;
   f.stands = t.s.ground_entity != gc::kRtcwEntityNone;
   f.alight = flames_on(t.s, f, t.in.time_ms);
   breathe_fire(t, f);
@@ -582,12 +589,16 @@ void add_glow(Told& t) {
 constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73, kHatOff = 78,
                   kAlarmGone = 85, kInPieces = 90, kApart = 101, kEffect = 102, kSmallBlast = 107,
                   kSmoke = 95, kGreatBlast = 108, kShards = 114, kLeak = 116, kSlick = 118,
-                  kSlickGone = 119, kDust = 131, kGate = 140;
+                  kSlickGone = 119, kDust = 131, kGate = 140, kMortar = 103;
 int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
   if (number == 0) return 0;
+  // A match tells a mounted gun's rounds apart; they strike as any other's.
+  constexpr int32_t kMountedFlesh = 141, kMountedWall = 142;
+  if (in.wire && number == kMountedFlesh) return kFleshHit;
+  if (in.wire && number == kMountedWall) return kWallHit;
   for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone,
                           kInPieces, kApart, kEffect, kSmallBlast, kGreatBlast, kShards, kSmoke,
-                          kDust, kLeak, kSlick, kSlickGone, kGate})
+                          kDust, kLeak, kSlick, kSlickGone, kGate, kMortar})
     if ((in.wire ? gc::rtcw_mp_event(e) : e) == number) return e;
   return 0;
 }
@@ -728,6 +739,10 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
       return out.hits.push_back(blown(event, s, h));
     case kGate:
       return add_gate(in, s, h.turn, out);
+    case kMortar:
+      h.kind = RtcwHitKind::kLobbed;
+      h.shows = s.density;
+      break;
     case kSmallBlast:
       h.kind = RtcwHitKind::kSmall;
       break;
@@ -794,6 +809,7 @@ RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, RtcwRelease re
   constexpr size_t kSweeps = 64, kFirstSweep = 1072;
   for (size_t n = 0; single && n < kSweeps && kFirstSweep + n < texts.size(); ++n)
     book.sweeps.push_back(texts[kFirstSweep + n]);
+  book.hung = rtcw_hung_list(texts, release);
   return book;
 }
 
@@ -825,10 +841,18 @@ void set_fire(RtcwRelease release, int32_t weapon, RtcwSceneHeld& held) {
     held.flashes = !sten;
     if (sten) held.barrel = RtcwBarrel::kSmokes;
     if (is(gc::kRtcwWeaponVenom, gc::kRtcwMpWeaponVenom)) held.barrel = RtcwBarrel::kSwirls;
+    // A match throws no cases out of the guns its classes do not carry.
+    static constexpr std::array kNoCases{gc::kRtcwMpWeaponFg42,         gc::kRtcwMpWeaponGarand,
+                                         gc::kRtcwMpWeaponSnooperscope, gc::kRtcwMpWeaponFg42scope,
+                                         gc::kRtcwMpWeaponSilencer,     gc::kRtcwMpWeaponAkimbo};
+    const bool none =
+        !single && std::find(kNoCases.begin(), kNoCases.end(), weapon) != kNoCases.end();
+    if (!none) held.spent = RtcwSpent::kCase;
     lit(1, 0.6f, 0.23f);
   } else if (is(gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust)) {
     held.flashes = true;
     held.barrel = RtcwBarrel::kTube;
+    held.spent = RtcwSpent::kTube;
     lit(0.75f, 0.3f, 0);
   } else if (is(gc::kRtcwWeaponTesla, gc::kRtcwMpWeaponTesla)) {
     held.steady = true;
@@ -859,6 +883,38 @@ std::vector<RtcwSceneHeld> rtcw_scene_held(RtcwRelease release) {
   return out;
 }
 
+namespace {
+
+int32_t type_of(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityState& s) {
+  return in.wire && book.release == RtcwRelease::kMulti ? from_wire(s.type) : s.type;
+}
+
+// Where `s` stands, what it hangs on taken along. False: it hangs on something not in the frame.
+bool place(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityState& s, int32_t deep,
+           float (&origin)[3], float (&angles)[3]) {
+  constexpr int32_t kDeepest = 8;
+  at_time(s.pos, in.time_ms, origin);
+  at_time(s.apos, in.time_ms, angles);
+  if ((s.flags & kHangs) == 0 || in.tags == nullptr) return true;
+  const auto hung = std::ranges::find(book.hung, s.number, &RtcwHung::entity);
+  if (hung == book.hung.end()) return true;
+  const auto owner = std::ranges::find(in.entities, hung->on, &RtcwEntityState::number);
+  if (deep >= kDeepest || owner == in.entities.end()) return false;
+  const float own[3] = {angles[0], angles[1], angles[2]};
+  if (!place(book, in, *owner, deep + 1, origin, angles)) return false;
+  const int32_t model = owner->model2 != 0 ? owner->model2 : owner->model;
+  ge::morph::TagPose tag;
+  if (model > 0 && static_cast<size_t>(model) < book.models.size()) {
+    const bool mover = type_of(book, in, *owner) == static_cast<int32_t>(Type::kMover);
+    in.tags->find(book.models[static_cast<size_t>(model)], hung->tag,
+                  posed(*owner, mover, in.between), &tag);
+  }
+  rtcw_hang_at(tag, own, origin, angles);
+  return true;
+}
+
+}  // namespace
+
 void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out) {
   out->time_ms = in.time_ms;
   out->figures.clear();
@@ -879,12 +935,10 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   for (const RtcwEntityState& s : in.entities) {
     add_hit(book, in, s, *out);
     if ((s.flags & gc::kRtcwFlagNoDraw) != 0) continue;
-    const int32_t type =
-        in.wire && book.release == RtcwRelease::kMulti ? from_wire(s.type) : s.type;
+    const int32_t type = type_of(book, in, s);
     if (type < 0 || type >= kTypes) continue;
     Told t{.book = book, .in = in, .s = s, .type = static_cast<Type>(type), .out = *out};
-    at_time(s.pos, in.time_ms, t.origin);
-    at_time(s.apos, in.time_ms, t.angles);
+    if (!place(book, in, s, 0, t.origin, t.angles)) continue;
     if (s.constant_light != 0) add_lamp(t);
     switch (t.type) {
       case Type::kPlayer:

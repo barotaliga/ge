@@ -319,7 +319,10 @@ void fill_deforms(const Material& m, float seconds, StageRecord* r) {
     StageDeform& to = r->deforms[i];
     switch (d.kind) {
       case DeformKind::wave:
-        to.kind = 1;
+        to.kind = d.along_rise == 0 ? 1 : 5;
+        to.down = d.along_rise < 0 ? 1 : 0;
+        if (to.kind == 5 && r->rise[0] == 0 && r->rise[1] == 0 && r->rise[2] == 0)
+          std::copy_n(StageEntity{}.rise, 3, r->rise);  // no entity's: straight up
         to.cycle = uint32_t(d.wave.cycle);
         to.v[0] = d.wave.base;
         to.v[1] = d.wave.amplitude;
@@ -498,6 +501,7 @@ StageRecord fill_stage(const Material& m, int stage, float seconds, const Materi
   seconds = material_seconds(m, seconds);
   const Stage& s = m.stages[size_t(stage)];
   fill_colour(s, seconds, look, entity, &r);
+  if (entity != nullptr) std::copy_n(entity->rise, 3, r.rise);
   fill_deforms(m, seconds, &r);
   if (fog != nullptr) {
     r.fog = *fog;

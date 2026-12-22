@@ -131,7 +131,7 @@ void run(gl::Lab& lab) {
         ge::classic::content::open_materials(files, options, map_name);
     const cl::RtcwMapFogs fogs = cl::rtcw_map_fogs(map->bsp.map, set.book);
     fog = cl::rtcw_frame_fog(
-        ge::classic::rtcw_map_fog(fogs.air).fog, fogs.sky,
+        ge::classic::rtcw_map_fog(fogs.air).fog, ge::brush::app::distance_fog(fogs.sky),
         multiplayer ? ge::classic::RtcwRelease::kMulti : ge::classic::RtcwRelease::kSingle);
     fog.scene = cl::rtcw_sky_scene(map->bsp.map);
     gl::LabTable refused{

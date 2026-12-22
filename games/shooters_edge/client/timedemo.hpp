@@ -164,7 +164,9 @@ std::string demo_game_dir(const std::string& basedir, const std::string& opened,
 // The window's side of it: the folder a demo's level loads from, kept across its levels. At each
 // level start `demo_folder` mounts `demo_game_dir`'s answer when it changed (`path`, null while
 // the demo plays from `window`), the lines for the console in `say` (the folder mounted, the note
-// once, a folder that did not open), and returns the search path to load from. The recording's
+// once, a folder that did not open), and returns the search path to load from. A recording of the
+// other program than the one whose packs the window holds (`DemoState::multiplayer`) has the folder
+// mounted as that program does. The recording's
 // game is its module's (`DemoState::module`); a recording no module began plays from `window`.
 struct DemoFolder {
   std::unique_ptr<SearchPath> path;

@@ -291,6 +291,12 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
   }
 }
 
+// The window's packs made those of the join's program, and the end told of them when they changed.
+template <class G>
+void hold_program(Remote& r, typename G::State& q) {
+  if (remote_mount_program(r) && r.packs_from != nullptr) hold_packs(G::kPacks, r, q.join->end);
+}
+
 // A game state came: the level's name, what the server holds the window to, the game's own part.
 template <class G>
 void level_told(Remote& r, typename G::State& q) {
@@ -309,6 +315,7 @@ void level_told(Remote& r, typename G::State& q) {
     if (cheats) cvars.set("sv_cheats", "1", ge::console::Source::local);
   }
   G::level(r, q);
+  hold_program<G>(r, q);  // before what the window lacks of the level is looked for
   q.move_time = 0;
   q.in_level = false;
 }
@@ -532,6 +539,7 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
   using Stage = ge::gen3::ClientStage;
   typename G::State& q = G::state(r);
   auto& end = q.join->end;
+  d::hold_program<G>(r, q);
   if (const int key = std::exchange(r.hands.impulse, std::uint8_t{0});
       key != 0 && end.snapshots != 0)
     G::weapon_key(r, q, key);

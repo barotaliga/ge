@@ -403,14 +403,14 @@ void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, Water
   sheets.step_layout =
       layout("water.sheet.step", {Slot::uniform, Slot::storage, Slot::texture_raw});
   sheets.out_layout = layout("water.sheet.out", {Slot::uniform, Slot::storage_shade,
-                                                 Slot::store_2d_array, Slot::texture_raw});
+                                                 Slot::store_layers, Slot::texture_raw});
   sheets.throw_layout =
       layout("water.net.throw", {Slot::uniform, Slot::texture_array, Slot::storage});
   sheets.gather_layout =
       make_layout(device, "water.net.gather",
-                  {Slot::uniform, Slot::texture_array, Slot::storage, Slot::store_2d_array},
+                  {Slot::uniform, Slot::texture_array, Slot::storage, Slot::store_layers},
                   kCompute, kGatherReads);
-  sheets.mip_layout = layout("water.sheet.mip", {Slot::texture_array, Slot::store_2d_array});
+  sheets.mip_layout = layout("water.sheet.mip", {Slot::texture_array, Slot::store_layers});
   sheets.plan_layout = layout("water.plan", {Slot::uniform, Slot::storage_shade, Slot::store_2d});
 
   const auto add = [&](const wgpu::ShaderModule& module, const char* entry, const char* label,

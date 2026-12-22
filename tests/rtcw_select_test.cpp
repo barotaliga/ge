@@ -16,6 +16,7 @@
 #include "shooters_edge/rtcw/client/rtcw_zoom.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 
 using namespace shooters_edge::client;
@@ -235,12 +236,12 @@ TEST(rtcw_select_the_bar_shows_the_group_in_hand) {
   const auto bar = rtcw_weapon_bar(p.select, p.ps);
   CHECK(bar.size() == 2);
   CHECK(bar[0].weapon == kRtcwWeaponMauser && !bar[0].lit && bar[0].crossed);
-  CHECK(bar[0].x == 564 && bar[0].y == 4 && bar[0].w == 72 && bar[0].h == 38);
+  CHECK(bar[0].at.x == 564 && bar[0].at.y == 4 && bar[0].at.w == 72 && bar[0].at.h == 38);
   CHECK(bar[1].weapon == kRtcwWeaponSniperrifle && bar[1].lit);
-  CHECK(bar[1].x == 542 && bar[1].w == 18);
+  CHECK(bar[1].at.x == 542 && bar[1].at.w == 18);
   p.press("weaponbank", 3);
   const auto three = rtcw_weapon_bar(p.select, p.ps);
-  CHECK(three.size() == 2 && three[1].weapon == kRtcwWeaponSten && three[1].y == 52);
+  CHECK(three.size() == 2 && three[1].weapon == kRtcwWeaponSten && three[1].at.y == 52);
   p.ps.stats[kRtcwStatHealth] = 0;
   CHECK(rtcw_weapon_bar(p.select, p.ps).empty());
 }
@@ -292,4 +293,70 @@ TEST(rtcw_zoom_binoculars_open_and_close) {
   CHECK(width(200) == 90);
   p.ps.entity_flags = 0x40;  // behind a mounted gun
   CHECK(width(0) == 55);
+}
+
+namespace {
+
+// A match's player with those weapons, each loaded, the first of them in hand.
+struct Fighter {
+  RtcwPlayerState ps;
+  RtcwSelect select;
+  int32_t now = 10000;
+
+  explicit Fighter(std::initializer_list<int32_t> held) {
+    select.release = RtcwRelease::kMulti;
+    ps.stats[kRtcwStatHealth] = 100;
+    ps.weapon = *held.begin();
+    for (const int32_t w : held) {
+      ps.weapons[w / 32] |= int32_t(1U << (uint32_t(w) % 32));
+      ps.ammo_clip[rtcw_mp_weapon(w).clip_of] = 5;
+    }
+    rtcw_select_frame(select, {.ps = ps, .now_ms = now});
+  }
+  int32_t press(const char* word, int32_t number) {
+    now += 1000;
+    rtcw_select_key(select, {.ps = ps, .now_ms = now}, {}, false, word, number);
+    return select.chosen;
+  }
+  // The one in hand has fired its last.
+  int32_t empty() {
+    ps.weapon = select.chosen;
+    ps.ammo[rtcw_mp_weapon(select.chosen).ammo_of] = 0;
+    ps.ammo_clip[rtcw_mp_weapon(select.chosen).clip_of] = 0;
+    rtcw_select_empty(select, {.ps = ps, .now_ms = now});
+    return select.chosen;
+  }
+};
+
+}  // namespace
+
+TEST(rtcw_select_a_matchs_number_keys) {
+  Fighter medic{kRtcwMpWeaponMp40,         kRtcwMpWeaponKnife,  kRtcwMpWeaponLuger,
+                kRtcwMpWeaponMedicSyringe, kRtcwMpWeaponMedkit, kRtcwMpWeaponGrenadeLauncher};
+  const int32_t expected[] = {kRtcwMpWeaponKnife,        kRtcwMpWeaponLuger,
+                              kRtcwMpWeaponMp40,         kRtcwMpWeaponGrenadeLauncher,
+                              kRtcwMpWeaponMedicSyringe, kRtcwMpWeaponMedkit};
+  int32_t key = 0;
+  for (const int32_t weapon : expected) {
+    ++key;
+    CHECK(medic.press("weaponbank", key) == weapon);
+    CHECK(medic.press("weaponbank", 3) == kRtcwMpWeaponMp40);
+    CHECK(medic.press("weapon", key) == weapon);
+  }
+}
+
+TEST(rtcw_select_a_match_goes_on_with_what_serves_in_a_fight) {
+  Fighter soldier{kRtcwMpWeaponPanzerfaust, kRtcwMpWeaponKnife, kRtcwMpWeaponColt};
+  CHECK(soldier.empty() == kRtcwMpWeaponColt);
+  CHECK(soldier.empty() == kRtcwMpWeaponKnife);
+  Fighter engineer{kRtcwMpWeaponDynamite, kRtcwMpWeaponPliers, kRtcwMpWeaponThompson};
+  CHECK(engineer.empty() == kRtcwMpWeaponPliers);
+}
+
+TEST(rtcw_select_a_new_life_takes_up_what_it_begins_with) {
+  Fighter p{kRtcwMpWeaponMp40, kRtcwMpWeaponLuger};
+  CHECK(p.press("weaponbank", 2) == kRtcwMpWeaponLuger);
+  p.ps.weapon = kRtcwMpWeaponMp40;
+  rtcw_select_reborn(p.select, {.ps = p.ps, .now_ms = p.now});
+  CHECK(p.select.chosen == kRtcwMpWeaponMp40);
 }

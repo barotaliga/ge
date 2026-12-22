@@ -68,7 +68,8 @@ struct BotWays {
 // The ways between the areas of `aas` (built with no ways from `map`), stored in it, and every
 // area put in a cluster (botmap_clusters.hpp); `settings` give the bots' movement numbers,
 // `gear` what a blast jump aims for and how hard the blast lifts (botmap_movers.hpp).
-void botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& settings,
-                 const BlastGear& gear, BotWays& out);
+// False when `onward` gave it up: `aas` is then not to be used.
+bool botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& settings,
+                 const BlastGear& gear, BotWays& out, const ge::brush::mapc::Onward& onward = {});
 
 }  // namespace ge::gen3

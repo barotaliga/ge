@@ -12,17 +12,21 @@
 //   builder's version (`kBotMapRecipe`, raised whenever a change makes other bot maps) and every
 //   setting the build reads (the `phys_` and `rs_` ones) and the blast's reach, so a map rebuilt,
 //   a builder changed or other movement settings make a new file, never take an old one.
+// - **Watched**: a build takes from seconds to minutes, so it may run on a thread of its own with
+//   a `BotMapWatch`: any thread reads how far it is, and one that no longer wants it sets `stop`.
+//   It then ends within a moment with no bot map ("it was given up"), and nothing is kept.
 // - **Read back**: what the match plays on is always the file's bytes read back, so a bot map
 //   built now and the same one kept from before are one map, bit for bit.
 //
 // ge:summary The bot map a match plays on: the shipped one when it fits the map file, else one
 // ge:summary built from the map and kept by its checksum
 // ge:keywords bot-map aas-build botmap map-start bot-map-cache map-checksum out-of-date
-// ge:keywords botmap_for botmap_build botmap_key m83c
+// ge:keywords botmap_for botmap_build botmap_key m83c bot-map-watch give-up cancel progress stop
 // ge:skill gen3 bots
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -53,6 +57,12 @@ struct BotMapFiles {
 BotMapFiles botmap_files(std::function<bool(const std::string& path, std::string& bytes)> read,
                          const std::string& folder);
 
+// A build watched from another thread; one watch a build.
+struct BotMapWatch {
+  std::atomic<bool> stop{false};  // set by whoever no longer wants it
+  std::atomic<float> done{0};     // how far it is, 0 to 1, never going back
+};
+
 // How a match's bot map was found.
 enum class BotMapFrom : uint8_t {
   none,     // no map file to build from and no bot map that fits it
@@ -67,15 +77,16 @@ std::string botmap_key(std::string_view name, int32_t checksum, const BotSetting
                        const BlastGear& gear);
 
 // The bot map of `map` (its file's checksum `checksum`) built into `out`, as its file's bytes in
-// `bytes`; false with why when no space or no areas can be made of it.
+// `bytes`; false with why when no space or no areas can be made of it, or `watch` stopped it.
 bool botmap_build(const ge::brush::Map& map, int32_t checksum, const BotSettings& settings,
-                  const BlastGear& gear, Aas& out, std::string& bytes, std::string& error);
+                  const BlastGear& gear, Aas& out, std::string& bytes, std::string& error,
+                  BotMapWatch* watch = nullptr);
 
 // The bot map map `name` plays on into `out`, found as the header says; `said` gets the lines a
 // server prints about it (a bot map out of date, one built, one that could not be kept). Answers
 // `none` with why in `error` when there is none.
 BotMapFrom botmap_for(std::string_view name, const BotMapFiles& files, const BotSettings& settings,
                       const BlastGear& gear, Aas& out, std::vector<std::string>& said,
-                      std::string& error);
+                      std::string& error, BotMapWatch* watch = nullptr);
 
 }  // namespace ge::gen3

@@ -388,12 +388,15 @@ MorphModel square() {
   return m;
 }
 
+// The square drawn alone into targets of its own (depth kept from another draw would hide it).
 std::vector<uint8_t> draw_square(ge::gpu::Device& d, const ge::gpu::PipelineSet& set, Morph& morph,
-                                 const FrameTargets& targets, const wgpu::BindGroup& frame) {
+                                 const wgpu::BindGroup& frame, bool material = true) {
+  const FrameTargets targets = create_targets(d, "test.morph", 32, 32);
   FrameView v;
   v.eye[2] = -4;
   MorphDraw draw;
   draw.ambient[0] = draw.ambient[1] = draw.ambient[2] = 1;
+  draw.material = material;
   const MorphDraw draws[1] = {draw};
   prepare_morph(d, morph, draws, v);
   FrameRecorder rec;
@@ -452,15 +455,56 @@ TEST(models_read_again_keep_the_sets_pipelines) {
   CHECK(set.size() == made && again.p_draw == first.p_draw && again.p_blend == first.p_blend);
   CHECK(set.finish(d));
   const FrameGroup frame = frame_group(d, layout, uniforms, sky);
-  const FrameTargets targets = create_targets(d, "test.morph", 32, 32);
   FrameUniforms staged{};
   FrameView v;
   v.eye[2] = -4;
   fill_uniforms(staged, v, 32, 32);
   d.queue.WriteBuffer(uniforms, 0, &staged, sizeof staged);
-  const std::vector<uint8_t> a = draw_square(d, set, first, targets, frame.all);
-  const std::vector<uint8_t> b = draw_square(d, set, again, targets, frame.all);
+  const std::vector<uint8_t> a = draw_square(d, set, first, frame.all);
+  const std::vector<uint8_t> b = draw_square(d, set, again, frame.all);
   CHECK(!a.empty() && a == b);
   CHECK(std::any_of(a.begin(), a.end(), [](uint8_t x) { return x != 0; }));
+  CHECK(d.errors.load() == 0);
+}
+
+// A skin with a surface picture is drawn as a material by pipelines of its own, kept when the
+// models are read again; asked for by its colour alone it gives the very pixels a skin without one
+// does.
+TEST(a_material_draws_by_its_own_pipelines_and_by_colour_alone_as_before) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  ge::gpu::PipelineSet set;
+  const wgpu::BindGroupLayout layout = frame_layout(d);
+  const wgpu::Buffer uniforms =
+      make_buffer(d, "test.morph.uniforms", sizeof(FrameUniforms), wgpu::BufferUsage::Uniform);
+  Sky sky;
+  create_sky(d, set, sky, uniforms, layout);
+  const MorphModel plain[1] = {square()};
+  MorphModel steel[1] = {square()};
+  steel[0].skin.surface.width = steel[0].skin.surface.height = 1;
+  steel[0].skin.surface.rgba = {255, 60, 255, 255};
+  steel[0].skin.emissive.width = steel[0].skin.emissive.height = 1;
+  steel[0].skin.emissive.rgba = {255, 255, 255, 255};  // the test's sky is dark: seen by its glow
+  const TintRamps ramps;
+  Morph first, made, again;
+  CHECK(create_morph(d, set, first, layout, plain, ramps));
+  const size_t before = set.size();
+  CHECK(create_morph(d, set, made, layout, steel, ramps));
+  CHECK(set.size() == before + 2);
+  CHECK(create_morph(d, set, again, layout, steel, ramps));
+  CHECK(set.size() == before + 2 && again.p_material == made.p_material);
+  CHECK(set.finish(d));
+  const FrameGroup frame = frame_group(d, layout, uniforms, sky);
+  FrameUniforms staged{};
+  FrameView v;
+  v.eye[2] = -4;
+  fill_uniforms(staged, v, 32, 32);
+  d.queue.WriteBuffer(uniforms, 0, &staged, sizeof staged);
+  const std::vector<uint8_t> colour = draw_square(d, set, first, frame.all);
+  CHECK(colour == draw_square(d, set, made, frame.all, false));
+  const std::vector<uint8_t> lit = draw_square(d, set, made, frame.all);
+  CHECK(lit != colour);
+  CHECK(lit == draw_square(d, set, again, frame.all));
   CHECK(d.errors.load() == 0);
 }

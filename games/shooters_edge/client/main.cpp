@@ -704,7 +704,9 @@ int run_main(int argc, char** argv) {
   cl::add_sound_list_command(console, [&] {
     return bench.active || remote.active ? hearing.sounds() : heard_here.sounds();
   });
-  cl::MenuSounds menu_sounds(synth);  // the main menu's clicks (menu_sound.hpp), play
+  // The main menu's clicks (menu_sound.hpp) and `play`, on a bus a game's own dimming leaves alone.
+  cl::MenuSounds menu_sounds(synth, ge::audio::kBusVoices);
+  cl::DirectedMusic directed;  // the music the game directs itself (directed_music.hpp)
   cl::VoiceSpeaker voice(synth, base, args.profile, args.basedir, console);  // cr_announcer
   cl::add_local_sound_commands(console, menu_sounds, adapter, files, synth, music.player.bus());
   cl::hear_worlds_on(&synth, &under_ear);  // each world's room on it (s_acoustics)
@@ -719,16 +721,20 @@ int run_main(int argc, char** argv) {
   bool focused = ge::platform::has_focus(*window);
   // The player's faders on the synth's buses (audio/faders.hpp): `volume` the master over the
   // effects and the ambience (the hearings play at kDemoVolume, so `volume`'s default is their
-  // level), `bgmvolume` the music's; all silent while s_enable or s_autofocus says so.
+  // level), `bgmvolume` the music's; the game's own share over its sounds (directed_music.hpp),
+  // never over the menu's clicks, whose bus is the effects' fader without it; all silent while
+  // s_enable or s_autofocus says so.
   const auto set_faders = [&] {
     namespace au = ge::audio;
     const bool on = ge::platform::heard(win, focused, ge::platform::minimised(*window));
     const au::BusGains g = au::mix_of(
         {.effects = win.effects, .music = music.volume, .ambience = win.ambience, .heard = on});
     const float master = static_cast<float>(win.volume) / cl::kDemoVolume;
-    synth.bus_gain(au::kBusEffects, g.effects * master);
+    const float share = std::clamp(directed.sounds(), 0.0f, 1.0f);
+    synth.bus_gain(au::kBusEffects, g.effects * master * share);
+    synth.bus_gain(au::kBusVoices, g.effects * master);
     synth.bus_gain(au::kBusMusic, g.music);
-    synth.bus_gain(au::kBusAmbience, g.ambience * master);
+    synth.bus_gain(au::kBusAmbience, g.ambience * master * share);
   };
   // The surface at the window's size, its present mode the player's vid_vsync (a timedemo's
   // unlocked one aside), its swap chain's images by the frame latency.
@@ -899,6 +905,7 @@ int run_main(int argc, char** argv) {
                     .first_pictures = first_pictures,
                     .menu_at_start = menu_at_start,
                     .menu_sounds = menu_sounds,
+                    .directed = directed,
                     .bindings = bindings,
                     .back_to_listen = back_to_listen,
                     .rebuild_world = {by_ref(rebuild_world)},
@@ -930,6 +937,9 @@ int run_main(int argc, char** argv) {
                     .remix_now = {by_ref(remix_now)},
                     .content_row = {by_ref(content_row)}};
   stages = &stage_run;
+  remote.mount_program = [&stage_run](bool multiplayer) {
+    return main_window::mount_program(stage_run, multiplayer);
+  };
   // However the window closes, both ends hear it, before what they read (the game's module) goes: a
   // server joined is left (else it holds the player's place until it times him out), the players of
   // a match hosted here are told, and the window's own server and bots end.
