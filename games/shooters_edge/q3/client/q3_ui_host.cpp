@@ -17,6 +17,7 @@
 
 #include "console/cvar.hpp"
 #include "gen3/keys.hpp"
+#include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "progs/qvm.hpp"
 
@@ -68,11 +69,24 @@ void note_written(Q3UiVm& m, const std::string& name) {
   m.written.push_back(name);
 }
 
+// A setting as the menus read it. In a match the server's own come from what it tells its players
+// (the map, the limits, its name), which the player's console may not hold: a match runs on a
+// server of its own, even one this window hosts. One the menus have set is theirs again.
+std::string value_of(Q3UiVm& m, const std::string& name) {
+  const bool set = std::any_of(m.written.begin(), m.written.end(),
+                               [&](const std::string& w) { return ge::gen3::same_text(w, name); });
+  if (m.lent.told != nullptr && !set) {
+    std::string value = ge::gen3::packet_info_value((*m.lent.told)[0], name);
+    if (!value.empty()) return value;
+  }
+  return vm3::setting_value(m, name);
+}
+
 int32_t give_client(Q3UiVm& m, int32_t to) {
   uint8_t* p = gp::qvm_ptr(m.vm, to, ClientRecord::kSize, "the client's record");
   if (p == nullptr) return 0;
   std::memset(p, 0, ClientRecord::kSize);
-  vm3::put<int32_t>(p + ClientRecord::kState, m.lent.game != nullptr ? kPlaying : kNotConnected);
+  vm3::put<int32_t>(p + ClientRecord::kState, m.lent.told != nullptr ? kPlaying : kNotConnected);
   vm3::put<int32_t>(p + ClientRecord::kClient, m.lent.client);
   const std::string& name = m.lent.server;
   const size_t n = std::min<size_t>(name.size(), ClientRecord::kText - 1);
@@ -84,10 +98,9 @@ int32_t give_client(Q3UiVm& m, int32_t to) {
 // A text of the match being played: true when there is one.
 int32_t give_text(Q3UiVm& m, const int32_t* a) {
   vm3::hand_text(m, a[2], a[3], "");
-  if (m.lent.game == nullptr || a[1] < 0 ||
-      a[1] >= static_cast<int32_t>(m.lent.game->strings.size()))
+  if (m.lent.told == nullptr || a[1] < 0 || a[1] >= static_cast<int32_t>((*m.lent.told).size()))
     return 0;
-  const std::string& text = m.lent.game->strings[static_cast<size_t>(a[1])];
+  const std::string& text = (*m.lent.told)[static_cast<size_t>(a[1])];
   if (text.empty()) return 0;
   vm3::hand_text(m, a[2], a[3], text);
   return 1;
@@ -138,11 +151,11 @@ std::array<Answer, kOwnCount> own_calls() {
     return 0;
   };
   t[4] = [](Q3UiVm& m, const int32_t* a) {
-    const std::string v = vm3::setting_value(m, text_of(m, a, 1));
+    const std::string v = value_of(m, text_of(m, a, 1));
     return std::bit_cast<int32_t>(static_cast<float>(std::atof(v.c_str())));
   };
   t[5] = [](Q3UiVm& m, const int32_t* a) {
-    return vm3::hand_text(m, a[2], a[3], vm3::setting_value(m, text_of(m, a, 1)));
+    return vm3::hand_text(m, a[2], a[3], value_of(m, text_of(m, a, 1)));
   };
   t[6] = [](Q3UiVm& m, const int32_t* a) {
     const std::string name = text_of(m, a, 1);
@@ -155,12 +168,16 @@ std::array<Answer, kOwnCount> own_calls() {
     if (const ge::console::Cvar* c = m.host.cvars->find(name)) {
       const std::string back = c->fallback;
       vm3::set_setting(m, name, back);
+    } else if (const ge::console::Synonym* s = m.host.cvars->synonym(name);
+               s != nullptr && s->target != nullptr) {
+      const std::string ours = s->target->name, back = s->target->fallback;
+      vm3::set_setting(m, ours, back);
     }
     return 0;
   };
   t[8] = [](Q3UiVm& m, const int32_t* a) {
     const std::string name = text_of(m, a, 1);
-    if (m.host.cvars->find(name) == nullptr) vm3::set_setting(m, name, text_of(m, a, 2));
+    if (!vm3::has_setting(m, name)) vm3::set_setting(m, name, text_of(m, a, 2));
     return 0;
   };
   t[9] = [](Q3UiVm& m, const int32_t* a) { return vm3::hand_text(m, a[2], a[3], ""); };
@@ -376,6 +393,12 @@ bool q3_ui_start(Q3Ui& ui, int32_t real_ms, Q3CgameFrame& out) {
 
 bool q3_ui_open(Q3Ui& ui, Q3UiMenu menu, Q3CgameFrame& out) {
   return enter(ui, &out, kOpen, static_cast<int32_t>(menu));
+}
+
+void q3_ui_match(Q3Ui& ui, const std::vector<std::string>* told, int32_t client) {
+  if (!ui.vm) return;
+  ui.vm->lent.told = told;
+  ui.vm->lent.client = client;
 }
 
 bool q3_ui_key(Q3Ui& ui, int32_t key, bool down, Q3CgameFrame& out) {

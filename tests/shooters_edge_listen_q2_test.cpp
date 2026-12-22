@@ -43,6 +43,7 @@
 #include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/weapon_groups.hpp"
+#include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -55,6 +56,7 @@
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
 #include "temp_dir.hpp"
@@ -85,9 +87,9 @@ const ge::progs::Progs& baseline() {
   return p;
 }
 
-// A floor with a plat on Quake II's rules, lowered at the start (its top 8 up), the player
-// started at `origin`.
-bool open_lift_hall(cl::Listen& l, const char* origin) {
+// A floor with a plat, lowered at the start (its top 8 up), the player's start at `origin`: a pack
+// with `maps/fixture.bsp`.
+void lift_hall_files(cl::SearchPath& files, const char* origin) {
   br::BrushWorld world;
   world.models.resize(2);
   const auto box = [&](size_t m, float x0, float y0, float z0, float x1, float y1, float z1) {
@@ -103,14 +105,20 @@ bool open_lift_hall(cl::Listen& l, const char* origin) {
   std::vector<uint8_t> bsp;
   std::string error;
   CHECK_MSG(br::write_brush_world(world, &bsp, &error), error);
-  cl::SearchPath files;
   CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/fixture.bsp", bsp}}), error));
+}
+
+// That hall on Quake II's rules: a match, or the single-player game (`alone`).
+bool open_lift_hall(cl::Listen& l, const char* origin, bool alone = false) {
+  cl::SearchPath files;
+  lift_hall_files(files, origin);
+  std::string error;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "fixture", error);
   CHECK_MSG(map != nullptr, error);
   if (!map) return false;
-  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map),
-                             shooters_edge::net::game_listen_options("q2"), error),
-            error);
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
+  if (alone) opt.console = {"deathmatch 0", "coop 0"};
+  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
   return l.rules != nullptr;
 }
 
@@ -149,6 +157,85 @@ TEST(the_eye_rides_a_q2_lift_up_smoothly) {
   CHECK_MSG(still == 0, std::to_string(still) + " drawn frames stood still mid-ride");
   CHECK_MSG(biggest < 2.5 * mean, "a jump of " + std::to_string(biggest) + " m against a mean of " +
                                       std::to_string(mean) + " m a frame");
+}
+
+// A mission pack opened in the window plays the pack's own rules, not the base game's: its body
+// carries the pack's ammunition, its monsters and items are placed.
+TEST(a_q2_mission_pack_in_the_window_plays_its_own_rules) {
+  namespace gc = ge::classic;
+  const struct {
+    const char* folder;
+    gc::Q2Pack pack;
+  } rows[] = {{"/games/q2/xatrix", gc::Q2Pack::reckoning},
+              {"/games/q2/rogue", gc::Q2Pack::ground_zero},
+              {"/games/q2/baseq2", gc::Q2Pack::base},
+              {"", gc::Q2Pack::base}};
+  for (const auto& row : rows) {
+    cl::SearchPath files;
+    lift_hall_files(files, "300 300 24");
+    files.folder = row.folder;
+    std::string error;
+    std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "fixture", error);
+    CHECK_MSG(map != nullptr, error);
+    if (!map) return;
+    cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
+    opt.files = &files;
+    opt.console = {"deathmatch 0", "coop 0"};
+    cl::Listen l;
+    CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
+    if (l.rules == nullptr) return;
+    const shooters_edge::server::Q2Server* game = shooters_edge::server::q2_of(*l.rules);
+    CHECK(game != nullptr);
+    if (game != nullptr) CHECK_MSG(game->opt.pack == row.pack, row.folder);
+  }
+}
+
+// A save loaded from the title, before any game was started, is played and drawn: Quake II's rules
+// run no program, so what the window reads of one is not there.
+TEST(a_q2_save_loaded_from_the_title_is_drawn) {
+  namespace net = shooters_edge::net;
+  cl::Listen first;
+  if (!open_lift_hall(first, "300 300 24", true)) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(first, {});
+  std::vector<uint8_t> save;
+  std::string error;
+  CHECK_MSG(cl::listen_save(first, save, error), error);
+  cl::SearchPath files;
+  lift_hall_files(files, "300 300 24");
+  cl::ListenOptions opt = net::game_listen_options("q2");
+  opt.files = &files;
+  const shooters_edge::server::GameModule* rules = shooters_edge::server::game_module("q2");
+  CHECK(rules != nullptr);
+  cl::Listen l;
+  CHECK_MSG(cl::listen_load_rules_save(l, *rules, opt, save, "t1", error), error);
+  if (l.rules == nullptr) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  std::vector<cl::Placed> placed;
+  cl::place_models(l, placed);
+  CHECK(!placed.empty());  // the lift
+}
+
+// A player who hosts reads what a joined client reads: the rules' answer to a command, his own chat
+// and the obituary, each once.
+TEST(a_q2_host_reads_the_answers_to_his_commands_and_the_chat) {
+  cl::Listen l;
+  if (!open_lift_hall(l, "300 300 24")) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  const auto read = [&](const char* line, const std::string& words) {
+    l.prints.clear();
+    l.print_levels.clear();
+    CHECK_MSG(cl::listen_rules_word(l, line), line);
+    std::string all;
+    for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+    for (const std::string& p : l.prints) all += p;
+    const size_t at = all.find(words);
+    CHECK_MSG(at != std::string::npos, std::string(line) + " answered: \"" + all + "\"");
+    CHECK_MSG(at == std::string::npos || all.find(words, at + 1) == std::string::npos,
+              std::string(line) + " answered twice: \"" + all + "\"");
+  };
+  read("god", "You must run the server with");  // a cheat's refusal, a deathmatch's answer
+  read("say hello", "hello");
+  read("wave 1", "salute");
 }
 
 // Quake II's rules roll the view as he sidesteps, a tenth at a time; the window eases each

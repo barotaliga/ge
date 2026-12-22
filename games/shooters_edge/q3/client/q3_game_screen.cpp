@@ -25,6 +25,7 @@
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_crosshair_name.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
+#include "shooters_edge/q3/client/q3_hosted_menus.hpp"
 #include "shooters_edge/q3/client/q3_hosted_sounds.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -241,8 +242,8 @@ void draw_q3_view_border(ge::ui::DrawList& dl, Q3HudArt& art, int share, int wid
 }
 
 // A MOD'S OWN CLIENT GAME: a mod folder's `vm/cgame.qvm`, hosted the first time a frame asks
-// (q3_cgame_host.hpp). It starts again on a new stream, a clock run back (a seek) or another
-// screen size; once it stops, or with none, our own HUD draws.
+// (q3_cgame_host.hpp). It starts again on a new stream, the server's next map, a clock run back (a
+// seek) or another screen size; once it stops, or with none, our own HUD draws.
 bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int width,
                                int height) {
   const auto say = [this](const std::string& line) {
@@ -256,11 +257,15 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
   }
   if (!hosted_ || view.stream == nullptr) return false;
   const net::Q3ServerStream& stream = *view.stream;
-  if (!hosted_->fault.empty()) return false;
+  // The server's next game: nothing is drawn until its first snapshot, then the module starts over
+  // (one that stopped too).
+  const bool behind = q3_cgame_left_behind(*hosted_, stream);
+  if (hosted_->vm && !stream.newest.valid) return true;
+  if (!hosted_->fault.empty() && !behind) return false;
   // A wide screen whose HUD keeps its shape (cg_widehud) tells the module a 4:3 screen as tall,
   // and its pictures are moved to the middle (q3_cgame_widen).
   const int told_w = art.keep_shape && width * 3 > height * 4 ? height * 4 / 3 : width;
-  const bool again = !hosted_->vm || view.stream != hosted_stream_ ||
+  const bool again = !hosted_->vm || behind || view.stream != hosted_stream_ ||
                      view.server_time < hosted_time_ || told_w != hosted_width_ ||
                      height != hosted_height_;
   if (again) {
@@ -282,6 +287,7 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
       return !ge::classic::content::peek_file(*files, name, scratch).empty();
     };
     std::string error;
+    hosted_->fault.clear();
     if (!q3_cgame_load(*hosted_, hosted_bytes_, std::move(host), error)) {
       hosted_->fault = error;
       say("The mod's own HUD does not load: " + error);
@@ -457,6 +463,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   if (std::exchange(fights_, view->fights) < view->fights)
     hud::q3_hud_centre(memory, "FIGHT!", time, 120, 64);
   if (lag != nullptr) feed_lag(*lag, time, view->held_back, t);
+  if (view->stream != nullptr) q3_hosted_menus_match(view->stream->game);
   const int draw2d = shared_2d_ != nullptr ? shared_2d_->draw2d : 2;
   ops.clear();
   // Its own frame, with nothing asked for on it; or the level's picture about to be taken.

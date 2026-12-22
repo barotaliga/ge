@@ -91,13 +91,20 @@ float as_float(int32_t bits) { return gp::qvm_float(bits); }
 // SETTINGS.
 
 std::string setting_value(ModuleCore& m, std::string_view name) {
-  const con::Cvar* c = cvars_of(m).find(name);
-  return c != nullptr ? c->value : std::string();
+  const con::Cvars& cvars = cvars_of(m);
+  if (const con::Cvar* c = cvars.find(name); c != nullptr) return c->value;
+  // A setting of ours the game spells with values or units of its own: read in the game's.
+  const con::Synonym* s = cvars.synonym(name);
+  return s != nullptr ? cvars.synonym_value(*s) : std::string();
+}
+
+bool has_setting(ModuleCore& m, std::string_view name) {
+  return cvars_of(m).find(name) != nullptr || cvars_of(m).synonym(name) != nullptr;
 }
 
 int32_t register_setting(ModuleCore& m, int32_t record, std::string name,
                          const std::string& fallback) {
-  if (cvars_of(m).find(name) == nullptr) cvars_of(m).set(name, fallback, con::Source::code, true);
+  if (!has_setting(m, name)) cvars_of(m).set(name, fallback, con::Source::code, true);
   int32_t handle = 0;
   while (handle < static_cast<int32_t>(m.settings.size()) &&
          !ge::gen3::same_text(m.settings[static_cast<size_t>(handle)].name, name))

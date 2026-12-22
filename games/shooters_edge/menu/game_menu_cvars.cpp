@@ -127,7 +127,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
     };
   };
   con.add_command("togglemenu", "togglemenu: Opens or closes the main menu. The same as Escape.",
-                  opener("main"));
+                  opener(""));
   con.set_command_related("togglemenu", "menu_main popmenu");
   con.add_command("menu_main", "menu_main: Opens the main menu at its first page.", opener("main"));
   con.set_command_related("menu_main", "togglemenu");

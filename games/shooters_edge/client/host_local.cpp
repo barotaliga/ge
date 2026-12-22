@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <functional>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -52,6 +53,12 @@ bool local_start(LocalServer& s, const gs::SpawnAsk& ask, const gs::ServerGame& 
   // No status lines: the window shows its own.
   for (std::string& a : args)
     if (a.starts_with("--status=")) a = "--status=0";
+  // A server in a player's own window holds nobody to one command a second, as the originals'
+  // listen servers do not; first of its settings, so the player's own line for it wins.
+  const std::string_view kNoHold[] = {"+set", "sv_floodprotect", "0"};
+  args.insert(std::find_if(args.begin(), args.end(),
+                           [](const std::string& a) { return a.starts_with("+"); }),
+              std::begin(kNoHold), std::end(kNoHold));
   for (size_t at = 0; at < cfg.size();) {
     const size_t end = std::min(cfg.find('\n', at), cfg.size());
     const std::string line = cfg.substr(at, end - at);
@@ -84,6 +91,9 @@ void local_frame(LocalServer& s, ge::console::Console& con) {
     s.loopback = false;
   }
   for (const auto& [line, is_error] : s.lines) {
+    // What players say, which a server's own console shows: the window hears what is said to it
+    // itself, and the other side's team chat is not the host's to read. The mark sets the name off.
+    if (line.find('\x19') != std::string::npos) continue;
     std::string_view shown = line;
     while (!shown.empty() && (shown.back() == '\n' || shown.back() == '\r')) shown.remove_suffix(1);
     con.print(shown);

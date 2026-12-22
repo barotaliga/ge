@@ -287,7 +287,8 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   CHECK(v.find("v_damagecshift_frac")->value == "0.2" && w.picture.damage_frac == 0.2);
   v.set("gl_swapinterval", "1", con::Source::local);  // its spelling of the window's vsync
   CHECK(v.find("vid_vsync")->value == "1");
-  CHECK(w.console.has_command("demo"));  // its spelling of playdemo
+  CHECK(w.console.has_command("demo"));  // its spellings of playdemo
+  CHECK(w.console.has_command("demomap"));
   CHECK(!w.console.has_command("s_restart"));
   CHECK(v.find("maxplayers") == nullptr && v.synonym("maxplayers") == nullptr);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {});
