@@ -92,7 +92,8 @@ void text_told(DemoState& s, Play& p, int32_t n) {
   if (p.release == gc::RtcwRelease::kSingle && n == kTextMusicNext)
     rtcw_music_tell(p.music, RtcwMusicWord::Kind::queue, text, p.time_ms);
   if (p.release == gc::RtcwRelease::kSingle && n == kTextExit) p.hud.exit_numbers = text;
-  if (within(kTextModels, kListed) > 0) p.book_due = true;
+  if (within(kTextModels, kListed) > 0 || within(kRtcwTextHung, kRtcwMostHung + 1) > 0)
+    p.book_due = true;
   if (const int32_t row = within(kTextSounds, kListed); row > 0)
     s.sounds[size_t(row)] = under_sound(text);
   if (const int32_t slot = within(kTextPlayers, kClients); slot >= 0) {
@@ -232,6 +233,10 @@ void level_waits(DemoState&, Play& p, const Words&) {
   rtcw_music_tell(p.music, RtcwMusicWord::Kind::words, kBeginSound, p.time_ms);
 }
 
+void view_rocks(DemoState&, Play& p, const Words& w) {
+  rtcw_eye_rock(p.eye, g3::read_float(word(w, 1)), p.rng, p.time_ms);
+}
+
 void nothing(DemoState&, Play&, const Words&) {}
 
 struct Answer {
@@ -251,6 +256,7 @@ constexpr Answer kAnswers[] = {
     {"oid", objective_told},
     {"startCam", camera_starts},
     {"stopCam", camera_stops},
+    {"shake", view_rocks},
     {"rockandroll", level_waits},
     // The scoreboard's and the connection's, and the player's own speed asked for.
     {"mvspd", nothing},

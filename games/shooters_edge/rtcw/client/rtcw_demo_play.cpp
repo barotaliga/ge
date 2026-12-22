@@ -12,6 +12,8 @@
 #include <atomic>
 #include <bitset>
 #include <cmath>
+#include <cstdlib>
+#include <format>
 #include <mutex>
 #include <optional>
 #include <utility>
@@ -19,6 +21,7 @@
 #include "gen3/oob.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
+#include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
@@ -132,7 +135,19 @@ RtcwSceneIn scene_ask(const RtcwDemoView& v, int32_t time_ms, float between) {
           .time_ms = time_ms,
           .own_client = v.player.client,
           .between = between,
-          .wire = v.release == gc::RtcwRelease::kMulti};
+          .wire = v.release == gc::RtcwRelease::kMulti,
+          .tags = v.tags.get()};
+}
+
+// A file's number in the shared list, put there when it is new; 0: none.
+int32_t listed_sound(DemoState& s, std::string_view name) {
+  constexpr std::string_view kFolder = "sound/";
+  if (name.starts_with(kFolder)) name.remove_prefix(kFolder.size());
+  if (name.empty()) return 0;
+  const auto at = std::find(s.sounds.begin() + 1, s.sounds.end(), name);
+  const auto n = int32_t(at - s.sounds.begin());
+  if (at == s.sounds.end()) s.sounds.emplace_back(name);
+  return n;
 }
 
 // The sound a missile makes as it flies, or a match's dynamite once it is armed, by its number in
@@ -144,13 +159,84 @@ int32_t flight_sound(DemoState& s, const Play& p, const Entity& e) {
   if (p.release == gc::RtcwRelease::kMulti && weapon == gc::kRtcwWeaponDynamite &&
       e.team < kUnarmed)
     name = kRtcwDynamiteTicks;
-  constexpr std::string_view kFolder = "sound/";
-  if (name.starts_with(kFolder)) name.remove_prefix(kFolder.size());
-  if (name.empty()) return 0;
-  const auto at = std::find(s.sounds.begin() + 1, s.sounds.end(), name);
-  const auto n = int32_t(at - s.sounds.begin());
-  if (at == s.sounds.end()) s.sounds.emplace_back(name);
-  return n;
+  return listed_sound(s, name);
+}
+
+// What drawn effects are heard as, and the darkness when a ghost reaches the player.
+void effects_heard(DemoState& s, Play& p, const RtcwEffectsTold& told) {
+  for (const RtcwEffectSound& sound : told.sounds) {
+    Entity who;
+    who.number = sound.entity;
+    Happened h;
+    h.who = sound.entity >= 0 ? &who : nullptr;
+    std::copy_n(sound.at.data(), 3, h.at);
+    start_sound(s, p, sound.name, RtcwChannel::kAuto, RtcwCueFrom::kEntity, h);
+  }
+  if (p.release == gc::RtcwRelease::kSingle)
+    for (const RtcwEffectHurt& h : told.hurts)
+      p.camera.words.push_back(std::format("cld {} {} {}", h.whom, h.by, int32_t(h.what)));
+  if (told.dark_ms < 0) return;
+  p.hud.dark_from = hud::rtcw_hud_dark(p.hud, p.time_ms);
+  p.hud.dark_since = p.time_ms;
+}
+
+// Where stones that fall in the campaign find the player: the top of the box alone.
+RtcwHead head_of(const Play& p, const Player& ps) {
+  if (p.release != gc::RtcwRelease::kSingle) return {};
+  constexpr float kDeep = 32;
+  RtcwHead head{.entity = ps.client};
+  for (size_t i = 0; i < 3; ++i) {
+    head.least[i] = ps.origin[i] + ps.mins[i];
+    head.most[i] = ps.origin[i] + ps.maxs[i];
+  }
+  head.least[2] = head.most[2] - kDeep;
+  return head;
+}
+
+// The signs over the heads of those a snapshot tells of, as the one who watches is to see them.
+std::vector<RtcwSign> signs_of(const Play& p, const RtcwDemoView& view) {
+  constexpr size_t kSide = 3;
+  const Player& ps = view.player;
+  const RtcwSignEye looking{.release = p.release,
+                            .side = ps.persistant[kSide],
+                            .play_as = ps.stats[gc::kRtcwStatPlayerClass],
+                            .health = ps.stats[gc::kRtcwStatHealth]};
+  std::vector<RtcwSign> signs;
+  for (const Entity& e : view.entities) {
+    if (e.type != gc::kRtcwTypePlayer || e.client < 0) continue;
+    const auto who = size_t(e.client);
+    const bool known = p.match.texts && who < p.match.texts->players.size();
+    RtcwSignCall call;
+    if (who < p.match.spoke.size())
+      call = {.until_ms = p.match.spoke[who].until, .picture = p.match.spoke[who].sign};
+    const RtcwSign sign =
+        rtcw_sign_over(e, known ? p.match.texts->players[who].side : 0, call, looking, p.time_ms);
+    if (sign.picture != nullptr) signs.push_back(sign);
+  }
+  return signs;
+}
+
+RtcwBreath breath_told(const DemoState& s) {
+  const auto rule = std::ranges::find(s.serverinfo, "g_enableBreath",
+                                      &std::pair<std::string, std::string>::first);
+  if (rule == s.serverinfo.end()) return RtcwBreath::kInTheCold;
+  const int32_t told = g3::packet_number(rule->second);
+  return told == 0 ? RtcwBreath::kNone : told == 1 ? RtcwBreath::kInTheCold : RtcwBreath::kAll;
+}
+
+// What hums with no entity of the game's hums from a number no entity has, counted down from the
+// last: the same one for as long as it lasts, unless an entity comes to need it.
+void list_hums(DemoState& s, const Play& p, const RtcwEffectsTold& told) {
+  constexpr int32_t kOldMs = 1000, kNumbers = 256;
+  if (std::abs(p.time_ms - told.hums_ms) > kOldMs) return;
+  for (const RtcwEffectHum& hum : told.hums) {
+    DemoEntity& x = s.entities[s.entities.size() - 3 - size_t(hum.cause % kNumbers)];
+    if (x.present) continue;
+    x.origin = {hum.at[0], hum.at[1], hum.at[2]};
+    x.loop = listed_sound(s, hum.name);
+    x.loop_volume = int(hum.loud * 255);
+    x.present = x.own_drawn = true;
+  }
 }
 
 // The shared state's entities off the snapshot: the map's moving parts are its to draw.
@@ -216,6 +302,17 @@ void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
   s.eye = seen.at;
   s.angles = seen.angles;
   s.kick = {};
+}
+
+// The objective a match's player stands beside, said for as long as they do.
+void near_told(Play& p, const RtcwDemoView& v) {
+  if (p.release != gc::RtcwRelease::kMulti || !p.map || !p.texts) return;
+  const int32_t n = rtcw_near_ground(p.map->grounds, v.entities, v.player);
+  if (n < 0) return;
+  const size_t row = size_t{kRtcwTextGrounds} + size_t(n);
+  if (row >= p.texts->size()) return;
+  p.hud.objective = "You are near " + (*p.texts)[row];
+  p.hud.objective_since = p.time_ms;
 }
 
 void fades_of_camera(Play& p) {
@@ -366,6 +463,8 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   }
   take_own_events(s, p, ps);
   own_state_heard(s, p, ps);
+  const RtcwEffectsTold effects = rtcw_take_effects_told();
+  effects_heard(s, p, effects);
   std::bitset<gc::kRtcwMaxEntities> here;
   auto view = std::make_shared<RtcwDemoView>();
   for (const Entity& e : shot.entities) {
@@ -383,12 +482,18 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->message = shot.message;
   view->command = shot.command;
   view->book = p.book;
+  view->tags = p.files ? p.files->tags : nullptr;
   view->player = copy;
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
   list_entities(s, p, *view);
+  list_hums(s, p, effects);
 
   look(s, p, *view, std::max(frame_ms, 0));
+  near_told(p, *view);
   view->scene.hand = hand_of(p, *view);
+  view->scene.head = head_of(p, copy);
+  view->scene.breath = breath_told(s);
+  view->scene.signs = signs_of(p, *view);
   fades_of_camera(p);
   hud::rtcw_hud_watch(ps, p.time_ms, p.hud);
   p.hud.chosen = ps.weapon;
@@ -628,6 +733,8 @@ void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, flo
   }
   // What the hands do is the earlier frame's until the later one is reached.
   out.scene.hand = a.scene.hand;
+  out.scene.head = a.scene.head;
+  out.scene.breath = a.scene.breath;
   sway_between(a.scene.hand.sway, b.scene.hand.sway, f, out.scene.hand.sway);
   out.time_ms = a.time_ms + int32_t(float(b.time_ms - a.time_ms) * f);
   if (a.camera && b.camera) camera_between(a, b, f, out);

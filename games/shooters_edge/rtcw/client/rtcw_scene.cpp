@@ -20,6 +20,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 
 namespace shooters_edge::client {
@@ -62,7 +63,7 @@ enum class Type : uint8_t {
 constexpr int32_t kTypes = 40;
 
 // The entity flags read here.
-constexpr int32_t kSpins = 0x400, kFramesFlow = 0x20000000;
+constexpr int32_t kSpins = 0x400, kHangs = 0x80000, kFramesFlow = 0x20000000;
 // The solid word of an entity that is a brush model of the map.
 constexpr int32_t kBrushSolid = 0xffffff;
 // A mover's density word that scales its model by its second angles.
@@ -233,6 +234,16 @@ struct Told {
   RtcwScene& out;
 };
 
+// The frame a thing is drawn at. A mover flows from frame to frame only where it says so; what
+// stands always does.
+RtcwPosed posed(const RtcwEntityState& s, bool mover, float between) {
+  RtcwPosed p{.frame = s.frame, .before = s.frame};
+  if (s.frame <= 0 || (mover && (s.flags & kFramesFlow) == 0)) return p;
+  --p.before;
+  p.part = 1.0f - between;
+  return p;
+}
+
 void add_model(Told& t, int32_t model, const g3::FigureAxes& axes, bool frames, bool shone) {
   if (model <= 0 || static_cast<size_t>(model) >= t.book.models.size()) return;
   RtcwSceneModel m;
@@ -241,13 +252,8 @@ void add_model(Told& t, int32_t model, const g3::FigureAxes& axes, bool frames, 
   for (size_t i = 0; i < 3; ++i) m.origin[i] = t.origin[i];
   m.axes = axes;
   if (frames) {
-    m.frame = m.before = t.s.frame;
-    // A mover flows from frame to frame only where it says so; what stands always does.
-    const bool flows = t.type != Type::kMover || (t.s.flags & kFramesFlow) != 0;
-    if (flows && m.frame > 0) {
-      --m.before;
-      m.back = 1.0f - t.in.between;
-    }
+    const RtcwPosed p = posed(t.s, t.type == Type::kMover, t.in.between);
+    m.frame = p.frame, m.before = p.before, m.back = p.part;
   }
   m.shone = shone;
   constexpr int32_t kWrecked = 2;
@@ -565,7 +571,37 @@ void add_standing(Told& t) {
   g3::FigureAxes axes = g3::figure_axes(t.angles);
   if (t.type == Type::kModel && (t.s.angles2[0] != 0 || t.s.angles2[1] != 0 || t.s.angles2[2] != 0))
     lengthen(axes, t.s.angles2);
+  const size_t before = t.out.models.size();
   add_model(t, t.s.model, axes, true, false);
+  if (t.out.models.size() == before) return;
+  RtcwSceneModel& m = t.out.models.back();
+  m.scenery = t.type == Type::kModel;
+  if (t.type != Type::kMountedGun || !t.in.wire || t.s.other_entity == t.s.number) return;
+  m.gunner = t.s.other_entity;
+  // The viewer's own follows the eye with no wait for the server.
+  const auto own = std::ranges::find(t.in.entities, t.in.own_client, &RtcwEntityState::number);
+  if (m.gunner != t.in.own_client || own == t.in.entities.end() ||
+      (own->flags & gc::kRtcwFlagMountedGun) == 0)
+    return;
+  float turned[3];
+  at_time(own->apos, t.in.time_ms, turned);
+  m.axes = g3::figure_axes(turned);
+}
+
+// Its box off the solid word: half its width, how far down and, 32 more than that, how far up.
+void add_body(Told& t) {
+  const int32_t solid = t.s.solid;
+  if (solid == 0 || solid == kBrushSolid || t.type == Type::kItem || t.s.number == t.in.own_client)
+    return;
+  constexpr int32_t kByte = 0xff, kUnder = 32;
+  const float reach[3] = {static_cast<float>(solid & kByte), static_cast<float>(solid & kByte),
+                          static_cast<float>(solid >> 8 & kByte)};
+  const float up = static_cast<float>((solid >> 16 & kByte) - kUnder);
+  RtcwSceneBox& box = t.out.bodies.emplace_back();
+  for (size_t i = 0; i < 3; ++i) {
+    box.least[i] = t.origin[i] - reach[i];
+    box.most[i] = t.origin[i] + (i == 2 ? up : reach[i]);
+  }
 }
 
 // A lamp's glow: its colour a byte each from the lowest, its size in 255ths.
@@ -804,6 +840,7 @@ RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, RtcwRelease re
   constexpr size_t kSweeps = 64, kFirstSweep = 1072;
   for (size_t n = 0; single && n < kSweeps && kFirstSweep + n < texts.size(); ++n)
     book.sweeps.push_back(texts[kFirstSweep + n]);
+  book.hung = rtcw_hung_list(texts, release);
   return book;
 }
 
@@ -877,6 +914,38 @@ std::vector<RtcwSceneHeld> rtcw_scene_held(RtcwRelease release) {
   return out;
 }
 
+namespace {
+
+int32_t type_of(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityState& s) {
+  return in.wire && book.release == RtcwRelease::kMulti ? from_wire(s.type) : s.type;
+}
+
+// Where `s` stands, what it hangs on taken along. False: it hangs on something not in the frame.
+bool place(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityState& s, int32_t deep,
+           float (&origin)[3], float (&angles)[3]) {
+  constexpr int32_t kDeepest = 8;
+  at_time(s.pos, in.time_ms, origin);
+  at_time(s.apos, in.time_ms, angles);
+  if ((s.flags & kHangs) == 0 || in.tags == nullptr) return true;
+  const auto hung = std::ranges::find(book.hung, s.number, &RtcwHung::entity);
+  if (hung == book.hung.end()) return true;
+  const auto owner = std::ranges::find(in.entities, hung->on, &RtcwEntityState::number);
+  if (deep >= kDeepest || owner == in.entities.end()) return false;
+  const float own[3] = {angles[0], angles[1], angles[2]};
+  if (!place(book, in, *owner, deep + 1, origin, angles)) return false;
+  const int32_t model = owner->model2 != 0 ? owner->model2 : owner->model;
+  ge::morph::TagPose tag;
+  if (model > 0 && static_cast<size_t>(model) < book.models.size()) {
+    const bool mover = type_of(book, in, *owner) == static_cast<int32_t>(Type::kMover);
+    in.tags->find(book.models[static_cast<size_t>(model)], hung->tag,
+                  posed(*owner, mover, in.between), &tag);
+  }
+  rtcw_hang_at(tag, own, origin, angles);
+  return true;
+}
+
+}  // namespace
+
 void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out) {
   out->time_ms = in.time_ms;
   out->figures.clear();
@@ -884,6 +953,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->brushes.clear();
   out->standins.clear();
   out->glows.clear();
+  out->bodies.clear();
   out->lamps.clear();
   out->flames.clear();
   out->coils.clear();
@@ -897,13 +967,12 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   for (const RtcwEntityState& s : in.entities) {
     add_hit(book, in, s, *out);
     if ((s.flags & gc::kRtcwFlagNoDraw) != 0) continue;
-    const int32_t type =
-        in.wire && book.release == RtcwRelease::kMulti ? from_wire(s.type) : s.type;
+    const int32_t type = type_of(book, in, s);
     if (type < 0 || type >= kTypes) continue;
     Told t{.book = book, .in = in, .s = s, .type = static_cast<Type>(type), .out = *out};
-    at_time(s.pos, in.time_ms, t.origin);
-    at_time(s.apos, in.time_ms, t.angles);
+    if (!place(book, in, s, 0, t.origin, t.angles)) continue;
     if (s.constant_light != 0) add_lamp(t);
+    add_body(t);
     switch (t.type) {
       case Type::kPlayer:
         add_figure(t);

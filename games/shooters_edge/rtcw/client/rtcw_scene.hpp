@@ -46,7 +46,9 @@
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_held.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
+#include "shooters_edge/rtcw/client/rtcw_hung.hpp"
 #include "shooters_edge/rtcw/client/rtcw_lamps.hpp"
+#include "shooters_edge/rtcw/client/rtcw_signs.hpp"
 #include "shooters_edge/rtcw/client/rtcw_snow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_spirits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
@@ -87,6 +89,7 @@ struct RtcwSceneBook {
   std::vector<RtcwLampLevels> lamps;          // those that flicker
   std::vector<std::string> sweeps;            // by number: a searchlight's camera path
   std::vector<RtcwColumn> columns;            // its snow and bubbles
+  std::vector<RtcwHung> hung;                 // what hangs on another's tag
   int32_t bat = 0;                            // the model a bat is drawn as
 };
 
@@ -141,6 +144,8 @@ struct RtcwSceneModel {
   bool treasure = false;  // glows when it is looked at
   bool steams = false;    // a hot meal, or a wreck that smokes
   RtcwPlane plane = RtcwPlane::kNone;
+  bool scenery = false;  // a map's model that only stands there
+  int32_t gunner = -1;   // a match's mounted gun: who is at it
   RtcwSceneStand stand;
   // Drawn in its place where the game's packs lack `model`: most guns have none made to lie about.
   int32_t instead = 0;
@@ -165,6 +170,9 @@ struct RtcwSceneLamp {
   float reach = 0;
 };
 
+// The server's rule, by its number.
+enum class RtcwBreath : uint8_t { kNone, kInTheCold, kAll };
+
 struct RtcwScene : GameScene {
   int32_t time_ms = 0;
   std::vector<RtcwSceneFigure> figures;
@@ -175,7 +183,8 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneBrush> brushes;
   std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
   std::vector<RtcwSceneGlow> glows;
-  RtcwHeldTold hand;  // the viewer's own weapon; `rtcw_scene` leaves it as it is
+  std::vector<RtcwSceneBox> bodies;  // everything upright and solid but the viewer
+  RtcwHeldTold hand;                 // the viewer's own weapon; `rtcw_scene` leaves it as it is
   std::vector<RtcwSceneLamp> lamps;
   std::vector<RtcwSceneFlight> flights;  // what leaves a trail or carries a light
   std::vector<RtcwSceneHit> hits;        // what struck, told for as long as its entity is sent
@@ -183,14 +192,19 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneWreck> wrecks;
   std::vector<RtcwHaunt> haunts;  // who may call spirits
   std::vector<RtcwGate> gates;    // that let one through
+  // Whose breath is seen; `rtcw_scene` leaves it as it is.
+  RtcwBreath breath = RtcwBreath::kInTheCold;
+  RtcwHead head;                // the player's own; `rtcw_scene` leaves it as it is
+  std::vector<RtcwSign> signs;  // over players' heads; `rtcw_scene` leaves them as they are
 };
 
 struct RtcwSceneIn {
   std::span<const ge::classic::RtcwEntityState> entities;
   int32_t time_ms = 0;
-  int32_t own_client = -1;  // the viewer's, -1 none
-  float between = 1;        // the share of the way from the last server frame to this one
-  bool wire = false;        // `entities` carry a multiplayer client's type numbers
+  int32_t own_client = -1;        // the viewer's, -1 none
+  float between = 1;              // the share of the way from the last server frame to this one
+  bool wire = false;              // `entities` carry a multiplayer client's type numbers
+  RtcwTagModels* tags = nullptr;  // null: hung things stand at their owners' middles
 };
 
 void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out);

@@ -81,9 +81,11 @@ bool rtcw_page_pointer(const PageInput& ask, float& x, float& y) {
 
 void draw_rtcw_page_pointer(ge::ui::DrawList& dl, g3::PictureBook& art,
                             const g3::ScreenField& field, float x, float y) {
-  constexpr std::string_view kPointer = "ui/assets/3_cursor3";
+  // The campaign's packs and a match's each hold their own.
+  constexpr std::string_view kCampaign = "ui/assets/3_cursor3", kMatch = "ui_mp/assets/3_cursor3";
   constexpr float kSize = 32;
-  const g3::NamedPicture* pic = g3::named_picture(art, kPointer);
+  const g3::NamedPicture* pic = g3::named_picture(art, kCampaign);
+  if (pic == nullptr) pic = g3::named_picture(art, kMatch);
   if (pic == nullptr) return;
   const g3::FieldFit fit = field.fit({0, 0, g3::kFieldWide, g3::kFieldHigh});
   g3::draw_named_picture(dl, art, *pic, fit({x - kSize / 2, y - kSize / 2, kSize, kSize}), 0, 0, 1,

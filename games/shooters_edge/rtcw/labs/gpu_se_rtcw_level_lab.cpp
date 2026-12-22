@@ -114,6 +114,7 @@ struct Staged {
   bool stands = false;
   int32_t weapon = 0;
   size_t lead_in = kLeadIn;
+  bool signs = false;  // over everyone's head, each its own
 };
 
 struct Level {
@@ -121,6 +122,7 @@ struct Level {
   std::unique_ptr<sv::RtcwGameRules> rules;
   std::unique_ptr<sv::RtcwMatchBots> bots;
   cl::RtcwSceneBook book;
+  std::unique_ptr<cl::RtcwTagModels> tags;
   std::vector<cl::RtcwScene> scenes;  // the last `kept` server frames, oldest first
   size_t kept = kLeadIn, lead_in = kLeadIn;
   gc::RtcwSceneWatch watch;  // the campaign's scripted cameras
@@ -296,9 +298,16 @@ void keep_scene(Level& level) {
   in.entities = told;
   in.time_ms = game.level_time;
   in.wire = level.book.release == gc::RtcwRelease::kMulti;
+  in.tags = level.tags.get();
   if (level.scenes.size() >= level.kept) level.scenes.erase(level.scenes.begin());
   level.scenes.emplace_back();
   cl::rtcw_scene(level.book, in, &level.scenes.back());
+  if (!level.staged.signs) return;
+  constexpr float kOverHead = 48;
+  for (const cl::RtcwSceneFigure& f : level.scenes.back().figures)
+    level.scenes.back().signs.push_back(
+        {f.entity, cl::kRtcwSignPictures[size_t(f.entity) % cl::kRtcwSignPictures.size()],
+         kOverHead});
 }
 
 // The characters among `names` (a comma between) are up from the start, not asleep.
@@ -343,6 +352,13 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   out.staged = std::move(staged);
   out.kept = out.lead_in = out.staged.lead_in;
   out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
+  out.tags =
+      std::make_unique<cl::RtcwTagModels>([&files](const std::string& path, std::string& text) {
+        std::vector<uint8_t> store;
+        const auto file = content::find_file(files, path, store);
+        text.assign(file.begin(), file.end());
+        return !file.empty();
+      });
   out.rules = std::make_unique<sv::RtcwGameRules>();
   sv::RtcwGameRules& r = *out.rules;
   if (multiplayer) {
@@ -615,7 +631,8 @@ void run(gl::Lab& lab) {
            {lab.arg("use"), lab.arg("break"), int32_t(lab.arg_num("broken-for") * 1000),
             lab.arg("spot"), int(lab.arg_num("firing")), int(lab.arg_num("burning")),
             int(lab.arg_num("calling")), lab.arg_num("stands") != 0, int32_t(lab.arg_num("holds")),
-            std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs))});
+            std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs)),
+            lab.arg_num("signs") != 0});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -777,6 +794,7 @@ const gl::LabSpec kSpec{
         {"hand", "0", "the weapon the player's own eye and the one at --spot see in hand, firing"},
         {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},
         {"burning", "0", "N: client N is drawn on fire"},
+        {"signs", "0", "1: a sign hangs over everyone's head, each its own"},
         {"calling", "0", "N: client N, a zombie or Helga, sends its spirits after the player"},
         {"stands", "0", "1: the player stands at --spot, unhurt, for what hunts them to come"},
         {"looks", "both", "both | classic | modern"},

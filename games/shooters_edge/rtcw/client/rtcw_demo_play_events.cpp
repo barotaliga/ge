@@ -305,6 +305,27 @@ void take_happened(DemoState& s, Play& p, const Happened& h) {
   event_heard(s, p, h);
 }
 
+namespace {
+
+// An owl, guns far off: a speaker told how much chance there is in its wait sounds on its own, as
+// it is first seen and then after each wait (both in tenths of a second).
+void speak(DemoState& s, Play& p, const Entity& e, const float (&at)[3]) {
+  constexpr int32_t kSpeaker = 7, kTenthMs = 100;
+  if (e.type != kSpeaker || e.client == 0) return;
+  Seen& was = p.seen[size_t(e.number)];
+  if (p.time_ms < was.speaks_ms) return;
+  Happened h;
+  h.who = &e;
+  std::copy_n(at, 3, h.at);
+  start_sound(s, p, text_of(p, kTextSounds + e.event_parm), RtcwChannel::kItem,
+              RtcwCueFrom::kEntity, h);
+  const double either_way = ge::core::next(p.rng) * 2 - 1;
+  was.speaks_ms =
+      p.time_ms + e.frame * kTenthMs + int32_t(double(e.client * kTenthMs) * either_way);
+}
+
+}  // namespace
+
 void take_entity_events(DemoState& s, Play& p, const Entity& e, const float (&at)[3]) {
   constexpr int32_t kAtAPlace = 40;  // an entity that is one event alone: its type, over this
   Seen& was = p.seen[size_t(e.number)];
@@ -321,6 +342,7 @@ void take_entity_events(DemoState& s, Play& p, const Entity& e, const float (&at
     was.event = e.type;
     return;
   }
+  speak(s, p, e, at);
   const bool old = was.here;  // what stood here before it was seen tells nothing
   int32_t fresh = (e.event_sequence - was.sequence) & (kCountRound - 1);
   if (!old || e.event_sequence == 0) fresh = 0;
