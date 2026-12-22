@@ -65,6 +65,8 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow);
 int32_t rtcw_part_struck(sh::Vec3f origin, float yaw, sh::Vec3f at);
 // The body dead at once, by its own hand.
 void rtcw_kill(RtcwGameRules& r, int32_t slot, int32_t cause);
+// The body in `slot` comes apart where it is.
+void rtcw_burst(RtcwGameRules& r, int32_t slot);
 // The end of the frame for the player in `slot`: what it was dealt written where its client reads
 // it.
 void rtcw_show_wounds(RtcwGameRules& r, int32_t slot);

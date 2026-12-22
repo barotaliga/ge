@@ -61,11 +61,14 @@
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_furniture.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_lights.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_perils.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_switches.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_targets.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
 
@@ -155,9 +158,12 @@ struct RtcwGameRules {
   RtcwItems items;        // single player: what lies about (rtcw_game_items.hpp)
   RtcwSwitches switches;  // single player: what sets other things off (rtcw_game_switches.hpp)
   RtcwFittings fittings;  // single player: lights, alarms and the like (rtcw_game_lights.hpp)
-  int32_t noises = 0;     // single player: steps, landings and doors the characters could hear
+  RtcwFurnishings furnishings;  // single player: chairs and barrels (rtcw_game_furniture.hpp)
+  RtcwTargets targets;          // single player: moving parts a shot uses or hurts
+  int32_t noises = 0;  // single player: steps, landings and doors the characters could hear
   // Single player: what each client's body took this frame, and the events told at places.
   std::array<RtcwWounds, kRtcwGameClients> wounds{};
+  std::array<RtcwPeril, kRtcwGameClients> perils{};  // single player: fire, air and depth
   std::vector<RtcwTold> told;
   std::vector<RtcwMissileInAir> missiles;  // single player: the charges thrown and launched
   std::vector<RtcwSpot> spots;

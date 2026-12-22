@@ -45,6 +45,7 @@ struct RtcwMissileInAir {
   int32_t shooter = 0;    // who the blast is by, whoever owns it now
   int32_t bursts_ms = 0;  // level time
   int32_t health = 0;     // dynamite at rest: what shooting it off takes (0: cannot be)
+  bool lid = false;       // it bounces off all it cannot hurt, and just goes when its time is up
   int32_t burst_at = -1;  // level time it burst: it tells of it for a second (-1: not yet)
 };
 

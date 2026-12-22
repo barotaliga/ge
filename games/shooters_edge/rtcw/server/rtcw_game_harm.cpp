@@ -113,6 +113,7 @@ void die(RtcwGameRules& r, const RtcwBlow& blow) {
   e.r.contents = gc::kRtcwCorpse;
   // It lies level, facing as it did.
   ps.view_angles[0] = ps.view_angles[2] = 0;
+  if (!cast) rtcw_furniture_let_go(r);
   if (cast) {
     ps.entity_flags |= gc::kRtcwFlagDead;
     // Every client keeps it, or one that looked away would see it fall again.
@@ -223,7 +224,15 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   const RtcwMarks marks =
       blow.target < kRtcwWatchSlots ? r.campaign.marks[size_t(blow.target)] : RtcwMarks{};
   if (driven && !dead && damage > 0 && !marks.steady) {
-    shove(ps, blow.way, damage);
+    // Lightning throws a body now and then, each at its own moments.
+    constexpr int32_t kThrowsMs = 400, kApartMs = 50, kThrow = 60;
+    constexpr float kUp = 0.3f;
+    const bool thrown = blow.cause == gc::kRtcwDeathLightning &&
+                        (r.game.level_time + blow.target * kApartMs) % kThrowsMs == 0;
+    if (thrown)
+      shove(ps, {blow.way.x, blow.way.y, kUp}, kThrow);
+    else
+      shove(ps, blow.way, damage);
     // One's own grenade or rocket throws one up a quarter as far: no leaping on it.
     if (blow.target == blow.attacker && gc::rtcw_sp_leaps(blow.cause)) ps.velocity[2] *= 0.25f;
   }
@@ -238,7 +247,8 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   damage = std::max(damage, 1);
 
   int32_t& armour = ps.stats[gc::kRtcwStatArmor];
-  const int32_t kept = gc::rtcw_armour_keeps(damage, armour);
+  const int32_t kept =
+      blow.cause == gc::kRtcwDeathWater ? 0 : gc::rtcw_armour_keeps(damage, armour);
   armour -= kept;
   gc::RtcwHit hit{.target = who,
                   .by_cast = by_cast,
@@ -283,6 +293,10 @@ void rtcw_kill(RtcwGameRules& r, int32_t slot, int32_t cause) {
   const RtcwBlow own{.target = slot, .attacker = slot, .cause = cause};
   die(r, own);
   falls(r, own, 0);
+}
+
+void rtcw_burst(RtcwGameRules& r, int32_t slot) {
+  if (rtcw_is_body(r, slot)) blow_apart(r, {.target = slot, .way = {0, 0, 1}});
 }
 
 void rtcw_show_wounds(RtcwGameRules& r, int32_t slot) {
