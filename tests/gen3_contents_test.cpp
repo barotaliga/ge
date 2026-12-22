@@ -56,7 +56,11 @@ TEST(each_surface_word_gives_its_bit_and_no_other) {
   };
   std::string script;
   for (const Word& w : table)
-    script.append("w/").append(w.word).append("\n{\nsurfaceparm ").append(w.word).append("\n}\n");
+    script.append("w/")
+        .append(w.word)
+        .append("\n{\nsurfaceparm ")
+        .append(w.word)
+        .append("\n{\nmap w/a.tga\n}\n}\n");
   const std::vector<gb::ScriptFile> files = {{"scripts/words.shader", script}};
   const gb::MaterialBook book = gb::read_materials(files, {}, {});
   for (const Word& w : table) {
