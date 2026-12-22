@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "gen3/oob.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_doorway.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_wake.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
@@ -246,8 +247,9 @@ void throw_body(RtcwGameRules& r, RtcwSwitch& s, int32_t slot) {
   if ((flags & kOnce) != 0) take_away(r, s.entity);
 }
 
-// A body in a doorway: the open door it names stays so for its wait and three seconds more.
-void hold_door(RtcwGameRules& r, const RtcwSpEntity& e) {
+// A body in a doorway: the open door it names stays so for its wait and three seconds more; a
+// character uses the door, and waits beside it when it does not open for it.
+void hold_door(RtcwGameRules& r, const RtcwSpEntity& e, int32_t slot) {
   constexpr int32_t kLongerMs = 3000;
   if (e.target.empty()) return;
   for (const RtcwSpEntity& other : r.game.sp) {
@@ -255,6 +257,15 @@ void hold_door(RtcwGameRules& r, const RtcwSpEntity& e) {
     RtcwDoorPart* door = rtcw_door_of(r.door_parts, other.number);
     if (door && door->state == RtcwDoorState::kOpen && door->wait_ms != kRtcwDoorStays)
       door->shut_at = r.game.level_time + door->wait_ms + kLongerMs;
+    if (door && slot != 0 && door->key == kRtcwDoorKeyNone) {
+      const bool ready = door->state == RtcwDoorState::kShut || door->state == RtcwDoorState::kOpen;
+      rtcw_campaign_at_door(r.game, r.campaign, slot,
+                            {.door = door->entity,
+                             .area = e.target_name,
+                             .ready = ready,
+                             .left_alone = door->leave_until > r.game.level_time,
+                             .user = door->user});
+    }
     return;
   }
 }
@@ -278,7 +289,7 @@ void touch(RtcwGameRules& r, int32_t entity, int32_t slot) {
     case kRtcwSpawnTriggerPush:
       return throw_body(r, *s, slot);
     case kRtcwSpawnTriggerAidoor:
-      return hold_door(r, e);
+      return hold_door(r, e, slot);
     default:
       return;
   }
