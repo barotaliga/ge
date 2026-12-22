@@ -127,7 +127,7 @@ EntityLight entity_light(const LightGrid& grid, const MaterialLook& look, const 
   // Each moving light then adds to the one-sided light by the square of how near it is, and
   // pulls the way the light comes from toward itself as hard.
   for (const MovingLight& moving : lights) {
-    if (!(moving.radius > 0)) continue;
+    if (moving.darkens || !(moving.radius > 0)) continue;
     float to[3], from[3];
     for (int k = 0; k < 3; ++k) to[k] = moving.origin[k] - at[k];
     const float apart = length_of(to);
