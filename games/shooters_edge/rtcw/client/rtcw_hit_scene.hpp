@@ -86,6 +86,12 @@ void lose_hat(Scene& s, const RtcwSceneHit& hit);
 // (rtcw_debris.cpp).
 void fall_apart(Scene& s, const RtcwSceneHit& hit);
 void fly_to_shards(Scene& s, const RtcwSceneHit& hit);
+// What a level blows out (rtcw_blown.cpp).
+void smoke(Scene& s, const RtcwSceneHit& hit);
+void dust(Scene& s, const RtcwSceneHit& hit);
+void leak(Scene& s, const RtcwSceneHit& hit);
+void slick(Scene& s, const RtcwSceneHit& hit);
+void step_leaks(Scene& s);
 // The pieces moved on to now.
 void step_pieces(Scene& s);
 

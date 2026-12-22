@@ -69,7 +69,7 @@ class RtcwHitsDrawn {
   std::vector<Mark> marks_;  // the oldest first
   size_t points_ = 0;        // of them all
   std::array<uint32_t, kRtcwMarkKinds> mark_materials_{};
-  uint32_t ring_material_ = 0, streak_material_ = 0;
+  uint32_t ring_material_ = 0, streak_material_ = 0, slick_material_ = 0;
 };
 
 }  // namespace shooters_edge::client

@@ -46,6 +46,7 @@
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_lamps.hpp"
+#include "shooters_edge/rtcw/client/rtcw_snow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/client/rtcw_wisps.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
@@ -79,6 +80,7 @@ struct RtcwSceneBook {
   std::vector<int32_t> thrown;                // by weapon: what flies from it, 0 nothing
   std::vector<RtcwLampLevels> lamps;          // those that flicker
   std::vector<std::string> sweeps;            // by number: a searchlight's camera path
+  std::vector<RtcwColumn> columns;            // its snow and bubbles
   int32_t bat = 0;                            // the model a bat is drawn as
 };
 
@@ -161,6 +163,7 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneModel> models;
   std::vector<RtcwSceneFlame> flames;
   std::vector<RtcwBoltSource> coils;  // that throw lightning
+  std::vector<RtcwColumn> columns;    // of snow and bubbles
   std::vector<RtcwSceneBrush> brushes;
   std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
   std::vector<RtcwSceneGlow> glows;
