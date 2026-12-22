@@ -95,7 +95,8 @@ struct RtcwTester {
   sh::Vec3f stood;
   int32_t stood_since = 0;  // level ms he has been about `stood`
   int32_t quiet_since = 0;  // level ms he last saw an enemy
-  int32_t step_since = 0;   // level ms the step was begun
+  int32_t step_since = 0;   // level ms the step was begun, or last got on with
+  int32_t prey_health = 0;  // the health left in the one the step is after (0: not looked at yet)
   int32_t enemy = -1;       // whom he fights: a client slot
   int32_t enemy_left = 0;   // his health
   int32_t hurt_him_at = 0;  // level ms he was last hurt, or first seen

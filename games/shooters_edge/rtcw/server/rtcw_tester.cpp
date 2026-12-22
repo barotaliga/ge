@@ -191,6 +191,13 @@ bool where(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps,
       done = true;
     } else if (after_one(s)) {
       done = fallen(r, s, entity, to);
+      // A tough one is got on with as long as he weakens.
+      const int32_t left =
+          entity < 0 ? 0 : r.game.clients[size_t(entity)].stats[gc::kRtcwStatHealth];
+      if (left > 0 && (t.prey_health == 0 || left < t.prey_health)) {
+        t.prey_health = left;
+        t.step_since = r.game.level_time;
+      }
     } else if (placed(s)) {
       done = sh::length(vec(ps.origin) - s.at) < kNear;
     } else if (entity < 0) {
@@ -219,7 +226,7 @@ bool where(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps,
     if (!done) return true;
     t.step_ms.push_back(r.game.level_time);
     t.step_since = r.game.level_time;
-    t.hunts_until = 0;
+    t.hunts_until = t.prey_health = 0;
     ++t.step;
   }
   return false;
