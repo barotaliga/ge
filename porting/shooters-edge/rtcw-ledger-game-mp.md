@@ -231,7 +231,7 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.g_fastResMsec | g_fastResMsec "1000" (A announce) | protection after a fast revive, ms | game | missing | rank 3:  |
 | cvar.g_knifeonly | g_knifeonly "0" (announce) | knife-only spawn loadouts, no MG42s | game | done | rank 3: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_enforcemaxlives | g_enforcemaxlives "1" (A announce) | temp-ban reconnects that would regain lives | game | missing | rank 3:  |
-| cvar.g_enableBreath | g_enableBreath "1" (SI announce) | cold-breath puffs on players (cgame reads it) | game | missing | rank 3:  |
+| cvar.g_enableBreath | g_enableBreath "1" (SI announce) | cold-breath puffs on players (cgame reads it) | game | done | rtcw/server/rtcw_match_settings; the client reads it |
 | cvar.g_testPain | g_testPain "0" (C) | AI pain debug (SP code) | game | missing | rank 3:  |
 | cvar.g_missionStats | g_missionStats "0" (R) | SP mission end stats; unused in MP | game | missing | rank 3:  |
 | cvar.developer | developer "0" (T) | developer prints | game | missing | rank 3:  |

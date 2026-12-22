@@ -47,7 +47,9 @@ inline constexpr auto kRtcwMpEvents = std::to_array<RtcwRenumber>({
 inline constexpr auto kRtcwMpTypes = std::to_array<RtcwRenumber>({
     {0, 0},
     {12, 3},              // breakables, coils, searchlights, alarm boxes, glows, models
-    {21, kRtcwNotThere},  // leaking walls, the mounted gun, the zombie's things
+    {21, kRtcwNotThere},  // leaking walls
+    {22, 17},             // the mounted gun
+    {23, kRtcwNotThere},  // the zombie's things
     {24, 0},              // the burning barrel
     {25, kRtcwNotThere},
     {26, -1},  // parts, fire columns, flame jets
