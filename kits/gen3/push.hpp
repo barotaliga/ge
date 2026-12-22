@@ -26,8 +26,7 @@
 //   is stopped. Then every part loses the frame (the game shifts its paths and links it where
 //   they put it), and the game hears which entity was in the way. True when the team moved.
 // - **Stuck**: the body's box at its place, traced where it stands with its clip mask, starts
-//   solid. A game may name bodies tested by the capsule their box stands for: on a floor that
-//   tilts as it moves a box's corner digs in, and its rider would be left behind.
+//   solid; or its capsule (a game's `capsule`): a box's corner digs into a floor that tilts.
 //
 // THE GAME comes in as a value `game` whose members the push calls (`G` is the space's game):
 //
@@ -56,8 +55,7 @@
 //
 // ge:summary A mover's push: riders carried, bodies shoved, a blocked team put back, crushing
 // ge:keywords mover-push push_part push_team carry put-back mover-team blocked crush rider
-// ge:keywords mover-stop stuck push-search ground-lost swing turned-mover
-// ge:keywords tilting-floor capsule-rider
+// ge:keywords mover-stop stuck push-search ground-lost swing turned-mover tilting-floor capsule
 // ge:skill gen3 shooter
 // ge:test tests/gen3_push_test.cpp
 #pragma once

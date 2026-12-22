@@ -5,7 +5,8 @@
 // and a team whose stopped part costs every part the frame.
 //
 // ge:summary Test: the mover push over a toy game: carried, left, searched, stopped, crushed, teams
-// ge:keywords test mover-push push_part push_team carry put-back crush mover-stop push-search tilting-floor
+// ge:keywords test mover-push push_part push_team carry put-back crush mover-stop push-search
+// ge:keywords tilting-floor
 // ge:skill gen3 shooter testing
 #include <cstdint>
 #include <vector>
