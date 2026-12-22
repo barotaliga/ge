@@ -124,6 +124,40 @@ TEST(the_server_s_sets_answer_from_memory_as_the_map_does) {
   CHECK(seen > 0);
 }
 
+// What a client is sent goes by the body's box and the eye's surroundings: a body whose middle
+// stands in a room out of sight is there when any of it reaches into one the eye sees, and an eye
+// just over a doorway's edge sees what the other side of the edge does.
+TEST(a_body_half_out_of_sight_is_seen_by_the_part_that_shows) {
+  sv::BspMap map;
+  sv::MapSpec spec;
+  std::string error;
+  CHECK_MSG(sv::read_bsp_map(written(br::Family::bsp2), "halls", &map, &spec, error), error);
+  ge::progs::Progs progs;
+  CHECK_MSG(sv::build_test_mod(progs, error), error);
+  std::unique_ptr<sv::QcServer> s = sv::make_qc_server(progs, {}, error);
+  CHECK_MSG(s != nullptr, error);
+  if (!s) return;
+  sv::use_map_sets(*s, map);
+  const sh::Vec3f eye{256, 192, 64}, vault{544, 672, 64}, one{1, 1, 1};
+  CHECK(!s->vis_box(s->vis_ctx, eye, vault - one, vault + one));
+  // Across the map: a box is seen wherever its middle is, and at places where its middle is not.
+  int beyond_middle = 0, missed = 0;
+  for (int pass = 0; pass < 2; pass++) {
+    for (int x = 0; x < 832; x += 12) {
+      for (int y = 0; y < 832; y += 12) {
+        const sh::Vec3f at{static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, 40};
+        const bool boxed =
+            s->vis_box(s->vis_ctx, eye, at - sh::Vec3f{16, 16, 24}, at + sh::Vec3f{16, 16, 32});
+        const bool middle = s->vis(s->vis_ctx, eye, at, true);
+        missed += middle && !boxed;
+        beyond_middle += boxed && !middle;
+      }
+    }
+  }
+  CHECK(missed == 0);
+  CHECK(beyond_middle > 0);
+}
+
 TEST(a_map_that_sweeps_through_brushes_hands_its_brushes_over_and_builds_no_hulls) {
   sv::BspMap map;
   sv::MapSpec spec;

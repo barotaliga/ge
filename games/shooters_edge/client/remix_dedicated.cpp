@@ -111,15 +111,21 @@ std::string open_server_remix(RemixFiles& r, const std::map<std::string, std::st
   };
   if (!s.enabled) return off("");
   const ge::classic::content::Profile* mine = ge::classic::content::find_profile(played);
-  // The other game: the first whose install is set and is not the one served.
+  // The other game: the first whose install is set and is not the one served, a game whose
+  // matches are its own server's only when no other is; the rest play their maps too.
   const ge::classic::content::Profile* other = nullptr;
   std::string other_at, other_base;
+  std::vector<std::pair<const ge::classic::content::Profile*, std::string>> more;
   for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles) {
     const auto at = rules.find(basedir_setting(p.id));
-    if (p.id == played || !remixes(p) || at == rules.end() || at->second.empty()) continue;
-    other_at = at->second;
-    other = &p;
-    break;
+    if (p.id == played || at == rules.end() || at->second.empty()) continue;
+    if (other == nullptr || (!remixes(*other) && remixes(p))) {
+      if (other != nullptr) more.emplace_back(other, other_at);
+      other_at = at->second;
+      other = &p;
+    } else {
+      more.emplace_back(&p, at->second);
+    }
   }
   if (other == nullptr)
     return off(
@@ -140,10 +146,15 @@ std::string open_server_remix(RemixFiles& r, const std::map<std::string, std::st
   st.other = std::string(other->id);
   st.other_basedir = other_base;
   st.expansions = s.expansions;
+  for (const auto& [p, at] : more) {  // a further game that is not there or not whole plays none
+    KnownGame g{std::string(p->id), "", Edition::full};
+    if (check_game_folder(at, &g.basedir, &why, *p) && edition_of(g.basedir, *p) == Edition::full)
+      st.more.push_back(std::move(g));
+  }
   if (!open_remix(r, st, played, root, game, why)) return off(why);
   r.mod_rules = mod_rules;
   remix_dress(r, s, played);
-  return "Classic remix is on: " + whose(other, other->id) + "'s maps can be played too.";
+  return remix_on_line(st);
 }
 
 std::string remix_install(const std::map<std::string, std::string>& rules, std::string_view id) {

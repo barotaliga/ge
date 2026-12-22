@@ -103,4 +103,10 @@ TEST(the_windows_friendly_fire_and_the_episodes_reach_the_coop_game) {
   l.server->cvars.set("sv_episodes_done", "3", ge::console::Source::local);
   cl::coop_frame(m, l, true, "start", next);
   CHECK(m.episodes->integer() == 3);
+  // The player starts over while the campaign runs: it stays so on both sides.
+  con.execute("sv_episodes_done 0");
+  cl::coop_frame(m, l, true, "start", next);
+  cl::coop_frame(m, l, true, "start", next);
+  CHECK(m.episodes->integer() == 0);
+  CHECK(l.server->cvars.find("sv_episodes_done")->integer() == 0);
 }

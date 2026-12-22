@@ -166,6 +166,48 @@ TEST(rounds_hurt_and_kill_and_go_on_through_the_dead) {
   }
 }
 
+// A raised shield turns a round back the way its bearer looks; from behind, nothing hurts it
+// either.
+TEST(a_raised_shield_turns_rounds_and_nothing_hurts_its_bearer) {
+  for (const bool facing : {true, false}) {
+    Range t;
+    t.stand(1, 100, C::kWarriorZombie);
+    t.ps(1).view_angles[1] = facing ? 180.0f : 0.0f;
+    t.rules->campaign.guards[1] = sv::RtcwGuard::kWhole;
+    const int32_t had = t.health(1);
+    t.shoot(0, gc::kRtcwWeaponMauser, kAtChest);
+    CHECK(t.health(1) == had);
+    CHECK(t.told(sv::kRtcwSpEventWallHit) + t.told(sv::kRtcwSpEventFleshHit) == 1 + int(facing));
+    sv::rtcw_harm(*t.rules, {.target = 1, .attacker = 0, .damage = 500});
+    CHECK(t.health(1) == had);
+  }
+}
+
+// A monster's own blow hurts and throws its enemy; its blast hurts who is near but not itself.
+TEST(monsters_strikes_land_once) {
+  Range t;
+  t.stand(1, 100, C::kSoldier);
+  sv::RtcwStrike blow;
+  blow.slot = 1;
+  blow.damage = 10;
+  blow.thrown = {0, 0, 200};
+  t.rules->campaign.strikes.push_back(blow);
+  const int32_t had = t.health(0), other = t.health(1);
+  sv::rtcw_rules_frame(*t.rules, 1050);
+  const int32_t left = t.health(0);
+  CHECK(left < had && t.ps(0).velocity[2] == 200);
+  CHECK(t.rules->campaign.strikes.empty());
+  sv::RtcwStrike blast;
+  blast.slot = 1;
+  blast.target = -1;
+  blast.damage = 20;
+  blast.reach = 300;
+  blast.at = t.ent(1).r.origin;
+  t.rules->campaign.strikes.push_back(blast);
+  sv::rtcw_rules_frame(*t.rules, 1100);
+  CHECK(t.health(0) < left && t.health(1) == other);
+}
+
 // A dead character drops its gun and its height; it is given no command, and still falls.
 TEST(the_dead_lie_low_and_fall_with_no_command) {
   Range t;

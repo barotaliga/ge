@@ -16,6 +16,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_company.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_roll.hpp"
@@ -108,6 +109,7 @@ RtcwFighter fighter(const RtcwThinker& t, int32_t enemy) {
   f.skill = static_cast<float>(t.game.skill) / kHardest;
   f.character = t.cast.setup.character;
   f.large = t.cast.world == 1;
+  f.led = rtcw_campaign_led(t);
   if (enemy < 0) return f;
   f.enemy = &body_of(t, enemy);
   f.seen = &t.seen(enemy);
@@ -167,7 +169,7 @@ void give_room(const RtcwThinker& t) {
   constexpr int32_t kRestMs = 500, kSpreadMs = 300;
   if (aside_until(t) >= t.now() - kRestMs + ge::core::int_in(t.c.rng, 0, kSpreadMs - 1)) return;
   if (sh::length(t.seen(t.mood().enemy).direct_pos - t.origin()) >= kNear) return;
-  const bool found = rtcw_campaign_ask_aside(t.game, t.c, t.slot);
+  const bool found = rtcw_campaign_ask_aside(t.game, t.c, t.slot, RtcwAside::kAnywhere);
   t.c.blocks[t.at()].aside_until = found ? t.now() + kRestMs : t.now() - 1;
 }
 
@@ -177,6 +179,20 @@ bool forbidden(const RtcwThinker& t, sh::Vec3f at) {
   constexpr int32_t kKeepOut = gc::kRtcwDoNotEnter | gc::kRtcwDoNotEnterLarge;
   return (ge::gen3::space_point_contents(*t.game.space, t.game.ents.data(), at, t.mood().enemy) &
           kKeepOut) != 0;
+}
+
+bool holds_gun(const RtcwThinker& t) {
+  const int32_t held = t.arms().weapon;
+  return held >= gc::kRtcwWeaponLuger && held <= gc::kRtcwWeaponAkimbo;
+}
+
+// With a leader it goes only to places by it to attack from: false when it goes back to it.
+bool pursue_in_company(const RtcwThinker& t) {
+  constexpr float kTactical = 0.1F;
+  if (t.bots().lib == nullptr || !holds_gun(t) || t.attribute(A::kTactical) < kTactical)
+    return true;
+  return rtcw_campaign_move_aside(t) || rtcw_campaign_to_attack_spot(t) ||
+         !rtcw_campaign_catches_up(t);
 }
 
 // Its way towards its enemy this frame: false when there is none.
@@ -189,9 +205,7 @@ bool pursue(const RtcwThinker& t, sh::Vec3f to) {
       rtcw_campaign_run_at(t.game, t.c, t.slot, rtcw_campaign_hands_of(t.game, t.c, t.cast, t.slot),
                            enemy, w.lib->hands[t.at()]))
     return true;
-  const int32_t held = t.arms().weapon;
-  const bool gun = held >= gc::kRtcwWeaponLuger && held <= gc::kRtcwWeaponAkimbo;
-  if (gun && t.attribute(A::kTactical) >= kTactical &&
+  if (holds_gun(t) && t.attribute(A::kTactical) >= kTactical &&
       (rtcw_campaign_move_aside(t) || rtcw_campaign_to_attack_spot(t)))
     return true;
   RtcwMoveGoal goal;
@@ -241,6 +255,10 @@ bool loses_sight(const RtcwThinker& t) {
   if (int32_t& spot = t.cover().spot_until; spot > t.now()) {
     if (spot > t.now() + kSpotMostMs) spot = soon(t, kSpotMs, kSpotSpreadMs);
     return false;
+  }
+  if (rtcw_campaign_led(t)) {
+    rtcw_campaign_go_after(t);
+    return true;
   }
   const RtcwFighter f = fighter(t, t.mood().enemy);
   const sh::Vec3f last = t.seen(t.mood().enemy).direct_pos;
@@ -467,6 +485,7 @@ void rtcw_campaign_attack(const RtcwThinker& t) {
 void rtcw_campaign_idle_reload(const RtcwThinker& t) {
   constexpr float kFull = 0.75F;
   const gc::RtcwPlayerState& ps = t.ps();
+  if (t.fight().no_reload_until >= t.now()) return;
   if (t.marked(gc::kRtcwCastNoReload) || ps.ammo[gc::rtcw_sp_ammo_slot(ps.weapon)] == 0) return;
   const auto enough =
       static_cast<int32_t>(kFull * static_cast<float>(gc::rtcw_sp_weapon(ps.weapon).clip_most));
@@ -523,6 +542,7 @@ void rtcw_campaign_fight_or_idle(const RtcwThinker& t) {
 
 void rtcw_campaign_battle(const RtcwThinker& t) {
   constexpr int32_t kReadyMs = 100;
+  if (rtcw_campaign_catches_up(t)) return;
   const RtcwMood& m = t.mood();
   if (t.mind().state < S::kCombat) t.ear.turn(t.ear.ctx, t.slot, S::kCombat);
   if (m.enemy < 0) return rtcw_campaign_fight_or_idle(t);
@@ -589,7 +609,11 @@ void rtcw_campaign_battle_chase(const RtcwThinker& t) {
   }
   rtcw_campaign_idle_reload(t);
   if (rtcw_campaign_flushes(t, RtcwFlushFrom::kChase)) return;
-  if (!pursue(t, to) && no_way(t)) return;
+  if (rtcw_campaign_led(t)) {
+    if (!pursue_in_company(t)) return;
+  } else if (!pursue(t, to) && no_way(t)) {
+    return;
+  }
   pace_pursuit(t, left, kReach);
   foresee(t);
 }

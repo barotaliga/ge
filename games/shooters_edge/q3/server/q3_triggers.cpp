@@ -78,7 +78,10 @@ void tame_variance(Q3Game& g, Q3Ent& e) {
 // A volume: the entity's own brushes, felt by what walks in and sent to nobody.
 void become_volume(Q3Game& g, Q3Ent& e) {
   if (!(gc::q3_vec(e.s.angles) == sh::Vec3f{})) q3_take_facing(e, e.move_dir);
-  q3_wear_inline_model(g, e);
+  if (e.r.mins == e.r.maxs)  // else a box of its own (`volume_mins`)
+    q3_wear_inline_model(g, e);
+  else
+    q3_set_origin(e, gc::q3_vec(e.s.origin));
   e.r.contents = gc::kQ3Trigger;
   e.r.sv_flags = kQ3SvNoClient;
 }
@@ -86,7 +89,7 @@ void become_volume(Q3Game& g, Q3Ent& e) {
 // A volume a client predicts is sent after all.
 void show_volume(Q3Game& g, Q3Ent& e, int32_t kind, bool shown) {
   become_volume(g, e);
-  if (shown) e.r.sv_flags &= ~kQ3SvNoClient;
+  if (shown && e.r.brush_model) e.r.sv_flags &= ~kQ3SvNoClient;
   q3_sound_index(g, kPadSound);
   e.s.type = kind;
 }

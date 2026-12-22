@@ -110,8 +110,10 @@ int run_nquake(con::Console& c) {
         return false;
       },
       [&c] {
-        c.exec_file("autoexec.cfg", con::Source::local, con::Origin{"nquake", 1});
-        for (int n = 0; n < con::kMaxFrames && c.pending(); ++n) c.run();
+        c.past_sleep([&c] {  // ahead of a script that sleeps, while the pack's files are found
+          c.exec_file("autoexec.cfg", con::Source::local, con::Origin{"nquake", 1});
+          for (int n = 0; n < con::kMaxFrames && c.pending(); ++n) c.run();
+        });
       });
   for (const auto& [at, command] : kept)
     if (c.binds().get(at.first, at.second).empty()) c.binds().set(at.first, at.second, command);
@@ -141,19 +143,19 @@ bool nquake_in_files(std::span<const fs::path> files, bool otherwise) {
 }
 
 void NquakePreset::under_player(con::Console& c, std::span<const fs::path> files) {
-  if (!nquake_in_files(files)) return;
+  // Quake's alone: in another game the setting is not there, whatever the shared config says.
+  const con::Cvar* set = c.cvars().find(kNquakeCvar);
+  if (set == nullptr || !nquake_in_files(files, set->on())) return;
   passed_over = run_nquake(c);
   laid = true;
 }
 
 std::function<void(std::span<const fs::path>)> NquakePreset::under(con::Console& c) {
-  return [this, &c](std::span<const fs::path> files) {
-    if (!laid) under_player(c, files);
-  };
+  return [this, &c](std::span<const fs::path> files) { under_player(c, files); };
 }
 
 void NquakePreset::check(con::Console& c) {
-  if (!on) {
+  if (!on || c.cvars().find(kNquakeCvar) == nullptr) {
     laid = false;
     return;
   }

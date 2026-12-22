@@ -51,6 +51,13 @@ std::string_view keep_value(Q3Game& g, std::string_view value) {
 
 using Field = ge::gen3::SpawnField<Q3Ent, Q3Game>;
 
+// A corner of a volume its keys give as a box.
+sh::Vec3f volume_corner(std::string_view v) {
+  float at[3] = {0, 0, 0};
+  ge::gen3::scan_floats(v, at);
+  return {at[0], at[1], at[2]};
+}
+
 // The keys every entity knows, written into it before its class reads the rest.
 constexpr Field kFields[] = {
     {"classname", [](Q3Game& g, Q3Ent& e, std::string_view v) { e.class_name = keep_value(g, v); }},
@@ -77,6 +84,9 @@ constexpr Field kFields[] = {
        e.s.angles[1] = ge::gen3::read_float(v);
        e.s.angles[2] = 0;
      }},
+    // A volume with no brushes of its own (another game's teleporter, q3_foreign_map.hpp).
+    {"volume_mins", [](Q3Game&, Q3Ent& e, std::string_view v) { e.r.mins = volume_corner(v); }},
+    {"volume_maxs", [](Q3Game&, Q3Ent& e, std::string_view v) { e.r.maxs = volume_corner(v); }},
     {"targetShaderName",
      [](Q3Game& g, Q3Ent& e, std::string_view v) { e.shader_name = keep_value(g, v); }},
     {"targetShaderNewName",

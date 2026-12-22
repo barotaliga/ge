@@ -41,9 +41,10 @@ struct RtcwFight {
   int32_t cover_at = 0;      // it does not think of cover before
   int32_t crouch_until = 0;  // it fights crouched through
   int32_t chase_began = 0;
-  int32_t pain_at = 0;         // it was last hurt
-  int32_t rolled_at = 0;       // its last roll ends then
-  int32_t released_until = 0;  // its trigger is let go until
+  int32_t pain_at = 0;          // it was last hurt
+  int32_t rolled_at = 0;        // its last roll ends then
+  int32_t released_until = 0;   // its trigger is let go until
+  int32_t no_reload_until = 0;  // it does not fill its weapon idly through
   int32_t health_last = 0;
   // Whether its weapon could hit its enemy, asked once a frame.
   int32_t hit_at = -1, hit_enemy = -1, hit_weapon = 0;
@@ -70,6 +71,7 @@ struct RtcwFighter {
   bool large = false;        // moves over the large box's bot map
   bool enemy_armed = false;  // its enemy holds a weapon
   bool in_water = false;
+  bool led = false;  // it follows a leader
 };
 
 // Whether it has a shot's rounds, or is a monster (which never lacks them).

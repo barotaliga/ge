@@ -636,6 +636,10 @@ void run(gl::Lab& lab) {
   lab.metric("demo.explosions", static_cast<double>(base.explosions), "count");
   lab.metric("demo.effects", static_cast<double>(base.effects), "count");
   lab.metric("particles.effects", static_cast<double>(base.scripted), "count");
+  if (rig.stride > 1)
+    lab.note("  with --stride=" + std::to_string(rig.stride) +
+             " the GPU catches up in the frames that are stepped, not timed: read the GPU span and "
+             "the CPU zones; the fps is not a played demo's (--stride=1 gives that)");
   lab.metric("fps.average", s.avg_fps, "fps", gl::Det::measured);
   lab.metric("fps.max", s.max_fps, "fps", gl::Det::measured);
   lab.metric("fps.min", s.min_fps, "fps", gl::Det::measured);
@@ -823,7 +827,8 @@ const gl::LabSpec kSpec{
      {"look", "",
       "the look for the run: classic (vid_classic 1) or modern (empty: the game's default)"},
      {"stride", "1",
-      "draw and time every Nth of the demo's frames (the rest stepped; the pictures always drawn)"},
+      "draw and time every Nth of the demo's frames (the rest stepped; the pictures always drawn); "
+      "past 1 the fps reads too high"},
      {"particles", "",
       "sample: a mod's own blast and rocket trail as effect text over the game's (classic look)"},
      {"price", "0",

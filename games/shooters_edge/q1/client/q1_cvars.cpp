@@ -131,6 +131,7 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
   // Its ambience of water and sky (sound/ambience.hpp): how loud, and how fast it swells and fades.
   c.cvars().bind({.name = "ambient_level",
                   .fallback = "0.3",
+                  .flags = con::kArchive,
                   .help = "How loud the water and wind around you sound.",
                   .kind = con::CvarKind::number,
                   .min = 0,
@@ -140,6 +141,7 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
                  &ambient_settings().level);
   c.cvars().bind({.name = "ambient_fade",
                   .fallback = "100",
+                  .flags = con::kArchive,
                   .help = "How fast the water and wind swell and fade as you move, in 255ths of "
                           "full a second.",
                   .kind = con::CvarKind::number,
@@ -150,6 +152,7 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
                  &ambient_settings().fade);
   c.cvars().bind({.name = "s_level_sounds",
                   .fallback = "1",
+                  .flags = con::kArchive,
                   .help = "Whether the level's own fixed sounds are heard: a torch's crackle, a "
                           "machine's hum, the wind at a window.",
                   .kind = con::CvarKind::boolean,

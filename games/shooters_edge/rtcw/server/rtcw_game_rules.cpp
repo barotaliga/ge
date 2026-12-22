@@ -427,6 +427,7 @@ void use_door(RtcwGameRules& r, int32_t entity, int32_t user, RtcwDoorManner man
   if (came == RtcwDoorUse::kLocked && player && manner != RtcwDoorManner::kSoft)
     make_noise(r, user, locked_at, kicked ? kLockKickHeard : kLockHeard);
   const RtcwDoorPart* part = rtcw_door_of(r.door_parts, entity);
+  if (came == RtcwDoorUse::kOpens) rtcw_door_of(r.door_parts, part->lead)->user = user;
   if (came != RtcwDoorUse::kOpens || !part->swings || r.game.level_time <= kDoorsQuietMs) return;
   const RtcwDoorManner heard = rtcw_door_of(r.door_parts, part->lead)->manner;
   if (heard == RtcwDoorManner::kSoft) return;
@@ -446,11 +447,39 @@ RtcwTrace reach_of(const RtcwGameRules& r, int slot) {
                          gc::kRtcwSolid | gc::kRtcwBody | gc::kRtcwCorpse | gc::kRtcwTrigger);
 }
 
+// The doors that what broke names, opened for whoever broke it; the map's own breaking opens them
+// as its last wall fell to nobody.
+void open_named_doors(RtcwGameRules& r) {
+  for (const RtcwDoorOpened& d : std::exchange(r.door_parts.reached, {}))
+    rtcw_use_named(r, r.game.sp[size_t(d.entity)].target, d.entity, d.user);
+  for (const RtcwDoorNamed& d : r.breaks.doors)
+    use_door(r, d.entity, rtcw_is_body(r, d.user) ? d.user : 0, d.manner, {}, true);
+  r.breaks.doors.clear();
+}
+// The unseen use area `entity` used by the player in `slot`, the doors it names opening in the
+// same manner; false when it is none.
+bool use_area(RtcwGameRules& r, int32_t entity, int slot, RtcwDoorManner manner) {
+  r.breaks.manner = manner;
+  const bool used = rtcw_switch_ahead(r, entity, slot);
+  r.breaks.manner = RtcwDoorManner::kPlain;
+  if (!used) return false;
+  open_named_doors(r);
+  settle_doors(r);
+  return true;
+}
+
 // Single player: the player's activate button went down in `cmd`.
 void use_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
   const RtcwTrace ahead = reach_of(r, slot);
   if ((ahead.surface_flags & kSurfaceNoImpact) != 0) return;
-  if (rtcw_item_activate(r, ahead.entity, slot)) return;
+  if (rtcw_is_body(r, ahead.entity) && ahead.entity != slot)
+    return rtcw_campaign_used(r.game, r.campaign, ahead.entity, slot);
+  if (rtcw_item_activate(r, ahead.entity, slot) || rtcw_fitting_ahead(r, ahead.entity, slot))
+    return;
+  if (use_area(r, ahead.entity, slot,
+               (cmd.buttons & gc::kRtcwButtonWalking) != 0 ? RtcwDoorManner::kSoft
+                                                           : RtcwDoorManner::kPlain))
+    return;
   if (rtcw_door_of(r.door_parts, ahead.entity) == nullptr) return;
   const bool soft = (cmd.buttons & gc::kRtcwButtonWalking) != 0;
   const float(&at)[3] = r.game.ents[size_t(ahead.entity)].s.origin;
@@ -474,18 +503,20 @@ void kick_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
         door->swings) {
       use_door(r, ahead.entity, slot, RtcwDoorManner::kKicked, ahead.end);
       settle_doors(r);
+    } else if (ahead.fraction < 1 && (ahead.surface_flags & kSurfaceNoImpact) == 0) {
+      use_area(r, ahead.entity, slot, RtcwDoorManner::kKicked);
     }
   }
   if (ps.persistant[kRtcwKeptKick] != 0)
     ps.persistant[kRtcwKeptKick] = seat.kick_until < now ? 0 : 22 - (seat.kick_until - now) / 50;
 }
 
-// The doors that what broke names, opened for whoever broke it; the map's own breaking opens them
-// as its last wall fell to nobody.
-void open_named_doors(RtcwGameRules& r) {
-  for (const RtcwDoorNamed& d : r.breaks.doors)
-    use_door(r, d.entity, rtcw_is_body(r, d.user) ? d.user : 0, RtcwDoorManner::kPlain, {}, true);
-  r.breaks.doors.clear();
+// The doors the campaign's characters are to use, used as them.
+void use_as_characters(RtcwGameRules& r) {
+  for (const RtcwUse& use : std::exchange(r.campaign.uses, {})) {
+    if (use.user < 0 || use.user >= kRtcwGameClients) continue;
+    use_door(r, use.entity, use.user, RtcwDoorManner::kPlain, {});
+  }
 }
 
 // Single player, after a client's move with its body linked where it ends: the campaign looks at
@@ -493,12 +524,17 @@ void open_named_doors(RtcwGameRules& r) {
 void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched) {
   if (!r.game.single()) return;
   rtcw_campaign_moved(r.game, r.campaign, slot, touched);
-  for (const RtcwUse& use : r.campaign.uses) {
-    if (use.user < 0 || use.user >= kRtcwGameClients) continue;
-    use_door(r, use.entity, use.user, RtcwDoorManner::kPlain, {});
-  }
-  r.campaign.uses.clear();
+  use_as_characters(r);
   for (const int32_t entity : touched) rtcw_break_touch(r, entity, slot);
+  for (const int32_t entity : touched) {
+    constexpr int32_t kPressed = 8;
+    if (entity < 0 || size_t(entity) >= r.game.sp.size()) continue;
+    const RtcwSpEntity& e = r.game.sp[size_t(entity)];
+    if (e.spawn == kRtcwSpawnFuncButton && (e.spawnflags & kPressed) != 0)
+      use_door(r, entity, slot, RtcwDoorManner::kPlain, {});
+  }
+  rtcw_switches_touched(r, slot);
+  use_as_characters(r);
   rtcw_items_reached(r, slot);
   open_named_doors(r);
   settle_doors(r);
@@ -557,8 +593,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
         g3::space_link(r.space, r.game.ents[size_t(e.number)]);
       else if (e.item > 0)
         rtcw_item_spawn(r, e);
-      else
-        rtcw_break_spawn(r, e);
+      else if (!rtcw_break_spawn(r, e) && !rtcw_switch_spawn(r, e))
+        rtcw_fitting_spawn(r, e);
     }
     std::vector<const RtcwSpawnPairs*> named(size_t(r.entity_count), nullptr);
     for (const RtcwSpEntity& e : r.level.entities)
@@ -643,14 +679,45 @@ void sound_anims(RtcwGameRules& r) {
       gc::rtcw_add_event(r.game.clients[size_t(s.slot)], event, n);
   r.game.anims.sounds.clear();
 }
+
+// The blows and blasts monsters' own moves brought this frame.
+void land_strikes(RtcwGameRules& r) {
+  for (const RtcwStrike& s : std::exchange(r.campaign.strikes, {})) {
+    if (s.reach > 0) {
+      rtcw_blast(r, {.at = s.at,
+                     .shooter = s.slot,
+                     .damage = s.damage,
+                     .reach = s.reach,
+                     .cause = s.cause,
+                     .spared = s.slot});
+      continue;
+    }
+    if (!rtcw_is_body(r, s.target)) continue;
+    rtcw_harm(r, {.target = s.target,
+                  .attacker = s.slot,
+                  .way = s.way,
+                  .at = s.at,
+                  .damage = s.damage,
+                  .cause = s.cause});
+    float(&speed)[3] = r.game.clients[size_t(s.target)].velocity;
+    speed[0] += s.thrown.x;
+    speed[1] += s.thrown.y;
+    speed[2] += s.thrown.z;
+  }
+}
+
 }  // namespace
 
 void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   r.game.previous_time = r.game.level_time;
   r.game.level_time = level_ms;
   if (r.game.single()) {
-    if (!r.seats.empty()) r.campaign.player_buttons = r.seats[0].last.buttons;
+    if (!r.seats.empty()) {
+      r.campaign.player_buttons = r.seats[0].last.buttons;
+      r.campaign.cast_commands[0] = r.seats[0].last;
+    }
     rtcw_campaign_frame(r.game, r.campaign);
+    land_strikes(r);
     rtcw_rules_run_casts(r);
   }
   follow_paths(r);
@@ -658,6 +725,8 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   settle_doors(r);
   if (r.game.single()) {
     rtcw_missiles_frame(r);
+    rtcw_switches_frame(r);
+    rtcw_fittings_frame(r);
     rtcw_breaks_frame(r);
     rtcw_items_frame(r);
     open_named_doors(r);

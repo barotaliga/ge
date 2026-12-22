@@ -51,7 +51,7 @@ struct Crowd {
 
   Crowd(const std::vector<sv::RtcwSpawnPairs>& blocks, const char* script,
         ge::shooter::Vec3f player, const sv::RtcwCollide& collide = open_level(),
-        const sv::RtcwAnimFiles& figures = {}) {
+        const sv::RtcwAnimFiles& figures = {}, const char* entities = "") {
     sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
     game.anims.files = figures;
     ge::gen3::space_clear(*space, collide);
@@ -68,9 +68,9 @@ struct Crowd {
     game.clients[0].view_height = 40;
     game.clients[0].stats[gc::kRtcwStatHealth] = 100;
     place(0, player);
-    sv::rtcw_campaign_start(game, c, level,
-                            sv::RtcwScriptFile(sv::RtcwScriptKind::kEntity, "maps/t.script", ""),
-                            sv::RtcwScriptFile(sv::RtcwScriptKind::kCast, "maps/t.ai", script));
+    sv::rtcw_campaign_start(
+        game, c, level, sv::RtcwScriptFile(sv::RtcwScriptKind::kEntity, "maps/t.script", entities),
+        sv::RtcwScriptFile(sv::RtcwScriptKind::kCast, "maps/t.ai", script));
     constexpr int32_t kJoined = 400;
     for (int32_t t = 50; t <= kJoined; t += 50) frame(t);
     for (size_t s = 0; s < c.cast_in.size(); ++s)
