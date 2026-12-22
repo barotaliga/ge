@@ -25,7 +25,7 @@ namespace {
 
 namespace lm = core::libm;
 constexpr double kTwoPi = 6.283185307179586;
-constexpr double kCutAfter = 1.0;    // s: a clock further on than this is a cut
+constexpr double kCutAfter = 1.0;       // s: a clock further on than this is a cut
 constexpr double kReactionFade = 0.85;  // 1/s
 constexpr double kReadsFade = 1.5;   // m: what a body did fades out over this at the window's rim
 constexpr double kVentCell = 1.5;    // m: a vent a square of this

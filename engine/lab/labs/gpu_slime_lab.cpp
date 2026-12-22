@@ -240,10 +240,11 @@ void run(gl::Lab& lab) {
     const double share = ls::changed(pics[0], pics[1]);
     lab.metric("reflections.changed-share", share, "", Det::measured);
     if (share < 0.01) {
-      lab.fail("the tar mirrors nothing of the scene (" + ls::fixed(share * 100, 1) +
-                   "% changed by its reflections)",
-               "Check scene_mirror in engine/render/wgsl/liquid_light.wgsl and Liquids::reflections. "
-               "Skill: render.");
+      lab.fail(
+          "the tar mirrors nothing of the scene (" + ls::fixed(share * 100, 1) +
+              "% changed by its reflections)",
+          "Check scene_mirror in engine/render/wgsl/liquid_light.wgsl and Liquids::reflections. "
+          "Skill: render.");
     }
     lab.shot({"reflections",
               "THE SCENE IN THE TAR",
