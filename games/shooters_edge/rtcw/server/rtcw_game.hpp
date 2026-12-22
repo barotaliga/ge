@@ -24,6 +24,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 #include "shooters_edge/rtcw/server/rtcw_body_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_entity.hpp"
+#include "shooters_edge/rtcw/server/rtcw_mounted_gun.hpp"
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
 #include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
 
@@ -38,8 +39,9 @@ struct RtcwGame {
   int32_t level_time = 0, previous_time = 0, start_time = 0;  // ms
   std::vector<RtcwEnt> ents;                                  // by entity number
   std::vector<gc::RtcwPlayerState> clients;                   // by slot
-  std::vector<RtcwSpEntity> sp;  // by entity number; empty in multiplayer
-  RtcwSpace* space = nullptr;    // null until the server links one
+  std::vector<RtcwSpEntity> sp;   // by entity number; empty in multiplayer
+  std::vector<RtcwGunPost> guns;  // single player's mounted guns
+  RtcwSpace* space = nullptr;     // null until the server links one
   // What the clients' bodies play; the server hands in where its files are read from.
   RtcwBodyAnims anims;
 

@@ -57,7 +57,10 @@ fn step_point(x: vec2f, stride: f32, q0: vec3f, qx: vec3f, qy: vec3f) -> vec4f {
   }
   let level = clamp(i32(floor(log2(stride))) - 2, 0, i32(textureNumLevels(chain)) - 1);
   let cell = f32(2 << u32(level));
-  let a = clamp(vec2i(floor(x / cell)), vec2i(0), vec2i(textureDimensions(chain, level)) - 1);
+  // A level's size by halving, not textureDimensions(chain, level): the software adapter answers
+  // that wrong when the level differs between threads.
+  let size = max(vec2i(textureDimensions(chain, 0)) >> vec2u(u32(level)), vec2i(1));
+  let a = clamp(vec2i(floor(x / cell)), vec2i(0), size - 1);
   let sc = textureLoad(chain, a, level).r;
   let c = (vec2f(a) + 0.5) * cell;
   return vec4f((q0 + c.x * qx + c.y * qy) * sc, sc);

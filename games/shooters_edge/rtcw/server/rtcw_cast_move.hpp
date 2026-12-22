@@ -82,6 +82,7 @@ enum class RtcwCastFunc : uint8_t {
   kKick,         // it runs to a grenade to kick it back
   kRoll,         // it rolls out of its enemy's aim
   kDoorway,      // it waits beside a door (rtcw_campaign_doorway.hpp)
+  kMountedGun,   // it is at a mounted gun (rtcw_campaign_mount.hpp)
   kOwnMove       // a monster's own move (rtcw_campaign_blows.hpp)
 };
 // How it carries itself: its own way, walking or crouching.

@@ -30,7 +30,9 @@ fn height_range(lo: vec2f, hi: vec2f) -> vec2f {
   let need = max(max(hi.x - lo.x, hi.y - lo.y) / params.field.z, 1.0);
   let mip = min(u32(ceil(log2(need))), mips - 1u);
   let span = params.field.z * f32(1u << mip);
-  let size = vec2i(textureDimensions(pyramid, mip));
+  // By halving, not textureDimensions(pyramid, mip): the software adapter answers that wrong when
+  // the mip differs between threads.
+  let size = max(vec2i(textureDimensions(pyramid, 0)) >> vec2u(mip), vec2i(1));
   let i0 = clamp(vec2i(floor((lo - params.field.xy) / span)), vec2i(0), size - 1);
   let i1 = clamp(vec2i(floor((hi - params.field.xy) / span)), vec2i(0), size - 1);
   var r = vec2f(1e30, -1e30);

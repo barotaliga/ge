@@ -86,6 +86,7 @@ void prepare_bolts(gpu::Device& device, Bolts& bolts, std::span<const BoltSegmen
 void encode_bolts(const Bolts& bolts, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                   const wgpu::BindGroup& frame) {
+  if (bolts.count == 0) return rec.idle(encoder, "bolts");
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;
@@ -102,13 +103,11 @@ void encode_bolts(const Bolts& bolts, const gpu::PipelineSet& pipelines, FrameRe
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bolts");
-  if (bolts.count > 0) {
-    pass.SetPipeline(pipelines.render(bolts.p_draw));
-    pass.SetBindGroup(0, frame);
-    pass.SetBindGroup(1, bolts.group);
-    pass.Draw(6, bolts.count);
-    ++rec.current().draws;
-  }
+  pass.SetPipeline(pipelines.render(bolts.p_draw));
+  pass.SetBindGroup(0, frame);
+  pass.SetBindGroup(1, bolts.group);
+  pass.Draw(6, bolts.count);
+  ++rec.current().draws;
   pass.End();
 }
 

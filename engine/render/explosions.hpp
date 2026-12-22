@@ -93,6 +93,14 @@ struct MuzzleFire {
   BlastLight light{};  // what lights the gas that is not burning
 };
 
+// A rectangle of the render, pixels, y down: from (x0, y0) up to but not including (x1, y1).
+struct ScreenRect {
+  uint32_t x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+};
+// `r` added to the `count` rectangles in `rects`, none overlapping another: those it meets are
+// taken into it, until it meets none. The new count; `rects` holds room for one more.
+uint32_t add_rect(ScreenRect* rects, uint32_t count, ScreenRect r);
+
 struct Explosions {
   ExplosionSettings settings;
   wgpu::Buffer params, blasts;
@@ -100,14 +108,17 @@ struct Explosions {
   wgpu::BindGroup group;
   uint32_t p_draw = 0;
   // Half size (ExplosionSettings::half_from), set by bind_explosion_targets: the march's target
-  // and the pass that lays it over the picture, drawn over `rect` (render pixels: x, y, w, h).
+  // and the pass that lays it over the picture, drawn over `rects`: what the staged balls cover,
+  // no two overlapping, so blasts far apart do not have the picture between them read.
   bool halved = false;
   uint32_t p_half = 0, p_up = 0;
   wgpu::Texture half;
   wgpu::TextureView half_view;
   wgpu::BindGroupLayout up_layout;
   wgpu::BindGroup up_group;
-  uint32_t rect[4] = {0, 0, 0, 0};
+  wgpu::Sampler point;  // never filters: what the laying over gathers depths by
+  ScreenRect rects[kMaxExplosions];
+  uint32_t rect_count = 0;
   float table[64][4];            // render/blackbody.hpp's rows, made once
   float hot_cd = 0;              // a perfect radiator's luminance at the table's last row, cd/m^2
   std::vector<GpuBlast> staged;  // kMaxExplosions

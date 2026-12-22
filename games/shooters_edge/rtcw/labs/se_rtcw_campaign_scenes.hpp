@@ -41,7 +41,7 @@ inline bool to_come(const server::RtcwScript& s, uint8_t op) {
            op == static_cast<uint8_t>(Thing::kAttachToTag);
   for (const Cast c :
        {Cast::kSaveGame, Cast::kSavePersistant, Cast::kEndGame, Cast::kSpawnCast, Cast::kStartCam,
-        Cast::kStartCamBlack, Cast::kStopCam, Cast::kMount, Cast::kUnmount, Cast::kLightningDamage})
+        Cast::kStartCamBlack, Cast::kStopCam, Cast::kLightningDamage})
     if (op == static_cast<uint8_t>(c)) return true;
   return false;
 }

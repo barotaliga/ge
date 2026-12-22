@@ -54,7 +54,7 @@ void lets_go(const RtcwGame& game, RtcwCampaign& c, C character, int32_t slot) {
       rtcw_cast_dropped(character, game.clients[static_cast<size_t>(slot)], weapon);
   weapon = 0;
   const sh::Vec3f at = game.ents[static_cast<size_t>(slot)].r.origin;
-  if (dropped == 0) return;
+  if (dropped == 0 || rtcw_gun_of(game.guns, slot) != nullptr) return;
   if (game.space != nullptr) {
     const int32_t in = ge::gen3::space_point_contents(*game.space, game.ents.data(), at, -1);
     if ((static_cast<uint32_t>(in) & ge::gen3::kContentsNoDrop) != 0) return;

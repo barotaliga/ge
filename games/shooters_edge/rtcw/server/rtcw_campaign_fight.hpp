@@ -57,6 +57,10 @@ void rtcw_campaign_idle_reload(const RtcwThinker& t);
 bool rtcw_campaign_aim(const RtcwThinker& t);
 // Whether its weapon would hit the client in `enemy` from where it stands (asked once a frame).
 bool rtcw_campaign_can_hit(const RtcwThinker& t, int32_t enemy);
+// Whether the mounted gun it holds would hit the client in `enemy`; `through`: or would but for
+// what stands between, nobody of its own side.
+bool rtcw_campaign_gun_hits(const RtcwThinker& t, const RtcwGunPost& gun, int32_t enemy,
+                            bool through);
 // The first other enemy its look found that its weapon would hit, -1.
 int32_t rtcw_campaign_better_enemy(const RtcwThinker& t, const RtcwLook& look);
 // On its way somewhere it takes the first enemy its look found that it can hit, or that can hit it,
