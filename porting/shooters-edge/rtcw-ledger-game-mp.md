@@ -166,37 +166,37 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.gamedate | gamedate (R) | build date of the game module | game | missing | rank 3:  |
 | cvar.g_restarted | g_restarted "0" (R) | set while a warmup-ending map_restart runs so the warmup is not entered again | game | missing | rank 2:  |
 | cvar.sv_mapname | sv_mapname "" (SI R) | current map name in serverinfo | game | missing | rank 2:  |
-| cvar.g_gametype | g_gametype "5" (SI L) | game type 5-8, see Game types; out-of-range values reset to 5 | game | missing | rank 1:  |
-| cvar.g_gameskill | g_gameskill "3" (SI L) | skill 1-4 shared with SP code; out of range resets to 3 with "g_gameskill %i is out of range, default to medium" | game | missing | rank 3: unused by MP rules |
+| cvar.g_gametype | g_gametype "5" (SI L) | game type 5-8, see Game types; out-of-range values reset to 5 | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
+| cvar.g_gameskill | g_gameskill "3" (SI L) | skill 1-4 shared with SP code; out of range resets to 3 with "g_gameskill %i is out of range, default to medium" | game | done | rank 3: unused by MP rules; `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.sv_screenshake | sv_screenshake "5" (A) | strength of the screen shake from big explosions | game | missing | rank 3:  |
-| cvar.g_redlimbotime | g_redlimbotime "30000" (SI L) | Axis reinforcement wave period in ms | game | missing | rank 1:  |
-| cvar.g_bluelimbotime | g_bluelimbotime "30000" (SI L) | Allied reinforcement wave period in ms | game | missing | rank 1:  |
-| cvar.g_medicChargeTime | g_medicChargeTime "45000" (SI L) | medic charge bar full time in ms (a health pack costs a quarter) | game | missing | rank 1:  |
-| cvar.g_engineerChargeTime | g_engineerChargeTime "30000" (SI L) | engineer charge full time (dynamite needs a full bar) | game | missing | rank 1:  |
-| cvar.g_LTChargeTime | g_LTChargeTime "40000" (SI L) | lieutenant charge full time (ammo pack a quarter, artillery and smoke strike need a full bar) | game | missing | rank 1:  |
-| cvar.g_soldierChargeTime | g_soldierChargeTime "20000" (SI L) | soldier charge (gates the Panzerfaust refire) | game | missing | rank 1:  |
+| cvar.g_redlimbotime | g_redlimbotime "30000" (SI L) | Axis reinforcement wave period in ms | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
+| cvar.g_bluelimbotime | g_bluelimbotime "30000" (SI L) | Allied reinforcement wave period in ms | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
+| cvar.g_medicChargeTime | g_medicChargeTime "45000" (SI L) | medic charge bar full time in ms (a health pack costs a quarter) | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
+| cvar.g_engineerChargeTime | g_engineerChargeTime "30000" (SI L) | engineer charge full time (dynamite needs a full bar) | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
+| cvar.g_LTChargeTime | g_LTChargeTime "40000" (SI L) | lieutenant charge full time (ammo pack a quarter, artillery and smoke strike need a full bar) | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
+| cvar.g_soldierChargeTime | g_soldierChargeTime "20000" (SI L) | soldier charge (gates the Panzerfaust refire) | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.sv_maxclients | sv_maxclients "20" (SI L A) | player slots; the game's default is 20 (Q3 used 8) | game | missing | rank 2: default differs |
 | cvar.g_maxGameClients | g_maxGameClients "0" (SI L A) | cap on non-spectator players; extra joiners become spectators | game | missing | rank 3:  |
-| cvar.g_minGameClients | g_minGameClients "8" (SI) | players needed to leave waiting-for-players (with g_noTeamSwitching) | game | missing | rank 2:  |
+| cvar.g_minGameClients | g_minGameClients "8" (SI) | players needed to leave waiting-for-players (with g_noTeamSwitching) | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.dmflags | dmflags "0" (A announce) | 8 no falling damage, 16 fixed fov, 32 no footsteps, 64 no weapon reload (no clips) | game | missing | rank 3:  |
 | cvar.fraglimit | fraglimit "0" (A NR announce) | Q3 frag limit; ignored in Wolf types | game | missing | rank 3:  |
-| cvar.timelimit | timelimit "0" (SI A NR announce) | round time in minutes; maps' scripts set it per round | game | missing | rank 1:  |
+| cvar.timelimit | timelimit "0" (SI A NR announce) | round time in minutes; maps' scripts set it per round | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.capturelimit | capturelimit "8" (A NR announce) | CTF only; dead in MP | game | missing | rank 3:  |
 | cvar.g_synchronousClients | g_synchronousClients "0" (SY) | clients' commands run in the server frame (debug/recording) | game | missing | rank 3:  |
-| cvar.g_friendlyFire | g_friendlyFire "1" (SI A announce) | teammates can hurt each other (default on in MP) | game | missing | rank 1:  |
-| cvar.g_teamForceBalance | g_teamForceBalance "0" (A) | refuses joins that unbalance the teams | game | missing | rank 2:  |
-| cvar.g_warmup | g_warmup "20" (A announce) | warmup countdown seconds (minimum 5) | game | missing | rank 1:  |
+| cvar.g_friendlyFire | g_friendlyFire "1" (SI A announce) | teammates can hurt each other (default on in MP) | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
+| cvar.g_teamForceBalance | g_teamForceBalance "0" (A) | refuses joins that unbalance the teams | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
+| cvar.g_warmup | g_warmup "20" (A announce) | warmup countdown seconds (minimum 5) | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_doWarmup | g_doWarmup "0" (announce) | Q3 warmup switch, unused by the Wolf state machine | game | missing | rank 3:  |
 | cvar.g_warmupLatch | g_warmupLatch "1" | registered, unused | game | missing | rank 3:  |
 | cvar.g_nextTimeLimit | g_nextTimeLimit "0" (WI) | stopwatch: round 2's time limit | game | missing | rank 1:  |
 | cvar.g_currentRound | g_currentRound "0" (WI) | stopwatch round 0 or 1 | game | missing | rank 1:  |
 | cvar.g_altStopwatchMode | g_altStopwatchMode "0" (A announce) | swap sides at every restart instead of only in round 2 | game | missing | rank 3:  |
 | cvar.gamestate | gamestate "-1" (WI R) | the match state, see Match states | game | missing | rank 1:  |
-| cvar.g_noTeamSwitching | g_noTeamSwitching "0" (A announce) | tournament mode: no team changes while playing ("You cannot switch during a match, please wait until the round ends."), waiting-for-players and start_match | game | missing | rank 2:  |
+| cvar.g_noTeamSwitching | g_noTeamSwitching "0" (A announce) | tournament mode: no team changes while playing ("You cannot switch during a match, please wait until the round ends."), waiting-for-players and start_match | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_showHeadshotRatio | g_showHeadshotRatio "0" | prints "Headshot Ratio = ..." every frame when on | game | missing | rank 3:  |
-| cvar.g_userTimeLimit | g_userTimeLimit "0" | admin override of the script's round time (minutes) | game | missing | rank 2:  |
-| cvar.g_userAlliedRespawnTime | g_userAlliedRespawnTime "0" | admin override (seconds) of the script's Allied wave time | game | missing | rank 2:  |
-| cvar.g_userAxisRespawnTime | g_userAxisRespawnTime "0" | admin override (seconds) of the script's Axis wave time | game | missing | rank 2:  |
+| cvar.g_userTimeLimit | g_userTimeLimit "0" | admin override of the script's round time (minutes) | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
+| cvar.g_userAlliedRespawnTime | g_userAlliedRespawnTime "0" | admin override (seconds) of the script's Allied wave time | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
+| cvar.g_userAxisRespawnTime | g_userAxisRespawnTime "0" | admin override (seconds) of the script's Axis wave time | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_swapteams | g_swapteams "0" (R) | set by swap_teams; makes the next restart swap every player | game | missing | rank 2:  |
 | cvar.g_log | g_log "" (A) | log file name; empty prints "Not logging to disk." | game | missing | rank 2:  |
 | cvar.g_logSync | g_logSync "0" (A) | flush the log on every write | game | missing | rank 3:  |
@@ -220,16 +220,16 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.g_motd | g_motd "" (A) | message of the day sent in CS_MOTD | game | missing | rank 2:  |
 | cvar.g_podiumDist | g_podiumDist "80" | Q3 podium leftover | game | missing | rank 3:  |
 | cvar.g_podiumDrop | g_podiumDrop "70" | Q3 podium leftover | game | missing | rank 3:  |
-| cvar.g_voteFlags | g_voteFlags "255" (A SI) | which votes are allowed: 1 map_restart, 2 reset_match, 4 start_match, 8 nextmap, 16 swap_teams, 32 g_gametype, 64 kick/clientkick, 128 map; 0 disables voting | game | missing | rank 1:  |
+| cvar.g_voteFlags | g_voteFlags "255" (A SI) | which votes are allowed: 1 map_restart, 2 reset_match, 4 start_match, 8 nextmap, 16 swap_teams, 32 g_gametype, 64 kick/clientkick, 128 map; 0 disables voting | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_listEntity | g_listEntity "0" | set to 1 to print every entity slot's classname once | game | missing | rank 3:  |
-| cvar.g_complaintlimit | g_complaintlimit "3" (A announce) | team-kill complaints before the killer is kicked ("kicked after too many complaints.") | game | missing | rank 2:  |
-| cvar.g_maxlives | g_maxlives "0" (A L SI announce) | lives per player per round (0 unlimited) | game | missing | rank 2:  |
+| cvar.g_complaintlimit | g_complaintlimit "3" (A announce) | team-kill complaints before the killer is kicked ("kicked after too many complaints.") | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
+| cvar.g_maxlives | g_maxlives "0" (A L SI announce) | lives per player per round (0 unlimited) | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_voiceChatsAllowed | g_voiceChatsAllowed "4" (A) | voice chats per ~30 s before "Spam Protection: VoiceChat ignored"; 0 forbids voice chats | game | missing | rank 2:  |
 | cvar.g_alliedmaxlives | g_alliedmaxlives "0" (L SI announce) | Allied lives per player | game | missing | rank 3:  |
 | cvar.g_axismaxlives | g_axismaxlives "0" (L SI announce) | Axis lives per player | game | missing | rank 3:  |
 | cvar.g_fastres | g_fastres "0" (A announce) | fast revive: no get-up lock, shorter protection | game | missing | rank 3:  |
 | cvar.g_fastResMsec | g_fastResMsec "1000" (A announce) | protection after a fast revive, ms | game | missing | rank 3:  |
-| cvar.g_knifeonly | g_knifeonly "0" (announce) | knife-only spawn loadouts, no MG42s | game | missing | rank 3:  |
+| cvar.g_knifeonly | g_knifeonly "0" (announce) | knife-only spawn loadouts, no MG42s | game | done | rank 3: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_enforcemaxlives | g_enforcemaxlives "1" (A announce) | temp-ban reconnects that would regain lives | game | missing | rank 3:  |
 | cvar.g_enableBreath | g_enableBreath "1" (SI announce) | cold-breath puffs on players (cgame reads it) | game | missing | rank 3:  |
 | cvar.g_testPain | g_testPain "0" (C) | AI pain debug (SP code) | game | missing | rank 3:  |

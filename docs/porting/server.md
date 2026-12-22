@@ -111,7 +111,7 @@ the game folder the server info and the next handshake name; `sv_highchars 0` st
 player's info to plain characters and turns a later `setinfo`'s coloured letters plain; and a
 player whose `pmodel` or `emodel` differs from the CRC-16 of the server's own player or eyes model
 is announced to everyone at his `begin` ("<name> WARNING: non standard player/eyes model
-detected"), the player kept (`q1/net/qw_signon.cpp`). With `sv_mapcheck 1` (the default) a player
+detected"), the player kept and a spectator not checked (`q1/net/qw_signon.cpp`). With `sv_mapcheck 1` (the default) a player
 whose map checksum differs from the server's own file's is told and dropped. On a server started
 with cheats the operator's `god <id>` and `give <id> <item> <count>` reach the player, and the
 rules take `sv_cheats` with it. `fraglogfile` writes the frag lines to `frag_<n>.log` and the

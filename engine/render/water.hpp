@@ -258,7 +258,8 @@ struct WaterQuality {
 
 struct Water {
   wgpu::BindGroupLayout layout, copy_layout;
-  uint32_t p_copy = 0, p_draw = 0, p_shore = 0;
+  uint32_t p_copy = 0, p_shore = 0;
+  uint32_t p_draw[2] = {};  // the surface from above: every body's, and a `quiet` one's
   wgpu::Texture scene_colour, scene_depth;
   wgpu::TextureView scene_colour_view, scene_depth_view;
   wgpu::BindGroup copy_group;
@@ -286,6 +287,10 @@ struct Water {
     // splashes and its shore reach past it, meets the frustum). Drawn only then: a pool behind the
     // camera costs no copy of the scene, no grid and no full-screen shore band.
     bool seen = true;
+    // This frame's: no whitecaps or surf on it, no rain, no splash's crater and no rings but the
+    // wakes' map's, so it is drawn by the pipeline built without their code (water.wgsl's kQuiet).
+    bool quiet = false;
+    bool craters = false;  // a ring handed in (set_water_wakes) opened a crater
     // This frame's: the grid the top (and its other face from below) needs, and the underside's,
     // laid kWaterUnderReach past the box.
     WaterLevels top_levels, under_levels;

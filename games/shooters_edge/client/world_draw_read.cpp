@@ -206,8 +206,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
       }
     }
     palette = grey;
-    ge::core::output::status("shooters_edge: no palette in " + std::string(content.palette) +
-                             " in the game's files; drawing with a made one");
+    if (!content.palette.empty())  // a game with none of its own lacks nothing
+      ge::core::output::status("shooters_edge: no palette in " + std::string(content.palette) +
+                               " in the game's files; drawing with a made one");
   }
   const std::vector<uint8_t> palette_copy(palette.begin(), palette.end());
   // Another game's map (classic remix): its textures and sky in its own game's palette, the
@@ -384,10 +385,11 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (r->far_kind != nullptr) {
     GE_ZONE("world.far_land");
     r->far_site = ba::far_site_of(r->scene, map.name);
-    // Only the modern look draws it, and never under a 46 map's own sky (its materials play
-    // that sky over the frame, no land under it): read in the classic look or for such a sky, it
-    // waits for a frame that draws it.
+    // Only the modern look draws it, at the skies' top stop (r_skies_quality high: r_quality 9
+    // and 10), and never under a 46 map's own sky (its materials play that sky over the frame,
+    // no land under it): read for any other picture, it waits for a frame that draws it.
     r->far_later = look::look_of(picture) == look::Look::classic ||
+                   !look::far_land_at(look::custom_stops(picture).skies) ||
                    (r->materials && materials_read_own_sky(*r->materials));
     if (!r->far_later) r->far_build.start(*r->far_kind, r->far_site);
   }

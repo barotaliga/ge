@@ -452,10 +452,16 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
       if (o.maps.empty() || std::find(o.maps.begin(), o.maps.end(), name) != o.maps.end())
         names.push_back(name);
     rep.started(names.size());
-    // Its materials, read once: which faces light, and the sky's sun.
-    const classic::content::MaterialSet materials =
-        names.empty() ? classic::content::MaterialSet{}
-                      : classic::content::open_materials(*src.files);
+    // Its materials, read once for each rules its maps ask: which faces light, and the sky's sun.
+    std::map<brush::MaterialRules, classic::content::MaterialSet> materials;
+    const auto book_of = [&](const std::string& map) -> const brush::MaterialBook& {
+      brush::MaterialOptions reads;
+      reads.rules = classic::content::material_rules_of_map(profile, map);
+      const auto at = materials.find(reads.rules);
+      if (at != materials.end()) return at->second.book;
+      return materials.emplace(reads.rules, classic::content::open_materials(*src.files, reads))
+          .first->second.book;
+    };
     for (const std::string& name : names) {
       bool failed = false;
       if (resumed_map(name, rep, r, luxels, bytes, &failed, error)) {
@@ -469,7 +475,7 @@ bool run_lightmaps(const Source& src, const fs::path& dir, const RunOptions& o, 
         *error = "map '" + name + "' is listed but does not read; check the packs are whole";
         return false;
       }
-      if (!rebake_one(name, file, path, {}, dir, o, rep, r, luxels, bytes, error, &materials.book,
+      if (!rebake_one(name, file, path, {}, dir, o, rep, r, luxels, bytes, error, &book_of(name),
                       src.files.get()))
         return false;
     }
@@ -870,7 +876,10 @@ bool files_textures(const classic::content::SearchPath& files,
       return false;
     }
     std::vector<uint8_t> store;
-    for (brush::MapPicture& pic : classic::content::map_textures(files, map, file, store)) {
+    brush::MaterialOptions reads;
+    reads.rules = classic::content::material_rules_of_map(profile, map);
+    for (brush::MapPicture& pic :
+         classic::content::map_textures(files, map, file, store, false, reads)) {
       if (pic.hidden || pic.rgba.empty() || never_drawn(pic.name) || seen.count(pic.name) != 0)
         continue;
       seen.insert(pic.name);

@@ -49,6 +49,7 @@
 #include "assets/image.hpp"
 #include "audio/pcm.hpp"
 #include "brush/map.hpp"
+#include "brush/material.hpp"
 #include "brush/pictures.hpp"
 #include "morph/model.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -87,14 +88,14 @@ bool map_info(const SearchPath& files, const classic::content::Profile& content,
               std::string_view name, MapInfo& out, std::string& error);
 // The map's textures' pixels, one entry a texture in the map's order (see above); `store` holds
 // the bytes of wall texture files read loose.
+// `light_played`: for a renderer that plays a 46 map's light-adding stages over its frame
+// (brush/material_face.hpp's `material_pictures`). `reads`: how a 46 map's scripts are read, its
+// own game's rules (materials.hpp's `material_rules_of_map`): read by another game's, a name that
+// only the map's game finds comes back with no picture.
 std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string_view map,
                                             std::span<const uint8_t> map_file,
-                                            std::vector<uint8_t>& store);
-// The same for a renderer that plays a 46 map's light-adding stages over its frame
-// (`light_played`: brush/material_face.hpp's `material_pictures`).
-std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string_view map,
-                                            std::span<const uint8_t> map_file,
-                                            std::vector<uint8_t>& store, bool light_played);
+                                            std::vector<uint8_t>& store, bool light_played = false,
+                                            const brush::MaterialOptions& reads = {});
 // The model `name` ("progs/armor.mdl"): false with `error` empty when the files do not hold it,
 // else with why it did not read.
 bool open_model(const SearchPath& files, const std::string& name, OpenedModel& out,

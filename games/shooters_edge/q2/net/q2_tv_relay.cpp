@@ -92,7 +92,7 @@ void dial(Q2TvRelay& r, int64_t now_us) {
   wc.spectator = true;
   wc.password = r.cfg.server_password;
   wc.whole_every = r.cfg.whole_every;
-  wc.qport = static_cast<uint16_t>(0x7000 + (r.dials & 0xfff));
+  wc.qport = static_cast<uint16_t>(r.cfg.first_qport + (r.dials & 0xff));
   wc.brain = [&r](int tick) { return director(r, tick); };
   q2_client_start(r.watcher, *r.watcher_port, r.server, wc, static_cast<double>(now_us) / 1e6);
   r.taken = 0;

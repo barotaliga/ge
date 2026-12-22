@@ -666,5 +666,9 @@ void encode_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
 void encode_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                           ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                           const ge::render::FrameTargets& targets, const wgpu::BindGroup& frame);
+// The same into a pass shared with what is see-through, when no sprite writes the depth: false,
+// nothing drawn, otherwise.
+[[nodiscard]] bool draw_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
+                                      ge::render::OverPass& over, const wgpu::BindGroup& frame);
 
 }  // namespace shooters_edge::client

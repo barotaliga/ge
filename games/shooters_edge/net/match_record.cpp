@@ -47,7 +47,7 @@ std::string lower(std::string s) {
 
 bool joined_any(const Remote& r) { return r.active && !r.watch; }
 // The match's phase a server joined says, in every game's words (Standby, Countdown, In progress,
-// End): the game's row's own (Quake's server info), Quake II's svc 116 (`*ge_ext` bit 65536), any
+// End): the game's row's own (Quake's server info), Quake II's svc 114 (`*ge_ext` bit 65536), any
 // other game's server info as its stream reads it (Quake III's). `told` false: this server says
 // none.
 std::string match_phase(const Remote& r, bool& told) {

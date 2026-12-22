@@ -176,6 +176,8 @@ void read_payload(Q2ClientEnd& c, const uint8_t* data, size_t size) {
     c.voice_to.clear();
     if (!want.empty()) q2_voice_target(c, want);
   }
+  std::string last_words;  // what came with this payload: the server's reason, when it ends us
+  for (const cl::DemoPrint& p : st.prints) last_words += p.text;
   q2_demo(c).state.prints.clear();
   q2_demo(c).state.effects.clear();
   q2_demo(c).state.started.clear();
@@ -189,7 +191,10 @@ void read_payload(Q2ClientEnd& c, const uint8_t* data, size_t size) {
   }
   if (q2_demo(c).ended) {
     c.stage = ClientStage::dropped;
-    if (c.refused.empty()) c.refused = "the server ended the connection";
+    for (char& ch : last_words) ch = ch == '\n' ? ' ' : ch;
+    while (!last_words.empty() && last_words.back() == ' ') last_words.pop_back();
+    if (c.refused.empty())
+      c.refused = last_words.empty() ? "the server ended the connection" : last_words;
   }
 }
 
@@ -618,6 +623,8 @@ void q2_client_stop(Q2ClientEnd& c) {
       const size_t n = channel_transmit(c.ch, bye, sizeof bye, c.now, out);
       send_raw(c, out, n);
     }
+    // Through the native link the goodbye waits for its node's next flush, and no tick follows.
+    if (c.tunnel) gn::tunnel_flush(*c.tunnel, static_cast<int64_t>(c.now * 1e6));
     c.stage = ClientStage::dropped;
     if (c.refused.empty()) c.refused = "left";
   }

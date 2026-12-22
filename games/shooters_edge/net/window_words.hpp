@@ -78,8 +78,8 @@ bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::strin
                        std::span<const uint8_t> bytes, std::string& why);
 
 // THE FILES OF A SERVER JOINED: `remote`'s reads (a server's game folder: the window's own search
-// path `files` when it is the same game, the base, or a folder the install does not hold, as our
-// own server's `edge`; else that folder under `basedir`, mounted once) and its downloads (back into
+// path `files` when it is the same game, the base, or a folder the install does not hold, as `qw`
+// often is; else that folder under `basedir`, mounted once) and its downloads (back into
 // the archive they came from, else at their place in the game's folder;
 // games/shooters_edge/classic/content/downloads.hpp), `locs_fetched` set when a map's place names
 // come, and a pack it sends is kept (`keep_fetched_pack`). `basedir`, `game` and `profile` (the

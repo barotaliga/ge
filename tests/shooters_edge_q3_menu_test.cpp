@@ -317,6 +317,15 @@ TEST(escape_in_an_arena_opens_the_in_game_page_and_its_rows_run) {
   host.in_level = true;
   g.update({}, true, host, 0.016);
   CHECK(g.open() && g.main().top().id == "game");
+  w.con.execute("togglemenu");  // Escape's twin: closes it, and opens the same page
+  g.update({}, false, host, 0.016);
+  CHECK(!g.open());
+  g.update({}, true, host, 0.016);
+  g.update({.back = true}, false, host, 0.016);  // Escape on it: back to the arena
+  CHECK(!g.open());
+  w.con.execute("togglemenu");
+  g.update({}, false, host, 0.016);
+  CHECK(g.open() && g.main().top().id == "game");
   const Menu& m = g.main();
   CHECK(!item(m, "game", "start")->disabled && !item(m, "game", "restart")->disabled);
   CHECK(!item(m, "game", "addbot")->disabled);  // the window's own server takes bots

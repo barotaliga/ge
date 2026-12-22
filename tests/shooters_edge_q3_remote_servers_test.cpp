@@ -426,13 +426,24 @@ TEST(the_server_consoles_words_reach_the_server_this_machine_started) {
       [&ran](ge::console::Console&, const ge::console::Args& a) { ran.push_back(a.rest(0)); });
   Remote r;
   r.ignore.con = &con;
-  CHECK(!q3_own_server_line(r, "addbot sarge 4"));  // another server's: a player's line
+  // A line as the console runs it, what it put in its place run before the next.
+  const auto typed = [&](const std::string& line) {
+    const bool taken = q3_own_server_line(r, line);
+    con.run();
+    return taken;
+  };
+  CHECK(!typed("addbot sarge 4"));  // another server's: a player's line
   r.own_server = true;
-  CHECK(q3_own_server_line(r, "addbot sarge 4 red"));
-  CHECK(q3_own_server_line(r, "botlist"));
-  CHECK(!q3_own_server_line(r, "say hello"));
-  CHECK(!q3_own_server_line(r, "addbotx"));
-  CHECK(ran == std::vector<std::string>({"addbot sarge 4 red", "botlist"}));
+  CHECK(typed("addbot sarge 4 red"));
+  CHECK(typed("botlist"));
+  // The match's settings and its restart are the host's to type as well.
+  CHECK(typed("timelimit 7"));
+  CHECK(typed("g_gravity"));
+  CHECK(typed("map_restart"));
+  CHECK(!typed("say hello"));
+  CHECK(!typed("addbotx"));
+  CHECK(ran == std::vector<std::string>(
+                   {"addbot sarge 4 red", "botlist", "timelimit 7", "g_gravity", "map_restart"}));
 }
 
 TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {

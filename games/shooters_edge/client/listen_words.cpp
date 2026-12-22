@@ -80,12 +80,27 @@ std::string listen_setting(const ListenOptions& opt, std::string_view name,
   return out;
 }
 
+namespace {
+
+std::string unquoted(std::string value) {
+  if (value.size() > 1 && value.front() == '"' && value.back() == '"')
+    return value.substr(1, value.size() - 2);
+  return value;
+}
+
+}  // namespace
+
 void set_line(std::vector<std::string>& lines, std::string_view name, std::string_view value) {
-  std::string line = std::string(name) + " " + std::string(value);
-  for (auto at = lines.rbegin(); at != lines.rend(); ++at)
-    if (at->size() > name.size() && at->compare(0, name.size(), name) == 0 &&
-        (*at)[name.size()] == ' ') {
-      *at = std::move(line);
+  // A value of one word is kept without its quotes: the settings read off these lines are too.
+  std::string held = unquoted(std::string(value));
+  if (held.empty() || held.find_first_of(" \t;\"") != std::string::npos) held = value;
+  std::string line = std::string(name) + " " + held;
+  // The options' own first line stays: one after it is what says the player set the rules.
+  const size_t from = !lines.empty() && lines[0] == kDefaultRules ? 1 : 0;
+  for (size_t at = lines.size(); at-- > from;)
+    if (lines[at].size() > name.size() && lines[at].compare(0, name.size(), name) == 0 &&
+        lines[at][name.size()] == ' ') {
+      lines[at] = std::move(line);
       return;
     }
   lines.push_back(std::move(line));
@@ -246,7 +261,7 @@ bool listen_campaign_word(Listen& l, const std::string& line) {
     return true;
   }
   // The level's commands go to the server's console in any game the window hosts, deathmatch too.
-  if (word == "restart" || word == "changelevel") {
+  if (word == "restart" || word == "changelevel" || word == "gamemap") {
     l.rules->console(line);
     return true;
   }
@@ -257,6 +272,17 @@ bool listen_campaign_word(Listen& l, const std::string& line) {
       return true;
     }
   return false;
+}
+
+bool listen_pause_word(Listen& l, const std::string& line, std::string& said) {
+  if (line.substr(0, line.find_first_of(" \t")) != "pause" || l.server == nullptr ||
+      l.rules == nullptr || l.rules->calls == nullptr || !l.rules->calls->own_words)
+    return false;
+  if (listen_players(l) > 1)
+    said = "You can only pause a game you play alone.";
+  else
+    l.rules->pause(0, !l.server->paused);
+  return true;
 }
 
 bool listen_unknown_word(Listen& l, const std::string& line) {
@@ -276,6 +302,15 @@ bool listen_setting_word(ge::console::Console& con, Listen& l, std::string_view 
   l.opt.console.push_back(line);  // the next map's too, as `sv` keeps it
   if (l.server != nullptr && l.rules != nullptr) l.rules->console(line);
   return true;
+}
+
+void take_options(Listen& l, ListenOptions opt) {
+  const std::vector<std::string>& before = l.opt.console;
+  const size_t own = !before.empty() && before[0] == kDefaultRules ? 1 : 0;
+  opt.console.insert(opt.console.end(), before.begin() + static_cast<std::ptrdiff_t>(own),
+                     before.end());
+  opt.asked.insert(l.opt.asked.begin(), l.opt.asked.end());
+  l.opt = std::move(opt);
 }
 
 std::string take_asked(ListenOptions& opt) {

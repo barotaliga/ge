@@ -99,7 +99,9 @@ bool watch_take(StreamWatch& w, client::Demo& demo) {
     w.text.append(got.begin(), got.end());
     if (!answer(w)) return false;
     if (w.state != WatchState::watching) {
-      if (w.tcp.closed) return end(w, "the broadcast closed the connection");
+      if (w.tcp.closed)
+        return end(w, w.text.empty() ? "no broadcast answered at " + gn::to_string(w.to)
+                                     : "the broadcast closed the connection");
       return true;
     }
   } else {

@@ -131,6 +131,8 @@ bool load_held_set(const GameAdapter& game, const SearchPath& files,
       out_::status("shooters_edge: the held weapons are the game's own, from its files");
       return true;
     }
+    // A game that lists none draws its own another way (a third-family game's): nothing is missing.
+    if (why.empty() && game.game->held_weapons.empty()) return false;
     out_::status("shooters_edge: no weapon is drawn: " +
                  (why.empty() ? std::string("the game's files hold no held weapons") : why) +
                  "; next: add the game's own packs to " + files.folder +

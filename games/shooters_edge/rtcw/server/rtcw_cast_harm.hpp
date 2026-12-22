@@ -36,11 +36,15 @@ inline constexpr int32_t kRtcwBurstHealth = -40;
 // How long a zombie takes to get up: its `revive` animation, 50 frames at 15 a second.
 inline constexpr int32_t kRtcwRiseMs = 3333;
 
+// A body that sinks away starts so long after its death, and is gone so long after that.
+inline constexpr int32_t kRtcwSinksAfterMs = 4000, kRtcwSinksMs = 12000;
+
 // Where a character stands between its lives.
 struct RtcwLife {
   int32_t died_at = 0;      // ms: when it last fell (0: up)
   int32_t rises_at = 0;     // ms: lying, it gets up at this time (0: it will not)
   int32_t rising_till = 0;  // ms: it is getting up through this time (0: it is not)
+  int32_t sinks_at = 0;     // ms: dead, it starts to sink into the floor (0: it stays)
   bool last = false;        // the next death is its last
   bool over = false;        // it burst: nothing more happens to it
 
