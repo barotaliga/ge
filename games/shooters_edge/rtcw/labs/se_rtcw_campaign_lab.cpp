@@ -59,6 +59,7 @@
 #include "gen3/bot_spots.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/rtcw/labs/se_rtcw_campaign_alerts.hpp"
 #include "shooters_edge/rtcw/server/rtcw_body_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
@@ -642,6 +643,7 @@ void spawn_maps(lab::Lab& l, Files& files) {
   FearTally fears;
   DeathTally deaths;
   GrenadeTally grenades;
+  shooters_edge::labs::RtcwAlertTally alerts;
   FigureTally figures;
   figures.anims.files = {&files, &read_figure};
   ge::core::Rng dice = ge::core::make_rng(1);
@@ -678,6 +680,7 @@ void spawn_maps(lab::Lab& l, Files& files) {
     const sv::RtcwScriptFile ai_file(sv::RtcwScriptKind::kCast,
                                      ai != files.end() ? ai->first : std::string(),
                                      ai != files.end() ? ai->second : std::string());
+    shooters_edge::labs::rtcw_count_alerts(level, file, ai_file, alerts);
     int items = 0, scripted = 0, found = 0, commands = 0, refused = 0, casts = 0, with_ai = 0;
     int32_t secrets = 0;
     BotWorlds worlds;
@@ -774,6 +777,11 @@ void spawn_maps(lab::Lab& l, Files& files) {
   lab::LabTable kinds{"The characters the campaign's maps set up", {"character", "casts"}, {}};
   for (const auto& [name, count] : characters) kinds.rows.push_back({name, std::to_string(count)});
   l.table(kinds);
+  l.metric("wait-asleep", static_cast<double>(alerts.asleep), "count");
+  l.metric("wait-asleep-woken-by-a-script", static_cast<double>(alerts.named), "count");
+  l.metric("alert-orders", static_cast<double>(alerts.orders), "count");
+  l.metric("alert-orders-to-characters", static_cast<double>(alerts.to_casts), "count");
+  l.metric("alert-orders-to-nothing", static_cast<double>(alerts.nothing), "count");
   l.metric("fear-a-flamethrower", static_cast<double>(fears.flames), "count");
   l.metric("fear-a-lit-grenade", static_cast<double>(fears.grenades), "count");
   l.metric("avoiddanger-events", static_cast<double>(fears.hears), "count");
