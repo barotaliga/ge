@@ -81,8 +81,12 @@ RtcwHits::Thrown& throw_one(Scene& s, const V3& at, const V3& rate, int32_t for_
 void bleed(Scene& s, const RtcwSceneHit& hit);
 // A body blown to its pieces.
 void blow_apart(Scene& s, const RtcwSceneHit& hit);
-// The pieces moved on to now.
 void lose_hat(Scene& s, const RtcwSceneHit& hit);
+// A thing of the map broken to bits of what it was made of, or furniture to shards
+// (rtcw_debris.cpp).
+void fall_apart(Scene& s, const RtcwSceneHit& hit);
+void fly_to_shards(Scene& s, const RtcwSceneHit& hit);
+// The pieces moved on to now.
 void step_pieces(Scene& s);
 
 }  // namespace shooters_edge::client::hit_scene

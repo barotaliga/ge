@@ -54,6 +54,10 @@ enum class RtcwHitKind : uint8_t {
   kInPieces,   // a body blown apart
   kHatOff,     // a hat or a helmet knocked off a head
   kAlarmGone,  // an alarm box shot to bits
+  kLampGone,   // a searchlight's glass
+  kApart,      // a breakable of the map, to bits of its stuff
+  kShards,     // furniture, to shards of its stuff
+  kEffect,     // what a map asks for at a spot, `shows` says which
 };
 
 struct RtcwSceneHit {
@@ -64,6 +68,13 @@ struct RtcwSceneHit {
   int32_t off = -1;               // the body whose shield threw it back
   int32_t body = -1;              // the body it struck
   bool scoped = false;            // aimed through a scope, its hole seen at any reach
+  // Of what breaks. A breakable's stuff: wood, glass, metal, flesh, brick, rock, fabric; shards':
+  // glass, wood, metal, ceramic.
+  int32_t stuff = 0, mass = 0, count = 0;
+  int32_t wears = -1;    // the brush model whose picture its bits wear, -1: their own
+  int32_t shows = 0;     // an effect's words: 1 fire, 2 a blast, 4 smoke, 8 rubble, 64 chips
+  bool light = false;    // all of it falls slowly
+  bool crushes = false;  // a ceiling that comes down on who is under it
 };
 
 // The level as a hit asks of it, by the caller.
@@ -149,9 +160,13 @@ struct RtcwHits {
     int32_t ribbon = -1;
     RtcwRibbonLook look = RtcwRibbonLook::kSmoke;
   };
+  // The most pieces that fly or lie at once: the oldest go first.
+  static constexpr size_t kMostPieces = 384;
+
   // A piece of a body: a model that flies, turning, and lies where it falls.
   struct Piece {
-    int32_t look = 0, piece = 0;  // which figure's, and which of its pieces or kRtcwHatPiece
+    int32_t look = 0, piece = 0;     // which figure's, and which of its pieces or kRtcwHatPiece
+    int32_t model = -1, wears = -1;  // debris: a row of kRtcwDebrisModels, and whose picture
     ge::gen3::Path path;
     float at[3] = {}, turned[3] = {}, turning[3] = {};  // degrees, degrees a second
     float size = 1, keeps = 0.3f;                       // of its speed, as it strikes

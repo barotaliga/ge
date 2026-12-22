@@ -347,3 +347,23 @@ TEST(an_alarm_box_bursts_once_and_then_only_sputters) {
   CHECK(s.hits[0].way[1] > 0.99f);
   CHECK(!s.wrecks[0].smokes);
 }
+
+TEST(a_breakable_that_goes_says_what_of_and_whose_picture) {
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
+  gc::RtcwEntityState crate = told(210, 12);
+  crate.solid = 0xffffff;
+  crate.model = 1;
+  crate.flags = 0x100;
+  crate.frame = 1;
+  crate.density = 75;
+  crate.effect_times[2] = 2;
+  crate.origin2[0] = 33;
+  crate.event_sequence = 1;
+  crate.events[0] = 101;
+  const cl::RtcwScene s = drawn(book, {crate});
+  CHECK(s.hits.size() == size_t{1});
+  if (s.hits.size() != 1) return;
+  const cl::RtcwSceneHit& h = s.hits[0];
+  CHECK(h.kind == cl::RtcwHitKind::kApart && h.at[0] == 33);
+  CHECK(h.stuff == 2 && h.mass == 75 && h.wears == 1 && !h.light);
+}
