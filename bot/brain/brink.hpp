@@ -53,11 +53,20 @@ struct BrinkGuard {
   bool changed = false;  // the keys were changed
 };
 
+// What a hand on a keyboard needs of the guard (units, seconds; 0: not looked at).
+struct BrinkHand {
+  float late_s = 0;    // its keys land this late: the stop is asked for that much before the lip
+  float thin_run = 0;  // the pace on a thin floor, the pit on most sides of him
+  float drop = 0;  // a floor further under him than this is a pit too, for the hand's stop alone
+};
+
 // Keeps player `me` (at `origin`, moving `velocity`, its feet free) out of the harm `g` knows
 // (`NavGraph::harm`): `cmd`'s forward and side keys (under its view's yaw) lose their share along
 // every way into a pit, a run into one is braked, and the jump is let go of. With `fall` the run
-// is flown (`fall_into_harm`), from as far out as the flight could carry it.
+// is flown (`fall_into_harm`), from as far out as the flight could carry it. `hand` (on the
+// ground): what the keyboard hand on it needs. Its `drop` works with no harm near: a ledge.
 BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin, Vec3f velocity,
-                       MoveCmd& cmd, bool fall = false, std::span<const NavMover> movers = {});
+                       MoveCmd& cmd, bool fall = false, std::span<const NavMover> movers = {},
+                       BrinkHand hand = {});
 
 }  // namespace ge::shooterbots

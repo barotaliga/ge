@@ -5,6 +5,8 @@
 #include "render/wgsl/water_surface.wgsl"
 #include "render/wgsl/room_probe.wgsl"
 
+// The churn's code built in (off for a quiet body no one went into: render/water.cpp's `churns`).
+override kChurn: bool = true;
 const kWaterProbeReach = 30.0;  // m: a classic room's reach, as the shiny floors march it
 const kFoamTaps = 10;     // moments looked back at
 const kFoamStep = 0.3;    // s between them
@@ -95,7 +97,8 @@ const kChurnLife = 1.1;  // s: its e-folding fade
 const kChurnMost = 0.4;
 fn churn_at(xz: vec2f, t: f32, foot: f32) -> f32 {
   var f = 0.0;
-  let n = u32(body.wake.x);
+  // The rings with a churn come first, their count in the first one (set_water_wakes).
+  let n = select(0u, u32(rings[0].shape.w), body.wake.x > 0.0);
   for (var i = 0u; i < n; i++) {
     let r = rings[i];
     let crater = r.more.z;
@@ -221,7 +224,10 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       foam = max(foam, (1.0 - smoothstep(0.0, 0.02 + 0.3 * hs, bed_depth)) *
                            smoothstep(kSurfFrom, 2.5 * kSurfFrom, hs));
     }
-    foam = max(foam_lace(in.xz, t, foam, foot), churn_at(in.xz, t, foot));
+    foam = foam_lace(in.xz, t, foam, foot);
+  }
+  if (kChurn) {
+    foam = max(foam, churn_at(in.xz, t, foot));
   }
   let c = shade_water_lit(n, in.rel, in.xz, in.position.xyz, body.info.x, lost, body.rough.z,
                           Optics(body.c.rgb, body.kd.rgb, body.deep.rgb, body.emission.rgb), foam,

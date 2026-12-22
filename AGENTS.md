@@ -592,6 +592,7 @@ and the directories agree.
 | `gpu` | `engine/gpu`: the native GPU device over Dawn (Dawn's `webgpu.h`), feature tiers, buffers, pipelines and the manifest, WGSL and `make shaders-check` |
 | `render` | A draw pass, the pass table, GPU-driven instances, shadows, sky, TAA-U, post, lab captures, extraction from `GameState` |
 | `assets` | `engine/assets`: an authored model (glTF), posing and skinning, the `models` lab, exporting from Blender |
+| `original-assets` | Making an asset of our own (figure, creature, weapon, prop, texture, sound, map) that does an existing one's job without deriving from it, and all content of Shooter's Edge's base game: the wall, the brief, the spec template, the checks, the judge |
 | `held-weapons` | A first-person held weapon: a Blender builder over the shared kit, the one pair of hands and jointed arms (IK), the `fire` clip, staging it beside the game's (`se-weapon-stage`, `scripts/stage.sh`), putting it in the game; M48e |
 | `audio` | The synth, a voice, a bed, the audio thread |
 | `ui` | The 2D layer, text, fonts, backdrops, menus, the HUD, a card, the dev UI |

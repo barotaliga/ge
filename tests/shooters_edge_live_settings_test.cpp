@@ -99,3 +99,28 @@ TEST(a_rule_a_vote_moved_stays_until_the_console_moves_it) {
   now["timelimit"] = "15";
   CHECK(se::rules_with_votes(running, typed, now)["timelimit"] == "15");
 }
+
+// The console's `sv_cheats` is the match's: from the start, and as it moves.
+TEST(the_console_s_sv_cheats_is_a_quakeworld_server_s_own) {
+  gs::ServerConfig c;
+  c.map = "arena";
+  c.maxclients = 4;
+  c.cheats = 1;
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, 27500));
+  gs::Server s;
+  std::string error;
+  CHECK_MSG(gs::server_open(s, se::qw_game(), c, &port, nullptr, error), error);
+  if (s.state == nullptr) return;
+  for (int i = 0; i < 20; i++) gs::server_frame(s);
+  qw::Game& g = qw::of(s.state);
+  CHECK(told(g, "*cheats") == "ON" && g.rules->cvars.cheats());
+  c.cheats = 0;
+  CHECK_MSG(qw::configured(s.state, c, error), error);
+  CHECK(told(g, "*cheats").empty() && !g.rules->cvars.cheats());
+  c.cheats = 1;
+  CHECK_MSG(qw::configured(s.state, c, error), error);
+  CHECK(told(g, "*cheats") == "ON" && g.rules->cvars.cheats());
+  gs::server_close(s);
+}

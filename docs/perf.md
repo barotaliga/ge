@@ -469,6 +469,42 @@ bit but for three views: one pixel on a seam (dm3, water half clear), a few on q
 q3dm11 where a slime standing upright in a wall is not drawn by the modern look, so what shows behind
 it is another part of the void.
 
+THE REFLECTIONS' PICTURE AT HALF SIZE (M124). The scene kept for the next frame's reflections was
+copied whole in every frame. The games now keep half its width and height (`render::MirrorKeep`,
+`mirror_size` in `client/world_draw.cpp`), and all of it only under r_raytrace 2, whose polished floors
+are mirrors one looks into. The demos at 2560x1440, `--stride=1`, the demo's clock, M3 Max, medians of
+three runs in turn:
+
+| fps | Quake | Quake II demo1 | demo2 | Quake III |
+| --- | --- | --- | --- | --- |
+| Before | 189.1 | 214.8 | 186.8 | 263.6 |
+| After | 190.7 | 216.7 | 187.5 | 265.3 |
+
+Pools of blood seen from the side, from above and level (`se-blood` on dm3 and e1m1, 1920x1080) keep
+60 dB and more against the whole picture, at most 0.04% of a frame's pixels changed, all on the edges
+in the pool. The smoothest floors of Quake's and Quake II's maps, at the defaults and at r_quality 10,
+are within one step of 255 (six with `r_reflections_strength 1`), and still water, which has a mirror
+of its own, and 43 views of six Quake III maps are the same bit for bit.
+
+Then a floor's pixel whose share of the room is under a two-thousandth (looked down on, its Fresnel is
+4%, its gloss a twentieth and the strength a tenth) marches nothing (`kFaintShare` in
+`brush/app/bsp.wgsl`): Quake 191.1 to 192.0 fps, Quake II 216.3 to 218.4, demo2 187.7 to 187.6, Quake
+III 265.5 to 266.3, the smoothest floors still within one step of 255.
+
+Tried beside it and left out, since none paid:
+
+- Keeping no picture where nothing in view reflects: a smooth floor or wet blood is in view in every
+  frame of the Quake and Quake II demos and in nine of ten of Quake III's.
+- The whole picture for wet blood in view and half elsewhere: blood is in view so often that the gain
+  went, and the half cannot be told from it.
+- The figures' shadow passes drawn only over the screen tiles their cells cover: the cells cover 77 to
+  100% of the screen.
+- The figures' shadows without their water's code in the frames whose lights near a pool have no caster:
+  192.5 to 192.6 fps in Quake's demo1 over eight runs.
+- The time between the GPU's passes (0.36 ms a frame in a Metal trace of Quake's demo1): half of it is
+  the benchmark waiting for one frame before it hands over the next, the rest the uploads. No pass of
+  ours waits.
+
 ## Shooter's Edge's start and map loads
 
 Measured on the M3 Max (Metal), release build, the remastered packs with their enhanced cache, a
@@ -543,6 +579,16 @@ in them did work the picture never showed:
   back over every wave), the lace, the churn, the rain's ten layers of rings and the wakes summed ring
   by ring, each off by a uniform. `Water::Slot::quiet` picks the pipeline without them; the wakes' map
   is still read. A pixel too far for the stir's ripples no longer works them out.
+- **The rings after a fight in the water.** The wakes' map was one body's a frame; every other body
+  with rings summed them at each vertex and pixel, and a map may split one pool into two bodies. Each
+  body with rings on the screen has a map of its own now (four at most, `render/water_wakes.hpp`),
+  written only over its own box, so two halves of a pool cost what the whole does. The churn where a
+  body went in looped over every ring at each pixel: the few still churning come first and it stops
+  after them, and a pool with nothing white but that is drawn without the foam's and the rain's code
+  (`Water::Slot::churns`). Quake's demo1 at 960x540 on the container's software adapter: the water and
+  its maps 13.5 to 11.4 ms a frame. On an M3 Max at 2560x1440: 193 to 206 fps, the 1% low 55 to 112,
+  the maps' bake 0.1 ms at its dearest. A map keeps no ripple under two of its texels (2, 8 and
+  32 cm by distance); what it drops roughens the water, on every body alike.
 - **The air round a flame.** Most of a flame's bounding sphere is empty, and each of a ray's 14 steps
   there drew the spine's sway (four hashes) before it was told so; the sway's widest is now tested
   first.

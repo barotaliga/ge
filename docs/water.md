@@ -530,7 +530,9 @@ small ring off about once a second. The rings go to every pool of the same level
 wake crossing from one face of a pool to the next is not cut at the seam.
 
 **Built (M24i, `engine/render/water_stream.hpp`).** The water pass draws a body's wake rings
-with its waves, each kept by the vertex and the pixel the way a wave is. After the still bodies
+with its waves, each kept by the vertex and the pixel the way a wave is; they are summed once a
+frame into a map of the body's own round the eye (`render/water_wakes.hpp`), a map for each of the
+four nearest bodies with rings on the screen, and the pixels read that. After the still bodies
 it draws the moving water, built on the CPU each frame from the simulation: a channel's ribbon
 (nine vertices bank to bank every metre down its line, on the surface `sample` reports), a flow
 region's wet cells, and every falling sheet as a curtain along its ballistic path from the lip to

@@ -128,6 +128,20 @@ struct Rig {
 
 }  // namespace
 
+// The console's `sv_cheats` is the campaign's: from the start, and as it moves.
+TEST(the_console_s_sv_cheats_reaches_a_coop_campaign) {
+  gs::ServerConfig c = coop_config();
+  c.cheats = 1;
+  std::string error;
+  const std::unique_ptr<se::CoopGame> g = se::coop_open(c, error, &campaign_mod(), &coop_map);
+  CHECK_MSG(g != nullptr, error);
+  if (!g) return;
+  CHECK(g->campaign.server->cvars.cheats());
+  c.cheats = 0;
+  CHECK_MSG(se::coop_configured(*g, c, error), error);
+  CHECK(!g->campaign.server->cvars.cheats());
+}
+
 TEST(sv_coop_asks_for_the_coop_campaign) {
   CHECK(se::coop_asked(coop_config()));
   gs::ServerConfig match;

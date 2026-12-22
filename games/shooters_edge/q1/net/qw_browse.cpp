@@ -108,18 +108,6 @@ size_t qw_master_query(uint8_t* out, size_t cap) {
   return put(out, cap, std::string_view("c\n\0", 3));
 }
 
-size_t qw_rcon(std::string_view password, std::string_view command, uint8_t* out, size_t cap) {
-  const bool quote = password.find(' ') != std::string_view::npos;
-  std::string text = "\xff\xff\xff\xffrcon ";
-  text += quote ? "\"" + std::string(password) + "\"" : std::string(password);
-  text += " ";
-  text += command;
-  if (text.size() + 1 > cap) return 0;
-  std::memcpy(out, text.data(), text.size());
-  out[text.size()] = 0;
-  return text.size() + 1;
-}
-
 bool qw_read_print(const uint8_t* data, size_t size, std::string& text) {
   if (size < 5 || std::memcmp(data, kHeader, 4) != 0 || data[4] != 'n') return false;
   text.assign(reinterpret_cast<const char*>(data) + 5,

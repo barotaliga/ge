@@ -49,7 +49,7 @@ struct SwimField {
                                    // -2 an exit cell (its way goes to `exit_node`)
   std::vector<int32_t> exit_node;  // each wet cell's exit (a nav node), -1 none
   std::vector<uint16_t> steps;     // each wet cell's steps to its exit
-  std::vector<uint8_t> wet_cells;  // 1 where the cell is wet
+  std::vector<uint8_t> wet_cells;  // 0 dry, else where in the cell a player is wet (swim.cpp)
   int64_t wet = 0, leading = 0;    // wet cells, and how many of them have a way out
 };
 

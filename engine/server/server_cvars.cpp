@@ -118,6 +118,14 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
                 .values = values},
                target);
   };
+  // The console's own setting, which the game hears of as it does of the server's (`create`, then
+  // ServerGame::configured).
+  if (cn::Cvar* cheats = cvars.find("sv_cheats");
+      cheats != nullptr && std::find(cheats->also.begin(), cheats->also.end(),
+                                     cn::CvarTarget(&c.cheats)) == cheats->also.end()) {
+    cheats->also.emplace_back(&c.cheats);
+    c.cheats = cheats->integer();
+  }
   constexpr double kAny = std::numeric_limits<double>::infinity();
   const std::string slots_values = "1.." + std::to_string(most) + ": that many players";
   bind("sv_hostname", name, info, "The server's name in the server browser and the lobby.",

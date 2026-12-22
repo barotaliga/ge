@@ -222,6 +222,51 @@ void add_spinner(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pos
              pose, out);
 }
 
+// Where the parts of `f` stand in `pose`.
+Frame stand(const RtcwFigure& f, const RtcwFigurePose& pose) {
+  Frame fr;
+  const float scale = f.files.scale[0];
+  fr.legs.axis = pose.legs_axes;
+  if (scale != 0) {
+    for (size_t k = 0; k < 3; ++k)
+      for (float& c : fr.legs.axis[k]) c *= f.files.scale[k];
+    fr.legs.origin[2] = -gen3::kFigureFootDrop * (1.0f - f.files.scale[2]);
+  }
+  fr.legs_frames = pose.timed ? pose.legs_frames : frames_of(f, pose.legs_clip, pose.legs_ms);
+  fr.torso_frames = pose.timed ? pose.torso_frames : frames_of(f, pose.torso_clip, pose.torso_ms);
+  if (f.files.skeletal) {
+    morph::BonePose bp;
+    bp.legs = fr.legs_frames;
+    bp.torso = fr.torso_frames;
+    bp.torso_axes = pose.torso_axes;
+    morph::pose_bones(f.body, bp, &fr.bones);
+    fr.torso = fr.legs;
+    morph::TagPose tag, turn;
+    turn.axis = pose.head_axes;
+    fr.head = morph::bone_tag(f.body, fr.bones, "tag_head", 0, &tag) < 0
+                  ? fr.legs
+                  : morph::hung_on(fr.legs, tag, turn);
+  } else if (!f.legs.levels.empty() && !f.torso.levels.empty()) {
+    // Two models: the kit's tag chain hangs the torso on the legs and the head on the torso.
+    gen3::FigurePose chain;
+    chain.legs = pose.legs_axes;
+    chain.torso = pose.torso_axes;
+    chain.head = pose.head_axes;
+    chain.legs_before = fr.legs_frames.from;
+    chain.legs_frame = fr.legs_frames.to;
+    chain.legs_back = 1.0f - fr.legs_frames.part;
+    chain.torso_before = fr.torso_frames.from;
+    chain.torso_frame = fr.torso_frames.to;
+    chain.torso_back = 1.0f - fr.torso_frames.part;
+    const gen3::FigurePlaces at = gen3::place_figure(chain, f.legs.levels[0], f.torso.levels[0],
+                                                     {0, 0, 0}, scale != 0 ? scale : 1.0f);
+    fr.legs = at.legs;
+    fr.torso = at.torso;
+    fr.head = at.head;
+  }
+  return fr;
+}
+
 }  // namespace
 
 float rtcw_spinner_yaw(int32_t ms, bool dead) { return dead ? 0.0f : -(float(ms) * 0.3f); }
@@ -250,51 +295,19 @@ morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms) {
   return out;
 }
 
+void add_rtcw_model(const gen3::LodModel& model, const morph::FramePair& frames,
+                    const morph::TagPose& at, std::string_view part, RtcwPosedFigure* out) {
+  add_frames(model, frames, at, nullptr, part, RtcwFigurePose{}, out);
+}
+
 void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosedFigure* out) {
   out->meshes.clear();
   out->has_muzzle = false;
-  Frame fr;
-  const float scale = f.files.scale[0];
-  fr.legs.axis = pose.legs_axes;
-  if (scale != 0) {
-    for (size_t k = 0; k < 3; ++k)
-      for (float& c : fr.legs.axis[k]) c *= f.files.scale[k];
-    fr.legs.origin[2] = -gen3::kFigureFootDrop * (1.0f - f.files.scale[2]);
-  }
-  fr.legs_frames = pose.timed ? pose.legs_frames : frames_of(f, pose.legs_clip, pose.legs_ms);
-  fr.torso_frames = pose.timed ? pose.torso_frames : frames_of(f, pose.torso_clip, pose.torso_ms);
+  const Frame fr = stand(f, pose);
   const morph::FramePair rest{};
-
   if (f.files.skeletal) {
-    morph::BonePose bp;
-    bp.legs = fr.legs_frames;
-    bp.torso = fr.torso_frames;
-    bp.torso_axes = pose.torso_axes;
-    morph::pose_bones(f.body, bp, &fr.bones);
     add_body(f, fr, pose, out);
-    fr.torso = fr.legs;
-    morph::TagPose tag, turn;
-    turn.axis = pose.head_axes;
-    fr.head = morph::bone_tag(f.body, fr.bones, "tag_head", 0, &tag) < 0
-                  ? fr.legs
-                  : morph::hung_on(fr.legs, tag, turn);
   } else if (!f.legs.levels.empty() && !f.torso.levels.empty()) {
-    // Two models: the kit's tag chain hangs the torso on the legs and the head on the torso.
-    gen3::FigurePose chain;
-    chain.legs = pose.legs_axes;
-    chain.torso = pose.torso_axes;
-    chain.head = pose.head_axes;
-    chain.legs_before = fr.legs_frames.from;
-    chain.legs_frame = fr.legs_frames.to;
-    chain.legs_back = 1.0f - fr.legs_frames.part;
-    chain.torso_before = fr.torso_frames.from;
-    chain.torso_frame = fr.torso_frames.to;
-    chain.torso_back = 1.0f - fr.torso_frames.part;
-    const gen3::FigurePlaces at = gen3::place_figure(chain, f.legs.levels[0], f.torso.levels[0],
-                                                     {0, 0, 0}, scale != 0 ? scale : 1.0f);
-    fr.legs = at.legs;
-    fr.torso = at.torso;
-    fr.head = at.head;
     add_frames(f.legs, fr.legs_frames, fr.legs, &f.legs_skin, "legs", pose, out);
     add_frames(f.torso, fr.torso_frames, fr.torso, &f.torso_skin, "torso", pose, out);
   }
@@ -320,7 +333,7 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
   static_assert(size_t(RtcwAcc::kBeltLeft) == 0 && size_t(RtcwAcc::kMouth3) == 8);
   for (size_t i = 0; i < f.acc.size(); ++i) {
     const RtcwHung& hung = f.acc[i];
-    if (hung.model.levels.empty()) continue;
+    if (hung.model.levels.empty() || (pose.bare && i == size_t(RtcwAcc::kHat))) continue;
     const Hang& h = kHang[i];
     Place at;
     if (h.parent == 2) {
@@ -337,6 +350,40 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
   if (pose.weapon != nullptr) add_weapon(f, fr, pose, out);
   if (pose.armour != nullptr) add_armour(f, fr, pose, out);
   if (!f.spinner.levels.empty()) add_spinner(f, fr, pose, out);
+}
+
+std::vector<RtcwJointAt> rtcw_figure_joints(const RtcwFigure& f, const RtcwFigurePose& pose,
+                                            std::span<const std::string_view> tags) {
+  const Frame fr = stand(f, pose);
+  std::vector<RtcwJointAt> out;
+  for (const std::string_view name : tags) {
+    morph::TagPose tag;
+    const Place* on = nullptr;
+    if (f.files.skeletal) {
+      if (morph::bone_tag(f.body, fr.bones, name, 0, &tag) >= 0) on = &fr.legs;
+    } else {
+      const auto has = [&](const gen3::LodModel& part, const morph::FramePair& at) {
+        return !part.levels.empty() &&
+               morph::tag_between(part.levels[0], name, at.from, at.to, at.part, &tag);
+      };
+      if (has(f.torso, fr.torso_frames)) {
+        on = &fr.torso;
+      } else if (has(f.legs, fr.legs_frames)) {
+        on = &fr.legs;
+      }
+    }
+    if (on == nullptr && !f.head.model.levels.empty() &&
+        morph::tag_between(f.head.model.levels[0], name, pose.head_frames.from, pose.head_frames.to,
+                           pose.head_frames.part, &tag))
+      on = &fr.head;
+    RtcwJointAt& joint = out.emplace_back();
+    if (on == nullptr) continue;
+    const Place at = morph::hung_on(*on, tag);
+    joint.has = true;
+    std::copy_n(at.origin.begin(), 3, joint.at);
+    joint.axes = at.axis;
+  }
+  return out;
 }
 
 }  // namespace ge::classic

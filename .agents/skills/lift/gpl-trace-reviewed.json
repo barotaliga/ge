@@ -248,6 +248,12 @@
       "why": "numbers: a test of Quake III Arena's menu look checking where its pages put their boxes (the screen coordinates the game lays its DEMOS columns and BACK button at); the same layout numbers a later release built on the game keeps, no routine shared"
     },
     {
+      "file": "games/shooters_edge/rtcw/client/rtcw_hits.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: data the game's look fixes and our picture must match: how many pieces each weapon's blast and a round throw up, how fast, for how long and how large, by release, in tables of our own shape; held by tests/rtcw_hits_test.cpp and beside the original on norway and mp_beach. The copyright line the data carries is in the file's header"
+    },
+    {
       "file": "games/shooters_edge/rtcw/server/rtcw_delta.cpp",
       "name": "(file scope)",
       "level": "fail",

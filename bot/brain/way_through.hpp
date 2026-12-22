@@ -106,6 +106,7 @@ struct WayStep {
   double shot_sought = -1e9;  // a shot button's place last sought among those he reaches, s
   int32_t node = -1;          // where it is reached from
   int button = -1;            // a button's index in the fighter's spots
+  int need_bit = 0;           // the key's item bit pressing it takes (a lock's, `door_is_lock`)
   int key_bit = 0;            // a key's item bit (Quake's), or
   int ent = -1;               // the key lying on the map (Quake II's: taken when it is gone)
   double left_until = -1;
@@ -160,6 +161,7 @@ struct WayThrough {
   std::vector<sh::Vec3f> locked_at;  // and where each stands shut (a turning bridge: its angles)
   std::vector<uint8_t>
       locked_turns;  // and whether each is a turning bridge (map_nav.hpp; 2: slid out)
+  std::vector<float> locked_back;  // and how long each stands open before it shuts, s (0: stays)
   // The maps he has played (set before way_init): an exit to one is taken last, once nothing else
   // is left (base3's way on is back through base2, by another exit than the one he came in by).
   std::vector<std::string> been;
@@ -411,6 +413,8 @@ int32_t way_arm(WayThrough& w, const Fighter& f, const ge::shooterbots::BotView&
                 const ge::shooterbots::Stats& now, bool preys, double t,
                 const std::function<bool(int32_t)>& reach);
 
+// The doors the button he is after opens, for the way's log: number, model and where each stands.
+std::string way_doors_note(const WayThrough& w, const ge::shooterbots::BotView& s);
 // The monster he is after, for the way's log: its number, model and health, how long it has been
 // chased, and his weapon and ammunition.
 std::string way_prey_note(const WayThrough& w, const Fighter& f, const ge::shooterbots::BotView& s,

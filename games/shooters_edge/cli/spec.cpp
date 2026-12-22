@@ -325,6 +325,13 @@ void add_places(const gc::Ctx& ctx, const cl::Args& a, gc::Places& out) {
   }
 }
 
+// The dedicated server of the game played (`fs_basegame`): its settings, its folder and its ladder;
+// the home game's when none is played or its server is not in this build.
+const net::NetModule* served(const gc::Ctx& ctx) {
+  const net::NetModule* m = net::net_module(base_game(ctx).game);
+  return m != nullptr ? m : net::home_net_module();
+}
+
 bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   const cl::Args a = folders(ctx);
   // Shooter's Edge's own folder is the game's to make: on a machine where the window never ran,
@@ -346,22 +353,30 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
     out.own =
         (fs::path(out.settings) / ge::classic::game_config_name(cl::game_scope(*played))).string();
   add_places(ctx, a, out);
-  if (const net::NetModule* home = net::home_net_module();
-      home != nullptr && home->asks.install_masters != nullptr)
-    out.masters = home->asks.install_masters(a.basedir);
+  if (const net::NetModule* m = served(ctx); m != nullptr && m->asks.install_masters != nullptr)
+    out.masters = m->asks.install_masters(a.basedir);
   return true;
-}
-
-// The dedicated server of the game played (`fs_basegame`): its settings, its folder and its ladder;
-// the home game's when none is played or its server is not in this build.
-const net::NetModule* served(const gc::Ctx& ctx) {
-  const net::NetModule* m = net::net_module(base_game(ctx).game);
-  return m != nullptr ? m : net::home_net_module();
 }
 
 const ge::server::ServerGame* server_game_of(const gc::Ctx& ctx) {
   const net::NetModule* m = served(ctx);
   return m != nullptr ? &m->server_game() : nullptr;
+}
+
+// How the servers of the game played are listed, queried and commanded.
+gc::Asks asks_of(const gc::Ctx& ctx) {
+  gc::Asks out;
+  const net::NetModule* m = served(ctx);
+  if (m == nullptr) return out;
+  out.default_port = m->port;
+  out.lan_first = m->asks.lan_first;
+  out.lan_last = m->asks.lan_last;
+  out.master_port = m->asks.master_port;
+  if (m->asks.query != nullptr) out.query = m->asks.query();
+  if (m->asks.routes != nullptr) out.routes = m->asks.routes();
+  out.rcon = m->asks.rcon;
+  out.read_rcon = m->asks.read_rcon;
+  return out;
 }
 
 // Which game `sesv` serves; its folder is the CLI's `--root`.
@@ -509,18 +524,7 @@ gc::Spec make() {
   s.window = "se";
   s.server = "sesv";
   s.prefs_app = "shooters_edge";
-  // The servers it lists, queries and runs commands on: the home game's (the first SE_GAMES names).
-  if (const net::NetModule* home = net::home_net_module(); home != nullptr) {
-    s.default_port = home->port;
-    s.lan_first = home->asks.lan_first;
-    s.lan_last = home->asks.lan_last;
-    s.master_port = home->asks.master_port;
-    if (home->asks.query != nullptr) s.query = home->asks.query();
-    if (home->asks.routes != nullptr) s.routes = home->asks.routes();
-    s.server_game = &home->server_game();
-    s.rcon = home->asks.rcon;
-    s.read_rcon = home->asks.read_rcon;
-  }
+  s.asks_of = asks_of;
   s.server_game_of = server_game_of;
   s.dedicated_words = dedicated_words;
   s.add_cvars = add_cvars;

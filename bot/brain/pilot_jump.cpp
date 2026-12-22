@@ -19,8 +19,11 @@ namespace {
 constexpr float kJumpAlong = 0.9f;  // a jump goes moving at least this share of its speed
 constexpr float kJumpOver = 1.15f;  // and at most this share (and 16 u/s) of it
 constexpr float kJumpAim = 0.95f;   // with the velocity within this cosine of the jump's way
+constexpr float kOffJump = 0.87f;   // `jumpbrink`: a run off the jump's way by more than 30 degrees
 constexpr float kPastStart = 24;    // past a jump's start this far without its speed: run up
 constexpr float kFlyFrom = 24;      // `jumpfly`: a jump flown from this far before its start
+constexpr float kSlowSpare = 0.9f;  // `slow_jump_flies`: the share of the run left
+constexpr float kSlowFacing = 45;   // and the view this near the jump's way, degrees
 constexpr float kStillJump = 20;    // a standing jump up into an updraft: slower than this, units/s
 constexpr float kStillAt = 12;      // and this near its foot, units
 constexpr float kStillKeys =
@@ -69,6 +72,18 @@ bool jump_flies(const Pilot& p, const PilotSense& s, int msec, Vec3f T) {
   if (!gap_lands(*s.world, move, s.origin, s.velocity, T, msec, p.set.gap_past, p.set.gap_strafe))
     return false;
   return !p.set.curve_keys || gap_lands_late(p, s, msec, T);
+}
+
+// (`ledgestop`) A jump slower than its own speed, flown with room to spare: the view on it, and
+// the flight there with no gain in the air and a tenth of the run lost. A corner turned out of at
+// 140 units/s onto e4m5's ledges fell short of a gap a run clears by far, a round of the hall each.
+bool slow_jump_flies(const Pilot& p, const PilotSense& s, int msec, Vec3f T) {
+  const float off = wrap(p.yaw - yaw_at(s.origin, T));
+  if (off > kSlowFacing || off < -kSlowFacing) return false;
+  MoveSettings move = p.g->move;
+  move.maxspeed = s.maxspeed;
+  const Vec3f v{s.velocity.x * kSlowSpare, s.velocity.y * kSlowSpare, s.velocity.z};
+  return gap_lands(*s.world, move, s.origin, v, T, msec, p.set.gap_past, false);
 }
 
 }  // namespace
@@ -407,7 +422,8 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
     // knock, a fight's keys, a route planned again at the lip) that lands short ends in the pit
     // (mintro's ledge over its lava; dm4's ledge over its lava, where the guess flew into the
     // ledge's side and fell in every time, under the capped air's keys as under the open one's).
-    flown = !strict && !over_harm(*p.g, S, T) && jump_flies(p, s, msec, T);
+    flown = !strict && !over_harm(*p.g, S, T) && jump_flies(p, s, msec, T) &&
+            (!p.set.ledge_stop || along_v >= kJumpAlong * v || slow_jump_flies(p, s, msec, T));
   }
   if (p.mode == PilotMode::jump && !flown) {
     // Off the line at the start (the run steers back onto it before), or past it without the
@@ -500,6 +516,7 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
     p.stats.jumps_flown++;
     return true;
   }
+  p.off_jump = s.onground && speed > kSlow && cosv < kOffJump;
   because = flip && behind ? "running at the flip, the view behind"
             : flip         ? "running at the flip, turning round"
                            : "running at the jump";

@@ -80,7 +80,7 @@ struct MapPicture {
   // `running`: that picture is not mirrored but laid along the surface and moving over it, under
   // the face's own (`reflection_run`).
   bool reflection_runs = false;
-  RunningPicture reflection_run;
+  RunningPicture reflection_run;  // of one laid by the view, its slide alone
   // `both_sides`: its faces are seen from behind too, so none is left out for facing away.
   bool both_sides = false;
 };

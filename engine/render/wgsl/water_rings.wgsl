@@ -13,7 +13,8 @@
 // size, its own shortest wave, a body's crater (m across, 0: none) and its depth; its lean (the
 // water pushed forward: x, z) and the crater drawn out along it (m), its own life (s; 0: the
 // body's); its edge (0 soft, 1 sharp: water/wake.hpp's spectra) and the steepest its waves stand
-// (0: no bound).
+// (0: no bound), the moment its crater is over (s after it was set off), and in the first ring how
+// many of them, from the first, still churn (render/water.wgsl's `churn_at`).
 struct Ring {
   at: vec4f,
   more: vec4f,
