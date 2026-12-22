@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_company.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
@@ -137,9 +138,10 @@ bool closes_in(const RtcwThinker& t) {
   if (seen.missed_at <= seen.direct_at && away(t, seen.seen_pos) <= kNear) return true;
   RtcwBotWorld& w = t.bots();
   if (w.lib == nullptr) return true;
-  return rtcw_campaign_run_at(t.game, t.c, t.slot,
-                              rtcw_campaign_hands_of(t.game, t.c, t.cast, t.slot), enemy,
-                              w.lib->hands[t.at()]) ||
+  return (!rtcw_campaign_led(t) &&
+          rtcw_campaign_run_at(t.game, t.c, t.slot,
+                               rtcw_campaign_hands_of(t.game, t.c, t.cast, t.slot), enemy,
+                               w.lib->hands[t.at()])) ||
          rtcw_campaign_move_to(t, seen.seen_pos, enemy);
 }
 

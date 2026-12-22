@@ -59,7 +59,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.trigger_teleport | trigger_teleport | teleports the toucher to its target, predicted | game | missing | rank 3:  |
 | ent.trigger_hurt | trigger_hurt | hurts whoever touches by dmg each server frame; used to toggle; flags START_OFF PLAYER_ONLY SILENT NO_PROTECTION SLOW ONCE | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.trigger_deathCheck | trigger_deathCheck | fires its target when the named AI dies in it via its alertentity; flag GIBFLAG (never if gibbed) | game | done | rtcw/server/rtcw_game_switches.cpp |
-| ent.trigger_aidoor | trigger_aidoor | placed on each side of a door so AI can open it and not get stuck | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.trigger_aidoor | trigger_aidoor | placed on each side of a door so AI can open it and not get stuck | game | done | rtcw/server/rtcw_game_switches.cpp, rtcw_campaign_doorway.cpp |
 | ent.trigger_flagonly | trigger_flagonly | fires only for a player carrying the right flag, calls the object's death script; flags RED_FLAG BLUE_FLAG | game | missing | rank 3: multiplayer leftover |
 | ent.trigger_objective_info | trigger_objective_info | players inside see a near-objective message for objective count; flags AXIS_OBJECTIVE ALLIED_OBJECTIVE | game | missing | rank 3: multiplayer leftover |
 | ent.target_give | target_give | gives the activator every item it targets | game | missing | rank 2:  |
@@ -584,14 +584,14 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aib.states | alert states | relaxed, query (heard or glimpsed something), alert, combat; each with its own idle and walk animations | game | done | rtcw/server/rtcw_cast_mood.cpp |
 | aib.sight | sight | field of view per character, line of sight, long-range alertness, an inner radius (512) that starts combat at once, reaction time before acting | game | partial | rank 1: rtcw/server/rtcw_cast_sight checks the view's width by mood, range, the load grace and five lines of sight through liquids; the inner radius, reaction time and the visibility list are missing |
 | aib.hearing | hearing | casts hear gunfire by weapon (knife, Sten, silencer 64; .30 rifles 128; pistols 700; MP40, Thompson, Venom, Panzerfaust, flamethrower, tesla, monsters 1000; FG42 and grenades 1500; Mauser and sniper 2000; dynamite 3000), doors (open 256, kicked open 768, locked 128, kicked locked 512), footsteps, scaled by hearing and outside-view scale | game | done | rtcw/server/rtcw_cast_hear.cpp |
-| aib.bullet_awareness | bullets heard passing | a cast notices bullets passing near it or hitting near it and inspects the impact | game | missing | rank 2:  |
+| aib.bullet_awareness | bullets heard passing | a cast notices bullets passing near it or hitting near it and inspects the impact | game | done | rtcw/server/rtcw_cast_hear.cpp, rtcw/server/rtcw_campaign_think.cpp |
 | aib.idle | idle | stand, crouch-idle by chance, look about | game | done | rtcw/server/rtcw_cast_idle.cpp |
-| aib.inspect_friendly | inspect a friend | goes to see a friend who is in combat or calling | game | missing | rank 2:  |
-| aib.inspect_sound | inspect a sound | goes to where a sound was heard | game | missing | rank 1:  |
-| aib.inspect_body | inspect a body | goes to a friend's corpse; corpse sighting shares what the dead friend saw | game | partial | rank 2: rtcw/server/rtcw_cast_seen marks a dead or fighting friend for inspection; going there is missing |
-| aib.chase_goal | follow a leader | follows a leader (an ally following the player, a marker) at a distance, idling when near | game | missing | rank 1:  |
+| aib.inspect_friendly | inspect a friend | goes to see a friend who is in combat or calling | game | done | rtcw/server/rtcw_campaign_think.cpp |
+| aib.inspect_sound | inspect a sound | goes to where a sound was heard | game | done | rtcw/server/rtcw_campaign_think.cpp |
+| aib.inspect_body | inspect a body | goes to a friend's corpse; corpse sighting shares what the dead friend saw | game | done | rtcw/server/rtcw_campaign_think.cpp (a friend's body; an enemy's is never gone over in play, as its death ends the fight first) |
+| aib.chase_goal | follow a leader | follows a leader (an ally following the player, a marker) at a distance, idling when near | game | done | rtcw/server/rtcw_campaign_company.cpp, rtcw/server/rtcw_campaign_think.cpp |
 | aib.orders | player orders allies | activating a friendly cast makes it follow or stay (with its follow, stay or deny line) | game | missing | rank 2:  |
-| aib.door_marker | use doors | uses trigger_aidoor markers to open and pass doors | game | missing | rank 1:  |
+| aib.door_marker | use doors | uses trigger_aidoor markers to open and pass doors | game | done | rtcw/server/rtcw_campaign_doorway.cpp |
 | aib.battle | battle | faces and fires at the enemy by aim skill and accuracy, moves while firing where the weapon allows, strafes and crouches by attack crouch | game | done | rtcw/server/rtcw_campaign_fight.cpp |
 | aib.chase | chase | chases an enemy that moved out of sight, by aggression | game | done | rtcw/server/rtcw_campaign_fight.cpp |
 | aib.hunt | hunt | searches for an enemy that was lost, creeping by tactics | game | done | rtcw/server/rtcw_campaign_cover.cpp |
@@ -604,13 +604,13 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aib.roll_dive_flip | roll, dive and flip | characters with those animations roll or dive to cover and flip out of the way | game | done | rtcw/server/rtcw_campaign_roll.cpp: the roll out of the enemy's aim; the dives to cover and the flips ask for more ground than a character covers in the look ahead, so they never happen in play |
 | aib.mg42 | manning MG42s | casts mount a nearby MG42 and fire at the enemy within its arcs | game | missing | rank 1:  |
 | aib.weapon_choice | weapon choice | picks the best weapon for range and ammo; reloads unless no-reload | game | done | rtcw/server/rtcw_cast_arms.cpp |
-| aib.pain | pain | flinches by a pain threshold scaled per character; pain script event | game | partial | rank 1: rtcw/server/rtcw_cast_pain.cpp, rtcw_campaign_anims.cpp; the pain sounds are missing |
-| aib.death | death | death animations and sounds (silent death for knife and sniper kills, flame death); gibbing with com_blood | game | partial | rank 1: rtcw/server/rtcw_game_harm.cpp, rtcw_campaign_harm.cpp, rtcw_campaign_anims.cpp; the death sounds are missing |
+| aib.pain | pain | flinches by a pain threshold scaled per character; pain script event | game | done | rtcw/server/rtcw_cast_pain.cpp, rtcw_campaign_anims.cpp, rtcw_campaign_voice.cpp |
+| aib.death | death | death animations and sounds (silent death for knife and sniper kills, flame death); gibbing with com_blood | game | done | rtcw/server/rtcw_game_harm.cpp, rtcw_campaign_harm.cpp, rtcw_campaign_anims.cpp, rtcw_campaign_voice.cpp |
 | aib.zombie_rise | zombies rise again | a zombie killed without being gibbed gets up after 5-7 s with less health, once (NoRevive stops it) | game | done | rtcw/server/rtcw_campaign_harm.cpp |
 | aib.flame_burn | burning | flame damage sets casts burning and running; some characters are immune | game | done | rtcw/server/rtcw_game_perils.cpp; running from it is rtcw_campaign_danger.cpp's |
 | aib.no_ai_damage | friends do not hurt friends | casts on one side never hurt each other; scripts can also stop AI damage | game | done | rtcw/server/rtcw_campaign_harm.cpp (rtcw_campaign_may_harm) |
 | aib.avoid | moving out of the way | casts step aside when a friend or the player wants to pass, unless no-avoid | game | done | rtcw/server/rtcw_cast_block.cpp |
-| aib.headlook | head look | casts turn their head toward what they look at | game | missing | rank 3:  |
+| aib.headlook | head look | casts turn their head toward what they look at | game | done | rtcw/server/rtcw_campaign_think.cpp |
 | aib.camper | camper | camper casts stay where they spawned | game | missing | rank 2:  |
 | aib.spawn_wait | triggered spawn | TriggerSpawn casts appear when used, waiting until the spot is clear | game | done | rtcw/server/rtcw_campaign_host.hpp (wake) |
 | aib.special_attacks | special attacks | the characters' own attack routines (zombie flame and spirit, loper leap and ground blast, stim fly jump, black guard kick, warrior zombie defence, Helga's spirits, Heinrich's sword moves, stomp, raising the dead, spirit spawners) | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp (swings, kick) and rtcw_campaign_guard.cpp (the shield), rtcw_campaign_powers.cpp (the loper, flame, spirits); rtcw_campaign_heinrich.cpp (his); the stim soldier's (on no campaign map) and the spirit spawners' own run are missing |
@@ -634,19 +634,19 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiev.trigger | trigger <name> | another script triggered this character by an identifier | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiev.pain | pain [health] | the character was hurt; a number answers when the hit took the health from above it to at or below it | game | done | rtcw/server/rtcw_campaign_harm.cpp |
 | aiev.death | death [name] | the character died, filtered by the killer's name | game | done | rtcw/server/rtcw_campaign_harm.cpp |
-| aiev.activate | activate [name] | someone used the character (the player pressing use on an ally) | game | missing | rank 1:  |
+| aiev.activate | activate [name] | someone used the character (the player pressing use on an ally) | game | done | rtcw/server/rtcw_campaign_company.cpp |
 | aiev.enemysightcorpse | enemysightcorpse [name] | an enemy's corpse seen for the first time | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiev.friendlysightcorpse | friendlysightcorpse | a friend's corpse seen for the first time | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiev.avoiddanger | avoiddanger [what] | the character is moving away from danger (a grenade, flames) | game | done | rtcw/server/rtcw_campaign_danger.cpp |
-| aiev.blocked | blocked [name] | the character's path is blocked by someone | game | missing | rank 2:  |
+| aiev.blocked | blocked [name] | the character's path is blocked by someone | game | done | rtcw/server/rtcw_campaign_think.cpp |
 | aiev.statechange | statechange [old new] | the character's alert state changed (relaxed, query, alert, combat) | game | done | rtcw/server/rtcw_campaign_frame.cpp |
-| aiev.bulletimpact | bulletimpact | a bullet hit near the character | game | missing | rank 2:  |
-| aiev.inspectbody | inspectbodystart / inspectbodyend [name] | the character set off to inspect a body / reached it | game | missing | rank 2:  |
-| aiev.inspectsound | inspectsoundstart / inspectsoundend [name] | the character set off toward a heard sound / reached it | game | missing | rank 2:  |
+| aiev.bulletimpact | bulletimpact | a bullet hit near the character | game | done | rtcw/server/rtcw_campaign_frame.cpp |
+| aiev.inspectbody | inspectbodystart / inspectbodyend [name] | the character set off to inspect a body / reached it | game | done | rtcw/server/rtcw_cast_mood.cpp, rtcw_campaign_think.cpp |
+| aiev.inspectsound | inspectsoundstart / inspectsoundend [name] | the character set off toward a heard sound / reached it | game | done | rtcw/server/rtcw_campaign_think.cpp |
 | aiev.attacksound | attacksound [name] | lets a script play its own attack sound or deny the default one | game | done | rtcw/server/rtcw_campaign_blows.cpp (rtcw_campaign_cries) |
 | aiev.fakedeath | fakedeath | the character (a zombie) has feigned death | game | done | rtcw/server/rtcw_campaign_harm.cpp |
-| aiev.bulletimpactsound | bulletimpactsound | a bullet impact was heard | game | missing | rank 2:  |
-| aiev.inspectfriendlycombatstart | inspectfriendlycombatstart | the character goes to help a friend in a fight | game | missing | rank 2:  |
+| aiev.bulletimpactsound | bulletimpactsound | a bullet impact was heard | game | done | rtcw/server/rtcw_campaign_think.cpp |
+| aiev.inspectfriendlycombatstart | inspectfriendlycombatstart | the character goes to help a friend in a fight | game | done | rtcw/server/rtcw_campaign_think.cpp |
 | aiev.painenemy | painenemy [name] | the character hurt its enemy | game | done | rtcw/server/rtcw_campaign_harm.cpp |
 | aiev.forced_mg42_unmount | forced_mg42_unmount | the character was pushed off a mounted gun | game | missing | rank 3:  |
 | aiev.player_block | the player's block | the player has an ainame "player" block in the same file; its events run on the player | game | done | rtcw/server/rtcw_campaign_frame.cpp |
@@ -706,7 +706,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiac.noavoid | noavoid | stop avoiding danger | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiac.avoid | avoid | resume avoiding danger | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiac.attrib | attrib <attribute> <value> | set one of the character's attributes (running_speed, aggression, aim_accuracy, ...) | game | done | rtcw/server/rtcw_campaign_scene.cpp |
-| aiac.deny | deny / denyactivate | in an event that may be denied (activate, attacksound, ...) refuse the default response | game | partial | rank 2: rtcw/server/rtcw_campaign_frame.cpp; denyactivate comes with activating a character |
+| aiac.deny | deny / denyactivate | in an event that may be denied (activate, attacksound, ...) refuse the default response | game | done | rtcw/server/rtcw_campaign_frame.cpp, rtcw_campaign_company.cpp |
 | aiac.lightningdamage | lightningdamage <on/off> | whether the character takes Tesla damage | game | missing | rank 3:  |
 | aiac.headlook | headlook <ON/OFF> | let the character turn its head toward things | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiac.backupscript | backupscript | remember the current script position | game | done | rtcw/server/rtcw_script_run.hpp, rtcw/server/rtcw_campaign_host.hpp |

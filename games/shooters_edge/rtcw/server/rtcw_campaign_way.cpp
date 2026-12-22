@@ -9,6 +9,7 @@
 #include "gen3/aas_route.hpp"
 #include "gen3/angles.hpp"
 #include "gen3/bot_seen_route.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_run.hpp"
 
@@ -129,10 +130,12 @@ bool block_heard(void* ctx, int32_t entity) {
   return w.ear.heard(w.ear.ctx, w.slot, entity);
 }
 
-// Another character asked to step aside: its own search, with no goal.
-// The search of the character in `entity` for somewhere to step aside to, with no goal.
-bool search_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, sh::Vec3f& at) {
+// The search of the character in `entity` for somewhere to step aside to: with no goal, or a
+// follower's on towards its leader.
+bool search_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, RtcwAside to,
+                  sh::Vec3f& at) {
   RunWorld run{&game, {}, 0};
+  BlockWorld block{&game, &c, nullptr, 0, entity, {}};
   RtcwBlockHost host;
   host.run = run_host(run);
   RtcwAvoidAsk ask;
@@ -142,13 +145,25 @@ bool search_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, sh::Vec
   const RtcwDanger& d = c.dangers[static_cast<size_t>(entity)];
   ask.averts = d.on(game.level_time);
   ask.danger = d.at;
+  const int32_t leader = c.company[static_cast<size_t>(entity)].leader;
+  const int32_t cast = c.cast_in[static_cast<size_t>(entity)];
+  if (to == RtcwAside::kOnWay && leader >= 0 && cast >= 0) {
+    block.bots = &c.worlds[static_cast<size_t>(c.casts[static_cast<size_t>(cast)].world)];
+    ask.has_goal = true;
+    ask.goal = game.ents[static_cast<size_t>(leader)].r.origin;
+    if (block.bots->aas != nullptr)
+      block.goal_area = rtcw_cast_goal_area(*block.bots->aas, &c.moves[static_cast<size_t>(leader)],
+                                            game.level_time, ask.goal);
+    host.ctx = &block;
+    host.travel = block_travel;
+  }
   return rtcw_cast_avoid(c.blocks[static_cast<size_t>(entity)], c.block_shared, ask, host, c.rng,
                          at);
 }
 
 bool block_ask(void* ctx, int32_t entity, sh::Vec3f& at) {
   const auto& w = *static_cast<const BlockWorld*>(ctx);
-  return search_aside(*w.game, *w.c, entity, at);
+  return search_aside(*w.game, *w.c, entity, RtcwAside::kOnWay, at);
 }
 
 }  // namespace
@@ -160,7 +175,7 @@ bool rtcw_campaign_run_straight(const RtcwGame& game, RtcwCampaign& c, const Rtc
   const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
   if (game.space == nullptr) return false;
   const sh::Vec3f origin = to_vec(ps.origin);
-  const sh::Vec3f at = game.ents[static_cast<size_t>(t.follow)].r.origin;
+  const sh::Vec3f at = rtcw_campaign_followed_at(game, c, slot);
   const float running = cast.setup.attributes[static_cast<size_t>(A::kRunningSpeed)];
   const bool grounded = ps.ground_entity != gc::kRtcwEntityNone;
   if (!grounded) return false;
@@ -178,7 +193,8 @@ bool rtcw_campaign_run_straight(const RtcwGame& game, RtcwCampaign& c, const Rtc
   RtcwRunGoal goal;
   goal.entity = t.follow;
   goal.at = at;
-  goal.marker = game.sp[static_cast<size_t>(t.follow)].spawn == kRtcwSpawnAiMarker;
+  goal.marker = t.follow != kRtcwFollowsPlace &&
+                game.sp[static_cast<size_t>(t.follow)].spawn == kRtcwSpawnAiMarker;
   const RtcwRunTrial trial = rtcw_cast_run_trial(ps, goal, false, host);
   if (!rtcw_cast_run_taken(trial, distance, static_cast<float>(ps.speed), ps.run_speed_scale))
     return false;
@@ -295,12 +311,12 @@ void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const Rtc
 }
 
 bool rtcw_campaign_way_off(const RtcwGame& game, RtcwCampaign& c, int32_t slot, sh::Vec3f& at) {
-  return game.space != nullptr && search_aside(game, c, slot, at);
+  return game.space != nullptr && search_aside(game, c, slot, RtcwAside::kAnywhere, at);
 }
 
-bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity) {
+bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, RtcwAside to) {
   RtcwBlock& b = c.blocks[static_cast<size_t>(entity)];
-  if (game.space == nullptr || !search_aside(game, c, entity, b.aside_at)) return false;
+  if (game.space == nullptr || !search_aside(game, c, entity, to, b.aside_at)) return false;
   b.aside_until = game.level_time + kRtcwAsideMs;
   return true;
 }
