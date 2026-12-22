@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 
 namespace shooters_edge::labs {
 
@@ -43,6 +44,14 @@ void rtcw_lab_campaign(const content::SearchPath& files, const std::string& name
   rules.bot_large = whole<std::vector<uint8_t>>(files, map + "_b1.aas");
   rules.route_small = whole<std::vector<uint8_t>>(files, map + "_b0.rcd");
   rules.route_large = whole<std::vector<uint8_t>>(files, map + "_b1.rcd");
+  rules.anims = {const_cast<content::SearchPath*>(&files), read_text};
+}
+
+void rtcw_lab_match(const content::SearchPath& files, const std::string& name, int32_t game_type,
+                    server::RtcwRulesSettings& rules) {
+  rules.map_name = name;
+  rules.game_type = game_type;
+  rules.entity_script = whole<std::string>(files, server::rtcw_match_script_file(name, game_type));
   rules.anims = {const_cast<content::SearchPath*>(&files), read_text};
 }
 

@@ -347,13 +347,13 @@ void tell_sky_scene(RtcwGameRules& r, const RtcwSpEntity& e) {
                 double(e.origin[0]), double(e.origin[1]), double(e.origin[2]),
                 double(number_of(e, "fov", kFov)), given, double(fog[0]), double(fog[1]),
                 double(fog[2]), whole_of(e, "fognear", 0), whole_of(e, "fogfar", kFar));
-  rtcw_set_text(r, kRtcwSpTextSkyScene, text);
+  rtcw_say_text(r, kRtcwSpTextSkyScene, text);
 }
 
-void set_up_coil(const RtcwSpEntity& e, RtcwEnt& ent) {
+void set_up_coil(const RtcwGameRules& r, const RtcwSpEntity& e, RtcwEnt& ent) {
   constexpr int32_t kBolts = 2, kWide = 20, kSticksMs = 500, kShines = 2, kGlow = 500, kWaver = 4;
   constexpr sh::Vec3f kBlue{0.2f, 0.6f, 1.0f};
-  ent.s.type = kRtcwTypeCoil;
+  ent.s.type = rtcw_type_of(r, kRtcwTypeCoil);
   ent.s.density = e.count != 0 ? e.count : kBolts;
   ent.s.frame = whole_of(e, "width", kWide);
   ent.s.time2 = int32_t(number_of(e, "sticktime", float(kSticksMs) / 1000) * 1000.0f);
@@ -414,7 +414,7 @@ bool rtcw_fitting_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
   RtcwEnt& ent = ent_of(r, e.number);
   switch (e.spawn) {
     case kRtcwSpawnCorona:
-      ent.s.type = kRtcwTypeGlow;
+      ent.s.type = rtcw_type_of(r, kRtcwTypeGlow);
       ent.s.light_intensity = packed(e, {1, 1, 1});
       ent.s.density = int32_t(number_of(e, "scale", 1) * 255);
       if ((e.spawnflags & 1) == 0) g3::space_link(r.space, ent);
@@ -425,7 +425,7 @@ bool rtcw_fitting_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
     case kRtcwSpawnAlarmBox: {
       constexpr int32_t kFrail = 10;
       const std::string_view siren = text_of(e, "noise");
-      ent.s.type = kRtcwTypeAlarm;
+      ent.s.type = rtcw_type_of(r, kRtcwTypeAlarm);
       ent.s.model2 =
           rtcw_file_number(r, kRtcwSpTextModels, "models/mapobjects/electronics/alarmbox.md3");
       if (!siren.empty()) f.sound = rtcw_file_number(r, kRtcwSpTextSounds, siren);
@@ -436,12 +436,12 @@ bool rtcw_fitting_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
       break;
     }
     case kRtcwSpawnShooterTesla:
-      set_up_coil(e, ent);
+      set_up_coil(r, e, ent);
       f.due_ms = r.game.level_time + kSettleMs;
       break;
     case kRtcwSpawnMiscSpotlight: {
       constexpr int32_t kMost = 64;
-      ent.s.type = kRtcwTypeSearchlight;
+      ent.s.type = rtcw_type_of(r, kRtcwTypeSearchlight);
       if (!e.target.empty())
         ent.s.density = rtcw_file_number(r, kRtcwSpTextSplines, e.target, kMost);
       f.due_ms = r.game.level_time + kSettleMs;
@@ -449,7 +449,7 @@ bool rtcw_fitting_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
     }
     case kRtcwSpawnPropsFlamethrower: {
       constexpr int32_t kSilent = 2;
-      ent.s.type = kRtcwTypeFlameJet;
+      ent.s.type = rtcw_type_of(r, kRtcwTypeFlameJet);
       ent.r.sv_flags |= kRtcwSvBroadcast;
       f.on = (e.spawnflags & kSilent) != 0;
       ent.s.density = f.on ? 1 : 0;

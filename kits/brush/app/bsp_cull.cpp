@@ -1,5 +1,5 @@
-// ge:summary The world's cull: chunks, the eye's PVS bits, the two phases' dispatches and counts
-// ge:keywords bsp cull r_cull pvs hi-z occlusion two-phase indirect chunk scan readback
+// ge:summary The world's cull: chunks, the eye's PVS bits, the dispatches and counts
+// ge:keywords bsp cull r_cull pvs frustum indirect chunk scan readback
 // ge:skill brush render
 #include "brush/app/bsp_cull.hpp"
 
@@ -19,8 +19,8 @@ using BU = wgpu::BufferUsage;
 
 namespace {
 
-constexpr uint32_t kStatsAt = 2 * kCullDraws * 5;  // words before the counters (bsp_cull.wgsl)
-constexpr uint32_t kStats = 7;
+constexpr uint32_t kStatsAt = kCullDraws * 5;  // words before the counters (bsp_cull.wgsl)
+constexpr uint32_t kStats = 4;
 
 // The point `v` turned by the quaternion `q` about the origin, into `w`.
 void turned_point(const std::array<float, 4>& q, const float v[3], float w[3]) {
@@ -224,9 +224,9 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
   if (!chunks.empty())
     device.queue.WriteBuffer(c.chunk_buf, 0, chunks.data(), chunks.size() * sizeof(GpuChunk));
   c.pvs = r::make_buffer(device, "bsp.cull.pvs", 3 * ((n + 31) / 32) * 4, BU::Storage);
-  c.dst = r::make_buffer(device, "bsp.cull.indices", std::max<size_t>(c.total, 3) * 2 * 4,
+  c.dst = r::make_buffer(device, "bsp.cull.indices", std::max<size_t>(c.total, 3) * 4,
                          BU::Storage | BU::Index);
-  c.words = r::make_buffer(device, "bsp.cull.words", n * 8, BU::Storage);  // size, state
+  c.words = r::make_buffer(device, "bsp.cull.words", n * 8, BU::Storage);  // size, drawn
   c.args = r::make_buffer(device, "bsp.cull.args", uint64_t{kStatsAt + kStats} * 4,
                           BU::Storage | BU::Indirect | BU::CopySrc);
   c.params = r::make_buffer(device, "bsp.cull.params", 16, BU::Uniform);
@@ -234,11 +234,10 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
 
   using r::Slot;
   const auto cs = wgpu::ShaderStage::Compute;
-  c.layout =
-      r::make_layout(device, "bsp.cull",
-                     {Slot::uniform, Slot::storage_shade, Slot::storage_shade, Slot::storage_shade,
-                      Slot::storage, Slot::storage, Slot::storage, Slot::texture_raw},
-                     cs);
+  c.layout = r::make_layout(device, "bsp.cull",
+                            {Slot::uniform, Slot::storage_shade, Slot::storage_shade,
+                             Slot::storage_shade, Slot::storage, Slot::storage, Slot::storage},
+                            cs);
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::bsp_cull, "bsp.cull");
   wgpu::ComputePipelineDescriptor cd{};
   cd.layout = r::make_pipeline_layout(device, "bsp.cull", {frame, c.layout});
@@ -248,29 +247,18 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
     cd.compute.entryPoint = entry;
     return pipelines.add_compute(device, cd);
   };
-  c.p_test_early = add("bsp.cull.test_early", "test_early");
-  c.p_scan_early = add("bsp.cull.scan_early", "scan_early");
-  c.p_copy_early = add("bsp.cull.copy_early", "copy_early");
-  c.p_test_late = add("bsp.cull.test_late", "test_late");
-  c.p_scan_late = add("bsp.cull.scan_late", "scan_late");
-  c.p_copy_late = add("bsp.cull.copy_late", "copy_late");
-  r::create_hiz_pipelines(device, pipelines, c.hiz);
+  c.p_test = add("bsp.cull.test", "test");
+  c.p_scan = add("bsp.cull.scan", "scan");
+  c.p_copy = add("bsp.cull.copy", "copy");
   c.src = src;  // the renderer made it with Storage use
-  c.group = nullptr;
+  c.group = r::make_group(device, "bsp.cull", c.layout,
+                          {c.params, c.chunk_buf, c.pvs, c.src, c.dst, c.words, c.args});
   c.seen.clear();
   c.bits.assign(3 * ((n + 31) / 32), 0);
 }
 
-void create_bsp_cull_targets(gpu::Device& device, BspCull& c, const r::FrameTargets& targets) {
-  r::create_hiz_targets(device, c.hiz, targets);
-  c.group =
-      r::make_group(device, "bsp.cull", c.layout,
-                    {c.params, c.chunk_buf, c.pvs, c.src, c.dst, c.words, c.args, c.hiz.view});
-}
-
 void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const double eye[3],
-                      bool pyramid, bool pvs, std::span<const uint8_t> areas, bool into_water,
-                      CullAsks asks) {
+                      bool pvs, std::span<const uint8_t> areas, bool into_water, CullAsks asks) {
   const bool facing_only = asks.facing_only;
   // The eye in the file's units (brush/map.hpp's `to_engine`, undone).
   const float p[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
@@ -312,10 +300,9 @@ void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const
   }
   device.queue.WriteBuffer(c.pvs, 0, c.bits.data(), c.bits.size() * 4);
   device.queue.WriteBuffer(c.args, 0, c.args_reset.data(), c.args_reset.size() * 4);
-  // w: 1 the faces facing the eye only, 2 no frustum (and no pyramid).
-  const bool pyramid_on = pyramid && !facing_only && !asks.no_frustum;
-  const uint32_t params[4] = {c.chunks, std::max(c.total, 3u), pyramid_on ? 1u : 0u,
-                              (facing_only ? 1u : 0u) | (asks.no_frustum ? 2u : 0u)};
+  // z: 1 the faces facing the eye only, 2 no frustum.
+  const uint32_t params[4] = {c.chunks, std::max(c.total, 3u),
+                              (facing_only ? 1u : 0u) | (asks.no_frustum ? 2u : 0u), 0};
   device.queue.WriteBuffer(c.params, 0, params, sizeof params);
 }
 
@@ -332,24 +319,21 @@ bool sky_may_show(const BspCull& c, const Scene& scene, const float planes[5][4]
 }
 
 void encode_bsp_cull(const BspCull& c, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
-                     wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame, int phase) {
-  const char* name = phase == 0 ? "bsp.cull" : "bsp.cull.late";
-  const uint32_t steps[3] = {phase == 0 ? c.p_test_early : c.p_test_late,
-                             phase == 0 ? c.p_scan_early : c.p_scan_late,
-                             phase == 0 ? c.p_copy_early : c.p_copy_late};
-  const uint32_t groups = (c.chunks + 63) / 64;
-  // A pass a step: the scan reads what the test wrote, the copy what the scan wrote.
-  for (int k = 0; k < 3; ++k) {
-    wgpu::ComputePassEncoder pass = rec.compute_part(encoder, name, k, 3);
-    if (c.chunks > 0) {
-      pass.SetPipeline(pipelines.compute(steps[k]));
-      pass.SetBindGroup(0, frame);
-      pass.SetBindGroup(1, c.group);
-      pass.DispatchWorkgroups(k == 1 ? 1 : std::max(groups, 1u));
+                     wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame) {
+  const uint32_t groups = std::max((c.chunks + 63) / 64, 1u);
+  // The scan reads what the test wrote, the copy what the scan wrote: one pass, each dispatch
+  // done before the next.
+  wgpu::ComputePassEncoder pass = rec.compute(encoder, "bsp.cull");
+  if (c.chunks > 0) {
+    pass.SetBindGroup(0, frame);
+    pass.SetBindGroup(1, c.group);
+    for (const uint32_t step : {c.p_test, c.p_scan, c.p_copy}) {
+      pass.SetPipeline(pipelines.compute(step));
+      pass.DispatchWorkgroups(step == c.p_scan ? 1 : groups);
       ++rec.current().dispatches;
     }
-    pass.End();
   }
+  pass.End();
 }
 
 CullStats read_bsp_cull(gpu::Device& device, const BspCull& c) {
@@ -372,11 +356,8 @@ CullStats read_bsp_cull(gpu::Device& device, const BspCull& c) {
   s.chunks = c.chunks;
   s.pvs = v[0];
   s.frustum = v[1];
-  s.occluded = v[2];
-  s.hidden = v[3];
-  s.early = v[4];
-  s.late = v[5];
-  s.away = v[6];
+  s.drawn = v[2];
+  s.away = v[3];
   return s;
 }
 

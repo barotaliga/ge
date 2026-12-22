@@ -26,12 +26,15 @@
 namespace ge::classic {
 
 struct RtcwCharge {
-  int32_t weapon = kRtcwWeaponNone;
   std::string_view name;  // what scripts call it
-  bool thrown = true;     // else it flies straight and bursts on what it meets
-  int32_t blast = 0;      // at its middle, and what a rocket does to the one it strikes
-  float reach = 0;        // the blast's
-  float speed = 0;        // a rocket's; a throw's is rtcw_missile_path.hpp's
+  int32_t weapon = kRtcwWeaponNone;
+  bool thrown = true;  // else it flies straight and bursts on what it meets
+  bool laid = false;   // dynamite: heavy, it lies where it lands
+  int32_t blast = 0;   // at its middle, and what a rocket does to the one it strikes
+  float reach = 0;     // the blast's
+  float speed = 0;     // a rocket's; a multiplayer throw's hardest (single player's is
+                       // rtcw_missile_path.hpp's)
+  float aside = 0;     // multiplayer: how far right of the eye it starts
   int32_t burst_death = kRtcwDeathUnknown;   // `RtcwDeath` of the blast
   int32_t strike_death = kRtcwDeathUnknown;  // of a rocket's strike
 };

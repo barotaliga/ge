@@ -1,5 +1,10 @@
-// The things lying about in Return to Castle Wolfenstein's single player: the map's items and what
-// the dead let go of (what each does to its taker is defs/rtcw_sp_pickup.hpp's).
+// The things lying about in Return to Castle Wolfenstein: the map's items and what players and the
+// dead let go of (what each does to its taker is defs/rtcw_sp_pickup.hpp's, and
+// defs/rtcw_mp_pickup.hpp's in multiplayer).
+//
+// MULTIPLAYER has its own list of items and its own times, brings every kind back unasked, and
+// gives what is thrown away half a minute; whose it was, and the objective, are
+// rtcw_match_items.hpp's.
 //
 // THE MAP'S ITEMS are put down 200 ms after the level starts, so that what they lie on is there:
 // each falls to the floor under it unless the map hangs it where it is, and rides what it lies on.
@@ -14,11 +19,14 @@
 // DROPPED weapons are thrown ahead of the body, bounce at half the speed, come to rest on whole
 // units and stay.
 //
-// Not yet: characters taking things, and the stamina the dead still have in them.
+// HELD things are used later (`rtcw_held_used`): wine heals 25, a flask of stamina keeps the legs
+// fresh for a minute, a book opens. The hands' step takes the use off the count.
 //
-// ge:summary Return to Castle Wolfenstein's items in single player: put down, dropped, taken
+// Not yet: characters taking things.
+//
+// ge:summary Return to Castle Wolfenstein's items lying about: put down, thrown, dropped, taken
 // ge:keywords rtcw item pickup drop dropped-weapon treasure clipboard respawn autoactivate
-// ge:keywords item-registration touch
+// ge:keywords item-registration touch holdable wine book use-item
 // ge:skill shooter
 // ge:test tests/rtcw_game_items_test.cpp
 #pragma once
@@ -37,10 +45,19 @@ inline constexpr int32_t kRtcwTypeItem = 2;
 // Single player's events of an item: on its taker, on itself as it comes back, told to all.
 inline constexpr int32_t kRtcwSpEventPickup = 30, kRtcwSpEventPickupQuiet = 31,
                          kRtcwSpEventPickupAll = 32, kRtcwSpEventItemBack = 63,
-                         kRtcwSpEventSound = 68, kRtcwSpEventPopup = 136,
+                         kRtcwSpEventSound = 68, kRtcwSpEventPopup = 136, kRtcwSpEventBook = 137,
                          kRtcwSpEventGivePage = 138;
 // The texts that say which items the level holds, and the clipboards' pages.
 inline constexpr int32_t kRtcwSpTextStats = 23, kRtcwSpTextItems = 27, kRtcwSpTextClipboards = 1008;
+
+// Something let go, thrown from `from`.
+struct RtcwItemToss {
+  int32_t item = 0;     // its row
+  int32_t by = -1;      // who let go of it
+  sh::Vec3f from, way;  // `way` in units a second
+  int32_t count = 0;    // the rounds in it
+  int32_t gone_ms = 0;  // level ms it is no longer there (0: it stays)
+};
 
 struct RtcwItemOut {
   int32_t entity = 0;
@@ -51,6 +68,10 @@ struct RtcwItemOut {
   int32_t back_ms = 0;   // level ms it comes back (0: it does not)
   int32_t sound = 0;     // its own, by number
   int32_t page = 0;      // a clipboard's page of the notebook
+  int32_t by = -1;       // who let go of it
+  int32_t count = 0;     // the rounds in what was let go
+  int32_t gone_ms = 0;   // level ms it is no longer there (0: it stays)
+  int32_t home = -1;     // an objective carried off: the entity it lay at
 };
 
 struct RtcwItems {
@@ -69,9 +90,18 @@ void rtcw_items_frame(RtcwGameRules& r);
 void rtcw_items_reached(RtcwGameRules& r, int32_t slot);
 // The use key on `entity`: whether it was an item.
 bool rtcw_item_activate(RtcwGameRules& r, int32_t entity, int32_t slot);
+// Something thrown: its entity.
+RtcwEnt& rtcw_item_toss(RtcwGameRules& r, const RtcwItemToss& toss);
+// The item at `entity`, or null; and it taken out of the world, to come back only when told to.
+RtcwItemOut* rtcw_item_at(RtcwGameRules& r, int32_t entity);
+void rtcw_item_away(RtcwGameRules& r, int32_t entity);
 // Something used the item by name: it is there again. False when `entity` is no item.
 bool rtcw_item_use(RtcwGameRules& r, int32_t entity);
 
+// Item `entity` crushed: it is no more. False when that is no item.
+bool rtcw_item_crushed(RtcwGameRules& r, int32_t entity);
+// The held things the client in `slot` used since its state counted `events_before`.
+void rtcw_held_used(RtcwGameRules& r, int32_t slot, int32_t events_before);
 // The mission's figures sent anew to the clients.
 void rtcw_send_stats(RtcwGameRules& r);
 

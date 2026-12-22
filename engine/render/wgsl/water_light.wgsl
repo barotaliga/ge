@@ -207,7 +207,11 @@ fn shade_water_lit(n: vec3f, rel: vec3f, xz: vec2f, position: vec3f, level: f32,
     for (var k = 0u; k < cell.y; k++) {
       var l: vec3f;
       let i = light_grid.refs[cell.x + k];
-      let e = lamp_irradiance(i, rel, &l) * lamp_shadow(i, rel, n, position);
+      var e = lamp_irradiance(i, rel, &l);
+      if (all(e == vec3f(0.0))) {
+        continue;  // out of its reach or its cone: nothing to shade nor shadow
+      }
+      e *= lamp_shadow(i, rel, n, position);
       let hl = normalize(l + v);
       // A lamp sits low over the water near the eye, both rays near a graze where the facets
       // hide each other (Smith's masking), which the far sun's glitter never needs.

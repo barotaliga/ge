@@ -17,6 +17,9 @@
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_barrels.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_grounds.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_strikes.hpp"
 #include "shooters_edge/rtcw/server/rtcw_missile_path.hpp"
 
 namespace shooters_edge::server {
@@ -24,6 +27,8 @@ namespace shooters_edge::server {
 namespace g3 = ge::gen3;
 
 namespace {
+
+constexpr int32_t kToldMs = 1000;  // how long a burst is told
 
 g3::Path path_of(const gc::RtcwTrajectory& t) {
   g3::Path p;
@@ -57,6 +62,7 @@ void rest(RtcwEnt& e, sh::Vec3f at) {
 }
 
 void warn(RtcwGameRules& r, const RtcwMissileInAir& m) {
+  if (!r.game.single()) return;
   const RtcwFlight flight = rtcw_missile_flight(r.game.ents[size_t(m.entity)]);
   const RtcwMissileEnd end =
       rtcw_missile_foresee(r.game, flight, r.game.level_time, m.bursts_ms, RtcwForesee::kBurst);
@@ -78,6 +84,11 @@ void burst(RtcwGameRules& r, RtcwMissileInAir& m, sh::Vec3f at, int32_t spared) 
   e.s.type = 0;
   rest(e, at);
   g3::space_link(r.space, e);
+  constexpr float kShakes = 4;  // times the harm in its middle
+  const float shakes = kShakes * float(m.load.blast);
+  const bool planted = m.charge->laid && !r.game.single(), smoke = m.charge->burst_death == 0;
+  const int32_t planter = m.shooter, side = e.s.team;
+  const sh::Vec3f lo = e.r.absmin, hi = e.r.absmax;
   // The blast may set off others, and so add to nothing here: `m` is not used after it.
   rtcw_blast(r, {.at = at,
                  .shooter = m.shooter,
@@ -86,6 +97,8 @@ void burst(RtcwGameRules& r, RtcwMissileInAir& m, sh::Vec3f at, int32_t spared) 
                  .cause = m.charge->burst_death,
                  .missile = m.entity,
                  .spared = spared});
+  if (!r.game.single() && !smoke) rtcw_match_shake(r, at, shakes);
+  if (planted) rtcw_grounds_blown(r, lo, hi, side, planter);
 }
 
 void burn_out(RtcwGameRules& r, RtcwMissileInAir& m) {
@@ -129,25 +142,45 @@ void bounce(RtcwGameRules& r, RtcwMissileInAir& m, RtcwFlight& flight, const Rtc
   e.s.pos = flight.path;
   e.r.origin = flight.at;
   if (goes) {
-    if (!met.start_solid && !rtcw_is_body(r, met.entity))
+    if (!met.start_solid && !m.trail && !rtcw_is_body(r, met.entity))
       rtcw_tell_on(r, e, m.lid ? kRtcwSpEventLidBounce : kRtcwSpEventBounce,
                    m.lid ? 0 : met.surface_flags >> kSurfaceKinds);
     return;
   }
-  if (m.charge->weapon != gc::kRtcwWeaponDynamite) return;
-  // It is nobody's now, and small enough to need aiming at.
+  if (!m.charge->laid) return;
+  e.r.owner = gc::kRtcwEntityWorld;  // nobody's now: whoever laid it can reach it too
+  if (!r.game.single()) return;
+  // Small enough to need aiming at.
   constexpr float kHalf = 4;
   constexpr int32_t kTough = 5;
-  e.r.owner = gc::kRtcwEntityWorld;
   e.r.mins = {-kHalf, -kHalf, 0};
   e.r.maxs = {kHalf, kHalf, 2 * kHalf};
   m.health = kTough;
   g3::space_link(r.space, e);
 }
 
+// Unarmed dynamite in its last moments sinks into the ground: false once it is gone.
+bool lies_on(RtcwGameRules& r, RtcwMissileInAir& m) {
+  constexpr int32_t kSinksMs = 1500;
+  constexpr float kPerMs = 0.01f;
+  const int32_t left = m.bursts_ms - r.game.level_time;
+  if (left > kSinksMs) return true;
+  RtcwEnt& e = r.game.ents[size_t(m.entity)];
+  e.r.contents = 0;
+  e.s.pos.kind = gc::kRtcwTrStationary;
+  e.s.pos.base[2] -= kPerMs * float(r.game.level_time - r.game.previous_time);
+  return left > 0;
+}
+
 // One frame of one missile; false when it is gone at once.
 bool go_on(RtcwGameRules& r, RtcwMissileInAir& m) {
   RtcwEnt& e = r.game.ents[size_t(m.entity)];
+  if (m.unarmed && !lies_on(r, m)) return false;
+  if (m.unarmed && e.r.contents == 0) {  // it sinks, and strikes nothing on the way
+    e.r.origin = {e.s.pos.base[0], e.s.pos.base[1], e.s.pos.base[2]};
+    g3::space_link(r.space, e);
+    return true;
+  }
   if (!m.lid) warn(r, m);
   RtcwFlight flight = rtcw_missile_flight(e);
   sh::Vec3f way = g3::path_at(path_of(e.s.pos), r.game.level_time) - flight.at;
@@ -171,24 +204,13 @@ bool go_on(RtcwGameRules& r, RtcwMissileInAir& m) {
     e.s.ground_entity = gc::kRtcwEntityNone;
   }
   if (r.game.level_time < m.bursts_ms) return true;
-  if (m.lid) return false;
+  if (m.lid || m.trail) return false;
+  if (m.calls) {
+    rtcw_match_call_bombs(r, m);
+    return true;
+  }
   burn_out(r, m);
   return true;
-}
-
-// Whether the blast's middle sees the box from `lo` to `hi`: its middle, or a little to a side.
-bool reaches(const RtcwGameRules& r, sh::Vec3f from, const RtcwEnt& e, int32_t entity) {
-  constexpr float kAside = 15;
-  static constexpr std::array<std::array<float, 2>, 5> kLooks = {
-      {{0, 0}, {kAside, kAside}, {kAside, -kAside}, {-kAside, kAside}, {-kAside, -kAside}}};
-  const sh::Vec3f middle = (e.r.absmin + e.r.absmax) * 0.5f;
-  for (size_t i = 0; i < kLooks.size(); ++i) {
-    const sh::Vec3f to = middle + sh::Vec3f{kLooks[i][0], kLooks[i][1], 0};
-    const RtcwTrace way = g3::space_trace(r.space, r.game.ents.data(), from, {}, {}, to,
-                                          gc::kRtcwEntityNone, gc::kRtcwMaskSolid);
-    if (way.fraction == 1 || (i == 0 && way.entity == entity)) return true;
-  }
-  return false;
 }
 
 // How far `at` lies outside the entity's box.
@@ -213,8 +235,9 @@ void fly_straight(const RtcwGameRules& r, RtcwFlight& go, sh::Vec3f from, sh::Ve
   put(go.path.delta, whole(speed));
 }
 
-// `m` in the world, on its way.
-void send(RtcwGameRules& r, RtcwMissileInAir& m, const RtcwFlight& go) {
+}  // namespace
+
+RtcwEnt& rtcw_missile_send(RtcwGameRules& r, RtcwMissileInAir& m, const RtcwFlight& go) {
   RtcwEnt& e = rtcw_borrow(r);
   m.entity = e.s.number;
   e.s.type = kRtcwTypeMissile;
@@ -224,12 +247,11 @@ void send(RtcwGameRules& r, RtcwMissileInAir& m, const RtcwFlight& go) {
   e.r.origin = go.at;
   e.r.owner = m.shooter;
   e.r.sv_flags = kRtcwSvUseCurrentOrigin | kRtcwSvBroadcast;
-  if (m.charge->weapon == gc::kRtcwWeaponDynamite) e.r.contents = gc::kRtcwCorpse;
+  if (m.charge->laid) e.r.contents = gc::kRtcwCorpse;
   g3::space_link(r.space, e);
   r.missiles.push_back(m);
+  return e;
 }
-
-}  // namespace
 
 void rtcw_launch(RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge) {
   constexpr float kTubeRight = 10, kTubeDown = 10, kKick = 64, kStraight = 16;
@@ -253,7 +275,7 @@ void rtcw_launch(RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge) {
                              .slot = slot},
                             charge.weapon, r.game.level_time);
     if (gasses(r, slot)) m.load.blast = 0;
-    if (charge.weapon == gc::kRtcwWeaponDynamite && !cast)
+    if (charge.laid && !cast)
       r.out.push_back({slot, "dp " + std::to_string((m.bursts_ms - r.game.level_time) / 1000)});
   } else {
     sh::Vec3f aim = way.forward;
@@ -270,7 +292,7 @@ void rtcw_launch(RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge) {
     fly_straight(r, go, whole(body.r.origin + high + tube), aim * m.load.speed);
   }
 
-  send(r, m, go);
+  rtcw_missile_send(r, m, go);
 }
 
 void rtcw_launch_from(RtcwGameRules& r, int32_t entity, sh::Vec3f at, sh::Vec3f way,
@@ -282,11 +304,18 @@ void rtcw_launch_from(RtcwGameRules& r, int32_t entity, sh::Vec3f at, sh::Vec3f 
   m.bursts_ms = r.game.level_time + gc::rtcw_sp_fuse(charge, 0);
   RtcwFlight go;
   fly_straight(r, go, at, way * m.load.speed);
-  send(r, m, go);
+  rtcw_missile_send(r, m, go);
+}
+
+void rtcw_missile_crushed(RtcwGameRules& r, int32_t entity) {
+  for (RtcwMissileInAir& m : r.missiles) {
+    if (m.entity != entity || m.burst_at >= 0) continue;
+    m.burst_at = r.game.level_time - kToldMs - 1;  // spent, with nothing to tell
+    g3::space_unlink(r.space, r.game.ents[size_t(entity)]);
+  }
 }
 
 void rtcw_missiles_frame(RtcwGameRules& r) {
-  constexpr int32_t kToldMs = 1000;
   const int32_t now = r.game.level_time;
   // A burst harms and sets off, but launches nothing: the list keeps its length here.
   for (RtcwMissileInAir& m : r.missiles) {
@@ -299,6 +328,12 @@ void rtcw_missiles_frame(RtcwGameRules& r) {
   std::erase_if(r.missiles, [](const RtcwMissileInAir& m) { return m.entity < 0; });
 }
 
+RtcwMissileInAir* rtcw_missile_at(RtcwGameRules& r, int32_t entity) {
+  for (RtcwMissileInAir& m : r.missiles)
+    if (m.entity == entity && m.burst_at < 0) return &m;
+  return nullptr;
+}
+
 bool rtcw_missile_shot(RtcwGameRules& r, int32_t entity, int32_t damage) {
   constexpr int32_t kSparkMs = 10;
   const auto m = std::find_if(r.missiles.begin(), r.missiles.end(),
@@ -307,6 +342,21 @@ bool rtcw_missile_shot(RtcwGameRules& r, int32_t entity, int32_t damage) {
   m->health = std::max(m->health - damage, 0);
   if (m->health == 0) m->bursts_ms = r.game.level_time + kSparkMs;
   return true;
+}
+
+bool rtcw_open_between(const RtcwGameRules& r, sh::Vec3f from, int32_t entity) {
+  constexpr float kAside = 15;
+  static constexpr std::array<std::array<float, 2>, 5> kLooks = {
+      {{0, 0}, {kAside, kAside}, {kAside, -kAside}, {-kAside, kAside}, {-kAside, -kAside}}};
+  const RtcwEnt& e = r.game.ents[size_t(entity)];
+  const sh::Vec3f middle = (e.r.absmin + e.r.absmax) * 0.5f;
+  for (size_t i = 0; i < kLooks.size(); ++i) {
+    const sh::Vec3f to = middle + sh::Vec3f{kLooks[i][0], kLooks[i][1], 0};
+    const RtcwTrace way = g3::space_trace(r.space, r.game.ents.data(), from, {}, {}, to,
+                                          gc::kRtcwEntityNone, gc::kRtcwMaskSolid);
+    if (way.fraction == 1 || (i == 0 && way.entity == entity)) return true;
+  }
+  return false;
 }
 
 void rtcw_blast(RtcwGameRules& r, const RtcwBlast& blast) {
@@ -326,7 +376,7 @@ void rtcw_blast(RtcwGameRules& r, const RtcwBlast& blast) {
     if (!body && e.s.type != kRtcwTypeMissile && !rtcw_break_frail(r, entity)) continue;
     const sh::Vec3f away = e.r.origin - blast.at;
     const float far = brush ? outside(blast.at, e) : sh::length(away);
-    if (far >= std::max(blast.reach, 1.0f) || !reaches(r, blast.at, e, entity)) continue;
+    if (far >= std::max(blast.reach, 1.0f) || !rtcw_open_between(r, blast.at, entity)) continue;
     const int32_t damage = gc::rtcw_blast_at(blast.damage, blast.reach, far);
     if (!body) {
       if (!rtcw_break_harm(r, entity, blast.shooter, damage, blast.cause, gc::kRtcwEntityWorld))

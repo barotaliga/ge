@@ -68,6 +68,39 @@ TEST(adler32_is_the_rfc_one) {
   CHECK(ge::core::adler32(bytes_of("Wikipedia").data(), 9) == 0x11E60398u);
 }
 
+// Summed a block at a time and reduced rarely, it is still the byte-by-byte definition: at sizes
+// round a block and a run of blocks, on the bytes that make the sums largest, from the largest
+// start.
+TEST(adler32_is_the_same_at_any_length) {
+  const auto slow = [](const std::vector<uint8_t>& in, uint32_t a) {
+    uint32_t lo = a & 0xFFFFu, hi = a >> 16;
+    for (const uint8_t b : in) {
+      lo = (lo + b) % 65521u;
+      hi = (hi + lo) % 65521u;
+    }
+    return hi << 16 | lo;
+  };
+  const uint32_t most = 65520u << 16 | 65520u;
+  for (const size_t n : {0, 1, 31, 32, 33, 5535, 5536, 5537, 5567, 5568, 11072, 70001}) {
+    std::vector<uint8_t> full(n, 255), mixed(n);
+    for (size_t i = 0; i < n; ++i) mixed[i] = static_cast<uint8_t>(i * 167 + (i >> 8));
+    for (const auto& in : {full, mixed})
+      for (const uint32_t start : {1u, most})
+        CHECK(ge::core::adler32(in.data(), n, start) == slow(in, start));
+  }
+}
+
+TEST(a_zlib_stream_past_the_most_allowed_is_refused) {
+  const std::vector<uint8_t> in(1000, 7);
+  ge::core::DeflateStream s;
+  std::vector<uint8_t> z;
+  ge::core::deflate_sync(s, in, z);
+  ge::core::deflate_finish(s, z);
+  const auto back = ge::core::inflate_zlib(z, in.size());
+  CHECK(back && *back == in);
+  CHECK(!ge::core::inflate_zlib(z, in.size() - 1));
+}
+
 TEST(a_stream_fed_in_pieces_reads_back_as_zlib_and_gzip) {
   for (const auto wrap : {ge::core::DeflateWrap::zlib, ge::core::DeflateWrap::gzip}) {
     ge::core::DeflateStream s;

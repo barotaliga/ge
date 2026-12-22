@@ -12,6 +12,10 @@
 // item that gives the weapon says; 0 for a weapon no item gives, whose shots then come from slot
 // 0).
 //
+// The rows are the ones a match is played with: each machine pistol keeps a reserve of its own, so
+// running one dry leaves the pistol's rounds alone, and the venom gun overheats after a second and
+// a quarter of firing.
+//
 // ge:summary Return to Castle Wolfenstein's multiplayer weapon numbers and ammunition rows
 // ge:keywords rtcw rtcw-weapons multiplayer weapon-number ammo-table clip reload fire-delay
 // ge:keywords next-shot overheat cool-rate alternate-weapon clip-slot ammo-slot rtcw_mp_weapon

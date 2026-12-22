@@ -11,11 +11,15 @@
 // - **Water** over the head for 12 seconds, then harm every second, 4 and rising to 15, which no
 //   armour keeps out. **Lava**, by how deep it is stood in.
 //
+// - **Crushed** (`rtcw_crushed`): a door that meets a body on its way takes a little from it, a
+//   swinging one all from the dead; a scripted mover stops for no one and kills; what swings to
+//   and fro kills too. An item or a grenade in the way is gone.
+//
 // The rules' frame runs `rtcw_perils_frame` once everyone has moved.
 //
 // ge:summary Return to Castle Wolfenstein's fire, lightning, falls, drowning and lava on a body
 // ge:keywords rtcw burning on-fire flamethrower tesla lightning cld spirit debris fall-damage
-// ge:keywords drowning air lava perils
+// ge:keywords crushed crusher door-damage drowning air lava perils
 // ge:skill shooter
 // ge:test tests/rtcw_game_perils_test.cpp
 #pragma once
@@ -51,5 +55,12 @@ void rtcw_peril_moved(RtcwGameRules& r, int32_t slot, int32_t depth, int32_t liq
 // A client's `cld` words, the first of them that; false when they say nothing.
 bool rtcw_peril_told(RtcwGameRules& r, const std::vector<std::string_view>& words);
 void rtcw_perils_frame(RtcwGameRules& r);
+
+// The part `by` came upon `entity` and could not push it on.
+struct RtcwCrush {
+  int32_t entity = 0, by = 0;
+};
+inline constexpr int32_t kRtcwCrushed = 99999;  // what kills whatever it meets
+void rtcw_crushed(RtcwGameRules& r, const RtcwCrush& c);
 
 }  // namespace shooters_edge::server

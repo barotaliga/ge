@@ -102,7 +102,7 @@ void hang(RtcwGameRules& r, const RtcwDevice& d, std::string_view tag) {
 void light_trail(RtcwGameRules& r, const RtcwDevice& d) {
   RtcwEnt& e = ent_of(r, d.entity);
   hang(r, d, d.hangs_on == 1 ? "tag_engine1" : "tag_engine2");
-  e.s.type = kRtcwTypeFireTrail;
+  e.s.type = rtcw_type_of(r, kRtcwTypeFireTrail);
   e.s.model = rtcw_file_number(r, kRtcwSpTextModels, "models/ammo/rocket/rocket.md3");
   g3::space_link(r.space, e);
 }
@@ -190,7 +190,8 @@ bool rtcw_device_use(RtcwGameRules& r, int32_t entity) {
       if (e.s.type != 0)
         e.s.type = 0;
       else
-        e.s.type = d->kind == kRtcwSpawnMiscTagemitter ? kRtcwTypeEmitter : kRtcwTypeFireTrail;
+        e.s.type = rtcw_type_of(
+            r, d->kind == kRtcwSpawnMiscTagemitter ? kRtcwTypeEmitter : kRtcwTypeFireTrail);
       g3::space_link(r.space, e);
       break;
   }

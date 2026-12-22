@@ -146,7 +146,7 @@ void carry(RtcwGameRules& r, RtcwFurniture& f) {
   rest(e, r.game.ents[size_t(slot)].r.origin);
   e.r.angles = {0, r.game.clients[size_t(slot)].view_angles[1], 0};
   e.s.apos.base[1] = e.r.angles.y;
-  e.s.type = kRtcwTypeCarried;
+  e.s.type = rtcw_type_of(r, kRtcwTypeCarried);
   e.s.other_entity = slot + 1;
   e.s.frame = f.held_frame;
   e.s.density = std::max(e.s.density, 1);

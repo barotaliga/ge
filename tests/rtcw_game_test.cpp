@@ -28,11 +28,11 @@ TEST(a_single_player_level_begins_with_every_slot_and_its_half_of_each_entity) {
   CHECK(g.space == nullptr);
 }
 
-TEST(a_multiplayer_level_keeps_no_single_player_half) {
+TEST(a_multiplayer_level_has_room_for_every_entity_of_the_map) {
   sv::RtcwGame g;
   sv::rtcw_game_begin(g, 5, 0);
   CHECK(!g.single());
-  CHECK(g.sp.empty());
+  CHECK(g.sp.size() == g.ents.size());
   CHECK(g.ents.size() == size_t(gc::kRtcwMaxEntities));
 }
 

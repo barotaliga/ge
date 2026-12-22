@@ -180,6 +180,28 @@ TEST(drinks_books_and_keys_are_kept) {
   CHECK(offered(ps, "key_binocs") && ps.stats[gc::kRtcwStatKeys] == 1 << gc::kRtcwKeyBinocs);
 }
 
+TEST(a_held_bottle_heals_and_a_held_book_opens) {
+  Floor f("");
+  gc::RtcwPlayerState& ps = f.player();
+  ps.stats[gc::kRtcwStatHealth] = 60;
+  ps.holdable[gc::kRtcwHoldWine] = 3;
+  ps.holdable[gc::kRtcwHoldBook2] = 1;
+  const auto use = [&](int32_t held) {
+    f.stand(0);
+    gc::RtcwCommand cmd;
+    cmd.buttons = gc::kRtcwButtonUseHoldable;
+    cmd.holdable = uint8_t(held);
+    cmd.server_time = ps.command_time + 50;
+    sv::rtcw_rules_move(*f.r, 0, cmd);
+  };
+  use(gc::kRtcwHoldWine);
+  CHECK(ps.stats[gc::kRtcwStatHealth] == 85 && ps.holdable[gc::kRtcwHoldWine] == 2);
+  use(gc::kRtcwHoldWine);
+  CHECK(ps.stats[gc::kRtcwStatHealth] == 100);
+  use(gc::kRtcwHoldBook2);
+  CHECK(f.heard(sv::kRtcwSpEventBook, 2) && ps.holdable[gc::kRtcwHoldBook2] == 1);
+}
+
 TEST(the_maps_items_fall_to_the_floor_and_are_walked_over) {
   Floor t(thing("weapon_mauserRifle", "\"count\" \"15\"") +
           thing("item_health", R"("spawnflags" "1")", 400));

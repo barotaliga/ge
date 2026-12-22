@@ -112,7 +112,11 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
     for (var k = 0u; k < cell.y; k++) {
       var l: vec3f;
       let i = light_grid.refs[cell.x + k];
-      let e = lamp_irradiance(i, in.rel, &l) * lamp_shadow(i, in.rel, face, in.position.xyz);
+      var e = lamp_irradiance(i, in.rel, &l);
+      if (all(e == vec3f(0.0))) {
+        continue;  // out of its reach or its cone: nothing to shade nor shadow
+      }
+      e *= lamp_shadow(i, in.rel, face, in.position.xyz);
       let hl = normalize(l + v);
       let masked = smith_g1(cos_v, mss) * smith_g1(dot(face, l), mss);
       glint += e * (fresnel(dot(v, hl)) * beckmann(dot(face, hl), mss) / (4.0 * cos_v) * masked *
