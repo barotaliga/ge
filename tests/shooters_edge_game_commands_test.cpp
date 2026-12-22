@@ -5,7 +5,8 @@
 //
 // ge:summary Tests: cmd and Quake II's words from the window's console, TAB left to Quake II
 // ge:keywords cmd game-commands q2 score inven console-words test weapnext weapprev
-// ge:keywords window-words title gamemap unknown-words listen_rules_word listen_save listen_take_autosave
+// ge:keywords window-words title gamemap unknown-words listen_rules_word
+// ge:keywords listen_save listen_take_autosave
 // ge:skill testing shooter console
 #include <memory>
 #include <string>
