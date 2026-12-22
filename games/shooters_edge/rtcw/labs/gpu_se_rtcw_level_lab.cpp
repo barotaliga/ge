@@ -50,6 +50,8 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
+#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
@@ -669,12 +671,14 @@ void run(gl::Lab& lab) {
     picture.classic = classic;
     ge::console::Console con;
     cl::add_rtcw_map_cvars(con.cvars(), picture.q3fx);
+    cl::add_rtcw_blood_cvar(con.cvars(), picture.q3fx);
+    cl::add_rtcw_effect_cvars(con.cvars(), cl::rtcw_effects());
     if (!classic) {
       shooters_edge::look::add_picture_cvars(con, picture);
       shooters_edge::menu::add_quality(con);
-      con.execute(lab.arg("cvars"));
-      con.execute(lab.cvars());
     }
+    con.execute(lab.arg("cvars"));
+    if (!classic) con.execute(lab.cvars());
     cl::ModelLoad models;
     models.names = level.book.brushes;
     models.listed = level.book.models;
@@ -779,7 +783,8 @@ const gl::LabSpec kSpec{
         {"looks", "both", "both | classic | modern"},
         {"width", "640", "the frame's width"},
         {"height", "480", "the frame's height"},
-        {"cvars", "", "console lines for the modern look's picture (\"r_quality 5\")"},
+        {"cvars", "",
+         "console lines: the game's settings, and the modern look's (\"r_quality 5\")"},
     },
     "",
     run,
