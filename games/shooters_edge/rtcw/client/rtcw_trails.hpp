@@ -10,8 +10,9 @@
 //   where the flight was at that moment, so a trail is the same at any frame rate.
 // - **Quiet** while it lies still or is under water, a marker's dye and a jet's flame excepted.
 // - A flight first told starts its trail then; one no longer told leaves its trail to fade.
-// - **Ribbons** hang between joints a second old at most, widening from 2 to 20 units and fading;
-//   the newest joint is clear, and so is a ribbon the eye comes within 64 units of.
+// - **Ribbons** hang between joints that age as each says (a grenade's a second, widening from 2
+//   to 20 units), fading; the newest joint is clear, and so is one the eye comes within 64 units
+//   of. Sparks and chips of a blast (rtcw_hits.hpp) leave theirs here too.
 //
 // ge:summary Missiles' smoke, grenades' ribbons, markers' dye and flames laid as they fly
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw_trails trail smoke rocket grenade ribbon dye
@@ -67,8 +68,12 @@ struct RtcwRibbon {
     int32_t made_ms = 0;
     float along = 0;  // how far along its picture
     bool clear = false;
+    // How it ages: how long, how wide at each end of that, and how strong at first.
+    int32_t for_ms = 1000;
+    float wide = 2, widened = 20, strength = 0.3f;
   };
   std::vector<Joint> joints;  // the oldest first
+  bool spark = false;         // drawn as a spark's streak, one picture long, however near
 };
 
 struct RtcwTrailLight {
@@ -99,8 +104,13 @@ void step_rtcw_trails(RtcwTrails& trails, std::span<const RtcwSceneFlight> fligh
 struct RtcwRibbonPiece {
   float corners[4][3] = {};
   float along[2] = {};       // the picture's place at each end
-  uint8_t strength[2] = {};  // 0 .. 255, of black
+  uint8_t strength[2] = {};  // 0 .. 255
+  bool spark = false;        // else of black smoke
 };
+
+// A joint hung at `at` now, aging as `like` says, on the ribbon of row `*ribbon` (-1: a new one).
+void add_rtcw_joint(RtcwTrails& trails, int32_t* ribbon, const float (&at)[3],
+                    const RtcwRibbon::Joint& like, bool spark = false);
 
 void rtcw_ribbon_strip(const RtcwRibbon& ribbon, const RtcwGlowEye& eye, int32_t now_ms,
                        std::vector<RtcwRibbonPiece>* out);

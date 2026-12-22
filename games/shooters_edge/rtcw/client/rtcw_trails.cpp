@@ -19,8 +19,6 @@ namespace {
 namespace core = ge::core;
 using Kind = RtcwTrailKind;
 
-constexpr int32_t kJointMs = 1000;  // a ribbon's joint lasts
-constexpr float kJointNew = 2, kJointOld = 20, kJointStrength = 0.3f;
 constexpr float kPictureLong = 4;        // a ribbon's picture is this many times as long as wide
 constexpr float kNear = 64, kFar = 256;  // a ribbon nearer the eye than kFar thins out
 
@@ -95,26 +93,6 @@ void drop_dye(Dropping& d, const float (&at)[3]) {
   p.colour[3] = 127;
 }
 
-void add_joint(RtcwTrails& trails, RtcwTrails::Laid& laid, const float (&at)[3]) {
-  if (laid.ribbon < 0) {
-    const auto free = std::find_if(trails.ribbons.begin(), trails.ribbons.end(),
-                                   [](const RtcwRibbon& r) { return r.joints.empty(); });
-    laid.ribbon = static_cast<int32_t>(free - trails.ribbons.begin());
-    if (free == trails.ribbons.end()) trails.ribbons.emplace_back();
-  }
-  RtcwRibbon& ribbon = trails.ribbons[static_cast<size_t>(laid.ribbon)];
-  RtcwRibbon::Joint j;
-  std::copy_n(at, 3, j.at);
-  j.made_ms = trails.now_ms;
-  j.clear = ribbon.joints.empty();
-  if (!j.clear) {
-    const RtcwRibbon::Joint& before = ribbon.joints.back();
-    const float way[3] = {at[0] - before.at[0], at[1] - before.at[1], at[2] - before.at[2]};
-    j.along = before.along + length(way) / kPictureLong / kJointOld;
-  }
-  ribbon.joints.push_back(j);
-}
-
 void drop_at(Dropping& d, RtcwTrails::Laid& laid) {
   const RtcwSceneFlight& f = d.flight;
   const ge::shooter::Vec3f on = ge::gen3::path_at(f.path, d.at_ms);
@@ -125,7 +103,7 @@ void drop_at(Dropping& d, RtcwTrails::Laid& laid) {
     const ge::gen3::FigureAxes axes = ge::gen3::figure_axes(turned);
     for (size_t i = 0; i < 3; ++i) at[i] -= axes[1][i] * f.weave;
   }
-  if (f.trail == Kind::kRibbon) return add_joint(d.trails, laid, at);
+  if (f.trail == Kind::kRibbon) return add_rtcw_joint(d.trails, &laid.ribbon, at, {});
   if (f.trail == Kind::kDye) return drop_dye(d, at);
   const float some = unit(d.dice);
   const auto smoke = [&] {
@@ -187,11 +165,33 @@ void forget_old(RtcwTrails& trails) {
                        trails.puffs.end() - static_cast<std::ptrdiff_t>(kRtcwMostPuffs));
   for (RtcwRibbon& r : trails.ribbons)
     std::erase_if(r.joints,
-                  [now](const RtcwRibbon::Joint& j) { return now - j.made_ms >= kJointMs; });
+                  [now](const RtcwRibbon::Joint& j) { return now - j.made_ms >= j.for_ms; });
   std::erase_if(trails.laid, [&](const auto& kept) { return !kept.second.told; });
 }
 
 }  // namespace
+
+void add_rtcw_joint(RtcwTrails& trails, int32_t* ribbon, const float (&at)[3],
+                    const RtcwRibbon::Joint& like, bool spark) {
+  if (*ribbon < 0) {
+    const auto free = std::find_if(trails.ribbons.begin(), trails.ribbons.end(),
+                                   [](const RtcwRibbon& r) { return r.joints.empty(); });
+    *ribbon = static_cast<int32_t>(free - trails.ribbons.begin());
+    if (free == trails.ribbons.end()) trails.ribbons.emplace_back();
+    trails.ribbons[static_cast<size_t>(*ribbon)].spark = spark;
+  }
+  std::vector<RtcwRibbon::Joint>& joints = trails.ribbons[static_cast<size_t>(*ribbon)].joints;
+  RtcwRibbon::Joint j = like;
+  std::copy_n(at, 3, j.at);
+  j.made_ms = trails.now_ms;
+  j.clear = joints.empty() && !spark;
+  if (!joints.empty()) {
+    const RtcwRibbon::Joint& before = joints.back();
+    const float way[3] = {at[0] - before.at[0], at[1] - before.at[1], at[2] - before.at[2]};
+    j.along = before.along + length(way) / kPictureLong / j.widened;
+  }
+  joints.push_back(j);
+}
 
 void step_rtcw_trails(RtcwTrails& trails, std::span<const RtcwSceneFlight> flights, int32_t now_ms,
                       core::Rng& dice, const std::function<bool(const float (&)[3])>& in_water) {
@@ -226,9 +226,9 @@ void rtcw_ribbon_strip(const RtcwRibbon& ribbon, const RtcwGlowEye& eye, int32_t
     float wide = 0, strength = 0;
   };
   const auto end_of = [now_ms](const RtcwRibbon::Joint& j) {
-    const float part = std::clamp(static_cast<float>(now_ms - j.made_ms) / kJointMs, 0.0f, 1.0f);
-    return End{kJointNew + (kJointOld - kJointNew) * part,
-               j.clear ? 0 : kJointStrength * (1 - part)};
+    const float part = std::clamp(
+        static_cast<float>(now_ms - j.made_ms) / static_cast<float>(j.for_ms), 0.0f, 1.0f);
+    return End{j.wide + (j.widened - j.wide) * part, j.clear ? 0 : j.strength * (1 - part)};
   };
   float most = 1;  // the last length's thinning holds for the joint it shares with the next
   for (size_t n = joints.size(); n-- > 1;) {
@@ -245,7 +245,7 @@ void rtcw_ribbon_strip(const RtcwRibbon& ribbon, const RtcwGlowEye& eye, int32_t
     const float off[3] = {side_a[0] - along[0] * on, side_a[1] - along[1] * on,
                           side_a[2] - along[2] * on};
     const float away = length(off);
-    const float here = away >= kFar ? 1 : std::max(0.0f, away - kNear) / kFar;
+    const float here = away >= kFar || ribbon.spark ? 1 : std::max(0.0f, away - kNear) / kFar;
     from.strength = std::min({from.strength, most, here});
     to.strength = std::min(to.strength, here);
     most = here;
@@ -263,7 +263,13 @@ void rtcw_ribbon_strip(const RtcwRibbon& ribbon, const RtcwGlowEye& eye, int32_t
       piece.corners[3][i] = b.at[i] + 0.5f * to.wide * up[i];
     }
     piece.along[0] = a.along, piece.along[1] = b.along;
-    const bool newest = n + 1 == joints.size();
+    piece.spark = ribbon.spark;
+    if (ribbon.spark) {
+      const auto all = static_cast<float>(joints.size() - 1);
+      piece.along[0] = static_cast<float>(n) / all,
+      piece.along[1] = static_cast<float>(n - 1) / all;
+    }
+    const bool newest = n + 1 == joints.size() && !ribbon.spark;
     piece.strength[0] = newest ? uint8_t{0} : static_cast<uint8_t>(from.strength * 255);
     piece.strength[1] = static_cast<uint8_t>(to.strength * 255);
     // Where two lengths meet, they meet halfway.
