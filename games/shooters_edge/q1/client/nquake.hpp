@@ -63,10 +63,11 @@ struct NquakePreset {
   bool laid = false;    // the pack ran while it was on, this session
   int passed_over = 0;  // the last run's lines for settings this game does not have
 
-  // The start's step before the player's files: the pack when they leave the setting on.
+  // Before the player's files: the pack when they, or the setting as it stands (a change to Quake
+  // from another game), leave it on. Nothing in a game without the setting.
   void under_player(ge::console::Console& con, std::span<const std::filesystem::path> files);
-  // `under_player` as a start's hook (client/install_configs.hpp's `under_player`), once a session:
-  // a game loaded later whose own settings turn it on runs it under them too.
+  // `under_player` as a hook (client/install_configs.hpp's `under_player`): the start's, and every
+  // game change's, which lays the game's defaults afresh.
   std::function<void(std::span<const std::filesystem::path>)> under(ge::console::Console& con);
   // On and not run yet: the pack now, over the settings as they stand. Off: run again when it is
   // next turned on.

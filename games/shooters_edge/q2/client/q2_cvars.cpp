@@ -284,6 +284,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
     // Its stamps on every console line, not only chat's (the classic layer's `con_timestamps`).
     v.bind({.name = "con_timestamps",
             .fallback = "0",
+            .flags = con::kArchive,
             .help = "Whether every console line begins with the time it came.",
             .kind = con::CvarKind::boolean,
             .values = "0: no time (the default); 1: the time, hours, minutes and seconds",
@@ -344,6 +345,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   if (b.menu != nullptr) {
     v.bind({.name = "ui_sortservers",
             .fallback = "0",
+            .flags = con::kArchive,
             .help = "How JOIN A GAME sorts its servers: by one column, either way.",
             .kind = con::CvarKind::integer,
             .min = -5,
@@ -356,6 +358,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   if (b.menu != nullptr)
     v.bind({.name = "ui_scale",
             .fallback = "0",
+            .flags = con::kArchive,
             .help = "How large the menus are drawn.",
             .min = 0,
             .max = 10,
@@ -366,6 +369,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   if (b.items_still != nullptr)
     v.bind({.name = "cl_nobob",
             .fallback = "0",
+            .flags = con::kArchive,
             .help = "Whether the items the game makes float rise and sink as they lie.",
             .kind = con::CvarKind::boolean,
             .values = "0: they float (the default); 1: they lie still"},
@@ -384,6 +388,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   if (b.crouch != nullptr)
     v.bind({.name = "cl_predict_crouch",
             .fallback = "1",
+            .flags = con::kArchive,
             .help = "Whether the eye's height is predicted with your moves on a server joined, so "
                     "ducking lowers the view at once.",
             .kind = con::CvarKind::integer,
@@ -396,6 +401,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   if (b.noskins != nullptr)
     v.bind({.name = "cl_noskins",
             .fallback = "0",
+            .flags = con::kArchive,
             .help = "Whether players are drawn in their own figures and skins.",
             .kind = con::CvarKind::integer,
             .min = 0,
