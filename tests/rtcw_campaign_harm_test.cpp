@@ -147,6 +147,10 @@ TEST(who_may_harm_whom) {
         sv::rtcw_campaign_may_harm(soldiers.c, 1, 0));
   Post lopers("ai_loper", "", "ai_loper");
   CHECK(!sv::rtcw_campaign_may_harm(lopers.c, 1, 2) && sv::rtcw_campaign_may_harm(lopers.c, 0, 1));
+  // Both hum from the moment they join; a soldier makes no such sound.
+  CHECK(lopers.c.scene.loops.size() == 2 &&
+        lopers.c.scene.loops[0].sound == "sound/world/electloop.wav" &&
+        soldiers.c.scene.loops.empty());
   Post spared("ai_soldier",
               "hans\n{\nspawn\n{\nnoaidamage on\nwait 1000\nnoaidamage off\nwait 100\n}\n}\n");
   CHECK(!sv::rtcw_campaign_may_harm(spared.c, 1, 2) && sv::rtcw_campaign_may_harm(spared.c, 2, 1));

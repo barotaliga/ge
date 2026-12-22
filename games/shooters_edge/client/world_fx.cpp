@@ -270,7 +270,8 @@ void glow_mark(FxState& s, const double at[3], const double n[3], const ge::rend
 void warp_dust(const Warp& w, const fx::Dust& d, double was, double age, uint32_t seed,
                fx::Particles* out) {
   if (w.arriving) {
-    fx::dust_in(d, was, age, arrival_time, seed, out);
+    static const fx::Landing kLanding(arrival_time);
+    fx::dust_in(d, was, age, kLanding, seed, out);
     return;
   }
   fx::dust_off(d, warp_shown(w, std::max(was, 0.0)), warp_shown(w, age), seed, out);

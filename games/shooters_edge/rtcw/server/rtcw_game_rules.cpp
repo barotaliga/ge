@@ -9,6 +9,7 @@
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <utility>
 
@@ -26,6 +27,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_cheats.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_hints.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
@@ -356,14 +358,9 @@ void use_door(RtcwGameRules& r, int32_t entity, int32_t user, RtcwDoorManner man
              heard == RtcwDoorManner::kKicked ? kDoorKickHeard : kDoorHeard);
 }
 
-// What lies ahead of the eye of the player in `slot`, no further than it reaches.
+// What lies ahead of the player in `slot` within his reach.
 RtcwTrace reach_of(const RtcwGameRules& r, int slot) {
-  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
-  const auto way = sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
-  const float(&at)[3] = r.game.ents[size_t(slot)].s.pos.base;
-  const sh::Vec3f eye =
-      sh::Vec3f{at[0], at[1], at[2] + float(ps.view_height)} + way.right * ps.lean;
-  return g3::space_trace(r.space, r.game.ents.data(), eye, {}, {}, eye + way.forward * kReach, slot,
+  return rtcw_look_ahead(r, slot, kReach,
                          gc::kRtcwSolid | gc::kRtcwBody | gc::kRtcwCorpse | gc::kRtcwTrigger);
 }
 
@@ -543,7 +540,7 @@ void spawn_block(RtcwGameRules& r, const RtcwSpEntity& e) {
     rtcw_item_spawn(r, e);
   } else if (!rtcw_ground_spawn(r, e) && !rtcw_flag_spawn(r, e) && !rtcw_break_spawn(r, e) &&
              !rtcw_mounted_spawn(r, e) && !rtcw_switch_spawn(r, e) && !rtcw_fitting_spawn(r, e) &&
-             !rtcw_device_spawn(r, e) && !rtcw_swarm_spawn(r, e)) {
+             !rtcw_device_spawn(r, e) && !rtcw_swarm_spawn(r, e) && !rtcw_dressing_spawn(r, e)) {
     rtcw_furniture_spawn(r, e);
   }
 }
@@ -740,6 +737,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   rtcw_devices_frame(r);
   if (r.game.single()) rtcw_swarms_frame(r);
   rtcw_furniture_frame(r);
+  rtcw_dressings_frame(r);
   rtcw_breaks_frame(r);
   rtcw_items_frame(r);
   open_named_doors(r);
@@ -833,6 +831,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
     hear_move(r, slot, events, cmd.buttons);
     after_move(r, slot, touched);
     if ((cmd.buttons & ~seat.last.buttons & gc::kRtcwButtonActivate) != 0) use_ahead(r, slot, cmd);
+    if (r.game.single()) rtcw_hints_look(r, slot);
   }
   seat.last = cmd;
 }
@@ -841,7 +840,19 @@ void rtcw_rules_typed(RtcwGameRules& r, int slot, const std::vector<std::string_
   if (rtcw_peril_told(r, words) || rtcw_camera_told(r, slot, words) ||
       rtcw_cheat_typed(r, slot, words))
     return;
-  if (r.set.release == gc::RtcwRelease::kMulti) rtcw_match_typed(r, slot, words);
+  if (r.set.release == gc::RtcwRelease::kMulti) {
+    rtcw_match_typed(r, slot, words);
+    return;
+  }
+  // Words a lone player has no use for are let be; others are told they are none.
+  constexpr std::array<std::string_view, 14> kLetBe = {
+      "aicast",    "say",    "say_team",   "say_limbo",  "tell", "score", "fogswitch",
+      "levelshot", "follow", "follownext", "followprev", "team", "gc",    "setspawnpt"};
+  if (words.empty() || std::ranges::any_of(kLetBe, [&](std::string_view word) {
+        return g3::same_word(word, words[0]);
+      }))
+    return;
+  r.out.push_back({slot, "print \"unknown cmd " + std::string(words[0]) + "\n\""});
 }
 
 void rtcw_rules_info(RtcwGameRules& r, int slot, std::string info) {

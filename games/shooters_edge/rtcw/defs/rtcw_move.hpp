@@ -64,6 +64,9 @@ inline constexpr int32_t kRtcwFlagIgnoreInput = 2048;
 // Single player: the hold after a saved game loads; multiplayer: the player locked in place.
 inline constexpr int32_t kRtcwFlagTimeLoad = 32768;
 
+// The entity flag of a player who looks through a scope or binoculars.
+inline constexpr int32_t kRtcwEntityZooming = 0x400000;
+
 // The stats the move reads (`RtcwPlayerState::stats`).
 inline constexpr int kRtcwStatHealth = 0, kRtcwStatHoldable = 1, kRtcwStatArmor = 2,
                      kRtcwStatKeys = 3, kRtcwStatDeadYaw = 4, kRtcwStatMaxHealth = 6,

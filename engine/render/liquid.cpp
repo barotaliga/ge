@@ -510,7 +510,6 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
   if (!drawn) {
     rec.idle(encoder, "liquid.copy");
     rec.idle(encoder, "liquid");
-    rec.idle(encoder, "liquid.air");
     return;
   }
   {
@@ -557,31 +556,29 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
     pass.DrawIndexed(kLiquidGrid * kLiquidGrid * 6);
     ++rec.current().draws;
   }
-  pass.End();
   // The air over each body with any (the heat haze over lava, the gas, a stir's plume): the scene
-  // across it seen again through the bent rays, the gas over that, in one box; a pass of its own,
-  // so its cost is read apart from the surfaces'. Then the view from under a body, over it all.
-  wgpu::RenderPassEncoder air = rec.render(encoder, desc, "liquid.air");
-  air.SetPipeline(pipelines.render(liquids.p_air));
-  air.SetBindGroup(0, frame);
+  // across it seen again through the bent rays, the gas over that, in one box. Then the view from
+  // under a body, over it all. Both read the copy, never the targets, so they draw on in the
+  // surfaces' pass: another pass would only load and store the same three targets again.
+  pass.SetPipeline(pipelines.render(liquids.p_air));
   for (const Liquids::Slot& slot : liquids.bodies) {
     const LiquidGpuBody& b = slot.staged;
     const bool haze = b.info[1] == 0 && b.fx[1] > 0;
     const bool gas = b.fume[0] > 0 || (b.fume_light[3] > 0 && b.fume[3] > 0);
     if (!slot.shown || !slot.seen || !(haze || gas)) continue;
-    air.SetBindGroup(1, slot.group);
+    pass.SetBindGroup(1, slot.group);
     for (int i = 0; i < std::max(liquids.air_draws, 1); ++i) {
-      air.Draw(36);
+      pass.Draw(36);
       ++rec.current().draws;
     }
   }
   if (liquids.eye_under >= 0) {
-    air.SetPipeline(pipelines.render(liquids.p_under));
-    air.SetBindGroup(1, liquids.bodies[static_cast<size_t>(liquids.eye_under)].group);
-    air.Draw(3);
+    pass.SetPipeline(pipelines.render(liquids.p_under));
+    pass.SetBindGroup(1, liquids.bodies[static_cast<size_t>(liquids.eye_under)].group);
+    pass.Draw(3);
     ++rec.current().draws;
   }
-  air.End();
+  pass.End();
 }
 
 }  // namespace ge::render

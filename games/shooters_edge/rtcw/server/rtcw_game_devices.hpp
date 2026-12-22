@@ -5,6 +5,8 @@
 //   the world until then.
 // - A **rocket launcher in the wall** (`shooter_rocket`) sends a rocket, as strong as the player's,
 //   at what it names (or the way it points), `random` degrees to either side, each time it is used.
+// - A **part that hangs** (`rtcw_hang`): a level script puts a truck's wheels, a saw's blade or a
+//   tank's gun on a named point of the thing that carries it.
 // - An **emitter** (`misc_tagemitter`) and a plane's two **fire trails** (`misc_firetrails`) hang
 // on
 //   a named point of a scripted mover's model: the clients are told the pair in a text. A use turns
@@ -18,6 +20,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
@@ -41,10 +44,18 @@ struct RtcwDevice {
 };
 using RtcwDevices = std::vector<RtcwDevice>;
 
+// A scripted thing that hangs on another (`rtcw_hang`).
+struct RtcwHung {
+  int32_t entity = 0, on = 0;
+};
+
 // Entity `e.number` set up from its spawn; false when it is none of these.
 bool rtcw_device_spawn(RtcwGameRules& r, const RtcwSpEntity& e);
 // It is used; false when it is none.
 bool rtcw_device_use(RtcwGameRules& r, int32_t entity);
+// Entity `entity`, a scripted thing, hangs on the point `tag` of `on`'s model from now on (a level
+// script's order): it faces as the point does and goes along with `on`.
+void rtcw_hang(RtcwGameRules& r, int32_t entity, int32_t on, std::string_view tag);
 // Each frame: what is due looked up, and what hangs on a mover taken along.
 void rtcw_devices_frame(RtcwGameRules& r);
 

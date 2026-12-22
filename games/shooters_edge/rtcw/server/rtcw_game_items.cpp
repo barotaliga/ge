@@ -169,9 +169,9 @@ float back_after(const gc::RtcwSpItem& item, bool multi) {
     case gc::kRtcwItemKey:
       return 4;
     case gc::kRtcwItemArmor:
-      return multi ? 25 : 0;
+      return multi ? 25.0f : 0.0f;
     case gc::kRtcwItemHealth:
-      return !multi ? 0 : item.quantity == kGreatHealth ? 120 : 35;
+      return !multi ? 0.0f : item.quantity == kGreatHealth ? 120.0f : 35.0f;
     default:
       return 0;
   }
@@ -441,9 +441,10 @@ void rtcw_held_used(RtcwGameRules& r, int32_t slot, int32_t events_before) {
   }
 }
 
-void rtcw_send_stats(RtcwGameRules& r) {
+bool rtcw_send_stats(RtcwGameRules& r) {
   bool can_leave = false;
   rtcw_set_text(r, kRtcwSpTextStats, rtcw_mission_stats(r.campaign.mission, can_leave));
+  return can_leave;
 }
 
 }  // namespace shooters_edge::server

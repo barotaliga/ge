@@ -206,6 +206,14 @@ double merged_half(const Cone& a, const Cone& b) {
   return half >= kPi || between < 1e-9 ? std::max({a.half, b.half, half}) : half;
 }
 
+// Whether `merged_half` is surely over `most`, asked before its arc cosine: an arc is no shorter
+// than its chord.
+bool surely_wider(const Cone& a, const Cone& b, double most) {
+  constexpr double kHair = 1e-6;  // radians: over the rounding of either way to the angle
+  const double between = 2 * most - a.half - b.half + kHair;  // further apart than this: wider
+  return between < 0 || 2 * (1 - axes_cos(a, b)) > between * between;
+}
+
 // The narrowest cone holding both `a` and `b`.
 Cone merged(const Cone& a, const Cone& b) {
   const double c = axes_cos(a, b);
@@ -243,8 +251,10 @@ void merge_narrowest(std::vector<Cone>& cones, size_t most) {
   std::iota(left.begin(), left.end(), size_t{0});
   const auto ask = [&](size_t x) {  // of the cone at place `x` in `left`
     Partner& b = best[left[x]] = {};
-    for (const size_t j : std::span(left).subspan(x + 1))
+    for (const size_t j : std::span(left).subspan(x + 1)) {
+      if (surely_wider(cones[left[x]], cones[j], b.half)) continue;
       if (const double half = merged_half(cones[left[x]], cones[j]); half < b.half) b = {half, j};
+    }
   };
   if (cones.size() > most)
     for (size_t x = 0; x < left.size(); ++x) ask(x);
@@ -258,7 +268,7 @@ void merge_narrowest(std::vector<Cone>& cones, size_t most) {
       Partner& b = best[k];
       if (k == i || b.with == i || b.with == gone) {
         ask(x);
-      } else if (k < i) {
+      } else if (k < i && !surely_wider(cones[k], cones[i], b.half)) {
         const double half = merged_half(cones[k], cones[i]);
         if (half < b.half || (half == b.half && i < b.with)) b = {half, i};
       }

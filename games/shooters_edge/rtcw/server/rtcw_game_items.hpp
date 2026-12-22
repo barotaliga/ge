@@ -102,7 +102,7 @@ bool rtcw_item_use(RtcwGameRules& r, int32_t entity);
 bool rtcw_item_crushed(RtcwGameRules& r, int32_t entity);
 // The held things the client in `slot` used since its state counted `events_before`.
 void rtcw_held_used(RtcwGameRules& r, int32_t slot, int32_t events_before);
-// The mission's figures sent anew to the clients.
-void rtcw_send_stats(RtcwGameRules& r);
+// The mission's figures sent anew to the clients; true when they let the player leave.
+bool rtcw_send_stats(RtcwGameRules& r);
 
 }  // namespace shooters_edge::server
