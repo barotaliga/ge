@@ -259,9 +259,9 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
       v.density = rows.lava_density;
       v.falloff = rows.lava_falloff;
       v.albedo[0] = 0.5, v.albedo[1] = 0.42, v.albedo[2] = 0.36;
-      // Dimmed with the melt under it, and further, as a look along the lake adds up metres of it:
-      // left as bright, the haze was a white band that hid the crust (fact3).
-      const double share = std::pow(lava_share(s.map.family), 1.7);
+      // Dimmed with the melt under it: left as bright, a lake seen along its haze was a white band
+      // that hid the crust (fact3).
+      const double share = lava_share(s.map.family);
       for (int k = 0; k < 3; ++k) v.glow[k] = rows.lava_glow[k] * share;
       v.wind[1] = 0.5;
       v.flicker = rows.lava_flicker;
