@@ -160,10 +160,14 @@ inline constexpr double kRippleShortestM = 0.04;
 // After the world's veil: the water's views of the map, the flames, `over`'s see-through faces
 // (brush/app/bsp_draw.hpp's encode_bsp_over; null: none), the water and the liquids. The
 // see-through faces after the flames, as the engine's water is: a flame behind a teleporter's face
-// is seen through it, never drawn over it.
-void encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
-                   ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                   const ge::render::FrameTargets& targets, const ge::render::FrameGroup& frame,
-                   const ge::brush::app::BspDraw* over);
+// is seen through it, never drawn over it. True: nothing see-through or liquid is on the screen,
+// and the flames are left for the pass the smoke and the sparks share (`draw_extras_flames`).
+[[nodiscard]] bool encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
+                                 ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                                 const ge::render::FrameTargets& targets,
+                                 const ge::render::FrameGroup& frame,
+                                 const ge::brush::app::BspDraw* over);
+void draw_extras_flames(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
+                        ge::render::OverPass& over, const wgpu::BindGroup& frame);
 
 }  // namespace shooters_edge::client

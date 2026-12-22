@@ -85,11 +85,11 @@ struct BspCull {
   bool into_water_made = false;
 };
 
-// Whether a sky face of this frame's set can be on screen (after prepare_bsp_cull; `planes` as
-// box_may_show's). True too where the set is no answer: an eye in the solid or outside the map sees
-// past the faces.
-bool sky_may_show(const BspCull& cull, const Scene& scene, const float planes[5][4],
-                  const double eye[3]);
+// Whether a face of `kinds` (a bit a Kind) in this frame's set can be on screen (after
+// prepare_bsp_cull; `planes` as box_may_show's). True too where the set is no answer: an eye in the
+// solid or outside the map sees past the faces.
+bool kinds_may_show(const BspCull& cull, const Scene& scene, uint32_t kinds,
+                    const float planes[5][4], const double eye[3]);
 
 // What the last frame's cull did, in chunks (faces).
 struct CullStats {

@@ -62,6 +62,10 @@ override kDirt: bool = false;
 override kLens: bool = false;
 override kMotionBlur: bool = false;
 override kDof: bool = false;
+// The passing effects a frame seldom has (the smaller view, the ripple, the arrival, the edge
+// blend): each off by its uniform, and all compiled out of the pipeline a frame without any draws
+// with (render/post.cpp), for code a pixel never runs still costs it.
+override kPassing: bool = true;
 
 const kBlurTaps: i32 = 6;     // the gather's most taps along the motion
 const kBlurMost: f32 = 0.04;  // the longest streak, a share of the picture's height
@@ -319,7 +323,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   var uv = in.position.xy / size;
   var p = vec2i(in.position.xy);
   var whole = true;
-  if (look.h.z > 0.0 || look.h.w > 0.0) {  // THE VIEW IN A SMALLER RECTANGLE, black round it
+  if (kPassing && (look.h.z > 0.0 || look.h.w > 0.0)) {  // THE VIEW IN A SMALLER RECTANGLE, black round it
     uv = (uv - look.h.xy) / (vec2f(1.0) - look.h.zw);
     if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) {
       return vec4f(0.0, 0.0, 0.0, 1.0);
@@ -332,7 +336,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   if (!whole) {  // the whole picture shrunk: read between its pixels
     base = textureSampleLevel(hdr, lin, uv, 0.0).rgb;
   }
-  if (look.g.x > 0.0) {  // THE RIPPLE: across by the height, down by the width, `g.y` waves
+  if (kPassing && look.g.x > 0.0) {  // THE RIPPLE: across by the height, down by the width, `g.y` waves
     let w = 6.2831853 * look.g.y;
     let at = uv + look.g.x * vec2f(sin(uv.y * w + look.g.z), sin(uv.x * w + look.g.z));
     base = textureSampleLevel(hdr, lin, clamp(at, vec2f(0.0), vec2f(1.0)), 0.0).rgb;
@@ -350,7 +354,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   if (kDof) {
     c = defocused(uv, c, size);
   }
-  if (look.e.x > 0.0 || look.e.w > 0.0 || look.e.z > 0.0) {
+  if (kPassing && (look.e.x > 0.0 || look.e.w > 0.0 || look.e.z > 0.0)) {
     c = arrived(uv, c, size, e);
   }
   var glow = vec3f(0.0);  // the light the dirt shows: the glow past white, and the lens's
@@ -387,7 +391,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   }
   var o = graded(linear_to_srgb(t));
   o = mix(o, look.d.rgb, look.d.a);
-  if (look.i.a > 0.0) {  // THE EDGE BLEND: a frame round the view, fading inward (edge_blend_share)
+  if (kPassing && look.i.a > 0.0) {  // THE EDGE BLEND: a frame round the view, fading inward (edge_blend_share)
     var share = look.i.a;
     if (look.j.x > 0.0) {
       let px = size * (vec2f(1.0) - look.h.zw);  // the view's own size

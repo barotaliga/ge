@@ -716,17 +716,27 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       const GpuLight& g = d.frame_lights[i];
       moment[moments++] = {g.pos[0], g.pos[1], g.pos[2], g.pos[3]};
     }
-    prepare_bsp_cull(device, d.cull, s, view.eye, o.pvs && !see_through_any(o), d.areas, own_water,
-                     {.facing_only = o.cull_facing_only,
-                      .no_frustum = o.no_frustum,
-                      .no_world = o.no_world,
-                      .moment = std::span(moment).first(world_classed(d) ? moments : 0),
-                      .sky = world_classed(d) && d.staged.bounce_info[3] > 0});
+    const CullAsks asks{.facing_only = o.cull_facing_only,
+                        .no_frustum = o.no_frustum,
+                        .no_world = o.no_world,
+                        .moment = std::span(moment).first(world_classed(d) ? moments : 0),
+                        .sky = world_classed(d) && d.staged.bounce_info[3] > 0};
     const double aspect = d.mask ? double(d.mask.GetWidth()) / d.mask.GetHeight() : 0;
-    d.sky_shown =
-        aspect <= 0 || sky_may_show(d.cull, s, r::camera_matrices(view, aspect).planes, view.eye);
+    const r::CameraMatrices camera = r::camera_matrices(view, aspect > 0 ? aspect : 1);
+    const auto may_show = [&](uint32_t kinds) {
+      return aspect <= 0 || o.no_frustum ||
+             kinds_may_show(d.cull, s, kinds, camera.planes, view.eye);
+    };
+    prepare_bsp_cull(device, d.cull, s, view.eye, o.pvs, d.areas, own_water, asks);
+    // The visibility of a map before 46 was often worked out with its liquids solid: with one seen
+    // through in view, what lies past it may be missing from the set, so every face is drawn.
+    const uint32_t liquids = see_through_liquids(o);
+    if (o.pvs && s.map.family != Family::v46 && liquids != 0 && may_show(liquids))
+      prepare_bsp_cull(device, d.cull, s, view.eye, false, d.areas, own_water, asks);
+    d.sky_shown = may_show(1u << kSky);
+    d.over_shown = may_show(liquids | kGlassKinds);
   } else {
-    d.sky_shown = true;
+    d.sky_shown = d.over_shown = true;
   }
   if (face_mips) {
     // After the cull: a world face outside the potentially visible set is never drawn.

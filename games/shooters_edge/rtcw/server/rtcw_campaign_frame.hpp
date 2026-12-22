@@ -302,6 +302,7 @@ struct RtcwCampaign {
   RtcwLeaveNow leave = RtcwLeaveNow::kNothing;  // what the last frame's mission tick said
   // The level has not begun: its characters join, and nothing else goes on (rtcw_opening.hpp).
   bool gathering = false;
+  std::string track;    // the music the clients were last told to play; empty: the map's own
   RtcwLuggage carried;  // what the player takes to the next level, once this one is being left
   int32_t waiting = 0;  // commands finished at once, their step not in yet
   std::vector<std::string> faults;  // scripts that could not go on
