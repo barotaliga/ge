@@ -73,7 +73,7 @@ Offline, in Python with PyTorch (`engine/blueprint/train`); no game and no build
 
 ```sh
 python3 engine/blueprint/train/train.py --out=~/blueprint-reader --minutes=300      # paints and trains
-python3 engine/blueprint/train/train.py --out=~/blueprint-crisp --critic=0.03      # from a copy of its last.pt
+python3 engine/blueprint/train/train.py --out=~/blueprint-crisp --critic=0.03 --begin=~/blueprint-reader/last.pt
 python3 engine/blueprint/train/export.py ~/blueprint-crisp/last.pt engine/blueprint/reader.weights
 GE_GOLDEN_WRITE=1 build/debug/tests/tests_blueprint --file=blueprint_grow_test    # the bytes changed: say why
 ```
@@ -83,7 +83,10 @@ GE_GOLDEN_WRITE=1 build/debug/tests/tests_blueprint --file=blueprint_grow_test  
   in doubt. The second adds the **critic** (`critic.py`), a network that learns to tell a painted
   surface from a read one; the reader learns to pass. It is thrown away afterwards.
 - `alike` in the log is how like the true slopes the read ones are (1 is the truth). A run whose
-  `alike` stays near 0 is not learning bumps at all: stop it.
+  `alike` stays near 0 is not learning bumps at all: stop it. `plain` is how far its colour is from
+  the truth against plain enlarging. At a rate of 1.2e-3 it stayed at 1 through the first 1,700 steps
+  while the bumps improved, and at 5e-4 and below it falls within minutes: the network has no
+  normalisation, so a high rate shakes the colour more than it teaches it.
 - A new kind of surface the reader should know is a new motif in the painter, then a new run.
 
 ## The labs

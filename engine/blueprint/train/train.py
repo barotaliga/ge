@@ -6,8 +6,12 @@ Needs PyTorch and NumPy and a C++20 compiler. It compiles the painter (C++) into
 paints textures on every core for as long as it runs, and trains on them with whatever the machine
 has (Metal, CUDA or the CPU). Nothing else goes in: no texture of a game and no photograph. It
 writes --out/last.pt every few minutes and goes on from it when started again. With --critic the
-run goes on against the critic (critic.py), which is what makes the drawing crisp: start it on a run
-that has learned the plain way, with its own --out holding a copy of that last.pt.
+run goes against the critic (critic.py), which is what makes the drawing crisp: give it its own --out
+and --begin it from the last.pt of a run that has learned the plain way.
+
+What the log shows: `plain`, how far the colour is from the truth against plain enlarging (it must
+fall below 1 and go on falling), and `alike`, how like the true slopes the bumps are (1 the same). If
+`plain` stays at 1 the rate is too high: the network keeps no normalisation that would forgive it.
 
 ge:summary Offline trainer of the blueprint reader: paints, trains, keeps checkpoints
 ge:keywords train trainer reader pytorch metal cuda painter synthetic checkpoint blueprint
@@ -31,7 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 from critic import Critic, critic_loss, reader_loss, seen_by  # noqa: E402
-from net import KINDS, Reader  # noqa: E402
+from net import KINDS, Reader, soft2  # noqa: E402
 
 SMALL, SIDE = 64, 512
 FLOATS = np.ctypeslib.ndpointer(np.float32, flags="C")
@@ -117,12 +121,16 @@ def normal_of(z):
     return torch.cat([gx * k, gy * k], 1)
 
 
-def loss_of(out, kinds, fine, kind):
+def gain_of(t):
+    return t.new_tensor([1.0, 2.0, 2.0])[None, :, None, None]
+
+
+def loss_of(out, kinds, fine, kind, small):
     parts = {}
-    gain = out.new_tensor([1.0, 2.0, 2.0])[None, :, None, None]
-    e = (out[:, :3] - fine[:, :3]) * gain
-    parts["colour"] = 4 * e.abs().mean()
-    parts["edge"] = 4 * ((e - torch.roll(e, 1, 3)).abs().mean() + (e - torch.roll(e, 1, 2)).abs().mean())
+    e = (out[:, :3] - fine[:, :3]) * gain_of(out)
+    # Weighed up: a colour off by a tenth of what a bump is off by shows as much.
+    parts["colour"] = 32 * e.abs().mean()
+    parts["edge"] = 32 * ((e - torch.roll(e, 1, 3)).abs().mean() + (e - torch.roll(e, 1, 2)).abs().mean())
     parts["light"] = 1.0 * (out[:, 3] - fine[:, 3]).abs().mean()
     z, zt = out[:, 4:5], fine[:, 4:5]
     # Slopes at every size, squashed so a cliff counts once. Half by distance squared: where the
@@ -143,6 +151,8 @@ def loss_of(out, kinds, fine, kind):
     total = sum(parts.values())
     with torch.no_grad():  # shown, not learned from: how like the true slopes these are, 1 the same
         a, b = normal_of(F.avg_pool2d(z, 4) / 4), normal_of(F.avg_pool2d(zt, 4) / 4)
+        plain = (soft2(soft2(soft2(small))) - fine[:, :3]) * gain_of(out)
+        parts["plain"] = parts["colour"] / (32 * plain.abs().mean())  # below 1: better than plain enlarging
         parts["alike"] = (a * b).mean() / ((a * a).mean() * (b * b).mean()).sqrt().clamp_min(1e-9)
     return total, parts
 
@@ -150,11 +160,12 @@ def loss_of(out, kinds, fine, kind):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--out", required=True)
+    p.add_argument("--begin", help="a checkpoint whose weights a new --out starts from, its step and rate anew")
     p.add_argument("--minutes", type=float, default=600)
     p.add_argument("--batch", type=int, default=16)
     p.add_argument("--pool", type=int, default=1500, help="textures kept in memory, 3.7 MB each")
     p.add_argument("--workers", type=int, default=max(2, (os.cpu_count() or 4) - 2))
-    p.add_argument("--rate", type=float, default=1.2e-3)
+    p.add_argument("--rate", type=float, default=5e-4)
     p.add_argument("--steps", type=int, default=200000, help="the length of the learning rate's fall")
     p.add_argument("--wide", type=float, default=1.0, help="the network's width")
     p.add_argument("--critic", type=float, default=0, help="the critic's weight, 0.03 or so; 0 trains without it")
@@ -169,20 +180,23 @@ def main():
     if os.path.exists(keep):
         state = torch.load(keep, map_location="cpu", weights_only=True)
         shape, step = state["shape"], state["step"]
+    elif a.begin:
+        begun = torch.load(os.path.expanduser(a.begin), map_location="cpu", weights_only=True)
+        shape = begun["shape"]
     net, mean = (Reader(**shape).to(a.device, memory_format=torch.channels_last) for _ in range(2))
     opt = torch.optim.AdamW(net.parameters(), a.rate, betas=(0.9, 0.99), weight_decay=1e-4)
     if state:
         net.load_state_dict(state["net"]), mean.load_state_dict(state["mean"]), opt.load_state_dict(state["opt"])
+    elif a.begin:
+        net.load_state_dict(begun["mean"]), mean.load_state_dict(begun["mean"])
     else:
         mean.load_state_dict(net.state_dict())
     critic = None
     if a.critic > 0:
         critic = Critic().to(a.device)
         judge = torch.optim.Adam(critic.parameters(), 2e-4, betas=(0.5, 0.99))
-        if state and "critic" in state:
+        if state:
             critic.load_state_dict(state["critic"]), judge.load_state_dict(state["judge"])
-        else:  # a fresh fall of the learning rate, from a gentler start
-            step = 0
     print(f"{sum(x.numel() for x in net.parameters())} weights on {a.device}, from step {step}", flush=True)
     pool = Pool(painter_library(a.out), a.pool, a.workers, 1000003 * (step + 1))
     rng = np.random.default_rng(step)
@@ -201,7 +215,7 @@ def main():
             g["lr"] = float(a.rate * min(1, (step + 1) / 200) * (0.02 + 0.98 * 0.5 * (1 + np.cos(np.pi * step / a.steps))))
         small, fine, kind, hint = (torch.from_numpy(x).to(a.device) for x in pool.batch(rng, a.batch))
         out, kinds = net(small.contiguous(memory_format=torch.channels_last), hint)
-        loss, parts = loss_of(out, kinds, fine.float(), kind)
+        loss, parts = loss_of(out, kinds, fine.float(), kind, small)
         if critic:
             side = SIDE // 2
             corner = rng.integers(0, SIDE - side + 1, 2) // 8 * 8
