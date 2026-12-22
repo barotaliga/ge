@@ -190,6 +190,7 @@ TEST(a_map_with_a_mood_keeps_its_brightness) {
   const b::Scene s = room();
   const b::Bvh tree = b::build_bvh(s);
   rl::Spec spec;
+  spec.mood = 1;
   const rl::Field f = rl::build_field(s, spec, [](uint32_t, const double[3], float rgb[3]) {
     rgb[0] = rgb[1] = rgb[2] = 0.5f;
     return true;

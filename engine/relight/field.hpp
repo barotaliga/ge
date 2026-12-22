@@ -66,9 +66,10 @@ struct Spec {
   double fill = 3;
   double occlusion = 0.6;  // m: how far a crevice darkens the rest (0: not at all)
   double faint = 0.004;    // a lamp giving a tile less than this at its best is not traced
-  // How far the field keeps to a lightmap the map came with: 1 its brightness everywhere (over
-  // a metre or two; the edges and the colour are the field's own), 0 the lamps' own light.
-  double mood = 1;
+  // How far the field keeps to a lightmap the map came with: 0 the lamps' own light, 1 the
+  // lightmap's brightness everywhere (over a metre or two; the edges and the colour are the
+  // field's own).
+  double mood = 0;
   size_t workers = 0;  // 0: the pool's default
 };
 

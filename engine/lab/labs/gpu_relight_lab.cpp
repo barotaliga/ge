@@ -102,6 +102,15 @@ ge::render::MorphModel stand_in() {
   return m;
 }
 
+// The same body in brushed metal: a figure whose skin has a material.
+ge::render::MorphModel in_metal() {
+  ge::render::MorphModel m = stand_in();
+  auto& s = m.skin.surface;
+  s.width = s.height = 4;
+  for (int i = 0; i < 16; i++) s.rgba.insert(s.rgba.end(), {255, 90, 255, 255});
+  return m;
+}
+
 struct Wanted {
   const char *id, *title, *caption, *look_for;
   st::Shot shot;
@@ -133,11 +142,12 @@ std::vector<Wanted> built_in_shots() {
                  light});
   st::Shot figure = look(0.4, 1.6, 3.2, -2.1, -0.16);
   figure.figures.push_back({0, 0, {-2.6, 0, 1.4}, 0.9});
+  figure.figures.push_back({1, 0, {-1.3, 0, 0.2}, 0.4});
   out.push_back(
       {"figure", "SOMEBODY UNDER THE LAMP",
-       "A stand-in of balls beside the pillar, lit by the lamps it can see.",
+       "Two stand-ins of balls beside the pillar, one of metal, lit by the lamps they can see.",
        "a shadow at its feet, sharp there and softer farther off; the arm's shadow on the "
-       "chest; its dark side lit by the room and not black",
+       "chest; its dark side lit by the room and not black; the lamps' gleam on the metal",
        figure});
   st::Shot blast = room;
   blast.show = st::Show::picture;
@@ -247,7 +257,7 @@ void run(gl::Lab& lab) {
   }
   ge::gpu::Device& d = *device;
   st::Stage stage;
-  if (!st::create_stage(d, stage, world, field, w, h, {stand_in()})) {
+  if (!st::create_stage(d, stage, world, field, w, h, {stand_in(), in_metal()})) {
     lab.fail("the living light's pipelines failed",
              "next: read the error lines above; run make shaders-check; skill: render");
     return;
@@ -290,7 +300,7 @@ const gl::LabSpec kSpec{
     {{"width", "640", "a view's width, px (16:9)"},
      {"scene", "", "a scene file instead of the built-in rooms (relight_scene.hpp)"},
      {"view", "", "the eye in a scene file's world: x,y,z,heading,pitch (m, rad)"},
-     {"mood", "1", "1: as bright as the scene's own lightmap; 0: the lamps' own light"},
+     {"mood", "0", "1: as bright as the scene's own lightmap; 0: the lamps' own light"},
      {"bright", "1", "the light shown, times this"},
      {"frames", "0", "frames a view is timed over (0: untimed)"}},
     "--width=256",

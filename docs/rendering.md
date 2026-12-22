@@ -1463,14 +1463,20 @@ out at the pixel, every frame, from the lamps as they are now.
   costs nothing.
 - **Guests** are lamps that move: up to 15 a frame, four a tile. Each tile in reach traces its own
   view of them that frame through the world's tree (`relight_guests.wgsl`, `render/trace.hpp`), so a
-  blast throws the pillar's shadow and its colour comes back off the far wall.
+  blast throws the pillar's shadow and its colour comes back off the far wall. A tile the frame
+  cannot see (`prepare_relight`'s `seen`) is there for the bounce alone and asks with a fifth of the
+  rays, after the ones in sight.
 - **Figures** (`relight/body.hpp`, `render/morph_living.hpp`). A figure is lit by the lamps its feet,
   its middle and its head see and by the room's light from six ways. Each figure and lamp that
   matter to each other get a 256² depth tile, softened by the distance from what blocks, and the
-  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself.
-- **The mood** (`Spec::mood`). 1 holds the field to a lightmap the map came with: as bright as it was
-  over a metre or two, with the edges, the colour and the bounce the field's own. 0 is the lamps' own
-  light.
+  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself. A figure
+  with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
+- **The mood** (`Spec::mood`). 0, the default, is the lamps' own light. 1 holds the field to a
+  lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
+  and the bounce the field's own.
+- **Kept in a file** (`relight/store.hpp`). `write_field` gives a field's bytes and `read_field` takes
+  them back, refusing damage, another version and another scene; the caller's key names the map and
+  the `Spec`. A field read back draws the picture the one written drew.
 
 The solver gives the same bits on any number of workers. `relight/read.cpp` reads the field as the
 shader does, for the tests. A world's shader takes group 3 (`kRelightGroup`), carries a
