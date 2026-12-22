@@ -56,12 +56,15 @@
 // ge:keywords morph-warp dissolve materialize dematerialize spawn teleport fade-in fade-out
 // ge:keywords warp_vertex warp_field warp_cut pack_warp ash dust crumble burning-edge shimmer
 // ge:keywords pinch create_morph prepare_morph encode_morph pose_morph morph_texel lazy-skin
-// ge:keywords pack_morph_atlas skin-slots set_morph_slot slot_texels worn-skin blob-shadow
+// ge:keywords pack_morph_atlas pack_morph_models skin-slots set_morph_slot slot_texels worn-skin blob-shadow
 // ge:skill render
 // ge:test tests/render_morph_test.cpp
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -231,6 +234,31 @@ struct AtlasRect {
 // Shelf-pack the skins (tallest first) into a kMorphAtlasSize square with a texel of gap. False
 // when they do not fit.
 bool pack_morph_atlas(std::span<const MorphModel> models, std::vector<AtlasRect>& rects);
+
+// What `create_morph` uploads of `models`, each part at its own place so they are written side by
+// side: the vertices (pack_morph_vertex, frame after frame), the coordinates, the triangles and the
+// atlas (a skin's colour, its marks in alpha) at `rects`.
+struct MorphPacked {
+  struct First {
+    uint32_t vertex, index, uv;  // a model's first of each
+  };
+  std::vector<First> first;
+  std::unique_ptr<uint32_t[]> vertices;
+  size_t vertex_words = 0;
+  std::vector<float> uvs;
+  std::vector<uint32_t> indices;
+  // kMorphAtlasSize texels a row, atlas_h rows, 0 between the skins: from calloc, whose pages are
+  // zero without being written, so only a skin's own thread touches them.
+  struct Free {
+    void operator()(uint8_t* p) const { std::free(p); }
+  };
+  std::unique_ptr<uint8_t[], Free> atlas;
+  size_t atlas_bytes() const { return size_t{kMorphAtlasSize} * atlas_h * 4; }
+  uint32_t atlas_h = 1;
+};
+// The same bytes for any `workers`.
+MorphPacked pack_morph_models(std::span<const MorphModel> models, std::span<const AtlasRect> rects,
+                              size_t workers);
 
 // The CPU twins. Frames `a` and `b` of `model` blended by `t`: positions and renormalised normals.
 void pose_morph(const MorphModel& model, uint32_t a, uint32_t b, float t,
