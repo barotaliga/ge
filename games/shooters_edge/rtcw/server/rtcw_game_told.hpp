@@ -1,0 +1,45 @@
+// The things Return to Castle Wolfenstein's rules tell every client who can see the place: a round
+// striking a wall, a body falling. Each is an entity of its own that carries one event, sent for a
+// second and then gone; its number rests a second more before it carries another, so no client
+// mistakes the new one for the old.
+//
+// ge:summary Return to Castle Wolfenstein's event entities: one event told at a place, a second
+// ge:summary long, their numbers rested and used again
+// ge:keywords rtcw event-entity temp-entity told impact obituary entity-number reuse
+// ge:skill shooter net
+// ge:test tests/rtcw_game_harm_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "shooters_edge/rtcw/server/rtcw_entity.hpp"
+
+namespace shooters_edge::server {
+
+struct RtcwGameRules;
+
+// An entity whose type is this or more carries the event it is above it by.
+inline constexpr int32_t kRtcwTypeEvents = 40;
+
+// Single player's events that are told this way.
+inline constexpr int32_t kRtcwSpEventFleshHit = 70, kRtcwSpEventWallHit = 71,
+                         kRtcwSpEventBladeHit = 72, kRtcwSpEventBladeMiss = 73,
+                         kRtcwSpEventVenom = 75, kRtcwSpEventObituary = 86;
+
+struct RtcwTold {
+  int32_t entity = 0;
+  int32_t since = 0;  // level ms it was told, or fell silent
+  bool heard = true;  // still being sent
+  bool lent = false;  // it is a missile's until given back
+};
+
+// `event` told at `at` (cut to whole units): the entity, linked, for the caller to say the rest on.
+RtcwEnt& rtcw_tell(RtcwGameRules& r, sh::Vec3f at, int32_t event);
+// A number for a longer life (a missile's), its entity cleared and not yet linked; and its end.
+RtcwEnt& rtcw_borrow(RtcwGameRules& r);
+void rtcw_give_back(RtcwGameRules& r, int32_t entity);
+// Each frame: what has been told for a second falls silent.
+void rtcw_told_frame(RtcwGameRules& r);
+
+}  // namespace shooters_edge::server
