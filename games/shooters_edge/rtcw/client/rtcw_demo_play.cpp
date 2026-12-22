@@ -132,7 +132,8 @@ RtcwSceneIn scene_ask(const RtcwDemoView& v, int32_t time_ms, float between) {
           .time_ms = time_ms,
           .own_client = v.player.client,
           .between = between,
-          .wire = v.release == gc::RtcwRelease::kMulti};
+          .wire = v.release == gc::RtcwRelease::kMulti,
+          .tags = v.tags.get()};
 }
 
 // The sound a missile makes as it flies, or a match's dynamite once it is armed, by its number in
@@ -216,6 +217,17 @@ void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
   s.eye = seen.at;
   s.angles = seen.angles;
   s.kick = {};
+}
+
+// The objective a match's player stands beside, said for as long as they do.
+void near_told(Play& p, const RtcwDemoView& v) {
+  if (p.release != gc::RtcwRelease::kMulti || !p.map || !p.texts) return;
+  const int32_t n = rtcw_near_ground(p.map->grounds, v.entities, v.player);
+  if (n < 0) return;
+  const size_t row = size_t{kRtcwTextGrounds} + size_t(n);
+  if (row >= p.texts->size()) return;
+  p.hud.objective = "You are near " + (*p.texts)[row];
+  p.hud.objective_since = p.time_ms;
 }
 
 void fades_of_camera(Play& p) {
@@ -383,11 +395,13 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->message = shot.message;
   view->command = shot.command;
   view->book = p.book;
+  view->tags = p.files ? p.files->tags : nullptr;
   view->player = copy;
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
   list_entities(s, p, *view);
 
   look(s, p, *view, std::max(frame_ms, 0));
+  near_told(p, *view);
   view->scene.hand = hand_of(p, *view);
   fades_of_camera(p);
   hud::rtcw_hud_watch(ps, p.time_ms, p.hud);

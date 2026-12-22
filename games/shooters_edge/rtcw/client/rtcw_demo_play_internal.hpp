@@ -43,6 +43,7 @@ struct Seen {
   int32_t event = 0;      // the single event last taken
   int32_t sequence = 0;   // the ring's count last taken, a byte
   int32_t burned_ms = 0;  // when it last fired a flamethrower
+  int32_t speaks_ms = 0;  // when a speaker sounds next on its own
 };
 
 // One thing that happened: `event` in the campaign's numbers.
