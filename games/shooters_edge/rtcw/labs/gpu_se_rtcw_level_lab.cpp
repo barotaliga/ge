@@ -1,0 +1,518 @@
+// LAB `se-rtcw-level`: A LEVEL AS IT IS PLAYED, DRAWN BY THE WINDOW'S OWN WORLD FRAME. The game's
+// rules run the map (the campaign with its characters, or a match with bots a side) for a while;
+// then the frame is taken from the player's eye and from before a few of the bodies about, with
+// everything the server tells drawn: characters and players by their clips and with what they
+// hold, items and guns where they lie, doors where they stand, shots in the air. Both looks.
+//
+// It answers whether a served level's things reach the picture: each kind the scene holds is
+// counted, and each view names the body it stands before and where the eye is (`--angles` and
+// `setpos` of the reference take the same numbers).
+//
+// It needs the player's own packs (`--content`, the folder holding main/); without them it notes
+// so and draws nothing.
+//
+// ge:summary Lab: a served Return to Castle Wolfenstein level with its characters, both looks
+// ge:keywords lab se-rtcw-level rtcw rtcw_scene characters figures items doors bots served-level
+// ge:keywords world-draw picture escape1 village1 mp_beach
+// ge:skill render shooter classic labs
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "brush/trace.hpp"
+#include "console/console.hpp"
+#include "core/num_text.hpp"
+#include "gen3/bot_settings.hpp"
+#include "gen3/botmap.hpp"
+#include "gen3/space.hpp"
+#include "gpu/device.hpp"
+#include "gpu/target.hpp"
+#include "lab/lab.hpp"
+#include "lab/labs/liquid_scene.hpp"
+#include "lab/raster.hpp"
+#include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/labs/gpu_world_views.hpp"
+#include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
+#include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
+#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_view_fog.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
+#include "ui/draw.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+namespace content = ge::classic::content;
+namespace g3 = ge::gen3;
+namespace gc = ge::classic;
+namespace gl = ge::lab;
+namespace lm = ge::classic::labs;
+namespace ls = ge::lab::liquid_scene;
+namespace sh = ge::shooter;
+namespace sv = shooters_edge::server;
+using ge::core::num::to_fixed;
+using gl::Det;
+
+constexpr float kStandingEye = 40;  // the game's standing eye over the player's origin
+constexpr int32_t kStepMs = 50, kStartMs = 1000;
+constexpr int32_t kLongestStart = 10000;  // a level that has not begun by then never will
+constexpr int32_t kFlownMs = 500;         // how long a missile sent off has flown in the picture
+constexpr size_t kLeadIn = 12;            // the scenes drawn before the picture's: clips take hold
+
+// A level being played, and what was seen of it last.
+struct Level {
+  std::unique_ptr<ge::brush::BrushTracer> tracer;
+  std::unique_ptr<sv::RtcwGameRules> rules;
+  std::unique_ptr<sv::RtcwMatchBots> bots;
+  cl::RtcwSceneBook book;
+  std::vector<cl::RtcwScene> scenes;  // the last `kLeadIn` server frames, oldest first
+  gc::RtcwSceneWatch watch;           // the campaign's scripted cameras
+  shooters_edge::labs::RtcwLabWatched seen;
+  bool in_scene = false;  // the last frame is seen through one
+  std::string fault;
+  int shooter = -1;  // who fired on the last frame
+  int thrower = -1;  // who was made to send a missile off
+  sh::Vec3f sent{};  // from here
+};
+
+// The living body with the most room before it sends off what `weapon` launches or throws.
+void launch(Level& level, int32_t weapon) {
+  constexpr float kRoom = 1500;
+  sv::RtcwGameRules& r = *level.rules;
+  float most = -1;
+  for (int slot = 0; slot < int(r.game.clients.size()); ++slot) {
+    const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+    if (!sv::rtcw_is_body(r, slot) || ps.stats[0] <= 0) continue;
+    if (!level.bots && slot != 0) continue;
+    const sh::Vec3f eye{ps.origin[0], ps.origin[1], ps.origin[2] + kStandingEye};
+    const sh::ViewAxes look =
+        sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
+    const float free = g3::space_trace(r.space, r.game.ents.data(), eye, {}, {},
+                                       eye + look.forward * kRoom, slot, gc::rtcw_mask_shot(true))
+                           .fraction;
+    if (free <= most) continue;
+    most = free;
+    level.thrower = slot;
+    level.sent = eye;
+  }
+  if (level.thrower < 0) return;
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(level.thrower)];
+  if (r.set.release == gc::RtcwRelease::kMulti) {
+    const int32_t held = std::exchange(ps.weapon, weapon);
+    sv::rtcw_match_launch(r, level.thrower);
+    ps.weapon = held;
+  } else if (const gc::RtcwCharge* charge = gc::rtcw_sp_charge(weapon)) {
+    sv::rtcw_launch(r, level.thrower, *charge);
+  }
+}
+
+std::unique_ptr<g3::Aas> bot_map_of(const cl::SearchPath& files, const std::string& name,
+                                    const std::string& kept, std::string& error) {
+  const auto read = [&](const std::string& path, std::string& out) {
+    std::vector<uint8_t> store;
+    const auto file = content::find_file(files, path, store);
+    out.assign(file.begin(), file.end());
+    return !file.empty();
+  };
+  g3::BotSettings settings = g3::bot_settings();
+  settings.body = &sv::kRtcwBotBody;
+  std::vector<std::string> said;
+  auto aas = std::make_unique<g3::Aas>();
+  if (g3::botmap_for(name, g3::botmap_files(read, kept), settings, {}, *aas, said, error) ==
+      g3::BotMapFrom::none)
+    return nullptr;
+  return aas;
+}
+
+void let_in(sv::RtcwGameRules& r, sv::RtcwMatchBots& bots, int32_t per_side) {
+  static constexpr int32_t kClasses[] = {gc::kRtcwMpEngineer, gc::kRtcwMpMedic, gc::kRtcwMpSoldier,
+                                         gc::kRtcwMpLieutenant};
+  for (int32_t n = 0; n < per_side * 2; ++n) {
+    sv::RtcwBotJoin how;
+    how.side = n % 2 == 0 ? "r" : "b";
+    how.name = std::string(n % 2 == 0 ? "Axis " : "Ally ") + std::to_string(n / 2 + 1);
+    how.play_as = kClasses[n / 2 % 4];
+    how.gun = n % 2 == 0 ? gc::kRtcwMpGunMp40 : gc::kRtcwMpGunThompson;
+    how.skill = 1 + n / 2 % 3;
+    sv::rtcw_match_bot_joins(r, bots, n, how);
+  }
+}
+
+void keep_scene(Level& level) {
+  const sv::RtcwGame& game = level.rules->game;
+  std::vector<gc::RtcwEntityState> told;
+  for (const sv::RtcwEnt& e : game.ents)
+    if (e.r.linked && (e.r.sv_flags & sv::kRtcwSvNoClient) == 0) told.push_back(e.s);
+  cl::RtcwSceneIn in;
+  in.entities = told;
+  in.time_ms = game.level_time;
+  if (level.scenes.size() == kLeadIn) level.scenes.erase(level.scenes.begin());
+  level.scenes.emplace_back();
+  cl::rtcw_scene(level.book, in, &level.scenes.back());
+}
+
+// Who but the player fired between the last two frames kept, -1 no one.
+int shooter_in(const Level& level) {
+  if (level.scenes.size() < 2) return -1;
+  const std::vector<cl::RtcwSceneHeld> held = cl::rtcw_scene_held(level.book.release);
+  const cl::RtcwScene &before = level.scenes[level.scenes.size() - 2], &last = level.scenes.back();
+  for (const cl::RtcwSceneFigure& f : last.figures) {
+    if (f.own || f.dead || !held[size_t(f.weapon) % held.size()].flashes) continue;
+    for (const cl::RtcwSceneFigure& was : before.figures)
+      if (was.entity == f.entity && was.events != f.events &&
+          ((f.shots >> ((f.events - 1) & 3)) & 1) != 0)
+        return f.entity;
+  }
+  return -1;
+}
+
+// The campaign's or a match's rules on `map`, run for `seconds` once the level has begun.
+Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::string& name,
+           bool multiplayer, double seconds, int32_t per_side, const std::string& kept,
+           double wait_shot, int32_t launched) {
+  Level out;
+  out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
+  out.rules = std::make_unique<sv::RtcwGameRules>();
+  sv::RtcwGameRules& r = *out.rules;
+  if (multiplayer) {
+    r.set.release = gc::RtcwRelease::kMulti;
+    shooters_edge::labs::rtcw_lab_match(files, name, gc::kRtcwGameObjective, r.set);
+    r.set.max_clients = std::max(per_side * 2, 1);
+    r.set.wave_ms = {5000, 5000};
+  } else {
+    shooters_edge::labs::rtcw_lab_campaign(files, name, r.set);
+    r.set.max_clients = 8;
+  }
+  if (!sv::rtcw_rules_start(r, map.bsp.map.entity_text, sv::rtcw_brush_collide(*out.tracer),
+                            kStartMs, 1)) {
+    out.fault = r.fault;
+    return out;
+  }
+  if (multiplayer && per_side > 0) {
+    std::unique_ptr<g3::Aas> aas = bot_map_of(files, name, kept, out.fault);
+    if (!aas) return out;
+    out.fault.clear();
+    out.bots = std::make_unique<sv::RtcwMatchBots>();
+    sv::rtcw_match_bots_level(*out.bots, std::move(aas));
+    let_in(r, *out.bots, per_side);
+  } else {
+    sv::rtcw_rules_connect(r, 0, "\\name\\BJ", true);
+    sv::rtcw_rules_begin(r, 0);
+  }
+  std::vector<sv::RtcwBotCommand> commands;
+  int32_t now = kStartMs;
+  const auto step = [&] {
+    sv::rtcw_rules_frame(r, now += kStepMs);
+    if (out.bots) {
+      commands.clear();
+      sv::rtcw_match_bots_think(r, *out.bots, commands);
+      for (const sv::RtcwBotCommand& c : commands) sv::rtcw_rules_move(r, c.slot, c.command);
+    } else {
+      gc::RtcwCommand still{};
+      still.server_time = now;
+      sv::rtcw_rules_move(r, 0, still);
+    }
+    if (!multiplayer)
+      out.in_scene = shooters_edge::labs::rtcw_lab_watch(files, r, out.watch, out.seen);
+    r.out.clear();
+    r.texts_changed.clear();
+  };
+  while (!multiplayer && r.campaign.gathering && now < kStartMs + kLongestStart) step();
+  const auto brushes = int32_t(map.bsp.map.models.size());
+  const int32_t until = now + int32_t(seconds * 1000);
+  while (now < until) {
+    step();
+    if (launched != 0 && out.thrower < 0 && now + kFlownMs >= until) launch(out, launched);
+    if (now + int32_t(kLeadIn) * kStepMs < until) continue;
+    if (out.book.models.empty()) out.book = cl::rtcw_scene_book(r.texts, r.set.release, brushes);
+    keep_scene(out);
+  }
+  // Then on, if asked, until another than the player fires.
+  const int32_t latest = now + int32_t(wait_shot * 1000);
+  for (out.shooter = shooter_in(out); out.shooter < 0 && now < latest;
+       out.shooter = shooter_in(out)) {
+    step();
+    keep_scene(out);
+  }
+  // Told once more: a figure or a model named meanwhile keeps its number.
+  out.book = cl::rtcw_scene_book(r.texts, r.set.release, brushes);
+  return out;
+}
+
+struct Eye {
+  std::string id, before;
+  ge::brush::app::MaterialView view;
+  bool own = false;  // through the player's own eye
+};
+
+Eye eye_at(std::string id, std::string before, sh::Vec3f at, sh::Vec3f to, float aspect) {
+  Eye out{std::move(id), std::move(before), {}, false};
+  constexpr double kDegrees = 57.29577951308232;
+  const double x = double(to.x - at.x), y = double(to.y - at.y), z = double(to.z - at.z);
+  out.view.eye[0] = at.x, out.view.eye[1] = at.y, out.view.eye[2] = at.z;
+  out.view.yaw = float(std::atan2(y, x) * kDegrees);
+  out.view.pitch = float(-std::atan2(z, std::sqrt(x * x + y * y)) * kDegrees);
+  out.view.fov_x = 90;
+  out.view.fov_y = float(2 * std::atan(double(aspect)) * kDegrees);
+  return out;
+}
+
+// The player's own eye, then one before each of `most` living bodies: `far` units off, on the
+// floor, on the side they look to where there is room.
+std::vector<Eye> eyes_of(const Level& level, int most, float far, float aspect) {
+  sv::RtcwGameRules& r = *level.rules;
+  std::vector<Eye> out;
+  const auto trace = [&](sh::Vec3f from, sh::Vec3f to, int pass) {
+    const sh::Vec3f lo{-6, -6, -6}, hi{6, 6, 6};
+    return g3::space_trace(r.space, r.game.ents.data(), from, lo, hi, to, pass,
+                           gc::rtcw_mask_shot(true));
+  };
+  if (!level.bots) {
+    const gc::RtcwPlayerState& ps = r.game.clients[0];
+    const float turn = ps.view_angles[1] * 0.017453293f;
+    const sh::Vec3f at{ps.origin[0], ps.origin[1], ps.origin[2] + kStandingEye};
+    const sh::Vec3f to{at.x + 100 * std::cos(turn), at.y + 100 * std::sin(turn), at.z};
+    out.push_back(eye_at("start", "nobody: the player's own eye", at, to, aspect));
+    out.back().own = true;
+  }
+  if (level.in_scene) {
+    const gc::RtcwCameraView& v = level.seen.view;
+    Eye scene{"scene", "the level's scripted camera", {}, false};
+    scene.view.eye[0] = v.at.x, scene.view.eye[1] = v.at.y, scene.view.eye[2] = v.at.z;
+    scene.view.pitch = v.angles.x, scene.view.yaw = v.angles.y;
+    scene.view.fov_x = v.fov;
+    const double across = std::tan(double(v.fov) / 2 * 0.017453292519943295);
+    scene.view.fov_y = float(2 * std::atan(across * double(aspect)) * 57.29577951308232);
+    out.push_back(std::move(scene));
+  }
+  // A missile sent off is seen from the side, where there is room.
+  for (const cl::RtcwSceneFlight& f : level.scenes.back().flights) {
+    if (level.thrower < 0) break;
+    const sh::Vec3f now{f.origin[0], f.origin[1], f.origin[2]};
+    const sh::Vec3f middle = (level.sent + now) * 0.5f, way = now - level.sent;
+    const float flat = std::sqrt(way.x * way.x + way.y * way.y);
+    if (flat < 1) continue;
+    float room = -1;
+    sh::Vec3f best{};
+    for (const float side : {1.0f, -1.0f}) {
+      const float off = std::max(flat, 200.0f) * 0.6f * side / flat;
+      const sh::Vec3f to{middle.x - way.y * off, middle.y + way.x * off, middle.z + 30};
+      const auto met = trace(middle, to, level.thrower);
+      if (met.fraction <= room) continue;
+      room = met.fraction;
+      best = met.end;
+    }
+    out.push_back(eye_at("flight", "beside a missile in the air", best, middle, aspect));
+    break;
+  }
+  constexpr int kTurns = 8;
+  static constexpr float kAway[kTurns] = {20, -20, 50, -50, 90, -90, 135, 180};
+  std::vector<int> slots;
+  if (level.shooter >= 0) slots.push_back(level.shooter);
+  for (int slot = level.bots ? 0 : 1; slot < int(r.game.clients.size()); ++slot)
+    if (slot != level.shooter) slots.push_back(slot);
+  for (const int slot : slots) {
+    if (int(out.size()) > most) break;
+    const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+    if (!sv::rtcw_is_body(r, slot) || ps.stats[0] <= 0) continue;
+    const sh::Vec3f body{ps.origin[0], ps.origin[1], ps.origin[2] + 12};
+    for (const float away : kAway) {
+      const float turn = (ps.view_angles[1] + away) * 0.017453293f;
+      const sh::Vec3f eye{body.x + far * std::cos(turn), body.y + far * std::sin(turn),
+                          body.z + 24};
+      if (trace(body, eye, slot).fraction < 1) continue;
+      const auto look =
+          size_t(slot) < level.book.look_of.size() ? size_t(level.book.look_of[size_t(slot)]) : 0;
+      std::string what = look == 0 ? "a body" : level.book.figures[look];
+      out.push_back(eye_at("body-" + std::to_string(slot), std::move(what), eye, body, aspect));
+      break;
+    }
+  }
+  return out;
+}
+
+void run(gl::Lab& lab) {
+  const std::string root = lab.arg("content");
+  if (root.empty()) {
+    lab.note("se-rtcw-level: no --content, so no level of the game's is drawn");
+    return;
+  }
+  const std::string name = lab.arg("map");
+  const bool multiplayer = name.rfind("mp_", 0) == 0;
+  const auto w = uint32_t(lab.arg_num("width")), h = uint32_t(lab.arg_num("height"));
+  cl::SearchPath files;
+  std::string error;
+  if (!shooters_edge::labs::rtcw_lab_files(root, multiplayer, files, error)) {
+    lab.fail("se-rtcw-level: the packs did not mount: " + error,
+             "next: point --content at the folder that holds main/");
+    return;
+  }
+  const std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, name, error);
+  if (!map) {
+    lab.fail("se-rtcw-level: " + error, "next: name a map the packs hold (--map=escape1)");
+    return;
+  }
+  const Level level = play(files, *map, name, multiplayer, lab.arg_num("seconds"),
+                           std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
+                           lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")));
+  if (!level.fault.empty() || level.scenes.empty()) {
+    lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
+             "next: run the rtcw-levels lab on the map alone");
+    return;
+  }
+  const cl::RtcwScene& last = level.scenes.back();
+  lab.metric("figures", double(last.figures.size()), "count", Det::measured);
+  lab.metric("models", double(last.models.size()), "count", Det::measured);
+  lab.metric("movers", double(last.brushes.size()), "count", Det::measured);
+  const std::vector<Eye> eyes =
+      eyes_of(level, int(lab.arg_num("views")), float(lab.arg_num("far")), float(h) / float(w));
+  gl::LabTable stood{"Where each view stands", {"view", "before", "eye", "pitch yaw"}, {}};
+  for (const Eye& e : eyes)
+    stood.rows.push_back(
+        {e.id, e.before,
+         to_fixed(double(e.view.eye[0]), 0) + " " + to_fixed(double(e.view.eye[1]), 0) + " " +
+             to_fixed(double(e.view.eye[2]), 0),
+         to_fixed(double(e.view.pitch), 1) + " " + to_fixed(double(e.view.yaw), 1)});
+  lab.table(stood);
+
+  auto device = ge::gpu::create_device({.label = "se-rtcw-level", .validation = 1});
+  if (!device) {
+    if (ls::gpu_required())
+      lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
+               "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
+    lab.note("No GPU adapter on this machine: no pictures.");
+    return;
+  }
+  ge::gpu::Device& d = *device;
+  ge::gpu::Target out = ge::gpu::create_target(d, "se-rtcw-level.final", w, h);
+
+  ge::brush::MaterialOptions options;
+  if (const content::Profile* row = content::find_profile("rtcw"))
+    options.rules = content::material_rules_of(*row, multiplayer);
+  cl::rtcw_adapter().material_options(cl::rtcw_adapter(), files, name, options);
+  const content::MaterialSet set = content::open_materials(files, options, name);
+  const cl::RtcwMapFogs fogs = cl::rtcw_map_fogs(map->bsp.map, set.book);
+  ge::brush::app::FrameFog fog =
+      cl::rtcw_frame_fog(gc::rtcw_map_fog(fogs.air).fog, fogs.sky, level.rules->set.release);
+  fog.scene = cl::rtcw_sky_scene(map->bsp.map);
+
+  const std::string looks = lab.arg("looks");
+  for (const bool classic : {true, false}) {
+    const std::string look = classic ? "classic" : "modern";
+    if (looks != "both" && looks != look) continue;
+    shooters_edge::look::Picture picture;
+    picture.classic = classic;
+    ge::console::Console con;
+    cl::add_rtcw_map_cvars(con.cvars(), picture.q3fx);
+    if (!classic) {
+      shooters_edge::look::add_picture_cvars(con, picture);
+      shooters_edge::menu::add_quality(con);
+      con.execute(lab.arg("cvars"));
+      con.execute(lab.cvars());
+    }
+    cl::ModelLoad models;
+    models.names = level.book.brushes;
+    models.listed = level.book.models;
+    models.figures = level.book.figures;
+    cl::WorldDrawPtr world =
+        cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
+                              error, models, cl::rtcw_adapter());
+    if (!world) {
+      std::string what = "se-rtcw-level: no world of ";
+      what.append(name).append(" in the ").append(look).append(" look: ").append(error);
+      lab.fail(what,
+               "Read the gpu: lines above (games/shooters_edge/client/world_materials.cpp). "
+               "Skill: render.");
+      return;
+    }
+    const auto draw = [&](const Eye& eye, const cl::RtcwScene& scene) {
+      cl::FxFrame fx;
+      fx.distance_fog = &fog;
+      fx.scene = &scene;
+      for (const cl::RtcwSceneBrush& b : scene.brushes) {
+        cl::Placed p;
+        p.entity = b.entity;
+        p.modelindex = b.brush;
+        p.origin = {b.origin[0], b.origin[1], b.origin[2]};
+        p.angles = {b.angles[0], b.angles[1], b.angles[2]};
+        fx.models.push_back(p);
+      }
+      ge::ui::DrawList overlay;
+      overlay.begin(int(w), int(h));
+      cl::draw_world(d, *world, lm::frame_view(eye.view, double(scene.time_ms) * 0.001), fx,
+                     nullptr, double(kStepMs) * 0.001, overlay, out.view);
+    };
+    for (const Eye& eye : eyes) {
+      // The last moments are played before each eye: blends and lamps' glows are under way.
+      for (const cl::RtcwScene& scene : level.scenes) draw(eye, scene);
+      cl::RtcwScene seen = last;
+      if (eye.own)  // the viewer's own body shows only in mirrors
+        for (cl::RtcwSceneFigure& f : seen.figures) f.own = f.entity == 0;
+      // Twice in the modern look: its history (the exposure, the temporal filter) settles.
+      for (int pass = 0; pass < (classic ? 1 : 2); ++pass) draw(eye, seen);
+      ge::gpu::Image img = ge::gpu::read_now(d, out);
+      const gl::Picture ours{int(img.width), int(img.height), std::move(img.rgba)};
+      std::string id = name, title = name, words = "The level as it is played, seen from before ";
+      id.append("-").append(eye.id).append("-").append(look);
+      title.append(classic ? ": THE CLASSIC PICTURE" : ": THE MODERN LOOK");
+      words.append(eye.before).append(".");
+      lab.shot({std::move(id),
+                std::move(title),
+                std::move(words),
+                "bodies stand on the floor in a clip's pose with their gun in hand; items lie "
+                "where the map puts them; doors fill their frames",
+                {}},
+               ours, Det::measured);
+    }
+  }
+}
+
+const gl::LabSpec kSpec{
+    "se-rtcw-level",
+    gl::LabKind::picture,
+    "game:shooters_edge",
+    "games/shooters_edge/rtcw/client/rtcw_scene.hpp, gpu_rtcw_things.cpp (what a served level "
+    "draws), games/shooters_edge/client/world_draw.hpp",
+    "render",
+    "Are a served level's characters, players, items, guns and doors in the picture, where the "
+    "server has them and in the pose it tells?",
+    {
+        {"content", "", "the folder that holds the game's main/; empty: nothing is drawn"},
+        {"map", "escape1", "the level played (mp_* is a match with bots)"},
+        {"seconds", "3", "how long it is played before the picture"},
+        {"views", "3", "how many bodies are looked at, besides the player's own eye"},
+        {"far", "130", "how far from a body the eye stands, units"},
+        {"bots", "4", "a match's bots a side"},
+        {"bot-maps", "build/botmaps-rtcw", "where the game's maps' bot maps are kept once built"},
+        {"wait-shot", "0", "then played on for at most this long until a body fires, seconds"},
+        {"launch", "0", "a missile of this weapon number is sent off half a second before the end"},
+        {"looks", "both", "both | classic | modern"},
+        {"width", "640", "the frame's width"},
+        {"height", "480", "the frame's height"},
+        {"cvars", "", "console lines for the modern look's picture (\"r_quality 5\")"},
+    },
+    "",
+    run,
+};
+GE_LAB(kSpec);
+
+}  // namespace
