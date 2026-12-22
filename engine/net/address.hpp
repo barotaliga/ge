@@ -4,6 +4,7 @@
 // hash and print it; parse one typed by a person or a flag.
 //
 // ge:summary A peer's address: IPv4, IPv6 or a simulated node, with its port; parse and print
+// ge:keywords host_key private_host throttle-key
 // ge:keywords net network address ipv4 ipv6 port endpoint peer parse format sim-address same_host
 // ge:skill net
 // ge:test tests/net_address_test.cpp
@@ -47,5 +48,11 @@ std::string to_string(const Address& a);
 uint64_t address_hash(const Address& a);
 // The host part of two addresses the same, their ports set aside (players behind one router).
 bool same_host(const Address& a, const Address& b);
+// Who a throttle counts an address as, whatever port it asks from: "1.2.3.4", "sim:3", and for IPv6
+// the /64 it is in ("[2001:db8:0:1::]"), since one home or server is handed all of one.
+std::string host_key(const Address& a);
+// An address on this machine, or one no public network routes to (a home's, a carrier's shared
+// range, a link's own).
+bool private_host(const Address& a);
 
 }  // namespace ge::net
