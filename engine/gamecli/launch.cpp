@@ -240,16 +240,18 @@ int cmd_host(Ctx& ctx) {
   ask.map = ctx.flag("map");
   ask.name = ctx.flag("name");
   ask.password = ctx.flag("password");
-  ask.port = int_flag(ctx, "port", ctx.spec.default_port);
+  const bool dedicated = ctx.has("dedicated");
+  // A dedicated server's port is the game's it runs, where the CLI serves several.
+  const server::ServerGame* served = dedicated ? server_game(ctx) : nullptr;
+  const int usual = served != nullptr ? served->default_port : ctx.spec.default_port;
+  ask.port = int_flag(ctx, "port", usual);
   ask.maxclients = int_flag(ctx, "maxclients", 0);
   ask.open_port = ctx.has("open-port") || ctx.has("gateway");
   ask.gateway = ctx.flag("gateway");
   ask.rendezvous = ctx.flag("listed");
   if (ask.port <= 0 || ask.port > 65535)
-    return refuse(
-        ctx, 2, "--port=" + ctx.flag("port") + " is no port (1..65535)",
-        std::string(ctx.spec.cli) + " host --port=" + std::to_string(ctx.spec.default_port));
-  const bool dedicated = ctx.has("dedicated");
+    return refuse(ctx, 2, "--port=" + ctx.flag("port") + " is no port (1..65535)",
+                  std::string(ctx.spec.cli) + " host --port=" + std::to_string(usual));
   const char* program = dedicated ? ctx.spec.server : ctx.spec.window;
   if (program[0] == '\0' || (!dedicated && ctx.spec.listen_words == nullptr))
     return refuse(ctx, 1,

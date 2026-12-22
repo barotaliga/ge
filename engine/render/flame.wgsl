@@ -151,17 +151,23 @@ fn flame_glow(f: GpuFlame, p: vec3f, t: f32) -> vec3f {
   let yc = clamp(y, 0.0, 1.3);
   // Bent downwind, more toward the tip.
   let bend = q.y * yc;
+  let amp = radius * (0.25 + 1.6 * yc * yc);
+  let reach = 1.8 * (1.05 * 1.16 * radius + 1e-5);
+  // Out past the widest the spine can snake too (half its span an axis, 0.71 of it across): most of
+  // a flame's bounding sphere, left before any noise is read. The picture is the same.
+  let snake = 1.6 * radius * yc * sqrt(yc);
+  if (length(q.xz - f.wind.xy * bend) - 0.72 * snake - 1.93 * amp >= reach) {
+    return vec3f(0.0);
+  }
   // The spine snakes: the fuel's sway carried up at the gas's speed, wider the higher it is.
   let sway_t = born * hz * 0.55 + phase * 37.0;
   let sway = vec2f(flame_noise1(sway_t, 1), flame_noise1(sway_t, 2)) - 0.5;
-  let spine = sway * (1.6 * radius * yc * sqrt(yc));
+  let spine = sway * snake;
   q = vec3f(q.x - f.wind.x * bend - spine.x, q.y, q.z - f.wind.y * bend - spine.y);
   // Where no eddy can carry the gas: every term below is zero past m = 1.8 (the blue shell's past
   // 1.35), the profile is at most 1.05 radii times the puff's 1.16 swell and the eddies move a
   // point at most 1.35 amp an axis (1.91 amp across), so a point that far out is skipped before
   // any noise is drawn: the picture is the same, and most of a flame's bounding sphere is air.
-  let amp = radius * (0.25 + 1.6 * yc * yc);
-  let reach = 1.8 * (1.05 * 1.16 * radius + 1e-5);
   if (length(q.xz) - 1.92 * amp >= reach) {
     return vec3f(0.0);
   }

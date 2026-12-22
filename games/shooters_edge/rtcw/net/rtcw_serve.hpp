@@ -34,6 +34,7 @@
 #include <string_view>
 #include <vector>
 
+#include "console/cvar.hpp"
 #include "gen3/pick.hpp"
 #include "gen3/serve.hpp"
 #include "net/transport.hpp"
@@ -60,6 +61,9 @@ struct RtcwServeConfig {
   uint32_t seed = 1;
   std::string host_name = "Shooter's Edge";
   std::string keywords, version;
+  // Multiplayer: the operator's registry, whose values the match then plays by in place of the
+  // numbers in `rules` (rtcw_match_settings.hpp); it must outlive the server. Null: `rules` alone.
+  ge::console::Cvars* settings = nullptr;
 };
 
 template <RtcwRelease kRelease>
@@ -72,6 +76,7 @@ struct RtcwServe
   RtcwHost<kRelease> host;
   server::RtcwGameRules rules;
   server::RtcwCollide collide;
+  std::vector<std::string> settings_told;  // what the players know the settings to be
   // Multiplayer: the server's own players (null: none has been let in yet).
   std::unique_ptr<server::RtcwMatchBots> bots;
   // Single player: the save a level is being resumed from, and what refusals call it.
@@ -136,7 +141,8 @@ struct RtcwServe
   std::string& rules_fault() { return rules.fault; }
   bool rules_console(const std::vector<std::string_view>& words);
   std::vector<std::string>& rules_console_lines() { return rules.console; }
-  bool rules_console_line(const std::string&, const std::vector<std::string>&) { return false; }
+  // A setting's name and its new value, as a vote asks for it.
+  bool rules_console_line(const std::string& line, const std::vector<std::string>& words);
   void rules_info_pairs(std::string& info) const;
   void rules_system_pairs(std::string& info) const;
 

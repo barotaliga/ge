@@ -459,6 +459,8 @@ std::vector<std::string> setting_answer(const Console& c, const Cvar& v, int det
   Cvar shown = v;
   shown.related = related_names(c, v.name, v.related, v.help, v.values);
   std::vector<std::string> out = cvar_answer(shown, {}, detail);
+  if (std::string note = c.answer_note(v); !note.empty() && !out.empty())
+    out.insert(out.begin() + 1, std::move(note));  // the host's own word on it, at any detail
   if (detail < kAnswerFull) return out;
   // A name only a line made, not one of the game's settings (an old config's, or a script's own
   // variable): said so, and where, so a player does not hunt for what it does.

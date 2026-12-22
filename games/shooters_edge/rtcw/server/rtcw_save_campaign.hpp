@@ -56,7 +56,7 @@ RTCW_SAVED(RtcwHold, still_until, back_until, goes_back, at);
 RTCW_SAVED(RtcwCover, place, watch, spot, spot_until, spot_look_at, hunted_at, mark, stop_until,
            turn_at, has_place, ducks, settled);
 RTCW_SAVED(RtcwDanger, at, keep_away, entity, until, sidestep_at);
-RTCW_SAVED(RtcwLife, died_at, rises_at, rising_till, last, over);
+RTCW_SAVED(RtcwLife, died_at, rises_at, rising_till, sinks_at, last, over);
 RTCW_SAVED(RtcwToss, flushed_at, throws, grenade, bursts, foot_back, kicked);
 RTCW_SAVED(RtcwPain, free_at, sum, sum_at);
 RTCW_SAVED(RtcwActing, clip_until, clip, view_until, view_held_until, view, pain);
@@ -94,11 +94,12 @@ void describe(Io& io, RtcwBotWorld& v) {
 }
 
 RTCW_SAVED(RtcwCampaign, mission, scripts, script_of, number_of, entity_scripts, leave, gathering,
-           track, carried, waiting, faults, rng, casts, cast_of, cast_in, depths, queue, minds,
-           watch, moods, denied, drives, thinks, moves, worlds, blocks, idles, hearings, arms,
-           fights, holds, covers, dangers, lives, tosses, acting, dodged_at, waking, own_moves,
-           guards, cries, marks, company, doorways, dismounting, heinrich, spirits_at, guarded_at,
-           flushed_at, kicked_at, spot_asked_at, block_shared, player_buttons, cast_commands,
-           cast_fresh, uses, alerts, presses, calls, things, orders, drops, bursts, scene, strikes);
+           warriors_sink, track, carried, waiting, faults, faults_told, rng, casts, cast_of,
+           cast_in, depths, queue, minds, watch, moods, denied, drives, thinks, moves, worlds,
+           blocks, idles, hearings, arms, fights, holds, covers, dangers, lives, tosses, acting,
+           dodged_at, waking, own_moves, guards, cries, marks, company, doorways, dismounting,
+           heinrich, spirits_at, guarded_at, flushed_at, kicked_at, spot_asked_at, block_shared,
+           player_buttons, cast_commands, cast_fresh, uses, alerts, presses, calls, things, orders,
+           drops, bursts, scene, strikes);
 
 }  // namespace shooters_edge::server
