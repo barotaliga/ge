@@ -93,6 +93,10 @@ void rtcw_anims_tell(RtcwBodyAnims& anims, int32_t slot, int32_t cond, int32_t v
 // Clears it.
 void rtcw_anims_forget(RtcwBodyAnims& anims, int32_t slot, int32_t cond);
 
+// How the body moves as its clients are told it: the campaign's movetype last played, 0 before one
+// and in multiplayer, where only a crouch is told, as 1.
+int32_t rtcw_anims_movetype(const RtcwBodyAnims& anims, const gc::RtcwPlayerState& ps);
+
 int32_t rtcw_anims_event(RtcwBodyAnims& anims, gc::RtcwPlayerState& ps, int32_t event,
                          bool keep_going, bool force);
 // The change of alert state from `from` to `to`.

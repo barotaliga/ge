@@ -3,7 +3,7 @@
 // ge:summary A character's clip clocks, clip speed and the swing of its legs, torso and head
 // ge:keywords rtcw return-to-castle-wolfenstein figure motion step_rtcw_motion swing clip-speed
 // ge:skill assets
-// ge:test tests/rtcw_scene_test.cpp
+// ge:test tests/rtcw_figure_motion_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
 
 #include <algorithm>
@@ -26,6 +26,51 @@ constexpr uint32_t kIdle = 1U << 1U, kIdleCrouched = 1U << 2U;  // the script's 
 constexpr float kSwing = 0.1f;                                  // degrees a ms at 20 degrees off
 constexpr int32_t kForgotten = 1000;
 
+const gc::RtcwClip* clip_of(const gc::RtcwFigure& look, int32_t playing) {
+  const auto n = static_cast<size_t>(playing & (gc::kRtcwAnimToggle - 1));
+  return look.has_table && n < look.table.clips.size() ? &look.table.clips[n] : nullptr;
+}
+
+// The clip its feet play as the legs turn under it, or what the game says they do.
+int32_t feet_of(const RtcwFigureMotion& m, const RtcwSceneFigure& told,
+                const gc::RtcwFigure& look) {
+  constexpr int32_t kNoShuffle = 0x100000, kCrouched = 0x20, kGunned = 0x40;
+  if (m.legs_way == 0 || told.dead || (told.flags & kNoShuffle) != 0 || look.script.items.empty())
+    return told.legs_anim;
+  gc::RtcwAnimNow now;
+  const auto bit = [&now](size_t cond, int32_t n) {
+    now.value[cond][static_cast<size_t>(n / 32)] = 1U << static_cast<uint32_t>(n % 32);
+  };
+  bit(gc::kRtcwCondWeapons, std::clamp(told.weapon, 0, 63));
+  // A multiplayer server tells no movetype: what its legs' clip is played for stands in.
+  const gc::RtcwClip* legs = clip_of(look, told.legs_anim);
+  if (look.script.release == gc::RtcwRelease::kSingle)
+    bit(gc::kRtcwCondMovetype, std::clamp(told.moves, 0, gc::kRtcwMostMovetypes - 1));
+  else if (legs != nullptr)
+    now.value[gc::kRtcwCondMovetype][0] = legs->movetypes;
+  now.value[gc::kRtcwCondMounted][0] = (told.flags & kGunned) != 0 ? 1 : 0;
+  now.value[gc::kRtcwCondUnderhand][0] = told.angles[0] > 0 ? 1 : 0;
+  now.value[gc::kRtcwCondCrouching][0] = (told.flags & kCrouched) != 0 ? 1 : 0;
+  now.value[gc::kRtcwCondFiring][0] = (told.flags & kFires) != 0 ? 1 : 0;
+  const int item =
+      gc::rtcw_move_item(look.script, std::clamp(told.mood, 0, gc::kRtcwAnimStates - 1),
+                         m.legs_way > 0 ? gc::kRtcwMoveTurnLeft : gc::kRtcwMoveTurnRight, now);
+  if (item < 0) return told.legs_anim;
+  // Each body keeps to one of the clips there are.
+  const auto& ways = look.script.items[static_cast<size_t>(item)].commands;
+  if (ways.empty()) return told.legs_anim;
+  const gc::RtcwAnimCommand& way = ways[static_cast<size_t>(told.entity) % ways.size()];
+  return way.part[0] > gc::kRtcwPartNone ? way.clip[0] : told.legs_anim;
+}
+
+// How far a player hurt a moment ago is thrown aside, degrees.
+float flinch(const RtcwFigureMotion& m, int32_t now) {
+  constexpr float kThrown = 20, kForMs = 200;
+  if (m.hurt_ms < 0) return 0;
+  const float left = std::max(1 - static_cast<float>(now - m.hurt_ms) / kForMs, 0.0f);
+  return (m.hurt_left ? -kThrown : kThrown) * left;
+}
+
 struct Follow {
   float slack = 0;  // how far off it lets itself be before it turns
   float limit = 0;  // how far off it is ever
@@ -43,11 +88,6 @@ void follow(float to, const Follow& how, int32_t ms, g3::Swing& s) {
   if (std::fabs(off) > how.limit) s.angle = to - std::copysign(how.limit - 1, off);
   s.angle = static_cast<float>(static_cast<double>(s.angle) -
                                360.0 * std::floor(static_cast<double>(s.angle) / 360.0));
-}
-
-const gc::RtcwClip* clip_of(const gc::RtcwFigure& look, int32_t playing) {
-  const auto n = static_cast<size_t>(playing & (gc::kRtcwAnimToggle - 1));
-  return look.has_table && n < look.table.clips.size() ? &look.table.clips[n] : nullptr;
 }
 
 // How fast a clip plays on a body that covers `speed` units a second.
@@ -131,27 +171,39 @@ void step_rtcw_motion(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc
     const int32_t place = (told.events - n) & (gc::kRtcwMaxEvents - 1);
     if ((told.shots >> place & 1) != 0) m.shot_ms = now_ms;
     if ((told.overheats >> place & 1) != 0) m.hot_ms = now_ms;
+    constexpr int32_t kApart = 500;
+    const bool rested = m.hurt_ms < 0 || now_ms - m.hurt_ms >= kApart;
+    if ((told.pains >> place & 1) != 0 && told.character == 0 && rested)
+      m.hurt_ms = now_ms, m.hurt_left = !m.hurt_left;
   }
   m.events = told.events;
   std::copy_n(told.origin, 3, m.at);
 
+  const int32_t feet = feet_of(m, told, look);
   const gc::RtcwClip* legs = clip_of(look, told.legs_anim);
   const gc::RtcwClip* torso = clip_of(look, told.torso_anim);
   const bool last = (told.flags & kLastFrame) != 0;
   pose->timed = true;
-  pose->legs_frames = run(m.legs, legs, told.legs_anim, now_ms, m.speed, fresh, last);
+  pose->legs_frames = run(m.legs, clip_of(look, feet), feet, now_ms, m.speed, fresh, last);
   pose->torso_frames = run(m.torso, torso, told.torso_anim, now_ms, m.speed, fresh, last);
-  if (legs == torso) pose->torso_frames = pose->legs_frames;
+  if (legs == torso && feet == told.legs_anim) pose->torso_frames = pose->legs_frames;
 
   if ((told.flags & kForcedTurn) != 0) {
     pose->legs_axes = g3::figure_axes(told.angles);
   } else {
+    const float legs_were = m.legs_yaw.angle;
     const Turns t = turn(m, told, legs, fresh ? 0 : ms, fresh);
+    const float turned = g3::angle_apart(m.legs_yaw.angle, legs_were);
+    if (fresh || !m.legs_yaw.turning || told.dead)
+      m.legs_way = 0;
+    else if (turned != 0)
+      m.legs_way = turned > 0 ? 1 : -1;
     const float legs_turn[3] = {0, t.legs, 0};
     pose->legs_axes = g3::figure_axes(legs_turn);
     // The loper's upper body only holds its parts together: it never turns on the legs.
     if (look.spinner.levels.empty()) {
-      const float torso_turn[3] = {t.pitch, g3::angle_apart(t.torso, t.legs), 0};
+      const float torso_turn[3] = {t.pitch, g3::angle_apart(t.torso, t.legs),
+                                   told.dead ? 0 : flinch(m, now_ms)};
       pose->torso_axes = g3::figure_axes(torso_turn);
     }
     const float head_turn[3] = {g3::angle_apart(told.angles[0], t.pitch),

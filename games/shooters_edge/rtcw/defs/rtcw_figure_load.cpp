@@ -165,6 +165,16 @@ bool load_rtcw_figure(const gen3::LodFind& find, std::string_view model, std::st
       out->has_table = true;
     }
   }
+  if (out->has_table && !files.anim_script.empty()) {
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> bytes = find(files.anim_script, store);
+    std::string fault;
+    if (!bytes.empty() &&
+        !read_rtcw_anim_script(text_of(bytes), release, out->table, &out->script, &fault)) {
+      out->notes.push_back(files.anim_script + ": " + fault);
+      out->script = {};
+    }
+  }
   return true;
 }
 
