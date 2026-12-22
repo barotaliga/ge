@@ -355,7 +355,9 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
                            d.mover_rows.size() * sizeof(GpuMover));
   d.lights = r::make_buffer(device, "bsp.lights", sizeof(GpuLight) * kMaxFrameLights,
                             wgpu::BufferUsage::Storage);
-  d.grid = r::make_buffer(device, "bsp.grid", sizeof(uint32_t) * (kGridCells + 1 + kMaxGridRefs),
+  d.figure_words.assign(kFigureCellWords + size_t(kCasterLights) * kWayWords, 0);
+  d.grid = r::make_buffer(device, "bsp.grid",
+                          sizeof(uint32_t) * (kFigureWordsAt + d.figure_words.size()),
                           wgpu::BufferUsage::Storage);
   d.grid_rows.assign(kGridCells + 1 + kMaxGridRefs, 0);
   d.jobs = r::make_buffer(device, "bsp.jobs",
