@@ -14,26 +14,15 @@ namespace ge::net {
 
 namespace {
 
-uint64_t mix64(uint64_t z) {
-  z += 0x9e3779b97f4a7c15ull;
-  z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
-  z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
-  return z ^ (z >> 31);
-}
-
-uint64_t draw64(core::Rng& rng) {
-  const auto hi = static_cast<uint64_t>(core::next(rng) * 4294967296.0);
-  const auto lo = static_cast<uint64_t>(core::next(rng) * 4294967296.0);
-  return hi << 32 | lo;
-}
+// What each hash of the secret is for (secret_hash's label).
+constexpr uint64_t kCookieOf = 1, kKeyOf = 2;
 
 uint64_t make_cookie(const Node& n, const Address& from, uint64_t salt) {
-  return mix64(n.secret ^ mix64(address_hash(from) ^ mix64(salt)));
+  return secret_hash(n.secret, kCookieOf, address_hash(from), salt);
 }
 
 uint64_t make_key(const Node& n, uint64_t salt, uint64_t cookie) {
-  const uint64_t k = mix64(cookie ^ mix64(salt + n.secret));
-  return k ? k : 1;
+  return secret_hash(n.secret, kKeyOf, salt, cookie);
 }
 
 // A security-on host binds the cookie to the token too, so a response must carry the token its
@@ -425,8 +414,8 @@ void node_init(Node& node, const NodeConfig& config, Transport& transport) {
   if (node.config.channels.count < 1) node.config.channels.count = 1;
   if (node.config.channels.count > kMaxChannels) node.config.channels.count = kMaxChannels;
   node.transport = &transport;
-  node.rng = core::make_rng(static_cast<uint32_t>(config.seed ^ (config.seed >> 32)));
-  node.secret = draw64(node.rng);
+  node.secrets = {secret_seed(transport, config.seed)};
+  node.secret = draw_secret(node.secrets);
   node.closed = false;
   node.peers.assign(static_cast<size_t>(node.config.max_peers), Peer{});
   for (Peer& p : node.peers) connection_init(p.conn, node.config.channels, 0, 0);
@@ -473,7 +462,7 @@ int node_connect(Node& node, const Address& to, int64_t now_us) {
   p.address = to;
   p.outgoing = true;
   p.secure = false;
-  p.salt = draw64(node.rng);
+  p.salt = draw_secret(node.secrets);
   p.started_us = now_us;
   p.last_try_us = now_us;
   send_handshake(node, p, PacketType::request, {p.salt, 0, 0, 0, 0}, now_us);
@@ -492,7 +481,7 @@ int node_connect_secure(Node& node, const Address& to, const ConnectToken& token
   p.recv_key = token.to_client;
   p.client_id = token.client_id;
   p.token = token.sealed;
-  p.salt = draw64(node.rng);
+  p.salt = draw_secret(node.secrets);
   p.started_us = now_us;
   p.last_try_us = now_us;
   send_handshake(node, p, PacketType::request, {p.salt, 0, 0, 0, 0}, now_us);

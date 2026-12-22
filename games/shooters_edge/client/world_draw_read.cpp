@@ -382,7 +382,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     // waits for a frame that draws it.
     r->far_later = look::look_of(picture) == look::Look::classic ||
                    (r->materials && materials_read_own_sky(*r->materials));
-    if (!r->far_later) r->far_mesh = gr::build_far_land(*r->far_kind, r->far_site);
+    if (!r->far_later) r->far_build.start(*r->far_kind, r->far_site);
   }
   part.begin(read_zone(4));  // the light probe and the world's ray tracer
   r->probe = ge::brush::make_light_probe(r->scene.map);

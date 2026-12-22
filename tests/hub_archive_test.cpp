@@ -111,6 +111,19 @@ TEST(row_from_meta_words_and_trailer) {
   CHECK(!demo_row(junk, r, err) && !err.empty());
 }
 
+// A demo sent in is a stranger's file: a number too long is none, and a tag stays one tag.
+TEST(row_takes_no_overflow_and_no_line_from_a_demo) {
+  gr::StreamHeader h;
+  h.meta = {{"start", "99999999999999999999999"}, {"tag", "cup\n0123\t5\tkeep,all"}};
+  std::vector<uint8_t> out;
+  gr::StreamWriter w;
+  gr::stream_begin(w, h, out);
+  DemoRow r;
+  std::string err;
+  CHECK(demo_row(out, r, err) && r.start_s == 0);
+  CHECK(r.tags.size() == 1 && r.tags[0] == "cup 0123 5 keep all");
+}
+
 TEST(kept_by_hash_once_and_reopened_with_tags) {
   const fs::path dir = fresh_dir("keep");
   Archive a;

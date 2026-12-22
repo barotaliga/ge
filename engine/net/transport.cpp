@@ -123,6 +123,10 @@ bool open_pipe_transport(Transport& t, const DatagramPipe& pipe) {
   return true;
 }
 
+uint64_t secret_seed(const Transport& t, uint64_t seed) {
+  return t.kind == TransportKind::sim || t.kind == TransportKind::none ? seed : os_entropy();
+}
+
 void close_transport(Transport& t) {
   if (t.kind == TransportKind::udp) udp_close(t.udp);
   udp_close(t.udp6);

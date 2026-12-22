@@ -246,7 +246,7 @@ bool server_open(Server& s, const ServerGame& game, const ServerConfig& config,
     // (`answer_status`): the hook and the bye touch the socket (a listen game may free its socket
     // first).
     if (!s.beat.config.masters.empty() || config.answer_status) {
-      s.public_secret = (uint64_t{config.seed} + 0x51a7u) * 0x9e3779b97f4a7c15ull;
+      s.public_secret = gn::secret_seed(*transport, uint64_t{config.seed} + 0x51a7u);
       transport->on_public = own_public;
       transport->public_ctx = &s;
       s.public_hooked = true;

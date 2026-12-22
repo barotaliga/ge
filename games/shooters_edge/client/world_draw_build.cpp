@@ -230,6 +230,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::set_bsp_pages(f.bsp, made.virtual_textures);  // r_virtual_textures, the same
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
+    ba::free_uploaded(f.scene);
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
@@ -237,12 +238,9 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       return;
     }
     if (!f.modern_later) create_modern_map(d, f);
-    if (read.far_kind != nullptr && read.far_later) {
-      f.far_later = read.far_kind;
-      f.far_later_site = read.far_site;
-    } else if (read.far_kind != nullptr) {
-      gr::set_far_land(d, f.far, *read.far_kind, read.far_site, read.far_mesh);
-    }
+    f.far_later = read.far_kind;
+    f.far_later_site = read.far_site;
+    f.far_build = std::move(read.far_build);  // started unless it is left to the first frame
     if (read.materials) {
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
@@ -383,8 +381,8 @@ bool world_compiled(ge::gpu::Device& d, WorldDraw& f) {
     build_step(d, f);
     return false;
   }
-  GE_ZONE("load.pipelines");  // asking whether the pipelines compiled
-  return f.pipelines.ready(d);
+  GE_ZONE("load.pipelines");  // asking whether the pipelines compiled, and the far land's mesh
+  return f.pipelines.ready(d) && (!f.far_build.started() || f.far_build.ready());
 }
 
 bool finish_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t height,
@@ -398,6 +396,12 @@ bool finish_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t hei
   if (!f.pipelines.finish(d)) {
     error = "the world's pipelines did not build (the log's gpu: lines say why)";
     return false;
+  }
+  if (f.far_build.started() && f.far_later != nullptr) {
+    GE_ZONE("load.far_land");  // what is left of its build, and its upload
+    gr::set_far_land(d, f.far, *f.far_later, f.far_later_site, f.far_build.wait());
+    f.far_build.reset();
+    f.far_later = nullptr;
   }
   ge::gpu::end_load(d);
   f.rec.init(d, "shooters_edge.timer", gr::kMaxPasses);  // every pass timed

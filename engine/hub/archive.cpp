@@ -34,7 +34,7 @@ int64_t to_i64(const std::string& s, int64_t fallback) {
   size_t i = 0;
   const bool neg = s[0] == '-';
   if (neg) i = 1;
-  if (i == s.size()) return fallback;
+  if (i == s.size() || s.size() - i > 18) return fallback;  // past 18 digits it would overflow
   for (; i < s.size(); i++) {
     if (s[i] < '0' || s[i] > '9') return fallback;
     v = v * 10 + (s[i] - '0');
@@ -203,7 +203,11 @@ bool demo_row(std::span<const uint8_t> bytes, DemoRow& out, std::string& error) 
     } else if (k == "start") {
       out.start_s = to_i64(v, 0);
     } else if (k == "tag") {
-      add_tag(out.tags, v);
+      // A demo's own tag goes into the operator's table: nothing in it may end a tag or a line.
+      std::string tag = v;
+      for (char& c : tag)
+        if (c == ',' || static_cast<unsigned char>(c) < 0x20) c = ' ';
+      add_tag(out.tags, tag);
     } else if (k == "team") {
       out.teams.push_back({v, 0, false});
     } else if (k == "player") {

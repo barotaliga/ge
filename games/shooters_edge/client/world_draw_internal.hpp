@@ -120,6 +120,9 @@ struct WorldDraw {
   size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
+  // The far land's mesh being built beside the load (WorldRead's, handed on), until finish_world
+  // takes it for `far_later`'s land.
+  gr::FarLandBuild far_build;
   // A far land the map was read without (the classic look, or a 46 map's own sky over it): its
   // mesh built the first frame that draws it (a switch to the modern look, the title's sky), so
   // such a load never pays for it.
@@ -270,10 +273,11 @@ struct WorldRead {
   const ge::classic::OwnFigure* own_figure = nullptr;  // ModelLoad::own_figure
   std::unique_ptr<ModelMemo> models_memo;  // what the models' read opened (ModelLoad::memo)
   size_t listed = 0;  // the server's model list's length its models were read for
-  // The far land (r_farland: render/far_land.hpp), its mesh built on the read's thread.
+  // The far land (r_farland: render/far_land.hpp), its mesh built on a thread of its own beside
+  // the rest of the load and taken at its end (finish_world).
   const gr::FarLandKind* far_kind = nullptr;
   gr::FarSite far_site;
-  gr::FarMesh far_mesh;
+  gr::FarLandBuild far_build;
   bool far_later = false;  // the mesh left to the first frame that draws it (see WorldDraw)
 };
 

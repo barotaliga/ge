@@ -155,6 +155,25 @@ void kick_attach(void* self, Features& f) {
 }
 
 // FEATURE: bans.
+// The kept list read from sv_banfile, once: on the server's first frame, or before the word
+// on the list (a server.cfg's addip runs earlier, and would replace the kept list with itself).
+void read_bans(AdminFeatures& a, Features& f) {
+  if (a.bans_read) return;
+  a.bans_read = true;
+  std::string text;
+  if (a.ban_file.empty() || !f.console->read_file(a.ban_file, text)) return;
+  size_t at = 0;
+  int read = 0;
+  while (at < text.size()) {
+    size_t nl = text.find('\n', at);
+    if (nl == std::string::npos) nl = text.size();
+    std::string out;
+    if (ban_command(a.bans, std::string_view(text).substr(at, nl - at), now_s(f), out)) read++;
+    at = nl + 1;
+  }
+  admin_log(a, f, "bans: " + std::to_string(read) + " read from " + a.ban_file);
+}
+
 void write_bans(AdminFeatures& a, Features& f) {
   if (a.ban_file.empty()) return;
   std::string lines;
@@ -216,6 +235,7 @@ void bans_attach(void* self, Features& f) {
                           : "writeip: write the ban list to sv_banfile now",
         [a, fs, w](cn::Console& c, const cn::Args& args) {
           std::string out;
+          read_bans(*a, *fs);
           ban_command(a->bans, w + (args.size() > 1 ? " " + args.rest(0) : ""), now_s(*fs), out);
           if (w != "listip") write_bans(*a, *fs);
           if (w == "writeip") out = "the ban list is written to " + a->ban_file + "\n";
@@ -240,6 +260,12 @@ void bans_attach(void* self, Features& f) {
           c.print("ban: no player " + args[1] + " connected to the server; status lists them");
           return;
         }
+        if (a->ban_mode == 0) {  // listed is let in: a ban would do the opposite
+          c.print("ban: sv_banmode 0 lets in only the listed addresses, so listing " + pattern +
+                  " would not keep them out; removeip takes their pattern off the list, or set "
+                  "sv_banmode 1");
+          return;
+        }
         std::string line = "addip " + pattern + " ban";
         if (args.size() > 2) {
           char* end = nullptr;
@@ -251,6 +277,7 @@ void bans_attach(void* self, Features& f) {
           line += " +" + std::to_string(static_cast<int64_t>(std::clamp(minutes * 60, 1.0, 1e12)));
         }
         std::string out;
+        read_bans(*a, *fs);
         ban_command(a->bans, line, now_s(*fs), out);
         write_bans(*a, *fs);
         admin_log(*a, *fs,
@@ -266,23 +293,7 @@ bool bans_admit(void* self, Features& f, const gn::Address& from) {
   return false;
 }
 
-void bans_frame(void* self, Features& f) {
-  AdminFeatures& a = of(self);
-  if (a.bans_read) return;
-  a.bans_read = true;
-  std::string text;
-  if (a.ban_file.empty() || !f.console->read_file(a.ban_file, text)) return;
-  size_t at = 0;
-  int read = 0;
-  while (at < text.size()) {
-    size_t nl = text.find('\n', at);
-    if (nl == std::string::npos) nl = text.size();
-    std::string out;
-    if (ban_command(a.bans, std::string_view(text).substr(at, nl - at), now_s(f), out)) read++;
-    at = nl + 1;
-  }
-  admin_log(a, f, "bans: " + std::to_string(read) + " read from " + a.ban_file);
-}
+void bans_frame(void* self, Features& f) { read_bans(of(self), f); }
 
 // FEATURE: rcon.
 bool same_password(std::string_view a, std::string_view b) {
@@ -326,8 +337,9 @@ bool rcon_command(void* self, Features& f, int player, const std::vector<std::st
   }
   if (seat_ok) a.rcon_wrong[player] = 0;
   // The line after the password, as the player wrote it.
-  size_t at = line.find(w[1]);
+  size_t at = line.find(w[1], line.find(w[0]) + w[0].size());  // past "rcon" itself
   at = at == std::string_view::npos ? line.size() : at + w[1].size();
+  if (at < line.size() && line[at] == '"') at++;  // a password in quotes
   while (at < line.size() && line[at] == ' ') at++;
   const std::string run(line.substr(at));
   a.rcon_runs++;

@@ -46,8 +46,8 @@
 //   `session_host_remove` takes a player off without the leader's say (an administrator's kick).
 // The session queues on the node; the game's node_flush sends it.
 //
-// The clock is the caller's, the tokens come off `seed`: a session over the simulated network
-// replays to the bit (the `net-session` lab).
+// The clock is the caller's, the tokens come off the OS's random source on a real socket and
+// off `seed` over the simulated network, where a session replays to the bit (`net-session`).
 //
 // ge:summary Sessions: the lobby, players by seat, teams, chat, kick, start, reconnect by token
 // ge:keywords net session lobby player roster seat team ready leader host-player dedicated-server
@@ -65,7 +65,7 @@
 #include <string>
 #include <vector>
 
-#include "core/prng.hpp"
+#include "net/crypto.hpp"
 #include "net/node.hpp"
 
 namespace ge::net {
@@ -113,7 +113,7 @@ struct SessionConfig {
   void* admit_ctx = nullptr;
   ChatFilterFn chat_filter = nullptr;  // the server's word on a chat line (null: every one relayed)
   void* chat_filter_ctx = nullptr;
-  uint64_t seed = 0;  // the tokens' stream (a real host passes os_entropy())
+  uint64_t seed = 0;  // the tokens' stream on the simulated network (secret_seed)
 };
 
 // Why the host refused or removed something.
@@ -202,7 +202,7 @@ struct SessionStats {
 struct SessionHost {
   SessionConfig config;
   Node* node = nullptr;
-  core::Rng rng{0};
+  SecretStream secrets;  // the tokens
   SessionPhase phase = SessionPhase::lobby;
   Player players[kMaxPlayers];
   // Host-only per seat.

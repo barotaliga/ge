@@ -58,6 +58,9 @@ constexpr size_t kMasterAskSize = 512;
 constexpr size_t kMasterEntrySize = 19 + 1 + 4;
 constexpr size_t kMasterPageHead = 4 + 1 + 8 + 4 + 2 + 1;
 constexpr int kMasterPage = static_cast<int>((kMasterAskSize - kMasterPageHead) / kMasterEntrySize);
+// The most entries a query asks one master for, whatever total its answer gives: a damaged answer
+// must not have the asker reserve, and ask for, millions of pages.
+constexpr int kMasterQueryMost = 65536;
 
 // A bit per NodeKind for an ask's `kinds`.
 constexpr uint8_t kind_bit(NodeKind k) { return static_cast<uint8_t>(1u << static_cast<int>(k)); }

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "net/crypto.hpp"
 #include "net/packet.hpp"
 #include "net/sim_network.hpp"
 #include "net/status.hpp"
@@ -42,16 +43,11 @@ constexpr uint8_t kMagic[4] = {'g', 'e', 'F', 'W'};
 constexpr size_t kHead = 4 + 1 + 8;
 constexpr size_t kMostWhy = 120;
 
-uint64_t mix(uint64_t z) {
-  z += 0x9e3779b97f4a7c15ull;
-  z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
-  z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
-  return z ^ (z >> 31);
-}
+// What each hash of a secret is for (secret_hash's label); net/status.cpp's is 3.
+constexpr uint64_t kCookieOf = 4, kSaltOf = 5, kDialOf = 6;
 
 uint64_t make_cookie(const Forward& f, const net::Address& from, uint64_t salt) {
-  const uint64_t c = mix(f.secret ^ mix(net::address_hash(from) ^ mix(salt)));
-  return c ? c : 1;
+  return net::secret_hash(f.secret, kCookieOf, net::address_hash(from), salt);
 }
 
 net::Writer start(uint8_t* buf, size_t cap, FwMsg kind, uint64_t salt) {
@@ -186,7 +182,7 @@ void route_request(Forward& f, const uint8_t* data, size_t size, const net::Addr
   c->since_us = c->last_us = now_us;
   if (hops.size() > 1) {
     c->chained = true;
-    dial_start(c->dial, hops, mix(salt ^ f.secret ^ ++f.draws), now_us);
+    dial_start(c->dial, hops, net::secret_hash(f.secret, kSaltOf, salt, ++f.draws), now_us);
   } else {
     c->connected = true;
     f.stats.routed++;
@@ -291,7 +287,7 @@ void dial_start(Dial& d, std::span<const net::Address> chain, uint64_t seed, int
     return;
   }
   d.first = chain[0];
-  d.salt = mix(seed) | 1;
+  d.salt = net::secret_hash(seed, kDialOf, 0, 0);
   d.started_us = now_us;
   d.next_us = now_us;
   if (chain.size() == 1) {
@@ -371,7 +367,7 @@ void forward_init(Forward& f, const ForwardConfig& config, net::Transport& port,
   f.config = config;
   f.port = &port;
   f.open_upstream = std::move(open_upstream);
-  f.secret = mix(config.seed ^ 0x666f7277617264ull);
+  f.secret = net::secret_seed(port, config.seed);
 }
 
 void forward_close(Forward& f) {
@@ -519,7 +515,7 @@ HopClient* forward_admit(Forward& f, const net::Address& from, const net::Addres
     }
     made->from = from;
     made->name = net::to_string(from);
-    made->salt = mix(f.secret ^ net::address_hash(from) ^ ++f.draws) | 1;
+    made->salt = net::secret_hash(f.secret, kSaltOf, net::address_hash(from), ++f.draws);
     made->since_us = now_us;
     f.clients.push_back(std::move(made));
     c = f.clients.back().get();

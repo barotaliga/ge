@@ -34,20 +34,20 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.info_notnull_big | info_notnull_big | an info_notnull with a larger box for editing | game | missing | rank 3:  |
 | ent.info_camp | info_camp | positional target for tools, removed in game | game | missing | rank 3:  |
 | ent.func_plat | func_plat | a lift that rises when stood on; lip 8, height from model, speed 200, dmg 2 | game | missing | rank 2:  |
-| ent.func_button | func_button | moves along its angle when touched or shot, fires targets, returns after wait 1; speed 40, lip 4; flags TOUCH STAYOPEN | game | partial | rtcw/server/rtcw_game_doors.cpp; opening when shot is not in |
+| ent.func_button | func_button | moves along its angle when touched or shot, fires targets, returns after wait 1; speed 40, lip 4; flags TOUCH STAYOPEN | game | done | rtcw/server/rtcw_game_doors.cpp; shot, rtcw_game_targets.cpp |
 | ent.func_explosive | func_explosive | a breakable brush that bursts into debris of a type (glass wood metal gibs brick rock fabric), with optional radius damage, an item, a sound, leaks; health 100, mass 75; flags START_INVIS TOUCHABLE USESHADER LOWGRAV NOBLOCKAAS EXPLO (only explosives hurt it) DYNOMITE (only dynamite) | game | partial | spawn, health, what hurts it, touch, breaking, its blast, sound and debris told to the client in rtcw/server/rtcw_game_breaks.cpp; the leaks, the pieces drawn at the client and the freed bot path missing (rank 1 for the rest) |
-| ent.func_door | func_door | sliding door; key (-1 locked, n needs key n), speed 100, closespeed, wait 3, lip 8, dmg 2, health (shoot open), team sync, noisescale for AI hearing, type 0-7 picks the sound set; flags START_OPEN TOGGLE CRUSHER TOUCH SHOOT-THRU (with shoot_thru_scale) | game | missing | rank 1:  |
-| ent.func_door_rotating | func_door_rotating | hinged door turning degrees (90) in time ms or at speed; kickable by the player; key, type sound sets, team; flags TOGGLE X_AXIS Y_AXIS REVERSE FORCE (opens though blocked) STAYOPEN | game | missing | rank 1:  |
+| ent.func_door | func_door | sliding door; key (-1 locked, n needs key n), speed 100, closespeed, wait 3, lip 8, dmg 2, health (shoot open), team sync, noisescale for AI hearing, type 0-7 picks the sound set; flags START_OPEN TOGGLE CRUSHER TOUCH SHOOT-THRU (with shoot_thru_scale) | game | partial | rank 1: rtcw/server/rtcw_game_doors.cpp, sounds rtcw_game_movers.cpp; the harm to who stands in the way is missing |
+| ent.func_door_rotating | func_door_rotating | hinged door turning degrees (90) in time ms or at speed; kickable by the player; key, type sound sets, team; flags TOGGLE X_AXIS Y_AXIS REVERSE FORCE (opens though blocked) STAYOPEN | game | partial | rank 1: rtcw/server/rtcw_game_doors.cpp, sounds rtcw_game_movers.cpp; the harm to who stands in the way is missing |
 | ent.func_secret | func_secret | a secret door that slides back then aside; wait 2; flags REVERSE CRUSHER TOUCH | game | missing | rank 2:  |
-| ent.func_static | func_static | a brush model that sits there; toggles existence when used; flags start_invis pain (fires target on pain after delay) painEFX (spawns shards of a kind) | game | missing | rank 1:  |
+| ent.func_static | func_static | a brush model that sits there; toggles existence when used; flags start_invis pain (fires target on pain after delay) painEFX (spawns shards of a kind) | game | partial | rtcw/server/rtcw_game_switches.cpp shows and hides it, rtcw_game_targets.cpp when shot; the two pain flags, which no campaign map sets, are missing |
 | ent.func_leaky | func_leaky | a brush that leaks particles (oil water steam wine smoke electrical) where shot; leakpressure, leaktime, leakcount | game | missing | rank 3:  |
-| ent.func_rotating | func_rotating | spins about its origin brush at speed 100; flags START_ON STARTINVIS X_AXIS Y_AXIS | game | missing | rank 2:  |
+| ent.func_rotating | func_rotating | spins about its origin brush at speed 100; flags START_ON STARTINVIS X_AXIS Y_AXIS | game | done | rtcw/server/rtcw_game_devices.cpp |
 | ent.func_bobbing | func_bobbing | bobs up and down, height 32 over speed 4 s, phase; flags X_AXIS Y_AXIS | game | missing | rank 3:  |
 | ent.func_pendulum | func_pendulum | swings speed degrees (30) at a rate set by its length and gravity | game | missing | rank 3:  |
 | ent.func_train | func_train | moves between path_corners at speed 100, loop sound noise; flags START_ON TOGGLE BLOCK_STOPS | game | missing | rank 2:  |
 | ent.func_train_rotating | func_train_rotating | a train that also rotates per corner (rotate, duration); flags START_ON TOGGLE BLOCK_STOPS | game | missing | rank 2:  |
 | ent.func_train_particles | func_train_particles | a train that carries a swarm of bat particles (health = count 16); flags START_ON TOGGLE | game | missing | rank 3:  |
-| ent.func_bats | func_bats | a swarm of bats (count 10) flying waypoints in a radius at speed 300; end map spirits mode with wait, target, delay; flags START_ON TOGGLE END_OUTER | game | missing | rank 3:  |
+| ent.func_bats | func_bats | a swarm of bats (count 10) flying waypoints in a radius at speed 300; end map spirits mode with wait, target, delay; flags START_ON TOGGLE END_OUTER | game | done | rtcw/server/rtcw_game_bats.cpp |
 | ent.func_timer | func_timer | fires its targets every wait seconds plus random; used to toggle; flag START_ON | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.func_tramcar | func_tramcar | a chained train car group with a leader, damageable unless health 999; flags START_ON TOGGLE LEADER | game | missing | rank 2: tram level |
 | ent.func_invisible_user | func_invisible_user | an unseen brush the player activates (use key) to fire its target; delay, offnoise, cursorhint override; flags STARTOFF HAS_USER NO_OFF_NOISE NOT_KICKABLE | game | done | rtcw/server/rtcw_game_switches.cpp |
@@ -99,12 +99,12 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.misc_spotlight | misc_spotlight | a spotlight following a camera spline; flags START_ON BACK_AND_FORTH | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.misc_mg42 | misc_mg42 | a mounted machine gun the player or AI can man; harc 115, varc 45, grabarc, health 50, damage for AI users, accuracy; flags HIGH NOTRIPOD | game | done | rtcw/server/rtcw_game_mounted.hpp |
 | ent.misc_flak | misc_flak | a mounted flak gun | game | missing | rank 3: no campaign map has one |
-| ent.misc_firetrails | misc_firetrails | a fire stream attached to its target plane, toggled by use, killed by alertentity | game | missing | rank 3:  |
-| ent.misc_tagemitter | misc_tagemitter | an emitter attached to a script mover's tag, toggled by use | game | missing | rank 3:  |
+| ent.misc_firetrails | misc_firetrails | a fire stream attached to its target plane, toggled by use, killed by alertentity | game | done | rtcw/server/rtcw_game_devices.cpp |
+| ent.misc_tagemitter | misc_tagemitter | an emitter attached to a script mover's tag, toggled by use | game | done | rtcw/server/rtcw_game_devices.cpp |
 | ent.misc_spawner | misc_spawner | spawns the item named by spawnitem (pickup name) each time used | game | missing | rank 2:  |
 | ent.misc_snow | misc_snow256 / 128 / 64 / 32 | a box of falling snow particles of that size, density health 32; flag TURBULENT | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.misc_bubbles | misc_bubbles8 / 16 / 32 / 64 | a box of rising bubbles, density health 32; flag TURBULENT | game | done | rtcw/server/rtcw_game_lights.cpp |
-| ent.shooter_rocket | shooter_rocket | fires a rocket at its target or along its angle when used, random degrees spread | game | missing | rank 2:  |
+| ent.shooter_rocket | shooter_rocket | fires a rocket at its target or along its angle when used, random degrees spread | game | done | rtcw/server/rtcw_game_devices.cpp |
 | ent.shooter_grenade | shooter_grenade | fires a grenade the same way | game | missing | rank 2:  |
 | ent.shooter_zombiespit | shooter_zombiespit | fires zombie spit the same way | game | missing | rank 3:  |
 | ent.shooter_mortar | shooter_mortar | lobs a mortar shell through its target; flags SMOKE_FX FLASH_FX | game | missing | rank 2:  |
@@ -150,10 +150,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.props_radio | props_radio | a breakable radio (health 100) | game | missing | rank 3:  |
 | ent.props_radioSEVEN | props_radioSEVEN | a second breakable radio (health 100) | game | missing | rank 3:  |
 | ent.props_locker_tall | props_locker_tall | a breakable tall locker | game | missing | rank 3:  |
-| ent.props_chair | props_chair (and _hiback, _side, _chat, _chatarm) | chairs the player can pick up, throw and break into wait shards (5); health 10 | game | missing | rank 2:  |
+| ent.props_chair | props_chair (and _hiback, _side, _chat, _chatarm) | chairs the player can pick up, throw and break into wait shards (5); health 10 | game | done | rtcw/server/rtcw_game_furniture.cpp |
 | ent.props_damageinflictor | props_damageinflictor | when used, does 9999 damage to everything it targets, then goes | game | missing | rank 2:  |
 | ent.props_desklamp | props_desklamp | a breakable, throwable lamp (health 10) | game | missing | rank 3:  |
-| ent.props_flamebarrel | props_flamebarrel | a barrel that bursts into flame, lid flying along angle; flags SMOKING NOLID OIL | game | missing | rank 2:  |
+| ent.props_flamebarrel | props_flamebarrel | a barrel that bursts into flame, lid flying along angle; flags SMOKING NOLID OIL | game | done | rtcw/server/rtcw_game_barrels.cpp |
 | ent.props_crate_64 | props_crate_64 | breakable pushable crate (health 20) | game | missing | rank 2:  |
 | ent.props_crate_32 | props_crate_32 | breakable pushable crate (health 20) | game | missing | rank 2:  |
 | ent.props_crate_32x64 | props_crate_32x64 | breakable crate, not pushable | game | missing | rank 3:  |
@@ -161,7 +161,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.props_58x112tablew | props_58x112tablew | a breakable wooden table | game | missing | rank 3:  |
 | ent.props_castlebed | props_castlebed | a breakable castle bed | game | missing | rank 3:  |
 | ent.props_snowGenerator | props_snowGenerator | a brush emitting snow toward its target; flags TOGGLE_ON ALWAYS_ON | game | missing | rank 3:  |
-| ent.props_FireColumn | props_FireColumn | a column of fire toward its target; flags CORKSCREW SMOKE GRAVITY HALFGRAVITY | game | missing | rank 3:  |
+| ent.props_FireColumn | props_FireColumn | a column of fire toward its target; flags CORKSCREW SMOKE GRAVITY HALFGRAVITY | game | done | rtcw/server/rtcw_game_barrels.cpp |
 | ent.props_decoration | props_decoration | a decorative model, breakable or animated, looping noise; flags STARTINVIS DEBRIS ANIMATE KEEPBLOCK TOUCHACTIVATE LOOPING STARTON | game | missing | rank 2:  |
 | ent.props_decorBRUSH | props_decorBRUSH | the brush version of props_decoration | game | missing | rank 3:  |
 | ent.props_decoration_scale | props_decoration_scale | props_decoration with modelscale(_vec) | game | missing | rank 3:  |
@@ -178,7 +178,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.corona | corona | a light corona of color and scale; flag START_OFF | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.test_gas | test_gas | a test gas cloud | game | missing | rank 3:  |
 | ent.script_model_med | script_model_med | a scripted model for animating and moving; flags TriggerSpawn Solid | game | missing | rank 1:  |
-| ent.script_mover | script_mover | a scripted brush moved by its script; modelscale; flags TRIGGERSPAWN SOLID EXPLOSIVEDAMAGEONLY | game | partial | rank 1: rtcw/server/rtcw_game_rules.cpp stands it as the map says, solid or not, waiting or not; what the script does with it is rtcw_script_mover.hpp; breaking it is missing |
+| ent.script_mover | script_mover | a scripted brush moved by its script; modelscale; flags TRIGGERSPAWN SOLID EXPLOSIVEDAMAGEONLY | game | done | rtcw/server/rtcw_game_rules.cpp stands it as the map says, solid or not, waiting or not; what the script does with it is rtcw_script_mover.hpp; breaking it is rtcw_game_targets.cpp; its scale and light are rtcw_game_movers.cpp |
 | ent.script_multiplayer | script_multiplayer | holds a multiplayer map's script; not drawn | game | missing | rank 3:  |
 | ent.script_camera | script_camera (not spawnable) | a camera for script cinematics; defined but absent from the spawn table, so a map's copy is dropped | game | missing | rank 3: dead entity, kept for fidelity |
 | ent.props_ExploPart | props_ExploPart (not spawnable) | a model part thrown by an explosion; defined but absent from the spawn table | game | missing | rank 3: dead entity |
@@ -293,8 +293,8 @@ Numbers are single player. Times in ms. Spread is the bullet cone with `g_userAi
 | wpn.pineapple | Pineapple | American grenade: same fuse and throw, damage 80 (doubled for the player), radius 300 | game | partial | the throw, fuse, bounce and blast in rtcw/defs/rtcw_charges.cpp and rtcw/server/rtcw_game_missiles.cpp; its look and sound at the client missing (rank 1 for the rest) |
 | wpn.dynamite | Dynamite | held to set the fuse in 5 s clicks (auto-thrown past 8 s), a planted stick counts down and tells the player "dp" seconds; damage 400 (doubled for the player) over radius 400; walk-through; reserve 10; only dynamite breaks DYNOMITE explosives | game | partial | the fuse, the count told, set off by shots and blasts in rtcw/defs/rtcw_charges.cpp and rtcw/server/rtcw_game_missiles.cpp; breaking the map's explosives missing (rank 1 for the rest) |
 | wpn.venom | Venom | rotary gun: spins up 750 before firing, 10 pellets of 15 damage in a spread of 20 every 45, clip 500, reserve 1000, reload 3000, overheats after 5000 of firing, cools 200 per s | game | partial | spin, clip and heat in rtcw/defs/rtcw_hands_sp.cpp, its pellets in rtcw/server/rtcw_game_arms.cpp; the client side missing (rank 1 for the rest) |
-| wpn.flamethrower | Flamethrower | flame stream drawn and hit-tested by the client, which reports hits; 5 per hit, sets targets alight (a burning player takes 1 now and then, a burning AI 2 per frame, AI catch fire past 50 flame damage); fuel 150, 50 between puffs; AI flee from it | game | missing | rank 1:  |
-| wpn.tesla | Tesla Gun | lightning to targets in range 800 (super soldier 2000), reported by the client: 8 per hit from the player, 4 from AI; no effect on proto/super soldiers, lopers, stim soldiers; pushes the firer back 100 (32 in the air); cells 300 | game | missing | rank 1:  |
+| wpn.flamethrower | Flamethrower | flame stream drawn and hit-tested by the client, which reports hits; 5 per hit, sets targets alight (a burning player takes 1 now and then, a burning AI 2 per frame, AI catch fire past 50 flame damage); fuel 150, 50 between puffs; AI flee from it | game | partial | rtcw/server/rtcw_game_perils.cpp takes the hits and burns; drawing the stream and finding the hits is the client's |
+| wpn.tesla | Tesla Gun | lightning to targets in range 800 (super soldier 2000), reported by the client: 8 per hit from the player, 4 from AI; no effect on proto/super soldiers, lopers, stim soldiers; pushes the firer back 100 (32 in the air); cells 300 | game | partial | rtcw/server/rtcw_game_perils.cpp takes the hits, rtcw_game_arms.cpp drives the firer back; the bolts and their targets are the client's |
 | wpn.mg42 | mounted MG42 | the misc_mg42 gun: player bullets 18 damage spread 200, AI users 9 or the gun's damage key, spread divided by accuracy; turns 300 degrees per s; manned within 46 units; overheats | game | done | rtcw/server/rtcw_game_mounted.hpp (fired; in single player it does not overheat) |
 | wpn.monster_attacks | monster attacks 1-3 | zombie spit (1 s apart), the loper's leap and electric attack (1 s apart), warzombie and others' melee (250 apart) as weapons | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp (the swings) and rtcw_campaign_powers.cpp (the loper, flame, spirits); Heinrich in rtcw_campaign_heinrich.cpp; the stim soldier is missing |
 | wpn.mortar | mortar | the shooter_mortar's shell, damage 100 | game | missing | rank 3:  |
@@ -330,16 +330,16 @@ Numbers are single player. Times in ms. Spread is the bullet cone with `g_userAi
 | move.crouch | crouch | crouching lowers the box top by 24 and the eye to 16; standing needs room | game | missing | rank 1:  |
 | move.prone | no prone | single player has no prone | game | missing | rank 3: nothing to build; noted so no one adds it |
 | move.lean | lean | lean left or right up to 28 units over 280 ms, back in 350 ms; only while not moving forward or jumping; not while firing, holding a chair or on an MG42; stops at walls | game | missing | rank 1:  |
-| move.kick | kick | the kick key boots ahead once a second for 15 damage; kicks rotating doors open, uses buttons and invisible users (unless NOT_KICKABLE), flips tables; kicking a locked door makes AI hear it; no kick while leaning | game | missing | rank 1:  |
-| move.activate | activate | the activate key uses what is ahead: doors (quietly with the walk key), buttons, invisible users, footlockers, script movers, items, mounts an MG42 or flak gun, picks up a chair | game | missing | rank 1: only the chair is left |
-| move.chairs | carrying and throwing chairs | a picked-up chair is carried as a melee weapon and thrown with attack, breaking on impact | game | missing | rank 2:  |
+| move.kick | kick | the kick key boots ahead once a second for 15 damage; kicks rotating doors open, uses buttons and invisible users (unless NOT_KICKABLE), flips tables; kicking a locked door makes AI hear it; no kick while leaning | game | done | rtcw/server/rtcw_game_rules.cpp |
+| move.activate | activate | the activate key uses what is ahead: doors (quietly with the walk key), buttons, invisible users, footlockers, script movers, items, mounts an MG42 or flak gun, picks up a chair | game | done | rtcw/server/rtcw_game_rules.cpp |
+| move.chairs | carrying and throwing chairs | a picked-up chair is carried as a melee weapon and thrown with attack, breaking on impact | game | done | rtcw/server/rtcw_game_furniture.cpp |
 | move.mg42 | manning a mounted gun | the player locks onto an MG42 or flak gun, aims it within its arcs and leaves with activate | game | done | rtcw/server/rtcw_game_mounted.hpp (taken, held within its arcs, left) |
 | move.ladders | ladders | climbing ladder surfaces, up and down by look and move, ladder friction 14 | game | missing | rank 1:  |
 | move.water | swimming | swim at 0.5 speed (0.7 sprinting), wade at 0.7; water friction 1, acceleration 4; water jump out at edges | game | missing | rank 1:  |
 | move.slag | slag | a thicker liquid: swim 0.3, wade 0.7, acceleration 2 | game | missing | rank 3:  |
 | move.friction | ground friction and acceleration | stop speed 100, friction 6, acceleration 10, air acceleration 1, fly 8 | game | missing | rank 1:  |
 | move.steps | steps and slopes | step up 18; steeper than 0.7 is not walkable | game | missing | rank 1:  |
-| move.falling | fall damage | landing by impact speed: short thud, 10, 15, 25, 50 damage or death on the hardest fall; standing water quarters or halves it, deep water none | game | missing | rank 1:  |
+| move.falling | fall damage | landing by impact speed: short thud, 10, 15, 25, 50 damage or death on the hardest fall; standing water quarters or halves it, deep water none | game | done | rtcw/server/rtcw_game_perils.cpp after the move's fall events |
 | move.footsteps | footsteps | footstep sounds by surface; the walk key and slow moves are silent; AI hear footsteps | game | missing | rank 1:  |
 | move.noclip | noclip | cheats' noclip flies at 3x speed through walls | game | missing | rank 3:  |
 | move.zoom | zoom | binoculars zoom with the zoom key (see Weapons) | game | missing | rank 2:  |
@@ -463,7 +463,7 @@ Client commands (sent by a client, run by the game) and server console commands 
 | cmd.team | team | join a team (leftover) | game | missing | rank 3:  |
 | cmd.fogswitch | fogswitch <args> | changes the world fog to the given values | game | missing | rank 2:  |
 | cmd.aicast | aicast <dbg_routetable, spawn, getname or followme> | AI debug: route table, spawn a cast, name of the cast looked at, make a cast follow | game | missing | rank 3:  |
-| cmd.cld | cld <ent> <enemy> <id> | the client reports damage it worked out: debris, zombie spirit, boss lightning, tesla, flamethrower hits | game | missing | rank 1: tesla and flamethrower depend on it |
+| cmd.cld | cld <ent> <enemy> <id> | the client reports damage it worked out: debris, zombie spirit, boss lightning, tesla, flamethrower hits | game | done | rtcw/server/rtcw_game_perils.cpp |
 | cmd.startCamera | startCamera | starts viewing the script's spline camera | game | missing | rank 1: cutscenes |
 | cmd.stopCamera | stopCamera | ends the camera view and sends the camera's stopcam script event | game | missing | rank 1:  |
 | cmd.setCameraOrigin | setCameraOrigin x y z | the client tells where the camera is, for visibility | game | missing | rank 1:  |
@@ -607,7 +607,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aib.pain | pain | flinches by a pain threshold scaled per character; pain script event | game | done | rtcw/server/rtcw_cast_pain.cpp, rtcw_campaign_anims.cpp, rtcw_campaign_voice.cpp |
 | aib.death | death | death animations and sounds (silent death for knife and sniper kills, flame death); gibbing with com_blood | game | done | rtcw/server/rtcw_game_harm.cpp, rtcw_campaign_harm.cpp, rtcw_campaign_anims.cpp, rtcw_campaign_voice.cpp |
 | aib.zombie_rise | zombies rise again | a zombie killed without being gibbed gets up after 5-7 s with less health, once (NoRevive stops it) | game | done | rtcw/server/rtcw_campaign_harm.cpp |
-| aib.flame_burn | burning | flame damage sets casts burning and running; some characters are immune | game | missing | rank 1:  |
+| aib.flame_burn | burning | flame damage sets casts burning and running; some characters are immune | game | done | rtcw/server/rtcw_game_perils.cpp; running from it is rtcw_campaign_danger.cpp's |
 | aib.no_ai_damage | friends do not hurt friends | casts on one side never hurt each other; scripts can also stop AI damage | game | done | rtcw/server/rtcw_campaign_harm.cpp (rtcw_campaign_may_harm) |
 | aib.avoid | moving out of the way | casts step aside when a friend or the player wants to pass, unless no-avoid | game | done | rtcw/server/rtcw_cast_block.cpp |
 | aib.headlook | head look | casts turn their head toward what they look at | game | done | rtcw/server/rtcw_campaign_think.cpp |

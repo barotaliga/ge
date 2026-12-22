@@ -185,6 +185,8 @@ using Send = std::function<bool(int link, std::span<const uint8_t> msg)>;
 void tv_update(Node& node, int64_t now_ms, const Send& send);
 // The number of blocks out that a viewer joining now is sent first (from the newest keyframe).
 int64_t tv_catch_up_blocks(const Node& node);
+// Whether a link has said hello and has its place here (not one a full TV turned away).
+bool tv_greeted(const Node& node, int link);
 // Everyone watching through this node: its viewers that do not relay and every relay's count.
 int64_t tv_viewer_count(const Node& node);
 

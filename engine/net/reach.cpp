@@ -18,12 +18,6 @@ using namespace reach_wire;
 
 constexpr int64_t kLongAgo = INT64_MIN / 4;
 
-uint64_t draw64(core::Rng& rng) {
-  const auto hi = static_cast<uint64_t>(core::next(rng) * 4294967296.0);
-  const auto lo = static_cast<uint64_t>(core::next(rng) * 4294967296.0);
-  return hi << 32 | lo;
-}
-
 // An ask to the server, padded to the biggest answer (rendezvous.hpp: no amplification).
 void ask(Node& node, const Address& to, Kind kind, uint64_t a, uint64_t b, bool two, int64_t now_us,
          uint16_t port = 0) {
@@ -227,8 +221,8 @@ void reach_client_init(ReachClient& c, const ReachConfig& config, Node& node) {
   c = ReachClient{};
   c.config = config;
   c.node = &node;
-  core::Rng rng = core::make_rng(static_cast<uint32_t>(config.seed ^ (config.seed >> 32)));
-  c.nonce = draw64(rng) | 1;
+  SecretStream secrets{secret_seed(*node.transport, config.seed)};
+  c.nonce = draw_secret(secrets);
 }
 
 void reach_client_start(ReachClient& c, int64_t now_us) {

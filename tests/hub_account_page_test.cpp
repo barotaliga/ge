@@ -121,5 +121,11 @@ TEST(http_parse_reads_a_post_head) {
   CHECK(http_parse(head, r) == HttpParse::ok);
   CHECK(r.method == "POST" && r.content_length == 27 && r.forwarded_https);
   CHECK(r.forwarded_for == "203.0.113.9" && r.head_size == head.size());
+  // What stands before the proxy's own word is the sender's, who may write anything there.
+  CHECK(http_parse("GET / HTTP/1.1\r\nX-Forwarded-For: 1.2.3.4, 203.0.113.9,10.0.0.1\r\n\r\n", r) ==
+        HttpParse::ok);
+  CHECK(r.forwarded_for == "203.0.113.9");
+  CHECK(http_parse("GET / HTTP/1.1\r\nX-Forwarded-For: 192.168.1.7\r\n\r\n", r) == HttpParse::ok);
+  CHECK(r.forwarded_for == "192.168.1.7");
   CHECK(http_parse("POST / HTTP/1.1\r\nContent-Length: 1x\r\n\r\n", r) == HttpParse::bad);
 }
