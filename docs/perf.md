@@ -308,6 +308,28 @@ these cuts and the one with the figures' shadows:
 | Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
 | --- | --- | --- | --- |
 | Average fps | 71 → 134 | 63 → 153 | 111 → 177 |
+
+THE SOLID FACES BY A SHADER OF THEIR OWN (M124). The modern look's faces were all drawn by a shader
+that knew every kind: the sky, liquids and teleporters, the fog and the polished materials' finish,
+whose code costs a wall it never runs on. The solid faces, nearly all of the picture, now have sets
+of their own (`bsp.wgsl`'s `solid`), with no other kind's code, no fog's in a frame with none
+(`Options::clear_air`) and no finish's in a map with none (`dull`); the water's mirror draws its
+walls by them too. Medians of three runs each in turn at 2560x1440, the means of `se-client
+--spans=100`'s four views and the demos at `--stride=1`:
+
+| GPU span, ms | dm2 | dm3 | e1m1 | base1 | q2dm1 |
+| --- | --- | --- | --- | --- | --- |
+| Before | 6.10 | 3.71 | 5.15 | 4.15 | 4.15 |
+| After | 5.51 | 3.14 | 4.73 | 3.49 | 3.60 |
+
+| Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| GPU span, median ms | 5.61 → 5.27 | 5.06 → 4.66 | 4.03 → 3.73 |
+| Average fps | 136 → 144 | 153 → 165 | 175 → 184 |
+
+84 stills over eight maps of the three games, both looks and one map in thick fog, are the same bit
+for bit. A map's load takes as long as before, with the driver's shader cache empty or full. dm2
+stays on the fog's set: the haze over its lava is in reach nearly everywhere.
 | Median frame, ms | 13.6 → 6.9 | 16.2 → 6.1 | 8.7 → 5.3 |
 | GPU span, median ms | 12.5 → 5.7 | 15.2 → 5.1 | 7.5 → 4.0 |
 
