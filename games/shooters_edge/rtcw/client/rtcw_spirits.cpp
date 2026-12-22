@@ -103,6 +103,7 @@ struct Step {
   void ring_frame(const RtcwHaunt& haunt);
   void open(const RtcwGate& gate);
   bool hunt(RtcwSpirits::Loose& one);
+  bool steer(RtcwSpirits::Loose& one, const Vec& prey, const Vec& to_prey) const;
   void shy(RtcwSpirits::Loose& one, const Vec& prey, const Vec& to_prey, float pace) const;
 };
 
@@ -245,20 +246,47 @@ void Step::shy(RtcwSpirits::Loose& one, const Vec& prey, const Vec& to_prey, flo
   if (dot(to_prey, unit(turned)) > 0.2f) one.rate = turned;
 }
 
+// What it hunts is aimed at a little beside: two slow swings along each axis, 12 units at most.
+void waver(Vec& aim, int32_t since_ms, int32_t now) {
+  struct Swings {
+    double quick, slow;  // radians a second
+  };
+  constexpr std::array<Swings, 3> kAlong{{{22.8, 2.8}, {26.5, 2.1}, {25.1, 4.7}}};
+  constexpr double kHalf = 6;
+  const double s = (static_cast<double>(now) + since_ms) / 1000;
+  for (size_t i = 0; i < aim.size(); ++i)
+    aim[i] += static_cast<float>(
+        kHalf * (core::libm::sin(s * kAlong[i].quick) + core::libm::sin(s * kAlong[i].slow)));
+}
+
+// How far one flying `way` leans, degrees, when its speed turns by `turn`: sharp turns only.
+float lean_of(const Vec& way, const Vec& turn) {
+  constexpr float kSharp = 40, kMost = 80;
+  const Vec left = unit({-way[1], way[0], 0});
+  const float swung = dot(left, turn);
+  const float over = std::max(std::fabs(swung) - kSharp, 0.0f) / 2;
+  return std::copysign(std::min(over, kMost), -swung);
+}
+
+// Bent towards its prey at the pace it has; false: it hangs still, and is gone.
+bool Step::steer(RtcwSpirits::Loose& one, const Vec& prey, const Vec& to_prey) const {
+  constexpr float kBend = 0.125f;  // of its pace, each step
+  const float pace = length(one.rate);
+  one.rate = along({}, unit(along(one.rate, to_prey, kBend * pace)), pace);
+  if (length(one.rate) < 1) return false;
+  shy(one, prey, to_prey, pace);
+  return true;
+}
+
 // One let loose moved on to now; false: it is gone.
 bool Step::hunt(RtcwSpirits::Loose& one) {
-  constexpr float kBend = 5, kReach = 24;
+  constexpr float kReach = 24;
   constexpr int32_t kHurtMs = 100, kGrowMs = 2000;
   if (now >= one.until_ms) return false;
   const RtcwHaunt& caller = spirits.rings[one.caller].told;
   const bool through = one.kind == RtcwSpiritKind::kWarrior;
   Vec at_prey = prey(caller);
-  // It wavers about what it hunts.
-  const double beat = static_cast<double>(now) + one.since_ms;
-  constexpr double kBeats[3][2] = {{100, 78}, {70, 82}, {67, 98}};
-  for (size_t i = 0; i < 3; ++i)
-    at_prey[i] += static_cast<float>(12 * core::libm::sin(beat / kBeats[i][0]) *
-                                     core::libm::cos(beat / kBeats[i][1]));
+  waver(at_prey, one.since_ms, now);
   const int32_t fades = one.until_ms - kOutMs;
   one.moved_ms = std::max(one.moved_ms, now - 1000);
   for (int32_t t = one.moved_ms + kStepMs; t <= now; t += kStepMs) {
@@ -281,21 +309,11 @@ bool Step::hunt(RtcwSpirits::Loose& one) {
       spirits.touches.push_back({one.caller, caller.prey_entity});
       one.hurt_ms = t;
     }
-    const Vec to_prey = unit(off), before = one.rate;
-    const float pace = length(before);
-    const float bend = kBend * static_cast<float>(kStepMs) / 1000 * pace;
-    one.rate = along({}, unit(along(before, to_prey, bend)), pace);
-    if (length(one.rate) < 1) return false;
-    shy(one, at_prey, to_prey, pace);
+    const Vec before = one.rate;
+    if (!steer(one, at_prey, unit(off))) return false;
     one.way = unit(before);
-    // It leans into its turns.
-    one.roll = 0;
-    if (one.kind != RtcwSpiritKind::kSkull) {
-      const Vec left = unit({-one.way[1], one.way[0], 0});
-      const float lean = -0.5f * dot(left, less(one.rate, before));
-      if (std::fabs(lean) >= 20)
-        one.roll = std::clamp(lean < 0 ? lean + 20 : lean - 20, -80.0f, 80.0f);
-    }
+    const bool leans = one.kind != RtcwSpiritKind::kSkull;
+    one.roll = leans ? lean_of(one.way, less(one.rate, before)) : 0;
     one.moved_ms = t;
   }
   Vec seen_at = one.at;
