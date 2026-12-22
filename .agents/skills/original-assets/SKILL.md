@@ -29,7 +29,7 @@ the kind.
 | --- | --- | --- | --- |
 | A player figure, a creature | `assets` (a Blender builder, a skeleton, clips) | `content/players/<name>/` to `players/SPEC.md`; creatures open their own folder and spec | `se-vweps`, `se-deaths`, `models`, `model-views`; the judge: `se-figure-judge` |
 | A held weapon | `held-weapons` (the kit and the shared hands) | `content/models/view/<name>/` | `se-weapon-stage`, `se-viewmodel` |
-| A pickup, a prop, a projectile | `assets` | `content/models/<kind>/<name>/` | `models`, `model-views`, then on a map |
+| A pickup, a prop, a projectile | `assets` | `content/models/<kind>/<name>/` to that kind's `SPEC.md` (`vitals/`: armour and health) | `models`, `model-views`, then on a map of each game; the judge: `se-item-judge` |
 | A wall or floor texture | `textures` (a `.tex` recipe) | where the `textures` skill keeps recipes | `texgen-specimens` |
 | A sound | `audio` (voices on the synth) | `content/sounds/<group>/<name>.wav` | the `synth` lab's meters and pictures |
 | A map | `map-design` (a plan or a Python script) | `content/maps/` | `map-intent`, `map-moves` |
@@ -120,7 +120,7 @@ Everything comes out of code, by the kind's skill. What the warden taught that h
 - **Iterate outside the tree's build.** Run the builder on its own (the `assets` lessons have the
   commands) and keep the solved arrays, so a look costs seconds. `ge asset build` comes last.
 - **One function gives the shape and its paint.** The warden's parts are distance fields with a
-  material a point (`warden/sdf.py`, `body.py`), so wear sits on real edges and rust in real
+  material a point (`games/shooters_edge/content/kit/sdf.py`, `warden/body.py`), so wear sits on real edges and rust in real
   hollows, with no picture drawn or read (`paint.py`).
 - **Paint for the game's light, not for a render.** Set a mean brightness in the spec and look at
   it once in the brightest place there is.
