@@ -19,7 +19,8 @@ const SwitchSpec kSwitches[] = {
     {"r_textures_upscale", "TEXTURES", "ENHANCED TEXTURES",
      "The walls and floors upscaled and given depth. Off: the pack's own pictures.", &S::textures},
     {"r_relief", "TEXTURES", "SURFACE RELIEF",
-     "Normal and roughness maps light the surfaces' bumps and shine. Off: flat surfaces.",
+     "Normal and roughness maps light the bumps and shine of surfaces and of our own items. Off: "
+     "flat surfaces.",
      &S::relief},
     {"r_parallax", "TEXTURES", "SURFACE DEPTH",
      "The height maps sink the mortar and cracks into the walls. Off: the bumps lie flat.",

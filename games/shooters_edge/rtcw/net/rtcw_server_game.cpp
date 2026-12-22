@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
+#include "shooters_edge/rtcw/net/rtcw_tv.hpp"
 
 namespace shooters_edge::net {
 
@@ -143,6 +144,12 @@ gs::ServerGame made() {
   s.configured = Hand<&gs::ServerGame::configured>::on;
   s.serve = Hand<&gs::ServerGame::serve>::on;
   s.net_frame = Hand<&gs::ServerGame::net_frame>::on;
+  // The broadcast is the match's; the campaign's program has none.
+  s.tv_frame = Hand<&gs::ServerGame::tv_frame>::on;
+  s.tv_keyframe = Hand<&gs::ServerGame::tv_keyframe>::on;
+  s.tv_commands = Hand<&gs::ServerGame::tv_commands>::on;
+  s.player_view = Hand<&gs::ServerGame::player_view>::on;
+  rtcw_tv_watch_hooks(s);
   return s;
 }
 

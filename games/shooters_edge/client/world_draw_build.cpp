@@ -269,6 +269,7 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   ModelLoad load = models;
   load.cache = f.models_cache;
   load.own_figure = f.own_figure;
+  load.own_items = f.own_items;
   load.memo = f.models_memo.get();                        // only the list's new names are opened
   const std::vector<uint8_t> palette = f.models.palette;  // the read's own (create_models keeps it)
   ModelsRead read = [&] {
@@ -329,6 +330,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->scene = std::move(read->scene);
   f->models_cache = read->models_cache;
   f->own_figure = read->own_figure;
+  f->own_items = read->own_items;
   f->models_memo = std::move(read->models_memo);
   f->listed = read->listed;
   f->fog = ge::brush::map_fog(f->scene.map);
@@ -496,6 +498,7 @@ bool world_stale(const WorldDraw& f) {
          ((b.light_sources > 0 || b.light_accents > 0) &&
           (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic)) ||
          a.bloom != b.bloom || a.far_land != b.far_land || a.player_model != b.player_model ||
+         a.item_models != b.item_models ||
          // A 46 map's light is made grey as its materials are read (r_colored_lights).
          (by_materials && look::lights_coloured(a, ge::brush::Family::v46) !=
                               look::lights_coloured(b, ge::brush::Family::v46)) ||

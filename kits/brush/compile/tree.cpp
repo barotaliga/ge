@@ -15,219 +15,38 @@ namespace ge::brush::mapc {
 
 namespace {
 
-constexpr double kBrushEps = 0.1;  // a piece reaching less than this past a plane does not cross it
-
 void piece_bounds(Piece* p) {
   p->lo = {1e30, 1e30, 1e30};
   p->hi = {-1e30, -1e30, -1e30};
   for (const Piece::PSide& s : p->sides) bounds_add(s.w, &p->lo, &p->hi);
 }
 
-// The least and greatest distance of a piece's corners from `pl`.
-void reach(const Piece& p, const PlaneD& pl, double* lo, double* hi) {
-  *lo = 1e30;
-  *hi = -1e30;
-  for (const Piece::PSide& s : p.sides) {
-    for (const V3& v : s.w) {
-      const double d = dist(pl, v);
-      *lo = std::min(*lo, d);
-      *hi = std::max(*hi, d);
-    }
-  }
-}
-
-// -1 behind, 1 in front, 0 cut.
-int classify(const Piece& p, const PlaneD& pl, int type) {
-  if (type < 3) {
-    const auto k = size_t(type);
-    if (p.lo[k] > pl.d - kBrushEps) return 1;
-    if (p.hi[k] < pl.d + kBrushEps) return -1;
-  }
-  double lo = 0, hi = 0;
-  reach(p, pl, &lo, &hi);
-  if (lo > -kBrushEps) return 1;
-  if (hi < kBrushEps) return -1;
-  return 0;
-}
-
 bool closed(const Piece& p) { return p.sides.size() >= 4; }
 
-// `p` cut by canonical plane `index`.
-void split_piece(const Piece& p, int index, const Planes& planes, Piece* front, Piece* back,
-                 bool* has_front, bool* has_back) {
-  const PlaneD pl = planes.canonical(index);
-  double lo = 0, hi = 0;
-  reach(p, pl, &lo, &hi);
-  *has_front = *has_back = false;
-  if (hi < kBrushEps) {
-    *back = p;
-    *has_back = true;
-    return;
-  }
-  if (lo > -kBrushEps) {
-    *front = p;
-    *has_front = true;
-    return;
-  }
-  Winding mid = base_winding(pl);
-  for (const Piece::PSide& s : p.sides) {
-    mid = clip_behind(mid, planes.oriented(s.plane), 0);
-    if (mid.empty()) break;
-  }
-  if (tiny(mid)) {
-    if (hi > -lo) {
-      *front = p;
-      *has_front = true;
-    } else {
-      *back = p;
-      *has_back = true;
-    }
-    return;
-  }
-  front->sides.clear();
-  back->sides.clear();
-  for (Piece* q : {front, back}) {
-    q->contents = p.contents;
-    q->brush = p.brush;
-  }
-  for (const Piece::PSide& s : p.sides) {
-    Winding fw, bw;
-    split_winding(s.w, pl, kOnEps, &fw, &bw);
-    if (!tiny(fw)) front->sides.push_back({s.plane, std::move(fw), s.texinfo, s.tested});
-    if (!tiny(bw)) back->sides.push_back({s.plane, std::move(bw), s.texinfo, s.tested});
-  }
-  front->sides.push_back({index * 2 + 1, reversed(mid), -1, true});
-  back->sides.push_back({index * 2, std::move(mid), -1, true});
-  if (closed(*front)) {
-    piece_bounds(front);
-    *has_front = true;
-  }
-  if (closed(*back)) {
-    piece_bounds(back);
-    *has_back = true;
-  }
-}
-
-int choose_split(const std::vector<Piece>& pieces, const Planes& planes) {
-  for (int pass = 0; pass < 2; ++pass) {
-    std::vector<int> cands;
-    for (const Piece& p : pieces) {
-      for (const Piece::PSide& s : p.sides) {
-        if (s.tested || (pass == 0 && s.texinfo < 0)) continue;
-        cands.push_back(s.plane >> 1);
-      }
-    }
-    if (cands.empty()) continue;
-    std::sort(cands.begin(), cands.end());
-    cands.erase(std::unique(cands.begin(), cands.end()), cands.end());
-    // Axial planes first when there are any.
-    std::vector<int> axial;
-    for (int c : cands) {
-      if (planes.type(c) < 3) axial.push_back(c);
-    }
-    if (!axial.empty() && pieces.size() > 64) cands = axial;
-    std::vector<int> weigh = cands;
-    if (pieces.size() > 64 && cands.size() > 48) {
-      weigh.clear();
-      for (size_t i = 0; i < 48; ++i) weigh.push_back(cands[i * cands.size() / 48]);
-    }
-    int best = -1;
-    int64_t best_score = 0;
-    for (int c : weigh) {
-      const PlaneD pl = planes.canonical(c);
-      const int type = planes.type(c);
-      int64_t f = 0, b = 0, cut = 0;
-      for (const Piece& p : pieces) {
-        const int k = classify(p, pl, type);
-        if (k > 0) {
-          ++f;
-        } else if (k < 0) {
-          ++b;
-        } else {
-          ++cut;
-        }
-      }
-      int64_t score = 5 * cut + std::llabs(f - b);
-      if (type >= 3) score += 5;
-      if (best < 0 || score < best_score) {
-        best = c;
-        best_score = score;
-      }
-    }
-    return best;
-  }
-  return -1;
-}
-
-uint32_t strongest(uint32_t a, uint32_t b) { return std::max(a, b); }
-
-// How far the tree is, each node's `share` of it split between its children by their pieces.
+// Whether the walk goes on.
 struct Going {
   const Onward& onward;
-  double done = 0;
   bool on = true;
-
-  void leaf(double share) {
-    done += share;
-    if (onward) on = onward(done);
-  }
 };
-
-int build(std::vector<Piece>& pieces, V3 lo, V3 hi, Planes* planes, Tree* tree, Going& going,
-          double share) {
-  const int id = int(tree->nodes.size());
-  tree->nodes.emplace_back();
-  tree->nodes[size_t(id)].lo = lo;
-  tree->nodes[size_t(id)].hi = hi;
-  if (!going.on) return id;
-  const int split = choose_split(pieces, *planes);
-  if (split < 0) {
-    Node& leaf = tree->nodes[size_t(id)];
-    for (const Piece& p : pieces) {
-      leaf.contents = strongest(leaf.contents, p.contents);
-      leaf.brushes.push_back(p.brush);
-    }
-    std::sort(leaf.brushes.begin(), leaf.brushes.end());
-    leaf.brushes.erase(std::unique(leaf.brushes.begin(), leaf.brushes.end()), leaf.brushes.end());
-    going.leaf(share);
-    return id;
-  }
-  std::vector<Piece> fs, bs;
-  for (const Piece& p : pieces) {
-    Piece f, b;
-    bool hf = false, hb = false;
-    split_piece(p, split, *planes, &f, &b, &hf, &hb);
-    if (hf) fs.push_back(std::move(f));
-    if (hb) bs.push_back(std::move(b));
-  }
-  pieces.clear();
-  pieces.shrink_to_fit();
-  for (std::vector<Piece>* list : {&fs, &bs}) {
-    for (Piece& p : *list) {
-      for (Piece::PSide& s : p.sides) {
-        if ((s.plane >> 1) == split) s.tested = true;
-      }
-    }
-  }
-  const int type = planes->type(split);
-  V3 flo = lo, fhi = hi, blo = lo, bhi = hi;
-  if (type < 3) {
-    const double d = planes->canonical(split).d;
-    flo[size_t(type)] = std::max(lo[size_t(type)], d);
-    bhi[size_t(type)] = std::min(hi[size_t(type)], d);
-  }
-  tree->nodes[size_t(id)].plane = split;
-  const double in_front = share * (double(fs.size()) + 1) / double(fs.size() + bs.size() + 2);
-  const int f = build(fs, flo, fhi, planes, tree, going, in_front);
-  const int b = build(bs, blo, bhi, planes, tree, going, share - in_front);
-  tree->nodes[size_t(id)].child[0] = f;
-  tree->nodes[size_t(id)].child[1] = b;
-  return id;
-}
 
 void remove_portal(Node* n, int p) {
   auto it = std::find(n->portals.begin(), n->portals.end(), p);
   if (it != n->portals.end()) n->portals.erase(it);
+}
+
+// Whether nobody looks through a portal between these two.
+bool nobody_looks(const Tree& tree, int a, int b) {
+  const Node &m = tree.nodes[size_t(a)], &n = tree.nodes[size_t(b)];
+  return (m.shut || m.outside) && (n.shut || n.outside);
+}
+
+// Portal `pid`, cut down to `w`, now between `to` on its side `side` and what it had on the other.
+void keep(Tree* tree, int pid, int side, int to, Winding w) {
+  Portal& p = tree->portals[size_t(pid)];
+  p.w = std::move(w);
+  p.nodes[side] = to;
+  tree->nodes[size_t(to)].portals.push_back(pid);
+  tree->nodes[size_t(p.nodes[1 - side])].portals.push_back(pid);
 }
 
 void portalize(const Planes& planes, Tree* tree, int node, Going& going) {
@@ -239,12 +58,14 @@ void portalize(const Planes& planes, Tree* tree, int node, Going& going) {
   const PlaneD pl = planes.canonical(plane);
   const int f = tree->nodes[size_t(node)].child[0], b = tree->nodes[size_t(node)].child[1];
   // The new portal on the node's plane, cut by the portals bounding the node.
-  Winding w = base_winding(pl);
-  for (int pid : tree->nodes[size_t(node)].portals) {
-    const Portal& p = tree->portals[size_t(pid)];
-    const PlaneD pp = planes.canonical(p.plane);
-    w = clip_behind(w, p.nodes[0] == node ? flip(pp) : pp, 0);
-    if (w.empty()) break;
+  Winding w, spare;
+  if (!nobody_looks(*tree, f, b)) {
+    w = base_winding(pl);
+    for (int pid : tree->nodes[size_t(node)].portals) {
+      const Portal& p = tree->portals[size_t(pid)];
+      const PlaneD pp = planes.canonical(p.plane);
+      if (!clip_in_place(&w, p.nodes[0] == node ? flip(pp) : pp, 0, &spare)) break;
+    }
   }
   if (!tiny(w)) {
     const int id = int(tree->portals.size());
@@ -261,27 +82,29 @@ void portalize(const Planes& planes, Tree* tree, int node, Going& going) {
     remove_portal(&tree->nodes[size_t(other)], pid);
     Winding fw, bw;
     split_winding(tree->portals[size_t(pid)].w, pl, kOnEps, &fw, &bw);
-    const bool keep_f = !tiny(fw), keep_b = !tiny(bw);
-    if (keep_f && keep_b) {
-      Portal q = tree->portals[size_t(pid)];
-      q.w = std::move(bw);
+    const bool whole_f = !tiny(fw), whole_b = !tiny(bw);
+    const bool keep_f = whole_f && !nobody_looks(*tree, f, other);
+    const bool keep_b = whole_b && !nobody_looks(*tree, b, other);
+    // The part in front keeps the portal's place in the list and the part behind takes a new one,
+    // whether or not the other part is looked through: the order is the same either way.
+    if (keep_b && whole_f) {
+      const Portal& p = tree->portals[size_t(pid)];
+      Portal q{p.plane, std::move(bw), {p.nodes[0], p.nodes[1]}, p.onnode};
       q.nodes[side] = b;
-      tree->portals[size_t(pid)].w = std::move(fw);
-      tree->portals[size_t(pid)].nodes[side] = f;
-      tree->nodes[size_t(f)].portals.push_back(pid);
-      tree->nodes[size_t(other)].portals.push_back(pid);
+      if (keep_f) keep(tree, pid, side, f, std::move(fw));
       const int qid = int(tree->portals.size());
       tree->portals.push_back(std::move(q));
       tree->nodes[size_t(b)].portals.push_back(qid);
       tree->nodes[size_t(other)].portals.push_back(qid);
-    } else if (keep_f || keep_b) {
-      const int to = keep_f ? f : b;
-      tree->portals[size_t(pid)].w = keep_f ? std::move(fw) : std::move(bw);
-      tree->portals[size_t(pid)].nodes[side] = to;
-      tree->nodes[size_t(to)].portals.push_back(pid);
-      tree->nodes[size_t(other)].portals.push_back(pid);
-    } else {
-      tree->portals[size_t(pid)].nodes[0] = tree->portals[size_t(pid)].nodes[1] = -1;
+    } else if (keep_f) {
+      keep(tree, pid, side, f, std::move(fw));
+    } else if (keep_b) {
+      keep(tree, pid, side, b, std::move(bw));
+    }
+    if (!keep_f && (whole_f || !keep_b)) {
+      Portal& gone = tree->portals[size_t(pid)];
+      gone.nodes[0] = gone.nodes[1] = -1;
+      Winding().swap(gone.w);
     }
   }
   portalize(planes, tree, f, going);
@@ -360,14 +183,14 @@ Onward stretch(const Onward& whole, double from, double to) {
   return [whole, from, to](double share) { return whole(from + (to - from) * share); };
 }
 
-bool build_tree(std::vector<Piece> pieces, const V3& lo, const V3& hi, Planes* planes, Tree* tree,
-                const Onward& onward) {
-  tree->nodes.clear();
-  tree->lo = lo;
-  tree->hi = hi;
-  Going going{onward};
-  tree->head = build(pieces, lo, hi, planes, tree, going, 1);
-  return going.on;
+void shut_leaves(const std::vector<char>& leaves, Tree* tree) {
+  // A node is numbered before all below it.
+  for (size_t n = tree->nodes.size(); n-- > 0;) {
+    Node& node = tree->nodes[n];
+    node.shut = node.plane < 0 ? leaves[n] != 0
+                               : tree->nodes[size_t(node.child[0])].shut &&
+                                     tree->nodes[size_t(node.child[1])].shut;
+  }
 }
 
 bool make_portals(Planes* planes, Tree* tree, const Onward& onward) {
