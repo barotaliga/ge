@@ -24,8 +24,10 @@ namespace ge::core {
 // The CRC-32 of ISO 3309 (zip's entries, PNG's chunks), continuing from `crc`.
 uint32_t crc32(const uint8_t* bytes, size_t n, uint32_t crc = 0);
 
-// The bytes a zlib stream holds, or nothing when it is malformed or its checksum fails.
-std::optional<std::vector<uint8_t>> inflate_zlib(std::span<const uint8_t> stream);
+// The bytes a zlib stream holds, or nothing when it is malformed, its checksum fails, or it comes
+// to more than `most` bytes (a caller that knows the size gives it, and its room is made once).
+std::optional<std::vector<uint8_t>> inflate_zlib(std::span<const uint8_t> stream,
+                                                 size_t most = SIZE_MAX);
 // The bytes a raw deflate stream holds (no header, no checksum: the container carries those),
 // or nothing when it is malformed or does not come to exactly `expected_size` bytes.
 std::optional<std::vector<uint8_t>> inflate_raw(std::span<const uint8_t> stream,

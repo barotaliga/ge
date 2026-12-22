@@ -52,7 +52,7 @@ override kUnderside: bool = false;
 // (render/water.cpp's `quiet`, a pool's most frames): their code is left out, which a pixel
 // otherwise pays for in registers without running it.
 override kQuiet: bool = false;
-const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid
+const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid (kWaterUnderReach)
 
 
 

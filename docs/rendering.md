@@ -2993,6 +2993,14 @@ wall in front of a fireball keeps a crisp edge (the same weighting as the AO's, 
 1600 x 900 in `gpu-explosion` the half-size views come within 45 to 55 dB of the full-size ones.
 Smaller renders (the low quality levels' `r_scale`) march every pixel as before.
 
+**One pass for everything see-through.** Beams, particles, explosions, flames and lightning all draw
+over the same picture and motion targets with the depth read only, and a pass costs its loads, its
+stores and the driver's work whatever it draws. `OverPass` (`render/frame.hpp`) is that pass, opened
+by the first kind with something to draw: `draw_beams`, `draw_particles`, `draw_explosions`,
+`draw_flames` and `draw_bolts` go into it in the order their `encode_` twins would run, and the
+picture is the same to the byte (`tests/render_over_pass_test.cpp`). The half-size march is a pass of
+its own (`encode_explosion_march`), before it.
+
 **The flash and the scorch in the world (M47b).** Each frame `flash_lights` turns every live
 blast's `flash_at` into a local light (§ Local lights): a point at the fireball's centre, its
 candela and colour reset from the curve, reaching out to where its light has fallen to a lux (the

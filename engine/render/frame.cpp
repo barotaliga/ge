@@ -429,6 +429,17 @@ wgpu::RenderPassEncoder open_over_pass(FrameRecorder& rec, wgpu::CommandEncoder&
   return rec.render(encoder, desc, name);
 }
 
+wgpu::RenderPassEncoder& OverPass::open() {
+  if (!pass) pass = open_over_pass(rec, encoder, targets, name, false);
+  return pass;
+}
+
+void OverPass::end() {
+  if (!pass) return rec.idle(encoder, name);
+  pass.End();
+  pass = nullptr;
+}
+
 void FrameRecorder::end_frame(wgpu::CommandEncoder& encoder) {
   close_cpu(stats, mark_ns);
   if (timed) timer.resolve(encoder);

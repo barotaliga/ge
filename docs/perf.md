@@ -489,6 +489,10 @@ in them did work the picture never showed:
   the smaller view and the edge blend are each off by a uniform in nearly every frame, and their code
   was in the pipeline every pixel ran. The pass is now built twice, without them and with, and
   `Post::passing` picks: a frame that has none of them draws without their code.
+- **The water's foam, rain and splashes.** A pool's pixels carried the whitecaps' trail (ten looks
+  back over every wave), the lace, the churn, the rain's ten layers of rings and the wakes summed ring
+  by ring, each off by a uniform. `Water::Slot::quiet` picks the pipeline without them; the wakes' map
+  is still read. A pixel too far for the stir's ripples no longer works them out.
 
 The same pictures: the post, explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
 unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
@@ -541,6 +545,7 @@ and after on a quiet machine):
 | --- | --- | --- |
 | A torn piece's limp body holds its own bones, points and joints alone (`part_of`). It kept the whole body's, so every piece swept and solved a full figure at every step | `world.gore.step` 0.64 → 0.16 ms, `world.gore` 0.85 → 0.35, `world` 3.9-4.0 → 3.2-3.6; the run's digest unchanged | `client/ragdoll_gore.cpp` |
 | A torn piece is drawn as its own part of the body's mesh (`MeshList::append_solid`). Each piece was the whole figure with every other part folded to a point, all of it lit, copied and uploaded again every frame | `world` mean 3.79-3.92 → 3.47-3.56 ms, `world.bsp` 2.16-2.21 → 1.90-1.95, `world.gore` 0.38-0.40 → 0.29-0.30 (three runs each); the run's digest and the films of a torn body the same byte for byte | `kits/gen3/app/model_meshes.cpp`, `q3/client/q3_things_meshes.cpp` |
+| A map's rebaked light (`r_rebake`) is read in one call a file (`core::read_file`), its two bakes side by side, and the ratio of the two smoothed on every core. Each was read a byte at a time and smoothed on one thread. Loose files, enhanced sounds, saves and the rerelease's archive are read in one call too | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked, 4-core container: `load.read.rebake` 119-122 → 42-45 ms, `load.read.sky` round it 138-141 → 60-63; the run's digest unchanged | `client/world_draw_read.cpp`, `classic/enhance/cached.cpp`, `kits/brush/light_sources.cpp` |
 
 What is left of the load is the materials' read and scene (~0.65 s) and the materials' own
 pipelines.
@@ -808,6 +813,7 @@ on the M3 Max. Container, release, the same pixels compared over eight pictures:
 | --- | --- | --- | --- |
 | A file of 4 MB read in one call, not a byte at a time | 5.3 ms | 0.7 ms | `core/read_file.hpp` |
 | A 1024x512 picture unpacked: each row filter its own loop, the checksum's remainder every 5552 bytes and not every byte | 9.3 to 10.4 ms | 4.9 to 5.6 ms | `assets/image.cpp`, `core/inflate.cpp` |
+| A 1024x896 RGBA skin as the cache keeps it (stored, not deflated): its zlib stream read where it lies in the file, its room made once, the checksum summed 32 bytes at a time, the rows put straight into the picture | 5.9 ms | 3.6 ms | `assets/image.cpp`, `core/deflate.cpp`, `core/inflate.cpp` |
 
 ## The sanitizer build
 

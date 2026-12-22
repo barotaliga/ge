@@ -127,6 +127,11 @@ fn gas_at(b: Blast, q: vec3f, axis: vec3f, stretch: f32, flow: vec3f, side_a: ve
   let n = textureSampleLevel(cloud_noise, linear_repeat, qs * b.shape.z + flow, 0.0).rg;
   g.n = n.r;
   g.m = 0.5;
+  g.shape = 1.0 - g.r + b.shape.x * (n.g - 0.5) + b.shape.y * (1.4 * (n.r - 0.5) + 0.5);
+  // The fray at its strongest leaves no gas here: its read is not worth making.
+  if (fine && g.shape <= 0.0) {
+    return g;
+  }
   if (fine) {
     g.m = textureSampleLevel(cloud_noise, linear_repeat, qs.zxy * (b.shape.z * kFine) - flow * 1.7,
                              0.0).r;
@@ -139,6 +144,22 @@ fn gas_at(b: Blast, q: vec3f, axis: vec3f, stretch: f32, flow: vec3f, side_a: ve
     g.shape -= b.more.y * (1.0 - petal) * smoothstep(0.05, 0.5, length(across));
   }
   return g;
+}
+
+// The gas's cover at `q` for a shadow's read, 0..1: `gas_at`'s shape without the fray, through
+// kEdge. Where the billows at their extremes could change nothing (well inside, or past them) the
+// noise is not read.
+fn cover_at(b: Blast, q: vec3f, axis: vec3f, stretch: f32, flow: vec3f, side_a: vec3f,
+            side_b: vec3f) -> f32 {
+  let deep = 1.0 - length(squeeze(q, axis, stretch));
+  let most = 0.5 * abs(b.shape.x) + 0.7 * abs(b.shape.y) + 1e-3;
+  if (deep + most <= 0.0) {
+    return 0.0;
+  }
+  if (b.side.w <= 0.5 && (deep - most) * kEdge >= 1.0) {
+    return 1.0;
+  }
+  return clamp(gas_at(b, q, axis, stretch, flow, side_a, side_b, false).shape * kEdge, 0.0, 1.0);
 }
 
 // How far from `q` (radii, inside or outside the ball) along the unit `dir` to the ball's edge.
@@ -248,16 +269,15 @@ fn march(index: u32, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
         // away from the light dark, the side toward it bright) and two reads of the billows at
         // 0.25 and 0.6 radii (the lobes' own shade on each other); toward the up sky the chord
         // alone; toward the fire at the centre one read half way in.
-        let k1 = gas_at(b, q + key * 0.25, axis, stretch, flow, side_a, side_b, false).shape;
-        let k2 = gas_at(b, q + key * 0.6, axis, stretch, flow, side_a, side_b, false).shape;
+        let k1 = cover_at(b, q + key * 0.25, axis, stretch, flow, side_a, side_b);
+        let k2 = cover_at(b, q + key * 0.6, axis, stretch, flow, side_a, side_b);
         let thick = presence * kExtinction;
-        let to_key = thick * (0.3 * chord(q, key) + 0.2 * clamp(k1 * kEdge, 0.0, 1.0) +
-                              0.25 * clamp(k2 * kEdge, 0.0, 1.0));
+        let to_key = thick * (0.3 * chord(q, key) + 0.2 * k1 + 0.25 * k2);
         let to_sky = thick * 0.3 * chord(q, vec3f(0.0, 1.0, 0.0));
         var to_core = 0.0;
         if (fire > 0.01) {
-          let c1 = gas_at(b, q * 0.5, axis, stretch, flow, side_a, side_b, false).shape;
-          to_core = clamp(c1 * kEdge, 0.0, 1.0) * thick * 0.5 * g.r;
+          let c1 = cover_at(b, q * 0.5, axis, stretch, flow, side_a, side_b);
+          to_core = c1 * thick * 0.5 * g.r;
         }
         // Beer's law for the first scattering, and a softer one for the light scattered on through
         // the rest (the later orders reach in further: the shade never goes black).

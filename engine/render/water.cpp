@@ -889,6 +889,11 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
       b.levels[i][2] = static_cast<float>(s);
       b.levels[i][3] = 0;
     }
+    const double top[4] = {b.box[0], b.box[1], b.box[2], b.box[3]};
+    const double out = kWaterUnderReach;
+    const double under[4] = {top[0] - out, top[1] - out, top[2] + out, top[3] + out};
+    slot.top_levels = water_levels(b.levels, levels, top);
+    slot.under_levels = water_levels(b.levels, levels, under);
     device.queue.WriteBuffer(slot.uniform, 0, &b, sizeof b);
     shore_rect(slot, cam, view.eye, water.width, water.height);
     b.chop[0] = chop;
@@ -914,6 +919,42 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
     if (!slot.seen) slot.shore_rect[2] = slot.shore_rect[3] = 0;
   }
 }
+
+WaterLevels water_levels(const float (*levels)[4], int count, const double box[4]) {
+  WaterLevels out;
+  for (int i = 0; i < count; ++i) {
+    const double x = levels[i][0], z = levels[i][1], s = levels[i][2], side = kWaterGrid * s;
+    uint32_t first = 0, rows = kWaterGrid;
+    if (i + 1 < count) {  // the last level's rim reaches far past its square: whole
+      // Row r's vertices lie from row r - 1 (a vertex eased onto the coarser grid) to r + 1; one
+      // row more each way for the rounding.
+      if (x + side + s < box[0] || x - 2 * s > box[2]) continue;
+      const double lo = std::floor((box[1] - z) / s) - 2, hi = std::ceil((box[3] - z) / s) + 2;
+      if (hi <= 0 || lo >= kWaterGrid) continue;
+      first = static_cast<uint32_t>(std::max(lo, 0.0));
+      rows = static_cast<uint32_t>(std::min(hi, double{kWaterGrid})) - first;
+    }
+    out.at[static_cast<size_t>(out.count++)] = {static_cast<uint32_t>(i), first, rows};
+    // The next level sinks where this one lies over it, from half of this one's quad in.
+    const double in = 0.55 * s;
+    if (box[0] > x + in && box[1] > z + in && box[2] < x + side - in && box[3] < z + side - in)
+      break;
+  }
+  return out;
+}
+
+namespace {
+
+// The bound body's grid: its levels' rows (water_levels), the level the instance.
+void draw_grid(wgpu::RenderPassEncoder& pass, const WaterLevels& levels, FrameRecorder& rec) {
+  for (int i = 0; i < levels.count; ++i) {
+    const WaterLevels::Rows& r = levels.at[static_cast<size_t>(i)];
+    pass.DrawIndexed(r.count * kWaterGrid * 6, 1, r.first * kWaterGrid * 6, 0, r.level);
+    ++rec.current().draws;
+  }
+}
+
+}  // namespace
 
 void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
@@ -1001,8 +1042,7 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
       pass.SetPipeline(pipelines.render(water.p_draw[set]));
     }
     pass.SetBindGroup(1, slot.group);
-    pass.DrawIndexed(kWaterGrid * kWaterGrid * 6, static_cast<uint32_t>(slot.staged.grid[0]));
-    ++rec.current().draws;
+    draw_grid(pass, slot.top_levels, rec);
   }
   if (std::any_of(water.bodies.begin(), water.bodies.end(),
                   [](const Water::Slot& s) { return s.from_under && s.seen; })) {
@@ -1010,8 +1050,7 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
     for (const Water::Slot& slot : water.bodies) {
       if (!slot.from_under || !slot.seen) continue;
       pass.SetBindGroup(1, slot.group);
-      pass.DrawIndexed(kWaterGrid * kWaterGrid * 6, static_cast<uint32_t>(slot.staged.grid[0]));
-      ++rec.current().draws;
+      draw_grid(pass, slot.under_levels, rec);
     }
   }
   if (water.streams.count > 0) {
@@ -1050,8 +1089,7 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   for (const Water::Slot& slot : water.bodies) {
     if (!slot.under) continue;
     bp.SetBindGroup(1, slot.group);
-    bp.DrawIndexed(kWaterGrid * kWaterGrid * 6, static_cast<uint32_t>(slot.staged.grid[0]));
-    ++rec.current().draws;
+    draw_grid(bp, slot.top_levels, rec);
   }
   bp.End();
 }

@@ -176,6 +176,40 @@ TEST(the_foam_answers_the_wind_that_grew_the_sea) {
   CHECK(still.cover == 0 && still.fold < -1 && std::fabs(still.runup - 0.03) < 1e-12);
 }
 
+TEST(a_pool_asks_for_the_levels_and_rows_over_it_and_the_sea_for_all) {
+  // Nine squares round an eye at 0, 0: level 0's quad half a metre, each twice the last.
+  float lv[9][4];
+  for (int i = 0; i < 9; ++i) {
+    const float s = 0.5f * static_cast<float>(1 << i);
+    lv[i][0] = lv[i][1] = -32 * s;
+    lv[i][2] = s;
+    lv[i][3] = 0;
+  }
+  const double sea[4] = {-1e5, -1e5, 1e5, 1e5};
+  const r::WaterLevels all = r::water_levels(lv, 9, sea);
+  CHECK(all.count == 9);
+  for (int i = 0; i < 9; ++i) CHECK(all.at[i].level == uint32_t(i) && all.at[i].count == 64);
+  // A pool 8 m across under the eye: the finest level alone, the rows over it and a few round.
+  const double pool[4] = {-4, -4, 4, 4};
+  const r::WaterLevels near = r::water_levels(lv, 9, pool);
+  CHECK(near.count == 1 && near.at[0].level == 0);
+  CHECK(near.at[0].first <= 24 && near.at[0].first + near.at[0].count >= 40);
+  CHECK(near.at[0].count < 24);
+  // The same pool 100 m off: the levels too small to reach it left out, the first that holds it
+  // the last drawn.
+  const double far[4] = {96, -4, 104, 4};
+  const r::WaterLevels off = r::water_levels(lv, 9, far);
+  CHECK(off.count == 1 && off.at[0].level == 3);
+  // One across a level's edge takes both.
+  const double across[4] = {12, -4, 20, 4};
+  const r::WaterLevels both = r::water_levels(lv, 9, across);
+  CHECK(both.count == 2 && both.at[0].level == 0 && both.at[1].level == 1);
+  // Past every square but the last, whose rim reaches it.
+  const double beyond[4] = {1e4, 1e4, 1e4 + 8, 1e4 + 8};
+  const r::WaterLevels rim = r::water_levels(lv, 9, beyond);
+  CHECK(rim.count == 1 && rim.at[0].level == 8 && rim.at[0].count == 64);
+}
+
 TEST(a_sea_draws_under_the_sky) {
   auto device = ge::test::test_device();
   if (!device) return;
