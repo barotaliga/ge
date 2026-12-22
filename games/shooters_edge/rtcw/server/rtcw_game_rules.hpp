@@ -57,6 +57,7 @@
 #include "core/prng.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bats.hpp"
@@ -83,6 +84,7 @@ struct RtcwRulesSettings {
   int32_t skill = 1;
   int max_clients = 64;
   std::string map_name;
+  bool cheats = false;  // the player may type them (rtcw_game_cheats.hpp)
   // Single player: the map's entity script (`maps/<map>.script`) and cast script (`.ai`).
   std::string entity_script, cast_script;
   // Single player: the map's two bot maps (`maps/<map>_b0.aas` small, `_b1.aas` large), which the
@@ -145,7 +147,10 @@ struct RtcwSeat {
   int32_t team = kRtcwTeamFree;
   gc::RtcwMoveKeep keep;
   gc::RtcwCommand last;
-  int32_t kick_until = 0;  // level ms: the leg is out, and no other kick starts, until then
+  gc::RtcwRecoil recoil;     // single player: the last shot through a scope
+  bool tireless = false;     // a cheat: its legs never tire
+  int32_t recoil_until = 0;  // level ms it throws the view about until
+  int32_t kick_until = 0;    // level ms: the leg is out, and no other kick starts, until then
 };
 
 // Text numbers the rules write: when the level began, and each player's text.
@@ -189,6 +194,7 @@ struct RtcwGameRules {
   // Single player: what each client's body took this frame, and the events told at places.
   std::array<RtcwWounds, kRtcwGameClients> wounds{};
   std::array<RtcwPeril, kRtcwGameClients> perils{};  // single player: fire, air and depth
+  std::vector<RtcwCrush> crushed;                    // single player: by the movers of this frame
   std::vector<RtcwTold> told;
   std::vector<int32_t> speaking;  // things that are no body and said something, until hushed
   std::vector<RtcwMissileInAir> missiles;  // single player: the charges thrown and launched

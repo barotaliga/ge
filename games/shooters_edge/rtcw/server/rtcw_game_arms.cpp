@@ -249,6 +249,11 @@ void fire(RtcwGameRules& r, int32_t slot) {
   if (const gc::RtcwCharge* charge = gc::rtcw_sp_charge(weapon)) rtcw_launch(r, slot, *charge);
   const bool cast = (r.game.ents[size_t(slot)].r.sv_flags & kRtcwSvCast) != 0;
   if (weapon == gc::kRtcwWeaponTesla && !cast) drive_back(r, slot);
+  if (const gc::RtcwRecoil kick = gc::rtcw_sp_recoil(weapon); kick.up > 0 && !cast) {
+    RtcwSeat& seat = r.seats[size_t(slot)];
+    seat.recoil = {kick.up, float(ge::core::range(r.dice, -kick.aside, kick.aside))};
+    seat.recoil_until = r.game.level_time + gc::kRtcwRecoilMs;
+  }
   rtcw_campaign_fired(r.game, r.campaign, slot, weapon);
 }
 
@@ -265,6 +270,21 @@ void rtcw_fire_events(RtcwGameRules& r, int32_t slot, int32_t events_before) {
       fire(r, slot);
     else if (event == gc::kRtcwSpEventGrenadeSuicide)
       rtcw_kill(r, slot, gc::kRtcwDeathSuicide);
+  }
+}
+
+void rtcw_recoil(RtcwGameRules& r, int32_t slot, const gc::RtcwCommand& cmd) {
+  const RtcwSeat& seat = r.seats[size_t(slot)];
+  const int32_t left = seat.recoil_until - r.game.level_time;
+  if (left < 0 || seat.recoil_until == 0) return;
+  const auto up = float(ge::core::range(r.dice, 0, 1));
+  const auto side = float(ge::core::range(r.dice, -1, 1));
+  const sh::Vec3f thrown = gc::rtcw_sp_recoil_step(seat.recoil, gc::kRtcwRecoilMs - left, up, side);
+  // Off the view the last move left: what the hand turned by since is lost to it.
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  for (int i = 0; i < 3; ++i) {
+    ps.view_angles[i] += thrown[i];
+    ps.delta_angles[i] = (gc::rtcw_angle_to_short(ps.view_angles[i]) - cmd.angles[i]) & 65535;
   }
 }
 

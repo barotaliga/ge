@@ -232,6 +232,7 @@ bool rtcw_door_spawn(RtcwDoors& doors, RtcwEnt& e, const RtcwSpawnPairs& pairs) 
                                  : kDefaults.wait_s) *
                       1000);
   if (button) p.key = kRtcwDoorKeyNone;
+  if (!button) p.harm = int32_t(number_of(pairs, "dmg", 2));
   p.noise = button ? kRtcwDoorClicks : int32_t(number_of(pairs, "type", 0));
   const std::string_view key = value_of(pairs, "key");
   if (!key.empty()) {

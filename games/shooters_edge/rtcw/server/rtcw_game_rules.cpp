@@ -24,6 +24,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_cheats.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
@@ -241,8 +242,9 @@ struct RtcwPushes {
   static bool crushes(const RtcwEnt& pusher) {
     return pusher.s.pos.kind == gc::kRtcwTrSine || pusher.s.apos.kind == gc::kRtcwTrSine;
   }
-  // The blow comes with the rules' damage; until then the crushed stay where they are.
-  void crush(RtcwEnt& /*victim*/, RtcwEnt& /*by*/) const {}
+  void crush(RtcwEnt& victim, RtcwEnt& by) const {
+    r.crushed.push_back({victim.s.number, by.s.number});
+  }
   void fault(const char* what) const { r.fault = what; }
   static bool push_search() { return true; }
   // A door's team moves as one; any other mover is its own team.
@@ -262,7 +264,10 @@ struct RtcwPushes {
     stand_mover(r, part, path_at(part.s.pos, r.game.level_time),
                 path_at(part.s.apos, r.game.level_time));
   }
-  void blocked(RtcwEnt& lead, RtcwEnt& /*obstacle*/) const {
+  void blocked(RtcwEnt& lead, RtcwEnt& obstacle) const {
+    const bool scripted =
+        r.game.single() && r.game.sp[size_t(lead.s.number)].spawn == kRtcwSpawnScriptMover;
+    if (scripted || rtcw_door_of(r.door_parts, lead.s.number)) crush(obstacle, lead);
     rtcw_door_blocked(r.door_parts, r.game.ents.data(), lead.s.number, r.game.level_time);
   }
 };
@@ -281,6 +286,9 @@ void follow_paths(RtcwGameRules& r) {
     g3::Push<RtcwSpaceGame, RtcwPushes> push(r.space, r.game.ents.data(), game);
     if (g3::push_team(push, e)) stand_mover(r, e, e.r.origin, e.r.angles);
   }
+  // Once all have moved: a blow may take a body out of the world.
+  if (!r.game.single()) r.crushed.clear();
+  for (const RtcwCrush& c : std::exchange(r.crushed, {})) rtcw_crushed(r, c);
 }
 
 // The doors' changes: each part whose path changed placed where it is now, and the leads that
@@ -887,11 +895,15 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
   if (seat.state == RtcwSeatState::kPlaying) {
     std::vector<int32_t> touched;
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
+    rtcw_recoil(r, slot, cmd);
+    constexpr int32_t kFreshMs = 20000;
+    if (seat.tireless) r.game.clients[size_t(slot)].sprint_time = kFreshMs;
     const gc::RtcwMove moved = move_body(r, slot, cmd, seat.last, seat.keep, touched);
     show_player(r, slot, true);
     if (r.game.single()) {
       rtcw_peril_moved(r, slot, moved.water_level, moved.water_type, events);
       rtcw_fire_events(r, slot, events);
+      rtcw_held_used(r, slot, events);
       kick_ahead(r, slot, cmd);
     }
     hear_move(r, slot, events, cmd.buttons);
@@ -903,7 +915,9 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
 }
 
 void rtcw_rules_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words) {
-  if (rtcw_peril_told(r, words) || rtcw_camera_told(r, slot, words)) return;
+  if (rtcw_peril_told(r, words) || rtcw_camera_told(r, slot, words) ||
+      rtcw_cheat_typed(r, slot, words))
+    return;
   if (words.empty() || r.set.release != gc::RtcwRelease::kMulti) return;
   if (!g3::same_word(words[0], "team") || words.size() < 2) return;
   RtcwSeat& seat = r.seats[size_t(slot)];

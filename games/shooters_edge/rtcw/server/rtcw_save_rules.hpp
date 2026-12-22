@@ -63,11 +63,12 @@ void describe(Io& io, RtcwGame& v) {
   }
 }
 
-RTCW_SAVED(RtcwSeat, state, info, name, team, keep, last, kick_until);
+RTCW_SAVED(RtcwSeat, state, info, name, team, keep, last, recoil, tireless, recoil_until,
+           kick_until);
 RTCW_SAVED(RtcwCamera, entity, at);
 RTCW_SAVED(RtcwDoorPart, entity, lead, next, swings, toggle, crusher, no_flip, stays_open,
            always_heard, manner, state, shut, open, axis, degrees, open_ms, shut_ms, wait_ms, key,
-           in_use, shut_at, user, leave_until, noise, starts_open, name, team);
+           in_use, shut_at, user, leave_until, harm, noise, starts_open, name, team);
 RTCW_SAVED(RtcwDoorHeard, entity, noise, manner);
 RTCW_SAVED(RtcwDoorPortal, entity, open);
 RTCW_SAVED(RtcwDoorOpened, entity, user);
@@ -115,8 +116,8 @@ template <class Io>
 void describe(Io& io, RtcwGameRules& v) {
   auto& [set, game, space, campaign, level, held, fell_at, seats, cast_keep, cast_last, cast_owner,
          door_parts, breaks, items, switches, fittings, furnishings, devices, swarms, targets,
-         camera, noises, wounds, perils, told, speaking, missiles, spots, entity_count, dice, voice,
-         texts, texts_changed, out, drops, doors, saves, console, printed, fault] = v;
+         camera, noises, wounds, perils, crushed, told, speaking, missiles, spots, entity_count,
+         dice, voice, texts, texts_changed, out, drops, doors, saves, console, printed, fault] = v;
   const size_t places = seats.size();
   const size_t text_count = texts.size();
   ge::classic::save_all(io, game, space, campaign, fell_at, seats, cast_keep, cast_last, cast_owner,

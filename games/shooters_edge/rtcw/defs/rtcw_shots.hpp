@@ -52,6 +52,18 @@ float rtcw_sp_cast_shake(float accuracy);
 // The view through a scope as it sways at `now_ms`: more the less steady the aim.
 ge::shooter::Vec3f rtcw_sp_sway(ge::shooter::Vec3f view, int32_t aim_spread, int32_t now_ms);
 
+// A shot through a scope throws the view up, for `kRtcwRecoilMs`: how hard each scoped gun does it,
+// and how far aside at most (nothing for any other).
+struct RtcwRecoil {
+  float up = 0, aside = 0;
+};
+inline constexpr int32_t kRtcwRecoilMs = 300;
+RtcwRecoil rtcw_sp_recoil(int32_t weapon);
+// What a move `since` ms after the shot adds to the view, in degrees (x is the pitch, up below 0):
+// `aside` as this shot drew it, `up_dice` in 0..1 and `side_dice` in -1..1 as this move does.
+ge::shooter::Vec3f rtcw_sp_recoil_step(RtcwRecoil shot, int32_t since, float up_dice,
+                                       float side_dice);
+
 // A round's place on the wire: whole units, each rounded back towards where it came from.
 ge::shooter::Vec3f rtcw_shot_mark(ge::shooter::Vec3f at, ge::shooter::Vec3f from);
 
