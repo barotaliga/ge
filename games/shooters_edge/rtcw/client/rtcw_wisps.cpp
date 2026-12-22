@@ -1,7 +1,7 @@
 // The wisps of rtcw_wisps.hpp: when each source gives one off, and what it is.
 //
 // ge:summary When barrels, cigarettes and mouths give off a wisp, and its size and way
-// ge:keywords rtcw return-to-castle-wolfenstein rtcw_wisps smoke barrel cigarette breath puff client
+// ge:keywords rtcw return-to-castle-wolfenstein rtcw_wisps smoke barrel cigarette breath puff
 // ge:skill render
 // ge:test tests/rtcw_wisps_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_wisps.hpp"

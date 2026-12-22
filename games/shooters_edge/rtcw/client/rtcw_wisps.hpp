@@ -13,7 +13,7 @@
 //   puffs and end by themselves.
 //
 // ge:summary Smoke off hot barrels and cigarettes, and breath in the cold
-// ge:keywords rtcw return-to-castle-wolfenstein rtcw_wisps smoke barrel cigarette breath puff client
+// ge:keywords rtcw return-to-castle-wolfenstein rtcw_wisps smoke barrel cigarette breath puff
 // ge:keywords overheat panzerfaust sten venom
 // ge:skill render
 // ge:test tests/rtcw_wisps_test.cpp
