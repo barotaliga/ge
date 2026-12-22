@@ -287,7 +287,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.palette = std::move(read.palette);
   m.skin_fullbrights = read.skin_fullbrights;
   m.slots = {};
-  const std::vector<gr::MorphModel>& morphs = read.morphs;
+  std::vector<gr::MorphModel>& morphs = read.morphs;
   const std::vector<gr::SpriteFrame>& frames = read.frames;
   if (!morphs.empty()) {
     m.has_morph = gr::create_morph(d, pipelines, m.morph, frame, morphs, read.ramps,
@@ -302,13 +302,13 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.morph_base.clear();
   m.morph_base.reserve(morphs.size());
   uint64_t base = 0;
-  for (const gr::MorphModel& mm : morphs) {
-    gr::MorphModel shape;
-    shape.positions = mm.positions;
-    shape.indices = mm.indices;
-    m.shapes.push_back(std::move(shape));
+  for (gr::MorphModel& mm : morphs) {
     m.morph_base.push_back(base);  // render/morph's layout: every frame of each model in turn
     base += uint64_t(mm.vertex_count()) * mm.positions.size();
+    gr::MorphModel shape;
+    shape.positions = std::move(mm.positions);
+    shape.indices = std::move(mm.indices);
+    m.shapes.push_back(std::move(shape));
   }
   clear_ragdolls(m.ragdolls);
   m.ragdolls.cap_model = ~0u;

@@ -156,6 +156,7 @@ struct Played {
   // Every level start's load on the wall clock (ms): the map read from the files, then the
   // world's draw made from it (its textures, models and pipelines). Not in the frames' times.
   double load_map_ms = 0, load_world_ms = 0;
+  double upscaler_ms = 0;  // the GPU's time in the upscaler's own device, over the run
   // With `zones` asked for: each timing zone's ms in every timed frame (prof/zones.hpp), the
   // zones in the order they first opened.
   bool zones = false;
@@ -251,6 +252,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
     }
     if (st == cl::TimedemoStep::new_level) {
       settle();
+      if (world) p.upscaler_ms += cl::take_upscaler_ms(*world);
       demo_fx = {};
       fx_state.explosions_seen = fx_state.effects_seen = 0;
       const uint64_t load_ns = now_ns();
@@ -427,6 +429,7 @@ bool play(Rig& rig, const shooters_edge::look::Picture& picture, bool no_hud, bo
     p.frames++;
   }
   settle();
+  if (world) p.upscaler_ms += cl::take_upscaler_ms(*world);
   if (p.zones) ge::prof::stop();
   return true;
 }
@@ -666,6 +669,12 @@ void run(gl::Lab& lab) {
   lab.note(cl::span_report(bench.passes));
   for (const std::string& line : cl::pass_report(bench.passes, bench.passes.span_ms.size()))
     lab.note(line);
+  if (base.upscaler_ms > 0 && base.frames > 0) {
+    const double ms = base.upscaler_ms / static_cast<double>(base.frames);
+    lab.note("the upscaler's own device: " + fixed(ms, 2) +
+             " ms of the GPU a frame, beside the passes above");
+    lab.metric("gpu.upscaler", ms, "ms", gl::Det::measured);
+  }
   for (const auto& [pass, ms] : bench.passes.pass_ms) {
     if (bench.passes.span_ms.empty()) break;
     double sum = 0;

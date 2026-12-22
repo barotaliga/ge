@@ -270,7 +270,9 @@ struct WorldRead {
   bool dark = false;
   double top_y = 0;
   std::vector<uint8_t> grade_palette;
-  std::vector<float> classic_grade;    // the classic look's grade to the palette (look.hpp)
+  // The classic look's grade to the palette (look.hpp), a search of the palette for every entry:
+  // on a thread of its own beside the read. Always valid.
+  std::future<std::vector<float>> classic_grade;
   std::vector<uint8_t> speck_palette;  // the pack's, for the classic specks (WorldDraw's)
   ge::brush::LightProbe probe;
   ge::render::TracePack trace;  // the map's faces for r_raytrace's rays (world_rays.hpp)

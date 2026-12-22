@@ -116,7 +116,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     f.uniforms = gr::make_buffer(d, "shooters_edge.uniforms", sizeof(gr::FrameUniforms),
                                  wgpu::BufferUsage::Uniform);
     f.layout = gr::frame_layout(d);
-    f.classic_grade = std::move(read.classic_grade);
+    f.classic_grade = read.classic_grade.get();
     f.speck_palette = std::move(read.speck_palette);
     f.gamma = f.picture->gamma;
     f.grade_software = f.picture->software();
@@ -486,8 +486,9 @@ bool world_stale(const WorldDraw& f) {
   const look::Picture& b = *f.picture;
   const bool by_materials = f.materials && materials_map(*f.materials);
   return a.ce.textures != b.ce.textures || a.ce.models != b.ce.models ||
-         // The classic look's skins and sprites are read in the 3D-card palette under vid_ref gl.
-         (look::look_of(b) == look::Look::classic && a.software() != b.software()) ||
+         // The classic look's skins, sprites and wall mips are read as the 3D card held them.
+         (look::look_of(b) == look::Look::classic &&
+          look::read_for_gl(a) != look::read_for_gl(b)) ||
          a.ce.rebake != b.ce.rebake || a.load_lit != b.load_lit || a.ce.bloom != b.ce.bloom ||
          // The lights sorted by their sources as the map is read (r_light_sources and accents).
          a.light_sources != b.light_sources || a.light_accents != b.light_accents ||
@@ -511,8 +512,9 @@ bool world_stale(const WorldDraw& f) {
 }
 
 bool look_stale(const WorldDraw* w, bool loading, bool loading_too) {
-  if (w == nullptr || loading || loading_too || !w->materials || !materials_map(*w->materials))
-    return false;
+  if (w == nullptr || loading || loading_too) return false;
+  if (!w->materials || !materials_map(*w->materials))
+    return w->has_map && look::read_for_gl(*w->picture) && !look::read_for_gl(w->made);
   return (look::look_of(w->made) == look::Look::classic) !=
          (look::look_of(*w->picture) == look::Look::classic);
 }
