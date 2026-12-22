@@ -904,7 +904,15 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       gr::arrival_warp(fx.arrival_s, fx_switches(*f.picture).arrival, fx.arrival_tint));
   gr::set_post_ripple(d, f.post[p], {});
   const ViewRect vr = f.seen;  // the view in its part of the window
-  gr::set_post_view(d, f.post[p], {vr.x, vr.y, vr.w, vr.h}, f.out_w, f.out_h);
+  if (vr.w == int(f.out_w) && vr.h == int(f.out_h)) {
+    gr::set_post_view(d, f.post[p], {0, 0, vr.w, vr.h}, vr.w, vr.h);  // all of it
+  } else {
+    // Post takes the rectangle as shares of the picture it reads, which is the view's own size
+    // here, and one as large as that is no rectangle to it: given a thousandth of a pixel less.
+    constexpr int kFine = 1000;
+    gr::set_post_view(d, f.post[p], {vr.x * kFine, vr.y * kFine, vr.w * kFine - 1, vr.h * kFine},
+                      vr.w * kFine, vr.h * kFine);
+  }
   prepare_players_xray(d, f, view, fx, drawn, {f.targets.depth_view, f.w, f.h, view.near_m, 0},
                        {uint32_t(vr.x), uint32_t(vr.y), uint32_t(vr.w), uint32_t(vr.h)});
   const bool weapon = f.has_held && held != nullptr && held->drawn;
