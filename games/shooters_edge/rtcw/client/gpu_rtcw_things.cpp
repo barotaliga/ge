@@ -29,6 +29,7 @@
 #include "shooters_edge/rtcw/client/gpu_rtcw_held_things.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_shades.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_signs.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_debris.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
@@ -106,13 +107,16 @@ class RtcwThings final : public WorldThings {
   ba::MeshRoom room() const override {
     const ba::MeshRoom hand = hand_.room();
     const ba::MeshRoom hits = RtcwHitsDrawn::room(), air = RtcwAirDrawn::room(),
-                       beams = RtcwBeamsDrawn::room(), shades = RtcwShadesDrawn::room();
+                       beams = RtcwBeamsDrawn::room(), shades = RtcwShadesDrawn::room(),
+                       signs = RtcwSignsDrawn::room();
     return {kFigures * figure_.meshes + kModels * model_.meshes + kGlows + kFinds + hits.meshes +
-                air.meshes + hand.meshes + beams.meshes + shades.meshes,
+                air.meshes + hand.meshes + beams.meshes + shades.meshes + signs.meshes,
             kFigures * figure_.vertices + kModels * model_.vertices + (kGlows + kFinds) * 4 +
-                hits.vertices + air.vertices + hand.vertices + beams.vertices + shades.vertices,
+                hits.vertices + air.vertices + hand.vertices + beams.vertices + shades.vertices +
+                signs.vertices,
             kFigures * figure_.indices + kModels * model_.indices + (kGlows + kFinds) * 6 +
-                hits.indices + air.indices + hand.indices + beams.indices + shades.indices,
+                hits.indices + air.indices + hand.indices + beams.indices + shades.indices +
+                signs.indices,
             ba::kMostMovingLights};
   }
   ThingsDrawn frame(const ThingsFrame& f) override;
@@ -207,6 +211,7 @@ class RtcwThings final : public WorldThings {
   std::vector<Find> finds_;  // the frame's treasures, and where each lies
   RtcwBeamsDrawn beams_;
   RtcwShadesDrawn shades_;
+  RtcwSignsDrawn signs_;
   RtcwEffects effects_{};  // as of this frame
   RtcwBreath breath_ = RtcwBreath::kInTheCold;
   RtcwWisps wisps_;
@@ -366,6 +371,7 @@ void RtcwThings::read(const ThingsRead& r) {
   }
   hits_.read(r);
   shades_.read(r);
+  signs_.read(r, release_);
   figures_.resize(looks_.size());
   for (size_t i = 1; i < looks_.size(); ++i) {
     read_figure(r, find, looks_[i], figures_[i]);
@@ -1152,6 +1158,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   air_.add(list_, eye, scene->time_ms, effects_);
   hits_.add_flying(list_, eye, scene->time_ms);
   beams_.add(list_, eye);
+  signs_.add(list_, *scene, eye);
   add_glows(eye, *scene);
   if (motions_.size() > size_t{4} * kFigures)
     std::erase_if(motions_, [&](const auto& kept) {

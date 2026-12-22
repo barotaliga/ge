@@ -193,6 +193,29 @@ RtcwHead head_of(const Play& p, const Player& ps) {
   return head;
 }
 
+// The signs over the heads of those a snapshot tells of, as the one who watches is to see them.
+std::vector<RtcwSign> signs_of(const Play& p, const RtcwDemoView& view) {
+  constexpr size_t kSide = 3;
+  const Player& ps = view.player;
+  const RtcwSignEye looking{.release = p.release,
+                            .side = ps.persistant[kSide],
+                            .play_as = ps.stats[gc::kRtcwStatPlayerClass],
+                            .health = ps.stats[gc::kRtcwStatHealth]};
+  std::vector<RtcwSign> signs;
+  for (const Entity& e : view.entities) {
+    if (e.type != gc::kRtcwTypePlayer || e.client < 0) continue;
+    const auto who = size_t(e.client);
+    const bool known = p.match.texts && who < p.match.texts->players.size();
+    RtcwSignCall call;
+    if (who < p.match.spoke.size())
+      call = {.until_ms = p.match.spoke[who].until, .picture = p.match.spoke[who].sign};
+    const RtcwSign sign =
+        rtcw_sign_over(e, known ? p.match.texts->players[who].side : 0, call, looking, p.time_ms);
+    if (sign.picture != nullptr) signs.push_back(sign);
+  }
+  return signs;
+}
+
 RtcwBreath breath_told(const DemoState& s) {
   const auto rule = std::ranges::find(s.serverinfo, "g_enableBreath",
                                       &std::pair<std::string, std::string>::first);
@@ -469,6 +492,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->scene.hand = hand_of(p, *view);
   view->scene.head = head_of(p, copy);
   view->scene.breath = breath_told(s);
+  view->scene.signs = signs_of(p, *view);
   fades_of_camera(p);
   hud::rtcw_hud_watch(ps, p.time_ms, p.hud);
   p.hud.chosen = ps.weapon;

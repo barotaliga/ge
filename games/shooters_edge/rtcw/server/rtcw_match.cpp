@@ -15,6 +15,7 @@
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
@@ -493,6 +494,11 @@ void rtcw_match_frame(RtcwGameRules& r) {
     }
     for (int32_t& until : state_of(r, slot).powerups)
       if (until < r.game.level_time) until = 0;
+    // Told until he is next heard from, when he is shown anew.
+    constexpr int32_t kUnheardMs = 1000;
+    if (!rtcw_match_in_limbo(r, slot) &&
+        r.game.level_time - state_of(r, slot).command_time > kUnheardMs)
+      r.game.ents[size_t(slot)].s.flags |= gc::kRtcwFlagUnheard;
   }
   for (int slot = 0; slot < int(r.seats.size()); ++slot)
     if (r.seats[size_t(slot)].state == RtcwSeatState::kPlaying &&
