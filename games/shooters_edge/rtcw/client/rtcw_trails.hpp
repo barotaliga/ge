@@ -64,9 +64,10 @@ struct RtcwSceneFlight {
 
 // Sparks and blood are drawn as one picture along the whole ribbon, the others by their joints'
 // `along`; all but smoke however near. kJet and kCone: a flamethrower's
-// (rtcw_flames.hpp); kBolt: lightning (rtcw_bolts.hpp).
-enum class RtcwRibbonLook : uint8_t { kSmoke, kSpark, kBlood, kJet, kCone, kBolt };
-inline constexpr size_t kRtcwRibbonLooks = 6;
+// (rtcw_flames.hpp); kBolt: lightning (rtcw_bolts.hpp); kSpirit: a
+// spirit's (rtcw_spirits.hpp), drawn like blood's.
+enum class RtcwRibbonLook : uint8_t { kSmoke, kSpark, kBlood, kJet, kCone, kBolt, kSpirit };
+inline constexpr size_t kRtcwRibbonLooks = 7;
 
 struct RtcwRibbon {
   struct Joint {

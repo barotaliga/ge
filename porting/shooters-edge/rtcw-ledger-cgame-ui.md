@@ -485,7 +485,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.popupbook | EV_POPUPBOOK | SP: open book menu hbook1-3 | game | missing | rank 2: no RTCW client game event handling |
 | ev.givepage | EV_GIVEPAGE | SP: add a notebook page (cg_notebookpages) and light the new message icon (cg_youGotMail) | game | missing | rank 2: no RTCW client game event handling |
 | ev.closemenu | SP: EV_CLOSEMENU | close every open menu | game | missing | rank 2: no RTCW client game event handling |
-| ev.spawn_spirit | SP: EV_SPAWN_SPIRIT | spawn a zombie/Helga spirit effect | game | missing | rank 2: no RTCW client game event handling |
+| ev.spawn_spirit | SP: EV_SPAWN_SPIRIT | spawn a zombie/Helga spirit effect | game | done | rtcw/client/rtcw_spirits.cpp: the gates of the last fight |
 
 ## Obituary and kill messages
 
@@ -746,7 +746,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ent.draw.flamethrower_prop | SP: entity type flamethrower prop (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_flames.cpp, rtcw_scene.cpp |
 | ent.draw.rumble | SP: entity type rumble (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.zombie_spit | SP: entity type zombie spit (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.spirit_spawner | SP: entity type spirit spawner (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.spirit_spawner | SP: entity type spirit spawner (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_spirits.cpp: seen only by the spirits it sends |
 | ent.draw.bat | entity type bat | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp |
 | ent.draw.ai_effect | entity type ai effect | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.effect3 | entity type effect3 | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
