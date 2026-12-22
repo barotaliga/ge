@@ -136,3 +136,18 @@ TEST(rtcw_a_puff_plays_its_pictures_and_grows) {
   CHECK(shows(look, "smokePuff"));
   CHECK(look.colour[3] == 127);
 }
+
+TEST(rtcw_a_matchs_missile_leaves_bubbles_under_water_only) {
+  cl::RtcwSceneFlight f = flight(cl::RtcwTrailKind::kRibbon);
+  CHECK(flown(f, 0, 50, true).puffs.empty());
+  f.bubble = 2;
+  f.origin[0] = 50;  // where it is 50 ms on
+  const cl::RtcwTrails under = flown(f, 50, 50, true);
+  CHECK(under.puffs.size() == 6 || under.puffs.size() == 7);  // one every 8 units
+  for (const cl::RtcwPuff& p : under.puffs) {
+    CHECK(p.kind == cl::RtcwPuffKind::kBubble && p.size == 2 && p.grown == 2);
+    CHECK(p.drift[2] >= 15 && p.drift[2] <= 25);
+    CHECK(p.for_ms >= 1000 && p.for_ms <= 1250);
+  }
+  CHECK(flown(f, 50, 50).puffs.empty());
+}
