@@ -335,6 +335,37 @@ struct Loader {
     return true;
   }
 
+  // The picture a texture view names, kept: the model's image, or -1 (none, or one it cannot read).
+  int32_t kept_view(const cgltf_texture_view& view) {
+    if (!view.texture || !view.texture->image || !image_of(view.texture->image)) return -1;
+    return kept(cgltf_image_index(data, view.texture->image));
+  }
+
+  // The material's glow strength, its normal picture and its roughness, metalness and occlusion.
+  void surface_pictures(const cgltf_material& mat, Material& out) {
+    const float strength =
+        mat.has_emissive_strength ? mat.emissive_strength.emissive_strength : 1.0f;
+    for (int k = 0; k < 3; ++k) out.glow_rgb[k] = mat.emissive_factor[k] * strength;
+    out.normal = kept_view(mat.normal_texture);
+    // A missing scale reads 1 from the parser, and a file may flatten its normals with 0.
+    out.normal_scale = out.normal >= 0 ? mat.normal_texture.scale : 1.0f;
+    if (mat.has_pbr_metallic_roughness) {
+      const cgltf_pbr_metallic_roughness& pbr = mat.pbr_metallic_roughness;
+      out.rough = pbr.roughness_factor;
+      out.metal = pbr.metallic_factor;
+      out.surface = kept_view(pbr.metallic_roughness_texture);
+    }
+    if (!mat.occlusion_texture.texture) return;
+    out.occlusion = out.surface >= 0 &&
+                    mat.occlusion_texture.texture->image ==
+                        mat.pbr_metallic_roughness.metallic_roughness_texture.texture->image;
+    if (!out.occlusion) {
+      note(
+          "an occlusion texture that is not the roughness and metalness picture's red channel is "
+          "skipped");
+    }
+  }
+
   // The part a primitive's material is, adding the material the first time.
   std::vector<int> part_of_material;
   int default_part = -1;
@@ -362,6 +393,7 @@ struct Loader {
           const cgltf_image* img = mat->emissive_texture.texture->image;
           if (image_of(img)) out.glow = kept(cgltf_image_index(data, img));
         }
+        surface_pictures(*mat, out);
       }
       m.materials.push_back(out);
     }

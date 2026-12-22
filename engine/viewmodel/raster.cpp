@@ -12,6 +12,7 @@
 #include <limits>
 
 #include "core/libm/libm.hpp"
+#include "viewmodel/material.hpp"
 #include "viewmodel/place.hpp"
 
 namespace ge::viewmodel {
@@ -93,6 +94,7 @@ void draw_lit(ViewTarget& t, const DrawLit& d, const Lighting& light) {
   const bool skinned = d.skin && !d.skin->image.rgba.empty() && d.uv.size() >= 2;
   const assets::Image* img = skinned ? &d.skin->image : nullptr;
   const bool glow = skinned && !d.skin->glow.empty();
+  const bool material = skinned && d.material && d.skin->has_material();
   const float near_m = static_cast<float>(d.near_m);
 
   for (size_t tri = 0; tri + 2 < d.indices.size(); tri += 3) {
@@ -177,6 +179,19 @@ void draw_lit(ViewTarget& t, const DrawLit& d, const Lighting& light) {
           const float len = std::sqrt(q.n[0] * q.n[0] + q.n[1] * q.n[1] + q.n[2] * q.n[2]);
           if (len > 0)
             for (int k = 0; k < 3; ++k) q.n[k] /= len;
+          if (material) {
+            const MaterialPoint m = read_material(*d.skin, q.a[0], q.a[1]);
+            float e1[3], e2[3], n[3];
+            for (int k = 0; k < 3; ++k) {
+              e1[k] = v[1].p[k] - v[0].p[k];
+              e2[k] = v[2].p[k] - v[0].p[k];
+            }
+            const float d1[2] = {v[1].a[0] - v[0].a[0], v[1].a[1] - v[0].a[1]};
+            const float d2[2] = {v[2].a[0] - v[0].a[0], v[2].a[1] - v[0].a[1]};
+            bump_normal(m.bump, q.n, e1, e2, d1, d2, n);
+            shade_material(light, m, q.p, n, q.n, &t.rgb[at * 3]);
+            continue;
+          }
           float base[3];
           bool lit_self = false;
           float shine = 1;

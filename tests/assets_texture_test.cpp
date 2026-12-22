@@ -93,8 +93,10 @@ void put(std::vector<uint8_t>& b, std::initializer_list<float> v) {
 }
 
 // A quad in glTF's xy plane, two triangles (0 1 2) and (0 2 3), textured by `image`: the first
-// triangle's middle on the atlas's left half, the second's on its right.
-a::LoadResult textured_quad(const std::vector<uint8_t>& image) {
+// triangle's middle on the atlas's left half, the second's on its right. The file has the picture
+// as its images 0, 1 and 2; `more` is written into the material after its colour.
+a::LoadResult textured_quad(const std::vector<uint8_t>& image, const std::string& more = "}",
+                            const a::LoadOptions& options = {}) {
   std::vector<uint8_t> buf;
   put(buf, {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0});               // 0: four positions
   put(buf, {0.0f, 0.5f, 0.3f, 0.5f, 0.7f, 0.5f, 0.95f, 0.5f});  // 48: four uvs
@@ -108,9 +110,11 @@ a::LoadResult textured_quad(const std::vector<uint8_t>& image) {
   "meshes":[{"primitives":[{"attributes":{"POSITION":0,"TEXCOORD_0":1},"indices":2,
                             "material":0}]}],
   "materials":[{"name":"atlas","pbrMetallicRoughness":{"baseColorFactor":[0.5,1,1,1],
-                "baseColorTexture":{"index":0}}}],
-  "textures":[{"source":0}],
-  "images":[{"bufferView":3,"mimeType":"image/png"}],
+                "baseColorTexture":{"index":0})" +
+      more + R"(}],
+  "textures":[{"source":0},{"source":1},{"source":2}],
+  "images":[{"bufferView":3,"mimeType":"image/png"},{"bufferView":3,"mimeType":"image/png"},
+            {"bufferView":3,"mimeType":"image/png"}],
   "buffers":[{"byteLength":)" +
       std::to_string(buf.size()) + R"(,"uri":"data:application/octet-stream;base64,)" +
       base64(buf) + R"("}],
@@ -123,7 +127,8 @@ a::LoadResult textured_quad(const std::vector<uint8_t>& image) {
                 "min":[0,0,0],"max":[1,1,0]},
                {"bufferView":1,"componentType":5126,"count":4,"type":"VEC2"},
                {"bufferView":2,"componentType":5123,"count":6,"type":"SCALAR"}]})";
-  return a::load_gltf({reinterpret_cast<const uint8_t*>(json.data()), json.size()}, "quad.gltf");
+  return a::load_gltf({reinterpret_cast<const uint8_t*>(json.data()), json.size()}, "quad.gltf",
+                      options);
 }
 
 }  // namespace
@@ -234,4 +239,26 @@ TEST(a_texture_it_cannot_read_keeps_the_factor_and_says_so) {
   bool said = false;
   for (const auto& n : r.notes) said |= n.find("not an 8-bit PNG") != std::string::npos;
   CHECK(said);
+}
+
+TEST(a_material_keeps_its_normal_and_surface_pictures_with_their_factors) {
+  const auto png = palette_png(2, 8, {0, 1}, {255, 0, 0, 0, 0, 255}, {});
+  const std::string pbr = R"(,"metallicRoughnessTexture":{"index":1},"roughnessFactor":0.5},
+    "normalTexture":{"index":2,"scale":0.75},"emissiveTexture":{"index":2},
+    "emissiveFactor":[1,0.5,0],
+    "extensions":{"KHR_materials_emissive_strength":{"emissiveStrength":4}},
+    "occlusionTexture":{"index":)";
+  const a::LoadResult r = textured_quad(png, pbr + "1}", {.keep_textures = true});
+  CHECK(r.ok && r.notes.empty() && r.model.images.size() == 3 && r.model.materials.size() == 1);
+  const a::Material& m = r.model.materials[0];
+  CHECK(m.texture == 0 && m.normal >= 0 && m.normal == m.glow && m.surface >= 0);
+  CHECK(m.surface != m.normal && m.occlusion);
+  CHECK(m.rough == 0.5f && m.metal == 1 && m.normal_scale == 0.75f);
+  CHECK(m.glow_rgb[0] == 4 && m.glow_rgb[1] == 2 && m.glow_rgb[2] == 0);
+  // An occlusion picture of its own is not read as the surface's red, and the reader is told.
+  const a::LoadResult own = textured_quad(png, pbr + "2}", {.keep_textures = true});
+  CHECK(own.ok && !own.model.materials[0].occlusion && own.notes.size() == 1);
+  // Baked into parts, nothing is kept.
+  const a::LoadResult baked = textured_quad(png, pbr + "1}");
+  CHECK(baked.ok && baked.model.images.empty() && baked.model.materials[0].normal < 0);
 }

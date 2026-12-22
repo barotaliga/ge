@@ -16,13 +16,18 @@
 // - FROM THE EYE, EVERY FRAME: the six faces are drawn each frame from the frame's own eye, so
 //   the cube's centre is the eye and its readers need no centre of their own (a ray's point
 //   relative to the eye is relative to the cube); no face is ever stale.
+// - SOFTENED, for the rough surfaces (`create_room_probe(..., soft)`, `encode_room_probe_soften`
+//   once a frame's faces are kept): the cube's lower levels, each the one above blurred across the
+//   faces' edges, so brushed steel reflects its room with one look instead of many scattered ones.
+//   A softened level holds rgb times the share of it that shows something, and that share in
+//   alpha; level 0 is as it was, and a reader that looks at level 0 alone sees no difference.
 // - OFF: readers bind a blank (`make_blank_cube`: 1 texel a face), and the march returns nothing
 //   where the cube is that small, as the mirror's does for its 1 x 1 blank.
 //
 // ge:summary The room round the eye: a colour cube with distances, the reflections' fallback
 // ge:keywords render room-probe reflection-probe cube-probe cubemap reflection fallback
 // ge:keywords create_room_probe cube_face_matrices encode_room_probe_keep probe_along
-// ge:keywords r_reflections_probe make_blank_cube
+// ge:keywords r_reflections_probe make_blank_cube encode_room_probe_soften prefilter mips rough
 // ge:skill render
 // ge:test tests/render_room_probe_test.cpp
 #pragma once
@@ -36,16 +41,21 @@
 namespace ge::render {
 
 inline constexpr uint32_t kRoomProbeSize = 128;  // texels a face (r_reflections_probe 1)
+inline constexpr uint32_t kRoomProbeSoft = 5;    // levels under the sharp one, at most
 inline constexpr double kRoomProbeNear = 0.05;   // m: the faces' near plane
 
 struct RoomProbe {
-  uint32_t size = 0;
+  uint32_t size = 0, levels = 1;     // levels: 1, or with the softened ones
   wgpu::Texture cube;                // the six faces
-  wgpu::TextureView cube_view;       // as a cube
+  wgpu::TextureView cube_view;       // as a cube, every level
   wgpu::TextureView layer_views[6];  // each face as a 2D target
   wgpu::BindGroupLayout layout;
   uint32_t p_keep = 0;
   wgpu::BindGroup keep[6];  // each face's: its drawn colour, its depth, its frame block
+  wgpu::BindGroupLayout soften_layout;
+  wgpu::Sampler sampler;
+  uint32_t p_first = 0, p_next = 0;
+  wgpu::BindGroup soften[kRoomProbeSoft];  // each softened level's: the one above, and its own
 };
 
 // A cube of 1 texel a face (zeros) and its cube view: what a reader binds where no room is drawn.
@@ -57,9 +67,10 @@ wgpu::Texture make_blank_cube(gpu::Device& device, const char* label, wgpu::Text
 // back. Column-major, as FrameUniforms keeps them.
 void cube_face_matrices(int face, double near_m, float vp[16], float inv[16]);
 
-// The cube (`size` texels a face) and the keep pass's pipeline into the manifest.
+// The cube (`size` texels a face; `soft`: with the softened levels) and its passes' pipelines into
+// the manifest.
 void create_room_probe(gpu::Device& device, gpu::PipelineSet& pipelines, RoomProbe& probe,
-                       uint32_t size = kRoomProbeSize);
+                       uint32_t size = kRoomProbeSize, bool soft = false);
 // Face `face`'s keep group: the colour and depth the game drew the face into (`size` square) and
 // the frame block it drew it with.
 void bind_room_probe_face(gpu::Device& device, RoomProbe& probe, int face,
@@ -69,5 +80,9 @@ void bind_room_probe_face(gpu::Device& device, RoomProbe& probe, int face,
 void encode_room_probe_keep(const RoomProbe& probe, const gpu::PipelineSet& pipelines,
                             FrameRecorder& rec, wgpu::CommandEncoder& encoder, int face,
                             const char* label, int part, int parts);
+// "room.soften": the softened levels off the six faces as they are kept now; nothing for a cube made
+// without them.
+void encode_room_probe_soften(const RoomProbe& probe, const gpu::PipelineSet& pipelines,
+                              FrameRecorder& rec, wgpu::CommandEncoder& encoder);
 
 }  // namespace ge::render
