@@ -91,6 +91,12 @@ bool turned_away(const LightSurface& s, const float eye[3], const ScenePlace* pl
 
 }  // namespace
 
+LightBlend light_blend(const MovingLight& light) {
+  if (light.darkens) return {Factor::zero, Factor::one_minus_src_colour};
+  if (light.additive) return {Factor::one, Factor::one};
+  return {};
+}
+
 ScenePicture light_picture() {
   constexpr int kSide = 16;
   ScenePicture p;

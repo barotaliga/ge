@@ -118,7 +118,8 @@ const RtcwFog& RtcwFogFade::at(int32_t now_ms) {
   now_ = to_;
   turning_ = turning_ && now_ms < until_;
   if (!turning_) return now_;
-  const float part = static_cast<float>(now_ms - begun_) / static_cast<float>(until_ - begun_);
+  const float part =
+      static_cast<float>(std::max(now_ms - begun_, 0)) / static_cast<float>(until_ - begun_);
   const auto between = [part](float a, float b) { return a + (b - a) * part; };
   now_.start = between(from_.start, to_.start);
   now_.end = between(from_.end, to_.end);

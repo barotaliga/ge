@@ -383,11 +383,12 @@ void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
         std::vector<uint8_t> store;
         const ge::classic::content::SearchPath* from = &files;
         if (!own_game_dir(basedir, gamedir, game, content().base_dir)) {
-          if (other->first != gamedir) {
+          if (other->first != gamedir || other->second.multiplayer != files.multiplayer) {
             std::string why;
+            other->first.clear();
             other->second = {};
             if (!ge::classic::content::open_game_dir(basedir, gamedir, other->second, why,
-                                                     content()))
+                                                     content(), files.multiplayer))
               return store;
             other->first = gamedir;
           }

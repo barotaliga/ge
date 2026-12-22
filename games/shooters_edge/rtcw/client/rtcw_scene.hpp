@@ -44,6 +44,7 @@
 #include "shooters_edge/rtcw/client/rtcw_beams.hpp"
 #include "shooters_edge/rtcw/client/rtcw_bolts.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
+#include "shooters_edge/rtcw/client/rtcw_held.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_lamps.hpp"
 #include "shooters_edge/rtcw/client/rtcw_snow.hpp"
@@ -58,6 +59,9 @@ namespace shooters_edge::client {
 // The models a server numbers; the book's own follow.
 inline constexpr int32_t kRtcwSceneNumbered = 256;
 
+// What a weapon throws out as it fires (rtcw_spent.hpp).
+enum class RtcwSpent : uint8_t { kNone, kCase, kTube };
+
 // The weapon model a figure holds, by weapon number ("": none).
 struct RtcwSceneHeld {
   std::string gun, skeletal;
@@ -67,6 +71,7 @@ struct RtcwSceneHeld {
   bool bolts = false;    // it throws lightning
   bool burns = false;    // it throws fire, and has a pilot flame when it does not
   RtcwBarrel barrel = RtcwBarrel::kCold;
+  RtcwSpent spent = RtcwSpent::kNone;
   float light[3] = {};  // its shot's light, red green blue; none at 0
 };
 
@@ -169,6 +174,7 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneBrush> brushes;
   std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
   std::vector<RtcwSceneGlow> glows;
+  RtcwHeldTold hand;  // the viewer's own weapon; `rtcw_scene` leaves it as it is
   std::vector<RtcwSceneLamp> lamps;
   std::vector<RtcwSceneFlight> flights;  // what leaves a trail or carries a light
   std::vector<RtcwSceneHit> hits;        // what struck, told for as long as its entity is sent

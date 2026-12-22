@@ -1,0 +1,75 @@
+// Return to Castle Wolfenstein's HUD, view and blood settings (rtcw/client/rtcw_cvars_play.hpp):
+// each at the game's default, each written through, and its names for what every window has.
+//
+// ge:summary Tests of Return to Castle Wolfenstein's HUD, view, steps and blood settings
+// ge:keywords test rtcw add_rtcw_hud_cvars add_rtcw_view_cvars add_rtcw_blood_cvar spelling
+// ge:skill testing console
+#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
+
+#include <string>
+
+#include "check.hpp"
+#include "console/console.hpp"
+#include "hud/crosshair.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+
+TEST(the_huds_switches_start_at_the_games_and_follow_the_player) {
+  ge::console::Console c;
+  shooters_edge::hud::RtcwHudSwitches on, made;
+  on.hints = 3;
+  on.alpha = 0;  // left behind
+  cl::add_rtcw_hud_cvars(c.cvars(), on);
+  CHECK(on.hints == made.hints && on.hint_fade_ms == made.hint_fade_ms);
+  CHECK(on.alpha == made.alpha && on.night_sight == made.night_sight);
+  CHECK(on.crosshair == made.crosshair && on.steadiness == made.steadiness);
+  CHECK(on.centre_seconds == made.centre_seconds);
+  CHECK(on.status && on.icons && on.crosshair_health);
+  c.execute("cg_cursorHints 4");
+  c.execute("cg_hudAlpha 0.3");
+  c.execute("cg_drawStatus 0");
+  c.execute("cg_drawCrosshair 12");  // there are ten
+  CHECK(on.hints == 4 && on.alpha == 0.3f && !on.status && on.crosshair == 10);
+}
+
+TEST(the_crosshair_is_half_seen_and_goes_by_the_games_name_too) {
+  for (const bool told : {false, true}) {
+    ge::console::Console c;
+    ge::hud::CrosshairSettings mark;
+    ge::hud::add_crosshair_cvars(c.cvars(), mark);
+    if (told) c.execute("set cg_crosshairAlpha 0.25");  // a config read before the game was loaded
+    shooters_edge::hud::RtcwHudSwitches on;
+    c.cvars().set_layer("game:rtcw");
+    cl::add_rtcw_hud_cvars(c.cvars(), on);
+    CHECK(c.cvars().clashes().empty());
+    CHECK(mark.alpha == (told ? 0.25 : 0.5));
+    if (told) continue;
+    c.execute("cg_crosshairAlpha 1");
+    CHECK(mark.alpha == 1);
+  }
+}
+
+TEST(the_views_stride_and_the_steps_heard_are_set) {
+  ge::console::Console c;
+  cl::RtcwOwnView view;
+  view.stride.run_pitch = 1;
+  view.footsteps = false;
+  cl::add_rtcw_view_cvars(c.cvars(), view);
+  CHECK(view.stride.run_pitch == 0.002f && view.stride.bob_up == 0.005f && view.footsteps);
+  c.execute("cg_bobup 0");
+  c.execute("cg_runroll 0.01");
+  CHECK(view.stride.bob_up == 0 && view.stride.run_roll == 0.01f);
+}
+
+TEST(blood_is_on_until_it_is_turned_off) {
+  ge::console::Console c;
+  ge::classic::Q3FxSwitches on;
+  cl::add_rtcw_blood_cvar(c.cvars(), on);
+  CHECK(on.blood);
+  c.execute("com_blood 0");
+  CHECK(!on.blood);
+}
+
+}  // namespace

@@ -65,6 +65,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -377,6 +378,10 @@ struct DemoState {
   const ClientModule* module = nullptr;
   std::shared_ptr<const DemoModuleView> module_view;  // that module's own of this frame; null none
   DemoFormat format = DemoFormat::single;
+  // The program that made it, of a game whose single player and multiplayer programs read
+  // different packs (its reader's to say, by the recording's kind): its level loads from that
+  // program's packs. Unset: from the window's.
+  std::optional<bool> multiplayer;
   bool voice_format = false;   // a `.qwdv` or `.mvdv` (the voice header)
   int protocol = 0;            // 15 single, 28 client and multiview, 34 Quake II
   std::string map;             // "e1m1" off `maps/e1m1.bsp`; "" before the first level

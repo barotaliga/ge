@@ -80,14 +80,10 @@ uint32_t flat_fade(const MaterialDraw::State& state) {
 }
 
 // A moving light's draw over a material's surfaces: the blob times what is there added to it
-// (or the blob alone added), where the stages drew.
-MaterialDraw::State light_state(const Material& m, bool additive) {
-  return {uint8_t(additive ? Factor::one : Factor::dst_colour),
-          uint8_t(Factor::one),
-          false,
-          2,
-          uint8_t(m.cull),
-          m.polygon_offset};
+// (or the blob alone added, or taken off what is there), where the stages drew.
+MaterialDraw::State light_state(const Material& m, const MovingLight& light) {
+  const LightBlend blend = light_blend(light);
+  return {uint8_t(blend.src), uint8_t(blend.dst), false, 2, uint8_t(m.cull), m.polygon_offset};
 }
 
 // The same state seen in a mirror: the other face is the one turned away.
@@ -618,8 +614,9 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
     }
     if (m.sky_box) need(kSkyBoxState);
     if (d.light_room > 0 && takes_moving_lights(m.material)) {
-      need(light_state(m.material, false));
-      need(light_state(m.material, true));
+      need(light_state(m.material, {}));
+      need(light_state(m.material, {.additive = true}));
+      need(light_state(m.material, {.darkens = true}));
     }
   }
   if (d.over && !scene.portals.empty()) need(kWindowState);

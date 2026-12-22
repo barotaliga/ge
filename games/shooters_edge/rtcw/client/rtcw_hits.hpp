@@ -204,7 +204,8 @@ struct RtcwHits {
     int32_t from_ms = 0, until_ms = 0, laid_ms = 0;
     int32_t breaks = 0;  // how many times over it may yet break as it strikes
     int32_t ribbon = -1;
-    bool wet = false;  // it trails blood
+    bool wet = false;     // it trails blood
+    bool smokes = false;  // a spent tube (rtcw_spent.hpp)
   };
   ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;
   std::unordered_map<int32_t, int32_t> heard;  // by entity: the turn last told
@@ -218,6 +219,7 @@ struct RtcwHits {
   std::vector<RtcwMarkAsked> marks;
   int32_t now_ms = -1;
   int32_t wrecks_ms = -1;  // when the wrecks were last stepped
+  int32_t smoked_ms = -1;  // and what is spent
 };
 
 // After the trails' own step: what is thrown this frame joins what they keep.

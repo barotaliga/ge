@@ -235,12 +235,12 @@ TEST(rtcw_select_the_bar_shows_the_group_in_hand) {
   const auto bar = rtcw_weapon_bar(p.select, p.ps);
   CHECK(bar.size() == 2);
   CHECK(bar[0].weapon == kRtcwWeaponMauser && !bar[0].lit && bar[0].crossed);
-  CHECK(bar[0].x == 564 && bar[0].y == 4 && bar[0].w == 72 && bar[0].h == 38);
+  CHECK(bar[0].at.x == 564 && bar[0].at.y == 4 && bar[0].at.w == 72 && bar[0].at.h == 38);
   CHECK(bar[1].weapon == kRtcwWeaponSniperrifle && bar[1].lit);
-  CHECK(bar[1].x == 542 && bar[1].w == 18);
+  CHECK(bar[1].at.x == 542 && bar[1].at.w == 18);
   p.press("weaponbank", 3);
   const auto three = rtcw_weapon_bar(p.select, p.ps);
-  CHECK(three.size() == 2 && three[1].weapon == kRtcwWeaponSten && three[1].y == 52);
+  CHECK(three.size() == 2 && three[1].weapon == kRtcwWeaponSten && three[1].at.y == 52);
   p.ps.stats[kRtcwStatHealth] = 0;
   CHECK(rtcw_weapon_bar(p.select, p.ps).empty());
 }

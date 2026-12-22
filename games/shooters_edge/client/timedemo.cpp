@@ -290,13 +290,15 @@ const SearchPath& demo_folder(DemoFolder& f, const std::string& basedir, const s
   if (!note.empty() && note != f.note) say.push_back(note);
   f.note = note;
   const std::string have = f.path ? f.game : opened;
-  if (want == have) return f.path ? *f.path : window;
+  const bool program = s.multiplayer.value_or(window.multiplayer);
+  if (want == have && program == (f.path ? f.path->multiplayer : window.multiplayer))
+    return f.path ? *f.path : window;
   f.path.reset();
   f.game.clear();
-  if (want != opened) {
+  if (want != opened || program != window.multiplayer) {
     auto from = std::make_unique<SearchPath>();
     std::string error;
-    if (open_game_dir(basedir, want, *from, error, *content)) {
+    if (open_game_dir(basedir, want, *from, error, *content, program)) {
       say.push_back("the demo's game folder " + from->folder);
       f.path = std::move(from);
       f.game = want;

@@ -139,7 +139,8 @@ GameModes modes(const GameAdapter& self) {
 void material_reading(const GameAdapter& self, const SearchPath& files, std::string_view map,
                       ge::brush::MaterialOptions& options) {
   if (self.game == nullptr) return;
-  options.rules = content::material_rules_of_map(profiles::content_of(*self.game), map);
+  options.rules = content::material_rules_of(profiles::content_of(*self.game),
+                                             files.multiplayer || content::multiplayer_map(map));
   if (self.material_options != nullptr) self.material_options(self, files, map, options);
 }
 

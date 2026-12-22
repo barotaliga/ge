@@ -128,6 +128,33 @@ TEST(the_blob_is_white_at_its_middle_and_dark_at_its_rim) {
   CHECK(blob.levels[0][3] == 255);
 }
 
+TEST(a_light_is_laid_on_the_frame_by_its_kind) {
+  // What a grey light of a half's strength leaves of a frame at 0.8.
+  const auto laid = [](const ba::MovingLight& light) {
+    const float blob = 0.5f, there = 0.8f;
+    const ba::LightBlend b = ba::light_blend(light);
+    const auto share = [&](br::Factor f) {
+      switch (f) {
+        case br::Factor::one:
+          return 1.0f;
+        case br::Factor::dst_colour:
+          return there;
+        case br::Factor::one_minus_src_colour:
+          return 1 - blob;
+        default:
+          return 0.0f;
+      }
+    };
+    return blob * share(b.src) + there * share(b.dst);
+  };
+  ba::MovingLight light;
+  CHECK(std::fabs(laid(light) - 1.2f) < 1e-6f);  // the frame lifted by its own product
+  light.additive = true;
+  CHECK(std::fabs(laid(light) - 1.3f) < 1e-6f);  // the blob added as it is
+  light.darkens = true;
+  CHECK(std::fabs(laid(light) - 0.4f) < 1e-6f);  // one less the blob of it left, whatever else
+}
+
 TEST(a_material_takes_the_lights_by_its_sort_and_its_word_unless_its_lightmap_draws_it) {
   br::Material wall;
   wall.sort = br::sort_class::kOpaque;
