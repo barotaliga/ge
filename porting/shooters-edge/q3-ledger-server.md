@@ -232,8 +232,8 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | `oob.ipauthorize` | `ipAuthorize <challenge> <accept\|demo\|unknown\|deny> [reason]` (CD key service to server) | The answer: accept sends the challenge, the others a refusal | not-taken | our design: no CD key |
 | `oob.banuser` | `banUser <ip>` (server to the CD key service) | Reports an address as banned | not-taken | our design: no CD key service; our own ban list (engine/server/bans.hpp) |
 | `oob.keyauthorize` | `getKeyAuthorize` / `keyAuthorize` (client and the CD key service) | The client's half of the key check | not-taken | our design: no CD key |
-| `oob.getservers` | `getservers <protocol> [empty] [full]` (browser to master) | Asks a master for its list | done | games/shooters_edge/q3/net/q3_list.cpp |
-| `oob.getserversresponse` | `getserversResponse` and packed addresses (master to browser) | The master's list, six bytes a server between `\` marks | done | games/shooters_edge/q3/net/q3_list.cpp |
+| `oob.getservers` | `getservers <protocol> [empty] [full]` (browser to master) | Asks a master for its list | done | kits/gen3/server_list.cpp |
+| `oob.getserversresponse` | `getserversResponse` and packed addresses (master to browser) | The master's list, six bytes a server between `\` marks | done | kits/gen3/server_list.cpp |
 | `oob.unknown` | any other word | Ignored (a developer print: `bad connectionless packet`) | done | kits/gen3/server_end_impl.hpp |
 
 ## Server-to-client message kinds and the server's own commands
