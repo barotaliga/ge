@@ -43,11 +43,10 @@ class StoredPng {
   bool take(uint8_t* to, size_t n);  // the file's next bytes
   bool data(uint8_t* to, size_t n);  // the picture's, across its stored blocks
 
-  std::ifstream file_;
-  std::vector<uint8_t> held_;  // read ahead
-  size_t at_ = 0, end_ = 0;    // what of it is left
-  size_t block_ = 0;           // left of the stored block
-  bool last_ = false;          // the block is the last one
+  std::vector<char> held_;  // the read-ahead, the file's own buffer (so it outlives it)
+  std::filebuf file_;
+  size_t block_ = 0;   // left of the stored block
+  bool last_ = false;  // the block is the last one
 };
 
 }  // namespace ge::classic

@@ -46,6 +46,9 @@ inline constexpr auto kRtcwDebrisModels = std::to_array<std::string_view>({
     "models/shards/metal2.md3",
     "models/shards/ceramic1.md3",
     "models/shards/ceramic2.md3",
+    // No bit of anything: the flash at the mouth of a level's mortar, there for one picture.
+    "models/weapons2/machinegun/mg42_flash.md3",
 });
+inline constexpr size_t kRtcwMortarFlash = kRtcwDebrisModels.size() - 1;
 
 }  // namespace shooters_edge::client

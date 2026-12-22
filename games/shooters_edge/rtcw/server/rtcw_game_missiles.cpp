@@ -235,6 +235,16 @@ void fly_straight(const RtcwGameRules& r, RtcwFlight& go, sh::Vec3f from, sh::Ve
   put(go.path.delta, whole(speed));
 }
 
+// `charge` from a thing of the level, which has no hand to weaken it.
+RtcwMissileInAir sent_by(const RtcwGameRules& r, int32_t entity, const gc::RtcwCharge& charge) {
+  RtcwMissileInAir m;
+  m.charge = &charge;
+  m.load = gc::rtcw_sp_load(charge, false);
+  m.shooter = entity;
+  m.bursts_ms = r.game.level_time + gc::rtcw_sp_fuse(charge, 0);
+  return m;
+}
+
 }  // namespace
 
 RtcwEnt& rtcw_missile_send(RtcwGameRules& r, RtcwMissileInAir& m, const RtcwFlight& go) {
@@ -297,13 +307,18 @@ void rtcw_launch(RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge) {
 
 void rtcw_launch_from(RtcwGameRules& r, int32_t entity, sh::Vec3f at, sh::Vec3f way,
                       const gc::RtcwCharge& charge) {
-  RtcwMissileInAir m;
-  m.charge = &charge;
-  m.load = gc::rtcw_sp_load(charge, false);
-  m.shooter = entity;
-  m.bursts_ms = r.game.level_time + gc::rtcw_sp_fuse(charge, 0);
+  RtcwMissileInAir m = sent_by(r, entity, charge);
   RtcwFlight go;
   fly_straight(r, go, at, way * m.load.speed);
+  rtcw_missile_send(r, m, go);
+}
+
+void rtcw_lob_from(RtcwGameRules& r, int32_t entity, sh::Vec3f at, sh::Vec3f speed,
+                   const gc::RtcwCharge& charge) {
+  RtcwMissileInAir m = sent_by(r, entity, charge);
+  RtcwFlight go;
+  fly_straight(r, go, at, speed);
+  go.path.kind = gc::kRtcwTrGravity;
   rtcw_missile_send(r, m, go);
 }
 

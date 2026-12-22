@@ -54,7 +54,7 @@ bool build_sky_box(const std::array<assets::Image, 6>& pictures, Scene* scene, s
   atlas.width = uint32_t(n) * 3;
   atlas.height = uint32_t(n) * 2;
   atlas.levels.emplace_back(size_t(atlas.width) * atlas.height * 4, uint8_t{0});
-  std::vector<uint8_t>& texels = atlas.levels[0];
+  Texels& texels = atlas.levels[0];
   for (int f = 0; f < 6; ++f) {
     const int* look = kSkyBoxLook[f];
     const int* up = kSkyBoxUp[f];

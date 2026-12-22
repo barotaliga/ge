@@ -432,24 +432,19 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     // The atlases' levels made, tens of megabytes each, then the textures laid in them, each its
     // own rectangle: both side by side.
     s.textures.levels.resize(levels);
-    const size_t made = relief ? size_t(levels) * 2 : levels;
-    ge::core::parallel_bands(made, made, [&](size_t begin, size_t end) {
-      for (size_t i = begin; i < end; ++i) {
-        const size_t k = i % levels;
-        const size_t texels = size_t(s.textures.width >> k) * (s.textures.height >> k);
-        if (i < levels) {
-          s.textures.levels[k].resize(texels * 4);
-        } else {  // flat where a texture has no relief
-          std::vector<uint8_t>& level = s.surface.levels[k];
-          level.resize(texels * 4);
-          for (size_t t = 0; t < level.size(); t += 4) std::memcpy(&level[t], kFlatSurface, 4);
-        }
-      }
-    });
+    std::vector<TexelFill> fills;
+    for (uint32_t k = 0; k < levels; ++k) {
+      const size_t bytes = size_t(s.textures.width >> k) * (s.textures.height >> k) * 4;
+      fills.push_back({&s.textures.levels[k], bytes});
+      if (!relief) continue;  // flat where a texture has no relief
+      fills.push_back({&s.surface.levels[k], bytes});
+      std::memcpy(fills.back().texel, kFlatSurface, 4);
+    }
+    fill_texels(fills);
     // `texels` (tw x th) into level `k` of `atlas`, at `p` moved down `row` texels.
     const auto lay = [&](Atlas& atlas, uint32_t k, const Placed& p, uint32_t row, uint32_t tw,
                          uint32_t th, const std::vector<uint8_t>& texels) {
-      std::vector<uint8_t>& level = atlas.levels[k];
+      Texels& level = atlas.levels[k];
       const uint32_t w = atlas.width >> k;
       for (uint32_t y = 0; y < th; ++y)
         std::memcpy(&level[((size_t(((p.y + row) >> k) + y) * w) + (p.x >> k)) * 4],
@@ -479,7 +474,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       s.palette_indices.mips = levels;
       for (uint32_t k = 0; k < levels; ++k) {
         const uint32_t w = s.textures.width >> k, h = s.textures.height >> k;
-        std::vector<uint8_t> level(size_t(w) * h, 0);
+        Texels level(size_t(w) * h, uint8_t{0});
         for (size_t i = 0; i < placed.size(); ++i) {
           const Placed& p = placed[i];
           const uint32_t tw = std::max(p.w >> k, 1u), th = std::max(p.h >> k, 1u);
@@ -519,7 +514,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
               }
             above.swap(here);
           }
-          std::vector<uint8_t>& level = s.cover.levels[k];
+          Texels& level = s.cover.levels[k];
           const uint32_t w = s.cover.width >> k;
           for (uint32_t y = 0; y < th; ++y)
             std::memcpy(&level[(size_t((p.y >> k) + y) * w) + (p.x >> k)], &above[size_t(y) * tw],
@@ -575,7 +570,7 @@ void place_lightmaps(Loading& L) {
     const uint32_t layer = std::max(shelf.height(), 4u);
     s.light.width = 2048;
     s.light.height = layer * s.light_layers;
-    std::vector<uint8_t> level(size_t(s.light.width) * s.light.height * 4, 0);
+    Texels level(size_t(s.light.width) * s.light.height * 4, uint8_t{0});
     if (paged) s.full_light = double(1 << std::clamp(source.light_lift, 0, 8));
     // A 46 map's pages, each once, with a luxel's border.
     for (size_t i = 0; paged && i < m.lightmaps.size(); ++i) {

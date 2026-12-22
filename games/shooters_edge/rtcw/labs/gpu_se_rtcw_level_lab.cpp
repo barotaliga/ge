@@ -285,6 +285,7 @@ void keep_scene(Level& level) {
   cl::RtcwSceneIn in;
   in.entities = told;
   in.time_ms = game.level_time;
+  in.wire = level.book.release == gc::RtcwRelease::kMulti;
   if (level.scenes.size() >= level.kept) level.scenes.erase(level.scenes.begin());
   level.scenes.emplace_back();
   cl::rtcw_scene(level.book, in, &level.scenes.back());
