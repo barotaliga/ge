@@ -120,9 +120,8 @@ void heat(RtcwGameRules& r, const gc::RtcwLick& lick, int32_t by, std::span<cons
     int32_t& last = r.fires.heated_ms[size_t(b.slot)];
     const float reach = std::max(lick.size, kLeast) * (own ? kOwn : 1);
     if (now - last < kEveryMs || sh::length(b.at - at) >= reach) continue;
-    const RtcwTrace met =
-        ge::gen3::space_trace(r.space, r.game.ents.data(), at, {}, {}, b.at,
-                              gc::kRtcwEntityNone, kShot);
+    const RtcwTrace met = ge::gen3::space_trace(r.space, r.game.ents.data(), at, {}, {}, b.at,
+                                                gc::kRtcwEntityNone, kShot);
     if (met.fraction < 1 && met.entity != b.slot) continue;
     last = now;
     rtcw_peril_met(r, b.slot, by, RtcwPerilTold::kFlame);

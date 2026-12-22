@@ -31,7 +31,7 @@ namespace shooters_edge::client {
 inline constexpr size_t kRtcwGunLoops = 16;  // at most, at once
 
 struct RtcwGunLoop {
-  int32_t entity = 0;     // whose
+  int32_t entity = 0;  // whose
   std::string_view file;
   std::array<float, 3> at{};
   float volume = 1;

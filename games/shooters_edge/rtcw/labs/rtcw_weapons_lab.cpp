@@ -10,7 +10,6 @@
 // ge:test tests/rtcw_hands_test.cpp
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
@@ -74,7 +73,9 @@ constexpr Gun kMatch[] = {
     {"venom", gc::kRtcwMpWeaponVenom},
 };
 
-constexpr int32_t kFrameMs = 50, kCommandMs = 10;
+// A command each 11 ms, as the original's own frames run: a gun's heat is kept in whole numbers, so
+// how fast it cools depends on the length of a step.
+constexpr int32_t kFrameMs = 50, kCommandMs = 11;
 constexpr float kWallAt = 1200, kWide = 8192, kBodyAt = 200;
 
 struct Fired {
@@ -139,7 +140,6 @@ class Yard {
         if (last >= 0) gaps.push_back(now_ - last);
         if (out.first_ms < 0) out.first_ms = now_ - from;
         last = now_, held = left;
-        if (weapon == gc::kRtcwWeaponSten && !match_) std::fprintf(stderr, "DBG %d heat %d\n", now_ - from, r_->seats[0].keep.weapon_heats[size_t(weapon)]);
       }
       const sh::Vec3f eye{ps.origin[0], ps.origin[1], ps.origin[2] + float(ps.view_height)};
       for (const sv::RtcwEnt& e : r_->game.ents) {
@@ -215,10 +215,10 @@ class Yard {
 
   void frame(int32_t weapon, bool fires) {
     now_ += kFrameMs;
-    for (int slot = 0; slot < 2; ++slot)
-      for (int32_t at = now_ - kFrameMs + kCommandMs; at <= now_; at += kCommandMs) {
+    for (; told_ + kCommandMs <= now_; told_ += kCommandMs)
+      for (int slot = 0; slot < 2; ++slot) {
         gc::RtcwCommand cmd{};
-        cmd.server_time = at;
+        cmd.server_time = told_ + kCommandMs;
         cmd.weapon = uint8_t(slot == 0 ? weapon : r_->game.clients[1].weapon);
         cmd.buttons = slot == 0 && fires ? gc::kRtcwButtonAttack : 0;
         sv::rtcw_rules_move(*r_, slot, cmd);
@@ -231,7 +231,7 @@ class Yard {
   br::Map map_;
   std::unique_ptr<br::BrushTracer> tracer_;
   std::unique_ptr<sv::RtcwGameRules> r_ = std::make_unique<sv::RtcwGameRules>();
-  int32_t now_ = 1000;
+  int32_t now_ = 1000, told_ = 1000;
 };
 
 void run(lab::Lab& l) {

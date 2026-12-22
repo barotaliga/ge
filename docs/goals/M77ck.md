@@ -16,13 +16,16 @@ now goes by how steady the aim was before the move that fired it (`RtcwGameRules
 | Dual Colts | 16 / 16 | 269 / 273 |
 | MP40 | 32 / 32 | 977 / 984 |
 | Thompson | 30 / 30 | 229 / 329 |
+| Sten | 20 / 20 | 951 / 991 |
 | Mauser | 4 / 4 | 56 / 55 |
 | .30 rifle | 4 / 4 | 69 / 68 |
 | FG42 | 20 / 20 | 657 / 765 |
-| MP40, in a match | 32 / 32 | 393 / 396 |
-| Venom, in a match | first after 800 ms, every 50 / the same | 583 / 588 |
+| MP40, in a match | every 100 ms / the same | 393 / 396 |
+| Venom, in a match | first after 800 ms, then every 50 / the same | 583 / 588 |
 
-Each is the furthest of a few random rounds, so two runs of one program differ by as much.
+Each is the furthest of a few random rounds, so two runs of one program differ by as much. The lab
+sends a command each 11 ms, as the original's frames run: a gun's heat is kept in whole numbers, so
+the Sten overheats after fewer rounds when the steps are of 10 ms.
 
 **Fire judged by the server.** The campaign's flamethrower, the fire traps, a burning zombie's breath
 and the tesla find whom they reach on the server (`server/rtcw_game_fires.hpp`), and a match's
@@ -33,10 +36,12 @@ The stream itself is one thing for the server and the picture (`defs/rtcw_fire.h
 the tesla's zaps (`client/rtcw_gun_voices.hpp`); bubbles behind a match's rounds and missiles under
 water; a match's panzerfaust no longer shakes the camera.
 
+## Lifts
+
+M77cn (the stream of fire), M77co (one gun range for every game), M77cp (a loop that grows louder).
+
 ## Left
 
 - A character's head box follows its pose in the original; ours stands at its eye height.
 - The venom soldiers' gas grenades, and the stim soldier's attacks.
 - `g_userAim 0` (the narrower spreads of old), `g_antilag` (off in the original too), `cg_drawFPGun`.
-- The Sten fired 20 rounds in 4.5 s and ours 17: its heat is held to the recorded steps, so the
-  length of a step is the likely cause.

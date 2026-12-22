@@ -200,8 +200,7 @@ void add_rtcw_bubbles(RtcwTrails& trails, const float (&from)[3], const float (&
   float way[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
   const float far = length(way);
   make_unit(way);
-  for (int32_t on = core::int_in(dice, 0, kApart - 1); static_cast<float>(on) < far;
-       on += kApart) {
+  for (int32_t on = core::int_in(dice, 0, kApart - 1); static_cast<float>(on) < far; on += kApart) {
     RtcwPuff& p = trails.puffs.emplace_back();
     p.kind = RtcwPuffKind::kBubble;
     for (size_t i = 0; i < 3; ++i) {
