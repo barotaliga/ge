@@ -26,7 +26,8 @@
 // (or no density) nothing runs and every pixel keeps its bits.
 //
 // ge:summary The living fog: distance fog lit by the drawn sky, the lamps in sight, rockets, banks
-// ge:keywords render fog living-fog distance-fog flat-fog sky-lit-fog lamp-halo rocket-glow fog-bank
+// ge:keywords render fog living-fog distance-fog flat-fog sky-lit-fog lamp-halo
+// ge:keywords rocket-glow fog-bank
 // ge:keywords create_living_fog prepare_living_fog encode_living_fog froxel air-field in-scatter
 // ge:skill render
 // ge:test tests/render_living_fog_test.cpp

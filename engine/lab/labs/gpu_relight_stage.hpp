@@ -3,7 +3,8 @@
 // field (render/relight.hpp) or, to compare, by the lightmap the world came with.
 //
 // ge:summary The living-light labs' stage: a world's faces lit live, drawn and read back
-// ge:keywords lab relight living-fog stage create_stage draw_stage lightmap-compare guest figure film
+// ge:keywords lab relight living-fog stage create_stage draw_stage lightmap-compare guest
+// ge:keywords figure film
 // ge:skill render labs
 #pragma once
 
