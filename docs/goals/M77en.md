@@ -14,7 +14,7 @@ has not read that directory builds it anew from this row and the clean room's an
 his head (`CarrierMark`, `games/shooters_edge/client/signs.hpp`). `place_signs` hangs it over the figure
 drawn, lower when his box is, never over the viewer, and the sprite pass hides it behind walls.
 `r_carrier_mark` (`classic/sign_switches.hpp`, which each game offers in its own layer or not) turns it on in Quake's, QuakeWorld's and Quake II's capture the flag, and in Quake
-III Arena's (the flag's own icon, `q3/client/q3_things_meshes.cpp`); it is off by default and held off
+III Arena's (each side's own banner, `q3/client/q3_things_meshes.cpp`); it is off by default and held off
 in classic mode. The lab is `se-signs`: both carriers from the front and from behind, standing and
 crouched.
 

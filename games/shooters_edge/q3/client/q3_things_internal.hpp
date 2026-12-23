@@ -257,6 +257,8 @@ class Q3Things final : public WorldThings {
   std::vector<std::array<bool, 2>> item_read_;
   std::vector<bool> item_own_;  // drawn as one of ours (q3_own_items.hpp)
   std::vector<int32_t> icons_;  // by the item table's row: its icon, drawn under cg_simpleItems
+  // By the row too, for the flags: the picture over their carrier's head (r_carrier_mark).
+  std::vector<int32_t> banners_;
   std::array<Arm, gc::kQ3TeamArenaWeaponCount> arms_{};
   std::array<Thing, gc::kQ3TeamArenaWeaponCount> missiles_{};
   std::array<bool, gc::kQ3TeamArenaWeaponCount> missile_read_{};

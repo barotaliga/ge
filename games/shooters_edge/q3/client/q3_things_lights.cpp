@@ -56,9 +56,17 @@ bool Q3Things::read(const ThingsRead& r) {
   item_read_.assign(table.size(), {false, false});
   item_own_.assign(table.size(), false);
   icons_.assign(table.size(), -1);
+  banners_.assign(table.size(), -1);
   const auto read_item = [&](size_t row) {
     if (icons_[row] < 0 && !table[row].icon.empty())
       icons_[row] = q3_material_of(r, std::string(table[row].icon));
+    // Over a carrier's head each side's waving banner, whose edges are see-through (the item's own
+    // icon is a solid square, made for the screen); the one-flag game's flag has only its icon.
+    if (banners_[row] < 0 && table[row].kind == gc::kQ3ItemTeam)
+      banners_[row] = table[row].tag == gc::kQ3PowerRedFlag ? q3_material_of(r, "icons/iconf_red")
+                      : table[row].tag == gc::kQ3PowerBlueFlag
+                          ? q3_material_of(r, "icons/iconf_blu")
+                          : icons_[row];
     for (size_t m = 0; m < 2; ++m) {
       if (item_read_[row][m] || table[row].models[m].empty()) continue;
       // One of ours in its place stands alone: no globe, no ring (r_item_models).

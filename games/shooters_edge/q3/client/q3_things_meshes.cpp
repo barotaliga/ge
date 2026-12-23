@@ -279,7 +279,7 @@ void Q3Things::add_carried_flags(const ThingsFrame& f, const Q3SceneFigure& fig)
 // The one mark over a figure's head, by the table every game's signs go by (shooter/signs.hpp):
 // the first that holds of a lost connection, talking, an award just won, and (alive, in a team
 // game) being on the viewer's team. The viewer's own is seen through a mirror or a portal alone.
-// Under r_carrier_mark the icon of a flag he carries hangs there too, below it.
+// Under r_carrier_mark the banner of a flag he carries hangs there too, below it.
 void Q3Things::add_mark(const ThingsFrame& f, const Q3SceneFigure& fig) {
   namespace sh = ge::shooter;
   static constexpr sh::SignRule kRules[kMarkCount] = {
@@ -308,9 +308,10 @@ void Q3Things::add_mark(const ThingsFrame& f, const Q3SceneFigure& fig) {
     const int32_t legs = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
     const bool low = legs == gc::kQ3LegsWalkCrouched || legs == gc::kQ3LegsIdleCrouched;
     constexpr sh::SignShape kShape{.radius = 9, .gap = 5};
-    for (size_t row = 1; row < table.size() && row < icons_.size() && carried == 0; ++row) {
+    for (size_t row = 1; row < table.size() && row < banners_.size() && carried == 0; ++row) {
       if (table[row].kind != gc::kQ3ItemTeam || (fig.powers & 1 << table[row].tag) == 0) continue;
-      hang(icons_[row], sh::sign_lift(low ? sh::kQ3Body.crouch_top : sh::kQ3Body.stand_top, kShape),
+      hang(banners_[row],
+           sh::sign_lift(low ? sh::kQ3Body.crouch_top : sh::kQ3Body.stand_top, kShape),
            kShape.radius);
       carried = sh::sign_height(kShape);
     }
