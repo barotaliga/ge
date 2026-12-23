@@ -3,7 +3,7 @@
 // kept), and a point named by its nearest place, or by the smallest area a map marks round it.
 //
 // ge:summary Tests: the .loc format read, its macros expanded and the nearest place named
-// ge:keywords test map_places place_here marked-area
+// ge:keywords test map_places place_here marked-area slanted-area place-body
 // ge:keywords test loc locations parse_locs expand_loc_name loc_name_at macro
 // ge:skill classic testing
 #include "brush/map.hpp"
@@ -196,4 +196,34 @@ TEST(a_games_own_points_name_a_place_and_the_sides_list_waits_a_second) {
   int32_t told = 0;
   CHECK(!sh::side_list_due(told, 1000) && sh::side_list_due(told, 1001) && told == 1001);
   CHECK(!sh::side_list_due(told, 1050));
+}
+
+// A cube with its top north-east edge cut off at a slant: a body beyond the cut is out though its
+// box is well inside the cube's, one the cut just touches is in, and a point asks as it always did.
+TEST(an_area_with_a_slanted_side_holds_the_bodies_that_touch_it) {
+  ge::classic::Locs l;
+  // The cut runs where x + y = 160, across a cube of 100.
+  l.areas.push_back({.name = "nook",
+                     .mins = {0, 0, 0},
+                     .maxs = {100, 100, 100},
+                     .sides = {{.normal = {0.5f, 0.5f, 0}, .dist = 80}}});
+  const sh::PlaceBody body{.lo = {-16, -16, -24}, .hi = {16, 16, 32}};
+  const auto in = [&](sh::Vec3f p) { return sh::loc_area_at(l, p, body) != nullptr; };
+  CHECK(in({95, 95, 50}));   // its near corner is at 79, 79: just inside
+  CHECK(in({96, 96, 50}));   // exactly on the cut
+  CHECK(!in({97, 97, 50}));  // just outside, though the box alone would hold it
+  CHECK(in({116, 40, 50}) && !in({117, 40, 50}));  // the upright sides, by the body too
+  CHECK(in({50, 50, 124}) && !in({50, 50, 125}));
+  // A side leaning the other way is met by the body's other corner.
+  l.areas[0].sides = {{.normal = {-0.5f, -0.5f, 0}, .dist = -20}};
+  CHECK(in({4, 4, 50}) && !in({3, 3, 50}));
+  // A point, and the place with its nearest point behind it.
+  l.areas[0].sides = {{.normal = {0.5f, 0.5f, 0}, .dist = 80}};
+  l.points.push_back({.name = "yard", .at = {97, 97, 50}, .raw = {}});
+  CHECK(sh::place_here(l, {79, 79, 50}).in && !sh::place_here(l, {81, 81, 50}).in);
+  CHECK(sh::place_here(l, {81, 81, 50}, 0, {}, body).name == "nook");
+  CHECK(sh::place_here(l, {97, 97, 50}, 0, {}, body).name == "yard");
+  // A smaller area inside still wins.
+  l.areas.push_back({.name = "shelf", .mins = {0, 0, 0}, .maxs = {20, 20, 20}});
+  CHECK(sh::place_here(l, {30, 30, 24}, 0, {}, body).name == "shelf");
 }

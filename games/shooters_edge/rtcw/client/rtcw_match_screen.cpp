@@ -5,6 +5,7 @@
 #include "shooters_edge/rtcw/client/rtcw_match_screen.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <optional>
 #include <utility>
 
@@ -126,6 +127,17 @@ int32_t RtcwMatchScreen::aimed_at() const {
 std::string RtcwMatchScreen::name_of(int32_t client) const {
   const bool known = texts_ && client >= 0 && size_t(client) < texts_->players.size();
   return known ? texts_->players[size_t(client)].name : std::to_string(client);
+}
+
+ge::classic::TargetWords rtcw_target_words(const RtcwMatchScreen& match) {
+  const auto told = [](int32_t client) { return client < 0 ? "" : std::to_string(client); };
+  return {.aimed = [&match, told] { return told(match.aimed_at()); },
+          .attacker = [&match, told] { return told(match.hurt_by()); },
+          .name =
+              [&match](std::string_view who) {
+                return match.name_of(std::atoi(std::string(who).c_str()));
+              },
+          .keys = true};
 }
 
 }  // namespace shooters_edge::client

@@ -12,6 +12,10 @@
 // a scoped weapon in hand opens its scope again. Death lowers them all. Behind a mounted gun the
 // view is 55 degrees wide.
 //
+// Each is a lens as any shooter's (shooter/lens.hpp: its range, its ease, the mouse slowed by how
+// far it looks). Ours are the step, so many degrees and the player's to set, where a lens's own
+// steps magnify alike; and the drift, which the server aims the shots by.
+//
 // The mouse turns slower the closer the zoom (`turn`), and the view drifts round its aim, more with
 // the aim unsteady (`sway`; the shots go where it drifts, defs/rtcw_shots.hpp), but not behind a
 // mounted gun.

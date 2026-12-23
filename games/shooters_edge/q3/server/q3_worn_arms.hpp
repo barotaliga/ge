@@ -17,6 +17,12 @@
 // ready again after its own fire run (q2/defs/q2_arms.hpp), and a hit pushes by the weapon's own
 // knockback. Quake II's shotgun and hand grenade have no slot.
 //
+// Four of ours (`se`, `cr_items se`): the double shotgun in the shotgun's slot, the grenade
+// launcher, the rocket launcher and the lightning gun in their namesakes'. They fire by their rows
+// (`by_row`), hit by Quake III Arena's own set, and look and sound by the slot's own effects. The
+// other slots keep Quake III Arena's weapons until we have one for each: one of ours never stands
+// in for two.
+//
 // The armour, health and ammunition in the items' places are the worn game's too, by its own rule
 // and amounts (q3/defs/q3_worn_items.hpp). What stays Quake III Arena's: the rounds a weapon
 // gives, the power-ups' seconds, the weapons' looks and sounds on the wire (a nail flies as a
@@ -27,10 +33,12 @@
 // ge:summary shots
 // ge:keywords q3 remix cr_items sv_wear worn-arms wear quake-weapons weapon-rows hit-set
 // ge:keywords worn-clock worn-shot
+// ge:keywords own-arms cr_items-se by_row own-arsenal kq3wearsown
 // ge:keywords axe nailgun super-shotgun quake2-weapons blaster chaingun hyperblaster
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_remix_q3_q1_arms_test.cpp
 // ge:test tests/shooters_edge_remix_q3_q2_arms_test.cpp
+// ge:test tests/shooters_edge_remix_q3_own_arms_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -39,6 +47,7 @@
 
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
+#include "shooters_edge/profiles/own_remix.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_arms.hpp"
@@ -61,6 +70,11 @@ struct Q3Wear {
   // Its armour, health and ammunition in the items' places, and their looks (null: the items stay
   // Quake III Arena's own).
   const ge::classic::Q3WornItems* items = nullptr;
+  // Ours in each weapon's slot, by name (classic/own_weapons.hpp); empty: none of ours.
+  std::string_view own[ge::classic::kQ3WeaponCount] = {};
+  // Its rows say all a shot is (`q3_row_blast`); false: the shots of its kind keep their game's
+  // numbers.
+  bool by_row = false;
 };
 
 // Seconds as the nearest whole millisecond.
@@ -163,6 +177,37 @@ constexpr ge::classic::Q2ArmId q3_worn_q2_id(const profiles::WeaponRow& row) {
 }
 #endif
 
+// OURS (classic/own_arsenal.hpp), by the slot of each: the numbers its row holds are all of it.
+inline constexpr std::string_view kQ3OwnNames[] = {"double_shotgun", "grenade_launcher",
+                                                   "rocket_launcher", "lightning_gun"};
+inline constexpr profiles::WeaponRow kQ3WornOwnRows[] = {
+    profiles::own_detail::own_in_slot(1, kQ3OwnNames[0]),
+    profiles::own_detail::own_in_slot(2, kQ3OwnNames[1]),
+    profiles::own_detail::own_in_slot(3, kQ3OwnNames[2]),
+    profiles::own_detail::own_in_slot(4, kQ3OwnNames[3]),
+};
+inline constexpr int8_t kQ3SlotsAsOwn[ge::classic::kQ3WeaponCount] = {0, 0, 0, 1, 2, 3,
+                                                                      4, 0, 0, 0, 0};
+constexpr Q3Wear q3_wear_own() {
+  Q3Wear w = q3_wear_of(ge::classic::kOwnThings, ge::shooter::kQ3Hits, kQ3WornOwnRows,
+                        kQ3SlotsAsOwn, false);
+  w.items = &ge::classic::kQ3WornOwn;
+  for (int n = 0; n < ge::classic::kQ3WeaponCount; ++n)
+    if (kQ3SlotsAsOwn[n] > 0) w.own[n] = kQ3OwnNames[kQ3SlotsAsOwn[n] - 1];
+  w.by_row = true;
+  return w;
+}
+inline constexpr Q3Wear kQ3WearsOwn = q3_wear_own();
+// A box of our rockets feeds both launchers, and armour of ours takes the share this game's does.
+static_assert(ge::classic::own_detail::kBothLaunchers[0] == ge::classic::kQ3GrenadeLauncher &&
+              ge::classic::own_detail::kBothLaunchers[1] == ge::classic::kQ3RocketLauncher);
+
+// How far a blast of a row's `splash` points reaches: this much past its points, as in every game
+// ours are played in.
+constexpr int32_t q3_row_blast(const profiles::WeaponRow& row) {
+  return static_cast<int32_t>(row.splash) + 40;
+}
+
 // What a worn weapon's shot is to someone aiming it (a bot): how fast it flies (0: it hits at
 // once), whether it falls, its fuse, the hit it deals (all its pellets together), its pellets, the
 // radius its blast reaches (0: none) and whether it only cuts within reach. The numbers are the
@@ -176,10 +221,19 @@ struct Q3WornShot {
 // A blast reaches this much farther than the damage at its middle (Quake's rule).
 inline constexpr int32_t kQ3WornQ1BlastReach = 40;
 
-constexpr Q3WornShot q3_worn_shot(const profiles::WeaponRow& row) {
+// `by_row`: the wear's own (Q3Wear::by_row).
+constexpr Q3WornShot q3_worn_shot(const profiles::WeaponRow& row, bool by_row = false) {
   namespace gc = ge::classic;
   using profiles::Fire;
   const auto whole = [](float v) { return static_cast<int32_t>(v); };
+  if (by_row && (row.fire == Fire::grenade || row.fire == Fire::rocket)) {
+    const bool lobbed = row.fire == Fire::grenade;
+    return {.speed = row.reach,
+            .radius = static_cast<float>(q3_row_blast(row)),
+            .fuse = lobbed ? row.life : 0,
+            .damage = whole(lobbed ? row.splash : row.damage),
+            .falls = lobbed};
+  }
 #if SE_REMIX_Q2_Q3
   if (profiles::fire_is_q2(row.fire)) {
     const gc::Q2ArmId id = q3_worn_q2_id(row);
@@ -264,8 +318,7 @@ constexpr const Q3Wear* q3_wear(std::string_view id) {
 #if SE_REMIX_Q2_Q3
   if (id == kQ3WearsQuake2.id) return &kQ3WearsQuake2;
 #endif
-  (void)id;
-  return nullptr;
+  return id == kQ3WearsOwn.id ? &kQ3WearsOwn : nullptr;
 }
 
 }  // namespace shooters_edge::server

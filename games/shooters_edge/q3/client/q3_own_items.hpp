@@ -1,18 +1,16 @@
-// ARMOUR AND HEALTH OF OUR OWN IN QUAKE III ARENA'S WINDOW (`r_item_models`,
-// shooters_edge/classic/own_items.hpp): the item one of ours stands in for read as a thing of this
+// OUR OWN THINGS IN QUAKE III ARENA'S WINDOW (`cr_items se`, shooters_edge/classic/own_items.hpp
+// and own_weapons.hpp): one of ours, by the name the rules' row gives it, read as a thing of this
 // game's drawer, one surface in a material of our own: the item's picture in the light grid's
 // light, and over it, on the health, what burns in the glass, breathing slowly. In the modern look
 // with `r_relief` on that light falls on its dents and its metal (brush/app/material_surface.hpp).
 //
-// It is asked for by the file the game would draw, so another game's look in an item's place
-// (classic remix's `cr_items`) wears ours the same way.
-//
-// ge:summary Our own armour and health items as Quake III things, in a lit and glowing material
-// ge:keywords q3 own-items r_item_models vitals q3_read_own_item ember glow-stage pickup health
+// ge:summary Our own items, weapons and ammunition as Quake III things, lit and glowing
+// ge:keywords q3 own-items cr_items se q3_read_own_thing ember glow-stage pickup health
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_own_items_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 
 #include "shooters_edge/client/world_things.hpp"
@@ -20,9 +18,10 @@
 
 namespace shooters_edge::client {
 
-// The item drawn in place of `path`'s model in its picture `skin`, its material joined to the
-// read's scene; false: the game's own items are drawn (`ThingsRead::own_items` null), or none of
-// ours stands in for that file.
-bool q3_read_own_item(const ThingsRead& r, std::string_view path, int skin, Q3Thing& out);
+// Ours by its own name (classic/own_items.hpp's, own_weapons.hpp's) when the rules play with ours
+// (`sv_wear se`), for each of the ways this game draws one: carried, its grip at the origin; a
+// weapon lying; or any other item in its place. False: not read, or none is named so.
+enum class Q3OwnPlace : uint8_t { held, weapon, item };
+bool q3_read_own_thing(const ThingsRead& r, std::string_view name, Q3OwnPlace place, Q3Thing& out);
 
 }  // namespace shooters_edge::client

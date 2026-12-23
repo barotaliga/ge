@@ -269,7 +269,8 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
                           std::span<const std::string> figures, std::span<const std::string> models,
                           const std::filesystem::path* skins,
-                          const ge::classic::OwnItems* own_items) {
+                          const ge::classic::OwnItems* own_items,
+                          const ge::classic::OwnWeapons* own_weapons) {
   const ba::PictureSource source = [&files, skins](std::string_view name, ge::assets::Image* out) {
     if (name.ends_with(".roq") || name.ends_with(".RoQ")) return film_first_frame(files, name, out);
     std::optional<ge::assets::Image> img = cc::open_picture(files, name);
@@ -296,6 +297,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     read.figures = figures;
     read.models = models;
     read.own_items = own_items;
+    read.own_weapons = own_weapons;
     r.things = make_things(read);
   };
   if (r.things_only) {

@@ -9,6 +9,7 @@
 // ge:test tests/rtcw_campaign_blows_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <span>
 #include <string>

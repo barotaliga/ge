@@ -45,7 +45,6 @@ constexpr Choice kColours[] = {{"0", "0"},   {"1", "1"},   {"2", "2"},   {"3", "
                                {"5", "5"},   {"6", "6"},   {"7", "7"},   {"8", "8"},  {"9", "9"},
                                {"10", "10"}, {"11", "11"}, {"12", "12"}, {"13", "13"}};
 constexpr Choice kPlayerModels[] = {{"CLASSIC", "classic"}, {"WARDEN", "warden"}};
-constexpr Choice kItemModels[] = {{"CLASSIC", "classic"}, {"VITALS", "vitals"}};
 constexpr Choice kHudStyle[] = {{"CLASSIC", "classic"}, {"MODERN", "modern"},
                                 {"ARENA", "arena"},     {"TACTICAL", "tactical"},
                                 {"MINIMAL", "minimal"}, {"COMPACT", "compact"}};
@@ -771,15 +770,6 @@ constexpr Entry kEntries[] = {
      .hint = "The weapon in your hands: shown or not, its hands, where it is held, its sway.",
      .opens = "weapon",
      .needs = "r_viewmodel"},
-    {.page = "video",
-     .id = "r_item_models",
-     .text = "ARMOR AND HEALTH",
-     .kind = ItemKind::choice,
-     .hint = "How the armour and health on the ground look: the game's own, or VITALS, worn steel "
-             "and ember-lit glass. Only the look changes, and only you see it.",
-     .needs = "r_item_models",
-     .target = Target::client,
-     .choices = kItemModels},
     {.page = "video",
      .id = "r_particles_scale",
      .text = "PARTICLE SIZE",

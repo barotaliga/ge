@@ -495,14 +495,6 @@ inline constexpr int kQ3Strings = 0;
   X(you_got_the, "You got the ")                                                                   \
   X(you_receive, "You receive ")                                                                   \
   X(empty, "")                                                                                     \
-  X(flame, "flame")                                                                                \
-  X(ge_burning, "ge_burning")                                                                      \
-  X(ge_flame, "ge_flame")                                                                          \
-  X(row_flame,                                                                                     \
-    "flame cells 1 0.1 1 10 0.22 450 0.9 5 progs/v_light.mdl boss1/throw.wav - - - "               \
-    "progs/g_light.mdl 15")                                                                        \
-  X(scorch, "scorch")                                                                              \
-  X(sv_flamethrower, "sv_flamethrower")                                                            \
   X(misc_secret_wav, "misc/secret.wav")                                                            \
   X(misc_talk_wav, "misc/talk.wav")                                                                \
   X(info_intermission, "info_intermission")                                                        \
@@ -908,8 +900,6 @@ inline constexpr int kQ3Strings = 0;
   X(q3_missile_touch, "q3_missile_touch")                           \
   X(q3_grenade_touch, "q3_grenade_touch")                           \
   X(q3_missile_blast, "q3_missile_blast")                           \
-  X(flame_flies, "flame_flies")                                     \
-  X(scorch_burns, "scorch_burns")                                   \
   X(blast, "blast")                                                 \
   X(rocket_touch, "rocket_touch")                                   \
   X(grenade_touch, "grenade_touch")                                 \
