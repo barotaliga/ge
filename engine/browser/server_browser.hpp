@@ -9,9 +9,13 @@
 // the page's sb_ settings and its two commands on a console; without one the page keeps them in
 // its own fields.
 //
+// A game's own filters (`BrowserGame::filters`) stand beside the shared ones (full, empty, mode,
+// ping): each names a word its servers answer with and the values that hide one.
+//
 // ge:summary The server browser page: lists, filters, sort, caches, routes, joins, the modern look
 // ge:keywords server-browser join-a-game sb_masters sb_sortservers sb_findroutes connectbr
 // ge:keywords observebr server_browser masters-cache list-cache forwarder-routes favourites
+// ge:keywords game-filter filter-choice server-marks
 // ge:skill net ui
 // ge:test tests/browser_server_browser_test.cpp
 #pragma once
@@ -33,6 +37,32 @@
 
 namespace ge::browser {
 
+// One choice of a game's filter: with the filter's setting at `at`, a server whose word is `value`
+// (any case) is hidden, or with `all_but` every server whose word is anything else. `words` is what
+// the page says while it is in force ("NO FRIENDLY FIRE").
+struct FilterChoice {
+  int32_t at{1};
+  std::string words;
+  std::string value{"0"};
+  bool all_but{false};
+};
+
+// A filter of the game's own, on the info word `key` its servers answer with; a server that does
+// not send the word is taken to say `unsaid`. The player's choice is the game's setting `setting`
+// (registered by the game; "" or a console without it: the page remembers). A press steps through
+// `choices` in order, then back to `all`, at which every server shows, as at a value no choice has.
+//
+//   {"FRIENDLY FIRE", "cl_list_ff", "ff", {{1, "NO FRIENDLY FIRE", "0", true},
+//                                         {2, "FRIENDLY FIRE ONLY", "0"}}}
+struct GameFilter {
+  std::string name;
+  std::string setting;
+  std::string key;
+  std::vector<FilterChoice> choices;
+  int32_t all{0};
+  std::string unsaid{"0"};
+};
+
 // What the game gives the page. A null `query.status`: nothing to ask. A null `routes.ask`: no
 // routes are looked for. The three transports are a lab's, in place of the page's own sockets.
 struct BrowserGame {
@@ -43,7 +73,8 @@ struct BrowserGame {
   uint16_t lan_first{27500};
   uint16_t lan_last{27505};
   uint16_t master_port{27000};
-  std::string folder;  // where sb/ is kept ("": nothing is kept)
+  std::vector<GameFilter> filters;  // shown in this order, pressed by the keys 1 to 9
+  std::string folder;               // where sb/ is kept ("": nothing is kept)
   std::function<std::optional<std::string>(const std::string& name)> read;
   net::Transport* list_net{nullptr};
   net::Transport* rendezvous_net{nullptr};
@@ -64,6 +95,7 @@ struct BrowserInput {
   bool empty{false};
   bool mode{false};
   bool ping{false};
+  int filter{-1};  // the game's filter pressed (the key 1 is 0), -1 none
   ui::Vec2 pointer;
   bool moved{false};
   bool click{false};
@@ -71,12 +103,27 @@ struct BrowserInput {
 
 enum class BrowserResult : uint8_t { none, leave, join, door };
 
-// A box a look drew and what a click on it does; `door` names the page below for `Press::door`.
-enum class Press : uint8_t { join, leave, refresh, sort, up, down, full, empty, mode, ping, door };
+// A box a look drew and what a click on it does; `door` names the page below for `Press::door`,
+// `filter` the game's filter for `Press::filter`.
+enum class Press : uint8_t {
+  join,
+  leave,
+  refresh,
+  sort,
+  up,
+  down,
+  full,
+  empty,
+  mode,
+  ping,
+  door,
+  filter
+};
 struct LookButton {
   Press press{Press::join};
   ui::Rect box;
   std::string door;
+  int filter{-1};
 };
 
 // A game's own knob in place of sb_sortservers, bound to its own setting: `column` 99 is off
@@ -125,6 +172,9 @@ class ServerBrowser {
   std::string sort_words() const;
   std::string filter_label() const;
   int hidden() const;
+  // The game's filters, and what the one at `index` says now ("": it shows every server).
+  const std::vector<GameFilter>& filters() const;
+  std::string filter_words(int index) const;
   std::string note() const;
   int64_t clock_us() const;
   // The ping column's words for entry `index`, and its best route.

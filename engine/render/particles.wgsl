@@ -47,6 +47,7 @@ struct VertexOut {
 // as a billow (`puff_cover`), never in the pool's shape nor streaked. Slower (a speck marked to be
 // lit by the room) keeps the pool's shape.
 const kPuffGrow = 0.01;
+const kSparkMost = 0.006;  // a spark's thickness, a share of its distance
 const kFaintest = 0.002;  // a pixel holding less of a particle than this is left alone
 const kLeastPixels = 1.25;  // the narrowest a grain is drawn, render pixels
 
@@ -78,7 +79,10 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   let c0 = frame.view_proj * vec4f(rel, 1.0);
   let c1 = frame.view_proj * vec4f(rel + side0 / max(length(side0), 1e-4), 1.0);
   let px_per_m = length((c1.xy / c1.w - c0.xy / c0.w) * frame.size.xy * 0.5);
-  let natural = grown * select(1.0, 1.3, puffed);
+  // A glowing spark is a thread of light: past the eye it is never thicker than a thread, or a blast
+  // close by throws glowing sausages.
+  let wide = grown * select(1.0, 1.3, puffed);
+  let natural = select(wide, min(wide, length(rel) * kSparkMost), p.kelvin > 0.0 && !puffed);
   let least = kLeastPixels / max(px_per_m, 1e-4);
   let size = select(max(natural, least), natural, puffed || c0.w <= 0.0);
   let coverage = natural / size;

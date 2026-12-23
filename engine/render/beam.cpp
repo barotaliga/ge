@@ -26,6 +26,11 @@ constexpr double kLineJumpM = 2.5;
 constexpr double kStillM = 0.05;
 // A line finished at its face's edge (`finish`): laid on to it once it is this far short.
 constexpr double kFinishM = 0.01;
+// The light at the hit stands this far off the surface.
+constexpr double kHitLampM = 0.45;
+// A finger's joints, and how far off the surface it runs.
+constexpr int kFingerSteps = 4;
+constexpr double kFingerLiftM = 0.012;
 
 // A stream for one draw site: the shot's seed, the strike and a purpose mixed into one seed.
 core::Rng stream(uint32_t seed, int64_t strike, uint32_t purpose) {
@@ -67,7 +72,7 @@ bool axis_of(const BeamShot& shot, Frame3& f) {
 }
 
 bool push(BeamShape& out, const float a[3], const float b[3], float wa, float wb, float glow,
-          float sa, float sb) {
+          float sa, float sb, float cool = 0) {
   if (out.count >= kMaxBeamSegments) return false;
   BeamSegment& s = out.seg[out.count++];
   for (int k = 0; k < 3; ++k) {
@@ -79,6 +84,7 @@ bool push(BeamShape& out, const float a[3], const float b[3], float wa, float wb
   s.glow = glow;
   s.s_a = sa;
   s.s_b = sb;
+  s.cool = cool;
   return true;
 }
 
@@ -113,6 +119,95 @@ void fork_from(const BeamLook& look, const Frame3& f, const float p[3], float s,
   }
 }
 
+// One strike's channel along the beam, as it stood at `t_s`: `cool` 0 the one struck now, with its
+// forks; above, a path it left.
+void strike_channel(const BeamLook& look, const BeamShot& shot, const Frame3& f, int64_t strike,
+                    double t_s, float cool, BeamShape& out) {
+  const double step = std::max(0.05, static_cast<double>(look.step_m));
+  const int n = std::max(2, static_cast<int>(std::ceil(f.len / step)));
+  const double ds = f.len / n;
+  const int fils = std::clamp(static_cast<int>(std::lround(look.filaments)), 1, kBeamFilaments);
+  // Several filaments share the beam's light: each a little thinner, the glow theirs together.
+  const float width = fils > 1 ? 0.75f : 1.0f;
+  // The ends ease in over this far, so the channel leaves the source and lands on the hit.
+  const double ease = std::min(f.len * 0.5, 1.5 * step);
+  const double spin = static_cast<double>(look.spin_hz) * (t_s - shot.born_s);
+  for (int fil = 0; fil < fils; ++fil) {
+    core::Rng r = stream(shot.seed, strike, 16 + static_cast<uint32_t>(fil));
+    const double phase = kTau * fil / fils;
+    double ox = 0, oy = 0;
+    float prev[3] = {0, 0, 0};
+    for (int i = 1; i <= n; ++i) {
+      const double s = ds * i;
+      ox = (ox + kick(r) * look.wander * ds) * (1 - look.pull);
+      oy = (oy + kick(r) * look.wander * ds) * (1 - look.pull);
+      const double e = i == n ? 0 : std::min(1.0, std::min(s, f.len - s) / std::max(ease, 1e-6));
+      double hx = 0, hy = 0;
+      if (look.braid_m > 0) {  // one filament winds round the axis too: a coil
+        const double a = kTau * (look.twist * s + spin) + phase;
+        hx = look.braid_m * libm::cos(a);
+        hy = look.braid_m * libm::sin(a);
+      }
+      float p[3];
+      for (int k = 0; k < 3; ++k) {
+        p[k] = static_cast<float>(f.dir[k] * s + f.u[k] * (ox + hx) * e + f.v[k] * (oy + hy) * e);
+      }
+      if (!push(out, prev, p, width, width, 1.0f, static_cast<float>(s - ds), static_cast<float>(s),
+                cool)) {
+        return;
+      }
+      if (i < n - 1 && s > kForkFrom && core::chance(r, look.fork_chance) && cool == 0) {
+        // Its own stream, so a path gone cold keeps the shape it had without its forks.
+        core::Rng own = stream(shot.seed, strike, 64 + static_cast<uint32_t>(fil * 1024 + i));
+        fork_from(look, f, p, static_cast<float>(s), width * 0.6f, own, out);
+      }
+      for (int k = 0; k < 3; ++k) prev[k] = p[k];
+    }
+  }
+}
+
+// The fingers that run out from the hit over the surface it lands on.
+void crawl_from(const BeamLook& look, const BeamShot& shot, const Frame3& f, BeamShape& out) {
+  const int fingers = std::clamp(static_cast<int>(std::lround(look.crawl)), 0, kBeamFingers);
+  if (fingers == 0 || look.crawl_m <= 0) return;
+  // Two directions in the face's plane.
+  const double* n = shot.normal;
+  const double up[3] = {0, 1, 0}, side[3] = {1, 0, 0};
+  const double* a = std::abs(n[1]) > 0.9 ? side : up;
+  double u[3] = {a[1] * n[2] - a[2] * n[1], a[2] * n[0] - a[0] * n[2], a[0] * n[1] - a[1] * n[0]};
+  const double un = std::sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
+  if (un < 1e-6) return;
+  for (double& c : u) c /= un;
+  const double v[3] = {n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2],
+                       n[0] * u[1] - n[1] * u[0]};
+  core::Rng r = stream(shot.seed, out.strike, 40);
+  const double turn = core::next(r);
+  for (int i = 0; i < fingers; ++i) {
+    // Spread round the hit, each its own reach: a few long, most short.
+    double way = kTau * (turn + (i + 0.7 * kick(r)) / fingers);
+    const double q = core::next(r);
+    const double reach = look.crawl_m * (0.35 + 0.65 * q * q);
+    const double step = reach / kFingerSteps;
+    float at[3];
+    for (int k = 0; k < 3; ++k) at[k] = static_cast<float>(f.dir[k] * f.len + n[k] * kFingerLiftM);
+    for (int j = 0; j < kFingerSteps; ++j) {
+      way += 0.9 * kick(r);
+      const double cu = libm::cos(way) * step, cv = libm::sin(way) * step;
+      const float b[3] = {static_cast<float>(at[0] + u[0] * cu + v[0] * cv),
+                          static_cast<float>(at[1] + u[1] * cu + v[1] * cv),
+                          static_cast<float>(at[2] + u[2] * cu + v[2] * cv)};
+      const float t0 = static_cast<float>(j) / kFingerSteps;
+      const float t1 = static_cast<float>(j + 1) / kFingerSteps;
+      const float s = static_cast<float>(f.len + step * j);
+      if (!push(out, at, b, 0.5f * (1 - 0.7f * t0), 0.5f * (1 - 0.7f * t1), 0.7f * (1 - 0.8f * t0),
+                s, s + static_cast<float>(step))) {
+        return;
+      }
+      for (int k = 0; k < 3; ++k) at[k] = b[k];
+    }
+  }
+}
+
 }  // namespace
 
 std::string_view beam_look_name(int index) {
@@ -123,8 +218,9 @@ std::string_view beam_look_name(int index) {
 bool beam_look(std::string_view name, BeamLook& out) {
   BeamLook l;  // the defaults are the arc
   if (name == "arc") {
-    l.step_m = 0.5f;
-    l.wander = 0.14f;
+    l.step_m = 0.8f;  // the crinkle draws what is finer
+    l.wander = 0.12f;
+    l.crinkle_m = 0.028f;
     l.pull = 0.5f;
     l.fork_chance = 0.03f;
     l.fork_m = 0.25f;
@@ -141,6 +237,10 @@ bool beam_look(std::string_view name, BeamLook& out) {
     l.fork_chance = 0.06f;
     l.fork_m = 0.6f;
     l.strike_hz = 14;
+    l.crinkle_m = 0.05f;
+    l.afterglow_s = 0.12f;
+    l.crawl = 8;
+    l.crawl_m = 0.6f;
     l.core_m = 0.04f;
     l.glow_m = 0.22f;
     l.core_cd = 9e4f;
@@ -169,6 +269,9 @@ bool beam_look(std::string_view name, BeamLook& out) {
     l.fork_chance = 0.01f;
     l.fork_m = 0.35f;
     l.strike_hz = 40;
+    l.crinkle_m = 0.012f;
+    l.afterglow_s = 0;  // the rope is its own motion
+    l.crawl = 5;
     l.core_m = 0.022f;
     l.glow_m = 0.3f;
     l.core_cd = 5e4f;
@@ -191,6 +294,29 @@ bool beam_look(std::string_view name, BeamLook& out) {
   return true;
 }
 
+BeamLook wet_beam(const BeamLook& dry) {
+  BeamLook l = dry;
+  l.core_m *= 0.7f;
+  l.glow_m *= 2.4f;
+  l.core_cd *= 0.5f;
+  l.core_keys *= 0.5f;
+  l.glow_cd *= 1.6f;
+  l.glow_keys *= 1.6f;
+  const float glow[3] = {0.25f, 0.75f, 0.95f};
+  for (int k = 0; k < 3; ++k) {
+    l.glow_rgb[k] = glow[k];
+    l.light_rgb[k] = 0.5f * (l.light_rgb[k] + glow[k]);
+  }
+  l.fork_chance = std::min(0.5f, dry.fork_chance * 6 + 0.12f);
+  l.fork_m *= 1.6f;
+  l.crinkle_m *= 1.5f;
+  l.crawl = std::min(static_cast<float>(kBeamFingers), dry.crawl * 1.5f);
+  l.crawl_m *= 1.5f;
+  l.afterglow_s *= 0.4f;  // water takes the heat at once
+  l.ember_s *= 0.15f;
+  return l;
+}
+
 const BeamKnob* beam_knobs() {
   static constexpr BeamKnob kKnobs[kBeamKnobs] = {
       {"step_m", &BeamLook::step_m, 0.05f, 4},
@@ -203,6 +329,10 @@ const BeamKnob* beam_knobs() {
       {"fork_chance", &BeamLook::fork_chance, 0, 0.5f},
       {"fork_m", &BeamLook::fork_m, 0.1f, 5},
       {"strike_hz", &BeamLook::strike_hz, 0, 120},
+      {"crinkle_m", &BeamLook::crinkle_m, 0, 0.5f},
+      {"afterglow_s", &BeamLook::afterglow_s, 0, 1},
+      {"crawl", &BeamLook::crawl, 0, static_cast<float>(kBeamFingers)},
+      {"crawl_m", &BeamLook::crawl_m, 0, 3},
       {"core_m", &BeamLook::core_m, 0.002f, 0.5f},
       {"glow_m", &BeamLook::glow_m, 0.01f, 3},
       {"core_cd", &BeamLook::core_cd, 0, 1e7f},
@@ -267,50 +397,25 @@ float beam_level(const BeamLook& look, const BeamShot& shot, double t_s) {
 }
 
 void build_beam(const BeamLook& look, const BeamShot& shot, double t_s, BeamShape& out) {
-  out.count = 0;
+  out.count = out.main = 0;
+  out.length_m = 0;
   for (int k = 0; k < 3; ++k) out.origin[k] = shot.from[k];
   out.level = beam_level(look, shot, t_s);
   out.strike = beam_strike(look, shot, t_s);
   Frame3 f;
   if (out.level <= 0 || !axis_of(shot, f)) return;
-  const double step = std::max(0.05, static_cast<double>(look.step_m));
-  const int n = std::max(2, static_cast<int>(std::ceil(f.len / step)));
-  const double ds = f.len / n;
-  const int fils = std::clamp(static_cast<int>(std::lround(look.filaments)), 1, kBeamFilaments);
-  // Several filaments share the beam's light: each a little thinner, the glow theirs together.
-  const float width = fils > 1 ? 0.75f : 1.0f;
-  // The ends ease in over this far, so the channel leaves the source and lands on the hit.
-  const double ease = std::min(f.len * 0.5, 1.5 * step);
-  const double spin = static_cast<double>(look.spin_hz) * (t_s - shot.born_s);
-  for (int fil = 0; fil < fils; ++fil) {
-    core::Rng r = stream(shot.seed, out.strike, 16 + static_cast<uint32_t>(fil));
-    const double phase = kTau * fil / fils;
-    double ox = 0, oy = 0;
-    float prev[3] = {0, 0, 0};
-    for (int i = 1; i <= n; ++i) {
-      const double s = ds * i;
-      ox = (ox + kick(r) * look.wander * ds) * (1 - look.pull);
-      oy = (oy + kick(r) * look.wander * ds) * (1 - look.pull);
-      const double e = i == n ? 0 : std::min(1.0, std::min(s, f.len - s) / std::max(ease, 1e-6));
-      double hx = 0, hy = 0;
-      if (look.braid_m > 0) {  // one filament winds round the axis too: a coil
-        const double a = kTau * (look.twist * s + spin) + phase;
-        hx = look.braid_m * libm::cos(a);
-        hy = look.braid_m * libm::sin(a);
-      }
-      float p[3];
-      for (int k = 0; k < 3; ++k) {
-        p[k] = static_cast<float>(f.dir[k] * s + f.u[k] * (ox + hx) * e + f.v[k] * (oy + hy) * e);
-      }
-      if (!push(out, prev, p, width, width, 1.0f, static_cast<float>(s - ds),
-                static_cast<float>(s))) {
-        return;
-      }
-      if (i < n - 1 && s > kForkFrom && core::chance(r, look.fork_chance)) {
-        fork_from(look, f, p, static_cast<float>(s), width * 0.6f, r, out);
-      }
-      for (int k = 0; k < 3; ++k) prev[k] = p[k];
-    }
+  out.length_m = f.len;
+  strike_channel(look, shot, f, out.strike, t_s, 0, out);
+  out.main = out.count;
+  if (shot.lands) crawl_from(look, shot, f, out);
+  // The paths it left, the last first: what goes when the segments run out is the coldest.
+  if (look.strike_hz <= 0 || look.afterglow_s <= 0) return;
+  for (int e = 1; e <= kBeamEchoes && e <= out.strike; ++e) {
+    const double left = shot.born_s + static_cast<double>(out.strike - e + 1) / look.strike_hz;
+    const double cool = (t_s - left) / look.afterglow_s;
+    if (cool >= 1) break;
+    strike_channel(look, shot, f, out.strike - e, left,
+                   static_cast<float>(std::clamp(cool, 0.004, 0.996)), out);
   }
 }
 
@@ -349,9 +454,11 @@ int beam_lights(const BeamLook& look, const BeamShot& shot, double t_s, LocalLig
     lamp(out[n++], at, share, soft, look.light_rgb);
   }
   if (look.hit_cd > 0) {
-    // A little off the surface, so the wall round the hit takes it and not the wall alone.
-    const double at[3] = {shot.to[0] + shot.normal[0] * 0.15, shot.to[1] + shot.normal[1] * 0.15,
-                          shot.to[2] + shot.normal[2] * 0.15};
+    // Off the surface, so the room round the hit takes it and the wall is not burnt white, which
+    // would hide the fingers and the burn on it.
+    const double at[3] = {shot.to[0] + shot.normal[0] * kHitLampM,
+                          shot.to[1] + shot.normal[1] * kHitLampM,
+                          shot.to[2] + shot.normal[2] * kHitLampM};
     const float warm[3] = {0.5f + 0.5f * look.light_rgb[0], 0.5f + 0.5f * look.light_rgb[1],
                            0.5f + 0.5f * look.light_rgb[2]};
     lamp(out[n++], at, look.hit_cd * level, 0.1f, warm);
