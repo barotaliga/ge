@@ -149,7 +149,10 @@ TEST(a_bfgs_blast_is_green_plasma_that_throws_only_its_motes) {
   CHECK(flash[0].look == &fx::plasma_look() && great[0].look == &fx::plasma_look());
   CHECK(flash[0].scale == 1 && great[0].scale == fx::kBigBlast);
   CHECK(pf.size() == size_t(fx::kPlasmaMotes) && pg.size() == size_t(fx::kGreatPlasmaMotes));
-  for (const auto& p : pg) CHECK(p.kelvin < 0 && p.tint[1] > p.tint[0]);
+  for (const auto& p : pg) {
+    CHECK(p.kelvin < 0 && p.tint[1] > p.tint[0]);
+    CHECK(p.v[1] >= 0 && p.size < 0.07f);  // off the floor it burst on, each a thread or a mote
+  }
   fx::Light l;
   CHECK(fx::blast_light(great[0], 0.02, &l) && l.colour[1] > 4 * l.colour[0]);
   gr::Strike crater;

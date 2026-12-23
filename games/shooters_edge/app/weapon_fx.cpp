@@ -505,7 +505,7 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
   }
   if (!births || of == BlastOf::bare) return;
   if (plasma) {  // its own shining motes, thrown clear of what it went off against
-    bfg_burst(p, seed, births, of == BlastOf::plasma ? kPlasmaMotes : kGreatPlasmaMotes);
+    bfg_burst(p, normal, seed, births, of == BlastOf::plasma ? kPlasmaMotes : kGreatPlasmaMotes);
     return;
   }
   if (of == BlastOf::dark) {  // black specks drawn in to its heart from round it

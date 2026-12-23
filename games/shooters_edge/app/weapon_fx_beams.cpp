@@ -106,19 +106,29 @@ void tinted_hit(const double p[3], const double normal[3], const TintedHit& h, u
     set_v(q, d, rnd(r, 0.3, 1.0) * h.speed);
     q.drag = 1.2f;
     q.fall = float(h.fall);
+    q.albedo = 0;  // its own colour to the end
     q.streak = 0.02f;
     out->push_back(q);
   }
 }
 
-void bfg_burst(const double p[3], uint32_t seed, Particles* out, int motes) {
+// Two kinds of what the charge lets go: threads flung out fast, too thin to be anything but a line,
+// and a few motes that hang in the air it heated, riding its eddies until they are spent.
+void bfg_burst(const double p[3], const double* normal, uint32_t seed, Particles* out, int motes) {
   Rng r = ge::core::make_rng(seed);
   for (int i = 0; i < motes; ++i) {
     double d[3];
     unit(r, d);
-    Particle q = shine(p, kBfgRgb, 3.0, rnd(r, 0.06, 0.14), rnd(r, 0.6, 1.2), r);
-    set_v(q, d, rnd(r, 2.0, 7.0));
-    q.drag = 1.5f;
+    if (normal != nullptr) away_from(normal, d);
+    const bool hangs = i % 4 == 0;
+    Particle q = hangs ? shine(p, kBfgRgb, 5.0, rnd(r, 0.025, 0.05), rnd(r, 0.5, 1.1), r)
+                       : shine(p, kBfgRgb, 8.0, rnd(r, 0.008, 0.018), rnd(r, 0.2, 0.55), r);
+    set_v(q, d, hangs ? rnd(r, 1.5, 5.0) : rnd(r, 6.0, 16.0));
+    q.drag = hangs ? 2.5f : 3.5f;
+    q.streak = hangs ? 0.0f : 0.03f;
+    q.glow = hangs ? 1.0f : 0.0f;
+    q.swirl = hangs ? 1.2f : 0.0f;
+    q.albedo = 0;  // it goes out, it does not turn to ash
     out->push_back(q);
   }
 }

@@ -424,13 +424,15 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     }
     const bool lit = launch_age >= fx::kIgniteS;  // the motor burning (a classic's always)
     s.next[m.entity] = at;
+    bool next_shot = false;
     if (const auto f = s.flights.find(m.entity); f != s.flights.end()) {
       const sh::Vec3f d = {m.origin.x - f->second.at.x, m.origin.y - f->second.at.y,
                            m.origin.z - f->second.at.z};
       const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
       const sh::Vec3f& was_dir = f->second.dir;
       // Thrown back a stride from the way it flew: the next shot, in the number the last one had.
-      const bool next_shot =
+      // Its strand is let go (none laid this frame) and its ball begins again.
+      next_shot =
           !m.grenade && len > kNextShotU && d.x * was_dir.x + d.y * was_dir.y + d.z * was_dir.z < 0;
       if (next_shot) s.orbs.erase(m.entity);
       s.flights_next[m.entity] = {m.origin,
@@ -444,7 +446,7 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     double to[3];
     put(at, to);
     const auto was = s.last.find(m.entity);
-    if (s.on.trails)
+    if (s.on.trails && !next_shot)
       if (const ge::render::StrandLook* strand = missile_strand(m); strand != nullptr) {
         // A rocket's smoke comes out of its nozzle, not its middle.
         double tail[3] = {to[0], to[1], to[2]};

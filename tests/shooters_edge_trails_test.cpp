@@ -78,6 +78,30 @@ TEST(a_ball_takes_the_place_of_its_model_and_grows_from_the_frame_it_was_first_s
   if (!s.out.orbs.empty()) CHECK(std::abs(s.out.orbs[0].age_s - 0.05f) < 1e-6f);
 }
 
+TEST(a_bolt_is_not_drawn_before_its_way_is_known_nor_joined_to_the_last_one_of_its_number) {
+  Stage s;
+  const auto frame = [&](float x, double t) {
+    cl::Missile m;
+    m.bolt = true;
+    m.entity = 9;
+    m.origin = {x, 0, 40};
+    s.out = {};
+    std::vector<cl::Missile> missiles{m};
+    cl::step_fx_flights(s.scene, s.state, t, 0.02, s.out, missiles);
+    s.state.flights.swap(s.state.flights_next);
+  };
+  frame(0, 5.00);
+  frame(0, 5.02);  // seen twice where it was thrown: nobody can say yet which way it flies
+  CHECK(s.out.orbs.empty());
+  frame(20, 5.04);
+  CHECK(s.out.orbs.size() == 1 && s.out.trails.size() == 1);
+  if (!s.out.orbs.empty()) CHECK(std::abs(s.out.orbs[0].way[0] - 1.0f) < 1e-5f);
+  frame(-100, 5.06);  // the next shot, back at the gun
+  CHECK(s.out.orbs.empty() && s.out.trails.empty());
+  frame(-80, 5.08);
+  CHECK(s.out.orbs.size() == 1 && s.out.trails.size() == 1);
+}
+
 TEST(a_line_through_the_waters_surface_is_cut_there) {
   Stage s;
   if (!s.map) return;

@@ -6,7 +6,7 @@
 // ge:summary The frame's spent cases handed to the engine's casings, lit where they come to lie
 // ge:keywords shells casings prepare_world_casings spent-case brass hull late-pass floor-light
 // ge:skill render shooter
-// ge:test labs/gpu_se_weapon_fx_lab.cpp
+// ge:test games/shooters_edge/labs/gpu_se_weapon_fx_lab.cpp
 #include <cmath>
 
 #include "brush/light_probe.hpp"

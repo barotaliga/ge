@@ -560,7 +560,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   DemoFx demo_fx;       // its temporary entities this level (demo_fx.hpp)
   fx_state.on = fx_switches(look);
   read_fx_palette(files, fx_state.palette);  // each game's own, or its specks shine white
-  ge::particles::Book book;  // the game's files' effects (particles/*.fx)
+  ge::particles::Book book;                  // the game's files' effects (particles/*.fx)
   {
     std::vector<std::string> faults;
     load_effects(files, book, faults);

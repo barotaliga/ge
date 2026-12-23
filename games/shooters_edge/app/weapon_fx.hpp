@@ -233,7 +233,9 @@ gr::BeamLook laser_look(float width_m, const float rgb[3]);
 gr::BeamLook q2_rail_trail_look(float width_m, float radius_m, const float rgb[3], float fade_s);
 void rail_spiral(const double from[3], const double to[3], uint32_t seed, Particles* out);
 inline constexpr int kPlasmaMotes = 40, kGreatPlasmaMotes = 160;
-void bfg_burst(const double at[3], uint32_t seed, Particles* out, int motes = kGreatPlasmaMotes);
+// `normal`: the surface it went off against, which they are thrown clear of (null: every way).
+void bfg_burst(const double at[3], const double* normal, uint32_t seed, Particles* out,
+               int motes = kGreatPlasmaMotes);
 // A hit's sparks in a colour of their own (the energy guns' and the beams' hits that are not a
 // bullet's): `count` specks shining `rgb` (linear) thrown off the face out of `normal` (unit; a
 // zero normal, every way) at up to `speed` m/s, falling by `fall` of gravity, each living about

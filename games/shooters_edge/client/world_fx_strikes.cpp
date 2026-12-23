@@ -18,7 +18,7 @@
 // leaves no hole that would hang in the air when the door opens.
 //
 // ge:summary A round's hit on the map as an engine strike: its way, its face, colour and light
-// ge:keywords strike strike_map strike_effect struck_round round.pellet round.nail round.bullet
+// ge:keywords strike strike_map strike_effect struck_round round-pellet round-nail round-bullet
 // ge:keywords bullet-hole crater nail pellet shotgun nailgun spread wall hit r_hits r_decals
 // ge:keywords hole_colour first_wall mover door
 // ge:skill render shooter

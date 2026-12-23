@@ -6,7 +6,7 @@
 // ge:summary The frame's trails handed to the engine's strands: light, water, begun and let go
 // ge:keywords trails strands prepare_world_strands gust smoke-light wet bubbles
 // ge:skill render shooter
-// ge:test labs/gpu_se_weapon_fx_lab.cpp
+// ge:test games/shooters_edge/labs/gpu_se_weapon_fx_lab.cpp
 #include "brush/survey.hpp"
 #include "gpu/device.hpp"
 #include "prof/zones.hpp"

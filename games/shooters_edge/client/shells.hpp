@@ -18,7 +18,7 @@
 //
 // ge:summary The guns' spent shells: each game's ejecting guns, thrown, drawn and heard
 // ge:keywords shells spent-case casing eject ejection r_shells shotgun machinegun chaingun
-// ge:keywords held_cases step_cases case-sound FlownCase angles_of_turn
+// ge:keywords held_cases step_cases case-sound flown-case angles_of_turn
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_shells_test.cpp
 #pragma once

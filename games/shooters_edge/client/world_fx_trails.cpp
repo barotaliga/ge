@@ -148,20 +148,19 @@ void land_bolt(const FxScene& l, FxState& s, HeldBeam& b, double t, FxFrame& out
   sh::Vec3f n;
   ge::detail::SurfaceClass surface{};
   float light[3], st[2];
-  b.shot.lands = face_hit(*m, ge::shooter::mad(b.map_to, -kLandU / len, d),
-                          ge::shooter::mad(b.map_to, kLandU / len, d), &texture, &n, &surface,
-                          light, st) &&
-                 surface != ge::detail::SurfaceClass::sky;
-  b.wet = in_liquid(*m, b.map_from) ||
-          in_liquid(*m, ge::shooter::mad(b.map_to, -kLandU / len, d));
+  b.shot.lands =
+      face_hit(*m, ge::shooter::mad(b.map_to, -kLandU / len, d),
+               ge::shooter::mad(b.map_to, kLandU / len, d), &texture, &n, &surface, light, st) &&
+      surface != ge::detail::SurfaceClass::sky;
+  b.wet = in_liquid(*m, b.map_from) || in_liquid(*m, ge::shooter::mad(b.map_to, -kLandU / len, d));
   if (!b.wet || !s.on.trails || kBoil == nullptr || t - b.boiled_s < kBoilEveryS) return;
   b.boiled_s = t;
   const size_t was = out.trail_lines.size();
   trail_line(l, *kBoil, drawn_root(s, b.map_from), b.map_to, s.seed++, out);
-  out.trail_lines.erase(std::remove_if(out.trail_lines.begin() + std::ptrdiff_t(was),
-                                       out.trail_lines.end(),
-                                       [](const TrailLine& a) { return !a.wet; }),
-                        out.trail_lines.end());
+  out.trail_lines.erase(
+      std::remove_if(out.trail_lines.begin() + std::ptrdiff_t(was), out.trail_lines.end(),
+                     [](const TrailLine& a) { return !a.wet; }),
+      out.trail_lines.end());
 }
 
 }  // namespace shooters_edge::client

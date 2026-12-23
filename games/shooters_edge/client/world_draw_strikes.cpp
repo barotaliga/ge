@@ -8,7 +8,7 @@
 // ge:summary The frame's round hits handed to the engine's strikes: wall colour, light, its way
 // ge:keywords strikes prepare_world_strikes texture-colour crater light-direction lamps
 // ge:skill render shooter
-// ge:test labs/gpu_se_weapon_fx_lab.cpp
+// ge:test games/shooters_edge/labs/gpu_se_weapon_fx_lab.cpp
 #include <algorithm>
 #include <array>
 #include <cmath>
