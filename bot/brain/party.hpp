@@ -60,6 +60,7 @@ constexpr double kPartyKeep_s = 0.25;  // the same by the walk, s
 constexpr float kPartyRun = 320;       // units a second: a straight distance as a walk's time
 constexpr float kPartyLeash = 768;     // a hosted co-op game's leash round the people, units
 constexpr float kPartyNear = 160;      // a bot sent back to the people stops this near one
+constexpr float kPartyOffLift = 256;   // a place to wait is looked for this far off a lift, units
 constexpr float kPartyClear = 72;      // nearer a person than this a bot steps away from him
 constexpr float kPartyStep = 32;       // and looks this far for a way that is open, units
 constexpr float kPartyFloor = 72;      // with a floor this far under a step up from his height

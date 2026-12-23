@@ -41,6 +41,8 @@ namespace {
 namespace sv = shooters_edge::server;
 
 constexpr int kHz = 1000 / kPilotMsec;  // the rules' frames a second
+constexpr int32_t kLava = 8;            // a liquid's contents (Q2Player::water_type)
+constexpr double kBurned_s = 6;         // a god this long in lava is given a new start
 constexpr int kSampleEvery = kHz / 5;   // frames between the track's points (0.2 s)
 
 uint64_t fold(uint64_t h, uint32_t w) { return (h ^ w) * 1099511628211ull; }
@@ -372,6 +374,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     std::vector<sb::PartyHeld> held(static_cast<size_t>(n)), held_after = held;
     sb::PartyHealTally heals;
     std::vector<sb::PartyStrand> strands(static_cast<size_t>(n));
+    std::vector<double> burning_s(static_cast<size_t>(n), -1);  // in lava since (-1 out of it)
     std::vector<sb::PartyDoorOut> door_outs(static_cast<size_t>(n));
     std::vector<const sb::Fighter*> lift_fighters(static_cast<size_t>(n));
     std::vector<int> lift_ents(static_cast<size_t>(n));
@@ -462,6 +465,22 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
             sb::party_stranded(strands[static_cast<size_t>(k)], b.f, *m.nav, s, me, t, people)) {
           rules.client_command(k, "kill");
           um.helper_strand_kills++;
+        }
+        // A new start is a mortal one (the kill takes god off): his god is given back.
+        if (q->players[static_cast<size_t>(k)].alive)
+          q->players[static_cast<size_t>(k)].god = opt.god;
+        // God in lava burns for good (boss1's pit, fact2's pool: no way out of either); a person
+        // dies in it and comes back, so after kBurned_s of it he does too. Alone his death ends the
+        // map: left as he is.
+        const bool burning = opt.god && n > 1 && s.sv.edicts[static_cast<size_t>(me)].health > 0 &&
+                             q->players[static_cast<size_t>(k)].water_level > 0 &&
+                             (q->players[static_cast<size_t>(k)].water_type & kLava) != 0;
+        double& since = burning_s[static_cast<size_t>(k)];
+        since = !burning ? -1 : since < 0 ? t : since;
+        if (burning && t - since >= kBurned_s) {
+          rules.client_command(k, "kill");
+          um.lava_kills++;
+          since = -1;
         }
         // A turned view is taken as sent, whatever else turned him this step: the rules let go of
         // the turn only when the command's view is the one they set (a helper at a co-op spot

@@ -651,6 +651,16 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
             lp.because != nullptr ? lp.because : "", route_note(lp).c_str(),
             m.players[0].press_note != nullptr ? m.players[0].press_note : "-",
             m.players[0].keys_by);
+        // His helpers under his line, one each: where, what the pilot does and why.
+        for (int k = 1; k <= partners; k++) {
+          const sv::WorldEntity& e = after.world.entities[static_cast<size_t>(k) + 1];
+          const sb::Pilot& hp = m.players[static_cast<size_t>(k)].bot.pilot.pilot;
+          std::fprintf(frames_out, "  helper %d at %.0f %.0f %.0f pilot %s %zu/%zu | %s | %s\n", k,
+                       static_cast<double>(e.origin.x), static_cast<double>(e.origin.y),
+                       static_cast<double>(e.origin.z), sb::pilot_mode_name(hp.mode), hp.k,
+                       hp.route.size(), hp.because != nullptr ? hp.because : "",
+                       route_note(hp).c_str());
+        }
       }
       if (opt.census && frame % 6 == 0) census_look(census, em, c.server, false);
       const sv::WorldEntity& L = after.world.entities[1];

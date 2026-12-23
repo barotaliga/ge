@@ -635,7 +635,7 @@ bool let_out(const Pilot& p, const PilotSense& s, int32_t m, Want& w) {
     return false;
   const bool held = std::any_of(s.others.begin(), s.others.end(), [&](const OtherBox& o) {
     return o.origin.x > now->absmin.x && o.origin.x < now->absmax.x && o.origin.y > now->absmin.y &&
-           o.origin.y < now->absmax.y && o.origin.z < now->absmin.z &&
+           o.origin.y < now->absmax.y && o.origin.z + kPlayerMaxs.z < now->absmax.z &&
            o.origin.z > rest->absmin.z - kStepHeight;
   });
   const Vec3f out{s.origin.x - std::clamp(s.origin.x, now->absmin.x, now->absmax.x),

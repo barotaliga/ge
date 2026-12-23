@@ -393,6 +393,42 @@ sh::MoveCmd gives_way_in(const std::vector<sh::Brush>& halls) {
   return cmd;
 }
 
+TEST(a_member_sent_to_wait_by_a_person_waits_beside_a_lift_not_on_it) {
+  auto r = rules_with(2, 4);
+  r->sv.edicts[1].free = false;
+  r->sv.edicts[1].origin = {1000, 0, 24};
+  sb::MapNav nav;
+  sb::NavNode on;  // on the lift, the nearest to where he would wait
+  on.origin = {160, 0, 24};
+  on.mover = 3;
+  sb::NavNode beside;
+  beside.origin = {160, 96, 24};
+  sb::NavNode below;  // nearer than that one, a floor down
+  below.origin = {160, 32, -200};
+  nav.graph.nodes = {on, beside, below};
+  nav.graph.cols = nav.graph.rows = 1;  // one cell holds them all
+  nav.graph.set.spacing = 1024;
+  nav.graph.lo = {-512, -512, -256};
+  nav.graph.col_first = {0};
+  nav.graph.col_n = {3};
+  sb::NavMover lift;
+  lift.ent = 3;
+  static const sh::BrushModel kModel{};
+  lift.model = &kModel;
+  nav.graph.movers.push_back(lift);
+  sb::PartyOptions opt;
+  opt.leash = 512;
+  opt.humans = {{0, 0, 24}};
+  sb::Fighter f;
+  f.objective = -1;
+  CHECK(sb::party_stay(f, nav, sb::BotView(*r), 1, opt));
+  CHECK(f.objective == 1);
+  nav.graph.movers.clear();  // no lift: there
+  f.objective = -1;
+  CHECK(sb::party_stay(f, nav, sb::BotView(*r), 1, opt));
+  CHECK(f.objective == 0);
+}
+
 TEST(a_member_with_a_wall_or_a_drop_behind_him_steps_to_the_open_side) {
   const sh::Brush floor = lb::box({-512, -512, -64}, {512, 512, 0});
   const sh::Brush wall = lb::box({60, -512, 0}, {128, 512, 128});  // behind him, across his step

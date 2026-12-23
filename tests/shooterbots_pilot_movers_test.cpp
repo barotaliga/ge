@@ -540,6 +540,16 @@ TEST(waiting_at_a_raised_lift_he_steps_back_for_a_player_under_it) {
   s.others = under;
   p.yaw = 180;  // facing the lift
   CHECK(pp::let_out(p, s, 5, w) && w.forward < -0.9f);
+  // A hollow one, its frame down to the floor while it is up (e3m7's): he is under its top.
+  now.absmin.z = 1;
+  now.absmax.z = 160;
+  sb::NavMover& at_rest = g.movers[0];
+  at_rest.absmin.z = -159;
+  at_rest.absmax.z = 0;
+  CHECK(pp::let_out(p, s, 5, w));
+  at_rest = lift;
+  now.absmin.z = 256;
+  now.absmax.z = 264;
   s.origin.x = 140;  // clear already
   CHECK(!pp::let_out(p, s, 5, w));
   s.origin.x = 96;

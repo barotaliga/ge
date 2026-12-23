@@ -200,6 +200,27 @@ bool party_stay(Fighter& f, const MapNav& nav, const BotView& s, int me, const P
   }
   int32_t n = sb::nav_nearest(g, spot);
   if (n < 0) n = sb::nav_nearest(g, opt.humans[h]);
+  // Never a place on a lift, to wait there: standing on it he holds it where it is for good (e4m6's
+  // plat, the leader waiting for it beside him). The nearest off it on the same floor.
+  if (n >= 0) {
+    const sh::Vec3f at = g.nodes[static_cast<size_t>(n)].origin;
+    const auto carried = [&](const NavNode& c) {
+      const NavMover* m = c.mover >= 0 ? pilot_parts::mover_of(g.movers, c.mover) : nullptr;
+      return m != nullptr && ridden(*m);
+    };
+    if (carried(g.nodes[static_cast<size_t>(n)])) {
+      float best = kPartyOffLift * kPartyOffLift;
+      for (size_t i = 0; i < g.nodes.size(); i++) {
+        const NavNode& c = g.nodes[i];
+        const float d = dist2(c.origin, at);
+        if (d >= best || c.swim || carried(c) ||
+            std::fabs(c.origin.z - at.z) > pilot_parts::kStepHeight)
+          continue;
+        best = d;
+        n = static_cast<int32_t>(i);
+      }
+    }
+  }
   f.objective = n;
   return f.objective >= 0;
 }
