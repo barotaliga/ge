@@ -59,7 +59,7 @@ constexpr int own_frame_count() {
 inline constexpr double kOwnFps = 10;            // poses a second through a clip
 inline constexpr double kOwnUnitsAMetre = 28.7;  // a 1.88 m man 54 units tall
 inline constexpr double kOwnFloor = -24;         // the soles, from the origin
-// THE FIGURE'S SKELETON, for a body that falls limp (client/own_rig.hpp): the places its limbs
+// THE FIGURE'S SKELETON, for a body that falls limp (client/own_skeleton.hpp): the places its limbs
 // turn about and the ends they reach, in every frame, and the limb each vertex goes with.
 enum class OwnJoint : uint8_t {
   pelvis,

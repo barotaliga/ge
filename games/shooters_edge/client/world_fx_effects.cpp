@@ -94,19 +94,19 @@ bool monster_spit_hit(const FxScene& l, FxState& s, const Effect& e, const doubl
 
 // A round given as its whole line (Effect::line) cut by the map's walls: `out` the hit on the
 // first wall before its end, or the blood on the body it met; false: it struck nothing to show.
-// The brushes' tracer is the limp bodies' (FxState::ragdoll_brushes), made here for the map.
+// The brushes' tracer is the dead bodies' (FxState::limb_brushes), made here for the map.
 bool round_cut(const FxScene& l, FxState& s, const Effect& e, Effect& out) {
   if (l.map == nullptr) return false;
   const ge::brush::Map& m = l.map->bsp.map;
   if (m.family != ge::brush::Family::v38 && m.family != ge::brush::Family::v46) return false;
-  if (s.ragdoll_map != &m || s.ragdoll_brushes == nullptr) {
-    s.ragdoll_brushes = std::make_shared<ge::brush::BrushTracer>(m);
-    s.ragdoll_map = &m;
+  if (s.limb_map != &m || s.limb_brushes == nullptr) {
+    s.limb_brushes = std::make_shared<ge::brush::BrushTracer>(m);
+    s.limb_map = &m;
   }
   constexpr int32_t kSolid = 1;  // both families' solid contents
   const float from[3] = {e.end.x, e.end.y, e.end.z}, to[3] = {e.at.x, e.at.y, e.at.z};
   const float point[3] = {0, 0, 0};
-  const ge::brush::Trace hit = s.ragdoll_brushes->trace(from, to, point, point, kSolid);
+  const ge::brush::Trace hit = s.limb_brushes->trace(from, to, point, point, kSolid);
   out = e;
   if (hit.fraction < 1 && !hit.start_solid) {
     out.kind = EffectKind::impact;
@@ -140,9 +140,9 @@ bool wet_cut(const FxScene& l, FxState& s, const Effect& e, Effect& out) {
   Effect round = e;
   round.kind = EffectKind::impact;
   if (!round_cut(l, s, round, walled)) walled.at = e.at;  // no wall: as far as it goes
-  if (s.ragdoll_brushes == nullptr || s.ragdoll_map != &l.map->bsp.map) return false;
+  if (s.limb_brushes == nullptr || s.limb_map != &l.map->bsp.map) return false;
   constexpr int32_t kWater = 32;  // both families' water contents
-  ge::brush::BrushTracer& b = *s.ragdoll_brushes;
+  ge::brush::BrushTracer& b = *s.limb_brushes;
   const float from[3] = {e.end.x, e.end.y, e.end.z};
   const float to[3] = {walled.at.x, walled.at.y, walled.at.z};
   const float point[3] = {0, 0, 0};
@@ -264,7 +264,7 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         break;
       }
       case EffectKind::blood: {
-        note_blow(l, s, e, p, eye_map, t);                   // what pushes a limp body (v_ragdoll)
+        note_blow(l, s, e, p, eye_map, t);                   // what pushes a dead body (v_ragdoll)
         if (own_shot_blood(l, eye_map, e.at)) ++s.own_hits;  // cr_hitsound's count
         const bool arc = e.code == 13 && !l.campaign;        // a match's beam's blood
         // A program's own burst (a campaign's `particle`): its count of drops thrown along its

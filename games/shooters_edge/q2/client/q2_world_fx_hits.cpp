@@ -156,7 +156,7 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
     return true;
   }
   if (e.name != "te_railtrail") return false;
-  SlugLine slug;  // its round's blow is a beam's (ragdolls.hpp's mark_slug_blows)
+  SlugLine slug;  // its round's blow is a beam's (fallen_blows.hpp's mark_slug_blows)
   for (int k = 0; k < 3; ++k) slug.from[k] = from[k], slug.to[k] = to[k];
   slug.t = t;
   s.slugs.push_back(slug);

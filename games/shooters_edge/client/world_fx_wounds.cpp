@@ -98,6 +98,16 @@ void nearest_on(const double c[3][3], const double p[3], float* a, float* b, dou
   *d2 = q[0] * q[0] + q[1] * q[1] + q[2] * q[2];
 }
 
+// Where `m` is, map units: its origin, or the middle of the body it fell as.
+sh::Vec3f stands_at(const FxState& s, const Placed& m) {
+  const FallenBodies& f = s.models->fallen.bodies;
+  const int32_t place = fallen_of(f, m.entity);
+  if (place < 0) return m.origin;
+  const ge::core::Vec3 at = fallen_middle(f.bodies[size_t(place)]);
+  return {float(at.x / ge::brush::kUnitM), float(at.z / ge::brush::kUnitM),
+          float(at.y / ge::brush::kUnitM)};
+}
+
 }  // namespace
 
 bool corpse_crossed(FxState& s, const FxScene& l, const sh::Vec3f& from, const sh::Vec3f& to,
@@ -114,9 +124,10 @@ bool corpse_crossed(FxState& s, const FxScene& l, const sh::Vec3f& from, const s
   const sh::Vec3f seg = {to.x - from.x, to.y - from.y, to.z - from.z};
   const float seg2 = seg.x * seg.x + seg.y * seg.y + seg.z * seg.z;
   for (const Placed& m : l.models) {
-    if (m.entity < 1 || !l.corpse_of(m.entity) || s.burst_hidden.contains(m.entity)) continue;
+    if (m.entity < 1 || !l.corpse_of(m.entity)) continue;
     // Near the line at all (its box's reach), before its skin is posed.
-    const sh::Vec3f o = {m.origin.x - from.x, m.origin.y - from.y, m.origin.z - from.z};
+    const sh::Vec3f stands = stands_at(s, m);
+    const sh::Vec3f o = {stands.x - from.x, stands.y - from.y, stands.z - from.z};
     const float u = std::clamp((o.x * seg.x + o.y * seg.y + o.z * seg.z) / seg2, 0.0f, 1.0f);
     const float cx = o.x - seg.x * u, cy = o.y - seg.y * u, cz = o.z - seg.z * u;
     if (cx * cx + cy * cy + cz * cz > kCorpseReachU * kCorpseReachU) continue;
@@ -169,7 +180,8 @@ bool wound(FxState& s, const std::vector<Placed>& placed, const sh::Vec3f& at, c
   float nearest = kWoundReachU * kWoundReachU;
   for (const Placed& m : placed) {
     if (m.entity < 1) continue;
-    const float dx = m.origin.x - at.x, dy = m.origin.y - at.y, dz = m.origin.z - at.z;
+    const sh::Vec3f stands = stands_at(s, m);
+    const float dx = stands.x - at.x, dy = stands.y - at.y, dz = stands.z - at.z;
     const float d2 = dx * dx + dy * dy + dz * dz;
     if (d2 < nearest) {
       nearest = d2;

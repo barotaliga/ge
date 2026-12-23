@@ -152,6 +152,9 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ge::brush:
 // (ThingsFrame::burning), which must outlive the draws; null: as made, none.
 void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture,
                        const Burning* burning = nullptr);
+// The map's brushes that move, as they stand (ThingsFrame::movers): each frame before
+// begin_materials_over, outliving it.
+void materials_movers(WorldMaterials& w, std::span<const FallenMover> movers);
 // What the read holds, for the window's lists: the pictures (`imagelist`), the materials
 // (`shaderlist`), and the game's things' models and skins (`modellist`, `skinlist`).
 void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,

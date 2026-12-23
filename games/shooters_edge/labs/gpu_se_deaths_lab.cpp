@@ -6,6 +6,7 @@
 //
 // - DEATH: the monster left on 1 health, one shotgun shot: the body plays its death frames and
 //   lies on the last, bleeding where the pellets struck.
+// - ROCKET: the monster left on 60, one rocket: thrown, and whole where the rules leave it so.
 // - GIB: the quad on and the double-barrelled shotgun: the body bursts, its pieces and its head
 //   thrown, each piece leaving a trail of blood as it flies, blood bursting where it stood.
 //
@@ -13,6 +14,10 @@
 // exact): the body's frame and model, how many pieces fly and how far, and the specks of blood the
 // window's effects throw that frame (client/world_fx.hpp's births, red ones). A table per kind; a
 // chart of the body's frame and the pieces' height against time.
+//
+// `--manners=death,rocket,gib` picks them. `--cam=side,up,back` films from a camera of its own that
+// many units from where the body stood (to the player's left, up, and back toward him), which
+// turns after it.
 //
 // With `--game=<base>/<folder>` (a game folder of packs, `--map` one of its maps) it is that map,
 // for PRIVATE pictures only: each shot filmed from the player's eyes at 30 frames a second, a sheet
@@ -28,7 +33,7 @@
 // still burst when the pieces of those before it lie there.
 //
 // `--as=<model>@<frame>` (with v_ragdoll 1) draws the victim, once dead, as another model from
-// that frame on: `--as=progs/player.mdl@50` films a player's body going limp on a monster's kill.
+// that frame on: `--as=progs/player.mdl@50` films a player's body falling on a monster's kill.
 //
 // ge:summary Lab: monsters shot dead and gibbed on a real map: death frames, gibs, trails, blood
 // ge:keywords lab se-deaths death death-frames corpse gib gibs gibbed head blood blood-trail
@@ -65,8 +70,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
-#include "shooters_edge/labs/limp_skin.hpp"
-#include "shooters_edge/labs/rig_bones.hpp"
+#include "shooters_edge/labs/fallen_notes.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -82,7 +86,8 @@ namespace sh = ge::shooter;
 namespace es = ge::lab::explosion_scene;
 
 constexpr float kFlMonster = 32, kFlGod = 64, kFlNoTarget = 128;  // the program's `flags` bits
-constexpr float kItShotgun = 1, kItSuperShotgun = 2, kItQuad = 4194304;  // its `items` bits
+constexpr float kItShotgun = 1, kItSuperShotgun = 2, kItRocketLauncher = 32,  // its `items` bits
+                kItQuad = 4194304;
 
 // The fixture halls with a start in the hall facing east and one soldier across it, in a pack.
 bool fixture_files(cl::SearchPath& files, std::string& error) {
@@ -184,20 +189,43 @@ bool red(const ge::render::Particle& p) {
   return p.tint[0] > 1.5f * p.tint[1] && p.tint[0] > 1.5f * p.tint[2];
 }
 
+enum class Manner { death, rocket, gib };
+constexpr const char* kMannerNames[] = {"death", "rocket", "gib"};
+
 struct Shot {
   std::string kind;  // the model's name: soldier, dog, ...
-  bool gib = false;
+  Manner manner = Manner::death;
+  bool gib() const { return manner == Manner::gib; }
   int way = 0;  // the clear ways passed over before the one shot from (stand_off's `skip`)
   std::vector<Row> rows;
   std::vector<gl::Picture> film;
   bool found = false;
   int seen = -1;  // the most of its pieces drawn at once; -1: nothing drawn
-  // v_ragdoll: the limp body's skin on the last frame filmed (limp_skin.hpp), and what each
-  // falling model's frames gave.
-  shooters_edge::labs::LimpSkin limp;
-  gl::Picture bones;  // the limp body's bones drawn (rig_bones.hpp); empty: none derived
-  std::vector<std::string> rigs;
+  shooters_edge::labs::FallenNotes fallen;  // v_ragdoll: the body it left
+  std::vector<std::string> bones;           // and what each model's bones came to
 };
+
+// `--cam`: the view from `cam` (units to the player's left, up, back toward him) of where the
+// figure stood, turned after the body as it goes: `look` follows it, world m.
+void film_from(const sh::Vec3f& cam, const sh::Vec3f& at, const sh::Vec3f& stand,
+               const cl::FallenBodies& bodies, ge::core::Vec3& look, ge::render::FrameView& view) {
+  sh::Vec3f back = {stand.x - at.x, stand.y - at.y, 0};
+  back = back * (1 / std::max(1e-3f, sh::length(back)));
+  const sh::Vec3f side = {back.y, -back.x, 0};
+  const ge::core::Vec3 eye =
+      cl::engine_point(at + side * cam.x + sh::Vec3f{0, 0, cam.y} + back * cam.z);
+  for (const cl::Fallen& b : bodies.bodies) {
+    if (!b.used || b.burst) continue;
+    const ge::core::Vec3 m = cl::fallen_middle(b);
+    const double k = 0.15;
+    look = {look.x + (m.x - look.x) * k, look.y + (m.y - look.y) * k, look.z + (m.z - look.z) * k};
+  }
+  const double dx = look.x - eye.x, dy = look.y - eye.y, dz = look.z - eye.z;
+  view.eye[0] = eye.x, view.eye[1] = eye.y, view.eye[2] = eye.z;
+  view.heading = ge::core::libm::atan2(dx, dz);
+  view.pitch = ge::core::libm::atan2(dy, std::sqrt(dx * dx + dz * dz));
+  view.roll = 0;
+}
 
 struct Setup {
   const cl::SearchPath* files = nullptr;
@@ -215,6 +243,8 @@ struct Setup {
   int as_frame = 0;
   std::string wear;  // `--wear`: the game whose weapons are fired; empty: Quake's own
   int gib_gun = 3;   // `--gun`: the weapon key of the gibbing's shot
+  sh::Vec3f cam{};     // `--cam`: units to the side, up and back from the body
+  bool filmed = false;  // from there; else from the player's eyes
   int before = 0;    // `--before`: how many of its kind are gibbed on the spot first
   double seconds = 2.5;
   ge::gpu::Device* device = nullptr;  // null: no pictures
@@ -278,14 +308,16 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   // `health` are the loop's (the server mirrors them into the program each call): set there.
   sh::Edict& me = l.server->sv.edicts[1];
   me.flags |= static_cast<int>(kFlGod) | static_cast<int>(kFlNoTarget);
-  float items = kItShotgun + kItSuperShotgun;
-  if (shot.gib) items += kItQuad;
+  float items = kItShotgun + kItSuperShotgun + kItRocketLauncher;
+  if (shot.gib()) items += kItQuad;
   cl::set_field_named(l, 1, "items", items);
   cl::set_field_named(l, 1, "ammo_shells", 50);
+  cl::set_field_named(l, 1, "ammo_rockets", 50);
   cl::set_field_named(l, 1, "currentammo", 50);
   const float now = cl::global_named(l, "time");
-  if (shot.gib) cl::set_field_named(l, 1, "super_damage_finished", now + 30);
-  if (!shot.gib) l.server->sv.edicts[size_t(victim)].health = 1;
+  if (shot.gib()) cl::set_field_named(l, 1, "super_damage_finished", now + 30);
+  if (!shot.gib())
+    l.server->sv.edicts[size_t(victim)].health = shot.manner == Manner::rocket ? 90 : 1;
   // Aim: the eye 22 above the feet, at the body's middle.
   const float dz = at.z - (stand.z + 22);
   const float pitch = -static_cast<float>(ge::core::libm::atan2(dz, range) * 180.0 /
@@ -294,7 +326,8 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   sh::MoveCmd cmd;
   cmd.msec = static_cast<uint8_t>(std::lround(tic * 1000));
   cmd.angles = {pitch, yaw, 0};
-  cmd.impulse = static_cast<uint8_t>(shot.gib ? s.gib_gun : 2);  // the gun
+  cmd.impulse = static_cast<uint8_t>(shot.gib() ? s.gib_gun
+                                     : shot.manner == Manner::rocket ? 7 : 2);  // the gun
   cl::ViewState shown;
   cl::FxState fx_state;
   fx_state.on = cl::fx_switches(s.look);  // as the window sets them: pieces stick, blood splashes
@@ -323,8 +356,9 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   }
   // The models drawn: what the pieces' trails read their model files' flags from.
   if (drawn) fx_state.models = &cl::world_models(*drawn);
-  if (drawn) shooters_edge::labs::wait_for_rigs(cl::world_models(*drawn));  // the bodies' bones
-  // One tic as the window plays it, drawn: a figure must be drawn alive for r_gore to tear it.
+  if (drawn) shot.bones = shooters_edge::labs::makeup_notes(cl::world_models(*drawn));
+  // One tic as the window plays it, drawn: a figure killed outright is torn from the pose it was
+  // last drawn alive in.
   const auto drawn_tic = [&] {
     me.origin = stand;
     me.velocity = {};
@@ -346,7 +380,7 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   };
   int gone_before = 0;
   for (const int other : monsters_of(l, shot.kind)) {
-    if (gone_before >= s.before || !shot.gib) break;
+    if (gone_before >= s.before || !shot.gib()) break;
     if (other == victim) continue;
     put(victim, l.server->sv.edicts[size_t(other)].origin);
     // The left and the right of the spot by turns, and shot there.
@@ -368,17 +402,20 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
     hold();
     drawn_tic();
   }
-  // The pieces of bodies seen: the game's own, ours thrown, and those torn from a body's model.
+  // The pieces of bodies seen: the game's own and those of bodies torn apart.
   const auto pieces_seen = [&] {
-    int n = static_cast<int>(ge::detail::debris_count(fx_state.corpse_pool));
+    int n = 0;
     for (const cl::Placed& p : fx.models)
       n += int(p.entity > 0 && p.modelindex > 0 && size_t(p.modelindex) < l.server->models.size() &&
                is_piece(l.server->models[size_t(p.modelindex)]));
-    for (const cl::Ragdoll& b : cl::world_models(*drawn).ragdolls.bodies) n += int(b.gore);
+    for (const cl::Fallen& b : cl::world_models(*drawn).fallen.bodies.bodies)
+      for (int32_t p = 0; b.used && b.burst && p < b.corpse.parts; p++)
+        n += int(b.corpse.island[size_t(p)] == p);
     return n;
   };
   const int seen_before = drawn ? pieces_seen() : 0;
   const sh::Vec3f body = at;
+  ge::core::Vec3 look = cl::engine_point(at);
   double next_draw = t;
   int as_index = -1;  // the `--as` model's index; -1: not dead yet (or no `--as`)
   double as_since = 0;
@@ -428,26 +465,23 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
       r.specks += int(red(p));
     }
     shot.rows.push_back(r);
-    // Drawn on the tic a body bursts too: the pieces torn are made there (r_gore).
+    // Drawn on the tic a body bursts too: the pieces torn are made there .
     const bool due = t >= next_draw;
-    if (!drawn || (!due && fx.gore_kills.empty() && fx.burst_now.empty())) continue;
+    if (!drawn || (!due && fx.burst_now.empty())) continue;
     if (due) next_draw += 1.0 / 30;
-    const ge::render::FrameView view = cl::frame_view(l, shown, 0, t, 0);
+    ge::render::FrameView view = cl::frame_view(l, shown, 0, t, 0);
+    if (s.filmed) film_from(s.cam, at, stand, cl::world_models(*drawn).fallen.bodies, look, view);
     cl::draw_world(*s.device, *drawn, view, fx, nullptr, 1.0 / 30, {}, out.view);
     shot.seen = std::max(shot.seen, pieces_seen() - seen_before);
+    shooters_edge::labs::note_fallen(cl::world_models(*drawn).fallen.bodies, shot.fallen);
     if (!due) continue;
     const ge::gpu::Image img = ge::gpu::read_now(*s.device, out);
     shot.film.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
-    shot.limp = shooters_edge::labs::limp_skin(cl::world_models(*drawn).ragdolls, shot.limp);
-  }
-  if (drawn) {
-    shot.rigs = shooters_edge::labs::rig_notes(cl::world_models(*drawn));
-    shot.bones = shooters_edge::labs::rig_bones_picture(cl::world_models(*drawn));
   }
 }
 
 void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
-  const std::string id = shot.kind + (shot.gib ? ".gib" : ".death");
+  const std::string id = shot.kind + "." + kMannerNames[int(shot.manner)];
   std::set<int> frames;
   int last_frame = -1, changes = 0, pieces = 0, specks = 0, all_specks = 0;
   float top = 0, far = 0;
@@ -468,12 +502,13 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
   lab.metric(id + ".frame-changes", changes, "count");
   lab.metric(id + ".last-change", settled, "s");
   lab.metric(id + ".pieces", pieces, "count");
-  if (shot.gib && shot.seen >= 0) lab.metric(id + ".pieces-seen", shot.seen, "count");
+  if (shot.gib() && shot.seen >= 0) lab.metric(id + ".pieces-seen", shot.seen, "count");
   lab.metric(id + ".piece-top", top, "units");
   lab.metric(id + ".piece-far", far, "units");
   lab.metric(id + ".blood-specks", specks, "count");
-  shooters_edge::labs::report_limp(lab, id, shot.limp, shot.rigs);
-  shooters_edge::labs::shoot_rig_picture(lab, id, shot.bones);
+  shooters_edge::labs::report_fallen(lab, id, shot.fallen);
+  if (shot.manner == Manner::death)
+    for (const std::string& b : shot.bones) lab.note(b);
   lab.metric(id + ".specks", all_specks, "count");
   gl::LabTable table{id + ": every tenth of a second after the shot",
                      {"t (s)", "frame", "model", "pieces", "top (u)", "far (u)", "red specks"},
@@ -492,7 +527,9 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
 
   gl::LineChart ch;
   ch.spikes = false;
-  ch.frame = {(shot.kind + (shot.gib ? " GIBBED (QUAD, DOUBLE SHOTGUN)" : " SHOT DEAD")),
+  ch.frame = {(shot.kind + (shot.gib()                         ? " GIBBED (QUAD, DOUBLE SHOTGUN)"
+                             : shot.manner == Manner::rocket ? " HIT BY A ROCKET"
+                                                             : " SHOT DEAD")),
               map + ": the body's frame, its pieces' height and the blood thrown", "t (s)",
               "frame / units / specks"};
   gl::Trace fr{"body frame", {}, {}}, tp{"highest piece / 10 (units)", {}, {}},
@@ -511,7 +548,7 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
             "Every server frame for the seconds after the shot: the frame the body shows, the "
             "highest of its flying pieces above where it stood (a tenth), and the red specks the "
             "window's effects threw that frame.",
-            shot.gib ? "the pieces rise and fall, specks all through their flight"
+            shot.gib() ? "the pieces rise and fall, specks all through their flight"
                      : "the frame climbing through the death frames and holding the last",
             {{"map", map}}},
            gl::to_picture(gl::line_chart(ch).plot));
@@ -528,34 +565,35 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
   for (const gl::Picture& p : shot.film) gif.push_back(gl::shrink(p, std::min(p.width, 960)));
   lab.shot({id + ".sheet",
             id,
-            shot.gib ? "The quad and the double shotgun at a " + shot.kind +
-                           ": the moments after the shot from the player's eyes."
-                     : "One shotgun shot at a " + shot.kind +
-                           " on 1 health: the moments after the shot from the player's eyes.",
-            shot.gib ? "the body gone in a burst of blood, its pieces flying with red trails"
+            (shot.gib() ? "The quad and the double shotgun at a " + shot.kind
+             : shot.manner == Manner::rocket
+                 ? "One rocket at a " + shot.kind + " on 90 health"
+                 : "One shotgun shot at a " + shot.kind + " on 1 health") +
+                ": the moments after the shot.",
+            shot.gib() ? "the body gone in a burst of blood, its pieces flying with red trails"
                      : "the body falling through its death frames and lying",
             {{"map", map}}},
            es::sheet_of(sheet, names, 4), gl::Det::measured);
   lab.attach(id + ".gif", gl::encode_gif_frames(gif, 3), gl::Det::measured);
 }
 
-// `--blows`: one limp body's skin swings far from blow to blow (a body falling is chaotic), so
+// `--blows`: one body's skin swings far from blow to blow (a body falling is chaotic), so
 // the death is shot again from the next clear ways round the same monster and the skin's spread
 // is reported: the worst stretch and the sink, mean and most over every blow (the first one too).
 void report_blows(gl::Lab& lab, const Setup& s, const Shot& first, int blows) {
-  std::vector<shooters_edge::labs::LimpSkin> skins{first.limp};
+  std::vector<shooters_edge::labs::FallenNotes> skins{first.fallen};
   for (int way = 1; way < blows; way++) {
     Shot shot;
     shot.kind = first.kind;
     shot.way = way;
     shoot(lab, s, shot);
-    if (shot.found) skins.push_back(shot.limp);
+    if (shot.found) skins.push_back(shot.fallen);
   }
   double stretch_sum = 0, stretch_max = 0, sunk_sum = 0, sunk_max = 0;
   int n = 0;
   std::string each;
-  for (const shooters_edge::labs::LimpSkin& k : skins) {
-    if (k.stretch < 0) continue;
+  for (const shooters_edge::labs::FallenNotes& k : skins) {
+    if (k.body == 0) continue;
     n++;
     stretch_sum += k.stretch;
     stretch_max = std::max(stretch_max, k.stretch);
@@ -570,8 +608,8 @@ void report_blows(gl::Lab& lab, const Setup& s, const Shot& first, int blows) {
   lab.metric(id, n, "count", gl::Det::measured);
   lab.metric(id + ".skin-stretch-mean", stretch_sum / n, "x", gl::Det::measured);
   lab.metric(id + ".skin-stretch-max", stretch_max, "x", gl::Det::measured);
-  lab.metric(id + ".skin-under-balls-mean", sunk_sum / n, "m", gl::Det::measured);
-  lab.metric(id + ".skin-under-balls-max", sunk_max, "m", gl::Det::measured);
+  lab.metric(id + ".skin-under-flesh-mean", sunk_sum / n, "m", gl::Det::measured);
+  lab.metric(id + ".skin-under-flesh-max", sunk_max, "m", gl::Det::measured);
   lab.note(id + ": stretch/sink per blow:" + each);
 }
 
@@ -623,6 +661,7 @@ void run(gl::Lab& lab) {
   s.range = static_cast<float>(lab.arg_num("range"));
   s.wear = lab.arg("wear");
   s.gib_gun = static_cast<int>(lab.arg_num("gun"));
+  s.filmed = std::sscanf(lab.arg("cam").c_str(), "%f,%f,%f", &s.cam.x, &s.cam.y, &s.cam.z) == 3;
   s.before = static_cast<int>(lab.arg_num("before"));
   s.held = std::sscanf(lab.arg("victim-at").c_str(), "%f,%f,%f", &s.victim_at.x, &s.victim_at.y,
                        &s.victim_at.z) == 3;
@@ -655,13 +694,16 @@ void run(gl::Lab& lab) {
   }
   const int blows = std::max(1, static_cast<int>(lab.arg_num("blows")));
   for (const std::string& kind : kinds)
-    for (const bool gib : {false, true}) {
+    for (const Manner manner : {Manner::death, Manner::rocket, Manner::gib}) {
+      if (("," + lab.arg("manners") + ",").find("," + std::string(kMannerNames[int(manner)]) + ",") ==
+          std::string::npos)
+        continue;
       Shot shot;
       shot.kind = kind;
-      shot.gib = gib;
+      shot.manner = manner;
       shoot(lab, s, shot);
       if (shot.found) report(lab, shot, s.map);
-      if (!gib && shot.found && blows > 1) report_blows(lab, s, shot, blows);
+      if (manner == Manner::death && shot.found && blows > 1) report_blows(lab, s, shot, blows);
     }
 }
 
@@ -688,11 +730,15 @@ const gl::LabSpec kSpec{
         {"before", "0", "how many more of its kind are gibbed on the spot, one by one, before it"},
         {"victim-at", "",
          "with --game: x,y,z (map units) the first monster of each kind is held at until the shot, "
-         "so its body falls from there (over a pool: the splash a limp body makes)"},
+         "so its body falls from there (over a pool: the splash a body makes)"},
+        {"manners", "death,gib", "death (one shot), rocket, gib (quad, double shotgun)"},
+        {"cam", "",
+         "with --game: side,up,back units from the body the film is taken from; empty: the player's "
+         "eyes"},
         {"seconds", "2.5", "seconds read (and filmed) after the shot"},
         {"blows", "1",
-         "with v_ragdoll: each death shot again from this many sides in all, the limp skin's "
-         "worst stretch and sink reported as mean and most (one body's numbers swing by blow)"},
+         "with v_ragdoll: each death shot again from this many sides in all, the skin's worst "
+         "stretch and sink reported as mean and most (one body's numbers swing by blow)"},
         {"as", "",
          "<model>@<frame>: the victim, once dead, drawn as that model from that frame on (a player "
          "model's death)"},

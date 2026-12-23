@@ -32,7 +32,7 @@ bool q3_beam(FxState&, const Effect&, bool beams, double) { return !beams; }
 // from the muzzle to where it ended, `r_railCoreWidth`'s 6 units each side, in the default first
 // colour (blue) at three quarters, fading out over `cg_railTrailTime`'s 400 ms, lying 12 units
 // below its shot at the muzzle's end and 8 at the far one. Its round's blow on a body is a slug's
-// (ragdolls.hpp's SlugLine).
+// (fallen_blows.hpp's SlugLine).
 constexpr double kRailCoreUnits = 6, kRailFadeS = 0.4;
 using detail::q3_effect_meshes::kRailDropFar;  // the drops its own drawer gives it
 using detail::q3_effect_meshes::kRailDropNear;

@@ -52,6 +52,7 @@ namespace shooters_edge::client {
 
 struct FxFrame;
 struct Burning;
+struct FallenMover;
 
 // What the read hands a game: where its things' materials join, and what the match shows.
 struct ThingsRead {
@@ -94,13 +95,11 @@ struct ThingsMuzzle {
 };
 
 // v_deathcam (death_view.hpp): where the viewer's head is as a frame drew it, a game that draws its
-// own figures writing it into `FxFrame::own_head`: his limp body's head bone (`body`: the eye on it
+// own figures writing it into `FxFrame::own_head`: his fallen body's head bone (`body`: the eye on it
 // out of the face, its turn since death and the body's centre of mass, world m), or the head his
-// burst threw
-// (`piece`: where, world m, and how it lies, the map's angles in degrees, `spun` false when it
-// does not turn as it flies).
+// burst threw (`piece`: where, world m, and how it lies, the map's angles in degrees).
 struct ThingsHead {
-  bool body = false, piece = false, spun = false;
+  bool body = false, piece = false;
   double eye[3] = {0, 0, 0}, centre[3] = {0, 0, 0};
   double turn[4] = {0, 0, 0, 1};  // x y z w
   float at[3] = {0, 0, 0}, angles[3] = {0, 0, 0};
@@ -118,6 +117,8 @@ struct ThingsFrame {
   const ge::classic::look::Picture* picture = nullptr;
   // Who is burning (r_burning, burning.hpp) as the last frame left them; null: no one.
   const Burning* burning = nullptr;
+  // The map's brushes that move, as they stand this frame: who dies on one rides it (fallen.hpp).
+  std::span<const FallenMover> movers;
   // The world was read for the classic picture: it draws that until it is read again, whatever
   // look `picture` names now (reload_watch.hpp), and so do the things.
   bool classic = false;

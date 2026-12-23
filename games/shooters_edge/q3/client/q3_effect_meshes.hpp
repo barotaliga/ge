@@ -174,8 +174,8 @@ class Q3EffectMeshes {
   // Where that put `client`'s this frame (map units); false: nowhere, no gun of his was drawn.
   bool muzzle_of(int32_t client, float at[3]) const;
   void stands(const ge::shooter::Vec3f& origin, float yaw);
-  // r_gore: a body the game burst at `at` this frame was torn from its own figure by the things'
-  // drawer (client/ragdoll_gore.hpp): its burst throws its blood and none of the game's pieces.
+  // A body the game burst at `at` this frame came apart as the figure it was, drawn by the
+  // things' drawer (q3_fallen.hpp): its burst throws its blood and none of the game's pieces.
   void torn(const ge::shooter::Vec3f& at) { torn_.push_back(at); }
   // A figure (by its entity) running or running backwards under haste, standing at `origin`: a
   // puff at its feet every tenth of a second, widening and thinning over half a second.
@@ -184,7 +184,7 @@ class Q3EffectMeshes {
   // the last frame drew it: where (map units), how it lies (the map's angles, degrees) and whether
   // it turns as it flies. False: none.
   bool skull_near(const ge::shooter::Vec3f& near, float reach, ge::shooter::Vec3f& at,
-                  ge::shooter::Vec3f& angles, bool& spun) const;
+                  ge::shooter::Vec3f& angles) const;
   // The thrown pieces as a slime meets them this frame, after `add` (ThingsDrawn::touches).
   void touches(std::vector<FigureBox>& out) const;
   // The pace `e` is played at: a rocket's or a grenade's fireball at its material's
@@ -269,7 +269,6 @@ class Q3EffectMeshes {
   std::vector<Q3Gib> gibs_;
   int32_t gib_serial_ = 0;                // the last thrown's
   std::vector<ge::shooter::Vec3f> torn_;  // this frame's bursts torn from their figures (`torn`)
-  bool corpse_gibs_ = false;  // v_ragdoll_gibs in the modern look: bursts thrown by the blow
   double gib_blood_ = 0;  // r_blood_gibs as the frame has it (0: the classic picture, r_blood off)
   struct GibFlight {
     effects::GibDrop drop;

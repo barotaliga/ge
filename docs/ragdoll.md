@@ -149,6 +149,16 @@ trunk, the head and the arms in how its frames move, in 0.1 to 0.4 s, once a mod
 5. A later blow is another `strike`. The classic look keeps the original deaths: a game's ragdoll
    setting is off at `r_quality 0`.
 
+**In Shooter's Edge** (rows M139b to M139d): `client/fallen.hpp` is the bodies that lie about, one
+place each (`kFallenPlaces`), the one way for every classic game; `fallen_makeup.hpp` works a
+model's bones out once, on a thread of its own, from its marks (`games/shooters_edge/<id>/marks/`),
+the human draft or, for a figure of ours, the joints it was built with (`own_skeleton.hpp`);
+`fallen_blows.hpp` turns the effects of a frame into blows and `fallen_draw.hpp` lays the skin and
+the stumps for the drawer. `fallen_figures.hpp` finds who dies among the figures drawn; Quake III
+Arena's three-part figures go by `q3/client/q3_fallen.hpp`. A model with no marks that the draft
+cannot read keeps its game's own death. What the game sent (its gibs, its corpse) is hidden only
+while a body of ours stands in its place.
+
 Speeds are in the game's units; a blow's push is the speed it gives a body of mass 1.
 
 **Determinism.** Fixed arrays, a fixed step, the engine's own libm, and the corpse's own seed: the
@@ -162,7 +172,7 @@ body does not rest within 6 s, lies in the floor, ends with its chest up or a jo
 
 ## The limp body
 
-The older body (row [M94](goals/M94.md)), still the one the games fall with.
+The older body (row [M94](goals/M94.md)). No game falls with it any more; row M139e takes it out.
 
 
 | Piece | What | File |
@@ -283,12 +293,6 @@ A vertex-animated model has no skeleton, but its frames show which vertices move
   `kRigSmooth` (0.22) of the height.
 - **Not split.** A model whose frames move it as one piece (a fish's sway, a breathing blob) gives
   no rig; the game keeps a generic shape.
-- **In Shooter's Edge** (`games/shooters_edge/client/ragdoll_rigs.hpp`): every figure of the
-  falling table (Quake's and Quake II's models) has its rig worked out from its first skin's
-  morph model when the model is first read, on a thread of its own (70-150 ms a Quake figure at
-  -O2, too long for a map's load), kept across maps by the model's file. A figure that dies before
-  its rig is ready, or drawn at another size than its file's, falls as the table's shape. Quake
-  III Arena's three-part figures keep the generic biped (their legs and torso animate apart).
 
 Measured on the lab's walking figure with a gun in the hand on its hip (three death poses), the
 skin's worst edge stretched 1.50-1.73 times against the generic biped's 1.72-1.87. Unblended, the
@@ -356,12 +360,6 @@ flesh. For a biped `derive_rig` first tries `anatomical_rig` (`engine/ragdoll/an
   the game does not give, keeps the tree (`Rig::anatomical` false). A facing worked out from the
   mesh's mirror symmetry was 15 to 75 degrees off on game models, so it is not guessed.
 
-**A figure built with bones** needs no such search: the template is laid on its own joints. A game
-that knows the skeleton fills the `Rig` itself (Shooter's Edge's player figures,
-`games/shooters_edge/client/own_rig.hpp`): the joints as its rest pose has them, a vertex the limb it
-weighs most to, a joint's range what the figure's frames reach and 15 degrees more, and what it
-holds bound stiffly to the limb it touches at death.
-
 On the game models' death dumps (4 blows each, against the tree): Quake's soldier 1.6-2.0x worst
 stretch (2.1-2.2x), its skin at most 0.1 cm under the floor (0.4-1.3 cm); the ogre 2.1-2.5x (1.8-2.0x); Quake
 II's gunner 1.7-1.9x (1.5-1.8x). The bodies settle in 2.5-6 s against 2-3 s (the games' own settle
@@ -380,9 +378,7 @@ pass stops them a second after landing).
    `pose_skin` until the game takes the body away.
 
 The classic look keeps the original death animations: a game's ragdoll setting is off at
-`r_quality 0`. With it on, `v_ragdoll_start` (a share of the death animation, a third by default)
-plays the start of the death as the game drew it, the stagger and the first of the fall, and the
-body goes limp from that pose.
+`r_quality 0`.
 
 ## The head and the spin
 

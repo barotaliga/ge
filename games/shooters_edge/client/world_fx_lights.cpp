@@ -1,6 +1,6 @@
 // The world's effects that fade (world_fx.hpp): the monsters' flashes, the blasts and puffs and
 // their lights, the beams and the bolt's chain, the marks' glow, sparks and sprites, the powers'
-// glows, the screen and the limp bodies' world.
+// glows, the screen and the dead bodies' world.
 //
 // ge:summary The world's effects that fade: flashes, blast lights, beams, mark glows, sprites,
 // ge:summary power glows
@@ -139,7 +139,7 @@ void turn_own(const FxScene& l, FxState& s, HeldBeam& b, FxFrame& out) {
 
 // The lights and what fades: the monsters' flashes, the blasts and puffs, the beams and the
 // bolt's chain, the marks' glow, the sparks and sprites, the powers' glows, the screen, the
-// limp bodies' world.
+// dead bodies' world.
 void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   const FxModule& own = *l.arms_fx;
   LightsSay say;
@@ -317,7 +317,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   }
   l.arms_fx->draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
   step_cases(l, s, t, out);        // the guns' spent cases (r_shells)
-  step_corpses(l, s, t, dt, out);  // the dead shot apart (v_ragdoll_gibs)
+  step_corpses(l, s, t, out);      // the dead torn apart (v_ragdoll)
   l.game_fx->place_bubbles(s, l.effect_models, t, out);
 
   // The powers held: a glow round each holder (blue the quad's, red the shield's), the local
@@ -341,10 +341,10 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   if (l.own > 0) glow(mine, p.origin);
 
   step_screen(l, s, dt, out);
-  // The limp bodies' world: the blows still pushing, and the map's point hull (Quake's family) or
+  // The dead bodies' world: the blows still pushing, and the map's point hull (Quake's family) or
   // its brushes (Quake II's).
-  std::erase_if(s.blows, [t](const LimpBlow& b) { return b.t > t || t - b.t > kBlowKeepS; });
-  // A rail's round strikes along its line: the body is sliced on its plane (r_gore).
+  std::erase_if(s.blows, [t](const BodyBlow& b) { return b.t > t || t - b.t > kBlowKeepS; });
+  // A rail's round strikes along its line, through and through.
   std::erase_if(s.slugs, [t](const SlugLine& g) { return g.t > t || t - g.t > 2 * kSlugSameS; });
   if (!s.slugs.empty()) mark_slug_blows(s.blows, s.slugs);
   out.blows = s.blows;
@@ -356,11 +356,11 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
       if (!l.map->bsp.world.models.empty() && l.map->bsp.world.models[0].hulls[0].nodes != nullptr)
         out.hull = &l.map->bsp.world.models[0].hulls[0];
     } else if (family == ge::brush::Family::v38) {
-      if (s.ragdoll_map != &l.map->bsp.map || s.ragdoll_brushes == nullptr) {
-        s.ragdoll_brushes = std::make_shared<ge::brush::BrushTracer>(l.map->bsp.map);
-        s.ragdoll_map = &l.map->bsp.map;
+      if (s.limb_map != &l.map->bsp.map || s.limb_brushes == nullptr) {
+        s.limb_brushes = std::make_shared<ge::brush::BrushTracer>(l.map->bsp.map);
+        s.limb_map = &l.map->bsp.map;
       }
-      out.brushes = s.ragdoll_brushes.get();
+      out.brushes = s.limb_brushes.get();
     }
   }
 }

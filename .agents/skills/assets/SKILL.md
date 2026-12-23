@@ -193,7 +193,7 @@ its own lab: load the `held-weapons` skill. Its texture is kept whole by the loa
 - **A creature's marks**: the points are where bones are; who owns a vertex comes from the frames,
   so mend a wrong owner with `piece`, not by moving bones.
 
-The limp body (`body.hpp`, row M94) is what the games fall with until M139b-d: every rule there is a
+The limp body (`body.hpp`, row M94) is no game's any more (row M139e takes it out): every rule there is a
 distance between points, `friction_per_s` and `sleep_*` decide when it rests, `tone` against
 `slack_s` how long it stands; run `tests/ragdoll_body_test` and the `ragdoll` lab round a change.
 

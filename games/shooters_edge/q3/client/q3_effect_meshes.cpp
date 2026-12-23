@@ -349,8 +349,6 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     gib_dropping_.clear();
   }
   shared_ = q3_shared_fx(f.picture, f.classic);
-  // v_ragdoll_gibs: a body the game bursts is thrown by the blow's energy (q3_corpse_gibs.hpp).
-  corpse_gibs_ = modern && f.picture->ce.ragdolls && f.picture->ragdoll_gibs;
   // Blood switched off takes the pieces in flight and their drips with it.
   if (!on_.blood) {
     gibs_.clear();
@@ -420,17 +418,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   for (const Q3Gib& gib : gibs_) {
     if (!has_gib_[size_t(gib.part)]) continue;
     // Lit as where it lies, though it sinks into the floor at its end.
-    if (!gib.spun) {
-      d.model(gib_models_[size_t(gib.part)], -1, q3_gib_shown(gib, now_ms_), upright, whole, 0,
-              &gib.seen);
-      continue;
-    }
-    const ge::shooter::ViewAxes turned = ge::shooter::angle_vectors(q3_gib_turned(gib));
-    const float s = gib.scale;
-    const float axes[3][3] = {{turned.forward.x * s, turned.forward.y * s, turned.forward.z * s},
-                              {-turned.right.x * s, -turned.right.y * s, -turned.right.z * s},
-                              {turned.up.x * s, turned.up.y * s, turned.up.z * s}};
-    d.model(gib_models_[size_t(gib.part)], -1, q3_gib_shown(gib, now_ms_), axes, whole, 0,
+    d.model(gib_models_[size_t(gib.part)], -1, q3_gib_shown(gib, now_ms_), upright, whole, 0,
             &gib.seen);
   }
   for (const Q3Gib& shell : shells_) {
@@ -499,7 +487,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
 namespace shooters_edge::client {
 
 bool Q3EffectMeshes::skull_near(const ge::shooter::Vec3f& near, float reach, ge::shooter::Vec3f& at,
-                                ge::shooter::Vec3f& angles, bool& spun) const {
+                                ge::shooter::Vec3f& angles) const {
   // The newest burst's (later in the list), its skull before its brain.
   const Q3Gib* best = nullptr;
   for (const Q3Gib& gib : gibs_) {
@@ -511,8 +499,7 @@ bool Q3EffectMeshes::skull_near(const ge::shooter::Vec3f& near, float reach, ge:
   }
   if (best == nullptr) return false;
   at = q3_gib_shown(*best, now_ms_);
-  angles = best->spun ? q3_gib_turned(*best) : best->lay;
-  spun = best->spun;
+  angles = best->lay;
   return true;
 }
 

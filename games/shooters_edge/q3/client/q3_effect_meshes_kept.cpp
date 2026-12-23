@@ -13,7 +13,6 @@
 #include "brush/map.hpp"
 #include "shooters_edge/app/gib_blood.hpp"
 #include "shooters_edge/client/drawn_sounds.hpp"
-#include "shooters_edge/q3/client/q3_corpse_gibs.hpp"
 
 namespace shooters_edge::client {
 
@@ -293,16 +292,8 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
       const bool torn = std::any_of(torn_.begin(), torn_.end(), [&e](const Vec3f& at) {
         return ge::shooter::length(at - e.at) < 1;
       });
-      // Torn (r_gore): its pieces are its own figure's, drawn by the things' drawer.
-      if (!torn && corpse_gibs_) {
-        // The pieces app/corpse_burst.hpp throws a body (fewer than the room made way for).
-        for (Q3Gib gib : q3_corpse_gibs(scene, e, now_ms_, chance(e.at, now_ms_))) {
-          gib.burst = e.at;
-          gib.serial = ++gib_serial_;
-          gibs_.push_back(gib);
-          if (!on_.gibs) break;
-        }
-      } else if (!torn) {
+      // Torn (v_ragdoll): its pieces are its own figure's, drawn by the things' drawer.
+      if (!torn) {
         for (Q3Gib gib : q3_gibs_thrown(e.at, now_ms_, chance(e.at, now_ms_))) {
           gib.burst = e.at;
           gib.serial = ++gib_serial_;

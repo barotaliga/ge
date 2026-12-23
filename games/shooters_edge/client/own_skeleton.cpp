@@ -1,0 +1,146 @@
+// See own_skeleton.hpp.
+//
+// ge:summary v_ragdoll: the bones of a player figure of our own, from the skeleton it is built with
+// ge:keywords ragdoll own_skeleton own-figure skeleton warden parts gear pieces
+// ge:skill shooter classic
+// ge:test tests/shooters_edge_own_skeleton_test.cpp
+#include "shooters_edge/client/own_skeleton.hpp"
+
+#include <algorithm>
+#include <string_view>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "detail/vec.hpp"
+#include "morph/model.hpp"
+#include "shooters_edge/classic/own_figure.hpp"
+#include "shooters_edge/client/fallen_makeup.hpp"
+
+namespace shooters_edge::client {
+namespace {
+
+namespace rg = ge::ragdoll;
+namespace cl = ge::classic;
+using cl::OwnJoint;
+using ge::core::Vec3;
+using rg::PartKind;
+
+constexpr int kBodyPiece = 0;          // FigureParts::piece_of
+constexpr double kFootM = 0.17;        // a foot forward of its ankle, and a hand past its fist's
+constexpr double kHandM = 0.06;        // middle: the figure's joints end there
+constexpr double kFootDropM = 0.05;    // the toes this far under the ankle
+
+struct Row {
+  std::string_view name, parent;
+  PartKind kind;
+  int32_t side;
+  OwnJoint from, to;
+};
+constexpr Row kRows[] = {
+    {"pelvis", "", PartKind::pelvis, 0, OwnJoint::pelvis, OwnJoint::waist},
+    {"belly", "pelvis", PartKind::belly, 0, OwnJoint::waist, OwnJoint::chest},
+    {"chest", "belly", PartKind::chest, 0, OwnJoint::chest, OwnJoint::neck},
+    {"head", "chest", PartKind::head, 0, OwnJoint::neck, OwnJoint::crown},
+    {"arm.r", "chest", PartKind::upper_arm, -1, OwnJoint::shoulder_r, OwnJoint::elbow_r},
+    {"fore.r", "arm.r", PartKind::forearm, -1, OwnJoint::elbow_r, OwnJoint::fist_r},
+    {"arm.l", "chest", PartKind::upper_arm, 1, OwnJoint::shoulder_l, OwnJoint::elbow_l},
+    {"fore.l", "arm.l", PartKind::forearm, 1, OwnJoint::elbow_l, OwnJoint::fist_l},
+    {"thigh.r", "pelvis", PartKind::thigh, -1, OwnJoint::hip_r, OwnJoint::knee_r},
+    {"shin.r", "thigh.r", PartKind::shin, -1, OwnJoint::knee_r, OwnJoint::foot_r},
+    {"thigh.l", "pelvis", PartKind::thigh, 1, OwnJoint::hip_l, OwnJoint::knee_l},
+    {"shin.l", "thigh.l", PartKind::shin, 1, OwnJoint::knee_l, OwnJoint::foot_l},
+};
+
+Vec3 place(const float* p) {
+  double w[3];
+  ge::brush::to_engine(p, w);
+  return mirrored({w[0], w[1], w[2]});
+}
+
+// The figure's vertices `model` has, in order: all of them, or its body's; none for another model.
+std::vector<uint32_t> taken(const cl::OwnFigure& f, const ge::morph::Model& model) {
+  std::vector<uint32_t> all, body;
+  for (uint32_t v = 0; v < f.parts.piece_of.size(); v++) {
+    all.push_back(v);
+    if (f.parts.piece_of[v] == kBodyPiece) body.push_back(v);
+  }
+  if (model.vertex_count() == all.size()) return all;
+  if (model.vertex_count() == body.size()) return body;
+  return {};
+}
+
+// The piece `piece` of the mesh as gear on part `parent`: a bone along its longest side.
+void add_gear(rg::Skeleton& s, std::string_view name, std::string_view parent,
+              std::span<const Vec3> at) {
+  if (at.empty()) return;
+  Vec3 mid{0, 0, 0}, lo = at[0], hi = at[0];
+  for (const Vec3& p : at) {
+    mid = ge::detail::add(mid, ge::detail::mul(p, 1.0 / double(at.size())));
+    lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
+    hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+  }
+  const Vec3 size = ge::detail::sub(hi, lo);
+  Vec3 half{0, 0, 0};
+  if (size.x >= size.y && size.x >= size.z)
+    half.x = size.x / 2;
+  else if (size.y >= size.z)
+    half.y = size.y / 2;
+  else
+    half.z = size.z / 2;
+  const int32_t i = s.add(name, s.find(parent), PartKind::gear, 0, ge::detail::sub(mid, half),
+                          ge::detail::add(mid, half));
+  if (i >= 0) s.part[size_t(i)].pieces.push_back(mid);
+}
+
+}  // namespace
+
+bool own_skeleton(const cl::OwnFigure& figure, const ge::morph::Model& model, rg::Skeleton& out,
+                  int32_t& marked) {
+  const std::vector<uint32_t> from = taken(figure, model);
+  const size_t rest = figure.parts.stand;
+  if (from.empty() || rest >= model.frames.size() || rest >= figure.skeleton.frames.size())
+    return false;
+  marked = int32_t(rest);
+  out = {};
+  out.name = figure.name;
+  out.pose = model.frames[rest].name;
+
+  const std::vector<float>& pose = model.frames[rest].positions;
+  std::vector<Vec3> gun, axe;
+  double low = 1e30, high = -1e30;
+  for (size_t v = 0; v < from.size(); v++) {
+    const Vec3 p = place(&pose[v * 3]);
+    low = std::min(low, p.y);
+    high = std::max(high, p.y);
+    const int piece = figure.parts.piece_of[from[v]];
+    if (piece == figure.parts.gun) gun.push_back(p);
+    if (piece == figure.parts.axe) axe.push_back(p);
+  }
+  out.height = high - low;
+
+  const cl::OwnSkeleton::Pose& joints = figure.skeleton.frames[rest];
+  const auto joint = [&](OwnJoint j) { return place(joints[size_t(j)].data()); };
+  for (const Row& r : kRows)
+    out.add(r.name, r.parent.empty() ? -1 : out.find(r.parent), r.kind, r.side, joint(r.from),
+            joint(r.to));
+  // The hands past the fists and the feet before the ankles, where the figure's bones end.
+  const auto hand = [&](std::string_view name, std::string_view arm, int32_t side, OwnJoint elbow,
+                        OwnJoint fist) {
+    const Vec3 way = ge::detail::normalized(ge::detail::sub(joint(fist), joint(elbow)));
+    out.add(name, out.find(arm), PartKind::hand, side, joint(fist),
+            ge::detail::add(joint(fist), ge::detail::mul(way, kHandM)));
+  };
+  hand("hand.r", "fore.r", -1, OwnJoint::elbow_r, OwnJoint::fist_r);
+  hand("hand.l", "fore.l", 1, OwnJoint::elbow_l, OwnJoint::fist_l);
+  const auto foot = [&](std::string_view name, std::string_view shin, int32_t side, OwnJoint at) {
+    out.add(name, out.find(shin), PartKind::foot, side, joint(at),
+            ge::detail::add(joint(at), {kFootM, -kFootDropM, 0}));
+  };
+  foot("foot.r", "shin.r", -1, OwnJoint::foot_r);
+  foot("foot.l", "shin.l", 1, OwnJoint::foot_l);
+  add_gear(out, "gun", "hand.r", gun);
+  add_gear(out, "axe", "chest", axe);
+  return true;
+}
+
+}  // namespace shooters_edge::client

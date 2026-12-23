@@ -63,7 +63,6 @@ constexpr double kDusk = 0.06, kRoundShare = 0.5;
 // What a frame's vertices take up round the model's own origin.
 struct Extent {
   std::array<float, 3> middle = {0, 0, 0}, half = {0, 0, 0};
-  float farthest = 0;  // the vertex farthest from the origin
 };
 
 Extent extent_of(std::span<const float> xyz) {
@@ -75,7 +74,6 @@ Extent extent_of(std::span<const float> xyz) {
       least[k] = std::min(least[k], xyz[k]);
       most[k] = std::max(most[k], xyz[k]);
     }
-    e.farthest = std::max(e.farthest, std::hypot(xyz[0], xyz[1], xyz[2]));
   }
   for (size_t k = 0; k < 3; ++k) {
     e.middle[k] = 0.5f * (least[k] + most[k]);
@@ -398,24 +396,19 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
 
 void pose_box(const gr::MorphModel& shape, const gr::MorphPose& pose, float lo[3], float hi[3]) {
   const uint32_t shown = pose.blend < 0.5f ? pose.frame_a : pose.frame_b;
-  // A frame past the shape's own is a body falling limp: the ball it turns in, whichever way.
-  const bool limp = shown >= shape.positions.size();
   const Extent e =
-      shape.positions.empty() ? Extent{} : extent_of(shape.positions[limp ? 0 : shown]);
-  std::array<float, 3> middle = {0, 0, 0}, half = {e.farthest, e.farthest, e.farthest};
-  if (!limp) {
-    // Each side of its box turned: together they are the box round the turned one.
-    const float* q = pose.rotation;
-    const ge::core::Quat turn = {double{q[0]}, double{q[1]}, double{q[2]}, double{q[3]}};
-    half = {0, 0, 0};
-    for (size_t side = 0; side < 3; ++side) {
-      const ge::core::Vec3 way = ge::core::rotate(
-          turn, {side == 0 ? 1.0 : 0.0, side == 1 ? 1.0 : 0.0, side == 2 ? 1.0 : 0.0});
-      const std::array<double, 3> to = {way.x, way.y, way.z};
-      for (size_t k = 0; k < 3; ++k) {
-        middle[k] += float(to[k]) * e.middle[side];
-        half[k] += float(std::fabs(to[k])) * e.half[side];
-      }
+      shape.positions.empty() ? Extent{} : extent_of(shape.positions[shown]);
+  std::array<float, 3> middle = {0, 0, 0}, half = {0, 0, 0};
+  // Each side of its box turned: together they are the box round the turned one.
+  const float* q = pose.rotation;
+  const ge::core::Quat turn = {double{q[0]}, double{q[1]}, double{q[2]}, double{q[3]}};
+  for (size_t side = 0; side < 3; ++side) {
+    const ge::core::Vec3 way = ge::core::rotate(
+        turn, {side == 0 ? 1.0 : 0.0, side == 1 ? 1.0 : 0.0, side == 2 ? 1.0 : 0.0});
+    const std::array<double, 3> to = {way.x, way.y, way.z};
+    for (size_t k = 0; k < 3; ++k) {
+      middle[k] += float(to[k]) * e.middle[side];
+      half[k] += float(std::fabs(to[k])) * e.half[side];
     }
   }
   for (size_t k = 0; k < 3; ++k) {

@@ -360,7 +360,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
                                .dead = fx.own_dead,
                                .own = fx.has_own ? &fx.own : nullptr,
                                .models = fx_state.models,
-                               .ragdolls = fx_state.models ? &fx_state.models->ragdolls : nullptr,
+                               .fallen = fx_state.models ? &fx_state.models->fallen.bodies : nullptr,
                                .things = cl::death_view_drawn(death_cam)};
     const bool own_eyes = behind <= cl::kOwnFigureUnits;
     if (own_eyes && cl::death_view_draws_own(game_cvars.session.death_cam, death))

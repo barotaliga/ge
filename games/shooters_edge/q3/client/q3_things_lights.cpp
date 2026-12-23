@@ -173,8 +173,11 @@ bool Q3Things::read(const ThingsRead& r) {
   looks_.read(r);
   wound_hole_ = q3_material_of(r, "gfx/damage/bullet_mrk");
   wound_stain_ = q3_material_of(r, "bloodMark");
-  gore_flesh_ = q3_material_of(r, "models/gibs/gibs");  // the game's own sheet of flesh and bone
-  gore_kept_.clear();                                   // built against the last map's materials
+  fallen_.read(r);
+  for (Figure& fig : figures_) {
+    const cc::Q3FigureAsk ask = cc::q3_figure_ask_of(fig.key);
+    fig.fallen = fallen_.add_look(fig.files, fig.look, ask.model, ask.head_model);
+  }
 
   // A figure may be drawn twice over (a shell, or a second view's level of detail).
   Size all = figure_size_;
@@ -188,8 +191,7 @@ bool Q3Things::read(const ThingsRead& r) {
   all += bases_.room();
   all += looks_.room();
   all += Size{2, uint32_t(4 * kMostWounds), uint32_t(6 * kMostWounds)};  // a hole and a stain each
-  all += figure_size_.times(kGorePieceRoom);  // r_gore's torn pieces, each a figure folded
-  all += Size{1, kGoreCapVerts, kGoreCapVerts}.times(kGorePieceRoom);  // and their caps
+  all += Q3Fallen::room(figure_size_);
   room_.meshes = all.meshes;
   room_.vertices = all.vertices;
   room_.indices = all.indices;

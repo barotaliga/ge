@@ -71,8 +71,7 @@ footprint as far as it can, nothing through the floor.
   points, resting on the left hand. So `gun` points where the figure aims, both hands are on it in
   every living frame, and they stay about as far apart as they stand in `stand1` (33 to 55 cm). In a
   death the right hand keeps its weapon for the first half (the gun, or the axe in `axdeth`) and
-  then lets it go, never through the floor: a body that turns limp a third of the way through its
-  death (`v_ragdoll_start`) then falls with the weapon in its hand. A weapon let go follows `gun`.
+  then lets it go, never through the floor. A weapon let go follows `gun`.
 
 ## Bones
 
@@ -89,10 +88,9 @@ A gibbed player's head is cut out by `head`; what starts with `pauld`, `upper`, 
 left out of your own body when you look down. The rest are the maker's: `warden` has 26 (the trunk,
 the limbs, hanging cloth front and back, tassets, shoulder plates, the gun and the axe).
 
-**Limp bodies.** With ragdolls on (`v_ragdoll`), a killed figure falls on this skeleton: the joints
-above are the limp body's, each bends as far as the 143 frames bend it and a little more, a vertex
-goes with the limb it weighs most to, and the gun and the axe go stiffly with the limb they touch.
-Of the maker's own bones, `chest` and `pauld...` go with the chest and all others with the hips.
+**Fallen bodies.** With ragdolls on (`v_ragdoll`), a killed figure falls on this skeleton: the joints
+above are the body's, each bends as a living joint does, a vertex goes with the limb whose motion
+carries it, and the gun and the axe are gear: he lets them go as he dies.
 So weight a limb's plates to one bone,
 blend only at joints, and pose the deaths within what a living joint can do.
 
@@ -129,5 +127,5 @@ is a lighter build of the same design, not this file.
 `tests/classic_own_figure_test.cpp` holds a figure to the counts, the box, the lying deaths, the
 hands and the dyes; the `se-vweps` lab (`--game=<base>/id1 --figure=<name>`) draws every weapon in
 its hands on a real map, plain and carried, and through runs, shots, pains and deaths.
-`tests/shooters_edge_own_rig_test.cpp` holds the limp body to the skeleton and the weapon to the
-hand, and the `se-deaths` lab (`--cvars="v_ragdoll 1; r_player_model <name>"`) films a death.
+`tests/shooters_edge_own_skeleton_test.cpp` holds the fallen body to the skeleton and its weapons as
+gear, and the `se-deaths` lab (`--cvars="v_ragdoll 1; r_player_model <name>"`) films a death.

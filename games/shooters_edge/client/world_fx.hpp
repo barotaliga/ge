@@ -146,11 +146,8 @@ struct FxSwitches {
   double blood_amount = 1;
   // r_blood_gibs: the blood a body bursting apart throws, 1 a body's own (world_fx_blood.cpp).
   double blood_gibs = 1;
-  // v_ragdoll_gibs under v_ragdoll: a limp body shot again bursts into pieces
-  // (world_fx_corpses.cpp).
-  bool ragdoll_gibs = false;
-  // r_gore under v_ragdoll_gibs: a body that bursts is torn from its own model (ragdoll_gore.hpp).
-  bool gore = false;
+  // v_ragdoll: the dead fall as bodies and tear into their own pieces (world_fx_corpses.cpp).
+  bool ragdolls = false;
   // r_respawns: an item about to come back drawn as a blue hologram filling in to solid
   // (shooters_edge/classic/enhance/hologram.hpp); off, it appears at once.
   bool respawns = false;
@@ -331,63 +328,53 @@ struct FxState {
   std::vector<WetFlash> wet_flashes;      // the flashes of the blasts under water, a moment each
   std::vector<HeldBeam> beams;            // the arc guns' beams, held or fading
   ThrownFire thrown;                      // the flamethrowers' fire (thrown_fire.hpp)
-  // The rounds that drew blood and the explosions of the last kBlowKeepS (ragdolls.hpp): what
-  // pushes a body falling limp.
-  std::vector<LimpBlow> blows;
+  // The rounds that drew blood and the explosions of the last kBlowKeepS (fallen_blows.hpp): what
+  // pushes a dead body.
+  std::vector<BodyBlow> blows;
   std::vector<SlugLine> slugs;  // the slug guns' lines of the last kSlugSameS: their blows beams'
-  // A map of brushes' tracer for the limp bodies' limbs (Quake II's family) and the rounds sent
+  // A map of brushes' tracer for the dead bodies' limbs (Quake II's family) and the rounds sent
   // as lines (Effect::line), built for the map it names on the first frame there.
-  std::shared_ptr<ge::brush::BrushTracer> ragdoll_brushes;
-  const ge::brush::Map* ragdoll_map = nullptr;
+  std::shared_ptr<ge::brush::BrushTracer> limb_brushes;
+  const ge::brush::Map* limb_map = nullptr;
   // The marks: the map they were made for, its faces as receivers, the pool.
   const ge::brush::Map* marked = nullptr;
   std::shared_ptr<const MarkFaces> receivers;
   ge::detail::DecalPool marks;
   ge::detail::ReceiverScratch receiver_scratch;  // the receivers' queries' (the cases' flight)
   Cases cases;                                   // the guns' spent cases (r_shells, shells.hpp)
-  // THE DEAD SHOT APART (v_ragdoll_gibs, world_fx_corpses.cpp): the pieces thrown, a slot of the
-  // pool each (`corpse_pool`), what each is drawn as; the bursts read so far (Ragdolls::bursts);
-  // and each burst body's entity, hidden while it still wears the model it burst in.
-  struct CorpsePiece {
-    int modelindex = 0;
-    float scale = 1;
-    double last[3] = {0, 0, 0};  // where it was a frame ago, engine m
-    double carry = 0;            // its blood trail's carry
-    uint32_t serial = 0;         // its pool slot's piece (0: none yet)
-    uint8_t strikes = 0;         // the blood spots it has left where it struck
+  // THE DEAD'S BLOOD (v_ragdoll, world_fx_corpses.cpp): the bodies' events read so far
+  // (FallenBodies::events), and what each body has left, by its serial.
+  struct BodyBlood {
+    struct Trail {
+      double last[3] = {0, 0, 0};  // where the piece was a frame ago, engine m
+      double carry = 0;
+      bool known = false;
+    };
+    std::array<Trail, ge::ragdoll::kMostParts> trail;  // by the piece's root part
+    double burst_t = 0;                                // when it first tore
+    bool burst = false;
+    uint8_t strikes = 0;  // the spots it has left where it struck
   };
-  ge::detail::DebrisPool corpse_pool;
-  std::vector<CorpsePiece> corpse_pieces;  // by the pool's slot
-  uint64_t bursts_seen = 0;
-  // A game whose rules gib their own dead (FxModule::gibs_its_dead): the server's pieces of a limp
-  // body it burst, unseen while they keep the model they came as (by entity), the places and
-  // moments such a body burst (pieces new near one are its), and each such body's own pieces'
-  // models (the server's head first), for its burst to throw as.
+  uint64_t fallen_seen = 0;
+  std::unordered_map<uint32_t, BodyBlood> body_blood;
+  // The server's pieces of a figure that has a body of ours, unseen while they keep the model they
+  // came as (by entity), and the places and moments such a figure was torn apart (pieces new near
+  // one are its).
   struct Claimed {
     int modelindex = 0;
     int body = 0;  // the entity of the burst body it is a piece of
   };
   std::unordered_map<int, Claimed> claimed;
-  // r_gore: the figures killed outright named for tearing last frame. One the drawer made no body
-  // for (its model's room for bodies full) gets the game's own pieces back.
-  std::vector<int> gore_asked;
+  // The figures named for tearing last frame. One that no body came of gets the game's own pieces
+  // back.
+  std::vector<int> torn_asked;
   struct Claim {
     sh::Vec3f at;
     double t = 0;
     int entity = 0;
-    bool ours = true;  // false: its pieces are the game's own again (no body torn for it)
+    bool ours = true;  // false: its pieces are the game's own again (no body came of it)
   };
   std::vector<Claim> claims;
-  struct OwnPieces {
-    double t = 0;
-    std::vector<int> models;
-  };
-  std::unordered_map<int, OwnPieces> own_pieces;
-  struct BurstHidden {
-    int modelindex = 0;
-    sh::Vec3f origin;  // where the game's corpse lay (map units): moved, it is another body
-  };
-  std::unordered_map<int, BurstHidden> burst_hidden;  // by entity
   std::vector<std::array<float, 3>> mark_light;  // each slot's light, whites, as it was pressed
   ge::render::MarkFire
       mark_fire;  // the hot marks' flames and smoke as they cool (render/mark_fire.hpp)
@@ -642,20 +629,18 @@ struct FxFrame {
   // The blood on each wounded body's skin this frame (r_blood), by entity: its wounds' soaked
   // patches and the runs down from them (render/morph.hpp's MorphBlood).
   std::vector<std::pair<int, ge::render::MorphBlood>> bloodied;
-  // The limp bodies' world (v_ragdoll, ragdolls.hpp): the blows of the last kBlowKeepS, and what
+  // The dead bodies' world (v_ragdoll, fallen.hpp): the blows of the last kBlowKeepS, and what
   // their limbs sweep through: the map's point hull (Quake's family) or its brushes (Quake II's);
-  // null both: no ragdolls.
-  std::vector<LimpBlow> blows;
+  // null both: no bodies.
+  std::vector<BodyBlow> blows;
   const ge::shooter::Hull* hull = nullptr;
   ge::brush::BrushTracer* brushes = nullptr;
-  // v_ragdoll_gibs: the damage after its death a limp body bursts at (RagdollWorld::burst_damage);
-  // 0 never (off, or a game whose rules gib their own dead).
+  // The damage since its death that tears a body apart (FallenWorld::burst_damage); 0 never (off,
+  // or a game whose rules gib their own dead).
   double burst_damage = 0;
-  // And the bodies a game whose rules gib their own dead burst this frame (their entities), for
-  // the bodies to burst by the blows that last reached them (RagdollWorld::burst_now).
+  // And the figures the game itself tore apart this frame, lying dead or killed outright (their
+  // entities): FallIn::gibbed.
   std::vector<int> burst_now;
-  // r_gore: the figures killed outright this frame (RagdollWorld::gore_kills).
-  std::vector<int> gore_kills;
   // The local player's own arrival (r_warps): s into it (below 0: none), and the colour of its
   // flash, the pack's teleport fog's brightest (sRGB-encoded), for the post pass's warp of the
   // whole view (render/post.hpp's `arrival_warp`, at FxSwitches::arrival).
@@ -683,7 +668,6 @@ struct FxFrame {
   const view::ViewSettings* held = nullptr;
   float held_shown = 1;      // the weapon in hand's warp: the local player's arrival
   bool rules_blend = false;  // the rules' own tint is what `blend` holds (above)
-  bool gore = false;  // r_gore: bursting bodies are torn from their own models (RagdollWorld::gore)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
   bool see_through = true;
   bool has_self = false;
@@ -699,7 +683,7 @@ struct FxFrame {
   bool own_dead = false;  // he is dead (the view's own word)
   bool unlit = false;     // a 46 map without the light laid on it (FrameThings::unlit)
   // v_deathcam rides his head: a game that draws its own figures (Quake III Arena's) draws his
-  // limp body from his own eyes, and writes where his head is into `own_head` (null: not asked).
+  // dead body from his own eyes, and writes where his head is into `own_head` (null: not asked).
   bool own_body = false;
   ThingsHead* own_head = nullptr;
   // Quake III Arena's frame sorted for a drawer (shooters_edge/q3/client/q3_scene.hpp), and each
@@ -825,7 +809,7 @@ struct FxScene {
 void bleed_fx(const FxScene& l, FxState& s, const Effect& e, const double p[3],
               const sh::Vec3f& eye_map, double floor_y, double t, FxFrame& out);
 // The blow of the blood message `e` at `p` (engine m), whatever r_blood draws: the round's way and
-// kind as bleed_fx works them out, kept in `s.blows` for the limp bodies (ragdolls.hpp).
+// kind as bleed_fx works them out, kept in `s.blows` for the dead bodies (fallen_blows.hpp).
 void note_blow(const FxScene& l, FxState& s, const Effect& e, const double p[3],
                const sh::Vec3f& eye_map, double t);
 // The floor what a wall's hit at `at` knocks loose comes down on (world y, m): the lowest met
@@ -969,18 +953,13 @@ void step_gib_blood(FxState& s, double t, FxFrame& out);
 // (m/s) thrown at `t` (r_blood_gibs under r_blood; nothing while either is off).
 void body_burst_blood(FxState& s, const double at[3], const double carry[3], double t,
                       FxFrame& out);
-// THE DEAD SHOT APART (v_ragdoll_gibs, client/world_fx_corpses.cpp): the limp bodies burst since
-// the last frame (Ragdolls::bursts) thrown into pieces with their blood, each burst body hidden,
-// the pieces flown, bounced, bleeding and drawn; and the damage the bodies burst at this frame
-// (FxFrame::burst_damage).
-void step_corpses(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
-// A game whose rules gib their own dead (Quake II's), v_ragdoll_gibs on: a limp body its server
-// burst this frame (its entity turned a piece) is named for bursting as ours do
-// (FxFrame::burst_now), and the server's pieces of it are taken out of the frame's models
-// (FxState::claimed): its burst throws the same models its own way. Under r_gore, in every game, a
-// figure killed outright (its entity turned its head) is named for tearing (FxFrame::gore_kills)
-// and the head and the pieces the game threw are taken out the same way; when no body could be
-// torn for it (kRagdollBodies of its model lie there already), they are shown again the next frame.
+// THE DEAD'S BLOOD (v_ragdoll, client/world_fx_corpses.cpp): what the bodies did since the last
+// frame (FallenBodies::events) as blood, their torn pieces' trails; and the damage a body tears at
+// this frame (FxFrame::burst_damage).
+void step_corpses(const FxScene& l, FxState& s, double t, FxFrame& out);
+// v_ragdoll: the figures whose entity their server turned a piece this frame, lying dead or killed
+// outright, are named for tearing (FxFrame::burst_now), and the server's pieces of them are taken
+// out of the frame's models (FxState::claimed); one that no body came of gets them back.
 void claim_server_gibs(const FxScene& l, FxState& s, double t, FxFrame& out);
 // The pieces stuck to a wall or the ceiling drawn where they stick (`out.models` moved), sliding
 // down and smearing, then falling back onto the game's own place.
@@ -1105,8 +1084,8 @@ struct FxModule {
   bool rules_tint = false;    // its rules tint the view themselves
   bool own_cases = false;     // the flash bit is not a shooter's flash: no cases of ours from it
   bool world_lasers = false;  // its world's beam entities drawn as lasers
-  // Its rules gib their own dead by the damage they take: no limp body of its bursts by ours
-  // (v_ragdoll_gibs, world_fx_corpses.cpp).
+  // Its rules gib their own dead by the damage they take: no body of its tears by our own
+  // count (world_fx_corpses.cpp).
   bool gibs_its_dead = false;
   // Its shots, blasts, bullets' hits, blood and spent cases reach this loop only for the enhanced
   // switches (r_trails, r_explosions, r_hits, r_blood, r_shells): with the switch off its own

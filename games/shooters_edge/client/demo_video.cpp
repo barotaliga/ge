@@ -777,7 +777,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
                   .dead = fx.own_dead,
                   .own = fx.has_own ? &fx.own : nullptr,
                   .models = fx_state.models,
-                  .ragdolls = &fx_state.models->ragdolls,
+                  .fallen = &fx_state.models->fallen.bodies,
                   .things = death_view_drawn(death_cam)},
                  at, view);
     }
