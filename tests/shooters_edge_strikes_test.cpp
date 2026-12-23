@@ -96,6 +96,30 @@ TEST(a_round_breaks_the_face_its_line_meets) {
   CHECK(std::abs(h.strike.floor_y) < 0.1);  // the hall's floor under it
 }
 
+TEST(hot_hits_light_the_room_and_near_ones_share_a_light) {
+  Stage s;
+  if (!s.map) return;
+  const auto hit = [&](const char* round, float x, double t) {
+    const ge::render::StrikeRound* r = ge::render::strike_round(round);
+    CHECK(r != nullptr);
+    if (r != nullptr) cl::strike_map(s.scene, s.state, {x, 200, 60}, {x, 383, 60}, *r, t, s.out);
+  };
+  hit("round.nail", 300, 1);  // hot, not white-hot: no light of its own
+  CHECK(s.state.glows.empty());
+  hit("round.plasma", 300, 1);
+  CHECK(s.state.glows.size() == 2);  // the flash in its colour, and its hole's orange
+  if (s.state.glows.size() != 2) return;
+  CHECK(s.state.glows[0].glow.rgb[2] > s.state.glows[0].glow.rgb[0]);
+  CHECK(s.state.glows[1].glow.rgb[0] > s.state.glows[1].glow.rgb[2]);
+  hit("round.plasma", 304, 1.05);  // beside it: lit anew, not once more
+  CHECK(s.state.glows.size() == 2 && s.state.glows[0].born == 1.05);
+  hit("round.plasma", 200, 1.05);
+  CHECK(s.state.glows.size() == 4);
+  s.out.lights.clear();
+  cl::scripted_lights(s.state, 1.5, s.out);  // the flashes over, the holes cooling
+  CHECK(s.out.lights.size() == 2);
+}
+
 TEST(a_nail_came_the_way_its_missile_flew_not_from_the_eye) {
   Stage s;
   if (!s.map) return;

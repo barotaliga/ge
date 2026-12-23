@@ -366,6 +366,7 @@ const gl::LabSpec kSpec{
      {"fire-frames", "0",
       "with --fire-film: 1 keeps every frame of it whole, shot-<view>-<n>.png (38 a second), to "
       "make a video of"},
+     {"film-width", "480", "with --fire-film: the film's width in pixels, up to --size's"},
      {"swim", "",
       "with --fire: vx,vy,vz in units/s the player is carried at through the frames from the "
       "view's place (a swimmer's wake and ripples on the water)"},

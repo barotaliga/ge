@@ -709,7 +709,9 @@ weapon out of the picture and raises the new one from low in the picture `r_view
 `r_viewmodel_fov` (across at 4:3, as `fov`), `r_viewmodel_x`/`r_viewmodel_y`/`r_viewmodel_z` (game units) and `r_viewmodel_sway`, the breath's `r_viewmodel_idle` (its
 share, 0 off), `r_viewmodel_idle_rate` (breaths a minute at rest) and `r_viewmodel_idle_exertion` (how much a
 run quickens and deepens it), `r_viewmodel_center` (1, the
-default: centred under the crosshair as the classic arena games hold it; 0 to the right) and
+default: centred under the crosshair as the classic arena games hold it, its raise capped so the eye
+never ends up inside it; 0 to the right; -1 to the left, drawn mirrored), `r_viewmodel_reload` (1: a set's `reload` clip once the
+weapon has been still after a shot) and
 `r_viewmodel_hands` (0: the weapon without the hands and arms it is built holding, the triangles
 `HeldModel::hand` marks, left out by `HeldDraw::hide_hands` on the GPU and `DrawLit::hidden` on
 the CPU). Every shot fires the engine's muzzle fire (§ Muzzle fire) from the muzzle the hand puts

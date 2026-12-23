@@ -51,6 +51,7 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/map_line.hpp"
+#include "shooters_edge/client/own_held.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
@@ -430,6 +431,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   // classic status bar as the window raises it.
   const bool in_hand = lab.arg("hand") == "1";
   cl::HeldState held;
+  cl::OwnHeld own_held;
   // The played game's adapter draws: Quake II's when `--game` is its base folder.
   const cl::GameAdapter& draw_game =
       folder.ends_with("/" + std::string(ge::classic::content::find_profile("q2")->base_dir))
@@ -444,6 +446,14 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         cl::load_worn_held(draw_game, remix, library.empty() ? remix.files : files, {}, weapons);
     if (library.empty()) std::swap(files, remix.files);
     if (!held.hand.at_eye) lab.note("no weapon is drawn: the game's held weapons did not load");
+    // `--cvars="r_weapon_models forge"`: ours in the hand, on both sides (own_held.hpp).
+    const std::string ours[] = {lab.arg("models")};
+    cl::held_for_world(own_held, looks[1].weapon_models, draw_game, remix.wears_items(), ours,
+                       weapons);
+    if (!own_held.models.empty()) {
+      weapons = own_held.models;
+      held.hand.at_eye = false;
+    }
   } else if (warp && !shooters_edge::view::load_weapon_models(lab.arg("models"), weapons, &error)) {
     lab.note("no weapon is drawn: " + error);
   }
@@ -845,9 +855,11 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       size_t cases_most = 0;  // the most spent cases out at once during the film (anyone's)
       // The film's hand throws its spent cases as the window's does (r_shells, the enhanced look).
       cl::HeldFire held_fire;
-      if (fire_film > 0 && in_hand && held.hand.at_eye) {
+      if (fire_film > 0 && in_hand && (held.hand.at_eye || !own_held.models.empty())) {
         std::string fire_error;
-        if (!cl::load_held_fire(held_fire, &fire_error, draw_game.game->held_weapons))
+        if (!cl::load_held_fire(held_fire, &fire_error,
+                                held.hand.at_eye ? draw_game.game->held_weapons
+                                                 : std::span<const std::string_view>()))
           lab.note("no muzzle fire in the shot's film: " + fire_error);
       }
       sh::MoveCmd cmd;
@@ -884,9 +896,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         }
         if (fire_film > 0) cases_most = std::max(cases_most, fx_state.cases.about.size());
         // --fire-film: the shot in the enhanced look, a frame every other host frame (1/38 s):
-        // the flash, the kick, a spent case thrown out and landing.
-        // Every host frame is drawn, kept or not: a hit is in its own frame alone, and the drawer
-        // must be shown it to leave its mark.
+        // the flash, the kick, a spent case thrown out and landing. The odd ones are kept: the
+        // muzzle's fire lives a frame or two and has no size yet on the shot's own. Every host
+        // frame is drawn, kept or not: a hit is in its own frame alone, and the drawer must be
+        // shown it to leave its mark.
         if (i < fire_film) {
           ge::render::FrameView on = cl::frame_view(l, shown, 0, t, 0);
           on.shift_y = 0;
@@ -904,7 +917,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
           const auto drawn_from = std::chrono::steady_clock::now();
           cl::draw_world(*device, *world[1], on, fx, in_hand && hand.drawn ? &hand : nullptr, 0.013,
                          {}, out.view);
-          if (i % 2 == 0) {
+          if (i % 2 == 1) {
             const ge::gpu::Image fi = ge::gpu::read_now(*device, out);
             // The frame's cost, drawn and read back, over the film's second half (its wakes grown).
             if (i >= fire_film / 2) {
@@ -920,7 +933,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
               lab.attach("shot-" + std::to_string(v) + "-" + n + ".png", gl::encode_png(whole),
                          gl::Det::measured);
             }
-            shot_film.push_back(gl::shrink(whole, 480));
+            shot_film.push_back(gl::shrink(whole, static_cast<int>(lab.arg_num("film-width"))));
             shot_names.push_back(ge::core::num::to_fixed(i * 0.013, 2) + " S");
           }
         }

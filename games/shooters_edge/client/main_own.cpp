@@ -168,7 +168,6 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   auto& game_start = r.early.game_start;
   auto& gpu_debug = r.early.gpu_debug;
   auto& h = r.h;
-  auto& held_fire = r.late.held_fire;
   auto& hud = r.hud;
   auto& in_hand = r.late.in_hand;
   auto& listen = r.early.listen;
@@ -200,7 +199,6 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   auto& view_settings = r.early.view_settings;
   auto& voice = r.voice;
   auto& w = r.w;
-  auto& weapons = r.late.weapons;
   auto& win = r.early.win;
   auto& world = r.world;
   auto& world_current = r.late.world_current;
@@ -373,16 +371,17 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   // See-through liquids where the server allows them (its `watervis`).
   fx.see_through =
       listen.server == nullptr || shooters_edge::look::watervis_allowed(listen.server->serverinfo);
+  const auto set = hand_set(r);
   // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
   in_hand.show =
       listen.server != nullptr ? cl::quick_show(controls.quick, cl::status_of(listen, t), t) : -1;
   // The classic look's weapon moves as the game first moved it (view/hand.hpp).
   view_settings.classic = ge::classic::look::look_of(picture) == ge::classic::look::Look::classic;
   view_settings.classic_lift = shooters_edge::view::classic_gun_lift(hud.viewsize);
-  auto hand = cl::step_held(listen, shown, in_hand, view_settings, weapons, drawn_t, drawn_dt);
+  auto hand = cl::step_held(listen, shown, in_hand, view_settings, set.models, drawn_t, drawn_dt);
   if (listen.server != nullptr) cl::quick_hand(controls.quick, hand);
   // The hand's flash lit (r_muzzleflash 1), its fire (r_muzzleflash_smoke) and cases (r_shells).
-  cl::hand_fx(fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
+  cl::hand_fx(fx_state, set.fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
               &listen.sounds, cl::kMostListenSounds);
   cl::own_muzzle_fx(r.late.own_hand, cl::fx_of(adapter.game->id), cl::world_own_muzzle(world.get()),
                     view, fx_state, fx);

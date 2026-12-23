@@ -77,6 +77,19 @@ constexpr float kAmbientShare = 0.75f;  // of the floor's light, from every side
 
 constexpr float kShadeShare = 0.6f;  // and from above and ahead
 
+// A material's light eased past kMaterialKnee (world_models.hpp), its colour kept.
+void ease_material_light(gr::MorphDraw& g) {
+  float top = 0;
+  for (int c = 0; c < 3; c++) top = std::max(top, g.ambient[c] + g.shade[c]);
+  if (top <= kMaterialKnee) return;
+  const float past = top - kMaterialKnee;
+  const float eased = kMaterialKnee + past / (1 + past / (kMaterialMost - kMaterialKnee));
+  for (int c = 0; c < 3; c++) {
+    g.ambient[c] *= eased / top;
+    g.shade[c] *= eased / top;
+  }
+}
+
 constexpr float kRelightUnits = 1;  // a move that takes the light again
 
 // How far from a lamp toward a model its line to the model starts (units): a torch's light stands
@@ -292,6 +305,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   if (!morphs.empty()) {
     m.has_morph = gr::create_morph(d, pipelines, m.morph, frame, morphs, read.ramps,
                                    m.skin_files.empty() ? 0 : uint32_t(kSkinSlots));
+    m.room_in_morph = false;
     if (!m.has_morph)
       ge::core::output::status(
           "shooters_edge: the models' skins do not fit the atlas; models not drawn");
@@ -571,8 +585,8 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     models::forced_colours(m.skin_choice, p.side, &g.tint[0], &g.tint[1]);
     g.skin = worn.model;
     g.material = in_place.relief;
-    const bool own_copies = in_place.relief && k.worn_material;  // a material's own smaller ones
-    if (k.worn_texels_m > 0 && worn.model == k.worn && in_place.view_px > 0 && !own_copies) {
+    const bool by_material = k.worn_material && in_place.relief;
+    if (k.worn_texels_m > 0 && worn.model == k.worn && in_place.view_px > 0 && !by_material) {
       const double off = std::hypot(w[0] - view.eye[0], w[1] - view.eye[1], w[2] - view.eye[2]);
       const double px_m = in_place.view_px / (2 * std::tan(view.fov_y / 2) * std::max(off, 0.1));
       g.skin += uint32_t(ge::classic::own_picture_step(k.worn_texels_m, px_m));
@@ -754,6 +768,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       g.shade_back = 0;
       g.self_shadow = 0;
     }
+    if (by_material && !p.full_bright && fullbright == 0) ease_material_light(g);
     g.outdoor = 0;
     // Quake II's software renderer has no glowing texels on a model (its colour map keeps no
     // fullbright colours), so its skins' marks stay as lit as the rest of the skin. A figure or an
