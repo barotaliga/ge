@@ -1,6 +1,6 @@
 // What a step of the plan means in the level, and when it is done (rtcw_tester_step.hpp).
 //
-// ge:summary The step under way: the entity it names, the box he goes to, whether it is done
+// ge:summary The tester's step under way: the entity it names, the box he goes to and what ends it
 // ge:keywords rtcw tester plan step goal trigger switch use-area breakable alarm-box done
 // ge:skill shooter bots
 // ge:test tests/rtcw_tester_test.cpp

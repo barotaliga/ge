@@ -11,6 +11,7 @@
 #include <span>
 
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
@@ -25,6 +26,7 @@ namespace {
 
 constexpr float kSees = 3000, kKnifeReach = 40;
 constexpr float kFar = 500, kFarStill = 350;  // where the far guns come out, and go away again
+constexpr float kHears = 500;                 // how near a tough one is for him to be ready for it
 constexpr float kNotNoticed = 900, kUponHim = 160;  // whom a quiet man fights: within these
 constexpr float kAtGun = 0.35f, kFought = 0.8f;
 constexpr float kCrouchedLift = 8, kChest = 0.4f, kInside = 4;
@@ -39,7 +41,7 @@ constexpr int32_t kHurt = 35, kHideMs = 2500, kHideReloadMs = 5000, kHideAgainMs
 constexpr int32_t kHosedMs = 300, kHosedAgainMs = 1000;  // hit that lately; and a look out at it
 constexpr float kStrayAt = 8192;                         // the range a gun's stray is given at
 constexpr int32_t kStout = 160, kGiant = 600;            // over a guard, a walking corpse
-constexpr float kBlast = 320, kBlastStill = 240;         // where a rocket does him no harm
+constexpr float kBlast = 240, kBlastStill = 215;         // where a rocket does him no harm
 constexpr float kArms = 180;                             // how near hands are a danger,
 constexpr float kShocks = 280;                           // and one that shocks all about it
 constexpr float kComesFrom = 1200;                       // from where it is soon upon him
@@ -231,6 +233,16 @@ bool rtcw_tester_scoped(int32_t weapon) {
   return gun != nullptr && gun->scoped;
 }
 
+int32_t rtcw_tester_expects(const RtcwGameRules& r, int32_t slot) {
+  int32_t most = 0;
+  for (int32_t i = 0; i < kRtcwGameClients; ++i) {
+    if (i == slot || !enemy(r, i) || r.campaign.moods[size_t(i)].enemy != slot) continue;
+    if (sh::length(chest(r, i) - chest(r, slot)) > kHears) continue;
+    most = std::max(most, r.game.clients[size_t(i)].stats[gc::kRtcwStatMaxHealth]);
+  }
+  return most;
+}
+
 sh::Vec3f rtcw_tester_sway(const RtcwGameRules& r, const gc::RtcwPlayerState& ps) {
   if (!rtcw_tester_scoped(ps.weapon)) return {};
   return gc::rtcw_sp_sway({}, ps.aim_spread, r.game.level_time);
@@ -363,6 +375,8 @@ sh::Vec3f rtcw_tester_dodges(const RtcwGameRules& r, int32_t slot) {
 }
 
 bool rtcw_tester_short_of(const gc::RtcwPlayerState& ps, int32_t weapon) {
+  // He throws nothing.
+  if (const gc::RtcwCharge* c = gc::rtcw_sp_charge(weapon); c != nullptr && c->thrown) return false;
   const int32_t of = gc::rtcw_sp_ammo_slot(weapon);
   const int32_t few = gc::rtcw_sp_weapon(weapon).ammo_most / kFewRounds;
   return std::ranges::any_of(kFarGuns, [&](int32_t gun) {

@@ -24,7 +24,7 @@ struct Blade {
 };
 }  // namespace
 
-void grow_blades(Marks& marks, const Structure& s, const Plane& where, int scale, uint32_t seed) {
+void grow_blades(Marks& marks, const Ground& s, const Plane& where, int scale, uint32_t seed) {
   const int tw = s.grain.l.w, th = s.grain.l.h, w = tw * scale, h = th * scale;
   const Plane l = shrunk(s.drawing.l, scale), a = shrunk(s.drawing.a, scale),
               b = shrunk(s.drawing.b, scale);

@@ -144,9 +144,9 @@ int plunge_liquid(Liquids& liquids, LiquidWading& wading, double x, double y, do
 void liquid_splash(const Liquids& liquids, int index, const double at[3], double strength,
                    uint32_t seed, std::vector<Particle>& out);
 
-// THE CPU TWIN of the shader's surface (liquid.wgsl's `wade_at`): at plan point (x, z) at `t_s`,
-// over `stamps` with `look`'s waves: the height over the level (m) and the share of torn crust
-// (open melt, 0..1). `rings` false leaves the rings out (what the surface's vertices take).
+// THE CPU TWIN of the shader's surface (`wade_at` in wgsl/liquid_wade.wgsl): at plan point (x, z)
+// at `t_s`, over `stamps` with `look`'s waves: the height over the level (m) and the share of torn
+// crust (open melt, 0..1). `rings` false leaves the rings out (what the surface's vertices take).
 struct WadeAt {
   double height_m = 0;
   double open = 0;

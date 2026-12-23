@@ -22,6 +22,7 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/client/acid_ear.hpp"
 #include "shooters_edge/client/acid_things.hpp"
+#include "shooters_edge/client/lava_ear.hpp"
 #include "shooters_edge/client/world_extras.hpp"
 #include "water/entry.hpp"
 #include "water/wake.hpp"
@@ -35,6 +36,7 @@ struct WorldExtras {
   const shooters_edge::look::Stops* stops = nullptr;
   bool flames_drawn = true;  // r_drawflame
   ge::brush::app::LiquidRows rows;
+  double water_lit = 1;  // the game's (GameProfile::water_lit)
   ge::brush::app::LiquidWorld world;
   // Each water body's top and underside as the map has them (surface_of), made when first asked.
   std::vector<std::array<std::optional<ge::brush::app::PoolSurface>, 2>> surfaces;
@@ -53,15 +55,8 @@ struct WorldExtras {
   ge::render::Liquids liquids;
   ge::render::LiquidWading wading;  // the players' tracks through the lava and the slime (r_wade)
   std::vector<ge::render::LiquidWader> waders;  // this frame's
-  // The things not players last seen (a ball of lava hurled out of it, a grenade): where, and
-  // whether in lava, so one crossing the surface is a plunge (wade_extras).
-  struct Thrown {
-    int entity = 0;
-    ge::shooter::Vec3f origin;
-    bool in = false;
-    bool seen = false;
-  };
-  std::vector<Thrown> thrown;
+  std::vector<ge::render::LiquidWader> waded;   // the frame before's, at `waded_t`
+  double waded_t = -1e300;
   struct Splash {
     int body = 0;
     double at[3] = {0, 0, 0};
@@ -93,6 +88,7 @@ struct WorldExtras {
   // to the draw as the frame is prepared.
   std::vector<std::pair<int, int>> rung;
   std::vector<ge::brush::app::Kind> liquid_kinds;  // each liquid slot's: kLava or kSlime
+  std::vector<uint8_t> liquid_moves;  // 1 for a slot's pool that a map raises or drains
   double own_light = 1;  // the gain the liquids' own light stands staged at (own_light_gain)
   ge::render::Flames flames;
   std::vector<ge::render::Flame> fires;
@@ -105,10 +101,14 @@ struct WorldExtras {
   std::vector<AcidPool> pools;  // this frame's slimes
   AcidWatch acid;
   AcidEars ears;
+  std::vector<AcidPool> lavas;  // this frame's lavas, what is in them, their sound (hear_extras)
+  AcidWatch molten;
+  LavaEars lava_ears;
   double heard_t = -1e300;  // the frame acid_extras last ran for
 };
 
-// This frame's slimes as the renderer draws them, into `x.pools` (world_extras_acid.cpp).
-void find_slimes(WorldExtras& x);
+// This frame's slimes and lavas as the renderer draws them, into `x.pools` and `x.lavas`
+// (world_extras_acid.cpp).
+void find_pools(WorldExtras& x);
 
 }  // namespace shooters_edge::client

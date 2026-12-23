@@ -128,6 +128,10 @@ ScenePicture prepare_picture(const assets::Image& src, bool mipmaps, bool picmip
 
 // One stored light colour (three bytes) shifted up `bits`, the hue kept past 255.
 void lift_light(const uint8_t in[3], int bits, uint8_t out[3]);
+
+// RGBA8 texels' colours brightened by `gamma` as MaterialLook::picture_gamma says, their alpha as
+// it was; 1 leaves every byte.
+void brighten_picture(std::span<uint8_t> rgba, float gamma);
 // A light's colour made grey in place: each channel its brightest one's level (as bright as the
 // software renderers showed a coloured light).
 void grey_light(float rgb[3]);

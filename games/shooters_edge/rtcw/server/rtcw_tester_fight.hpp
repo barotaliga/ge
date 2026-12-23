@@ -61,6 +61,9 @@ std::vector<sh::Vec3f> rtcw_tester_watchers(const RtcwGameRules& r, int32_t slot
 int32_t rtcw_tester_gun(const ge::classic::RtcwPlayerState& ps, float away,
                         RtcwTesterManner manner = RtcwTesterManner::kLoud, int32_t stands = 0,
                         bool still = true, bool comes = false);
+// How much the toughest enemy near `slot` stands who is after him: he hears it before he sees it,
+// and the big gun takes too long to come out once they meet.
+int32_t rtcw_tester_expects(const RtcwGameRules& r, int32_t slot);
 // How far a scope held to his eye has swung off his view just now, in degrees; he sees it do so.
 sh::Vec3f rtcw_tester_sway(const RtcwGameRules& r, const ge::classic::RtcwPlayerState& ps);
 // How far he can step `way`, his feet on a floor where he comes to rest; 0 where there is none.

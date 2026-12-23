@@ -175,7 +175,6 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   auto& adapter = r.adapter;
   auto& world = r.world;
   auto& win = r.early.win;
-  auto& weapons = r.late.weapons;
   auto& view_settings = r.early.view_settings;
   auto& view_from = r.early.view_from;
   auto& told = r.late.told;
@@ -199,7 +198,6 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   auto& mouse = r.late.mouse;
   auto& kDemoSettle = r.kDemoSettle;
   auto& in_hand = r.late.in_hand;
-  auto& held_fire = r.late.held_fire;
   auto& held = r.late.held;
   auto& w = r.w;
   auto& h = r.h;
@@ -543,6 +541,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   bench_fx.xray = watching ? &playback.xray : nullptr;  // demo_xray: never a live player's
   // See-through liquids on a joined server where its `watervis` allows; a demo always may.
   bench_fx.see_through = !drawn_remote || shooters_edge::look::watervis_allowed(ds.serverinfo);
+  const auto set = hand_set(r);
   // The quick weapon's preview held in place of the game's weapon (quick_fire.hpp).
   in_hand.show = drawn_remote ? cl::quick_show(controls.quick, cl::demo_status(ds, t), t) : -1;
   in_hand.recording = watching;  // r_viewmodel_lastfired
@@ -550,10 +549,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   view_settings.classic = ge::classic::look::look_of(picture) == ge::classic::look::Look::classic;
   view_settings.classic_lift = shooters_edge::view::classic_gun_lift(hud.viewsize);
   auto hand =
-      cl::step_demo_held(ds, in_hand, view_settings, weapons, view, fx_t, fx_dt, &demo_eyes);
+      cl::step_demo_held(ds, in_hand, view_settings, set.models, view, fx_t, fx_dt, &demo_eyes);
   if (drawn_remote) cl::quick_hand(controls.quick, hand);
   // The hand's flash lit, its fire and cases, as on a map played here (r_muzzleflash...).
-  cl::hand_fx(bench_fx_state, held_fire, hand, picture.muzzle_flash == 1, view.time_s, fx_t,
+  cl::hand_fx(bench_fx_state, set.fire, hand, picture.muzzle_flash == 1, view.time_s, fx_t,
               bench_fx);
   cl::own_muzzle_fx(r.late.own_hand, cl::fx_of(adapter.game->id), cl::world_own_muzzle(world.get()),
                     view, bench_fx_state.on.muzzles, bench_fx);

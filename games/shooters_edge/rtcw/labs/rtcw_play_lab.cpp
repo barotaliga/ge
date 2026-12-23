@@ -265,8 +265,9 @@ class Saves {
     if (kept_.empty()) return false;
     const auto spent = [&] { return kept_.size() > 1 && kept_.back().tries >= kTriesOfOne; };
     if (spent()) {
-      setbacks_ = std::min(setbacks_ + 1, kMostBack);
-      for (int back = 0; back < setbacks_ && kept_.size() > 1; ++back) kept_.pop_back();
+      ++setbacks_;
+      const int far = std::min(setbacks_, kMostBack) + setbacks_ / kFurtherAfter;
+      for (int back = 0; back < far && kept_.size() > 1; ++back) kept_.pop_back();
     }
     while (spent()) kept_.pop_back();
     Kept& kept = kept_.back();
@@ -285,7 +286,8 @@ class Saves {
   static constexpr int32_t kSaveEveryMs = 10'000, kSaveQuietMs = 1500, kSaveHurtMs = 60'000;
   static constexpr int32_t kSaveHealth = 50, kSaveLeast = 30, kSecondThoughtMs = 900;
   static constexpr int kTriesOfOne = 4;
-  static constexpr int kMostBack = 2;  // more, and a hard level's end sends him to its start
+  // More, and a hard level's end sends him to its start; one that stays lost takes a longer run-up.
+  static constexpr int kMostBack = 2, kFurtherAfter = 8;
   struct Kept {
     std::vector<uint8_t> bytes;
     sv::RtcwTester tester;
@@ -325,14 +327,18 @@ void say_command(const Play& p, const gc::RtcwCommand& cmd) {
   const sv::RtcwWayPoint to = t.way_at < t.way.size() ? t.way[t.way_at] : sv::RtcwWayPoint{};
   std::printf(
       "%6d at %.0f %.0f %.0f to %.0f %.0f %.0f gait %d keys %d %d %d on %d view %.0f "
-      "speed %.0f %.0f %.0f flags %x for %d fires %d gun %d spread %d foe %d\n",
+      "speed %.0f %.0f %.0f flags %x for %d fires %d gun %d spread %d health %d\n",
       p.rules->game.level_time, double(ps.origin[0]), double(ps.origin[1]), double(ps.origin[2]),
       double(to.at.x), double(to.at.y), double(to.at.z), int(to.gait), int(cmd.forward_move),
       int(cmd.right_move), int(cmd.up_move), ps.ground_entity, double(t.view.y),
       double(ps.velocity[0]), double(ps.velocity[1]), double(ps.velocity[2]),
       static_cast<unsigned>(ps.move_flags), ps.move_time, int(cmd.buttons & gc::kRtcwButtonAttack),
-      ps.weapon, ps.aim_spread,
-      t.enemy >= 0 ? p.rules->game.clients[size_t(t.enemy)].stats[gc::kRtcwStatHealth] : 0);
+      ps.weapon, ps.aim_spread, ps.stats[gc::kRtcwStatHealth]);
+  if (t.enemy < 0) return;
+  const gc::RtcwPlayerState& foe = p.rules->game.clients[size_t(t.enemy)];
+  std::printf("%6d foe %d at %.0f %.0f %.0f health %d gun %d\n", p.rules->game.level_time, t.enemy,
+              double(foe.origin[0]), double(foe.origin[1]), double(foe.origin[2]),
+              foe.stats[gc::kRtcwStatHealth], foe.weapon);
 }
 
 // Whether the level has let him go, to the next or to the game's end.

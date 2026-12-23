@@ -1,127 +1,108 @@
-# The grenade launcher's builder (held weapon 6): a six-shot revolver launcher. A big fluted drum
-# turning on its axle beneath a short wide-bore barrel; the barrel's ribbed handguard and the
-# flip-up ladder sight on the top strap; the frame round the drum; a pistol grip for the right hand
-# and a vertical foregrip for the left; a folding tube stock; and a pouch of spare grenades on the
-# left side (the side the player sees).
+# The grenade launcher's builder (held weapon 6), in the forge style (../../STYLE.md): a fat DRUM of
+# five chambers, a grenade's green nose in each, behind one short wide barrel. Its outline: round
+# in the middle and stubby.
 #
-# THE CLIP `fire`: the kick, then the drum turns one chamber on (60 deg) in the 0.6 s between
-# shots.
+# THE CLIP `fire`: the kick, then the drum turns one chamber on in the 0.6 s between shots.
 #
-# ge:summary The grenade launcher's Blender builder: the revolving drum, barrel, sight, grips, clip
-# ge:keywords grenade-launcher revolver drum six-shot ladder-sight foregrip builder blender clip
-# ge:skill held-weapons assets render
-
+# ge:summary The grenade launcher's Blender builder: the drum of five, the short wide barrel, the clip
+# ge:keywords grenade-launcher drum five-chamber wide-barrel forge builder blender clip
+# ge:skill held-weapons original-assets
 import math
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "..", "..")]
 
 from mathutils import Matrix  # noqa: E402
 
 import ge_asset  # noqa: E402
+import forge  # noqa: E402
 import weapon_kit as wk  # noqa: E402
 
-data, out = ge_asset.start()
-kit = wk.Kit(data, "grenade_launcher")
-kit.stance = 35.0
+BORE_Z = 0.092
+DRUM_R = 0.068
+CHAMBER = 0.040  # each chamber's axis from the drum's
+DRUM_Z = BORE_Z - CHAMBER  # the top chamber lines up with the barrel
+CHAMBERS = 5
 
-polymer = wk.surface("polymer", (0.050, 0.052, 0.048), mottle=0.15, mottle_scale=50,
-                     pattern=("diamond", 1500.0, 0.25), wear=(0.14, 0.14, 0.13), wear_amount=0.4,
-                     cavity=0.6)
-olive = wk.surface("olive_drab", (0.090, 0.095, 0.045), mottle=0.3, mottle_scale=25,
-                   wear=(0.30, 0.29, 0.24), wear_amount=0.5, chip_scale=70, cavity=0.65)
-gunmetal = wk.surface("gunmetal", (0.11, 0.112, 0.118), mottle=0.3, mottle_scale=30, streak=0.12,
-                      streak_axis="Y", wear=(0.45, 0.45, 0.47), wear_amount=0.5, chip_scale=90,
-                      cavity=0.65)
-dark = wk.surface("dark_steel", (0.040, 0.041, 0.045), mottle=0.2, wear=(0.32, 0.32, 0.34),
-                  wear_amount=0.35, cavity=0.55)
-canvas = wk.surface("canvas", (0.13, 0.12, 0.07), mottle=0.25, pattern=("diamond", 1800.0, 0.2),
-                    wear=(0.22, 0.20, 0.13), wear_amount=0.4, cavity=0.7)
-shell = wk.surface("grenade_shell", (0.11, 0.13, 0.06), mottle=0.2, wear=(0.30, 0.30, 0.20),
-                   wear_amount=0.35, cavity=0.5)
-band = wk.surface("grenade_band", (0.70, 0.55, 0.06), mottle=0.15, cavity=0.4)
 
-BARREL_Z = 0.083
-DRUM_Z = BARREL_Z - 0.036  # the drum's axle: its top chamber lines up with the barrel
-DRUM_R = 0.066
+def parts(kit):
+    s = forge.Forge(kit, "rockets")
+    # The frame round the drum: the back plate, the strap over it, the arm under it, the front.
+    s.block("back", -0.075, -0.012, 0.050, 0.034, 0.058, s.dark, cut=0.016, tail=0.014)
+    s.plate("side", -0.062, -0.018, 0.022, 0.080, 0.0345, cut=0.011)
+    s.block("strap", -0.040, 0.190, BORE_Z + 0.040, 0.016, 0.0085, s.iron, cut=0.004, bevel=0.002)
+    s.tail("tail", -0.0765, 0.0800, 0.0240, 0.0120)
+    s.crest("crest", -0.038, 0.186, BORE_Z + 0.0505, 0.0150, rivets=5)
+    s.block("arm", -0.040, 0.170, DRUM_Z - DRUM_R - 0.010, 0.018, 0.0085, s.dark, cut=0.004,
+            bevel=0.002)
+    s.block("front", 0.134, 0.172, 0.056, 0.040, 0.078, s.dark, cut=0.020)
+    s.studs("studs", 0.139, 0.050, 0.0400, step=0.013)
+    # The barrel: short and wide, its iron shell, the collar.
+    kit.tube("barrel", 0.0340, 0.0265, 0.180, (0, 0.250, BORE_Z), s.steel, sides=32)
+    s.block("shell", 0.188, 0.296, BORE_Z, 0.0430, 0.0410, s.iron, cut=0.016, nose=0.008, tail=0.004)
+    s.slits("vent", 0.208, 0.019, 5, BORE_Z, 0.0430, height=0.034, width=0.008)
+    s.lashing("cord", 0.298, 0.314, BORE_Z, 0.0345, 0.0345, 0.018)
+    s.band("band", 0.179, BORE_Z, 0.0390, 0.0375, 0.016, width=0.014)
+    s.collar("muzzle", 0.312, BORE_Z, 0.0265, 0.0410, length=0.044, sides=32)
+    s.grip(-0.004)
+    s.foregrip(0.236, BORE_Z - 0.040, length=0.112)
+    s.stock(-0.068, 0.046, length=0.160)
+    # Two spares inside the drum, for the reload.
+    for i in range(2):
+        with kit.detail(), kit.group("spare%d" % i, parent="drum"):
+            s.rocket("spare_grenade%d" % i, (0, 0.030, DRUM_Z), 0.0215, 0.044, sides=20)
+    with kit.group("drum", pivot=(0, 0.060, DRUM_Z)):
+        kit.lathe("drum", [(0, -0.006), (DRUM_R - 0.006, -0.006), (DRUM_R, 0.002), (DRUM_R, 0.104),
+                           (DRUM_R - 0.006, 0.112), (0, 0.112)], (0, 0, DRUM_Z), s.iron, sides=40,
+                  bevel=0.0026)
+        for i in range(CHAMBERS):
+            a = math.pi / 2 + 2 * math.pi * i / CHAMBERS
+            f = a + math.pi / CHAMBERS
+            kit.box("flute%d" % i, (0.010, 0.074, 0.026),
+                    ((DRUM_R - 0.002) * math.cos(f), 0.053, DRUM_Z + (DRUM_R - 0.002) * math.sin(f)),
+                    s.paint, bevel=0.0026, rot=(0, -f, 0))
+            for dy in (0.024, 0.082):
+                s.rivet("flute_r%d_%d" % (i, int(dy * 1000)), (
+                    (DRUM_R + 0.0026) * math.cos(f), dy, DRUM_Z + (DRUM_R + 0.0026) * math.sin(f)),
+                    lean=math.pi / 2 - f)
+            x, z = CHAMBER * math.cos(a), DRUM_Z + CHAMBER * math.sin(a)
+            s.rocket("load%d" % i, (x, 0.090, z), 0.0215, 0.044, sides=20)
+            with kit.detail():
+                kit.cyl("head%d" % i, 0.0215, 0.004, (x, -0.007, z), s.brass, sides=20, bevel=0.0008)
+        with kit.detail():
+            kit.cyl("axle", 0.012, 0.150, (0, 0.056, DRUM_Z), s.steel, sides=16, bevel=0.001)
 
-# The barrel, its handguard ribs and muzzle; the top strap with the ladder sight.
-kit.lathe("barrel", [(0.020, 0.135), (0.026, 0.135), (0.026, 0.430), (0.029, 0.434),
-                     (0.029, 0.452), (0.020, 0.452)], (0, 0, BARREL_Z), gunmetal, sides=32)
-for i in range(6):
-    y = 0.180 + i * 0.038
-    kit.tube("guard_rib%d" % i, 0.034, 0.026, 0.026, (0, y, BARREL_Z), polymer, sides=28,
-             bevel=0.002)
-kit.box("top_strap", (0.026, 0.260, 0.012), (0, 0.040, BARREL_Z + 0.034), gunmetal, bevel=0.002)
-kit.box("sight_base", (0.030, 0.030, 0.010), (0, 0.120, BARREL_Z + 0.045), dark, bevel=0.0015)
-kit.prism("sight_frame", [(0.105, BARREL_Z + 0.049), (0.115, BARREL_Z + 0.049),
-                          (0.128, BARREL_Z + 0.098), (0.118, BARREL_Z + 0.098)], 0.026, dark,
-          bevel=0.001)
-kit.box("sight_aperture", (0.010, 0.006, 0.040), (0, 0.120, BARREL_Z + 0.075), polymer,
-        bevel=0.0008, rot=(-0.25, 0, 0))
 
-# The frame round the drum: the rear plate, the lower arm to the axle, the front plate.
-kit.box("rear_frame", (0.060, 0.030, 0.110), (0, -0.030, 0.035), gunmetal, bevel=0.004)
-kit.box("front_frame", (0.050, 0.020, 0.080), (0, 0.142, DRUM_Z + 0.010), gunmetal, bevel=0.003)
-kit.box("lower_arm", (0.030, 0.190, 0.016), (0, 0.055, DRUM_Z - DRUM_R - 0.004), gunmetal,
-        bevel=0.002)
+def hold(kit):
+    kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
+             grip_r=0.018, index_curl=0.52)
+    kit.anchor("support", (0, 0.236, BORE_Z - 0.108))
+    kit.hand("l", holds="support", centre=(0, 0.236, BORE_Z - 0.108), axis=(0, 0, 1), knuckles=(-1, 0.3, 0),
+             grip_r=0.019, index_curl=1.0)
+    still = ((0, 0, 0), (0, 0, 0))
+    step = 2 * math.pi / CHAMBERS
+    kit.clip("fire", {
+        "body": [(0.00, *still), (0.05, (0, -0.016, 0.006), (0.08, 0, 0)), (0.20, *still),
+                 (0.58, *still)],
+        "drum": [(0.00, *still), (0.18, *still), (0.45, (0, 0, 0), (0, step, 0)),
+                 (0.58, (0, 0, 0), (0, step, 0))],
+    })
+    # The drum swung out to the left, two grenades pushed in from the front, the drum shut.
+    out = (-0.105, 0.0, -0.020)
+    forge.Forge(kit, "rockets").reload((0, 0.236, BORE_Z - 0.108), [
+        {"part": "spare%d" % i, "at": (x - 0.105, 0.150, z - 0.020), "way": (-0.030, 0.090, 0.010),
+         "turn": (-0.35, 0.0, 0.0), "seat": (x, 0.060, z - DRUM_Z + 0.022)}
+        for i, (x, z) in enumerate(((0.0, BORE_Z), (-0.038, DRUM_Z + 0.012)))],
+        tilt=((0.03, -0.03, 0.0), (0.30, 0.20, -0.10)), opens={"drum": (out, (0, -0.35, 0))},
+        far=(-0.20, 0.12, -0.36))
 
-# The grip and trigger, the foregrip under the barrel, the folding tube stock.
-kit.loft("grip", [(-0.040, 0, -0.012, 0.0170, 0.022, 2.4), (-0.050, 0, -0.050, 0.0175, 0.022, 2.4),
-                  (-0.062, 0, -0.090, 0.0172, 0.021, 2.4), (-0.070, 0, -0.114, 0.0160, 0.018, 2.4),
-                  (-0.073, 0, -0.120, 0.0140, 0.014, 2.4)], polymer, sides=20)
-kit.prism("guard", [(-0.030, -0.012), (0.035, -0.012), (0.033, -0.020), (0.024, -0.044),
-                    (0.006, -0.054), (-0.016, -0.052), (-0.030, -0.038)], 0.014, dark,
-          bevel=0.0014)
-kit.prism("trigger", [(0.002, -0.012), (0.010, -0.012), (0.006, -0.028), (-0.002, -0.038),
-                      (-0.006, -0.036), (0.000, -0.024)], 0.006, gunmetal, bevel=0.0008)
-kit.box("grip_mount", (0.040, 0.050, 0.030), (0, -0.040, -0.004), gunmetal, bevel=0.003)
-kit.loft("foregrip", [(z, 0, 0.250, 0.0175, 0.0200, 2.3) for z in (-0.050, -0.160)], polymer,
-         sides=20, rot=(math.pi / 2, 0, 0))
-kit.box("foregrip_clamp", (0.030, 0.040, 0.028), (0, 0.250, BARREL_Z - 0.040), dark, bevel=0.002)
-for sx in (1, -1):
-    kit.cyl("stock_tube_%d" % (sx + 1), 0.0075, 0.190, (sx * 0.020, -0.140, 0.036), dark,
-            sides=12, bevel=0.0008)
-kit.loft("stock_pad", [(y, 0, -0.004, 0.026, 0.056, 3.0) for y in (-0.235, -0.255)], polymer,
-         sides=24, bevel=0.0)
-kit.box("stock_hinge", (0.052, 0.020, 0.024), (0, -0.050, 0.040), dark, bevel=0.002)
 
-# The pouch of spare grenades on the left.
-kit.box("pouch", (0.022, 0.140, 0.050), (-0.044, -0.010, -0.010), canvas, bevel=0.004)
-for i in range(4):
-    y = -0.060 + i * 0.033
-    kit.lathe("spare%d" % i, [(0, 0), (0.016, 0), (0.017, 0.006), (0.017, 0.026), (0.012, 0.040),
-                              (0, 0.044)], (-0.044, y, 0.014), shell, axis="Z", sides=16,
-              bevel=0.0)
-    kit.tube("spare_band%d" % i, 0.0178, 0.0165, 0.004, (-0.044, y, 0.034), band, axis="Z",
-             sides=16, bevel=0.0)
-
-# The drum: six chambers round its axle, fluted between them, turning on each shot.
-with kit.group("drum", pivot=(0, 0.065, DRUM_Z)):
-    kit.cyl("drum", DRUM_R, 0.140, (0, 0.065, DRUM_Z), olive, sides=48, bevel=0.003)
-    for c in range(6):
-        a = 2 * math.pi * c / 6 + math.pi / 6
-        x, z = (DRUM_R + 0.002) * math.cos(a), DRUM_Z + (DRUM_R + 0.002) * math.sin(a)
-        kit.box("flute%d" % c, (0.014, 0.110, 0.014), (x, 0.065, z), dark, bevel=0.002,
-                rot=(0, -a, 0))
-        a2 = a - math.pi / 6
-        kit.tube("chamber%d" % c, 0.024, 0.020, 0.008,
-                 (0.036 * math.cos(a2), 0.137, DRUM_Z + 0.036 * math.sin(a2)), dark, sides=20,
-                 bevel=0.0)
-    kit.cyl("axle", 0.012, 0.170, (0, 0.065, DRUM_Z), dark, sides=16)
-
-kit.hand("r", centre=(0, -0.058, -0.072), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
-         grip_r=0.018, index_curl=0.52)
-kit.hand("l", centre=(0, 0.250, BARREL_Z - 0.110), axis=(0, 0, 1), knuckles=(-1, 0.3, 0),
-         grip_r=0.019, index_curl=1.0)
-
-kit.clip("fire", {
-    "body": [(0.00, (0, 0, 0), (0, 0, 0)), (0.05, (0, -0.014, 0.006), (0.07, 0, 0)),
-             (0.20, (0, 0, 0), (0, 0, 0)), (0.58, (0, 0, 0), (0, 0, 0))],
-    "drum": [(0.00, (0, 0, 0), (0, 0, 0)), (0.18, (0, 0, 0), (0, 0, 0)),
-             (0.45, (0, 0, 0), (0, math.pi / 3, 0)), (0.58, (0, 0, 0), (0, math.pi / 3, 0))],
-})
-
-# Turned in a little, so the drum and the barrel's side show.
-kit.finish("grenade_launcher", out, turn=Matrix.Rotation(0.07, 4, "Z"))
+if __name__ == "__main__":
+    data, out = ge_asset.start()
+    kit = wk.Kit(data, "grenade_launcher")
+    kit.stance = 35.0
+    parts(kit)
+    hold(kit)
+    kit.finish("grenade_launcher", out, turn=Matrix.Rotation(0.07, 4, "Z"))
