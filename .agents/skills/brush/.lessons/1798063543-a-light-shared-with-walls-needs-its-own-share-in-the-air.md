@@ -2,7 +2,7 @@
 title: A mechanism judged in the engine's lab is lit too brightly in the games: tune its share per family on real maps, against the walls beside it
 date: 2026-12-23
 scope: games/shooters_edge/client/world_living.cpp, games/shooters_edge/client/world_draw_fog.cpp
-concepts: [living-fog, fog-tint, living-look, r_living_bright, own-sky, sky-behind, draft-light, rough-light]
+concepts: [living-fog, fog-tint, living-look, living-bright, own-sky, sky-behind, draft-light, rough-light]
 ---
 
 - The games show the living light 2 to 3 times as bright as a lab does (`LivingLook::bright`), so
