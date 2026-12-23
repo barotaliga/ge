@@ -1,15 +1,15 @@
 // The pack's pictures (pictures.hpp).
 //
-// ge:summary Reads the pack's wad pictures and gfx/*.lmp files, colours them and upscales them
+// ge:summary Reads the pack's wad pictures and gfx/*.lmp files, colours them and draws them large
 // ge:keywords classicenhance pictures wad lmp conchars palette transparent rgba enhance_picture
-// ge:keywords bleed pad cell alpha steepen
+// ge:keywords glyph-sheet cells drawn alpha
 // ge:skill classicenhance
 // ge:test tests/shooters_edge_classicenhance_pictures_test.cpp
 #include "shooters_edge/classicenhance/pictures.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstring>
+#include <utility>
 
 #include "assets/pcx.hpp"
 #include "vfs/pak.hpp"
@@ -25,115 +25,30 @@ std::string lower(std::string s) {
   return s;
 }
 
-// Texels of padding round a picture (or a cell) before the upscale: past the kernel's reach, and
-// context for the network.
-constexpr int kPad = 4;
+// Texels of its own edge round each glyph's cell while a sheet is drawn: with the next cell's, more
+// than the drawing reaches across.
+constexpr int kApart = 4;
 
-// One cell of `img` (the whole picture, or a glyph's cell) upscaled into `out` at (x0, y0) × scale.
-// `graded`: the alpha is kept as the picture has it (a full-colour picture's soft edges), filtered
-// to the new size; else any alpha is opaque and the mask is steepened back to a hard edge.
-void enhance_cell(const assets::Image& img, int x0, int y0, int cw, int ch, std::string_view name,
-                  const EnhanceOptions& o, int scale, bool graded, assets::Image* out) {
-  const auto at = [&](int x, int y) {
-    return (size_t(y0 + y) * size_t(img.width) + size_t(x0 + x)) * 4;
-  };
-  // 1. The opaque texels' colours spread into the see-through ones, a ring at a time.
-  const size_t n = size_t(cw) * size_t(ch);
-  std::vector<float> rgb(n * 3);
-  std::vector<uint8_t> filled(n), alpha(n);
-  for (int y = 0; y < ch; y++) {
-    for (int x = 0; x < cw; x++) {
-      const size_t i = size_t(y) * size_t(cw) + size_t(x);
-      for (int c = 0; c < 3; c++) rgb[i * 3 + size_t(c)] = img.rgba[at(x, y) + size_t(c)];
-      alpha[i] = img.rgba[at(x, y) + 3];
-      filled[i] = alpha[i] != 0 ? 1 : 0;
-    }
-  }
-  if (std::find(filled.begin(), filled.end(), 1) == filled.end()) return;  // all see-through
-  for (bool grew = true; grew;) {
-    grew = false;
-    std::vector<uint8_t> next = filled;
-    for (int y = 0; y < ch; y++) {
-      for (int x = 0; x < cw; x++) {
-        const size_t i = size_t(y) * size_t(cw) + size_t(x);
-        if (filled[i]) continue;
-        float sum[3] = {0, 0, 0};
-        int count = 0;
-        for (int dy = -1; dy <= 1; dy++) {
-          for (int dx = -1; dx <= 1; dx++) {
-            const int nx = x + dx, ny = y + dy;
-            if (nx < 0 || ny < 0 || nx >= cw || ny >= ch) continue;
-            const size_t j = size_t(ny) * size_t(cw) + size_t(nx);
-            if (!filled[j]) continue;
-            for (int c = 0; c < 3; c++) sum[c] += rgb[j * 3 + size_t(c)];
-            count++;
-          }
-        }
-        if (count == 0) continue;
-        for (int c = 0; c < 3; c++) rgb[i * 3 + size_t(c)] = sum[c] / float(count);
-        next[i] = 1;
-        grew = true;
-      }
-    }
-    filled.swap(next);
-  }
-  // 2. Padded by its own edge texels, upscaled, the padding cropped off.
-  const int pw = cw + 2 * kPad, ph = ch + 2 * kPad;
-  assets::Image padded{pw, ph, std::vector<uint8_t>(size_t(pw) * size_t(ph) * 4, 255)};
-  for (int y = 0; y < ph; y++) {
-    for (int x = 0; x < pw; x++) {
-      const int sx = std::clamp(x - kPad, 0, cw - 1), sy = std::clamp(y - kPad, 0, ch - 1);
-      const size_t i = size_t(sy) * size_t(cw) + size_t(sx);
-      for (int c = 0; c < 3; c++)
-        padded.rgba[(size_t(y) * size_t(pw) + size_t(x)) * 4 + size_t(c)] =
-            uint8_t(std::lround(std::clamp(rgb[i * 3 + size_t(c)], 0.0f, 255.0f)));
-    }
-  }
-  const assets::Image big = upscale_albedo(padded, name, o);
-  // 3. The mask bilinear at the new size, steepened about one half.
-  const float steep = std::max(1.0f, float(scale) / 1.25f);
-  const auto mask = [&](int x, int y) {
-    x = std::clamp(x, 0, cw - 1);
-    y = std::clamp(y, 0, ch - 1);
-    const uint8_t v = alpha[size_t(y) * size_t(cw) + size_t(x)];
-    return graded ? float(v) / 255.0f : float(v != 0);
-  };
-  for (int oy = 0; oy < ch * scale; oy++) {
-    const float sy = (float(oy) + 0.5f) / float(scale) - 0.5f;
-    const int iy = int(std::floor(sy));
-    const float fy = sy - float(iy);
-    for (int ox = 0; ox < cw * scale; ox++) {
-      const float sx = (float(ox) + 0.5f) / float(scale) - 0.5f;
-      const int ix = int(std::floor(sx));
-      const float fx = sx - float(ix);
-      const float a = (1 - fy) * ((1 - fx) * mask(ix, iy) + fx * mask(ix + 1, iy)) +
-                      fy * ((1 - fx) * mask(ix, iy + 1) + fx * mask(ix + 1, iy + 1));
-      const float s = graded ? a : std::clamp((a - 0.5f) * steep + 0.5f, 0.0f, 1.0f);
-      const size_t from =
-          (size_t(oy + kPad * scale) * size_t(big.width) + size_t(ox + kPad * scale)) * 4;
-      const size_t to =
-          (size_t(y0 * scale + oy) * size_t(out->width) + size_t(x0 * scale + ox)) * 4;
-      std::memcpy(&out->rgba[to], &big.rgba[from], 3);
-      out->rgba[to + 3] = uint8_t(std::lround(s * 255.0f));
-    }
-  }
-}
-
-// The picture upscaled whole, or a glyph sheet a cell of its 16 x 16 at a time.
-assets::Image enhance_cells(const assets::Image& img, std::string_view name, bool glyph_sheet,
-                            bool graded, const EnhanceOptions& o) {
-  const int scale = std::clamp(o.scale, 1, 8);
-  if (img.width <= 0 || img.height <= 0) return {};
-  assets::Image out{img.width * scale, img.height * scale,
-                    std::vector<uint8_t>(img.rgba.size() * size_t(scale) * size_t(scale), 0)};
-  // A glyph sheet a cell of its 16 x 16 at a time; any other picture whole.
-  const bool sheet = glyph_sheet && img.width % 16 == 0 && img.height % 16 == 0;
-  const int cw = sheet ? img.width / 16 : img.width, ch = sheet ? img.height / 16 : img.height;
-  for (int y = 0; y + ch <= img.height; y += ch) {
-    for (int x = 0; x + cw <= img.width; x += cw)
-      enhance_cell(img, x, y, cw, ch, name, o, scale, graded, &out);
+// `from`'s texels at the places `x_of` and `y_of` give, `w` x `h` of them.
+template <typename X, typename Y>
+assets::Image picked(const assets::Image& from, int w, int h, const X& x_of, const Y& y_of) {
+  assets::Image out{w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4)};
+  for (int y = 0; y < h; y++) {
+    const uint8_t* row = &from.rgba[size_t(y_of(y)) * size_t(from.width) * 4];
+    uint8_t* to = &out.rgba[size_t(y) * size_t(w) * 4];
+    for (int x = 0; x < w; x++) std::memcpy(to + size_t(x) * 4, row + size_t(x_of(x)) * 4, 4);
   }
   return out;
+}
+
+assets::Image drawn_large(const assets::Image& img, int scale, const EnhanceOptions& o) {
+  blueprint::PictureOptions how;
+  how.grow.scale = scale;
+  how.grow.drawn = true;
+  how.tiles_x = how.tiles_y = false;
+  how.cut = true;
+  blueprint::MapSet m = o.draw(img, how, {});
+  return {m.w, m.h, std::move(m.colour)};
 }
 
 }  // namespace
@@ -222,12 +137,30 @@ assets::Image enhance_picture(const PackPicture& p, const classic::Palette& pale
                               const EnhanceOptions& o) {
   const bool sheet =
       p.name == "conchars" && p.picture.width == kSheetSide && p.picture.height == kSheetSide;
-  return enhance_cells(picture_rgba(p.picture, palette, p.transparent), p.name, sheet, false, o);
+  return enhance_picture(picture_rgba(p.picture, palette, p.transparent), sheet, o);
 }
 
-assets::Image enhance_picture(const assets::Image& img, std::string_view name, bool glyph_sheet,
-                              const EnhanceOptions& o) {
-  return enhance_cells(img, name, glyph_sheet, true, o);
+assets::Image enhance_picture(const assets::Image& img, bool glyph_sheet, const EnhanceOptions& o) {
+  if (img.width <= 0 || img.height <= 0) return {};
+  if (!glyph_sheet || img.width % 16 != 0 || img.height % 16 != 0)
+    return drawn_large(img, fitted_scale(img.width, img.height, o.scale), o);
+  // A font sheet: its cells set apart, drawn as one picture, and put back together.
+  const int cw = img.width / 16, ch = img.height / 16;
+  const int pw = cw + 2 * kApart, ph = ch + 2 * kApart;
+  const int k = fitted_scale(16 * pw, 16 * ph, o.scale);
+  const auto apart = [](int at, int cell) {
+    const int pitch = cell + 2 * kApart;
+    return at / pitch * cell + std::clamp(at % pitch - kApart, 0, cell - 1);
+  };
+  const auto together = [k](int at, int cell) {
+    return at / (cell * k) * (cell + 2 * kApart) * k + kApart * k + at % (cell * k);
+  };
+  const assets::Image spread = picked(
+      img, 16 * pw, 16 * ph, [&](int x) { return apart(x, cw); },
+      [&](int y) { return apart(y, ch); });
+  return picked(
+      drawn_large(spread, k, o), img.width * k, img.height * k,
+      [&](int x) { return together(x, cw); }, [&](int y) { return together(y, ch); });
 }
 
 }  // namespace ge::classicenhance

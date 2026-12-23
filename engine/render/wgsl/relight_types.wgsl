@@ -11,6 +11,7 @@ const kRelightTileWords = 16u;
 const kRelightPageShift = 8u;  // render/relight.cpp's kPageRow and kRestRow: pages a row, 1 << these
 const kRelightRestShift = 9u;
 const kRelightWaySide = 16u;  // render/relight_ways.hpp
+const kRelightLent = 0x80000000u;  // relight/field.hpp: on a tile named where no face covers
 const kRelightOpenMost = 1.6;  // relight/field.hpp: what a rest point's openness is over
 
 struct RelightLamp {

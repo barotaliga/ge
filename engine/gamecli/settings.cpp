@@ -374,8 +374,9 @@ int cmd_settings_set(Ctx& ctx) {
   const con::SetResult r = p.console->cvars().set(ctx.words[0], ctx.words[1], con::Source::local,
                                                   v == nullptr, con::kArchive);
   if (r != con::SetResult::changed && r != con::SetResult::same && r != con::SetResult::latched)
-    return refuse(ctx, 1, con::set_result_text(r, ctx.words[0]),
-                  std::string(ctx.spec.cli) + " settings get " + ctx.words[0]);
+    return refuse(
+        ctx, 1, v != nullptr ? con::set_result_text(r, *v) : con::set_result_text(r, ctx.words[0]),
+        std::string(ctx.spec.cli) + " settings get " + ctx.words[0]);
   return save_player(ctx, p, ctx.words[0], before, false);
 }
 
@@ -482,6 +483,10 @@ int cmd_server_set(Ctx& ctx) {
       rc != 0)
     return rc;
   const std::string before = v->value;
+  if (std::string word; !con::takes_word(*v, value, word)) {
+    v->unlisted = value;
+    return refuse(ctx, 1, con::unlisted_text(*v), std::string(ctx.spec.cli) + " server settings");
+  }
   const con::SetResult r = s.console->cvars().set(*v, value, con::Source::code);
   if (r != con::SetResult::changed && r != con::SetResult::same && r != con::SetResult::latched)
     return refuse(ctx, 1, con::set_result_text(r, name),

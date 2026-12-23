@@ -53,12 +53,11 @@ void WayLook::climb(const Ladder& l) {
     if (floor.free() || floor.inside || floor.slick || floor.normal.z < body_.floor ||
         floor.at.z < least)
       return -kWayNever;
-    const size_t before = legs_.size();
-    add(floor.at, marks_at(floor.at, WayPose::stand), WayGait::climb,
-        (from.z - p_.at.z) / body_.climb + far / body_.run + kSpareClimb, 0, l.at);
-    if (legs_.size() > before) {
-      legs_.back().into_x = l.into.x;
-      legs_.back().into_y = l.into.y;
+    if (WayLeg* leg =
+            add(floor.at, marks_at(floor.at, WayPose::stand), WayGait::climb,
+                (from.z - p_.at.z) / body_.climb + far / body_.run + kSpareClimb, 0, l.at)) {
+      leg->into_x = l.into.x;
+      leg->into_y = l.into.y;
     }
     return floor.at.z;
   };
@@ -116,12 +115,10 @@ void WayLook::descend(Vec3f dir) {
     to.z = std::max(to.z, top_of_water(to + Vec3f{0, 0, body_.waist}, p_.at.z));
   else if (foot.normal.z < body_.floor)
     return;
-  const size_t before = legs_.size();
-  add(to, marks_at(to, WayPose::stand), WayGait::descend,
-      (p_.at.z - to.z) / body_.climb + 2 * kSpareClimb, 0, hang);
-  if (legs_.size() > before) {
-    legs_.back().into_x = l.into.x;
-    legs_.back().into_y = l.into.y;
+  if (WayLeg* leg = add(to, marks_at(to, WayPose::stand), WayGait::descend,
+                        (p_.at.z - to.z) / body_.climb + 2 * kSpareClimb, 0, hang)) {
+    leg->into_x = l.into.x;
+    leg->into_y = l.into.y;
   }
 }
 

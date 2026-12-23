@@ -94,14 +94,17 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                         .fallback = "0",
                         .flags = ge::console::kArchive,
                         .help = "Whether the graphics card makes a frame between every two the "
-                                "game draws, so motion looks twice as smooth. It needs an Apple "
-                                "graphics chip with MetalFX frame interpolation (macOS 26 or "
-                                "later) and is not used with HDR. Each drawn frame reaches the "
-                                "screen about half a frame later, a small extra input delay. "
-                                "Turning it on takes effect when the game starts again.",
-                        .kind = ge::console::CvarKind::boolean,
+                                "game draws, so motion looks twice as smooth. It is not used with "
+                                "HDR. Each drawn frame reaches the screen about half a frame "
+                                "later, a small extra input delay. Turning it on, or changing "
+                                "who makes the frames, takes effect when the game starts again.",
+                        .kind = ge::console::CvarKind::integer,
+                        .min = 0,
+                        .max = 2,
                         .values = "0: every frame as drawn (the default); 1: a made frame "
-                                  "between every two drawn ones where the graphics chip can",
+                                  "between every two drawn ones, by MetalFX on an Apple graphics "
+                                  "chip that has it (macOS 26 or later) and by the game itself "
+                                  "elsewhere; 2: always by the game itself",
                         .related = "vid_vsync"},
                        &w.frame_gen),
       "0");

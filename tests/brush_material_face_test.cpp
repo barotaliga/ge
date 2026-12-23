@@ -142,6 +142,18 @@ textures/t/grate
 		rgbGen vertex
 	}
 }
+textures/t/statue
+{
+	{
+		map $lightmap
+	}
+	{
+		map textures/t/plate.tga
+		blendFunc GL_DST_COLOR GL_SRC_ALPHA
+		rgbGen vertex
+		alphaGen lightingSpecular
+	}
+}
 textures/t/pane
 {
 	surfaceparm nolightmap
@@ -612,6 +624,9 @@ TEST(the_stage_that_paints_the_surface_is_its_picture) {
   const br::MaterialFace wall = face_of(b, "textures/t/wall");
   CHECK(wall.kind == br::FaceKind::solid && wall.picture == "textures/t/wall.tga");
   CHECK(wall.light == br::FaceLight::map_or_full && wall.glow.empty());
+  // A statue's picture coloured by its vertices: a model has no lightmap, and keeps their light
+  // (q3dm14's hanging body was lit full).
+  CHECK(face_of(b, "textures/t/statue").light == br::FaceLight::map);
   // The lightmap drawn after the picture, and a still picture added over both: the glow.
   const br::MaterialFace lamp = face_of(b, "textures/t/lamp");
   CHECK(lamp.kind == br::FaceKind::solid && lamp.picture == "textures/t/lamp.tga");

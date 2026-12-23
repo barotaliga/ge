@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "console/words.hpp"
 #include "core/num_text.hpp"
 
 namespace ge::console {
@@ -98,6 +99,7 @@ std::string set_result_text(SetResult r, std::string_view name) {
       return "'" + n + "' is not a cvar name: use 1-63 of a-z 0-9 _ + - . , no leading digit";
     case SetResult::locked:
       return n + " is locked";
+    case SetResult::unlisted:
     case SetResult::unmapped:
       return n + " takes only the values its help lists (type " + n + " to see them)";
   }
@@ -106,6 +108,7 @@ std::string set_result_text(SetResult r, std::string_view name) {
 
 std::string set_result_text(SetResult r, const Cvar& cvar) {
   if (r == SetResult::locked && cvar.lock && !cvar.lock->why.empty()) return cvar.lock->why;
+  if (r == SetResult::unlisted) return unlisted_text(cvar);
   return set_result_text(r, cvar.name);
 }
 
@@ -328,7 +331,7 @@ Cvar& Cvars::make(const CvarSpec& spec, CvarTarget target) {
     return meet(*c, spec, target);
   }
   std::string keep;
-  const bool kept = c != nullptr && !c->retired;  // a value `set` made before any code read it
+  bool kept = c != nullptr && !c->retired;  // a value `set` made before any code read it
   if (c == nullptr) {
     all_.push_back(std::make_unique<Cvar>());
     c = all_.back().get();
@@ -355,12 +358,17 @@ Cvar& Cvars::make(const CvarSpec& spec, CvarTarget target) {
     c->latched = std::move(latched);
     c->implied_by = std::move(implied_by);
   }
-  if (kept) store(*c, keep);
+  std::string word;
+  if (kept && !takes_word(*c, keep, word)) {  // set before the code said which words it takes
+    c->explicit_set = false;
+    kept = false;
+  }
+  if (kept) store(*c, word);
   if (!kept) c->below = c->value;
   // SAVED VALUES HELD: the saved config's value for a name it met before the code registered it.
   if (const auto held = held_.find(c->name); held != held_.end()) {
-    if (!kept) {
-      store(*c, held->second.value);
+    if (!kept && takes_word(*c, held->second.value, word)) {
+      store(*c, word);
       c->explicit_set = true;
       c->said = c->value;
       c->default_chosen = held->second.chosen;
@@ -539,6 +547,14 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
     return set_scoped(scope, base, value, source);
   if (!valid_name(name)) return SetResult::bad_name;
   Cvar* c = find(name);
+  std::string word;
+  if (c != nullptr && source == Source::local) {  // CLOSED LISTS (console/words.hpp)
+    if (!takes_word(*c, value, word)) {
+      c->unlisted = std::string(value);
+      return SetResult::unlisted;
+    }
+    value = word;
+  }
   if (c != nullptr && config_ && source != Source::code) {
     // A config: a game's spelling is that game's value; our name under it the common one. In the
     // game's own files it is the value shipped, as our name is there, and not the player's.
@@ -594,6 +610,14 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
 }
 
 SetResult Cvars::set(Cvar& c, std::string_view value, Source source) {
+  std::string word;
+  if (source == Source::local) {  // CLOSED LISTS (console/words.hpp), a lock's player's value too
+    if (!takes_word(c, value, word)) {
+      c.unlisted = std::string(value);
+      return SetResult::unlisted;
+    }
+    value = word;
+  }
   std::string kept;  // a value clamped into a lock's range
   if (c.lock && !locking_) {
     // LOCKS: whatever asks, the lock decides; the value asked for is the player's, kept for later.
@@ -847,10 +871,13 @@ int Cvars::apply_latched() {
   return moved;
 }
 
-std::string Cvars::info_string(uint32_t flag) const {
+std::string Cvars::info_string(uint32_t flag, bool empties) const {
   std::string out;
-  for (const Cvar* c : sorted())
-    if ((c->flags & flag) != 0) out += "\\" + c->name + "\\" + c->value;
+  for (const Cvar* c : sorted()) {
+    if ((c->flags & flag) == 0) continue;
+    const std::string value = c->info_now ? c->info_now() : c->value;
+    if (empties || !value.empty()) out += "\\" + c->name + "\\" + value;
+  }
   return out;
 }
 

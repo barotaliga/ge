@@ -5,10 +5,12 @@
 // ge:keywords rtcw rtcw_effect_told effect-sound hum spirit view-dark rtcw_hud_dark test
 // ge:skill testing
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
+#include <cmath>
 #include <string_view>
 
 #include "check.hpp"
 #include "shooters_edge/client/drawn_sounds.hpp"
+#include "shooters_edge/rtcw/client/rtcw_loops_heard.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_hud.hpp"
 
 namespace {
@@ -30,7 +32,10 @@ TEST(rtcw_what_an_effect_sounds_like_goes_to_the_shared_box) {
   body.loud = 0.25F;
   cl::rtcw_say(body);
   const auto hums = cl::drawn_sounds().take_hums();
-  CHECK(hums.size() == 2 && hums[0].id != hums[1].id && hums[1].volume == 0.25F);
+  CHECK(hums.size() == 2 && hums[0].id != hums[1].id);
+  // As loud beside the rest, and as far off, as everything that lasts.
+  CHECK(!hums.empty() && std::abs(hums.back().volume - 0.25F * cl::kRtcwLoopLoudest) < 1e-6F);
+  CHECK(!hums.empty() && std::abs(1000 / hums.back().attenuation - 1330) < 0.1F);
   // By the names the playback finds files under.
   CHECK(!hums.empty() && std::string_view(hums[0].name) == "zombie/attack/spirit_loop.wav");
 }

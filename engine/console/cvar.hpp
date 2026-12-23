@@ -207,6 +207,12 @@ struct Cvar {
   std::string common;
   // LOCKS (above): the lock holding it, or null.
   std::shared_ptr<CvarLock> lock;
+  // The last word a set asked for that its closed list lacks (`SetResult::unlisted`), for the line
+  // that refuses it.
+  std::string unlisted;
+  // What the info says in place of the value, for a setting that names where a server started and
+  // not where it is now (the map); empty: the value.
+  std::function<std::string()> info_now;
   // Run after each change of its value, whoever set it (`Cvars::on_change`); empty: none.
   std::function<void(const Cvar&)> on_change;
 
@@ -293,13 +299,15 @@ enum class SetResult : uint8_t {
   refused,    // the server may not set a player's own cvar
   bad_name,   // a name with a character outside [a-z0-9_+.-]
   locked,     // held by a lock, or kept inside its range (LOCKS above): its `why` says by whom
+  unlisted,   // a word its closed list of values lacks (console/words.hpp § CLOSED LISTS)
   unmapped,   // a mapped synonym's value its map lacks, a scaled one's not a number (SYNONYMS)
 };
 
 // One line saying why `r` refused `name`, with the next action; empty for changed, same and
 // latched.
 std::string set_result_text(SetResult r, std::string_view name);
-// The same for a cvar in hand: a locked one answers its lock's own words.
+// The same for a cvar in hand: a locked one answers its lock's own words, one with a closed list
+// the word it lacks and the words it takes.
 std::string set_result_text(SetResult r, const Cvar& cvar);
 
 // A value that moved while changes were noted (`Cvars::note_changes`): the cvar, its value before
@@ -359,8 +367,10 @@ class Cvars {
   // Every latched value takes effect; returns how many moved.
   int apply_latched();
 
-  // `\key\value` pairs of every cvar carrying `flag` (kUserInfo or kServerInfo), sorted by name.
-  std::string info_string(uint32_t flag) const;
+  // `\key\value` pairs of every cvar carrying `flag` (kUserInfo or kServerInfo), sorted by name;
+  // `empties` false leaves out the ones with no value (a person reads it, not a client that must
+  // hear a value was emptied).
+  std::string info_string(uint32_t flag, bool empties = true) const;
   // Each pair of an info string set from `source`; unknown keys are created (kCreated plus
   // kServerInfo when the server sent them). Returns how many values moved.
   int apply_info(std::string_view info, Source source);

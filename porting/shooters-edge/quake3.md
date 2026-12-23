@@ -501,7 +501,7 @@ against sight: q3dm1 17,003 to 4,789; q3dm6 22,506 to 2,840; q3dm7 28,718 to 4,1
 **Not carried yet.** A portal on a brush model that has moved, and a portal's view inside
 another's (the original refuses that too); `SURF_NODRAW` patches are still cut (a renderer skips them by the flag);
 the
-light grid on models (M65e); `GL_CLAMP`'s border on a clamped picture's edge; noise waves; video
+light grid on models (M65e); `GL_CLAMP`'s border on a clamped picture's edge; video
 maps; flares (`r_flares` is 0 by default).
 
 ### M65g: the module and the shared records
