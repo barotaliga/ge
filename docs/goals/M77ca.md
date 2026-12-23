@@ -38,9 +38,8 @@ near by. One who gets within arm's length he backs away from, where the floor go
 | church | out | out | out | out | 10 |
 | boss1 | out | out | out | out | 6 |
 
-He never saves with less than 30 health, a save taken in poor health is behind him after two
-deaths, not four, and the first of all is kept to the end, so a run never finds itself with nothing
-to go on from.
+He never saves with less than 30 health, goes back by two saves at the most, and keeps the first of
+all to the end, so a run never finds itself with nothing to go on from.
 
 **What missions 6 and 7 asked on top (2026-12-23).** A step may say how long he keeps to a place
 (the way out of the ruined laboratory opens only to one who waits on a strip clear of the falling
