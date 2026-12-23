@@ -32,6 +32,7 @@
 #include "blueprint/picture.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/palette.hpp"
+#include "shooters_edge/classicenhance/workers.hpp"
 
 namespace ge::classicenhance {
 
@@ -71,6 +72,8 @@ struct EnhanceOptions {
   bool tiles = true;    // whether the picture repeats past its sides; a model's skin does not
   // The first fullbright palette index (`Profile::fullbright_first`): those texels glow. 256: none.
   int fullbright_first = classic::kFullbrightFirst;
+  // How many of a stage's items are made at once. One: in order, so the reports repeat.
+  size_t workers = item_workers();
   // What draws every picture large: the grower, or a test's quick stand-in.
   blueprint::MapSet (*draw)(const assets::Image&, const blueprint::PictureOptions&,
                             const std::vector<uint8_t>& glow) = grow_large;

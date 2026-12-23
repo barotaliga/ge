@@ -154,7 +154,7 @@ bool enhance_models(std::span<const uint8_t> pack, const classic::Palette& palet
   std::mutex lock;                               // over everything below the workers share
   uint32_t done = 0;
   bool failed = false;
-  over_workers(files.size(), item_workers(), [&](size_t i) {
+  over_workers(files.size(), textures.workers, [&](size_t i) {
     const vfs::PakEntry& e = *files[i];
     const bool model = !classic::content::asset_name(profile.models, e.path).empty();
     ModelStats wrote;

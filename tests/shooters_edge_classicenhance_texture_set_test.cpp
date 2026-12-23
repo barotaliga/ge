@@ -96,6 +96,7 @@ TEST(several_at_once_write_what_one_at_a_time_does) {
                        ce::StageResult* r) {
     ce::RunOptions o;
     o.textures = options();
+    o.textures.workers = workers;
     o.cancel = cancel;
     std::atomic<int> busy{0};
     o.progress = [&busy](const ce::Progress&) {  // never two reports at once
@@ -105,15 +106,10 @@ TEST(several_at_once_write_what_one_at_a_time_does) {
     ce::Journal journal;
     journal.open(root / name, "set", "key", false);
     ce::Reports rep{o, ce::Stage::textures, &journal};
-    ce::TextureSet set{root / name,
-                       "walls",
-                       textures,
-                       &pal,
-                       [&](const ce::PackTexture& t) {
+    ce::TextureSet set{root / name, "walls", textures, &pal, [&](const ce::PackTexture& t) {
                          return ce::enhance_texture(t.name, ce::Material::stone, t.indexed, t.width,
                                                     t.height, pal, o.textures);
-                       },
-                       workers};
+                       }};
     uint32_t glowing = 0;
     std::string error;
     const bool ok = ce::enhance_set(set, o, rep, *r, &glowing, &error);

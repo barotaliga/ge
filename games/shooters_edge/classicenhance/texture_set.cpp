@@ -142,7 +142,7 @@ bool enhance_set(const TextureSet& set, const RunOptions& o, Reports& rep, Stage
                  uint32_t* glowing, std::string* error) {
   rep.started(set.textures.size());
   SetRun run(set, o, rep, error);
-  over_workers(set.textures.size(), set.workers, [&run](size_t i) { return run.make(i); });
+  over_workers(set.textures.size(), o.textures.workers, [&run](size_t i) { return run.make(i); });
   r.files += run.files;
   if (run.failed) return false;
   std::string index = "# name folder width height material glows (first map)\n";

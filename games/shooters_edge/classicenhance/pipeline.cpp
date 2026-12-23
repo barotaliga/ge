@@ -616,12 +616,13 @@ struct PictureJob {
 // Every picture of `jobs` drawn large into pictures/enhanced/<name>.png, several at once, each also
 // kept as the pack has it (pictures/<name>.png) when `keep_source`; their lines under `heading`
 // in pictures/index.txt.
-bool draw_pictures(const std::vector<PictureJob>& jobs, bool keep_source, const char* heading,
-                   const fs::path& dir, Reports& rep, StageResult& r, std::string* error) {
+bool draw_pictures(const std::vector<PictureJob>& jobs, size_t workers, bool keep_source,
+                   const char* heading, const fs::path& dir, Reports& rep, StageResult& r,
+                   std::string* error) {
   rep.started(jobs.size());
   std::mutex lock;  // over the reports, the journal and what follows
   bool failed = false;
-  over_workers(jobs.size(), item_workers(), [&](size_t i) {
+  over_workers(jobs.size(), workers, [&](size_t i) {
     const PictureJob& job = jobs[i];
     {
       const std::lock_guard<std::mutex> held(lock);
@@ -685,7 +686,8 @@ bool run_full_colour_pictures(const Source& src, const fs::path& dir, const RunO
     const bool sheet = stem.size() >= 5 && stem.substr(stem.size() - 5) == "chars";
     job.make = [&job, sheet, &o] { return enhance_picture(job.before, sheet, o.textures); };
   }
-  if (!draw_pictures(jobs, false, "# name width height\n", dir, rep, r, error)) return false;
+  if (!draw_pictures(jobs, o.textures.workers, false, "# name width height\n", dir, rep, r, error))
+    return false;
   r.note = std::to_string(jobs.size()) + " pictures at " + std::to_string(o.textures.scale) + "x";
   if (const size_t unread = paths.size() - jobs.size(); unread > 0)
     r.note += "; " + std::to_string(unread) + " that do not read left as they are";
@@ -707,8 +709,8 @@ bool run_pictures(const Source& src, const fs::path& dir, const RunOptions& o, R
                         " " + p.from,
                     dir, picture_rgba(p.picture, palette, p.transparent),
                     [&p, &palette, &o] { return enhance_picture(p, palette, o.textures); }});
-  if (!draw_pictures(jobs, true, "# name width height transparent-index from\n", dir, rep, r,
-                     error))
+  if (!draw_pictures(jobs, o.textures.workers, true, "# name width height transparent-index from\n",
+                     dir, rep, r, error))
     return false;
   r.note = std::to_string(pictures.size()) + " pictures, as the pack has them and at " +
            std::to_string(o.textures.scale) + "x";

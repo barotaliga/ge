@@ -18,7 +18,6 @@
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/stage_run.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
-#include "shooters_edge/classicenhance/workers.hpp"
 
 namespace ge::classicenhance {
 
@@ -29,7 +28,6 @@ struct TextureSet {
   const classic::Palette* palette = nullptr;  // for the paletted ones' pictures in the reports
   // One texture's maps. Called from several threads at once.
   std::function<Enhanced(const PackTexture&)> make;
-  size_t workers = item_workers();
 };
 
 // Drops each texture whose name makes the folder of one before it: two workers would write it at
