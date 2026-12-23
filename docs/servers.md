@@ -399,7 +399,8 @@ rules unless marked engine:
 | `sv_maxvipspectators` | `maxvip_spectators` | spectator slots only a VIP may take |
 | `sv_vipslots` | (none) | the players' last slots only a VIP may take (Quake II's `sv_reserved_slots`, whose `sv_reserved_password` is `sv_vippassword` and whose server password counts as a VIP's there); 0 (the default) none (`engine/server/admission.hpp`) |
 | `sv_bots_rest` | (none) | 1 (the default): while only bots are on a server people can join, the match rests (no frame of the game runs) until a person is on, and the console says so each way; 0 the bots play on alone. Only a game that counts its people (`ServerGame::people`) rests (`server_bots_alone`) |
-| `sv_idlekick_time` | (none) | seconds a player may press, move and say nothing before being dropped ("<name> was dropped for idling."); 0 (the default) never (`engine/server/idle.hpp`; the engine's `sv_idlekick` is the lobby's unready time) |
+| `sv_idlekick_time` | (none) | seconds a player may press, move and say nothing before being dropped ("<name> was dropped for idling."); `"N W"` warns him W seconds before; `"N W watch"` moves him to the spectators instead; 0 (the default) never (§ Keeping order; the engine's `sv_idlekick` is the lobby's unready time) |
+| `sv_talkdebt` | (none) | how far ahead of the clock a player may talk and call out, in seconds; 0 (the default) no limit (§ Keeping order) |
 | `sv_speedcheck_window`, `sv_speedcheck_warn`, `sv_speedcheck_kick` | (none) | a client's asked move time over real time per window (16 s): logged above warn, dropped above kick ("<name> was dropped for a fast clock."); both 0 (the default) off, meaningful above 1 (`engine/server/skew.hpp`; Quake II's `sv_timescale_time`, `_warn`, `_kick`) |
 | `sv_namelimit`, `sv_shownames` | (none) | how often a player in the game may rename: "N S" is N renames in any S seconds (5 60 the default, "N/min" read too, 0 no limit), past which the old name is kept ("You can't change your name too often."); who hears "<old> changed name to <new>.": 0 (the default) nobody, 1 everyone of a player, 2 of a spectator too (`engine/server/names.hpp`; Quake II's `sv_namechange_limit`, `sv_show_name_changes`) |
 
@@ -837,6 +838,29 @@ nobody else (`engine/server/aids.hpp`, every game's), and says so to everyone.
   rest), named by the weapon held: `axe sg ssg ng sng gl rl lg` in Quake, `blaster sg
   ssg mg cg gl rl hb rg bfg` in the q2. `sv_aimhelp_deny "rl lg"` keeps it off the two
   strongest; a casual server leaves both lists empty.
+
+## Keeping order: the idle, talk, lives and who plays
+
+Four rules any game's server holds its players to, each one setting, off by default:
+
+| Setting | File | The rule |
+| --- | --- | --- |
+| `sv_idlekick_time "N [W] [watch]"` | `engine/server/idle.hpp` | Who presses, moves and says nothing for N seconds is dropped, or with `watch` moved to the spectators; told W seconds before |
+| `sv_talkdebt N` | `engine/server/talk_debt.hpp` | Each line costs its sender seconds of debt (one, a call-out two; a game may set its own prices), the debt falls a second a second, and a line that would take it past N is refused, he alone told how long to wait. The flood rule (`sv_floodprot`) counts lines and then silences; this one weighs them |
+| `sv_lives "N [side]"` | `engine/server/lives.hpp` | N bodies a round for each player, or for each side together. Who leaves and returns in the round goes on with what he had, known by account, else by address |
+| `sv_playcaps "P S L"` | `engine/server/play_caps.hpp` | P in the match at most, S on a side at most, no side more than L ahead; who is refused watches and is told why |
+
+A game with its own endpoint adds the rules' tables to its own (`kIdleRules`, `kTalkRules`,
+`kLivesRules`, `kCapRules`) and calls each rule where it takes a command, a line, a spawn or a side.
+A game on the core's session gets them as features (`engine/server/order.hpp`), told and asked what
+the session cannot know; the talk debt needs nothing from the game and is in every such dedicated
+server. The `server-core` lab's order trial plays all four over the simulated network.
+
+Who has which: Quake, QuakeWorld and Quake II servers take `sv_idlekick_time` and `sv_talkdebt`.
+`watch` asks a QuakeWorld client to come back as a spectator (that is how one changes there) and
+switches a Quake II player at once; one still playing when his time is up again is dropped. Quake III
+Arena takes `sv_talkdebt` (a voice line is a call-out) and has its own `g_inactivity` for the idle.
+A game registers only the settings it wants: a rule in the engine is no setting anywhere until then.
 
 ## Recording: the match kept, played back and relayed
 

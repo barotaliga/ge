@@ -79,6 +79,7 @@
 #include "server/settingban.hpp"
 #include "server/skew.hpp"
 #include "server/status.hpp"
+#include "server/talk_debt.hpp"
 #include "server/web_files.hpp"
 #include "shooter/antilag.hpp"
 #include "shooters_edge/classic/protocol/challenges.hpp"
@@ -136,9 +137,9 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   int vip_slots = 0;
   ge::server::SkewRule
       skew;  // sv_speedcheck_window, sv_speedcheck_warn, sv_speedcheck_kick (server/skew.hpp)
-  double idle_time =
-      0;  // sv_idlekick_time: s of no buttons, move or chat before a drop (server/idle)
-  ge::server::NameRule names;  // sv_namelimit, sv_shownames (server/names.hpp)
+  ge::server::IdleRule idle;  // sv_idlekick_time: no buttons, move or chat, a warning, the drop
+  ge::server::TalkRule talk_debt;  // sv_talkdebt: how far ahead of the clock he may talk
+  ge::server::NameRule names;      // sv_namelimit, sv_shownames (server/names.hpp)
   // sv_rconrate, sv_passwordrate (server/limit.hpp): one a second, five at once, a good password's
   // try given back; a try past them is not answered.
   ge::server::TryLimit rcon_rate{1, 1, 5}, password_rate{1, 1, 5};
@@ -350,6 +351,8 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   ge::classic::Q2Cmd last_cmd;    // the newest move the rules ran of this player, as they ran it
   double last_cmd_at = -1;        // the network's time it came, s (-1: none yet)
   ge::server::IdleWatch idle;     // sv_idlekick_time: when he last pressed, moved or spoke
+  bool idle_asked = false;  // he was asked to watch for idling; still playing next time, he goes
+  ge::server::TalkDebt talk_debt;  // sv_talkdebt: what his lines still cost him
   ge::server::SkewWatch skew;  // sv_speedcheck_warn, sv_speedcheck_kick: his move time against ours
   ge::server::NameWatch renames;  // sv_namelimit: his last renames
   double moves_sent = -1;         // the network's time its newest moves message went, s
