@@ -577,10 +577,18 @@ visible pixel dispatches the copy (`render/scene_copy.hpp`); the lava's and the 
 same. The pictures are the same to the byte (three stills of each demo, the water and liquid labs'
 digests).
 
-| `gpu.pass.water.copy`, the median of the frames that ran it | Before | After |
-| --- | --- | --- |
-| Quake demo1, 480x270, the container's software GPU | 1.11 ms | 0.23 ms |
-| Quake II demo1, the same | 1.54 ms | 0.23 ms |
+On the M3 Max at 2560x1440 (whole demos, medians of four runs in swapped order, before / after):
+
+| Demo | `r_quality` | Average fps | `water.copy`, mean over all frames | `liquid.copy` |
+| --- | --- | --- | --- | --- |
+| Quake demo1 | 5 | 299.1 / 301.6 | 0.107 / 0.082 ms | |
+| Quake demo1 | 10 | 261.2 / 262.5 | 0.123 / 0.108 ms | |
+| Quake II demo1 | 5 | 280.8 / 283.6 | 0.054 / 0.021 ms | |
+| Quake II demo1 | 10 | 244.4 / 245.7 | 0.063 / 0.034 ms | |
+| Quake II demo2 | 5 | 270.1 / 272.0 | 0.050 / 0.047 ms | 0.112 / 0.108 ms |
+| Quake II demo2 | 10 | 240.4 / 240.2 | 0.062 / 0.037 ms | 0.117 / 0.107 ms |
+
+The slowest 1 % is the same within its spread. The copy itself is 0.13 to 0.16 ms where it runs.
 
 Two draws over a body's box test no depth: the air over lava and slime, and the light a pool throws
 on its room. Behind a wall they shaded every pixel their box covered and dropped it. The same test
@@ -596,9 +604,6 @@ in the depth test's own hardware, and a compute pass turns the counts into the g
 to 0.3 ms), so the answer is read back and a box that has shown is taken to show for 15 frames. And
 the pass runs once on nothing among a level's first frames: its first run took 4 to 6 ms of the
 processor, which had fallen on the first sight of water.
-
-On the M3 Max at 2560x1440 the copy was 0.13 to 0.16 ms of a 2.9 to 3.4 ms frame, in 875 of
-Quake's 967 frames, and up to 1.7 ms of a dear one at `r_quality 10`.
 
 ## The small full-screen passes
 

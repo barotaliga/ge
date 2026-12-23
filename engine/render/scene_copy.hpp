@@ -27,8 +27,8 @@
 // - WHAT A SKIPPED COPY HOLDS is an older frame's: nothing may read it on that frame.
 //
 // ge:summary The scene's colour and depth copied for a liquid's pass, only when one shows
-// ge:keywords render scene-copy occlusion-query indirect-dispatch water-copy liquid-copy hidden-water
-// ge:keywords view-box create_scene_copy stage_scene_copy encode_scene_copy
+// ge:keywords render scene-copy occlusion occlusion-query indirect-dispatch water-copy liquid-copy
+// ge:keywords hidden-water view-box create_scene_copy stage_scene_copy encode_scene_copy
 // ge:keywords warm_scene_copy draw_shown
 // ge:skill render water
 // ge:test tests/render_scene_copy_test.cpp
@@ -75,7 +75,7 @@ struct SceneCopy {
   // The answers on their way back to the CPU.
   struct Answers {
     struct Slot {
-      enum State { empty, copied, mapping, ready, failed };
+      enum State : uint8_t { empty, copied, mapping, ready, failed };
       wgpu::Buffer buffer;
       State state = empty;
     };
