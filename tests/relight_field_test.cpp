@@ -525,7 +525,9 @@ TEST(a_place_no_face_covers_is_lent_the_nearest_tile) {
   const std::vector<uint32_t> lent = rl::lent_table(f);
   CHECK(lent.size() == f.table.size());
   const auto w = static_cast<int32_t>(f.sheets[0].w), h = static_cast<int32_t>(f.sheets[0].h);
-  const auto entry = [&](int32_t i, int32_t k) { return static_cast<size_t>(k * w + i); };
+  const auto entry = [&](int32_t i, int32_t k) {
+    return static_cast<uint32_t>(k) * f.sheets[0].w + static_cast<uint32_t>(i);
+  };
   int empty = 0;
   for (int32_t y = 0; y < h; y++) {
     for (int32_t i = 0; i < w; i++) {
