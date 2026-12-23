@@ -170,10 +170,11 @@ V3 out_of_niche(const bake::Bvh& bvh, const V3& at, const V3& n) {
 // The mouth of the hole a lamp's face is let into, on the way out along `n` from `on`, a point of
 // the face: the last place the hole's walls still hem in. False for a face that is not sunk.
 bool mouth_of(const bake::Bvh& bvh, const V3& on, const V3& n, V3* mouth) {
-  constexpr double kStepM = 0.02;
+  constexpr int kSteps = 60;  // 2 cm each
+  constexpr double kStepM = kNicheDeepM / kSteps;
   bool sunk = false;
-  for (double out = kStepM; out <= kNicheDeepM; out += kStepM) {
-    const V3 q = add_scaled(on, n, out);
+  for (int i = 1; i <= kSteps; ++i) {
+    const V3 q = add_scaled(on, n, kStepM * i);
     if (!in_niche(bvh, q, n)) return sunk;
     if (!sees(bvh, add_scaled(on, n, kStepM / 2), q)) return false;
     *mouth = q;
