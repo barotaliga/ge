@@ -1,6 +1,7 @@
 // Tests: the doors that turn down into a floor in the bots' map nav (bot/brain/map_nav_ramps.cpp):
 // a wall hinged at a pit's edge that falls across it once named is a bridge whose nodes stand on
 // it where it lies turned, and the far side is reached over it; one too narrow to walk on is none.
+// And a fan is harm where it turns, not where its model is drawn.
 //
 // ge:summary Test: a wall that turns down across a pit is a floor in the bots' nav
 // ge:keywords test turned_floors turned_floor_nodes ramp drawbridge func_door_rotating map-nav q2
@@ -40,7 +41,7 @@ br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
 // high and `width` wide (model 1) hinged at its foot, that turns 90 degrees down to the east.
 std::shared_ptr<const br::Map> pit(float width) {
   br::BrushWorld w;
-  w.models.resize(2);
+  w.models.resize(3);
   auto& m = w.models[0];
   m.push_back(box(-256, -128, -216, 0, 128, 0));       // the west floor
   m.push_back(box(384, -128, -216, 640, 128, 0));      // the east floor
@@ -61,6 +62,12 @@ std::shared_ptr<const br::Map> pit(float width) {
                                {"distance", "90"},
                                {"wait", "-1"},
                                {"targetname", "down"}}));
+  // A fan turning under the ceiling, its model drawn round its axis.
+  w.models[2].push_back(box(-48, -48, 4, 48, 48, 20));
+  w.entities.push_back(entity({{"classname", "func_rotating"},
+                               {"model", "*2"},
+                               {"origin", "-128 0 340"},
+                               {"spawnflags", "1"}}));
   w.entities.push_back(entity({{"classname", "trigger_relay"}, {"target", "down"}}));
   std::vector<uint8_t> bytes;
   std::string error;
@@ -112,4 +119,18 @@ TEST(a_beam_too_narrow_to_walk_on_is_no_floor) {
   CHECK(b.ramp() == nullptr);
   const int32_t east = sb::nav_nearest(b.nav->graph, {520, 0, 24});
   CHECK(east < 0 || !b.nav->main.reached(east));
+}
+
+// bunk1's fans: harm was marked round the map's middle, where their models are drawn, and the floor
+// before a button there led nowhere.
+TEST(a_fan_under_the_roof_harms_no_floor_where_its_model_was_drawn) {
+  const Built b(192);
+  int by_the_middle = 0;
+  for (const sb::NavNode& n : b.nav->graph.nodes) {
+    const sh::Vec3f o = n.origin;
+    if (o.x < -40 || o.x > -16 || o.y < -40 || o.y > 40 || o.z > 32) continue;
+    by_the_middle++;
+    CHECK(n.links > 0);
+  }
+  CHECK(by_the_middle > 0);
 }

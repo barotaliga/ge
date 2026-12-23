@@ -1132,6 +1132,16 @@ float box_gap(sh::Vec3f alo, sh::Vec3f ahi, sh::Vec3f blo, sh::Vec3f bhi) {
                    std::fmax(gap(alo.y, ahi.y, blo.y, bhi.y), gap(alo.z, ahi.z, blo.z, bhi.z)));
 }
 
+// Where a turning brush stands: its model is drawn round its axis, its `origin` (bunk1's fans under
+// the roof, taken where they were drawn, made the floor before a button in the middle of the map
+// harm, and nobody ever got to it).
+sh::Vec3f turns_about(const sb::EntityBlock& b) {
+  sh::Vec3f at{};
+  const char* org = sb::block_value(b, "origin");
+  if (!org || std::sscanf(org, "%f %f %f", &at.x, &at.y, &at.z) != 3) return {};
+  return at;
+}
+
 // The killing triggers' boxes (`HurtBox`): a `trigger_hurt` brush whose `dmg` reaches
 // `kHurtKills`, not one that starts off (flag 1) waiting for its name.
 std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
@@ -1161,7 +1171,8 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
     if (!sf || !(std::atoi(sf) & 1) || !model || model[0] != '*' || std::atoi(model + 1) <= 0)
       continue;
     const ModelBox box = model_box(spec, std::atoi(model + 1));
-    if (box.ok) out.push_back({box.mins, box.maxs, false});
+    const sh::Vec3f at = turns_about(b);
+    if (box.ok) out.push_back({at + box.mins, at + box.maxs, false});
   }
   // (`hurtbox`) A blade a button starts (a `func_rotating` off, named): the disc it sweeps once
   // turning, round its axis (flag 4 x, 8 y, else z). boss2's gallery blade turns across a doorway
@@ -1204,7 +1215,9 @@ std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
           std::atoi(dm + 1) <= 0)
         continue;
       const ModelBox blade = model_box(spec, std::atoi(dm + 1));
-      near = near || (blade.ok && box_gap(box.mins, box.maxs, blade.mins, blade.maxs) < kBladeNear);
+      const sh::Vec3f at = turns_about(d);
+      near = near || (blade.ok && box_gap(box.mins, box.maxs, at + blade.mins, at + blade.maxs) <
+                                      kBladeNear);
     }
     if (box.ok && near)
       out.push_back({{box.mins.x - 16, box.mins.y - 16, box.mins.z},
