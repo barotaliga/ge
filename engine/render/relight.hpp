@@ -33,6 +33,7 @@
 #include "relight/body.hpp"
 #include "relight/field.hpp"
 #include "render/frame.hpp"
+#include "render/relight_holds.hpp"
 #include "render/trace.hpp"
 
 namespace ge::render {
@@ -43,6 +44,7 @@ inline constexpr uint32_t kRelightGuests =
 inline constexpr uint32_t kRelightBlock = 32;        // tiles a guest is asked about at once
 inline constexpr uint32_t kRelightPairs = 64;        // figure-and-lamp pairs a frame
 inline constexpr uint32_t kRelightBodies = 64;       // figures lit a frame
+inline constexpr uint32_t kRelightDoors = 64;        // doors that stop light, a frame
 inline constexpr uint32_t kRelightShadeSide = 2048;  // the shade atlas, texels a side
 inline constexpr uint32_t kRelightShadeTile = 256;   // a pair's tile
 
@@ -52,7 +54,7 @@ struct RelightSettings {
   double faint = 0.01;               // irradiance under which a guest leaves a tile alone
   double stale = 0.02;  // a tile asks a guest again when it has gone this share of its distance
   bool bounce = true;   // the live bounce
-  uint32_t pairs_a_figure = 3;  // the lamps that shade a figure most
+  uint32_t pairs_a_figure = 3;  // the lamps that shade a figure most, those fading out beside
   float bright = 1;             // the field's light times this is shown, over the frame's white
   float dark = 0;  // light worth nothing is shown up to 1 + this stronger, light near white not
 };
@@ -64,6 +66,13 @@ struct RelightFigure {
   float centre[3] = {0, 0, 0};
   float radius = 0;
   const relight::BodyLight* light = nullptr;
+};
+
+// What moves and lets no light by, and is no figure: a door, a lift, a train, the box it fills this
+// frame, m. The field is built without them, so a closed door stops its lamps' light here, at the
+// pixel; the light that goes round by the walls passes it still.
+struct RelightDoor {
+  float low[3] = {0, 0, 0}, high[3] = {0, 0, 0};
 };
 
 // A pair to be drawn: figure `figure` (as prepare_relight was given them) from its lamp, into the
@@ -87,8 +96,9 @@ struct RelightStats {
 struct RelightGuest {
   bool here = false;
   float pos[3] = {0, 0, 0}, radius = 0;
-  float gone = 0;   // m it has gone since the world began: how old a tile's view of it is
-  uint32_t of = 0;  // which guest has had this place
+  bool lit = false;  // it came this frame
+  float gone = 0;    // m it has gone since the world began: how old a tile's view of it is
+  uint32_t of = 0;   // which guest has had this place
 };
 
 // What a tile knows of the guests that light it: its page of the guests' atlas.
@@ -140,6 +150,8 @@ struct Relight {
   float bounce_at = 0;        // the frame clock at the last half round, s
   bool bounce_sends = false;  // this frame's half of a round: the tiles send, or the corners gather
   bool changed = false;
+  std::vector<RelightHold> holds;  // the last frame's pairs
+  float held_at = 0;               // the frame clock then, s
 };
 
 // The pipelines (added to `pipelines`), the layouts and the shade atlas, all that no world changes.
@@ -170,8 +182,11 @@ void set_relight_glows(Relight& relight, std::span<const float> levels);
 // caller that draws more views than one (a mirror, a split screen) leaves it out.
 // Each frame prepared is encoded: the tiles' views are kept from one to the next.
 // Before the first world's field it prepares nothing and leaves no pairs.
+// `doors`: those that lamps near them ask about; past kRelightDoors the farthest from the eye go
+// without (without `seen`, the last).
 void prepare_relight(gpu::Device& device, Relight& relight, std::span<const bake::Light> guests,
-                     std::span<const RelightFigure> figures, const FrameUniforms* seen = nullptr);
+                     std::span<const RelightFigure> figures, const FrameUniforms* seen = nullptr,
+                     std::span<const RelightDoor> doors = {});
 // The passes `relight.guests` and `relight.bounce` (each only when it has work).
 void encode_relight(const Relight& relight, const gpu::PipelineSet& pipelines,
                     const TraceScene& trace, FrameRecorder& rec, wgpu::CommandEncoder& encoder);

@@ -39,13 +39,16 @@ class PassTimer {
 
   // The timestamp writes for pass `i`, to set on its pass descriptor; nullptr when inert.
   const wgpu::PassTimestampWrites* writes(uint32_t i) const;
-  // After the passes, in the same encoder: resolve the queries and copy them out.
-  void resolve(wgpu::CommandEncoder& encoder);
-  // After the submit: start reading them back.
+  // After the passes, in the same encoder: resolve the queries and copy them out. False when this
+  // frame goes unmeasured: inert, or the last readings are still on their way.
+  bool resolve(wgpu::CommandEncoder& encoder);
+  // After the submit: start reading them back, when `resolve` copied them.
   void request(Device& device);
   // Whether the readings have arrived (never blocks); `wait` blocks (tests and labs only).
   bool ready(Device& device);
   void wait(Device& device);
+  // How many readings have arrived: a change says the last frame resolved is the one `ms` tells of.
+  uint64_t reads() const { return readings_->reads; }
 
   // The last readings' time for pass `i`, ms: its own, from its start or the latest end of the
   // passes before it, whichever is later, to its end. A tiled GPU (Apple's) starts a pass's
@@ -75,10 +78,12 @@ class PassTimer {
     std::vector<double> start_ms;
     std::vector<double> span_ms;
     uint64_t begin_ns = 0;
+    uint64_t reads = 0;
     bool pending = false;
   };
   std::shared_ptr<Readings> readings_ = std::make_shared<Readings>();
   wgpu::Future future_{};
+  bool resolved_now_ = false;  // this frame's stamps were copied out and wait for `request`
 };
 
 }  // namespace ge::gpu

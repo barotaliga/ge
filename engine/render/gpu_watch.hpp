@@ -4,7 +4,8 @@
 // preparing and encoding, and the rest (the game, the effects, the HUD, waiting for the display),
 // so a frame held up by the CPU shows as such. `gpudebug` (gpu_debug.hpp) measures with it too.
 //
-// The GPU's times are the recorder's last readings (a frame or more late); on a GPU with no
+// The GPU's times are the recorder's last readings (a frame or more late), each measured frame
+// counted once under its own passes' names; on a GPU with no
 // timestamp queries the report says so and keeps the CPU's side. On a tiled GPU passes overlap, so
 // the passes add up to more than the frame's span: the span is the frame's time.
 //
@@ -38,6 +39,7 @@ struct GpuWatch {
   bool quiet = false;  // the report kept in `report`, not printed (gpudebug's)
   bool all = false;    // every pass reported, not the dearest dozen (`gpustats N all`)
   std::vector<double> frame_ms, cpu_ms, span_ms;  // each frame's (span: those timed)
+  uint64_t timed_frame = 0;  // the measured frame read last: each is counted once
   std::vector<std::pair<std::string, std::vector<double>>> pass_ms;  // by name, where it ran
   std::vector<std::string> report;                                   // the last report's lines
 };

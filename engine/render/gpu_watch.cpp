@@ -47,15 +47,26 @@ void gpu_watch_frame(GpuWatch& w, const FrameStats& stats, double frame_s, conso
   double cpu = stats.prepare_ms;  // the frame's decisions, then each pass's encoding
   for (int i = 0; i < stats.count; ++i) cpu += stats.passes[static_cast<size_t>(i)].cpu_ms;
   w.cpu_ms.push_back(cpu);
+  // The GPU's side of the frame its times are of, once each; stats made by hand have only passes.
   const double span = stats.gpu_span_ms();
-  if (!std::isnan(span)) w.span_ms.push_back(span);
-  for (int i = 0; i < stats.count; ++i) {
-    const PassStat& s = stats.passes[static_cast<size_t>(i)];
-    if ((s.draws == 0 && s.dispatches == 0) || std::isnan(s.gpu_ms)) continue;
-    auto at = std::find_if(w.pass_ms.begin(), w.pass_ms.end(),
-                           [&](const auto& e) { return e.first == s.name; });
-    if (at == w.pass_ms.end()) at = w.pass_ms.insert(w.pass_ms.end(), {std::string(s.name), {}});
-    at->second.push_back(s.gpu_ms);
+  if (!std::isnan(span) && (stats.timed_count == 0 || stats.timed_frame != w.timed_frame)) {
+    w.timed_frame = stats.timed_frame;
+    w.span_ms.push_back(span);
+    auto add = [&w](std::string_view name, bool worked, double ms) {
+      if (!worked || std::isnan(ms)) return;
+      auto at = std::find_if(w.pass_ms.begin(), w.pass_ms.end(),
+                             [&](const auto& e) { return e.first == name; });
+      if (at == w.pass_ms.end()) at = w.pass_ms.insert(w.pass_ms.end(), {std::string(name), {}});
+      at->second.push_back(ms);
+    };
+    for (int i = 0; i < stats.timed_count; ++i) {
+      const TimedPass& p = stats.timed[static_cast<size_t>(i)];
+      add(p.name, p.worked, p.gpu_ms);
+    }
+    for (int i = 0; i < stats.count && stats.timed_count == 0; ++i) {
+      const PassStat& p = stats.passes[static_cast<size_t>(i)];
+      add(p.name, p.draws + p.dispatches > 0, p.gpu_ms);
+    }
   }
   ++w.read;
   if (--w.left > 0) return;
@@ -87,12 +98,12 @@ std::vector<std::string> gpu_watch_report(const GpuWatch& w, size_t passes) {
     out.push_back(tenths);
   }
   if (w.all) passes = w.pass_ms.size();
-  if (w.pass_ms.empty() || w.read == 0) return out;
+  if (w.pass_ms.empty() || w.span_ms.empty()) return out;
   std::vector<std::pair<double, size_t>> order;
   for (size_t i = 0; i < w.pass_ms.size(); ++i) {
     double sum = 0;
     for (const double ms : w.pass_ms[i].second) sum += ms;
-    order.push_back({sum / static_cast<double>(w.read), i});
+    order.push_back({sum / static_cast<double>(w.span_ms.size()), i});
   }
   std::sort(order.begin(), order.end(),
             [](const auto& a, const auto& b) { return a.first > b.first; });
@@ -100,7 +111,8 @@ std::vector<std::string> gpu_watch_report(const GpuWatch& w, size_t passes) {
   for (size_t k = 0; k < order.size() && k < passes; ++k) {
     const auto& [name, ms] = w.pass_ms[order[k].second];
     out.push_back("    " + name + " " + fixed(order[k].first, 3) + " ms; " + fixed(median(ms), 3) +
-                  " ms in " + std::to_string(ms.size()) + " of " + std::to_string(w.read));
+                  " ms in " + std::to_string(ms.size()) + " of " +
+                  std::to_string(w.span_ms.size()));
   }
   return out;
 }

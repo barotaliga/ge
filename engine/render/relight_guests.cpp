@@ -76,6 +76,7 @@ void find_places(Relight& r, std::span<const bake::Light> guests, uint32_t place
     float pos[3];
     for (size_t k = 0; k < 3; k++) pos[k] = static_cast<float>(guests[g].pos[k]);
     const auto radius = static_cast<float>(guests[g].radius);
+    at.lit = is_new;
     if (is_new) {
       at.here = true;
       at.of++;

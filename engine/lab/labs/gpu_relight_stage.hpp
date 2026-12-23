@@ -75,6 +75,7 @@ struct Shot {
   double time = 0;  // the lamps' styles
   std::vector<bake::Light> guests;
   std::vector<Figure> figures;
+  std::vector<render::RelightDoor> doors;
 };
 
 bool create_stage(gpu::Device& device, Stage& stage, const relight_scene::World& world,

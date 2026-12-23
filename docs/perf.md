@@ -1407,6 +1407,43 @@ pixel. The M3 Max at 2560x1440, the modern look, whole demos, medians of four ro
 | Quake III Arena four | 5 | 248.0 / 248.9 | 125.7 / 127.3 | 3.406 / 3.389 ms | 1.733 / 1.723 ms |
 | Quake III Arena four | 10 | 220.8 / 222.0 | 122.7 / 123.6 | 4.002 / 3.952 ms | 2.035 / 2.020 ms |
 
+## One lamp's sums
+
+The still lamps' light is most of the walls, so five ways to write it were timed on the M3 Max
+(`se-timedemo`, `r_quality 5`, 2560x1440, medians of three rounds in swapped order, no GPU error).
+Kept: a lamp's share of the diffuse light and of the highlight from one set of sums, the two
+roots side by side, pi divided out, nothing returned early (`relight_lamp`,
+`engine/render/wgsl/relight.wgsl`).
+
+| Demo | `bsp` (ms) | GPU frame (ms) | Average fps |
+| --- | --- | --- | --- |
+| Quake demo1 | 2.061 → 2.015 | 2.928 → 2.866 | 288.5 → 292.9 |
+| Quake II demo2 | 2.041 → 2.002 | 3.371 → 3.325 | 261.5 → 265.3 |
+| Quake III four | 1.885 → 1.852 | 3.426 → 3.405 | 247.4 → 250.6 |
+
+The slowest 1% did not move. Of four stills each in Quake and Quake III, 1 to 8 pixels a picture
+differ, by one step of 255; `r_quality 0` does not use this light.
+
+Tried and left out: one loop for still and moving lamps (2 % fewer fps), lamps too weak to see
+left out before their sums (the same fps or 1 % fewer), and the figures' shadows worked out apart,
+before the lamps (4 to 8 % fewer).
+
+## A pass's time under its own name
+
+The GPU's times come back a frame or more late, and were matched to the passes by their place in the
+list. A pass that came or went in between moved every time after it to a neighbour's name: on the Mac
+`bsp` read 0.15 to 0.5 ms low, `bsp.cull` up to 0.25 high, with single frames of a false 100 ms. Since
+2026-12-23 a time keeps the name of the frame it was measured in (`FrameStats::timed`). The frame
+rates and the whole GPU frame's median were right all along; small moves between passes in the tables
+of earlier rounds are not to be trusted, those of the next section among them. Where the frame goes
+since, the M3 Max at 2560x1440, the modern look at `r_quality` 5, mean ms:
+
+| Demo | Whole GPU frame | The walls (`bsp`) | Next |
+| --- | --- | --- | --- |
+| Quake demo1 | 2.88 | 1.98 | bloom 0.22, post 0.20, water 0.14, morph 0.12 |
+| Quake II demo2 | 3.37 | 1.96 | morph 0.27, liquid 0.22, bloom 0.22, post 0.15 |
+| Quake III Arena four | 3.40 | 1.87 | relight.guests 0.25, liquid 0.24, material.over 0.23, bloom 0.21 |
+
 ## A discarded pixel
 
 On Metal a fragment runs on to the end of its shader after `discard`: with one on its first line the
