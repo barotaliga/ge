@@ -107,6 +107,7 @@ struct Play final : DemoModuleState {
   std::shared_ptr<const RtcwPlayFiles> files;
   RtcwSoundBook sounds;  // the files' book with what was played last
   std::shared_ptr<const RtcwPlayMap> map;
+  RtcwGroundsTold grounds;  // of its places to read about, those the server tells of
   gc::RtcwFogFade fade;
   gc::RtcwSceneWatch camera;
   CameraAsked asked;
