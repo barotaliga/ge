@@ -65,21 +65,27 @@ TEST(the_image_stands_as_far_behind) {
   CHECK(std::fabs(m.eye[2] + 2) < 1e-9);  // 4 m behind the pane as the eye is before it
   const double figure[3] = {0.4, 1.2, 4.5}, image[3] = {0.4, 1.2, -0.5};
   double a[2], b[2];
-  falls(mirrored, m.eye, figure, a);
+  falls(mirrored, v.eye, figure, a);  // from the frame's own eye, as it was staged
   falls(seen, v.eye, image, b);
   CHECK(std::fabs(a[0] + b[0]) < 1e-5);
   CHECK(std::fabs(a[1] - b[1]) < 1e-5);
 }
 
-// The block's mark that a player's own figure is whole here: a plane with no direction, passed by
-// all.
-TEST(whole_figures_are_marked) {
+// The block says what it is, and which side of the pane is before it.
+TEST(the_block_carries_the_pane) {
   gr::FrameView v;
+  v.eye[2] = 6;
   gr::FrameUniforms u{};
   gr::fill_uniforms(u, v, 640, 360);
-  CHECK(u.planes[5][3] == 0);
+  CHECK(u.eye_delta[3] == 0);
   gr::GlassMirror m = facing_z();
   gr::turn_to_mirror(u, v, m);
-  CHECK(u.planes[5][0] == 0 && u.planes[5][1] == 0 && u.planes[5][2] == 0);
-  CHECK(u.planes[5][3] > 0);
+  CHECK(u.eye_delta[3] == 1);
+  const auto before = [&](double z) {  // a place z m along, from the eye
+    return static_cast<double>(u.planes[5][2]) * (z - v.eye[2]) +
+           static_cast<double>(u.planes[5][3]);
+  };
+  CHECK(std::fabs(before(2)) < 1e-6);
+  CHECK(before(3) > 0);
+  CHECK(before(1) < 0);
 }

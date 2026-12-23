@@ -492,12 +492,15 @@ fn skinned_lit(k: Skinned, v: vec3f, l: vec3f, e: vec3f) -> vec3f {
 }
 #endif
 
-// Whether this view is a pane's mirror of the figures (GlassMirror::view): it shows a player's own
-// figure whole, which their own eye sees cut. The mark is a sixth plane with no direction, which
-// culls nothing.
-fn whole_figures() -> bool {
-  let mark = frame.planes[5];
-  return mark.w > 0.0 && all(mark.xyz == vec3f(0.0));
+// A PANE'S MIRROR OF THE FIGURES (render/glass.hpp's GlassMirror): places are from the frame's own
+// eye as ever, while the viewer is that eye's image behind the pane, whose plane is the block's
+// sixth. It shows a player's own figure whole, which their own eye sees cut, and no one behind it.
+fn in_mirror() -> bool { return frame.eye_delta.w > 0.0; }
+
+// A place (from the eye) as seen from whoever looks: the eye, or its image.
+fn from_viewer(rel: vec3f) -> vec3f {
+  let pane = frame.planes[5];
+  return select(rel, rel + pane.xyz * (2.0 * pane.w), in_mirror());
 }
 
 @fragment
@@ -514,14 +517,18 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   if (see_through_gone(d.shade_dir.w, in.position.xy, frame.time.y)) {
     discard;
   }
-  if (d.cut.w > 0.0 && in.stood > d.cut.x && !whole_figures()) {  // above the draw's level cut
+  if (d.cut.w > 0.0 && in.stood > d.cut.x && !in_mirror()) {  // above the draw's level cut
     discard;
   }
+  if (in_mirror() && dot(frame.planes[5].xyz, in.rel) + frame.planes[5].w < 0.0) {
+    discard;
+  }
+  let seen = from_viewer(in.rel);
 #if !material
   if (is_shell(d)) {  // one flat colour in the scene's white, whatever the light
     var shell: FragmentOut;
     let c = shell_colour(d) * white_luminance();
-    shell.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(in.rel)), blend_alpha(d));
+    shell.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(seen)), blend_alpha(d));
     shell.motion = vec4f(screen_motion(frame, vec4f(in.last_rel, 1.0), in.position.xy), 0.0, 0.0);
     return shell;
   }
@@ -551,7 +558,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   let outdoor = d.blends.w;
 #if material
   k.s.albedo = s.rgb;
-  let v = -normalize(in.rel);
+  let v = -normalize(seen);
   // What it reflects (`other`): the room where the game drew one round the eye, else the light it
   // stands in and outdoors the sky's.
   let ray = reflect(-v, k.n);
@@ -619,7 +626,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     skin.spec = kFigureSpec * clamp(dot(s.rgb, vec3f(0.2126, 0.7152, 0.0722)) * 6.0, 0.0, 1.0);
     let turn = relight_turn(in.position.xy);
     let sum = relight_body(u32(d.self_tile.z) - 1u, skin, in.rel + frame.eye.xyz, n,
-                           -normalize(in.rel), turn);
+                           -normalize(seen), turn);
     c = (s.rgb * (sum.diffuse * relight.sizes_c.z + s.w * d.blends.z) +
          sum.specular * relight.sizes_c.z) * white_luminance();
   } else {
@@ -629,13 +636,13 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   var c = s.rgb / PI * light + s.rgb * (s.w * d.blends.z * white_luminance());
 #endif
   // The lamps on its skin (a torch carried past, a muzzle's flash), on a matte face.
-  c += local_lights(matte(s.rgb), in.rel, n, -normalize(in.rel), in.position.xyz);
+  c += local_lights(matte(s.rgb), in.rel, n, -normalize(seen), in.position.xyz);
 #endif
   c += ember * white_luminance();  // the burn's own light
   c = warp_shade(d.warp, c, burn);
   let gone = 1.0 - clamp(d.warp.a.x, 0.0, 1.0);
   var out: FragmentOut;
-  out.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(in.rel)), blend_alpha(d));
+  out.colour = vec4f(haze(c, in.position.xy * frame.size.zw, length(seen)), blend_alpha(d));
   let reactive = select(0.0, 1.0, gone > 0.0);
   out.motion = vec4f(screen_motion(frame, vec4f(in.last_rel, 1.0), in.position.xy), reactive, 0.0);
   return out;

@@ -267,7 +267,7 @@ Timed draw(ge::gpu::Device& d, Scene& s, const gr::FrameView& v,
            const std::vector<gr::MorphDraw>& draws, bool whole_figures = false) {
   s.rec.begin_frame(d);
   gr::fill_uniforms(s.staged, v, s.w, s.h);
-  if (whole_figures) s.staged.planes[5][3] = 1;
+  if (whole_figures) s.staged.planes[5][3] = s.staged.eye_delta[3] = 1;  // 1 m before the pane
   d.queue.WriteBuffer(s.uniforms, 0, &s.staged, sizeof s.staged);
   gr::prepare_sky(s.sky, v);
   gr::prepare_terrain(d, s.terrain, v);
@@ -789,8 +789,8 @@ void run(gl::Lab& lab) {
     if (mirrored_off > 0)
       lab.fail("a window's mirror shows the cut runner " + fixed(mirrored_off, 0) +
                    " pixels off the whole one",
-               "fs_main in morph.wgsl leaves the cut out where whole_figures() says; check the "
-               "sixth plane of render/glass.hpp's turn_to_mirror. Skill: render.");
+               "fs_main in morph.wgsl leaves the cut out where in_mirror() says; check "
+               "eye_delta's w in render/glass.cpp's turn_to_mirror. Skill: render.");
     lab.metric("cut.whole-above", whole_above, "count", Det::measured);
     lab.metric("cut.cut-above", cut_above, "count", Det::measured);
     if (whole_above == 0 || cut_above > 0) {

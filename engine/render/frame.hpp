@@ -58,7 +58,7 @@ struct FrameUniforms {
   float world[4];       // y = 0's altitude over the sea (km), the pre-exposure, the moon's direct
                         // light while the sun keys, 1 when the haze is the moon's
   float planes[6][4];   // the frustum (view.hpp's five), the sixth all zero
-  float eye_delta[4];   // this eye minus the last frame's, m
+  float eye_delta[4];   // this eye minus the last frame's, m; w: 1 in a pane's mirror (glass.hpp)
   float jitter[4];      // the sub-pixel offset: render pixels (x right, y down), then uv
   float weather[4];     // the sun's pass, the deck's cover, the fog's extinction (1/m), the hidden
   float deck[4];        // the deck's tint times its light, its grey overhead over the horizon's

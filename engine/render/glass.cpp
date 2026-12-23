@@ -369,38 +369,47 @@ void create_glass(gpu::Device& device, gpu::PipelineSet& pipelines, Glass& g,
 
 void turn_to_mirror(FrameUniforms& u, const FrameView& view, GlassMirror& m) {
   const double* n = m.normal;
-  const double off = 2 * (view.eye[0] * n[0] + view.eye[1] * n[1] + view.eye[2] * n[2] - m.from);
+  const double before = view.eye[0] * n[0] + view.eye[1] * n[1] + view.eye[2] * n[2] - m.from;
+  double shift[3];  // from the image to the eye
   for (int k = 0; k < 3; ++k) {
-    m.eye[k] = view.eye[k] - off * n[k];
-    u.eye[k] = static_cast<float>(m.eye[k]);
+    shift[k] = 2 * before * n[k];
+    m.eye[k] = view.eye[k] - shift[k];
     u.eye_delta[k] = 0;
   }
   double r[3][3];
   for (int i = 0; i < 3; ++i)
     for (int k = 0; k < 3; ++k) r[i][k] = (i == k ? 1.0 : 0.0) - 2 * n[i] * n[k];
-  // clip = swap . view_proj . r: columns are the world's axes.
+  // clip = swap . view_proj . r . (p + shift), p from the eye: columns are the world's axes.
   float vp[16], inv[16];
   std::memcpy(vp, u.view_proj, sizeof vp);
   std::memcpy(inv, u.inv_view_proj, sizeof inv);
-  for (int c = 0; c < 3; ++c)
-    for (int row = 0; row < 4; ++row) {
+  for (int row = 0; row < 4; ++row) {
+    const double side = row == 0 ? -1 : 1;
+    double at = side * static_cast<double>(vp[12 + row]);
+    for (int c = 0; c < 3; ++c) {
       double sum = 0;
-      for (int k = 0; k < 3; ++k) sum += static_cast<double>(vp[k * 4 + row]) * r[k][c];
-      u.view_proj[c * 4 + row] = static_cast<float>(row == 0 ? -sum : sum);
+      for (int k = 0; k < 3; ++k) sum += side * static_cast<double>(vp[k * 4 + row]) * r[k][c];
+      u.view_proj[c * 4 + row] = static_cast<float>(sum);
+      at += sum * shift[c];
     }
-  u.view_proj[12] = -vp[12];
-  for (int c = 0; c < 4; ++c)
+    u.view_proj[12 + row] = static_cast<float>(at);
+  }
+  for (int c = 0; c < 4; ++c) {
+    const double side = c == 0 ? -1 : 1, w = static_cast<double>(inv[c * 4 + 3]);
     for (int row = 0; row < 3; ++row) {
-      double sum = 0;
+      double sum = -shift[row] * w;
       for (int k = 0; k < 3; ++k) sum += r[row][k] * static_cast<double>(inv[c * 4 + k]);
-      u.inv_view_proj[c * 4 + row] = static_cast<float>(c == 0 ? -sum : sum);
+      u.inv_view_proj[c * 4 + row] = static_cast<float>(side * sum);
     }
-  u.inv_view_proj[3] = -inv[3];
+    u.inv_view_proj[c * 4 + 3] = static_cast<float>(side * w);
+  }
   std::memcpy(u.prev_view_proj, u.view_proj, sizeof u.prev_view_proj);
   for (float& j : u.jitter) j = 0;
   for (float& f : u.fog) f = 0;
   frustum_rows(u);
-  u.planes[5][3] = 1;  // the mark of a mirror of figures: whole ones (morph.wgsl's `whole_figures`)
+  for (int k = 0; k < 3; ++k) u.planes[5][k] = static_cast<float>(n[k]);
+  u.planes[5][3] = static_cast<float>(before);
+  u.eye_delta[3] = 1;
 }
 
 bool in_glass_mirror(const GlassMirror& m, const double at[3], double radius) {
@@ -572,6 +581,7 @@ const GlassWork& prepare_glass(gpu::Device& device, Glass& g, const FrameView& v
       rows[i].at[k] = static_cast<float>(lamps[i].at[k]);
       rows[i].light[k] = lamps[i].light[k];
     }
+    rows[i].light[3] = lamps[i].in_white ? 1.0f : 0.0f;
     rows[i].at[3] = static_cast<float>(std::max(lamps[i].size, 0.005));
   }
   device.queue.WriteBuffer(g.lamps, 0, rows, sizeof rows);
