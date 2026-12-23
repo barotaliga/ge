@@ -45,17 +45,18 @@ using ge::lab::water_scene::paste;
 using ge::lab::water_scene::placeholders;
 using gl::Det;
 
-enum Mat : uint8_t { kStone, kIron, kWood, kPitch, kWax, kWetFloor, kEmber, kAsh };
+enum Mat : uint8_t { kStone, kIron, kWood, kPitch, kWax, kWetFloor, kEmber, kAsh, kOchre };
 
 std::vector<gr::Surface> surfaces() {
   const float stone[3] = {0.34f, 0.31f, 0.27f}, iron[3] = {0.35f, 0.33f, 0.31f};
   const float wood[3] = {0.28f, 0.16f, 0.08f}, pitch[3] = {0.05f, 0.04f, 0.035f};
   const float wax[3] = {0.85f, 0.82f, 0.72f}, floor[3] = {0.10f, 0.10f, 0.11f};
   const float ember[3] = {1.0f, 0.32f, 0.06f}, ash[3] = {0.12f, 0.11f, 0.10f};
-  return {gr::stone_surface(stone),     gr::metal_surface(iron, 0.55f),
-          gr::wood_surface(wood),       gr::matte_surface(pitch),
-          gr::matte_surface(wax),       gr::wet_floor_surface(floor),
-          gr::lamp_surface(ember, 120), gr::stone_surface(ash)};
+  const float ochre[3] = {0.80f, 0.60f, 0.36f};
+  return {
+      gr::stone_surface(stone),     gr::metal_surface(iron, 0.55f), gr::wood_surface(wood),
+      gr::matte_surface(pitch),     gr::matte_surface(wax),         gr::wet_floor_surface(floor),
+      gr::lamp_surface(ember, 120), gr::stone_surface(ash),         gr::matte_surface(ochre)};
 }
 
 // Where the fires burn.
@@ -66,7 +67,8 @@ const double kTable[3] = {kCx - 2.2, 0.9, kCz + 4.5};
 constexpr double kCandleDx[3] = {-0.45, 0.0, 0.38};
 constexpr double kCandleH[3] = {0.18, 0.24, 0.14};
 const double kCamp[3] = {kCx + 30, 0.12, kCz + 30};
-const double kPost[3] = {kCx - 30, 0, kCz + 30};  // the torch in the wind, on its post
+const double kPost[3] = {kCx - 30, 0, kCz + 30};     // the torch in the wind, on its post
+const double kLitWall[3] = {kCx - 30, 0, kCz - 30};  // the torch before a wall lit bright
 
 std::vector<gr::Instance> hall() {
   std::vector<gr::Instance> v;
@@ -113,6 +115,9 @@ std::vector<gr::Instance> hall() {
   v.push_back(at(kCamp[0], 0, kCamp[2], 0.55f, 0.08f, 0.55f, 1, kEmber));
   v.push_back(at(kPost[0], 0, kPost[2], 0.07f, 2.33f, 0.07f, 2, kWood));
   v.push_back(at(kPost[0], 2.33, kPost[2], 0.11f, 0.14f, 0.11f, 2, kPitch));
+  // The ochre wall a lamp lights nearly to white, and the head of the torch before it.
+  v.push_back(at(kLitWall[0], 0, kLitWall[2] + 0.5, 6, 5, 0.5f, 0, kOchre));
+  v.push_back(at(kLitWall[0], 2.33, kLitWall[2], 0.11f, 0.14f, 0.11f, 2, kPitch));
   return v;
 }
 
@@ -251,6 +256,57 @@ void checked(gl::Lab& lab, int errors, int late) {
   }
 }
 
+// How yellow the flame's core is, 0 to 1: the mean of 1 - blue / red over the pixels `core` holds
+// at three quarters of its brightest or more.
+double core_yellow(const gl::Picture& p, const gl::Picture& core) {
+  double top = 0, sum = 0;
+  int n = 0;
+  for (size_t i = 0; i < core.rgba.size(); i += 4) top = std::max(top, luma_at(core, i));
+  for (size_t i = 0; i < core.rgba.size(); i += 4) {
+    if (luma_at(core, i) < 0.75 * top) continue;
+    sum += 1 - p.rgba[i + 2] / std::max<double>(p.rgba[i], 1);
+    ++n;
+  }
+  return n > 0 ? sum / n : 0;
+}
+
+// A torch before a wall a lamp lights nearly to white, and the same with the lamp out: the gas
+// stays the colour it burns with.
+void lit_wall(gl::Lab& lab, ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, double t) {
+  const double base[3] = {kLitWall[0], 2.47, kLitWall[2]};
+  const std::vector<gr::Flame> one = {gr::torch_flame(base, 1)};
+  gr::LocalLight lamp;
+  lamp.position[0] = kLitWall[0] - 1.2;
+  lamp.position[1] = 3.4;
+  lamp.position[2] = kLitWall[2] - 1.6;
+  lamp.candela = 600;
+  const std::vector<gr::LocalLight> lamps = {lamp};
+  const double mid[3] = {base[0], base[1] + 0.15, base[2]};
+  const double eye[3] = {mid[0], mid[1], mid[2] - 1.4};
+  gr::FrameView v = look(eye, mid, t);
+  const double wall[3] = {base[0], mid[1], base[2] + 0.2};
+  v.lamp_lux = 0.5 * gr::lamp_lux_at(lamps, wall, t);
+  const gl::Picture before = draw(d, s, v, {}, one), lit = draw(d, s, v, lamps, one);
+  const double kept = core_yellow(lit, before) / std::max(core_yellow(before, before), 1e-3);
+  lab.metric("lit-wall.yellow-kept", kept, "x", Det::measured);
+  if (kept < 0.95) {
+    lab.fail("a torch before a lit wall kept " + fixed(kept, 2) + " of its core's yellow",
+             "The gas must hide what is behind it where it is bright itself: kFlameCover in "
+             "render/flame.wgsl's fs_main. Skill: render.");
+  }
+  gl::Picture sheet = gl::create_picture(static_cast<int>(w), static_cast<int>(h) / 2, {0, 0, 0});
+  paste(sheet, half(before), 0, 0);
+  paste(sheet, half(lit), static_cast<int>(w) / 2, 0);
+  lab.shot({"lit-wall",
+            "A TORCH BEFORE A BRIGHT WALL",
+            "The same torch at the same exposure before an ochre wall: the lamp on the wall out "
+            "(left) and lighting it nearly to white (right).",
+            "the same flame twice, its core yellow and its rim orange on both sides; no pale pink "
+            "on the right",
+            {{"t", "2 s"}}},
+           sheet, Det::measured);
+}
+
 void run(gl::Lab& lab) {
   const auto w = static_cast<uint32_t>(lab.arg_num("width"));
   const uint32_t h = w * 9 / 16;
@@ -264,7 +320,7 @@ void run(gl::Lab& lab) {
   lab.metric("candle.candela", gr::flame_light(gr::candle_flame(origin, 1)).candela, "cd");
   lab.metric("campfire.candela", gr::flame_light(gr::campfire_flame(origin, 1)).candela, "cd");
 
-  const std::vector<std::string> ids = {"hall-dark", "hall-lit", "torch-close",
+  const std::vector<std::string> ids = {"hall-dark", "hall-lit", "torch-close", "lit-wall",
                                         "kinds",     "wind",     "camp"};
   auto device = ge::gpu::create_device({.label = "gpu-flames", .validation = 1});
   if (!device) {
@@ -397,6 +453,8 @@ void run(gl::Lab& lab) {
               inputs},
              sheet, Det::measured);
   }
+
+  lit_wall(lab, d, s, w, h, t);
 
   // The kinds: a candle, a torch, a brazier, a camp fire, each framed by its size.
   {
