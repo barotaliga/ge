@@ -1,5 +1,6 @@
-// Return to Castle Wolfenstein's single player spawn (rtcw_spawn.hpp): the fields, the filters,
-// the class table and the level's spawn order.
+// Return to Castle Wolfenstein's single player spawn (rtcw_spawn.hpp): the fields, the
+// filters and the class table handed to the kit's reader (gen3/spawn_text.hpp), and the level's
+// spawn order.
 //
 // ge:summary Return to Castle Wolfenstein's single player spawn: fields, filters, class table
 // ge:keywords rtcw spawn spawn-table classname spawn-fields
@@ -7,11 +8,15 @@
 // ge:test tests/rtcw_spawn_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
 
+#include <array>
 #include <cstddef>
-#include <iterator>
+#include <span>
+#include <utility>
 
+#include "gen3/spawn_text.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 
 namespace shooters_edge::server {
@@ -19,9 +24,9 @@ namespace shooters_edge::server {
 namespace {
 
 namespace cl = ge::classic;
-using ge::gen3::read_float;
-using ge::gen3::read_int;
-using ge::gen3::same_text;
+namespace g3 = ge::gen3;
+using g3::read_float;
+using g3::read_int;
 
 constexpr std::string_view kClassNames[kRtcwSpawnCount] = {
     "",
@@ -193,79 +198,6 @@ constexpr std::string_view kClassNames[kRtcwSpawnCount] = {
     "script_multiplayer",
 };
 
-enum class Kind : uint8_t { kText, kVector, kInt, kFloat, kYaw, kIgnore };
-
-struct Field {
-  std::string_view key;
-  Kind kind;
-  std::string RtcwSpEntity::*text = nullptr;
-  float (RtcwSpEntity::*vec)[3] = nullptr;
-  int32_t RtcwSpEntity::*whole = nullptr;
-  float RtcwSpEntity::*real = nullptr;
-};
-
-Field text(std::string_view k, std::string RtcwSpEntity::*m) { return {k, Kind::kText, m}; }
-Field vec(std::string_view k, float (RtcwSpEntity::*m)[3]) {
-  return {k, Kind::kVector, nullptr, m};
-}
-Field whole(std::string_view k, int32_t RtcwSpEntity::*m) {
-  return {k, Kind::kInt, nullptr, nullptr, m};
-}
-Field real(std::string_view k, float RtcwSpEntity::*m) {
-  return {k, Kind::kFloat, nullptr, nullptr, nullptr, m};
-}
-
-// The keys the game knows, in its order (the first that matches sets the field).
-const Field kFields[] = {
-    text("classname", &RtcwSpEntity::class_name),
-    vec("origin", &RtcwSpEntity::origin),
-    text("model", &RtcwSpEntity::model),
-    text("model2", &RtcwSpEntity::model2),
-    whole("spawnflags", &RtcwSpEntity::spawnflags),
-    real("speed", &RtcwSpEntity::speed),
-    real("closespeed", &RtcwSpEntity::close_speed),
-    text("target", &RtcwSpEntity::target),
-    text("targetname", &RtcwSpEntity::target_name),
-    text("targetdeath", &RtcwSpEntity::target_death),
-    text("message", &RtcwSpEntity::message),
-    text("popup", &RtcwSpEntity::message),  // a clipboard's page, kept as its message
-    text("book", &RtcwSpEntity::message),   // a book's page, the same
-    text("team", &RtcwSpEntity::team),
-    real("wait", &RtcwSpEntity::wait),
-    real("random", &RtcwSpEntity::random),
-    whole("count", &RtcwSpEntity::count),
-    whole("health", &RtcwSpEntity::health),
-    {"light", Kind::kIgnore},
-    whole("dmg", &RtcwSpEntity::damage),
-    vec("angles", &RtcwSpEntity::angles),
-    {"angle", Kind::kYaw, nullptr, &RtcwSpEntity::angles},
-    real("duration", &RtcwSpEntity::duration),
-    vec("rotate", &RtcwSpEntity::rotate),
-    real("degrees", &RtcwSpEntity::degrees),
-    real("time", &RtcwSpEntity::speed),
-    text("aiattributes", &RtcwSpEntity::ai_attributes),
-    text("ainame", &RtcwSpEntity::ai_name),
-    whole("aiteam", &RtcwSpEntity::ai_team),
-    text("skin", &RtcwSpEntity::ai_skin),
-    text("head", &RtcwSpEntity::ai_head),
-    vec("_color", &RtcwSpEntity::color),
-    vec("color", &RtcwSpEntity::color),
-    text("stylestring", &RtcwSpEntity::light_style),
-    text("shader", &RtcwSpEntity::shader),
-    whole("key", &RtcwSpEntity::key),
-    whole("stand", &RtcwSpEntity::stand),
-    real("harc", &RtcwSpEntity::arc_h),
-    real("varc", &RtcwSpEntity::arc_v),
-    real("delay", &RtcwSpEntity::delay),
-    whole("radius", &RtcwSpEntity::radius),
-    whole("start_size", &RtcwSpEntity::start_size),
-    whole("end_size", &RtcwSpEntity::end_size),
-    whole("shard", &RtcwSpEntity::count),
-    text("spawnitem", &RtcwSpEntity::spawn_item),
-    text("track", &RtcwSpEntity::track),
-    text("scriptName", &RtcwSpEntity::script_name),
-};
-
 // Three numbers out of "x y z", each read as a whole number text (a leading point allowed); a
 // missing one is 0.
 void read_vector(std::string_view value, float out[3]) {
@@ -279,85 +211,150 @@ void read_vector(std::string_view value, float out[3]) {
   }
 }
 
-void set_field(RtcwSpEntity& e, std::string_view key, std::string_view value) {
-  for (const Field& f : kFields) {
-    if (!same_text(f.key, key)) continue;
-    switch (f.kind) {
-      case Kind::kText:
-        e.*f.text = rtcw_sp_spawn_text(value);
-        break;
-      case Kind::kVector:
-        read_vector(value, e.*f.vec);
-        break;
-      case Kind::kInt:
-        e.*f.whole = read_int(value);
-        break;
-      case Kind::kFloat:
-        e.*f.real = read_float(value);
-        break;
-      case Kind::kYaw: {
-        float* v = e.*f.vec;
-        v[0] = 0;
-        v[1] = read_float(value);
-        v[2] = 0;
-        break;
-      }
-      case Kind::kIgnore:
-        break;
-    }
-    return;
-  }
+// The kit's field rule needs nothing of the game but the entity.
+struct Untold {};
+using Field = g3::SpawnField<RtcwSpEntity, Untold>;
+
+template <std::string RtcwSpEntity::*kTo>
+constexpr Field text(std::string_view key) {
+  return {key, [](Untold&, RtcwSpEntity& e, std::string_view v) { e.*kTo = g3::spawn_value(v); }};
+}
+template <float (RtcwSpEntity::*kTo)[3]>
+constexpr Field vec(std::string_view key) {
+  return {key, [](Untold&, RtcwSpEntity& e, std::string_view v) { read_vector(v, e.*kTo); }};
+}
+template <int32_t RtcwSpEntity::*kTo>
+constexpr Field whole(std::string_view key) {
+  return {key, [](Untold&, RtcwSpEntity& e, std::string_view v) { e.*kTo = read_int(v); }};
+}
+template <float RtcwSpEntity::*kTo>
+constexpr Field real(std::string_view key) {
+  return {key, [](Untold&, RtcwSpEntity& e, std::string_view v) { e.*kTo = read_float(v); }};
+}
+
+// The keys the game knows, in its order (the first that matches sets the field).
+constexpr Field kFields[] = {
+    text<&RtcwSpEntity::class_name>("classname"),
+    vec<&RtcwSpEntity::origin>("origin"),
+    text<&RtcwSpEntity::model>("model"),
+    text<&RtcwSpEntity::model2>("model2"),
+    whole<&RtcwSpEntity::spawnflags>("spawnflags"),
+    real<&RtcwSpEntity::speed>("speed"),
+    real<&RtcwSpEntity::close_speed>("closespeed"),
+    text<&RtcwSpEntity::target>("target"),
+    text<&RtcwSpEntity::target_name>("targetname"),
+    text<&RtcwSpEntity::target_death>("targetdeath"),
+    text<&RtcwSpEntity::message>("message"),
+    text<&RtcwSpEntity::message>("popup"),  // a clipboard's page, kept as its message
+    text<&RtcwSpEntity::message>("book"),   // a book's page, the same
+    text<&RtcwSpEntity::team>("team"),
+    real<&RtcwSpEntity::wait>("wait"),
+    real<&RtcwSpEntity::random>("random"),
+    whole<&RtcwSpEntity::count>("count"),
+    whole<&RtcwSpEntity::health>("health"),
+    whole<&RtcwSpEntity::damage>("dmg"),
+    vec<&RtcwSpEntity::angles>("angles"),
+    {"angle",
+     [](Untold&, RtcwSpEntity& e, std::string_view v) {
+       e.angles[0] = 0;
+       e.angles[1] = read_float(v);
+       e.angles[2] = 0;
+     }},
+    real<&RtcwSpEntity::duration>("duration"),
+    vec<&RtcwSpEntity::rotate>("rotate"),
+    real<&RtcwSpEntity::degrees>("degrees"),
+    real<&RtcwSpEntity::speed>("time"),
+    text<&RtcwSpEntity::ai_attributes>("aiattributes"),
+    text<&RtcwSpEntity::ai_name>("ainame"),
+    whole<&RtcwSpEntity::ai_team>("aiteam"),
+    text<&RtcwSpEntity::ai_skin>("skin"),
+    text<&RtcwSpEntity::ai_head>("head"),
+    vec<&RtcwSpEntity::color>("_color"),
+    vec<&RtcwSpEntity::color>("color"),
+    text<&RtcwSpEntity::light_style>("stylestring"),
+    text<&RtcwSpEntity::shader>("shader"),
+    whole<&RtcwSpEntity::key>("key"),
+    whole<&RtcwSpEntity::stand>("stand"),
+    real<&RtcwSpEntity::arc_h>("harc"),
+    real<&RtcwSpEntity::arc_v>("varc"),
+    real<&RtcwSpEntity::delay>("delay"),
+    whole<&RtcwSpEntity::radius>("radius"),
+    whole<&RtcwSpEntity::start_size>("start_size"),
+    whole<&RtcwSpEntity::end_size>("end_size"),
+    whole<&RtcwSpEntity::count>("shard"),
+    text<&RtcwSpEntity::spawn_item>("spawnitem"),
+    text<&RtcwSpEntity::track>("track"),
+    text<&RtcwSpEntity::script_name>("scriptName"),
+};
+
+// The class table as the kit looks through it: finding a class names it on the entity, and what
+// the class then does is its own.
+using Class = g3::SpawnClass<const int32_t, RtcwSpEntity>;
+constexpr auto kClasses = []<size_t... kAt>(std::index_sequence<kAt...>) {
+  return std::array<Class, sizeof...(kAt)>{Class{
+      kClassNames[kAt + 1],
+      [](const int32_t&, RtcwSpEntity& e) { e.spawn = static_cast<RtcwSpawnClass>(kAt + 1); }}...};
+}(std::make_index_sequence<kRtcwSpawnCount - 1>{});
+
+// A block holds half the text the kit allows; the campaign's type reads `notfree` too.
+constexpr g3::SpawnLimits kLimits{.chars = 2048};
+constexpr g3::SpawnDrops kDrops{
+    .single_type = cl::kRtcwGameSingle, .single_reads_free = true, .always = {}};
+
+// The class named exactly `name` told to `e`: false when there is none.
+bool name_class(RtcwSpEntity& e, std::string_view name) {
+  const Class* c = g3::find_spawn_class(std::span<const Class>(kClasses), name);
+  if (c != nullptr) c->spawn(0, e);
+  return c != nullptr;
 }
 
 }  // namespace
 
-RtcwSpawnClass rtcw_sp_spawn_class(std::string_view name) {
-  for (size_t i = 1; i < std::size(kClassNames); ++i) {
-    if (kClassNames[i] == name) return static_cast<RtcwSpawnClass>(i);
+bool rtcw_read_blocks(std::string_view text, std::vector<RtcwSpawnPairs>& blocks,
+                      std::string& fault) {
+  blocks.clear();
+  g3::SpawnCursor at{text};
+  for (;;) {
+    RtcwSpawnPairs block;
+    switch (g3::read_spawn_block(at, block, fault, kLimits)) {
+      case g3::SpawnBlock::read:
+        blocks.push_back(std::move(block));
+        break;
+      case g3::SpawnBlock::ended:
+        return true;
+      case g3::SpawnBlock::damaged:
+        return false;
+    }
   }
-  return kRtcwSpawnNone;
+}
+
+RtcwSpawnClass rtcw_sp_spawn_class(std::string_view name) {
+  RtcwSpEntity e;
+  name_class(e, name);
+  return e.spawn;
 }
 
 std::string_view rtcw_sp_spawn_class_name(RtcwSpawnClass spawn) {
   return spawn < kRtcwSpawnCount ? kClassNames[spawn] : std::string_view{};
 }
 
-std::string rtcw_sp_spawn_text(std::string_view value) {
-  std::string out;
-  out.reserve(value.size());
-  for (size_t i = 0; i < value.size(); ++i) {
-    if (value[i] == '\\' && i + 1 < value.size()) {
-      ++i;
-      out += value[i] == 'n' ? '\n' : '\\';
-    } else {
-      out += value[i];
-    }
-  }
-  return out;
-}
-
 std::string_view rtcw_sp_spawn_value(const RtcwSpawnPairs& pairs, std::string_view key,
                                      std::string_view fallback) {
-  for (const auto& [k, v] : pairs) {
-    if (same_text(k, key)) return v;
-  }
-  return fallback;
+  std::string_view value;
+  g3::spawn_text(pairs, key, fallback, value);
+  return value;
 }
 
 RtcwSpEntity rtcw_sp_read_entity(const RtcwSpawnPairs& pairs) {
   RtcwSpEntity e;
-  for (const auto& [k, v] : pairs) set_field(e, k, v);
+  Untold none;
+  g3::apply_spawn_fields(std::span<const Field>(kFields), pairs, none, e);
   e.pairs = pairs;
   return e;
 }
 
 bool rtcw_sp_spawn_left_out(const RtcwSpawnPairs& pairs, int32_t game_type) {
-  constexpr int32_t kSingle = 2, kTeam = 3;
-  auto says = [&](std::string_view key) {
-    return read_int(rtcw_sp_spawn_value(pairs, key, "0")) != 0;
-  };
-  if (game_type == kSingle && says("notsingle")) return true;
-  return game_type >= kTeam ? says("notteam") : says("notfree");
+  return g3::spawn_dropped(pairs, game_type, kDrops);
 }
 
 bool rtcw_sp_spawn_goes(const RtcwSpEntity& e, int32_t game_type) {
@@ -394,7 +391,7 @@ RtcwSpLevel rtcw_sp_spawn_level(const std::vector<RtcwSpawnPairs>& blocks, int32
     level.fault = "the map has no entities";
     return level;
   }
-  if (!same_text(rtcw_sp_spawn_value(blocks[0], "classname"), "worldspawn")) {
+  if (!g3::same_text(rtcw_sp_spawn_value(blocks[0], "classname"), "worldspawn")) {
     level.fault = "the map's first entity is not the world";
     return level;
   }
@@ -417,8 +414,7 @@ RtcwSpLevel rtcw_sp_spawn_level(const std::vector<RtcwSpawnPairs>& blocks, int32
         continue;  // a flag outside the flag-carrying games: left out, without a note
       }
     } else {
-      e.spawn = rtcw_sp_spawn_class(e.class_name);
-      if (e.spawn == kRtcwSpawnNone) {
+      if (!name_class(e, e.class_name)) {
         level.notes.push_back(
             (e.class_name.empty() ? std::string("an entity with no class") : e.class_name) +
             " has no spawn function");

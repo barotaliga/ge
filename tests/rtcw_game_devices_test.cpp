@@ -37,8 +37,8 @@ class Yard {
     world.models[0].push_back(br::box_brush(floor[0], floor[1]));
     world.models[1].push_back(br::box_brush(box[0], box[1]));
     std::string text =
-        R"({"classname" "worldspawn"} {"classname" "info_player_start" "origin" "0 0 24"})";
-    for (const std::string& thing : things) text += "{" + thing + "}";
+        R"({ "classname" "worldspawn"} { "classname" "info_player_start" "origin" "0 0 24"})";
+    for (const std::string& thing : things) text += " { " + thing + "}";
     std::string why;
     std::vector<uint8_t> bytes;
     CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);

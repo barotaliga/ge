@@ -26,10 +26,10 @@ constexpr std::string_view kMpFigure = "multi";  // the figure every multiplayer
 constexpr float kAboveSpot = 9;                  // a player appears this far above the spot's point
 
 // Where the first block named `name` stands; null when none is.
-const ge::brush::Entity* named_block(const std::vector<ge::brush::Entity>& blocks,
-                                     std::string_view name) {
-  const auto at = std::ranges::find_if(blocks, [&](const ge::brush::Entity& b) {
-    return rtcw_sp_spawn_value(b.pairs, "targetname") == name;
+const RtcwSpawnPairs* named_block(const std::vector<RtcwSpawnPairs>& blocks,
+                                  std::string_view name) {
+  const auto at = std::ranges::find_if(blocks, [&](const RtcwSpawnPairs& b) {
+    return rtcw_sp_spawn_value(b, "targetname") == name;
   });
   return at == blocks.end() ? nullptr : &*at;
 }
@@ -50,33 +50,33 @@ sh::Vec3f rtcw_spawn_facing(const RtcwSpawnPairs& pairs) {
   return {0, rtcw_spawn_vector(rtcw_sp_spawn_value(pairs, "angle")).x, 0};
 }
 
-void rtcw_read_spots(RtcwGameRules& r, const std::vector<ge::brush::Entity>& blocks) {
+void rtcw_read_spots(RtcwGameRules& r, const std::vector<RtcwSpawnPairs>& blocks) {
   static constexpr std::string_view kClasses[] = {"info_player_deathmatch",   "info_player_start",
                                                   "info_player_intermission", "team_CTF_redspawn",
                                                   "team_CTF_bluespawn",       "team_CTF_redplayer",
                                                   "team_CTF_blueplayer"};
   auto next = r.level.entities.begin();  // in the blocks' order, those left out missing
-  for (const ge::brush::Entity& b : blocks) {
-    const bool spawned = next != r.level.entities.end() && next->pairs == b.pairs;
+  for (const RtcwSpawnPairs& b : blocks) {
+    const bool spawned = next != r.level.entities.end() && next->pairs == b;
     const int32_t entity = spawned ? (next++)->number : -1;
-    if (rtcw_sp_spawn_left_out(b.pairs, r.set.game_type)) continue;
-    const std::string_view class_name = rtcw_sp_spawn_value(b.pairs, "classname");
+    if (rtcw_sp_spawn_left_out(b, r.set.game_type)) continue;
+    const std::string_view class_name = rtcw_sp_spawn_value(b, "classname");
     if (std::find(std::begin(kClasses), std::end(kClasses), class_name) == std::end(kClasses))
       continue;
     RtcwSpot spot;
     spot.entity = entity;
-    spot.name = rtcw_sp_spawn_value(b.pairs, "targetname");
+    spot.name = rtcw_sp_spawn_value(b, "targetname");
     // A start is a deathmatch spot by another name.
     spot.class_name = class_name == "info_player_start" ? "info_player_deathmatch" : class_name;
-    spot.origin = rtcw_spawn_vector(rtcw_sp_spawn_value(b.pairs, "origin"));
-    spot.angles = rtcw_spawn_facing(b.pairs);
-    if (const std::string_view aim = rtcw_sp_spawn_value(b.pairs, "target"); !aim.empty())
-      if (const ge::brush::Entity* to = named_block(blocks, aim)) {
-        const sh::Vec3f at = rtcw_spawn_vector(rtcw_sp_spawn_value(to->pairs, "origin"));
+    spot.origin = rtcw_spawn_vector(rtcw_sp_spawn_value(b, "origin"));
+    spot.angles = rtcw_spawn_facing(b);
+    if (const std::string_view aim = rtcw_sp_spawn_value(b, "target"); !aim.empty())
+      if (const RtcwSpawnPairs* to = named_block(blocks, aim)) {
+        const sh::Vec3f at = rtcw_spawn_vector(rtcw_sp_spawn_value(*to, "origin"));
         spot.angles =
             g3::to_angles({at.x - spot.origin.x, at.y - spot.origin.y, at.z - spot.origin.z});
       }
-    spot.spawnflags = std::atoi(std::string(rtcw_sp_spawn_value(b.pairs, "spawnflags")).c_str());
+    spot.spawnflags = std::atoi(std::string(rtcw_sp_spawn_value(b, "spawnflags")).c_str());
     r.spots.push_back(std::move(spot));
   }
 }

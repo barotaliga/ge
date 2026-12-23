@@ -53,8 +53,8 @@ class Course {
     world.models.resize(1);
     for (const Box& b : still) world.models[0].push_back(brush(b));
     for (const Box& b : moving) world.models.push_back({brush(b)});
-    std::string text = R"({"classname" "worldspawn"}
-{"classname" "info_player_start" "origin" "0 0 24"})";
+    std::string text = R"({ "classname" "worldspawn"}
+{ "classname" "info_player_start" "origin" "0 0 24"} )";
     text += things;
     std::string why;
     std::vector<uint8_t> bytes;
@@ -145,7 +145,7 @@ TEST(he_dives_to_the_bottom_and_rises_to_a_sluice) {
 
 // A field that kills, across all of the passage or half of it.
 std::string field(std::string_view keys) {
-  return R"({"classname" "trigger_hurt" "model" "*1" "dmg" "1000" "targetname" "field")" +
+  return R"({ "classname" "trigger_hurt" "model" "*1" "dmg" "1000" "targetname" "field")" +
          std::string(keys) + "}";
 }
 constexpr std::string_view kStartsOff = R"( "spawnflags" "1")";
@@ -168,7 +168,7 @@ TEST(a_goal_on_a_ladders_way_is_met) {
   constexpr Box kCliff{300, 700, -64, 64, 0, 300, gc::kRtcwSolid, gc::kRtcwSurfLadder};
   constexpr std::array<Box, 1> kHalfWay = {{{260, 300, -64, 64, 150, 170}}};
   Course c(between_walls(700, -32, {{-100, 300, -64, 64, -32, 0}, kCliff}), kHalfWay,
-           R"({"classname" "ai_trigger" "ainame" "player" "target" "half" "model" "*1"})");
+           R"({ "classname" "ai_trigger" "ainame" "player" "target" "half" "model" "*1"})");
   constexpr std::array<sv::RtcwTesterStep, 1> kPlan = {{{Goal::kTrigger, "half", {}}}};
   CHECK(c.plays(kPlan, 20'000));
   CHECK(c.r->game.clients[0].origin[2] > 80);
@@ -180,9 +180,9 @@ TEST(a_door_his_hand_does_not_open_has_its_switch_elsewhere) {
   constexpr std::array<Box, 2> kMoving = {
       {{300, 312, -64, 64, 1, 120}, {-60, -52, 60, 64, 40, 48}}};
   Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}}), kMoving,
-           R"({"classname" "func_door" "model" "*1" "angle" "-1" "targetname" "gate" "wait" "-1"}
-{"classname" "target_relay" "targetname" "pressed" "target" "gate" "origin" "0 0 40"}
-{"classname" "func_button" "model" "*2" "target" "pressed" "wait" "-1"})");
+           R"({ "classname" "func_door" "model" "*1" "angle" "-1" "targetname" "gate" "wait" "-1"}
+{ "classname" "target_relay" "targetname" "pressed" "target" "gate" "origin" "0 0 40"}
+{ "classname" "func_button" "model" "*2" "target" "pressed" "wait" "-1"})");
   const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "past it", {500, 0, 24}}}};
   CHECK(c.plays(plan, 40'000));
   CHECK(c.tester.tried_at > 0);
@@ -202,8 +202,8 @@ TEST(onto_a_crate_he_jumps) {
 TEST(a_switch_that_will_not_work_again_counts_as_pressed) {
   constexpr std::array<Box, 1> kArea = {{{100, 120, 40, 64, 30, 60}}};
   Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}}), kArea,
-           R"({"classname" "target_relay" "targetname" "lamp" "origin" "0 0 40"}
-{"classname" "func_invisible_user" "model" "*1" "target" "lamp" "delay" "9999"})");
+           R"({ "classname" "target_relay" "targetname" "lamp" "origin" "0 0 40"}
+{ "classname" "func_invisible_user" "model" "*1" "target" "lamp" "delay" "9999"})");
   const std::array<sv::RtcwTesterStep, 2> plan = {
       {{Goal::kUse, "lamp", {}}, {Goal::kUse, "lamp", {}}}};
   CHECK(c.plays(plan, 20'000));

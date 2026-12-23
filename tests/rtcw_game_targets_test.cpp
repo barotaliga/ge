@@ -38,12 +38,12 @@ class Hall {
     const float floor[2][3] = {{-200, -200, -32}, {900, 200, 0}};
     world.models[0].push_back(br::box_brush(floor[0], floor[1]));
     std::string text =
-        R"({"classname" "worldspawn"} {"classname" "info_player_start" "origin" "0 0 24"})";
+        R"({ "classname" "worldspawn"} { "classname" "info_player_start" "origin" "0 0 24"})";
     for (size_t n = 1; n <= panes.size(); ++n) {
       const float x = 100 * float(n);
       const float lo[3] = {x, -64, 1}, hi[3] = {x + 8, 64, 100};
       world.models[n].push_back(br::box_brush(lo, hi));
-      text += "{\"model\" \"*" + std::to_string(n) + "\" " + panes[n - 1] + "}";
+      text += " { \"model\" \"*" + std::to_string(n) + "\" " + panes[n - 1] + "}";
     }
     std::string why;
     std::vector<uint8_t> bytes;
