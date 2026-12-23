@@ -33,6 +33,8 @@
 
 namespace ge::brush::app {
 
+struct BspShare;  // bsp_views.hpp
+
 struct BspLiving {
   render::Relight relight;
   std::shared_ptr<const LivingLight> light;  // null until the map's field is worked out
@@ -78,8 +80,8 @@ void prepare_bsp_living(gpu::Device& device, BspDraw& draw, std::span<const bake
 void encode_bsp_living(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
 // The solid faces in encode_bsp's pass, over the depth drawn before them; leaves the groups its
-// own.
+// own. `share`: those of one view alone (bsp_views.hpp), in place of `culled`.
 void draw_living_faces(const BspDraw& draw, const gpu::PipelineSet& pipelines,
-                       wgpu::RenderPassEncoder& pass, bool culled);
+                       wgpu::RenderPassEncoder& pass, bool culled, const BspShare* share = nullptr);
 
 }  // namespace ge::brush::app

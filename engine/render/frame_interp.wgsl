@@ -1,15 +1,18 @@
 // THE FRAME BETWEEN TWO DRAWN ONES (render/frame_interp.hpp): made from the last frame, this one,
-// both frames' depths and this one's motion, in four compute entries:
+// both frames' depths and this one's motion, in five compute entries:
 //
 // 1. `clear_field`: the motion field's cells emptied. A cell is 2 x 2 pixels.
 // 2. `throw_depth`: each cell of this frame thrown to where its nearest pixel stood halfway back;
 //    the nearest thrown into a cell keeps it (an atomic max over the reversed-z depth).
 // 3. `throw_motion`: the same throw, the winner's motion written beside its depth.
-// 4. `make_frame`: a pixel takes the motion of a cell near it, looks half of it forward into this
+// 4. `mark_overlay`: the pixels that belong to the picture's overlay (the HUD, a line of text): what
+//    is round one stayed where it was and did not move as the world there did. Compared by how well
+//    each guess fits, so see-through text over a moving wall is overlay and a smooth wall is not.
+// 5. `make_frame`: a pixel takes the motion of a cell near it, looks half of it forward into this
 //    frame and half back into the last, and blends what the two depths say was visible there. A
 //    cell nothing was thrown into is ground being covered or uncovered: it moves as the farthest
-//    cell near it, and one of the two frames alone shows it. A pixel both frames hold unchanged
-//    amid motion belongs to the picture's overlay (the HUD) and stays where it is.
+//    cell near it, and one of the two frames alone shows it. An overlay
+//    pixel stays where it is.
 //
 // ge:summary The frame halfway between two drawn frames, from their colour, depths and motion
 // ge:keywords render frame-generation frame_interp motion-field forward-warp disocclusion hud
@@ -26,10 +29,10 @@ const kCell = 2u;
 // it; the same ratio the other way says it is gone.
 const kNearer = 1.12;
 const kDepthFloor = 1e-6;
-// Channels this close (of 1) are the same colour in both frames.
-const kSame = 1.5 / 255.0;
-// Unchanged pixels of the 3 x 3 for a pixel to be the overlay's.
-const kOverlayVotes = 3;
+// Overlay: following the motion misses by at least this much a pixel (of 1), and staying still
+// fits this many times better.
+const kMoveMiss = 6.0 / 255.0;
+const kStillFits = 2.0;
 const kEmpty = 0u;
 
 @group(0) @binding(0) var<uniform> params: Params;
@@ -42,6 +45,7 @@ const kEmpty = 0u;
 @group(0) @binding(7) var<storage, read_write> field_motion: array<atomic<u32>>;
 @group(0) @binding(8) var made: texture_storage_2d<rgba8unorm, write>;
 @group(0) @binding(9) var linear_clamp: sampler;
+@group(0) @binding(10) var<storage, read_write> overlay_bits: array<u32>;  // a cell's four pixels
 
 fn depth_at(t: texture_2d<f32>, p: vec2i) -> f32 {
   return bitcast<f32>(pack4x8unorm(textureLoad(t, p, 0)));
@@ -134,24 +138,69 @@ fn inside(p: vec2f) -> bool {
   return all(p >= vec2f(0.0)) && all(p < vec2f(params.size));
 }
 
-fn unchanged(p: vec2i) -> bool {
-  let q = clamp(p, vec2i(0), vec2i(params.size) - 1);
-  let d = abs(textureLoad(last_frame, q, 0).rgb - textureLoad(this_frame, q, 0).rgb);
-  return max(d.r, max(d.g, d.b)) < kSame;
+// How far the last frame round `from` is from this one round `to`, a pixel's worst channel, over
+// the pixel and the four beside it.
+fn miss(from_last: vec2i, to: vec2i) -> f32 {
+  var sum = 0.0;
+  for (var i = 0; i < 5; i++) {
+    let step = array<vec2i, 5>(vec2i(0, 0), vec2i(1, 0), vec2i(-1, 0), vec2i(0, 1), vec2i(0, -1))[i];
+    let edge = vec2i(params.size) - 1;
+    let a = textureLoad(last_frame, clamp(from_last + step, vec2i(0), edge), 0).rgb;
+    let b = textureLoad(this_frame, clamp(to + step, vec2i(0), edge), 0).rgb;
+    let d = abs(a - b);
+    sum += max(d.r, max(d.g, d.b));
+  }
+  return sum / 5.0;
 }
 
-// Whether `p` is the overlay's: unchanged, as most of the pixels round it are.
-fn overlay(p: vec2i) -> bool {
-  if (!unchanged(p)) {
+fn is_overlay(p: vec2i) -> bool {
+  let m = textureLoad(motion, p, 0).xy * vec2f(params.size);
+  if (dot(m, m) <= 1.0) {
     return false;
   }
-  var votes = 0;
-  for (var y = -1; y <= 1; y++) {
-    for (var x = -1; x <= 1; x++) {
-      votes += select(0, 1, unchanged(p + vec2i(x, y)));
+  // Back to the last frame, and on from it: the motion of what stood here then is read where it
+  // went, since a turn moves a near place and a far one, or two ends of a wall, by unlike steps.
+  let step = vec2i(round(m));
+  let went = clamp(p + step, vec2i(0), vec2i(params.size) - 1);
+  let on = vec2i(round(textureLoad(motion, went, 0).xy * vec2f(params.size)));
+  // Only where the depths say it is the same surface at both ends: ground a figure uncovers fits
+  // no motion, and is not overlay for it.
+  let came = clamp(p - step, vec2i(0), vec2i(params.size) - 1);
+  let goes = clamp(p + on, vec2i(0), vec2i(params.size) - 1);
+  var moved = 0.0;
+  if (same_surface(depth_at(last_depth, came), depth_at(this_depth, p))) {
+    moved = miss(came, p);
+  }
+  if (same_surface(depth_at(this_depth, goes), depth_at(last_depth, p))) {
+    moved = max(moved, miss(p, goes));
+  }
+  return moved > kMoveMiss && miss(p, p) * kStillFits < moved;
+}
+
+@compute @workgroup_size(8, 8)
+fn mark_overlay(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= params.cells)) {
+    return;
+  }
+  var bits = 0u;
+  for (var i = 0u; i < 4u; i++) {
+    let p = id.xy * kCell + vec2u(i & 1u, i >> 1u);
+    if (all(p < params.size) && is_overlay(vec2i(p))) {
+      bits |= 1u << i;
     }
   }
-  return votes >= kOverlayVotes;
+  overlay_bits[cell_index(id.xy)] = bits;
+}
+
+fn overlay(p: vec2i) -> bool {
+  let q = vec2u(clamp(p, vec2i(0), vec2i(params.size) - 1));
+  return ((overlay_bits[cell_index(q / kCell)] >> ((q.x & 1u) + 2u * (q.y & 1u))) & 1u) != 0u;
+}
+
+// Whether a bilinear sample at `at` takes any of the overlay with it.
+fn touches_overlay(at: vec2f) -> bool {
+  let q = vec2i(floor(at - 0.5));
+  return overlay(q) || overlay(q + vec2i(1, 0)) || overlay(q + vec2i(0, 1)) || overlay(q + 1);
 }
 
 // Whether a frame's depth `z`, where a way of depth `want` leads, is that surface's and not one
@@ -222,12 +271,14 @@ fn make_frame(@builtin(global_invocation_id) id: vec3u) {
   let behind = at - 0.5 * best.motion;
   let inv = 1.0 / vec2f(params.size);
   let moving = dot(best.motion, best.motion) > 1.0;
-  if (moving && overlay(here)) {
-    textureStore(made, id.xy, textureLoad(this_frame, here, 0));
+  if (overlay(here)) {
+    let still = textureLoad(this_frame, here, 0) + textureLoad(last_frame, here, 0);
+    textureStore(made, id.xy, vec4f(0.5 * still.rgb, 1.0));
     return;
   }
-  var use_ahead = inside(ahead);
-  var use_behind = inside(behind);
+  // The overlay does not move with the world: never carry a piece of it along.
+  var use_ahead = inside(ahead) && !(moving && touches_overlay(ahead));
+  var use_behind = inside(behind) && !(moving && touches_overlay(behind));
   if (use_ahead && use_behind) {
     // A surface hidden in one frame, or gone from where its way leads, is shown by the other alone.
     let known_ahead = same_surface(depth_at(this_depth, vec2i(ahead)), best.z);
@@ -235,12 +286,6 @@ fn make_frame(@builtin(global_invocation_id) id: vec3u) {
     if (known_ahead != known_behind) {
       use_ahead = known_ahead;
       use_behind = known_behind;
-    } else if (moving) {
-      // The overlay does not move with the world: never carry a piece of it along.
-      let over_ahead = overlay(vec2i(ahead));
-      let over_behind = overlay(vec2i(behind));
-      use_ahead = !over_ahead;
-      use_behind = !over_behind;
     }
   }
   let a = textureSampleLevel(this_frame, linear_clamp, ahead * inv, 0.0).rgb;

@@ -365,7 +365,7 @@ struct MainLate {
   // The held weapons (held.hpp): a classic game's own, else ours (the folder given, or the tree's).
   std::vector<ge::viewmodel::HeldModel> weapons;
   bool weapons_at_eye = false;  // `weapons` is a classic game's own (held.hpp's load_held_set)
-  OwnHeld own_held;             // ours in their place (r_weapon_models: own_held.hpp)
+  OwnHeld own_held;             // ours in their place (cr_items se: own_held.hpp)
   std::vector<std::string> model_dirs;
   HeldFire held_fire;
   OwnHandFire own_hand;        // the fire on a gun the game draws itself (Quake III's)

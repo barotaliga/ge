@@ -100,6 +100,12 @@ a format that marks them with surface flags feeds the same renderer.
 | `models` | `models/<name>.glb` (every model: enhanced skins, smooth normals, a morph target a frame, its clips), `models/<name>/skin<k>.png` and `glow<k>.png` (each skin alone, for a game drawing the pack's own model), `sprites/<name>/<frame>.png`, `models/index.txt`, `replaced.txt` | `kModelStageVersion` or the options move |
 | `pictures` | `pictures/<name>.png` (the wad's pictures and the 128x128 font sheet by lump name, `pictures/gfx/<name>.png` for the pack's own picture files), unscaled, in the palette's colours with the see-through index clear; the same upscaled under `pictures/enhanced/` (`enhance_picture`); `pictures/index.txt` | `kPictureStageVersion`, the scale, the sharpening, the grain or the upscaler moves |
 
+**A game of two programs** (a single player and a multiplayer one, each with its own packs) keeps one
+cache. A name both hold is made once, from the first program's file; where the second's file under that
+name is another, its own is made too, in `second/` under the same folders
+(`second/textures/<name>/albedo.png`). `content_cache` hands the second program that folder, and every
+reader of `classic/enhance/cached.hpp` looks there first and in the shared folders after.
+
 Each stage records a key in `stages.txt`; a file is written whole (to `.part`, then renamed), so a
 stopped run never leaves half a texture that looks finished.
 
