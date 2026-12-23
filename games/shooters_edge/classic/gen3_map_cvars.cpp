@@ -5,7 +5,7 @@
 // ge:summary The third generation's map picture settings registered: r_novis, r_nocurves and on
 // ge:keywords gen3 add_gen3_map_cvars r_znear r_novis r_nocull r_lockpvs r_drawworld r_nocurves
 // ge:keywords r_showcluster r_showtris r_shownormals r_measureoverdraw r_showimages
-// ge:keywords r_ingamevideo r_mapoverbrightbits r_overbrightbits r_lodcurveerror r_intensity
+// ge:keywords r_drawsun add_gen3_sun_cvar r_ingamevideo r_mapoverbrightbits r_overbrightbits r_lodcurveerror r_intensity
 // ge:skill console render
 // ge:test tests/classic_gen3_map_switches_test.cpp
 #include "console/cvar.hpp"
@@ -176,6 +176,17 @@ void add_gen3_map_cvars(con::Cvars& v, Gen3MapSwitches& on) {
                     "from the curve)",
           .related = "r_lodCurveError r_nocurves"},
          &on.subdivisions);
+}
+
+void add_gen3_sun_cvar(con::Cvars& v, Gen3MapSwitches& on) {
+  v.bind({.name = "r_drawSun",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Draws the sun or the moon in the level's sky.",
+          .kind = con::CvarKind::boolean,
+          .values = "1: drawn (the default); 0: left out",
+          .related = "r_drawworld"},
+         &on.draw_sun);
 }
 
 void bind_gen3_texture_light(con::Cvars& v, double& light_intensity) {

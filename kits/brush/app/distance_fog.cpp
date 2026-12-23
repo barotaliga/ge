@@ -2,7 +2,7 @@
 // which stages take it, the fogs each view of a frame is drawn in.
 //
 // ge:summary The distance fog's words, its share by distance, its stages, each view's fogs
-// ge:keywords flat_distance_fog distance-fog distance_fog view_fog fog_share stage_takes_fog
+// ge:keywords flat_distance_fog sky_share distance-fog distance_fog view_fog fog_share stage_takes_fog
 // ge:skill brush render
 // ge:test tests/brush_distance_fog_test.cpp
 #include "brush/app/distance_fog.hpp"
@@ -29,8 +29,17 @@ ViewFog view_fog(const FrameFog& frame, bool scene) {
   out.air = scene ? frame.scene.fog : frame.air;
   // Linear air hides the sky; a sky scene has it to itself.
   out.draws_sky = frame.air.form != FogForm::linear && scene == frame.scene.on;
-  if (out.draws_sky && out.air.on()) out.sky = frame.sky;
+  if (!out.draws_sky || !out.air.on()) return out;
+  out.sky = frame.sky;
+  out.sky_near = out.sky.on();
+  if (!out.sky_near && frame.air_over_sky && frame.air.form == FogForm::exponential)
+    out.sky = frame.air;
   return out;
+}
+
+float sky_share(const ViewFog& view, float clouds_away) {
+  if (!view.draws_sky) return 1;
+  return fog_share(view.sky, view.sky_near ? kSkyFogReach : clouds_away);
 }
 
 float fog_share(const DistanceFog& fog, float distance) {
@@ -46,7 +55,7 @@ float fog_share(const DistanceFog& fog, float distance) {
   return 0;
 }
 
-render::FlatFog flat_distance_fog(const FrameFog& frame, float brightening) {
+render::FlatFog flat_distance_fog(const FrameFog& frame, float brightening, float clouds_away) {
   // Where the flat fog's own curve, 1 - e^-(t^2), hides a half and nine tenths.
   constexpr double kHalf = 0.8325546, kMost = 1.5174271;
   render::FlatFog flat;
@@ -59,8 +68,7 @@ render::FlatFog flat_distance_fog(const FrameFog& frame, float brightening) {
   } else if (air.form == FogForm::exponential) {
     slope = kHalf / std::log(2.0) * double(air.density);
     // With a scene behind it the sky stands in that scene, clear where nothing there is fogged.
-    const bool fogged = !frame.scene.on || frame.scene.fog.on();
-    flat.sky = fogged ? double(fog_share(frame.sky, kSkyFogReach)) : 0;
+    flat.sky = double(sky_share(view_fog(frame, frame.scene.on), clouds_away));
   }
   flat.density = slope / kUnitM;
   for (size_t k = 0; k < 3; ++k)

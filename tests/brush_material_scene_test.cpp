@@ -11,7 +11,7 @@
 // GE_GOLDEN_WRITE=1 when a record deliberately changes).
 //
 // ge:summary Test: the material scene: pictures, lifted light, waves, stage records, fog, sprites
-// ge:keywords test brush material scene picture picmip light wave stage-record fog sprite sky run
+// ge:keywords test sun moon brush material scene picture picmip light wave stage-record fog sprite sky run
 // ge:keywords golden patch thin columns distance sight visibility run-drawn v46 morph add_morph
 // ge:skill brush testing
 #include <cmath>
@@ -750,6 +750,78 @@ TEST(a_skys_polygons_mark_the_box_faces_they_cover) {
   float st[2];
   ba::cloud_coords(up, 512, st);
   CHECK(near(st[0], 1.5707963f) && near(st[1], 1.5707963f));
+}
+
+// The hand-made map's scene with its sky's sun named `sun`. The moon's own material comes first: by
+// these rules a name's first word in the scripts is where it is read, a sky's mention of it too.
+ba::MaterialScene scene_with_sun(const std::string& sun) {
+  const br::ScriptFile file{"scripts/test.shader",
+                            "textures/test/moon\n{\nnofog\n{\nmap textures/test/moon.tga\n"
+                            "blendFunc blend\n}\n}\ntextures/test/sky\n{\nsurfaceparm sky\n"
+                            "q3map_sun 1 1 1 90 180 30\nsunshader " +
+                                sun +
+                                "\nskyparms - 512 -\n{\nmap textures/test/clouds.tga\n}\n}\n"};
+  br::MaterialOptions options;
+  options.rules = br::MaterialRules::rtcw_single;
+  const br::MaterialBook book = br::read_materials({&file, 1}, {}, options);
+  ba::MaterialScene scene;
+  CHECK(ba::build_material_scene(hand_map(), book, any_picture, {}, &scene));
+  return scene;
+}
+
+TEST(a_sky_that_names_a_sun_keeps_its_materials_row) {
+  const auto sky_of = [](const ba::MaterialScene& scene) {
+    for (const ba::SceneMaterial& m : scene.materials) {
+      if (m.material.sky) return m.sun;
+    }
+    return int32_t(-2);
+  };
+  const ba::MaterialScene scene = scene_with_sun("textures/test/moon");
+  const int32_t row = sky_of(scene);
+  CHECK(row >= 0 && scene.materials[size_t(row)].material.no_fog);
+  // A name nothing defines is left out, and so is no name at all.
+  CHECK(sky_of(scene_with_sun("textures/test/lost")) == -1);
+  ba::MaterialScene none;
+  CHECK(ba::build_material_scene(hand_map(), book_of(kScript), any_picture, {}, &none));
+  CHECK(sky_of(none) == -1);
+}
+
+TEST(a_suns_square_faces_the_eye_and_stands_by_the_map) {
+  br::Sun sun;
+  sun.degrees = 90;
+  double way[3];
+  float dir[3];
+  const auto turn = [&] {
+    ba::sun_direction(sun, way);
+    for (int k = 0; k < 3; ++k) dir[k] = float(way[k]);
+  };
+  turn();
+  CHECK(near(dir[0], 0) && near(dir[1], 1) && near(dir[2], 0));
+  sun.degrees = 180, sun.elevation = 30;
+  turn();
+  CHECK(near(dir[0], -std::sqrt(0.75f)) && near(dir[1], 0) && near(dir[2], 0.5f));
+  // The way leans least toward y, so the picture runs against y, its top the lower edge.
+  const float eye[3] = {10, 20, 30};
+  ba::SceneVertex v[4];
+  ba::sun_quad(eye, way, 100, v);
+  float middle[3] = {};
+  for (const ba::SceneVertex& c : v) {
+    for (int k = 0; k < 3; ++k) middle[k] += c.pos[k] / 4;
+  }
+  for (int k = 0; k < 3; ++k) CHECK(near(middle[k], eye[k] + 100 * dir[k], 1e-3f));
+  CHECK(near(v[0].pos[1] - v[1].pos[1], 2 * 100 * ba::kSunHalf, 1e-3f));  // two fifths across
+  CHECK(v[0].st[0] == 0 && v[1].st[0] == 1 && v[2].st[1] == 1);
+  CHECK(v[0].pos[2] < v[3].pos[2]);
+  // Midway between two axes the last bits choose: y at 225 degrees, x at 315.
+  sun.elevation = 45;
+  sun.degrees = 225;
+  turn();
+  ba::sun_quad(eye, way, 100, v);
+  CHECK(std::fabs(v[0].pos[1] - v[1].pos[1]) > std::fabs(v[0].pos[0] - v[1].pos[0]));
+  sun.degrees = 315;
+  turn();
+  ba::sun_quad(eye, way, 100, v);
+  CHECK(std::fabs(v[0].pos[0] - v[1].pos[0]) > std::fabs(v[0].pos[1] - v[1].pos[1]));
 }
 
 TEST(a_curved_patchs_columns_thin_by_how_far_ahead_it_lies) {

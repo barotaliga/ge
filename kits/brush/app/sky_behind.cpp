@@ -99,7 +99,7 @@ void create_sky_behind(gpu::Device& device, gpu::PipelineSet& pipelines, SkyBehi
 
 void prepare_sky_behind(gpu::Device& device, SkyBehind& behind, const SkyBehindRoom& room,
                         const r::FrameUniforms& frame, const FrameFog* fog, float brightening,
-                        bool sky_shown) {
+                        bool sky_shown, float clouds_away) {
   behind.shows = sky_shown && fog != nullptr && fog->scene.on;
   const float share = frame.flat_fog[0][3] > 0 ? frame.flat_fog[1][0] : 0.0f;
   behind.draws = sky_shown && (behind.shows || share > 0);
@@ -121,8 +121,7 @@ void prepare_sky_behind(gpu::Device& device, SkyBehind& behind, const SkyBehindR
     own.air = fog->scene.fog;
     r::FlatFog flat = flat_distance_fog(own, brightening);
     // Its sky is the frame's to hide: linear air does whole, else the sky's own fog by its share.
-    const ViewFog view = view_fog(*fog, true);
-    flat.sky = view.draws_sky ? double(fog_share(view.sky, kSkyFogReach)) : 1;
+    flat.sky = double(sky_share(view_fog(*fog, true), clouds_away));
     for (size_t k = 0; k < 3; ++k) from.flat_fog[0][k] = float(flat.colour[k]);
     from.flat_fog[0][3] = float(flat.density);
     from.flat_fog[1][0] = float(flat.sky);
