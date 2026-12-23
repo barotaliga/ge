@@ -189,10 +189,12 @@ struct CasePixel {
   @location(0) colour : vec4f, @location(1) motion : vec4f,
 }
 
-// What a mirror looking along `d` shows of the room, whites.
+// What a mirror looking along `d` shows of the room, whites: a dark wall round the middle, a lit
+// band above it, the ceiling dimmer over that, the floor below. The hard steps are what the eye
+// reads as polished metal; an even room reads as clay.
 fn case_room(d: vec3f) -> f32 {
-  return 0.16 + 0.95 * smoothstep(-0.05, 0.75, d.y) + 0.22 * smoothstep(0.1, 0.8, -d.y) -
-         0.1 * exp(-d.y * d.y * 60.0);
+  return 0.07 + 1.35 * smoothstep(0.18, 0.42, d.y) * (1.0 - 0.6 * smoothstep(0.6, 0.85, d.y)) +
+         0.3 * smoothstep(0.15, 0.5, -d.y);
 }
 
 @fragment fn fs_case(in : CaseOut) -> CasePixel {
@@ -222,7 +224,10 @@ fn case_room(d: vec3f) -> f32 {
   if (is_metal) {
     let f = mix(metal, vec3f(1.0), fresnel);
     let room = case_room(seen) * (1.0 - 0.55 * share);
-    c = f * (room + share * (6.0 * glint + 1.1 * sheen));
+    // Metal keeps its own hue in a coloured room: the light on it is half greyed.
+    let grey = dot(light, vec3f(0.2126, 0.7152, 0.0722));
+    c = f * (room + share * (6.0 * glint + 1.1 * sheen)) *
+        mix(vec3f(1.0), vec3f(grey) / max(light, vec3f(1e-6 + 0.2 * grey)), 0.5);
     // Powder burnt onto it by the mouth, and the primer's ring in its base.
     c *= mix(1.0, 0.55, smoothstep(0.82, 1.0, along) * step(0.999, base));
     if (along < 0.001) {
