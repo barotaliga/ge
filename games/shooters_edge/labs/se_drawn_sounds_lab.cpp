@@ -5,7 +5,8 @@
 //
 // Three scenes, each metered and written as WAV:
 //   jet    a flamethrower's jet (client/thrown_fire.hpp) lit for two seconds and swept past the
-//          listener from his left to his right, then let go: silence, a swell, a peak as it passes
+//          listener from his left to his right, then let go: silence, a swell, one ear then the
+//          other, silence
 //   fires  seven burning bodies at growing distances, one more every half second: the nearest have
 //          the voices, none is begun twice
 //   loop   an entity's loop its server turns up from a tenth to full and back, beside what a
@@ -67,6 +68,14 @@ struct Heard {
     for (size_t i = a; i < b; i++) sum += double(mix[i]) * double(mix[i]);
     return b > a ? std::sqrt(sum / static_cast<double>(b - a)) : 0;
   }
+  // How much louder the left ear is than the right.
+  double left_over_right(double from, double to) const {
+    double ear[2] = {};
+    const auto a = 2 * static_cast<size_t>(from * kRate);
+    const auto b = std::min(mix.size(), 2 * static_cast<size_t>(to * kRate));
+    for (size_t i = a; i < b; i++) ear[i % 2] += double(mix[i]) * double(mix[i]);
+    return std::sqrt(ear[0] / std::max(1e-12, ear[1]));
+  }
   gl::Trace trace(const char* name) const {
     gl::Trace t{name, {}, {}};
     const double end = static_cast<double>(mix.size()) / (2.0 * kRate);
@@ -101,15 +110,19 @@ void jet(gl::Lab& lab, const cl::SearchPath& files) {
        "A FLAMETHROWER'S JET SWEPT PAST THE LISTENER",
        "Lit 500 units ahead of the listener at 0.5 s and turned across him until 2.5 s, then let "
        "go. It is heard from its flame nearest him, as loud as the jet is full.",
-       "silence, a swell as the jet fills and nears, a fall as it passes on, silence once burnt "
-       "out",
+       "silence, a swell as the jet fills, louder in the left ear (blue) then in the right "
+       "(orange), silence once burnt out",
        {{"recording", kFire}}},
       h.mix);
-  const double passing = h.rms(1.2, 1.8), before = h.rms(0.5, 0.7), after = h.rms(4.0, 4.5);
+  const double passing = h.rms(1.2, 1.8), before = h.rms(0.5, 0.6), after = h.rms(4.0, 4.5);
   lab.metric("jet.passing", passing, "rms");
+  const double left = h.left_over_right(0.8, 1.3), right = 1 / h.left_over_right(2.6, 2.9);
+  lab.metric("jet.first-left", left, "x");
+  lab.metric("jet.then-right", right, "x");
   lab.metric("jet.begun", static_cast<double>(h.sounds.stats().hums), "voices");
-  if (h.sounds.stats().hums != 1 || passing < 3 * before || after > 1e-4)
-    lab.fail("the jet is not heard to begin, swell and end as one voice",
+  if (h.sounds.stats().hums != 1 || passing < 3 * before || left < 1.5 || right < 1.5 ||
+      after > 1e-4)
+    lab.fail("the jet is not heard to begin, swell, cross and end as one voice",
              "next: hum_fire (client/thrown_fire.cpp), DrawnHums::step (client/drawn_sounds.cpp). "
              "Skill: audio.");
   if (m.peak_db > -0.1f)
