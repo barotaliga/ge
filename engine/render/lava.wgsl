@@ -30,6 +30,8 @@ const kGrid = 48u;         // quads a side: render/lava.hpp's kLavaGrid
 const kSkinTile = 2.4;     // m: render/lava.hpp's kLavaSkinTile
 const kHeatTexel = 0.1;    // m: the heat map's
 const kRaftStands = 0.07;  // m: a raft's top over the melt
+const kSwellShore = 0.4;   // m: from a pool's edge to where the melt swells in full
+const kPuddle = 0.5;       // m: a pool this narrow lies flat
 
 struct VertexOut {
   @builtin(position) position: vec4f,
@@ -57,14 +59,18 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOut {
   let n = kGrid + 1u;
   let g = vec2f(f32(vid % n), f32(vid / n)) / f32(kGrid);
   let xz = mix(body.box.xy, body.box.zw, g);
-  // The swell lifts the surface where the grid is fine enough to carry it, never at the shore.
+  // The swell lifts the surface where the grid is fine enough to carry it, never at the shore. It
+  // comes up over kSwellShore of melt, in metres and not in quads, and a puddle too small to swell
+  // lies flat: lifted, its narrow outermost quads would stand as a dark step round it.
   let size = body.box.zw - body.box.xy;
   let fine = 1.0 - smoothstep(0.25, 0.6, max(size.x, size.y) / f32(kGrid));
-  let inside = all(g > vec2f(0.001)) && all(g < vec2f(0.999));
+  let shore = min(xz - body.box.xy, body.box.zw - xz);
+  let room = smoothstep(kPuddle, 3.0 * kPuddle, min(size.x, size.y)) *
+             smoothstep(0.0, kSwellShore, min(shore.x, shore.y));
   var y = body.info.x;
-  if (inside && fine > 0.0) {
-    y += fine * clamp(textureSampleLevel(heat_map, tile_repeat, (xz + body.lava_tile.xy) / kLavaTile,
-                                         0.0).y, -0.2, 0.2);
+  if (fine * room > 0.0) {
+    let at = (xz + body.lava_tile.xy) / kLavaTile;
+    y += fine * room * clamp(textureSampleLevel(heat_map, tile_repeat, at, 0.0).y, -0.2, 0.2);
   }
   var out: VertexOut;
   out.rel = vec3f(xz.x, y, xz.y) - frame.eye.xyz;
