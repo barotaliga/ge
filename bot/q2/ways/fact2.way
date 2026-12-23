@@ -1,0 +1,7 @@
+# fact2: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger -1020 -936 100  # starts the platform at -1920 0 126, starts the platform at -1920 384 126 and 4 more
+trigger -316 -2560 20   # starts the platform at -1000 -3176 91, starts the platform at -1000 -3232 91 and 17 more
+trigger 496 -2172 -136  # starts the platform at 704 -3232 -196, starts the platform at 576 -3232 -196 and 6 more
+button 380 -240 27      # turns the laser at 448 -296 -192, turns the laser at 448 -256 -192 and 3 more
+trigger 852 -452 -140   # opens the door at 832 -704 -448, blows the wall open at 832 -704 -212
+exit 128 -692 -164      # to fact1

@@ -106,6 +106,7 @@ void gets_up(RtcwGame& game, const RtcwCampaignCast& cast, RtcwLife& life, int32
   e.r.contents = gc::kRtcwBody;
   if (game.space != nullptr) ge::gen3::space_link(*game.space, e);
   life.died_at = life.rises_at = 0;
+  life.rests = false;
   const int32_t plays = rtcw_anims_event(game.anims, ps, gc::kRtcwEventRevive, false, true);
   life.rising_till = game.level_time + (rtcw_anims_reads(game.anims, slot) ? plays : kRtcwRiseMs);
 }

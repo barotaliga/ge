@@ -2,6 +2,7 @@
 //
 // ge:summary A server list's asks and answers for any game on the kit
 // ge:keywords server-list getstatus getservers master read_listed_status read_master_list
+// ge:keywords getinfo read_listed_info
 // ge:skill gen3 net
 // ge:test tests/gen3_server_list_test.cpp
 #include "gen3/server_list.hpp"
@@ -28,6 +29,17 @@ bool marked(const uint8_t* data, size_t size, std::string_view& text) {
   return true;
 }
 
+// Every pair of the info string `info`, in the server's order.
+void add_pairs(const std::string& info, net::ServerKeys& out) {
+  for (size_t at = 1; at <= info.size();) {
+    const size_t mid = info.find('\\', at);
+    if (mid == info.npos) break;
+    const size_t end = std::min(info.find('\\', mid + 1), info.size());
+    out.emplace_back(info.substr(at, mid - at), info.substr(mid + 1, end - mid - 1));
+    at = end + 1;
+  }
+}
+
 }  // namespace
 
 size_t write_list_ask(std::string_view words, uint8_t* out, size_t cap) {
@@ -45,14 +57,7 @@ bool read_listed_status(const ListedGame& game, const uint8_t* data, size_t size
   if (!marked(data, size, text) || !read_status_answer(text, info, players)) return false;
   if (info.empty() || info[0] != '\\') return false;
   out = net::ServerInfo{};
-  // Every pair, in the server's order.
-  for (size_t at = 1; at <= info.size();) {
-    const size_t mid = info.find('\\', at);
-    if (mid == info.npos) break;
-    const size_t end = std::min(info.find('\\', mid + 1), info.size());
-    out.keys.emplace_back(info.substr(at, mid - at), info.substr(mid + 1, end - mid - 1));
-    at = end + 1;
-  }
+  add_pairs(info, out.keys);
   out.name = packet_info_value(info, "sv_hostname");
   out.map = packet_info_value(info, "mapname");
   out.game = packet_info_value(info, "game");
@@ -70,6 +75,16 @@ bool read_listed_status(const ListedGame& game, const uint8_t* data, size_t size
     out.roster.push_back(std::move(one));
   }
   out.players = int(out.roster.size());
+  return true;
+}
+
+bool read_listed_info(const uint8_t* data, size_t size, net::ServerKeys& out) {
+  std::string_view text;
+  std::string info;
+  if (!marked(data, size, text) || !read_info_answer(text, info)) return false;
+  if (info.empty() || info[0] != '\\') return false;
+  out.clear();
+  add_pairs(info, out);
   return true;
 }
 

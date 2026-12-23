@@ -60,10 +60,6 @@ struct RtcwWounds {
 bool rtcw_is_body(const RtcwGameRules& r, int32_t entity);
 // The blow struck: how much health it took.
 int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow);
-// The part of an upright body nearest `at`, with the body at `origin` and facing `yaw` degrees: 1
-// head, 2 chest, 3 gut, 4 groin, 5 and 6 the right and left shoulders, 7 and 8 the right and left
-// knees.
-int32_t rtcw_part_struck(sh::Vec3f origin, float yaw, sh::Vec3f at);
 // The body dead at once, by its own hand.
 void rtcw_kill(RtcwGameRules& r, int32_t slot, int32_t cause);
 // The body in `slot` comes apart where it is.

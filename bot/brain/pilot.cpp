@@ -289,6 +289,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       (p.mode == PilotMode::hop || (p.hop_air_s >= 0 && p.clock_s - p.hop_air_s <= kChainLand_s)))
     p.hop_air_s = p.clock_s;
   see_movers(p, s);
+  if (!leaping_mode(p.mode)) p.harm_jump = false;
   p.crushing = over_him(p, s, kCrushNear) != nullptr;
   if (!p.crushing) {
     p.crush_try = 0;
@@ -396,7 +397,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         p.set.swim_waits && s.waterlevel >= 2 && mover_in_way(p, s, l, a, b, true);
     // A teleporter's link: into its trigger, where the link starts (B is where it sends).
     // Past the edge of an open door's leaf that stands a little into the way.
-    Vec3f target = l.teleport ? A : B + leaf_aside(s, g, l, a, b);
+    Vec3f target = l.teleport ? A : B + leaf_aside(s, g, l, a, b) + pillar_aside(p, s, l, a, b);
 
     // The hop's stretch (an expert's), entered on the ground on a walk moving near full speed.
     // Near a gap trick over water (`gap_circle`), slower: the hop's curve begun out from the lip,
@@ -1254,6 +1255,11 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       const NavMover* in = mover_of(g.movers, l.mover);
       const NavMover* crush = over_him(p, s, kCrushNear);
       if (crush == nullptr) wait_afloat(p, s, l.mover, a, w);
+      // For a platform to jump onto (boss1's ferry, at the ledge for a second or two): at the
+      // jump's run-up, facing it, so that he goes as it stops. Lining up only then, it had left.
+      if (crush == nullptr && l.kind == NavKind::jump && in != nullptr && moving_platform(*in) &&
+          node(g, a).mover < 0)
+        await_platform(p, s, A, B, l.speed, msec, w);
       if (crush != nullptr) in = crush;
       // A moving platform that rises and falls (boss1's pillar up to the boss) is waited for
       // clear of its whole way too: standing at the shaft's rim, his box over its edge, it rose

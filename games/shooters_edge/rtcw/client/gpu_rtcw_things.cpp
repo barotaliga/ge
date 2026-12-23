@@ -35,7 +35,6 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_debris.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
@@ -43,6 +42,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_motion.hpp"
 
 namespace shooters_edge::client {
 
@@ -158,7 +158,7 @@ class RtcwThings final : public WorldThings {
   void read_brush_pictures(const ThingsRead& r);
   bool body_of(int32_t entity, RtcwHitBody* out) const;
   void add_pieces(const ThingsFrame& f, int32_t now);
-  void hold(const RtcwSceneFigure& told, const RtcwFigureMotion& motion, const Figure& fig,
+  void hold(const RtcwSceneFigure& told, const gc::RtcwFigureMotion& motion, const Figure& fig,
             const gc::RtcwFigurePose& pose, RtcwWispBody& body);
   bool in_sight(const RtcwScene& scene, const float (&eye)[3], const float (&at)[3]) const;
   void trace_on(const ge::brush::Map& map);
@@ -188,14 +188,14 @@ class RtcwThings final : public WorldThings {
   std::vector<std::pair<std::string, Model>> piece_models_;
   std::array<Model, kRtcwDebrisModels.size()> debris_;
   RtcwFading fading_;
-  std::unordered_map<int32_t, int32_t> brush_fading_;      // `brush_pictures_`, thinning out
-  std::unordered_map<int32_t, int32_t> brush_pictures_;    // by brush model: what its debris wears
-  std::unordered_map<int32_t, RtcwFigureMotion> motions_;  // by entity
-  std::unordered_map<int32_t, Stood> stood_;               // by entity
-  std::unordered_map<int32_t, RtcwFindFade> item_fades_;   // by entity: looked at or not
-  std::unordered_map<int32_t, float> item_light_;          // by entity: the frame's even light
-  std::unique_ptr<ge::brush::BrushTracer> tracer_;         // what stands before a glow
-  const ge::brush::Map* traced_ = nullptr;                 // the map it traces
+  std::unordered_map<int32_t, int32_t> brush_fading_;    // `brush_pictures_`, thinning out
+  std::unordered_map<int32_t, int32_t> brush_pictures_;  // by brush model: what its debris wears
+  std::unordered_map<int32_t, gc::RtcwFigureMotion> motions_;  // by entity
+  std::unordered_map<int32_t, Stood> stood_;                   // by entity
+  std::unordered_map<int32_t, RtcwFindFade> item_fades_;       // by entity: looked at or not
+  std::unordered_map<int32_t, float> item_light_;              // by entity: the frame's even light
+  std::unique_ptr<ge::brush::BrushTracer> tracer_;             // what stands before a glow
+  const ge::brush::Map* traced_ = nullptr;                     // the map it traces
   uint32_t glow_material_ = g3::kNoMaterial;
   std::array<uint32_t, 2> alight_{}, shocked_{};  // drawn over a body: burning, struck by lightning
   RtcwHitsDrawn hits_;
@@ -467,10 +467,10 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   }
   const Figure& fig = figures_[static_cast<size_t>(told.look)];
   gc::RtcwFigurePose pose;
-  RtcwFigureMotion& motion = motions_[told.entity];
+  gc::RtcwFigureMotion& motion = motions_[told.entity];
   motion.shuts_ms = effects_.blink_ms;
   motion.turn_rate = effects_.turn_rate;
-  step_rtcw_motion(
+  gc::step_rtcw_motion(
       motion, told, fig.figure, now, [this] { return ge::core::int_in(dice_, 0, 32767); }, &pose);
   const std::vector<gc::RtcwHeldWeapon>& guns = fig.figure.files.skeletal ? skeletal_ : held_;
   // A gunner at a mounted gun has both hands on it.
@@ -533,7 +533,7 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
 }
 
 // What a body has in its hands besides its weapon, and what rises from it.
-void RtcwThings::hold(const RtcwSceneFigure& told, const RtcwFigureMotion& motion,
+void RtcwThings::hold(const RtcwSceneFigure& told, const gc::RtcwFigureMotion& motion,
                       const Figure& fig, const gc::RtcwFigurePose& pose, RtcwWispBody& body) {
   const bool smokes = release_ == gc::RtcwRelease::kSingle && (told.flags & kSmoking) != 0;
   const bool looks = (told.flags & kLooking) != 0;
@@ -801,14 +801,14 @@ void RtcwThings::add_pieces(const ThingsFrame& f, int32_t now) {
     const bool wears = worn != brush_pictures_.end();
     if (const float strength = rtcw_piece_fire(p, now); strength > 0)
       burn_piece(f, *model, told, p, strength);
-    const float left = rtcw_piece_left(p, now);
+    const double left = rtcw_piece_left(p, now);
     if (left >= 1) {
       place_model(f, *model, told, 0, wears ? worn->second : -1);
       continue;
     }
     const auto thin = wears ? brush_fading_.find(p.wears) : brush_fading_.end();
     place_model(f, *model, told, 0, thin == brush_fading_.end() ? -1 : thin->second,
-                rtcw_fading_colour(left), &model->fading);
+                rtcw_fading_colour(ge::detail::thin_shares(p.thins, left)), &model->fading);
   }
 }
 
@@ -868,7 +868,6 @@ RtcwGlowEye glow_eye(const ba::MaterialView& view) {
 
 void RtcwThings::step_shades(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye) {
   shades_.begin();
-  if (effects_.shadows != 1) return;
   RtcwShadeEye from;
   std::copy_n(eye.at, 3, from.at.begin());
   std::copy_n(eye.axes[0].begin(), 3, from.ahead.begin());
@@ -876,6 +875,8 @@ void RtcwThings::step_shades(const ThingsFrame& f, const RtcwScene& scene, const
     if (told.own) from.looking = (told.flags & kLooking) != 0;
   for (size_t n = 0; n < standing_; ++n) {
     const RtcwSceneFigure& told = *posed_figures_[n].first;
+    if (effects_.shadows != 0) shades_.wade(told.entity, std::to_array(told.origin));
+    if (effects_.shadows != 1) continue;
     RtcwShadeBody body{.release = release_,
                        .girth = told.girth,
                        .dead = told.dead,
@@ -892,8 +893,9 @@ void RtcwThings::step_shades(const ThingsFrame& f, const RtcwScene& scene, const
       to.emplace().axes = joints[k].axes;
       for (size_t i = 0; i < 3; ++i) to->at[i] = told.origin[i] + joints[k].at[i];
     }
-    shades_.step(body, *tracer_, *f.map, from);
+    shades_.shade(body);
   }
+  shades_.lay(*tracer_, *f.map, from, scene.time_ms);
 }
 
 void RtcwThings::step_trails(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye) {

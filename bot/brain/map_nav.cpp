@@ -528,6 +528,19 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
       steps.push_back(&b);
   }
   const std::vector<uint8_t> stair = sb::sunk_stair(steps);
+  // The steps folded out of a recess, looked at in that world too, before the others are out in it.
+  std::vector<const sb::EntityBlock*> doors;
+  std::vector<sh::Vec3f> lo, hi, out_by;
+  for (const sb::EntityBlock& b : blocks) {
+    const char* model = sb::block_value(b, "model");
+    const int m = model && model[0] == '*' ? std::atoi(model + 1) : 0;
+    if (m <= 0 || static_cast<size_t>(m) >= model_count(spec)) continue;
+    const ModelBox bm = model_box(spec, m);
+    doors.push_back(&b);
+    lo.push_back(bm.mins);
+    hi.push_back(bm.maxs);
+  }
+  const std::vector<uint8_t> folded = sb::folded_stair(doors, lo, hi, world, out_by);
   for (const sb::EntityBlock& b : blocks) {
     const char* model = sb::block_value(b, "model");
     if (!model || model[0] != '*') continue;
@@ -547,8 +560,13 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
     }
     const bool sinks = e >= 0 && sinks_for_good(b, bm) && trap_door(spec, blocks, b).on_top;
     sh::Vec3f move;
+    const auto fold = std::find(doors.begin(), doors.end(), &b) - doors.begin();
+    const bool folds =
+        static_cast<size_t>(fold) < doors.size() && folded[static_cast<size_t>(fold)];
+    if (folds) move = out_by[static_cast<size_t>(fold)];
     if (e >= 0 && !sinks &&
-        (slides_out(b, bm, world, move) || sb::raised_step(b, bm.mins, bm.maxs, world, move) ||
+        (folds || slides_out(b, bm, world, move) ||
+         sb::raised_step(b, bm.mins, bm.maxs, world, move) ||
          sb::lowered_span(b, bm.mins, bm.maxs, world, move))) {
       const sh::Vec3f rest = s.sv.edicts[static_cast<size_t>(e)].origin;
       world.solids[world.count++] = model_solid(spec, tracer, m, rest + move);  // out

@@ -628,6 +628,21 @@ TEST(a_box_caught_inside_another_walks_out_of_it) {
   CHECK(n.x == -1);
 }
 
+// And the player's move is told he is in it all the way, so it never sets him down there: stopped
+// at a swimmer's side he was put an eighth of a unit into it, and hung there (strike's pool).
+TEST(a_box_held_inside_a_monster_is_solid_all_the_way) {
+  auto h = open_hall("0");
+  const sh::Vec3f mins{-16, -16, -24}, maxs{16, 16, 32};
+  const sv::Q2Entity& m = h->e("monster_infantry");
+  const float west = m.origin.x + m.mins.x - 16;  // his box's east face on its west one
+  const auto at = [&](float x) {
+    const sh::Vec3f p{x, m.origin.y, m.origin.z};
+    return sv::map_trace(h->s(), p, mins, maxs, p, sh::kSqSolid | sh::kSqMonster, 0);
+  };
+  CHECK(at(west + 0.125f).start_solid && at(west + 0.125f).all_solid);
+  CHECK(!at(west - 0.125f).start_solid && !at(west - 0.125f).all_solid);
+}
+
 // A box touching another's face meets it at once with that face's normal when it moves into it,
 // is free moving off it or along it, and is not inside it: a hit at 0 with no normal had held him
 // falling in place between two bodies by base2's south pool.

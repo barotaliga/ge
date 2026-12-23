@@ -21,6 +21,8 @@
 #include "gen3/space.hpp"
 #include "save/io.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_play.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_motion.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_pose.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 
 // `Type`'s fields, all of them, walked in the order given.
@@ -73,6 +75,12 @@ RTCW_SAVED(RtcwMoveKeep, old_event_sequence, external_event, external_event_parm
            last_fire_time, quick_grenade_time, lean_stop_time, weapon_heats, venom_time,
            accuracy_show, accuracy_hide, identify_client, block_center_view_time);
 RTCW_SAVED(RtcwAnimNow, value);
+RTCW_SAVED(RtcwHeadClock, frame, old_frame, frame_ms, old_frame_ms, voice_sum, voice_steps,
+           blink_ms);
+RTCW_SAVED(RtcwFigureMotion, turn_rate, shuts_ms, seen_ms, legs, torso, legs_yaw, torso_yaw,
+           torso_pitch, head, at, speed, rise, events, shot_ms, hot_ms, hurt_ms, hurt_left,
+           legs_way);
+RTCW_SAVED(RtcwJointAt, has, at, axes);
 RTCW_SAVED(RtcwExertVoice, last_time, last);
 RTCW_SAVED(RtcwRecoil, up, aside);
 RTCW_SAVED(RtcwLoad, strike, blast, reach, speed);
@@ -81,6 +89,8 @@ RTCW_SAVED(RtcwLoad, strike, blast, reach, speed);
 
 namespace ge::gen3 {
 
+RTCW_SAVED(PartClock, playing, frame, before, frame_at, before_at, clip_from, back);
+RTCW_SAVED(Swing, angle, turning);
 RTCW_SAVED(ScriptAction, action, argument, line);
 RTCW_SAVED(ScriptEvent, event, argument, actions);
 RTCW_SAVED(ScriptBlock, events);
