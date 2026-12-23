@@ -163,6 +163,42 @@ TEST(the_live_bounce_takes_a_lamp_away_and_a_guest_gives_it_back) {
   CHECK(d->errors.load() == 0u);
 }
 
+// The ceiling glows, and goes out: what is left in the corners is what a room gets whose ceiling
+// never did.
+TEST(what_glows_can_flicker) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  w.scene.tri_material[2] = w.scene.tri_material[3] = 2;
+  w.scene.materials.push_back({{0, 0, 0}, {0, 0, 0}, false});
+  rl::Spec spec;
+  spec.occlusion = 0;
+  const rl::Field dark = rl::build_field(w.scene, spec);
+  CHECK(dark.glows.empty());
+  const float shine[3] = {1.2f, 0.7f, 0.2f};
+  std::copy_n(shine, 3, w.scene.materials[2].emit);
+  CHECK(make(*d, w));
+  CHECK(w.field.glows.size() == 4u);  // 6 x 6 m of it, cut at the origin
+  for (const rl::Glow& g : w.field.glows) CHECK(g.material == 2u && g.centre[1] > 3.99f);
+  r::set_relight_glows(w.relight, std::vector<float>(w.field.glows.size(), 0.0f));
+  const std::vector<float> off = run(*d, w, 1, {}, 48);
+  CHECK(off.size() == dark.nodes.size() * 3);
+  double had = 0, wrong = 0;
+  for (size_t i = 0; i < off.size(); i++) {
+    const double lit = double{w.field.nodes[i / 3].light[i % 3]},
+                 want = double{dark.nodes[i / 3].light[i % 3]};
+    had += lit - want;
+    wrong += std::fabs(lit + double{off[i]} - want);
+  }
+  CHECK(had > 0);
+  CHECK_MSG(wrong < had * 0.06, "the glow put out left " + std::to_string(wrong / had) + " wrong");
+  r::set_relight_glows(w.relight, {});
+  double rest = 0;
+  for (const float x : run(*d, w, 1, {}, 48)) rest += std::fabs(double{x});
+  CHECK_MSG(rest < had * 0.02, "the glow lit again is off by " + std::to_string(rest / had));
+  CHECK(d->errors.load() == 0u);
+}
+
 // A guest that stands still is traced once, one that goes a little no more, one that goes far
 // again; when it has gone its tiles are let go in one frame.
 TEST(a_guest_that_stands_still_is_not_traced_again) {

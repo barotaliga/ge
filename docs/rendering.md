@@ -1477,6 +1477,10 @@ out at the pixel, every frame, from the lamps as they are now.
   no dark line runs along a seam.
 - **The rest** is what no named lamp gives: bounced light, open sky, the glow of lava, held at 5 × 5
   points a tile with the way it mostly comes from, so a bump shows in the shade too.
+- **What glows can flicker.** The faces that light the room by themselves (lava, a lit panel) are cut
+  into pieces of about 4 m (`Field::glows`: material, middle, light), and each corner keeps links to
+  those it sees. `set_relight_glows` gives each piece a level a frame, up or down; the difference
+  goes through the live bounce, so it names no lamp, takes no guest's place and costs the bounce.
 - **The bounce is live.** Each tile corner keeps links to the tiles it sees, worked out once. A
   lamp's change or a passing rocket is sent round over them on the GPU, once in two frames: the
   tiles send in one, the corners gather in the next (`relight_bounce.wgsl`). Only the difference from the still light travels, so a room at rest

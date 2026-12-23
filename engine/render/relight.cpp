@@ -167,6 +167,8 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   r.still.clear();
   for (size_t i = 0; i < lamps.size(); i++) r.still.push_back(relight::field_lamp(field, lamps, i));
   r.level.assign(lamps.size(), 1.0f);
+  r.glows = field.glows;
+  r.glow_level.assign(field.glows.size(), 1.0f);
   r.bounce_left = 0;
   r.changed = true;
   // The book: the sheets' tables, then the tiles.
@@ -228,7 +230,8 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   r.live = make_buffer(device, "relight.live", (uint64_t{r.tiles} + r.nodes) * 8 + kept_words * 4,
                        BU::Storage | BU::CopySrc);
   r.means = make_buffer(device, "relight.means", uint64_t{r.tiles} * 16 + 16, BU::Storage);
-  r.sent = make_buffer(device, "relight.sent", uint64_t{r.tiles} * 8 + 16, BU::Storage);
+  r.sent = make_buffer(device, "relight.sent", (uint64_t{r.tiles} + r.glows.size()) * 8 + 16,
+                       BU::Storage);
   r.jobs =
       make_buffer(device, "relight.jobs", uint64_t{r.settings.max_guest_tiles} * 32, BU::Storage);
   r.changes = make_buffer(device, "relight.changes", lamps.size() * 16 + 16, BU::Storage);
@@ -309,12 +312,24 @@ RelightSheet relight_sheet(const relight::Field& field, uint32_t triangle) {
   return out;
 }
 
-void set_relight_levels(Relight& r, std::span<const float> levels) {
-  for (size_t i = 0; i < r.level.size(); i++) {
+namespace {
+
+void set_levels(Relight& r, std::vector<float>& level, std::span<const float> levels) {
+  for (size_t i = 0; i < level.size(); i++) {
     const float to = i < levels.size() ? levels[i] : 1.0f;
-    if (std::fabs(to - r.level[i]) > 1e-4f) r.changed = true;
-    r.level[i] = to;
+    if (std::fabs(to - level[i]) > 1e-4f) r.changed = true;
+    level[i] = to;
   }
+}
+
+}  // namespace
+
+void set_relight_levels(Relight& r, std::span<const float> levels) {
+  set_levels(r, r.level, levels);
+}
+
+void set_relight_glows(Relight& r, std::span<const float> levels) {
+  set_levels(r, r.glow_level, levels);
 }
 
 namespace {
@@ -500,7 +515,8 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
   }
   // A lamp held off its own level keeps its bounce: only at rest does the pass stop.
   bool off = false;
-  for (const float l : r.level) off = off || std::fabs(l - 1) > 1e-4f;
+  for (const std::vector<float>* levels : {&r.level, &r.glow_level})
+    for (const float l : *levels) off = off || std::fabs(l - 1) > 1e-4f;
   r.stats.guests = static_cast<uint32_t>(guests.size());
   r.stats.pairs = static_cast<uint32_t>(r.pairs.size());
   r.stats.bounce = r.settings.bounce && r.bounce_left > 0;
@@ -518,6 +534,17 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
       for (size_t k = 0; k < 3; k++)
         changes[i * 4 + k] = static_cast<float>(r.still[i].colour[k]) * (r.level[i] - 1);
     device.queue.WriteBuffer(r.changes, 0, changes.data(), changes.size() * 4);
+    // What glows sends its change itself, behind the tiles.
+    std::vector<uint32_t> sent;
+    sent.reserve(r.glows.size() * 2);
+    for (size_t g = 0; g < r.glows.size(); g++) {
+      const float* e = r.glows[g].emit;
+      const float more = r.glow_level[g] - 1;
+      sent.push_back(halves(e[0] * more, e[1] * more));
+      sent.push_back(halves(e[2] * more, 0));
+    }
+    if (!sent.empty())
+      device.queue.WriteBuffer(r.sent, uint64_t{r.tiles} * 8, sent.data(), sent.size() * 4);
   }
   r.changed = false;
   if (r.bounce_left > 0) r.bounce_left--;

@@ -122,9 +122,11 @@ struct Relight {
     float c[3], r, n[3], d;  // a tile's round and its plane
   };
   std::vector<Round> rounds;
-  std::vector<Round> blocks;        // a round about every kRelightBlock tiles in order
-  std::vector<bake::Light> still;   // the field's lamps as they were built
-  std::vector<float> level;         // as last set
+  std::vector<Round> blocks;       // a round about every kRelightBlock tiles in order
+  std::vector<bake::Light> still;  // the field's lamps as they were built
+  std::vector<float> level;        // as last set
+  std::vector<relight::Glow> glows;
+  std::vector<float> glow_level;
   std::vector<RelightGuest> guest;  // kRelightGuests of them
   std::vector<RelightView> views;   // by page
   std::vector<uint32_t> view_of;    // a tile's page, ~0 for none
@@ -156,6 +158,10 @@ RelightSheet relight_sheet(const relight::Field& field, uint32_t triangle);
 
 // Each still lamp's level (1: as built) for this frame; fewer than there are leave the others at 1.
 void set_relight_levels(Relight& relight, std::span<const float> levels);
+// The same for each piece of what glows (relight::Field::glows): a pool of lava that flickers. Its
+// light on the room is the live bounce's, soft and a frame or two late; the face itself is the
+// game's to draw.
+void set_relight_glows(Relight& relight, std::span<const float> levels);
 // The frame's guests and figures; writes the frame's buffers. Guests past kRelightGuests are
 // dropped, the last first, so hand the strongest over first. `seen`, the frame's own block: a wall
 // it doesn't show asks the guests with a fifth of the rays, enough for the light it throws on; a
