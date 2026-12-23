@@ -372,6 +372,9 @@ SheetStep stage_step(const WaterSheet& s, const Water::Slot& slot, const Water& 
   return u;
 }
 
+// The slabs a step writes. A sea with no waves of its own has no ripples: their slab stays level.
+uint32_t slabs_of(const WaterSheet& s) { return s.sea[0] > 0 || s.sea[4] > 0 || s.fresh ? 3 : 2; }
+
 void write_steps(gpu::Device& device, WaterSheet& s, SheetStep u, const Water::Slot& slot,
                  const FrameView& view) {
   const double from = s.fresh ? view.time_s - kWarmSteps * kSheetStep : s.time;
@@ -393,6 +396,7 @@ void write_steps(gpu::Device& device, WaterSheet& s, SheetStep u, const Water::S
     s.waiting.erase(s.waiting.begin(), s.waiting.begin() + n);
     u.info[0] = static_cast<float>(n);
     u.info[1] = static_cast<float>(s.walls.walls.size());
+    u.info[2] = static_cast<float>(slabs_of(s));
     // The pictures' passes read the first uniform, so the last step runs off it.
     const size_t to = i + 1 == s.steps ? 0 : static_cast<size_t>(i) + 1;
     device.queue.WriteBuffer(s.uniforms[to], 0, &u, sizeof u);
@@ -510,16 +514,9 @@ void create_water_sheets(gpu::Device& device, gpu::PipelineSet& pipelines, Water
   };
   const wgpu::ShaderModule step = gpu::create_shader(device, wgsl::water_sheet, "water.sheet");
   sheets.p_walls = add(step, "cs_walls", "water.sheet.walls", sheets.step_layout);
-  sheets.p_turn = add(step, "cs_turn", "water.sheet.turn", sheets.step_layout);
+  sheets.p_waves = add(step, "cs_waves", "water.sheet.waves", sheets.step_layout);
+  sheets.p_rows = add(step, "cs_rows", "water.sheet.rows", sheets.step_layout);
   sheets.p_sea = add(step, "cs_sea", "water.sheet.sea", sheets.step_layout);
-  for (uint32_t inverse = 0; inverse < 2; ++inverse) {
-    for (uint32_t axis = 0; axis < 2; ++axis) {
-      sheets.p_fft[inverse][axis] =
-          add(step, "cs_fft", "water.sheet.fft", sheets.step_layout,
-              {{.key = "kAxis", .value = static_cast<double>(axis)},
-               {.key = "kInverse", .value = static_cast<double>(inverse)}});
-    }
-  }
   sheets.p_out = add(gpu::create_shader(device, wgsl::water_sheet_out, "water.sheet.out"), "cs_out",
                      "water.sheet.out", sheets.out_layout);
   sheets.p_mip = add(gpu::create_shader(device, wgsl::water_sheet_mip, "water.sheet.mip"),
@@ -625,19 +622,14 @@ void encode_water_sheets(const Water& water, const gpu::PipelineSet& pipelines, 
   };
   for (const WaterSheet& s : sheets.at) {
     if (!s.shown || s.steps == 0) continue;
-    // A sea with no waves of its own has no ripples: their slab stays level.
-    const uint32_t back = s.sea[0] > 0 || s.sea[4] > 0 || s.fresh ? 3 : 2;
     if (s.plan_dirty) run(sheets.p_plan, s.plan_group, kPlanTexels / 8, kPlanTexels / 8);
     if (s.fresh) run(sheets.p_sea, s.step_groups[0], kGroups, kGroups);
     for (int i = 0; i < s.steps; ++i) {
       const wgpu::BindGroup& group =
           s.step_groups[i + 1 == s.steps ? 0 : static_cast<size_t>(i) + 1];
-      run(sheets.p_walls, group, kGroups, kGroups);
-      run(sheets.p_fft[0][0], group, kSheetTexels, 1);
-      run(sheets.p_fft[0][1], group, kSheetTexels, 1);
-      run(sheets.p_turn, group, kGroups, kGroups);
-      run(sheets.p_fft[1][1], group, kSheetTexels, back);
-      run(sheets.p_fft[1][0], group, kSheetTexels, back);
+      run(sheets.p_walls, group, kSheetTexels, 1);
+      run(sheets.p_waves, group, kSheetTexels / 2 + 1, 1);
+      run(sheets.p_rows, group, kSheetTexels, slabs_of(s));
     }
     run(sheets.p_out, s.out_group, kGroups, kGroups);
     const auto halve = [&](size_t of, uint32_t layers) {

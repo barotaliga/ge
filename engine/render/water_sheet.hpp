@@ -100,13 +100,12 @@ struct WaterSheet {
 struct WaterSheets {
   wgpu::BindGroupLayout step_layout, out_layout, throw_layout, gather_layout, mip_layout,
       plan_layout;
-  uint32_t p_walls = 0, p_turn = 0, p_sea = 0, p_out = 0, p_clear = 0, p_throw = 0, p_gather = 0,
-           p_mip = 0, p_plan = 0;
-  uint32_t p_fft[2][2] = {};  // forward, inverse; rows, columns
-  wgpu::Texture pictures;     // kWaterSheets x kSheetLayers layers
-  wgpu::TextureView view;     // all of it, as the surface reads it
-  wgpu::Sampler sampler;      // repeating, trilinear, anisotropic
-  wgpu::Buffer landed;        // the net's counters
+  uint32_t p_walls = 0, p_waves = 0, p_rows = 0, p_sea = 0, p_out = 0, p_clear = 0, p_throw = 0,
+           p_gather = 0, p_mip = 0, p_plan = 0;
+  wgpu::Texture pictures;  // kWaterSheets x kSheetLayers layers
+  wgpu::TextureView view;  // all of it, as the surface reads it
+  wgpu::Sampler sampler;   // repeating, trilinear, anisotropic
+  wgpu::Buffer landed;     // the net's counters
   std::array<WaterSheet, kWaterSheets> at;
 };
 

@@ -6,14 +6,17 @@
 // whole spectrum (65,000 waves) known at any moment.
 //
 // ONE STEP is exact in time, whatever its length:
-//  - `cs_walls`: past a wall every texel takes the water's own mirror image across the wall, so
-//    the surface leaves the wall level: a wave meets its own reflection there and turns back, round
-//    a pillar it bends, in a corner it stands.
-//  - `cs_fft`: into waves (a radix-4 transform, a line a workgroup, both scales in one vec4).
-//  - `cs_turn`: each wave turned by its own frequency over the step (gravity, surface tension and
-//    the depth: w^2 = (g k + T k^3) tanh(k h)), damped, the rings set off since the last step added
-//    at their own ages, and the sea laid at the step's end.
-//  - `cs_fft` back, three slabs: each scale's disturbance with its sea, and the ripples.
+//  - `cs_walls`, a row a workgroup: past a wall every texel takes the water's own mirror image
+//    across the wall, so the surface leaves the wall level: a wave meets its own reflection there
+//    and turns back, round a pillar it bends, in a corner it stands. Then the row into waves (a
+//    radix-4 transform, both scales in one vec4).
+//  - `cs_waves`, two opposite columns a workgroup, so a wave and the one against it are both at
+//    hand: the columns into waves; each wave turned by its own frequency over the step (gravity,
+//    surface tension and the depth: w^2 = (g k + T k^3) tanh(k h)), damped, the rings set off since
+//    the last step added at their own ages, and the sea laid at the step's end; and the columns
+//    back, three slabs: each scale's disturbance with its sea, and the ripples. The waves
+//    themselves never leave the workgroup.
+//  - `cs_rows` back, a row of a slab a workgroup.
 // So long waves outrun short ones, rings cross, turn back off the walls and die away as a pool's
 // do, at a cost no swimmer or splash changes.
 //
@@ -23,7 +26,7 @@
 //
 // ge:summary The water sheet's step: mirror walls, FFT, exact wave rotation, rings, rain, the sea
 // ge:keywords water sheet simulation fft stockham spectral dispersion walls reflection potential
-// ge:keywords torus rain rings crater lean sea spectrum compute cs_walls cs_turn cs_fft cs_sea
+// ge:keywords torus rain rings crater lean sea spectrum compute cs_walls cs_waves cs_rows cs_sea
 // ge:skill render water
 // ge:test tests/render_water_sheet_test.cpp
 #include "render/wgsl/water_sheet_types.wgsl"
@@ -31,9 +34,6 @@
 @group(0) @binding(0) var<uniform> step: SheetStep;
 @group(0) @binding(1) var<storage, read_write> work: array<vec4f>;
 @group(0) @binding(2) var plan: texture_2d<f32>;  // render/water_plan.wgsl: the nearest wall
-
-override kAxis: u32 = 0u;       // 0 rows, 1 columns
-override kInverse: bool = false;
 
 const kPi = 3.14159265;
 
@@ -73,15 +73,10 @@ fn walled(slab: u32, c: vec2u, dx: f32) -> vec2f {
   return d * exp(-12.0 * rim * step.clock.y);
 }
 
-@compute @workgroup_size(8, 8)
-fn cs_walls(@builtin(global_invocation_id) id: vec3u) {
-  let c = id.xy;
-  let fine = walled(1u, c, step.window.z);
-  let wide = walled(2u, c, step.window.w);
-  work[texel_of(c)] = vec4f(fine, wide);
-}
-
 // --- the transform ------------------------------------------------------------------------------
+
+const kInto = -1.0;  // the way a transform's angles turn: into waves, and back
+const kBack = 1.0;
 
 var<workgroup> line: array<vec4f, 256>;
 
@@ -90,22 +85,11 @@ fn times(a: vec4f, w: vec2f) -> vec4f {
                a.z * w.y + a.w * w.x);
 }
 
-fn place_in(slab: u32, row: u32, i: u32) -> u32 {
-  return slab * kSlab + select(row * kN + i, i * kN + row, kAxis == 1u);
-}
-
-// One line of one slab, 256 = 4^4: four rounds of radix-4 butterflies (Stockham's order, so no
-// bit reversal). A slab's rows go first and then its columns; the forward one takes slab 0, the
-// inverse one 1 to 3.
-@compute @workgroup_size(64)
-fn cs_fft(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) j: u32) {
-  let slab = group.y + select(0u, 1u, kInverse);
-  let row = group.x;
-  var v: array<vec4f, 4>;
-  for (var m = 0u; m < 4u; m++) {
-    v[m] = work[place_in(slab, row, j + m * 64u)];
-  }
-  let turn = select(-1.0, 1.0, kInverse);
+// One line transformed, 256 = 4^4: four rounds of radix-4 butterflies (Stockham's order, so no bit
+// reversal) by 64 invocations. Invocation `j` holds the line's values j, j + 64, j + 128 and
+// j + 192 in `v`, before and after.
+fn transform(j: u32, turn: f32, own: ptr<function, array<vec4f, 4>>) {
+  var v = *own;
   var span = 1u;
   for (var stage = 0u; stage < 4u; stage++) {
     if (stage > 0u) {
@@ -127,13 +111,10 @@ fn cs_fft(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) 
     let b = v[0] - v[2];
     let c = v[1] + v[3];
     let d = times(v[1] - v[3], vec2f(0.0, turn));
-    let to = (j / span) * span * 4u + k;
     if (stage == 3u) {
-      work[place_in(slab, row, to)] = a + c;
-      work[place_in(slab, row, to + span)] = b + d;
-      work[place_in(slab, row, to + 2u * span)] = a - c;
-      work[place_in(slab, row, to + 3u * span)] = b - d;
+      *own = array<vec4f, 4>(a + c, b + d, a - c, b - d);
     } else {
+      let to = (j / span) * span * 4u + k;
       line[to] = a + c;
       line[to + span] = b + d;
       line[to + 2u * span] = a - c;
@@ -141,6 +122,33 @@ fn cs_fft(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) 
       workgroupBarrier();
     }
     span *= 4u;
+  }
+}
+
+@compute @workgroup_size(64)
+fn cs_walls(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) j: u32) {
+  let row = group.x;
+  var v: array<vec4f, 4>;
+  for (var m = 0u; m < 4u; m++) {
+    let c = vec2u(j + m * 64u, row);
+    v[m] = vec4f(walled(1u, c, step.window.z), walled(2u, c, step.window.w));
+  }
+  transform(j, kInto, &v);
+  for (var m = 0u; m < 4u; m++) {
+    work[row * kN + j + m * 64u] = v[m];
+  }
+}
+
+@compute @workgroup_size(64)
+fn cs_rows(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) j: u32) {
+  let first = (group.y + 1u) * kSlab + group.x * kN + j;
+  var v: array<vec4f, 4>;
+  for (var m = 0u; m < 4u; m++) {
+    v[m] = work[first + m * 64u];
+  }
+  transform(j, kBack, &v);
+  for (var m = 0u; m < 4u; m++) {
+    work[first + m * 64u] = v[m];
   }
 }
 
@@ -284,21 +292,54 @@ fn ripple_slope(rest: vec2f, other: vec2f, c: vec2u, dx: f32) -> vec2f {
   return mul(vec2f(-k2.y, k2.x), h) / (kNf * kNf);
 }
 
-@compute @workgroup_size(8, 8)
-fn cs_turn(@builtin(global_invocation_id) id: vec3u) {
-  let c = id.xy;
-  let here = texel_of(c);
-  let there = texel_of(vec2u(256u) - c);
-  let z = work[here];
-  let o = work[there];
-  let r = work[4u * kSlab + here];
-  let ro = work[4u * kSlab + there];
-  work[kSlab + here] = turned(z.xy, o.xy, r.xy, ro.xy, c, step.window.z, true);
-  work[2u * kSlab + here] = turned(z.zw, o.zw, r.zw, ro.zw, c, step.window.w, false);
-  let q = work[5u * kSlab + here];
-  let qo = work[5u * kSlab + there];
-  work[3u * kSlab + here] = vec4f(ripple_slope(q.xy, qo.xy, c, step.ripple.x),
-                                  ripple_slope(q.zw, qo.zw, c, step.ripple.y));
+// The waves of a column and of the one against it.
+var<workgroup> waves: array<array<vec4f, 256>, 2>;
+
+// What a slab (1 fine, 2 wide, 3 the ripples) holds of the wave `c` at the step's end, `z` its
+// waves before and `o` the opposite one's.
+fn wave_after(slab: u32, c: vec2u, z: vec4f, o: vec4f) -> vec4f {
+  let rest = select(4u, 5u, slab == 3u) * kSlab;
+  let r = work[rest + texel_of(c)];
+  let ro = work[rest + texel_of(vec2u(256u) - c)];
+  if (slab == 1u) {
+    return turned(z.xy, o.xy, r.xy, ro.xy, c, step.window.z, true);
+  }
+  if (slab == 2u) {
+    return turned(z.zw, o.zw, r.zw, ro.zw, c, step.window.w, false);
+  }
+  return vec4f(ripple_slope(r.xy, ro.xy, c, step.ripple.x),
+               ripple_slope(r.zw, ro.zw, c, step.ripple.y));
+}
+
+// Columns `group.x` (0 to 128) and the one against it, which for the first and the last is itself.
+@compute @workgroup_size(64)
+fn cs_waves(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) j: u32) {
+  let columns = array<u32, 2>(group.x, (256u - group.x) & 255u);
+  let sides = select(2u, 1u, (group.x & 127u) == 0u);
+  var v: array<vec4f, 4>;
+  for (var side = 0u; side < sides; side++) {
+    for (var m = 0u; m < 4u; m++) {
+      v[m] = work[(j + m * 64u) * kN + columns[side]];
+    }
+    transform(j, kInto, &v);
+    for (var m = 0u; m < 4u; m++) {
+      waves[side][j + m * 64u] = v[m];
+    }
+  }
+  workgroupBarrier();
+  let slabs = u32(step.info.z);
+  for (var slab = 1u; slab <= slabs; slab++) {
+    for (var side = 0u; side < sides; side++) {
+      for (var m = 0u; m < 4u; m++) {
+        let c = vec2u(columns[side], j + m * 64u);
+        v[m] = wave_after(slab, c, waves[side][c.y], waves[sides - 1u - side][(256u - c.y) & 255u]);
+      }
+      transform(j, kBack, &v);
+      for (var m = 0u; m < 4u; m++) {
+        work[slab * kSlab + (j + m * 64u) * kN + columns[side]] = v[m];
+      }
+    }
+  }
 }
 
 // The sea's slope variance a unit of ln k and of angle at a wave vector: the chop's, every way; the
