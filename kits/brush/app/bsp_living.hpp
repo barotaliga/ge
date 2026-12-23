@@ -35,6 +35,13 @@ namespace ge::brush::app {
 
 struct BspShare;  // bsp_views.hpp
 
+// The room's light on a brush model's sides, kept until it has moved.
+struct MoverRoom {
+  bool made = false;
+  double at[3] = {0, 0, 0};  // where its middle stood when `sides` was worked out
+  float sides[6][3] = {};    // +x -x +y -y +z -z, as relight::BodyLight::cube
+};
+
 struct BspLiving {
   render::Relight relight;
   std::shared_ptr<const LivingLight> light;  // null until the map's field is worked out
@@ -53,6 +60,7 @@ struct BspLiving {
   std::vector<float> glows;                  // and the glowing pieces' (level_lava_glows); empty: 1
   std::vector<int32_t> glow_bodies;          // the liquid slot each piece is of (-1: none)
   std::vector<relight::BodyLight> movers;    // the seated brush models' lights of the moment
+  std::vector<MoverRoom> rooms;              // each brush model's, by its number
   std::vector<std::array<double, 6>> boxes;  // each brush model's middle and half size, at rest
   std::vector<render::RelightFigure> figures;  // this frame's: the brush models, then the rest
   double last_s = -1;                          // the last frame's clock

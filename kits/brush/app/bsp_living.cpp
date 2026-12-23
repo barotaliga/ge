@@ -16,6 +16,7 @@
 
 #include "brush/app/bsp_draw_internal.hpp"
 #include "brush/app/bsp_views.hpp"
+#include "brush/survey.hpp"
 #include "prof/zones.hpp"
 #include "shader/features.hpp"
 #include "shader/reach.hpp"
@@ -38,6 +39,9 @@ constexpr double kMoverSide = 0.6;
 constexpr double kCarryPace = 12;
 // The brush models lit a frame, the nearest: the rest of the light's bodies are the figures'.
 constexpr size_t kMoversLit = 20;
+// How far off a brush model's side its room's light is asked, and how far it moves before it is
+// asked again (m).
+constexpr double kSideOff = 0.3, kMoverStep = 0.5;
 
 struct Place {
   float cell[2];
@@ -208,6 +212,27 @@ std::array<double, 3> middle_now(const BspDraw& d, size_t m) {
   return at;
 }
 
+// The room's light on each side of brush model `m`, whose middle stands at `at`: asked of a point
+// just off the side, for its middle lies in the wall it slides into. A side against the solid takes
+// none. Its lamps are left out: they are in its own lightmap.
+void light_sides(BspLiving& l, const Map& map, size_t m, const std::array<double, 3>& at) {
+  MoverRoom& room = l.rooms[m];
+  double gone2 = 0;
+  for (size_t k = 0; k < 3; ++k) gone2 += (at[k] - room.at[k]) * (at[k] - room.at[k]);
+  if (room.made && gone2 < kMoverStep * kMoverStep) return;
+  room = {.made = true, .at = {at[0], at[1], at[2]}};
+  for (size_t side = 0; side < 6; ++side) {
+    const size_t axis = side / 2;
+    double off[3] = {at[0], at[1], at[2]};
+    off[axis] += (side % 2 == 0 ? 1 : -1) * (l.boxes[m][axis + 3] + kSideOff);
+    const float p[3] = {float(off[0] / kUnitM), float(off[2] / kUnitM), float(off[1] / kUnitM)};
+    if (cell_at(map, p) == Cell::solid) continue;
+    const relight::BodyLight body = relight::light_body(l.light->field, l.light->world.scene,
+                                                        l.light->tree, off, kSideOff, l.levels, {});
+    std::copy_n(body.cube[side], 3, room.sides[side]);
+  }
+}
+
 // The brush models near the eye given a body each for the moment's lights (light_movers fills it):
 // their row of `movers` names it (its offset's w, 0 none).
 void seat_movers(BspDraw& d, const r::FrameView& view) {
@@ -232,12 +257,16 @@ void seat_movers(BspDraw& d, const r::FrameView& view) {
     near.resize(kMoversLit);
   }
   std::vector<float> body(d.mover_rows.size(), 0);
+  l.rooms.resize(l.boxes.size());
   l.movers.assign(near.size(), {});  // whole before a figure points into it
   for (size_t i = 0; i < near.size(); ++i) {
     body[near[i].model] = float(l.figures.size() + 1);
     r::RelightFigure f;  // of no radius: it is lit, and casts nothing (its shades are not drawn)
     for (size_t k = 0; k < 3; ++k) f.centre[k] = float(near[i].at[k]);
     f.light = &l.movers[i];
+    light_sides(l, d.scene->map, near[i].model, near[i].at);
+    for (size_t side = 0; side < 6; ++side)
+      std::copy_n(l.rooms[near[i].model].sides[side], 3, l.movers[i].cube[side]);
     l.figures.push_back(f);
   }
   for (size_t m = 1; m < d.mover_rows.size(); ++m) {
@@ -379,6 +408,7 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
     device.queue.WriteBuffer(l.places, 0, places.data(), places.size() * sizeof(Place));
   l.boxes = model_boxes(*d.scene);
   l.movers.clear();
+  l.rooms.clear();
   l.glows.clear();
   l.glow_bodies.clear();
   l.last_s = -1;

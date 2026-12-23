@@ -100,10 +100,11 @@ fn fs_living(io: LivingIo) -> FsOut {
     sum = relight_surface(RelightPlace(io.cell, io.box), s, in.world, f.ng, n, v, turn);
   } else if (io.box.w == kMoverFace) {
     // What the map's compile put on it where it was built, its bumps shaded by the way they lean,
-    // and the moment's lights.
+    // never less than the room before it gives the walls beside it, and the moment's lights.
     sum = RelightSum(pow(lightmap(io.lm, io.styles), vec3f(kShownPower)) * mover_lean(f.ng, n),
                      vec3f());
     if (io.box.x >= 0) {
+      sum.diffuse = max(sum.diffuse, relight_room(relight.bodies[u32(io.box.x)], n));
       let guests = relight_body_lamps(u32(io.box.x), s, in.world, f.ng, n, v, turn);
       sum = RelightSum(sum.diffuse + guests.diffuse, guests.specular);
     }
