@@ -504,6 +504,10 @@ void set_water_pace(gpu::Device& device, Water& water, int index, const water::B
   set_water_body(device, water, index, body);
 }
 
+void set_water_light(Water& water, int index, const PoolGpu& light) {
+  water.bodies[static_cast<size_t>(index)].staged.pool = light;
+}
+
 void set_water_up_view(Water& water, const float up_view_proj[16]) {
   std::memcpy(water.views.up_view_proj, up_view_proj, sizeof water.views.up_view_proj);
 }

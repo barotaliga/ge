@@ -1586,6 +1586,19 @@ out at the pixel, every frame, from the lamps as they are now.
   them back, refusing damage, another version and another scene; the caller's key names the map and
   the `Spec`. A field read back draws the picture the one written drew.
 
+- **Liquids** (`relight/pool.hpp`, `render/pool_light.hpp`). A pool's surface is no face of the field,
+  so each body has a grid of its own over its box at its level, at most 256 points half a metre or
+  more apart. `build_pool` names each point's six strongest lamps with how much of each comes
+  through, by shadow rays, and what the walls and the sky send down on it; a point in rock shows
+  its nearest open neighbour. A frame's `light_pool` is then a few products a point, so a pool
+  flickers and goes dark with its lamps, and a guest asks one ray at every other point.
+  `show_pool` opens the dark as the walls are opened and packs it for the body's own uniform
+  (`set_water_light`, `set_liquid_light`), so no pass binds anything more. In the shaders `room_at`
+  gives it where the one grey `room` stood: scum, foam, the liquid's own colour, its haze and
+  the walls it mirrors. With no grid the picture is the grey one to the bit. A body whose shader
+  is given the day (`open_sky`) builds its grid without it (`PoolSpec::day`), and a moment's light
+  that is already among the frame's lamps (`render/lights.hpp`) is no guest: each counts once.
+
 The solver gives the same bits on any number of workers. Its long stages run on threads of their own
 in many small parts (`relight/crew.hpp`): while a map loads, the shared pool is busy with its
 textures, and a stage that found it taken would stay on one core. `relight/read.cpp` reads the field
