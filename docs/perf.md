@@ -1407,6 +1407,28 @@ pixel. The M3 Max at 2560x1440, the modern look, whole demos, medians of four ro
 | Quake III Arena four | 5 | 248.0 / 248.9 | 125.7 / 127.3 | 3.406 / 3.389 ms | 1.733 / 1.723 ms |
 | Quake III Arena four | 10 | 220.8 / 222.0 | 122.7 / 123.6 | 4.002 / 3.952 ms | 2.035 / 2.020 ms |
 
+## A discarded pixel
+
+On Metal a fragment runs on to the end of its shader after `discard`: with one on its first line the
+air over a lava took 1.361 ms, whole 1.360. A trial returned right after it in the 19 see-through
+shaders that cut early. The M3 Max at 2560x1440, the modern look, medians of four rounds, before /
+after:
+
+| Demo | `r_quality` | Average fps | Slowest 1 % | Whole GPU frame |
+| --- | --- | --- | --- | --- |
+| Quake demo1 | 5 | 294.8 / 295.5 | 173 / 169 | 2.716 / 2.712 ms |
+| Quake demo1 | 10 | 247.9 / 249.8 | 134 / 136 | 3.366 / 3.325 ms |
+| Quake II demo2 | 5 | 266.6 / 266.7 | 158 / 154 | 3.203 / 3.206 ms |
+| Quake II demo2 | 10 | 231.2 / 232.7 | 147 / 152 | 3.669 / 3.655 ms |
+| Quake III Arena four | 5 | 247.6 / 249.4 | 122 / 123 | 3.372 / 3.343 ms |
+| Quake III Arena four | 10 | 220.9 / 222.2 | 117 / 120 | 3.949 / 3.928 ms |
+
+By pass: `marks` fell (Quake III 0.159 to 0.135 ms, Quake II 0.101 to 0.082, both at 10) and `water`
+in Quake (0.203 to 0.188), but `over`, the small sprites and beams, ROSE in Quake II (0.107 to 0.118 ms at
+5, 0.115 to 0.125 at 10, in every round). So the return stays in the marks, the water's layers and the
+slime, and is out of everything drawn in `over`; that mix was not timed again. The pictures are the
+same to the pixel either way (124 of 17 labs).
+
 ## A full server's tick, and the walls the processor sorts
 
 2026-12-23, the 4-core container, release. Quake II's server: 16 of our bots for a minute

@@ -81,4 +81,9 @@ TEST(a_folder_without_the_recordings_is_silent_and_counted_once) {
   CHECK(!sounds.sounding());
 }
 
+TEST(a_sound_is_found_by_its_name_with_or_without_its_folder) {
+  CHECK(cl::typed_sound_name("sound/items/quaddamage.wav") == "items/quaddamage.wav");
+  CHECK(cl::typed_sound_name("misc/menu1") == "misc/menu1.wav");
+}
+
 }  // namespace

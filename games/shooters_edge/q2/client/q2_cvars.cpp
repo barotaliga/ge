@@ -62,7 +62,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   // run_game_settings), autoexec.cfg after config.cfg.
   add_q2_net_cvars(c);  // its join settings (q2_net_cvars.hpp)
   // Its own HUD while it is loaded (the shell's own is the corners).
-  if (v.find("hud_style") != nullptr) shooters_edge::hud::add_game_look(v, "Quake II");
+  if (v.find("hud_style") != nullptr) shooters_edge::hud::add_game_look(v, "Quake II", true);
   v.add({.name = "fs_autoexec",
          .fallback = "1",
          .help = "Whether autoexec.cfg runs again after config.cfg when another game is loaded.",
@@ -151,6 +151,10 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
     v.add_synonym("gl_showtris", "r_showtris");
     v.add_synonym("gl_drawworld", "r_drawworld");
     v.add_synonym("gl_novis", "r_novis");
+  }
+  if (b.overhead != nullptr) {  // what shows over players' heads, off until asked for
+    ge::classic::add_sign_cvar(v, *b.overhead);
+    ge::classic::add_carrier_cvar(v, *b.overhead);
   }
   const con::CvarSpec music_on{.name = "ogg_enable",
                                .fallback = "1",

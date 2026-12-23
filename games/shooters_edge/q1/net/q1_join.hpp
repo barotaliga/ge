@@ -34,6 +34,10 @@ struct Q1Join {
   // QuakeWorld's own config given whole for the next start (the overloads below), else the
   // join's with the extensions its switches ask for.
   std::unique_ptr<ClientConfig> given;
+  // Whether the server was last told that a chat line or a menu has the player's keys (the user
+  // info's `chat`, `r_player_signs`), and when on the client's clock.
+  bool typing_told = false;
+  double typing_told_s = -1;
   QwHandFollow follow;  // joined as a spectator: the player followed by hand (qw_follow.hpp)
 };
 

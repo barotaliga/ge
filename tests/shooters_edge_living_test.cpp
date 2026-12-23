@@ -209,6 +209,28 @@ TEST(a_point_is_lit_by_the_lamps_it_sees) {
   CHECK(round[0] > below[0] && round[0] < above[0]);
 }
 
+// A flash lights the smoke that hangs in its sight, less the farther it is, and not at all past its
+// reach, through a wall, or when it is the smoke's own fire.
+TEST(a_flash_lights_the_smoke_it_sees) {
+  const ge::brush::app::BspLiving world = two_ends();
+  std::vector<ge::bake::Light> guests(1);
+  guests[0].pos[0] = 5, guests[0].pos[1] = 1, guests[0].pos[2] = 2;
+  guests[0].core = 0.6, guests[0].reach = 8;
+  const auto lit = [&](double x, double y, double own_m) {
+    const double at[3] = {x, y, 2};
+    float light[3] = {0, 0, 0};
+    guests_on_smoke(world, guests, at, 1, own_m, 0, light);
+    return light[0];
+  };
+  CHECK(lit(7, 1, 0) > lit(10, 1, 0));
+  CHECK(lit(10, 1, 0) > 0);
+  CHECK(lit(14, 1, 0) == 0);  // past its reach
+  CHECK(lit(5, -2, 0) == 0);  // under the floor
+  CHECK(lit(5.2, 1, 1) == 0);
+  CHECK(lit(5.2, 1, 0) > lit(7, 1, 0));
+  CHECK(lit(5.2, 1, 0) < 1 / (0.6 * 0.6));  // in the cloud, no point of it burnt out
+}
+
 // The modern look lights every game's maps by their lamps unless the player says no; the classic
 // look and rays never do, and a version 47 map only when the player asks.
 TEST(the_modern_look_is_lit_by_its_lamps) {
@@ -225,6 +247,10 @@ TEST(the_modern_look_is_lit_by_its_lamps) {
   map.version = 47;
   picture.living = -1;
   CHECK(!living_wanted(Look::modern, map, picture));
+  // The same answer off the file's first bytes, before the map is read.
+  const std::vector<uint8_t> painted = {'I', 'B', 'S', 'P', 47, 0, 0, 0}, other = {29, 0, 0, 0};
+  CHECK(!living_wanted(Look::modern, painted, picture));
+  CHECK(living_wanted(Look::modern, other, picture));
   picture.living = 1;
   CHECK(living_wanted(Look::modern, map, picture));
   picture.raytrace = 1;

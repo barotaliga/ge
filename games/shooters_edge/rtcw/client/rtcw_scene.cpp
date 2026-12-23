@@ -325,9 +325,8 @@ void add_figure(Told& t) {
   f.girth = static_cast<float>(t.s.solid & 0xff) / kCommon;
   f.stands = t.s.ground_entity != gc::kRtcwEntityNone;
   f.alight = flames_on(t.s, f, t.in.time_ms);
-  constexpr int32_t kDocuments =
-      1 << gc::kRtcwMpPowerRedflag | 1 << gc::kRtcwMpPowerBlueflag;  // either side's
-  f.carries = t.book.release == gc::RtcwRelease::kMulti && (t.s.powerups & kDocuments) != 0;
+  f.carries =
+      t.book.release == gc::RtcwRelease::kMulti && (t.s.powerups & kRtcwDocumentsMark.effect) != 0;
   breathe_fire(t, f);
   add_haunt(t, f);
   t.out.figures.push_back(f);

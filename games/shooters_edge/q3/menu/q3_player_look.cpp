@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -67,7 +68,7 @@ std::string capitals(std::string_view s) {
   return out;
 }
 
-enum class Spot { none, back, model, setting, more };
+enum class Spot : uint8_t { none, back, model, setting, more };
 
 struct Placed {
   Spot spot = Spot::none;
@@ -166,7 +167,9 @@ void draw_q3_player(const Q3Pen& pen, const ui::Page& page, const Q3MenuArt& art
         const float vy = p.y + kProp;
         if (it.id == "name") {  // the name typed in the small letters, white
           const std::string typed = focus ? it.entry.empty() ? value : it.entry : plain(value);
-          const std::string_view shown = std::string_view(typed).substr(0, size_t(kNameFit));
+          std::string_view shown = typed;
+          if (const auto fit = size_t(kNameFit); shown.size() > fit)  // its end while typed in
+            shown = focus ? shown.substr(shown.size() - fit) : shown.substr(0, fit);
           pen.small(art.small, shown, kValueX, vy, kWhite);
           if (focus && blink) pen.sign(art.small, 10, kValueX + wide(shown), vy, kWhite);
         } else if (it.id == "color1") {  // the bar, the marker over the picked colour

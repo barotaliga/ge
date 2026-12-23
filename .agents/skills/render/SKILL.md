@@ -77,6 +77,10 @@ texture), so the sky's table passes use their own group 0 (`sky.in`).
 2. **Every opaque pixel is shaded once.** Opaque draws go in the depth prepass, and the
    colour pass tests `equal`. Opaque shaders never `discard`; alpha-tested foliage
    writes its coverage in the prepass only.
+   A see-through shader laid over much that is hidden (a mark, a layer over a whole box) returns
+   right after its `discard`: on Metal the pixel otherwise runs the rest of the shader. A small sprite
+   in the "over" pass does not: there the return cost more than it saved (`docs/perf.md` § A
+   discarded pixel). Where Tint refuses it, a `dpdx` or a `textureSample` comes after it.
 3. **Nothing is created mid-run.** No pipeline, no buffer, no texture after load (the
    `gpu` skill's manifest).
 4. **What stands still is not redrawn.** Shadow cascades, sky tables and the horizon map

@@ -64,6 +64,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -347,6 +348,12 @@ inline std::array<double, 32> never_flashed() {
   a.fill(kNeverFlashed);
   return a;
 }
+// No slot's machine ever thought silent (DemoState::heard_s): nothing says when it spoke.
+inline std::array<double, 32> always_heard() {
+  std::array<double, 32> a;
+  a.fill(std::numeric_limits<double>::infinity());
+  return a;
+}
 
 // The troubles of a Quake II frame (`DemoState::q2_trouble`): sent whole, its base not held, its
 // base older than the frames kept, packets the server held back for the rate.
@@ -518,6 +525,14 @@ struct DemoState {
   // Client, multiview: when each slot's gun last flashed (the protocol's muzzle-flash message, the
   // demo's clock; kNeverFlashed: not yet), so its light lasts past the frame that sent it.
   std::array<double, 32> flashed = never_flashed();
+  // Client, multiview, Quake II: what a sign over a player's head tells (client/signs.hpp), on the
+  // demo's clock: when he last said a line, whether a chat line or a menu has his keys (his user
+  // info's `chat`), and when his machine was last heard from (client: the age his moves are sent
+  // with; elsewhere never known, so far ahead).
+  std::array<double, 32> called_s = never_flashed();
+  std::array<bool, 32> typing{};
+  std::array<double, 32> heard_s = always_heard();
+  std::array<double, 32> state_sent_s = never_flashed();  // client: his last player state
   // Quake III Arena: when each slot last fired (the game's fire event, the demo's clock;
   // kNeverFlashed: not yet). Nothing is drawn from it: who shot is read from it.
   std::array<double, 32> fired = never_flashed();

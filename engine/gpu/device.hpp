@@ -93,6 +93,10 @@ struct AdapterReport {
   uint32_t vendor_id = 0, device_id = 0;  // the PCI ids: how the native side path finds it
 };
 
+// The storage buffers one shader stage may read, held on every GPU to what Apple's give (Metal:
+// 10), so a pipeline that no Mac could make is refused on the machine it was written on.
+inline constexpr uint32_t kStorageBuffersAStage = 10;
+
 struct Device {
   wgpu::Instance instance;
   wgpu::Adapter adapter;

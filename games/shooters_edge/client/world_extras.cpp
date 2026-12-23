@@ -403,8 +403,8 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   bsp.lava_levels.clear();
   if (bsp.living) bsp.living->glows.clear();
   if (v2 && on.lava)
-    (options.living ? ba::level_lava_glows : ba::level_lava_lamps)(bsp, x.liquids, x.world, x.rows,
-                                                                   view.eye);
+    (ba::living_now(bsp, options) ? ba::level_lava_glows : ba::level_lava_lamps)(
+        bsp, x.liquids, x.world, x.rows, view.eye);
   x.fires.clear();
   if (v2 && on.flames && x.flames_drawn)
     ba::bsp_fires(*x.scene, view.time_s, options.brightness * options.fire_glow, x.fires,
@@ -816,11 +816,15 @@ void draw_extras_flames(const WorldExtras& x, const ge::gpu::PipelineSet& pipeli
   gr::draw_flames(x.flames, pipelines, over, frame);
 }
 
+bool nothing_between(const WorldExtras& x, const ba::BspDraw* over) {
+  return !(over && ba::over_drawn(*over)) && !liquid_on_screen(x);
+}
+
 bool encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
                    gr::FrameRecorder& rec, wgpu::CommandEncoder& e, const gr::FrameTargets& targets,
                    const gr::FrameGroup& frame, const ba::BspDraw* over) {
   if (x.bsp) ba::encode_bsp_views(*x.bsp, x.views, pipelines, rec, e);
-  const bool flames_later = !(over && ba::over_drawn(*over)) && !liquid_on_screen(x);
+  const bool flames_later = nothing_between(x, over);
   if (!flames_later) gr::encode_flames(x.flames, pipelines, rec, e, targets, frame);
   if (over) ba::encode_bsp_over(*over, pipelines, rec, e, targets, frame);
   gr::encode_water(x.water, pipelines, rec, e, targets, frame);

@@ -8,6 +8,7 @@
 // ge:keywords test cinematic cin movie victory skip pause
 // ge:skill classic testing
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/pcx.hpp"
@@ -48,6 +49,27 @@ cl::SearchPath packs() {
 }
 
 }  // namespace
+
+// Freed with its game, the sound would be read by the audio thread after it was gone.
+TEST(a_movie_put_away_with_its_game_keeps_its_sound_until_no_voice_reads_it) {
+  const cl::SearchPath files = packs();
+  ge::audio::Synth synth;
+  cl::Cinematic c;
+  std::vector<float> out(size_t{512} * 2);
+  cl::cinematic_start(c, "eou1_.cin");
+  CHECK(cl::cinematic_frame(c, files, synth, false, false, false, 10.0));
+  synth.render(out.data(), 512);
+  const ge::audio::Pcm* sound = c.left_sound.get();
+  CHECK(synth.reads(*sound));
+  c = cl::cinematic_put_away(std::move(c));
+  CHECK(!cl::cinematic_on(c));
+  CHECK(c.left_sound.get() == sound);
+  CHECK(!cl::cinematic_frame(c, files, synth, false, false, false, 10.1));  // stopped, still read
+  CHECK(c.retired.size() == 2);
+  for (int k = 0; k < 20; k++) synth.render(out.data(), 512);
+  CHECK(!cl::cinematic_frame(c, files, synth, false, false, false, 10.4));
+  CHECK(c.retired.empty());
+}
 
 TEST(a_movie_plays_on_the_clock_waits_for_the_menu_and_gives_way_to_the_last_picture) {
   const cl::SearchPath files = packs();
