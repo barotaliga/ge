@@ -9,6 +9,7 @@
 #include "render/living_fog.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 
@@ -182,7 +183,7 @@ void set_living_fog_air(gpu::Device& device, LivingFog& l, const Relight* religh
     device.queue.WriteBuffer(l.halos, 0, air.lamps.data(),
                              air.lamps.size() * sizeof(relight::AirLamp));
     // Made zeroed: no guest seen.
-    l.views = make_buffer(device, "airfog.views", air.cells.size() * 4, BU::Storage);
+    l.views = make_buffer(device, "airfog.views", air.cells.size() * 8, BU::Storage);
   }
   bind_light(device, l, relight);
 }
@@ -232,7 +233,7 @@ void list_cells(LivingFog& l, const Relight& relight) {
             l.near_cells.push_back(i);
           }
           v.now += name;
-          v.guests++;
+          v.guests |= 1u << place;
           asks++;
         }
       }
@@ -248,12 +249,14 @@ void list_cells(LivingFog& l, const Relight& relight) {
   for (auto it = l.near_cells.begin(); it != l.near_cells.end(); ++it) {
     FogAirView& v = l.cell_views[*it];
     if (it >= old && (*it * 2654435761u >> 8) % turn != l.count % turn) continue;
-    if (asks + v.guests > kFogAirAsks) continue;
-    asks += v.guests;
+    const auto many = static_cast<size_t>(std::popcount(v.guests));
+    if (asks + many > kFogAirAsks) continue;
+    asks += many;
     v.asked = v.now;
-    l.staged_jobs.push_back(*it);
+    for (uint32_t g = 0; g < relight.guest.size(); g++) {
+      if (v.guests >> g & 1u) l.staged_jobs.push_back(*it | g << 28);
+    }
   }
-  l.asks = static_cast<uint32_t>(asks);
   l.jobs = static_cast<uint32_t>(l.staged_jobs.size() - 1);
   l.staged_jobs[0] = l.jobs;
 }
@@ -265,7 +268,7 @@ void prepare_living_fog(gpu::Device& device, LivingFog& l, const FrameView& view
   const FlatFog& f = view.flat_fog;
   const double density = f.density * f.thick;
   l.on = l.slices > 0 && f.live > 0 && density > 0 && f.alpha > 0;
-  l.guests = l.jobs = l.asks = 0;
+  l.guests = l.jobs = 0;
   if (!l.on) {
     l.had_last = false;
     return;
@@ -273,9 +276,9 @@ void prepare_living_fog(gpu::Device& device, LivingFog& l, const FrameView& view
   const bool mapped = l.air.n[0] > 0;
   if (mapped && relight != nullptr && relight->info) {
     list_cells(l, *relight);
-    l.guests = static_cast<uint32_t>(
-        std::count_if(relight->guest.begin(), relight->guest.end(),
-                      [](const RelightGuest& g) { return g.here && g.reach > 0; }));
+    for (uint32_t g = 0; g < relight->guest.size(); g++) {
+      if (relight->guest[g].here && relight->guest[g].reach > 0) l.guests = g + 1;
+    }
     if (l.jobs > 0)
       device.queue.WriteBuffer(l.job_list, 0, l.staged_jobs.data(), l.staged_jobs.size() * 4);
   }
@@ -287,7 +290,7 @@ void prepare_living_fog(gpu::Device& device, LivingFog& l, const FrameView& view
   p.grid[0] = l.settings.width;
   p.grid[1] = l.settings.height;
   p.grid[2] = l.slices;
-  p.grid[3] = l.guests > 0 ? 1 : 0;
+  p.grid[3] = l.guests;
   p.volume[0] = l.volume_width;
   p.volume[1] = l.volume_height;
   p.volume[2] = l.areas;
@@ -348,7 +351,7 @@ void encode_living_fog(LivingFog& l, const gpu::PipelineSet& pipelines, const Tr
     pass.SetPipeline(pipelines.compute(l.p_seen));
     pass.SetBindGroup(0, l.seen_group);
     pass.SetBindGroup(1, trace->group);
-    pass.DispatchWorkgroups(groups(l.jobs, 64));
+    pass.DispatchWorkgroups(groups(3 * l.jobs, 64));
     rec.current().dispatches++;
     pass.End();
   }

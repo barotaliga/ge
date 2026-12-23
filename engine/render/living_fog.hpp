@@ -47,8 +47,8 @@
 
 namespace ge::render {
 
-// What the air asks about the guests a frame, a cell about one guest with three rays each: the pass
-// costs this at most, however many fly.
+// What the air asks about the guests a frame, a cell about one guest with three rays, a lane
+// each: the pass costs this at most, however many fly.
 inline constexpr uint32_t kFogAirAsks = 1024;
 inline constexpr uint32_t kFogAirTurn = 4;  // frames until a cell asks again
 
@@ -57,7 +57,7 @@ struct FogAirView {
   uint32_t near_at = 0;         // the last frame a guest was near it
   uint32_t now = 0, asked = 0;  // the guests near it, and those it asked about: a sum of their
                                 // names; asked 0: it knows nothing yet
-  uint32_t guests = 0;          // how many are near it
+  uint32_t guests = 0;          // which places of Relight::guest hold them, a bit each
   bool open = false;            // open air: a cell in rock sees none
 };
 
@@ -74,7 +74,8 @@ struct LivingFog {
   uint32_t slices = 0;  // 0: not made
   bool on = false;      // this frame draws it
   double range = 0;     // m, this frame's
-  uint32_t guests = 0, jobs = 0, asks = 0;
+  uint32_t guests = 0;  // the places of Relight::guest up to the last one held
+  uint32_t jobs = 0;    // what the air asks this frame, kFogAirAsks at most
 
   // Its own.
   wgpu::Texture media[2], spark, lobes;

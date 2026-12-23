@@ -109,7 +109,7 @@ void pass_metrics(gl::Lab& lab, ge::gpu::Device& d, st::Stage& s, const rs::Worl
     st::Shot shot = still;
     for (ge::bake::Light& g : shot.guests) g.pos[2] += fly * (i % 16 - 8);
     st::draw_stage(d, s, w, f, shot, false);
-    asks = std::max(asks, s.living_fog.asks);
+    asks = std::max(asks, s.living_fog.jobs);
     s.rec.wait(d);
     for (int p = 0; p < s.rec.stats.count; p++) {
       const ge::render::PassStat& pass = s.rec.stats.passes[static_cast<size_t>(p)];

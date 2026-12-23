@@ -234,7 +234,7 @@ TEST(a_fight_full_of_rockets_costs_no_more_rays_than_the_frame_has) {
     r::prepare_relight(d, w.relight, fires, {}, &w.staged);
     r::prepare_living_fog(d, w.living, v, &w.relight);
     v.frame++;
-    return w.living.asks;
+    return w.living.jobs;
   };
   // A light that stays is asked about by every cell at once, then by a part of them a frame.
   const uint32_t first = frame();
