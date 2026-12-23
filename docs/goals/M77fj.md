@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Return to Castle Wolfenstein's campaign bot finds its ways by the shared search**: the module's own finder goes, and what it knows of its game is handed in
 Exit: `games/shooters_edge/rtcw/` holds no way search of its own (`rtcw_tester_way.*` and what follows its ways by keys are gone or are only the game's zones, carries and things handed to `kits/shooterbots/way.hpp`); the tests of its two test levels hold; all 88 recorded runs reach their exits and are recorded anew
 Labs: `rtcw-play`, before and after: runs that end, the time of each, deaths; `se-way`
@@ -42,9 +42,38 @@ module's own finder hold it to, answer 27 the numbers of its body.
 | any | a save kept in the middle of a fall | none is kept while he falls |
 | swf | a minute of looking through the lake for a pickup out of reach | no way longer than he would go is looked for, and an errand ends with its step |
 | swf, dam, norway | a flooded opening, a leaning ladder, a notch with steep sides never entered | the kit's search (M77gd) |
+| castle | shot in the doorway of a double door by riflemen at the corridor's far end, 600 times | the plan has him open it, step out of their line and wait |
 | any | hung on rungs that are not on his way | he counts as standing there and asks for a new way |
 
 **Before and after.** `rtcw-play` over all 88 runs (22 levels, four skills), both bots under the same
 rules (M77ck's):
 
-NUMBERS
+| Level | deaths before | after | seconds played before | after |
+| --- | --- | --- | --- | --- |
+| boss1 | 3 | 5 | 566 | 531 |
+| boss2 | 587 | 526 | 767 | 731 |
+| castle | 261 | 107 | 1715 | 1550 |
+| chateau | 75 | 23 | 1287 | 1081 |
+| church | 14 | 17 | 899 | 980 |
+| crypt1 | 14 | 27 | 1848 | 1713 |
+| crypt2 | 17 | 53 | 1535 | 1453 |
+| dam | 52 | 0 | 1251 | 1023 |
+| dark | 34 | 84 | 1343 | 1298 |
+| dig | 289 | 121 | 1131 | 826 |
+| end | 143 | 85 | 1391 | 1941 |
+| escape1 | 0 | 0 | 728 | 573 |
+| escape2 | 0 | 0 | 1227 | 1110 |
+| factory | 9 | 3 | 1147 | 971 |
+| norway | 202 | 161 | 1746 | 1367 |
+| sfm | 56 | 38 | 1142 | 1078 |
+| swf | 48 | 2 | 1660 | 1694 |
+| trainyard | 21 | 17 | 952 | 1059 |
+| tram | 39 | 1 | 1150 | 1135 |
+| village1 | 7 | 3 | 1057 | 1242 |
+| village2 | 95 | 85 | 1404 | 1146 |
+| xlabs | 351 | 289 | 2001 | 1576 |
+| **all** | **2317** | **1647** | **27947** | **26078** |
+
+All 88 runs reach their exits, before and after. How often he dies in one level is luck as much as
+skill (the smallest change moves every fight), so only the sum says much. What remains hard is the
+fighting, not the way: boss2, xlabs, norway's yard and castle's double doors.

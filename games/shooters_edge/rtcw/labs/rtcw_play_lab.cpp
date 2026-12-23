@@ -92,8 +92,8 @@ constexpr std::array<Golden, 88> kGoldens = {{
     {"dark", 2, 0xf994d85432573448},      {"dark", 3, 0xa9f09b46eedf8cea},
     {"dig", 0, 0xe5acc2d2b5154f35},       {"dig", 1, 0xaa287857a87d7338},
     {"dig", 2, 0x17ec696878395d1f},       {"dig", 3, 0xe5c340596aef3bed},
-    {"castle", 0, 0xb9bb69de778a9626},    {"castle", 1, 0xbc598e84a892b68c},
-    {"castle", 2, 0x5ae61bb78555a0c5},    {"castle", 3, 0xe3b9d151841fd1cd},
+    {"castle", 0, 0x595404a1326344b5},    {"castle", 1, 0xc605df29d3c38889},
+    {"castle", 2, 0x6d4a8875a1757733},    {"castle", 3, 0x251262397c0df181},
     {"end", 0, 0xa309c31b007f85fc},       {"end", 1, 0x2405891b07f91c16},
     {"end", 2, 0x04fd62a0c6246b94},       {"end", 3, 0xf3274a6b1834d98e},
 }};
