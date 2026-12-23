@@ -14,6 +14,10 @@
 //   it then stands, in the family's own axes (x forward, y left, z up), which are the eye's.
 // - **One frame**: the weapon's first. The window's own hand kicks and bobs it; the barrel does
 //   not turn.
+// - **The compressed kind** (`v_<w>.mdc`, Return to Castle Wolfenstein's): up to nine pieces
+//   (`_barrel`, `_barrel2`, ...), each hung on the hands' own tag of that name, which moves with
+//   them, and the shot's frames after the rest by the weapon's `weapon.cfg` (its first run the
+//   rest, its third the shot), so a bolt slides and the hands jolt as the weapon fires.
 // - **One picture**: each surface's own picture laid in a band of its own, one under another, the
 //   surface's texture coordinates moved into its band. A surface whose coordinates run past the
 //   picture's edge (a pattern repeated along it) has the picture repeated in its band as often as
@@ -25,7 +29,7 @@
 //   whose picture the files lack is a grey band.
 //
 // ge:summary A third-family weapon joined from its weapon, hands and barrel files, at the eye
-// ge:keywords held_parts held-weapon view-model md3 third-family tag_weapon tag_barrel hands
+// ge:keywords held_parts held-weapon view-model md3 mdc third-family tag_weapon tag_barrel hands
 // ge:keywords cr_items remix q3-weapon joined-model atlas at-eye
 // ge:skill classic morph
 // ge:test tests/classic_held_parts_test.cpp
@@ -61,18 +65,24 @@ bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> pa
                 std::span<const std::string> names, content::OpenedModel& out, std::string& error,
                 const brush::MaterialBook* book = nullptr);
 
-// Whether `name` is a weapon this joins (a third-family model, `.md3`).
+// Whether `name` is a weapon this joins (a third-family model, `.md3` or `.mdc`).
 bool joins_parts(std::string_view name);
+
+// The rules the scripts of a weapon's game are read by, from its file's kind: the compressed kind's
+// use words the other kind's reader refuses, and a refused material leaves its surface grey.
+brush::MaterialOptions joined_material_options(std::string_view name);
 
 // The picture a surface naming `material` is drawn with: its script's first stage's (`book`, when
 // given, defines it), else the name as it stands.
 std::string surface_picture(const brush::MaterialBook* book, const std::string& material);
 
 // The weapon `name` ("models/weapons2/railgun/railgun.md3") and its hands, and its barrel when the
-// files hold one, joined at the eye into `out` (form morph, one frame, `skins[0]` the one
-// picture; `book` the game's materials, or null). False with `error` empty when the files do not
+// files hold one, joined at the eye into `out` (form morph, the rest and then the shot's frames
+// where the weapon has them, played at `*fire_fps` a second (0: none), `skins[0]` the one picture;
+// `book` the game's materials, or null). False with `error` empty when the files do not
 // hold the weapon, else with why it was not joined (its hands missing, a part that does not read).
 bool held_parts(const content::SearchPath& files, std::string_view name, content::OpenedModel& out,
-                std::string& error, const brush::MaterialBook* book = nullptr);
+                std::string& error, const brush::MaterialBook* book = nullptr,
+                double* fire_fps = nullptr);
 
 }  // namespace ge::classic
