@@ -87,7 +87,9 @@ constexpr double kStruckMs = 3;  // a piece's way turned by this much in a frame
 constexpr int kMostStrikes = 4;  // the blood spots one piece leaves where it strikes
 constexpr double kHeldS = 0.3;   // a piece still longer than this has come to rest
 
-constexpr double kNozzleM = 0.35;   // a rocket's nozzle behind its middle
+// A shot this many units back from its last place, against its way, is another shot in its number.
+constexpr float kNextShotU = 24;
+constexpr double kNozzleM = 0.35;    // a rocket's nozzle behind its middle
 constexpr double kOwnRocketM = 1.5;  // a rocket first seen this near the eye is the eye's own
 
 // THE MONSTERS' MISSILES (app/monster_fx.hpp): every drawn model the replacement table or its
@@ -426,9 +428,16 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
       const sh::Vec3f d = {m.origin.x - f->second.at.x, m.origin.y - f->second.at.y,
                            m.origin.z - f->second.at.z};
       const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-      s.flights_next[m.entity] = {
-          m.origin, len > 0.5f ? sh::Vec3f{d.x / len, d.y / len, d.z / len} : f->second.dir,
-          !m.rocket && !m.bolt && !m.bfg, m.grenade};
+      const sh::Vec3f& was_dir = f->second.dir;
+      // Thrown back a stride from the way it flew: the next shot, in the number the last one had.
+      const bool next_shot =
+          !m.grenade && len > kNextShotU && d.x * was_dir.x + d.y * was_dir.y + d.z * was_dir.z < 0;
+      if (next_shot) s.orbs.erase(m.entity);
+      s.flights_next[m.entity] = {m.origin,
+                                  next_shot    ? sh::Vec3f{0, 0, 0}
+                                  : len > 0.5f ? sh::Vec3f{d.x / len, d.y / len, d.z / len}
+                                               : was_dir,
+                                  !m.rocket && !m.bolt && !m.bfg, m.grenade};
     } else {
       s.flights_next[m.entity] = {m.origin, {0, 0, 0}, !m.rocket && !m.bolt && !m.bfg, m.grenade};
     }
@@ -439,17 +448,19 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
       if (const ge::render::StrandLook* strand = missile_strand(m); strand != nullptr) {
         // A rocket's smoke comes out of its nozzle, not its middle.
         double tail[3] = {to[0], to[1], to[2]};
-        if (m.rocket && !m.grenade) {
+        const sh::Vec3f& dir = s.flights_next[m.entity].dir;
+        if (m.rocket && !m.grenade && (dir.x != 0 || dir.y != 0 || dir.z != 0)) {
           double way[3];
-          engine_dir(s.flights_next[m.entity].dir, way);
+          engine_dir(dir, way);
           for (int c = 0; c < 3; ++c) tail[c] -= way[c] * kNozzleM;
         }
         lay_trail(out, m.entity, *strand, tail, m.tint);
       }
     const ShotOrb orb = s.on.trails ? missile_orb(m) : ShotOrb{};
     if (orb.look != nullptr) {
-      double way[3];
-      engine_dir(s.flights_next[m.entity].dir, way);
+      const sh::Vec3f& dir = s.flights_next[m.entity].dir;
+      double way[3] = {0, 0, 0};  // nobody knows it yet: a ball seen for the first time
+      if (dir.x != 0 || dir.y != 0 || dir.z != 0) engine_dir(dir, way);
       fly_orb(s, out, m.entity, orb, to, way, t);
     }
     if (m.trail_only) continue;
