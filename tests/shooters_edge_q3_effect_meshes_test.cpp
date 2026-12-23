@@ -731,9 +731,11 @@ TEST(a_shot_throws_shells_that_lie_for_the_players_time) {
   scene.figures[0].fired_ms = 400;
   scene.time_ms = 5450;
   CHECK(stage.frame(scene).meshes.size() == bare + 3);
-  CHECK(sc::q3_muzzle_smoke_look(0.0f).radius == sc::q3_muzzle_smoke_look(0.9f).radius);
-  CHECK(sc::q3_muzzle_smoke_look(0.5f).alpha < sc::q3_muzzle_smoke_look(0.0f).alpha);
-  CHECK(sc::q3_muzzle_smoke_look(1.0f).alpha == 0);
+  CHECK(sc::q3_muzzle_smoke_look(0.0f, false).radius ==
+        sc::q3_muzzle_smoke_look(0.9f, false).radius);
+  CHECK(sc::q3_muzzle_smoke_look(0.5f, false).alpha < sc::q3_muzzle_smoke_look(0.0f, false).alpha);
+  CHECK(sc::q3_muzzle_smoke_look(1.0f, false).alpha == 0);
+  CHECK(sc::q3_muzzle_smoke_look(0.0f, true).alpha < sc::q3_muzzle_smoke_look(0.5f, false).alpha);
   CHECK(sc::q3_muzzle_smoke_at({1, 2, 3}, 500).z == 7.0f);
   // Long after the flash the shells still lie; after four times the player's time they are gone.
   scene.figures[0].fired_ms = 1000;

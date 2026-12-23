@@ -23,41 +23,41 @@ namespace {
 // enough to be seen at any frame rate, short enough that the next shot of a fast gun starts clean).
 constexpr std::string_view kShotgunFire =
     "life=0.045,length=0.46,width=0.26,heat=2500,glow=0.16,billows=0.4,fray=0.35,flash=0.3,"
-    "sparks=7,light_range=5,smoke.smoke=0.3,smoke.radius=0.07";
+    "sparks=7,light_range=5,smoke.smoke=0.15,smoke.radius=0.07";
 constexpr std::string_view kDoubleFire =
     "life=0.048,length=0.56,width=0.36,heat=2500,glow=0.16,billows=0.45,fray=0.35,flash=0.36,"
-    "prongs=6,sparks=10,light_range=6,smoke.smoke=0.35,smoke.radius=0.08";
+    "prongs=6,sparks=10,light_range=6,smoke.smoke=0.175,smoke.radius=0.08";
 constexpr std::string_view kNailgunFire =
     "life=0.04,length=0.24,width=0.12,heat=2600,glow=0.14,flash=0.2,sparks=2,light_range=3.5,"
-    "smoke.smoke=0.18,smoke_speed=1.5";
+    "smoke.smoke=0.09,smoke_speed=1.5";
 constexpr std::string_view kHeavyNailgunFire =
     "life=0.04,length=0.36,width=0.23,heat=2600,glow=0.16,flash=0.22,prongs=4,sparks=3,"
-    "light_range=4,smoke.smoke=0.16,smoke_speed=1.5";
+    "light_range=4,smoke.smoke=0.08,smoke_speed=1.5";
 constexpr std::string_view kGrenadeFire =
     "life=0.045,length=0.24,width=0.2,heat=2200,glow=0.16,billows=0.5,flash=0.2,sparks=3,"
-    "light_range=3.5,smoke.smoke=0.35";
+    "light_range=3.5,smoke.smoke=0.175";
 constexpr std::string_view kRocketFire =
     "life=0.048,length=0.7,width=0.24,heat=2600,glow=0.14,flash=0.3,sparks=8,light_range=6,"
-    "smoke.smoke=0.4";
+    "smoke.smoke=0.2";
 constexpr std::string_view kPistolFire =
     "life=0.04,length=0.30,width=0.16,heat=2500,glow=0.16,fray=0.35,flash=0.22,sparks=4,"
-    "light_range=4,smoke.smoke=0.22,smoke_speed=1.5";
+    "light_range=4,smoke.smoke=0.11,smoke_speed=1.5";
 constexpr std::string_view kMachineGunFire =
     "life=0.035,length=0.34,width=0.17,heat=2600,glow=0.15,flash=0.22,prongs=4,sparks=3,"
-    "light_range=4,smoke.smoke=0.12,smoke_speed=1.5";
+    "light_range=4,smoke.smoke=0.06,smoke_speed=1.5";
 constexpr std::string_view kMinigunFire =
     "life=0.035,length=0.42,width=0.24,heat=2600,glow=0.16,flash=0.26,prongs=6,sparks=4,"
-    "light_range=4.5,smoke.smoke=0.12,smoke_speed=1.5";
+    "light_range=4.5,smoke.smoke=0.06,smoke_speed=1.5";
 // The two that throw plasma: no powder burns in them, the ball itself is what lights the muzzle.
 constexpr std::string_view kPlasmaFire =
-    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.05,"
+    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.025,"
     "smoke_speed=1.5";
 constexpr std::string_view kRoomClearerFire =
-    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.14,"
+    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.07,"
     "smoke_speed=1.5";
 // The railgun: nothing burns in it, its rail is its flash.
 constexpr std::string_view kRailgunFire =
-    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.16,"
+    "length=0.03,width=0.03,glow=0,flash=0,sparks=0,light_range=0,smoke.smoke=0.08,"
     "smoke_speed=1.5";
 
 // clang-format off

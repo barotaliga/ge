@@ -1,12 +1,13 @@
 # The power saw's builder (held weapon 16), in the forge style (../../STYLE.md): a toothed iron disc
 # as big as a plate at the end of a short arm, half under a riveted guard, turned by open brass gears.
-# Held by a grip and a bail over its back, leaned over so its face shows. Its outline: a wheel.
+# Held by a grip and a wound handle standing out of its left cheek, low, so that nothing is between
+# the eye and the disc, which is leaned over to show its face. Its outline: a wheel.
 #
 # THE CLIP `fire`: the disc turned on by a fifth, as many of its teeth and holes as leave it looking
 # as it did, in the 0.1 s between cuts, so held fire runs on without a seam.
 #
 # ge:summary The power saw's Blender builder: the toothed disc, the guard, the open gears, the clip
-# ge:keywords power-saw saw disc teeth guard gears bail forge builder blender clip
+# ge:keywords power-saw saw disc teeth guard gears side-handle forge builder blender clip
 # ge:skill held-weapons original-assets
 import math
 import os
@@ -24,6 +25,7 @@ import weapon_kit as wk  # noqa: E402
 HUB = (0.345, 0.046)  # the disc's middle: how far along, how high
 RADIUS, TEETH = 0.112, 30
 PINION = (0.205, 0.046)
+SIDE = (0.098, 0.030)  # the side handle: how far along, how high
 LEAN = 0.42  # rad the top is leaned to the right, the disc's left face up to the eye
 
 
@@ -90,24 +92,24 @@ def parts(kit):
             s.rivet("hood_r%d_%d" % (sx, i), (sx * 0.0190, y, z), "X" if sx > 0 else "-X")
         a, b = arc(RADIUS - 0.006, 128, 128, 1)[0], (HUB[0] - 0.012, HUB[1] + 0.012)
         kit.cable("stay%d" % sx, [(sx * 0.0190, *a), (sx * 0.0225, *b)], 0.0045, s.steel, sides=8)
-    # The bail over the back: two iron posts and a leather-wound bar between them.
-    for sx in (-1, 1):
-        kit.prism("post%d" % sx, [(0.112, 0.060), (0.140, 0.060), (0.146, 0.128), (0.140, 0.140), (0.126, 0.140),
-                                  (0.120, 0.128)], 0.0075, s.iron, x=sx * 0.0540, bevel=0.0018)
-        kit.box("post_foot%d" % sx, (0.0300, 0.028, 0.010), (sx * 0.0420, 0.126, 0.062), s.iron, bevel=0.0018)
-        s.rivet("post_r%d" % sx, (sx * 0.0578, 0.133, 0.131), "X" if sx > 0 else "-X", r=0.0056)
-    rings = [(-0.050 + i * 0.0125, 0.133, 0.131, 0.0150 + 0.0008 * math.sin(i * 1.7), 0.0150 + 0.0008 * math.sin(i * 1.7))
+    # The side handle: a brass collar on the left cheek, a leather-wound bar, an iron cap.
+    y, z = SIDE
+    kit.cyl("side_collar", 0.0190, 0.0120, (-0.0350, y, z), s.brass, axis="X", sides=24, bevel=0.0020)
+    kit.cyl("side_neck", 0.0105, 0.0200, (-0.0480, y, z), s.iron, axis="X", sides=20, bevel=0.0012)
+    rings = [(-0.150 + i * 0.0119, y, z, 0.0150 + 0.0008 * math.sin(i * 1.7), 0.0150 + 0.0008 * math.sin(i * 1.7))
              for i in ((0, 8) if kit.light else range(9))]
     # Built lying along Y, then turned to run across.
-    kit.loft("bail", [(y, -cy, cz, rx, rz) for y, cy, cz, rx, rz in rings], s.wound, sides=18,
+    kit.loft("side_handle", [(x, -cy, cz, rx, rz) for x, cy, cz, rx, rz in rings], s.wound, sides=18,
              rot=(0, 0, -math.pi / 2))
+    kit.cyl("side_cap", 0.0180, 0.0100, (-0.1550, y, z), s.iron, axis="X", sides=24, bevel=0.0024)
+    kit.cyl("side_nut", 0.0075, 0.0060, (-0.1625, y, z), s.steel, axis="X", sides=6, bevel=0.0010)
     s.grip(0.000)
 
 
 def hold(kit):
     kit.hand("r", centre=(0, -0.058, -0.069), axis=(0, 0.30, 1), knuckles=(1, 0.35, 0),
              grip_r=0.018, index_curl=0.52)
-    kit.hand("l", centre=(0, 0.133, 0.131), axis=(1, 0, 0), knuckles=(0, 0.6, 1), grip_r=0.0155)
+    kit.hand("l", centre=(-0.103, *SIDE), axis=(1, 0, 0), knuckles=(0, 0.6, 1), grip_r=0.0155)
     step = 2 * math.pi / 5
     still = ((0, 0, 0), (0, 0, 0))
     kit.clip("fire", {

@@ -1932,7 +1932,7 @@ every pass, and judged by captioned screenshots:
     has each pellet on the wall it reaches. A hit on a door or a lift throws and leaves no hole. A
     blast leaves a crater, a BFG's ball a great burnt dish, a rail's slug and a bolt a molten one.
   - THE TRAILS (`client/world_fx_trails.cpp`, `r_trails`): the strand each missile lays by its entity,
-    one bullet or pellet in three its whole line at once, the rail's thread under `r_beams`, and the
+    one bullet or pellet in three its bubbles under water (nothing in the air), the rail's thread under `r_beams`, and the
     wisp off a barrel just fired; a line is cut where it goes through the water's surface.
   - THE ENERGY BALLS (`client/world_fx_orbs.cpp`): plasma, blaster bolts, the BFG's ball and the
     creatures' shots, in place of the game's sprite or model. The BFG's lines to what it reaches are

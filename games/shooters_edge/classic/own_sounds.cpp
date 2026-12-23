@@ -1,6 +1,6 @@
 // Our own weapons' sounds (own_sounds.hpp).
 //
-// ge:summary Which game file each of our weapons' sounds stands in for, and its rendering on the synth
+// ge:summary Which game file each of our sounds stands in for, and its rendering on the synth
 // ge:keywords own-sounds weapon-sound synth sound-bank own_sound own_sound_of loop-seam
 // ge:skill audio classic original-assets
 // ge:test tests/classic_own_sounds_test.cpp

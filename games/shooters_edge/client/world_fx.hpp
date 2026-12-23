@@ -874,7 +874,8 @@ void light_glow(FxState& s, const LitGlow& g, double near_m);
 // The light a rail throws along its whole line for a moment, in `tint`'s colour (0: the strand's).
 void rail_light(FxState& s, const sh::Vec3f& from, const sh::Vec3f& to, double t,
                 uint32_t tint = 0);
-// A pellet's or a bullet's way from the gun to where it struck, one round in three.
+// A pellet's or a bullet's way from the gun to where it struck, one round in three: its bubbles
+// under water, nothing in the air.
 void round_line(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
                 FxFrame& out);
 // Where a line fired from `from` is seen to start: the drawn barrel's tip for the viewer's own.

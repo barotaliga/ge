@@ -52,8 +52,10 @@ Q3PictureLook q3_puff_look(float age, float full) {
   return {full * (1.0f - left) + 8.0f, byte_of(left * kSmokeSolid)};
 }
 
-Q3PictureLook q3_muzzle_smoke_look(float age) {
-  return {kMuzzleSmoke, byte_of(std::clamp(1.0f - age, 0.0f, 1.0f) * kSmokeSolid)};
+Q3PictureLook q3_muzzle_smoke_look(float age, bool modern) {
+  const float solid = std::clamp(1.0f - age, 0.0f, 1.0f) * kSmokeSolid;
+  return modern ? Q3PictureLook{kMuzzleBreath, byte_of(solid * kMuzzleBreathSolid)}
+                : Q3PictureLook{kMuzzleSmoke, byte_of(solid)};
 }
 
 std::vector<Q3Mote> q3_bubbles_along(const Vec3f& from, const Vec3f& to, float spacing,
