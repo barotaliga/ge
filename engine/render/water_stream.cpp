@@ -204,10 +204,13 @@ void waterfall_spray(const water::Flow& flow, double dt, core::Rng& rng,
       const bool mist = core::chance(rng, 0.6);
       const double x = fall.land_x + core::range(rng, -0.5, 0.5) * cell;
       const double z = fall.land_z + core::range(rng, -0.5, 0.5) * cell;
-      out.push_back(drop(x, fall.land_y + 0.1, z, out_speed * lm::cos(a),
-                         core::range(rng, 0.15, 0.45) * impact, out_speed * lm::sin(a),
-                         core::range(rng, mist ? 2.0 : 0.8, mist ? 4.0 : 1.6), mist ? 0.5 : 0.08,
-                         mist ? 1.5 : 0.3, mist ? 0.08 : 1.0, mist ? 0.18 : 0.7));
+      // One draw a statement, here and below: the order a call's arguments are worked out in is the
+      // compiler's.
+      const double life = core::range(rng, mist ? 2.0 : 0.8, mist ? 4.0 : 1.6);
+      const double up = core::range(rng, 0.15, 0.45) * impact;
+      out.push_back(drop(x, fall.land_y + 0.1, z, out_speed * lm::cos(a), up,
+                         out_speed * lm::sin(a), life, mist ? 0.5 : 0.08, mist ? 1.5 : 0.3,
+                         mist ? 0.08 : 1.0, mist ? 0.18 : 0.7));
     }
   }
 }
@@ -337,8 +340,9 @@ void entry_spray(const water::Entry& entry, core::Rng& rng, std::vector<Particle
                  core::range(rng, 0.5, 0.8), out, rings);
     } else {
       // The curtain off a body coming out: drops falling back off it near where it rose.
-      Particle p = drop(px, entry.y + core::range(rng, 0.05, 0.6), pz, 0.0, 0.0, 0.0,
-                        core::range(rng, 0.3, 0.6), size, 0.2, 1.0, 0.7);
+      const double life = core::range(rng, 0.3, 0.6);
+      const double y = entry.y + core::range(rng, 0.05, 0.6);
+      Particle p = drop(px, y, pz, 0.0, 0.0, 0.0, life, size, 0.2, 1.0, 0.7);
       p.v[0] = static_cast<float>(0.15 * entry.speed * ox);
       p.v[2] = static_cast<float>(0.15 * entry.speed * oz);
       p.streak = static_cast<float>(kSprayStreak);
@@ -355,9 +359,10 @@ void entry_spray(const water::Entry& entry, core::Rng& rng, std::vector<Particle
     const double fx = l.along * ca, fz = rim * sa;
     const double s = core::range(rng, 0.1, 0.3) * entry.speed;
     const double on = 0.5 * entry.ahead * core::range(rng, 0.2, 0.6);
+    const double size = core::range(rng, 0.03, 0.06);
+    const double life = core::range(rng, 0.6, 1.2);
     Particle p = drop(l.x + fx * l.ux - fz * l.uz, entry.y + 0.05, l.z + fx * l.uz + fz * l.ux,
-                      s * ox + on * l.ux, s, s * oz + on * l.uz, core::range(rng, 0.6, 1.2),
-                      core::range(rng, 0.03, 0.06), 2.0, 0.15, 0.12);
+                      s * ox + on * l.ux, s, s * oz + on * l.uz, life, size, 2.0, 0.15, 0.12);
     p.grow = 0.04f;
     out.push_back(p);
   }
@@ -376,9 +381,10 @@ void jet_spray(const water::Entry& entry, core::Rng& rng, std::vector<Particle>&
     const double r = core::range(rng, 0, 0.12) * entry.radius;
     const double up = core::range(rng, 0.4, 1.0) * entry.jet_speed;
     const double side = core::range(rng, 0, 0.08) * entry.jet_speed;
+    const double opacity = core::range(rng, 0.5, 0.8);
+    const double size = core::range(rng, 0.5, 1.0) * kSprayDropM;
     spray_drop(entry, l.x + r * lm::cos(a), l.z + r * lm::sin(a), side * lm::cos(a), up,
-               side * lm::sin(a), core::range(rng, 0.5, 1.0) * kSprayDropM,
-               core::range(rng, 0.5, 0.8), out, i % every == 0 ? landed : nullptr);
+               side * lm::sin(a), size, opacity, out, i % every == 0 ? landed : nullptr);
   }
 }
 

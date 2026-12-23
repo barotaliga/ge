@@ -290,7 +290,8 @@ TEST(a_frames_records_fit_what_the_device_binds) {
 // How each draw of a stage gives way to the frame's flat fog (material_draw_internal.hpp's
 // `flat_fade`), by the blend its part draws with.
 uint32_t flat_of(const ba::OverPart& part) {
-  const ba::MaterialDraw::State state{uint8_t(part.src), uint8_t(part.dst), false, 1, 0, false};
+  const ba::MaterialDraw::State state{uint8_t(part.src), uint8_t(part.dst), false,
+                                      uint8_t(1),        uint8_t(0),        false};
   return ba::detail::material_draw::flat_fade(state);
 }
 

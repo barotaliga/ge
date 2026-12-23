@@ -97,11 +97,13 @@ fn fs_below(in: VertexOut) -> BelowOut {
   let py = dpdy(in.xz);
   if (any(in.xz < body.box.xy) || any(in.xz > body.box.zw)) {
     discard;
+    return BelowOut();
   }
   let cells = vec2f(textureDimensions(shore));
   let on_box = (in.xz - body.box.xy) / max(body.box.zw - body.box.xy, vec2f(1e-3));
   if (textureLoad(shore, vec2i(clamp(on_box * cells, vec2f(0.0), cells - 1.0)), 0).r < 0.5) {
     discard;
+    return BelowOut();
   }
   let t = frame.time.x;
   let sl = surface_slope(in.xz, t, px, py);
@@ -115,6 +117,7 @@ fn fs_below(in: VertexOut) -> BelowOut {
   let behind = scene_rel(vec2i(in.position.xy), uv);
   if (behind.w > 0.5 && behind.y + frame.eye.y < body.info.x + kFlush + 0.0005 * dist) {
     discard;
+    return BelowOut();
   }
   let cos_i = clamp(dot(d, n), 0.0, 1.0);
   // Half the slope variance lost to the footprint tilts the normal in the plane of incidence.

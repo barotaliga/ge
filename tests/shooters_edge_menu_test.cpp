@@ -165,9 +165,9 @@ TEST(rows_dim_until_the_console_knows_what_they_need) {
   w.con.cvars().bind({.name = "sv_hostname", .fallback = name, .kind = ge::console::CvarKind::text},
                      &name);
   sm::refresh(m, host);
-  CHECK_MSG(!item(m, "host", "sv_hostname")->disabled &&
-                item(m, "host", "sv_hostname")->text == "HOST NAME  Arena",
-            item(m, "host", "sv_hostname")->text);
+  CHECK_MSG(
+      !item(m, "host", "sv_hostname")->disabled && item(m, "host", "sv_hostname")->entry == "Arena",
+      item(m, "host", "sv_hostname")->entry);
 }
 
 TEST(a_setting_is_its_cvar_read_and_written) {

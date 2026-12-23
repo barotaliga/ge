@@ -190,6 +190,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let foot = max(length(dpdx(in.xz)), length(dpdy(in.xz)));
   if (any(in.xz < body.box.xy) || any(in.xz > body.box.zw)) {
     discard;
+    return FragmentOut();
   }
   let t = frame.time.x;
   let dist = length(in.rel);

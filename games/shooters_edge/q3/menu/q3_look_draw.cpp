@@ -203,8 +203,8 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     if (layout.save_config) {  // SAVE CONFIG: the name typed on black, SAVE as its picture
       if (it.id == "file") {
         list.rect(box, kBlack);
-        const std::string_view typed =
-            std::string_view(it.entry).substr(0, size_t(kSaveField.w / kSmallW) - 1);
+        const std::string_view typed = std::string_view(it.entry).substr(
+            it.entry.size() - std::min(it.entry.size(), size_t(kSaveField.w / kSmallW) - 1));
         const ui::Color ink = focus ? shade(kYellow, 0.8f + 0.2f * pulse) : kOrange;
         pen.small(art.small, typed, x, y, ink);
         if (focus && blink) pen.small(art.small, "_", x + small_width(typed), y, ink);

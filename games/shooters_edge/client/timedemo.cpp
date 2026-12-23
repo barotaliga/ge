@@ -22,6 +22,7 @@
 #include "console/lex.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/signs.hpp"
 #include "shooters_edge/client/view.hpp"
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_move.hpp"
@@ -417,6 +418,7 @@ TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
     DemoState& s = t.demo.state;
     if (s.levels != t.levels) t.steady = {};  // a level's clock starts over
     t.time = steadied(t, s) && !s.map.empty() ? steady_step(t.steady, s.time) : s.time;
+    note_calls(s, s.prints);
     if (!effects.empty()) {
       effects.insert(effects.end(), s.effects.begin(), s.effects.end());
       s.effects.swap(effects);

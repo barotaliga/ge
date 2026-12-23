@@ -79,6 +79,8 @@ class ListenHearing {
   RetiredSounds retired_;               // the last folders' sounds, until their voices fade
   std::unique_ptr<DemoVoices> voices_;  // a match's players' voices (`Listen::voices`)
   const SearchPath* files_ = nullptr;
+  // The map the sounds are heard in, held so that a game left never frees it under them.
+  std::shared_ptr<LoadedMap> map_;
   int entries_ = -1;  // the listen's map entry the loops are of
   size_t names_ = 0;  // the sound list's length when last read
   DemoState state_;

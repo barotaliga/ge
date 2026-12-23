@@ -49,11 +49,15 @@ void ListenHearing::frame(Listen& l, const SearchPath& files, float dt, std::str
     entries_ = -1;
   }
   sounds_->hear_as(heard, theirs);
-  if (l.entries != entries_ || s.sounds.size() != names_) {  // a new map, or more precached
+  // A new map, or more precached. A game left and another begun count their maps from the start
+  // again, so the count alone would take the new game's first map for the old one's.
+  const bool moved = l.entries != entries_ || l.map != map_;
+  if (moved || s.sounds.size() != names_) {
     st.sounds = s.sounds;
     names_ = s.sounds.size();
-    if (l.entries != entries_) st.static_sounds.clear();
+    if (moved) st.static_sounds.clear();
     entries_ = l.entries;
+    map_ = l.map;
     sounds_->level(st, l.map->from_file ? &l.map->bsp.map : nullptr);
   }
   if (st.static_sounds.size() != l.static_sounds.size()) st.static_sounds = l.static_sounds;
@@ -72,6 +76,7 @@ void ListenHearing::stop() {
   files_ = nullptr;
   entries_ = -1;
   names_ = 0;
+  map_.reset();
   state_ = DemoState{};
 }
 

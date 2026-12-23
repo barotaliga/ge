@@ -291,13 +291,9 @@ void GamesPage::draw_classic(ui::DrawList& list, const ClassicArt& art, int widt
     y += tall;
   }
   // Why the last folder did not load (two lines at most), else whose the games are.
-  const std::string n = glyph_safe(note_);
   const auto foot_chars = static_cast<size_t>((kListRight - kFootLeft) / art.glyph_width);
-  if (!n.empty()) pen.text(fit_chars(n, foot_chars), kFootLeft, 172, false);
-  if (n.size() > foot_chars)
-    pen.text(fit_chars(n.substr(foot_chars - 2), foot_chars), kFootLeft, 180, false);
-  else
-    pen.text(kNotTheirsShort, kFootLeft, 180, true);
+  two_rows(pen, note_, kFootLeft, 172, foot_chars, false);
+  if (note_.size() <= foot_chars) pen.text(kNotTheirsShort, kFootLeft, 180, true);
 }
 
 }  // namespace shooters_edge::menu

@@ -299,6 +299,10 @@ std::string_view pack_row_folder(std::string_view page, std::string_view item);
 // opened); typed words are written by ENTER and when the page is left (`apply_event`).
 void read_typed(ge::ui::Menu& menu, std::string_view page, const Host& host);
 
+// The page up: its settings' rows read again from their settings, every frame, so a value the
+// console, a bind or a refused press left is the one shown; a held setting's row is dimmed.
+void read_settings(ge::ui::Menu& menu, const Host& host);
+
 // Every entry's dimming and value read from the host (on opening, and after the console changed
 // something); the NEW GAME map list rebuilt from `host.maps`. `hide_back`: the classic look, which
 // has no BACK rows (Escape goes back), dims them so the focus skips them.

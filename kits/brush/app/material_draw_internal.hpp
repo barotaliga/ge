@@ -74,11 +74,11 @@ struct Axes {
 };
 // The far box's state: over whatever is there, no depth written.
 constexpr MaterialDraw::State kSkyBoxState{
-    uint8_t(Factor::unset), uint8_t(Factor::unset), false, 1, uint8_t(Cull::none), false};
+    uint8_t(Factor::unset), uint8_t(Factor::unset), false, uint8_t(1), uint8_t(Cull::none), false};
 // A portal's surface over another frame: what it shows in place of what is there, its depth
 // taken.
-constexpr MaterialDraw::State kWindowState{
-    uint8_t(Factor::one), uint8_t(Factor::zero), true, 1, uint8_t(Cull::none), false};
+constexpr MaterialDraw::State kWindowState{uint8_t(Factor::one), uint8_t(Factor::zero), true,
+                                           uint8_t(1),           uint8_t(Cull::none),   false};
 // Grid points a box face has each way, and the most vertices and indices one sky run stages: six
 // box faces and five cloud faces.
 constexpr uint32_t kFacePoints = 9;

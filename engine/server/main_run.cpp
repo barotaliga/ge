@@ -92,14 +92,14 @@ int ServerRun::open() {
   }
   s.features = &features;
   sync_created(con, c, game, nullptr);
-  c.admin_info = [&con = con] {
+  c.admin_info = [&settings = con] {
     std::string out;
-    const std::string all = con.cvars().info_string(console::kServerInfo);
+    const std::string all = settings.cvars().info_string(console::kServerInfo);
     size_t at = 0;
     while (at < all.size()) {  // each pair kept when `sets` made it
       const size_t k = all.find('\\', at + 1), v = all.find('\\', k + 1);
       const std::string key = all.substr(at + 1, k - at - 1);
-      const console::Cvar* cv = con.cvars().find(key);
+      const console::Cvar* cv = settings.cvars().find(key);
       if (cv != nullptr && (cv->flags & console::kCreated) != 0)
         out += all.substr(at, (v == std::string::npos ? all.size() : v) - at);
       at = v == std::string::npos ? all.size() : v;

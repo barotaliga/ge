@@ -181,7 +181,9 @@ bool take_in(const std::string& from, const std::string& root, std::string* base
   opts.takes = plays;
   std::string why;
   if (!content::import_game(from, root, &r, &why, opts)) {
-    *error = "Could not take the game in from " + from + ": " + why;
+    // The reason first: a menu page has room for its first words only.
+    *error = "Could not take the game in: " + why;
+    if (why.find(from) == std::string::npos) *error += " (" + from + ")";
     return false;
   }
   *summary = take_in_words(r, from);

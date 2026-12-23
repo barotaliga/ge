@@ -232,7 +232,7 @@ TEST(rtcw_match_bots_give_up_for_a_while) {
   f.joins(2, "b", gc::kRtcwMpSoldier);
   f.frames(300);
   const sv::RtcwBotGoal goal = sv::rtcw_bot_wish(*f.rules, *f.bots, 2);
-  f.bot(2).shut[0] = {goal.entity, f.now + 1000};
+  f.bot(2).goals.leave_goal(goal.entity, float(f.now + 1000) / 1000);
   CHECK(f.wish(2) != Deed::kSteal);
   f.frames(1100);
   CHECK(f.wish(2) == Deed::kSteal);
