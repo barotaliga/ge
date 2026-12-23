@@ -525,6 +525,10 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
   stage_scene_copy(device, liquids.scene, boxes, view.eye, liquids.eye_under >= 0);
 }
 
+void set_liquid_light(Liquids& liquids, int index, const PoolGpu& light) {
+  liquids.bodies[static_cast<size_t>(index)].staged.pool = light;
+}
+
 void set_liquid_cover(Liquids& liquids, int index, const LiquidCover& cover) {
   LiquidGpuBody& b = liquids.bodies[static_cast<size_t>(index)].staged;
   std::memset(b.cover, 0, sizeof b.cover);

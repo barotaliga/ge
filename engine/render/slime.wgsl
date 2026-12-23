@@ -78,7 +78,9 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOut {
     out.sun = sun_light(body.info.x, xz) * open_sky;
   }
   let white = white_luminance();
-  out.sky = vec4f(sky_irradiance(vec3f(0.0, 1.0, 0.0)) * open_sky + white * body.flow.w * PI, white);
+  out.sky = vec4f(sky_irradiance(vec3f(0.0, 1.0, 0.0)) * open_sky +
+                      white * room_at(xz, body.flow.w) * PI,
+                  white);
   out.own = slime_own();
   out.hue = slime_hue();
   return out;
@@ -199,7 +201,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let p = in.xz;
   let open_sky = body.flow.z;
   let white = in.sky.w;
-  let room = vec3f(white * body.flow.w);
+  let room = white * room_at(p, body.flow.w);
   let sun = in.sun;
   let pixel = vec2i(in.position.xy);
   let uv = in.position.xy * frame.size.zw;
