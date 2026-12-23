@@ -114,10 +114,14 @@ void without_game_cvars(con::Console& c, GameCvarValues& v, const profiles::Game
   // The game's own settings' values (not a `same` one's: that is the series'
   // setting); of a held one, the player's.
   std::vector<std::pair<std::string, std::string>> kept;
-  for (const con::Cvar* cv : c.cvars().sorted())
-    if (cv->layer == v.layer &&
-        (cv->earlier.empty() || cv->earlier.back().how != con::Overlap::same))
-      kept.emplace_back(cv->name, cv->lock != nullptr ? cv->lock->wanted : cv->value);
+  for (const con::Cvar* cv : c.cvars().sorted()) {
+    if (cv->layer != v.layer ||
+        (!cv->earlier.empty() && cv->earlier.back().how == con::Overlap::same))
+      continue;
+    std::string value = cv->value;
+    if (cv->lock) value = cv->lock->wanted;
+    kept.emplace_back(cv->name, std::move(value));
+  }
   if (!v.layer.empty()) c.drop_layer(v.layer);
   run();
   add_game_cvars(c, v, game, b);
