@@ -129,14 +129,14 @@ ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
 // `skyfog`, else r_skyfog. A new map is its own fog again. The fog is one of the air's
 // enhancements: with r_fog off (r_quality 0, the games as they first shipped, which drew no fog
 // in the air), the air is clear whatever the map asks.
-// THE MAP'S AREAS OF FOG (r_fog_areas, brush/app/bsp_fog.hpp's `bsp_fog`): its placed volumes,
+// THE MAP'S AREAS OF FOG (brush/app/bsp_fog.hpp's `bsp_fog`): its placed volumes,
 // its fog brushes (a 46 map's, read with its materials) and the haze over its slime, read
 // on the first frame that draws them, then the volumes in reach of the eye each frame. The modern
 // look's alone: elsewhere none is in reach and no pixel reads the volume.
 void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern,
                       double gain) {
   if (!f.area_fog_made) return;
-  const bool on = modern && f.has_map && f.picture->ce.fog_areas;
+  const bool on = modern && f.has_map;
   // The haze over slime belongs to that liquid's look (r_slime): read again when it turns.
   const bool slime = f.picture->ce.slime;
   // Their own light goes by the hour, as the liquids' does (its day's, read again when it turns).

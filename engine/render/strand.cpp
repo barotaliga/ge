@@ -100,18 +100,15 @@ constexpr std::array<StrandLook, 13> kLooks{{
      .glow_m = 0.006f,
      .burns = true,
      .bubbles = 1},
-    // A pellet's or a bullet's way: laid whole in one go.
+    // A pellet's or a bullet's way, laid whole in one go: nothing to see in air, a line of bubbles
+    // under water.
     {.id = "strand.pellet",
      .spacing_m = 2.5f,
      .life_s = 0.22f,
      .width_m = 0.006f,
      .spread_m = 0.025f,
-     .thick = 0.16f,
-     .keep = 0,
-     .rise_mps = 0,
+     .thick = 0,
      .wander_m = 0.06f,
-     .broken = 0.6f,
-     .albedo = {0.8f, 0.8f, 0.8f},
      .bubbles = 3},
     // The column a slug at several km/s leaves: white hot, then a cold thread unravelling.
     {.id = "strand.rail",
@@ -150,19 +147,21 @@ constexpr std::array<StrandLook, 13> kLooks{{
      .glow_m = 0.03f,
      .burns = true,
      .bubbles = 3},
-    // What curls off a hot barrel once the firing stops.
+    // What a hot barrel breathes once the firing stops: a haze that opens as it climbs, gone from
+    // a gun on the move.
     {.id = "strand.wisp",
-     .spacing_m = 0.025f,
-     .life_s = 1.1f,
-     .width_m = 0.003f,
-     .spread_m = 0.016f,
-     .thick = 0.7f,
-     .keep = 0.1f,
-     .rise_mps = 0.3f,
-     .wander_m = 0.035f,
-     .broken = 0.5f,
+     .life_s = 0.8f,
+     .width_m = 0.007f,
+     .spread_m = 0.065f,
+     .thick = 0.2f,
+     .keep = 0,
+     .rise_mps = 0.45f,
+     .wander_m = 0.09f,
+     .broken = 1.0f,
      .albedo = {0.75f, 0.76f, 0.8f},
-     .bubbles = 1},
+     .bubbles = 1,
+     .every_s = 0.045f,
+     .stir_mps = 0.35f},
     // Spat acid's: a sour mist it leaves, lit from within at its root.
     {.id = "strand.venom",
      .spacing_m = 0.3f,
@@ -250,6 +249,13 @@ const StrandLook* strand_look(std::string_view id) {
     if (l.id == id) return &l;
   }
   return nullptr;
+}
+
+float strand_stirred(const StrandLook& look, const float drift[3]) {
+  if (look.stir_mps <= 0) return 1;
+  const float v2 = drift[0] * drift[0] + drift[1] * drift[1] + drift[2] * drift[2];
+  const float held = 1 / (1 + v2 / (look.stir_mps * look.stir_mps));
+  return held * held;
 }
 
 float strand_width(const StrandLook& look, float age) {

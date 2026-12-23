@@ -56,7 +56,7 @@ const RtcwGout* gout_numbered(const RtcwMatchFlames& f, int32_t number) {
 
 // The body takes what a gout does and is alight; `gout` is null when it burns itself.
 void set_alight(RtcwGameRules& r, int32_t slot, const RtcwGout* gout) {
-  constexpr int32_t kTakes = 5, kAlightMs = 2000;
+  constexpr int32_t kAlightMs = 2000;
   const int32_t now = r.game.level_time;
   RtcwAlight& a = r.match.flames.alight[size_t(slot)];
   RtcwEnt& e = r.game.ents[size_t(slot)];
@@ -64,7 +64,7 @@ void set_alight(RtcwGameRules& r, int32_t slot, const RtcwGout* gout) {
     rtcw_match_harm(r, {.target = slot,
                         .attacker = gout ? gout->shooter : gc::kRtcwEntityWorld,
                         .at = gout ? gout->flame.at : e.r.origin,
-                        .damage = kTakes,
+                        .damage = kRtcwGoutTakes,
                         .cause = gc::kRtcwDeathFlamethrower,
                         .staggers = true});
   a.hurt_ms = now;
@@ -184,17 +184,16 @@ void rtcw_match_flames_frame(RtcwGameRules& r) {
 }
 
 void rtcw_match_burn(RtcwGameRules& r, int32_t slot) {
-  constexpr int32_t kTakes = 5, kEveryMs = 399;
   const int32_t now = r.game.level_time, out_ms = r.game.ents[size_t(slot)].s.fire_end;
   RtcwAlight& a = r.match.flames.alight[size_t(slot)];
-  if (out_ms == 0 || now - a.ate_ms < kEveryMs) return;
+  if (out_ms == 0 || now - a.ate_ms < kRtcwAlightEveryMs) return;
   a.ate_ms = now;
   const bool alive = r.game.clients[size_t(slot)].stats[gc::kRtcwStatHealth] > 0;
   if (out_ms <= now || !alive || r.perils[size_t(slot)].depth >= kHeadUnder) return;
   const RtcwGout* by = gout_numbered(r.match.flames, a.lit_by);
   rtcw_match_harm(r, {.target = slot,
                       .attacker = by ? by->shooter : gc::kRtcwEntityWorld,
-                      .damage = kTakes,
+                      .damage = kRtcwAlightTakes,
                       .cause = gc::kRtcwDeathFlamethrower});
 }
 

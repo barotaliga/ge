@@ -2326,7 +2326,9 @@ hides it: the light that lies in the air before it.
 - **`airfog.sky`** (compute): the sky as drawn, clouds and all, read in 256 directions into two
   lobes, 24 texels a side: a narrow one, so fog under a sunset is gold toward it, and a wide one.
 - **`airfog.guests`** (compute): which cells the moving lamps (rockets, flashes) see, by rays, only in the
-  cells they reach.
+  cells they reach. A cell new to them asks at once, the others one in four a frame; never more than
+  1024 asks (a cell and a guest, three rays, each its own lane: a GPU waits for its slowest lane, so
+  rays traced one after another cost their sum).
 - **`airfog.light`** (compute): 96 x 54 froxels, the slices growing with the distance. Each takes the
   sky by how open its place is, the room's light, and every named lamp with a forward lobe, so a
   lamp glows more when looked toward. One froxel in four is worked out a frame, one of each
@@ -3717,7 +3719,8 @@ them as one thing.
 Nodes are left a fixed distance apart whatever the frame rate, with one more riding on the thing, so
 the smoke always reaches it. That one node, 64 bytes, is all a flying thing writes a frame; the drift,
 the spread, the breaking up and the going of all the smoke behind it are the shader's, off each
-node's age. `lay_line` lays a slug's or a pellet's whole way at once.
+node's age. `lay_line` lays a slug's whole way at once, or a
+pellet's under water: nobody sees a bullet's way through air, so there it draws nothing.
 
 **The gas in closed form.** Between two nodes the smoke is a line smeared by a bell. Along a pixel's
 ray it adds up to a bell of the ray's distance to the line times a difference of two error functions
