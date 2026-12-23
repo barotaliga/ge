@@ -494,12 +494,13 @@ void light_rooms(render::Water& water, render::Liquids& liquids, const LiquidWor
         s.light[0] < 0
             ? rows.room
             : (0.2126 * s.light[0] + 0.7152 * s.light[1] + 0.0722 * s.light[2]) * brightness;
-    return static_cast<float>(std::sqrt(base * base + m * m));
+    return std::sqrt(base * base + m * m);
   };
   size_t w = 0, l = 0;
   for (size_t i = 0; i < lw.kinds.size(); ++i) {
-    const float room = room_of(i);
-    if (lw.kinds[i] == kWater) {
+    const bool wet = lw.kinds[i] == kWater;
+    const auto room = static_cast<float>(room_of(i) * (wet ? rows.water_lit : 1.0));
+    if (wet) {
       if (w >= water.bodies.size()) continue;
       render::Water::Slot& s = water.bodies[w++];
       s.draw.room = room;
