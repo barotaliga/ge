@@ -93,13 +93,23 @@ std::string recorded_key(const fs::path& given, const std::string& stage) {
   return "";
 }
 
-bool write_record(const fs::path& dir, const std::string& stage, const std::string& key) {
+namespace {
+std::string records_but(const fs::path& dir, const std::string& stage) {
   std::string text;
   for (const StageRecord& r : read_records(dir)) {
     if (r.stage != stage) text += r.stage + " " + r.key + "\n";
   }
-  text += stage + " " + key + "\n";
-  return write_text(dir / "stages.txt", text);
+  return text;
+}
+}  // namespace
+
+bool write_record(const fs::path& dir, const std::string& stage, const std::string& key) {
+  return write_text(dir / "stages.txt", records_but(dir, stage) + stage + " " + key + "\n");
+}
+
+bool drop_record(const fs::path& dir, const std::string& stage) {
+  return recorded_key(dir, stage).empty() ||
+         write_text(dir / "stages.txt", records_but(dir, stage));
 }
 
 bool write_whole(const fs::path& path, std::span<const uint8_t> bytes) {

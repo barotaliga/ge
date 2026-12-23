@@ -21,6 +21,7 @@
 #include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classicenhance/models.hpp"
+#include "shooters_edge_quick_drawer.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
@@ -225,6 +226,7 @@ TEST(q2_models_keep_their_own_names_and_their_outside_skins_and_frames) {
   ce::ModelStats stats;
   ce::EnhanceOptions t;
   t.scale = 1;
+  t.draw = ge::test::quick_drawer;
   ce::ModelOptions o;
   o.skin_scale = 1;
   CHECK_MSG(ce::enhance_models(pack, palette, dir, o, t, &stats, &error, q2), error);
