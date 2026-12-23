@@ -8,17 +8,41 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <string_view>
 #include <utility>
 
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/client/download_words.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
 
 namespace shooters_edge::client {
 namespace {
 
+constexpr std::string_view kSwitch = "scr_downloadbox";
 constexpr int kColumns = 34;  // glyphs a line: the longest line with sizes in MB fits
 
 }  // namespace
+
+void add_download_box_cvar(ge::console::Cvars& cvars) {
+  ge::classic::classic_mode(
+      cvars.add({.name = std::string(kSwitch),
+                 .fallback = "0",
+                 .flags = ge::console::kArchive,
+                 .help = "Whether a box tells how a download goes while a server's files come "
+                         "down: the file, the time left, how much has come and how fast.",
+                 .kind = ge::console::CvarKind::boolean,
+                 .values = "0: the console's line alone, as the game told it (the default); 1: the "
+                           "box too",
+                 .related = "connect"}));
+}
+
+bool download_box_on(const ge::console::Cvars& cvars) {
+  const auto set = [&](std::string_view name) {
+    const ge::console::Cvar* c = cvars.find(name);
+    return c != nullptr && c->value != "0";
+  };
+  return set(kSwitch) && !set("vid_classic");
+}
 
 std::vector<std::string> download_box_lines(const JoinShown& shown, int columns) {
   DownloadWords words = download_words(shown);
@@ -34,9 +58,8 @@ std::vector<std::string> download_box_lines(const JoinShown& shown, int columns)
 }
 
 void draw_download_box(ge::ui::DrawList& list, const menu::ClassicArt& art,
-                       const std::optional<JoinShown>& coming, bool classic, int width,
-                       int height) {
-  if (!coming || classic || art.glyphs.empty()) return;
+                       const std::optional<JoinShown>& coming, bool on, int width, int height) {
+  if (!on || !coming || art.glyphs.empty()) return;
   const std::vector<std::string> lines = download_box_lines(*coming, kColumns);
   const menu::ClassicLayout screen = menu::classic_screen(art, width, height);
   const menu::ClassicPen pen{list, art, screen};

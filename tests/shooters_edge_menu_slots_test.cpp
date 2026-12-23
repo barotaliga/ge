@@ -95,8 +95,8 @@ TEST(a_saves_row_carries_the_first_picture_its_game_names_that_the_files_hold) {
   g.show(host, "load");
   CHECK(size("save1") == 0 && g.main().page("load")->find("save2")->picture == kept);
 
-  // The picture the save itself holds comes before the files the game names, in a game that names
-  // none too, and a save written again shows its new one.
+  // The picture the save itself holds comes before the files the game names, and a save written
+  // again shows its new one.
   files.own = (root / "own").string();
   const auto save = [&](int width, int height) {
     std::vector<uint8_t> bytes;
@@ -116,7 +116,14 @@ TEST(a_saves_row_carries_the_first_picture_its_game_names_that_the_files_hold) {
   table.save_pictures = nullptr;
   g.set_table(table, files);
   g.show(host, "load");
-  CHECK(size("save1") == 48 && size("save2") == 0);
+  CHECK(size("save1") == 0 && size("save2") == 0 && !g.keeps_save_pictures());
+  // A game that names no files shows them once its setting is on; it is off by default.
+  sm::add_save_pictures_cvar(con.cvars());
+  g.show(host, "load");
+  CHECK(size("save1") == 0 && !g.keeps_save_pictures());
+  con.execute("scr_savepictures 1");
+  g.show(host, "load");
+  CHECK(size("save1") == 48 && size("save2") == 0 && g.keeps_save_pictures());
   std::filesystem::remove_all(root);
 }
 

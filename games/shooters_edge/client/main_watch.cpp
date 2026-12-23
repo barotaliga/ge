@@ -495,7 +495,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     game_menu.draw(overlay, w, h, t);
     con_view.frame(wall);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
-    cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
+    cl::draw_download_box(overlay, game_menu.art(), remote.coming,
+                          cl::download_box_on(console.cvars()), w, h);
   }
   // Every frame is drawn, but only one in kBenchShowNs is shown, the rest offscreen in the
   // surface's format: a window's present waits for the display (macOS's compositor hands an

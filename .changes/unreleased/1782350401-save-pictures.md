@@ -1,6 +1,6 @@
 ---
 type: Added
-title: Every save shows a picture of its moment
+title: Saves can show a picture of their moment
 ---
 
-LOAD and SAVE show what you saw when you saved, for the save under the cursor, in Quake, Quake II and every other game. Autosaves have one too. At quality 0 the pages look as the original games drew them.
+In Quake and Quake II, scr_savepictures 1 keeps a picture of what you saw with every save, autosaves too, and LOAD and SAVE show it for the save under the cursor. It is off by default, so the pages look as the original games drew them.

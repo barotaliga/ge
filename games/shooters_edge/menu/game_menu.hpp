@@ -217,6 +217,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // Black under a list page in the own look out of a level, where the look's own pages are black.
   void own_backdrop(ge::ui::DrawList& list, int width, int height) const;
   ge::ui::Menu& main() { return main_; }
+  // Whether the game loaded has pictures beside its saves (save_pictures.hpp).
+  bool keeps_save_pictures() const { return save_pictures_on(*table_, con_); }
   // The game's own menu (its adapter's `menu`) in place of Quake's: the pages rebuilt. With
   // `files` and `menu_script` on, the table's menu script found there is read over it
   // (menu_script.hpp) and what it could not use told in the console. The host's `table` must

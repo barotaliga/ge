@@ -13,10 +13,17 @@
 #include <vector>
 
 #include "assets/image.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/save_picture.hpp"
 
 namespace shooters_edge::menu {
+
+namespace {
+
+constexpr std::string_view kSwitch = "scr_savepictures";
+
+}  // namespace
 
 const ge::ui::Image* SavePictures::picture(const std::string& name,
                                            const ge::classic::content::SearchPath& files) {
@@ -48,11 +55,31 @@ const ge::ui::Image* SavePictures::own(const std::string& slot,
   return kept.image.get();
 }
 
+void add_save_pictures_cvar(ge::console::Cvars& cvars) {
+  ge::classic::classic_mode(
+      cvars.add({.name = std::string(kSwitch),
+                 .fallback = "0",
+                 .flags = ge::console::kArchive,
+                 .help = "Whether every save keeps a picture of what you saw when you made it, "
+                         "shown beside it on the LOAD and SAVE pages. A save made while this is "
+                         "off has none.",
+                 .kind = ge::console::CvarKind::boolean,
+                 .values = "0: the pages as the game made them (the default); 1: with pictures",
+                 .related = "menu_load menu_save"}));
+}
+
+bool save_pictures_on(const MenuTable& table, const ge::console::Console* console) {
+  if (game_table(table).save_pictures != nullptr) return true;
+  const ge::console::Cvar* c = console != nullptr ? console->cvars().find(kSwitch) : nullptr;
+  return c != nullptr && c->value != "0";
+}
+
 void SavePictures::dress(ge::ui::Menu& menu, const Host& host,
                          const ge::classic::content::SearchPath* files) {
   const MenuTable& table = table_of(host);
   const auto names_of = game_table(table).save_pictures;
   if (files == nullptr) return;
+  const bool on = save_pictures_on(table, host.console);
   const std::vector<std::string> slots = slot_names(table);
   for (const std::string_view id : {"load", "save"}) {
     ge::ui::Page* page = menu.page(id);
@@ -61,7 +88,7 @@ void SavePictures::dress(ge::ui::Menu& menu, const Host& host,
       const size_t i = static_cast<size_t>(std::ranges::find(slots, it.id) - slots.begin());
       if (i >= slots.size()) continue;  // BACK, a gap
       it.picture = nullptr;
-      if (i >= host.saves.size() || host.saves[i].empty()) continue;
+      if (!on || i >= host.saves.size() || host.saves[i].empty()) continue;
       it.picture = own(it.id, *files);
       if (it.picture != nullptr || names_of == nullptr) continue;
       for (const std::string& name : names_of(it.id, host.saves[i])) {

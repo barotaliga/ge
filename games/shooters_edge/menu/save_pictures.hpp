@@ -3,13 +3,16 @@
 // names (`MenuTable::save_pictures`) that its files hold; the save's row carries it
 // (`ge::ui::Item::picture`). The modern look shows the focused row's picture large beside the
 // column; a game's own look (own_look.hpp) reads it off the focused item and draws it where its
-// page has the place. The classic set's pages (Quake's, Quake II's) had no such picture: outside
-// classic mode (`vid_classic` 0) it stands in the room they leave (`save_picture_box`); in it they
-// are as they were. An empty slot has none, nor has a classic text save.
+// page has the place. An empty slot has none, nor has a classic text save.
+//
+// A game has them (`save_pictures_on`) when its table names files, since its pages always showed
+// pictures, or when it registers `scr_savepictures` and the player turned it on: Quake and Quake
+// II do, off by default. In any other game none is taken and none shown. The classic set's pages
+// show one in the room they leave (`save_picture_box`), outside classic mode (`vid_classic` 0).
 //
 // ge:summary A save's picture on LOAD and SAVE: its own, else a file its game names, on its row
 // ge:keywords menu save-picture save_pictures load-page save-page level-picture preview fallback
-// ge:keywords save_picture_box save-moment own-picture
+// ge:keywords save_picture_box save-moment own-picture scr_savepictures save_pictures_on
 // ge:skill ui
 // ge:test tests/shooters_edge_menu_slots_test.cpp
 #pragma once
@@ -20,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "console/console.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "ui/image.hpp"
@@ -27,9 +31,15 @@
 
 namespace shooters_edge::menu {
 
+// `scr_savepictures`, off by default, for a game whose own pages never showed a save's picture and
+// that offers one: its module calls this from its own settings.
+void add_save_pictures_cvar(ge::console::Cvars& cvars);
+// Whether the game of `table` has pictures beside its saves (null: no console, its table alone).
+bool save_pictures_on(const MenuTable& table, const ge::console::Console* console);
+
 class SavePictures {
  public:
-  // Every save row of `menu`'s LOAD and SAVE given its picture, or none.
+  // Every save row of `menu`'s LOAD and SAVE given its picture, or none (`save_pictures_on`).
   void dress(ge::ui::Menu& menu, const Host& host, const ge::classic::content::SearchPath* files);
   // Every picture let go (another game's files); the menu's rows must be built again.
   void clear() { read_.clear(), own_.clear(); }

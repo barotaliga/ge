@@ -620,7 +620,8 @@ int run_main(int argc, char** argv) {
     cl::draw_screens_joining(game_cvars.screens, overlay, sn::remote_join_shown(remote), t, w, h);
     con_view.frame(dt);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
-    cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
+    cl::draw_download_box(overlay, game_menu.art(), remote.coming,
+                          cl::download_box_on(console.cvars()), w, h);
     cl::draw_title_loading(overlay, loader, game_cvars.screens, caption, t - since, t, w, h);
     const wgpu::TextureView target = acquire_frame();
     if (!target) return;

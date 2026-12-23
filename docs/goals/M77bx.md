@@ -12,4 +12,7 @@ leaves out bytes kept from a download cut short (`JoinShown::held`). A QuakeWorl
 that sends blocks tells a share and no size, so the size is worked out from the two. In classic
 mode the console's last line stands alone.
 
+**Off by default (2026-12-23).** Quake and Quake II offer the box as `scr_downloadbox`, 0 by
+default; a game that does not register it has none.
+
 Next: none.

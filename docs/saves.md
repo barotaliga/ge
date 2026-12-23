@@ -207,11 +207,13 @@ file's front. It comes from either source a game has:
 - the renderer's last presented frame, read back without stalling (`engine/gpu/target.hpp`'s
   readback ring), when the game has a window: any RGBA goes through `save::put_picture`.
 
-Shooter's Edge's window does the second for every game that saves through its shell
+Shooter's Edge's window does the second for a game that has pictures beside its saves
 (`games/shooters_edge/client/save_shot.hpp`): the save is written at once, the next frame of its map
 is drawn without the menu and the console and copied back, and the save's file is written again
 with the picture in it. LOAD and SAVE show it on the save's row (`menu/save_pictures.hpp`), before
-any file the game's menu table names; a classic page shows it outside classic mode only.
+any file the game's menu table names; a classic page shows it outside classic mode only. A game
+whose table names files has them; Quake and Quake II offer them as `scr_savepictures`, off by
+default, and any other game takes and shows none (`menu::save_pictures_on`).
 
 The store keeps the picture's place in its index (`PicturePlace`: offset, bytes, checksum and
 size, in the `SLOT` chunk from its version 2), so `Store::picture` reads only the file's front up

@@ -26,6 +26,11 @@ make it better or meaningfully configurable, and a port keeps to the same bar fr
   places, debug knobs, console cosmetics. Its behaviour is the default, written as a constant.
 - **A spelling is a synonym**, never a second setting (§ 2); a classic-layer setting any game
   would want goes to the engine through the clean room (`lift`).
+- **A lifted feature turns on in no other game by itself.** What one game brings to a shared layer
+  waits there switched off. Each game decides whether to offer it: its module registers the setting
+  from its own layer, off by default (`scr_savepictures`, `scr_downloadbox`: one shared `add_..._cvar`
+  that Quake and Quake II call), and a game that does not register it has neither the setting nor
+  the feature. The game it came from keeps it as it was.
 - **Hooked up or not added**: a setting lands with the code that reads it and a test or a menu row
   that shows it working; one that nothing reads fails review.
 

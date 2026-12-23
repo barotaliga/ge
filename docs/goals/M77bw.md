@@ -12,4 +12,8 @@ Autosaves get theirs too, a second in, once the arrival has faded. Quake's and Q
 room they leave (`menu::save_picture_box`) while `vid_classic` is 0; at `r_quality 0` they are as
 the games drew them.
 
+**Off by default (2026-12-23).** A feature lifted for every game turns on in none by itself: Quake
+and Quake II offer the pictures as `scr_savepictures`, 0 by default; a game whose menu table names
+files keeps them on; any other game has none (`menu::save_pictures_on`).
+
 Next: none.

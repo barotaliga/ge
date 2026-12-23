@@ -22,8 +22,9 @@ bool now(const Listen::SaveDue& s) { return s.wait_s <= 0; }
 
 }  // namespace
 
-bool SaveShot::wants(bool ready, double dt_s) {
+bool SaveShot::wants(bool on, bool ready, double dt_s) {
   take_ = false;
+  if (!on) listen_->saves_due.clear();
   if (listen_->saves_due.empty() || !ready || !listen_->map) return false;
   std::erase_if(listen_->saves_due,
                 [this](const Listen::SaveDue& s) { return s.map != listen_->map->name; });

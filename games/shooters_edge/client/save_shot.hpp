@@ -2,10 +2,11 @@
 // is written the moment it is asked for, usually from under the menu or the console; the next frame
 // drawn of its map leaves both out (one frame, as a debug picture does), is copied back with no
 // stall and put into the save a frame or two later (classic/content/save_picture.hpp). Every game
-// that saves through the shell's `save` or keeps an autosave gets it; a save made on a map that has
+// that saves through the shell's `save` or keeps an autosave can have it: `on` says whether the
+// game loaded does (menu/save_pictures.hpp's `save_pictures_on`). A save made on a map that has
 // gone since keeps none.
 //
-//   if (save_shot.wants(ready)) <leave the menu and the console out of this frame>;
+//   if (save_shot.wants(on, ready, dt)) <leave the menu and the console out of this frame>;
 //   save_copy.frame(device, shown, save_shot, console);  // a render::ScreenshotCopy
 //
 // It is the copy's writer (`due`, `retry`, `write`, `poll`: render/screenshot_copy.hpp), with no
@@ -34,10 +35,11 @@ class SaveShot {
   SaveShot(Listen& listen, const SearchPath& files) : listen_(&listen), files_(&files) {}
 
   // Before the menu is drawn: whether this frame is taken for a save waiting. `ready`: the frame
-  // shows the level played, with no film or loading picture over it. `dt_s`: since the last frame,
+  // shows the level played, with no film or loading picture over it. `on`: the game has pictures;
+  // with none the saves waiting are let go. `dt_s`: since the last frame,
   // which a save that waits (`SaveDue::wait_s`) counts down while ready
   // (0.1 s a frame at most, so a level's first long frame does not use it up).
-  bool wants(bool ready, double dt_s = 0);
+  bool wants(bool on, bool ready, double dt_s = 0);
 
   bool due();    // the copy asks once a frame: the frame just drawn is to be copied
   void retry();  // the copy could not be made: the next frame is asked for again

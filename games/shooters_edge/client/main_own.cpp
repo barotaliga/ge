@@ -430,11 +430,13 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   cl::draw_screens_page(game_cvars.screens, overlay, t, w, h);
   cl::draw_cinematic(overlay, listen.film, w, h);
   // A save waiting for its picture: this frame is it, with the menu and the console left out.
-  const bool moment = r.save_shot.wants(!movie && !cl::busy(loader), wall);
+  const bool moment =
+      r.save_shot.wants(game_menu.keeps_save_pictures(), !movie && !cl::busy(loader), wall);
   if (!moment) game_menu.draw(overlay, w, h, t);
   con_view.frame(wall);
   cl::draw_console_shown(moment || gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
-  cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
+  cl::draw_download_box(overlay, game_menu.art(), remote.coming,
+                        cl::download_box_on(console.cvars()), w, h);
   cl::draw_loading(overlay, loader, listen, game_menu.art(), w, h, t, &game_cvars.screens);
   wgpu::TextureView target = acquire_frame();
   if (!target) return kNextFrame;

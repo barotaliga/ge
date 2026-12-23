@@ -47,8 +47,8 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Music | `cd`, `bgmvolume` | `ogg_enable`, `ogg_volume` over the engine's music (`audio/music_console.hpp`) | its own | its own |
 | Hit markers | none | `cl_hit_markers`, `scr_hit_marker_time` on temporary entity 128 (`q2/client/q2_bar.cpp`'s `draw_q2_hit_marker`), sent by our server to a client that asks (`*ge_ext` bit 1024) | its own | its own |
 | Download switches | the server's `sv_download_*` | `allow_download` and its kinds gate what joining fetches (`q2/net/q2_downloads.hpp`), `cl_nodelta` | its own | its own |
-| A download in words | the shell's box over the console, outside classic mode (`client/download_box.hpp`); a game tells what comes (`NetModule::remote_fetching`) | the same | its connecting screen | its own |
-| A save's picture | the shell's, for every save written through it (`client/save_shot.hpp`), beside the page's rows outside classic mode | the same | the same, on its own page | its own |
+| A download in words | the shell's box over the console, `scr_downloadbox`, off by default (`client/download_box.hpp`); a game tells what comes (`NetModule::remote_fetching`) | the same | its connecting screen | its own |
+| A save's picture | the shell's (`client/save_shot.hpp`), beside the page's rows, `scr_savepictures`, off by default | the same | none, unless its menu table names files: then always | its own |
 | See-through weapon | none | `r_viewmodel_alpha` (`view/hand.hpp`'s `alpha`) | its own | its own |
 | Network trouble words | the turtle (`showturtle`) and the net picture in the view's corner (`client/trouble_icons.hpp`) | `scr_showturtle` (`q2/client/q2_bar.cpp`'s `add_q2_turtle`) | its own | its own |
 | The window's style | always a usual window | `vid_noborder`, `vid_alwaysontop`, `vid_noresize` (`platform/window_cvars.hpp`) | the engine's | the engine's |
