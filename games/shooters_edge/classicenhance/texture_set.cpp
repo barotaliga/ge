@@ -102,21 +102,22 @@ struct SetRun {
     const size_t i = next.fetch_add(1);
     if (i >= set.textures.size()) return false;
     const PackTexture& t = set.textures[i];
+    const std::string item = t.second ? t.name + " (second program)" : t.name;
     {
       const std::lock_guard<std::mutex> held(lock);
       if (failed) return false;
-      if (const std::string* kept = rep.resumed(t.name)) {
+      if (const std::string* kept = rep.resumed(item)) {
         // "<files written> <its index line>"
         const size_t space = kept->find(' ');
         files += uint32_t(std::strtoul(kept->c_str(), nullptr, 10));
         if (space != std::string::npos) lines[i] = kept->substr(space + 1);
-        failed = !rep.item(t.name, error);
+        failed = !rep.item(item, error);
         return !failed;
       }
     }
     const Enhanced e = set.make(t);
     const std::string folder = classic::safe_name(t.name);
-    const fs::path at = set.dir / set.folder / folder;
+    const fs::path at = classic::program_dir(set.dir, t.second) / set.folder / folder;
     const uint32_t wrote = write_maps(at, t, e);
     const assets::Image source = o.progress ? picture_of(t, *set.palette) : assets::Image{};
     const std::lock_guard<std::mutex> held(lock);
@@ -127,11 +128,12 @@ struct SetRun {
       return false;
     }
     files += wrote;
-    lines[i] = t.name + " " + folder + " " + std::to_string(t.width) + " " +
+    lines[i] = t.name + " " + (t.second ? std::string(classic::kSecondProgram) + "/" : "") +
+               folder + " " + std::to_string(t.width) + " " +
                std::to_string(t.height) + " " + material_name(e.material) + " " +
                (e.glows ? "glows" : "-") + " " + t.map;
-    rep.keep(t.name, std::to_string(wrote) + " " + lines[i]);
-    failed = !(o.progress ? rep.item(t.name, error, &source, &e.albedo) : rep.item(t.name, error));
+    rep.keep(item, std::to_string(wrote) + " " + lines[i]);
+    failed = !(o.progress ? rep.item(item, error, &source, &e.albedo) : rep.item(item, error));
     return !failed;
   }
 };

@@ -1,6 +1,6 @@
 Status: done
 Milestone: **RtCW's maps in the modern look, checked map by map against the classic picture**: painted metal, dark rooms, lamps, a fogged sky, the far land behind the sky, and classic enhance over both programs' packs
-Exit: `brush/app/sky_behind.hpp`; `MaterialFace::reflection_share`; `TextureSource::picture_gamma`; `brush/lamp_flares.hpp`; `GameProfile::map_flares`, `water_lit`; `Source::second_files`
+Exit: `brush/app/sky_behind.hpp`; `MaterialFace::reflection_share`; `TextureSource::picture_gamma`; `brush/lamp_flares.hpp`; `GameProfile::map_flares`, `water_lit`; `Source::second_files`; `brush/app/bsp_views.hpp` (`share_of_view`); `is_mist`; `classic::program_dir`
 Labs: `se-rtcw-world` (29 maps, modern beside classic), `q3-look`
 
 **Built (2026-12-22).** Found by drawing 29 maps both ways and reading the pairs side by side.
@@ -25,9 +25,17 @@ Labs: `se-rtcw-world` (29 maps, modern beside classic), `q3-look`
 - Classic enhance read only the single player packs: no multiplayer map, texture or sound was made.
   It reads what each program mounts; where both hold a name, the first's is made.
 
+**Built (2026-12-23).** The three that were left.
+- The strip of mist along mp_beach's horizon was too bright: a bank of mist is one unlit picture
+  blended by its alpha, and blended in light a pale mist over a night sky comes out far brighter
+  than the display's own blend. Over the modern frame it comes to what the classic picture shows
+  (`MaterialLook::mist_as_shown`, `is_mist`), in a game whose profile asks for it: RtCW alone.
+- The scene's view drew the whole map. It draws the surfaces its still eye may see
+  (`share_of_view`: the map's visibility once, the frame's planes each frame): on mp_village
+  60 of the map's 212,229 indices, 10 surfaces of 17,634. Its picture is
+  the same byte for byte.
+- A picture or sound both programs hold and differ in is enhanced for each: the second program's own
+  lies in the cache's `second/` folder, read there first (`docs/classic-enhance.md`).
+
 **Left.**
 - dam's clouds stand a little less in the haze than in the classic picture (within 10 levels of 255).
-- The mist along mp_beach's horizon is a little brighter than the classic picture's.
-- A picture both programs hold and differ in (25 of them) is enhanced from single player's.
-- The scene's view draws the whole map, with no cull of its own: it costs a second pass over the
-  surfaces on the few maps that have one.

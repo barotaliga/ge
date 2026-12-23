@@ -209,6 +209,27 @@ textures/t/dimmed
   CHECK(!ba::held_after(*dimmed, 1) && ba::dimmed_after(*dimmed, 1));
 }
 
+// One unlit picture laid by its alpha is a mist; a lightmap in it, a cut, light added or a second
+// stage is not.
+TEST(a_mist_is_one_unlit_picture_laid_by_its_alpha) {
+  const auto mist = [](const std::string& stages) {
+    const br::MaterialBook book = book_of("textures/t/one\n{\n" + stages + "}\n");
+    const br::Material* m = book.find("textures/t/one");
+    CHECK(m != nullptr);
+    return m != nullptr && ba::is_mist(*m);
+  };
+  const std::string bank =
+      "\t{\n\t\tmap textures/t/haze.tga\n\t\tblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\n"
+      "\t\trgbGen identity\n\t}\n";
+  CHECK(mist(bank));
+  CHECK(!mist(bank + bank));
+  CHECK(!mist("\t{\n\t\tmap textures/t/haze.tga\n\t\tblendFunc GL_ONE GL_ONE\n\t}\n"));
+  CHECK(!mist("\t{\n\t\tmap textures/t/haze.tga\n\t}\n"));
+  CHECK(!mist("\t{\n\t\tmap textures/t/haze.tga\n\t\tblendFunc blend\n"
+              "\t\talphaFunc GE128\n\t}\n"));
+  CHECK(!mist("\t{\n\t\tmap $lightmap\n\t\tblendFunc blend\n\t}\n"));
+}
+
 // A frame's records: a mesh by the widest material but a sky's (no mesh is drawn by one), and
 // never more than the device binds at once, or its buffer is refused and nothing is drawn.
 TEST(a_frames_records_fit_what_the_device_binds) {

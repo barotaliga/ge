@@ -611,9 +611,11 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       call.from = from;
       StageRecord record = fill_stage(m, s, clock, scene.look, fogged);
       StagePart parts[kStageParts];
-      const int part_count = stage_parts(d.over, m, stage, parts);
+      const bool shown_mist = scene.look.mist_as_shown && pass.frame == 0 && is_mist(m);
+      const int part_count = stage_parts(d.over, m, stage, parts, shown_mist);
       for (int p = 0; p < part_count; ++p) {
         call.pipeline = pipe(parts[p].state);
+        call.under = parts[p].over == uint32_t(OverColour::under_blend);
         d.calls.push_back(call);
         record.over = parts[p].over;
         record.fog.flat = fade_of(d, pass, m, parts[p].state, stage_takes_fog(m, s));
