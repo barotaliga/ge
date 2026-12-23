@@ -208,6 +208,15 @@ TEST(a_players_eye_of_the_servers_file_is_that_players_own_recording_snapshot_fo
     CHECK(ours.client == player && ours.map == "hall" && ours.game_states == 1);
     CHECK_MSG(ours.shots.size() > 60 && int64_t(ours.shots.size()) == notes.snapshots,
               std::to_string(ours.shots.size()));
+    // His own body is in no snapshot of either: it would be drawn round his eyes.
+    int bodies = 0, others = 0;
+    for (const Read* r : {&ours, &own})
+      for (const Shot& shot : r->shots)
+        for (const Q3EntityState& e : shot.entities) {
+          bodies += e.number == player ? 1 : 0;
+          others += e.number == 1 - player ? 1 : 0;
+        }
+    CHECK_MSG(bodies == 0 && others > 0, std::to_string(bodies) + " of his own body");
     // The player's own recording holds the snapshots the server sent him. Each one the file's
     // eye also has, at the same time, has his state bit for bit and every entity he was sent
     // (the file is not cut by what he could see, so its eye may hold more).
