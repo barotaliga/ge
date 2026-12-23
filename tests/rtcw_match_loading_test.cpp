@@ -63,8 +63,8 @@ TEST(each_step_has_its_own_words) {
 
 TEST(a_file_coming_down_is_told_on_a_band) {
   cl::JoinShown join = at(Step::level, 0, "main/mine.pk3");
-  join.size = 1000 * 1024;
-  join.got = 400 * 1024;
+  join.size = int64_t{1000} * 1024;
+  join.got = int64_t{400} * 1024;
   join.for_s = 10;
   const auto out = shown(join);
   CHECK(out.size() == 10);
