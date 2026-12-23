@@ -172,6 +172,22 @@ std::string on_foot(const Remote& r, double& progress) {
   return map.empty() ? "Loading..." : "Loading " + map + "...";
 }
 
+bool on_fetching(const Remote& r, client::JoinShown& shown) {
+  const Q2ClientEnd* c = q2_remote(r).end.get();
+  if (c == nullptr || c->stage == ClientStage::active || c->stage == ClientStage::dropped)
+    return false;
+  if (ge::classic::content::WebProgress web; ge::classic::content::web_progress(c->http, web)) {
+    remote_fetching_web(web, shown);
+    return true;
+  }
+  if (c->fetching.empty()) return false;
+  shown.file = c->fetching;
+  shown.got = static_cast<int64_t>(c->fetched_bytes.size());
+  shown.held = static_cast<int64_t>(c->fetched_from);
+  shown.size = remote_size_by_share(shown.got, c->fetched_percent);
+  return true;
+}
+
 bool on_live_mic(const Remote& r) {
   const Q2ClientEnd* c = q2_remote(r).end.get();
   return c != nullptr && c->cfg.live_mic && c->voice_on;
@@ -305,6 +321,7 @@ const NetModule q2_net_module{
              .rcon = &pack_rcon,
              .read_rcon = &read_print_packet},
     .remote_bindings = &on_bindings,
+    .remote_fetching = &on_fetching,
     .listen = {.options = &listen, .commands = nullptr},
 };
 

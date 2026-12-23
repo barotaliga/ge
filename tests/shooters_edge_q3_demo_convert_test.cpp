@@ -41,6 +41,7 @@ namespace gn = ge::net;
 namespace gs = ge::server;
 namespace br = ge::brush;
 
+// The game's folder with two small maps, `hall` and `yard`.
 fs::path install(const char* name) {
   const fs::path base = fs::temp_directory_path() / name;
   ge::test::clear_dir(base);
@@ -52,8 +53,9 @@ fs::path install(const char* name) {
   std::string error;
   CHECK_MSG(br::write_bsp(halls, br::Family::v46, &map, &error), error);
   fs::create_directories(base / "baseq3" / "maps");
-  std::ofstream(base / "baseq3" / "maps" / "hall.bsp", std::ios::binary)
-      .write(reinterpret_cast<const char*>(map.data()), std::streamsize(map.size()));
+  for (const char* level : {"hall.bsp", "yard.bsp"})
+    std::ofstream(base / "baseq3" / "maps" / level, std::ios::binary)
+        .write(reinterpret_cast<const char*>(map.data()), std::streamsize(map.size()));
   return base;
 }
 
@@ -327,7 +329,7 @@ TEST(a_recording_through_two_levels_gives_each_level_alone) {
 TEST(the_demo_reader_opens_the_servers_file_as_an_eye_and_follows_another) {
   namespace cl = shooters_edge::client;
   // The game's network module hands the reader the way to make an eye.
-  CHECK(net_module("q3") != nullptr && cl::q3_replay_eye() != nullptr);
+  CHECK(net_module("q3") != nullptr && cl::Q3DemoEyes::make != nullptr);
   Match m("ge_q3_demo_convert_follow");
   if (m.server.state == nullptr) return;
   m.run(6, [](int64_t) {});
@@ -363,6 +365,64 @@ TEST(the_demo_reader_opens_the_servers_file_as_an_eye_and_follows_another) {
   int more = 0;
   while (cl::next_frame(d, error) == cl::DemoRead::frame) more++;
   CHECK_MSG(more > 20 && error.empty(), error);
+}
+
+// A match over two levels: the eye changed in the second stays in it, though the new eye starts in
+// the first; and a player who is gone by then is not followed.
+TEST(an_eye_changed_in_a_later_level_stays_in_it) {
+  namespace cl = shooters_edge::client;
+  Match m("ge_q3_demo_convert_follow_level");
+  if (m.server.state == nullptr) return;
+  m.run(3, [](int64_t) {});
+  CHECK(q3_dedicated_game().console(m.server.state, "map yard"));
+  m.run(5, [](int64_t) {});
+  CHECK(m.serve().map_name == "yard");
+  // The first player leaves; the second plays on.
+  q3_dedicated_game().console(m.server.state, "clientkick 0");
+  m.joins[0]->end.stage = Q3ClientStage::idle;
+  m.run(3, [](int64_t) {});
+  gs::record_finish(m.rec, m.server);
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(m.rec.bytes, d, error), error);
+  while (d.state.map != "yard")
+    if (cl::next_frame(d, error) != cl::DemoRead::frame) break;
+  for (int i = 0; i < 20; i++) (void)cl::next_frame(d, error);
+  CHECK_MSG(d.state.map == "yard" && d.state.player == 0 && d.state.levels == 2, error);
+  const double at = d.state.time;
+  CHECK_MSG(cl::Q3DemoEyes::follow(d, 1, error), error);
+  CHECK(d.state.map == "yard" && d.state.player == 1 && d.state.levels == 2);
+  CHECK_MSG(d.state.time >= at && d.state.time < at + 0.25, std::to_string(d.state.time - at));
+  // Past the first player's last frame his eye is refused, and the second's plays on.
+  while (cl::next_frame(d, error) == cl::DemoRead::frame && d.state.time < at + 6) {
+  }
+  const double late = d.state.time;
+  CHECK(!cl::Q3DemoEyes::follow(d, 0, error));
+  CHECK_MSG(error.find("player 0 is not in the match from this moment on") == 0, error);
+  CHECK(d.state.player == 1 && d.state.time == late && d.eyes_source != nullptr);
+}
+
+// The scoreboard is told again when an award moves, though no score did.
+TEST(an_eye_is_told_the_scores_again_when_an_award_moves) {
+  Match m("ge_q3_demo_convert_award");
+  if (m.server.state == nullptr) return;
+  const auto told = [&](const char* award) {
+    std::vector<uint8_t> bytes = m.rec.bytes, made;
+    Q3ConvertNotes notes;
+    Read read;
+    std::string error;
+    CHECK_MSG(q3_replay_to_demo(bytes, 0, made, notes, error), error);
+    CHECK_MSG(read_demo(made, read, error), error);
+    int n = 0;
+    for (const std::string& line : read.lines)
+      n += line.starts_with("scores 2 ") && line.find(award) != std::string::npos ? 1 : 0;
+    return n;
+  };
+  m.run(3, [](int64_t) {});
+  m.serve().game->clients[1].ps.persistant[ge::classic::kQ3PersImpressive] = 77;
+  m.run(3, [](int64_t) {});
+  gs::record_finish(m.rec, m.server);
+  CHECK(told(" 77 ") > 0);
 }
 
 TEST(a_client_recording_goes_into_a_replay_file_and_comes_back_snapshot_for_snapshot) {

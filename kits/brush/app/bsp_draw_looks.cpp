@@ -8,6 +8,7 @@
 #include "brush/app/bsp_draw.hpp"
 
 #include "brush/app/bsp_draw_internal.hpp"
+#include "brush/app/bsp_living.hpp"
 
 namespace ge::brush::app {
 
@@ -47,7 +48,41 @@ namespace detail::bsp_draw {
 // scene holds its data, the GL look's in its place where not.
 uint32_t sets_of(uint32_t looks, const Scene& scene) {
   if ((looks & kLooksSoft) != 0 && !soft_scene(scene)) looks = (looks & ~kLooksSoft) | kLooksGl;
-  return looks & kLooksAll;
+  return looks & (kLooksAll | kLooksLiving);
+}
+
+std::array<wgpu::VertexAttribute, kVertexFields> vertex_fields() {
+  constexpr struct {
+    uint64_t offset;
+    wgpu::VertexFormat format;
+  } kFields[kVertexFields] = {
+      {0, wgpu::VertexFormat::Float32x3},  {12, wgpu::VertexFormat::Float32x2},
+      {20, wgpu::VertexFormat::Float32x2}, {28, wgpu::VertexFormat::Float32x3},
+      {40, wgpu::VertexFormat::Float32x4}, {56, wgpu::VertexFormat::Uint32},
+      {64, wgpu::VertexFormat::Float32x2}, {72, wgpu::VertexFormat::Uint32},
+      {76, wgpu::VertexFormat::Uint32},
+  };
+  std::array<wgpu::VertexAttribute, kVertexFields> attrs{};
+  for (uint32_t i = 0; i < kVertexFields; ++i) {
+    attrs[i].shaderLocation = i;
+    attrs[i].offset = kFields[i].offset;
+    attrs[i].format = kFields[i].format;
+  }
+  return attrs;
+}
+
+wgpu::BindGroupLayout make_bsp_layout(gpu::Device& device, std::string_view label, uint32_t only) {
+  using r::Slot;
+  return r::make_layout(
+      device, label,
+      {Slot::uniform,      Slot::texture,      Slot::texture,      Slot::sampler,
+       Slot::storage_read, Slot::depth_array,  Slot::compare,      Slot::depth_array,
+       Slot::texture,      Slot::texture,      Slot::storage_read, Slot::storage_read,
+       Slot::texture,      Slot::texture,      Slot::texture,      Slot::storage_read,
+       Slot::depth_array,  Slot::texture,      Slot::cube,         Slot::texture,
+       Slot::texture,      Slot::storage_read, Slot::texture_raw,  Slot::texture_raw,
+       Slot::texture_raw,  Slot::texture_raw},
+      wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment, only);
 }
 
 struct LookSet {
@@ -92,12 +127,16 @@ uint32_t looks_of(WorldLook look) {
 }
 
 uint32_t looks_for(const Options& options, const Scene& scene) {
-  if (options.mode == Mode::v2) return options.raytrace > 0 ? kLooksRays : kLooksModern;
+  if (options.mode == Mode::v2) {
+    if (options.raytrace > 0) return kLooksRays;
+    return options.living ? kLooksModern | kLooksLiving : kLooksModern;
+  }
   return options.software && soft_scene(scene) ? kLooksSoft : kLooksGl;
 }
 
 bool world_looks_made(const BspDraw& d, uint32_t looks) {
-  const uint32_t asked = d.scene != nullptr ? sets_of(looks, *d.scene) : looks & kLooksAll;
+  const uint32_t asked =
+      d.scene != nullptr ? sets_of(looks, *d.scene) : looks & (kLooksAll | kLooksLiving);
   return (asked & ~d.looks_made) == 0;
 }
 
@@ -113,8 +152,8 @@ uint32_t world_draw(const BspDraw& d) {
 
 uint32_t world_live(const BspDraw& d) {
   const GpuBsp& u = d.staged;
-  if (!d.live_faces || world_look(d) != WorldLook::modern || u.info[1] < 1.5f ||
-      u.bounce_info[1] > 0.5f)
+  if (!d.live_faces || living_now(d, d.options) || world_look(d) != WorldLook::modern ||
+      u.info[1] < 1.5f || u.bounce_info[1] > 0.5f)
     return gpu::PipelineSet::kNone;
   return looks_staged(d) == kLooksRays ? d.p_live_traced : d.p_live;
 }
@@ -156,26 +195,11 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
   if (add == 0) return;
   // What every one of the world's pipelines shares: the vertex's nine fields, the frame's group
   // and the map's, the depth written nearer-wins.
-  constexpr struct {
-    uint64_t offset;
-    wgpu::VertexFormat format;
-  } kFields[] = {
-      {0, wgpu::VertexFormat::Float32x3},  {12, wgpu::VertexFormat::Float32x2},
-      {20, wgpu::VertexFormat::Float32x2}, {28, wgpu::VertexFormat::Float32x3},
-      {40, wgpu::VertexFormat::Float32x4}, {56, wgpu::VertexFormat::Uint32},
-      {64, wgpu::VertexFormat::Float32x2}, {72, wgpu::VertexFormat::Uint32},
-      {76, wgpu::VertexFormat::Uint32},
-  };
-  wgpu::VertexAttribute attrs[std::size(kFields)] = {};
-  for (uint32_t i = 0; i < std::size(kFields); ++i) {
-    attrs[i].shaderLocation = i;
-    attrs[i].offset = kFields[i].offset;
-    attrs[i].format = kFields[i].format;
-  }
+  const std::array<wgpu::VertexAttribute, kVertexFields> attrs = vertex_fields();
   wgpu::VertexBufferLayout vbl{};
   vbl.arrayStride = sizeof(DrawVertex);
-  vbl.attributeCount = std::size(kFields);
-  vbl.attributes = attrs;
+  vbl.attributeCount = attrs.size();
+  vbl.attributes = attrs.data();
   // r_virtual_textures: the streamed atlas's group (3) beside the map's, its reads in the text (the
   // shader's `vt` feature) and its pipelines under labels of their own.
   const bool vt = static_cast<bool>(d.pages);
@@ -367,6 +391,7 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
     colours[2].format = wgpu::TextureFormat::R8Unorm;
     d.p_soft_equal = pipeline("bsp.draw.soft.equal", "vs_soft", "fs_soft", colours, equal);
   }
+  if ((add & kLooksLiving) != 0) add_living_look(device, pipelines, d);
   d.looks_made |= add;
   // A lit frame's see-through faces are drawn as painted: the modern look's pass. A scene with
   // no software look is never staged for it; its slots are the GL look's.
@@ -616,8 +641,9 @@ void make_bsp_group(gpu::Device& device, BspDraw& d) {
   // `rays`: "bsp.rays"'s target (25), read by the faces' pass.
   const auto make = [&](std::string_view label, const wgpu::TextureView& bounce,
                         const wgpu::TextureView& faces, const wgpu::TextureView& hidden,
-                        const wgpu::TextureView& at, const wgpu::TextureView& rays) {
-    return r::make_group(device, label, d.layout,
+                        const wgpu::TextureView& at, const wgpu::TextureView& rays,
+                        const wgpu::BindGroupLayout& layout, uint32_t only = ~0u) {
+    return r::make_group(device, label, layout,
                          {d.uniform,
                           d.atlas.CreateView(),
                           d.light.CreateView(),
@@ -643,29 +669,34 @@ void make_bsp_group(gpu::Device& device, BspDraw& d) {
                           faces,
                           hidden,
                           at,
-                          rays});
+                          rays},
+                         only);
   };
   const wgpu::TextureView blank = d.face_ids_blank.CreateView();
   const wgpu::TextureView faces = d.face_ids_view ? d.face_ids_view : blank;
   const wgpu::TextureView hidden = d.figure_hidden_view ? d.figure_hidden_view : blank;
   const wgpu::TextureView rays = d.rays_out_view ? d.rays_out_view : blank;
-  d.group = make("bsp", d.rebake_bounce.CreateView(), faces, hidden, blank, rays);
-  d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank, blank, blank, blank);
+  if (d.living && d.living->layout)
+    d.living->group = make("bsp.living", d.rebake_bounce.CreateView(), blank, blank, blank, blank,
+                           d.living->layout, d.living->reads);
+  d.group = make("bsp", d.rebake_bounce.CreateView(), faces, hidden, blank, rays, d.layout);
+  d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank, blank, blank, blank, d.layout);
   d.figure_half_group = d.figure_group = {};
   if (d.figure_at_view) {
     d.figure_half_group = make("bsp.figures.half", d.rebake_bounce.CreateView(), blank, blank,
-                               d.figure_at_view, blank);
+                               d.figure_at_view, blank, d.layout);
     d.figure_group = make("bsp.figures", d.rebake_bounce.CreateView(), blank, d.figure_half_view,
-                          d.figure_at_view, blank);
+                          d.figure_at_view, blank, d.layout);
   }
   // "bsp.rays": the last frame's target where the face numbers stand (22), the points (24).
   d.rays_group = {};
   if (d.figure_at_view && d.rays_history_view)
     d.rays_group = make("bsp.rays", d.rebake_bounce.CreateView(), d.rays_history_view, blank,
-                        d.figure_at_view, blank);
+                        d.figure_at_view, blank, d.layout);
   if (d.scene_copy_view)
-    d.scene_group = make("bsp.scene", d.scene_copy_view, faces, hidden, blank, rays);
-  if (d.tele_window) d.tele_group = make("bsp.tele", d.tele_window, faces, hidden, blank, rays);
+    d.scene_group = make("bsp.scene", d.scene_copy_view, faces, hidden, blank, rays, d.layout);
+  if (d.tele_window)
+    d.tele_group = make("bsp.tele", d.tele_window, faces, hidden, blank, rays, d.layout);
 }
 
 }  // namespace detail::bsp_draw

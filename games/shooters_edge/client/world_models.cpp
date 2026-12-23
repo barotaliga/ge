@@ -118,6 +118,7 @@ void add_shell(WorldModels& m, const Placed& p, const PowerLook& look, const gr:
                double t) {
   if (m.morph_draws.size() >= gr::kMaxMorphDraws) return;
   gr::MorphDraw shell = plain;
+  shell.figure = -1;
   shell.shell_push = float(kShellPushUnits * br::kUnitM) * p.scale;
   for (int c = 0; c < 3; c++) shell.shell[c] = look.shell_rgb[c];
   if (look.pulse) power_pulse(shell.shell, t);
@@ -143,6 +144,7 @@ void hologram_light(gr::MorphDraw& g, float blue) {
 void add_hologram_shell(WorldModels& m, const Placed& p, const gr::MorphDraw& plain) {
   if (m.morph_draws.size() >= gr::kMaxMorphDraws) return;
   gr::MorphDraw shell = plain;
+  shell.figure = -1;
   shell.shell_push = float(kHologramShellUnits * br::kUnitM) * p.scale;
   for (int c = 0; c < 3; c++) shell.shell[c] = ge::classic::kHologramBlue[c];
   shell.alpha = p.holo_shell;
@@ -181,6 +183,7 @@ void add_shadow(WorldModels& m, const Placed& p, const ModelKind& k, const World
                               .fixed_light = quake_light});
   if (s.alpha <= 0) return;
   gr::MorphDraw shadow = plain;
+  shadow.figure = -1;
   shadow.flat = true;
   shadow.cut = false;  // the own body's shadow is the whole figure's
   shadow.flat_y = float(double(lit.floor.z + kShadowLiftUnits) * br::kUnitM);
@@ -306,6 +309,7 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.map_flares = read.map_flares;
   m.slots = {};
   m.figure_memo = {};  // it names the shapes about to go
+  m.living_made = false;
   std::vector<gr::MorphModel>& morphs = read.morphs;
   const std::vector<gr::SpriteFrame>& frames = read.frames;
   if (!morphs.empty()) {
@@ -598,7 +602,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       g.skin += uint32_t(ge::classic::own_picture_step(k.worn_texels_m, px_m));
     }
     // Your own body in your eyes (v_body): a Quake figure without the gun it holds, in its skin.
-    if (p.cut && k.unarmed != ModelKind::kNone && g.model >= k.first) {
+    if (p.cut && p.cut_y > kShadowAlone && k.unarmed != ModelKind::kNone && g.model >= k.first) {
       if (g.skin == gr::kOwnSkin) g.skin = g.model;
       g.model = k.unarmed + (g.model - k.first);
     }
@@ -797,6 +801,18 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     const PowerLook power = power_look(power_in, in_place.power_shells, in_place.item_pulse);
     if (power.pulse && !power.shell) power_pulse(g.ambient, t);  // an item's glow
     if (p.holo_blue > 0) hologram_light(g, p.holo_blue);
+    // The living light: the figure it is lit and shades as. What shines by itself (a flame, a bolt,
+    // a hologram, full light) keeps its own.
+    const bool shines = p.infra_red || p.full_bright || (in_place.full_lit_once && p.bolt) ||
+                        p.holo_blue > 0 || fullbright > 0 || k.effect.starts_with("fire");
+    if (m.in_living.world != nullptr) {
+      g.self_shadow = 0;
+      if (!shines && g.alpha >= 1 && g.model < m.shapes.size()) {
+        float lo[3], hi[3];
+        pose_box(m.shapes[g.model], g.now, lo, hi);
+        g.figure = living_figure(m.in_living, p.entity, lo, hi);
+      }
+    }
     if (!p.shell_only) m.morph_draws.push_back(g);
     if (ragdolls != nullptr && k.ragdoll != nullptr) note_ragdoll_look(m.ragdolls, p.entity, g);
     if (in_place.shadows > 0 && !p.shell_only) add_shadow(m, p, k, lit, in_place.shadows, !q2, g);
@@ -832,7 +848,37 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
 void encode_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                    gr::FrameRecorder& rec, wgpu::CommandEncoder& e, const gr::FrameTargets& targets,
                    const wgpu::BindGroup& frame) {
-  if (m.has_morph) gr::encode_morph(m.morph, pipelines, rec, e, targets, frame);
+  if (!m.has_morph) return;
+  if (m.in_living.world == nullptr || !m.living_made) {
+    gr::encode_morph(m.morph, pipelines, rec, e, targets, frame);
+    return;
+  }
+  if (m.morph.drawn == 0) return;
+  wgpu::RenderPassEncoder pass = gr::open_over_pass(rec, e, targets, "morph");
+  gr::draw_morph_living(m.living, m.morph, m.in_living.world->relight, pipelines, rec, pass, frame);
+  pass.End();
+}
+
+void add_living_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldModels& m,
+                       const ba::BspDraw& bsp, const wgpu::BindGroupLayout& frame) {
+  if (!m.has_morph || m.living_made || !bsp.living || !bsp.living->made) return;
+  gr::create_morph_living(d, pipelines, m.living, m.morph, frame, bsp.living->relight);
+  m.living_made = true;
+}
+
+void prepare_models_living(ge::gpu::Device& d, WorldModels& m, ba::BspDraw& bsp,
+                           const gr::FrameUniforms* seen) {
+  if (m.in_living.world == nullptr) return;
+  ba::prepare_bsp_living(d, bsp, m.in_living.guests.lights, m.in_living.figures, seen);
+  if (m.has_morph && m.living_made)
+    gr::prepare_morph_shades(d, m.living, m.morph, bsp.living->relight);
+}
+
+void encode_models_living(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
+                          gr::FrameRecorder& rec, wgpu::CommandEncoder& e,
+                          const wgpu::BindGroup& frame) {
+  if (m.in_living.world == nullptr || !m.has_morph || !m.living_made) return;
+  gr::encode_morph_shades(m.living, m.morph, m.in_living.world->relight, pipelines, rec, e, frame);
 }
 
 void encode_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,

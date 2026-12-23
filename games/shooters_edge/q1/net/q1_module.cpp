@@ -180,6 +180,7 @@ const NetModule q1_net_module{
              .rcon = &pack_rcon,
              .read_rcon = &qw_read_print,
              .install_masters = &qw_install_masters},
+    .remote_fetching = &q1_remote_fetching,
     .listen = {.options = &listen, .commands = &add_admin_commands},
     .forward = {.port = kForwardPort,
                 .face_new = &q1_face_new,

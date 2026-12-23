@@ -1,0 +1,13 @@
+# e3m3: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger 576 -484 32    # opens the door at 628 -784 16
+button 576 -696 44     # opens the door at 368 -288 64
+button 32 -544 -4      # opens the door at 48 -624 -32, opens the door at 48 -664 -40 and 2 more
+button -164 -832 304   # opens the door at -168 -832 48
+trigger 48 -1584 84    # opens the door at -160 -1232 132
+trigger -832 604 200   # opens the door at 576 -576 152
+button 576 -160 172    # opens the door at 576 92 -56, opens the door at 576 336 224
+key 576 640 40         # the silver key
+button 1456 248 -224   # opens the door at 1312 -80 -208, opens the door at 1168 92 -208 and 1 more
+trigger 1156 332 -212  # opens the door at 1088 -208 -200
+button 1376 -264 -216  # opens the door at 1520 448 -64, arms the teleporter at 1188 696 -76 and 2 more
+exit 1788 400 -64      # to e3m4

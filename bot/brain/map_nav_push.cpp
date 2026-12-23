@@ -2,13 +2,14 @@
 // speed, or a jump pad aimed at its target, flown out to where it sets a player down.
 //
 // ge:summary The map nav's pushes: updrafts, pushes by angle, jump pads aimed at a target
-// ge:keywords push_links pad_launch trigger-push jump-pad updraft map-nav
+// ge:keywords push_links cut_draft_falls pad_launch trigger-push jump-pad updraft map-nav
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_q3_bots_test.cpp
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 #include "bot/brain/map_nav_parts.hpp"
@@ -46,26 +47,15 @@ bool pad_launch(const std::vector<sb::EntityBlock>& blocks, const char* target, 
 
 }  // namespace
 
-// A push's ways (`trigger_push`): from each node in its brush (walked into, as a teleporter's) to
-// the node where it throws him: up (angle -1), the nearest node standing over its top within
-// kPushLand across; across (a heading), the nearest beyond its far face. e3m5 starts under one
-// ("Jump up here"), the only way out of its first room.
-std::vector<sb::NavExtraLink> push_links(const sb::NavGraph& g, const ge::shooter::MapSpec& spec,
-                                         const std::vector<sb::EntityBlock>& blocks,
-                                         const sh::MoveWorld& world, const sh::MoveSettings& move) {
-  constexpr float kPushLand = 256;
-  constexpr float kPushOver = 160;   // its landing at most this far over its top, units
-  constexpr float kPushJump = 44;    // a standing jump's rise (its apex near 45), near enough
-  constexpr float kPushMiddle = 20;  // an updraft's middle: this far in from its sides, units
-  constexpr float kPushDown = 64;    // a flight's landing node at most this far from where it lands
-  constexpr float kStepHeightNav = 32;  // and within this of its height, units
-  std::vector<sb::NavExtraLink> out;
-  // Every push that is on from the start, and the velocity it gives whoever is in it (its speed
-  // times ten along its angle; straight up for -1).
-  struct Push {
-    ModelBox box;
-    sh::Vec3f v;
-  };
+// Every push that is on from the start, and the velocity it gives whoever is in it (its speed times
+// ten along its angle; straight up for -1).
+struct Push {
+  ModelBox box;
+  sh::Vec3f v;
+};
+std::vector<Push> pushes_of(const ge::shooter::MapSpec& spec,
+                            const std::vector<sb::EntityBlock>& blocks,
+                            const sh::MoveSettings& move) {
   std::vector<Push> all;
   for (const sb::EntityBlock& b : blocks) {
     const char* cn = sb::block_value(b, "classname");
@@ -92,6 +82,24 @@ std::vector<sb::NavExtraLink> push_links(const sb::NavGraph& g, const ge::shoote
                                         static_cast<float>(ge::core::libm::sin(a)) * speed, 0};
     all.push_back({box, v});
   }
+  return all;
+}
+
+// A push's ways (`trigger_push`): from each node in its brush (walked into, as a teleporter's) to
+// the node where it throws him: up (angle -1), the nearest node standing over its top within
+// kPushLand across; across (a heading), the nearest beyond its far face. e3m5 starts under one
+// ("Jump up here"), the only way out of its first room.
+std::vector<sb::NavExtraLink> push_links(const sb::NavGraph& g, const ge::shooter::MapSpec& spec,
+                                         const std::vector<sb::EntityBlock>& blocks,
+                                         const sh::MoveWorld& world, const sh::MoveSettings& move) {
+  constexpr float kPushLand = 256;
+  constexpr float kPushOver = 160;   // its landing at most this far over its top, units
+  constexpr float kPushJump = 44;    // a standing jump's rise (its apex near 45), near enough
+  constexpr float kPushMiddle = 20;  // an updraft's middle: this far in from its sides, units
+  constexpr float kPushDown = 64;    // a flight's landing node at most this far from where it lands
+  constexpr float kStepHeightNav = 32;  // and within this of its height, units
+  std::vector<sb::NavExtraLink> out;
+  const std::vector<Push> all = pushes_of(spec, blocks, move);
   const auto in_push = [&](sh::Vec3f o) {
     for (size_t k = 0; k < all.size(); k++) {
       const ModelBox& p = all[k].box;
@@ -216,11 +224,12 @@ std::vector<sb::NavExtraLink> push_links(const sb::NavGraph& g, const ge::shoote
       return o.x >= box.mins.x + kPushMiddle && o.x <= box.maxs.x - kPushMiddle &&
              o.y >= box.mins.y + kPushMiddle && o.y <= box.maxs.y - kPushMiddle;
     };
-    bool any_middle = false;
-    for (size_t n = 0; up && n < g.nodes.size() && !any_middle; n++) {
+    bool any_middle = false, jump_middle = false;  // stood in, jumped into from under it
+    for (size_t n = 0; up && n < g.nodes.size(); n++) {
       const sh::Vec3f o = g.nodes[n].origin;
-      any_middle = !g.nodes[n].swim && static_cast<int32_t>(n) != land && middle(o) &&
-                   o.z + 32 >= box.mins.z && o.z - 24 <= box.maxs.z;
+      if (g.nodes[n].swim || static_cast<int32_t>(n) == land || !middle(o)) continue;
+      any_middle |= o.z + 32 >= box.mins.z && o.z - 24 <= box.maxs.z;
+      jump_middle |= o.z + 32 < box.mins.z && o.z + 32 + kPushJump >= box.mins.z;
     }
     for (size_t n = 0; n < g.nodes.size(); n++) {
       const sh::Vec3f o = g.nodes[n].origin;
@@ -233,7 +242,8 @@ std::vector<sb::NavExtraLink> push_links(const sb::NavGraph& g, const ge::shoote
         // Under it, out of reach standing: a standing jump into it from a node well inside its
         // plan (e3m5's "Jump up here"), the push carrying him on to the landing.
         if (!up || o.z + 32 + kPushJump < box.mins.z || o.x < box.mins.x + 8 ||
-            o.x > box.maxs.x - 8 || o.y < box.mins.y + 8 || o.y > box.maxs.y - 8)
+            o.x > box.maxs.x - 8 || o.y < box.mins.y + 8 || o.y > box.maxs.y - 8 ||
+            (jump_middle && !middle(o)))
           continue;
         sb::NavExtraLink e{static_cast<int32_t>(n), land, sb::NavKind::jump, 1.5f + height / 400};
         e.updraft = true;
@@ -246,5 +256,38 @@ std::vector<sb::NavExtraLink> push_links(const sb::NavGraph& g, const ge::shoote
     }
   }
   return out;
+}
+
+int64_t cut_draft_falls(sb::NavGraph& g, const ge::shooter::MapSpec& spec,
+                        const std::vector<sb::EntityBlock>& blocks, const sh::MoveSettings& move) {
+  constexpr float kFall = 40;          // a way down this much or more is a fall
+  constexpr float kHoldsUp_ups = 300;  // a draft up at this speed or more throws a faller back
+  const std::vector<Push> all = pushes_of(spec, blocks, move);
+  const auto in_draft = [&](sh::Vec3f from, sh::Vec3f to) {
+    if (from.z - to.z < kFall) return false;
+    return std::any_of(all.begin(), all.end(), [&](const Push& p) {
+      return p.v.z >= kHoldsUp_ups && from.z - 24 >= p.box.maxs.z && to.z - 24 < p.box.maxs.z &&
+             to.x + 16 > p.box.mins.x && to.x - 16 < p.box.maxs.x && to.y + 16 > p.box.mins.y &&
+             to.y - 16 < p.box.maxs.y;
+    });
+  };
+  std::vector<sb::NavLink> links;
+  links.reserve(g.links.size());
+  int64_t cut = 0;
+  for (sb::NavNode& n : g.nodes) {
+    const auto first = static_cast<int32_t>(links.size());
+    for (int32_t k = 0; k < n.links; k++) {
+      const sb::NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+      if (in_draft(n.origin, g.nodes[static_cast<size_t>(l.to)].origin)) {
+        cut++;
+        continue;
+      }
+      links.push_back(l);
+    }
+    n.first_link = first;
+    n.links = static_cast<int32_t>(links.size()) - first;
+  }
+  g.links = std::move(links);
+  return cut;
 }
 }  // namespace ge::shooterbots::map_nav_parts

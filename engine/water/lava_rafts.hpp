@@ -125,9 +125,10 @@ struct LavaLake {
   double swell_rms = 1;  // 1/s: the divergence's root mean square
   // The glow over its mean, a cell of kRaftTile / kGlowSide.
   std::array<double, static_cast<size_t>(kGlowSide) * kGlowSide> glow{};
-  // The rafts by cell (rebuilt every step): cell c holds order[start[c]] .. order[start[c + 1]].
+  // The rafts by cell (after every step): cell c holds order[start[c]] .. order[start[c + 1]].
   int cells = 1;
   std::vector<int> start, order;
+  bool touched = false;  // a touch has moved or broken rafts since they were last sorted
 };
 
 // A lake in its stride: rafts of every age laid out and settled.

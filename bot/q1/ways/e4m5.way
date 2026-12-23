@@ -1,0 +1,14 @@
+# e4m5: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger 1352 -1184 96     # opens the door at 1824 -1360 128
+trigger 1240 368 128      # opens the door at 2568 -48 160
+key 2464 -224 72          # the gold key
+button 288 -1084 176      # opens the door at -480 -928 120
+button -504 -1440 72      # opens the door at -444 -1440 20
+trigger -1304 -1600 -352  # opens the door at -1224 -780 -96
+trigger -1732 -2560 -264  # opens the door at -2256 -2560 -152, opens the door at 2568 -152 160
+button 32 -224 8          # frees the lift at -604 -224 76
+key -1960 -920 -40        # the silver key
+button -480 -1120 36      # opens the door at -480 -928 120
+button -352 -704 36       # opens the door at -480 -928 120
+button 1120 1656 144      # frees the lift at -604 -224 76
+exit 1248 2472 136        # to e4m6

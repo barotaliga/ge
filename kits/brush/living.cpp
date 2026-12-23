@@ -1,0 +1,196 @@
+// The map's world as a field's scene, the lightmaps read at a point of a triangle, and the field
+// worked out over both.
+//
+// ge:summary Defines living_light, map_mood (the lightmap at a point) and lamp_levels
+// ge:keywords bsp brush living-light relight map_mood lightmap bilinear barycentric lamp_levels
+// ge:skill brush render
+// ge:test tests/brush_living_test.cpp
+#include "brush/living.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+#include <iterator>
+#include <type_traits>
+
+#include "core/libm/libm.hpp"
+#include "relight/store.hpp"
+#include "save/xxh64.hpp"
+
+namespace ge::brush {
+
+namespace {
+
+namespace libm = core::libm;
+
+// Numbers end to end, with no padding between them.
+struct KeyBytes {
+  std::vector<uint8_t> bytes;
+
+  template <class T>
+  void add(const T& v) {
+    static_assert(std::is_arithmetic_v<T>);
+    const size_t at = bytes.size();
+    bytes.resize(at + sizeof v);
+    std::memcpy(&bytes[at], &v, sizeof v);
+  }
+  // How many, then each.
+  template <class Row>
+  void add_all(const Row& row) {
+    add(uint64_t{std::size(row)});
+    for (const auto& v : row) add(v);
+  }
+};
+
+constexpr double kShown = 2.2;  // the power a shown value is linear light by
+
+// `p`'s shares of the corners `c` (positions in `at`, three floats each); false for a sliver.
+bool shares_of(const std::vector<float>& at, const uint32_t c[3], const double p[3],
+               double share[3]) {
+  double a[3], e1[3], e2[3], q[3];
+  for (size_t k = 0; k < 3; k++) {
+    a[k] = at[size_t{c[0]} * 3 + k];
+    e1[k] = at[size_t{c[1]} * 3 + k] - a[k];
+    e2[k] = at[size_t{c[2]} * 3 + k] - a[k];
+    q[k] = p[k] - a[k];
+  }
+  double d11 = 0, d12 = 0, d22 = 0, q1 = 0, q2 = 0;
+  for (int k = 0; k < 3; k++) {
+    d11 += e1[k] * e1[k];
+    d12 += e1[k] * e2[k];
+    d22 += e2[k] * e2[k];
+    q1 += q[k] * e1[k];
+    q2 += q[k] * e2[k];
+  }
+  const double det = d11 * d22 - d12 * d12;
+  if (!(det > 1e-12)) return false;
+  share[1] = (q1 * d22 - q2 * d12) / det;
+  share[2] = (q2 * d11 - q1 * d12) / det;
+  share[0] = 1 - share[1] - share[2];
+  return true;
+}
+
+}  // namespace
+
+relight::MoodSample map_mood(const Map& map, const MapScene& world, double gain) {
+  return [&map, &world, gain](uint32_t tri, const double p[3], float rgb[3]) {
+    const Surface& s = map.surfaces[world.surface[tri]];
+    if (s.lightmap < 0 || size_t(s.lightmap) >= map.lightmaps.size()) return false;
+    const uint32_t* c = &world.scene.indices[size_t{tri} * 3];
+    double share[3];
+    if (!shares_of(world.scene.positions, c, p, share)) return false;
+    const Lightmap& lm = map.lightmaps[size_t(s.lightmap)];
+    double at[2] = {0, 0};
+    for (int k = 0; k < 2; k++) {
+      for (int i = 0; i < 3; i++) at[k] += share[i] * map.vertices[c[i]].lm[k];
+      at[k] = at[k] * (k == 0 ? lm.width : lm.height) - 0.5;
+    }
+    const auto x0 = static_cast<int>(std::floor(at[0])), y0 = static_cast<int>(std::floor(at[1]));
+    const double fx = at[0] - x0, fy = at[1] - y0;
+    double sum[3] = {0, 0, 0};
+    const size_t luxels = size_t{lm.width} * lm.height;
+    const size_t layers = std::max<size_t>(s.styles, 1);
+    if (lm.offset + luxels * layers * 3 > map.light_rgb.size()) return false;
+    for (int j = 0; j < 2; j++) {
+      for (int i = 0; i < 2; i++) {
+        const auto x = static_cast<size_t>(std::clamp(x0 + i, 0, int(lm.width) - 1));
+        const auto y = static_cast<size_t>(std::clamp(y0 + j, 0, int(lm.height) - 1));
+        const double w = (i == 0 ? 1 - fx : fx) * (j == 0 ? 1 - fy : fy);
+        for (size_t layer = 0; layer < layers; layer++) {
+          const uint8_t* px = &map.light_rgb[lm.offset + (layer * luxels + y * lm.width + x) * 3];
+          for (int k = 0; k < 3; k++) sum[k] += w * px[k];
+        }
+      }
+    }
+    // The games multiply a texel by its light as both are shown, so a byte of 64 is not half the
+    // light of 128 but as much as looks half as bright.
+    for (int k = 0; k < 3; k++) rgb[k] = static_cast<float>(libm::pow(sum[k] / 128 * gain, kShown));
+    return true;
+  };
+}
+
+std::string living_key(const Map& map, const MapScene& world, double mood_gain,
+                       const relight::Spec& spec) {
+  KeyBytes k;
+  const bake::Scene& s = world.scene;
+  k.add_all(s.positions);
+  k.add_all(s.indices);
+  k.add_all(s.tri_material);
+  for (const bake::Material& m : s.materials) {
+    k.add_all(m.albedo);
+    k.add_all(m.emit);
+    k.add(uint32_t{m.sky});
+  }
+  k.add_all(s.sky);
+  for (const bake::Light& l : s.lights) {
+    k.add(uint32_t(l.kind));
+    k.add_all(l.pos);
+    k.add_all(l.dir);
+    k.add_all(l.colour);
+    k.add(l.radius);
+    k.add(l.reach);
+    k.add(l.core);
+    k.add_all(l.cone_cos);
+  }
+  k.add(spec.spacing);
+  k.add(spec.max_tiles);
+  k.add(spec.lamp_samples);
+  k.add(spec.gather);
+  k.add(spec.bounces);
+  k.add(spec.fill);
+  k.add(spec.occlusion);
+  k.add(spec.faint);
+  k.add(spec.mood);
+  k.add(spec.learn);
+  if (spec.mood > 0 || spec.learn > 0) {
+    k.add(mood_gain);
+    k.add_all(map.light_rgb);
+  }
+  char name[48];
+  std::snprintf(name, sizeof name, "field-%u-%016llx", relight::kFieldVersion,
+                static_cast<unsigned long long>(save::xxh64(k.bytes.data(), k.bytes.size())));
+  return name;
+}
+
+LivingLight living_light(const Map& map, const LivingInput& input, const relight::Spec& spec,
+                         double (*now_ms)(), const FieldStore* store) {
+  LivingLight out;
+  out.world = map_scene(map, input.light, {.world_only = true, .dark_panels = input.panels});
+  bake::Scene& scene = out.world.scene;
+  if (std::none_of(scene.materials.begin(), scene.materials.end(),
+                   [](const bake::Material& m) { return m.sky; }))
+    for (float& s : scene.sky) s = 0;  // no face shows a sky: nothing may take a crack for one
+  out.style = input.style;
+  out.style.resize(out.world.scene.lights.size(), 0);
+  std::string key;
+  if (store) {
+    key = living_key(map, out.world, input.mood_gain, spec);
+    std::vector<uint8_t> bytes;
+    std::string why;
+    out.kept =
+        store->read(key, &bytes) && relight::read_field(bytes, out.world.scene, out.field, why);
+  }
+  if (!out.kept) {
+    relight::MoodSample mood;
+    if (!map.light_rgb.empty()) mood = map_mood(map, out.world, input.mood_gain);
+    out.field = relight::build_field(out.world.scene, spec, mood, &out.stats, now_ms);
+    if (store) store->write(key, relight::write_field(out.field));
+  }
+  out.tree = bake::build_bvh(out.world.scene);
+  return out;
+}
+
+void lamp_levels(const LivingLight& light, std::span<const float> styles, std::vector<float>* out) {
+  std::vector<float> linear(styles.size());
+  for (size_t k = 0; k < styles.size(); k++)
+    linear[k] = styles[k] <= 0 ? 0.0f : static_cast<float>(libm::pow(styles[k], kShown));
+  out->assign(light.style.size(), 1.0f);
+  for (size_t i = 0; i < light.style.size(); i++) {
+    const int s = light.style[i];
+    if (s >= 0 && size_t(s) < linear.size()) (*out)[i] = linear[size_t(s)];
+  }
+}
+
+}  // namespace ge::brush

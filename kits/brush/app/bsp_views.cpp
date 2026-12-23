@@ -12,6 +12,7 @@
 #include <span>
 
 #include "brush/app/bsp_draw_internal.hpp"
+#include "brush/app/bsp_living.hpp"
 
 namespace ge::brush::app {
 
@@ -112,7 +113,13 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   }
   // The solid faces by their own shorter shader where the look has one: the whole one of them,
   // since no cull has parted a view's faces by the light that reaches them.
-  if (const uint32_t solid = world_solid(d, FaceClass::moment); solid != gpu::PipelineSet::kNone) {
+  if (living_now(d, d.options)) {
+    draw_living_faces(d, pipelines, pass, false);
+    ++rec.current().draws;
+    pass.SetPipeline(pipelines.render(d.p_others));
+    draw_faces(std::span(kDrawn).subspan(1));
+  } else if (const uint32_t solid = world_solid(d, FaceClass::moment);
+             solid != gpu::PipelineSet::kNone) {
     pass.SetPipeline(pipelines.render(solid));
     draw_faces(std::span(kDrawn).first(1));
     pass.SetPipeline(pipelines.render(d.p_others));

@@ -144,6 +144,26 @@ port. `coopgame N` and `sv_coop 1` start N companions so once the game runs. Com
 alone: without it installed, `addbot` says so, and the games seat none of their own. In a companion's game the nav is built on the campaign's grid from the people's start
 (`SquadGame::coop_nav`, `coop_start_class`).
 
+## The maps' charts
+
+A campaign map may have a chart: `bot/<game>/ways/<map>.way`, compiled into the program
+(`bot/brain/way_chart`, `way_book`). One stop a line, in the order a player does them:
+
+```
+button -828 -1240 104   # shot: lowers the floor to the stairs
+key -976 -360 -320      # the gold key
+trigger 64 -2284 870
+go -1504 -160 168       # a place to pass
+exit 1340 1048 568      # to the next map
+```
+
+A stop names the plan's own step nearest its point (a `go` gets one of its own). Its first stop not
+done comes before what the plan would pick, once a route leads there; the route, the fights and
+what is left stay the plan's. A teleporter itself cannot be a `go`: chart the place after it.
+Charts are ours: written from the map's entity text and our own runs, never from another bot's
+waypoints. The campaign labs take `--ways=<folder>` to try charts from disk and `--ways=off`; a
+line that cannot be read is a fault that names it (`tests/bot_way_chart_test.cpp` reads them all).
+
 ## The warm-up show
 
 While a server's lobby waits for its match (Quake and Quake II; `SquadClient::lobby_waits`), a bot

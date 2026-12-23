@@ -31,6 +31,7 @@
 #include "assets/image.hpp"
 #include "brush/light_sources.hpp"
 #include "brush/lights.hpp"
+#include "brush/living_lamps.hpp"
 #include "brush/map.hpp"
 #include "brush/material.hpp"
 #include "brush/rebake.hpp"
@@ -57,7 +58,7 @@ std::vector<std::array<float, 3>> texture_means(const brush::Map& map,
 
 // A picture's mean colour in linear light by its name (any ending, or none); false when there is
 // no such picture.
-using PictureMean = std::function<bool(std::string_view name, double mean[3])>;
+using PictureMean = brush::PictureMean;
 
 // The mean of a picture: the picture itself from `files` (null: none) as its bytes are stored, else
 // the cache's enhanced albedo of its name (no ending) under `cache` in linear light.

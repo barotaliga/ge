@@ -1,0 +1,5 @@
+# e1m7: the buttons, keys and triggers that open the way, in order, and the way out.
+button 352 -248 190   # brings one electrode down
+button 352 376 190    # brings the other down
+button 824 64 142     # with both down: the bolt
+exit 1016 52 -1000    # to start
