@@ -41,6 +41,9 @@ Only a game's own tuning (Shooter's Edge's ticks, M30g) lives in its plugin.
 | The named liquids (water, sea, two lavas, five slimes) | `engine/water/liquids.hpp` | `liquids` | `tests/water_liquids_test.cpp` |
 | The body's liquid in the query, waves damped, drift, `lay_waves` for a volume | `engine/water/world.hpp` | `liquids` | `tests/water_world_test.cpp` (golden) |
 | The swimmer in a liquid (both regimes) | `engine/water/swim.hpp` | `swim`, `liquids` | `tests/water_liquids_test.cpp` |
+| Lava's rafts: the lake stepped, its bubbles, blows and glow level | `engine/water/lava_rafts.hpp` | `gpu-lava` | `tests/water_lava_rafts_test.cpp` (golden) |
+| Lava drawn: the shared lake on the GPU, the surface, the inside | `engine/render/lava.hpp`, `lava*.wgsl` | `gpu-lava` | `tests/render_lava_test.cpp` |
+| Lava heard | `engine/water/lava_sound.hpp` | `lava-audition` | `tests/water_lava_sound_test.cpp` |
 | The acid: its field, what touches it, its sound | `engine/render/slime.hpp`, `engine/water/contacts.hpp`, `engine/water/acid_sound.hpp` | `gpu-slime`, `acid-audition` | `tests/render_slime_field_test.cpp`, `tests/water_contacts_test.cpp`, `tests/water_acid_sound_test.cpp` |
 | Lava and slime drawn, the looks, the eye's key, the air over them (shimmer, fumes, stirs) | `engine/render/liquid.hpp`, `liquid.wgsl` | `gpu-lava`, `gpu-slime`, `se-burn` | `tests/render_liquid_test.cpp` |
 | A body burned by lava or eaten by slime: its levels, what it throws, its skin, its stir | `engine/render/body_burn.hpp` | `se-burn` | `tests/render_body_burn_test.cpp` |
@@ -164,32 +167,67 @@ over a copy of the scene's colour and depth. The pass reads the copy, so the poo
 and feathered at its shore. It does not touch the water's passes. The look is a `LiquidLook`
 picked by name (`find_liquid_look`): `lava` and `lava-crusted`, and the five slimes.
 
-### Lava
+### Lava: the living crust (M131)
 
-The surface's temperature is worked out per pixel, and its light is read from a 32-entry **glow
-table** (600–1700 K). The table is computed on the CPU by `water/glow.hpp`: Planck's law weighed
-by the CIE colour-matching functions (Wyman, Sloan and Shirley's multi-lobe fit), giving cd/m²
-and linear sRGB. 1150 °C is about 2900 cd/m² of deep orange at ε = 0.9.
+Lava is not a picture of plates. It is a lake of **rafts**, solid pieces of crust that ride on melt
+which turns under them, and everything that happens to it happens to the rafts.
 
-- **The crust** is a warped Voronoi tiling of plates with sub-cracks. Each plate has an age
-  (hashed, running on at `age_rate`) that cools its skin from `crust_hot` to `crust_cold` and
-  widens its cracks. The melt's heat shows in a crack and falls off as exp(−d/w) from it. A
-  plate's life is a loop with no jump: it congeals out of the melt over its first 8 %, and over
-  its last 15 % melts back and sinks, the melt eating in from its cracks, so where its age wraps
-  it is melt on both sides and never pops.
-- **Open melt** shows where a slow noise passes `cover`. It carries swirls, threads and hot
-  streaks.
-- **Relief**: plates stand over cracks, and ropy folds (pāhoehoe) run across the flow, with
-  knobs. That relief gives the normal.
-- **Shading**: the crust and the melt are glasses of their roughness (GGX) under the sun and the
-  sky, and the glow is added on top.
-- **The flow** carries everything on a two-phase flow map. Each phase's pattern is drawn back
-  along the flow for its share of the period and the two are crossfaded, so the pattern never
-  stretches. Each phase weighs nothing at the moment its offset jumps back, so the jump is never
-  seen; a still pool draws one pattern and no phases. The `gpu-lava` lab's `steady` view holds
-  both: the share of pixels that jump between frames 0.2 s apart over 20 s.
-- **Filtering**: a crack narrower than the pixel's footprint is widened to it, with its heat
-  spread over the width, so distant crust does not sparkle.
+**The lake** (`engine/water/lava_rafts.hpp`, deterministic, 30 steps a second, about 0.4 ms a step
+for 420 rafts). The melt is a slow flow without end: a few turning eddies and a few places where it
+wells up and sinks, moving over minutes. The rafts are bodies on it. They drift, spin and shoulder
+each other apart; where the melt spreads they part and a seam opens, where it gathers they jam and
+squeeze. A raft is born on open melt as a thin red skin, grows into the room it has, blackens as it
+ages, and in the end tips on one edge and goes under. Gas comes up: a bubble swells under its skin
+for a second or two, its skin thins to a glowing net, and it bursts, throwing drops; a rare great one
+goes off as a blast that breaks the rafts over it.
+
+**One lake for every pool.** The lake is a tile 51.2 m a side that repeats without a seam. Each body
+lies on it at an offset of its own by its level (`lava_offset`), carried by its flow, so pools that
+touch at one level join, and a map's cost is one lake's however many pools it has. Looks that ask for
+another plate width or cover have a lake of their own (`lava_lake`).
+
+**What the melt remembers** (`lava_field.wgsl`). The heat map is stepped with the lake: x is the
+melt's heat. It is kept hot under a raft, laid bare as the raft moves off, and cools from then on as
+a hot face does, faster the hotter it is. So the seam behind a drifting raft is bright and the one it
+closes on is dull, without anything saying so. y and z are the surface's height and its rate, a thick
+liquid's: a blow's ring runs out a metre or two and is gone.
+
+**A pixel** (`lava.wgsl`) asks the raft map for the four rafts nearest it, and finds whose hull it is
+in: a round piece with an outline of its own, cut straight where it met a neighbour, its edge torn by
+its own relief. On a raft it is rock, a glassy black skin with ropy folds that turns with the raft,
+its cracks open while it is young, squeezed or struck. Between rafts the ray goes on down under their
+tops (`kRaftStands`, 7 cm), so a seam has depth: it meets a raft's glowing side or the melt. The
+relief is two textures made once on the GPU (`lava_skin.wgsl`); a pixel works out no noise.
+
+**The glow** is a black body's. The temperature is read through a 32-entry table (600 to 1700 K)
+worked out on the CPU by `water/glow.hpp`: Planck's law weighed by the CIE colour-matching functions
+(Wyman, Sloan and Shirley's multi-lobe fit), giving cd/m² and linear sRGB. 1150 °C is about
+2900 cd/m² of deep orange at ε = 0.9. That is many times the white the eye is adapted to indoors, and
+a red so far past white bleaches to pink in the tone curve, so `lava_glow` gives it film's shoulder:
+the red is held near white, and only the hottest melt spills into yellow. A dimmer melt is a redder
+one, never a paler one. An eye keyed to daylight would see the melt go out, so its hottest never falls
+under 1.2 times the frame's white (`film_gain`). The sky and the sun reach a lake through its own
+smoke (`kLakeSmoke`): a pale sky mirrored whole turns orange melt pink and black rock blue.
+
+**The haze.** A game may lay a glowing haze over a pool (`render/fog.hpp`). It lies thickest on the lake
+and would grey the black of its rock, so the lake keeps part of its own contrast through it
+(`lava_haze`), while the walls behind it are veiled in full.
+
+**Bubbles and drops** are solid shapes over the surface (`vs_blob`), lit by the same rules.
+
+**Its light moves** (`lava_lamp_level`). How brightly the lake glows round a point against its mean:
+the level of a lamp that stands for that much of a pool, so the walls dim as it crusts over and flare
+as it bursts. Its mean over time is 1.
+
+**What enters it** (`touch_lava_body`, called by `wade_liquids`, `plunge_liquid` and
+`break_liquid_crust`). A leg shoves the rafts it meets, drags them along and breaks the ones it walks
+through the middle of; the melt it has passed through lies open behind it. A blow breaks the rafts it
+lands on, throws the pieces and a crown of drops out from the point, and leaves a white-hot hole that
+skins over.
+
+**Its sound** (`engine/water/lava_sound.hpp`) is the same lake heard: a rumble and a slow glugging as
+loud as the pool is near, wide and open there now, a hiss, the skin's ticks, and each burst, blast,
+cracked plate and plunge where it happened. `lava_places` gives the pools to `lava_bed_update`.
 
 **Exposure.** Lava is thousands of cd/m² in a night of 0.001. The frame has to adapt to the
 scene's emitters, not only to the sky. `FrameView::adapt_cd` is the luminance the eye adapts to
@@ -286,12 +324,8 @@ toxic slime 1, the sludge 0.6, the gel 0.4, the mucus 0.3, the tar 0.12).
   through a layer 3 m deep, strongest at the surface, falling off over half a metre (`kHeatScale`). Lava's own surface
   is looked up where its bent ray lands. What is seen across the lake is drawn again through the
   bent rays by a box over the body, drawn after the surfaces.
-- **The crust broken.** `break_liquid_crust(liquids, body, x, z, radius, t)` records that
-  something fell in (the latest 8 are kept). A hole of open melt opens at once with a torn edge,
-  then skins over from its edge over 8 + 6 r seconds and is carried by the flow. The crust round
-  it breaks into shards a third of its radius across, their cracks glowing, and a crest runs out
-  in the first second. It is drawn, not stepped: a game calls it when its simulation sees
-  something land in lava.
+- **The crust broken.** `break_liquid_crust(liquids, body, x, z, radius, t)` is a blow to the lake's
+  rafts (§ Lava: the living crust). A game calls it when its simulation sees something land in lava.
 
 ## From below (M30h)
 
@@ -306,19 +340,16 @@ sees the liquid all round it. One full-screen triangle is drawn after the surfac
 - **Its surface from below has no window.** Only water has Snell's window up out of it. A ray
   that meets the slime's surface before the scene sees the slime itself, its veil, as the thick
   stuff hides what is over it. A scum's patches show on it as dark undersides.
-- **Lava is opaque.** The melt's own glow fills the view, with cooler streaks rising through it.
-  The eye is keyed to the melt at 0.6 of a white face's luminance, so the view stays orange
-  and the tone curve does not whiten it. Only what touches the eye shows through
-  the first few centimetres.
-- **With a game's reach, lava is a goo the eye sees into.** A game that lets its players fall in
-  lava and swim out (Shooter's Edge) sets `under_reach`, and the eye sees a thick, light-red,
-  glowing goo instead of the opaque melt. Its glow is the melt's key in a light red, shaded by the
-  same swirl and streaks. What is in it is lit by it (the scene's colour times 1 + 2 × the goo's
-  tint, so its walls read red and brighter than the room leaves them). The scene fades into the
-  goo over exp(-b d / reach) with b = (0.6, 1.0, 1.2) by band, so red carries farthest: at the
-  reach 55 % of the red and 37 % of the green is left. A ray that meets the surface first sees
-  the opaque melt from below, churning overhead like the lava without a reach, and the view
-  wobbles slowly.
+- **Lava is opaque.** The melt's own glow fills the view, two veils of it heaving slowly upward past
+  the eye at their own depths, so it stands in something. The eye is keyed to the melt at 0.6 of a
+  white face's luminance, so the view stays orange and the tone curve does not whiten it. Only what
+  touches the eye shows through the first few centimetres.
+- **With a game's reach, lava is a goo the eye sees into.** A game that lets its players fall in lava
+  and swim out (Shooter's Edge) sets `under_reach`, and the eye sees a thick red-hot goo instead. The
+  scene fades into it over exp(-b d / reach) with b = (0.6, 1.1, 1.6) by band, so red carries
+  farthest, and where it is dimmer it is redder, as with anything that glows. Overhead is the crust
+  from below: the rafts pass as dark slabs, red where they are thin, with bright melt between them.
+  Nothing of the room shows through it.
 - **A game's least view (`Liquids::under_reach`, m).** A toxic slime's attenuation is hundreds
   per metre, so an eye in it honestly sees two centimetres. A game that wants to see where it
   swims sets a reach: no band's attenuation passes 3 / reach, so the reach is where 5 % of the
@@ -402,8 +433,8 @@ every 0.7 s standing still, the latest 48 a body. The surface draws from every s
   parts round the legs and closes behind them. A **bow** piles up ahead of a body moving on.
 - **The rings.** A packet of waves runs out from every stamp, dying as it goes and spreading as
   1/√r; summed along the track they are the wake. Rings shorter than a few pixels are left out.
-- **Lava's crust torn.** The furrow is open melt, hot and glowing, the crust either side cracked
-  hot while it is fresh; it skins over again from its edge.
+- **Lava's crust torn.** The rafts are shoved off the legs, dragged along and broken, and the melt
+  they covered lies open behind the body until new crust forms (§ Lava: the living crust).
 - **Slime's scum parted.** What floats (scum, grime, debris) is pushed off the furrow, and a
   glowing slime glows brighter where it was stirred.
 
@@ -449,7 +480,8 @@ mispredict on every server).
 | Lab | Kind | Row | What it shows |
 | --- | --- | --- | --- |
 | `liquids` | picture | M30a | The share of a gale's input each liquid keeps by wavelength, the drift, the swim each gives (stroke speed, the scales, metres in 10 s), the damage over time at each immersion (lava's burns, the slimes' ticks), the radiant heat over a lava pool by height |
-| `gpu-lava` | picture | M30b | A lava pool in a quarry by day, at dusk and at night; the crust's cover from 15 to 97 %; the plates close up by day and night; the flow at four moments; the heat shimmer across the lake (off, on, a moment later); three stones breaking the crust at four moments; the view from under the level; both lavas; the glow table |
+| `gpu-lava` | picture | M30b | A lava pool in a quarry by day, at dusk and at night; the crust's cover from 15 to 97 %; the plates close up by day and night; the flow at four moments; the heat shimmer across the lake (off, on, a moment later); three stones breaking the crust at four moments; legs wading and a body falling in, with the lamps' level; the view from under the level; both lavas; the glow table |
+| `lava-audition` | sim | M131 | Lava heard: its bursts, blasts, cracks and plunge alone, a pool from its bank, from afar and from inside, a body falling in and wading on |
 | `se-burn` | scenario | M30j | Start's lava pit and e1m1's slime pool from the bank: the air off and on and a tenth of a second on; a player waist deep in each and then out, at six moments and as a film; its levels as drawn; the `liquid` and `particles` passes' GPU cost with the air off, on, the haze alone, the gas alone and stirred by a burning body; the levels of the CPU half alone |
 | `se-wade` | scenario | M30k | Water, slime and lava waded through, from above (the CPU twin), the furrow closing at each viscosity; on real maps a player walking through the lava and the slime with `r_wade` off and on, a film and the pass's cost; with `--things=<map>` an armour, a gib and a body let fall into the map's slime, a rail through it and a rocket on it, filmed with their sound |
 | `se-q3-slime` | picture | M130 | The same cast in a Quake III map's slime, drawn by the game's own things (`--basedir`, the player's own files; nothing without) |
@@ -475,8 +507,10 @@ The numbers above come from:
 
 - **A full non-Newtonian flow solver.** A pool is drawn and swum in, not poured. Lava that flows
   down a slope, cools and stops is M30d, on the flow grid. It is not a second solver.
-- **Simulating the crust.** The plates and cracks are drawn, not stepped. A hole punched in it
-  is drawn from the moment and the place a game hands it (`break_liquid_crust`), not simulated.
+- **A crust made of noise.** A pattern of cells whose plates fade in and out by a clock (what lava was
+  before M131) has no plate that moves, meets another or is pushed: nothing in it can react.
+- **The crust simulated a pool.** One repeating lake costs the same for one pool or fifty, and from
+  a man's height a tile 51 m wide is not seen to repeat.
 - **Texture art.** Every look is procedural, so a game tunes it with numbers and nothing is
   painted.
 
@@ -485,7 +519,7 @@ The numbers above come from:
 These are open rows in `docs/goals.md` § M30:
 
 - viscous flow and lava that cools (M30d);
-- the sound (M30f).
+- the slimes' sound (the rest of M30f).
 
 Shooter's Edge's own liquids (M30g) are the classic harm rows in `genres/shooter/liquid_harm.hpp`
 (the ticks by level, the clock that starts again on going in, `Harm::restart`), held to Quake's

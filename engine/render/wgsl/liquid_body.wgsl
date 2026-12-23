@@ -1,14 +1,14 @@
 // LAVA'S AND SLIME'S SHARED HALF (render/liquid.hpp): a body's uniform and bindings, the hashes
 // and noise, the glow table's lookup, Fresnel and the scene's distance behind a pixel, read by the
-// surfaces (liquid.wgsl) and the view from under a body (liquid_under.wgsl).
+// surfaces (lava.wgsl, slime.wgsl) and the air over a lava (liquid.wgsl).
 
 struct LiquidBody {
   info: vec4f,
   box: vec4f,
   flow: vec4f,
   lava0: vec4f,   // core K, crust_hot K, crust_cold K, cover
-  lava1: vec4f,   // plate, crack, ropes, age_rate
-  lava2: vec4f,   // emissivity, crust_rough, melt_rough, the melt's patches' size
+  lava1: vec4f,   // plate, 0, ropes, 0
+  lava2: vec4f,   // emissivity, crust_rough, melt_rough, 0
   crust: vec4f,
   absorb: vec4f,
   scatter: vec4f,
@@ -16,11 +16,10 @@ struct LiquidBody {
   slime0: vec4f,  // rough, film nm, scum, bubbles
   slime1: vec4f,  // bubble size, grime, debris a m^2
   scum: vec4f,
-  fx: vec4f,      // reflections on, the shimmer (rad/m), the breaks held, 0
+  fx: vec4f,      // reflections on, the shimmer (rad/m), 0, reach
   fume: vec4f,         // density (1/m), its e-folding height (m), drift (m/s), stirs
   fume_albedo: vec4f,  // rgb; the share of the glow its underside catches
   fume_light: vec4f,   // the body's own glow under it, cd/m^2 rgb; the stirs' smoke on (1)
-  breaks: array<vec4f, 8>,  // x, z, radius (m), the time it fell in (s)
   stirs: array<vec4f, 8>,       // x, z, radius (m), heat (render/liquid.hpp's kLiquidStirs)
   stir_smoke: array<vec4f, 8>,  // smoke, 0, 0, 0
   table: array<vec4f, 32>,
@@ -31,6 +30,7 @@ struct LiquidBody {
   wade_v: array<vec4f, 48>,  // vx, vz, the span to the stamp before (s), head
   cover_info: vec4f,         // the air's cover: cells across x and z, 1 when set
   cover: array<vec4u, 128>,  // its cells a bit each, x fastest (render/liquid.hpp's LiquidCover)
+  lava_tile: vec4f,          // lava: where the body lies on its lake's tile (m), 0, 0
 }
 
 struct Ripple {
