@@ -38,6 +38,7 @@ struct Q2FxState {
     float rgb[3] = {0, 1, 0};
     double born = 0;
     float width_u = 4;  // the strip's width, map units
+    bool arc = false;   // drawn as an arc of green lightning instead (HeldBeam::bfg)
   };
   std::vector<Laser> lasers;
   // GROUND ZERO'S HELD LINES (q2_model_fx.hpp's kQ2HeldLineS): a tesla's bolt by its source and

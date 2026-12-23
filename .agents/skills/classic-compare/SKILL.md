@@ -55,12 +55,11 @@ the `frames ... seconds` line is out). It binds a fixed port: one at a time.
 `scripts/setup.sh` does not set it up yet; by hand (`niclaslindstedt/quake3`, its `AGENTS.md`):
 
 1. `sudo apt-get install -y libsdl2-dev zlib1g-dev libgl-dev xauth`, clone it beside this checkout,
-   then `make -j4 OPT="-O2 -g -fno-tree-vectorize"`: without the flag GCC's vectorizer crashes its
-   bot library on x86-64 Linux when a map loads (and Team Arena's menus with it). The build
+   then `make -j4`. The build
    rewrites a tracked file of its compiler (`lcc/lburg/gram.c`): `git checkout` it afterwards, the
    checkout is read-only for us.
 2. Link the player's packs into its `baseq3/` (git-ignored there): `pak*.pk3` from
-   `/mnt/project-files/paks/quake3/full/baseq3/`.
+   `/mnt/project-files/paks/q3/baseq3/` (pak0 to pak6; no Team Arena).
 3. Shoot with its tool under a virtual display:
    `xvfb-run -a -s "-screen 0 1024x768x24" tools/agentshot.py --map <map> --pos x y z --angles p y r
    --nohud --cmd "cg_drawGun 0" --pause --out <absolute path>` (a PNG and the state JSON; the
@@ -97,8 +96,8 @@ compare by the game's own recordings and pictures.
 
 ## A whole map from many spots
 
-One command holds a map's look to the original's (M77de), for Quake, Quake II and Return to Castle
-Wolfenstein; Quake III Arena's line in it is untried (M77fd):
+One command holds a map's look to the original's (M77de), for Quake, Quake II, Quake III Arena and
+Return to Castle Wolfenstein:
 
 ```sh
 games/shooters_edge/labs/original_tour.sh --game=q2 --install=<folder with baseq2/> \
@@ -117,7 +116,11 @@ things and the HUD are left out of both. Give it the packs the original's checko
   frame, so a walk from spot to spot leaves the last spot's picture there; for Quake III Arena and
   Return to Castle Wolfenstein the script wipes it and lists the views (`holes/`). Quake and Quake II
   are not wiped: there, start the original at that one spot before you call a missing wall ours.
-- **A view "left out" stopped the original itself** there; the other spots still stand.
+- **A view "left out" stopped the original itself** there; the other spots still stand. In Quake III
+  Arena it is more often two walks at once: both listen on one UDP port. Walk one map at a time.
+- **Compare the same settings.** A setting of ours that is livelier than the original by default
+  (`r_fire_speed`) scores as a fault unless classic mode holds it: every lab's classic look holds
+  classic mode (`hold_classic_mode`), and so must a new one.
 - **An opening scene holds the eye.** A campaign map of Return to Castle Wolfenstein is run through
   at speed for 140 s first; the lab fails a view whose eye is not the player's.
 - **A new game** adds a row to the script's `case` (its checkout, its folder, its words for hiding

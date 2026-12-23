@@ -58,13 +58,14 @@ struct WayWalker {
   float jump_onto = 43;     // the highest ledge a jump puts him on
   float run = 320, low = 160;  // across the ground, standing and stooped
   float climb = 200, swim = 220;
-  float run_up = 32;     // level floor behind him that takes him to full speed
-  float waist = 4;       // liquid this far over the origin: he swims, else he wades
-  float afloat = 14;     // the origin's depth, afloat with no key held
-  float bank_up = 48;    // the highest floor over that he climbs out of the water onto
-  float bank_lip = 8;    // the kick out of the water needs the bank's face so high over him
-  float air_s = 12;      // how long he stays under
-  float deepest = 1024;  // floors further down than this are no floors
+  float run_up = 32;       // level floor behind him that takes him to full speed
+  float waist = 4;         // liquid this far over the origin: he swims, else he wades
+  float afloat = 14;       // the origin's depth, afloat with no key held
+  float bank_up = 48;      // the highest floor over that he climbs out of the water onto
+  float bank_lip = 8;      // the kick out of the water needs the bank's face so high over him
+  bool low_in_air = true;  // he can stoop off the ground: a jump may end under a low roof
+  float air_s = 12;        // how long he stays under
+  float deepest = 1024;    // floors further down than this are no floors
   // The harm of coming down from rest over this height, in the same measure as his health.
   float (*fall_harm)(float height) = [](float height) { return height > 260 ? 5.f : 0.f; };
 

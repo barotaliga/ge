@@ -6,8 +6,8 @@ Priority: 60
 
 The games' side of M77eh. A session that writes GPL-2.0-or-later code does it and reads no GPL-3.0
 source (`lift` § One licence per session). The rule for what is
-lifted: it is off until a setting turns it on, and a game is not given a setting only because the
-engine has it. A game that registers neither rule table has none of this, and that is a fine answer.
+lifted: it is shared code only, and a game neither uses it nor has a setting for it until the owner
+wants it there, so ask first. A game that registers neither rule table has none of this, and that is a fine answer.
 The steps, for each game that takes one:
 
 1. **Register.** Beside each place a game lists `kAdmitRules` and `kRateRules` among its endpoint's

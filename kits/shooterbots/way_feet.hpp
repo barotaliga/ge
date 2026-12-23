@@ -4,10 +4,13 @@
 // into its command (`way_command` does it for the shooter kit's).
 //
 // HOW EACH LEG IS GONE. On foot he makes for the next place, or for one further on once he is past
-// it, steering against what carries him aside. A leap is run at from as far back as its speed asks
-// and let go at the edge; in the air he keeps to the speed that lands him on the spot. He walks off
-// an edge slowly and holds himself over the landing. On a ladder he faces the rungs, looks up or
-// down it, and steps off at the floor he wants. In the water he looks where he swims.
+// it, steering against what carries him aside. Up onto a ledge where he can only stoop he jumps
+// standing and stoops once he is off the ground. A leap is run at from as far back as its speed
+// asks and let go at the edge; in the air he keeps to the speed that lands him on the spot. He
+// walks off an edge slowly and holds himself over the landing. On a ladder he faces the rungs,
+// looks up or down it, and steps off at the floor he wants. Down one he turns to the rungs first
+// and goes out over the edge backwards (or sideways, as they stand), so that a game whose ladder
+// holds only one who faces it has him from the first moment. In the water he looks where he swims.
 //
 // He is LOST (`WayFeet::lost`) when he has got no nearer for a while, or has come down somewhere
 // else: the caller then asks for a new way from where he is.
@@ -29,7 +32,8 @@ namespace ge::shooterbots {
 
 struct WayKeys {
   float yaw = 0, pitch = 0;  // degrees, pitch down
-  float ahead = 0;           // 0..1 of his full speed, the way he looks
+  float ahead = 0;           // -1..1 of his full speed, the way he looks; under 0 backwards
+  float side = 0;            // the same to his right
   bool jump = false;
   bool low = false;
 };
@@ -55,6 +59,7 @@ class WayFeet {
   [[nodiscard]] bool reached(const WaySelf& self) const;
   [[nodiscard]] float rest_to_turn(ge::shooter::Vec3f at) const;
   void advance(const WaySelf& self);
+  [[nodiscard]] Vec3f push(Vec3f to, float speed, const WaySelf& self) const;
   void toward(Vec3f to, float speed, const WaySelf& self, WayKeys& keys) const;
   void leap(const WaySelf& self, float seconds, WayKeys& keys);
   void ladder(const WaySelf& self, WayKeys& keys);

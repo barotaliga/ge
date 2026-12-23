@@ -353,49 +353,13 @@ gr::BeamLook make_bolt() {
   l.light_rgb[0] = 0.62f, l.light_rgb[1] = 0.72f, l.light_rgb[2] = 1.0f;
   l.light_every_m = 3;
   l.light_cd = 2400;  // shared along it: 1200 cd a light down a 6 m beam
-  l.hit_cd = 3000;
+  l.hit_cd = 1500;
   l.root_cd = 2000;
   return l;
 }
 
-constexpr float kWarmGrey[3] = {1.0f, 0.95f, 0.88f};
-
-constexpr float kPaleGrey[3] = {0.96f, 0.96f, 0.98f};
-
 // A swell to 1 at `tau` s that dies away after it: (t / tau) e^(1 - t / tau).
 double swell(double t, double tau) { return t <= 0 ? 0 : t / tau * std::exp(1 - t / tau); }
-
-void trail(const double from[3], const double to[3], uint32_t seed, bool rocket, Particles* out) {
-  Rng r = ge::core::make_rng(seed);
-  const double d[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
-  const double len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-  const double step = rocket ? kRocketStep : kGrenadeStep;
-  const int n = std::max(1, int(len / step));
-  for (int i = 0; i < n; ++i) {
-    const double t = (i + rnd(r, 0, 1)) / n;
-    const double p[3] = {from[0] + d[0] * t, from[1] + d[1] * t, from[2] + d[2] * t};
-    if (rocket) {
-      // Fire shed behind the motor: hot, slow, cooling to nothing within a few tenths.
-      double dir[3];
-      unit(r, dir);
-      Particle e = ember(p, dir, rnd(r, 0.2, 0.9), 2100, 0.09, rnd(r, 0.2, 0.4), r);
-      e.fall = -0.1f;
-      e.size = float(rnd(r, 0.05, 0.09));
-      e.streak = 0;
-      e.glow = 1.0f;  // a lick of flame: soft from its middle out, never a bead
-      out->push_back(e);
-      // Puffs of every size, some thick, some thin, spreading at their own rates: a trail of
-      // smoke, not a tube.
-      Particle s = puff(p, rnd(r, 0.05, 0.15), rnd(r, 0.25, 0.9), 0.32, rnd(r, 0.15, 0.5),
-                        rnd(r, 0.9, 2.2), kWarmGrey, r);
-      for (float& v : s.v) v *= 2.5f;
-      out->push_back(s);
-    } else {
-      out->push_back(puff(p, rnd(r, 0.04, 0.1), rnd(r, 0.2, 0.5), 0.45, rnd(r, 0.15, 0.35),
-                          rnd(r, 0.7, 1.3), kPaleGrey, r));
-    }
-  }
-}
 
 }  // namespace
 
@@ -434,6 +398,11 @@ const gr::BlastLook& dark_look() {
   return l;
 }
 
+const gr::BlastLook& plasma_look() {
+  static const gr::BlastLook l = *gr::blast_look_by_id("explosion.plasma");
+  return l;
+}
+
 const gr::MuzzleLook& exhaust_look() {
   static const gr::MuzzleLook l = make_exhaust();
   return l;
@@ -441,6 +410,30 @@ const gr::MuzzleLook& exhaust_look() {
 
 const gr::BeamLook& bolt_look() {
   static const gr::BeamLook l = make_bolt();
+  return l;
+}
+
+const gr::BeamLook& wet_bolt_look() {
+  static const gr::BeamLook l = gr::wet_beam(bolt_look());
+  return l;
+}
+
+const gr::BeamLook& bfg_laser_look() {
+  static const gr::BeamLook l = [] {
+    gr::BeamLook a = make_bolt();
+    a.fork_chance = 0;
+    a.wander = 0.25f;  // a tight, crackling line: what it reaches is never in doubt
+    a.core_m = 0.02f;
+    a.glow_m = 0.12f;
+    for (int k = 0; k < 3; ++k) {
+      a.core_rgb[k] = 0.55f + 0.45f * kBfgRgb[k];
+      a.glow_rgb[k] = kBfgRgb[k] * kBfgRgb[k];
+    }
+    a.light_cd = a.hit_cd = a.root_cd = 0;  // the ball it leaves lights the room
+    a.attack_s = 0.01f;
+    a.release_s = 0.03f;
+    return a;
+  }();
   return l;
 }
 
@@ -471,12 +464,14 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
   const int billows = std::min(kBillows, kMinBillows + int(rnd(r, 0, kBillows - kMinBillows + 1)));
   const double throws = rnd(r, 0.7, 1.3) * (grenade ? kGrenadeThrows : 1);
   const bool varied = of == BlastOf::common || grenade || of == BlastOf::bare;
-  const double size = of == BlastOf::big    ? kBigBlast
-                      : of == BlastOf::huge ? kHugeBlast
-                      : varied              ? jitter
-                                            : 1;
+  const bool plasma = of == BlastOf::plasma || of == BlastOf::great_plasma;
+  const double size = of == BlastOf::big || of == BlastOf::great_plasma ? kBigBlast
+                      : of == BlastOf::huge                             ? kHugeBlast
+                      : varied                                          ? jitter
+                                                                        : 1;
   const gr::BlastLook& look = of == BlastOf::huge   ? huge_look()
                               : of == BlastOf::dark ? dark_look()
+                              : plasma              ? plasma_look()
                               : varied              ? pick
                                                     : blast_look();
   const gr::BlastLook& billow = grenade ? grenade_billow_look() : billow_look();
@@ -509,6 +504,10 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
     if (blasts) blasts->push_back(b);
   }
   if (!births || of == BlastOf::bare) return;
+  if (plasma) {  // its own shining motes, thrown clear of what it went off against
+    bfg_burst(p, normal, seed, births, of == BlastOf::plasma ? kPlasmaMotes : kGreatPlasmaMotes);
+    return;
+  }
   if (of == BlastOf::dark) {  // black specks drawn in to its heart from round it
     for (int i = 0; i < 120; ++i) {
       double d[3];
@@ -686,14 +685,6 @@ gr::MuzzleFire exhaust(const double p[3], const double dir[3], uint32_t seed, do
   const double l = std::sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
   for (int k = 0; k < 3; ++k) f.pose.up[k] = u[k] / l;
   return f;
-}
-
-void fire_trail(const double from[3], const double to[3], uint32_t seed, Particles* out) {
-  trail(from, to, seed, true, out);
-}
-
-void smoke_trail(const double from[3], const double to[3], uint32_t seed, Particles* out) {
-  trail(from, to, seed, false, out);
 }
 
 }  // namespace shooters_edge::effects

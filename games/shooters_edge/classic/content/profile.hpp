@@ -101,6 +101,10 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   // The other stems its numbered packs go by in the same folder, for a game whose programs each
   // have packs of their own (load_order.hpp says which one mounts them).
   std::span<const std::string_view> more_stems = {};
+  // The files a release keeps loose beside its packs that the game reads, by path under the base
+  // folder, lower case: the import copies them as they are. A loose file named here is the game's;
+  // any other is the player's own and stays behind.
+  std::span<const std::string_view> loose_files = {};
   // The asset kinds.
   AssetKind maps;
   AssetKind sounds;
@@ -209,6 +213,8 @@ inline constexpr MissionPack kQ3Packs[] = {
 
 // Return to Castle Wolfenstein's: the single player program's packs and the multiplayer one's.
 inline constexpr std::string_view kRtcwMoreStems[] = {"sp_pak", "mp_pak"};
+// Its HUD's and its servers' lines in French, German, Italian and Spanish, in no pack.
+inline constexpr std::string_view kRtcwLooseFiles[] = {"scripts/translation.cfg"};
 
 inline constexpr std::string_view kQ3MorePictures[] = {"icons/", "menu/", "ui/", "levelshots/"};
 
@@ -347,6 +353,7 @@ inline constexpr Profile kProfiles[] = {
         .pack_ext = ".pk3",
         .zip_ext = ".pk3",
         .more_stems = kRtcwMoreStems,
+        .loose_files = kRtcwLooseFiles,
         .maps = {"maps/", ".bsp"},
         .sounds = {"sound/", ".wav"},
         .models = {"models/", ".mdc"},

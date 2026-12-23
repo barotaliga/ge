@@ -5,7 +5,8 @@
 // other's; and on a device, a sea drawn over a sea floor fills the lower half of the frame with
 // water, darker than the sky over it, with no GPU error and no pipeline after the load; and the
 // water's pace puts its motion on a slower clock (a sea at 0.7 of it ten seconds in is the sea
-// seven seconds in); a pool hung over open air shows its underside to an eye under it.
+// seven seconds in); a pool hung over open air shows its underside to an eye under it;
+// a ceiling flush with the level hides the surface from an eye under the water.
 //
 // ge:summary Tests for the water's surface drawn: the detail band, a sea on a device
 // ge:keywords test render water detail-waves spectrum-tail slope-variance gpu sea chop level_over
@@ -547,6 +548,81 @@ TEST(a_pool_over_open_air_shows_its_underside_from_below) {
   int apart = 0;
   for (int k = 0; k < 3; ++k) apart += std::abs(int{closed[mid + k]} - int{under[mid + k]});
   CHECK(apart > 6);
+}
+
+// A ceiling flush with the water's level, looked up at from under the water: the waves lift the
+// surface to either side of it, and none of it may show through (a trough hangs under the ceiling,
+// where the depth test alone would draw it). The frame is the surface's own layer, so a ceiling
+// that hides it all is the frame a ceiling well under the level gives.
+TEST(a_ceiling_flush_with_the_level_hides_the_surface_from_below) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  constexpr uint32_t kW = 48, kH = 48;
+  ge::gpu::PipelineSet pipelines;
+  r::FrameTargets targets = r::create_targets(d, "test", kW, kH);
+  wgpu::Buffer uniforms =
+      r::make_buffer(d, "test.uniforms", sizeof(r::FrameUniforms), wgpu::BufferUsage::Uniform);
+  wgpu::BindGroupLayout layout = r::frame_layout(d);
+  r::Sky sky;
+  r::create_sky(d, pipelines, sky, uniforms, layout);
+  r::Water water;
+  r::create_water(d, pipelines, water, layout);
+  r::Post post;
+  r::create_post(d, pipelines, post, layout, wgpu::TextureFormat::RGBA8Unorm);
+  CHECK(pipelines.finish(d));
+  ge::gpu::end_load(d);
+  auto frame = r::frame_group(d, layout, uniforms, sky);
+  r::create_water_targets(d, water, targets);
+  gw::World world = sea(8);
+  gw::Body& b = world.bodies[0];
+  b.level = 1;
+  r::add_water_body(d, water, b);
+  wgpu::BindGroup pg = r::post_group(d, post, water.below_view);
+  r::FrameRecorder rec;
+  rec.init(d, "test.timer", 9);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  // The view straight up from 2 m under the level, at a ceiling `rise` m over the eye.
+  const auto shot = [&](double rise) {
+    r::FrameView v;
+    v.eye[0] = 256;
+    v.eye[1] = b.level - 2;
+    v.eye[2] = 256;
+    v.pitch = 1.5707963267948966;
+    v.sun_elevation = 0.5;
+    v.time_s = 3;
+    r::FrameUniforms staged{};
+    rec.begin_frame(d);
+    r::fill_uniforms(staged, v, kW, kH);
+    d.queue.WriteBuffer(uniforms, 0, &staged, sizeof staged);
+    r::prepare_sky(sky, v);
+    r::prepare_water(d, water, v);
+    wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+    // The ceiling: one depth over the whole view (reversed, no far plane).
+    wgpu::RenderPassDepthStencilAttachment depth{};
+    depth.view = targets.depth_view;
+    depth.depthLoadOp = wgpu::LoadOp::Clear;
+    depth.depthStoreOp = wgpu::StoreOp::Store;
+    depth.depthClearValue = static_cast<float>(v.near_m / rise);
+    wgpu::RenderPassDescriptor ceiling{};
+    ceiling.depthStencilAttachment = &depth;
+    e.BeginRenderPass(&ceiling).End();
+    r::encode_sky_tables(sky, pipelines, rec, e);
+    r::encode_sky(sky, pipelines, rec, e, targets, frame);
+    r::encode_water(water, pipelines, rec, e, targets, frame);
+    r::encode_post(post, pipelines, rec, e, frame, pg, out.view);
+    rec.end_frame(e);
+    wgpu::CommandBuffer c = e.Finish();
+    d.queue.Submit(1, &c);
+    rec.after_submit(d);
+    return ge::gpu::read_now(d, out).rgba;
+  };
+  const auto low = shot(1);    // well under the surface: nothing of it shows
+  const auto flush = shot(2);  // at the level
+  const auto high = shot(6);   // over it: the surface shows
+  CHECK(d.errors.load() == 0);
+  CHECK(low == flush);
+  CHECK(low != high);
 }
 
 // A pool off the screen costs nothing: no copy of the scene, no grid, no shore band; and leaving it

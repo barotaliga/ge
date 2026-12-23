@@ -66,6 +66,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -74,6 +75,7 @@
 #include "shooter/midair.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/world.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/defs/q2_pack.hpp"
@@ -636,6 +638,10 @@ struct Q2Gate {
   int max_spectators = 4;
 };
 
+struct Q2Server;
+// A line of the match log (classic/match_log.hpp) with the map's clock; nothing while it is off.
+void q2_logged(Q2Server& s, std::string_view line);
+
 struct Q2Server : RulesCommon {
   Q2ServerOptions opt;
   Q2Gate gate;
@@ -698,7 +704,10 @@ struct Q2Server : RulesCommon {
   int missile_models[kSqShotKinds] = {};    // by `SqShot`
   int loop_sounds[kSqLoops] = {};           // the loops a shot or a player carries, by `SqLoop`
   std::vector<std::string> obituaries;      // every death's line, in order (the tests, the lab)
-  std::vector<sh::Packet> rj_packets;       // a frame's packets as the rocket jump helper left them
+  // The match told line by line for statistics (classic/match_log.hpp): kept only while `on`,
+  // which the served game sets when `sv_matchlog` names a file (q2/net/q2_game_settings.cpp).
+  ge::classic::MatchLogText match_log;
+  std::vector<sh::Packet> rj_packets;  // a frame's packets as the rocket jump helper left them
   Q2Drop drops[kQ2Drops];
   // Ground Zero's tag game (q2_gz_tag.cpp): the token's holder (-1 none), his kills toward the next
   // quad, and when a dropped token is moved to a far start (0 not due) and whether it was.

@@ -40,7 +40,7 @@ struct HandRead {
   double up_right = 0, right_right = 0, up_left = 0, right_left = 0;
 };
 
-void add(HandRead& a, const HandRead& h) {
+inline void add(HandRead& a, const HandRead& h) {
   a.ticks += h.ticks;
   a.sweeps += h.sweeps;
   a.level += h.level;

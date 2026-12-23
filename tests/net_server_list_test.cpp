@@ -7,7 +7,7 @@
 //
 // ge:summary Test: the server list: LAN, masters and named servers, pings, retries, view, cap
 // ge:keywords test net server-list status-query master-server lan broadcast ping retry filter sort
-// ge:keywords own-masters sv-master beat
+// ge:keywords own-masters sv-master beat second-question
 // ge:skill net testing
 #include "net/server_list.hpp"
 
@@ -75,9 +75,25 @@ ServerQuery toy() {
   return {toy_query, toy_read, toy_master, toy_read_master, protocol_id("toy", 1)};
 }
 
+// The second question: `+` answered `=key|value`.
+size_t toy_more(uint8_t* out, size_t cap) {
+  if (cap < 1) return 0;
+  out[0] = '+';
+  return 1;
+}
+
+bool toy_read_more(const uint8_t* data, size_t size, ServerKeys& out) {
+  const std::string text(reinterpret_cast<const char*>(data), size);
+  const size_t bar = text.find('|');
+  if (text.empty() || text[0] != '=' || bar == std::string::npos) return false;
+  out = {{text.substr(1, bar - 1), text.substr(bar + 1)}, {"map", "the second's"}};
+  return true;
+}
+
 struct Toy {
   Transport t;
   std::string reply;
+  std::string more;  // its answer to the second question ("": it does not know it)
 };
 
 struct ToyMaster {
@@ -115,7 +131,8 @@ struct World {
       sim_advance(net, now);
       for (Toy& s : servers) {
         while (transport_receive(s.t, buf, sizeof buf, from_addr, now) >= 0) {
-          std::string r = "!" + s.reply;
+          if (buf[0] == '+' && s.more.empty()) continue;
+          std::string r = buf[0] == '+' ? "=" + s.more : "!" + s.reply;
           transport_send(s.t, from_addr, reinterpret_cast<const uint8_t*>(r.data()), r.size(), now);
         }
       }
@@ -302,6 +319,46 @@ TEST(server_list_asks_a_lossy_server_again) {
     CHECK(e.tries >= 1);
   }
   CHECK(found);
+}
+
+TEST(a_second_question_adds_its_words_and_changes_nothing_else) {
+  World w;
+  w.add_server(20, "knows|halls|ffa|1|8", 20);
+  w.add_server(21, "does not|halls|ffa|1|8", 20);
+  w.servers[0].more = "rule|1";
+  open_sim_transport(w.bt, w.net, sim_address(1, 5000));
+  ServerListConfig cfg;
+  cfg.servers = {sim_address(20, kPort), sim_address(21, kPort), sim_address(29, kPort)};
+  ServerQuery q = toy();
+  q.more = toy_more;
+  q.read_more = toy_read_more;
+  server_list_init(w.list, cfg, q, w.bt);
+  server_list_refresh(w.list, 0);
+  w.run(5000, 60000);
+  const ServerEntry& knows = w.list.entries[0];
+  const ServerEntry& mute = w.list.entries[1];
+  const int ping = knows.ping_ms;
+  CHECK(knows.answered && knows.info.keys.size() == 2);  // listed before the second answer
+  w.run(65000, 1000000);
+  CHECK(knows.ping_ms == ping);
+  CHECK((knows.info.keys ==
+         ServerKeys{{"map", "halls"}, {"mode", "ffa"}, {"rule", "1"}}));  // the first's map stays
+  CHECK(!server_list_done(w.list, 1000000));
+  w.run(1005000, 4000000);
+  CHECK(server_list_done(w.list, 4000000));  // the one that never answers it is given up
+  CHECK(mute.answered && mute.info.keys.size() == 2 && mute.more.tries == cfg.tries);
+  CHECK(w.list.stats.more_queries == 4 && w.list.stats.more_replies == 1);
+  CHECK(w.list.stats.foreign == 0);
+  CHECK(!w.list.entries[2].answered && w.list.entries[2].more.tries == 0);  // silent: not asked
+
+  // The live update asks both again; the words stay until the new ones come.
+  w.servers[0].more = "rule|0";
+  server_list_requery(w.list, 0);
+  w.run(4005000, 4060000);
+  CHECK(knows.info.keys.size() == 3 && knows.info.keys[2].second == "1");
+  CHECK(server_list_done(w.list, 4060000));
+  w.run(4065000, 5000000);
+  CHECK(knows.info.keys.size() == 3 && knows.info.keys[2].second == "0");
 }
 
 TEST(server_list_keeps_at_most_its_cap) {

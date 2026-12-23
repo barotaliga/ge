@@ -82,11 +82,16 @@
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
+#include "lab/png.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/gen3_map_switches.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_fx.hpp"
+#include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/own_body.hpp"
@@ -99,6 +104,7 @@
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
+#include "shooters_edge/q3/client/q3_demo_fx.hpp"
 #include "shooters_edge/q3/client/q3_effects.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
@@ -488,6 +494,7 @@ struct Act {
   // host's clock and his commands every 13, so this moves the one against the other: how long
   // after he fires the rules' next frame comes, which the game's frame does not say either.
   int32_t frames_ahead = 0;
+  bool marks = false;  // the marks his hits leave are kept (`--shared=1` draws them)
 };
 
 bool act_of(const std::string& line, Act& act, std::string& error) {
@@ -705,7 +712,9 @@ bool rules_acted(const ge::brush::Map& map, const lm::View& v, int32_t at_ms, co
                 frame.scene.figures.end());
     frame.scene.figures.front().own = false;
     cl::q3_effects_show(live, now, frame.scene);
-    for (cl::Q3SceneEffect& effect : frame.scene.effects) effect.mark = cl::Q3Mark::none;
+    cl::q3_scene_lines(frame.scene);  // a held bolt, a shotgun's pellets
+    if (!act.marks)
+      for (cl::Q3SceneEffect& effect : frame.scene.effects) effect.mark = cl::Q3Mark::none;
     any_kept = true;
     frames.push_back(std::move(frame));
     return true;
@@ -900,6 +909,31 @@ struct LookRun {
   const char* word;   // the look's name: classic is vid_classic 1
   const char* title;  // in a caption
 };
+// The shared effects run over a figure's frames as the window runs them over a recording's
+// (demo_fx.hpp): each frame's shots, hits and blasts taken off its scene and stepped.
+struct SharedFx {
+  SharedFx(const cl::SearchPath& files, const shooters_edge::look::Picture& look) {
+    state.on = cl::fx_switches(look);
+    std::vector<std::string> faults;
+    cl::load_effects(files, book, faults);
+    state.book = &book;
+    stream.module = cl::client_module("q3");
+  }
+  void step(const cl::Q3Scene& scene, const cl::LoadedMap* map, const cl::WorldModels& models,
+            const ge::render::FrameView& view, double dt, cl::FxFrame& out) {
+    shots.missiles.clear();
+    cl::q3_scene_fx(scene, shots);
+    state.models = &models;
+    cl::demo_fx_scene(stream, shots, map, view, taken);
+    cl::step_fx(taken, state, view.time_s, dt, out);
+  }
+  cl::DemoState stream;
+  cl::DemoFx shots;
+  cl::FxScene taken;
+  cl::FxState state;
+  ge::particles::Book book;
+};
+
 constexpr LookRun kLooks[2] = {{"classic", "classic", "THE CLASSIC PICTURE (QUALITY 0)"},
                                {"modern", "modern", "THE MODERN LOOK"}};
 
@@ -995,6 +1029,7 @@ void run(gl::Lab& lab) {
       return;
     }
     act.ms = int32_t(lab.arg_num("act-ms"));
+    act.marks = lab.arg_num("shared") != 0;
     act.game_type = int32_t(lab.arg_num("gametype"));
     act.team_arena = shooters_edge::server::q3_team_arena_folder(lab.arg("game"));
     act.legs_ms = int32_t(lab.arg_num("legs-ms"));
@@ -1043,6 +1078,8 @@ void run(gl::Lab& lab) {
   std::vector<Acted> acted(views.size());
   std::vector<Timed> timed(views.size());
   bool by_rules = lab.arg_num("rules") != 0 || !acting.empty();
+  // Doors and lifts named to the world and stood nowhere are left out of it.
+  const bool bare = !by_rules && lab.arg_num("movers") == 0;
   for (size_t k = 0; by_rules && k < views.size(); ++k) {
     const double at_s = seconds > 0 ? seconds : views[k].eye.seconds;
     if (!acting.empty()) {
@@ -1130,20 +1167,26 @@ void run(gl::Lab& lab) {
     said.cvars().set("sv_cheats", "1", ge::console::Source::code);
     cl::add_q3_fx_cvars(said.cvars(), picture.q3fx);
     ge::classic::add_gen3_map_cvars(said.cvars(), picture.q3fx);
+    // The classic look is classic mode: what it holds (r_fire_speed) is at the original's.
+    if (l == &kLooks[0]) ge::classic::hold_classic_mode(said.cvars(), true);
     said.execute(lab.arg("fx"));
-    // The game's own rockets, blasts, hits, blood, cases, muzzle and teleport flashes: this lab
-    // runs no shared effects loop to draw the enhanced ones (r_trails, r_explosions, r_hits,
-    // r_blood, r_shells, r_muzzleflash_smoke, r_warps, r_decals' glowing melts, r_respawns'
+    // `--shared=1`: the shared effects run over a figure's frames in the modern look, as in the
+    // window. Without it, the game's own rockets, blasts, hits, blood, cases, muzzle and teleport
+    // flashes: no shared effects loop runs to draw the enhanced ones (r_trails, r_explosions,
+    // r_hits, r_blood, r_shells, r_muzzleflash_smoke, r_warps, r_decals' glowing melts, r_respawns'
     // holograms, r_beams' bolt, r_bubbles' bubbles) in their place, whatever the console above set;
     // nor the maps' own flares (r_flares), which go with the look asked for, not the world's.
-    picture.ce.trails = picture.ce.explosions = picture.ce.hits = picture.ce.blood =
-        picture.ce.shells = picture.ce.muzzles = picture.ce.warps = picture.ce.decals =
-            picture.ce.respawns = picture.ce.beams = picture.ce.bubbles = picture.ce.flares = false;
+    const bool shared = act.marks && l == &kLooks[1];
+    if (!shared)
+      picture.ce.trails = picture.ce.explosions = picture.ce.hits = picture.ce.blood =
+          picture.ce.shells = picture.ce.muzzles = picture.ce.warps = picture.ce.decals =
+              picture.ce.respawns = picture.ce.beams = picture.ce.bubbles = false;
+    picture.ce.flares = false;
     picture.lamp_glows = lab.arg_num("glows") != 0;
     const auto began = std::chrono::steady_clock::now();
     cl::ModelLoad models;
     if (things || !acting.empty()) models.figures = figures;
-    if (by_rules) models.names = names;
+    if (by_rules || bare) models.names = names;
     if (by_rules && !stood.empty()) models.listed = stood.back().models;
     const auto tracer = std::make_unique<ge::brush::BrushTracer>(map->bsp.map);
     cl::WorldDrawPtr world =
@@ -1189,14 +1232,31 @@ void run(gl::Lab& lab) {
       cl::draw_q3_view_border(overlay, border_art, share, int(w), int(h));
       // A figure acting: every frame the rules played before the kept one, so the window's own
       // clock has run its clips from where the rules started them.
+      SharedFx effects_of(files, picture);
+      const auto share_fx = [&](const cl::Q3Scene& s, const ge::render::FrameView& seen,
+                                double dt) {
+        if (shared) effects_of.step(s, map.get(), cl::world_models(*world), seen, dt, fx);
+      };
       for (const Stood& before : played[size_t(&v - views.data())]) {
+        ge::render::FrameView seen = view;
+        seen.time_s = double(before.scene.time_ms) * 0.001;
+        share_fx(before.scene, seen, 0.013);
         fx.models = before.movers;
         fx.q3 = &before.scene;
-        ge::render::FrameView earlier = view;
-        earlier.time_s = double(before.scene.time_ms) * 0.001;
-        cl::draw_world(d, *world, earlier, fx, nullptr, 0.013, overlay, out.view);
+        cl::draw_world(d, *world, seen, fx, nullptr, 0.013, overlay, out.view);
+        // `--film=1`: every other frame of the act kept whole, to make a video of.
+        const auto k = size_t(&before - played[size_t(&v - views.data())].data());
+        if (lab.arg_num("film") != 0 && k % 2 == 0) {
+          const ge::gpu::Image f = ge::gpu::read_now(d, out);
+          lab.attach(id + "-" + std::to_string(1000 + k / 2).substr(1) + ".png",
+                     gl::encode_png(gl::Picture{int(f.width), int(f.height), f.rgba}),
+                     Det::measured);
+        }
       }
-      if (by_rules) fx.models = held.movers;
+      if (by_rules) {
+        share_fx(scene, view, 0.013);
+        fx.models = held.movers;
+      }
       // The frames before it: a tenth of a second apart while only a burst body's pieces fly,
       // a twentieth from when the shots strike. What a missile or a piece leaves behind it is
       // made as it flies.
@@ -1210,7 +1270,7 @@ void run(gl::Lab& lab) {
         earlier.time_s = at_s - double(lead) * 0.001;
         cl::draw_world(d, *world, earlier, fx, nullptr, 1.0 / 20, overlay, out.view);
       }
-      if (things || by_rules) fx.q3 = &scene;
+      if (things || by_rules || bare) fx.q3 = &scene;
       // Twice: the modern frame's history (its exposure, its temporal filter) settles on the eye.
       for (int pass = 0; pass < (l == &kLooks[0] ? 1 : 2); ++pass)
         cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
@@ -1438,9 +1498,18 @@ const gl::LabSpec kSpec{
       "1: the game's own rules run to each view's moment with a player stood at it, and the "
       "frame carries what they hold (doors, lifts and platforms where they are then; with "
       "--things=0 the map's items too); 0: the map alone, its doors and lifts at rest"},
+     {"movers", "1",
+      "with --rules=0: 0 leaves the map's doors, lifts and buttons out, as the original draws it "
+      "with its entities off (r_drawentities 0)"},
      {"gametype", "0",
       "the game the rules play (g_gametype): 0 free for all, 4 capture the flag (a flag stands "
       "in no other)"},
+     {"shared", "0",
+      "with --figure: 1: the modern look's shared effects run over his frames, as in the window "
+      "(the rounds' strikes, trails, bolts, cases and marks); 0: the game's own"},
+     {"film", "0",
+      "with --figure: 1: every other frame of the act kept whole, <view>-<look>-<n>.png, to make a "
+      "video of (`--act-ms` how long)"},
      {"figure", "",
       "a figure doing something in the game (sarge), or a whole figure's line with its head, side "
       "and team (james/default|*james/default|red|Stroggs): the rules' own player, seen from the "

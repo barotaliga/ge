@@ -650,6 +650,13 @@ row M48). Three questions decide how it looks, and each has one answer in one fi
   strongest eight at the grip are kept, a floor keeps a gun in the dark a silhouette, and the
   surface is a wrapped Lambert with a Blinn highlight.
 
+Shooter's Edge's walls multiply their map's painted light in the display's values, so a tenth of
+the light is next to black on them. Its held weapon is brought to the same
+(`games/shooters_edge/client/held_light.hpp:held_as_walls`), a channel at a time, with the least
+light at 0.01 of white. A lamp throws on it what the map's light builder had it throw on a wall
+there, taken out of the floor's light that already holds it. In the living light (`r_living`), where
+walls and weapon are both lit as light is, a material weapon is held under `kHeldLivingMost` whites.
+
 **The draw** is two passes into one target: the world, then the depth cleared and the gun drawn
 through its own lens, so it is never cut by a wall it is pushed into and a wide view does not
 stretch it. `raster.hpp` is the CPU reference every lab draws with (`viewmodel`, on the stage's
@@ -2418,7 +2425,8 @@ resolve stays.
 
 **Frame generation** (`vid_framegen`, M105i, `render/frame_gen.hpp`) shows a made frame between
 two drawn ones. MetalFX's interpolator makes it where the GPU has one; the engine's own compute
-passes (`render/frame_interp.hpp`) make it on every other GPU, and `frame_gen_maker` says which.
+passes (`render/frame_interp.hpp`) make it on every other GPU, and everywhere with
+`vid_framegen 2`; `frame_gen_maker` says which, and so does the window's log line.
 The engine's maker throws each drawn frame's depth and motion half-way along the motion into cells
 of 2 x 2 pixels, the nearest surface winning. A cell nothing reached takes the surface behind its
 neighbours. Each pixel then reads both frames at its place in them: both where both show its
