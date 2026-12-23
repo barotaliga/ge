@@ -646,6 +646,7 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
     br.spawn_angles = de.angles;
     bridges.push_back(br);
   }
+  map_nav_parts::turned_floors(s, spec, tracer, blocks, world, bridges);
   // The walls a name switches on that start off and are plates: a floor where the map drew them,
   // shut till lit.
   for (const sb::EntityBlock& b : blocks) {
@@ -1296,7 +1297,8 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     const sh::Vec3f shift = br.floor || br.turns ? sh::Vec3f{} : br.spawn - br.out_at;
     const sh::Vec3f lo = ab.min - shift - sh::Vec3f{16, 16, 0},
                     hi = ab.max - shift + sh::Vec3f{16, 16, 0};
-    for (size_t n = 0; n < out.graph.nodes.size(); n++) {
+    if (br.ramp) map_nav_parts::turned_floor_nodes(out.world, out.graph, br);
+    for (size_t n = 0; n < out.graph.nodes.size() && !br.ramp; n++) {
       const sh::Vec3f o = out.graph.nodes[n].origin;
       if (o.x >= lo.x && o.x <= hi.x && o.y >= lo.y && o.y <= hi.y && o.z >= hi.z &&
           o.z <= hi.z + 40)

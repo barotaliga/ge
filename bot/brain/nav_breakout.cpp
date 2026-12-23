@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "shooter/framemove.hpp"
+#include "shooterbots/nav_columns.hpp"
 
 namespace ge::shooterbots {
 
@@ -104,9 +105,21 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
     }
     taken.push_back(to);
     out.tried++;
-    for (const NavKind kind : {NavKind::drop, NavKind::jump}) {
+    // Without the room to run up, a hop first: one step and the jump, as off a rim 16 wide along a
+    // wall (e3m7's lava room: the run's jump was lined up for in the wall behind to the end of the
+    // map). The run stays the last resort: run up to across the line, a wider rim can still make it.
+    struct Try {
+      NavKind kind;
+      float speed;
+    };
+    const Try tries[] = {{NavKind::drop, 0},
+                         {NavKind::jump, kHopRun},
+                         {NavKind::jump, kShortRun},
+                         {NavKind::jump, move.maxspeed}};
+    const bool room = room_to_run_up(world, from, to, g.set.run_up);
+    for (const auto& [kind, speed] : tries) {
+      if (room && (speed == kHopRun || speed == kShortRun)) continue;
       out.proofs++;
-      const float speed = kind == NavKind::jump ? move.maxspeed : 0;
       std::vector<Vec3f> path;
       const NavProof pr = prove_link(world, move, from, to, kind, speed, proof, &path);
       const int32_t q = landed(pr, p.from);

@@ -234,7 +234,11 @@ const ge::shooterbots::MapBook& book() { return bots::built_map_book(); }
 bool nav_move(const SquadClient& c, sh::MoveSettings& out) {
   const auto* q = dynamic_cast<const Q2SquadClient*>(&c);
   if (q == nullptr) return false;
-  out = ge::shooterbots::q2_nav_move(q->d.state.air_accelerate);
+  const auto& d = q->d;
+  out = ge::shooterbots::q2_nav_move(d.state.air_accelerate);
+  if (d.last_frame >= 0)
+    if (const int pull = d.views[static_cast<size_t>(d.last_frame & 15)].gravity; pull > 0)
+      out.gravity = static_cast<float>(pull);
   return true;
 }
 

@@ -166,6 +166,9 @@ struct PilotSettings {
   // deep fall) the forward key is this share of the run's (0: the whole run). The campaign's bots
   // walk e1m6's zigzag beam at half the run; at the full run they cut its corners and fell off.
   float lip_walk = 0;
+  // `fallwalk`: beside a deep fall (a balcony, an open climb), or running at one, the forward key
+  // is this share of the run's (0: the whole run), so its turns are made and a shove is stood.
+  float fall_walk = 0;
   // `curvekeys`: the keys are a keyboard's (a caller's, held on `curve_keys`): the run to a gap's
   // lip rolled out as keys, forward and the side key full at once a command late, not through the
   // hands' slew of the side axis.
@@ -669,6 +672,8 @@ struct Pilot {
   bool brink_free = false;   // this command's keys are a flight the move proved: no brink guard
   bool no_jump = false;      // a hop's jump asked for and not to be pressed: its latched key let go
   bool harm_jump = false;    // the jump lined up, run at or flown goes over lava or slime
+  bool ledge = false;        // walking beside a deep fall (`fall_walk`): eyes on the way
+  double ledge_s = -1e9;     // when last on the ground there (`clock_s`)
   Vec3f harm_from, harm_to;  // the jump last looked at for that, and what was found
   bool harm_far = false;
   bool deep_jump = false;  // or over a deep pit

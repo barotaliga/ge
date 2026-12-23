@@ -46,6 +46,7 @@ constexpr float kInTimeAt = 48;      // at a place in time for the button's door
 constexpr float kButtonClose = 320;  // at a button's spot this near, he presses it, units
 constexpr double kPressFor_s = 4;    // and gives the press this long
 constexpr float kWayShotFrom = 600;  // (`complete`) a secret wall is shot from this near, units
+constexpr double kWayStands_s = 1.5;  // a lift stood on this long without starting wants its button
 constexpr double kWayRide_s = 12;    // the longest ride a plan holds through, s
 constexpr float kWayAfloat = 768;    // how far the plan looks for a node to start from in the air
 
@@ -166,14 +167,19 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   if (w.plan_at >= 0 && t - w.plan_at < kWayPlan_s) return;
   // Riding a mover the plan holds (on its way up, the nearest node is the plat's own, whose links
   // reach nothing: e1m3's plat, planned away from at every half second, walked him off mid-ride
-  // for minutes), at most kWayRide_s.
+  // for minutes), at most kWayRide_s. So does one climbing a ladder: no node is near halfway up
+  // it either, and he let go of fact1's long one each time a new plan came, falling 400 units.
   const sh::Edict& me_e = s.sv.edicts[static_cast<size_t>(me)];
-  const bool riding = f.bot.pilot.pilot.mode == sb::PilotMode::ride &&
-                      (me_e.flags & sh::kFlagOnGround) != 0 && me_e.groundentity > 0 &&
-                      f.objective >= 0;
+  const sb::Pilot& mine = f.bot.pilot.pilot;
+  const bool carried = mine.mode == sb::PilotMode::ride &&
+                       (me_e.flags & sh::kFlagOnGround) != 0 && me_e.groundentity > 0;
+  const bool riding = (carried || mine.climbing) && f.objective >= 0;
   if (!riding) w.ride_since = -1;
   if (riding && w.ride_since < 0) w.ride_since = t;
-  if (riding && t - w.ride_since < kWayRide_s) return;
+  // On a lift that stands under him he plans again soon: it may want its button (below).
+  const bool stands =
+      carried && s.sv.edicts[static_cast<size_t>(me_e.groundentity)].velocity.z == 0;
+  if (riding && t - w.ride_since < (stands ? kWayStands_s : kWayRide_s)) return;
   w.plan_at = t;
   w.stats.plans++;
   // Where he stands now is explored.
@@ -232,6 +238,14 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
                 : pressed || all || ((bs.doors.empty() || bs.counted) && st.done && !in_pad);
       if (now && !st.done) w.stats.steps_done++;
       st.done = now;
+      // Its door stands open from the start and nobody has shut it yet: not a button pressed once
+      // and let go of (city1's gate, shut behind him by the trigger before it: the button that
+      // opens it again was never gone to).
+      st.unshut = now && !pressed &&
+                  std::any_of(bs.doors.begin(), bs.doors.end(), [&](int d) {
+                    return std::any_of(w.closers.begin(), w.closers.end(),
+                                       [&](const WayThrough::Closer& c) { return c.door == d; });
+                  });
       // One that blows the place up, pressed, is let go of at once: the poke's hold on it kept him
       // at biggun's for 3 s of the 22 he has to get out. So is one shot open: the hold kept him
       // still before hangar1's secret wall through the 3 s it stood open, and it shut on him.
@@ -579,9 +593,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   for (WayStep& st : w.steps) {
     // A thing on the way, done: said as a chart's line (a chart is written from the runs that got
     // out).
-    if (w.log && st.done && !st.ever && (st.opens || st.kind == WayKind::key || way_exit(st)))
+    if (w.log && st.done && !st.ever && !st.unshut &&
+        (st.opens || st.kind == WayKind::key || way_exit(st)))
       w.log->push_back("  way: " + way_chart_line(f, st));
-    st.ever = st.ever || st.done;
+    st.ever = st.ever || (st.done && !st.unshut);
   }
   // (A party: party.hpp) what a mate holds is not his while he has work of his own.
   const auto mate_has = [&](const WayStep& st) {
@@ -710,6 +725,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     int32_t lift = -1;
     if (pp.mode == sb::PilotMode::wait && pp.wait_s > kWayCall_s && pp.k + 1 < pp.route.size())
       lift = g.nodes[static_cast<size_t>(pp.route[pp.k + 1])].mover;
+    // Or one he stands on, waiting to be carried, whose button is aboard (e3m4's lift to its upper
+    // floor stood under him for minutes, its button on the wall beside him).
+    const bool on_it = stands && riding && t - w.ride_since >= kWayStands_s;
+    if (on_it) lift = me_e.groundentity;
     // Only one standing still at the top of its travel (a plat on its way down is waited for).
     const sb::NavMover* lm = nullptr;
     for (const sb::NavMover& mv : g.movers)
@@ -717,7 +736,8 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     if (lm != nullptr) {
       const sh::Edict& le = s.sv.edicts[static_cast<size_t>(lift)];
       const float up = le.absmin.z - lm->absmin.z;
-      if (up < lm->travel.z - 2 || up > lm->travel.z + 2 || le.velocity.z != 0) lm = nullptr;
+      const bool top = up >= lm->travel.z - 2 && up <= lm->travel.z + 2;
+      if ((!top && !on_it) || le.velocity.z != 0) lm = nullptr;
     }
     if (lm == nullptr) lift = -1;
     for (size_t k = 0; lift >= 0 && k < w.steps.size(); k++) {

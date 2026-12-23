@@ -422,7 +422,7 @@ void run(gl::Lab& lab) {
                "healed: his/helpers' in his need",
                "armour in his need",
                "left to him",
-               "stranded"};
+               "stranded leader/helper/pinned"};
   int keys = 0, keys_taken = 0, goals = 0, goals_found = 0, finished = 0, maps_played = 0;
   int killed = 0, monsters = 0, secrets_found = 0, secrets = 0;
   bool unit_done = false;
@@ -484,7 +484,9 @@ void run(gl::Lab& lab) {
              ge::core::num::to_fixed(m.leader_healed, 0) + "/" +
                  ge::core::num::to_fixed(m.helper_heal_needed, 0),
              ge::core::num::to_fixed(m.helper_armour_needed, 0),
-             std::to_string(m.helper_left_items), std::to_string(m.helper_strand_kills)});
+             std::to_string(m.helper_left_items),
+             std::to_string(m.leader_strand_kills) + "/" + std::to_string(m.helper_strand_kills) + "/" +
+                 std::to_string(m.pinned_kills)});
       for (const std::string& line : m.plan) notes.emplace_back(m.name, line);
       if (!lab.arg("track").empty()) {
         // The track holds a point every 0.2 s (bot/q2/runs/q2_unit.hpp); --track=1 notes one a

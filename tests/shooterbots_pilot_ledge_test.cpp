@@ -15,6 +15,7 @@
 #include "bot/brain/look_ahead.hpp"
 #include "bot/brain/pilot.hpp"
 #include "bot/brain/pilot_rim.hpp"
+#include "bot/brain/pilot_step_parts.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
@@ -110,6 +111,69 @@ TEST(a_ledge_is_kept_only_as_far_down_as_the_way_goes) {
   CHECK(kept(level, sb::PilotMode::jump, false) == 0);
 }
 
+TEST(a_run_up_a_stair_off_its_open_top_is_braked) {
+  // Sixteen steps up to a lip 328 over the floor: swept level from the stair, the next steps' faces
+  // stop his box, and the fall past the top is never seen.
+  Bench b;
+  std::vector<sh::Brush> brushes = {box({-1024, -1024, -264}, {1024, 1024, -200})};
+  for (int i = 0; i < 16; i++) {
+    const float x = -256 + 16.f * static_cast<float>(i);
+    brushes.push_back(box({x, -128, -200}, {x + 16, 128, 8.f * static_cast<float>(i + 1)}));
+  }
+  b.start(brushes);
+  const sb::NavGraph g = steps(0);
+  const sh::Vec3f by_the_top{-33, 0, 24 + 8 * 15 + 1}, run{400, 0, 200};
+  sh::MoveCmd c;
+  const sb::BrinkGuard guard =
+      sb::brink_guard(b.sv, g, -1, by_the_top, run, c, false, {}, {.late_s = 0.12f, .drop = 48});
+  CHECK_MSG(guard.changed && c.forward < 0, "the fall at the head of a climb was not seen");
+}
+
+TEST(beside_a_deep_fall_he_walks_where_the_game_asks_for_it) {
+  const Beam beam(64);  // a walkway 128 wide, 192 over the pit's floor
+  sb::Pilot p;
+  p.g = &beam.g;
+  const auto pace = [&](sh::Vec3f from, sh::Vec3f to, sh::Vec3f velocity) {
+    const int a = sb::nav_nearest(beam.g, from), b = sb::nav_nearest(beam.g, to);
+    sb::NavLink l;
+    l.to = b;
+    p.route = {a, b};
+    p.k = 0;
+    sb::PilotSense s;
+    s.origin = from;
+    s.velocity = velocity;
+    s.onground = true;
+    s.world = &beam.world;
+    return sb::pilot_parts::eased_pace(p, s, l, nullptr);
+  };
+  CHECK(pace({200, 32, 24}, {264, 32, 24}, {320, 0, 0}) == 1);  // asked for nothing
+  p.set.fall_walk = 0.6f;
+  CHECK(pace({200, 32, 24}, {264, 32, 24}, {320, 0, 0}) == 0.6f);    // the fall at his side
+  CHECK(pace({-300, 0, 24}, {-236, 0, 24}, {320, 0, 0}) == 1);       // the floor all round him
+  CHECK(pace({-60, 200, 24}, {-60, 136, 24}, {320, 0, 0}) == 0.6f);  // and running at it
+}
+
+TEST(a_pocket_a_little_too_deep_to_step_out_of_is_jumped_out_of) {
+  const auto hops = [](float under, float stood_s) {
+    sb::NavGraph g = steps(0);
+    sb::Pilot p;
+    p.g = &g;
+    p.route = {0, 1, 2};
+    p.k = 0;
+    p.mode = sb::PilotMode::walk;
+    p.best_s = 10;
+    sb::PilotSense s;
+    s.origin = {-20, 0, 24 - under};
+    s.onground = true;
+    sb::pilot_parts::Want w;
+    return sb::pilot_parts::hop_out(p, s, 10 + stood_s, w) && w.jump && w.forward == 1;
+  };
+  CHECK_MSG(hops(24, 1), "he stands in a pocket 24 deep for good");
+  CHECK(!hops(24, 0.1f));  // no nearer for a moment first
+  CHECK(!hops(16, 1));     // a stair's step is walked
+  CHECK(!hops(60, 1));     // no jump rises so far
+}
+
 TEST(the_aim_along_a_beam_over_lava_is_moved_off_its_rim) {
   // Eight units of floor each side of the middle for the feet: the aim goes to the middle.
   const Beam beam(8);
@@ -157,6 +221,19 @@ TEST(a_platform_that_rises_through_the_floor_lifts_who_stands_over_it) {
   CHECK(g.nodes[0].links == 1 && g.nodes[1].links == 0);
   const sb::NavLink& l = g.links[static_cast<size_t>(g.nodes[0].first_link)];
   CHECK(l.to == 2 && l.kind == sb::NavKind::ride && l.mover == 7 && l.stop == 1);
+}
+
+TEST(a_player_hung_on_a_ladder_under_his_way_goes_up_it) {
+  PilotSense s;
+  s.origin = {0, 0, 40};
+  s.onground = false;
+  CHECK(hangs_on_ladder(s, {8, 0, 64}));
+  CHECK(!hangs_on_ladder(s, {8, 0, 24}));  // his way goes down: he lets go
+  s.velocity = {0, 0, -80};
+  CHECK(!hangs_on_ladder(s, {8, 0, 64}));  // falling past
+  s.velocity = {};
+  s.waterlevel = 2;
+  CHECK(!hangs_on_ladder(s, {8, 0, 64}));  // afloat
 }
 
 TEST(a_run_across_a_beam_s_mouth_is_braked_before_its_edge) {

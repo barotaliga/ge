@@ -293,6 +293,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     p.hop_air_s = p.clock_s;
   see_movers(p, s);
   if (!leaping_mode(p.mode)) p.harm_jump = false;
+  p.ledge = false;
   p.crushing = over_him(p, s, kCrushNear) != nullptr;
   if (!p.crushing) {
     p.crush_try = 0;
@@ -1256,16 +1257,18 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         because = "swimming down onto the plat";
       }
     } else if (l.mover >= 0 && node(g, a).mover == l.mover && p.mode != PilotMode::air &&
-               p.clock_s - p.under_s > kUnderAgain_s && under_raised(p, s, l.mover) &&
+               p.clock_s - p.under_s > kUnderAgain_s &&
+               (under_raised(p, s, l.mover) || held_by_open_door(p, s, a)) &&
                plan_from(p, s) != a) {
       // A link across a raised plat's top with the player under it (carried past the node he
       // waited at): planned again from off it, never walked into its legs again and again. On the
       // lower deck of a car of two (e1m3's lift, raised, its lower floor level with the hall) the
-      // new plan is walked for a while: he planned at every command and stood there.
+      // new plan is walked for a while: he planned at every command and stood there. By an open
+      // door the same (e4m8's hall, for as long as the map ran).
       replanned = true;
       replan(p, s);
-      if (on_car_floor(s, l.mover)) p.under_s = p.clock_s;
-      because = "under a raised plat: plan again from off it";
+      if (on_car_floor(s, l.mover) || held_by_open_door(p, s, a)) p.under_s = p.clock_s;
+      because = "under a raised plat or on an open hatch: plan again from off it";
     } else if (!wet_wait && s.waterlevel >= 2 && !node(g, a).swim && A.z - s.origin.z > kFellIn &&
                p.mode != PilotMode::air && plan_from(p, s) != a) {
       // Fallen into the water off the link's start (knocked off e4m4's quay as he lined up for its
@@ -1749,6 +1752,11 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       target = lane_target(p, dt, t, aim);
       const bool foreseeing = p.set.ahead && s.world != nullptr && s.onground;
       if (foreseeing) target = aim_clear(p, *s.world, s.origin, ahead, aim, target);
+      const float eased = eased_pace(p, s, l, l2);
+      p.ledge = eased < 1 && p.set.fall_walk > 0;
+      if (p.ledge && s.onground) p.ledge_s = p.clock_s;
+      if (p.ledge)  // its corners turned at, not cut
+        target = corner_target(s, B, l2 != nullptr ? node(g, after_next).origin : B);
       if (p.set.rim_mid && s.onground && s.world != nullptr && l.kind == NavKind::walk)
         target = mid_floor(p, *s.world, s.origin, target);
       // A player standing on the way (`ahead_bodies`): round him, or wait where there is no room.
@@ -1794,9 +1802,10 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
                                           : "walking the route";
       // (`lipwalk`) Along a lip, and onto one, at a walk's pace: a run cuts a beam's corners and
       // falls off.
-      const bool lip_walk =
-          p.set.lip_walk > 0 && s.onground && (lip(p, l) || (l2 != nullptr && lip(p, *l2)));
-      if (lip_walk) w.forward *= p.set.lip_walk;
+      const bool lip_walk = eased < 1;
+      w.forward *= eased;
+      if (fall_onto(p, s, w)) because = "falling: onto the ledge below";
+      if (hangs_on_ladder(s, B)) w.jump = true, because = "hanging on a ladder: up off it";
       // (`walkmash`) A full run on dry ground, nothing ahead to brake for: forward and a strafe
       // key swapped every `mash_s`, the wish 45 degrees off the run on either side, so the ground
       // builds the speed past the run's (people spend a quarter of their time on the ground at
@@ -1847,6 +1856,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       if (d < p.best - 0.5f) {
         p.best = d;
         p.best_s = t;
+      } else if (hop_out(p, s, t, w)) {
+        because = "in a pocket under the way: jump out";
       } else if (t - p.best_s > p.set.stuck_s) {
         p.stats.stuck++;
         // No nearer on the way to a jump (its run-up walled in): a miss of that jump.

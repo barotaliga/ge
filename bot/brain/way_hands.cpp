@@ -139,6 +139,31 @@ void way_fall_steps(WayThrough& w, const MapNav& nav, const ge::shooterbots::Bot
   }
 }
 
+// A trigger hung over his head no higher than a jump reaches at the map's gravity (space's four over
+// the dish's pads, 300 units up where a jump rises 364: he stood on each pad for a second and
+// walked on, the way out shut for good): jumped straight up into from under it, the keys let go.
+static bool way_jump_into(const WayStep& st, const ge::shooterbots::BotView& s, int me,
+                          sh::MoveCmd& cmd) {
+  constexpr float kJumpSpeed = 270, kRise = 0.95f;  // a jump's speed, and as much of it counted on
+  if (st.kind != WayKind::trigger && st.kind != WayKind::secret) return false;
+  const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
+  const float up = st.lo.z - (e.origin.z + 32), gravity = s.sv.set.move.gravity;
+  if (e.health <= 0 || e.waterlevel > 0 || gravity <= 0 || up <= 0 ||
+      !touches({e.origin.x, e.origin.y, st.lo.z}, st.lo, st.hi))
+    return false;
+  const bool stands = (e.flags & sh::kFlagOnGround) != 0;
+  if (stands && up > kRise * kJumpSpeed * kJumpSpeed / (2 * gravity)) return false;
+  if (!stands && e.velocity.z <= 0) return false;
+  const sh::Vec3f top{e.origin.x, e.origin.y, e.origin.z + up};
+  if (sh::trace_move(s.sv, e.origin, sh::kPlayerMins, sh::kPlayerMaxs, top, sh::kTraceNoMonsters,
+                     me)
+          .fraction < 1)
+    return false;
+  cmd.forward = cmd.side = 0;
+  if (stands) cmd.buttons |= sh::kButtonJump;
+  return true;
+}
+
 void way_reach_in(WayThrough& w, const MapNav& nav, const ge::shooterbots::BotView& s, int me,
                   sh::MoveCmd& cmd) {
   const ge::shooter::WorldEntity& self_e = s.world.entities[static_cast<size_t>(me)];
@@ -178,7 +203,9 @@ void way_reach_in(WayThrough& w, const MapNav& nav, const ge::shooterbots::BotVi
   }
   if (w.step < 0) return;
   const WayStep& st = w.steps[static_cast<size_t>(w.step)];
-  if (!st.reach_in || st.done || st.node < 0) return;
+  if (st.done || st.node < 0) return;
+  if (way_jump_into(st, s, me, cmd)) return;
+  if (!st.reach_in) return;
   if (!st.crawl.empty()) {
     size_t k = 0;
     const float d = next_on(st.crawl, k);

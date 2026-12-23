@@ -100,6 +100,8 @@ void worldspawn(A& q) {
   q.set_g(g_intermission_running, 0);
   q.set_ge(g_next_map, q.s(s_empty));
   q.set_ge(g_finale_words, q.s(s_empty));
+  // Ziggurat Vertigo hangs in the void: an eighth of the pull everywhere else.
+  q.cvar_set(q.s(s_sv_gravity), q.s(q.is(q.mapname(), "e1m8") ? s_g100 : s_g800));
   player_precache(q);
   weapon_precache(q);
   item_precache(q);

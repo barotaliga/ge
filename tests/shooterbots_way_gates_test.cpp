@@ -133,6 +133,14 @@ TEST(a_door_whose_trigger_lies_behind_it_is_opened_by_touch_from_that_side_alone
   door.absmax = {-1408, -528, 0};
   CHECK(!sb::way_touch_opened(w, door, 5, {-1472, -590, -104}));
   CHECK(sb::way_touch_opened(w, door, 5, {-1472, -500, -104}));
+  // From two rooms off its side of the door says nothing: held open till he has seen it shut, and
+  // then once the last plan came to the trigger with the door shut.
+  const sh::Vec3f far{-900, -1700, 88};
+  CHECK(sb::way_touch_opened(w, door, 5, far));
+  w.held_shut_was = {5};
+  CHECK(!sb::way_touch_opened(w, door, 5, far));
+  w.steps[0].reached = true;
+  CHECK(sb::way_touch_opened(w, door, 5, far));
   w.steps[0].lo.y = -600;  // and one that reaches out before the door, from both
   CHECK(sb::way_touch_opened(w, door, 5, {-1472, -590, -104}));
 }

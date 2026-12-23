@@ -309,6 +309,27 @@ TEST(a_member_stuck_far_from_everyone_asks_for_a_new_start_now_and_then) {
   for (t = 0; t <= 100; t++) CHECK(!sb::party_stranded(dead, f, nav, s, 2, t, opt));
 }
 
+TEST(a_leader_whose_way_ran_out_where_he_stands_asks_for_a_new_start) {
+  std::unique_ptr<Rules> r = rules_with(2, 4);
+  sh::Edict& e = r->sv.edicts[1];
+  e.free = false;
+  e.health = 100;
+  e.origin = {-3, 696, -80};
+  const sb::BotView s(*r);
+  const int stood = static_cast<int>(sb::kLeaderStranded_s);
+  sb::PartyStrand st, busy, moving;
+  for (int t = 0; t < stood; t++) CHECK(!sb::party_leader_stranded(st, 20, s, 1, t));
+  CHECK(sb::party_leader_stranded(st, 20, s, 1, stood) && st.kills == 1);
+  // His way still has something to reach (it last ran out before he came here), or he moves on:
+  // never.
+  for (int t = 100; t <= 300; t++) {
+    CHECK(!sb::party_leader_stranded(busy, 20, s, 1, t));
+    e.origin.x = static_cast<float>(t) * 8;
+    CHECK(!sb::party_leader_stranded(moving, 1e9, s, 1, t));
+    e.origin.x = -3;
+  }
+}
+
 TEST(a_lift_is_taken_one_member_at_a_time) {
   std::unique_ptr<Rules> r = rules_with(3, 5);
   sh::Edict& lift = r->sv.edicts[4];

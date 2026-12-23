@@ -151,6 +151,8 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
     say(t, "bots: " + t.map_error);
     return false;
   }
+  // The pull the server told its clients (e1m8's an eighth): its jumps are proven at it.
+  if (t.game->nav_move == nullptr) nav->nav.move.gravity = rest->s.sv.set.move.gravity;
   nav->book = &t.game->book();
   sb::HotSpots& hot =
       job->hot;  // (`hotspam`, `hotjumps`) the server's hot file, when one is on this disk

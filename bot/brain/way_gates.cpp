@@ -106,7 +106,22 @@ static bool trigger_this_side(const WayStep& st, const sh::Edict& de, sh::Vec3f 
   return true;
 }
 
+// Whether he is near enough to the door `de` for the side he stands on to be its side.
+static bool beside_door(const sh::Edict& de, sh::Vec3f self) {
+  constexpr float kNear = 256, kLevel = 96;  // across the floor and up or down, units
+  return self.x > de.absmin.x - kNear && self.x < de.absmax.x + kNear &&
+         self.y > de.absmin.y - kNear && self.y < de.absmax.y + kNear &&
+         self.z > de.absmin.z - kLevel && self.z < de.absmax.z + kLevel;
+}
+
+// From afar his side of the door's plane says nothing of the way he will come by (ware1: the plane
+// of a door two rooms away ran across the hall he walked, and at each step over it he turned for
+// another goal, five minutes long): held open from there till he has seen it shut, and then once
+// the last plan reached the trigger with the door shut.
 bool way_touch_opened(const WayThrough& w, const sh::Edict& de, int32_t e, sh::Vec3f self) {
+  const bool beside = beside_door(de, self);
+  const bool was_shut =
+      std::find(w.held_shut_was.begin(), w.held_shut_was.end(), e) != w.held_shut_was.end();
   constexpr float kAcross = 32;  // the trigger's box this near the door's counts as on it
   for (const WayStep& st : w.steps) {
     // (Not one a key's lock answers: base3's blue door, walked to before its key and waited at
@@ -119,7 +134,7 @@ bool way_touch_opened(const WayThrough& w, const sh::Edict& de, int32_t e, sh::V
     if (its && st.lo.x < de.absmax.x + kAcross && st.hi.x > de.absmin.x - kAcross &&
         st.lo.y < de.absmax.y + kAcross && st.hi.y > de.absmin.y - kAcross &&
         st.lo.z < de.absmax.z + kAcross && st.hi.z > de.absmin.z - kAcross &&
-        trigger_this_side(st, de, self))
+        (beside ? trigger_this_side(st, de, self) : !was_shut || st.reached))
       return true;
   }
   return false;
@@ -150,8 +165,8 @@ void way_fall_opens(WayThrough& w, const NavGraph& g, const BotView& s) {
 
 void way_trigger_sides(WayThrough& w, const NavGraph& g) {
   for (WayStep& st : w.steps) {
-    if (st.kind != WayKind::trigger || st.done || st.doors.empty() || st.node < 0 ||
-        w.search.reached(st.node))
+    st.reached = st.node >= 0 && w.search.reached(st.node);
+    if (st.kind != WayKind::trigger || st.done || st.doors.empty() || st.node < 0 || st.reached)
       continue;
     const sh::Vec3f mid = (st.lo + st.hi) * 0.5f;
     int32_t best = -1;
@@ -169,7 +184,9 @@ void way_trigger_sides(WayThrough& w, const NavGraph& g) {
         best_d = dd;
       }
     }
-    if (best >= 0) st.node = best;
+    if (best < 0) continue;
+    st.node = best;
+    st.reached = true;
   }
 }
 

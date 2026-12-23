@@ -86,6 +86,11 @@ struct NavBridge {
   // shut while its angles are still `spawn_angles`.
   bool turns = false;
   ge::shooter::Vec3f spawn_angles;
+  // A wall or a hatch that starts shut and turns DOWN into a floor or a ramp once it is used
+  // (map_nav_ramps.cpp; train's wall by the pools, the ramp out of fact1's pit): a turning bridge
+  // whose nodes stand on it where it lies turned (`solid`), however it slopes. Shut across the
+  // links through it at rest as any turning door is.
+  bool ramp = false;
   // A LIT BRIDGE: a wall its name switches on that starts off (`func_togglewall`, starting off),
   // a plate across a gap (hip1m2's force bridge over the flooded hall, lit by the button up the
   // lift from the tunnel). Its nodes stand where the map drew it, shut while it is not solid.

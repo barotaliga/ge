@@ -14,10 +14,41 @@
 
 namespace ge::shooterbots::pilot_parts {
 
+struct Want;  // pilot_step_parts.hpp
+
 // `aim`, walked at from `from`, moved across the way: with the pit on both sides within reach, to
 // the middle between them; with it on one, off that lip by a player's width. As it is where no pit
 // is near, or the floor beside it is wide.
 Vec3f mid_floor(const Pilot& p, const MoveWorld& world, Vec3f from, Vec3f aim);
+
+// A POCKET he has fallen into a little deeper than a stair's step, the way just over its rim (its
+// two nodes over his feet by more than the move climbs and less than a jump rises) and no nearer
+// to it for a moment, `t` the route's clock: `w` jumps at it, true (cool1's pool rim, 20 units
+// deep: he and a helper walked at its side for minutes).
+bool hop_out(const Pilot& p, const PilotSense& s, float t, Want& w);
+
+// THE PACE BESIDE A PIT: the share of the run walked at on link `l`, `l2` the next: `lip_walk`
+// along a lip, `fall_walk` where a fall of `kDeepFall` or more is a step to his side or just ahead
+// of his run and the way itself does not go down there; else 1.
+// Onto a deep drop's lip (`l` or `l2` a drop of `kDropFar` or more) the pace his fall takes to the
+// landing: a run over it flies past a narrow ledge below.
+float eased_pace(const Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l2);
+
+// The target an eased walk holds: its link's end `b`, and `c`, the next one's, once he is at `b` or
+// abreast of it. Held to the last, the node behind him turned him round at every corner, and the
+// swing took him over the lip (city1's climb).
+Vec3f corner_target(const PilotSense& s, Vec3f b, Vec3f c);
+
+// FALLING ONTO A LEDGE (`fall_walk`): off the ground over a deep drop of the way (this link, or one
+// of the next two when he left the lip before its node), the keys that take his fall to the
+// landing, his place when he is down at its height reckoned from his speed; true when it steers.
+// The way goes on from that drop (`p.k`). City1's balcony, 32 beside the lip and 160 under it: his
+// strafe toward the lip's node, already behind him, took him past the balcony into the lava.
+bool fall_onto(Pilot& p, const PilotSense& s, Want& w);
+// Off the ground and out of the water without falling, the way on (`to`) above: he hangs on a
+// ladder his route starts past, and only the jump key takes him up it (fact1's, a helper pinned
+// under its top to the end of the map).
+bool hangs_on_ladder(const PilotSense& s, Vec3f to);
 
 // THE LEDGE KEPT (`ledgestop`): on foot at `at` with a way that keeps its height, how far under him
 // a floor is a fall off that way, units; 0 where no way is walked, or a jump is on its run.

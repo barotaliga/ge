@@ -47,6 +47,7 @@ constexpr double kCalmAbout = 360;  // and for an about-face
 // recordings): the view turns 103 degrees a second on average, 7 % of it past 360 (people 107 and
 // 6 %; the aim's flick back gave 162 and 14 %); at 180 the bots fought less (frags -0.9 a minute).
 constexpr double kBackTurn = 360;
+constexpr double kLedgeTurn = 480;     // the view turned onto a ledge's way at this, degrees/s
 // `paceback`: the hand's stroke back to the way this much slower than its aim's (Fitts time).
 constexpr double kBackPace = 2.0;
 // `retreatrun`: a player coming on faster than this is chasing, units/s.
@@ -562,7 +563,8 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
       c->ent > sv.set.maxclients)
     fresh = false;
   // A jump lined up, run at and flown is the pilot's view: a spot watched waits (`leaping_mode`).
-  if (leaping_mode(b.pilot.pilot.mode)) b.look = false;
+  // And so is the walk along a ledge with a deep fall beside it.
+  if (leaping_mode(b.pilot.pilot.mode) || b.pilot.pilot.ledge) b.look = false;
   double want[2];
   bool back_stroke = false;  // (`paceback`) the view back to the way by the hand's own stroke
   if (fresh) {
@@ -842,6 +844,15 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
       b.view_by = "recipe";
       b.pitch += hand_arc(b, wrap(pilot_yaw - b.yaw), msec / 1000.0);
       b.yaw = pilot_yaw;
+      cmd.angles = {quantize_angle(b.pitch), quantize_angle(wrap(b.yaw)), 0};
+    } else if (b.pilot.pilot.ledge && walking_mode(b.pilot.pilot.mode)) {
+      // Along a ledge over a deep fall the eyes are on the way, turned at a hand's pace: the keys
+      // go by eighths of a turn, and under a view held still they swung him off its side (city1).
+      b.view_by = "ledge";
+      const auto most = static_cast<float>(kLedgeTurn * msec / 1000.0);
+      const float turn = std::clamp(wrap(pilot_yaw - b.yaw), -most, most);
+      b.pitch += hand_arc(b, turn, msec / 1000.0);
+      b.yaw += turn;
       cmd.angles = {quantize_angle(b.pitch), quantize_angle(wrap(b.yaw)), 0};
     } else if (b.calm && walking_mode(b.pilot.pilot.mode)) {
       // The calm view (bot.hpp): still in the band, turned at a hand's pace past it, drifting.
