@@ -994,6 +994,14 @@ Considered and not taken: reading the depth buffer at the lamp instead of drawin
 the CPU nothing, but it needs a readback (a frame or more late, so a lamp met round a corner glows
 late) and it sees the held weapon, smoke cards and glass as walls.
 
+**In the classic games** (`games/shooters_edge/client/lamp_glows.hpp`): behind `r_lamp_glows`, off by
+default at every `r_quality` and held off in classic mode. A game whose players should have it
+registers it (`add_lamp_glows_cvar`) and names its lamps in its profile (`GlowLamps`). Quake: torches, flames, globes and lit panels. Quake II: lit panels. Quake III Arena: flames,
+lit panels with a light entity in front, and the flares its maps' compiler set. A light with nothing
+to see at it never glows. A panel's glow sits on its glowing texels, found once a map: a lamp each,
+a row along a tube, in the lamp's own hue. The map's solids, its doors where they stand and the
+figures drawn hide one; glass does not. A teleporter's view has none.
+
 `tests/render_glows_test.cpp` holds the laws; the `gpu-glows` lab draws a night street with its
 lamps seen, behind a wall, behind a figure, faded as it walks past, through a scope and from a
 searchlight.
