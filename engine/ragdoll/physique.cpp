@@ -112,6 +112,7 @@ Skeleton scaled_to(const Skeleton& skeleton, double mesh_height) {
     Part& p = s.part[static_cast<size_t>(i)];
     p.from = mul(p.from, k);
     p.to = mul(p.to, k);
+    for (Vec3& q : p.pieces) q = mul(q, k);
     p.thick *= k;
   }
   s.height = mesh_height;
@@ -190,13 +191,20 @@ Physique make_physique(const Skeleton& s, std::span<const Vec3> skin,
     } else {
       b.half.x = std::max(cut_spread(xs), least);
       b.half.z = std::max(cut_spread(zs), least);
-      const double ylen = cut_spread(ys);
-      // A gun is longer than the grip it hangs by; a limb is as long as its bone.
+      const double ylen = cut_spread(ys), ymid = cut_middle(ys);
+      // A gun is longer than the grip it hangs by; a limb is as long as its bone, or a little
+      // more where its skin goes on past the joint (a boot's top, a chest with no belly below).
       const bool own_length = p.kind == PartKind::gear || p.kind == PartKind::head ||
                               p.kind == PartKind::hand || p.kind == PartKind::foot ||
                               p.kind == PartKind::body;
-      b.half.y = std::max({own_length ? ylen : 0.5 * bone, least});
-      centre = {cut_middle(xs), own_length ? cut_middle(ys) : 0, cut_middle(zs)};
+      double low = ymid - ylen, high = ymid + ylen;
+      if (!own_length) {
+        const double past = p.side != 0 ? 0.6 * bone : bone;
+        low = std::clamp(low, -0.5 * bone - past, -0.5 * bone);
+        high = std::clamp(high, 0.5 * bone, 0.5 * bone + past);
+      }
+      b.half.y = std::max(0.5 * (high - low), least);
+      centre = {cut_middle(xs), 0.5 * (high + low), cut_middle(zs)};
     }
     b.bind_p = detail::add(mid, turn_vec(q[i], centre));
     const double volume = b.half.x * b.half.y * b.half.z;

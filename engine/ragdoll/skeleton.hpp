@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "detail/vec.hpp"
 
@@ -94,6 +95,7 @@ struct Part {
   double stance = 0;
   bool as_marked = false;  // its neutral is the marked pose, not the stance
   double strength = 1;     // times the kind's
+  std::vector<Vec3> pieces;  // loose pieces of the mesh that are all its own, by their middles
 };
 
 struct Skeleton {

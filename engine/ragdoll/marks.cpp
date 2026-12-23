@@ -88,6 +88,14 @@ struct Reader {
         ++k;
         continue;
       }
+      if (key == "piece") {
+        Vec3 middle;
+        if (!point(w, k + 1, middle))
+          return fail("piece needs three numbers", "write the middle of the mesh's loose piece");
+        p.pieces.push_back(middle);
+        k += 4;
+        continue;
+      }
       Range* range = key == "flex" ? &p.flex : key == "side" ? &p.side_way
                      : key == "twist" ? &p.twist : nullptr;
       if (range != nullptr) {
@@ -102,7 +110,7 @@ struct Reader {
                     : key == "stance" ? &p.stance : nullptr;
       if (one == nullptr)
         return fail("no setting " + std::string(key),
-                    "use thick, flex, side, twist, strong, stance or marked");
+                    "use thick, flex, side, twist, strong, stance, marked or piece");
       if (k + 1 >= w.size() || !number(w[k + 1], *one))
         return fail(std::string(key) + " needs a number", "write it after the word");
       k += 2;
@@ -190,6 +198,7 @@ std::string write_marks(const Skeleton& s) {
     if (p.strength != 1) o += " strong " + n(p.strength);
     if (p.stance != k.stance) o += " stance " + n(p.stance);
     if (p.as_marked && s.stands) o += " marked";
+    for (const Vec3& q : p.pieces) o += " piece " + n(q.x) + " " + n(q.y) + " " + n(q.z);
     o += "\n";
   }
   return o;

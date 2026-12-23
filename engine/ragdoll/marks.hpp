@@ -16,8 +16,9 @@
 //
 // After the points a part may add: `thick R` (its radius, else measured), `flex LO HI`,
 // `side LO HI`, `twist LO HI` (degrees; else its kind's), `strong X` (its joint's strength times
-// the kind's), `stance DEG`, `marked` (its angles count from the marked pose). A `#` starts a
-// comment. A parent comes before its children.
+// the kind's), `stance DEG`, `marked` (its angles count from the marked pose), `piece X Y Z` (the
+// loose piece of the mesh whose middle is nearest there is all its own; may be said more than
+// once). A `#` starts a comment. A parent comes before its children.
 //
 // The points are not tied to a mesh's units or its vertices: `height` scales them to whatever
 // the game loaded, and a remade model in the same pose takes the same file.

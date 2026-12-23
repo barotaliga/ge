@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <map>
 #include <tuple>
 
@@ -211,13 +212,33 @@ void take_gear(const Skeleton& s, std::span<const Vec3> at, const Pieces& pieces
     ++votes[static_cast<size_t>(piece[v])][best];
     ++count[static_cast<size_t>(piece[v])];
   }
+  // The marks may say it outright: the piece with its middle nearest a given point.
+  // Gear named so may own more besides, where it runs into a hand or an arm.
+  std::vector<int32_t> whose(static_cast<size_t>(pieces.count), -1);
+  for (size_t k = 0; k < whose.size(); ++k)
+    for (size_t i = 0; i < static_cast<size_t>(s.parts); ++i)
+      if (s.part[i].tissue == Tissue::gear && 2 * votes[k][i] > count[k])
+        whose[k] = static_cast<int32_t>(i);
+  std::vector<Vec3> middle(whose.size(), Vec3{0, 0, 0});
   for (uint32_t v = 0; v < weld.size(); ++v) {
-    const auto k = static_cast<size_t>(piece[weld[v]]);
-    for (size_t i = 0; i < static_cast<size_t>(s.parts); ++i) {
-      if (s.part[i].tissue != Tissue::gear || 2 * votes[k][i] <= count[k]) continue;
-      owner[v] = static_cast<uint8_t>(i), fixed[v] = true;
-      apart[i] = true;
+    const auto k = static_cast<size_t>(piece[v]);
+    if (weld[v] == v) middle[k] = mad(middle[k], at[v], 1.0 / count[k]);
+  }
+  for (size_t i = 0; i < static_cast<size_t>(s.parts); ++i) {
+    for (const Vec3& p : s.part[i].pieces) {
+      size_t best = 0;
+      for (size_t k = 1; k < whose.size(); ++k)
+        if (length(sub(middle[k], p)) < length(sub(middle[best], p))) best = k;
+      whose[best] = static_cast<int32_t>(i);
     }
+  }
+  if (getenv("PC")) for(size_t k=0;k<votes.size();++k){fprintf(stderr,"piece %zu n%d (%.0f,%.0f,%.0f) %s:",k,count[k],middle[k].x,middle[k].y,middle[k].z,whose[k]<0?"-":s.part[(size_t)whose[k]].name.c_str());for(size_t i=0;i<(size_t)s.parts;++i)if(votes[k][i])fprintf(stderr," %s %d",s.part[i].name.c_str(),votes[k][i]);fprintf(stderr,"\n");}
+  for (uint32_t v = 0; v < weld.size(); ++v) {
+    const int32_t i = whose[static_cast<size_t>(piece[weld[v]])];
+    if (i < 0) continue;
+    owner[v] = static_cast<uint8_t>(i), fixed[v] = true;
+    const Part& p = s.part[static_cast<size_t>(i)];
+    if (p.tissue == Tissue::gear && p.pieces.empty()) apart[static_cast<size_t>(i)] = true;
   }
 }
 
@@ -534,26 +555,58 @@ void place_parts(const Hide& h, std::span<const Vec3> verts, std::span<Placed> o
     fit[t.part].pair(h.marked[v], verts[v], 1 - 1.6 * static_cast<double>(t.share[0]) + 0.02);
     ++count[t.part];
   }
+  // A part with no skin of its own (a coarse mesh's thigh is a ring at the hip and a ring at the
+  // knee) lies between the parts that have.
   std::array<Fitted, kMaxParts> move;
+  std::array<bool, kMaxParts> seen{};
+  std::array<bool, kMaxParts> placed{};
   for (size_t i = 0; i < n; ++i) {
-    const int32_t up = h.physique.part[i].parent;
-    move[i] = count[i] >= 3 || up < 0 ? fit[i].solve() : move[static_cast<size_t>(up)];
+    seen[i] = placed[i] = count[i] >= 3;
+    if (seen[i]) move[i] = fit[i].solve();
+  }
+  for (size_t round = 0; round < n; ++round) {
+    for (size_t i = 1; i < n; ++i) {
+      const auto up = static_cast<size_t>(h.physique.part[i].parent);
+      if (placed[i] == placed[up]) continue;
+      // From above first: what hangs below follows; only a bare trunk takes it from below.
+      if (placed[up]) move[i] = move[up], placed[i] = true;
+      else if (h.physique.part[i].tissue != Tissue::gear) move[up] = move[i], placed[up] = true;
+    }
   }
   // Both sides say where a joint is; the parts are then turned to meet there.
   std::array<Vec3, kMaxParts> joint;
   for (size_t i = 0; i < n; ++i) {
     const int32_t up = h.physique.part[i].parent;
     const Vec3& j = h.skeleton.part[i].from;
-    joint[i] = moved(move[i], j);
-    if (up >= 0) joint[i] = mul(add(joint[i], moved(move[static_cast<size_t>(up)], j)), 0.5);
+    const Vec3 mine = moved(move[i], j);
+    const Vec3 theirs = up >= 0 ? moved(move[static_cast<size_t>(up)], j) : mine;
+    const bool up_seen = up < 0 || seen[static_cast<size_t>(up)];
+    joint[i] = seen[i] == up_seen ? mul(add(mine, theirs), 0.5) : seen[i] ? mine : theirs;
   }
   for (size_t i = 0; i < n; ++i) {
     const double weight = 0.6 * std::max(fit[i].w, 1.0);
     fit[i].pair(h.skeleton.part[i].from, joint[i], weight);
-    for (size_t k = i + 1; k < n; ++k)
-      if (h.physique.part[k].parent == static_cast<int32_t>(i))
-        fit[i].pair(h.skeleton.part[k].from, joint[k], weight);
-    if (count[i] >= 3 || h.physique.part[i].parent < 0) move[i] = fit[i].solve();
+    int32_t child = -1;
+    for (size_t k = i + 1; k < n; ++k) {
+      if (h.physique.part[k].parent != static_cast<int32_t>(i)) continue;
+      fit[i].pair(h.skeleton.part[k].from, joint[k], weight);
+      if (seen[k] && h.physique.part[k].tissue != Tissue::gear) child = static_cast<int32_t>(k);
+    }
+    if (seen[i] || h.physique.part[i].parent < 0) {
+      if (seen[i] || fit[i].w > 0) move[i] = fit[i].solve();
+    } else {
+      // Turned as the part above, then the least more that points it at the joint below.
+      move[i] = move[static_cast<size_t>(h.physique.part[i].parent)];
+      const Vec3& from = h.skeleton.part[i].from;
+      if (child >= 0) {
+        const auto k = static_cast<size_t>(child);
+        const Vec3 was = turn_vec(move[i].q, sub(h.skeleton.part[k].from, from));
+        const Vec3 now = sub(joint[k], joint[i]);
+        move[i].q = core::multiply(quat_between(detail::normalized(was), detail::normalized(now)), move[i].q);
+        core::normalize(move[i].q);
+      }
+      move[i].t = sub(joint[i], turn_vec(move[i].q, from));
+    }
   }
   for (size_t i = 0; i < n; ++i) {
     const Solid& s = h.physique.part[i];
@@ -575,6 +628,10 @@ Skin tie_skin(const Hide& h, std::span<const Vec3> verts, std::span<const Placed
   for (size_t v = 0; v < s.own.size(); ++v) {
     const Placed& p = parts[h.tie[v].part];
     s.own[v] = unturn_vec(p.q, sub(verts[v], p.p));
+    // A second weapon still put away as it died stays out of sight: at the middle of its hand,
+    // for hidden in the chest it would swing about with the hand, far outside both.
+    const double near = 2.2 * h.physique.part[h.tie[v].part].reach;
+    if (h.tucked[v] && dot(s.own[v], s.own[v]) > near * near) s.own[v] = {0, 0, 0};
   }
   return s;
 }
@@ -617,7 +674,7 @@ void carry_skin(const Hide& h, const Skin& skin, const Corpse& c, std::span<Vec3
     for (size_t b = 0; b < static_cast<size_t>(s.balls); ++b)
       for (const Touch& t : c.touch[from * kPartBalls + b])
         if (t.on && t.normal.y > 0.5 && fl.n < fl.on.size())
-          fl.on[fl.n++] = {mad(t.at, t.normal, -s.ball_r), t.normal, 1.3 * s.ball_r,
+          fl.on[fl.n++] = {mad(t.at, t.normal, -s.ball_r), t.normal, part == from ? 2 * s.reach : 1.3 * s.ball_r,
                            part == from ? 2 * s.reach : 3 * s.ball_r};
   };
   for (size_t i = 0; i < n; ++i) lay(i, i);
