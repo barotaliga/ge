@@ -86,19 +86,25 @@ fn down(@builtin(global_invocation_id) id: vec3u) {
   downsample(id.xy, false);
 }
 
-// The level below through a 3x3 tent (one of its texels apart), plus the down level here.
+// The level below through a 3x3 tent (one of its texels apart), plus the down level here. Along an
+// axis the tent's three bilinear reads (1, 2, 1) at `f` of the way from texel i to the next weigh
+// texels i-1 .. i+2 by 1-f, 2-f, 1+f and f; one bilinear read gives each pair, so two an axis.
 @compute @workgroup_size(8, 8)
 fn up(@builtin(global_invocation_id) id: vec3u) {
   let size = textureDimensions(dst);
   if (id.x >= size.x || id.y >= size.y) {
     return;
   }
-  let uv = (vec2f(id.xy) + 0.5) / vec2f(size);
-  let t = 1.0 / vec2f(textureDimensions(src));
-  var sum = tap4(uv) * 4.0;
-  sum += (tap4(uv + vec2f(t.x, 0.0)) + tap4(uv - vec2f(t.x, 0.0)) + tap4(uv + vec2f(0.0, t.y)) +
-          tap4(uv - vec2f(0.0, t.y))) * 2.0;
-  sum += tap4(uv + t) + tap4(uv - t) + tap4(uv + vec2f(t.x, -t.y)) + tap4(uv + vec2f(-t.x, t.y));
+  let below = vec2f(textureDimensions(src));
+  let p = (vec2f(id.xy) + 0.5) / vec2f(size) * below - 0.5;
+  let i = floor(p);
+  let f = p - i;
+  let near = 3.0 - 2.0 * f;
+  let far = 1.0 + 2.0 * f;
+  let lo = (i - 0.5 + (2.0 - f) / near) / below;
+  let hi = (i + 1.5 + f / far) / below;
+  let sum = (tap4(lo) * near.x + tap4(vec2f(hi.x, lo.y)) * far.x) * near.y +
+            (tap4(vec2f(lo.x, hi.y)) * near.x + tap4(hi) * far.x) * far.y;
   // Alpha counts the levels summed (each down level writes 1), so the post pass can average.
   let here = textureLoad(base, vec2i(id.xy), 0);
   textureStore(dst, id.xy, here + sum / 16.0);

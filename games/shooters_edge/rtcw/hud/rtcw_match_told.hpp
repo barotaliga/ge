@@ -115,6 +115,7 @@ struct RtcwMatchTold {
   std::vector<RtcwScoreRow> rows;                 // best first
   std::array<int32_t, 2> side_scores{};
   std::vector<RtcwSaidLine> chat, notices;           // oldest first
+  std::vector<RtcwSaidLine> page_chat;               // the side page's: typed lines, each whole
   int32_t complaint_until = 0, complaint_about = 0;  // a client, or below 0 an answer
   int32_t centre_rank = 0;                           // the middle message's
   std::string killed_by;                             // who last killed the player
@@ -129,7 +130,7 @@ bool rtcw_match_word(RtcwMatchTold& m, std::span<const std::string> words, int32
 
 // `text` added as lines of at most `kRtcwSayWide` letters, the oldest of more than `kept` dropped.
 inline constexpr int kRtcwSayWide = 80;
-inline constexpr size_t kRtcwChatKept = 8, kRtcwNoticesKept = 5;
+inline constexpr size_t kRtcwChatKept = 8, kRtcwNoticesKept = 5, kRtcwPageChatKept = 6;
 void rtcw_match_say(std::vector<RtcwSaidLine>& lines, std::string_view text, size_t kept,
                     int32_t time);
 
