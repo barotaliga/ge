@@ -658,7 +658,9 @@ with a dark rim and a highlight; post reads its target only while the lens is we
 drawn as geometry: the `water.below` pass draws the body's own rings and waves (the same vertex
 stage, the same slopes as from above, so the window's edge breaks up with the real waves) into two
 targets, tested against the opaque depth (a ceiling over a flooded passage hides the surface past
-it). Each pixel's ray is refracted out by Snell's law (n = 1.333) and the two shares are the exact
+it). What stands no higher than the level at rest hides it too, whatever the waves do there: a
+walkway or a ceiling flush with the water would otherwise show torn patches of the surface in the
+troughs. Each pixel's ray is refracted out by Snell's law (n = 1.333) and the two shares are the exact
 Fresnel terms for light leaving water, averaged over both polarisations, so the window's rim
 brightens toward total internal reflection and none is drawn as a mask. Out through the window the
 world above is read along the BENT ray: from the game's view up when it hands one in

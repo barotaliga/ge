@@ -292,7 +292,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | scmd.scores | scores | scoreboard data: every client's score, ping, time and more | game | done | rtcw/hud/rtcw_match_told |
 | scmd.tinfo | tinfo | team overlay data: team mates' place, health, armour, weapon | game | done | rtcw/hud/rtcw_match_told |
 | scmd.map_restart | map_restart | map restarted: clear local effects, marks and the HUD state | game | done | rtcw/client/rtcw_demo_play_state |
-| scmd.remapshader | remapShader | swap one surface shader for another at a time offset | game | not-taken | no map of either release swaps a surface: no targetshader key, no script line |
+| scmd.remapshader | remapShader | swap one surface shader for another at a time offset | game | done | `rtcw/client/rtcw_demo_play_state.cpp` (`surface_changes`), after the text's swaps |
 | scmd.loaddeferred | loaddeferred | load deferred player models now | game | done | rtcw/client/rtcw_demo_play_state |
 | scmd.clientlevelshot | clientLevelShot | next frame is a level shot for the menus (hide the HUD) | game | done | rtcw/client/rtcw_demo_play_state |
 | scmd.oid | oid | objective print: SP centre prints objective text by number; MP prints the objective text | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
@@ -332,7 +332,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cs.multi_objective1-6 | CS multi_objective1-6 (17-22/18-23) | objective texts (SP 17-22, MP 18-23) | game | done | rtcw/hud/rtcw_match_told |
 | cs.multi_obj_status1-6 | MP: CS multi_obj_status1-6 (24-29) | MP: objective status per objective, shown in the limbo and compass | game | done | rtcw/hud/rtcw_match_told |
 | cs.missionstats | SP: CS missionstats (23) | SP: mission statistics string, copied to g_missionStats for the exit screen | game | done | rtcw/hud/rtcw_hud_exit, drawn by rtcw/client/rtcw_game_screen |
-| cs.shaderstate | CS shaderstate (24/30) | shader remap state; re-applied when it changes (SP 24, MP 30) | game | not-taken | no map of either release swaps a surface |
+| cs.shaderstate | CS shaderstate (24/30) | shader remap state; re-applied when it changes (SP 24, MP 30) | game | done | `rtcw_frame_things` hands the text to the window's swaps (`rtcw/client/rtcw_demo_play.cpp`) |
 | cs.music_queue | SP: CS music_queue (25) | SP: queued music track played after the current one | game | done | rtcw/client/rtcw_music, asked for by rtcw_game_screen |
 | cs.items | CS items (27/31) | string of 0s and 1s saying which items the level has (precaching) | game | not-taken | our design: every item is at hand, none is read before the level |
 | cs.screenfade | CS screenfade (28/32) | screen fade colour, alpha and time | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
@@ -656,7 +656,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.pliers_syringe | MP: pliers syringe | engineer pliers and medic syringe as held items | game | done | rtcw/client/rtcw_held: the tools of a match and the Axis's sleeves |
 | wv.binoculars | binoculars | binoculars held with the zoom (SP item, MP weapon slot) | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
 | wv.mg42 | mg42 | mounted MG42: its own fire sounds, flash, barrel heat; shaken view in SP | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
-| wv.monster_attacks | SP: monster attacks | AI-only attack weapons (no view model) | game | missing | rank 2: no RTCW weapon visuals or sounds |
+| wv.monster_attacks | SP: monster attacks | AI-only attack weapons (no view model) | game | done | `rtcw/client/rtcw_bolts`, `rtcw_flames`, `rtcw_spirits`; crowbars and spit are never thrown in the game |
 | wv.gauntlet | gauntlet | left over fist weapon (fstrun, fstatck) | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.weapon_cfg | weapon cfg | each weapon reads <weapon path>weapon.cfg: optional "newfmt", then first frame, length, fps for the idle 1-2, attack 1-2, last shot, drop, raise, reload 1-3, alt switch from/to animations | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.view_model | view model | first-person model built from the weapon and hand models with tagged parts (barrel, second barrel, hand) and per-weapon skins | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
@@ -682,24 +682,26 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.sound_scripts | sound scripts | sound scripts: sound/scripts/filelist.txt lists .sounds files; each named block has "channel" (local, announcer, body, voice, weapon, item, auto), "global", "streaming", "looping", "shake", and "sound" lines picked at random | game | done | rtcw/client/rtcw_sound_scripts, called by rtcw_demo_play_events |
 | fx.particles_weather | particles weather | particle areas from config strings: snow, rain-like weather, bubbles, with ranges by type 0-7, turned on/off by events | game | done | rtcw/client/rtcw_snow.cpp: falling snow, the one kind a map asks for |
 | fx.particles_smoke | particles smoke | smoke particles (column, puff, impact smoke, black smoke animation) | game | done | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp, rtcw_blown.cpp |
+| fx.match_smoke | MP: smoke flags | a wrecked mounted gun and a burnt barrel smoke at each client by a flag of theirs, grey or black, leaning one way for the whole match | game | done | `rtcw/client/rtcw_wisps.cpp` (`smoulder`), `rtcw_scene` (`fumes`) |
 | fx.particles_blood | particles blood | blood particles and blood pools | game | done | rtcw/client/rtcw_blood.cpp: spurts, clouds and stains |
-| fx.particles_sparks | particles sparks | spark particles, bullet sparks | game | partial | rtcw/client/rtcw_hits.cpp; not the scripts' sparks |
+| fx.particles_sparks | particles sparks | spark particles, bullet sparks | game | done | `rtcw/client/rtcw_hits.cpp`, off rounds, broken lamps and alarm boxes; a script's sparks never show in the game |
 | fx.particles_dust | particles dust | dust clouds | game | done | rtcw/client/rtcw_blown.cpp |
 | fx.particles_bats | particles bats | bat swarms (SP crypts) | game | done | rtcw/client/rtcw_scene.cpp |
 | fx.particles_oil | particles oil | oil particles and oil slicks | game | done | rtcw/client/rtcw_blown.cpp: slicks and what leaks from pipes |
 | fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | done | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp |
 | fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | done | rtcw_puff (smoke, dust, blood, bubbles), rtcw_snow (snow and rain), rtcw_flames, server/rtcw_game_bats and rtcw_scene (bats); each kind something in the game throws |
 | fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | partial | rtcw/client/rtcw_flames.cpp: the stream, pilot flame, burning bodies; the player's own too; its sounds and the harm a client tells are left |
-| fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | partial | rtcw/client/rtcw_trails.cpp; not sparks |
+| fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | done | `rtcw/client/rtcw_trails.cpp`; sparks' in `rtcw_hits.cpp` |
 | fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | done | rtcw/client/rtcw_mark.cpp, blood too; rtcw_effects.cpp |
 | fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | done | rtcw_mark, rtcw_puff, rtcw_debris, rtcw_blood, rtcw_trails, rtcw_hits, rtcw_spirits (with the darkness when one reaches the player); the fuse sparks and the zombie's bats are asked for by nothing in the game |
 | fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | done | rtcw/client/rtcw_blood.cpp: the pieces of gibs.cfg from the joints; a body without joints throws none |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | done | rtcw/client/rtcw_debris.cpp; pieces go at once instead of thinning out |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | done | rtcw/client/rtcw_eye, called by rtcw_demo_play |
 | fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/gpu_rtcw_glows.cpp, rtcw_glow.cpp |
-| fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, rtcw_lamps.cpp, rtcw_flames.cpp, gpu_rtcw_things.cpp; not on a body struck by lightning, nor a charged loper's wider one |
+| fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | done | `rtcw/client/rtcw_trails.cpp`, `rtcw_lamps.cpp`, `rtcw_flames.cpp`, `gpu_rtcw_things.cpp` |
 | fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | done | the kit draws the scene behind the sky: RtcwPlayMap::scene, rtcw_frame_fog |
 | fx.fog | fog | fog state from config strings and underwater fog | game | done | defs/rtcw_fog, rtcw/client/rtcw_frame_fog, rtcw_demo_play_events (the water's) |
+| fx.night_view | night scope view | through the night scope: fog begins where it closed, players and characters are nearly white, the map stands without its lightmaps, moving lights and fog volumes | game | done | `rtcw/client/rtcw_night`: the fog and the figures; the map without its light by `FrameThings::unlit` (rtcw_demo_play) |
 | fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | done | rtcw/client/rtcw_wisps.cpp, by the server's g_enableBreath |
 | fx.spawn_effect | spawn effect | teleport/spawn effect | game | not-taken | makes no sound and draws nothing in the game: its files are never loaded |
 | fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | done | rtcw/client/rtcw_bolts.cpp: the gun, the loper and coils; rtcw_beams.cpp: spotlight beams; rtcw_hits.cpp: alarm box sparks, scorch marks |

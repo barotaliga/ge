@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "relight/crew.hpp"
 #include "relight/field.hpp"
 
 namespace ge::relight {
@@ -52,12 +53,13 @@ struct Lesson {
 };
 }  // namespace
 
-void learn_lamps(const std::vector<LearnTile>& tiles, const Learnt& from, double hold, Learnt& at) {
+void learn_lamps(const std::vector<LearnTile>& tiles, const Learnt& from, double hold, Learnt& at,
+                 const std::atomic<bool>* stop) {
   Lesson lesson(tiles, at);
   std::vector<double> whole(lesson.sky + 1, 0);
   for (size_t i = 0; i <= lesson.sky; i++)
     for (const Seen& s : lesson.sees[i]) whole[i] += lesson.weight[s.tile] * s.light * s.light;
-  for (int round = 0; round < kRounds; round++) {
+  for (int round = 0; round < kRounds && !told(stop); round++) {
     for (size_t i = 0; i <= lesson.sky; i++) {
       if (whole[i] <= 0) continue;
       const std::array<double, 3>& first = i < lesson.sky ? from.lamps[i].colour : from.sky;
@@ -78,13 +80,13 @@ void learn_lamps(const std::vector<LearnTile>& tiles, const Learnt& from, double
 }
 
 void learn_falling(const std::vector<LearnTile>& tiles, std::span<const bake::Light> lights,
-                   double hold, Learnt& at) {
+                   double hold, Learnt& at, const std::atomic<bool>* stop) {
   constexpr double kNear[] = {1, 2, 4, 8}, kReach[] = {1, 0.7, 0.5, 0.35, 0.25};
   constexpr double kBetter = 1.02;  // what another shape has to gain to be worth it
   Lesson lesson(tiles, at);
   std::vector<double> best, light;
   for (int round = 0; round < 3; round++) {
-    for (size_t i = 0; i < lesson.sky; i++) {
+    for (size_t i = 0; i < lesson.sky && !told(stop); i++) {
       const std::vector<Seen>& sees = lesson.sees[i];
       if (lights[i].kind == bake::LightKind::sun || sees.empty()) continue;
       LearntLamp& lamp = at.lamps[i];

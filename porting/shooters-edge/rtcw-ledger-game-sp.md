@@ -35,7 +35,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.info_camp | info_camp | positional target for tools, removed in game | game | not-taken | no campaign map has one |
 | ent.func_plat | func_plat | a lift that rises when stood on; lip 8, height from model, speed 200, dmg 2 | game | not-taken | no campaign map has one |
 | ent.func_button | func_button | moves along its angle when touched or shot, fires targets, returns after wait 1; speed 40, lip 4; flags TOUCH STAYOPEN | game | done | rtcw/server/rtcw_game_doors.cpp; shot, rtcw_game_targets.cpp |
-| ent.func_explosive | func_explosive | a breakable brush that bursts into debris of a type (glass wood metal gibs brick rock fabric), with optional radius damage, an item, a sound, leaks; health 100, mass 75; flags START_INVIS TOUCHABLE USESHADER LOWGRAV NOBLOCKAAS EXPLO (only explosives hurt it) DYNOMITE (only dynamite) | game | partial | spawn, health, what hurts it, touch, breaking, its blast, sound and debris told to the client in rtcw/server/rtcw_game_breaks.cpp; the leaks, the pieces drawn at the client and the freed bot path missing (rank 1 for the rest) |
+| ent.func_explosive | func_explosive | a breakable brush that bursts into debris of a type (glass wood metal gibs brick rock fabric), with optional radius damage, an item, a sound, leaks; health 100, mass 75; flags START_INVIS TOUCHABLE USESHADER LOWGRAV NOBLOCKAAS EXPLO (only explosives hurt it) DYNOMITE (only dynamite) | game | partial | spawn, health, what hurts it, touch, breaking, its blast, sound and debris, drawn at the client (`rtcw/server/rtcw_game_breaks.cpp`, `rtcw/client/rtcw_debris`); the leaks and the freed bot path missing |
 | ent.func_door | func_door | sliding door; key (-1 locked, n needs key n), speed 100, closespeed, wait 3, lip 8, dmg 2, health (shoot open), team sync, noisescale for AI hearing, type 0-7 picks the sound set; flags START_OPEN TOGGLE CRUSHER TOUCH SHOOT-THRU (with shoot_thru_scale) | game | done | rtcw/server/rtcw_game_doors.cpp, sounds rtcw_game_movers.cpp, harm rtcw_game_perils.cpp |
 | ent.func_door_rotating | func_door_rotating | hinged door turning degrees (90) in time ms or at speed; kickable by the player; key, type sound sets, team; flags TOGGLE X_AXIS Y_AXIS REVERSE FORCE (opens though blocked) STAYOPEN | game | done | rtcw/server/rtcw_game_doors.cpp, sounds rtcw_game_movers.cpp, harm rtcw_game_perils.cpp |
 | ent.func_secret | func_secret | a secret door that slides back then aside; wait 2; flags REVERSE CRUSHER TOUCH | game | not-taken | no campaign map has one |
@@ -79,7 +79,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.target_alarm | target_alarm | acts as a relay (alarm not done) | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.target_counter | target_counter | adds to the counter it points at (count) | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.target_lock | target_lock | sets the targeted door to need key n (key) | game | done | rtcw/server/rtcw_game_switches.cpp |
-| ent.target_effect | target_effect | an effect burst when used: debris of mass, radius dmg, rubble type, shader; flags TNT explode smoke rubble gore lowgrav debris player_damage | game | partial | told with its mass, kind and blast in rtcw/server/rtcw_game_breaks.cpp; its shader, and the pieces drawn at the client missing (rank 1 for the rest) |
+| ent.target_effect | target_effect | an effect burst when used: debris of mass, radius dmg, rubble type, shader; flags TNT explode smoke rubble gore lowgrav debris player_damage | game | partial | told with its mass, kind and blast in `rtcw/server/rtcw_game_breaks.cpp`, drawn by `rtcw/client/rtcw_debris`; its own material missing |
 | ent.target_fog | target_fog | changes the fog colour and distance (or density) when used; 0 gives control back to the sky shader | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.target_autosave | target_autosave | saves the game to the autosave slot when triggered, then removes itself | game | not-taken | no campaign map has one |
 | ent.target_smoke | target_smoke | emits smoke puffs with delay, size, duration; flags Black White SmokeON Gravity STEAM | game | done | rtcw/server/rtcw_game_switches.cpp |
@@ -400,7 +400,7 @@ Flags: S serverinfo, Y systeminfo, L latched, A archived, R read-only, C cheat, 
 | cvar.g_debugAudibleEvents | g_debugAudibleEvents "0" (C) | shows sounds the AI can hear | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | cvar.g_headshotMaxDist | g_headshotMaxDist "1024" (C) | farthest headshot | game | done | rtcw/server/rtcw_game_harm.cpp (a fixed distance, not a setting) |
 | cvar.g_motd | g_motd "" | message of the day config string | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
-| cvar.com_blood | com_blood "1" | blood and gibs on | game | missing | rank 2: a setting of the client |
+| cvar.com_blood | com_blood "1" | blood and gibs on | game | done | a setting of the client: `rtcw/client/rtcw_cvars_play` |
 | cvar.g_podiumDist | g_podiumDist "80" | podium placement (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
 | cvar.g_podiumDrop | g_podiumDrop "70" | podium placement (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
 | cvar.g_allowVote | g_allowVote "1" | voting allowed (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
@@ -715,7 +715,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiac.knockback | knockback <ON/OFF> | whether hits push the character | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.zoom | zoom <ON/OFF> | the character's sniper zoom (sight range) | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.parachute | parachute <ON/OFF> | the parachute descent animation state | game | done | rtcw/server/rtcw_campaign_scene.cpp |
-| aiac.cigarette | cigarette <ON/OFF> | show or hide the character's cigarette | game | partial | rtcw/server/rtcw_campaign_scene.cpp; drawn with the client |
+| aiac.cigarette | cigarette <ON/OFF> | show or hide the character's cigarette | game | done | `rtcw/server/rtcw_campaign_scene.cpp`; its smoke `rtcw/client/rtcw_wisps` |
 | aiac.startcam | startcam <camera filename> / startcamblack | play a scripted camera (cutscene), optionally from black | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.stopcam | stopcam | end the scripted camera | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.entityscriptname | entityscriptname <file> | load a different entity script for the next level | game | not-taken | no campaign level uses it |

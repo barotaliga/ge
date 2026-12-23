@@ -1726,7 +1726,9 @@ the sky's light, the haze, the cloud's light). Over the sky the pass draws what 
 the sun's disc's size and tint, a second sun with a halo, a planet lit as a ball (its phase
 fixed by its offset from the sun, banded, a ring whose near half crosses it, dimming half the
 sky behind it), a nebula on the star sphere and the stars by day (both against the snow's
-white, not physical), and a glow from under the horizon. Ten named types (`sky_types`) a game
+white, not physical), and a glow from under the horizon. `floating` takes the horizon away for a
+world that hangs in the void: with no air, the stars, the galaxy, the nebula, the discs and the
+planet go on below it in every direction. Ten named types (`sky_types`) a game
 picks by a word, knobs over them (`SkyKnobs`). The Earth's style is every scale 1 and every
 extra 0, so its picture is the same to the bit.
 
@@ -1809,6 +1811,12 @@ own pace:
   (`fs_inside`).
 - THROUGH A SCOPE a dome's texel covers many pixels; past four it is read with a cubic spline, so
   the cloud goes soft and never square.
+- IN A MIRROR (`encode_clouds_seen`, the pass "clouds.seen", `wgsl/clouded_sky.wgsl`). A game that draws
+  water calls it after the clouds: the lit cloud of every direction over the horizon goes onto a
+  square of 256 texels a side, copied behind the numbers in the sky's light buffer, which every
+  draw already binds, so no shader pays a binding for it. The water's surface, from over it and
+  from under it, then asks `clouded_sky` where it asked for the sky's model. Without the call the
+  water mirrors the sky without its cloud.
 
 In a cloud the key light is Beer's law for the light that has not scattered, two rounder lobes
 for the light bent a few times and many, and less of the last in the creases between the lumps;
