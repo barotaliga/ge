@@ -1,32 +1,38 @@
-// A BEAM OF LIGHTNING held on a target (docs/rendering.md § Beams): an electric arc a weapon, a
-// machine or a spell keeps burning from a point to whatever it hits for as long as it is held,
-// drawn as a channel of glowing segments, lighting the world round it and scorching where it
-// lands. One code and a `BeamLook` of knobs; the presets are three ways an arc can read.
+// A BEAM OF LIGHTNING held on a target (docs/rendering.md § Beams): an electric arc burning from a
+// point to whatever it hits for as long as it is held, drawn as a channel of glowing segments,
+// lighting the world and scorching where it lands. One code and a `BeamLook` of knobs.
 //
 // - THE CHANNEL (`build_beam`): a walk from the source to the hit in `step_m` steps, each point
 //   pushed sideways by a random kick (`wander`, a share of the step) and pulled back toward the
-//   straight line (`pull`), pinned at both ends; so a beam stays as straight as its pull keeps it
-//   and kinks as much as its wander lets it. `filaments` channels share the axis, each its own
+//   straight line (`pull`), pinned at both ends; `filaments` channels share the axis, each its own
 //   walk wound round it on a helix (`braid_m` off the axis, `twist` turns a metre, spinning at
 //   `spin_hz`), a plasma rope. A channel forks (`fork_chance` a step) into a short side branch
 //   `fork_m` long, dimmer and thinner, that dies before the channel re-forms; never in the first
 //   1.5 m off the source, where by the eye a fork would fill the view.
+//   Between two points of the walk the shader draws it CRINKLED (`crinkle_m`), a wiggle in closed
+//   form measured per pixel, so a few long segments carry detail down to a hand's breadth.
 // - RE-FORMING: a real arc's channel does not move, it is struck again. The walk is redrawn
 //   `strike_hz` times a second, each strike off its own hash of the beam's seed and its number,
-//   so a beam held for a second shows that many channels one after the other, never a smooth
-//   morph, and two frames inside one strike show the same channel.
+//   never a smooth morph; two frames inside one strike show the same channel. THE PATHS IT LEFT are
+//   still hot: the last kBeamEchoes channels stay as thin violet threads cooling over
+//   `afterglow_s` along the beam as aimed now, so a held beam reads as one thing that writhes.
+// - THE CRAWL (`crawl`, `crawl_m`): where the beam lands (`BeamShot::lands`) the charge runs over
+// the
+//   surface: so many thin fingers from the hit, each a walk in the face's own plane a finger's
+//   width off it, struck again with the channel.
+// - UNDER WATER (`wet_beam`): water carries the charge off everywhere, so the same look with a
+//   thinner, shorter-lived core, a wide green-blue glow, many more forks and longer fingers. What
+//   it boils is the strands' (render/strand.hpp, a wet line).
 // - THE LIGHT (`beam_level`): a strike flashes up and settles (its first `flash_s` brighter by
 //   `flash`), each strike a little brighter or dimmer than the last (`flicker`), the whole beam
-//   swelling in over `attack_s` when fired and dying over `release_s` when let go. The shader
-//   adds a shimmer along its length (`shimmer`) on top: what moves inside one strike.
+//   swelling in over `attack_s` and dying over `release_s`; the shader adds a `shimmer` along it.
 // - THE LOOK: a white-hot core `core_m` wide in `core_rgb`, a glowing sheath `glow_m` wide in
 //   `glow_rgb` (the ionised air round it), both in cd/m^2 at full level (`core_cd`, `glow_cd`) so
 //   the frame's exposure takes them as it takes the sun and the lamps; or, with `core_keys` and
 //   `glow_keys`, as bright as the eye sees them whatever the light (in multiples of the white it
-//   is adapted to), so a beam that reads right by day does not swell into a blinding blot in a
-//   dark room at night, where the eye has opened to the dark and a fixed luminance would be
-//   hundreds of times its white. The core is whitened as it brightens, so it burns white in the
-//   middle and holds its colour at the rim.
+//   is adapted to), so a beam that reads right by day is no blinding blot in a dark room, where a
+//   fixed luminance would be hundreds of times the eye's white. The core is whitened as it
+//   brightens, so it burns white in the middle and holds its colour at the rim.
 // - THE WORLD LIT (`beam_lights`): one light at the beam's root by its source (`root_cd`: what
 //   lights the gun that fires it), a row along it (one each `light_every_m`, at most
 //   kBeamLights - 2, its `light_cd` shared among them, each as soft as the spacing), and one at
@@ -47,11 +53,9 @@
 // random draw a hash of the shot's seed, the strike and the step; ge::core::libm for the sines).
 //
 // ge:summary Lightning beams: the channel, re-striking, flicker, the lights, scorches and embers
-// ge:keywords render beam lightning arc bolt electric plasma channel strike flicker shimmer
+// ge:keywords render beam lightning arc bolt electric plasma channel strike burn-line melt
 // ge:keywords filament braid fork branch core glow sheath scorch burn ember beam_level
-// ge:keywords build_beam beam_lights beam_burns beam_knobs thunderbolt weapon-effect core_keys
-// ge:keywords burn-line melt
-// ge:keywords glow_keys keyed-brightness exposure night
+// ge:keywords build_beam beam_lights beam_burns beam_knobs thunderbolt weapon-effect glow_keys
 // ge:skill render
 // ge:test tests/render_beam_test.cpp
 #pragma once
@@ -67,16 +71,20 @@ namespace ge::render {
 // console or a lab's `--set=knob=value`.
 struct BeamLook {
   // The channel.
-  float step_m = 0.6f;    // the walk's step along the beam
-  float wander = 0.35f;   // the sideways kick a step, a share of the step
-  float pull = 0.35f;     // how much of its offset a point gives back toward the axis a step
-  float filaments = 1;    // channels round the axis (1..kBeamFilaments)
-  float braid_m = 0;      // a filament's helix off the axis (one alone: a coil round it)
-  float twist = 0;        // the helix's turns a metre
-  float spin_hz = 0;      // turns a second the helix spins
-  float fork_chance = 0;  // a fork's chance a step
-  float fork_m = 0.8f;    // a fork's length
-  float strike_hz = 24;   // the channel redrawn this many times a second
+  float step_m = 0.6f;        // the walk's step along the beam
+  float wander = 0.35f;       // the sideways kick a step, a share of the step
+  float pull = 0.35f;         // how much of its offset a point gives back toward the axis a step
+  float filaments = 1;        // channels round the axis (1..kBeamFilaments)
+  float braid_m = 0;          // a filament's helix off the axis (one alone: a coil round it)
+  float twist = 0;            // the helix's turns a metre
+  float spin_hz = 0;          // turns a second the helix spins
+  float fork_chance = 0;      // a fork's chance a step
+  float fork_m = 0.8f;        // a fork's length
+  float strike_hz = 24;       // the channel redrawn this many times a second
+  float crinkle_m = 0.03f;    // the wiggle drawn between two points of the walk, either way
+  float afterglow_s = 0.08f;  // how long a channel it left takes to go cold; 0: none stays
+  float crawl = 6;            // fingers over the surface it lands on (0..kBeamFingers)
+  float crawl_m = 0.4f;       // a finger's length
   // The light.
   float core_m = 0.035f;  // the white-hot core's width
   float glow_m = 0.35f;   // the glowing sheath's width
@@ -115,6 +123,8 @@ struct BeamLook {
 inline constexpr int kBeamFilaments = 3;
 inline constexpr int kBeamLights = 6;  // along the beam and at the hit
 inline constexpr int kMaxBeamSegments = 512;
+inline constexpr int kBeamEchoes = 2;    // channels it left still drawn, cooling
+inline constexpr int kBeamFingers = 12;  // the most that crawl from a hit
 
 // The presets: "arc" (one thick, nearly straight channel: a held plasma arc), "bolt" (a jagged
 // stepped channel that forks and strikes in pulses: lightning's own shape), "braid" (three
@@ -123,6 +133,8 @@ inline constexpr int kBeamLooks = 3;
 std::string_view beam_look_name(int index);
 // The preset named `name`; false (and `out` untouched) for a name no preset has.
 bool beam_look(std::string_view name, BeamLook& out);
+// The same look fired under water.
+BeamLook wet_beam(const BeamLook& dry);
 
 // THE KNOBS by name, for a console or a lab: the field, its low and high ends.
 struct BeamKnob {
@@ -130,7 +142,7 @@ struct BeamKnob {
   float BeamLook::*field;
   float lo, hi;
 };
-inline constexpr int kBeamKnobs = 36;
+inline constexpr int kBeamKnobs = 40;
 const BeamKnob* beam_knobs();
 // Set knob `name` (clamped to its ends); false for an unknown name.
 bool set_beam_knob(BeamLook& look, std::string_view name, float value);
@@ -145,6 +157,7 @@ struct BeamShot {
   double born_s = 0;
   double end_s = -1;
   uint32_t seed = 1;
+  bool lands = true;  // `to` is on a surface (false: the beam ends in the air, and nothing crawls)
 };
 
 // The beam's level at `t_s` (0 before it is fired and once it has faded; about 1 held, up to
@@ -162,11 +175,14 @@ struct BeamSegment {
   float width_a, width_b;
   float glow;
   float s_a, s_b;
+  float cool = 0;  // 0 the channel as struck now, up to 1 a path it left gone cold
 };
 struct BeamShape {
   double origin[3] = {0, 0, 0};
   float level = 0;     // beam_level at the time it was built
   int64_t strike = 0;  // the strike it shows
+  double length_m = 0;
+  int main = 0;  // the first `main` segments are the channel struck now, with its forks
   int count = 0;
   BeamSegment seg[kMaxBeamSegments];
 };
