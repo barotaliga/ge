@@ -59,7 +59,28 @@ fn relight_way(way: vec3f) -> u32 {
   return cell.y * kRelightWaySide + cell.x;
 }
 
-// How much of lamp `l`'s light the figures before it leave at `at` (render/relight.hpp's
+// How much of lamp `l`'s light the doors before it leave at `at`: none past a hand's breadth of one,
+// some where the way only cuts its edge, so an edge is as soft as the lamp is large.
+fn relight_doors(l: RelightLamp, at: vec3f) -> f32 {
+  var lit = 1.0;
+  let to = l.pos - at;
+  let way = select(to, vec3f(1e-5), abs(to) < vec3f(1e-5));
+  let soft = length(to) / (0.02 + l.radius);
+  let first = (l.shades >> 16u) & 1023u;
+  for (var i = first; i < first + (l.shades >> 26u); i++) {
+    let d = relight.doors[(relight.near[i >> 4u][(i >> 2u) & 3u] >> ((i & 3u) * 8u)) & 255u];
+    let a = (d[0].xyz - at) / way;
+    let b = (d[1].xyz - at) / way;
+    let ins = min(a, b);
+    let outs = max(a, b);
+    let inside = min(min(outs.x, outs.y), min(outs.z, 1.0)) -
+                 max(max(ins.x, ins.y), max(ins.z, 0.0));
+    lit *= 1.0 - saturate(inside * soft - 0.1);
+  }
+  return lit;
+}
+
+// How much of lamp `l`'s light the doors and the figures before it leave at `at` (render/relight.hpp's
 // RelightShade: a figure seen from the lamp, in its own depth tile). The penumbra is as wide as the
 // lamp's size and the distances make it: sharp at a foot, soft on a far wall. `plane` is any normal
 // of a figure's flat face, of any length: across the disc the face itself rises toward the lamp or
@@ -69,12 +90,16 @@ fn relight_figures(l: RelightLamp, at: vec3f, plane: vec3f, turn: f32) -> f32 {
   if (l.shades == 0u) {
     return 1.0;
   }
+  var lit = relight_doors(l, at);
   let q = at - l.pos;
-  let square = relight.info.w + ((l.shades >> 16u) - 1u) * kRelightWaySide * kRelightWaySide;
-  var there = relight_live[square + relight_way(q)];  // the figures that way, a bit each
-  var lit = 1.0;
+  let ways = (l.shades >> 8u) & 255u;
+  var there = 0u;  // the figures that way, a bit each
+  if (ways != 0u && lit > 0.0) {
+    there = relight_live[relight.info.w + (ways - 1u) * kRelightWaySide * kRelightWaySide +
+                         relight_way(q)];
+  }
   while (there != 0u) {
-    let s = relight.shades[(l.shades & 0xffffu) + firstTrailingBit(there)];
+    let s = relight.shades[(l.shades & 255u) + firstTrailingBit(there)];
     there &= there - 1u;
     let z = dot(q, s.axis.xyz);
     if (z <= s.range.x) {
@@ -139,7 +164,7 @@ fn relight_figures(l: RelightLamp, at: vec3f, plane: vec3f, turn: f32) -> f32 {
                                         own - 0.002 + min(dot(slope, c - centre), 0));
     }
     // One or two places of six found something: the shadow's thin edge, or single pixels go dark.
-    lit *= mix(1.0, open / 10.0, min(hits / 3.0, 1.0));
+    lit *= mix(1.0, open / 10.0, min(hits / 3.0, 1.0) * s.place.w);
   }
   return lit;
 }
@@ -172,13 +197,26 @@ fn relight_lamp(sum: ptr<function, RelightSum>, l: RelightLamp, seen: f32, s: Su
   }
   let lit = seen * relight_figures(l, at, plane, turn);
   let e = l.colour * (fall * lit * min(max(face, face * dist) * 12.0, 1.0));
-  // A lamp with a size smears its highlight as roughness does, its glow's size too.
-  var broad = s;
+  // What surface_brdf gives, its sums written once for both shares and pi divided out of the
+  // highlight (docs/perf.md § One lamp's sums). A lamp with a size smears its highlight as
+  // roughness does, its glow's size too.
   let size = max(l.radius, relight_glow(l));
-  broad.rough = clamp(s.rough + 0.35 * size / max(dist, 0.2), 0.045, 1.0);
-  let share = surface_shares(broad, n, v, w);
-  (*sum).diffuse += e * nl * share.diffuse;
-  (*sum).specular += e * PI * share.specular;
+  let a = ggx_alpha(s.rough + 0.35 * size / max(dist, 0.2));
+  let a2 = a * a;
+  let f0 = surface_f0(s);
+  let shiny = f32(max(f0.r, max(f0.g, f0.b)) > 0.0);
+  let turned = dot(n, v);
+  let nv = max(turned, 1e-4);
+  let nl1 = dot(n, w);
+  let nl2 = max(nl1, 1e-4);
+  let along = max(nl1 + turned, 0.0);
+  let vh2 = max(0.5 + 0.5 * dot(w, v), 1e-6);
+  let f = shiny * surface_fresnel(f0, sqrt(vh2));
+  let dd = along * along / (4.0 * vh2) * (a2 - 1.0) + 1.0;
+  let roots = sqrt(vec2f(nv * nv, nl2 * nl2) * (1.0 - a2) + a2);
+  let lobe = 0.5 * a2 * max(nl1, 0.0) / (dd * dd * (nl2 * roots.x + nv * roots.y));
+  (*sum).diffuse += e * (nl * (1.0 - s.metal)) * (1.0 - f);
+  (*sum).specular += e * f * lobe;
 }
 
 const kRelightDusk: f32 = 0.06;  // the light, of white, shown half of `dark` stronger

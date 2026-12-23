@@ -39,7 +39,7 @@ struct Model {
   first_index: u32,
   first_uv: u32,
   rect: vec4u,  // its skin in the atlas: x, y, w, h (texels)
-  glow: vec4f,  // its emissive picture's strength, rgb
+  glow: vec4f,  // its emissive picture's strength, rgb; how much of the room it reflects
 }
 
 struct Draw {
@@ -460,6 +460,7 @@ struct Skinned {
   n: vec3f,
   occ: f32,
   own: vec3f,  // its own light, the scene's white
+  reflects: f32,  // of the room, 0..1
 }
 
 // The worn skin's pictures at a point; read before anything is left out, for the derivatives.
@@ -476,6 +477,7 @@ fn skinned(in: VertexOut, face: vec3f, m: Model) -> Skinned {
   k.s = Surface(srgb_decode(look.rgb), skin_rough(feel.b, dpdx(face), dpdy(face)), feel.a, 0.5,
                 0.0, 0.0);
   k.occ = look.a;
+  k.reflects = m.glow.w;
   if (textureNumLayers(maps) > 2u) {
     k.own = srgb_decode(textureSampleGrad(maps, maps_sampler, in.uv, 2, ux, uy).rgb) * m.glow.rgb;
   }
@@ -586,7 +588,8 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   c += local_lights(k.s, in.rel, k.n, v, in.position.xyz);
   let nv = max(dot(k.n, v), 1e-4);
   c += room_along(room, linear_clamp, in.rel, ray, k.s.rough, other, 16.0 * white_luminance()) *
-       env_brdf(surface_f0(k.s), k.s.rough, nv) * skin_seen(k.occ, k.s.rough, nv, ray, k.face);
+       env_brdf(surface_f0(k.s), k.s.rough, nv) *
+       (skin_seen(k.occ, k.s.rough, nv, ray, k.face) * k.reflects);
   c += k.own * (d.blends.z * white_luminance());
 #else
   let sun = sun_light_open(y) * max(dot(n, frame.sun.xyz), 0.0);

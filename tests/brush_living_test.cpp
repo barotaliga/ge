@@ -170,6 +170,58 @@ TEST(living_light_is_kept) {
   CHECK(!living_light(m, in, spec, nullptr, &store).kept);
 }
 
+// A map met for the first time is lit roughly at once, by a light of far fewer tiles and about the
+// same brightness that is never kept; one whose light is kept has no use for it.
+TEST(living_light_drafts_a_new_map_first) {
+  const Map m = fixture_map();
+  const LivingInput in = input_of(m);
+  ge::relight::Spec spec;
+  spec.spacing = 0.1;
+  spec.lamp_samples = 8;
+  spec.gather = 16;
+  spec.bounces = 2;
+  spec.workers = 2;
+  std::map<std::string, std::vector<uint8_t>> kept;
+  FieldStore store;
+  store.read = [&](const std::string& key, std::vector<uint8_t>* bytes) {
+    const auto it = kept.find(key);
+    if (it == kept.end()) return false;
+    *bytes = it->second;
+    return true;
+  };
+  store.write = [&](const std::string& key, std::span<const uint8_t> bytes) {
+    kept[key].assign(bytes.begin(), bytes.end());
+  };
+  const auto lit = [](const LivingLight& l) {
+    double sum = 0;
+    for (size_t t = 0; t < l.world.surface.size(); t++) {
+      if (l.field.tri_sheet[t] == ge::relight::kNone) continue;
+      double p[3];
+      float rgb[3] = {0, 0, 0};
+      middle_of(l.world, t, p);
+      ge::relight::field_light(l.field, l.world.scene, uint32_t(t), p, nullptr, rgb);
+      sum += rgb[0];
+    }
+    return sum;
+  };
+  int drafts = 0;
+  size_t rough_tiles = 0;
+  double rough_lit = 0;
+  const auto draft = [&](const LivingLight& rough) {
+    drafts++;
+    rough_tiles = rough.field.tiles.size();
+    rough_lit = lit(rough);
+    CHECK(kept.empty());
+  };
+  const LivingLight whole = living_light(m, in, spec, nullptr, &store, draft);
+  CHECK(drafts == 1);
+  CHECK(kept.size() == 1);
+  CHECK(rough_tiles > 0 && rough_tiles * 2 < whole.field.tiles.size());
+  CHECK(rough_lit > 0.8 * lit(whole) && rough_lit < 1.25 * lit(whole));
+  CHECK(living_light(m, in, spec, nullptr, &store, draft).kept);
+  CHECK(drafts == 1);
+}
+
 // A map that goes away while its light is worked out waits for nothing, and leaves no field behind
 // that the next visit would read.
 TEST(living_light_told_to_stop_keeps_nothing) {

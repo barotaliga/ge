@@ -31,7 +31,10 @@ constexpr uint32_t kPageRow = 1u << 8, kRestRow = 1u << 9;
 constexpr uint32_t kPagesWidth = kPageRow * kPageSide, kRestWidth = kRestRow * kRestSide;
 constexpr int kBounceTail = 24;  // half rounds the light goes on round after the last change
 constexpr float kBounceEvery = 0.0065f;  // s between half rounds: every frame up to 150 a second
+constexpr float kShadeComes = 0.15f;     // s a figure's shadow from one more lamp takes to come
 constexpr uint32_t kDispatchRow = 256, kBounceRow = 16384;
+
+constexpr uint32_t kNearDoors = 1024, kLampDoors = 63;  // doors named in all, and by one lamp
 
 struct GpuLamp {
   float pos[3], near2;
@@ -58,8 +61,11 @@ struct GpuInfo {
   GpuLamp guests[16];
   GpuShade shades[kRelightPairs];
   GpuBody bodies[kRelightBodies];
+  float doors[kRelightDoors][2][4];
+  uint8_t near[kNearDoors];
 };
-static_assert(sizeof(GpuInfo) == 96 + 64 * 16 + 64 * kRelightPairs + 144 * kRelightBodies,
+static_assert(sizeof(GpuInfo) == 96 + 64 * 16 + 64 * kRelightPairs + 144 * kRelightBodies +
+                                     32 * kRelightDoors + kNearDoors,
               "match RelightInfo");
 
 GpuLamp pack_lamp(const bake::Light& l, float level) {
@@ -263,6 +269,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
       wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::StorageBinding);
 
   reset_relight_guests(r);
+  r.holds.clear();
   r.staged_info.assign(sizeof(GpuInfo), 0);
   r.staged_lamps.assign((lamps.size() + 1) * sizeof(GpuLamp), 0);
   GpuInfo& u = info_of(r);
@@ -340,11 +347,6 @@ void set_relight_glows(Relight& r, std::span<const float> levels) {
 }
 
 namespace {
-
-struct Wish {
-  uint32_t figure, lamp;  // lamp: past the still ones a guest
-  double worth;
-};
 
 // The two ways across a cone's axis `a`, `v` the axis x `u`: from a turned copy of the axis
 // (y up, or the axis itself turned).
@@ -432,47 +434,71 @@ void stage_bodies(Relight& r, std::span<const RelightFigure> figures,
   }
 }
 
+// The share of a shadow left as the lamp comes up to the figure's round, inside which it has none.
+float clear_of(const bake::Light& l, const RelightFigure& f) {
+  double d2 = 0;
+  for (int k = 0; k < 3; k++) d2 += (l.pos[k] - f.centre[k]) * (l.pos[k] - f.centre[k]);
+  const double off = std::sqrt(d2) / std::max(double{f.radius}, 1e-6);
+  return static_cast<float>(std::clamp((off - 1.05) / 0.2, 0.0, 1.0));
+}
+
+// Who casts from which lamp this frame, a lamp's side by side, as the shader walks them. A guest is
+// named by its place in the GPU's list, which it keeps.
+std::vector<RelightPick> frame_pairs(Relight& r, std::span<const bake::Light> guests,
+                                     std::span<const RelightFigure> figures,
+                                     const uint32_t place[kRelightGuests],
+                                     const FrameUniforms* seen) {
+  const auto still = static_cast<uint32_t>(r.still.size());
+  std::vector<RelightWish> wishes;
+  std::vector<RelightRound> rounds;
+  std::vector<uint8_t> here(still + kRelightGuests, 0);
+  std::fill_n(here.begin(), still, uint8_t{1});
+  for (size_t g = 0; g < guests.size(); g++) here[still + place[g]] = r.guest[place[g]].lit ? 0 : 1;
+  for (uint32_t f = 0; f < figures.size(); f++) {
+    const RelightFigure& at = figures[f];
+    rounds.push_back({{at.centre[0], at.centre[1], at.centre[2]}, at.radius});
+    if (at.radius <= 0) continue;
+    for (uint32_t i = 0; i < still + guests.size(); i++) {
+      const bool guest = i >= still;
+      const bake::Light& l = guest ? guests[i - still] : r.still[i];
+      if (l.kind == bake::LightKind::sun) continue;
+      if (at.light != nullptr && std::find(std::begin(at.light->lamp), std::end(at.light->lamp),
+                                           i) == std::end(at.light->lamp))
+        continue;  // out of its sight
+      double d2 = 0;
+      for (int k = 0; k < 3; k++) d2 += (l.pos[k] - at.centre[k]) * (l.pos[k] - at.centre[k]);
+      const double worth = brightest(l) * (guest ? 1.0f : r.level[i]) *
+                           relight::lamp_fall(l, std::sqrt(d2)) * at.radius;
+      if (worth > r.settings.faint)
+        wishes.push_back({f, guest ? still + place[i - still] : i, worth,
+                          guest && r.guest[place[i - still]].lit});
+    }
+  }
+  const float now = seen != nullptr ? seen->time[0] : 0, gone = now - r.held_at;
+  r.held_at = now;
+  // A clock that jumped, or none, leaves nothing to fade over.
+  const float step = seen == nullptr || gone < 0 || gone > 0.5f ? 1e3f : gone / kShadeComes;
+  std::vector<RelightPick> picks = pick_relight_pairs(
+      r.holds, rounds, std::move(wishes), here, r.settings.pairs_a_figure, kRelightPairs, step);
+  std::stable_sort(picks.begin(), picks.end(),
+                   [](const RelightPick& a, const RelightPick& b) { return a.lamp < b.lamp; });
+  return picks;
+}
+
 void stage_pairs(Relight& r, std::span<const bake::Light> guests,
-                 std::span<const RelightFigure> figures, const uint32_t place[kRelightGuests]) {
-  r.pairs.clear();
+                 std::span<const RelightFigure> figures, const uint32_t place[kRelightGuests],
+                 const FrameUniforms* seen) {
   r.staged_ways.clear();
+  r.pairs.clear();
   GpuInfo& u = info_of(r);
   GpuLamp* lamps = lamps_of(r);
   const size_t still = r.still.size();
-  std::vector<Wish> wishes, mine;
-  for (uint32_t f = 0; f < figures.size(); f++) {
-    mine.clear();
-    const relight::BodyLight* own = figures[f].light;
-    for (uint32_t i = 0; i < still + guests.size(); i++) {
-      const bake::Light& l = i < still ? r.still[i] : guests[i - still];
-      if (l.kind == bake::LightKind::sun) continue;
-      if (own != nullptr &&
-          std::find(std::begin(own->lamp), std::end(own->lamp), i) == std::end(own->lamp))
-        continue;  // out of its sight
-      double d2 = 0;
-      for (int k = 0; k < 3; k++) {
-        const double x = l.pos[k] - figures[f].centre[k];
-        d2 += x * x;
-      }
-      const double worth = brightest(l) * (i < still ? r.level[i] : 1.0f) *
-                           relight::lamp_fall(l, std::sqrt(d2)) * figures[f].radius;
-      if (worth > r.settings.faint) mine.push_back({f, i, worth});
-    }
-    const size_t keep = std::min<size_t>(mine.size(), r.settings.pairs_a_figure);
-    std::partial_sort(mine.begin(), mine.begin() + static_cast<std::ptrdiff_t>(keep), mine.end(),
-                      [](const Wish& a, const Wish& b) { return a.worth > b.worth; });
-    wishes.insert(wishes.end(), mine.begin(), mine.begin() + static_cast<std::ptrdiff_t>(keep));
-  }
-  std::stable_sort(wishes.begin(), wishes.end(),
-                   [](const Wish& a, const Wish& b) { return a.worth > b.worth; });
-  if (wishes.size() > kRelightPairs) wishes.resize(kRelightPairs);
-  // A lamp's pairs side by side, as the shader walks them.
-  std::stable_sort(wishes.begin(), wishes.end(),
-                   [](const Wish& a, const Wish& b) { return a.lamp < b.lamp; });
+  const bake::Light* guest_at[kRelightGuests] = {};
+  for (size_t g = 0; g < guests.size(); g++) guest_at[place[g]] = &guests[g];
   constexpr uint32_t across = kRelightShadeSide / kRelightShadeTile;
   uint32_t of = relight::kNone, first = 0;  // the lamp in hand, its first pair
-  for (const Wish& w : wishes) {
-    const bake::Light& l = w.lamp < still ? r.still[w.lamp] : guests[w.lamp - still];
+  for (const RelightPick& w : frame_pairs(r, guests, figures, place, seen)) {
+    const bake::Light& l = w.lamp < still ? r.still[w.lamp] : *guest_at[w.lamp - still];
     const float from[3] = {static_cast<float>(l.pos[0]), static_cast<float>(l.pos[1]),
                            static_cast<float>(l.pos[2])};
     const auto at = static_cast<uint32_t>(r.pairs.size());
@@ -489,13 +515,13 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
     s.place[0] = static_cast<float>(p.x) / kRelightShadeSide;
     s.place[1] = static_cast<float>(p.y) / kRelightShadeSide;
     s.place[2] = static_cast<float>(p.side) / kRelightShadeSide;
-    s.place[3] = 0;
-    GpuLamp& g = w.lamp < still ? lamps[w.lamp] : u.guests[place[w.lamp - still]];
+    s.place[3] = w.share * clear_of(l, figures[w.figure]);
+    GpuLamp& g = w.lamp < still ? lamps[w.lamp] : u.guests[w.lamp - still];
     if (w.lamp != of) {
       of = w.lamp;
       first = at;
       r.staged_ways.resize(r.staged_ways.size() + kRelightWays, 0);
-      g.shades = at | static_cast<uint32_t>(r.staged_ways.size() / kRelightWays) << 16;
+      g.shades |= at | static_cast<uint32_t>(r.staged_ways.size() / kRelightWays) << 8;
     }
     // As far beside the figure's round as the shader looks for one: relight.wgsl's `reach`, at
     // most.
@@ -506,10 +532,59 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
   }
 }
 
+// How far `at` is from the door's box, squared; 0 inside.
+double off_door(const RelightDoor& d, const double at[3]) {
+  double sum = 0;
+  for (int k = 0; k < 3; k++) {
+    const double off = std::max({double{d.low[k]} - at[k], at[k] - double{d.high[k]}, 0.0});
+    sum += off * off;
+  }
+  return sum;
+}
+
+// The doors each lamp has in its reach. One that holds the lamp stops nothing of it, or a lamp set
+// in a lift's cage would be out.
+void stage_doors(Relight& r, std::span<const bake::Light> guests,
+                 std::span<const RelightDoor> all_doors, const uint32_t place[kRelightGuests],
+                 const FrameUniforms* seen) {
+  if (all_doors.empty()) return;
+  std::vector<RelightDoor> doors(all_doors.begin(), all_doors.end());
+  if (doors.size() > kRelightDoors) {
+    if (seen != nullptr) {
+      const double eye[3] = {seen->eye[0], seen->eye[1], seen->eye[2]};
+      std::stable_sort(doors.begin(), doors.end(), [&](const RelightDoor& a, const RelightDoor& b) {
+        return off_door(a, eye) < off_door(b, eye);
+      });
+    }
+    doors.resize(kRelightDoors);
+  }
+  GpuInfo& u = info_of(r);
+  for (size_t d = 0; d < doors.size(); d++) {
+    std::copy_n(doors[d].low, 3, u.doors[d][0]);
+    std::copy_n(doors[d].high, 3, u.doors[d][1]);
+  }
+  uint32_t named = 0;
+  auto stage = [&](const bake::Light& l, GpuLamp& g) {
+    if (l.kind == bake::LightKind::sun) return;
+    const uint32_t first = named;
+    for (size_t d = 0; d < doors.size() && named - first < kLampDoors && named < kNearDoors; d++) {
+      const double off = off_door(doors[d], l.pos);
+      if (off > 0 && (l.reach <= 0 || off < l.reach * l.reach))
+        u.near[named++] = static_cast<uint8_t>(d);
+    }
+    if (named > first) g.shades |= first << 16 | (named - first) << 26;
+  };
+  for (size_t g = 0; g < guests.size(); g++) stage(guests[g], u.guests[place[g]]);
+  GpuLamp* lamps = lamps_of(r);
+  for (size_t i = 0; i < r.still.size(); i++)
+    if (r.level[i] > 0) stage(r.still[i], lamps[i]);
+}
+
 }  // namespace
 
 void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Light> all_guests,
-                     std::span<const RelightFigure> figures, const FrameUniforms* seen) {
+                     std::span<const RelightFigure> figures, const FrameUniforms* seen,
+                     std::span<const RelightDoor> doors) {
   if (r.staged_info.empty()) {  // no world yet: nothing to light, no figure to shade
     r.pairs.clear();
     r.stats = {};
@@ -524,7 +599,8 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
   uint32_t place[kRelightGuests] = {};
   stage_relight_guests(r, guests, seen, place);
   for (size_t g = 0; g < guests.size(); g++) u.guests[place[g]] = pack_lamp(guests[g], 1);
-  stage_pairs(r, guests, figures, place);
+  stage_doors(r, guests, doors, place, seen);
+  stage_pairs(r, guests, figures, place, seen);
   stage_bodies(r, figures, place);
   u.sizes_c[2] = r.settings.bright;
   u.sizes_c[3] = r.settings.dark;

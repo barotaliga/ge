@@ -182,15 +182,23 @@ void start_living(Living& living, const gb::app::Scene& scene, const LivingLook&
       spec.stop = &living.stop;
       const double from = now_ms();
       const gb::FieldStore store = field_store();
+      double drafted = 0;
+      const auto draft = [&living, &drafted, from](gb::LivingLight rough) {
+        drafted = now_ms() - from;
+        auto held = std::make_shared<const gb::LivingLight>(std::move(rough));
+        const std::scoped_lock lock(living.draft_lock);
+        living.draft = std::move(held);
+      };
       auto light = std::make_shared<const gb::LivingLight>(
-          gb::living_light(scene.map, *in, spec, now_ms, store.read ? &store : nullptr));
+          gb::living_light(scene.map, *in, spec, now_ms, store.read ? &store : nullptr, draft));
       if (living.stop) return nullptr;  // the map has gone: nobody asks
       ge::core::output::status(
           "shooters_edge: the living light of " + scene.name + ": " +
           std::to_string(in->light.lights.size()) + " lamps, " +
           std::to_string(light->field.tiles.size()) +
           (light->kept ? " tiles, read from the cache in " : " tiles, worked out in ") +
-          std::to_string(std::lround(now_ms() - from)) + " ms");
+          std::to_string(std::lround(now_ms() - from)) + " ms" +
+          (light->kept ? "" : ", a rough one in " + std::to_string(std::lround(drafted)) + " ms"));
       return light;
     } catch (const std::exception& e) {
       keeps_painted(std::string("the light of its lamps was not worked out (") + e.what() + ")");
@@ -220,6 +228,15 @@ void step_living(ge::gpu::Device& d, Living& living, gb::app::BspDraw& bsp,
       } else {
         living.unlit = true;
       }
+      const std::scoped_lock lock(living.draft_lock);
+      living.draft = nullptr;
+    } else if (bsp.living && bsp.living->made) {
+      std::shared_ptr<const gb::LivingLight> draft;
+      {
+        const std::scoped_lock lock(living.draft_lock);
+        draft = std::exchange(living.draft, nullptr);
+      }
+      if (draft) gb::app::set_bsp_living(d, bsp, std::move(draft));
     }
   } else if (living.mood != look.mood) {
     start_living(living, scene, look);

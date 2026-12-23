@@ -181,6 +181,15 @@ TEST(see_through_kinds_in_one_pass_give_the_picture_of_their_own_passes) {
   // explosions, explosions.up, flames, bolts -> explosions, over.
   CHECK(s.rec.stats.count == apart_rows - 2);
   CHECK(rows_named(s.rec, "over") == 1);
+  // The GPU's times it read are the frame's before, under that frame's own names.
+  if (s.rec.timed) {
+    const r::FrameStats& t = s.rec.stats;
+    CHECK(t.timed_count == apart_rows && t.timed_frame == 2);
+    bool flames = false;
+    for (int i = 0; i < t.timed_count; ++i)
+      flames |= std::string_view(t.timed[static_cast<size_t>(i)].name) == "flames";
+    CHECK(flames);
+  }
   // Nothing to draw: the row is kept and the picture is the bare one.
   CHECK(draw(d, s, How::shared, false).rgba == bare.rgba);
   CHECK(rows_named(s.rec, "over") == 1);

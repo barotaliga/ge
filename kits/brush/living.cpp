@@ -155,8 +155,15 @@ std::string living_key(const Map& map, const MapScene& world, double mood_gain,
   return name;
 }
 
+relight::Spec draft_spec(relight::Spec spec) {
+  spec.spacing *= 3;
+  spec.lamp_samples = std::max(spec.lamp_samples / 4, 1);
+  spec.gather = std::max(spec.gather / 4, 1);
+  return spec;
+}
+
 LivingLight living_light(const Map& map, const LivingInput& input, const relight::Spec& spec,
-                         double (*now_ms)(), const FieldStore* store) {
+                         double (*now_ms)(), const FieldStore* store, const LivingDraft& draft) {
   LivingLight out;
   const auto told = [&spec] { return spec.stop && spec.stop->load(std::memory_order_relaxed); };
   if (told()) return out;
@@ -176,6 +183,11 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
         store->read(key, &bytes) && relight::read_field(bytes, out.world.scene, out.field, why);
   }
   if (!out.kept) {
+    if (draft) {
+      LivingLight rough = living_light(map, input, draft_spec(spec), now_ms);
+      if (told()) return out;
+      draft(std::move(rough));
+    }
     relight::MoodSample mood;
     if (!map.light_rgb.empty()) mood = map_mood(map, out.world, input.mood_gain);
     out.field = relight::build_field(out.world.scene, spec, mood, &out.stats, now_ms);
