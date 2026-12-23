@@ -1,8 +1,8 @@
-// engine/detail/wading.hpp: only a body with its feet in and its head out wades; it leaves a ring
-// on stepping in, one for each so far waded and one now and then while it stands; a ring grows,
-// thins out and goes; the pool gives up its oldest; the ring that stays follows its body and swells
-// on the clock, for no more bodies than the law says; a clock gone back starts anew. The left
-// rings' squares of a zigzag are held bit for bit by tests/golden/detail_wading.txt.
+// engine/detail/wading.hpp: rings come while the surface lies between a body's soles and its head,
+// one at the first step in, one for each so far waded and one now and then in one place; a ring
+// grows, thins out and goes; the pool gives up its oldest; the ring that stays follows its body and
+// swells on the clock, for no more bodies than the law says; a clock gone back starts anew. The
+// left rings' squares of a zigzag are held bit for bit by tests/golden/detail_wading.txt.
 //
 // ge:summary Test: who wades, the rings left and the one that stays, the pool's reuse; golden
 // ge:keywords test detail wade wading ripple ring water swell pool golden
@@ -44,7 +44,7 @@ std::vector<gd::WadeQuad> quads(const gd::WadeRings& r, const gd::WadeLaw& law) 
 
 }  // namespace
 
-TEST(only_a_body_with_its_feet_in_and_its_head_out_wades) {
+TEST(dry_or_under_there_is_no_ring_and_between_soles_and_head_there_is_one) {
   const gd::WadeLaw law;
   gd::WadeRings r;
   gd::reset_wading(r);

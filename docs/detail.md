@@ -136,9 +136,9 @@ over a last stretch instead of from one picture to the next.
 
 - `thin_left(ThinLaw, gone_s, now_s)`: how much is left, a straight line over `over_s` (0: it goes at
   once). For the debris pool's pieces `debris_shown` answers the same.
-- `thin_shares(law, left)`: the picture becomes what is behind times `behind` plus the piece's own lit
-  picture times `own`. The default holds back what is behind by what is left and adds the piece by
-  that squared, so it falls dark as it goes; `own_power` 1 is plain see-through. Whole, it is the solid
+- `thin_shares(law, left)`: the weights of the picture already there and of the piece's lit surface
+  added to it. By default the floor under the piece comes back as the piece goes, and the piece is added
+  by what is left squared, so it falls dark as it goes; `own_power` 1 is plain see-through. Whole, it is the solid
   piece to the bit.
 - `make_thin_book(materials)`: the skin each material's surface wears while it thins: one plain skin a
   picture, the material's first layer that has a picture of its own. A surface with none stays solid.

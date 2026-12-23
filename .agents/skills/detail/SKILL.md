@@ -1,6 +1,6 @@
 ---
 name: detail
-description: "Use for engine/detail in gameengine2 and anything about dressing a level built of brushes: convex solids as planes and their faces, bevels and chamfers on sharp brush edges (which edges are buried, thin or flat), the receivers grid (box queries, raycasts, buried faces), decals (scorch marks and their embers, bullet holes, blood that dries and fades; the masks, the atlas, the clip, the pool), the marks a game's events leave (shot_hit: a bullet hole where a round lands; bleed: blood by the health a hit took), a surface's class by its texture's name (classify_name), broken pieces that thin out before they go (thinning), soft shades under moving bodies on stairs and in jumps (shades), rings round a wader (wading); the test hall and the detail-bevel, detail-decals, detail-hits and detail-moving labs; the M42 rows. No props are scattered on floors: that was built and taken out again."
+description: "Use for engine/detail in gameengine2 and anything about dressing a level built of brushes: convex solids as planes and their faces, bevels and chamfers on sharp brush edges (which edges are buried, thin or flat), the receivers grid (box queries, raycasts, buried faces), decals (scorch marks and their embers, bullet holes, blood that dries and fades; the masks, the atlas, the clip, the pool), the marks a game's events leave (shot_hit: a bullet hole where a round lands; bleed: blood by the health a hit took), a surface's class by its texture's name (classify_name), broken pieces worn away at the end of their lives (thinning), soft shades under moving bodies on stairs and in jumps (shades), rings round a wader (wading); the test hall and the detail-bevel, detail-decals, detail-hits and detail-moving labs; the M42 rows. No props are scattered on floors: that was built and taken out again."
 ---
 
 # Brush detail
@@ -22,7 +22,7 @@ simulation code: libm only, no allocation in a decal's placement after the pool 
 | `detail/decals.hpp` | kinds, masks, looks by age, `bake_atlas`, the pool, `place_decal`, `expire` |
 | `detail/hits.hpp` | `shot_hit` (a round's hole where its ray lands), `bleed` (blood by the share of health lost) |
 | `detail/debris.hpp` | thrown debris (a game's spent shells): `DebrisShape`, the pool (oldest reused), `throw_debris`, `step_debris` (bounce, lie down, roll, rest, fade; landings heard), `turn_of_axes` |
-| `detail/thinning.hpp` | a piece's last stretch: `thin_left`, `thin_shares` (what is behind, its own), `make_thin_book` (one plain skin a picture) |
+| `detail/thinning.hpp` | a piece's last stretch: `thin_left`, `thin_shares` (its two weights in the blend), `make_thin_book` (one plain skin a picture) |
 | `detail/shades.hpp` | soft shades: `ShadeLaw`, `figure_shades`, `lay_shades`, the level's seam `ShadeWorld` and `receivers_world`, `shade_mask` |
 | `detail/wading.hpp` | rings round a wader: `WadeLaw`, `step_wading`, `wade_quads`, `ring_mask` |
 | `detail/clip.hpp` | `clip_loop`: a loop held to one side of a plane |

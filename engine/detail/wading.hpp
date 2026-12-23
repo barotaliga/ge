@@ -1,6 +1,5 @@
-// RINGS ROUND A WADER: a body that stands in a liquid with its head out of it marks the surface,
-// for a game whose liquids are drawn flat (a surface that is simulated takes water/wake.hpp's
-// rings instead, which are waves).
+// RINGS ROUND A WADER, for a game whose liquids are drawn flat (a surface that is simulated takes
+// water/wake.hpp's rings instead, which are waves).
 //
 // - WHO WADES (`Wader`): the liquid's surface lies between its soles and its head. The game's own
 //   liquids answer (`WadeWater`).
