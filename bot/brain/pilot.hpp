@@ -539,6 +539,8 @@ struct PilotStats {
   double time_s = 0;        // the commands' time since the last pilot_go
 };
 
+constexpr int32_t kFellKept = 4;  // the places fallen from a pilot remembers
+
 struct Pilot {
   const NavGraph* g = nullptr;
   PilotSettings set;
@@ -669,12 +671,15 @@ struct Pilot {
   float lip_yaw = 0;  // and the heading across to the nearest floor beyond (`lip_crossing`)
   // A COPY flying a forecast (`hop_cast`): its own forecasts off, its first landing's jump pressed.
   bool forecasting = false;
-  bool brink_free = false;   // this command's keys are a flight the move proved: no brink guard
-  bool no_jump = false;      // a hop's jump asked for and not to be pressed: its latched key let go
-  bool harm_jump = false;    // the jump lined up, run at or flown goes over lava or slime
-  bool ledge = false;        // walking beside a deep fall (`fall_walk`): eyes on the way
-  double ledge_s = -1e9;     // when last on the ground there (`clock_s`)
-  Vec3f harm_from, harm_to;  // the jump last looked at for that, and what was found
+  bool brink_free = false;  // this command's keys are a flight the move proved: no brink guard
+  bool no_jump = false;     // a hop's jump asked for and not to be pressed: its latched key let go
+  bool harm_jump = false;   // the jump lined up, run at or flown goes over lava or slime
+  bool ledge = false;       // walking beside a deep fall (`fall_walk`): eyes on the way
+  double ledge_s = -1e9;    // when last on the ground there (`clock_s`)
+  Vec3f ledge_at{0, 0, -1e9f};  // and where, the way on then no way down
+  Vec3f fell_at[kFellKept];     // where he last fell from (`note_fall`): taken slowly from then on
+  int32_t falls = 0;            // how many falls that is
+  Vec3f harm_from, harm_to;     // the jump last looked at for that, and what was found
   bool harm_far = false;
   bool deep_jump = false;  // or over a deep pit
   bool off_jump = false;   // a jump's run over lava or slime heads off its line: the brink guard's

@@ -153,6 +153,32 @@ TEST(beside_a_deep_fall_he_walks_where_the_game_asks_for_it) {
   CHECK(pace({-60, 200, 24}, {-60, 136, 24}, {320, 0, 0}) == 0.6f);  // and running at it
 }
 
+TEST(a_ledge_he_fell_off_is_walked_slowly_the_next_time) {
+  const Beam beam(64);
+  sb::Pilot p;
+  p.g = &beam.g;
+  p.set.fall_walk = 0.6f;
+  sb::PilotSense s;
+  s.world = &beam.world;
+  s.onground = true;
+  sb::NavLink l;
+  l.to = sb::nav_nearest(beam.g, {264, 32, 24});
+  p.route = {sb::nav_nearest(beam.g, {200, 32, 24}), l.to};
+  const auto at = [&](sh::Vec3f o) {
+    s.origin = o;
+    sb::pilot_parts::note_fall(p, s, l, nullptr);
+    return sb::pilot_parts::eased_pace(p, s, l, nullptr);
+  };
+  CHECK(at({200, 32, 24}) == 0.6f);
+  at({210, 90, -168});  // down in the pit: he fell
+  CHECK(p.falls == 1);
+  CHECK(at({200, 32, 24}) < 0.5f);
+  l.kind = sb::NavKind::drop;  // his way goes down: no fall
+  at({200, 32, 24});
+  at({210, 90, -168});
+  CHECK(p.falls == 1);
+}
+
 TEST(a_pocket_a_little_too_deep_to_step_out_of_is_jumped_out_of) {
   const auto hops = [](float under, float stood_s) {
     sb::NavGraph g = steps(0);

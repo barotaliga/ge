@@ -31,8 +31,13 @@ bool hop_out(const Pilot& p, const PilotSense& s, float t, Want& w);
 // along a lip, `fall_walk` where a fall of `kDeepFall` or more is a step to his side or just ahead
 // of his run and the way itself does not go down there; else 1.
 // Onto a deep drop's lip (`l` or `l2` a drop of `kDropFar` or more) the pace his fall takes to the
-// landing: a run over it flies past a narrow ledge below.
+// landing: a run over it flies past a narrow ledge below. Slower than either near a place he has
+// fallen from before.
 float eased_pace(const Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l2);
+// Keeps where he stood before a fall his way did not ask for, once he is down: a person who has
+// fallen off a ledge once goes slowly there the next time (city1's last ledge, fallen off at the
+// same turn a dozen times in five minutes).
+void note_fall(Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l2);
 
 // The target an eased walk holds: its link's end `b`, and `c`, the next one's, once he is at `b` or
 // abreast of it. Held to the last, the node behind him turned him round at every corner, and the

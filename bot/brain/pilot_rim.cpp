@@ -6,6 +6,7 @@
 // ge:test tests/shooterbots_brink_test.cpp
 #include "bot/brain/pilot_rim.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "bot/brain/look_ahead.hpp"
@@ -15,34 +16,37 @@ namespace ge::shooterbots::pilot_parts {
 
 namespace {
 
-constexpr float kRimNear = 64;     // looked at only this near a harm node, units across
-constexpr float kRimStep = 8;      // the side looked along in these steps, units
-constexpr int kRimSteps = 5;       // this many of them each side for harm
-constexpr int kFallSteps = 9;      // and for a deep fall, units
-constexpr float kRimClear = 24;    // off a lip by this much where the floor has the room, units
-constexpr float kWayPast = 48;     // `way_floor`: a box and a half past the flight
-constexpr float kHopOut_s = 0.4f;  // `hop_out`: no nearer for this long first, s
-constexpr float kHopOutMost = 42;  // and the way no further over his feet's level, units (a jump)
-constexpr float kDeepFall = 128;   // `eased_pace`: a fall this far down costs a climb, units
-constexpr float kClimbFall = 64;   // and this far while the way climbs, units
-constexpr float kClimbs = 24;      // it climbs where it stands this far over his feet, units
-constexpr size_t kClimbLinks = 6;  // within this many links on
+constexpr float kRimNear = 64;       // looked at only this near a harm node, units across
+constexpr float kRimStep = 8;        // the side looked along in these steps, units
+constexpr int kRimSteps = 5;         // this many of them each side for harm
+constexpr int kFallSteps = 9;        // and for a deep fall, units
+constexpr float kRimClear = 24;      // off a lip by this much where the floor has the room, units
+constexpr float kWayPast = 48;       // `way_floor`: a box and a half past the flight
+constexpr float kHopOut_s = 0.4f;    // `hop_out`: no nearer for this long first, s
+constexpr float kHopOutMost = 42;    // and the way no further over his feet's level, units (a jump)
+constexpr float kDeepFall = 128;     // `eased_pace`: a fall this far down costs a climb, units
+constexpr float kClimbFall = 64;     // and this far while the way climbs, units
+constexpr float kClimbs = 24;        // it climbs where it stands this far over his feet, units
+constexpr size_t kClimbLinks = 6;    // within this many links on
 constexpr double kLedgeAir_s = 0.3;  // a hop off a ledge's bumps is still the ledge's this long, s
-constexpr float kFallSide = 60;    // looked for this far to his sides, units
-constexpr float kFallAhead = 96;   // and this far ahead of his run, units
+constexpr float kFallSide = 60;      // looked for this far to his sides, units
+constexpr float kFallAhead = 96;     // and this far ahead of his run, units
 constexpr float kFallClear = 56;  // `mid_floor`: off its lip by this much, units (24 of it his box)
 constexpr float kDropFar = 96;    // a way down at least this far is eased onto, units
 constexpr float kDropEase = 96;   // from this near its lip, units
 constexpr float kDropPace = 0.3f;  // no slower than this share of the run
 constexpr float kLandNear =
     12;  // `fall_onto`: a landing this near the ledge's node is right, units
-constexpr float kFallRun = 100;    // a run slower than this needs no easing ahead, units/s
-constexpr size_t kLedgeAhead = 4;  // `kept_ledge`: the way's height over this many links on
-constexpr float kLedgeDrop = 48;   // and a floor this far under its lowest is off it, units
-constexpr float kDropDeep = 48;    // `drop_clears_harm`: a way down at least this far, units
-constexpr float kDropFrom = 48;    // proved from this near its lip, units
-constexpr float kDropFacing = 15;  // and with the view this near its way, degrees
-constexpr float kRimAcross = 12;   // the aim nearer than this: the run's way read, not the aim's
+constexpr float kFellNear = 80;  // `note_fall`: within this of a place fallen from, units
+constexpr float kFellFar = 512;  // further across than this he was carried off, not fallen, units
+constexpr float kFellPace = 0.35f;  // this share of the run
+constexpr float kFallRun = 100;     // a run slower than this needs no easing ahead, units/s
+constexpr size_t kLedgeAhead = 4;   // `kept_ledge`: the way's height over this many links on
+constexpr float kLedgeDrop = 48;    // and a floor this far under its lowest is off it, units
+constexpr float kDropDeep = 48;     // `drop_clears_harm`: a way down at least this far, units
+constexpr float kDropFrom = 48;     // proved from this near its lip, units
+constexpr float kDropFacing = 15;   // and with the view this near its way, degrees
+constexpr float kRimAcross = 12;    // the aim nearer than this: the run's way read, not the aim's
 
 // Whether the player's box taken from `from` by (x, y), over a stair or up `rise`, comes out over a
 // fall of `deep` or more; a wall on the way is no fall.
@@ -70,9 +74,21 @@ float fall_s(float down, float vz, float gravity) {
   return (vz + std::sqrt(std::fmax(0.f, vz * vz + 2 * gravity * down))) / gravity;
 }
 
+void note_fall(Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l2) {
+  if (p.set.fall_walk <= 0 || !s.onground) return;
+  if (p.ledge_at.z - s.origin.z > kDeepFall && s.waterlevel == 0 &&
+      across(p.ledge_at, s.origin) < kFellFar)
+    p.fell_at[p.falls++ % kFellKept] = p.ledge_at;
+  const bool down = l.kind == NavKind::drop || (l2 != nullptr && l2->kind == NavKind::drop) ||
+                    l.mover >= 0 || l.ladder;
+  p.ledge_at = down ? Vec3f{0, 0, -1e9f} : s.origin;
+}
+
 float eased_pace(const Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l2) {
   if (!s.onground)
     return p.set.fall_walk > 0 && p.clock_s - p.ledge_s < kLedgeAir_s ? p.set.fall_walk : 1.f;
+  for (int32_t n = 0; p.set.fall_walk > 0 && n < std::min(p.falls, kFellKept); n++)
+    if (length(p.fell_at[n] - s.origin) < kFellNear) return kFellPace;
   if (p.set.fall_walk > 0 && s.waterlevel < 2 && s.maxspeed > 0) {
     const bool now = l.kind == NavKind::drop;
     if (now || (l2 != nullptr && l2->kind == NavKind::drop)) {

@@ -265,7 +265,13 @@ NavBridgeCounts nav_bridge_pockets(const MoveWorld& world, const MoveSettings& m
                           {NavKind::jump, 0.75f},
                           {NavKind::jump, 0.5f},
                           {NavKind::jump, 0}};
-      for (const Way& w : ways) {
+      // No floor behind to run up on: the speeds a step or none gives first, the run's last (e3m7's
+      // rim over the lava, 16 wide, its jump lined up for in the wall behind to the end of the
+      // map).
+      const bool room = room_to_run_up(world, from, to, g.set.run_up);
+      const size_t order[2][5] = {{0, 3, 4, 1, 2}, {0, 1, 2, 3, 4}};
+      for (const size_t o : order[room ? 1 : 0]) {
+        const Way& w = ways[o];
         out.proofs++;
         const float speed = w.share * move.maxspeed;
         const NavProof pr = prove_link(

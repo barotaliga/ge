@@ -107,7 +107,8 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
     out.tried++;
     // Without the room to run up, a hop first: one step and the jump, as off a rim 16 wide along a
     // wall (e3m7's lava room: the run's jump was lined up for in the wall behind to the end of the
-    // map). The run stays the last resort: run up to across the line, a wider rim can still make it.
+    // map). The run stays the last resort: run up to across the line, a wider rim can still make
+    // it.
     struct Try {
       NavKind kind;
       float speed;

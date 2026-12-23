@@ -450,20 +450,58 @@ std::vector<uint8_t> way_shut_trap(const NavGraph& g, const std::vector<uint8_t>
   return out;
 }
 
-bool way_on_clock(const std::vector<EntityBlock>& blocks, const char* name) {
-  if (name == nullptr) return false;
+namespace {
+
+bool named(const EntityBlock& b, const char* key, const char* name) {
+  const char* v = block_value(b, key);
+  return v != nullptr && std::strcmp(v, name) == 0;
+}
+
+// Whether a train that starts on passes path corner `corner` on its way round.
+bool on_a_running_path(const std::vector<EntityBlock>& blocks, const EntityBlock& corner) {
+  constexpr int kPathCorners = 64;  // followed no further: a path goes round
+  const char* at = block_value(corner, "targetname");
+  if (at == nullptr) return false;
+  for (const EntityBlock& b : blocks) {
+    const char* sf = block_value(b, "spawnflags");
+    if (!named(b, "classname", "func_train") || sf == nullptr || (std::atoi(sf) & 1) == 0) continue;
+    const char* next = block_value(b, "target");
+    for (int n = 0; n < kPathCorners && next != nullptr; n++) {
+      if (std::strcmp(next, at) == 0) return true;
+      const char* here = next;
+      next = nullptr;
+      for (const EntityBlock& c : blocks)
+        if (named(c, "classname", "path_corner") && named(c, "targetname", here))
+          next = block_value(c, "target");
+    }
+  }
+  return false;
+}
+
+bool on_clock(const std::vector<EntityBlock>& blocks, const char* name, int deep) {
+  if (name == nullptr || deep <= 0) return false;
   bool clock = false;
   for (const EntityBlock& b : blocks) {
-    const char* target = block_value(b, "target");
-    if (target == nullptr || std::strcmp(target, name) != 0) continue;
-    const char* cn = block_value(b, "classname");
+    if (named(b, "pathtarget", name)) {
+      if (!on_a_running_path(blocks, b)) return false;
+      clock = true;
+    }
+    if (!named(b, "target", name)) continue;
     const char* sf = block_value(b, "spawnflags");
-    if (cn == nullptr || std::strcmp(cn, "func_timer") != 0 || sf == nullptr ||
-        (std::atoi(sf) & 1) == 0)
+    const bool runs = named(b, "classname", "func_timer") && sf != nullptr && (std::atoi(sf) & 1);
+    if (!runs && !(named(b, "classname", "trigger_relay") &&
+                   on_clock(blocks, block_value(b, "targetname"), deep - 1)))
       return false;
     clock = true;
   }
   return clock;
+}
+
+}  // namespace
+
+bool way_on_clock(const std::vector<EntityBlock>& blocks, const char* name) {
+  constexpr int kRelays = 4;  // relays in a row it is followed through
+  return on_clock(blocks, name, kRelays);
 }
 
 bool way_prey_trapped(const std::vector<uint8_t>& trap, const std::vector<uint8_t>& held, int32_t n,

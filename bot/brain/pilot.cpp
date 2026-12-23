@@ -1752,6 +1752,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       target = lane_target(p, dt, t, aim);
       const bool foreseeing = p.set.ahead && s.world != nullptr && s.onground;
       if (foreseeing) target = aim_clear(p, *s.world, s.origin, ahead, aim, target);
+      note_fall(p, s, l, l2);
       const float eased = eased_pace(p, s, l, l2);
       p.ledge = eased < 1 && p.set.fall_walk > 0;
       if (p.ledge && s.onground) p.ledge_s = p.clock_s;

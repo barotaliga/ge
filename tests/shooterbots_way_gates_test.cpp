@@ -226,6 +226,44 @@ TEST(a_door_only_a_running_timer_works_is_on_its_clock) {
   CHECK(!sb::way_on_clock(blocks, nullptr));
 }
 
+// train's shuttle: the corners it passes open and shut the walls at both ends of its hall.
+TEST(a_door_a_running_train_works_is_on_its_clock) {
+  const auto shuttle = [](const char* flags) {
+    const std::string text = std::string(R"({
+"classname" "func_train"
+"target" "c1"
+"spawnflags" ")") + flags + R"("
+}
+{
+"classname" "path_corner"
+"targetname" "c1"
+"target" "c2"
+}
+{
+"classname" "path_corner"
+"targetname" "c2"
+"target" "c1"
+"pathtarget" "arrives"
+}
+{
+"classname" "path_corner"
+"targetname" "elsewhere"
+"pathtarget" "patrol"
+}
+{
+"classname" "trigger_relay"
+"targetname" "arrives"
+"target" "wall"
+}
+)";
+    return blocks_of(text.c_str());
+  };
+  CHECK(sb::way_on_clock(shuttle("1"), "wall"));
+  CHECK(sb::way_on_clock(shuttle("1"), "arrives"));
+  CHECK(!sb::way_on_clock(shuttle("0"), "wall"));    // the train waits to be called
+  CHECK(!sb::way_on_clock(shuttle("1"), "patrol"));  // no train passes that corner
+}
+
 TEST(a_button_whose_relays_reach_a_killbox_dooms_and_one_that_opens_a_door_does_not) {
   const std::vector<sb::EntityBlock> blocks = blocks_of(R"({
 "classname" "worldspawn"
