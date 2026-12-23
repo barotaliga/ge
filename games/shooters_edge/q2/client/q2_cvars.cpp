@@ -6,7 +6,6 @@
 // ge:skill console shooter
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #include "shooters_edge/q2/client/q2_cvars.hpp"
-#include "shooters_edge/classic/lamp_glows_cvar.hpp"
 
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/q2/client/q2_cvars_internal.hpp"
@@ -593,7 +592,6 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
 
 void add_q2_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q2_session_cvars(c.cvars(), v.session);
-  if (b.lamp_glows != nullptr) ge::classic::add_lamp_glows_cvar(c.cvars(), *b.lamp_glows);
   add_q2(c, v, b);
 }
 
