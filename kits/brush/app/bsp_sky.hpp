@@ -30,7 +30,7 @@
 //
 // ge:summary Our sky picked by a classic map's sky texture: its type, light, tint and cloud
 // ge:keywords bsp brush sky sky-type match pick_sky sky-texture hue dusk cover v2 night_over
-// ge:keywords classic-night evening moon scud low-cloud wind dress_sky clouds_of adapt
+// ge:keywords classic-night evening moon scud low-cloud wind dress_sky clouds_of clouds_open adapt
 // ge:keywords dark_sky own-hour day-or-night at_hour sv_hour time-of-day sun-position
 // ge:keywords cloud-stack sky-layer set_cover warp islands
 // ge:keywords far-land far_land_for far_site_of r_farland skybox 3d-skybox
@@ -171,6 +171,11 @@ double own_light_gain(const render::FrameView& view);
 // The same under `pick`: off the white measured for its named sky (SkyMood::white), whose air and
 // low sun the clear day's sums above are far off for, else those sums.
 double own_light_gain(const SkyPick& pick, const render::FrameView& view);
+// THE SHARE OF THE SKY'S LIGHT that comes through its clouds under `view`, dressed: what drifts
+// before the sun over the map's middle takes the sun's part (half of a sky's light, as a room open
+// to it shows it), the rest of the sky goes on lighting the ground. 1 always where the sky shows
+// no sun or has no cloud of its own.
+double clouds_open(const render::FrameView& view);
 // THE WHITE a frame is keyed to, cd/m^2: frame.wgsl's `white_luminance` worked out from the frame's
 // block and the sky's light read back, for the lab that measures `SkyMood::white`.
 double white_of(const render::FrameUniforms& frame, const render::SkyLightReading& light);

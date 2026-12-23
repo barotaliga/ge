@@ -15,11 +15,10 @@
 #include <string_view>
 
 #include "brush/app/bsp_draw_internal.hpp"
+#include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/survey.hpp"
-#include "core/libm/libm.hpp"
 #include "prof/zones.hpp"
-#include "render/clouds.hpp"
 #include "shader/features.hpp"
 #include "shader/reach.hpp"
 
@@ -488,28 +487,6 @@ void living_options(Options& o) {
   o.ao = 0;
 }
 
-namespace {
-
-// The share of the sky's light that comes through its clouds now: what stands before the sun over
-// the map's middle takes the sun's part, the rest of the sky goes on lighting the ground. A sky
-// that shows no sun, or has no cloud of its own drifting over, gives all of it always.
-float clouds_open(const r::FrameView& view) {
-  constexpr double kSunsPart = 0.5;  // of a sky's light, as a room open to it shows it
-  double sun[3];
-  r::sun_direction(view, sun);
-  if (view.clouds.count == 0 || view.weather.sun_pass <= 0 || sun[1] < 0.02) return 1;
-  double tau = 0;
-  for (int i = 0; i < std::min(view.clouds.count, r::kCloudLayers); ++i) {
-    const r::CloudLayer& l = view.clouds.layers[i];
-    const double up = 0.5 * (l.base_m + l.top_m) / sun[1];
-    tau += r::cloud_cast(l, sun[0] * up, sun[2] * up) * l.shadow_tau;
-  }
-  const double part = kSunsPart * std::min(view.weather.sun_pass, 1.0);
-  return static_cast<float>(1 - part * (1 - core::libm::exp(-tau)));
-}
-
-}  // namespace
-
 void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   if (!living_now(d, o)) return;
   GE_ZONE("bsp.living");
@@ -519,7 +496,7 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   l.share = static_cast<float>(1 - std::exp(-dt * kCarryPace));
   std::array<float, kLightStyles> styles;
   for (size_t k = 0; k < styles.size(); ++k) styles[k] = style_now(d, o, k, view.time_s);
-  lamp_levels(*l.light, styles, &l.levels, clouds_open(view));
+  lamp_levels(*l.light, styles, &l.levels, static_cast<float>(clouds_open(view)));
   l.relight.settings.bright = float(o.living_bright);
   l.relight.settings.dark = float(o.living_dark);
   r::set_relight_levels(l.relight, l.levels);
