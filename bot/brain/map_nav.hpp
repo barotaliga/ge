@@ -349,6 +349,15 @@ bool raised_step(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec
 // in `move`; a bridge from then on, as one that slides out.
 bool lowered_span(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs,
                   const MoveWorld& world, ge::shooter::Vec3f& move);
+// Which of `doors` (`mins`/`maxs` their boxes at rest, one each) are a FOLDED STAIR: two or more of
+// one name at different heights, each a step high or less, slid level for good out of one recess
+// (a wait of -1), a lower one further, with room to stand on its front edge there (boss1's six out
+// of the exit's plinth). Each one's travel in `moves`; bridges from then on, as one that slides
+// out.
+std::vector<uint8_t> folded_stair(std::span<const EntityBlock* const> doors,
+                                  std::span<const ge::shooter::Vec3f> mins,
+                                  std::span<const ge::shooter::Vec3f> maxs, const MoveWorld& world,
+                                  std::vector<ge::shooter::Vec3f>& moves);
 // Whether a plate resting shut at `mins`..`maxs` lies over a STAIR that climbs up through it: with
 // it away, floors under it whose standing body crosses it, one after another up to near its top
 // (e3m3's slab in the second hall's gallery, the only way up there once it slides away). A door

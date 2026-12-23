@@ -2,7 +2,7 @@
 // they stand still: several typed in a row, one put back, a half-typed line, a world not made.
 //
 // ge:summary Test: the world made again once for the settings it was read with, when they settle
-// ge:keywords test reload-watch world_reads_differ r_upscaler settle one-reload
+// ge:keywords test reload-watch world_reads_differ settle one-reload
 // ge:skill render classicenhance testing
 #include "shooters_edge/client/reload_watch.hpp"
 
@@ -11,12 +11,12 @@
 namespace cl = shooters_edge::client;
 using ge::classic::look::Picture;
 
-TEST(a_changed_upscaler_asks_once_when_it_settles) {
+TEST(a_changed_setting_asks_once_when_it_settles) {
   Picture made, now;
   made.ce.textures = now.ce.textures = true;
   cl::ReloadWatch watch;
   CHECK(!watch.due(made, now, false, false, 10));
-  now.ce.upscaler = 2;
+  now.ce.textures = false;
   CHECK(!watch.due(made, now, false, false, 11));
   CHECK(!watch.due(made, now, false, false, 11.4));
   CHECK(watch.due(made, now, false, false, 11.5));
@@ -26,7 +26,7 @@ TEST(a_changed_upscaler_asks_once_when_it_settles) {
   // Made with them, then back again: a new ask.
   made = now;
   CHECK(!watch.due(made, now, false, false, 61));
-  now.ce.upscaler = 1;
+  now.ce.textures = true;
   CHECK(!watch.due(made, now, false, false, 62));
   CHECK(watch.due(made, now, false, false, 62.5));
 }
@@ -65,9 +65,6 @@ TEST(only_what_a_world_is_read_with_counts) {
   Picture made, now;
   now.fx_glow = made.fx_glow + 1;  // read every frame
   CHECK(!cl::world_reads_differ(made, now, true));
-  made.ce.textures = now.ce.textures = false;
-  now.ce.upscaler = made.ce.upscaler + 1;  // moot with the enhanced textures off
-  CHECK(!cl::world_reads_differ(made, now, false));
   now.ce.flames = !made.ce.flames;  // read with a 46 map's materials alone
   CHECK(!cl::world_reads_differ(made, now, false) && cl::world_reads_differ(made, now, true));
 }

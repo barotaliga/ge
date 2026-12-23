@@ -12,10 +12,6 @@
 //    (`textures/<name>.wal`, a texture some face is drawn with). Its material is the map's sky and
 //    liquid marks, else the words of the content row (`Profile::words`). Textures nobody sees
 //    drawn (`never_drawn`, a sky kept outside, a file missing) are left out.
-//    **redrawn**: when the run's upscaler keeps its walls apart (`RunOptions::upscaler`,
-//    `r_upscaler` 2; redrawn.hpp), the same walls and floors drawn again by it into a folder of its
-//    own beside `textures/`, several at once, recorded under that folder's name; skipped otherwise.
-//    No other stage reads it, so a change of upscaler makes nothing else again.
 // 3. **lightmaps**: each map's light (lightmaps.hpp) into `lightmaps/`.
 // 4. **sounds**: every sound in the pack (`sound/**.wav`) enhanced (sound.hpp) to 48 kHz 16-bit
 //    WAV under `sounds/` at the same relative path, with `sounds/index.txt`.
@@ -24,22 +20,26 @@
 //    `replaced.txt`: what the engine draws in their place (replace.hpp).
 // 6. **pictures**: the pack's 2D art (pictures.hpp: the wad's pictures and font sheet, the
 //    `gfx/` pictures) in the palette's colours under `pictures/<name>.png`, unscaled, and
-//    upscaled the textures' way (`enhance_picture`, at the textures' scale and by their upscaler)
-//    under `pictures/enhanced/<name>.png`, with `pictures/index.txt`.
+//    drawn large (`enhance_picture`, at the textures' scale) under `pictures/enhanced/<name>.png`,
+//    with `pictures/index.txt`.
 //
 // **A full-colour game** (no palette in its row: Quake III Arena) is read in place through its
 // search path (`Source::files`); no pack is copied. Its textures are its maps' face pictures
 // (`files_textures`); its lightmaps rebake its 46 maps; its sounds are every WAV under the sounds'
 // folder; its models stage enhances every picture under the models' folder (the skins its models
 // name) into `skins/<safe name>/` the textures' way, with `skins/index.txt`; its pictures stage
-// upscales every picture under the pictures' folder with its alpha as drawn into
-// `pictures/enhanced/<path without the ending>.png` (`cached_picture`'s name), a glyph sheet a
-// cell at a time.
+// draws large every picture under the pictures' folder with its alpha as drawn into
+// `pictures/enhanced/<path without the ending>.png` (`cached_picture`'s name).
+//
+// The textures, the skins, the models and the pictures are each made several at once (workers.hpp):
+// the files, the index and the counts are the same as one at a time gives.
 //
 // **A release with remade sounds** (a known set marked `remade_sounds`, known_sets.hpp: the
 // remaster, whose sounds are 44.1 kHz 16-bit): its sounds stage writes nothing and records a key
 // of its own, the packs' sounds left as they are. Its textures and models are the original's
 // 8-bit pictures and skins, so every other stage runs as for any pack.
+//
+// What an earlier version of the pipeline left in the cache and nothing reads any more is removed.
 //
 // A stage whose recorded key (its version and options) matches is skipped; `RunOptions::force`
 // reruns it. `RunOptions::only` runs the named stages alone (the ones before them must have run).
@@ -66,7 +66,6 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/classic/enhance/upscalers.hpp"
 #include "shooters_edge/classicenhance/lightmaps.hpp"
 #include "shooters_edge/classicenhance/models.hpp"
 #include "shooters_edge/classicenhance/sound.hpp"
@@ -75,18 +74,19 @@
 
 namespace ge::classicenhance {
 
-enum class Stage : uint8_t { pack, textures, redrawn, lightmaps, sounds, models, pictures };
-inline constexpr Stage kStages[] = {Stage::pack,      Stage::textures, Stage::redrawn,
-                                    Stage::lightmaps, Stage::sounds,   Stage::models,
-                                    Stage::pictures};
+enum class Stage : uint8_t { pack, textures, lightmaps, sounds, models, pictures };
+inline constexpr Stage kStages[] = {Stage::pack,   Stage::textures, Stage::lightmaps,
+                                    Stage::sounds, Stage::models,   Stage::pictures};
 const char* stage_name(Stage s);
 // The stage named `name`; false when none is.
 bool stage_named(const std::string& name, Stage* out);
 
-// 2: a rerun removes the maps it does not make (a stale glow drawn on Quake II's walls).
-inline constexpr int kTextureStageVersion = 3;
+// 2: a rerun removes the maps it does not make (a stale glow drawn on Quake II's walls); 4: drawn
+// by the grower (texture.hpp).
+inline constexpr int kTextureStageVersion = 4;
 inline constexpr int kSoundStageVersion = 1;
-inline constexpr int kPictureStageVersion = 2;  // 2: each picture also enhanced (enhance_picture)
+// 2: each picture also enhanced (enhance_picture); 3: drawn by the grower.
+inline constexpr int kPictureStageVersion = 3;
 
 // What the pipeline reports while it works (progress.hpp's board reads it): a stage started
 // (with its item count), an item done, a stage finished, skipped or failed.
@@ -117,19 +117,9 @@ struct RunOptions {
   bool tga_from_bottom = false;
   // The game's surfaces are materials whose own light the modern look plays over their pictures
   // (set by the pipeline for a full-colour game), so that light is not painted into them; recorded
-  // in the textures' keys: a set made with it painted in is made again.
+  // in the textures' key: a set made with it painted in is made again.
   bool light_played = false;
-  // The SHA-256 of the trained upscaler's weights to read from the cache's weights folder
-  // (`open_cached_upscaler`) when `textures.network` is unset and the scale is 4: an EnhanceJob
-  // (progress.hpp) opens them on its own thread and upscales by them, else by the kernel. Nothing
-  // is fetched. `apply_bakes` sets the published weights' unless `r_upscaler` is 0; empty: the
-  // kernel.
-  std::string cached_network;
-  // The upscaler asked for (classic/enhance/upscalers.hpp's rows, r_upscaler): one that draws the
-  // walls apart runs the redrawn stage; the kernel and the network are `textures.network`'s.
-  int32_t upscaler = classic::kDefaultUpscaler;
-  // Called with each report, one at a time (the redrawn stage's from its workers); none: no
-  // reports.
+  // Called with each report, one at a time, from whichever worker made the item; none: no reports.
   std::function<void(const Progress&)> progress;
   // Checked between items: once true, the stage running fails with "cancelled".
   const std::atomic<bool>* cancel = nullptr;

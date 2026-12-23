@@ -1,0 +1,5 @@
+# biggun: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger 1704 1028 -216  # starts the platform at 1893 916 -183, blows the wall open at 1992 992 -260 and 2 more
+trigger 1696 480 -220   # opens the door at 1664 448 -192, opens the door at 1728 448 -192
+trigger 1696 -224 -220  # opens the door at 1696 -224 -192
+exit 2913 704 -364      # to hangar1

@@ -1,11 +1,13 @@
 // Stairs made of doors: ones that sink for good (map_nav.hpp `sunk_stair`), ones raised out of a
-// liquid (`raised_step`), a floor let down over a gap (`lowered_span`),
+// liquid (`raised_step`), ones folded out of a plinth (`folded_stair`), a floor let down over a gap
+// (`lowered_span`),
 // a plate over a stair that climbs through it (`covers_stair`), and the walks over a pillar sunk in
 // its floor (`nav_bridge_under`).
 //
 // ge:summary Which doors are a stair: sinking ones of one name, or steps raised out of a liquid
 // ge:keywords covers_stair slab nav_bridge_under under start-open e2m6
 // ge:keywords raised_step raised-stair lowered_span drawbridge lava e3m3
+// ge:keywords folded_stair fold-out steps plinth boss1
 // ge:keywords sunk_stair sunk_step sinking-stair pillar e1m6 e1m3
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
@@ -31,6 +33,7 @@ constexpr float kSpanThick = 32;  // a lowered span is no thicker, units
 constexpr float kSpanWide = 48;   // no narrower either way
 constexpr float kSpanDeep = 40;   // and the gap under it at least a player and this deep
 constexpr float kStepWide = 24;   // a step's top this wide each way is stood on, units
+constexpr float kStepUp = 18;     // the move steps up this far, units
 
 }  // namespace
 
@@ -190,6 +193,68 @@ std::vector<uint8_t> sunk_stair(std::span<const EntityBlock* const> steps) {
     }
     out[i] = lips.size() >= kStairSteps ? 1 : 0;
   }
+  return out;
+}
+
+namespace {
+
+// How far door `b`, drawn from `mins` to `maxs`, slides level for good once named, or none.
+ge::shooter::Vec3f folds_out(const EntityBlock& b, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs,
+                             const MoveWorld& world) {
+  namespace sh = ge::shooter;
+  const char* cn = block_value(b, "classname");
+  const char* an = block_value(b, "angle");
+  const char* sf = block_value(b, "spawnflags");
+  const char* wt = block_value(b, "wait");
+  if (!cn || std::strcmp(cn, "func_door") != 0 || !an || (sf && (std::atoi(sf) & 1) != 0) || !wt ||
+      std::atof(wt) >= 0 || !block_value(b, "targetname"))
+    return {};
+  const int angle = std::atoi(an);
+  const sh::Vec3f dir = angle == 0     ? sh::Vec3f{1, 0, 0}
+                        : angle == 90  ? sh::Vec3f{0, 1, 0}
+                        : angle == 180 ? sh::Vec3f{-1, 0, 0}
+                        : angle == 270 ? sh::Vec3f{0, -1, 0}
+                                       : sh::Vec3f{};
+  const sh::Vec3f size = maxs - mins;
+  if ((dir.x == 0 && dir.y == 0) || size.z > kStepUp) return {};
+  const char* lp = block_value(b, "lip");
+  const float way = std::fabs(dir.x) * size.x + std::fabs(dir.y) * size.y -
+                    (lp ? static_cast<float>(std::atof(lp)) : 8.f);
+  if (way <= 0) return {};
+  // Room to stand on it over its front edge, once out.
+  const float x = (mins.x + maxs.x + dir.x * size.x) * 0.5f + dir.x * way;
+  const float y = (mins.y + maxs.y + dir.y * size.y) * 0.5f + dir.y * way;
+  return sh::box_free(world, {x, y, maxs.z + 25}) ? dir * way : sh::Vec3f{};
+}
+
+}  // namespace
+
+std::vector<uint8_t> folded_stair(std::span<const EntityBlock* const> doors,
+                                  std::span<const ge::shooter::Vec3f> mins,
+                                  std::span<const ge::shooter::Vec3f> maxs, const MoveWorld& world,
+                                  std::vector<ge::shooter::Vec3f>& moves) {
+  std::vector<uint8_t> out(doors.size(), 0);
+  moves.assign(doors.size(), {});
+  for (size_t i = 0; i < doors.size(); i++)
+    moves[i] = folds_out(*doors[i], mins[i], maxs[i], world);
+  // Another step of its stair: the same name and way out, one above the other at rest, the lower
+  // one out further.
+  const auto pair = [&](size_t i, size_t j) {
+    const ge::shooter::Vec3f a = moves[i], b = moves[j];
+    const float one = a.x * b.x + a.y * b.y;
+    if (one <= 0 || std::strcmp(block_value(*doors[i], "targetname"),
+                                block_value(*doors[j], "targetname")) != 0)
+      return false;
+    const bool over = mins[i].x < maxs[j].x && mins[j].x < maxs[i].x && mins[i].y < maxs[j].y &&
+                      mins[j].y < maxs[i].y;
+    const bool lower = mins[i].z < mins[j].z;
+    const float far_i = std::fabs(a.x) + std::fabs(a.y), far_j = std::fabs(b.x) + std::fabs(b.y);
+    return over && mins[i].z != mins[j].z && std::fabs(mins[i].z - mins[j].z) <= kStepUp &&
+           (lower ? far_i > far_j : far_j > far_i);
+  };
+  for (size_t i = 0; i < doors.size(); i++)
+    for (size_t j = 0; j < doors.size() && out[i] == 0; j++)
+      if (i != j && pair(i, j)) out[i] = 1;
   return out;
 }
 

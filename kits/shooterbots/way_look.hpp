@@ -23,7 +23,8 @@
 //
 // IN WATER (way_water.cpp): two columns at a time, up and down by the same, up to the air, out onto
 // a floor or a bank. An opening he fits only at one height, or off his column's middle, is come to
-// by the very spot before it (`kWayTight` again). Lava and slime are never gone into; one who
+// by the very spot before it (`kWayTight` again). Wide, deep water is felt out along its top and
+// its floor only. Lava and slime are never gone into; one who
 // stands in them gets out.
 //
 // Each leg's time is its length at the speed it is gone at, and what a mishap there is likely to
@@ -67,6 +68,10 @@ class WayLook {
     std::vector<WayLeg> legs;
   };
   bool start(Vec3f from, Start& out);
+
+  // A spot in the water he is to come to: a place of its own, with the ways to it that he would
+  // take from it. In open water his places stand too far apart to meet it by themselves.
+  void meet(Vec3f spot);
 
   // What stands at a spot: whether he swims there, and his marks for it.
   [[nodiscard]] uint16_t marks_at(Vec3f at, WayPose pose);
@@ -126,6 +131,8 @@ class WayLook {
   void in_water();
   void swim_to(Vec3f to, uint16_t tight);
   void opening(Vec3f dir);
+  bool open_water(float& floor, float& top);
+  void across_open(float floor, float top);
   void bank(Vec3f to);
 
   void rides();

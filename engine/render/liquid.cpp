@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "render/liquid.wgsl.hpp"
-#include "render/water_copy.wgsl.hpp"
 #include "water/glow.hpp"
 #include "water/liquid.hpp"
 
@@ -218,6 +217,15 @@ const std::array<std::string_view, 7>& names() {
   return out;
 }
 
+constexpr uint32_t kAirVertices = 36;  // the box over a body: liquid.wgsl's, slime_air.wgsl's
+
+// Whether the air over a body is drawn: the heat haze over a lava, or gas, its own or a stir's.
+bool air_drawn(const LiquidGpuBody& b) {
+  const bool haze = b.info[1] == 0 && b.fx[1] > 0;
+  const bool gas = b.fume[0] > 0 || (b.fume_light[3] > 0 && b.fume[3] > 0);
+  return haze || gas;
+}
+
 // The other bodies drawn this frame, the nearest to the eye first, to a lava's uniform (its air
 // leaves the rays that land on them alone).
 void list_others(const Liquids& liquids, Liquids::Slot& slot, const FrameView& view) {
@@ -311,26 +319,7 @@ void create_liquid(gpu::Device& device, gpu::PipelineSet& pipelines, Liquids& li
   liquids.layout = make_layout(
       device, "liquid", {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw},
       wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
-  liquids.copy_layout =
-      make_layout(device, "liquid.copy", {Slot::texture, Slot::depth}, wgpu::ShaderStage::Fragment);
-  {
-    const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::water_copy, "liquid.copy");
-    wgpu::ColorTargetState colours[2] = {};
-    colours[0].format = kHdrFormat;
-    colours[1].format = wgpu::TextureFormat::R32Float;
-    wgpu::FragmentState fragment{};
-    fragment.module = module;
-    fragment.entryPoint = "fs_main";
-    fragment.targetCount = 2;
-    fragment.targets = colours;
-    wgpu::RenderPipelineDescriptor desc{};
-    desc.label = "liquid.copy";
-    desc.layout = make_pipeline_layout(device, "liquid.copy", {liquids.copy_layout});
-    desc.vertex.module = module;
-    desc.vertex.entryPoint = "vs_main";
-    desc.fragment = &fragment;
-    liquids.p_copy = pipelines.add_render(device, desc);
-  }
+  create_scene_copy(device, pipelines, liquids.scene, frame, "liquid.copy");
   {
     // The air over a lava: the box of hot air and gas over it, its far faces only (one fragment a
     // pixel; they are wound so the back-face cull keeps them, from outside and inside alike), no
@@ -372,19 +361,11 @@ void create_liquid(gpu::Device& device, gpu::PipelineSet& pipelines, Liquids& li
 }
 
 void create_liquid_targets(gpu::Device& device, Liquids& liquids, const FrameTargets& targets) {
-  const auto usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
-  liquids.scene_colour = make_texture(device, "liquid.scene.colour", targets.width, targets.height,
-                                      1, kHdrFormat, usage);
-  liquids.scene_depth = make_texture(device, "liquid.scene.depth", targets.width, targets.height, 1,
-                                     wgpu::TextureFormat::R32Float, usage);
-  liquids.scene_colour_view = liquids.scene_colour.CreateView();
-  liquids.scene_depth_view = liquids.scene_depth.CreateView();
-  liquids.copy_group = make_group(device, "liquid.copy", liquids.copy_layout,
-                                  {targets.hdr_view, targets.depth_view});
+  create_scene_copy_targets(device, liquids.scene, targets, "liquid.copy");
   for (Liquids::Slot& slot : liquids.bodies) {
     slot.group = make_group(
         device, "liquid", liquids.layout,
-        {slot.uniform, slot.ripples, liquids.scene_colour_view, liquids.scene_depth_view});
+        {slot.uniform, slot.ripples, liquids.scene.colour_view, liquids.scene.depth_view});
   }
 }
 
@@ -398,10 +379,10 @@ int add_liquid_body(gpu::Device& device, Liquids& liquids, const water::Body& bo
   const int n = upload_ripples(device, slot, body, look, wind, toward, fetch);
   stage_body(slot, body, look, n);
   slot.lake = lake_of(device, liquids, look);
-  if (liquids.scene_colour_view) {
+  if (liquids.scene.colour_view) {
     slot.group = make_group(
         device, "liquid", liquids.layout,
-        {slot.uniform, slot.ripples, liquids.scene_colour_view, liquids.scene_depth_view});
+        {slot.uniform, slot.ripples, liquids.scene.colour_view, liquids.scene.depth_view});
   }
   liquids.bodies.push_back(std::move(slot));
   return static_cast<int>(liquids.bodies.size()) - 1;
@@ -417,8 +398,8 @@ void set_liquid_body(gpu::Device& device, Liquids& liquids, int index, const wat
 
 void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view) {
   liquids.eye_under = -1;
-  const double width = liquids.scene_colour ? liquids.scene_colour.GetWidth() : 1;
-  const double height = liquids.scene_colour ? liquids.scene_colour.GetHeight() : 1;
+  const double width = liquids.scene.colour ? liquids.scene.colour.GetWidth() : 1;
+  const double height = liquids.scene.colour ? liquids.scene.colour.GetHeight() : 1;
   const CameraMatrices cam = camera_matrices(view, width / height);
   std::vector<LavaPool> pools;
   std::vector<Liquids::Slot*> pooled;
@@ -470,6 +451,19 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
     pooled[i]->first_blob = pools[i].first;
     pooled[i]->blobs = pools[i].blobs;
   }
+  // Round everything that reads the scene's copies: each surface as far as its ripples, domes and
+  // swell stand from its level, and the air over it.
+  std::vector<ViewBox> boxes;
+  for (Liquids::Slot& slot : liquids.bodies) {
+    if (!slot.shown || !slot.seen) continue;
+    const LiquidGpuBody& b = slot.staged;
+    slot.box = boxes.size();
+    const double up = air_drawn(b) ? kShimmerHeight + 0.05 : 1;
+    boxes.push_back({{b.box[0] - 0.05, b.info[0] - 1, b.box[1] - 0.05},
+                     {b.box[2] + 0.05, b.info[0] + up, b.box[3] + 0.05},
+                     kAirVertices});
+  }
+  stage_scene_copy(device, liquids.scene, boxes, view.eye, liquids.eye_under >= 0);
 }
 
 void set_liquid_cover(Liquids& liquids, int index, const LiquidCover& cover) {
@@ -561,30 +555,13 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
   if (!drawn) {
     rec.idle(encoder, "lava.maps");
     rec.idle(encoder, "liquid.field");
-    rec.idle(encoder, "liquid.copy");
+    warm_scene_copy(liquids.scene, pipelines, rec, encoder, targets, frame, "liquid.copy");
     rec.idle(encoder, "liquid");
     return;
   }
   encode_lava_maps(liquids.lava, pipelines, rec, encoder);
   encode_slime_field(liquids, pipelines, rec, encoder);
-  {
-    wgpu::RenderPassColorAttachment colours[2]{};
-    colours[0].view = liquids.scene_colour_view;
-    colours[1].view = liquids.scene_depth_view;
-    for (auto& c : colours) {
-      c.loadOp = wgpu::LoadOp::Clear;
-      c.storeOp = wgpu::StoreOp::Store;
-    }
-    wgpu::RenderPassDescriptor desc{};
-    desc.colorAttachmentCount = 2;
-    desc.colorAttachments = colours;
-    wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "liquid.copy");
-    pass.SetPipeline(pipelines.render(liquids.p_copy));
-    pass.SetBindGroup(0, liquids.copy_group);
-    pass.Draw(3);
-    ++rec.current().draws;
-    pass.End();
-  }
+  encode_scene_copy(liquids.scene, pipelines, rec, encoder, targets, frame, "liquid.copy");
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;
@@ -636,14 +613,10 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
   // surfaces' pass: another pass would only load and store the same three targets again.
   for (size_t k = 0; k < liquids.bodies.size(); ++k) {
     const Liquids::Slot& slot = liquids.bodies[k];
-    const LiquidGpuBody& b = slot.staged;
-    const bool haze = b.info[1] == 0 && b.fx[1] > 0;
-    const bool gas = b.fume[0] > 0 || (b.fume_light[3] > 0 && b.fume[3] > 0);
-    if (!slot.shown || !slot.seen || !(haze || gas)) continue;
+    if (!slot.shown || !slot.seen || !air_drawn(slot.staged)) continue;
     bind(k, liquids.p_air, liquids.slime.p_air);
     for (int i = 0; i < std::max(liquids.air_draws, 1); ++i) {
-      pass.Draw(36);
-      ++rec.current().draws;
+      draw_shown(liquids.scene, pass, rec, slot.box, kAirVertices);
     }
   }
   if (liquids.eye_under >= 0) {

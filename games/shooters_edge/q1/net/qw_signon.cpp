@@ -388,9 +388,7 @@ void cmd_setinfo(QwServer& s, int slot, const std::string& key, const std::strin
         qw_print_all(s, ge::server::rename_notice(was, v));
     }
   }
-  if (key == "rate" || key == "dupe")
-    channel_set_rate(c.ch, rate_of(s, c.userinfo, c.address),
-                     std::atoi(info_get(c.userinfo, "dupe").c_str()));
+  if (key == "rate" || key == "dupe") rate_apply(s, c);
   if (key == "rate" && c.state == ConnState::spawned) rate_check(s, slot);
   if (key == "msg") c.msg_level = std::atoi(v.c_str());
   if (key == "cl_antilag" && s.cfg.antilag > 0 && sh::antilag_wanted(v) != rewound)
@@ -459,7 +457,10 @@ void download_block(QwServer& s, int slot) {
   write_svc(w, m, ctx);
   reliable_bytes(s, slot, buf, w.size);
   d.blocks++;
-  if (d.offset >= bytes.size()) d = ServerDownload{};
+  if (d.offset >= bytes.size()) {
+    d = ServerDownload{};
+    rate_apply(s, c);
+  }
 }
 
 void cmd_download(QwServer& s, int slot, std::string path) {
@@ -469,6 +470,7 @@ void cmd_download(QwServer& s, int slot, std::string path) {
     if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
   }
   c.dl = ServerDownload{};
+  rate_apply(s, c);
   std::string why;
   int file = -1;
   if (qw_download_allowed(s, path, why)) {
@@ -531,11 +533,13 @@ void cmd_download(QwServer& s, int slot, std::string path) {
   c.dl.active = true;
   c.dl.chunked = chunked;
   c.dl.file = file;
+  rate_apply(s, c);
   if (!chunked) download_block(s, slot);
 }
 
 void cmd_nextdl(QwServer& s, int slot, const pg::Words& w) {
-  ServerDownload& d = s.clients[slot].dl;
+  QwClient& client = s.clients[slot];
+  ServerDownload& d = client.dl;
   if (!d.active) return;
   if (!d.chunked) {
     download_block(s, slot);
@@ -545,6 +549,7 @@ void cmd_nextdl(QwServer& s, int slot, const pg::Words& w) {
   d.number = std::atoi(pg::word(w, 3));
   if (chunk < 0) {
     d = ServerDownload{};
+    rate_apply(s, client);
     return;
   }
   const size_t size = s.cfg.files[static_cast<size_t>(d.file)].bytes.size();
@@ -678,6 +683,7 @@ void string_command(QwServer& s, int slot, const std::string& line) {
     cmd_nextdl(s, slot, w);
   } else if (cmd == "stopdownload" || cmd == "stopdl") {
     c.dl = ServerDownload{};
+    rate_apply(s, c);
   } else if (cmd == "minping") {  // a player's own floor on everyone's ping (sv_minpingcmd)
     if (w.count < 2) {
       client_print(s, slot, 2,
@@ -785,8 +791,11 @@ void send_download_chunks(QwServer& s, int slot, gn::Writer& dgram) {
   ServerDownload& d = c.dl;
   if (!d.active || !d.chunked) return;
   const std::vector<uint8_t>& bytes = s.cfg.files[static_cast<size_t>(d.file)].bytes;
+  // Under sv_download_maxrate the chunks out of band count against the rate as packets do.
+  const bool held = download_held(s, c);
   int sent = 0;
-  while (!d.want.empty() && sent < s.cfg.chunks_per_frame) {
+  while (!d.want.empty() && sent < s.cfg.chunks_per_frame &&
+         (!held || channel_can_packet(c.ch, s.now))) {
     const int chunk = d.want.front();
     d.want.erase(d.want.begin());
     SvcMsg m;
@@ -811,6 +820,7 @@ void send_download_chunks(QwServer& s, int slot, gn::Writer& dgram) {
       write_long(w, d.number);
       write_svc(w, m, ctx);
       send_oob(s, c.address, buf, w.size);
+      if (held) channel_spend(c.ch, w.size, s.now);
       s.counts.chunks_oob++;
     }
     d.blocks++;

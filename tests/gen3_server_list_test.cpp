@@ -1,8 +1,9 @@
 // The server list's asks for a game on the kit (gen3/server_list.hpp), over a made-up game: its
-// protocol in the master's ask, its kinds of match, its own folder's name, and what is refused.
+// protocol in the master's ask, its kinds of match, its own folder's name, what is refused, and
+// the short info asked too by a game that wants it.
 //
 // ge:summary Tests: a server list's asks and answers for a game on the kit
-// ge:keywords test server-list getstatus getservers master listed_query listedgame
+// ge:keywords test server-list getstatus getservers master listed_query listedgame getinfo
 // ge:skill gen3 net testing
 #include <string>
 #include <string_view>
@@ -20,6 +21,8 @@ namespace {
 constexpr const char* kModes[] = {"last-one", "relay"};
 constexpr std::string_view kOwn[] = {"base0", "toymp"};
 constexpr ListedGame kToy{.protocol = 41, .modes = kModes, .own_names = kOwn};
+constexpr ListedGame kCurious{
+    .protocol = 41, .modes = kModes, .own_names = kOwn, .asks_info = true};
 
 const uint8_t* bytes(const std::string& s) { return reinterpret_cast<const uint8_t*>(s.data()); }
 
@@ -71,4 +74,35 @@ TEST(what_is_no_answer_is_refused) {
   const std::string cut("\xff\xff\xff\xffgetserversResponse\\\x0a\x01\x02\x03\x6d\x38\\\x0a\x01",
                         32);
   CHECK(q.read_master(bytes(cut), cut.size(), found) && found.size() == 1);
+}
+
+TEST(a_game_that_asks_for_the_short_info_gets_its_pairs_and_no_other_asks) {
+  const gn::ServerQuery plain = listed_query<kToy>();
+  CHECK(plain.more == nullptr && plain.read_more == nullptr);
+  const gn::ServerQuery q = listed_query<kCurious>();
+  uint8_t out[64];
+  const size_t n = q.more(out, sizeof out);
+  CHECK(std::string(reinterpret_cast<const char*>(out), n) == "\xff\xff\xff\xffgetinfo");
+  BrowseFacts facts;
+  facts.host_name = "Hill";
+  facts.map = "toy_hill";
+  facts.more = {{"kindness", "3"}};
+  const std::string info = "\xff\xff\xff\xff" + info_answer(facts, "");
+  gn::ServerKeys keys;
+  CHECK(q.read_more(bytes(info), info.size(), keys));
+  bool named = false, kind = false;
+  for (const auto& [key, value] : keys) {
+    named = named || (key == "hostname" && value == "Hill");
+    kind = kind || (key == "kindness" && value == "3");
+  }
+  CHECK(named && kind);
+  // Each question refuses the other's answer, so the list never takes one for the other.
+  facts.server_info = "\\sv_hostname\\Hill";
+  const std::string status = "\xff\xff\xff\xff" + status_answer(facts, "");
+  gn::ServerInfo got;
+  CHECK(!q.read_more(bytes(status), status.size(), keys));
+  CHECK(!q.read_status(bytes(info), info.size(), got));
+  CHECK(q.read_status(bytes(status), status.size(), got) && got.name == "Hill");
+  const std::string bare("\xff\xff\xff\xffinfoResponse");
+  CHECK(!q.read_more(bytes(bare), bare.size(), keys));
 }

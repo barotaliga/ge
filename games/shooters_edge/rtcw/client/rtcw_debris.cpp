@@ -134,7 +134,7 @@ void hit_scene::fall_apart(Scene& s, const RtcwSceneHit& hit) {
       if (!told.crushes && (told.stuff == kRocky || told.stuff == kBricks))
         p.lands = RtcwLanding::kRock;
       p.keeps = told.stuff == kFabric ? 0 : 0.2f;
-      p.fades_ms = told.stuff == kGlass ? 0 : 4000;
+      p.thins.over_s = told.stuff == kGlass ? 0 : 4;
       if (size < 3) p.until_ms -= stuff.small_goes_ms;
       if (told.crushes && (told.stuff == kRocky || told.stuff == kBricks)) {
         p.until_ms = s.now + 7000 + s.whole(5000);

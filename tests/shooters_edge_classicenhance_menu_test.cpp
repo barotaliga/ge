@@ -70,14 +70,6 @@ TEST(toggles_set_their_cvars_and_follow_the_console) {
   cvars.set("r_bubbles", "0", ge::console::Source::local);
   ce::sync_switches(m, values);
   CHECK(!m.top().find("r_bubbles")->on);
-  // The upscaler is a choice among the textures' switches: stepped on, set, and put back.
-  m.open("switches.textures");
-  CHECK(m.top().find("r_upscaler")->choice == 1);
-  for (const MenuEvent& e : press(m, "r_upscaler"))
-    ce::apply_menu_event(e, m, cvars, &values, &pack);
-  CHECK(values.upscaler == 2 && m.top().find("r_upscaler")->choice == 2);
-  for (const MenuEvent& e : press(m, "defaults")) ce::apply_menu_event(e, m, cvars, &values, &pack);
-  CHECK(values.upscaler == 1 && m.top().find("r_upscaler")->choice == 1);
 }
 
 TEST(enhance_cancel_and_play_are_actions_play_waits_for_ready) {

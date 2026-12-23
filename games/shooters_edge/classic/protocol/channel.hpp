@@ -141,6 +141,8 @@ struct Channel {        // NOLINT(clang-analyzer-optin.performance.Padding): fie
 void channel_setup(Channel& c, bool client, uint16_t qport, double now);
 // The rate in bytes a second (0: unlimited) and the duplicate copies.
 void channel_set_rate(Channel& c, int bytes_per_second, int dupe = 0);
+// `bytes` sent to the peer beside the channel, counted against its rate like a packet's.
+void channel_spend(Channel& c, size_t bytes, double now);
 
 // Appends to the pending reliable data; false (and `overflow`) when no room is left.
 bool channel_reliable(Channel& c, const uint8_t* data, size_t size);

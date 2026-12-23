@@ -68,7 +68,9 @@ void WayLook::climb(const Ladder& l) {
     const Vec3f at{l.at.x, l.at.y, last ? roof.z : z};
     const WayTouch face = sweep(at, mad(at, kHold, l.into), WayPose::stand);
     if (!face.free() && face.rungs) held = at.z;
-    if (off(at, l.into, over, p_.at.z + body_.step) > -kWayNever) return;
+    // Its face may stand before the edge of the floor: further on too, then.
+    for (const float on : {0.f, kWayCell * 0.5f, kWayCell})
+      if (off(at, l.into, over + on, p_.at.z + body_.step) > -kWayNever) return;
     const float a = off(at, side, over + body_.half(), left_z + body_.step);
     if (a > left_z) left_z = a;
     const float b = off(at, -side, over + body_.half(), right_z + body_.step);
