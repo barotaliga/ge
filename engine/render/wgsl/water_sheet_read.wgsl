@@ -6,7 +6,9 @@
 //
 // - INSIDE THE WINDOW round the eye the field itself is read: the sea with its walls, its wakes and
 //   its rings. PAST IT (and on a body with no sheet of its own) the sea alone, which the torus
-//   carries on for ever, a second read of it turned and scaled so the eye finds no tile.
+//   carries on for ever, a second read of it turned and scaled so the eye finds no tile. The light
+//   too: past the window it is the sea's own net, or a ring would be thrown on the bed again every
+//   ten metres.
 // - A PIXEL reads one filtered tap a scale however many waves there are; what its footprint mixes
 //   away is worked out from the sea's own spectrum and goes to the glitter.
 //
@@ -21,6 +23,7 @@ const kLayerWide = 1;
 const kLayerRipple = 2;
 const kLayerSea = 3;
 const kLayerNet = 4;
+const kLayerFar = 7;
 
 #include "render/wgsl/water_net_slices.wgsl"
 
@@ -157,8 +160,19 @@ fn sheet_inside(xz: vec2f) -> f32 {
 }
 
 fn net_taps(q: vec2f, layer: i32, lod: f32) -> vec4f {
-  return textureSampleLevel(sheets, sheet_sampler, q / (body.cells.x * kSheetSide),
-                            sheet_layer(kLayerNet + layer), lod);
+  let at = q / (body.cells.x * kSheetSide);
+  // The sea's own net is there while something runs on a water wider than its window; else the
+  // one net holds nothing else.
+  let near = select(1.0, in_window(q, body.cells.x), body.chop.w > 0.5);
+  var v = vec4f(0.0);
+  if (near > 0.0) {
+    v = near * textureSampleLevel(sheets, sheet_sampler, at, sheet_layer(kLayerNet + layer), lod);
+  }
+  if (near < 1.0) {
+    v += (1.0 - near) * textureSampleLevel(sheets, sheet_sampler, at,
+                                           sheet_layer(kLayerFar + layer), max(lod, 1.0));
+  }
+  return v;
 }
 
 // THE NET at a place `q` of the surface the light crossed: between two slices from `first`, by one

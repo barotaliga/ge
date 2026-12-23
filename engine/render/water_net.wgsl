@@ -15,6 +15,11 @@
 // CROSSED THE SURFACE at, were the water still, so a slanting light's slices lie over each other
 // and a place between two depths mixes the same threads. `cs_gather`: a slice's texels eased
 // over their neighbours (the light's own width), four slices to a layer. Still water: 1 everywhere.
+// THE SEA'S OWN LIGHT, FOR PAST THE WINDOW (`cs_throw_far`, `cs_gather_far`): the window is a torus,
+// so past it the net comes round again, and a swimmer's ring with it: a sharp second ring on the
+// bed ten metres off. So while anything runs on a water that goes past its window, the same net is
+// thrown once more by the sea alone, on texels twice as wide, for every reader out there
+// (wgsl/water_sheet_read.wgsl's `net_taps`).
 // ONLY WHAT IS SEEN is thrown: nothing off the texels far behind a wall, no slice deeper than the
 // water goes, none over it where no light runs on the room (`lens.w`): those read 1.
 //
@@ -61,41 +66,63 @@ fn slope_at(layer: u32, q: vec2f, level: u32) -> vec4f {
 const kThrowPast = 0.9;
 const kGatherPast = 0.4;
 
+const kFarSide = kN / 2u;  // the sea's own light's texels a side
+
+// The world place of one of its texels: the middle of four of the fine scale's.
+fn far_place(c: vec2u) -> vec2f {
+  return torus_place(2u * c, step.window.z, step.window.xy) + 0.5 * step.window.z;
+}
+
+fn cell_of(c: vec2u, side: u32) -> u32 {
+  return (c.y & (side - 1u)) * side + (c.x & (side - 1u));
+}
+
+// The wide scale's share at `p`: eased out at the window's rim, where the torus comes round to
+// another place.
+fn rim_at(p: vec2f) -> f32 {
+  let e = abs(p - step.window.xy) / (0.5 * step.window.z * kNf);
+  return 1.0 - smoothstep(0.8, 0.98, max(e.x, e.y));
+}
+
 // How far inside the walls a fine texel's place `p` is, m.
 fn inside_at(p: vec2f) -> f32 {
   return plan_at(plan, p).z;
 }
 
-fn land(slice: u32, q: vec2f) {
+// Light landing at `q`, in texels of a slice `side` of them wide.
+fn land(slice: u32, q: vec2f, side: u32) {
   let i = vec2i(floor(q));
   let f = q - floor(q);
   let x = u32(round(f.x * 16.0));
   let y = u32(round(f.y * 16.0));
   let base = slice * kSlab;
   let c = vec2u(i);
-  atomicAdd(&landed[base + texel_of(c)], (16u - x) * (16u - y));
-  atomicAdd(&landed[base + texel_of(c + vec2u(1u, 0u))], x * (16u - y));
-  atomicAdd(&landed[base + texel_of(c + vec2u(0u, 1u))], (16u - x) * y);
-  atomicAdd(&landed[base + texel_of(c + vec2u(1u, 1u))], x * y);
+  atomicAdd(&landed[base + cell_of(c, side)], (16u - x) * (16u - y));
+  atomicAdd(&landed[base + cell_of(c + vec2u(1u, 0u), side)], x * (16u - y));
+  atomicAdd(&landed[base + cell_of(c + vec2u(0u, 1u), side)], (16u - x) * y);
+  atomicAdd(&landed[base + cell_of(c + vec2u(1u, 1u), side)], x * y);
 }
 
-@compute @workgroup_size(8, 8)
-fn cs_throw(@builtin(global_invocation_id) id: vec3u) {
-  let c = id.xy;
+// A fine texel's light through the surface onto each slice; `alone`: through the sea by itself, no
+// ring in it, onto the wide texels past the window's readers take.
+fn throw_light(c: vec2u, alone: bool) {
   let p = torus_place(c, step.window.z, step.window.xy);
   if (inside_at(p) < -kThrowPast) {
     return;
   }
-  // The wide scale eased out at the window's rim, where the torus comes round to another place.
-  let e = abs(p - step.window.xy) / (0.5 * step.window.z * kNf);
-  let rim = 1.0 - smoothstep(0.8, 0.98, max(e.x, e.y));
+  let rim = rim_at(p);
   let q = vec2f(c) + 0.5;
   let wide = p / step.window.w;
-  let long = rim * slope_at(kLayerWide, wide, 0u);
   // The surface eased by steps: as it is, then without its waves under 30 cm, 60 cm, 1.2 m.
-  let eased = array<vec4f, 4>(textureLoad(pictures, c, kLayerFine, 0) + long,
-                              slope_at(kLayerFine, q, 1u) + long, slope_at(kLayerFine, q, 2u) + long,
-                              slope_at(kLayerFine, q, 3u) + rim * slope_at(kLayerWide, wide, 1u));
+  var eased = array<vec4f, 4>(textureLoad(pictures, c, kLayerFine, 0), slope_at(kLayerFine, q, 1u),
+                              slope_at(kLayerFine, q, 2u), slope_at(kLayerFine, q, 3u));
+  let layer = select(kLayerWide, kLayerSea, alone);
+  let long = rim * slope_at(layer, wide, 0u).xy;
+  let longest = rim * slope_at(layer, wide, 1u).xy;
+  for (var k = 0u; k < 4u; k++) {
+    eased[k] = vec4f(select(eased[k].xy, eased[k].zw, alone) + select(long, longest, k == 3u),
+                     eased[k].zw);
+  }
   for (var i = 0u; i < kNetDepths + kNetHeights; i++) {
     let lens = step.lens[i];
     if (lens.w <= 0.0) {
@@ -103,8 +130,23 @@ fn cs_throw(@builtin(global_invocation_id) id: vec3u) {
     }
     let k = min(u32(lens.y), 2u);
     let bent = mix(eased[k], eased[k + 1u], lens.y - f32(k));
-    land(i, vec2f(c) + bent.xy * lens.x + bent.zw * lens.z);
+    let to = vec2f(c) + bent.xy * lens.x + bent.zw * lens.z;
+    if (alone) {
+      land(i, 0.5 * to - 0.25, kFarSide);
+    } else {
+      land(i, to, kN);
+    }
   }
+}
+
+@compute @workgroup_size(8, 8)
+fn cs_throw(@builtin(global_invocation_id) id: vec3u) {
+  throw_light(id.xy, false);
+}
+
+@compute @workgroup_size(8, 8)
+fn cs_throw_far(@builtin(global_invocation_id) id: vec3u) {
+  throw_light(id.xy, true);
 }
 
 // Every slice about to be thrown, emptied.
@@ -147,4 +189,22 @@ fn cs_gather(@builtin(global_invocation_id) id: vec3u) {
   textureStore(out, c, kLayerNet, vec4f(v[0], v[1], v[2], v[3]));
   textureStore(out, c, kLayerNet + 1u, vec4f(v[4], v[5], v[6], v[7]));
   textureStore(out, c, kLayerNet + 2u, vec4f(v[8], v[9], v[10], v[11]));
+}
+
+// The sea's own: four of the fine texels' lights fell on each of its texels, which is all the
+// smoothing it needs to be as soft as the near net.
+@compute @workgroup_size(8, 8)
+fn cs_gather_far(@builtin(global_invocation_id) id: vec3u) {
+  let c = id.xy;
+  let wet = inside_at(far_place(c)) > -kGatherPast;
+  var v: array<f32, 12>;
+  for (var i = 0u; i < 12u; i++) {
+    v[i] = 1.0;
+    if (wet && step.lens[i].w > 0.0) {
+      v[i] = f32(atomicLoad(&landed[i * kSlab + cell_of(c, kFarSide)])) / 1024.0;
+    }
+  }
+  textureStore(out, c, kLayerFar, vec4f(v[0], v[1], v[2], v[3]));
+  textureStore(out, c, kLayerFar + 1u, vec4f(v[4], v[5], v[6], v[7]));
+  textureStore(out, c, kLayerFar + 2u, vec4f(v[8], v[9], v[10], v[11]));
 }
