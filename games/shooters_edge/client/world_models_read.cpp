@@ -7,7 +7,6 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/world_models.hpp"
 
-#include "prof/zones.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/own_rig.hpp"
 #include "shooters_edge/client/ragdoll_gore.hpp"
@@ -17,10 +16,6 @@
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
-#include <deque>
-#include <filesystem>
-#include <future>
-#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -40,7 +35,6 @@
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
-#include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classic/figure_parts.hpp"
@@ -77,55 +71,6 @@ constexpr ge::classic::ArmsCut kArms{3, 2, 7, 2};
 // (its torso is 15 across), down to the belt's height as he crouches.
 constexpr ge::classic::ArmsCut kFigureArms{7, 4, 8, 0};
 constexpr uint32_t kSpin = 8;  // a model file's flag: the item turns
-
-// How many times the pack's skin `skin` the enhanced copy `big` is across and down; 0 when it is
-// not a whole multiple of 2 or more.
-uint32_t scale_of(const gr::MorphSkin& skin, const ge::assets::Image& big) {
-  if (skin.width == 0 || skin.height == 0 || big.width <= 0 || big.height <= 0) return 0;
-  const uint32_t w = uint32_t(big.width), h = uint32_t(big.height);
-  const uint32_t k = w / skin.width;
-  if (k < 2 || w != skin.width * k || h != skin.height * k || big.rgba.size() != size_t(w) * h * 4)
-    return 0;
-  return k;
-}
-
-// `skin` (the pack's own) redrawn from its enhanced copy `big` (`from` times its size) at `k`
-// times its size, each texel the mean of the copy's under it: the colours the copy's, each
-// texel's mark its source texel's.
-void enhance_skin(gr::MorphSkin& skin, const ge::assets::Image& big, uint32_t from, uint32_t k) {
-  const uint32_t w = skin.width * k, h = skin.height * k, step = from / k;
-  if (step == 0) return;
-  std::vector<uint8_t> rgba;
-  if (step == 1) {
-    rgba = big.rgba;
-  } else {
-    // Each texel the mean of its step x step: a row of them summed, then divided.
-    rgba.resize(size_t(w) * h * 4);
-    std::vector<uint32_t> sums(size_t(w) * 4);
-    for (uint32_t y = 0; y < h; y++) {
-      std::fill(sums.begin(), sums.end(), 0u);
-      for (uint32_t j = 0; j < step; j++) {
-        const uint8_t* in = &big.rgba[(size_t(y) * step + j) * size_t(big.width) * 4];
-        for (size_t x = 0; x < w; x++)
-          for (uint32_t i = 0; i < step; i++, in += 4)
-            for (size_t c = 0; c < 4; c++) sums[x * 4 + c] += in[c];
-      }
-      uint8_t* out = &rgba[size_t(y) * w * 4];
-      for (size_t n = 0; n < sums.size(); n++) out[n] = uint8_t(sums[n] / (step * step));
-    }
-  }
-  std::vector<uint8_t> marks;
-  if (!skin.marks.empty()) {
-    marks.resize(size_t(w) * h);
-    for (uint32_t y = 0; y < h; y++)
-      for (uint32_t x = 0; x < w; x++)
-        marks[size_t(y) * w + x] = skin.marks[size_t(y / k) * skin.width + x / k];
-  }
-  skin.width = w;
-  skin.height = h;
-  skin.rgba = std::move(rgba);
-  skin.marks = std::move(marks);
-}
 
 // Lists a skin picture under `key` (its path's forms gathered: .tga, then .png, then .pcx).
 void list_skin(ModelsRead& m, const std::string& key, std::string_view path, bool whole) {
@@ -441,76 +386,6 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
   }
 }
 
-// A model whose skins the enhanced cache may hold: its first morph model, how many skins it has,
-// its name there and its first skin's size; `big` the cache's copies, none when it has none.
-struct CacheSkins {
-  size_t first = 0, skins = 0;
-  std::string stem;
-  uint32_t width = 0, height = 0;
-  std::shared_ptr<const std::vector<ge::assets::Image>> big;  // held by the memo too
-};
-
-std::string key_of(const CacheSkins& c) {
-  return c.stem + "@" + std::to_string(c.width) + "x" + std::to_string(c.height);
-}
-
-}  // namespace
-
-// The skins being unpacked from the cache while the rest of the world is read.
-struct SkinsAhead {
-  std::filesystem::path cache;
-  ModelMemo* memo = nullptr;
-  std::vector<CacheSkins> list;
-  std::vector<size_t> ask;             // the first of each key the memo has not
-  std::map<std::string, size_t> held;  // key -> its first
-  std::future<void> unpacked;          // last: waited for before what it writes to goes
-};
-
-namespace {
-
-// Starts filling each one's `big` from the memo or the cache. The cache's pictures are large and
-// packed, and most of a warm load's model time went to unpacking them: each model's are unpacked
-// side by side, on threads of their own.
-std::shared_ptr<SkinsAhead> start_cache_skins(const ModelLoad& load, std::vector<CacheSkins> list) {
-  if (list.empty()) return nullptr;
-  auto a = std::make_shared<SkinsAhead>();
-  a->cache = load.cache;
-  a->memo = load.memo;
-  a->list = std::move(list);
-  for (size_t i = 0; i < a->list.size(); i++) {
-    const std::string key = key_of(a->list[i]);
-    if (!a->held.emplace(key, i).second) continue;
-    if (a->memo != nullptr)
-      if (const auto it = a->memo->enhanced.find(key); it != a->memo->enhanced.end()) {
-        a->list[i].big = it->second;
-        continue;
-      }
-    a->ask.push_back(i);
-  }
-  if (!a->ask.empty())
-    a->unpacked = std::async(std::launch::async, [at = a.get()] {
-      br::on_own_threads(at->ask.size(), [&](size_t n) {
-        CacheSkins& c = at->list[at->ask[n]];
-        std::vector<ge::assets::Image> big;
-        if (ge::classic::cached_skins(at->cache, c.stem, c.width, c.height, &big))
-          c.big = std::make_shared<const std::vector<ge::assets::Image>>(std::move(big));
-      });
-    });
-  return a;
-}
-
-// Waits for them, and keeps them in the memo.
-void finish_cache_skins(SkinsAhead& a) {
-  GE_ZONE("load.models.cache");
-  if (a.unpacked.valid()) a.unpacked.get();
-  if (a.memo != nullptr)
-    for (const size_t i : a.ask)
-      if (a.list[i].big != nullptr) a.memo->enhanced.emplace(key_of(a.list[i]), a.list[i].big);
-  for (size_t i = 0; i < a.list.size(); i++)
-    if (const size_t from = a.held.at(key_of(a.list[i])); from != i)
-      a.list[i].big = a.list[from].big;
-}
-
 }  // namespace
 
 ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette,
@@ -786,14 +661,22 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       } else {
         k.ragdoll = nullptr;
       }
-      if (!load.cache.empty() && !model.skins.empty() && !any_stand_in && !wears_own) {
-        const std::string stem = ge::classic::model_name(skin_of[i].empty() ? name : skin_of[i]);
-        cache_skins.push_back({k.first,
-                               model.skins.size(),
-                               stem,
-                               uint32_t(model.skins[0].width),
-                               uint32_t(model.skins[0].height),
-                               {}});
+      if (load.caches != nullptr && !wears_own && (!any_stand_in || opened.own_colours)) {
+        // Another game's model has its enhanced copies in that game's cache.
+        CacheSkins c;
+        c.first = k.first;
+        const std::string& file = skin_of[i].empty() ? name : skin_of[i];
+        c.cache = load.caches->of_file(file);
+        if (!model.skins.empty()) {
+          c.skins = model.skins.size();
+          c.stem = ge::classic::model_name(file);
+          c.width = uint32_t(model.skins[0].width), c.height = uint32_t(model.skins[0].height);
+        } else if (!model.skin_paths.empty() && any_stand_in) {  // a picture of full colour
+          c.skins = 1;
+          c.picture = model.skin_paths[0];
+          c.width = morphs[k.first].skin.width, c.height = morphs[k.first].skin.height;
+        }
+        if (c.skins > 0 && !c.cache.empty()) cache_skins.push_back(std::move(c));
       }
       if (k.player || k.figure) {  // your own body in your eyes (v_body): without what it holds
         // no arms (held out, the held weapon's hands are there; at the sides, they flicker at the
@@ -836,6 +719,15 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       k.is = ModelKind::Is::brush;
       k.first = uint32_t(morphs.size());
       morphs.push_back(std::move(mm));
+      if (load.caches != nullptr) {  // its map's textures' enhanced copies
+        CacheSkins c;
+        c.first = k.first, c.skins = 1;
+        c.cache = load.caches->of_file(name);
+        c.box = models::brush_skin(opened.brush);
+        c.stem = name;
+        c.width = c.box.width, c.height = c.box.height;
+        if (!c.cache.empty()) cache_skins.push_back(std::move(c));
+      }
       // The classic look's: the same in the item map's own light.
       double top = 1;
       gr::MorphModel lit = models::morph_from_brush_lit(opened.brush, palette, &top);
@@ -846,7 +738,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       }
     }
   }
-  m.ahead = start_cache_skins(load, std::move(cache_skins));
+  m.ahead = start_cache_skins(load.memo, std::move(cache_skins));
   m.own_sheets = std::move(item_pictures);
   m.own_sheets.insert(m.own_sheets.end(), weapon_pictures.begin(), weapon_pictures.end());
   m.own_sheets.push_back(own_picture);
@@ -896,66 +788,7 @@ void finish_models(ModelsRead& m, const br::Map& map) {
   m.brushes = uint32_t(map.models.size());
   for (uint32_t& n : m.brush_of)
     if (n >= m.brushes) n = 0;
-  // The skins with enhanced copies: the morph model, the copy and its scale.
-  struct Enhanced {
-    size_t at;
-    const ge::assets::Image* big;
-    uint32_t from;
-  };
-  std::vector<Enhanced> enhanced;
-  uint32_t most = 0;
-  if (m.ahead) {
-    finish_cache_skins(*m.ahead);
-    // The cache's copies of the skins, in the list's order.
-    for (const CacheSkins& c : m.ahead->list) {
-      if (c.big == nullptr || c.big->size() != c.skins) continue;
-      for (size_t s = 0; s < c.big->size(); s++) {
-        const uint32_t from = scale_of(morphs[c.first + s].skin, (*c.big)[s]);
-        if (from == 0) continue;
-        most = std::max(most, from);
-        enhanced.push_back({c.first + s, &(*c.big)[s], from});
-      }
-    }
-  }
-  if (!enhanced.empty()) {
-    GE_ZONE("load.models.enhance");
-    // After the figures, so the enhanced skins take only the room they leave (taken first, they
-    // filled the atlas and every figure fell back to the default one). The atlas is one square:
-    // every skin raised to twice the pack's first, then each again toward the cache's scale, a
-    // step kept only while the atlas still holds them all; the rest stay where they were (the
-    // pack's own at worst). Settled by the sizes alone, then each redrawn once, at its last one.
-    std::vector<gr::AtlasRect> rects;
-    std::vector<uint32_t> at_scale(enhanced.size(), 1);
-    std::vector<std::pair<uint32_t, uint32_t>> own;  // the pack's own sizes
-    own.reserve(enhanced.size());
-    for (const Enhanced& e : enhanced)
-      own.emplace_back(morphs[e.at].skin.width, morphs[e.at].skin.height);
-    const auto size_to = [&](size_t i, uint32_t k) {
-      gr::MorphSkin& skin = morphs[enhanced[i].at].skin;
-      skin.width = own[i].first * k;
-      skin.height = own[i].second * k;
-    };
-    for (uint32_t k = 2; k <= most; k *= 2) {
-      for (size_t i = 0; i < enhanced.size(); i++) {
-        if (at_scale[i] != k / 2 || enhanced[i].from % k != 0) continue;
-        size_to(i, k);
-        if (gr::pack_morph_atlas(morphs, rects))
-          at_scale[i] = k;
-        else
-          size_to(i, at_scale[i]);
-      }
-    }
-    for (size_t i = 0; i < enhanced.size(); i++) size_to(i, 1);
-    br::on_own_threads(enhanced.size(), [&](size_t i) {
-      const Enhanced& e = enhanced[i];
-      if (at_scale[i] > 1) enhance_skin(morphs[e.at].skin, *e.big, e.from, at_scale[i]);
-    });
-    size_t kept = 0;
-    for (const uint32_t k : at_scale) kept += k > 1;
-    ge::core::output::status("shooters_edge: " + std::to_string(kept) + " of " +
-                             std::to_string(enhanced.size()) + " skins enhanced from " +
-                             m.ahead->cache.string());
-  }
+  if (m.ahead) wear_cache_skins(*m.ahead, morphs);
   m.ahead.reset();
   // Every skin read above (the figures', the enhanced ones') lit whole in a game without them.
   if (!m.skin_fullbrights) plain_game_skins(morphs);

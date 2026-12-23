@@ -2,7 +2,8 @@
 // enhanced copy at a multiple of the pack's size, its glowing texels marked in alpha; a size that
 // fits no multiple, a liquid's or the sky's name, and a missing file all leave the pack's own; a
 // model's skins in order; its relief (normal, height, roughness) packed at the albedo's size; and a
-// pack whose textures were never enhanced has no cache.
+// pack whose textures were never enhanced has no cache; with two games mounted each file finds the
+// cache of the game it came from.
 //
 // ge:summary Tests reading the enhanced cache back: textures, glow in alpha, skins, refusals
 // ge:keywords test classicenhance cache cached_texture cached_skins find_cache glow alpha
@@ -20,6 +21,8 @@
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "temp_dir.hpp"
+#include "vfs/pak.hpp"
+#include "vfs/search.hpp"
 
 namespace fs = std::filesystem;
 
@@ -179,4 +182,37 @@ TEST(a_rebake_comes_back_for_its_own_map_only) {
   CHECK(ge::classic::write_whole(dir / "lightmaps" / "e1m2.gerb", cut));
   CHECK(!ge::classic::cached_rebake(dir, "e1m2", 3, &back));
   ge::test::clear_dir(dir);
+}
+
+// Classic remix: a file's enhanced copy is in the cache of the game it came from.
+TEST(with_two_games_mounted_a_file_finds_its_own_games_cache) {
+  namespace cl = ge::classic::content;
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_two_games";
+  ge::test::clear_dir(root);
+  cl::SearchPath files;
+  // Mounts a pack holding `name` in `folder`, with a cache of its own made for it.
+  const auto mount = [&](const std::string& folder, const std::string& name) {
+    std::vector<uint8_t> pack;
+    std::string error;
+    CHECK_MSG(ge::vfs::write_pak({{name, {1, 2, 3}}}, &pack, &error), error);
+    const std::string sha = ge::assets::sha256_hex(pack);
+    const fs::path dir = ge::classic::pack_dir(root, ge::classic::set_key(std::span(&sha, 1)));
+    CHECK(ge::classic::write_record(dir, "textures", "k"));
+    CHECK_MSG(ge::vfs::add_archive(&files.vfs, "/" + folder + "/pak0.pak", std::move(pack), folder,
+                                   &error),
+              error);
+    return dir;
+  };
+  const fs::path first = mount("id1", "maps/b_bh25.bsp");
+  const fs::path second = mount("baseq2", "models/items/healing/medium/tris.md2");
+  CHECK(first != second);
+  ge::classic::GameCaches of_first(files, *cl::find_profile("q1"), root);
+  ge::classic::GameCaches of_second(files, *cl::find_profile("q2"), root);
+  for (ge::classic::GameCaches* caches : {&of_first, &of_second}) {
+    CHECK(caches->of_file("maps/b_bh25.bsp") == first);
+    CHECK(caches->of_file("models/items/healing/medium/tris.md2") == second);
+  }
+  CHECK(of_first.of_file("none.mdl") == first);  // no game's: the played one's
+  CHECK(of_second.of_file("none.mdl") == second);
+  ge::test::clear_dir(root);
 }

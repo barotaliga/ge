@@ -138,8 +138,7 @@ struct MaterialsRead {
   std::vector<ba::PortalPlace> portals;
   std::unique_ptr<WorldThings> things;  // the game's own, in either look, or none
   WorldFilms films, over_films;         // the films the classic scene and the played-over one show
-  bool area_fogs = false;  // the fog brushes are the frame's area fog (r_fog_areas), not laid here
-  std::vector<ge::render::FogVolume> brush_fogs;
+  std::vector<ge::render::FogVolume> brush_fogs;  // the modern look's: the frame's area fog
 };
 
 void MaterialsReadDeleter::operator()(MaterialsRead* r) const { delete r; }
@@ -258,8 +257,6 @@ bool materials_read_classic(const MaterialsRead& r) { return r.classic; }
 
 bool materials_read_map(const MaterialsRead& r) { return !r.things_only; }
 
-void materials_area_fogs(MaterialsRead& r, bool on) { r.area_fogs = on; }
-
 std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials& w) {
   if (!w.read) return {};
   return w.read->brush_fogs;
@@ -268,8 +265,7 @@ std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::Map& map,
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
                           std::span<const std::string> figures, std::span<const std::string> models,
-                          const std::filesystem::path* skins,
-                          const ge::classic::OwnItems* own_items,
+                          ge::classic::GameCaches* skins, const ge::classic::OwnItems* own_items,
                           const ge::classic::OwnWeapons* own_weapons) {
   const ba::PictureSource source = [&files, skins](std::string_view name, ge::assets::Image* out) {
     if (name.ends_with(".roq") || name.ends_with(".RoQ")) return film_first_frame(files, name, out);
@@ -278,9 +274,9 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     // A model's enhanced picture in its place: its stages' coordinates are shares of the
     // picture, so a finer one wraps the model the same.
     ge::assets::Image big;
-    if (skins != nullptr && !skins->empty() && img->width > 0 && img->height > 0 &&
-        ge::classic::cached_skin(*skins, name, uint32_t(img->width), uint32_t(img->height), &big) >
-            0)
+    if (skins != nullptr && img->width > 0 && img->height > 0 &&
+        ge::classic::cached_skin(skins->of_file(name), name, uint32_t(img->width),
+                                 uint32_t(img->height), &big) > 0)
       *img = std::move(big);
     *out = std::move(*img);
     return true;
@@ -296,6 +292,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     read.map = &map;
     read.figures = figures;
     read.models = models;
+    read.caches = skins;
     read.own_items = own_items;
     read.own_weapons = own_weapons;
     r.things = make_things(read);
@@ -351,15 +348,12 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   const std::vector<uint32_t> swappable = ge::classic::app::q3_swap_sources(map);
   for (const uint32_t t : swappable)
     if (t < r.played.size() && r.played[t] == 0) r.played[t] = kSwapOnly;
-  // r_fog_areas: the fog brushes go to the frame's area fog; only a thin one is laid over it here.
-  if (r.area_fogs) {
-    ba::FogRows rows;
-    rows.book = &r.set.book;
-    r.brush_fogs = ba::brush_fogs(map, rows);
-  }
+  // The fog brushes go to the frame's area fog; only a thin one is laid over it here.
+  ba::FogRows rows;
+  rows.book = &r.set.book;
+  r.brush_fogs = ba::brush_fogs(map, rows);
   const auto laid = [&](int32_t fog) {
-    return fog >= 0 &&
-           (!r.area_fogs || (size_t(fog) < map.fogs.size() && ba::thin_fog(map.fogs[size_t(fog)])));
+    return fog >= 0 && size_t(fog) < map.fogs.size() && ba::thin_fog(map.fogs[size_t(fog)]);
   };
   const bool fogged = std::any_of(map.surfaces.begin(), map.surfaces.end(),
                                   [&](const br::Surface& s) { return laid(s.fog); });
