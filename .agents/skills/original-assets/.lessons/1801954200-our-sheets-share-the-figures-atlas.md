@@ -2,7 +2,7 @@
 title: Every sheet of ours shares one 4096 atlas with the game's players; check a game with them all
 date: 2026-12-23
 scope: games/shooters_edge/client/world_models_read.cpp, games/shooters_edge/client/world_models_items.cpp
-concepts: [atlas, skins, sheets, fit_atlas, models-not-drawn, cr_items, quake-2]
+concepts: [atlas, skins, sheets, fit-atlas, models-not-drawn, cr-items, quake-2]
 ---
 
 Each set passed alone; with `cr_items se` in Quake II the items', the arms', the vitals' and the

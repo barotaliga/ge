@@ -2,7 +2,7 @@
 title: A set of floor models bakes without the staging data, a held weapon with it
 date: 2026-12-23
 scope: games/shooters_edge/content/models/arms, games/shooters_edge/content/models/shots, games/shooters_edge/content/models/view
-concepts: [bake, blender, se_view, data, sets, parallel, colour]
+concepts: [bake, blender, se-view, data, sets, parallel, colour]
 ---
 
 - `arms/build.py` and `shots/build.py` fail with a `KeyError` on their own name when given `--data`:

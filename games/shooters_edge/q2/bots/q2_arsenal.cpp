@@ -235,11 +235,9 @@ Q2Arsenal make_q2(gc::Q2Pack pack, bool ours = false) {
   a.launcher_ammo = 3;
   const float most[6] = {100, 200, 50, 50, 200, 50};
   for (int k = 0; k < 6; k++) a.ammo_max[k] = most[k];
-  if (ours) {
-    server::SqBody b = server::sq_new_body();
-    server::sq_own_body(b);
-    for (int k = 0; k < 6; k++) a.ammo_max[k] = static_cast<float>(b.max_ammo[k + 1]);
-  }
+  if (ours)
+    for (const server::SqOwnRounds& r : server::kSqOwnRounds)
+      a.ammo_max[static_cast<int>(r.theirs) - 1] = static_cast<float>(gc::own_ammo(r.ours)->most);
   const float shorts[6] = {20, 100, 10, 20, 100, 10};
   for (int k = 0; k < 6; k++) a.short_of[k] = shorts[k];
   if (gc::q2_pack_has(pack, gc::Q2Pack::reckoning)) {  // mag slugs and traps

@@ -80,6 +80,16 @@ inline gc::Q2ArmFrames sq_worn_runs(int w, bool ours) {
   return f;
 }
 
+// Our ammunition in each of the game's kinds.
+struct SqOwnRounds {
+  SqAmmo theirs;
+  gc::OwnAmmoKind ours;
+};
+inline constexpr SqOwnRounds kSqOwnRounds[] = {
+    {SqAmmo::shells, gc::OwnAmmoKind::shells},   {SqAmmo::rockets, gc::OwnAmmoKind::rockets},
+    {SqAmmo::bullets, gc::OwnAmmoKind::bullets}, {SqAmmo::cells, gc::OwnAmmoKind::cells},
+    {SqAmmo::slugs, gc::OwnAmmoKind::slugs},     {SqAmmo::grenades, gc::OwnAmmoKind::bombs},
+};
 // A new body's carry limits, ours worn.
 void sq_own_body(SqBody& body);
 // Item `item` taken by our rule: true taken, false refused, nothing when it is none of ours.

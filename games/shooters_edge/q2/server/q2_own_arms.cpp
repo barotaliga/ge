@@ -32,17 +32,6 @@ constexpr Place kHealths[] = {
     {"item_health_large", "health_medium"},
     {"item_health_mega", "health_mega"},
 };
-// The ammunitions ours fill: the game's kind, and ours.
-struct Rounds {
-  SqAmmo theirs;
-  gc::OwnAmmoKind ours;
-};
-constexpr Rounds kRounds[] = {
-    {SqAmmo::shells, gc::OwnAmmoKind::shells},   {SqAmmo::rockets, gc::OwnAmmoKind::rockets},
-    {SqAmmo::bullets, gc::OwnAmmoKind::bullets}, {SqAmmo::cells, gc::OwnAmmoKind::cells},
-    {SqAmmo::slugs, gc::OwnAmmoKind::slugs},     {SqAmmo::grenades, gc::OwnAmmoKind::bombs},
-};
-
 template <size_t N>
 constexpr std::string_view ours_in(const Place (&places)[N], std::string_view item) {
   for (const Place& p : places)
@@ -89,7 +78,7 @@ SqShotReport sq_shot_report(int w, int shots, bool ours) {
 
 void sq_own_body(SqBody& b) {
   b.ours = true;
-  for (const Rounds& r : kRounds)
+  for (const SqOwnRounds& r : kSqOwnRounds)
     b.max_ammo[static_cast<int>(r.theirs)] = gc::own_ammo(r.ours)->most;
 }
 
@@ -115,7 +104,7 @@ std::optional<bool> sq_own_pick_up(int item, SqBody& b, int count) {
       return true;
     }
     case SqKind::ammo:
-      for (const Rounds& r : kRounds)
+      for (const SqOwnRounds& r : kSqOwnRounds)
         if (r.theirs == it.ammo)
           return add_rounds(b, it.ammo, count > 0 ? count : gc::own_ammo(r.ours)->box);
       return std::nullopt;
