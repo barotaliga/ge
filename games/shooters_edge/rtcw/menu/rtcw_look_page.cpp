@@ -17,6 +17,7 @@
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
+#include "shooters_edge/rtcw/menu/rtcw_look_internal.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 
 namespace shooters_edge::menu {
@@ -28,21 +29,11 @@ using ge::gen3::kFieldHigh;
 using ge::gen3::kFieldWide;
 using ge::gen3::MenuColour;
 using ge::gen3::MenuFonts;
-using ge::gen3::MenuPiece;
-using ge::gen3::MenuPieceKind;
+using namespace detail::rtcw_look;
 
-constexpr float kWordScale = 0.23f, kRowScale = 0.22f;
-// The words outside the window: the normal font whatever their size, a deep shadow under them.
-constexpr int32_t kNormalFont = 1, kShadowed = 6;
-
-constexpr MenuColour kPlain{1, 1, 1, 1}, kPale{0.9f, 0.9f, 0.9f, 0.9f};
-constexpr MenuColour kDim{0.6f, 0.6f, 0.6f, 0.6f};
 constexpr MenuColour kGold{1, 0.75f, 0, 1};             // the focus on every page but the root
 constexpr MenuColour kRootFocus{0.9f, 0.85f, 1, 0.8f};  // and on the root
-constexpr MenuColour kShade{0, 0, 0, 0.25f}, kEdge{0.5f, 0.5f, 0.5f, 0.5f};
-constexpr MenuColour kShadeInLevel{0, 0, 0, 0.5f};  // the game behind it is brighter
 constexpr MenuColour kTabStrip{0.3f, 0.5f, 0.2f, 0.25f};
-constexpr MenuColour kRowBack{1, 1, 1, 0.07f}, kRowLit{1, 1, 1, 0.18f};
 
 // The root's words: their feet's line, and the ground left and right of the emblem.
 constexpr float kRootFoot = 410, kRootEdge = 16, kRootGap = 18, kRootLeastGap = 8;
@@ -69,78 +60,6 @@ constexpr ui::Rect kShot{385, 189, 148, 110};
 
 constexpr ui::Rect kBackPlace{30, 450, 64, 16};
 constexpr float kHintLeft = 110, kHintFoot = 462;
-
-class Page {
- public:
-  Page(const MenuFonts& fonts, RtcwLookPage& out) : fonts_(fonts), out_(out) {}
-
-  void picture(std::string_view name, const ui::Rect& r, const MenuColour& c = kPlain) {
-    MenuPiece p;
-    p.kind = MenuPieceKind::picture;
-    p.rect = {r.x, r.y, r.w, r.h};
-    p.picture = name;
-    p.colour = c;
-    out_.pieces.push_back(std::move(p));
-  }
-
-  void fill(const ui::Rect& r, const MenuColour& c) {
-    MenuPiece p;
-    p.rect = {r.x, r.y, r.w, r.h};
-    p.colour = c;
-    out_.pieces.push_back(std::move(p));
-  }
-
-  void frame(const ui::Rect& r, const MenuColour& c) {
-    fill({r.x, r.y, r.w, 1}, c);
-    fill({r.x, r.y + r.h - 1, r.w, 1}, c);
-    fill({r.x, r.y + 1, 1, r.h - 2}, c);
-    fill({r.x + r.w - 1, r.y + 1, 1, r.h - 2}, c);
-  }
-
-  float width(std::string_view words, float scale, int32_t style = 0) const {
-    return static_cast<float>(fonts_.width(words, scale, font_of(style)));
-  }
-
-  void words(std::string text, float x, float foot, float scale, const MenuColour& c,
-             int32_t style = 0) {
-    MenuPiece p;
-    p.kind = MenuPieceKind::text;
-    p.text.text = std::move(text);
-    p.text.x = x;
-    p.text.y = foot;
-    p.text.scale = scale;
-    p.text.style = style;
-    p.text.font = font_of(style);
-    p.text.colour = c;
-    out_.pieces.push_back(std::move(p));
-  }
-
-  // `text` cut to what `room` holds.
-  std::string cut(std::string text, float scale, float room) const {
-    while (!text.empty() && width(text, scale) > room) text.pop_back();
-    return text;
-  }
-
- private:
-  static int32_t font_of(int32_t style) { return style == kShadowed ? kNormalFont : 0; }
-
-  const MenuFonts& fonts_;
-  RtcwLookPage& out_;
-};
-
-// The dark top with the flaming name between its two gold lines.
-void banner(Page& p) {
-  p.picture("BLACKGRAD", {0, -4, kFieldWide, 132});
-  p.picture("FLAME", {210, 20, 220, 67});
-  p.picture("WOLFFLAMELOGO", {200, -5, 240, 120});
-  p.picture("gold_line", {0, 76, 226, 10});
-  p.picture("gold_line", {414, 76, 230, 10});
-}
-
-void bands(Page& p) {
-  p.picture("band2", {360, 20, 128, 640});
-  p.picture("bands", {0, -480, kFieldWide, 1024});
-}
 
 MenuColour ink(const ui::Item& it, bool focus, const MenuColour& lit = kGold) {
   return it.disabled ? kDim : focus ? lit : kPale;
@@ -368,7 +287,7 @@ RtcwLookPage rtcw_look_page(const ui::Menu& menu, const MenuFonts& fonts,
   if (hud::rtcw_language() != hud::kRtcwEnglish) said = told(menu.top());
   const ui::Page& page = said ? *said : menu.top();
   out.items.assign(page.items.size(), {});
-  Page p(fonts, out);
+  Page p(fonts, out.pieces);
   if (frame.level_page)
     strip_page(p, page, out.items);
   else if (page.title.empty())

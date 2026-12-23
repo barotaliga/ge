@@ -240,7 +240,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     };
     // By day as many times brighter as the eye is darker than by the rooms' light, as their
     // surfaces are drawn (bsp_sky.hpp's `own_light_gain`).
-    const double own = own_light_gain(view);
+    const double own = o.own_light > 0 ? o.own_light : own_light_gain(view);
     scaled(d.lava, o.lava_lights ? o.lava_glow * own : 0, d.lava_levels, d.lava_points);
     scaled(d.slime, o.slime_glow * own, {}, d.slime_points);
     // The dynamic lights as point lights of the classic's brightness: the radius its reach.

@@ -50,6 +50,15 @@ TEST(a_servers_status_reads_as_a_row_of_the_list) {
   CHECK(!rtcw_query().read_status(bytes(answer) + 4, answer.size() - 4, info));
 }
 
+// The tournament filter reads `tourney`, which a server's full answer leaves out.
+TEST(a_servers_short_info_is_asked_for_its_tournament) {
+  CHECK(asked(rtcw_query().more) == kMark + "getinfo");
+  const std::string answer = kMark + "infoResponse\n\\hostname\\Cup Finals\\tourney\\1";
+  gn::ServerKeys keys;
+  CHECK(rtcw_query().read_more(bytes(answer), answer.size(), keys));
+  CHECK(keys.size() == 2 && keys[1].first == "tourney" && keys[1].second == "1");
+}
+
 TEST(a_masters_list_gives_its_whole_addresses_only) {
   const std::string one("\\\x0a\x01\x02\x03\x6d\x38", 7);  // 10.1.2.3, port 27960
   std::vector<gn::Address> out;
