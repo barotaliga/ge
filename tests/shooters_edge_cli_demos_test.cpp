@@ -15,6 +15,7 @@
 #include "core/json_read.hpp"
 #include "gamecli/gamecli.hpp"
 #include "shooters_edge/cli/spec.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace fs = std::filesystem;
@@ -74,5 +75,28 @@ TEST(demos_export_writes_a_recording_a_player_from_a_plain_or_a_packed_match) {
   CHECK_MSG(j.count(last) == 1, out);
   CHECK(fs::path(j[last].text).extension() == ".dem" && fs::exists(j[last].text));
   CHECK(run({"demos", "export", "final", "--pov=nobody"}, out, root) == 1);
+  fs::remove_all(root, ec);
+}
+
+// A conversion nothing does says why and what does it instead: a replay file is packed, another
+// game's own format comes off a replay file, and an unknown ending gets every one there is.
+TEST(demos_convert_says_what_makes_the_format_it_cannot) {
+  const fs::path root = fs::temp_directory_path() / "ge_secli_demos_convert";
+  std::error_code ec;
+  fs::remove_all(root, ec);
+  fs::create_directories(root / "id1");
+  std::ofstream(root / "id1" / "old.dem", std::ios::binary) << "2\n";
+  std::string out;
+  CHECK(run({"demos", "convert", "old.dem", "new.ged"}, out, root) != 0);
+  CHECK_MSG(out.find("secli demos pack old.dem") != std::string::npos, out);
+  CHECK(run({"demos", "convert", "old.dem", "new.xyz"}, out, root) != 0);
+  CHECK_MSG(out.find("names no recording format") != std::string::npos, out);
+  CHECK_MSG(out.find(".mvd2") != std::string::npos, out);
+  for (const shooters_edge::net::NetModule* m : shooters_edge::net::net_modules()) {
+    if (m->demo_convert == nullptr || m->record_ext == nullptr) continue;
+    const std::string to = std::string("new.") + m->record_ext;
+    CHECK(run({"demos", "convert", "old.dem", to}, out, root) != 0);
+    CHECK_MSG(out.find("names no recording format") == std::string::npos, out);
+  }
   fs::remove_all(root, ec);
 }
