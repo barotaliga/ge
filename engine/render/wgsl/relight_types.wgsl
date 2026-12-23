@@ -40,6 +40,7 @@ struct RelightShade {
   axis: vec4f,   // xyz from the lamp to the figure's middle (unit); w the tangent of half the cone
   range: vec4f,  // x, y the figure's near and far side along the axis, m
   place: vec4f,  // xy its tile's corner, z its side (the atlas's shares)
+  across: vec4f,  // xyz the tile's x in the world (unit); its y is the axis x this
 }
 
 // The light on a figure (relight/body.hpp): the lamps that reach it and how much of each its feet,
@@ -52,8 +53,9 @@ struct RelightBody {
 }
 
 struct RelightInfo {
-  counts: vec4u,   // tiles, nodes, the tiles' first word in the book, this frame's stamp
-  rows: vec4u,     // pages a row, rests a row, 1 when the bounce is live, guests
+  counts: vec4u,   // tiles, nodes, the tiles' first word in the book, the guest
+                   // pages' first in the live buffer
+  rows: vec4u,     // pages a row, rests a row, 1 when the bounce is live, 1 when a tile has guests
   info: vec4u,     // x the nodes' first word in the live buffer, y jobs, z lamps
   sizes_a: vec4f,  // one over the pages' atlas (w, h), one over the rest's
   sizes_b: vec4f,  // x one over the guest pages' width, y the shade atlas's side, zw one over it

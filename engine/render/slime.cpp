@@ -34,6 +34,7 @@ constexpr double kDomeAhead = 3.0;   // m: how far ahead
 constexpr double kDomeTears = 0.16;  // s: a burst film is gone after it
 constexpr double kDomesPerRate = 0.07;  // fat domes a second a square metre, a share of the look's
 constexpr double kDomesMost = 6;        // a second
+constexpr double kKeepsField = 0.75;    // a level with a field ranks this much nearer
 
 void put(float* out, double a, double b, double c, double d) {
   out[0] = static_cast<float>(a);
@@ -95,53 +96,69 @@ void make_field(gpu::Device& device, const Slime& slime, SlimeField& f) {
   }
 }
 
-// The levels of slime nearest the eye given a field each: one that has a field keeps it.
+// The levels of slime on the screen given a field each, the nearest first. A level keeps its field
+// until one on the screen needs it: laying a field anew costs a warm-up.
 void assign(Liquids& liquids, const FrameView& view) {
   Slime& slime = liquids.slime;
   slime.field_of.assign(liquids.bodies.size(), -1);
-  struct Want {
-    int body;
-    double far;
+  const auto level_of = [&](int body) {
+    return static_cast<double>(liquids.bodies[static_cast<size_t>(body)].staged.info[0]);
   };
-  std::vector<Want> wants;
+  // A level by the body of it that is on the screen and nearest.
+  struct Level {
+    int body;
+    bool drawn;
+    double far;
+    int field = -1;
+    double rank() const { return field < 0 ? far : kKeepsField * far; }
+  };
+  std::vector<Level> levels;
   for (int i = 0; i < static_cast<int>(liquids.bodies.size()); ++i) {
     const Liquids::Slot& s = liquids.bodies[static_cast<size_t>(i)];
     if (s.hidden || !is_slime(s)) continue;
-    const double level = s.staged.info[0], far = far_from(s.staged, view.eye);
-    const auto same = std::find_if(wants.begin(), wants.end(), [&](const Want& w) {
-      return std::fabs(liquids.bodies[static_cast<size_t>(w.body)].staged.info[0] - level) < 0.01;
+    const Level one{i, (s.shown && s.seen) || i == liquids.eye_under, far_from(s.staged, view.eye)};
+    const auto same = std::find_if(levels.begin(), levels.end(), [&](const Level& w) {
+      return std::fabs(level_of(w.body) - level_of(i)) < 0.01;
     });
-    if (same == wants.end()) {
-      wants.push_back({i, far});
-    } else if (far < same->far) {
-      *same = {i, far};
+    if (same == levels.end()) {
+      levels.push_back(one);
+    } else if (one.drawn != same->drawn ? one.drawn : one.far < same->far) {
+      *same = one;
     }
-  }
-  std::stable_sort(wants.begin(), wants.end(),
-                   [](const Want& a, const Want& b) { return a.far < b.far; });
-  if (wants.size() > size_t{kSlimeFields}) wants.resize(size_t{kSlimeFields});
-  std::array<bool, kSlimeFields> kept{};
-  std::vector<int> homeless;
-  for (const Want& w : wants) {
-    const double level = liquids.bodies[static_cast<size_t>(w.body)].staged.info[0];
-    bool found = false;
-    for (size_t k = 0; k < slime.fields.size() && !found; ++k) {
-      SlimeField& f = slime.fields[k];
-      if (kept[k] || f.body < 0 || std::fabs(f.level - level) > 0.01) continue;
-      f.body = w.body;
-      kept[k] = found = true;
-    }
-    if (!found) homeless.push_back(w.body);
   }
   for (size_t k = 0; k < slime.fields.size(); ++k) {
     SlimeField& f = slime.fields[k];
-    if (kept[k]) continue;
+    if (f.body < 0) continue;
     f.body = -1;
-    if (homeless.empty()) continue;
-    f.body = homeless.front();
-    homeless.erase(homeless.begin());
-    f.level = liquids.bodies[static_cast<size_t>(f.body)].staged.info[0];
-    f.clock = -1e300;
+    f.drawn = false;
+    for (Level& w : levels)
+      if (w.field < 0 && std::fabs(level_of(w.body) - f.level) < 0.01) {
+        w.field = static_cast<int>(k);
+        f.body = w.body;
+        break;
+      }
+  }
+  std::erase_if(levels, [](const Level& w) { return !w.drawn; });
+  std::stable_sort(levels.begin(), levels.end(),
+                   [](const Level& a, const Level& b) { return a.rank() < b.rank(); });
+  if (levels.size() > size_t{kSlimeFields}) levels.resize(size_t{kSlimeFields});
+  for (const Level& w : levels)
+    if (w.field >= 0) slime.fields[static_cast<size_t>(w.field)].drawn = true;
+  for (Level& w : levels) {
+    if (w.field < 0) {
+      // A free one, else one of those standing still: the longest out of sight.
+      for (size_t k = 0; k < slime.fields.size(); ++k) {
+        const SlimeField& f = slime.fields[k];
+        const auto idle = [](const SlimeField& q) { return q.body < 0 ? 1e300 : q.away; };
+        if (!f.drawn && (w.field < 0 || idle(f) > idle(slime.fields[static_cast<size_t>(w.field)])))
+          w.field = static_cast<int>(k);
+      }
+      SlimeField& f = slime.fields[static_cast<size_t>(w.field)];
+      f.level = level_of(w.body);
+      f.clock = -1e300;
+    }
+    SlimeField& f = slime.fields[static_cast<size_t>(w.field)];
+    f.body = w.body, f.drawn = true, f.far = w.far;
   }
   for (size_t i = 0; i < liquids.bodies.size(); ++i) {
     const Liquids::Slot& s = liquids.bodies[i];
@@ -222,14 +239,18 @@ void step_domes(Liquids& liquids, SlimeField& f, double dt, bool warm) {
 }
 
 // The look's own numbers for a step: how it flows and how long what it carries lasts.
-void stage_look(SlimeStepGpu& g, const LiquidGpuBody& b, double viscosity) {
+// `dt`: the step. `away`: s it stood still before it, which what fades makes up for in this one.
+void stage_look(SlimeStepGpu& g, const LiquidGpuBody& b, double viscosity, double dt, double away) {
   const double v = std::max(viscosity, 0.3), root = std::sqrt(v);
   const double wave = 0.95 / root;  // m/s
-  put(g.flow, wave * wave, 0.28 * v, 0.0022 * v, 0.17 / root);
-  put(g.fade, kReactionFade, 0.28, 0.13, 0.05);
+  // A wide step sharpens the shortest waves until they burst; this much more smoothing holds them.
+  const double held = dt > kSlimeTick + 1e-9 && dt < kSlimeWarmTick ? 0.25 * wave * wave * dt : 0;
+  put(g.flow, wave * wave, 0.28 * v, 0.0022 * v + held, 0.17 / root);
+  const double gone = 1 + away / dt;
+  put(g.fade, kReactionFade * gone, 0.28 * gone, 0.13 * gone, 0.05);
   // A slime that bites (it glows or bubbles) froths; a clear gel and tar hardly do.
   g.info[2] = static_cast<float>(0.4 * std::clamp(b.slime0[3] / 1.5 + 0.15, 0.0, 1.0));
-  g.info[3] = static_cast<float>(0.25 * v);
+  g.info[3] = static_cast<float>(0.25 * v * gone);
 }
 
 }  // namespace
@@ -362,14 +383,25 @@ void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view)
     f.steps = 0;
     f.fresh = false;
     if (f.body < 0) continue;
+    const double gone = view.time_s - f.clock;
+    if (!f.drawn) {
+      // Nothing to see: it stands still. A cut lays it anew when it is next seen.
+      const bool cut = gone < 0 || gone > kCutAfter;
+      f.clock = cut ? -1e300 : view.time_s;
+      f.away = cut ? 0 : f.away + gone;
+      f.waiting.clear();
+      continue;
+    }
     make_field(device, slime, f);
     f.ahead[0] = view.eye[0] + kDomeAhead * lm::sin(view.heading);
     f.ahead[1] = view.eye[2] + kDomeAhead * lm::cos(view.heading);
     const Liquids::Slot& slot = liquids.bodies[static_cast<size_t>(f.body)];
     const LiquidGpuBody& b = slot.staged;
-    const double gone = view.time_s - f.clock;
+    double tick = kSlimeTick;
     if (gone < 0 || gone > kCutAfter) {
       f.fresh = true;
+      f.away = 0;
+      tick = kSlimeWarmTick;
       f.owed = 0;
       f.ran = 0;
       f.boil = 0;
@@ -383,8 +415,12 @@ void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view)
       f.was[0] = f.corner[0], f.was[1] = f.corner[1];
       centre(f, b, view.eye);
       f.owed += gone;
-      f.steps = static_cast<int>(std::floor(f.owed / kSlimeTick + 1e-6));
-      f.owed -= f.steps * kSlimeTick;
+      // Few and wide where nobody could tell: far off, and for a frame so late that small ones
+      // would be many.
+      const auto due = [&](double t) { return static_cast<int>(std::floor(f.owed / t + 1e-6)); };
+      if (f.far > kSlimeFar || due(kSlimeTick) > 2) tick = kSlimeWideTick;
+      f.steps = due(tick);
+      f.owed -= f.steps * tick;
       f.steps = std::min(f.steps, kSlimeSteps);
       // A moved window with no step due would show what its edge just took in; step it.
       if (f.steps == 0 && (f.was[0] != f.corner[0] || f.was[1] != f.corner[1])) {
@@ -406,7 +442,7 @@ void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view)
     }
     f.first = f.flip;
     for (int i = 0; i < f.steps; ++i) {
-      const double dt = f.fresh ? kSlimeWarmTick : kSlimeTick;
+      const double dt = tick;
       f.ran += dt;
       step_domes(liquids, f, dt, f.fresh && i + 1 < f.steps);
       std::vector<SlimePush> now = std::move(f.waiting);
@@ -421,7 +457,7 @@ void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view)
       put(g.window, f.corner[0] * kSlimeCell, f.corner[1] * kSlimeCell, kSlimeCell, kSlimeSide);
       const int* was = i == 0 ? f.was : f.corner;
       put(g.was, was[0] * kSlimeCell, was[1] * kSlimeCell, dt, f.ran);
-      stage_look(g, b, slot.wade.viscosity);
+      stage_look(g, b, slot.wade.viscosity, dt, i == 0 ? f.away : 0);
       g.info[0] = static_cast<float>(now.size());
       g.info[1] = f.fresh && i == 0 ? 1.0f : 0.0f;
       for (size_t n = 0; n < now.size(); ++n) {
@@ -429,12 +465,13 @@ void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view)
         std::memcpy(g.move[n], now[n].move, sizeof g.move[n]);
         std::memcpy(g.give[n], now[n].give, sizeof g.give[n]);
       }
-      f.boil *= lm::exp(-kReactionFade * dt);
+      f.boil *= lm::exp(-kReactionFade * (dt + (i == 0 ? f.away : 0)));
       for (const SlimePush& push : now)
         f.boil = std::max(f.boil, static_cast<double>(push.give[0]));
       device.queue.WriteBuffer(f.uniforms[static_cast<size_t>(i)], 0, &g, sizeof g);
       f.flip = 1 - f.flip;
     }
+    if (f.steps > 0) f.away = 0;
     SlimeViewGpu v{};
     put(v.window, f.corner[0] * kSlimeCell, f.corner[1] * kSlimeCell, kSlimeCell, kSlimeSide);
     put(v.info, 0, f.ran, kReadsFade, f.boil);

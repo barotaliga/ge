@@ -138,6 +138,9 @@ struct ThingsDrawn {
   // The shots and blasts a slime meets that the game keeps out of the frame's effects
   // (acid_strikes.hpp reads those).
   std::span<const LiquidStrike> strikes;
+  // The game asks for the shadows its bodies cast (brush/app/cast_shadows.hpp): in the classic
+  // picture alone.
+  bool casts = false;
 };
 
 // One row of what the things read (`WorldThings::list_models`): its name, its size in bytes (0

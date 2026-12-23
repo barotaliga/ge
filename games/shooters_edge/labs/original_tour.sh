@@ -48,12 +48,16 @@ into="${GE_ORIGINALS:-$(dirname "$root")}"
 
 # EACH ORIGINAL AS DATA: its checkout, its game folder there, and its console's words for hiding
 # the weapon in hand. The rest (`setpos`, `noclip`, `r_drawentities`, the agent tools) they share.
-tool=() words=("r_drawentities 0")
+# `wipe`: the setting that clears the frame to one loud colour. A game that never clears its frame
+# leaves the LAST spot's picture where a map has nothing to draw (the side of a pillar no player
+# sees), and that reads as a wall ours lacks. It is on for the first frames at each spot, and the
+# lab then paints that colour black (`--holes`), as the frame is on a fresh start.
+tool=() words=("r_drawentities 0") wipe=""
 case "$game" in
   q1) dir="$into/quake"; folder=id1; words+=("r_drawviewmodel 0"); tool=(--renderer "$renderer") ;;
   q2) dir="$into/quake2"; folder=baseq2; words+=("cl_gun 0"); tool=(--renderer "$renderer") ;;
-  q3) dir="$into/quake3"; folder=baseq3; words+=("cg_drawGun 0") ;;
-  rtcw) dir="$into/rtcw"; folder=main; words+=("cg_drawGun 0" "cg_coronas 0") ;;
+  q3) dir="$into/quake3"; folder=baseq3; words+=("cg_drawGun 0"); wipe=r_clear ;;
+  rtcw) dir="$into/rtcw"; folder=main; words+=("cg_drawGun 0" "cg_coronas 0"); wipe=r_clear ;;
   *) say "--game=$game is not q1, q2, q3 or rtcw"; exit 2 ;;
 esac
 labs="$root/build/$preset/labs"
@@ -72,6 +76,7 @@ export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}"
 # A campaign map opens with a scene its own camera films, up to two minutes long, and the player's
 # eye is the camera's until it is over: it is run through at speed first (140 s in these frames).
 kOpening=700
+kWipe=20    # frames at a spot drawn over the wipe, ending well before its picture
 kFrames=40  # the original's frames from a spot asked for to its picture: two of its server's steps
 
 # One map: a config file a spot, each going on to the next, in the original's game folder (its
@@ -88,6 +93,8 @@ walk() {
       read -r name pose <<<"${spots[n - 1]}"
       printf '%s\n' "setpos $pose 0" "agent_sleep $kFrames exec ge_shot$n.cfg" \
         >"$dir/$folder/ge_spot$n.cfg"
+      [[ -z "$wipe" ]] ||
+        printf '%s\n' "$wipe 1" "agent_sleep $kWipe $wipe 0" >>"$dir/$folder/ge_spot$n.cfg"
       printf '%s\n' "agent_capture $shots/$name.png $shots/$name.json" \
         "agent_sleep 2 exec ge_spot$((n + 1)).cfg" >"$dir/$folder/ge_shot$n.cfg"
     done
@@ -123,6 +130,8 @@ if ((!keep)); then
     --plan="$out/spots" --out="$out/plan"
   IFS=',' read -r -a each <<<"$maps"
   for map in "${each[@]}"; do walk "$map" || failed=1; done
+  [[ -z "$wipe" ]] ||
+    "$labs" se-map-tour --holes="$out/original" --maps="$maps" --out="$out/holes" || failed=1
 fi
 
 case "$game" in

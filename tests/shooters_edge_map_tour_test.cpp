@@ -71,3 +71,10 @@ TEST(tour_scores_come_worst_first) {
   CHECK(scores[1].view == "b-1");
   CHECK(scores[2].view == "a-1");
 }
+
+TEST(tour_paints_only_the_clear_colour_black) {
+  std::vector<uint8_t> rgba = {255, 0, 128, 255, 255, 0, 127, 255, 9, 8, 7, 255};
+  CHECK(st::paint_holes(rgba) == 1);
+  CHECK(rgba == std::vector<uint8_t>({0, 0, 0, 255, 255, 0, 127, 255, 9, 8, 7, 255}));
+  CHECK(st::paint_holes(rgba) == 0);
+}
