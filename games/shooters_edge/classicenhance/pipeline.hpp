@@ -176,8 +176,9 @@ bool pack_textures(std::span<const uint8_t> pack, classic::Palette* palette,
                    const classic::content::Profile& profile = classic::content::q1_profile());
 // A full-colour game's textures (Quake III Arena's): every map the search path holds, each
 // texture the one picture its faces show (content/open.hpp's `map_textures`, without the light a
-// material's later stages play over it: a sign that blinks), hidden and never-drawn ones left out, once each by name, maps in `map_names` order; false with the reason.
-// `maps` (not empty) keeps only those maps.
+// material's later stages play over it: a sign that blinks), hidden and never-drawn ones left out,
+// once each by name, maps in `map_names` order; false with the reason. `maps` (not empty) keeps
+// only those maps.
 bool files_textures(const classic::content::SearchPath& files,
                     const classic::content::Profile& profile, std::vector<PackTexture>* out,
                     std::string* error, std::span<const std::string> maps = {});

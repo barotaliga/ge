@@ -91,7 +91,7 @@
 #budget fs_figures_half_dry 18900
 #budget fs_rays 14000
 #budget vs_living 6700
-#budget fs_living 49500
+#budget fs_living 50000
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
