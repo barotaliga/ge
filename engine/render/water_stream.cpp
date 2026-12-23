@@ -417,9 +417,9 @@ void prepare_water_streams(gpu::Device& device, Water& water, const StreamMesh& 
     }
   }
   device.queue.WriteBuffer(s.optics, 0, optics.data(), optics.size() * sizeof(float));
-  if ((regroup || !s.group) && water.scene_colour_view) {
+  if ((regroup || !s.group) && water.scene.colour_view) {
     s.group = make_group(device, "water.stream", s.layout,
-                         {s.optics, s.vertices, water.scene_colour_view, water.scene_depth_view});
+                         {s.optics, s.vertices, water.scene.colour_view, water.scene.depth_view});
   }
 }
 

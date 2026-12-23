@@ -62,6 +62,7 @@
 #include "render/gpu_debug.hpp"
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/client/aimed_player.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/bot_children.hpp"
 #include "shooters_edge/client/cinematic.hpp"
@@ -329,7 +330,10 @@ struct MainEarly {
   std::string error;
   // A joined server's files read from and kept in the window's game folders (net/window_words).
   bool locs_fetched = false;  // a map's place names fetched: read again when its level starts
-  ge::console::Talk talk;     // chat and voice (console/talk.hpp): T, Y, U chat; V, B, N talk
+  // CHAT: the player's line to everyone or to the team, its codes and glyphs filled in first,
+  // and the f_ aliases the game's events run (client/team_chat.hpp).
+  TeamChat chat;
+  ge::console::Talk talk;  // chat and voice (console/talk.hpp): T, Y, U chat; V, B, N talk
   std::function<bool(const std::string&)> word_first;  // `pause` over a played demo
   shooters_edge::hud::Hud hud = shooters_edge::hud::make_hud();
   shooters_edge::client::UnderEar under_ear;  // the muffle under water (s_underwater, room_ear.hpp)
@@ -351,9 +355,6 @@ struct MainLate {
   PlaceNames places;
   // Where the player is: the view watched, else the window's own (client/place_seen.hpp).
   PlaceSeen place_seen;
-  // CHAT: the player's line to everyone or to the team, its codes and glyphs filled in first,
-  // and the f_ aliases the game's events run (client/team_chat.hpp).
-  TeamChat chat;
   // scr_upscale: the menu's and the status bar's pictures enhanced from the packs' cache; read
   // again when it flips and when an enhance run ends (client/classic_pictures.hpp). The first read
   // is on a thread, behind the title; the menu opens once they are in.

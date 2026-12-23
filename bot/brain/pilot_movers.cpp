@@ -280,6 +280,8 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
       if (nm == nullptr) continue;
       const float up = nm->absmin.z - rm.absmin.z;
       if ((up <= kRideRest && up >= -kRideRest) || aboard(p, s, rm.ent)) continue;
+      // Raised and still, a few units of it over the way: gone round (`pillar_aside`).
+      if (const Vec3f by = pillar_by(p, s, rm, a, b); by.x != 0 || by.y != 0) continue;
       // Already inside it (its middle over him): on out, never held there; held (to step clear)
       // only while it comes down on him.
       if (s.origin.x > nm->absmin.x + kClearIn && s.origin.x < nm->absmax.x - kClearIn &&
@@ -410,6 +412,11 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
                    from_take_off(l.kind, nb.origin, now->absmin + kSkin, now->absmax - kSkin),
                    now->absmin + kSkin, now->absmax - kSkin))
     return false;
+  // The link starts at the leaf's face, and he stands clear of it with the rest of his way clear
+  // too (jail2's gate, shut for good beside his node: he waited for it for the rest of the map).
+  if (l.kind == NavKind::walk && s.onground &&
+      !leaf_in_way(s.origin, nb.origin, false, now->absmin + kSkin, now->absmax - kSkin))
+    return false;
   const Vec3f aside = leaf_aside(s, *p.g, l, a, b);
   return aside.x == 0 && aside.y == 0;
 }
@@ -481,6 +488,42 @@ Vec3f leaf_aside(const PilotSense& s, const NavGraph& g, const NavLink& l, int32
   const HullTrace tr =
       player_trace(*s.world, {A.x + by.x, A.y + by.y, z}, {B.x + by.x, B.y + by.y, z});
   return tr.startsolid || tr.fraction < 1 ? Vec3f{} : by;
+}
+
+Vec3f pillar_by(const Pilot& p, const PilotSense& s, const NavMover& rest, int32_t a, int32_t b) {
+  constexpr float kMost = 16, kOff = 2;  // half a body at most; past the pillar by this much
+  const NavMover* now = mover_of(s.movers, rest.ent);
+  if (now == nullptr || s.world == nullptr || !ridden(rest) || moving_platform(rest) ||
+      !silent(p, rest.ent) || now->absmin.z - rest.absmin.z <= kRideRest)
+    return {};
+  const Vec3f A = node(*p.g, a).origin, B = node(*p.g, b).origin;
+  const Vec3f lo = now->absmin, hi = now->absmax;
+  if (hi.z <= B.z + kPlayerMins.z + kStepHeight || lo.z >= B.z + kPlayerMaxs.z) return {};
+  // The four ways off it, the shortest that has room.
+  const float off[4] = {lo.x - kOff - (B.x + kPlayerMaxs.x), hi.x + kOff - (B.x + kPlayerMins.x),
+                        lo.y - kOff - (B.y + kPlayerMaxs.y), hi.y + kOff - (B.y + kPlayerMins.y)};
+  if (off[0] >= 0 || off[1] <= 0 || off[2] >= 0 || off[3] <= 0) return {};  // clear of it
+  Vec3f best;
+  float least = kMost;
+  for (int i = 0; i < 4; i++) {
+    const float d = std::fabs(off[i]);
+    if (d > least) continue;
+    const Vec3f by = i < 2 ? Vec3f{off[i], 0, 0} : Vec3f{0, off[i], 0};
+    const float z = std::max(A.z, B.z) + 1;
+    const HullTrace tr =
+        player_trace(*s.world, {A.x + by.x, A.y + by.y, z}, {B.x + by.x, B.y + by.y, z});
+    if (tr.startsolid || tr.fraction < 1) continue;
+    least = d;
+    best = by;
+  }
+  return best;
+}
+
+Vec3f pillar_aside(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b) {
+  if (!p.set.under_plat || l.kind != NavKind::walk || l.teleport) return {};
+  for (const NavMover& rm : p.g->movers)
+    if (const Vec3f by = pillar_by(p, s, rm, a, b); by.x != 0 || by.y != 0) return by;
+  return {};
 }
 
 bool from_take_off(NavKind k, Vec3f b, Vec3f lo, Vec3f hi) {

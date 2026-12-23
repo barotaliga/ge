@@ -73,6 +73,7 @@ Run run_fixture(const ce::Source& src, const fs::path& root, bool force, int can
   double now = 0;
   ce::RunOptions opts;
   opts.textures.scale = 2;
+  opts.textures.workers = 1;  // in order: the pictures show which texture was the last
   opts.sounds.extend = 0;
   opts.force = force;
   opts.cancel = &cancel;

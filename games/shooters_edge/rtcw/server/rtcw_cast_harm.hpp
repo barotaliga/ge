@@ -47,6 +47,7 @@ struct RtcwLife {
   int32_t sinks_at = 0;     // ms: dead, it starts to sink into the floor (0: it stays)
   bool last = false;        // the next death is its last
   bool over = false;        // it burst: nothing more happens to it
+  bool rests = false;       // dead, no slippery floor moves it any more
 
   // Down or getting up: it neither thinks nor acts.
   bool down() const { return died_at != 0 || rises_at != 0 || rising_till != 0; }

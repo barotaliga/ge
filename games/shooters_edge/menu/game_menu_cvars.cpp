@@ -24,7 +24,6 @@
 #if SE_CLASSIC_ENHANCE
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
-#include "shooters_edge/classicenhance/switches.hpp"
 #endif
 #include "console/binds.hpp"
 #include "console/cvar.hpp"
@@ -233,7 +232,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   con.add_command(
       "menu_press",
       "menu_press <key> [<key> ...]: keys pressed on the menu, one a frame (up down left right "
-      "enter escape del refresh backspace, or a letter)",
+      "enter escape del refresh backspace, a letter or 1 to 9)",
       [this](Con& c, const CArgs& a) {
         if (a.size() < 2) {
           c.print("Usage: menu_press <key> [<key> ...]");
@@ -243,8 +242,8 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
           ui::MenuInput in;
           if (!ui::menu_key(a[i], in)) {
             c.error("menu_press: no key named '" + a[i] + "'",
-                    "use up, down, left, right, enter, escape, del, refresh, backspace or a letter "
-                    "a..z");
+                    "use up, down, left, right, enter, escape, del, refresh, backspace, a letter "
+                    "a..z or 1..9");
             return;
           }
           // A closed menu takes only escape (it opens it); nothing is opening it either.

@@ -57,6 +57,19 @@ TEST(the_end_reads_the_settings_as_they_stand) {
   CHECK(config.timeout_ms == std::numeric_limits<int32_t>::max());
 }
 
+// The engine's names for the same limits (server/join_ping.hpp) set the game's own.
+TEST(the_engine_s_join_ping_names_set_the_game_s) {
+  con::Cvars cvars;
+  gn::ServerSettings s;
+  gn::bind_server_settings(cvars, s, {});
+  CHECK(s.min_ping == 0 && s.max_ping == 0);
+  std::vector<std::string> said;
+  CHECK(gn::setting_line(cvars, {"set", "sv_join_minping", "20"}, said));
+  CHECK(gn::setting_line(cvars, {"sv_join_maxping", "150"}, said));
+  CHECK(s.min_ping == 20 && s.max_ping == 150);
+  CHECK(cvars.find("sv_maxping")->value == "150");
+}
+
 TEST(a_line_that_names_a_setting_says_it_sets_it_or_is_not_one) {
   con::Cvars cvars;
   gn::ServerSettings s;

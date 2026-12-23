@@ -76,13 +76,14 @@ constexpr double kWayBoxed_s = 30;  // boxed in: the graph searched for longer w
 constexpr float kKeyCovered = 96;   // a locked door this near a key's height covers it, units
 constexpr float kWaySeen = 192;     // a node this near where he has stood is explored, units
 
-constexpr uint8_t kLockedOut = 2;   // `locked_turns`: a bridge open only once all the way out
-constexpr uint8_t kLockedGone = 3;  // `locked_turns`: a wall open once it is no longer solid
-constexpr uint8_t kLockedLit = 4;   // `locked_turns`: a lit bridge open once it is solid
-constexpr double kWayTour_s = 30;   // (`complete`) the tour worked out again this often, s
-constexpr int kWayTourMax = 96;     // and over the nearest this many stops at most
-constexpr float kWayStill = 96;     // (`complete`) no further than this, units, in
-constexpr double kWayStill_s = 15;  // this long with work to do: what he is on is left
+constexpr uint8_t kLockedOut = 2;    // `locked_turns`: a bridge open only once all the way out
+constexpr uint8_t kLockedGone = 3;   // `locked_turns`: a wall open once it is no longer solid
+constexpr uint8_t kLockedShown = 5;  // `locked_turns`: a wall open while the server shows none
+constexpr uint8_t kLockedLit = 4;    // `locked_turns`: a lit bridge open once it is solid
+constexpr double kWayTour_s = 30;    // (`complete`) the tour worked out again this often, s
+constexpr int kWayTourMax = 96;      // and over the nearest this many stops at most
+constexpr float kWayStill = 96;      // (`complete`) no further than this, units, in
+constexpr double kWayStill_s = 15;   // this long with work to do: what he is on is left
 // (`complete`) A step given up for good is tried once more, with nothing else to do, from a node
 // this far from where it was given up (hangar1's secret wall, left twice from the pool under it
 // while the climb out failed, never tried from the floor beside it once he was out).
@@ -216,7 +217,15 @@ struct WayThrough {
   };
   std::vector<ExitLink> exit_links;
   int exit_step_was = -2;
-  std::vector<int> walls;         // the secret walls among `locked`
+  std::vector<int> walls;  // the secret walls among `locked`
+  // A toggled wall that starts off (security's field across the way to its boss): its model and the
+  // steps that put it up. The server shows no wall that is off, so it joins `locked` once it is
+  // seen up (`way_raised_walls`).
+  struct RaisedWall {
+    std::string model;
+    std::vector<int> steps;
+  };
+  std::vector<RaisedWall> raised;
   std::vector<int> key_monsters;  // monsters whose death opens one of `locked` (way_gates.hpp)
   // A floor door that starts open and closes when fired (e3m2's over the key's pillar, shut as the
   // pillar sinks): its edict, where it spawned, and (found the first time it stands closed) the
@@ -233,6 +242,12 @@ struct WayThrough {
   // key door sticks out a stride into its doorway: he pressed at its edge until the time ran out).
   std::vector<Closer> leaves;
   std::vector<int32_t> closed_shut, closed_from, closed_was;
+  struct Body {
+    int ent = -1;
+    sh::Vec3f at;
+    double until = 0;
+  };
+  std::vector<Body> bodies;  // that held him up (`unwedge`): the way goes round them
   struct KeyDoor {
     int door = -1, bit = 0;  // a Quake key door among `locked`, and its key's item bit
   };
@@ -293,6 +308,7 @@ struct WayThrough {
   std::vector<uint8_t> trapped;  // the nodes he could walk to when he went back in
   int32_t explore = -1;          // the place not seen he is going to
   double explore_since = 0;      // and since when
+  int32_t brief_to = -1;         // where a door open for a while was last gone in for, a node
   WayKind kind = WayKind::explore;
   // (`complete`) The monster he goes for (an entity, -1 none), since when, and each entity's
   // tries and the time it is left until.
@@ -490,8 +506,10 @@ struct Wedge {
 // `held`: his pilot keeps him there on purpose (waiting for a mover, lining up a jump, flying it):
 // no wedge, the stillness counted from now (`way_held`). Shoved off boss1's ledge as the ferry he
 // had waited for came, his jump onto it was thrown aside into the lava.
+// `way`: held up by bodies no shove got him past (city3's prisoner beside a barrel: wedged between
+// the two to the end of the map), his way goes round where they stand for half a minute.
 void unwedge(Wedge& w, Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
-             sh::MoveCmd& cmd, bool held = false);
+             sh::MoveCmd& cmd, bool held = false, WayThrough* way = nullptr);
 inline bool way_held(const ge::shooterbots::Pilot& p) {
   return p.mode == ge::shooterbots::PilotMode::wait || ge::shooterbots::leaping_mode(p.mode);
 }

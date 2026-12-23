@@ -115,7 +115,7 @@ ge::classic::Q2Trace trace_over(const Q2Server& s, const MapWorld* only, sh::Vec
       if (f >= 0 && (f < r.fraction || (f == 0 && !r.start_solid))) {
         if (f == 0 &&
             overlap(start + mins, start + maxs, e.origin + kDiscMins, e.origin + kDiscMaxs))
-          r.start_solid = true;
+          r.start_solid = r.all_solid = true;
         r.fraction = f;
         r.end = start + (end - start) * f;
         r.normal = n;

@@ -121,6 +121,9 @@ void bind_server_settings(con::Cvars& cvars, ServerSettings& s, const ServerDefa
         .values = "0: no limit (the default); else milliseconds",
         .related = "sv_minping"},
        &s.max_ping);
+  // The same limits as the engine's for a server of any game (server/join_ping.hpp).
+  if (has("sv_minping")) cvars.add_synonym("sv_join_minping", "sv_minping");
+  if (has("sv_maxping")) cvars.add_synonym("sv_join_maxping", "sv_maxping");
   bind({.name = "sv_timeout",
         .fallback = timeout,
         .flags = con::kServer,

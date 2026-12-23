@@ -122,10 +122,9 @@ constexpr float kComboHealth = 130;      // and a combo's, health and armour (tw
 constexpr float kGapPlanSpeed = 380;
 constexpr float kSnareCost_s = 1.5f;   // a link through a trap's fire costs this much more, s
 constexpr float kRocketJumpMoves = 4;  // and the moves trait (an amateur jumper's)
-// THE ROCKET JUMPER'S LEVEL by the moves trait (amateur from 4, intermediate from 6, expert from 8)
-// and what a rocket jump must save before he tries it, s: people's rates (the `se-rj` lab on dm2:
-// an expert jumps 1.9 times in ten minutes, an intermediate 0.5, an amateur 0.3) say the less sure
-// the hands, the more a jump must be worth.
+// THE ROCKET JUMPER'S LEVEL by the moves trait (amateur, intermediate, expert) and what a rocket
+// jump must save before he tries it, s: people's rates (the `se-rj` lab on dm2: 0.3, 0.5 and 1.9 in
+// ten minutes) say the less sure the hands, the more a jump must be worth.
 constexpr float kRocketLevelMoves[3] = {4, 6, 8};
 constexpr float kRocketLevelExtra_s[3] = {3, 1.5f, 0.5f};
 constexpr double kShortHold_s = 3;  // a short goal is given up after this
@@ -670,8 +669,9 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     const float moves = f.traits[sb::Trait::moves];
     const BotArsenal& arsenal = *f.arsenal;
     const float rockets = ammo_of(st, arsenal.launcher_ammo);
+    // (Never in a campaign: its maps are walked, and boss1's lava was fallen into every time.)
     const bool afford = rockets >= 1 && st.health >= kRocketJumpHealth && f.escort.leader < 0 &&
-                        moves >= kRocketJumpMoves;
+                        moves >= kRocketJumpMoves && !f.range_fall;
     jumper.rockets = (st.items & arsenal.launcher) != 0 && afford && f.features[sb::Feature::rj];
     jumper.grenades = (st.items & arsenal.lob) != 0 && (st.items & arsenal.launcher) == 0 &&
                       afford && f.features[sb::Feature::gj];
@@ -1765,9 +1765,10 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   if (!dead && !f.bot.pilot.pilot.crushing) button_poke_cmd(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "poke");
   if (!dead) floor_trap_cmd(f, s, me, cmd);
-  if (!dead && !harm_out(f, s, me, t, cmd) && !mover_dodge(f, s, me, cmd) &&
-      !crusher_back(f, s, me, t, cmd))
-    f.backing |= shot_dodge(f, s, me, t, cmd);
+  const bool taken = dead || harm_out(f, s, me, t, cmd);
+  f.stepped_clear = !taken && mover_dodge(f, s, me, t, cmd);
+  f.backing |= f.stepped_clear ||
+               (!taken && !crusher_back(f, s, me, t, cmd) && shot_dodge(f, s, me, t, cmd));
   keys_mark(f, cmd, keys_was, "trap");
   if (!dead && f.escort.leader >= 0) escort_command(f, s, me, t, msec, cmd);
   keys_mark(f, cmd, keys_was, "escort");

@@ -41,6 +41,19 @@ constexpr float kPlateThick = 16;    // a door this thin lying flat is a floor's
 constexpr float kButtonClose = 320;  // at a button's spot this near, he presses it, units
 constexpr float kSillRoom = 4;  // a jump up lands on a sill before a shut gate this wide, units
 
+// A wall its name turns off and on: a `func_togglewall`, or a toggled `func_wall` that starts off
+// (security's field across the way to its boss, put up by the button and by the strip past it).
+// One that starts on is a gate like any other wall (`gate_of`).
+bool toggled_wall(const sb::EntityBlock& b) {
+  const char* cn = sb::block_value(b, "classname");
+  if (cn == nullptr) return false;
+  if (std::strcmp(cn, "func_togglewall") == 0) return true;
+  constexpr int kToggle = 2, kStartOn = 4;
+  const char* sf = sb::block_value(b, "spawnflags");
+  const int flags = sf ? std::atoi(sf) : 0;
+  return std::strcmp(cn, "func_wall") == 0 && (flags & kToggle) != 0 && (flags & kStartOn) == 0;
+}
+
 }  // namespace
 
 using namespace way_parts;
@@ -98,7 +111,9 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   w.held_trap.clear();
   w.crossings.clear();
   w.walls.clear();
+  w.raised.clear();
   w.closers.clear();
+  w.bodies.clear();
   w.leaves.clear();
   w.closed_shut.clear();
   w.closed_from.clear();
@@ -120,8 +135,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
   // The edict of a gate (`gates` below) at the start: a named wall, explosive or waiting train
   // standing in the world; -1 for anything else. One out of the world at the start bars nothing:
   // a wall or an explosive that appears when fired (spawnflag 1), a toggled wall not on (a wall's
-  // 1 or 2 without 4). A small explosive (a crate, a lamp: base3's four that a button breaks) is
-  // walked round, no gate.
+  // 1 or 2 without 4: `toggled_wall`). A small explosive (a crate, a lamp: base3's four that a
+  // button breaks) is walked round, no gate.
   const auto gate_of = [&](const sb::EntityBlock& d) -> int {
     const char* dc = sb::block_value(d, "classname");
     const char* dm = sb::block_value(d, "model");
@@ -186,7 +201,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         out.push_back(gate);
       } else if ((std::strcmp(dc, "func_door") == 0 && !(sf && (std::atoi(sf) & 1) != 0)) ||
                  std::strcmp(dc, "func_door_secret") == 0 || std::strcmp(dc, "func_plat") == 0 ||
-                 std::strcmp(dc, "func_plat2") == 0 || std::strcmp(dc, "func_togglewall") == 0) {
+                 std::strcmp(dc, "func_plat2") == 0 || toggled_wall(d)) {
         any = true;
         const int e = dm ? edict_of(s, dm) : -1;
         if (e >= 0) out.push_back(e);
@@ -425,6 +440,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       if (!org) continue;
       st.kind = WayKind::trigger;
       st.taken = true;
+      st.once = true;  // gone once taken: never gone back for (mine4's rocket launcher)
       st.target = target;
       st.opens = opens(target, st.doors);
       const sh::Vec3f o = origin_of(org);
@@ -520,7 +536,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
           if (mv.ent == e && sb::moving_platform(mv) && mv.end_stop < 0) w.plats.push_back(e);
       }
       continue;
-    } else if (std::strcmp(cn, "func_togglewall") == 0 && name && brush) {
+    } else if (toggled_wall(b) && name && brush) {
       // A wall its name switches off (Scourge of Armagon's force fields: hip1m1's by the button
       // that says "Force field deactivated"): shut to him while it is solid; the nav never saw it,
       // so the links through its box are its crossings.
@@ -801,8 +817,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
         t = next;
       }
     }
-    // One that moves water (base3's at the bottom of its pool drains it for minutes, opening a
-    // door down there) leaves him at the bottom of a dry pit his swim out of was: pressed last.
+    // One that moves water (base3's on the bed of its pit floods it for minutes, opening a door
+    // down there) takes the floor he came by from under him: pressed last.
     for (const sb::EntityBlock& b : blocks) {
       const char* name = sb::block_value(b, "targetname");
       const char* cls = sb::block_value(b, "classname");
@@ -937,6 +953,20 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     for (size_t k = 0; k < w.locked.size(); k++)
       if (w.locked[k] == e) w.locked_back[k] = back;
   }
+  // The walls still to be put up, and the steps that do it.
+  for (const EntityBlock& b : blocks) {
+    const char* name = sb::block_value(b, "targetname");
+    const char* model = sb::block_value(b, "model");
+    if (!toggled_wall(b) || !name || !model || edict_of(s, model) >= 0) continue;
+    WayThrough::RaisedWall r{model, {}};
+    for (size_t k = 0; k < w.steps.size(); k++) {
+      if (w.steps[k].target.empty()) continue;
+      const std::vector<std::string> names = button_fires(blocks, w.steps[k].target.c_str());
+      if (std::find(names.begin(), names.end(), name) != names.end())
+        r.steps.push_back(static_cast<int>(k));
+    }
+    w.raised.push_back(std::move(r));
+  }
   way_blast_steps(w, f, nav, s);
   // A way out, and (`complete`) a trigger or a secret, whose node the start does not reach (e2m6's
   // exit under an arch, its node on top of the arch; a strip at the foot of a ledge over water, its
@@ -976,6 +1006,8 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       st.reach_in = !touches(g.nodes[static_cast<size_t>(best)].origin, st.lo, st.hi);
     }
   }
+  if (start >= 0) way_fall_exits(w, g, reach);
+  way_ride_triggers(w, g);
   if (w.complete) {
     // One no node stands by, in a crawl's cell (a nook under a floor): crawled to from the end of
     // that crawl he reaches, the nearest way.

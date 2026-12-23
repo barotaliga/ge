@@ -100,7 +100,8 @@ bool WaySearch::met(const WayLevel& level, int32_t n) {
     for (const Vec3f& from : goal_.eyes) {
       Vec3f side{from.y - eye.y, eye.x - from.x, 0};
       normalize(side);
-      for (const float s : {0.f, memory_.body().half(), -memory_.body().half()})
+      const float half = memory_.body().half(), wide = half + goal_.spare;
+      for (const float s : {0.f, half, -half, wide, -wide})
         if (line(level, from, mad(eye, s, side)).free()) return false;
     }
     return !p.is(kWayWet | kWaySteep);
@@ -146,6 +147,7 @@ void WaySearch::restart(const WayLevel& level) {
                                             memory_.body().half() * 1.5f);
   }
   WayLook look(level, memory_);
+  if (goal_.aim == WayAim::stand) look.meet((goal_.lo + goal_.hi) * 0.5f);
   done_ = !look.start(from_, start_);
   if (done_) return;
   node(0).cost = 0;
@@ -198,6 +200,8 @@ void WaySearch::open(const WayLevel& level, int32_t n) {
   const WayPlace& p = place_of(n);
   const std::span<const WayLeg> legs = legs_of(n);
   const float breath = memory_.body().air_s * kBreathShare;
+  // A leg may end so far past a goal it touched on the way.
+  const float past = (memory_.body().half() + kWayCell) * 2 / memory_.body().run;
   for (size_t k = 0; k < legs.size(); k++) {
     const WayLeg& l = legs[k];
     if (l.harm >= health_) continue;
@@ -212,11 +216,13 @@ void WaySearch::open(const WayLevel& level, int32_t n) {
     }
     Seen& s = node(l.to + 1);
     if (cost >= s.cost) continue;
+    const float rest = left(to.at);
+    if (cost + rest - past > goal_.most_s) continue;
     s.cost = cost;
     s.under = under;
     s.from = n;
     s.leg = static_cast<int32_t>(k);
-    queue_.push(l.to + 1, static_cast<double>(cost) + left(to.at));
+    queue_.push(l.to + 1, static_cast<double>(cost) + rest);
   }
 }
 

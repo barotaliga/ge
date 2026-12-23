@@ -1,7 +1,8 @@
 // LAB `se-rtcw-menu`: RETURN TO CASTLE WOLFENSTEIN'S MENU PAGES IN ITS OWN LOOK
 // (menu/rtcw_look.hpp, menu/rtcw_menu.hpp), one picture a page: the root with a row in focus, the
-// strip ESCAPE opens in a level, a page of keys with its tabs, pages of settings, saves, and a page
-// over a level.
+// strip ESCAPE opens in a level, a page of keys with its tabs, pages of settings, saves, a page
+// over a level, and the server list over servers on a simulated network, all shown and then
+// filtered.
 //
 // `--language` tells them all in one of the packs' languages, and adds a match's page of sides and
 // its list of things to say, which the packs lay out themselves.
@@ -11,11 +12,13 @@
 //
 // ge:summary Lab: Return to Castle Wolfenstein's menu pages drawn in the packs' own pictures
 // ge:keywords lab se-rtcw-menu language match-pages rtcw menu
-// ge:keywords own-look root strip controls options saves
+// ge:keywords own-look root strip controls options saves server-browser filters
 // ge:skill labs ui
 // ge:test tests/rtcw_look_test.cpp
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <memory>
 #include <span>
 #include <string>
@@ -25,12 +28,14 @@
 
 #include "gen3/menu_show.hpp"
 #include "lab/lab.hpp"
+#include "net/sim_network.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_match_pages.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
+#include "shooters_edge/rtcw/net/rtcw_list.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -124,6 +129,66 @@ void match_pages(lab::Lab& l, const menu::RtcwLookArt& art, const menu::OwnLookF
   }
 }
 
+// JOIN A GAME over five servers of a simulated LAN, as it opens and with two filters on.
+void server_list(lab::Lab& l, const menu::RtcwLookArt& art, const menu::OwnLookFrame& frame) {
+  namespace gn = ge::net;
+  constexpr uint16_t kPort = 27960;
+  constexpr const char* kServers[] = {
+      "\\sv_hostname\\The Beach\\mapname\\mp_beach\\g_gametype\\5\\sv_maxclients\\20"
+      "\\g_friendlyFire\\1\\g_maxlives\\0\\g_antilag\\1\n12 40 \"Emil\"\n3 55 \"Joe\"\n",
+      "\\sv_hostname\\One Life Only\\mapname\\mp_village\\g_gametype\\6\\sv_maxclients\\16"
+      "\\g_friendlyFire\\1\\g_maxlives\\1\\g_antilag\\1\n0 35 \"Hans\"\n",
+      "\\sv_hostname\\Friday Night\\mapname\\mp_depot\\g_gametype\\7\\sv_maxclients\\32"
+      "\\g_friendlyFire\\0\\g_maxlives\\0\\g_antilag\\0\n",
+      "\\sv_hostname\\Cup Finals\\mapname\\mp_base\\g_gametype\\6\\sv_maxclients\\12"
+      "\\g_friendlyFire\\1\\g_maxlives\\0\\g_antilag\\1\\tourney\\1\n",
+      "\\sv_hostname\\Castle Keep\\mapname\\mp_castle\\g_gametype\\5\\sv_maxclients\\20"
+      "\\g_friendlyFire\\0\\g_maxlives\\0\\g_antilag\\1\n"};
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport ours, theirs[std::size(kServers)];
+  gn::open_sim_transport(ours, net, gn::sim_address(1, kPort));
+  for (size_t i = 0; i < std::size(kServers); ++i)
+    gn::open_sim_transport(theirs[i], net, gn::sim_address(uint32_t(5 + i), kPort));
+  ge::console::Console con;
+  menu::ServersPage page;
+  page.add_cvars(con);
+  shooters_edge::net::add_rtcw_list_cvars(con.cvars());
+  page.set_query(shooters_edge::net::rtcw_query());
+  page.set_filters(shooters_edge::net::rtcw_list_filters());
+  page.use_transport(&ours);
+  page.set_lan_ports(kPort, kPort);
+  page.open(nullptr);
+  int64_t now = page.now_us();
+  for (int i = 0; i < 60; ++i) {
+    now += 16000;
+    gn::sim_advance(net, now);
+    uint8_t in[256];
+    gn::Address from;
+    for (size_t k = 0; k < std::size(kServers); ++k)
+      while (gn::transport_receive(theirs[k], in, sizeof in, from, now) >= 0) {
+        const std::string answer = std::string(4, '\xff') + "statusResponse\n" + kServers[k];
+        gn::transport_send(theirs[k], from, reinterpret_cast<const uint8_t*>(answer.data()),
+                           answer.size(), now);
+      }
+    page.frame(0.016);
+  }
+  const Scene kAll{"servers", "JOIN A GAME", "five servers, the four filters open", {}, "", false};
+  const Scene kSome{"servers-filtered",
+                    "JOIN A GAME, FILTERED",
+                    "no limited lives, no tournament: three servers",
+                    {},
+                    "",
+                    false};
+  for (const Scene* s : {&kAll, &kSome}) {
+    if (s == &kSome) con.execute("ui_browserShowMaxlives 0; ui_browserShowTourney 0");
+    page.frame(0.016);
+    ui::DrawList list;
+    list.begin(frame.width, frame.height);
+    menu::rtcw_look().servers(&art, list, page, frame);
+    shoot(l, *s, list, frame);
+  }
+}
+
 void run(lab::Lab& l) {
   ge::classic::content::SearchPath files, match;  // the campaign's, and multiplayer's
   std::string error;
@@ -172,7 +237,11 @@ void run(lab::Lab& l) {
   const auto find_match = [&match](std::string_view path, std::vector<uint8_t>& store) {
     return ge::classic::content::find_file(match, path, store);
   };
-  if (const auto theirs = menu::load_rtcw_look(find_match)) match_pages(l, *theirs, frame, texts);
+  if (const auto theirs = menu::load_rtcw_look(find_match)) {
+    match_pages(l, *theirs, frame, texts);
+    frame.in_level = frame.level_page = false;
+    server_list(l, *theirs, frame);
+  }
   shooters_edge::hud::rtcw_language_files({});
   shooters_edge::hud::rtcw_language_is(shooters_edge::hud::kRtcwEnglish);
 }

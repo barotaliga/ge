@@ -93,7 +93,8 @@ struct MenuInput {
   bool accept = false, back = false;
   bool del = false;  // the delete key: a page that removes things (a gallery's screenshot) reads it
   bool refresh = false;  // the refresh key (R, F5): a page that lists what it found asks again
-  char letter = 0;  // a letter key tapped ('a'..'z') that a page reads as its own key (a filter)
+  // A letter or number key tapped ('a'..'z', '1'..'9') that a page reads as its own key (a filter).
+  char letter = 0;
   std::string typed{};  // the text typed this frame (UTF-8), for a text item with the focus
   bool erase = false;   // BACKSPACE: a text item's last character taken off
   bool pointer_moved = false;

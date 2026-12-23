@@ -658,6 +658,12 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     t.tries = -1;
   } else if (!leads && !rides && !breaks && !waits && t.enemy < 0 && now - t.led_at > patience) {
     t.hunts_until = now + kHuntMs;
+    t.no_way = true;
+  } else if (t.no_way && leads && wants < 0 && t.hunted < 0 && t.tries < 0 && t.enemy < 0 &&
+             !hides && t.charge < 0) {
+    // There is a way after all, as when a lift has come to rest: he has nothing to look for.
+    t.hunts_until = 0;
+    t.no_way = false;
   }
   if (leads || rides || breaks || waits || t.enemy >= 0) t.led_at = now;
   if (t.tries < 0 || t.way_at + 1 < t.way.size()) t.tries_since = now;
@@ -752,6 +758,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   if (now - t.barred_since > kTryMs) {
     t.barred_since = now;
     t.hunts_until = now + kHuntMs;
+    t.no_way = false;
   }
   t.barred = bars;
   // Of two leaves only one may be unlocked, which he then takes hold of.

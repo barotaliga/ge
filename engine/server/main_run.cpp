@@ -77,6 +77,9 @@ int ServerRun::open() {
             game.binary, static_cast<unsigned>(game.discovery_port), why.c_str());
     }
   }
+  // The info names the map being played, wherever the rotation or a vote has taken the server.
+  if (console::Cvar* map = con.cvars().find("sv_map"))
+    map->info_now = [this] { return s.state != nullptr ? server_map(s) : c.map; };
   if (!c.offline) {
     std::string said;
     if (!server_accounts_open(accounts, c, c.root + "/" + game.base_dir, wall_unix_us, said,

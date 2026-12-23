@@ -1,6 +1,6 @@
 Status: done
 Milestone: **RtCW's maps in the modern look, checked map by map against the classic picture**: painted metal, dark rooms, lamps, a fogged sky, the far land behind the sky, and classic enhance over both programs' packs
-Exit: `brush/app/sky_behind.hpp`; `MaterialFace::reflection_share`; `TextureSource::picture_gamma`; `brush/lamp_flares.hpp`; `GameProfile::map_flares`, `water_lit`; `Source::second_files`; `brush/app/bsp_views.hpp` (`share_of_view`); `is_mist`; `classic::program_dir`
+Exit: `brush/app/sky_behind.hpp`; `MaterialFace::reflection_share`; `TextureSource::picture_gamma`; `brush/lamp_flares.hpp`; `GameProfile::map_flares`, `water_lit`; `Source::second_files`; `brush/app/bsp_views.hpp` (`share_of_view`); `is_mist`, `is_haze`, `clouds_over_sky`; `classic::program_dir`
 Labs: `se-rtcw-world` (29 maps, modern beside classic), `q3-look`
 
 **Built (2026-12-22).** Found by drawing 29 maps both ways and reading the pairs side by side.
@@ -39,5 +39,16 @@ Labs: `se-rtcw-world` (29 maps, modern beside classic), `q3-look`
 - A picture or sound both programs hold and differ in is enhanced for each: the second program's own
   lies in the cache's `second/` folder, read there first (`docs/classic-enhance.md`).
 
-**Left.**
-- dam's clouds stand a little less in the haze than in the classic picture (within 10 levels of 255).
+**Built (2026-12-23).** The night skies of dam, village2, chateau, baseout, castle, end and boss1.
+- Thin clouds over a sky of stars were blended in light and stood out grey and too bright. The two
+  are one draw now, mixed as the display mixes them (`clouds_over_sky`, `OverColour::two_layers`).
+- A haze of added light deep in the far land's fog lost the fog's colour; it adds it as the classic
+  picture does (`is_haze`, `OverColour::haze`). The far land's sky took the fog of its air; it
+  takes the sky's own. dam's clouds are within 3 levels of 255 of the classic picture (9 off
+  before). All three only where a profile asks (`GameProfile::sky_as_shown`): RtCW alone.
+- boss1's sky was hidden in fog though its material takes none (`nofog`). It stands clear now, in
+  every game that sets an air of its own.
+- Fast clouds (boss1, castle, end) still sit apart from the classic picture's at one moment: the
+  modern look plays every sky at a fifth of its pace, by choice (`modern_pace`).
+
+**Left.** Nothing.

@@ -151,7 +151,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   auto& bench = r.early.bench;
   auto& bench_ask = r.early.bench_ask;
   auto& bench_map = r.bench_map;
-  auto& chat = r.late.chat;
+  auto& chat = r.early.chat;
   auto& con_view = r.con_view;
   auto& console = r.early.console;
   auto& coop_mode = r.early.coop_mode;
@@ -271,7 +271,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   // A map started on the window's own server: its place names read (the same map keeps them).
   if (!remote.active && !bench.active && listen.map) {
     place_seen.on = false;
-    cl::map_started(places, adapter, files, listen.map->name);
+    cl::map_started(places, adapter, files, listen.map->name, &listen.map->bsp.map);
   }
   // Co-op as the window's mode: `sv_coop` turned on, the friendly-fire settings, the episodes.
   cl::coop_frame(coop_mode, listen, game_content.campaign != nullptr, game_content.start_map,

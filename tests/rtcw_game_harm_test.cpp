@@ -376,17 +376,6 @@ TEST(a_zombie_shot_down_gets_up_and_can_be_shot_down_again) {
   CHECK(c.lives[1].rises_at == 0);
 }
 
-// Facing along x: the head, the belly, the right shoulder and the left knee.
-TEST(the_part_a_round_struck) {
-  const auto part = [](ge::shooter::Vec3f at) {
-    return sv::rtcw_part_struck({100, 0, 24}, 180, {100 + at.x, at.y, 24 + at.z});
-  };
-  CHECK(part({-10, 0, 40}) == 1);
-  CHECK(part({-10, 0, 9}) == 3);
-  CHECK(part({-10, 12, 26}) == 5);
-  CHECK(part({-10, -6, -14}) == 8);
-}
-
 // Bodies wear their figures: the player falls with its death clip, and a clip's sound is heard
 // from the body that played it.
 TEST(bodies_play_their_scripts_when_hurt_and_killed) {

@@ -289,7 +289,7 @@ The order, with what each stage is for:
 7. **Water** (`render/water.hpp`, `docs/water.md` § Drawn): the opaque frame's colour and
    depth copied (`water.copy`), then every body drawn over it (`water`), reading the copies
    for what lies under it and what it mirrors, testing and writing the depth, so what follows
-   sits in front of or behind it; both rows run empty with no water in view (`box_in_view`, a body's box with room for its waves; a pool behind the eye costs nothing, and no scene copy). With the eye
+   sits in front of or behind it; both rows run empty with no water in view (`box_in_view`, a body's box with room for its waves; a pool behind the eye costs nothing, and no scene copy). A pool in the frustum behind a wall costs no copy either: the boxes round what reads it are drawn against the depth, and one visible pixel dispatches it (`render/scene_copy.hpp`; the lava's and the slime's `liquid.copy` the same). The same test turns on what is drawn over one box with no depth test, the air over a lava body and the light a pool throws on its room (`draw_shown`). With the eye
    under a body, `water.below` draws the surface seen from under it of every body the eye is
    under (Snell's window, the world above bent through it, total internal reflection past it;
    a flooded passage's far pool too, the depth test keeping the nearest) into targets of its own,
@@ -1000,14 +1000,6 @@ gives back sprites.
 Considered and not taken: reading the depth buffer at the lamp instead of drawing a line. It costs
 the CPU nothing, but it needs a readback (a frame or more late, so a lamp met round a corner glows
 late) and it sees the held weapon, smoke cards and glass as walls.
-
-**In the classic games** (`games/shooters_edge/client/lamp_glows.hpp`): behind `r_lamp_glows`, off by
-default at every `r_quality` and held off in classic mode. A game whose players should have it
-registers it (`add_lamp_glows_cvar`) and names its lamps in its profile (`GlowLamps`). Quake: torches, flames, globes and lit panels. Quake II: lit panels. Quake III Arena: flames,
-lit panels with a light entity in front, and the flares its maps' compiler set. A light with nothing
-to see at it never glows. A panel's glow sits on its glowing texels, found once a map: a lamp each,
-a row along a tube, in the lamp's own hue. The map's solids, its doors where they stand and the
-figures drawn hide one; glass does not. A teleporter's view has none.
 
 `tests/render_glows_test.cpp` holds the laws; the `gpu-glows` lab draws a night street with its
 lamps seen, behind a wall, behind a figure, faded as it walks past, through a scope and from a
@@ -1744,9 +1736,41 @@ fixed by its offset from the sun, banded, a ring whose near half crosses it, dim
 sky behind it), a nebula on the star sphere and the stars by day (both against the snow's
 white, not physical), and a glow from under the horizon. `floating` takes the horizon away for a
 world that hangs in the void: with no air, the stars, the galaxy, the nebula, the discs and the
-planet go on below it in every direction. Ten named types (`sky_types`) a game
+planet go on below it in every direction. Ten named types of air (`sky_types`) a game
 picks by a word, knobs over them (`SkyKnobs`). The Earth's style is every scale 1 and every
 extra 0, so its picture is the same to the bit.
+
+**Painted skies (M135)** (`render/sky_paint.hpp`, `SkyStyle::paint`, the catalogue
+`render/sky_paints.cpp`): a map whose mood is its sky, which no air on any hour gives. A painted
+sky is said in the DISPLAY's colours and looks the same at noon and at midnight: its shader
+(`sky_paint.wgsl`) is drawn in the place of the sky's and undoes the frame's exposure and tone
+curve, and the frame's clouds, stars, flights and shafts stay out of it. Back to front it is
+
+- a backdrop (zenith, horizon, below) and up to five LOBES: a light with its rays, a gathering of
+  smoke, or a gap in every sheet;
+- stars, balls (a moon, a living world, a molten one) and rocks lit from one side, which may all
+  turn about an axis;
+- up to three SHEETS of cloud on a shell over the eye: colours from thin through body to lit, the
+  share they cover, how torn, curled, billowed, stretched and pitted they are, and their drift. A
+  sheet that adds its light is a FOG: two of them sliding over each other have no edge at all;
+- the LAND: three ranges of hills or crags with what is built on them (domes, towers, stacks, masts,
+  blocks with lit windows, arches, pillars, spires), and the ground under the eye.
+
+The shader undoes the tone curve the frame is shown through, so a game whose post has no toe
+(`PostSettings::toe`) says so in `FrameView::toe`; left on, every dark sky comes out grey.
+
+With no land there is no horizon either: the sheets hang on past it. `paint_light` is the sky's mean
+colour, what a map under it sets its lamps against. Water mirrors it from a 256 px square drawn
+every eighth frame. A game picks one by name through `sky_style_named`, as any type; the names say
+what is seen (`maroon`, `lavender`, `blaze` and its skylines, `embers`, `maw`, `asteroids`, `gold`,
+`murk`, `blood`, `storm`, `dusk`, `orbit`, ...). A new one is a function in `sky_paints.cpp` and a row in its
+list. The `sky-paint` lab draws each from every side, films one, and holds noon against midnight.
+
+It is worked out from the front back, and nothing hidden is: under the nearest range that hides all
+behind it no cloud is read, a sheet stops where a nearer one is thick, and a sheet with no cloud at a
+pixel is left before its colours. That halved the skies with a lit town and two sheets.
+
+A sheet's contrast over about 1.3 is flat patches with a step between them; under 1 it is a gradient.
 
 **The weather in the picture (M8f1).** A frame is seen under a `Weather` (`render/view.hpp`,
 in the frame block as `weather` and `deck`), and `wgsl/frame.wgsl` is the one place it acts, so
@@ -2445,7 +2469,15 @@ which guess fits it better, staying still or moving as the world behind it does,
 text and the crosshair keep their place over a moving wall, and no piece of them is carried along.
 It is only as good as the motion target: a
 material that writes zero motion turns the made frame into a blend of the two. A software adapter
-is refused, and a frame is made only where it pays (`frame_gen_pays`).
+is refused.
+
+A frame is made only where it pays, which `loop::MadeFrames` (`loop/made_frames.hpp`) decides from
+the rates the player gets: the shown rate must pass the game's own by a quarter, and the display's
+refresh bounds it, so a game that draws 100 frames a second alone at 120 Hz is left alone. It
+reads the rate alone over whole seconds, past the slow frames that follow a change, counts what was
+shown once it makes frames, stops where that falls short, and waits longer before each new try.
+`take_line` is its log line (shown, drawn and made a second, the display's refresh, the rate
+alone); `always` makes them wherever they can be shown, for pictures and for comparing makers.
 
 **DLSS on NVIDIA GPUs** (M105k, `render/vendor_upscale.hpp`) takes the same place, the same way,
 on the Vulkan side device: the colour copied into a shared RGBA16F image, the depth (reversed-z,

@@ -57,6 +57,13 @@ bool leaf_in_way(Vec3f a, Vec3f b, bool leap, Vec3f lo, Vec3f hi);
 // both lines of nodes through it may brush one side or the other (e3m3's door by its first
 // teleporter: 7 units of leaf in the one, the wall in the other, 3 s to be through).
 Vec3f leaf_aside(const PilotSense& s, const NavGraph& g, const NavLink& l, int32_t a, int32_t b);
+// (`under_plat`) A ridden floor that stands raised and still as a pillar beside the way, a few
+// units of it over the place link a -> b goes to (the nav, built with it sunk, laid its nodes
+// there): the step sideways past it, as a person walks round it; zero when none is needed or has
+// room. jail4's lift, up again behind him: he waited beside it for the rest of the map. `pillar_by`
+// is that step for one mover.
+Vec3f pillar_by(const Pilot& p, const PilotSense& s, const NavMover& rest, int32_t a, int32_t b);
+Vec3f pillar_aside(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t a, int32_t b);
 // Standing in a pit no wider than the mover over it (box `lo`..`hi`), its rim over a step's height
 // all round: the way out over the rim nearest to him, by a jump. False with a side open at his
 // feet, or none open to a jump.
