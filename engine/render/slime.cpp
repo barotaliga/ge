@@ -460,25 +460,26 @@ void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view)
 
 void encode_slime_field(const Liquids& liquids, const gpu::PipelineSet& pipelines,
                         FrameRecorder& rec, wgpu::CommandEncoder& encoder) {
-  int passes = 0;
-  for (const SlimeField& f : liquids.slime.fields) passes += f.steps;
-  if (passes == 0) {
+  int steps = 0;
+  for (const SlimeField& f : liquids.slime.fields) steps += f.steps;
+  if (steps == 0) {
     rec.idle(encoder, "liquid.field");
     return;
   }
-  int part = 0;
+  // One pass for every step: a field laid anew runs its whole warm-up in one frame, and with a pass
+  // a step Metal ran out of memory over that command buffer and lost the device.
+  wgpu::ComputePassEncoder pass = rec.compute(encoder, "liquid.field");
+  pass.SetPipeline(pipelines.compute(liquids.slime.p_step));
   for (const SlimeField& f : liquids.slime.fields) {
     uint32_t flip = f.first;
     for (int i = 0; i < f.steps; ++i) {
-      wgpu::ComputePassEncoder pass = rec.compute_part(encoder, "liquid.field", part++, passes);
-      pass.SetPipeline(pipelines.compute(liquids.slime.p_step));
       pass.SetBindGroup(0, f.groups[static_cast<size_t>(i)][flip]);
       pass.DispatchWorkgroups(kSlimeSide / 8, kSlimeSide / 8);
-      ++rec.current().dispatches;
-      pass.End();
       flip = 1 - flip;
     }
   }
+  rec.current().dispatches += static_cast<uint32_t>(steps);
+  pass.End();
 }
 
 Particle slime_drop(double x, double y, double z, double vx, double vy, double vz, double size,
