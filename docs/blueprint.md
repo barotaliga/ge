@@ -103,6 +103,9 @@ promises: joints sink, rivets stand out, the dither goes, tiling stays, the colo
 ## Limits
 
 - Lettering that cannot be read in the source cannot be read in the result.
+- It costs time: a texture of 256 x 256 grown 4 times takes about 11 seconds of one core and 280 MB,
+  one of 64 x 64 under a second. The time goes with the texels, nearly all of it in the reader. It is
+  work for a cache made once, not for a map's load.
 - It gives no glow map: which colours shine is the palette's knowledge, and the caller's.
 
 ## Decisions

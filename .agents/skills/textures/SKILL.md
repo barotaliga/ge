@@ -73,13 +73,14 @@ that every library recipe still finds itself, so a new recipe too like an old on
 
 ## A painted texture grown (engine/blueprint)
 
-`docs/blueprint.md` is the design: a small painted texture read as shapes, painted light, materials
-and rivets, and drawn again larger with every map. To change how it looks:
+`docs/blueprint.md` is the design: a small painted texture read by a network that learnt from
+invented ones, and drawn again larger with every map. To change how it looks:
 
 1. `make lab LAB=blueprint-truth PRESET=release ARGS="--tag=before"`, and the same with
    `--files=<pngs outside the tree>` for real pictures. Never commit a picture out of a game's packs.
 2. Change ONE step (the design's table says which file owns it). A material that looks wrong is its
-   row of numbers in `material.cpp`; bumps that are wrong are `relief.cpp`.
+   row of numbers in `material.cpp`; shapes or bumps read wrong are the reader's: add the kind of
+   surface to the painter and train again (the design's § Training the reader), never a rule after it.
 3. Rerun with `--compare=before`: `bumps-alike` must not fall, and look at NORMAL beside LIT, since a
    good colour hides a bad relief.
 4. `GE_GOLDEN_WRITE=1` on `blueprint_grow_test`, and say in the PR what moved.
