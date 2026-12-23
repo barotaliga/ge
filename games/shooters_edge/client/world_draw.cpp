@@ -1134,8 +1134,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       e = d.device.CreateCommandEncoder();
     }
     const int input = upscale && !metalfx ? f.taa.written : 0;
-    // The classic post reads no bloom (its share compiled out): none is made for it.
-    if (p == 0)
+    // The classic post, and the modern one at `r_bloom 0`, read no bloom (its share compiled out):
+    // none is made for them.
+    if (p == 0 || f.bloom.settings.strength <= 0)
       f.rec.compute(e, "bloom").End();
     else
       gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, input);

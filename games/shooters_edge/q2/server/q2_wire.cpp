@@ -124,15 +124,15 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
   w.reliable_ends.clear();
   const auto ends = [&] { w.reliable_ends.push_back(r.b.size()); };
   // The reliable part: what changed among the configstrings, then the prints and the lines.
-  std::vector<std::string> now;
-  config_strings(c, w.opt, now);
+  ConfigViews now;
+  now.read(c, w.opt);
   for (int i = 0; i < kQ2ConfigStrings; i++)
-    if (now[size_t(i)] != w.sent[size_t(i)]) {
+    if (std::string& held = w.sent[size_t(i)]; now.cs[size_t(i)] != held) {
+      held = now.cs[size_t(i)];
       r.u8(kConfigString);
       r.i16(i);
-      r.str(now[size_t(i)]);
+      r.str(held);
       ends();
-      w.sent[size_t(i)] = now[size_t(i)];
     }
   // The viewer's layout program (a scoreboard, the help computer) when it changed: his client
   // keeps the last one.
@@ -208,6 +208,7 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
   const size_t room = entity_room(cap);
   w.elsewhere.clear();
   for (int n = 1; n < kQ2Entities; n++) {
+    if (!w.last[size_t(n)].present && !entity_shown(c, n)) continue;  // most numbers
     Q2EntityState s = entity_state(c, n);
     const Q2EntityState& was = w.last[size_t(n)];
     if (block.size() + 44 > room) break;

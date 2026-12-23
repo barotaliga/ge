@@ -766,11 +766,10 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
        s.full_light);
   if (s.sky_texture < s.map.textures.size()) {
     // The sky texture's rectangle: any vertex of a sky face carries it.
-    for (size_t k = 0; k < s.vertices.size(); ++k) {
-      if (s.vertices[k].kind == kSky) {
-        std::memcpy(d.staged.sky, s.vertices[k].rect, sizeof d.staged.sky);
-        break;
-      }
+    if (!d.sky_rect_found) {  // asked once: a map may have no such face, or its last ones
+      d.sky_rect_found = true;
+      const auto v = std::ranges::find_if(s.vertices, [](const auto& q) { return q.kind == kSky; });
+      if (v != s.vertices.end()) std::memcpy(d.staged.sky, v->rect, sizeof d.staged.sky);
     }
   }
   GE_ZONE("bsp.upload");

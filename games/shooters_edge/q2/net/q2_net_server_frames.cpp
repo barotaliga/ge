@@ -186,7 +186,9 @@ void send_frames(Q2NetServer& s) {
     } else if (c.acked != c.wire.last_frame) {  // from the newest frame it holds, if still kept
       const Q2NetClient::SentFrame& base = c.sent_frames[c.acked & 15];
       if (base.number == c.acked) {
+        const size_t numbers = c.wire.last.size();
         c.wire.last.assign(base.entities.begin(), base.entities.end());
+        c.wire.last.resize(numbers);
         c.wire.last_player = base.player;
         c.wire.last_frame = c.acked;
       } else {
@@ -209,7 +211,8 @@ void send_frames(Q2NetServer& s) {
       c.frame_flags = 0;
     }
     extra.clear();
-    extra_ends.clear();  // what this server tells beside the frame, after the rules' own reliable data
+    extra_ends
+        .clear();  // what this server tells beside the frame, after the rules' own reliable data
     if (c.told_share && s.game != nullptr) {  // the easy jump's share, when it changed
       const double share = std::clamp(static_cast<double>(s.game->sv.set.move.speedjump), 0.0, 1.0);
       const int milli = static_cast<int>(ge::core::num::round(share * 1000));
@@ -314,7 +317,9 @@ void send_frames(Q2NetServer& s) {
                    &rel);
     Q2NetClient::SentFrame& kept = c.sent_frames[c.wire.last_frame & 15];
     kept.number = c.wire.last_frame;
-    kept.entities.assign(c.wire.last.begin(), c.wire.last.end());  // no allocation once grown
+    size_t upto = c.wire.last.size();  // kept up to the last one shown; no allocation once grown
+    while (upto > 0 && !c.wire.last[upto - 1].present) upto--;
+    kept.entities.assign(c.wire.last.begin(), c.wire.last.begin() + ptrdiff_t(upto));
     kept.player = c.wire.last_player;
     if (c.told_moves && s.native == nullptr) {
       const size_t taken = (c.wire.room_grows ? rel.size() : 0) + (c.native_moves ? 5 : 0);
