@@ -189,11 +189,12 @@ struct CasePixel {
   @location(0) colour : vec4f, @location(1) motion : vec4f,
 }
 
-// What a mirror looking along `d` shows of the room, whites: a dark wall round the middle, a lit
+// What a mirror looking along `d` shows of the room, whites: a dim wall round the middle, a lit
 // band above it, the ceiling dimmer over that, the floor below. The hard steps are what the eye
-// reads as polished metal; an even room reads as clay.
+// reads as polished metal; an even room reads as clay, and a wall near black makes a case flying
+// past the eye a black bar.
 fn case_room(d: vec3f) -> f32 {
-  return 0.07 + 1.35 * smoothstep(0.18, 0.42, d.y) * (1.0 - 0.6 * smoothstep(0.6, 0.85, d.y)) +
+  return 0.3 + 1.2 * smoothstep(0.18, 0.42, d.y) * (1.0 - 0.6 * smoothstep(0.6, 0.85, d.y)) +
          0.3 * smoothstep(0.15, 0.5, -d.y);
 }
 
