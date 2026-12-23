@@ -37,14 +37,7 @@ float q3_crandom(Q3Game& g) { return g.rand.spread(); }
 
 void q3_print(Q3Game& g, const std::string& line) { g.printed += line; }
 
-void q3_log(Q3Game& g, std::string_view line) {
-  const int32_t seconds = g.level.time / 1000;
-  std::string stamp = std::to_string(seconds / 60);
-  stamp.insert(0, stamp.size() < 3 ? 3 - stamp.size() : 0, ' ');
-  g.log += stamp + ':' + std::to_string(seconds % 60 / 10) + std::to_string(seconds % 10) + ' ';
-  g.log += line;
-  g.log += '\n';
-}
+void q3_log(Q3Game& g, std::string_view line) { gc::log_line(g.log, g.level.time, line); }
 
 namespace {
 
