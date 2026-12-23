@@ -115,6 +115,32 @@ TEST(a_matchs_texts_and_words_reach_the_hud) {
   CHECK(!d.over("Reinforcements"));
 }
 
+// The place a player is told to stand near: its strip of the game's blue, round the words.
+TEST(the_words_of_a_place_nearby_stand_in_a_strip_that_fades) {
+  Match t;
+  t.begin();
+  t.tick();
+  t.tick();
+  Watch play(std::move(t.file));
+  play.next();
+  Drawn d(play.next());
+  d.memory.objective = "You are near the Sea Wall door\n";
+  d.memory.objective_since = d.in.time;
+  const auto strip = [&d]() -> hud::RtcwHudOp {
+    for (const hud::RtcwHudOp& op : d.ops)
+      if (op.name == "gfx/2d/colorbar" && op.at.y == 397) return op;
+    return {};
+  };
+  CHECK(d.over("You are near the Sea Wall door"));
+  const hud::RtcwHudOp now = strip();
+  CHECK(now.at.x == 195 && now.at.w == 254 && now.at.h == 18);
+  CHECK(now.tint.r == 1 && now.tint.b == 1 && now.tint.a == 0.5F);
+  d.in.time += 150;
+  CHECK(d.over("You are near"));
+  const float fading = strip().tint.a;
+  CHECK(fading > 0 && fading < 0.5F);
+}
+
 TEST(the_sides_list_and_the_chat_go_by_their_settings) {
   Match t;
   t.begin();

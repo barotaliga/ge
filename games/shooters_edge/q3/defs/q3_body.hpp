@@ -189,6 +189,10 @@ inline constexpr int32_t kQ3ReturnArmour = 25, kQ3ReturnHealth = 35, kQ3ReturnAm
                          kQ3ReturnHoldable = 60, kQ3ReturnMegaHealth = 35, kQ3ReturnPower = 120,
                          kQ3ReturnWeapon = 5, kQ3ReturnWeaponTeam = 30;  // the last two: settings
 inline constexpr int32_t kQ3AmmoMost = 200;
+// The same of what `as` gives, an item filled as another game's or ours (null: the game's own).
+constexpr int32_t q3_ammo_most(const Q3WornItem* as) {
+  return as != nullptr && as->most > 0 ? as->most : kQ3AmmoMost;
+}
 inline constexpr int32_t kQ3SpawnOver = 25;  // health above the most at a spawn and by a medkit
 // A power first appears 30 to 60 seconds into a level.
 inline constexpr int32_t kQ3PowerFirstSeconds = 45, kQ3PowerFirstSpread = 15;
@@ -225,7 +229,8 @@ inline bool q3_can_grab(int32_t game_type, int32_t item_index, bool dropped,
     case kQ3ItemPowerup:
       return true;
     case kQ3ItemAmmo:
-      return ps.ammo[item.tag] < kQ3AmmoMost;
+      return ps.ammo[item.tag] < q3_ammo_most(as) ||
+             (as != nullptr && as->also > 0 && ps.ammo[as->also] < q3_ammo_most(as));
     case kQ3ItemArmor:
       if (held == kQ3PowerScout) return false;
       if (as != nullptr && as->tier >= 0)
@@ -281,9 +286,10 @@ struct Q3Pickup {
   const Q3WornItems* worn = nullptr;  // another game's things in the items' places
 };
 
-inline void q3_add_ammo(Q3PlayerState& ps, int32_t weapon, int32_t count) {
+inline void q3_add_ammo(Q3PlayerState& ps, int32_t weapon, int32_t count,
+                        int32_t most = kQ3AmmoMost) {
   ps.ammo[weapon] += count;
-  if (ps.ammo[weapon] > kQ3AmmoMost) ps.ammo[weapon] = kQ3AmmoMost;
+  if (ps.ammo[weapon] > most) ps.ammo[weapon] = most;
 }
 
 // The seconds until an item of `item`'s kind taken from the map is back (kQ3ReturnNever: only when
@@ -330,12 +336,13 @@ inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index
           rounds = ps.ammo[item.tag] < rounds ? rounds - ps.ammo[item.tag] : 1;
       }
       ps.stats[kQ3StatWeapons] |= 1 << item.tag;
-      q3_add_ammo(ps, item.tag, rounds);
+      q3_add_ammo(ps, item.tag, rounds, q3_ammo_most(as));
       if (item.tag == kQ3GrapplingHook) ps.ammo[item.tag] = -1;
       return q3_return_seconds(item, how);
     }
     case kQ3ItemAmmo:
-      q3_add_ammo(ps, item.tag, amount);
+      q3_add_ammo(ps, item.tag, amount, q3_ammo_most(as));
+      if (as != nullptr && as->also > 0) q3_add_ammo(ps, as->also, amount, q3_ammo_most(as));
       return q3_return_seconds(item, how);
     case kQ3ItemArmor: {
       if (as != nullptr && as->tier >= 0) {
@@ -347,7 +354,7 @@ inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index
       }
       const bool guard = q3_persistent_of(ps.stats[kQ3StatPersistent]) == kQ3PowerGuard;
       const int32_t most = ps.stats[kQ3StatMaxHealth] * (guard ? 1 : 2);
-      ps.stats[kQ3StatArmor] += item.quantity;
+      ps.stats[kQ3StatArmor] += as != nullptr && as->amount > 0 ? as->amount : item.quantity;
       if (ps.stats[kQ3StatArmor] > most) ps.stats[kQ3StatArmor] = most;
       return q3_return_seconds(item, how);
     }

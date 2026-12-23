@@ -16,6 +16,7 @@
 #include "shooters_edge/classic/gen3_map_switches.hpp"
 #include "shooters_edge/classic/gen3_spellings.hpp"
 #include "shooters_edge/classic/gen3_video_modes.hpp"
+#include "shooters_edge/classic/target_words.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/gen3_join_cvars.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
@@ -24,7 +25,7 @@
 #include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
 #include "shooters_edge/rtcw/client/rtcw_play_words.hpp"
-#include "shooters_edge/rtcw/client/rtcw_talk_words.hpp"
+#include "shooters_edge/rtcw/net/rtcw_list.hpp"
 
 namespace shooters_edge::client {
 
@@ -49,6 +50,7 @@ void add_rtcw_cvars(ge::console::Console& c, GameCvarValues& values, const GameB
     ge::classic::bind_gen3_texture_light(c.cvars(), *b.light_intensity);
   ge::classic::add_classic_mode_settings(c, {.table = kModes});
   add_gen3_join_cvars(c);
+  net::add_rtcw_list_cvars(c.cvars());
   add_rtcw_hand_words(c);
   add_rtcw_hand_cvars(c.cvars(), rtcw_own_hands());
   add_rtcw_play_words(c, rtcw_own_hands().playing);
@@ -58,7 +60,7 @@ void add_rtcw_cvars(ge::console::Console& c, GameCvarValues& values, const GameB
     if (auto* ours = dynamic_cast<RtcwGameScreen*>(screen.get())) {
       add_rtcw_hud_cvars(c.cvars(), ours->on);
       ge::classic::bind_gen3_view_size(c.cvars(), ours->view_share);
-      add_rtcw_talk_words(c, ours->match, b.console_view);
+      ge::classic::add_target_words(c, rtcw_target_words(ours->match), b.console_view);
     }
   ge::classic::add_gen3_spellings(c);
   ge::console::set_game_key_names(&ge::classic::gen3_key_spelling);

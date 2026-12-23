@@ -1,9 +1,8 @@
-// ARMOUR AND HEALTH OF OUR OWN IN THE CLASSIC GAMES' PLACES (`r_item_models`): one built file a set
+// ARMOUR AND HEALTH OF OUR OWN IN THE CLASSIC GAMES' PLACES (`cr_items se`): one built file a set
 // (content/models/<name>/<name>.glb, `ge asset`), a node an item, drawn wherever a game's file is
 // named: Quake's boxes and armour, Quake II's packs and vests, Quake III Arena's globes and plates.
 // What each item is and how big, and the wall it was made behind, is content/models/vitals/SPEC.md;
-// nothing of any game's own item is in it. It is a look alone: what a pickup gives stays the
-// game's.
+// nothing of any game's own item is in it. What each gives is own_arsenal.hpp's.
 //
 // - **One of ours for each of theirs** (`kOwnItemRows`): a file's name and its skin picks the item,
 //   so two pickups that lie side by side in one game never share a model.
@@ -15,7 +14,7 @@
 //   from the file's glow picture (own_picture.hpp).
 //
 // ge:summary Built armour and health of our own, by the game's file they are drawn in place of
-// ge:keywords own-items item-models r_item_models vitals health armour shard stim mega pickup
+// ge:keywords own-items item-models cr_items vitals health armour shard stim mega pickup
 // ge:keywords own_item_rows own_items megahealth medkit stand-in
 // ge:skill classic morph assets
 // ge:test tests/classic_own_items_test.cpp

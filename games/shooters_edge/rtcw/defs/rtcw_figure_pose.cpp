@@ -6,6 +6,7 @@
 // ge:test tests/rtcw_figure_pose_test.cpp
 #include "shooters_edge/rtcw/defs/rtcw_figure_pose.hpp"
 
+#include <algorithm>
 #include <array>
 #include <span>
 #include <string_view>

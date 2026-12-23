@@ -40,6 +40,19 @@ constexpr Row kFloor[] = {
     {"progs/g_nail2.mdl", "heavy_nailgun"},   {"progs/g_rock.mdl", "grenade_launcher"},
     {"progs/g_rock2.mdl", "rocket_launcher"}, {"progs/g_light.mdl", "lightning_gun"},
 };
+// Quake II's, placed 15 over the floor by their middle: a weapon hovers there (the server turns
+// it), a box lies on the floor.
+constexpr Row kFloor2[] = {
+    {"models/weapons/g_shotg/tris.md2", "shotgun"},
+    {"models/weapons/g_shotg2/tris.md2", "double_shotgun"},
+    {"models/weapons/g_launch/tris.md2", "grenade_launcher"},
+    {"models/weapons/g_rocket/tris.md2", "rocket_launcher"},
+};
+constexpr Row kBoxes2[] = {
+    {"models/items/ammo/shells/medium/tris.md2", "shells_small"},
+    {"models/items/ammo/rockets/medium/tris.md2", "rockets_small"},
+};
+constexpr float kPlacedOver = 15;
 constexpr Row kBoxes[] = {
     {"maps/b_shell0.bsp", "shells_small"}, {"maps/b_shell1.bsp", "shells_large"},
     {"maps/b_nail0.bsp", "nails_small"},   {"maps/b_nail1.bsp", "nails_large"},
@@ -229,6 +242,21 @@ const OwnWeapons* own_weapons(std::string* error) {
   return nullptr;
 }
 
+bool own_weapon_named(const OwnWeapons& items, std::string_view name, OwnPlace place, float low,
+                      mo::Model& out) {
+  const auto it = items.models.find(name);
+  if (it == items.models.end()) return false;
+  out = it->second;
+  if (place == OwnPlace::gripped) {
+    shift(out, static_cast<float>(kGripBack * kOwnUnitsAMetre), 0,
+          static_cast<float>(kGripDown * kOwnUnitsAMetre));
+    return true;
+  }
+  const mo::Frame& f = out.frames[0];
+  shift(out, -(f.min[0] + f.max[0]) / 2, -(f.min[1] + f.max[1]) / 2, low - f.min[2]);
+  return true;
+}
+
 bool own_weapon_model(const OwnWeapons& items, std::string_view path,
                       const std::function<Carrier()>& carrier, mo::Model& out) {
   if (const mo::Model* m = item(items, kFloor, path)) {
@@ -237,6 +265,14 @@ bool own_weapon_model(const OwnWeapons& items, std::string_view path,
     shift(out, -(f.min[0] + f.max[0]) / 2, -(f.min[1] + f.max[1]) / 2,
           static_cast<float>(kOwnHoverUnits) - f.min[2]);
     out.flags = kTurns;
+    return true;
+  }
+  const mo::Model* gun = item(items, kFloor2, path);
+  if (const mo::Model* m = gun != nullptr ? gun : item(items, kBoxes2, path)) {
+    out = *m;
+    const mo::Frame& f = out.frames[0];
+    const float low = (gun != nullptr ? static_cast<float>(kOwnHoverUnits) : 0) - kPlacedOver;
+    shift(out, -(f.min[0] + f.max[0]) / 2, -(f.min[1] + f.max[1]) / 2, low - f.min[2]);
     return true;
   }
   if (const mo::Model* m = item(items, kBoxes, path)) {

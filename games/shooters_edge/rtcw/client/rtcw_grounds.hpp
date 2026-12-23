@@ -32,7 +32,8 @@ struct RtcwGroundBrush {
   std::vector<ge::brush::Plane> sides;
 };
 
-// Every brush of the map's parts that only tells who touches it.
+// The brushes of every `trigger_objective_info` of the map. The entity tells them, not what the
+// brushes are made of: the game's own maps have them as solid as a wall.
 std::vector<RtcwGroundBrush> rtcw_map_grounds(const ge::brush::Map& map);
 
 // The number of the ground the player reads about; -1: none. In two at once, the later one told.

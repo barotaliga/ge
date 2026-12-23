@@ -457,8 +457,10 @@ const MenuTable& rtcw_menu() {
     return out;
   }();
   static const std::vector<Entry> rows = [] {
-    std::vector<Entry> out(std::begin(kRows), std::end(kRows));
-    out.insert(out.end(), rtcw_host_rows().begin(), rtcw_host_rows().end());
+    std::vector<Entry> out;
+    out.reserve(std::size(kRows) + rtcw_host_rows().size() + shared.entries.size() + 1);
+    for (const Entry& e : kRows) out.push_back(e);
+    for (const Entry& e : rtcw_host_rows()) out.push_back(e);
     for (const Entry& e : shared.entries)
       if (!left_out(e)) {
         out.push_back(e);

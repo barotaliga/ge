@@ -64,7 +64,6 @@ bool picture_of(const ThingsRead& r, const mo::Model& m, int which, ge::assets::
 bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin,
                        const std::string& picture_file) {
   if (name.empty() || name == "-") return false;
-  if (q3_read_own_item(r, name, skin, out)) return true;
   if (name.ends_with(".md3")) return q3_read_thing(r, name, out);
   std::vector<uint8_t> store;
   const std::span<const uint8_t> bytes = cc::find_file(*r.files, name, store);
@@ -110,7 +109,8 @@ bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& ou
 
 std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
   std::vector<Q3WornSet> sets;
-  for (const std::string_view id : {"q1", "q2"}) {
+  for (const std::string_view id :
+       {std::string_view("q1"), std::string_view("q2"), ge::classic::kOwnThings}) {
     const server::Q3Wear* wear = server::q3_wear(id);
     if (wear == nullptr) continue;
     Q3WornSet set;
@@ -120,6 +120,14 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
       const profiles::WeaponRow* row = wear->arm[w];
       if (row == nullptr) continue;
       Q3WornArm& arm = set.arms[w];
+      // One of ours: the window's own hand holds it before the eye (client/own_held.hpp), and what
+      // it fires flies as the slot's own.
+      if (!wear->own[w].empty()) {
+        arm.has_held = q3_read_own_thing(r, wear->own[w], Q3OwnPlace::held, arm.held);
+        arm.gripped = true;
+        any = any || arm.has_held;
+        continue;
+      }
       arm.has_view = q3_read_any_thing(r, std::string(row->view), arm.view);
       arm.has_held = q3_read_any_thing(r, std::string(row->pickup), arm.held);
       arm.has_missile = q3_read_any_thing(r, std::string(row->missile), arm.missile);
@@ -134,15 +142,20 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
         // A weapon lies on the map as its slot's worn weapon does.
         if (own.kind == ge::classic::kQ3ItemWeapon && own.tag > 0 &&
             own.tag < ge::classic::kQ3WeaponCount && wear->arm[size_t(own.tag)] != nullptr) {
-          look.has =
-              q3_read_any_thing(r, std::string(wear->arm[size_t(own.tag)]->pickup), look.thing);
+          const std::string_view ours = wear->own[size_t(own.tag)];
+          look.has = ours.empty()
+                         ? q3_read_any_thing(r, std::string(wear->arm[size_t(own.tag)]->pickup),
+                                             look.thing)
+                         : q3_read_own_thing(r, ours, Q3OwnPlace::weapon, look.thing);
           look.lift = wear->items->weapon_lift;
           any = any || look.has;
           continue;
         }
         const ge::classic::Q3WornItem* it = ge::classic::q3_worn_item(wear->items, own.class_name);
         if (it == nullptr) continue;
-        look.has = q3_read_any_thing(r, std::string(it->model), look.thing, it->skin);
+        look.has = wear->id == ge::classic::kOwnThings
+                       ? q3_read_own_thing(r, it->model, Q3OwnPlace::item, look.thing)
+                       : q3_read_any_thing(r, std::string(it->model), look.thing, it->skin);
         look.lift = it->lift;
         any = any || look.has;
       }

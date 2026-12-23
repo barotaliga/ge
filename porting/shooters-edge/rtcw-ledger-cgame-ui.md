@@ -227,8 +227,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cmd.itemnext | itemnext | next holdable item | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
 | cmd.itemprev | itemprev | previous holdable item | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
 | cmd.item | item | select a holdable item by number | game | not-taken | no pack binds it; `itemnext` and `itemprev` choose |
-| cmd.tell_target | tell_target | send a private message to the player under the crosshair | game | done | rtcw/client/rtcw_talk_words |
-| cmd.tell_attacker | tell_attacker | send a private message to the last attacker | game | done | rtcw/client/rtcw_talk_words |
+| cmd.tell_target | tell_target | send a private message to the player under the crosshair | game | done | classic/target_words, rtcw/client/rtcw_match_screen |
+| cmd.tell_attacker | tell_attacker | send a private message to the last attacker | game | done | classic/target_words, rtcw/client/rtcw_match_screen |
 | cmd.tcmd | tcmd | send a team order to the player under the crosshair (gc) | game | not-taken | a leftover of another game, with no page or use in this one |
 | cmd.loadhud | loadhud | reload the HUD menus (MP always from ui_mp/hud.txt) | game | not-taken | a tool for making menus: files are read again with the game |
 | cmd.loaddeferred | loaddeferred | load player models whose load was deferred | game | done | rtcw/client/rtcw_demo_play_state |
@@ -1343,11 +1343,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui_userAlliedRespawnTime | MP: ui_userAlliedRespawnTime "0" (none) | create server: Allied respawn time | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | cvar.ui_userAxisRespawnTime | MP: ui_userAxisRespawnTime "0" (none) | create server: Axis respawn time | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | cvar.ui_teamArenaFirstRun | MP: ui_teamArenaFirstRun "0" (archive) | first run flag (left over name) | game | not-taken | a leftover of another game, with no page or use in this one |
-| cvar.ui_browserShowFriendlyFire | MP: ui_browserShowFriendlyFire "0" (archive) | browser filter: friendly fire servers | game | missing | waits for the shared server list: row M77eq |
-| cvar.ui_browserShowMaxlives | MP: ui_browserShowMaxlives "1" (archive) | browser filter: limited lives servers | game | missing | waits for the shared server list: row M77eq |
-| cvar.ui_browserShowTourney | MP: ui_browserShowTourney "1" (archive) | browser filter: tournament servers | game | missing | waits for the shared server list: row M77eq |
+| cvar.ui_browserShowFriendlyFire | MP: ui_browserShowFriendlyFire "0" (archive) | browser filter: friendly fire servers | game | done | `rtcw/net/rtcw_list.cpp`: a filter of JOIN A GAME, `rtcw/menu/rtcw_look_servers.cpp` |
+| cvar.ui_browserShowMaxlives | MP: ui_browserShowMaxlives "1" (archive) | browser filter: limited lives servers | game | done | `rtcw/net/rtcw_list.cpp`: a filter of JOIN A GAME, `rtcw/menu/rtcw_look_servers.cpp` |
+| cvar.ui_browserShowTourney | MP: ui_browserShowTourney "1" (archive) | browser filter: tournament servers | game | done | `rtcw/net/rtcw_list.cpp`: a filter of JOIN A GAME, `rtcw/menu/rtcw_look_servers.cpp` |
 | cvar.ui_browserShowPunkBuster | MP: ui_browserShowPunkBuster "0" (archive) | browser filter: PunkBuster servers | game | not-taken | our design: no PunkBuster; servers carry no PunkBuster flag |
-| cvar.ui_browserShowAntilag | MP: ui_browserShowAntilag "0" (archive) | browser filter: antilag servers | game | missing | waits for the shared server list: row M77eq |
+| cvar.ui_browserShowAntilag | MP: ui_browserShowAntilag "0" (archive) | browser filter: antilag servers | game | done | `rtcw/net/rtcw_list.cpp`: a filter of JOIN A GAME, `rtcw/menu/rtcw_look_servers.cpp` |
 | cvar.ui_Q3Model | MP: ui_Q3Model "1" (none) | player model preview mode | game | not-taken | a leftover of another game, with no page or use in this one |
 | cvar.headModel | MP: headModel "" (none) | head model preview | game | not-taken | nothing to carry: the game's own pages leave the figure out (its lines in the side page are struck, the main page gives it no room) |
 | cvar.ui_limboPrevOptions | MP: ui_limboPrevOptions "0" (none) | previous limbo options page | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |

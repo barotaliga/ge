@@ -5,6 +5,7 @@
 // ge:summary Test: Return to Castle Wolfenstein's multiplayer shots, headshots, deaths and scores
 // ge:keywords test rtcw match fight damage friendly-fire headshot backstab gib death score limbo
 // ge:skill shooter testing
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <string_view>

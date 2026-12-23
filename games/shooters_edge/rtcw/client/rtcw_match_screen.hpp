@@ -8,6 +8,7 @@
 //
 // ge:summary Crosshair target, scoreboard key and keys in a Return to Castle Wolfenstein match
 // ge:keywords rtcw multiplayer rtcwmatchscreen crosshair-name scores-key score-ask identify-client
+// ge:keywords rtcw_target_words tell_target tell_attacker messagemode3 messagemode4
 // ge:skill ui shooter
 // ge:test tests/rtcw_match_hud_test.cpp
 #pragma once
@@ -20,6 +21,7 @@
 #include <string>
 
 #include "shooter/vec.hpp"
+#include "shooters_edge/classic/target_words.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_match_hud.hpp"
 
@@ -57,5 +59,9 @@ struct RtcwMatchScreen {
   int32_t hurt_by_ = -1, blows_ = 0;  // the player's own count of them, as last seen
   std::shared_ptr<const hud::RtcwMatchTexts> texts_;
 };
+
+// Who the words for one player go to (classic/target_words.hpp), by client number: `match` outlives
+// them.
+ge::classic::TargetWords rtcw_target_words(const RtcwMatchScreen& match);
 
 }  // namespace shooters_edge::client
