@@ -3055,14 +3055,16 @@ in there.
 A classic map's own areas of fog (M38g, `kits/brush/app/bsp_fog.hpp`) are read when it loads
 into the engine's `FogVolume`s (§ Fog in an area): a `fog_volume` entity, a brush entity (its
 model's box) or a point one (`origin` and `size`), with keys for the density, the albedo, the glow,
-the falloff, the edge, the phase, the noise, the wind and the flicker; and over every pool of lava
-a glowing haze thickest at the melt, rising on its heat and flickering, and over every pool of
-slime a faint green one. Each volume's share of the open sky (`FogVolume::sky`, rays straight up
+the falloff, the edge, the phase, the noise, the wind and the flicker; and over every pool of slime
+a faint green haze. Lava is in no volume: its smoke is marched over its own pool
+(`render/lava_air.hpp`), and `bsp_pool_air.hpp` gives it how high it may stand, a cell at a time:
+the room over each spot of the melt, under the floors, the grates and this frame's doors and bridges
+(`air_tops`, `lid_lava_air`). Each volume's share of the open sky (`FogVolume::sky`, rays straight up
 from its floor through the map's faces) scales the sky's light and the ground's in it, so a closed
 hall's dust is lit only by the sun through its windows: the fog's casters are the v2 renderer's
 own sun map, handed over as an `OrthoShadow` (`render/shadows.hpp`) through `BspFogShadow`, and
 `bsp.wgsl` sees every face but the sky's through `local_fog`. Lab `gpu-bsp-fog` draws the fog
-fixture (the weather fixture's hall filled with dust by a `fog_volume` entity, and a pit of lava in
+fixture (the weather fixture's hall filled with dust by a `fog_volume` entity, and a pit of slime in
 its store, and a pond in its yard steaming under an evening's air, § Fog from the air) with its
 fog and without, and a pack's maps with `--pak`.
 

@@ -99,10 +99,12 @@ void dress_extras(WorldExtras& x, const ge::render::FrameView& view,
 void dress_switches(const ge::classic::Switches& on, ge::brush::app::Options& options);
 // After the BSP renderer is prepared: each pass's upload (hidden by its switch or by the classic
 // look); `uniforms` the frame's own block as filled for this frame (the water's mirror is its
-// camera turned over).
+// camera turned over), `movers` the brush models where they stand (they hold the lava's smoke under
+// them).
 void prepare_extras(ge::gpu::Device& device, WorldExtras& x, ge::brush::app::BspDraw& bsp,
                     const ge::render::FrameView& view, const ge::brush::app::Options& options,
-                    const ge::render::FrameUniforms& uniforms);
+                    const ge::render::FrameUniforms& uniforms,
+                    std::span<const ge::brush::app::Mover> movers);
 // The room's cube (render/room_probe.hpp) the water falls back to off its mirror; nullptr none.
 void set_extras_probe(ge::gpu::Device& device, WorldExtras& x, const wgpu::TextureView* cube);
 // Before prepare_extras: the players wading in lava or slime this frame (`models`' players and

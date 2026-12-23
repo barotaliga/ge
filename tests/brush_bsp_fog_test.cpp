@@ -2,14 +2,14 @@
 // is read into a volume in engine metres with its keys (the wind's axes turned to the engine's),
 // a brush one into its model's box, and anything else, or one with no box, into none; the fog
 // fixture's hall dust takes no light from the sky (its windows are in a wall) while a volume over
-// its yard takes all of it; a pool of lava gets a glowing haze over its top and a pool of slime a
-// faint green one, each switched off by its row; with the day's air handed in, a pool of water far
+// its yard takes all of it; a pool of slime gets a faint green haze over its top, switched off by
+// its row, and a pool of lava none; with the day's air handed in, a pool of water far
 // warmer than a cold, windy night's air steams in rising wisps (indoors and out), one by a cold
 // night's air does not, and without the air nothing is asked; a 46 map's fog brush is an even fog
 // of its material's colour, opaque at its depth, and one with no depth or no script is none.
 //
 // ge:summary Tests for a classic map's own fog: entity keys, brush boxes, sky share, liquids' hazes
-// ge:keywords test brush bsp fog fog-volume fog_volume sky-share lava-haze slime-haze pool_mist
+// ge:keywords test brush bsp fog fog-volume fog_volume sky-share slime-haze lava-none pool_mist
 // ge:keywords steam-fog climate brush_fogs fog-brush fogparms
 // ge:skill brush testing
 #include <algorithm>
@@ -122,30 +122,22 @@ TEST(the_halls_dust_takes_no_sky_and_the_yards_air_all_of_it) {
   CHECK(ba::bsp_fog(s, rows).empty());
 }
 
-TEST(lava_glows_through_its_haze_and_slime_faintly) {
+TEST(slime_stands_in_a_faint_haze_and_lava_in_none) {
   ba::Scene s = fixture_scene();
   s.liquids.push_back(pool(ba::kLava, -0.25, 5.6, -15.2, 10.4, -11.6));  // the store's pit
   s.liquids.push_back(pool(ba::kSlime, 0.0, 2, 4, 6, 8));                // out in the yard
   ba::FogRows rows;
   rows.placed = false;
   const std::vector<gr::FogVolume> fog = ba::bsp_fog(s, rows);
-  CHECK(fog.size() == 2);
-  const gr::FogVolume& lava = fog[0];
-  CHECK(near(lava.centre[0], 8) && near(lava.centre[2], -13.4));
-  CHECK(near(lava.centre[1] - lava.half[1], -0.25));  // its floor on the melt
-  CHECK(near(2 * lava.half[1], rows.lava_height));
-  CHECK(lava.glow[0] > lava.glow[1] && lava.glow[1] > lava.glow[2] && lava.glow[2] > 0);
-  CHECK(lava.glow[0] <= 2000);  // brighter, a long pool's haze whites the whole view out
-  CHECK(lava.flicker > 0 && lava.falloff > 0 && lava.wind[1] > 0);  // thinning as it rises
-  CHECK(lava.sky == 0.0f);                                          // the store is closed
-  const gr::FogVolume& slime = fog[1];
-  CHECK(slime.glow[1] > slime.glow[0] && slime.glow[1] < lava.glow[0]);
+  CHECK(fog.size() == 1);  // the smoke over the lava is its own pass's, never a volume that glows
+  const gr::FogVolume& slime = fog[0];
+  CHECK(near(slime.centre[0], 4) && near(slime.centre[2], 6));
+  CHECK(near(slime.centre[1] - slime.half[1], 0));  // its floor on the ooze
+  CHECK(slime.glow[1] > slime.glow[0]);
   // Looked at across a pool, its light stays about a night room's: brighter, the ooze is hidden in
   // a flat neon green.
   CHECK(slime.glow[1] * slime.density * 10 < 2);
   CHECK(slime.sky == 1.0f);
-  rows.lava = false;
-  CHECK(ba::bsp_fog(s, rows).size() == 1);
   rows.slime = false;
   CHECK(ba::bsp_fog(s, rows).empty());
 }
@@ -163,41 +155,23 @@ void floor_over(ba::Scene& s, double level, double up) {
   for (const uint32_t k : {0u, 1u, 2u, 0u, 2u, 3u}) s.indices.push_back(at + k);
 }
 
-TEST(a_haze_stays_under_a_floor_laid_over_its_lava) {
+TEST(a_haze_stays_under_a_floor_laid_over_its_slime) {
   ba::FogRows rows;
   rows.placed = false;
   ba::Scene low = fixture_scene();
-  low.liquids.push_back(pool(ba::kLava, 40.0, 20, 20, 30, 30));  // high over the fixture's halls
-  floor_over(low, 40.0, 1.0);                                    // lava run a metre under a walkway
+  low.liquids.push_back(pool(ba::kSlime, 40.0, 20, 20, 30, 30));  // high over the fixture's halls
+  floor_over(low, 40.0, 1.0);  // slime run a metre under a walkway
   std::vector<gr::FogVolume> fog = ba::bsp_fog(low, rows);
   CHECK(fog.size() == 1);
   CHECK(fog[0].half[1] * 2 <= 0.5 + 1e-4);  // its top half a metre under the walkway
   ba::Scene shut = fixture_scene();
-  shut.liquids.push_back(pool(ba::kLava, 40.0, 20, 20, 30, 30));
-  floor_over(shut, 40.0, 0.4);  // lava 0.4 m under the floor: no haze, none bleeding through it
+  shut.liquids.push_back(pool(ba::kSlime, 40.0, 20, 20, 30, 30));
+  floor_over(shut, 40.0, 0.4);  // slime 0.4 m under the floor: no haze, none bleeding through it
   CHECK(ba::bsp_fog(shut, rows).empty());
   ba::Scene open = fixture_scene();
-  open.liquids.push_back(pool(ba::kLava, 40.0, 20, 20, 30, 30));
+  open.liquids.push_back(pool(ba::kSlime, 40.0, 20, 20, 30, 30));
   fog = ba::bsp_fog(open, rows);
-  CHECK(fog.size() == 1 && near(fog[0].half[1] * 2, rows.lava_height));  // an open pit's full haze
-}
-
-TEST(a_haze_glows_no_brighter_than_the_melt_its_game_draws) {
-  // fact3: the 38 family's lava glows a fifth of the 29 family's, but its haze glowed as bright, so
-  // a lake looked along was a white band with no crust in it.
-  ba::FogRows rows;
-  rows.placed = false;
-  ba::Scene s = fixture_scene();
-  s.liquids.push_back(pool(ba::kLava, 40.0, 20, 20, 30, 30));
-  const auto glow = [&](ge::brush::Family family) {
-    s.map.family = family;
-    const std::vector<gr::FogVolume> fog = ba::bsp_fog(s, rows);
-    return fog.empty() ? -1.0 : double(fog[0].glow[0]);
-  };
-  const double first = glow(ge::brush::Family::v29), second = glow(ge::brush::Family::v38);
-  CHECK(first > 0 && second > 0);
-  CHECK_MSG(second <= first * ba::lava_share(ge::brush::Family::v38),
-            std::to_string(second) + " of " + std::to_string(first));
+  CHECK(fog.size() == 1 && near(fog[0].half[1] * 2, rows.slime_height));  // an open pit's full haze
 }
 
 TEST(a_warm_pool_steams_on_a_cold_windy_night_and_a_cold_one_does_not) {
@@ -220,7 +194,7 @@ TEST(a_warm_pool_steams_on_a_cold_windy_night_and_a_cold_one_does_not) {
   CHECK(near(steam.centre[1] - steam.half[1], -0.1) && near(steam.centre[0], 8));
   CHECK(steam.sky == 1.0f && steam.wind[0] > 0);  // out in the yard, drifting on the wind
   CHECK(ba::pool_mist(s.liquids[0], night, 22, 0).kind == ge::wind::MistKind::steam);  // indoors
-  // Lava is its own haze's, never the air's.
+  // Lava is its own smoke's, never the air's.
   CHECK(ba::pool_mist(pool(ba::kLava, 0, 0, 0, 1, 1), night, 22, 1).kind ==
         ge::wind::MistKind::none);
   night.water_c = 3;  // a pool as cold as the night

@@ -1,8 +1,8 @@
 ---
 title: A haze's cover read off the world misses floors that move, and a lab frame misses the smear
 date: 2026-12-19
-scope: kits/brush/app/bsp_fog.cpp, kits/brush/app/bsp_liquids.cpp, engine/render/fog.wgsl
-concepts: [fog-cover, haze-cover, lid-hazes, mover-lid, froxel-history, fog-areas, start-open-door]
+scope: kits/brush/app/bsp_fog.cpp, kits/brush/app/bsp_pool_air.cpp, engine/render/fog.wgsl
+concepts: [fog-cover, haze-cover, air-tops, lid-lava-air, lid-hazes, mover-lid, froxel-history, fog-areas, start-open-door]
 ---
 
 The map's tree holds only the world, so a cover worked out from `cell_of` sees no door, bridge or
@@ -13,3 +13,5 @@ last frame) smears it into view only while the eye moves in the window, so ask t
 setting it is (`r_fog_areas 0`) rather than chase it in still pictures. To stage a door in its
 other place, patch its `"spawnflags" "1"` to `"0"` in the entity lump (same length) and lay the map
 in a pak over the base packs.
+The smoke over a lava is lowered the same way (`lid_lava_air`), at its exact room with no bleed
+taken off: its march fades it out under the height it is given.
