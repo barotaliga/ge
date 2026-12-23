@@ -267,7 +267,8 @@ bool menu_key(std::string_view name, MenuInput& in) {
     in.refresh = true;
   } else if (name == "backspace" || name == "erase") {
     in.erase = true;
-  } else if (name.size() == 1 && name[0] >= 'a' && name[0] <= 'z') {
+  } else if (name.size() == 1 &&
+             ((name[0] >= 'a' && name[0] <= 'z') || (name[0] >= '1' && name[0] <= '9'))) {
     in.letter = name[0];
   } else {
     return false;
