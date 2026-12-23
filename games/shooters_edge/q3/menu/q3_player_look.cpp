@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -67,7 +68,7 @@ std::string capitals(std::string_view s) {
   return out;
 }
 
-enum class Spot { none, back, model, setting, more };
+enum class Spot : uint8_t { none, back, model, setting, more };
 
 struct Placed {
   Spot spot = Spot::none;

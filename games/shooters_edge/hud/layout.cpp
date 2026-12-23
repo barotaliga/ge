@@ -263,7 +263,7 @@ void add_game_look(ge::console::Cvars& cvars, std::string_view game, bool only_i
        .values = "classic: " + std::string(game) + "'s own HUD (the default); " +
                  (only_its_own
                       ? "modern, compact, arena, tactical, minimal: looks of the games that draw "
-                        "them, as Quake; nothing changes here"
+                        "them, as Quake (nothing changes here)"
                       : "modern: the corners; compact: an arch at the bottom centre; arena: "
                         "big figures bottom centre, guns and ammunition down the right; "
                         "tactical: shield over health bottom left, the loadout bottom "
