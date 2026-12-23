@@ -17,3 +17,7 @@ concepts: [splat, splash, fingers, swipe, edge-on, fwidth, comb, cull, depth-box
   `Back` nothing at all is drawn when the wall is nearer than the box's far side.
 - A glow on a card fades by its own round distance, never only by the card's sides, or the card shows
   as a box at night. A light's 1/r tail fills the card too: square it.
+- A wet thing in a brown room must mirror brown: light there is white but the walls are not, and a
+  white mirror makes meat look like purple glass. Judge every substance in a real dark room.
+- Fire over about 2 whites goes salmon through the tone curve: keep the body under that and give the
+  heart a yellow of its own.

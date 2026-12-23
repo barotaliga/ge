@@ -255,7 +255,9 @@ fn fs_film(in: FilmOut) -> SplatPixel {
       }
     }
     let face = normalize(n - t * slope.x - b * slope.y);
-    g.glow *= exp(-age / l.glow_s);
+    // It burns whole as it lands; then its middle dims, so its thickness shows, and its edge burns on.
+    let burns = g.glow * exp(-age / l.glow_s);
+    g.glow = burns * mix(1.0, 0.27, smoothstep(0.0, 0.5, age));
     g.gloss *= 1.0 - 0.75 * dry;
     let molten = exp(-age / l.cools) * (1.0 - 0.35 * smoothstep(0.7, 0.2, h3.x));
     // Seen low over the floor a film would be all rim and mirror: it is read as if from higher up.
@@ -263,7 +265,7 @@ fn fs_film(in: FilmOut) -> SplatPixel {
                       GooLit(s.light * white, s.to, s.share), molten) * film;
     // Its edge is where it works: brightest there, and the walls of its bubbles.
     let edge = film * (1.0 - smoothstep(0.1, 0.55, h3.x)) * l.eats;
-    rgb = c.rgb + g.glow * (white * (0.35 * edge + 0.5 * bubble)) + s.light * (white * 0.22 * bubble);
+    rgb = c.rgb + burns * (white * (0.5 * edge + 0.3 * bubble)) + s.light * (white * 0.22 * bubble);
     a = 1.0 - (1.0 - c.a) * (1.0 - a);
   }
   let small = smoothstep(1.0, 2.5, 1.0 / max(px, 1e-4));
