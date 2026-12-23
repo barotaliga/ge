@@ -623,14 +623,6 @@ Any player may ask everyone on the server to change a setting until the map chan
   (`genres/shooter/midair.hpp`); Quake II's rules and Quake's arena
   (`games/shooters_edge/q1/server/rules_common_midair.cpp`) play it. A vote on `k_midair` restarts the map into or out of the mode; on rules that do not
   play it the vote is refused.
-- **A flamethrower for the lightning gun.** `sv_flamethrower 1` puts one in the lightning gun's slot
-  from the next map on, in Quake's rules and the arena's: a jet of fire 450 units long that swells as
-  it goes, piles up at walls and in corners, passes through whom it meets and sets him alight. A
-  cell and 10 of harm a tenth of a second; half a second in the fire and a body burns for three
-  seconds more, 5 each half second; water puts it out. A player
-  hears the jet roar and a burning body crackle with `s_flames 1` (off by default). It is data like every slot: any slot takes it, with other numbers, through `set arsenal_weapon<n> "flame ..."` (`WeaponRow`,
-  `games/shooters_edge/profiles/arsenal.hpp`). The fire itself is every shooter's
-  (`genres/shooter/flame_stream.hpp`).
 
 ## The settings sheet: the server's settings browsed in the menu
 
