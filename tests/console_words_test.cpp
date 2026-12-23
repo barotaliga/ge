@@ -223,9 +223,9 @@ TEST(only_a_list_of_plain_words_is_closed) {
   };
   using Words = std::vector<std::string>;
   CHECK((closed("mono, square: that charset; \"\": the game's") == Words{"mono", "square", ""}));
-  for (const char* open : {"\"\": none; NAME: that one", "\"\": none", "auto: chosen; 0: off",
-                           "red: a team; N: a number", "off: none; two words: both",
-                           "off: none; HOST:PORT: there", ""})
+  for (const char* open : {"empty: no password", "\"\": none; NAME: that one", "\"\": none",
+                           "auto: chosen; 0: off", "red: a team; N: a number",
+                           "off: none; two words: both", "off: none; HOST:PORT: there", ""})
     CHECK_MSG(closed(open).empty(), open);
   CHECK(closed("low: a; high: b", con::CvarKind::number).empty());
 }

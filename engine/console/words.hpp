@@ -39,8 +39,9 @@
 // "(the default)". The meanings are fragments, read after the pattern ("0: off").
 //
 // CLOSED LISTS (`closed_list`): a text setting whose every entry is a plain lower-case word (or
-// `""`), with at least one word among them, takes those words and no other. A line, a menu or a
-// config that asks for another is refused (`SetResult::unlisted`) and the value stays:
+// `""`, which `empty` says too), with at least one word among them, takes those words and no other.
+// A line, a menu or a config that asks for another is refused (`SetResult::unlisted`) and the value
+// stays:
 //   r_weapon_models has no "warden". It takes classic or forge.
 // A capital's difference is none ("Forge" sets forge). A list with a number, a placeholder (TEXT,
 // NAME, N), a phrase or `""` alone is open: it takes anything, as code and a server may always set.

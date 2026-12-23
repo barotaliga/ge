@@ -115,7 +115,7 @@ std::vector<std::string> closed_list(const Cvar& cvar) {
       const size_t comma = std::min(rest.find(", "), rest.size());
       const std::string_view p = trim(rest.substr(0, comma));
       rest.remove_prefix(std::min(comma + 2, rest.size()));
-      if (p == "\"\"") {
+      if (p == "\"\"" || p == "empty") {  // both say the empty value, no word of their own
         out.emplace_back();
         continue;
       }
