@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Stencil shadows for every third-generation game**: `cg_shadows 2` casts a model's own shadow, away from the light where it stands, onto what lies behind it, in every game on the kit whose original has it
 Exit: the material renderer (`kits/brush/app`) has the pass, off unless a game asks; Quake III Arena and Return to Castle Wolfenstein ask at `cg_shadows 2` and match their originals run with a stencil; each game says which of a body's parts cast; the ledgers' `cg_shadows` rows are closed
 Labs: a picture lab with a figure beside a wall in both games; the frame's cost with sixteen figures
@@ -27,7 +27,15 @@ software renderer in the debug build with its checks on: the CPU's part goes fro
 whole frame from 15 to 57 ms. Sixteen plain things (76 vertices, 632 sides): 2.2 to 2.5 ms and 13 to
 20 ms. Nothing is paid by a frame that does not ask. No GPU has timed it yet.
 
-**Left.** (1) Quake III Arena's frame laid beside its original's: its packs were not at hand. Run
-the original with `r_stencilbits 8` and `cg_shadows 2`, `testmodel` and a figure, one frame with the
-shadows off and one with them, and give the folder to `gen3-shadows --game=q3 --orig=`. (2) Return to
-Castle Wolfenstein's module asks for the pass: done in row M77ff.
+**Held to Quake III Arena's original (2026-12-23).** Its own program with 8 stencil bits and
+`cg_shadows 2`, its world stopped, one frame with the shadows off and one with them. Ten models stood
+with `testmodel` on `q3dm1`, `q3dm7` and `q3tourney2` (rocket launcher, BFG, red and yellow armour, quad,
+a chest, two torsos, legs, a head; 534 to 14361 pixels of shadow): 99.8 to 100% of the two shadows are
+the same pixels, and the frames are within 4 levels at 99.98% or more. A player in third person as the
+game stages him (`se-q3-world --figure --fx="cg_shadows 2"`: Sarge on `q3dm1`, Visor on `q3tourney2`)
+throws the same shadow with his body, head and gun, but for a pixel's edge where the idle clip is a few
+milliseconds apart. Items cast there and here; from his own eyes a player's own body throws nothing in
+either.
+
+**Left.** A real graphics card has not timed it. Return to Castle Wolfenstein's module asks for the
+pass: done in row M77ff.

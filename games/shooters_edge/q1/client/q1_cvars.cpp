@@ -20,6 +20,11 @@ namespace shooters_edge::client {
 
 namespace con = ge::console;
 
+DrawnSwitches& q1_drawn_switches() {
+  static DrawnSwitches on;
+  return on;
+}
+
 void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b) {
   add_q1_net_cvars(c);
   // Its HUD the status bar while it is loaded (the shell's own is the corners).
@@ -150,6 +155,17 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
                   .values = "1..10000: that fast (100 the default: silence to full in 2.55 s)",
                   .related = "ambient_level"},
                  &ambient_settings().fade);
+  // The flamethrower's jet and the bodies it lit, heard from where they burn (thrown_fire.hpp).
+  c.cvars().bind(
+      {.name = "s_flames",
+       .fallback = "0",
+       .flags = con::kArchive,
+       .help = "Whether a flamethrower's jet roars for as long as it burns and whoever is "
+               "on fire crackles. Only where the server gives out a flamethrower.",
+       .kind = con::CvarKind::boolean,
+       .values = "0: only the weapon's own sound (the default); 1: they are heard",
+       .related = "sv_flamethrower s_level_sounds"},
+      &q1_drawn_switches().hums);
   c.cvars().bind({.name = "s_level_sounds",
                   .fallback = "1",
                   .flags = con::kArchive,
