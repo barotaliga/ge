@@ -11,6 +11,8 @@
 //     textures/index.txt      one line a texture: name, folder, size, material, glows
 //     textures/<name>/        albedo.png, height.png, normal.png, roughness.png, emissive.png
 //     lightmaps/<map>.gerb    each map's light rebaked (lightmaps.hpp)
+//     second/                 a game of two programs: what its second one holds under a name the
+//                             first has too, and differs in, laid out as the folders above
 //     stages.txt              one line a stage that finished: its name and its key
 //
 // A stage's key digests its version and its options: a rerun skips a stage whose recorded key
@@ -35,6 +37,13 @@ namespace ge::classic {
 std::filesystem::path default_cache_root();
 // The folder for the pack with digest `pack_sha256` under `root`.
 std::filesystem::path pack_dir(const std::filesystem::path& root, const std::string& pack_sha256);
+// The folder below it that a game's second program reads first (`program_dir`).
+inline constexpr const char* kSecondProgram = "second";
+// The folder of the pack's cache `dir` one of a game's programs keeps its own copies in: `dir`
+// itself for the first, `dir`/second for the second.
+std::filesystem::path program_dir(const std::filesystem::path& dir, bool second);
+// Where a reader handed `dir` looks, first to last: a second program's folder, then the pack's.
+std::vector<std::filesystem::path> program_dirs(const std::filesystem::path& dir);
 // The cache's key for a set of packs by their digests, first to last: the first's digest alone,
 // or, with later packs, the SHA-256 of every digest joined by spaces (`Source::set_sha256`).
 std::string set_key(std::span<const std::string> digests);
@@ -46,7 +55,7 @@ std::vector<StageRecord> read_records(const std::filesystem::path& dir);
 // Records `stage` as finished with `key`, replacing its earlier line.
 bool write_record(const std::filesystem::path& dir, const std::string& stage,
                   const std::string& key);
-// The key recorded for `stage`, or "".
+// The key recorded for `stage`, or ""; `dir` a second program's folder reads the pack's record.
 std::string recorded_key(const std::filesystem::path& dir, const std::string& stage);
 
 // `bytes` to `path` whole: written beside it under a temporary name, then renamed over it.

@@ -32,11 +32,11 @@ uint32_t groups_of(uint32_t n) { return (n + kGroup - 1) / kGroup; }
 }  // namespace
 
 void create_frame_interp(gpu::Device& device, gpu::PipelineSet& pipelines, FrameInterp& fi) {
-  fi.layout = make_layout(
-      device, "frameinterp",
-      {Slot::uniform, Slot::texture, Slot::texture, Slot::texture_raw, Slot::texture_raw,
-       Slot::texture_raw, Slot::storage, Slot::storage, Slot::store_rgba8, Slot::sampler},
-      wgpu::ShaderStage::Compute);
+  fi.layout = make_layout(device, "frameinterp",
+                          {Slot::uniform, Slot::texture, Slot::texture, Slot::texture_raw,
+                           Slot::texture_raw, Slot::texture_raw, Slot::storage, Slot::storage,
+                           Slot::store_rgba8, Slot::sampler, Slot::storage},
+                          wgpu::ShaderStage::Compute);
   fi.params = make_buffer(device, "frameinterp.params", sizeof(Params), wgpu::BufferUsage::Uniform);
   wgpu::SamplerDescriptor sd{};
   sd.label = "frameinterp.linear";
@@ -55,6 +55,7 @@ void create_frame_interp(gpu::Device& device, gpu::PipelineSet& pipelines, Frame
   fi.p_clear = add("frameinterp.clear", "clear_field");
   fi.p_depth = add("frameinterp.depth", "throw_depth");
   fi.p_motion = add("frameinterp.motion", "throw_motion");
+  fi.p_overlay = add("frameinterp.overlay", "mark_overlay");
   fi.p_make = add("frameinterp.make", "make_frame");
   fi.timer.init(device, "frameinterp", 1);
 }
@@ -70,11 +71,13 @@ void create_frame_interp_targets(gpu::Device& device, FrameInterp& fi,
       make_buffer(device, "frameinterp.field.depth", field, wgpu::BufferUsage::Storage);
   fi.field_motion =
       make_buffer(device, "frameinterp.field.motion", field, wgpu::BufferUsage::Storage);
+  fi.overlay = make_buffer(device, "frameinterp.overlay", field, wgpu::BufferUsage::Storage);
   for (int now = 0; now < 2; ++now) {
-    fi.groups[now] = make_group(device, now ? "frameinterp.1" : "frameinterp.0", fi.layout,
-                                {fi.params, images.frame[1 - now], images.frame[now],
-                                 images.depth[1 - now], images.depth[now], images.motion,
-                                 fi.field_depth, fi.field_motion, images.made, fi.sampler});
+    fi.groups[now] =
+        make_group(device, now ? "frameinterp.1" : "frameinterp.0", fi.layout,
+                   {fi.params, images.frame[1 - now], images.frame[now], images.depth[1 - now],
+                    images.depth[now], images.motion, fi.field_depth, fi.field_motion, images.made,
+                    fi.sampler, fi.overlay});
   }
 }
 
@@ -86,7 +89,7 @@ void encode_frame_interp(FrameInterp& fi, const gpu::PipelineSet& pipelines,
   wgpu::ComputePassEncoder pass = encoder.BeginComputePass(&desc);
   pass.SetBindGroup(0, fi.groups[now & 1]);
   const uint32_t cx = groups_of(cells_of(fi.width)), cy = groups_of(cells_of(fi.height));
-  for (const uint32_t p : {fi.p_clear, fi.p_depth, fi.p_motion}) {
+  for (const uint32_t p : {fi.p_clear, fi.p_depth, fi.p_motion, fi.p_overlay}) {
     pass.SetPipeline(pipelines.compute(p));
     pass.DispatchWorkgroups(cx, cy);
   }

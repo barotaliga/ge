@@ -477,8 +477,8 @@ void rocket_touch(A& q) {
   }
   if (on(q.f(q.other(), q.L.f.takedamage))) {
     q.set_i(q.other(), f_deathtype, q.s(s_blown_apart));
-    const float hit =
-        quake_rules(q) ? 100 + 20 * q.random() : weapon_number(q, q.f(me, q.L.f.weapon), 5);
+    const bool drawn = quake_rules(q) && !on(q.g(g_arsenal_by_row));
+    const float hit = drawn ? 100 + 20 * q.random() : weapon_number(q, q.f(me, q.L.f.weapon), 5);
     damage(q, q.other(), me, q.i(me, q.L.f.owner), hit);
   }
   // Back the blast off the wall so its centre is in the open.
@@ -603,6 +603,20 @@ void quake_discharge(A& q, float w) {
   ammo_spend(q, w, ammo_for(q, w));
 }
 
+// The arc gun heard: its start once a hold, its hum every so often while the beam is on.
+void arc_started(A& q) {
+  const int32_t me = q.self();
+  if (q.f(me, f_beam_held) != 0) return;
+  q.sound(me, kChanAuto, q.s(s_lstart_wav), 1, kAttnNorm);
+  q.set_f(me, f_beam_held, 1);
+}
+void arc_hums(A& q) {
+  const int32_t me = q.self();
+  if (q.time() < q.f(me, f_beam_next)) return;
+  q.sound(me, kChanWeapon, q.s(s_lhit_wav), 1, kAttnNorm);
+  q.set_f(me, f_beam_next, q.time() + gc::kQ1BeamSoundEvery);
+}
+
 void quake_weapon_frame(A& q) {
   const int32_t me = q.self();
   if ((q.f(me, f_blade_at) != 0) & (q.time() >= q.f(me, f_blade_at))) {
@@ -695,18 +709,12 @@ void quake_weapon_frame(A& q) {
     q.setorigin(m, q.v(me, q.L.f.origin) + q.v_forward() * gc::kQ1RocketForward +
                        Vec3{0, 0, gc::kQ1EyeLift});
   } else if (w == kWArc) {
-    if (q.f(me, f_beam_held) == 0) {
-      q.sound(me, kChanAuto, q.s(s_lstart_wav), 1, kAttnNorm);
-      q.set_f(me, f_beam_held, 1);
-    }
+    arc_started(q);
     if (q.f(me, q.L.f.waterlevel) > 1) {
       quake_discharge(q, w);
     } else {
       ammo_spend(q, w, 1);
-      if (q.time() >= q.f(me, f_beam_next)) {
-        q.sound(me, kChanWeapon, q.s(s_lhit_wav), 1, kAttnNorm);
-        q.set_f(me, f_beam_next, q.time() + gc::kQ1BeamSoundEvery);
-      }
+      arc_hums(q);
       quake_arc(q);
     }
   }
@@ -739,16 +747,51 @@ float body_weapon_of(A& q, int32_t fire) {
 
 }  // namespace
 
+namespace {
+
+// A WEAPON FIRED BY ITS ROW UNDER QUAKE'S RULES (`arsenal_by_row`: profiles/own_remix.hpp's lines):
+// what the row alone does not say. A blade lands its row's `life` after the swing; a nail or a beam
+// held keeps its pace whatever the steps' length, as Quake's own do.
+void row_between_shots(A& q) {
+  const int32_t me = q.self();
+  if ((q.f(me, f_blade_at) != 0) & (q.time() >= q.f(me, f_blade_at))) {
+    q.set_f(me, f_blade_at, 0);
+    if (q.f(me, q.L.f.deadflag) == kDeadNo) {
+      q.makevectors(q.v(me, q.L.f.v_angle));
+      fire_blade(q, kWBlade);
+    }
+  }
+  if (q.f(me, q.L.f.button0) == 0) {
+    q.set_f(me, f_beam_held, 0);
+    q.set_f(me, f_run_of, 0);
+  }
+}
+
+// When the next shot of `w` counts from: now, or for a held one when this was due.
+float row_shot_from(A& q, float w) {
+  const int32_t me = q.self();
+  const int32_t fire = weapon_word(q, w, 0);
+  const bool runs = q.is(fire, "spike") || q.is(fire, "beam");
+  const float due = q.f(me, f_attack_finished);
+  const bool on_time = runs & (q.f(me, f_run_of) == w) & (q.time() - due < gc::kQ1RunSlack);
+  q.set_f(me, f_run_of, runs ? w : 0);
+  return on_time ? due : q.time();
+}
+
+}  // namespace
+
 // Fires the held weapon when attack is down and it is ready: its row says how.
 void weapon_frame(A& q) {
   const int32_t me = q.self();
   if (q2_weapon_frame(q)) return;     // a Quake II weapon steps its own hand
   if (q3_weapon_frame(q)) return;     // a Quake III Arena weapon runs its own clock
   if (flame_weapon_frame(q)) return;  // the flamethrower's, by any rules
-  if (quake_rules(q)) {
+  const bool by_row = on(q.g(g_arsenal_by_row));
+  if (quake_rules(q) & !by_row) {
     quake_weapon_frame(q);
     return;
   }
+  if (by_row) row_between_shots(q);
   if (q.time() < q.f(me, f_attack_finished)) return;
   if (q.f(me, q.L.f.deadflag) != kDeadNo) return;
   if (q.f(me, q.L.f.button0) == 0) return;
@@ -758,15 +801,27 @@ void weapon_frame(A& q) {
     return;
   }
   q.makevectors(q.v(me, q.L.f.v_angle));
-  q.set_f(me, f_attack_finished, q.time() + weapon_delay(q, w));
+  const float from = by_row ? row_shot_from(q, w) : q.time();
+  q.set_f(me, f_attack_finished, from + weapon_delay(q, w));
   q.set_f(me, f_show_hostile, q.time() + 1);  // the noise wakes monsters that hear it
   ammo_spend(q, w, weapon_cost(q, w));
   q.set_f(me, q.L.f.effects, bor(q.f(me, q.L.f.effects), kEfMuzzleflash));
-  weapon_sound(q, me, w, 11);
+  if (by_row && q.is(weapon_word(q, w, 0), "beam")) {
+    arc_started(q);
+    arc_hums(q);
+  } else {
+    weapon_sound(q, me, w, 11);
+  }
+  if (quake_rules(q)) quake_quad_heard(q);
   const int32_t fire = weapon_word(q, w, 0);
-  quake_fire_frames(q, body_weapon_of(q, fire), false);  // the body's shot, by the way it fires
+  quake_fire_frames(q, body_weapon_of(q, fire), quake_rules(q));  // the body's shot, by its way
   if (q.is(fire, "melee")) {
-    fire_blade(q, w);
+    const float lands = by_row ? weapon_number(q, w, 8) : 0;
+    if (lands > 0) {
+      q.set_f(me, f_blade_at, q.time() + lands);
+    } else {
+      fire_blade(q, w);
+    }
   } else if (q.is(fire, "pellets")) {
     const float n = weapon_number(q, w, 4);
     const float points = weapon_number(q, w, 5);
@@ -805,6 +860,7 @@ void weapon_precache(A& q) {
       }
     }
   }
+  q.set_g(g_arsenal_by_row, q.cvar(q.s(s_arsenal_by_row)));  // read once: every shot asks it
   q2_weapon_precache(q);
   q3_weapon_precache(q);
 }

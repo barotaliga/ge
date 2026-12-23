@@ -1,7 +1,7 @@
-// When Quake's eight held weapons give way to ours (`r_weapon_models forge`), and when not.
+// When Quake's eight held weapons give way to ours (`cr_items se`), and when not.
 //
 // ge:summary Our own held weapons take the place of Quake's eight, never of a mission pack's set
-// ge:keywords own-held own_held_asked r_weapon_models forge held-set mission-pack
+// ge:keywords own-held own_held_asked cr_items forge held-set mission-pack
 // ge:skill classic held-weapons
 #include "shooters_edge/client/own_held.hpp"
 
@@ -33,22 +33,20 @@ std::vector<ge::viewmodel::HeldModel> quake_set() {
 
 TEST(ours_are_held_for_quakes_eight_when_asked_for) {
   const auto set = quake_set();
-  CHECK(cl::own_held_asked("forge", cl::qw_adapter(), false, set));
-  CHECK(!cl::own_held_asked("classic", cl::qw_adapter(), false, set));
-  CHECK(!cl::own_held_asked("", cl::qw_adapter(), false, set));
+  CHECK(cl::own_held_asked(true, cl::qw_adapter(), set));
+  CHECK(!cl::own_held_asked(false, cl::qw_adapter(), set));
 }
 
-TEST(another_games_weapons_and_a_packs_own_stay) {
+TEST(another_games_rules_and_a_packs_own_guns_keep_theirs) {
   auto set = quake_set();
-  CHECK(!cl::own_held_asked("forge", cl::qw_adapter(), true, set));  // another game's worn
   auto row = *cl::qw_adapter().game;
   row.id = "q2";
   cl::GameAdapter other = cl::qw_adapter();
   other.game = &row;
-  CHECK(!cl::own_held_asked("forge", other, false, set));  // another game's rules
-  set.back().indices = {7, 8, 9};                          // a mission pack's own gun in its place
-  CHECK(!cl::own_held_asked("forge", cl::qw_adapter(), false, set));
+  CHECK(!cl::own_held_asked(true, other, set));  // another game's rules
+  set.back().indices = {7, 8, 9};                // a mission pack's own gun in its place
+  CHECK(!cl::own_held_asked(true, cl::qw_adapter(), set));
   set.resize(3);
-  CHECK(!cl::own_held_asked("forge", cl::qw_adapter(), false, set));
+  CHECK(!cl::own_held_asked(true, cl::qw_adapter(), set));
 }
 #endif

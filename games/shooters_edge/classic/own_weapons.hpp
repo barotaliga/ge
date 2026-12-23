@@ -1,4 +1,4 @@
-// OUR OWN WEAPONS AND AMMUNITION ON THE FLOOR AND IN OTHER PLAYERS' HANDS (`r_weapon_models`): the
+// OUR OWN WEAPONS AND AMMUNITION ON THE FLOOR AND IN OTHER PLAYERS' HANDS (`cr_items se`): the
 // light builds in content/models/items (`ge asset`) drawn where Quake's own pickup models are, so
 // whatever places the game's places ours: the floor's weapons, the boxes of ammunition and what
 // each player carries (vweps.hpp's list). What they must hold is content/models/SPEC.md, how they
@@ -18,7 +18,7 @@
 //   modern look reads the material's pictures beside it instead (`normal`, `surface`, `emissive`).
 //
 // ge:summary Our own weapons and ammo boxes in the place of Quake's pickups and carried weapons
-// ge:keywords own-weapons forge weapon-models r_weapon_models own_weapons own_weapon_model
+// ge:keywords own-weapons forge weapon-models cr_items own_weapons own_weapon_model
 // ge:keywords floor-weapon
 // ge:keywords ammo-box pickup g_rock2 b_shell w_rock carried visible-weapon stand-in items glb
 // ge:skill classic original-assets
@@ -63,9 +63,9 @@ struct OwnWeapons {
 
 // `model` (read with its textures kept) made the set; false with what is wrong with it.
 bool make_own_weapons(const assets::Model& model, OwnWeapons* out, std::string* error);
-// The set of the style named (`forge`) read from the content folder once and kept for the run;
-// null for "classic" or "", and for one that does not read (`error` set, each time asked).
-const OwnWeapons* own_weapons(std::string_view style, std::string* error);
+// The set read from the content folder once and kept for the run; null when it does not read
+// (`error` set, each time asked).
+const OwnWeapons* own_weapons(std::string* error);
 
 // Whoever carries the visible weapons: the figure drawn for the players and its parts; no model
 // when there is none to be had. Asked only for a carried weapon.

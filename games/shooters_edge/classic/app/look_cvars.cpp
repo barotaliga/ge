@@ -596,17 +596,6 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       "classic");
   ge::classic::classic_mode(
       bind(cv,
-           {.name = "r_weapon_models",
-            .flags = gc::kArchive,
-            .help = "The weapons and ammunition boxes drawn in Quake and QuakeWorld: on the floor, "
-                    "in the other players' hands and in your own. What each does is the same.",
-            .kind = gc::CvarKind::text,
-            .values = "classic: the game's own (the default); forge: Shooter's Edge's own eight, "
-                      "built, lit and reloaded in detail, and boxes to match"},
-           &picture.weapon_models),
-      "classic");
-  ge::classic::classic_mode(
-      bind(cv,
            {.name = "r_item_models",
             .flags = gc::kArchive,
             .help = "The models armour and health are drawn as where they lie, in every game.",

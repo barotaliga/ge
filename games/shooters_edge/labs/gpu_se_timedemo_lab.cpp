@@ -63,6 +63,7 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
+#include "shooters_edge/classic/lamp_glows_cvar.hpp"
 #include "shooters_edge/client/demo_ahead.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -572,6 +573,7 @@ void run(gl::Lab& lab) {
     // look as the game first looked, at the window's size).
     ge::console::Console con;
     shooters_edge::look::add_picture_cvars(con, picture);
+    ge::classic::add_lamp_glows_cvar(con.cvars(), picture.lamp_glows);
     shooters_edge::menu::add_quality(con);
     con.execute(lab.cvars());
     for (const auto& p : con.problems()) lab.note("--cvars: " + p.what);
