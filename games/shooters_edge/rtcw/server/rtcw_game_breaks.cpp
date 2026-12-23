@@ -128,9 +128,9 @@ void go_to_pieces(RtcwGameRules& r, RtcwBreakable& b, int32_t user) {
 
 void use(RtcwGameRules& r, RtcwBreakable& b, int32_t user) {
   if (b.state == RtcwBreakState::kWhole) {
-    // A match's script hears of one used to pieces as of one shot: that is how its objective ends.
-    if (r.set.release == gc::RtcwRelease::kMulti)
-      r.campaign.things.push_back({b.entity, RtcwEntityEvent::kDeath, {}});
+    // A match's objective goes this way, and its script says who won by it. The campaign's scripts
+    // hear only of one broken by harm.
+    if (!r.game.single()) r.campaign.things.push_back({b.entity, RtcwEntityEvent::kDeath, {}});
     go_to_pieces(r, b, user);
   }
   if (b.state != RtcwBreakState::kUnseen) return;
