@@ -32,6 +32,9 @@ opened nothing: a brush used to pieces (`rtcw_game_breaks`), a script trigger us
 | mp_village | Axis, 600 s (the clock) | Axis, 600 s |
 
 A stopwatch's round plays as the objective's does, capture and hold as the checkpoints'. mp_depot
-has no clock that ends it: with eight a side its two attacks held each other for 75 minutes.
+has no clock that ends it: with five to eight a side its objective match ends in 12 to 26 minutes,
+with four a side it was still going after an hour. A leap a bot falls short of twice is gone round,
+and a mounted gun with no other way to it is left to stand: one bot of eight had climbed and
+fallen its whole life for one there.
 
 Next: M77do, M77dp, M77dq (what other games can use of this).

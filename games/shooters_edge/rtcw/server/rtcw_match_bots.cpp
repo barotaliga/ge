@@ -236,32 +236,62 @@ void break_through(Turn& t) {
   }
 }
 
-// Where a bot was held up for the second time all go round for a while, if there is a way round.
-void go_round(const Turn& t) {
-  const RtcwBotGoal& g = t.bot.goal;
-  ge::gen3::AasRoutes& routes = t.bots.lib->routes;
-  const int32_t area = rtcw_cast_point_area(*t.bots.aas, t.origin);
-  int32_t time = 0, way = 0;
-  const auto routed = [&] {
-    return area != 0 && area != g.area &&
-           ge::gen3::aas_route(routes, area, &t.origin, g.area, rtcw_cast_ways(), time, way) &&
-           way != 0;
-  };
-  if (!routed()) return;
-  const int32_t next = t.bots.aas->ways[size_t(way)].area;
-  if (next == g.area) return;
+// The way of the bot map it takes from here, and how long it is to its goal; none: nothing.
+struct NextWay {
+  int32_t area = 0, time = 0, way = 0;
+};
+std::optional<NextWay> next_way(const Turn& t) {
+  NextWay n{.area = rtcw_cast_point_area(*t.bots.aas, t.origin)};
+  const int32_t to = t.bot.goal.area;
+  if (n.area == 0 || n.area == to) return {};
+  if (!ge::gen3::aas_route(t.bots.lib->routes, n.area, &t.origin, to, rtcw_cast_ways(), n.time,
+                           n.way) ||
+      n.way == 0)
+    return {};
+  return n;
+}
+
+// Where a bot did not get to the second time all go round for a while. False: no way round.
+bool go_round(const Turn& t, int32_t next) {
+  if (next == t.bot.goal.area) return false;
   const auto known = std::ranges::find(t.bots.snags, next, &RtcwBotSnag::area);
   if (known == t.bots.snags.end()) {
     t.bots.snags.push_back({next, t.now, false});
-    return;
+    return true;
   }
-  if (known->shut) return;
+  if (known->shut) return true;
+  ge::gen3::AasRoutes& routes = t.bots.lib->routes;
   known->last_ms = t.now;
   known->shut = ge::gen3::aas_open_area(routes, next, false);
-  if (known->shut && !routed()) {
+  if (known->shut && !next_way(t)) {
     ge::gen3::aas_open_area(routes, next, true);
     known->shut = false;
   }
+  return known->shut;
+}
+
+// A leap it falls short of is a snag like any other: it would climb up and leap again for ever.
+// False: there is no other way.
+bool mind_the_leap(Turn& t) {
+  constexpr int32_t kLost = 100;  // a second further off than before it leapt
+  RtcwBotLeap& leap = t.bot.leap;
+  if (t.ps.ground_entity == gc::kRtcwEntityNone) return true;
+  const std::optional<NextWay> n = next_way(t);
+  if (leap.to != 0 && leap.goal == t.bot.goal.entity && n && n->area != leap.from &&
+      n->area != leap.to && n->time > leap.time + kLost) {
+    const int32_t missed = leap.to;
+    leap = {};
+    const bool again =
+        std::ranges::find(t.bots.snags, missed, &RtcwBotSnag::area) != t.bots.snags.end();
+    return go_round(t, missed) && !(again && t.bot.goal.deed == RtcwBotDeed::kMan);
+  }
+  if (n && n->area == leap.from && leap.goal == t.bot.goal.entity) return true;
+  leap = {};
+  if (!n) return true;
+  const ge::gen3::AasWay& way = t.bots.aas->ways[size_t(n->way)];
+  if ((way.kind & ge::gen3::kTravelKindMask) == int32_t(ge::gen3::Travel::jump))
+    leap = {.from = n->area, .to = way.area, .time = n->time, .goal = t.bot.goal.entity};
+  return true;
 }
 
 // The snags of a while ago are tried again.
@@ -280,9 +310,14 @@ void forget_snags(RtcwMatchBots& bots, int32_t now) {
 void mind_the_way(Turn& t) {
   constexpr float kFurther = 40;
   constexpr int32_t kUseMs = 400, kAsideMs = 1400, kAsideForMs = 500, kGiveUpMs = 6000;
-  constexpr int32_t kLongestMs =
-      75000;  // on its feet all that time and not there: it goes in rounds
+  // On its feet all that time and not there: it goes in rounds.
+  constexpr int32_t kLongestMs = 75000, kNoWayMs = 120000;
   RtcwBot& b = t.bot;
+  if (!mind_the_leap(t)) {
+    if (b.goal.deed == RtcwBotDeed::kMan) t.bots.vain.push_back(b.goal.entity);
+    rtcw_bot_gives_up(t, kNoWayMs);
+    return;
+  }
   if (t.now - b.goes_since > kLongestMs) {
     rtcw_bot_gives_up(t);
     return;
@@ -294,7 +329,7 @@ void mind_the_way(Turn& t) {
   }
   const int32_t held = t.now - b.held_since;
   if (held >= kGiveUpMs) {
-    go_round(t);
+    if (const auto n = next_way(t)) go_round(t, t.bots.aas->ways[size_t(n->way)].area);
     rtcw_bot_gives_up(t);
     return;
   }
@@ -513,10 +548,9 @@ bool rtcw_bot_charged(const Turn& t, int32_t takes_ms) {
   return t.now - t.ps.class_weapon_time >= takes_ms;
 }
 
-void rtcw_bot_gives_up(Turn& t) {
-  constexpr int32_t kShutMs = 25000;
+void rtcw_bot_gives_up(Turn& t, int32_t for_ms) {
   RtcwBot& b = t.bot;
-  b.shut[b.next_shut] = {b.goal.entity, t.now + kShutMs};
+  b.shut[b.next_shut] = {b.goal.entity, t.now + for_ms};
   b.next_shut = (b.next_shut + 1) % b.shut.size();
   ++b.gave_up;
   b.goal = {};
@@ -548,6 +582,7 @@ void rtcw_match_bots_again(RtcwMatchBots& bots) {
   forget_snags(bots, std::numeric_limits<int32_t>::max());
   bots.targets.clear();
   bots.pulled.clear();
+  bots.vain.clear();
   bots.walls_found = false;
   bots.walls_ms = 0;
   bots.last_ms = 0;

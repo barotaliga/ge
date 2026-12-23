@@ -203,6 +203,7 @@ TEST(a_match_script_hears_of_what_is_used_to_pieces) {
   for (const gc::RtcwRelease release : {gc::RtcwRelease::kSingle, gc::RtcwRelease::kMulti}) {
     Lane t({kPane + R"("targetname" "radar" "scriptname" "radar")"});
     t.r->set.release = release;
+    if (release == gc::RtcwRelease::kMulti) t.r->game.game_type = gc::kRtcwGameObjective;
     sv::rtcw_use_named(*t.r, "radar", -1, 0);
     CHECK(t.broken(1));
     CHECK(t.r->campaign.things.size() == size_t(release == gc::RtcwRelease::kMulti ? 1 : 0));

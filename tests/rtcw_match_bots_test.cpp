@@ -87,7 +87,7 @@ constexpr std::string_view kNest = R"({
 }
 {
 "classname" "misc_mg42"
-"origin" "-200 700 40"
+"origin" "-200 700 30"
 "angle" "0"
 }
 )";
@@ -270,4 +270,8 @@ TEST(rtcw_match_bots_man_a_gun) {
   f.joins(4, "b", gc::kRtcwMpSoldier);
   f.plays(12000);
   CHECK(f.bot(4).manned == 1);
+  // One that a bot found no way to is nobody's wish any more.
+  CHECK(f.wish(4) == Deed::kMan);
+  f.bots->vain.push_back(f.bot(4).goal.entity);
+  CHECK(f.wish(4) != Deed::kMan);
 }

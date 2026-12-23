@@ -229,6 +229,26 @@ TEST(rtcw_bot_map_gate_is_opened) {
   CHECK(h.stolen());
 }
 
+// A leap that ends further from its goal than it began is remembered: the second time it lets the
+// thing be, as there is no way round.
+TEST(rtcw_bot_map_leap_missed_twice) {
+  Hall h("");
+  h.joins(2, gc::kRtcwMpMedic);
+  h.plays(1400);
+  const sv::RtcwBot& bot = h.bots->all[2];
+  CHECK(h.deed(2) == Deed::kSteal);
+  const int32_t opening = sv::rtcw_bot_ground(*h.bots->aas, {0, 0, 24}).area;
+  for (int missed = 1; missed <= 2; ++missed) {
+    CHECK(bot.gave_up == 0);
+    h.bots->all[2].leap = {.from = -1, .to = opening, .time = -1000, .goal = h.flag()};
+    h.plays(50);
+    CHECK(h.bots->snags.size() == 1);
+  }
+  CHECK(bot.gave_up == 1 && !h.bots->snags[0].shut);
+  h.plays(1000);
+  CHECK(h.deed(2) != Deed::kSteal);
+}
+
 // Which blocks are walls that may go: by what takes them away, not by what a shot breaks.
 TEST(rtcw_bot_map_blocks_read) {
   struct Row {

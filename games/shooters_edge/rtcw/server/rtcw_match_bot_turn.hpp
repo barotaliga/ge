@@ -45,7 +45,7 @@ bool rtcw_bot_stands(const RtcwGameRules& r, int32_t slot);
 // Its charge bar has filled for `takes_ms`.
 bool rtcw_bot_charged(const RtcwBotTurn& t, int32_t takes_ms);
 // It gives up on what it goes for, for a while.
-void rtcw_bot_gives_up(RtcwBotTurn& t);
+void rtcw_bot_gives_up(RtcwBotTurn& t, int32_t for_ms = 25000);
 // How long it takes to see an enemy for one (ms).
 int32_t rtcw_bot_reacts_ms(const RtcwBot& b);
 

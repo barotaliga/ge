@@ -249,6 +249,7 @@ void weigh_guns(Weigh& w, const std::vector<int32_t>& own) {
   const bool by_nature = w.slot % kGunners == 1;
   for (const RtcwGunPost& g : w.r.game.guns) {
     if (g.wrecked || (g.user >= 0 && g.user != w.slot)) continue;
+    if (std::ranges::find(w.bots.vain, g.entity) != w.bots.vain.end()) continue;
     const sh::Vec3f gun = w.r.game.ents[size_t(g.entity)].r.origin;
     const bool near = std::ranges::any_of(own, [&](int32_t entity) {
       const RtcwEnt& e = w.r.game.ents[size_t(entity)];

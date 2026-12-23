@@ -104,6 +104,13 @@ struct RtcwBotGap {
   bool through = false;  // it stood before it, and crosses
 };
 
+// A leap of the bot map it is about to take or in the middle of: out of which area, into which,
+// and how long the way was then.
+struct RtcwBotLeap {
+  int32_t from = 0, to = 0, time = 0;  // 0: none
+  int32_t goal = -1;
+};
+
 struct RtcwBot {
   bool in = false;
   std::string side;  // "r" the Axis, "b" the Allies, "" the server's choice
@@ -131,6 +138,7 @@ struct RtcwBot {
   float aside = 0;         // -1 left, 1 right
   RtcwBotGap gap;          // it squeezes through until then
   int32_t squeezes_until = 0;
+  RtcwBotLeap leap;
   // What it did, for whoever watches.
   int32_t reached = 0, gave_up = 0;
   int32_t tossed = 0, called = 0, manned = 0, pulled = 0;
@@ -182,6 +190,7 @@ struct RtcwMatchBots {
   std::vector<RtcwBotCut> cut;
   std::vector<RtcwBotSnag> snags;
   std::vector<RtcwBotTarget> targets;
+  std::vector<int32_t> vain;        // guns the ways to which nobody can go: left alone
   std::vector<RtcwBotShut> pulled;  // levers just pulled: nobody pulls them again until then
   bool walls_found = false;         // on this start of the level
   int32_t walls_ms = 0;             // when they are next looked at
