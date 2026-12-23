@@ -219,6 +219,19 @@ bool mount_program(MainRun& r, bool multiplayer) {
   return true;
 }
 
+void shut_packs(MainRun& r, const std::vector<bool>& shut) {
+  auto& sources = r.early.files.vfs.sources;
+  bool moves = false;
+  for (size_t i = 0; i < sources.size(); i++)
+    moves = moves || sources[i].shut != (i < shut.size() && shut[i]);
+  if (!moves) return;  // as nearly always: nothing waits
+  if (r.first_pictures.valid()) r.first_pictures.wait();
+  if (r.loader.map.valid()) r.loader.map.wait();
+  if (r.loader.world.valid()) r.loader.world.wait();
+  for (const auto& dropped : r.loader.dropped) dropped.wait();
+  ge::vfs::shut_sources(&r.early.files.vfs, shut);
+}
+
 bool open_folder(MainRun& r, const std::string& basedir) {
   auto& adapter = r.adapter;
   auto& args = r.args;

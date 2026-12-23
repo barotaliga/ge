@@ -121,6 +121,19 @@ TEST(a_shot_that_misses_is_unseen_or_is_no_shot_moves_nobody) {
   }
 }
 
+TEST(his_own_grenade_is_not_run_on_after_while_it_flies) {
+  // Thrown from his hand and 150 off after half a second, still bouncing: his run after it takes
+  // him to where it bursts. One that somebody else threw is only a lob going away from him.
+  for (const bool own : {true, false}) {
+    Floor h;
+    h.view->world.entities[1].velocity = {320, 0, 0};
+    const sh::MoveCmd cmd = h.fly({own ? 20.f : 100.f, 0, 24}, {250, 0, 0}, 0.5);
+    CHECK_MSG(
+        own ? cmd.forward < 0 : cmd.forward == 0,
+        std::string(own ? "his own" : "another's") + ": forward " + std::to_string(cmd.forward));
+  }
+}
+
 TEST(a_grenade_at_rest_by_him_is_run_from_and_a_far_one_is_let_lie) {
   {
     Floor h;  // before him: he backs off it

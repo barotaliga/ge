@@ -10,6 +10,8 @@
 #include <cctype>
 #include <iterator>
 
+#include "vfs/search.hpp"
+
 namespace shooters_edge::net {
 
 namespace {
@@ -45,6 +47,16 @@ bool rtcw_pack_read_counts(std::string_view name) {
   return low.find("levelshots") == std::string::npos &&
          std::ranges::none_of(kOfEveryPack,
                               [&low](std::string_view ending) { return low.ends_with(ending); });
+}
+
+bool rtcw_campaign_map(const ge::classic::content::SearchPath& files, std::string_view map) {
+  constexpr std::string_view kShared = "pak0.pk3";
+  const ge::vfs::FileRef* held = ge::vfs::find(files.vfs, "maps/" + std::string(map) + ".bsp");
+  if (held == nullptr) return false;
+  const std::string from = lowered(files.vfs.sources[held->source].path);
+  return from.ends_with(kShared) &&
+         (from.size() == kShared.size() || from[from.size() - kShared.size() - 1] == '/' ||
+          from[from.size() - kShared.size() - 1] == '\\');
 }
 
 const ge::gen3::PackGame kRtcwPackGame{.server_program = "qagame_mp_x86.dll",

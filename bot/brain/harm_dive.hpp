@@ -24,6 +24,13 @@ std::vector<ge::shooter::Vec3f> dive_out(
     const NavGraph& g, const std::function<bool(ge::shooter::Vec3f, ge::shooter::Vec3f)>& clear,
     const std::function<bool(ge::shooter::Vec3f)>& wet, ge::shooter::Vec3f at);
 
+// The same along the floor of it, by the nav's own links: the quickest way from the burning node by
+// him to one that is dry, that one last; empty: none (e2m5's slime: under a bridge too high to
+// climb onto, and out by a tunnel at its far end to a lift, 500 units off).
+std::vector<ge::shooter::Vec3f> floor_out(
+    const NavGraph& g, const std::function<bool(ge::shooter::Vec3f, ge::shooter::Vec3f)>& clear,
+    ge::shooter::Vec3f at);
+
 // The keys and the view (`yaw`, `pitch`: turned a command's worth) of a swimmer at `self` along
 // `way`, which gives up the places he has reached. False: nothing left of it.
 bool dive_keys(std::vector<ge::shooter::Vec3f>& way, ge::shooter::Vec3f self, float& yaw,

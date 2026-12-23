@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -55,6 +56,7 @@ TEST(fighters_play_the_baseline_mod_and_aim_tells) {
   // Each player's commands in each mode over the six seeds: a balanced novice goes after no fresh
   // enemy (shooterbots/temper.hpp), so in one two-minute match he may never chase.
   std::map<std::string, std::array<int64_t, 4>> modes;
+  std::set<std::string> novices;
   std::map<std::string, float> frags;          // each player's over the six seeds
   std::map<std::string, int64_t> deaths;       // the same
   std::map<std::string, int64_t> chase_held;   // thinks a chase was weighed and held (`chasekill`)
@@ -73,17 +75,18 @@ TEST(fighters_play_the_baseline_mod_and_aim_tells) {
       // Every seed he dies, and an expert scores; the novices score as a pair every seed (one
       // novice's two-minute match against two experts is a coin toss: about 4 frags a match,
       // so one of the twelve novice matches at 0 about one run in six, 51 frags over the six
-      // seeds either way); three frags a seed is held for each over the six. Three deaths a seed
+      // seeds either way); three frags a seed is held for an expert over the six, two for a novice
+      // (2.6 to 3.7 a seed over 18 seeds of two builds). Three deaths a seed
       // is held over the six too: an expert who keeps his way to the items in a fight (`goalfeet`)
       // scored 35 and died twice in one two-minute seed against the novices.
       CHECK_MSG((p.frags >= 1 || p.skill == sb::AimSkill::novice) && p.deaths >= 1,
                 name + " scored " + std::to_string(p.frags) + " and died " +
                     std::to_string(p.deaths) + " times in two minutes");
-      if (p.skill == sb::AimSkill::novice) novices_seed += p.frags;
-      // What his client believes he took is what the server saw him take, give or take two (an
+      if (p.skill == sb::AimSkill::novice) novices_seed += p.frags, novices.insert(p.name);
+      // What his client believes he took is what the server saw him take, give or take three (an
       // own pickup is read off the status bar, knowledge.hpp; a box at the edge of the server's
-      // 96 units is the slack).
-      CHECK_MSG(s.pickups >= p.took - 2 && s.pickups <= p.took + 2,
+      // 96 units is the slack; 3 off in one match of 36, two builds alike).
+      CHECK_MSG(s.pickups >= p.took - 3 && s.pickups <= p.took + 3,
                 name + " believes he took " + std::to_string(s.pickups) + " items, the server " +
                     std::to_string(p.took));
       frags[p.name] += p.frags;
@@ -115,8 +118,8 @@ TEST(fighters_play_the_baseline_mod_and_aim_tells) {
     std::printf("seed %u: experts %.0f novices %.0f so far\n", seed, expert, novice);
   }
   for (const auto& [name, n] : frags)
-    CHECK_MSG(n >= 3 * kSeeds, name + " scored " + std::to_string(n) + " in " +
-                                   std::to_string(kSeeds) + " seeds (under 3 a seed)");
+    CHECK_MSG(n >= (novices.contains(name) ? 2 : 3) * kSeeds,
+              name + " scored " + std::to_string(n) + " in " + std::to_string(kSeeds) + " seeds");
   for (const auto& [name, n] : deaths)
     CHECK_MSG(n >= 3 * kSeeds, name + " died " + std::to_string(n) + " times in " +
                                    std::to_string(kSeeds) + " seeds (under 3 a seed)");

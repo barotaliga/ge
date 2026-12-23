@@ -30,23 +30,15 @@ constexpr std::string_view kTold[] = {"timelimit",          "g_friendlyFire",   
                                       "g_knockback",        "g_fastres",        "g_fastResMsec",
                                       "g_altStopwatchMode", "dmflags"};
 // What a browser shows beside what every server says of itself.
-constexpr std::string_view kShown[] = {"g_redlimbotime",
-                                       "g_bluelimbotime",
-                                       "g_medicChargeTime",
-                                       "g_engineerChargeTime",
-                                       "g_LTChargeTime",
-                                       "g_soldierChargeTime",
-                                       "g_minGameClients",
-                                       "timelimit",
-                                       "g_friendlyFire",
-                                       "g_voteFlags",
-                                       "g_maxlives",
-                                       "g_axismaxlives",
-                                       "g_alliedmaxlives",
-                                       "g_maxGameClients",
-                                       "dmflags",
-                                       "g_antilag",
-                                       "URL"};
+constexpr std::string_view kShown[] = {"g_redlimbotime",    "g_bluelimbotime",
+                                       "g_medicChargeTime", "g_engineerChargeTime",
+                                       "g_LTChargeTime",    "g_soldierChargeTime",
+                                       "g_minGameClients",  "timelimit",
+                                       "g_friendlyFire",    "g_enableBreath",
+                                       "g_voteFlags",       "g_maxlives",
+                                       "g_axismaxlives",    "g_alliedmaxlives",
+                                       "g_maxGameClients",  "dmflags",
+                                       "g_antilag",         "URL"};
 
 void add_waves(con::Cvars& v, RtcwRulesSettings& set) {
   v.bind({.name = "g_redlimbotime",

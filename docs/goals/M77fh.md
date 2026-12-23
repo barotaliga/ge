@@ -28,5 +28,4 @@ four clients on each: `sv_paks` and `sv_pakNames` are equal value for value.
 | The original's, one more pack of his own | plays | plays |
 | Ours, one more pack of his own | put out | put out (M77fi) |
 
-**Left**: two faults of the shared kit that this check found: `M77fi`. A map in `pak0` is still taken
-by a match (`fs.mp_nosp_bsp`).
+**Left**: two faults of the shared kit that this check found: `M77fi`.

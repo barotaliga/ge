@@ -149,6 +149,11 @@ int32_t type_for(Game& g, const std::string& map, int32_t flags) {
 
 bool start_map(Game& g, const std::string& name, bool cheats) {
   std::string why;
+  if (rtcw_campaign_map(g.files, name)) {
+    g.said.push_back("The map \"" + name +
+                     "\" is one of the campaign's, which no match is played on.");
+    return false;
+  }
   std::unique_ptr<RtcwServeLevel> fresh = rtcw_read_serve_level(g.files, name, why);
   if (!fresh) {
     g.said.push_back(why);
@@ -419,7 +424,9 @@ void quit(void* game, const std::string& reason, bool restart) {
 }
 
 void maps(const void* game, std::vector<std::string>& out) {
-  out = gc::content::map_names(of(game).files, *gc::content::find_profile("rtcw"));
+  const auto& files = of(game).files;
+  out = gc::content::map_names(files, *gc::content::find_profile("rtcw"));
+  std::erase_if(out, [&files](const std::string& map) { return rtcw_campaign_map(files, map); });
 }
 
 std::string status(const void* game) {
