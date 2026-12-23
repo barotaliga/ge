@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
+#include "shooters_edge/rtcw/net/rtcw_packs.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
 
 namespace shooters_edge::net {
@@ -49,12 +50,6 @@ constexpr Lens kLens;
 constexpr int32_t kEventCount = 0x300;  // turned each time, so the same event twice is seen
 constexpr char kToServer = '\x01';      // a scene's word on its way through the drawn stream
 constexpr std::string_view kOver = "endgame";
-
-bool counts_as_read(std::string_view name) {
-  constexpr std::string_view kBesides[] = {".shader", ".txt", ".cfg", ".menu", ".script", ".arena"};
-  return std::none_of(std::begin(kBesides), std::end(kBesides),
-                      [name](std::string_view end) { return name.ends_with(end); });
-}
 
 int8_t step_of(int units, int32_t most) {
   const float share = std::clamp(float(units) / kKeys.full, -1.0f, 1.0f);
@@ -418,12 +413,6 @@ bool RtcwRemoteGame<kRelease>::ahead(Remote& r, Q& q, bool /*fresh*/, double wal
 }
 
 }  // namespace
-
-const ge::gen3::PackGame kRtcwPackGame{.server_program = {},
-                                       .client_program = {},
-                                       .menus_program = {},
-                                       .stock = &rtcw_stock_pack,
-                                       .read_counts = &counts_as_read};
 
 RtcwRemote& rtcw_remote(Remote& r) {
   return *static_cast<RtcwRemote*>(remote_state(r, rtcw_net_module));

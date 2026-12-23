@@ -27,6 +27,8 @@ constexpr float kPlatformAt = 24;      // a moving platform this near a ride's s
 // across: centres within 32 across, the feet from 24 under the item's floor to 72 over it), or
 // left behind once past its node and this far from it.
 constexpr float kViaTouch = 32, kViaUnder = 24, kViaOver = 72, kViaPast = 64;
+// The last node of a route, on a mover he stands on: arrived within this of it, units.
+constexpr float kAboardGoal = 64;
 
 }  // namespace
 
@@ -45,7 +47,10 @@ bool reached(const Pilot& p, const PilotSense& s, int32_t n) {
   if (b.ride >= 0) return s.origin.z >= b.origin.z - kRideArrive;
   // A node on a plat: anywhere on its top (stepped onto, the player is on it; late hands
   // circling its node let it leave without him); a door's, near it.
-  if (b.mover >= 0 && aboard(p, s, b.mover)) return true;
+  // The place he was sent to on a wide one is near its node still: e1m3's lift is 270 across, and
+  // he stood at its near end, done, with the button he was sent to press at the far one.
+  if (b.mover >= 0 && aboard(p, s, b.mover))
+    return n != p.route.back() || across(s.origin, b.origin) <= kAboardGoal;
   if (across(s.origin, b.origin) > p.set.arrive) return false;
   const float dz = s.origin.z - b.origin.z;
   if (b.mover >= 0) return on_mover_top(p, s, b.mover);
@@ -117,6 +122,12 @@ bool passed(const Pilot& p, const PilotSense& s, size_t k) {
   return reached(p, s, b);
 }
 
+// A walk that no mover carries: a door may stand in it, nothing is ridden.
+bool doorway(const NavGraph& g, int32_t a, int32_t b, const NavLink& l) {
+  return l.kind == NavKind::walk && !l.teleport && l.stop < 0 && node(g, a).ride < 0 &&
+         node(g, b).ride < 0 && node(g, a).stop < 0 && node(g, b).stop < 0;
+}
+
 // On a level walk on through its end (an overshoot off a drop, a corner cut), the next link's
 // line is nearer the player than this one's: it is on the next link already.
 bool nearer_on(const Pilot& p, const PilotSense& s) {
@@ -128,12 +139,17 @@ bool nearer_on(const Pilot& p, const PilotSense& s) {
   if (!s.onground && !swum) return false;
   const NavLink* l = link_of(g, a, b);
   const NavLink* l2 = link_of(g, b, c);
-  if (!l || !l2 || l->mover >= 0 || !through(*l2) || !level(g, b, c, p.set.slopes) ||
+  // Through a doorway (its links carry the door): past the node, the door was open. Turned back for
+  // it when a new goal was planned from the node behind him, he stood in a timed door as it shut.
+  const bool doored =
+      l && l2 && (l->mover >= 0 || l2->mover >= 0) && doorway(g, a, b, *l) && doorway(g, b, c, *l2);
+  if (!l || !l2 || (!doored && (l->mover >= 0 || !through(*l2))) || !level(g, b, c, p.set.slopes) ||
       leaps(l->kind) || l->kind == NavKind::script)
     return false;
   const float here = off_segment(s.origin, node(g, a).origin, node(g, b).origin);
   float f = 0;
   const float there = off_segment(s.origin, node(g, b).origin, node(g, c).origin, &f);
+  if (doored && f <= 0) return false;
   return there + 1 < here && (swum || on_height(s, node(g, b).origin, node(g, c).origin, f));
 }
 

@@ -1647,6 +1647,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     out.hardened =
         sb::nav_harden_jumps(out.world, out.move, graph, risk, 0.9f, 2, 192, 48, out.movers);
   }
+  sb::nav_mark_tight_jumps(out.world, graph);
   sb::nav_cut_shafts(out.world, out.move, graph, out.movers);
   // THE GAP TRICKS (the book's): people's speed jumps over a pit as jump links at a hopper's
   // speed, landing where a way back on foot leads to the main part; after the hardening, which

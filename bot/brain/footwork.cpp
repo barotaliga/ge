@@ -259,11 +259,18 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
         cmd.side = route_s;
         f.press_note = "arming";
       }
+      // RUNNING FOR A BOX (heal_run.hpp), weak: the same.
+      const bool healing = f.heal_item >= 0 && f.mode == FightMode::retreat && routing;
+      if (healing) {
+        cmd.forward = route_f;
+        cmd.side = route_s;
+        f.press_note = "heal-run";
+      }
       // THE MONSTER'S REACH (BotArsenal::keep_off): one that bites or leaps (a dog, a fiend, a
       // knight's sword) is fought backing off while it is nearer than its reach, as a person
       // keeps a dog off with the shotgun, whatever the route or the press says.
-      if (in_sight && f.arsenal->keep_off != nullptr && f.bot.target > s.sv.set.maxclients &&
-          f.bot.target < s.sv.num_edicts) {
+      if (!healing && in_sight && f.arsenal->keep_off != nullptr &&
+          f.bot.target > s.sv.set.maxclients && f.bot.target < s.sv.num_edicts) {
         const sh::Edict& foe = s.sv.edicts[static_cast<size_t>(f.bot.target)];
         float keep = foe.modelindex > 0 && static_cast<size_t>(foe.modelindex) < s.models.size()
                          ? f.arsenal->keep_off(s.models[static_cast<size_t>(foe.modelindex)])
