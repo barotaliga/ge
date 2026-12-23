@@ -290,7 +290,9 @@ void net_frame(void* g, int64_t now_us) {
   }
   if (!game.net->killed) {  // `killserver`: no heartbeats until the next map
     std::vector<cp::MasterSend> out;
-    cp::masters_frame(game.masters, now_s, 0, q2_status_text(*game.net), true, out, game.net->log);
+    cp::masters_frame(
+        game.masters, now_s, 0, [&] { return q2_status_text(*game.net); }, true, out,
+        game.net->log);
     masters_send(game, out);
   }
   step_map_repo_index(game.repo_index, game.repo, now_s);

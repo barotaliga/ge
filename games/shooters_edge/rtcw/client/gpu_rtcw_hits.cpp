@@ -24,7 +24,8 @@ namespace g3 = ge::gen3;
 
 constexpr size_t kMostPoints = 4096;
 constexpr uint32_t kFlats = 192;  // rings and streaks on a frame
-constexpr uint32_t kFlatFaces[6] = {0, 1, 2, 0, 2, 3};
+// The corners go round clockwise seen from above; a front face is the other way about.
+constexpr uint32_t kFlatFaces[6] = {0, 2, 1, 0, 3, 2};
 constexpr float kFlatSt[4][2] = {{0, 0}, {0, 1}, {1, 1}, {1, 0}};
 
 constexpr std::array<std::string_view, kRtcwMarkKinds> kMarkPictures = {"gfx/damage/bullet_mrk",
@@ -54,6 +55,7 @@ void put_flat(const g3::MeshList::Open& open, const float (&corners)[4][3],
     std::copy_n(corners[v], 3, to.pos);
     std::copy_n(faces, 3, to.nrm);
     std::copy_n(kFlatSt[v], 2, to.st);
+    std::fill_n(to.rgba, 4, uint8_t{255});
   }
   std::copy_n(kFlatFaces, 6, open.indices.begin());
 }

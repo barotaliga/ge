@@ -268,6 +268,7 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
   c.placed = chunks;
   c.moves.assign(std::max<size_t>(m.models.size(), 1), {0, 0, 0, 0});
   c.turns.assign(c.moves.size(), {0, 0, 0, 1});
+  c.moved_models.assign(c.moves.size(), 0);
   c.moved = false;
   const size_t n = std::max<size_t>(chunks.size(), 1);
   c.chunk_buf = r::make_buffer(device, "bsp.cull.chunks", n * sizeof(GpuChunk), BU::Storage);
@@ -304,8 +305,85 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
   c.group = r::make_group(device, "bsp.cull", c.layout,
                           {c.params, c.chunk_buf, c.pvs, c.src, c.dst, c.words, c.args});
   c.seen.clear();
+  for (BspCull::Set& set : c.sets) set.held = false;
   c.bits.assign(3 * ((n + 31) / 32), 0);
 }
+
+namespace {
+
+// The set (`seen`, the first row of `bits`, `in_set`): the one kept when it is this frame's.
+void make_set(BspCull& c, const Scene& scene, const float p[3], bool pvs,
+              std::span<const uint8_t> areas, bool into_water, bool no_world) {
+  const Map& m = scene.map;
+  BspCull::SetKey& k = c.asked;
+  k.leaf = pvs ? c.eye_leaf : ~0u;
+  k.also = pvs && !m.leaves.empty() ? second_view_leaf(m, p, c.eye_leaf) : ~0u;
+  k.pvs = pvs;
+  k.into_water = into_water;
+  k.no_world = no_world;
+  k.areas.assign(areas.begin(), areas.end());
+  k.removed.resize(c.moves.size());
+  for (size_t mi = 0; mi < c.moves.size(); ++mi) k.removed[mi] = c.moves[mi][3] > 0.5f;
+  BspCull::Set& set = c.sets[pvs ? 1 : 0];
+  if (!set.held || !(k == set.of)) {
+    if (m.leaves.empty() || (!pvs && areas.empty())) {
+      set.seen.assign(m.surfaces.size(), 1);
+    } else {
+      if (into_water && pvs && !c.into_water_made) {
+        see_into_water(m, &c.into_water);
+        c.into_water_made = true;
+      }
+      potentially_visible(
+          m, k.leaf, &set.seen, areas, k.also,
+          into_water ? std::span<const uint8_t>(c.into_water) : std::span<const uint8_t>{});
+    }
+    set.bits.assign(c.bits.size() / 3, 0u);
+    set.in_set = 0;
+    for (uint32_t i = 0; i < c.chunks; ++i) {
+      const uint32_t s = c.surface[i];
+      const uint32_t mi = c.model[i];
+      if (mi > 0 && mi < k.removed.size() && k.removed[mi] != 0) continue;
+      if (c.world[i] && no_world) continue;
+      if (!c.world[i] || (s < set.seen.size() && set.seen[s])) {
+        set.bits[i / 32] |= 1u << (i % 32);
+        ++set.in_set;
+      }
+    }
+    std::swap(set.of, c.asked);
+    set.held = true;
+  }
+  c.seen.assign(set.seen.begin(), set.seen.end());
+  // The lights' rows start empty: what reaches a face changes every frame.
+  std::fill(std::ranges::copy(set.bits, c.bits.begin()).out, c.bits.end(), 0u);
+  c.in_set = set.in_set;
+}
+
+// The boxes of the brush models moved since the last frame, where they stand now. Faces near one
+// another in the list go in one write, those between them as they are: a write costs the same
+// whatever it holds, and a map's doors and lifts have hundreds of faces.
+void write_moved(gpu::Device& device, BspCull& c) {
+  constexpr uint32_t kGap = 32;  // the most faces between two written to join them
+  std::vector<GpuChunk> run;
+  uint32_t first = 0;
+  const auto flush = [&] {
+    if (!run.empty())
+      device.queue.WriteBuffer(c.chunk_buf, uint64_t{first} * sizeof(GpuChunk), run.data(),
+                               run.size() * sizeof(GpuChunk));
+    run.clear();
+  };
+  for (uint32_t i = 0; i < c.chunks; ++i) {
+    const uint32_t mi = c.model[i];
+    if (mi == 0 || mi >= c.moves.size() || c.moved_models[mi] == 0) continue;
+    if (!run.empty() && i - (first + uint32_t(run.size())) > kGap) flush();
+    if (run.empty()) first = i;
+    for (uint32_t k = first + uint32_t(run.size()); k <= i; ++k) run.push_back(chunk_now(c, k));
+  }
+  flush();
+  std::ranges::fill(c.moved_models, uint8_t{0});
+  c.moved = false;
+}
+
+}  // namespace
 
 void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const double eye[3],
                       bool pvs, std::span<const uint8_t> areas, bool into_water, CullAsks asks) {
@@ -314,40 +392,9 @@ void prepare_bsp_cull(gpu::Device& device, BspCull& c, const Scene& scene, const
   const float p[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
   const Map& m = scene.map;
   c.eye_leaf = m.leaves.empty() ? 0 : leaf_at(m, p);
-  if (m.leaves.empty() || (!pvs && areas.empty())) {
-    c.seen.assign(m.surfaces.size(), 1);
-  } else {
-    if (into_water && pvs && !c.into_water_made) {
-      see_into_water(m, &c.into_water);
-      c.into_water_made = true;
-    }
-    potentially_visible(
-        m, pvs ? c.eye_leaf : ~0u, &c.seen, areas, pvs ? second_view_leaf(m, p, c.eye_leaf) : ~0u,
-        into_water ? std::span<const uint8_t>(c.into_water) : std::span<const uint8_t>{});
-  }
-  std::fill(c.bits.begin(), c.bits.end(), 0u);
-  c.in_set = 0;
-  for (uint32_t i = 0; i < c.chunks; ++i) {
-    const uint32_t s = c.surface[i];
-    const uint32_t mi = c.model[i];
-    if (mi > 0 && mi < c.moves.size() && c.moves[mi][3] > 0.5f) continue;  // removed
-    if (c.world[i] && asks.no_world) continue;
-    if (!c.world[i] || (s < c.seen.size() && c.seen[s])) {
-      c.bits[i / 32] |= 1u << (i % 32);
-      ++c.in_set;
-    }
-  }
+  make_set(c, scene, p, pvs, areas, into_water, asks.no_world);
   if (!asks.moment.empty() || asks.sky) sort_by_light(c, asks);
-  if (c.moved) {
-    // A moving model's boxes where it stands now.
-    for (uint32_t i = 0; i < c.chunks; ++i) {
-      const uint32_t mi = c.model[i];
-      if (mi == 0 || mi >= c.moves.size()) continue;
-      const GpuChunk g = chunk_now(c, i);
-      device.queue.WriteBuffer(c.chunk_buf, uint64_t{i} * sizeof(GpuChunk), &g, sizeof g);
-    }
-    c.moved = false;
-  }
+  if (c.moved) write_moved(device, c);
   device.queue.WriteBuffer(c.pvs, 0, c.bits.data(), c.bits.size() * 4);
   device.queue.WriteBuffer(c.args, 0, c.args_reset.data(), c.args_reset.size() * 4);
   // z: 1 the faces facing the eye only, 2 no frustum.

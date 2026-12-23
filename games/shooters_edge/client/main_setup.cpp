@@ -522,6 +522,7 @@ cl::GameBindings game_bindings(MainEarly& early) {
                             .light_intensity = &picture.light_intensity,
                             .light_lift = &picture.light_lift,
                             .no_glow = &picture.no_glow,
+                            .lamp_glows = &picture.lamp_glows,
                             .q2fx = &picture.q2fx,
                             .q3fx = &picture.q3fx,
                             .chat = &remote.ignore.chat,
