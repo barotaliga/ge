@@ -19,6 +19,7 @@
 #include <utility>
 
 #include "gen3/oob.hpp"
+#include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
@@ -173,13 +174,15 @@ int32_t flight_sound(DemoState& s, const Play& p, const Entity& e) {
 }
 
 // What drawn effects are heard as, and the darkness when a ghost reaches the player.
-void effects_heard(DemoState& s, Play& p, const RtcwEffectsTold& told) {
-  for (const RtcwEffectSound& sound : told.sounds) {
+void effects_heard(DemoState& s, Play& p) {
+  const RtcwEffectsTold told = rtcw_take_effects_told();
+  s.takes_drawn_once = true;
+  for (const DemoSound& sound : drawn_sounds().take_once()) {
     Entity who;
     who.number = sound.entity;
     Happened h;
     h.who = sound.entity >= 0 ? &who : nullptr;
-    std::copy_n(sound.at.data(), 3, h.at);
+    h.at[0] = sound.origin.x, h.at[1] = sound.origin.y, h.at[2] = sound.origin.z;
     start_sound(s, p, sound.name, RtcwChannel::kAuto, RtcwCueFrom::kEntity, h);
   }
   if (p.release == gc::RtcwRelease::kSingle)
@@ -232,21 +235,6 @@ RtcwBreath breath_told(const DemoState& s) {
   if (rule == s.serverinfo.end()) return RtcwBreath::kInTheCold;
   const int32_t told = g3::packet_number(rule->second);
   return told == 0 ? RtcwBreath::kNone : told == 1 ? RtcwBreath::kInTheCold : RtcwBreath::kAll;
-}
-
-// What hums with no entity of the game's hums from a number no entity has, counted down from the
-// last: the same one for as long as it lasts, unless an entity comes to need it.
-void list_hums(DemoState& s, const Play& p, const RtcwEffectsTold& told) {
-  constexpr int32_t kOldMs = 1000, kNumbers = 256;
-  if (std::abs(p.time_ms - told.hums_ms) > kOldMs) return;
-  for (const RtcwEffectHum& hum : told.hums) {
-    DemoEntity& x = s.entities[size_t(gc::kRtcwMaxEntities) - 3 - size_t(hum.cause % kNumbers)];
-    if (x.present) continue;
-    x.origin = {hum.at[0], hum.at[1], hum.at[2]};
-    x.loop = listed_sound(s, hum.name);
-    x.loop_volume = int(hum.loud * 255);
-    x.present = x.own_drawn = true;
-  }
 }
 
 // The shared state's entities off the snapshot: the map's moving parts are its to draw.
@@ -524,8 +512,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   }
   take_own_events(s, p, ps);
   own_state_heard(s, p, ps);
-  const RtcwEffectsTold effects = rtcw_take_effects_told();
-  effects_heard(s, p, effects);
+  effects_heard(s, p);
   std::bitset<gc::kRtcwMaxEntities> here;
   auto view = std::make_shared<RtcwDemoView>();
   for (const Entity& e : shot.entities) {
@@ -549,7 +536,6 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
   list_entities(s, p, *view);
   guns_heard(s, p, *view);
-  list_hums(s, p, effects);
 
   look(s, p, *view, std::max(frame_ms, 0));
   near_told(p, *view);

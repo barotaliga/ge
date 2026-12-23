@@ -159,12 +159,12 @@ void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
   step_rtcw_hits(hits_, trails, scene.hits, world, now, dice);
   step_rtcw_wrecks(hits_, trails, scene.wrecks, now, dice);
   for (const RtcwMarkAsked& asked : hits_.marks) press(asked, map, now);
-  for (const RtcwEffectSound& heard : hits_.sounds) rtcw_effects_told().hear(heard);
+  for (const RtcwEffectSound& heard : hits_.sounds) rtcw_say(heard);
   if (hits_.struck > 0) {
     const RtcwHead& head = scene.head;
-    rtcw_effects_told().hear({.name = "sound/world/debris_hit.wav",
-                              .at = {head.least[0], head.least[1], head.least[2]},
-                              .entity = head.entity});
+    rtcw_say(RtcwEffectSound{.name = "sound/world/debris_hit.wav",
+                             .at = {head.least[0], head.least[1], head.least[2]},
+                             .entity = head.entity});
     for (int32_t n = 0; n < hits_.struck; ++n)
       rtcw_effects_told().hurt(
           {.whom = head.entity, .by = gc::kRtcwEntityWorld, .what = RtcwEffectBlow::kStone});
