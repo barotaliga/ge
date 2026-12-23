@@ -27,6 +27,10 @@ namespace shooters_edge::server {
 
 struct RtcwGameRules;
 
+// A tesla held on its foes, in single player: how often it strikes, and how far.
+inline constexpr int32_t kRtcwTeslaEveryMs = 200;
+inline constexpr float kRtcwTeslaReach = 800;
+
 struct RtcwFires {
   gc::RtcwFire fire;                                  // its laws are single player's
   std::array<int32_t, kRtcwGameClients> heated_ms{};  // when a flame last met each body
