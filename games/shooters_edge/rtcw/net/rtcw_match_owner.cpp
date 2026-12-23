@@ -36,13 +36,13 @@ void tell_masters(RtcwMatchOwner& owner, RtcwMpServe& serve, int64_t now_us, con
 }  // namespace
 
 void rtcw_owner_bind(RtcwMatchOwner& owner, con::Cvars& cvars) {
-  constexpr int32_t kSilentS = 240;
+  constexpr int32_t kSilentS = 240, kDownloadRate = 42000;
   g3::ServerDefaults ours;
-  ours.pure = false;
+  ours.pure = true;
+  ours.sends = true;
+  ours.download_rate = kDownloadRate;
   ours.timeout_s = kSilentS;
   ours.master_port = kMasterPort;
-  // Packs are neither checked nor sent.
-  ours.without = {"sv_pure", "sv_allowdownload", "sv_download_maxrate"};
   g3::bind_server_settings(cvars, owner.set, ours);
 }
 
@@ -64,6 +64,7 @@ void rtcw_owner_before(RtcwMatchOwner& owner, RtcwMpServe& serve, con::Cvars& cv
                        std::vector<std::string>& said) {
   g3::ServerConfig& end = serve.host.end.config;
   g3::server_settings_apply(owner.set, serve.paused, end);
+  serve.host.end.packs.sends = owner.set.sends;
   const auto& rules = serve.rules.set;
   const auto lives = cvars.find("g_maxlives");
   const auto holds = cvars.find("g_noTeamSwitching");

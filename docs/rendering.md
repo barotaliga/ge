@@ -1583,6 +1583,9 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
   panel's. A Quake III Arena sky with no light picture has its sun's colour.
 - **Carried off** (a teleporter, a new life): a figure or a held weapon more than 3 m from where it
   was a frame ago takes the new place's lamps at once; one that walks fades from lamp to lamp.
+- **Lava lights its room as it moves** (`level_lava_glows`): each piece of a pool the field knows
+  (`relight::Field::glows`) at the brightness of the lake there as drawn, a frame behind, within 45 m of
+  the eye. The average is 1, so a pool gives what it gave; it takes no guest's place.
 - **The view asks for less.** With one view in the frame, the moving lights ask fewer rays of the
   walls out of it (`prepare_relight`'s `seen`); a teleporter's view is a second one, so all are asked.
 - **A game's own lights** (a Quake III Arena gun's flash, its rockets, a quad's glow) are told as a

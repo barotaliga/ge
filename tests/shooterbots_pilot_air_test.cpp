@@ -11,6 +11,7 @@
 #include <string>
 
 #include "bot/brain/pilot.hpp"
+#include "bot/brain/pilot_step_parts.hpp"
 #include "check.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -111,4 +112,40 @@ TEST(a_flight_turned_onto_its_target_keeps_its_speed) {
   CHECK_MSG(led_speed < speed * 0.5f, "the led view kept " + std::to_string(led_speed) +
                                           " units/s: the test no longer "
                                           "shows the brake it guards against");
+}
+
+TEST(a_landing_before_a_jump_that_turns_off_is_braked_as_he_comes_down) {
+  sb::NavGraph g;
+  g.nodes.resize(1);
+  sb::Pilot p;
+  sb::pilot_init(p, g, sb::PilotSettings{}, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+  sb::PilotSense s;
+  s.origin = {90, 0, 26};
+  s.velocity = {300, 0, -250};
+  const sh::Vec3f land{100, 0, 24}, ahead{300, 0, 24}, aside{100, 200, 24};
+  sb::pilot_parts::Want w;
+  CHECK(!sb::pilot_parts::lands_to_turn(p, s, land, ahead, 13, w));  // straight on: keeps his run
+  CHECK(sb::pilot_parts::lands_to_turn(p, s, land, aside, 13, w));
+  // The keys push against his flight, whatever way he looks.
+  const double yaw = p.yaw / kDeg;
+  CHECK(w.forward * lm::cos(yaw) + w.side * lm::sin(yaw) < -0.9);
+  s.velocity.z = 200;  // rising
+  CHECK(!sb::pilot_parts::lands_to_turn(p, s, land, aside, 13, w));
+}
+
+TEST(a_jump_flown_beside_its_line_steers_back_onto_it_before_a_pillar) {
+  sh::ModelData data = sh::build_brush_model(
+      {box({-512, -512, -64}, {1024, 512, 0}), box({180, 20, 0}, {220, 512, 256})});
+  sh::BrushModel model = data.model();
+  sh::MoveWorld world;
+  sh::client_world(model, nullptr, 0, nullptr, 0, world);
+  sb::PilotSense s;
+  s.world = &world;
+  s.origin = {60, 12, 80};
+  const sh::Vec3f from{0, 0, 24}, to{300, 0, 24};
+  sh::Vec3f aim{300, 0, 24};
+  CHECK(sb::pilot_parts::round_the_wall(s, from, to, aim));
+  CHECK(aim.y == 0 && aim.x > 60 && aim.x < 180);
+  s.origin.y = -12;  // the open side
+  CHECK(!sb::pilot_parts::round_the_wall(s, from, to, aim));
 }

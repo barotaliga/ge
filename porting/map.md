@@ -162,7 +162,6 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/client/rtcw_own_sounds.cpp` | `rtcw/RTCW-SP/src/cgame/cg_playerstate.c`, `cg_ents.c`, `RTCW-MP/src/cgame/cg_view.c` | the player's own pain, fuse, barrels; the time warnings of a match |
 | `games/shooters_edge/rtcw/client/rtcw_play_words.cpp` | `rtcw/RTCW-SP/src/server/sv_ccmds.c` | SV_Map_f SV_LoadGame_f SV_SaveGame's words, as lines for the window's server |
 | `games/shooters_edge/rtcw/client/rtcw_select.cpp` | `rtcw/RTCW-SP/src/cgame/cg_weapons.c`, `cg_ents.c`, `cg_event.c` | CG_NextWeap CG_PrevWeap CG_WeaponBank_f CG_Weapon_f CG_AltWeapon_f CG_LastWeaponUsed_f CG_OutOfAmmoChange CG_FinishWeaponChange CG_DrawWeaponSelect CG_ItemPickup CG_NextItem_f CG_HoldableUsedupChange weapBanks |
-| `games/shooters_edge/rtcw/client/rtcw_sky_haze.cpp` | `rtcw/RTCW-SP/src/renderer/tr_sky.c`, `tr_shade.c`, `tr_main.c`, `tr_world.c` | the fog over the clouds: SetIteratorFog, R_FogOn, MakeSkyVec, SetFarClip |
 | `games/shooters_edge/rtcw/client/rtcw_sound_scripts.cpp` | `rtcw/RTCW-SP/src/cgame/cg_sound.c` | CG_SoundParseSounds CG_SoundPlaySoundScript CG_SoundPickOldestRandomSound |
 | `games/shooters_edge/rtcw/client/rtcw_talk_words.cpp` | `rtcw/RTCW-MP/src/cgame/cg_consolecmds.c` | CG_TellTarget_f CG_TellAttacker_f, and the chat lines messagemode3 and 4 open |
 | `games/shooters_edge/rtcw/client/rtcw_voices.cpp` | `rtcw/RTCW-MP/src/cgame/cg_servercmds.c` | CG_ParseVoiceChats CG_GetVoiceChat CG_VoiceChatLocal CG_VoiceChat |

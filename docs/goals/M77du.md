@@ -20,6 +20,5 @@ Labs: `se-rtcw-interop`
   original's do.
 - One who joins to watch stands exactly where the original puts him and holds no weapon, with no hint.
 
-**Left**: the packs of a match are neither checked (`sv_pure`) nor sent (`sv_allowdownload`);
-`games/shooters_edge/net/gen3_packs_told.hpp` is where both would come from. A client's own hint of
-the knife behind an unaware enemy.
+**Left**: a match's packs, checked and sent, are `M77fh`. A client's own hint of the knife behind
+an unaware enemy.

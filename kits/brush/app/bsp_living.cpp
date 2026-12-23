@@ -324,6 +324,8 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
     device.queue.WriteBuffer(l.places, 0, places.data(), places.size() * sizeof(Place));
   l.boxes = model_boxes(*d.scene);
   l.movers.assign(l.boxes.size(), {});
+  l.glows.clear();
+  l.glow_bodies.clear();
   l.last_s = -1;
 }
 
@@ -354,6 +356,7 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   l.relight.settings.bright = float(o.living_bright);
   l.relight.settings.dark = float(o.living_dark);
   r::set_relight_levels(l.relight, l.levels);
+  r::set_relight_glows(l.relight, l.glows);
   l.figures.clear();
   light_movers(d, view);
 }

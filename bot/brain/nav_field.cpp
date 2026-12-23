@@ -18,8 +18,8 @@ bool same_jumper(const NavJumper& a, const NavJumper& b) {
   return a.rockets == b.rockets && a.grenades == b.grenades && a.scripts == b.scripts &&
          a.escapes == b.escapes && a.gaps == b.gaps &&
          (a.gap_build_s >= 0) == (b.gap_build_s >= 0) && a.level == b.level &&
-         a.extra_s == b.extra_s && a.lip_share == b.lip_share && a.wall_share == b.wall_share &&
-         a.snare_s == b.snare_s;
+         a.extra_s == b.extra_s && a.lip_share == b.lip_share && a.tight_s == b.tight_s &&
+         a.wall_share == b.wall_share && a.snare_s == b.snare_s;
 }
 
 bool fires(const NavErrand& e, int32_t ent) {

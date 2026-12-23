@@ -43,10 +43,12 @@ struct Owned {
 
 }  // namespace
 
-TEST(a_match_server_starts_with_its_own_patience_and_checks_no_packs) {
+TEST(a_match_server_starts_with_its_own_patience_and_checks_packs) {
   Owned o;
   CHECK(o.with().timeout_ms == 240000);
-  CHECK(o.cvars.find("sv_pure") == nullptr && o.cvars.find("sv_allowdownload") == nullptr);
+  CHECK(o.owner.set.pure && o.serve.host.end.packs.sends);
+  CHECK(o.serve.host.end.config.download_rate == 42000);
+  CHECK(o.cvars.find("sv_dl_maxrate") == o.cvars.find("sv_download_maxrate"));
   CHECK(cn::rtcw_owner_frame_ms(o.owner) == 50);
   CHECK(o.with("sv_timeout", "12").timeout_ms == 12000);
   CHECK(o.with("sv_lanforcerate", "0").lan_force_rate == false);
