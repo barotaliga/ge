@@ -27,9 +27,9 @@ constexpr float kLeastLight = 0.25f;
 constexpr double kLieAboveM = 0.05;  // the light read this far over where a case lies
 
 // The map's light on what is under `at` (engine metres).
-void light_under(const WorldDraw& f, const double at[3], float rgb[3]) {
+void light_under(WorldDraw& f, const double at[3], float rgb[3]) {
   if (lit_living(f)) {
-    living_at(*f.bsp.living, at, nullptr, rgb);
+    living_light_at(f, at, nullptr, rgb);
     return;
   }
   const float p[3] = {float(at[0] / ge::brush::kUnitM), float(at[2] / ge::brush::kUnitM),
@@ -37,7 +37,7 @@ void light_under(const WorldDraw& f, const double at[3], float rgb[3]) {
   ge::brush::light_below(f.probe, f.scene.map, p, rgb);
 }
 
-void light_case(const WorldDraw& f, gr::CasingFlight& flight) {
+void light_case(WorldDraw& f, gr::CasingFlight& flight) {
   double at[3], way[3];
   gr::casing_at(flight.record, 1e3, at, way);  // where it lies for good
   if (flight.landing_count > 0 && (flight.record.arc_count & gr::kCasingFalls) != 0)

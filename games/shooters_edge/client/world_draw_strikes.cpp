@@ -117,7 +117,7 @@ void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
       for (size_t k = 0; k < 3; ++k) s.wall[k] = c[k];
     }
     if (living) {
-      living_at(*f.bsp.living, s.at, s.normal, s.light);
+      living_light_at(f, s.at, s.normal, s.light);
     } else if (s.light[0] < 0) {
       const float p[3] = {float(s.at[0] / ge::brush::kUnitM), float(s.at[2] / ge::brush::kUnitM),
                           float(s.at[1] / ge::brush::kUnitM)};

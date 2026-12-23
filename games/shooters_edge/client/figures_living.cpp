@@ -293,8 +293,10 @@ void living_at(const ba::BspLiving& world, const double at[3], const double* nor
   double from[3] = {at[0], at[1], at[2]};  // off the face, which would shade its own point
   if (normal != nullptr)
     for (int k = 0; k < 3; ++k) from[k] += normal[k] * kOffFaceM;
-  const rl::BodyLight b =
-      rl::light_body(map.field, map.world.scene, map.tree, from, kOffFaceM / 2, world.levels, {});
+  // A puff or a mark is no figure: fewer rays round it, and the lamps too far to be told left out.
+  constexpr rl::BodySpec kSpeck = {.rays = 12, .faint = 0.03};
+  const rl::BodyLight b = rl::light_body(map.field, map.world.scene, map.tree, from, kOffFaceM / 2,
+                                         world.levels, {}, kSpeck);
   double sum[3] = {0, 0, 0}, level = 0;
   for (size_t side = 0; side < 6; ++side) {
     const double turned = normal == nullptr ? 0 : normal[side / 2] * (side % 2 == 0 ? 1 : -1);

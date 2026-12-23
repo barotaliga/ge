@@ -24,7 +24,7 @@
 // ge:keywords bsp brush liquids water lava slime body volume hull v2 add_bsp_liquids
 // ge:keywords pool-site pool_site wind-exposure shelter still-pool depth room-light light_rooms
 // ge:keywords water-pace pool-pace r_water_speed relay_liquid_pace slow-water
-// ge:keywords pool_in_view pool_may_show pool_surface mirror-pick
+// ge:keywords pool_in_view pool_may_show pool_surface pool_in_set mirror-pick
 // ge:skill brush water render
 #pragma once
 
@@ -241,16 +241,20 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
 // the top's box); -1 in the air or in lava or slime. render/water.hpp's `prepare_water` takes it.
 int eye_water_body(const Map& map, const LiquidWorld& world, const double eye[3]);
 // What the map alone says of a pool's surface: the plane y = `level` over `box` (x0, z0, x1, z1,
-// m). Made once a pool (it asks every leaf of the map) and kept for the two below, asked each
-// frame.
+// m). Made once a pool (it asks every leaf of the map) and kept for those below, asked each frame.
 struct PoolSurface {
   static constexpr int kSide = 10;  // samples a side
   std::array<float, 4> box = {};
   double level = 0;
-  std::vector<int32_t> clusters;                        // of the leaves at it, once each
+  std::vector<int32_t> clusters;  // of the leaves at it and in the air over it, once each
   std::array<uint8_t, size_t{kSide} * kSide> wet = {};  // 1 where a sample is over the liquid
 };
-PoolSurface pool_surface(const Map& map, const float box[4], double level);
+// `air`: how far over it what is drawn with it stands (a lava's shimmer, what it throws up), m.
+PoolSurface pool_surface(const Map& map, const float box[4], double level, double air = 0);
+// Whether a leaf at the pool's surface or in its air is in the potentially visible set of `eye`
+// (engine metres): false, and a wall stands between, whole. True where the map has no visibility
+// or the eye is in none of its leaves.
+bool pool_in_set(const Map& map, const PoolSurface& pool, const double eye[3]);
 // Whether a pool can be on screen at all: false only when its box lies wholly past a side of the
 // view, or no leaf at its surface is in the eye's potentially visible set. A frame that shows no
 // pool draws no mirror.

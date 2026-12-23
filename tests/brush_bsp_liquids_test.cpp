@@ -131,6 +131,22 @@ TEST(a_pool_past_the_views_side_or_out_of_the_visible_set_may_not_show) {
   }
 }
 
+TEST(a_pool_is_in_the_set_of_an_eye_that_sees_the_air_over_it) {
+  br::Map m = fixture_scene().map;
+  const float box[4] = {2, -19, 14, -8};
+  const double kDown = -2;  // m: a level under the floor, the pit's air over it
+  CHECK(ba::pool_surface(m, box, kDown, 6).clusters.size() >=
+        ba::pool_surface(m, box, kDown).clusters.size());
+  const ba::PoolSurface pool = ba::pool_surface(m, box, 0, 3);
+  CHECK(ba::pool_in_set(m, pool, kEye));
+  if (m.clusters > 0) {
+    std::fill(m.pvs.begin(), m.pvs.end(), uint8_t{0});
+    CHECK(!ba::pool_in_set(m, pool, kEye));
+  }
+  m.clusters = 0;  // no visibility: everything may be seen
+  CHECK(ba::pool_in_set(m, pool, kEye));
+}
+
 TEST(a_pools_air_stands_over_its_liquid_and_not_over_the_floor_round_it) {
   // Niclas, 2026-12-17 (e1m1): "the slime fog rises up THROUGH FLOOR". The pit's leaf made slime,
   // its top at the room's floor (0 m), and a pool's box reaching well past the pit: the air's

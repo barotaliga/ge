@@ -375,7 +375,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   static constexpr float kMarkShare = 0.3f;
   f->models.room_light = [w = f.get()](const double at[3], const double* normal, float light[3]) {
     if (!lit_living(*w)) return false;
-    living_at(*w->bsp.living, at, normal, light);
+    living_light_at(*w, at, normal, light);
     for (int k = 0; k < 3; ++k) light[k] *= kMarkShare;
     return true;
   };

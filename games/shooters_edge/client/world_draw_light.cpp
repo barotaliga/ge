@@ -1,10 +1,11 @@
 // THE LIGHT ON WHAT IS DRAWN BESIDE THE MAP'S FACES (world_draw_internal.hpp): smoke, trails,
 // ash and the gas of a blast under water, lit as the walls round them are: by the living light
-// where the map is lit by it (r_living), else by the lightmap under them. Smoke asks every frame,
-// so the living light is read once for a place half a metre wide and kept a second.
+// where the map is lit by it (r_living), else by the lightmap under them. Smoke asks every frame
+// and a shot's pellets, cases, chips and marks ask by the dozen, each a ray into the map for every
+// lamp near: so the living light is read once a place and kept.
 //
 // ge:summary The room's light at a point for smoke, trails and gas, living or off the lightmaps
-// ge:keywords light_at gas_light_at as_faces_lit lit_living smoke-light living-light black-smoke
+// ge:keywords light_at gas_light_at as_faces_lit lit_living living_light_at smoke-light black-smoke
 // ge:skill render shooter
 // ge:test tests/shooters_edge_living_test.cpp
 #include <algorithm>
@@ -24,27 +25,52 @@ bool lit_living(const WorldDraw& f) { return f.has_map && ba::living_now(f.bsp, 
 
 namespace {
 
-constexpr double kLitCellM = 0.5, kLitCellS = 1;  // a place's light is read again this often
-constexpr size_t kLitCells = 512;
+constexpr double kLitCellS = 2;                       // a place's light is read again this often
+constexpr double kAirCellM = 0.5, kFaceCellM = 0.25;  // a place's side: in the air, on a face
+constexpr double kNormalSteps = 2;                    // the ways a face turns told apart, a half
+constexpr size_t kLitCells = 1024;
+constexpr int kAirReads = 1;  // places in the air read a frame, where a neighbour's will do
 constexpr float kSkyStepU = 32;
 constexpr int kSkySteps = 128;  // 4096 units up
 
-// The living light smoke at `e` hangs in: read once for all that hangs there.
-void smoke_light(WorldDraw& f, const double e[3], float lit[3]) {
+}  // namespace
+
+void living_light_at(WorldDraw& f, const double e[3], const double* normal, float lit[3]) {
   const ba::BspLiving& world = *f.bsp.living;
   if (f.lit_cells_of != world.light.get() || f.lit_cells.size() > kLitCells) f.lit_cells.clear();
   f.lit_cells_of = world.light.get();
-  uint64_t key = 0;
+  const double side = normal != nullptr ? kFaceCellM : kAirCellM;
+  uint64_t key = 0;  // the way it faces in 7 bits (124: none, the air), then 19 a coordinate
   for (int k = 0; k < 3; ++k)
-    key = key << 21 | (uint64_t(int64_t(std::floor(e[k] / kLitCellM))) & 0x1fffff);
-  const auto [it, fresh] = f.lit_cells.try_emplace(key);
-  const double since = world.last_s - it->second.at_s;
-  if (fresh || since < 0 || since > kLitCellS) {
-    living_at(world, e, nullptr, it->second.light);
-    it->second.at_s = world.last_s;
+    key = key * 5 + uint64_t(normal != nullptr
+                                 ? std::lround(std::clamp(normal[k], -1.0, 1.0) * kNormalSteps) + 2
+                                 : 4);
+  for (int k = 0; k < 3; ++k)
+    key = key << 19 | (uint64_t(int64_t(std::floor(e[k] / side))) & 0x7ffff);
+  if (f.lit_read_s != world.last_s) f.lit_reads = 0;
+  f.lit_read_s = world.last_s;
+  auto it = f.lit_cells.find(key);
+  const double since = it == f.lit_cells.end() ? -1 : world.last_s - it->second.at_s;
+  if (since < 0 || since > kLitCellS) {
+    // A blast's smoke comes to a dozen new places at once: past the frame's reads the air takes the
+    // light it had, or its neighbour's, until its own is read.
+    if (normal == nullptr && f.lit_reads >= kAirReads) {
+      for (int n = 0; n < 6 && it == f.lit_cells.end(); ++n) {
+        const uint64_t step = uint64_t{1} << (19 * (n / 2));
+        it = f.lit_cells.find(n % 2 == 0 ? key + step : key - step);
+      }
+    }
+    if (normal != nullptr || f.lit_reads < kAirReads || it == f.lit_cells.end()) {
+      it = f.lit_cells.try_emplace(key).first;
+      living_at(world, e, normal, it->second.light);
+      it->second.at_s = world.last_s;
+      f.lit_reads += normal == nullptr;
+    }
   }
   std::copy_n(it->second.light, 3, lit);
 }
+
+namespace {
 
 // THE LIGHT AT A POINT: the open sky's share (1 when a march straight up the map's tree meets a sky
 // leaf before a solid one) and the lightmap's light on the floor under it, in whites (a luxel of
@@ -58,7 +84,7 @@ gr::BlastLight open_light(WorldDraw& f, const double e[3]) {
                 static_cast<float>(e[1] / ge::brush::kUnitM)};
   float rgb[3];
   if (lit_living(f) && ge::brush::cell_at(m, p) != ge::brush::Cell::solid)
-    smoke_light(f, e, l.lit);
+    living_light_at(f, e, nullptr, l.lit);
   else if (ge::brush::light_below(f.probe, m, p, rgb))
     for (int k = 0; k < 3; ++k) l.lit[k] = 2 * rgb[k];
   const double from[3] = {p[0], p[1], p[2]}, up[3] = {0, 0, 1};
