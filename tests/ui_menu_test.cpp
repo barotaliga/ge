@@ -225,6 +225,7 @@ TEST(a_recipe_presses_keys_by_name_and_reads_the_page) {
   CHECK(!menu_key("sideways", in));
   MenuInput letter;
   CHECK(menu_key("y", letter) && letter.letter == 'y');
+  CHECK(menu_key("3", letter) && letter.letter == '3' && !menu_key("0", letter));
   MenuInput go;
   CHECK(menu_key("enter", go));
   m.input(in);  // PLAY -> OPTIONS

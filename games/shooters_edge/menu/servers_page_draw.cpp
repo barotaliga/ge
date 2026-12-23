@@ -32,8 +32,6 @@ namespace ui = ge::ui;
 namespace gn = ge::net;
 
 constexpr std::string_view kTitle = "SERVERS";
-constexpr std::string_view kHelp =
-    "ENTER JOIN   LEFT/RIGHT/D SORT   F/E/M/P FILTERS   R REFRESH   ESC BACK";
 constexpr std::string_view kSep = "  \xc2\xb7  ";  // a middle dot
 
 std::string fit(const ui::Font& font, std::string_view text, float size, float width) {
@@ -89,6 +87,11 @@ ServersAction ServersPage::input(const ui::MenuInput& given, bool refresh_key) {
         case ServersPress::create:
           door_ = "host";
           return ServersAction::door;
+        case ServersPress::filter:
+          if (b.filter < 0) break;
+          marks_.step(b.filter, con_);
+          rebuild_on_selected();
+          return ServersAction::none;
       }
       break;
     }
@@ -98,11 +101,7 @@ ServersAction ServersPage::input(const ui::MenuInput& given, bool refresh_key) {
     return ServersAction::none;
   }
   if (in.letter != 0 && filter_key(in.letter)) {
-    const int was =
-        selected_ < static_cast<int>(rows_.size()) ? rows_[static_cast<size_t>(selected_)] : -1;
-    build_rows();
-    const auto it = std::find(rows_.begin(), rows_.end(), was);
-    selected_ = it != rows_.end() ? static_cast<int>(it - rows_.begin()) : 0;
+    rebuild_on_selected();
     return ServersAction::none;
   }
   const int n = static_cast<int>(rows_.size());
@@ -111,10 +110,7 @@ ServersAction ServersPage::input(const ui::MenuInput& given, bool refresh_key) {
   if (in.left || in.right) {
     sort_step(in.right ? 1 : -1);
     read_settings();
-    const int was = selected_ < n ? rows_[static_cast<size_t>(selected_)] : -1;
-    build_rows();
-    const auto it = std::find(rows_.begin(), rows_.end(), was);
-    selected_ = it != rows_.end() ? static_cast<int>(it - rows_.begin()) : 0;
+    rebuild_on_selected();
   }
   bool join = in.accept;
   if (in.click || in.pointer_moved) {
@@ -228,10 +224,12 @@ void ServersPage::draw(ui::DrawList& list, int width, int height, const ui::Menu
   }
 
   // The footer: the selected server's facts and players, over the keys.
+  const std::string help = "ENTER JOIN   LEFT/RIGHT/D SORT   " + filter_keys("F/E/M/P", "/") +
+                           " FILTERS   R REFRESH   ESC BACK";
   const float help_base = h - margin;
   const float roster_base = help_base - line * 1.3f;
   const float facts_base = roster_base - line;
-  list.text(small, word, margin, help_base, fit(small, kHelp, word, inner), style.text_dim);
+  list.text(small, word, margin, help_base, fit(small, help, word, inner), style.text_dim);
   const gn::ServerEntry* e =
       selected_ < static_cast<int>(rows_.size())
           ? &list_.entries[static_cast<size_t>(rows_[static_cast<size_t>(selected_)])]
@@ -284,7 +282,10 @@ void ServersPage::draw(ui::DrawList& list, int width, int height, const ui::Menu
     const std::string how =
         filtered
             ? std::to_string(hidden_) + (hidden_ == 1 ? " server answered" : " servers answered") +
-                  " and the filters hide them. F, E, M and P change the filters."
+                  " and the filters hide them. " +
+                  (marks_.filters.empty() ? std::string("F, E, M and P")
+                                          : filter_keys("F, E, M, P", " and ")) +
+                  " change the filters."
         : going ? "On the LAN and at the masters."
         : config_.masters.empty() && config_.own_masters.empty()
             ? "None answered on the LAN. Name masters with sb_masters, or servers with sb_servers."
@@ -338,7 +339,7 @@ void ServersPage::draw(ui::DrawList& list, int width, int height, const ui::Menu
     list.text(small, word * 0.85f, w - margin, bottom + line * 0.8f, more, style.text_dim,
               ui::Align::right);
   }
-  if (small.advance(kHelp, word) > inner)
+  if (small.advance(help, word) > inner)
     problems_.push_back("the keys are wider than the screen at " + std::to_string(width) + "x" +
                         std::to_string(height));
 }
