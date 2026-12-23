@@ -153,8 +153,7 @@ int32_t rtcw_sp_body_take(const RtcwHit& hit, int32_t take) {
 }
 
 int32_t rtcw_armour_keeps(int32_t damage, int32_t armour) {
-  constexpr double kShare = 0.66;
-  return std::min(int32_t(std::ceil(damage * kShare)), armour);
+  return std::min(int32_t(std::ceil(damage * kRtcwArmourShare)), armour);
 }
 
 bool rtcw_sp_blade_proof(RtcwCastCharacter target) {
