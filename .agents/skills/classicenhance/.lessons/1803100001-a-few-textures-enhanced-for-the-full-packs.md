@@ -2,7 +2,7 @@
 title: A few pictures enhanced from a small pack serve the full packs' labs through a linked folder
 date: 2026-12-23
 scope: games/shooters_edge/labs/gpu_se_client_game.cpp, games/shooters_edge/classic/enhance/cache.hpp
-concepts: [cache, set_key, mini-pack, lab, remix, se-client, se-q3-world, before-after]
+concepts: [cache, set-key, mini-pack, lab, remix, se-client, se-q3-world, before-after]
 ---
 
 To see one thing enhanced without enhancing a whole game: write a pack of only the files it needs,

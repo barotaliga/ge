@@ -3,7 +3,8 @@
 // Quake's boxes, small maps, as one surface stood on their middle.
 //
 // ge:summary Tests our own things as Quake III's: by name, one surface, a material; Quake's boxes
-// ge:keywords test q3 own-items q3_read_own_thing cr_items se things-frame material stage item-box q3_read_any_thing
+// ge:keywords test q3 own-items q3_read_own_thing cr_items se things-frame material stage
+// ge:keywords item-box q3_read_any_thing
 // ge:skill render shooter testing
 #include <cmath>
 #include <cstdint>

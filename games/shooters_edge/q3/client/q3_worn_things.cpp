@@ -1,7 +1,8 @@
 // Another game's weapons in Quake III Arena's window: their models read (q3_worn_things.hpp).
 //
 // ge:summary Another game's weapons' models read as one surface each, and found by the slot
-// ge:keywords q3 remix item-box health-box ammo-box sv_wear worn-things mdl md2 one-surface palette-skin smooth-normals
+// ge:keywords q3 remix item-box health-box ammo-box sv_wear worn-things mdl md2 one-surface
+// ge:keywords palette-skin smooth-normals
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_worn_things.hpp"

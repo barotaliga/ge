@@ -36,7 +36,7 @@
 // ge:keywords upscaled texture skin replace renderer atlas cached_rebake gerb rebake bounce
 // ge:keywords cached_picture pictures 2d-art hud menu conchars density
 // ge:keywords cached_sound enhanced-sounds s_upscale any-case cached_skin skin-albedo
-// ge:keywords content_cache GameCaches of_file remix other-game cache-by-file
+// ge:keywords content_cache game-caches of_file remix other-game cache-by-file
 // ge:skill classic classicenhance
 // ge:test tests/classic_enhance_cached_test.cpp
 #pragma once
