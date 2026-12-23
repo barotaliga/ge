@@ -37,6 +37,7 @@
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
+#include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
@@ -62,6 +63,7 @@ constexpr int32_t kMounted = 0x40;  // at a gun on its stand
 constexpr int32_t kLooking = 0x400000, kSmoking = 0x4000000, kBreathes = 0x400;
 constexpr int32_t kHatOff = 0x8000;
 constexpr int32_t kFiring = 0x100;  // the flag of one whose trigger is held
+constexpr int32_t kClients = 64;    // players and the campaign's characters, not bodies left
 constexpr int32_t kLoperStrikes = 0x8, kLoperCharged = 0x10000;  // a loper's flags
 
 struct Size {
@@ -206,6 +208,7 @@ class RtcwThings final : public WorldThings {
   Model lamp_head_, lamp_wreck_, lamp_foot_;                            // a searchlight's
   std::vector<std::pair<const Model*, RtcwSceneModel>> in_hand_;        // the frame's
   std::vector<RtcwWispBody> wisp_bodies_;
+  bool night_ = false;  // the frame is seen through the night scope
   struct Find {
     RtcwSceneGlow glow;
     float at[3] = {};
@@ -572,8 +575,9 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
 
   const float lit[3] = {told.origin[0], told.origin[1], told.origin[2] + kLitOver};
   constexpr float kMapAxes[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-  const ba::EntityLight light =
+  ba::EntityLight light =
       ba::entity_light(f.map->light_grid, *f.look, lit, kMapAxes, list_.lights, 0);
+  if (night_ && told.entity < kClients) rtcw_night_light(light);
   const auto first = static_cast<uint32_t>(list_.size());
   uint32_t cast = 0;
   const std::string* part = nullptr;
@@ -1054,6 +1058,11 @@ void RtcwThings::flash_mounted(const RtcwScene& scene, const RtcwSceneModel& gun
 
 // What the frame's models have about them: a treasure's glow, steam, a plane's propeller and guns.
 void RtcwThings::step_models(const RtcwScene& scene) {
+  for (const RtcwSceneFume& fume : scene.fumes) {
+    RtcwWispBody& body = wisp_bodies_.emplace_back(RtcwWispBody{.entity = fume.entity});
+    auto& spot = fume.black ? body.charred : body.broken;
+    std::ranges::copy(fume.origin, spot.emplace().begin());
+  }
   for (const RtcwSceneModel& told : scene.models) {
     const auto at = models_.find(told.model);
     if (at == models_.end()) continue;
@@ -1144,6 +1153,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   air_.begin();
   finds_.clear();
   wisp_bodies_.clear();
+  night_ = scene->night;
   standing_ = 0;
   now_ms_ = scene->time_ms;
   breath_ = scene->breath;

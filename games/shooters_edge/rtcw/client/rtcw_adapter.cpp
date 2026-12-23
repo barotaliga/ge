@@ -15,6 +15,7 @@
 // - MATERIALS: a map's scripts read with the game's surface words (a multiplayer map, `mp_*`,
 //   without the two the campaign alone reads), compressed pictures offered and on (the game's
 //   default), at a full colour depth.
+// - DRAWN SOUNDS: what its effects hum is heard, and its loops follow their loudness, for good.
 //
 // ge:summary Return to Castle Wolfenstein's adapter: shared parts, its console and crosshairs
 // ge:keywords rtcw rtcw_adapter game-adapter pictures console console-back smoke bigchars
@@ -38,6 +39,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
+#include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_surface_words.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
@@ -148,6 +150,9 @@ void material_options(const GameAdapter&, const SearchPath&, std::string_view ma
   options.compressed_textures = 1;
 }
 
+// The original's effects hum and its loops swell and fade: on for good.
+constexpr DrawnSwitches kDrawn{.hums = true, .loops_follow = true};
+
 const GameAdapter kAdapter{.game = profiles::find_game("rtcw"),
                            .pitch_down = true,
                            .list_mods = parts::list_mods,
@@ -167,7 +172,8 @@ const GameAdapter kAdapter{.game = profiles::find_game("rtcw"),
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,
                            .find_demo = parts::find_demo,
-                           .open_demo = open_recording};
+                           .open_demo = open_recording,
+                           .drawn = &kDrawn};
 
 }  // namespace
 
