@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "core/parallel.hpp"
 
@@ -103,8 +104,8 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
     const Plane line = lines_of(p, scale);
     LabPlanes out = p;
     Plane* to[] = {&out.l, &out.a, &out.b};
-    // A quarter of a texel a step: finer finds nothing new.
-    const float stride = std::max(1.0f, 0.25f * k);
+    // Half a texel a step: finer finds nothing new.
+    const float stride = std::max(1.0f, 0.5f * k);
     const int steps = std::max(1, static_cast<int>(how.along * k / stride));
     each_row(h, [&](int y) {
       for (int x = 0; x < w; ++x) {
@@ -115,7 +116,9 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
         float sum[3] = {p.l.v[i], p.a.v[i], p.b.v[i]}, n = 1;
         for (int side = -1; side <= 1; side += 2) {
           float px = static_cast<float>(x), py = static_cast<float>(y);
-          float tx = f.x.v[i] * static_cast<float>(side), ty = f.y.v[i] * static_cast<float>(side);
+          const float sx = f.x.v[i] * static_cast<float>(side),
+                      sy = f.y.v[i] * static_cast<float>(side);
+          float tx = sx, ty = sy;
           for (int s = 1; s <= steps; ++s) {
             px += stride * tx;
             py += stride * ty;
@@ -123,14 +126,16 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
             const float g = 1.0f - static_cast<float>(s) / static_cast<float>(steps + 1);
             for (int c = 0; c < 3; ++c) sum[c] += g * read(*planes[c], at);
             n += g;
-            // The next step's way, turned to go on forwards; a line that turns hard stops there.
+            // The next step's way, turned to go on forwards; a line that turns hard stops there,
+            // and so does one that has bent too far from where it set out: a straight line is
+            // followed far, a ring only a little.
             const size_t j = at.k[0] > 0.25f   ? at.i[0]
                              : at.k[1] > 0.25f ? at.i[1]
                              : at.k[2] > 0.25f ? at.i[2]
                                                : at.i[3];
             float nx = f.x.v[j], ny = f.y.v[j];
             const float dot = nx * tx + ny * ty;
-            if (std::fabs(dot) < 0.85f) break;
+            if (std::fabs(dot) < 0.85f || std::fabs(nx * sx + ny * sy) < how.straight) break;
             tx = dot < 0 ? -nx : nx;
             ty = dot < 0 ? -ny : ny;
           }
@@ -138,7 +143,7 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
         for (int c = 0; c < 3; ++c) to[c]->v[i] = mix(planes[c]->v[i], sum[c] / n, amount);
       }
     });
-    p = out;
+    p = std::move(out);
     // The shock: every pixel goes to the brighter or the darker side of its edge, a pixel a step.
     const Plane soft = blurred(p.l, how.edge * k);
     const int reach = std::max(1, scale / 4);

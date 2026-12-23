@@ -103,7 +103,8 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
   ground.noise = grain_size(ground.grain);
   for (float& v : ground.noise.v) v *= kFine;
   // The reader draws an edge as soft as it is unsure of its place: smoothed along its line and
-  // pulled together across it. The bumps stay as they were read, which is nearer the truth.
+  // pulled together across it. The bumps stay as they were read: smoothed
+  // along the colour's lines they came out creased where two lines meet.
   redraw_lines(ground.drawing, work);
   crisp(ground.drawing, given, line, work);
   Plane light = grown(r.light, more);

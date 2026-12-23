@@ -30,10 +30,11 @@ Plane lines_of(const LabPlanes& p, int scale);
 
 struct Redraw {
   int passes = 2;
-  float near = 0.55f;   // of a texel: the neighbourhood a line's way is read from
-  float along = 1.8f;   // texels smoothed along a line, each way
-  float edge = 0.42f;   // texels: the blur the shock looks for an edge in
-  float least = 0.03f;  // lightness a texel: a slope below this is shading and stays soft
+  float near = 1.2f;       // of a texel: the neighbourhood a line's way is read from
+  float along = 4;         // texels smoothed along a line, each way, at most
+  float straight = 0.94f;  // the cosine a line may bend by from where it set out
+  float edge = 0.42f;      // texels: the blur the shock looks for an edge in
+  float least = 0.03f;     // lightness a texel: a slope below this is shading and stays soft
 };
 
 void redraw_lines(LabPlanes& p, int scale, const Redraw& how = {});
