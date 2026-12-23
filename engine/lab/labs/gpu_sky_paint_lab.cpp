@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
@@ -34,6 +35,7 @@ namespace {
 
 namespace gl = ge::lab;
 namespace gr = ge::render;
+namespace libm = ge::core::libm;
 namespace ls = ge::lab::liquid_scene;
 using gl::Det;
 constexpr double kDeg = 3.14159265358979 / 180;
@@ -82,10 +84,10 @@ gr::FrameView view_of(const gr::SkyType& type, double heading, double pitch, dou
   v.eye[1] = 12;
   v.heading = heading * kDeg;
   v.pitch = pitch * kDeg;
-  v.fov_y = 2 * std::atan(std::tan(fov * kDeg / 2) * 9 / 16);
+  v.fov_y = 2 * libm::atan(libm::tan(fov * kDeg / 2) * 9 / 16);
   v.near_m = 0.1;
   v.time_s = t;
-  v.sun_elevation = -60 * kDeg * std::cos(hour * 15 * kDeg);
+  v.sun_elevation = -60 * kDeg * libm::cos(hour * 15 * kDeg);
   v.sun_azimuth = hour * 15 * kDeg;
   v.style = type.style;
   return v;
