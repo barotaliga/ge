@@ -219,14 +219,17 @@ struct Feeler {
   // Where his box, let go of over the edge at `at` towards `dir`, comes down a ladder: true with
   // its foot, when there is a ladder under the edge all the way and nothing in between.
   bool rungs(sh::Vec3f at, sh::Vec3f dir, sh::Vec3f& foot) {
-    for (int32_t i = 0; i < kOuts; ++i)
-      if (rungs_out(at, dir, kLeastOut + float(i) * kOutStep, foot)) return true;
+    bool room = true;
+    for (int32_t i = 0; i < kOuts && room; ++i)
+      if (rungs_out(at, dir, kLeastOut + float(i) * kOutStep, foot, room)) return true;
     return false;
   }
-  // The same, let go of `out` from `at`: a shaft may be only a few units deeper than he is.
-  bool rungs_out(sh::Vec3f at, sh::Vec3f dir, float out, sh::Vec3f& foot) {
+  // The same, let go of `out` from `at`: a shaft may be only a few units deeper than he is. `room`
+  // is whether he gets that far out, for where he does not he gets no farther either.
+  bool rungs_out(sh::Vec3f at, sh::Vec3f dir, float out, sh::Vec3f& foot, bool& room) {
     const RtcwTrace over = sweep(at, at + dir * out, kTall);
-    if (over.fraction < 1) return false;
+    room = over.fraction == 1;
+    if (!room) return false;
     const sh::Vec3f off = over.end;
     const auto rung = [&](sh::Vec3f hangs) {
       const RtcwTrace face = sweep(hangs, hangs - dir * (kCell * 3), kTall);

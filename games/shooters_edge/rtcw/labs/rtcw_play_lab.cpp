@@ -172,7 +172,7 @@ bool start(const Level& level, Play& p, std::string& error) {
 
 // The saves he makes on his way, as a person does: in a quiet moment, in fair health, and loaded
 // when he dies. One that he dies from `kTriesOfOne` times is behind him, and he goes further back:
-// by one save more each time, till he gets a step further than he ever was.
+// by two saves the next time, till he gets a step further than he ever was.
 class Saves {
  public:
   int loads = 0;
@@ -201,7 +201,7 @@ class Saves {
     if (kept_.empty()) return false;
     const auto spent = [&] { return kept_.size() > 1 && kept_.back().tries >= kTriesOfOne; };
     if (spent()) {
-      ++setbacks_;
+      setbacks_ = std::min(setbacks_ + 1, kMostBack);
       for (int back = 0; back < setbacks_ && kept_.size() > 1; ++back) kept_.pop_back();
     }
     while (spent()) kept_.pop_back();
@@ -221,6 +221,7 @@ class Saves {
   static constexpr int32_t kSaveEveryMs = 10'000, kSaveQuietMs = 1500, kSaveHurtMs = 60'000;
   static constexpr int32_t kSaveHealth = 50, kSaveLeast = 30, kSecondThoughtMs = 900;
   static constexpr int kTriesOfOne = 4;
+  static constexpr int kMostBack = 2;  // more, and a hard level's end sends him to its start
   struct Kept {
     std::vector<uint8_t> bytes;
     sv::RtcwTester tester;
@@ -416,7 +417,7 @@ const gl::LabSpec kSpec{
         {"map", "escape1", "the campaign's map"},
         {"skill", "1", "the skill, 0 to 3"},
         {"seconds", "1800", "the longest it may take, in level time"},
-        {"loads", "200", "how many times he may die and go on from a save of his"},
+        {"loads", "600", "how many times he may die and go on from a save of his"},
         {"from", "", "\"x y z\": where he is put as the level begins, to look at one part of it"},
         {"step", "0", "the step of the plan he begins with"},
         {"trace", "0",
