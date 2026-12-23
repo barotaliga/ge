@@ -16,9 +16,7 @@
 //   it stands in (`outdoor`: the sun through the sun's shadow maps, render/shadows.hpp, at the
 //   gun's place), and the frame's own LAMPS (render/lights.hpp's clusters, read at the gun's
 //   pixel) when `lamps` is set. Its WARP (render/morph.hpp's MorphWarp) dissolves it in or out
-//   along an axis of the held frame, as a spawn assembles the gun in the player's hands. A vertex
-//   with an ANCHOR (`HeldModel::anchor`) stays out of that share of the placement's `moved_m`, so
-//   an arm reaches from a shoulder that stays put to a gun held elsewhere.
+//   along an axis of the held frame, as a spawn assembles the gun in the player's hands.
 // - THE UNITS: the held light's 1 is a white surface lit white. On the frame's HDR target that is
 //   `white_lux` on a white face (the frame's lux, as the sun's 128 000), or, at 0, the white the
 //   frame's eye adapted to (`white_luminance` in wgsl/frame.wgsl), so a gun in a dim corridor is
@@ -58,8 +56,7 @@
 // ge:keywords white-lux held_candela held_depth_floor create_viewmodel prepare_viewmodel
 // ge:keywords encode_viewmodel encode_viewmodel_resolved cpu-reference flame-hidden warp dissolve
 // ge:keywords material pbr normal-map roughness metalness occlusion reflection set_viewmodel_probe
-// ge:keywords anchor moved_m arm-reach
-// ge:keywords liquid water wading under-water waterline refraction held-liquid wet held-warp spawn
+// ge:keywords liquid water wading under-water waterline held-liquid wet held-warp anchor
 // ge:skill render
 // ge:test tests/render_viewmodel_test.cpp
 #pragma once
@@ -178,7 +175,9 @@ struct GpuHeldDraw {
   float liquid_veil[4];     // the veil; the bend
   float liquid_through[4];  // the share let through, a colour each; the shimmer
   float liquid_at[4];       // the eye's x and z within a metre (the shimmer stays put); 0; 0
-  float moved[4];       // what an anchored vertex stays out of (viewmodel::Placement::moved_m); 0
+  // The placement's set move (viewmodel::Placement::moved_m), which each vertex stays out of by its
+  // anchor's share (viewmodel::HeldModel::anchor), so an arm reaches from a shoulder left in place.
+  float moved[4];
   float last_moved[4];  // a frame ago
 };
 static_assert(sizeof(GpuHeldDraw) == 704, "match viewmodel.wgsl's HeldDraw");
