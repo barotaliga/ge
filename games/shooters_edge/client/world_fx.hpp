@@ -569,6 +569,7 @@ struct FxFrame {
   double apart[4] = {0, 0, 0, 0}, damage[4] = {0, 0, 0, 0};
   std::vector<Placed> models;  // the entities with a model (world_models.hpp)
   int own_entity = 1;          // the player whose eyes these are (FxScene::own), 0 none
+  float held_shown = 1;        // the weapon in hand's warp: the local player's arrival
   // The blood on each wounded body's skin this frame (r_blood), by entity: its wounds' soaked
   // patches and the runs down from them (render/morph.hpp's MorphBlood).
   std::vector<std::pair<int, ge::render::MorphBlood>> bloodied;
@@ -611,7 +612,6 @@ struct FxFrame {
   Placed self;
   // FxState::held as this frame had it (a game's own drawer places its own gun by it); null: none.
   const view::ViewSettings* held = nullptr;
-  float held_shown = 1;      // the weapon in hand's warp: the local player's arrival
   bool rules_blend = false;  // the rules' own tint is what `blend` holds (above)
   bool gore = false;  // r_gore: bursting bodies are torn from their own models (RagdollWorld::gore)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
