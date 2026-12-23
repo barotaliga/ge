@@ -109,7 +109,8 @@ struct Relight {
   // The atlas the pairs are drawn into.
   wgpu::Texture shade_atlas;
   wgpu::TextureView shade_view;
-  std::vector<RelightPair> pairs;  // this frame's
+  std::vector<RelightPair> pairs;     // this frame's
+  std::vector<uint32_t> staged_ways;  // where they stand from each lamp (render/relight_ways.hpp)
   RelightStats stats;
 
   // Its own.

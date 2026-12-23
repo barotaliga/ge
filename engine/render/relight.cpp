@@ -15,6 +15,7 @@
 #include "render/relight_bounce.wgsl.hpp"
 #include "render/relight_guests.hpp"
 #include "render/relight_guests.wgsl.hpp"
+#include "render/relight_ways.hpp"
 
 namespace ge::render {
 
@@ -232,7 +233,8 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   // Made zeroed: no guest, no change of the bounce.
   const uint32_t kept_words = r.settings.max_guest_tiles * kPageSide * kPageSide;
   r.live = make_buffer(device, "relight.live",
-                       (uint64_t{r.tiles} + r.nodes) * 8 + uint64_t{kept_words} * 4,
+                       (uint64_t{r.tiles} + r.nodes) * 8 + uint64_t{kept_words} * 4 +
+                           uint64_t{kRelightPairs} * kRelightWays * 4,
                        BU::Storage | BU::CopySrc);
   r.means = make_buffer(device, "relight.means", uint64_t{r.tiles} * 16 + 16, BU::Storage);
   r.sent = make_buffer(device, "relight.sent", (uint64_t{r.tiles} + r.glows.size()) * 8 + 16,
@@ -269,6 +271,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   u.counts[3] = (r.tiles + r.nodes) * 2;
   u.info[0] = r.tiles * 2;
   u.info[2] = static_cast<uint32_t>(lamps.size());
+  u.info[3] = u.counts[3] + kept_words;
   u.sizes_a[0] = 1.0f / kPagesWidth;
   u.sizes_a[1] = 1.0f / static_cast<float>(pages_h);
   u.sizes_a[2] = 1.0f / kRestWidth;
@@ -431,6 +434,7 @@ void stage_bodies(Relight& r, std::span<const RelightFigure> figures,
 void stage_pairs(Relight& r, std::span<const bake::Light> guests,
                  std::span<const RelightFigure> figures, const uint32_t place[kRelightGuests]) {
   r.pairs.clear();
+  r.staged_ways.clear();
   GpuInfo& u = info_of(r);
   GpuLamp* lamps = lamps_of(r);
   const size_t still = r.still.size();
@@ -465,11 +469,13 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
   std::stable_sort(wishes.begin(), wishes.end(),
                    [](const Wish& a, const Wish& b) { return a.lamp < b.lamp; });
   constexpr uint32_t across = kRelightShadeSide / kRelightShadeTile;
+  uint32_t of = relight::kNone, first = 0;  // the lamp in hand, its first pair
   for (const Wish& w : wishes) {
     const bake::Light& l = w.lamp < still ? r.still[w.lamp] : guests[w.lamp - still];
     const float from[3] = {static_cast<float>(l.pos[0]), static_cast<float>(l.pos[1]),
                            static_cast<float>(l.pos[2])};
     const auto at = static_cast<uint32_t>(r.pairs.size());
+    if (w.lamp == of && at - first >= kRelightWayPairs) continue;
     RelightPair p;
     GpuShade& s = u.shades[at];
     Cone cone;
@@ -484,8 +490,17 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
     s.place[2] = static_cast<float>(p.side) / kRelightShadeSide;
     s.place[3] = 0;
     GpuLamp& g = w.lamp < still ? lamps[w.lamp] : u.guests[place[w.lamp - still]];
-    if (g.shades == 0) g.shades = at;
-    g.shades += 1u << 16;
+    if (w.lamp != of) {
+      of = w.lamp;
+      first = at;
+      r.staged_ways.resize(r.staged_ways.size() + kRelightWays, 0);
+      g.shades = at | static_cast<uint32_t>(r.staged_ways.size() / kRelightWays) << 16;
+    }
+    // As far beside the figure's round as the shader looks for one: relight.wgsl's `reach`, at
+    // most.
+    const double reach = std::clamp(l.radius / (cone.near * cone.tan), 0.02, 0.4);
+    mark_relight_ways(std::span(r.staged_ways).last<kRelightWays>(), cone.axis,
+                      cone.tan * (1 + reach), 1u << (at - first));
     r.pairs.push_back(p);
   }
 }
@@ -537,6 +552,9 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
   u.info[1] = r.stats.jobs;
   device.queue.WriteBuffer(r.info, 0, r.staged_info.data(), r.staged_info.size());
   device.queue.WriteBuffer(r.lamps, 0, r.staged_lamps.data(), r.staged_lamps.size());
+  if (!r.staged_ways.empty())
+    device.queue.WriteBuffer(r.live, uint64_t{u.info[3]} * 4, r.staged_ways.data(),
+                             r.staged_ways.size() * 4);
   if (!r.staged_jobs.empty())
     device.queue.WriteBuffer(r.jobs, 0, r.staged_jobs.data(), r.staged_jobs.size() * 4);
   if (r.changed) {
