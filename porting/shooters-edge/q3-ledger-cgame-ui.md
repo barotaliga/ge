@@ -467,7 +467,7 @@ Every event of the base game, in the order of the game's own list. A figure's vo
 | vis.item.hidden | an item taken | not drawn until it is back | done | `games/shooters_edge/q3/client/q3_scene.cpp` |
 | vis.item.simple | simple items | a flat icon facing the eye in place of the model (`cg_simpleItems`) | done | `cg_simpleItems` (PR 2277): `add_item` in q3_things.cpp draws the icon facing the eye |
 | vis.item.dropped | an item at rest on a slope | a dropped item lies as the ground does, not turning | done | checked against the game: a dropped item turns and bobs as every other item does, as ours does (`q3_things.cpp`) |
-| vis.item.predict | a pickup run ahead | the item vanishes and sounds at once for the player who touches it, before the server says so | done | `games/shooters_edge/q3/net/q3_predict.cpp` (`touch_items`), the item left out of the frame in `q3_remote.cpp` |
+| vis.item.predict | a pickup run ahead | the item vanishes and sounds at once for the player who touches it, before the server says so | done | `games/shooters_edge/q3/net/q3_predict.cpp` (`Q3AheadGame::takes`), the item left out of the frame in `q3_remote.cpp` |
 | vis.power.quad | quad damage on a figure | a blue shell over every part and the weapon, a blue light, the quad's sound with each shot | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_event_sounds.cpp` |
 | vis.power.battlesuit | battle suit on a figure | a golden shell over every part and the weapon | done | `games/shooters_edge/q3/client/q3_things.cpp` |
 | vis.power.invis | invisibility on a figure | the figure drawn as a shimmer alone; no shadow, no name under the crosshair | done | `games/shooters_edge/q3/client/q3_things.cpp`, `q3_crosshair_name.cpp` |

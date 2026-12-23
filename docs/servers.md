@@ -276,7 +276,7 @@ same result as the lock).
 | --- | --- | --- |
 | `sv_hostname` | the server's name in the browser and the lobby (unset: the game's `ServerGame::default_hostname`, else "server") | server info |
 | `sv_description` | a line or two under the name in the browser | server info |
-| `sv_motd` | the message a player sees on joining | server |
+| `sv_motd` | the message a player sees on joining; in the server's info too (`motd`), so a client with `scr_greeting 1` shows it while the level loads | server |
 | `net_ip` | the address to listen on (empty: every interface) | server, latched |
 | `net_port` | the port (the game's default when 0) | server, latched |
 | `sv_maxclients` | players, 1..32; set while a map runs, it becomes the seats at the next map (the game's too, `ServerGame::set_seats`), and stays while a player sits past it | server info, latched |
