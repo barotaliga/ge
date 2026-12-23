@@ -368,6 +368,14 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       wgpu::ColorTargetState none[3] = {colours[0], colours[1], colours[2]};
       for (auto& c : none) c.writeMask = wgpu::ColorWriteMask::None;
       d.p_depth = pipeline("bsp.draw.depth", "vs_modern", kViewDepthEntry, none, depth);
+      // The sky's faces as walls (bsp_sky_wall.hpp): marked where they are the nearest thing, and
+      // their depth alone, put back over the sky.
+      wgpu::ColorTargetState mask_target{};
+      mask_target.format = wgpu::TextureFormat::R8Unorm;
+      const wgpu::ShaderModule mark = gpu::create_shader(device, wgsl::bsp_fix, "bsp.sky.mask");
+      d.p_sky_mask = pipeline("bsp.sky.mask", "vs_modern", "fs_mark", {&mask_target, 1}, equal,
+                              false, &mark);
+      d.p_sky_wall = pipeline("bsp.sky.wall", "vs_modern", kViewDepthEntry, {}, depth);
       wgpu::ColorTargetState rays_target{};
       rays_target.format = kRaysFormat;
       if (traced)

@@ -37,7 +37,7 @@
 // ge:summary A map's lights sorted into lamp, sky, liquid and fill; lamp and accent textures
 // ge:keywords light-sources fill-light handed nearest-source lamp-texture accent fullbright glow
 // ge:keywords sort_lights glow_of palette_glows accent_lights sourced_bake_lights real-source
-// ge:keywords recessed-lamp niche black-wall
+// ge:keywords recessed-lamp niche black-wall widen_sky_lights soft-sky lamp-in-the-sky
 // ge:keywords r_light_sources r_light_accents sky-light lava-light invisible-light
 // ge:skill brush
 // ge:test tests/brush_light_sources_test.cpp
@@ -120,10 +120,22 @@ std::vector<AccentLight> accent_lights(const Map& map, std::span<const TextureGl
 
 // The map's light entities as a bake's lights, each where `sort_lights` puts it: a lamp's where it
 // stands, a handed one at its source, and a fill light softened over kFillSoftM so it throws no
-// sharp shadow (`strength` as bake_light_of's).
+// sharp shadow (`strength` as bake_light_of's). `kinds`: each one's kind, when asked for.
 inline constexpr double kFillSoftM = 2.0;
 std::vector<bake::Light> sourced_bake_lights(const Map& map, std::span<const TextureGlow> glows,
-                                             double strength = 1);
+                                             double strength = 1,
+                                             std::vector<LightSource>* kinds = nullptr);
+
+// THE SKY'S LIGHT AS A SKY GIVES IT (`widen_sky_lights`): a light handed to a sky face stands for
+// the piece of sky round it, so it is made as wide as that piece: no hot spot on the wall beside
+// it, no hard edge under it, no lamp's glint on the floor. As wide as the way is clear along the
+// face (the mean of kSkyWays ways), up to kSkyWideM; and that much stronger that kSkyMeetsM off,
+// about where a room meets it, it gives what it gave as a point.
+inline constexpr double kSkyWideM = 4.0;
+inline constexpr double kSkyMeetsM = 5.0;
+inline constexpr int kSkyWays = 12;
+void widen_sky_lights(const Map& map, std::span<const LightSource> kinds,
+                      std::span<bake::Light> lights);
 
 // THE SOURCED BAKE'S SHARE (`fold_source_gain`): a renderer keeps each face's brightness from the
 // map's own lightmap and takes only colour and direction from a rebake, so the bake from the

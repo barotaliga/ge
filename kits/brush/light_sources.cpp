@@ -367,13 +367,15 @@ std::vector<AccentLight> accent_lights(const Map& map, std::span<const TextureGl
 }
 
 std::vector<bake::Light> sourced_bake_lights(const Map& map, std::span<const TextureGlow> glows,
-                                             double strength) {
+                                             double strength, std::vector<LightSource>* kinds) {
   const std::vector<LightEntity> entities = light_entities(map);
   const std::vector<LightAt> at = lights_at(entities);
   const std::vector<SourcedLight> sorted = sort_lights(map, at, glows);
   std::vector<bake::Light> out;
   out.reserve(entities.size());
+  if (kinds != nullptr) kinds->clear();
   for (size_t i = 0; i < entities.size(); ++i) {
+    if (kinds != nullptr) kinds->push_back(sorted[i].kind);
     LightEntity l = entities[i];
     for (int k = 0; k < 3; ++k) l.pos[k] = sorted[i].at[k];
     bake::Light b = bake_light_of(l, strength);
@@ -381,6 +383,56 @@ std::vector<bake::Light> sourced_bake_lights(const Map& map, std::span<const Tex
     out.push_back(b);
   }
   return out;
+}
+
+void widen_sky_lights(const Map& map, std::span<const LightSource> kinds,
+                      std::span<bake::Light> lights) {
+  const size_t n = std::min(kinds.size(), lights.size());
+  if (std::find(kinds.begin(), kinds.begin() + std::ptrdiff_t(n), LightSource::sky) ==
+      kinds.begin() + std::ptrdiff_t(n))
+    return;
+  const bake::Bvh bvh = sight_bvh(map);
+  for (size_t i = 0; i < n; ++i) {
+    if (kinds[i] != LightSource::sky) continue;
+    bake::Light& l = lights[i];
+    const auto free_way = [&](const V3& way) {
+      bake::Ray r;
+      for (int k = 0; k < 3; ++k) {
+        r.o[k] = float(l.pos[k]);
+        r.d[k] = float(way[size_t(k)]);
+      }
+      r.t_min = 1e-3f;
+      r.t_max = float(kSkyWideM);
+      const bake::Hit h = bake::closest_hit(bvh, r);
+      return h.hit() ? double(h.t) : kSkyWideM;
+    };
+    // The face it hangs from is the nearest thing: the ways run along that.
+    V3 off = {0, 1, 0};
+    double near = kSkyWideM;
+    for (int k = 0; k < 6; ++k) {
+      V3 way = {0, 0, 0};
+      way[size_t(k / 2)] = k % 2 != 0 ? -1 : 1;
+      if (const double d = free_way(way); d < near) {
+        near = d;
+        off = way;
+      }
+    }
+    const V3 up = std::fabs(off[1]) < 0.9 ? V3{0, 1, 0} : V3{1, 0, 0};
+    const V3 along = cross(off, up), across = cross(off, along);
+    double wide = 0;
+    for (int k = 0; k < kSkyWays; ++k) {
+      const double a = 2 * 3.14159265358979323846 * k / kSkyWays;
+      V3 way;
+      for (size_t c = 0; c < 3; ++c)
+        way[c] = along[c] * core::libm::cos(a) + across[c] * core::libm::sin(a);
+      wide += free_way(way) / kSkyWays;
+    }
+    wide = std::max({wide, l.radius, l.core});
+    const double was = std::max(l.radius, l.core), meets = kSkyMeetsM * kSkyMeetsM;
+    const double gain = (meets + wide * wide) / (meets + was * was);
+    for (double& c : l.colour) c *= gain;
+    l.radius = l.core = wide;
+  }
 }
 
 bool fold_source_gain(Rebaked* sourced, const Rebaked& plain) {

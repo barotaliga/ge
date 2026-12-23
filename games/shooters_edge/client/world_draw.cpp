@@ -26,6 +26,7 @@
 #include "brush/app/bsp_fog.hpp"
 #include "brush/app/bsp_living.hpp"
 #include "brush/app/bsp_sky.hpp"
+#include "brush/app/bsp_sky_wall.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/sky_behind.hpp"
@@ -1098,8 +1099,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     }
     // The world without its see-through faces: they are blended in after the models and the
     // flames (encode_extras), which would otherwise be drawn over them from behind.
-    if (f.has_map) ba::encode_bsp(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame, false);
+    // Its sky faces hide the figures behind them: opened for the sky once those are drawn.
+    const bool sky_late = f.has_map && ba::sky_opens_late(f.bsp);
+    if (f.has_map)
+      ba::encode_bsp(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame, false, !sky_late);
     encode_models(f.models, f.pipelines, f.rec, e, f.targets, f.frame);
+    if (sky_late) ba::open_sky(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame);
     if (ao) {  // over the map and its models as drawn, before the sky and what is see-through
       gr::encode_ao(f.ao, f.pipelines, f.rec, e);
       gr::encode_ao_apply(f.ao, f.pipelines, f.rec, e, f.targets.hdr_view);
@@ -1141,6 +1146,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, view, f.staged);
       if (f.has_map) ba::encode_bsp_veil(f.bsp, f.pipelines, f.rec, e, f.targets);
     }
+    if (f.materials)
+      encode_materials_behind(*f.materials, f.pipelines, f.rec, e, f.targets, f.frame);
+    // And closed again: the faces hide what is drawn from here on too. Not under a map's own sky,
+    // which its stages play below where the frame has no surface.
+    if (f.has_map && !map_sky) ba::close_sky(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame);
     if (f.materials)
       encode_materials_over(d, *f.materials, f.pipelines, f.rec, e, f.targets, f.frame);
     const ba::BspDraw* over = f.has_map ? &f.bsp : nullptr;

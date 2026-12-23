@@ -240,6 +240,12 @@ void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w,
                              const ge::brush::app::BspDraw& bsp,
                              const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,
                              wgpu::CommandEncoder& encoder, const ge::render::FrameGroup& frame);
+// What stands behind the map's sky (sky_behind.hpp), where the frame has no surface: before its
+// sky faces are closed (bsp_sky_wall.hpp).
+void encode_materials_behind(const WorldMaterials& w, const ge::gpu::PipelineSet& pipelines,
+                             ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                             const ge::render::FrameTargets& targets,
+                             const ge::render::FrameGroup& frame);
 // The stages over the frame, after its surfaces and its sky.
 void encode_materials_over(ge::gpu::Device& device, WorldMaterials& w,
                            const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,

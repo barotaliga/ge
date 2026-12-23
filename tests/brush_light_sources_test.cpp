@@ -210,6 +210,32 @@ TEST(sourced_bake_lights_shine_from_their_sources) {
   CHECK(b[1].radius == kFillSoftM);
 }
 
+TEST(a_light_of_the_sky_is_as_wide_as_the_sky_round_it) {
+  Map m = room();
+  Entity e;
+  e.pairs = {{"classname", "light"}, {"origin", "32 32 50"}, {"light", "300"}};
+  m.entities.push_back(e);
+  std::vector<LightSource> kinds;
+  const std::vector<ge::bake::Light> was = sourced_bake_lights(m, room_glows(), 1, &kinds);
+  CHECK(kinds.size() == 1 && kinds[0] == LightSource::sky);
+  std::vector<ge::bake::Light> now = was;
+  widen_sky_lights(m, kinds, now);
+  CHECK(now[0].pos[1] == was[0].pos[1]);
+  CHECK(now[0].radius > 2 && now[0].radius <= kSkyWideM);
+  // Beside the sky its light no longer peaks; where a room meets it, it is what it was.
+  const auto falls = [](const ge::bake::Light& l, double d) {
+    const double near = std::max(l.radius, l.core);
+    return l.colour[0] / (d * d + near * near);
+  };
+  CHECK(falls(now[0], 0.5) < 0.5 * falls(was[0], 0.5));
+  CHECK(std::fabs(falls(now[0], kSkyMeetsM) / falls(was[0], kSkyMeetsM) - 1) < 1e-9);
+  // A lamp's is left as small as it is.
+  now = was;
+  kinds[0] = LightSource::lamp;
+  widen_sky_lights(m, kinds, now);
+  CHECK(now[0].radius == was[0].radius);
+}
+
 TEST(fold_source_gain_carries_the_sourced_bakes_brightness_over_the_plain_one) {
   // A row of 9 luxels, all covered but the last, the plain bake even: the sourced bake twice as
   // bright on all of them reads an octave up; half as bright, an octave down.

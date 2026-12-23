@@ -99,8 +99,10 @@ TEST(living_mood_reads_the_lightmap) {
 // The lamps light the fixture's faces, and each lamp follows the level of its style.
 TEST(living_light_of_the_fixture) {
   const Map m = fixture_map();
-  const LivingInput in = input_of(m);
+  LivingInput in = input_of(m);
   CHECK(!in.light.lights.empty());
+  in.sky.assign(in.light.lights.size(), 0);
+  in.sky.back() = 1;  // the last is the sky's
   ge::relight::Spec spec;
   spec.spacing = 0.25;
   spec.lamp_samples = 8;
@@ -129,6 +131,11 @@ TEST(living_light_of_the_fixture) {
   CHECK(levels.size() == in.light.lights.size());
   CHECK(std::fabs(levels[0] - std::pow(0.5f, 2.2f)) < 1e-6f);  // half as bright as shown
   for (size_t i = 1; i < levels.size(); i++) CHECK(levels[i] == 1.0f);
+  // A cloud before the sun: the sky's lamps give the share it lets through, the others all.
+  std::vector<float> clouded;
+  lamp_levels(light, styles, &clouded, 0.75f);
+  for (size_t i = 0; i < levels.size(); i++)
+    CHECK(clouded[i] == levels[i] * (i + 1 == levels.size() ? 0.75f : 1.0f));
 }
 
 // A field is worked out once for one scene and Spec, read back after, and never for another's.
