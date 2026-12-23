@@ -91,9 +91,9 @@ bool has(const gc::RtcwPlayerState& ps, int32_t weapon) {
 }
 
 // Where the thing under `at` comes to him, though it lies on a shelf or behind a rail: his middle
-// less than 40 units from it, to a side or in height.
+// less than 44 units from it along x, less than 36 along y and less than 40 in height.
 RtcwTesterAim in_reach(sh::Vec3f at) {
-  constexpr sh::Vec3f kLow{20, 18, 2}, kHigh{20, 18, -6};
+  constexpr sh::Vec3f kLow{25, 18, 2}, kHigh{25, 18, -6};
   return {at - kLow, at + kHigh};
 }
 
@@ -215,14 +215,15 @@ int32_t worth_having(const Eyes& eyes, const RtcwTester& t, const gc::RtcwPlayer
                        lies.s.density != gc::kRtcwItemSpent;  // no emptied plate
     const bool rounds = (row.kind == gc::kRtcwItemWeapon || row.kind == gc::kRtcwItemAmmo) &&
                         rtcw_tester_short_of(ps, row.tag);
-    const bool wants = mends || rounds || (row.kind == gc::kRtcwItemWeapon && !has(ps, row.tag)) ||
-                       (row.kind == gc::kRtcwItemArmor && ps.stats[gc::kRtcwStatArmor] < 60);
+    const bool guards = row.kind == gc::kRtcwItemArmor && ps.stats[gc::kRtcwStatArmor] < 60;
+    const bool wants =
+        mends || rounds || guards || (row.kind == gc::kRtcwItemWeapon && !has(ps, row.tag));
     if (!wants) continue;
     const sh::Vec3f place = lies.r.origin;
     const bool under_way = i.entity == t.wants;  // he does not waver between two
     const float away = under_way ? 0 : sh::length(place - eyes.eye);
-    // What mends him, and a rocket, he looks for behind what stands about.
-    const bool looks = mends || (rounds && row.tag == gc::kRtcwWeaponPanzerfaust);
+    // What mends or guards him, and a rocket, he looks for behind what stands about.
+    const bool looks = mends || guards || (rounds && row.tag == gc::kRtcwWeaponPanzerfaust);
     const bool near = under_way || (away < kDetour &&
                                     (looks || eyes.to(place + sh::Vec3f{0, 0, 8}).fraction == 1));
     const bool far = ((mends && health < kBadlyHurt) || (rounds && spent)) && away < kFarDetour;
