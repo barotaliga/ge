@@ -234,6 +234,23 @@ void run(gl::Lab& lab) {
   show("molten", "THE ENERGY ROUNDS COOLING", "Plasma, a blaster's bolt and a rail's slug at dusk.",
        "a pool in the round's own colour going through orange and red to dark glass", 4);
 
+  // A gun held on one spot: ten rounds a second for two seconds.
+  for (const char* r : {"round.plasma", "round.bolt"}) {
+    std::vector<gr::Strike> poured;
+    for (int i = 0; i < 20; ++i) {
+      Shot o;
+      o.x = 0.02 * ((i * 7) % 5 - 2);
+      o.y = 0.02 * ((i * 11) % 5 - 2);
+      poured.push_back(aim(kFaces[0], r, o, 140 + static_cast<uint32_t>(i), 0.1 * i));
+    }
+    for (const double t : {1.92, 1.98, 2.5, 4.0})
+      take(poured, eye_on(kFaces[0], 1.6, -0.04), t,
+           "STONE " + std::string(r + 6) + " HELD " + fixed(t, 2) + " S");
+  }
+  show("poured", "ENERGY ROUNDS POURED INTO ONE SPOT", "Twenty rounds, a tenth of a second apart.",
+       "the last round's own colour over one glowing pool; the heat never adds up to a white wall",
+       4);
+
   for (const Face& f : {kFaces[0], kFaces[1], kFaces[2], kFaces[4]})
     for (const double t : {0.06, 0.25, 0.7, 4.0})
       take({aim(f, "round.blast", {}, 5, 0)}, eye_on(f, 3.2, 0.6), t,

@@ -76,7 +76,7 @@ constexpr std::array<StrandLook, 9> kLooks{{
      .rise_mps = 0,
      .wander_m = 0.1f,
      .broken = 0.5f,
-     .glow = {1.0f, 0.6f, 0.14f},
+     .glow = {1.0f, 0.38f, 0.05f},
      .glow_keys = 3.0f,
      .glow_s = 0.04f,
      .glow_m = 0.018f,

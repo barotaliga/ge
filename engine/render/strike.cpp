@@ -137,7 +137,7 @@ constexpr std::array<StrikeRound, 9> kRounds{{
      .throws = 0.35f,
      .speed = 4,
      .hard = 0.4f,
-     .heat_k = 2000,
+     .heat_k = 1750,
      .heat_s = 1.5f,
      .melt = 1,
      .glow = {0.25f, 0.55f, 1.0f},
