@@ -4,20 +4,22 @@
 // ge:keywords rtcw return-to-castle-wolfenstein figure motion step_rtcw_motion swing clip-speed
 // ge:skill assets
 // ge:test tests/rtcw_figure_motion_test.cpp
-#include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_motion.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <string>
 
 #include "shooters_edge/rtcw/defs/rtcw_anim_play.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 
-namespace shooters_edge::client {
+namespace ge::classic {
 
 namespace {
 
-namespace gc = ge::classic;
-namespace g3 = ge::gen3;
+namespace g3 = gen3;
 
 constexpr int32_t kLastFrame = 0x2;  // it lies on its clip's last frame
 constexpr int32_t kFires = 0x100, kFired = 0x40000000;
@@ -25,46 +27,44 @@ constexpr int32_t kTurnsWhole = 0x800000, kForcedTurn = 0x200000;
 constexpr uint32_t kIdle = 1U << 1U, kIdleCrouched = 1U << 2U;  // the script's movetypes
 constexpr int32_t kForgotten = 1000;
 
-const gc::RtcwClip* clip_of(const gc::RtcwFigure& look, int32_t playing) {
-  const auto n = static_cast<size_t>(playing & (gc::kRtcwAnimToggle - 1));
+const RtcwClip* clip_of(const RtcwFigure& look, int32_t playing) {
+  const auto n = static_cast<size_t>(playing & (kRtcwAnimToggle - 1));
   return look.has_table && n < look.table.clips.size() ? &look.table.clips[n] : nullptr;
 }
 
 // The clip its feet play as the legs turn under it, or what the game says they do.
-int32_t feet_of(const RtcwFigureMotion& m, const RtcwSceneFigure& told,
-                const gc::RtcwFigure& look) {
+int32_t feet_of(const RtcwFigureMotion& m, const RtcwFigureTold& told, const RtcwFigure& look) {
   constexpr int32_t kNoShuffle = 0x100000, kCrouched = 0x20, kGunned = 0x40;
   if (m.legs_way == 0 || told.dead || (told.flags & kNoShuffle) != 0 || look.script.items.empty())
     return told.legs_anim;
-  gc::RtcwAnimNow now;
+  RtcwAnimNow now;
   const auto bit = [&now](size_t cond, int32_t n) {
     now.value[cond][static_cast<size_t>(n / 32)] = 1U << static_cast<uint32_t>(n % 32);
   };
-  bit(gc::kRtcwCondWeapons, std::clamp(told.weapon, 0, 63));
+  bit(kRtcwCondWeapons, std::clamp(told.weapon, 0, 63));
   // A multiplayer server tells no movetype: what its legs' clip is played for stands in.
-  const gc::RtcwClip* legs = clip_of(look, told.legs_anim);
-  if (look.script.release == gc::RtcwRelease::kSingle)
-    bit(gc::kRtcwCondMovetype, std::clamp(told.moves, 0, gc::kRtcwMostMovetypes - 1));
+  const RtcwClip* legs = clip_of(look, told.legs_anim);
+  if (look.script.release == RtcwRelease::kSingle)
+    bit(kRtcwCondMovetype, std::clamp(told.moves, 0, kRtcwMostMovetypes - 1));
   else if (legs != nullptr)
-    now.value[gc::kRtcwCondMovetype][0] = legs->movetypes;
-  now.value[gc::kRtcwCondMounted][0] = (told.flags & kGunned) != 0 ? 1 : 0;
-  now.value[gc::kRtcwCondUnderhand][0] = told.angles[0] > 0 ? 1 : 0;
-  now.value[gc::kRtcwCondCrouching][0] = (told.flags & kCrouched) != 0 ? 1 : 0;
-  now.value[gc::kRtcwCondFiring][0] = (told.flags & kFires) != 0 ? 1 : 0;
-  const int item =
-      gc::rtcw_move_item(look.script, std::clamp(told.mood, 0, gc::kRtcwAnimStates - 1),
-                         m.legs_way > 0 ? gc::kRtcwMoveTurnLeft : gc::kRtcwMoveTurnRight, now);
+    now.value[kRtcwCondMovetype][0] = legs->movetypes;
+  now.value[kRtcwCondMounted][0] = (told.flags & kGunned) != 0 ? 1 : 0;
+  now.value[kRtcwCondUnderhand][0] = told.angles[0] > 0 ? 1 : 0;
+  now.value[kRtcwCondCrouching][0] = (told.flags & kCrouched) != 0 ? 1 : 0;
+  now.value[kRtcwCondFiring][0] = (told.flags & kFires) != 0 ? 1 : 0;
+  const int item = rtcw_move_item(look.script, std::clamp(told.mood, 0, kRtcwAnimStates - 1),
+                                  m.legs_way > 0 ? kRtcwMoveTurnLeft : kRtcwMoveTurnRight, now);
   if (item < 0) return told.legs_anim;
   // Each body keeps to one of the clips there are.
   const auto& ways = look.script.items[static_cast<size_t>(item)].commands;
   if (ways.empty()) return told.legs_anim;
-  const gc::RtcwAnimCommand& way = ways[static_cast<size_t>(told.entity) % ways.size()];
-  return way.part[0] > gc::kRtcwPartNone ? way.clip[0] : told.legs_anim;
+  const RtcwAnimCommand& way = ways[static_cast<size_t>(told.entity) % ways.size()];
+  return way.part[0] > kRtcwPartNone ? way.clip[0] : told.legs_anim;
 }
 
 // Flames point away from where the body went in the last twentieth of a second, two units up
 // against that, and lean over to it by three parts in ten each such time.
-void lean_flames(RtcwFigureMotion& m, const RtcwSceneFigure& told, int32_t ms) {
+void lean_flames(RtcwFigureMotion& m, const RtcwFigureTold& told, int32_t ms) {
   using Lean = std::array<float, 3>;
   constexpr Lean kStraight{0, 0, 1};
   constexpr float kDraught = 2, kBeatMs = 50, kGives = 0.3f;
@@ -112,7 +112,7 @@ void follow(float to, const Follow& how, int32_t ms, g3::Swing& s) {
 }
 
 // How fast a clip plays on a body that covers `speed` units a second.
-float clip_speed(const gc::RtcwClip& clip, float speed) {
+float clip_speed(const RtcwClip& clip, float speed) {
   if (clip.move_speed <= 0) return 1;
   // A slow clip may be hurried more than a fast one.
   constexpr float kCrawl = 20, kRun = 100, kCrawlMost = 1.6f, kRunMost = 1.1f;
@@ -121,16 +121,16 @@ float clip_speed(const gc::RtcwClip& clip, float speed) {
   return std::clamp(speed / made_for, 0.25f, kCrawlMost - (kCrawlMost - kRunMost) * share);
 }
 
-ge::morph::FramePair run(g3::PartClock& part, const gc::RtcwClip* clip, int32_t playing,
-                         int32_t now, float speed, bool fresh, bool last) {
-  ge::morph::FramePair out;
+morph::FramePair run(g3::PartClock& part, const RtcwClip* clip, int32_t playing, int32_t now,
+                     float speed, bool fresh, bool last) {
+  morph::FramePair out;
   if (clip == nullptr || clip->frames <= 0) return out;
   if (last) {
     out.from = out.to = clip->first + clip->frames - 1;
     part.playing = -1;
     return out;
   }
-  const g3::FigureClip kit = gc::rtcw_kit_clip(*clip);
+  const g3::FigureClip kit = rtcw_kit_clip(*clip);
   if (fresh || part.playing < 0) g3::reset_part(kit, part, playing, now);
   g3::run_part(kit, part, playing, now, clip_speed(*clip, speed));
   out.from = part.before;
@@ -143,7 +143,7 @@ struct Turns {
   float legs = 0, torso = 0, pitch = 0;
 };
 
-Turns turn(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc::RtcwClip* legs, int32_t ms,
+Turns turn(RtcwFigureMotion& m, const RtcwFigureTold& told, const RtcwClip* legs, int32_t ms,
            bool fresh) {
   const float view = told.angles[1];
   const float tilt = g3::angle_apart(told.angles[0], 0) * 0.75f;
@@ -172,11 +172,42 @@ Turns turn(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc::RtcwClip*
   return {m.legs_yaw.angle, m.torso_yaw.angle, g3::angle_apart(m.torso_pitch.angle, 0)};
 }
 
+// Where in the ring of the last events told `event` (the campaign's number) stands, a bit each.
+uint8_t places_of(const RtcwEntityState& s, int32_t event, bool wire) {
+  const int32_t told = wire ? rtcw_mp_event(event) : event;
+  uint8_t out = 0;
+  for (size_t n = 0; n < std::size(s.events); ++n)
+    if ((s.events[n] & 0xff) == told) out = static_cast<uint8_t>(out | (1U << n));
+  return out;
+}
+
 }  // namespace
 
-void step_rtcw_motion(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc::RtcwFigure& look,
-                      int32_t now_ms, const std::function<int32_t()>& draw,
-                      gc::RtcwFigurePose* pose) {
+RtcwFigureTold rtcw_figure_told(const RtcwEntityState& s, const float (&origin)[3],
+                                const float (&angles)[3], bool wire) {
+  constexpr int32_t kPain = 80;
+  RtcwFigureTold t;
+  t.entity = s.number;
+  std::ranges::copy(origin, std::begin(t.origin));
+  std::ranges::copy(angles, std::begin(t.angles));
+  t.heading = s.angles2[1];
+  t.legs_anim = s.legs_anim;
+  t.torso_anim = s.torso_anim;
+  t.weapon = s.weapon;
+  t.flags = s.flags;
+  t.character = s.ai_character;
+  t.mood = s.ai_state, t.moves = s.anim_move;
+  for (const int32_t shot : {kRtcwSpEventFire, kRtcwSpEventFireLeft, kRtcwSpEventFireLast})
+    t.shots |= places_of(s, shot, wire);
+  t.overheats = places_of(s, kRtcwSpEventOverheat, wire);
+  t.pains = places_of(s, kPain, wire);
+  t.events = s.event_sequence & 0xff;
+  t.dead = (s.flags & kRtcwFlagDead) != 0;
+  return t;
+}
+
+void step_rtcw_motion(RtcwFigureMotion& m, const RtcwFigureTold& told, const RtcwFigure& look,
+                      int32_t now_ms, const std::function<int32_t()>& draw, RtcwFigurePose* pose) {
   const int32_t ms = now_ms - m.seen_ms;
   const bool fresh = m.seen_ms < 0 || ms < 0 || ms > kForgotten;
   if (fresh) {
@@ -188,9 +219,9 @@ void step_rtcw_motion(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc
   }
   m.seen_ms = now_ms;
   // Those told since the last frame, no more than the ring holds. One met anew tells of nothing.
-  const int32_t since = fresh ? 0 : std::min((told.events - m.events) & 0xff, gc::kRtcwMaxEvents);
+  const int32_t since = fresh ? 0 : std::min((told.events - m.events) & 0xff, kRtcwMaxEvents);
   for (int32_t n = 1; n <= since; ++n) {
-    const int32_t place = (told.events - n) & (gc::kRtcwMaxEvents - 1);
+    const int32_t place = (told.events - n) & (kRtcwMaxEvents - 1);
     if ((told.shots >> place & 1) != 0) m.shot_ms = now_ms;
     if ((told.overheats >> place & 1) != 0) m.hot_ms = now_ms;
     constexpr int32_t kApart = 500;
@@ -203,8 +234,8 @@ void step_rtcw_motion(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc
   std::copy_n(told.origin, 3, m.at);
 
   const int32_t feet = feet_of(m, told, look);
-  const gc::RtcwClip* legs = clip_of(look, told.legs_anim);
-  const gc::RtcwClip* torso = clip_of(look, told.torso_anim);
+  const RtcwClip* legs = clip_of(look, told.legs_anim);
+  const RtcwClip* torso = clip_of(look, told.torso_anim);
   const bool last = (told.flags & kLastFrame) != 0;
   pose->timed = true;
   pose->legs_frames = run(m.legs, clip_of(look, feet), feet, now_ms, m.speed, fresh, last);
@@ -234,7 +265,7 @@ void step_rtcw_motion(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc
     pose->head_axes = g3::figure_axes(head_turn);
   }
 
-  gc::RtcwHeadStep step;
+  RtcwHeadStep step;
   step.now = now_ms;
   step.dead = told.dead;
   step.blink_ms = m.shuts_ms;
@@ -242,10 +273,10 @@ void step_rtcw_motion(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc
       look.has_table && look.table.head_clip_count > 0 ? look.table.head_clips[0].first : 0;
   step.wide_mouth =
       !look.spinner.levels.empty() || look.files.model.find("zombie") != std::string::npos;
-  const gc::RtcwHeadNow face = gc::step_rtcw_head(m.head, step, draw);
+  const RtcwHeadNow face = step_rtcw_head(m.head, step, draw);
   pose->head_frames = face.frames;
   pose->blink = face.blink;
-  if (!look.spinner.levels.empty()) pose->spinner_yaw = gc::rtcw_spinner_yaw(now_ms, told.dead);
+  if (!look.spinner.levels.empty()) pose->spinner_yaw = rtcw_spinner_yaw(now_ms, told.dead);
 }
 
-}  // namespace shooters_edge::client
+}  // namespace ge::classic

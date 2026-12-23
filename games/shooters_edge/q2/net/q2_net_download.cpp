@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "shooters_edge/classic/protocol/download_pace.hpp"
+#include "shooters_edge/q2/net/q2_net_server_parts.hpp"
 #include "vfs/partial.hpp"
 
 namespace shooters_edge::net {
@@ -125,6 +126,7 @@ std::string q2_start_download(Q2NetServer& s, Q2NetClient& c, const std::string&
   }
   if (!why.empty()) {
     c.download.clear();
+    c.rate = q2sv::q2_rate_of(s, c);  // a file it was on is given up
     const uint8_t refused[4] = {kSvcDownload, 0xff, 0xff, 0};
     reliable(c, std::vector<uint8_t>(refused, refused + 4));
     return c.name + " asked for " + asked + ": refused, " + why;
@@ -138,6 +140,7 @@ std::string q2_start_download(Q2NetServer& s, Q2NetClient& c, const std::string&
   c.download_name = path;
   c.download_at = static_cast<size_t>(offset);
   c.download_owed = true;
+  c.rate = q2sv::q2_rate_of(s, c);  // sv_download_maxrate from here to the last piece
   return "";
 }
 
@@ -165,6 +168,7 @@ bool q2_download_piece(Q2NetServer& s, Q2NetClient& c) {
   c.download_wait = s.now + cp::download_pause(b.size() + kPacketHeader, here ? 0 : c.rate);
   if (c.download_at >= c.download.size()) {
     c.downloading = false;
+    c.rate = q2sv::q2_rate_of(s, c);
     c.downloads++;
     c.download.clear();
   }

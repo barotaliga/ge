@@ -53,6 +53,7 @@
 #include "shooters_edge/rtcw/client/rtcw_spirits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/client/rtcw_wisps.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_motion.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
@@ -102,21 +103,11 @@ RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, ge::classic::R
 // The weapons' models as figures hold them, by weapon number.
 std::vector<RtcwSceneHeld> rtcw_scene_held(ge::classic::RtcwRelease release);
 
-struct RtcwSceneFigure {
-  int32_t entity = 0, look = 0;  // `look`: a row of the book's figures
-  float origin[3] = {}, angles[3] = {};
-  float heading = 0;  // the legs' turn off the view, degrees
-  int32_t legs_anim = 0, torso_anim = 0;
-  int32_t weapon = 0, damage = 0, flags = 0;
-  int32_t character = 0;        // a cast's (rtcw_cast_table.hpp), 0 a player's
-  int32_t mood = 0, moves = 0;  // RtcwAnimState; RtcwMovetype, 0 not told
-  // The events told of it so far, a byte's worth, and which of the last four were its shots, its
-  // gun overheating or its pain (bit n: the ring's place n).
-  int32_t events = 0;
-  uint8_t shots = 0, overheats = 0, pains = 0;
+struct RtcwSceneFigure : ge::classic::RtcwFigureTold {
+  int32_t look = 0;  // a row of the book's figures
+  int32_t damage = 0;
   // The walking dead that breathe fire: how hard, 0 not at all; `burning` or only its pilot flame.
   float fire = 0;
-  float alight = 0;  // flames all over it, 0 none .. 1
   // When it caught fire and will be out; `fire_until_ms` 0: it burns for good.
   int32_t fire_from_ms = 0, fire_until_ms = 0;
   bool carries = false;  // a match's: a side's documents, seen over its head
@@ -125,7 +116,7 @@ struct RtcwSceneFigure {
   bool stands = false;
   bool burning = false;
   bool large = false;
-  bool dead = false, own = false;  // `own`: the viewer's body, drawn only in mirrors
+  bool own = false;  // the viewer's body, drawn only in mirrors
 };
 
 // A fighter plane's own: its propeller turns, and its two guns flame.

@@ -57,7 +57,8 @@ struct Frame {
   // width and height, the volume's column read at the pixel's place on it.
   area: vec4f,
   screen: vec4f,
-  // The classic picture's distance fog (distance_fog.hpp): the air's, then the sky's own.
+  // The classic picture's distance fog (distance_fog.hpp): the air's, then the sky's own (over a
+  // frame that keeps light the second's colour alone is read).
   distance: array<DistanceFog, 2>,
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -586,6 +587,24 @@ fn area_fogged(in: VertexOut, c: vec4f) -> vec4f {
   return vec4f(mix(vec3f(1.0), c.rgb, kept), c.a);
 }
 
+// The share the frame's flat fog hides of what lies as far off as the draw, or of the sky.
+fn flat_share(in: VertexOut) -> f32 {
+  let t = max(frame.flat_fog.w * min(in.far, 1e8) - frame.flat_more.z, 0.0);
+  return select(frame.flat_more.y * (1.0 - exp(-t * t)), frame.flat_more.x, in.far >= 1e29);
+}
+
+// The same over a display value, as the classic picture lays its fog: the sky's own over the sky.
+fn fog_shown(in: VertexOut, shown: vec3f) -> vec3f {
+  if (frame.flat_fog.w <= 0.0 || records[in.record].fog.flat == 0u) {
+    return shown;
+  }
+  var fog = as_display(frame.flat_fog.rgb / frame.over.z);
+  if (in.far >= 1e29 && frame.distance[1].span.x > 0.5) {
+    fog = min(frame.distance[1].colour.rgb * frame.over.y, vec3f(1.0));
+  }
+  return mix(shown, fog, flat_share(in));
+}
+
 // The frame's flat fog over a draw's colour, as its blend takes it (`Fog::flat`): laid over, it
 // turns toward the fog's colour (premultiplied: that colour times its alpha); added or lifting
 // what is there, toward nothing; multiplying it, toward 1. What is under it took the fog when it
@@ -596,8 +615,10 @@ fn flat_fogged(in: VertexOut, c: vec4f) -> vec4f {
   if (frame.flat_fog.w <= 0.0 || how == 0u) {
     return c;
   }
-  let t = max(frame.flat_fog.w * min(in.far, 1e8) - frame.flat_more.z, 0.0);
-  let share = select(frame.flat_more.y * (1.0 - exp(-t * t)), frame.flat_more.x, in.far >= 1e29);
+  if (records[in.record].over >= 14u) {
+    return c;  // fogged already, in display values (`fog_shown`)
+  }
+  let share = flat_share(in);
   let fog = frame.flat_fog.rgb * textureLoad(frame_white, vec2i(0, 0), 0).r;
   if (how == 1u) {
     return vec4f(mix(c.rgb, fog, share), c.a);
@@ -607,6 +628,16 @@ fn flat_fogged(in: VertexOut, c: vec4f) -> vec4f {
     return vec4f(c.rgb * (1.0 - share), c.a);
   }
   return vec4f(mix(c.rgb, vec3f(1.0), share), c.a);
+}
+
+// A sky's two layers as the display shows them: `c` laid by its alpha over the layer below (its
+// colour `below`, display values both), then the frame's flat fog by its share over the sky.
+fn layers_shown(in: VertexOut, c: vec4f, below: vec3f) -> vec4f {
+  let white = textureLoad(frame_white, vec2i(0, 0), 0).r * frame.over.z;
+  let own = min(c.rgb * frame.over.y, vec3f(1.0));
+  let under = min(below * frame.over.y, vec3f(1.0));
+  let shown = fog_shown(in, mix(under, own, clamp(c.a, 0.0, 1.0)));
+  return vec4f(as_light(shown) * white, 1.0);
 }
 
 // The draw's colour: its stage's combine, alpha test and what it is to the frame under it.
@@ -645,6 +676,8 @@ fn stage_colour(in: VertexOut) -> vec4f {
     return vec4f(as_light(c.rgb * frame.over.y) * white, c.a);
   } else if (over == 12u) {
     return vec4f(vec3f(textureLoad(frame_white, vec2i(0, 0), 0).r * frame.over.z), 1.0);
+  } else if (over == 14u) {
+    return layers_shown(in, c, in.colour.rgb * second.rgb);
   } else if (over == 13u) {
     // A mist's cover in light: the share that lays it over a surface a quarter as bright as the
     // display would (kMistOver).
@@ -666,14 +699,17 @@ fn stage_colour(in: VertexOut) -> vec4f {
     // more light than the two lights do.
     let added = min(c.rgb * frame.over.y, vec3f(1.0)) * select(1.0, c.a, over == 7u);
     return vec4f(added * frame.over.w, 1.0);
-  } else if (over >= 8u && over <= 10u) {
+  } else if ((over >= 8u && over <= 10u) || over == 15u) {
     // Over what is there, as the classic picture makes it in display values: what was there
     // read under it (as far as white: past it, the rest stays as it is), the display blend
     // worked out, and the light that comes to it given.
     let white = textureLoad(frame_white, vec2i(0, 0), 0).r * frame.over.z;
-    let own = min(c.rgb * frame.over.y, vec3f(1.0));
+    var own = min(c.rgb * frame.over.y, vec3f(1.0));
+    if (over == 15u) {
+      own = fog_shown(in, own);
+    }
     if (textureDimensions(frame_under).x < 2u) {
-      return vec4f(as_light(own) * white * select(1.0, c.a, over == 10u), c.a);
+      return vec4f(as_light(own) * white * select(1.0, c.a, over >= 10u), c.a);
     }
     let there = min(textureLoad(frame_under, vec2i(in.clip.xy), 0).rgb / white, vec3f(1.0));
     let shown = as_display(there);
@@ -694,7 +730,7 @@ fn stage_colour(in: VertexOut) -> vec4f {
     // Added: the light added that comes to the display's sum. Where that is past white, what it
     // comes to just under it: with nothing added there, an orange flame over a wall already
     // white in red would add its green alone, once for each flame that overlaps.
-    let added = own * select(1.0, clamp(c.a, 0.0, 1.0), over == 10u);
+    let added = own * select(1.0, clamp(c.a, 0.0, 1.0), over >= 10u);
     let from_there = min(shown, vec3f(1.0) - added);
     return vec4f((as_light(from_there + added) - as_light(from_there)) * white, 1.0);
   }

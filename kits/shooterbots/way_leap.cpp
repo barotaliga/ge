@@ -20,9 +20,10 @@ namespace ge::shooterbots {
 namespace {
 
 constexpr float kTick = 0.1f;  // of a flight swept in one straight line, s
-// The shares of his full run a leap is tried at. The last two need no run-up.
+// The shares of the most he leaps at a leap is tried at. The last two need no run-up.
 constexpr float kShares[4] = {0.92f, 0.65f, 0.4f, 0.2f};
 constexpr float kNoRunUp = 0.45f;
+constexpr float kOver = 4;  // his middle so far over a ledge he goes up along the face of
 
 }  // namespace
 
@@ -32,6 +33,7 @@ bool WayLook::fly(Vec3f dir, float speed) {
   Vec3f at = p_.at;
   float up = body_.jump, top = at.z, gone = 0;
   WayTouch end;
+  bool pressed = false, corner = false;
   while (at.z > p_.at.z - body_.deepest) {
     const float slower = up - body_.gravity * kTick;
     const Vec3f to = mad(at, speed * kTick, dir) + Vec3f{0, 0, (up + slower) * 0.5f * kTick};
@@ -59,25 +61,42 @@ bool WayLook::fly(Vec3f dir, float speed) {
       up = 0;
       continue;
     }
-    // A wall. A ledge hardly over his feet is stepped onto.
-    if (ledge < 1) return false;
-    const WayTouch lift = sweep(at, at + Vec3f{0, 0, ledge}, WayPose::stand);
-    const Vec3f over = mad(lift.at, kWayCell, dir);
-    if (!sweep(lift.at, over, WayPose::stand).free()) return false;
-    end = sweep(over, over - Vec3f{0, 0, ledge}, WayPose::stand);
+    // A wall. A ledge hardly over his feet is stepped onto; while he still rises he goes up along
+    // its face, as high as his jump takes him, and on over it until his middle has floor.
+    pressed = up > 0;
+    const float more = pressed ? p_.at.z + body_.jump_onto - at.z : ledge;
+    if (more < 1) return false;
+    const WayTouch lift = sweep(at, at + Vec3f{0, 0, more}, WayPose::stand);
+    Vec3f over = mad(lift.at, std::max(body_.half() + kOver, kWayCell), dir);
+    if (!sweep(lift.at, over, WayPose::stand).free()) {
+      over = mad(lift.at, kWayCell, dir);
+      if (!sweep(lift.at, over, WayPose::stand).free()) return false;
+    }
+    end = sweep(over, over - Vec3f{0, 0, more}, WayPose::stand);
     if (end.free() || end.inside || end.normal.z < body_.floor) return false;
+    if (pressed) gone += up / body_.gravity;
     at = end.at;
     break;
   }
   if (end.free() || end.slick || burns(at)) return false;
   // Not the lip he came from, and floor to stand on: under his middle and a little short of it.
   const float under = body_.mins.z - body_.step;
-  if (!has_middle(at)) return false;
+  if (!has_middle(at)) {
+    // Down on the edge, his middle just short of it: a little further on.
+    const Vec3f on = mad(at, body_.half(), dir);
+    if (!sweep(at, on, WayPose::stand).free()) return false;
+    const WayTouch floor = sweep(on, on - Vec3f{0, 0, body_.step}, WayPose::stand);
+    if (floor.free() || floor.inside || floor.normal.z < body_.floor || !has_middle(floor.at))
+      return false;
+    at = floor.at;
+    corner = true;
+  }
   const Vec3f shorter = mad(at, -kWayCell * 0.5f, dir);
-  if (sweep(shorter, shorter + Vec3f{0, 0, under}, WayPose::point).free()) return false;
+  if (!pressed && !corner && sweep(shorter, shorter + Vec3f{0, 0, under}, WayPose::point).free())
+    return false;
   const float far =
       root_of((at.x - p_.at.x) * (at.x - p_.at.x) + (at.y - p_.at.y) * (at.y - p_.at.y));
-  if (far < kWayCell * 1.5f) return false;
+  if (far < kWayCell * (pressed ? 1 : 1.5f)) return false;
   // Onto the column's middle, where the floor goes on to it.
   const Vec3f middle{way_middle(way_cell(at.x)), way_middle(way_cell(at.y)), at.z + 2};
   if (sweep(at + Vec3f{0, 0, 2}, middle, WayPose::stand).free()) {
@@ -87,7 +106,8 @@ bool WayLook::fly(Vec3f dir, float speed) {
   }
   if (WayLeg* leg =
           add(at, marks_at(at, WayPose::stand), WayGait::leap,
-              gone + kSpareLeap * (0.5f + speed / body_.run), body_.fall_harm(top - at.z), p_.at))
+              gone + kSpareLeap * (0.5f + speed / body_.fastest()) + (corner ? kSpareCorner : 0),
+              body_.fall_harm(top - at.z), p_.at))
     leg->speed = speed;
   return true;
 }
@@ -106,8 +126,10 @@ void WayLook::leaps(Vec3f dir) {
     if (floor.free() || floor.normal.z < body_.floor) back = 0;
   }
   for (const float share : kShares) {
-    if (share > kNoRunUp && back + 1 < body_.run_up * share * share) continue;
-    fly(dir, body_.run * share);
+    const float speed = body_.fastest() * share;
+    const bool runs = share > kNoRunUp || speed > body_.air_gain;
+    if (runs && back + 1 < body_.run_up * share * share) continue;
+    fly(dir, speed);
   }
 }
 

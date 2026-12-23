@@ -581,7 +581,7 @@ EpisodeReport run_coop_episode(const EpisodeOptions& opt) {
                       k + 1, t, rc.cmds[2]) &&
             !m.players[static_cast<size_t>(k)].bot.pilot.pilot.climbing)  // held to his ladder
           unwedge(m.wedges[static_cast<size_t>(k)], m.players[static_cast<size_t>(k)], now, k + 1,
-                  t, rc.cmds[2]);
+                  t, rc.cmds[2], false, &m.ways[static_cast<size_t>(k)]);
         if (ending) rc.cmds[2].buttons = (frame & 1) ? sh::kButtonAttack : 0;
         sh::Packet& p = packets[static_cast<size_t>(k)];
         p.client = k;

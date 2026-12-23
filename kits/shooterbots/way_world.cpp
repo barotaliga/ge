@@ -88,6 +88,7 @@ WayWalker way_walker(const MoveSettings& set) {
   b.gravity = set.gravity;
   b.run = set.maxspeed;
   b.swim = set.maxspeed * static_cast<float>(set.swimscale);
+  if (set.air_wish_cap > 0) b.air_gain = set.air_wish_cap;
   b.climb = kLadderSpeed;
   b.waist = set.water_waist;
   b.eyes = set.water_eyes;

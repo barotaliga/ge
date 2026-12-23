@@ -1,0 +1,5 @@
+# base2: the buttons, keys and triggers that open the way, in order, and the way out.
+button 320 1979 -152  # opens the door at 194 1992 -136
+trigger 460 1788 28   # opens the door at 712 1792 64
+button -893 264 -112  # opens the door at 0 -36 4, opens the door at 0 40 4
+exit -884 96 -264     # to base3

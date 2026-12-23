@@ -15,15 +15,20 @@ namespace {
 
 constexpr float kBeside = 10, kBesideBrink = 4;  // so near across he has reached a place
 constexpr float kBesideTight = 1.5f;
-constexpr float kPatience = 1.6f;  // without a body's length of headway, s
-constexpr float kLineAhead = 8;    // beside an edge he makes for the line so far ahead of him
-constexpr float kLeapSight = 96;   // how far ahead he looks for a place to leap from, units
+constexpr float kStepPatience = 4;  // on his feet to one place, to and fro over it as well, s
+constexpr float kGiven = 40;        // on rough ground: so far over a place he is still at it
+constexpr float kPatience = 1.6f;   // without a body's length of headway, s
+constexpr float kLineAhead = 8;     // beside an edge he makes for the line so far ahead of him
+constexpr float kLeapSight = 96;    // how far ahead he looks for a place to leap from, units
 constexpr float kHeadway = 24;
-constexpr float kSink = 12;  // how much deeper each second he tries a bank from, units
+constexpr float kLongSwim = 64;  // a swim longer than this keeps to its line
+constexpr float kSink = 12;      // how much deeper each second he tries a bank from, units
 
 float across(Vec3f a, Vec3f b) {
   return root_of((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
 }
+
+bool on_feet(WayGait g) { return g == WayGait::walk || g == WayGait::stoop; }
 
 }  // namespace
 
@@ -45,8 +50,12 @@ bool WayFeet::reached(const WaySelf& self) const {
     if ((s.marks & kWayTight) != 0) return off < kBesideTight && std::fabs(up) < kBesideTight;
     return off < kBeside * 1.6f && std::fabs(up) < 14;
   }
-  if (std::fabs(up) > body_.step + 4) return false;
-  if (!self.ground && s.gait != WayGait::slide && !self.water) return false;
+  const bool then_walks = next_ + 1 >= steps_.size() || on_feet(steps_[next_ + 1].gait);
+  // Off a bump of rough ground he flies over a place he walks to: he has been there all the same.
+  const bool past = on_feet(s.gait) && then_walks && up > -2 && up < kGiven &&
+                    (s.marks & (kWayBrink | kWayTight)) == 0;
+  if (!past && std::fabs(up) > body_.step + 4) return false;
+  if (!past && !self.ground && s.gait != WayGait::slide && !self.water) return false;
   const bool then_edge = next_ + 1 < steps_.size() && steps_[next_ + 1].gait != WayGait::walk &&
                          steps_[next_ + 1].gait != WayGait::stoop &&
                          steps_[next_ + 1].gait != WayGait::hop;
@@ -56,9 +65,13 @@ bool WayFeet::reached(const WaySelf& self) const {
     return off < kBesideBrink;
   if (off < (then_edge ? 5 : kBeside)) return true;
   if (then_edge || next_ + 1 >= steps_.size()) return false;
-  // A corner cut: this step is behind him once the one after it lies closer by.
-  return off < kBeside * 2.4f &&
-         across(self.at, steps_[next_ + 1].at) < across(s.at, steps_[next_ + 1].at);
+  // A corner cut: this step is behind him once the one after it lies closer by; one he flies past,
+  // where he cannot turn, once he is level with it.
+  const Vec3f& then = steps_[next_ + 1].at;
+  const float beyond =
+      (self.at.x - s.at.x) * (then.x - s.at.x) + (self.at.y - s.at.y) * (then.y - s.at.y);
+  if (past && !self.ground && off < kBeside * 5 && beyond > 0) return true;
+  return off < kBeside * 2.4f && across(self.at, then) < across(s.at, then);
 }
 
 void WayFeet::advance(const WaySelf& self) {
@@ -69,8 +82,8 @@ void WayFeet::advance(const WaySelf& self) {
   }
 }
 
-// The push that makes for `to` at `speed` against what carries him aside, 1 long at his full run.
-Vec3f WayFeet::push(Vec3f to, float speed, const WaySelf& self) const {
+// The push that makes for `to` at `speed` against what carries him aside, 1 long at `full` speed.
+Vec3f WayFeet::push(Vec3f to, float speed, const WaySelf& self, float full) const {
   Vec3f dir{to.x - self.at.x, to.y - self.at.y, 0};
   const float far = normalize(dir);
   if (far < 0.5f) {
@@ -78,30 +91,40 @@ Vec3f WayFeet::push(Vec3f to, float speed, const WaySelf& self) const {
     speed = std::min(speed, normalize(dir));
   }
   Vec3f wish = dir * speed;
-  const Vec3f off{wish.x - self.velocity.x, wish.y - self.velocity.y, 0};
+  Vec3f off{wish.x - self.velocity.x, wish.y - self.velocity.y, 0};
+  const WayGait how = steps_[next_].gait;
+  if (!self.ground && how != WayGait::climb && how != WayGait::descend) {
+    // In the air a push along how he flies already does nothing in some games: only the difference.
+    const float need = normalize(off);
+    return off * std::clamp(need * 4 / full, 0.f, 1.f);
+  }
   wish = mad(wish, self.ground ? 0.5f : 1.f, off);
   const float want = std::min(normalize(wish), std::max(speed, 1.f));
-  return wish * std::clamp(want / body_.run, 0.f, 1.f);
+  return wish * std::clamp(want / full, 0.f, 1.f);
 }
 
 // The same with his face the way he goes.
 void WayFeet::toward(Vec3f to, float speed, const WaySelf& self, WayKeys& keys) const {
-  Vec3f wish = push(to, speed, self);
+  const float full = keys.sprint ? body_.fastest() : body_.run;
+  Vec3f wish = push(to, speed, self, full);
   float unused = 0;
   aim_angles({}, wish, keys.yaw, unused);
   keys.pitch = 0;
   keys.ahead = normalize(wish);
 }
 
-// How far on he comes to a place he is to leap off from to one side of how he comes there; far off
-// when there is none near.
-float WayFeet::rest_to_turn(Vec3f at) const {
+// How far on he comes to a place he must stop at before he leaps from it: the leap goes to one side
+// of how he comes there, or is faster than `speed`, at which he comes, and so asks for a run-up.
+// Far off when there is none near.
+float WayFeet::rest_to_leap(Vec3f at, float speed) const {
   float rest = across(at, steps_[next_].at);
   for (size_t i = next_; i + 1 < steps_.size() && rest < kLeapSight; i++) {
     if (steps_[i + 1].gait == WayGait::leap) {
       const Vec3f a = steps_[i].at - steps_[i - 1].at, b = steps_[i + 1].at - steps_[i].at;
       const float both = root_of((a.x * a.x + a.y * a.y) * (b.x * b.x + b.y * b.y));
-      return a.x * b.x + a.y * b.y < 0.95f * both ? rest : kWayNever;
+      const bool stops =
+          a.x * b.x + a.y * b.y < 0.95f * both || steps_[i + 1].speed * 0.95f > speed;
+      return stops ? rest : kWayNever;
     }
     if (steps_[i + 1].gait != WayGait::walk) break;
     rest += across(steps_[i].at, steps_[i + 1].at);
@@ -118,10 +141,13 @@ void WayFeet::leap(const WaySelf& self, float seconds, WayKeys& keys) {
   const float along = rel.x * dir.x + rel.y * dir.y;
   const float aside = rel.y * dir.x - rel.x * dir.y;
   const float going = self.velocity.x * dir.x + self.velocity.y * dir.y;
-  const float share = to.speed / body_.run;
-  const float need = share > 0.45f ? body_.run_up * share * share + 8 : 0;
+  const float drift = self.velocity.y * dir.x - self.velocity.x * dir.y;
+  const float share = to.speed / body_.fastest();
+  const bool runs = share > 0.45f || to.speed > body_.air_gain;
+  const float need = runs ? body_.run_up * share * share + 8 : 0;
   if (phase_ == Phase::go) {
-    phase_ = going >= to.speed * 0.95f && std::fabs(aside) < 6 ? Phase::run : Phase::back;
+    const bool straight = std::fabs(aside) < 6 && std::fabs(drift) < 40;
+    phase_ = going >= to.speed * 0.95f && straight ? Phase::run : Phase::back;
     phase_s_ = 0;
   }
   if (phase_ == Phase::back) {
@@ -134,9 +160,14 @@ void WayFeet::leap(const WaySelf& self, float seconds, WayKeys& keys) {
       return;
     }
   }
+  // Only the leap itself is worth the sprint.
+  keys.sprint = to.speed > body_.run && (phase_ == Phase::run || phase_ == Phase::air);
   if (phase_ == Phase::run) {
-    // Along the line, and off at its end.
-    toward(mad(from, std::max(along, 0.f) + 40, dir), std::max(to.speed, 60.f), self, keys);
+    // Along the line, and off at its end; he asks for twice the speed until he has it, for the
+    // floor takes much of a small push.
+    const float want = std::max(to.speed, 60.f);
+    toward(mad(from, std::max(along, 0.f) + 40, dir), going < want * 0.95f ? want * 2 : want, self,
+           keys);
     if (self.ground && along + going * seconds >= (need > 0 ? 0.f : -2.f)) {
       keys.jump = !jumped_;
       if (keys.jump) {
@@ -158,7 +189,9 @@ void WayFeet::leap(const WaySelf& self, float seconds, WayKeys& keys) {
     const float root = v * v + 2 * g * h;
     const float left = root > 0 ? (v + root_of(root)) / g : 0;
     const float rest = far - along;
-    const float speed = left > 0.05f ? std::clamp(rest / left, 0.f, body_.run) : 0;
+    // No slower than the leap was tried at before he is over it: he would fall short of its edge.
+    const float most = std::max(to.speed, body_.run), least = rest > kBeside ? to.speed : 0;
+    const float speed = left > 0.05f ? std::clamp(rest / left, least, most) : least;
     toward(to.at, speed, self, keys);
     return;
   }
@@ -211,7 +244,7 @@ void WayFeet::ladder(const WaySelf& self, WayKeys& keys) {
   // on; the least push toward the rungs is enough to go down them.
   float unused = 0;
   aim_angles({}, into, keys.yaw, unused);
-  const Vec3f wish = push(to.corner, std::min(90.f, off * 5 + 20), self);
+  const Vec3f wish = push(to.corner, std::min(90.f, off * 5 + 20), self, body_.run);
   const float least = on_edge ? -1 : std::clamp((phase_s_ - 0.15f) * 2, 0.05f, 1.f);
   keys.ahead = std::max(dot(wish, into), least);
   keys.side = wish.x * into.y - wish.y * into.x;
@@ -230,15 +263,16 @@ void WayFeet::swim(const WaySelf& self, WayKeys& keys) const {
   } else if ((to.marks & kWayWet) == 0) {
     dir.z = std::max(dir.z, 8.f);
   }
-  if ((steps_[next_ - 1].marks & kWayTight) != 0 && to.gait == WayGait::swim) {
-    // Out of a spot held to exactly, through what is hardly wider than he is: along the line
-    // itself.
-    const Vec3f from = steps_[next_ - 1].at;
-    Vec3f line = to.at - from;
-    const float far = normalize(line);
+  const Vec3f from = steps_[next_ - 1].at;
+  Vec3f line = to.at - from;
+  const float far = normalize(line);
+  const bool tight = (steps_[next_ - 1].marks & kWayTight) != 0;
+  if (to.gait == WayGait::swim && (tight || far > kLongSwim)) {
+    // Out of a spot held to exactly, through what is hardly wider than he is, or far across open
+    // water and maybe through an opening on the way: along the line itself.
     const float along = std::clamp(dot(self.at - from, line), 0.f, far);
     const Vec3f off = mad(from, along, line) - self.at;
-    dir = mad(off * 4, std::min(kLineAhead, far - along), line);
+    dir = mad(off * 4, std::min(tight ? kLineAhead : kLineAhead * 3, far - along), line);
   }
   // Against what carries him past it.
   dir = mad(dir, -0.15f, self.velocity);
@@ -270,8 +304,7 @@ void WayFeet::walk(const WaySelf& self, WayKeys& keys) const {
   float speed = body_.run * (careful ? 0.6f : 1);
   // A narrow gap's own line is come to at a creep.
   if ((to.marks & kWayTight) != 0) speed = std::min(speed, across(self.at, to.at) * 6 + 12);
-  // Where he is to leap off to one side of how he comes, he stops first.
-  speed = std::min(speed, rest_to_turn(self.at) * 4 + 40);
+  speed = std::min(speed, rest_to_leap(self.at, speed) * 4 + 40);
   Vec3f aim = to.at;
   if (careful && (to.marks & kWayTight) == 0) {
     // Along the line itself, slower the further he is off it.
@@ -307,6 +340,7 @@ bool WayFeet::headway(const WaySelf& self, float seconds, bool passed) {
       return false;
     }
   }
+  if (on_feet(to.gait) && !self.water && phase_s_ > kStepPatience) return false;
   if (self.ground && across(self.at, to.at) > 96 && to.gait != WayGait::leap &&
       to.gait != WayGait::climb && to.gait != WayGait::ride) {
     return false;
@@ -361,8 +395,9 @@ MoveCmd way_command(const WayKeys& keys, const WayWalker& body, int msec) {
   MoveCmd c;
   c.msec = static_cast<uint8_t>(msec);
   c.angles = {keys.pitch, keys.yaw, 0};
-  c.forward = static_cast<int16_t>(keys.ahead * body.run);
-  c.side = static_cast<int16_t>(keys.side * body.run);
+  const float full = keys.sprint ? body.fastest() : body.run;
+  c.forward = static_cast<int16_t>(keys.ahead * full);
+  c.side = static_cast<int16_t>(keys.side * full);
   if (keys.low) c.up = -200;
   if (keys.jump) c.buttons |= kButtonJump;
   return c;

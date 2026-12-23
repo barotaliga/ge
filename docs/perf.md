@@ -567,6 +567,44 @@ digest (046dfeb9959ec726) held.
 | --- | --- | --- |
 | The fastest link kept per graph (every route scanned every link, a root each, for its heuristic's speed: a mate's run to an item, `route_s`, routed several times a think) | 1925, 1918, 1888 → 1679, 1682, 1687 (−12%) | `kits/shooterbots/nav.cpp` `nav_fastest` |
 
+## The scene copied under a liquid
+
+The water reads the frame behind it from a copy of the whole screen's colour and depth, made when a
+body's box met the frustum. Behind walls, mostly: an occlusion query over the "water" pass counted
+some of it visible in 22 of the 109 frames of Quake's demo1 that copied, and in 4 of 43 of Quake
+II's. The boxes round what reads the copy are now drawn against the frame's own depth first, and one
+visible pixel dispatches the copy (`render/scene_copy.hpp`); the lava's and the slime's copy the
+same. The pictures are the same to the byte (three stills of each demo, the water and liquid labs'
+digests).
+
+On the M3 Max at 2560x1440 (whole demos, medians of four runs in swapped order, before / after):
+
+| Demo | `r_quality` | Average fps | `water.copy`, mean over all frames | `liquid.copy` |
+| --- | --- | --- | --- | --- |
+| Quake demo1 | 5 | 299.1 / 301.6 | 0.107 / 0.082 ms | |
+| Quake demo1 | 10 | 261.2 / 262.5 | 0.123 / 0.108 ms | |
+| Quake II demo1 | 5 | 280.8 / 283.6 | 0.054 / 0.021 ms | |
+| Quake II demo1 | 10 | 244.4 / 245.7 | 0.063 / 0.034 ms | |
+| Quake II demo2 | 5 | 270.1 / 272.0 | 0.050 / 0.047 ms | 0.112 / 0.108 ms |
+| Quake II demo2 | 10 | 240.4 / 240.2 | 0.062 / 0.037 ms | 0.117 / 0.107 ms |
+
+The slowest 1 % is the same within its spread. The copy itself is 0.13 to 0.16 ms where it runs.
+
+Two draws over a body's box test no depth: the air over lava and slime, and the light a pool throws
+on its room. Behind a wall they shaded every pixel their box covered and dropped it. The same test
+now gives each box's own indirect draw its instance (`draw_shown`).
+
+**Tried and slower: a fragment stage that stores "seen".** The boxes' pixels first wrote the copy's
+group count into a buffer themselves. On the M3 Max the usual frame's copy fell to 0.03 ms, and the
+frames where water filled the view paid 3 to 7 ms for the test: Quake's demo1 at `r_quality 10` went
+from 226 to 215 fps, its slowest 1 % from 77 to 67. An occlusion query a box counts the same pixels
+in the depth test's own hardware, and a compute pass turns the counts into the group count.
+
+**While it shows, no test.** The queries still doubled the copy in the frames that show water (0.15
+to 0.3 ms), so the answer is read back and a box that has shown is taken to show for 15 frames. And
+the pass runs once on nothing among a level's first frames: its first run took 4 to 6 ms of the
+processor, which had fallen on the first sight of water.
+
 ## The small full-screen passes
 
 At 2560x1440 the passes round the world's draw took about 3.6 ms of a 6 ms GPU frame. Four things

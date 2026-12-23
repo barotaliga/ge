@@ -47,7 +47,8 @@ namespace gc = ge::classic;
 
 inline constexpr int kRtcwAnimBodies = 64;
 
-// Where the figures' files are read from; `read` false when the game has no such file.
+// Where the figures' files are read from, text and models alike; `read` false when the game has
+// no such file.
 struct RtcwAnimFiles {
   void* ctx = nullptr;
   bool (*read)(void* ctx, const std::string& path, std::string& text) = nullptr;

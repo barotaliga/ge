@@ -722,7 +722,7 @@ void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const b
     ba::encode_sky_scene(bsp, *w.behind, pipelines, rec, encoder, frame);
     const ba::BspView& scene = w.behind->scene->view;
     ba::encode_over_scene(device, w.read->over, pipelines, rec, encoder, scene.colour_view,
-                          scene.depth_view, frame);
+                          scene.depth_view, scene.width, scene.height, frame);
   }
   if (!w.made_over || w.portal == nullptr) return;
   ba::encode_bsp_portal(bsp, *w.portal, pipelines, rec, encoder);

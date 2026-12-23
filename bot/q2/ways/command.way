@@ -1,0 +1,4 @@
+# command: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger 308 960 516   # opens the door at 0 0 0
+button 1024 -1788 40  # opens the door at 1024 -1696 -128
+exit 1044 -1692 -196  # to hangar2
