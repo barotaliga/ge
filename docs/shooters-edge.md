@@ -1906,8 +1906,9 @@ every pass, and judged by captioned screenshots:
   which, where and in what light:
   - A ROUND'S HIT (`client/world_fx_strikes.cpp`, `r_hits` what flies and `r_decals` the hole): which
     round each message stands for (`struck_round`), the way it came (its own line, or the missile
-    that flew there), the face it broke on the map, its stuff by its texture's name, its colour from
-    the texels where it went in, its light from the lightmap; a message that stands for a whole shot
+    that flew there), the face it broke on the map, its stuff by its texture's name in that game's
+    own words (`classic/content/struck.hpp`: Quake's copper, Quake II's world of steel, Quake III's
+    folders), its colour from the texels where it went in, its light from the lightmap; a message that stands for a whole shot
     has each pellet on the wall it reaches. A hit on a door or a lift throws and leaves no hole. A
     blast leaves a crater, a BFG's ball a great burnt dish, a rail's slug and a bolt a molten one.
   - THE TRAILS (`client/world_fx_trails.cpp`, `r_trails`): the strand each missile lays by its entity,
@@ -1935,6 +1936,11 @@ every pass, and judged by captioned screenshots:
   baseline mod multicasts) reach these effects as a campaign's do. The `se-weapon-fx` lab fires
   every weapon at a wall in both looks, from the eye and from beside the line of fire; with
   `--game=<install>/id1 --map=e1m1` the pack's own maps and weapons, for private pictures.
+  A gun's shots can be filmed frame by frame, 38 a second, to make a before and after of: Quake
+  II's from the eye with `se-client --game=<baseq2> --map=q2dm1 --views=1488,-48,664,315,10
+  --weapon=3 --hand=1 --fire=100 --fire-film=180 --fire-frames=1`, Quake III's from behind its
+  figure with `se-q3-world --shared=1 --film=1 --figure=sarge "--act=give shotgun; give ammo;
+  weapon 3|+attack" --act-ms=2400`.
 - **Dynamic
   lights** (`set_dynamic_lights`): the classic adds them to the lightmaps' light, falling off in
   a straight line to their radius; the modern draws them as point lights. **The screen's blend**
