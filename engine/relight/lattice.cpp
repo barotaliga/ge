@@ -286,63 +286,66 @@ bool touches(const Tri2& a, const Tri2& b) {
   return false;
 }
 
-// Faces of one plane that nothing joins get a sheet each. They lie in different rooms as often as
-// not (a stair's riser over a wall of the cellar below), and on one sheet a tile across the gap
-// would name the lamps, and take the mood, of both.
+// One face laid on its plane: what of it is asked when two are held against each other.
+struct Laid {
+  Tri2 tri;
+  std::array<double, 2> lo, hi;  // its box, kTouch wider all round
+  uint32_t t;                    // the scene's triangle
+};
+
+Laid laid_on(const bake::Scene& scene, uint32_t t, const Sheet& sheet) {
+  Laid l{on_sheet(scene, t, sheet, 1), {}, {}, t};
+  const auto& [a, b, c] = l.tri.c;
+  for (size_t k = 0; k < 2; k++) {
+    l.lo[k] = std::min({a[k], b[k], c[k]}) - kTouch;
+    l.hi[k] = std::max({a[k], b[k], c[k]}) + kTouch;
+  }
+  return l;
+}
+
+// The faces of one plane in the parts that hang together, walked face to face from the lowest
+// numbered one left. Hands `each` every face with its part's number, 0 the first face's.
+// `faces` is used up.
+template <class Each>
+void walk_parts(std::vector<Laid>& faces, const Each& each) {
+  std::vector<Laid> edge;  // faces of this part whose neighbours are still to be asked for
+  for (uint32_t part = 0; !faces.empty(); part++) {
+    const auto first = std::min_element(faces.begin(), faces.end(),
+                                        [](const Laid& a, const Laid& b) { return a.t < b.t; });
+    edge.assign(1, *first);
+    *first = faces.back();
+    faces.pop_back();
+    while (!edge.empty()) {
+      const Laid from = edge.back();
+      edge.pop_back();
+      each(from.t, part);
+      const auto near = std::partition(faces.begin(), faces.end(), [&](const Laid& other) {
+        const bool apart = other.lo[0] > from.hi[0] || from.lo[0] > other.hi[0] ||
+                           other.lo[1] > from.hi[1] || from.lo[1] > other.hi[1];
+        return apart || !touches(from.tri, other.tri);
+      });
+      edge.insert(edge.end(), near, faces.end());
+      faces.erase(near, faces.end());
+    }
+  }
+}
+
+// Faces of one plane that nothing joins get a sheet each, the first face's part the plane's own.
+// They lie in different rooms as often as not (a stair's riser over a wall of the cellar below),
+// and on one sheet a tile across the gap would name the lamps, and take the mood, of both.
 void part_sheets(const bake::Scene& scene, Field& field) {
-  const size_t planes = field.sheets.size();
-  std::vector<std::vector<uint32_t>> on(planes);
+  std::vector<std::vector<Laid>> planes(field.sheets.size());
   for (uint32_t t = 0; t < field.tri_sheet.size(); t++)
-    if (field.tri_sheet[t] != kNone) on[field.tri_sheet[t]].push_back(t);
-  struct Laid {
-    Tri2 tri;
-    double lo[2], hi[2];
-    uint32_t t;
-  };
-  std::vector<Laid> laid;
-  std::vector<uint32_t> group, order, sheet_of;
-  for (size_t s = 0; s < planes; s++) {
-    if (on[s].size() < 2) continue;
-    laid.clear();
-    for (const uint32_t t : on[s]) {
-      Laid l{on_sheet(scene, t, field.sheets[s], 1), {}, {}, t};
-      for (int k = 0; k < 2; k++) {
-        l.lo[k] = std::min({l.tri.c[0][k], l.tri.c[1][k], l.tri.c[2][k]}) - kTouch;
-        l.hi[k] = std::max({l.tri.c[0][k], l.tri.c[1][k], l.tri.c[2][k]});
-      }
-      laid.push_back(l);
-    }
-    group.resize(laid.size());
-    order.resize(laid.size());
-    for (uint32_t i = 0; i < laid.size(); i++) group[i] = order[i] = i;
-    const auto root = [&](uint32_t i) {
-      while (group[i] != i) i = group[i] = group[group[i]];
-      return i;
-    };
-    std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
-      return laid[a].lo[0] != laid[b].lo[0] ? laid[a].lo[0] < laid[b].lo[0] : a < b;
+    if (const uint32_t s = field.tri_sheet[t]; s != kNone)
+      planes[s].push_back(laid_on(scene, t, field.sheets[s]));
+  for (size_t s = 0; s < planes.size(); s++) {
+    const Sheet plane = field.sheets[s];
+    const auto more = static_cast<uint32_t>(field.sheets.size());  // the second part's sheet
+    walk_parts(planes[s], [&](uint32_t t, uint32_t part) {
+      if (part == 0) return;
+      field.tri_sheet[t] = more + part - 1;
+      field.sheets.resize(more + part, plane);
     });
-    for (size_t i = 0; i < order.size(); i++) {
-      const Laid& a = laid[order[i]];
-      for (size_t j = i + 1; j < order.size() && laid[order[j]].lo[0] <= a.hi[0]; j++) {
-        const Laid& b = laid[order[j]];
-        if (b.lo[1] > a.hi[1] || a.lo[1] > b.hi[1]) continue;
-        const uint32_t x = root(order[i]), y = root(order[j]);
-        if (x != y && touches(a.tri, b.tri)) group[std::max(x, y)] = std::min(x, y);
-      }
-    }
-    // The part of the first face keeps the plane's sheet.
-    sheet_of.assign(laid.size(), kNone);
-    sheet_of[root(0)] = static_cast<uint32_t>(s);
-    for (uint32_t i = 0; i < laid.size(); i++) {
-      uint32_t& to = sheet_of[root(i)];
-      if (to == kNone) {
-        to = static_cast<uint32_t>(field.sheets.size());
-        const Sheet copy = field.sheets[s];
-        field.sheets.push_back(copy);
-      }
-      field.tri_sheet[laid[i].t] = to;
-    }
   }
 }
 
