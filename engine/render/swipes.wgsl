@@ -159,7 +159,8 @@ fn fs_swipe(in: SwipeOut) -> SwipePixel {
     let q = off / w;
     let notch = textureSampleLevel(cloud_noise, linear_repeat,
                                    vec3f(off * long * 9.0 + k * 0.37, in.seat.y * 0.22, seed + 0.2), 0.0).r;
-    let shown = wane * sqrt(wane) * min(real / w, 1.0);
+    // The claw itself is in the way of its newest part.
+    let shown = wane * sqrt(wane) * min(real / w, 1.0) * smoothstep(0.0, 0.1, age);
     there = exp(-q * q * q * q) * shown * (0.35 + 1.1 * smoothstep(0.3, 0.7, notch)) +
             0.1 * wane * wane * v * (1.0 - v);
     line = exp(-(q - 0.75) * (q - 0.75) * 14.0) * shown * wane * 0.4;
