@@ -3259,6 +3259,8 @@ burnt wall. In stone and tile the hole lies full of slabs, each its own way up, 
 them, and it is shaded by a light that comes in low where the room's is even: without a lit side a
 hole in a dark floor reads as a stain. It stands in for the painted scorch (engine/detail's), and unlike it costs the CPU
 nothing a frame. The great ball's (`round.great`) is a molten pool as wide as a man's reach.
+A new pool lies over the one under it, so a gun held on one spot never adds its heat up to white, and
+a round's own light is out before its heat shows.
 
 **Under water** (`Strike::wet`) nothing sparks or glows: silt instead of powder, chips that sink,
 a few bubbles.
@@ -3268,11 +3270,13 @@ The lab is `gpu-strikes`.
 ## Gas globes
 
 A blast under water (M132, `engine/render/gas_globe.hpp`) has no fireball and no smoke: there is no
-air to burn. Its gas pushes the water back into one globe, lit from inside for a twentieth of a second
-by fire in billows; the weight round it crushes it to a third at 0.19 s, with a blue-white spark as
-it is squeezed; it swells once more, ragged, and tears at 0.32 s into eleven bubbles, the big ones
-wide caps that wobble up as fast as their size is worth and burst at the surface (`surface_y`). Gas seen from the water is a
-mirror past the critical angle, so each has a bright rim like quicksilver and a clear middle.
+air to burn. Its gas pushes the water back into one globe with a knot of fire folded small in the
+clear gas inside it, white and then orange for a tenth of a second; the weight round it crushes it to
+a third at 0.19 s, with a blue-white spark as it is squeezed; it swells once more, ragged, and tears
+at 0.32 s into eleven bubbles, the big ones wide caps that wobble up as fast as their size is worth
+and burst at the surface (`surface_y`). Gas seen from the water is a mirror past the critical angle,
+so each has a rippled bright rim like quicksilver and a clear middle, and finds the surface's light
+in the darkest pool (`kGlobeLeast`).
 
 One blast is one 64-byte record; the vertex shader works out the rest from its age (`globe_radius`
 is the CPU's twin of the two beats, for a sound or a ring on the surface). Sixteen at once are one
