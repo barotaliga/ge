@@ -112,6 +112,41 @@ TEST(a_claim_from_the_same_packs_is_pure_and_any_other_is_not) {
   CHECK(gn::pure_judge(list, feed, level, unmarked) == gn::Purity::unpure);
 }
 
+// A pack of the player's own that the server does not name is left out of the proof; a pack of the
+// game that is missing or changed still fails it.
+TEST(a_claim_holds_the_packs_the_server_names_alone) {
+  const gn::PackList server = three_packs();
+  std::string info;
+  gn::packs_tell(server, info);
+  const auto judged = [&](const gn::PackList& mine) {
+    return gn::pure_judge(server, 9, 40,
+                          words_of(gn::pure_claim(gn::packs_listed(mine, info), 9, 40)));
+  };
+  // Spare packs over the game's own, one of them with programs of its own; one pack held twice.
+  gn::PackList mine = server;
+  gn::Pack spare{"baseq3/zz-notes", {0x99}, gn::pack_id(std::vector<uint32_t>{0x99}), true, true};
+  spare.wanted = true;
+  mine.packs.insert(mine.packs.begin(), spare);
+  mine.packs.push_back(mine.packs[1]);
+  mine.packs.back().name = "baseq3/copy";
+  mine.packs[3].wanted = false;  // the spare one's programs hid the game's
+  CHECK(gn::pure_judge(server, 9, 40, words_of(gn::pure_claim(mine, 9, 40))) ==
+        gn::Purity::unpure);
+  const gn::PackList cut = gn::packs_listed(mine, info);
+  CHECK(cut.packs.size() == 3 && cut.packs[0].name == "baseq3/arena" && cut.packs[2].wanted);
+  CHECK(judged(mine) == gn::Purity::pure);
+  // The game's own pack changed, and missing.
+  gn::PackList changed = mine;
+  changed.packs[3].sums[0] ^= 1;
+  changed.packs[3].id = gn::pack_id(changed.packs[3].sums);
+  CHECK(judged(changed) == gn::Purity::unpure);
+  changed.packs.erase(changed.packs.begin() + 3);
+  CHECK(judged(changed) == gn::Purity::unpure);
+  // A server that checks none, or names none, leaves every pack.
+  CHECK(gn::packs_listed(mine, "\\sv_pure\\0\\sv_paks\\5").packs.size() == 5);
+  CHECK(gn::packs_listed(mine, "\\sv_pure\\1").packs.size() == 5);
+}
+
 TEST(a_file_goes_down_in_blocks_inside_a_window_and_again_after_a_second) {
   std::vector<uint8_t> file(gn::kSendBlock * 9 + 100);
   for (size_t i = 0; i < file.size(); i++) file[i] = uint8_t(i * 31 + (i >> 8));

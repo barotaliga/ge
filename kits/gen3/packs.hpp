@@ -13,6 +13,7 @@
 //
 // ge:summary Packs told to clients: ids, the pure proof, map pack aliases, a pack sent in blocks
 // ge:keywords packs pure sv_paks pack-id proof cp download upload blocks window referenced
+// ge:keywords packs_listed packs_unlisted spare-pack own-pack
 // ge:keywords map-pack sv_mappack alias maps- packgame pk3
 // ge:skill gen3 net
 // ge:test tests/gen3_packs_test.cpp
@@ -108,6 +109,18 @@ void packs_tell(const PackList& list, std::string& info);
 // for it ("<folder>/arena.pk3"); the game's own packs are never asked for.
 std::vector<std::string> packs_missing(const PackGame& game, std::string_view system_info,
                                        std::span<const Pack> mine);
+
+// WHAT A SERVER THAT CHECKS PACKS LEAVES A CLIENT. It names the packs it plays with (`sv_paks`), and
+// a client holds itself to those: a pack of the player's own that the server does not name is
+// neither read nor proved, so it puts nobody out. A server that checks none, or names none, leaves
+// them all.
+//
+// `mine` cut to the packs named, in the server's order, each once, wanted as `packs_want` with no
+// map marks them: what `pure_claim` is made of.
+PackList packs_listed(const PackList& mine, std::string_view system_info);
+// A flag a source of `files`: a zip the server does not name, to be passed over while its level is
+// played (vfs `shut_sources`). Empty when all are left.
+std::vector<bool> packs_unlisted(const ge::vfs::SearchPath& files, std::string_view system_info);
 
 // The proof a client sends for `level_id`: "cp", the id, the proofs of the packs its game
 // program and menus came from, "@", each pack it read from, and their fold.

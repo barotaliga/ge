@@ -253,7 +253,7 @@ void send_snapshot(ServerEnd<G>& end, int index, const SnapshotOut<typename G::R
                    : slot.game_time_known ? slot.game_time_sent + (now_ms - slot.game_time_sent_ms)
                                           : now_ms;
   to.flags = uint8_t(end.snapshot_bit | (slot.rate_delayed ? kSnapRateDelayed : 0) |
-                     (slot.state != SlotState::active ? kSnapNotActive : 0));
+                     (slot.state != SlotState::active && !slot.dropped_early ? kSnapNotActive : 0));
   to.areas = {frame.areas, frame.area_bytes};
   to.player = &frame.player;
   to.entities = frame.entities;
@@ -481,8 +481,8 @@ void take_claim(ServerEnd<G>& end, int index, const std::vector<std::string>& wo
   if (slot.pure_proved) return;
   end.unpure++;
   server_drop(end, index,
-              "This server checks game files, and yours differ from its own. Remove added "
-              "pk3 files from the game folder, or let the game download the server's.");
+              "This server checks game files, and yours differ from its own. Put the game's own "
+              "pk3 files back, or let the game download the server's.");
 }
 
 // A client asks for the pack `name` ("baseq3/arena.pk3"): it goes, or the next message says
@@ -986,6 +986,10 @@ void server_drop(ServerEnd<G>& end, int index, std::string_view reason) {
   }
   told += '"';
   server_command(end, -1, told);
+  if (slot.state != SlotState::active) {
+    slot.dropped_early = true;
+    slot.next_snapshot_ms = std::min(slot.next_snapshot_ms, end.now_ms);  // told at once
+  }
   slot.state = SlotState::zombie;
   server_end_detail::event(end, EventKind::dropped, index, std::string(reason));
   std::string last = "disconnect \"";

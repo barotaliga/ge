@@ -1,24 +1,30 @@
-Status: open
+Status: done
 Milestone: **A server that checks packs: a player's own spare packs do not put him out, and one put out reads why**: two faults of the third generation's kit
-Exit: our client with a pack the server does not list joins a checking server, ours and an original's, for Quake III Arena and Return to Castle Wolfenstein; the original's client put out by ours shows the server's words; held by `tests/shooters_edge_q3_packs_test.cpp` and `tests/gen3_*_test.cpp`
+Exit: our client with a pack the server does not list joins a checking server, ours and an original's, for Quake III Arena and Return to Castle Wolfenstein; the original's client put out by ours shows the server's words; held by `tests/shooters_edge_q3_remote_servers_test.cpp` and `tests/gen3_*_test.cpp`
 Labs: `se-rtcw-interop` (`--keep=1`), `se-q3-interop`
 Priority: 40
 
-Found by M77fh, 2026-12-23. The code is GPL-2.0-or-later (`kits/gen3`, `games/shooters_edge/net`): a
-session that has read no GPL-3.0 source.
+**Built (2026-12-23).**
 
-1. **A spare pack puts our client out.** `games/shooters_edge/net/gen3_remote.hpp` (`hold_packs`)
-   proves every added pack the player has mounted, through `packs_want(..., "")`; the server refuses a
-   sum it does not list. While a server checks packs, a client should read only the packs it lists
-   (`sv_paks` in the level's settings), the stock ones among them, and prove only those. The proof is written while the
-   level's settings are read, so the list has to be cut there (`pure_claim` in
-   `kits/gen3/packs.cpp` given the server's sums), and the files searched have to be cut to match.
-   To see it: a pack with one text file beside the game's own, `sv_pure 1`, then join. Ours is dropped
-   after a second, by both servers; the original's client plays on both.
-2. **One put out while still loading never reads why.** A client that has not yet been shown the
-   level runs no command from the server, and the messages a dropped slot gets are marked as not in
-   the game yet. So the original's client says "Server disconnected for unknown reason". In
-   `take_claim` (`kits/gen3/server_end_impl.hpp`) the slot should be sent one ordinary snapshot,
-   marked as in the game, before `server_drop`; a snapshot comes from the game, so the kit asks for it
-   (`EventKind`, or a drop that waits for the next snapshot). To see it: the original's client with
-   its programs outside the packs joins ours at `sv_pure 1`.
+- **A client reads and proves the packs the server names, and no others.** `packs_listed`
+  (`kits/gen3/packs.hpp`) cuts the player's packs to the server's list before the proof is made;
+  `packs_unlisted` names the sources to pass over, and the window shuts them in the search path
+  (`vfs::shut_sources`) until the player leaves. They stay mounted, so nothing is read again on the
+  way out.
+- **One put out while loading reads why.** A slot let go before it was in the game gets its next
+  snapshot at once and marked as in the game (`ServerSlot::dropped_early`), so an original client runs
+  the words that came with it.
+- The refusal says what to do: put the game's own pk3 files back, or fetch the server's.
+
+**Checked on Return to Castle Wolfenstein**, `mp_beach` at `sv_pure 1`, the original's server and ours
+side by side:
+
+| Client | The original's server | Ours |
+| --- | --- | --- |
+| Ours, the game's packs | plays | plays |
+| Ours, one more pack of his own | plays | plays |
+| Ours, `mp_bin.pk3` changed | put out | put out |
+| The original's, programs from elsewhere | put out, its error page gives the server's words | the same, with our words |
+
+**Not checked beside an original**: Quake III Arena, whose packs were not at hand. It runs the same kit
+code, held by the tests above on made-up packs.

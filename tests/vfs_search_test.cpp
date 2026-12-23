@@ -173,6 +173,28 @@ TEST(find_below_finds_the_copy_a_later_source_hides) {
   CHECK(!vfs::find_below(sp, "only.txt", 0).has_value());
 }
 
+// A shut source is passed over by every lookup, its bytes and number kept, until opened again.
+TEST(a_shut_source_is_passed_over_until_it_is_opened_again) {
+  vfs::SearchPath sp;
+  std::string error;
+  std::vector<uint8_t> under, over;
+  CHECK(vfs::write_pak({{"a.txt", text("under")}}, &under, &error));
+  CHECK(vfs::write_pak({{"a.txt", text("over")}, {"b.txt", text("b")}}, &over, &error));
+  CHECK(vfs::add_archive(&sp, "under.pak", under, "base", &error));
+  CHECK(vfs::add_archive(&sp, "over.pak", over, "base", &error));
+  CHECK(!vfs::shut_sources(&sp, {}));  // nothing to change
+  CHECK(vfs::shut_sources(&sp, {false, true}));
+  CHECK(contents(sp, "a.txt") == "under" && contents(sp, "b.txt") == "<none>");
+  CHECK(vfs::list(sp).size() == 1 && sp.files == 1 && sp.sources.size() == 2);
+  CHECK(!vfs::find_below(sp, "b.txt", 2).has_value());
+  CHECK(!vfs::shut_sources(&sp, {false, true}));
+  // One mounted meanwhile is open.
+  CHECK(vfs::add_archive(&sp, "again.pak", over, "base", &error));
+  CHECK(contents(sp, "b.txt") == "b");
+  CHECK(vfs::shut_sources(&sp, {}));
+  CHECK(contents(sp, "a.txt") == "over" && sp.files == 2);
+}
+
 // An archive mounts the archives in its own top folder over itself, in the order a game directory
 // mounts its own, and theirs in turn; a map's pack, an archive turned off, one in a folder and a
 // file that only looks like an archive are left alone.

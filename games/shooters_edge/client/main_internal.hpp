@@ -607,6 +607,9 @@ bool open_folder(MainRun& r, const std::string& basedir);
 // the world, the menu, the pictures, the weapons, the sounds. A match hosted here ends. False,
 // nothing changed, when they are mounted already, do not open, or the game has one program.
 bool mount_program(MainRun& r, bool multiplayer);
+// The packs a joined server does not play with passed over, or all read again (`Remote::shut_packs`):
+// what is being read on a thread is waited for first.
+void shut_packs(MainRun& r, const std::vector<bool>& shut);
 
 // The benchmark over: its report, vsync back, the listen server's world again; false: quit.
 bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player = false);
