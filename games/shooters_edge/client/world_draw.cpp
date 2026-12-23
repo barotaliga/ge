@@ -551,6 +551,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     std::span<const effects::Light> lit = lights;
     // The stages played over the frame, with the materials the rules swap now.
     ba::MaterialView over_eye = materials_view(view, f.w, f.h);
+    over_eye.surfaces = f.picture && f.picture->ce.relief;
     if (f.materials) over_eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
     if (fx.distance_fog != nullptr) over_eye.distance = *fx.distance_fog;
     if (f.materials) {

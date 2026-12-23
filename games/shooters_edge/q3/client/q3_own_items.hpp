@@ -1,7 +1,8 @@
 // ARMOUR AND HEALTH OF OUR OWN IN QUAKE III ARENA'S WINDOW (`r_item_models`,
 // shooters_edge/classic/own_items.hpp): the item one of ours stands in for read as a thing of this
 // game's drawer, one surface in a material of our own: the item's picture in the light grid's
-// light, and over it, on the health, what burns in the glass, breathing slowly.
+// light, and over it, on the health, what burns in the glass, breathing slowly. In the modern look
+// with `r_relief` on that light falls on its dents and its metal (brush/app/material_surface.hpp).
 //
 // It is asked for by the file the game would draw, so another game's look in an item's place
 // (classic remix's `cr_items`) wears ours the same way.

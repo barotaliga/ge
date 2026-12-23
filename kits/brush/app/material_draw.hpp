@@ -197,6 +197,9 @@ struct MaterialView {
   // height, the volume's column read at a pixel's place on it.
   float area_fog[2] = {};
   float area_screen[2] = {};
+  // And its meshes whose material has a surface (material_surface.hpp) lit as what they are made
+  // of.
+  bool surfaces = false;
   // The fog that grows with distance and the scene behind the sky (distance_fog.hpp), of the
   // classic picture alone: a draw played over another frame stands in that frame's own.
   FrameFog distance;

@@ -9,10 +9,14 @@
 //
 //   const RtcwSign sign = rtcw_sign_over(player, looking, now);    // picture null: none
 //
+// Whoever carries a side's documents has the mark of them there besides, for all others to see
+// (`rtcw_documents_over`): larger, and lower over one who crouches.
+//
 // The campaign shows the first alone. The viewer's own sign is seen only in a mirror.
 //
 // ge:summary Which small picture hangs over a player's head: calling, typing, protected, in need
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw_signs head-icon voice-icon talk-balloon
+// ge:keywords stolen-documents flag-carrier treasure
 // ge:keywords connection-lost medic revive shield multiplayer client
 // ge:skill render shooter
 // ge:test tests/rtcw_signs_test.cpp
@@ -43,6 +47,7 @@ struct RtcwSign {
   int32_t entity = 0;
   const char* picture = nullptr;  // null: none
   float lift = 0;                 // over his middle
+  float half = 0;                 // its half height; 0: a sign's own
 };
 
 // The pictures it may name, but for those of calls.
@@ -51,6 +56,10 @@ inline constexpr std::array<const char*, 4> kRtcwSignPictures = {
 
 RtcwSign rtcw_sign_over(const ge::classic::RtcwEntityState& player, int32_t side,
                         const RtcwSignCall& call, const RtcwSignEye& looking, int32_t now_ms);
+
+// The mark's material, spelt as the game's packs spell it.
+inline constexpr const char* kRtcwDocuments = R"(models\multiplayer\treasure\treasure)";
+RtcwSign rtcw_documents_over(int32_t entity, bool crouches);
 
 // Its corners about `at`, his middle, from the upper left round by the lower left.
 void rtcw_sign_corners(const RtcwSign& sign, const float (&at)[3], const RtcwGlowEye& eye,

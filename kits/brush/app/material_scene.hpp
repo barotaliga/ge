@@ -161,6 +161,9 @@ struct SceneMaterial {
   // material names a box and its first picture is in the files.
   bool sky_box = false;
   std::array<uint32_t, 6> sky_pictures{};
+  // Its first stage's normals, roughness and metal (material_surface.hpp's `wear_surface`), a row
+  // of MaterialScene::pictures; -1 none.
+  int32_t surface = -1;
 };
 
 // Surfaces drawn alike: one material, one lightmap page, one fog volume, one brush model.
@@ -437,7 +440,7 @@ struct StageRecord {
   float scale[4] = {1, 1, 1, 1};
   uint32_t alpha_mode = 0;
   uint32_t alpha_test = 0;  // AlphaTest's number
-  uint32_t combine = 0;     // Combine's number: how layer 1 joins layer 0
+  uint32_t combine = 0;     // Combine's number (how layer 1 joins layer 0), or kCombineSurface
   float range = 0;
   uint32_t at_far = 0;     // 1: drawn at the far plane (the sky)
   uint32_t unfloored = 0;  // 1: the colour's fraction is kept

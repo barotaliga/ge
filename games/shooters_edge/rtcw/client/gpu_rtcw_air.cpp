@@ -80,6 +80,7 @@ void RtcwAirDrawn::begin() {
   nozzles.clear();
   sources.clear();
   burning.clear();
+  burning_pieces.clear();
 }
 
 void RtcwAirDrawn::step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
@@ -142,10 +143,13 @@ void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
     heard.hurt({.whom = t.whom, .by = t.caller, .what = RtcwEffectBlow::kSpirit});
   heard.hums = spirits_.hums;
   for (const RtcwBurning& body : burning) rtcw_burning_heard(body, release_, &heard.hums);
+  for (const RtcwBurningPiece& piece : burning_pieces)
+    rtcw_piece_heard(piece, release_, &heard.hums);
   heard.hums_ms = scene.time_ms;
   if (std::ranges::any_of(spirits_.touches, [](const RtcwSpirits::Touch& t) { return t.darkens; }))
     heard.dark_ms = scene.time_ms;
   step_rtcw_bolts(bolts_, sources, targets, eye, scene.time_ms, dice, sweep);
+  for (const RtcwEffectSound& sound : bolts_.heard) heard.hear(sound);
   std::ranges::copy(bolts_.lights, std::back_inserter(lights_));
 }
 
