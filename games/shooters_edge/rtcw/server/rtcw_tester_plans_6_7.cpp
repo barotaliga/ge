@@ -80,7 +80,8 @@ constexpr std::array<RtcwTesterStep, 9> kDark = {{
     {Goal::kTrigger, "zap", {}},
     {Goal::kKill, "ss1", {}},
     {Goal::kKill, "ss2", {}},
-    {Goal::kPlace, "out from under the falling roof", {3232, 2744, 664}, 0, 17'000},
+    // On the strip along its edge, which says he is out as long as he stands on it.
+    {Goal::kPlace, "out from under the falling roof", {3232, 2781, 664}, 0, 17'000},
     {Goal::kTrigger, "endmap", {}},
 }};
 

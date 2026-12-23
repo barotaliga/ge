@@ -184,6 +184,7 @@ class Saves {
     // The game saves by itself as a level begins.
     const bool first = kept_.empty() && loads == 0;
     if (!first && (now - last_ < kSaveEveryMs || now - p.tester.quiet_since < kSaveQuietMs)) return;
+    if (!first && health < kSaveLeast) return;  // one at death's door is no place to go on from
     if (health < kSaveHealth && now - last_ < kSaveHurtMs) return;
     Kept kept;
     std::string why;
@@ -218,7 +219,7 @@ class Saves {
 
  private:
   static constexpr int32_t kSaveEveryMs = 10'000, kSaveQuietMs = 1500, kSaveHurtMs = 60'000;
-  static constexpr int32_t kSaveHealth = 50, kSecondThoughtMs = 900;
+  static constexpr int32_t kSaveHealth = 50, kSaveLeast = 30, kSecondThoughtMs = 900;
   static constexpr int kTriesOfOne = 4;
   struct Kept {
     std::vector<uint8_t> bytes;
