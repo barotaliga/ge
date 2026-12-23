@@ -24,7 +24,10 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
+
+#include "bake/dome.hpp"
 
 namespace ge::bake {
 
@@ -76,7 +79,13 @@ struct Scene {
   std::vector<Chart> charts;
   float sky[3] = {0, 0,
                   0};  // the open sky's shown brightness, past the scene or through a sky face
+  // The sky by its pieces, in place of `sky`, when it isn't alike all round (dome.hpp).
+  std::optional<SkyDome> dome;
   uint32_t atlas_width = 0, atlas_height = 0;  // pack_charts
+  // The open sky's shown brightness along unit way `d`.
+  const float* sky_toward(const float d[3]) const {
+    return dome ? dome->light[static_cast<size_t>(dome_piece(d))].data() : sky;
+  }
   size_t triangles() const { return indices.size() / 3; }
 };
 

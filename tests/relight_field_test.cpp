@@ -662,3 +662,99 @@ TEST(faces_of_one_plane_that_do_not_touch_share_no_light) {
   CHECK(low[0] > 0.8f);
   CHECK(high[0] < 0.05f);
 }
+
+namespace {
+
+// Light from the sky's low pieces toward +x alone.
+b::SkyDome lit_from_x(float amount) {
+  b::SkyDome d;
+  for (int ring = 0; ring < b::kDomeRings; ring++)
+    d.light[static_cast<size_t>(ring * b::kDomeAround)] = {amount, amount / 2, amount / 4};
+  return d;
+}
+
+}  // namespace
+
+// A floor with nothing over it is lit by each piece's share; a wall by the pieces it faces.
+TEST(the_sky_lights_by_its_pieces) {
+  b::Scene s;
+  s.materials.push_back({{0, 0, 0}, {0, 0, 0}, false});
+  const float lo[3] = {-2, 0, -2}, x[3] = {4, 0, 0}, z[3] = {0, 0, 4};
+  quad(s, lo, z, x);
+  s.dome.emplace();
+  double want = 0;
+  for (int p = 0; p < b::kDomePieces; p++) {
+    const float c = 0.2f + 0.1f * static_cast<float>(p % 5);
+    s.dome->light[static_cast<size_t>(p)] = {c, 0, 0};
+    want += double{c} * b::dome_level_share(p);
+  }
+  const double p[3] = {0.5, 0, 0.5};
+  float e[3];
+  rl::field_light(rl::build_field(s, lamps_alone()), s, 1, p, nullptr, e);
+  CHECK_MSG(near(e[0], want, 0.04 * want), std::to_string(e[0]) + " for " + std::to_string(want));
+  // Two walls back to back, under light from +x: the one that faces it is lit, the other not.
+  const float foot[3] = {0, 0, -2}, up[3] = {0, 3, 0};
+  b::Scene w;
+  w.materials = s.materials;
+  quad(w, foot, up, z);  // faces +x
+  const float back[3] = {-0.1f, 0, -2};
+  quad(w, back, z, up);
+  w.dome = lit_from_x(1);
+  const rl::Field f = rl::build_field(w, lamps_alone());
+  const double front_at[3] = {0, 1.5, 0.3}, back_at[3] = {-0.1, 1.5, 0.3};
+  float front[3], behind[3];
+  rl::field_light(f, w, 0, front_at, nullptr, front);
+  rl::field_light(f, w, 2, back_at, nullptr, behind);
+  CHECK_MSG(front[0] > 0.1f && behind[0] < 1e-4f,
+            std::to_string(front[0]) + " " + std::to_string(behind[0]));
+}
+
+// Somebody in the open is lit from the side the sky is bright on; the sky as it is NOW says so,
+// whatever it was when the field was built.
+TEST(a_body_is_lit_from_every_side_by_the_sky) {
+  b::Scene s;
+  s.materials.push_back({{0.3f, 0.3f, 0.3f}, {0, 0, 0}, false});
+  const float lo[3] = {-6, 0, -6}, x[3] = {12, 0, 0}, z[3] = {0, 0, 12};
+  quad(s, lo, z, x);
+  s.dome.emplace();
+  for (auto& c : s.dome->light) c = {1, 1, 1};
+  const b::Bvh tree = b::build_bvh(s);
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  const double at[3] = {0, 0.9, 0};
+  const rl::BodyLight even = rl::light_body(f, s, tree, at, 0.9, {}, {});
+  // Up sees the whole sky; a side half of it, and the floor it lights, whose paint `fill` makes
+  // 0.9.
+  CHECK_MSG(near(even.cube[2][0], 1, 0.12), std::to_string(even.cube[2][0]));
+  for (const int side : {0, 1, 4, 5})
+    CHECK_MSG(near(even.cube[side][0], 0.95, 0.08), std::to_string(even.cube[side][0]));
+  const b::SkyDome late = lit_from_x(2);
+  const rl::BodyLight turned = rl::light_body(f, s, tree, at, 0.9, {}, {}, {.sky = &late});
+  CHECK_MSG(turned.cube[0][0] > turned.cube[1][0] + 0.2f,
+            std::to_string(turned.cube[0][0]) + " " + std::to_string(turned.cube[1][0]));
+}
+
+// A map as bright as its lightmap says is so where its lamps light it; what the sky lights is not
+// dimmed to a lightmap that knew no such sky.
+TEST(the_mood_does_not_put_the_sky_out) {
+  b::Scene s = room();
+  // The ceiling a face of sky.
+  s.materials.push_back({{0, 0, 0}, {0, 0, 0}, true});
+  s.tri_material[2] = s.tri_material[3] = 1;
+  s.lights[0].colour[0] = s.lights[0].colour[1] = s.lights[0].colour[2] = 0.01;
+  s.dome.emplace();
+  for (auto& c : s.dome->light) c = {1, 1, 1};
+  rl::Spec spec;
+  spec.mood = 1;
+  const rl::MoodSample dim = [](uint32_t, const double[3], float rgb[3]) {
+    rgb[0] = rgb[1] = rgb[2] = 0.05f;
+    return true;
+  };
+  const b::Bvh tree = b::build_bvh(s);
+  const double p[3] = {-2, 0, 0.3};
+  const uint32_t tri = floor_under(tree, p[0], p[2]);
+  float free[3], held[3];
+  rl::field_light(rl::build_field(s, lamps_alone()), s, tri, p, nullptr, free);
+  rl::field_light(rl::build_field(s, spec, dim), s, tri, p, nullptr, held);
+  CHECK(free[0] > 0.3f);
+  CHECK_MSG(held[0] > 0.8f * free[0], std::to_string(held[0]) + " of " + std::to_string(free[0]));
+}

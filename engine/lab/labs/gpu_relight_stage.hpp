@@ -12,12 +12,14 @@
 #include <string>
 #include <vector>
 
+#include "bake/dome.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
 #include "lab/raster.hpp"
 #include "relight_scene.hpp"
 #include "render/bloom.hpp"
+#include "render/clouds.hpp"
 #include "render/fog.hpp"
 #include "render/frame.hpp"
 #include "render/living_fog.hpp"
@@ -70,6 +72,8 @@ struct Stage {
   // THE LIVING FOG, made when `foggy` (set before create_stage); `air` is the world's
   // (relight/air.hpp), given to it with the field.
   bool foggy = false;
+  bool clouded = false;  // the clouds of Shot::under drawn too (set before create_stage)
+  render::CloudPass clouds;
   relight::AirField air;
   render::Fog fog;
   render::LivingFog living_fog;
@@ -91,7 +95,16 @@ struct Shot {
   render::FlatFog fog;
   const render::SkyType* sky = nullptr;
   double sky_lift = 1, sun_elevation = 0.5, sun_azimuth = 0;
+  // A foggy stage's whole sky in place of the four above: its sun, clouds, night and style; the eye
+  // is the shot's. `dome`: that sky's light (render/sky_lamp.hpp), given to a field built with one.
+  const render::FrameView* under = nullptr;
+  const bake::SkyDome* dome = nullptr;
 };
+
+// Somebody 1.8 m tall made of balls, one arm held out before the chest: a figure that shades
+// itself; and the same body in brushed metal.
+render::MorphModel stand_in();
+render::MorphModel in_metal();
 
 bool create_stage(gpu::Device& device, Stage& stage, const relight_scene::World& world,
                   const relight::Field& field, uint32_t width, uint32_t height,

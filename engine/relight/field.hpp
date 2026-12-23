@@ -22,6 +22,9 @@
 //   none, all that is open is sky.
 // - LINKS say which tiles each tile corner sees and how much of its view each fills, so a change in
 //   any lamp, or a rocket passing, bounces round the room on the GPU (render/relight.hpp).
+// - THE SKY, where the scene has it by its pieces (bake/dome.hpp), is a lamp as broad as what is
+//   seen of it: each corner's links name the pieces it sees. A map's own lightmap (Spec::mood)
+//   never holds it down: where a corner's light comes from the sky, the sky may light it brighter.
 // - THE GAIN holds a map to its own mood: at each tile corner, what the light must be multiplied by
 //   to be as bright, taken over a metre or two, as a lightmap the map came with (Spec::mood).
 //
@@ -41,6 +44,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -121,7 +125,7 @@ struct Node {
 };
 
 struct Link {
-  uint32_t tile;  // past the last tile: Field::glows, from 0 again
+  uint32_t tile;  // past the last tile: Field::glows, from 0 again, then the sky's pieces
   float weight;   // the share of the corner's view it fills
 };
 
@@ -150,6 +154,14 @@ struct Field {
   std::vector<Node> nodes;
   std::vector<Link> links;
   std::vector<Glow> glows;
+  // The sky the field was built under, by its pieces (bake/dome.hpp), when the scene had one. The
+  // corners keep links to the pieces they see, so the sky may change as it is drawn: a cloud
+  // before the sun, a storm coming on (render/relight.hpp's set_relight_sky).
+  std::optional<bake::SkyDome> dome;
+  // What a link may name: the tiles, what glows and the sky.
+  size_t senders() const {
+    return tiles.size() + glows.size() + (dome ? size_t{bake::kDomePieces} : 0);
+  }
   Learnt learnt;  // Spec::learn: the lamps' colours and the sky's; no lamps: the scene's own
   size_t page_count() const { return pages.size() / (size_t{kPoints} * kPoints * kPageLamps); }
 };
