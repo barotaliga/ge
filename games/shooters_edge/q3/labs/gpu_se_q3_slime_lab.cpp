@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 
+#include "core/num.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -79,7 +80,7 @@ void run(gl::Lab& lab) {
   }
   s.place = [&](const sl::SlimeCast& c, double t, cl::FxFrame& fx) {
     scene = {};
-    scene.time_ms = int32_t(t * 1000 + 0.5);
+    scene.time_ms = ge::core::num::to_int32(ge::core::num::round(t * 1000));
     if (c.item.there)
       scene.items.push_back({.entity = 70,
                              .item = gc::q3_find_item("item_armor_body"),

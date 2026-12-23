@@ -97,7 +97,7 @@ TEST(a_pool_simmers_eats_pauses_and_hushes) {
   heard(s, ears, h, 6, 0.5);
   cl::hush_acid(ears);
   CHECK(ears.synth == nullptr);
-  std::vector<float> after(2 * a::kRate);
+  std::vector<float> after(size_t{2} * a::kRate);
   s.render(after.data(), a::kRate);
   const a::Meter end = a::measure(std::span<const float>(after).last(size_t(a::kRate)));
   CHECK_MSG(end.loudest_db < -90, std::to_string(end.loudest_db) + " dB after the hush");
