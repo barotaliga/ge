@@ -101,10 +101,15 @@ void air_metrics(gl::Lab& lab, const rl::AirField& air, double ms) {
 
 // What the picture's passes took on the GPU, the middle of `frames` frames.
 void pass_metrics(gl::Lab& lab, ge::gpu::Device& d, st::Stage& s, const rs::World& w,
-                  const rl::Field& f, const char* id, const st::Shot& shot, int frames) {
+                  const rl::Field& f, const char* id, const st::Shot& still, int frames,
+                  double fly) {
   std::vector<std::pair<std::string, std::vector<double>>> seen;
+  uint32_t asks = 0;
   for (int i = 0; i < frames; i++) {
+    st::Shot shot = still;
+    for (ge::bake::Light& g : shot.guests) g.pos[2] += fly * (i % 16 - 8);
     st::draw_stage(d, s, w, f, shot, false);
+    asks = std::max(asks, s.living_fog.jobs);
     s.rec.wait(d);
     for (int p = 0; p < s.rec.stats.count; p++) {
       const ge::render::PassStat& pass = s.rec.stats.passes[static_cast<size_t>(p)];
@@ -115,6 +120,8 @@ void pass_metrics(gl::Lab& lab, ge::gpu::Device& d, st::Stage& s, const rs::Worl
       at->second.push_back(pass.gpu_ms);
     }
   }
+  // The most the air asked about its guests in one frame (kFogAirAsks at most), three rays each.
+  lab.metric(std::string(id) + ".asks", asks, "count", Det::measured);
   for (auto& [name, ms] : seen) {
     std::sort(ms.begin(), ms.end());
     lab.metric(std::string(id) + ".gpu." + name, ms[ms.size() / 2], "ms", Det::measured);
@@ -205,9 +212,9 @@ void run(gl::Lab& lab) {
     s.fog.live = want.live;
     s.fog.thick = want.thick * lab.arg_num("thick");
     const std::vector<double> at = lab.arg_nums("rocket");
-    if (want.rocket && at.size() == 3) {
+    for (size_t r = 0; want.rocket && r + 3 <= at.size(); r += 3) {
       ge::bake::Light fire;
-      std::copy_n(at.begin(), 3, fire.pos);
+      std::copy_n(at.begin() + static_cast<std::ptrdiff_t>(r), 3, fire.pos);
       const double colour[3] = {16, 9, 3.5};
       std::copy_n(colour, 3, fire.colour);
       fire.radius = 0.2;
@@ -227,7 +234,8 @@ void run(gl::Lab& lab) {
                {"sky", lab.arg("sky")}}},
              p, Det::measured);
     const int frames = static_cast<int>(lab.arg_num("frames"));
-    if (frames > 0) pass_metrics(lab, d, stage, world, field, want.id, s, frames);
+    if (frames > 0)
+      pass_metrics(lab, d, stage, world, field, want.id, s, frames, lab.arg_num("fly"));
   }
   const int errors = static_cast<int>(d.errors.load());
   const int late = static_cast<int>(d.pipelines_after_load);
@@ -263,7 +271,8 @@ const gl::LabSpec kSpec{
      {"sky-share", "0.5", "FlatFog::sky"},
      {"tint", "0.6", "FlatFog::tint, grey"},
      {"banks", "0.35", "FlatFog::banks"},
-     {"rocket", "-0.9,1.4,1.2", "where the rocket's light is, m"},
+     {"rocket", "-0.9,1.4,1.2", "where the rocket's light is, m; more threes, more rockets"},
+     {"fly", "0", "m the rockets go along z each frame timed"},
      {"time", "1", "the lamps' flicker and the banks' drift at this time, s"},
      {"bright", "1", "the light shown, times this"},
      {"dark", "0", "the dimmest light shown up to 1 + this stronger"},
