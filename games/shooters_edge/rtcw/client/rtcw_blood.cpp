@@ -235,7 +235,7 @@ void shatter(Scene& s, const Piece& p) {
     bit.piece = s.whole(p.breaks < 2 ? 1 : 3);
     --bit.breaks;
     bit.until_ms += s.now - p.from_ms;
-    bit.fades_ms = 5000;
+    bit.thins.over_s = 5;
     bit.size = std::max(kSmallest, bit.size * kSmaller);
     V3 turned = s.strayed({}, 1);
     unit(turned);

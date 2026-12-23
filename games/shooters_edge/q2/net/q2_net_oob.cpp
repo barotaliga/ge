@@ -14,6 +14,7 @@
 
 #include "core/num_text.hpp"
 #include "server/admission.hpp"
+#include "server/join_ping.hpp"
 #include "server/operator.hpp"
 #include "server/rate.hpp"
 #include "shooters_edge/classic/content/web_downloads.hpp"
@@ -85,6 +86,8 @@ std::string status_text(const Q2NetServer& s) {
 
 void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::string>& w) {
   if (w.size() < 2) return;
+  const ge::server::PingSpan ping =
+      ge::server::join_ping_heard(s.join_pings, from, static_cast<int64_t>(s.now * 1e6));
   Q2ConnectAsk ask;
   std::string unsupported;
   if (!q2_connect_ask(w, ask, unsupported)) return refuse(s, from, unsupported);
@@ -120,11 +123,13 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   // the old one dropped ("reconnected") and the slot taken again. A zombie's settings for the
   // forced reconnect carry.
   std::string carried_var, carried_value;
+  bool returning = false;  // the slot its address held taken back: held to no ping limit
   for (int i = 0; i < sh::kMaxClients; i++) {
     Q2NetClient& c = s.clients[i];
     if (c.stage == Q2Slot::free || c.stage == Q2Slot::dummy || !gn::same_host(c.address, from) ||
         c.address.port != from.port)
       continue;
+    returning = true;
     if (c.stage == Q2Slot::zombie) {
       carried_var = c.reconnect_var;
       carried_value = c.reconnect_value;
@@ -134,13 +139,13 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
     drop_told(s, i, "reconnected", Told::dropped);
     c = Q2NetClient{};
   }
-  if (s.cfg.locked) {  // sv_locked: only a client taking back the slot its address still holds
-    bool back = false;
-    for (const Q2NetClient& c : s.clients)
-      back = back || (c.stage == Q2Slot::zombie && gn::same_host(c.address, from) &&
-                      (c.qport == qport || c.address.port == from.port));
-    if (!back) return refuse(s, from, "Server is locked.");
-  }
+  bool back = false;  // a zombie of its host with its qport
+  for (const Q2NetClient& c : s.clients)
+    back = back || (c.stage == Q2Slot::zombie && gn::same_host(c.address, from) &&
+                    (c.qport == qport || c.address.port == from.port));
+  returning = returning || back;
+  // sv_locked: only a client taking back the slot its address still holds
+  if (s.cfg.locked && !back) return refuse(s, from, "Server is locked.");
   if (s.cfg.ip_limit > 0) {  // one address's slots held to sv_iplimit, a zombie's a half
     std::vector<ge::server::HeldSeat> held;
     for (const Q2NetClient& o : s.clients)
@@ -168,6 +173,7 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   for (const std::string& word : s.cfg.vip_passwords) vip = vip || (set(word) && given == word);
   if (!vip && !spectator && set(s.cfg.password) && given != s.cfg.password)
     return wrong("Password required or incorrect.\nConnection refused.");
+  const bool named_vip = vip;  // by a VIP password, not the one every player here gives
   vip = vip || (set(s.cfg.password) && given == s.cfg.password);
   // A competition server's ruleset (sv_ruleset, server/admission.hpp): a player keeps to it.
   if (const std::string why = ge::server::ruleset_refusal(
@@ -192,6 +198,11 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   }
   if (const std::string_view to = ge::server::redirect_to(s.cfg.redirect, false, vip); !to.empty())
     return redirect(s, from, qport, to, false);  // sv_redirect "!": everyone but a VIP
+  // Too near or too far to play here (sv_join_minping, sv_join_maxping, server/join_ping.hpp).
+  if (!returning && !named_vip && !spectator)
+    if (const std::string why = ge::server::join_ping_refusal(s.cfg.join_ping, ping, from);
+        !why.empty())
+      return refuse(s, from, why);
   // A newcomer for whom no seat is free: sent on (sv_redirect), else refused.
   auto full = [&](const char* why) {
     if (const std::string_view to = ge::server::redirect_to(s.cfg.redirect, true, vip); !to.empty())
@@ -248,7 +259,7 @@ void connect(Q2NetServer& s, const gn::Address& from, const std::vector<std::str
   c.told_looks = (ext & kGeNamedEffects) != 0;
   c.userid = s.next_userid++;
   c.spectator = spectator;
-  c.rate = rate_of(s, userinfo, from);
+  c.rate = q2_rate_of(s, c);
   if (s.name_rule != nullptr) s.name_rule(s.hook_ctx, slot, c.name, true);
   c.heard = s.now;
   channel_setup(c.ch, false, qport, s.now);
@@ -296,6 +307,7 @@ void read_oob(Q2NetServer& s, const gn::Address& from, const uint8_t* data, size
       s.next_challenge = s.next_challenge * 1103515245u + 12345u;
       return static_cast<int32_t>(((high << 16) | (s.next_challenge >> 16)) & 0x7FFFFFFFu) | 1;
     });
+    ge::server::join_ping_asked(s.join_pings, from, static_cast<int64_t>(s.now * 1e6));
     // Our client asked for the native link and is not on it yet: the word says the server has
     // it (a classic client never asks, so never sees the word).
     const auto native_word = std::find(w.begin() + 1, w.end(), "native");

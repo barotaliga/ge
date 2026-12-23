@@ -45,8 +45,12 @@ ge::server::RateLimits limits_of(const Q2NetServer& s, const gn::Address& from) 
   return ge::server::rate_limits_for({s.cfg.min_rate, s.cfg.max_rate}, s.cfg.lan_rate, from);
 }
 
-int rate_of(const Q2NetServer& s, const std::string& info, const gn::Address& from) {
-  return ge::server::rate_in_force(info_get(info, "rate"), limits_of(s, from), kRateBounds);
+int q2_rate_of(const Q2NetServer& s, const Q2NetClient& c) {
+  const ge::server::RateLimits l = ge::server::download_limits(
+      {s.cfg.min_rate, s.cfg.max_rate}, s.cfg.download_max_rate, c.downloading);
+  return ge::server::rate_in_force(info_get(c.userinfo, "rate"),
+                                   ge::server::rate_limits_for(l, s.cfg.lan_rate, c.address),
+                                   kRateBounds);
 }
 
 void reliable(Q2NetClient& c, const std::vector<uint8_t>& b) {

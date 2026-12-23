@@ -76,6 +76,7 @@
 #include "server/cmdfilter.hpp"
 #include "server/guards.hpp"
 #include "server/idle.hpp"
+#include "server/join_ping.hpp"
 #include "server/limit.hpp"
 #include "server/lrcon.hpp"
 #include "server/names.hpp"
@@ -205,8 +206,10 @@ struct ServerConfig {
   ge::server::StatusRule status;              // sv_status, sv_statusrate, sv_uptime (status.hpp)
   ge::server::LimitedRcon lrcon;              // lrcon_password and its allowed lines (lrcon.hpp)
   int maxrate = 0;                            // sv_maxrate: a client's rate cap, bytes/s (0: none)
-  int minrate = 0;               // sv_minrate: a client's rate floor, bytes/s (0: none)
-  bool lan_rate = false;         // sv_lanrate: a LAN client held to neither (server/rate.hpp)
+  int minrate = 0;           // sv_minrate: a client's rate floor, bytes/s (0: none)
+  bool lan_rate = false;     // sv_lanrate: a LAN client held to neither (server/rate.hpp)
+  int download_maxrate = 0;  // sv_download_maxrate: the cap while a file goes down (0: maxrate)
+  ge::server::JoinPingLimits join_ping;  // sv_join_minping, sv_join_maxping (join_ping.hpp)
   int maxfps = 77;               // maxfps: the moves a second clients are told they may send
   int info_flood_count = 300;    // sv_infoflood's first word
   int chunks_per_frame = 30;     // sv_download_chunks
@@ -447,6 +450,7 @@ struct QwServer {
   std::vector<NativeMoveIn> native_in;  // their moves read with the tunnel's update, run next
   QwClient clients[sh::kMaxClients];
   ge::classic::ChallengeBook challenges;  // shooters_edge/classic/protocol/challenges.hpp
+  ge::server::JoinPings join_pings;       // the newcomers' handshakes timed (cfg.join_ping)
   ge::core::Rng rng{1};
   int spawncount = 1;
   int next_userid = 1;
@@ -618,8 +622,13 @@ void reliable_bytes(QwServer& s, int slot, const uint8_t* data, size_t size);
 void reliable_svc(QwServer& s, int slot, const SvcMsg& m);
 void stuff(QwServer& s, int slot, const std::string& text);
 // A client's send rate from its user info: the engine's rate rule (server/rate.hpp) on this
-// game's reading (no `rate` the most, 0 as 2500, 500..300000) and sv_minrate, sv_maxrate.
-int rate_of(const QwServer& s, const std::string& info, const gn::Address& from);
+// game's reading (no `rate` the most, 0 as 2500, 500..300000) and sv_minrate, sv_maxrate;
+// `fetching`: a file is going down to it, so sv_download_maxrate stands in sv_maxrate's place.
+int rate_of(const QwServer& s, const std::string& info, const gn::Address& from, bool fetching);
+// A client's channel put at the rate in force: its user info changed, a download began or ended.
+void rate_apply(QwServer& s, QwClient& c);
+// Whether sv_download_maxrate holds `c`: its chunks out of band are then paced by the rate too.
+bool download_held(const QwServer& s, const QwClient& c);
 // A spawned client whose `rate` is past sv_maxrate or under sv_minrate is told (the engine's
 // line) and its rate stuffed back in range.
 void rate_check(QwServer& s, int slot);
