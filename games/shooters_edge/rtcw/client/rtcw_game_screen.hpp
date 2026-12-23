@@ -79,6 +79,7 @@ class RtcwGameScreen final : public GameScreen {
 
  private:
   void open_files();
+  void tell_language_files() const;
   int32_t clock(const RtcwDemoView& view, double t);
   int32_t frames_a_second(double t);
   // A joined match's connection, watched each frame and drawn when asked for or when it is silent.
