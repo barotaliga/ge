@@ -4,7 +4,8 @@ This is the contract our weapons and the boxes of their ammunition are built to,
 in the game in the hand, in another player's hands and on the floor. It holds only what the game's
 rules and the window need: names, counts, times, sizes and places. It says nothing of how the game's
 own look, and a set made from it is a new work. How ours look is `STYLE.md`'s, for every model we
-make. `r_weapon_models forge` chooses the set; `classic` is the game's own.
+make. `cr_items se` (classic remix) plays with the set, by its own
+numbers (`classic/own_arsenal.hpp`).
 
 ## What may be used to make them
 
@@ -96,4 +97,4 @@ One unit of the game is 0.025 m.
 
 - `tests/classic_own_weapons_test.cpp` reads the built files and holds the rows above.
 - `se-weapon-stage` for each held weapon; the `se-client` lab with
-  `--hand=1 --cvars="r_weapon_models forge"` for the set in the game, in every place it is held.
+  `--hand=1 --remix-items=se` for the set in the game, in every place it is held.

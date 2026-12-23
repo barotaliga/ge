@@ -562,7 +562,9 @@ TEST(classic_remix_is_one_page_of_the_cr_settings) {
   CHECK(w.con.cvars().find("cr_items")->value == "q1");
   for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
   CHECK(w.con.cvars().find("cr_items")->value == "q2");
-  // Past QUAKE II it wraps back to the game's own: the cvar set to nothing, not shown.
+  for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
+  CHECK(w.con.cvars().find("cr_items")->value == "se");  // SHOOTER'S EDGE's own
+  // Past it, it wraps back to the game's own: the cvar set to nothing, not shown.
   for (const MenuEvent& e : m.input(right)) sm::apply_event(e, m, host);
   CHECK(w.con.cvars().find("cr_items")->value.empty());
 }

@@ -73,6 +73,7 @@ struct RtcwPuff {
   float pull = 0;                // it falls this many units in its first second
   float gains[3] = {};           // it gains this way in its first second
   int32_t holds_ms = -1;         // its strength, this long before it fades; -1: as its kind does
+  int32_t rises_ms = 0;          // dye alone: how long it comes up to its strength before it fades
   int32_t choice = 0;            // which of the pictures of a kind that keeps to one
 };
 

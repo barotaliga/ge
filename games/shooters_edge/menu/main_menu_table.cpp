@@ -45,7 +45,6 @@ constexpr Choice kColours[] = {{"0", "0"},   {"1", "1"},   {"2", "2"},   {"3", "
                                {"5", "5"},   {"6", "6"},   {"7", "7"},   {"8", "8"},  {"9", "9"},
                                {"10", "10"}, {"11", "11"}, {"12", "12"}, {"13", "13"}};
 constexpr Choice kPlayerModels[] = {{"CLASSIC", "classic"}, {"WARDEN", "warden"}};
-constexpr Choice kWeaponModels[] = {{"CLASSIC", "classic"}, {"FORGE", "forge"}};
 constexpr Choice kItemModels[] = {{"CLASSIC", "classic"}, {"VITALS", "vitals"}};
 constexpr Choice kHudStyle[] = {{"CLASSIC", "classic"}, {"MODERN", "modern"},
                                 {"ARENA", "arena"},     {"TACTICAL", "tactical"},
@@ -65,6 +64,9 @@ constexpr Choice kSides[] = {{"LEFT", "left"}, {"RIGHT", "right"}};
 // Whose a part of classic remix is (client/remix.hpp's cr_ settings): the played game's own, or
 // one game's by its id.
 constexpr Choice kRemixWhose[] = {{"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}};
+// Whose the items are: Shooter's Edge's own too, which need no second game.
+constexpr Choice kRemixItems[] = {
+    {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"SHOOTER'S EDGE", "se"}};
 // Whose the movement or the crosshair is: every game's is offered (a body needs none of its game's
 // content; a crosshair is a picture alone).
 constexpr Choice kRemixMoves[] = {
@@ -355,15 +357,6 @@ constexpr Entry kEntries[] = {
      .needs = "r_player_model",
      .target = Target::client,
      .choices = kPlayerModels},
-    {.page = "setup",
-     .id = "r_weapon_models",
-     .text = "WEAPON MODELS",
-     .kind = ItemKind::choice,
-     .hint = "The weapons and ammo boxes you see: the game's own, or the FORGE set, eight new "
-             "guns and boxes to match. Only you see them, and they work just the same.",
-     .needs = "r_weapon_models",
-     .target = Target::client,
-     .choices = kWeaponModels},
     // The weapon the figure under the rows holds (player_view.hpp): the page's own, no setting.
     {.page = "setup",
      .id = "figweapon",
@@ -519,7 +512,8 @@ constexpr Entry kEntries[] = {
      .id = "cr_enabled",
      .text = "REMIX",
      .kind = ItemKind::choice,
-     .hint = "Needs a second classic game loaded as a full game: its maps load too.",
+     .hint = "Needs a second classic game loaded as a full game: its maps load too. Only Shooter's "
+             "Edge's items need none.",
      .needs = "cr_enabled",
      .target = Target::client,
      .choices = kOnOff},
@@ -538,7 +532,7 @@ constexpr Entry kEntries[] = {
      .hint = "Whose weapons, ammunition, armour and powerups lie on every map, from the next one.",
      .needs = "cr_items",
      .target = Target::client,
-     .choices = kRemixWhose},
+     .choices = kRemixItems},
     {.page = "remix",
      .id = "cr_monsters",
      .text = "MONSTERS",

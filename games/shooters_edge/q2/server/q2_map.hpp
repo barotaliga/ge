@@ -48,6 +48,7 @@
 // ge:test tests/shooters_edge_q2_map_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -121,7 +122,11 @@ float sweep_box(sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins, sh::Vec3f maxs, 
 struct MapWorld {
   const Q2Server* s = nullptr;
   int32_t mask = 0;
-  ge::classic::Q2World world();
+  // The entities a move can meet at all, by number in the map's order: a move asks some ten traces
+  // and nothing changes between them. More than there is room for: `count` -1, every one asked.
+  int count = -1;
+  std::array<int32_t, 256> meets = {};
+  ge::classic::Q2World world();  // fills the list
 };
 
 // A map's text as the player reads it: each backslash-n a new line.

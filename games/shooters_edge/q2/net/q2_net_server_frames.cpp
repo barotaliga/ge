@@ -25,7 +25,9 @@ int rate_slots(const Q2NetServer& s, const Q2NetClient& c) {
 }
 
 // The other players' moves for client `i` (svc 124, q2_net_server.hpp) onto its frame.
-void write_moves(const Q2NetServer& s, int i, std::vector<uint8_t>& b) {
+void write_moves(const Q2NetServer& s, int i, std::vector<uint8_t>& b, size_t most) {
+  most = std::min(most, kMovesBlockMost);
+  if (b.size() + 2 > most) return;
   const Q2NetClient& c = s.clients[i];
   const size_t count_at = b.size() + 1;
   b.push_back(kSvcGeMoves);
@@ -43,7 +45,7 @@ void write_moves(const Q2NetServer& s, int i, std::vector<uint8_t>& b) {
     if (e >= c.wire.last.size() || !c.wire.last[e].present) continue;  // not in this frame
     const ge::classic::Q2State& m = s.game->players[j].move;
     if (m.type != ge::classic::Q2Type::normal) continue;
-    if (b.size() + 38 > kMovesBlockMost) break;
+    if (b.size() + 38 > most) break;
     const double ms = (s.now - o.last_cmd_at) * 1000.0;
     u8(j);
     u8(static_cast<int>(std::clamp(ms + 0.5, 0.0, 255.0)));
@@ -65,7 +67,23 @@ void write_moves(const Q2NetServer& s, int i, std::vector<uint8_t>& b) {
   b[count_at] = static_cast<uint8_t>(n);
 }
 
-// Some other player than `i` moved after `since`.
+// Reliable data onto the client's channel, `ends` where each of its messages ends: as few pieces as
+// hold it, none past what one packet carries (the channel takes no longer one, and the client would
+// be dropped for it).
+void reliable_parts(Q2NetClient& c, const std::vector<uint8_t>& data,
+                    const std::vector<size_t>& ends) {
+  const size_t most = std::min(kMaxMsgLen - 16, c.ch.payload_most);
+  size_t from = 0, to = 0;
+  for (const size_t end : ends) {
+    if (end - from > most && to > from) {
+      channel_reliable(c.ch, data.data() + from, to - from);
+      from = to;
+    }
+    to = end;
+  }
+  if (to > from) channel_reliable(c.ch, data.data() + from, to - from);
+}
+
 // The bytes sent client `c` over the last second (THE RATE).
 int sent_lately(const Q2NetClient& c) {
   int sum = 0;
@@ -73,6 +91,7 @@ int sent_lately(const Q2NetClient& c) {
   return sum;
 }
 
+// Some other player than `i` moved after `since`.
 bool moved_since(const Q2NetServer& s, int i, double since) {
   for (int j = 0; j < sh::kMaxClients; j++)
     if (j != i && s.clients[j].stage == Q2Slot::active && s.clients[j].last_cmd_at > since)
@@ -99,7 +118,9 @@ void send_frames(Q2NetServer& s) {
     }
   }
   const bool paused = *s.rules && (*s.rules)->paused;
-  std::vector<uint8_t> block, rel;
+  std::vector<uint8_t> block, rel, extra;
+  std::vector<size_t> extra_ends;
+  const auto ends = [&] { extra_ends.push_back(extra.size()); };
   for (int i = 0; i < sh::kMaxClients; i++) {
     Q2NetClient& c = s.clients[i];
     if (c.stage == Q2Slot::free || c.stage == Q2Slot::dummy) continue;
@@ -137,7 +158,7 @@ void send_frames(Q2NetServer& s) {
       if (s.cfg.moves_between && c.told_moves && s.native == nullptr && (s.ticks & 1) == 0 &&
           moved_since(s, i, c.moves_sent) && sent_lately(c) <= c.rate) {
         block.clear();
-        write_moves(s, i, block);
+        write_moves(s, i, block, kMovesBlockMost);
         if (block[1] == 0) continue;
         c.frame_sizes[frame % slots] += static_cast<int>(block.size());  // the frame's second
         transmit(s, c, block.data(), block.size());
@@ -165,7 +186,9 @@ void send_frames(Q2NetServer& s) {
     } else if (c.acked != c.wire.last_frame) {  // from the newest frame it holds, if still kept
       const Q2NetClient::SentFrame& base = c.sent_frames[c.acked & 15];
       if (base.number == c.acked) {
+        const size_t numbers = c.wire.last.size();
         c.wire.last.assign(base.entities.begin(), base.entities.end());
+        c.wire.last.resize(numbers);
         c.wire.last_player = base.player;
         c.wire.last_frame = c.acked;
       } else {
@@ -187,64 +210,43 @@ void send_frames(Q2NetServer& s) {
       c.wire.frame_flags = c.frame_flags;
       c.frame_flags = 0;
     }
-    // The frame sized to the packet's room after the reliable data it carries, so a long
-    // reliable message costs the frame its last entities, effects and sounds, not the frame.
-    // A Quake II client reads at most 1400 bytes after the header, whatever the channel allows;
-    // a newer channel cuts a long packet into pieces, so its frame keeps the block's own cap.
-    const size_t room = channel_unreliable_room(c.ch, &c.wire.room_grows);
-    const size_t over = kMaxPacket - kServerHeader - sv::kQ2MaxBlock;
-    c.wire.room = c.ch.fragments ? 0 : std::max<size_t>(1, room > over ? room - over : 0);
-    // A client the node carries takes its entities as snapshots (q2_native_ents.hpp), save on the
-    // extended limits' second level, whose relative origins only the classic list carries.
-    c.wire.entities_elsewhere = s.native == nullptr && s.native_ents.on && c.wire.opt.ext < 2 &&
-                                gn::tunnel_carried(*s.tunnel, c.address);
-    if (s.native != nullptr)
-      sv::q2_frame_raw(c.wire, s.native->raw, static_cast<int32_t>(frame), block, rel);
-    else
-      sv::q2_frame(c.wire, **s.rules, static_cast<int32_t>(frame), &s.game->players[i].move, block,
-                   &rel);
-    Q2NetClient::SentFrame& kept = c.sent_frames[c.wire.last_frame & 15];
-    kept.number = c.wire.last_frame;
-    kept.entities.assign(c.wire.last.begin(), c.wire.last.end());  // no allocation once grown
-    kept.player = c.wire.last_player;
-    if (c.told_moves && s.native == nullptr) {
-      write_moves(s, i, block);
-      c.moves_sent = s.now;
-    }
-    if (c.native_moves) {  // the newest of his moves through the node this frame has run
-      block.push_back(kSvcGeMoved);
-      for (int k = 0; k < 4; k++) block.push_back(static_cast<uint8_t>(c.moved >> (8 * k)));
-    }
+    extra.clear();
+    extra_ends
+        .clear();  // what this server tells beside the frame, after the rules' own reliable data
     if (c.told_share && s.game != nullptr) {  // the easy jump's share, when it changed
       const double share = std::clamp(static_cast<double>(s.game->sv.set.move.speedjump), 0.0, 1.0);
       const int milli = static_cast<int>(ge::core::num::round(share * 1000));
       if (milli != c.share_sent) {
-        rel.push_back(kSvcGeShare);
-        rel.push_back(static_cast<uint8_t>(milli & 255));
-        rel.push_back(static_cast<uint8_t>(milli >> 8));
+        extra.push_back(kSvcGeShare);
+        extra.push_back(static_cast<uint8_t>(milli & 255));
+        extra.push_back(static_cast<uint8_t>(milli >> 8));
+        ends();
         c.share_sent = milli;
       }
     }
     if (c.told_match && c.match_sent != s.match_status) {  // the match's phase, when it changed
-      rel.push_back(kSvcGeMatch);
-      rel.insert(rel.end(), s.match_status.begin(), s.match_status.end());
-      rel.push_back(0);
+      extra.push_back(kSvcGeMatch);
+      extra.insert(extra.end(), s.match_status.begin(), s.match_status.end());
+      extra.push_back(0);
+      ends();
       c.match_sent = s.match_status;
     }
     if (c.told_scores && s.game != nullptr) {  // every player's frags, when they changed
       std::vector<uint8_t> m = q2_scores_message(s);
       if (m != c.scores_sent) {
-        rel.push_back(kSvcGeScores);
-        rel.insert(rel.end(), m.begin(), m.end());
+        extra.push_back(kSvcGeScores);
+        extra.insert(extra.end(), m.begin(), m.end());
+        ends();
         c.scores_sent = std::move(m);
       }
     }
-    if (c.told_back) write_items_back(s, c, rel);
+    if (c.told_back) write_items_back(s, c, extra, extra_ends);
     if (c.told_arsenal && s.game != nullptr) {  // the weapons held and the ammunition, when changed
       const std::vector<uint8_t> a = q2_arsenal_message(s.game->players[i].body);
       if (a != c.arsenal_sent) {
-        rel.push_back(kSvcGeArsenal);
-        rel.insert(rel.end(), a.begin(), a.end());
+        extra.push_back(kSvcGeArsenal);
+        extra.insert(extra.end(), a.begin(), a.end());
+        ends();
         c.arsenal_sent = a;
       }
     }
@@ -261,16 +263,18 @@ void send_frames(Q2NetServer& s) {
         if (!c.spectator && !(s.cfg.team_info && sv::fight_teammates(*s.game, i, k))) continue;
         std::string line = ge::shooter::team_info_line(sv::sq_team_info(*s.game, k));
         if (line == c.team_sent[static_cast<size_t>(k)]) continue;
-        rel.push_back(kSvcStuffText);
-        rel.insert(rel.end(), line.begin(), line.end());
-        rel.push_back(0);
+        extra.push_back(kSvcStuffText);
+        extra.insert(extra.end(), line.begin(), line.end());
+        extra.push_back(0);
+        ends();
         c.team_sent[static_cast<size_t>(k)] = std::move(line);
       }
     }
     if (c.told_tag && !c.tag_sent && !s.account_tag.empty()) {  // the logins' key, once known
-      rel.push_back(kSvcGeAccountKey);
-      rel.insert(rel.end(), s.account_tag.begin(), s.account_tag.end());
-      rel.push_back(0);
+      extra.push_back(kSvcGeAccountKey);
+      extra.insert(extra.end(), s.account_tag.begin(), s.account_tag.end());
+      extra.push_back(0);
+      ends();
       c.tag_sent = true;
     }
     if (*s.rules && c.info_seen != (*s.rules)->settings_changes) {  // `cr_` keys changed mid-map
@@ -278,21 +282,56 @@ void send_frames(Q2NetServer& s) {
       for (const auto& pair : (*s.rules)->serverinfo) {
         if (std::ranges::find(c.info_sent, pair) != c.info_sent.end()) continue;
         const std::string line = sv::q2_info_line(pair.first, pair.second);
-        rel.push_back(kSvcStuffText);
-        rel.insert(rel.end(), line.begin(), line.end());
-        rel.push_back(0);
+        extra.push_back(kSvcStuffText);
+        extra.insert(extra.end(), line.begin(), line.end());
+        extra.push_back(0);
+        ends();
       }
       c.info_sent = (*s.rules)->serverinfo;
     }
     if (c.told_feel && s.game != nullptr) {  // the move's feel, when it changed
       const std::vector<uint8_t> feel = q2_feel_message(sv::q2_move_feel(*s.game));
       if (feel != c.feel_sent) {
-        rel.push_back(kSvcGeFeel);
-        rel.insert(rel.end(), feel.begin(), feel.end());
+        extra.push_back(kSvcGeFeel);
+        extra.insert(extra.end(), feel.begin(), feel.end());
+        ends();
         c.feel_sent = feel;
       }
     }
-    reliable(c, rel);
+    // The frame sized to the packet's room after the reliable data it carries (what was told above
+    // too), so a long reliable message costs the frame its last entities, effects and sounds, not
+    // the frame. A Quake II client reads at most 1400 bytes after the header, whatever the channel
+    // allows (`payload_most`); a newer channel cuts a long packet into pieces, so its frame keeps
+    // the block's own cap.
+    size_t room = channel_unreliable_room(c.ch, &c.wire.room_grows);
+    if (c.wire.room_grows) room -= std::min(room, extra.size());
+    c.wire.room = c.ch.fragments ? 0 : std::max<size_t>(1, room);
+    // A client the node carries takes its entities as snapshots (q2_native_ents.hpp), save on the
+    // extended limits' second level, whose relative origins only the classic list carries.
+    c.wire.entities_elsewhere = s.native == nullptr && s.native_ents.on && c.wire.opt.ext < 2 &&
+                                gn::tunnel_carried(*s.tunnel, c.address);
+    if (s.native != nullptr)
+      sv::q2_frame_raw(c.wire, s.native->raw, static_cast<int32_t>(frame), block, rel);
+    else
+      sv::q2_frame(c.wire, **s.rules, static_cast<int32_t>(frame), &s.game->players[i].move, block,
+                   &rel);
+    Q2NetClient::SentFrame& kept = c.sent_frames[c.wire.last_frame & 15];
+    kept.number = c.wire.last_frame;
+    size_t upto = c.wire.last.size();  // kept up to the last one shown; no allocation once grown
+    while (upto > 0 && !c.wire.last[upto - 1].present) upto--;
+    kept.entities.assign(c.wire.last.begin(), c.wire.last.begin() + ptrdiff_t(upto));
+    kept.player = c.wire.last_player;
+    if (c.told_moves && s.native == nullptr) {
+      const size_t taken = (c.wire.room_grows ? rel.size() : 0) + (c.native_moves ? 5 : 0);
+      write_moves(s, i, block, c.ch.fragments ? kMovesBlockMost : room - std::min(room, taken));
+      c.moves_sent = s.now;
+    }
+    if (c.native_moves) {  // the newest of his moves through the node this frame has run
+      block.push_back(kSvcGeMoved);
+      for (int k = 0; k < 4; k++) block.push_back(static_cast<uint8_t>(c.moved >> (8 * k)));
+    }
+    reliable_parts(c, rel, c.wire.reliable_ends);
+    reliable_parts(c, extra, extra_ends);
     size = static_cast<int>(block.size());
     transmit(s, c, block.data(), block.size());
     for (int k = 0; k < c.packet_dup; k++) {  // `packetdup`: the same datagram again

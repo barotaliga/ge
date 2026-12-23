@@ -29,7 +29,6 @@ namespace {
 
 constexpr int32_t kThinkMs = 50;
 constexpr float kThinksASecond = 1000.0f / kThinkMs;
-constexpr int32_t kSmoking = 0x10000;  // an entity's flag
 
 sh::Vec3f vec(const float v[3]) { return {v[0], v[1], v[2]}; }
 void put(float to[3], sh::Vec3f v) { to[0] = v.x, to[1] = v.y, to[2] = v.z; }
@@ -245,7 +244,7 @@ void rtcw_match_gun_break(RtcwGameRules& r, RtcwGunPost& g) {
   constexpr int32_t kWreck = 2;
   RtcwEnt& gun = ent_of(r, g.entity);
   gun.s.frame = kWreck;
-  gun.s.flags = kSmoking;
+  gun.s.flags = gc::kRtcwMpFlagSmokes;
   g.wrecked = true;
   g.health = g.base_health = 0;
   if (g.user < 0) return;
@@ -273,7 +272,7 @@ bool rtcw_match_gun_mend(RtcwGameRules& r, int32_t entity, int32_t slot) {
   g->base_health = kRtcwMatchGunHealth;
   RtcwEnt& gun = ent_of(r, entity);
   gun.s.frame = 0;
-  gun.s.flags &= ~kSmoking;
+  gun.s.flags &= ~gc::kRtcwMpFlagSmokes;
   rtcw_match_score(r, slot, kWorth);
   r.out.push_back({slot, "cp \"You have repaired the MG42!\n\""});
   gc::rtcw_add_event(ps, kMended, 0);

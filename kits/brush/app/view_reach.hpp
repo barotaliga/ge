@@ -20,6 +20,7 @@
 
 #include <cstdint>
 #include <span>
+#include <vector>
 
 #include "brush/map.hpp"
 
@@ -35,9 +36,16 @@ struct LeafView {
   // The picture's four edges through the eye (material_light.hpp's `view_edges`): a point is
   // inside edge e when its dot with edges[e], less edges[e][3], is over 0. Zero: no edge.
   float edges[4][4] = {};
+  // The leaves the view sees but for the edges (`leaves_in_sight`), when the caller kept them;
+  // empty: every leaf of the map is asked.
+  std::span<const uint32_t> among;
 };
 
 bool leaf_in_view(const LeafView& view, const Leaf& leaf);
+
+// The numbers of the leaves that are not solid and in the view whatever its edges: the same for as
+// long as the view stands in one leaf and no area opens or shuts.
+void leaves_in_sight(LeafView view, std::vector<uint32_t>* out);
 
 // Map units from the eye to the farthest corner of the box round every leaf in the view; 0 when
 // it sees none.

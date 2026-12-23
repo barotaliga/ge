@@ -27,6 +27,7 @@
 #include "console/view.hpp"
 #include "net/net_cvars.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/coop_mode.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
@@ -176,6 +177,7 @@ struct Window {
                         .light_intensity = &picture.light_intensity,
                         .light_lift = &picture.light_lift,
                         .no_glow = &picture.no_glow,
+                        .lamp_glows = &picture.lamp_glows,
                         .q3fx = &picture.q3fx,
                         .chat = &chat});
   }
@@ -431,6 +433,29 @@ TEST(the_maps_debug_views_are_cheats_on_the_picture_and_quake_two_spells_showtri
   CHECK_MSG(v.clashes().empty(), clash_lines(w.console));
 }
 
+// r_lamp_glows (classic/lamp_glows_cvar.hpp): only the games that offer it have it, off until the
+// player turns it on, off again in a game that has none, and held off in classic mode.
+TEST(the_lamp_glows_are_off_until_asked_for_and_only_in_the_games_that_offer_them) {
+  for (const pr::GameProfile& g : pr::kGameProfiles) {
+    Window w(g);
+    con::Cvars& v = w.console.cvars();
+    CHECK(!w.picture.lamp_glows);
+    CHECK_MSG((v.find("r_lamp_glows") != nullptr) == g.glow_lamps.any(), std::string(g.id));
+    if (!g.glow_lamps.any()) continue;
+    ge::classic::hold_classic_mode(v, true);
+    v.set("r_lamp_glows", "1", con::Source::local);
+    CHECK(!w.picture.lamp_glows);
+    ge::classic::hold_classic_mode(v, false);
+    v.set("r_lamp_glows", "1", con::Source::local);
+    CHECK(w.picture.lamp_glows);
+    const pr::GameProfile* none = pr::find_game("rtcw");
+    if (none == nullptr) continue;
+    cl::switch_game_cvars(w.console, w.game, *none,
+                          {.crosshair = &w.hud.crosshair, .lamp_glows = &w.picture.lamp_glows});
+    CHECK(!w.picture.lamp_glows && v.find("r_lamp_glows") == nullptr);
+  }
+}
+
 TEST(loading_another_game_takes_the_old_games_own_away_and_back) {
   const pr::GameProfile& first = pr::kGameProfiles[0];
   for (const pr::GameProfile& next : pr::kGameProfiles) {
@@ -447,11 +472,15 @@ TEST(loading_another_game_takes_the_old_games_own_away_and_back) {
     };
     const std::vector<std::string> own_first = in_layer(cl::game_layer(first.id));
     cl::switch_game_cvars(w.console, w.game, next,
-                          {.crosshair = &w.hud.crosshair, .q3fx = &w.picture.q3fx});
+                          {.crosshair = &w.hud.crosshair,
+                           .lamp_glows = &w.picture.lamp_glows,
+                           .q3fx = &w.picture.q3fx});
     CHECK(in_layer(cl::game_layer(first.id)).empty());
     const std::vector<std::string> own_next = in_layer(cl::game_layer(next.id));
     cl::switch_game_cvars(w.console, w.game, first,
-                          {.crosshair = &w.hud.crosshair, .q3fx = &w.picture.q3fx});
+                          {.crosshair = &w.hud.crosshair,
+                           .lamp_glows = &w.picture.lamp_glows,
+                           .q3fx = &w.picture.q3fx});
     CHECK(in_layer(cl::game_layer(next.id)).empty());
     CHECK(in_layer(cl::game_layer(first.id)) == own_first);
     for (const std::string& name : own_next)

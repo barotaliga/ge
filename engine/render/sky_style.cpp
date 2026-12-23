@@ -320,6 +320,8 @@ void style_rows(const SkyStyle& s, const double sun_dir[3], float out[kSkyStyleR
   out[10][1] = static_cast<float>(s.stars);
   out[10][2] = static_cast<float>(s.dust_g);
   out[10][3] = static_cast<float>(s.dust_height);
+  out[11][0] = static_cast<float>(s.floating);
+  out[11][1] = out[11][2] = out[11][3] = 0;
 }
 
 bool same_air(const SkyStyle& a, const SkyStyle& b) {
