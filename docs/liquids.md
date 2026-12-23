@@ -204,7 +204,9 @@ worked out on the CPU by `water/glow.hpp`: Planck's law weighed by the CIE colou
 2900 cd/m² of deep orange at ε = 0.9. That is many times the white the eye is adapted to indoors, and
 a red so far past white bleaches to pink in the tone curve, so `lava_glow` gives it film's shoulder:
 the red is held near white, and only the hottest melt spills into yellow. A dimmer melt is a redder
-one, never a paler one. In daylight nothing is held and the table's light stands.
+one, never a paler one. An eye keyed to daylight would see the melt go out, so its hottest never falls
+under 1.2 times the frame's white (`film_gain`). The sky and the sun reach a lake through its own
+smoke (`kLakeSmoke`): a pale sky mirrored whole turns orange melt pink and black rock blue.
 
 **The haze.** A game may lay a glowing haze over a pool (`render/fog.hpp`). It lies thickest on the lake
 and would grey the black of its rock, so the lake keeps part of its own contrast through it

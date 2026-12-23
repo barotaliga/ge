@@ -130,8 +130,8 @@ void run(gl::Lab& lab) {
            {"day", "A LAVA LAKE BY DAY",
             "Basalt lava at 1150 C in a pit 40 m across, its crust 45 % over in plates 1 m "
             "across, seen from the rim 6 m up; the sun 35 degrees up behind the camera's left.",
-            "black glassy plates with glints of the sun, thin orange cracks between them, open "
-            "patches of melt orange-yellow; the glow modest beside the sunlit rock",
+            "black plates with glowing cracks, the melt between them a full orange under the open "
+            "sky, never pink where the sky mirrors in it",
             0.6},
            {"dusk", "THE SAME AT DUSK",
             "The same lake with the sun just under the horizon: nothing in the look has changed, "

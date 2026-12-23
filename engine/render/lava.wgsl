@@ -36,15 +36,20 @@ struct VertexOut {
   @location(0) rel: vec3f,
   @location(1) xz: vec2f,
   @location(2) @interpolate(flat) light: vec4f,  // what the whole lake shares (lake_light)
+  @location(3) @interpolate(flat) gain: f32,     // and its film_gain
 }
 
 // What is the same all over the lake, worked out once a vertex: the melt's glow as film takes it
 // (rgb, what lights a fold's flank) and the white the eye is adapted to.
 fn lake_light() -> vec4f {
   film_white = white_luminance();
+  // An eye keyed to daylight would see the melt go out: its hottest never falls under this share
+  // of the frame's white.
+  film_gain = max(body.lava2.x, 1.2 * film_white / max(glow_at(body.lava0.x).r, 1e-6));
   return vec4f(lava_glow(body.lava0.x - 120.0), film_white);
 }
 
+var<private> film_gain: f32;   // the glow's own scale in this frame
 var<private> film_white: f32;  // the frame's white_luminance(), set before anything glows
 
 @vertex
@@ -66,6 +71,7 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOut {
   out.position = frame.view_proj * vec4f(out.rel, 1.0);
   out.xz = xz;
   out.light = lake_light();
+  out.gain = film_gain;
   return out;
 }
 
@@ -81,7 +87,7 @@ struct Seen {
 // The light of lava at `kelvin`, as film takes it: the red past the display's white spills into the
 // green, the more the hotter, so the hottest melt burns yellow-orange and never pink.
 fn lava_glow(kelvin: f32) -> vec3f {
-  let g = glow_at(kelvin) * body.lava2.x;
+  let g = glow_at(kelvin) * film_gain;
   let white = film_white;
   let hot = smoothstep(body.lava0.x - 220.0, body.lava0.x + 20.0, kelvin);
   // Film's shoulder: red far past white would bleach to pink, so it is held near it.
@@ -243,6 +249,10 @@ fn lava_seen(p: vec2f, dx: vec2f, dy: vec2f, dir: vec3f, foot: f32) -> Seen {
   return below;
 }
 
+// What is left of the sky and the sun once they have come down through the smoke a lake stands
+// under and glows into: a pale sky mirrored whole turns orange melt pink and black rock blue.
+const kLakeSmoke = vec3f(0.62, 0.30, 0.15);
+
 // The light a surface as `s` sends toward `v`; `melt` the glow round it. Under a roof no sky and no
 // sun is read.
 fn lava_light(s: Seen, n: vec3f, v: vec3f, sun: vec3f, melt: vec3f, open_sky: f32) -> vec3f {
@@ -252,8 +262,9 @@ fn lava_light(s: Seen, n: vec3f, v: vec3f, sun: vec3f, melt: vec3f, open_sky: f3
   var around = room * PI;
   var above = room;
   if (open_sky > 0.0) {
-    around += sky_irradiance(n) * open_sky;
-    above = mix(room, sky_luminance(normalize(vec3f(r.x, max(r.y, 0.01), r.z))), open_sky);
+    around += sky_irradiance(n) * kLakeSmoke * open_sky;
+    let up = sky_luminance(normalize(vec3f(r.x, max(r.y, 0.01), r.z)));
+    above = mix(room, up * kLakeSmoke, open_sky);
   }
   var lit = vec3f(0.0);
   var spec = vec3f(0.0);
@@ -275,7 +286,7 @@ fn lake_sun(y: f32, xz: vec2f) -> vec3f {
   if (body.flow.z <= 0.0 || frame.sun.y < 0.0) {
     return vec3f(0.0);
   }
-  return sun_light(y, xz) * body.flow.z;
+  return sun_light(y, xz) * kLakeSmoke * body.flow.z;
 }
 
 // The lake's light `c` through the air to the eye. The haze a game lays over a pool glows with it
@@ -289,6 +300,7 @@ fn lava_haze(c: vec3f, uv: vec2f, dist: f32) -> vec3f {
 @fragment
 fn fs_main(in: VertexOut) -> FragmentOut {
   film_white = in.light.w;
+  film_gain = in.gain;
   let gx = dpdx(in.xz);
   let gy = dpdy(in.xz);
   let foot = sqrt(max(length(gx) * length(gy), 1e-8));
@@ -339,6 +351,7 @@ struct BlobOut {
   @location(2) skin: vec2f,
   @location(3) @interpolate(flat) row: u32,
   @location(4) @interpolate(flat) light: vec4f,
+  @location(5) @interpolate(flat) gain: f32,
 }
 
 @vertex
@@ -377,12 +390,14 @@ fn vs_blob(@builtin(vertex_index) vid: u32, @builtin(instance_index) i: u32) -> 
   out.skin = (d.xz * (1.0 + 0.6 * (1.0 - d.y)) * max(b.at.w, 0.09) * 1.6) / kSkinTile + b.more.y * 5.0;
   out.row = i;
   out.light = lake_light();
+  out.gain = film_gain;
   return out;
 }
 
 @fragment
 fn fs_blob(in: BlobOut) -> FragmentOut {
   film_white = in.light.w;
+  film_gain = in.gain;
   let b = blobs[in.row];
   let dist = length(in.rel);
   let v = -in.rel / dist;
