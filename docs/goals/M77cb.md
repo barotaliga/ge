@@ -27,3 +27,16 @@ Under M77h (the campaign's rules and their tester); each level's steps are in
   (`stuck`).
 - **Left for other rows**: fighting by what the enemy holds as a skill of the shooter's bots
   (`M77di`), the finder's water, jumps and sight (`M77dl`).
+
+Out by its exit, and the saves he went on from (goldens in `rtcw-play`, which holds missions 1 to 3 and
+6 and 7 to the same bot):
+
+| Level | skill 0 | 1 | 2 | 3 |
+| --- | --- | --- | --- | --- |
+| sfm | out, 0 | out, 15 | out, 0 | out, 0 |
+| factory | out, 2 | out, 3 | out, 2 | out, 0 |
+| trainyard | out, 0 | out, 0 | out, 2 | out, 2 |
+| swf | out, 3 | out, 0 | out, 7 | out, 2 |
+| norway | out, 1 | out, 22 | out, 117 | out, 8 |
+| xlabs | out, 22 | out, 13 | out, 353 | out, 213 |
+| boss2 | out, 35 | out, 11 | out, 58 | out, 76 |
