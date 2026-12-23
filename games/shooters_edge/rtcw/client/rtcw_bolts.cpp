@@ -1,7 +1,10 @@
-// Return to Castle Wolfenstein's lightning (rtcw_bolts.hpp).
+// Return to Castle Wolfenstein's lightning (rtcw_bolts.hpp): the numbers handed to the engine's
+// seeking bolts, and what comes back drawn, lit and heard.
 //
-// ge:summary Where lightning bolts end, frame by frame, and the jagged ribbons they are drawn as
-// ge:keywords rtcw rtcw_bolts step_rtcw_bolts rtcw_shocked lightning tesla loper coil jagged fork
+// ge:summary Lightning's numbers by source, its bolts drawn as ribbons, lit, heard and left
+// ge:summary on walls
+// ge:keywords rtcw rtcw_bolts step_rtcw_bolts rtcw_shocked lightning tesla loper coil
+// ge:keywords seek_law bolt_look
 // ge:skill render
 // ge:test tests/rtcw_bolts_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_bolts.hpp"
@@ -18,10 +21,16 @@ namespace {
 
 namespace core = ge::core;
 using V3 = std::array<float, 3>;
-using End = RtcwBolts::End;
+namespace gp = ge::particles;
+using Held = RtcwBolts::Held;
 
 constexpr int32_t kShockedMs = 400;
-constexpr int32_t kTries = 10;  // to find a wall, a bolt and a frame
+
+// The map's up is z, the engine's y.
+void turn(const V3& from, double (&to)[3]) { to[0] = from[0], to[1] = from[2], to[2] = from[1]; }
+V3 turned(const double (&from)[3]) {
+  return {static_cast<float>(from[0]), static_cast<float>(from[2]), static_cast<float>(from[1])};
+}
 
 V3 along(const V3& from, const V3& way, float far) {
   return {from[0] + way[0] * far, from[1] + way[1] * far, from[2] + way[2] * far};
@@ -57,136 +66,124 @@ struct Frame {
   RtcwBolts& bolts;
   const RtcwGlowEye& eye;
   int32_t now = 0;
+  bool classic = true;
   core::Rng& dice;
   const RtcwBoltSweep& sweep;
 };
 
-// A bolt keeps its shape while it stays: its own dice, thrown the same way every frame.
-void run_bolt(Frame& f, const V3& from, const V3& to, float wide, bool fades, uint32_t shape,
-              float bright = 1, int32_t forks = 2) {
-  constexpr float kPieces = 11, kShortest = 8, kJag = 12;
-  constexpr float kDrawn = 0.6f;  // the picture's own lightning is this narrow in it
-  constexpr float kScales = 128, kNarrowest = 4, kStraightens = 0.3f;
+double seconds(int32_t ms) { return ms / 1000.0; }
+
+// A bolt's line, `wide` as its picture is, of which the lightning is a part.
+gp::BoltLook look_of(float wide, bool classic) {
+  constexpr float kDrawn = 0.6f;
+  gp::BoltLook look{.lengths = 11,
+                    .length_least = 8,
+                    .kick = 0.25f,
+                    .kick_end = 0.05f,
+                    .kick_most = 12,
+                    .calm = 0.3f,
+                    .forks = 2,
+                    .fork_chance = 0.4f,
+                    .fork_from = 0.5f,
+                    .fork_to = 0.85f,
+                    .fork_aside = 0.3f,
+                    .width = wide * kDrawn,
+                    .width_faded = 0.5f,
+                    .width_far = 128,
+                    .width_least = 4};
+  if (classic) look.writhe = 0;
+  return look;
+}
+
+// The bolt of row `row` on its mark: a ribbon each for its line and its forks.
+void run_bolt(Frame& f, const V3& from, const gp::Seeker& seeker, size_t row, int32_t strand,
+              float wide) {
   constexpr float kRuns = 20;  // its picture runs along it, so many units a second
-  const float whole = far_apart(from, to);
-  if (whole <= 0) return;
-  core::Rng own = core::make_rng(shape);
-  const auto pieces =
-      static_cast<int32_t>(std::max(1.0f, whole / std::max(kShortest, whole / kPieces)));
-  const float length = whole / static_cast<float>(pieces);
-  const float picture = static_cast<float>(core::range(own, 15, 30));
-  const float widest = wide * kDrawn;
-  RtcwRibbon ribbon;
-  ribbon.look = RtcwRibbonLook::kBolt;
-  const V3 eye{f.eye.at[0], f.eye.at[1], f.eye.at[2]};
-  V3 at = from;
-  float run = kRuns * (1 - static_cast<float>(f.now % 1000) / 1000) / picture;
-  for (int32_t n = 0; n <= pieces; ++n) {
-    const float left = static_cast<float>(pieces - n) / static_cast<float>(pieces);
-    const V3 last = at;
-    at = along(from, along(to, from, -1), 1 - left);
-    if (n > 0 && n < pieces) {
-      const float jag = std::min(kJag, length * (left < kStraightens ? 0.05f : 0.25f));
-      for (float& c : at) {
-        const float side = either(own, 1);
-        c += jag * (side < 0 ? std::min(side, -0.5f) : std::max(side, 0.5f));
-      }
+  const gp::BoltMark& mark = seeker.marks[row];
+  const uint32_t own = gp::bolt_dice(seeker, static_cast<int>(row), strand);
+  double leaves[3], eye[3];
+  turn(from, leaves);
+  turn({f.eye.at[0], f.eye.at[1], f.eye.at[2]}, eye);
+  f.bolts.drawn.points.clear(), f.bolts.drawn.strands.clear();
+  gp::draw_bolt(look_of(wide, f.classic), leaves, mark.at, mark.kind == gp::MarkKind::foe, own,
+                seconds(f.now) - mark.found_s, eye, f.bolts.drawn);
+  // How many times its width its picture is long.
+  core::Rng picked = core::make_rng(~own);
+  for (const gp::BoltStrand& strand_drawn : f.bolts.drawn.strands) {
+    const float picture = static_cast<float>(core::range(picked, 15, 30));
+    const float run = kRuns * (1 - static_cast<float>(f.now % 1000) / 1000) / picture;
+    RtcwRibbon& ribbon = f.bolts.ribbons.emplace_back();
+    ribbon.look = RtcwRibbonLook::kBolt;
+    for (const gp::BoltPoint& p :
+         std::span(f.bolts.drawn.points).subspan(strand_drawn.first, strand_drawn.count)) {
+      RtcwRibbon::Joint& j = ribbon.joints.emplace_back();
+      std::ranges::copy(turned(p.at), std::begin(j.at));
+      j.made_ms = f.now;
+      j.along = run + p.along / picture;
+      j.wide = j.widened = p.width;
+      j.strength = p.strength;
     }
-    const float strength = fades ? bright * left : bright;
-    const float seen = 0.5f + 0.5f * far_apart(at, eye) / kScales;
-    const float across = std::clamp(widest * (0.5f + 0.5f * strength) * seen,
-                                    std::min(kNarrowest, widest), 2 * widest);
-    if (n > 0) run += far_apart(last, at) / (picture * across);
-    RtcwRibbon::Joint& j = ribbon.joints.emplace_back();
-    std::ranges::copy(at, std::begin(j.at));
-    j.made_ms = f.now;
-    j.along = run;
-    j.wide = j.widened = across;
-    j.strength = strength;
-    // A bolt that dies away splits as it does.
-    if (!fades || forks == 0 || left > 0.5f || left < 0.15f || core::range(own, 0, 1) < 0.6)
-      continue;
-    --forks;
-    const float aside = 0.3f * whole * left;
-    V3 tip = scatter(own, to, aside, aside);
-    tip = along(at, along(tip, at, -1), static_cast<float>(core::range(own, 0.2, 0.9)));
-    run_bolt(f, at, tip, wide, true, shape + 765, strength, 0);
-  }
-  f.bolts.ribbons.push_back(std::move(ribbon));
-}
-
-// The foes a gun reaches: in front of it, seen from its bearer, the nearest first.
-void look_for_foes(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarget> targets,
-                   std::vector<End>& ends) {
-  constexpr float kAhead = 0.8f;
-  const V3 ahead = facing(s.angles);
-  std::vector<std::pair<float, int32_t>> foes;
-  for (const RtcwBoltTarget& t : targets) {
-    const float far = far_apart(s.at, t.at);
-    if (t.dead || t.entity == s.entity || t.team == s.team || far >= s.reach ||
-        dot(ahead, way_to(s.body, t.at)) <= kAhead || f.sweep(s.body, t.at).part < 1)
-      continue;
-    foes.emplace_back(far, t.entity);
-  }
-  std::ranges::sort(foes);
-  for (size_t n = 0; n < ends.size(); ++n) {
-    const int32_t foe = n < foes.size() ? foes[n].second : -1;
-    if (foe < 0 && ends[n].foe >= 0) ends[n].until_ms = f.now;  // it looks for a wall
-    ends[n].foe = foe;
-    if (foe >= 0) f.bolts.shocked[foe] = f.now;
   }
 }
 
-// A new end for a bolt on a wall `aim` comes to; false: none was found.
-template <class Aim>
-bool find_wall(Frame& f, const V3& from, int32_t stays_ms, const Aim& aim, End& end) {
-  for (int32_t n = 0; n < kTries; ++n) {
-    const V3 to = aim();
-    const RtcwBoltMet met = f.sweep(from, to);
-    if (met.part >= 1 || met.sky) continue;
-    end = {.at = along(from, along(to, from, -1), met.part), .since_ms = f.now};
-    end.until_ms = f.now + stays_ms - core::int_in(f.dice, 0, stays_ms / 2);
-    return true;
-  }
-  end.until_ms = f.now;
-  return false;
+// The frame's marks of what `law` and `source` say, the world asked as this game answers.
+void seek(const Frame& f, const gp::SeekLaw& law, const gp::SeekSource& source, Held& held) {
+  gp::seek_bolts(
+      law, source,
+      [&f](const double from[3], const double to[3]) {
+        const RtcwBoltMet met =
+            f.sweep(turned({from[0], from[1], from[2]}), turned({to[0], to[1], to[2]}));
+        gp::SeekHit hit{.fraction = met.part, .open = met.sky};
+        turn(met.normal, hit.normal);
+        return hit;
+      },
+      seconds(f.now), held.seeker);
 }
+
+constexpr gp::SeekLaw kGunSeeks{.bolts = 4,
+                                .look_every_s = 0.2f,
+                                .find_cos = 0.8f,
+                                .aim_down = 8,
+                                .scatter = 6,
+                                .scatter_up = 20,
+                                .probe = gp::BoltProbe::cone,
+                                .tries = 10,
+                                .probe_reach = kRtcwBoltReach / 2,
+                                .spread_up = 0.646f,
+                                .spread_side = 0.785f,
+                                .stay_least_s = 1.5f,
+                                .stay_most_s = 3,
+                                .keep_cos = 0.7f,
+                                .watch = 0};
 
 void throw_gun(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarget> targets,
-               RtcwBolts::Held& held) {
-  constexpr int32_t kLooksMs = 200, kStaysMs = 3000;
-  constexpr float kUp = 37, kAside = 45, kLeaves = 0.7f;  // degrees; the cosine it lets go at
-  held.ends.resize(4);
-  if (!held.looked || f.now - held.looked_ms > kLooksMs) {
-    look_for_foes(f, s, targets, held.ends);
-    held.looked = true;
-    held.looked_ms = f.now;
+               Held& held) {
+  gp::SeekLaw law = kGunSeeks;
+  law.reach = s.reach;
+  std::vector<gp::SeekFoe> foes;
+  for (const RtcwBoltTarget& t : targets) {
+    if (t.dead || t.entity == s.entity || t.team == s.team) continue;
+    turn(t.at, foes.emplace_back(gp::SeekFoe{.id = static_cast<uint32_t>(t.entity)}).at);
   }
   const V3 ahead = facing(s.angles);
-  for (size_t n = 0; n < held.ends.size(); ++n) {
-    End& end = held.ends[n];
-    const auto foe = std::ranges::find(targets, end.foe, &RtcwBoltTarget::entity);
-    if (end.foe >= 0 && foe != targets.end() && !foe->dead) {
-      end.at = scatter(f.dice, foe->at, 6, 20);
-      end.at[2] -= 8;
-    } else if (f.now >= end.until_ms || far_apart(s.at, end.at) > s.reach ||
-               dot(ahead, way_to(s.at, end.at)) < kLeaves) {
-      const auto aim = [&] {
-        const V3 turned{s.angles[0] + either(f.dice, kUp), s.angles[1] + either(f.dice, kAside),
-                        s.angles[2]};
-        return along(s.at, facing(turned), kRtcwBoltReach / 2);
-      };
-      if (!find_wall(f, s.at, kStaysMs, aim, end)) continue;
-      f.bolts.scorches.push_back({.at = end.at, .way = way_to(end.at, s.at)});
-    }
-    if (far_apart(s.at, end.at) > s.reach) continue;
-    const auto row = static_cast<uint32_t>(n);
+  gp::SeekSource source{.foes = foes};
+  turn(s.at, source.from), turn(s.body, source.bearer), turn(ahead, source.aim);
+  seek(f, law, source, held);
+  const bool looked = held.seeker.looked_s == seconds(f.now);
+  for (size_t n = 0; n < static_cast<size_t>(law.bolts); ++n) {
+    const gp::BoltMark& mark = held.seeker.marks[n];
+    if (mark.kind == gp::MarkKind::none) continue;
+    const V3 end = turned(mark.at);
+    if (mark.kind == gp::MarkKind::foe && looked)
+      f.bolts.shocked[static_cast<int32_t>(mark.foe)] = f.now;
+    if (mark.kind == gp::MarkKind::wall && mark.fresh)
+      f.bolts.scorches.push_back({.at = end, .way = way_to(end, s.at)});
+    if (far_apart(s.at, end) > s.reach) continue;
     const float wide =
         20 + 5 * static_cast<float>(n % 3) + static_cast<float>(core::range(f.dice, 0, 6));
     const int32_t at_once =
         1 + (f.now % static_cast<int32_t>((n + 2) * (n + 3)) + static_cast<int32_t>(n)) % 2;
-    for (int32_t k = 0; k < at_once; ++k)
-      run_bolt(f, s.at, end.at, wide, end.foe < 0, row * row * 3 + static_cast<uint32_t>(k) * 40);
+    for (int32_t k = 0; k < at_once; ++k) run_bolt(f, s.at, held.seeker, n, k, wide);
   }
   // It lights what it is aimed at, but for a frame here and there, and now and then twice over.
   constexpr float kLit = 300;
@@ -237,7 +234,7 @@ struct LoperCharge {
 constexpr LoperCharge kCharge;
 
 // What is left of its charge, 1 to 0.
-float charge_left(RtcwBolts::Held& held, bool charged, int32_t now_ms) {
+float charge_left(Held& held, bool charged, int32_t now_ms) {
   if (charged) held.charged_ms = now_ms;
   const int32_t since = held.charged_ms ? now_ms - *held.charged_ms : kCharge.dies_ms;
   if (since < kCharge.dies_ms)
@@ -259,7 +256,7 @@ RtcwTrailLight charge_light(const RtcwBoltSource& s, float left, int32_t now_ms)
 }
 
 // It crackles somewhere round it, at its feet more than its head.
-void crackle(Frame& f, const V3& body, RtcwBolts::Held& held) {
+void crackle(Frame& f, const V3& body, Held& held) {
   constexpr int32_t kEveryMs = 30;
   constexpr V3 kFeet{0, 0, -20};
   if (!due(held.crackled_ms, f.now, kEveryMs)) return;
@@ -267,7 +264,7 @@ void crackle(Frame& f, const V3& body, RtcwBolts::Held& held) {
       {.name = kStruckHeard, .at = scatter(f.dice, along(body, kFeet, 1), 256, 256)});
 }
 
-void charge_loper(Frame& f, const RtcwBoltSource& s, RtcwBolts::Held& held) {
+void charge_loper(Frame& f, const RtcwBoltSource& s, Held& held) {
   const float left = charge_left(held, s.charged, f.now);
   if (left <= 0) return;
   f.bolts.lights.push_back(charge_light(s, left, f.now));
@@ -276,7 +273,7 @@ void charge_loper(Frame& f, const RtcwBoltSource& s, RtcwBolts::Held& held) {
 
 // A bolt that found a new end snaps: where it strikes the viewer, or on a wall, and that is told
 // from thrice as far off, to be fainter.
-void snap(Frame& f, RtcwBolts::Held& held, const V3& at, bool strikes) {
+void snap(Frame& f, Held& held, const V3& at, bool strikes) {
   constexpr int32_t kSnapsMs = 100;
   constexpr const char* kOnWalls[] = {"sound/world/electzap1.wav", "sound/world/electzap2.wav",
                                       "sound/world/electzap3.wav"};
@@ -288,31 +285,52 @@ void snap(Frame& f, RtcwBolts::Held& held, const V3& at, bool strikes) {
 }
 
 void throw_loper(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarget> targets,
-                 RtcwBolts::Held& held) {
-  constexpr int32_t kStaysMs = 200, kStrikesMs = 50;
+                 Held& held) {
+  constexpr int32_t kStrikesMs = 50;
   const auto [reach, bolts] = s.charged ? kLoperCharged : kLoperIdles;
-  held.ends.resize(bolts);
   const auto viewer = std::ranges::find(targets, true, &RtcwBoltTarget::viewer);
   const bool strikes = s.strikes && viewer != targets.end() && !viewer->dead;
-  for (size_t n = 0; n < held.ends.size(); ++n) {
-    End& end = held.ends[n];
-    const bool away = far_apart(s.body, end.at) > reach;
-    if (strikes && (away || f.now >= end.until_ms || f.now - end.since_ms > kStrikesMs)) {
-      end = {.at = scatter(f.dice, viewer->at, 12, 32), .since_ms = f.now};
-      end.until_ms = f.now + kStrikesMs;
-      snap(f, held, end.at, true);
-    } else if (away || f.now >= end.until_ms) {
-      const auto aim = [&] {
-        V3 to = scatter(f.dice, s.body, reach, reach);
-        to[2] -= reach / 2;
-        return to;
-      };
-      if (!s.stands || !find_wall(f, s.body, kStaysMs, aim, end)) continue;
-      snap(f, held, end.at, false);
+  gp::SeekLaw law{.bolts = static_cast<float>(bolts),
+                  .look_every_s = 0,
+                  .reach = 1e5f,  // its rules said that it strikes
+                  .find_cos = -1,
+                  .share_foes = 1,
+                  .aim_down = 0,
+                  .scatter = 12,
+                  .scatter_up = 32,
+                  .probe = gp::BoltProbe::below,
+                  .tries = s.stands ? 10.0f : 0.0f,
+                  .probe_reach = reach,
+                  .stay_least_s = 0.1f,
+                  .stay_most_s = 0.2f};
+  gp::SeekSource source;
+  turn(s.at, source.from), turn(s.body, source.bearer);
+  gp::Seeker& seeker = held.seeker;
+  if (strikes) {
+    gp::SeekFoe foe{.id = static_cast<uint32_t>(viewer->entity)};
+    turn(viewer->at, foe.at);
+    source.foes = {&foe, 1};
+    const bool struck = seeker.marks[bolts - 1].kind == gp::MarkKind::foe;
+    if (!struck || f.now - held.struck_ms > kStrikesMs) {
+      held.struck_ms = f.now;
+      gp::seek_bolts(
+          law, source, [](const double*, const double*) { return gp::SeekHit{}; }, seconds(f.now),
+          seeker);
+      snap(f, held, turned(seeker.marks[0].at), true);
     }
-    if (far_apart(s.body, end.at) > reach) continue;
-    const auto row = static_cast<uint32_t>(n);
-    run_bolt(f, s.at, end.at, static_cast<float>(core::range(f.dice, 25, 37)), !s.strikes, row * 7);
+  } else {
+    seek(f, law, source, held);
+  }
+  for (size_t n = 0; n < bolts; ++n) {
+    gp::BoltMark& mark = seeker.marks[n];
+    if (mark.kind == gp::MarkKind::none) continue;
+    const V3 end = turned(mark.at);
+    if (mark.kind == gp::MarkKind::wall && mark.fresh) snap(f, held, end, false);
+    if (far_apart(s.body, end) > reach) {  // it looks again at once
+      mark.kind = gp::MarkKind::none;
+      continue;
+    }
+    run_bolt(f, s.at, seeker, n, 0, static_cast<float>(core::range(f.dice, 25, 37)));
   }
   shine_loper(f, s);
   charge_loper(f, s, held);
@@ -330,31 +348,20 @@ void light_struck(Frame& f, std::span<const RtcwBoltTarget> targets) {
   }
 }
 
-void throw_coil(Frame& f, const RtcwBoltSource& s, RtcwBolts::Held& held) {
-  constexpr float kCreeps = 64;  // the most a bolt's end moves while it stays
-  held.ends.resize(4);
-  for (size_t n = 0; n < held.ends.size(); ++n) {
-    End& end = held.ends[n];
-    if (f.now >= end.until_ms) {
-      const V3 way = way_to({}, scatter(f.dice, {}, 1, 1));
-      const V3 to = along(s.toward, way, s.round);
-      const int32_t stays = 1 + core::int_in(f.dice, 0, std::max(1, s.stays_ms) - 1);
-      const RtcwBoltMet met = f.sweep(s.at, to);
-      end = {.at = along(s.at, along(to, s.at, -1), met.part),
-             .since_ms = f.now,
-             .until_ms = f.now + stays};
-      if (met.part < 1) {
-        // Any way along the face it ends on.
-        V3 creep = scatter(f.dice, {}, 1, 1);
-        creep = way_to({}, along(creep, met.normal, -dot(creep, met.normal)));
-        end.creeps = along({}, creep, met.part * kCreeps / static_cast<float>(stays));
-      }
-    }
-    const V3 to = along(end.at, end.creeps, static_cast<float>(end.until_ms - f.now));
-    const auto row = static_cast<uint32_t>(n);
-    for (int32_t k = 0; k < s.count; ++k)
-      run_bolt(f, s.at, to, s.wide, true, row * row * 2 + static_cast<uint32_t>(k) * 40);
-  }
+void throw_coil(Frame& f, const RtcwBoltSource& s, Held& held) {
+  const gp::SeekLaw law{.bolts = 4,
+                        .probe = gp::BoltProbe::around,
+                        .tries = 1,
+                        .probe_reach = s.round,
+                        .stay_least_s = 0.001f,
+                        .stay_most_s = std::max(0.001f, static_cast<float>(s.stays_ms) / 1000),
+                        .creep = 64};
+  gp::SeekSource source;
+  turn(s.at, source.from), turn(s.body, source.bearer), turn(s.toward, source.spot);
+  turn(way_to(s.at, s.toward), source.aim);
+  seek(f, law, source, held);
+  for (size_t n = 0; n < static_cast<size_t>(law.bolts); ++n)
+    for (int32_t k = 0; k < s.count; ++k) run_bolt(f, s.at, held.seeker, n, k, s.wide);
   const int32_t wavers = std::max(1, s.wavers);
   if (s.shines <= 0 || f.now / 50 % (wavers + f.now % wavers) != 0) return;
   RtcwTrailLight& light = f.bolts.lights.emplace_back(RtcwTrailLight{.reach = s.shines});
@@ -366,14 +373,20 @@ void throw_coil(Frame& f, const RtcwBoltSource& s, RtcwBolts::Held& held) {
 
 void step_rtcw_bolts(RtcwBolts& bolts, std::span<const RtcwBoltSource> sources,
                      std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye,
-                     int32_t now_ms, core::Rng& dice, const RtcwBoltSweep& sweep) {
+                     int32_t now_ms, bool classic, core::Rng& dice, const RtcwBoltSweep& sweep) {
   bolts.ribbons.clear();
   bolts.lights.clear();
   bolts.scorches.clear();
   bolts.heard.clear();
-  Frame f{.bolts = bolts, .eye = eye, .now = now_ms, .dice = dice, .sweep = sweep};
+  Frame f{
+      .bolts = bolts, .eye = eye, .now = now_ms, .classic = classic, .dice = dice, .sweep = sweep};
   for (const RtcwBoltSource& s : sources) {
-    RtcwBolts::Held& held = bolts.held[s.entity];
+    const auto [at, fresh] = bolts.held.try_emplace(s.entity);
+    Held& held = at->second;
+    if (fresh || now_ms < held.seen_ms) {
+      held = {};
+      held.seeker = gp::make_seeker(static_cast<uint32_t>(s.entity));
+    }
     held.seen_ms = now_ms;
     switch (s.kind) {
       case RtcwBoltKind::kGun:

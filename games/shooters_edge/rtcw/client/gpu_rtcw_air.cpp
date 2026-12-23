@@ -84,7 +84,7 @@ void RtcwAirDrawn::begin() {
 }
 
 void RtcwAirDrawn::step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
-                               const RtcwGlowEye& eye) {
+                               const RtcwGlowEye& eye, bool classic) {
   std::ranges::copy(scene.flames, std::back_inserter(nozzles));
   std::erase_if(nozzles, [&tracer](const RtcwNozzle& n) {
     return (tracer.contents(n.at.data()) & gc::kRtcwMaskWater) != 0;
@@ -102,15 +102,15 @@ void RtcwAirDrawn::step_flames(const RtcwScene& scene, ge::brush::BrushTracer& t
     if (met.fraction < 1) std::copy_n(met.plane.n, 3, out.normal.begin());
     return out;
   };
-  step_rtcw_flames(flames_, nozzles, eye, scene.time_ms, sweep);
+  step_rtcw_flames(flames_, nozzles, eye, scene.time_ms, classic, sweep);
   std::ranges::copy(flames_.lights, std::back_inserter(lights_));
 }
 
 void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
                         std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye,
-                        ge::core::Rng& dice) {
+                        bool classic, ge::core::Rng& dice) {
   lights_.clear();
-  step_flames(scene, tracer, eye);
+  step_flames(scene, tracer, eye, classic);
   step_rtcw_snow(snow_, scene.columns, scene.time_ms, dice);
   for (const RtcwBoltSource& coil : scene.coils) sources.push_back(coil);
   const auto sweep = [&](const std::array<float, 3>& from, const std::array<float, 3>& to) {
@@ -148,7 +148,7 @@ void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
   heard.hums_ms = scene.time_ms;
   if (std::ranges::any_of(spirits_.touches, [](const RtcwSpirits::Touch& t) { return t.darkens; }))
     heard.dark_ms = scene.time_ms;
-  step_rtcw_bolts(bolts_, sources, targets, eye, scene.time_ms, dice, sweep);
+  step_rtcw_bolts(bolts_, sources, targets, eye, scene.time_ms, classic, dice, sweep);
   for (const RtcwEffectSound& sound : bolts_.heard) heard.hear(sound);
   std::ranges::copy(bolts_.lights, std::back_inserter(lights_));
 }

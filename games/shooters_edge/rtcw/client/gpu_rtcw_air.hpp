@@ -8,7 +8,7 @@
 //   air.nozzles, air.sources                        //   what throws fire and lightning
 //   air.burning, air.burning_pieces                 //   what is alight, for the sound of it
 //   air.trails                                      //   what flies and hits drop puffs in
-//   air.step(scene, tracer, targets, eye, dice);    // air.lights() are the frame's then
+//   air.step(scene, tracer, targets, eye, classic, dice);    // air.lights() are the frame's then
 //   air.add(list, eye, now);                        // at most `room()`
 //
 // ge:summary Smoke, flames, ribbons and lightning traced against the map and drawn as flat meshes
@@ -49,7 +49,8 @@ class RtcwAirDrawn {
   static ge::brush::app::MeshRoom room();
   void begin();
   void step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
-            std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye, ge::core::Rng& dice);
+            std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye, bool classic,
+            ge::core::Rng& dice);
   std::span<const RtcwTrailLight> lights() const { return lights_; }
   std::span<const RtcwSpirits::Shown> spirits() const { return spirits_.shown; }
   std::span<const RtcwSpirits::Gloom> glooms() const { return spirits_.glooms; }
@@ -67,7 +68,8 @@ class RtcwAirDrawn {
   std::vector<RtcwBurningPiece> burning_pieces;  // the frame's
 
  private:
-  void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye);
+  void step_flames(const RtcwScene& scene, ge::brush::BrushTracer& tracer, const RtcwGlowEye& eye,
+                   bool classic);
   void add_ribbons(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms);
   void add_puffs(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms,
                  const RtcwEffects& on);
