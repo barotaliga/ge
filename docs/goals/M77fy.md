@@ -2,7 +2,6 @@ Status: done
 Milestone: **The classic servers that want them take the shared ping limits and download rate**: each of Quake, QuakeWorld, Quake II and Quake III Arena decides which of the engine's settings its server has
 Exit: each game's choice is written here with its reason; a setting a game takes does what `docs/servers.md` says, its own spelling a synonym; with none set every server behaves as before; held by a test for each game that takes one
 Labs: `se-dedicated`
-Priority: 60
 
 The games' side of M77eh. Every one is off until a server's owner sets it. What each game chose:
 
