@@ -17,7 +17,8 @@
 //
 // ge:summary Return to Castle Wolfenstein's map light settings: overbright bits, model light
 // ge:keywords rtcw add_rtcw_map_cvars r_overbrightbits r_mapoverbrightbits r_ignorehwgamma
-// ge:keywords r_novis r_showtris r_subdivisions r_gamma r_ambientscale r_directedscale overbright map-light brightness
+// ge:keywords r_novis r_showtris r_subdivisions r_gamma r_ambientscale r_directedscale
+// ge:keywords overbright map-light brightness
 // ge:skill console render
 // ge:test tests/rtcw_cvars_map_test.cpp
 #pragma once
