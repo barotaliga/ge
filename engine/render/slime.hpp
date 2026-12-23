@@ -44,8 +44,10 @@ inline constexpr uint32_t kSlimeSide = 384;         // the field's cells a side
 inline constexpr double kSlimeCell = 0.05;          // m: a cell (19.2 m across)
 inline constexpr int kSlimeFields = 2;              // levels with a field of their own
 inline constexpr double kSlimeTick = 1.0 / 60;      // s: a step
+inline constexpr double kSlimeWideTick = 1.0 / 30;  // s: one far off, or a late frame's
+inline constexpr double kSlimeFar = 8;              // m: from here a step is a wide one
 inline constexpr double kSlimeWarmTick = 1.0 / 24;  // s: a warm-up's step
-inline constexpr int kSlimeSteps = 6;               // steps a frame, at most (behind that it slows)
+inline constexpr int kSlimeSteps = 3;               // steps a frame, at most (behind that it slows)
 inline constexpr int kSlimeWarm = 24;               // steps a field laid anew is run up
 inline constexpr int kSlimeContacts = 24;           // contacts a step takes (the strongest)
 inline constexpr int kSlimeDomes = 16;              // domes a field holds
@@ -86,6 +88,9 @@ struct SlimeBurst {
 struct SlimeField {
   int body = -1;          // the body it is laid for (-1: free); every body at its level reads it
   double level = 0;       // m
+  bool drawn = false;     // this frame's: some body at its level is on the screen, or round the eye
+  double far = 0;         // m: from the eye to the nearest of them
+  double away = 0;        // s: since it was drawn; it stands still meanwhile
   int corner[2] = {};     // the window's corner, in cells
   int was[2] = {};        // before this frame's steps
   double clock = -1e300;  // s: the frame's clock it stands at
@@ -123,7 +128,9 @@ struct Slime {
 void create_slime(gpu::Device& device, gpu::PipelineSet& pipelines, Liquids& liquids,
                   const wgpu::BindGroupLayout& frame);
 // This frame's fields placed round the eye and stepped up to `view.time_s` with the contacts noted
-// at it (prepare_liquid calls it, before the bodies' uniforms are written).
+// at it (prepare_liquid calls it, once each body knows whether it is `seen` and before their
+// uniforms are written). A level nothing on the screen shows takes no step: it stands still, and
+// what a body did there has faded by the time it is seen again.
 void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view);
 // "liquid.field": the steps.
 void encode_slime_field(const Liquids& liquids, const gpu::PipelineSet& pipelines,
