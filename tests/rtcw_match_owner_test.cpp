@@ -68,6 +68,7 @@ TEST(a_browser_is_told_what_its_lists_ask_for) {
   Owned o;
   o.with();
   CHECK(o.browsed("gamename") == "wolfmp");
+  CHECK(o.browsed("g_antilag") == "0");
   CHECK(o.browsed("maxlives") == "0");
   o.with("g_maxlives", "2");
   o.cvars.apply_latched();

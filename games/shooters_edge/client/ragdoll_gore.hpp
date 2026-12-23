@@ -25,6 +25,7 @@
 
 #include "gpu/device.hpp"
 #include "render/morph.hpp"
+#include "shooters_edge/client/figure_box.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
 
 namespace shooters_edge::client {
@@ -61,5 +62,10 @@ uint8_t gore_cap_layer(size_t corner);
 // device, the GPU's), about `b.place`.
 void write_caps(ge::gpu::Device* device, const ge::render::Morph* morph, Ragdolls& r,
                 const Ragdoll& b, uint32_t flip);
+
+// The torn pieces as the liquids meet them (figure_box.hpp: flesh, each its own number), those
+// whose first point `near` keeps, added to `out`.
+void gore_figures(const Ragdolls& r, bool (*near)(const void* ctx, const double at[3]),
+                  const void* ctx, std::vector<FigureBox>& out);
 
 }  // namespace shooters_edge::client

@@ -127,6 +127,13 @@ void rtcw_show_player(RtcwGameRules& r, int slot, bool snap) {
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   RtcwEnt& e = r.game.ents[size_t(slot)];
   gc::rtcw_player_to_entity(ps, r.seats[size_t(slot)].keep, e.s, r.set.release, snap);
+  if (!r.game.single() && r.set.smooth_others) {
+    constexpr int32_t kAheadMs = 50;
+    e.s.pos.kind = gc::kRtcwTrLinearStop;
+    e.s.pos.time = ps.command_time;
+    e.s.pos.duration = kAheadMs;
+    for (int i = 0; i < 3; ++i) e.s.pos.delta[i] = ps.velocity[i];
+  }
   e.s.anim_move = rtcw_anims_movetype(r.game.anims, ps);
   // In a match he stands where the others are told he stands, or a client that foresees its own
   // step against him would foresee another one.
@@ -155,11 +162,8 @@ void rtcw_show_player(RtcwGameRules& r, int slot, bool snap) {
 
 void rtcw_appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
   RtcwSeat& seat = r.seats[size_t(slot)];
-  // A camera has no floor to stand clear of.
-  const bool camera = spot && spot->class_name == "info_player_intermission";
   const sh::Vec3f at =
-      spot ? sh::Vec3f{spot->origin.x, spot->origin.y, spot->origin.z + (camera ? 0 : kAboveSpot)}
-           : sh::Vec3f{};
+      spot ? sh::Vec3f{spot->origin.x, spot->origin.y, spot->origin.z + kAboveSpot} : sh::Vec3f{};
   gc::RtcwPlayerState ps = gc::rtcw_spawn_state(at);
   ps.client = slot;
   ps.ai_state = gc::kRtcwCombat;  // a player always moves as one in a fight
@@ -171,7 +175,6 @@ void rtcw_appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
   if (watch) {
     ps.move_type = gc::kRtcwMoveSpectator;
     ps.stats[gc::kRtcwStatHealth] = 100;
-    ps.weapon = 0;
   }
   r.game.clients[size_t(slot)] = ps;
   const sh::Vec3f facing = spot ? spot->angles : sh::Vec3f{};

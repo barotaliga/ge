@@ -10,8 +10,9 @@
 //   the Allies): the other only pulls it down.
 // - In the capture-and-hold mode every other flag counts, each five seconds, for the side it flies.
 // - A kill near a flag its side holds is worth more: 3 points, 1 for a place to appear at.
-// Spawnflag 2, a flag held with the use key, is on none of the game's maps and is taken as any
-// other.
+// - One with spawnflag 2 is taken with the use key: nobody's, at the first press; the other side's,
+//   by a press for each of its ten holds and one more. Two seconds without a press and it is all
+//   the holder's again. Whoever presses reads how much is left.
 //
 // A FIELD (`trigger_flagonly`) waits for whoever carries the objective of the side its spawnflags
 // name (1 the Axis', 2 the Allies'): it scores its `score` (20), its script hears `death`, and it
@@ -35,6 +36,8 @@ struct RtcwGameRules;
 bool rtcw_flag_spawn(RtcwGameRules& r, const RtcwSpEntity& e);
 // The player in `slot` walked into `entity`; nothing when it is no flag.
 void rtcw_flag_touched(RtcwGameRules& r, int32_t entity, int32_t slot);
+// The player in `slot` pressed the use key at `entity`; false when it is no flag.
+bool rtcw_flag_used(RtcwGameRules& r, int32_t entity, int32_t slot);
 // The player in `slot` stands in `entity`; false when it is no field.
 bool rtcw_flag_field_touched(RtcwGameRules& r, int32_t entity, int32_t slot);
 // `killer` killed `victim`, of the other side: its points when a flag of its own stood near.

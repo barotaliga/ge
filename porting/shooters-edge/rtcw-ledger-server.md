@@ -77,11 +77,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.g_fastres | MP: g_fastres 0, archive | quick revive | game | missing | rank 3:  |
 | cvar.g_fastresmsec | MP: g_fastResMsec 1000, archive | the quick revive time | game | missing | rank 3:  |
 | cvar.g_voteflags | MP: g_voteFlags 255, archive+serverinfo | which votes are allowed | game | done | rtcw/server/rtcw_match_settings, bound by rtcw/net/rtcw_match_dedicated |
-| cvar.g_antilag | MP: g_antilag 0, archive+serverinfo | lag compensation of shots; copied into the info answer | game | missing | rank 2:  |
-| cvar.g_reloading | SP: g_reloading 0, rom | the game is reloading after death or a save; map commands and loadgame are refused while it is set (but for next-map reloads) | game | missing | rank 2:  |
-| cvar.savegame_loading | savegame_loading 0, rom (SP: 1 loading a save, 2 a same-map restart; MP always set 0 by map) | tells the game and client a save is being loaded | game | missing | rank 1: SP saves |
-| cvar.savegame_filename | SP: savegame_filename | the save file being loaded | game | missing | rank 1: SP saves |
-| cvar.g_episode | SP: g_episode, set 0 by every map command | the campaign episode | game | missing | rank 2:  |
+| cvar.g_antilag | MP: g_antilag 0, archive+serverinfo | lag compensation of shots; copied into the info answer | game | done | `rtcw_match_ways_test` |
+| cvar.g_reloading | SP: g_reloading 0, rom | the game is reloading after death or a save; map commands and loadgame are refused while it is set (but for next-map reloads) | game | done | `rtcw/net/rtcw_dedicated.cpp`; `rtcw_dedicated_test` |
+| cvar.savegame_loading | savegame_loading 0, rom (SP: 1 loading a save, 2 a same-map restart; MP always set 0 by map) | tells the game and client a save is being loaded | game | done | state of the served level, not a setting; `rtcw_dedicated_test`, `rtcw_save_test` |
+| cvar.savegame_filename | SP: savegame_filename | the save file being loaded | game | done | state of the served level, not a setting; `rtcw_dedicated_test` |
+| cvar.g_episode | SP: g_episode, set 0 by every map command | the campaign episode | game | done | `rtcw/net/rtcw_serve.cpp` |
 | cvar.g_dowarmup | g_doWarmup, set 0 by sp map commands | warmup on or off; map_restart's delay is skipped when it is off (SP) | game | missing | rank 3:  |
 | cvar.fogreset | SP: r_mapFogColor, r_waterFogColor, r_savegameFogColor set "0" by every map command | the level's fog is cleared before a new map | game | missing | rank 3:  |
 | cvar.com_expectedhunkusage | com_expectedhunkusage, from hunkusage.dat by map, -1 when unknown | the memory a map is expected to use, for the loading bar | game | missing | rank 3:  |
@@ -165,7 +165,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | flag.temp | temp (256) | settable without cheats, never archived | engine | missing | rank 3: not a flag of ours (anything without archive) |
 | flag.cheat | cheat (512) | only while sv_cheats is 1 | engine | done | engine/console/cvar.hpp kCheat |
 | flag.norestart | norestart (1024) | kept by cvar_restart | engine | missing | rank 3:  |
-| flag.wolfinfo | MP: wolfinfo (2048) | a third info string for the match state, sent as config string 36 whenever one changes | game | missing | rank 1: MP match state |
+| flag.wolfinfo | MP: wolfinfo (2048) | a third info string for the match state, sent as config string 36 whenever one changes | game | done | `rtcw_match_stage_test` |
 
 ## Console commands: server and common
 
@@ -174,10 +174,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 |---|---|---|---|---|---|
 | cmd.map | map <name> | starts a map (a deathmatch-type game: out of single player the type becomes free for all); "Can't find map maps/<name>.bsp"; cheats off; MP resets gamestate, g_currentRound, g_nextTimeLimit | engine | done | read by `kits/gen3/map_line.hpp`, the change the game's; tests/gen3_server_desk_test.cpp |
 | cmd.devmap | devmap <name> | as map, cheats on, bots killed | engine | done | read by `kits/gen3/map_line.hpp`, the change the game's; tests/gen3_server_desk_test.cpp |
-| cmd.spmap | spmap <name> | starts a map as single player: type 2, warmup off, 32 seats latched, cheats off; SP accepts a save name (.svg) and loads it (copies it to save/current.svg first) | game | missing | rank 1: SP campaign start; in q3 module a different spmap exists |
-| cmd.spdevmap | spdevmap <name> | as spmap with cheats on | game | missing | rank 1:  |
+| cmd.spmap | spmap <name> | starts a map as single player: type 2, warmup off, 32 seats latched, cheats off; SP accepts a save name (.svg) and loads it (copies it to save/current.svg first) | game | done | `rtcw_dedicated_test` |
+| cmd.spdevmap | spdevmap <name> | as spmap with cheats on | game | done | `rtcw_dedicated_test` |
 | cmd.map_restart | map_restart [delay] [MP: new phase] | restarts the level without a new game state; delay in seconds (SP default 0 in single player, else 5; set in the warmup config string); a changed sv_maxclients (SP also g_gametype) respawns instead ("variable change -- restarting." / MP "sv_maxclients variable change -- restarting."); SP restores the save's time when a save is loading; MP checks the map allows the game type and moves the match phase | engine | done | `kits/gen3/serve.hpp` (`restart_at`), a setting that waits for a map by `waits_for_map` (`kits/gen3/server_settings.hpp`); tests/shooters_edge_q3_serve_test.cpp |
-| cmd.loadgame | loadgame <name> | loads save/<name>.svg: on the same map a restart (savegame_loading 2), else spdevmap or spmap of the save; refused while loading or reloading (SP); "You must specify a savegame to load", "Can't find savegame <file>" | game | missing | rank 1: SP saves (MP registers it too) |
+| cmd.loadgame | loadgame <name> | loads save/<name>.svg: on the same map a restart (savegame_loading 2), else spdevmap or spmap of the save; refused while loading or reloading (SP); "You must specify a savegame to load", "Can't find savegame <file>" | game | done | `rtcw_dedicated_test` |
 | cmd.killserver | killserver | shuts the server down | engine | done | `kits/gen3/server_desk.hpp`; ours: everyone is let go and the server stays up on its map; tests/gen3_server_desk_test.cpp |
 | cmd.kick | kick <name> | drops a player ("was kicked" / MP "player kicked"); "kick all" drops every remote client, "kick allbots" every bot; "Cannot kick host player"; "Usage: kick <player name>" | engine | done | `kits/gen3/server_desk.hpp`, in our own words; tests/gen3_server_desk_test.cpp |
 | cmd.clientkick | clientkick <slot> | drops a player by seat; "Bad slot number", "Bad client slot", "Client N is not active", "Usage: kicknum <client number>" | engine | done | `kits/gen3/server_desk.hpp`, in our own words; tests/gen3_server_desk_test.cpp |
@@ -238,7 +238,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | oob.statusResponse | statusResponse | info string then one "score ping \"name\"" line a player | engine | done | kits/gen3/browse.cpp |
 | oob.infoResponse | infoResponse | challenge, protocol, hostname, mapname, clients (private seats left out), sv_maxclients less private, gametype, pure, minPing, maxPing, game, sv_allowAnonymous, gameskill | engine | done | kits/gen3/browse.cpp (the game names its keys) |
 | oob.infoResponse.sp_skill | SP: gameskill key | the single player skill in the info answer | game | missing | rank 3: RTCW key in infoResponse |
-| oob.infoResponse.mp_keys | MP: friendlyFire, maxlives, tourney, gamename wolfmp, g_antilag | MP's extra keys in the info answer | game | done | rtcw/net/rtcw_match_owner (all but g_antilag, which comes with the setting itself); tests/rtcw_match_owner_test.cpp |
+| oob.infoResponse.mp_keys | MP: friendlyFire, maxlives, tourney, gamename wolfmp, g_antilag | MP's extra keys in the info answer | game | done | rtcw/net/rtcw_match_owner; tests/rtcw_match_owner_test.cpp |
 | oob.heartbeat | heartbeat Wolfenstein-1 | the server tells its masters it is up, every 300 s | game | done | rtcw/net/rtcw_match_owner over `kits/gen3/masters.hpp`: told to the masters the owner names |
 | oob.flatline | MP: heartbeat WolfFlatline-1 | the server tells its masters it is shutting down | game | done | rtcw/net/rtcw_match_owner, as the server closes |
 | oob.getIpAuthorize | getIpAuthorize <challenge> <ip> <game> <anonymous> | the server asks the authorize server about a client | engine | not-taken | our design: no authorize server |
@@ -276,7 +276,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | wire.backup | 32 packet backup, 32 commands a packet | the snapshot history and usercmds a packet | engine | done | kits/gen3/client_message.hpp |
 | wire.msglen | 32768-byte messages | the longest message (Q3: 16384) | engine | done | kits/gen3 ends and channel take the game's message size (32768); games/shooters_edge/rtcw/net/rtcw_net.hpp |
 | wire.gentity_bits | 10 entity bits | entity numbers in 10 bits (1024 entities) | engine | done | kits/gen3/delta.hpp |
-| wire.clients | SP: 128 clients / MP: 64 | the client slots (SP counts AI casts as clients; 64 single player casts) | game | missing | rank 2: the game sets the slot count |
+| wire.clients | SP: 128 clients / MP: 64 | the client slots (SP counts AI casts as clients; 64 single player casts) | game | done | 64 seats, casts among them |
 | wire.areabytes | 32 area bytes | the area mask a snapshot carries | engine | done | kits/gen3/sight.hpp |
 | wire.snapflags | snapshot flags | rate delayed 1, not active 2, server count 4 | engine | done | kits/gen3/server_message.hpp |
 | wire.challenges | 1024 challenges | the challenges a server remembers | engine | done | kits/gen3/server_end.hpp |
@@ -320,7 +320,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | clcmd.donedl | donedl | the download finished; send the game state | engine | done | kits/gen3/packs.hpp |
 | cs.serverinfo | config string 0 server info | the server's info cvars | engine | done | kits/gen3 (kCsServerInfo) |
 | cs.systeminfo | config string 1 system info | system cvars a client must take (sv_paks, sv_pure, sv_cheats, timescale) | engine | done | kits/gen3/packs.hpp |
-| cs.wolfinfo | MP: config string 36 wolf info | the MP match state the clients read (warmup, round state) | game | missing | rank 2:  |
+| cs.wolfinfo | MP: config string 36 wolf info | the MP match state the clients read (warmup, round state) | game | done | `rtcw_match_stage_test` |
 
 ## Entity state fields on the wire (SP and MP order)
 
@@ -528,14 +528,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | snap.visdummy | vis-dummy flag (4) | an entity seen through a stand-in: the stand-in's sight sends its master instead | game | done | games/shooters_edge/rtcw/server/rtcw_pick.cpp over kits/gen3/pick.hpp (stand-in: its other-entity number) |
 | snap.visdummy_multi | vis-dummy-multiple flag (0x400) | a stand-in that may send several masters | game | done | games/shooters_edge/rtcw/server/rtcw_pick.cpp over kits/gen3/pick.hpp (every entity naming it) |
 | snap.bot | bot flag (8) | marks a bot client | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
-| snap.castai | SP: AI cast flag (0x10) | an AI cast's client gets no snapshots at all | game | missing | rank 1:  |
+| snap.castai | SP: AI cast flag (0x10) | an AI cast's client gets no snapshots at all | game | done | a cast is no connection, so nothing is sent for it; `rtcw_serve_test` |
 | snap.broadcast | broadcast flag (0x20) | the entity is sent to every client whatever it sees | engine | done | kits/gen3/pick.hpp; flags in games/shooters_edge/rtcw/server/rtcw_pick.cpp |
 | snap.portal | portal flag (0x40) | a seen portal adds what is visible from its far point (origin2), recursively | engine | done | kits/gen3/pick.hpp (no range); games/shooters_edge/rtcw/server/rtcw_pick.cpp |
 | snap.current_origin | use-current-origin flag (0x80) | sight is judged from the entity's current origin | game | missing | rank 3:  |
 | snap.nofootsteps | no-footsteps flag (0x100) | the entity makes no footstep sounds | game | missing | rank 3:  |
 | snap.capsule | capsule flag (0x200) | the entity collides as a capsule, not a box | engine | done | games/shooters_edge/rtcw/server/rtcw_space.hpp: the flag clips no entity as a capsule in either release; the player's move traces as one (cm.capsule) |
 | snap.singleclient | single-client flag (0x800) | sent only to one client | engine | done | kits/gen3/pick.hpp; flags in games/shooters_edge/rtcw/server/rtcw_pick.cpp |
-| snap.noserverinfo | no-server-info flag (0x1000) | not sent to any client (server-side only) | game | missing | rank 2:  |
+| snap.noserverinfo | no-server-info flag (0x1000) | not sent to any client (server-side only) | game | done | `rtcw/net/rtcw_serve.cpp`: such a player hears no change of the server info |
 | snap.notsingleclient | not-single-client flag (0x2000) | sent to everyone but one client | engine | done | kits/gen3/pick.hpp; flags in games/shooters_edge/rtcw/server/rtcw_pick.cpp |
 | snap.camera | viewing-camera effect | only portal entities are considered while a client views through a camera | game | done | games/shooters_edge/rtcw/server/rtcw_pick.cpp (the player entity's viewing-camera flag) over kits/gen3/pick.hpp |
 | snap.sp_local_events | SP: local player sees events | in the single player game the local client is also sent unseen entities with events this frame and live players, hidden | game | done | games/shooters_edge/rtcw/server/rtcw_pick.cpp (unseen sends; the caller marks the snapshot's copy no-draw) |
@@ -553,10 +553,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| fs.basegame | base folder main | the game data folder | game | missing | rank 1: a content row naming main |
+| fs.basegame | base folder main | the game data folder | game | done | the content row |
 | fs.demogame | demo folder demomain | the demo release's data folder | game | missing | rank 3:  |
-| fs.sp_order | SP: sp_ paks first, mp_ paks left out | SP loads its sp_pakN packs ahead of others and never reads mp_* | game | missing | rank 1: load order for the content row (games/shooters_edge/classic/content) |
-| fs.mp_order | MP: mp_ paks after pak, sp_ paks left out | MP sorts mp_pakN after pakN and never reads sp_* | game | missing | rank 1:  |
+| fs.sp_order | SP: sp_ paks first, mp_ paks left out | SP loads its sp_pakN packs ahead of others and never reads mp_* | game | done | `classic/content/load_order.cpp` |
+| fs.mp_order | MP: mp_ paks after pak, sp_ paks left out | MP sorts mp_pakN after pakN and never reads sp_* | game | done | `classic/content/load_order.cpp` |
 | fs.mp_nosp_bsp | MP: no maps from pak0 | MP refuses maps from pak0 (the single player maps) | game | missing | rank 2:  |
 | fs.pk3 | pk3 packs | zip packs searched highest first, loose files over them | engine | done | engine/vfs, games/shooters_edge/classic/content |
 | fs.idpaks | id packs never sent | pak0-N, mp_pakN, sp_pakN and mp_bin are never offered for download | game | missing | rank 2: the kit takes the list from the game; RTCW's names |
@@ -569,7 +569,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | fs.invalid_game | "Invalid game folder" | a fs_game that leaves the base folder is refused | engine | missing | rank 3:  |
 | fs.hunkusage | hunkusage.dat | the hunk size a map needed, kept for the next load | engine | not-taken | our design: no hunk |
 | fs.download | auto-download | sv_allowDownload lets clients fetch missing packs over the connection | engine | done | kits/gen3/packs.hpp |
-| fs.copy | SP: copy file | the game may copy a file (save games) | game | missing | rank 2:  |
+| fs.copy | SP: copy file | the game may copy a file (save games) | game | done | saves are files of the save store |
 | fs.rename | rename file | the game may rename a file | engine | missing | rank 3:  |
 
 ## Collision model, maps, contents and surface flags
@@ -619,7 +619,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | s.ladder | surface ladder (8) | climbable | engine | done | `kits/brush/material_general.cpp`, `kits/gen3/contents.hpp`; tests/gen3_contents_test.cpp |
 | s.noimpact | surface noimpact (0x10) | missiles vanish without a blast | engine | done | `kits/brush/material_general.cpp`, `kits/gen3/contents.hpp`; tests/gen3_contents_test.cpp |
 | s.nomarks | surface nomarks (0x20) | no marks | engine | done | `kits/brush/material_general.cpp`, `kits/gen3/contents.hpp`; tests/gen3_contents_test.cpp |
-| s.ceramic | surface ceramic (0x40) | ceramic footsteps and impacts (Q3's flesh bit) | game | missing | rank 2:  |
+| s.ceramic | surface ceramic (0x40) | ceramic footsteps and impacts (Q3's flesh bit) | game | done | the material words; `rtcw_surface_words_test` |
 | s.nodraw | surface nodraw (0x80) | not drawn | engine | done | `kits/brush/material_general.cpp` (kept, read by no rules); tests/gen3_contents_test.cpp |
 | s.hint | surface hint (0x100) | a vis hint | engine | done | `kits/brush/material_general.cpp` (kept, read by no rules); tests/gen3_contents_test.cpp |
 | s.skip | surface skip (0x200) | ignored | engine | not-taken | no word of a material script gives it and nothing reads it: a map compiler's mark |
@@ -631,16 +631,16 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | s.lightfilter | surface lightfilter (0x8000) | filters light in the bake | engine | done | `kits/brush/material_general.cpp` (kept, read by no rules); tests/gen3_contents_test.cpp |
 | s.alphashadow | surface alphashadow (0x10000) | shadows by its alpha | engine | done | `kits/brush/material_general.cpp` (kept, read by no rules); tests/gen3_contents_test.cpp |
 | s.nodlight | surface nodlight (0x20000) | no dynamic light | engine | done | `kits/brush/material_general.cpp` (kept, read by no rules); tests/gen3_contents_test.cpp |
-| s.wood | surface wood (0x40000) | wood footsteps and impacts | game | missing | rank 2:  |
-| s.grass | surface grass (0x80000) | grass footsteps | game | missing | rank 2:  |
-| s.gravel | surface gravel (0x100000) | gravel footsteps | game | missing | rank 2:  |
-| s.glass | surface glass (0x200000) | glass footsteps and impacts | game | missing | rank 2:  |
-| s.snow | surface snow (0x400000) | snow footsteps | game | missing | rank 2:  |
-| s.roof | surface roof (0x800000) | roof footsteps | game | missing | rank 2:  |
-| s.rubble | surface rubble (0x1000000) | rubble footsteps | game | missing | rank 2:  |
-| s.carpet | surface carpet (0x2000000) | carpet footsteps | game | missing | rank 2:  |
-| s.monsterslick | surface monsterslick (0x4000000) | slippery for AI only | game | missing | rank 2:  |
-| s.monslick_dirs | surface monsterslick west/north/east/south (0x8000000 to 0x40000000) | slides AI in one direction | game | missing | rank 2:  |
+| s.wood | surface wood (0x40000) | wood footsteps and impacts | game | done | the material words; `rtcw_surface_words_test` |
+| s.grass | surface grass (0x80000) | grass footsteps | game | done | the material words; `rtcw_surface_words_test` |
+| s.gravel | surface gravel (0x100000) | gravel footsteps | game | done | the material words; `rtcw_surface_words_test` |
+| s.glass | surface glass (0x200000) | glass footsteps and impacts | game | done | the material words; `rtcw_surface_words_test` |
+| s.snow | surface snow (0x400000) | snow footsteps | game | done | the material words; `rtcw_surface_words_test` |
+| s.roof | surface roof (0x800000) | roof footsteps | game | done | the material words; `rtcw_surface_words_test` |
+| s.rubble | surface rubble (0x1000000) | rubble footsteps | game | done | the material words; `rtcw_surface_words_test` |
+| s.carpet | surface carpet (0x2000000) | carpet footsteps | game | done | the material words; `rtcw_surface_words_test` |
+| s.monsterslick | surface monsterslick (0x4000000) | slippery for AI only | game | done | the material words; `rtcw_surface_words_test`, `rtcw/defs/rtcw_move_ways.cpp` |
+| s.monslick_dirs | surface monsterslick west/north/east/south (0x8000000 to 0x40000000) | slides AI in one direction | game | done | the material words; `rtcw_surface_words_test`, `rtcw/defs/rtcw_move_ways.cpp` |
 
 ## Bot library (engine half): settings, files, behaviour
 
@@ -675,11 +675,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | bl.mapchecksum | sv_mapChecksum | the map checksum the bot map must match | engine | missing | rank 2:  |
 | bl.reloadchars | bot_reloadcharacters | reload bot characters each time | engine | done | kits/gen3/mod_bots_world.cpp |
 | bl.aas.version | bot map EAAS version 8 | RTCW's bot map version | game | done | kits/gen3/aas.cpp (version 8) |
-| bl.aas.two | two bot maps a level | maps/<map>_b0.aas and _b1.aas: one for each body size, switched by the game | game | missing | rank 1:  |
+| bl.aas.two | two bot maps a level | maps/<map>_b0.aas and _b1.aas: one for each body size, switched by the game | game | done | `RtcwBotMaps` |
 | bl.aas.funcbob | travel type func bob | an AI rides a bobbing platform | game | missing | rank 2:  |
 | bl.aas.presence | presence none / normal / crouch | the two body sizes a bot map is built for | engine | done | kits/gen3/aas.hpp |
 | bl.rcd | route cache file maps/<map>.rcd (MERC, version 15) | routes worked out ahead and kept beside the map | game | done | kits/gen3/aas_cache.hpp (read, checked, written, seeds routes) |
-| bl.casts | SP: AI casts are bot clients | the single player enemies join as clients driven by the bot library | game | missing | rank 1:  |
+| bl.casts | SP: AI casts are bot clients | the single player enemies join as clients driven by the bot library | game | done | `rtcw_cast_join`; `rtcw_serve_test` |
 | bl.prints | "Warning: ", "Error: ", "Fatal: ", "Exit: " | the library's message prefixes on the console | engine | missing | rank 3:  |
 | bl.setup_error | "Error: SV_BotLibSetup without SV_BotInitBotLib" | the library started before it was set up | engine | missing | rank 3:  |
 | bl.frame | the library's frame | the bot library steps once a server frame with the time | engine | done | kits/gen3/mod_bots.cpp |
@@ -692,12 +692,12 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | gm.native | native game modules | qagame, cgame and ui are native libraries loaded by the engine, not bytecode | engine | done | the game's rules are linked in, as Quake II's: docs/goals/M77d.md, docs/porting/rules.md |
 | gm.core | the Q3-shared calls | print, error, milliseconds, cvars, arguments, files, console commands, locate and link entities, traces, point contents, area portals, PVS, config strings, user info, server commands, snapshots, usercmds, bot library | engine | done | kits/gen3/module_core.cpp, mod_bots_calls.cpp |
 | gm.capsule | capsule trace calls | traces and contact tests with a capsule | engine | done | games/shooters_edge/rtcw/server/rtcw_space.cpp instantiates space_trace_capsule, space_clip_capsule_to_entity, space_contact_capsule |
-| gm.getTag | get tag | where a tag of an entity's model is | game | missing | rank 2:  |
-| gm.modelinfo | SP: get model info | the animation data a model carries | game | missing | rank 2:  |
-| gm.movespeeds | SP: move speeds from the client | the client's measured animation move speeds | game | missing | rank 2:  |
-| gm.endgame | SP: end game | the campaign's end | game | missing | rank 2:  |
-| gm.fs_copy | SP: copy file / rename file | file copy and rename for saves | game | missing | rank 2:  |
-| gm.aas_rtcw | the RTCW bot map calls | entity visible, attack spot within range, first visible point on a route, in field of vision, hide position, show route, blocking entity, current world, visible clients | game | missing | rank 1:  |
+| gm.getTag | get tag | where a tag of an entity's model is | game | done | the server poses models itself; `rtcw_game_devices_test` (attachtotag) |
+| gm.modelinfo | SP: get model info | the animation data a model carries | game | done | read off the models by the server; `rtcw_anim_table_test` |
+| gm.movespeeds | SP: move speeds from the client | the client's measured animation move speeds | game | done | measured off the models by the server itself, `rtcw/defs/rtcw_anim_table.hpp` |
+| gm.endgame | SP: end game | the campaign's end | game | done | the passage to the credits |
+| gm.fs_copy | SP: copy file / rename file | file copy and rename for saves | game | done | saves are files of the save store |
+| gm.aas_rtcw | the RTCW bot map calls | entity visible, attack spot within range, first visible point on a route, in field of vision, hide position, show route, blocking entity, current world, visible clients | game | done | `kits/gen3` and `rtcw/server/rtcw_campaign_cover`: attack spot, first point seen, hiding, blocking; `rtcw_campaign_cover_test` |
 | gm.ea_rtcw | the RTCW bot action calls | reload, use and drop item, use and drop inventory, avoid-reach setup | game | missing | rank 2:  |
 | gm.q3_only | Q3 calls RTCW lacks | area info, box areas, routing areas, action, file seek | engine | done | kits/gen3 (present; RTCW simply does not call them) |
 

@@ -184,6 +184,24 @@ TEST(a_match_is_kept_at_a_number_of_players) {
   CHECK(m.kind.seated(m.game) == 1);
 }
 
+TEST(the_match_s_log_is_added_to_a_file) {
+  const fs::path root = write_maps("rtcw_match_log_file");
+  gs::ServerConfig c = on(root);
+  c.rules["g_log"] = "games.log";
+  for (int round = 0; round < 2; ++round) {
+    Match m(c);
+    m.run(1);
+  }
+  std::ifstream file(root / "main" / "games.log");
+  const std::string text{std::istreambuf_iterator<char>(file), {}};
+  const size_t first = text.find("InitGame: ");
+  CHECK(first != std::string::npos);
+  CHECK(text.find("mapname\\mp_hall", first) != std::string::npos);
+  const size_t ended = text.find("ShutdownGame:", first);
+  CHECK(ended != std::string::npos);
+  CHECK(text.find("InitGame: ", ended) != std::string::npos);
+}
+
 TEST(settings_follow_the_map_and_the_kind_of_match_its_layout) {
   const fs::path root = write_maps("ge_rtcw_match_settings");
   gs::ServerConfig c = on(root);
@@ -287,11 +305,12 @@ using Mail = std::vector<uint8_t>;
 // A match on a socket of its own, and one player knocking from another machine.
 struct Door {
   std::deque<Mail> to_server, to_client;
-  std::string apart, words;  // the server's answers outside a connection; its lines to the player
+  std::string apart;  // the server's answers outside a connection
   gn::Address here = gn::ipv4(10, 0, 0, 1, 27960), from_away = gn::ipv4(10, 0, 0, 2, 27961);
   gn::Transport port;
   gs::Server server;
   cn::RtcwMpClientEnd player;
+  std::string heard;  // what the server told the player
 
   static bool send(void* ctx, const gn::Address& /*to*/, const uint8_t* data, size_t size) {
     static_cast<Door*>(ctx)->to_client.emplace_back(data, data + size);
@@ -343,7 +362,7 @@ struct Door {
           apart.append(mail.begin() + 4, mail.end());
         g3::client_receive(player, here, mail, now);
       }
-      for (const auto& e : player.events) words += e.text + "\n";
+      for (const g3::ClientEvent& e : player.events) heard += e.text + "\n";
       player.events.clear();
       g3::client_frame(player, now);
       if (player.stage >= g3::ClientStage::primed) {
@@ -380,6 +399,29 @@ TEST(a_player_from_another_machine_gives_the_password_and_takes_a_bot_s_place) {
   g3::client_command(d.player, "team red 0 0 0 0 0");
   d.run(3);
   CHECK(cn::rtcw_server_game().seated(d.server.state) == 2);
+  CHECK(cn::rtcw_server_game().console(d.server.state, "say mind the gap"));
+  d.run(0.5);
+  CHECK_MSG(d.heard.find("chat \"console: mind the gap\n\"") != std::string::npos, d.heard);
+}
+
+TEST(a_player_from_a_banned_address_is_not_let_in) {
+  const fs::path root = write_maps("ge_rtcw_match_ban");
+  gs::ServerConfig c = on(root);
+  c.offline = false;
+  c.motd = "Mind the gap";
+  Door d;
+  if (!d.open(c)) return;
+  const gs::ServerGame& game = cn::rtcw_server_game();
+  CHECK(game.console(d.server.state, "addip 10.0.0.2"));
+  CHECK(game.console(d.server.state, "map mp_yard"));  // the list outlasts the map
+  d.knock("\\name\\Ann\\rate\\25000\\snaps\\20");
+  d.run(2);
+  CHECK(d.people() == 0);
+  CHECK(game.console(d.server.state, "removeip 10.0.0.2"));
+  d.knock("\\name\\Ann\\rate\\25000\\snaps\\20");
+  d.run(4);
+  CHECK(d.people() == 1);
+  CHECK(d.player.stream.game.strings[4] == "Mind the gap");
 }
 
 TEST(the_owner_answers_from_afar_and_a_browser_hears_the_program) {
@@ -406,7 +448,7 @@ TEST(the_owner_answers_from_afar_and_a_browser_hears_the_program) {
   CHECK(d.people() == 1);
   d.ask("rcon tulip kick ann");
   CHECK(d.people() == 0);
-  CHECK_MSG(d.words.find("player kicked") != std::string::npos, d.words);
+  CHECK_MSG(d.heard.find("player kicked") != std::string::npos, d.heard);
 }
 
 TEST(the_warmup_over_the_match_is_fought_with_its_clock_told) {
@@ -423,4 +465,14 @@ TEST(the_warmup_over_the_match_is_fought_with_its_clock_told) {
   const auto& texts = m.serve().host.end.game.strings;
   CHECK_MSG(texts[5].empty(), texts[5]);
   CHECK_MSG(std::stoi(texts[13]) > 5000, texts[13]);
+}
+
+TEST(a_kind_of_match_the_game_does_not_have_is_said_and_the_objectives_are_played) {
+  const fs::path root = write_maps("ge_rtcw_match_kind");
+  gs::ServerConfig c = on(root);
+  c.rules["g_gametype"] = "3";
+  Match m(c);
+  if (m.game == nullptr) return;
+  CHECK_MSG(m.told("There is no kind of match 3"), m.said);
+  CHECK(m.serve().rules.set.game_type == ge::classic::kRtcwGameObjective);
 }

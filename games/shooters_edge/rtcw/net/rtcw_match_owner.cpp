@@ -72,7 +72,8 @@ void rtcw_owner_before(RtcwMatchOwner& owner, RtcwMpServe& serve, con::Cvars& cv
   end.info_more = {{"friendlyFire", digit(rules.friendly_fire)},
                    {"maxlives", digit(lives != nullptr && lives->integer() != 0)},
                    {"tourney", digit(holds != nullptr && holds->integer() != 0)},
-                   {"gamename", "wolfmp"}};
+                   {"gamename", "wolfmp"},
+                   {"g_antilag", digit(rules.aims_at_seen)}};
   if (owner.set.kill) {
     g3::server_empty(serve.host.end, "Server was killed.", said);
     cvars.set("sv_killserver", "0", con::Source::local);
