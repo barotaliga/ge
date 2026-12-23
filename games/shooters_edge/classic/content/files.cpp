@@ -546,7 +546,22 @@ std::string search_path_text(const SearchPath& path, bool totals) {
   return out;
 }
 
-std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path) {
+namespace {
+
+// Adds a mission pack's archive to `out`: a paletted pack's `pak<n>.pak`, or a full-colour pack's
+// `pak<n>.pk3` (Team Arena's).
+void add_numbered(const ge::vfs::Source& s, std::vector<std::span<const uint8_t>>& out) {
+  const ge::classic::content::Profile& q1 = ge::classic::content::q1_profile();
+  std::string n = fs::path(s.path).filename().string();
+  for (char& c : n) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+  const std::string_view ext = s.kind == ge::vfs::SourceKind::pack ? q1.pack_ext : q1.zip_ext;
+  if (n.starts_with(q1.pack_stem) && n.ends_with(ext)) out.emplace_back(s.bytes);
+}
+
+}  // namespace
+
+std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path,
+                                                    std::string_view base_dir) {
   const ge::classic::content::Profile& p = ge::classic::content::q1_profile();
   const auto name_of = [](const std::string& at) {
     std::string n = fs::path(at).filename().string();
@@ -575,7 +590,7 @@ std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path) {
   };
   std::string game = path.vfs.sources.front().game;
   for (const ge::vfs::Source& s : path.vfs.sources)
-    if (folded(fs::path(s.game).filename().string()) == folded(p.base_dir)) {
+    if (folded(fs::path(s.game).filename().string()) == folded(base_dir)) {
       game = s.game;
       break;
     }
@@ -598,10 +613,25 @@ std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path) {
   return out;
 }
 
+std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path) {
+  return content_packs(path, ge::classic::content::q1_profile().base_dir);
+}
+
+std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPath& path,
+                                                                 const Profile& game,
+                                                                 std::string_view folder) {
+  std::vector<std::span<const uint8_t>> out = content_packs(path, game.base_dir);
+  if (out.empty()) return out;
+  for (const ge::vfs::Source& s : path.vfs.sources) {
+    if (s.kind == ge::vfs::SourceKind::directory || find_pack(game, s.game) == nullptr) continue;
+    if (folder.empty() || s.game == folder) add_numbered(s, out);
+  }
+  return out;
+}
+
 std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPath& path) {
   std::vector<std::span<const uint8_t>> out = content_packs(path);
   if (out.empty()) return out;
-  const ge::classic::content::Profile& q1 = ge::classic::content::q1_profile();
   const auto mission = [](const std::string& folder) {
     for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
       if (ge::classic::content::find_pack(p, folder) != nullptr) return true;
@@ -610,11 +640,7 @@ std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPat
   const std::string& game = path.vfs.sources.front().game;
   for (const ge::vfs::Source& s : path.vfs.sources) {
     if (s.game == game || s.kind == ge::vfs::SourceKind::directory || !mission(s.game)) continue;
-    std::string n = fs::path(s.path).filename().string();
-    for (char& c : n) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-    // A paletted pack's `pak<n>.pak`, or a full-colour pack's `pak<n>.pk3` (Team Arena's).
-    const std::string_view ext = s.kind == ge::vfs::SourceKind::pack ? q1.pack_ext : q1.zip_ext;
-    if (n.starts_with(q1.pack_stem) && n.ends_with(ext)) out.emplace_back(s.bytes);
+    add_numbered(s, out);
   }
   return out;
 }

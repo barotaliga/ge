@@ -60,6 +60,8 @@ struct ThingsRead {
   ge::brush::app::MaterialScene* scene = nullptr;
   const ge::brush::MaterialBook* book = nullptr;
   const ge::brush::app::PictureSource* pictures = nullptr;
+  // The enhanced caches the things' pictures are looked for in (r_models_upscale), or null.
+  ge::classic::GameCaches* caches = nullptr;
   // Good for the read alone (the read's own copy goes with it): what asks the map later asks the
   // frame's.
   const ge::brush::Map* map = nullptr;

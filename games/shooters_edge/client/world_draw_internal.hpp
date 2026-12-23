@@ -121,6 +121,9 @@ struct WorldDraw {
   // said, and the line waiting to be said.
   float sight_kept[3] = {};
   bool sight_held = false;
+  // Whether the world's models were read with their enhanced skins (ModelLoad::caches):
+  // `remake_world_models` reads the grown list the same way.
+  bool models_enhanced = false;
   int32_t said_cluster = -2, said_area = -2;
   double overdraw_said_s = -1;  // r_measureOverdraw's last line, view seconds (-1 none)
   // r_showtris over a 29 or 38 map (world_debug_views.cpp): its pipeline made the first frame it
@@ -129,9 +132,6 @@ struct WorldDraw {
   std::vector<float> tris_points;
   mutable std::string note;  // said by after_world_frame
   ba::Scene scene;
-  // The models' enhanced cache the world was read with (ModelLoad::cache): `remake_world_models`
-  // reads the grown list the same way.
-  std::filesystem::path models_cache;
   const ge::classic::OwnFigure* own_figure = nullptr;  // r_player_model's, as the models were read
   const ge::classic::OwnWeapons* own_weapons = nullptr;  // `cr_items se`'s, the same
   const ge::classic::OwnItems* own_items = nullptr;      // and our own items, the same
@@ -342,7 +342,7 @@ struct WorldRead {
   MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)
   std::optional<ge::brush::MaterialLights> lights;  // what they say of its light (r_living)
   ModelsRead models;
-  std::filesystem::path models_cache;  // the models' enhanced cache (ModelLoad::cache), or empty
+  bool models_enhanced = false;  // the models were read with their enhanced skins
   const ge::classic::OwnFigure* own_figure = nullptr;    // ModelLoad::own_figure
   const ge::classic::OwnItems* own_items = nullptr;      // ModelLoad::own_items
   const ge::classic::OwnWeapons* own_weapons = nullptr;  // ModelLoad::own_weapons

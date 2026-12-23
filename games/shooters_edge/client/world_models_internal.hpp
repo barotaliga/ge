@@ -15,6 +15,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <future>
+#include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -50,7 +54,40 @@ namespace mo = ge::morph;
 namespace br = ge::brush;
 namespace ba = ge::brush::app;
 
+// A model's enhanced copies, a picture a skin.
+struct CachedSkins {
+  std::vector<ge::assets::Image> skins;
+};
+
+// A model whose skins an enhanced cache may hold: its first morph model, how many skins it has, the
+// cache of its game, what it is there by (a paletted model's name, a full-colour picture's path or
+// a brush item's `box`) and its first skin's size; `big` the cache's copies, none when it has none.
+struct CacheSkins {
+  size_t first = 0, skins = 0;
+  std::filesystem::path cache;
+  std::string stem, picture;
+  models::BrushSkin box;
+  uint32_t width = 0, height = 0;
+  std::shared_ptr<const CachedSkins> big;  // held by the memo too
+};
+
+// The skins being unpacked from the caches while the rest of the world is read.
+struct SkinsAhead {
+  ModelMemo* memo = nullptr;
+  std::vector<CacheSkins> list;
+  std::vector<size_t> ask;             // the first of each key the memo has not
+  std::map<std::string, size_t> held;  // key -> its first
+  std::future<void> unpacked;          // last: waited for before what it writes to goes
+};
+
 namespace detail::world_models {
+
+// THE ENHANCED SKINS (world_models_enhanced.cpp). `start_cache_skins` fills each one's `big` from
+// the memo or its cache, the pictures (large and packed) unpacked side by side on threads of their
+// own. `wear_cache_skins` waits for them and redraws the skins of `morphs` from them, as large as
+// the atlas holds.
+std::shared_ptr<SkinsAhead> start_cache_skins(ModelMemo* memo, std::vector<CacheSkins> list);
+void wear_cache_skins(SkinsAhead& a, std::vector<gr::MorphModel>& morphs);
 
 // ITEMS OF OUR OWN (world_models_items.cpp, `cr_items se`). `item` as a morph model standing `at`
 // (map units) from where the game places its own.
