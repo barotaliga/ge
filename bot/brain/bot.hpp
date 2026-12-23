@@ -123,6 +123,15 @@ struct Bot {
   // THE VIEW BACK BY THE HAND'S OWN STROKE (`paceback`): under the mouse hand, an aim lost or a
   // look let go goes back to the way by the hand's stroke onto it, not a want paced from the view.
   bool paceback = false;
+  // THE ARM'S ARC (`handarc`): each sweep of the view no aim holds climbs or drops a little for
+  // every degree across, by its own slope (`arc_slope`, drawn as the turn changes sides); the hand
+  // puts it right with its strokes once it is past what it lets lie. `arc_pitch` is how far the arc
+  // has carried the view off the mouse hand's own pitch, degrees; `arc_rest` what is short of a
+  // mouse count.
+  bool handarc = false;
+  int arc_side = 0;
+  float arc_slope = 0, arc_pitch = 0, arc_rest = 0;
+  core::Rng arc_rng{1};
   int walk_air_set = -1;
   // A CIRCLE JUMP'S CURVE UNDER THE HAND (`circlekeys`): on the ground, the key set the ground move
   // carries furthest on round the way under the view the keys land under, as the air's above.

@@ -162,6 +162,31 @@ bool own_aim_at(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at)
   return miss >= 0 && miss < reach;
 }
 
+bool aimed_from(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at, float reach,
+                sh::Vec3f& from) {
+  if (l.own != 0) {
+    const float miss = off_aim(eye_map, facing(l.me.v_angle.x, l.me.v_angle.y), at);
+    if (miss >= 0 && miss < reach) {
+      from = eye_map;
+      return true;
+    }
+  }
+  if (!l.placed_of) return false;
+  float best = -1;
+  for (const Body& body : l.bodies) {
+    if (!body.alive || body.entity == l.own) continue;
+    const Placed m = l.placed_of(body.entity);
+    if (m.entity == 0) continue;
+    const sh::Vec3f eye = {body.origin.x, body.origin.y, body.origin.z + 22};
+    // A figure's pitch is a third of its aim's, the other way (the classic models').
+    const float miss = off_aim(eye, facing(-3 * m.angles.x, m.angles.y), at);
+    if (miss < 0 || miss >= reach || (best >= 0 && miss >= best)) continue;
+    best = miss;
+    from = eye;
+  }
+  return best >= 0;
+}
+
 namespace {
 
 struct BloodBlow {
@@ -197,25 +222,7 @@ BloodBlow blow_of(const FxScene& l, const FxState& s, const Effect& e, const sh:
   }
   // The striker: the viewer, else the player whose aim runs nearest the wound.
   sh::Vec3f from = eye_map;
-  float best = -1;
-  if (l.own != 0) {
-    const float miss = off_aim(eye_map, facing(l.me.v_angle.x, l.me.v_angle.y), e.at);
-    if (miss >= 0 && miss < kAimMissU) best = miss;
-  }
-  if (best < 0 && l.placed_of) {
-    for (const Body& body : l.bodies) {
-      if (!body.alive || body.entity == l.own) continue;
-      const Placed m = l.placed_of(body.entity);
-      if (m.entity == 0) continue;
-      const sh::Vec3f eye = {body.origin.x, body.origin.y, body.origin.z + 22};
-      // A figure's pitch is a third of its aim's, the other way (the classic models').
-      const float miss = off_aim(eye, facing(-3 * m.angles.x, m.angles.y), e.at);
-      if (miss < 0 || miss >= kAimMissU || (best >= 0 && miss >= best)) continue;
-      best = miss;
-      from = eye;
-    }
-  }
-  if (best < 0) return b;  // nobody's: a pellet's look from the eye
+  if (!aimed_from(l, eye_map, e.at, kAimMissU, from)) return b;  // nobody's: a pellet's look
   way_of(from, e.at, b.dir);
   const float dx = from.x - e.at.x, dy = from.y - e.at.y, dz = from.z - e.at.z;
   const bool close = dx * dx + dy * dy + dz * dz < kBladeReachU * kBladeReachU;

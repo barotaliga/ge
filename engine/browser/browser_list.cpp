@@ -300,6 +300,7 @@ void pace_list(const ServerBrowser::State& st, net::ServerListConfig& cfg) {
 bool ServerBrowser::open(const BrowserGame& game) {
   State& st = *st_;
   st.game = game;
+  st.marks.filters = game.filters;
   st.note.clear();
   if (game.query.status == nullptr) {
     st.note = "this game names no server protocol";

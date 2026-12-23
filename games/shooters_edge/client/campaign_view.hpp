@@ -39,6 +39,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooter/vec.hpp"
@@ -90,6 +91,9 @@ struct Effect {
   // muzzle it left, `at` where it would end in the open (a hit, dropped where no wall stops it
   // first) or on the body it met (blood, a hit on the wall instead where one stands before it).
   bool line = false;
+  // The round that hit a wall, as the engine's strikes name it (render/strike.hpp: "round.slug");
+  // empty: told by the message's kind (world_fx_strikes.cpp's struck_round).
+  std::string_view round;
 };
 
 inline constexpr double kPrintSpeed = 8;  // scr_printspeed's default, characters a second

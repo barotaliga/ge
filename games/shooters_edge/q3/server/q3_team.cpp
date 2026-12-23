@@ -40,6 +40,7 @@
 #include <string>
 #include <utility>
 
+#include "shooter/places.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
@@ -186,17 +187,12 @@ int32_t flag_of(const Q3Ent& e) {
 // The map's named place nearest `e` among those it sees (a tie goes to the later found): its
 // slot, -1 for none.
 int32_t nearest_place(const Q3Game& g, const Q3Ent& e) {
-  const sh::Vec3f from = e.r.origin;
-  float nearest = 3.0f * 8192.0f * 8192.0f;
-  int32_t found = -1;
-  for (int32_t at = g.level.location_head; at >= 0; at = g.ents[at].next_train) {
-    const sh::Vec3f place = g.ents[at].r.origin, off = from - place;
-    const float squared = off.x * off.x + off.y * off.y + off.z * off.z;
-    if (squared > nearest || !q3_sees(g.space, from, place)) continue;
-    nearest = squared;
-    found = at;
-  }
-  return found;
+  const auto each = [&](auto&& visit) {
+    for (int32_t at = g.level.location_head; at >= 0; at = g.ents[at].next_train)
+      visit(at, g.ents[at].r.origin);
+  };
+  const auto seen = [&](sh::Vec3f from, sh::Vec3f at) { return q3_sees(g.space, from, at); };
+  return sh::nearest_place(e.r.origin, int32_t{-1}, each, seen, true);
 }
 
 // A kill between two players of different sides.
@@ -529,8 +525,7 @@ bool q3_team_place_text(Q3Game& g, const Q3Ent& e, std::string& text) {
 
 void q3_team_check_status(Q3Game& g) {
   Q3Level& level = g.level;
-  if (level.time - level.last_team_location_time <= kStateEveryMs) return;
-  level.last_team_location_time = level.time;
+  if (!sh::side_list_due(level.last_team_location_time, level.time, kStateEveryMs)) return;
   int32_t sided[gc::kQ3MaxClients];
   int count = 0;
   for (int32_t n = 0; n < level.max_clients; ++n) {

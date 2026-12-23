@@ -194,6 +194,7 @@ bool q2_effects_mark(int effects, Missile& m) {
   if (k < ge::classic::Q2Look::Missile::flag1 && !look.spinning) return false;
   if (k >= ge::classic::Q2Look::Missile::flag1) m.q2_mark = static_cast<uint8_t>(k);
   m.q2_spin = look.spinning;
+  m.tint = ge::classic::q2_bolt_tint(static_cast<uint32_t>(effects));
   return true;
 }
 
