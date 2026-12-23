@@ -27,6 +27,7 @@
 #include "shooters_edge/labs/lent_sample.hpp"
 #include "shooters_edge/profiles/own_remix.hpp"
 #include "shooters_edge/profiles/thing_labels.hpp"
+#include "shooters_edge/q1/hud/q1_hud_items.hpp"
 #include "shooters_edge/q2/server/q2_bar.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -200,6 +201,22 @@ std::shared_ptr<const br::Map> floor() {
   CHECK_MSG(br::write_brush_world(w, &bytes, &error) && br::read_bsp(bytes, map.get(), &error),
             error);
   return map;
+}
+
+// The items word names the ammunition of the weapon in hand: shells 256, nails 512, rockets 1024,
+// cells 2048.
+TEST(quakes_ammunition_icon_is_the_weapon_in_hands) {
+  const hud::ItemsBarFill fill =
+      hud::q1_items_bar([](std::string_view, ge::ui::Image*) { return false; });
+  const hud::HudArt art;
+  const hud::Hud h = hud::make_hud();
+  for (size_t k = 0; k < 4; ++k) {
+    hud::Status s;
+    s.items = 256u << k;
+    hud::ItemsBar b;
+    fill(s, art, h, b);
+    CHECK_MSG(b.ammo == &art.ammo[k], std::to_string(k));
+  }
 }
 
 TEST(quake_twos_bar_names_what_is_worn) {

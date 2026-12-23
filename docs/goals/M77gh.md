@@ -5,8 +5,12 @@ Labs: `se-client --remix-items=1`, `se-q3-world --remix-game=rtcw`
 
 Done 2026-12-23. Both games' rules wear what the module lends by `sv_wear rtcw`: `q2/server/q2_lent_arms.hpp`,
 `q3/server/q3_lent_wear.hpp`. The numbers are the module's own (M77gg); the tests use
-`labs/lent_sample.hpp`. Its names and pictures (`title`, `icon`) are still to be filled in there. The lightning gun's place takes the Tesla gun everywhere, by one word
-(`kArcSlotTakes`), and the flamethrower is ready in every game, for joined players too.
+`labs/lent_sample.hpp`. Its names and pictures (`title`, `icon`) are still to be filled in there. The lightning
+gun's place takes the Tesla gun everywhere, by one word (`kArcSlotTakes`), and the flamethrower is ready in every
+game, for joined players too.
+
+Another game's material scripts are read apart from the played game's and only add to them
+(`SearchPath::guest_sources`): in one text Return to Castle Wolfenstein's hid Quake III Arena's skies and lamps.
 
 For every pair of games: the bar's icons and the pickup words are the worn things' own
 (`profiles/thing_labels.hpp`), and a death by a lent weapon names it.

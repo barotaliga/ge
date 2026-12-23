@@ -1,9 +1,9 @@
-// A SAMPLE OF LENT THINGS for the labs and the tests (classic/lent_things.hpp): nine weapons, four
+// A SAMPLE OF LENT THINGS for the tests (classic/lent_things.hpp): nine weapons, four
 // boxes, two armours and three healths by the names profiles/lent_remix.hpp asks Return to Castle
 // Wolfenstein's module for, with the file names its packs spell. THE NUMBERS ARE ROUND ONES OF OUR
 // OWN, made to be told apart in a test; the game's are its module's (`GameModule::lends_things`).
 //
-// ge:summary Sample lent weapons and items with round numbers, for labs and tests of cr_items
+// ge:summary Sample lent weapons and items with round numbers, for tests of cr_items
 // ge:keywords lent-sample lent-things sample-arsenal cr_items rtcw lent-numbers
 // ge:skill classic labs
 // ge:test tests/shooters_edge_lent_remix_test.cpp

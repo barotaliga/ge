@@ -121,7 +121,6 @@
 #include "shooters_edge/q3/net/q3_space.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "ui/draw.hpp"
 #include "vfs/zip.hpp"

@@ -80,7 +80,6 @@
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
-#include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
 
@@ -512,7 +511,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         !cl::take_crosshair(remix.files.folder.empty() ? files : remix.files, lab.arg("remix-game"),
                             pics))
       lab.note("--remix-crosshair: the other game's files hold no crosshair");
-    cl::dress_bar(remix, pics.hud);  // `--remix-items`: the other game's things in the bar
+    // `--remix-items`: the other game's things in the bar, from the files both games' packs are in.
+    if (library.empty()) std::swap(files, remix.files);
+    cl::dress_bar(remix, pics.hud);
+    if (library.empty()) std::swap(files, remix.files);
     classic_art = std::move(pics.hud);
     classic_art.finish();  // its pictures moved with it
   }

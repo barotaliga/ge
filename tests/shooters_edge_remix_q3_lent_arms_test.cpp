@@ -89,7 +89,7 @@ struct Stage {
   explicit Stage(const gc::LentThings* things = &labs::kLentSample)
       : r(sv::q3_runner(sv::make_q3_server({}))) {
     sv::lend_things("rtcw", things);
-    CHECK(r.console("set sv_wear \"rtcw\""));
+    CHECK(r.console(things != nullptr ? "set sv_wear \"rtcw\"" : "set sv_wear \"nobody\""));
     std::string error;
     CHECK_MSG(r.start(hall_spec(), error), error);
     r.connect(0, "Anna", false, false);
@@ -193,10 +193,10 @@ TEST(each_slot_holds_one_of_the_lenders) {
   CHECK(wear->arm[gc::kQ3Bfg] == nullptr && sv::q3_lent_arm(wear, gc::kQ3Bfg) == nullptr);
 }
 
-// With nothing lent there is no such wear, and the server plays its own.
+// A game that lends nothing is no wear, and the server plays its own.
 TEST(nothing_lent_leaves_the_game_its_own) {
   Stage d(nullptr);
-  CHECK(sv::q3_wear("rtcw") == nullptr);
+  CHECK(sv::q3_wear("nobody") == nullptr);
   CHECK(d.g().set.wear == nullptr && d.g().set.worn_items == nullptr);
 }
 
