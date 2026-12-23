@@ -16,6 +16,7 @@
 #include <map>
 
 #include "assets/sha256.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/pak.hpp"
@@ -337,6 +338,15 @@ bool open_full_colour(const fs::path& root, Source* out, std::string* error, boo
           std::string(p.what) + "'s install at '" + install.string() + "' does not open: " + why;
       return false;
     }
+    std::shared_ptr<classic::content::SearchPath> second;
+    if (classic::content::two_programs(p)) {
+      second = std::make_shared<classic::content::SearchPath>();
+      if (!classic::content::open_game_dir(install.string(), game, *second, why, p, true)) {
+        *error = std::string(p.what) + "'s multiplayer packs at '" + install.string() +
+                 "' do not open: " + why;
+        return false;
+      }
+    }
     // Keyed as the game finds its cache (cached.hpp's `content_cache`): the base folder's
     // numbered packs the search path holds, then a mission pack's, each by its SHA-256.
     std::vector<std::string> digests;
@@ -351,6 +361,7 @@ bool open_full_colour(const fs::path& root, Source* out, std::string* error, boo
     out->route = Route::folder;
     out->path = first.string();
     out->files = std::move(files);
+    out->second_files = std::move(second);
     out->mission = mission;
     out->set_sha256 = classic::set_key(digests);
     return true;

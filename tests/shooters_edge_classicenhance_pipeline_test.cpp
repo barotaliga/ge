@@ -656,6 +656,64 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
   ge::test::clear_dir(root);
 }
 
+// A game of two programs that each mount their own packs: what only the second one's hold (its
+// maps, their textures and light, its sounds) is enhanced beside the first's, a name both hold
+// once.
+TEST(pipeline_bakes_the_packs_only_a_second_program_mounts) {
+  const fs::path game = fs::temp_directory_path() / "shooters_edge_classicenhance_two_install";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_two_cache";
+  ge::test::clear_dir(game);
+  ge::test::clear_dir(root);
+  std::string error;
+  const auto files = ge::classic::content::q3_set_fixture(error);
+  CHECK_MSG(!files.empty(), error);
+  ce::Pcm hum;
+  hum.rate = 22050;
+  for (int i = 0; i < 400; i++) hum.samples.push_back(float((i % 50) - 25) / 50.0f);
+  auto base = files;
+  auto versus = files;
+  base.clear(), versus.clear();
+  for (const auto& f : files) {
+    base.push_back(f);
+    const std::string map = "maps/" + std::string(ge::classic::content::kFixtureMap) + ".bsp";
+    if (f.first == map) versus.push_back({"maps/mp_halls.bsp", f.second});
+  }
+  base.push_back({"sound/world/hum.wav", ce::write_wav(hum)});
+  versus.push_back({"sound/world/hum.wav", ce::write_wav(hum)});
+  versus.push_back({"sound/multiplayer/horn.wav", ce::write_wav(hum)});
+  CHECK(versus.size() == 3);
+  fs::create_directories(game / "main");
+  const auto pack = [&](const char* name, const auto& held) {
+    const std::vector<uint8_t> zip = ge::vfs::write_stored_zip(held);
+    std::ofstream(game / "main" / name, std::ios::binary)
+        .write(reinterpret_cast<const char*>(zip.data()), std::streamsize(zip.size()));
+  };
+  pack("pak0.pk3", base);
+  pack("mp_pak0.pk3", versus);
+  ce::Source src;
+  CHECK_MSG(ce::open_source(game.string(), &src, &error), error);
+  CHECK(src.profile != nullptr && std::string(src.profile->id) == "rtcw");
+  CHECK(src.second_files != nullptr);
+  ce::RunOptions opts;
+  opts.only = {ce::Stage::textures, ce::Stage::lightmaps, ce::Stage::sounds};
+  opts.maps = {"mp_halls"};
+  opts.textures.scale = 1;
+  opts.lightmaps.samples = 4;
+  opts.lightmaps.bounces = 1;
+  opts.sounds.extend = 0;
+  ce::RunReport report;
+  CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
+  CHECK(fs::exists(report.dir / "lightmaps" / "mp_halls.gerb"));
+  CHECK(!fs::exists(report.dir / "lightmaps" / "halls.gerb"));
+  CHECK(fs::exists(report.dir / "textures" / "index.txt"));
+  for (const ce::StageResult& r : report.stages)
+    if (r.stage == ce::Stage::textures) CHECK(r.files > 1);
+  CHECK(fs::exists(report.dir / "sounds" / "multiplayer" / "horn.wav"));
+  CHECK(fs::exists(report.dir / "sounds" / "world" / "hum.wav"));
+  fs::remove_all(game);
+  fs::remove_all(root);
+}
+
 TEST(a_46_maps_lights_come_from_its_materials_in_their_light_pictures_colour) {
   const fs::path cache = fs::temp_directory_path() / "shooters_edge_classicenhance_lights_46";
   ge::test::clear_dir(cache);

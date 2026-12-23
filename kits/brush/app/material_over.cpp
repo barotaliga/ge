@@ -185,7 +185,7 @@ void portal_frame(const render::FrameUniforms& frame, const SceneEye& own,
 
 void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
                   const render::FrameUniforms& frame, double white_share,
-                  const render::FrameUniforms* portal) {
+                  const render::FrameUniforms* portal, const render::FrameUniforms* scene) {
   frame_clip_rows(frame.view_proj, over.rows);
   MaterialView view = eye;
   view.models = {};
@@ -199,19 +199,26 @@ void prepare_over(gpu::Device& device, OverDraw& over, const MaterialView& eye,
     frame_clip_rows(portal->view_proj, over.portal_rows);
     view.portal_clip = over.portal_rows;
   }
+  view.distance.scene.on = scene != nullptr && eye.distance.scene.on;
+  if (view.distance.scene.on) {
+    frame_clip_rows(scene->view_proj, over.scene_rows);
+    view.scene_clip = over.scene_rows;
+    for (int row = 0; row < 2; ++row) std::copy_n(scene->flat_fog[row], 4, view.scene_fog[row]);
+    if (!(frame.flat_fog[0][3] > 0)) view.distance.air = view.distance.sky = {};  // r_fog 0
+  }
   over.white_written = false;
   prepare_material_draw(device, over.draw, view);
 }
 
-void encode_over_portal(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
-                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                        const wgpu::TextureView& colour, const wgpu::TextureView& depth,
-                        const render::FrameGroup& frame) {
-  if (over.draw.portal_calls == 0) {
-    rec.compute(encoder, "material.over.portal").End();
-    return;
-  }
-  encode_frame_white(over.white, pipelines, rec, encoder, frame);
+namespace {
+
+// A second view's calls over its own colour and depth, the white's texel written first.
+template <typename Encode>
+void encode_view_over(OverDraw& over, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
+                      wgpu::CommandEncoder& encoder, const wgpu::TextureView& colour,
+                      const wgpu::TextureView& depth, const r::FrameGroup& frame, const char* name,
+                      uint32_t draws, const Encode& encode) {
+  if (!over.white_written) encode_frame_white(over.white, pipelines, rec, encoder, frame);
   over.white_written = true;
   wgpu::RenderPassColorAttachment into{};
   into.view = colour;
@@ -225,10 +232,38 @@ void encode_over_portal(gpu::Device& device, OverDraw& over, const gpu::Pipeline
   desc.colorAttachmentCount = 1;
   desc.colorAttachments = &into;
   desc.depthStencilAttachment = &under;
-  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "material.over.portal");
-  encode_material_portal_calls(device, over.draw, pipelines, pass);
-  rec.current().draws += over.draw.portal_calls;
+  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
+  encode(pass);
+  rec.current().draws += draws;
   pass.End();
+}
+
+}  // namespace
+
+void encode_over_portal(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
+                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                        const wgpu::TextureView& colour, const wgpu::TextureView& depth,
+                        const render::FrameGroup& frame) {
+  const uint32_t draws = over.draw.portal_calls - over.draw.scene_calls;
+  if (draws == 0) {
+    rec.compute(encoder, "material.over.portal").End();
+    return;
+  }
+  encode_view_over(over, pipelines, rec, encoder, colour, depth, frame, "material.over.portal",
+                   draws, [&](wgpu::RenderPassEncoder& pass) {
+                     encode_material_portal_calls(device, over.draw, pipelines, pass);
+                   });
+}
+
+void encode_over_scene(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,
+                       render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                       const wgpu::TextureView& colour, const wgpu::TextureView& depth,
+                       const render::FrameGroup& frame) {
+  if (over.draw.scene_calls == 0) return;
+  encode_view_over(over, pipelines, rec, encoder, colour, depth, frame, "material.over.scene",
+                   over.draw.scene_calls, [&](wgpu::RenderPassEncoder& pass) {
+                     encode_material_scene_calls(device, over.draw, pipelines, pass);
+                   });
 }
 
 void encode_over(gpu::Device& device, OverDraw& over, const gpu::PipelineSet& pipelines,

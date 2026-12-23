@@ -137,6 +137,11 @@ struct GameProfile {    // NOLINT(clang-analyzer-optin.performance.Padding): one
   // themselves, as Quake's colour map keeps them; false, every texel lit as the rest of the skin
   // (Quake II's skins use those rows for blood and rust, which no renderer of it lit by itself).
   bool skin_fullbrights = false;
+  // How wide and how bright the flares its maps place at their lamps are drawn (r_flares), of the
+  // series' own: less for a game that sets them on small fixtures by the hundred.
+  float map_flares = 1;
+  // The share of its maps' light on the water in them (bsp_liquids.hpp's `water_lit`).
+  float water_lit = 1;
   // Its board on a hub's card (hub/cards.cpp): frags in a box of the player's colours and the words
   // plain (Quake's); false, frags bare and the words in the glyph sheet's second (green) set.
   bool board_frag_boxes = false;
@@ -313,6 +318,8 @@ inline constexpr GameProfile kGameProfiles[] = {
      .arena_rules = "",
      .palette_look = false,
      .skin_fullbrights = false,
+     .map_flares = 0.5f,
+     .water_lit = 0.2f,
      .board_frag_boxes = false,
      .module_rules = true,
      .conspeed = "3",
