@@ -82,6 +82,7 @@
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
+#include "lab/png.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -1237,6 +1238,14 @@ void run(gl::Lab& lab) {
         fx.models = before.movers;
         fx.q3 = &before.scene;
         cl::draw_world(d, *world, seen, fx, nullptr, 0.013, overlay, out.view);
+        // `--film=1`: every other frame of the act kept whole, to make a video of.
+        const auto k = size_t(&before - played[size_t(&v - views.data())].data());
+        if (lab.arg_num("film") != 0 && k % 2 == 0) {
+          const ge::gpu::Image f = ge::gpu::read_now(d, out);
+          lab.attach(id + "-" + std::to_string(1000 + k / 2).substr(1) + ".png",
+                     gl::encode_png(gl::Picture{int(f.width), int(f.height), f.rgba}),
+                     Det::measured);
+        }
       }
       if (by_rules) {
         share_fx(scene, view, 0.013);
@@ -1481,6 +1490,9 @@ const gl::LabSpec kSpec{
      {"shared", "0",
       "with --figure: 1: the modern look's shared effects run over his frames, as in the window "
       "(the rounds' strikes, trails, bolts, cases and marks); 0: the game's own"},
+     {"film", "0",
+      "with --figure: 1: every other frame of the act kept whole, <view>-<look>-<n>.png, to make a "
+      "video of (`--act-ms` how long)"},
      {"figure", "",
       "a figure doing something in the game (sarge), or a whole figure's line with its head, side "
       "and team (james/default|*james/default|red|Stroggs): the rules' own player, seen from the "

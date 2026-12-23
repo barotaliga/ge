@@ -11,6 +11,7 @@
 
 #include "brush/light_probe.hpp"
 #include "core/math.hpp"
+#include "shooters_edge/classic/content/struck.hpp"
 
 namespace shooters_edge::client {
 
@@ -84,10 +85,8 @@ bool face_hit(const ge::brush::Map& m, const sh::Vec3f& from, const sh::Vec3f& a
       for (int k = 0; k < 2; ++k) st[k] = wa * ta[k] + wb * tb[k] + wc * tc[k];
       const ge::brush::Texture* tex =
           sf.texture < m.textures.size() ? &m.textures[sf.texture] : nullptr;
-      *surface = tex == nullptr                           ? ge::detail::SurfaceClass::unknown
-                 : tex->sky                               ? ge::detail::SurfaceClass::sky
-                 : tex->liquid != ge::brush::Liquid::none ? ge::detail::SurfaceClass::liquid
-                                                          : ge::detail::classify_name(tex->name);
+      *surface = tex == nullptr ? ge::detail::SurfaceClass::unknown
+                                : ge::classic::content::struck_surface(m, *tex);
     }
   }
   return found;

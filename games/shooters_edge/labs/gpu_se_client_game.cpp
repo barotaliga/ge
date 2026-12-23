@@ -910,8 +910,13 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
                            .count();
             ++film_frames;
           }
-          shot_film.push_back(gl::shrink(
-              gl::Picture{static_cast<int>(fi.width), static_cast<int>(fi.height), fi.rgba}, 480));
+          const gl::Picture whole{static_cast<int>(fi.width), static_cast<int>(fi.height), fi.rgba};
+          if (lab.arg_num("fire-frames") != 0) {
+            const std::string n = std::to_string(1000 + shot_film.size()).substr(1);
+            lab.attach("shot-" + std::to_string(v) + "-" + n + ".png", gl::encode_png(whole),
+                       gl::Det::measured);
+          }
+          shot_film.push_back(gl::shrink(whole, 480));
           shot_names.push_back(ge::core::num::to_fixed(i * 0.013, 2) + " S");
         }
         // --fire-after frames on (the default: the smoke settled, the gibs down).

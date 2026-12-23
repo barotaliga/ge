@@ -16,6 +16,7 @@
 #include "detail/surfaces.hpp"
 #include "render/casing.hpp"
 #include "shooters_edge/app/effects.hpp"
+#include "shooters_edge/classic/content/struck.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -44,7 +45,7 @@ void class_textures(Cases& c, const ge::brush::Map* map) {
   c.texture_class.clear();
   if (map == nullptr) return;
   for (const ge::brush::Texture& t : map->textures)
-    c.texture_class.push_back(static_cast<uint8_t>(gd::classify_name(t.name)));
+    c.texture_class.push_back(static_cast<uint8_t>(ge::classic::content::struck_surface(*map, t)));
 }
 
 // A gun's point from a shooter's origin and yaw (map units: ahead, up) and its way, engine.

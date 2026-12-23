@@ -363,6 +363,9 @@ const gl::LabSpec kSpec{
      {"fire-film", "0",
       "with --fire: this many host frames of the shot filmed in the enhanced look (a frame every "
       "other one): a sheet shot-film-<view> and a GIF (the spent cases thrown under r_shells)"},
+     {"fire-frames", "0",
+      "with --fire-film: 1 keeps every frame of it whole, shot-<view>-<n>.png (38 a second), to "
+      "make a video of"},
      {"swim", "",
       "with --fire: vx,vy,vz in units/s the player is carried at through the frames from the "
       "view's place (a swimmer's wake and ripples on the water)"},
