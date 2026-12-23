@@ -122,7 +122,9 @@ data in its content row (`games/shooters_edge/classic/content/profile.hpp`: `col
   dynamic light, held to 128, its shade the same level (Quake II's with the dynamic light too)
   held so the two stay at 192 or under, lit from the map's +x whichever way the eye looks. A level shows a texel at `level / 128` of its painted value, so the shader's line from
   the dark side to the lit one runs between the two levels raised to 2.2.
-- Not yet: models through the colormap's 64 steps, Quake II's sky box. The exit and each map's score:
+- **Quake II's sky** (`add_flat_sky`): the sides' own pictures in the game's 256 colours, nearest
+  texel, never turned; and behind everything, as in every look of that game (`Options::sky_behind`).
+- Not yet: models through the colormap's 64 steps. The exit and each map's score:
   `docs/goals/M70.md`.
 
 ## The 3D-card look (`vid_ref gl`)
