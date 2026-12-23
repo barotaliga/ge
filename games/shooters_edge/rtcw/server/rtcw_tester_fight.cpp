@@ -34,7 +34,7 @@ constexpr float kWide = 16, kHeadWide = 7;  // the half width of a body, and of 
 constexpr float kClose = 300;               // nearer than this he does not wait for his aim
 constexpr float kScopeDares = 1.5f;         // times that: a scope takes too long to settle for less
 constexpr int32_t kSteady = 12;             // an aim spread as good as settled
-constexpr float kHideWithin = 420;          // units of way to a place out of sight
+constexpr float kHideWithin = 1.64f;        // seconds of way to a place out of sight
 constexpr float kDodgeWithin = 1.2f, kDodgeClear = 100;  // seconds, and units past him
 constexpr float kThere = 6;
 constexpr int32_t kHurt = 35, kHideMs = 2500, kHideReloadMs = 5000, kHideAgainMs = 6000;
@@ -427,11 +427,11 @@ bool rtcw_tester_hides(const RtcwGameRules& r, RtcwTester& t, int32_t slot) {
   if (t.enemy < 0 || now < t.hide_again_at || !(empty || pinned || health < kHurt)) return false;
   if (!upon_him(r, slot).empty()) return false;  // they come after him: he keeps away from them
   const std::vector<sh::Vec3f> eyes = rtcw_tester_watchers(r, slot);
-  const std::vector<RtcwWayPoint> way = rtcw_way_cover(r, t.ways, slot, eyes, kHideWithin);
+  const sb::Way way = rtcw_way_cover(r, t.ways, slot, eyes, kHideWithin);
   t.hide_again_at = now + 1000;
-  if (way.empty()) return false;
+  if (!way.found) return false;
   t.hides = true;
-  t.hide_at = way.back().at;
+  t.hide_at = way.steps.back().at;
   t.hide_until = now + (empty ? kHideReloadMs : kHideMs);
   return true;
 }
