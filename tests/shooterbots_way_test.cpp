@@ -254,6 +254,12 @@ TEST(cover_is_where_no_eye_sees_him_and_a_shot_where_he_sees_the_mark) {
   cover.eyes = {&eye, 1};
   const sb::Way w = search.find(level, {-100, 120, 24}, cover);
   CHECK(w.found && w.steps.back().at.x > 16);
+  // With room to spare past each shoulder: a little to either side he is hidden still.
+  const sh::Vec3f there = w.steps.back().at + sh::Vec3f{0, 0, 22};
+  for (const float off : {-30.f, 30.f}) {
+    const sh::Vec3f beside{there.x, there.y + off, there.z};
+    CHECK(!level.sweep(level.ctx, eye, beside, sb::WayPose::point, false).free());
+  }
   cover.most_s = 0.05f;
   CHECK(!search.find(level, {-100, 120, 24}, cover).found);
   sb::WayGoal shot;
