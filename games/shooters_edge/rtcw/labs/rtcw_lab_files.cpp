@@ -5,10 +5,6 @@
 // ge:skill labs shooter
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 
-#include <algorithm>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <vector>
 
 #include "shooters_edge/classic/content/profile.hpp"
@@ -86,35 +82,12 @@ std::vector<std::string> rtcw_lab_names(const std::string& list) {
 
 bool rtcw_lab_files(const std::string& root, bool multiplayer, content::SearchPath& out,
                     std::string& error) {
-  namespace fs = std::filesystem;
-  if (!multiplayer) {
-    const content::Profile* row = content::find_profile("rtcw");
-    if (row == nullptr) {
-      error = "this build has no rtcw content row";
-      return false;
-    }
-    return content::open_game_dir(root, "", out, error, *row);
-  }
-  const fs::path base =
-      fs::exists(fs::path(root) / "main") ? fs::path(root) / "main" : fs::path(root);
-  std::vector<fs::path> packs;
-  std::error_code ec;
-  for (const fs::directory_entry& e : fs::directory_iterator(base, ec)) {
-    const std::string name = e.path().filename().string();
-    if (name == "pak0.pk3" || (name.rfind("mp_pak", 0) == 0 && e.path().extension() == ".pk3"))
-      packs.push_back(e.path());
-  }
-  if (packs.empty()) {
-    error = "no pak0.pk3 or mp_pak*.pk3 in " + base.string();
+  const content::Profile* row = content::find_profile("rtcw");
+  if (row == nullptr) {
+    error = "this build has no rtcw content row";
     return false;
   }
-  std::sort(packs.begin(), packs.end());
-  for (const fs::path& pack : packs) {
-    std::ifstream in(pack, std::ios::binary);
-    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
-    if (!content::add_archive(out, pack.filename().string(), std::move(bytes), error)) return false;
-  }
-  return true;
+  return content::open_game_dir(root, "", out, error, *row, multiplayer);
 }
 
 }  // namespace shooters_edge::labs
