@@ -34,6 +34,7 @@
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
+#include "lab/labs/cloud_stack.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/png.hpp"
 #include "lab/raster.hpp"
@@ -217,31 +218,6 @@ double hour_of(const Scene& s) {
       .value_or(12.0);
 }
 
-// The stack's layers, each kind at the middle of its bands (the first layer's cover the
-// scene's), all under one wind that veers and freshens with height, `t` seconds on.
-void lay_clouds(const Scene& s, const std::string& stack, double t, gr::FrameView& v) {
-  const gr::CloudKind* kinds[gr::kCloudLayers] = {};
-  int n = 0;
-  gr::cloud_stack_named(stack, kinds, n);
-  v.clouds.count = n;
-  for (int i = 0; i < n; ++i) {
-    const gr::CloudKind& k = *kinds[i];
-    gr::CloudLayer& l = v.clouds.layers[i];
-    const auto mid = [](const double b[2]) { return 0.5 * (b[0] + b[1]); };
-    const double depth = mid(k.depth);
-    l.base_m = mid(k.base);
-    l.top_m = l.base_m + depth;
-    gr::take_form(k, depth, l);
-    l.cover = i == 0 && s.cover >= 0 ? s.cover : mid(k.cover);
-    l.cell_m = mid(k.cell);
-    l.warp = 1.0;
-    const double speed = std::max(k.speed, 5 + l.base_m * 0.002);
-    l.heading = (70 + 25 * i) * kDeg;
-    l.drift_m = 9000.0 + 5300.0 * i + speed * t;
-    l.evolve = 2.7 + 1.9 * i + t / k.life;
-  }
-}
-
 constexpr double kMiddle[3] = {0, 0, 0};
 
 gr::FrameView view_of(const Scene& s, const When& w, double heading, double t,
@@ -268,7 +244,7 @@ gr::FrameView view_of(const Scene& s, const When& w, double heading, double t,
   }
   v.sun_elevation = w.sun.elevation;
   v.sun_azimuth = w.sun.azimuth;
-  lay_clouds(s, stack, t, v);
+  gl::lay_clouds(stack, s.cover, t, v);
   gr::set_night(v, gr::moon_of(w.moon), kLatitude, gc::sidereal_time(w.jd) + kLongitude);
   return v;
 }

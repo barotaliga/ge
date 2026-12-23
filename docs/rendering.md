@@ -1796,6 +1796,12 @@ own pace:
   (`fs_inside`).
 - THROUGH A SCOPE a dome's texel covers many pixels; past four it is read with a cubic spline, so
   the cloud goes soft and never square.
+- IN A MIRROR (`encode_clouds_seen`, the pass "clouds.seen", `wgsl/clouded_sky.wgsl`). A game that draws
+  water calls it after the clouds: the lit cloud of every direction over the horizon goes onto a
+  square of 256 texels a side, copied behind the numbers in the sky's light buffer, which every
+  draw already binds, so no shader pays a binding for it. The water's surface, from over it and
+  from under it, then asks `clouded_sky` where it asked for the sky's model. Without the call the
+  water mirrors the sky without its cloud.
 
 In a cloud the key light is Beer's law for the light that has not scattered, two rounder lobes
 for the light bent a few times and many, and less of the last in the creases between the lumps;

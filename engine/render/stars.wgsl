@@ -109,6 +109,7 @@ fn vs_main(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> St
 fn fs_main(in: StarOut) -> @location(0) vec4f {
   let r2 = dot(in.at, in.at);
   let core = in.light.rgb * exp(-r2 * in.light.w);
-  let skirt = in.glare.rgb * exp(-sqrt(r2) * in.glare.w);
+  // The glare ends at three reaches, before the quad does, or a bright star shows its square.
+  let skirt = in.glare.rgb * max(exp(-sqrt(r2) * in.glare.w) - exp(-3.0), 0.0);
   return vec4f(min(core + skirt, vec3f(30000.0)), 0.0);
 }

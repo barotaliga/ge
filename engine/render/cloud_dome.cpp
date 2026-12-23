@@ -18,6 +18,7 @@
 #include "render/cloud_shapes.wgsl.hpp"
 #include "render/clouds.hpp"
 #include "render/clouds.wgsl.hpp"
+#include "render/sky.hpp"
 
 namespace ge::render {
 
@@ -357,6 +358,9 @@ void create_clouds(gpu::Device& device, gpu::PipelineSet& pipelines, CloudPass& 
   fragment.entryPoint = "fs_lit";
   colour.blend = nullptr;
   c.p_lit = pipelines.add_render(device, desc);
+  desc.label = "clouds.seen";
+  fragment.entryPoint = "fs_seen";
+  c.p_seen = pipelines.add_render(device, desc);
 }
 
 void bind_cloud_targets(gpu::Device& device, CloudPass& c, const FrameTargets& targets) {
@@ -465,6 +469,34 @@ void encode_clouds(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorde
             frame, c.lit_group);
   draw_over(rec, encoder, "clouds", targets.hdr_view, wgpu::LoadOp::Load,
             pipelines.render(c.p_draw), frame, c.draw_group);
+}
+
+void encode_clouds_seen(CloudPass& c, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                        wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame,
+                        const FrameView& view, const wgpu::Buffer& sky_light) {
+  const bool some = view.clouds.count > 0 && c.lit_group;
+  const float side[4] = {some ? static_cast<float>(kCloudSeenSide) : 0.0f, 0, 0, 0};
+  c.device->queue.WriteBuffer(sky_light, kSkyLightBytes, side, sizeof side);
+  if (!some) {
+    rec.idle(encoder, "clouds.seen");
+    return;
+  }
+  if (!c.seen) {
+    c.seen = make_texture(*c.device, "clouds.seen", kCloudSeenSide, kCloudSeenSide, 1, kHdrFormat,
+                          wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::CopySrc);
+    c.seen_view = c.seen.CreateView();
+  }
+  draw_over(rec, encoder, "clouds.seen", c.seen_view, wgpu::LoadOp::Clear,
+            pipelines.render(c.p_seen), frame, c.lit_group);
+  wgpu::TexelCopyTextureInfo from{};
+  from.texture = c.seen;
+  wgpu::TexelCopyBufferInfo to{};
+  to.buffer = sky_light;
+  to.layout.offset = kCloudSeenAt;
+  to.layout.bytesPerRow = kCloudSeenSide * 8;
+  to.layout.rowsPerImage = kCloudSeenSide;
+  const wgpu::Extent3D extent{kCloudSeenSide, kCloudSeenSide, 1};
+  encoder.CopyTextureToBuffer(&from, &to, &extent);
 }
 
 }  // namespace ge::render
