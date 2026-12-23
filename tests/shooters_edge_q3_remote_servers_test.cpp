@@ -520,6 +520,36 @@ TEST(a_server_that_sends_no_files_ends_the_join_in_words) {
   ge::test::clear_dir(here);
 }
 
+// A pack of the player's own beside the game's, with files over the game's: neither proved nor read
+// while the server checks packs, read again once it is left.
+TEST(a_spare_pack_of_the_players_own_puts_nobody_out) {
+  const fs::path there = game_folder("ge_q3_remote_spare_sv", true);
+  const fs::path here = game_folder("ge_q3_remote_spare_cl", true);
+  write_pack(here / "baseq3" / "zz-mine.pk3",
+             stored_zip({{"notes.txt", text("mine")}, {"vm/ui.qvm", text("my own menus")}}));
+  Session s;
+  s.window_base = here;
+  s.remote.shut_packs = [&s](const std::vector<bool>& shut) {
+    ge::vfs::shut_sources(&s.files.vfs, shut);
+  };
+  if (!s.open(there, true)) return;
+  const auto reads = [&s](std::string_view name) {
+    std::vector<uint8_t> store;
+    const auto got = gc::content::find_file(s.files, name, store);
+    return std::string(got.begin(), got.end());
+  };
+  CHECK(reads("notes.txt") == "mine");
+  s.run(5);
+  CHECK_MSG(s.remote.active, s.remote.why);
+  CHECK(s.new_levels == 1 && s.frames > 20);
+  CHECK(q3_dedicated_serve(s.server.state).host.end.unpure == 0);
+  CHECK(reads("notes.txt").empty() && reads("vm/ui.qvm") == "the menus");
+  remote_disconnect(s.remote);
+  CHECK(reads("notes.txt") == "mine" && reads("vm/ui.qvm") == "my own menus");
+  ge::test::clear_dir(there);
+  ge::test::clear_dir(here);
+}
+
 TEST(a_pack_the_server_keeps_is_played_without_when_the_level_is_at_hand) {
   const fs::path there = game_folder("ge_q3_remote_without_sv");
   const fs::path here = game_folder("ge_q3_remote_without_cl");
