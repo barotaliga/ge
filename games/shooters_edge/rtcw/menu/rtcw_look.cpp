@@ -98,6 +98,15 @@ void draw(const void* art, ui::DrawList& list, const ui::Menu& menu, const OwnLo
   const gn::ScreenField field = field_of(frame);
   look.book.seconds = frame.t;
   gn::draw_menu_pieces(list, look.book, look.fonts, page.pieces, field);
+  if (page.shot != nullptr) {
+    ui::Box b;
+    b.rect = field.place(page.shot_at);
+    b.fill = ui::solid({1, 1, 1, 1});
+    b.image = page.shot;
+    b.uv = {0, 0, static_cast<float>(page.shot->width), static_cast<float>(page.shot->height)};
+    b.feather = 0;
+    list.box(b);
+  }
   if (hits == nullptr) return;
   hits->clear();
   for (const ui::Rect& r : page.items) hits->push_back(r.w > 0 ? field.place(r) : ui::Rect{});
