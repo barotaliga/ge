@@ -397,6 +397,9 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
     }
   }
   for (const auto& [rel, f] : singles) picks.push_back({rel, f, false});
+  // Copied by name; of two that differ only in case the later in the tree is the one kept.
+  std::stable_sort(picks.begin(), picks.end(),
+                   [](const Pick& a, const Pick& b) { return a.rel < b.rel; });
   uint64_t total = 0, done = 0;
   for (const Pick& p : picks) total += p.file->size;
   const std::string copying = "Copying " + std::string(game->what);

@@ -533,7 +533,8 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       s.cover.height = s.textures.height;
       s.cover.mips = levels;
       for (uint32_t k = 0; k < levels; ++k)
-        s.cover.levels.emplace_back(size_t(s.cover.width >> k) * (s.cover.height >> k), 255);
+        s.cover.levels.emplace_back(size_t(s.cover.width >> k) * (s.cover.height >> k),
+                                    uint8_t(255));
       for (size_t i = 0; i < placed.size(); ++i) {
         if (cover0[i].empty()) continue;
         const Placed& p = placed[i];

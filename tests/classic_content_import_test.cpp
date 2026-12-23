@@ -700,7 +700,8 @@ TEST(import_takes_the_loose_files_a_games_row_names) {
   std::string error;
   CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
   const fs::path game = data / "rtcw", kept = game / "main/scripts/translation.cfg";
-  CHECK(r.copied.size() == 2 && r.copied[1] == "main/scripts/translation.cfg");
+  CHECK(r.copied.size() == 2 && r.copied[0] == "main/pak0.pk3" &&
+        r.copied[1] == "main/scripts/translation.cfg");
   CHECK(fs::exists(kept) && fs::file_size(kept) == words.size());
   CHECK(!fs::exists(game / "main/scripts/mine.shader") && !fs::exists(game / "other"));
   CHECK(!fs::exists(game / "main/wolfconfig.cfg"));

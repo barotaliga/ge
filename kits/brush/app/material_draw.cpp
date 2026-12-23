@@ -84,7 +84,8 @@ uint32_t flat_fade(const MaterialDraw::State& state) {
 // (or the blob alone added, or taken off what is there), where the stages drew.
 MaterialDraw::State light_state(const Material& m, const MovingLight& light) {
   const LightBlend blend = light_blend(light);
-  return {uint8_t(blend.src), uint8_t(blend.dst), false, 2, uint8_t(m.cull), m.polygon_offset};
+  return {uint8_t(blend.src), uint8_t(blend.dst), false,
+          uint8_t(2),         uint8_t(m.cull),    m.polygon_offset};
 }
 
 // The same state seen in a mirror: the other face is the one turned away.

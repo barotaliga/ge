@@ -192,6 +192,9 @@ bool open_tree(const std::string& path, Tree* out, std::string* error, const std
            // NOLINTNEXTLINE(bugprone-exception-escape)
            [p](std::vector<uint8_t>* b, std::string* e) { return read_whole(p, b, e); }});
     }
+    // A disk lists a folder in any order: by name, one folder is taken in alike everywhere.
+    std::sort(out->files.begin(), out->files.end(),
+              [](const TreeFile& a, const TreeFile& b) { return a.path < b.path; });
   } else {
     *error = "there is no folder, disc image or release archive at " + path +
              "; give a game's folder, a mounted disc, its .iso, .cue or .mdf, or its .zip or .7z";
