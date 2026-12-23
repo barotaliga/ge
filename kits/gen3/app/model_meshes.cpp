@@ -290,6 +290,11 @@ void add_model(MeshList& list, const brush::LightGrid& grid, const ba::MaterialL
   std::copy_n(on.rise.data(), 3, placed.rise);
   placed.clock_from = on.clock_from;
   placed.shown = on.shown;
+  if (list.casts) {
+    // A body the list holds none of yet: one past the meshes before it.
+    placed.cast = uint32_t(list.size()) + 1;
+    std::copy_n(light.toward, 3, placed.light_from);
+  }
   if (!list.fogs.empty() && frames > 0) {
     // The ball of the frame it is coming to, at the model's place and not turned with it.
     const morph::Frame& ball = on.model->levels[0].frames[size_t(frame)];

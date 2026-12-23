@@ -93,8 +93,11 @@ void q3_scene_add(Q3Scene& scene, const gc::Q3EntityState& e) {
       const bool brushes = e.type == gc::kQ3KindMover && e.solid == kQ3SolidBrush;
       for (const int32_t model : {brushes ? 0 : e.model, e.model2})
         if (model > 0 && model < kQ3NamedModels)
-          scene.props.push_back(
-              {.entity = e.number, .model = model, .origin = at, .angles = turned});
+          scene.props.push_back({.entity = e.number,
+                                 .model = model,
+                                 .origin = at,
+                                 .angles = turned,
+                                 .moves = e.type == gc::kQ3KindMover});
       break;
     }
     case gc::kQ3KindTeam:
