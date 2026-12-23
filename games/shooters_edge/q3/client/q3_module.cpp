@@ -8,8 +8,13 @@
 // ge:test tests/shooters_edge_q3_demo_play_test.cpp
 #include <span>
 
+#include <map>
+#include <span>
+#include <string_view>
+
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
@@ -18,6 +23,7 @@
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/client/q3_skies.hpp"
+#include "shooters_edge/q3/server/q3_lent_wear.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
@@ -51,6 +57,15 @@ int q3_demo_weapon(const DemoState& s) {
   return 0;
 }
 
+// Another game's lent things in Quake III Arena's places (server/q3_lent_wear.hpp).
+const profiles::RemixArms* lent_arms(std::string_view items) {
+  const server::Q3Wear* wear = server::q3_lent_wear(items);
+  if (wear == nullptr) return nullptr;
+  static std::map<const server::Q3Wear*, profiles::RemixArms> made;
+  return &made.try_emplace(wear, profiles::RemixArms{.played = "q3", .items = wear->id})
+              .first->second;
+}
+
 }  // namespace
 
 extern const ClientModule q3_client_module;
@@ -65,6 +80,7 @@ const ClientModule q3_client_module{
     .adapter = &q3_adapter,
     .sky_rows = &q3_sky_rows,
     .demo_weapon = &q3_demo_weapon,
+    .lent_arms = &lent_arms,
     .frame_things = &frame_things,
     .view_between = &q3_view_between,
     .view_late = &q3_view_late,

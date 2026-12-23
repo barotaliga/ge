@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "brush/read.hpp"
@@ -24,6 +25,7 @@
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_names.hpp"
 #include "shooters_edge/profiles/own_remix.hpp"
 #include "shooters_edge/q1/server/commands.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
@@ -311,7 +313,9 @@ TEST(cr_items_se_needs_no_second_game) {
   cl::RemixFiles r;
   cl::remix_dress(r, s, "q1");
   CHECK(!r.state.on && r.ours == pf::own_remix("q1") && r.worn == nullptr);
-  CHECK(cl::worn_lines(r, {}) == pf::own_remix_lines(*pf::own_remix("q1")));
+  std::vector<std::string> worn = pf::own_remix_lines(*pf::own_remix("q1"));
+  for (std::string& name : cl::worn_name_lines(r)) worn.push_back(std::move(name));
+  CHECK(cl::worn_lines(r, {}) == worn && worn.back().starts_with("localinfo "));
   const std::vector<std::string> told = cl::remix_info_lines(r);
   const auto tells = [&](std::string_view line) {
     for (const std::string& l : told)

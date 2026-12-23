@@ -143,6 +143,12 @@ struct GameModule {
 std::span<const GameModule* const> game_modules();
 // The module of id `id`, or null when this build has none.
 const GameModule* game_module(std::string_view id);
+// What the game of id `id` lends the others (`GameModule::lends_things`), or null.
+const ge::classic::LentThings* lent_things(std::string_view id);
+// `things` lent in game `id`'s name from now on in place of its module's own, for a lab and a test
+// that stand in for a module (in static storage; null: the module's own again). Not while a server
+// runs: what is worn is read as a map starts.
+void lend_things(std::string_view id, const ge::classic::LentThings* things);
 // The module whose rules run `map` (the one whose own it is, else the first that takes it), or
 // null when a program's rules run it.
 const GameModule* module_for_map(const MapSpec& map);

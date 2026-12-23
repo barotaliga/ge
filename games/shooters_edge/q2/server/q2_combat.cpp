@@ -10,6 +10,7 @@
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_flash.hpp"
 #include "shooters_edge/q2/server/q2_gz.hpp"
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_own_arms.hpp"
 #include "shooters_edge/q2/server/q2_quake_arms.hpp"
 
@@ -85,7 +86,9 @@ bool sq_holds(const SqBody& body, int w) {
 bool sq_can_fire(const SqBody& body, int w) {
   if (!sq_holds(body, w)) return false;
   const SqWeaponRow& r = kSqWeapons[w];
-  return r.per_shot == 0 || ammo_of(body, r.ammo) >= r.per_shot;
+  const SqLentArm* lent = sq_lent_arm(body.lent, w);
+  const int per_shot = lent != nullptr ? lent->row->cost : r.per_shot;
+  return per_shot == 0 || ammo_of(body, r.ammo) >= per_shot;
 }
 
 int sq_best_weapon(const SqBody& body) {
@@ -132,7 +135,7 @@ SqStep sq_hand_step(SqHand& h, SqBody& body, bool attack, double now, bool infin
   swap = swap > 1 ? swap : 1;
   SqStep out;
   const SqWeaponRow& r = row_of(h.weapon);
-  const ge::classic::Q2ArmFrames runs = sq_worn_runs(h.weapon, body.ours);
+  const ge::classic::Q2ArmFrames runs = sq_worn_runs(h.weapon, body.ours, body.lent);
   switch (h.state) {
     case SqHandState::activating:
       if (ge::classic::q2_raise_step(runs, h.frame, swap)) h.state = SqHandState::ready;
@@ -174,6 +177,10 @@ SqStep sq_hand_step(SqHand& h, SqBody& body, bool attack, double now, bool infin
       h.held_shots = 0;
       [[fallthrough]];
     case SqHandState::firing:
+      if (const SqLentArm* lent = sq_lent_arm(body.lent, h.weapon)) {
+        sq_lent_step(*lent, h, body, attack, infinite, out);
+        return out;
+      }
       if (r.pack == gc::Q2Pack::ground_zero) return gz_hand_fire(h, body, attack, now, infinite);
       if (sq_thrown(h.weapon)) return grenade_step(h, body, attack, now, infinite);
       {
@@ -262,7 +269,8 @@ bool sq_flash_plays(int value, const char* sample) {
 int sq_armour_save(SqBody& body, int damage, bool energy) {
   if (body.armour == SqArmour::none || body.armour_count <= 0 || damage <= 0) return 0;
   const SqArmourRow& a = kSqArmours[static_cast<int>(body.armour)];
-  const float share = body.ours ? gc::kOwnArmourShare  // ours: one share of any blow
+  const float share = body.lent != nullptr ? sq_lent_share(body)
+                      : body.ours          ? gc::kOwnArmourShare  // ours: one share of any blow
                       : energy && body.worn != SqArsenal::quake
                           ? a.energy
                           : a.normal;  // Quake's knows no energy

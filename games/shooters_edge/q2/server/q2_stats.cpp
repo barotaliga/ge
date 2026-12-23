@@ -57,7 +57,10 @@ const StatsGame& q2_stats_game() {
 
 void stats_shot(Q2Server& s, int slot, int w, int n) {
   if (!s.stats.on || !player(slot) || !weapon(w) || n <= 0) return;
-  const int each = w == int(SqWeapon::shotgun) ? 12 : w == int(SqWeapon::super_shotgun) ? 20 : 1;
+  const int each = s.lent != nullptr                   ? 1  // each round told
+                   : w == int(SqWeapon::shotgun)       ? 12
+                   : w == int(SqWeapon::super_shotgun) ? 20
+                                                       : 1;
   stats_attack(&of(s, slot).tally, w, int64_t(n) * each);
 }
 

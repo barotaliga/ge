@@ -65,8 +65,7 @@ std::span<const gs::GameRule> remix_rules() {
       on.on = true;
       const bool lends_bots = p != nullptr && voice_game(id, on, "") == id;
       // A game whose module lends its things to another's rules (cr_items) is read for them.
-      const server::GameModule* module = server::game_module(id);
-      const bool lends_things = module != nullptr && module->lends_things != nullptr;
+      const bool lends_things = server::lent_things(id) != nullptr;
       if (p != nullptr && !remixes(*p) && !lends_bots && !lends_things) continue;
       names.push_back(basedir_setting(id));
       helps.push_back(lends_bots ? "The folder " + whose(p, id) +

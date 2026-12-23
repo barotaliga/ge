@@ -7,6 +7,7 @@
 // ge:keywords item-touch
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_server_test.cpp
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_own_arms.hpp"
 #include "shooters_edge/q2/server/q2_server_internal.hpp"
 
@@ -101,7 +102,8 @@ void register_cvars(Q2Server& s) {
                        "map (classic remix).",
                .kind = con::CvarKind::text,
                .values = "\"\": the game's own (the default); q1: Quake's; q3: Quake III Arena's "
-                         "weapons; se: Shooter's Edge's own, in the places they have one for"});
+                         "weapons; rtcw: Return to Castle Wolfenstein's; se: Shooter's Edge's own, "
+                         "in the places they have one for"});
   s.cvars.add({.name = "sv_body",
                .fallback = "",
                .flags = con::kServer,
@@ -356,6 +358,7 @@ void spawn_player(Q2Server& s, int slot, bool respawn) {
   if (s.worn_arms == SqArsenal::quake) sq_quake_body(p.body);  // Quake's weapons
   if (s.worn_arms == SqArsenal::arena) sq_arena_body(p.body);  // Quake III Arena's
   if (s.worn_ours) sq_own_body(p.body);                        // our own
+  if (s.lent != nullptr) sq_lent_body(p.body, *s.lent);        // another game's lent things
   p.body.health = static_cast<int>(p.health);
   p.mega = -1;
   p.taken.clear();
@@ -629,7 +632,7 @@ void touch_items(Q2Server& s, int slot) {
 }
 
 // The frame's items: those whose time came show again; a mega counts its taker down, and so does
-// any health of ours over the full.
+// any health of ours, or lent, over the full.
 void item_frame(Q2Server& s) {
   for (size_t i = 0; i < s.entities.size(); i++) {
     const Q2Entity& e = s.entities[i];
@@ -637,8 +640,8 @@ void item_frame(Q2Server& s) {
   }
   for (Q2Player& p : s.players) {
     if (p.mega < 0) {
-      // Our own health over the full goes a point a second, whichever item gave it.
-      if (!s.worn_ours) continue;
+      // Our own or lent health over the full goes a point a second, whichever item gave it.
+      if (!s.worn_ours && s.lent == nullptr) continue;
       if (!p.alive || p.health <= float(p.body.max_health)) {
         p.drained_at = s.level_time;
       } else if (s.level_time + 0.001 >= p.drained_at + 1) {

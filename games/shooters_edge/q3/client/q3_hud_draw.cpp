@@ -9,10 +9,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "gen3/screen_field.hpp"
 #include "shooters_edge/classic/picture_opener.hpp"
+#include "shooters_edge/classic/thing_picture.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 
 namespace shooters_edge::client {
@@ -65,8 +69,14 @@ const Q3HudPicture* q3_hud_picture(Q3HudArt& art, std::string_view name) {
     const int n = name.back() - 'a' + 1;
     it = art.pictures.emplace(std::string(name), remixed_mark(art.crosshair, n)).first;
   }
-  if (it == art.pictures.end() && art.files != nullptr)
+  if (it == art.pictures.end() && art.files != nullptr) {
     art.open = ge::classic::picture_opener(*art.files, art.cache);
+    if (art.worn_files != nullptr)
+      art.open = [own = std::move(art.open), worn = art.worn_files](const std::string& file) {
+        std::optional<ge::ui::Image> read = own(file);
+        return read ? read : ge::classic::thing_picture(*worn, file);
+      };
+  }
   return ge::gen3::named_picture(art, name);
 }
 

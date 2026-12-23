@@ -18,6 +18,8 @@
 //   Arena's does, which is our own rule too, so its rows name no tier; a box of our rockets feeds
 //   both launchers (`also`), for they fire the same ones; each kind of ammunition is carried up to
 //   our own most, and a weapon of ours lies with our own rounds.
+// - **A lender's** (classic/lent_things.hpp; q3/server/q3_lent_wear.hpp makes its table at run
+//   time): every piece onto one count up to its own most, the best piece's share worn.
 // - **Power-ups** and **weapons** of the other games keep their seconds and rounds; only their
 // looks change.
 //
@@ -48,8 +50,9 @@
 namespace ge::classic {
 
 // How the armour adds up: the better one replacing the worn (Quake's), Quake II's take rule, or
-// every piece onto one count (Quake III Arena's, and ours).
-enum class Q3ArmourRule : uint8_t { quake, quake2, pooled };
+// every piece onto one count (Quake III Arena's, and ours); a lender's (`lent`): onto one count
+// too, at the lender's own share and most.
+enum class Q3ArmourRule : uint8_t { quake, quake2, pooled, lent };
 
 // One of Quake III Arena's item places as another game fills it.
 struct Q3WornItem {
@@ -69,6 +72,9 @@ struct Q3WornItems {
   Q3ArmourRule armour = Q3ArmourRule::quake;
   std::span<const Q3WornItem> items;
   int32_t weapon_lift = 0;  // a weapon lying on the map, as a row's `lift`
+  // The lender's rule: the share of a blow each tier takes, and the most armour worn.
+  float takes[4] = {};
+  int32_t armour_most = 0;
 };
 
 // The row filling `class_name`'s place, or null (the item's own).
@@ -81,8 +87,8 @@ constexpr const Q3WornItem* q3_worn_item(const Q3WornItems* worn, std::string_vi
 
 // The share of a blow armour of `tier` takes under `worn`'s rule.
 constexpr float q3_worn_armour_share(const Q3WornItems& worn, int32_t tier) {
-  (void)worn;  // read only when another game's armour is built
   if (tier < 1 || tier > 3) return 0;
+  if (worn.armour == Q3ArmourRule::lent) return worn.takes[tier];
 #if defined(SE_BUILT_Q2) && SE_BUILT_Q2
   if (worn.armour == Q3ArmourRule::quake2) return kQ2Armours[tier].normal;
 #endif
@@ -99,6 +105,12 @@ struct Q3WornArmour {
 };
 constexpr Q3WornArmour q3_worn_armour_take(const Q3WornItems& worn, int32_t tier, int32_t count,
                                            const Q3WornItem& it) {
+  if (worn.armour == Q3ArmourRule::lent) {
+    if (count >= worn.armour_most) return {tier, count, false};
+    const int32_t sum = count + it.amount;
+    const int32_t at = it.tier > tier ? it.tier : tier;
+    return {at > 0 ? at : 1, sum < worn.armour_most ? sum : worn.armour_most, true};
+  }
 #if defined(SE_BUILT_Q2) && SE_BUILT_Q2
   if (worn.armour == Q3ArmourRule::quake2) {
     const Q2Armour now = q2_take_armour(tier, count, it.tier);
@@ -117,7 +129,6 @@ constexpr Q3WornArmour q3_worn_armour_take(const Q3WornItems& worn, int32_t tier
     return {it.tier, kQ1Armours[it.tier].value, true};
   }
 #endif
-  (void)worn, (void)it;
   return {tier, count, false};
 }
 

@@ -322,6 +322,7 @@ void campaign_body(Q2Server& s, int slot, bool respawn) {
   } else if (coop(s) && p.has_entered) {  // as he entered the level
     p.body = p.entered;
   }
+  p.body.lent = s.lent;  // what is worn now, whatever he carried it in as
   // The weapon he left the last level with comes up here, on a co-op respawn too.
   if (p.body.held >= 0 && sq_holds(p.body, p.body.held)) p.hand.weapon = p.body.held;
   p.carried = false;

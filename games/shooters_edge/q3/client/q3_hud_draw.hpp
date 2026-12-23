@@ -34,6 +34,9 @@ using Q3HudPicture = ge::gen3::NamedPicture;
 // `open` is filled from `files` and `cache` as pictures are asked for.
 struct Q3HudArt : ge::gen3::PictureBook {
   const ge::classic::content::SearchPath* files = nullptr;  // the game's files; null: no art
+  // The classic remix's files, asked for a picture `files` has none of (another game's thing worn,
+  // q3_worn_names.hpp); null: none open.
+  const ge::classic::content::SearchPath* worn_files = nullptr;
   // cg_widehud: on a screen that is not 4:3 the field keeps its shape, each op against its edge
   // (the header); false: stretched across the screen each way by its own factor.
   bool keep_shape = true;

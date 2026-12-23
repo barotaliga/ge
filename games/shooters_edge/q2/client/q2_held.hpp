@@ -29,6 +29,9 @@ int q2_demo_weapon(const DemoState& s);
 // ... and its lit model, sent while the plasma beam burns, drawn in the weapon's place.
 void q2_demo_lit(const DemoState& s, std::span<const ge::viewmodel::HeldModel> models,
                  view::HandFrame& f);
+// The frame of weapon `w`'s held model of `count` frames that the frame sent shows (another game's
+// under `cr_items` has a rest and its shot alone).
+int q2_demo_frame(const DemoState& s, int w, int frame, int count);
 // Whether weapon `w`'s hand fires a shot on its way from frame `before` to `now`.
 bool q2_demo_fires(int w, int before, int now);
 

@@ -227,17 +227,17 @@ void offer_dodge(Q2Server& s, int slot, sh::Vec3f start, sh::Vec3f forward, floa
   monster_dodge(s, l.mover, slot, sh::length(l.end - start), speed, l.end);
 }
 
-// What missile `m` is when `a`, one of ours, fired it: our speed, life, hit and blast; a grenade
+// What missile `m` is when `a`, one of ours or lent, fired it: its speed, life, hit and blast; a
+// grenade
 // keeps the lift and the scatter the game threw it with.
-void own_flight(const Q2Server& s, Q2Missile& m, const gc::OwnArm& a, const sh::ViewAxes& ax,
-                int quad) {
+void own_flight(const Q2Server& s, Q2Missile& m, const auto& a, const sh::ViewAxes& ax, int quad) {
   const bool lofted = grenade(m.kind);
   m.velocity =
       lofted ? m.velocity + ax.forward * (a.speed - gc::kQ2GrenadeSpeed) : ax.forward * a.speed;
   m.dies_at = s.level_time + static_cast<double>(a.life_s);
   m.radius_damage = static_cast<int>(a.splash) * quad;
   m.damage = lofted ? m.radius_damage : static_cast<int>(a.damage) * quad;
-  m.radius = sq_own_blast_reach(a);
+  m.radius = a.splash + 40;
 }
 
 // A missile from `start` along the axes; the hand grenade's `speed` and `fuse` are its throw's.
@@ -306,6 +306,7 @@ void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f star
   }
   if (const gc::OwnArm* a = s.worn_ours ? sq_own_arm(weapon) : nullptr)
     own_flight(s, *m, *a, ax, quad);
+  if (const SqLentArm* a = sq_lent_arm(s.lent, weapon)) own_flight(s, *m, *a->row, ax, quad);
   // The aim help's lead (a thrown grenade falls; the rest fly straight).
   const float fall = grenade(kind) ? float(s.cvars.find("sv_gravity")->number) : 0.0f;
   m->velocity = led_velocity(s, slot, weapon, start, m->velocity, fall, ax.forward);
@@ -424,6 +425,7 @@ void weapon_kick(Q2Server& s, int slot, int w, sh::Vec3f forward) {
 void fire(Q2Server& s, int slot, int shots) {
   Q2Player& p = s.players[slot];
   const int w = p.hand.weapon;
+  if (sq_lent_arm(s.lent, w) != nullptr) return lent_fire(s, slot, shots);
   if (kSqWeapons[w].pack == gc::Q2Pack::ground_zero) return gz_fire(s, slot, shots);
   if (sq_quake_weapon(w)) return quake_fire(s, slot, shots);
   if (sq_arena_weapon(w)) return arena_fire(s, slot, shots);

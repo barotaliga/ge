@@ -43,6 +43,7 @@
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_antilag.hpp"
+#include "shooters_edge/q3/server/q3_lent_wear.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
@@ -587,6 +588,8 @@ void fire_by_row(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
     if (row.splash > 0 && shot.by.water_level > 1) return worn_discharge(shot, row, weapon);
     return worn_beam(shot, row, means);
   }
+  if (row.fire == Fire::melee || row.fire == Fire::flame)  // it hurts after this moment
+    return q3_lent_swing(shot.g, shot.by, weapon);
   if (row.fire != Fire::grenade && row.fire != Fire::rocket) return;
   gc::Q3Missile thrown{};
   thrown.damage = static_cast<int32_t>(row.damage);
@@ -882,6 +885,13 @@ void q3_fire_charged(Q3Game& g, Q3Ent& e) {
   (void)g;
   (void)e;  // Quake II's chaingun and BFG are worn only in a build with Quake II
 #endif
+}
+
+void q3_worn_cut_lands(Q3Game& g, Q3Ent& e, const profiles::WeaponRow& row) {
+  const Q3LagScope lag(g, e);
+  Shot shot = take_aim(g, e);
+  shot.hits = g.set.wear->hits;
+  worn_cut(shot, row, gc::q3_arm(gc::kQ3Gauntlet).means);
 }
 
 void q3_weapons_think(Q3Game& g, Q3Ent& e) {

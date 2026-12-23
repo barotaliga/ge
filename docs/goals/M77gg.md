@@ -9,3 +9,7 @@ static `ge::classic::LentThings` (`classic/lent_things.hpp`) made from the modul
 `panzerfaust`, `tesla`, `flamethrower`; ammunition `9mm`, `7.92mm`, `grenades`, `cells`; armour `helmet`, `flak_jacket`; health
 `health_small`, `health_medium`, `health_large`. `labs/lent_sample.hpp` is a filled-in example with the packs' file
 names and made-up numbers; the lab stops using it once the module lends its own.
+
+Each arm, ammunition, armour and health also carries `title` (its name as a player reads it, for the pickup words,
+the weapon bar and the death lines) and `icon` (its picture's file in the packs, for the bars); empty, the played
+game's own stays (M77gh). `sv_wear rtcw` in Quake II and Quake III Arena reads the same record.

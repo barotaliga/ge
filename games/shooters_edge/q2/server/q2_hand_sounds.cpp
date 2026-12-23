@@ -14,6 +14,7 @@
 
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_lent_arms.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -53,7 +54,8 @@ SqStep fight_hand_step(Q2Server& s, int slot, bool attack, bool infinite, int sw
     p.shots_made += static_cast<uint32_t>(step.shots);
     p.shot_weapon = weapon;
   }
-  const int k = sq_hand_sound(weapon, was, was_firing, p.hand);
+  const bool lent = sq_lent_arm(s.lent, weapon) != nullptr;  // none of the place's own sounds
+  const int k = lent ? -1 : sq_hand_sound(weapon, was, was_firing, p.hand);
   if (k >= 0)
     hand_sound(s, slot, kSqHandSound[k].sample, kSqHandSound[k].channel,
                kSqHandSound[k].attenuation);

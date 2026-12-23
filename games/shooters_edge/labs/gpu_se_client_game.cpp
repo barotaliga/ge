@@ -44,6 +44,7 @@
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/corners.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -54,6 +55,7 @@
 #include "shooters_edge/client/own_held.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_names.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/client/view.hpp"
@@ -68,7 +70,6 @@
 #include "shooters_edge/labs/warp_film.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/profiles/lent_remix.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/client/q1_campaign.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
@@ -80,6 +81,7 @@
 #include "shooters_edge/q2/server/q2_native.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
 
@@ -353,18 +355,18 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     // Quake II's rules wear Quake's by name instead, and fire Quake III Arena's whole
     // (`sv_wear`).
     if (lab.arg("remix-items") == "1") {
-      remix.worn = shooters_edge::profiles::remix_arsenal(played, state.other);
-      if (remix.worn == nullptr) remix.worn = cl::lent_arsenal(played, state.other);
       // A game whose module lends nothing yet: its models and sounds on our sample's numbers.
-      static std::unique_ptr<shooters_edge::profiles::LentRemix> sample;
-      if (const auto* at = shooters_edge::profiles::lent_places(played, state.other);
-          at != nullptr && remix.worn == nullptr) {
-        sample = shooters_edge::profiles::lent_remix(*at, shooters_edge::labs::kLentSample);
-        remix.worn = &sample->row;
+      if (state.other == "rtcw" && shooters_edge::server::lent_things(state.other) == nullptr) {
+        shooters_edge::server::lend_things(state.other, &shooters_edge::labs::kLentSample);
         lab.note(state.other + "'s module lends nothing: labs/lent_sample.hpp's numbers instead");
       }
+      remix.worn = shooters_edge::profiles::remix_arsenal(played, state.other);
+      if (remix.worn == nullptr) remix.worn = cl::lent_arsenal(played, state.other);
       remix.looks = shooters_edge::profiles::remix_looks(played, state.other);
       remix.arms = shooters_edge::profiles::remix_arms(played, state.other);  // weapons alone
+      if (const cl::ClientModule* m = cl::client_module(played);
+          remix.arms == nullptr && m != nullptr && m->lent_arms != nullptr)
+        remix.arms = m->lent_arms(state.other);
       lo.arsenal = cl::worn_lines(remix, lo.arsenal);
     }
     // `--remix-player=1` (`cr_player` naming the other game): every player its figure.
@@ -516,6 +518,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         !cl::take_crosshair(remix.files.folder.empty() ? files : remix.files, lab.arg("remix-game"),
                             pics))
       lab.note("--remix-crosshair: the other game's files hold no crosshair");
+    cl::dress_bar(remix, pics.hud);  // `--remix-items`: the other game's things in the bar
     classic_art = std::move(pics.hud);
     classic_art.finish();  // its pictures moved with it
   }
