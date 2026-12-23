@@ -95,6 +95,19 @@ shadow 10 ms (the figures' tiles 6 of it), the tracks 6, the ridges' horizon 6, 
 | The tracks: past a quarter of a coarse texel a pixel the groove's slope fades out, gone by a half, and the track is one tap of the coarse map (was five, or ten in the fine window's rim) | 62.9 → 62.0 | one pixel of one view a level apart; every band at or near 100 dB | `mountain/app/snow.wgsl` |
 | Both | 65.2 → 62.0 (−5%) | | |
 
+## The sky
+
+Measured with `make lab LAB=sky PRESET=release ARGS="--scenes=heaps,noon,overcast,clear,milky-way,moonlit
+--land=none --no-stills=1 --settle=60 --bench=600 --bench-width=2560"` on an M3 Max at 2560 x 1440: the
+median (and the worst) GPU ms of the sky's and the clouds' passes together over 600 frames, three
+rounds of each build in turn, every round the same to 0.1 ms.
+
+| Change | heaps | noon, two layers | overcast | moonlit cloud | Milky Way, no cloud | clear day | Where |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| The clouds as key frames of light: a layer marched into a dome of light shares once in 3 s, a band a frame, then blended and lit each frame, in place of a march a frame for the picture; the stars drawn as quads in place of a search of a star map in each pixel | 2.2 → 1.1 (3.1 → 2.1) | 2.4 → 1.5 (3.5 → 2.5) | 1.9 → 1.3 (2.7 → 2.3) | 2.7 → 1.8 (3.6 → 2.7) | 1.5 → 0.6 (2.3 → 1.3) | 0.3 → 0.3 (1.1 → 1.1) | `render/cloud_dome.cpp`, `clouds.wgsl`, `stars.wgsl` |
+
+What is left at noon: the domes' march 0.6 ms, the sky 0.4, the layers lit 0.2, the shafts 0.1.
+
 ## Shooter's Edge's world frame
 
 Measured with `build/release/labs se-timedemo --basedir=<the shareware game> --demo=demo1
