@@ -42,6 +42,7 @@
 // ge:keywords freelook mlook klook lookup lookdown centerview force_centerview m_forward m_side use
 // ge:keywords pitch-drift drift_pitch v_centermove v_centerspeed
 // ge:keywords zoom zoom-key m_autosens autosens auto_sens
+// ge:keywords scope zoom_in zoom_out zoom_lens_now zoom-steps
 // ge:skill input shooter
 // ge:test tests/shooters_edge_listen_test.cpp
 #pragma once
@@ -52,6 +53,7 @@
 #include "input/mouse_capture.hpp"
 #include "input/state.hpp"
 #include "shooter/aim_turn.hpp"
+#include "shooter/lens.hpp"
 #include "shooter/mouse_feel.hpp"
 #include "shooter/pmove.hpp"
 
@@ -76,6 +78,10 @@ struct ControlButtons {
 
 // +zoom's lens unless a game sets its own, degrees across at 4:3, at once (no easing).
 inline constexpr double kZoomFov = 35;
+// The zoom key's further steps (`zoom_in` while it is held): three more, down to this view. A game
+// whose own zoomed view is narrower already has none.
+inline constexpr double kZoomNarrowest = 10;
+inline constexpr int kZoomSteps = 4;
 
 struct Controls {
   double sensitivity = 3;  // the mouse's speed, a classic config's number (`yaw_per_count`)
@@ -116,10 +122,16 @@ struct Controls {
   // had; -zoom puts back both values as they were (their text kept here). A game may set its own
   // zoomed lens (Quake III Arena's `cg_zoomfov`); every other keeps kZoomFov.
   double zoom_lens = kZoomFov;
+  // What the held weapon or the player's glass looks through (lens.hpp), set by the game while it
+  // is in hand: +zoom then looks through it instead of the key's own lens. Null: the key's.
+  const Lens* scope = nullptr;
+  // `zoom_in` and `zoom_out` step the lens while it is up; every +zoom starts at its widest view.
   struct Zoomed {
     bool on = false;
     std::string fov, sensitivity;
+    int step = 0;
   } zoom;
+  mutable double lens_s = 0;  // how long the scope was up: its drift's clock (turn_view)
   // m_autosens: the mouse slowed (or sped) by the lens: 0 off; 90..179 the lens it is tuned at,
   // degrees across at 4:3; any other value tunes it at 90. `lens_fov` is the view's `fov` (0:
   // the rig's 90), set by the window; without it the lens is 90.
@@ -128,6 +140,9 @@ struct Controls {
   double center_move = 0.15;  // v_centermove: seconds of running forward that start the drift
   double center_speed = 500;  // v_centerspeed: the drift's speed-up, degrees a second each second
 };
+
+// The lens +zoom looks through now: the scope in hand, else the key's own from `zoom_lens`.
+Lens zoom_lens_now(const Controls& c);
 
 // m_autosens's scale on the mouse's counts: across, the lens over the tuned one in degrees; up and
 // down, the lens's height at 4:3 over the tuned one's. Both 1 when `autosens` is 0.

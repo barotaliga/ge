@@ -60,7 +60,7 @@ places the pieces.
    move keys.
 4. Any new archive or installer format is a reader in `engine/vfs` and one more case in
    `open_installers`; any folder of loose content the list does not name goes in `content_folder`
-   (`import.cpp`).
+   (`import.cpp`), and a single loose file the game reads is named in its row's `loose_files`.
 5. The soundtrack row in `kSoundtracks` and, once a real disc is taken in, `kKnownTracks`.
 6. Downloads: the game's protocol keeps one message id for the origin, sends it only to a client
    that agreed (`download-origin` bit), and its client calls `keep_download`

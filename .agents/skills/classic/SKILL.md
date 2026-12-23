@@ -72,7 +72,9 @@ a new pure game links only `shooter`.
   and barrel files at the eye: a `.md3` held weapon is never read alone, it would stand at the eye
   and fill the view), `shot_glow`, `figure_art`.
 - What the games' rules and servers share: `way_map` (a map file as a level the bots' way search
-  walks, its doors, lifts and teleporters read), `locs` (place names), `item_tables`, `item_roles`
+  walks, its doors, lifts and teleporters read), `locs` (place names, and the areas and points a map
+  marks with `_place`: `map_places`), `target_words` (what is said to the player aimed at and to
+  whoever hurt you last), `item_tables`, `item_roles`
   (remix's swaps by role), `gen3_spellings` (the third generation's setting, command and key
   names as ours, and its view size, `bind_gen3_view_size`), `gen3_map_switches` (its map
   picture settings, `add_gen3_map_cvars`; `add_gen3_sun_cvar` only for a game whose skies name a sun), a load order's `logo_film` and `intro_film`, `rulesets` (competition rulesets), `server_sheet`, `short_names`,

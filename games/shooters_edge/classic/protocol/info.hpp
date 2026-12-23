@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -33,6 +34,9 @@ std::string info_get(const std::string& info, const std::string& key);
 // value holds `\` or `"`, the key is too long, or the result would pass `limit` bytes.
 bool info_set(std::string& info, const std::string& key, const std::string& value,
               size_t limit = kUserInfoBytes);
+// `text` as a value may carry it: a quote read as an apostrophe, a backslash as a slash, a line
+// break or another control byte as a space, cut to `most` bytes.
+std::string info_words(std::string_view text, size_t most = 127);
 void info_remove(std::string& info, const std::string& key);
 // The pairs in order; false when the string is malformed (an odd count, an empty key, a quote).
 bool info_pairs(const std::string& info, std::vector<std::pair<std::string, std::string>>& out);

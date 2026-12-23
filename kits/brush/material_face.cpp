@@ -621,8 +621,12 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files, bool f
   if (layers.size() > 1 || layers[0].join != FaceJoin::over) {
     f.layers = std::move(layers);
   }
+  // Without a lightmap a picture its script colours by the vertices keeps their light.
+  bool coloured = !m.scripted;
+  for (int i = base; i < drawn; ++i)
+    coloured = coloured || (by_vertices(stage_at(i)) && lays(stage_at(i)) != Lays::added);
   if (lit_by_map)
-    f.light = m.scripted ? FaceLight::map_or_full : FaceLight::map;
+    f.light = coloured ? FaceLight::map : FaceLight::map_or_full;
   else if (by_vertices(stage_at(base)))
     f.light = FaceLight::vertices;
   else

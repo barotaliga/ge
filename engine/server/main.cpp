@@ -692,6 +692,18 @@ int sync_created(const console::Console& con, ServerConfig& c, const ServerGame&
   return taken;
 }
 
+std::string server_follow_console(Server& s, console::Console& con, ServerConfig& c,
+                                  TakenSettings& taken) {
+  // Judged first, so a line is sent only for a value that stands: a refused one is put back before
+  // the game would have heard it.
+  std::string said = server_take_settings(s, c, con.cvars(), taken);
+  if (sync_created(con, c, *s.game, s.state) == 0) return said;
+  // The game's lines have moved it: the settings are its own again after them.
+  if (const std::string more = server_take_settings(s, c, con.cvars(), taken); !more.empty())
+    said += (said.empty() ? "" : "\n") + more;
+  return said;
+}
+
 std::string rule_note(const ServerGame& game, const void* state, const console::Cvar& cvar) {
   if (state == nullptr || game.rule_now == nullptr) return "";
   for (int i = 0; i < game.rule_count; i++) {

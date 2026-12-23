@@ -90,8 +90,7 @@ TEST(the_lines_tell_another_machines_server_and_the_levels_rules) {
   told.map = "q3dm7";
   told.server_info = "\\sv_hostname\\^1Far ^7Away\\g_gametype\\1\\timelimit\\15\\fraglimit\\20";
   told.system_info = "\\sv_pure\\1\\sv_cheats\\0";
-  told.motd = "be nice";
-  told.message = "Temple of Retribution";
+  told.greeting = client::greeting_of(told.server_info, "Temple of Retribution", {}, "be nice");
   const auto lines = client::q3_loading_lines(told);
   CHECK(lines.size() == 7u);
   CHECK(lines[0].text == "Far Away" && lines[1].text == "Pure Server");
@@ -104,7 +103,7 @@ TEST(the_lines_tell_another_machines_server_and_the_levels_rules) {
   told.local = true;
   told.server_info = "\\g_gametype\\4\\fraglimit\\20\\capturelimit\\8";
   told.system_info = "\\sv_cheats\\1";
-  told.message.clear();
+  told.greeting.level.clear();
   const auto own = client::q3_loading_lines(told);
   CHECK(own.size() == 3u && own[0].text == "CHEATS ARE ENABLED");
   CHECK(own[1].text == "Capture The Flag" && own[2].text == "capturelimit 8");

@@ -383,6 +383,7 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
     chat.known = false;
     chat.last_weapon = -1;
     chat.died_at.clear();
+    chat.attacker.clear();
     chat.died_t = -1e9;
     chat.flag = false;
     chat.reported.clear();

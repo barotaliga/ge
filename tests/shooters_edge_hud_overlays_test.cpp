@@ -141,3 +141,22 @@ TEST(short_names_cut_a_teams_tag_on_the_feed_the_rows_and_the_watching_line) {
   CHECK(hud.watching == "watching milton, 9 frags");
   CHECK(se::shown_name(hud, "[sa]bps") == "[sa]bps");
 }
+
+TEST(the_place_line_is_filled_only_while_the_hud_shows_it) {
+  se::Hud hud = se::make_hud();
+  cl::DemoState s;
+  s.format = cl::DemoFormat::multiview;
+  cl::PlaceNames places;
+  places.locs.points.push_back({"quad", {10, 0, 0}, "quad"});
+  places.where = [](sh::Vec3f& at) {
+    at = {0, 0, 0};
+    return true;
+  };
+  cl::overlay_frame(hud, s, places);
+  CHECK(hud.place.empty());  // off until asked for
+  for (size_t i = 0; i < hud.layout.size(); i++)
+    if (hud.layout[i].id == "place") hud.layout[i].place.show = true;
+  CHECK(se::place_line_on(hud));
+  cl::overlay_frame(hud, s, places);
+  CHECK_MSG(hud.place == "You are near quad", hud.place);
+}

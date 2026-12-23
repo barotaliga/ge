@@ -18,7 +18,6 @@
 #pragma once
 
 #include <cstdint>
-#include <vector>
 
 #include "gen3/run_ahead.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
@@ -50,7 +49,6 @@ struct Q3Predict : ge::gen3::RunAhead<Q3AheadGame> {
   // Another game's boxes for the body (the server's `sv_body`, its system info), so the guess
   // stands, crouches and fits where the server's move does; null: the game's own.
   const ge::shooter::BodyBoxes* body = nullptr;
-  std::vector<int32_t> taken;  // the item entities the last step's run ahead picked up
 };
 
 // One drawn frame, `dt` seconds after the last: `p.state` is the player to draw and `drawn` its

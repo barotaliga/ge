@@ -265,3 +265,25 @@ TEST(clock_macros_read_the_clock_given) {
   const std::string r = c.expand_text("$random");
   CHECK(r.size() == 1 && r[0] >= '0' && r[0] <= '9');
 }
+
+// A setting held by a lock is passed over without a word, and its default waits under the lock.
+TEST(a_reset_says_nothing_of_the_settings_held) {
+  for (const char* line : {"resetall", "cfg_reset", "cvar_reset_re ^r_"}) {
+    Console c;
+    c.set_remover([](std::string_view) { return true; });
+    Cvar& held = c.cvars().add({.name = "r_ao", .fallback = "1"});
+    Cvar& plain = c.cvars().add({.name = "r_fov", .fallback = "90"});
+    c.execute("r_ao 2; r_fov 110");
+    CvarLock hold;
+    hold.owner = "classic";
+    hold.value = "0";
+    c.cvars().lock("r_ao", hold);
+    c.clear_output();
+    c.execute(line);
+    CHECK(plain.value == "90" && held.value == "0");
+    for (const std::string& said : c.output())
+      CHECK_MSG(said.find("locked") == std::string::npos, said);
+    c.cvars().unlock("classic");
+    CHECK(held.value == "1");
+  }
+}

@@ -30,9 +30,11 @@ constexpr std::string_view kEntries[] = {"vs_living", "fs_living"};
 // bsp_living.wgsl's kMoverFace.
 constexpr int32_t kMoverFace = -2;
 constexpr int32_t kCurveFace = -3;  // and its kCurveFace
-// A brush model's light is worked out again when it has moved this far, m, and what shows follows
-// at this rate, 1/s.
-constexpr double kMoverStep = 0.2;
+constexpr int32_t kPaintedFace = -4;
+// A light of the moment sees a brush model when it sees this near to its middle, m: the middle of a
+// door may lie in its frame.
+constexpr double kMoverSide = 0.6;
+// What shows of a figure's carried light follows what was worked out at this rate, 1/s.
 constexpr double kCarryPace = 12;
 // The brush models lit a frame, the nearest: the rest of the light's bodies are the figures'.
 constexpr size_t kMoversLit = 20;
@@ -118,6 +120,15 @@ std::vector<Place> face_places(const Scene& scene, const LivingLight& light) {
   return out;
 }
 
+// The faces whose material takes no light (a coil, a sign: lit full in every look) marked in
+// `places` to be drawn as painted, whatever lies round them.
+void mark_painted(const Scene& scene, std::vector<Place>& places) {
+  if (scene.map.family != Family::v46) return;
+  for (size_t v = 0; v < places.size(); ++v)
+    if ((scene.vertices[v].kind & 0xffu) == kSolid && scene.vertices[v].lm[0] == -1)
+      places[v].box[3] = kPaintedFace;
+}
+
 // The curved faces, the loose meshes and the bent flat faces of the world as triangles with
 // vertices of their own, each lit by its own sheet: their places here, their vertices in
 // `corners`. The shared ones are marked in `places`, so the world's draw leaves them out.
@@ -133,6 +144,7 @@ std::vector<Place> corner_places(const Scene& scene, const LivingLight& light,
       continue;
     const uint32_t first = scene.face_runs[f][0], count = scene.face_runs[f][1];
     if (count == 0 || (scene.vertices[scene.indices[first]].kind & 0xffu) != kSolid) continue;
+    if (places[scene.indices[first]].box[3] == kPaintedFace) continue;
     size_t tri = w.first[f] / 3;
     size_t held = 0;
     while (tri + held < w.surface.size() && w.surface[tri + held] == f) ++held;
@@ -186,9 +198,19 @@ float style_now(const BspDraw& d, const Options& o, size_t style, double time_s)
                              : style_level(pattern, time_s));
 }
 
-// The brush models near the eye lit as figures, the frame's first; each model's row of
-// `movers` names its body (its offset's w, 0 none).
-void light_movers(BspDraw& d, const r::FrameView& view) {
+// Where brush model `m` stands now, and half its own height.
+std::array<double, 3> middle_now(const BspDraw& d, size_t m) {
+  const std::array<double, 6>& box = d.living->boxes[m];
+  const GpuMover& g = d.mover_rows[m];
+  std::array<double, 3> at = {box[0], box[1], box[2]};
+  turn_by(g.rotation, at.data());
+  for (size_t k = 0; k < 3; ++k) at[k] += double(g.offset[k]);
+  return at;
+}
+
+// The brush models near the eye given a body each for the moment's lights (light_movers fills it):
+// their row of `movers` names it (its offset's w, 0 none).
+void seat_movers(BspDraw& d, const r::FrameView& view) {
   BspLiving& l = *d.living;
   struct Near {
     double far2;
@@ -199,13 +221,9 @@ void light_movers(BspDraw& d, const r::FrameView& view) {
   for (size_t m = 1; m < d.mover_rows.size() && m < l.boxes.size(); ++m) {
     const GpuMover& g = d.mover_rows[m];
     if (g.range[2] != 0 || g.range[0] >= g.range[1] || l.boxes[m][3] < 0) continue;
-    std::array<double, 3> at = {l.boxes[m][0], l.boxes[m][1], l.boxes[m][2]};
-    turn_by(g.rotation, at.data());
+    const std::array<double, 3> at = middle_now(d, m);
     double far2 = 0;
-    for (size_t k = 0; k < 3; ++k) {
-      at[k] += g.offset[k];
-      far2 += (at[k] - view.eye[k]) * (at[k] - view.eye[k]);
-    }
+    for (size_t k = 0; k < 3; ++k) far2 += (at[k] - view.eye[k]) * (at[k] - view.eye[k]);
     near.push_back({far2, m, at});
   }
   if (near.size() > kMoversLit) {
@@ -214,28 +232,48 @@ void light_movers(BspDraw& d, const r::FrameView& view) {
     near.resize(kMoversLit);
   }
   std::vector<float> body(d.mover_rows.size(), 0);
-  for (const Near& n : near) {
-    MoverLight& light = l.movers[n.model];
-    double moved = 0;
-    for (size_t k = 0; k < 3; ++k) moved = std::max(moved, std::fabs(n.at[k] - light.at[k]));
-    if (!light.made || moved > kMoverStep) {
-      light.now = relight::light_body(l.light->field, l.light->world.scene, l.light->tree,
-                                      n.at.data(), std::max(l.boxes[n.model][4], 0.1), {}, {});
-      std::copy(n.at.begin(), n.at.end(), light.at);
-      if (!light.made) light.shown = light.now;
-      light.made = true;
-    }
-    relight::carry_body(light.shown, light.now, l.share);
-    body[n.model] = float(l.figures.size() + 1);
+  l.movers.assign(near.size(), {});  // whole before a figure points into it
+  for (size_t i = 0; i < near.size(); ++i) {
+    body[near[i].model] = float(l.figures.size() + 1);
     r::RelightFigure f;  // of no radius: it is lit, and casts nothing (its shades are not drawn)
-    for (size_t k = 0; k < 3; ++k) f.centre[k] = float(n.at[k]);
-    f.light = &light.shown;
+    for (size_t k = 0; k < 3; ++k) f.centre[k] = float(near[i].at[k]);
+    f.light = &l.movers[i];
     l.figures.push_back(f);
   }
   for (size_t m = 1; m < d.mover_rows.size(); ++m) {
     if (d.mover_rows[m].offset[3] == body[m]) continue;
     d.mover_rows[m].offset[3] = body[m];
     d.movers_dirty = true;
+  }
+}
+
+// The moment's lights on the seated brush models: those that see one from in front of it, the
+// first of `guests` (the strongest) first.
+void light_movers(BspLiving& l, std::span<const bake::Light> guests) {
+  const size_t lamps = l.light->world.scene.lights.size();
+  for (size_t i = 0; i < l.movers.size(); ++i) {
+    relight::BodyLight& body = l.movers[i];
+    size_t held = 0;
+    for (size_t g = 0; g < guests.size() && held < size_t(relight::kBodyLamps); ++g) {
+      double way[3], far2 = 0;
+      for (size_t k = 0; k < 3; ++k) {
+        way[k] = double(l.figures[i].centre[k]) - guests[g].pos[k];
+        far2 += way[k] * way[k];
+      }
+      const double far = std::sqrt(far2);
+      if (guests[g].reach > 0 && far > guests[g].reach + kMoverSide) continue;
+      bake::Ray ray;
+      for (int k = 0; k < 3; ++k) {
+        ray.o[k] = float(guests[g].pos[k]);
+        ray.d[k] = float(way[k] / std::max(far, 1e-6));
+      }
+      // Up to its side: its middle may lie in the wall it opens into.
+      ray.t_max = float(far - kMoverSide);
+      if (ray.t_max > 0 && bake::occluded(l.light->tree, ray)) continue;
+      body.lamp[held] = static_cast<uint16_t>(lamps + g);
+      for (float& part : body.seen[held]) part = 1;
+      ++held;
+    }
   }
 }
 
@@ -319,6 +357,7 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   l.light = std::move(light);
   r::set_relight_field(device, l.relight, l.light->field, l.light->world.scene.lights);
   std::vector<Place> places = face_places(*d.scene, *l.light);
+  mark_painted(*d.scene, places);
   std::vector<DrawVertex> corners;
   const std::vector<Place> curves = corner_places(*d.scene, *l.light, places, corners);
   l.curve_vertices = static_cast<uint32_t>(corners.size());
@@ -339,7 +378,7 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   if (!places.empty())
     device.queue.WriteBuffer(l.places, 0, places.data(), places.size() * sizeof(Place));
   l.boxes = model_boxes(*d.scene);
-  l.movers.assign(l.boxes.size(), {});
+  l.movers.clear();
   l.glows.clear();
   l.glow_bodies.clear();
   l.last_s = -1;
@@ -374,13 +413,14 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   r::set_relight_levels(l.relight, l.levels);
   r::set_relight_glows(l.relight, l.glows);
   l.figures.clear();
-  light_movers(d, view);
+  seat_movers(d, view);
 }
 
 void prepare_bsp_living(gpu::Device& device, BspDraw& d, std::span<const bake::Light> guests,
                         std::span<const r::RelightFigure> figures, const r::FrameUniforms* seen) {
   GE_ZONE("bsp.living");
   BspLiving& l = *d.living;
+  light_movers(l, guests);
   l.figures.insert(l.figures.end(), figures.begin(), figures.end());
   r::prepare_relight(device, l.relight, guests, l.figures, seen);
 }

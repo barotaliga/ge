@@ -180,3 +180,52 @@ TEST(every_builtin_command_explains_itself) {
   }
   CHECK(count > 20);
 }
+
+// A text setting that lists only words takes those and no other, from a player's line or a config.
+TEST(a_closed_list_refuses_another_word_by_name) {
+  con::Console c;
+  std::string look;
+  c.cvars().bind({.name = "r_look_test",
+                  .fallback = "classic",
+                  .help = "The look.",
+                  .kind = con::CvarKind::text,
+                  .values = "classic: as first made (the default); forge: made again"},
+                 &look);
+  const auto said = [&c] { return c.output().empty() ? std::string() : c.output().back(); };
+  c.execute("r_look_test Forge");  // a capital is no difference
+  CHECK(look == "forge");
+  for (const char* line : {"r_look_test warden", "set r_look_test warden"}) {
+    c.clear_output();
+    c.execute(line);
+    CHECK(look == "forge");
+    CHECK_MSG(said().find("r_look_test has no \"warden\". It takes classic or forge.") !=
+                  std::string::npos,
+              said());
+  }
+  con::Cvar& v = *c.cvars().find("r_look_test");
+  CHECK(c.cvars().set(v, "", con::Source::local) == con::SetResult::unlisted);
+  CHECK(c.cvars().set(v, "warden", con::Source::code) == con::SetResult::changed);  // code may
+  // A config read before the setting was registered: the default stands, not the word it held.
+  c.cvars().set("hud_look_test", "warden", con::Source::local, true);
+  const con::Cvar& late = c.cvars().add({.name = "hud_look_test",
+                                         .fallback = "bar",
+                                         .kind = con::CvarKind::text,
+                                         .values = "bar: a bar (the default); none: nothing"});
+  CHECK(late.value == "bar" && late.is_default());
+}
+
+TEST(only_a_list_of_plain_words_is_closed) {
+  const auto closed = [](const char* values, con::CvarKind kind = con::CvarKind::text) {
+    con::Cvar v;
+    v.kind = kind;
+    v.values = values;
+    return con::closed_list(v);
+  };
+  using Words = std::vector<std::string>;
+  CHECK((closed("mono, square: that charset; \"\": the game's") == Words{"mono", "square", ""}));
+  for (const char* open : {"empty: no password", "\"\": none; NAME: that one", "\"\": none",
+                           "auto: chosen; 0: off", "red: a team; N: a number",
+                           "off: none; two words: both", "off: none; HOST:PORT: there", ""})
+    CHECK_MSG(closed(open).empty(), open);
+  CHECK(closed("low: a; high: b", con::CvarKind::number).empty());
+}
