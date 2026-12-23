@@ -47,7 +47,8 @@
 // ge:summary A client's own player run ahead of the server: unanswered moves replayed, misses
 // ge:summary glided away, the snapshot's solids in the way, a lift that carries, events once
 // ge:keywords run-ahead prediction predict replay unanswered-moves miss smoothing correction
-// ge:keywords run_ahead_step solid_world solids_from solid_carries packed-box beside-state events
+// ge:keywords run_ahead_step run_ahead_take taken items-walked-over
+// ge:keywords solid_world solids_from solid_carries packed-box beside-state events
 // ge:skill gen3 net shooter
 // ge:test tests/gen3_run_ahead_test.cpp
 #pragma once
@@ -171,6 +172,22 @@ int solids_from(const Stream& stream, const Snap& snap, int32_t self, std::vecto
   return int(out.size());
 }
 
+// THINGS WALKED OVER, taken in the guess. The game says which (`G::takes(p, e, ps, at_ms)`: the
+// entity is a thing to take, the body is over it and the rules let it have one) and what a taking
+// does to the guess (`G::took(p, e, ps)`: its pickup event, a weapon put in hand). Each once a
+// step, kept in `p.taken` so the drawing leaves it out until a snapshot says. Called from
+// `G::move`, after the move, with the command's time.
+template <class G, class P, class Stream, class Snap, class PlayerState>
+void run_ahead_take(P& p, const Stream& stream, const Snap& snap, PlayerState& ps, int32_t at_ms) {
+  for (int i = 0; i < snap.entity_count; i++) {
+    const auto& e = stream.entity(snap, i);
+    if (std::find(p.taken.begin(), p.taken.end(), e.number) != p.taken.end()) continue;
+    if (!G::takes(p, e, ps, at_ms)) continue;
+    p.taken.push_back(e.number);
+    G::took(p, e, ps);
+  }
+}
+
 struct RunEvent {
   int32_t event = 0, parm = 0;
 };
@@ -201,6 +218,7 @@ struct RunAhead {
   int32_t base_message = -1;           // the snapshot the last step started from
   std::vector<RunEvent> events;        // raised by the last step, each handed out once
   int32_t events_heard = 0;            // the event sequence handed out so far
+  std::vector<int32_t> taken;          // the things the last step's guess took (run_ahead_take)
 
   // Where each move's guess ended, by the move's time, to hold the server's answer against.
   struct Guess {
@@ -271,6 +289,7 @@ template <class G, class P, class End>
 bool run_ahead_step(P& p, const End& end, double dt, sh::Vec3f& drawn) {
   using run_ahead_detail::place;
   p.events.clear();
+  p.taken.clear();
   p.replayed = 0;
   p.predicted = false;
   const auto& snap = end.stream.newest;

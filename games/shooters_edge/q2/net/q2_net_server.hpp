@@ -72,6 +72,7 @@
 #include "server/bans.hpp"
 #include "server/cmdfilter.hpp"
 #include "server/idle.hpp"
+#include "server/join_ping.hpp"
 #include "server/limit.hpp"
 #include "server/lrcon.hpp"
 #include "server/names.hpp"
@@ -125,7 +126,9 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   std::string spectator_password;
   int max_spectators = 0;
   int min_rate = 15000, max_rate = 60000;  // sv_minrate, sv_maxrate (0: no floor, no cap)
-  bool lan_rate = false;  // sv_lanrate: a LAN client held to neither (server/rate.hpp)
+  bool lan_rate = false;      // sv_lanrate: a LAN client held to neither (server/rate.hpp)
+  int download_max_rate = 0;  // sv_download_maxrate: the cap while a file goes down (0: max_rate)
+  ge::server::JoinPingLimits join_ping;  // sv_join_minping, sv_join_maxping (server/join_ping)
   int ip_limit = 3;      // sv_iplimit: the most slots one address holds (0: none; server/admission)
   bool locked = false;   // sv_locked: no new clients but one taking back its slot (admission)
   std::string redirect;  // sv_redirect: where a newcomer is sent when full ("!" first: everyone)
@@ -443,11 +446,12 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // The challenges (shooters_edge/classic/protocol/challenges.hpp), each used once.
   ge::classic::ChallengeBook challenges;
   uint32_t next_challenge = 0;
-  int32_t count = 0;           // the level's count, as the server data carries it
-  int64_t written_frame = -1;  // the tenth last sent
-  int64_t written_fast = -1;   // the rules frame last sent (every frame, `*ge_ext` bit 256)
-  int64_t ticks = 0;           // host ticks served
-  sv::Q2Sight sight;           // our rules' entities linked for the cut, each frame
+  ge::server::JoinPings join_pings;  // the newcomers' handshakes timed (cfg.join_ping)
+  int32_t count = 0;                 // the level's count, as the server data carries it
+  int64_t written_frame = -1;        // the tenth last sent
+  int64_t written_fast = -1;         // the rules frame last sent (every frame, `*ge_ext` bit 256)
+  int64_t ticks = 0;                 // host ticks served
+  sv::Q2Sight sight;                 // our rules' entities linked for the cut, each frame
   double now = 0;
   int next_userid = 1;
   std::vector<std::string> log;  // what the server would print on its console (the first 512)

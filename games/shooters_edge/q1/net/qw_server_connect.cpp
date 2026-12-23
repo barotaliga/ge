@@ -24,6 +24,7 @@ int32_t new_challenge(QwServer& s, const gn::Address& from) {
 
 void reply_challenge(QwServer& s, const gn::Address& from, bool ask_native) {
   const int32_t value = new_challenge(s, from);
+  gs::join_ping_asked(s.join_pings, from, static_cast<int64_t>(s.now * 1e6));
   uint8_t buf[128];
   gn::Writer w = gn::make_writer(buf, sizeof buf);
   gn::write_u32(w, 0xffffffffu);
@@ -124,8 +125,19 @@ gs::RateLimits rate_limits_of(const QwServer& s, const gn::Address& from) {
   return gs::rate_limits_for({s.cfg.minrate, s.cfg.maxrate}, s.cfg.lan_rate, from);
 }
 
-int rate_of(const QwServer& s, const std::string& info, const gn::Address& from) {
-  return gs::rate_in_force(info_get(info, "rate"), rate_limits_of(s, from));
+int rate_of(const QwServer& s, const std::string& info, const gn::Address& from, bool fetching) {
+  const gs::RateLimits l =
+      gs::download_limits({s.cfg.minrate, s.cfg.maxrate}, s.cfg.download_maxrate, fetching);
+  return gs::rate_in_force(info_get(info, "rate"), gs::rate_limits_for(l, s.cfg.lan_rate, from));
+}
+
+void rate_apply(QwServer& s, QwClient& c) {
+  channel_set_rate(c.ch, rate_of(s, c.userinfo, c.address, c.dl.active),
+                   std::atoi(info_get(c.userinfo, "dupe").c_str()));
+}
+
+bool download_held(const QwServer& s, const QwClient& c) {
+  return s.cfg.download_maxrate > 0 && !(s.cfg.lan_rate && gs::rate_on_lan(c.address));
 }
 
 void rate_check(QwServer& s, int slot) {
@@ -156,6 +168,8 @@ int vip_level(const QwServer& s, const gn::Address& from, const std::string& spe
 }
 
 void handle_connect(QwServer& s, const gn::Address& from, const std::string& text) {
+  const gs::PingSpan ping =
+      gs::join_ping_heard(s.join_pings, from, static_cast<int64_t>(s.now * 1e6));
   if (gs::ban_refuses(s.bans, s.cfg.ban_mode, from, qw_unix_time(s))) {
     reject(s, from, "You are banned from this server.");
     return;
@@ -272,6 +286,15 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
       return;
     }
   }
+  // A newcomer too near or too far to play here (sv_join_minping, sv_join_maxping): never one
+  // taking back a seat, a VIP or a spectator.
+  if (!back && vip == 0 && !spectator) {
+    const std::string refusal = gs::join_ping_refusal(s.cfg.join_ping, ping, from);
+    if (!refusal.empty()) {
+      reject(s, from, refusal);
+      return;
+    }
+  }
   const int maxclients = s.game->sv.set.maxclients;
   // Spectators in their own slots (sv_maxspectators): the players' and theirs counted apart.
   if (s.cfg.max_spectators > 0 || s.cfg.max_vip_spectators > 0) {
@@ -376,7 +399,7 @@ void handle_connect(QwServer& s, const gn::Address& from, const std::string& tex
   c.userinfo = userinfo;
   const std::string msg = info_get(userinfo, "msg");
   c.msg_level = msg.empty() ? 1 : std::atoi(msg.c_str());
-  channel_set_rate(c.ch, rate_of(s, userinfo, from), std::atoi(info_get(userinfo, "dupe").c_str()));
+  rate_apply(s, c);
   c.connect_time = s.game->sv.time;
   c.talk.to = s.cfg.voice_route == VoiceRoute::all ? VoiceTo::all : VoiceTo::team;
   c.datagram.reserve(kMaxMsgLen);

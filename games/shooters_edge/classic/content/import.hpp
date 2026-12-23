@@ -23,7 +23,8 @@
 // **What is copied**: only what the game and its official mission packs need: the numbered packs
 // (`pak0.pak` ..., `pak0.pk3` ..., and those by a game's other stems, `Profile::more_stems`) at
 // the top of the base, multiplayer and pack folders, and the folders a release ships loose
-// (`video`, `players`, `skins`); never a client's or a mod's folder,
+// (`video`, `players`, `skins`), and the loose files the game's row names
+// (`Profile::loose_files`); never a client's or a mod's folder,
 // another archive, programs, saves, configs, demos or loose maps. The words-by-key table
 // (`localization/loc_english.txt`) is taken out of the release's `*.kpf` beside the base folder
 // and kept loose in it. A file already there with the same size and SHA-256 is left alone; one
@@ -38,7 +39,8 @@
 // (`ImportReport::unchanged`). A source that changed, or a copy that lost a file, is taken in again
 // as above. A taken file written before mission packs were known
 // (its first line other than `taken 3`) never counts: that source is taken in again, its packs
-// with it. Neither does one whose list of a game's other stems (its `stems` line) is not today's.
+// with it. Neither does one whose list of a game's other stems (its `stems` line) or
+// of its loose files (its `loose` line) is not today's.
 //
 // **The music** (`import_game`'s `music`): the disc image's audio tracks (disc track N is track N);
 // music files found anywhere in the tree (any folder named `music`, `cdtracks` or `soundtrack`, or
@@ -177,6 +179,14 @@ struct ImportOptions {
 // and the next step (no game found, a folder that cannot be written).
 bool import_game(const std::string& from, const std::string& data_root, ImportReport* out,
                  std::string* error, const ImportOptions& opts = {});
+
+// THE LOOSE FILES OF A GAME TAKEN IN BEFORE its row named them: a game plays from its copy, so its
+// source is not pointed at again. When the taken file of the copy at `game_dir`
+// (`<data>/<profile id>`) lists other loose files than today's and the folder it was taken from is
+// still there, those files alone are copied out of it, and the taken file says so: the next call
+// reads only that file. The files copied, relative to `game_dir`; none when there is nothing to do,
+// the source is gone (asked again next time) or was not a folder.
+std::vector<std::string> take_loose_files(const std::string& game_dir);
 
 // The folders on this machine a game may be taken in from: the stores' libraries and the mounted
 // volumes (those that exist).

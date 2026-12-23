@@ -293,6 +293,7 @@ bool qw_change(QwServer& s, const sv::RulesRunner& next, std::string& error) {
     for (bool& known : c.stats_known) known = false;
     c.statics_sent = 0;
     c.dl = ServerDownload{};
+    rate_apply(s, c);
     stuff(s, i, "reconnect\n");
   }
   s.log.push_back("change " + next->map_name);

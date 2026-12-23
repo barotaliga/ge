@@ -202,14 +202,15 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   for (const auto& [rule, value] : c.rules) {
     if (value.empty() || cl::is_remix_rule(rule)) continue;  // unset: the rules' own default
     if (cl::is_hot_rule(rule)) continue;                     // the server's own
-    if (rule.rfind("sv_download", 0) == 0 || rule == "sv_banmode" || rule == "sv_maxrate" ||
-        rule == "sv_minrate" || rule == "sv_zombietime" || rule == "lrcon_password" ||
-        rule == "sv_ghosttime" || rule == "sv_nodelta" || rule == "sv_pingmethod" ||
-        rule == "sv_maxents" || rule == "sv_entpriority" || rule == "sv_novis" ||
-        rule == "sv_vispatch" || rule == "sv_entpath" || rule == "sv_partialnames" ||
-        rule == "sv_packetdup" || rule == "sv_forcereconnect" || rule == "sv_maxmsglen" ||
-        rule == "sv_cinematics" || rule == "sv_public" || rule.rfind("sv_mvd_", 0) == 0 ||
-        rule.rfind("sv_matchlog", 0) == 0 || rule.rfind("mvd_", 0) == 0)
+    if (rule.rfind("sv_download", 0) == 0 || rule.rfind("sv_join_", 0) == 0 ||
+        rule == "sv_banmode" || rule == "sv_maxrate" || rule == "sv_minrate" ||
+        rule == "sv_zombietime" || rule == "lrcon_password" || rule == "sv_ghosttime" ||
+        rule == "sv_nodelta" || rule == "sv_pingmethod" || rule == "sv_maxents" ||
+        rule == "sv_entpriority" || rule == "sv_novis" || rule == "sv_vispatch" ||
+        rule == "sv_entpath" || rule == "sv_partialnames" || rule == "sv_packetdup" ||
+        rule == "sv_forcereconnect" || rule == "sv_maxmsglen" || rule == "sv_cinematics" ||
+        rule == "sv_public" || rule.rfind("sv_mvd_", 0) == 0 || rule.rfind("sv_matchlog", 0) == 0 ||
+        rule.rfind("mvd_", 0) == 0)
       continue;  // the endpoint's
     std::string line = rule;
     line += ' ';
@@ -225,6 +226,11 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     sq->opt.view_takers |= 1u;
   if (!match_log_take(*g, c, error)) return nullptr;
   if (!take_host_load(*g, error) || !g->rules.start(g->map->spec, error)) return nullptr;
+  // The name and the greeting, which the protocol never sends a joiner: beside the rules' own keys.
+  if (!c.motd.empty() && g->host == nullptr && !native) {
+    g->rules.console("serverinfo hostname \"" + cp::info_words(c.hostname) + '"');
+    g->rules.console("serverinfo motd \"" + cp::info_words(c.motd) + '"');
+  }
   sync_host(*g);  // the window's player first, on slot 0
   g->bots.seed = c.seed;
   // Classic remix's `cr_bots`: another game's own bots play the bots as guests (bot_guest.hpp).

@@ -26,10 +26,10 @@ namespace {
 constexpr double kCoreM = 0.6;
 constexpr double kMatchM = 3;
 // A light given as a share of what a wall holds (DynamicLight::of_wall, how Quake III Arena's own
-// lights are told) is light of its own here: that share of an ordinarily lit wall's.
+// lights are told) is light of its own here: that share of an ordinarily lit wall's, 1.
 // It is a wider glow than a flame's, so a wall beside the gun is not burnt out before the floor is
 // lit.
-constexpr double kPaintedWall = 0.35, kPaintedCoreM = 1.2;
+constexpr double kPaintedWall = 1, kPaintedCoreM = 1.2;
 // A game's light is told in the display's values and was multiplied into the picture there, where
 // a weak channel counts for less than it does as light: its colour's power as light (2.4 on a black
 // wall, less on one that is lit; a pure orange turned a brown floor pink).

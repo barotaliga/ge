@@ -176,6 +176,8 @@ bool bot_predict_visible(BotLib& lib, sh::Vec3f origin, int32_t area, const BotG
 void bot_add_avoid_spot(BotMoveState& ms, sh::Vec3f at, float radius, int32_t kind);
 void bot_reset_avoid_ways(BotMoveState& ms);
 void bot_reset_last_avoid_way(BotMoveState& ms);
+// The way being gone is given up until `until`: the next move takes another when there is one.
+void bot_avoid_this_way(BotMoveState& ms, float until);
 
 // The kind of an inline model by its entity's class name.
 BotModelKind bot_model_kind(const char* classname);

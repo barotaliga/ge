@@ -3,17 +3,17 @@
 // ge:summary Writes a texture's maps, drops the stale ones, and runs a set over its workers
 // ge:keywords texture-set enhance_set workers threads maps alpha index journal
 // ge:skill classicenhance
-// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
+// ge:test tests/shooters_edge_classicenhance_texture_set_test.cpp
 #include "shooters_edge/classicenhance/texture_set.hpp"
 
-#include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <mutex>
+#include <set>
 #include <system_error>
-#include <thread>
 #include <vector>
+
+#include "blueprint/picture.hpp"
 
 namespace ge::classicenhance {
 
@@ -21,32 +21,23 @@ namespace fs = std::filesystem;
 
 namespace {
 
-// `rgba`'s alpha read bilinear at `w` x `h`, grey in the colours and opaque; nothing when the
-// picture is opaque everywhere (a paletted game's, or a full-colour one with no alpha).
-assets::Image alpha_of(const assets::Image& rgba, int w, int h) {
-  if (rgba.width <= 0 || rgba.height <= 0 || w <= 0 || h <= 0) return {};
+// `rgba`'s alpha drawn `scale` times larger along its outline, grey in the colours and opaque;
+// nothing when the picture is opaque everywhere (a paletted game's, or a full-colour one with no
+// alpha).
+assets::Image alpha_of(const assets::Image& rgba, int scale) {
+  blueprint::Plane seen(rgba.width, rgba.height);
   bool any = false;
-  for (size_t i = 3; i < rgba.rgba.size() && !any; i += 4) any = rgba.rgba[i] != 255;
+  for (size_t i = 0; i < seen.v.size(); i++) {
+    const uint8_t a = rgba.rgba[4 * i + 3];
+    seen.v[i] = float(a) / 255.0f;
+    any = any || a != 255;
+  }
   if (!any) return {};
-  const auto at = [&](int x, int y) {
-    x = (x % rgba.width + rgba.width) % rgba.width;  // a texture wraps
-    y = (y % rgba.height + rgba.height) % rgba.height;
-    return float(rgba.rgba[(size_t(y) * size_t(rgba.width) + size_t(x)) * 4 + 3]);
-  };
-  assets::Image out{w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4, 255)};
-  for (int y = 0; y < h; y++) {
-    const float sy = (float(y) + 0.5f) * float(rgba.height) / float(h) - 0.5f;
-    const int iy = int(std::floor(sy));
-    const float fy = sy - float(iy);
-    for (int x = 0; x < w; x++) {
-      const float sx = (float(x) + 0.5f) * float(rgba.width) / float(w) - 0.5f;
-      const int ix = int(std::floor(sx));
-      const float fx = sx - float(ix);
-      const float v = (1 - fy) * ((1 - fx) * at(ix, iy) + fx * at(ix + 1, iy)) +
-                      fy * ((1 - fx) * at(ix, iy + 1) + fx * at(ix + 1, iy + 1));
-      uint8_t* p = &out.rgba[(size_t(y) * size_t(w) + size_t(x)) * 4];
-      p[0] = p[1] = p[2] = uint8_t(std::lround(std::clamp(v, 0.0f, 255.0f)));
-    }
+  const blueprint::Plane big = blueprint::grown_mask(seen, scale);
+  assets::Image out{big.w, big.h, std::vector<uint8_t>(big.v.size() * 4, 255)};
+  for (size_t i = 0; i < big.v.size(); i++) {
+    uint8_t* p = &out.rgba[4 * i];
+    p[0] = p[1] = p[2] = uint8_t(std::lround(255.0f * big.v[i]));
   }
   return out;
 }
@@ -57,7 +48,7 @@ assets::Image alpha_of(const assets::Image& rgba, int w, int h) {
 uint32_t write_maps(const fs::path& at, const PackTexture& t, const Enhanced& e) {
   // A full-colour picture's own alpha (what its material blends or cuts by: an armour's shine, a
   // grate's holes) goes upscaled beside the albedo, whose alpha is the glow.
-  const assets::Image alpha = alpha_of(t.rgba, e.albedo.width, e.albedo.height);
+  const assets::Image alpha = alpha_of(t.rgba, e.albedo.width / t.width);
   const bool relief = e.height.width > 0;
   const struct {
     const char* file;
@@ -82,7 +73,7 @@ uint32_t write_maps(const fs::path& at, const PackTexture& t, const Enhanced& e)
   return files;
 }
 
-// One run over a set: what its workers share, under `lock` but for `next`.
+// One run over a set: what its workers share, under `lock`.
 struct SetRun {
   const TextureSet& set;
   const RunOptions& o;
@@ -91,16 +82,13 @@ struct SetRun {
   std::vector<std::string> lines;  // the index's, by the texture's place in the set
   uint32_t files = 0;
   bool failed = false;
-  std::atomic<size_t> next{0};
   std::mutex lock;
 
   SetRun(const TextureSet& s, const RunOptions& options, Reports& reports, std::string* why)
       : set(s), o(options), rep(reports), error(why), lines(s.textures.size()) {}
 
-  // The next texture made; false when none is left or the run is over.
-  bool step() {
-    const size_t i = next.fetch_add(1);
-    if (i >= set.textures.size()) return false;
+  // Texture `i` made, or taken from the run cut off before; false when the run is over.
+  bool make(size_t i) {
     const PackTexture& t = set.textures[i];
     const std::string item = t.second ? t.name + " (second program)" : t.name;
     {
@@ -143,20 +131,18 @@ assets::Image picture_of(const PackTexture& t, const classic::Palette& palette) 
   return t.indexed.empty() ? t.rgba : classic::to_rgba(t.indexed, t.width, t.height, palette);
 }
 
+void one_a_folder(std::vector<PackTexture>* textures) {
+  std::set<std::string> folders;
+  std::erase_if(*textures, [&folders](const PackTexture& t) {
+    return !folders.insert((t.second ? "second/" : "") + classic::safe_name(t.name)).second;
+  });
+}
+
 bool enhance_set(const TextureSet& set, const RunOptions& o, Reports& rep, StageResult& r,
                  uint32_t* glowing, std::string* error) {
   rep.started(set.textures.size());
   SetRun run(set, o, rep, error);
-  const auto work = [&run] {
-    while (run.step()) {
-    }
-  };
-  // Threads of their own, never the bakes' pool: a game goes on drawing while this runs, and its
-  // own bakes need the pool.
-  std::vector<std::thread> others;
-  for (size_t k = 1; k < std::min(set.workers, set.textures.size()); k++) others.emplace_back(work);
-  work();
-  for (std::thread& t : others) t.join();
+  over_workers(set.textures.size(), o.textures.workers, [&run](size_t i) { return run.make(i); });
   r.files += run.files;
   if (run.failed) return false;
   std::string index = "# name folder width height material glows (first map)\n";

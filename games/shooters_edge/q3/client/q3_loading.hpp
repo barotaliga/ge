@@ -29,6 +29,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/client/join_greeting.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
 #include "shooters_edge/q3/menu/q3_look.hpp"
 #include "ui/draw.hpp"
@@ -48,11 +49,13 @@ std::string q3_loading_map(std::string_view what);
 ge::ui::Image q3_loading_compose(const ge::ui::Image& shot, const ge::ui::Image* grain, int width,
                                  int height);
 
-// What a joined server told of the level loading: its info strings, its message of the day and
-// the level's long name; `local` for the window's own server, whose lines are left out.
+// What a joined server told of the level loading: its name, greeting and the level's long name
+// (client/join_greeting.hpp), and its info strings; `local` for the window's own server, whose
+// lines are left out.
 struct Q3LoadingTold {
   std::string map;  // the level it is of ("" none told)
-  std::string server_info, system_info, motd, message;
+  JoinGreeting greeting;
+  std::string server_info, system_info;
   bool local = false;
 };
 // The last a join was told, set by the join as the level's game state comes.

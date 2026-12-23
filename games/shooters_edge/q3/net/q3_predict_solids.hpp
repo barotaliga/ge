@@ -39,6 +39,9 @@ struct Q3AheadGame {
   static bool runs_on(const PlayerState& ps);
   static void move(Q3Predict& p, const Q3ClientEnd& end, const Q3Snapshot& snap, PlayerState& ps,
                    Beside& beside, const Q3Command& cmd);
+  static bool takes(const Q3Predict& p, const Q3EntityState& e, const PlayerState& ps,
+                    int32_t at_ms);
+  static void took(Q3Predict& p, const Q3EntityState& e, PlayerState& ps);
 };
 
 using Q3Solid = ge::gen3::RunSolid;

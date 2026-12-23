@@ -774,3 +774,40 @@ TEST(renames_past_the_limit_are_refused_and_the_rest_told) {
   CHECK(heard(a, "You can't change your name too often.\n"));
   CHECK(r->server.clients[0].name == "two");
 }
+
+// sv_join_minping, sv_join_maxping: a newcomer's ping is the time from the challenge sent to the
+// connect that brings it back. One out of the limits is told so; a spectator is let in; with none
+// set anyone is.
+TEST(a_newcomer_whose_ping_is_out_of_the_limits_is_refused) {
+  struct Case {
+    double latency_ms;
+    int min, max;
+    bool watches;
+    const char* refused;  // "": let in
+  };
+  const Case cases[] = {
+      {100, 0, 0, false, ""},
+      {100, 0, 150, false, "takes players with a ping of 150 ms or less."},
+      {100, 0, 280, false, ""},
+      {100, 0, 150, true, ""},
+      {5, 60, 0, false, "takes players with a ping of 60 ms or more."},
+      {5, 0, 150, false, ""},
+  };
+  for (const Case& k : cases) {
+    cn::Q2NetConfig cfg;
+    cfg.join_ping = {k.min, k.max};
+    auto r = rig(cfg);
+    gn::LinkConditions link;
+    link.latency_ms = k.latency_ms;
+    r->net = gn::make_sim_network(7, link);
+    gn::open_sim_transport(r->st, r->net, gn::sim_address(0, cn::kPortQ2));
+    cn::Q2ClientConfig cc;
+    cc.spectator = k.watches;
+    cn::Q2ClientEnd& c = join(*r, cc);
+    run(*r, 300);
+    const std::string at = std::to_string(k.latency_ms) + " ms one way, " + std::to_string(k.min) +
+                           ".." + std::to_string(k.max) + ": " + c.refused;
+    CHECK_MSG((c.stage == cn::ClientStage::active) == (k.refused[0] == '\0'), at);
+    CHECK_MSG(c.refused.find(k.refused) != std::string::npos, at);
+  }
+}

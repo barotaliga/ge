@@ -44,8 +44,8 @@
 #include "shooters_edge/classicenhance/pipeline.hpp"
 #include "shooters_edge/classicenhance/progress.hpp"
 #include "shooters_edge/classicenhance/sound.hpp"
-#include "shooters_edge/classicenhance/upscaler.hpp"
 #include "shooters_edge/q3/defs/q3_set_fixture.hpp"
+#include "shooters_edge_quick_drawer.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/wad.hpp"
@@ -76,11 +76,11 @@ std::vector<uint8_t> fixture_pack() {
   std::vector<uint8_t> sheet(size_t{128} * 128, 9);
   sheet[0] = 0;
   std::vector<uint8_t> wad;
-  CHECK_MSG(ge::vfs::write_wad({{"SBAR", ge::vfs::kPictureLump, ge::vfs::write_picture(bar)},
-                                {"CONCHARS", ge::vfs::kRawLump, sheet},
-                                {"PALETTE", 0x40, pal}},
-                               &wad, &error),
-            error);
+  std::vector<ge::vfs::WadLump> lumps = {
+      {"SBAR", ge::vfs::kPictureLump, ge::vfs::write_picture(bar)},
+      {"CONCHARS", ge::vfs::kRawLump, sheet},
+      {"PALETTE", 0x40, pal}};
+  CHECK_MSG(ge::vfs::write_wad(lumps, &wad, &error), error);
   std::vector<uint8_t> out;
   CHECK_MSG(ge::vfs::write_pak(
                 {{"gfx/palette.lmp", pal},
@@ -102,10 +102,10 @@ const ce::StageResult& of(const ce::RunReport& report, ce::Stage stage) {
   return report.stages.at(size_t(stage));
 }
 
-// Whether the run found every stage up to date (the redrawn walls only when asked for).
+// Whether the run found every stage up to date.
 bool all_current(const ce::RunReport& report) {
   for (const ce::StageResult& r : report.stages)
-    if (r.ran || (r.note != "up to date" && r.stage != ce::Stage::redrawn)) return false;
+    if (r.ran || r.note != "up to date") return false;
   return report.stages.size() == std::size(ce::kStages);
 }
 
@@ -135,18 +135,22 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_pipeline";
   ge::test::clear_dir(root);
   ce::RunOptions opts;
+  opts.textures.draw = ge::test::quick_drawer;
   opts.textures.scale = 2;
   opts.sounds.extend = 0;  // keep the fixture quick
   opts.lightmaps.samples = 8;
   opts.lightmaps.bounces = 1;
+  const fs::path dir = ge::classic::pack_dir(root, sha);
+  // What an earlier version made and nothing reads any more goes.
+  fs::create_directories(dir / "textures-blueprint" / "wall");
+  CHECK(ge::classic::write_record(dir, "textures-blueprint", "old"));
   ce::RunReport report;
   CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
-  const fs::path dir = ge::classic::pack_dir(root, sha);
+  CHECK(!fs::exists(dir / "textures-blueprint"));
+  CHECK(ge::classic::recorded_key(dir, "textures-blueprint").empty());
   CHECK(report.dir == dir);
-  // Every stage but the redrawn walls, which today's upscalers never ask for.
-  CHECK(ran_only(report, {Stage::pack, Stage::textures, Stage::lightmaps, Stage::sounds,
-                          Stage::models, Stage::pictures}));
-  for (const ce::StageResult& r : report.stages) CHECK(r.files > 0 || !r.ran);
+  CHECK(report.stages.size() == std::size(ce::kStages));
+  for (const ce::StageResult& r : report.stages) CHECK(r.ran && r.files > 0);
   CHECK(fs::file_size(dir / "pack" / "pak0.pak") == src.pack.size());
   CHECK(read_text(dir / "NOTICE.txt").find("do not share") != std::string::npos);
   CHECK(read_text(dir / "source.txt").find(sha) != std::string::npos);
@@ -220,21 +224,9 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   }
 
   // A rerun skips every stage; a new scale reruns the textures, the rebake that reads their
-  // colours and the pictures upscaled at it; --force reruns all.
+  // colours and the pictures drawn at it; --force reruns all.
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
   CHECK(all_current(report));
-  // The upscaler that draws the walls apart (r_upscaler 2) runs its own stage and no other, into
-  // its own folder and record; back to the default, everything is still current.
-  const std::string enhanced = read_text(dir / "textures" / "index.txt");
-  opts.upscaler = 2;
-  CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
-  CHECK(ran_only(report, {Stage::redrawn}));
-  CHECK(fs::exists(dir / "textures-blueprint" / "index.txt"));
-  CHECK(!ge::classic::recorded_key(dir, "textures-blueprint").empty());
-  CHECK(read_text(dir / "textures" / "index.txt") == enhanced);
-  CHECK(ce::run_pipeline(src, root, opts, &report, &error) && ran_only(report, {}));
-  opts.upscaler = ge::classic::kDefaultUpscaler;
-  CHECK(ce::run_pipeline(src, root, opts, &report, &error) && ran_only(report, {}));
   // A glow an earlier run left beside a texture that no longer glows (a glow range since
   // changed) is removed by the rerun, so it is never read and drawn again.
   std::vector<fs::path> stale;
@@ -245,7 +237,7 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
     stale.push_back(at / "emissive.png");
   }
   CHECK(!stale.empty());
-  opts.textures.scale = 3;
+  opts.textures.scale = 4;
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
   CHECK(ran_only(report, {Stage::textures, Stage::lightmaps, Stage::pictures}));
   for (const fs::path& p : stale) CHECK_MSG(!fs::exists(p), p.string());
@@ -253,7 +245,7 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   opts.only = {ce::Stage::lightmaps};
   CHECK(ce::run_pipeline(src, root, opts, &report, &error));
   CHECK(ran_only(report, {Stage::lightmaps}));
-  CHECK(ge::classic::read_records(dir).size() == 7);
+  CHECK(ge::classic::read_records(dir).size() == 6);
   ge::test::clear_dir(root);
 }
 
@@ -286,9 +278,9 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   std::vector<ce::Progress> seen;
   int pictures = 0;
   ce::RunOptions opts;
+  opts.textures.draw = ge::test::quick_drawer;
   opts.textures.scale = 2;
   opts.sounds.extend = 0;
-  opts.upscaler = 2;  // the redrawn walls' stage too
   opts.progress = [&](const ce::Progress& p) {
     if (p.before && p.after && p.after->width == 2 * p.before->width) pictures++;
     seen.push_back(p);
@@ -355,6 +347,7 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   ge::test::clear_dir(root);
   ce::EnhanceJob job;
   ce::RunOptions quick;
+  quick.textures.draw = ge::test::quick_drawer;
   quick.textures.scale = 2;
   quick.sounds.extend = 0;
   CHECK(job.start(src, root, quick));
@@ -362,47 +355,6 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   const ce::BoardView v = job.view();
   CHECK_MSG(v.finished && !v.failed, v.error);
   CHECK(job.report().stages.size() == std::size(ce::kStages));
-  ge::test::clear_dir(root);
-}
-
-TEST(the_job_upscales_by_the_cache_s_weights_when_they_are_there) {
-  ce::Source src;
-  src.path = "fixture";
-  src.pack = fixture_pack();
-  std::string error;
-  CHECK_MSG(ce::verify_pack(&src, &error, {}), error);
-  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_cached_network";
-  ge::test::clear_dir(root);
-  // The job's run: the textures alone (one of them), at 4x.
-  const auto textures_note = [&](const std::string& sha) {
-    ce::EnhanceJob job;
-    ce::RunOptions opts;
-    opts.only = {ce::Stage::pack, ce::Stage::textures};
-    opts.texture_limit = 1;  // one texture shows which upscaler ran
-    opts.cached_network = sha;
-    CHECK(job.start(src, root, opts));
-    while (job.running()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    const ce::BoardView v = job.view();
-    CHECK_MSG(v.finished && !v.failed, v.error);
-    for (const ce::StageResult& r : job.report().stages)
-      if (r.stage == ce::Stage::textures) return r.note;
-    return std::string();
-  };
-  // No weights in the cache: the kernel, nothing fetched.
-  std::string note = textures_note(std::string(ce::kUpscalerWeights.sha256));
-  CHECK_MSG(note.find("by the kernel") != std::string::npos, note);
-  CHECK(!fs::exists(ce::cached_weights(root)));
-  // The weights asked for in the cache: the network, and the stage baked again by it.
-  const std::vector<uint8_t> bytes = ce::write_safetensors(ce::seeded_upscaler_weights(7));
-  fs::create_directories(ce::cached_weights(root).parent_path());
-  std::ofstream(ce::cached_weights(root), std::ios::binary)
-      .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
-  const std::string sha = ge::assets::sha256_hex(bytes);
-  note = textures_note(sha);
-  CHECK_MSG(note.find("by the trained network on the cpu") != std::string::npos, note);
-  // Other weights than the ones asked for: the kernel again.
-  note = textures_note(std::string(ce::kUpscalerWeights.sha256));
-  CHECK_MSG(note.find("by the kernel") != std::string::npos, note);
   ge::test::clear_dir(root);
 }
 
@@ -419,17 +371,16 @@ TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_re
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_remade";
   ge::test::clear_dir(root);
   ce::RunOptions opts;
+  opts.textures.draw = ge::test::quick_drawer;
   opts.textures.scale = 2;
   opts.sounds.extend = 0;
   opts.lightmaps.samples = 8;
   opts.lightmaps.bounces = 1;
-  opts.sounds.extend = 0;  // keep the fixture quick
   ce::RunReport report;
   CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
   CHECK(report.stages.size() == std::size(ce::kStages));
   const fs::path dir = report.dir;
   for (const ce::StageResult& r : report.stages) {
-    if (r.stage == Stage::redrawn) continue;  // the default upscaler has no walls of its own
     const bool left = r.stage == ce::Stage::sounds;
     CHECK_MSG(r.ran && (left ? r.files == 0 && r.note.find("left as the packs hold them") == 0
                              : r.files > 0),
@@ -569,10 +520,10 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
   }
 
   ce::RunOptions opts;
+  opts.textures.draw = ge::test::quick_drawer;
   opts.textures.scale = 2;
   opts.lightmaps.samples = 8;
   opts.lightmaps.bounces = 1;
-  opts.sounds.extend = 0;  // keep the fixture quick
   ce::RunReport report;
   CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
   CHECK(report.stages.size() == std::size(ce::kStages));
@@ -705,6 +656,7 @@ TEST(pipeline_bakes_the_packs_only_a_second_program_mounts) {
   CHECK(src.profile != nullptr && std::string(src.profile->id) == "rtcw");
   CHECK(src.second_files != nullptr);
   ce::RunOptions opts;
+  opts.textures.draw = ge::test::quick_drawer;
   opts.only = {ce::Stage::textures, ce::Stage::lightmaps, ce::Stage::sounds};
   opts.maps = {"halls", "mp_halls"};
   opts.textures.scale = 1;

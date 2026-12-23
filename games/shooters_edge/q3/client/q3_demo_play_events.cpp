@@ -298,20 +298,11 @@ void take_own_events(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t
     take_event(s, p, h, time);
   }
   p.own_outside = me.external_event;
-  // A count that fell is another life's or another player's: nothing of it is old news.
-  if (me.event_sequence < p.own_events) {
-    p.own_events = me.event_sequence;
-    p.ahead_to = std::min(p.ahead_to, me.event_sequence);
-  }
-  const int32_t first = std::max(p.own_events, me.event_sequence - gc::kQ3MaxPlayerEvents);
-  for (int32_t n = first; n < me.event_sequence; n++) {
-    const auto slot = size_t(n & (gc::kQ3MaxPlayerEvents - 1));
-    h.event = me.events[slot] & ~gc::kQ3EventBits;
-    h.parm = me.event_parms[slot];
-    const bool heard = n < p.ahead_to && p.ahead[size_t(n) % kAheadKept] == h.event;
-    if (h.event != 0 && !heard) take_event(s, p, h, time);
-  }
-  p.own_events = me.event_sequence;
+  ge::gen3::own_events_answered(p.own, me, gc::kQ3EventBits, [&](int32_t event, int32_t parm) {
+    h.event = event;
+    h.parm = parm;
+    take_event(s, p, h, time);
+  });
 }
 
 // The frame for the game's own HUD: the player's state and the match's words as they stand.

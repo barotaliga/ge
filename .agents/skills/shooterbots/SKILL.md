@@ -1,6 +1,6 @@
 ---
 name: shooterbots
-description: "Use for kits/shooterbots in gameengine2: the bots any shooter on the kit links. The pilot and the nav proven by the move, the senses and the ears, the aim, the dodge, the escape and the brink, temperament and traits, features, team talk's meanings, the command-source seam a server slot reads, the movement recipes read off people (hops, gap and rocket jumps, hop starts, the view book), and the way search that needs no nav or bot map (WaySearch, WayLevel, WayFeet, the se-way lab). Load the bots skill beside it for how a bot is judged and debugged."
+description: "Use for kits/shooterbots in gameengine2: the bots any shooter on the kit links. The pilot and the nav proven by the move, the senses and the ears, the aim, the dodge, the escape and the brink, temperament and traits, features, throws flown ahead and blasts to come, goals weighed by what lies behind a shut way and a bot that notices it gets nowhere, team talk's meanings, the command-source seam a server slot reads, the movement recipes read off people (hops, gap and rocket jumps, hop starts, the view book), and the way search that needs no nav or bot map (WaySearch, WayLevel, WayFeet, the se-way lab). Load the bots skill beside it for how a bot is judged and debugged."
 ---
 
 # The shooter's bots
@@ -27,7 +27,7 @@ plugin's layout and rules.
 - **Moving:** `nav` (floor nodes and links proven by `player_move`), `nav_field`, `nav_gaps`,
   `nav_script`, `swim`, `jump_finder`; the pilot (`pilot.hpp`, its parts `pilot_*`, the
   movers, the gaps, the recipes), `look_ahead`, `brink`, `escape`, `circle_jump`, `idle`.
-- **A way with nothing made ready** (M77df, M77dl): `way` (`WaySearch`: the quickest way over the
+- **A way with nothing made ready** (M77df, M77dl, M77gd): `way` (`WaySearch`: the quickest way over the
   level as it stands, with goals of its own for cover and a clear shot; `way_barred`: what shuts a
   place off), `way_level` (what a game hands in: `WayWalker` the body, `WayLevel` a sweep, liquids,
   zones, carries, things that move), `way_look` with `way_leap`, `way_ladder` and `way_water` (the
@@ -38,6 +38,13 @@ plugin's layout and rules.
   lifts and broken walls as they are now.
 - **Fighting:** `bot` (the pilot with senses and aim, a slot's command source), `aim`,
   `intercept`, `dodge`, `senses`, `hearing`, `temper`, `traits`, `features`.
+- **Throwing and blasts** (M77dp): `throw_pick` (each of a few heights flown through the game's own
+  flight; the best that spares its own side, or why none), `blast_spots` (the reach of a blast to
+  come: left, or not walked into).
+- **What to go for, and noticing one gets nowhere** (M77dq): `goal_weigh` (goals by what they give against the time to them; the
+  best one there is no way to is what opening the way is worth), `held_up` (its feet, another way,
+  another goal), `bad_ways` (places a whole match's bots fail at). The walls themselves are the bot
+  map's: `kits/gen3/bot_walls`. A game turns each on behind its own setting, off by default.
 - **What a bot reads:** `bot_view` (a match by reference), `cmd_source` (the seam a server slot
   fills), `team_talk` (what a team message means; each game words it).
 - **Read off people:** `recipes`, `hops`, `gap_jumps`, `rocket_jumps`, `view_book`,

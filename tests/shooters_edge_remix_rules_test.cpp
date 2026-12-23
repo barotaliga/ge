@@ -151,7 +151,10 @@ TEST(cr_items_alone_keeps_the_played_games_sounds) {
   CHECK(cl::remix_dress(r, s, "q1") && r.monsters == "q2" && r.from_files());
   CHECK(cl::worn_line(r).ends_with(
       " The monsters are " + std::string(ge::classic::content::find_profile("q2")->what) + "'s."));
-  cvars.set("cr_monsters", "q3", ge::console::Source::local);  // a game without monsters: none told
+  // A game without monsters is no choice of the setting's; set by code, none are told.
+  CHECK(cvars.set("cr_monsters", "q3", ge::console::Source::local) ==
+        ge::console::SetResult::unlisted);
+  cvars.set("cr_monsters", "q3", ge::console::Source::code);
   cl::remix_dress(r, s, "q1");
   CHECK(cl::worn_line(r).find("monsters") == std::string::npos);
   // Off, a cr_ setting says why it changes nothing: cr_enabled first, or why the remix is off.

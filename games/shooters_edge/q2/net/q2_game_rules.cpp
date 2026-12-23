@@ -215,14 +215,16 @@ constexpr gs::GameRule kRules[] = {
      "0", "0: such a game is never saved (the default); 1: it is", false, "save load"},
 };
 
-// The rules a server may set: the engine's rate bounds and per-address limit (server/rate.hpp,
-// admission.hpp), then Quake II's own.
+// The rules a server may set: the engine's rate bounds, per-address limit and newcomer's ping
+// (server/rate.hpp, admission.hpp, join_ping.hpp), then Quake II's own.
 std::span<const gs::GameRule> all_rules() {
   static const std::vector<gs::GameRule> rules = [] {
     std::vector<gs::GameRule> out;  // row by row: GCC's release build misreads a range insert
     for (std::span<const gs::GameRule> t :
          {std::span<const gs::GameRule>(gs::kRateRules),
+          std::span<const gs::GameRule>(gs::kDownloadRateRules),
           std::span<const gs::GameRule>(gs::kAdmitRules),
+          std::span<const gs::GameRule>(gs::kJoinPingRules),
           std::span<const gs::GameRule>(gs::kIdleRules),
           std::span<const gs::GameRule>(gs::kTalkRules),
           std::span<const gs::GameRule>(ge::classic::kMatchLogRules),

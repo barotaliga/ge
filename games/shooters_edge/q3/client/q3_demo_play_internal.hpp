@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "gen3/oob.hpp"
+#include "gen3/own_events.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
@@ -51,7 +52,6 @@ using gc::protocol::info_get;
 
 constexpr size_t kSlots = 32;        // the shared state's players
 constexpr int32_t kPainGapMs = 500;  // between one player's cries of pain
-constexpr size_t kAheadKept = 16;    // the player's own events heard ahead that are remembered
 constexpr float kMuzzleAhead = 14;   // a bullet's tracer starts this far ahead of the eye
 constexpr float kStandingEye = 26, kCrouchedEye = 12;  // another's eye over its place
 constexpr int kWorldEntity = gc::kQ3MaxEntities - 2;   // a sound of no one's
@@ -82,13 +82,10 @@ struct Play final : DemoModuleState {
   std::vector<Q3ScoreLine> scores;
   int32_t team_scores[2] = {};
   int32_t killer = -1, killed_at = 0;
-  // The player's own events heard so far (the state's count of them, the event put on from
-  // outside), and when each player last cried out in pain.
-  int32_t own_events = 0, own_outside = 0;
-  // Those of them heard ahead of the server, by their count (`kAheadKept` of them), and the
-  // count past the last of them.
-  std::array<int32_t, kAheadKept> ahead = {};
-  int32_t ahead_to = 0;
+  // The player's own events, each heard once, ahead of the server or as it tells them; and the
+  // event last put on the player from outside.
+  ge::gen3::OwnEvents own;
+  int32_t own_outside = 0;
   // When the run ahead last fired the player's weapon, on its own clock (0 never): its flash.
   int32_t shot_ahead = 0;
   // The watched player's last hard landing: when (0 never) and how far it dips the view.

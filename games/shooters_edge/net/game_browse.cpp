@@ -20,6 +20,8 @@ void browse_for(menu::ServersPage& page, std::string_view game_id, const std::st
   if (m == nullptr || m->asks.query == nullptr) return;
   page.set_query(m->asks.query());
   page.set_routes(m->asks.routes != nullptr ? m->asks.routes() : ge::forward::RouteQuery{});
+  page.set_filters(m->asks.filters != nullptr ? m->asks.filters()
+                                              : std::vector<ge::browser::GameFilter>{});
   page.set_lan_ports(m->asks.lan_first, m->asks.lan_last);
   page.set_master_port(m->asks.master_port);
 }

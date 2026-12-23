@@ -38,6 +38,14 @@
 // applies, as a game's rules have) also fits the empty value. A meaning marks the default with
 // "(the default)". The meanings are fragments, read after the pattern ("0: off").
 //
+// CLOSED LISTS (`closed_list`): a text setting whose every entry is a plain lower-case word (or
+// `""`, which `empty` says too), with at least one word among them, takes those words and no other.
+// A line, a menu or a config that asks for another is refused (`SetResult::unlisted`) and the value
+// stays:
+//   r_weapon_models has no "warden". It takes classic or forge.
+// A capital's difference is none ("Forge" sets forge). A list with a number, a placeholder (TEXT,
+// NAME, N), a phrase or `""` alone is open: it takes anything, as code and a server may always set.
+//
 // The most sentences a help may have (THE HELP above).
 inline constexpr int kMostSentences = 3;
 
@@ -47,6 +55,7 @@ inline constexpr int kMostSentences = 3;
 // ge:summary A setting's words: help of one to three sentences, what each value does, the answer
 // ge:keywords help values cvar-help explanation value-pattern value_fits words_fault sentence
 // ge:keywords setting-words cfg-check cfg-comments stated_default value_choices few-values
+// ge:keywords closed_list takes_word unlisted_text closed-list unknown-word refused-word
 // ge:keywords cvar_answer command_answer sentence_count bare-name describe-setting
 // ge:skill console
 // ge:test tests/console_words_test.cpp
@@ -73,6 +82,13 @@ bool pattern_fits(std::string_view pattern, std::string_view value);
 // Whether `value` is one the cvar's values allow (and within its kind's range); a cvar with no
 // values text checks its range alone.
 bool value_fits(const Cvar& cvar, std::string_view value);
+// The words a closed list takes, in order (`""` as the empty one); empty when the list is open.
+std::vector<std::string> closed_list(const Cvar& cvar);
+// Whether the cvar takes `value` by its closed list (true for an open one, and for its default);
+// `out` is the value to store, a listed word in the list's own letters.
+bool takes_word(const Cvar& cvar, std::string_view value, std::string& out);
+// The line that refuses `Cvar::unlisted`, naming the words it takes.
+std::string unlisted_text(const Cvar& cvar);
 // What each entry means for the cvar's value now ("" when none matches).
 std::string value_meaning(const Cvar& cvar, std::string_view value);
 // The sentences in a help: a full stop, question or exclamation mark, a space and a capital end

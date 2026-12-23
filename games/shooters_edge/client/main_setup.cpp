@@ -279,7 +279,7 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
   auto& recorder = early.recorder;
   auto& remote = early.remote;
   auto& view_from = early.view_from;
-  auto& chat = late.chat;
+  auto& chat = early.chat;
   auto& place_seen = late.place_seen;
   auto& places = late.places;
   auto& remix = late.remix;
@@ -526,6 +526,7 @@ cl::GameBindings game_bindings(MainEarly& early) {
                             .q2fx = &picture.q2fx,
                             .q3fx = &picture.q3fx,
                             .chat = &remote.ignore.chat,
+                            .team_chat = &early.chat,
                             .console_view = &con_view,
                             .music = &music,
                             .console = &con_look,

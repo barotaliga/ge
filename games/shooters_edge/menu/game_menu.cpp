@@ -25,7 +25,6 @@
 #if SE_CLASSIC_ENHANCE
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
-#include "shooters_edge/classicenhance/switches.hpp"
 #endif
 #include "console/binds.hpp"
 #include "console/cvar.hpp"
@@ -451,11 +450,9 @@ bool GameMenu::enhance_game(std::string* error) {
   const std::filesystem::path root = ge::classic::default_cache_root();
   if (root.empty())
     return refuse("There is no folder on this computer to keep the enhanced files in.");
-  ce::RunOptions opts;
-  ce::apply_bakes(switches_, &opts);
   job_ = std::make_unique<ce::EnhanceJob>();
   // A pack that does not open fails the run's first stage, its reason on the board.
-  job_->start_at(game_, root, std::move(opts));
+  job_->start_at(game_, root, {});
   job_game_ = game_;
   job_live_ = true;
   return true;

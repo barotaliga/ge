@@ -2,6 +2,7 @@
 //
 // ge:summary Any shooter's keys and mouse: the move buttons, mouse look, cl_run, lookspring
 // ge:keywords controls read_controls turn_view buttons key_moves add_control_cvars
+// ge:keywords zoom_in zoom_out look_through zoom_lens_now
 // ge:skill input shooter
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooter/controls.hpp"
@@ -28,25 +29,36 @@ bool held(const input::InputState& in, uint16_t k) { return input::key_held(in, 
 
 bool down(const console::Button* b) { return b != nullptr && b->down(); }
 
+// The view and the mouse set for the lens's step (m_autosens on slows the mouse by the lens
+// itself: not twice).
+void look_through(console::Cvars& v, const Controls& c) {
+  const double fov = lens_fov(zoom_lens_now(c), c.zoom.step);
+  v.set("fov", core::num::to_string(fov), console::Source::local);
+  if (c.autosens != 0) return;
+  const double slowed =
+      std::atof(c.zoom.sensitivity.c_str()) * lens_slow(fov, std::atof(c.zoom.fov.c_str()));
+  v.set("sensitivity", core::num::to_string(slowed), console::Source::local);
+}
+
 }  // namespace
+
+Lens zoom_lens_now(const Controls& c) {
+  if (c.scope != nullptr) return *c.scope;
+  if (c.zoom_lens <= kZoomNarrowest) return {.widest = c.zoom_lens, .narrowest = c.zoom_lens};
+  return {.widest = c.zoom_lens, .narrowest = kZoomNarrowest, .steps = kZoomSteps};
+}
 
 void add_control_cvars(console::Console& con, Controls& c) {
   add_mouse_cvars(con.cvars(), c.mouse);
   // +zoom: the lens narrowed while held, the mouse slowed by as much, both put back on release.
   con.add_command("+zoom", "+zoom: Narrows your view while held, and slows the mouse to match.",
                   [&c](console::Console& k, const console::Args&) {
-                    console::Cvars& v = k.cvars();
-                    const console::Cvar* fov = v.find("fov");
-                    const console::Cvar* sens = v.find("sensitivity");
+                    const console::Cvar* fov = k.cvars().find("fov");
+                    const console::Cvar* sens = k.cvars().find("sensitivity");
                     if (c.zoom.on || fov == nullptr || sens == nullptr) return;
-                    c.zoom = {.on = true, .fov = fov->value, .sensitivity = sens->value};
-                    double was = std::atof(c.zoom.fov.c_str());
-                    if (was <= 0) was = 90;  // fov 0: the rig's own 90
-                    const double scaled = std::atof(c.zoom.sensitivity.c_str()) * c.zoom_lens / was;
-                    v.set("fov", core::num::to_string(c.zoom_lens), console::Source::local);
-                    // m_autosens on slows the mouse by the lens itself: not twice.
-                    if (c.autosens != 0) return;
-                    v.set("sensitivity", core::num::to_string(scaled), console::Source::local);
+                    c.zoom = {.on = true, .fov = fov->value, .sensitivity = sens->value, .step = 0};
+                    c.lens_s = 0;
+                    look_through(k.cvars(), c);
                   });
   con.add_command("-zoom", "-zoom: Puts your view and the mouse back as they were before +zoom.",
                   [&c](console::Console& k, const console::Args&) {
@@ -55,6 +67,17 @@ void add_control_cvars(console::Console& con, Controls& c) {
                     k.cvars().set("fov", c.zoom.fov, console::Source::local);
                     k.cvars().set("sensitivity", c.zoom.sensitivity, console::Source::local);
                   });
+  const auto step = [&con, &c](const char* name, const char* help, int by) {
+    con.add_command(name, help, [&c, by](console::Console& k, const console::Args&) {
+      if (!c.zoom.on) return;
+      const int next = lens_step(zoom_lens_now(c), c.zoom.step, by);
+      if (next == c.zoom.step) return;
+      c.zoom.step = next;
+      look_through(k.cvars(), c);
+    });
+  };
+  step("zoom_in", "zoom_in: Looks one step closer while you hold +zoom.", 1);
+  step("zoom_out", "zoom_out: Looks one step wider while you hold +zoom.", -1);
   con.cvars().bind({.name = "sensitivity",
                     .fallback = "3",
                     .flags = console::kArchive,
@@ -311,7 +334,9 @@ void add_control_cvars(console::Console& con, Controls& c) {
       {"cl_backspeed", "cl_forwardspeed cl_sidespeed cl_movespeedkey"},
       {"cl_forwardspeed", "cl_backspeed cl_sidespeed cl_movespeedkey"},
       {"cl_sidespeed", "cl_forwardspeed cl_backspeed"},
-      {"+zoom", "fov m_autosens"},
+      {"+zoom", "zoom_in zoom_out fov m_autosens"},
+      {"zoom_in", "+zoom zoom_out"},
+      {"zoom_out", "+zoom zoom_in"},
       {"force_centerview", "centerview"},
       {"+forward", "+back cl_forwardspeed"},
       {"+moveup", "+movedown cl_upspeed"},
@@ -507,6 +532,14 @@ void turn_view(const input::InputState& in, const Moves& m, const Controls& c, d
   if (m.center) view.x = 0;
   view.x = static_cast<float>(view.x + c.pitch_speed * keys * dt * down_keys);
   view.x = std::clamp(static_cast<float>(view.x + dy), -c.pitch_limit, c.pitch_limit);
+  // A scope's sway: only what it moved since the last turn, so the player's own aim stays under it.
+  if (c.zoom.on && c.scope != nullptr && c.scope->drift > 0) {
+    const LensDrift was = lens_drift(*c.scope, c.lens_s), now = lens_drift(*c.scope, c.lens_s + dt);
+    c.lens_s += dt;
+    view.x = std::clamp(static_cast<float>(view.x + now.pitch - was.pitch), -c.pitch_limit,
+                        c.pitch_limit);
+    view.y = static_cast<float>(view.y + now.yaw - was.yaw);
+  }
   while (view.y >= 360) view.y -= 360;
   while (view.y < 0) view.y += 360;
 }

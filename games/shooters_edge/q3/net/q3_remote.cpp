@@ -301,12 +301,13 @@ struct Q3RemoteGame : Gen3RemoteGame<Q3EndGame, Q3Remote> {
       return std::atoi(ge::gen3::packet_info_value(info, key).c_str());
     };
     // What the loading picture says of the level: the server's, unless it is the window's own.
-    client::q3_loading_told() = {.map = q.loading,
-                                 .server_info = server_info,
-                                 .system_info = system,
-                                 .motd = strings[size_t(server::kQ3CsMotd)],
-                                 .message = strings[size_t(server::kQ3CsMessage)],
-                                 .local = r.own_server};
+    client::q3_loading_told() = {
+        .map = q.loading,
+        .greeting = client::greeting_of(server_info, strings[size_t(server::kQ3CsMessage)],
+                                        r.server_name, strings[size_t(server::kQ3CsMotd)]),
+        .server_info = server_info,
+        .system_info = system,
+        .local = r.own_server};
     q.tracer.reset();
     q.solids.reset();
     q.predict = Q3Predict{};

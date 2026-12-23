@@ -393,8 +393,8 @@ void run(gl::Lab& lab) {
     // A look's view by who set it (watch, held, unlock, poke, lob, spam, spamshow).
     const bool by_look = f.bot.view_by != nullptr && f.bot.look_by != nullptr &&
                          std::string_view(f.bot.view_by) == "look";
-    watch_view(tr, k, w.sv.time, cmd.angles.y, by_look ? f.bot.look_by : f.bot.view_by,
-               e.velocity.x, e.velocity.y);
+    watch_view(tr, k, w.sv.time, cmd.angles, by_look ? f.bot.look_by : f.bot.view_by, e.velocity,
+               e.health > 0);
     if (e.health > 0 && f.team != nullptr && (tr.count[static_cast<size_t>(k)] & 3) == 0) {
       // se-people's FACING rule, on the server's truth.
       const sh::Vec3f eye{e.origin.x, e.origin.y, e.origin.z + 22};

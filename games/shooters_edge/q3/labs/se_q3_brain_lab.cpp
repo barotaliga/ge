@@ -303,6 +303,25 @@ void run(gl::Lab& lab) {
     if (firing_with[static_cast<size_t>(n)] > 0)
       lab.metric("firing.weapon" + std::to_string(n), firing_with[static_cast<size_t>(n)],
                  "frames");
+  if (s.brains) {  // what the settings that teach them more came to (bot_walls and its fellows)
+    const sv::Q3SharedTricks& t = s.brains->tricks;
+    if (t.on.walls) {
+      lab.metric("walls.watched", static_cast<double>(t.walls.all.size()), "doors");
+      lab.metric("walls.opened-for", t.count.opened_for, "times");
+      lab.metric("walls.shut", t.walls.shuts, "times");
+    }
+    if (t.on.grenades) {
+      lab.metric("grenades.lobbed", t.count.lobbed, "thoughts");
+      lab.metric("grenades.held-fire", t.count.held_fire, "looks");
+      lab.metric("grenades.left-ground", t.count.left_ground, "thoughts");
+      lab.metric("grenades.waited", t.count.waited, "thoughts");
+    }
+    if (t.on.unstick) {
+      lab.metric("unstick.feet", t.count.feet, "times");
+      lab.metric("unstick.another-way", t.count.other_ways, "times");
+      lab.metric("unstick.another-item", t.count.other_goals, "times");
+    }
+  }
   lab.metric("in-battle", alive > 0 ? fighting / alive : 0, "share");
   // The match log's deaths by their cause (a frag, the bot's own blast, the map: a fall, lava,
   // the void) and its pickups: a bot map that leads bots astray shows here first.

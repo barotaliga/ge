@@ -7,6 +7,7 @@
 #include "shooters_edge/q1/client/q1_cvars.hpp"
 
 #include "shooters_edge/classic/lamp_glows_cvar.hpp"
+#include "shooters_edge/client/aimed_player.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/q1/client/q1_net_cvars.hpp"
@@ -28,6 +29,7 @@ DrawnSwitches& q1_drawn_switches() {
 
 void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b) {
   add_q1_net_cvars(c);
+  if (b.team_chat != nullptr) add_aimed_words(c, *b.team_chat, b.console_view);
   if (b.lamp_glows != nullptr) ge::classic::add_lamp_glows_cvar(c.cvars(), *b.lamp_glows);
   // Its HUD the status bar while it is loaded (the shell's own is the corners).
   if (c.cvars().find("hud_style") != nullptr) shooters_edge::hud::add_game_look(c.cvars(), "Quake");

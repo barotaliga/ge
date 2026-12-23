@@ -65,7 +65,7 @@ void set_cmd(Console& c, const Args& a, uint32_t extra, std::string_view cmd) {
 
 void info_cmd(Console& c, const Args& a, uint32_t flag, uint32_t extra) {
   if (a.size() == 1) {
-    c.print(c.cvars().info_string(flag));
+    c.print(c.cvars().info_string(flag, false));
     return;
   }
   if (a.size() < 3) {
@@ -235,15 +235,17 @@ void register_builtin_commands(Console& con) {
                   "setinfo [<key> <value>]: Prints your user info, or sets one of its keys.",
                   [](Console& c, const Args& a) { info_cmd(c, a, kUserInfo, kArchive); });
   con.set_command_related("setinfo", "userinfo fullinfo serverinfo");
-  con.add_command("serverinfo",
-                  "serverinfo [<key> <value>]: Prints the server's info, or sets one of its keys.",
-                  [](Console& c, const Args& a) {
-                    if (a.size() > 1 && !c.cvars().is_server()) {
-                      c.error("serverinfo is set on the server", "put it in the server's cfg");
-                      return;
-                    }
-                    info_cmd(c, a, kServerInfo, kServer);
-                  });
+  con.add_command(
+      "serverinfo",
+      "serverinfo [<key> <value>]: Prints the server's info, the keys that have a value, "
+      "or sets one of its keys.",
+      [](Console& c, const Args& a) {
+        if (a.size() > 1 && !c.cvars().is_server()) {
+          c.error("serverinfo is set on the server", "put it in the server's cfg");
+          return;
+        }
+        info_cmd(c, a, kServerInfo, kServer);
+      });
   con.set_command_related("serverinfo", "setinfo serverstatus");
   con.add_command("unset",
                   "unset <name>: Takes away a setting made by set. With a game's name in front, it "

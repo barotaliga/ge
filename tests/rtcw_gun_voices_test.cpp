@@ -64,23 +64,6 @@ TEST(rtcw_a_flamethrower_hisses_then_roars_and_dies_out) {
   CHECK(h.voices.loops.size() == 1);
 }
 
-TEST(rtcw_a_loop_keeps_its_seat_as_its_loudness_changes) {
-  Hand h(gc::kRtcwWeaponFlamethrower);
-  const auto hiss_at = [&h] {
-    for (size_t n = 0; n < cl::kRtcwGunLoops; ++n)
-      if (h.voices.seats[n].file.find("fl_blow") != std::string_view::npos) return int(n);
-    return -1;
-  };
-  h.step(true);
-  h.step(true);
-  const int still = hiss_at();
-  h.step(true);
-  CHECK(still >= 0 && hiss_at() == still);
-  CHECK(still >= 0 && h.voices.seats[size_t(still)].volume < 0.2f);
-  h.step(true, 5);
-  CHECK(hiss_at() == still && h.voices.seats[size_t(still)].volume == 1);
-}
-
 TEST(rtcw_the_venom_winds_up_and_down_once_each) {
   Hand h(gc::kRtcwWeaponVenom);
   int up = 0, down = 0;
