@@ -12,6 +12,7 @@
 #include <cmath>
 
 #include "core/libm/libm.hpp"
+#include "shooter/lens.hpp"
 #include "shooters_edge/classic/stride_view.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 
@@ -121,9 +122,7 @@ Q3ViewMotion q3_view_motion(const Q3ViewIn& in, const Q3ViewFeel& feel) {
 }
 
 double q3_zoom_lens(double from, double to, double since) {
-  constexpr double kEaseS = 0.15;
-  if (since < 0 || since >= kEaseS) return to;
-  return from + (to - from) * (since / kEaseS);
+  return ge::shooter::lens_ease(from, to, since, 0.15);
 }
 
 double q3_wet_lens(double time_s) {

@@ -456,6 +456,7 @@ bool server_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string& 
   info_pair(cfg, "city", c.city);
   info_pair(cfg, "coords", c.coords);
   info_pair(cfg, "hostport", c.public_addr);
+  info_pair(cfg, "motd", ge::classic::protocol::info_words(c.motd));  // shown as a level loads
   info_pair(cfg, "*admin", c.admin);
   info_pair(cfg, "watervis", rule("sv_watervis") == "1" ? "1" : "");
   // A client predicts its own move, so it is told when the server holds its strafes apart.

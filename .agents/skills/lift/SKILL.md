@@ -297,6 +297,11 @@ audit's and the selftest before and after in the PR.
 
 ## Rules
 
+- **A lifted feature is off in every other game until that game turns it on.** Lifting puts the
+  mechanism where all can reach it; it never changes what another game shows or does. What would
+  appear by itself goes behind a setting that defaults to off (`scr_greeting`, `hud_element place show`);
+  a command nobody has bound needs none. A game exposes it only where it wants to: a mechanism may
+  stay in the shared layer with no setting, waiting for the game that uses it.
 - **The gate before the first edit**, and its road named in the PR description.
 - **No GPL text in MPL files**: no copyright line of a GPL source, no comment carried over, no
   table copied, in any file the gate calls MPL-2.0.

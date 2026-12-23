@@ -1,7 +1,7 @@
 // A map's place names as points (places.hpp): each place's middle, the nearest point, its name.
 //
 // ge:summary A map's place names: each place's middle, the nearest point and its name
-// ge:keywords nearest_loc loc_name_at loc_places
+// ge:keywords nearest_loc loc_name_at loc_places place_here loc_area_at marked-area
 // ge:skill shooter bots
 // ge:test tests/classic_locs_test.cpp
 #include "shooter/places.hpp"
@@ -43,9 +43,30 @@ const Loc* nearest_loc(const Locs& locs, Vec3f p, float range, const LocSight& s
   return best;
 }
 
-std::string loc_name_at(const Locs& locs, Vec3f p, float range, const LocSight& seen) {
+const LocArea* loc_area_at(const Locs& locs, Vec3f p) {
+  const LocArea* best = nullptr;
+  float best_size = 0;
+  for (const LocArea& a : locs.areas) {
+    if (p.x < a.mins.x || p.y < a.mins.y || p.z < a.mins.z || p.x > a.maxs.x || p.y > a.maxs.y ||
+        p.z > a.maxs.z)
+      continue;
+    const Vec3f d = a.maxs - a.mins;
+    const float size = d.x * d.y * d.z;
+    if (best != nullptr && size >= best_size) continue;
+    best = &a;
+    best_size = size;
+  }
+  return best;
+}
+
+PlaceHere place_here(const Locs& locs, Vec3f p, float range, const LocSight& seen) {
+  if (const LocArea* a = loc_area_at(locs, p)) return {.name = a->name, .in = true};
   const Loc* l = nearest_loc(locs, p, range, seen);
-  return l ? l->name : std::string();
+  return {.name = l != nullptr ? std::string_view(l->name) : std::string_view(), .in = false};
+}
+
+std::string loc_name_at(const Locs& locs, Vec3f p, float range, const LocSight& seen) {
+  return std::string(place_here(locs, p, range, seen).name);
 }
 
 namespace {

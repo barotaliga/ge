@@ -352,7 +352,7 @@ bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player)
   auto& bench_failed = r.late.bench_failed;
   auto& bench_in_flight = r.bench_in_flight;
   auto& bench_off = r.late.bench_off;
-  auto& chat = r.late.chat;
+  auto& chat = r.early.chat;
   auto& con_view = r.con_view;
   auto& console = r.early.console;
   auto& demo_hold = r.late.demo_hold;

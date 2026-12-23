@@ -108,6 +108,7 @@ enum Id : uint8_t {
   team,
   teamscores,
   watching,
+  place,
   kIdCount,
 };
 

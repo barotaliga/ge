@@ -63,6 +63,11 @@ void rows_of(hud::Hud& hud, const sh::TeamBook& book, const PlaceNames& places, 
   }
 }
 
+// The place line while it is on, in the HUD's plain letters.
+std::string place_words(const hud::Hud& hud, const PlaceNames& places) {
+  return hud::place_line_on(hud) ? plain_text(place_line(places)) : std::string();
+}
+
 }  // namespace
 
 void game_obituaries(hud::Hud& hud, const profiles::GameProfile& game) {
@@ -100,6 +105,7 @@ void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, 
   else
     hud.team_rows.clear();
   // A watcher's two lines: a recording's always, a server's only when joined to watch.
+  hud.place = place_words(hud, places);
   hud.watching = watching ? plain_text(watching_line(s, hud.shown)) : std::string();
   hud.teamscores = watching ? plain_text(match_line(s, hud.shown)) : std::string();
 }
@@ -147,6 +153,7 @@ void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, dou
       book.take(info, t);
     }
   }
+  hud.place = place_words(hud, places);
   roster_of(hud, names, teams, l.server != nullptr ? 0 : -1, teamplay);
   rows_of(hud, book, places, t);
 }
