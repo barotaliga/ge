@@ -167,9 +167,10 @@ TEST(before_a_field_there_is_nothing_to_prepare) {
   auto d = ge::test::test_device();
   if (!d) return;
   World w;
-  CHECK(w.pipelines.init(*d));
-  r::create_trace(*d, w.trace);
+  r::create_trace_scene(*d, w.trace, r::build_trace(w.scene.positions, w.scene.indices));
   r::create_relight(*d, w.pipelines, w.relight, w.trace.layout);
+  CHECK(w.pipelines.finish(*d));
+  ge::gpu::end_load(*d);
   r::RelightFigure f;
   f.radius = 0.9f;
   r::prepare_relight(*d, w.relight, {}, std::vector<r::RelightFigure>{f});
