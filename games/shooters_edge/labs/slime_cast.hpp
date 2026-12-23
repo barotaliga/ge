@@ -8,6 +8,8 @@
 //   s.place = [&](const SlimeCast& c, double t, cl::FxFrame& fx) { ... };  // c's things where
 //   film_slime(lab, files, s);          //   they are at this moment, into the frame
 //
+// The same cast in a map's lava (`lava`): its crust breaking, its drops, its sound (lava_ear.hpp).
+//
 // ge:summary Lab helper: an item, a gib, a body, a rail and a blast in a real map's slime, filmed
 // ge:keywords lab slime acid slime_cast film_slime corpse gib item rail blast real-map film wav
 // ge:skill labs shooter water
@@ -56,8 +58,9 @@ struct SlimeCast {
 };
 
 struct SlimeStage {
-  std::string id;    // the shots' names begin with it
-  std::string game;  // "Quake", for the captions
+  std::string id;     // the shots' names begin with it
+  bool lava = false;  // the map's lava in place of its slime
+  std::string game;   // "Quake", for the captions
   std::string map;
   const client::GameAdapter* adapter = nullptr;
   std::vector<std::string> models;   // the model list: 0 none, 1 the map, then the game's

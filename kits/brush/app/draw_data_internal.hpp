@@ -33,7 +33,8 @@ struct LmPlace {
 struct Top {
   Kind kind;
   double level, box[4], area, centre[2];
-  float alpha;  // its texture's (Texture::alpha)
+  float alpha;        // its texture's (Texture::alpha)
+  int32_t model = 0;  // the brush model it is of (a pool that rises or drains), 0 the world
 };
 // A face lit by its vertices gets kBlock x kBlock luxels a triangle, kStrip blocks a strip.
 constexpr uint32_t kBlock = 4, kStrip = 2048 / kBlock;
