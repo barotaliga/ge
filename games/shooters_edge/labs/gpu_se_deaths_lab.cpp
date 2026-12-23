@@ -384,7 +384,8 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
     if (other == victim) continue;
     put(victim, l.server->sv.edicts[size_t(other)].origin);
     // The left and the right of the spot by turns, and shot there.
-    const float beside = (gone_before % 2 == 0 ? 1.f : -1.f) * (44 + 12 * float(gone_before / 2));
+    const int pair = gone_before / 2;  // two a pair, one each side
+    const float beside = (gone_before % 2 == 0 ? 1.f : -1.f) * (44 + 12 * float(pair));
     put(other,
         {at.x - (at.y - stand.y) / range * beside, at.y + (at.x - stand.x) / range * beside, at.z});
     const double turn = ge::core::libm::atan2(beside, range) * 180.0 / 3.14159265358979;

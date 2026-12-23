@@ -12,6 +12,7 @@
 #include <numbers>
 #include <string>
 
+#include "core/libm/libm.hpp"
 #include "gen3/oob.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
@@ -64,7 +65,8 @@ const gc::RtcwCharge& mortar_of(const RtcwGameRules& r) {
 
 // The direction `way`, off by a chance of up to `random` degrees (0: one) each way.
 sh::Vec3f strayed(RtcwGameRules& r, sh::Vec3f way, float random) {
-  const float stray = std::sin(std::numbers::pi_v<float> * (random != 0 ? random : 1) / 180);
+  const float stray =
+      float(ge::core::libm::sin(std::numbers::pi_v<float> * (random != 0 ? random : 1) / 180));
   const sh::Vec3f up = square_to(way);
   way = way + up * (float(ge::core::range(r.dice, -1, 1)) * stray);
   way = way + sh::cross(up, way) * (float(ge::core::range(r.dice, -1, 1)) * stray);
