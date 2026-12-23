@@ -64,7 +64,6 @@ constexpr float kDash = 300;  // as far as he runs under fire
 constexpr int32_t kUnbarredMs = 800;
 constexpr int32_t kPeekMs = 1500;    // hit, he stays out of sight that long at the least
 constexpr int32_t kBreathMs = 4000;  // under water, before he looks for air
-constexpr float kSwimsOver = 40;     // a place so far below him in water he has come to
 constexpr float kStepBack = -0.3f, kSwing = 80;
 constexpr float kHopSpeed = 150, kTouching = 0.1f;
 constexpr float kCareful = 48, kBrake = 0.25f;  // of his speed, that he steers against
