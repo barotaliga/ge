@@ -149,6 +149,7 @@ struct RtcwSceneModel {
   bool steams = false;    // a hot meal, or a wreck that smokes
   RtcwPlane plane = RtcwPlane::kNone;
   bool scenery = false;  // a map's model that only stands there
+  bool casts = false;    // at cg_shadows 2; what flies, moves or breaks does not
   int32_t gunner = -1;   // a match's mounted gun: who is at it
   RtcwSceneStand stand;
   // Drawn in its place where the game's packs lack `model`: most guns have none made to lie about.
