@@ -23,7 +23,6 @@
 // ge:skill brush gen3 render labs
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <optional>
@@ -39,6 +38,7 @@
 #include "brush/map.hpp"
 #include "brush/material.hpp"
 #include "brush/read.hpp"
+#include "core/libm/libm.hpp"
 #include "gen3/app/model_meshes.hpp"
 #include "gen3/lod_model.hpp"
 #include "gpu/device.hpp"
@@ -63,6 +63,9 @@ namespace ba = ge::brush::app;
 namespace gl = ge::lab;
 namespace ls = ge::lab::liquid_scene;
 namespace lm = ge::classic::labs;
+
+float cos_of(float turn) { return float(ge::core::libm::cos(turn)); }
+float sin_of(float turn) { return float(ge::core::libm::sin(turn)); }
 using gl::Det;
 
 // The model in the set built in memory.
@@ -145,8 +148,7 @@ void add_stand(ge::gen3::MeshList& list, const br::Map& map, const ba::MaterialL
   on.model = &what.model;
   on.look = &what.look;
   const float turn = stand.yaw * 3.14159265f / 180;
-  on.place.axis = {
-      {{std::cos(turn), std::sin(turn), 0}, {-std::sin(turn), std::cos(turn), 0}, {0, 0, 1}}};
+  on.place.axis = {{{cos_of(turn), sin_of(turn), 0}, {-sin_of(turn), cos_of(turn), 0}, {0, 0, 1}}};
   std::copy_n(stand.at, 3, on.place.origin.begin());
   on.lit_at = on.place.origin;
   ge::gen3::add_model_by_eye(list, map.light_grid, look, on, {ba::eye_of(view), view.fov_y});
@@ -205,8 +207,8 @@ void run(gl::Lab& lab) {
       Shot shot;
       const float turn = v.eye.yaw * 3.14159265f / 180, ahead = float(lab.arg_num("ahead"));
       shot.stand.model = basedir.empty() ? kOwnModel : lab.arg("model");
-      shot.stand.at[0] = v.origin[0] + std::cos(turn) * ahead;
-      shot.stand.at[1] = v.origin[1] + std::sin(turn) * ahead;
+      shot.stand.at[0] = v.origin[0] + cos_of(turn) * ahead;
+      shot.stand.at[1] = v.origin[1] + sin_of(turn) * ahead;
       shot.stand.at[2] = v.origin[2];
       shot.stand.yaw = v.eye.yaw + 180;
       shot.view = std::move(v);
@@ -283,9 +285,10 @@ void run(gl::Lab& lab) {
     const float turn = eye.yaw * 3.14159265f / 180;
     for (int i = 0; i < crowd; ++i) {
       Stand s = shots.front().stand;
-      const float across = (float(i % 4) - 1.5f) * spacing, along = float(i / 4) * spacing;
-      s.at[0] += std::cos(turn) * along - std::sin(turn) * across;
-      s.at[1] += std::sin(turn) * along + std::cos(turn) * across;
+      const int row = i / 4;
+      const float across = (float(i % 4) - 1.5f) * spacing, along = float(row) * spacing;
+      s.at[0] += cos_of(turn) * along - sin_of(turn) * across;
+      s.at[1] += sin_of(turn) * along + cos_of(turn) * across;
       rows.push_back(s);
     }
   }
