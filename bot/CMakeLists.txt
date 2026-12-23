@@ -49,7 +49,8 @@ ${way_rows}    {nullptr, nullptr, nullptr, nullptr}};\n\
 }  // namespace ge::shooterbots\n" @ONLY)
 target_sources(bot_brain PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/way_book.cpp)
 
-add_library(bot_squad STATIC squad/beside.cpp squad/feed.cpp squad/last_steps.cpp squad/squad_map.cpp squad/team.cpp
+add_library(bot_squad STATIC squad/beside.cpp squad/feed.cpp squad/last_steps.cpp squad/mount.cpp
+                             squad/nav_job.cpp squad/squad_map.cpp squad/team.cpp
                              squad/team_areas.cpp squad/team_nav.cpp squad/team_view.cpp)
 target_link_libraries(bot_squad PUBLIC bot_brain shooters_edge_netbase ge_classic shooters_edge_bot_tables
                                        ge_shooterbots ge_brush ge_lab ge_play)
