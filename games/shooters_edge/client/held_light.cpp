@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "brush/srgb.hpp"
+
 namespace shooters_edge::client {
 
 namespace vm = ge::viewmodel;
@@ -15,11 +17,6 @@ namespace {
 
 // The most a coloured light is raised to be seen as bright as a grey (bsp.wgsl's kColourLift).
 constexpr double kColourLift = 1.8;
-
-// The light (linear) a face of any colour needs to show it at `shown` of its painted value.
-double as_shown(double shown) {
-  return shown <= 0.04045 ? shown / 12.92 : std::pow((shown + 0.055) / 1.055, 2.4);
-}
 
 }  // namespace
 
@@ -41,7 +38,7 @@ void held_as_walls(vm::Lighting& light, const float grip[3], const WallLight& wa
   for (int k = 0; k < 3; ++k) {
     // Past a full light the gun's own roll-off holds it (viewmodel::tone_held).
     const double shown = std::clamp(at[k] * gain, 1e-6, 1.0);
-    const float share = static_cast<float>(gain * as_shown(shown) / shown);
+    const float share = static_cast<float>(gain * ge::brush::srgb_decode(shown) / shown);
     light.ambient[k] *= share;
     light.direct[k] *= share;
     for (int i = 0; i < light.count; ++i) light.lights[i].rgb[k] *= share;

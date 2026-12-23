@@ -7,6 +7,7 @@
 
 #include <cmath>
 
+#include "brush/srgb.hpp"
 #include "check.hpp"
 
 namespace cl = shooters_edge::client;
@@ -23,7 +24,7 @@ vm::Lighting lit(float ambient, float direct) {
 }
 
 // The share of its painted value a white face shows under the light `e`.
-double shown(double e) { return e <= 0.0031308 ? e * 12.92 : 1.055 * std::pow(e, 1 / 2.4) - 0.055; }
+double shown(double e) { return ge::brush::srgb_encode(e); }
 
 bool near(double got, double want, double within) { return std::abs(got - want) <= within; }
 
