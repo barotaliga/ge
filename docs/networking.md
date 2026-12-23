@@ -273,7 +273,16 @@ player named, and queries every server it heard of: straight, `tries` times at m
 every `gap_us` round the list so a master's thousand servers do not burst. A reply is matched to
 its server by the address it came from; its round trip is the server's ping. The view filters
 (full, empty, silent, a ping bound, the mode, part of the name, map or mode) and sorts (ping,
-players, name, map, mode), ties by name then address. `resolve_ipv4` (`udp_socket.hpp`) turns a
+players, name, map, mode), ties by name then address.
+
+A game whose status answer leaves out words its list needs gives a SECOND QUESTION as well
+(`ServerQuery::more` and `read_more`; none by default). A server is asked it once its status answer
+is in, in what the pace leaves over, so it holds no row back. Its pairs join `ServerInfo::keys`
+after the first answer's own; a key both carry keeps the first answer's value, and the ping stays
+the first answer's. A live update asks both again. A refresh is over when each server has answered
+the second question or has been given up.
+
+`resolve_ipv4` (`udp_socket.hpp`) turns a
 master's or a server's host name into an address when the player opens the page.
 
 Shooter's Edge's reader is `games/shooters_edge/q1/net/qw_browse.hpp`; its page is
@@ -334,7 +343,8 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
     of which value hides a server (or every value but one). A server that does not send the word
     is taken to say the filter's `unsaid`. The player's choice is the game's own setting, which
     the page reads and writes; the keys 1 to 9 (`BrowserInput::filter`) step it, and the choice in
-    force is named beside the shared filters.
+    force is named beside the shared filters. The filters live in a `FilterSet`
+    (`engine/browser/game_filter.hpp`), which a page of a game's own takes as it is.
   - The hidden count is the servers that answered but the filters hide.
 - **Kept between sessions.** `sb/cache/<address>.txt` holds each master's last list, written
   once a refresh is over and asked when the master is silent. Then the player's alias `f_sbrefreshdone` runs.
