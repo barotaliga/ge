@@ -258,7 +258,9 @@ void add_model(Told& t, int32_t model, const g3::FigureAxes& axes, bool frames, 
   }
   m.shone = shone;
   constexpr int32_t kWrecked = 2;
-  m.steams = (t.type == Type::kModel || t.type == Type::kMountedGun) && t.s.frame == kWrecked;
+  // A match's wrecked gun smokes by its flag instead (add_fumes).
+  const bool gun = t.type == Type::kMountedGun && t.book.release == RtcwRelease::kSingle;
+  m.steams = (t.type == Type::kModel || gun) && t.s.frame == kWrecked;
   t.out.models.push_back(m);
 }
 
@@ -598,6 +600,17 @@ void add_body(Told& t) {
   for (size_t i = 0; i < 3; ++i) {
     box.least[i] = t.origin[i] - reach[i];
     box.most[i] = t.origin[i] + (i == 2 ? up : reach[i]);
+  }
+}
+
+// A match's entity says by its flags that it smokes; one may do both.
+void add_fumes(Told& t) {
+  for (const bool black : {false, true}) {
+    if ((t.s.flags & (black ? gc::kRtcwMpFlagSmokesBlack : gc::kRtcwMpFlagSmokes)) == 0) continue;
+    RtcwSceneFume& f = t.out.fumes.emplace_back();
+    f.entity = t.s.number;
+    f.black = black;
+    std::copy_n(t.origin, 3, f.origin);
   }
 }
 
@@ -959,6 +972,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->hits.clear();
   out->beams.clear();
   out->wrecks.clear();
+  out->fumes.clear();
   out->haunts.clear();
   out->gates.clear();
   for (const RtcwEntityState& s : in.entities) {
@@ -970,6 +984,7 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
     if (!place(book, in, s, 0, t.origin, t.angles)) continue;
     if (s.constant_light != 0) add_lamp(t);
     add_body(t);
+    if (book.release == RtcwRelease::kMulti && t.type != Type::kPlayer) add_fumes(t);
     switch (t.type) {
       case Type::kPlayer:
         add_figure(t);

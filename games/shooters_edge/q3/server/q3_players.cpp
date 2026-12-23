@@ -477,7 +477,7 @@ void q3_client_userinfo_changed(Q3Game& g, int32_t n) {
           "\\w\\" + std::to_string(c.sess.wins) + "\\l\\" + std::to_string(c.sess.losses);
   if (bot) told += "\\skill\\" + ge::gen3::info_get(info, "skill");
   told += "\\tt\\" + std::to_string(task) + "\\tl\\" + std::to_string(c.sess.team_leader ? 1 : 0);
-  q3_log(g, "ClientUserinfoChanged: " + std::to_string(n) + " " + told);
+  q3_log(g, gc::log_known(n, told));
   q3_set_config(g, kQ3CsPlayers + n, std::move(told));
 }
 
@@ -504,7 +504,7 @@ std::string q3_client_connect(Q3Game& g, int32_t n, bool first_time, bool is_bot
     e.r.sv_flags |= kQ3SvBot;
     e.in_use = true;
   }
-  q3_log(g, "ClientConnect: " + std::to_string(n));
+  q3_log(g, gc::log_comes(n));
   q3_client_userinfo_changed(g, n);
   if (first_time) q3_send(g, -1, "print \"" + c.pers.name + "^7 connected\n\"");
   if (g.set.game_type >= gc::kQ3GameTeam && c.sess.team != gc::kQ3TeamSpectator)
@@ -541,7 +541,7 @@ void q3_client_begin(Q3Game& g, int32_t n) {
     if (g.set.game_type != gc::kQ3GameTournament)
       q3_send(g, -1, "print \"" + c.pers.name + "^7 entered the game\n\"");
   }
-  q3_log(g, "ClientBegin: " + std::to_string(n));
+  q3_log(g, gc::log_enters(n));
   q3_calculate_ranks(g);
 }
 
@@ -621,7 +621,7 @@ void q3_client_disconnect(Q3Game& g, int32_t n) {
     if (g.set.game_type == gc::kQ3GameHarvester) q3_toss_cubes(g, e);
   }
 
-  q3_log(g, "ClientDisconnect: " + std::to_string(n));
+  q3_log(g, gc::log_leaves(n));
   // The one behind in a duel walking out of the match gives the other the win.
   const Q3Level& level = g.level;
   const bool forfeits = g.set.game_type == gc::kQ3GameTournament && !level.intermission_time &&

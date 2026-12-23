@@ -31,6 +31,9 @@ TEST(flames_blow_as_a_body_runs_and_burn_low_while_it_stands) {
   CHECK(std::string_view(still[1].name).ends_with("fl_fire.wav"));
   CHECK(std::string_view(runs[1].name).ends_with("fl_blow.wav"));
   CHECK(still[1].cause == runs[1].cause && still[0].at[2] == 3);
+  // One hum all the way, louder the flatter the flames lie.
+  const auto faster = heard({.entity = 4, .upright = 0.1F}, RtcwRelease::kMulti);
+  CHECK(still[1].loud == 0.3F && runs[1].loud == 0.8F && faster[1].loud > runs[1].loud);
   const auto campaign = heard({.entity = 4}, RtcwRelease::kSingle);
   CHECK(campaign[0].loud < still[0].loud / 5);
 }
@@ -60,8 +63,7 @@ TEST(a_burning_piece_crackles_fainter_as_it_burns_down_and_blows_as_it_flies) {
   if (flies.size() != 2 || lies.size() != 1 || other.size() != 2) return;
   CHECK(std::string_view(flies[1].name).ends_with("fl_blow.wav"));
   CHECK(lies[0].loud < flies[0].loud && lies[0].loud > 0 && other[0].loud < flies[0].loud);
-  // The playback reads a hum's loudness as it begins: a fainter one is another hum.
-  CHECK(lies[0].cause != flies[0].cause);
+  CHECK(lies[0].cause == flies[0].cause);  // the same hum, fainter
   std::set<int32_t> causes{flies[0].cause, flies[1].cause, other[0].cause, other[1].cause};
   CHECK(causes.size() == 4);
 }
