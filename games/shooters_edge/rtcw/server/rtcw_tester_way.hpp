@@ -75,9 +75,12 @@ struct RtcwWays {
 };
 
 // The way of the player in `slot` from where he is to a place whose box meets `lo`..`hi`, and
-// touches the entity `trigger` when one is given; empty when there is none.
+// touches the entity `trigger` when one is given; empty when there is none. For the switch
+// `handled` he comes to where he sees it, when he can: not behind a wall it is on the other side
+// of.
 std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
-                                        sh::Vec3f lo, sh::Vec3f hi, int32_t trigger = -1);
+                                        sh::Vec3f lo, sh::Vec3f hi, int32_t trigger = -1,
+                                        int32_t handled = -1);
 // Whether one who stands at `at` is in water to the waist, and so swims.
 bool rtcw_way_swims(const RtcwGameRules& r, ge::shooter::Vec3f at);
 // Whether one under water at `at` comes to air when he swims straight up.

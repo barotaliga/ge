@@ -114,6 +114,8 @@ struct RtcwTester {
   bool hides = false;
   sh::Vec3f hide_at;
   int32_t hide_until = 0, hide_again_at = 0;
+  int32_t health = 0;  // his own, as he last knew it
+  int32_t hit_at = 0;  // level ms he last lost some
   // No way on: the charge he goes to set off, from where, and until when.
   int32_t charge = -1, charge_until = 0;
   sh::Vec3f charge_at, charge_from;

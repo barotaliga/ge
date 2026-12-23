@@ -550,7 +550,8 @@ bool rtcw_way_air(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, sh::Vec3
 }
 
 std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
-                                        sh::Vec3f lo, sh::Vec3f hi, int32_t trigger) {
+                                        sh::Vec3f lo, sh::Vec3f hi, int32_t trigger,
+                                        int32_t handled) {
   constexpr float kApart = 24;
   const sh::Vec3f middle = (lo + hi) * 0.5f;
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
@@ -567,8 +568,14 @@ std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, 
     }
     return false;
   };
+  const auto sees = [&](sh::Vec3f at) {
+    const RtcwTrace line =
+        ge::gen3::space_trace(r.space, r.game.ents.data(), at + sh::Vec3f{0, 0, kHeadUp}, {}, {},
+                              middle, slot, gc::rtcw_mask_shot(true));
+    return line.fraction == 1 || line.entity == handled;
+  };
   const auto comes_by = [&](sh::Vec3f at, float top) {
-    return meets(at, top, lo, hi) && (trigger < 0 || touches(at, top));
+    return meets(at, top, lo, hi) && (trigger < 0 || touches(at, top)) && (handled < 0 || sees(at));
   };
   const auto there = [&](sh::Vec3f at, sh::Vec3f foot, float top) {
     return comes_by(at, at.z) || comes_by(foot, top);
@@ -577,7 +584,9 @@ std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, 
   constexpr float kAny = std::numeric_limits<float>::max();
   if (ps.stats[gc::kRtcwStatHealth] < kWeak)
     if (auto way = search(r, ways, slot, kAny, true, there, left); !way.empty()) return way;
-  return search(r, ways, slot, kAny, false, there, left);  // when no other leads there he falls
+  auto way = search(r, ways, slot, kAny, false, there, left);  // when no other leads there he falls
+  if (way.empty() && handled >= 0) return rtcw_way_find(r, ways, slot, lo, hi, trigger);
+  return way;
 }
 
 std::vector<RtcwWayPoint> rtcw_way_sight(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,

@@ -56,9 +56,10 @@ RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t befo
 std::vector<sh::Vec3f> rtcw_tester_watchers(const RtcwGameRules& r, int32_t slot);
 // The weapon to fight with at `away` units one that `stands` so much: what takes many rounds gets
 // the big gun, and a giant a rocket from as far as it does him no harm. The knife when no gun has
-// any.
+// any. For one that `comes` to strike at him the big gun is out well before it is there.
 int32_t rtcw_tester_gun(const ge::classic::RtcwPlayerState& ps, float away,
-                        RtcwTesterManner manner = RtcwTesterManner::kLoud, int32_t stands = 0);
+                        RtcwTesterManner manner = RtcwTesterManner::kLoud, int32_t stands = 0,
+                        bool comes = false);
 // How far he can step `way`, his feet on a floor where he comes to rest; 0 where there is none.
 float rtcw_tester_room(const RtcwGameRules& r, int32_t slot, sh::Vec3f way);
 // Which way he backs off from `foe` when one that strikes with its hands is near: out of all their
