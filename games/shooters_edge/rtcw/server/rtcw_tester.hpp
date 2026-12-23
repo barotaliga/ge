@@ -15,12 +15,12 @@
 //   for what each does. When there is none to try, or the step's
 //   trigger still sleeps, he hunts whoever of the enemy is left and can be got at, as many a level
 //   opens its next part by the fallen.
-// - **Moving**: along the way his own pathfinder finds (rtcw_tester_way.hpp) to the step's place;
+// - **Moving**: along the way the shared search finds (rtcw_tester_way.hpp) to the step's place,
+//   by the keys its feet press (rtcw_tester_feet.hpp fits them to this game's move);
 //   an enemy he only has a knife for, and things worth having near by, come first (a thing with no
 //   way to it, a long one, one up a ladder, or not had in `kWantsMs`, he gives up on for a while).
 //   Badly hurt he remembers what heals a long way off, and near his end he runs for it out of a
-//   fight. Off an edge and beside a deep fall he goes
-//   slowly, and his speed across the way is held down so that he stays on it.
+//   fight.
 // - **What bars the way**: a shut door ahead is looked at and used (the use key let go between
 //   presses), and he waits out of its swing till it stands open; something that breaks is shot,
 //   under his feet too when the way goes down through it. Stood still for two seconds he jumps,
@@ -48,6 +48,7 @@
 #include <vector>
 
 #include "core/prng.hpp"
+#include "shooterbots/way_feet.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester_way.hpp"
@@ -103,16 +104,18 @@ struct RtcwTesterGivenUp {
 
 struct RtcwTester {
   std::span<const RtcwTesterStep> plan;
-  size_t step = 0;  // the plan's length once it is through
+  size_t step = 0;          // the plan's length once it is through
+  size_t goes_back_to = 0;  // the step he left to take a ride again, 0 none
   RtcwWays ways;
-  std::vector<RtcwWayPoint> way;  // the way he is on, and the point of it he goes to
-  size_t way_at = 0;
+  sb::Way way;               // the way he is on; no steps: none
+  sb::WayFeet feet;          // and how far along it he is
   sh::Vec3f way_lo, way_hi;  // where it leads
   // The thing lying about that he goes for, and those he gave up on.
   int32_t wants = -1, wanted = -1, wants_for = 0;  // the last he wanted, and for how long
   std::vector<RtcwTesterGivenUp> given_up;
   int32_t ask_again_at = 0, feel_again_at = 0;
-  sh::Vec3f view;  // degrees
+  int32_t ended_at = -1;  // level ms he came to its end, and what he came for was not done; -1 not
+  sh::Vec3f view;         // degrees
   sh::Vec3f stood;
   int32_t stood_since = 0;                // level ms he has been about `stood`
   int32_t quiet_since = 0;                // level ms he last saw an enemy
@@ -138,8 +141,6 @@ struct RtcwTester {
   int32_t dud = -1,
           dud_until = 0;  // the one his fire did not bring down, and till when he lets it be
   sh::Vec3f charge_at, charge_from;
-  // Before a gap: he steps back for a run, then runs.
-  int32_t backs_since = -1;      // level ms he began to step back; -1 not
   int32_t barred = -1;           // the entity in his way
   int32_t barred_since = 0;      // level ms; a shut door that long has its switch elsewhere
   int32_t barred_at = 0;         // level ms a shut door last did
@@ -171,7 +172,6 @@ struct RtcwTester {
   // The small ones together, so they leave no gaps.
   bool hides = false;        // he is out of the enemies' sight, or on his way there
   bool shot_charge = false;  // he has fired at `charge`
-  bool runs = false;         // he runs at a gap, having stepped back
   bool pressed = false;      // the use key was down in his last command
   bool checked = false;      // the plan's names were looked up
   RtcwTesterManner manner = RtcwTesterManner::kLoud;  // how he goes about it, by the plan

@@ -1,7 +1,7 @@
-// The tester's footwork (rtcw_tester_feet.hpp), felt out by moving his own box through the level.
+// The tester's footwork (rtcw_tester_feet.hpp).
 //
-// ge:summary The tester's footwork: his box felt along ladders, onto crates, over gaps and edges
-// ge:keywords rtcw tester ladder jump leap gap edge deep-fall run-up foothold
+// ge:summary The tester's footwork: strides, ladders faced, jumps waited for, edges and blades
+// ge:keywords rtcw tester ladder jump leap gap edge deep-fall way_feet way_keys foothold
 // ge:skill shooter bots
 // ge:test tests/rtcw_tester_course_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_tester_feet.hpp"
@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 
+#include "gen3/angles.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 
@@ -17,29 +18,77 @@ namespace shooters_edge::server {
 namespace {
 
 constexpr float kStep = 18, kHangs = 4;
-constexpr float kStepSeconds = 0.05f;  // from one command to the next
-constexpr float kLeapSpeed = 200, kLeapEdge = -6;
-constexpr float kLeapAside = 8, kLeapDrift = 40, kLeapBack = 56, kLeapThere = 12, kHalf = 0.5f;
-constexpr int32_t kBackMs = 1500;
+constexpr float kOverBumps = 40;   // no higher over the floor than this he still runs along it
+constexpr float kFaces = 5;        // degrees off a ladder's face, and he takes hold of it
+constexpr float kLooksAside = 30;  // so far off his way he swims by the keys alone
+constexpr float kBrakes = 100;     // the speed he puts all his strength against
+constexpr float kLookUp = -60, kLookDown = 60;
+constexpr int8_t kFull = 127;
+constexpr int32_t kNextJumpMs = 850;  // from one jump to the next
 
 sh::Vec3f vec(const float (&v)[3]) { return {v[0], v[1], v[2]}; }
 
-// Whether his next step still has the floor under it that he stands on, as he moves now. His foot
-// is round, so the floor lets go of him before he is past its edge; off a low sill he flies as
-// well.
-bool footed(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot) {
-  constexpr float kSill = 4;
-  const auto floor = [&](sh::Vec3f at, float deep) {
-    return ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), at, vec(ps.mins),
-                                         vec(ps.maxs), at - sh::Vec3f{0, 0, deep}, slot,
-                                         gc::kRtcwMaskPlayerSolid);
+float half_turn(float degrees) { return std::remainder(degrees, 360.0f); }
+
+// Against the way he moves.
+sh::Vec3f brake(const gc::RtcwPlayerState& ps) {
+  sh::Vec3f moves = vec(ps.velocity) * (-1 / kBrakes);
+  moves.z = 0;
+  return sh::length(moves) > 1 ? moves * (1 / sh::length(moves)) : moves;
+}
+
+// Whether the pace he goes at carries him off his way and over a deep edge, as when he turns onto
+// a board at a run.
+bool carried_off(const RtcwGameRules& r, const RtcwTester& t, const gc::RtcwPlayerState& ps,
+                 int32_t slot) {
+  constexpr float kAheadS = 0.2f, kTooDeep = 230, kBody = 16;
+  for (size_t i = t.feet.next(); i < std::min(t.feet.next() + 3, t.way.steps.size()); i++) {
+    const sb::WayGait gait = t.way.steps[i].gait;
+    if (gait != sb::WayGait::walk && gait != sb::WayGait::stoop && gait != sb::WayGait::hop)
+      return false;  // he means to go over
+  }
+  sh::Vec3f on = vec(ps.velocity) * kAheadS;
+  on.z = 0;
+  if (sh::length(on) < kStep) return false;
+  const sh::Vec3f from = vec(ps.origin) + sh::Vec3f{0, 0, kStep};
+  const auto sweep = [&](sh::Vec3f a, sh::Vec3f b) {
+    return ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), a, {-kBody, -kBody, -24},
+                                         {kBody, kBody, 24}, b, slot, gc::kRtcwMaskPlayerSolid);
   };
-  const sh::Vec3f here = vec(ps.origin), step = vec(ps.velocity) * kStepSeconds;
-  const RtcwTrace on = floor(here, kSill);
-  if (on.fraction == 1 || on.normal.z <= 0) return false;
-  const float falls = (on.normal.x * step.x + on.normal.y * step.y) / on.normal.z;
-  return floor({here.x + step.x, here.y + step.y, here.z}, std::max(falls, 0.0f) + kSill).fraction <
-         1;
+  const RtcwTrace ahead = sweep(from, from + on);
+  return !ahead.start_solid &&
+         sweep(ahead.end, ahead.end - sh::Vec3f{0, 0, kTooDeep}).fraction == 1;
+}
+
+// Whether the pace he goes at, or falls with, carries him past what he means to come down on, as a
+// ledge under a roof's edge, and there is no floor there.
+bool falls_past(const RtcwGameRules& r, const RtcwTester& t, const gc::RtcwPlayerState& ps,
+                int32_t slot) {
+  constexpr float kAheadS = 0.2f, kSmall = 60, kBody = 16, kFallsBy = gc::kRtcwDefaultGravity;
+  constexpr size_t kLegs = 4;
+  const sh::Vec3f here = vec(ps.origin), moves{ps.velocity[0], ps.velocity[1], 0};
+  const size_t next = t.feet.next();
+  size_t i = next;
+  while (i < std::min(next + kLegs, t.way.steps.size()) && t.way.steps[i].gait == sb::WayGait::walk)
+    i++;
+  if (i >= std::min(next + kLegs, t.way.steps.size()) || t.way.steps[i].gait != sb::WayGait::fall)
+    return false;
+  if (i > next) {
+    const sh::Vec3f off = t.way.steps[i - 1].at - here;
+    if (std::hypot(off.x, off.y) > sh::length(moves) * kAheadS) return false;  // not there yet
+  }
+  const float drop = here.z - t.way.steps[i].at.z, sinks = -ps.velocity[2];
+  if (drop < kSmall) return false;
+  const float falls = (std::sqrt(sinks * sinks + 2 * kFallsBy * drop) - sinks) / kFallsBy;
+  const sh::Vec3f from = here + sh::Vec3f{0, 0, kStep}, lands = from + moves * falls;
+  const RtcwTrace under =
+      ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), here, {-kBody, -kBody, -24},
+                                    {kBody, kBody, 24}, lands, slot, gc::kRtcwMaskPlayerSolid);
+  if (under.fraction < 1) return false;  // a wall stops him
+  return ge::gen3::space_trace_capsule(
+             r.space, r.game.ents.data(), lands, {-kBody, -kBody, -24}, {kBody, kBody, 24},
+             lands - sh::Vec3f{0, 0, drop + kStep + kSmall}, slot, gc::kRtcwMaskPlayerSolid)
+             .fraction == 1;
 }
 
 }  // namespace
@@ -56,40 +105,8 @@ sh::Vec3f rtcw_tester_ladder(const RtcwGameRules& r, const gc::RtcwPlayerState& 
   return {};
 }
 
-bool rtcw_tester_springs(const RtcwGameRules& r, int32_t slot, sh::Vec3f to, sh::Vec3f& dir) {
-  constexpr float kSlow = 60, kBesideIt = 20, kSpeedPerUnit = 6, kStepOn = 6, kSinks = 2;
-  constexpr int32_t kAgainMs = 550;  // so long he stands before he can jump once more
-  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
-  if (ps.ground_entity == gc::kRtcwEntityNone) return false;
-  sh::Vec3f moves = vec(ps.velocity), on = to - vec(ps.origin);
-  moves.z = on.z = 0;
-  const float speed = std::max(sh::normalize(on) - kBesideIt, 0.0f) * kSpeedPerUnit;
-  const float along = sh::dot(moves, on);
-  if (sh::length(moves - on * std::min(along, speed)) > kSlow) {
-    dir = moves * -1;
-    sh::normalize(dir);
-    return false;
-  }
-  if (r.game.level_time - r.seats[size_t(slot)].keep.jump_time < kAgainMs) {
-    dir = moves * (-1 / kSlow);
-    return false;
-  }
-  // Where the floor falls away before it he jumps from as high as he stands.
-  const sh::Vec3f stepped = vec(ps.origin) + on * kStepOn;
-  const float floor = ge::gen3::space_trace_capsule(
-                          r.space, r.game.ents.data(), stepped, vec(ps.mins), vec(ps.maxs),
-                          stepped - sh::Vec3f{0, 0, kStepOn}, slot, gc::kRtcwMaskPlayerSolid)
-                          .end.z;
-  const bool sinks = floor < ps.origin[2] - kSinks;
-  if (along < speed && !sinks && footed(r, ps, slot)) {
-    dir = on;
-    return false;
-  }
-  return (ps.move_flags & gc::kRtcwFlagJumpHeld) == 0;
-}
-
 bool rtcw_tester_deep_ahead(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot,
-                            sh::Vec3f dir, const RtcwWayPoint* next) {
+                            sh::Vec3f dir, const sh::Vec3f* next) {
   constexpr float kStepOn = 30, kTooDeep = 230, kSlim = 6, kBody = 18;
   if (ps.ground_entity == gc::kRtcwEntityNone || sh::length(dir) == 0) return false;
   sh::normalize(dir);
@@ -99,7 +116,7 @@ bool rtcw_tester_deep_ahead(const RtcwGameRules& r, const gc::RtcwPlayerState& p
                                          {half, half, 24}, b, slot, gc::kRtcwMaskPlayerSolid);
   };
   // On a narrow way no further than where it turns.
-  sh::Vec3f to = next != nullptr ? next->at - vec(ps.origin) : sh::Vec3f{};
+  sh::Vec3f to = next != nullptr ? *next - vec(ps.origin) : sh::Vec3f{};
   to.z = 0;
   const float turns = sh::normalize(to);
   const bool there = sh::dot(to, dir) > 0.9f && turns < kStepOn;
@@ -109,46 +126,69 @@ bool rtcw_tester_deep_ahead(const RtcwGameRules& r, const gc::RtcwPlayerState& p
   return on.fraction == 1 && sweep(on.end, on.end - sh::Vec3f{0, 0, kTooDeep}, half).fraction == 1;
 }
 
-bool rtcw_tester_leaps(const RtcwGameRules& r, RtcwTester& t, int32_t slot,
-                       const RtcwWayPoint& next, sh::Vec3f& dir) {
+RtcwTesterStride rtcw_tester_strides(const RtcwGameRules& r, RtcwTester& t, int32_t slot) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
-  const int32_t now = r.game.level_time;
-  if (ps.ground_entity == gc::kRtcwEntityNone) return false;
-  const sh::Vec3f edge = t.way[t.way_at > 0 ? t.way_at - 1 : 0].at, moves = vec(ps.velocity);
-  sh::Vec3f over = next.at - edge;
-  over.z = 0;
-  sh::normalize(over);
-  const sh::Vec3f side{over.y, -over.x, 0}, off = vec(ps.origin) - edge;
-  const float past = sh::dot(off, over), aside = sh::dot(off, side), drift = sh::dot(moves, side);
-  const bool lined = std::fabs(aside) < kLeapAside && std::fabs(drift) < kLeapDrift;
-  if (t.backs_since < 0) t.backs_since = now;
-  // Far down he is in the air for long enough to get there without a run.
-  if (edge.z - next.at.z > kRtcwLeapDeep) {
-    // Carried aside he stops himself first: pushing on he would only slip off it.
-    const bool there = sh::length({off.x, off.y, 0}) < kLeapThere;
-    const bool steady = std::fabs(drift) < kLeapDrift;
-    dir = there ? (steady ? over : moves * -1.0f) : off * -1.0f;
-    dir.z = 0;
-    sh::normalize(dir);
-    return there && steady;
+  const bool ground = ps.ground_entity != gc::kRtcwEntityNone;
+  sb::WaySelf self{vec(ps.origin), vec(ps.velocity), ground, rtcw_way_swims(r, vec(ps.origin))};
+  const size_t was = t.feet.next();
+  const sb::WayGait gait = was < t.way.steps.size() ? t.way.steps[was].gait : sb::WayGait::start;
+  if (!ground && !self.water && gait == sb::WayGait::walk) {
+    // Off a bump at a run he is in the air a while: he is over the places he runs by all the same.
+    const RtcwTrace under = ge::gen3::space_trace_capsule(
+        r.space, r.game.ents.data(), self.at, vec(ps.mins), vec(ps.maxs),
+        self.at - sh::Vec3f{0, 0, kOverBumps}, slot, gc::kRtcwMaskPlayerSolid);
+    self.ground = !under.start_solid && under.fraction < 1;
+    if (self.ground) self.at = under.end;
   }
-  if (!t.runs) {
-    dir = over * (-kLeapBack - past) - side * aside - moves * kRtcwBrake * kRtcwBrake;
-    t.runs = lined && (past < kLeapThere - kLeapBack || sh::dot(moves, over) > kLeapSpeed);
-    t.runs |= now - t.backs_since > kBackMs;
-    dir.z = 0;
-    sh::normalize(dir);
+  RtcwTesterStride out;
+  out.want = t.view;
+  // The next jump is a while off yet: he does not run at the edge before it.
+  const bool jumps = r.game.level_time - r.seats[size_t(slot)].keep.jump_time >= kNextJumpMs;
+  if (ground && !jumps && gait == sb::WayGait::leap) {
+    out.dir = brake(ps);
+    return out;
   }
-  if (!t.runs) return false;
-  dir = over - side * std::clamp((aside + drift * kRtcwBrake) / kLeapAside, -kHalf, kHalf);
-  sh::normalize(dir);
-  return past > kLeapEdge || (sh::dot(moves, over) > 0 && !footed(r, ps, slot));
+  const sb::WayKeys keys =
+      t.feet.step(self, float(r.game.level_time - r.game.previous_time) * 0.001f);
+  if (t.feet.lost() || t.feet.there()) return out;
+  const sb::WayPace& to = t.way.steps[t.feet.next()];
+  const sh::ViewAxes faced = sh::angle_vectors({0, keys.yaw, 0});
+  out.dir = faced.forward * keys.ahead + faced.right * keys.side;
+  out.want = {keys.pitch, keys.yaw, 0};
+  if (keys.sprint) {
+    // The speed asked for is one of a sprint's: he runs at what a run is enough for.
+    const float asked = sh::length(out.dir) * rtcw_way_body().leap;
+    out.sprints = asked > kRtcwRun;
+    if (!out.sprints) out.dir = out.dir * (rtcw_way_body().leap / kRtcwRun);
+  }
+  if (!self.water && (carried_off(r, t, ps, slot) || falls_past(r, t, ps, slot)))
+    out.dir = brake(ps);
+  if (keys.low) out.up = -kFull;
+  if (keys.jump) out.up = kFull;
+  if (to.gait == sb::WayGait::climb || to.gait == sb::WayGait::descend) {
+    // His face to the rungs all the way, from before he has hold of them.
+    const bool down = to.gait == sb::WayGait::descend;
+    out.want = {down ? kLookDown : kLookUp, ge::gen3::to_angles({to.into_x, to.into_y, 0}).y, 0};
+    const bool faces = std::fabs(half_turn(out.want.y - t.view.y)) < kFaces;
+    if (down && ground && !faces) out.dir = brake(ps);
+  } else if (self.water) {
+    const float aside = std::max(std::fabs(half_turn(keys.yaw - t.view.y)),
+                                 std::fabs(half_turn(keys.pitch - t.view.x)));
+    if (aside > kLooksAside && std::fabs(keys.pitch) > kLooksAside)
+      out.up = keys.pitch < 0 ? kFull : int8_t(-kFull);
+  } else if (to.gait == sb::WayGait::hop && keys.low) {
+    // Onto a ledge with room for him stooped alone he jumps standing, and stoops in the air.
+    const bool under = ps.origin[2] < to.at.z - kStep * 0.5f;
+    const bool held = (ps.move_flags & gc::kRtcwFlagJumpHeld) != 0;
+    if (ground && under) out.up = jumps && !held ? kFull : int8_t(0);
+  }
+  return out;
 }
 
 bool rtcw_tester_holds_back(const RtcwGameRules& r, RtcwTester& t, sh::Vec3f here) {
   constexpr float kBodyHalf = 18, kBodyTall = 48, kBodyLow = 24;
   constexpr int32_t kStillsMs = 1200, kHoldsMs = 15'000;
-  constexpr size_t kSeesHurt = 8;  // points of his way
+  constexpr float kSeesHurt = 130;  // so far along his way
   const int32_t now = r.game.level_time;
   for (const RtcwSwitch& s : r.switches.all) {
     if (!s.on || r.game.sp[size_t(s.entity)].spawn != kRtcwSpawnTriggerHurt) continue;
@@ -168,8 +208,12 @@ bool rtcw_tester_holds_back(const RtcwGameRules& r, RtcwTester& t, sh::Vec3f her
   for (const RtcwTesterHurts& h : t.hurts) {
     if (now - h.at > kStillsMs) continue;
     if (within(here, h.entity)) return false;
-    for (size_t i = t.way_at; i < std::min(t.way_at + kSeesHurt, t.way.size()); ++i)
-      holds |= within(t.way[i].at, h.entity);
+    float on = 0;
+    for (size_t i = t.feet.next(); i < t.way.steps.size() && on < kSeesHurt; ++i) {
+      const sh::Vec3f at = t.way.steps[i].at;
+      on += sh::length(at - (i > t.feet.next() ? t.way.steps[i - 1].at : here));
+      holds |= within(at, h.entity);
+    }
   }
   if (!holds) t.held_since = -1;
   if (holds && t.held_since < 0) t.held_since = now;

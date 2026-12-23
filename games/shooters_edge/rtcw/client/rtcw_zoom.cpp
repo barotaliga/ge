@@ -7,6 +7,7 @@
 #include "shooters_edge/rtcw/client/rtcw_zoom.hpp"
 
 #include "core/libm/libm.hpp"
+#include "shooter/lens.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -20,29 +21,30 @@ namespace shooters_edge::client {
 
 namespace gc = ge::classic;
 namespace libm = ge::core::libm;
+namespace sh = ge::shooter;
 
 namespace {
 
 constexpr int32_t kEntityBinoculars = 0x400000;  // the player state's: held to the eyes
-constexpr int32_t kOpenMs = 150;                 // the binoculars up or down
+constexpr double kOpenS = 0.15;                  // the binoculars up or down
 constexpr float kMountedWidth = 55;              // behind a mounted gun
 constexpr double kPi = 3.14159265358979323846;
 
-struct Lens {
-  float widest, narrowest;  // degrees
+struct Glass {
+  sh::Lens lens;
   int32_t flash_ms;
 };
-constexpr Lens kLenses[] = {
-    {.widest = 0, .narrowest = 0, .flash_ms = 0},
-    {.widest = 36, .narrowest = 8, .flash_ms = 0},  // the binoculars
-    {.widest = 20, .narrowest = 4, .flash_ms = 900},
-    {.widest = 60, .narrowest = 20, .flash_ms = 800},
-    {.widest = 55, .narrowest = 55, .flash_ms = 1},
+constexpr Glass kGlasses[] = {
+    {.lens = {.widest = 0, .narrowest = 0}, .flash_ms = 0},
+    {.lens = {.widest = 36, .narrowest = 8}, .flash_ms = 0},  // the binoculars
+    {.lens = {.widest = 20, .narrowest = 4}, .flash_ms = 900},
+    {.lens = {.widest = 60, .narrowest = 20}, .flash_ms = 800},
+    {.lens = {.widest = 55, .narrowest = 55}, .flash_ms = 1},
 };
 
 float within(RtcwLens lens, float width) {
-  const Lens& l = kLenses[size_t(lens)];
-  return std::clamp(width, l.narrowest, l.widest);
+  const sh::Lens& l = kGlasses[size_t(lens)].lens;
+  return std::clamp(width, float(l.narrowest), float(l.widest));
 }
 
 bool multi(const RtcwZoom& zoom) { return zoom.release == gc::RtcwRelease::kMulti; }
@@ -69,10 +71,10 @@ void follow(RtcwZoom& zoom, const RtcwZoomSettings& set, const gc::RtcwPlayerSta
 }
 
 float width_of(RtcwZoom& zoom, float fov, int32_t now_ms) {
-  const float open = std::min(1.0f, float(now_ms - zoom.since) / float(kOpenMs));
-  if (zoom.width == 0) return zoom.last_width + open * (fov - zoom.last_width);
+  const double since = double(now_ms - zoom.since) / 1000;
+  if (zoom.width == 0) return float(sh::lens_ease(zoom.last_width, fov, since, kOpenS));
   const float to = std::clamp(zoom.width, 1.0f, 160.0f);
-  zoom.last_width = zoom.binoculars ? fov + open * (to - fov) : to;
+  zoom.last_width = zoom.binoculars ? float(sh::lens_ease(fov, to, since, kOpenS)) : to;
   return zoom.last_width;
 }
 
@@ -85,11 +87,12 @@ float height_of(float width, float aspect) {
 // How fast the mouse turns the view: by the picture's height through the binoculars, by its width
 // through a scope, the night scope half as fast as the others.
 float turn_of(const RtcwZoom& zoom, RtcwLens scope, float height) {
-  constexpr float kPlainHeight = 75, kPlainWidth = 90;
-  if (zoom.binoculars) return height / kPlainHeight;
+  constexpr double kPlainHeight = 75, kPlainWidth = 90;
+  if (zoom.binoculars) return float(sh::lens_slow(height, kPlainHeight));
   if (zoom.width == 0) return 1;
-  constexpr float kDay = 0.6f, kNight = kDay / 2;
-  return zoom.width / kPlainWidth * (scope == RtcwLens::kSnooper ? kNight : kDay);
+  constexpr double kDay = 0.6, kNight = kDay / 2;
+  return float(sh::lens_slow(zoom.width, kPlainWidth) *
+               (scope == RtcwLens::kSnooper ? kNight : kDay));
 }
 
 }  // namespace
@@ -111,7 +114,7 @@ void rtcw_zoom_weapon(RtcwZoom& zoom, const RtcwZoomSettings& set, int32_t from,
                       int32_t now_ms) {
   if (from == to) return;
   const RtcwLens lens = rtcw_lens(zoom.release, to);
-  zoom.flash_ms = kLenses[size_t(lens)].flash_ms;
+  zoom.flash_ms = kGlasses[size_t(lens)].flash_ms;
   zoom.width = 0;
   if (lens == RtcwLens::kNone) return;
   zoom.width = multi(zoom) ? opens(zoom, set, lens) : within(lens, set.open[size_t(lens)]);

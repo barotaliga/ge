@@ -52,50 +52,50 @@ struct Golden {
   uint64_t trail;
 };
 constexpr std::array<Golden, 88> kGoldens = {{
-    {"escape1", 0, 0x9466834a8372b4be},   {"escape1", 1, 0xa31618d538b8912d},
-    {"escape1", 2, 0x6ef515cd80d9cac2},   {"escape1", 3, 0x00960126339e5413},
-    {"escape2", 0, 0x977767293a863e2a},   {"escape2", 1, 0x45334037fc55c62a},
-    {"escape2", 2, 0x0e27586a34368dec},   {"escape2", 3, 0x22a96349f46b45ee},
-    {"tram", 0, 0x27cdb9c9a0cb0592},      {"tram", 1, 0x6a382dfba363186a},
-    {"tram", 2, 0xb56d8ef1379894e9},      {"tram", 3, 0x1ec28e4e989e9b05},
-    {"village1", 0, 0xdef5abfe551b0526},  {"village1", 1, 0xd0aacf6c468d5d77},
-    {"village1", 2, 0xeac17637a9ff3f6a},  {"village1", 3, 0x412a1025e131d9ec},
-    {"crypt1", 0, 0x2415417785570b4f},    {"crypt1", 1, 0x97d067a92fc3ca49},
-    {"crypt1", 2, 0xf3d994084b557f5c},    {"crypt1", 3, 0x2e19f2eca9f59a2e},
-    {"crypt2", 0, 0x6dd9f6d5cf27f49d},    {"crypt2", 1, 0x45825695e3daea77},
-    {"crypt2", 2, 0xc2901b5a9305f488},    {"crypt2", 3, 0x19ee32a7079cde68},
-    {"church", 0, 0x3d18f7d02d9e03f5},    {"church", 1, 0xd682741832c69942},
-    {"church", 2, 0x9ce32771cbcef4aa},    {"church", 3, 0xd60392ecfdc217b7},
-    {"boss1", 0, 0x93708e14fe6e5157},     {"boss1", 1, 0x7c3b132932a2cb39},
-    {"boss1", 2, 0x7c59b917abadcc4c},     {"boss1", 3, 0x088e6ef66ed47151},
-    {"sfm", 0, 0x2e1e197a64e8245e},       {"sfm", 1, 0x1984cb623a8e32b6},
-    {"sfm", 2, 0x3a7574d4d00829d3},       {"sfm", 3, 0xd3c409db17bdbab0},
-    {"factory", 0, 0x761719caf84d1479},   {"factory", 1, 0x8ccb28fbbc380621},
-    {"factory", 2, 0x30c36be93c0ece88},   {"factory", 3, 0xa00ef974a0f5f09a},
-    {"trainyard", 0, 0xcf8e3fabd1da6f4b}, {"trainyard", 1, 0x72941aa946f6cfc4},
-    {"trainyard", 2, 0x016f4a578c80befa}, {"trainyard", 3, 0x64a432cf2258e984},
-    {"swf", 0, 0x2b3adc58e052cb16},       {"swf", 1, 0x6061ce153c53d577},
-    {"swf", 2, 0xa250a27d38b08b2c},       {"swf", 3, 0xb571f388c00e3fb1},
-    {"norway", 0, 0x4e06b078341198a2},    {"norway", 1, 0xad3bf5a186580ce8},
-    {"norway", 2, 0xfa15d89c77a95707},    {"norway", 3, 0x59b75686db98120d},
-    {"xlabs", 0, 0x5f50220416b7b891},     {"xlabs", 1, 0xb7e02744200b0920},
-    {"xlabs", 2, 0xc4bb442f4c47221b},     {"xlabs", 3, 0x06fc3c79713a66fa},
-    {"boss2", 0, 0xe7a41a47e49fdc23},     {"boss2", 1, 0x24e5b500224dd094},
-    {"boss2", 2, 0xc35024a751631010},     {"boss2", 3, 0xd0d66aceccae6fa8},
-    {"dam", 0, 0x1adf72619f7891a3},       {"dam", 1, 0xc085d1b0cda18f67},
-    {"dam", 2, 0x907bbde5a84be93f},       {"dam", 3, 0x7e6c64ea5165be7f},
-    {"village2", 0, 0xb3862c4e2e1e58b3},  {"village2", 1, 0x19c3b499ecd3f69e},
-    {"village2", 2, 0xd5fe9282843eb7cd},  {"village2", 3, 0x2acc5365c888c8a5},
-    {"chateau", 0, 0x8869deeea27bb61f},   {"chateau", 1, 0x3e3a2c2460cd602b},
-    {"chateau", 2, 0xb392230b08bb39ad},   {"chateau", 3, 0x8bf6a5dde7052e90},
-    {"dark", 0, 0x3ac17df9e76bf119},      {"dark", 1, 0x99511b51e2e8592b},
-    {"dark", 2, 0xba14b6926e8a44e8},      {"dark", 3, 0x00185c1b7a498838},
-    {"dig", 0, 0xf291dc4e80472c8e},       {"dig", 1, 0xa72bf962e2a975ec},
-    {"dig", 2, 0xd0ed9ff2d0ff6c97},       {"dig", 3, 0x0063cd0b8f3b5302},
-    {"castle", 0, 0xfef4f2f1223ba7af},    {"castle", 1, 0xda67f88d5c614729},
-    {"castle", 2, 0x79c76ddf70353b0f},    {"castle", 3, 0xe3b9d151841fd1cd},
-    {"end", 0, 0x5c60c7da9da49cb9},       {"end", 1, 0xf393653091a7db2b},
-    {"end", 2, 0xc2c508bb3136d61d},       {"end", 3, 0x70b2b9ff2b6e790c},
+    {"escape1", 0, 0x4f7e393643b16780},   {"escape1", 1, 0xd353bcbee0b83183},
+    {"escape1", 2, 0x77c2685904425831},   {"escape1", 3, 0xba9ad398a8f546a2},
+    {"escape2", 0, 0x7da41db7af5e8ac5},   {"escape2", 1, 0xeeb93849b6f679a9},
+    {"escape2", 2, 0x9df3150554f5275b},   {"escape2", 3, 0xd097c1f9f473a708},
+    {"tram", 0, 0x3e4f243f920cfac3},      {"tram", 1, 0x711332ecabed67b4},
+    {"tram", 2, 0xfb67d85cc2b0bafc},      {"tram", 3, 0x2a0f81fed305d91a},
+    {"village1", 0, 0xfbb138622471d395},  {"village1", 1, 0x437f623343cf9e7b},
+    {"village1", 2, 0xaac73e972d8a3f6e},  {"village1", 3, 0x7ada3edf1663c000},
+    {"crypt1", 0, 0xd799efbd8ff7f73e},    {"crypt1", 1, 0x017f67a096bbf1e1},
+    {"crypt1", 2, 0x38ba19e0a2afba75},    {"crypt1", 3, 0x4126e6012f81a964},
+    {"crypt2", 0, 0xa47f29957d435788},    {"crypt2", 1, 0x4dada956704fd53f},
+    {"crypt2", 2, 0x7b55241747fd4abe},    {"crypt2", 3, 0xc2ee81123cbf00f5},
+    {"church", 0, 0x3959ae4318edb7c2},    {"church", 1, 0x0fb94bfa32f0a0ea},
+    {"church", 2, 0x8b88db5f979b84f3},    {"church", 3, 0x2d172f243c966e23},
+    {"boss1", 0, 0x4be8d525abc9d7e2},     {"boss1", 1, 0x1ed23fec224d17e8},
+    {"boss1", 2, 0x2d8863afd3ca22c6},     {"boss1", 3, 0x1ce7f5f647cb5cc3},
+    {"sfm", 0, 0xfdbae2dc6da8df0d},       {"sfm", 1, 0x561bb3cc8d1d4a35},
+    {"sfm", 2, 0xa2516213c4e475a2},       {"sfm", 3, 0xee08ebfce51fb0e3},
+    {"factory", 0, 0xcc38eb75b778a427},   {"factory", 1, 0xd5ba0313a07e610e},
+    {"factory", 2, 0x81ade49a6236234e},   {"factory", 3, 0xbebb9fc0678667f5},
+    {"trainyard", 0, 0x655245d0ecd61231}, {"trainyard", 1, 0x1218118bbcafe62f},
+    {"trainyard", 2, 0x4857beaa8ccc993c}, {"trainyard", 3, 0x8e4e649ac5c38d72},
+    {"swf", 0, 0xc437d0187bca1a95},       {"swf", 1, 0x0904fdfd51645d70},
+    {"swf", 2, 0x261025266aeb408c},       {"swf", 3, 0x75358461d357bbf3},
+    {"norway", 0, 0xac22c3342ba9d732},    {"norway", 1, 0x53fecce4ee1cdec2},
+    {"norway", 2, 0x0c39f9d9ecd9d3d2},    {"norway", 3, 0xd9d2e6dfa7c478de},
+    {"xlabs", 0, 0x05a374959c0407b3},     {"xlabs", 1, 0x77c9824d2b158e26},
+    {"xlabs", 2, 0x7bfe58c80457212c},     {"xlabs", 3, 0x03257a04ee822606},
+    {"boss2", 0, 0x1370c6498cf97aa2},     {"boss2", 1, 0xd29ac6118df7e336},
+    {"boss2", 2, 0x1052639de14af426},     {"boss2", 3, 0x89e372c1ee445863},
+    {"dam", 0, 0xb609dadf22b1843c},       {"dam", 1, 0x0dfbdd89d938891e},
+    {"dam", 2, 0x28c900bafa163f14},       {"dam", 3, 0x4f023256da67cb75},
+    {"village2", 0, 0x5abfd92cb47fae61},  {"village2", 1, 0xfd383e009e8f040f},
+    {"village2", 2, 0xd72e281c62a8d51a},  {"village2", 3, 0xf693f63d949a8507},
+    {"chateau", 0, 0xf0439cd61d04c81b},   {"chateau", 1, 0x85f3a71868f43ba8},
+    {"chateau", 2, 0x9e5fdac9197c30e2},   {"chateau", 3, 0x18e48e8dd874c47b},
+    {"dark", 0, 0xb87f538f0f28157b},      {"dark", 1, 0x648a3adccf558501},
+    {"dark", 2, 0xf994d85432573448},      {"dark", 3, 0xa9f09b46eedf8cea},
+    {"dig", 0, 0xe5acc2d2b5154f35},       {"dig", 1, 0xaa287857a87d7338},
+    {"dig", 2, 0x17ec696878395d1f},       {"dig", 3, 0xe5c340596aef3bed},
+    {"castle", 0, 0x595404a1326344b5},    {"castle", 1, 0xc605df29d3c38889},
+    {"castle", 2, 0x6d4a8875a1757733},    {"castle", 3, 0x251262397c0df181},
+    {"end", 0, 0xa309c31b007f85fc},       {"end", 1, 0x2405891b07f91c16},
+    {"end", 2, 0x04fd62a0c6246b94},       {"end", 3, 0xf3274a6b1834d98e},
 }};
 
 // What a player has found by the time he comes to the sixth mission: a run that begins there, or
@@ -198,6 +198,15 @@ void say_doors(const sv::RtcwGameRules& r, std::vector<sv::RtcwDoorState>& was) 
   }
 }
 
+// What stands shut on the way to a place, the first he comes to first.
+void say_bars(const sv::RtcwGameRules& r, sv::RtcwWays& ways, sv::sh::Vec3f lo, sv::sh::Vec3f hi) {
+  for (const int32_t entity : sv::rtcw_way_bars(r, ways, 0, lo, hi)) {
+    const sv::RtcwSpEntity& e = r.game.sp[size_t(entity)];
+    std::printf("       shut off by %d %s %s\n", entity, e.class_name.c_str(),
+                e.target_name.c_str());
+  }
+}
+
 // Where the player can get to from where he is, everything that opens being open: each trigger of
 // his the level has, near or shut off, and what shuts off a way. For writing a level's plan.
 void say_ways(sv::RtcwGameRules& r) {
@@ -212,10 +221,11 @@ void say_ways(sv::RtcwGameRules& r) {
     const float by = user ? kBeside : 0;
     const sv::sh::Vec3f beside{by, by, by};
     const auto way = sv::rtcw_way_find(r, ways, 0, box.absmin - beside, box.absmax + beside);
-    std::printf("%s %4zu %4d %-20s name %s target %s at %.0f %.0f %.0f\n",
-                way.empty() ? "no way" : "way   ", way.size(), e.number, e.class_name.c_str(),
+    std::printf("%s %5.1f s %4d %-20s name %s target %s at %.0f %.0f %.0f\n",
+                way.found ? "way   " : "no way", way.seconds, e.number, e.class_name.c_str(),
                 e.target_name.c_str(), e.target.c_str(), double(box.absmin.x + box.absmax.x) / 2,
                 double(box.absmin.y + box.absmax.y) / 2, double(box.absmin.z));
+    if (!way.found) say_bars(r, ways, box.absmin - beside, box.absmax + beside);
   }
   for (int32_t i = 1; i < sv::kRtcwGameClients; ++i) {
     const int32_t cast = r.campaign.cast_in[size_t(i)];
@@ -223,16 +233,11 @@ void say_ways(sv::RtcwGameRules& r) {
     const sv::RtcwShared& box = r.game.ents[size_t(i)].r;
     const auto way = sv::rtcw_way_find(r, ways, 0, box.absmin, box.absmax);
     const sv::RtcwCampaignCast& c = r.campaign.casts[size_t(cast)];
-    std::printf("%s %4zu %4d %s %s team %d at %.0f %.0f %.0f\n", way.empty() ? "no way" : "way   ",
-                way.size(), i, c.name.c_str(), box.linked ? "awake" : "asleep", c.setup.team,
+    std::printf("%s %5.1f s %4d %s %s team %d at %.0f %.0f %.0f\n", way.found ? "way   " : "no way",
+                way.seconds, i, c.name.c_str(), box.linked ? "awake" : "asleep", c.setup.team,
                 double(box.origin.x), double(box.origin.y), double(box.origin.z));
   }
-  std::printf("%d places felt out\n", ways.felt);
-  for (const auto& [entity, at] : ways.stops)
-    std::printf("stopped by %d %s %s at %.0f %.0f %.0f\n", entity,
-                r.game.sp[size_t(entity)].class_name.c_str(),
-                r.game.sp[size_t(entity)].target_name.c_str(), double(at.x), double(at.y),
-                double(at.z));
+  std::printf("%zu places felt out\n", ways.known->memory.looks());
 }
 
 // The level under way, and the bot in it.
@@ -276,6 +281,7 @@ class Saves {
     if (!first && (now - last_ < kSaveEveryMs || now - p.tester.quiet_since < kSaveQuietMs)) return;
     if (!first && health < kSaveLeast) return;  // one at death's door is no place to go on from
     if (health < kSaveHealth && now - last_ < kSaveHurtMs) return;
+    if (r.game.clients[0].velocity[2] < -kSaveFalling) return;  // nor is one on his way down a pit
     Kept kept;
     std::string why;
     if (!sv::rtcw_save(r, 1, kept.bytes, why)) return;
@@ -322,6 +328,7 @@ class Saves {
  private:
   static constexpr int32_t kSaveEveryMs = 10'000, kSaveQuietMs = 1500, kSaveHurtMs = 60'000;
   static constexpr int32_t kSaveHealth = 50, kSaveLeast = 30, kSecondThoughtMs = 900;
+  static constexpr float kSaveFalling = 300;  // units a second
   static constexpr int kTriesOfOne = 4, kMostStrands = 2;
   // More, and a hard level's end sends him to its start; one that stays lost takes a longer run-up.
   static constexpr int kMostBack = 2, kFurtherAfter = 8;
@@ -351,7 +358,7 @@ void say_place(const Play& p, size_t& step) {
       now, t.step, t.step < t.plan.size() ? std::string(t.plan[t.step].name).c_str() : "-",
       double(ps.origin[0]), double(ps.origin[1]), double(ps.origin[2]),
       ps.stats[gc::kRtcwStatHealth], ps.weapon, t.enemy, t.hunted, t.tries, t.wants, t.barred,
-      t.way_at, t.way.size(), double(to.x), double(to.y), double(to.z));
+      t.feet.next(), t.way.steps.size(), double(to.x), double(to.y), double(to.z));
   if (t.hunted < 0) return;
   const sv::sh::Vec3f prey = r.game.ents[size_t(t.hunted)].r.origin;
   std::printf("%6d hunts %d at %.0f %.0f %.0f\n", now, t.hunted, double(prey.x), double(prey.y),
@@ -361,7 +368,8 @@ void say_place(const Play& p, size_t& step) {
 void say_command(const Play& p, const gc::RtcwCommand& cmd) {
   const sv::RtcwTester& t = p.tester;
   const gc::RtcwPlayerState& ps = p.rules->game.clients[0];
-  const sv::RtcwWayPoint to = t.way_at < t.way.size() ? t.way[t.way_at] : sv::RtcwWayPoint{};
+  const sv::sb::WayPace to =
+      t.feet.next() < t.way.steps.size() ? t.way.steps[t.feet.next()] : sv::sb::WayPace{};
   std::printf(
       "%6d at %.0f %.0f %.0f to %.0f %.0f %.0f gait %d keys %d %d %d on %d view %.0f "
       "speed %.0f %.0f %.0f flags %x for %d fires %d gun %d spread %d health %d\n",

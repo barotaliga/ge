@@ -330,13 +330,21 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   h.own_shots = s.own_shots;
   // Our own weapons in the game's place (own_held.hpp) play their own fire: a shot is the game's
   // firing run beginning, and for a gun that fires while the trigger is held, each frame of it.
-  if (!h.hand.at_eye && now_frame != h.last_frame && h.last_frame >= 0 && now_frame != 0 &&
+  if (h.hand.is_ours(game) && now_frame != h.last_frame && h.last_frame >= 0 && now_frame != 0 &&
       s.own_shots <= 0 && !in.dead && in.weapon == game) {
     const bool runs = game == view::Weapon::nailgun || game == view::Weapon::heavy_nailgun ||
                       game == view::Weapon::beam_gun;
-    in.fired = runs || h.last_frame == 0 || now_frame < h.last_frame;
+    in.fired = s.module != nullptr && s.module->demo_fires != nullptr
+                   ? s.module->demo_fires(static_cast<int>(game), h.last_frame, now_frame)
+                   : runs || h.last_frame == 0 || now_frame < h.last_frame;
   }
   h.last_frame = now_frame;
+  // The third family sends no weapon frame: its shot event says one left (one of ours in a slot).
+  if (third_generation(s.format)) {
+    const double shot = s.player >= 0 && slot < s.fired.size() ? s.fired[slot] : 0;
+    in.fired = shot > h.shot_at && h.shot_at >= 0 && !in.dead && in.weapon == game;
+    h.shot_at = shot;
+  }
   // A whole view model (Quake II's: its frame 0 the bottom of its raise, out of sight) is drawn
   // from the frames sent from the start.
   const auto shown = static_cast<size_t>(game);
@@ -367,7 +375,7 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   view::HandFrame f = view::step_hand(h.hand, in, settings, models, pose, dt, motion);  // v_motion
   // A classic set's frame as the server sent it: its fire animations played as recorded.
   const auto w = static_cast<size_t>(f.weapon);
-  if (h.hand.at_eye && w < models.size() && f.weapon == game && h.frames_live) {
+  if (!h.hand.is_ours(f.weapon) && w < models.size() && f.weapon == game && h.frames_live) {
     int wf = whole_drawn(models[w], h.whole, now_frame, t);
     if (wf < 0 || static_cast<size_t>(wf) >= models[w].frames.size()) wf = 0;
     if (h.recorded_weapon != static_cast<int>(w)) h.recorded = FrameTrack{};

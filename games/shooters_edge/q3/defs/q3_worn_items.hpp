@@ -14,13 +14,19 @@
 // - **Health** and **ammunition**: the worn game's points and rounds for the item in that place
 //   (a box goes to the slot it fills, whatever weapon the slot now holds); `over` lets it pass the
 //   player's most, as the small and mega health do.
-// - **Power-ups** and **weapons** keep their seconds and rounds; only their looks change.
+// - **Ours** (`cr_items se`, classic/own_arsenal.hpp's numbers): the armour pools as Quake III
+//   Arena's does, which is our own rule too, so its rows name no tier; a box of our rockets feeds
+//   both launchers (`also`), for they fire the same ones; each kind of ammunition is carried up to
+//   our own most, and a weapon of ours lies with our own rounds.
+// - **Power-ups** and **weapons** of the other games keep their seconds and rounds; only their
+// looks change.
 //
 // A place with no row keeps Quake III Arena's own item. `model` "-" keeps the item's own look.
 //
 // ge:summary Another game's armour, health, ammunition and looks in Quake III Arena's item places
 // ge:keywords q3 remix cr_items sv_wear worn-items armour-tier armour-rule quake-armour
-// ge:keywords quake2-armour health-amount ammo-amount item-looks q3_worn_item
+// ge:keywords own-arsenal kq3wornown quake2-armour health-amount ammo-amount
+// ge:keywords item-looks q3_worn_item
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_q3_worn_items_test.cpp
 #pragma once
@@ -31,6 +37,7 @@
 #include <span>
 #include <string_view>
 
+#include "shooters_edge/classic/own_arsenal.hpp"
 #if defined(SE_BUILT_Q1) && SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_body.hpp"
 #endif
@@ -40,7 +47,9 @@
 
 namespace ge::classic {
 
-enum class Q3ArmourRule : uint8_t { quake, quake2 };
+// How the armour adds up: the better one replacing the worn (Quake's), Quake II's take rule, or
+// every piece onto one count (Quake III Arena's, and ours).
+enum class Q3ArmourRule : uint8_t { quake, quake2, pooled };
 
 // One of Quake III Arena's item places as another game fills it.
 struct Q3WornItem {
@@ -51,6 +60,8 @@ struct Q3WornItem {
   std::string_view model = "-";
   int32_t skin = 0;  // the model's picture
   int32_t lift = 0;  // how far its origin stands from where Quake III Arena's would, units
+  int32_t most = 0;  // the rounds carried of what it gives (0: the game's own most)
+  int32_t also = 0;  // the other weapon's rounds it fills by as many (0: none)
 };
 
 struct Q3WornItems {
@@ -165,5 +176,51 @@ inline constexpr Q3WornItem kQ3WornQuake2Items[] = {
 };
 inline constexpr Q3WornItems kQ3WornQuake2{"q2", Q3ArmourRule::quake2, kQ3WornQuake2Items, 0};
 #endif
+
+// Ours, at the numbers they have in every game. `model` is ours by name (classic/own_items.hpp's
+// and own_weapons.hpp's), no file of the game's; a weapon lies as the one in its slot.
+namespace own_detail {
+constexpr int32_t kBothLaunchers[2] = {4, 5};  // kQ3GrenadeLauncher, kQ3RocketLauncher
+consteval Q3WornItem own_box(std::string_view place, OwnAmmoKind kind, std::string_view name,
+                             int32_t also = 0) {
+  return {.class_name = place,
+          .amount = own_ammo(kind)->box,
+          .model = name,
+          .most = own_ammo(kind)->most,
+          .also = also};
+}
+consteval Q3WornItem own_found(std::string_view place, std::string_view name) {
+  const OwnArm& a = *own_arm(name);
+  return {.class_name = place, .amount = a.found_with, .most = own_ammo(a.ammo)->most};
+}
+consteval Q3WornItem own_healing(std::string_view place, std::string_view name) {
+  const OwnHealthRow& h = *own_health(name);
+  return {.class_name = place, .amount = h.points, .over = h.limit > kOwnHealthFull, .model = name};
+}
+consteval Q3WornItem own_plate(std::string_view place, std::string_view name) {
+  return {.class_name = place, .amount = own_armour(name)->points, .model = name};
+}
+}  // namespace own_detail
+
+inline constexpr Q3WornItem kQ3WornOwnItems[] = {
+    own_detail::own_plate("item_armor_shard", "armour_shard"),
+    own_detail::own_plate("item_armor_combat", "armour_light"),
+    own_detail::own_plate("item_armor_body", "armour_medium"),
+    own_detail::own_healing("item_health_small", "health_shard"),
+    own_detail::own_healing("item_health", "health_medium"),
+    own_detail::own_healing("item_health_large", "health_large"),
+    own_detail::own_healing("item_health_mega", "health_mega"),
+    own_detail::own_box("ammo_shells", OwnAmmoKind::shells, "shells_small"),
+    own_detail::own_box("ammo_grenades", OwnAmmoKind::rockets, "rockets_small",
+                        own_detail::kBothLaunchers[1]),
+    own_detail::own_box("ammo_rockets", OwnAmmoKind::rockets, "rockets_small",
+                        own_detail::kBothLaunchers[0]),
+    own_detail::own_box("ammo_lightning", OwnAmmoKind::cells, "cells_small"),
+    own_detail::own_found("weapon_shotgun", "double_shotgun"),
+    own_detail::own_found("weapon_grenadelauncher", "grenade_launcher"),
+    own_detail::own_found("weapon_rocketlauncher", "rocket_launcher"),
+    own_detail::own_found("weapon_lightning", "lightning_gun"),
+};
+inline constexpr Q3WornItems kQ3WornOwn{kOwnThings, Q3ArmourRule::pooled, kQ3WornOwnItems, 0};
 
 }  // namespace ge::classic

@@ -566,6 +566,42 @@ void worn_discharge(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) 
                             .hits = shot.hits});
 }
 
+// A weapon whose row says all of its shot (ours, `Q3Wear::by_row`): a missile leaves as the slot's
+// own does, at the row's speed, and a grenade of ours comes off a wall as this game's.
+void fire_by_row(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
+  using profiles::Fire;
+  const int32_t means = gc::q3_arm(weapon).means;
+  if (row.fire == Fire::pellets) {
+    const auto each = shot.hurts(static_cast<int32_t>(row.damage));
+    // The last shell alone fires one barrel of two.
+    const bool half = row.cost > 1 && shot.c.worn_spent < row.cost;
+    return worn_pellets(shot, shot.aim,
+                        {.count = half ? row.count * shot.c.worn_spent / row.cost : row.count,
+                         .across = row.spread,
+                         .up = row.spread,
+                         .reach = row.reach,
+                         .each = each},
+                        means);
+  }
+  if (row.fire == Fire::beam) {
+    if (row.splash > 0 && shot.by.water_level > 1) return worn_discharge(shot, row, weapon);
+    return worn_beam(shot, row, means);
+  }
+  if (row.fire != Fire::grenade && row.fire != Fire::rocket) return;
+  gc::Q3Missile thrown{};
+  thrown.damage = static_cast<int32_t>(row.damage);
+  thrown.blast = static_cast<int32_t>(row.splash);
+  thrown.radius = q3_row_blast(row);
+  thrown.life_ms = whole_ms(row.life);
+  thrown.falls = thrown.bounces = row.fire == Fire::grenade;
+  sh::Vec3f way = shot.aim.forward;
+  if (thrown.falls) {
+    way.z += gc::kQ3GrenadeLoft;
+    sh::normalize(way);
+  }
+  launch_worn(shot, weapon, flight(shot, shot.muzzle, way * row.reach, thrown.falls), thrown);
+}
+
 void fire_worn(Shot& shot, const profiles::WeaponRow& row, int32_t weapon) {
   using profiles::Fire;
   Q3Game& g = shot.g;
@@ -736,6 +772,7 @@ void q3_fire_weapon(Q3Game& g, Q3Ent& e) {
   if (worn != nullptr) {
     if (worn->fire != profiles::Fire::melee) ++shot.c.accuracy_shots;
     shot.hits = g.set.wear->hits;
+    if (g.set.wear->by_row) return fire_by_row(shot, *worn, weapon);
     return fire_worn(shot, *worn, weapon);
   }
   if (weapon != gc::kQ3Gauntlet && weapon != gc::kQ3GrapplingHook)

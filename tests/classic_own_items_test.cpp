@@ -4,7 +4,7 @@
 // marked on what heals and on nothing that protects.
 //
 // ge:summary Tests our own armour and health: every game's file, sizes, ground, triangles, glow
-// ge:keywords test own-items r_item_models vitals health armour shard stim mega pickup box glow
+// ge:keywords test own-items cr_items vitals health armour shard stim mega pickup box glow
 // ge:skill classic testing
 #include <algorithm>
 #include <cmath>

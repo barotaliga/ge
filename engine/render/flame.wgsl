@@ -30,6 +30,7 @@ struct GpuFlame {
 const kFlameLooks = 9u;      // looks through the gas, near; a far flame takes fewer
 const kFlameSheet = 0.07;    // the burning sheet's half width, of the field
 const kFlameReactive = 0.5;  // the new frame's share of the resolve over the gas at most
+const kFlameCover = 5.0;    // how much of what is behind it a bright gas hides (of its shown light^2)
 const kFlameFilm = 0.5;      // how fast each primary saturates past white
 const kFlameKnee = 0.4;      // the gas shows kFlameGlare x log2(1 + its light / this), in the
 const kFlameGlare = 0.38;    // picture's units (white is about 1): every doubling a step brighter
@@ -319,7 +320,11 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     discard;
   }
   var out: FragmentOut;
-  out.colour = vec4f(light, 0.6 * hide);
+  // The gas adds to what is behind it, but where it is bright itself it hides that too: over a wall
+  // lit nearly to white the sum would bleach the core to a pale pink.
+  let own = max(hue.r, max(hue.g, hue.b)) * squeezed;
+  let cover = 1.0 - exp(-kFlameCover * own * own);
+  out.colour = vec4f(light, max(0.6 * hide, cover));
   // Reactive, but not wholly: the resolve keeps about two frames of history over the gas (its
   // motion is slow beside a frame) without smearing the fire.
   out.motion = vec4f(0.0, 0.0, kFlameReactive * clamp(lum * 4.0 + hide, 0.0, 1.0), 0.0);

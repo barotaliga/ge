@@ -18,5 +18,5 @@ The armour and health (M126d) passed every sheet in a viewer, then three faults 
 Stage one spot an item in EVERY game before painting the second one. A script that reads the map's
 entities and picks clear places to stand saves the hunting.
 
-The lab's "before" side is the game's own look unless told otherwise: pass `--before="r_item_models
-<ours>"`, or the builder sees what the wall keeps from them.
+The lab's "before" side is the game's own look unless told otherwise: give it ours too (`--remix-items=se`),
+or the builder sees what the wall keeps from them.

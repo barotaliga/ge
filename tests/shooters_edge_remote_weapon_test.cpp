@@ -219,8 +219,10 @@ TEST(a_session_hears_the_predicted_shot_a_round_trip_before_the_server_s) {
 "origin" "-416 0 0"
 }
 )";
-  int heard_at[2] = {-1, -1};
-  for (int on = 0; on < 2; on++) {
+  // The third time the server plays with our own weapons (`cr_items se`), whose clocks are not
+  // Quake's: it says so, and nothing is predicted.
+  int heard_at[3] = {-1, -1, -1};
+  for (int on = 0; on < 3; on++) {
     ge::progs::Progs progs;
     std::string error;
     CHECK(sv::baseline_mod(progs, error));
@@ -245,6 +247,7 @@ TEST(a_session_hears_the_predicted_shot_a_round_trip_before_the_server_s) {
     sv::RulesRunner rules = sv::qc_runner_over(*qc);
     cn::QwServer server;
     CHECK(cn::qw_start(server, rules, st, cn::ServerConfig{}, error));
+    if (on == 2) cn::info_set(server.serverinfo, "cr_items", "se", cn::kServerInfoBytes);
     cn::Remote remote;
     cn::ClientConfig wc;
     wc.name = "window";
@@ -288,4 +291,5 @@ TEST(a_session_hears_the_predicted_shot_a_round_trip_before_the_server_s) {
   // three ticks.
   CHECK(heard_at[0] >= 8);
   CHECK(heard_at[1] >= 0 && heard_at[1] <= 4);
+  CHECK(heard_at[2] >= 8);
 }
