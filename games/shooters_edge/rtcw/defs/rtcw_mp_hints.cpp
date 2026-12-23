@@ -26,8 +26,8 @@ constexpr int32_t kShared = int32_t(RtcwHint::kBuild) + 1 - int32_t(kCampaignOnl
 
 int32_t rtcw_mp_hint_number(RtcwHint hint) {
   if (hint == RtcwHint::kDynamiteOnly) return rtcw_mp_hint_number(RtcwHint::kBreakable) + 1;
-  const auto* added = std::ranges::find(kAdded, hint);
-  if (added != kAdded.end()) return kShared + int32_t(added - kAdded.begin());
+  for (size_t i = 0; i < kAdded.size(); ++i)
+    if (kAdded[i] == hint) return kShared + int32_t(i);
   if (std::ranges::find(kCampaignOnly, hint) != kCampaignOnly.end()) return 0;
   const auto before = std::ranges::count_if(kCampaignOnly, [&](RtcwHint h) { return h < hint; });
   return int32_t(hint) - int32_t(before);
