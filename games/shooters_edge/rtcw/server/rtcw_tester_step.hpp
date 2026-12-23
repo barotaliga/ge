@@ -48,5 +48,8 @@ void rtcw_check_plan(const RtcwGameRules& r, RtcwTester& t);
 // Steps done are left behind.
 bool rtcw_step_under_way(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps,
                          RtcwTesterAim& to, int32_t& entity);
+// No way leads on, and he is back where his last ride began: he takes it again, and then goes on
+// with the step he was at. False when that is not so.
+bool rtcw_step_rides_again(RtcwTester& t, int32_t now, sh::Vec3f at);
 
 }  // namespace shooters_edge::server

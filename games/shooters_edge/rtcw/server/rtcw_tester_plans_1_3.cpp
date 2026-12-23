@@ -89,7 +89,7 @@ constexpr std::array<RtcwTesterStep, 10> kVillage1 = {{
     {Goal::kDrop, "endmapb", {-384, 4544, -54}},
 }};
 
-constexpr std::array<RtcwTesterStep, 21> kCrypt1 = {{
+constexpr std::array<RtcwTesterStep, 22> kCrypt1 = {{
     {Goal::kTrigger, "playergo", {}},
     {Goal::kTrigger, "action2", {}},
     {Goal::kTrigger, "action3", {}},
@@ -104,6 +104,7 @@ constexpr std::array<RtcwTesterStep, 21> kCrypt1 = {{
     {Goal::kPlace, "the bridge that gives way", {-128, -60, 24}},
     {Goal::kTrigger, "action6a", {}},
     {Goal::kTrigger, "action7", {}},
+    {Goal::kPlace, "the book", {716, -1520, -113}},  // no way out without it
     {Goal::kTrigger, "action8", {}},
     {Goal::kTrigger, "action8a", {}},
     {Goal::kTrigger, "action9", {}},

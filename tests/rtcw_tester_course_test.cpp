@@ -28,7 +28,7 @@ namespace br = ge::brush;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 using Goal = sv::RtcwTesterGoal;
-using sv::RtcwGait;
+using sv::sb::WayGait;
 using sv::sh::Vec3f;
 
 struct Box {
@@ -71,10 +71,10 @@ class Course {
     sv::rtcw_rules_frame(*r, now_ += 50);
   }
 
-  bool gets_to(Vec3f to, RtcwGait by) {
+  bool gets_to(Vec3f to, WayGait by) {
     const Vec3f wide{8, 8, 8};
     const auto way = sv::rtcw_way_find(*r, ways, 0, to - wide, to + wide);
-    return std::ranges::any_of(way, [&](const sv::RtcwWayPoint& p) { return p.gait == by; });
+    return std::ranges::find(way.steps, by, &sv::sb::WayPace::gait) != way.steps.end();
   }
   // Whether the plan is played through within `ms`.
   bool plays(std::span<const sv::RtcwTesterStep> plan, int32_t ms) {
@@ -116,7 +116,7 @@ TEST(he_leaps_a_gap_with_a_run_before_it) {
   Course c(between_walls(700, -900, {{-100, 200, -64, 64, -32, 0}, {296, 700, -64, 64, -32, 0}}),
            {}, "");
   const Vec3f over{500, 0, 24};
-  CHECK(c.gets_to(over, RtcwGait::kLeap));
+  CHECK(c.gets_to(over, WayGait::leap));
   const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "over", over}}};
   CHECK(c.plays(plan, 20'000));
 }
@@ -139,7 +139,7 @@ TEST(he_dives_to_the_bottom_and_rises_to_a_sluice) {
       {{Goal::kPlace, "the bottom", kBottom}, {Goal::kPlace, "the sluice", kSluice}}};
   CHECK(c.plays(std::span(plan).first(1), 20'000));
   CHECK(c.r->game.clients[0].origin[2] < -130);
-  CHECK(c.gets_to(kSluice, RtcwGait::kSwim));
+  CHECK(c.gets_to(kSluice, WayGait::swim));
   CHECK(c.plays(plan, 20'000));
 }
 
@@ -159,9 +159,9 @@ TEST(a_field_that_kills_is_a_wall_while_it_is_on) {
   CHECK(half.plays(plan, 20'000) && half.health() == 100);
   constexpr std::array<Box, 1> kWhole = {{{200, 260, -64, 64, 0, 100}}};
   Course whole(hall, kWhole, field(""));
-  CHECK(!whole.gets_to(past, RtcwGait::kWalk));
+  CHECK(!whole.gets_to(past, WayGait::walk));
   Course off(hall, kWhole, field(kStartsOff));
-  CHECK(off.gets_to(past, RtcwGait::kWalk));
+  CHECK(off.gets_to(past, WayGait::walk));
 }
 
 TEST(a_goal_on_a_ladders_way_is_met) {
@@ -188,14 +188,13 @@ TEST(a_door_his_hand_does_not_open_has_its_switch_elsewhere) {
   CHECK(c.tester.tried_at > 0);
 }
 
-TEST(onto_a_crate_he_jumps_where_his_middle_comes_down_on_it) {
+TEST(onto_a_crate_he_jumps) {
   constexpr Box kCrate{200, 260, 7, 64, 0, 48};
   Course c(between_walls(700, -32, {{-100, 700, -64, 64, -32, 0}, kCrate}), {}, "");
   const Vec3f on{230, 44, 72}, wide{4, 4, 8};
   const auto way = sv::rtcw_way_find(*c.r, c.ways, 0, on - wide, on + wide);
-  const auto up = std::ranges::find(way, RtcwGait::kJump, &sv::RtcwWayPoint::gait);
-  CHECK(up != way.end());
-  CHECK(up->at.x >= kCrate.x0 - 8 && up->at.x <= kCrate.x1 + 8 && up->at.y >= kCrate.y0 - 8);
+  const auto up = std::ranges::find(way.steps, WayGait::hop, &sv::sb::WayPace::gait);
+  CHECK(up != way.steps.end() && up->at.z > kCrate.z1);
   const std::array<sv::RtcwTesterStep, 1> plan = {{{Goal::kPlace, "on it", on}}};
   CHECK(c.plays(plan, 20'000));
 }

@@ -198,6 +198,15 @@ void say_doors(const sv::RtcwGameRules& r, std::vector<sv::RtcwDoorState>& was) 
   }
 }
 
+// What stands shut on the way to a place, the first he comes to first.
+void say_bars(const sv::RtcwGameRules& r, sv::RtcwWays& ways, sv::sh::Vec3f lo, sv::sh::Vec3f hi) {
+  for (const int32_t entity : sv::rtcw_way_bars(r, ways, 0, lo, hi)) {
+    const sv::RtcwSpEntity& e = r.game.sp[size_t(entity)];
+    std::printf("       shut off by %d %s %s\n", entity, e.class_name.c_str(),
+                e.target_name.c_str());
+  }
+}
+
 // Where the player can get to from where he is, everything that opens being open: each trigger of
 // his the level has, near or shut off, and what shuts off a way. For writing a level's plan.
 void say_ways(sv::RtcwGameRules& r) {
@@ -212,10 +221,11 @@ void say_ways(sv::RtcwGameRules& r) {
     const float by = user ? kBeside : 0;
     const sv::sh::Vec3f beside{by, by, by};
     const auto way = sv::rtcw_way_find(r, ways, 0, box.absmin - beside, box.absmax + beside);
-    std::printf("%s %4zu %4d %-20s name %s target %s at %.0f %.0f %.0f\n",
-                way.empty() ? "no way" : "way   ", way.size(), e.number, e.class_name.c_str(),
+    std::printf("%s %5.1f s %4d %-20s name %s target %s at %.0f %.0f %.0f\n",
+                way.found ? "way   " : "no way", way.seconds, e.number, e.class_name.c_str(),
                 e.target_name.c_str(), e.target.c_str(), double(box.absmin.x + box.absmax.x) / 2,
                 double(box.absmin.y + box.absmax.y) / 2, double(box.absmin.z));
+    if (!way.found) say_bars(r, ways, box.absmin - beside, box.absmax + beside);
   }
   for (int32_t i = 1; i < sv::kRtcwGameClients; ++i) {
     const int32_t cast = r.campaign.cast_in[size_t(i)];
@@ -223,16 +233,11 @@ void say_ways(sv::RtcwGameRules& r) {
     const sv::RtcwShared& box = r.game.ents[size_t(i)].r;
     const auto way = sv::rtcw_way_find(r, ways, 0, box.absmin, box.absmax);
     const sv::RtcwCampaignCast& c = r.campaign.casts[size_t(cast)];
-    std::printf("%s %4zu %4d %s %s team %d at %.0f %.0f %.0f\n", way.empty() ? "no way" : "way   ",
-                way.size(), i, c.name.c_str(), box.linked ? "awake" : "asleep", c.setup.team,
+    std::printf("%s %5.1f s %4d %s %s team %d at %.0f %.0f %.0f\n", way.found ? "way   " : "no way",
+                way.seconds, i, c.name.c_str(), box.linked ? "awake" : "asleep", c.setup.team,
                 double(box.origin.x), double(box.origin.y), double(box.origin.z));
   }
-  std::printf("%d places felt out\n", ways.felt);
-  for (const auto& [entity, at] : ways.stops)
-    std::printf("stopped by %d %s %s at %.0f %.0f %.0f\n", entity,
-                r.game.sp[size_t(entity)].class_name.c_str(),
-                r.game.sp[size_t(entity)].target_name.c_str(), double(at.x), double(at.y),
-                double(at.z));
+  std::printf("%zu places felt out\n", ways.known->memory.looks());
 }
 
 // The level under way, and the bot in it.
@@ -351,7 +356,7 @@ void say_place(const Play& p, size_t& step) {
       now, t.step, t.step < t.plan.size() ? std::string(t.plan[t.step].name).c_str() : "-",
       double(ps.origin[0]), double(ps.origin[1]), double(ps.origin[2]),
       ps.stats[gc::kRtcwStatHealth], ps.weapon, t.enemy, t.hunted, t.tries, t.wants, t.barred,
-      t.way_at, t.way.size(), double(to.x), double(to.y), double(to.z));
+      t.feet.next(), t.way.steps.size(), double(to.x), double(to.y), double(to.z));
   if (t.hunted < 0) return;
   const sv::sh::Vec3f prey = r.game.ents[size_t(t.hunted)].r.origin;
   std::printf("%6d hunts %d at %.0f %.0f %.0f\n", now, t.hunted, double(prey.x), double(prey.y),
@@ -361,7 +366,8 @@ void say_place(const Play& p, size_t& step) {
 void say_command(const Play& p, const gc::RtcwCommand& cmd) {
   const sv::RtcwTester& t = p.tester;
   const gc::RtcwPlayerState& ps = p.rules->game.clients[0];
-  const sv::RtcwWayPoint to = t.way_at < t.way.size() ? t.way[t.way_at] : sv::RtcwWayPoint{};
+  const sv::sb::WayPace to =
+      t.feet.next() < t.way.steps.size() ? t.way.steps[t.feet.next()] : sv::sb::WayPace{};
   std::printf(
       "%6d at %.0f %.0f %.0f to %.0f %.0f %.0f gait %d keys %d %d %d on %d view %.0f "
       "speed %.0f %.0f %.0f flags %x for %d fires %d gun %d spread %d health %d\n",

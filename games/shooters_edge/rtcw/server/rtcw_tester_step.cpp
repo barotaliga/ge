@@ -230,13 +230,26 @@ bool rtcw_step_under_way(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPl
       }
     }
     if (!done) return true;
-    t.step_ms.push_back(r.game.level_time);
+    if (t.goes_back_to == 0) t.step_ms.push_back(r.game.level_time);
     t.step_since = r.game.level_time;
     t.hunts_until = t.prey_health = 0;
     t.awake = t.there_since = -1;
     ++t.step;
+    if (s.goal == Goal::kRide && t.goes_back_to > 0) t.step = std::exchange(t.goes_back_to, 0);
   }
   return false;
+}
+
+bool rtcw_step_rides_again(RtcwTester& t, int32_t now, sh::Vec3f at) {
+  size_t ride = std::min(t.step, t.plan.size() - 1);
+  while (ride > 0 && t.plan[ride].goal != Goal::kRide) --ride;
+  if (ride == 0 || ride == t.step || !placed(t.plan[ride - 1])) return false;
+  const float began = t.plan[ride - 1].at.z, ended = t.plan[ride].at.z;
+  if (std::fabs(at.z - ended) < std::fabs(at.z - began)) return false;
+  if (t.goes_back_to == 0) t.goes_back_to = t.step;
+  t.step = ride - 1;
+  t.step_since = now;
+  return true;
 }
 
 }  // namespace shooters_edge::server
