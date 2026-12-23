@@ -34,12 +34,14 @@
 // ge:keywords classicenhance switches r_water r_lava r_slime r_flames r_shadows_live
 // ge:keywords bonfires r_bonfires sparks extras_births r_water_quality water-stop
 // ge:keywords r_heathaze r_fumes stir_extras extras_level_at heat-haze fumes
+// ge:keywords acid_extras hear_extras extras_liquid_near acid slime contacts corpse gib item
 // ge:skill render shooter classicenhance
 #pragma once
 
 #include <memory>
 #include <span>
 
+#include "audio/synth.hpp"
 #include "brush/app/bsp_air.hpp"
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/draw_data.hpp"
@@ -53,12 +55,14 @@
 #include "render/viewmodel.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
+#include "shooters_edge/client/acid_things.hpp"
 #include "shooters_edge/client/world_models.hpp"
 
 namespace shooters_edge::client {
 
 struct WorldExtras;
 struct LiquidHit;  // world_fx.hpp
+struct FxFrame;
 struct WorldExtrasDeleter {
   void operator()(WorldExtras* x) const;
 };
@@ -103,10 +107,12 @@ void prepare_extras(ge::gpu::Device& device, WorldExtras& x, const ge::brush::ap
 void set_extras_probe(ge::gpu::Device& device, WorldExtras& x, const wgpu::TextureView* cube);
 // Before prepare_extras: the players wading in lava or slime this frame (`models`' players and
 // `self`, the local player, when not null) stamped onto the surface they stand in (r_wade,
-// render/liquid_wade.hpp), at the frame's time `t_s`; and every other thing in `models` that
-// crossed a lava's or a slime's surface since the frame before (a ball of lava hurled out of it)
-// a plunge: a heave going out, a crater and a splash coming down.
-void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* self, double t_s);
+// render/liquid_wade.hpp), at the frame's time `t_s`, with the players a game draws itself
+// (`game_bodies`, FxFrame's); and every other thing in `models` that crossed a lava's surface since
+// the frame before (a ball of lava hurled out of it) a plunge: a heave going out, a crater and a
+// splash coming down.
+void wade_extras(WorldExtras& x, std::span<const Placed> models,
+                 std::span<const Placed> game_bodies, const Placed* self, double t_s);
 // THE WATER ROUND THE FIGURES (the modern look's water): every figure by a water body this frame
 // (`figures`, world_models.hpp's figure_boxes: the players, the local one among them, the monsters,
 // the gibs, the limp bodies), at `t_s`: one whose feet go through the surface opens a crater with
@@ -119,8 +125,22 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
 // Whether `at` (world m, a figure's origin) is within a few metres of a drawn water body's surface
 // (`x` a WorldExtras; figure_boxes' `near`).
 bool extras_water_near(const void* x, const double at[3]);
+// Whether `at` is by a drawn slime near enough the eye for the acid to take it, or by the water
+// (extras_water_near): figure_boxes' `near` for the frame's figures.
+bool extras_liquid_near(const void* x, const double at[3]);
+// THE THINGS IN THE SLIME (the modern look's, r_slime; acid_things.hpp), after wade_extras: every
+// figure by a slime near the eye (`figures`, extras_liquid_near: the bodies, limp or walking, the
+// gibs, the items, the shots in flight) and this frame's shots and blasts (acid_strikes.hpp, off
+// `fx`, and the game's `own`: materials_strikes) told to the acid at `t_s`; what goes through the
+// surface opens a crater in it and throws a crown of it.
+void acid_extras(WorldExtras& x, std::span<const FigureBox> figures, const FxFrame& fx,
+                 std::span<const LiquidStrike> own, double t_s);
+// The slime heard on `synth` (acid_ear.hpp), after prepare_extras; `on` false, or a world whose
+// extras are gone, falls silent. `dt` the frame's length, s.
+void hear_extras(WorldExtras& x, ge::audio::Synth& synth, const ge::render::FrameView& view,
+                 double dt, bool on, float volume);
 // This frame's rounds into the liquids (after wade_extras): a ring on the water where each went in,
-// a crater and its drops in lava or slime, at `t_s` (the frame's clock).
+// a crater and its drops in lava, at `t_s` (the frame's clock); a slime's are acid_extras'.
 void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s);
 // Before prepare_extras: this frame's stirs over the liquids round the bodies burning or fuming in
 // them (client/burning.hpp), and where one has just fallen into lava (its crust broken there at
@@ -139,8 +159,10 @@ void set_extras_flames(WorldExtras& x, bool on);
 double extras_level_at(const void* x, const double at[3]);
 // After prepare_extras: the bonfires' sparks since the last call, to `t_s`, appended to `out` for
 // the frame's particle pool (none when r_bonfires is off, or on the first call), and the drops
-// of this frame's splashes (wade_extras).
-void extras_births(WorldExtras& x, double t_s, std::vector<ge::render::Particle>& out);
+// of this frame's splashes (wade_extras, acid_extras) and those the acid spits. Returns how many
+// of the first appended came off the lava and the slime: the caller lights the cold ones by the
+// map's light where they fly, as it does the smoke.
+size_t extras_births(WorldExtras& x, double t_s, std::vector<ge::render::Particle>& out);
 // After prepare_extras: the water the held weapon dips into, for the view-model pass
 // (render/viewmodel.hpp's HeldLiquid): the drawn body over or round `eye` (m) whose surface is
 // within a metre under it, its level and optics, its veil at `lit` (the share of white the gun's

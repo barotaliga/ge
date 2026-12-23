@@ -36,7 +36,7 @@ constexpr Whole kWholes[] = {
      "How long blood stays on walls and floors, in seconds.",
      "0: none is left; more: that long (120 the default)"},
     {"cg_shadows", &RtcwEffects::shadows, "1", 0, 3,
-     "The soft shadow under everyone who stands on something.",
+     "The soft shadow under everyone who stands on something: 1. 2 and 3 draw none.",
      "0: none; 1: drawn (the default); 2, 3: none"},
     {"cg_coronas", &RtcwEffects::glows, "1", 0, 2, "The glow round a lamp you look towards.",
      "0: none; 1: near enough (cg_coronafardist; the default); 2: from any distance"},

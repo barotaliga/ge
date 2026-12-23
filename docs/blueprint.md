@@ -63,6 +63,9 @@ writes `wall_albedo.png`, `wall_normal.png`, `wall_orm.png` and `wall_height.png
 `ge texture bake` writes its own ([`textures.md`](textures.md) § The maps). Without `--material` the
 file's name is read (`GRASS1_2`, `metal5_4`), and a name that says nothing leaves it to the picture.
 
+In Quake, Quake II and Quake III: `r_upscaler 2` draws the walls and floors by it, once `enhance` has
+made them ([`classic-enhance.md`](classic-enhance.md) § The choice of upscaler).
+
 In code: `planes_of` (`maps.hpp`) reads RGBA8, `grow` (`draw.hpp`) does the work, `pack` gives RGBA8
 maps back. `GrowOptions::delight` takes the painted light out of the colour map, for a renderer
 whose own light should draw the bumps.
@@ -106,7 +109,8 @@ promises: joints sink, rivets stand out, the dither goes, tiling stays, the colo
 - It costs time: a texture of 256 x 256 grown 4 times takes about 7 seconds of one core and 280 MB,
   one of 64 x 64 under a second. The time goes with the texels, nearly all of it in the reader. It is
   work for a cache made once, not for a map's load.
-- It gives no glow map: which colours shine is the palette's knowledge, and the caller's.
+- It gives no glow map: which colours shine is the palette's knowledge, and the caller's (the
+  classic games take theirs from the kernel).
 
 ## Decisions
 
