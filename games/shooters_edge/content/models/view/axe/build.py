@@ -1,147 +1,164 @@
-# The axe's builder (held weapon 1): a bearded war axe. A curved ash haft swelling to a knob at
-# the butt and wrapped in leather where the hand holds it; a forged head through its eye, the
-# beard dropping below, the edge ground thin and polished, a square poll behind; steel langets
-# riveted down the haft under the head, and the haft's wedged end grain on top. Built upright
-# (+Z up, the edge toward -Y), then turned to how a hand holds it ready to chop: spun a little so
-# the blade's face shows, leant forward and in toward the middle of the view, and turned round
-# into the kit's frame (the edge toward +Y, away from the eye).
+# The axe's builder (held weapon 1), in the forge style (../../STYLE.md): the warden's bearded axe. A
+# wooden haft, its grip wound with leather like every gun's, rope under the head, a black iron wedge
+# of a blade ground bright along its edge with a plate riveted on each cheek, a square spike behind.
+# It takes no ammunition, so it carries no paint. Built upright (+Z up, the edge toward -Y), then turned to how a hand holds it
+# ready to strike: spun a little so the blade's face shows, leant forward and in toward the middle of
+# the view, and turned round into the kit's frame (the edge toward +Y, away from the eye).
 #
-# THE CLIP `fire` is the chop, led by the arm: the axe and the arm turn together about the right
+# THE CLIP `fire` is the blow, led by the arm: the axe and the arm turn together about the right
 # shoulder, raised and drawn out to the right, then brought down and across to strike low in front
 # of the view, and back to rest by the time the next blow may fall (refire 0.5 s); the body turns
 # into the blow and carries them. The wrist stays as it holds; the elbow bends by IK.
 #
-# ge:summary The axe's Blender builder: haft, leather wrap, bearded head, langets, the chop clip
-# ge:keywords shooters-edge axe melee builder blender bearded-axe haft leather langet chop clip
-# ge:skill held-weapons assets render
-
+# ge:summary The axe's Blender builder: the bearded axe's haft, grip, blade, plates and spike, the blow's clip
+# ge:keywords shooters-edge axe melee bearded-axe forge builder blender shaft blade spike clip
+# ge:skill held-weapons original-assets
 import math
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "..", "..")]
 
 from mathutils import Matrix  # noqa: E402
 
 import ge_asset  # noqa: E402
+import forge  # noqa: E402
 import weapon_kit as wk  # noqa: E402
 
-data, out = ge_asset.start()
-kit = wk.Kit(data, "axe")
-SIZE = 0.74  # drawn as a 0.75 m war axe, built as a 0.55 m hatchet
-kit.size = SIZE
-
-steel = wk.surface("forged_steel", (0.13, 0.13, 0.14), mottle=0.3, mottle_scale=25,
-                   streak=0.18, streak_axis="Y", streak_scale=500, wear=(0.42, 0.42, 0.44),
-                   wear_amount=0.55, chip_scale=80, cavity=0.6,
-                   zone=("Y", -0.118, -0.142, (0.62, 0.62, 0.64)))
-poll_steel = wk.surface("poll_steel", (0.15, 0.145, 0.145), mottle=0.35, mottle_scale=30,
-                        wear=(0.45, 0.44, 0.44), wear_amount=0.7, chip_scale=70, cavity=0.6)
-ash = wk.surface("ash", (0.42, 0.27, 0.13), grain=((0.15, 0.075, 0.028), 140.0, "Z"),
-                 mottle=0.14, wear=(0.55, 0.40, 0.24), wear_amount=0.35, cavity=0.5)
-end_grain = wk.surface("end_grain", (0.30, 0.18, 0.08), grain=((0.15, 0.08, 0.03), 140.0, "Z"),
-                       mottle=0.2, cavity=0.4)
-leather = wk.surface("leather", (0.085, 0.045, 0.025), mottle=0.25, mottle_scale=40,
-                     streak=0.12, streak_axis="Z", wear=(0.19, 0.11, 0.06), wear_amount=0.45,
-                     chip_scale=120, cavity=0.75)
-brass = wk.surface("brass", (0.50, 0.33, 0.10), mottle=0.2, wear=(0.85, 0.68, 0.35),
-                   wear_amount=0.6, cavity=0.5)
-
-UP = (math.pi / 2, 0, 0)  # a loft along Y stood up along Z
-
-# The haft: oval (deeper toward the edge), curved toward the blade at the butt, a knob below.
-haft = []
-for z, rx, ry, bend in ((0.000, 0.016, 0.020, 0.010), (0.006, 0.0185, 0.0235, 0.010),
-                        (0.018, 0.0175, 0.022, 0.009), (0.035, 0.0150, 0.0195, 0.008),
-                        (0.120, 0.0140, 0.0185, 0.005), (0.260, 0.0132, 0.0176, 0.002),
-                        (0.420, 0.0130, 0.0172, 0.000), (0.560, 0.0136, 0.0180, 0.000),
-                        (0.640, 0.0146, 0.0192, 0.000), (0.716, 0.0146, 0.0192, 0.000)):
-    haft.append((z, 0.0, bend, rx, ry))
-kit.loft("haft", haft, ash, sides=28, rot=UP)
-kit.loft("end_grain", [(0.716, 0, 0, 0.0146, 0.0192), (0.719, 0, 0, 0.0128, 0.0174)], end_grain,
-         sides=28, rot=UP)
-kit.box("wedge", (0.003, 0.030, 0.006), (0, 0, 0.718), poll_steel, bevel=0.0005)
-
-# The leather wrap where the hand holds: a ridged sleeve, a ridge a turn of the thong.
-wrap = []
-z, turns = 0.040, 22
-for i in range(turns * 2 + 1):
-    zz = 0.040 + (0.205 - 0.040) * i / (turns * 2)
-    t = (zz - 0.035) / (0.120 - 0.035)
-    rx = 0.0150 + (0.0140 - 0.0150) * min(1.0, t) if zz < 0.12 else 0.0140 - 0.00006 * (zz - 0.12) / 0.01
-    ry = rx * 1.32
-    grow = 0.0024 if i % 2 else 0.0010
-    bend = 0.008 - 0.003 * min(1.0, (zz - 0.035) / 0.085)
-    wrap.append((zz, 0.0, max(bend, 0.004), rx + grow, ry + grow))
-kit.loft("wrap", wrap, leather, sides=28, rot=UP)
-for zz in (0.034, 0.211):
-    kit.loft("wrap_end_%d" % int(zz * 1000),
-             [(zz - 0.004, 0, 0.006, 0.0172, 0.0222), (zz + 0.004, 0, 0.006, 0.0172, 0.0222)],
-             leather, sides=28, bevel=0.0012, rot=UP)
-
-# The head: a bearded blade seen from its side (Y forward-back, Z up), thinning to the edge.
-head = [(0.046, 0.632), (0.052, 0.640), (0.052, 0.702), (0.046, 0.710), (0.020, 0.713),
-        (-0.020, 0.713), (-0.060, 0.717), (-0.100, 0.727), (-0.132, 0.741), (-0.150, 0.745),
-        (-0.158, 0.728), (-0.162, 0.690), (-0.162, 0.640), (-0.157, 0.592), (-0.146, 0.548),
-        (-0.130, 0.514), (-0.114, 0.520), (-0.090, 0.546), (-0.064, 0.582), (-0.042, 0.612),
-        (-0.026, 0.627), (0.020, 0.629)]
-
-
-def head_width(y, z):
-    if y > -0.028:
-        return 0.040 if y < 0.030 else 0.034  # the eye's cheeks, then the poll
-    k = min(1.0, (-0.028 - y) / (0.162 - 0.028))
-    return 0.040 + (0.004 - 0.040) * k ** 0.8
-
-
-kit.prism("head", head, 0.040, steel, bevel=0.0012, width_at=head_width)
-kit.box("poll_face", (0.034, 0.004, 0.068), (0, 0.053, 0.671), poll_steel, bevel=0.0012)
-
-# Langets down the haft front and back, riveted through.
-for side, y in (("front", -0.0205), ("back", 0.0205)):
-    kit.box("langet_" + side, (0.011, 0.003, 0.095), (0, y, 0.585), poll_steel, bevel=0.0007,
-            taper=None)
-    for zz in (0.556, 0.600):
-        kit.screw("rivet_%s_%d" % (side, int(zz * 1000)), (0, y + (-0.0015 if y < 0 else 0.0015), zz),
-                  brass, r=0.0032, axis="-Y" if y < 0 else "Y", depth=0.0018)
-# The maker's rivet through the cheek, both sides.
-for sx in (1, -1):
-    kit.screw("cheek_rivet_%d" % (sx + 1), (sx * 0.0200, 0.000, 0.671), brass, r=0.0042,
-              axis="X" if sx > 0 else "-X", depth=0.0016)
+SIZE = 0.74  # drawn as a 0.75 m axe, built as a 0.55 m one
+UP = (math.pi / 2, 0, 0)  # a hull along Y stood up along Z: its z is then minus Y
 
 # Held ready: spun so the blade's face shows, leant forward and in toward the view's middle.
 HOLD = (Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(0.36, 4, "Y") @
         Matrix.Rotation(0.22, 4, "X") @ Matrix.Rotation(0.55, 4, "Z"))
 
-# The right hand round the wrap, the knuckles out to the right and forward (the built frame: right
-# is -X, away -Y, before HOLD turns it round); its elbow out to the right and down.
-kit.hand("r", centre=(0.0, 0.006 * SIZE, 0.115 * SIZE), axis=(0, -0.08, 1),
-         knuckles=(-1, -0.55, 0), grip_r=0.019 * SIZE, pole=(1.0, -0.3, -1.0))
 
-# The chop, about the hand on the wrap.
-# The axe swings with the arm about the right shoulder, and the body (the torso) carries both.
-kit.groups["body"]["pivot"] = "shoulder_r"
-kit.groups["body"]["parent"] = "torso"
-kit.clip("fire", {
-    # About the shoulder (x right, y away, z up): raised and drawn out to the right, then brought
-    # down and across to the left to strike low in front, the elbow reaching through it, and back.
-    "body": [
-        (0.00, (0, 0, 0), (0, 0, 0)),
-        (0.09, (0.00, -0.02, 0.01), (0.10, 0.04, -0.06)),
-        (0.18, (0.00, 0.04, -0.01), (-0.17, -0.08, 0.22)),
-        (0.25, (0.00, 0.04, -0.015), (-0.21, -0.10, 0.25)),
-        (0.35, (0.00, 0.02, -0.01), (-0.09, -0.04, 0.11)),
-        (0.48, (0, 0, 0), (0, 0, 0)),
-    ],
-    # The body turns into the blow: back to the right on the draw, round to the left and down
-    # through the strike.
-    "torso": [
-        (0.00, (0, 0, 0), (0, 0, 0)),
-        (0.09, (0.01, -0.02, 0.01), (0.02, 0, -0.10)),
-        (0.20, (-0.02, 0.03, -0.02), (-0.06, 0, 0.14)),
-        (0.32, (-0.01, 0.02, -0.01), (-0.03, 0, 0.07)),
-        (0.48, (0, 0, 0), (0, 0, 0)),
-    ],
-})
+# The edge from its horn to its beard (y, z), and how deep the stone has ground it back from there.
+EDGE = [(-0.141, 0.772), (-0.155, 0.730), (-0.163, 0.680), (-0.164, 0.630), (-0.158, 0.580),
+        (-0.146, 0.532), (-0.127, 0.498)]
+GROUND = (0.004, 0.017, 0.023, 0.025, 0.023, 0.017, 0.004)
+NICKS = {7: 0.0026, 16: 0.0017, 24: 0.0034, 25: 0.0012, 34: 0.0020}  # which step, how deep, m
 
-kit.finish("axe", out, turn=HOLD)
+
+def edge_lines(light):
+    """The edge and the line its bevel starts at, as smooth curves: [(y, z)] each, horn to beard."""
+    per = 1 if light else 7
+    outer, inner = [], []
+    for i in range(len(EDGE) - 1):
+        a, b, c, d = (EDGE[min(max(i + k, 0), len(EDGE) - 1)] for k in (-1, 0, 1, 2))
+        for step in range(per):
+            t = step / per
+            p = [0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t +
+                        (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3) for k in (0, 1)]
+            deep = GROUND[i] + (GROUND[i + 1] - GROUND[i]) * t
+            nick = 0.0 if light else NICKS.get(i * per + step, 0.0)
+            outer.append((p[0] + nick, p[1]))
+            inner.append((p[0] + deep, p[1] + (0.640 - p[1]) * 0.03))
+    outer.append(EDGE[-1])
+    inner.append((EDGE[-1][0] + GROUND[-1], EDGE[-1][1] + (0.640 - EDGE[-1][1]) * 0.03))
+    return outer, inner
+
+
+def head_width(y, z):
+    """The blade's thickness at a point of its outline: the socket's cheeks, then a wedge that thins
+    outward to where its bevel starts."""
+    k = min(1.0, max(0.0, (math.hypot(y, z - 0.640) - 0.050) / 0.090))
+    return 0.034 + (0.0105 - 0.034) * k ** 0.80
+
+
+def parts(kit):
+    s = forge.Forge(kit)
+    # Black from the fire, and bright where the stone has been.
+    black = wk.surface("black_steel", forge.IRON, mottle=0.30, mottle_scale=30, wear=forge.BARE,
+                       wear_amount=0.75, wear_width=0.0035, chip_scale=80, cavity=0.60, rough=0.42,
+                       metal=1.0, bare=(0.24, 1.0), scratch=0.6, dents=0.0024,
+                       rust=(forge.RUST, 0.45), grime=0.50)
+    ground = wk.surface("ground_steel", (0.44, 0.425, 0.40), mottle=0.22, mottle_scale=60,
+                        streak=0.30, streak_axis="Y", streak_scale=900.0, wear=(0.66, 0.64, 0.60),
+                        wear_amount=0.60, wear_width=0.0016, chip_scale=160, cavity=0.40, rough=0.27,
+                        metal=1.0, bare=(0.15, 1.0), scratch=0.9, rust=(forge.RUST, 0.16),
+                        grime=0.22)
+    s.hull("shaft", [(0.206, 0, 0, 0.0125, 0.0170, 0.006), (0.360, 0.001, 0, 0.0118, 0.0160, 0.006),
+                     (0.500, 0, 0, 0.0132, 0.0174, 0.006), (0.740, 0, 0, 0.0135, 0.0180, 0.006)],
+           s.timber("Z"), rot=UP)
+    rings = [(0.012, 0, 0, 0.0150, 0.0200, 2.6)]
+    for i in (0, 14) if kit.light else range(15):
+        grow = 0.0010 * math.sin(i * 1.3)
+        rings.append((0.018 + i * 0.0135, 0, 0, 0.0155 + grow, 0.0205 + grow, 2.6))
+    kit.loft("grip", rings, s.wound, sides=20, rot=UP)
+    s.hull("butt", [(-0.006, 0, 0, 0.0170, 0.0220, 0.007), (0.014, 0, 0, 0.0190, 0.0240, 0.008)],
+           s.steel, rot=UP)
+    s.hull("grip_ring", [(0.208, 0, 0, 0.0180, 0.0230, 0.008), (0.222, 0, 0, 0.0180, 0.0230, 0.008)],
+           s.iron, bevel=0.0018, rot=UP)
+    s.lashing("cord", 0.524, 0.566, 0, 0.0170, 0.0184, 0.006, rot=UP)
+    # The head: the socket, the wedge, the spike.
+    s.hull("socket", [(0.572, 0, 0, 0.0215, 0.0290, 0.009), (0.728, 0, 0, 0.0215, 0.0290, 0.009)],
+           s.iron, rot=UP)
+    outer, inner = edge_lines(kit.light)
+    kit.prism("blade", [(-0.022, 0.600), (-0.022, 0.704), (-0.055, 0.708), (-0.092, 0.728)] + inner +
+              [(-0.104, 0.556), (-0.078, 0.584), (-0.050, 0.596)], 0.034, black, bevel=0.0,
+              width_at=head_width)
+    lip = set(inner)
+    kit.prism("edge", outer + inner[::-1], 0.0105, ground, bevel=0.0,
+              width_at=lambda y, z: 0.0105 if (y, z) in lip else 0.0009)
+    # The langets: a strap of the head's iron down each side of the haft, so a blow does not break it.
+    for side in (-1, 1):
+        kit.prism("langet_%d" % side, [(-0.0080, 0.420), (0.0, 0.408), (0.0080, 0.420),
+                                       (0.0080, 0.580), (-0.0080, 0.580)], 0.0040, s.iron,
+                  x=side * 0.0148, bevel=0.0010)
+        for z in (0.430, 0.500):
+            s.rivet("langet_rivet_%d_%d" % (side, int(z * 1000)), (side * 0.0168, 0, z),
+                    "X" if side > 0 else "-X")
+    for side in (-1, 1):
+        kit.prism("cheek_%d" % side, [(0.012, 0.610), (0.012, 0.690), (0.004, 0.698),
+                                      (-0.044, 0.698), (-0.062, 0.684), (-0.062, 0.616),
+                                      (-0.044, 0.602), (0.004, 0.602)], 0.012, s.iron,
+                  x=side * 0.0195, bevel=0.0018)
+        axis = "X" if side > 0 else "-X"
+        for y, z in ((0.000, 0.626), (0.000, 0.674), (-0.046, 0.650)):
+            s.rivet("cheek_rivet_%d_%d" % (side, int(z * 1000)), (side * 0.0255, y, z), axis)
+    kit.prism("spike", [(0.026, 0.622), (0.058, 0.630), (0.120, 0.646), (0.120, 0.654),
+                        (0.058, 0.670), (0.026, 0.678)], 0.030, s.steel, bevel=0.0014,
+              width_at=lambda y, _z: 0.030 if y < 0.03 else 0.030 - 0.026 * (y - 0.03) / 0.09)
+
+
+def hold(kit):
+    # The right hand round the grip, the knuckles out to the right and forward (the built frame:
+    # right is -X, away -Y, before HOLD turns it round); its elbow out to the right and down.
+    kit.hand("r", centre=(0.0, 0.0, 0.115 * SIZE), axis=(0, 0, 1), knuckles=(-1, -0.55, 0),
+             grip_r=0.019 * SIZE, pole=(1.0, -0.3, -1.0))
+    # The axe swings with the arm about the right shoulder, and the body (the torso) carries both.
+    kit.groups["body"]["pivot"] = "shoulder_r"
+    kit.groups["body"]["parent"] = "torso"
+    kit.clip("fire", {
+        # About the shoulder (x right, y away, z up): raised and drawn out to the right, then
+        # brought down and across to the left to strike low in front, the elbow reaching through
+        # it, and back.
+        "body": [
+            (0.00, (0, 0, 0), (0, 0, 0)),
+            (0.09, (0.00, -0.02, 0.01), (0.10, 0.04, -0.06)),
+            (0.18, (0.00, 0.04, -0.01), (-0.17, -0.08, 0.22)),
+            (0.25, (0.00, 0.04, -0.015), (-0.21, -0.10, 0.25)),
+            (0.35, (0.00, 0.02, -0.01), (-0.09, -0.04, 0.11)),
+            (0.48, (0, 0, 0), (0, 0, 0)),
+        ],
+        # The body turns into the blow: back to the right on the draw, round to the left and down
+        # through the strike.
+        "torso": [
+            (0.00, (0, 0, 0), (0, 0, 0)),
+            (0.09, (0.01, -0.02, 0.01), (0.02, 0, -0.10)),
+            (0.20, (-0.02, 0.03, -0.02), (-0.06, 0, 0.14)),
+            (0.32, (-0.01, 0.02, -0.01), (-0.03, 0, 0.07)),
+            (0.48, (0, 0, 0), (0, 0, 0)),
+        ],
+    })
+
+
+if __name__ == "__main__":
+    data, out = ge_asset.start()
+    kit = wk.Kit(data, "axe")
+    kit.size = SIZE
+    parts(kit)
+    hold(kit)
+    kit.finish("axe", out, turn=HOLD)

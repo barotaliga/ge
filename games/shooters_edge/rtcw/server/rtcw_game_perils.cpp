@@ -158,7 +158,7 @@ void scald(RtcwGameRules& r, int32_t slot, bool suited) {
   rtcw_harm(r, {.target = slot,
                 .damage = kByDepth * p.depth,
                 .cause = cause_of(r, gc::kRtcwDeathLava, gc::kRtcwMpDeathLava)});
-  cry(r, slot, "sound/world/hurt_me.wav");
+  if (r.game.single()) cry(r, slot, "sound/world/hurt_me.wav");
   // The player's own cry sets when it next hurts; nothing shows a character's wounds.
   if (is_cast(r, slot)) w.quiet_until = now + kAgainMs;
 }
@@ -181,6 +181,7 @@ void land(RtcwGameRules& r, int32_t slot, const Fall& fall, bool slick) {
     ps.move_flags |= gc::kRtcwFlagTimeKnockback;
     std::fill(std::begin(ps.velocity), std::end(ps.velocity), 0.0f);
   }
+  if (!r.game.single() && (r.set.play_flags & kRtcwPlaySoftFalls) != 0) return;
   r.wounds[size_t(slot)].quiet_until = r.game.level_time + kQuietMs;
   rtcw_harm(r, {.target = slot,
                 .damage = fall.harm,

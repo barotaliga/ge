@@ -63,10 +63,11 @@ using RtcwSolids = ge::gen3::SolidWorld<RtcwAheadGame<kRelease>>;
 template <RtcwRelease kRelease>
 struct RtcwAhead : ge::gen3::RunAhead<RtcwAheadGame<kRelease>> {
   ge::classic::RtcwMoveRules rules{.release = kRelease};  // as the server told them
-  bool reloads = true;         // the player's own setting, as the server was told it
-  int32_t fixed_ms = 0;        // its moves are cut into this; 0: whole
-  bool items = true;           // what he walks over is taken before the server says so
-  std::vector<int32_t> taken;  // by the last step's guess: entity numbers
+  bool reloads = true;                    // the player's own setting, as the server was told it
+  int32_t fixed_ms = 0;                   // its moves are cut into this; 0: whole
+  bool silent = false, no_clips = false;  // the server's settings
+  bool items = true;                      // what he walks over is taken before the server says so
+  std::vector<int32_t> taken;             // by the last step's guess: entity numbers
 };
 
 // One drawn frame of it (gen3's `run_ahead_step`).

@@ -127,7 +127,12 @@ void go_to_pieces(RtcwGameRules& r, RtcwBreakable& b, int32_t user) {
 }
 
 void use(RtcwGameRules& r, RtcwBreakable& b, int32_t user) {
-  if (b.state == RtcwBreakState::kWhole) go_to_pieces(r, b, user);
+  if (b.state == RtcwBreakState::kWhole) {
+    // A match's objective goes this way, and its script says who won by it. The campaign's scripts
+    // hear only of one broken by harm.
+    if (!r.game.single()) r.campaign.things.push_back({b.entity, RtcwEntityEvent::kDeath, {}});
+    go_to_pieces(r, b, user);
+  }
   if (b.state != RtcwBreakState::kUnseen) return;
   b.state = RtcwBreakState::kWhole;
   g3::space_link(r.space, r.game.ents[size_t(b.entity)]);
@@ -224,7 +229,7 @@ bool rtcw_break_frail(const RtcwGameRules& r, int32_t entity) {
 bool rtcw_break_harm(RtcwGameRules& r, int32_t entity, int32_t attacker, int32_t damage,
                      int32_t cause, int32_t with) {
   RtcwBreakable* b = find(r.breaks, entity);
-  // What eases an explosive for the player eases it for the furniture.
+  // What eases an explosive for the campaign's player eases it for the furniture; a match has none.
   const int32_t eased =
       std::max(r.game.single() ? gc::rtcw_sp_eased(damage, cause, r.game.skill) : damage, 1);
   if (!b)
@@ -260,17 +265,17 @@ void rtcw_use_named(RtcwGameRules& r, std::string_view name, int32_t by, int32_t
   for (size_t n = 0; n < r.game.sp.size(); ++n) {
     const RtcwSpEntity& e = r.game.sp[n];
     if (e.number >= 0 && e.number != by && g3::same_word(e.target_name, named))
-      rtcw_use_entity(r, e.number, user);
+      rtcw_use_entity(r, e.number, user, by);
     if (by >= 0 && r.game.sp[size_t(by)].number < 0) return;
   }
 }
 
-void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user) {
+void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user, int32_t by) {
   const RtcwSpEntity& e = r.game.sp[size_t(entity)];
   if (RtcwBreakable* b = find(r.breaks, entity)) {
     use(r, *b, user);
   } else if (rtcw_door_of(r.door_parts, entity)) {
-    r.breaks.doors.push_back({entity, user, r.breaks.manner});
+    r.breaks.doors.push_back({entity, user, r.breaks.manner, by});
   } else if (e.spawn == kRtcwSpawnTargetEffect) {
     effect(r, e, user);
   } else if (rtcw_item_use(r, entity) || rtcw_mounted_use(r, entity) ||

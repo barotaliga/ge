@@ -1,15 +1,14 @@
-// A match read off its server, told as frames, and watched again (rtcw_tv.hpp).
+// Where a watched player is, and the names in a recorded match (rtcw_tv.hpp).
 //
-// ge:summary A Return to Castle Wolfenstein match read off its server for the broadcast, and back
-// ge:keywords rtcw tv broadcast capture audience watcher instantiate rtcwmpendgame
+// ge:summary A recorded Return to Castle Wolfenstein match: a player's place, its button names
+// ge:keywords rtcw tv broadcast watcher watch-place command-names instantiate rtcwmpendgame
 // ge:skill net replay gen3
 // ge:test tests/rtcw_tv_test.cpp
 #include "shooters_edge/rtcw/net/rtcw_tv.hpp"
 
-#include <algorithm>
 #include <span>
 #include <string>
-#include <utility>
+#include <vector>
 
 #include "gen3/tv_impl.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
@@ -18,31 +17,13 @@ namespace shooters_edge::net {
 
 namespace gc = ge::classic;
 namespace g3 = ge::gen3;
-using Seen = g3::TvEntity<RtcwMpEndGame>;
 
 namespace {
 
-// Whom an entity is told with, by the flags the pick goes by.
-void set_audience(const g3::PickEnt& e, Seen& to) {
-  constexpr g3::PickFlags kFlags = RtcwMpServe::kPick.flags;
-  if ((e.flags & kFlags.to_one) != 0)
-    to.audience = g3::TvFor::only;
-  else if ((e.flags & kFlags.to_all_but_one) != 0)
-    to.audience = g3::TvFor::all_but;
-  else
-    return;
-  to.client = uint8_t(std::clamp(e.single_client, 0, kRtcwMaxClients - 1));
-}
-
-const RtcwTvState& kept(const void* watch) { return *static_cast<const RtcwTvState*>(watch); }
-
-bool take(void* watch, std::span<const uint8_t> bytes, std::string& error) {
-  return g3::tv_read(*static_cast<RtcwTvState*>(watch), bytes, error);
-}
-
 void place(const void* watch, int slot, server::WatchPlace& out) {
-  if (slot < 0 || slot >= kRtcwMaxClients || !kept(watch).players[size_t(slot)].present) return;
-  const gc::RtcwPlayerState& ps = kept(watch).players[size_t(slot)].state;
+  const auto& players = static_cast<const RtcwTvState*>(watch)->players;
+  if (slot < 0 || slot >= kRtcwMaxClients || !players[size_t(slot)].present) return;
+  const gc::RtcwPlayerState& ps = players[size_t(slot)].state;
   // The fallen who wait for their side's next wave are in the match and have no body.
   const bool waits = (ps.move_flags & gc::kRtcwFlagLimbo) != 0;
   const bool body = ps.move_type == gc::kRtcwMoveNormal || ps.move_type == gc::kRtcwMoveDead;
@@ -57,73 +38,10 @@ void place(const void* watch, int slot, server::WatchPlace& out) {
 
 }  // namespace
 
-void rtcw_tv_look(RtcwMpServe& serve, RtcwTvState& out) {
-  // From nothing each time: a player or thing gone leaves none of its bits behind.
-  std::ranges::fill(out.players, g3::TvPlayer<RtcwMpEndGame>{});
-  std::ranges::fill(out.entities, Seen{});
-  out.lines.clear();
-  out.server_time = serve.time;
-  out.strings = serve.serve_end().game.strings;
-  out.strings.resize(g3::kConfigStringsOf<RtcwMpRecords>);
-  if (!serve.running) return;
-  const int seats = std::min(serve.rules_seats(), kRtcwMaxClients);
-  for (int slot = 0; slot < seats; ++slot)
-    if (serve.rules_has(slot)) out.players[size_t(slot)] = {true, serve.rules_player(slot)};
-  // The last number is the wire's word for the end of a list.
-  const int most = std::min(serve.rules_entity_count(), int(out.entities.size()) - 1);
-  for (int n = 0; n < most; ++n) {
-    const g3::PickEnt e = serve.rules_pick(n);
-    if (!e.linked || (e.flags & RtcwMpServe::kPick.flags.to_nobody) != 0) continue;
-    Seen& to = out.entities[size_t(n)];
-    to = {.present = true, .state = serve.rules_state(n)};
-    to.state.number = n;
-    set_audience(e, to);
-  }
-}
-
-void rtcw_tv_frame(RtcwTv& tv, RtcwMpServe& serve, std::vector<uint8_t>& out) {
-  if (!tv.on) return;
-  const bool stepped = !serve.running || serve.time != tv.told.server_time;
-  if (!stepped) {
-    g3::tv_write_same(out);
-    return;
-  }
-  rtcw_tv_look(serve, tv.next);
-  for (server::RtcwClientText& line : std::exchange(serve.told, {}))
-    tv.next.lines.push_back({line.client, std::move(line.text)});
-  g3::tv_write_frame(tv.told, tv.next, out);
-  std::swap(tv.told, tv.next);
-}
-
-void rtcw_tv_keyframe(RtcwTv& tv, RtcwMpServe& serve, std::vector<uint8_t>& out) {
-  if (!std::exchange(tv.on, true)) {
-    serve.keep_told = true;
-    rtcw_tv_look(serve, tv.told);
-  }
-  // As the last frame left it: the frames that follow go on from there.
-  g3::tv_write_keyframe(tv.told, out);
-}
-
-void rtcw_tv_player_view(RtcwMpServe& serve, int player, std::vector<uint8_t>& out) {
-  RtcwTvState now, given;
-  rtcw_tv_look(serve, now);
-  // Through the stream and back: it has one zero where a number may be a minus zero.
-  std::vector<uint8_t> whole;
-  std::string error;
-  g3::tv_write_keyframe(now, whole);
-  if (g3::tv_read(given, whole, error)) g3::tv_view(given, player, out);
-}
-
 server::WatchPlaceFn rtcw_watch_place() { return place; }
 
 void rtcw_tv_watch_hooks(ge::server::ServerGame& game) {
-  game.watch_open = []() -> void* { return new RtcwTvState; };
-  game.watch_close = [](void* watch) { delete static_cast<RtcwTvState*>(watch); };
-  game.watch_keyframe = game.watch_frame = take;
-  game.watch_players = [](const void* watch) { return g3::tv_players(kept(watch)); };
-  game.watch_view = [](const void* watch, int player, std::vector<uint8_t>& out) {
-    g3::tv_view(kept(watch), player, out);
-  };
+  g3::tv_watch_hooks<RtcwMpEndGame>(game);
   // The command's eight buttons, then its eight weapon buttons (rtcw_serve.cpp keeps them so).
   game.command_buttons =
       "attack talk use_holdable gesture walking sprint activate any attack2 zoom quick_grenade "

@@ -54,6 +54,7 @@
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/material_draw.hpp"
+#include "brush/lamp_flares.hpp"
 #include "brush/map.hpp"
 #include "gpu/device.hpp"
 #include "render/frame.hpp"
@@ -62,6 +63,7 @@
 #include "render/xray.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/enhance/hologram.hpp"
+#include "shooters_edge/client/figure_box.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -79,6 +81,7 @@ namespace ge::classic {
 struct OwnFigure;  // classic/own_figure.hpp
 struct OwnItem;    // classic/own_items.hpp
 struct OwnItems;
+struct OwnWeapons;  // classic/own_weapons.hpp
 }  // namespace ge::classic
 
 namespace shooters_edge::client {
@@ -159,6 +162,12 @@ struct Placed {
 
 // A player's box, map units above and below his origin: the warp's dissolve spans it.
 inline constexpr float kBoxLowUnits = -24, kBoxHighUnits = 32;
+
+// THE LIGHT ON A MATERIAL (a held weapon's or a worn skin's with has_material). Its colours are
+// what it is made of, as seen under full light, where a classic skin has its own light painted in
+// and is meant to be shown up to twice as bright. At those levels black iron would turn silver. So
+// its light shows as it adds up to kMaterialKnee, and past it eases toward kMaterialMost.
+inline constexpr float kMaterialKnee = 0.7f, kMaterialMost = 1.2f;
 
 // THE EFFECTS' OWN MODELS: what the classic client draws for a temporary entity, loaded by the
 // window after the server's list whether the program precached them or not (a pack without one
@@ -297,6 +306,9 @@ struct ModelLoad {
   // A figure of our own drawn for Quake's players and all that is made from it (r_player_model,
   // shooters_edge/classic/own_figure.hpp); null: the game's own. Kept past the read.
   const ge::classic::OwnFigure* own_figure = nullptr;
+  // Our own weapons and ammunition boxes in the place of Quake's on the floor and in the players'
+  // hands (r_weapon_models, shooters_edge/classic/own_weapons.hpp); null: the game's own.
+  const ge::classic::OwnWeapons* own_weapons = nullptr;
   // Our own armour and health drawn in the game's places (r_item_models,
   // shooters_edge/classic/own_items.hpp); null: the game's own. Kept past the read.
   const ge::classic::OwnItems* own_items = nullptr;
@@ -354,10 +366,10 @@ struct ModelKind {
   // Quake II's player figure (`players/<folder>/tris.md2`) or a weapon carried on it
   // (`#<file>`, its file in the figure's folder, `carried`): drawn in each player's own look.
   bool figure = false;
-  std::vector<bool> resting;  // a player's figure: each frame a body lies still on (a death's last)
   // A second-game figure's folder's plain `weapon.md2` (an index into the figure kinds): what it
   // carries under cl_vwep 0; kNone: none.
   uint32_t plain = kNone;
+  std::vector<bool> resting;  // a player's figure: each frame a body lies still on (a death's last)
   std::string carried;
   // Drawn for Quake's players (a `model` naming its folder): the frame of its own drawn
   // for each frame of the game's figure, by the frames' names (app/figure_frames.hpp); empty: the
@@ -365,14 +377,14 @@ struct ModelKind {
   std::vector<int> frame_map;
   // The skin-only model its picture is in: a weapon of a figure's folder, a model a figure of
   // our own stands in for (ModelLoad::own_figure: one picture for them all), or an item of our own
-  // (ModelLoad::own_items: one a group of items).
+  // (ModelLoad::own_items: one a group of items; ::own_weapons).
   uint32_t worn = ~0u;
   // A Quake player's figure from another game: its folder's `weapon.md2` (an index into the
   // figure kinds, in its own picture), drawn in its hand on the same frame; kNone: none.
   uint32_t held = kNone;
-  // The picture of a figure or an item of our own: its texels a metre, its smaller copies the
-  // models after `worn` (ge::classic::own_picture_step picks one by how large the figure is on the
-  // screen). 0: one alone.
+  // A figure of our own's picture: its texels a metre, its smaller copies the models after `worn`
+  // (ge::classic::own_picture_step picks one by how large the figure is on the screen). 0: one
+  // alone.
   double worn_texels_m = 0;
   std::string path;  // its file in the game's files ("progs/soldier.mdl"), as the list names it
   std::vector<std::string> frame_names;  // the players' own figure's frames' names (`player`)
@@ -429,11 +441,14 @@ struct WorldModels {
   ge::render::Morph morph;
   ge::render::Sprites sprites;
   bool has_morph = false, has_sprites = false;
+  bool room_in_morph = false;  // `morph` reflects the room's cube (set_morph_probe)
   // The glow disc's made frame (gl_flashblend), ModelKind::kNone when there are no sprites, and the
   // screen's orange tint this frame from an eye inside one of the moment's lights (0..1).
   uint32_t glow_disc = ModelKind::kNone;
-  // The flare's made frame for a map's own flares (Map::flares, under r_flares).
+  // The flare's made frame for a map's own flares (Map::flares, under r_flares), and those flares,
+  // one a lamp.
   uint32_t map_flare = ModelKind::kNone;
+  std::vector<ge::brush::LampFlare> lamp_flares;
   double flash_tint = 0;
   models::LightProbe probe;
   struct Lit {
@@ -474,6 +489,7 @@ struct WorldModels {
   const SearchPath* files = nullptr;
   std::vector<uint8_t> palette;
   bool skin_fullbrights = true;  // false: a worn skin's fullbright range lit as the rest of it
+  float map_flares = 1;          // the game's (GameProfile::map_flares)
   struct Slots {
     std::vector<uint32_t> of_file, file_in;  // a file's slot; a slot's file
     std::vector<uint64_t> used;              // the frame each slot was last worn
@@ -504,6 +520,7 @@ struct ModelsRead {
   std::vector<ge::render::SpriteFrame> frames;
   uint32_t glow_disc = ModelKind::kNone;  // the glow disc's frame among them (gl_flashblend)
   uint32_t map_flare = ModelKind::kNone;  // the flare's, for the map's own flares (r_flares)
+  std::vector<ge::brush::LampFlare> lamp_flares;
   uint32_t gore_caps = ModelKind::kNone;  // r_gore's cap model among the morphs (ragdoll_gore.hpp)
   ge::render::TintRamps ramps;
   models::LightProbe probe;
@@ -519,6 +536,7 @@ struct ModelsRead {
   const SearchPath* files = nullptr;  // where the skins are read from (it outlives the models)
   std::vector<uint8_t> palette;
   bool skin_fullbrights = true;       // the game's (GameProfile::skin_fullbrights)
+  float map_flares = 1;               // the game's (GameProfile::map_flares)
   std::shared_ptr<SkinsAhead> ahead;  // between start_models and finish_models
 };
 // Reads `load.names` through `game`'s adapter and `palette`; a file missing or refused is
@@ -666,22 +684,18 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
                     const ge::render::FrameView& view, std::vector<float>& out,
                     std::vector<ge::brush::app::CasterBox>& boxes);
 
-// THE FIGURES IN THE WATER (world_extras.hpp's wade_extras): the box (world m) of each alias model
-// of `placed` and of `self` (the first-person player, never drawn) as prepare_models poses it at
-// `time_s` (a limp body where it lies), with its entity number, for those whose origin `near`
-// keeps (`near(ctx, origin)`, world m: by a water body); into `out` (cleared).
-struct FigureBox {
-  int entity = 0;
-  bool player = false;  // the players' own figure (a person, his weight and his strokes)
-  float lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
-};
+// THE FIGURES IN THE LIQUIDS (world_extras.hpp's swim_extras and acid_extras): the box
+// (figure_box.hpp, world m) of each alias model of `placed` and of `self` (the first-person player,
+// never drawn) as prepare_models poses it at `time_s` (a limp body where it lies), with its entity
+// number, for those whose origin `near` keeps (`near(ctx, origin)`, world m: by a liquid), and of
+// the pieces torn from a body (r_gore); into `out` (cleared).
 void figure_boxes(const WorldModels& m, std::span<const Placed> placed, const Placed* self,
                   double time_s, bool (*near)(const void* ctx, const double at[3]), const void* ctx,
                   std::vector<FigureBox>& out);
-// The eye's own player when `out` has no box of him (a game that draws its own figures, a demo's
+// The eye's own player when `out` has no box of him (`own` his entity, 0 unknown: a demo's
 // player, no figure for him): the classic player's box round the eye, appended when `near` keeps
 // the eye. None from above (the live map's dive).
-void own_figure(const Placed* self, const ge::render::FrameView& view, bool from_above,
+void own_figure(const Placed* self, int own, const ge::render::FrameView& view, bool from_above,
                 bool (*near)(const void* ctx, const double at[3]), const void* ctx,
                 std::vector<FigureBox>& out);
 

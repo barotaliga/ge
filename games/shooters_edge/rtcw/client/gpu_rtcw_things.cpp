@@ -145,7 +145,11 @@ class RtcwThings final : public WorldThings {
   void place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told,
                    float least_light = 0, int32_t material = -1,
                    RtcwFadingColour colour = {255, 255, 255, 255},
-                   const g3::ModelLook* look = nullptr);
+                   const g3::ModelLook* look = nullptr,
+                   const std::array<float, 3>& rise = {0, 0, 1});
+  void burn_piece(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told,
+                  const RtcwHits::Piece& piece, float strength);
+  void hear_pieces(int32_t now);
   void add_spirits(const ThingsFrame& f);
   void light_items(const RtcwScene& scene, const RtcwGlowEye& eye);
   void read_pieces(const ThingsRead& r, const g3::LodFind& find, Figure& out);
@@ -223,8 +227,8 @@ class RtcwThings final : public WorldThings {
   std::vector<ThingsCaster> casters_;
   g3::FrameEyes eyes_;
   ge::core::Rng dice_ = ge::core::make_rng(1);
-  std::vector<RtcwSceneHeld> weapons_;  // by weapon: what shows as it fires
-  std::vector<ba::MovingLight> lights_;
+  std::vector<RtcwSceneHeld> weapons_;           // by weapon: what shows as it fires
+  std::vector<ba::MovingLight> lights_, again_;  // `again_`: those the walls take once more
   // The frame's figures as posed, `standing_` of them: every light is known before one is lit.
   std::vector<std::pair<const RtcwSceneFigure*, gc::RtcwPosedFigure>> posed_figures_;
   size_t standing_ = 0;
@@ -364,7 +368,11 @@ void RtcwThings::read(const ThingsRead& r) {
     held_.push_back(std::move(plain));
     skeletal_.push_back(std::move(skeletal));
   }
-  glow_material_ = ba::add_entity_material(*r.scene, *r.book, *r.pictures, "flareShader");
+  // The multiplayer packs' first script to name the glow is broken there: the game then shows no
+  // glow at all, not a missing picture's square.
+  const ge::brush::Material* glow = r.book->find("flareShader");
+  if (glow == nullptr || !glow->refused())
+    glow_material_ = ba::add_entity_material(*r.scene, *r.book, *r.pictures, "flareShader");
   for (size_t n = 0; n < 2; ++n) {
     constexpr const char* kAlight[2] = {"entityOnFire2", "entityOnFire1"};
     constexpr const char* kShocked[2] = {"teslaDamageEffect", "teslaAltDamageEffect"};
@@ -681,7 +689,7 @@ void RtcwThings::light_items(const RtcwScene& scene, const RtcwGlowEye& eye) {
 
 void RtcwThings::place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told,
                              float least_light, int32_t material, RtcwFadingColour colour,
-                             const g3::ModelLook* look) {
+                             const g3::ModelLook* look, const std::array<float, 3>& rise) {
   Size size = size_of(model.lod);
   size.meshes *= 2, size.vertices *= 2, size.indices *= 2;  // a view through a mirror has its own
   if (!fits(size)) return;
@@ -696,6 +704,7 @@ void RtcwThings::place_model(const ThingsFrame& f, const Model& model, const Rtc
   on.lit_at = on.place.origin;
   on.least_light = least_light;
   on.material = material;
+  on.rise = rise;
   std::ranges::copy(colour, std::begin(on.colour));
   g3::add_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
   used_.meshes += size.meshes;
@@ -712,6 +721,8 @@ bool RtcwThings::body_of(int32_t entity, RtcwHitBody* out) const {
   out->character = was.told.character;
   out->own = was.told.own;
   out->large = was.told.large;
+  out->alight = was.told.alight > 0, out->for_good = was.told.fire_until_ms == 0;
+  out->fire_from_ms = was.told.fire_from_ms, out->fire_until_ms = was.told.fire_until_ms;
   out->hat = fig.hat.has_value(), out->bare = was.pose.bare;
   std::copy_n(was.told.origin, 3, out->origin);
   const std::vector<gc::RtcwJointAt> joints =
@@ -732,6 +743,24 @@ bool RtcwThings::body_of(int32_t entity, RtcwHitBody* out) const {
   return true;
 }
 
+// A piece still alight, once more in each of the flames' two materials.
+void RtcwThings::burn_piece(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told,
+                            const RtcwHits::Piece& piece, float strength) {
+  for (const uint32_t flames : alight_)
+    if (flames != g3::kNoMaterial)
+      place_model(f, model, told, 0, static_cast<int32_t>(flames),
+                  {255, 255, 255, static_cast<uint8_t>(255 * strength)}, nullptr, piece.rise);
+}
+
+void RtcwThings::hear_pieces(int32_t now) {
+  for (const RtcwHits::Piece& p : hits_.pieces())
+    if (const float strength = rtcw_piece_fire(p, now); strength > 0)
+      air_.burning_pieces.push_back({.number = p.number,
+                                     .at = {p.at[0], p.at[1], p.at[2]},
+                                     .strength = strength,
+                                     .flies = p.path.kind != g3::PathKind::still});
+}
+
 void RtcwThings::add_pieces(const ThingsFrame& f, int32_t now) {
   for (const RtcwHits::Piece& p : hits_.pieces()) {
     const Figure& fig = figures_[static_cast<size_t>(p.look)];
@@ -750,6 +779,8 @@ void RtcwThings::add_pieces(const ThingsFrame& f, int32_t now) {
       for (float& c : axis) c *= p.size;
     const auto worn = brush_pictures_.find(p.wears);
     const bool wears = worn != brush_pictures_.end();
+    if (const float strength = rtcw_piece_fire(p, now); strength > 0)
+      burn_piece(f, *model, told, p, strength);
     const float left = rtcw_piece_left(p, now);
     if (left >= 1) {
       place_model(f, *model, told, 0, wears ? worn->second : -1);
@@ -870,13 +901,12 @@ void RtcwThings::step_trails(const ThingsFrame& f, const RtcwScene& scene, const
   for (const RtcwSceneLamp& l : scene.lamps) add_light(l.origin, l.colour, l.reach);
 }
 
-// Whom lightning may strike.
+// Whom lightning may strike, and the dead, whom it still lights.
 std::vector<RtcwBoltTarget> RtcwThings::targets(const RtcwScene& scene) const {
   std::vector<RtcwBoltTarget> out;
   for (const RtcwSceneFigure& f : scene.figures) {
-    if (f.dead) continue;
-    RtcwBoltTarget& t =
-        out.emplace_back(RtcwBoltTarget{.entity = f.entity, .team = f.team, .viewer = f.own});
+    RtcwBoltTarget& t = out.emplace_back(
+        RtcwBoltTarget{.entity = f.entity, .team = f.team, .viewer = f.own, .dead = f.dead});
     std::copy_n(f.origin, 3, t.at.begin());
   }
   return out;
@@ -1115,7 +1145,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   eyes_.eye = ba::eye_of(*f.eye);
   eyes_.fov_y = f.eye->fov_y;
   eyes_.through = f.through;
-  lights_.clear();
+  lights_.clear(), again_.clear();
   muzzles_.clear();
   shooters_.clear();
   in_hand_.clear();
@@ -1137,8 +1167,13 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   step_trails(f, *scene, eye);
   step_beams(f, *scene, eye);
   light_items(*scene, eye);
+  hear_pieces(scene->time_ms);
   air_.step(*scene, *tracer_, targets(*scene), eye, dice_);
-  for (const RtcwTrailLight& l : air_.lights()) add_light(l.at, l.colour, l.reach);
+  for (const RtcwTrailLight& l : air_.lights()) {
+    const size_t before = lights_.size();
+    add_light(l.at, l.colour, l.reach);
+    if (lights_.size() > before) again_.insert(again_.end(), size_t(l.again), lights_.back());
+  }
   for (const RtcwSpirits::Gloom& g : air_.glooms()) {
     if (lights_.size() >= ba::kMostMovingLights) break;
     ba::MovingLight& dark = lights_.emplace_back();
@@ -1175,7 +1210,11 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
     std::erase_if(motions_, [&](const auto& kept) {
       return scene->time_ms - kept.second.seen_ms > 10000 || kept.second.seen_ms > scene->time_ms;
     });
-  return {list_.placed(), lights_, casters_};
+  // Bodies have taken theirs by now: only the walls are left to light.
+  again_.resize(std::min(again_.size(), ba::kMostMovingLights - lights_.size()));
+  list_.lights = {};
+  lights_.insert(lights_.end(), again_.begin(), again_.end());
+  return {list_.placed(), lights_, casters_, {}, {}};
 }
 
 }  // namespace

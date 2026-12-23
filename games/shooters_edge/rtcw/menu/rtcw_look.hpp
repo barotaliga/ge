@@ -51,6 +51,8 @@ std::shared_ptr<const RtcwLookArt> load_rtcw_look(const FindFile& find);
 struct RtcwLookPage {
   std::vector<ge::gen3::MenuPiece> pieces;
   std::vector<ge::ui::Rect> items;
+  const ge::ui::Image* shot = nullptr;  // the picture of the save in focus, drawn last
+  ge::ui::Rect shot_at;
 };
 RtcwLookPage rtcw_look_page(const ge::ui::Menu& menu, const ge::gen3::MenuFonts& fonts,
                             const OwnLookFrame& frame);

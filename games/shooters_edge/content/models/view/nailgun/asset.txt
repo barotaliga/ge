@@ -1,0 +1,8 @@
+# The nailgun, held weapon 4: a pan of nails on top, two slim barrels.
+# In the forge style (../../STYLE.md); built by `ge asset build nailgun`.
+builder: build.py
+source: ../weapon_kit.py
+source: ../jpeg_full.py
+source: ../../forge.py
+data: se_view
+budget-kib: 4608

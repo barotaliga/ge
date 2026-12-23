@@ -27,7 +27,9 @@ inline constexpr int32_t kIdleSnapshotMs =
 inline constexpr size_t kRateHeaderBytes = 48;  // what a datagram costs a rate beside its bytes
 inline constexpr size_t kRateMostBytes = 1500;
 inline constexpr size_t kStringPiece = kMaxString - 24;  // a long config string's piece, its end in
-inline constexpr int32_t kCommandGapMs = 1000;           // flood protection's pace
+// Between the pieces of a game state sent again on a line without a pace: wider than such a line
+// is likely to swap, and the time between two of the usual server's frames.
+inline constexpr int32_t kPieceGapMs = 50;
 // A client still naming the old level this long after its game state went out is sent it again.
 inline constexpr int32_t kGameStateAgainMs = 2000;
 
@@ -49,6 +51,19 @@ int32_t rate_ms(const ServerEnd<G>& end, const ServerSlot<G>& slot, size_t bytes
   const int32_t most = by_download_rate(end, slot) ? end.config.download_rate : end.config.max_rate;
   if (most > 0) rate = std::min(rate, std::max(1000, most));
   return int32_t((std::min(bytes, kRateMostBytes) + kRateHeaderBytes) * 1000 / size_t(rate));
+}
+
+// Whether the message going out in pieces is a game state sent again, its pieces spaced.
+template <class G>
+bool spaced_pieces(const ServerSlot<G>& slot) {
+  return slot.swaps_pieces && slot.channel.outgoing_sequence == slot.game_state_message;
+}
+
+// How long the rest of a message going out in pieces waits for its next one.
+template <class G>
+int32_t piece_wait(const ServerEnd<G>& end, const ServerSlot<G>& slot) {
+  const int32_t paced = rate_ms(end, slot, slot.channel.unsent.size() - slot.channel.unsent_at);
+  return spaced_pieces(slot) ? std::max(paced, kPieceGapMs) : paced;
 }
 
 // A line about a client's channel for the server's console; a console nobody reads is not let
@@ -145,9 +160,7 @@ void transmit(ServerEnd<G>& end, ServerSlot<G>& slot, std::span<const uint8_t> m
   slot.next_snapshot_ms = now_ms + wait;
   // A message going out in pieces: the rest are paced by the rate alone, not by the second
   // between a loading client's empty snapshots.
-  if (slot.channel.sending_pieces)
-    slot.next_piece_ms =
-        now_ms + rate_ms(end, slot, slot.channel.unsent.size() - slot.channel.unsent_at);
+  if (slot.channel.sending_pieces) slot.next_piece_ms = now_ms + piece_wait(end, slot);
 }
 
 // What every message starts with: the last client command taken, the commands still owed.
@@ -182,6 +195,7 @@ void send_game_state(ServerEnd<G>& end, int index, int32_t now_ms) {
   slot.pure_claimed = slot.pure_proved = false;
   slot.game_state_message = next_sequence(slot);
   slot.game_state_ms = now_ms;
+  slot.game_state_level = end.server_id;
   std::vector<uint8_t> buffer(kMessageBytesOf<typename G::Records>);
   BitWriter w{buffer};
   begin_message(w, slot);
@@ -510,13 +524,16 @@ bool take_command(ServerEnd<G>& end, int index, BitReader& r, int32_t now_ms) {
     server_drop(end, index, "Lost reliable commands");
     return false;
   }
-  const bool flooding =
-      end.config.flood_protect && slot.state == SlotState::active && now_ms < slot.next_command_ms;
-  slot.next_command_ms = now_ms + kCommandGapMs;
-
   std::vector<std::string> words;
   line_words(text, words);
   const std::string_view word = words.empty() ? std::string_view() : words[0];
+  const WordPace& pace = end.config.words;
+  const bool free = std::any_of(pace.free.begin(), pace.free.end(),
+                                [&](const std::string& f) { return same_text(f, word); });
+  const bool flooding = !free && end.config.flood_protect && slot.state == SlotState::active &&
+                        now_ms < slot.next_command_ms;
+  if (!free || pace.free_starts_wait) slot.next_command_ms = now_ms + pace.gap_ms;
+
   if (word == "userinfo") {
     slot.info = words.size() > 1 ? words[1].substr(0, kInfoChars - 1) : std::string();
     apply_info(slot);
@@ -625,8 +642,11 @@ void take_message(ServerEnd<G>& end, int index, std::span<const uint8_t> message
     // It has messages past the game state we sent, and still does not know the level; or it
     // has heard nothing since, and what it would acknowledge may be lost with the rest.
     if (head.message_acknowledged > slot.game_state_message ||
-        (!slot.channel.sending_pieces && now_ms - slot.game_state_ms >= kGameStateAgainMs))
+        (!slot.channel.sending_pieces && now_ms - slot.game_state_ms >= kGameStateAgainMs)) {
+      // It was lost on a line without a pace: the next goes with its pieces spaced.
+      if (slot.game_state_level == end.server_id && unpaced(end, slot)) slot.swaps_pieces = true;
       send_game_state(end, index, now_ms);
+    }
     return;
   }
   int op = read_client_op(r);
@@ -870,9 +890,8 @@ void server_frame(ServerEnd<G>& end, int32_t now_ms) {
     }
     if (slot.channel.sending_pieces) {
       if (now_ms < slot.next_piece_ms) continue;
-      slot.next_piece_ms =
-          now_ms + server_end_detail::rate_ms(end, slot,
-                                              slot.channel.unsent.size() - slot.channel.unsent_at);
+      slot.next_piece_ms = now_ms + server_end_detail::piece_wait(end, slot);
+      if (server_end_detail::spaced_pieces(slot)) slot.game_state_ms = now_ms;
       server_end_detail::next_piece(end, slot);
       continue;
     }
@@ -957,10 +976,15 @@ void server_drop(ServerEnd<G>& end, int index, std::string_view reason) {
       break;
     }
   std::string told = "print \"";
-  told += slot.name;
-  told += "^7 ";
-  told += reason;
-  told += "\n\"";
+  if (end.leave_line) {
+    told += end.leave_line(slot.name, reason);
+  } else {
+    told += slot.name;
+    told += "^7 ";
+    told += reason;
+    told += "\n";
+  }
+  told += '"';
   server_command(end, -1, told);
   slot.state = SlotState::zombie;
   server_end_detail::event(end, EventKind::dropped, index, std::string(reason));

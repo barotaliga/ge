@@ -51,6 +51,7 @@
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/material_draw.hpp"
 #include "brush/app/material_show.hpp"
+#include "brush/app/sky_behind.hpp"
 #include "brush/map.hpp"
 #include "brush/pictures.hpp"
 #include "gpu/device.hpp"
@@ -190,10 +191,15 @@ ge::brush::app::DynamicLight things_light(const ge::brush::app::MovingLight& lig
 std::span<const ge::brush::app::DynamicLight> begin_materials_over(
     WorldMaterials& w, const ge::brush::Map& map, const ge::brush::app::MaterialView& eye,
     const FxFrame* fx);
-// The figures of the frame begun (ThingsCaster with an entity: alive or limp) whose box's centre
-// `near` keeps (world m; world_models.hpp's figure_boxes), their boxes appended to `out` (world m).
+// The figures of the frame last begun (ThingsCaster with an entity: alive or limp), its items and
+// shots (`thing`) and what else it says touches a liquid (ThingsDrawn::touches), those `near`
+// keeps (world m; world_models.hpp's figure_boxes), their boxes appended to `out` (world m), by
+// the entities' numbers as the models have them (from 1). Good until the next frame is begun.
 void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, const double at[3]),
                        const void* ctx, std::vector<FigureBox>& out);
+// The shots and blasts of the frame last begun that a slime meets (ThingsDrawn::strikes), good
+// until the next one is.
+std::span<const LiquidStrike> materials_strikes(const WorldMaterials& w);
 // The things of the frame begun that throw a shadow (ThingsCaster: a figure, alive or limp),
 // added to the moving casters (bsp_draw.hpp's `set_shadow_casters`: world m, nine floats a
 // triangle, a box each) when within `reach_m` of `eye_m`.
@@ -217,6 +223,13 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const ge
                             const ge::render::FrameUniforms& staged, double white_share,
                             const wgpu::TextureView* fog_volume = nullptr);
 // The view through a portal, before the map's own passes.
+// Before that: what lies behind the map's own sky this frame (brush/app/sky_behind.hpp), the scene
+// of `fog` (null: none) and the flat fog's colour; nothing for a map that plays no sky.
+void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
+                              const ge::brush::app::SkyBehindRoom& room,
+                              const ge::render::FrameUniforms& staged,
+                              const ge::brush::app::FrameFog* fog, float brightening,
+                              bool sky_shown);
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w,
                              const ge::brush::app::BspDraw& bsp,
                              const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,

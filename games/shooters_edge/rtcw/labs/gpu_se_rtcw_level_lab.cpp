@@ -30,7 +30,6 @@
 #include "brush/trace.hpp"
 #include "console/console.hpp"
 #include "core/num_text.hpp"
-#include "gen3/bot_settings.hpp"
 #include "gen3/botmap.hpp"
 #include "gen3/space.hpp"
 #include "gpu/device.hpp"
@@ -57,10 +56,12 @@
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
+#include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
@@ -104,8 +105,9 @@ bool near_spot(const sv::RtcwEnt& e, const std::string& spot) {
 
 // A level being played, and what was seen of it last.
 // What the last frames kept say that the game did not: client `firing` holds `weapon` and fires it,
-// client `burning` is alight and `calling` calls its spirits. The player `stands` at the spot,
-// unhurt, when asked.
+// client `burning` is alight, `calling` calls its spirits, `carrying` has the other side's
+// documents and `charged`, a loper, is about to let go. The player `stands` at the spot, unhurt,
+// when asked.
 struct Staged {
   std::string used;       // fired by name as the level begins, a comma between
   std::string broken;     // the fittings of this class are shot to bits a while before the picture
@@ -116,6 +118,7 @@ struct Staged {
   int32_t weapon = 0;
   size_t lead_in = kLeadIn;
   bool signs = false;  // over everyone's head, each its own
+  int carrying = 0, charged = 0;
 };
 
 struct Level {
@@ -238,12 +241,9 @@ std::unique_ptr<g3::Aas> bot_map_of(const cl::SearchPath& files, const std::stri
     out.assign(file.begin(), file.end());
     return !file.empty();
   };
-  g3::BotSettings settings = g3::bot_settings();
-  settings.body = &sv::kRtcwBotBody;
   std::vector<std::string> said;
   auto aas = std::make_unique<g3::Aas>();
-  if (g3::botmap_for(name, g3::botmap_files(read, kept), settings, {}, *aas, said, error) ==
-      g3::BotMapFrom::none)
+  if (sv::rtcw_bot_map_for(name, read, kept, *aas, said, error) == g3::BotMapFrom::none)
     return nullptr;
   return aas;
 }
@@ -294,6 +294,9 @@ void keep_scene(Level& level) {
     }
     if (s.number > 0 && s.number == staged.burning)
       s.fire_start = game.level_time - kLongMs, s.fire_end = game.level_time + kLongMs;
+    constexpr int32_t kChargedFlag = 0x10000;
+    if (s.number > 0 && s.number == staged.charged) s.flags |= kChargedFlag;
+    if (s.number > 0 && s.number == staged.carrying) s.powerups |= 1 << gc::kRtcwMpPowerRedflag;
   }
   cl::RtcwSceneIn in;
   in.entities = told;
@@ -633,7 +636,7 @@ void run(gl::Lab& lab) {
             lab.arg("spot"), int(lab.arg_num("firing")), int(lab.arg_num("burning")),
             int(lab.arg_num("calling")), lab.arg_num("stands") != 0, int32_t(lab.arg_num("holds")),
             std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs)),
-            lab.arg_num("signs") != 0});
+            lab.arg_num("signs") != 0, int(lab.arg_num("carrying")), int(lab.arg_num("charged"))});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -800,6 +803,8 @@ const gl::LabSpec kSpec{
         {"hand", "0", "the weapon the player's own eye and the one at --spot see in hand, firing"},
         {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},
         {"burning", "0", "N: client N is drawn on fire"},
+        {"carrying", "0", "N: client N has the other side's documents"},
+        {"charged", "0", "N: client N, a loper, is charged"},
         {"signs", "0", "1: a sign hangs over everyone's head, each its own"},
         {"calling", "0", "N: client N, a zombie or Helga, sends its spirits after the player"},
         {"stands", "0", "1: the player stands at --spot, unhurt, for what hunts them to come"},

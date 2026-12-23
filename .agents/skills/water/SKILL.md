@@ -48,7 +48,10 @@ for anything the simulation reads, `render` for a pass, `audio` for a voice, `la
 | Harm: ticks, burns by thermal dose, radiant heat | `engine/water/harm.hpp` | `liquids` | `tests/water_harm_test.cpp` (golden) |
 | A black body's glow | `engine/water/glow.hpp` | `gpu-lava` | `tests/water_glow_test.cpp` |
 | The named liquids (lava, slime, ...) | `engine/water/liquids.hpp` | `liquids` | `tests/water_liquids_test.cpp` |
-| Lava and slime drawn, the looks, the eye's key (`adapt_cd`) | `engine/render/liquid.hpp`, `liquid.wgsl` | `gpu-lava`, `gpu-slime` | `tests/render_liquid_test.cpp` |
+| Lava and slime drawn: the looks, the eye's key (`adapt_cd`), the air over them | `engine/render/liquid.hpp`, `liquid.wgsl` | `gpu-lava`, `gpu-slime` | `tests/render_liquid_test.cpp` |
+| Lava's crust as moving bodies: rafts, bubbles, drops, what touches or breaks them, a place's glow over time | `engine/water/lava_rafts.hpp` | `gpu-lava` | `tests/water_lava_rafts_test.cpp` (golden) |
+| Lava drawn: the lake shared by its pools, its maps, skins, bubbles and drops, the view from inside | `engine/render/lava.hpp`, `lava.wgsl`, `lava_field.wgsl`, `lava_skin.wgsl` | `gpu-lava` | `tests/render_lava_test.cpp` |
+| Lava's sound: the rumble, crackle, bursts, cracks, a plunge | `engine/water/lava_sound.hpp` | `lava-audition` | `tests/water_lava_sound_test.cpp` |
 | The water's sound: what an ear hears (`hear`), the bed, splashes, strokes, bubbles, the muffle | `engine/water/sound.hpp` | `water-audition` | `tests/water_sound_test.cpp` |
 | The one step (`water::step`) and a game repo's water: `ge add water`, its template, the `water` consumer skill | `engine/water/world.hpp`, `templates/water/`, `consumer-skills/water/`, `engine/cli/add.cpp` | the scaffold's `water` (packaging's `scaffold` job) | `tests/cli_add_test.cpp`, `tests/water_world_test.cpp` |
 | Fall Line's water | the row M24l | the doc's § Labs | as it lands |

@@ -128,6 +128,10 @@ ScenePicture prepare_picture(const assets::Image& src, bool mipmaps, bool picmip
 
 // One stored light colour (three bytes) shifted up `bits`, the hue kept past 255.
 void lift_light(const uint8_t in[3], int bits, uint8_t out[3]);
+
+// RGBA8 texels' colours brightened by `gamma` as MaterialLook::picture_gamma says, their alpha as
+// it was; 1 leaves every byte.
+void brighten_picture(std::span<uint8_t> rgba, float gamma);
 // A light's colour made grey in place: each channel its brightest one's level (as bright as the
 // software renderers showed a coloured light).
 void grey_light(float rgb[3]);
@@ -157,6 +161,9 @@ struct SceneMaterial {
   // material names a box and its first picture is in the files.
   bool sky_box = false;
   std::array<uint32_t, 6> sky_pictures{};
+  // Its first stage's normals, roughness and metal (material_surface.hpp's `wear_surface`), a row
+  // of MaterialScene::pictures; -1 none.
+  int32_t surface = -1;
 };
 
 // Surfaces drawn alike: one material, one lightmap page, one fog volume, one brush model.
@@ -433,7 +440,7 @@ struct StageRecord {
   float scale[4] = {1, 1, 1, 1};
   uint32_t alpha_mode = 0;
   uint32_t alpha_test = 0;  // AlphaTest's number
-  uint32_t combine = 0;     // Combine's number: how layer 1 joins layer 0
+  uint32_t combine = 0;     // Combine's number (how layer 1 joins layer 0), or kCombineSurface
   float range = 0;
   uint32_t at_far = 0;     // 1: drawn at the far plane (the sky)
   uint32_t unfloored = 0;  // 1: the colour's fraction is kept

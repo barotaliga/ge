@@ -693,7 +693,11 @@ std::string rtcw_play_greeting(std::string_view map) {
 
 void rtcw_play_starts() { ++shared_starts(); }
 
-bool rtcw_play_reads(std::span<const uint8_t> bytes) { return release_of(bytes).has_value(); }
+bool rtcw_play_open(std::span<const uint8_t> bytes, Demo& d) {
+  const std::optional<gc::RtcwRelease> release = release_of(bytes);
+  if (release) rtcw_play_begin(d, *release);
+  return release.has_value();
+}
 
 void rtcw_play_begin(Demo& d, gc::RtcwRelease release) {
   auto p = std::make_unique<Play>();
@@ -710,6 +714,13 @@ void rtcw_play_begin(Demo& d, gc::RtcwRelease release) {
 
 void rtcw_play_begin(Demo& d) {
   rtcw_play_begin(d, release_of(d.bytes).value_or(gc::RtcwRelease::kSingle));
+}
+
+int32_t rtcw_play_level(const Demo& d) {
+  const auto* p = dynamic_cast<const Play*>(d.module_state.state.get());
+  if (p == nullptr || !p->texts) return 0;
+  constexpr size_t kTextSystem = 1;
+  return g3::packet_number(g3::packet_info_value((*p->texts)[kTextSystem], "sv_serverid"));
 }
 
 DemoRead rtcw_play_next(Demo& d, std::string& error) {
@@ -805,6 +816,7 @@ void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, flo
   const auto& b = static_cast<const RtcwDemoView&>(to);
   RtcwDemoView& out = own_copy(drawn, b);
   if (!out.book || a.time_ms > b.time_ms) return;
+  constexpr int32_t kPlayers = 64;  // the numbers of theirs
   // Both lists are in the order of the entities' numbers but for the player's own, the last.
   size_t at = 0;
   for (Entity& e : out.entities) {
@@ -813,7 +825,11 @@ void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, flo
     if (at >= a.entities.size() || a.entities[at].number != e.number) continue;
     const Entity& was = a.entities[at];
     if (((was.flags ^ e.flags) & kJumpedBit) != 0) continue;
-    glide(e.pos, was.pos, f, false);
+    gc::RtcwTrajectory from_there = was.pos;
+    if (e.number < kPlayers && e.pos.kind == gc::kRtcwTrLinearStop &&
+        was.pos.kind == gc::kRtcwTrLinearStop)  // a player told with its way ahead
+      e.pos.kind = from_there.kind = gc::kRtcwTrInterpolate;
+    glide(e.pos, from_there, f, false);
     glide(e.apos, was.apos, f, true);
   }
   // What the hands do is the earlier frame's until the later one is reached.

@@ -44,7 +44,9 @@ std::optional<ui::Image> open_picture(const FindFile& find, std::string_view pat
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = find(stem + (jpeg ? ".jpg" : ".tga"), store);
     if (bytes.empty()) continue;
-    auto read = jpeg ? ge::brush::decode_jpeg(bytes) : ge::assets::decode_tga(bytes);
+    // The game reads every .tga from the bottom row up (the content row's `tga_from_bottom`).
+    auto read = jpeg ? ge::brush::decode_jpeg(bytes)
+                     : ge::assets::decode_tga(bytes, nullptr, ge::assets::TgaRows::from_bottom);
     if (!read || read->width <= 0 || read->height <= 0) continue;
     ui::Image out;
     out.width = read->width;
@@ -98,6 +100,15 @@ void draw(const void* art, ui::DrawList& list, const ui::Menu& menu, const OwnLo
   const gn::ScreenField field = field_of(frame);
   look.book.seconds = frame.t;
   gn::draw_menu_pieces(list, look.book, look.fonts, page.pieces, field);
+  if (page.shot != nullptr) {
+    ui::Box b;
+    b.rect = field.place(page.shot_at);
+    b.fill = ui::solid({1, 1, 1, 1});
+    b.image = page.shot;
+    b.uv = {0, 0, static_cast<float>(page.shot->width), static_cast<float>(page.shot->height)};
+    b.feather = 0;
+    list.box(b);
+  }
   if (hits == nullptr) return;
   hits->clear();
   for (const ui::Rect& r : page.items) hits->push_back(r.w > 0 ? field.place(r) : ui::Rect{});

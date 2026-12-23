@@ -31,6 +31,9 @@ namespace {
 // over it. Quake III Arena's float, rising and falling 8 units over where they are placed.
 constexpr float kFloor = -15, kHover = -11;
 
+// How much of a surface's metalness counts, by eye.
+constexpr float kMetalShare = 0.4f;
+
 constexpr OwnItemRow kOwnItemRows[] = {
     {"maps/b_bh10.bsp", "health_small", 0, {16, 16, 0}},
     {"maps/b_bh25.bsp", "health_medium", 0, {16, 16, 0}},
@@ -94,30 +97,6 @@ OwnItem item_of(const assets::Mesh& mesh) {
     out.body.indices.insert(out.body.indices.end(),
                             {mesh.indices[i], mesh.indices[i + 2], mesh.indices[i + 1]});
   return out;
-}
-
-// How many of a `width` by `height` picture's texels a metre of the item's skin takes.
-double texels_over(const mo::Model& m, int width, int height) {
-  const std::vector<float>& at = m.frames[0].positions;
-  double texels = 0, area = 0;
-  for (size_t t = 0; t + 2 < m.indices.size(); t += 3) {
-    std::array<std::array<double, 3>, 2> side{};
-    std::array<std::array<double, 2>, 2> flat{};
-    const size_t o = m.indices[t];
-    for (size_t e = 0; e < 2; e++) {
-      const size_t v = m.indices[t + e + 1];
-      for (size_t c = 0; c < 3; c++)
-        side[e][c] = double(at[v * 3 + c] - at[o * 3 + c]) / kOwnItemUnitsAMetre;
-      flat[e][0] = double(m.st[v * 2] - m.st[o * 2]) * width;
-      flat[e][1] = double(m.st[v * 2 + 1] - m.st[o * 2 + 1]) * height;
-    }
-    const double x = side[0][1] * side[1][2] - side[0][2] * side[1][1];
-    const double y = side[0][2] * side[1][0] - side[0][0] * side[1][2];
-    const double z = side[0][0] * side[1][1] - side[0][1] * side[1][0];
-    area += std::sqrt(x * x + y * y + z * z);
-    texels += std::abs(flat[0][0] * flat[1][1] - flat[0][1] * flat[1][0]);
-  }
-  return area > 0 ? std::sqrt(texels / area) : 0;
 }
 
 // The colour with what the glow picture lights laid over it and marked as glowing
@@ -195,9 +174,13 @@ bool make_own_items(const assets::Model& model, std::string_view name, OwnItems*
       OwnSurface& made = out->surfaces.emplace_back();
       if (skin.normal >= 0) made.normal = model.images[size_t(skin.normal)];
       if (skin.surface >= 0) made.surface = model.images[size_t(skin.surface)];
+      // Bare metal has no colour but what it reflects, and no map here has a room drawn for it to:
+      // told as part metal it keeps its painted brass and steel beside the highlight.
+      for (size_t i = 2; i < made.surface.rgba.size(); i += 4)
+        made.surface.rgba[i] = uint8_t(made.surface.rgba[i] * kMetalShare);
     }
     item.picture = at->second;
-    item.texels_a_metre = texels_over(item.body, colour.width, colour.height);
+    item.texels_a_metre = texels_over(item.body, 0, colour, kOwnItemUnitsAMetre);
     out->items.push_back(std::move(item));
   }
   for (const OwnItemRow& row : kOwnItemRows)

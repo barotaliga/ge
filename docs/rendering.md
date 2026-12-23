@@ -692,6 +692,16 @@ to its side (`mirror_lighting`), and its muzzle, flash and arc are reflected int
 it (`mirror_world_point`). The `gpu-viewmodel` lab's `reference` shot holds a mirrored row to the
 CPU reference.
 
+**A gun held elsewhere** than its arms were built for (a player's own height or side) would carry
+the cut end of the sleeve into the picture. `HeldModel::anchor` says how firmly each vertex stays
+with the body (0 the gun and its hand, about 0.5 an elbow, 1 the shoulder) and
+`Placement::moved_m` how much of the placement is that set move, so the hand goes with the gun and
+the shoulder stays where it was. The muzzle and all that is read through the placement are where the
+gun is. A model with no anchor, or no move, is drawn as before. The `gpu-viewmodel` lab's
+`reference` shot holds an anchored row to the CPU reference. Shooter's Edge marks its built
+set's arms as it loads them (`view/weapons.cpp`) and names the player's `r_viewmodel_x`/`y`/`z` as
+the move (`view/hand.cpp:gun_moved_m`).
+
 **A game's own set** sits on top of these three answers. Shooter's Edge's (`games/shooters_edge/view`,
 M48d) is its eight free models, each with its own mount (held length, grip), offset from the eye,
 kick, refire and muzzle light. Its hand switches weapons by putting one away and raising the
@@ -701,7 +711,9 @@ weapon out of the picture and raises the new one from low in the picture `r_view
 `r_viewmodel_fov` (across at 4:3, as `fov`), `r_viewmodel_x`/`r_viewmodel_y`/`r_viewmodel_z` (game units) and `r_viewmodel_sway`, the breath's `r_viewmodel_idle` (its
 share, 0 off), `r_viewmodel_idle_rate` (breaths a minute at rest) and `r_viewmodel_idle_exertion` (how much a
 run quickens and deepens it), `r_viewmodel_center` (1, the
-default: centred under the crosshair as the classic arena games hold it; 0 to the right) and
+default: centred under the crosshair as the classic arena games hold it, its raise capped so the eye
+never ends up inside it; 0 to the right; -1 to the left, drawn mirrored), `r_viewmodel_reload` (1: a set's `reload` clip once the
+weapon has been still after a shot) and
 `r_viewmodel_hands` (0: the weapon without the hands and arms it is built holding, the triangles
 `HeldModel::hand` marks, left out by `HeldDraw::hide_hands` on the GPU and `DrawLit::hidden` on
 the CPU). Every shot fires the engine's muzzle fire (§ Muzzle fire) from the muzzle the hand puts
@@ -1437,6 +1449,74 @@ Luxels inside walls (their rays mostly meet the backs of faces) and luxels off a
 filled from their chart's neighbours, so bilinear reads never fetch black. The bake is the
 same bits on any number of workers. The `bake` lab compares an old-style bake, the rebake
 and its directional reading on a test hall.
+
+### The living light (`engine/relight`, `render/relight.hpp`)
+
+**As built (M129).** A lightmap remembers how bright a spot is, so nothing that changes can change
+it: a lamp that flickers, a figure that steps into its light, a bump that should catch it. The
+living light remembers instead **which lamps each spot can see**, and the light itself is worked
+out at the pixel, every frame, from the lamps as they are now.
+
+- **Tiles on a lattice.** Every plane of the world with faces in it has a square grid anchored to
+  the world's origin, 8 cm a cell, cut into tiles of 8 × 8 cells. Faces side by side share grid
+  points, so no seam shows, and the parts of a flat wall whose corners a map kept in whole steps are
+  one plane. A tile names up to eight lamps. A lamp it sees whole costs two bytes;
+  one whose shadow's edge crosses it keeps the share of the lamp seen at 9 × 9 points; a hidden one
+  is not named. A map's still shadows so cost memory only along their edges, and a pixel pays only
+  for lamps that light it.
+- **Edges are areas.** A point sends its rays over the lamp's disc and from its own surroundings on
+  the wall (`relight/shaft.hpp`), so an edge finer than the grid runs straight between points, sharp
+  by the caster and soft far from it. The rays meet only the faces inside the shaft from the tile to
+  the lamp, sixteen at a time.
+- **A wide lamp glows on its own wall.** A flame hung 20 cm off a wall is not a point: its light
+  turns to the wall as if it stood a quarter of its near limit further out (`lamp_turn`,
+  `relight_facing`), so the wall behind a torch is its brightest part and the highlight is as broad
+  as the glow.
+- **Points inside a wall** (a floor that runs on under a block) are asked nothing and take the light
+  of the nearest one in the open; a corner that sees next to nothing takes its neighbour's links. So
+  no dark line runs along a seam.
+- **The rest** is what no named lamp gives: bounced light, open sky, the glow of lava, held at 5 × 5
+  points a tile with the way it mostly comes from, so a bump shows in the shade too.
+- **The bounce is live.** Each tile corner keeps links to the tiles it sees, worked out once. A
+  lamp's change or a passing rocket is sent round over them on the GPU, once a frame
+  (`relight_bounce.wgsl`). Only the difference from the still light travels, so a room at rest
+  costs nothing.
+- **Guests** are lamps that move: up to 15 a frame, four a tile. Each tile in reach traces its own
+  view of them that frame through the world's tree (`relight_guests.wgsl`, `render/trace.hpp`), so a
+  blast throws the pillar's shadow and its colour comes back off the far wall. A tile the frame
+  cannot see (`prepare_relight`'s `seen`) is there for the bounce alone and asks with a fifth of the
+  rays, after the ones in sight.
+- **Figures** (`relight/body.hpp`, `render/morph_living.hpp`). A figure is lit by the lamps its feet,
+  its middle and its head see and by the room's light from six ways. Each figure and lamp that
+  matter to each other get a 256² depth tile, softened by the distance from what blocks, and the
+  tile takes away that lamp's light alone: on the floor, on the wall, on the figure itself. A figure
+  with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
+- **The mood** (`Spec::mood`). 0, the default, is the lamps' own light. 1 holds the field to a
+  lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
+  and the bounce the field's own. The narrow flat faces of a curve share what each was given
+  (`relight/bend.hpp`), so a pipe reads as round; flat walls and square corners keep theirs.
+- **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
+  bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
+  Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives
+  back each lamp's colour, near limit and reach, and the sky's light. A lamp the lightmap shows
+  nothing of goes out. From then on the lamps decide as they do elsewhere, and the mood fills in
+  only what no named lamp explains. 0.03 suits such maps, with a mood of 1; 0, the default, takes
+  the lamps at their word. It costs about half as long again to work a map out.
+- **The eye opens in the dark** (`RelightSettings::dark`, `relight_eye`). Lamps alone leave a corner
+  they all miss black, and a player must see what stands in it. The whole of a pixel's light is
+  shown up to 1 + `dark` times stronger the less of it there is, and light near white as it is:
+  half of `dark` where the light is 0.06 of white. A lit wall, a shadow's edge and the tint stay.
+  0, the default, shows the light as worked out; 1 to 2 suits maps with few lamps and dark paint.
+- **Kept in a file** (`relight/store.hpp`). `write_field` gives a field's bytes and `read_field` takes
+  them back, refusing damage, another version and another scene; the caller's key names the map and
+  the `Spec`. A field read back draws the picture the one written drew.
+
+The solver gives the same bits on any number of workers. Its long stages run on threads of their own
+in many small parts (`relight/crew.hpp`): while a map loads, the shared pool is busy with its
+textures, and a stage that found it taken would stay on one core. `relight/read.cpp` reads the field
+as the shader does, for the tests. A world's shader takes group 3 (`kRelightGroup`), carries a
+`RelightPlace` from its vertices (`relight_sheet` gives a face's) and calls `relight_surface`; the
+`gpu-relight` lab's `gpu_relight_world.wgsl` is the smallest such shader.
 
 ### Ray tracing (`render/trace.hpp`, M104)
 

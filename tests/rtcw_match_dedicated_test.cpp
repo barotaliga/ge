@@ -6,6 +6,9 @@
 // ge:keywords rtcw match server-game addbot bot_minplayers kick nextmap sv_maprotation password
 // ge:skill net shooter
 #include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -54,6 +57,24 @@ fs::path write_maps(std::string_view name) {
   for (const char* file : {"mp_hall.bsp", "mp_yard.bsp"})
     std::ofstream(root / "main" / "maps" / file, std::ios::binary)
         .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+  // The fort's world says it has neither the objectives nor the stopwatch: its text goes after
+  // the rest of the file, where the first lump (at byte 8: its place, its length) now points.
+  std::string text =
+      "{\n\"classname\" \"worldspawn\"\n\"spawnflags\" \"3\"\n"
+      "\"message\" \"THE FORT\"\n\"music\" \"sound/music/fort\"\n}\n";
+  for (const br::Entity& e : world.entities) {
+    text += "{\n";
+    for (const auto& [key, value] : e.pairs)
+      text.append("\"").append(key).append("\" \"").append(value).append("\"\n");
+    text += "}\n";
+  }
+  text += '\0';
+  const std::array<uint32_t, 2> lump = {uint32_t(bytes.size()), uint32_t(text.size())};
+  std::memcpy(bytes.data() + 8, lump.data(), sizeof lump);
+  bytes.insert(bytes.end(), text.begin(), text.end());
+  std::ofstream(root / "main" / "maps" / "mp_fort.bsp", std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+  std::ofstream(root / "main" / "maps" / "mp_fort_cp.script") << "game_manager\n{\n}\n";
   std::ofstream(root / "main" / "maps" / "mp_yard_cp.script")
       << "game_manager\n{\n\tspawn\n\t{\n\t\twm_mapdescription \"A yard\"\n"
          "\t\twm_set_round_timelimit 8\n\t\twm_axis_respawntime 20\n\t}\n}\n";
@@ -163,6 +184,24 @@ TEST(a_match_is_kept_at_a_number_of_players) {
   CHECK(m.kind.seated(m.game) == 1);
 }
 
+TEST(the_match_s_log_is_added_to_a_file) {
+  const fs::path root = write_maps("rtcw_match_log_file");
+  gs::ServerConfig c = on(root);
+  c.rules["g_log"] = "games.log";
+  for (int round = 0; round < 2; ++round) {
+    Match m(c);
+    m.run(1);
+  }
+  std::ifstream file(root / "main" / "games.log");
+  const std::string text{std::istreambuf_iterator<char>(file), {}};
+  const size_t first = text.find("InitGame: ");
+  CHECK(first != std::string::npos);
+  CHECK(text.find("mapname\\mp_hall", first) != std::string::npos);
+  const size_t ended = text.find("ShutdownGame:", first);
+  CHECK(ended != std::string::npos);
+  CHECK(text.find("InitGame: ", ended) != std::string::npos);
+}
+
 TEST(settings_follow_the_map_and_the_kind_of_match_its_layout) {
   const fs::path root = write_maps("ge_rtcw_match_settings");
   gs::ServerConfig c = on(root);
@@ -183,6 +222,21 @@ TEST(settings_follow_the_map_and_the_kind_of_match_its_layout) {
   CHECK(m.type("map mp_nowhere"));
   CHECK_MSG(!m.said.empty() && m.map() == "mp_yard", m.said);
   CHECK(!m.type("dance"));
+}
+
+TEST(a_map_with_nothing_but_checkpoints_is_played_for_them) {
+  const fs::path root = write_maps("ge_rtcw_match_flags");
+  gs::ServerConfig c = on(root);
+  c.map = "mp_fort";
+  Match m(c);
+  if (m.game == nullptr) return;
+  CHECK(m.serve().rules.set.game_type == ge::classic::kRtcwGameCheckpoint);
+  CHECK_MSG(m.told("so its checkpoints are played"), m.said);
+  CHECK(m.serve().rules.texts[3] == "THE FORT");  // the world's message
+  CHECK(m.serve().rules.texts[2] == "sound/music/fort");
+  // The next map plays what was asked for.
+  CHECK(m.type("map mp_hall"));
+  CHECK(m.serve().rules.set.game_type == ge::classic::kRtcwGameObjective);
 }
 
 TEST(a_match_over_goes_on_to_the_next_map) {
@@ -255,6 +309,7 @@ struct Door {
   gn::Transport port;
   gs::Server server;
   cn::RtcwMpClientEnd player;
+  std::string heard;  // what the server told the player
 
   static bool send(void* ctx, const gn::Address& /*to*/, const uint8_t* data, size_t size) {
     static_cast<Door*>(ctx)->to_client.emplace_back(data, data + size);
@@ -293,6 +348,7 @@ struct Door {
       const auto now = static_cast<int32_t>(server.now_us / 1000);
       for (; !to_client.empty(); to_client.pop_front())
         g3::client_receive(player, here, to_client.front(), now);
+      for (const g3::ClientEvent& e : player.events) heard += e.text + "\n";
       player.events.clear();
       g3::client_frame(player, now);
       if (player.stage >= g3::ClientStage::primed) {
@@ -324,9 +380,34 @@ TEST(a_player_from_another_machine_gives_the_password_and_takes_a_bot_s_place) {
   CHECK(d.player.stage == g3::ClientStage::active && d.people() == 1);
   // She watches, so two bots play; with her on a side one of them goes.
   CHECK(cn::rtcw_server_game().seated(d.server.state) == 3);
+  // The side is taken right behind other words, which are held to a pace.
+  g3::client_command(d.player, "say hello");
   g3::client_command(d.player, "team red 0 0 0 0 0");
   d.run(3);
   CHECK(cn::rtcw_server_game().seated(d.server.state) == 2);
+  CHECK(cn::rtcw_server_game().console(d.server.state, "say mind the gap"));
+  d.run(0.5);
+  CHECK_MSG(d.heard.find("chat \"server: mind the gap\"") != std::string::npos, d.heard);
+}
+
+TEST(a_player_from_a_banned_address_is_not_let_in) {
+  const fs::path root = write_maps("ge_rtcw_match_ban");
+  gs::ServerConfig c = on(root);
+  c.offline = false;
+  c.motd = "Mind the gap";
+  Door d;
+  if (!d.open(c)) return;
+  const gs::ServerGame& game = cn::rtcw_server_game();
+  CHECK(game.console(d.server.state, "addip 10.0.0.2"));
+  CHECK(game.console(d.server.state, "map mp_yard"));  // the list outlasts the map
+  d.knock("\\name\\Ann\\rate\\25000\\snaps\\20");
+  d.run(2);
+  CHECK(d.people() == 0);
+  CHECK(game.console(d.server.state, "removeip 10.0.0.2"));
+  d.knock("\\name\\Ann\\rate\\25000\\snaps\\20");
+  d.run(4);
+  CHECK(d.people() == 1);
+  CHECK(d.player.stream.game.strings[4] == "Mind the gap");
 }
 
 TEST(the_warmup_over_the_match_is_fought_with_its_clock_told) {
@@ -343,4 +424,14 @@ TEST(the_warmup_over_the_match_is_fought_with_its_clock_told) {
   const auto& texts = m.serve().host.end.game.strings;
   CHECK_MSG(texts[5].empty(), texts[5]);
   CHECK_MSG(std::stoi(texts[13]) > 5000, texts[13]);
+}
+
+TEST(a_kind_of_match_the_game_does_not_have_is_said_and_the_objectives_are_played) {
+  const fs::path root = write_maps("ge_rtcw_match_kind");
+  gs::ServerConfig c = on(root);
+  c.rules["g_gametype"] = "3";
+  Match m(c);
+  if (m.game == nullptr) return;
+  CHECK_MSG(m.told("There is no kind of match 3"), m.said);
+  CHECK(m.serve().rules.set.game_type == ge::classic::kRtcwGameObjective);
 }

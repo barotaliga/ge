@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "gen3/lines.hpp"
+#include "gen3/match_log.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -22,6 +23,8 @@
 #include "shooters_edge/rtcw/net/rtcw_match_roster.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve_level.hpp"
 #include "shooters_edge/rtcw/net/rtcw_tv.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
 
@@ -46,8 +49,9 @@ struct Game {
   con::Cvars cvars;  // outlives the match, whose rules it is bound to
   RtcwServeConfig config;
   RtcwMpServe serve;
-  RtcwTv tv;
+  RtcwServeTv tv;
   RtcwRoster roster;
+  g3::MatchLog log;
   std::unique_ptr<RtcwServeLevel> level;
   ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
   Words said, rotation;
@@ -85,6 +89,15 @@ void bind_bot_settings(con::Cvars& v, RtcwRoster& roster) {
          &roster.skill);
 }
 
+// What the match logged since the last look, added to the file's end (gen3's `keep_match_log`).
+void keep_log(Game& g) {
+  std::string& log = g.serve.rules.match.log;
+  g3::keep_match_log(g.log, &log, log, g.said);
+  log.clear();
+  g.log.at = 0;
+  g.serve.rules.set.keeps_log = !g.log.name.empty();
+}
+
 Words words_apart(const std::string& text) {
   Words out;
   for (const std::string_view w : g3::split_words(text)) out.emplace_back(w);
@@ -96,18 +109,38 @@ bool has_file(const Game& g, const std::string& path) {
   return !gc::content::find_file(g.files, path, store).empty();
 }
 
-// The kind of match asked for, unless the map is not laid out for it: then the objectives.
-int32_t type_for(Game& g, const std::string& map) {
+// Whether `map`, whose world is flagged so, is laid out for that kind of match. A map says which
+// kinds it leaves out, and the checkpoints need a script of their own.
+bool laid_out(const Game& g, const std::string& map, int32_t flags, int32_t type) {
+  constexpr int32_t kNoObjectives = 1, kNoStopwatch = 2, kNoCheckpoints = 4;
+  switch (type) {
+    case gc::kRtcwGameObjective:
+      return (flags & kNoObjectives) == 0;
+    case gc::kRtcwGameStopwatch:
+      return (flags & kNoStopwatch) == 0;
+    default:
+      return (flags & kNoCheckpoints) == 0 && has_file(g, sv::rtcw_match_script_file(map, type));
+  }
+}
+
+// The kind of match asked for, unless the map is not laid out for it: then the objectives, or the
+// checkpoints on a map with nothing else.
+int32_t type_for(Game& g, const std::string& map, int32_t flags) {
   const con::Cvar* asked = g.cvars.find("g_gametype");
   const std::string& text = asked->has_latched ? asked->latched : asked->value;
-  int32_t type = gc::rtcw_multi_game_type(std::atoi(text.c_str()));
+  const int32_t number = std::atoi(text.c_str());
+  int32_t type = gc::rtcw_multi_game_type(number);
+  if (type != number)
+    g.said.push_back("There is no kind of match " + text + ", so the objectives are played.");
   if (!asked->has_latched && g.set_aside != 0) type = g.set_aside;
   g.set_aside = 0;
-  if (type == gc::kRtcwGameObjective || has_file(g, sv::rtcw_match_script_file(map, type)))
-    return type;
-  g.said.push_back(map + " is not laid out for that kind of match, so its objectives are played.");
+  if (laid_out(g, map, flags, type)) return type;
+  const bool holds = !laid_out(g, map, flags, gc::kRtcwGameObjective) &&
+                     laid_out(g, map, flags, gc::kRtcwGameCheckpoint);
+  g.said.push_back(map + " is not laid out for that kind of match, so its " +
+                   (holds ? "checkpoints" : "objectives") + " are played.");
   g.set_aside = type;
-  return gc::kRtcwGameObjective;
+  return holds ? gc::kRtcwGameCheckpoint : gc::kRtcwGameObjective;
 }
 
 bool start_map(Game& g, const std::string& name, bool cheats) {
@@ -117,12 +150,18 @@ bool start_map(Game& g, const std::string& name, bool cheats) {
     g.said.push_back(why);
     return false;
   }
-  const int32_t type = type_for(g, fresh->name);
+  const int32_t type =
+      type_for(g, fresh->name,
+               fresh->map.entities.empty()
+                   ? 0
+                   : std::atoi(fresh->map.entities[0].get_any_case("spawnflags").c_str()));
   g.cvars.set("g_gametype", std::to_string(type), con::Source::code);
   sv::rtcw_match_settings_start(g.cvars, g.serve.settings_told);
   sv::RtcwRulesSettings& set = g.serve.rules.set;
   set.cheats = cheats;
   rtcw_match_files(g.files, fresh->name, type, set);
+  keep_log(g);
+  if (g.log.name.empty()) g.said.emplace_back("Not logging to disk.");
   g.serve.rules.rounds = {};
   g.serve.rules.match = {};
   const bool ok = rtcw_serve_level(g.serve, fresh->name, fresh->map.entity_text,
@@ -292,6 +331,7 @@ void pass(Game& g, int64_t now_us) {
     g.serve.goes_on = !g.rotation.empty() || !g.cvars.find("nextmap")->value.empty();
   g.serve.serve_frame(now_us);
   look_after(g);
+  keep_log(g);
   rtcw_roster_frame(g.roster, g.serve, g.said);
 }
 
@@ -329,9 +369,12 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   }
   if (!gc::content::open_game_dir(c.root, c.mod, g->files, error, *content, true)) return nullptr;
   bind_bot_settings(g->cvars, g->roster);
+  g3::bind_match_log(g->cvars, g->log, "");
   g->roster.files = &g->files;
   g->roster.keep = c.root + "/" + std::string(content->base_dir);
-  g->roster.waits = c.offline;
+  g->log.folder = g->roster.keep;
+  // A run whose clock is not the wall's but has players (a lab's) asks to wait for it as well.
+  g->roster.waits = c.offline || c.rules.contains("bot_map_waits");
   g->told = c;
   g->first_map = c.map.empty() ? kFirstMatchMap : c.map;
   g->rotation = words_apart(c.maprotation);
@@ -349,6 +392,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   to.host_name = c.hostname;
   to.version = kProgramVersion;
   to.password = c.password;
+  if (!c.motd.empty()) g->cvars.set("g_motd", c.motd, con::Source::code, true);
   to.settings = &g->cvars;
   if (c.offline && !open_on(*g, g->idle, error)) return nullptr;
   return g.release();
@@ -461,7 +505,7 @@ void fill_status(const void* game, ge::net::Status& st) {
   st.keys.emplace_back("*game", "rtcw");
   st.mode = type_name(g.serve.rules.set.game_type);
   st.max_players = g.config.host.server.max_clients;
-  st.locked = !g.serve.config.password.empty();
+  st.locked = sv::rtcw_match_asks_password(g.serve.rules.set);
   for (size_t n = 0; n < g.serve.rules.seats.size() && g.serve.running; ++n) {
     if (!g.serve.rules_has(int(n))) continue;
     ge::net::StatusPlayer p;
@@ -474,8 +518,9 @@ void fill_status(const void* game, ge::net::Status& st) {
 
 bool configured(void* game, const gs::ServerConfig& c, std::string& /*error*/) {
   Game& g = of(game);
-  g.serve.config.password = c.password;
+  if (c.password != g.told.password) rtcw_serve_password(g.serve, c.password);
   g.serve.config.host_name = c.hostname;
+  if (c.motd != g.told.motd) g.cvars.set("g_motd", c.motd, con::Source::code);
   g.serve.host.end.config.rcon_password = c.rcon_password;
   if (c.cheats != g.told.cheats) g.serve.rules.set.cheats = c.cheats != 0;
   if (c.maprotation != g.told.maprotation) {
@@ -501,13 +546,13 @@ Game& watched(const void* game) { return of(const_cast<void*>(game)); }
 void add_tv(gs::ServerGame& s) {
   rtcw_tv_watch_hooks(s);
   s.tv_frame = [](const void* game, std::vector<uint8_t>& out) {
-    rtcw_tv_frame(watched(game).tv, watched(game).serve, out);
+    ge::gen3::serve_tv_frame(watched(game).tv, watched(game).serve, out);
   };
   s.tv_keyframe = [](const void* game, std::vector<uint8_t>& out) {
-    rtcw_tv_keyframe(watched(game).tv, watched(game).serve, out);
+    ge::gen3::serve_tv_keyframe(watched(game).tv, watched(game).serve, out);
   };
   s.player_view = [](const void* game, int player, std::vector<uint8_t>& out) {
-    rtcw_tv_player_view(watched(game).serve, player, out);
+    ge::gen3::serve_player_view<RtcwMpEndGame>(watched(game).serve, player, out);
   };
   s.tv_commands = [](const void* game, std::vector<ge::replay::PlayerCommand>& out) {
     const auto& ran = of(game).serve.commands;  // the bots' among them
@@ -525,7 +570,15 @@ gs::ServerGame made() {
   s.default_map = kFirstMatchMap;
   s.base_dir = "main";
   s.create = create;
-  s.destroy = [](void* game) { delete static_cast<Game*>(game); };
+  s.destroy = [](void* game) {
+    Game& g = of(game);
+    if (g.serve.running) {
+      sv::rtcw_match_logs(g.serve.rules, "ShutdownGame:");
+      sv::rtcw_match_logs(g.serve.rules, sv::kRtcwLogRule);
+      keep_log(g);
+    }
+    delete &g;
+  };
   s.frame_seconds = [](const void*) { return double(kPassUs) / 1e6; };
   s.frame = frame;
   s.seated = seated;

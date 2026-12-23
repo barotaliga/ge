@@ -48,6 +48,7 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
   if (groups) out.groups = std::move(groups);
   if (links) out.links = std::move(links);
   out.multiplayer = multiplayer && two_programs(content);
+  out.tga_from_bottom = content.tga_from_bottom;
   const fs::path root = basedir.empty() ? "." : basedir;
   const std::string base(content.base_dir);
   std::error_code ec;

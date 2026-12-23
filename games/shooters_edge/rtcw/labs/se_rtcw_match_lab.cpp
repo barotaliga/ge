@@ -25,11 +25,14 @@
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "gen3/botmap.hpp"
+#include "gen3/botmap_movers.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
+#include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
@@ -70,8 +73,12 @@ struct Played {
   std::array<int32_t, 2> scores{}, deaths{};
   int32_t reached = 0, gave_up = 0;
   std::array<double, 2> walked{};
-  std::array<int, 9> deeds{};  // how often each deed was gone for, by RtcwBotDeed
+  std::array<int, 13> deeds{};      // how often each deed was gone for, by RtcwBotDeed
+  std::array<int32_t, 4> blasts{};  // thrown, called down, guns manned, levers pulled
   std::vector<gl::Trace> paths;
+  std::vector<std::string> stuck;  // each way given up on: who, for what, from where
+  std::vector<std::string> ways;   // how far each thing fought over is from each side's first spot
+  std::vector<std::string> watched;  // what the bot watched did
 };
 
 // The words of a line told to everyone, without the command round them.
@@ -84,14 +91,16 @@ std::string plain(const std::string& line) {
   return words;
 }
 
+std::string place(ge::shooter::Vec3f at) {
+  return to_fixed(double(at.x), 0) + " " + to_fixed(double(at.y), 0) + " " +
+         to_fixed(double(at.z), 0);
+}
+
 // The ground's bot map: one of the game's own is kept in `kept` once it is built.
 std::unique_ptr<g3::Aas> bot_map_of(const Ground& ground, std::string& error) {
-  g3::BotSettings settings = g3::bot_settings();
-  settings.body = &sv::kRtcwBotBody;
   auto aas = std::make_unique<g3::Aas>();
-  std::string bytes;
   if (ground.kept.empty()) {
-    if (!g3::botmap_build(*ground.map, 1, settings, {}, *aas, bytes, error)) return nullptr;
+    if (!sv::rtcw_bot_map_build(*ground.map, *aas, error)) return nullptr;
     return aas;
   }
   const auto read = [&](const std::string& path, std::string& out) {
@@ -101,8 +110,8 @@ std::unique_ptr<g3::Aas> bot_map_of(const Ground& ground, std::string& error) {
     return !file.empty();
   };
   std::vector<std::string> said;
-  const g3::BotMapFrom from = g3::botmap_for(ground.name, g3::botmap_files(read, ground.kept),
-                                             settings, {}, *aas, said, error);
+  const g3::BotMapFrom from =
+      sv::rtcw_bot_map_for(ground.name, read, ground.kept, *aas, said, error);
   if (from == g3::BotMapFrom::none) return nullptr;
   return aas;
 }
@@ -122,7 +131,40 @@ void let_in(sv::RtcwGameRules& r, sv::RtcwMatchBots& bots, int32_t per_side) {
   }
 }
 
-Played play(const Ground& ground, double seconds, int32_t per_side) {
+// How long the way is to each thing the match is fought over, from where each side first stands.
+std::vector<std::string> ways_of(const br::Map& map, const sv::RtcwGameRules& r,
+                                 sv::RtcwMatchBots& bots) {
+  std::vector<std::string> out;
+  const auto tell = [&](const std::string& what, int32_t entity) {
+    std::string line = what + " (" + std::to_string(entity) + ")";
+    for (const auto& [side, spot] :
+         {std::pair{"Axis", "team_CTF_redplayer"}, std::pair{"Allies", "team_CTF_blueplayer"}}) {
+      for (const br::Entity& e : map.entities) {
+        if (e.get("classname") != spot) continue;
+        const int32_t way = sv::rtcw_bot_way(r, bots, g3::botmap_point(e.get("origin")), entity);
+        line += std::string(", ").append(side) + ": " +
+                (way < 0 ? "no way" : to_fixed(way / 100.0, 1) + " s");
+        break;
+      }
+    }
+    out.push_back(line);
+  };
+  int32_t shut = 0;
+  for (const sv::RtcwBotCut& c : bots.cut) shut += c.shut ? 1 : 0;
+  out.push_back("walls that may go: " + std::to_string(bots.walls.size()) + ", areas cut out: " +
+                std::to_string(bots.cut.size()) + ", shut: " + std::to_string(shut));
+  for (const sv::RtcwGround& g : r.match.grounds)
+    if (g.side != 0)
+      tell("ground " + g.name + (g.side == 1 ? ", the Axis's" : ", the Allies'"), g.entity);
+  for (const sv::RtcwItemOut& i : r.items.all)
+    if (gc::rtcw_mp_items()[size_t(i.item)].kind == gc::kRtcwItemTeam) tell("objective", i.entity);
+  for (const sv::RtcwFlag& f : r.match.flags) tell("flag", f.entity);
+  for (size_t i = 0; i < r.game.sp.size(); ++i)
+    if (r.game.sp[i].spawn == sv::kRtcwSpawnTriggerFlagonly) tell("field", int32_t(i));
+  return out;
+}
+
+Played play(const Ground& ground, double seconds, int32_t per_side, int32_t watch) {
   Played out;
   auto bots = std::make_unique<sv::RtcwMatchBots>();
   std::unique_ptr<g3::Aas> aas = bot_map_of(ground, out.fault);
@@ -145,6 +187,7 @@ Played play(const Ground& ground, double seconds, int32_t per_side) {
     return out;
   }
   let_in(r, *bots, per_side);
+  std::string doing;
   out.paths.resize(2);
   out.paths[0].label = "Axis";
   out.paths[1].label = "Allies";
@@ -152,12 +195,14 @@ Played play(const Ground& ground, double seconds, int32_t per_side) {
   constexpr double kBreak = std::numeric_limits<double>::quiet_NaN();
   std::vector<ge::shooter::Vec3f> last(size_t(per_side) * 2);
   std::vector<sv::RtcwBotGoal> goals(last.size());
+  std::vector<int32_t> tried(last.size());
   std::vector<sv::RtcwBotCommand> commands;
   int32_t now = kStartMs;
   const int32_t until = now + int32_t(seconds * 1000);
   while (now < until && !out.ended) {
     now += kStepMs;
     sv::rtcw_rules_frame(r, now);
+    if (now == kStartMs + 1000) out.ways = ways_of(*ground.map, r, *bots);
     commands.clear();
     sv::rtcw_match_bots_think(r, *bots, commands);
     for (const sv::RtcwBotCommand& c : commands) sv::rtcw_rules_move(r, c.slot, c.command);
@@ -167,8 +212,31 @@ Played play(const Ground& ground, double seconds, int32_t per_side) {
     }
     r.out.clear();
     out.ended = r.match.round.shown_ms != 0;
+    if (watch >= 0 && size_t(watch) < last.size()) {
+      const sv::RtcwBot& b = bots->all[size_t(watch)];
+      const gc::RtcwPlayerState& ps = r.game.clients[size_t(watch)];
+      std::string does = std::string(sv::rtcw_bot_deed_name(b.goal.deed)) + " " +
+                         std::to_string(b.goal.entity) + ", weapon " + std::to_string(ps.weapon) +
+                         ", enemy " + std::to_string(b.enemy);
+      if (does != doing || now % 5000 == 0)
+        out.watched.push_back(to_fixed(double(now - kStartMs) / 1000, 1) + " s: " + does +
+                              ", health " + std::to_string(ps.stats[gc::kRtcwStatHealth]) + " at " +
+                              place({ps.origin[0], ps.origin[1], ps.origin[2]}) + ", for " +
+                              place(b.goal.at));
+      doing = std::move(does);
+    }
     for (size_t slot = 0; slot < last.size(); ++slot) {
       const sv::RtcwBotGoal& goal = bots->all[slot].goal;
+      if (bots->all[slot].gave_up != tried[slot]) {
+        tried[slot] = bots->all[slot].gave_up;
+        const sv::RtcwBotGoal& was = goals[slot];
+        out.stuck.push_back(to_fixed(double(now - kStartMs) / 1000, 1) +
+                            " s: " + (slot % 2 == 0 ? "Axis" : "Ally") + " to " +
+                            std::string(sv::rtcw_bot_deed_name(was.deed)) + " " +
+                            std::to_string(was.entity) + " at " + place(was.at) + ", held up at " +
+                            place({r.game.clients[slot].origin[0], r.game.clients[slot].origin[1],
+                                   r.game.clients[slot].origin[2]}));
+      }
       if (goal.deed != sv::RtcwBotDeed::kNone &&
           (goal.deed != goals[slot].deed || goal.entity != goals[slot].entity))
         ++out.deeds[size_t(goal.deed)];
@@ -184,6 +252,8 @@ Played play(const Ground& ground, double seconds, int32_t per_side) {
       each[slot].y.push_back(step < kLeap ? double(at.y) : kBreak);
     }
   }
+  for (std::string& line : ways_of(*ground.map, r, *bots))
+    out.ways.push_back("(at the end) " + std::move(line));
   constexpr size_t kDeaths = 8;
   out.seconds = double(now - kStartMs) / 1000;
   out.winner = sv::rtcw_match_winner(r);
@@ -197,6 +267,9 @@ Played play(const Ground& ground, double seconds, int32_t per_side) {
     out.deaths[slot % 2] += r.game.clients[slot].persistant[kDeaths];
     out.reached += bots->all[slot].reached;
     out.gave_up += bots->all[slot].gave_up;
+    const sv::RtcwBot& b = bots->all[slot];
+    const std::array<int32_t, 4> did{b.tossed, b.called, b.manned, b.pulled};
+    for (size_t i = 0; i < did.size(); ++i) out.blasts[i] += did[i];
   }
   return out;
 }
@@ -296,6 +369,12 @@ void report(gl::Lab& lab, gl::LabTable& table, const Ground& ground, const Playe
   }
   for (const News& n : p.news)
     lab.note("se-rtcw-match: " + name + ": " + to_fixed(n.at_s, 1) + " s: " + n.words);
+  for (const std::string& s : p.stuck)
+    lab.note(std::string("se-rtcw-match: ").append(name).append(": given up, ").append(s));
+  for (const std::string& s : p.ways)
+    lab.note(std::string("se-rtcw-match: ").append(name).append(": way to ").append(s));
+  for (const std::string& s : p.watched)
+    lab.note(std::string("se-rtcw-match: ").append(name).append(": watched, ").append(s));
   std::string deeds;
   for (size_t i = 1; i < p.deeds.size(); ++i) {
     if (p.deeds[i] == 0) continue;
@@ -304,6 +383,14 @@ void report(gl::Lab& lab, gl::LabTable& table, const Ground& ground, const Playe
     deeds += std::to_string(p.deeds[i]);
   }
   lab.note("se-rtcw-match: " + name + ": gone for: " + deeds);
+  static constexpr const char* kBlasts[] = {"thrown", "called", "manned", "pulled"};
+  std::string did;
+  for (size_t i = 0; i < p.blasts.size(); ++i) {
+    did.append(did.empty() ? "" : ", ").append(kBlasts[i]).append(" ");
+    did += std::to_string(p.blasts[i]);
+    lab.metric(name + "." + kBlasts[i], p.blasts[i], "count");
+  }
+  lab.note("se-rtcw-match: " + name + ": gone off: " + did);
   static constexpr const char* kSides[] = {"Axis", "Allies"};
   const std::string winner = p.winner == 0 || p.winner == 1 ? kSides[p.winner] : "nobody";
   table.rows.push_back(
@@ -334,13 +421,14 @@ void report(gl::Lab& lab, gl::LabTable& table, const Ground& ground, const Playe
 void run(gl::Lab& lab) {
   const double seconds = std::max(1.0, std::atof(lab.arg("seconds").c_str()));
   const int32_t per_side = std::clamp(std::atoi(lab.arg("bots").c_str()), 1, 16);
+  const int32_t watch = lab.arg("watch").empty() ? -1 : std::atoi(lab.arg("watch").c_str());
   gl::LabTable table{"Matches played by " + std::to_string(per_side) + " bots a side",
                      {"map", "areas", "lasted (s)", "winner", "score A / B", "deaths A / B",
                       "posts reached", "ways given up", "walked A / B (u)"},
                      {}};
   const br::Map vault = vault_map();
   const Ground own{"vault", &vault, kVaultScript, gc::kRtcwGameObjective, nullptr, {}};
-  report(lab, table, own, play(own, seconds, per_side));
+  report(lab, table, own, play(own, seconds, per_side, -1));
 
   const std::string root = lab.arg("content");
   content::SearchPath files;
@@ -365,7 +453,7 @@ void run(gl::Lab& lab) {
         content::find_file(files, sv::rtcw_match_script_file(name, game_type), kept);
     const Ground ground{name,      &map,   {script.begin(), script.end()},
                         game_type, &files, lab.arg("bot-maps")};
-    report(lab, table, ground, play(ground, seconds, per_side));
+    report(lab, table, ground, play(ground, seconds, per_side, watch));
   }
   lab.table(table);
 }
@@ -385,6 +473,7 @@ const gl::LabSpec kSpec{
         {"content", "", "the folder that holds the game's main/ (the maps); empty: its own alone"},
         {"maps", "mp_beach", "a comma list of the game's maps to play"},
         {"bot-maps", "build/botmaps-rtcw", "where the game's maps' bot maps are kept once built"},
+        {"watch", "", "a bot's slot, whose every change of mind on the game's maps is told"},
         {"game-type", "5", "5 objective, 6 stopwatch, 7 checkpoint, 8 capture and hold"},
     },
     "--seconds=150",

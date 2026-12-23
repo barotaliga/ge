@@ -60,6 +60,9 @@ enum class FaceKind : uint8_t { solid, cutout, window, hidden };
 // `by_clear` covers where the picture's alpha is clear, and shows what is under it where it is
 // solid.
 enum class FaceJoin : uint8_t { over, by_alpha, by_clear, multiplied, added };
+// What decides how much of a reflection a texel takes: nothing, or how clear or how solid the
+// alpha of the picture under it is.
+enum class ReflectionShare : uint8_t { whole, by_clear, by_solid };
 struct FaceLayer {
   std::string picture;
   FaceJoin join = FaceJoin::over;
@@ -114,6 +117,9 @@ struct MaterialFace {
   // reflection is then what those pictures let through.
   std::string reflection;  // the picture; "" none
   bool reflection_lit = false;
+  // How much of it each texel takes where its stage is blended by what the opaque picture under it
+  // wrote as its alpha: a painted plate that mirrors only where that alpha is clear.
+  ReflectionShare reflection_share = ReflectionShare::whole;
   // How many times the picture repeats across all the view can mirror (the script's scale; under
   // 1 only that part of it shows, larger): `face_picture` writes the picture as it is then seen.
   float reflection_repeats[2] = {1, 1};

@@ -12,6 +12,10 @@
 //    (`textures/<name>.wal`, a texture some face is drawn with). Its material is the map's sky and
 //    liquid marks, else the words of the content row (`Profile::words`). Textures nobody sees
 //    drawn (`never_drawn`, a sky kept outside, a file missing) are left out.
+//    **redrawn**: when the run's upscaler keeps its walls apart (`RunOptions::upscaler`,
+//    `r_upscaler` 2; redrawn.hpp), the same walls and floors drawn again by it into a folder of its
+//    own beside `textures/`, several at once, recorded under that folder's name; skipped otherwise.
+//    No other stage reads it, so a change of upscaler makes nothing else again.
 // 3. **lightmaps**: each map's light (lightmaps.hpp) into `lightmaps/`.
 // 4. **sounds**: every sound in the pack (`sound/**.wav`) enhanced (sound.hpp) to 48 kHz 16-bit
 //    WAV under `sounds/` at the same relative path, with `sounds/index.txt`.
@@ -62,6 +66,7 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/classic/enhance/upscalers.hpp"
 #include "shooters_edge/classicenhance/lightmaps.hpp"
 #include "shooters_edge/classicenhance/models.hpp"
 #include "shooters_edge/classicenhance/sound.hpp"
@@ -70,9 +75,10 @@
 
 namespace ge::classicenhance {
 
-enum class Stage : uint8_t { pack, textures, lightmaps, sounds, models, pictures };
-inline constexpr Stage kStages[] = {Stage::pack,   Stage::textures, Stage::lightmaps,
-                                    Stage::sounds, Stage::models,   Stage::pictures};
+enum class Stage : uint8_t { pack, textures, redrawn, lightmaps, sounds, models, pictures };
+inline constexpr Stage kStages[] = {Stage::pack,      Stage::textures, Stage::redrawn,
+                                    Stage::lightmaps, Stage::sounds,   Stage::models,
+                                    Stage::pictures};
 const char* stage_name(Stage s);
 // The stage named `name`; false when none is.
 bool stage_named(const std::string& name, Stage* out);
@@ -106,13 +112,20 @@ struct RunOptions {
   // Only these maps (by name, e.g. "q3dm17"; empty: every map) for the textures and the light of
   // a full-colour game, for a quick look at one map; recorded in the stages' keys.
   std::vector<std::string> maps;
+  // The game's pictures read from the bottom row up (its profile's `tga_from_bottom`, set by the
+  // pipeline), recorded in the textures' key: a set made before the game stated it is made again.
+  bool tga_from_bottom = false;
   // The SHA-256 of the trained upscaler's weights to read from the cache's weights folder
   // (`open_cached_upscaler`) when `textures.network` is unset and the scale is 4: an EnhanceJob
   // (progress.hpp) opens them on its own thread and upscales by them, else by the kernel. Nothing
-  // is fetched. `apply_bakes` sets the published weights' while TRAINED UPSCALER is on; empty:
-  // the kernel.
+  // is fetched. `apply_bakes` sets the published weights' unless `r_upscaler` is 0; empty: the
+  // kernel.
   std::string cached_network;
-  // Called on the pipeline's thread with each report; none: no reports.
+  // The upscaler asked for (classic/enhance/upscalers.hpp's rows, r_upscaler): one that draws the
+  // walls apart runs the redrawn stage; the kernel and the network are `textures.network`'s.
+  int32_t upscaler = classic::kDefaultUpscaler;
+  // Called with each report, one at a time (the redrawn stage's from its workers); none: no
+  // reports.
   std::function<void(const Progress&)> progress;
   // Checked between items: once true, the stage running fails with "cancelled".
   const std::atomic<bool>* cancel = nullptr;

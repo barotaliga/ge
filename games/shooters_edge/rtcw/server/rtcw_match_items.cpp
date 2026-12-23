@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 
 namespace shooters_edge::server {
 
@@ -123,7 +124,8 @@ bool objective_taken(RtcwGameRules& r, const RtcwItemOut& item, int32_t slot) {
   return false;
 }
 
-// The one who threw a pack scores as teammates of other classes take them.
+// The one who threw a pack scores as teammates of other classes take them: for the first one, and
+// then for every so many more.
 void giver_thanked(RtcwGameRules& r, const RtcwItemOut& item, int32_t slot) {
   if (item.by < 0 || item.by >= int32_t(r.seats.size()) || !is_pack(item.item)) return;
   RtcwMatchPlayer& giver = r.match.players[size_t(item.by)];
@@ -133,7 +135,7 @@ void giver_thanked(RtcwGameRules& r, const RtcwItemOut& item, int32_t slot) {
       r.match.players[size_t(slot)].play_as == gives)
     return;
   constexpr int32_t kHealthPacks = 4, kAmmoPacks = 3;
-  if (++giver.packs % (health ? kHealthPacks : kAmmoPacks) == 0) rtcw_match_score(r, item.by, 1);
+  if (giver.packs++ % (health ? kHealthPacks : kAmmoPacks) == 0) rtcw_match_score(r, item.by, 1);
 }
 
 }  // namespace
@@ -223,6 +225,8 @@ void rtcw_match_let_go(RtcwGameRules& r, int32_t slot) {
 }
 
 bool rtcw_match_item_taken(RtcwGameRules& r, const RtcwItemOut& item, int32_t slot) {
+  rtcw_match_logs(r, "Item: " + std::to_string(slot) + " " +
+                         std::string(gc::rtcw_mp_items()[size_t(item.item)].class_name));
   if (gc::rtcw_mp_items()[size_t(item.item)].kind == gc::kRtcwItemTeam)
     return objective_taken(r, item, slot);
   giver_thanked(r, item, slot);

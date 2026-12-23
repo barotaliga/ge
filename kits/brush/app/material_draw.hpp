@@ -186,12 +186,20 @@ struct MaterialView {
   // stage as the stage's blend takes it (`flat_fade`), so a mark, a glow or a figure stands in
   // the same fog as the surfaces under it. Zero: none.
   float flat_fog[2][4] = {};
+  // And the rows and the flat fog of the sky scene's view (`distance.scene`), when that frame drew
+  // one (sky_behind.hpp): its stages, its sky's among them, are then played over that view and
+  // the frame's own calls draw no sky. Null: no scene is drawn.
+  const float (*scene_clip)[4] = nullptr;
+  float scene_fog[2][4] = {};
   // And its fog in areas (render/frame.hpp's `FrameUniforms::fog`: the froxel volume's range in
   // metres, 0 none, and its slices), read from the volume `material_fog_volume` bound and laid
   // over each stage as its blend takes it, as the flat fog is; and 1 over that frame's width and
   // height, the volume's column read at a pixel's place on it.
   float area_fog[2] = {};
   float area_screen[2] = {};
+  // And its meshes whose material has a surface (material_surface.hpp) lit as what they are made
+  // of.
+  bool surfaces = false;
   // The fog that grows with distance and the scene behind the sky (distance_fog.hpp), of the
   // classic picture alone: a draw played over another frame stands in that frame's own.
   FrameFog distance;
@@ -392,5 +400,8 @@ size_t first_under_call(const MaterialDraw& draw);
 // the caller opened over that view's own colour and depth.
 void encode_material_portal_calls(gpu::Device& device, MaterialDraw& draw,
                                   const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
+// And those of the sky scene's view.
+void encode_material_scene_calls(gpu::Device& device, MaterialDraw& draw,
+                                 const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
 
 }  // namespace ge::brush::app

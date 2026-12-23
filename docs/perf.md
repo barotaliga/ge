@@ -1082,3 +1082,39 @@ On the container, then: the simulation leaves the CPU idle, the frame is all GPU
 open is the one place the CPU's spread matters. There, about two thirds of the time runs on one
 thread. `ge load`'s open is short (0.8 ms) because the play contract reuses the map its pilot
 built, so the open's spread is measured by the `gpu-load` lab, which builds the map itself.
+
+## The slime
+
+What the liquid adds to a 1280x720 frame: the process's CPU milliseconds with the pool less those
+without it, the best of ten frames, the middle of three runs of each build taken in turn, on the
+4-core Linux x86-64 container's software adapter (llvmpipe; `docs/liquids.md` § The acid). The scene
+without the pool costs 280 to 310 ms there.
+
+| View | The painted slime before | The acid |
+| --- | --- | --- |
+| Across the pool, from its rim | 344 ms | 367 ms (+7%) |
+| Close up, standing over it | 414 ms | 522 ms (+26%) |
+| Under it | 104 ms | 175 ms |
+
+The acid's numbers hold the field's two steps a frame (384 by 384 cells), which the slime before had
+not. What kept the rest near the old price, each found by leaving it out and measuring:
+
+- The light (sun through the clouds, sky, room) once a vertex, not once a pixel.
+- The gas as exact stretches of an exponential, five over calm slime and nine over any that reacts,
+  not a march of samples.
+- A stretch with too little gas to see reads nothing.
+- The scraps look in the cells their size can reach (two on average), not in nine.
+- The sun's highlight only where the sun is, the screen's reflection only where the surface mirrors.
+
+On an M3 Max (Metal, 1920x1080, the modern look, each build run twice in turn), three views of e1m1
+that a slime pool fills, the median frame and the liquid's own GPU time in it, milliseconds:
+
+| View | Frame before | Frame now | The liquid before | The liquid now |
+| --- | --- | --- | --- | --- |
+| The first pool | 6.10, 6.06 | 5.26, 5.16 (-14%) | 3.36, 3.37 | 2.52, 2.51 |
+| The pool from its walk | 5.69, 5.67 | 3.99, 4.00 (-30%) | 2.95, 2.94 | 1.51, 1.50 |
+| The same pool, turned round | 5.96, 5.94 | 5.29, 5.11 (-13%) | 3.28, 3.30 | 2.66, 2.65 |
+
+That GPU is faster with the acid where the software one is slower. demo2, which hardly shows any slime,
+plays at 252 frames a second against 255.5, its slowest hundredth at 138 against 136; the field's steps
+take 0.003 ms a frame there on average.

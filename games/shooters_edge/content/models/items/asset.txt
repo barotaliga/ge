@@ -1,0 +1,16 @@
+# What lies on the floor and what other players carry: QuakeWorld's eight weapons as light builds and
+# the eight boxes of ammunition, a node each under one picture, in the forge style (../STYLE.md).
+# Built by `ge asset build items`.
+builder: build.py
+source: ../view/weapon_kit.py
+source: ../view/jpeg_full.py
+source: ../forge.py
+source: ../view/shotgun/build.py
+source: ../view/double_shotgun/build.py
+source: ../view/nailgun/build.py
+source: ../view/heavy_nailgun/build.py
+source: ../view/grenade_launcher/build.py
+source: ../view/rocket_launcher/build.py
+source: ../view/lightning_gun/build.py
+source: ../view/axe/build.py
+budget-kib: 6400

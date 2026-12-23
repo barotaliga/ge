@@ -20,8 +20,10 @@
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_votes.hpp"
 
@@ -51,11 +53,11 @@ int32_t way_byte(sh::Vec3f way) {
 }
 
 // The body driven along `way`, and kept from steering against it for a moment.
-void shove(gc::RtcwPlayerState& ps, sh::Vec3f way, int32_t damage) {
+void shove(gc::RtcwPlayerState& ps, sh::Vec3f way, int32_t damage, int32_t knockback) {
   constexpr int32_t kMost = 200, kShortestMs = 50, kLongestMs = 200;
-  constexpr float kPerPoint = 5;  // units a second
+  constexpr float kWeight = 200;
   const int32_t push = std::min(damage, kMost);
-  const sh::Vec3f by = way * (kPerPoint * float(push));
+  const sh::Vec3f by = way * (float(knockback) * float(push) / kWeight);
   for (int i = 0; i < 3; ++i) ps.velocity[i] += (&by.x)[i];
   if (ps.move_time != 0) return;
   ps.move_time = std::clamp(2 * push, kShortestMs, kLongestMs);
@@ -129,9 +131,17 @@ void rtcw_match_die(RtcwGameRules& r, const RtcwBlow& blow) {
   told.s.other_entity = blow.target;
   told.s.other_entity2 = killer;
   told.r.sv_flags = kRtcwSvBroadcast;
+  rtcw_match_logs_kill(r, blow.target, killer, blow.cause);
   ++ps.persistant[kRtcwKeptDeaths];
   rtcw_match_drop_live(r, blow.target);
   settle_score(r, blow.target, killer);
+  // The fallen look at the scores, as do those who watched them from among the watchers.
+  rtcw_match_tell_scores(r, blow.target);
+  for (int32_t slot = 0; slot < int32_t(r.seats.size()); ++slot)
+    if (r.seats[size_t(slot)].state == RtcwSeatState::kPlaying &&
+        r.seats[size_t(slot)].team == kRtcwTeamSpectator &&
+        r.match.players[size_t(slot)].follows == blow.target)
+      rtcw_match_tell_scores(r, slot);
 
   int32_t& health = ps.stats[gc::kRtcwStatHealth];
   if (health > gc::kRtcwMpGibLine && !by_hand) cry(r, blow.target);
@@ -173,7 +183,7 @@ int32_t rtcw_match_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   const bool driven = sh::length(blow.way) > 0;
   if (friends && !r.set.friendly_fire) return 0;
   if ((driven || blow.staggers) && !dead) {
-    shove(ps, blow.way, blow.damage);
+    shove(ps, blow.way, blow.damage, r.set.knockback);
     if (own && gc::rtcw_mp_leaps(blow.cause)) ps.velocity[2] *= 0.25f;
   }
   const bool spared = size_t(blow.target) < r.campaign.marks.size() &&
@@ -219,8 +229,10 @@ void rtcw_match_down(RtcwGameRules& r, int32_t slot, bool up) {
   constexpr int32_t kLiesMs = 800;
   if (state_of(r, slot).move_type != gc::kRtcwMoveDead || rtcw_match_in_limbo(r, slot)) return;
   const bool gone = state_of(r, slot).stats[gc::kRtcwStatHealth] <= gc::kRtcwMpGibLine;
-  if (r.game.level_time - r.match.players[size_t(slot)].fell_at <= kLiesMs) return;
-  if (up || gone) rtcw_match_to_limbo(r, slot, !gone);
+  const int32_t lain = r.game.level_time - r.match.players[size_t(slot)].fell_at - kLiesMs;
+  if (lain <= 0) return;
+  const bool long_enough = r.set.force_limbo_s > 0 && lain > r.set.force_limbo_s * 1000;
+  if (up || gone || long_enough) rtcw_match_to_limbo(r, slot, !gone);
 }
 
 }  // namespace shooters_edge::server

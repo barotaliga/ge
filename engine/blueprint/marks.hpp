@@ -23,7 +23,14 @@ struct Marks {
   Plane fine;        // the fine grain alone, -1..1, for the roughness
 };
 
-Marks grow_marks(const Structure& s, const Makeup& m, int scale, uint32_t seed);
+// `drawing` is the grown picture, `grain` what of the source is not in it, `noise` the grain's
+// usual size around each texel.
+struct Ground {
+  LabPlanes drawing;  // w * scale x h * scale
+  LabPlanes grain;    // a texel each
+  Plane noise;        // OKLab, a texel each
+};
+Marks grow_marks(const Ground& s, const Makeup& m, int scale, uint32_t seed);
 
 // 0..1 off a lattice point and a seed.
 float hashed(int x, int y, uint32_t seed);

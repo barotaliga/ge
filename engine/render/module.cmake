@@ -23,7 +23,7 @@ if(GE_GPU)
     target_compile_definitions(ge_render PRIVATE GE_MOON_FACE=1)
   endif()
   target_link_libraries(ge_render PUBLIC ge_gpu ge_assets ge_ui ge_water ge_grass ge_snow ge_viewmodel
-                                          ge_console ge_detail ge_particles ge_bake ge_prof)
+                                          ge_console ge_detail ge_particles ge_bake ge_relight ge_prof)
   # Other worlds' moons' faces (render/moon_maps.hpp), compiled in: the sky reads no file. A web
   # build (a viewer in a hub's page) leaves them out: 2.8 MB a visitor need not download for a sky
   # its matches do not show; each kind is drawn in its tint.
@@ -52,7 +52,10 @@ if(GE_GPU)
     engine/render/water_dapple.wgsl
     engine/render/vendor_upscale_pack.wgsl engine/render/frame_gen_show.wgsl
     engine/render/water_stream.wgsl
-    engine/render/underwater.wgsl engine/render/liquid.wgsl engine/render/liquid_under.wgsl
+    engine/render/underwater.wgsl engine/render/liquid.wgsl
+    engine/render/lava.wgsl engine/render/lava_field.wgsl engine/render/lava_skin.wgsl
+    engine/render/slime_field.wgsl engine/render/slime.wgsl engine/render/slime_air.wgsl
+    engine/render/slime_under.wgsl
     engine/render/grass.wgsl
     engine/render/grass_scatter.wgsl
     engine/render/ui_pass.wgsl engine/render/eye.wgsl engine/render/eye_adapt.wgsl engine/render/explosions.wgsl
@@ -69,8 +72,8 @@ if(GE_GPU)
     engine/render/snow_marks.wgsl engine/render/flame.wgsl engine/render/viewmodel.wgsl
     engine/render/lamp_shadows.wgsl engine/render/mirror_keep.wgsl engine/render/far_land.wgsl
     engine/render/room_probe_keep.wgsl
-    engine/render/room_probe_soften.wgsl
-    engine/render/virtual_texture.wgsl)
+    engine/render/room_probe_soften.wgsl engine/render/virtual_texture.wgsl
+    engine/render/relight_guests.wgsl engine/render/relight_bounce.wgsl)
   # The precip flight also runs on the native side device's async compute queue (render/precip_side.hpp).
   ge_wgsl_spirv(ge_render engine/render/precip_sim.wgsl sim)
 endif()

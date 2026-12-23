@@ -6,8 +6,10 @@
 // - THE SET (`Weapon`) is the game's eight held weapons in the order of their number keys (impulse
 //   1 to 8), named by what they do in the game: the melee weapon, the shotgun, the double shotgun,
 //   the nailgun, the heavy nailgun, the grenade launcher, the rocket launcher and the beam gun.
-//   Their LOOKS are named by their models: the axe, the shotgun, the double shotgun, the minigun,
-//   the railgun, the grenade launcher, the rocket launcher and the lightning gun.
+//   Their LOOKS are named by their models: the axe, the shotgun, the double shotgun, the nailgun,
+//   the heavy nailgun, the grenade launcher, the rocket launcher and the lightning gun. The SPARE
+//   looks are built weapons no slot holds (the minigun and the railgun, which wait for the games
+//   that have such guns): builders and the staging lab read them, a game does not.
 // - THE MOUNT (`WeaponLook`): a dropped-in model points along -z once in the engine's frame at any
 //   scale, so it is turned muzzle forward and scaled to its own held LENGTH (m),
 //   gripped low and a third of the way from the back, and sat at its own OFFSET from the eye
@@ -30,10 +32,10 @@
 //   flame and sparks the engine throws from the muzzle (render/muzzle.hpp; the game leaves its
 //   smoke off, app/muzzle.hpp), named as a
 //   preset turned by a knob list at the weapon's true size (`muzzle`, `muzzle_knobs`; the drawing
-//   scales it by kBuiltScale with the gun). A real gun's flash is a few milliseconds of glowing
-//   gas, small and dim, and the smoke is what is left: the table is tuned to that, the shotguns a
-//   short wide star, the launchers a thump and a jet, the minigun a small bright spit, the railgun
-//   a faint puff; the beam gun's light is its beam, the melee weapon throws none.
+//   scales it by kBuiltScale with the gun). The flash is over in a few
+//   frames and lights the room: the shotguns a short wide star, the launchers a thump and a long
+//   jet, the nailguns a bright spit; the beam gun's light is its beam, the melee weapon throws
+//   none.
 // - THE ROW (`weapon_row`): the engine's modern row (a stride's sway, weight on a turn, a breath
 //   at rest) with the game's quicker put-away; the hand (hand.hpp) puts each weapon's offset and
 //   the player's cvars on top of it.
@@ -73,8 +75,10 @@ enum class Weapon : uint8_t {
   beam_gun,
 };
 inline constexpr int kWeapons = 8;
-// The rate a model's clips are baked at into held frames (blended between when drawn).
-inline constexpr double kClipFps = 30;
+// The rates a model's clips are baked at into held frames (blended between when drawn). Every frame
+// holds every vertex, and the eight weapons share one GPU buffer of at most 128 MiB.
+inline constexpr double kClipFps = 20;
+inline constexpr double kReloadFps = 8;  // the `reload` clip's, blended between
 
 // THE BUILT WEAPONS' ARMS (content/models/view/weapon_kit.py, fed by the `se_view` data set): one
 // body for every weapon. Each built weapon and the arms holding it are drawn at kBuiltScale of
@@ -113,6 +117,7 @@ inline constexpr Weapon kPackKinds[] = {Weapon::beam_gun,         Weapon::melee,
                                         Weapon::rocket_launcher,  Weapon::beam_gun};
 
 std::span<const WeaponLook> weapon_looks();
+std::span<const WeaponLook> spare_looks();
 // Its kick, refire and shot's light; a pack's weapon (past the eight) its kind's (kPackKinds).
 const WeaponLook& weapon_look(Weapon w);
 // Quake II's weapon `w` (its rules' weapon order): its kick and its shot's light.

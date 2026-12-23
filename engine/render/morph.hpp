@@ -158,7 +158,8 @@ struct MorphWarp {
 };
 inline constexpr float kWarpEdge = 0.08f;  // the band at the cut, a share of the field's 0..1
 
-// A figure's burns, each 0..1 (render/body_burn.hpp's BurnSkin).
+// A figure's burns, each 0..1 (render/body_burn.hpp's BurnSkin). `embers`: how much it is still
+// burning: the glow in a charred skin's cracks, or on one that is only etched the acid still wet.
 struct MorphBurn {
   float charred = 0, embers = 0, etched = 0;
   float seed = 0;  // the patches' offset, 0..1
@@ -238,6 +239,9 @@ struct MorphDraw {
   // ITS OWN SHADOW (0..1, render/morph.hpp's header): the share of the shade's lit side a part
   // loses where another part of the same figure stands between it and `shade_dir`. 0: none.
   float self_shadow = 0;
+  // Under the living light (render/morph_living.hpp): which of the figures handed to
+  // prepare_relight this draw is part of; it is lit and casts as that figure. -1: none.
+  int32_t figure = -1;
 };
 
 // Where each model's skin sits in the atlas, texels.
@@ -348,7 +352,8 @@ struct Morph {
   std::vector<uint32_t> index_counts;  // a model each
   std::vector<uint8_t> staged;         // kMaxMorphDraws GpuDraws
   std::vector<uint32_t> staged_models;
-  std::vector<uint64_t> blended;  // this frame's blended draws: distance's bits << 32 | index
+  std::vector<int32_t> staged_figures;  // MorphDraw::figure, a staged draw each
+  std::vector<uint64_t> blended;        // this frame's blended draws: distance's bits << 32 | index
   // ITS OWN SHADOW: the depth atlas, the pass's group (the buffers alone: the atlas is the pass's
   // target), its pipeline, every model's bounding sphere over all its frames (centre xyz, radius,
   // the model's frame), and this frame's tiles: the staged draw each tile draws.
@@ -372,6 +377,11 @@ struct Morph {
 bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph,
                   const wgpu::BindGroupLayout& frame, std::span<const MorphModel> models,
                   const TintRamps& ramps, uint32_t slot_count = 0);
+// The two pipelines that draw morph meshes with `module`'s vs_main and fs_main: solid
+// ("<label>.draw") and blended over what is behind ("<label>.blend").
+void add_morph_draws(gpu::Device& device, gpu::PipelineSet& pipelines, std::string_view label,
+                     const wgpu::ShaderModule& module, const wgpu::PipelineLayout& layout,
+                     uint32_t* solid, uint32_t* blend);
 // Writes `skin` into slot `slot`, stretched to the slot by the nearest texel (each keeps its mark).
 // False for a slot past the count or an empty skin.
 bool set_morph_slot(gpu::Device& device, Morph& morph, uint32_t slot, const MorphSkin& skin);

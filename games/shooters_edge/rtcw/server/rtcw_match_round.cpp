@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 
@@ -22,12 +23,13 @@ namespace shooters_edge::server {
 
 namespace {
 
-constexpr int32_t kTextEnding = 14;  // hushes the players' voices
+constexpr int32_t kTextSideScores = 6;  // the Axis' score, the Allies' in the next
+constexpr int32_t kTextEnding = 14;     // hushes the players' voices
 constexpr double kMinute = 60000;
 constexpr int32_t kShownMs = 10000;
 
 // The camera the end is seen from: the first when it is the winner's, else the one after it.
-const RtcwSpot* camera(RtcwGameRules& r) {
+const RtcwSpot* camera(const RtcwGameRules& r) {
   const int32_t wanted = rtcw_match_winner(r) == 0 ? 1 : 2;
   const RtcwSpot* first = nullptr;
   for (const RtcwSpot& s : r.spots) {
@@ -35,13 +37,15 @@ const RtcwSpot* camera(RtcwGameRules& r) {
     if (first || (s.spawnflags & wanted) != 0) return &s;
     first = &s;
   }
-  return first ? first : rtcw_pick_spot(r, "info_player_deathmatch", false);
+  return first;
 }
 
 void show_end(RtcwGameRules& r) {
   RtcwRound& round = r.match.round;
   round.shown_ms = r.game.level_time;
-  if (const RtcwSpot* from = camera(r)) {
+  const RtcwSpot* from = camera(r);
+  if (!from) from = rtcw_pick_spot(r, "info_player_deathmatch", false);
+  if (from) {
     round.view_from = from->origin;
     round.view_angles = from->angles;
   }
@@ -60,7 +64,7 @@ void time_is_up(RtcwGameRules& r) {
   r.match.calls.push_back({"game_manager", "timelimit_hit"});
   rtcw_match_script_frame(r);
   r.out.push_back({-1, "print \"Timelimit hit.\n\""});
-  rtcw_match_end_round(r);
+  rtcw_match_end_round(r, "Timelimit hit.");
 }
 
 // Whether every player of `team` waits with no life left.
@@ -77,7 +81,7 @@ bool spent(const RtcwGameRules& r, int32_t team) {
 }
 
 void look_for_survivors(RtcwGameRules& r) {
-  if (r.set.most_lives <= 0) return;
+  if (!rtcw_lives_counted(r.set)) return;
   const auto fighting = std::ranges::count_if(r.seats, [](const RtcwSeat& s) {
     return s.state == RtcwSeatState::kPlaying &&
            (s.team == kRtcwTeamAxis || s.team == kRtcwTeamAllies);
@@ -86,7 +90,7 @@ void look_for_survivors(RtcwGameRules& r) {
   const bool axis = spent(r, kRtcwTeamAxis);
   if (!axis && !spent(r, kRtcwTeamAllies)) return;
   rtcw_match_set_winner(r, axis ? 1 : 0);
-  rtcw_match_end_round(r);
+  rtcw_match_end_round(r, axis ? "Axis team eliminated." : "Allied team eliminated.");
 }
 
 // One player's part of the scoreboard line, for a reader of `team`.
@@ -135,17 +139,25 @@ std::vector<int> rtcw_match_ranks(const RtcwGameRules& r) {
   return order;
 }
 
-void rtcw_match_end_round(RtcwGameRules& r) {
+void rtcw_match_end_round(RtcwGameRules& r, std::string_view why) {
   RtcwRound& round = r.match.round;
   if (round.ended || !rtcw_match_fought(r)) return;
   round.ended = true;
+  rtcw_match_logs_end(r, why);
   rtcw_set_text(r, kTextEnding, "1");
   if (r.set.game_type != gc::kRtcwGameStopwatch) return;
   const bool held = rtcw_match_winner(r) == rtcw_match_defender(r);
   const double took = (r.game.level_time - r.game.start_time) / kMinute;
   const double to_beat = held ? round.limit_minutes : took;
   r.rounds.next_limit = r.rounds.second ? 0 : to_beat;
-  r.rounds.second = r.rounds.swap = !r.rounds.second;  // each side has its turn
+  r.rounds.second = !r.rounds.second;
+  r.rounds.swap = r.rounds.second || r.set.swaps_always;  // each side has its turn
+}
+
+const RtcwSpot* rtcw_match_view(const RtcwGameRules& r) {
+  for (const RtcwSpot& s : r.spots)
+    if (s.class_name == "info_player_intermission" && s.spawnflags == 0) return &s;
+  return camera(r);
 }
 
 bool rtcw_match_at_end(const RtcwGameRules& r) { return r.match.round.shown_ms != 0; }
@@ -189,6 +201,8 @@ void rtcw_match_tell_scores(RtcwGameRules& r, int32_t slot) {
 }
 
 void rtcw_match_round_frame(RtcwGameRules& r) {
+  for (int32_t side = 0; side < 2; ++side)
+    rtcw_set_text(r, kTextSideScores + side, std::to_string(r.match.scores[size_t(side)]));
   RtcwRound& round = r.match.round;
   const int32_t now = r.game.level_time;
   if (round.shown_ms != 0) {
