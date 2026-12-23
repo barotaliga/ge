@@ -46,7 +46,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_zoomStepSnooper | cg_zoomStepSnooper "5" (archive) | fov step per zoom in/out with the snooper scope | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
 | cvar.cg_zoomStepFG | cg_zoomStepFG "10" (archive) | fov step per zoom in/out with the FG42 scope | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
 | cvar.cg_fov | cg_fov "90" (archive+cheat/archive) | horizontal field of view | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
-| cvar.cg_viewsize | cg_viewsize "100" (archive) | size of the 3D view as a percentage of the screen (sizeup/sizedown) | game | missing | rank 2: the view's share of the window, once the shared screen gives it |
+| cvar.cg_viewsize | cg_viewsize "100" (archive) | size of the 3D view as a percentage of the screen (sizeup/sizedown) | game | done | `rtcw/client/rtcw_cvars.cpp` binds the shared view size; the border is `rtcw_game_screen.cpp`'s |
 | cvar.cg_letterbox | cg_letterbox "0" (temp) | cinematic letterbox bars (set by cameras) | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.cg_stereoSeparation | cg_stereoSeparation "0.4" (archive) | eye separation for stereo rendering | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_shadows | cg_shadows "1" (archive) | player and model shadows (blob or stencil) | game | done | rtcw/client/rtcw_effects.cpp: the soft one at 1; 2 and 3 draw none, as the stencil and projected kinds are not taken |
@@ -176,8 +176,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.mp_mapTitle | SP: mp_mapTitle "" (none) | map title shown in the limbo/briefing screen | game | done | no setting: told by the server's info lines, read in rtcw/net/rtcw_remote and rtcw/hud/rtcw_match_told |
 | cvar.mp_itemDesc | SP: mp_itemDesc "" (none) | description of the item chosen in limbo | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.cg_showAIState | cg_showAIState "0" (cheat) | draw an icon of each AI cast's alertness over its head (cheat) | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| cvar.model | model "bj2"/"multi" (userinfo+archive) | player model name sent in user info | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.head | head "default" (userinfo+archive) | player head model name sent in user info | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.model | model "bj2"/"multi" (userinfo+archive) | player model name sent in user info | game | not-taken | the server dresses a player by side and class; it is told the game's own default |
+| cvar.head | head "default" (userinfo+archive) | player head model name sent in user info | game | not-taken | the server dresses a player by side and class; it is told the game's own default |
 | cvar.cg_reticleType | MP: cg_reticleType "1" (archive) | binocular reticle style: 0 picture, 1 drawn lines | game | not-taken | the pictures of its other look are never loaded |
 | cvar.cg_uselessNostalgia | MP: cg_uselessNostalgia "0" (archive) | draw the old style 2D HUD and hide the held weapon | game | not-taken | left over from another game; no page of the game sets it |
 | cvar.cg_noTaunt | MP: cg_noTaunt "0" (archive) | mute taunt voice chats | game | done | registered in rtcw/client/rtcw_cvars_play |
@@ -214,8 +214,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cmd.minus_inventory | -inventory | hide the inventory | game | not-taken | no pack binds or draws it |
 | cmd.zoomin | zoomin | zoom a scoped weapon or binoculars in one step | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
 | cmd.zoomout | zoomout | zoom out one step | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
-| cmd.sizeup | sizeup | grow the 3D view by 10 percent | game | missing | rank 2: the view's share of the window, once the shared screen gives it |
-| cmd.sizedown | sizedown | shrink the 3D view by 10 percent | game | missing | rank 2: the view's share of the window, once the shared screen gives it |
+| cmd.sizeup | sizeup | grow the 3D view by 10 percent | game | done | `rtcw/client/rtcw_cvars.cpp` binds the shared view size; the border is `rtcw_game_screen.cpp`'s |
+| cmd.sizedown | sizedown | shrink the 3D view by 10 percent | game | done | `rtcw/client/rtcw_cvars.cpp` binds the shared view size; the border is `rtcw_game_screen.cpp`'s |
 | cmd.weaplastused | weaplastused | switch to the previously used weapon | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
 | cmd.weapnextinbank | weapnextinbank | next weapon in the current weapon bank | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
 | cmd.weapprevinbank | weapprevinbank | previous weapon in the current weapon bank | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
@@ -1190,7 +1190,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | md.ui_startmapcinematic | UI_STARTMAPCINEMATIC = 255 | menu ownerdraw: startmapcinematic | game | not-taken | our design: the server browser and the host page every game shares (docs/networking.md) |
 | md.ui_maps_selection | UI_MAPS_SELECTION = 256 | menu ownerdraw: maps selection | game | not-taken | no menu file in the packs uses it |
 | md.ui_menumodel | UI_MENUMODEL = 257 | menu ownerdraw: menumodel (number defined, not drawn) | game | not-taken | no menu file in the packs uses it |
-| md.ui_savegame_shot | UI_SAVEGAME_SHOT = 258 | menu ownerdraw: savegame shot | game | missing | rank 2: no RTCW menu ownerdraws |
+| md.ui_savegame_shot | UI_SAVEGAME_SHOT = 258 | menu ownerdraw: savegame shot | game | done | `rtcw/menu/rtcw_menu.cpp` names the mission's picture, `rtcw_look_page.cpp` draws it beside the saves |
 | md.ui_limbochat | UI_LIMBOCHAT = 259 | menu ownerdraw: limbochat | game | done | games/shooters_edge/rtcw/menu/rtcw_match_pages.cpp:chat_lines |
 | md.ui_levelshot | SP: UI_LEVELSHOT = 260 | menu ownerdraw: levelshot | game | done | rtcw/menu/rtcw_pages, opened by rtcw/client/rtcw_window_pages |
 | md.ui_loadstatusbar | SP: UI_LOADSTATUSBAR = 261 | menu ownerdraw: loadstatusbar | game | done | rtcw/menu/rtcw_pages |
@@ -1340,11 +1340,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui_userAlliedRespawnTime | MP: ui_userAlliedRespawnTime "0" (none) | create server: Allied respawn time | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | cvar.ui_userAxisRespawnTime | MP: ui_userAxisRespawnTime "0" (none) | create server: Axis respawn time | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | cvar.ui_teamArenaFirstRun | MP: ui_teamArenaFirstRun "0" (archive) | first run flag (left over name) | game | not-taken | a leftover of another game, with no page or use in this one |
-| cvar.ui_browserShowFriendlyFire | MP: ui_browserShowFriendlyFire "0" (archive) | browser filter: friendly fire servers | game | missing | rank 1: no RTCW menu module; cvar not registered |
-| cvar.ui_browserShowMaxlives | MP: ui_browserShowMaxlives "1" (archive) | browser filter: limited lives servers | game | missing | rank 1: no RTCW menu module; cvar not registered |
-| cvar.ui_browserShowTourney | MP: ui_browserShowTourney "1" (archive) | browser filter: tournament servers | game | missing | rank 1: no RTCW menu module; cvar not registered |
+| cvar.ui_browserShowFriendlyFire | MP: ui_browserShowFriendlyFire "0" (archive) | browser filter: friendly fire servers | game | missing | waits for the shared server list: row M77eq |
+| cvar.ui_browserShowMaxlives | MP: ui_browserShowMaxlives "1" (archive) | browser filter: limited lives servers | game | missing | waits for the shared server list: row M77eq |
+| cvar.ui_browserShowTourney | MP: ui_browserShowTourney "1" (archive) | browser filter: tournament servers | game | missing | waits for the shared server list: row M77eq |
 | cvar.ui_browserShowPunkBuster | MP: ui_browserShowPunkBuster "0" (archive) | browser filter: PunkBuster servers | game | not-taken | our design: no PunkBuster; servers carry no PunkBuster flag |
-| cvar.ui_browserShowAntilag | MP: ui_browserShowAntilag "0" (archive) | browser filter: antilag servers | game | missing | rank 1: no RTCW menu module; cvar not registered |
+| cvar.ui_browserShowAntilag | MP: ui_browserShowAntilag "0" (archive) | browser filter: antilag servers | game | missing | waits for the shared server list: row M77eq |
 | cvar.ui_Q3Model | MP: ui_Q3Model "1" (none) | player model preview mode | game | not-taken | a leftover of another game, with no page or use in this one |
 | cvar.headModel | MP: headModel "" (none) | head model preview | game | not-taken | nothing to carry: the game's own pages leave the figure out (its lines in the side page are struck, the main page gives it no room) |
 | cvar.ui_limboPrevOptions | MP: ui_limboPrevOptions "0" (none) | previous limbo options page | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
@@ -1436,7 +1436,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | uiscript.check_serverstatus | MP: uiScript check_ServerStatus | show the server info button in game options when connected to a remote server | game | not-taken | no menu file in the packs uses it |
 | uiscript.serverstatus_diagnose | MP: uiScript ServerStatus_diagnose | after a connection error, query that server to show its links | game | not-taken | no menu file in the packs uses it |
 | uiscript.setweaponpics | MP: uiScript setWeaponPics | show the weapon pictures for the class | game | done | rtcw/menu/rtcw_match_pages |
-| uiscript.showspecscores | MP: uiScript showSpecScores | spectators see the scores in limbo | game | missing | rank 2: no RTCW menu module |
+| uiscript.showspecscores | MP: uiScript showSpecScores | spectators see the scores in limbo | game | done | `rtcw/client/rtcw_match_screen.cpp`: the board is up beside the page of sides for one who only watches |
 | uiscript.wm_sayplayerclass | MP: uiScript wm_sayPlayerClass | voice chat the class ("IamMedic" and others) | game | done | rtcw/menu/rtcw_match_pages |
 | uiscript.showobjectiveview | MP: uiScript showObjectiveView | show the objective view tab (spectators lose a tab) | game | done | rtcw/menu/rtcw_match_pages |
 | uiscript.setlimbooptionmenu | MP: uiScript setLimboOptionMenu | set which limbo options page shows | game | done | rtcw/menu/rtcw_match_pages |
@@ -1515,7 +1515,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | save.list | SP: list | save game list (feeder 16) from main/save/*.svg, skipping current.svg; ui_savegameListAutosave lists save/autosave/ | game | done | rtcw/menu/rtcw_menu |
 | save.columns | SP: columns | list shows the save name and its date "Mon d, yyyy   hh:mm"; old saves show "(old savegame ver: %d)" | game | done | rtcw/menu/rtcw_menu |
 | save.sort | SP: sort | sort by name or by time, clicking the same column flips the order (SavegameSort) | game | not-taken | the saves' pages keep numbered slots, written over; none is named, sorted or deleted there |
-| save.shot | SP: shot | episode picture of the save (levelshots/episodeshots/e<N>.tga, else e_unknown.tga) (ownerdraw 258) | game | missing | rank 2: no RTCW menu module |
+| save.shot | SP: shot | episode picture of the save (levelshots/episodeshots/e<N>.tga, else e_unknown.tga) (ownerdraw 258) | game | done | `rtcw/menu/rtcw_menu.cpp` names the mission's picture, `rtcw_look_page.cpp` draws it beside the saves |
 | save.info | SP: info | info text read from the save header: map, game time, health and more; "(no savegames)" when the list is empty (ownerdraws 262, 263; ui_savegameInfo) | game | done | rtcw/menu/rtcw_menu |
 | save.save | SP: save | save with the typed name (ui_savegame); asks for a name if empty, asks to overwrite an existing one | game | done | rtcw/menu/rtcw_menu |
 | save.load | SP: load | load the selected save (loadgame); developer mode only prints "would load game" | game | done | rtcw/menu/rtcw_menu |

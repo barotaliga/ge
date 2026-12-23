@@ -174,6 +174,9 @@ struct Match {
     CHECK(gn::open_pipe_transport(mine, gn::DatagramPipe{End::send, End::receive, &window}));
     cn::JoinConfig cfg;
     cfg.name = "Blazko";
+    remote.setting = [](const std::string& name) -> std::string {
+      return name == "handicap" ? "95" : name == "sex" ? "female" : "";
+    };
     cn::remote_start(remote, mine, served_at, cfg);
     return remote.active;
   }
@@ -277,6 +280,11 @@ TEST(a_match_is_joined_and_walked_ahead_of_its_server) {
   CHECK(q.ahead.rules.soldier_charge_ms == 20000);
   const auto& me = w.serve->rules.game.clients[0];
   CHECK(me.move_type == gc::kRtcwMoveSpectator);
+  // The window's settings are told, and what no setting says stays as the game ships.
+  const std::string& info = w.serve->rules.seats[0].info;
+  CHECK_MSG(info.find("\\handicap\\95") != std::string::npos, info);
+  CHECK_MSG(info.find("\\sex\\female") != std::string::npos, info);
+  CHECK_MSG(info.find("\\snaps\\20") != std::string::npos, info);
 
   // The Axis's soldier with his machine pistol: the choice is what he comes into the match with.
   cn::net_module("rtcw")->remote_command(w.remote, "team r 0 3 0 0");
