@@ -138,7 +138,7 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
   if (under.group_body != body || under.water != &water) {
     under.group = make_group(
         device, "water.under", under.layout,
-        {under.uniform, water.scene_colour_view, water.scene_depth_view, water.below_view,
+        {under.uniform, water.scene.colour_view, water.scene.depth_view, water.below_view,
          water.below_veil_view, slot.uniform, water.sheets.view, water.sheets.sampler});
     under.group_body = body;
     under.water = &water;
