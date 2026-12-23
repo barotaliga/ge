@@ -7,7 +7,7 @@
 //
 // Lengths are in the caller's own unit (the defaults are metres), seconds and radians. Pure.
 //
-// ge:summary A lightning bolt's crooked line from here to there: bends that writhe, forks, its width
+// ge:summary A lightning bolt's crooked line from here to there: writhing bends, forks, width
 // ge:keywords particles lightning tesla seeking-bolt bolt_look draw_bolt fork bend writhe strand
 // ge:skill render
 // ge:test tests/particles_seeking_bolt_test.cpp
