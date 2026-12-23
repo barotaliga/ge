@@ -7,6 +7,7 @@
 // ge:keywords shells casings prepare_world_casings spent-case brass hull late-pass floor-light
 // ge:skill render shooter
 // ge:test games/shooters_edge/labs/gpu_se_weapon_fx_lab.cpp
+#include <algorithm>
 #include <cmath>
 
 #include "brush/light_probe.hpp"
@@ -24,16 +25,29 @@ namespace {
 constexpr double kRewindS = 1;       // a clock run back this far is another moment
 constexpr double kLieAboveM = 0.05;  // the light read this far over where a case lies
 
+// The map's light on what is under `at` (engine metres).
+void light_under(const WorldDraw& f, const double at[3], float rgb[3]) {
+  const float p[3] = {float(at[0] / ge::brush::kUnitM), float(at[2] / ge::brush::kUnitM),
+                      float(at[1] / ge::brush::kUnitM)};
+  ge::brush::light_below(f.probe, f.scene.map, p, rgb);
+}
+
 void light_case(const WorldDraw& f, gr::CasingFlight& flight) {
   double at[3], way[3];
   gr::casing_at(flight.record, 1e3, at, way);  // where it lies for good
   if (flight.landing_count > 0 && (flight.record.arc_count & gr::kCasingFalls) != 0)
     for (int k = 0; k < 3; ++k) at[k] = flight.landings[flight.landing_count - 1].at[k];
   at[1] += kLieAboveM;
-  float rgb[3] = {0.5f, 0.5f, 0.5f};
-  const float p[3] = {float(at[0] / ge::brush::kUnitM), float(at[2] / ge::brush::kUnitM),
-                      float(at[1] / ge::brush::kUnitM)};
-  if (f.has_map) ge::brush::light_below(f.probe, f.scene.map, p, rgb);
+  // The light there and where it was thrown, the brighter side kept: it is seen best as it leaves
+  // the gun, and one thrown from a lit place into a dark corner is no black thing in the air.
+  double thrown[3];
+  gr::casing_at(flight.record, 0, thrown, way);
+  float rgb[3] = {0.5f, 0.5f, 0.5f}, near[3] = {0.5f, 0.5f, 0.5f};
+  if (f.has_map) {
+    light_under(f, at, rgb);
+    light_under(f, thrown, near);
+    for (int k = 0; k < 3; ++k) rgb[k] = std::max(rgb[k], (rgb[k] + 2 * near[k]) / 3);
+  }
   constexpr float kBrass[3] = {0.5f, 0.4f, 0.2f};
   for (int k = 0; k < 3; ++k) flight.record.light[k] = 2 * rgb[k];
   as_faces_lit(f, kBrass, flight.record.light);
