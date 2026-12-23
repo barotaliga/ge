@@ -90,7 +90,8 @@ struct FrameUniforms {
   // Other worlds' moons (render/moons.hpp's kMoonRows a moon; a drawn radius of 0: none).
   float moons[kMaxMoons * kMoonRows][4];
   // The fog in areas (render/fog.hpp's `fog_uniforms`): the froxel volume's range (m; 0: none
-  // in reach, nothing reads it) and its slices. fill_uniforms writes zero.
+  // in reach, nothing reads it), its slices and one over all the texture's; the living fog's slices
+  // squared over its range (1/m; render/living_fog.hpp; 0: none). fill_uniforms writes zero.
   float fog[4];
   // The sea of fog in the valleys (render/valley_fog.hpp's `valley_rows`): 0 its top over the eye
   // (m), its extinction (1/m; 0 none), its edge (m), its wave (m); 1 one over the noise's tile
@@ -345,9 +346,10 @@ inline constexpr uint32_t kFrameWater = kFrameSurface | frame_bits({5, 10, 13, 1
 // water's, and the ambient occlusion and the last frame's mirror; all but the multiscattering
 // table, which leaves the plain ground at 16 sampled textures a stage.
 inline constexpr uint32_t kFrameGround = kFrameWater | frame_bits({12, 15});
-// The fog's light (render/fog.hpp's inject, a compute pass): the block, the sun through the air,
-// the sky's light, the clouds, the local lights and the lamps' atlas.
-inline constexpr uint32_t kFrameFog = frame_bits({0, 1, 2, 6, 8, 9, 10, 13, 14});
+// The fog's light (render/fog.hpp's inject, render/living_fog.hpp's, compute passes): the block,
+// the sun through the air, the sky's two views and its light, the clouds, the local lights and the
+// lamps' atlas.
+inline constexpr uint32_t kFrameFog = frame_bits({0, 1, 2, 4, 6, 7, 8, 9, 10, 13, 14});
 
 // Group 0 made over one set of inputs: `all` for most passes, and the same inputs as a pass that
 // reads a few of them binds them (`kFrameBlock`, `kFrameSurface`, `kFrameWater`, `kFrameGround`,

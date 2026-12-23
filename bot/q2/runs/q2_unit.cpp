@@ -41,6 +41,8 @@ namespace {
 namespace sv = shooters_edge::server;
 
 constexpr int kHz = 1000 / kPilotMsec;  // the rules' frames a second
+constexpr int32_t kLava = 8;            // a liquid's contents (Q2Player::water_type)
+constexpr double kBurned_s = 6;         // a god this long in lava is given a new start
 constexpr int kSampleEvery = kHz / 5;   // frames between the track's points (0.2 s)
 
 uint64_t fold(uint64_t h, uint32_t w) { return (h ^ w) * 1099511628211ull; }
@@ -254,12 +256,53 @@ void count(const sv::Q2Server& q, UnitMap& um) {
   um.killed = q.monsters_killed;
 }
 
+// The party's lines for the frames file (UnitOptions::frames), read to see what holds someone.
+void write_frames(std::FILE* out, const UnitMap& um, double t, const sv::RulesCommon& s,
+                  const std::vector<Bot>& bots) {
+  for (size_t k = 0; k < bots.size(); k++) {
+    const sv::WorldEntity& e = s.world.entities[k + 1];
+    const Bot& b = bots[k];
+    const sh::MoveCmd& c = b.cmds[2];
+    const sb::Pilot& p = b.f.bot.pilot.pilot;
+    std::fprintf(
+        out,
+        "%s %.1f b%zu at %.0f %.0f %.0f v %.0f %.0f %.0f hp %.0f cmd %.0f %.0f %d %d %d %d "
+        "%s %zu/%zu goal %d swim %d by %s | %s | next",
+        um.name.c_str(), t, k, static_cast<double>(e.origin.x), static_cast<double>(e.origin.y),
+        static_cast<double>(e.origin.z), static_cast<double>(e.velocity.x),
+        static_cast<double>(e.velocity.y), static_cast<double>(e.velocity.z),
+        static_cast<double>(e.health), static_cast<double>(c.angles.x),
+        static_cast<double>(c.angles.y), c.forward, c.side, c.up, c.buttons,
+        sb::pilot_mode_name(p.mode), p.k, p.route.size(), b.f.goal_node, b.f.swimming ? 1 : 0,
+        b.f.keys_by, p.because != nullptr ? p.because : "");
+    for (size_t i = p.k; p.g != nullptr && i < p.route.size() && i < p.k + 3; i++) {
+      const sh::Vec3f& o = p.g->nodes[static_cast<size_t>(p.route[i])].origin;
+      std::fprintf(out, " (%.0f %.0f %.0f)", static_cast<double>(o.x), static_cast<double>(o.y),
+                   static_cast<double>(o.z));
+    }
+    if (b.f.lost_to >= 0 && p.g != nullptr) {  // off the graph or in a pool: the node he makes for
+      const sh::Vec3f& o = p.g->nodes[static_cast<size_t>(b.f.lost_to)].origin;
+      std::fprintf(out, " | lost to (%.0f %.0f %.0f) reach %d of %zu", static_cast<double>(o.x),
+                   static_cast<double>(o.y), static_cast<double>(o.z), b.f.reach_n,
+                   p.g->nodes.size());
+    }
+    std::fputc('\n', out);
+  }
+}
+
 }  // namespace
 
 UnitReport run_q2_unit(const UnitOptions& opt) {
   UnitReport r;
   if (opt.load == nullptr) {
     r.error = "run_q2_unit: no map loader; next: pass UnitOptions::load";
+    return r;
+  }
+  std::unique_ptr<std::FILE, int (*)(std::FILE*)> frames_out(
+      opt.frames.empty() ? nullptr : std::fopen(opt.frames.c_str(), "a"), &std::fclose);
+  if (!opt.frames.empty() && frames_out == nullptr) {
+    r.error = "run_q2_unit: cannot write the frames file " + opt.frames +
+              "; next: pass --frames=<a path in a folder that exists>";
     return r;
   }
   // He takes a turned view as his own (the start spot's angle, a teleport's), as the window's
@@ -331,6 +374,7 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
     std::vector<sb::PartyHeld> held(static_cast<size_t>(n)), held_after = held;
     sb::PartyHealTally heals;
     std::vector<sb::PartyStrand> strands(static_cast<size_t>(n));
+    std::vector<double> burning_s(static_cast<size_t>(n), -1);  // in lava since (-1 out of it)
     std::vector<sb::PartyDoorOut> door_outs(static_cast<size_t>(n));
     std::vector<const sb::Fighter*> lift_fighters(static_cast<size_t>(n));
     std::vector<int> lift_ents(static_cast<size_t>(n));
@@ -422,6 +466,22 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
           rules.client_command(k, "kill");
           um.helper_strand_kills++;
         }
+        // A new start is a mortal one (the kill takes god off): his god is given back.
+        if (q->players[static_cast<size_t>(k)].alive)
+          q->players[static_cast<size_t>(k)].god = opt.god;
+        // God in lava burns for good (boss1's pit, fact2's pool: no way out of either); a person
+        // dies in it and comes back, so after kBurned_s of it he does too. Alone his death ends the
+        // map: left as he is.
+        const bool burning = opt.god && n > 1 && s.sv.edicts[static_cast<size_t>(me)].health > 0 &&
+                             q->players[static_cast<size_t>(k)].water_level > 0 &&
+                             (q->players[static_cast<size_t>(k)].water_type & kLava) != 0;
+        double& since = burning_s[static_cast<size_t>(k)];
+        since = !burning ? -1 : since < 0 ? t : since;
+        if (burning && t - since >= kBurned_s) {
+          rules.client_command(k, "kill");
+          um.lava_kills++;
+          since = -1;
+        }
         // A turned view is taken as sent, whatever else turned him this step: the rules let go of
         // the turn only when the command's view is the one they set (a helper at a co-op spot
         // facing back, else ever turned half round from what he sends).
@@ -482,6 +542,8 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
       }
       if (frame % kSampleEvery == 0) {
         um.track.push_back(s.world.entities[1].origin);
+        if (frames_out != nullptr)
+          write_frames(frames_out.get(), um, static_cast<double>(frame) / kHz, s, m.bots);
         for (int k = 1; k < n; k++)
           um.party[static_cast<size_t>(k) - 1].push_back(
               s.world.entities[static_cast<size_t>(k) + 1].origin);

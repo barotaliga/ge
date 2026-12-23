@@ -15,7 +15,7 @@ struct GooRow {
   heat: f32,
   dark: f32,
   grain: f32,
-  pad: f32,
+  broken: f32,  // 0 in the table; a shader's own: how much its glint is broken into spots, 0..1
 }
 struct GooTable {
   now: f32,
@@ -51,11 +51,14 @@ fn goo_heat(kelvin: f32) -> vec3f {
   return g * pow(max(max(g.r, max(g.g, g.b)), 1e-5), -0.6) * (kGooHotKeys * white_luminance());
 }
 
-// What a wet skin looking along `d` mirrors of the room, whites: a dim wall, a lit band over it,
-// the ceiling dimmer, the floor below. The hard steps are what the eye reads as wet.
-fn goo_room(d: vec3f) -> f32 {
-  return 0.25 + 1.1 * smoothstep(0.15, 0.4, d.y) * (1.0 - 0.6 * smoothstep(0.62, 0.86, d.y)) +
-         0.25 * smoothstep(0.15, 0.5, -d.y);
+// What a wet skin looking along `d` mirrors of the room, in the light there: a dim wall, a lit band
+// over it, the ceiling dimmer, the floor below. The hard steps are what the eye reads as wet. A
+// room is its walls, stone and rust far under white: only the lamp's own glint is white.
+const kGooWalls = vec3f(0.27, 0.235, 0.19);
+fn goo_room(d: vec3f) -> vec3f {
+  return kGooWalls *
+         (0.25 + 1.1 * smoothstep(0.15, 0.4, d.y) * (1.0 - 0.6 * smoothstep(0.62, 0.86, d.y)) +
+          0.25 * smoothstep(0.15, 0.5, -d.y));
 }
 
 // The light on it: the irradiance over pi (a white face's luminance there), the way most of it
@@ -91,7 +94,8 @@ fn goo_shade(g: GooRow, n: vec3f, v: vec3f, seat: vec3f, thick: f32, lit: GooLit
   a = max(a, g.dark);
   // Its wet skin.
   let h = normalize(lit.to + v);
-  let glint = pow(max(dot(n, h), 0.0), mix(14.0, 220.0, g.gloss)) * mix(0.3, 5.0, g.gloss);
+  let glint = pow(max(dot(n, h), 0.0), mix(14.0, 220.0, g.gloss)) * mix(0.3, 5.0, g.gloss) *
+              (1.0 - g.broken);
   let mirrored = goo_room(reflect(-v, n)) * (0.05 * g.gloss + fresnel);
   let wet = g.gloss * (glint * lit.share + mirrored);
   rgb += lit.light * wet;

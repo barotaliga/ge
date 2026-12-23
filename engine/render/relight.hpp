@@ -97,6 +97,7 @@ struct RelightGuest {
   bool here = false;
   float pos[3] = {0, 0, 0}, radius = 0;
   bool lit = false;  // it came this frame
+  float reach = 0;   // m: past it its light is too faint to see (render/living_fog.hpp)
   float gone = 0;    // m it has gone since the world began: how old a tile's view of it is
   uint32_t of = 0;   // which guest has had this place
 };
