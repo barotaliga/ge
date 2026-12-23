@@ -2,7 +2,6 @@ Status: done
 Milestone: **The server list players see takes a game's own filters, and can ask a server a second question**: what M77eq gave the engine's page, on Shooter's Edge's JOIN A GAME too
 Exit: a game module hands its filters in beside its server query and JOIN A GAME steps, says and counts them, a game that hands none in unchanged; a server list may ask each server a second question whose words join the first answer's; the third generation's kit has its own; held by tests
 Labs: none (`tests/browser_game_filter_test.cpp`, `tests/net_server_list_test.cpp`, `tests/shooters_edge_servers_page_test.cpp`, `tests/gen3_server_list_test.cpp`)
-Priority: 60
 
 Asked for by M77dj: no game's list page is the engine's own yet.
 
