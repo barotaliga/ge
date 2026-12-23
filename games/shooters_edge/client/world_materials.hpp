@@ -113,9 +113,6 @@ const ge::brush::MaterialBook& materials_book(const MaterialsRead& r);
 // for the packs' wherever a material names one; null: the packs' own. `own_items`: armour
 // and health of our own in the game's places, `own_weapons`: our weapons and ammunition
 // (ThingsRead).
-// r_fog_areas in the modern look, before read_materials_scene: the map's fog brushes become the
-// frame's area fog (`materials_brush_fogs`) and the played-over scene lays none of its own.
-void materials_area_fogs(MaterialsRead& r, bool on);
 using MakeThings = std::unique_ptr<WorldThings> (*)(const ThingsRead& read);
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const ge::brush::Map& map,
                           ge::brush::app::SkyPick& sky, std::string& error,
@@ -132,8 +129,8 @@ struct WorldMaterialsDeleter {
   void operator()(WorldMaterials* w) const;
 };
 using WorldMaterialsPtr = std::unique_ptr<WorldMaterials, WorldMaterialsDeleter>;
-// The fog brushes as volumes (brush/app/bsp_fog.hpp's `brush_fogs`), read with the materials when
-// `materials_area_fogs` asked; empty else.
+// The fog brushes as volumes (brush/app/bsp_fog.hpp's `brush_fogs`), read with the materials
+// for the modern look; empty in the classic.
 std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials& w);
 
 // Everything built at load (after `bsp` is created), for a surface of `format`;
