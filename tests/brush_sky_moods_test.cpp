@@ -135,7 +135,7 @@ TEST(a_cloud_before_the_sun_dims_the_skys_light_and_it_comes_back) {
     double least = 1, most = 0;
     int turns = 0;
     bool dim = false;
-    for (double t = 0; t < 1200; t += 5) {
+    for (int t = 0; t < 1200; t += 5) {
       ge::render::FrameView v;
       ba::dress_sky(v, p, 0, t);
       const double open = ba::clouds_open(v);

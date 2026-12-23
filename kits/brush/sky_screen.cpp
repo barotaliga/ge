@@ -43,9 +43,9 @@ bool SkyScreen::hides_air(const float eye[3], const float lo[3], const float hi[
   constexpr int kAcross = 5, kUp = 3;
   int skies = 0;
   for (int i = 0; i < kAcross * kAcross * kUp; ++i) {
-    const float share[3] = {float(i % kAcross) / (kAcross - 1),
-                            float(i / kAcross % kAcross) / (kAcross - 1),
-                            float(i / (kAcross * kAcross)) / (kUp - 1)};
+    const int step[3] = {i % kAcross, i / kAcross % kAcross, i / (kAcross * kAcross)};
+    const float share[3] = {float(step[0]) / (kAcross - 1), float(step[1]) / (kAcross - 1),
+                            float(step[2]) / (kUp - 1)};
     float at[3];
     for (int k = 0; k < 3; ++k) at[k] = lo[k] + share[k] * (hi[k] - lo[k]);
     const Met m = met(eye, at);
