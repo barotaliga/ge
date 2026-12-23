@@ -24,6 +24,7 @@ namespace sh = ge::shooter;
 constexpr int kStartOpen = 1, kReverse = 2, kAlongX = 64, kAlongY = 128;  // a door's spawnflags
 constexpr float kWide = 40;        // turned, at least this wide each way to be walked on, units
 constexpr float kWalkable = 0.7f;  // a floor's normal rises this much or more
+constexpr float kLevel = 0.98f;    // a floor this level is no ramp (a hatch at rest)
 constexpr float kGrid = 16;        // the turned door's top looked at this often, units
 constexpr int kFloorSpots = 6;     // and stood on in this many spots or more
 
@@ -38,11 +39,33 @@ bool stands_on(const sh::MoveWorld& lone, sh::Vec3f at, float down) {
   return !tr.startsolid && tr.fraction < 1 && tr.plane.normal.z >= kWalkable;
 }
 
+// The spots of `door`'s top a player stands on with room for him in the map around it, at most
+// `kFloorSpots`; a floor rising more than `level` (its normal's) is not counted. None when it is
+// too narrow to be walked on.
+int floor_spots(const sh::MoveWorld& world, const sh::Solid& door, float level) {
+  if (door.maxs.x - door.mins.x < kWide || door.maxs.y - door.mins.y < kWide) return 0;
+  sh::MoveWorld lone;
+  lone.solids[lone.count++] = door;
+  int spots = 0;
+  const sh::Vec3f lo = door.origin + door.mins, hi = door.origin + door.maxs;
+  const float feet = -sh::kPlayerMins.z, tall = hi.z - lo.z + feet + 1;
+  for (float x = lo.x + kGrid; x < hi.x && spots < kFloorSpots; x += kGrid)
+    for (float y = lo.y + kGrid; y < hi.y && spots < kFloorSpots; y += kGrid) {
+      const sh::Vec3f over{x, y, hi.z + feet + 1};
+      const sh::HullTrace tr = sh::player_trace(lone, over, {x, y, over.z - tall});
+      if (tr.fraction < 1 && tr.plane.normal.z >= kWalkable && tr.plane.normal.z <= level &&
+          sh::box_free(world, tr.endpos))
+        spots++;
+    }
+  return spots;
+}
+
 }  // namespace
 
 void turned_floors(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTracer* tracer,
                    const std::vector<EntityBlock>& blocks, sh::MoveWorld& world,
-                   std::vector<NavBridge>& bridges) {
+                   std::vector<NavBridge>& bridges, std::vector<int32_t>& rest_ramps) {
+  rest_ramps.clear();
   if (tracer == nullptr || !spec.brushes) return;
   for (const EntityBlock& b : blocks) {
     const char* cn = block_value(b, "classname");
@@ -61,23 +84,20 @@ void turned_floors(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTr
     if ((flags & kReverse) != 0) turn = -turn;
     const sh::Vec3f open = (flags & kAlongX) != 0 ? sh::Vec3f{0, 0, turn} : sh::Vec3f{turn, 0, 0};
     const sh::Edict& de = s.sv.edicts[static_cast<size_t>(e)];
-    const sh::Solid turned = sh::turned_brushes_solid(*tracer, static_cast<uint32_t>(m), de.origin,
-                                                      box.mins, box.maxs, open);
-    if (turned.maxs.x - turned.mins.x < kWide || turned.maxs.y - turned.mins.y < kWide) continue;
-    // Stood on in enough spots, with room to stand there in the map around it.
-    sh::MoveWorld lone;
-    lone.solids[lone.count++] = turned;
-    int spots = 0;
-    const sh::Vec3f lo = turned.origin + turned.mins, hi = turned.origin + turned.maxs;
-    const float feet = -sh::kPlayerMins.z, tall = hi.z - lo.z + feet + 1;
-    for (float x = lo.x + kGrid; x < hi.x && spots < kFloorSpots; x += kGrid)
-      for (float y = lo.y + kGrid; y < hi.y && spots < kFloorSpots; y += kGrid) {
-        const sh::Vec3f over{x, y, hi.z + feet + 1};
-        const sh::HullTrace tr = sh::player_trace(lone, over, {x, y, over.z - tall});
-        if (tr.fraction < 1 && tr.plane.normal.z >= kWalkable && sh::box_free(world, tr.endpos))
-          spots++;
-      }
-    if (spots < kFloorSpots) continue;
+    const auto lying = [&](const sh::Vec3f& angles) {
+      return sh::turned_brushes_solid(*tracer, static_cast<uint32_t>(m), de.origin, box.mins,
+                                      box.maxs, angles);
+    };
+    // One that rests as a ramp is walked on where it rests, and swings up off its way only while it
+    // is used (train's ramp out of the hall by the pools, a button under it).
+    const sh::Solid rests = lying({0, 0, 0});
+    if (floor_spots(world, rests, kLevel) >= kFloorSpots) {
+      world.solids[world.count++] = rests;
+      rest_ramps.push_back(e);
+      continue;
+    }
+    const sh::Solid turned = lying(open);
+    if (floor_spots(world, turned, 1) < kFloorSpots) continue;
     NavBridge br;
     br.ent = e;
     br.spawn = de.origin;

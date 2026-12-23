@@ -46,6 +46,8 @@ constexpr float kInTimeAt = 48;       // at a place in time for the button's doo
 constexpr float kButtonClose = 320;   // at a button's spot this near, he presses it, units
 constexpr double kPressFor_s = 4;     // and gives the press this long
 constexpr float kWayShotFrom = 600;   // (`complete`) a secret wall is shot from this near, units
+constexpr double kOtherFloor_s = 1000;  // a lift's button on another floor, only for want of one here
+constexpr double kWayWaitGap_s = 1.5;  // two waits for one lift this close are the same wait
 constexpr double kWayStands_s = 1.5;  // a lift stood on this long without starting wants its button
 constexpr double kWayAir_s = 3;       // a plan is held this long in the air
 constexpr double kWayRide_s = 12;     // the longest ride a plan holds through, s
@@ -729,8 +731,18 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   {
     const sb::Pilot& pp = f.bot.pilot.pilot;
     int32_t lift = -1;
-    if (pp.mode == sb::PilotMode::wait && pp.wait_s > kWayCall_s && pp.k + 1 < pp.route.size())
-      lift = g.nodes[static_cast<size_t>(pp.route[pp.k + 1])].mover;
+    if (pp.mode == sb::PilotMode::wait && pp.k + 1 < pp.route.size()) {
+      const int32_t m = g.nodes[static_cast<size_t>(pp.route[pp.k + 1])].mover;
+      if (m != w.wait_lift || t - w.wait_lift_at > kWayWaitGap_s) w.wait_lift_since = t;
+      w.wait_lift = m;
+      w.wait_lift_at = t;
+      if (pp.wait_s > kWayCall_s) lift = m;
+    }
+    // His plans turn to another goal over the same lift before one wait is that long: the waits
+    // count as one (e2m1's lift, stood beside from 465 s to the end).
+    if (w.wait_lift >= 0 && t - w.wait_lift_at <= kWayWaitGap_s &&
+        t - w.wait_lift_since > 2 * kWayCall_s)
+      lift = w.wait_lift;
     // Or one he stands on, waiting to be carried, whose button is aboard (e3m4's lift to its upper
     // floor stood under him for minutes, its button on the wall beside him).
     const bool on_it = stands && riding && t - w.ride_since >= kWayStands_s;
@@ -753,7 +765,10 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
       if (st.kind != WayKind::button || !calls || way_exit(st) || st.node < 0 ||
           !w.search.reached(st.node))
         continue;
-      const double c = w.search.cost(st.node);
+      // One on his own floor first: the way to one at the shaft's other end waits for the same lift
+      // (e2m1's, pressed from below, nearer down the shaft than the one beside him).
+      const float off = g.nodes[static_cast<size_t>(st.node)].origin.z - self.z;
+      const double c = w.search.cost(st.node) + (off > 64 || off < -64 ? kOtherFloor_s : 0);
       if (pick < 0 || c < best) {
         pick = static_cast<int>(k);
         best = c;

@@ -50,10 +50,12 @@ std::vector<NavExtraLink> teleport_links(const BotView& s, NavGraph& g,
                                          const ge::shooter::MoveWorld& world, bool client_view);
 
 // The doors that turn down into a floor or a ramp (map_nav_ramps.cpp): each a solid of `world`
-// where it lies once turned, and a bridge of `bridges` (`NavBridge::ramp`).
+// where it lies once turned, and a bridge of `bridges` (`NavBridge::ramp`). One that rests as a ramp
+// already is a solid where it rests, its entity in `rest_ramps`.
 void turned_floors(const BotView& s, const ge::shooter::MapSpec& spec,
                    ge::brush::BrushTracer* tracer, const std::vector<EntityBlock>& blocks,
-                   ge::shooter::MoveWorld& world, std::vector<NavBridge>& bridges);
+                   ge::shooter::MoveWorld& world, std::vector<NavBridge>& bridges,
+                   std::vector<int32_t>& rest_ramps);
 // The nodes of `g` standing on `br` where it lies turned, whatever the slope.
 void turned_floor_nodes(const ge::shooter::MoveWorld& world, const NavGraph& g, NavBridge& br);
 

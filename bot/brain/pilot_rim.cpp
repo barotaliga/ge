@@ -24,6 +24,8 @@ constexpr float kRimClear = 24;      // off a lip by this much where the floor h
 constexpr float kWayPast = 48;       // `way_floor`: a box and a half past the flight
 constexpr float kHopOut_s = 0.4f;    // `hop_out`: no nearer for this long first, s
 constexpr float kHopOutMost = 42;    // and the way no further over his feet's level, units (a jump)
+constexpr double kBodyWait = 2;       // `walks_at_body`: waited for a player this long, seconds,
+constexpr double kBodyPush = 2;       // then walked at him this long
 constexpr float kDeepFall = 128;     // `eased_pace`: a fall this far down costs a climb, units
 constexpr float kClimbFall = 64;     // and this far while the way climbs, units
 constexpr float kClimbs = 24;        // it climbs where it stands this far over his feet, units
@@ -82,6 +84,14 @@ void note_fall(Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l
   const bool down = l.kind == NavKind::drop || (l2 != nullptr && l2->kind == NavKind::drop) ||
                     l.mover >= 0 || l.ladder;
   p.ledge_at = down ? Vec3f{0, 0, -1e9f} : s.origin;
+}
+
+bool walks_at_body(Pilot& p, bool no_room) {
+  if (!no_room) return false;
+  if (p.clock_s - p.body_at_s > 1 || p.clock_s - p.body_from_s > kBodyWait + kBodyPush)
+    p.body_from_s = p.clock_s;
+  p.body_at_s = p.clock_s;
+  return p.clock_s - p.body_from_s > kBodyWait;
 }
 
 float eased_pace(const Pilot& p, const PilotSense& s, const NavLink& l, const NavLink* l2) {

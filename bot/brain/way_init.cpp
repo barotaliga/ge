@@ -216,6 +216,10 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     return false;
   };
   // What opens a door only something else opens: its name, or a counter's, relay's or door's on.
+  // A door that rests as a ramp (`MapNav::rest_ramps`) is his way up, no door.
+  const auto rests_as_ramp = [&](int e) {
+    return std::find(nav.rest_ramps.begin(), nav.rest_ramps.end(), e) != nav.rest_ramps.end();
+  };
   const auto names_door = [&](const std::string& t, std::vector<int>& out) {
     bool any = false;
     for (const sb::EntityBlock& d : blocks) {
@@ -270,7 +274,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       } else if (std::strcmp(dc, "func_door_rotating") == 0 && !(sf && (std::atoi(sf) & 1) != 0)) {
         // A turning door (a hatch, a lever): open once it has turned off its rest.
         const int e = dm ? edict_of(s, dm) : -1;
-        if (e < 0) continue;
+        if (e < 0 || rests_as_ramp(e)) continue;
         any = true;
         out.push_back(e);
         if (std::find(w.turners.begin(), w.turners.end(), e) == w.turners.end()) {
@@ -724,6 +728,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
     } else if (std::strcmp(cn, "func_door_rotating") == 0 && name && brush) {
       // A turning bridge still turned up is shut to him (its nodes are where it turns down to).
       const int e = edict_of(s, model);
+      if (rests_as_ramp(e)) continue;
       bool bridge = false;
       for (const NavBridge& br : nav.bridges)
         if (br.turns && br.ent == e) {

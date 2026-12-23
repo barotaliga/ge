@@ -282,6 +282,10 @@ struct WayThrough {
   double step_for = kWayGiveUp_s;  // how long the step he is on is given (its walk's worth more)
   int step = -1;                   // the step he is on, -1 none (exploring)
   int calling = -1;                // a button step pressed to call the lift he waited for, -1
+  // The lift he waits for over his last plans, whichever goal lay past it: which, since when, and
+  // when he last did.
+  int32_t wait_lift = -1;
+  double wait_lift_since = 0, wait_lift_at = -1e9;
   // (`complete`) A boss only the map's lightning hurts (Quake's Chthon): the electrodes (the
   // doors whose target is `lightning`) and where each rests, the button steps that move each, the
   // button step that fires the bolt, and the doors the boss's death opens and where they rest.

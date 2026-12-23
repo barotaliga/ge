@@ -1760,10 +1760,11 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         target = corner_target(s, B, l2 != nullptr ? node(g, after_next).origin : B);
       if (p.set.rim_mid && s.onground && s.world != nullptr && l.kind == NavKind::walk)
         target = mid_floor(p, *s.world, s.origin, target);
-      // A player standing on the way (`ahead_bodies`): round him, or wait where there is no room.
+      // A player standing on the way (`ahead_bodies`): round him; no room: wait, then walk at him.
       Vec3f round;
       const bool body = foreseeing && p.set.ahead_bodies &&
-                        body_on_way(*s.world, s.origin, target, s.others, round);
+                        body_on_way(*s.world, s.origin, target, s.others, round) &&
+                        !walks_at_body(p, across(round, s.origin) < 1);
       const bool wait_body = body && across(round, s.origin) < 1;
       if (body && !wait_body) target = round;
       if (across(ahead, target) > 1) w.yaw = unwrap(yaw_at(ahead, target), p.yaw);

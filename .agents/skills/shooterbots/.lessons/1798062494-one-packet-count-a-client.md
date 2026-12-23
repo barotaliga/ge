@@ -15,3 +15,7 @@ concepts: [party, packet-count, gravity, speed, se-q2-unit]
   the whole map.
 - Two entities a plan leans on that open and shut with where the bot stands make him change his goal
   every second. Print the numbers of the barred doors at each plan and compare neighbours.
+- A low pull stretches a jump's flight, not its reach up: from a foot close under a roof he meets the
+  roof's underside, so starts are tried from far off first, and none from under it.
+- Brush entities with an origin (fans, turning doors) are drawn away from where they turn: test harm and
+  floors at the origin, never at the model's own box.

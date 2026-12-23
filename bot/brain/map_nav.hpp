@@ -194,6 +194,9 @@ struct MapNav {
   std::vector<uint8_t> core;  // the main part's core the traps are reckoned from (`nav_core`)
   std::vector<ge::shooterbots::NavExtraLink> entries;  // the links into the water the graph closed
   std::vector<NavBridge> bridges;
+  // The turning doors that rest as a ramp and swing up only while used (their entities; train's
+  // out of the hall by the pools): floors of the nav's world, never a door on his way.
+  std::vector<int32_t> rest_ramps;
   // The map's scripted routes to key items (the book's), each proven or refused.
   struct ScriptMade {
     std::string name;

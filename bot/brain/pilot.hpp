@@ -624,6 +624,8 @@ struct Pilot {
   std::vector<NavExtraLink> gaps_off;  // gap tricks given up, off every route until `gaps_off_s`
   std::vector<double> gaps_off_s;      // (the pilot's own clock, `clock_s`)
   double clock_s = 0;                  // the commands' time, never reset
+  double body_from_s = -1e9;  // since when he waits for a player he has no room round (`clock_s`)
+  double body_at_s = -1e9;    // and when he last did
   // Each ridden mover's height at the last command and when it last moved (`clock_s`): a plat is
   // stepped onto only at its rest and silent, still a beat (pilot.cpp `mover_in_way`).
   struct MoverSeen {
