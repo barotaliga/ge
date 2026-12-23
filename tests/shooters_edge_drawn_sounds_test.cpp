@@ -175,6 +175,7 @@ TEST(the_loudest_hums_have_the_voices_and_two_alike_do_not_trade_one) {
   const auto open = [&](const char*) { return &pcm; };
   const au::Listener ear;
   std::vector<cl::DrawnHum> told;
+  told.reserve(cl::kDrawnHumVoices + 3);
   for (int i = 0; i < cl::kDrawnHumVoices + 3; i++)
     told.push_back({.id = cl::hum_id(1, i), .name = kFire, .volume = 0.5f, .attenuation = 0});
   for (int i = 0; i < 20; i++) hums.step(told, ear, 1, kFrame, open);
