@@ -47,8 +47,8 @@ fn vs_air(@builtin(vertex_index) vid: u32) -> BoxOut {
   out.rel = w - frame.eye.xyz;
   out.position = frame.view_proj * vec4f(out.rel, 1.0);
   let white = white_luminance();
-  out.near = glow_white(body.lava0.x + 330.0, white) * air.tint.w;
-  out.far = glow_white(body.lava0.x + 20.0, white) * air.tint.w;
+  out.near = glow_white(body.lava0.x + 390.0, white) * air.tint.w;
+  out.far = glow_white(body.lava0.x + 80.0, white) * air.tint.w;
   out.room = vec3f(0.11 * white * (body.flow.w + 0.6 * body.flow.z));
   return out;
 }
@@ -89,14 +89,14 @@ fn gas_at(w: vec3f, h: f32, t: f32) -> Gas {
   let q2 = vec3f(q.x, q.y - t * climb * 0.15, q.z) + (head - 0.5) * vec3f(0.9, 0.5, -0.9);
   let fold = textureSampleLevel(cloud_noise, linear_repeat, q2 / 3.1, 0.0).g;
   let carve = 0.62 * head + 0.38 * fold;
-  let shape = smoothstep(0.0, 0.20, column - 0.45 - 1.15 * (0.60 - carve));
+  let shape = smoothstep(0.0, 0.20, column - 0.43 - 1.15 * (0.60 - carve));
   let fall = exp(-h / air.gas.y) * (1.0 - smoothstep(0.55, 1.0, h / air.size.z));
   // A thin shimmer of gas lies on the melt itself under all of it.
   let skin = 0.045 * from_melt * exp(-h / 0.35);
   g.sigma = air.gas.x * open * (shape * fall * (0.4 + 0.9 * from_melt) + skin);
   // The smoke a little under it, for the shade it throws up: bright folds beneath, dark tops.
   let under = textureSampleLevel(cloud_noise, linear_repeat, (q1 - vec3f(0.0, 0.35, 0.0)) / 8.5, 0.0).g;
-  g.below = smoothstep(0.0, 0.20, column - 0.45 - 1.15 * (0.60 - (0.62 * under + 0.38 * fold)));
+  g.below = smoothstep(0.0, 0.20, column - 0.43 - 1.15 * (0.60 - (0.62 * under + 0.38 * fold)));
   return g;
 }
 
@@ -152,7 +152,7 @@ fn fs_air(in: BoxOut) -> MarchOut {
     }
     // The melt it sees: as wide as it is high, and some of what lies farther round.
     let up = 0.65 * map_at(w.xz, 0.3 + 1.6 * h).x + 0.35 * map_at(w.xz, 1.5 + 5.0 * h).x;
-    let shade = exp(-1.5 * g.below - 0.5 * h);
+    let shade = exp(-1.4 * g.below - 0.32 * h);
     let red = clamp(0.22 * h + 0.6 * (1.0 - shade), 0.0, 1.0);
     let light = mix(in.near, in.far, red) * (0.5 * up * shade * toward) + in.room;
     // Smoke against the eye is only a veil: it parts round the head.
