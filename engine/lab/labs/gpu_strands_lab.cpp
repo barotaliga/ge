@@ -51,7 +51,7 @@ void place(const Flight& f, double t, double out[3]) {
 void fly(gr::Strands& s, const std::vector<Flight>& flights, double now) {
   gr::clear_strands(s);
   std::vector<uint32_t> id(flights.size(), 0);
-  const auto frames = static_cast<int>(now * 72 + 0.5);
+  const auto frames = static_cast<int>(std::lround(now * 72));
   for (int i = 0; i <= frames; ++i) {
     const double t = i / 72.0;
     for (size_t k = 0; k < flights.size(); ++k) {
@@ -234,6 +234,7 @@ void run(gl::Lab& lab) {
                   es::eye_at(m, 1.6, 100, 0, 0.6, 0, 0), 1.2),
              "ms", Det::measured);
   std::vector<Flight> many;
+  many.reserve(16);
   for (int k = 0; k < 16; ++k)
     many.push_back({.from = {m - 14 + 0.4 * k, 0.4 + 0.2 * k, 134}, .v = {20, 0, 0.3 * k}});
   lab.metric("pass.sixteen", cost(many, side(8, 0.6), 1.2), "ms", Det::measured);

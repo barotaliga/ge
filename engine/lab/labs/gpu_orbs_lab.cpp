@@ -59,7 +59,8 @@ void fly(es::Scene& s, const std::vector<Shot>& shots, double now) {
     s.balls.push_back(b);
     if (f.trail == nullptr) continue;
     const uint32_t id = gr::begin_strand(s.strands, *gr::strand_look(f.trail), seed);
-    for (double t = f.born; t <= now + 1e-9; t += 1.0 / 72) {
+    for (int i = 0; f.born + i / 72.0 <= now + 1e-9; ++i) {
+      const double t = f.born + i / 72.0;
       gr::StrandPoint p;
       p.t_s = t;
       p.tint = f.tint;
@@ -127,9 +128,11 @@ void run(gl::Lab& lab) {
        4);
 
   std::vector<Shot> stream;
+  stream.reserve(20);
   for (int k = 0; k < 20; ++k)
     stream.push_back({.from = {m + 0.2, 1.4, 100.6}, .v = {0.6, 0.35, 40}, .born = 0.1 * k * 0.5});
   std::vector<Shot> across;
+  across.reserve(20);
   for (int k = 0; k < 20; ++k)
     across.push_back({.from = {m - 12, 1.4, 134}, .v = {40, 0, 0}, .born = 0.05 * k});
   const gr::FrameView eye = es::eye_at(m, 1.6, 100, 0, -0.05, 0, 0);

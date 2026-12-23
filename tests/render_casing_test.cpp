@@ -111,8 +111,8 @@ TEST(a_wall_turns_it_back_and_an_edge_does_not_hold_it) {
     const gr::CasingFlight f = gr::fly_casing(thrown(seed), room_trace, &room);
     CHECK(f.landings[0].face == 3);
     double at[3], way[3];
-    for (double t = 0; t < 4; t += 0.05) {
-      gr::casing_at(f.record, t, at, way);
+    for (int i = 0; i < 80; ++i) {
+      gr::casing_at(f.record, i * 0.05, at, way);
       CHECK(at[0] < 0.6);
     }
   }

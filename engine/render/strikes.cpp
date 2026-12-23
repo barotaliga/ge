@@ -122,7 +122,7 @@ void bind_strike_targets(gpu::Device& device, Strikes& s, const FrameTargets& ta
 
 void add_strike(Strikes& s, const Strike& hit) {
   if (s.added == 0) s.epoch = hit.born_s;
-  const uint64_t at = s.added % s.settings.capacity;
+  const auto at = static_cast<size_t>(s.added % s.settings.capacity);
   s.ring[at] = strike_record(hit, s.epoch);
   ++s.added;
 }
