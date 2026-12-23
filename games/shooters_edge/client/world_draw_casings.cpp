@@ -22,7 +22,8 @@ namespace gr = ge::render;
 
 namespace {
 
-constexpr double kRewindS = 1;       // a clock run back this far is another moment
+constexpr double kRewindS = 1;  // a clock run back this far is another moment
+constexpr float kLeastLight = 0.25f;
 constexpr double kLieAboveM = 0.05;  // the light read this far over where a case lies
 
 // The map's light on what is under `at` (engine metres).
@@ -51,6 +52,12 @@ void light_case(const WorldDraw& f, gr::CasingFlight& flight) {
   constexpr float kBrass[3] = {0.5f, 0.4f, 0.2f};
   for (int k = 0; k < 3; ++k) flight.record.light[k] = 2 * rgb[k];
   as_faces_lit(f, kBrass, flight.record.light);
+  // Never less than a figure is lit by at the least: a case is seen against walls lit from
+  // elsewhere, and brass in the dark is a shape cut out of them.
+  const float* lit = flight.record.light;
+  const float lack = kLeastLight - (0.2126f * lit[0] + 0.7152f * lit[1] + 0.0722f * lit[2]);
+  if (lack > 0)
+    for (float& c : flight.record.light) c += lack;
   const double up[3] = {0, 1, 0};
   float toward[3] = {0, 0, 0};
   lamps_from(f, at, up, toward);

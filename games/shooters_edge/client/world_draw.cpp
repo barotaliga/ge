@@ -1060,13 +1060,14 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     }
     // The marks (blood, scorches, a beam's burnt line) are part of the walls and floors: drawn on
     // them here, under the liquids, the particles and the smoke, which lie over them.
-    if (!fx.burns.empty())
-      gr::encode_beams(f.beams, f.pipelines, f.rec, e, f.targets, f.frame, gr::BeamParts::burns);
-    // The rounds' holes, broken into the walls and floors in the same place.
+    // The rounds' holes, broken into the walls and floors in the same place: the same pass, since
+    // each pass costs its loads and stores.
     const bool struck = !f.strikes_later && f.strikes.live > 0;
-    if (struck) {
-      gr::OverPass marks{f.rec, e, f.targets, "strike.marks"};
-      gr::draw_strike_marks(f.strikes, f.pipelines, marks, f.frame);
+    {
+      gr::OverPass marks{f.rec, e, f.targets, "marks"};
+      if (!fx.burns.empty())
+        gr::draw_beams(f.beams, f.pipelines, marks, f.frame, gr::BeamParts::burns);
+      if (struck) gr::draw_strike_marks(f.strikes, f.pipelines, marks, f.frame);
       marks.end();
     }
     // A 46 map's own sky is its material's, played over the frame below: no sky of the engine's
