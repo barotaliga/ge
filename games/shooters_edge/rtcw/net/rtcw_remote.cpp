@@ -183,6 +183,9 @@ void told_rules(RtcwJoined<RtcwRelease::kMulti>& q) {
   rules.engineer_charge_ms = number(info, "g_engineerChargeTime", 30000);
   rules.medic_charge_ms = number(info, "g_medicChargeTime", 45000);
   rules.lieutenant_charge_ms = number(info, "g_LTChargeTime", 40000);
+  const int32_t play_flags = number(info, "dmflags", 0);
+  q.ahead.silent = (play_flags & server::kRtcwPlaySilent) != 0;
+  q.ahead.no_clips = (play_flags & server::kRtcwPlayNoClips) != 0;
   constexpr int32_t kUsualMs = 8, kLongestMs = 33;
   const bool cut = number(system, "pmove_fixed", 0) != 0;
   q.ahead.fixed_ms =
@@ -456,7 +459,10 @@ void rtcw_remote_world(Remote& r, const ge::brush::Map* level) {
   rtcw_joined(rtcw_remote(r), [level]<RtcwRelease kRelease>(RtcwJoined<kRelease>& q) {
     const gc::RtcwMoveRules rules = q.ahead.rules;
     const int32_t fixed = q.ahead.fixed_ms;
+    const bool silent = q.ahead.silent, no_clips = q.ahead.no_clips;
     q.ahead = {};
+    q.ahead.silent = silent;
+    q.ahead.no_clips = no_clips;
     q.ahead.rules = rules;
     q.ahead.fixed_ms = fixed;
     q.solids = {};
