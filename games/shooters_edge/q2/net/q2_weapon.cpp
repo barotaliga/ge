@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/net/remote_weapon.hpp"
 #include "shooters_edge/net/weapon_shown.hpp"
 #include "shooters_edge/q2/client/q2_flash_fx.hpp"
@@ -19,6 +20,7 @@
 #include "shooters_edge/q2/net/q2_predict.hpp"
 #include "shooters_edge/q2/server/q2_flash.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/server/q2_own_arms.hpp"
 
 namespace shooters_edge::net {
 
@@ -196,11 +198,11 @@ int q2_weapon_of_model(const char* model) {
   return -1;
 }
 
-sv::SqHand q2_hand_of_frame(int weapon, int frame, int before) {
+sv::SqHand q2_hand_of_frame(int weapon, int frame, int before, bool ours) {
   sv::SqHand h;
   h.weapon = std::clamp(weapon, 0, sv::kSqWeaponCount - 1);
   h.frame = frame;
-  const sv::SqWeaponRow& r = sv::kSqWeapons[h.weapon];
+  const ge::classic::Q2ArmFrames r = sv::sq_worn_runs(h.weapon, ours);
   if (frame <= r.last_activate) {
     h.state = sv::SqHandState::activating;
   } else if (frame <= r.last_fire) {
@@ -336,8 +338,11 @@ void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool predict, const Q
   const dc::Q2View& b4 = d.views[static_cast<size_t>((d.last_frame - 1) & 15)];
   const int before = b4.frame == v.frame - 1 && b4.gun_model == v.gun_model ? b4.gun_frame : -1;
   Q2HandRun r;
-  r.hand = q2_hand_of_frame(weapon, v.gun_frame, before);
+  // The server plays with our own things (its info says so): the hand keeps their clock.
+  const bool ours = dc::asks_ours(dc::remix_told(st.serverinfo));
+  r.hand = q2_hand_of_frame(weapon, v.gun_frame, before, ours);
   r.body = body_of(p.known);
+  r.body.ours = ours;
   r.known = d.arsenal_told;
   // A hand grenade cooking in the server's frame: its fuse as the prediction lit it (else from
   // that frame, a little late).

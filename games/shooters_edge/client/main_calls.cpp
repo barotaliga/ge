@@ -162,6 +162,7 @@ void let_go_files(MainRun& r) {
 void read_weapons(MainRun& r) {
   auto& in_hand = r.late.in_hand;
   r.late.weapons.clear();
+  cl::held_read_again(r.late.own_held);
   in_hand = {};
   in_hand.hand.at_eye = r.late.weapons_at_eye =
       cl::load_held_set(r.adapter, r.early.files, r.late.model_dirs, r.late.weapons);
@@ -468,6 +469,7 @@ bool remix_wear(MainRun& r, const cl::RemixSettings& asked, bool reopened, bool 
     in_hand = {};
     in_hand.hand.at_eye = r.late.weapons_at_eye =
         cl::load_worn_held(adapter, remix, files, model_dirs, weapons);
+    cl::held_read_again(r.late.own_held);
   }
   picture.all_figures = remix.figure != nullptr ? std::string(remix.figure->folder) : "";
   picture.own_things = remix.ours != nullptr;
@@ -559,11 +561,13 @@ HandSet hand_set(MainRun& r) {
   auto& late = r.late;
   auto& hand = late.in_hand.hand;
   const bool own = r.world != nullptr && cl::holds_own(late.own_held, *r.world);
-  const bool at_eye = !own && late.weapons_at_eye;
+  const uint32_t ours = own ? late.own_held.ours : 0;
+  const bool at_eye = own ? ours != 0 : late.weapons_at_eye;
   if (hand.at_eye != at_eye) {  // the other set's hand: at rest, as a weapon just picked up
     late.in_hand = {};
     hand.at_eye = at_eye;
   }
+  hand.ours = ours;
   if (own) return {late.own_held.models, late.own_held.fire};
   return {late.weapons, late.held_fire};
 }

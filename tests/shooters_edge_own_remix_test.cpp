@@ -326,5 +326,5 @@ TEST(cr_items_se_needs_no_second_game) {
   CHECK(!cl::asks_ours(s));
   cl::remix_dress(r, s, "q1");
   CHECK(r.ours == nullptr && cl::remix_info_lines(r).empty());
-  CHECK(pf::own_remix("q2") == nullptr);
+  CHECK(pf::own_remix("doom") == nullptr);  // rules with no place for ours
 }
