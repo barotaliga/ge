@@ -41,8 +41,8 @@ struct RtcwTesterFoe {
 
 // How he goes about it: `kQuiet`, he picks no fight with those far off or who do not know of him,
 // and shoots what nobody hears; `kWaits`, he lies in wait for one, `heeds`, and leaves all others
-// be until they are upon him.
-enum class RtcwTesterManner : uint8_t { kLoud, kQuiet, kWaits };
+// be until they are upon him; `kInHaste`, he goes on whoever shoots at him.
+enum class RtcwTesterManner : uint8_t { kLoud, kQuiet, kWaits, kInHaste };
 
 // The player's eye.
 sh::Vec3f rtcw_tester_eye(const ge::classic::RtcwPlayerState& ps);

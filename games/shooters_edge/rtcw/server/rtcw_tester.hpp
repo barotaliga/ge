@@ -65,6 +65,7 @@ enum class RtcwTesterGoal : uint8_t {
   kSnipe,
   kQuiet,
   kLoud,
+  kInHaste,
   kHunt,
   kDrop
 };
@@ -80,6 +81,7 @@ struct RtcwTesterStep {
   sh::Vec3f at;
   int32_t objective =
       0;  // kHunt: its number; he hunts the enemy till the level's script calls it met
+  int32_t stays_ms = 0;  // kPlace: how long he keeps to it
 };
 
 // A place that hurts, and the level ms it last did.
@@ -112,6 +114,7 @@ struct RtcwTester {
   int32_t quiet_since = 0;                // level ms he last saw an enemy
   int32_t step_since = 0;                 // level ms the step was begun, or last got on with
   int32_t prey_health = 0;                // of the one the step is after (0: not looked at yet)
+  int32_t there_since = -1;               // at the place he is to stay at
   int32_t awake = -1;                     // the trigger he is after, when it could go off just now
   int32_t enemy = -1;                     // whom he fights: a client slot
   int32_t enemy_left = 0;                 // his health

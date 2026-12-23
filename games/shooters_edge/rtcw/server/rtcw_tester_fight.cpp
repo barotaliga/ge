@@ -120,7 +120,7 @@ RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t befo
   for (int32_t i = 0; i < kRtcwGameClients; ++i) {
     if (i == slot || i == spared || !enemy(r, i)) continue;
     const float away = sh::length(chest(r, i) - eye);
-    if (manner != RtcwTesterManner::kLoud && i != heeds) {
+    if ((manner == RtcwTesterManner::kQuiet || manner == RtcwTesterManner::kWaits) && i != heeds) {
       const bool knows = r.campaign.moods[size_t(i)].enemy == slot;
       const bool minds = knows && manner == RtcwTesterManner::kQuiet;
       if (away > (minds ? kNotNoticed : kUponHim)) continue;

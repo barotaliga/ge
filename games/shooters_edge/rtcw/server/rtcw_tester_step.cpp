@@ -21,6 +21,7 @@ namespace {
 using Goal = RtcwTesterGoal;
 
 constexpr float kAboard = 200;  // from where a ride ends, across: he is still on what carries him
+constexpr int32_t kNotHereMs = 20'000;  // of waiting for one who sleeps, with no place to wait at
 
 sh::Vec3f vec(const float (&v)[3]) { return {v[0], v[1], v[2]}; }
 
@@ -69,7 +70,9 @@ bool placed(const RtcwTesterStep& s) {
   return s.goal == Goal::kPlace || s.goal == Goal::kRide || s.goal == Goal::kHunt;
 }
 
-bool manner(const RtcwTesterStep& s) { return s.goal == Goal::kQuiet || s.goal == Goal::kLoud; }
+bool manner(const RtcwTesterStep& s) {
+  return s.goal == Goal::kQuiet || s.goal == Goal::kLoud || s.goal == Goal::kInHaste;
+}
 
 // Whether the player touches the trigger `entity`; `to` is where he makes for.
 bool sets_off(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t entity,
@@ -149,7 +152,9 @@ bool rtcw_step_under_way(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPl
     bool done = false;
     to = rtcw_aim_about(s.at);
     if (manner(s)) {
-      t.manner = s.goal == Goal::kQuiet ? RtcwTesterManner::kQuiet : RtcwTesterManner::kLoud;
+      t.manner = s.goal == Goal::kQuiet     ? RtcwTesterManner::kQuiet
+                 : s.goal == Goal::kInHaste ? RtcwTesterManner::kInHaste
+                                            : RtcwTesterManner::kLoud;
       done = true;
     } else if (rtcw_step_after_one(s)) {
       done = fallen(r, s, entity, to);
@@ -160,6 +165,9 @@ bool rtcw_step_under_way(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPl
         t.prey_health = left;
         t.step_since = r.game.level_time;
       }
+      // One the level took away again, or never sends him.
+      done |= rtcw_step_anywhere(s) && r.game.level_time - t.step_since > kNotHereMs &&
+              (entity < 0 || !r.game.ents[size_t(entity)].r.linked);
     } else if (s.goal == Goal::kHunt) {
       done = (r.campaign.mission.met & (1U << uint32_t(s.objective - 1))) != 0;
       to = rtcw_aim_about(vec(ps.origin));
@@ -169,14 +177,19 @@ bool rtcw_step_under_way(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPl
       done = s.goal == Goal::kRide
                  ? sh::length({left.x, left.y, 0}) < kAboard && std::fabs(left.z) < kRtcwLevel
                  : sh::length(left) < kRtcwThere;
-    } else if (entity < 0) {
-      done = true;  // set off already on his way, and gone
+      if (s.stays_ms > 0) {
+        if (done && t.there_since < 0) t.there_since = r.game.level_time;
+        if (sh::length({left.x, left.y, 0}) > kRtcwThere) t.there_since = -1;
+        done = t.there_since >= 0 && r.game.level_time - t.there_since >= s.stays_ms;
+      }
+    } else if (entity < 0 || (t.awake >= 0 && !r.game.ents[size_t(t.awake)].r.linked)) {
+      done = true;  // set off already on his way, and gone, though another of its name still waits
     } else {
       const RtcwShared& box = r.game.ents[size_t(entity)].r;
       const RtcwDoorPart* part = rtcw_door_of(r.door_parts, entity);
       if (s.goal == Goal::kTrigger || s.goal == Goal::kDrop) {
         // One that goes off but once is gone the moment he is in it.
-        done = sets_off(r, ps, entity, to) || (t.awake == entity && !box.linked);
+        done = sets_off(r, ps, entity, to);
         t.awake = box.linked ? entity : -1;
       } else if (s.goal == Goal::kBreak) {
         done = broken(r, entity);
@@ -193,7 +206,10 @@ bool rtcw_step_under_way(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPl
         const bool his = t.goal_pressed_ms >= t.step_since;
         const bool pressed = area != nullptr ? his && area->rest_ms >= t.goal_pressed_ms
                                              : by_another || t.used == entity;
-        done = door ? part->state != RtcwDoorState::kShut : pressed;
+        // A button that something stands before comes out again, and has set nothing off.
+        const RtcwDoorPart* button = rtcw_door_of(r.door_parts, by_another ? t.used : entity);
+        const bool in = button == nullptr || rtcw_stands_open(r, *button);
+        done = door ? part->state != RtcwDoorState::kShut : pressed && in;
         const float by = door ? 0 : kRtcwBeside;
         if (rtcw_step_anywhere(s))
           to = {box.absmin - sh::Vec3f{by, by, by}, box.absmax + sh::Vec3f{by, by, by}};
@@ -203,6 +219,7 @@ bool rtcw_step_under_way(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPl
     t.step_ms.push_back(r.game.level_time);
     t.step_since = r.game.level_time;
     t.hunts_until = t.prey_health = 0;
+    t.awake = t.there_since = -1;
     ++t.step;
   }
   return false;
