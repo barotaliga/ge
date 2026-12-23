@@ -823,7 +823,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   if (exact) dir = dir - vec(ps.velocity) * kExactBrake;
   if (descends) dir = next.at - t.way[t.way_at - 1].at;
   dir.z = 0;
-  if (leads && !climbs && !careful) dir = dir - across(vec(ps.velocity), dir) * kSwerve;
+  if (leads && !climbs && !careful && !exact) dir = dir - across(vec(ps.velocity), dir) * kSwerve;
   const float far = sh::normalize(dir);
   if (careful) dir = dir * std::min(1.0f, far / kCareful);
   if (exact) dir = dir * std::min(1.0f, far / kExact);
@@ -856,7 +856,13 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   }
 
   sh::Vec3f bar_at;
-  const int32_t bars = leads && !descends ? bar(r, ps, slot, dir, next, bar_at) : -1;
+  int32_t bars = leads && !descends ? bar(r, ps, slot, dir, next, bar_at) : -1;
+  // A grating he stands on goes before he does.
+  if (descends && rtcw_way_breaks(r, ps.ground_entity)) {
+    bars = ps.ground_entity;
+    bar_at = vec(ps.origin) - sh::Vec3f{0, 0, kAhead};
+    dir = {};
+  }
   const RtcwDoorPart* door = bars >= 0 ? rtcw_door_of(r.door_parts, bars) : nullptr;
   // A door his hand does not open has its switch somewhere. Now one leaf bars him, now the other.
   if (door != nullptr && door->state == RtcwDoorState::kShut) t.barred_at = now;

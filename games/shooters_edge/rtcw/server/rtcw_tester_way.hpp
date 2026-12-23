@@ -83,6 +83,9 @@ bool rtcw_way_swims(const RtcwGameRules& r, ge::shooter::Vec3f at);
 // Whether one under water at `at` comes to air when he swims straight up.
 bool rtcw_way_air(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, sh::Vec3f at);
 
+// Whether a gun or a touch breaks it; what only a charge brings down is a wall to him.
+bool rtcw_way_breaks(const RtcwGameRules& r, int32_t entity);
+
 // The way to the nearest place none of `eyes` sees a player standing at, no dearer than `most`
 // units; empty when there is none.
 std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,

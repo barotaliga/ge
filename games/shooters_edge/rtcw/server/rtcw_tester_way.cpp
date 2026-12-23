@@ -18,6 +18,13 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 
 namespace shooters_edge::server {
+bool rtcw_way_breaks(const RtcwGameRules& r, int32_t entity) {
+  for (const RtcwBreakable& b : r.breaks.all)
+    if (b.entity == entity && b.state == RtcwBreakState::kWhole)
+      return b.gives_way || (!b.tough && b.by == RtcwBreakBy::kAnything);
+  return false;
+}
+
 bool rtcw_way_swims(const RtcwGameRules& r, sh::Vec3f at) {
   return (ge::gen3::space_point_contents(r.space, r.game.ents.data(), at, -1) &
           gc::kRtcwMaskWater) != 0;
@@ -429,20 +436,13 @@ bool leaf_opens(const RtcwGameRules& r, const RtcwDoorPart& door) {
   return false;
 }
 
-// Whether a gun or a touch breaks it; what only a charge brings down is a wall to him.
-bool frail(const RtcwGameRules& r, int32_t entity) {
-  for (const RtcwBreakable& b : r.breaks.all)
-    if (b.entity == entity) return b.gives_way || (!b.tough && b.by == RtcwBreakBy::kAnything);
-  return false;
-}
-
 // The level's entities with what opens, breaks or moves out of the way left out.
 void leave_out(const RtcwGameRules& r, std::vector<RtcwEnt>& ents) {
   ents = r.game.ents;
   for (size_t i = 0; i < ents.size(); ++i) {
     const RtcwDoorPart* door = rtcw_door_of(r.door_parts, int32_t(i));
     if (i < size_t(kRtcwGameClients) || (door != nullptr && rtcw_way_leaf(r, *door) != nullptr) ||
-        (r.game.sp[i].class_name == "func_explosive" && frail(r, int32_t(i))))
+        (r.game.sp[i].class_name == "func_explosive" && rtcw_way_breaks(r, int32_t(i))))
       ents[i].r.contents = 0;
   }
 }
