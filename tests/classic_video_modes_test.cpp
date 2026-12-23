@@ -1,6 +1,6 @@
 // Tests: a classic game's video modes by number (classic/video_modes.hpp): a mode's size from the
 // game's table or the custom one, the display's mode picked for the full screen, a window resized
-// in place, and the list printed.
+// in place, and the list printed; the window held as it is while another game is loaded.
 //
 // ge:summary Tests: a classic game's video mode by number onto the window's settings
 // ge:keywords test video-mode r_mode modelist vid_geometry vid_fullscreen custom-size
@@ -102,4 +102,25 @@ TEST(the_start_configs_mode_moves_no_window) {
   CHECK(v.find("vid_geometry")->value == "1280x720");
   c.execute("r_mode 2\n");  // the player's own change after them sizes it
   CHECK(v.find("vid_geometry")->value == "900x500");
+}
+
+TEST(another_game_loaded_leaves_the_window_as_the_player_has_it) {
+  con::Console c;
+  con::Cvars& v = c.cvars();
+  v.add({.name = "vid_fullscreen", .fallback = "0"});
+  v.add({.name = "vid_modelist", .fallback = "desktop 300x200@60", .kind = con::CvarKind::text});
+  v.add({.name = "vid_geometry", .fallback = "", .kind = con::CvarKind::text});
+  v.add({.name = "vid_noborder", .fallback = "0"});
+  c.execute("vid_fullscreen 1; vid_geometry 1280x720+5+5\n");
+  {
+    const gc::ClassicWindowHeld switching(c);
+    gc::add_classic_mode_settings(c, {.table = kTable, .fallback_mode = 1});
+    c.execute("r_mode 0; vid_fullscreen 0; vid_geometry 640x480; vid_noborder 1\n");
+  }
+  CHECK(v.find("r_mode")->value == "0");
+  CHECK(v.find("vid_fullscreen")->value == "1");
+  CHECK(v.find("vid_geometry")->value == "1280x720+5+5");
+  CHECK(v.find("vid_noborder")->value == "0");
+  c.execute("vid_fullscreen 0; r_mode 2\n");  // the player's own change, in the new game
+  CHECK(v.find("vid_geometry")->value == "900x500+5+5");
 }

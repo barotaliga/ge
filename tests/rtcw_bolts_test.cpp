@@ -121,3 +121,63 @@ TEST(rtcw_a_coils_bolts_stay_and_creep) {
   }
   CHECK(stay > 0);
 }
+
+TEST(rtcw_a_charged_loper_lights_the_ground_and_crackles_till_a_moment_after) {
+  Run run;
+  cl::RtcwBoltSource loper{.kind = cl::RtcwBoltKind::kLoper, .entity = 9, .charged = true};
+  const auto crackles = [](const cl::RtcwEffectSound& s) { return off(s.at, {0, 0, -20}) <= 256; };
+  run.step(loper, {}, 1000, open);
+  CHECK(run.bolts.lights.size() == 2 && run.bolts.heard.size() == 1);
+  CHECK(std::ranges::all_of(run.bolts.heard, crackles));
+  const auto charge = [&run] { return run.bolts.lights.back(); };
+  CHECK(std::ranges::all_of(run.bolts.lights, [](const auto& l) { return l.again == 1; }));
+  CHECK(charge().reach >= 450 && charge().reach <= 750 && charge().colour[2] == 1);
+  run.step(loper, {}, 1020, open);
+  CHECK(run.bolts.heard.empty());  // not so soon again
+  loper.charged = false;
+  run.step(loper, {}, 1220, open);
+  CHECK(run.bolts.heard.size() == 1);
+  CHECK(std::fabs(charge().colour[2] - 0.5f) < 1e-4f);
+  run.step(loper, {}, 1500, open);
+  CHECK(run.bolts.lights.size() == 1 && run.bolts.heard.empty());
+}
+
+TEST(rtcw_a_lopers_bolts_snap_where_they_strike_and_fainter_on_walls) {
+  Run run;
+  cl::RtcwBoltSource loper{.kind = cl::RtcwBoltKind::kLoper, .entity = 9, .strikes = true};
+  const V3 me{60, 0, 0};
+  std::vector<cl::RtcwBoltTarget> viewer{{.at = me, .viewer = true}};
+  run.step(loper, viewer, 1000, open);
+  CHECK(run.bolts.heard.size() == 1);  // one for all three
+  CHECK(!run.bolts.heard.empty() && off(run.bolts.heard[0].at, me) <= 32);
+  viewer[0].dead = true;
+  run.step(loper, viewer, 1200, open);
+  CHECK(run.bolts.heard.empty() && run.bolts.ribbons.empty());
+  loper.strikes = false;
+  loper.at = loper.body = {190, 0, 0};
+  run.step(loper, {}, 2000, wall);
+  CHECK(run.bolts.heard.size() == 1);
+  // Thrice as far as the wall is from the eye.
+  CHECK(!run.bolts.heard.empty() && std::fabs(run.bolts.heard[0].at[0] - 600) < 0.1f);
+}
+
+TEST(rtcw_one_lightning_struck_is_lit_while_it_shines_alive_or_dead) {
+  Run run;
+  const cl::RtcwBoltSource gun{.entity = 1, .team = 2};
+  const V3 ahead{300, 0, 0};
+  const auto lit = [&run, &ahead] {
+    return std::ranges::any_of(run.bolts.lights, [&ahead](const cl::RtcwTrailLight& l) {
+      return l.at[0] == ahead[0] && l.reach <= 256;
+    });
+  };
+  std::vector<cl::RtcwBoltTarget> foe{{.entity = 2, .team = 1, .at = ahead}};
+  run.step(gun, foe, 1000, wall);
+  CHECK(!lit());  // behind the wall
+  run.step(gun, foe, 1300, open);
+  CHECK(lit());
+  foe[0].dead = true;
+  run.step(gun, foe, 1600, open);
+  CHECK(lit());
+  run.step(gun, foe, 1700, open);
+  CHECK(!lit());
+}

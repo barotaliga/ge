@@ -45,6 +45,7 @@
 // ge:keywords gun-bob weapon-bob sway weapon-sway lag inertia kick recoil dip landing switch
 // ge:keywords lower raise put-away idle breathing viewmodel-fov frame_viewmodel placement-row
 // ge:keywords breath idle-sway weapon-breathing exertion out-of-breath wander
+// ge:keywords moved_m anchor arm-reach
 // ge:keywords depth-scale stubby-gun viewmodel-size game_turn game_shift_m
 // ge:keywords held_to_world held_dir_to_world muzzle-world lens-match muzzle_to_world muzzle-pose
 // ge:skill render camera
@@ -139,6 +140,11 @@ struct Placement {
   // Drawn mirrored across the screen's upright middle (a left-handed player's gun): the whole
   // right-handed picture flipped, the gun's place in the view unchanged (`mirror_lighting`).
   bool mirror = false;
+  // How much of the grip's place is a game's own set move of the gun (right, up, forward, m, in the
+  // view, before any mirror): already in `m`, so the gun, its muzzle and all that reads them are
+  // where `m` says, and a vertex with an anchor (`HeldModel::anchor`) is drawn that share of it
+  // back. Zero, or a model with no anchor: `m` alone.
+  double moved_m[3] = {0, 0, 0};
   // The pieces it was made of, for a lab's chart: the grip's offset from rest (right, up,
   // forward, m) and the turn (yaw right, pitch up, roll right side down, rad).
   double shift_m[3] = {0, 0, 0};

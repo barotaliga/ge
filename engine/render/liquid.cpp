@@ -74,9 +74,9 @@ std::array<Named, 7> build() {
   toxic.slime.bubbles = 1.5;
   toxic.slime.bubble_size = 0.08;
   // Its acid fumes: a pale yellow-green vapour clinging to the surface, lit by its own glow.
-  toxic.fume.density = 0.12;
+  toxic.fume.density = 0.07;
   toxic.fume.scale_m = 0.3;
-  toxic.fume.albedo = {0.6, 0.68, 0.45};
+  toxic.fume.albedo = {0.42, 0.66, 0.22};
   toxic.fume.drift_mps = 0.12;
   toxic.fume.glow_lit = 0.01;
   // A clear gel: little scattering, a green-cyan tint over what lies in it, glassy.
@@ -101,6 +101,11 @@ std::array<Named, 7> build() {
   tar.slime.film = 420;
   tar.slime.bubbles = 0.08;
   tar.slime.bubble_size = 0.14;
+  // How hard each bites: the toxic one is an acid, a sewer's sludge a weak one, the rest hardly.
+  sludge.slime.acid = 0.6;
+  gel.slime.acid = 0.4;
+  mucus.slime.acid = 0.3;
+  tar.slime.acid = 0.12;
   // How thick each surface moves when a body wades through it (render/liquid_wade.hpp): lava
   // four times water, a slime twice, a gel and a sludge a little more, tar the thickest.
   molten.wade.viscosity = 4;
@@ -160,7 +165,7 @@ void stage_body(Liquids::Slot& slot, const water::Body& body, const LiquidLook& 
   put(b.scatter, s.scatter);
   put(b.glow, s.glow, s.pulse);
   put(b.slime0, s.rough, s.film, s.scum, s.bubbles);
-  put(b.slime1, s.bubble_size, s.grime, s.debris, 0);
+  put(b.slime1, s.bubble_size, s.grime, s.debris, b.slime1[3]);
   put(b.scum, s.scum_albedo);
   b.fx[1] = static_cast<float>(look.kind == LiquidKind::lava ? l.shimmer : 0);
   const FumeLook& f = look.fume;
@@ -170,6 +175,7 @@ void stage_body(Liquids::Slot& slot, const water::Body& body, const LiquidLook& 
   slot.shimmer = b.fx[1];  // staged each frame as the switches say (prepare_liquid)
   slot.fume_density = b.fume[0];
   slot.wade = look.wade;
+  slot.acid = s.acid;
   const WadeWaves w = wade_waves(look.wade);
   put(b.wade0, b.wade0[0], look.wade.leg_m, w.depth_m, w.amp_m);
   put(b.wade1, w.speed_mps, w.wavelength_m, w.ring_s, w.furrow_s);
@@ -362,6 +368,7 @@ void create_liquid(gpu::Device& device, gpu::PipelineSet& pipelines, Liquids& li
     desc.vertex.entryPoint = "vs_under";
     liquids.p_under = pipelines.add_render(device, desc);
   }
+  create_slime(device, pipelines, liquids, frame);
   std::vector<uint32_t> idx;
   idx.reserve(size_t{kLiquidGrid} * kLiquidGrid * 6);
   const uint32_t n = kLiquidGrid + 1;
@@ -423,6 +430,7 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
   const double width = liquids.scene_colour ? liquids.scene_colour.GetWidth() : 1;
   const double height = liquids.scene_colour ? liquids.scene_colour.GetHeight() : 1;
   const CameraMatrices cam = camera_matrices(view, width / height);
+  prepare_slime(device, liquids, view);
   for (Liquids::Slot& slot : liquids.bodies) {
     const LiquidGpuBody& b = slot.staged;
     slot.shown = !slot.hidden && view.eye[1] > b.info[0];
@@ -508,10 +516,12 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
                      std::any_of(liquids.bodies.begin(), liquids.bodies.end(),
                                  [](const Liquids::Slot& s) { return s.shown && s.seen; });
   if (!drawn) {
+    rec.idle(encoder, "liquid.field");
     rec.idle(encoder, "liquid.copy");
     rec.idle(encoder, "liquid");
     return;
   }
+  encode_slime_field(liquids, pipelines, rec, encoder);
   {
     wgpu::RenderPassColorAttachment colours[2]{};
     colours[0].view = liquids.scene_colour_view;
@@ -547,12 +557,19 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "liquid");
-  pass.SetPipeline(pipelines.render(liquids.p_draw));
   pass.SetBindGroup(0, frame);
   pass.SetIndexBuffer(liquids.indices, wgpu::IndexFormat::Uint32);
-  for (const Liquids::Slot& slot : liquids.bodies) {
+  // Body `i`'s pipeline by its kind, its own group, and the field a slime reads.
+  const auto bind = [&](size_t i, uint32_t lava, uint32_t slime) {
+    const bool acid = liquids.bodies[i].staged.info[1] > 0.5f;
+    pass.SetPipeline(pipelines.render(acid ? slime : lava));
+    pass.SetBindGroup(1, liquids.bodies[i].group);
+    if (acid) pass.SetBindGroup(2, slime_read(liquids, static_cast<int>(i)));
+  };
+  for (size_t i = 0; i < liquids.bodies.size(); ++i) {
+    const Liquids::Slot& slot = liquids.bodies[i];
     if (!slot.shown || !slot.seen) continue;
-    pass.SetBindGroup(1, slot.group);
+    bind(i, liquids.p_draw, liquids.slime.p_draw);
     pass.DrawIndexed(kLiquidGrid * kLiquidGrid * 6);
     ++rec.current().draws;
   }
@@ -560,21 +577,20 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
   // across it seen again through the bent rays, the gas over that, in one box. Then the view from
   // under a body, over it all. Both read the copy, never the targets, so they draw on in the
   // surfaces' pass: another pass would only load and store the same three targets again.
-  pass.SetPipeline(pipelines.render(liquids.p_air));
-  for (const Liquids::Slot& slot : liquids.bodies) {
+  for (size_t k = 0; k < liquids.bodies.size(); ++k) {
+    const Liquids::Slot& slot = liquids.bodies[k];
     const LiquidGpuBody& b = slot.staged;
     const bool haze = b.info[1] == 0 && b.fx[1] > 0;
     const bool gas = b.fume[0] > 0 || (b.fume_light[3] > 0 && b.fume[3] > 0);
     if (!slot.shown || !slot.seen || !(haze || gas)) continue;
-    pass.SetBindGroup(1, slot.group);
+    bind(k, liquids.p_air, liquids.slime.p_air);
     for (int i = 0; i < std::max(liquids.air_draws, 1); ++i) {
       pass.Draw(36);
       ++rec.current().draws;
     }
   }
   if (liquids.eye_under >= 0) {
-    pass.SetPipeline(pipelines.render(liquids.p_under));
-    pass.SetBindGroup(1, liquids.bodies[static_cast<size_t>(liquids.eye_under)].group);
+    bind(static_cast<size_t>(liquids.eye_under), liquids.p_under, liquids.slime.p_under);
     pass.Draw(3);
     ++rec.current().draws;
   }
