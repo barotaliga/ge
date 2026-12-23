@@ -4,8 +4,10 @@
 // runs this lab before and after it), and each picture is held to ours from the same eye at the
 // same moment: the map alone, no door, no thing, no weapon, no status bar, at quality 0.
 //
-// It does one of three things:
+// It does one of four things:
 // - `--plan=<folder>`: writes `<map>.spots` for each of `--maps`, the list the script walks.
+// - `--holes=<folder>`: paints black, in the original's pictures, what the original left undrawn
+//   (paint_holes), and tells each view's share of it: a hole there is the map's own, not ours.
 // - `--orig=<folder>`: draws every view the folder holds (`<map>-<n>.png` with its `.json`) of
 //   each of `--maps`, the world made as the window makes it, the light styles as the game's own
 //   rules set them at the map's start, and scores it. Quake's and Quake II's maps; a game whose
@@ -28,6 +30,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <span>
 #include <sstream>
 #include <string>
@@ -44,6 +47,7 @@
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/explosion_scene.hpp"
+#include "lab/png.hpp"
 #include "lab/raster.hpp"
 #include "progs/file.hpp"
 #include "shooters_edge/app/look.hpp"
@@ -264,6 +268,37 @@ void plan(gl::Lab& lab, const std::string& name, const ge::brush::Map& map, floa
       << st::tour_text(name, pick.spots);
 }
 
+// The original's pictures with their holes painted black, and the views that have any.
+void holes(gl::Lab& lab, const std::string& folder, const std::vector<std::string>& maps) {
+  gl::LabTable table{"Where the original drew nothing", {"view", "of the frame, %"}, {}};
+  int pictures = 0;
+  std::error_code ec;
+  std::vector<fs::path> paths;
+  for (const fs::directory_entry& e : fs::directory_iterator(folder, ec)) paths.push_back(e.path());
+  std::sort(paths.begin(), paths.end());
+  for (const fs::path& path : paths) {
+    const std::string view = path.stem().string();
+    if (path.extension() != ".png" ||
+        std::find(maps.begin(), maps.end(), view.substr(0, view.rfind('-'))) == maps.end())
+      continue;
+    std::optional<gl::Picture> picture = gl::read_png(path.string());
+    if (!picture) continue;  // the comparison names a picture it cannot read
+    ++pictures;
+    const size_t found = st::paint_holes(picture->rgba);
+    if (found == 0) continue;
+    if (!gl::write_png(path.string(), *picture))
+      lab.fail("se-map-tour: --holes: " + path.string() + " was not written",
+               "Make the folder writable, or free some disk. Skill: classic-compare.");
+    table.rows.push_back(
+        {view, to_fixed(100.0 * double(found) / (double(picture->width) * picture->height), 2)});
+  }
+  if (pictures == 0)
+    lab.fail("se-map-tour: --holes=" + folder + " holds no picture of --maps",
+             "Name the folder original_tour.sh wrote its pictures to. Skill: classic-compare.");
+  lab.metric("views-with-holes", double(table.rows.size()), "count", Det::measured);
+  lab.table(table, Det::measured);
+}
+
 // The views whose eye was the player's own: a scene's camera, or a spot the game moved him from,
 // is no view of the place asked for, and its score says nothing.
 void hold_eyes(gl::Lab& lab, const std::vector<lm::View>& views) {
@@ -281,6 +316,10 @@ void hold_eyes(gl::Lab& lab, const std::vector<lm::View>& views) {
 void run(gl::Lab& lab) {
   const std::string install = lab.arg("install"), plan_to = lab.arg("plan"), orig = lab.arg("orig");
   const std::vector<std::string> maps = split(lab.arg("maps"));
+  if (const std::string cleared = lab.arg("holes"); !cleared.empty()) {
+    holes(lab, cleared, maps);
+    return;
+  }
   std::string error;
   gl::LabTable spots{"The spots picked", {"view", "origin", "pitch yaw", "materials", "new"}, {}};
 
@@ -410,6 +449,8 @@ const gl::LabSpec kSpec{
      {"plan", "", "a folder: write <map>.spots there, the views for the original to be walked to"},
      {"orig", "",
       "a folder of the original's pictures, <map>-<n>.png and .json: ours held to them"},
+     {"holes", "",
+      "a folder of the original's pictures: what it left undrawn there painted black, and told"},
      {"scores", "",
       "reports of the games' own world labs (their folders, a comma between), put in the table"},
      {"sheets", "8", "how many of the worst views are laid beside the original's"},

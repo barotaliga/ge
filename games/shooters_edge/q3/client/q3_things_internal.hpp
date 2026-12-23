@@ -174,6 +174,22 @@ struct Remembered {
   ge::shooter::Vec3f at{};  // where it stood when last drawn (v_deathcam's burst is looked up here)
 };
 
+// While it stands the list's models cast no shadow (cg_shadows 2), then as before; `wanted` false:
+// it changes nothing.
+class CastsNone {
+ public:
+  explicit CastsNone(ca::Q3MeshList& list, bool wanted = true) : list_(list), was_(list.casts) {
+    if (wanted) list_.casts = false;
+  }
+  ~CastsNone() { list_.casts = was_; }
+  CastsNone(const CastsNone&) = delete;
+  CastsNone& operator=(const CastsNone&) = delete;
+
+ private:
+  ca::Q3MeshList& list_;
+  bool was_;
+};
+
 class Q3Things final : public WorldThings {
  public:
   bool read(const ThingsRead& r);

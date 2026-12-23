@@ -13,6 +13,7 @@
 #include "core/libm/libm.hpp"
 #include "relight/store.hpp"
 #include "render/relight_bounce.wgsl.hpp"
+#include "render/relight_guests.hpp"
 #include "render/relight_guests.wgsl.hpp"
 
 namespace ge::render {
@@ -24,7 +25,7 @@ constexpr uint32_t kTileWords = 16;  // relight_types.wgsl's kRelightTileWords
 constexpr uint32_t kPageSide = relight::kPoints, kRestSide = relight::kRestPoints;
 constexpr uint32_t kAtlasWidth = 2048;
 constexpr uint32_t kPageRow = kAtlasWidth / kPageSide, kRestRow = kAtlasWidth / kRestSide;
-constexpr int kBounceTail = 12;  // frames the light goes on round after the last change
+constexpr int kBounceTail = 24;  // frames the light goes on round after the last change
 constexpr uint32_t kDispatchRow = 256, kBounceRow = 16384;
 
 struct GpuLamp {
@@ -38,7 +39,7 @@ struct GpuLamp {
 static_assert(sizeof(GpuLamp) == 64, "match relight_types.wgsl's RelightLamp");
 
 struct GpuShade {
-  float axis[4], range[4], place[4];
+  float axis[4], range[4], place[4], across[4];
 };
 
 struct GpuBody {
@@ -53,7 +54,7 @@ struct GpuInfo {
   GpuShade shades[kRelightPairs];
   GpuBody bodies[kRelightBodies];
 };
-static_assert(sizeof(GpuInfo) == 96 + 64 * 16 + 48 * kRelightPairs + 144 * kRelightBodies,
+static_assert(sizeof(GpuInfo) == 96 + 64 * 16 + 64 * kRelightPairs + 144 * kRelightBodies,
               "match RelightInfo");
 
 GpuLamp pack_lamp(const bake::Light& l, float level) {
@@ -166,6 +167,8 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   r.still.clear();
   for (size_t i = 0; i < lamps.size(); i++) r.still.push_back(relight::field_lamp(field, lamps, i));
   r.level.assign(lamps.size(), 1.0f);
+  r.glows = field.glows;
+  r.glow_level.assign(field.glows.size(), 1.0f);
   r.bounce_left = 0;
   r.changed = true;
   // The book: the sheets' tables, then the tiles.
@@ -223,12 +226,15 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   r.sheets = upload(device, "relight.sheets", sheets.data(), sheets.size() * 4);
   r.links = upload(device, "relight.links", links.data(), links.size() * 4);
   // Made zeroed: no guest, no change of the bounce.
-  r.live = make_buffer(device, "relight.live", (uint64_t{r.tiles} + r.nodes) * 8 + 16,
+  const uint32_t kept_words = r.settings.max_guest_tiles * kPageSide * kPageSide;
+  r.live = make_buffer(device, "relight.live",
+                       (uint64_t{r.tiles} + r.nodes) * 8 + uint64_t{kept_words} * 4,
                        BU::Storage | BU::CopySrc);
   r.means = make_buffer(device, "relight.means", uint64_t{r.tiles} * 16 + 16, BU::Storage);
-  r.sent = make_buffer(device, "relight.sent", uint64_t{r.tiles} * 8 + 16, BU::Storage);
+  r.sent = make_buffer(device, "relight.sent", (uint64_t{r.tiles} + r.glows.size()) * 8 + 16,
+                       BU::Storage);
   r.jobs =
-      make_buffer(device, "relight.jobs", uint64_t{r.settings.max_guest_tiles} * 8, BU::Storage);
+      make_buffer(device, "relight.jobs", uint64_t{r.settings.max_guest_tiles} * 32, BU::Storage);
   r.changes = make_buffer(device, "relight.changes", lamps.size() * 16 + 16, BU::Storage);
   r.lamps = make_buffer(device, "relight.lamps", (lamps.size() + 1) * sizeof(GpuLamp), BU::Storage);
   r.info = make_buffer(device, "relight.info", sizeof(GpuInfo), BU::Uniform);
@@ -249,12 +255,14 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
       device, "relight.guest_pages", kAtlasWidth, guest_h, 1, wgpu::TextureFormat::RGBA8Unorm,
       wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::StorageBinding);
 
+  reset_relight_guests(r);
   r.staged_info.assign(sizeof(GpuInfo), 0);
   r.staged_lamps.assign((lamps.size() + 1) * sizeof(GpuLamp), 0);
   GpuInfo& u = info_of(r);
   u.counts[0] = r.tiles;
   u.counts[1] = r.nodes;
   u.counts[2] = first_tile;
+  u.counts[3] = (r.tiles + r.nodes) * 2;
   u.rows[0] = kPageRow;
   u.rows[1] = kRestRow;
   u.info[0] = r.tiles * 2;
@@ -305,70 +313,34 @@ RelightSheet relight_sheet(const relight::Field& field, uint32_t triangle) {
   return out;
 }
 
-void set_relight_levels(Relight& r, std::span<const float> levels) {
-  for (size_t i = 0; i < r.level.size(); i++) {
+namespace {
+
+void set_levels(Relight& r, std::vector<float>& level, std::span<const float> levels) {
+  for (size_t i = 0; i < level.size(); i++) {
     const float to = i < levels.size() ? levels[i] : 1.0f;
-    if (std::fabs(to - r.level[i]) > 1e-4f) r.changed = true;
-    r.level[i] = to;
+    if (std::fabs(to - level[i]) > 1e-4f) r.changed = true;
+    level[i] = to;
   }
+}
+
+}  // namespace
+
+void set_relight_levels(Relight& r, std::span<const float> levels) {
+  set_levels(r, r.level, levels);
+}
+
+void set_relight_glows(Relight& r, std::span<const float> levels) {
+  set_levels(r, r.glow_level, levels);
 }
 
 namespace {
-
-// The mark on a job whose tile the frame doesn't show: only its bounce is wanted, so few rays do
-// (relight_guests.wgsl's kUnseen).
-constexpr uint32_t kUnseen = 1u << 31;
-
-bool round_in_view(const Relight::Round& o, const FrameUniforms& seen) {
-  const float x = o.c[0] - seen.eye[0], y = o.c[1] - seen.eye[1], z = o.c[2] - seen.eye[2];
-  for (const auto& p : seen.planes)
-    if (p[0] * x + p[1] * y + p[2] * z + p[3] < -o.r) return false;
-  return true;
-}
-
-// The tiles each guest reaches, four guests a tile at most (the first four, the strongest): those
-// `seen` shows first, since the list is capped.
-void stage_jobs(Relight& r, std::span<const bake::Light> guests, const FrameUniforms* seen) {
-  r.staged_jobs.clear();
-  r.staged_unseen.clear();
-  if (guests.empty()) return;
-  const uint32_t most = r.settings.max_guest_tiles;
-  for (uint32_t t = 0; t < r.tiles; t++) {
-    const Relight::Round& o = r.rounds[t];
-    uint32_t names = 0xffffu, got = 0;
-    for (uint32_t g = 0; g < guests.size() && got < 4; g++) {
-      const bake::Light& l = guests[g];
-      const auto x = static_cast<float>(l.pos[0]), y = static_cast<float>(l.pos[1]),
-                 z = static_cast<float>(l.pos[2]);
-      if (x * o.n[0] + y * o.n[1] + z * o.n[2] <= o.d) continue;  // behind the wall's face
-      const float dx = x - o.c[0], dy = y - o.c[1], dz = z - o.c[2];
-      const float d2 = dx * dx + dy * dy + dz * dz;
-      const float reach = static_cast<float>(l.reach) + o.r;
-      if (l.reach > 0 && d2 >= reach * reach) continue;
-      const double near = std::max(std::sqrt(static_cast<double>(d2)) - o.r, 0.0);
-      if (brightest(l) * relight::lamp_fall(l, near) < r.settings.faint) continue;
-      names = (names & ~(15u << (got * 4))) | g << (got * 4);
-      got++;
-    }
-    if (got == 0) continue;
-    const bool shown = seen == nullptr || round_in_view(o, *seen);
-    std::vector<uint32_t>& to = shown ? r.staged_jobs : r.staged_unseen;
-    to.push_back(shown ? t : t | kUnseen);
-    to.push_back(names);
-    if (r.staged_jobs.size() >= size_t{most} * 2) return;
-  }
-  const size_t room = size_t{most} * 2 - r.staged_jobs.size();
-  const auto rest = static_cast<std::ptrdiff_t>(std::min(room, r.staged_unseen.size()));
-  r.staged_jobs.insert(r.staged_jobs.end(), r.staged_unseen.begin(),
-                       r.staged_unseen.begin() + rest);
-}
 
 struct Wish {
   uint32_t figure, lamp;  // lamp: past the still ones a guest
   double worth;
 };
 
-// The two ways across a cone's axis `a`, as relight.wgsl takes them: from a turned copy of the axis
+// The two ways across a cone's axis `a`, `v` the axis x `u`: from a turned copy of the axis
 // (y up, or the axis itself turned).
 void ways_across(const double a[3], double u[3], double v[3]) {
   const bool steep = std::fabs(a[1]) >= 0.95;
@@ -422,20 +394,27 @@ void look_through(const Cone& c, const float from[3], GpuShade& s, RelightPair& 
     p.view[12 + r] = static_cast<float>(-lamp * rows[r].scale - rows[r].less);
   }
   std::copy_n(from, 3, p.eye);
-  for (size_t k = 0; k < 3; k++) s.axis[k] = static_cast<float>(c.axis[k]);
+  for (size_t k = 0; k < 3; k++) {
+    s.axis[k] = static_cast<float>(c.axis[k]);
+    s.across[k] = static_cast<float>(c.u[k]);
+  }
   s.axis[3] = static_cast<float>(c.tan);
   s.range[0] = static_cast<float>(c.near);
   s.range[1] = static_cast<float>(c.far);
 }
 
-void stage_bodies(Relight& r, std::span<const RelightFigure> figures) {
+void stage_bodies(Relight& r, std::span<const RelightFigure> figures,
+                  const uint32_t place[kRelightGuests]) {
   GpuInfo& u = info_of(r);
+  const size_t still = r.still.size();
   for (size_t f = 0; f < std::min<size_t>(figures.size(), kRelightBodies); f++) {
     GpuBody& b = u.bodies[f];
     const relight::BodyLight none;
     const relight::BodyLight& l = figures[f].light != nullptr ? *figures[f].light : none;
     for (size_t i = 0; i < relight::kBodyLamps; i++) {
-      b.lamps[i] = l.lamp[i];
+      const uint32_t who = l.lamp[i];
+      const bool guest = who != relight::kNoLamp && who >= still && who - still < kRelightGuests;
+      b.lamps[i] = guest ? static_cast<uint32_t>(still) + place[who - still] : who;
       b.seen[i] = 0;
       for (size_t h = 0; h < 3; h++) b.seen[i] |= byte_of(l.seen[i][h]) << (8 * h);
     }
@@ -448,7 +427,7 @@ void stage_bodies(Relight& r, std::span<const RelightFigure> figures) {
 }
 
 void stage_pairs(Relight& r, std::span<const bake::Light> guests,
-                 std::span<const RelightFigure> figures) {
+                 std::span<const RelightFigure> figures, const uint32_t place[kRelightGuests]) {
   r.pairs.clear();
   GpuInfo& u = info_of(r);
   GpuLamp* lamps = lamps_of(r);
@@ -502,7 +481,7 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
     s.place[1] = static_cast<float>(p.y) / kRelightShadeSide;
     s.place[2] = static_cast<float>(p.side) / kRelightShadeSide;
     s.place[3] = 0;
-    GpuLamp& g = w.lamp < still ? lamps[w.lamp] : u.guests[w.lamp - still];
+    GpuLamp& g = w.lamp < still ? lamps[w.lamp] : u.guests[place[w.lamp - still]];
     if (g.shades == 0) g.shades = at;
     g.shades += 1u << 16;
     r.pairs.push_back(p);
@@ -524,21 +503,27 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
   r.stamp++;
   if (r.stamp == 0) r.stamp = 1;
   for (size_t i = 0; i < r.still.size(); i++) lamps[i] = pack_lamp(r.still[i], r.level[i]);
-  for (size_t g = 0; g < guests.size(); g++) u.guests[g] = pack_lamp(guests[g], 1);
-  stage_jobs(r, guests, seen);
-  stage_pairs(r, guests, figures);
-  stage_bodies(r, figures);
+  uint32_t place[kRelightGuests] = {};
+  stage_relight_guests(r, guests, seen, place);
+  for (size_t g = 0; g < guests.size(); g++) u.guests[place[g]] = pack_lamp(guests[g], 1);
+  stage_pairs(r, guests, figures, place);
+  stage_bodies(r, figures, place);
   u.sizes_c[2] = r.settings.bright;
   u.sizes_c[3] = r.settings.dark;
-  if (r.changed || !guests.empty()) r.bounce_left = kBounceTail;
+  if (r.changed || !guests.empty()) {
+    if (r.bounce_left == 0) r.bounce_sends = false;
+    r.bounce_left = kBounceTail;
+  }
   // A lamp held off its own level keeps its bounce: only at rest does the pass stop.
   bool off = false;
-  for (const float l : r.level) off = off || std::fabs(l - 1) > 1e-4f;
-  r.stats = {static_cast<uint32_t>(guests.size()), static_cast<uint32_t>(r.staged_jobs.size() / 2),
-             static_cast<uint32_t>(r.pairs.size()), r.settings.bounce && r.bounce_left > 0};
-  u.counts[3] = r.stamp;
+  for (const std::vector<float>* levels : {&r.level, &r.glow_level})
+    for (const float l : *levels) off = off || std::fabs(l - 1) > 1e-4f;
+  r.stats.guests = static_cast<uint32_t>(guests.size());
+  r.stats.pairs = static_cast<uint32_t>(r.pairs.size());
+  r.stats.bounce = r.settings.bounce && r.bounce_left > 0;
+  if (r.stats.bounce) r.bounce_sends = !r.bounce_sends;
   u.rows[2] = r.settings.bounce && (r.bounce_left > 0 || off) ? 1 : 0;
-  u.rows[3] = r.stats.jobs > 0 ? static_cast<uint32_t>(guests.size()) : 0;
+  u.rows[3] = r.stats.guest_tiles > 0 ? 1 : 0;
   u.info[1] = r.stats.jobs;
   device.queue.WriteBuffer(r.info, 0, r.staged_info.data(), r.staged_info.size());
   device.queue.WriteBuffer(r.lamps, 0, r.staged_lamps.data(), r.staged_lamps.size());
@@ -550,6 +535,17 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
       for (size_t k = 0; k < 3; k++)
         changes[i * 4 + k] = static_cast<float>(r.still[i].colour[k]) * (r.level[i] - 1);
     device.queue.WriteBuffer(r.changes, 0, changes.data(), changes.size() * 4);
+    // What glows sends its change itself, behind the tiles.
+    std::vector<uint32_t> sent;
+    sent.reserve(r.glows.size() * 2);
+    for (size_t g = 0; g < r.glows.size(); g++) {
+      const float* e = r.glows[g].emit;
+      const float more = r.glow_level[g] - 1;
+      sent.push_back(halves(e[0] * more, e[1] * more));
+      sent.push_back(halves(e[2] * more, 0));
+    }
+    if (!sent.empty())
+      device.queue.WriteBuffer(r.sent, uint64_t{r.tiles} * 8, sent.data(), sent.size() * 4);
   }
   r.changed = false;
   if (r.bounce_left > 0) r.bounce_left--;
@@ -568,17 +564,13 @@ void encode_relight(const Relight& r, const gpu::PipelineSet& pipelines, const T
     pass.End();
   }
   if (!r.stats.bounce) return;
-  auto spread = [&](wgpu::ComputePassEncoder& pass, uint32_t count) {
-    pass.DispatchWorkgroups((std::min(count, kBounceRow) + 63) / 64,
-                            (count + kBounceRow - 1) / kBounceRow);
-    rec.current().dispatches++;
-  };
+  const uint32_t count = r.bounce_sends ? r.tiles : r.nodes;
   wgpu::ComputePassEncoder pass = rec.compute(encoder, "relight.bounce");
   pass.SetBindGroup(0, r.bounce_group);
-  pass.SetPipeline(pipelines.compute(r.p_send));
-  spread(pass, r.tiles);
-  pass.SetPipeline(pipelines.compute(r.p_gather));
-  spread(pass, r.nodes);
+  pass.SetPipeline(pipelines.compute(r.bounce_sends ? r.p_send : r.p_gather));
+  pass.DispatchWorkgroups((std::min(count, kBounceRow) + 63) / 64,
+                          (count + kBounceRow - 1) / kBounceRow);
+  rec.current().dispatches++;
   pass.End();
 }
 

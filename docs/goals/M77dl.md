@@ -8,3 +8,8 @@ licence: a clean session builds this one through the clean room. What was learnt
 kept on a grid of 12 units and a step's height; what may move (a door, a lift, a body) makes a place
 doubtful, and those are felt again every few seconds; doors that open and boards that break are left
 out of the sweeps; a fall that hurts is taken by the weak only when nothing else leads there.
+From the deep and high places of missions 4 and 5: a leap off an edge onto a floor far below is a leg
+of its own; under water places are felt out in height too, and one who dives knows the way up to air;
+the same search answers "the nearest place nobody sees" and "the nearest place that sees this"; a
+switch is come to on the side it can be seen from; a grating stood on is broken before the ladder
+under it.
