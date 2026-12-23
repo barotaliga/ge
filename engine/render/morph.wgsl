@@ -16,12 +16,22 @@
 // draw (MorphDraw::cut, `cut.w` 1) leaves out every fragment that stood above its level. ITS OWN
 // SHADOW (MorphDraw::self_shadow, `self_tile.x` a tile) darkens the shade where its own parts stand
 // between a point and the shade's way: `vs_self` draws the tile, `self_lit` reads it.
+// UNDER THE LIVING LIGHT (`living`, render/morph_living.hpp): a draw with a figure's number
+// (`self_tile.z`, one past it) takes its light from group 3 by `relight_body` in place of `ambient`
+// and `shade`, and `vs_shade` draws it into its lamps' shade tiles.
+// THE MATERIAL LOOK (`material`): a skin with a normal or a surface picture
+// (MorphSkin::has_material). The two go together.
+#feature living
+#feature material
+#set plain =
+#set living = living
+#set material = material
+#set living_material = living material
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/warp.wgsl"
+#include "render/wgsl/relight.wgsl"
+#include "render/wgsl/relight_body.wgsl"
 #include "render/wgsl/skin_material.wgsl"
-// THE MATERIAL LOOK: a skin with a normal or a surface picture (MorphSkin::has_material).
-#feature material
-#set material = material
 
 struct Model {
   first_vertex: u32,  // the model's frame 0, vertex 0, in vertices (a vec4u each)
@@ -54,7 +64,8 @@ struct Draw {
   // A LEVEL CUT (MorphDraw::cut, w 1): x the height from the eye above which nothing is drawn, m
   cut: vec4f,
   // ITS OWN SHADOW (MorphDraw::self_shadow): the sphere round it (its centre from the eye, its
-  // radius, m); x the tile (-1: none), y the share of the shade's lit side a hidden part loses
+  // radius, m); x the tile (-1: none), y the share of the shade's lit side a hidden part loses;
+  // z the figure it is under the living light, plus one (0: none)
   self_box: vec4f,
   self_tile: vec4f,
   blood: array<vec4f, 12>,  // MorphBlood: a wound two: at (rest frame, m), size; run, wet, seed
@@ -215,6 +226,26 @@ fn vs_self(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) ->
   let s = self_view(d, d.now_place.xyz + warp_vertex(d.warp, frame.time.x, off));
   return vec4f(s.xy, clamp(s.z, 0.0, 1.0), 1.0);
 }
+
+#if living
+// A FIGURE SEEN FROM A LAMP (render/relight.hpp's RelightPair): one a draw of the figure a pair.
+struct Cast {
+  view: mat4x4f,  // a world point to the pair's tile
+  who: vec4u,     // x the draw
+}
+@group(2) @binding(0) var<storage, read> casts: array<Cast>;
+
+@vertex
+fn vs_shade(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) ->
+    @builtin(position) vec4f {
+  let d = draws[casts[k].who.x];
+  let m = models[d.info.x];
+  let now = posed(m, d.frames.x, d.frames.y, d.blends.x, indices[m.first_index + vid]);
+  let off = rotate(d.now_rotation, now.position * d.now_place.w);
+  let rel = d.now_place.xyz + warp_vertex(d.warp, frame.time.x, off);
+  return casts[k].view * vec4f(rel + frame.eye.xyz, 1.0);
+}
+#endif
 
 // How lit a point is by its own figure's shade (1 open to it, down to 1 - self_tile.y behind
 // another part): its depth against the tile's at the four nearest texels, blended.
@@ -409,6 +440,13 @@ fn morph_blood(d: Draw, a: vec3f, p: vec3f) -> vec3f {
   return c;
 }
 
+#if living
+// Cloth, leather and worn metal, painted into one skin. Any smoother, and the room's light on a
+// surface seen at a glance covers a dark skin's picture.
+const kFigureRough = 0.75;
+const kFigureSpec = 0.4;  // where the paint is bright; a black part gleams little
+#endif
+
 struct FragmentOut {
   @location(0) colour: vec4f,
   @location(1) motion: vec4f,  // rg: the screen motion (uv), b: reactive (0: a solid surface)
@@ -504,28 +542,48 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
 #if material
   k.s.albedo = s.rgb;
   let v = -normalize(in.rel);
-  let l = normalize(d.shade_dir.xyz + vec3f(0.0, 1e-6, 0.0));
-  let open = self_lit(d, in.rel, k.face);
-  let unit = select(1.0, PI * white_luminance(), d.ambient.w > 0.5);
-  // Light from everywhere (the draw's ambient less what a face turned away loses, the sky's) and
-  // light from one way (the shade, the sun).
-  let turned = d.shade.rgb * (d.shade.w * min(dot(k.n, l), 0.0));
-  let even = max(d.ambient.rgb + turned, vec3f(0.0)) * unit;
-  var c = s.rgb / PI * (1.0 - k.s.metal) * (even + outdoor * sky_irradiance(k.n)) * k.occ;
-  c += skinned_lit(k, v, l, d.shade.rgb * (unit * open));
-  if (outdoor > 0.0) {
-    c += skinned_lit(k, v, frame.sun.xyz, sun_light_open(y) * outdoor);
+  // What it reflects (`other`): the room where the game drew one round the eye, else the light it
+  // stands in and outdoors the sky's.
+  let ray = reflect(-v, k.n);
+  var c: vec3f;
+  var other: vec3f;
+#if living
+  let figure = d.self_tile.z > 0.0;
+#else
+  let figure = false;
+#endif
+  if (figure) {
+#if living
+    let who = u32(d.self_tile.z) - 1u;
+    let turn = relight_turn(in.position.xy);
+    var sum = relight_body_lamps(who, k.s, in.rel + frame.eye.xyz, k.face, k.n, v, turn);
+    sum.diffuse += relight_room(relight.bodies[who], k.n) * ((1.0 - k.s.metal) * k.occ);
+    sum = relight_eye(sum);
+    let shown = relight.sizes_c.z * white_luminance();
+    c = (s.rgb * sum.diffuse + sum.specular) * shown;
+    other = relight_room(relight.bodies[who], ray) * shown;
+#endif
+  } else {
+    let l = normalize(d.shade_dir.xyz + vec3f(0.0, 1e-6, 0.0));
+    let open = self_lit(d, in.rel, k.face);
+    let unit = select(1.0, PI * white_luminance(), d.ambient.w > 0.5);
+    // Light from everywhere (the draw's ambient less what a face turned away loses, the sky's) and
+    // light from one way (the shade, the sun).
+    let turned = d.shade.rgb * (d.shade.w * min(dot(k.n, l), 0.0));
+    let even = max(d.ambient.rgb + turned, vec3f(0.0)) * unit;
+    c = s.rgb / PI * (1.0 - k.s.metal) * (even + outdoor * sky_irradiance(k.n)) * k.occ;
+    c += skinned_lit(k, v, l, d.shade.rgb * (unit * open));
+    if (outdoor > 0.0) {
+      c += skinned_lit(k, v, frame.sun.xyz, sun_light_open(y) * outdoor);
+    }
+    other = d.ambient.rgb * (unit / PI * room_shape(ray.y, k.s.rough));
+    if (outdoor > 0.0) {
+      let up = normalize(vec3f(ray.x, max(ray.y, 0.02), ray.z));
+      let blur = smoothstep(0.2, 0.75, k.s.rough);
+      other += mix(sky_luminance(up), sky_irradiance(up) / PI, blur) * outdoor;
+    }
   }
   c += local_lights(k.s, in.rel, k.n, v, in.position.xyz);
-  // What it reflects: the room where the game drew one round the eye, else the light it stands in
-  // and outdoors the sky's.
-  let ray = reflect(-v, k.n);
-  var other = d.ambient.rgb * (unit / PI * room_shape(ray.y, k.s.rough));
-  if (outdoor > 0.0) {
-    let up = normalize(vec3f(ray.x, max(ray.y, 0.02), ray.z));
-    let blur = smoothstep(0.2, 0.75, k.s.rough);
-    other += mix(sky_luminance(up), sky_irradiance(up) / PI, blur) * outdoor;
-  }
   let nv = max(dot(k.n, v), 1e-4);
   c += room_along(room, linear_clamp, in.rel, ray, k.s.rough, other, 16.0 * white_luminance()) *
        env_brdf(surface_f0(k.s), k.s.rough, nv) * skin_seen(k.occ, k.s.rough, nv, ray, k.face);
@@ -542,7 +600,23 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     own = own * (PI * white_luminance());  // in the scene's white (MorphDraw::light_in_white)
   }
   let light = outdoor * (sun + sky_irradiance(n)) + own;
+#if living
+  var c: vec3f;
+  if (d.self_tile.z > 0.0) {
+    var skin = matte(s.rgb);
+    skin.rough = kFigureRough;
+    skin.spec = kFigureSpec * clamp(dot(s.rgb, vec3f(0.2126, 0.7152, 0.0722)) * 6.0, 0.0, 1.0);
+    let turn = relight_turn(in.position.xy);
+    let sum = relight_body(u32(d.self_tile.z) - 1u, skin, in.rel + frame.eye.xyz, n,
+                           -normalize(in.rel), turn);
+    c = (s.rgb * (sum.diffuse * relight.sizes_c.z + s.w * d.blends.z) +
+         sum.specular * relight.sizes_c.z) * white_luminance();
+  } else {
+    c = s.rgb / PI * light + s.rgb * (s.w * d.blends.z * white_luminance());
+  }
+#else
   var c = s.rgb / PI * light + s.rgb * (s.w * d.blends.z * white_luminance());
+#endif
   // The lamps on its skin (a torch carried past, a muzzle's flash), on a matte face.
   c += local_lights(matte(s.rgb), in.rel, n, -normalize(in.rel), in.position.xyz);
 #endif
