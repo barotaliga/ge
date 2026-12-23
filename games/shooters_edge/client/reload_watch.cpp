@@ -36,8 +36,6 @@ bool world_reads_differ(const look::Picture& a, const look::Picture& b, bool by_
          (by_materials && a.ce.teleports != b.ce.teleports) ||
          // And its fire faces swapped for fires as the map is read (r_flames).
          (by_materials && a.ce.flames != b.ce.flames) ||
-         // And its fog brushes given to the area fog or laid as its own (r_fog_areas).
-         (by_materials && a.ce.fog_areas != b.ce.fog_areas) ||
          // A 46 map is read for one look: the other look asks for it again.
          (by_materials &&
           (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic));
