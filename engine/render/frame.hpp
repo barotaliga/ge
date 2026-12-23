@@ -66,8 +66,8 @@ struct FrameUniforms {
   float moon_light[4];  // lit surface's, earthlit part's luminance; angular radius; 1 if the key
   float night_sun[4];   // unit direction toward the real sun; w: its illuminance, pre-exposed
   float night[4];       // the dark sky's zenith luminance, its light, the sidereal angle, latitude
-  float cloud_info[4];  // the cloud's layers drawn, the share of the march's steps, 1 if spread,
-                        // the stamp
+  float cloud_info[4];  // the cloud's layers drawn, the share of the march's steps, 0, the land's
+                        // ridges (rad)
   // Five a layer (render/clouds.hpp's `cloud_rows`): base, top (world m), the noise's cut, one
   // over the cell (1/m); the wind's heading (cos, sin), the drift and the age in the noise's
   // tile (0..1); one over the stretch, the dome, the density (1/m), the shadow's optical depth;
@@ -114,10 +114,6 @@ static_assert(sizeof(FrameUniforms) == 64 * 3 + 16 * 5 + 16 * 6 + 16 * 9 +
 // "previous" camera is this one (no motion).
 struct FrameHistory {
   bool valid = false;
-  // The last frame a flash lit: the cloud's spread march takes the quarter whole until four
-  // frames past it, so no pixel is reprojected from a flash's frame into the dark after it.
-  bool flashed = false;
-  uint64_t flash_frame = 0;
   Mat4 view_proj{};
   double eye[3] = {0, 0, 0};
 };
@@ -281,6 +277,7 @@ enum class Slot : uint8_t {
   store_2d,       // a write-only RGBA16F 2D storage texture
   store_3d,       // a write-only RGBA16F 3D storage texture
   store_layers,   // a write-only RGBA16F 2D-array storage texture
+  store_3d_8,     // a write-only RGBA8 3D storage texture
   depth,          // a depth texture (textureLoad only)
   store_r32,      // a write-only R32F 2D storage texture
   depth_array,    // a depth 2D-array texture (comparison sampling)

@@ -74,9 +74,9 @@ constexpr r::PassRow kPassTable[] = {
      "sky.aerial sky.light depth fog.volume ao lamps.atlas mirror.last",
      "hdr motion"},
     {"sky", "sky.view sky.moon_view depth fog.volume", "hdr motion"},
-    {"clouds.fresh", "depth sky.aerial sky.light", "clouds.fresh"},
-    {"clouds.march", "depth clouds.history clouds.fresh sky.aerial sky.light", "clouds.quarter"},
-    {"clouds", "depth clouds.quarter sky.aerial sky.light fog.volume", "hdr"},
+    {"clouds.march", "clouds.columns", "clouds.domes clouds.columns"},
+    {"clouds.lit", "clouds.domes depth sky.view sky.aerial sky.light", "clouds.half"},
+    {"clouds", "clouds.half clouds.domes depth sky.view sky.aerial sky.light fog.volume", "hdr"},
     {"water.copy", "hdr depth", "water.scene"},
     {"water", "water.scene sky.view sky.aerial sky.light depth fog.volume", "hdr motion depth"},
     {"water.below", "water.scene sky.view sky.aerial sky.light depth", "water.below"},
@@ -99,11 +99,11 @@ constexpr r::PassRow kPassTable[] = {
 // What is made at load rather than by a pass (the instances' meshes and streams: the figures'
 // placements and palettes are written before the frame is encoded, their vertices by the skinning
 // pass), and what is the last frame's (the TAA history, the depth pyramid the early cull reads,
-// the cloud's half-size picture the spread reprojects, the fog's lit froxels it blends with, the
+// the cloud's columns and domes made so far, the fog's lit froxels it blends with, the
 // scene the wet ground mirrors).
 constexpr std::string_view kLoadInputs =
     "terrain.height terrain.pyramid terrain.albedo snow.ground instances taa.history hiz.last "
-    "clouds.history fog.history mirror.last";
+    "clouds.columns clouds.domes fog.history mirror.last";
 
 constexpr int kPasses = static_cast<int>(std::size(kPassTable));
 
@@ -137,14 +137,6 @@ void stand_posts(ge::gpu::Device& device, GameFrame& f, r::InstanceFamily& famil
   f.still.push_back(&family);
 }
 
-// The cloud march's grain the options ask for (render/clouds.hpp's cloud_grain).
-int cloud_grain_of(const FrameOptions& o) {
-  r::Clouds c;
-  c.quarter = o.cloud_quarter;
-  c.spread = o.cloud_spread;
-  return r::cloud_grain(c);
-}
-
 // The targets, the pyramid, the histories and the post pass's groups for outputs of w x h.
 void make_targets(ge::gpu::Device& device, GameFrame& f, uint32_t w, uint32_t h) {
   f.output_width = w;
@@ -168,7 +160,7 @@ void make_targets(ge::gpu::Device& device, GameFrame& f, uint32_t w, uint32_t h)
   r::bind_particle_targets(device, f.particles, f.targets);
   r::bind_flame_targets(device, f.flames, f.targets);
   r::bind_precip_targets(device, f.precip, f.targets);
-  r::bind_cloud_targets(device, f.clouds, f.targets, cloud_grain_of(f.options));
+  r::bind_cloud_targets(device, f.clouds, f.targets);
   r::create_water_targets(device, f.water, f.targets);
   r::bind_underwater(device, f.under, f.water);
   // The post pass (and the bloom) read TAA's two histories, or the HDR target for both.
@@ -527,8 +519,6 @@ PictureChange set_picture(ge::gpu::Device& device, GameFrame& f, const FrameOpti
   o.spray = next.spray;
   o.precip = next.precip;
   o.clouds = next.clouds;
-  o.cloud_quarter = next.cloud_quarter;
-  o.cloud_spread = next.cloud_spread;
   o.reach_m = next.reach_m;
   if (next.fall.particles <= f.fall_capacity) {
     o.fall.particles = next.fall.particles;
@@ -559,9 +549,6 @@ PictureChange set_picture(ge::gpu::Device& device, GameFrame& f, const FrameOpti
     }
   }
   if (change.targets) make_targets(device, f, f.output_width, f.output_height);
-  // The cloud's march targets at a new grain (every pixel's march spread, or the quarter's).
-  if (!change.targets && cloud_grain_of(o) != f.clouds.grain)
-    r::bind_cloud_targets(device, f.clouds, f.targets, cloud_grain_of(o));
   if (r::lens_on(o.lens)) r::set_lens(device, f.lens, o.lens);
   // The sun's shadow maps at a new size, rebound into what receives them; drawn again.
   if (next.shadow_size != o.shadow_size) {
@@ -734,10 +721,9 @@ void draw(ge::gpu::Device& device, GameFrame& f, const r::FrameView& seen, const
         view.clouds.layers[i].thick_bias = 2 * std::min(f.options.thick, 1.0) - 1;
     }
     view.clouds.steps = f.options.clouds;
-    view.clouds.quarter = f.options.cloud_quarter;
-    view.clouds.spread = f.options.cloud_spread;
   }
   f.drawn_clouds = view.clouds;
+  view.ridges = 0.2;  // the mountains round the piste, between a low sun and the valley's air
   // THE WET GROUND the rain leaves (the eye's own: one wet ground a frame), stepped by the frames'
   // clock from the steady state its rain and drying would leave, before the uniforms take it.
   if (f.options.wet && f.options.weather) {

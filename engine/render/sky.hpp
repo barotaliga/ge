@@ -59,7 +59,7 @@ inline constexpr uint32_t kAerialKeepFrames = 30;
 // Group 0 of every draw (frame.wgsl's bindings), or only those `reads` names: made once a device.
 wgpu::BindGroupLayout frame_layout(gpu::Device& device, uint32_t reads = kFrameAll);
 
-struct Sky {
+struct Sky {  // NOLINT(clang-analyzer-optin.performance.Padding): one a view, fields by subject
   wgpu::Texture transmittance, multiscatter, sky_view, moon_view, aerial, shafts, blank, no_fog;
   wgpu::TextureView transmittance_view, multiscatter_view, sky_view_view, moon_view_view,
       aerial_view, shafts_view, blank_view;
@@ -73,9 +73,20 @@ struct Sky {
   wgpu::TextureView no_lamp_atlas_view;
   wgpu::Sampler lamp_compare;
   wgpu::Sampler sampler;
-  StarTexture stars;  // the real stars' map (render/stars.hpp), the sky pass's group 1
-  MoonTexture moon;   // the moon's albedo map (render/moon.hpp), beside it
-  MoonMaps moons;     // other worlds' moons' maps (render/moon_maps.hpp), beside that
+  wgpu::Texture galaxy;  // the galaxy's map (render/sky_maps.hpp), the sky pass's group 1
+  wgpu::Buffer stars;    // the stars' field (render/stars.hpp), the star pass's
+  wgpu::BindGroupLayout field_layout;
+  wgpu::BindGroup field_group;
+  uint32_t p_stars = 0;
+  // The airliners (render/aircraft.hpp): their buffer, group and pipeline, and how many this frame.
+  wgpu::Buffer flights;
+  wgpu::BindGroup flight_group;
+  uint32_t p_flights = 0;
+  int draw_flights = 0;
+  wgpu::Queue queue;
+  bool draw_stars = false;  // some star can be seen this frame (prepare_sky)
+  MoonTexture moon;         // the moon's albedo map (render/moon.hpp), beside it
+  MoonMaps moons;           // other worlds' moons' maps (render/moon_maps.hpp), beside that
   wgpu::BindGroupLayout star_layout;
   wgpu::BindGroup star_group;
   CloudNoise cloud;  // the cloud's noise, bound beside the tables (frame.wgsl's 8 and 9)

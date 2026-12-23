@@ -153,12 +153,7 @@ inline constexpr double kMistBegins = 0.5;
 struct Clouds {
   int count = 0;
   CloudLayer layers[kCloudLayers];
-  double steps = 1;     // the share of the march's full steps taken (the quality ladder's), 0.25..1
-  bool quarter = true;  // marched at a quarter of the pixels, then upsampled (false: every pixel)
-  // The march spread over four frames, a quarter of its pixels a frame and the rest reprojected:
-  // the quarter's, or with `quarter` false every pixel's own (false there: the reference, every
-  // pixel marched each frame).
-  bool spread = true;
+  double steps = 1;  // the share of the march's full steps taken (the quality ladder's), 0.25..1
 };
 
 // A MOON OF ANOTHER WORLD where it stands at the frame's moment (render/night.hpp's `set_moons`
@@ -278,6 +273,17 @@ struct FlatFog {
   double sky = 0;                      // 0..1: the share of the fog's colour over the sky
 };
 
+// THE AIRLINERS OVERHEAD (render/aircraft.hpp): how many flights cross the sky at once, 0 (none,
+// the default: a game asks for them) to kMostFlights, dealt off `seed` and the frame's time alone;
+// and how long their trails last, 0 (dry air: a short white dash behind each) to 1 (damp: trails
+// from horizon to horizon that spread into the cirrus).
+inline constexpr int kMostFlights = 12;
+struct AirTraffic {
+  int flights = 0;
+  double trails = 0.6;
+  unsigned seed = 1;
+};
+
 struct FrameView {
   // The eye, world metres, and where it looks.
   double eye[3] = {0, 0, 0};
@@ -300,6 +306,12 @@ struct FrameView {
   Weather weather{};  // the cloud and the fog; the default is a clear sky
   Night night{};      // the moon, the stars and the dark sky's glow; the default is none
   Clouds clouds{};    // the cloud's layers; the default is none
+  // THE LAND'S RIDGES, rad: how high round the horizon hills stand between the low air and a low
+  // sun (a slope: 0.2 among mountains). While the sun is under them the air near the ground is in
+  // their shade, so no glow of haze hangs before a hill the sun is behind. 0: flat land, all of it
+  // lit.
+  double ridges = 0;
+  AirTraffic traffic{};  // the airliners and their trails; the default is none
   // THE SCENE'S OWN LIGHT the eye adapts to: the luminance of the bright emitters filling the
   // view (a lava lake's mean glow, a lit street's), cd/m^2. The exposure keys a white face under
   // the sky or this, whichever is brighter, so a lava lake at night reads as a photograph of it
