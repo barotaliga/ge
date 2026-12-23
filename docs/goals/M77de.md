@@ -17,8 +17,8 @@ Pixels within 4 and within 16 levels of 256 of the original's, averaged over the
 | --- | --- | --- | --- | --- | --- |
 | Quake, `vid_ref gl` | start, e1m1 to e1m8 | 72 | 97.7% | 99.5% | e1m7-5, e1m2-4, e1m5-6 (the sky, M77ez); e1m8-5, e1m7-7, e1m5-3 (M77fb) |
 | Quake, `vid_ref soft` | the same | 72 | 98.7% | 99.5% | e1m7-5, start-2 (a trace of M77ez) |
-| Quake II, `vid_ref gl` | demo1 to demo3 | 24 | 99.2% | 99.8% | demo3-1 (M77fc), demo3-8 (M77ey) |
-| Quake II, `vid_ref soft` | the same | 23 | 97.5% | 98.9% | demo3-8, demo2-7, demo2-2, demo1-6 (the sky, M77ex) |
+| Quake II, `vid_ref gl` | demo1 to demo3 | 24 | 99.4% | 99.9% | none under 99.5% (after M77ey, M77fc) |
+| Quake II, `vid_ref soft` | the same | 23 | 99.7% | 99.9% | demo2-2, 99.2% (after M77ex) |
 | Return to Castle Wolfenstein | 8 of the campaign's, 4 of the matches' | 96 | 99.4% | 99.7% | crypt1-3, castle-7 (no fault of ours, M77fe); escape1-2, escape1-8 (cloud ripple, M77dd) |
 | Quake III Arena | none | 0 | | | no packs at hand: M77fd |
 

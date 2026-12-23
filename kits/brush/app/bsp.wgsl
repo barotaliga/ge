@@ -66,18 +66,18 @@
 // them): about an eighth over what each reached when its line was written. An entry past its
 // line grew: see that the growth is its own look's, then move the line. A look added to this
 // shader moves no other look's line.
-#budget vs_modern 5500
-#budget vs_baked 5700
-#budget vs_live 5700
+#budget vs_modern 6400
+#budget vs_baked 6600
+#budget vs_live 6600
 #budget fs_lit 58700
 #budget fs_modern 62000
 #budget fs_modern_sky 47000
 #budget fs_modern_plain 40000
 #budget fs_over_modern 25000
-#budget vs_gl 5100
+#budget vs_gl 6200
 #budget fs_gl 20000
 #budget fs_over_gl 21000
-#budget vs_soft 4900
+#budget vs_soft 5900
 #budget fs_soft 24500
 #budget fs_over_soft 26500
 #budget fs_ids 600
@@ -130,15 +130,16 @@ struct Bsp {
   capsules: array<vec4f, 8>,
   // the moving casters along the sun: their atlas's last row's first tile (info.z 1: drawn)
   sun_caster: Job,
-  // the map's sky box: x on (1), yz half a texel in a face's own 0..1; w the reflections' strength
-  // (Options::reflections, 0 none)
+  // the map's sky box: x on (1), y half a texel in a face's own 0..1; z's bits: 1 its faces in the
+  // game's palette read (the software look), 2 the sky stands behind all else (Options::sky_behind);
+  // w the reflections' strength (Options::reflections, 0 none)
   sky_box: vec4f,
   // how opaque each liquid is (water, slime, lava, a teleporter's face): under 1, its faces are
   // drawn in the see-through pass (`fs_over_*`), a warped face not named for one as water
   liquid_alpha: vec4f,
   // the flat colours (Options::flat_walls and kin): rgb linear, w 1 on; the walls', the floors'
   // and the sky's (w -1: in a coarse view alone, `flat_sky`; -2: that, and
-  // a sky played over the frame hides nothing behind it, `vs_modern_of`)
+  // a sky played over the frame hides nothing behind it, `sky_set_back`)
   flat_wall: vec4f,
   flat_floor: vec4f,
   fast_sky: vec4f,
@@ -572,13 +573,25 @@ fn vs_modern(v: VsIn, @builtin(vertex_index) vi: u32) -> ModernIo {
 const kClippedAway = vec4f(2.0, 2.0, 2.0, 1.0);
 // A sky the map plays itself hides nothing the map's visibility let through: in the frame's own
 // view its faces stand behind all else, so a tower that rises through one is seen whole. A second
-// view is drawn without that set, and the rooms past a sky's wall stay hidden in it.
+// view is drawn without that set, and the rooms past a sky's wall stay hidden in it. So does the
+// sky of a game that drew its own last (`sky_box.z`'s 2), its faces past any map's far wall but
+// before the clouds, which are not to fill it (clip.z is the near plane's distance: view.cpp).
 const kSkyBehind = 1e-9;
+const kSkyPastWallsM = 600.0;
+fn sky_set_back(clip: vec4f, kind: u32) -> vec4f {
+  var z = clip.z;
+  if ((kind & 0xffu) == kSky && !second_view()) {
+    if (bsp.fast_sky.w < -1.5) {
+      z = clip.w * kSkyBehind;
+    } else if ((u32(bsp.sky_box.z) & 2u) != 0u) {
+      z *= clip.w / kSkyPastWallsM;
+    }
+  }
+  return vec4f(clip.xy, z, clip.w);
+}
 fn vs_modern_of(v: VsIn, vi: u32) -> ModernIo {
   var o = vertex(v, vi);
-  if ((v.kind & 0xffu) == kSky && bsp.fast_sky.w < -1.5 && !second_view()) {
-    o.clip.z = o.clip.w * kSkyBehind;
-  }
+  o.clip = sky_set_back(o.clip, v.kind);
   var lit = 0.0;
   if (((v.kind >> 8u) & 2u) != 0u) {
     lit = highlight(o.world, o.nrm);
@@ -615,12 +628,18 @@ fn vs_live(v: VsIn, @builtin(vertex_index) vi: u32) -> ModernIo {
 // The GL look's: the ripple of a liquid's corner with it, when the scene has the look's grid.
 @vertex
 fn vs_gl(v: VsIn, @builtin(vertex_index) vi: u32) -> GlIo {
-  let o = vertex(v, vi);
+  var o = vertex(v, vi);
+  // This look's renderers turned no see-through face's pictures: each holds the frame its map
+  // gave it (the software renderer did turn them).
+  let turns = (v.anim >> 16u) & 127u;
+  if (turns > 0u && (o.kind == kGlass || o.kind == kGlassThin)) {
+    o.rect = frames[(v.anim & 0xffffu) + (v.anim >> 24u) % turns];
+  }
   var ripple = vec2f();
   if ((u32(bsp.gl.w) & 8u) != 0u) {
     ripple = gl_ripple(v.st, bsp.sky_turn[0].w);
   }
-  return GlIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles, ripple);
+  return GlIo(sky_set_back(o.clip, v.kind), o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles, ripple);
 }
 
 // The software look's (and its face numbers' passes): the face's word with it.
@@ -631,7 +650,7 @@ fn vs_soft(v: VsIn, @builtin(vertex_index) vi: u32) -> SoftIo {
   if (bsp.soft.w > 0.5 && vi < arrayLength(&soft_mips)) {
     face = soft_mips[vi];
   }
-  return SoftIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles, face);
+  return SoftIo(sky_set_back(o.clip, v.kind), o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles, face);
 }
 
 // Whether both are finite numbers: tested on the bits (an exponent of all ones is an infinity or
@@ -1434,11 +1453,12 @@ fn sky_box_at(eye_d: vec3f) -> vec3f {
   }
   let m = dot(l, vec3f(1));
   f += u32(m < 0);
-  let i = bsp.sky_box.yz;
+  let i = vec2f(bsp.sky_box.y);
   let st = clamp(vec2f(dot(d, cross(u, sign(l))), -dot(d, u)) / abs(m) * 0.5 + 0.5, i, 1 - i);
-  let uv = (vec2f(vec2u(f % 3, f / 3)) + st) / vec2f(3, 2);
-  if (bsp.classic.w > 0.5) {  // sharp: the texel it falls in
-    let size = vec2f(textureDimensions(sky_box));
+  let size = vec2f(textureDimensions(sky_box));
+  let flat = (u32(bsp.sky_box.z) & 1u) != 0u;  // the palette's faces, under the full colours'
+  let uv = (vec2f(vec2u(f % 3, f / 3 + select(0u, 2u, flat))) + st) * size.x / (3.0 * size);
+  if (flat || bsp.classic.w > 0.5) {  // sharp: the texel it falls in
     return textureLoad(sky_box, vec2i(min(floor(uv * size), size - 1.0)), 0).rgb;
   }
   return textureSampleLevel(sky_box, light_sampler, uv, 0).rgb;

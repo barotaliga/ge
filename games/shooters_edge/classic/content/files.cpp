@@ -417,6 +417,9 @@ bool sky_box_files(const SearchPath& path, std::string_view name, SkyBoxFiles* o
         if (bytes.empty()) continue;
         out->bytes[i].assign(bytes.begin(), bytes.end());
         out->paths[i] = at;
+        std::vector<uint8_t> beside;
+        const std::span<const uint8_t> flat = find_file(path, base + ".pcx", beside);
+        out->flat[i].assign(flat.begin(), flat.end());
         found = true;
         break;
       }

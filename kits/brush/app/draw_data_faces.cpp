@@ -189,11 +189,11 @@ void lay_vertices(Loading& L) {
       kind = kind_of(m.textures[sf.texture].liquid);
       // A warped face that is no liquid's keeps its map's see-through mark (a 38 map's
       // translucency flags on a detail brush): warped and see-through at once.
-      if (const float a = m.textures[sf.texture].alpha; kind == kWarp && a >= 0 && a < 1)
+      if (const float a = sf.alpha; kind == kWarp && a >= 0 && a < 1)
         kind = a < 0.5f ? kWarpGlassThin : kWarpGlass;
     } else if (const float a = sf.texture < mips.size() && mips[sf.texture].opacity >= 0
                                    ? mips[sf.texture].opacity
-                                   : m.textures[sf.texture].alpha;
+                                   : sf.alpha;
                a >= 0 && a < 1)
       kind = a < 0.5f ? kGlassThin : kGlass;
     const bool glass = kind == kGlass || kind == kGlassThin;  // drawn as painted, no lightmap
@@ -325,9 +325,9 @@ void lay_vertices(Loading& L) {
       } else {
         d.lm[0] = d.lm[1] = -1;  // no lightmap: lit full (a liquid, the sky)
         // a liquid's face its map marks see-through: its opacity (bsp_draw.hpp's face_alpha)
-        if (const float a = m.textures[sf.texture].alpha; sf.kind == SurfaceKind::liquid &&
-                                                          kind != kHidden && kind != kWarpGlass &&
-                                                          kind != kWarpGlassThin && a >= 0 && a < 1)
+        if (const float a = sf.alpha; sf.kind == SurfaceKind::liquid && kind != kHidden &&
+                                      kind != kWarpGlass && kind != kWarpGlassThin && a >= 0 &&
+                                      a < 1)
           d.lm[1] = a;
         if (field && kind == kTele) d.lm[1] = tele_below_top(x.pos[2], foot, crest);
       }
@@ -454,7 +454,7 @@ void lay_vertices(Loading& L) {
                          {box[0], box[1], box[2], box[3]},
                          area,
                          {cx / nv, cz / nv},
-                         m.textures[sf.texture].alpha,
+                         sf.alpha,
                          model});
     }
   }

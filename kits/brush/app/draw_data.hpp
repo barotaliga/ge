@@ -375,8 +375,11 @@ struct Scene {
   // the sky texture's two scrolling layers. Six square faces of `sky_box_face` texels in one
   // atlas three faces wide and two high, sRGB, in the engine's order: the faces seen looking
   // along +x, -x, +y, -y, +z, -z (kSkyBoxLook), each with its top edge toward kSkyBoxUp.
+  // With `sky_box_flat` (`add_flat_sky`) the atlas is four faces high: the same six again under
+  // them in the game's palette, which the software look reads.
   Atlas sky_box;
   uint32_t sky_box_face = 0;
+  bool sky_box_flat = false;
   // The box's turn (sky_box.hpp's `sky_box_turn`): its axis (the map's axes) and degrees a second
   // of the level's clock; no turn by default.
   double sky_axis[3] = {0, 0, 0};
