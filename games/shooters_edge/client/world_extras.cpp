@@ -190,8 +190,20 @@ void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& option
   // surface's rms slope (the laid waves', the detail's and the chop's) for the ripples' wobble.
   options.pools.clear();
   if (v2 && on.water) {
+    // The nearest to the eye where there are more: a pool cut round a dry floor is several bodies.
+    std::vector<std::pair<double, const gr::Water::Slot*>> near;
     for (const gr::Water::Slot& pool : x.water.bodies) {
-      if (pool.hidden || options.pools.size() >= size_t(ba::kShadowPools)) continue;
+      if (pool.hidden) continue;
+      const float* b = pool.staged.box;
+      const double away[3] = {e[0] - std::clamp(e[0], double(b[0]), double(b[2])),
+                              e[1] - pool.staged.info[0],
+                              e[2] - std::clamp(e[2], double(b[1]), double(b[3]))};
+      near.push_back({away[0] * away[0] + away[1] * away[1] + away[2] * away[2], &pool});
+    }
+    const size_t kept = std::min(near.size(), size_t(ba::kShadowPools));
+    std::partial_sort(near.begin(), near.begin() + std::ptrdiff_t(kept), near.end());
+    for (size_t n = 0; n < kept; ++n) {
+      const gr::Water::Slot& pool = *near[n].second;
       ba::Options::Pool w;
       for (int i = 0; i < 4; ++i) w.box[i] = pool.staged.box[i];
       w.level = pool.staged.info[0];
