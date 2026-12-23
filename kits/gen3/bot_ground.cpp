@@ -72,7 +72,7 @@ int32_t bot_ground_look(BotMarkedGround& ground, BotWalls& walls, AasRoutes& rou
   // The world first, whole; the routes after, so an answer of one is never asked of the other.
   const std::vector<uint8_t> before = ground.filled;
   std::transform(ground.probes.begin(), ground.probes.end(), ground.filled.begin(),
-                 [&](sh::Vec3f p) { return stands(p - half, p + half) ? 1 : 0; });
+                 [&](sh::Vec3f p) { return uint8_t(stands(p - half, p + half) ? 1 : 0); });
   int32_t changed = 0;
   for (size_t n = 0; n < before.size(); ++n) {
     const int32_t more = ground.filled[n] - before[n];
