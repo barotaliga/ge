@@ -14,10 +14,10 @@
       "why": "numbers: the lab's own map picture (its pixel size and the jumper levels it draws); layout literals of ours, no routine shared"
     },
     {
-      "file": "games/shooters_edge/q3/defs/q3_video_modes.hpp",
+      "file": "games/shooters_edge/classic/gen3_video_modes.hpp",
       "name": "(file scope)",
       "level": "fail",
-      "why": "numbers: kQ3VideoModes, the window size each of the game's mode numbers names. A config and the game's menus pick a size by that number (`r_mode 4`), so a row of another size is another window than the player asked for. One table of data under the origin's copyright line; the mode settings over it (the custom size, the full screen's pick, the list) are our code in classic/video_modes"
+      "why": "numbers: kGen3VideoModes, the window size each of the game's mode numbers names. A config and the game's menus pick a size by that number (`r_mode 4`), so a row of another size is another window than the player asked for. One table of data under the origin's copyright line; the mode settings over it (the custom size, the full screen's pick, the list) are our code in classic/video_modes"
     },
     {
       "file": "games/shooters_edge/app/classic_particles.hpp",

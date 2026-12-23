@@ -129,11 +129,11 @@ struct Field {
 
 }  // namespace
 
-TEST(a_medic_throws_packs_for_a_quarter_of_the_bar_and_scores_by_the_fourth) {
+TEST(a_medic_throws_packs_for_a_quarter_of_the_bar_and_scores_for_the_first_and_each_fifth) {
   Field f;
   sv::RtcwGameRules& r = *f.rules;
   gc::RtcwPlayerState& medic = f.ps(0);
-  for (int n = 0; n < 4; ++n) {
+  for (int n = 0; n < 5; ++n) {
     f.put(0, 0, 0);
     medic.weapon = gc::kRtcwMpWeaponMedkit;
     medic.class_weapon_time = f.now - 12000;  // a little over a quarter of 45 seconds
@@ -150,7 +150,7 @@ TEST(a_medic_throws_packs_for_a_quarter_of_the_bar_and_scores_by_the_fourth) {
     CHECK(f.ps(1).stats[gc::kRtcwStatHealth] == 60);
     f.frames(100);
     CHECK(f.let_go() == nullptr);
-    CHECK(f.score(0) == (n == 3 ? 1 : 0));
+    CHECK(f.score(0) == (n == 4 ? 2 : 1));
   }
 }
 

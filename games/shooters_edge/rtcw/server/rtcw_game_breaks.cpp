@@ -127,7 +127,12 @@ void go_to_pieces(RtcwGameRules& r, RtcwBreakable& b, int32_t user) {
 }
 
 void use(RtcwGameRules& r, RtcwBreakable& b, int32_t user) {
-  if (b.state == RtcwBreakState::kWhole) go_to_pieces(r, b, user);
+  if (b.state == RtcwBreakState::kWhole) {
+    // A match's objective goes this way, and its script says who won by it. The campaign's scripts
+    // hear only of one broken by harm.
+    if (!r.game.single()) r.campaign.things.push_back({b.entity, RtcwEntityEvent::kDeath, {}});
+    go_to_pieces(r, b, user);
+  }
   if (b.state != RtcwBreakState::kUnseen) return;
   b.state = RtcwBreakState::kWhole;
   g3::space_link(r.space, r.game.ents[size_t(b.entity)]);
@@ -204,6 +209,13 @@ bool rtcw_is_broken(const RtcwGameRules& r, int32_t entity) {
   });
 }
 
+bool rtcw_break_nearly(const RtcwGameRules& r, int32_t entity, int32_t damage) {
+  return std::ranges::any_of(r.breaks.all, [&](const RtcwBreakable& b) {
+    const bool broken = b.state == RtcwBreakState::kBroken;
+    return b.entity == entity && (broken || (!b.tough && b.health <= damage));
+  });
+}
+
 bool rtcw_break_frail(const RtcwGameRules& r, int32_t entity) {
   const bool breakable =
       std::any_of(r.breaks.all.begin(), r.breaks.all.end(), [&](const RtcwBreakable& b) {
@@ -218,7 +230,8 @@ bool rtcw_break_harm(RtcwGameRules& r, int32_t entity, int32_t attacker, int32_t
                      int32_t cause, int32_t with) {
   RtcwBreakable* b = find(r.breaks, entity);
   // What eases an explosive for the player eases it for the furniture.
-  const int32_t eased = std::max(gc::rtcw_sp_eased(damage, cause, r.game.skill), 1);
+  const int32_t eased =
+      std::max(r.game.single() ? gc::rtcw_sp_eased(damage, cause, r.game.skill) : damage, 1);
   if (!b)
     return rtcw_mounted_harm(r, entity, eased) ||
            rtcw_furniture_harm(r, entity, with >= 0 ? with : attacker, eased) ||

@@ -290,7 +290,7 @@ void rtcw_launch(RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge) {
   } else {
     sh::Vec3f aim = way.forward;
     if (!cast) {
-      const float shake = gc::rtcw_sp_shake(charge.weapon, ps.aim_spread);
+      const float shake = gc::rtcw_sp_shake(charge.weapon, r.aim_was[size_t(slot)]);
       const float across = float(ge::core::range(r.dice, -1, 1)) * shake;
       const float up = float(ge::core::range(r.dice, -1, 1)) * shake;
       aim = way.forward * kStraight + way.right * across + way.up * up;

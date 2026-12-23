@@ -176,38 +176,11 @@ bool Q3GameScreen::draw_joining(ge::ui::DrawList& dl, const JoinShown& shown, do
 }
 
 void draw_q3_view_border(ge::ui::DrawList& dl, Q3HudArt& art, int share, int width, int height) {
-  if (share >= 100 || width <= 0 || height <= 0) return;
-  const Q3HudPicture* tile = q3_hud_picture(art, "gfx/2d/backtile");
-  if (tile == nullptr || tile->image.width <= 0 || tile->image.height <= 0) return;
-  const ViewRect r = view_rect(width, height, share);
+  if (share >= 100) return;
   constexpr float kTile = 64;
-  const float sx = static_cast<float>(tile->image.width) / kTile;
-  const float sy = static_cast<float>(tile->image.height) / kTile;
-  const auto fill = [&](float x0, float y0, float x1, float y1) {
-    const auto rows = static_cast<int>(std::ceil(y1 / kTile)),
-               cols = static_cast<int>(std::ceil(x1 / kTile));
-    for (auto j = static_cast<int>(std::floor(y0 / kTile)); j < rows; ++j)
-      for (auto i = static_cast<int>(std::floor(x0 / kTile)); i < cols; ++i) {
-        const float tx = static_cast<float>(i) * kTile, ty = static_cast<float>(j) * kTile;
-        const float ax = std::max(tx, x0), ay = std::max(ty, y0);
-        const float bx = std::min(tx + kTile, x1), by = std::min(ty + kTile, y1);
-        if (bx <= ax || by <= ay) continue;
-        ge::ui::Box b;
-        b.fill = ge::ui::solid({1, 1, 1, 1});
-        b.rect = {ax, ay, bx - ax, by - ay};
-        b.image = &tile->image;
-        b.uv = {(ax - tx) * sx, (ay - ty) * sy, (bx - ax) * sx, (by - ay) * sy};
-        b.feather = 0;
-        dl.box(b);
-      }
-  };
-  const auto w = static_cast<float>(width), h = static_cast<float>(height);
-  const auto x = static_cast<float>(r.x), y = static_cast<float>(r.y);
-  const auto rw = static_cast<float>(r.w), rh = static_cast<float>(r.h);
-  fill(0, 0, w, y);            // above
-  fill(0, y + rh, w, h);       // below
-  fill(0, y, x, y + rh);       // left
-  fill(x + rw, y, w, y + rh);  // right
+  const Q3HudPicture* tile = q3_hud_picture(art, "gfx/2d/backtile");
+  draw_view_border(dl, tile != nullptr ? &tile->image : nullptr, kTile, kTile,
+                   view_rect(width, height, share), width, height);
 }
 
 // A MOD'S OWN CLIENT GAME: a mod folder's `vm/cgame.qvm`, hosted the first time a frame asks
