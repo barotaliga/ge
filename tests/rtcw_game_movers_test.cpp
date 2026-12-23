@@ -5,6 +5,7 @@
 // ge:keywords test rtcw mover crushed model2 modelscale door-sound locked quiet kicked
 // ge:skill shooter testing
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <string_view>

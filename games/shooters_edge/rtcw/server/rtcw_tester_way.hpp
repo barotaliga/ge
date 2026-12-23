@@ -7,8 +7,10 @@
 //   Where standing does not fit, it is tried crouched; where a step is not enough, a jump's height.
 //   A floor lower than `kDrop` is too deep to fall, and one too steep to stand on is slid down. A
 //   ladder's face ahead leads up it to the first ledge the box goes on to; one under the edge he
-//   stands at leads down to the floor at its foot.
-// - **Water** he cannot wade is swum at its top, and he drops into it from any height.
+//   stands at leads down to the floor at its foot. A gap is leapt with a run before it. What would
+//   kill him where it stands is a wall.
+// - **Water** he cannot wade is swum at its top, and he drops into it from any height. He dives to
+//   its floor, goes along there, and rises beside a wall to the first opening in it.
 // - **What opens is open**: doors (but those locked for good, or to a switch away from them),
 //   what breaks, and every body are left out of the collision, as the player gets past them. A door
 //   that stands open is a wall where it stands, and the rest of the level's brushes stand where
@@ -54,9 +56,10 @@ enum class RtcwGait : uint8_t {
 struct RtcwWayPoint {
   sh::Vec3f at;  // his origin, standing there
   RtcwGait gait = RtcwGait::kWalk;
-  bool brink = false;  // it goes deep down beside him there
-  bool exact = false;  // a step aside there sets a thing off: he goes slowly, to the very place
-  sh::Vec3f in;        // up or down a ladder: into its face
+  bool brink = false;   // it goes deep down beside him there
+  bool exact = false;   // a step aside there sets a thing off: he goes slowly, to the very place
+  sh::Vec3f in;         // up or down a ladder: into its face
+  bool narrow = false;  // in line with a gap he only just fits: to the very place
 };
 
 // A place's way out: the place it leads to, how, and its cost in units.
@@ -68,11 +71,12 @@ struct RtcwWayOut {
 };
 struct RtcwStand {
   sh::Vec3f at;
-  bool felt = false;   // its ways out are known
-  bool shaky = false;  // what he stood on there may be gone: its height is taken anew
-  bool steep = false;  // too steep to stand on: he slides on down
-  bool brink = false;  // and one goes deep down
-  bool wet = false;    // he floats at the top of water
+  bool felt = false;    // its ways out are known
+  bool shaky = false;   // what he stood on there may be gone: its height is taken anew
+  bool steep = false;   // too steep to stand on: he slides on down
+  bool brink = false;   // and one goes deep down
+  bool wet = false;     // he floats at the top of water
+  bool narrow = false;  // in line with a gap he only just fits
   std::vector<RtcwWayOut> out;
 };
 
@@ -91,9 +95,20 @@ struct RtcwWays {
 };
 
 // The way of the player in `slot` from where he is to a place whose box meets `lo`..`hi`, and
-// touches the entity `trigger` when one is given; empty when there is none.
+// touches the entity `trigger` when one is given; empty when there is none. For the switch
+// `handled` he comes to where he sees it, when he can: not behind a wall it is on the other side
+// of.
 std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
-                                        sh::Vec3f lo, sh::Vec3f hi, int32_t trigger = -1);
+                                        sh::Vec3f lo, sh::Vec3f hi, int32_t trigger = -1,
+                                        int32_t handled = -1);
+// Whether one who stands at `at` is in water to the waist, and so swims.
+bool rtcw_way_swims(const RtcwGameRules& r, ge::shooter::Vec3f at);
+// Whether one under water at `at` comes to air when he swims straight up.
+bool rtcw_way_air(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, sh::Vec3f at);
+
+// Whether a gun or a touch breaks it; what only a charge brings down is a wall to him.
+bool rtcw_way_breaks(const RtcwGameRules& r, int32_t entity);
+
 // The way to the nearest place none of `eyes` sees a player standing at, no dearer than `most`
 // units; empty when there is none.
 std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,

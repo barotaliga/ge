@@ -420,7 +420,6 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
   const double width = liquids.scene_colour ? liquids.scene_colour.GetWidth() : 1;
   const double height = liquids.scene_colour ? liquids.scene_colour.GetHeight() : 1;
   const CameraMatrices cam = camera_matrices(view, width / height);
-  prepare_slime(device, liquids, view);
   std::vector<LavaPool> pools;
   std::vector<Liquids::Slot*> pooled;
   for (Liquids::Slot& slot : liquids.bodies) {
@@ -461,6 +460,7 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
       }
     }
   }
+  prepare_slime(device, liquids, view);
   for (Liquids::Slot& slot : liquids.bodies) {
     if (slot.lake >= 0) list_others(liquids, slot, view);
     device.queue.WriteBuffer(slot.uniform, 0, &slot.staged, sizeof slot.staged);
