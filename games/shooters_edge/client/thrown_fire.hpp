@@ -11,8 +11,14 @@
 // is, how wide and what it does at a wall are the law's, the same. No GPU: the picture of it is
 // world_fx_fire.cpp's.
 //
+// HEARD (`hum_fire`, drawn_sounds.hpp): each jet roars from the point of it nearest the listener,
+// so one swept past is loud as it passes, and swells as it fills; a body the rules say is burning
+// (`tell_burning`) crackles until they stop saying so. The game's own torch recording is the
+// sound of both.
+//
 // ge:summary The client's own throw of a flamethrower's fire, from the nozzles the rules tell
 // ge:keywords thrown-fire flamethrower ge_flame nozzle tell_fire step_fire flame-stream
+// ge:keywords hum_fire tell_burning fire-sound burning-sound
 // ge:skill shooter render
 // ge:test tests/shooters_edge_q1_flamethrower_test.cpp
 #pragma once
@@ -22,6 +28,7 @@
 
 #include "shooter/flame_stream.hpp"
 #include "shooter/hull.hpp"
+#include "shooters_edge/client/drawn_sounds.hpp"
 
 namespace shooters_edge::client {
 
@@ -38,10 +45,20 @@ struct FireNozzle {
   double told_s = 0;
 };
 
+inline constexpr double kBurningHeldS = 0.25;  // over the rules' 0.1 s between tellings
+
+struct BurningBody {
+  int number = 0;  // ours: the rules name none
+  ge::shooter::Vec3f at{};
+  double lit_s = 0, told_s = 0;
+};
+
 struct ThrownFire {
   std::vector<FireNozzle> nozzles;
   ge::shooter::FlameStream stream;
   int unnamed = 0;  // the last number given to a nozzle with no entity
+  std::vector<BurningBody> burning;
+  int burnt = 0;  // the last number given to a burning body
 };
 
 // Where a holder is now, map units: false when the client has no such body.
@@ -53,5 +70,10 @@ void tell_fire(ThrownFire& f, int entity, ge::shooter::Vec3f from, ge::shooter::
 
 // The fire at the moment `t`, stopped by `world` (null: by nothing).
 void step_fire(ThrownFire& f, const ge::shooter::Hull* world, double t, const FireHolder& holder);
+
+// A body burning at `at` as the rules told at `t`: the one told near there before, or another.
+void tell_burning(ThrownFire& f, ge::shooter::Vec3f at, double t);
+// This frame's fire told to `into`, for a listener at `ear`.
+void hum_fire(ThrownFire& f, ge::shooter::Vec3f ear, double t, DrawnSounds& into);
 
 }  // namespace shooters_edge::client

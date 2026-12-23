@@ -86,6 +86,8 @@ constexpr Choice kCrosshairSizes[] = {
 constexpr Choice kAutoswitch[] = {{"OFF", "0"},           {"ALWAYS", "1"},
                                   {"IF NEW", "2"},        {"IF BETTER", "3"},
                                   {"NEW OR BETTER", "4"}, {"NEW AND BETTER", "5"}};
+constexpr Choice kLanguages[] = {
+    {"ENGLISH", "0"}, {"FRENCH", "1"}, {"GERMAN", "2"}, {"ITALIAN", "3"}, {"SPANISH", "4"}};
 constexpr Choice kWheelZoom[] = {{"OFF", "0"}, {"ON", "1"}, {"REVERSED", "2"}};
 
 constexpr Entry kRows[] = {
@@ -156,6 +158,14 @@ constexpr Entry kRows[] = {
     {.page = "game", .id = "leave", .text = "EXIT", .opens = "leave"},
 
     // What the player sees of the game round the view, and what the weapon keys do.
+    {.page = "view",
+     .id = "cl_language",
+     .text = "LANGUAGE",
+     .kind = ItemKind::choice,
+     .hint = "What the menus and a match are told in.",
+     .needs = "cl_language",
+     .target = Target::client,
+     .choices = kLanguages},
     {.page = "view",
      .id = "cg_cursorHints",
      .text = "CURSOR HINTS",

@@ -621,6 +621,24 @@ in them did work the picture never showed:
   light's shadow is now looked up first: where it is none, only a volume with a share of the sky's
   light still looks up.
 
+- **The bloom's tent.** Bringing a level up took nine bilinear reads a texel; the same sum is four,
+  two an axis, each pair of texels read between them by their weights. On an M3 Max at 2560x1440:
+  0.202 to 0.195 ms in Quake's demo1, 0.209 to 0.198 in Quake III's four. Tried and left out: the
+  downsample's 13 reads shared across a workgroup (2.8 a texel through workgroup memory and a
+  barrier), 0.04 ms slower there.
+- **The cloud's shadow in the air, near only.** `sky.shafts` walked each of 128 x 72 rays 20 km out
+  in every frame, though most views of a walled level show no sky and nothing past a few hundred
+  metres. A game that knows so says how far its air is read (`FrameView::air_reach_m`): at 488 m or
+  less 5 of the 32 slices are walked, and the picture is the same bit for bit. With every frame so,
+  on the same Mac: 0.149 to 0.028 ms and 245 to 252 fps in Quake's demo1, 0.205 to 0.033 and 251 to
+  260 in Quake III's four (medians of four runs).
+- **The clouds' domes while no sky shows.** The first frame with sky in it baked the clouds' noise and
+  marched every dome whole, and so did each frame the sky came back in after 3 s: Quake's demo1 at
+  r_quality 10 on the same Mac holds one frame for 50 ms, and its 1% low is 64 fps, 114 with no
+  cloud. The key that
+  stands now serves for a minute and fades to the next one, marched a slice a frame;
+  `encode_clouds_ahead` makes the first in the frames before the sky comes. Kept alone, the sky's
+  return took 17.3 to 9.6 ms; the first sight waits for the games' call.
 - **The water as one simulated sheet** (M128, `docs/water.md` § The living sheet), which replaced the
   waves summed by every pixel and the wakes' maps above. On an M3 Max at 2560x1440, the median GPU
   time of a frame, two runs each: Quake's e1m2 at `r_quality` 10 from 7.80 to 7.62 ms and 7.69 to
@@ -632,6 +650,22 @@ in them did work the picture never showed:
 
 The same pictures: the post, explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
 unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
+
+## Weapon effects and flames
+
+Measured on the software adapter (Mesa's lavapipe) in the 4-core Linux x86-64 container, the median
+of repeated runs of each build one after the other. Compare the columns, not the milliseconds: a GPU
+is far faster, and it gains the same share of the work.
+
+| Change | Before | After | Where |
+| --- | --- | --- | --- |
+| Explosions marched one ray a 2 x 2 block at every common size, the depth each ray stopped at kept for the laying over (24 blasts over each other at 960 x 540, less the empty frame) | young 211 ms, mid 283, old 272 | young 57 ms, mid 82, old 88 | `explosions.wgsl`, `explosions_up.wgsl` |
+| Flames as one skin met in closed form in place of a march through a volume (640 wide) | a torch close by 4.4 ms, a campfire 3.9, a hall of them 0.60 | 2.2 ms, 3.1, 0.23 | `flame.wgsl` |
+| The lightning bolt's channel crinkled per pixel | 0.121 ms | 0.097 ms | `beams.wgsl` |
+
+Hits, trails, energy balls, spent cases and blasts under water are records written once and aged by
+the shader: their CPU cost is a copy of 64 to 160 bytes as they happen (a spent case's whole flight is
+solved at the throw, about 1.5 us) and nothing on the frames after.
 
 ## Quake III Arena's compiled modules
 
@@ -1104,6 +1138,36 @@ On the container, then: the simulation leaves the CPU idle, the frame is all GPU
 open is the one place the CPU's spread matters. There, about two thirds of the time runs on one
 thread. `ge load`'s open is short (0.8 ms) because the play contract reuses the map its pilot
 built, so the open's spread is measured by the `gpu-load` lab, which builds the map itself.
+
+## The weapon effects
+
+Every hit, trail, ball, case and flame made anew (M132) against what they replace. An Apple M3 Max,
+1280x720, `r_quality 5`, a recorded match of each game played twice with each build in turn; each
+cell is the two runs' middle.
+
+| | Quake III | Quake II | Quake |
+| --- | --- | --- | --- |
+| Frames a second, mean | 684 → 698 | 500 → 500 | 610 → 677 |
+| The slowest 1% | 257 → 295 | 265 → 290 | 246 → 296 |
+| The GPU's frame, median | 0.82 → 0.89 ms | 1.58 → 1.55 ms | 1.13 → 1.00 ms |
+| The GPU's frame, 95% | 2.10 → 2.00 ms | 2.49 → 2.41 ms | 2.26 → 1.92 ms |
+| Marks on walls, their pass | 0.02 → 0.09 ms | 0.03 → 0.05 ms | 0.02 → 0.04 ms |
+
+Quake's flames alone went from 0.127 to 0.020 ms a frame. Quake III's median is the one loss, and
+the marks on its walls most of it: they have depth, a slope and a light where the old ones were flat
+pictures. What keeps them there:
+
+- Most of a mark is soot and powder on a level wall. There the shader skips the march, the slope and
+  the shade: 24 rocket craters over a 4 m wall went from 68 to 48 ms of the container's CPU
+  (llvmpipe, 640x360, the frame less the same frame without them), the picture 73 dB or better
+  against the one before.
+- `prepare_strikes` tests each record against the view and draws the runs in sight only: a frame
+  with no mark in view opens no pass.
+- A mark's box is drawn by its near faces against the depth, so the marks of the rooms behind a wall
+  shade nothing: 512 of them a metre behind the wall went from 0.38-1.00 to 0.12-0.24 ms of the
+  container's pass time (four runs each). This came after the table and is not timed on the Mac.
+
+The explosions march one ray a 2 x 2 block: a third of the cost at 960 x 540, the same picture.
 
 ## The slime
 

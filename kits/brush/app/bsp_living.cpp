@@ -64,8 +64,22 @@ double triangle_area(const std::vector<float>& at, const uint32_t c[3]) {
   return n[0] * n[0] + n[1] * n[1] + n[2] * n[2];
 }
 
-// The sheet a flat face is lit by: its largest triangle's (all of a face lie on one plane; a
-// sliver of it may have been put on the next sheet).
+// Whether the triangles of a flat face lie on more than one sheet: its corners were rounded to
+// whole units, so they are not all on one plane.
+bool bent_face(const LivingLight& light, uint32_t surface) {
+  const MapScene& w = light.world;
+  uint32_t sheet = relight::kNone;
+  for (size_t t = w.first[surface] / 3; t < w.surface.size() && w.surface[t] == surface; ++t) {
+    const uint32_t its = light.field.tri_sheet[t];
+    if (its == relight::kNone) continue;
+    if (sheet != relight::kNone && its != sheet) return true;
+    sheet = its;
+  }
+  return false;
+}
+
+// The sheet a flat face is lit by: its largest triangle's (a bent face's triangles are lit each by
+// its own: `corner_places`).
 r::RelightSheet face_sheet(const LivingLight& light, uint32_t surface) {
   const MapScene& w = light.world;
   r::RelightSheet best{};
@@ -103,18 +117,19 @@ std::vector<Place> face_places(const Scene& scene, const LivingLight& light) {
   return out;
 }
 
-// The curved faces (and loose meshes) of the world as triangles with vertices of their own, each
-// lit by its own sheet: their places here, their vertices in `corners`. The shared ones are marked
-// in `places`, so the world's draw leaves them out.
-std::vector<Place> curve_places(const Scene& scene, const LivingLight& light,
-                                std::vector<Place>& places, std::vector<DrawVertex>& corners) {
+// The curved faces, the loose meshes and the bent flat faces of the world as triangles with
+// vertices of their own, each lit by its own sheet: their places here, their vertices in
+// `corners`. The shared ones are marked in `places`, so the world's draw leaves them out.
+std::vector<Place> corner_places(const Scene& scene, const LivingLight& light,
+                                 std::vector<Place>& places, std::vector<DrawVertex>& corners) {
   std::vector<Place> out;
   const MapScene& w = light.world;
   const size_t faces = std::min(scene.face_runs.size(), w.flat.size());
   for (size_t f = 0; f < faces; ++f) {
-    if (w.flat[f] != 0) continue;
     const SurfaceKind kind = scene.map.surfaces[f].kind;
-    if (kind != SurfaceKind::patch && kind != SurfaceKind::mesh) continue;
+    if (w.flat[f] != 0 ? !bent_face(light, uint32_t(f))
+                       : kind != SurfaceKind::patch && kind != SurfaceKind::mesh)
+      continue;
     const uint32_t first = scene.face_runs[f][0], count = scene.face_runs[f][1];
     if (count == 0 || (scene.vertices[scene.indices[first]].kind & 0xffu) != kSolid) continue;
     size_t tri = w.first[f] / 3;
@@ -304,7 +319,7 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   r::set_relight_field(device, l.relight, l.light->field, l.light->world.scene.lights);
   std::vector<Place> places = face_places(*d.scene, *l.light);
   std::vector<DrawVertex> corners;
-  const std::vector<Place> curves = curve_places(*d.scene, *l.light, places, corners);
+  const std::vector<Place> curves = corner_places(*d.scene, *l.light, places, corners);
   l.curve_vertices = static_cast<uint32_t>(corners.size());
   l.curves = l.curve_corners = nullptr;
   if (!corners.empty()) {

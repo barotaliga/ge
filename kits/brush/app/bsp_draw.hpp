@@ -411,6 +411,11 @@ struct Options {
   // mirror and the room probe, which never see it, show `sky_colour` where it would be, not the
   // engine's own sky.
   bool sky_played = false;
+  // The sky stands behind everything the map's visibility lets through: a wall past a sky face is
+  // seen in front of the sky, as a game that drew its sky last showed it (Quake II; Quake's own sky
+  // faces hide what is behind them). The frame's own view alone, under `cull` and `pvs`: with no
+  // visibility to go by, rooms far past the sky would show. Either mode.
+  bool sky_behind = false;
   // The sun's map drawn for the area fog's light (bsp_fog.hpp) even with the lightmaps' light.
   bool fog_sun = false;
   // The frame has no fog in its air (`air_is_clear` of its block), so the solid faces are drawn
@@ -549,7 +554,9 @@ struct GpuBsp {
   // The moving casters under the sun: an orthographic map of them alone round the eye, a tile of
   // their atlas (info.z 1 when drawn this frame).
   GpuJob sun_caster;
-  // The map's sky box (Scene::sky_box): on (1), a face's texel in the atlas's uv (its inset).
+  // The map's sky box (Scene::sky_box): on (1), half a texel of a face (its inset), bits (1 its
+  // faces in the palette read, 2 the sky behind all else: Options::sky_behind), the reflections'
+  // strength.
   float sky_box[4];
   // How opaque each liquid is: water, slime, lava, a teleporter's face (Options::liquid_alpha).
   float liquid_alpha[4];
