@@ -346,6 +346,27 @@ TEST(the_games_own_figures_stand_in_the_shared_scene_for_what_burns_them) {
   CHECK(shared.game_bodies.empty());
 }
 
+TEST(a_clip_from_the_middle_of_a_match_opens_with_nothing_arriving) {
+  cl::FxScene scene;
+  const std::vector<cl::Body> bodies = {{1, {100, 0, 0}, true}, {2, {0, 100, 0}, true}};
+  scene.bodies = bodies;
+  scene.own = 1;
+  scene.bonuses = 5;  // taken before the clip
+  const auto first = [&](bool within) {
+    cl::FxState s;
+    s.palette.assign(768, 128);
+    s.on.warps = true;
+    if (within) cl::fx_begin_within(scene, s);
+    cl::FxFrame out;
+    cl::step_fx(scene, s, 5.0, 0.01, out);
+    return std::pair{out.arrival_s, s.bonus};
+  };
+  const auto [came, gold] = first(false);
+  CHECK(came >= 0 && gold > 0);  // without it: his arrival's flash and the pickup's
+  const auto [stays, none] = first(true);
+  CHECK(stays < 0 && none == 0);
+}
+
 TEST(a_shotgun_blast_leaves_one_hole_a_pellet) {
   // One shot from the hall's middle down at its floor, in the open air: the bubbles its lines would
   // leave under water are no rounds, and mark nothing.

@@ -538,6 +538,15 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
   }
 }
 
+void fx_begin_within(const FxScene& l, FxState& s) {
+  s.explosions_seen = l.explosions.size();
+  s.effects_seen = l.effects.size();
+  s.blows_seen = l.blows.size();
+  s.bonuses_seen = l.bonuses;
+  s.warps = WarpWatch{};
+  for (const Body& b : l.bodies) s.warps.last[b.entity] = b;
+}
+
 // The players' warps: who arrived and who left, the local player placed as the world would,
 // the teleport's fog or the warp's dust.
 void step_fx_warps(const FxScene& l, FxState& s, double t, double dt, FxFrame& out,

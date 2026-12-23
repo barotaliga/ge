@@ -1029,6 +1029,10 @@ void scripted_lights(FxState& s, double t, FxFrame& out);
 void glow_mark(FxState& s, const double at[3], const double n[3], const ge::render::GlowMark& m,
                double t);
 void step_fx(const FxScene& scene, FxState& s, double t, double dt, FxFrame& out);
+// The pictures begin in the middle of a match (a clip of a recording from a time in it): what
+// `scene` tells went off before is not shown at the first one, and the players in it have been
+// there all along, so none arrives. Before the first step_fx.
+void fx_begin_within(const FxScene& scene, FxState& s);
 // The screen's tints this frame into `out.blend` and `out.blend_dry` (client/world_fx_screen.cpp):
 // the classic's for a single-player program's player, ours in a match; the powers by the items
 // stat.
