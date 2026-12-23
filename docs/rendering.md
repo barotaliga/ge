@@ -3242,6 +3242,9 @@ The `gpu-thrown-fire` lab throws one across a night yard and into a hall's back 
 thrower's eye and lets it go. One stream of 157 parts costs 0.05 ms of the CPU, sanitizers on, and
 draws some 380 sprites.
 
+A shooter's flame stream becomes these parts through `genres/shooter/flame_look.hpp` (`draw_jet`), and its
+bodies and map the marks of the bolts below (`shock_marks`).
+
 ### Seeking bolts
 
 Lightning that looks for something to strike (`engine/particles/seeking_bolt.hpp`): a shock weapon, a
