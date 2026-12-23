@@ -10,11 +10,9 @@
 // ge:skill render testing
 #include <cmath>
 #include <cstdlib>
-#include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "core/prng.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
 #include "gpu_support.hpp"
@@ -70,16 +68,6 @@ void make_scene(ge::gpu::Device& d, Scene& s) {
   s.rec.init(d, "test.timer", 4);
 }
 
-void write_hdr(ge::gpu::Device& d, Scene& s, const std::vector<uint16_t>& texels) {
-  wgpu::TexelCopyTextureInfo dst{};
-  dst.texture = s.hdr;
-  wgpu::TexelCopyBufferLayout layout{};
-  layout.bytesPerRow = kW * 8;
-  layout.rowsPerImage = kH;
-  const wgpu::Extent3D size{kW, kH, 1};
-  d.queue.WriteTexture(&dst, texels.data(), texels.size() * 2, &layout, &size);
-}
-
 // The HDR frame: every texel `grey` (linear, in units of the sky's exposure) and, when `bright`
 // is above zero, the centre texel that bright.
 void fill(ge::gpu::Device& d, Scene& s, const float rgb[3], float bright) {
@@ -92,7 +80,13 @@ void fill(ge::gpu::Device& d, Scene& s, const float rgb[3], float bright) {
     const size_t k = size_t{kH / 2} * kW + kW / 2;
     for (size_t c = 0; c < 3; ++c) texels[k * 4 + c] = r::float_to_half(bright);
   }
-  write_hdr(d, s, texels);
+  wgpu::TexelCopyTextureInfo dst{};
+  dst.texture = s.hdr;
+  wgpu::TexelCopyBufferLayout layout{};
+  layout.bytesPerRow = kW * 8;
+  layout.rowsPerImage = kH;
+  const wgpu::Extent3D size{kW, kH, 1};
+  d.queue.WriteTexture(&dst, texels.data(), texels.size() * 2, &layout, &size);
 }
 
 ge::gpu::Image draw(ge::gpu::Device& d, Scene& s, const r::Post& post, bool bloom,
@@ -175,35 +169,6 @@ TEST(bloom_spreads_light_and_keeps_a_flat_field) {
   CHECK(near > 10);
   CHECK(far > 0 && far < near);
   CHECK(at(plain, kW / 2 + 3, kH / 2, 1) == at(flat, kW / 2 + 3, kH / 2, 1));  // no glow without
-  CHECK(d.errors.load() == 0);
-}
-
-// A level half its source shares its reads across a workgroup: the glow of a speckled field is the
-// one each texel's own thirteen reads give.
-TEST(shared_reads_give_the_same_glow) {
-  auto device = ge::test::test_device();
-  if (!device) return;
-  ge::gpu::Device& d = *device;
-  Scene s;
-  make_scene(d, s);
-  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
-  std::vector<uint16_t> texels(size_t{kW} * kH * 4);
-  ge::core::Rng rng = ge::core::make_rng(7);
-  for (uint16_t& t : texels) {
-    t = r::float_to_half(
-        static_cast<float>(ge::core::next(rng) < 0.02 ? 40 : 0.3 * ge::core::next(rng)));
-  }
-  write_hdr(d, s, texels);
-  CHECK(s.bloom.halves[0] && s.bloom.halves[1]);
-  const ge::gpu::Image shared = draw(d, s, s.glow, true, out);
-  for (bool& h : s.bloom.halves) h = false;
-  const ge::gpu::Image own = draw(d, s, s.glow, true, out);
-  int most = 0;
-  for (size_t i = 0; i < own.rgba.size() && i < shared.rgba.size(); ++i) {
-    most = std::max(most, std::abs(int{own.rgba[i]} - int{shared.rgba[i]}));
-  }
-  CHECK_MSG(most <= 1, std::to_string(most));
-  CHECK(own.rgba != draw(d, s, s.plain, false, out).rgba);
   CHECK(d.errors.load() == 0);
 }
 

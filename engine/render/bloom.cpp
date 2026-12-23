@@ -46,16 +46,10 @@ void create_bloom_pipelines(gpu::Device& device, gpu::PipelineSet& pipelines, Bl
   desc.label = "bloom.first";
   desc.layout = make_pipeline_layout(device, "bloom.down", {bloom.down_layout});
   desc.compute.entryPoint = "first";
-  bloom.p_first[0] = pipelines.add_compute(device, desc);
-  desc.label = "bloom.first.halves";
-  desc.compute.entryPoint = "first_halves";
-  bloom.p_first[1] = pipelines.add_compute(device, desc);
+  bloom.p_first = pipelines.add_compute(device, desc);
   desc.label = "bloom.down";
   desc.compute.entryPoint = "down";
-  bloom.p_down[0] = pipelines.add_compute(device, desc);
-  desc.label = "bloom.down.halves";
-  desc.compute.entryPoint = "down_halves";
-  bloom.p_down[1] = pipelines.add_compute(device, desc);
+  bloom.p_down = pipelines.add_compute(device, desc);
   desc.label = "bloom.up";
   desc.layout = make_pipeline_layout(device, "bloom.up", {bloom.up_layout});
   desc.compute.entryPoint = "up";
@@ -65,11 +59,6 @@ void create_bloom_pipelines(gpu::Device& device, gpu::PipelineSet& pipelines, Bl
 void create_bloom_targets(gpu::Device& device, Bloom& bloom, uint32_t width, uint32_t height,
                           const wgpu::TextureView inputs[2]) {
   bloom_size(width, height, bloom.settings.levels, &bloom.width, &bloom.height, &bloom.levels);
-  // A level of exactly half its source shares its reads across a workgroup (bloom.wgsl).
-  bloom.halves[0] = bloom.width * 2 == width && bloom.height * 2 == height;
-  for (int m = 1; m < bloom.levels; ++m) {
-    bloom.halves[m] = (bloom.width >> (m - 1)) % 2 == 0 && (bloom.height >> (m - 1)) % 2 == 0;
-  }
   const auto usage = wgpu::TextureUsage::StorageBinding | wgpu::TextureUsage::TextureBinding |
                      wgpu::TextureUsage::CopySrc;
   const auto n = static_cast<uint32_t>(bloom.levels);
@@ -111,11 +100,11 @@ void encode_bloom(const Bloom& bloom, const gpu::PipelineSet& pipelines, FrameRe
     pass.DispatchWorkgroups((w + 7) / 8, (h + 7) / 8);
     ++stat.dispatches;
   };
-  pass.SetPipeline(pipelines.compute(bloom.p_first[bloom.halves[0]]));
+  pass.SetPipeline(pipelines.compute(bloom.p_first));
   pass.SetBindGroup(0, bloom.first[which]);
   dispatch(0);
   for (int m = 1; m < bloom.levels; ++m) {
-    pass.SetPipeline(pipelines.compute(bloom.p_down[bloom.halves[m]]));
+    pass.SetPipeline(pipelines.compute(bloom.p_down));
     pass.SetBindGroup(0, bloom.downs[m]);
     dispatch(m);
   }
