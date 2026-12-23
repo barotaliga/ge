@@ -1,0 +1,4 @@
+# power1: the buttons, keys and triggers that open the way, in order, and the way out.
+key 0 -364 -184       # the red key
+trigger 464 1376 -72  # opens the door at 464 1376 -64
+exit 64 2516 128      # to power2

@@ -1,0 +1,8 @@
+# power2: the buttons, keys and triggers that open the way, in order, and the way out.
+key -560 2400 -236     # the data cd
+trigger 448 1408 72    # opens the door at 450 1424 64
+trigger 448 3000 276   # blows the wall open at 576 2816 574
+button 1344 2123 -112  # opens the door at 1152 2048 12
+button 1211 2048 240   # opens the door at 1152 2048 12
+trigger 588 1024 48    # opens the door at 572 1024 64
+exit 64 -296 128       # to power1

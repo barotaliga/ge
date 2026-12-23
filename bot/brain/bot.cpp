@@ -513,6 +513,13 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
   // On a ladder the view is the climb's: turned off its face (to aim, or to a spot watched) he
   // stops climbing and slides along its foot (base2's trench held him there for good).
   if (b.pilot.pilot.climbing) fresh = false;
+  // Nor at a jump over lava or slime, lined up and run at: a person looks where he jumps. Run at
+  // with the view on a foe, the keys under it went by eighths of a turn and never held the line
+  // (boss1's pillar in the boss's room: up and down it, and in). A monster only: another player is
+  // kept in view over the lava as well (dm4 lost a tenth of its fights' damage otherwise).
+  if (fresh && b.pilot.pilot.harm_jump && leaping_mode(b.pilot.pilot.mode) &&
+      c->ent > sv.set.maxclients)
+    fresh = false;
   // A jump lined up, run at and flown is the pilot's view: a spot watched waits (`leaping_mode`).
   if (leaping_mode(b.pilot.pilot.mode)) b.look = false;
   double want[2];

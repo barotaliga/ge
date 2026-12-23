@@ -665,9 +665,13 @@ struct Pilot {
   float lip_yaw = 0;  // and the heading across to the nearest floor beyond (`lip_crossing`)
   // A COPY flying a forecast (`hop_cast`): its own forecasts off, its first landing's jump pressed.
   bool forecasting = false;
-  bool brink_free = false;  // this command's keys are a flight the move proved: no brink guard
-  bool no_jump = false;     // a hop's jump asked for and not to be pressed: its latched key let go
-  bool off_jump = false;    // a jump's run over lava or slime heads off its line: the brink guard's
+  bool brink_free = false;   // this command's keys are a flight the move proved: no brink guard
+  bool no_jump = false;      // a hop's jump asked for and not to be pressed: its latched key let go
+  bool harm_jump = false;    // the jump lined up, run at or flown goes over lava or slime
+  Vec3f harm_from, harm_to;  // the jump last looked at for that, and what was found
+  bool harm_far = false;
+  bool deep_jump = false;  // or over a deep pit
+  bool off_jump = false;   // a jump's run over lava or slime heads off its line: the brink guard's
   // A CURVE ON THE GROUND this command (a circle jump's, a run to a gap's lip): the keys it means,
   // forward and the side key (-1 left, 1 right, 0 forward alone); `kNoCurveKeys` none. A keyboard
   // holds them (`curvekeys`) rather than reading a key set off the hands' slewed side axis.

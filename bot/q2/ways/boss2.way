@@ -1,0 +1,10 @@
+# boss2: the buttons, keys and triggers that open the way, in order, and the way out.
+button -160 -384 132   # opens the door at -136 -1440 120
+button -160 -1536 132  # opens the door at -136 -480 120
+button 125 -960 72     # opens the door at -136 -480 120, opens the door at -136 -1440 120
+button -1152 -696 36   # blows the wall open at -2128 -704 24, opens the door at -1152 -636 104
+button -1760 -792 36   # blows the wall open at -2128 -704 24
+button -1912 -776 36   # blows the wall open at -2128 -704 24, blows the wall open at -1912 -836 104
+button -1918 -696 36   # blows the wall open at -2128 -704 24, opens the door at -1906 -636 68
+button -2064 -640 36   # blows the wall open at -2128 -704 24
+exit -96 184 -64       # the end of the game
