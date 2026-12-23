@@ -351,7 +351,7 @@ walls by them too. Medians of three runs each in turn at 2560x1440, the means of
 
 84 stills over eight maps of the three games, both looks and one map in thick fog, are the same bit
 for bit. A map's load takes as long as before, with the driver's shader cache empty or full. dm2
-stays on the fog's set: the haze over its lava is in reach nearly everywhere.
+stays on the fog's set: the haze over its liquids is in reach nearly everywhere.
 
 A MOVING LIGHT'S SHADOW CUBE IN ONE PASS, OF WHAT IT REACHES (M124). A lamp's cube is drawn once and
 kept, but a rocket's, a blast's or a flash's is drawn again every frame, about two of them a frame

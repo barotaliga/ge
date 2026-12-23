@@ -21,7 +21,7 @@
 // ge:summary A map surveyed: leaf cells by family, liquid bodies, a slice, entities near a point
 // ge:keywords survey cell contents slice cross-section liquid liquids pool deepest depth near
 // ge:keywords radius entity-place brush-bounds origin glob class-glob cell_at point-contents
-// ge:keywords line_clear line-of-sight segment occlusion
+// ge:keywords line_clear clear_share room-over line-of-sight segment occlusion
 // ge:skill brush agent-interface
 // ge:test tests/brush_survey_test.cpp
 #pragma once
@@ -66,6 +66,9 @@ Cell march(const Map& map, const double from[3], const double dir[3], double rea
 // the side it lies on, the near piece first. Light seen past a wall's corner, a pillar between a
 // lamp and the gun in the player's hands. A map with no tree is all clear.
 bool line_clear(const Map& map, const double from[3], const double to[3]);
+// How much of that segment lies before the first solid leaf it enters, 0 (it starts in one) to 1
+// (it enters none): the room over a pool up to the floor laid over it.
+double clear_share(const Map& map, const double from[3], const double to[3]);
 
 struct LiquidBody {
   Cell kind = Cell::water;
