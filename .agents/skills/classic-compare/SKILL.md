@@ -95,6 +95,30 @@ compare by the game's own recordings and pictures.
    picture, then fix ours (with its own test), or write down why the difference is right.
 5. **Show it**: the side-by-side and the chart on the report's page (`ge lab publish se-original`).
 
+## A whole map from many spots
+
+One command holds a map's look to the original's (M77de), for Quake, Quake II and Return to Castle
+Wolfenstein; Quake III Arena's line in it is untried (M77fd):
+
+```sh
+games/shooters_edge/labs/original_tour.sh --game=q2 --install=<folder with baseq2/> \
+  --maps=demo1,demo2 --renderer=soft        # --keep draws ours again beside the same originals
+```
+
+It picks eight spots a map that show most of its materials, starts the original once a map and flies
+it from one to the next, draws ours from the same eyes at the same moments, and writes one table with
+the worst view first (`build/map-tour/<game>/previews/se-map-tour/index.md`), about 20 s a map. Doors,
+things and the HUD are left out of both. Give it the packs the original's checkout holds.
+
+- **Read the worst sheets before you call one a fault.** What stays in the original's picture: a
+  trap's shot and its light, a lava ball's glow, sparks. In Return to Castle Wolfenstein a room
+  behind a door is left out by the original while the door is shut, so its doorway differs.
+- **A view "left out" stopped the original itself** there; the other spots still stand.
+- **An opening scene holds the eye.** A campaign map of Return to Castle Wolfenstein is run through
+  at speed for 140 s first; the lab fails a view whose eye is not the player's.
+- **A new game** adds a row to the script's `case` (its checkout, its folder, its words for hiding
+  the weapon) and one to the lab's `kRows` when the lab draws its maps itself.
+
 ## Clocks and steps
 
 - Both originals run on a fixed step here (`--fixed`), so a scenario repeats exactly. Ours repeats
@@ -144,6 +168,7 @@ another place, a different health or footing, or still in one game and moving in
 | The originals' tools (`agentshot.py`, `agent_ents`, `agent_at`, `setpos`) | the originals' checkouts, documented in each one's `AGENTS.md` |
 | Running an original, outputs normalised | `scripts/original.sh` |
 | Our side and the comparison | `games/shooters_edge/labs/gpu_se_original_lab.cpp` (`se-original`) |
+| A map from many spots | `games/shooters_edge/labs/original_tour.sh`, `map_tour.hpp`, `gpu_se_map_tour_lab.cpp` (`se-map-tour`) |
 | Scenarios | `scenarios/` |
 
 Pictures of the paks' maps are private to the owner's report pages; nothing from a pack enters
