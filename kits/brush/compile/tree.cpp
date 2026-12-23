@@ -49,7 +49,9 @@ void keep(Tree* tree, int pid, int side, int to, Winding w) {
   tree->nodes[size_t(p.nodes[1 - side])].portals.push_back(pid);
 }
 
-void portalize(const Planes& planes, Tree* tree, int node, Going& going) {
+// `within`: the planes that bound the node, from the region's box down, each facing out of it.
+void portalize(const Planes& planes, Tree* tree, int node, std::vector<PlaneD>& within,
+               Going& going) {
   // A node is numbered before all below it, so its number is how far the walk is.
   going.on = going.on && going_on(going.onward, size_t(node), tree->nodes.size());
   if (!going.on) return;
@@ -66,6 +68,11 @@ void portalize(const Planes& planes, Tree* tree, int node, Going& going) {
       const PlaneD pp = planes.canonical(p.plane);
       if (!clip_in_place(&w, p.nodes[0] == node ? flip(pp) : pp, 0, &spare)) break;
     }
+    // A side of the node too thin to have kept its portal still bounds it.
+    for (const PlaneD& out : within) {
+      const double play = nearly_parallel(out.n, pl.n) ? 0 : kOnEps;
+      if (w.empty() || !clip_in_place(&w, out, play, &spare)) break;
+    }
   }
   if (!tiny(w)) {
     const int id = int(tree->portals.size());
@@ -81,7 +88,8 @@ void portalize(const Planes& planes, Tree* tree, int node, Going& going) {
     const int other = tree->portals[size_t(pid)].nodes[1 - side];
     remove_portal(&tree->nodes[size_t(other)], pid);
     Winding fw, bw;
-    split_winding(tree->portals[size_t(pid)].w, pl, kOnEps, &fw, &bw);
+    const PlaneD face = planes.canonical(tree->portals[size_t(pid)].plane);
+    split_face(tree->portals[size_t(pid)].w, side == 0 ? face : flip(face), pl, kOnEps, &fw, &bw);
     const bool whole_f = !tiny(fw), whole_b = !tiny(bw);
     const bool keep_f = whole_f && !nobody_looks(*tree, f, other);
     const bool keep_b = whole_b && !nobody_looks(*tree, b, other);
@@ -107,8 +115,11 @@ void portalize(const Planes& planes, Tree* tree, int node, Going& going) {
       Winding().swap(gone.w);
     }
   }
-  portalize(planes, tree, f, going);
-  portalize(planes, tree, b, going);
+  within.push_back(flip(pl));
+  portalize(planes, tree, f, within, going);
+  within.back() = pl;
+  portalize(planes, tree, b, within, going);
+  within.pop_back();
 }
 
 // The side in `leaf` on oriented plane `id` facing out of its brush, among `brushes`.
@@ -228,8 +239,18 @@ bool make_portals(Planes* planes, Tree* tree, const Onward& onward) {
       tree->nodes[size_t(tree->outside)].portals.push_back(id);
     }
   }
+  std::vector<PlaneD> within;
+  for (size_t k = 0; k < 3; ++k) {
+    PlaneD top;
+    top.n = {0, 0, 0};
+    top.n[k] = 1;
+    top.d = tree->hi[k];
+    within.push_back(top);
+    top.d = tree->lo[k];
+    within.push_back(flip(top));
+  }
   Going going{onward};
-  portalize(*planes, tree, tree->head, going);
+  portalize(*planes, tree, tree->head, within, going);
   return going.on;
 }
 

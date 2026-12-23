@@ -44,7 +44,7 @@ namespace ge::gen3 {
 
 // The builder's version: raise it in any change that makes other bot maps from the same map, so
 // the bot maps kept from before are built again.
-inline constexpr int32_t kBotMapRecipe = 9;
+inline constexpr int32_t kBotMapRecipe = 10;
 
 // Where a match's bot map comes from: the game's files by path, and the bot maps kept from
 // earlier matches by key (no `keep_read`: nothing kept; no `keep_write`: nothing is kept).
