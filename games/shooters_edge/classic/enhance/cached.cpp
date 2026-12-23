@@ -221,16 +221,13 @@ bool left_to_pack(std::string_view name) {
           (name[2] | 0x20) == 'y');
 }
 
-// The folder texture `name` is read from: `drawn_by`'s own when it holds the texture, else the
-// textures stage's.
-fs::path texture_folder(const fs::path& dir, std::string_view name, std::string_view drawn_by) {
-  const std::string safe = safe_name(std::string(name));
-  if (!drawn_by.empty() && drawn_by != kTexturesFolder) {
-    std::error_code ec;
-    fs::path own = dir / drawn_by / safe;
-    if (fs::exists(own / "albedo.png", ec)) return own;
-  }
-  return dir / kTexturesFolder / safe;
+// The first of `dir`'s folders (cache.hpp's `program_dirs`) that holds `file`, or the last.
+fs::path holding(const fs::path& dir, const fs::path& file) {
+  const std::vector<fs::path> dirs = program_dirs(dir);
+  std::error_code ec;
+  for (const fs::path& d : dirs)
+    if (dirs.size() > 1 && fs::exists(d / file, ec)) return d;
+  return dirs.back();
 }
 
 }  // namespace
@@ -292,6 +289,18 @@ fs::path find_cache(std::span<const std::span<const uint8_t>> packs,
   return any ? dir : fs::path{};
 }
 
+fs::path texture_folder(const fs::path& dir, std::string_view name, std::string_view drawn_by) {
+  const std::string safe = safe_name(std::string(name));
+  const std::vector<fs::path> dirs = program_dirs(dir);
+  std::error_code ec;
+  // A second program's own picture goes before the first's, whoever drew either.
+  for (const fs::path& d : dirs)
+    for (const std::string_view folder : {drawn_by, kTexturesFolder})
+      if (!folder.empty() && fs::exists(d / folder / safe / "albedo.png", ec))
+        return d / folder / safe;
+  return dirs.back() / kTexturesFolder / safe;
+}
+
 bool cached_texture(const fs::path& dir, std::string_view name, uint32_t w, uint32_t h,
                     std::vector<uint8_t>* rgba, std::string_view drawn_by) {
   if (dir.empty() || left_to_pack(name)) return false;
@@ -335,7 +344,8 @@ bool cached_surface(const fs::path& dir, std::string_view name, uint32_t w, uint
 bool cached_skins(const fs::path& dir, std::string_view name, uint32_t w, uint32_t h,
                   std::vector<assets::Image>* skins) {
   if (dir.empty()) return false;
-  const fs::path at = dir / "models" / safe_name(std::string(name));
+  const fs::path models = fs::path("models") / safe_name(std::string(name));
+  const fs::path at = holding(dir, models) / models;
   std::vector<assets::Image> out;
   std::error_code ec;
   for (int k = 0;; ++k) {
@@ -355,11 +365,9 @@ bool cached_rebake(const fs::path& dir, std::string_view name, size_t vertices, 
                    bool sourced) {
   if (dir.empty() || name.empty()) return false;
   std::vector<uint8_t> bytes;
-  if (!core::read_file(
-          dir / "lightmaps" /
-              (safe_name(std::string(name)) + (sourced ? kSourcedRebake : "") + ".gerb"),
-          bytes))
-    return false;
+  const fs::path light = fs::path("lightmaps") /
+                         (safe_name(std::string(name)) + (sourced ? kSourcedRebake : "") + ".gerb");
+  if (!core::read_file(holding(dir, light) / light, bytes)) return false;
   brush::Rebaked baked;
   std::string error;
   if (!brush::read_rebaked(bytes, &baked, &error)) return false;
@@ -371,7 +379,8 @@ bool cached_rebake(const fs::path& dir, std::string_view name, size_t vertices, 
 uint32_t cached_picture(const fs::path& dir, std::string_view name, uint32_t w, uint32_t h,
                         assets::Image* out) {
   if (dir.empty() || name.empty() || name.find("..") != std::string_view::npos) return 0;
-  const fs::path file = dir / "pictures" / "enhanced" / (std::string(name) + ".png");
+  const fs::path picture = fs::path("pictures") / "enhanced" / (std::string(name) + ".png");
+  const fs::path file = holding(dir, picture) / picture;
   std::error_code ec;
   if (!fs::exists(file, ec)) return 0;
   std::optional<lab::Picture> p = read_picture(file.string());
@@ -389,7 +398,8 @@ uint32_t cached_skin(const fs::path& dir, std::string_view path, uint32_t w, uin
   if (const size_t dot = stem.rfind('.');
       dot != std::string::npos && stem.find('/', dot) == std::string::npos)
     stem.resize(dot);
-  const fs::path at = dir / "skins" / safe_name(stem);
+  const fs::path skin = fs::path("skins") / safe_name(stem);
+  const fs::path at = holding(dir, skin) / skin;
   std::error_code ec;
   if (!fs::exists(at / "albedo.png", ec)) return 0;
   std::optional<lab::Picture> p = read_picture((at / "albedo.png").string());
@@ -416,10 +426,10 @@ uint32_t cached_skin(const fs::path& dir, std::string_view path, uint32_t w, uin
   return k;
 }
 
-bool cached_sound(const fs::path& dir, std::string_view name, std::vector<uint8_t>* wav) {
-  if (dir.empty() || name.empty() || name.find("..") != std::string_view::npos ||
-      name.front() == '/')
-    return false;
+namespace {
+
+// The cached sound `name` under `dir`, or "" when it holds none.
+fs::path sound_file(const fs::path& dir, std::string_view name) {
   // The cache keeps the pack's own spelling ("weapons/Rocklr1b.wav") and a game asks in any case:
   // the exact spelling first, then each part of the name matched ignoring case.
   fs::path at = dir / "sounds" / fs::path(std::string(name));
@@ -445,9 +455,22 @@ bool cached_sound(const fs::path& dir, std::string_view name, std::vector<uint8_
           break;
         }
       }
-      if (!found) return false;
+      if (!found) return {};
     }
   }
+  return at;
+}
+
+}  // namespace
+
+bool cached_sound(const fs::path& dir, std::string_view name, std::vector<uint8_t>* wav) {
+  if (dir.empty() || name.empty() || name.find("..") != std::string_view::npos ||
+      name.front() == '/')
+    return false;
+  fs::path at;
+  for (const fs::path& d : program_dirs(dir))
+    if (at.empty()) at = sound_file(d, name);
+  if (at.empty()) return false;
   std::vector<uint8_t> bytes;
   if (!core::read_file(at, bytes) || bytes.empty()) return false;
   *wav = std::move(bytes);
@@ -472,13 +495,19 @@ std::filesystem::path content_cache(const classic::content::SearchPath& path,
                                     const std::filesystem::path& root) {
   const std::vector<std::span<const uint8_t>> base = classic::content::content_packs(path);
   if (base.empty()) return {};
+  // A second program's own copies stand in a folder of their own, once they are made.
+  const auto of_program = [&path](const std::filesystem::path& dir) {
+    std::error_code ec;
+    const std::filesystem::path own = program_dir(dir, path.multiplayer);
+    return !dir.empty() && fs::is_directory(own, ec) ? own : dir;
+  };
   const std::vector<std::span<const uint8_t>> laid =
       classic::content::content_packs_with_mission(path);
   if (laid.size() > base.size()) {
     const std::filesystem::path dir = find_cache(laid, pack_paths(path, laid), root);
-    if (!dir.empty()) return dir;
+    if (!dir.empty()) return of_program(dir);
   }
-  return find_cache(base, pack_paths(path, base), root);
+  return of_program(find_cache(base, pack_paths(path, base), root));
 }
 
 }  // namespace ge::classic

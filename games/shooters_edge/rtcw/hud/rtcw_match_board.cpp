@@ -10,6 +10,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_match_letters.hpp"
 
 namespace shooters_edge::hud {
@@ -67,23 +68,25 @@ void draw_times(const Board& b, float y) {
   constexpr size_t kClockWide = 5;
   const int32_t left = rtcw_match_time_left(b.texts, b.in.time);
   b.write(kGoals.x, y,
-          "Mission time: " + (left < 0 ? std::string("Sudden Death")
-                                       : "  " + pushed(rtcw_clock(left), kClockWide)));
+          rtcw_say("Mission time:") + (left < 0 ? " " + rtcw_say("Sudden Death")
+                                                : "   " + pushed(rtcw_clock(left), kClockWide)));
   if (b.side == kRtcwAxis || b.side == kRtcwAllies) {
     const int32_t wave = b.texts.wave_ms[size_t(b.side - 1)];
     if (wave > 0)
       b.write(kGoals.x + kWaveAt, y,
-              "Reinforce time: " + pushed(rtcw_clock(wave - b.in.time % wave), kClockWide));
+              rtcw_say("Reinforce time:") + " " +
+                  pushed(rtcw_clock(wave - b.in.time % wave), kClockWide));
   }
   if (b.texts.game == gc::kRtcwGameStopwatch)
-    b.centred(kGoals.x + kRoundAt, y, "Stopwatch Round " + std::to_string(b.texts.round + 1));
+    b.centred(kGoals.x + kRoundAt, y,
+              rtcw_say("Stopwatch Round") + " " + std::to_string(b.texts.round + 1));
 }
 
 void draw_goals(const Board& b) {
   constexpr float kHead = 19, kTimes = 6 * kRow, kAside = 12;
   put_picture(b.out, {kGoals.x - 10, kGoals.y, kGoals.w + 20, kGoals.h},
               "ui_mp/assets/mp_score_objectives");
-  b.write(kGoals.x, kGoals.y, "Goals");
+  b.write(kGoals.x, kGoals.y, rtcw_say("Goals"));
   float y = kGoals.y + kHead;
   draw_times(b, y + kTimes);
   const size_t reader = b.side == kRtcwAxis ? 0 : 1;
@@ -92,7 +95,7 @@ void draw_goals(const Board& b) {
     ++n;
     const std::string& name = goal.brief[reader];
     b.centred(kGoals.x + kGoals.w / 2 - kAside, y,
-              name.empty() ? "Objective " + std::to_string(n) : name);
+              name.empty() ? rtcw_say("Objective") + " " + std::to_string(n) : rtcw_say(name));
     if (goal.holder == 0 || goal.holder == 1)
       put_picture(b.out, {kGoals.x, y + 1, 24, 14}, kRtcwSideFlags[size_t(goal.holder)]);
     y += kRow;
@@ -130,9 +133,11 @@ void draw_winner(const Board& b) {
 std::string round_line(const RtcwMatchTexts& t) {
   constexpr float kMinuteMs = 60000;
   if (t.round != 0)
-    return "Clock is now set to " + rtcw_clock(int32_t(t.next_limit_minutes * kMinuteMs)) + "!";
-  return std::string(t.defender == 0 ? "Allies " : "Axis ") +
-         (t.winner != t.defender ? "successfully beat the clock!" : "couldn't beat the clock!");
+    return rtcw_say("Clock is now set to %s!",
+                    {rtcw_clock(int32_t(t.next_limit_minutes * kMinuteMs))});
+  return rtcw_say(
+      std::string(t.defender == 0 ? "Allies " : "Axis ") +
+      (t.winner != t.defender ? "successfully beat the clock!" : "couldn't beat the clock!"));
 }
 
 void draw_player(const Board& b, float x, float y, const RtcwScoreRow& row) {
@@ -166,14 +171,13 @@ void draw_player(const Board& b, float x, float y, const RtcwScoreRow& row) {
   if (shown_letters(name) > int(most)) name = plain(name, most);
   b.write(name_x, y, std::move(name));
   if (watches) {
-    constexpr std::string_view kWatcher = "^3SPECTATOR";
-    b.write(x + kPanelWide - 8 - float(shown_letters(kWatcher)) * kRtcwSmall.w, y,
-            std::string(kWatcher));
+    const std::string watcher = rtcw_say("^3SPECTATOR");
+    b.write(x + kPanelWide - 8 - float(shown_letters(watcher)) * kRtcwSmall.w, y, watcher);
     return;
   }
   constexpr std::string_view kClasses[] = {"Soldr", "Medic", "Engr", "Lieut"};
   if (who.side == b.side && row.play_as >= 0 && size_t(row.play_as) < std::size(kClasses))
-    b.write(x + kColumns[1].at, y, std::string(kClasses[size_t(row.play_as)]));
+    b.write(x + kColumns[1].at, y, rtcw_say(kClasses[size_t(row.play_as)]));
   b.write(x + kColumns[2].at, y, pushed(std::to_string(row.score), 4));
   b.write(x + kColumns[3].at, y, pushed(std::to_string(row.ping), 4));
 }
@@ -186,11 +190,11 @@ void draw_panel(const Board& b, int32_t side, float y, int rows) {
   const auto plays_here = [&](const RtcwScoreRow& r) { return b.player(r.client).side == side; };
   const auto many = std::ranges::count_if(b.told.rows, plays_here);
   b.write(x, y,
-          std::string(side == kRtcwAxis ? "Axis [" : "Allies [") +
-              std::to_string(b.told.side_scores[which]) + "] (" + std::to_string(many) +
-              " players)");
+          rtcw_say(side == kRtcwAxis ? "Axis" : "Allies") + " [" +
+              std::to_string(b.told.side_scores[which]) + "] (" + std::to_string(many) + " " +
+              rtcw_say("players") + ")");
   y += kRow + 4;
-  for (const Column& c : kColumns) b.write(x + c.at, y, std::string(c.head));
+  for (const Column& c : kColumns) b.write(x + c.at, y, rtcw_say(c.head));
   y += kRow;
   for (const RtcwScoreRow& row : b.told.rows) {
     if (!plays_here(row)) continue;

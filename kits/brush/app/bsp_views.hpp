@@ -31,11 +31,14 @@
 // ge:summary The map drawn again for its water: the planar mirror in a pool's plane, the view up
 // ge:keywords bsp water planar-mirror planar-reflection mirror view-up snell-window bsp-views
 // ge:keywords create_bsp_views prepare_bsp_views encode_bsp_views water_views clip-plane
+// ge:keywords share_of_view bsp-share still-eye view-cull
 // ge:keywords portal mirror bsp-portal create_bsp_portal prepare_bsp_portal encode_bsp_portal
 // ge:skill brush render water
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <vector>
 
 #include "brush/app/bsp_draw.hpp"
 #include "gpu/device.hpp"
@@ -117,6 +120,21 @@ render::WaterViews water_views(const BspViews& views);
 
 // THE VIEW THROUGH A PORTAL: its block, group and (once `draw`'s own are made, and again when
 // the render's size changes) its targets, the frame's size.
+// ONE VIEW'S SHARE OF THE MAP, for an eye that stands still (the sky scene's): the world's faces
+// the map's visibility lets it see, its doors and figures left out, worked out once an eye, and of
+// those the ones inside the frame's planes, each frame: runs of the renderer's indices.
+struct BspShare {
+  const BspDraw* of = nullptr;  // the map `faces` were worked out in, and from where (m)
+  double eye[3] = {0, 0, 0};
+  std::vector<uint32_t> faces;  // the cull's chunks (bsp_cull.hpp)
+  std::array<std::vector<std::array<uint32_t, 2>>, kKinds> runs;  // first index, count
+  uint32_t in_view = 0;                                           // chunks in this frame's runs
+  bool curved = false;                                            // a curved face among them
+};
+// `share` for this frame, from `eye` (m) through `planes` (render/view.hpp's CameraMatrices).
+void share_of_view(const BspDraw& draw, BspShare& share, const double eye[3],
+                   const float planes[5][4]);
+
 struct BspPortal {
   BspView view;
   wgpu::BindGroup fix;  // the sky fix-up over the view's own mask
@@ -131,10 +149,11 @@ void prepare_bsp_portal(gpu::Device& device, BspPortal& portal, const render::Fr
                         const float view_proj[16], const float inverse[16], const float eye[3],
                         const float plane[4]);
 // "bsp.portal": the map into the view, then its sky's pixels to the cleared depth (an empty
-// row when the frame has none). Before the passes that read its picture.
+// row when the frame has none). Before the passes that read its picture. `share`: the faces drawn;
+// null, every one.
 void encode_bsp_portal(const BspDraw& draw, const BspPortal& portal,
                        const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
-                       wgpu::CommandEncoder& encoder);
+                       wgpu::CommandEncoder& encoder, const BspShare* share = nullptr);
 
 // The matrices (column-major, camera-relative world to clip and back): the frame's own with the
 // height turned over (for an eye moved to its mirror image in the plane), and the view straight up

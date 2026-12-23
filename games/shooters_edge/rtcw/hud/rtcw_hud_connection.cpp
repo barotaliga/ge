@@ -4,6 +4,9 @@
 // ge:test tests/rtcw_hud_connection_test.cpp
 #include "shooters_edge/rtcw/hud/rtcw_hud_connection.hpp"
 
+#include "gen3/screen_field.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
+
 #include <vector>
 
 namespace shooters_edge::hud {
@@ -27,7 +30,8 @@ RtcwHudOp drawn(const ge::gen3::LagMark& mark) {
       break;
     case ge::gen3::LagMark::Kind::words:
       op.kind = RtcwHudOp::Kind::letters;
-      op.text = mark.text;
+      op.text = rtcw_say(mark.text);
+      op.at.x = (ge::gen3::kFieldWide - op.at.w * float(op.text.size())) / 2;
       op.shadow = 2;
       break;
   }
