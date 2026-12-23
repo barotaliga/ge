@@ -792,14 +792,14 @@ void RtcwThings::add_pieces(const ThingsFrame& f, int32_t now) {
     const bool wears = worn != brush_pictures_.end();
     if (const float strength = rtcw_piece_fire(p, now); strength > 0)
       burn_piece(f, *model, told, p, strength);
-    const float left = rtcw_piece_left(p, now);
+    const double left = rtcw_piece_left(p, now);
     if (left >= 1) {
       place_model(f, *model, told, 0, wears ? worn->second : -1);
       continue;
     }
     const auto thin = wears ? brush_fading_.find(p.wears) : brush_fading_.end();
     place_model(f, *model, told, 0, thin == brush_fading_.end() ? -1 : thin->second,
-                rtcw_fading_colour(left), &model->fading);
+                rtcw_fading_colour(ge::detail::thin_shares(p.thins, left)), &model->fading);
   }
 }
 
@@ -859,7 +859,6 @@ RtcwGlowEye glow_eye(const ba::MaterialView& view) {
 
 void RtcwThings::step_shades(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye) {
   shades_.begin();
-  if (effects_.shadows != 1) return;
   RtcwShadeEye from;
   std::copy_n(eye.at, 3, from.at.begin());
   std::copy_n(eye.axes[0].begin(), 3, from.ahead.begin());
@@ -867,6 +866,8 @@ void RtcwThings::step_shades(const ThingsFrame& f, const RtcwScene& scene, const
     if (told.own) from.looking = (told.flags & kLooking) != 0;
   for (size_t n = 0; n < standing_; ++n) {
     const RtcwSceneFigure& told = *posed_figures_[n].first;
+    if (effects_.shadows != 0) shades_.wade(told.entity, std::to_array(told.origin));
+    if (effects_.shadows != 1) continue;
     RtcwShadeBody body{.release = release_,
                        .girth = told.girth,
                        .dead = told.dead,
@@ -883,8 +884,9 @@ void RtcwThings::step_shades(const ThingsFrame& f, const RtcwScene& scene, const
       to.emplace().axes = joints[k].axes;
       for (size_t i = 0; i < 3; ++i) to->at[i] = told.origin[i] + joints[k].at[i];
     }
-    shades_.step(body, *tracer_, *f.map, from);
+    shades_.shade(body);
   }
+  shades_.lay(*tracer_, *f.map, from, scene.time_ms);
 }
 
 void RtcwThings::step_trails(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye) {
