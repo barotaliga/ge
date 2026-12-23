@@ -63,6 +63,7 @@ if(GE_GPU)
     engine/render/water_stream.wgsl
     engine/render/underwater.wgsl engine/render/liquid.wgsl
     engine/render/lava.wgsl engine/render/lava_field.wgsl engine/render/lava_skin.wgsl
+    engine/render/lava_air.wgsl engine/render/lava_air_map.wgsl engine/render/lava_air_up.wgsl
     engine/render/slime_field.wgsl engine/render/slime.wgsl engine/render/slime_air.wgsl
     engine/render/slime_under.wgsl
     engine/render/grass.wgsl

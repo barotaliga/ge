@@ -9,8 +9,8 @@
 // - ITS FOG BRUSHES (46, `brush_fogs`): each `Map::fogs` box as an even fog of its material's
 //   colour, opaque at its depth, lit by that colour (`FogRows::book`, `brush_glow`), in place of
 //   the game's own blend toward it.
-// - OVER ITS LIQUIDS: a glowing haze over each pool of lava, thickest at the melt and rising on its
-//   heat, flickering as it glows, and a faint green one over each pool of slime (`FogRows`).
+// - OVER ITS SLIME: a faint green haze over each pool (`FogRows`). Lava has none here: the smoke
+//   over a melt is the melt's own (render/lava_air.hpp), under what `air_tops` finds over it.
 // - FROM THE AIR (M51c): with the day's air handed in (`FogRows::air`, a `wind::Climate`, and the
 //   solar hour), the fog that air lays over each pool of water and slime (wind/mist.hpp's
 //   `mist_at` at its surface, the site seeing the pool's share of the sky): steam rising in
@@ -29,8 +29,8 @@
 //
 // The volumes are a pure function of the scene; the frame hands them to `render::prepare_fog`.
 //
-// ge:summary A classic map's own areas of fog: placed fog volumes, the haze over its lava and slime
-// ge:keywords bsp brush fog fog-volume fog_volume dust haze lava-haze slime-haze sky-share
+// ge:summary A classic map's own areas of fog: placed fog volumes, the haze over its slime
+// ge:keywords bsp brush fog fog-volume fog_volume dust haze slime-haze sky-share
 // ge:keywords bsp_fog sun-map casters shafts window bsp_fog_shadow steam-fog pool_mist climate
 // ge:keywords map_flat_fog flat-fog map-fog skyfog brush_fogs fog-brush fogparms r_fog_areas
 // ge:keywords lid_hazes haze-lids mover-lid bridge-over-slime
@@ -43,6 +43,7 @@
 #include <vector>
 
 #include "brush/app/bsp_draw.hpp"
+#include "brush/app/bsp_pool_air.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/map_fog.hpp"
 #include "brush/material.hpp"
@@ -56,16 +57,6 @@ namespace ge::brush::app {
 
 struct FogRows {
   bool placed = true;  // the map's `fog_volume` entities
-  // The haze over a pool of lava: its height (m; no more than the room over the pool), its
-  // extinction at the melt (1/m) thinning by `falloff` (1/m) upward, its own light (cd/m2 a metre
-  // of extinction) and its flicker.
-  bool lava = true;
-  double lava_height = 1.6, lava_density = 0.12, lava_falloff = 1.5;
-  // A faint heat haze, never a glare: looked down into a pit, a haze four times as thick and as
-  // bright as this whited the melt out (dm2); at three times this a pool across a room was a flat
-  // pale band (e1m6, start).
-  double lava_glow[3] = {75, 18, 2.4};
-  float lava_flicker = 0.2f;
   // The faint green haze over a pool of slime. Its light is set against the rooms the eye is
   // adapted to at night (about 5 cd/m2): much more hides the pool in neon.
   bool slime = true;
@@ -116,7 +107,7 @@ inline bool thin_fog(const Fog& f) { return f.maxs[2] - f.mins[2] <= kFogThinUni
 // the thin ones.
 std::vector<render::FogVolume> brush_fogs(const Map& map, const FogRows& rows);
 
-// Every volume of the scene: the placed, then the fog brushes', then the lava's, then the slime's,
+// Every volume of the scene: the placed, then the fog brushes', then the slime's,
 // then the air's over the pools (with `rows.air`), each with its sky share (a placed one's `sky`
 // key kept).
 std::vector<render::FogVolume> bsp_fog(const Scene& scene, const FogRows& rows = {});
@@ -131,6 +122,7 @@ std::vector<render::FogVolume> bsp_fog(const Scene& scene, const FogRows& rows =
 struct HazeLids {
   std::vector<render::FogVolume> drawn;
   std::vector<uint8_t> lidded;
+  std::vector<LidBox> boxes;  // this frame's (bsp_pool_air.hpp)
 };
 void lid_hazes(const Map& map, std::span<const Mover> movers,
                std::span<const render::FogVolume> made, HazeLids& lids);

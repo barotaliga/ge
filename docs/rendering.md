@@ -301,6 +301,9 @@ The order, with what each stage is for:
    it; `brush/app/bsp_views.hpp`) encodes it before these and hands it in (`WaterViews`). A classic
    map's room round the eye (`bsp.probe`, § The scene in a mirror) is drawn before the opaque
    map, which reads it.
+   A lava's own air (`render/lava_air.hpp`, `docs/liquids.md` § The air over a lava): the melt's map after
+   the lake's step (`lava.maps`), the smoke marched a ray a block of pixels into a coarse target
+   (`lava.air`), then laid on the picture and its embers drawn at the end of `liquid`.
 8. **Transparent:** particles and glows, softened against the depth buffer.
 9. **Temporal resolve:** anti-aliasing and upscaling to the output size (§ Anti-aliasing).
 10. **Post:** one compute pass for exposure, bloom, the colour grade, tone mapping, dither
@@ -2176,7 +2179,7 @@ under a map's largest sky ceiling (`--farland=off` is the before).
 
 The sky's haze is the air's, the same over the whole map; the weather's fog closes everything at
 one visual range. **Fog in an area** is the third kind: a mist lying in a wood, the dust of a
-hall, the glowing haze over a pool of lava, placed by the game where it is (`render/fog.hpp`,
+hall, the haze over a pool of slime, placed by the game where it is (`render/fog.hpp`,
 M38a). The froxels reach a few hundred metres; the sea of fog in the valleys seen from a peak is
 the next section's.
 
@@ -3052,14 +3055,16 @@ in there.
 A classic map's own areas of fog (M38g, `kits/brush/app/bsp_fog.hpp`) are read when it loads
 into the engine's `FogVolume`s (§ Fog in an area): a `fog_volume` entity, a brush entity (its
 model's box) or a point one (`origin` and `size`), with keys for the density, the albedo, the glow,
-the falloff, the edge, the phase, the noise, the wind and the flicker; and over every pool of lava
-a glowing haze thickest at the melt, rising on its heat and flickering, and over every pool of
-slime a faint green one. Each volume's share of the open sky (`FogVolume::sky`, rays straight up
+the falloff, the edge, the phase, the noise, the wind and the flicker; and over every pool of slime
+a faint green haze. Lava is in no volume: its smoke is marched over its own pool
+(`render/lava_air.hpp`), and `bsp_pool_air.hpp` gives it how high it may stand, a cell at a time:
+the room over each spot of the melt, under the floors, the grates and this frame's doors and bridges
+(`air_tops`, `lid_lava_air`). Each volume's share of the open sky (`FogVolume::sky`, rays straight up
 from its floor through the map's faces) scales the sky's light and the ground's in it, so a closed
 hall's dust is lit only by the sun through its windows: the fog's casters are the v2 renderer's
 own sun map, handed over as an `OrthoShadow` (`render/shadows.hpp`) through `BspFogShadow`, and
 `bsp.wgsl` sees every face but the sky's through `local_fog`. Lab `gpu-bsp-fog` draws the fog
-fixture (the weather fixture's hall filled with dust by a `fog_volume` entity, and a pit of lava in
+fixture (the weather fixture's hall filled with dust by a `fog_volume` entity, and a pit of slime in
 its store, and a pond in its yard steaming under an evening's air, § Fog from the air) with its
 fog and without, and a pack's maps with `--pak`.
 

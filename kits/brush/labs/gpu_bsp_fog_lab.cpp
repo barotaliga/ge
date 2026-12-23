@@ -1,23 +1,23 @@
 // LAB `gpu-bsp-fog`: A CLASSIC MAP'S OWN AREAS OF FOG (kits/brush/app/bsp_fog.hpp) LOOKED AT:
-// the volumes the map places (`fog_volume` entities) and the hazes over its liquids, read when it
+// the volumes the map places (`fog_volume` entities) and the haze over its slime, read when it
 // loads, drawn by the v2 renderer through the engine's area fog (render/fog.hpp), lit by the sun
 // past the renderer's own sun map. Each view is drawn with the fog and without it (`--fog=0`
 // draws every view without), side by side.
 //
 // Without `--pak` the brush plugin's fog fixture: a hall filled with dust by a `fog_volume`
 // entity, two windows and a door onto an open yard the sun stands over, and a store behind it
-// with a pit in its floor the lab lays a pool of lava in (the fixture's compile writes no liquid
+// with a pit in its floor the lab lays a pool of slime in (the fixture's compile writes no liquid
 // contents) and a pond sunk in the yard it fills with water. With `--pak=<file>` and
-// `--maps=<a>,<b>` a pack's maps from their starts (and `--view`s), each with the hazes over its
-// own lava and slime.
+// `--maps=<a>,<b>` a pack's maps from their starts (and `--view`s), each with the haze over its
+// own slime.
 //
 // THE AIR'S FOG over the pools (M51c, `--air=1`): an evening's air handed to the fog (`--mean`,
 // `--wind`, `--water`, `--hour`: by default a classic level's, 2 C in a 9 m/s wind under low cloud
 // over pools at 16 C), so each pool of water and slime steams in wisps rising off it; the sun
 // stays the lab's (`--sun`). `--air=0` asks no air (the before).
 //
-// ge:summary Lab: a BSP map's own fog: a hall's dust lit through its windows, the haze over lava
-// ge:keywords lab bsp fog fog-volume dust lava-haze slime-haze shafts window sky-share
+// ge:summary Lab: a BSP map's own fog: a hall's dust lit through its windows, the haze over slime
+// ge:keywords lab bsp fog fog-volume dust slime-haze shafts window sky-share
 // ge:keywords before-after gpu-bsp-fog steam-fog pond pool_mist
 // ge:skill brush render labs
 #include <algorithm>
@@ -144,7 +144,7 @@ gl::Picture draw(ge::gpu::Device& d, Frame& f, MapState& m, gr::FrameView v, boo
 // a unit 0.025 m), its top 0.25 m under the floor.
 ba::LiquidPatch fixture_pool() {
   ba::LiquidPatch p;
-  p.kind = ba::kLava;
+  p.kind = ba::kSlime;
   p.level = -0.25;
   p.box[0] = 224 * 0.025, p.box[1] = -608 * 0.025, p.box[2] = 416 * 0.025, p.box[3] = -464 * 0.025;
   p.area = (p.box[2] - p.box[0]) * (p.box[3] - p.box[1]);
@@ -244,10 +244,7 @@ void run(gl::Lab& lab) {
       if (e.get("classname") == "fog_volume") ++placed;
     for (size_t k = 0; k < m->fog.size(); ++k) {
       const gr::FogVolume& v = m->fog[k];
-      const char* kind = int(k) < placed         ? "placed"
-                         : v.glow[0] > v.glow[1] ? "lava haze"
-                         : v.glow[1] > 0         ? "slime haze"
-                                                 : "the air's";
+      const char* kind = int(k) < placed ? "placed" : v.glow[1] > 0 ? "slime haze" : "the air's";
       table.rows.push_back(
           {names[i], std::to_string(k), kind,
            ls::fixed(v.centre[0], 1) + "," + ls::fixed(v.centre[1], 1) + "," +
@@ -291,9 +288,9 @@ void run(gl::Lab& lab) {
                      90 * kDeg,
                      -8 * kDeg});
     views.push_back({"fog-pit",
-                     "The store's pit of lava",
-                     "In the closed store behind the hall: the haze over the pool of lava glows "
-                     "and flickers in the dark.",
+                     "The store's pit of slime",
+                     "In the closed store behind the hall: the haze over the pool of slime "
+                     "stands faintly green in the dark.",
                      0,
                      {11.4, 1.7, -10.8},
                      233 * kDeg,
@@ -415,7 +412,7 @@ void run(gl::Lab& lab) {
               v.caption + " Left without the map's fog, right with it (" +
                   std::to_string(m.fog.size()) + " volumes read off the map).",
               "The dust is lit only where the sun's shafts and the sky reach it; the haze over "
-              "the lava glows orange, thickest at the melt.",
+              "the slime is faint and green, thickest at the ooze.",
               {{"eye", ls::fixed(v.eye[0], 1) + "," + ls::fixed(v.eye[1], 1) + "," +
                            ls::fixed(v.eye[2], 1)},
                {"heading", ls::fixed(v.heading / kDeg, 0)},
@@ -431,8 +428,8 @@ const gl::LabSpec kSpec{
     "plugin:brush",
     "kits/brush/app/bsp_fog.hpp",
     "brush",
-    "Does a classic map's own fog (the dust its fog_volume entities place, the haze over its lava "
-    "and slime) show, lit by the sun only through its windows and glowing over its lava?",
+    "Does a classic map's own fog (the dust its fog_volume entities place, the haze over its "
+    "slime) show, lit by the sun only through its windows?",
     {{"width", "480", "a pane's width, px (16:9)"},
      {"pak", "", "a pack file holding maps/*.bsp and gfx/palette.lmp (none: the fog fixture)"},
      {"maps", "start", "the maps in the pack, comma separated, without maps/ and .bsp"},

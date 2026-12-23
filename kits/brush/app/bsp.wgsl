@@ -2647,7 +2647,7 @@ fn flat_fogged(in: Frag, shaded: FsOut) -> FsOut {
 }
 
 // The modern look's fog after it: the fog in an area (render/fog.hpp; bsp_fog.hpp's volumes), the
-// dust of a hall, the haze over a pool of lava.
+// dust of a hall, the haze over a pool of slime.
 fn area_fogged(in: Frag, fogged: FsOut) -> FsOut {
   var out = fogged;
   if (out.mask.x < 0.5) {

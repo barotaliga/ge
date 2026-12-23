@@ -34,7 +34,8 @@
 //   burst as fresh, each a model stepped through the map every frame of its five to eight
 //   seconds; in clear flight it drips blood (a picture every 150 ms that grows from 16 units to
 //   36, sinks 40 and clears over two seconds), and the first surface it strikes takes a stain 16
-//   to 47 units to a side's half.
+//   to 47 units to a side's half. In the modern look a drip's rim rests on the ground under it:
+//   sunk through it, the ground cuts the picture along a straight line.
 // - **The score over a kill** (q3_plum.hpp): kept from the frame the scene lists it as fresh
 //   for its four seconds, a picture a digit; one scored within 20 units of the height of the
 //   one before starts 20 lower, so two at once do not cover each other.
@@ -195,17 +196,19 @@ class Q3EffectMeshes {
            ge::classic::app::Q3MeshList& list, const ge::brush::app::MeshRoom& most);
 
  private:
+  static constexpr float kNoFloor = -1e9f;
   // What outlives the frame that made it: a pellet's burst or blood, a puff of smoke, a drip.
   struct Kept {
     Q3SceneEffect shown;  // `age` is worked out each frame
     int32_t born_ms = 0, life_ms = 0;
-    float full = 0;       // a puff's size at its end; 0: not a puff
-    bool drip = false;    // blood from a piece of a body
-    bool muzzle = false;  // a shotgun's smoke: one size, rising as it thins
-    bool still = false;   // a jump pad's smoke: one size, standing where it was thrown from
-    bool haste = false;   // haste's puff at the feet: solid at first, widening as it clears
-    bool nail = false;    // a nail's trail: the smoke's growth, in its own material
-    bool mote = false;    // a bubble or a rail's ring, drifting by `drift` as it thins
+    float full = 0;          // a puff's size at its end; 0: not a puff
+    bool drip = false;       // blood from a piece of a body
+    float floor = kNoFloor;  // a drip's in the modern look: the ground under where it began
+    bool muzzle = false;     // a shotgun's smoke: one size, rising as it thins
+    bool still = false;      // a jump pad's smoke: one size, standing where it was thrown from
+    bool haste = false;      // haste's puff at the feet: solid at first, widening as it clears
+    bool nail = false;       // a nail's trail: the smoke's growth, in its own material
+    bool mote = false;       // a bubble or a rail's ring, drifting by `drift` as it thins
     int32_t mote_material = -1;
     float mote_radius = 0, mote_alpha = 1;  // its alpha when new, 0..1
     bool mote_falls = false;                // under gravity
@@ -231,6 +234,7 @@ class Q3EffectMeshes {
   void plasma_sparks(const Q3Scene& scene);
   void wet_bubbles(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to);
   void drip(Draw& d, const Kept& kept);
+  void keep_drip(const ge::shooter::Vec3f& at, int32_t born_ms, int32_t life_ms);
   // The blood of a body burst apart in the modern look (r_blood_gibs; q3_effect_meshes_kept.cpp):
   // thrown at `at` with its pieces, then each blob's specks and its stain where it lands, a
   // ceiling's drops falling on after.
@@ -241,6 +245,7 @@ class Q3EffectMeshes {
   void line(Draw& d, const Q3SceneLine& line, bool begins);
 
   ge::classic::Q3FxSwitches on_;  // the player's, as the frame being added has them
+  bool modern_ = false;           // the frame being added is the modern look's
   Q3SharedFx shared_;             // what the shared effects draw in place of ours this frame
   Q3Thing bullet_, ring_, teleport_, crackle_;
   bool has_bullet_ = false, has_ring_ = false, has_teleport_ = false, has_crackle_ = false;
