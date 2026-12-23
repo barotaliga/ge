@@ -5,13 +5,14 @@
 //
 // ge:summary A classic model's name in the enhanced cache, and the model without its glowing pieces
 // ge:keywords models cache model_name drop_glowing glow fullbright flame pieces largest_piece
-// ge:keywords unarmed own-body without_arms arms reach swinging-arms
+// ge:keywords painted_flash muzzle-flash unarmed own-body without_arms arms reach swinging-arms
 // ge:skill classic
 // ge:test tests/shooters_edge_classicenhance_models_test.cpp
 #pragma once
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "morph/model.hpp"
 
@@ -31,6 +32,15 @@ morph::Model drop_glowing(const morph::Model& m);
 // player figure whose weapons are pieces of their own (Quake's player holds his gun, his axe and
 // a flame as three), drawn unarmed as your own body in your eyes (v_body).
 morph::Model largest_piece(const morph::Model& m);
+
+// A gun's painted flash: a piece of a figure folded away in the barrel on every frame but the one
+// it fires on, where it stands at least three times as long as it usually is and 6 units or more.
+// `frame` is that frame (-1: the figure has none), `ahead` the frame shown before it.
+struct PaintedFlash {
+  int frame = -1, ahead = -1;
+  std::vector<uint32_t> vertices;  // the flash's
+};
+PaintedFlash painted_flash(const morph::Model& m);
 
 // Where a classic figure's arms are, in its model's units (+x ahead, +y to its left, z up):
 // `ahead`/`above`: what reaches forward on its standing frame (the first frame whose name begins

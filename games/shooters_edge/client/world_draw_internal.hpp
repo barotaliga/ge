@@ -8,6 +8,7 @@
 #pragma once
 
 #include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/world_draw_creatures.hpp"
 #include "shooters_edge/client/xray.hpp"
 
 #include <algorithm>
@@ -227,7 +228,8 @@ struct WorldDraw {
   gr::Strands strands;        // what flies' trails (r_trails)
   gr::Orbs orbs;              // the energy balls in flight (r_trails, r_missiles)
   gr::Casings casings;        // the guns' spent cases (r_shells)
-  gr::GasGlobes globes;       // the blasts under water (r_explosions)
+  detail::world_draw::CreatureDraw creatures;  // the creatures' attacks (r_missiles)
+  gr::GasGlobes globes;                        // the blasts under water (r_explosions)
   double globes_at = 0;
   double casings_at = 0;
   // The trails being laid, by FxFrame::trails' keys, and the clock they were last laid at.
@@ -468,6 +470,7 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   if (!f.orbs_later) gr::bind_orb_targets(d, f.orbs, f.targets);
   if (!f.globes_later) gr::bind_globe_targets(d, f.globes, f.targets);
   if (!f.cases_later) gr::bind_casing_targets(d, f.casings, f.targets);
+  bind_world_creatures(d, f);
   gr::bind_beam_targets(d, f.beams, f.targets);
   gr::bind_haze_targets(d, f.haze, f.targets);
   if (f.has_map) ba::create_bsp_targets(d, f.bsp, f.targets);

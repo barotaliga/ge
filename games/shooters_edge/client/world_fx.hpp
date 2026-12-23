@@ -99,6 +99,7 @@
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/client/chain.hpp"
+#include "shooters_edge/client/creature_fx.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_lerp.hpp"
 #include "shooters_edge/client/own_beam.hpp"
@@ -462,6 +463,9 @@ struct FxState {
     double dir[3] = {0, 0, 0};
     effects::MonsterShot kind = effects::MonsterShot::none;
     int count = 0;
+    bool told = false;  // the server says where it lands (the spit's and the fire bolt's codes)
+    double born = 0;    // when it was first seen, and how far from it the hand it left was
+    double hand[3] = {0, 0, 0}, held_s = 0;  // and for how long it held it
   };
   std::unordered_map<int, MonsterFlight> monster_flights, monster_next;
   // The energy balls in flight (fly_orb), by entity: when each was first seen and last.
@@ -469,6 +473,7 @@ struct FxState {
     double born = 0, seen = 0;
   };
   std::unordered_map<int, OrbSeen> orbs;
+  CreatureState creatures;  // what their bodies are doing, and their globs in the air
   std::vector<MonsterFlight> monster_gone;
   struct MonsterSplash {
     double at[3] = {0, 0, 0};
@@ -624,6 +629,7 @@ struct FxFrame {
   std::vector<TrailPoint> trails;            // what is in flight this frame
   std::vector<TrailLine> trail_lines;        // the lines laid this frame
   std::vector<ge::render::Orb> orbs;         // the energy balls in the air
+  CreatureFrame creatures;                   // the creatures' attacks (creature_fx.hpp)
   std::vector<FlownCase> cases;              // the spent cases thrown this frame (shells.hpp)
   std::vector<ge::render::GasGlobe> globes;  // the blasts gone off under water this frame
   std::vector<std::array<double, 3>> gusts;  // the blasts that threw the smoke round them aside
@@ -751,6 +757,7 @@ inline int listed_model(std::span<const std::string> names, std::string_view nam
 // WHAT THE EFFECTS READ, wherever the game comes from: the listen server (`fx_scene`, off the
 // server's state and the view), or a demo or a server joined (demo_fx.hpp, off what was sent).
 struct FxModule;
+struct ClientModule;
 const FxModule& no_fx();
 
 struct FxScene {
@@ -768,8 +775,8 @@ struct FxScene {
   OwnBodyCut body{};
   std::span<const Missile> missiles;      // in flight now
   std::span<const sh::Vec3f> explosions;  // every one this map so far, in order
-  // Quake II's: each one's kind byte (q2_model_fx.hpp: its ball, light and specks; 0 not Quake
-  // II's), by index; shorter than `explosions` (or empty) where it is not known.
+  // Quake II's: each one's kind byte (q2_model_fx.hpp: its ball, light and specks), by index;
+  // Quake's own only for a spawn's burst (kSpawnBlast). 0, or shorter than `explosions`: not known.
   std::span<const uint8_t> explosion_codes;
   std::span<const Effect> effects;        // every temporary entity this map so far, in order
   std::span<const Blow> blows;            // a campaign's blows to the player this map so far
@@ -894,6 +901,8 @@ void round_line(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::V
                 FxFrame& out);
 // Where a line fired from `from` is seen to start: the drawn barrel's tip for the viewer's own.
 sh::Vec3f drawn_root(const FxState& s, const sh::Vec3f& from);
+// The same for anybody's: out of a monster's barrel that has just drawn its charge in.
+sh::Vec3f fired_root(const FxState& s, const sh::Vec3f& from, double t);
 // The held gun's barrel smoking a moment after it fired: `flashing` while its shot lights.
 void barrel_wisp(FxState& s, bool drawn, bool flashing, const double muzzle_m[3], double t,
                  FxFrame& out);
@@ -1132,12 +1141,21 @@ struct FxModule {
   // and lights of its own frame as the classic picture's meshes, read with the world when it is
   // the game loaded. Null, or a null answer: nothing of its to draw there.
   std::unique_ptr<WorldThings> (*make_things)(const ThingsRead& read) = nullptr;
+  // The game played with no client module at all: a server's program is the whole of its rules.
+  bool of_programs = false;
 };
+// A blast at `boom` (map units) burnt as the look of now burns one: its ball, its light, what it
+// throws and the crater it leaves; `says` what is left out and what it burns as.
+void burn_blast(const FxScene& l, FxState& s, const sh::Vec3f& boom, const BlastSays& says,
+                double t, FxFrame& out);
 std::span<const FxModule* const> fx_modules();
 // No game's own effects: every hook answers that the effect is not its own.
 const FxModule& no_fx();
 // The effects of game module `id` (a client module's id), or no_fx() when this build has none.
 const FxModule& fx_of(std::string_view id);
+// The effects of the game whose client module is `m`: by its id, or with none (null) the game
+// played off a server's program (FxModule::of_programs), else no_fx().
+const FxModule& fx_of(const ClientModule* m);
 // The effects of the game module a named effect's prefix names (`q3_railtrail`: "q3"), else
 // no_fx().
 const FxModule& fx_named_by(std::string_view name);

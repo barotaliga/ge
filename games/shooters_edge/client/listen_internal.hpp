@@ -69,6 +69,10 @@ constexpr float kListenSpeedJump = 0.8f;
 // kind it does not draw or bytes cut short. The explosion is Listen::explosions' already.
 bool arena_effect(std::span<const uint8_t> b, Effect& e);
 
+// A blast of Quake's kind `code` heard of at `at`: into Listen::explosions, a spawn's burst with
+// its kind beside it.
+void take_blast(Listen& l, const ge::shooter::Vec3f& at, int code);
+
 // A mod's named effect for the player (pointparticles, trailparticles; the events' `to` holds
 // slot 0): a classic name as the classic effect (its temporary entity's bytes read as a match's
 // are; an explosion into `explosions`), any other by its name, for the files' effect of it.

@@ -519,6 +519,7 @@ bool detail::world_models::body_pose(const WorldModels& m, const Placed& placed,
     frames_of(k, q2_cycled(placed, time_s), at, a, b, pose.f);
   else
     frames_of(k, placed, at, a, b, pose.f);
+  if (m.quiet_guns) without_flash(k, a, b);
   if (!k.held_at.empty()) {  // one still model, moved with its holder's frames
     pose.held = true;
     pose.in_hand.frame_a = a;

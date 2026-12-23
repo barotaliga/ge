@@ -123,6 +123,33 @@ TEST(largest_piece_keeps_the_body_and_drops_what_it_holds) {
   CHECK(ge::classic::largest_piece(one).indices == one.indices);
 }
 
+TEST(painted_flash_finds_the_piece_that_stands_out_on_one_frame) {
+  // The fixture body and a small triangle of its own, folded into a point's width but for one
+  // frame.
+  const mo::Model one = mo::sample_model();
+  const auto with_flash = [&](size_t shown) {
+    mo::Model m = one;
+    while (m.frames.size() < 5) m.frames.push_back(m.frames.back());
+    int files = 0;
+    for (const int v : one.source_vertex) files = std::max(files, v + 1);
+    for (uint32_t k = 0; k < 3; k++) {
+      m.st.insert(m.st.end(), {0.0f, 0.0f});
+      m.source_vertex.push_back(files + int(k));
+      m.indices.push_back(one.vertex_count() + k);
+      for (size_t f = 0; f < m.frames.size(); f++)
+        m.frames[f].positions.insert(m.frames[f].positions.end(),
+                                     {40 + float(k) * (f == shown ? 6.0f : 0.5f), 0, 0});
+    }
+    return m;
+  };
+  const ge::classic::PaintedFlash flash = ge::classic::painted_flash(with_flash(3));
+  CHECK(flash.frame == 3 && flash.ahead == 2);
+  const uint32_t n = one.vertex_count();
+  CHECK(flash.vertices == std::vector<uint32_t>({n, n + 1, n + 2}));
+  CHECK(ge::classic::painted_flash(with_flash(99)).frame == -1);  // never stands out
+  CHECK(ge::classic::painted_flash(one).frame == -1);             // one piece alone
+}
+
 TEST(without_arms_drops_what_reaches_ahead_or_swings_out_to_a_side) {
   // The fixture body with one more triangle placed by `at` on each frame: it goes when it stands
   // ahead and up on the standing frame, or out to a side and up on a frame the figure moves in;
