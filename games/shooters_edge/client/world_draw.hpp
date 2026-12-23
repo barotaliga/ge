@@ -150,6 +150,9 @@ void wave_clock(WorldDraw& w, double seconds);
 // The synth every world drawn gives its listener's room to (s_acoustics; client/room_ear.hpp);
 // null (the default) hears none.
 void hear_worlds_on(ge::audio::Synth* synth, const UnderEar* under = nullptr);
+// The synth `w`'s liquids sound on (acid_ear.hpp) in place of the rooms', at `volume` (a recording
+// turned into a film has its own); it must outlive the world.
+void hear_liquids(WorldDraw& w, ge::audio::Synth& synth, float volume);
 // With `on` the level is seen from above (the live map's fly-down, engine/overview/fly.hpp): the
 // ceilings and the sky faces over the rooms left out so the floors show, every leaf drawn.
 void from_above(WorldDraw& w, bool on);

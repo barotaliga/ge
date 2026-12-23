@@ -10,6 +10,7 @@
 #include "brush/app/material_draw.hpp"
 
 #include "brush/app/material_draw_internal.hpp"
+#include "brush/app/material_surface.hpp"
 
 namespace ge::brush::app {
 
@@ -177,6 +178,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
     return d.pipelines.at(pass.mirrored ? flipped(state) : state);
   };
   const uint32_t own_light = d.over ? uint32_t(OverColour::light) : 0;
+  const bool solid = d.over && view.surfaces && played && sm.surface >= 0;
   for (int s = 0; s < m.drawn(); ++s) {
     const Stage& stage = m.stages[size_t(s)];
     call.first_picture = shown(scene, unlit, stage.layers[0], sm.pictures[size_t(s)][0], seconds);
@@ -186,6 +188,12 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
           shown(scene, unlit, stage.layers[1], sm.pictures[size_t(s)][1], seconds);
     }
     StageRecord record = fill_stage(m, s, clock, scene.look, in_fog ? &fog : nullptr, &entity);
+    if (s == 0 && solid) {
+      call.second_picture = uint32_t(sm.surface);
+      record.combine = kCombineSurface;
+      record.layers[1] = record.layers[0];
+      record.warp[15] = float(kUnitM);
+    }
     StagePart parts[kStageParts];
     const int count = stage_parts(d.over, m, stage, parts, true);
     for (int p = 0; p < count; ++p) {

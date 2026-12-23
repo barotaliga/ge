@@ -65,4 +65,13 @@ TEST(words_go_to_the_player_aimed_at_and_to_the_last_attacker) {
   view.entities.clear();
   match.see(view, drawn, {}, 2200, true, nullptr);
   CHECK(match.aimed_at() == -1 && match.hurt_by() == 5);
+
+  // Whoever only watches has the scores beside the page of sides.
+  match.now.side_menu = true;
+  match.see(view, drawn, {}, 2300, true, nullptr);
+  CHECK(!match.now.board);
+  constexpr size_t kSide = 3;
+  view.player.persistant[kSide] = hud::kRtcwWatchers;
+  match.see(view, drawn, {}, 2400, true, nullptr);
+  CHECK(match.now.board && match.now.board_since == 2400);
 }
