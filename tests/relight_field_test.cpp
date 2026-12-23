@@ -4,21 +4,24 @@
 // whole. The field is the same to the byte whatever the worker count. With a lightmap to keep to,
 // the light comes out at its brightness. A body in the open names the lamp and one behind the wall
 // does not, and a body carried toward another light arrives there. Lamps the map names wrongly come
-// out of its lightmap as they were.
+// out of its lightmap as they were. Round a gentle bend the narrow faces share what the mood gave
+// them; a flat wall and a square corner keep theirs.
 //
 // ge:summary Tests for the light field: open, behind a wall, the edge, the mood, learning, bodies
 // ge:keywords test relight light-field build_field field_light shadow-edge penumbra mood light_body
-// ge:keywords carry_body learn_lamps determinism workers
+// ge:keywords carry_body learn_lamps share_round_bends determinism workers
 // ge:skill render testing
 #include "relight/field.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
 #include "bake/trace.hpp"
 #include "check.hpp"
 #include "core/libm/libm.hpp"
+#include "relight/bend.hpp"
 #include "relight/body.hpp"
 
 namespace {
@@ -254,6 +257,54 @@ TEST(lamps_learn_what_they_are_from_the_lightmap) {
     }
   }
   CHECK(off / n < 0.15);
+}
+
+// A wall of narrow faces, each `turn` radians on from the one before, 0.3 m wide with a corner at
+// each end of three rows. Face f's corners are nodes 6f to 6f+5, the far end's the odd ones.
+std::vector<rl::Node> bent_wall(int faces, double turn) {
+  std::vector<rl::Node> out;
+  double x = 0, z = 0;
+  for (int f = 0; f < faces; f++) {
+    const double c = ge::core::libm::cos(turn * f), s = ge::core::libm::sin(turn * f);
+    for (int row = 0; row < 3; row++)
+      for (const double along : {0.0, 0.3}) {
+        rl::Node n{};
+        n.p[0] = static_cast<float>(x + c * along);
+        n.p[1] = static_cast<float>(row) * 0.64f;
+        n.p[2] = static_cast<float>(z + s * along);
+        n.n[0] = static_cast<float>(-s);
+        n.n[2] = static_cast<float>(c);
+        out.push_back(n);
+      }
+    x += c * 0.3;
+    z += s * 0.3;
+  }
+  return out;
+}
+
+TEST(a_gentle_bend_shares_its_mood_and_a_corner_does_not) {
+  // Every other face was given twice its neighbour's light. The jump at the edge between faces f
+  // and f+1, at the middle row:
+  const auto jump = [](double turn, size_t workers) {
+    const std::vector<rl::Node> wall = bent_wall(8, turn);
+    std::vector<float> gain(wall.size());
+    std::vector<std::array<float, 3>> left(wall.size());
+    for (size_t i = 0; i < wall.size(); i++) {
+      gain[i] = i / 6 % 2 ? 1.0f : 2.0f;
+      left[i] = {gain[i], 0, gain[i]};
+    }
+    rl::share_round_bends(wall, 1.0, workers, gain, left);
+    double most = 0;
+    for (size_t f = 0; f + 1 < 8; f++) {
+      most = std::max(most, std::fabs(double{gain[f * 6 + 3]} - gain[f * 6 + 8]));
+      CHECK(near(left[f * 6 + 3][0], gain[f * 6 + 3], 1e-5));
+    }
+    return most;
+  };
+  CHECK(jump(0.2, 1) < 0.1);  // round a pipe: one light
+  CHECK_BITS(jump(0.2, 1), jump(0.2, 4));
+  CHECK_BITS(jump(0, 1), 1.0);          // a flat wall keeps what each part was given
+  CHECK_BITS(jump(1.5707963, 1), 1.0);  // so does a square corner
 }
 
 TEST(a_body_is_lit_by_the_lamps_it_sees) {

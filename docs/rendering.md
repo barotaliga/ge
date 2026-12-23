@@ -1488,7 +1488,8 @@ out at the pixel, every frame, from the lamps as they are now.
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
 - **The mood** (`Spec::mood`). 0, the default, is the lamps' own light. 1 holds the field to a
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
-  and the bounce the field's own.
+  and the bounce the field's own. The narrow flat faces of a curve share what each was given
+  (`relight/bend.hpp`), so a pipe reads as round; flat walls and square corners keep theirs.
 - **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
   bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
   Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives
