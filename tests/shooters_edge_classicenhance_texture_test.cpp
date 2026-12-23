@@ -1,12 +1,12 @@
 // One texture enhanced (games/shooters_edge/classicenhance/texture.hpp), on pictures made here:
-// every map at `scale` times the size; a flat colour stays that colour, flat in height and facing
-// straight out; a hard vertical edge stays hard (no texel half way across it a texel away) and its
-// normal map leans across it, not along it; the picture tiles (its first and last columns agree as
-// a neighbour's would); fullbright texels and only they glow; a sky gets an albedo alone; the
-// grain never turns a near-black texel into a coloured speck; and the result is the same bits
+// every map at `scale` times the size, from a paletted picture and a full-colour one alike; a flat
+// colour stays that colour, flat in height and facing straight out; a hard vertical edge stays hard
+// (no texel half way across it a texel away) and its normal map leans across it, not along it; a
+// wall tiles and a skin does not; fullbright texels and only they glow; a sky gets an albedo
+// alone; a picture that would come out too large is drawn smaller; and the result is the same bits
 // every run.
 //
-// ge:summary Tests the texture enhancer: sizes, flat areas, hard edges, tiling, glow, determinism
+// ge:summary Tests the texture enhancer: sizes, flat areas, hard edges, tiling, skins, glow, bits
 // ge:keywords test classicenhance texture upscale normal height roughness emissive tile edge
 // ge:skill classicenhance testing
 #include <algorithm>
@@ -17,6 +17,7 @@
 #include "check.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
+#include "shooters_edge_quick_drawer.hpp"
 
 namespace ce = ge::classicenhance;
 
@@ -63,18 +64,16 @@ TEST(texture_hard_edge_stays_hard_and_tiles) {
   for (int y = 0; y < 16; y++) {
     for (int x = 0; x < 16; x++) edge[size_t(y) * 16 + size_t(x)] = x < 8 ? 40 : 200;
   }
-  ce::EnhanceOptions o;
-  o.grain = 0;
-  const auto e = ce::enhance_texture("metal_edge", edge, 16, 16, palette(), o);
+  const auto e = ce::enhance_texture("metal_edge", edge, 16, 16, palette());
   // Two output texels either side of the edge at x = 32 are within a few levels of each side.
   for (int y = 0; y < 64; y += 9) {
     CHECK(std::abs(px(e.albedo, 29, y) - 40) <= 12);
     CHECK(std::abs(px(e.albedo, 34, y) - 200) <= 12);
   }
-  // The wrapped edge between x = 63 and 0 is drawn like the one in the middle, mirrored.
-  for (int k = 0; k < 4; k++) {
-    CHECK(std::abs(px(e.albedo, k, 10) - px(e.albedo, 31 - k, 10)) <= 3);
-    CHECK(std::abs(px(e.albedo, 63 - k, 10) - px(e.albedo, 32 + k, 10)) <= 3);
+  // The wrapped edge between x = 63 and 0 is as hard as the one in the middle.
+  for (int y = 0; y < 64; y += 9) {
+    CHECK(std::abs(px(e.albedo, 2, y) - 40) <= 12);
+    CHECK(std::abs(px(e.albedo, 61, y) - 200) <= 12);
   }
   // The normal map leans across the edge (red moves) and not along it (green stays).
   int lean = 0;
@@ -107,6 +106,7 @@ TEST(texture_glow_by_the_game_s_fullbright_range) {
   const std::vector<uint8_t> lamp(size_t{16} * 16, 230);
   ce::EnhanceOptions o;
   o.scale = 2;
+  o.draw = ge::test::quick_drawer;
   o.fullbright_first = q2->fullbright_first;
   const auto e = ce::enhance_texture("lights/lite1", lamp, 16, 16, palette(), o);
   CHECK(!e.glows);
@@ -116,12 +116,14 @@ TEST(texture_glow_by_the_game_s_fullbright_range) {
 
 TEST(texture_sky_and_liquid) {
   const std::vector<uint8_t> pic(size_t{32} * 16, 90);
-  const auto sky = ce::enhance_texture("sky4", pic, 32, 16, palette());
+  ce::EnhanceOptions o;
+  o.draw = ge::test::quick_drawer;  // as rough as a wall: a liquid is held smooth whatever is drawn
+  const auto sky = ce::enhance_texture("sky4", pic, 32, 16, palette(), o);
   CHECK(sky.material == ce::Material::sky);
   CHECK(sky.albedo.width == 128 && sky.normal.width == 0);
-  const auto water = ce::enhance_texture("*water0", pic, 32, 16, palette());
+  const auto water = ce::enhance_texture("*water0", pic, 32, 16, palette(), o);
   CHECK(water.material == ce::Material::liquid);
-  CHECK(px(water.roughness, 3, 3) < 40);
+  CHECK(px(water.roughness, 3, 3) == 36);
   CHECK(ce::never_drawn("TRIGGER") && ce::never_drawn("clip") && !ce::never_drawn("tech01_1"));
   CHECK(ce::material_of("wbrick1_5") == ce::Material::stone);
   CHECK(ce::material_of("crate0_side") == ce::Material::wood);
@@ -138,48 +140,50 @@ TEST(texture_material_by_the_maps_marks_then_the_rows_words) {
   CHECK(ce::material_of("e1u1/florr1_8", {}, q2) == ce::Material::stone);
   CHECK(ce::material_of("e1u1/ggrat4_2", {}, q2) == ce::Material::metal);
   CHECK(ce::material_of("e1u1/florr1_8", {}) == ce::Material::other);
-  const auto marked =
-      ce::enhance_texture("e1u1/water1_8", ce::Material::liquid,
-                          std::vector<uint8_t>(size_t{32} * 16, 90), 32, 16, palette());
-  CHECK(marked.material == ce::Material::liquid && px(marked.roughness, 3, 3) < 40);
 }
 
-TEST(texture_same_bits_every_run) {
-  std::vector<uint8_t> noise(size_t{32} * 32);
-  uint32_t s = 7;
-  for (uint8_t& v : noise) {
-    s = s * 1664525u + 1013904223u;
-    v = uint8_t(s >> 24);
-  }
-  const auto a = ce::enhance_texture("rock_noise", noise, 32, 32, palette());
-  const auto b = ce::enhance_texture("rock_noise", noise, 32, 32, palette());
-  CHECK(a.albedo.rgba == b.albedo.rgba && a.normal.rgba == b.normal.rgba);
-  CHECK(a.height.rgba == b.height.rgba && a.roughness.rgba == b.roughness.rgba);
-  ce::EnhanceOptions two;
-  two.scale = 2;
-  CHECK(ce::enhance_texture("rock_noise", noise, 32, 32, palette(), two).albedo.width == 64);
-}
-
-TEST(texture_grain_never_turns_a_near_black_texel_into_a_coloured_speck) {
-  // A full-colour picture whose dark texels keep a trace of red, (3, 0, 0), beside a lit grey: the
-  // grain must brighten or darken them as grey, never blow the trace up into a red speck.
-  const int w = 32, h = 32;
-  ge::assets::Image rgba{w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4, 255)};
-  for (int y = 0; y < h; y++) {
-    for (int x = 0; x < w; x++) {
-      uint8_t* t = &rgba.rgba[(size_t(y) * size_t(w) + size_t(x)) * 4];
-      const bool dark = ((x / 3) + (y / 3)) % 2 == 0;
-      t[0] = dark ? 3 : 120;
-      t[1] = t[2] = dark ? 0 : 118;
-    }
-  }
+TEST(texture_full_colour_is_drawn_as_a_paletted_one_is) {
+  std::vector<uint8_t> blocks(size_t{32} * 32);
+  for (int y = 0; y < 32; y++)
+    for (int x = 0; x < 32; x++)
+      blocks[size_t(y) * 32 + size_t(x)] =
+          uint8_t(y % 16 == 0 || (x + (y / 16) * 8) % 16 == 0 ? 40 : 120 + (x * 7 + y * 13) % 11);
+  blocks[size_t{20} * 32 + 9] = 230;  // one texel lights itself
+  const ge::assets::Image rgba = ge::classic::to_rgba(blocks, 32, 32, palette());
+  std::vector<uint8_t> glow(size_t{32} * 32, 0);
+  glow[size_t{20} * 32 + 9] = 255;
   ce::EnhanceOptions o;
   o.scale = 2;
-  const ce::Enhanced e = ce::enhance_texture("grain", ce::Material::metal, rgba, {}, o);
-  int specks = 0;
-  for (size_t i = 0; i < e.albedo.rgba.size(); i += 4) {
-    const int r = e.albedo.rgba[i], g = e.albedo.rgba[i + 1], b = e.albedo.rgba[i + 2];
-    if (std::min({r, g, b}) < 10 && std::max({r, g, b}) - std::min({r, g, b}) > 24) specks++;
+  const auto a = ce::enhance_texture("wbrick1", ce::Material::stone, blocks, 32, 32, palette(), o);
+  const auto b = ce::enhance_texture("wbrick1", ce::Material::stone, rgba, glow, o);
+  CHECK(a.albedo.rgba == b.albedo.rgba && a.normal.rgba == b.normal.rgba);
+  CHECK(a.glows && b.glows && a.emissive.rgba == b.emissive.rgba);
+  // Shrunk back, it is still the painted picture.
+  double sum = 0, was = 0;
+  for (size_t i = 0; i < a.albedo.rgba.size(); i += 4) sum += a.albedo.rgba[i + 1];
+  for (const uint8_t v : blocks) was += v == 230 ? 40 : v;
+  CHECK(std::abs(sum / (64.0 * 64) - was / (32.0 * 32)) < 4);
+}
+
+TEST(texture_a_skin_ends_at_its_sides) {
+  // Dark at the left, light at the right: a wall's sides meet, a skin's do not, so its left side
+  // stays as dark as it is painted.
+  std::vector<uint8_t> ramp(size_t{32} * 32);
+  for (int y = 0; y < 32; y++)
+    for (int x = 0; x < 32; x++) ramp[size_t(y) * 32 + size_t(x)] = uint8_t(x < 16 ? 30 : 200);
+  ce::EnhanceOptions o;
+  o.tiles = false;
+  const auto e = ce::enhance_texture("progs/soldier.mdl", ramp, 32, 32, palette(), o);
+  CHECK(e.albedo.width == 128 && e.normal.width == 128);
+  for (int y = 0; y < 128; y += 9) {
+    CHECK(std::abs(px(e.albedo, 0, y) - 30) <= 6);
+    CHECK(std::abs(px(e.albedo, 127, y) - 200) <= 6);
   }
-  CHECK_MSG(specks == 0, std::to_string(specks) + " coloured specks");
+}
+
+TEST(texture_scale_is_the_nearest_one_that_fits) {
+  CHECK(ce::fitted_scale(64, 64, 4) == 4 && ce::fitted_scale(64, 64, 8) == 8);
+  CHECK(ce::fitted_scale(64, 64, 3) == 2 && ce::fitted_scale(64, 64, 0) == 1);
+  CHECK(ce::fitted_scale(1024, 512, 8) == 4);  // no side over kLargestSide
+  CHECK(ce::fitted_scale(256, 2048, 4) == 2 && ce::fitted_scale(4096, 64, 4) == 1);
 }

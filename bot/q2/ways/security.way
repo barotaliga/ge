@@ -1,0 +1,4 @@
+# security: the buttons, keys and triggers that open the way, in order, and the way out.
+button 636 576 203   # clears the wall at -192 672 240, clears the wall at 576 672 240
+trigger 200 816 240  # clears the wall at -192 672 240, clears the wall at 576 672 240
+exit 192 -276 294    # to jail3

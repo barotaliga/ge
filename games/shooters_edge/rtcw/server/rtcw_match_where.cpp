@@ -10,7 +10,6 @@
 #include <cstdlib>
 #include <limits>
 
-#include "gen3/space.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 
@@ -96,7 +95,7 @@ int32_t rtcw_match_place_of(const RtcwGameRules& r, int slot) {
   for (const RtcwNamedPlace& place : r.match.named) {
     ++number;
     const float away = sh::length(place.at - from);
-    if (away >= nearest || !ge::gen3::space_sees(r.space, from, place.at)) continue;
+    if (away >= nearest || !rtcw_sees(r.game.sight, from, place.at)) continue;
     nearest = away;
     found = number;
   }

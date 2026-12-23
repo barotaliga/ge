@@ -266,6 +266,20 @@ TEST(a_run_off_a_step_whose_flight_lands_in_the_lava_is_braked_in_time) {
   CHECK(sb::fall_into_harm(b.sv, top, {360, 0, 0}, 80, -1));
 }
 
+TEST(lava_far_down_a_pit_is_seen_from_the_lip) {
+  // Lava 400 under the walkway and its bed 700 (mintro's): a run at the lip is braked all the same.
+  Bench b;
+  sh::Brush lava = box({0, -1024, -700}, {512, 1024, -400});
+  lava.contents = sh::kContentsLava;
+  b.start({box({-1024, -1024, -64}, {0, 1024, 0}), box({-1024, -1024, -764}, {1024, 1024, -700}),
+           lava});
+  const sb::NavGraph g = graph({{16, 0, -676}, {-600, 0, 24}}, {});
+  sh::MoveCmd c = keys(90, 0, 0);
+  const sb::BrinkGuard run = sb::brink_guard(b.sv, g, -1, {-40, 0, 24}, {320, 0, 0}, c, true);
+  CHECK_MSG(run.changed && c.side < 0,
+            "a run at a lip over lava 400 down was not braked (kDeep in brink.cpp)");
+}
+
 TEST(a_run_off_a_step_that_lands_on_a_wide_one_is_left_alone) {
   // A wide lower step (256 across): the flight lands at ~150 and its run on stops short of the lip.
   Bench b;

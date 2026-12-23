@@ -1,0 +1,4 @@
+# base1: the buttons, keys and triggers that open the way, in order, and the way out.
+button -2016 1536 80   # starts the platform at -2056 1536 -24
+button -1844 1536 136  # opens the door at -1774 1536 162
+exit -1776 1544 4      # to base2

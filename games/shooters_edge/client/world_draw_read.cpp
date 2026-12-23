@@ -26,6 +26,7 @@
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/sky_box.hpp"
+#include "brush/app/sky_moods.hpp"
 #include "brush/app/world_rays.hpp"
 #include "brush/light_probe.hpp"
 #include "brush/map.hpp"
@@ -55,7 +56,6 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
-#include "shooters_edge/classic/enhance/upscalers.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/own_items.hpp"
@@ -82,27 +82,48 @@ using namespace detail::world_draw;
 
 namespace {
 
-// Where the enhanced textures are read from: the pack's cache folder, and the folder in it the
-// upscaler of r_upscaler fills (enhance/upscalers.hpp).
-struct TexturesRead {
-  std::filesystem::path cache;
-  std::string_view drawn_by;
-};
-
-// The pack's textures as classic-enhance left them in its cache (`user` a TexturesRead):
+// The pack's textures as classic-enhance left them in its cache (`user` its folder's path):
 // upscaled, with their glow; the map's own where the cache has none.
 bool from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
                 std::span<const uint8_t> /*indexed*/, std::span<const uint8_t> /*palette*/,
                 std::vector<uint8_t>* rgba) {
-  const auto& from = *static_cast<const TexturesRead*>(user);
-  return ge::classic::cached_texture(from.cache, name, w, h, rgba, from.drawn_by);
+  const auto& from = *static_cast<const std::filesystem::path*>(user);
+  return ge::classic::cached_texture(from, name, w, h, rgba);
 }
 
 // Their relief (normal, height, roughness) beside them, for the modern look to light them by.
 bool surface_from_cache(void* user, std::string_view name, uint32_t w, uint32_t h,
                         std::vector<uint8_t>* rgba) {
-  const auto& from = *static_cast<const TexturesRead*>(user);
-  return ge::classic::cached_surface(from.cache, name, w, h, rgba, from.drawn_by);
+  const auto& from = *static_cast<const std::filesystem::path*>(user);
+  return ge::classic::cached_surface(from, name, w, h, rgba);
+}
+
+// THE SKY THE MAP STANDS UNDER in the modern look (brush/app/sky_moods.hpp): the mood `word`
+// (r_skies_pick) names, else its own game's row for it, else one dealt to suit its sky's colours.
+void read_map_sky(WorldRead& r, const std::string& map, const GameAdapter& game,
+                  const std::string& word) {
+  std::span<const ge::brush::SkyRow> rows;
+  for (const ClientModule* m : client_modules()) {
+    if (m->sky_rows == nullptr || m->adapter == nullptr || m->adapter().game != game.game) continue;
+    rows = m->sky_rows();
+    r.sky_rows = true;
+  }
+  r.sky = ba::pick_sky(r.scene.sky_colours, map);
+  r.classic = r.sky;
+  if (ba::dark_sky(r.sky)) ba::night_over(r.classic, map);
+  const ba::SkyMood* mood = word == "auto" ? nullptr : ba::mood_named(word);
+  if (mood == nullptr && word != "auto")
+    ge::core::output::status("shooters_edge: r_skies_pick " + word +
+                             " names no sky; next: set it to auto or one of " + ba::mood_list());
+  const ge::brush::SkyRow row =
+      mood == nullptr ? ge::brush::row_for(rows, map) : ge::brush::SkyRow{};
+  if (mood == nullptr) mood = ba::mood_named(row.mood);
+  if (mood == nullptr) mood = ba::mood_named(ba::mood_for(r.sky, map));
+  r.own = ba::mood_over(r.sky, *mood);
+  r.land = row.land.empty() ? mood->land : row.land;
+  ba::with_type(r.sky, r.own.type);  // the server's hour keeps the mood's air
+  r.night = r.sky;
+  ba::night_over(r.night, map);
 }
 
 // The box's pictures in the game's own colours, for the software look: read where all six are there
@@ -288,7 +309,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // The enhanced cache, when this pack's were enhanced (the in-game menu's ENHANCE): keyed by the
   // packs' bytes, looked up once for the textures, the rebake and the skins.
   const bool any = picture.ce.textures || picture.ce.rebake || picture.ce.models;
-  const std::filesystem::path cache = any ? content_cache(files) : std::filesystem::path{};
+  std::filesystem::path cache = any ? content_cache(files) : std::filesystem::path{};
   // The map's light rebaked into the cache too (r_rebake: its lightmaps stage; the modern look adds
   // its bounce under the live lights), on a thread of its own: taken once the map is read.
   const bool modern = look::look_of(picture) != look::Look::classic;
@@ -333,21 +354,14 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->models = start_models(files, model_palette, load, game);
   r->models_cache = load.cache;
   r->listed = models.names.size();
-  // r_textures_upscale: the enhanced textures, as r_upscaler's upscaler drew them.
-  const ge::classic::UpscalerRow& upscaler = ge::classic::upscaler_row(picture.ce.upscaler);
-  TexturesRead textures_read{cache, upscaler.folder};
+  // r_textures_upscale: the enhanced textures.
   ba::TextureSource source;
   if (picture.ce.textures && !cache.empty()) {
     source.replace = from_cache;
     source.surface = surface_from_cache;
-    source.user = &textures_read;
+    source.user = &cache;
     ge::core::output::status("shooters_edge: the enhanced textures from " +
-                             (cache / upscaler.folder).string());
-    if (ge::classic::draws_apart(upscaler) &&
-        ge::classic::recorded_key(cache, std::string(upscaler.folder)).empty())
-      ge::core::output::status(
-          "shooters_edge: r_upscaler " + std::to_string(upscaler.value) +
-          ": its textures are not all made yet; the others are drawn. next: type enhance");
+                             (cache / "textures").string());
   }
   // The map's textures as the game's adapter reads them.
   part.begin(read_zone(1));
@@ -368,6 +382,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   ba::MaterialLook material_look =
       q3_material_look(picture.q3fx, look::lights_coloured(picture, ge::brush::Family::v46));
   material_look.mist_as_shown = map_game.game != nullptr && map_game.game->mist_as_shown;
+  material_look.sky_as_shown = map_game.game != nullptr && map_game.game->sky_as_shown;
   r->materials = read_materials(files, map.name, map.file,
                                 look::look_of(picture) == look::Look::classic && !foreign,
                                 picture.q3fx.flame_pace, material_look, &map_game);
@@ -464,10 +479,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // A Quake II map's sky is its box: our sky's style is picked by what the box shows.
   if (r->scene.map.family == ge::brush::Family::v38 && r->scene.sky_box_face > 0)
     r->scene.sky_colours = ba::sky_box_colours(r->scene);
-  r->sky = ba::pick_sky(r->scene.sky_colours, map.name);
-  r->night = r->sky;
-  ba::night_over(r->night, map.name);
-  r->dark = ba::dark_sky(r->sky);
+  read_map_sky(*r, map.name, map_game, picture.skies_pick);
   r->water_lit = double(game.game->water_lit);
   r->top_y = r->scene.maxs[1];
   if (r->materials && !by_materials)  // what lights those things where the map stores no grid
@@ -480,14 +492,16 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     materials_area_fogs(*r->materials,
                         picture.ce.fog_areas && look::look_of(picture) != look::Look::classic);
   if (r->materials &&
-      !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error, make_things,
+      !read_materials_scene(*r->materials, files, r->scene.map, r->own, error, make_things,
                             models.figures, models.listed.empty() ? models.names : models.listed,
                             picture.ce.models ? &cache : nullptr, r->own_items, r->own_weapons)) {
     error = "the map " + map.name + " cannot be drawn by its materials: " + error;
     return nullptr;
   }
   bool known = true;
-  r->far_kind = ba::far_land_for(r->sky, map.name, picture.far_land, &known);
+  r->far_kind = ba::far_land_for(
+      r->own, map.name, picture.far_land == "auto" ? r->land : std::string_view(picture.far_land),
+      &known);
   if (!known) {
     ge::core::output::status("shooters_edge: r_farland " + picture.far_land +
                              " names no far land; next: set it to auto, off or a kind its help "
@@ -501,7 +515,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     // no land under it): read for any other picture, it waits for a frame that draws it.
     r->far_later = look::look_of(picture) == look::Look::classic ||
                    !look::far_land_at(look::custom_stops(picture).skies) ||
-                   (r->materials && materials_read_own_sky(*r->materials));
+                   (r->materials && !r->sky_rows && materials_read_own_sky(*r->materials));
     if (!r->far_later) r->far_build.start(*r->far_kind, r->far_site);
   }
   part.begin(read_zone(4));  // the light probe and the world's ray tracer

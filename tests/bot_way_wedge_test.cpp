@@ -1,0 +1,201 @@
+// What lets him go on when something holds him up (bot/brain/way_hands.cpp `unwedge` and
+// `way_closed_floors`, bot/brain/pilot_movers.cpp `pillar_by`): bodies he is wedged by are gone
+// round, a corner with one way out is left by it, a slid leaf's edge is nowhere to stand, and a
+// raised lift is stepped round like a pillar.
+//
+// ge:summary Coming free of bodies, corners, leaves and raised lifts
+// ge:keywords unwedge wedged corner body leaf pillar way_closed_floors pillar_by test
+// ge:skill shooterbots bots testing
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "bot/brain/map_nav.hpp"
+#include "bot/brain/pilot_movers.hpp"
+#include "bot/brain/way_gates.hpp"
+#include "bot/brain/way_through.hpp"
+#include "check.hpp"
+#include "shooter_loop_bench.hpp"
+
+namespace sb = ge::shooterbots;
+namespace sh = ge::shooter;
+namespace lb = ge::test::loop;
+
+namespace {
+
+struct View {
+  explicit View(const sh::Server& server) : sv(server) {}
+  const sh::Server& sv;
+  sh::RulesWorld world;
+  std::vector<std::string> models{""}, sounds{""};
+  std::string map_name = "test";
+};
+
+// Him at the origin on an open floor with `walls` (pairs of corners) round him, and a body more.
+struct Floor {
+  lb::Bench bench;
+  std::unique_ptr<View> view;
+  std::unique_ptr<sb::Fighter> f = std::make_unique<sb::Fighter>();
+  int body = 0;
+  explicit Floor(const std::vector<sh::Vec3f>& walls) {
+    std::vector<sh::Brush> solids{lb::box({-1024, -1024, -64}, {1024, 1024, 0})};
+    for (size_t i = 0; i + 1 < walls.size(); i += 2)
+      solids.push_back(lb::box(walls[i], walls[i + 1]));
+    bench.start(solids);
+    body = sh::spawn_edict(bench.sv);
+    view = std::make_unique<View>(bench.sv);
+    sh::Edict& me = bench.ent(1);
+    me.origin = {0, 0, 24};
+    me.mins = sh::kPlayerMins;
+    me.maxs = sh::kPlayerMaxs;
+    me.health = 100;
+    me.flags |= sh::kFlagOnGround;
+  }
+};
+
+// Nodes joined by walks in a row, each way.
+sb::NavGraph row(const std::vector<sh::Vec3f>& at) {
+  sb::NavGraph g;
+  for (size_t i = 0; i < at.size(); i++) {
+    sb::NavNode n;
+    n.origin = at[i];
+    n.first_link = static_cast<int32_t>(g.links.size());
+    for (const int d : {-1, 1}) {
+      const int to = static_cast<int>(i) + d;
+      if (to < 0 || to >= static_cast<int>(at.size())) continue;
+      sb::NavLink l;
+      l.to = to;
+      g.links.push_back(l);
+      n.links++;
+    }
+    g.nodes.push_back(n);
+  }
+  return g;
+}
+
+}  // namespace
+
+TEST(a_body_that_holds_him_up_is_gone_round_until_it_moves) {
+  Floor x({});
+  sh::Edict& b = x.bench.ent(x.body);
+  b.origin = {33, 0, 24};
+  b.mins = sh::kPlayerMins;
+  b.maxs = sh::kPlayerMaxs;
+  b.solid = sh::kSolidBbox;
+  b.health = 100;
+  sb::MapNav nav;
+  nav.graph = row({{0, 0, 24}, {32, 0, 24}, {64, 0, 24}, {96, 0, 24}});
+  sb::WayThrough way;
+  sb::Wedge w;
+  const sb::BotView s(*x.view);
+  sh::MoveCmd cmd;
+  cmd.forward = 400;
+  sb::unwedge(w, *x.f, s, 1, 0.1, cmd, false, &way);
+  sb::unwedge(w, *x.f, s, 1, 2, cmd, false, &way);
+  CHECK(way.bodies.empty());  // not at once: a shove may do
+  cmd = {};
+  cmd.forward = 400;
+  sb::unwedge(w, *x.f, s, 1, 4, cmd, false, &way);
+  CHECK_MSG(way.bodies.size() == 1, "a body he was wedged by for 3 s was not noted (unwedge)");
+  sb::way_closed_floors(way, nav, s);
+  CHECK_MSG(!way.closed_shut.empty(),
+            "the walk through the body was left open (way_closed_floors)");
+  b.origin.x += 200;  // it walks off: the way is open again
+  sb::way_closed_floors(way, nav, s);
+  CHECK(way.bodies.empty() && way.closed_shut.empty());
+}
+
+TEST(a_corner_with_one_way_out_is_left_by_it) {
+  // Walls to the east, north and south of him: only west is open, and he presses east.
+  Floor x(
+      {{17, -128, 0}, {64, 128, 128}, {-64, 17, 0}, {17, 64, 128}, {-64, -64, 0}, {17, -17, 128}});
+  sb::Wedge w;
+  const sb::BotView s(*x.view);
+  bool west = false;
+  for (int i = 0; i < 20; i++) {
+    sh::MoveCmd cmd;  // facing east
+    cmd.forward = 400;
+    sb::unwedge(w, *x.f, s, 1, 0.1 + i, cmd);
+    west = west || cmd.forward < -300;
+  }
+  CHECK_MSG(west, "wedged with both sides shut, he never tried the way behind him (unwedge)");
+}
+
+TEST(a_leaf_open_for_good_shuts_the_floor_a_body_would_overlap_it_on) {
+  Floor x({});
+  sh::Edict& leaf = x.bench.ent(x.body);
+  leaf.origin = {0, 64, 0};  // slid aside from where it spawned, and still
+  leaf.absmin = {24, 8, 0};
+  leaf.absmax = {40, 128, 128};
+  sb::MapNav nav;
+  // The middle node stands 8 clear of the leaf's end, half his body's width over it; the row past
+  // it does not.
+  nav.graph = row({{0, 0, 24}, {32, 0, 24}, {64, 0, 24}});
+  sb::WayThrough way;
+  way.leaves.push_back({x.body, {}, false, false, {}, {}});
+  sb::way_closed_floors(way, nav, sb::BotView(*x.view));
+  CHECK_MSG(way.closed_shut.size() == 2,
+            "a node a slid leaf's edge overlaps a body on was left open (way_closed_floors)");
+  nav.graph = row({{0, -8, 24}, {32, -8, 24}, {64, -8, 24}});  // 16 clear of it: a way past
+  way.leaves[0].known = false;
+  way.leaves[0].links.clear();
+  way.leaves[0].froms.clear();
+  sb::way_closed_floors(way, nav, sb::BotView(*x.view));
+  CHECK(way.closed_shut.empty());
+}
+
+TEST(a_raised_lift_a_few_units_over_the_way_is_stepped_round) {
+  const sh::BrushModel model;
+  sb::NavGraph g = row({{0, 0, 24}, {32, 0, 24}});
+  sb::NavMover lift;
+  lift.ent = 5;
+  lift.model = &model;
+  lift.absmin = {-64, 10, -120};
+  lift.absmax = {96, 138, 0};  // sunk: its top is the floor the nodes were laid on
+  g.movers.push_back(lift);
+  sb::Pilot p;
+  p.g = &g;
+  sb::PilotSense s;
+  const std::vector<sh::Brush> floor{lb::box({-1024, -1024, -64}, {1024, 1024, 0})};
+  const sh::HullData point = sh::build_point_hull(floor);
+  const sh::HullData clip = sh::build_box_hull(floor, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-1024, -1024, -64};
+  world.solids[0].maxs = {1024, 1024, 0};
+  world.count = 1;
+  s.world = &world;
+  std::vector<sb::NavMover> now{lift};
+  s.movers = now;
+  CHECK(length(sb::pilot_parts::pillar_by(p, s, lift, 0, 1)) == 0);  // at rest: nothing in the way
+  now[0].absmin.z += 120;
+  now[0].absmax.z += 120;
+  const sh::Vec3f by = sb::pilot_parts::pillar_by(p, s, lift, 0, 1);
+  CHECK_MSG(by.x == 0 && by.y < -5 && by.y > -16,
+            "a raised lift 6 units over the way was not stepped round to the side (pillar_by)");
+  now[0].absmin.y -= 40;  // well over it: no step aside clears it
+  CHECK(length(sb::pilot_parts::pillar_by(p, s, lift, 0, 1)) == 0);
+}
+
+TEST(a_wall_put_up_across_the_way_shuts_it_and_is_its_buttons_door) {
+  Floor x({});
+  x.view->models.push_back("*7");
+  sb::NavGraph g = row({{0, 0, 24}, {32, 0, 24}, {96, 0, 24}, {128, 0, 24}});
+  sb::WayThrough way;
+  way.steps.emplace_back();
+  way.raised.push_back({"*7", {0}});
+  sb::way_raised_walls(way, *x.f, g, sb::BotView(*x.view));
+  CHECK_MSG(way.locked.empty() && way.raised.size() == 1, "a wall that is off was taken for shut");
+  sh::Edict& wall = x.bench.ent(x.body);
+  wall.modelindex = static_cast<int>(x.view->models.size()) - 1;
+  wall.absmin = {60, -128, 0};
+  wall.absmax = {68, 128, 128};
+  sb::way_raised_walls(way, *x.f, g, sb::BotView(*x.view));
+  CHECK(way.raised.empty());
+  CHECK_MSG(way.locked.size() == 1 && way.locked[0] == x.body,
+            "a wall seen standing up joined no locked doors (way_raised_walls)");
+  CHECK_MSG(way.crossings.size() == 2, "the walk through it is not shut each way, and only that");
+  CHECK_MSG(way.steps[0].doors.size() == 1,
+            "the step that put it up does not know it for its door");
+}

@@ -11,7 +11,7 @@ room's answers alone (`docs/clean-room/lamp-glows/`); nothing of the module that
 
 **The games.** Each one's client is under the GPL, so connecting it is a session of that licence:
 Return to Castle Wolfenstein draws its lamps through it (row M77fk, done), Quake, Quake II and
-Quake III Arena are row M77fo.
+Quake III Arena had it for a day and are without it on the owner's word (row M77fo).
 
 **The pictures.** `gpu-glows` draws a street of its own, as the engine's labs of light do: the engine
-can read no game's map. M77fk pictured it on real maps; M77fo owes its games'.
+can read no game's map. M77fk pictured it on real maps.

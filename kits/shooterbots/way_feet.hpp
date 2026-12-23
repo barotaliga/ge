@@ -34,6 +34,7 @@ struct WayKeys {
   float yaw = 0, pitch = 0;  // degrees, pitch down
   float ahead = 0;           // -1..1 of his full speed, the way he looks; under 0 backwards
   float side = 0;            // the same to his right
+  bool sprint = false;       // the two are of his leaping speed (`WayWalker::leap`), not his run
   bool jump = false;
   bool low = false;
 };
@@ -57,9 +58,9 @@ class WayFeet {
  private:
   enum class Phase : uint8_t { go, back, run, air, hold };
   [[nodiscard]] bool reached(const WaySelf& self) const;
-  [[nodiscard]] float rest_to_turn(ge::shooter::Vec3f at) const;
+  [[nodiscard]] float rest_to_leap(ge::shooter::Vec3f at, float speed) const;
   void advance(const WaySelf& self);
-  [[nodiscard]] Vec3f push(Vec3f to, float speed, const WaySelf& self) const;
+  [[nodiscard]] Vec3f push(Vec3f to, float speed, const WaySelf& self, float full) const;
   void toward(Vec3f to, float speed, const WaySelf& self, WayKeys& keys) const;
   void leap(const WaySelf& self, float seconds, WayKeys& keys);
   void ladder(const WaySelf& self, WayKeys& keys);

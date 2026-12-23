@@ -1,0 +1,5 @@
+# base3: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger -184 -468 -236  # blows the wall open at -176 -312 -204
+button -544 -314 -257   # opens the door at -416 -320 -364, opens the door at -416 -320 -298
+button 127 1944 -849    # opens the door at 128 1876 -824
+exit 132 1872 -976      # to train

@@ -167,7 +167,8 @@ void hop_land_side(Pilot& p, const PilotSense& s, float err, float vh, float spe
 
 // THE RUN-UP AND THE JUMP (pilot_jump.cpp).
 void missed_jump(Pilot& p, NavExtraLink j);
-bool over_harm(const NavGraph& g, Vec3f S, Vec3f T);  // its way over lava or slime
+// Its way over lava or slime, however far under.
+bool over_harm(const NavGraph& g, const MoveWorld* world, Vec3f S, Vec3f T);
 float flip_lead_s(const Pilot& p);
 // About to land at `B` from a jump, well off the way to the next jump's far side `next`: true with
 // the braking keys pressed early enough to bite at the touchdown (a person lands on a narrow ledge
@@ -185,6 +186,11 @@ float lip_crossing(const MoveWorld& world, Vec3f o, float vh, float way);
 void strafe_across(Pilot& p, float vh, float off, Want& w, float dt);
 bool lip_ahead(const MoveWorld& world, Vec3f o, Vec3f v, int msec);
 bool deep_drop_here(const Pilot& p, const PilotSense& s);
+// The wait for a moving platform the route jumps onto: at the jump's run-up, the view down it, so
+// that he goes when it stops (it stands there for a second or two).
+void await_platform(const Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, int msec,
+                    Want& w);
+
 bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Want& w, Vec3f& target,
                    const char*& because, bool flip = false, int msec = 13, bool plain = false,
                    bool still = false);

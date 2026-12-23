@@ -1,13 +1,16 @@
 // The way through's exits kept shut (way_exits.hpp).
 //
 // ge:summary Exits shut to his routes: links into a level change's box until it is the step
-// ge:keywords way_exit_links way_shut_exits exit changelevel trigger crossing early-exit route
+// ge:keywords way_exit_links way_fall_exits way_shut_exits exit changelevel trigger crossing
+// ge:keywords early-exit shaft way_ride_triggers ride route
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp
 #include "bot/brain/way_exits.hpp"
 
 #include <algorithm>
 #include <cstddef>
+
+#include "bot/brain/pilot_movers.hpp"
 
 namespace ge::shooterbots {
 
@@ -66,6 +69,62 @@ void way_exit_links(WayThrough& w, const NavGraph& g) {
               {static_cast<int32_t>(li), static_cast<int32_t>(a), static_cast<int32_t>(k)});
       }
     }
+  }
+}
+
+void way_fall_exits(WayThrough& w, const NavGraph& g, const ge::ai::Search& reach) {
+  for (WayStep& st : w.steps) {
+    if (st.kind != WayKind::exit || (st.node >= 0 && !st.reach_in)) continue;
+    float best = 0;
+    int32_t lands = -1;
+    for (size_t a = 0; a < g.nodes.size(); a++) {
+      const NavNode& n = g.nodes[a];
+      if (!reach.reached(static_cast<int32_t>(a)) || n.origin.z - kBelow < st.hi.z) continue;
+      for (int32_t j = 0; j < n.links; j++) {
+        const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(j)];
+        const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
+        // He falls straight down where he lands: there his box meets the exit's.
+        if (l.kind != NavKind::drop || to.z + kAbove > st.lo.z ||
+            !in_box({to.x, to.y, st.lo.z}, st.lo, st.hi))
+          continue;
+        const float dx = to.x - (st.lo.x + st.hi.x) * 0.5f;
+        const float dy = to.y - (st.lo.y + st.hi.y) * 0.5f;
+        const float d = dx * dx + dy * dy;  // the middle of it, clear of its edges
+        if (lands < 0 || d < best) {
+          best = d;
+          lands = l.to;
+        }
+      }
+    }
+    if (lands < 0) continue;
+    st.node = lands;
+    st.reach_in = false;
+  }
+}
+
+void way_ride_triggers(WayThrough& w, const NavGraph& g) {
+  for (WayStep& st : w.steps) {
+    if (st.kind != WayKind::trigger) continue;
+    if (st.node >= 0 && in_box(g.nodes[static_cast<size_t>(st.node)].origin, st.lo, st.hi))
+      continue;
+    int32_t gets_off = -1;
+    for (size_t a = 0; a < g.nodes.size() && gets_off < 0; a++) {
+      const NavNode& n = g.nodes[a];
+      for (int32_t j = 0; j < n.links && gets_off < 0; j++) {
+        const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(j)];
+        if (l.kind != NavKind::ride || n.stop < 0) continue;
+        const NavMover* m = pilot_parts::mover_of(g.movers, l.mover);
+        // The next stop alone: past it the ride is no straight line.
+        if (m == nullptr || m->stops.empty() ||
+            l.stop != static_cast<int32_t>((static_cast<size_t>(n.stop) + 1) % m->stops.size()))
+          continue;
+        const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
+        if (sweeps(n.origin, to, st.lo, st.hi)) gets_off = l.to;
+      }
+    }
+    if (gets_off < 0) continue;
+    st.node = gets_off;
+    st.reach_in = false;
   }
 }
 

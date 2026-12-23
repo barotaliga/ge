@@ -197,6 +197,13 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_farland: the land round the map seen over its walls from high up (render/far_land.hpp):
   // auto (a kind dealt to suit the map's sky), off, or a kind's name; read when the world is made.
   std::string far_land = "auto";
+  // r_skies_pick: the sky the map stands under in the modern look (brush/app/sky_moods.hpp): auto
+  // (the map's own row, or one dealt to suit its sky) or a mood's name; read when the world is
+  // made.
+  std::string skies_pick = "auto";
+  // r_skies_airliners: how many airliners fly over at once with their trails (render/aircraft.hpp);
+  // none by default, as no classic world has them.
+  int airliners = 0;
   // r_player_model: the figure Quake's players are drawn as: classic (the game's own) or one of
   // ours by name (shooters_edge/classic/own_figure.hpp); read when the world is made.
   std::string player_model = "classic";
@@ -227,9 +234,6 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_dynamic: the moment's lights (a muzzle's flash, a rocket's glow, an explosion) light the
   // walls and the models; off, none do.
   bool dynamic = true;
-  // r_lamp_glows (classic/lamp_glows_cvar.hpp, only in the games that ask for it): the map's lamps
-  // glow to the eye. Off by default; the modern look.
-  bool lamp_glows = false;
   // gl_flashblend (Quake's own, shooters_edge/classic/flash_blend.hpp): each of the moment's lights
   // drawn as a glowing disc turned to the eye, the walls, doors and lifts left unlit by it (the
   // figures still take it). Either look.

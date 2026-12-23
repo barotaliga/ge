@@ -17,6 +17,7 @@
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
+#include "shooters_edge/q3/client/q3_skies.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
@@ -62,6 +63,7 @@ const ClientModule q3_client_module{
     .live_eye = &Q3DemoEyes::live_eye,
     .effects_frame = &q3_effects_frame,
     .adapter = &q3_adapter,
+    .sky_rows = &q3_sky_rows,
     .demo_weapon = &q3_demo_weapon,
     .frame_things = &frame_things,
     .view_between = &q3_view_between,

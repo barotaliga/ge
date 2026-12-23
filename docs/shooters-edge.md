@@ -2122,7 +2122,11 @@ refreshes, ENTER runs `connect <address>`. Four filters, each a key on the page 
 the player's config (M18q3a): F hides full servers (`sb_hidefull`), E empty ones (`sb_hideempty`),
 M steps through the modes the answers name (`sb_mode`), P through the ping bounds 50, 100, 150 and
 250 ms (`sb_maxping`); the title row says which are on and how many they hide, and a list they
-empty says so. Our server's info carries what a browser lists: `map`,
+empty says so. A game with marks of its own hands its filters in beside its server query
+(`ServerAsks::filters`, `net/server_asks.hpp`; none by default): each is on a word its servers
+answer with and kept in the game's own setting, the keys 1 to 9 step them, and they are said and
+counted with the four. A game that draws the page by itself reads them (`ServersPage::filters`,
+`filter_words`) and presses one with `ServersPress::filter` and its place in the list. Our server's info carries what a browser lists: `map`,
 `deathmatch`, `teamplay` and `coop` when set, `skill` where monsters play it, `needpass` when a
 password is set. `connect` takes a host name as well as an address.
 

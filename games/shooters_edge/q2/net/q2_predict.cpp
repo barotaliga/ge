@@ -74,6 +74,8 @@ gc::Q2Trace mover_trace(void* ctx, sh::Vec3f start, sh::Vec3f mins, sh::Vec3f ma
     const float f = shooters_edge::server::sweep_box(start, end, mins, maxs, b.lo, b.hi, n);
     if (f < 0) continue;
     if (f == 0) best.start_solid = true;
+    // Held inside it, with no face met: solid all the way, as the server's trace says.
+    if (f == 0 && n.x == 0 && n.y == 0 && n.z == 0) best.all_solid = true;
     if (f >= best.fraction) continue;
     best.fraction = f;
     best.end = start + (end - start) * f;

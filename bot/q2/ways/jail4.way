@@ -1,0 +1,4 @@
+# jail4: the buttons, keys and triggers that open the way, in order, and the way out.
+button 192 -1536 -58   # opens the door at 192 -1408 -360
+button 188 -1536 -592  # opens the door at 192 -1408 -360
+exit -192 -2584 36     # to jail3

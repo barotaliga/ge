@@ -1,6 +1,6 @@
 // When a drawn world is made again because a setting it was READ with changed. Some settings are
-// read once, as a world is made: the enhanced textures and who drew them (`r_textures_upscale`,
-// `r_upscaler`), the enhanced models, the rebaked light, the bloom, the look a card held, and the
+// read once, as a world is made: the enhanced textures (`r_textures_upscale`), the
+// enhanced models, the rebaked light, the bloom, the look a card held, and the
 // rest `world_reads_differ` lists. However one changes (typed, a bind, a config, the menu, the
 // quality slider), the window asks for the world again, as `r_reload` does, on its own server, on
 // a server joined and under a recording alike.
@@ -12,7 +12,7 @@
 // setting changes again.
 //
 // ge:summary When a drawn world is made again for a setting it was read with: settled, once
-// ge:keywords reload-watch world_reads_differ world_reload_due r_upscaler r_textures_upscale
+// ge:keywords reload-watch world_reads_differ world_reload_due r_textures_upscale
 // ge:keywords settings-typed stale-world settle r_reload
 // ge:skill render classicenhance
 // ge:test tests/shooters_edge_reload_watch_test.cpp

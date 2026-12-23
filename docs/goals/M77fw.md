@@ -1,4 +1,4 @@
-Status: open
+Status: done
 Milestone: **Return to Castle Wolfenstein's thinning pieces, soft shades and ripples on the shared part**: its broken pieces, the shades under its figures and the ripple round a wader go through `engine/detail`, and its own code for the same is gone
 Exit: the module keeps only its numbers, its names and its cutter; the classic look unchanged to the pixel; a piece half gone, a figure on stairs and a wader pictured on real maps beside before
 Labs: `se-rtcw-level`

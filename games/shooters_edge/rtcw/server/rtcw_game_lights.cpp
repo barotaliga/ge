@@ -327,7 +327,7 @@ void watch_column(RtcwGameRules& r, RtcwFitting& f) {
   f.due_ms = r.game.level_time + kLookMs;
   if (!rtcw_is_body(r, 0)) return;
   const sh::Vec3f& eye = ent_of(r, 0).r.origin;
-  const bool sees = g3::space_sees(r.space, eye, ent_of(r, f.entity).r.origin);
+  const bool sees = rtcw_sees(r.game.sight, eye, ent_of(r, f.entity).r.origin);
   if (sees == f.on) return;
   f.on = sees;
   rtcw_tell(r, eye, sees ? kRtcwSpEventSnowOn : kRtcwSpEventSnowOff).s.frame = f.entity;

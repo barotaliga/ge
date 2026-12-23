@@ -105,6 +105,9 @@ class WayMemory {
   [[nodiscard]] int32_t in_column(float x, float y, int32_t after = -1) const;
   void keep(int32_t place, std::span<const WayLeg> legs, uint16_t marks, Vec3f lo, Vec3f hi);
 
+  // One leg more from a place already looked round from.
+  void more(int32_t place, const WayLeg& leg);
+
   [[nodiscard]] const WayPlace& place(int32_t i) const { return places_[static_cast<size_t>(i)]; }
   [[nodiscard]] std::span<const WayLeg> legs(int32_t i) const {
     const WayPlace& p = place(i);

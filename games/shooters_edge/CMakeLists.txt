@@ -426,7 +426,7 @@ se_module_sources(SHOOTERS_EDGE_MENU_SOURCES menu)
 se_drop_unbuilt(SHOOTERS_EDGE_MENU_SOURCES)
 add_library(shooters_edge_menu STATIC ${SHOOTERS_EDGE_MENU_SOURCES})
 target_include_directories(shooters_edge_menu PUBLIC ${PROJECT_SOURCE_DIR}/games)
-target_link_libraries(shooters_edge_menu PUBLIC ge_ui ge_console ge_vfs ge_net ge_server ge_forward shooters_edge_enhance
+target_link_libraries(shooters_edge_menu PUBLIC ge_ui ge_console ge_vfs ge_net ge_server ge_forward ge_browser shooters_edge_enhance
                                             ge_classic ge_morph ge_overview
                                             ge_assets ge_play shooters_edge_hud)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_menu)
@@ -492,7 +492,7 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_draw_read|world_debug_views|world_draw_build|world_draw_strikes|world_draw_casings|world_draw_strands|world_draw_orbs|world_extras|world_extras_acid|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_corpse_gibs|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_strikes|world_fx_trails|world_fx_orbs|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_place|ragdolls|ragdoll_gore|ragdoll_rigs|own_rig|own_held|death_view|burning|demo_video|title|map_load|world_living|figures_living|lamp_glows|world_fx_fire|figure_boxes)\.cpp$")
+     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_draw_read|world_debug_views|world_draw_build|world_draw_strikes|world_draw_casings|world_draw_strands|world_draw_orbs|world_extras|world_extras_acid|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_corpse_gibs|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_strikes|world_fx_trails|world_fx_orbs|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_place|ragdolls|ragdoll_gore|ragdoll_rigs|own_rig|own_held|death_view|burning|demo_video|title|map_load|world_living|figures_living|world_fx_fire|figure_boxes)\.cpp$")
 # Every module's client files that need the GPU, by their names: `<id>/client/<id>_world_fx.cpp`
 # and `<id>/client/gpu_<anything>.cpp` go into shooters_edge_client_gpu (below), never in here.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0-9]+_world_fx|gpu_[^/]*)\\.cpp$")
@@ -550,7 +550,7 @@ endif()
 set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_debug_views.cpp
       client/world_held.cpp client/own_held.cpp client/world_draw_build.cpp client/world_living.cpp
-      client/figures_living.cpp client/lamp_glows.cpp
+      client/figures_living.cpp
       client/world_draw_strikes.cpp
       client/world_draw_casings.cpp client/world_draw_strands.cpp client/world_draw_orbs.cpp
       client/world_extras.cpp client/world_extras_acid.cpp client/acid_strikes.cpp

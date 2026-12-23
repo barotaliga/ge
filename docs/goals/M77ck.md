@@ -42,8 +42,56 @@ M77ej (the stream of fire), M77ek (one gun range for every game). A loop that gr
 plays is M77cu: `client/demo_sound.cpp` reads the loudness only where a loop starts, so the
 flamethrower's hiss moves to a fresh seat instead (`RtcwGunVoices::seats`).
 
-## Left
+## The head where the pose has it
 
-- A character's head box follows its pose in the original; ours stands at its eye height.
-- The venom soldiers' gas grenades, and the stim soldier's attacks.
-- `g_userAim 0` (the narrower spreads of old), `g_antilag` (off in the original too), `cg_drawFPGun`.
+A character's figure is stepped on the server too (`server/rtcw_body_joints.hpp`), by what every
+client is told of it, so the server knows where the head, the chest and the limbs a player sees are.
+Five rules go by it, as in the original:
+
+- **The box** reaches 11 over the head, wherever the pose holds it, if there is room.
+- **The head** a round is held to is a box about the head, not about the eyes of someone who stands.
+- **The part struck**, which picks the flinch, is the joint nearest to the round.
+- **A character sees** from its head, and the way its head looks.
+- **A dead body** whose head lies in a wall is pushed out of it, and one on a slippery floor (the
+  makers' word for stairs) slides down until its head meets something.
+
+Only a skeletal figure has joints, and only near the player: elsewhere a character goes by its box.
+The original goes by standing eyes for 4 s after a load, because a load loses the poses; ours are in
+the save, so there is no such wait.
+
+How high the box reached in the first 13 seconds of four levels, the original stepped with its agent
+tools and ours with `make lab LAB=rtcw-levels ARGS="--content=<packs> --maps=crypt1 --watch=12"`
+(48 is a standing man's box; a breath moves a head by one or two):
+
+| Level | Character | Original | Ours |
+| --- | --- | --- | --- |
+| crypt1 | cine1_nazi1, cine1_nazi2 | 46.9 to 48.5 | 46.9 to 48.5 |
+| crypt1 | cine1_nazi3 | 46.7 to 48.5 | 47.2 to 48.5 |
+| escape1 | cine1_nazi1 | 48.2 to 48.6 | 48.2 to 48.8 |
+| escape1 | cine1_bj | 78.0 | 78.0 |
+| swf | cine_death | 51.4 to 51.7 | 51.3 to 51.7 |
+| swf | cine_nazi1 | 46.1 to 47.8 | 44.6 to 47.8 |
+| swf | cine_nazi2 | 45.7 to 47.3 | 44.3 to 47.8 |
+| village1 | nazi0, nazi1 | 46.9 to 48.5 | 46.9 to 48.5 |
+| village1 | nazi2 | 45.6 to 48.3 | 45.9 to 48.5 |
+| village1 | gunner1 | 45.7 to 48.2 | 44.8 to 48.4 |
+
+## What is seen from where
+
+The comparison found three characters the original leaves out of sight, behind shut doors, and ours
+did not: the rules asked the map nothing about what can be seen from where, so every place saw every
+other. `server/rtcw_sight.hpp` answers now, by the map's visibility and the doors that are shut. The
+characters' looks and shots, the camera, the columns of snow, the sounds of doors, the match's place
+names and the joints go by it, and the same characters are in view as in the original on all four
+levels. A save keeps which areas each open door joins, so a level loaded with a door open shows what
+is behind it.
+
+## Not taken
+
+- **The venom soldiers' gas grenades.** Every level that has a venom soldier gives it a venom gun or a
+  flamethrower alone, so nobody throws one.
+- **The stim soldier**, on no level.
+- **`g_userAim 0`**, the narrower spreads of old: a makers' switch ([`M77h.md`](M77h.md), what the
+  campaign leaves out).
+
+`g_antilag` is in (M77eu). `cg_drawFPGun` is not taken: `r_viewmodel` is the one switch for it in every game.

@@ -440,6 +440,80 @@ TEST(a_route_passed_to_its_last_node_in_one_command_arrives) {
             "a route passed to its goal in one command did not arrive (pilot_step's pass loop)");
 }
 
+// Two ledges 128 apart over a pit 512 deep, and a route over it. Begun a stride from the lip beside
+// the jump's line, he lines it up first; and standing still off the ground he is not in flight.
+TEST(a_jump_over_a_deep_pit_begun_beside_its_line_is_lined_up_first) {
+  FlipRoom room({FlipRoom::box({-512, -256, -576}, {640, 256, -512}),
+                 FlipRoom::box({-512, -256, -512}, {0, 256, 0}),
+                 FlipRoom::box({128, -256, -512}, {640, 256, 0})},
+                {-512, -256, -576}, {640, 256, 256}, {-256, 0, 24});
+  const sb::NavGraph& g = room.g;
+  sb::PilotSettings set;
+  set.backstep = true;
+  set.lip_jump = true;
+  sb::Pilot p;
+  sb::pilot_init(p, g, set, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+  sb::PilotSense s;
+  s.origin = {-24, 0, 24};
+  s.onground = true;
+  s.world = &room.world;
+  const int32_t far_side = sb::nav_nearest(g, {256, 0, 24});
+  const auto begin = [&](sh::Vec3f from) {
+    s.origin = from;
+    CHECK(sb::pilot_go(p, far_side, s));
+    p.mode = sb::PilotMode::walk;
+    s.origin.y += 14;  // off the jump's line
+    return sb::pilot_step(p, s, pr::kPilotMsec);
+  };
+  begin({-24, 0, 24});
+  CHECK_MSG(p.deep_jump, "the pit under the jump was not seen to be deep");
+  CHECK_MSG(p.mode == sb::PilotMode::run_up, "the jump was run at from beside its line");
+  s.onground = false;  // held still off it, on what carries no weight
+  begin({-24, 0, 24});
+  CHECK(p.mode == sb::PilotMode::run_up || p.mode == sb::PilotMode::jump);
+}
+
+// A button let into the floor stands a few units proud: stepping down off it on a jump's run he
+// runs on; well over the floor he is in flight, and lets go of the keys.
+TEST(a_step_down_on_a_jumps_run_is_run_on_over) {
+  FlipRoom room({FlipRoom::box({-512, -256, -576}, {640, 256, -512}),
+                 FlipRoom::box({-512, -256, -512}, {0, 256, 0}),
+                 FlipRoom::box({128, -256, -512}, {640, 256, 0})},
+                {-512, -256, -576}, {640, 256, 256}, {-256, 0, 24});
+  sb::PilotSettings set;
+  set.lip_jump = true;
+  sb::Pilot p;
+  sb::pilot_init(p, room.g, set, sb::pilot_hands(sb::PilotHands::none), 77, 1);
+  sb::PilotSense s;
+  s.world = &room.world;
+  s.onground = true;
+  s.origin = {-24, 0, 24};
+  CHECK(sb::pilot_go(p, sb::nav_nearest(room.g, {256, 0, 24}), s));
+  p.mode = sb::PilotMode::jump;
+  p.airborne = false;
+  s.onground = false;
+  // Along the jump's own way, wherever on the lip it is laid.
+  const sb::NavGraph& g = room.g;
+  size_t j = 0;
+  while (j + 2 < p.route.size() && g.nodes[static_cast<size_t>(p.route[j + 1])].origin.x < 128) j++;
+  const sh::Vec3f from = g.nodes[static_cast<size_t>(p.route[j])].origin;
+  const sh::Vec3f to = g.nodes[static_cast<size_t>(p.route[j + 1])].origin;
+  p.k = j;
+  sh::Vec3f way = to - from;
+  way.z = 0;
+  sh::normalize(way);
+  s.origin = from - way * 12;
+  s.velocity = way * 280;
+  s.velocity.z = -20;
+  s.origin.z = 25;
+  sb::pilot_step(p, s, pr::kPilotMsec);
+  CHECK_MSG(std::string(p.because) == "a step down on a jump's run",
+            std::string("a step 1 unit high on the run was taken for flight: ") + p.because);
+  s.origin.z = 60;
+  sb::pilot_step(p, s, pr::kPilotMsec);
+  CHECK(std::string(p.because) != "a step down on a jump's run");
+}
+
 // `jumpfly`: on human hands the run at the pit's jump reaches its start off the line or the speed,
 // and a jump that lands from there is taken as it is (flown by the move first): no more run-ups
 // than lining up again each time, and still across.

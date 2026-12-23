@@ -575,6 +575,33 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       &picture.water_pace));
   ge::classic::classic_mode(
       bind(cv,
+           {.name = "r_skies_pick",
+            .flags = gc::kArchive,
+            .help = "The sky over the map in the modern look: the hour, the clouds and the air.",
+            .kind = gc::CvarKind::text,
+            .values = "auto: the one chosen for the map (the default); fair, gold, sunset, dusk, "
+                      "blue-hour, moonlit, milky-way, storm or overcast: the Earth's; violet-day, "
+                      "violet-dusk or violet-night: a violet world's; ember, burning, "
+                      "ember-night, furnace or ash: a burning one's; amber, toxic, alien or frost: "
+                      "other worlds'; "
+                      "space: none at all, stars and a nebula",
+            .related = "r_skies"},
+           &picture.skies_pick),
+      "auto");
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_skies_airliners",
+            .flags = gc::kArchive,
+            .help = "Airliners crossing the modern sky high over the map, with their vapour trails "
+                    "by day and their lights at night.",
+            .min = 0,
+            .max = 12,
+            .values = "0: none (the default); 1..12: that many in the air at once",
+            .related = "r_skies"},
+           &picture.airliners),
+      "0");
+  ge::classic::classic_mode(
+      bind(cv,
            {.name = "r_farland",
             .flags = gc::kArchive,
             .help = "The land round the map seen over its walls from high up.",

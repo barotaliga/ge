@@ -12,8 +12,7 @@ namespace shooters_edge::client {
 namespace look = ge::classic::look;
 
 bool world_reads_differ(const look::Picture& a, const look::Picture& b, bool by_materials) {
-  return a.ce.textures != b.ce.textures || (b.ce.textures && a.ce.upscaler != b.ce.upscaler) ||
-         a.ce.models != b.ce.models ||
+  return a.ce.textures != b.ce.textures || a.ce.models != b.ce.models ||
          // The classic look's skins, sprites and wall mips are read as the 3D card held them.
          (look::look_of(b) == look::Look::classic &&
           look::read_for_gl(a) != look::read_for_gl(b)) ||
@@ -22,8 +21,8 @@ bool world_reads_differ(const look::Picture& a, const look::Picture& b, bool by_
          a.light_sources != b.light_sources || a.light_accents != b.light_accents ||
          ((b.light_sources > 0 || b.light_accents > 0) &&
           (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic)) ||
-         a.bloom != b.bloom || a.far_land != b.far_land || a.player_model != b.player_model ||
-         a.own_things != b.own_things ||
+         a.bloom != b.bloom || a.far_land != b.far_land || a.skies_pick != b.skies_pick ||
+         a.player_model != b.player_model || a.own_things != b.own_things ||
          // A 46 map's light is made grey as its materials are read (r_colored_lights).
          (by_materials && look::lights_coloured(a, ge::brush::Family::v46) !=
                               look::lights_coloured(b, ge::brush::Family::v46)) ||

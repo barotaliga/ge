@@ -21,6 +21,7 @@
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/way_body.hpp"
 #include "bot/brain/way_chart.hpp"
+#include "bot/brain/way_flood.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/bot_arsenal.hpp"
@@ -392,13 +393,16 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         if (way_break(*q, s, me, b.breaking, t, b.cmds[2])) {
           um.breaks++;
           b.f.bot.yaw = b.cmds[2].angles.y;  // he turned to it: his keys follow his view
-        } else if (way_touch(b.way, s, me, b.cmds[2])) {
+        } else if (b.f.stepped_clear) {
+          // Out of the way of a train first (mover_dodge.hpp): what he was at waits.
+        } else if (way_flood_out(b.way, *m.nav, s, me, b.cmds[2]) ||
+                   way_touch(b.way, s, me, b.cmds[2])) {
           um.touches++;
           b.f.bot.yaw = b.cmds[2].angles.y;  // he turned to it: his keys follow his view
         } else if (!way_body(b.way.body, b.f, s, me, t, b.cmds[2])) {
           // A climber is held to the ladder by his pilot: a shove aside takes him off it.
           const sb::Pilot& bp = b.f.bot.pilot.pilot;
-          if (!bp.climbing) unwedge(b.wedge, b.f, s, me, t, b.cmds[2], way_held(bp));
+          if (!bp.climbing) unwedge(b.wedge, b.f, s, me, t, b.cmds[2], way_held(bp), &b.way);
           if (way_edge(*m.nav, b.f, s, me, b.cmds[2])) um.edges++;
           way_hold_on_mover(b.f, s, me, b.cmds[2]);
         }

@@ -488,7 +488,7 @@ void lobbed(Scene& s, const RtcwSceneHit& hit) {
   RtcwHits::Piece& flash = s.hits.pieces.emplace_back();
   flash.model = static_cast<int32_t>(kRtcwMortarFlash);
   flash.from_ms = flash.until_ms = s.now;
-  flash.fades_ms = 0;
+  flash.thins.over_s = 0;
   std::copy_n(hit.at, 3, flash.at);
   flash.turned[0] = -std::atan2(off[2], std::hypot(off[0], off[1])) * kDegrees;
   flash.turned[1] = std::atan2(off[1], off[0]) * kDegrees;
@@ -627,10 +627,10 @@ float rtcw_piece_fire(const RtcwHits::Piece& piece, int32_t now_ms) {
          static_cast<float>(piece.fire_until_ms - piece.fire_from_ms);
 }
 
-float rtcw_piece_left(const RtcwHits::Piece& piece, int32_t now_ms) {
-  if (piece.fades_ms <= 0) return 1;
-  const auto stays = static_cast<float>(piece.until_ms - now_ms);
-  return std::clamp(stays / static_cast<float>(piece.fades_ms), 0.0f, 1.0f);
+double rtcw_piece_left(const RtcwHits::Piece& piece, int32_t now_ms) {
+  // One that does not thin is whole in its last frame too: a flash has no other.
+  if (piece.thins.over_s <= 0) return 1;
+  return ge::detail::thin_left(piece.thins, static_cast<double>(piece.until_ms - now_ms) / 1000, 0);
 }
 
 void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneHit> told,

@@ -1,0 +1,4 @@
+# jail3: the buttons, keys and triggers that open the way, in order, and the way out.
+button -4 -590 740  # opens the door at -130 64 0
+key -384 240 852    # the red key
+exit -1556 524 776  # to jail5

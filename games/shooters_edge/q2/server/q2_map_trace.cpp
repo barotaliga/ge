@@ -89,9 +89,11 @@ ge::classic::Q2Trace trace_over(const Q2Server& s, const MapWorld* only, sh::Vec
       const float f = sweep_box(start, end, mins, maxs, e.origin + e.mins, e.origin + e.maxs, n);
       if (f >= 0 && (f < r.fraction || (f == 0 && !r.start_solid))) {
         // Started inside it, not only touching its face (a box between two touching ones was
-        // held still by both as if buried: base2's bodies by the south pool).
+        // held still by both as if buried: base2's bodies by the south pool). A sweep held in it
+        // is solid all the way, so the player's move never sets him down there: stopped at a
+        // swimmer's side, he was put an eighth of a unit into it and hung there for good (strike).
         if (f == 0 && overlap(start + mins, start + maxs, e.origin + e.mins, e.origin + e.maxs))
-          r.start_solid = true;
+          r.start_solid = r.all_solid = true;
         r.fraction = f;
         r.end = start + (end - start) * f;
         r.normal = n;
@@ -109,7 +111,7 @@ ge::classic::Q2Trace trace_over(const Q2Server& s, const MapWorld* only, sh::Vec
       if (f >= 0 && (f < r.fraction || (f == 0 && !r.start_solid))) {
         if (f == 0 &&
             overlap(start + mins, start + maxs, e.origin + kDiscMins, e.origin + kDiscMaxs))
-          r.start_solid = true;
+          r.start_solid = r.all_solid = true;
         r.fraction = f;
         r.end = start + (end - start) * f;
         r.normal = n;

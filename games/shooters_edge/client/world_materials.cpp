@@ -156,6 +156,7 @@ struct WorldMaterials {
   std::unique_ptr<ba::BspPortal> portal;                // the modern frame's view through a portal
   std::unique_ptr<ba::SkyBehind> behind;                // the modern frame's, under its own sky
   bool made_over = false;
+  bool engine_sky = false;  // the modern frame's sky is the engine's this frame, not the map's
   bool looks_through = false;
   // The modern frame between its two halves (begin_materials_over, prepare_materials_over).
   bool begun = false;
@@ -493,7 +494,10 @@ bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]) {
   return w.read->things != nullptr && w.read->things->beam_muzzle(entity, at);
 }
 
-bool materials_own_sky(const WorldMaterials& w) { return materials_read_own_sky(*w.read); }
+void materials_engine_sky(WorldMaterials& w, bool on) { w.engine_sky = on; }
+bool materials_own_sky(const WorldMaterials& w) {
+  return !w.engine_sky && materials_read_own_sky(*w.read);
+}
 bool materials_read_own_sky(const MaterialsRead& r) { return !r.classic && r.own_sky; }
 
 std::span<const ba::PlacedModel> materials_rest(const WorldMaterials& w) { return w.read->models; }
@@ -695,6 +699,7 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
   from.sight = &map;
   from.portals = r.portals;
   from.meshes = w.over_meshes;
+  from.no_sky = w.engine_sky;
   if (w.looks_through) {
     float view_proj[16], inverse[16], at[3], plane[4];
     ba::portal_frame(staged, from, w.through, view_proj, inverse, at, plane);
@@ -724,7 +729,7 @@ void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const b
     ba::encode_sky_scene(bsp, *w.behind, pipelines, rec, encoder, frame);
     const ba::BspView& scene = w.behind->scene->view;
     ba::encode_over_scene(device, w.read->over, pipelines, rec, encoder, scene.colour_view,
-                          scene.depth_view, frame);
+                          scene.depth_view, scene.width, scene.height, frame);
   }
   if (!w.made_over || w.portal == nullptr) return;
   ba::encode_bsp_portal(bsp, *w.portal, pipelines, rec, encoder);
