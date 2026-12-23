@@ -15,6 +15,7 @@
 #include "bake/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "core/parallel.hpp"
+#include "relight/bend.hpp"
 #include "relight/crew.hpp"
 #include "relight/field.hpp"
 #include "relight/lattice.hpp"
@@ -80,6 +81,8 @@ bake::Scene without_sky(const bake::Scene& s) {
   }
   return out;
 }
+
+constexpr double kBendReach = 1.0;  // corners this near share the mood round a curve, m
 
 struct Solver {
   const bake::Scene& scene;
@@ -680,6 +683,7 @@ struct Solver {
       }
       gain[n] = static_cast<float>(1 + (g - 1) * spec.mood);
     }
+    share_round_bends(field.nodes, kBendReach, workers, gain, left);
   }
 
   void write() {

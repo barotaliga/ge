@@ -123,6 +123,10 @@ struct Source {
   // every pack mounted as the game mounts them, never copied or merged: `files` is set, `pack` and
   // `merged` stay empty, `pack_sha256` is the first pack's digest and `set_sha256` every pack's.
   std::shared_ptr<classic::content::SearchPath> files;
+  // The packs as the game's second program mounts them, of a game with two (single player and
+  // multiplayer, load_order.hpp's `two_programs`), else null. What only it holds is enhanced too;
+  // where both hold a name the first's is.
+  std::shared_ptr<classic::content::SearchPath> second_files;
   bool full_colour() const { return files != nullptr; }
   // What the pipeline reads: the first pack alone, or every pack merged.
   const std::vector<uint8_t>& content() const { return merged.empty() ? pack : merged; }

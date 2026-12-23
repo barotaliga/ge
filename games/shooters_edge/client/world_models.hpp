@@ -54,6 +54,7 @@
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/material_draw.hpp"
+#include "brush/lamp_flares.hpp"
 #include "brush/map.hpp"
 #include "gpu/device.hpp"
 #include "render/frame.hpp"
@@ -446,8 +447,10 @@ struct WorldModels {
   // The glow disc's made frame (gl_flashblend), ModelKind::kNone when there are no sprites, and the
   // screen's orange tint this frame from an eye inside one of the moment's lights (0..1).
   uint32_t glow_disc = ModelKind::kNone;
-  // The flare's made frame for a map's own flares (Map::flares, under r_flares).
+  // The flare's made frame for a map's own flares (Map::flares, under r_flares), and those flares,
+  // one a lamp.
   uint32_t map_flare = ModelKind::kNone;
+  std::vector<ge::brush::LampFlare> lamp_flares;
   double flash_tint = 0;
   // The living light (r_living, figures_living.hpp): the models' pipelines in it, made the first
   // frame it lights them, and each figure's light.
@@ -493,6 +496,7 @@ struct WorldModels {
   const SearchPath* files = nullptr;
   std::vector<uint8_t> palette;
   bool skin_fullbrights = true;  // false: a worn skin's fullbright range lit as the rest of it
+  float map_flares = 1;          // the game's (GameProfile::map_flares)
   struct Slots {
     std::vector<uint32_t> of_file, file_in;  // a file's slot; a slot's file
     std::vector<uint64_t> used;              // the frame each slot was last worn
@@ -523,6 +527,7 @@ struct ModelsRead {
   std::vector<ge::render::SpriteFrame> frames;
   uint32_t glow_disc = ModelKind::kNone;  // the glow disc's frame among them (gl_flashblend)
   uint32_t map_flare = ModelKind::kNone;  // the flare's, for the map's own flares (r_flares)
+  std::vector<ge::brush::LampFlare> lamp_flares;
   uint32_t gore_caps = ModelKind::kNone;  // r_gore's cap model among the morphs (ragdoll_gore.hpp)
   ge::render::TintRamps ramps;
   models::LightProbe probe;
@@ -538,6 +543,7 @@ struct ModelsRead {
   const SearchPath* files = nullptr;  // where the skins are read from (it outlives the models)
   std::vector<uint8_t> palette;
   bool skin_fullbrights = true;       // the game's (GameProfile::skin_fullbrights)
+  float map_flares = 1;               // the game's (GameProfile::map_flares)
   std::shared_ptr<SkinsAhead> ahead;  // between start_models and finish_models
 };
 // Reads `load.names` through `game`'s adapter and `palette`; a file missing or refused is

@@ -198,6 +198,19 @@ TEST(a_full_colour_pictures_alpha_and_a_fence_textures_holes_make_the_cover) {
     CHECK(cut.textures.levels[0][at] == 200 && cut.textures.levels[0][at + 3] == 0);  // no glow
   }
   CHECK(seen);
+  // A game whose brightness works on its pictures: their colours lifted, black and white kept.
+  source.picture_gamma = 2;
+  ba::Scene lifted;
+  CHECK_MSG(ba::load_scene(pack, "maps/hall.bsp", palette, &lifted, &error, source), error);
+  CHECK(lifted.cover.levels[0] == cut.cover.levels[0]);
+  const auto& was = cut.textures.levels[0];
+  const auto& is = lifted.textures.levels[0];
+  CHECK(is.size() == was.size());
+  bool rose = false;
+  for (size_t at = 0; at + 3 < was.size() && is.size() == was.size(); at += 4)
+    if (was[at] == 200 && was[at + 1] == 100 && was[at + 2] == 50)
+      rose = is[at] > 220 && is[at + 1] > 155 && is[at + 2] > 110 && is[at + 3] == was[at + 3];
+  CHECK(rose);
 
   // A fence texture (a name starting `{`): its index 255 is a hole.
   ge::brush::Fixture fx = ge::brush::sample_fixture();

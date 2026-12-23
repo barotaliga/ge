@@ -698,7 +698,9 @@ with the body (0 the gun and its hand, about 0.5 an elbow, 1 the shoulder) and
 `Placement::moved_m` how much of the placement is that set move, so the hand goes with the gun and
 the shoulder stays where it was. The muzzle and all that is read through the placement are where the
 gun is. A model with no anchor, or no move, is drawn as before. The `gpu-viewmodel` lab's
-`reference` shot holds an anchored row to the CPU reference.
+`reference` shot holds an anchored row to the CPU reference. Shooter's Edge marks its built
+set's arms as it loads them (`view/weapons.cpp`) and names the player's `r_viewmodel_x`/`y`/`z` as
+the move (`view/hand.cpp:gun_moved_m`).
 
 **A game's own set** sits on top of these three answers. Shooter's Edge's (`games/shooters_edge/view`,
 M48d) is its eight free models, each with its own mount (held length, grip), offset from the eye,
@@ -1457,7 +1459,8 @@ out at the pixel, every frame, from the lamps as they are now.
 
 - **Tiles on a lattice.** Every plane of the world with faces in it has a square grid anchored to
   the world's origin, 8 cm a cell, cut into tiles of 8 × 8 cells. Faces side by side share grid
-  points, so no seam shows. A tile names up to eight lamps. A lamp it sees whole costs two bytes;
+  points, so no seam shows, and the parts of a flat wall whose corners a map kept in whole steps are
+  one plane. A tile names up to eight lamps. A lamp it sees whole costs two bytes;
   one whose shadow's edge crosses it keeps the share of the lamp seen at 9 × 9 points; a hidden one
   is not named. A map's still shadows so cost memory only along their edges, and a pixel pays only
   for lamps that light it.
@@ -1490,7 +1493,8 @@ out at the pixel, every frame, from the lamps as they are now.
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
 - **The mood** (`Spec::mood`). 0, the default, is the lamps' own light. 1 holds the field to a
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
-  and the bounce the field's own.
+  and the bounce the field's own. The narrow flat faces of a curve share what each was given
+  (`relight/bend.hpp`), so a pipe reads as round; flat walls and square corners keep theirs.
 - **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
   bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
   Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives

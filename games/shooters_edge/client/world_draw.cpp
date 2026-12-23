@@ -28,6 +28,7 @@
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
+#include "brush/app/sky_behind.hpp"
 #include "brush/app/sky_box.hpp"
 #include "brush/app/world_rays.hpp"
 #include "brush/light_probe.hpp"
@@ -172,15 +173,21 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
   gr::fog_uniforms(f.area_fog, f.staged);
 }
 
-// The game's own air (`FxFrame::distance_fog`) stands for the map's until a player types one.
+// How many times the display brightens a 46 map's frame, which its fogs' colours are before.
+float fog_brightening(const WorldDraw& f) {
+  return float(1 << std::clamp(f.picture->q3fx.bright_bits, 0, 2));
+}
+
+// The game's own air (`FxFrame::distance_fog`) stands for the map's until a player types one, with
+// r_fog off too: its map is made for it (what it hides, the colour of its sky), the classic
+// picture draws it at quality 0, and the game has a setting of its own for it.
 gr::FlatFog world_fog(const WorldDraw& f, const FxFrame& fx) {
+  const bool typed = f.picture->fog_serial != f.made.fog_serial;
+  if (!typed && fx.distance_fog != nullptr && fx.distance_fog->air.on())
+    return ba::flat_distance_fog(*fx.distance_fog, fog_brightening(f));
   if (!f.picture->ce.fog) return {};  // r_fog 0: clear air
   ge::brush::MapFog fog = f.fog;
-  if (f.picture->fog_serial != f.made.fog_serial)
-    ge::brush::parse_fog(f.picture->fog, &fog);
-  else if (fx.distance_fog != nullptr && fx.distance_fog->air.on())
-    return ba::flat_distance_fog(*fx.distance_fog,
-                                 float(1 << std::clamp(f.picture->q3fx.bright_bits, 0, 2)));
+  if (typed) ge::brush::parse_fog(f.picture->fog, &fog);
   return ba::map_flat_fog(fog, f.picture->sky_fog);
 }
 
@@ -193,7 +200,7 @@ void make_extras_late(ge::gpu::Device& d, WorldDraw& f) {
   GE_ZONE("load.extras");
   const bool in_load = d.loading;
   if (!in_load) ge::gpu::begin_load(d);
-  f.extras = new_extras(f.scene, f.on, f.picture->air, f.stops);
+  f.extras = new_extras(f.scene, f.on, f.picture->air, f.stops, f.water_lit);
   for (int part = 0; part < kExtrasParts; ++part)
     create_extras_part(d, f.pipelines, f.layout, f.skypass, *f.extras, part);
   bind_extras_targets(d, *f.extras, f.targets);
@@ -556,6 +563,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     ba::MaterialView over_eye = materials_view(view, f.w, f.h);
     over_eye.surfaces = f.picture && f.picture->ce.relief;
     if (f.materials) over_eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
+    if (fx.distance_fog != nullptr) over_eye.distance = *fx.distance_fog;
     if (f.materials) {
       const std::span<const effects::Light> more =
           begin_materials_over(*f.materials, f.scene.map, over_eye, &fx);
@@ -615,6 +623,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     ba::prepare_bsp(d, f.bsp, view, o);
     prepare_bsp_tris(d, f, view, o);  // r_showtris: the edges of the cull's set
     if (f.materials) {
+      // The game's scene behind the sky, in the scene's own fog.
+      prepare_materials_behind(d, *f.materials, {f.layout, f.skypass, f.bsp, f.w, f.h}, f.staged,
+                               fx.distance_fog, fog_brightening(f), f.bsp.sky_shown && !o.no_world);
       prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
                              f.area_fog_made ? &f.area_fog.volume_view : nullptr);
     }

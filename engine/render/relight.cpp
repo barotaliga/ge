@@ -513,6 +513,11 @@ void stage_pairs(Relight& r, std::span<const bake::Light> guests,
 
 void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Light> all_guests,
                      std::span<const RelightFigure> figures, const FrameUniforms* seen) {
+  if (r.staged_info.empty()) {  // no world yet: nothing to light, no figure to shade
+    r.pairs.clear();
+    r.stats = {};
+    return;
+  }
   const auto guests = all_guests.first(std::min<size_t>(all_guests.size(), kRelightGuests));
   GpuInfo& u = info_of(r);
   GpuLamp* lamps = lamps_of(r);

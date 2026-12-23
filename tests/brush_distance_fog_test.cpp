@@ -104,6 +104,13 @@ TEST(the_other_looks_take_the_nearest_flat_fog) {
   const ge::render::FlatFog thin = ba::flat_distance_fog(frame, 1);
   CHECK(std::abs(share(thin, std::log(2.0) / 0.001) - 0.5) < 1e-4);
   CHECK(thin.sky == 0);  // the sky has no fog of its own
+  // A sky with one stands in it, but behind a scene that has none it is clear (view_fog).
+  frame.sky = {ba::FogForm::exponential, {0.1f, 0.1f, 0.1f}, 0, 0, 1};
+  CHECK(ba::flat_distance_fog(frame, 1).sky > 0.99);
+  frame.scene.on = true;
+  CHECK(ba::flat_distance_fog(frame, 1).sky == 0);
+  frame.scene.fog = frame.sky;
+  CHECK(ba::flat_distance_fog(frame, 1).sky > 0.99);
 }
 
 TEST(a_material_without_fog_keeps_it_for_the_stages_that_ask) {

@@ -254,7 +254,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     f.built = kBuildSteps;
   } else {
     // The live switches and air (read every frame), not the snapshot the world was made in.
-    if (!f.extras) f.extras = new_extras(f.scene, f.on, f.picture->air, f.stops);
+    if (!f.extras) f.extras = new_extras(f.scene, f.on, f.picture->air, f.stops, f.water_lit);
     create_extras_part(d, f.pipelines, f.layout, f.skypass, *f.extras, step - 4);
   }
   if (f.built >= kBuildSteps) f.pending.reset();
@@ -352,6 +352,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->sky = read->sky;
   f->night = read->night;
   f->dark = read->dark;
+  f->water_lit = read->water_lit;
   f->top_y = read->top_y;
   f->format = format;
   f->weapons = f->held_set = weapons;

@@ -136,6 +136,7 @@ struct WorldDraw {
   gr::FarSite far_later_site;
   ba::SkyPick sky;
   ba::SkyPick night;      // the map's own classic night, for an sv_hour after dusk (bsp_sky.hpp)
+  double water_lit = 1;   // the game's (GameProfile::water_lit)
   ge::brush::MapFog fog;  // the map's own fog (its worldspawn's `fog` and `skyfog`)
   double liquid_alpha[4] = {-1, -1, -1, -1};  // the map's own `wateralpha` and kin (-1: none)
   double top_y = 0;  // the map's highest point, m: the clouds stand over it
@@ -281,6 +282,7 @@ struct WorldRead {
   ba::Scene scene;
   ba::SkyPick sky;
   ba::SkyPick night;  // the map's own classic night, for an sv_hour after dusk
+  double water_lit = 1;
   bool dark = false;
   double top_y = 0;
   std::vector<uint8_t> grade_palette;
