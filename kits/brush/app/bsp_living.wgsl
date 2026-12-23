@@ -1,8 +1,9 @@
 // THE MAP LIT LIVE (bsp_living.hpp): the end of bsp.wgsl, the solid faces of the modern look lit
 // by the living light (render/wgsl/relight.wgsl) in place of a lightmap. A face carries its sheet
-// (RelightPlace). A brush model that moves (a door, a lift) keeps its own lightmap: no sheet lies
-// on what moves, and its middle, between the jambs it closes on, sees none of the light its sides
-// do. The moment's lights fall on it by the body its row of `movers` names.
+// (RelightPlace). A brush model that moves (a door, a lift) has none, for no sheet lies on what
+// moves: it takes the brighter of its own lightmap and the light found off its sides (the room's
+// and the map's lamps', `light_sides`), and the moment's lights, by the body its row of `movers`
+// names.
 //
 // Only these entries reach any of it, so no other look's shader holds a word of it, and these hold
 // nothing of the rebake, the cubes or the figures' own pass.
@@ -67,6 +68,45 @@ fn mover_lean(face: vec3f, n: vec3f) -> f32 {
   return clamp(1.0 + 0.6 * (n.y - face.y) - 0.5 * (1.0 - dot(face, n)), 0.4, 1.6);
 }
 
+// Light `e` as `lit_face` takes it, which lays what a material adds to its face (`finish_lit`): what
+// it then shows is the colour times `e`, as the face's own is here.
+fn painted_light(e: vec3f) -> vec3f {
+  if (bsp.faces.w == 0.0) {
+    return e;
+  }
+  let l = linear_to_srgb(max(e, vec3f(0.0))) / abs(bsp.faces.w);
+  let lift = min(max(l.r, max(l.g, l.b)) / max(dot(l, kLuma), 1e-4), kColourLift);
+  return l / select(1.0, max(lift, 1.0), bsp.faces.w < 0.0);
+}
+
+struct MoverLights {
+  still: vec3f,        // the room's light and the map's lamps'
+  guests: RelightSum,  // the moment's lights
+}
+
+fn mover_lights(k: u32, s: Surface, at: vec3f, face: vec3f, n: vec3f, v: vec3f,
+                turn: f32) -> MoverLights {
+  let b = relight.bodies[k];
+  let high = clamp((at.y - b.place.x) * b.place.y, -1.0, 1.0);
+  var still = RelightSum(relight_room(b, n), vec3f());
+  var guests = RelightSum(vec3f(), vec3f());
+  for (var i = 0u; i < 4u; i++) {
+    let who = b.lamps[i];
+    if (who == 0xffffu) {
+      continue;
+    }
+    let three = unpack4x8unorm(b.seen[i]);
+    let seen = mix(three.y, select(three.z, three.x, high < 0.0), abs(high));
+    if (who < relight.info.z) {
+      relight_lamp(&still, relight_lamps[who], seen * b.place.z, s, at, face, n, v, turn);
+    } else {
+      relight_lamp(&guests, relight.guests[(who - relight.info.z) & 15u], seen, s, at, face, n, v,
+                   turn);
+    }
+  }
+  return MoverLights(still.diffuse, guests);
+}
+
 @fragment
 fn fs_living(io: LivingIo) -> FsOut {
   let in = modern_frag(ModernIo(io.clip, io.world, io.st, vec2f(), io.nrm, io.rect, io.kind,
@@ -100,13 +140,12 @@ fn fs_living(io: LivingIo) -> FsOut {
     sum = relight_surface(RelightPlace(io.cell, io.box), s, in.world, f.ng, n, v, turn);
   } else if (io.box.w == kMoverFace) {
     // What the map's compile put on it where it was built, its bumps shaded by the way they lean,
-    // never less than the room before it gives the walls beside it, and the moment's lights.
+    // never less than the walls beside it get here, and the moment's lights.
     sum = RelightSum(pow(lightmap(io.lm, io.styles), vec3f(kShownPower)) * mover_lean(f.ng, n),
                      vec3f());
     if (io.box.x >= 0) {
-      sum.diffuse = max(sum.diffuse, relight_room(relight.bodies[u32(io.box.x)], n));
-      let guests = relight_body_lamps(u32(io.box.x), s, in.world, f.ng, n, v, turn);
-      sum = RelightSum(sum.diffuse + guests.diffuse, guests.specular);
+      let lit = mover_lights(u32(io.box.x), s, in.world, f.ng, n, v, turn);
+      sum = RelightSum(max(sum.diffuse, lit.still) + lit.guests.diffuse, lit.guests.specular);
     }
     sum = relight_eye(sum);
   }
@@ -115,7 +154,7 @@ fn fs_living(io: LivingIo) -> FsOut {
   var c = (f.albedo * e + sum.specular) * shown + f.albedo * (kLivingGlow * f.glow * f.k.white);
   c += room_in_face(in.world, f.ng, f.k.eye_dir, f.gloss_rough, f.relief, (in.marks & 8u) != 0u);
 #if !dull
-  c += finish_lit(in, f, e) * f.k.white;
+  c += finish_lit(in, f, painted_light(e * relight.sizes_c.z / bsp.info2.w)) * f.k.white;
 #endif
   var out = f.out;
   out.colour = vec4f(c, 1.0);

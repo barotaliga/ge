@@ -300,6 +300,14 @@ TEST(the_modern_light_paths_add_their_extras_in_one_place) {
   }
 }
 
+// The living light's numbers are not a lightmap's, whose rule the finish is laid by: handed them as
+// they are, a fire behind a carved face and a metal's shine go near black.
+TEST(the_living_light_hands_the_finish_light_as_a_lightmap_holds_it) {
+  const std::string_view body = body_of("fs_living");
+  CHECK(!body.empty());
+  CHECK(body.find("finish_lit(in, f, painted_light(") != std::string_view::npos);
+}
+
 TEST(no_pipeline_is_cut_by_a_constant) {
   // An override folds its branches but leaves them in the source the GPU's compiler gets, and the
   // folded copy is new code to that compiler: a look is an entry point, never a constant.

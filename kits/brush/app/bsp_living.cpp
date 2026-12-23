@@ -212,24 +212,51 @@ std::array<double, 3> middle_now(const BspDraw& d, size_t m) {
   return at;
 }
 
-// The room's light on each side of brush model `m`, whose middle stands at `at`: asked of a point
-// just off the side, for its middle lies in the wall it slides into. A side against the solid takes
-// none. Its lamps are left out: they are in its own lightmap.
+// The room's light on each side of brush model `m`, whose middle stands at `at`, and the lamps that
+// see it: asked of a point just off the side, for its middle lies in the wall it slides into. A
+// side against the solid takes none.
 void light_sides(BspLiving& l, const Map& map, size_t m, const std::array<double, 3>& at) {
   MoverRoom& room = l.rooms[m];
   double gone2 = 0;
   for (size_t k = 0; k < 3; ++k) gone2 += (at[k] - room.at[k]) * (at[k] - room.at[k]);
   if (room.made && gone2 < kMoverStep * kMoverStep) return;
-  room = {.made = true, .at = {at[0], at[1], at[2]}};
+  room = {};
+  room.made = true;
+  std::copy_n(at.data(), 3, room.at);
   for (size_t side = 0; side < 6; ++side) {
     const size_t axis = side / 2;
     double off[3] = {at[0], at[1], at[2]};
     off[axis] += (side % 2 == 0 ? 1 : -1) * (l.boxes[m][axis + 3] + kSideOff);
     const float p[3] = {float(off[0] / kUnitM), float(off[2] / kUnitM), float(off[1] / kUnitM)};
     if (cell_at(map, p) == Cell::solid) continue;
+    const double half = axis == 1 ? kSideOff : 0.9 * l.boxes[m][4];
     const relight::BodyLight body = relight::light_body(l.light->field, l.light->world.scene,
-                                                        l.light->tree, off, kSideOff, l.levels, {});
+                                                        l.light->tree, off, half, l.levels, {});
     std::copy_n(body.cube[side], 3, room.sides[side]);
+    for (size_t i = 0; i < size_t(relight::kBodyLamps); ++i) {
+      room.lamps[side][i].lamp = body.lamp[i];
+      std::copy_n(body.seen[i], 3, room.lamps[side][i].seen);
+    }
+  }
+}
+
+// The map's lamps that light the sides of a brush model turned to `eye`, the most turned side's
+// first, into the places of `body` the moment's lights left free.
+void seat_lamps(const MoverRoom& room, const double eye[3], size_t held, relight::BodyLight& body) {
+  std::array<size_t, 6> order = {0, 1, 2, 3, 4, 5};
+  const auto turned = [&](size_t side) {
+    return (eye[side / 2] - room.at[side / 2]) * (side % 2 == 0 ? 1 : -1);
+  };
+  std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return turned(a) > turned(b); });
+  for (const size_t side : order) {
+    for (const relight::BodySeen& s : room.lamps[side]) {
+      if (held >= size_t(relight::kBodyLamps) || turned(side) <= 0) return;
+      if (s.lamp == relight::kNoLamp ||
+          std::find(body.lamp, body.lamp + held, s.lamp) != body.lamp + held)
+        continue;
+      body.lamp[held] = s.lamp;
+      std::copy_n(s.seen, 3, body.seen[held++]);
+    }
   }
 }
 
@@ -258,6 +285,7 @@ void seat_movers(BspDraw& d, const r::FrameView& view) {
   }
   std::vector<float> body(d.mover_rows.size(), 0);
   l.rooms.resize(l.boxes.size());
+  l.seated.clear();
   l.movers.assign(near.size(), {});  // whole before a figure points into it
   for (size_t i = 0; i < near.size(); ++i) {
     body[near[i].model] = float(l.figures.size() + 1);
@@ -267,6 +295,9 @@ void seat_movers(BspDraw& d, const r::FrameView& view) {
     light_sides(l, d.scene->map, near[i].model, near[i].at);
     for (size_t side = 0; side < 6; ++side)
       std::copy_n(l.rooms[near[i].model].sides[side], 3, l.movers[i].cube[side]);
+    l.movers[i].middle = float(near[i].at[1]);
+    l.movers[i].half = float(l.boxes[near[i].model][4]);
+    l.seated.push_back(uint32_t(near[i].model));
     l.figures.push_back(f);
   }
   for (size_t m = 1; m < d.mover_rows.size(); ++m) {
@@ -276,8 +307,8 @@ void seat_movers(BspDraw& d, const r::FrameView& view) {
   }
 }
 
-// The moment's lights on the seated brush models: those that see one from in front of it, the
-// first of `guests` (the strongest) first.
+// The lights on the seated brush models: the moment's that see one from in front of it, the first
+// of `guests` (the strongest) first, then the map's.
 void light_movers(BspLiving& l, std::span<const bake::Light> guests) {
   const size_t lamps = l.light->world.scene.lights.size();
   for (size_t i = 0; i < l.movers.size(); ++i) {
@@ -303,6 +334,7 @@ void light_movers(BspLiving& l, std::span<const bake::Light> guests) {
       for (float& part : body.seen[held]) part = 1;
       ++held;
     }
+    seat_lamps(l.rooms[l.seated[i]], l.eye, held, body);
   }
 }
 
@@ -443,6 +475,7 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   r::set_relight_levels(l.relight, l.levels);
   r::set_relight_glows(l.relight, l.glows);
   l.figures.clear();
+  std::copy_n(&view.eye[0], 3, l.eye);
   seat_movers(d, view);
 }
 
