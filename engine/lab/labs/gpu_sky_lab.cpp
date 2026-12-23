@@ -142,6 +142,10 @@ constexpr Scene kScenes[] = {
     {"airliner", "AN AIRLINER THROUGH A GLASS",
      "swept wings and a tail, two threads starting behind it", 5, 3, 30, true, -1, 0, false, 0, 1.2,
      "", -1, false, 9, true},
+    {"below", "LOOKING DOWN PAST THE HORIZON",
+     "the ground's haze under a world's horizon; with --world=void --floating=1 the stars, the "
+     "nebula and the planet go on below, with no line",
+     6, 20, 30, true, -1, 60, false, -8, 75, ""},
 };
 
 struct Frame {
@@ -383,6 +387,7 @@ void run(gl::Lab& lab) {
              "void.");
     return;
   }
+  f.world.floating = lab.arg_num("floating");
   if (const gr::FarLandKind* k = gr::find_far_land(lab.arg("land"))) {
     gr::FarSite site;
     site.radius_m = 60;
@@ -524,6 +529,7 @@ const gl::LabSpec kSpec{
      {"settle", "24", "frames drawn before a still is taken, or a scene is timed"},
      {"land", "alps", "the far land on the horizon (render/far_land.hpp), or none"},
      {"world", "earth", "the sky's type (render/sky_style.hpp): another planet's air"},
+     {"floating", "0", "1: a sky with no horizon, going on below (with --land=none, --world=void)"},
      {"clouds", "", "a stack of cloud kinds in place of each scene's own"},
      {"time", "600", "the scene's clock at its first frame, s"},
      {"no-stills", "0", "1: only the film and the cost"},

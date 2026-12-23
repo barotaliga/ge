@@ -1713,7 +1713,9 @@ the sky's light, the haze, the cloud's light). Over the sky the pass draws what 
 the sun's disc's size and tint, a second sun with a halo, a planet lit as a ball (its phase
 fixed by its offset from the sun, banded, a ring whose near half crosses it, dimming half the
 sky behind it), a nebula on the star sphere and the stars by day (both against the snow's
-white, not physical), and a glow from under the horizon. Ten named types (`sky_types`) a game
+white, not physical), and a glow from under the horizon. `floating` takes the horizon away for a
+world that hangs in the void: with no air, the stars, the galaxy, the nebula, the discs and the
+planet go on below it in every direction. Ten named types (`sky_types`) a game
 picks by a word, knobs over them (`SkyKnobs`). The Earth's style is every scale 1 and every
 extra 0, so its picture is the same to the bit.
 

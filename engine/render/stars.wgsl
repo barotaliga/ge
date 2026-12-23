@@ -3,7 +3,8 @@
 // `equal`). A star is worked once, in its first vertex's stage, and not in the pixels:
 //
 // - WHERE: its place on the celestial sphere turned over the horizon by the hour and the latitude
-//   (night_sky.wgsl), none under it, none behind the moon, another world's moon or its planet.
+//   (night_sky.wgsl), none under it (but where the sky has no
+//   horizon), none behind the moon, another world's moon or its planet.
 // - SEEN OR NOT: against the sky behind it, by the faintest magnitude the eye finds there (the
 //   sixth and a half under a dark sky, the fifth under a full moon, the first as civil twilight
 //   ends), so they come out one by one, brightest first, high in the east before low in the west.
@@ -54,7 +55,7 @@ fn vs_main(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> St
   let d = from_celestial(s.xyz);
   let clear = (1.0 - frame.weather.y) * exp(-frame.weather.z * 10000.0);
   let by_day = select(0.0, frame.style[10].y, frame.night.x <= 0.0);
-  if (d.y < -0.01 || clear <= 0.0) {
+  if (!sky_reaches(d, -0.01) || clear <= 0.0) {
     return out;
   }
   let p = frame.view_proj * vec4f(d, 0.0);
@@ -65,7 +66,7 @@ fn vs_main(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> St
   let bv = fract(s.w) * 4.0 - 0.5;
   // The sky behind it, and the faintest seen there; under a world's sky with stars by day, the
   // share of it that style says, the faintest a small share of the snow's white.
-  var bg = dot(sky_luminance(d), kLuma) + frame.night.x * 0.5;
+  var bg = dot(sky_luminance(sky_dir(d)), kLuma) + frame.night.x * 0.5;
   var limit = limiting_magnitude(bg * kSunLux / frame.world.y) + kPast;
   if (by_day > 0.0) {
     bg = 0.015 * white_luminance();
@@ -76,12 +77,11 @@ fn vs_main(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> St
   if (fade <= 0.0 || hides >= 1.0) {
     return out;
   }
-  let air = transmittance_to_top(transmittance_lut, linear_clamp,
-                                 kGroundRadius + max(frame.eye.w, 0.0), max(d.y, 0.0));
+  let air = air_out(kGroundRadius + max(frame.eye.w, 0.0), max(d.y, 0.0));
   // The twinkle: three slow beats a star's own, a fifth of a second to a second long, and the
   // colours a little apart.
   let own = hash4(vec3u(k, 77u, 5u));
-  let depth = 1.0 / max(d.y, 0.12);
+  let depth = select(1.0 / max(d.y, 0.12), 1.0, floating());
   let shake = select(clamp(0.05 * depth * sqrt(depth), 0.0, 0.7), 0.0, frame.style[10].y > 0.0);
   let beat = frame.time.x * (vec3f(9.0, 14.3, 23.1) * (0.7 + 0.6 * own.x)) + own.yzw * 6.2832;
   let apart = 0.35 * min(depth - 1.0, 4.0) * vec3f(-1.0, 0.0, 1.0);

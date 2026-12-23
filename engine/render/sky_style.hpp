@@ -26,13 +26,16 @@
 // - ITS MOONS: the Earth's own, or other worlds' (render/moons.hpp), each type's its own set.
 // - A GLOW from under the horizon (a world on fire, a city below): its tint and strength, and how
 //   high it climbs.
+// - NO HORIZON (`floating`): a world that hangs in the void, with no ground under it: the stars,
+//   the galaxy, the nebula, the discs and the planet go on under the horizon in every direction.
+//   For a sky with no air; one with some keeps its horizon's colour below.
 // Only the air is physical; the rest is drawn over the sky in its pass (render/sky.wgsl), costs
 // nothing when its strength is 0, and lights nothing.
 //
 // ge:summary Sky types: a world's air, extra suns, a planet, a nebula, a glow; named and tunable
 // ge:keywords render sky sky-type sky-style alien-sky other-world rayleigh mie dust air-colour
 // ge:keywords second-sun twin-suns planet ring nebula stars-by-day horizon-glow hellish void
-// ge:keywords sky_types sky_style_named with_knobs style_rows sky-knobs sky_moons_named
+// ge:keywords floating no-horizon space sky_types sky_style_named with_knobs style_rows sky-knobs sky_moons_named
 // ge:skill render
 // ge:test tests/render_sky_style_test.cpp
 #pragma once
@@ -84,6 +87,9 @@ struct SkyStyle {
   double glow = 0;
   double glow_tint[3] = {1, 0.35, 0.1};
   double glow_height = 0.12;
+  // NO HORIZON: 1, the sky goes on under it in every direction (a world hanging in the void); 0,
+  // it ends there.
+  double floating = 0;
 };
 
 // A named sky type: the word a cvar takes, a line for a sheet's caption, its style, and the moons
@@ -124,7 +130,7 @@ void with_knobs(SkyStyle& style, const SkyKnobs& knobs);
 // The style as the frame block's rows (render/wgsl/frame_types.wgsl's `style`, kSkyStyleRows
 // rows of four): `sun_dir` is the unit direction toward the real sun (the second sun stands off
 // it).
-inline constexpr int kSkyStyleRows = 11;
+inline constexpr int kSkyStyleRows = 12;
 void style_rows(const SkyStyle& style, const double sun_dir[3], float out[kSkyStyleRows][4]);
 
 // Whether two styles' AIR differs (the atmosphere's tables then rebuild).
