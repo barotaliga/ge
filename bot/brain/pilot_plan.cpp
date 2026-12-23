@@ -34,6 +34,14 @@ constexpr float kEscapeLanded = 128;  // a landing out counts this near the esca
 
 // Out of a pit (escape.hpp): standing out of the liquid near the escape's ledge (not respawned
 // elsewhere after dying in its flight).
+bool sent_there(const Pilot& p, const PilotSense& s, size_t j) {
+  constexpr float kSentNear = 64, kSentHigh = 48, kSentFrom = 128;  // units
+  const Vec3f a = node(*p.g, p.route[j]).origin, b = node(*p.g, p.route[j + 1]).origin;
+  const float up = s.origin.z - b.z;
+  return across(s.origin, b) <= kSentNear && up <= kSentHigh && up >= -kSentHigh &&
+         (across(s.origin, a) > kSentFrom || std::fabs(s.origin.z - a.z) > kSentFrom);
+}
+
 bool landed_out(const Pilot& p, const PilotSense& s) {
   if (p.escape_on < 0 || static_cast<size_t>(p.escape_on) >= p.g->escapes.size()) return false;
   const NavEscape& e = p.g->escapes[static_cast<size_t>(p.escape_on)];

@@ -349,7 +349,10 @@ a stage:
   their moves, and up to three deforms. Waves are read off 1024-step tables by a dropped
   fraction, and a value becomes a colour byte by dropping its fraction too.
 - **The sky** is a box round the eye at the far plane, each face drawn only over the part the
-  sky's polygons cover, then the material's stages as cloud layers on a dome.
+  sky's polygons cover, then the material's stages as cloud layers on a dome. The layers hang as
+  far off as the view reaches (`app/view_reach.hpp`), which a layer that ripples by place and the
+  air's fog over the sky read. A sun or a moon the sky's material names is a square facing the eye
+  (`sun_quad`), a fifth of its distance to each side, drawn straight after the sky.
 - **Fog** is a volume with a colour and a depth at which it hides everything: a surface lying in
   one is covered, after its stages, by the fog's colour through a 256 × 32 fog picture (across,
   how deep the eye looks into the fog; down, how much of the sight line lies under the fog's
@@ -475,7 +478,7 @@ pictures' mean levels; `--over=0`, `--own-sky=0` and `--through=0` turn the part
 world's frame by its materials; a map of another family answers null there and is drawn as
 before. The materials are read with the world, on the loader's thread, for the look in force
 (`read_materials`), and the world is asked for again when `r_quality` crosses between 0 and the
-rest (`world_stale`).
+rest (`world_reads_differ`).
 
 - **Quality 0**: the whole frame is the classic picture at the surface's size, copied into the
   window's surface as the display showed it (`app/material_show.hpp`: a doubling for each of

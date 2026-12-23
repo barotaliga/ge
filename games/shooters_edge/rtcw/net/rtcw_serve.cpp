@@ -151,15 +151,6 @@ void RtcwServe<R>::rules_move(int slot, const gc::RtcwCommand& cmd,
 
 template <RtcwRelease R>
 void RtcwServe<R>::rules_words(int slot, const std::vector<std::string_view>& words) {
-  constexpr std::array<std::string_view, 3> kAlways = {"team", "setspawnpt", "score"};
-  constexpr int32_t kWordGapMs = 800;
-  if (paces_words && !words.empty() &&
-      std::ranges::none_of(kAlways, [&](std::string_view w) { return words[0].starts_with(w); })) {
-    int32_t& next = next_word_ms[size_t(slot)];
-    const int32_t left = next - rules.game.level_time;
-    next = rules.game.level_time + kWordGapMs;
-    if (left > 0 && left <= kWordGapMs) return;  // more: the clock of a level before this one
-  }
   sv::rtcw_rules_typed(rules, slot, words);
 }
 template <RtcwRelease R>
@@ -248,6 +239,9 @@ void RtcwServe<R>::rules_system_pairs(std::string& info) const {
   if constexpr (R == RtcwRelease::kMulti) {
     serve_pair(info, "pmove_fixed", rules.set.cuts_moves ? "1" : "0");
     serve_pair(info, "pmove_msec", std::to_string(rules.set.step_ms));
+    // The mod's folder, which a player's program changes to.
+    if (const std::string& mod = host.end.game_folder; !mod.empty())
+      serve_pair(info, "fs_game", mod);
   }
   // What the notebook's reports and marks go by.
   if constexpr (R == RtcwRelease::kSingle) {
@@ -291,8 +285,15 @@ bool rtcw_serve_open(RtcwServe<R>& serve, ge::net::Transport& socket, const Rtcw
     sv::rtcw_match_settings_add(*config.settings, serve.rules.set);
   if (!config.password.empty()) rtcw_serve_password(serve, config.password);
   if (!gen3_host_open(serve.host, socket, config.host, error)) return false;
-  bool& paced = serve.host.end.config.flood_protect;
-  if (R == RtcwRelease::kMulti) serve.paces_words = std::exchange(paced, false);
+  if (R == RtcwRelease::kMulti) {
+    // Picking a side, a place or asking for the scores is taken however fast it comes.
+    serve.host.end.config.words = {
+        .gap_ms = 800, .free = {"team", "setspawnpt", "score"}, .free_starts_wait = false};
+    // Marked so a client puts the name and the reason in its own language apart.
+    serve.host.end.leave_line = [](std::string_view name, std::string_view reason) {
+      return "[lof]" + std::string(name) + "^7 [lon]" + std::string(reason) + "\n";
+    };
+  }
   serve.serve_open(gc::kRtcwMaxEntities, kRtcwMaxClients);
   return true;
 }

@@ -114,3 +114,43 @@ TEST(what_does_not_come_at_him_leaves_his_keys_alone) {
   Floor soft(2);
   CHECK(!soft.step({200, 0, 32}, {-300, 0, 0}, cmd));  // a door that hurts nobody
 }
+
+namespace {
+
+// A crusher (a door that came down) standing across his way east, its near face `gap` in front of
+// his box, pushed at.
+struct Shut : Floor {
+  sh::MoveCmd cmd;
+  explicit Shut(float gap) {
+    sh::Edict& e = bench.sv.edicts[static_cast<size_t>(mover)];
+    const float face = sh::kPlayerMaxs.x + gap;
+    e.absmin = {face, -128, 0};
+    e.absmax = {face + 64, 128, 128};
+    f->crusher = mover;
+    f->crusher_until = 6;
+  }
+  bool back(double t) {
+    cmd = {};
+    cmd.forward = 400;
+    return sb::crusher_back(*f, sb::BotView(*view), 1, t, cmd);
+  }
+};
+
+}  // namespace
+
+TEST(a_crusher_standing_in_his_way_is_backed_off_from_and_watched) {
+  Shut near(4);
+  CHECK(near.back(0) && near.cmd.forward < 0 && near.cmd.side == 0);
+  Shut far(100);  // off the plate that holds it down: he stands
+  CHECK(far.back(0) && far.cmd.forward == 0 && far.cmd.side == 0);
+}
+
+TEST(a_crusher_that_has_risen_or_stood_too_long_is_run_under_again) {
+  Shut x(4);
+  sh::Edict& e = x.bench.sv.edicts[static_cast<size_t>(x.mover)];
+  e.absmin.z = 100;
+  e.absmax.z = 228;
+  CHECK(!x.back(1) && x.cmd.forward == 400 && x.f->crusher == 0);
+  Shut y(4);
+  CHECK(!y.back(7) && y.cmd.forward == 400);
+}

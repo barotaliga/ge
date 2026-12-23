@@ -319,12 +319,12 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
 # q2_ files, the window console's game words (net/game_commands, net/window_words) and JOIN A
 # GAME's protocol by game (net/game_browse): net/host_*
 # belong to the host's own library.
-# The pieces every game's protocol shares (M60l), by name: the antilag, a client's stage, a
+# The pieces every game's protocol shares (M60l), by name: a client's stage, a
 # server's map repositories, the window's weapon prediction, the settings sheet, the match's
 # tally, the voice route, the window's join (remote), its ruleset and its `record`
 # (remote_rulesets, match_record).
 set(SHOOTERS_EDGE_NET_SHARED)
-foreach(name antilag client_stage map_repo_host match_record remote remote_commands remote_rulesets serverstatus
+foreach(name client_stage map_repo_host match_record remote remote_commands remote_rulesets serverstatus
              sheet tally remote_macros remote_predict remote_sheet remote_token remote_words voice_route)
   list(APPEND SHOOTERS_EDGE_NET_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/net/${name}.cpp)
 endforeach()
@@ -492,10 +492,12 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_draw_read|world_debug_views|world_draw_build|world_extras|world_extras_acid|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_corpse_gibs|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_place|ragdolls|ragdoll_gore|ragdoll_rigs|own_rig|own_held|death_view|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_draw_read|world_debug_views|world_draw_build|world_living|figures_living|world_extras|world_extras_acid|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_fire|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_corpse_gibs|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_place|figure_boxes|ragdolls|ragdoll_gore|ragdoll_rigs|own_rig|own_held|death_view|burning|demo_video|title|map_load)\.cpp$")
 # Every module's client files that need the GPU, by their names: `<id>/client/<id>_world_fx.cpp`
 # and `<id>/client/gpu_<anything>.cpp` go into shooters_edge_client_gpu (below), never in here.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0-9]+_world_fx|gpu_[^/]*)\\.cpp$")
+# The rest of the GPU's own, a line each, so two branches that add a file do not meet on one line.
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/reload_watch\\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
@@ -547,10 +549,12 @@ endif()
 # GE_CLIENT_GPU_SOURCES), so a build without the GPU never compiles a header that reaches Dawn.
 set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_debug_views.cpp
-      client/world_held.cpp client/own_held.cpp client/world_draw_build.cpp client/world_extras.cpp
+      client/world_held.cpp client/own_held.cpp client/world_draw_build.cpp client/world_living.cpp
+      client/figures_living.cpp client/world_extras.cpp
       client/world_extras_acid.cpp client/acid_strikes.cpp
-      client/window_frame_gen.cpp
+      client/window_frame_gen.cpp client/reload_watch.cpp
       client/world_fx.cpp client/world_fx_flights.cpp client/world_fx_effects.cpp
+      client/world_fx_fire.cpp
       client/world_fx_lights.cpp client/world_fx_module.cpp client/world_fx_book.cpp
       client/world_fx_blood.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q2/client/q2_world_fx_hits.cpp
@@ -575,7 +579,8 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_fx_shot.cpp client/world_lasers.cpp client/world_materials.cpp
       client/world_films.cpp client/world_tele_view.cpp
       client/world_models.cpp client/world_models_items.cpp client/world_models_read.cpp
-      client/world_models_place.cpp client/ragdolls.cpp client/ragdoll_gore.cpp client/ragdoll_rigs.cpp
+      client/world_models_place.cpp client/figure_boxes.cpp
+      client/ragdolls.cpp client/ragdoll_gore.cpp client/ragdoll_rigs.cpp
       client/own_rig.cpp
       client/burning.cpp
       client/death_view.cpp

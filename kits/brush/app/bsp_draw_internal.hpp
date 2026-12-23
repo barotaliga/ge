@@ -16,6 +16,7 @@
 #include "prof/zones.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <iterator>
@@ -226,6 +227,14 @@ inline bool same_job(const GpuJob& a, const GpuJob& b) {
 }
 
 void make_bsp_group(gpu::Device& device, BspDraw& d);
+// Group 2's layout; `only` (a bit a binding) keeps those alone, each at its own number.
+wgpu::BindGroupLayout make_bsp_layout(gpu::Device& device, std::string_view label,
+                                      uint32_t only = ~0u);
+// A world vertex's fields, locations 0 to 8.
+inline constexpr size_t kVertexFields = 9;
+std::array<wgpu::VertexAttribute, kVertexFields> vertex_fields();
+// `v` turned by the quaternion `q` (x y z w).
+void turn_by(const float q[4], double v[3]);
 
 }  // namespace detail::bsp_draw
 

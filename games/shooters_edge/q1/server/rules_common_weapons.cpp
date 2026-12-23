@@ -26,7 +26,7 @@ namespace gc = ge::classic;
 namespace {
 
 // Added to a hitscan trace's kind: the server rewinds it to what the shooter saw under
-// sv_antilag 1 as well as 2 (games/shooters_edge/net/antilag.hpp's kAntilagMarked).
+// sv_antilag 1 as well as 2 (genres/shooter/antilag.hpp's sh::kAntilagMarked).
 constexpr float kLagged = 64;
 
 // Our own rows: what a slot holds when the game gives none.
@@ -61,6 +61,7 @@ Gl missile_global(int slot) { return static_cast<Gl>(g_arsenal_missile1 + slot -
 // Slot `slot`'s row from the game's setting, else ours, kept (with its two models).
 void arsenal_keep(A& q, float slot) {
   int32_t row = q.cvar_string(arsenal_key(q, slot));
+  if ((slot == 8) && (q.cvar(q.s(s_sv_flamethrower)) != 0)) row = q.s(s_row_flame);
   if (q.is(row, "")) row = weapon_own_row(q, slot);
   row = q.strzone(row);
   const float words = q.tokenize(row);
@@ -741,8 +742,9 @@ float body_weapon_of(A& q, int32_t fire) {
 // Fires the held weapon when attack is down and it is ready: its row says how.
 void weapon_frame(A& q) {
   const int32_t me = q.self();
-  if (q2_weapon_frame(q)) return;  // a Quake II weapon steps its own hand
-  if (q3_weapon_frame(q)) return;  // a Quake III Arena weapon runs its own clock
+  if (q2_weapon_frame(q)) return;     // a Quake II weapon steps its own hand
+  if (q3_weapon_frame(q)) return;     // a Quake III Arena weapon runs its own clock
+  if (flame_weapon_frame(q)) return;  // the flamethrower's, by any rules
   if (quake_rules(q)) {
     quake_weapon_frame(q);
     return;

@@ -215,16 +215,51 @@ std::string remote_foot(const Remote& r, double& progress) {
   return {};
 }
 
+namespace {
+
+// `r.coming` as the join stands now: the file its module says is coming, timed from the frame it
+// was first seen.
+void track_coming(Remote& r) {
+  client::JoinShown now;
+  if (!r.active || r.watch || r.joined == nullptr || r.joined->remote_fetching == nullptr ||
+      !r.joined->remote_fetching(r, now)) {
+    r.coming.reset();
+    return;
+  }
+  if (!r.coming || r.coming->file != now.file) r.coming_since_us = r.now_us;
+  now.game = r.joined->id;
+  now.server = r.server_name;
+  now.for_s = static_cast<double>(r.now_us - r.coming_since_us) / 1e6;
+  r.coming = std::move(now);
+}
+
+}  // namespace
+
+void remote_fetching_web(const ge::classic::content::WebProgress& p, client::JoinShown& shown) {
+  shown.file = p.path;
+  shown.got = p.got;
+  shown.size = p.total;
+  shown.held = p.held;
+}
+
+int64_t remote_size_by_share(int64_t got, int percent) {
+  // The share is told cut to a whole percent: the middle of what it may stand for is the best
+  // guess.
+  if (percent <= 0) return -1;
+  return percent >= 100 ? got : got * 200 / (2 * percent + 1);
+}
+
 void remote_console_foot(Remote& r, ge::console::ConsoleView& view) {
+  track_coming(r);
   double share = -1;
   std::string foot = remote_foot(r, share);  // first: it sets the share the call below reads
   // The game's own connecting screen tells the way in: the console stays where it was.
   if (remote_join_shown(r)) foot.clear();
   view.set_foot(std::move(foot), share);
-  if (const bool joining = r.active && !view.foot().empty(); joining != r.console_held) {
-    r.console_held = joining;
-    view.set_full(joining);
-  }
+  // Held every frame: a game's start or a load that ends meanwhile lets the console go.
+  const bool joining = r.active && !view.foot().empty();
+  if (joining || r.console_held) view.set_full(joining);
+  r.console_held = joining;
 }
 
 namespace detail::remote {

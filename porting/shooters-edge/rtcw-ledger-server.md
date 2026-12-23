@@ -238,9 +238,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | oob.statusResponse | statusResponse | info string then one "score ping \"name\"" line a player | engine | done | kits/gen3/browse.cpp |
 | oob.infoResponse | infoResponse | challenge, protocol, hostname, mapname, clients (private seats left out), sv_maxclients less private, gametype, pure, minPing, maxPing, game, sv_allowAnonymous, gameskill | engine | done | kits/gen3/browse.cpp (the game names its keys) |
 | oob.infoResponse.sp_skill | SP: gameskill key | the single player skill in the info answer | game | missing | rank 3: RTCW key in infoResponse |
-| oob.infoResponse.mp_keys | MP: friendlyFire, maxlives, tourney, gamename wolfmp, g_antilag | MP's extra keys in the info answer | game | missing | rank 2: RTCW MP keys in infoResponse |
-| oob.heartbeat | heartbeat Wolfenstein-1 | the server tells its masters it is up, every 300 s | game | missing | rank 2: heartbeat word is the game's; the kit sends heartbeats (kits/gen3/browse.cpp) with another word |
-| oob.flatline | MP: heartbeat WolfFlatline-1 | the server tells its masters it is shutting down | game | missing | rank 2: shutdown word |
+| oob.infoResponse.mp_keys | MP: friendlyFire, maxlives, tourney, gamename wolfmp, g_antilag | MP's extra keys in the info answer | game | done | rtcw/net/rtcw_match_owner; tests/rtcw_match_owner_test.cpp |
+| oob.heartbeat | heartbeat Wolfenstein-1 | the server tells its masters it is up, every 300 s | game | done | rtcw/net/rtcw_match_owner over `kits/gen3/masters.hpp`: told to the masters the owner names |
+| oob.flatline | MP: heartbeat WolfFlatline-1 | the server tells its masters it is shutting down | game | done | rtcw/net/rtcw_match_owner, as the server closes |
 | oob.getIpAuthorize | getIpAuthorize <challenge> <ip> <game> <anonymous> | the server asks the authorize server about a client | engine | not-taken | our design: no authorize server |
 | oob.banUser | banUser <ip> | the authorize server tells the server to drop an address | engine | not-taken | our design: no authorize server; bans are the server's own |
 | oob.gameCompleteStatus | MP: gameCompleteStatus | at a match's end the server sends its status to the masters | game | missing | rank 3: RTCW MP master report |
@@ -257,7 +257,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 |---|---|---|---|---|---|
 | wire.protocol.sp | SP: protocol 49 | the single player release's protocol number | game | done | games/shooters_edge/rtcw/defs/rtcw_release.hpp (rtcw_protocol) |
 | wire.protocol.mp | MP: protocol 60 | the multiplayer release's number (a pre-release demo was 50; above 59 the mismatch text carries a tag) | game | done | games/shooters_edge/rtcw/defs/rtcw_release.hpp (rtcw_protocol); the pre-release 50 not taken |
-| wire.gamename | MP: game name wolfmp | the name browsers and masters filter on | game | missing | rank 2:  |
+| wire.gamename | MP: game name wolfmp | the name browsers and masters filter on | game | done | rtcw/net/rtcw_match_owner, in the info answer; tests/rtcw_match_dedicated_test.cpp |
 | wire.ports | ports 27960 server, 27950 master, 27951 update, 27952 authorize, 4 scan ports | the default UDP ports | engine | done | kits/gen3 and engine/net take the port from the game (net_port) |
 | wire.channel | the channel | sequence numbers, the fragment bit 31, qport, 1400-byte packets, 1300-byte fragments | engine | done | kits/gen3/channel.hpp |
 | wire.channel.queue | MP: fragment queue | MP queues further messages while a fragmented one is still going out | engine | done | kits/gen3/server_end.hpp (nothing else sent until the last piece) |
@@ -497,11 +497,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | msg.drop.sp_gametype | SP: " gametype is Single Player" | a client that is not the local player, met while spawning a single player game | game | missing | rank 2:  |
 | msg.drop.kicked | SP: "was kicked" / MP: "player kicked" | the kick reason | engine | done | engine/server/admin.cpp ("was kicked"); MP word is the game's |
 | msg.dl.idpak | "Cannot autodownload id pk3 file \"<file>\"" | id's own packs are never sent | engine | done | `kits/gen3/server_end_impl.hpp` (`start_sending`), in our own words; tests/shooters_edge_q3_packs_test.cpp |
-| msg.dl.ta | SP: "Cannot autodownload Team Arena file" | an inherited refusal for the other game's packs | game | missing | rank 3:  |
+| msg.dl.ta | SP: "Cannot autodownload Team Arena file" | an inherited refusal for the other game's packs | game | not-taken | a campaign's server answers this machine alone, so nothing is downloaded from it |
 | msg.dl.disabled | "Could not download \"<file>\" because autodownloading is disabled on the server..." | sv_allowDownload is off (a longer line on a pure server) | engine | done | `kits/gen3/server_end_impl.hpp` (`start_sending`), in our own words; tests/shooters_edge_q3_packs_test.cpp |
 | msg.dl.notfound | "File \"<file>\" not found on server for autodownloading." | the file is not there | engine | done | `kits/gen3/server_end_impl.hpp` (`start_sending`), in our own words; tests/shooters_edge_q3_packs_test.cpp |
 | msg.dl.update | MP: "Invalid download from update server" | an update server's download refused | engine | not-taken | our design: no auto-update |
-| msg.dl.maxrate | MP: "'<name>' downloading at sv_dl_maxrate (N)" | a download's pace on the server console | game | missing | rank 3:  |
+| msg.dl.maxrate | MP: "'<name>' downloading at sv_dl_maxrate (N)" | a download's pace on the server console | game | not-taken | our own words: the console names the client and the file as it goes |
 | msg.rcon.nopass.sp | SP: "No rconpassword set." | rcon with no password set | game | missing | rank 3: kit says MP's words |
 | msg.rcon.nopass.mp | MP: "No rconpassword set on the server." | the same in MP | engine | done | kits/gen3/server_end_impl.hpp |
 | msg.rcon.bad | "Bad rconpassword." | wrong rcon password | engine | done | kits/gen3/server_end_impl.hpp |
@@ -544,7 +544,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | snap.not_active | empty snapshots before play | clients not yet in the game get an empty snapshot once a second | engine | done | kits/gen3/server_end.hpp |
 | snap.bps | MP: average bytes a second | sv_showAverageBPS prints the snapshots' bytes a second | game | missing | rank 3:  |
 | frame.fps | server frame rate | the server steps at sv_fps (below 1 taken as 10) | engine | done | engine/net/net_cvars.cpp (sv_fps) |
-| frame.wrap | time wrap | near 0x70000000 ms SP runs "vstr nextmap" and MP restarts the current map | game | missing | rank 3:  |
+| frame.wrap | time wrap | near 0x70000000 ms SP runs "vstr nextmap" and MP restarts the current map | game | done | rtcw/net/rtcw_match_dedicated: everyone is let go and the map starts again; the campaign is one player's and saved, so it never gets there |
 | frame.restart | timed map restart | a pending restart time runs "map_restart 0" | engine | done | `kits/gen3/serve.hpp` (`restart_at`); tests/shooters_edge_q3_serve_test.cpp |
 | frame.pause | pause | SP only holds the paused value; MP sets the sv_paused setting and stops game frames | game | missing | rank 2:  |
 
@@ -559,10 +559,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | fs.mp_order | MP: mp_ paks after pak, sp_ paks left out | MP sorts mp_pakN after pakN and never reads sp_* | game | done | `classic/content/load_order.cpp` |
 | fs.mp_nosp_bsp | MP: no maps from pak0 | MP refuses maps from pak0 (the single player maps) | game | missing | rank 2:  |
 | fs.pk3 | pk3 packs | zip packs searched highest first, loose files over them | engine | done | engine/vfs, games/shooters_edge/classic/content |
-| fs.idpaks | id packs never sent | pak0-N, mp_pakN, sp_pakN and mp_bin are never offered for download | game | missing | rank 2: the kit takes the list from the game; RTCW's names |
+| fs.idpaks | id packs never sent | pak0-N, mp_pakN, sp_pakN and mp_bin are never offered for download | game | done | `rtcw/net/rtcw_packs.hpp` (`rtcw_stock_pack`); tests/rtcw_packs_test.cpp |
 | fs.pure | pure server | clients must prove they read the server's packs alone | engine | done | kits/gen3/packs.hpp |
 | fs.pure_loose | loose files on a pure server | only .cfg, .menu, .game, demos and .dat may come from outside packs | engine | done | games/shooters_edge/classic/content/files.cpp |
-| fs.mp_bin | MP: pure needs the client programs in packs | a pure MP server needs the cgame and ui programs from mp_bin | engine | not-taken | our design: native modules are built in; no program packs (docs/porting/rules.md) |
+| fs.mp_bin | MP: pure needs the client programs in packs | a pure MP server needs the cgame and ui programs from mp_bin | engine | done | the original's clients are held to theirs, and a folder without them checks nobody and says so: `rtcw/net/rtcw_packs.hpp`; tests/rtcw_packs_test.cpp |
 | fs.checksum_feed | checksum feed | pack checksums folded with the server's random feed | engine | done | kits/gen3/packs.hpp |
 | fs.paks_info | sv_paks / sv_pakNames / sv_referencedPaks / sv_referencedPakNames | the system info lists the server's packs | engine | done | kits/gen3/packs.hpp |
 | fs.light_dedicated | faked pack checksums | a light dedicated build sends fixed checksums | engine | not-taken | our design: real checksums only |

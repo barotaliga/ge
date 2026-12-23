@@ -29,6 +29,8 @@ constexpr int kAll = kPoints * kPoints;
 constexpr int kRestAll = kRestPoints * kRestPoints;
 constexpr int kCorner[4] = {0, kPoints - 1, (kPoints - 1) * kPoints, kAll - 1};
 constexpr double kSunAway = 30;  // the sun stands this many times the world's width away
+constexpr double kGlowCut =
+    0.137;  // m: a flat pool seldom lies right on the cut between two pieces
 constexpr size_t kMostLinks =
     48;  // tiles a corner keeps a link to: the ones that fill most of its view
 constexpr int kNearRays = 32;  // rays a point sends to find the crevice it is in
@@ -420,7 +422,13 @@ struct Solver {
       Link link;
       std::array<float, 3> way;
     };
+    struct Glint {  // the rays of a corner that met one piece of what glows
+      std::array<int, 4> piece;
+      int rays;
+      std::array<double, 3> way, at;
+    };
     std::vector<std::vector<Found>> links(field.nodes.size());
+    std::vector<std::vector<Glint>> glints(field.nodes.size());
     still.assign(field.nodes.size(), {0, 0, 0});
     still_way.assign(field.nodes.size(), {0, 0, 0});
     open_sky.assign(field.nodes.size(), 0);
@@ -462,11 +470,26 @@ struct Solver {
             continue;
           }
           good++;
-          glow(scene.materials[scene.tri_material[h.tri]].emit, r.d);
-          const uint32_t s = field.tri_sheet[h.tri];
-          if (s == kNone) continue;
+          const uint32_t made = scene.tri_material[h.tri];
           double p[3], at[2];
           for (int k = 0; k < 3; k++) p[k] = r.o[k] + r.d[k] * h.t;
+          const float* e = scene.materials[made].emit;
+          if (std::max({e[0], e[1], e[2]}) > 0) {
+            glow(e, r.d);
+            std::array<int, 4> piece = {static_cast<int>(made), 0, 0, 0};
+            for (size_t k = 0; k < 3; k++)
+              piece[k + 1] = static_cast<int>(std::floor((p[k] + kGlowCut) / kGlowPiece));
+            auto g = std::find_if(glints[i].begin(), glints[i].end(),
+                                  [&](const Glint& x) { return x.piece == piece; });
+            if (g == glints[i].end()) g = glints[i].insert(g, {piece, 0, {}, {}});
+            g->rays++;
+            for (size_t k = 0; k < 3; k++) {
+              g->way[k] += r.d[k];
+              g->at[k] += p[k];
+            }
+          }
+          const uint32_t s = field.tri_sheet[h.tri];
+          if (s == kNone) continue;
           const uint32_t t = tile_under(field, s, p, at);
           if (t != kNone) hits.push_back({t, d});
         }
@@ -479,9 +502,16 @@ struct Solver {
           still_way[i][k] = static_cast<float>(way[k] / good);
         }
         keep_links(hits, good, world, links[i]);
+        for (const Glint& g : glints[i]) {  // its number comes once every corner has looked
+          const auto n = static_cast<double>(g.rays);
+          links[i].push_back({{kNone, static_cast<float>(n / good)},
+                              {static_cast<float>(g.way[0] / n), static_cast<float>(g.way[1] / n),
+                               static_cast<float>(g.way[2] / n)}});
+        }
       }
       rays += (to - from) * dirs.size();
     });
+    name_glows(glints, links);
     borrow(blind, links);
     size_t total = 0;
     for (const auto& l : links) total += l.size();
@@ -495,6 +525,36 @@ struct Solver {
         ways.push_back(f.way);
       }
     }
+  }
+
+  // The pieces of what glows numbered in the order the corners meet them, each corner's last links
+  // sent to them, a piece's middle the mean of where the rays met it.
+  template <class Glints, class Links>
+  void name_glows(const Glints& glints, Links& links) {
+    std::map<std::array<int, 4>, uint32_t> number;
+    std::vector<std::array<double, 4>> met;
+    field.glows.clear();
+    for (size_t i = 0; i < glints.size(); i++) {
+      if (links[i].empty()) continue;
+      size_t at = links[i].size() - glints[i].size();
+      for (const auto& g : glints[i]) {
+        const auto [it, fresh] =
+            number.try_emplace(g.piece, static_cast<uint32_t>(field.glows.size()));
+        if (fresh) {
+          Glow made;
+          made.material = static_cast<uint32_t>(g.piece[0]);
+          std::copy_n(scene.materials[made.material].emit, 3, made.emit);
+          field.glows.push_back(made);
+          met.push_back({0, 0, 0, 0});
+        }
+        for (size_t k = 0; k < 3; k++) met[it->second][k] += g.at[k];
+        met[it->second][3] += g.rays;
+        links[i][at++].link.tile = static_cast<uint32_t>(field.tiles.size()) + it->second;
+      }
+    }
+    for (size_t g = 0; g < field.glows.size(); g++)
+      for (size_t k = 0; k < 3; k++)
+        field.glows[g].centre[k] = static_cast<float>(met[g][k] / met[g][3]);
   }
 
   // Each blind corner takes what one that sees does, the nearest along its sheet, tile by tile.
@@ -570,12 +630,13 @@ struct Solver {
   }
 
   void bounce(const std::vector<std::array<float, 3>>& lamps) {
-    std::vector<std::array<float, 3>> sent(field.tiles.size());
+    // What glows sends nothing here: `still` has its light.
+    std::vector<std::array<float, 3>> sent(field.tiles.size() + field.glows.size(), {0, 0, 0});
     lean.assign(field.nodes.size(), {0, 0, 0});
     for (size_t i = 0; i < field.nodes.size(); i++)
       for (size_t k = 0; k < 3; k++) field.nodes[i].light[k] = 0;
     for (int pass = 0; pass <= spec.bounces; pass++) {
-      core::parallel_bands(sent.size(), workers, [&](size_t from, size_t to) {
+      core::parallel_bands(field.tiles.size(), workers, [&](size_t from, size_t to) {
         for (size_t t = from; t < to; t++) {
           const Tile& tile = field.tiles[t];
           for (size_t k = 0; k < 3; k++) {

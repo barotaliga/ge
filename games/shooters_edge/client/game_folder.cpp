@@ -445,6 +445,8 @@ void save_commands(ge::console::Console& con, Listen& listen, const SearchPath& 
                         c.print(why);
                       else
                         c.print(quake ? "done." : "saved " + a[1]);
+                      if (made && !classic && listen.map)
+                        listen.saves_due.push_back({name, listen.map->name});
                     });
   for (const char* load : {"load", "loadgame"})
     con.add_command(load, "load <name>: Loads the game saved under that name.",
@@ -614,11 +616,21 @@ std::vector<std::string> save_slot_labels(const SearchPath& files,
   return out;
 }
 
+namespace {
+
+constexpr double kArrivalFadesS = 1;  // the warp a player arrives in is gone, his weapon up
+
+}  // namespace
+
 bool keep_autosave(Listen& listen, const SearchPath& files) {
   const std::vector<uint8_t> autosave = listen_take_autosave(listen);
   std::string why;
-  if (!autosave.empty() && !write_save(files, "save0", autosave, why, false))
-    listen.prints.push_back("The autosave was not written: " + why + "\n");
+  if (!autosave.empty()) {
+    if (!write_save(files, "save0", autosave, why, false))
+      listen.prints.push_back("The autosave was not written: " + why + "\n");
+    else if (listen.map)
+      listen.saves_due.push_back({"save0", listen.map->name, kArrivalFadesS});
+  }
   return std::exchange(listen.load_menu_asked, false);
 }
 

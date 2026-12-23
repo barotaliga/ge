@@ -18,8 +18,8 @@ bool same_jumper(const NavJumper& a, const NavJumper& b) {
   return a.rockets == b.rockets && a.grenades == b.grenades && a.scripts == b.scripts &&
          a.escapes == b.escapes && a.gaps == b.gaps &&
          (a.gap_build_s >= 0) == (b.gap_build_s >= 0) && a.level == b.level &&
-         a.extra_s == b.extra_s && a.lip_share == b.lip_share && a.wall_share == b.wall_share &&
-         a.snare_s == b.snare_s;
+         a.extra_s == b.extra_s && a.lip_share == b.lip_share && a.tight_s == b.tight_s &&
+         a.wall_share == b.wall_share && a.snare_s == b.snare_s;
 }
 
 bool fires(const NavErrand& e, int32_t ent) {
@@ -64,7 +64,8 @@ void build(NavFields& fs, NavField& f) {
       if (!j.takes(l) && !(l.gap && j.gap_build_s >= 0 && l.level <= j.level)) continue;
       const int32_t into = g.nodes[static_cast<size_t>(b)].mover;
       if (shut_in(fs, l.mover, L) || shut_in(fs, into, L)) continue;
-      double c = j.cost_s(l) + (l.mover >= 0 ? fs.mover_penalty_s : 0);
+      const bool waits = nav_link_waits(g, g.nodes[static_cast<size_t>(a)], l);
+      double c = j.cost_s(l) + (waits ? fs.mover_penalty_s : 0);
       if (j.wall_share > 0 && l.kind == NavKind::walk && !g.room.empty()) {
         const uint8_t room = g.room[static_cast<size_t>(b)];
         if (room < 2) c += l.time_s * j.wall_share * (room == 0 ? 1.0f : 0.5f);

@@ -7,6 +7,7 @@
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qvm_server_test.cpp
 #include "shooters_edge/q1/server/qvm_calls_internal.hpp"
+#include "shooters_edge/server/lag_trace.hpp"
 
 namespace shooters_edge::server {
 
@@ -411,13 +412,11 @@ void trace(QvmServer& s, sh::Vec3f start, sh::Vec3f mins, sh::Vec3f maxs, sh::Ve
   if (pass < 0) return;
   sim::qvm_flush(s.q);
   const int shooter = lag_shooter(s, pass, nomonsters, lag);
-  if (shooter) s.lag_rewind(s.lag_ctx, shooter, true);
   if (lag && mins == sh::Vec3f{} && maxs == sh::Vec3f{})
     help_traced_shot(s, pass, start, end);  // a granted player's shot (shot_help.hpp)
-  const sh::HullTrace tr =
-      sh::trace_move(s.sv, start, mins, maxs, end, trace_kind(nomonsters), pass);
-  if (shooter) s.lag_rewind(s.lag_ctx, shooter, false);
-  write_trace(s, tr);
+  write_trace(s, lag_trace(s, shooter, start, pass, [&] {
+                return sh::trace_move(s.sv, start, mins, maxs, end, trace_kind(nomonsters), pass);
+              }));
 }
 
 }  // namespace detail::qvm_calls

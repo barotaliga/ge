@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "brush/app/bsp_draw.hpp"
+#include "brush/app/bsp_living.hpp"
 #include "brush/light_probe.hpp"
 #include "brush/survey.hpp"
 #include "render/fog.hpp"
@@ -498,26 +499,38 @@ void move_liquids(const BspDraw& draw, render::Liquids& liquids, LiquidWorld& lw
   }
 }
 
+namespace {
+
+constexpr double kFlickerSeenM = 45;  // a pool's light farther off keeps its mean
+
+// Each lava pool that has a slot in the pass that draws it: `each(slot, patch)`.
+template <class Each>
+void lava_slots(const LiquidWorld& lw, const LiquidRows& rows, Each each) {
+  int32_t slot = 0;
+  for (size_t i = 0; i < lw.world.bodies.size() && i < lw.patches.size(); ++i) {
+    if (lw.kinds[i] == kWater ||
+        !render::find_liquid_look(lw.kinds[i] == kLava ? rows.lava : rows.slime))
+      continue;
+    if (lw.kinds[i] == kLava) each(slot, lw.patches[i]);
+    ++slot;
+  }
+}
+
+}  // namespace
+
 void level_lava_lamps(BspDraw& draw, const render::Liquids& liquids, const LiquidWorld& lw,
                       const LiquidRows& rows, const double eye[3]) {
-  constexpr double kSeenM = 45;  // a pool's light farther off keeps its mean
   if (draw.lava_bodies.size() != draw.lava.size()) {
     // Each light over the pool it was made for (lava_lights: a grid over the box, 0.25 m up).
     draw.lava_bodies.assign(draw.lava.size(), -1);
-    int32_t slot = 0;
-    for (size_t i = 0; i < lw.world.bodies.size() && i < lw.patches.size(); ++i) {
-      if (lw.kinds[i] == kWater ||
-          !render::find_liquid_look(lw.kinds[i] == kLava ? rows.lava : rows.slime))
-        continue;
-      const LiquidPatch& p = lw.patches[i];
-      for (size_t k = 0; lw.kinds[i] == kLava && k < draw.lava.size(); ++k) {
+    lava_slots(lw, rows, [&](int32_t slot, const LiquidPatch& p) {
+      for (size_t k = 0; k < draw.lava.size(); ++k) {
         const PointLight& l = draw.lava[k];
         if (l.model == p.model && std::abs(l.pos[1] - p.level) < 0.5 && l.pos[0] >= p.box[0] &&
             l.pos[0] <= p.box[2] && l.pos[2] >= p.box[1] && l.pos[2] <= p.box[3])
           draw.lava_bodies[k] = slot;
       }
-      ++slot;
-    }
+    });
   }
   draw.lava_levels.assign(draw.lava.size(), 1.0f);
   for (size_t k = 0; k < draw.lava.size(); ++k) {
@@ -527,11 +540,45 @@ void level_lava_lamps(BspDraw& draw, const render::Liquids& liquids, const Liqui
     double at[3] = {l.pos[0], l.pos[1], l.pos[2]};
     if (l.model > 0 && size_t(l.model) < draw.mover_rows.size())
       for (int c = 0; c < 3; ++c) at[c] += double(draw.mover_rows[size_t(l.model)].offset[c]);
-    if (std::hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]) > kSeenM) continue;
+    if (std::hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]) > kFlickerSeenM) continue;
     // The share of the pool it stands for (pool_lights: half its cell's area is its value).
     const double radius = std::max(1.5, std::sqrt(2 * l.value) * 0.6);
     draw.lava_levels[k] =
         static_cast<float>(render::lava_lamp_level(liquids, body, at[0], at[2], radius));
+  }
+}
+
+void level_lava_glows(BspDraw& draw, const render::Liquids& liquids, const LiquidWorld& lw,
+                      const LiquidRows& rows, const double eye[3]) {
+  if (!draw.living || !draw.living->light) return;
+  BspLiving& l = *draw.living;
+  const std::vector<relight::Glow>& glows = l.light->field.glows;
+  if (l.glow_bodies.size() != glows.size()) {
+    // Each piece over the pool nearest its height; a piece's centre lies in its surface.
+    constexpr double kOffM = 0.5;
+    l.glow_bodies.assign(glows.size(), -1);
+    std::vector<double> off(glows.size(), kOffM);
+    lava_slots(lw, rows, [&](int32_t slot, const LiquidPatch& p) {
+      for (size_t k = 0; k < glows.size(); ++k) {
+        const float* at = glows[k].centre;
+        const double up = std::abs(double{at[1]} - p.level);
+        if (up >= off[k] || at[0] < p.box[0] || at[0] > p.box[2] || at[2] < p.box[1] ||
+            at[2] > p.box[3])
+          continue;
+        off[k] = up;
+        l.glow_bodies[k] = slot;
+      }
+    });
+  }
+  l.glows.assign(glows.size(), 1.0f);
+  for (size_t k = 0; k < glows.size(); ++k) {
+    const int32_t body = l.glow_bodies[k];
+    const float* at = glows[k].centre;
+    if (body < 0 || size_t(body) >= liquids.bodies.size() ||
+        std::hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]) > kFlickerSeenM)
+      continue;
+    l.glows[k] = static_cast<float>(
+        render::lava_lamp_level(liquids, body, at[0], at[2], relight::kGlowPiece / 2));
   }
 }
 

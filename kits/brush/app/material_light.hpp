@@ -12,7 +12,8 @@
 // x and y from the
 //   light over its radius; its strength by the vertex's height from the light: whole within
 //   half the radius, falling to nothing at the radius, nothing past it. A wall lit from beside
-//   it so shows the blob stretched down it.
+//   it so shows the blob stretched down it. It is laid there `MovingLight::times` over: a storm's
+//   light can bleach a wall and leave the body in it as it was.
 // - **Which surfaces** (`walk_world_lights`): the lights go down the map's tree, each kept on
 //   the side of a node's plane its radius reaches, front side first. A surface is claimed by
 //   the first leaf of the view that marks it: it takes that leaf's lights, less those farther
@@ -37,7 +38,7 @@
 // ge:summary the tree and what is held from before; the blob picture; which materials take them
 // ge:keywords material moving-light dynamic-light dlight rocket-glow muzzle-flash light-blob
 // ge:keywords walk_world_lights mark_model_lights takes_moving_lights light_picture light-memory
-// ge:keywords darkens light_blend shadow-pool
+// ge:keywords darkens light_blend shadow-pool light-strength times lightning
 // ge:keywords quality-0 classic-picture q3 brush-model first-leaf
 // ge:skill brush render
 // ge:test tests/brush_material_light_test.cpp
@@ -50,6 +51,7 @@
 
 #include "brush/app/material_portal.hpp"
 #include "brush/app/material_scene.hpp"
+#include "brush/app/view_reach.hpp"
 #include "brush/map.hpp"
 #include "brush/material.hpp"
 
@@ -62,6 +64,9 @@ struct MovingLight {
   float colour[3] = {1, 1, 1};
   bool additive = false;  // added to the frame as it is, not multiplied into what is there
   bool darkens = false;   // takes light away: what is there times one less the blob; no entity's
+  // How many times over it is laid on the map's surfaces, one draw each; an entity's own light
+  // counts it once whatever it is. One light of the frame's either way.
+  uint8_t times = 1;
 };
 // How a light's draw is laid on the frame.
 struct LightBlend {
@@ -101,17 +106,8 @@ struct LightMemory {
   void forget() { held.clear(); }
 };
 
-// One view of a frame, for the walk.
-struct LightView {
-  const Map* map = nullptr;
-  uint32_t leaf = 0;               // where the view sees the map from
-  std::span<const uint8_t> areas;  // as `potentially_visible` takes them
-  bool whole = false;              // every leaf is in the view
-  float eye[3] = {};
-  // The picture's four edges through the eye: a point is inside edge e when its dot with
-  // edges[e], less edges[e][3], is over 0.
-  float edges[4][4] = {};
-};
+// One view of a frame, for the walk (view_reach.hpp).
+using LightView = LeafView;
 // The edges of a picture seen from `eye` (its fields of view in degrees).
 void view_edges(const SceneEye& eye, float fov_x, float fov_y, float out[4][4]);
 

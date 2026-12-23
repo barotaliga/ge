@@ -199,6 +199,10 @@ void move_liquids(const BspDraw& draw, render::Liquids& liquids, LiquidWorld& wo
 // `eye` (m) than they are seen to flicker stand at 1.
 void level_lava_lamps(BspDraw& draw, const render::Liquids& liquids, const LiquidWorld& world,
                       const LiquidRows& rows, const double eye[3]);
+// The same for a frame the living light lights (bsp_living.hpp): the pieces of lava its field
+// knows, each at the brightness of the lake there, into `draw.living->glows`.
+void level_lava_glows(BspDraw& draw, const render::Liquids& liquids, const LiquidWorld& world,
+                      const LiquidRows& rows, const double eye[3]);
 // The player's amounts (Options::lava_bright, r_lava_bright; Options::slime_fumes,
 // r_slime_fumes) staged on the lava and slime bodies before a frame prepares them: the melt's
 // glow as a share of `rows.lava_emissivity`, the fumes' height as a share of the rows' (0: none).

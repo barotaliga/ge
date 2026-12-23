@@ -23,6 +23,7 @@
 #include "bot/brain/foe_ledger.hpp"
 #include "bot/brain/footwork.hpp"
 #include "bot/brain/harm_out.hpp"
+#include "bot/brain/heal_run.hpp"
 #include "bot/brain/hop_start_book.hpp"
 #include "bot/brain/keyboard.hpp"
 #include "bot/brain/knowledge.hpp"
@@ -30,6 +31,7 @@
 #include "bot/brain/map_plan.hpp"
 #include "bot/brain/mover_dodge.hpp"
 #include "bot/brain/packs.hpp"
+#include "bot/brain/pilot_movers.hpp"
 #include "bot/brain/shot_dodge.hpp"
 #include "bot/brain/spam.hpp"
 #include "bot/brain/team.hpp"
@@ -719,7 +721,9 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
         f.bot.pilot.pilot.set.shut_every
             ? std::span<const sb::NavExtraLink>(f.bot.pilot.pilot.shut_links)
             : std::span<const sb::NavExtraLink>();
-    const int32_t from = sb::nav_nearest(g, self.origin);
+    // As a plan starts (e4m7's shut gate: from the node in its doorway he could reach nothing).
+    const int32_t from = sb::pilot_parts::beside_shut(g, sb::nav_nearest(g, self.origin),
+                                                      self.origin, shut, shut_links);
     f.reach_n = sb::nav_reach(g, from, f.reach, f.bot.pilot.pilot.set.jumper, shut, shut_links);
     f.reach_at = t;
     f.reach_from = from;
@@ -803,10 +807,12 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
           (carried || (f.bot.pilot.pilot.set.under_plat && (ed.flags & sh::kFlagOnGround) != 0));
       // Nor halfway up a ladder, where no node is near either: walked to the nearest he pressed
       // back off the rungs, fell and climbed again for good (The Reckoning's xsewer1); nor in
-      // flight over lava or slime (dm4's quad jump: walked at a node, it braked over the pit).
+      // flight over lava or slime (dm4's quad jump: walked at a node, it braked over the pit) or a
+      // jump of the route's (e4m7's onto its slid-out bridge: turned back in the air into the
+      // pool).
       const bool climbing = f.bot.pilot.pilot.climbing;
       const bool flying = (ed.flags & sh::kFlagOnGround) == 0 && self.waterlevel == 0 &&
-                          sb::nav_harm_near(g, self.origin, 128);
+                          (f.bot.pilot.pilot.airborne || sb::nav_harm_near(g, self.origin, 128));
       if (!escaping && !was_diving && !riding && !climbing && !flying &&
           ((pool && (f.dry_pockets || swim)) || sb::nav_nearest(g, self.origin) < 0)) {
         f.lost++;
@@ -991,16 +997,11 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   const bool weak = f.mode == FightMode::retreat
                         ? strong < std::fmin(below + (kStrongAgain - kRetreatBelow), 100.f)
                         : strong < below;
-  const int32_t heal_at =
-      c && weak ? best_item(f, s, st, self.origin, t, true, &enemy, nullptr) : -1;
-  // Help is called over a key area being lost (shooterbots/mind.hpp `wants_help`).
-  if (f.team && t - f.mind.help_said_at >= 15 && wants_help(f, self.origin, weak, t)) {
-    f.mind.help_said_at = t;
-    Said help;
-    help.kind = SayKind::help;
-    help.status = status_of(st);
-    mind_say(f, t, help, self.origin);
-  }
+  const int32_t run_for = c ? sb::heal_run(f, s, strong, self.origin, t) : (f.heal_item = -1);
+  const int32_t heal_at = run_for >= 0 || !c || !weak
+                              ? run_for
+                              : best_item(f, s, st, self.origin, t, true, &enemy, nullptr);
+  call_for_help(f, st, self.origin, weak, t);
   f.outmatched = false;
   // A coward backs off when weak with someone about, health worth going for or not.
   const bool backs_off =
@@ -1016,8 +1017,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   const bool fresh = beat && t - f.mode_at < kModeBeat_s;
   if (peek) {
     // the fight held: the enemy out of sight a moment
-  } else if (backs_off && !cornered) {
-    if (!fresh || f.mode == FightMode::roam)
+  } else if (backs_off && (!cornered || run_for >= 0)) {
+    if (!fresh || run_for >= 0 || f.mode == FightMode::roam)
       set_mode(f, FightMode::retreat, t, why, "weak with someone about: health or armour first");
   } else if (seen_now && !engage) {
     f.outmatched = true;
@@ -1102,6 +1103,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   if (!escaping && f.trap_flee >= 0 && f.trap_exit >= 0) {
     // On a floor trap's floor as it goes: off it first (`trapflee`, floor_trap.hpp).
     go_to(f, f.trap_exit);
+  } else if (run_for >= 0 && f.mode == FightMode::retreat) {
+    go_item(f, s, run_for, -1);  // the box near by, and nothing else, until he has it
   } else if (trip) {
     // the scripted way held to its goal
   } else if (committed >= 0) {
@@ -1721,13 +1724,18 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
     cmd.side = sh::quantize_axis(static_cast<float>(-ge::core::libm::sin(rel) * 320));
     const ge::shooter::WorldEntity& self = s.world.entities[static_cast<size_t>(me)];
     if (self.waterlevel >= 2) {
-      // Swimming: the view pitched at it (down is positive) and jump held to rise.
+      // Swimming: the view pitched at it (down is positive), jump held to rise and the down key to
+      // sink (e3m4's sealed pool: its nodes are its floor's, and jump held him at its ceiling).
       const double flat =
           std::sqrt((to.x - me_at.x) * (to.x - me_at.x) + (to.y - me_at.y) * (to.y - me_at.y));
-      const double up = to.z + 16 - me_at.z;
+      const bool sinks = to.z < me_at.z - 32;
+      const double up = to.z + (sinks ? 0 : 16) - me_at.z;
       cmd.angles.x = static_cast<float>(-ge::core::libm::atan2(up, flat) * (180.0 / ge::core::kPi));
       f.bot.set_by = "lost";
-      cmd.buttons |= sh::kButtonJump;
+      if (sinks)
+        cmd.up = sh::quantize_axis(-320);
+      else
+        cmd.buttons |= sh::kButtonJump;
     } else if ((f.stats.commands / 48) % 3 == 0) {
       cmd.buttons |= sh::kButtonJump;
     }
@@ -1760,7 +1768,8 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   if (!dead && !f.bot.pilot.pilot.crushing) button_poke_cmd(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "poke");
   if (!dead) floor_trap_cmd(f, s, me, cmd);
-  if (!dead && !harm_out(f, s, me, t, cmd) && !mover_dodge(f, s, me, cmd))
+  if (!dead && !harm_out(f, s, me, t, cmd) && !mover_dodge(f, s, me, cmd) &&
+      !crusher_back(f, s, me, t, cmd))
     f.backing |= shot_dodge(f, s, me, t, cmd);
   keys_mark(f, cmd, keys_was, "trap");
   if (!dead && f.escort.leader >= 0) escort_command(f, s, me, t, msec, cmd);

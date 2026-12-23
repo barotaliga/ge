@@ -705,9 +705,10 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
 
 void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
                               const ba::SkyBehindRoom& room, const gr::FrameUniforms& staged,
-                              const ba::FrameFog* fog, float brightening, bool sky_shown) {
+                              const ba::FrameFog* fog, float brightening, bool sky_shown,
+                              float clouds_away) {
   if (w.behind == nullptr) return;
-  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown);
+  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown, clouds_away);
 }
 
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDraw& bsp,
@@ -760,6 +761,8 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     const ThingsDrawn drawn = r.things->frame(frame);
     eye.meshes = drawn.meshes;
     eye.lights = drawn.lights;
+    eye.cast.on = drawn.casts;
+    eye.cast.batch = drawn.cast_batch;
     w.over_meshes = drawn.meshes;  // the figures seen through walls read them (materials_bodies)
     w.over_casters = drawn.casters;
     w.begun = true;

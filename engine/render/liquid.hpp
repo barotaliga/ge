@@ -103,8 +103,6 @@ struct LavaLook {
   double crust_rough = 0.35;  // the crust's glassy rind
   double melt_rough = 0.12;
   water::Rgb crust_albedo{0.027, 0.025, 0.023};
-  // Not read (the plates are bodies, not a pattern); they go when the brush kit stops setting them.
-  double crack = 0, patch = 0;
   // rad/m: the heat shimmer, how far a metre of the hot air at the melt bends a ray (0 none).
   double shimmer = 0.002;
 };

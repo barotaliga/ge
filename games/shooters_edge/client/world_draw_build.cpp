@@ -1,8 +1,9 @@
 // The world built and kept (world_draw.hpp): the room's ear and the HDR white, the targets and the
-// build's steps, begun and finished, resized, read back, timed and marked stale.
+// build's steps, begun and finished, resized, read back, timed, and asked for again.
 //
-// ge:summary The world built and kept: build steps, targets, resize, time, stale, the accessors
-// ge:keywords world-draw begin_world finish_world build_step resize_world time_refresh world_stale
+// ge:summary The world built and kept: build steps, targets, resize, time, reload, the accessors
+// ge:keywords world-draw begin_world finish_world build_step resize_world time_refresh
+// ge:keywords world_reload_due reload-watch
 // ge:keywords hear_worlds_on set_world_hdr
 // ge:skill render brush shooter
 #include "shooters_edge/client/world_draw.hpp"
@@ -226,6 +227,9 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
     ba::free_uploaded(f.scene);
+    f.living.lights = std::move(read.lights);
+    if (look::world_options(in, {}, made).living)
+      start_living(f.living, f.scene, living_look(f.scene.map.family, *f.picture));
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
@@ -244,6 +248,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
   } else if (step == 3) {
     GE_ZONE("load.models");
     create_models(d, f.pipelines, f.models, f.layout, std::move(read.models));
+    add_living_models(d, f.pipelines, f.models, f.bsp, f.layout);
   } else if (look::look_of(made) == look::Look::classic) {
     // The classic look hides every extra: they are made at the first frame that draws one.
     f.extras_later = true;
@@ -284,6 +289,7 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   {
     GE_ZONE("load.models.upload");
     create_models(d, f.pipelines, f.models, f.layout, std::move(read));
+    add_living_models(d, f.pipelines, f.models, f.bsp, f.layout);
   }
   const bool ok = f.pipelines.finish(d);
   if (!in_load) ge::gpu::end_load(d);
@@ -432,6 +438,7 @@ WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, cons
   if (!read) return nullptr;
   WorldDrawPtr f = begin_world(d, std::move(read), width, height, format, picture, weapons, error);
   if (!f || !finish_world(d, *f, width, height, error)) return nullptr;
+  wait_living(f->living);  // a lab's first picture is lit as its last
   return f;
 }
 
@@ -496,44 +503,10 @@ double time_refresh(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const 
   return std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
 }
 
-bool world_stale(const WorldDraw& f) {
-  const look::Picture& a = f.made;
-  const look::Picture& b = *f.picture;
-  const bool by_materials = f.materials && materials_map(*f.materials);
-  return a.ce.textures != b.ce.textures || (b.ce.textures && a.ce.upscaler != b.ce.upscaler) ||
-         a.ce.models != b.ce.models ||
-         // The classic look's skins, sprites and wall mips are read as the 3D card held them.
-         (look::look_of(b) == look::Look::classic &&
-          look::read_for_gl(a) != look::read_for_gl(b)) ||
-         a.ce.rebake != b.ce.rebake || a.load_lit != b.load_lit || a.ce.bloom != b.ce.bloom ||
-         // The lights sorted by their sources as the map is read (r_light_sources and accents).
-         a.light_sources != b.light_sources || a.light_accents != b.light_accents ||
-         ((b.light_sources > 0 || b.light_accents > 0) &&
-          (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic)) ||
-         a.bloom != b.bloom || a.far_land != b.far_land || a.player_model != b.player_model ||
-         a.weapon_models != b.weapon_models || a.item_models != b.item_models ||
-         // A 46 map's light is made grey as its materials are read (r_colored_lights).
-         (by_materials && look::lights_coloured(a, ge::brush::Family::v46) !=
-                              look::lights_coloured(b, ge::brush::Family::v46)) ||
-         // A 46 map's flames are paced when its materials are read (r_fire_speed).
-         (by_materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||
-         // And its teleporters' fields marked as the map is read (r_teleports).
-         (by_materials && a.ce.teleports != b.ce.teleports) ||
-         // And its fire faces swapped for fires as the map is read (r_flames).
-         (by_materials && a.ce.flames != b.ce.flames) ||
-         // And its fog brushes given to the area fog or laid as its own (r_fog_areas).
-         (by_materials && a.ce.fog_areas != b.ce.fog_areas) ||
-         // A 46 map is read for one look: the other look asks for it again.
-         (by_materials &&
-          (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic));
-}
-
-bool look_stale(const WorldDraw* w, bool loading, bool loading_too) {
-  if (w == nullptr || loading || loading_too) return false;
-  if (!w->materials || !materials_map(*w->materials))
-    return w->has_map && look::read_for_gl(*w->picture) && !look::read_for_gl(w->made);
-  return (look::look_of(w->made) == look::Look::classic) !=
-         (look::look_of(*w->picture) == look::Look::classic);
+bool world_reload_due(ReloadWatch& watch, const WorldDraw* w, bool busy, bool typing, double t) {
+  if (w == nullptr || !w->has_map || busy) return false;
+  const bool by_materials = w->materials && materials_map(*w->materials);
+  return watch.due(w->made, *w->picture, by_materials, typing, t);
 }
 
 bool warm_world(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, int cubes) {

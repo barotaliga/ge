@@ -7,6 +7,7 @@
 // ge:summary Tests for the acid's field: contacts as pushes, the drops, the field on a device
 // ge:keywords test render slime acid field slime_push slime_spatter reaction froth marbling gpu
 // ge:skill render water testing
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -230,4 +231,93 @@ TEST(the_field_boils_where_a_body_stands_and_dies_down_after_it) {
   CHECK(seen[0] == seen[1]);
   CHECK(d.errors.load() == 0);
   CHECK(d.pipelines_after_load == 0);
+}
+
+TEST(a_pool_out_of_sight_stands_still_and_one_far_off_steps_half_as_often) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  ge::gpu::PipelineSet pipelines;
+  const wgpu::BindGroupLayout layout = r::frame_layout(d);
+  const gw::World world = pool();
+  r::Liquids liquids;
+  r::create_liquid(d, pipelines, liquids, layout);
+  CHECK(r::add_liquid_body(d, liquids, world.bodies[0], *r::find_liquid_look("slime"), 1, 0) == 0);
+  r::FrameView v;
+  v.eye[1] = 2.6;
+  const r::SlimeField& f = liquids.slime.fields[0];
+  // The steps of a second at 60 frames, from `from` s.
+  const auto steps = [&](double from) {
+    int n = 0;
+    for (int i = 0; i < 60; ++i) {
+      v.time_s = from + i / 60.0;
+      r::prepare_slime(d, liquids, v);
+      n += f.steps;
+    }
+    return n;
+  };
+  bool& seen = liquids.bodies[0].seen;
+  // Never seen: nothing is made for it, let alone stepped.
+  seen = false;
+  CHECK(steps(10) == 0 && !f.view);
+  // First seen: laid with its warm-up behind it.
+  seen = true;
+  const int first = steps(11);
+  CHECK_MSG(first >= r::kSlimeWarm + 59 && first <= r::kSlimeWarm + 61, std::to_string(first));
+  // Turned away from and back to: it goes on from where it stood, not from a new pool.
+  seen = false;
+  const double ran = f.ran;
+  CHECK(steps(12) == 0 && f.away > 0.9);
+  seen = true;
+  const int back = steps(13);
+  CHECK_MSG(back >= 58 && back <= 61, std::to_string(back));
+  CHECK(f.away == 0 && f.ran > ran && f.ran < ran + 1.1);
+  // Far off: half the steps.
+  v.eye[1] = 2.6 + r::kSlimeFar;
+  const int far = steps(14);
+  CHECK_MSG(far >= 28 && far <= 31, std::to_string(far));
+  // A late frame takes few wide steps.
+  v.eye[1] = 2.6;
+  v.time_s = 15.1;
+  r::prepare_slime(d, liquids, v);
+  CHECK_MSG(f.steps == r::kSlimeSteps, std::to_string(f.steps));
+}
+
+TEST(a_level_keeps_its_field_until_one_on_the_screen_needs_it) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  ge::gpu::PipelineSet pipelines;
+  const wgpu::BindGroupLayout layout = r::frame_layout(d);
+  const gw::World world = pool();
+  r::Liquids liquids;
+  r::create_liquid(d, pipelines, liquids, layout);
+  for (int i = 0; i < 4; ++i) {
+    gw::Body body = world.bodies[0];
+    body.level += 0.5 * i;
+    CHECK(r::add_liquid_body(d, liquids, body, *r::find_liquid_look("slime"), 1, 0) == i);
+  }
+  r::FrameView v;
+  v.eye[1] = 4;
+  // The fields laid anew over a frame that shows the levels `on`.
+  double t = 10;
+  const auto laid = [&](std::array<bool, 4> on) {
+    for (size_t i = 0; i < 4; ++i) liquids.bodies[i].seen = on[i];
+    v.time_s = t += 1.0 / 60;
+    r::prepare_slime(d, liquids, v);
+    int n = 0;
+    for (const r::SlimeField& f : liquids.slime.fields) n += f.fresh ? 1 : 0;
+    return n;
+  };
+  static_assert(r::kSlimeFields == 3);
+  CHECK(laid({true, false, false, false}) == 1);
+  CHECK(laid({false, true, true, false}) == 2);
+  // The fourth, nearest of all, takes nothing while it is out of sight.
+  CHECK(laid({true, true, true, false}) == 0);
+  CHECK(laid({false, true, true, false}) == 0);
+  // On the screen it takes the field that stands still.
+  CHECK(laid({false, true, true, true}) == 1);
+  CHECK(liquids.slime.field_of[0] == -1);
+  for (size_t i = 1; i < 4; ++i) CHECK(liquids.slime.field_of[i] >= 0);
+  CHECK(laid({false, true, true, true}) == 0);
 }

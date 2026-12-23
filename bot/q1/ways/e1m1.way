@@ -1,0 +1,13 @@
+# e1m1: the buttons, keys and triggers that open the way, in order, and the way out.
+button 688 56 80        # opens the door at 0 576 -120
+button -64 576 48       # opens the door at 0 576 -120
+button 96 708 -176      # opens the door at 0 576 -120
+button 544 2248 -96     # opens the door at 824 1880 -376
+trigger 832 2608 -32    # opens the door at 584 2488 -64
+button 1232 2508 -256   # opens the door at 824 1880 -376
+button 1292 2048 -192   # opens the door at 824 1880 -376
+button 800 1988 -128    # opens the door at 824 1880 -376
+button 760 2480 -56     # opens the door at 824 1880 -376
+trigger 1316 1128 -208  # opens the door at 1096 1024 -216
+button 1112 1024 -216   # opens the door at 824 1880 -376
+exit 1312 544 -204      # to e1m2

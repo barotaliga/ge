@@ -378,9 +378,10 @@ rules unless marked engine:
 | `sv_lanrate` | (none) | 1: a client from a private, loopback or link-local address held to neither `sv_minrate` nor `sv_maxrate`, so a LAN plays at each client's own rate; 0 (the default) every client alike (`engine/server/rate.hpp`; Quake II's `sv_lan_force_rate`) |
 | `sv_safestrafe` | `sv_safestrafe` | N: a reversed sideways move is zeroed until N commands of none lie between; in the server info |
 | `sv_antilag_exact` | `sv_antilag_no_pred` | 1: the rewind goes to exactly the frame the shooter saw, no lead |
-| `sv_antilag` | `sv_antilag` | 1: the shots the game marks are traced where the shooter saw the others (ours mark every hitscan); 2: every shot's line; in the server info |
+| `sv_antilag` | `sv_antilag` | 1: the shots the game marks are traced where the shooter saw the others (ours mark every hitscan); 2: every shot's line; Quake III Arena's hitscan weapons and gauntlet with either; 0 (the default) off; in the server info |
 | `sv_antilag_projectiles` | `sv_antilag_projectiles` | 1, with `sv_antilag 2`: a player's missiles in flight meet the others where he saw them too |
-| `sv_antilag_max` | — | no rewind further back than this many ms (0: as far as the history goes, the default; Quake II's 250) |
+| `sv_antilag_max` | — | no rewind further back than this many ms (0: as far as the history goes, the default; Quake II's 250, Quake III Arena's 500) |
+| `sv_antilag_cover` | — | 1: a player hit where the shooter saw him is spared when he has reached cover from the gun since, and the shot is traced again with everyone where he is; 0 he is hit (the default; Quake III Arena's 1) (`genres/shooter/antilag.hpp`) |
 | `sv_voipecho` | `sv_voip_echo` | 1: a speaker hears his own voice back |
 | `sv_earshot` | — | how near (map units, 1000) a player must stand, with no wall sound cannot pass, to read `say_near` and hear a voice aimed `near` (0: neither) |
 | `sv_rconcrypt` | `sv_crypt_rcon` | 1: the remote console takes only a hashed password (SHA-1 of the password, the time and the line); 0 takes either |
@@ -615,6 +616,14 @@ Any player may ask everyone on the server to change a setting until the map chan
   (`genres/shooter/midair.hpp`); Quake II's rules and Quake's arena
   (`games/shooters_edge/q1/server/rules_common_midair.cpp`) play it. A vote on `k_midair` restarts the map into or out of the mode; on rules that do not
   play it the vote is refused.
+- **A flamethrower for the lightning gun.** `sv_flamethrower 1` puts one in the lightning gun's slot
+  from the next map on, in Quake's rules and the arena's: a jet of fire 450 units long that swells as
+  it goes, piles up at walls and in corners, passes through whom it meets and sets him alight. A
+  cell and 10 of harm a tenth of a second; half a second in the fire and a body burns for three
+  seconds more, 5 each half second; water puts it out. It is data like every slot: any slot takes
+  it, with other numbers, through `set arsenal_weapon<n> "flame ..."` (`WeaponRow`,
+  `games/shooters_edge/profiles/arsenal.hpp`). The fire itself is every shooter's
+  (`genres/shooter/flame_stream.hpp`).
 
 ## The settings sheet: the server's settings browsed in the menu
 

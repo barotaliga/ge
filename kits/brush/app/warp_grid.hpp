@@ -5,6 +5,8 @@
 // rippling liquid in that look hangs on where the corners are, and on how each piece is fanned:
 // from its own first corner, or from a point added at the mean of its corners.
 //
+// The two-layer sky's clouds are placed at the same pieces' corners.
+//
 // `warp_grid` cuts one polygon (`WarpPoint`s in the face's own order, the map's units and its
 // texels) and appends the pieces' points and triangles; a cut's new corner carries the place and
 // the texels blended along the edge it lies on.

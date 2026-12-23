@@ -59,6 +59,8 @@ void way_exit_links(WayThrough& w, const NavGraph& g) {
       for (int32_t j = 0; j < n.links; j++) {
         const size_t li = static_cast<size_t>(n.first_link) + static_cast<size_t>(j);
         const sh::Vec3f to = g.nodes[static_cast<size_t>(g.links[li].to)].origin;
+        // A draft's flight goes over, not straight: only where it sets him down counts.
+        if (g.links[li].updraft && !in_box(to, st.lo, st.hi)) continue;
         if (sweeps(n.origin, to, st.lo, st.hi))
           w.exit_links.push_back(
               {static_cast<int32_t>(li), static_cast<int32_t>(a), static_cast<int32_t>(k)});

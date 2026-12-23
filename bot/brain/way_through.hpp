@@ -17,6 +17,7 @@
 //   out in half a minute and he spent the rest of the map at hell knights with the axe;
 // - nothing at all for `kWayIdle_s` (a ledge a pool let him out on, its doors opened from the
 //   other side): back into the water, which leads him out to the map's main part.
+// With a CHART of the map (way_chart.hpp) its first stop not done comes before all of it.
 // The plan is his `objective` (fighter.hpp): he fights what he meets on the way like anyone, and
 // goes on.
 //
@@ -53,7 +54,7 @@ namespace ge::shooterbots {
 
 constexpr double kWayPlan_s = 0.5;       // he plans again this often, s
 constexpr double kWayGiveUp_s = 25;      // a step not done in this long past twice its walk is left
-constexpr double kWayPreySpent_s = 90;   // a monster chased this long in all, spells added, is left
+constexpr double kWayPreySpent_s = 45;   // a monster chased this long in all, spells added, is left
 constexpr double kWayFinish_s = 6;       // a wounded monster within this walk goes first, s
 constexpr float kWayFinishFit = 60;      // unless he has less health and armour than this
 constexpr double kWayPreyGap_s = 4;      // and a spell's time runs on through a break this short, s
@@ -106,11 +107,13 @@ struct WayStep {
   // death wakes the strip that opens the way north): any of them dead wakes it too.
   std::vector<int> gate_dead;
   bool repeats = false;       // a trigger_multiple: it fires each time he walks in
+  bool once = false;          // a trigger_once: met, it never fires again
   double shot_sought = -1e9;  // a shot button's place last sought among those he reaches, s
   int32_t node = -1;          // where it is reached from
   int button = -1;            // a button's index in the fighter's spots
   int need_bit = 0;           // the key's item bit pressing it takes (a lock's, `door_is_lock`)
   int key_bit = 0;            // a key's item bit (Quake's), or
+  bool passed = false;        // a trigger or secret met on the move since it was last looked at
   bool taken = false;         // a trigger that is a thing lying there, taken (e2m6's rune)
   int ent = -1;               // the key lying on the map (Quake II's: taken when it is gone)
   int lies = -1;              // the thing a Quake key is on the map (way_keys_follow)
@@ -244,6 +247,11 @@ struct WayThrough {
   std::vector<uint8_t> seen;       // nodes he has stood near
   ge::ai::Search search;
   WayStats stats;
+  // The map's chart (way_chart.hpp): its stops as steps, in order; the stop he is at and whether a
+  // route led there at the last plan (for the log).
+  std::vector<int> chart;
+  int chart_at = -1;
+  bool chart_open = false;
   std::vector<std::string>* log = nullptr;  // each change of plan said, when given
   double plan_at = -1, step_since = 0;
   double step_for = kWayGiveUp_s;  // how long the step he is on is given (its walk's worth more)
@@ -264,6 +272,15 @@ struct WayThrough {
     std::vector<int> after;                // the doors the boss's death opens
     std::vector<sh::Vec3f> after_at;
   } bolt;
+  // (`complete`) A boss only an arrival inside him kills (Quake's last): the teleporter whose way
+  // out rides a train round him, as a step entered only while that ride is in him, and the place
+  // beside it as a step he waits at.
+  struct Rift {
+    int gate = -1, wait = -1;  // step indices, -1: no such boss here
+    bool in = false;           // the ride was in him when last looked at
+    bool known = false;        // the ways through where he stands, read once
+    std::vector<int32_t> links, froms;
+  } rift;
   double idle_since = -1;        // nothing to do since then, -1 something
   double no_route_since = -1;    // the exit chosen and his pilot with no route to it since then
   double stuck_since = -1;       // (`complete`) his pilot with no route to what he is on since then
@@ -302,6 +319,7 @@ struct WayThrough {
   std::vector<uint8_t> prey_tries;
   std::vector<float> prey_full;    // the most health each has been seen with
   std::vector<double> prey_spent;  // the time each has been chased since it was last left, s
+  bool dry = false;                // no gun he carries has a shot left (`way_dry`)
   double prey_tick = -1;           // the last frame a monster was chased (-1: none)
   int prey_last = -1;              // and the monster it was
   // (`complete`) A monster on no node he reaches: the reached node it is shot from (-1 none), and
@@ -433,6 +451,13 @@ bool way_prey_trapped(const std::vector<uint8_t>& trap, const std::vector<uint8_
 // carries one before they wait.
 void way_blast_steps(WayThrough& w, const Fighter& f, const MapNav& nav,
                      const ge::shooterbots::BotView& s);
+
+// Whether no gun he carries has a shot left: the axe is all he has.
+bool way_dry(const Fighter& f, const ge::shooterbots::Stats& now);
+
+// Whether the thing `step` has him shoot is out of reach of all he holds: no gun with a round in it
+// but a lobber, and it is farther from where he would stand than the axe reaches.
+bool way_out_of_shot(const Fighter& f, const Stats& now, const WayStep& step);
 
 // With monsters left (`preys`, `complete`) or a button to shoot next (`to_shoot`) and no shot left
 // in any gun he holds: the nearest reached (`reach`) gun or ammunition lying there that he can fire

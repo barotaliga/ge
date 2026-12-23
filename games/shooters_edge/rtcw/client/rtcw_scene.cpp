@@ -394,7 +394,7 @@ void add_item(Told& t) {
   const size_t before = t.out.models.size();
   add_model(t, model, axes, false, true);
   if (t.out.models.size() == before) return;
-  t.out.models.back().item = true;
+  t.out.models.back().item = t.out.models.back().casts = true;
   t.out.models.back().treasure = item.kind == gc::kRtcwItemTreasure;
   t.out.models.back().stand = stand;
   t.out.models.back().instead = instead;
@@ -572,6 +572,7 @@ void add_standing(Told& t) {
   if (t.out.models.size() == before) return;
   RtcwSceneModel& m = t.out.models.back();
   m.scenery = t.type == Type::kModel;
+  m.casts = true;
   if (t.type != Type::kMountedGun || !t.in.wire || t.s.other_entity == t.s.number) return;
   m.gunner = t.s.other_entity;
   // The viewer's own follows the eye with no wait for the server.

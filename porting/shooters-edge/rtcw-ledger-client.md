@@ -216,7 +216,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| cvar.cg_shadows | cg_shadows | Shadow style, registered by the renderer so it can draw stencil shadows (0 off, 1 blob, 2 stencil, 3 projected) (default 1) | engine | done | rtcw/client/rtcw_effects.cpp: the soft one at 1; 2 and 3 draw none, as the original's do at its default r_stencilbits 0 (run); the stencil kind is row M77el |
+| cvar.cg_shadows | cg_shadows | Shadow style, registered by the renderer so it can draw stencil shadows (0 off, 1 blob, 2 stencil, 3 projected) (default 1) | engine | done | rtcw/client/rtcw_shade.hpp: the soft one at 1; gpu_rtcw_things.cpp: at 2 the kit's cast ones (`kits/brush/app/cast_shadows.hpp`), as the original draws them once it is run with `r_stencilbits 8` (at its default 0 it draws none); 3 draws none, as there |
 | cvar.cg_skybox | cg_skybox | Registered by the renderer: draw the sky box (default 1) | game | not-taken | developer-only switch for the original's internals |
 | cvar.r_allowextensions | r_allowExtensions | Use any OpenGL extension at all (default 1, ARCHIVE LATCH) | engine | not-taken | our design: the GPU backend (engine/gpu over Dawn) picks device features itself (docs/rendering.md) |
 | cvar.r_ambientscale | r_ambientScale | Scale of the light grid's ambient light on models (default 0.5, CHEAT) | engine | done | registered in the game's window |
@@ -246,7 +246,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.r_dlightscale | SP: r_dlightScale | scale of dynamic light radius (default 1.0, ARCHIVE) | game | not-taken | our design: each effect says its own light |
 | cvar.r_drawbuffer | r_drawBuffer | Which GL buffer to draw to (default GL_BACK, CHEAT) | engine | not-taken | decided for this technology: our design: no OpenGL |
 | cvar.r_drawentities | r_drawentities | Draw entities (default 1, CHEAT) | engine | done | registered in the game's window |
-| cvar.r_drawsun | r_drawSun | Draw the sun (default 1, ARCHIVE) | engine | not-taken | decided for this technology: a switch for a part of a renderer we do not have |
+| cvar.r_drawsun | r_drawSun | Draw the sun (default 1, ARCHIVE) | engine | done | the sun and moon are drawn (`kits/brush/app/material_scene.hpp`); the shared setting is registered by `rtcw_cvars_map`; `rtcw_cvars_map_test` |
 | cvar.r_drawworld | r_drawworld | Draw the world (default 1, CHEAT) | engine | done | engine/render/debug_views.cpp (verify: matched by name) |
 | cvar.r_dynamiclight | r_dynamiclight | Dynamic lights (default 1, ARCHIVE) | engine | done | in the game's window a spelling of r_dynamic |
 | cvar.r_exportcompressedmodels | r_exportCompressedModels | Write the compressed mdc of each md3 loaded (default 0) | game | not-taken | our design: a graphics driver workaround of its day |

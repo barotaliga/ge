@@ -366,6 +366,7 @@ void run(gl::Lab& lab) {
   o.map_seconds = lab.arg_num("map-seconds");
   o.plan = lab.arg("plan") == "1";
   o.frames = lab.arg("frames");
+  o.ways = lab.arg("ways");
   o.skills.clear();
   o.single = true;
   o.complete = lab.arg("complete") != "0";
@@ -694,6 +695,8 @@ const gl::LabSpec kSpec{
         {"tour", "1", "0: the nearest stop each time rather than the tour's order (tour.hpp)"},
         {"root", ".", "the repository's root"},
         {"mod", "", "a mission pack's folder beside id1 (`rogue`, `hipnotic`), laid over the game"},
+        {"ways", "",
+         "the maps' charts: a folder of <map>.way files in place of the ones compiled in, or off"},
         {"frames", "",
          "a file every frame's line goes to (map, frame, digest, the leader's place, view and "
          "health in hex floats): two machines' files diffed find the first frame they part on"},

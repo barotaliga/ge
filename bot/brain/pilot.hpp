@@ -330,9 +330,10 @@ struct PilotSettings {
   bool under_plat = false;
   // The part of `under_plat` a ride's own plat needs and no more: under it raised, he waits on
   // the ride clear of its shaft (a named plat stands raised until fired, and one standing in its
-  // field holds a plat up for good: e1m3's and e1m5's held a co-op stand-in to the end). The rest
+  // field holds a plat up for good: e1m3's and e1m5's held a co-op stand-in to the end, and a
+  // match's player who ran under one stood there and kept it from coming down). The rest
   // of `under_plat` (any raised mover's box closing his links) costs Quake's finishes.
-  bool ride_out_from_under = false;
+  bool ride_out_from_under = true;
   // A walk onto a moving platform at its stop is not braked by the brink guard: proven by the
   // move at a run, it may fly a crack over lava onto the top (boss1's train, 56 units off the
   // ledge: the guard, whose traces take in no mover, let go of every key toward it). For a game
@@ -607,6 +608,7 @@ struct Pilot {
   // its flight: the view's owner keeps the swim's 3D wish off then).
   int32_t escape_on = -1;
   float escape_back_s = -1;
+  float escape_shot_s = 0;  // when the shot under the ledge went
   bool escaping = false;
   bool plan_on_landing = false;  // a goal given in its flight: planned once it lands
   // A GAP TRICK in the hop's stretch (nav_gaps.hpp, `NavLink::gap`): the route index of its
@@ -630,6 +632,8 @@ struct Pilot {
   // (pilot_movers.hpp `over_him`): his own keys step clear, and no one else's run him under it.
   bool crushing = false;
   int crush_try = 0;        // which of its sides he runs out of (the nearest first)
+  Vec3f rim_away{};         // the way he jumps out of the pit under it, over the rim
+  double rim_s = 0;         // and how much longer that way is held, s
   double crush_slow_s = 0;  // how long he has been held running out of that one, s
   bool gap_flight = false;
   // (`gapturn`) the gap turned to (its start node) and since when (`clock_s`)
