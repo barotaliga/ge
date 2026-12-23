@@ -130,29 +130,26 @@ ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
 // enhancements: with r_fog off (r_quality 0, the games as they first shipped, which drew no fog
 // in the air), the air is clear whatever the map asks.
 // THE MAP'S AREAS OF FOG (r_fog_areas, brush/app/bsp_fog.hpp's `bsp_fog`): its placed volumes,
-// its fog brushes (a 46 map's, read with its materials) and the haze over its lava and slime, read
+// its fog brushes (a 46 map's, read with its materials) and the haze over its slime, read
 // on the first frame that draws them, then the volumes in reach of the eye each frame. The modern
 // look's alone: elsewhere none is in reach and no pixel reads the volume.
 void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern,
                       double gain) {
   if (!f.area_fog_made) return;
   const bool on = modern && f.has_map && f.picture->ce.fog_areas;
-  // The hazes over lava and slime belong to those liquids' looks (r_lava, r_slime): read again
-  // when either switch turns.
-  const int liquids = (f.picture->ce.lava ? 1 : 0) | (f.picture->ce.slime ? 2 : 0);
+  // The haze over slime belongs to that liquid's look (r_slime): read again when it turns.
+  const bool slime = f.picture->ce.slime;
   // Their own light goes by the hour, as the liquids' does (its day's, read again when it turns).
   const bool turned = std::abs(gain - f.area_fog_gain) > 0.05 * f.area_fog_gain;
   // Another sky over the map (r_skies turned) is a jump, not an hour's step: the fog as it stood
   // under the last one is forgotten, not faded out over the frames that follow.
   const bool jumped = f.area_fog_read && (gain > 2 * f.area_fog_gain || f.area_fog_gain > 2 * gain);
-  if (on && (!f.area_fog_read || liquids != f.area_fog_liquids || turned)) {
+  if (on && (!f.area_fog_read || slime != f.area_fog_slime || turned)) {
     ba::FogRows rows;
-    for (double& c : rows.lava_glow) c *= gain;
     for (double& c : rows.slime_glow) c *= gain;
     f.area_fog_gain = gain;
-    rows.lava = f.picture->ce.lava;
-    rows.slime = f.picture->ce.slime;
-    f.area_fog_liquids = liquids;
+    rows.slime = slime;
+    f.area_fog_slime = slime;
     f.area_fogs = ba::bsp_fog(f.scene, rows);
     if (f.materials)
       for (gr::FogVolume v : materials_brush_fogs(*f.materials)) {
@@ -721,7 +718,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                 view.time_s);
     shot_extras(*f.extras, fx.liquid_hits, view.time_s);  // rounds into the liquids
     burn_extras(*f.extras, fx.fires);                     // the hot marks' flames (r_decals)
-    prepare_extras(d, *f.extras, f.bsp, view, o, f.staged);
+    prepare_extras(d, *f.extras, f.bsp, view, o, f.staged, f.movers);
     if (ge::audio::Synth* synth = f.liquid_synth != nullptr ? f.liquid_synth : g_ear)
       hear_extras(*f.extras, *synth, view, dt, o.mode == ba::Mode::v2 && f.on.sounds,
                   f.liquid_volume);

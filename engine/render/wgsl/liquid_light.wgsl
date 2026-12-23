@@ -156,6 +156,29 @@ fn covered_layer(dir: vec3f, t0: f32, t1: f32, scale: f32) -> f32 {
   return sum;
 }
 
+// `air_layer` of the heat over the cover: a bend asks for no soft edge, so a step reads the one cell
+// under its middle.
+fn heat_layer(dir: vec3f, t0: f32, t1: f32) -> f32 {
+  if (body.cover_info.z < 0.5) {
+    return air_layer(dir, t0, t1, kHeatScale);
+  }
+  let per = body.cover_info.xy / max(body.box.zw - body.box.xy, vec2f(1e-3));
+  let dt = (t1 - t0) / f32(kCoverSteps);
+  let from_cell = (frame.eye.xz + dir.xz * (t0 + 0.5 * dt) - body.box.xy) * per;
+  let step_cell = dir.xz * dt * per;
+  // A step's height at its middle stands for the step: the heat's fall over it, summed.
+  let h0 = frame.eye.y + dir.y * (t0 + 0.5 * dt) - body.info.x;
+  var e = exp(-max(h0, 0.0) / kHeatScale);
+  let fall = exp(-dir.y * dt / kHeatScale);
+  var sum = 0.0;
+  for (var k = 0; k < kCoverSteps; k++) {
+    let c = floor(from_cell + step_cell * f32(k));
+    sum += e * cover_cell(i32(c.x), i32(c.y));
+    e = min(e * fall, 1.0);
+  }
+  return sum * dt;
+}
+
 // Stir `k`'s plume's weight along the ray: its Gaussian across the axis (radius r) integrated
 // through the closest approach, times exp(-h / kStirScale) there, the stretch clipped to [t0, t1].
 fn air_plume(dir: vec3f, t0: f32, t1: f32, k: u32) -> f32 {

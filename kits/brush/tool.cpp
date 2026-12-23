@@ -387,10 +387,10 @@ int ents(const Args& a, std::ostream& out) {
 constexpr float kEyeRoom = 32;
 
 // THE LIDS OVER A LIQUID (`--lids`): its top sampled kLidStep units apart, each spot that is the
-// liquid itself asked what lies within kLidReach over it (the height a haze over lava or slime
-// stands, 1.6 m): `floored`, the world's solid (a floor, a grate or a walkway laid over the
-// liquid); `moved`, a brush model's underside (a door, a bridge or a platform, where the map built
-// it). The places a haze or a mist over the liquid has to be held under something.
+// liquid itself asked what lies within kLidReach over it (the height a haze over slime or a mist
+// over water stands, 1.6 m): `floored`, the world's solid (a floor, a grate or a walkway laid over
+// the liquid); `moved`, a brush model's underside (a door, a bridge or a platform, where the map
+// built it). The places the air over the liquid has to be held under something.
 constexpr float kLidStep = 8, kLidReach = 64;
 
 struct Lids {

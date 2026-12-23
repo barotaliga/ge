@@ -55,8 +55,8 @@ const SwitchSpec kSwitches[] = {
      "burning in it. Off: still air.",
      &S::heathaze},
     {"r_fumes", "LIQUIDS AND SKY", "FUMES",
-     "Acid fumes hang over slime and smoke over lava, thick round anything in them. Off: clear "
-     "air.",
+     "Acid fumes hang over slime and smoke over lava (r_fog_areas has the lava's), thick round "
+     "anything in them. Off: clear air.",
      &S::fumes},
     {"r_wade", "LIQUIDS AND SKY", "WADING",
      "Lava and slime part round a player wading through them and close slowly behind him, thick "
@@ -132,8 +132,8 @@ const SwitchSpec kSwitches[] = {
      "hangs over a map.",
      &S::fog},
     {"r_fog_areas", "AIR", "FOG IN AREAS",
-     "Lit fog where a map lays it: its fog volumes and the haze over lava and slime. Off: the "
-     "game's own.",
+     "Lit fog where a map lays it: its fog volumes, the haze over slime and the smoke that rises "
+     "off open lava, lit by it. Off: the game's own.",
      &S::fog_areas},
     {"r_clouds", "AIR", "LOW CLOUDS", "Low cloud over the open levels. Off: the sky alone.",
      &S::clouds},
@@ -223,7 +223,7 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
       {"r_burning", "r_fumes r_heathaze r_wade"},
       {"r_decals", "r_hits"},
       {"r_flares", "r_flames"},
-      {"r_fumes", "r_burning r_heathaze"},
+      {"r_fumes", "r_burning r_heathaze r_fog_areas"},
       {"r_heathaze", "r_fumes r_burning"},
       {"r_hits", "r_decals r_shells"},
       {"r_missiles", "r_trails"},
@@ -247,7 +247,7 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
       {"r_textures_upscale", "r_relief r_parallax scr_upscale"},
       {"r_clouds", "r_fog"},
       {"r_fog", "r_clouds r_fog_areas"},
-      {"r_fog_areas", "r_fog r_heathaze"},
+      {"r_fog_areas", "r_fog r_heathaze r_fumes"},
       {"r_trails", "r_missiles r_explosions"},
       {"r_warps", "r_teleports r_respawns"},
       {"s_acoustics", "volume"},
