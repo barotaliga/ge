@@ -113,13 +113,15 @@ TEST(every_death_ends_on_the_floor_at_rest_with_its_joints_whole) {
     double bent = 0;
     for (size_t k = 1; k < static_cast<size_t>(c.parts); ++k)
       if (!c.joint[k].torn) bent = std::max(bent, past_range(c, k));
-    CHECK_MSG(bent < 0.25, which + ": lies with a joint " + std::to_string(bent) + " rad past its range");
+    CHECK_MSG(bent < 0.25,
+              which + ": lies with a joint " + std::to_string(bent) + " rad past its range");
     CHECK_MSG(ge::test::widest_gap(c) < 0.005 * c.height, which + ": lies with a joint apart");
     CHECK_MSG(lowest(c) > -0.01 * c.height, which + ": lies in the floor");
     // And it stays where it lies.
     const Vec3 lay = c.part[0].at.p;
     for (int i = 0; i < 120; ++i) gr::step_corpse(c, world, {}, kDt);
-    CHECK_MSG(gd::length(gd::sub(c.part[0].at.p, lay)) == 0, which + " moved after it had come to rest");
+    CHECK_MSG(gd::length(gd::sub(c.part[0].at.p, lay)) == 0,
+              which + " moved after it had come to rest");
   }
 }
 
@@ -234,7 +236,8 @@ TEST(a_set_of_deaths_is_held_bit_for_bit) {
     }
     got.push_back(row);
   }
-  ge::test::check_golden("tests/golden/ragdoll_corpse.txt", got,
-                         "per death: the parts' places at 0.25 s, 1 s and 3 s (ragdoll_corpse_test)",
-                         "rewrite with GE_GOLDEN_WRITE=1 and say why in the PR (skill: assets)");
+  ge::test::check_golden(
+      "tests/golden/ragdoll_corpse.txt", got,
+      "per death: the parts' places at 0.25 s, 1 s and 3 s (ragdoll_corpse_test)",
+      "rewrite with GE_GOLDEN_WRITE=1 and say why in the PR (skill: assets)");
 }

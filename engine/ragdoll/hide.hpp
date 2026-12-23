@@ -38,10 +38,10 @@ inline constexpr uint8_t kNoJoint = 255;
 
 // A creature's mesh: `frames` poses of `verts` points each, one after another, y up.
 struct MeshFrames {
-  std::span<const Vec3> at;       // frames x verts
+  std::span<const Vec3> at;  // frames x verts
   int32_t verts = 0, frames = 0;
-  int32_t marked = 0;             // the frame the marks were made in
-  std::span<const uint32_t> tris; // three a triangle
+  int32_t marked = 0;              // the frame the marks were made in
+  std::span<const uint32_t> tris;  // three a triangle
 };
 
 struct SkinTie {
@@ -53,14 +53,14 @@ struct SkinTie {
 };
 
 struct Hide {
-  Skeleton skeleton;             // in the mesh's units
+  Skeleton skeleton;  // in the mesh's units
   Physique physique;
-  std::vector<Vec3> marked;      // the mesh in the marked pose
-  std::vector<uint8_t> owner;    // the part of each vertex
+  std::vector<Vec3> marked;    // the mesh in the marked pose
+  std::vector<uint8_t> owner;  // the part of each vertex
   std::vector<SkinTie> tie;
-  std::vector<uint32_t> weld;    // the first vertex at the same place: a skin's seams share one
-  std::vector<bool> tucked;      // put away in the marked pose: a second weapon inside a chest
-  double worst = 0;              // how far a vertex is from its part's motion at most, heights
+  std::vector<uint32_t> weld;  // the first vertex at the same place: a skin's seams share one
+  std::vector<bool> tucked;    // put away in the marked pose: a second weapon inside a chest
+  double worst = 0;            // how far a vertex is from its part's motion at most, heights
 };
 
 // `skeleton` tied to `mesh`. Once a model: a few milliseconds.
@@ -71,8 +71,8 @@ void place_parts(const Hide& hide, std::span<const Vec3> verts, std::span<Placed
 
 // The skin of one corpse: every vertex in its part's frame in the pose it died in.
 struct Pelt {
-  std::vector<Vec3> own;                    // each vertex from its part's centre, own axes
-  std::array<Placed, kMostParts> died;       // the parts then
+  std::vector<Vec3> own;                // each vertex from its part's centre, own axes
+  std::array<Placed, kMostParts> died;  // the parts then
 };
 Pelt tie_skin(const Hide& hide, std::span<const Vec3> verts, std::span<const Placed> parts);
 

@@ -62,7 +62,8 @@ TEST(every_vertex_goes_with_its_own_limb) {
   }
   CHECK_MSG(gear == 0, std::to_string(gear) + " vertices mix the rifle up with the body");
   CHECK_MSG(far == 0, std::to_string(far) + " vertices went to a limb across the body");
-  CHECK_MSG(other < man.verts / 8, std::to_string(other) + " vertices sit on the wrong side of a joint");
+  CHECK_MSG(other < man.verts / 8,
+            std::to_string(other) + " vertices sit on the wrong side of a joint");
   CHECK_MSG(h.worst < 0.04, "a vertex moves " + std::to_string(h.worst) + " heights off its part");
 }
 

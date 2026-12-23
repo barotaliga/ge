@@ -17,7 +17,8 @@ namespace {
 using Colour = std::array<double, 3>;
 
 double lattice(int32_t x, int32_t y, uint32_t seed) {
-  uint32_t h = static_cast<uint32_t>(x) * 0x9E3779B1u ^ static_cast<uint32_t>(y) * 0x85EBCA6Bu ^ seed;
+  uint32_t h =
+      static_cast<uint32_t>(x) * 0x9E3779B1u ^ static_cast<uint32_t>(y) * 0x85EBCA6Bu ^ seed;
   h = (h ^ (h >> 15)) * 0x2C1B3C6Du;
   h = (h ^ (h >> 13)) * 0x297A2D39u;
   return static_cast<double>((h ^ (h >> 16)) & 0xFFFFu) / 65535.0;
@@ -28,7 +29,9 @@ double noise(double x, double y, int32_t wrap, uint32_t seed) {
   const auto xi = static_cast<int32_t>(std::floor(x)), yi = static_cast<int32_t>(std::floor(y));
   const double fx = x - xi, fy = y - yi;
   const double sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-  const auto at = [&](int32_t i, int32_t k) { return lattice(((i % wrap) + wrap) % wrap, k, seed); };
+  const auto at = [&](int32_t i, int32_t k) {
+    return lattice(((i % wrap) + wrap) % wrap, k, seed);
+  };
   const double a = at(xi, yi) + (at(xi + 1, yi) - at(xi, yi)) * sx;
   const double b = at(xi, yi + 1) + (at(xi + 1, yi + 1) - at(xi, yi + 1)) * sx;
   return a + (b - a) * sy;
@@ -50,7 +53,8 @@ Colour bone_of(double u, double d, uint32_t seed) {
   const double spot = noise(u * 24, d * 60, 24, seed + 1);
   if (d < 0.11) return mix(kMarrow, kBlood, spot);
   const Colour bone = mix(kBone, kPale, 0.55 * ramp(0.55, 0.95, spot));
-  return mix(bone, kBlood, 0.85 * ramp(0.2, 0.33, d) + 0.35 * ramp(0.5, 1, noise(u * 7, d * 20, 7, seed + 2)));
+  return mix(bone, kBlood,
+             0.85 * ramp(0.2, 0.33, d) + 0.35 * ramp(0.5, 1, noise(u * 7, d * 20, 7, seed + 2)));
 }
 
 Colour flesh_of(double u, double d, uint32_t seed) {
@@ -64,7 +68,8 @@ Colour flesh_of(double u, double d, uint32_t seed) {
   c = mix(c, kPale, 0.7 * ramp(0.62, 0.9, bundle) + 0.25 * (strand - 0.5));
   const double edge = 0.86 + 0.07 * (noise(u * 14, 3, 14, seed + 7) - 0.5);
   const double lumps = noise(u * 40, d * 30, 40, seed + 8);
-  c = mix(c, mix(kFat, kMeat, 0.55 * lumps + 0.25 * ramp(0.4, 0.8, pool)), ramp(edge, edge + 0.03, d));
+  c = mix(c, mix(kFat, kMeat, 0.55 * lumps + 0.25 * ramp(0.4, 0.8, pool)),
+          ramp(edge, edge + 0.03, d));
   return mix(c, kSkin, ramp(0.925, 0.95, d));
 }
 
@@ -103,7 +108,9 @@ std::vector<uint8_t> flesh_texture(uint32_t seed) {
       const double u = (static_cast<double>(x) + 0.5) / static_cast<double>(size);
       const double v = (static_cast<double>(y) + 0.5) / static_cast<double>(size) * 3;
       const double d = std::clamp((v - std::floor(v) - 0.02) / 0.96, 0.0, 1.0);
-      const Colour c = v < 1 ? flesh_of(u, d, seed) : v < 2 ? guts_of(u, d, seed) : works_of(u, d, seed);
+      const Colour c = v < 1   ? flesh_of(u, d, seed)
+                       : v < 2 ? guts_of(u, d, seed)
+                               : works_of(u, d, seed);
       for (size_t k = 0; k < 3; ++k)
         px[(y * size + x) * 4 + k] = static_cast<uint8_t>(std::clamp(c[k], 0.0, 255.0));
       px[(y * size + x) * 4 + 3] = 255;

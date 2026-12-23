@@ -35,28 +35,28 @@ namespace ge::ragdoll {
 enum class Manner : uint8_t { none, drop, topple, fold, buckle, reel, thrown, sag };
 
 struct Muscle {
-  double tone = 0;                // 0 slack .. 1 as strong as it gets
-  double from = 0;                // the tone it starts from
+  double tone = 0;                  // 0 slack .. 1 as strong as it gets
+  double from = 0;                  // the tone it starts from
   double hold_s = 0, fade_s = 0.1;  // let go after `hold_s`, over `fade_s`
-  std::array<double, 3> want{};   // the angles it pulls to
-  std::array<double, 3> now{};  // the angles it pulls to now, on their way to `want`
-  double reach_s = 0.1;           // how long it takes to go to go to `want`
-  double jerk = 0;                // a twitch now: share of the muscle's strength, signed (flex)
+  std::array<double, 3> want{};     // the angles it pulls to
+  std::array<double, 3> now{};      // the angles it pulls to now, on their way to `want`
+  double reach_s = 0.1;             // how long it takes to go to `want`
+  double jerk = 0;                  // a twitch now: share of the muscle's strength, signed (flex)
   double jerk_side = 0;
   double jerk_until = 0;
 };
 
 struct Nerves {
   Manner manner = Manner::none;
-  double died = 0;             // the corpse's time at the blow
-  double twitch_next = 0;      // when the next jerk comes
-  double twitch_end = 0;       // and when they stop for good
+  double died = 0;         // the corpse's time at the blow
+  double twitch_next = 0;  // when the next jerk comes
+  double twitch_end = 0;   // and when they stop for good
   double twitch_force = 0;
-  int32_t burst_left = 0;      // jerks left in this burst
+  int32_t burst_left = 0;  // jerks left in this burst
   int32_t burst_part = -1;
-  double breath_at = 0;        // when the last breath comes; 0 none
-  double breath = 0;           // -1..1: the chest's swell now
-  bool pulling = false;        // some muscle still does something
+  double breath_at = 0;  // when the last breath comes; 0 none
+  double breath = 0;     // -1..1: the chest's swell now
+  bool pulling = false;  // some muscle still does something
   std::array<Muscle, kMostParts> muscle;
 };
 

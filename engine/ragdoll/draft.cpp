@@ -142,12 +142,14 @@ Tree tree_of(const Rig& rig) {
     const auto k = static_cast<size_t>(i);
     t.parent[k] = rig.parent[k];
     for (const Vec3& p : t.skin[k]) t.middle[k] = add(t.middle[k], p);
-    if (!t.skin[k].empty()) t.middle[k] = mul(t.middle[k], 1.0 / static_cast<double>(t.skin[k].size()));
+    if (!t.skin[k].empty())
+      t.middle[k] = mul(t.middle[k], 1.0 / static_cast<double>(t.skin[k].size()));
     bool found = t.parent[k] < 0;
     for (size_t j = 0; j < static_cast<size_t>(rig.shape.joints); ++j) {
       if (rig.joint_parts[j] != 2) continue;
       const int32_t a = rig.joint_part[j][0], b = rig.joint_part[j][1];
-      if ((a == i && b == t.parent[k]) || (b == i && a == t.parent[k])) found = true, t.joint[k] = rig.joint_rest[j];
+      if ((a == i && b == t.parent[k]) || (b == i && a == t.parent[k]))
+        found = true, t.joint[k] = rig.joint_rest[j];
     }
     if (!found) t.joint[k] = nearest_between(t.skin[k], t.skin[static_cast<size_t>(t.parent[k])]);
   }
@@ -183,7 +185,8 @@ bool draft_human(const MeshFrames& mesh, const Vec3& forward, Skeleton& out,
   for (const int32_t e : ends) {
     double lo = 1e30;
     for (const Vec3& p : t.skin[static_cast<size_t>(e)]) lo = std::min(lo, p.y);
-    if (lo < t.low + 0.12 * h && t.middle[static_cast<size_t>(e)].y < t.low + 0.4 * h) feet.push_back(e);
+    if (lo < t.low + 0.12 * h && t.middle[static_cast<size_t>(e)].y < t.low + 0.4 * h)
+      feet.push_back(e);
   }
   if (feet.size() < 2) return false;
   std::array<int32_t, 2> leg{feet[0], feet[1]};
@@ -220,7 +223,8 @@ bool draft_human(const MeshFrames& mesh, const Vec3& forward, Skeleton& out,
     for (const int32_t k : legs)
       if (k == spine_of[trunk]) pelvis = k;
   if (pelvis < 0 || trunk < (nods ? 2U : 1U)) return false;
-  const std::vector<int32_t> spine(spine_of.begin(), spine_of.begin() + static_cast<std::ptrdiff_t>(trunk));
+  const std::vector<int32_t> spine(spine_of.begin(),
+                                   spine_of.begin() + static_cast<std::ptrdiff_t>(trunk));
   // The arms: the two longest of the ways off the spine that are neither head nor leg.
   struct Way {
     double far = 0;
@@ -246,7 +250,8 @@ bool draft_human(const MeshFrames& mesh, const Vec3& forward, Skeleton& out,
   for (size_t i = 1; i < arms.size();) {
     std::vector<int32_t>&a = arms[0].way, &b = arms[i].way;
     if (a[1] == b[1]) {
-      const Vec3 gap = sub(t.middle[static_cast<size_t>(a.back())], t.middle[static_cast<size_t>(b.back())]);
+      const Vec3 gap =
+          sub(t.middle[static_cast<size_t>(a.back())], t.middle[static_cast<size_t>(b.back())]);
       size_t same = 1;
       while (same < a.size() && same < b.size() && a[same] == b[same]) ++same;
       if (length(gap) < 0.17 * h || same >= a.size() || same >= b.size()) {
@@ -292,7 +297,8 @@ bool draft_human(const MeshFrames& mesh, const Vec3& forward, Skeleton& out,
     if (l.root.y > o.root.y - 0.09 * h) continue;
     const Vec3 mid = t.middle[static_cast<size_t>(pelvis)];
     const Vec3 across = mad(sub(mid, o.root), {0, 1, 0}, -(mid.y - o.root.y));
-    l.joint.insert(l.joint.begin(), mad(o.root, across, std::min(2.0, 0.22 * h / std::max(length(across), 1e-9))));
+    l.joint.insert(l.joint.begin(),
+                   mad(o.root, across, std::min(2.0, 0.22 * h / std::max(length(across), 1e-9))));
     l.root = l.joint.front();
     for (const Vec3& p : t.skin[static_cast<size_t>(pelvis)])
       if (p.y < l.root.y && length(sub(p, l.root)) < length(sub(p, o.root))) l.skin.push_back(p);
@@ -309,7 +315,8 @@ bool draft_human(const MeshFrames& mesh, const Vec3& forward, Skeleton& out,
     if (m < 1) return false;
     l.wrist = mul(ankle, 1 / m);
     for (size_t i = 1; i < l.joint.size(); ++i)
-      if (std::fabs(l.joint[i].y - t.low - 0.08 * h) < 0.06 * h && length(sub(l.joint[i], l.wrist)) < 0.12 * h)
+      if (std::fabs(l.joint[i].y - t.low - 0.08 * h) < 0.06 * h &&
+          length(sub(l.joint[i], l.wrist)) < 0.12 * h)
         l.wrist = l.joint[i];
     l.bend = joint_near(l, l.root, l.wrist, 0.5, 0.14, middle_at(l.skin, l.root, 0.5));
     // The toes: the farthest skin low on the ground, forward of the ankle.
@@ -345,7 +352,8 @@ bool draft_human(const MeshFrames& mesh, const Vec3& forward, Skeleton& out,
   if (known.nape != nullptr) nape = *known.nape;
   const Vec3 hips = mul(add(low[0].root, low[1].root), 0.5);
   Vec3 waist = spine.size() > (nods ? 2U : 1U) ? t.between(spine[spine.size() - 2], pelvis) : hips;
-  if (length(sub(waist, hips)) < 0.03 * h || waist.y < hips.y) waist = mad(hips, sub(nape, hips), 0.22);
+  if (length(sub(waist, hips)) < 0.03 * h || waist.y < hips.y)
+    waist = mad(hips, sub(nape, hips), 0.22);
   if (known.waist != nullptr) waist = *known.waist;
   const Vec3 trunk_way = sub(nape, waist);
   const Vec3 ribs = mad(waist, trunk_way, 0.4), collar = mad(waist, trunk_way, 0.92);

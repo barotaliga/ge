@@ -37,7 +37,7 @@ using detail::sub;
 constexpr double kHangsWide = 1.0;  // how much further a joint held by its skin goes, rad
 constexpr double kTurnBack = 2.5;   // rad/s: how fast a range turns a joint back into itself
 constexpr double kLeanBack = 100;   // rad/s: and at most how fast what weight pushed it out by
-constexpr double kPinned = 0.12;     // rad past its range: put right again after the ground
+constexpr double kPinned = 0.12;    // rad past its range: put right again after the ground
 constexpr double kLetOut = 0.25;    // heights/s: how fast limbs inside each other come apart
 constexpr double kOval = 0.3;       // rad: ranges wider than this both ways are cut round
 
@@ -229,7 +229,8 @@ void meet(Corpse& c, Small& m, size_t k, double h) {
   const Vec3 gap = sub(fb.at.p, fa.at.p);
   const double far = a.reach + b.reach;
   if (dot(gap, gap) > far * far) return;
-  const double rada = 0.85 * std::min(a.half.x, a.half.z), radb = 0.85 * std::min(b.half.x, b.half.z);
+  const double rada = 0.85 * std::min(a.half.x, a.half.z),
+               radb = 0.85 * std::min(b.half.x, b.half.z);
   const double la = std::max(a.half.y - rada, 0.0), lb = std::max(b.half.y - radb, 0.0);
   const Vec3 da = turn_vec(fa.at.q, {0, 1, 0}), db = turn_vec(fb.at.q, {0, 1, 0});
   // The nearest points of the two rods.

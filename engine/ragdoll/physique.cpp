@@ -240,10 +240,10 @@ Physique make_physique(const Skeleton& s, std::span<const Vec3> skin,
     if (p.parent < 0) continue;
     const Solid& up = f.part[static_cast<size_t>(p.parent)];
     b.at_parent = unturn_vec(up.bind_q, sub(p.from, up.bind_p));
-    b.neutral = p.as_marked
-                    ? core::multiply(inverse(up.bind_q), b.bind_q)
-                    : quat_of({(p.stance - s.part[static_cast<size_t>(p.parent)].stance) * kRad,
-                               0, 0});
+    b.neutral =
+        p.as_marked
+            ? core::multiply(inverse(up.bind_q), b.bind_q)
+            : quat_of({(p.stance - s.part[static_cast<size_t>(p.parent)].stance) * kRad, 0, 0});
   }
   return f;
 }

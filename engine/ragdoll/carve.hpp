@@ -36,7 +36,7 @@ struct CutVertex {
   std::array<uint32_t, 3> of{};   // the mesh's vertices it lies between
   std::array<float, 3> weight{};  // and how near each: its picture coordinates mix the same way
   uint8_t part = 0;
-  uint8_t joint = kNoJoint;       // the joint whose seam it is on
+  uint8_t joint = kNoJoint;  // the joint whose seam it is on
 };
 
 enum class Inside : uint8_t { flesh, guts, works };
@@ -45,33 +45,33 @@ struct Stump {
   uint8_t joint = 0;  // the part below the joint
   uint8_t part = 0;   // the side this one closes
   Inside inside = Inside::flesh;
-  float bone = 0;            // the bone's length out of it, times its radius; under 0 a socket
-  uint32_t loop = 0;         // its rim: indices in `rim`, `points` of them
+  float bone = 0;     // the bone's length out of it, times its radius; under 0 a socket
+  uint32_t loop = 0;  // its rim: indices in `rim`, `points` of them
   uint32_t points = 0;
-  uint32_t first = 0;        // its own vertices, counted from Carving::stump_verts
+  uint32_t first = 0;               // its own vertices, counted from Carving::stump_verts
   uint32_t index = 0, indices = 0;  // its triangles in stump_index
 };
 
 struct Carving {
-  uint32_t verts = 0;                  // the creature's own
-  std::vector<CutVertex> cut;          // the skin's added vertices, numbered on from `verts`
-  std::vector<uint32_t> rim;           // the stumps' loops, as indices into `cut`
+  uint32_t verts = 0;          // the creature's own
+  std::vector<CutVertex> cut;  // the skin's added vertices, numbered on from `verts`
+  std::vector<uint32_t> rim;   // the stumps' loops, as indices into `cut`
   std::vector<Stump> stumps;
-  uint32_t stump_verts = 0;            // the number of the stumps' first vertex
+  uint32_t stump_verts = 0;                    // the number of the stumps' first vertex
   std::vector<std::array<float, 2>> stump_uv;  // in flesh_texture, a stump's vertex each
   std::vector<uint32_t> stump_index;
   // The split triangles: for those of the mesh that some joint crosses.
   struct Split {
-    uint32_t tri = 0;                  // the mesh's triangle, by its number
-    uint32_t joints = 0;               // a bit for each joint that crosses it
-    uint32_t straps = 0;               // those whose last strip of skin it is in
-    uint32_t first = 0, count = 0;     // its pieces' indices in `split_index`
+    uint32_t tri = 0;               // the mesh's triangle, by its number
+    uint32_t joints = 0;            // a bit for each joint that crosses it
+    uint32_t straps = 0;            // those whose last strip of skin it is in
+    uint32_t first = 0, count = 0;  // its pieces' indices in `split_index`
   };
   std::vector<Split> splits;
   std::vector<uint32_t> split_index;
-  std::vector<int32_t> split_of;       // for each triangle of the mesh its Split, or -1
-  std::vector<uint32_t> tris;          // the mesh's own
-  float outward = 1;                   // which way its triangles wind: 1 anticlockwise from outside
+  std::vector<int32_t> split_of;  // for each triangle of the mesh its Split, or -1
+  std::vector<uint32_t> tris;     // the mesh's own
+  float outward = 1;              // which way its triangles wind: 1 anticlockwise from outside
 
   uint32_t total() const { return stump_verts + static_cast<uint32_t>(stump_uv.size()); }
 };

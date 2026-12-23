@@ -8,8 +8,8 @@
 // again now and then.
 //
 // REST. A piece is still when all its parts are slow, none of its muscles pulls and it bears on
-// something. It then stops outright and costs nothing until something wakes it. One that lies on the ground and
-// only stirs takes half the small steps.
+// something. It then stops outright and costs nothing until something wakes it. One that lies on
+// the ground and only stirs takes half the small steps.
 //
 // ge:summary The corpse's step: world sweeps, small steps, landing and rest by piece
 // ge:keywords ragdoll step_corpse sweep touch broad-phase rest sleep island landed event

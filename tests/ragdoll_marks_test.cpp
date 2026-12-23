@@ -35,7 +35,8 @@ TEST(what_the_file_says_is_what_the_skeleton_gets) {
       "ragdoll-marks 1   # its first line\n\nname brute\npose stand3\nheight 64\nforward 0 0 1\n"
       "stands no\n"
       "part trunk - pelvis - machine 0 20 0 0 40 0 thick 9\n"
-      "part tail1 trunk tail - flesh -9 24 0 -20 25 0 flex -20 40 strong 2 piece -15 24 1 piece 1 2 3\n"
+      "part tail1 trunk tail - flesh -9 24 0 -20 25 0 flex -20 40 strong 2 piece -15 24 1 piece 1 "
+      "2 3\n"
       "part claw trunk gear r gear 4 30 5 12 30 5 marked\n");
   CHECK_MSG(r.ok, r.error);
   const gr::Skeleton& s = r.skeleton;
@@ -64,8 +65,8 @@ TEST(marks_written_and_read_back_are_the_same) {
   for (size_t i = 0; i < static_cast<size_t>(man.skeleton.parts); ++i) {
     const gr::Part &a = man.skeleton.part[i], &b = again.skeleton.part[i];
     CHECK_MSG(a.name == b.name && a.parent == b.parent && a.kind == b.kind && a.side == b.side &&
-                  a.tissue == b.tissue && apart(a.from, b.from) < 0.02 && apart(a.to, b.to) < 0.02 &&
-                  a.flex.lo == b.flex.lo && a.twist.hi == b.twist.hi,
+                  a.tissue == b.tissue && apart(a.from, b.from) < 0.02 &&
+                  apart(a.to, b.to) < 0.02 && a.flex.lo == b.flex.lo && a.twist.hi == b.twist.hi,
               "part " + a.name + " changed on the way");
   }
 }
@@ -107,7 +108,8 @@ TEST(a_mistake_is_told_with_its_line_and_what_to_do) {
 TEST(marks_fit_the_creature_at_any_size) {
   const gr::MarksRead man = gr::read_marks(gr::mannequin_marks());
   const gr::Skeleton big = gr::scaled_to(man.skeleton, 3 * man.skeleton.height);
-  const gr::Physique a = gr::make_physique(man.skeleton, {}, {}), b = gr::make_physique(big, {}, {});
+  const gr::Physique a = gr::make_physique(man.skeleton, {}, {}),
+                     b = gr::make_physique(big, {}, {});
   CHECK(b.parts == a.parts);
   CHECK(std::fabs(b.height - 3 * a.height) < 1e-6);
   double whole = 0;
@@ -124,13 +126,15 @@ TEST(a_human_nobody_marked_is_found_by_how_it_moves) {
   gr::Skeleton s;
   CHECK(gr::draft_human(man.mesh(), {1, 0, 0}, s));
   const gr::Skeleton& truth = man.skeleton;
-  for (const char* name : {"thigh.l", "shin.l", "thigh.r", "shin.r", "arm.l", "fore.l", "arm.r",
-                           "fore.r", "head"}) {
+  for (const char* name :
+       {"thigh.l", "shin.l", "thigh.r", "shin.r", "arm.l", "fore.l", "arm.r", "fore.r", "head"}) {
     const int32_t i = s.find(name), t = truth.find(name);
     CHECK_MSG(i >= 0 && t >= 0, std::string("no ") + name);
     if (i < 0 || t < 0) continue;
-    const double off = apart(s.part[static_cast<size_t>(i)].from, truth.part[static_cast<size_t>(t)].from);
-    CHECK_MSG(off < 0.06 * truth.height, std::string(name) + "'s joint is " + std::to_string(off) + " off");
+    const double off =
+        apart(s.part[static_cast<size_t>(i)].from, truth.part[static_cast<size_t>(t)].from);
+    CHECK_MSG(off < 0.06 * truth.height,
+              std::string(name) + "'s joint is " + std::to_string(off) + " off");
   }
 }
 

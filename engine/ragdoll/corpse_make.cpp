@@ -90,7 +90,8 @@ int32_t nearest_part(const Corpse& c, const Vec3& at) {
     if (s.tissue == Tissue::gear) continue;
     const Vec3 l = unturn_vec(c.part[static_cast<size_t>(i)].at.q,
                               sub(at, c.part[static_cast<size_t>(i)].at.p));
-    const Vec3 out{std::max(std::fabs(l.x) - s.half.x, 0.0), std::max(std::fabs(l.y) - s.half.y, 0.0),
+    const Vec3 out{std::max(std::fabs(l.x) - s.half.x, 0.0),
+                   std::max(std::fabs(l.y) - s.half.y, 0.0),
                    std::max(std::fabs(l.z) - s.half.z, 0.0)};
     const double d = dot(out, out) + 1e-3 * dot(l, l);
     if (d < least) least = d, best = i;
@@ -146,8 +147,7 @@ void tear_what_must(Corpse& c) {
 }  // namespace
 
 Corpse make_corpse(const Physique& body, std::span<const Placed> now,
-                   std::span<const Placed> before, double dt, const Vec3& velocity,
-                   uint32_t seed) {
+                   std::span<const Placed> before, double dt, const Vec3& velocity, uint32_t seed) {
   Corpse c;
   c.body = &body;
   c.parts = body.parts;
@@ -177,8 +177,7 @@ Corpse make_corpse(const Physique& body, std::span<const Placed> now,
     for (size_t b = 0; b < kPartBalls; ++b) c.clear[i * kPartBalls + b] = c.part[i].at.p;
     const Solid& s = body.part[i];
     if (s.parent < 0) continue;
-    const Quat base =
-        core::multiply(c.part[static_cast<size_t>(s.parent)].at.q, s.neutral);
+    const Quat base = core::multiply(c.part[static_cast<size_t>(s.parent)].at.q, s.neutral);
     Joint& j = c.joint[i];
     j.angle = joint_angles(core::multiply(inverse(base), c.part[i].at.q));
     for (size_t k = 0; k < 3; ++k) {
@@ -189,8 +188,8 @@ Corpse make_corpse(const Physique& body, std::span<const Placed> now,
     const double rx = j.angle[0] < 0 ? j.spare_lo[0] - s.lo[0] : s.hi[0] + j.spare_hi[0];
     const double rz = j.angle[1] < 0 ? j.spare_lo[1] - s.lo[1] : s.hi[1] + j.spare_hi[1];
     if (rx > 0 && rz > 0) {
-      const double far = std::sqrt(j.angle[0] / rx * (j.angle[0] / rx) +
-                                   j.angle[1] / rz * (j.angle[1] / rz));
+      const double far =
+          std::sqrt(j.angle[0] / rx * (j.angle[0] / rx) + j.angle[1] / rz * (j.angle[1] / rz));
       if (far > 1) {
         (j.angle[0] < 0 ? j.spare_lo[0] : j.spare_hi[0]) += rx * (far - 1);
         (j.angle[1] < 0 ? j.spare_lo[1] : j.spare_hi[1]) += rz * (far - 1);
@@ -256,8 +255,8 @@ void hang(Corpse& c, int32_t part) {
   if (part <= 0 || part >= c.parts || c.body->part[i].parent < 0) return;
   Joint& j = c.joint[i];
   const Solid& s = c.body->part[i];
-  const bool trunk = s.kind == PartKind::belly || s.kind == PartKind::chest ||
-                     s.kind == PartKind::body;
+  const bool trunk =
+      s.kind == PartKind::belly || s.kind == PartKind::chest || s.kind == PartKind::body;
   if (j.torn || j.hanging || trunk || s.tissue == Tissue::gear) return;
   j.hanging = true;
   j.wear = std::max(j.wear, 0.85);
@@ -336,8 +335,8 @@ void strike(Corpse& c, const Blow& blow) {
   left = mul(left, 1 / taken_by);
   for (size_t i = 0; i < n; ++i) {
     const Solid& s = f.part[i];
-    const Vec3 kick = add(capped(mul(share[i], s.inv_mass), kMostKick * size),
-                          takes(i) ? left : Vec3{0, 0, 0});
+    const Vec3 kick =
+        add(capped(mul(share[i], s.inv_mass), kMostKick * size), takes(i) ? left : Vec3{0, 0, 0});
     c.part[i].v = add(c.part[i].v, kick);
     const Vec3 turn = spun(s, c.part[i].at.q, cross(where[i], mul(kick, s.mass)));
     c.part[i].w = add(c.part[i].w, capped(turn, 14));

@@ -50,11 +50,11 @@ enum class PartKind : uint8_t {
   shin,
   foot,
   toe,
-  tail,      // also a tentacle, a trunk
+  tail,  // also a tentacle, a trunk
   wing,
-  body,      // a creature with no spine to speak of: a blob, a machine's hull
-  limb,      // any other joint: ranges come from the marks
-  gear,      // carried or worn: a gun, a shield
+  body,  // a creature with no spine to speak of: a blob, a machine's hull
+  limb,  // any other joint: ranges come from the marks
+  gear,  // carried or worn: a gun, a shield
   kCount,
 };
 inline constexpr int32_t kPartKinds = static_cast<int32_t>(PartKind::kCount);
@@ -88,20 +88,20 @@ struct Part {
   int32_t parent = -1;
   PartKind kind = PartKind::body;
   Tissue tissue = Tissue::flesh;
-  int32_t side = 0;     // +1 the body's left, -1 its right, 0 the middle
-  Vec3 from, to;        // the bone in the marked pose; `from` is the joint to the parent
-  double thick = 0;     // the part's radius round the bone; 0: measured off the mesh
+  int32_t side = 0;  // +1 the body's left, -1 its right, 0 the middle
+  Vec3 from, to;     // the bone in the marked pose; `from` is the joint to the parent
+  double thick = 0;  // the part's radius round the bone; 0: measured off the mesh
   Range flex, side_way, twist;
   double stance = 0;
-  bool as_marked = false;  // its neutral is the marked pose, not the stance
-  double strength = 1;     // times the kind's
+  bool as_marked = false;    // its neutral is the marked pose, not the stance
+  double strength = 1;       // times the kind's
   std::vector<Vec3> pieces;  // loose pieces of the mesh that are all its own, by their middles
 };
 
 struct Skeleton {
   std::string name;
-  std::string pose;    // the mesh's frame the points were marked in; empty: its first
-  double height = 0;   // the mesh's height in that frame, in the marks' own units
+  std::string pose;   // the mesh's frame the points were marked in; empty: its first
+  double height = 0;  // the mesh's height in that frame, in the marks' own units
   Vec3 forward{1, 0, 0};
   bool stands = true;  // a body that stands like a man (stances); false: the marked pose
   int32_t parts = 0;

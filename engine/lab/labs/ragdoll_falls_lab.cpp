@@ -66,17 +66,29 @@ struct Figure {
       const gr::Part& p = man.skeleton.part[static_cast<size_t>(i)];
       ge::assets::Material m;
       m.name = p.name;
-      const auto paint = [&](float r, float g, float b) { m.rgb[0] = r, m.rgb[1] = g, m.rgb[2] = b; };
+      const auto paint = [&](float r, float g, float b) {
+        m.rgb[0] = r, m.rgb[1] = g, m.rgb[2] = b;
+      };
       switch (p.kind) {
         case gr::PartKind::pelvis:
         case gr::PartKind::thigh:
-        case gr::PartKind::shin: paint(0.13f, 0.17f, 0.25f); break;
-        case gr::PartKind::foot: paint(0.06f, 0.05f, 0.045f); break;
+        case gr::PartKind::shin:
+          paint(0.13f, 0.17f, 0.25f);
+          break;
+        case gr::PartKind::foot:
+          paint(0.06f, 0.05f, 0.045f);
+          break;
         case gr::PartKind::belly:
         case gr::PartKind::chest:
-        case gr::PartKind::upper_arm: paint(0.33f, 0.36f, 0.24f); break;
-        case gr::PartKind::gear: paint(0.09f, 0.09f, 0.1f); break;
-        default: paint(0.62f, 0.4f, 0.29f); break;
+        case gr::PartKind::upper_arm:
+          paint(0.33f, 0.36f, 0.24f);
+          break;
+        case gr::PartKind::gear:
+          paint(0.09f, 0.09f, 0.1f);
+          break;
+        default:
+          paint(0.62f, 0.4f, 0.29f);
+          break;
       }
       look.materials.push_back(m);
     }
@@ -135,17 +147,18 @@ gl::Shape shape_of(const Dead& d, bool shadow) {
       for (size_t k = 0; k < 3; ++k) {
         const uint32_t v = tris[t + k];
         const Vec3 p = gd::mul(d.at[v], kMetres);
-        const uint8_t part = flesh ? d.fig.meat
-                             : v < c.verts ? d.fig.hide.owner[v] : d.raw.part[v - c.verts];
+        const uint8_t part = flesh         ? d.fig.meat
+                             : v < c.verts ? d.fig.hide.owner[v]
+                                           : d.raw.part[v - c.verts];
         s.idx.push_back(static_cast<uint32_t>(s.part.size()));
-        s.pos.insert(s.pos.end(), {static_cast<float>(p.x), static_cast<float>(p.y),
-                                   static_cast<float>(p.z)});
-        s.nrm.insert(s.nrm.end(), {static_cast<float>(n.x), static_cast<float>(n.y),
-                                   static_cast<float>(n.z)});
+        s.pos.insert(s.pos.end(),
+                     {static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z)});
+        s.nrm.insert(s.nrm.end(),
+                     {static_cast<float>(n.x), static_cast<float>(n.y), static_cast<float>(n.z)});
         s.part.push_back(part);
         s.top.push_back(0);
-        const std::array<float, 2> uv =
-            flesh && v >= c.stump_verts ? c.stump_uv[v - c.stump_verts] : std::array<float, 2>{0, 0};
+        const std::array<float, 2> uv = flesh && v >= c.stump_verts ? c.stump_uv[v - c.stump_verts]
+                                                                    : std::array<float, 2>{0, 0};
         s.uv.insert(s.uv.end(), {uv[0], uv[1]});
       }
     }
@@ -297,7 +310,8 @@ void deaths(gl::Lab& lab, const Figure& fig) {
       const auto t0 = std::chrono::steady_clock::now();
       gr::step_corpse(d.corpse, world, {}, kDt);
       if (t < 1.5) {
-        step_us += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        step_us += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0)
+                       .count();
         ++steps;
       }
       gap = std::max(gap, widest_gap(d.corpse));
@@ -325,22 +339,23 @@ void deaths(gl::Lab& lab, const Figure& fig) {
              rows});
   lab.metric("step", step_us / static_cast<double>(std::max<int64_t>(steps, 1)), "us",
              gl::Det::measured);
-  lab.shot({"deaths",
-            "HOW IT DIES, BY WHAT KILLED IT",
-            "A made-up human 56 units tall with a rifle, walking when it is killed; a row a blow, "
-            "eight moments from the last living frame (0 s) to rest. Beside each blow the way its "
-            "nerves let go.",
-            "knees and hips give before the trunk comes down, limbs bend only the way they can, "
-            "nothing floats or sinks, each death differs, and the last picture is a body lying down",
-            {{"gravity", "800"}, {"step", "1/120 s"}}},
-           sheet);
+  lab.shot(
+      {"deaths",
+       "HOW IT DIES, BY WHAT KILLED IT",
+       "A made-up human 56 units tall with a rifle, walking when it is killed; a row a blow, "
+       "eight moments from the last living frame (0 s) to rest. Beside each blow the way its "
+       "nerves let go.",
+       "knees and hips give before the trunk comes down, limbs bend only the way they can, "
+       "nothing floats or sinks, each death differs, and the last picture is a body lying down",
+       {{"gravity", "800"}, {"step", "1/120 s"}}},
+      sheet);
 }
 
 void tears(gl::Lab& lab, const Figure& fig) {
   constexpr double kMoments[6] = {0, 0.1, 0.25, 0.5, 1.0, 3.0};
   struct Row {
     const char* title;
-    double force;       // a burst's; 0: the joint named
+    double force;  // a burst's; 0: the joint named
     const char* joint;
     bool hangs;
   };
@@ -412,8 +427,8 @@ void tears(gl::Lab& lab, const Figure& fig) {
       lab.fail("a burst of force " + num(force, 1) + " tears fewer joints than a softer one",
                "see burst in corpse_make.cpp");
     last = torn;
-    rows.push_back({num(force, 1), num(torn / kSeeds, 2), num(hung / kSeeds, 2),
-                    num(1 + pieces / kSeeds, 2)});
+    rows.push_back(
+        {num(force, 1), num(torn / kSeeds, 2), num(hung / kSeeds, 2), num(1 + pieces / kSeeds, 2)});
   }
   lab.table({"joints opened by a burst, mean of 12 bodies",
              {"force", "torn", "hanging", "pieces"},
@@ -435,16 +450,16 @@ void bend(Dead& d, int32_t part, size_t axis, double angle) {
     const gr::Quat back = gr::inverse(up.bind_q);
     gr::Quat own = ge::core::multiply(back, s.bind_q);
     if (static_cast<int32_t>(i) == part)
-      own = ge::core::multiply(
-          s.neutral, ge::core::from_axis_angle(axis == 0, 0, axis == 1, angle));
+      own =
+          ge::core::multiply(s.neutral, ge::core::from_axis_angle(axis == 0, 0, axis == 1, angle));
     at.q = ge::core::multiply(p.q, own);
     at.p = gd::sub(gd::add(p.p, gr::turn_vec(p.q, s.at_parent)), gr::turn_vec(at.q, s.at_self));
   }
 }
 
 void joints(gl::Lab& lab, const Figure& fig) {
-  constexpr const char* kNames[] = {"arm.r", "fore.r", "hand.r", "thigh.r",
-                                    "shin.r", "foot.r", "chest", "head"};
+  constexpr const char* kNames[] = {"arm.r",  "fore.r", "hand.r", "thigh.r",
+                                    "shin.r", "foot.r", "chest",  "head"};
   gl::Picture sheet = gl::create_picture(8 * kW, 4 * (kH + 14), {18, 19, 22});
   std::vector<std::vector<std::string>> rows;
   constexpr double kDeg = 57.29577951308232;
@@ -459,12 +474,14 @@ void joints(gl::Lab& lab, const Figure& fig) {
       d.carry();
       const int x = j * kW, y = k * (kH + 14);
       draw(sheet, x, y + 13, d, 0.95);
-      gl::draw_text(sheet, x + 4, y + 3,
-                    std::string(kNames[j]) + (axis == 0 ? " FLEX " : " SIDE ") + num(angle * kDeg, 0),
-                    {230, 230, 235});
+      gl::draw_text(
+          sheet, x + 4, y + 3,
+          std::string(kNames[j]) + (axis == 0 ? " FLEX " : " SIDE ") + num(angle * kDeg, 0),
+          {230, 230, 235});
     }
-    rows.push_back({kNames[j], num(s.lo[0] * kDeg, 0), num(s.hi[0] * kDeg, 0), num(s.lo[1] * kDeg, 0),
-                    num(s.hi[1] * kDeg, 0), num(s.lo[2] * kDeg, 0), num(s.hi[2] * kDeg, 0)});
+    rows.push_back({kNames[j], num(s.lo[0] * kDeg, 0), num(s.hi[0] * kDeg, 0),
+                    num(s.lo[1] * kDeg, 0), num(s.hi[1] * kDeg, 0), num(s.lo[2] * kDeg, 0),
+                    num(s.hi[2] * kDeg, 0)});
   }
   lab.table({"how far each joint bends, degrees",
              {"part", "flex-lo", "flex-hi", "side-lo", "side-hi", "twist-lo", "twist-hi"},

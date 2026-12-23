@@ -12,11 +12,11 @@ namespace ge::ragdoll {
 
 namespace {
 
-constexpr double kNear = 12;       // heights from the eye: every detail of a fall shows
-constexpr double kFar = 36;        // and past this only that it falls
+constexpr double kNear = 12;  // heights from the eye: every detail of a fall shows
+constexpr double kFar = 36;   // and past this only that it falls
 constexpr double kUnseen = 1.0 / 16;
 constexpr double kStill = 0.25;
-constexpr double kOldS = 6;        // the age at which half the interest is gone
+constexpr double kOldS = 6;  // the age at which half the interest is gone
 
 double missed(const Lying& l) {
   return (l.seen ? 1 : kUnseen) * (l.resting ? kStill : 1) /
@@ -52,8 +52,8 @@ void share_steps(std::span<const Lying> places, int32_t budget, std::span<int32_
   while (sum > budget) {
     size_t least = n;
     for (size_t i = 0; i < n; ++i)
-      if (small[i] > kCoarseSteps && (least == n || missed(places[i]) * small[least] <
-                                                        missed(places[least]) * small[i]))
+      if (small[i] > kCoarseSteps &&
+          (least == n || missed(places[i]) * small[least] < missed(places[least]) * small[i]))
         least = i;
     if (least == n) break;
     sum -= small[least] / 2;
@@ -63,8 +63,7 @@ void share_steps(std::span<const Lying> places, int32_t budget, std::span<int32_
   while (sum > budget) {
     size_t least = n;
     for (size_t i = 0; i < n; ++i)
-      if (small[i] > 0 && !places[i].seen &&
-          (least == n || places[i].age > places[least].age))
+      if (small[i] > 0 && !places[i].seen && (least == n || places[i].age > places[least].age))
         least = i;
     if (least == n) break;
     sum -= small[least];

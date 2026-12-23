@@ -46,9 +46,8 @@ inline double widest_gap(const ragdoll::Corpse& c) {
     const ragdoll::Solid& s = c.body->part[i];
     if (s.parent < 0 || c.joint[i].torn) continue;
     const ragdoll::Placed &a = c.part[static_cast<size_t>(s.parent)].at, &b = c.part[i].at;
-    const detail::Vec3 gap =
-        detail::sub(detail::add(a.p, ragdoll::turn_vec(a.q, s.at_parent)),
-                    detail::add(b.p, ragdoll::turn_vec(b.q, s.at_self)));
+    const detail::Vec3 gap = detail::sub(detail::add(a.p, ragdoll::turn_vec(a.q, s.at_parent)),
+                                         detail::add(b.p, ragdoll::turn_vec(b.q, s.at_self)));
     most = std::max(most, detail::length(gap));
   }
   return most;

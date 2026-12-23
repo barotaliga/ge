@@ -95,8 +95,8 @@ TEST(a_whole_body_is_its_own_mesh) {
 
 TEST(a_torn_joint_leaves_two_closed_solids) {
   const double whole = Cut().area(dummy().man.tris);
-  for (const char* name : {"head", "neck", "arm.l", "fore.r", "hand.l", "thigh.r", "shin.l",
-                           "foot.r", "chest"}) {
+  for (const char* name :
+       {"head", "neck", "arm.l", "fore.r", "hand.l", "thigh.r", "shin.l", "foot.r", "chest"}) {
     Cut c;
     gr::tear(c.corpse, dummy().part(name));
     c.draw();
@@ -122,8 +122,10 @@ TEST(what_comes_off_takes_all_of_itself_along) {
   for (const std::vector<uint32_t>* list : {&c.index.skin, &c.index.stumps})
     for (size_t t = 0; t < list->size(); t += 3)
       for (size_t k = 0; k < 3; ++k)
-        most = std::max(most, gd::length(gd::sub(c.at[(*list)[t + k]], c.at[(*list)[t + (k + 1) % 3]])));
-  CHECK_MSG(most < 0.3 * c.corpse.height, "a triangle " + std::to_string(most) + " long ties two pieces");
+        most = std::max(most,
+                        gd::length(gd::sub(c.at[(*list)[t + k]], c.at[(*list)[t + (k + 1) % 3]])));
+  CHECK_MSG(most < 0.3 * c.corpse.height,
+            "a triangle " + std::to_string(most) + " long ties two pieces");
   std::set<int32_t> pieces(c.corpse.island.begin(), c.corpse.island.begin() + c.corpse.parts);
   CHECK_MSG(pieces.size() >= 6, std::to_string(pieces.size()) + " pieces of six");
 }
@@ -141,14 +143,16 @@ TEST(a_hanging_limb_keeps_its_strip_of_skin) {
   // Pulled a little apart, the strip still reaches from one side to the other.
   std::set<uint32_t> above, below;
   const auto side = [&](uint32_t v) {
-    const size_t part = v < carving().verts ? dummy().hide.owner[v] : c.raw.part[v - carving().verts];
+    const size_t part =
+        v < carving().verts ? dummy().hide.owner[v] : c.raw.part[v - carving().verts];
     int32_t p = static_cast<int32_t>(part);
     while (p >= 0 && p != arm) p = dummy().man.skeleton.part[static_cast<size_t>(p)].parent;
     return p == arm;
   };
   int strip = 0;
   for (size_t t = 0; t < c.index.skin.size(); t += 3) {
-    const bool a = side(c.index.skin[t]), b = side(c.index.skin[t + 1]), d = side(c.index.skin[t + 2]);
+    const bool a = side(c.index.skin[t]), b = side(c.index.skin[t + 1]),
+               d = side(c.index.skin[t + 2]);
     strip += a != b || b != d;
   }
   CHECK_MSG(strip > 0, "no skin goes over the wound");
@@ -157,7 +161,8 @@ TEST(a_hanging_limb_keeps_its_strip_of_skin) {
 TEST(a_creature_is_cut_the_same_every_time) {
   const gr::Carving a = gr::carve(dummy().hide, dummy().man.tris, 5);
   const gr::Carving b = gr::carve(dummy().hide, dummy().man.tris, 5);
-  CHECK(a.split_index == b.split_index && a.stump_index == b.stump_index && a.stump_uv == b.stump_uv);
+  CHECK(a.split_index == b.split_index && a.stump_index == b.stump_index &&
+        a.stump_uv == b.stump_uv);
   CHECK(a.cut.size() == b.cut.size());
   for (size_t i = 0; i < a.cut.size(); ++i) CHECK(a.cut[i].weight == b.cut[i].weight);
   CHECK(gr::flesh_texture(3) == gr::flesh_texture(3));

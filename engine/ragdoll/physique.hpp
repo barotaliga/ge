@@ -48,8 +48,8 @@ struct Solid {
 
 struct Physique {
   int32_t parts = 0;
-  double height = 0;  // the standing body's, world units
-  bool stands = true; // like a man, on two legs
+  double height = 0;   // the standing body's, world units
+  bool stands = true;  // like a man, on two legs
   std::array<Solid, kMostParts> part;
 };
 

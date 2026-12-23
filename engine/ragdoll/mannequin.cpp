@@ -103,7 +103,8 @@ double off_skin(const std::vector<Flesh>& flesh, const Vec3& p) {
   return d;
 }
 
-void grow_skin(const std::vector<Flesh>& flesh, double cell, Mannequin& m, std::vector<Vec3>& rest) {
+void grow_skin(const std::vector<Flesh>& flesh, double cell, Mannequin& m,
+               std::vector<Vec3>& rest) {
   const Vec3 lo{-6.3, -2.6, -20.2};
   const std::array<int32_t, 3> n{static_cast<int32_t>(std::ceil(14.2 / cell)) + 1,
                                  static_cast<int32_t>(std::ceil(60.7 / cell)) + 1,
@@ -172,8 +173,8 @@ void add_rifle(int32_t part, Mannequin& m, std::vector<Vec3>& rest) {
   for (const auto& box : kBoxes) {
     const auto first = static_cast<uint32_t>(rest.size());
     for (uint32_t c = 0; c < 8; ++c)
-      rest.push_back({c & 1 ? box[1].x : box[0].x, c & 2 ? box[1].y : box[0].y,
-                      c & 4 ? box[1].z : box[0].z});
+      rest.push_back(
+          {c & 1 ? box[1].x : box[0].x, c & 2 ? box[1].y : box[0].y, c & 4 ? box[1].z : box[0].z});
     m.limb.insert(m.limb.end(), 8, static_cast<uint8_t>(part));
     constexpr uint8_t kSides[6][4] = {{0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4},
                                       {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}};
@@ -196,17 +197,28 @@ Bend walk(const Part& p, double t) {
   const double late = core::libm::sin(t * kTwoPi + side + 1.2);
   const double twice = core::libm::sin(2 * t * kTwoPi + side + 0.4);
   switch (p.kind) {
-    case PartKind::thigh: return {0.5 * wave, 0.12 * late, 0.18 * twice};
-    case PartKind::shin: return {-0.5 * (1 + late) / 2 - 0.1, 0.15 * wave, 0.06 * twice};
-    case PartKind::foot: return {0.25 * late, 0.1 * twice, 0.12 * wave};
-    case PartKind::upper_arm: return {-0.5 * wave, 0.2 * late, 0.25 * twice};
-    case PartKind::forearm: return {0.45 * (1 + late) / 2 + 0.1, 0.35 * wave, 0.15 * twice};
-    case PartKind::hand: return {0.25 * wave, 0.2 * twice, 0.2 * late};
-    case PartKind::belly: return {0.05 * late, 0.12 * wave, 0.05 * twice};
-    case PartKind::chest: return {0.08 * wave, 0.15 * wave, 0.06 * twice};
-    case PartKind::neck: return {0.12 * late, 0.1 * wave, 0.06 * twice};
-    case PartKind::head: return {0.25 * wave, 0.4 * late, 0.12 * twice};
-    default: return {};
+    case PartKind::thigh:
+      return {0.5 * wave, 0.12 * late, 0.18 * twice};
+    case PartKind::shin:
+      return {-0.5 * (1 + late) / 2 - 0.1, 0.15 * wave, 0.06 * twice};
+    case PartKind::foot:
+      return {0.25 * late, 0.1 * twice, 0.12 * wave};
+    case PartKind::upper_arm:
+      return {-0.5 * wave, 0.2 * late, 0.25 * twice};
+    case PartKind::forearm:
+      return {0.45 * (1 + late) / 2 + 0.1, 0.35 * wave, 0.15 * twice};
+    case PartKind::hand:
+      return {0.25 * wave, 0.2 * twice, 0.2 * late};
+    case PartKind::belly:
+      return {0.05 * late, 0.12 * wave, 0.05 * twice};
+    case PartKind::chest:
+      return {0.08 * wave, 0.15 * wave, 0.06 * twice};
+    case PartKind::neck:
+      return {0.12 * late, 0.1 * wave, 0.06 * twice};
+    case PartKind::head:
+      return {0.25 * wave, 0.4 * late, 0.12 * twice};
+    default:
+      return {};
   }
 }
 

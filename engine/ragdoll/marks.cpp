@@ -55,7 +55,8 @@ struct Reader {
                   "write: part NAME PARENT KIND l|r|- flesh X Y Z X Y Z");
     Skeleton& s = out.skeleton;
     if (s.parts >= kMostParts)
-      return fail("more than " + std::to_string(kMostParts) + " parts", "join small parts together");
+      return fail("more than " + std::to_string(kMostParts) + " parts",
+                  "join small parts together");
     if (s.find(w[1]) >= 0)
       return fail("part " + std::string(w[1]) + " is there twice", "give each part its own name");
     const int32_t parent = w[2] == "-" ? -1 : s.find(w[2]);
@@ -70,7 +71,8 @@ struct Reader {
                   "use one of: pelvis belly chest neck head jaw upper_arm forearm hand thigh shin "
                   "foot toe tail wing body limb gear");
     if (w[4] != "l" && w[4] != "r" && w[4] != "-")
-      return fail("side " + std::string(w[4]) + " is not l, r or -", "write the creature's own side");
+      return fail("side " + std::string(w[4]) + " is not l, r or -",
+                  "write the creature's own side");
     const Tissue tissue = tissue_named(w[5]);
     if (tissue == Tissue::kCount)
       return fail("no tissue " + std::string(w[5]), "use flesh, bone, machine or gear");
@@ -96,8 +98,10 @@ struct Reader {
         k += 4;
         continue;
       }
-      Range* range = key == "flex" ? &p.flex : key == "side" ? &p.side_way
-                     : key == "twist" ? &p.twist : nullptr;
+      Range* range = key == "flex"    ? &p.flex
+                     : key == "side"  ? &p.side_way
+                     : key == "twist" ? &p.twist
+                                      : nullptr;
       if (range != nullptr) {
         if (k + 2 >= w.size() || !number(w[k + 1], range->lo) || !number(w[k + 2], range->hi) ||
             range->lo > range->hi)
@@ -106,8 +110,10 @@ struct Reader {
         k += 3;
         continue;
       }
-      double* one = key == "thick" ? &p.thick : key == "strong" ? &p.strength
-                    : key == "stance" ? &p.stance : nullptr;
+      double* one = key == "thick"    ? &p.thick
+                    : key == "strong" ? &p.strength
+                    : key == "stance" ? &p.stance
+                                      : nullptr;
       if (one == nullptr)
         return fail("no setting " + std::string(key),
                     "use thick, flex, side, twist, strong, stance, marked or piece");
@@ -135,7 +141,8 @@ struct Reader {
       return (number(w[1], s.height) && s.height > 0) ||
              fail("the height is not a number above 0", "write the mesh's height in the pose");
     if (w[0] == "forward")
-      return (point(w, 1, s.forward) && s.forward.x * s.forward.x + s.forward.z * s.forward.z > 0) ||
+      return (point(w, 1, s.forward) &&
+              s.forward.x * s.forward.x + s.forward.z * s.forward.z > 0) ||
              fail("forward is not a level direction", "write three numbers, as in: forward 1 0 0");
     return fail("no line starts with " + std::string(w[0]),
                 "use name, pose, height, forward, stands or part");
@@ -184,9 +191,12 @@ std::string write_marks(const Skeleton& s) {
     const KindDef& k = kind_def(p.kind);
     o += "part " + p.name + " " +
          (p.parent < 0 ? std::string("-") : s.part[static_cast<size_t>(p.parent)].name) + " " +
-         k.name + " " + (p.side > 0 ? "l" : p.side < 0 ? "r" : "-") + " " + tissue_name(p.tissue) +
-         " " + n(p.from.x) + " " + n(p.from.y) + " " + n(p.from.z) + " " + n(p.to.x) + " " +
-         n(p.to.y) + " " + n(p.to.z);
+         k.name + " " +
+         (p.side > 0   ? "l"
+          : p.side < 0 ? "r"
+                       : "-") +
+         " " + tissue_name(p.tissue) + " " + n(p.from.x) + " " + n(p.from.y) + " " + n(p.from.z) +
+         " " + n(p.to.x) + " " + n(p.to.y) + " " + n(p.to.z);
     if (p.thick > 0) o += " thick " + n(p.thick);
     const auto range = [&](const char* word, const Range& mine, const Range& kinds) {
       if (mine.lo != kinds.lo || mine.hi != kinds.hi)

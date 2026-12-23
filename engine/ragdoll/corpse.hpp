@@ -1,7 +1,8 @@
 // A BODY THAT HAS DIED: every part of a physique (engine/ragdoll/physique.hpp) as a solid with its
 // own place, turn and speed, held together by its joints, with muscles that still pull for a while
 // and joints that tear. The game makes one from the pose its creature died in, strikes it with the
-// killing blow, and steps it through its world; the mesh follows the parts (engine/ragdoll/hide.hpp).
+// killing blow, and steps it through its world; the mesh follows the parts
+// (engine/ragdoll/hide.hpp).
 //
 // THE STEP (corpse_step.cpp, corpse_solve.cpp). Each step is cut into small ones, and in each the
 // parts move freely, then every joint, range and touch is put right once, and the speeds are what
@@ -51,25 +52,25 @@ struct FleshPart {
 
 struct Joint {
   bool torn = false;
-  bool hanging = false;            // torn but for a strip of skin: any angle, little strength
-  double wear = 0;                 // 0 whole .. 1 nothing left to tear
-  std::array<double, 3> angle{};   // flex, side, twist now
+  bool hanging = false;           // torn but for a strip of skin: any angle, little strength
+  double wear = 0;                // 0 whole .. 1 nothing left to tear
+  std::array<double, 3> angle{};  // flex, side, twist now
   std::array<double, 3> spare_lo{}, spare_hi{};  // how far past its range the death pose had it
-  double over = 0;                 // how far past its range it was left, radians
-  double pull = 0;                 // the impulse it carried in the last step, of mass 1
+  double over = 0;                               // how far past its range it was left, radians
+  double pull = 0;  // the impulse it carried in the last step, of mass 1
 };
 
 struct Touch {
   bool on = false;
-  Vec3 at{0, 0, 0};      // where the ball's centre stops
+  Vec3 at{0, 0, 0};  // where the ball's centre stops
   Vec3 normal{0, 1, 0};
-  double sunk = 0;       // how far inside it the ball was found; it is let out slowly
-  int32_t age = 0;       // steps since a sweep confirmed it
+  double sunk = 0;  // how far inside it the ball was found; it is let out slowly
+  int32_t age = 0;  // steps since a sweep confirmed it
 };
 
 struct Event {
   enum Kind : uint8_t { tore, landed, rested, let_go, opened } kind = tore;
-  int32_t part = -1;     // the part below a torn joint; the part that landed
+  int32_t part = -1;  // the part below a torn joint; the part that landed
   Vec3 at{0, 0, 0};
   Vec3 normal{0, 1, 0};
   double speed = 0;
@@ -77,27 +78,27 @@ struct Event {
 
 struct CorpseSettings {
   Vec3 gravity{0, -800, 0};
-  double grip = 0.75;       // friction of flesh on the ground
+  double grip = 0.75;  // friction of flesh on the ground
   int32_t substeps = 8;
   double rest_speed = 0.025;  // heights/s, the mean under which a piece counts as still
-  double rest_s = 0.35;     // for this long
+  double rest_s = 0.35;       // for this long
 };
 
 // The killing blow, or any blow a dead body takes.
 struct Blow {
   enum Kind : uint8_t {
-    round,   // a bullet, a nail: a point
-    shot,    // pellets: a point, wider
-    blade,   // an axe, a chainsaw, claws
-    beam,    // lightning, a rail: through and through
-    blast,   // from `at` outward: every part by the side it shows
-    fall,    // no blow: a fall, drowning, bleeding out
+    round,  // a bullet, a nail: a point
+    shot,   // pellets: a point, wider
+    blade,  // an axe, a chainsaw, claws
+    beam,   // lightning, a rail: through and through
+    blast,  // from `at` outward: every part by the side it shows
+    fall,   // no blow: a fall, drowning, bleeding out
   } kind = round;
-  Vec3 at{0, 0, 0};     // where it struck; a blast's centre
-  Vec3 push{0, 0, 0};   // the speed it gives a whole body (mass 1); a blast's only its size
-  double reach = 0;     // a blast's radius; 0: two body heights
-  double harm = 0;      // what it does to the joints near it, 0..1 (an axe much, a nail little)
-  int32_t part = -1;    // the part it struck; -1: the nearest to `at`
+  Vec3 at{0, 0, 0};    // where it struck; a blast's centre
+  Vec3 push{0, 0, 0};  // the speed it gives a whole body (mass 1); a blast's only its size
+  double reach = 0;    // a blast's radius; 0: two body heights
+  double harm = 0;     // what it does to the joints near it, 0..1 (an axe much, a nail little)
+  int32_t part = -1;   // the part it struck; -1: the nearest to `at`
 };
 
 struct Corpse {
@@ -105,30 +106,30 @@ struct Corpse {
   int32_t parts = 0;
   double height = 0;
   std::array<FleshPart, kMostParts> part;
-  std::array<Joint, kMostParts> joint;                       // to each part's parent
+  std::array<Joint, kMostParts> joint;  // to each part's parent
   std::array<std::array<Touch, 2>, kMostParts * kPartBalls> touch;
-  std::array<Vec3, kMostParts * kPartBalls> clear{};         // where each ball last was outside
-  std::array<Vec3, kMostParts> clear_p{};                    // and each part's centre
-  std::array<bool, kMostParts> touching{};                   // some ball of it bears on something
-  std::array<double, kMostParts> landed_at{};                // when it last hit hard
-  std::array<int32_t, kMostParts> island{};                  // the root part of its piece
-  std::array<double, kMostParts> lain_s{};                   // by island root: how long down
-  std::array<double, kMostParts> still_s{};                  // by island root: how long still
-  std::array<bool, kMostParts> asleep{};                     // by island root
-  int32_t pairs = 0;                                        // parts that may meet each other
+  std::array<Vec3, kMostParts * kPartBalls> clear{};  // where each ball last was outside
+  std::array<Vec3, kMostParts> clear_p{};             // and each part's centre
+  std::array<bool, kMostParts> touching{};            // some ball of it bears on something
+  std::array<double, kMostParts> landed_at{};         // when it last hit hard
+  std::array<int32_t, kMostParts> island{};           // the root part of its piece
+  std::array<double, kMostParts> lain_s{};            // by island root: how long down
+  std::array<double, kMostParts> still_s{};           // by island root: how long still
+  std::array<bool, kMostParts> asleep{};              // by island root
+  int32_t pairs = 0;                                  // parts that may meet each other
   std::array<std::array<uint8_t, 2>, kMaxPairs> pair{};
-  std::array<double, kMaxPairs> pair_spare{};               // the overlap they died with
-  std::array<bool, kMaxPairs> pair_near{};                  // near enough to meet this step
+  std::array<double, kMaxPairs> pair_spare{};  // the overlap they died with
+  std::array<bool, kMaxPairs> pair_near{};     // near enough to meet this step
   Nerves nerves;
   core::Rng rng{1};
   double time = 0;
   int32_t steps = 0;
-  int32_t events_n = 0;  // since the step before the last one ended, blows' among them
-  bool lying = false;  // every piece is borne and slow: fewer small steps do
-  bool squats = false;   // its folded legs hold its trunk up
-  double squat_s = 0;    // how long they have
-  double squat_side = 0; // and the side he is tipped to, -1 or 1
-  int32_t told = 0;      // how many of them the last step left
+  int32_t events_n = 0;   // since the step before the last one ended, blows' among them
+  bool lying = false;     // every piece is borne and slow: fewer small steps do
+  bool squats = false;    // its folded legs hold its trunk up
+  double squat_s = 0;     // how long they have
+  double squat_side = 0;  // and the side he is tipped to, -1 or 1
+  int32_t told = 0;       // how many of them the last step left
   std::array<Event, kMaxEvents> events;
 };
 

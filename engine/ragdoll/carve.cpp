@@ -34,7 +34,7 @@ using detail::sub;
 constexpr size_t kAcross = 4;        // points on a triangle's cut line, its two ends among them
 constexpr double kRagged = 0.022;    // how far the line wanders, body heights
 constexpr double kLeastRim = 0.008;  // a hole smaller than this is left, body heights
-constexpr double kStrap = 0.6;         // the cosine of half a strap's way round the joint
+constexpr double kStrap = 0.6;       // the cosine of half a strap's way round the joint
 constexpr double kTau = 6.283185307179586;
 
 // 0..1 from two numbers, the same for both triangles at an edge.
@@ -118,8 +118,8 @@ struct Carver {
       // A limb comes off across itself; a knee or a neck half way between its two bones.
       const Vec3 both = add(down, before);
       normal[i] = root || length(both) < 0.5 ? down : normalized(both);
-      const Vec3 side = normalized(cross(normal[i], std::fabs(normal[i].y) < 0.8 ? Vec3{0, 1, 0}
-                                                                               : Vec3{1, 0, 0}));
+      const Vec3 side = normalized(
+          cross(normal[i], std::fabs(normal[i].y) < 0.8 ? Vec3{0, 1, 0} : Vec3{1, 0, 0}));
       const double a = kTau * chance(static_cast<uint32_t>(i), seed, 41);
       strap[i] = mad(mul(side, core::libm::cos(a)), cross(normal[i], side), core::libm::sin(a));
     }
@@ -168,7 +168,8 @@ struct Carver {
   }
 
   // An edge's cut point, shared by the triangles that share the edge's own vertices.
-  uint32_t edge_vertex(uint32_t tri, size_t from, size_t to, double t, uint8_t joint, uint8_t side) {
+  uint32_t edge_vertex(uint32_t tri, size_t from, size_t to, double t, uint8_t joint,
+                       uint8_t side) {
     const uint32_t a = tris[tri * 3 + from], b = tris[tri * 3 + to];
     const auto key = std::make_tuple(std::min(a, b), std::max(a, b), joint, side);
     const auto it = edges.find(key);
@@ -248,7 +249,8 @@ struct Carver {
         Segment a, z;
         a.from = edge_key(v[k], v[c]), a.to = edge_key(v[k], v[b]);
         z.from = a.to, z.to = a.from;
-        for (size_t q = 0; q < kAcross; ++q) a.at[q] = near_line[kAcross - 1 - q], z.at[q] = far_line[q];
+        for (size_t q = 0; q < kAcross; ++q)
+          a.at[q] = near_line[kAcross - 1 - q], z.at[q] = far_line[q];
         lines[{j, side}].push_back(a);
         lines[{j, far}].push_back(z);
         before = far_line;
@@ -325,7 +327,8 @@ struct Carver {
       Vec3 mid{0, 0, 0};
       for (const uint32_t p : rim) mid = mad(mid, marked(p), 1.0 / static_cast<double>(rim.size()));
       double r = 0;
-      for (const uint32_t p : rim) r += length(sub(marked(p), mid)) / static_cast<double>(rim.size());
+      for (const uint32_t p : rim)
+        r += length(sub(marked(p), mid)) / static_cast<double>(rim.size());
       if (r < kLeastRim * h.skeleton.height) continue;
       Stump s;
       s.loop = static_cast<uint32_t>(out.rim.size());
@@ -349,7 +352,7 @@ struct Carver {
 // The rings of a stump from the rim in: how far out, how high (of its radius), where in the band.
 struct Ring {
   double out, high, down;
-  bool bone;   // round, about the bone, and not about the rim's middle
+  bool bone;     // round, about the bone, and not about the rim's middle
   bool snapped;  // at the bone's own height
 };
 constexpr std::array<Ring, 9> kRings{{{1, 0, 1, false, false},
@@ -484,7 +487,9 @@ Raw lay_bare(const Carving& g, const Hide& h, const Pelt& skin) {
     bone = mad(bone, normal, -dot(bone, normal));
     const double off = length(bone);
     if (off > 0.45 * r) bone = mul(bone, 0.45 * r / off);
-    const double thick = r * (s.inside == Inside::guts ? 0.17 : s.inside == Inside::works ? 0.3 : 0.24);
+    const double thick = r * (s.inside == Inside::guts    ? 0.17
+                              : s.inside == Inside::works ? 0.3
+                                                          : 0.24);
     const uint32_t base = g.stump_verts - g.verts + s.first;
     for (uint32_t q = 0; q < kRings.size(); ++q) {
       const Ring& ring = kRings[q];
@@ -557,8 +562,7 @@ void carry_raw(const Carving& g, const Raw& raw, const Corpse& c, std::span<Vec3
     Vec3 p = add(at.p, turn_vec(at.q, raw.own[i]));
     if (i < g.cut.size()) {
       const CutVertex& v = g.cut[i];
-      const bool held = v.joint != kNoJoint && !c.joint[v.joint].torn &&
-                        !c.joint[v.joint].hanging;
+      const bool held = v.joint != kNoJoint && !c.joint[v.joint].torn && !c.joint[v.joint].hanging;
       if (held || v.joint == kNoJoint) {
         // Between corners that are still one piece it is on the skin, wherever that has bent to.
         bool whole = true;

@@ -36,7 +36,7 @@ using detail::mul;
 using detail::sub;
 
 constexpr int32_t kLooks = 20;   // frames the motion is read from
-constexpr double kTucked = 2.5;   // this much bigger in another frame: put away in this one
+constexpr double kTucked = 2.5;  // this much bigger in another frame: put away in this one
 constexpr int32_t kRounds = 4;
 
 struct Fitted {  // x -> turn(q, x) + t
@@ -153,14 +153,20 @@ double thickness(const Skeleton& s, size_t i) {
   if (p.thick > 0) return p.thick;
   const double bone = length(sub(p.to, p.from));
   switch (p.kind) {
-    case PartKind::chest: return 0.10 * s.height;
+    case PartKind::chest:
+      return 0.10 * s.height;
     case PartKind::pelvis:
     case PartKind::belly:
-    case PartKind::body: return 0.09 * s.height;
-    case PartKind::head: return 0.07 * s.height;
-    case PartKind::thigh: return 0.055 * s.height;
-    case PartKind::gear: return 0.06 * s.height;
-    default: return std::clamp(0.3 * bone, 0.02 * s.height, 0.05 * s.height);
+    case PartKind::body:
+      return 0.09 * s.height;
+    case PartKind::head:
+      return 0.07 * s.height;
+    case PartKind::thigh:
+      return 0.055 * s.height;
+    case PartKind::gear:
+      return 0.06 * s.height;
+    default:
+      return std::clamp(0.3 * bone, 0.02 * s.height, 0.05 * s.height);
   }
 }
 
@@ -431,8 +437,8 @@ struct Tying {
         if (way[at][j] > 1e29) continue;
         const Solid& below = h.physique.part[j];
         const Solid& above = h.physique.part[static_cast<size_t>(below.parent)];
-        const double limb = std::min(std::max(below.half.x, below.half.z),
-                                     std::max(above.half.x, above.half.z));
+        const double limb =
+            std::min(std::max(below.half.x, below.half.z), std::max(above.half.x, above.half.z));
         const double band = 1.1 * limb;
         const double share = 0.5 * (1 - detail::ramp(0, band, way[at][j]));
         if (share < 0.01) continue;
@@ -500,7 +506,8 @@ Hide make_hide(const Skeleton& marks, const MeshFrames& mesh) {
   h.owner.assign(n, 0);
   h.tie.assign(n, SkinTie{});
   h.tucked.assign(n, false);
-  Tying t{h.skeleton, mesh, h, neighbours(mesh, h.weld), std::vector<bool>(n, false), {}, {}, {}, {}, {}};
+  Tying t{h.skeleton, mesh, h, neighbours(mesh, h.weld), std::vector<bool>(n, false), {}, {},
+          {},         {},   {}};
   const int32_t looks = std::min(kLooks, mesh.frames);
   for (int32_t i = 0; i < looks; ++i)
     t.looks.push_back(static_cast<int32_t>(static_cast<int64_t>(i) * mesh.frames / looks));
@@ -568,8 +575,10 @@ void place_parts(const Hide& h, std::span<const Vec3> verts, std::span<Placed> o
       const auto up = static_cast<size_t>(h.physique.part[i].parent);
       if (placed[i] == placed[up]) continue;
       // From above first: what hangs below follows; only a bare trunk takes it from below.
-      if (placed[up]) move[i] = move[up], placed[i] = true;
-      else if (h.physique.part[i].tissue != Tissue::gear) move[up] = move[i], placed[up] = true;
+      if (placed[up])
+        move[i] = move[up], placed[i] = true;
+      else if (h.physique.part[i].tissue != Tissue::gear)
+        move[up] = move[i], placed[up] = true;
     }
   }
   // Both sides say where a joint is; the parts are then turned to meet there.
@@ -601,7 +610,8 @@ void place_parts(const Hide& h, std::span<const Vec3> verts, std::span<Placed> o
         const auto k = static_cast<size_t>(child);
         const Vec3 was = turn_vec(move[i].q, sub(h.skeleton.part[k].from, from));
         const Vec3 now = sub(joint[k], joint[i]);
-        move[i].q = core::multiply(quat_between(detail::normalized(was), detail::normalized(now)), move[i].q);
+        move[i].q = core::multiply(quat_between(detail::normalized(was), detail::normalized(now)),
+                                   move[i].q);
         core::normalize(move[i].q);
       }
       move[i].t = sub(joint[i], turn_vec(move[i].q, from));

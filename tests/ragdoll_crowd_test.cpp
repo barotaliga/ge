@@ -27,8 +27,8 @@ gr::Lying lying(bool seen, bool resting, double age, double away) {
 
 TEST(a_new_corpse_always_has_a_place) {
   CHECK(gr::room_for({}) == -1);
-  std::vector<gr::Lying> all{lying(true, true, 9, 3), lying(true, false, 1, 3), {},
-                             lying(false, true, 2, 3)};
+  std::vector<gr::Lying> all{
+      lying(true, true, 9, 3), lying(true, false, 1, 3), {}, lying(false, true, 2, 3)};
   CHECK(gr::room_for(all) == 2);  // the free one
   all[2] = lying(true, true, 30, 3);
   CHECK(gr::room_for(all) == 3);  // out of sight, though newer
@@ -42,9 +42,9 @@ TEST(a_new_corpse_always_has_a_place) {
 }
 
 TEST(steps_are_shared_in_the_budget) {
-  std::vector<gr::Lying> all{lying(true, false, 0, 2), lying(true, false, 0, 20),
+  std::vector<gr::Lying> all{lying(true, false, 0, 2),  lying(true, false, 0, 20),
                              lying(true, false, 0, 80), lying(false, false, 0, 2),
-                             lying(true, true, 9, 2), {}};
+                             lying(true, true, 9, 2),   {}};
   std::vector<int32_t> small(all.size());
   gr::share_steps(all, 100, small);
   CHECK(small[0] == gr::kFineSteps && small[1] == gr::kFineSteps / 2);

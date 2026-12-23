@@ -83,12 +83,20 @@ Aim aim_of(Corpse& c, const Death& d, const Solid& s) {
       if (k == PartKind::thigh)
         return {0.6, 0.12 + late, range(r, 0.2, 0.4), d.from_behind ? 10.0 : 62.0, kKeep, 0.3};
       if (spine(k))
-        return {0.8, range(r, 0.3, 0.6), 0.4, d.from_behind ? 13.0 : range(r, -34, -22),
-                range(r, -8, 8), 0.14};
+        return {0.8,
+                range(r, 0.3, 0.6),
+                0.4,
+                d.from_behind ? 13.0 : range(r, -34, -22),
+                range(r, -8, 8),
+                0.14};
       if (head(k)) return {0.7, range(r, 0.2, 0.5), 0.3, d.from_behind ? 24.0 : -22.0, 0, 0.12};
       if (k == PartKind::upper_arm)
-        return {0.7, range(r, 0.35, 0.8), 0.3, d.from_behind ? -30.0 : range(r, 18, 40),
-                d.from_behind ? 40.0 : -8.0, 0.2};
+        return {0.7,
+                range(r, 0.35, 0.8),
+                0.3,
+                d.from_behind ? -30.0 : range(r, 18, 40),
+                d.from_behind ? 40.0 : -8.0,
+                0.2};
       if (k == PartKind::forearm)
         return {0.7, range(r, 0.35, 0.8), 0.3, d.from_behind ? 35.0 : range(r, 85, 115), 0, 0.2};
       return {0.3, 0.2, 0.3, kKeep, kKeep, 0.2};
@@ -101,7 +109,8 @@ Aim aim_of(Corpse& c, const Death& d, const Solid& s) {
       if (k == PartKind::forearm) return {0.6, range(r, 0.4, 0.8), 0.3, 38, 0, 0.2};
       return {0.4, 0.4, 0.3, -30, kKeep, 0.2};
     case Manner::reel:
-      if (leg(k)) return {0.9, range(r, 0.42, 0.62) + late, range(r, 0.15, 0.3), kKeep, kKeep, 0.12};
+      if (leg(k))
+        return {0.9, range(r, 0.42, 0.62) + late, range(r, 0.15, 0.3), kKeep, kKeep, 0.12};
       if (spine(k)) return {0.7, range(r, 0.3, 0.6), 0.4, d.from_behind ? 10.0 : -20.0, 0, 0.15};
       if (head(k)) return {0.5, range(r, 0.2, 0.5), 0.3, d.from_behind ? 20.0 : -20.0, 0, 0.15};
       if (k == PartKind::upper_arm)
@@ -124,7 +133,8 @@ Aim aim_of(Corpse& c, const Death& d, const Solid& s) {
       if (spine(k)) return {0.6, range(r, 0.3, 0.7), 0.7, -16, kKeep, 0.6};
       if (head(k)) return {0.4, 0.05, 0.5, -20, kKeep, 0.4};
       return {0.35, range(r, 0.1, 0.4), 0.5, kKeep, kKeep, 0.3};
-    case Manner::none: break;
+    case Manner::none:
+      break;
   }
   return {0, 0, 0.1, kKeep, kKeep, 0.1};
 }
@@ -154,7 +164,8 @@ Aim beast_aim(Corpse& c, const Death& d, const Solid& s) {
     return {1, on, fade, stiff ? (upper ? 0.0 : 8.0) : kKeep, upper ? out : kKeep, 0.16};
   }
   if (spine(k)) return {0.6, hold, 0.4, stiff ? 8 : range(r, -14, 4), 12.0 * d.weak, 0.2};
-  if (head(k)) return {0.45, range(r, 0.1, 0.4), 0.3, stiff ? 20 : range(r, -20, 5), 10.0 * d.weak, 0.2};
+  if (head(k))
+    return {0.45, range(r, 0.1, 0.4), 0.3, stiff ? 20 : range(r, -20, 5), 10.0 * d.weak, 0.2};
   return {0.4, range(r, 0.3, 0.7), 0.5, range(r, -20, 20), range(r, -20, 20), 0.3};
 }
 
@@ -176,19 +187,29 @@ Manner pick_manner(Corpse& c, const Blow& blow, int32_t part, double hard) {
 // How often each part is the one that jerks.
 double jerks(PartKind k) {
   switch (k) {
-    case PartKind::hand: return 3;
-    case PartKind::forearm: return 3.5;
-    case PartKind::foot: return 2.6;
-    case PartKind::shin: return 2.4;
-    case PartKind::upper_arm: return 1.8;
-    case PartKind::thigh: return 1.2;
-    case PartKind::head: return 0.8;
+    case PartKind::hand:
+      return 3;
+    case PartKind::forearm:
+      return 3.5;
+    case PartKind::foot:
+      return 2.6;
+    case PartKind::shin:
+      return 2.4;
+    case PartKind::upper_arm:
+      return 1.8;
+    case PartKind::thigh:
+      return 1.2;
+    case PartKind::head:
+      return 0.8;
     case PartKind::tail:
     case PartKind::wing:
-    case PartKind::limb: return 2.5;
+    case PartKind::limb:
+      return 2.5;
     case PartKind::belly:
-    case PartKind::chest: return 0.5;
-    default: return 0.4;
+    case PartKind::chest:
+      return 0.5;
+    default:
+      return 0.4;
   }
 }
 
@@ -196,7 +217,8 @@ int32_t pick_jerk(Corpse& c) {
   double sum = 0;
   const auto weight = [&](size_t i) {
     const Solid& s = c.body->part[i];
-    return s.parent < 0 || c.joint[i].torn || c.joint[i].hanging || s.muscle <= 0 ? 0 : jerks(s.kind);
+    return s.parent < 0 || c.joint[i].torn || c.joint[i].hanging || s.muscle <= 0 ? 0
+                                                                                  : jerks(s.kind);
   };
   for (size_t i = 0; i < static_cast<size_t>(c.parts); ++i) sum += weight(i);
   double at = core::next(c.rng) * sum;
@@ -250,7 +272,8 @@ void catch_step(Corpse& c, double t) {
 }  // namespace
 
 const char* manner_name(Manner m) {
-  constexpr const char* kNames[]{"none", "drop", "topple", "fold", "buckle", "reel", "thrown", "sag"};
+  constexpr const char* kNames[]{"none",   "drop", "topple", "fold",
+                                 "buckle", "reel", "thrown", "sag"};
   return kNames[static_cast<size_t>(m)];
 }
 
@@ -292,7 +315,8 @@ void begin_dying(Corpse& c, const Blow& blow, int32_t part, Manner manner) {
   }
   // The twitches: most bodies, not all. Sooner over than a real body's six seconds: whoever killed
   // it looks for two or three.
-  const double hurt_head = head(c.body->part[static_cast<size_t>(std::max(part, 0))].kind) ? 1.4 : 1;
+  const double hurt_head =
+      head(c.body->part[static_cast<size_t>(std::max(part, 0))].kind) ? 1.4 : 1;
   nv.twitch_force = chance(r, 0.8) ? range(r, 0.08, 0.20) * hurt_head : 0;
   nv.twitch_next = c.time + range(r, 0.6, 1.7);
   nv.twitch_end = nv.twitch_next + range(r, 0.8, 3.2) * hurt_head;
@@ -328,8 +352,8 @@ void run_nerves(Corpse& c, double dt) {
       // takes whatever bend the body's weight puts on it as its own, so nobody who has gone down
       // gets up again. A stiff body is the one that does not give.
       if (nv.manner != Manner::topple && t > m.reach_s)
-        for (size_t a = 0; a < 3; ++a) m.want[a] = m.now[a] += (c.joint[i].angle[a] - m.now[a]) *
-                                                               std::min(1.0, dt / 0.08);
+        for (size_t a = 0; a < 3; ++a)
+          m.want[a] = m.now[a] += (c.joint[i].angle[a] - m.now[a]) * std::min(1.0, dt / 0.08);
     }
     nv.pulling = any;
   }
@@ -354,7 +378,7 @@ void run_nerves(Corpse& c, double dt) {
   if (nv.breath_at > 0 && c.time > nv.breath_at) {
     const double b = c.time - nv.breath_at;
     // In through a second, out through two and past where it began.
-    nv.breath = b < 1 ? detail::ramp(0, 1, b)
+    nv.breath = b < 1   ? detail::ramp(0, 1, b)
                 : b < 3 ? 1 - 1.25 * detail::ramp(1, 3, b)
                 : b < 4 ? -0.25 * (1 - detail::ramp(3, 4, b))
                         : 0;
