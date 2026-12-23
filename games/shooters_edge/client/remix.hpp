@@ -393,8 +393,14 @@ std::string worn_news(const RemixFiles& r, std::string& said);
 bool load_worn_held(const GameAdapter& game, const RemixFiles& remix, const SearchPath& own,
                     std::span<const std::string> dirs, std::vector<ge::viewmodel::HeldModel>& out);
 
+// The arsenal `played`'s rules wear with what `items`'s own module lends (`GameModule::
+// lends_things`, in the places of profiles/lent_remix.hpp), made at the first ask and kept; null
+// when the build has no such module, or `played` no places for its things.
+const profiles::RemixArsenal* lent_arsenal(std::string_view played, std::string_view items);
+
 // The arsenal the played game's rules wear while `state` is on: `cr_items`'s game's things on the
 // played game's numbers, or null (off, the played game's own, or no row for the pair).
+// Where the tables have no row for it, a game's module may lend its own (`lent_arsenal`).
 const profiles::RemixArsenal* worn_arsenal(const RemixSettings& s, const RemixState& state,
                                            std::string_view played);
 
