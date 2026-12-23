@@ -49,19 +49,28 @@ ge::lab::LabTable verdicts(std::string title, const std::vector<std::string>& na
 }
 
 void run(ge::lab::Lab& lab) {
-  const std::vector<gpu::ModernInputs> machines = {
+  std::vector<gpu::ModernInputs> machines = {
       reference("metal", false, true), reference("d3d12", false, true),
       reference("vulkan", false, false), reference("vulkan", true, false)};
+  // What each one's own API reports (gpu/native).
+  for (gpu::ModernInputs& m : machines) {
+    m.native.probed = true;
+    m.native.mesh_shaders = true;
+    m.native.vrs_draw = m.native.async_compute = !m.software;
+  }
+  machines[0].native.upscaler = machines[0].native.frame_gen = "metalfx";
+  machines[1].native.latency = "reflex";
+  machines[2].native.latency = "anti-lag";
   lab.table(verdicts("Each modern feature on four reference machines",
                      {"apple-metal", "windows-d3d12", "linux-vulkan", "software"}, machines));
-  int runs = 0, unbuilt = 0;
+  int runs = 0, unused = 0;
   for (int i = 0; i < gpu::kModernCount; ++i) {
     const auto s = gpu::modern_verdict(machines[0], static_cast<gpu::ModernFeature>(i)).support;
     runs += s == gpu::Support::yes || s == gpu::Support::at_window;
-    unbuilt += s == gpu::Support::not_built;
+    unused += s == gpu::Support::not_used;
   }
   lab.metric("apple.runs", runs, "count");
-  lab.metric("apple.not-built", unbuilt, "count");
+  lab.metric("apple.not-used", unused, "count");
 
   auto device = gpu::create_device();
   if (!device) {
