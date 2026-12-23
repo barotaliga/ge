@@ -424,14 +424,15 @@ void encode_material_calls(gpu::Device& device, MaterialDraw& draw,
 void material_fog_volume(gpu::Device& device, MaterialDraw& draw, const wgpu::TextureView& volume);
 // The copy of the frame under a draw over it made `width` by `height` (the frame's), and bound.
 void size_material_under(gpu::Device& device, MaterialDraw& draw, uint32_t width, uint32_t height);
-// The first of the frame's own calls that reads the frame under it, or `calls.size()`.
-size_t first_under_call(const MaterialDraw& draw);
+// The first of the calls `from` up to `to` that reads the frame under it, or `to`.
+size_t first_under_call(const MaterialDraw& draw, size_t from, size_t to);
 // The draws of the view through a portal (none when the frame looks through none) into a pass
 // the caller opened over that view's own colour and depth.
 void encode_material_portal_calls(gpu::Device& device, MaterialDraw& draw,
                                   const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
-// And those of the sky scene's view.
+// And those of the sky scene's view, `from` up to `to` of its `scene_calls`.
 void encode_material_scene_calls(gpu::Device& device, MaterialDraw& draw,
-                                 const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass);
+                                 const gpu::PipelineSet& pipelines, wgpu::RenderPassEncoder& pass,
+                                 size_t from, size_t to);
 
 }  // namespace ge::brush::app
