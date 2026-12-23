@@ -15,7 +15,7 @@ struct GooRow {
   heat: f32,
   dark: f32,
   grain: f32,
-  pad: f32,
+  broken: f32,  // 0 in the table; a shader's own: how much its glint is broken into spots, 0..1
 }
 struct GooTable {
   now: f32,
@@ -94,7 +94,8 @@ fn goo_shade(g: GooRow, n: vec3f, v: vec3f, seat: vec3f, thick: f32, lit: GooLit
   a = max(a, g.dark);
   // Its wet skin.
   let h = normalize(lit.to + v);
-  let glint = pow(max(dot(n, h), 0.0), mix(14.0, 220.0, g.gloss)) * mix(0.3, 5.0, g.gloss);
+  let glint = pow(max(dot(n, h), 0.0), mix(14.0, 220.0, g.gloss)) * mix(0.3, 5.0, g.gloss) *
+              (1.0 - g.broken);
   let mirrored = goo_room(reflect(-v, n)) * (0.05 * g.gloss + fresnel);
   let wet = g.gloss * (glint * lit.share + mirrored);
   rgb += lit.light * wet;

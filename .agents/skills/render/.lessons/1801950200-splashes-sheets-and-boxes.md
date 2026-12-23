@@ -24,3 +24,5 @@ concepts: [splat, splash, fingers, swipe, edge-on, fwidth, comb, cull, depth-box
 - A stream made of events a tenth of a second apart pulses unless each piece takes its own moment of
   that tenth. The mark of a held thing belongs to the first event: later ones refresh it, for a new
   mark an event flickers with its seed.
+- A calm wet film under one lamp turns a whole side white: crease its skin with noise and let the
+  glint through in spots (`GooRow::broken`). Look at it with the lamp behind the eye.

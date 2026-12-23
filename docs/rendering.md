@@ -3628,7 +3628,8 @@ the body has landed (`gone_s`, `glob_after_s`).
 **Splats** (`splat.hpp`, `splats.wgsl`) are the landings, each one record in a ring (`event_ring.hpp`)
 aged by the clock. The film lies on whatever the depth behind it holds, so it wraps an edge: a middle,
 thirteen fingers drawn thin on their way to the bead that pulled each out, and beads torn loose past
-them, all flung the way it came. It is a height, so its round wet edge catches the lamp. On a wall
+them, all flung the way it came. It is a height, so its round wet edge catches the lamp, and its
+skin is creased, so the lamp's glint comes in spots and never whitens a side of it. On a wall
 drops run down from it and slow; acid froths, fumes and eats a pit that is there when it has dried;
 lava skins over and its cracks go out; the dark stuff turns about its middle and draws itself in to
 nothing; blood dries to a stain. Up to 22 drops and five puffs fly from it. `on_body` throws only

@@ -254,11 +254,16 @@ fn fs_film(in: FilmOut) -> SplatPixel {
         }
       }
     }
-    let face = normalize(n - t * slope.x - b * slope.y);
+    var face = normalize(n - t * slope.x - b * slope.y);
     // It burns whole as it lands; then its middle dims, so its thickness shows, and its edge burns on.
     let burns = g.glow * exp(-age / l.glow_s);
     g.glow = burns * mix(1.0, 0.27, smoothstep(0.0, 0.5, age));
     g.gloss *= 1.0 - 0.75 * dry;
+    // A film lies calm over a hand's breadth: whole, a lamp's glint would whiten all of a side of it.
+    // Its skin is creased, so it glistens in spots, and from far off as faintly as they add up to.
+    let creased = textureSampleLevel(cloud_noise, linear_repeat, vec3f(q0 * s.radius * 4.5, 0.7) + seat, 0.0).rg;
+    face = normalize(face + (t * (creased.r - 0.5) + b * (creased.g - 0.5)) * (0.5 * fine));
+    g.broken = 1.0 - mix(0.07, 0.75 * smoothstep(0.56, 0.7, 0.5 * (creased.r + creased.g)), fine);
     let molten = exp(-age / l.cools) * (1.0 - 0.35 * smoothstep(0.7, 0.2, h3.x));
     // Seen low over the floor a film would be all rim and mirror: it is read as if from higher up.
     let c = goo_shade(g, face, normalize(v + 0.8 * n), vec3f(q0 * 0.13 * s.radius / 0.4, 0.1) + seat, l.thick * h3.x,

@@ -84,7 +84,7 @@ TEST(no_strike_asks_for_more_than_a_draw_holds) {
       s.round = &r;
       const GpuStrike k = strike_record(s, 0);
       CHECK(k.chips <= float{kStrikeChips});
-      CHECK(k.sparks <= float{r.cut_m > 0 ? kStrikeSawSparks : kStrikeSparks});
+      CHECK(k.sparks <= static_cast<float>(r.cut_m > 0 ? kStrikeSawSparks : kStrikeSparks));
       CHECK(k.radius > 0);
       CHECK(k.depth > 0);
     }

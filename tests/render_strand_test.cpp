@@ -78,11 +78,12 @@ TEST(a_fuse_lying_still_smokes_on) {
   CHECK(fuse.fizz > 0 && fuse.fizz <= gr::kStrandFizz);
   const uint32_t id = gr::begin_strand(s, fuse, 5);
   for (int i = 0; i <= 72; ++i) gr::lay_strand(s, id, at(0, i / 72.0));
-  // A node each `rest_s` of the second, linked, and the one riding on it.
+  // A node each `rest_s` of the second, linked, and the one riding on it, laid with the last at
+  // birth.
   CHECK(s.added >= 7 && s.added <= 10);
   for (uint32_t i = 1; i < s.added; ++i) {
     CHECK(s.ring[i].prev == i - 1);
-    CHECK(s.ring[i].born > s.ring[i - 1].born);
+    CHECK(s.ring[i].born >= s.ring[i - 1].born);
   }
   // A rocket held still leaves none.
   gr::Strands r;
