@@ -257,28 +257,54 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
   g.col_first.assign(ncol, 0);
   g.col_n.assign(ncol, 0);
 
+  // Every node's (or grid column's) work on the calling thread and the pool's, node a on thread a %
+  // workers (the nodes of a room cost alike, so neighbours are spread over the threads). `body(a,
+  // scratch)` writes only what belongs to node a. A brush map's tracer keeps scratch of its own
+  // (its stack and stamps), so each thread traces `on`, the world with tracers of its own: copies
+  // of the map's, the same answers.
+  const size_t workers = ge::core::default_workers();
+  auto each_node_parallel = [&](size_t count, auto&& body) {
+    ge::core::parallel_bands(workers, workers, [&](size_t lo, size_t hi) {
+      ai::Search scratch;
+      MoveWorld on = world;
+      std::vector<ge::brush::BrushTracer> own;
+      own.reserve(static_cast<size_t>(on.count));
+      for (int i = 0; i < on.count; i++)
+        if (on.solids[i].tracer != nullptr) {
+          own.push_back(*on.solids[i].tracer);
+          on.solids[i].tracer = &own.back();
+        }
+      for (size_t k = lo; k < hi; k++)
+        for (size_t a = k; a < count && !nav_stopped(set); a += workers) body(a, scratch, on);
+    });
+  };
+
   // The nodes, column by column: each column's floors first, then the TREADS between columns
   // (below), then laid out in column order, top first.
   const float top = g.hi.z - kPlayerMaxs.z - 1;
   const float bottom = g.lo.z;
-  std::vector<Vec3f> floors, pocket;
   std::vector<std::pair<size_t, Vec3f>> pockets;  // (column, floor): the pockets
+  std::vector<Vec3f> floors;
   std::vector<std::vector<Vec3f>> col_floors(ncol);
   NavVoid unsealed;  // floors in the rock of a map whose player hull is open outside its rooms
   auto col_of = [&](int32_t i, int32_t j) {
     return static_cast<size_t>(i) * static_cast<size_t>(g.rows) + static_cast<size_t>(j);
   };
-  for (int32_t i = 0; i < g.cols; i++)
-    for (int32_t j = 0; j < g.rows; j++) {
-      const float x = g.lo.x + set.spacing * (static_cast<float>(i) + 0.5f);
-      const float y = g.lo.y + set.spacing * (static_cast<float>(j) + 0.5f);
-      column_floors(world, x, y, top, bottom, floors, set.pockets ? &pocket : nullptr);
-      std::erase_if(floors, [&](Vec3f f) { return nav_floor_in_void(world, f, unsealed); });
-      col_floors[col_of(i, j)] = floors;
-      for (const Vec3f p : pocket)
-        if (!nav_floor_in_void(world, p, unsealed)) pockets.push_back({col_of(i, j), p});
-      g.counts.columns++;
-    }
+  // The scans side by side; what they found sifted in column order (`unsealed` learns as it goes).
+  std::vector<std::vector<Vec3f>> col_pockets(ncol);
+  each_node_parallel(ncol, [&](size_t c, ai::Search&, const MoveWorld& on) {
+    const size_t i = c / static_cast<size_t>(g.rows), j = c % static_cast<size_t>(g.rows);
+    const float x = g.lo.x + set.spacing * (static_cast<float>(i) + 0.5f);
+    const float y = g.lo.y + set.spacing * (static_cast<float>(j) + 0.5f);
+    column_floors(on, x, y, top, bottom, col_floors[c], set.pockets ? &col_pockets[c] : nullptr);
+  });
+  for (size_t c = 0; c < ncol && !nav_stopped(set); c++) {
+    std::erase_if(col_floors[c], [&](Vec3f f) { return nav_floor_in_void(world, f, unsealed); });
+    for (const Vec3f p : col_pockets[c])
+      if (!nav_floor_in_void(world, p, unsealed)) pockets.push_back({c, p});
+    g.counts.columns++;
+  }
+  if (nav_stopped(set)) return;
   nav_merge_pockets(world, g.cols, g.rows, pockets, col_floors);
   // TREADS: a stair's tread narrower than the grid falls between two columns' samples, and the
   // nav sees the stair as one riser too high to jump. Between two neighbouring columns' floors
@@ -477,27 +503,6 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
   auto prove = [&](size_t a, int32_t b, const Try* tries, int n, std::vector<NavLink>& out) {
     prove_in(world, a, b, tries, n, out);
   };
-  // Every node's work on the calling thread and the pool's, node a on thread a % workers (the
-  // nodes of a room cost alike, so neighbours are spread over the threads). `body(a, scratch)`
-  // writes only what belongs to node a. A brush map's tracer keeps scratch of its own (its stack
-  // and stamps), so each thread traces `on`, the world with tracers of its own: copies of the
-  // map's, the same answers.
-  const size_t workers = ge::core::default_workers();
-  auto each_node_parallel = [&](size_t count, auto&& body) {
-    ge::core::parallel_bands(workers, workers, [&](size_t lo, size_t hi) {
-      ai::Search scratch;
-      MoveWorld on = world;
-      std::vector<ge::brush::BrushTracer> own;
-      own.reserve(static_cast<size_t>(on.count));
-      for (int i = 0; i < on.count; i++)
-        if (on.solids[i].tracer != nullptr) {
-          own.push_back(*on.solids[i].tracer);
-          on.solids[i].tracer = &own.back();
-        }
-      for (size_t k = lo; k < hi; k++)
-        for (size_t a = k; a < count; a += workers) body(a, scratch, on);
-    });
-  };
   Try jumps[std::size(kJumpShares)];
   int njumps = 0;
   for (const float share : kJumpShares) jumps[njumps++] = {NavKind::jump, move.maxspeed * share};
@@ -588,7 +593,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
     });
   });
   ai::Search walked(g.nodes.size());
-  for (size_t a = 0; a < g.nodes.size(); a++) {
+  for (size_t a = 0; a < g.nodes.size() && !nav_stopped(set); a++) {
     walk_from(a, walked);
     size_t next = 0;  // the ordered candidates are a subsequence of those proven ahead
     candidates(world, a, walked, [&](int32_t b) {
@@ -600,6 +605,8 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
       }
     });
   }
+
+  if (nav_stopped(set)) return;
 
   // RIDES: each ridden mover placed at the far end of its travel, the columns it held at rest
   // traced again for the floor on its top, a ride up to each, and the ways off it proven there.
