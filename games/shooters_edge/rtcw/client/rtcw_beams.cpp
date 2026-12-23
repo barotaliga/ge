@@ -1,5 +1,5 @@
 // ge:summary The searchlight's way, its cone laid out side by side, and the glare in an eye
-// ge:keywords rtcw rtcw_beam_way rtcw_beam_of rtcw_beam_sheets rtcw_beam_dazzle cone client
+// ge:keywords rtcw rtcw_beam_way rtcw_beam_of rtcw_beam_sheets rtcw_beam_glare cone client
 // ge:skill render
 // ge:test tests/rtcw_beams_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_beams.hpp"
@@ -16,7 +16,6 @@ namespace {
 
 namespace lm = ge::core::libm;
 using hit_scene::along;
-using hit_scene::dot;
 using hit_scene::of;
 using hit_scene::put;
 using hit_scene::unit;
@@ -116,15 +115,10 @@ void rtcw_beam_sheets(const RtcwBeam& beam, const RtcwGlowEye& eye,
   }
 }
 
-float rtcw_beam_dazzle(const RtcwBeam& beam, const RtcwGlowEye& eye) {
-  constexpr float kWithin = 35, kNear = 512;
+float rtcw_beam_glare(const RtcwBeam& beam, const RtcwGlowEye& eye) {
+  constexpr float kNear = 512;
   V3 out = along(of(eye.at), beam.from, -1);
-  const float off = unit(out);
-  if (off <= 0) return 0;
-  const auto straight = static_cast<double>(std::clamp(dot(out, beam.way), -1.0f, 1.0f));
-  const float aside = static_cast<float>(lm::acos(straight) / kDegree);
-  if (aside > kWithin) return 0;
-  return (1 - aside / kWithin) * std::max(1.0f, kNear / off);
+  return std::max(1.0f, kNear / std::max(1.0f, unit(out)));
 }
 
 }  // namespace shooters_edge::client

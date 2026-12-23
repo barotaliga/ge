@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <string>
 
@@ -428,36 +429,49 @@ TEST(the_v38_reader_marks_a_lamp_s_strength_and_a_flowing_picture) {
   for (const br::Texture& t : m.textures) CHECK(t.lamp == 0 && !t.flowing);
 }
 
-TEST(the_v38_reader_marks_how_opaque_each_texture_is_drawn) {
-  // Three box brushes: a wall, water drawn two thirds opaque, mud drawn whole; and a texture one
-  // side draws a third opaque and another whole, which takes the least.
-  br::BrushWorld w;
-  w.models.resize(1);
-  const auto add = [&](float x, const std::string& texture, int32_t flags) {
-    const float lo[3] = {x, 0, 0}, hi[3] = {x + 32, 32, 32};
-    br::WorldBrush b = br::box_brush(lo, hi, 1, texture);
-    for (br::WorldSide& s : b.sides) s.flags = flags;
-    if (texture == "mixed") b.sides[0].flags = 0x8 | 0x10;
-    w.models[0].push_back(b);
-  };
-  add(0, "world/wall", 0);
-  add(64, "liquid/water", 0x8 | 0x20);
-  add(128, "liquid/mud", 0x8);
-  add(192, "mixed", 0x8);
+TEST(the_v38_reader_marks_how_opaque_each_face_is_drawn) {
+  // One picture laid three ways: a third opaque, two thirds, and whole. Each face keeps its own.
   std::vector<uint8_t> bytes;
   std::string error;
-  CHECK_MSG(br::write_brush_world(w, &bytes, &error), error);
+  CHECK_MSG(br::write_bsp(br::sample_fixture(), br::Family::v38, &bytes, &error), error);
+  const auto word = [&](size_t at) {
+    uint32_t v = 0;
+    std::memcpy(&v, bytes.data() + at, 4);
+    return v;
+  };
+  // The texture records (lump 5): 76 bytes each, the flags at 32 and the name at 40.
+  const size_t first = word(8 + 5 * 8), count = word(8 + 5 * 8 + 4) / 76;
+  const auto name_of = [&](size_t i) {
+    return std::string(reinterpret_cast<const char*>(bytes.data() + first + i * 76 + 40));
+  };
+  std::vector<size_t> same;
+  for (size_t i = 0; i < count && same.size() < 3; ++i) {
+    same.clear();
+    for (size_t k = i; k < count; ++k)
+      if (name_of(k) == name_of(i)) same.push_back(k);
+  }
+  CHECK(same.size() >= 3);
+  if (same.size() < 3) return;
+  const uint32_t third = 0x10, two_thirds = 0x20;
+  std::memcpy(bytes.data() + first + same[0] * 76 + 32, &third, 4);
+  std::memcpy(bytes.data() + first + same[1] * 76 + 32, &two_thirds, 4);
   br::Map m;
   CHECK_MSG(br::read_bsp(bytes, &m, &error), error);
-  const auto alpha = [&](const std::string& name) {
-    for (const br::Texture& t : m.textures)
-      if (t.name == name) return t.alpha;
-    return -2.0f;
-  };
-  CHECK(alpha("world/wall") == 1.0f);
-  CHECK(std::fabs(alpha("liquid/water") - 2.0f / 3) < 1e-6f);
-  CHECK(alpha("liquid/mud") == 1.0f);
-  CHECK(std::fabs(alpha("mixed") - 1.0f / 3) < 1e-6f);
+  const std::string name = name_of(same[0]);
+  int thirds = 0, twos = 0, whole = 0;
+  for (const br::Surface& f : m.surfaces) {
+    const bool is_third = std::fabs(f.alpha - 1.0f / 3) < 1e-6f;
+    const bool is_two = std::fabs(f.alpha - 2.0f / 3) < 1e-6f;
+    CHECK(is_third || is_two || f.alpha == 1.0f);
+    if (m.textures[f.texture].name != name) {
+      CHECK(f.alpha == 1.0f);
+      continue;
+    }
+    thirds += is_third ? 1 : 0;
+    twos += is_two ? 1 : 0;
+    whole += f.alpha == 1.0f ? 1 : 0;
+  }
+  CHECK(thirds > 0 && twos > 0 && whole > 0);
 }
 
 TEST(a_box_finds_its_leaves_and_an_eye_its_seen_clusters) {

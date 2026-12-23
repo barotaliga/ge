@@ -7,8 +7,8 @@ over the moon backdrop; from there it loads Quake, QuakeWorld or Quake II from t
 folders, enhances them (classic-enhance) and remixes them (classic remix), and it is compatible with
 the mods, maps, servers and clients of those games, whose formats and protocol it speaks. A multiplayer
 base game of its own, whose weapons also mix into the classic games, is planned (M126,
-`docs/goals/M126.md`; its first weapons and ammunition boxes play in Quake and QuakeWorld with
-`r_weapon_models forge`); this page describes what is built. It starts
+`docs/goals/M126.md`; its first weapons, ammunition, armour and health play in Quake and QuakeWorld with
+`cr_items se`); this page describes what is built. It starts
 once Fall Line is on the engine (`docs/goals.md` M18 follows M10–M13 and M17k). Until a row lands,
 this page is the plan; change it in the same PR that changes the plan.
 
@@ -381,9 +381,7 @@ sparks, no smoke (`app/muzzle.hpp`; `r_muzzleflash_smoke 0` leaves the light alo
 `r_viewmodel_fov`, `r_viewmodel_x`, `r_viewmodel_y`, `r_viewmodel_z`, `r_viewmodel_sway`, `r_viewmodel_center` (1 by
 default: centred under the crosshair; 0 to the right; -1 to the left, mirrored) and `r_viewmodel_hands` (0: the weapon
 without its hands), `r_viewmodel_reload` (1: a set with reload animations plays one once the weapon has
-been still after firing; seen only, a shot ends it) and `r_weapon_models classic|forge` (whose weapons
-and ammunition boxes a Quake match shows: the game's own, or the set made for Shooter's Edge, in the
-hand, in other players' hands and on the floor; `client/own_held.hpp`) in the console); the HUD (`hud_style
+been still after firing; seen only, a shot ends it) in the console); the HUD (`hud_style
 classic|modern|compact|arena|tactical|minimal`, the classic status bar by default; `hud_sbar 0`
 its pieces without the panels, `hud_vitals left|right` the side health and armour stand on in every other look, `hud_guns
 ammo|pairs|row`, `hud_guns_all`, `hud_ammo_all`; the weapon in hand raised over the classic bars
@@ -1237,6 +1235,14 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   the same move. The items and their balance, the monsters, the mission packs, the bots and the
   players' boxes wait for the next map, and the console names the ones that wait. A dedicated
   server reads its cr_ rules as it starts.
+- **Our own items** (`cr_items se`): Shooter's Edge's weapons, ammunition, armour and health in the
+  places of the game's, in Quake and QuakeWorld (Quake II and Quake III Arena keep their own until
+  theirs land, M126b and M126d), with one game installed. The numbers are one table for every game
+  (`classic/own_arsenal.hpp`); `profiles/own_remix.hpp` says which of the game's places each takes and
+  makes the server's lines, with `arsenal_by_row 1`: the rules then fire every weapon by its row under
+  Quake's own rules too. The server lists the game's own model names, so any client can join; ours
+  draws our models once the server info says `cr_items se`. Where each thing lies and when it comes
+  back stay the game's.
 - **Another game's items** (`cr_items`: empty the played game's, `q1` Quake's, `q2`
   Quake II's): a game's own maps played with the other game's items, and the HUD that shows them is
   that game's (M18u4). The played game's rules keep their numbers and the map its class names;
@@ -2448,6 +2454,7 @@ Every row lands its labs (G9), and every lab runs headless in the container:
 | `mod` | scenario | The engine's own C++ mod format: the sample mod's match beside the plain match (the loader's verdict, rockets, bounces, the mod's log, both matches' missiles, the rocket's distance and the grenade's height), and the modded match replayed to the bit (built, M52a) |
 | `se-server` | drive | Eight bots deathmatch on a free map for a minute: frags, items, the server's frame cost, its digest |
 | `se-nav` | scenario | Where a player can go on a map by the player move's own proof: the nav graph from above to scale (the floor shaded off the point hull, every node and link by kind, what a mover closes), the quickest routes as the proofs moved a player, from above and the side; on the nav course and the test arena (built, M18r1) |
+| `se-way` | scenario | Ways found on a map with no bot map (`kits/shooterbots/way.hpp`) and played to their ends by the game's own move: trips between its starts and items, how many have a way, how many he walks to the end and at the first asking, which door shuts off the rest (then opened and tried again), what a first look and a trip cost, the made nav's routes beside them, and the trails from above; the lab's own map, or a pack's (`--game=<basedir>/<folder> --as=q1\|q2 --map=a,b`; `--trip=N` one trip leg by leg) (built, M77df) |
 | `se-pilot` | scenario | Whether the pilot plays a nav route through the move as fast as the graph proved it: every course route with plain and human hands, the trails from above coloured by mode, times against proven, the strafe jump's speed on a straight, the human axes against a person's bands; on the server's arena the pilot in a bot slot through the door, up the plat and barring the door shut from the east (built, M18r2) |
 | `se-senses` | scenario | Whether a bot sees only what a player's client could and aims by its skill: on the server's arena a seer and a runner visit the goals once per aim skill; the trails from above with a sight line every quarter second it saw, the aim's error against time, how often it saw when a line joined them, the error's median and p90, the reaction and the goals kept (built, M18r3) |
 | `se-bots` | scenario | Whether fighters play the baseline mod's deathmatch like players: four fighters on the arena, the trails, items and deaths from above, each one's mode through the match as a strip, the frags against time, and a table of frags, deaths, shots, pickups, switches, the share in each mode and the weapon held most (built, M18r4) |

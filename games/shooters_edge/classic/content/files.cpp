@@ -417,6 +417,9 @@ bool sky_box_files(const SearchPath& path, std::string_view name, SkyBoxFiles* o
         if (bytes.empty()) continue;
         out->bytes[i].assign(bytes.begin(), bytes.end());
         out->paths[i] = at;
+        std::vector<uint8_t> beside;
+        const std::span<const uint8_t> flat = find_file(path, base + ".pcx", beside);
+        out->flat[i].assign(flat.begin(), flat.end());
         found = true;
         break;
       }
@@ -501,6 +504,7 @@ std::vector<std::string> files_as_listed(const SearchPath& path, std::string_vie
     if (seen.insert(std::move(key)).second) out.push_back(file);
   };
   for (auto src = path.vfs.sources.rbegin(); src != path.vfs.sources.rend(); ++src) {
+    if (src->shut) continue;
     switch (src->kind) {
       case ge::vfs::SourceKind::zip:
         for (const ge::vfs::ZipEntry& e : src->zip.entries) offer(e.name, 1);

@@ -271,6 +271,7 @@ Makeup makeup_of(const LabPlanes& source, const Reading& r, Kind hint) {
     m.blades.v[i] = ramp(0.35f, 0.7f, share[static_cast<size_t>(Kind::grass)].v[i]);
   }
   if (hint == Kind::grass) m.blades = lawn_of(source);
+  if (hint == Kind::fluid) m.blades = Plane(m.w, m.h);  // sparks on dark water are no lawn
   const Flow f = flow_of(source, 3.5f, 1.0f);
   m.fibre_x = f.x;
   m.fibre_y = f.y;

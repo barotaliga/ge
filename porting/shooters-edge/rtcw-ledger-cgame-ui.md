@@ -284,8 +284,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | scmd.shake | MP: shake | shake the camera by a strength | game | done | rtcw/client/rtcw_eye, called by rtcw_demo_play |
 | scmd.print | print | console print; MP: localized and sent to the HUD notify area | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
 | scmd.chat | chat | chat line with the talk sound; ignored when cg_teamChatsOnly; MP: optionally localized, shown in the HUD chat area and limbo chat | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
-| scmd.tchat | tchat | team chat line with the talk sound into the HUD team chat; MP: also limbo chat | game | partial | read in rtcw/client/rtcw_demo_play: the line and its sound; no team area on the HUD yet |
-| scmd.lchat | lchat | limbo chat line with the talk sound, shown in the limbo menu's chat | game | partial | read in rtcw/client/rtcw_demo_play: the line and its sound; no limbo menu yet |
+| scmd.tchat | tchat | team chat line with the talk sound into the HUD team chat; MP: also limbo chat | game | done | rtcw/client/rtcw_demo_play_state.cpp: the HUD's chat, the side page's and the sound |
+| scmd.lchat | lchat | limbo chat line with the talk sound, shown in the limbo menu's chat | game | done | rtcw/client/rtcw_demo_play_state.cpp: the side page's chat alone (rtcw/menu/rtcw_match_pages.cpp) and the sound |
 | scmd.vchat | vchat | voice chat to all: MP plays the voice line, icon and text; SP ignores it | game | done | rtcw/client/rtcw_voices, taken in rtcw_demo_play_state |
 | scmd.vtchat | vtchat | team voice chat (MP only acts) | game | done | rtcw/client/rtcw_voices, taken in rtcw_demo_play_state |
 | scmd.vtell | vtell | private voice chat (MP only acts) | game | done | rtcw/client/rtcw_voices, taken in rtcw_demo_play_state |
@@ -311,10 +311,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| cs.serverinfo | CS serverinfo (0) | server info string: the client reads g_gametype, timelimit, sv_maxclients, mapname, the four class charge times, g_redlimbotime, g_bluelimbotime; MP also g_antilag, g_minGameClients, g_voteFlags (copied to cg_ui_voteFlags) | game | partial | read in rtcw/client/rtcw_demo_play: the map alone |
+| cs.serverinfo | CS serverinfo (0) | server info string: the client reads g_gametype, timelimit, sv_maxclients, mapname, the four class charge times, g_redlimbotime, g_bluelimbotime; MP also g_antilag, g_minGameClients, g_voteFlags (copied to cg_ui_voteFlags) | game | done | rtcw/hud/rtcw_match_told.cpp; g_antilag is the server's own affair in ours (rtcw/server/rtcw_match_past.cpp) |
 | cs.systeminfo | CS systeminfo (1) | system info string: the client reads sv_cheats to show "CHEATS ARE ENABLED" on the loading screen | game | not-taken | never drawn in the kinds of game its maps are played in |
 | cs.music | CS music (2) | background music track and loop; started when it changes | game | done | rtcw/client/rtcw_music, asked for by rtcw_game_screen |
-| cs.message | CS message (3) | level name from the worldspawn message, shown on the loading screen | game | partial | the level is named; the loading page shows its briefing instead |
+| cs.message | CS message (3) | level name from the worldspawn message, shown on the loading screen | game | done | shown for no mission and no multiplayer match by the original either: its page shows the briefing or the map's picture, as ours; the name is told by the window (client/game_adapter.cpp) |
 | cs.motd | CS motd (4) | server message of the day, shown on the loading screen | game | done | rtcw/client/rtcw_match_loading.cpp:rtcw_greeting_pieces |
 | cs.warmup | CS warmup (5) | warmup end time; drives the warmup countdown | game | done | no setting: told by the server's info lines, read in rtcw/net/rtcw_remote and rtcw/hud/rtcw_match_told |
 | cs.scores1 | CS scores1 (6) | first team score | game | not-taken | only in game types the game does not ship |
@@ -696,7 +696,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | done | rtcw/client/rtcw_blood.cpp: the pieces of gibs.cfg from the joints; a body without joints throws none |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | done | rtcw/client/rtcw_debris.cpp; pieces go at once instead of thinning out |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | done | rtcw/client/rtcw_eye, called by rtcw_demo_play |
-| fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
+| fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/gpu_rtcw_glows.cpp, rtcw_glow.cpp |
 | fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, rtcw_lamps.cpp, rtcw_flames.cpp, gpu_rtcw_things.cpp; not on a body struck by lightning, nor a charged loper's wider one |
 | fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | done | the kit draws the scene behind the sky: RtcwPlayMap::scene, rtcw_frame_fog |
 | fx.fog | fog | fog state from config strings and underwater fog | game | done | defs/rtcw_fog, rtcw/client/rtcw_frame_fog, rtcw_demo_play_events (the water's) |
@@ -729,7 +729,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ent.draw.trap | entity type trap | how the client game draws this entity type | game | not-taken | the locker that is one is on no map |
 | ent.draw.alarm_box | entity type alarm box | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.camera | entity type camera | how the client game draws this entity type | game | done | nothing is drawn for it, as in the original (rtcw/client/rtcw_scene.cpp) |
-| ent.draw.corona | entity type corona | how the client game draws this entity type | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
+| ent.draw.corona | entity type corona | how the client game draws this entity type | game | done | rtcw/client/gpu_rtcw_glows.cpp, rtcw_glow.cpp |
 | ent.draw.fire_column | entity type fire column | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
 | ent.draw.fire_column_smoke | entity type fire column smoke | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
 | ent.draw.flamebarrel | entity type flamebarrel | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
@@ -1521,7 +1521,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | save.save | SP: save | save with the typed name (ui_savegame); asks for a name if empty, asks to overwrite an existing one | game | done | rtcw/menu/rtcw_menu |
 | save.load | SP: load | load the selected save (loadgame); developer mode only prints "would load game" | game | done | rtcw/menu/rtcw_menu |
 | save.delete | SP: delete | delete the selected save: "Deleted savegame: %s.svg" / "Unable to delete savegame: %s.svg"; developer mode only prints | game | not-taken | the saves' pages keep numbered slots, written over; none is named, sorted or deleted there |
-| save.levelshot | SP: levelshot | level shot and loading bar ownerdraws used by the load screen (260, 261) | game | missing | rank 2: no RTCW menu module |
+| save.levelshot | SP: levelshot | level shot and loading bar ownerdraws used by the load screen (260, 261) | game | done | 260: rtcw/menu/rtcw_pages.cpp; 261: the window's own loading bar |
 | save.mp | MP: mp | MP keeps the save list scripts (LoadSaveGames, Loadgame, Savegame, DelSavegame) from the shared code but has no save games | game | not-taken | one window plays both programs and the main menu's words start either |
 | browser.sources | sources | server list sources: SP "Local", "Mplayer", "Internet", "Favorites"; MP "Local", "Internet", "Favorites" (ui_netSource) | game | done | the shared JOIN A GAME page (engine/browser) |
 | browser.columns | columns | server rows: host name, map, players/max, game type, ping; MP also PunkBuster, antilag, friendly fire, lives, tourney marks | game | done | engine/browser: its columns, sb_mode and the sb_hide settings, over rtcw/net/rtcw_list |

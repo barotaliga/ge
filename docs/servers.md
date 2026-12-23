@@ -100,6 +100,9 @@ build/debug/sesv +set fs_basegame q2 +set fs_basedir_q2 <quake2> --map=dm6 +set 
   +set cr_items q1 +set fs_basedir_q1 <quake>
 ```
 
+Shooter's Edge's own items need no other install (Quake and QuakeWorld):
+`+set cr_enabled 1 +set cr_items se`.
+
 The server reads the other game's maps through it, wears its things, and tells the remix in
 its server info, so our client joining plays the same remix. The cr_ rules are read when the
 server starts and are never voted on.
@@ -354,6 +357,7 @@ rules unless marked engine:
 | `sv_fullspectate` | `sv_forcespec_onfull` | a player joining a full server: 0 refused, 1 a spectator unless `svf` bit 2, 2 only with `svf` bit 1 |
 | `sv_reconnectwait` | `sv_reconnectlimit` | seconds before a connected address may connect again; a storm gets no answer |
 | `sv_iplimit` | (none) | the most seats one IPv4 address or one IPv6 /48 network may hold, a slot being freed counting a half, loopback and link-local never counted; 0 (Quake's default) no limit, 3 Quake II's (`engine/server/admission.hpp`) |
+| `sv_join_minping`, `sv_join_maxping` (engine; no game reads them yet, M77fy) | `sv_minping`, `sv_maxping` (Quake III Arena) | the ping (ms) a newcomer may have, measured over the connect's own round trip: one wholly out of it is refused in words, one on the server's network or not measured never; 0 (the default) any. QuakeWorld's own `sv_minping` and `sv_maxping` are other settings, below (`engine/server/join_ping.hpp`) |
 | `sv_locked` | (none) | 1: every new client refused ("Server is locked."), one coming back to the seat its address still holds let in, so a match's players can drop and return while nobody else joins; changed while the server runs by the admin line `sv_locked 0` or `1` over the remote console; 0 (the default) open (`engine/server/admission.hpp`) |
 | `sv_redirect` | `sv_redirect_address` (Quake II) | an address a newcomer is sent on to instead of being refused for a full server ("Server is full. Redirecting you to ...", and their client connects there, at most three times in a row); with a leading `!` every newcomer who is not a VIP is sent there, full or not; empty (the default) nobody (`engine/server/admission.hpp`) |
 | `sv_ruleset` | (none) | the competition ruleset a player must keep to (`smackdown`, Quake II's `duel`; the client sends its own as `*rsn` or `rsn`): a newcomer on another is refused a player's seat ("This server requires the smackdown ruleset. Pick it in OPTIONS or type ruleset smackdown, then join again."), a spectator never; the server info carries it as `ruleset` and the settings sheet shows it as a fixed row; empty (the default) any (`engine/server/admission.hpp`) |
@@ -376,6 +380,7 @@ rules unless marked engine:
 | `sv_sayteam_to_spec` (the mod's rule) | `sv_sayteam_to_spec` | when spectators read the team reports of the team they follow: 0 never, 1 in a match, 2 outside one, 3 always; a line typed by hand stays private (`engine/server/chat.hpp`) |
 | `sv_minrate` | `k_minrate` (the mod's own; no synonym) | the fewest bytes a second a client may ask for; a rate out of `sv_minrate`..`sv_maxrate` is reported and set back; Quake's defaults 0 and 0 (none), Quake II's 15000 and 60000 (its `sv_min_rate`, `sv_max_rate`) (`engine/server/rate.hpp`) |
 | `sv_lanrate` | (none) | 1: a client from a private, loopback or link-local address held to neither `sv_minrate` nor `sv_maxrate`, so a LAN plays at each client's own rate; 0 (the default) every client alike (`engine/server/rate.hpp`; Quake II's `sv_lan_force_rate`) |
+| `sv_download_maxrate` (engine; no older game reads it yet, M77fy) | (none) | the most bytes a second a client gets while a file goes down to it over the game's connection, in place of `sv_maxrate` and never more than its own `rate`; 0 (the default) the rate it plays at (`engine/server/rate.hpp`) |
 | `sv_safestrafe` | `sv_safestrafe` | N: a reversed sideways move is zeroed until N commands of none lie between; in the server info |
 | `sv_antilag_exact` | `sv_antilag_no_pred` | 1: the rewind goes to exactly the frame the shooter saw, no lead |
 | `sv_antilag` | `sv_antilag` | 1: the shots the game marks are traced where the shooter saw the others (ours mark every hitscan); 2: every shot's line; Quake III Arena's hitscan weapons and gauntlet with either; 0 (the default) off; in the server info |
@@ -397,7 +402,8 @@ rules unless marked engine:
 | `sv_maxvipspectators` | `maxvip_spectators` | spectator slots only a VIP may take |
 | `sv_vipslots` | (none) | the players' last slots only a VIP may take (Quake II's `sv_reserved_slots`, whose `sv_reserved_password` is `sv_vippassword` and whose server password counts as a VIP's there); 0 (the default) none (`engine/server/admission.hpp`) |
 | `sv_bots_rest` | (none) | 1 (the default): while only bots are on a server people can join, the match rests (no frame of the game runs) until a person is on, and the console says so each way; 0 the bots play on alone. Only a game that counts its people (`ServerGame::people`) rests (`server_bots_alone`) |
-| `sv_idlekick_time` | (none) | seconds a player may press, move and say nothing before being dropped ("<name> was dropped for idling."); 0 (the default) never (`engine/server/idle.hpp`; the engine's `sv_idlekick` is the lobby's unready time) |
+| `sv_idlekick_time` | (none) | seconds a player may press, move and say nothing before being dropped ("<name> was dropped for idling."); `"N W"` warns him W seconds before; `"N W watch"` moves him to the spectators instead; 0 (the default) never (§ Keeping order; the engine's `sv_idlekick` is the lobby's unready time) |
+| `sv_talkdebt` | (none) | how far ahead of the clock a player may talk and call out, in seconds; 0 (the default) no limit (§ Keeping order) |
 | `sv_speedcheck_window`, `sv_speedcheck_warn`, `sv_speedcheck_kick` | (none) | a client's asked move time over real time per window (16 s): logged above warn, dropped above kick ("<name> was dropped for a fast clock."); both 0 (the default) off, meaningful above 1 (`engine/server/skew.hpp`; Quake II's `sv_timescale_time`, `_warn`, `_kick`) |
 | `sv_namelimit`, `sv_shownames` | (none) | how often a player in the game may rename: "N S" is N renames in any S seconds (5 60 the default, "N/min" read too, 0 no limit), past which the old name is kept ("You can't change your name too often."); who hears "<old> changed name to <new>.": 0 (the default) nobody, 1 everyone of a player, 2 of a spectator too (`engine/server/names.hpp`; Quake II's `sv_namechange_limit`, `sv_show_name_changes`) |
 
@@ -620,8 +626,8 @@ Any player may ask everyone on the server to change a setting until the map chan
   from the next map on, in Quake's rules and the arena's: a jet of fire 450 units long that swells as
   it goes, piles up at walls and in corners, passes through whom it meets and sets him alight. A
   cell and 10 of harm a tenth of a second; half a second in the fire and a body burns for three
-  seconds more, 5 each half second; water puts it out. It is data like every slot: any slot takes
-  it, with other numbers, through `set arsenal_weapon<n> "flame ..."` (`WeaponRow`,
+  seconds more, 5 each half second; water puts it out. A player
+  hears the jet roar and a burning body crackle with `s_flames 1` (off by default). It is data like every slot: any slot takes it, with other numbers, through `set arsenal_weapon<n> "flame ..."` (`WeaponRow`,
   `games/shooters_edge/profiles/arsenal.hpp`). The fire itself is every shooter's
   (`genres/shooter/flame_stream.hpp`).
 
@@ -835,6 +841,29 @@ nobody else (`engine/server/aids.hpp`, every game's), and says so to everyone.
   rest), named by the weapon held: `axe sg ssg ng sng gl rl lg` in Quake, `blaster sg
   ssg mg cg gl rl hb rg bfg` in the q2. `sv_aimhelp_deny "rl lg"` keeps it off the two
   strongest; a casual server leaves both lists empty.
+
+## Keeping order: the idle, talk, lives and who plays
+
+Four rules any game's server holds its players to, each one setting, off by default:
+
+| Setting | File | The rule |
+| --- | --- | --- |
+| `sv_idlekick_time "N [W] [watch]"` | `engine/server/idle.hpp` | Who presses, moves and says nothing for N seconds is dropped, or with `watch` moved to the spectators; told W seconds before |
+| `sv_talkdebt N` | `engine/server/talk_debt.hpp` | Each line costs its sender seconds of debt (one, a call-out two; a game may set its own prices), the debt falls a second a second, and a line that would take it past N is refused, he alone told how long to wait. The flood rule (`sv_floodprot`) counts lines and then silences; this one weighs them |
+| `sv_lives "N [side]"` | `engine/server/lives.hpp` | N bodies a round for each player, or for each side together. Who leaves and returns in the round goes on with what he had, known by account, else by address |
+| `sv_playcaps "P S L"` | `engine/server/play_caps.hpp` | P in the match at most, S on a side at most, no side more than L ahead; who is refused watches and is told why |
+
+A game with its own endpoint adds the rules' tables to its own (`kIdleRules`, `kTalkRules`,
+`kLivesRules`, `kCapRules`) and calls each rule where it takes a command, a line, a spawn or a side.
+A game on the core's session gets them as features (`engine/server/order.hpp`), told and asked what
+the session cannot know; the talk debt needs nothing from the game and is in every such dedicated
+server. The `server-core` lab's order trial plays all four over the simulated network.
+
+Who has which: Quake, QuakeWorld and Quake II servers take `sv_idlekick_time` and `sv_talkdebt`.
+`watch` asks a QuakeWorld client to come back as a spectator (that is how one changes there) and
+switches a Quake II player at once; one still playing when his time is up again is dropped. Quake III
+Arena takes `sv_talkdebt` (a voice line is a call-out) and has its own `g_inactivity` for the idle.
+A game registers only the settings it wants: a rule in the engine is no setting anywhere until then.
 
 ## Recording: the match kept, played back and relayed
 

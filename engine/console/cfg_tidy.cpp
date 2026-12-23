@@ -313,6 +313,7 @@ std::string_view cfg_section(std::string_view name) {
       {"sv_reservednames", "Seats"},
       {"sv_defaultname", "Seats"},
       {"sv_minping*", "Seats"},
+      {"sv_join_*", "Seats"},
       {"sv_maxping", "Seats"},
       {"sv_reconnectwait", "Seats"},
       {"sv_timeout", "Seats"},

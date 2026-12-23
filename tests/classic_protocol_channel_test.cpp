@@ -151,6 +151,22 @@ TEST(the_room_for_a_frame_is_what_the_reliable_part_leaves) {
   CHECK(sp::channel_unreliable_room(s, &grows) == whole && !grows);
 }
 
+// A peer that reads no more than its own buffer: the room is that much, and a frame that joined a
+// reliable message past it stays out of the packet, which still carries the message.
+TEST(a_packet_keeps_to_what_its_peer_reads) {
+  sp::Channel s;
+  sp::channel_setup(s, false, 0, 0);
+  sp::channel_set_rate(s, 0);
+  s.payload_most = 1400;
+  bool grows = false;
+  CHECK(sp::channel_unreliable_room(s, &grows) == 1400);
+  CHECK(send(s, std::string(1400, 'f'), 0).size == sp::kServerHeader + 1400);
+  std::vector<uint8_t> told(100, 'r');
+  CHECK(sp::channel_reliable(s, told.data(), told.size()));
+  CHECK(send(s, std::string(1301, 'f'), 0).size == sp::kServerHeader + 100);
+  CHECK(sp::channel_unreliable_room(s, &grows) == 1400);
+}
+
 TEST(the_rate_holds_a_packet_back) {
   sp::Channel s;
   sp::channel_setup(s, false, 0, 0);

@@ -64,8 +64,10 @@ Cell march(const Map& map, const double from[3], const double dir[3], double rea
 // THE CLEAR LINE: whether the segment from `from` to `to` (map units, z up) crosses no solid leaf
 // of the world model's tree: the segment cut at every node plane it crosses, each piece sent down
 // the side it lies on, the near piece first. Light seen past a wall's corner, a pillar between a
-// lamp and the gun in the player's hands. A map with no tree is all clear.
-bool line_clear(const Map& map, const double from[3], const double to[3]);
+// lamp and the gun in the player's hands. A map with no tree is all clear. `model`: the tree of one
+// of the map's brush models instead (a door, the points in its own frame); a 46 map's have none and
+// are all clear (trace.hpp clips their brushes).
+bool line_clear(const Map& map, const double from[3], const double to[3], uint32_t model = 0);
 
 struct LiquidBody {
   Cell kind = Cell::water;

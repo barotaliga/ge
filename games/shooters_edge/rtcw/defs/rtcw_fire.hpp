@@ -18,7 +18,7 @@
 //
 // ge:summary Flamethrower fire's numbers by release, its nozzles, zombies' breath and fire traps
 // ge:keywords rtcw rtcw_fire flamethrower fire jet flame pilot-flame nozzle flame-trap flame-law
-// ge:keywords rtcw_fire_laws rtcw_fire_step rtcw_zombie_breath rtcw_level_fire
+// ge:keywords rtcw_fire_laws rtcw_fire_look rtcw_fire_step rtcw_zombie_breath rtcw_level_fire
 // ge:skill shooter render
 // ge:test tests/rtcw_flames_test.cpp
 #pragma once
@@ -28,6 +28,7 @@
 #include <functional>
 #include <span>
 
+#include "particles/fire_look.hpp"
 #include "shooter/flame_stream.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
@@ -71,6 +72,11 @@ inline bool rtcw_is_pilot(const RtcwFire& fire, const ge::shooter::FlameJet& jet
 }
 // How long a full-force flame is part of the jet, s.
 inline float rtcw_flame_young(const ge::shooter::FlameLaw& law) { return law.throat / law.launch; }
+
+// How one jet of `fire` is drawn (particles/thrown_fire.hpp), in the map's units. `classic`: its
+// jet goes out with the trigger.
+ge::particles::FireLook rtcw_fire_look(const RtcwFire& fire, const ge::shooter::FlameJet& jet,
+                                       bool classic);
 
 void rtcw_fire_step(RtcwFire& fire, std::span<const RtcwNozzle> nozzles, int32_t now_ms,
                     const RtcwFlameSweep& sweep);

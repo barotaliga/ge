@@ -562,6 +562,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     desc.fragment = nullptr;  // the near plane's depth, straight from the triangle
     d.p_ortho_shut = pipelines.add_render(device, desc);
   }
+  d.sky_rect_found = false;
   create_bsp_cull(device, pipelines, d.cull, scene, chunk_of, sorted, cones, d.indices, frame);
   // The faces a shadow cube draws (cube_faces.hpp): the solid ones and the sky's, where they were
   // built.

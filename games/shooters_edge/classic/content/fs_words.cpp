@@ -98,6 +98,7 @@ std::vector<std::string> every_file(const SearchPath& path, const std::string& f
     out.push_back(std::move(name));
   };
   for (auto src = path.vfs.sources.rbegin(); src != path.vfs.sources.rend(); ++src) {
+    if (src->shut) continue;
     if (src->kind == ge::vfs::SourceKind::pack)
       for (const ge::vfs::PakEntry& e : src->pak.entries) take(e.path);
     else if (src->kind == ge::vfs::SourceKind::zip)
@@ -175,6 +176,7 @@ int look(const SearchPath& path, const std::string& p, bool all, std::string& ou
         "Not searching for '" + p + "' in pack files since path length exceedes 63 characters.\n";
   bool folders = true;
   for (auto src = path.vfs.sources.rbegin(); src != path.vfs.sources.rend(); ++src) {
+    if (src->shut) continue;
     if (src->kind != ge::vfs::SourceKind::directory) {
       if (!packs) continue;
       uint64_t size = 0;

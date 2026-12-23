@@ -8,12 +8,14 @@
 //   modules, `mp_bin.pk3`, which the 1.41 update brings. A server without it checks nobody, and
 //   says so.
 // - **What a level needs**: its map's pack, that of its script, `mp_bin` where it is held, and
-// every
-//   pack of a mod's folder.
+//   every pack of a mod's folder.
+// - **The campaign's maps**, in `pak0` beside what both programs draw and play, are none of a
+//   match's: its server neither lists nor plays one. No player's program reads a map out of a pack
+//   of that name either, a mod's included; a map of the same name in any other pack is played.
 //
 // ge:summary Return to Castle Wolfenstein's packs: its own, its client modules', a match's told
 // ge:keywords rtcw packs stock-pack rtcw_stock_pack mp_bin mp_pak sp_pak sv_pure sv_allowdownload
-// ge:keywords rtcw_tell_packs pack_bytes download unpure
+// ge:keywords rtcw_tell_packs pack_bytes download unpure rtcw_campaign_map
 // ge:skill net gen3
 // ge:test tests/rtcw_packs_test.cpp
 #pragma once
@@ -32,6 +34,9 @@ namespace shooters_edge::net {
 // Whether a file read makes its pack one the level needs: not what is read out of every pack there
 // is (materials, lists, settings, menus, a level's picture).
 bool rtcw_pack_read_counts(std::string_view name);
+
+// Whether `map` is one of the campaign's, which a match does not play.
+bool rtcw_campaign_map(const ge::classic::content::SearchPath& files, std::string_view map);
 
 extern const ge::gen3::PackGame kRtcwPackGame;
 

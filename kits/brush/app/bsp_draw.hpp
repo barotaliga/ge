@@ -330,6 +330,11 @@ struct Options {
   // r_fullbright: every solid face drawn as its texture is painted, with no light or shade on it
   // (the lightmaps, the lights, the sun and the shadows all left out). Either mode.
   bool fullbright = false;
+  // The map without the light laid on it: every solid face drawn under this one light, the
+  // lightmaps' units (what a white lightmap shows as in the map's game: 1 its texture as painted,
+  // 2 twice as bright), nothing else lighting or shading it; 0 the map's own light. V2; over
+  // `fullbright`. A map's picture by its materials: MaterialView::unlit.
+  double unlit = 0;
   // r_minlight: the light no face falls below, the lightmaps' units, as a soft floor
   // (sqrt(e^2 + m^2)): a dark room comes up to about `minlight`, a lit one keeps its light.
   double minlight = 0.3;
@@ -406,6 +411,11 @@ struct Options {
   // mirror and the room probe, which never see it, show `sky_colour` where it would be, not the
   // engine's own sky.
   bool sky_played = false;
+  // The sky stands behind everything the map's visibility lets through: a wall past a sky face is
+  // seen in front of the sky, as a game that drew its sky last showed it (Quake II; Quake's own sky
+  // faces hide what is behind them). The frame's own view alone, under `cull` and `pvs`: with no
+  // visibility to go by, rooms far past the sky would show. Either mode.
+  bool sky_behind = false;
   // The sun's map drawn for the area fog's light (bsp_fog.hpp) even with the lightmaps' light.
   bool fog_sun = false;
   // The frame has no fog in its air (`air_is_clear` of its block), so the solid faces are drawn
@@ -544,7 +554,9 @@ struct GpuBsp {
   // The moving casters under the sun: an orthographic map of them alone round the eye, a tile of
   // their atlas (info.z 1 when drawn this frame).
   GpuJob sun_caster;
-  // The map's sky box (Scene::sky_box): on (1), a face's texel in the atlas's uv (its inset).
+  // The map's sky box (Scene::sky_box): on (1), half a texel of a face (its inset), bits (1 its
+  // faces in the palette read, 2 the sky behind all else: Options::sky_behind), the reflections'
+  // strength.
   float sky_box[4];
   // How opaque each liquid is: water, slime, lava, a teleporter's face (Options::liquid_alpha).
   float liquid_alpha[4];
@@ -559,7 +571,8 @@ struct GpuBsp {
   // (Options::teleport_field off), 2 for their field lit by the room (Options::teleport_lit).
   float sky_turn[3][4];
   // The textures' detail: x the mip they are drawn from at the nearest (Options::picmip), y 1 for
-  // the faces as painted (Options::fullbright), zw unused.
+  // 1 the faces as painted (Options::fullbright), 2 under a white lightmap (Options::unlit), zw
+  // unused.
   float detail[4];
   // The classic look's light: its scale (Options::classic_light), the light added to every luxel
   // (Options::classic_lift); z the filtered textures' most taps (Options::anisotropy), w 1 for
@@ -883,6 +896,7 @@ struct BspDraw {
   uint32_t p_ortho = 0, p_ortho_sky = 0, p_ortho_shut = 0;  // an orthographic map's three steps
   // This frame's (prepare_bsp).
   GpuBsp staged{};
+  bool sky_rect_found = false;  // `staged.sky` looked up for this scene
   std::vector<GpuLight> frame_lights;
   std::vector<uint8_t> frame_steady;    // by frame light: 1 the map's, 0 the moment's
   std::vector<float> frame_fade;        // by frame light: its share shown (its cube's fade)

@@ -173,8 +173,9 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
   gr::fog_uniforms(f.area_fog, f.staged);
 }
 
-// How many times the display brightens a 46 map's frame, which its fogs' colours are before.
-float fog_brightening(const WorldDraw& f) {
+// How many times the display brightens a 46 map's frame, which its fogs' colours are before and
+// its white lightmap shows as.
+float frame_brightening(const WorldDraw& f) {
   return float(1 << std::clamp(f.picture->q3fx.bright_bits, 0, 2));
 }
 
@@ -194,7 +195,7 @@ float sky_away(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx)
 gr::FlatFog world_fog(const WorldDraw& f, const gr::FrameView& view, const FxFrame& fx) {
   const bool typed = f.picture->fog_serial != f.made.fog_serial;
   if (!typed && fx.distance_fog != nullptr && fx.distance_fog->air.on())
-    return ba::flat_distance_fog(*fx.distance_fog, fog_brightening(f), sky_away(f, view, fx));
+    return ba::flat_distance_fog(*fx.distance_fog, frame_brightening(f), sky_away(f, view, fx));
   if (!f.picture->ce.fog) return {};  // r_fog 0: clear air
   ge::brush::MapFog fog = f.fog;
   if (typed) ge::brush::parse_fog(f.picture->fog, &fog);
@@ -303,6 +304,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   }
   eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
   if (fx.distance_fog != nullptr) eye.distance = *fx.distance_fog;
+  eye.unlit = fx.unlit;
   classic_view_switches(f, eye);
   prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
   say_overdraw(f, view.time_s);
@@ -418,6 +420,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         o.sky_colour[k] = ge::brush::srgb_encode(c.back[k] * (1 - c.cover) + c.cloud[k] * c.cover);
     }
   }
+  // Quake II's renderers drew the sky last, behind all the map's visibility let through.
+  o.sky_behind = f.has_map && f.scene.map.family == ge::brush::Family::v38;
   // r_colored_lights: the light's colour, or every light grey (the lightmaps here, the moment's
   // lights below).
   const bool coloured = !f.has_map || look::lights_coloured(*f.picture, f.scene.map.family);
@@ -456,8 +460,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // through the sky openings with its shadows, dimmed as the clouds pass.
   if (o.lighting == ba::Lighting::rebaked && f.picture->light_sources >= 2) o.sky_sun = 1;
   // r_living: the map's own lamps light it once their light is worked out.
-  if (f.has_map)
+  if (f.has_map) {
+    o.living = living_wanted(lk, f.scene.map, *f.picture);
     step_living(d, f.living, f.bsp, f.scene, living_look(f.scene.map.family, *f.picture), o);
+  }
   if (f.warm_cubes >= 0) {  // warmed up over frames: the first frame's cubes under a budget too
     o.first_all = false;
     o.fresh_cubes = f.warm_cubes;
@@ -539,7 +545,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   }
   gr::fill_uniforms(f.staged, view, f.w, f.h, o.reflections > 0 || upscale ? &f.history : nullptr,
                     smooth ? jitter : nullptr);
-  prepare_area_fog(d, f, view, o.mode == ba::Mode::v2);
+  o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
+  prepare_area_fog(d, f, view, o.mode == ba::Mode::v2 && o.unlit <= 0);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);
   // The moment's lights: a gun's flash strong enough to light the room in the modern look, and
@@ -573,6 +580,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     over_eye.no_sun = f.picture && !f.picture->q3fx.draw_sun;
     if (f.materials) over_eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
     if (fx.distance_fog != nullptr) over_eye.distance = *fx.distance_fog;
+    over_eye.unlit = fx.unlit;
     if (f.materials) {
       const std::span<const effects::Light> more =
           begin_materials_over(*f.materials, f.scene.map, over_eye, &fx);
@@ -595,8 +603,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         l.colour[0] = l.colour[1] = l.colour[2] = y;
       }
     moving = lit.first(moved);  // the accents after them are the walls' own
-    ba::set_dynamic_lights(
-        f.bsp, f.picture && f.picture->flash_blend ? std::span<const effects::Light>() : lit);
+    ba::set_dynamic_lights(f.bsp, o.unlit > 0 || (f.picture && f.picture->flash_blend)
+                                      ? std::span<const effects::Light>()
+                                      : lit);
     for (size_t k = 0; k < fx.light_styles.size();
          k++)  // the server's flicker, pulses and switches
       if (f.bsp.light_styles[k] != fx.light_styles[k])
@@ -625,7 +634,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     ba::set_movers(f.bsp, f.movers);
     // Quake II's world turns its textures twice a second.
     ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);
-    world_look_step(d, f, ba::looks_for(o, f.scene));
+    world_look_step(d, f,
+                    ba::looks_for(o, f.scene) | (f.living.asked ? ba::kLooksLiving : uint32_t{0}));
     prepare_tele_view(d, f.tele, f.bsp, f.scene, f.layout, f.skypass, f.staged, view, f.w, f.h, o);
     o.clear_air = ba::air_is_clear(f.staged);
     ba::stage_bsp_living(f.bsp, view, o);
@@ -634,8 +644,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (f.materials) {
       // The game's scene behind the sky, in the scene's own fog.
       prepare_materials_behind(d, *f.materials, {f.layout, f.skypass, f.bsp, f.w, f.h}, f.staged,
-                               fx.distance_fog, fog_brightening(f), f.bsp.sky_shown && !o.no_world,
-                               sky_away(f, view, fx));
+                               fx.distance_fog, frame_brightening(f),
+                               f.bsp.sky_shown && !o.no_world, sky_away(f, view, fx));
       prepare_materials_over(d, *f.materials, f.scene.map, over_eye, f.staged, o.brightness,
                              f.area_fog_made ? &f.area_fog.volume_view : nullptr);
     }
@@ -857,7 +867,18 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (f.has_map) {
     GE_ZONE("world.models");
     const FxSwitches on = fx_switches(*f.picture);
-    const InPlace in_place{.flames = o.mode == ba::Mode::v2 && f.picture->ce.flames,
+    InPlace::Lamps lamps;
+    if (f.picture->lamp_glows && !f.picture->classic && f.models.glow_lamps.any() && !f.from_above)
+      lamps = {.glows = &f.lamp_glows,
+               .scene = &f.scene,
+               .movers = f.movers,
+               .figures = f.materials ? std::span<const ba::CasterBox>(f.caster_boxes)
+                                      : std::span<const ba::CasterBox>(),
+               .aspect = double(f.w) / f.h,
+               .bonfires = o.bonfires,
+               .fire_pace = o.fire_pace};
+    const InPlace in_place{.lamps = lamps,
+                           .flames = o.mode == ba::Mode::v2 && f.picture->ce.flames,
                            .flares = on.flares,
                            .bubbles = on.bubbles,
                            .explosions = on.explosions,
@@ -1053,7 +1074,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       gr::FrameTargets through;
       if (const gr::FrameGroup* tf = tele_view_model_targets(f.tele, &through)) {
         encode_models(f.models, f.pipelines, f.rec, e, through, *tf);
+        // Less the lamps' glows: they are the eye's here, laid over whatever stands there.
+        const uint32_t glows = std::exchange(f.models.sprites.tops, 0u);
         encode_model_sprites(f.models, f.pipelines, f.rec, e, through, *tf);
+        f.models.sprites.tops = glows;
       }
     }
     // The world without its see-through faces: they are blended in after the models and the
@@ -1080,8 +1104,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     } else if (!map_sky && !o.no_world) {  // r_drawworld 0: no sky
       gr::encode_far_land(f.far, f.pipelines, f.rec, e, f.targets, f.frame, false);
       gr::encode_sky(f.skypass, f.pipelines, f.rec, e, f.targets, f.frame);
-      // The map's cloud from the skies' medium stop up (none to fill under the pack's own sky).
-      if (f.picture->ce.clouds && (f.own_sky || look::cloud_at(f.stops.skies)))
+      // The map's cloud from the skies' medium stop up, and none over the pack's own sky, which the
+      // classic looks draw whatever the stop says: a low cloud hangs nearer than that sky does.
+      const bool packs_sky = o.mode != ba::Mode::v2 || o.pack_sky;
+      if (f.picture->ce.clouds && (f.own_sky || (!packs_sky && look::cloud_at(f.stops.skies))))
         gr::encode_clouds(f.clouds, f.pipelines, f.rec, e, f.targets, f.frame, view, f.staged);
       if (f.has_map) ba::encode_bsp_veil(f.bsp, f.pipelines, f.rec, e, f.targets);
     }
@@ -1134,8 +1160,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       e = d.device.CreateCommandEncoder();
     }
     const int input = upscale && !metalfx ? f.taa.written : 0;
-    // The classic post reads no bloom (its share compiled out): none is made for it.
-    if (p == 0)
+    // The classic post, and the modern one at `r_bloom 0`, read no bloom (its share compiled out):
+    // none is made for them.
+    if (p == 0 || f.bloom.settings.strength <= 0)
       f.rec.compute(e, "bloom").End();
     else
       gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, input);

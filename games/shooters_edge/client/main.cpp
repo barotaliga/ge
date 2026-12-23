@@ -948,6 +948,9 @@ int run_main(int argc, char** argv) {
   remote.mount_program = [&stage_run](bool multiplayer) {
     return main_window::mount_program(stage_run, multiplayer);
   };
+  remote.shut_packs = [&stage_run](const std::vector<bool>& shut) {
+    main_window::shut_packs(stage_run, shut);
+  };
   // However the window closes, both ends hear it, before what they read (the game's module) goes: a
   // server joined is left (else it holds the player's place until it times him out), the players of
   // a match hosted here are told, and the window's own server and bots end.

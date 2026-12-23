@@ -30,7 +30,7 @@
 //
 // The bottom's slopes and the top's are shown `kShowWaves` times steeper than the true waves (the
 // look only: the geometry and what a float rides keep the true ones). The cost, paid only by the
-// underside's pixels: one caustic sum over the waves, the lamps' glint loop over the pixel's
+// underside's pixels: one read of the light's net, the lamps' glint loop over the pixel's
 // cluster, a three-tap Fresnel at the top, and a screen-space march only where the top reflects
 // totally or the view up does not reach (render/water_below.wgsl marches every pixel).
 #include "render/wgsl/water_surface.wgsl"
@@ -57,7 +57,8 @@ struct FragmentOut {
 
 @fragment
 fn fs_underside(in: VertexOut) -> FragmentOut {
-  let foot = max(length(dpdx(in.xz)), length(dpdy(in.xz)));
+  let px = dpdx(in.xz);
+  let py = dpdy(in.xz);
   // A coarser level under the finer one's footprint: its vertices there are lifted out of the
   // way (vs_main), which hides them from the top under the depth test; this pass has none, so
   // they are dropped here, or their lifted triangles, a step off the plane, show through the
@@ -81,7 +82,7 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
     discard;
   }
   let t = frame.time.x;
-  let sl = surface_slope(in.xz, t, foot) * vec3f(kShowWaves, kShowWaves, kShowWaves * kShowWaves);
+  let sl = surface_slope(in.xz, t, px, py) * vec3f(kShowWaves, kShowWaves, kShowWaves * kShowWaves);
   let up = normalize(vec3f(-sl.x, 1.0, -sl.y));  // the waves' normal, up into the water
   let face = -up;                                 // the bottom's face, toward the eye
   let v = -d;                                     // toward the eye
@@ -136,7 +137,8 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
   let leg_in = rise / tin.y;
   let exit_rel = in.rel + tin * leg_in;
   let exit_xz = exit_rel.xz + frame.eye.xz;
-  let top_sl = surface_slope(exit_xz, t, foot * max(leg_in / dist + 1.0, 1.0)) *
+  let grown = max(leg_in / dist + 1.0, 1.0);
+  let top_sl = surface_slope(exit_xz, t, px * grown, py * grown) *
                vec3f(kShowWaves, kShowWaves, kShowWaves * kShowWaves);
   let top = normalize(vec3f(-top_sl.x, 1.0, -top_sl.y));
   // OUT THROUGH THE TOP: Snell's window, total internal reflection past it, the rim softened by
@@ -150,7 +152,7 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
     if (dot(tout, tout) < 1e-6) {
       tout = normalize(tin - top * dot(tin, top) + top * 0.02);
     }
-    let sky = mix(walls, sky_luminance(normalize(vec3f(tout.x, max(tout.y, 0.01), tout.z))), open);
+    let sky = mix(walls, clouded_sky(normalize(vec3f(tout.x, max(tout.y, 0.01), tout.z))), open);
     if (body.view.y > 0.5) {
       // The game's view up, its camera on the top straight over the eye (water_below.wgsl's read).
       var up_ray = tout;
@@ -180,7 +182,8 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
       above = mix(mix(walls, sky, smoothstep(0.05, 0.3, tout.y)), m.rgb, m.a);
     }
     // The window flickers as the top's waves gather the light coming down through it.
-    above *= caustic_at(exit_xz, rise * kShowWaves, vec3f(0.0, -1.0, 0.0), t, 1.0, foot);
+    above *= net_under(exit_xz - body.key.xz / min(body.key.y, -0.2) * rise * kShowWaves,
+                       rise * kShowWaves, max(length(px), length(py)), 0.0);
   }
   // Past the window the top mirrors the inside: the pool's own walls, marched from the top along
   // the mirrored ray where the screen holds them, fogged over that way too; else the water's own

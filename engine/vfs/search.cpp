@@ -503,6 +503,22 @@ bool game_has_file(const std::string& root, const std::string& game, std::string
   return false;
 }
 
+bool shut_sources(SearchPath* sp, const std::vector<bool>& shut) {
+  bool changed = false;
+  for (size_t i = 0; i < sp->sources.size(); ++i) {
+    const bool now = i < shut.size() && shut[i];
+    changed = changed || sp->sources[i].shut != now;
+    sp->sources[i].shut = now;
+  }
+  if (!changed) return false;
+  sp->slots.clear();
+  sp->names.clear();
+  sp->files = 0;
+  for (uint32_t i = 0; i < sp->sources.size(); ++i)
+    if (!sp->sources[i].shut) index_source(*sp, i);
+  return true;
+}
+
 const FileRef* find(const SearchPath& sp, std::string_view path) {
   if (sp.slots.empty() || path.empty()) return nullptr;
   const SearchPath::Slot& s = sp.slots[probe(sp, path, hash_of(path))];
@@ -515,6 +531,7 @@ std::optional<FileRef> find_below(const SearchPath& sp, std::string_view path, s
   for (char& c : folded) c = fold(c);
   for (size_t i = std::min(sources, sp.sources.size()); i-- > 0;) {
     const Source& s = sp.sources[i];
+    if (s.shut) continue;
     const auto src = static_cast<uint32_t>(i);
     switch (s.kind) {
       case SourceKind::pack:

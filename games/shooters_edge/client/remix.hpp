@@ -61,6 +61,7 @@
 #include "shooter/body_boxes.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/profiles/own_remix.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "viewmodel/held.hpp"
@@ -78,7 +79,8 @@ struct LoadedMap;
 
 struct RemixSettings {
   bool enabled = false;    // cr_enabled
-  std::string items;       // cr_items: "" the played game's; a game's id (q1, q2) that game's
+  std::string items;       // cr_items: "" the played game's; a game's id (q1, q2) that game's; se
+                           // Shooter's Edge's own
   std::string player;      // cr_player: the same for the players' figure
   std::string physics;     // cr_physics: the same for the players' bodies' physics
   std::string collision;   // cr_player_collision: the same for the players' boxes
@@ -134,6 +136,14 @@ struct RemixState {
   bool expansions = true;       // cr_expansions: the other game's mission packs mounted too
   std::string why;              // when off but enabled: what is missing, in the game's words
 };
+
+// Whether the settings ask for our own things (`cr_items se`, profiles/own_remix.hpp), which needs
+// no second game and no other game's files.
+inline bool asks_ours(const RemixSettings& s) {
+  return s.enabled && s.items == ge::classic::kOwnThings;
+}
+// Whether they ask for anything of another game's by name.
+bool asks_others(const RemixSettings& s);
 
 // The classic games this computer knows: the played one at `played_basedir`, the others from
 // their `fs_basedir_<id>` in `base` (installs.hpp), each with its edition; a game whose matches
@@ -206,6 +216,10 @@ struct RemixFiles {
   // The other game's weapons the played game's own rules fire with nothing renamed (`sv_wear`),
   // or null.
   const profiles::RemixArms* arms = nullptr;
+  // Our own weapons, ammunition, armour and health on the played game's rules (`cr_items se`), or
+  // null: under the game's own names, so nothing is read from `files`, and whether or not another
+  // game is there (`state.on`).
+  const profiles::OwnRemix* ours = nullptr;
   // The figure every player is drawn as (`cr_player`), or null: each their own.
   const profiles::RemixFigure* figure = nullptr;
   // How the players move (`cr_physics`): the server lines that set the other game's, or null.
@@ -259,16 +273,18 @@ struct RemixFiles {
     return heard_from_files() ? files : own;
   }
   void undress() {
-    worn = nullptr, looks = nullptr, figure = nullptr, physics = nullptr, heard = {}, body = {};
+    worn = nullptr, looks = nullptr, ours = nullptr, figure = nullptr, physics = nullptr,
+    heard = {}, body = {};
     menu = {}, charset = {}, voice = {}, awards = {}, hurt = {}, hitsound = {};
   }
   // True while a base game's campaign needs the engine's own campaign rules: they wear the other
-  // game's weapons by the arsenal's rows (`cr_items`) and run its monsters (`cr_monsters`), where
-  // the packs' own program fires its own weapons and has no spawn for the other game's monsters
-  // (a map of them would stand empty). A mod's rules and a mission pack's program keep their own.
+  // game's weapons, or ours, by the arsenal's rows (`cr_items`) and run its monsters
+  // (`cr_monsters`), where the packs' own program fires its own weapons and has no spawn for the
+  // other game's monsters (a map of them would stand empty). A mod's rules and a mission pack's
+  // program keep their own.
   bool wants_own_campaign() const {
-    return state.on && !mod_rules && pack.empty() &&
-           (worn != nullptr || (!monsters.empty() && monsters != played));
+    const bool others = worn != nullptr || (!monsters.empty() && monsters != played);
+    return !mod_rules && pack.empty() && (ours != nullptr || (state.on && others));
   }
 };
 

@@ -10,6 +10,8 @@
 // over the slopes the pixel cannot resolve) and each lamp's; a body's glow; and foam, a white lit
 // face over it all by its share.
 
+#include "render/wgsl/clouded_sky.wgsl"
+
 // The room round a roofed pool as SEEN (its walls, where nothing better is mirrored): its light
 // on a face of a wall's albedo, not on a white one.
 const kRoomAlbedo = 0.3;
@@ -52,11 +54,14 @@ fn reflected_scene(rel: vec3f, r: vec3f, first: f32) -> vec4f {
 // model); `hit` the way along the ray to the crossing, m.
 fn march_scene(rel: vec3f, r: vec3f, first: f32, hit: ptr<function, f32>) -> vec4f {
   let size = vec2i(frame.size.xy);
+  // A point's place on the screen is a line in its way along the ray.
+  let c0 = frame.view_proj * vec4f(rel, 1.0);
+  let cr = frame.view_proj * vec4f(r, 0.0);
   var step = first;
-  var prev = rel;
+  var prev = 0.0;
   for (var i = 0; i < 48; i++) {
-    let p = prev + r * step;
-    let c = frame.view_proj * vec4f(p, 1.0);
+    let p = prev + step;
+    let c = c0 + cr * p;
     if (c.w <= 0.0) {
       break;
     }
@@ -75,7 +80,7 @@ fn march_scene(rel: vec3f, r: vec3f, first: f32, hit: ptr<function, f32>) -> vec
       var b = p;
       for (var k = 0; k < 6; k++) {
         let m = 0.5 * (a + b);
-        let cm = frame.view_proj * vec4f(m, 1.0);
+        let cm = c0 + cr * m;
         let um = clamp(vec2f(cm.x / cm.w * 0.5 + 0.5, 0.5 - cm.y / cm.w * 0.5), vec2f(0.0),
                        vec2f(1.0));
         let pm = clamp(vec2i(um * frame.size.xy), vec2i(0), size - vec2i(1));
@@ -85,17 +90,18 @@ fn march_scene(rel: vec3f, r: vec3f, first: f32, hit: ptr<function, f32>) -> vec
           a = m;
         }
       }
-      let cb = frame.view_proj * vec4f(b, 1.0);
+      let cb = c0 + cr * b;
       let ub = clamp(vec2f(cb.x / cb.w * 0.5 + 0.5, 0.5 - cb.y / cb.w * 0.5), vec2f(0.0),
                      vec2f(1.0));
       let pb = clamp(vec2i(ub * frame.size.xy), vec2i(0), size - vec2i(1));
       // A hit where the crossing lies on the surface; else the ray passed behind something
       // thinner than the march saw (a trunk), and goes on.
-      let gap = length(b) - length(scene_rel(pb, ub).xyz);
-      if (gap < max(0.04 * length(b), 0.5)) {
+      let far = length(rel + r * b);
+      let gap = far - length(scene_rel(pb, ub).xyz);
+      if (gap < max(0.04 * far, 0.5)) {
         let edge = min(ub.y, 1.0 - ub.y);
         let w = smoothstep(0.0, 0.06, edge) * (1.0 - smoothstep(36.0, 48.0, f32(i)));
-        *hit = length(b - rel);
+        *hit = b;
         return vec4f(textureSampleLevel(scene_colour, linear_clamp, ub, 0.0).rgb, w);
       }
     }
@@ -103,6 +109,81 @@ fn march_scene(rel: vec3f, r: vec3f, first: f32, hit: ptr<function, f32>) -> vec
     step *= 1.15;
   }
   return vec4f(0.0);
+}
+
+// THE SAME FOR LITTLE (render/water.hpp's WaterQuality::reflect off): six long strides over the
+// depth copy, the first thing the ray passes behind taken as what it meets. A ray that leaves the
+// screen, or ends short, takes the last thing it stood in front of, which is most like what lies
+// just past the edge: a still pool shows its room's walls and dark corners, never one flat tone.
+// The weight is 0 only where that is the sky.
+fn glance_scene(rel: vec3f, r: vec3f) -> vec4f {
+  let size = vec2i(frame.size.xy);
+  let c0 = frame.view_proj * vec4f(rel, 1.0);
+  let cr = frame.view_proj * vec4f(r, 0.0);
+  var step = max(0.04 * length(rel), 0.4);
+  var p = 0.0;
+  var at = vec2f(-1.0);
+  for (var i = 0; i < 6; i++) {
+    p += step;
+    let c = c0 + cr * p;
+    if (c.w <= 0.0) {
+      break;
+    }
+    let uv = vec2f(clamp(0.5 + 0.5 * c.x / c.w, 0.0, 1.0), 0.5 - 0.5 * c.y / c.w);
+    at = vec2f(uv.x, clamp(uv.y, 0.002, 0.998));
+    if (uv.y < 0.0 || uv.y > 1.0) {
+      break;
+    }
+    if (textureLoad(scene_depth, clamp(vec2i(uv * frame.size.xy), vec2i(0), size - 1), 0).r >
+        c.z / c.w) {
+      // Back by halves to where it went behind.
+      var back = -0.5 * step;
+      for (var k = 0; k < 4; k++) {
+        let q = p + back;
+        let cq = c0 + cr * q;
+        let uq = clamp(vec2f(0.5 + 0.5 * cq.x / cq.w, 0.5 - 0.5 * cq.y / cq.w), vec2f(0.0),
+                       vec2f(1.0));
+        let z = textureLoad(scene_depth, clamp(vec2i(uq * frame.size.xy), vec2i(0), size - 1), 0).r;
+        if (z > cq.z / cq.w) {
+          p = q;
+          at = uq;
+        }
+        back *= 0.5;
+      }
+      break;
+    }
+    step *= 1.9;
+  }
+  if (at.x < 0.0) {
+    return vec4f(0.0);
+  }
+  let z = textureLoad(scene_depth, clamp(vec2i(at * frame.size.xy), vec2i(0), size - 1), 0).r;
+  return vec4f(textureSampleLevel(scene_colour, linear_clamp, at, 0.0).rgb,
+               select(0.0, 1.0, z > 0.0));
+}
+
+// What a glance finds of the room along `r`, `walls` where it finds only sky or nothing, for a
+// surface the eye meets at `cos_v`. Looking down into the water, where it mirrors a fiftieth to a
+// twentieth, the ray climbs out over the picture's top edge: what stands there is taken as met, in
+// one look instead of six.
+fn glance_room(rel: vec3f, r: vec3f, cos_v: f32, walls: vec3f) -> vec3f {
+  let shows = smoothstep(0.035, 0.06, fresnel(cos_v));
+  var room = vec3f(0.0);
+  if (shows < 1.0) {
+    let c0 = frame.view_proj * vec4f(rel, 1.0);
+    let cr = frame.view_proj * vec4f(r, 0.0);
+    let p = (c0.w - c0.y) / (cr.y - cr.w);
+    let c = c0 + cr * max(p, 0.0);
+    // One that climbs back past the eye never crosses it: the edge over the pixel's own column.
+    let x = select(c0.x / c0.w, c.x / c.w, p > 0.0 && c.w > 0.0);
+    let at = vec2f(clamp(0.5 + 0.5 * x, 0.0, 1.0), 0.002);
+    room = textureSampleLevel(scene_colour, linear_clamp, at, 0.0).rgb;
+  }
+  if (shows > 0.0) {
+    let met = glance_scene(rel, r);
+    room = mix(room, mix(walls, met.rgb, met.a), shows);
+  }
+  return room;
 }
 
 // Smith's share of the facets a ray at `cos_t` to the mean surface sees past the others, for
@@ -171,7 +252,12 @@ fn shade_water_lit(n: vec3f, rel: vec3f, xz: vec2f, position: vec3f, level: f32,
                                max(0.02 * dist, 0.25));
   }
   let room = vec3f(white_luminance() * room_share);
-  let sky = mix(mix(room * kRoomAlbedo, sky_luminance(r), open), mirrored.rgb, mirrored.a);
+  var walls = room * kRoomAlbedo;
+  if (mirrored.a < 0.99 && open < 0.5) {
+    // Under a roof what the march missed is still the room: what a glance finds of it.
+    walls = glance_room(rel, r, cos_v, walls);
+  }
+  let sky = mix(mix(walls, clouded_sky(r), open), mirrored.rgb, mirrored.a);
 
   // Into the water: the scene behind the surface, bent by the normal.
   let size = vec2i(frame.size.xy);

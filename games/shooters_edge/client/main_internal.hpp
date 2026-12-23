@@ -365,7 +365,7 @@ struct MainLate {
   // The held weapons (held.hpp): a classic game's own, else ours (the folder given, or the tree's).
   std::vector<ge::viewmodel::HeldModel> weapons;
   bool weapons_at_eye = false;  // `weapons` is a classic game's own (held.hpp's load_held_set)
-  OwnHeld own_held;             // ours in their place (r_weapon_models: own_held.hpp)
+  OwnHeld own_held;             // ours in their place (cr_items se: own_held.hpp)
   std::vector<std::string> model_dirs;
   HeldFire held_fire;
   OwnHandFire own_hand;        // the fire on a gun the game draws itself (Quake III's)
@@ -609,6 +609,9 @@ bool open_folder(MainRun& r, const std::string& basedir);
 // the world, the menu, the pictures, the weapons, the sounds. A match hosted here ends. False,
 // nothing changed, when they are mounted already, do not open, or the game has one program.
 bool mount_program(MainRun& r, bool multiplayer);
+// The packs a joined server does not play with passed over, or all read again
+// (`Remote::shut_packs`): what is being read on a thread is waited for first.
+void shut_packs(MainRun& r, const std::vector<bool>& shut);
 
 // The benchmark over: its report, vsync back, the listen server's world again; false: quit.
 bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player = false);
