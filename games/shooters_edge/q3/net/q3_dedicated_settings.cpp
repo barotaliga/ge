@@ -6,6 +6,9 @@
 // ge:keywords q3 dedicated server-settings sv_pure sv_maxrate sv_master1 g_log sv_mapstart manual
 // ge:skill net shooter console
 // ge:test tests/shooters_edge_manual_test.cpp
+#include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
 
 namespace shooters_edge::net {
@@ -74,9 +77,39 @@ void bind_other_games(Game& g) {
   }
 }
 
+// The console told whose maps the server plays as `cr_enabled` or an install moves, in the words
+// Quake's and Quake II's servers have; or which folder is not a whole game's.
+void tell_remix(Game& g) {
+  const std::string now = g.remix ? "on\n" + g.installs[0] + "\n" + g.installs[1] : "";
+  if (now == g.remix_said) return;
+  g.remix_said = now;
+  if (now.empty()) return;
+  client::RemixState st;
+  for (const client::KnownGame& k : other_games(g)) {
+    const gc::content::Profile* p = gc::content::find_profile(k.id);
+    client::KnownGame whole{k.id, "", client::Edition::full};
+    std::string why;
+    if (p == nullptr || !client::check_game_folder(k.basedir, &whole.basedir, &why, *p)) {
+      g.said.push_back(why);
+    } else if (client::edition_of(whole.basedir, *p) != client::Edition::full) {
+      g.said.push_back("Classic remix needs the full " + std::string(p->what) + ": " + k.basedir +
+                       " is not.");
+    } else if (st.other.empty()) {
+      st.other = k.id;
+    } else {
+      st.more.push_back(whole);
+    }
+  }
+  g.said.push_back(st.other.empty()
+                       ? "Classic remix has no other game's maps to play: set fs_basedir_q1 or "
+                         "fs_basedir_q2 to the folder Quake or Quake II is installed in."
+                       : client::remix_on_line(st));
+}
+
 // The remix's words as they stand put into the settings the rules read, each when it moves: a value
 // set by the rules' own name holds until then.
 void take_remix_words(Game& g, bool in_map) {
+  tell_remix(g);
   constexpr const char* kTold[] = {"sv_wear", "sv_physics", "sv_body"};
   constexpr const char* kNames[] = {"cr_items", "cr_physics", "cr_player_collision"};
   for (size_t i = 0; i < std::size(kTold); i++) {
