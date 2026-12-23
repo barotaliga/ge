@@ -195,10 +195,14 @@ TEST(rtcw_door_says_when_it_is_locked_and_when_a_use_did_nothing) {
   h.door(1, {{"classname", "func_door"}, {"key", "-1"}}, {0, 0, 0}, {64, 8, 96});
   h.door(2, {{"classname", "func_door"}}, {0, 0, 0}, {64, 8, 96});
   h.finish();
-  const auto use = [&](int32_t n) {
-    return sv::rtcw_door_use(h.doors, h.ents.data(), n, kNowhere, 0, sv::RtcwDoorManner::kPlain, 0);
+  using By = sv::RtcwDoorBy;
+  const auto use = [&](int32_t n, By by = By::kHand) {
+    return sv::rtcw_door_use(h.doors, h.ents.data(), n, kNowhere, 0, sv::RtcwDoorManner::kPlain, 0,
+                             by);
   };
   CHECK(use(1) == sv::RtcwDoorUse::kLocked);
+  CHECK(use(1, By::kNamed) == sv::RtcwDoorUse::kLocked);
+  CHECK(use(1, By::kNobody) == sv::RtcwDoorUse::kOpens);  // a level's script holds every key
   CHECK(use(2) == sv::RtcwDoorUse::kOpens);
   CHECK(use(2) == sv::RtcwDoorUse::kNothing);
   CHECK(use(3) == sv::RtcwDoorUse::kNothing);

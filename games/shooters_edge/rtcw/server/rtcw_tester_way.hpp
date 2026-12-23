@@ -6,7 +6,9 @@
 //   the eight round it as the player's move would: up a step, across, and down on the floor there.
 //   Where standing does not fit, it is tried crouched; where a step is not enough, a jump's height.
 //   A floor lower than `kDrop` is too deep to fall, and one too steep to stand on is slid down. A
-//   ladder's face ahead leads up it to the first ledge the box goes on to.
+//   ladder's face ahead leads up it to the first ledge the box goes on to; one under the edge he
+//   stands at leads down to the floor at its foot.
+// - **Water** he cannot wade is swum at its top, and he drops into it from any height.
 // - **What opens is open**: doors (but those locked for good, or to a switch away from them),
 //   what breaks, and every body are left out of the collision, as the player gets past them. A door
 //   that stands open is a wall where it stands, and the rest of the level's brushes stand where
@@ -36,7 +38,7 @@
 namespace shooters_edge::server {
 
 // How the player gets to a place from the one before.
-enum class RtcwGait : uint8_t { kWalk, kCrouch, kJump, kFall, kClimb };
+enum class RtcwGait : uint8_t { kWalk, kCrouch, kJump, kFall, kClimb, kDescend, kSwim };
 
 struct RtcwWayPoint {
   sh::Vec3f at;  // his origin, standing there
@@ -55,6 +57,7 @@ struct RtcwStand {
   bool felt = false;   // its ways out are known
   bool steep = false;  // too steep to stand on: he slides on down
   bool brink = false;  // and one goes deep down
+  bool wet = false;    // he floats at the top of water
   std::vector<RtcwWayOut> out;
 };
 
@@ -63,20 +66,23 @@ struct RtcwWays {
   std::unordered_map<int64_t, int32_t> by_cell;
   std::vector<RtcwEnt> ents;           // the level's, what opens left out
   int32_t felt = 0;                    // places felt out so far
-  int32_t most = 200'000;              // places one asking may look at
+  int32_t most = 400'000;              // places one asking may look at
   std::map<int32_t, sh::Vec3f> stops;  // what shuts a way off, by entity, and where he last met it
   std::vector<int32_t> doubted;        // places something of the level that may move has to do with
   int32_t doubted_at = 0;              // level ms they were last felt out anew
 };
 
-// The way of the player in `slot` from where he is to a place whose box meets `lo`..`hi`; empty
-// when there is none.
+// The way of the player in `slot` from where he is to a place whose box meets `lo`..`hi`, and
+// touches the entity `trigger` when one is given; empty when there is none.
 std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
-                                        sh::Vec3f lo, sh::Vec3f hi);
+                                        sh::Vec3f lo, sh::Vec3f hi, int32_t trigger = -1);
 // The way to the nearest place none of `eyes` sees a player standing at, no dearer than `most`
 // units; empty when there is none.
 std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
                                          std::span<const sh::Vec3f> eyes, float most);
+// The leaf of `door`'s doorway that the player gets open: itself when it is not locked, else one of
+// its team that is not (a lock may name one leaf of two); nullptr when none is.
+const RtcwDoorPart* rtcw_way_leaf(const RtcwGameRules& r, const RtcwDoorPart& door);
 // The ways out of the places within `within` of `at` are felt out anew when next asked for.
 void rtcw_way_forget(RtcwWays& ways, sh::Vec3f at, float within);
 // Whether `door` has come to rest open: one built to stay open never says so itself.
