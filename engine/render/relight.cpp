@@ -524,6 +524,7 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
   stage_pairs(r, guests, figures);
   stage_bodies(r, figures);
   u.sizes_c[2] = r.settings.bright;
+  u.sizes_c[3] = r.settings.dark;
   if (r.changed || !guests.empty()) r.bounce_left = kBounceTail;
   // A lamp held off its own level keeps its bounce: only at rest does the pass stop.
   bool off = false;

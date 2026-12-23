@@ -1496,6 +1496,11 @@ out at the pixel, every frame, from the lamps as they are now.
   nothing of goes out. From then on the lamps decide as they do elsewhere, and the mood fills in
   only what no named lamp explains. 0.03 suits such maps, with a mood of 1; 0, the default, takes
   the lamps at their word. It costs about half as long again to work a map out.
+- **The eye opens in the dark** (`RelightSettings::dark`, `relight_eye`). Lamps alone leave a corner
+  they all miss black, and a player must see what stands in it. The whole of a pixel's light is
+  shown up to 1 + `dark` times stronger the less of it there is, and light near white as it is:
+  half of `dark` where the light is 0.06 of white. A lit wall, a shadow's edge and the tint stay.
+  0, the default, shows the light as worked out; 1 to 2 suits maps with few lamps and dark paint.
 - **Kept in a file** (`relight/store.hpp`). `write_field` gives a field's bytes and `read_field` takes
   them back, refusing damage, another version and another scene; the caller's key names the map and
   the `Spec`. A field read back draws the picture the one written drew.

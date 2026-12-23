@@ -357,6 +357,7 @@ void stage_figures(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
     draws.push_back(m);
   }
   s.relight.settings.bright = shot.bright;
+  s.relight.settings.dark = shot.dark;
   gr::prepare_relight(d, s.relight, shot.guests, figures, &s.staged);
   if (s.models.empty()) return;
   gr::prepare_morph(d, s.morph, draws, view);

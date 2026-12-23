@@ -268,6 +268,7 @@ void run(gl::Lab& lab) {
   for (Wanted& want : shots) {
     if (!lab.wants(want.id)) continue;
     want.shot.bright = static_cast<float>(lab.arg_num("bright"));
+    want.shot.dark = static_cast<float>(lab.arg_num("dark"));
     want.shot.lamps = want.lamps;
     // The bounce steps once a frame, so a change needs a few to come round.
     const int settle = want.shot.guests.empty() && want.lamps == 1 ? 0 : 16;
@@ -305,6 +306,7 @@ const gl::LabSpec kSpec{
      {"view", "", "the eye in a scene file's world: x,y,z,heading,pitch (m, rad)"},
      {"mood", "0", "1: as bright as the scene's own lightmap; 0: the lamps' own light"},
      {"bright", "1", "the light shown, times this"},
+     {"dark", "0", "the dimmest light shown up to 1 + this stronger"},
      {"frames", "0", "frames a view is timed over (0: untimed)"}},
     "--width=256",
     run};
