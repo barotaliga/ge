@@ -2415,8 +2415,10 @@ The engine's maker throws each drawn frame's depth and motion half-way along the
 of 2 x 2 pixels, the nearest surface winning. A cell nothing reached takes the surface behind its
 neighbours. Each pixel then reads both frames at its place in them: both where both show its
 surface (by depth), the one that does where the other hides it, so an edge that uncovers the wall
-behind is not doubled. A pixel the 2D painted is told by its colour staying the same while the
-picture under it moved, and is shown where it was. It is only as good as the motion target: a
+behind is not doubled. A pixel the 2D painted is told by
+which guess fits it better, staying still or moving as the world behind it does, so see-through
+text and the crosshair keep their place over a moving wall, and no piece of them is carried along.
+It is only as good as the motion target: a
 material that writes zero motion turns the made frame into a blend of the two. A software adapter
 is refused, and a frame is made only where it pays (`frame_gen_pays`).
 
