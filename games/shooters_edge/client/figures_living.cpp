@@ -318,6 +318,30 @@ void living_at(const ba::BspLiving& world, const double at[3], const double* nor
   for (int k = 0; k < 3; ++k) light[k] = static_cast<float>(sum[k] * eye_opens(world, level));
 }
 
+void guests_on_smoke(const ba::BspLiving& world, std::span<const ge::bake::Light> guests,
+                     const double at[3], double ball_m, double own_m, double own_share,
+                     float light[3]) {
+  const double ball = 0.5 * ball_m;
+  for (ge::bake::Light g : guests) {
+    if (brightest(g) <= 0) continue;
+    const double far = std::sqrt(std::max(far2(g.pos, at), 1e-6));
+    const double counts = far < own_m ? own_share : 1;
+    if (counts <= 0 || (g.reach > 0 && far > g.reach)) continue;
+    if (far > ball) {  // up to its near side: its middle may hang against a wall
+      ge::bake::Ray ray;
+      for (int k = 0; k < 3; ++k) {
+        ray.o[k] = static_cast<float>(g.pos[k]);
+        ray.d[k] = static_cast<float>((at[k] - g.pos[k]) / far);
+      }
+      ray.t_max = static_cast<float>(far - ball);
+      if (ge::bake::occluded(world.light->tree, ray)) continue;
+    }
+    g.core = std::max(g.core, ball);  // a light in it lights all of it, no point of it to white
+    const double share = rl::lamp_fall(g, far) * kRoundShare * counts;
+    for (int k = 0; k < 3; ++k) light[k] += static_cast<float>(g.colour[k] * share);
+  }
+}
+
 void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const double gun[3],
                  double time_s, ge::viewmodel::Probe& probe,
                  std::vector<ge::viewmodel::PointLight>& lamps) {

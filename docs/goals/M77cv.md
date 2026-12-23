@@ -26,4 +26,4 @@ What each game tells, and so which signs it can show:
 | Quake III Arena | the typing balloon covers it | its own balloon, always on as the game has it | its own, always on | its table is the shared one with its own pictures |
 
 "Cannot be hurt yet" and "waits for help" have their rows and pictures; no older game has such a
-state. The Return to Castle Wolfenstein module's own move onto the shared table is row M77fg.
+state. The Return to Castle Wolfenstein module moved onto the shared table in row M77fg.

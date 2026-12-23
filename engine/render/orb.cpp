@@ -59,13 +59,14 @@ constexpr OrbLook kLooks[] = {
      .radius_m = 0.11f,
      .long_by = 3.2f,
      .heart = 0.3f,
-     .heart_keys = 7,
-     .body_keys = 3.6f,
-     .rgb = {1.0f, 0.27f, 0.03f},
+     .heart_keys = 4,
+     .heart_rgb = {1.0f, 0.78f, 0.28f},
+     .body_keys = 1.7f,
+     .rgb = {1.0f, 0.3f, 0.015f},
      .veins = 0.9f,
      .vein_scale = 1.6f,
      .turns_hz = 5,
-     .corona = 0.5f,
+     .corona = 0.12f,
      .grow_s = 0.05f},
 };
 static_assert(std::size(kLooks) <= kMaxLooks);
@@ -75,7 +76,7 @@ struct GpuLook {
   float radius, long_by, heart, corona;
   float rgb[3], veins;
   float heart_keys, body_keys, vein_scale, turns;
-  float grow, pad[3];
+  float grow, heart_rgb[3];
 };
 struct GpuParams {
   float pixel, pad[3];
@@ -111,7 +112,7 @@ void create_orbs(gpu::Device& device, gpu::PipelineSet& pipelines, Orbs& o,
                   l.vein_scale,
                   l.turns_hz,
                   l.grow_s,
-                  {}};
+                  {l.heart_rgb[0], l.heart_rgb[1], l.heart_rgb[2]}};
   }
   o.params = make_buffer(device, "orbs.params", sizeof p, BU::Uniform | BU::CopyDst);
   device.queue.WriteBuffer(o.params, 0, &p, sizeof p);

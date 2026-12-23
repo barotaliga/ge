@@ -54,7 +54,7 @@ inline constexpr int kMaxGoo = 8;
 struct GpuGoo {
   float body[3], clear;
   float glow[3], gloss;
-  float heat, dark, grain, pad;
+  float heat, dark, grain, broken;
 };
 struct GpuGooTable {
   float now, pixel, pad[2];

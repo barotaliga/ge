@@ -194,13 +194,21 @@ fn glob_far(p: vec3f, l: Look, b: Body) -> f32 {
   } else {
     d = length(p) - select(0.8, 0.62, l.spikes > 0.0);
   }
+  if (l.bone > 0.0) {
+    // A JOINT OF MEAT: a haunch, a lump on it and a flap torn off, never a ball.
+    let t = glob_turned(p, b.axis, b.turn);
+    d = length(t * vec3f(1.05, 0.8, 1.35)) - 0.66;
+    d = glob_melt(d, length(t - vec3f(0.42, -0.5 + 0.3 * b.seat.x, 0.16)) - 0.4, 0.22);
+    d = glob_melt(d, length((t - vec3f(-0.5, -0.2 - 0.5 * b.seat.y, -0.12)) * vec3f(1.0, 0.7, 2.0)) - 0.3, 0.2);
+  }
   if (l.wobble > 0.0) {
     let w = sin(p * 4.2 + b.sway);
     d += 0.055 * l.wobble * (w.x * w.y + w.y * w.z + w.z * w.x);
   }
   if (l.lump > 0.0 && d < 0.8) {
     let t = glob_turned(p, b.axis, b.turn);
-    let n = textureSampleLevel(cloud_noise, linear_repeat, t * 0.13 + b.seat, 0.0).rg;
+    let n = textureSampleLevel(cloud_noise, linear_repeat, t * select(0.13, 0.21, l.bone > 0.0) + b.seat,
+                               0.0).rg;
     d += l.lump * ((0.52 - n.r) * 1.9 + (0.5 - n.g) * 0.55);
     d *= 0.75;
     if (l.bone > 0.0) {

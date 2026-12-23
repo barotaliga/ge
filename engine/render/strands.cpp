@@ -21,12 +21,12 @@ namespace {
 
 using BU = wgpu::BufferUsage;
 
-constexpr int kMaxLooks = 12;
+constexpr int kMaxLooks = 13;
 constexpr double kGapM = 6, kGapS = 0.25;
 constexpr double kPaceS = 0.04;  // s: a thing's pace is evened out over this
 constexpr double kEpochS = 900;  // render/strikes.cpp's: a float's ages stay exact
 constexpr uint32_t kGasVerts = 6;
-constexpr uint32_t kBubbleVerts = 6 * 6;  // up to six a node
+constexpr uint32_t kBubbleVerts = 6 * 6;  // up to six a node; the fizz's vertices come after them
 
 // strands.wgsl's Look, a vec4 a row.
 struct GpuLook {
@@ -267,6 +267,18 @@ bool lay_strand(Strands& s, uint32_t id, const StrandPoint& p) {
   for (int k = 0; k < 3; ++k) rest += (p.at[k] - f->at[k]) * (p.at[k] - f->at[k]);
   rest = look.every_s > 0 ? (p.t_s - f->t_s) * seep_mps(look) : std::sqrt(rest);
   GpuStrandNode n = make_node(s, *f, p.at, p.t_s, f->along + rest, p, way);
+  if (look.rest_s > 0 && f->head != kStrandNone && p.t_s - f->t_s > double{look.rest_s}) {
+    // It lies still, or nearly: what rode on it stays here all the same.
+    n.serial = f->head;
+    node_of(s, f->head) = n;
+    s.moved.push_back(f->head);
+    f->held = f->head;
+    f->head = kStrandNone;
+    f->along += rest;
+    for (int k = 0; k < 3; ++k) f->at[k] = p.at[k];
+    f->t_s = p.t_s;
+    n = make_node(s, *f, p.at, p.t_s, f->along, p, way);
+  }
   if (f->head == kStrandNone) {
     f->head = push_node(s, n);
   } else {
@@ -380,6 +392,16 @@ void draw_strands(const Strands& s, const gpu::PipelineSet& pipelines, OverPass&
   }
   pass.SetPipeline(pipelines.render(s.gas));
   run(kGasVerts, s.from, s.added);
+  // The fizz of every fuse still laid, one draw each: there are never many.
+  bool set = false;
+  for (const Strands::Flying& f : s.flying) {
+    if (f.id == 0 || f.head == kStrandNone || strand_looks()[f.look].fizz == 0) continue;
+    if (!set) pass.SetPipeline(pipelines.render(s.bubbles));
+    set = true;
+    const uint32_t sparks = std::min(strand_looks()[f.look].fizz, kStrandFizz);
+    pass.Draw(6 * (sparks + 1), 1, kBubbleVerts, f.head % s.settings.capacity);
+    ++over.rec.current().draws;
+  }
 }
 
 }  // namespace ge::render

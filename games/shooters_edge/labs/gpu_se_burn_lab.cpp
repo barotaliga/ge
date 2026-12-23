@@ -474,7 +474,7 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
   const gl::Picture later = grab();
   lab.metric(std::string(name) + ".air.wavers-share", changed_share(air, later), "ratio",
              gl::Det::measured);
-  const std::string air_what = kind == kLava ? "the heat haze over the melt and its thin soot"
+  const std::string air_what = kind == kLava ? "the heat haze over the melt and its smoke"
                                              : "the acid fumes hanging over it";
   lab.shot({std::string(name) + "-air-off", std::string(name) + " on " + map_name + ", still air",
             "Across the pool from 1.6 m over it, 6 to 9 m off, r_heathaze 0 and r_fumes 0: the "

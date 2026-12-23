@@ -27,14 +27,13 @@ constexpr uint32_t kSigns = 32;
 ba::MeshRoom RtcwSignsDrawn::room() { return {kSigns, kSigns * 4, kSigns * 6, 0}; }
 
 void RtcwSignsDrawn::read(const ThingsRead& r, gc::RtcwRelease release) {
-  release_ = release;
   const auto keep = [this, &r](const std::string& name) {
     if (!materials_.contains(name))
       materials_[name] = ba::add_entity_material(*r.scene, *r.book, *r.pictures, name);
   };
-  for (const char* name : kRtcwSignPictures) keep(name);
+  for (size_t n = 0; n < kRtcwSignCalls; ++n) keep(kRtcwSigns[n].picture);
   if (release == gc::RtcwRelease::kSingle) return;
-  keep(kRtcwDocuments);
+  keep(kRtcwSigns[kRtcwSignDocuments].picture);
   keep("sprites/voiceChat");
   const auto open = [&r](const std::string& name, std::string& text) {
     std::vector<uint8_t> store;
@@ -58,7 +57,7 @@ void RtcwSignsDrawn::add(g3::MeshList& list, const RtcwScene& scene, const RtcwG
     if (room == 0 || material == materials_.end() || material->second == g3::kNoMaterial) return;
     --room;
     float corners[4][3];
-    rtcw_sign_corners(sign, body.origin, eye, release_, corners);
+    rtcw_sign_corners(sign, body.origin, eye, corners);
     ba::PlacedMesh mesh;
     mesh.material = material->second;
     mesh.shown = body.own ? 2 : 0;

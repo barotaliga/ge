@@ -324,11 +324,13 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const bool any = picture.ce.textures || picture.ce.rebake || picture.ce.models;
   std::filesystem::path cache = any ? content_cache(files) : std::filesystem::path{};
   // The map's light rebaked into the cache too (r_rebake: its lightmaps stage; the modern look adds
-  // its bounce under the live lights), on a thread of its own: taken once the map is read.
+  // its bounce under the live lights), on a thread of its own: taken once the map is read. Nobody
+  // sees it under the living light, so it is not read there.
   const bool modern = look::look_of(picture) != look::Look::classic;
   const int sources = modern ? int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0))) : 0;
   std::future<CachedLight> rebake;
-  if (picture.ce.rebake && !cache.empty())
+  if (picture.ce.rebake && !cache.empty() &&
+      !living_wanted(look::look_of(picture), map.file, picture))
     rebake = std::async(std::launch::async, cached_light, cache, map.name, sources >= 2);
   // The models first: their enhanced skins unpack beside the map's read (finish_models below).
   part.begin(read_zone(5));

@@ -12,7 +12,7 @@ struct LabBlock {
   mode: u32,  // 0 the picture, 1 the light alone, 2 the old lightmap, 3 the lightmap alone
   bump: f32,
   bright: f32,
-  turn: f32,
+  open_sky: f32,  // 1: the sky faces are holes, the frame's sky behind them
 }
 @group(1) @binding(0) var<uniform> lab: LabBlock;
 @group(1) @binding(1) var old_light: texture_2d<f32>;
@@ -82,6 +82,9 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   out.motion = vec4f(0.0);
   var shown = vec3f(0.0);
   if (skin.stuff == 3u) {
+    if (lab.open_sky > 0.0) {
+      discard;
+    }
     shown = skin.mean.rgb * 0.5;
   } else if (skin.stuff == 2u) {
     shown = texel.rgb * 2.2;
@@ -106,7 +109,8 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     }
     shown += texel.rgb * texel.a * 1.5 * f32(lab.mode == 0u || lab.mode == 2u);
   }
-  out.colour = vec4f(shown * lab.bright * white_luminance(), 1.0);
+  out.colour = vec4f(local_fog(shown * lab.bright * white_luminance(),
+                               in.position.xy * frame.size.zw, length(in.at - frame.eye.xyz)), 1.0);
   return out;
 }
 
