@@ -664,7 +664,8 @@ void run(gl::Lab& lab) {
         if (m.sky.white_cd > 0 && std::abs(white / m.sky.white_cd - 1) > 0.15)
           lab.fail("--skies: " + name + " is keyed to a white of " + ls::fixed(white, 1) +
                        " cd/m2, not its " + ls::fixed(m.sky.white_cd, 1),
-                   "Set SkyMood::white (brush/app/sky_moods.cpp) to what this lab measures.");
+                   "next: set its SkyMood::white (kits/brush/app/sky_moods.cpp) to what this lab "
+                   "measures");
       }
       m.sky = picked;
       lab.shot({v.id + "-skies",
