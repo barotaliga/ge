@@ -71,6 +71,13 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
 // thing of colour c shows c times it. The moment's lights are the caller's.
 void living_at(const ge::brush::app::BspLiving& world, const double at[3], const double* normal,
                float light[3]);
+// THE MOMENT'S LIGHTS ON SMOKE: adds to `light` (living_at's) what each of `guests` in sight gives
+// a ball of smoke `ball_m` through at `at` (engine metres), so a gun's flash or a second blast
+// lights what already hangs there. One nearer than `own_m` may be the smoke's own fire, which
+// its shader has: it counts by `own_share`, 0 (left out) to 1.
+void guests_on_smoke(const ge::brush::app::BspLiving& world,
+                     std::span<const ge::bake::Light> guests, const double at[3], double ball_m,
+                     double own_m, double own_share, float light[3]);
 // THE HELD WEAPON at `gun` (engine metres): the light all round it into `probe`, and the lamps it
 // sees most of into `lamps`, each giving the gun what it gives a figure there. The moment's lights
 // are the caller's. `kept` carries it between the frames; it stands for one world's.

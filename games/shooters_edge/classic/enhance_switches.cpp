@@ -28,7 +28,8 @@ const SwitchSpec kSwitches[] = {
     {"scr_upscale", "TEXTURES", "ENHANCED 2D ART",
      "The status bar, the menus and the font upscaled. Off: the pack's own pixels.", &S::pictures},
     {"r_rebake", "LIGHT", "REBAKED LIGHT",
-     "The light bounces off the walls, coloured by them, worked out again. Off: the pack's light.",
+     "The light bounces off the walls, coloured by them, worked out again. It is seen only with "
+     "r_living 0. Off: the pack's light.",
      &S::rebake},
     {"r_flicker", "LIGHT", "LIVE LIGHTS",
      "Flames' light wavers with their fire and flickering lights glide. Off: steady flames and "
@@ -229,7 +230,7 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
       {"r_wade", "r_burning"},
       {"r_flicker", "r_flames"},
       {"r_parallax", "r_relief r_textures_upscale"},
-      {"r_rebake", "r_loadlit"},
+      {"r_rebake", "r_living r_loadlit"},
       {"r_respawns", "r_itempulse"},
       {"r_shells", "r_hits"},
       {"r_wind", "r_flames r_bonfires"},
