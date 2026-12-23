@@ -28,6 +28,6 @@ sends and ours did not:
 | `mp_sub` | 74703 | 6640 | 0 | 0 |
 | `mp_village` | 219988 | 12522 | 0 | 0 |
 
-Quake III Arena, all 36 maps of its packs: 892182 pairs, 71131 missing before on 20 maps (`q3dm11`,
+Quake III Arena, all 36 maps of its packs: 892182 pairs, 71131 missing before on 17 maps (`q3dm11`,
 `q3dm12` and `q3ctf3` the most), none now, and none sent that the original leaves out. No lab's digest
 moved: their halls are smaller than sixteen clusters.
