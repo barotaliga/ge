@@ -27,7 +27,7 @@ plugin's layout and rules.
 - **Moving:** `nav` (floor nodes and links proven by `player_move`), `nav_field`, `nav_gaps`,
   `nav_script`, `swim`, `jump_finder`; the pilot (`pilot.hpp`, its parts `pilot_*`, the
   movers, the gaps, the recipes), `look_ahead`, `brink`, `escape`, `circle_jump`, `idle`.
-- **A way with nothing made ready** (M77df, M77dl): `way` (`WaySearch`: the quickest way over the
+- **A way with nothing made ready** (M77df, M77dl, M77gd): `way` (`WaySearch`: the quickest way over the
   level as it stands, with goals of its own for cover and a clear shot; `way_barred`: what shuts a
   place off), `way_level` (what a game hands in: `WayWalker` the body, `WayLevel` a sweep, liquids,
   zones, carries, things that move), `way_look` with `way_leap`, `way_ladder` and `way_water` (the

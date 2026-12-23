@@ -4,7 +4,8 @@
 //
 // PLACES stand in columns `kWayCell` across, mostly at a column's middle; one may stand off it (in
 // a gap the middle does not fit), so a column holds a list. A place is known again when it lies
-// within `kWaySame` across and `kWaySameUp` in height (`kWaySameWet` in the water).
+// within `kWaySame` across and `kWaySameUp` in height (`kWaySameWet` in the water; a spot in the
+// water he must hold to exactly, only within `kWaySameTight`).
 //
 // FORGETTING. Each place looked round from keeps the box of everything that was swept for it. When
 // a thing moves, `watch` drops what was felt through where it was and where it is now, and nothing
@@ -33,6 +34,7 @@ namespace ge::shooterbots {
 
 inline constexpr float kWayCell = 16;
 inline constexpr float kWaySame = 1.5f, kWaySameUp = 9, kWaySameWet = 13;
+inline constexpr float kWaySameTight = 0.5f;
 
 // How a leg is gone.
 enum class WayGait : uint8_t {

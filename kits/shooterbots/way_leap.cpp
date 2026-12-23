@@ -48,9 +48,9 @@ bool WayLook::fly(Vec3f dir, float speed) {
       Vec3f rest = at;
       rest.z = std::max(at.z, top_of_water(at + Vec3f{0, 0, body_.waist}, top + body_.maxs.z));
       if (!fits(rest, WayPose::stand)) rest = at;
-      add(rest, marks_at(rest, WayPose::stand), WayGait::leap, gone + kSpareLeap, 0, p_.at);
-      if (!legs_.empty() && legs_.back().gait == WayGait::leap && legs_.back().speed == 0)
-        legs_.back().speed = speed;
+      if (WayLeg* leg =
+              add(rest, marks_at(rest, WayPose::stand), WayGait::leap, gone + kSpareLeap, 0, p_.at))
+        leg->speed = speed;
       return true;
     }
     if (end.free()) continue;
@@ -85,10 +85,10 @@ bool WayLook::fly(Vec3f dir, float speed) {
     if (!down.free() && !down.inside && down.normal.z >= body_.floor && has_middle(down.at))
       at = down.at;
   }
-  const size_t before = legs_.size();
-  add(at, marks_at(at, WayPose::stand), WayGait::leap,
-      gone + kSpareLeap * (0.5f + speed / body_.run), body_.fall_harm(top - at.z), p_.at);
-  if (legs_.size() > before) legs_.back().speed = speed;
+  if (WayLeg* leg =
+          add(at, marks_at(at, WayPose::stand), WayGait::leap,
+              gone + kSpareLeap * (0.5f + speed / body_.run), body_.fall_harm(top - at.z), p_.at))
+    leg->speed = speed;
   return true;
 }
 
