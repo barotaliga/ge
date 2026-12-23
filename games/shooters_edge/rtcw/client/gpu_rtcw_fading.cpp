@@ -101,6 +101,7 @@ g3::ModelLook RtcwFading::look_of(const ThingsRead& r, const g3::LodModel& model
   g3::ModelLook look;
   for (const auto& level : model.levels) {
     std::vector<std::string> worn;
+    worn.reserve(level.surfaces.size());
     for (const ge::morph::Surface& surface : level.surfaces)
       worn.emplace_back(ge::morph::surface_material(surface, skin, 0));
     look.rows.push_back(rows_of(r, worn));
