@@ -19,22 +19,12 @@ namespace key = ge::input::key;
 constexpr uint16_t kA = 4, kD = 7, kS = 22, kV = 25, kW = 26;
 constexpr uint16_t kLeftCommand = 227, kRightCtrl = 228, kRightCommand = 231;
 
-void append(std::string& out, uint32_t cp) {
-  if (cp < 0x80) {
-    out += static_cast<char>(cp);
-  } else if (cp < 0x800) {
-    out += static_cast<char>(0xC0 | (cp >> 6));
-    out += static_cast<char>(0x80 | (cp & 0x3F));
-  } else if (cp < 0x10000) {
-    out += static_cast<char>(0xE0 | (cp >> 12));
-    out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-    out += static_cast<char>(0x80 | (cp & 0x3F));
-  } else {
-    out += static_cast<char>(0xF0 | (cp >> 18));
-    out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
-    out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-    out += static_cast<char>(0x80 | (cp & 0x3F));
-  }
+// One letter in UTF-8: a lead byte that says how many follow, then six bits of it a byte.
+void append(std::string& out, uint32_t letter) {
+  constexpr uint8_t kLead[] = {0x00, 0xC0, 0xE0, 0xF0};
+  int after = (letter > 0x7F) + (letter > 0x7FF) + (letter > 0xFFFF);
+  out += static_cast<char>(kLead[after] | (letter >> (6 * after)));
+  while (after-- > 0) out += static_cast<char>(0x80 | ((letter >> (6 * after)) & 0x3F));
 }
 
 void drop_last(std::string& out) {

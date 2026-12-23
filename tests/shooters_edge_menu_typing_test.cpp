@@ -48,6 +48,16 @@ TEST(letters_go_into_the_row_and_move_nothing) {
   CHECK(!slow.erase && slow.typed == "a");
 }
 
+TEST(letters_of_every_length_are_utf8) {
+  in::Queue q;
+  in::InputState held;
+  q.events = {letter(0x7F),   letter(0x80),    letter(0x7FF),  letter(0x800),
+              letter(0xFFFF), letter(0x10000), letter(0x1F600)};
+  MenuInput mi;
+  shooters_edge::client::type_in_row(q, held, {}, mi);
+  CHECK(mi.typed == "\x7F\xC2\x80\xDF\xBF\xE0\xA0\x80\xEF\xBF\xBF\xF0\x90\x80\x80\xF0\x9F\x98\x80");
+}
+
 TEST(a_paste_is_one_line) {
   in::Queue q;
   in::InputState held;
