@@ -92,6 +92,7 @@ struct Game {
   // Classic remix on a dedicated server (client/remix_dedicated.hpp): the other game's files the
   // maps are read through while the cr_ rules turn it on.
   cl::RemixFiles remix;
+  cl::RunningRemix remix_run;  // the cr_ rules as the map played took them
   std::shared_ptr<cl::LoadedMap> map;
   sv::RulesRunner rules;
   Q2NetConfig cfg;

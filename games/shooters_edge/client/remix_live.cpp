@@ -128,6 +128,15 @@ std::vector<std::string> changed_lines(
   return out;
 }
 
+std::vector<std::string> settings_first_set(std::span<const std::string> had,
+                                            std::span<const std::string> has) {
+  std::vector<std::string> out;
+  for (const std::string& line : has)
+    if (Line set = line_of(line); !set.info && last_line(had, set) == nullptr)
+      out.push_back(std::move(set.name));
+  return out;
+}
+
 std::vector<std::string> listen_remix_lines(const Listen& l) {
   const bool mod =
       l.host != nullptr && (l.host->module != nullptr || !l.host->native_library.empty());
@@ -154,12 +163,9 @@ void listen_remix(Listen& l) {
     return v != nullptr ? v->fallback : std::string();
   };
   const std::vector<std::string> lines = changed_lines(l.remix_on, has, l.opt.console, value_of);
-  for (const std::string& line : has) {  // what the match had, to go back to
-    const Line set = line_of(line);
-    if (set.info || last_line(l.remix_on, set) != nullptr) continue;
-    if (const ge::console::Cvar* v = l.server->cvars.find(set.name); v != nullptr)
-      l.before_remix[set.name] = v->value;
-  }
+  for (const std::string& name : settings_first_set(l.remix_on, has))  // to go back to
+    if (const ge::console::Cvar* v = l.server->cvars.find(name); v != nullptr)
+      l.before_remix[name] = v->value;
   for (const std::string& line : lines) l.rules->console(line);
   l.remix_on = std::move(has);
   if (l.host == nullptr) return;

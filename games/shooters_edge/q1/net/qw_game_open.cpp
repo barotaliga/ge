@@ -113,6 +113,24 @@ const std::vector<gs::GameRule>& all_rules() {
   return rules;
 }
 
+// Whether the rules can take `value` for `rule`: a number, in its bounds, for all but those that
+// hold text. False with why in `error`.
+bool rule_fits(const std::string& rule, const std::string& value, std::string& error) {
+  const std::string where = " (--explain=" + rule + " shows where it was set)";
+  sh::ServerSettings check;
+  if (sh::find_setting(rule) && !sh::set_setting(check, rule, value, error)) {
+    error += where;
+    return false;
+  }
+  if (rule == "sv_aimhelp_allow" || rule == "sv_aimhelp_deny" || rule == "sv_playermove")
+    return true;
+  char* end = nullptr;
+  std::strtod(value.c_str(), &end);
+  if (end != value.c_str() && *end == '\0') return true;
+  error = rule + " \"" + value + "\" is not a number" + where;
+  return false;
+}
+
 // A file of the game's search path, for a compiled module's reads.
 bool read_game_file(void* ctx, const std::string& name, std::vector<uint8_t>& bytes) {
   const auto& files = *static_cast<const cl::SearchPath*>(ctx);
@@ -262,23 +280,12 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
       rules.console("sv_maxrate \"" + value + "\"");
     if (value.empty() || is_endpoint_rule(rule) || cl::is_remix_rule(rule)) continue;
     if (rule == "dmflags" && !brushes) continue;  // Quake II's alone
-    sh::ServerSettings check;
-    if (sh::find_setting(rule) && !sh::set_setting(check, rule, value, error)) {
-      error.append(" (--explain=").append(rule).append(" shows where it was set)");
-      return false;
-    }
-    char* end = nullptr;
-    std::strtod(value.c_str(), &end);  // every rule is a number but the aim help's lists
+    if (!rule_fits(rule, value, error)) return false;
     std::string line = rule;
     line.append(" \"").append(value).append("\"");
     // Quake II's rules keep their own few settings and leave the rest of a mod's alone.
-    const bool taken = rules.console(line) || brushes;
-    const bool text =
-        rule == "sv_aimhelp_allow" || rule == "sv_aimhelp_deny" || rule == "sv_playermove";
-    if ((!text && (end == value.c_str() || *end != '\0')) || !taken) {
-      error = line;
-      error.append(" is not a number (--explain=");
-      error.append(rule).append(" shows where it was set)");
+    if (!rules.console(line) && !brushes) {
+      error = line + " is no setting of these rules (--explain=" + rule + " shows where it was set)";
       return false;
     }
   }
@@ -457,8 +464,11 @@ void* create(const gs::ServerConfig& c, std::string& error) {
       return nullptr;
     }
     if (!mod.empty()) g->cfg.gamedir = mod;  // serverdata names it: a client mounts the mod too
-    g->remix_said = cl::open_server_remix(g->remix, c.rules, "q1", c.root, folder,
-                                          !g->module.empty() || !g->native_library.empty());
+    g->remix_run.played = "q1";
+    g->remix_run.root = c.root;
+    g->remix_run.game = folder;
+    g->remix_run.mod_rules = !g->module.empty() || !g->native_library.empty();
+    g->remix_said = cl::remix_map_starts(g->remix, g->remix_run, c.rules);
     if (!cl::archive_paths(g->files()).empty()) {
       const profiles::GameProfile& game = profiles::q1_game();
       g->info_lines = profiles::item_name_lines(game.tables.names);
@@ -468,6 +478,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     }
   }
   if (!open_map(*g, c.map, g->map, g->rules, error)) return nullptr;
+  g->remix_run.on = cl::server_remix_lines(g->remix);
   if (!g->remix_said.empty()) g->rules->console.push_back(g->remix_said);
   if (!open_room(*g, error)) return nullptr;
   g->vote.settings = gs::vote_settings(c);

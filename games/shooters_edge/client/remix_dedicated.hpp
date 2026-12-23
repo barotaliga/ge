@@ -29,6 +29,7 @@
 #include <string_view>
 #include <vector>
 
+#include "console/cvar.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/client/remix.hpp"
 
@@ -50,6 +51,40 @@ RemixSettings remix_of_rules(const std::map<std::string, std::string>& rules);
 std::string open_server_remix(RemixFiles& r, const std::map<std::string, std::string>& rules,
                               std::string_view played, const std::string& root,
                               const std::string& game, bool mod_rules);
+
+// THE CR_ RULES OF A SERVER THAT RUNS. Every map starts with the rules as they stand
+// (`remix_map_starts`); one changed during a map applies at once as far as the window's own match
+// would take it (client/remix_live.hpp), the rest said to wait (`remix_rules_moved`).
+struct RunningRemix {
+  std::string played, root, game;  // as `open_server_remix` takes them
+  bool mod_rules = false;
+  std::map<std::string, std::string> opened;  // the rules the files were last opened by
+  RemixSettings taken, seen;                  // as the map played started, and as last looked at
+  bool installs_said = false;                 // the console was told an install moved
+  std::vector<std::string> on;                // the remix's lines the running rules hold
+  std::map<std::string, std::string> before;  // what the settings those lines set had been
+  bool began = false;                         // a map was read: `cr_bots` stays what it was then,
+  std::string bots;                           // the guests' seats being made as the server starts
+};
+
+// A map is about to be read with the server's `rules`: the remix opened again when they moved
+// since it last was. The console's line, "" when nothing moved.
+std::string remix_map_starts(RemixFiles& r, RunningRemix& s,
+                             const std::map<std::string, std::string>& rules);
+
+// The lines that bring rules that hold `s.on` to the remix as it is now (a game whose rules live
+// through its maps), and `s.on` with them. `cvars`: the running rules' settings; a setting one of
+// the server's own `rules` names is left alone.
+std::vector<std::string> remix_lines_now(const RemixFiles& r, RunningRemix& s,
+                                         const std::map<std::string, std::string>& rules,
+                                         const ge::console::Cvars& cvars);
+
+// The server's `rules` moved while a map is played: what applies at once dressed, the lines for the
+// running rules returned; `said` takes the console's lines (why it stays off, what waits).
+std::vector<std::string> remix_rules_moved(RemixFiles& r, RunningRemix& s,
+                                           const std::map<std::string, std::string>& rules,
+                                           const ge::console::Cvars& cvars,
+                                           std::vector<std::string>& said);
 
 // The install of the game `id` the server's rules name (its `fs_basedir_<id>`, `~` and a
 // relative folder resolved from the folder the server runs in): "" when none, or `id` is "".

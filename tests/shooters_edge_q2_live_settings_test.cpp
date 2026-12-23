@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "brush/write.hpp"
@@ -124,5 +125,43 @@ TEST(the_console_s_sv_cheats_is_a_quake_ii_server_s_cheats) {
   CHECK(cn::q2_game().console(s.state, "map hall"));
   for (int i = 0; i < 40; i++) sv::server_frame(s);
   CHECK(!g.rules->cvars.cheats());
+  sv::server_close(s);
+}
+
+// The game's own names for the server's settings, as its server.cfg files write them.
+TEST(quake_ii_s_own_names_set_the_server_s_settings) {
+  const sv::ServerGame game = cn::q2_game();
+  for (const auto& [name, setting] : {std::pair<std::string, std::string>{"password", "sv_password"},
+                                      {"hostname", "sv_hostname"},
+                                      {"maxclients", "sv_maxclients"},
+                                      {"timeout", "sv_timeout"},
+                                      {"cheats", "sv_cheats"}}) {
+    bool found = false;
+    for (int i = 0; i < game.name_count; i++)
+      found = found || (game.names[i].name == name && game.names[i].setting == setting);
+    CHECK_MSG(found, name);
+  }
+}
+
+// What only a start takes is said on the console of a server that runs.
+TEST(a_quake_ii_server_says_what_waits_for_its_next_start) {
+  sv::ServerConfig c;
+  c.root = hall_folder();
+  c.map = "hall";
+  gn::SimNetwork net = gn::make_sim_network(3, gn::LinkConditions{});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, cn::kPortQ2));
+  sv::Server s;
+  std::string error;
+  CHECK_MSG(sv::server_open(s, cn::q2_game(), c, &port, nullptr, error), error);
+  if (s.state == nullptr) return;
+  c.rules["sv_protocol"] = "native";
+  CHECK_MSG(q2::configured(s.state, c, error), error);
+  std::vector<std::string> said;
+  cn::q2_game().console_lines(s.state, said);
+  bool told = false;
+  for (const std::string& line : said)
+    told = told || line == "sv_protocol takes effect when the server starts again.";
+  CHECK(told);
   sv::server_close(s);
 }

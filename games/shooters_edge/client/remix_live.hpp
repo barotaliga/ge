@@ -71,6 +71,11 @@ std::vector<std::string> changed_lines(
     std::span<const std::string> own,
     const std::function<std::string(const std::string& name)>& value_of);
 
+// The settings the lines `has` set that those of `had` did not: their values are the match's own
+// until the lines run.
+std::vector<std::string> settings_first_set(std::span<const std::string> had,
+                                            std::span<const std::string> has);
+
 // The remix lines the listen's options hold for the rules it plays: the worn arsenal and physics
 // (over a mod's own rules, `cr_over_mods`' physics alone), then the server info that tells them.
 std::vector<std::string> listen_remix_lines(const Listen& l);

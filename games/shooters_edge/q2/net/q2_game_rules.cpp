@@ -269,6 +269,11 @@ constexpr gs::GameMeta kMetas[] = {
 };
 
 constexpr gs::SettingName kSettingNames[] = {
+    {"hostname", "sv_hostname"},
+    {"maxclients", "sv_maxclients"},
+    {"password", "sv_password"},
+    {"timeout", "sv_timeout"},
+    {"cheats", "sv_cheats"},
     {"allow_download", "sv_download"},
     {"allow_download_players", "sv_download_players"},
     {"allow_download_models", "sv_download_models"},

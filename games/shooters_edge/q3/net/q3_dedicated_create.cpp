@@ -128,6 +128,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
       g->cvars.set(name, value, con::Source::local);
   // A name nobody registered is kept as the config's own: `vstr` runs such a setting's text.
   for (const auto& [name, value] : c.created) g->cvars.set(name, value, con::Source::local, true);
+  take_remix_words(*g);
   g->cvars.apply_latched();
   set.dedicated = true;
   if (const auto it = c.rules.find("cheats"); it != c.rules.end())

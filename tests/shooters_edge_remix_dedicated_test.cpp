@@ -23,7 +23,9 @@
 #include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/net/qw_game_internal.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
+#include "shooters_edge/q2/net/q2_game_internal.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
@@ -196,5 +198,110 @@ TEST(sesv_q2_plays_quake_s_map_on_quake_ii_s_rules) {
   s.game->fill_status(s.state, st);
   CHECK_MSG(st.map == "halls", st.map);
   for (int f = 0; f < 20; f++) gs::server_frame(s);
+  gs::server_close(s);
+}
+
+namespace {
+
+// The value of a setting the running rules hold.
+std::string held(const ge::console::Cvars& cvars, const char* name) {
+  const ge::console::Cvar* v = cvars.find(name);
+  return v != nullptr ? v->value : "missing";
+}
+
+bool any(const std::vector<std::string>& lines, const char* part) {
+  for (const std::string& l : lines)
+    if (l.find(part) != std::string::npos) return true;
+  return false;
+}
+
+}  // namespace
+
+// The cr_ rules typed while Quake's server runs: the movement at once and back again, the items
+// with the next map, each said; the other game's map plays from then on.
+TEST(cr_rules_typed_on_a_running_quake_server_take_effect) {
+  namespace qw = shooters_edge::net::detail::qw_game;
+  const Installs in;
+  gs::ServerConfig c;
+  c.map = "halls";
+  c.maxclients = 4;
+  c.seed = 1;
+  c.root = in.q1.string();
+  c.rules = {{"fs_basedir_q2", in.q2.string()}};
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, 27500));
+  gs::Server s;
+  std::string error;
+  CHECK_MSG(gs::server_open(s, se::qw_game(), c, &port, nullptr, error), error);
+  if (s.state == nullptr) return;
+  qw::Game& g = qw::of(s.state);
+  std::vector<std::string> said;
+  const auto take = [&](const char* rule, const char* value) {
+    c.rules[rule] = value;
+    said.clear();
+    se::qw_game().console_lines(s.state, said);
+    said.clear();
+    CHECK_MSG(qw::configured(s.state, c, error), error);
+    se::qw_game().console_lines(s.state, said);
+  };
+  const std::string own_speed = held(g.rules->cvars, "sv_maxspeed");
+  take("cr_enabled", "1");
+  CHECK(any(said, "Classic remix is on"));
+  take("cr_physics", "q2");
+  CHECK_MSG(held(g.rules->cvars, "sv_maxspeed") == "300", held(g.rules->cvars, "sv_maxspeed"));
+  take("cr_items", "q2");
+  CHECK(any(said, "cr_items takes effect on the next map") && g.remix.worn == nullptr);
+  CHECK(se::qw_game().console(s.state, "map q2hall"));
+  for (int f = 0; f < 20; f++) gs::server_frame(s);
+  CHECK(g.map->name == "q2hall" && g.remix.worn != nullptr);
+  CHECK(held(g.rules->cvars, "sv_maxspeed") == "300");
+  take("cr_physics", "");
+  CHECK_MSG(held(g.rules->cvars, "sv_maxspeed") == own_speed, held(g.rules->cvars, "sv_maxspeed"));
+  // Off: this map goes on with its items, the next is the game's own.
+  take("cr_enabled", "0");
+  CHECK(se::qw_game().console(s.state, "map halls"));
+  for (int f = 0; f < 20; f++) gs::server_frame(s);
+  CHECK(g.map->name == "halls" && g.remix.worn == nullptr && !g.remix.state.on);
+  gs::server_close(s);
+}
+
+// The same on Quake II's server, whose rules live through its maps.
+TEST(cr_rules_typed_on_a_running_quake_ii_server_take_effect) {
+  namespace q2 = shooters_edge::net::detail::q2_game;
+  const Installs in;
+  gs::ServerConfig c;
+  c.map = "q2hall";
+  c.maxclients = 4;
+  c.seed = 1;
+  c.root = in.q2.string();
+  c.rules = {{"fs_basedir_q1", in.q1.string()}};
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, 27910));
+  gs::Server s;
+  std::string error;
+  CHECK_MSG(gs::server_open(s, se::q2_game(), c, &port, nullptr, error), error);
+  if (s.state == nullptr) return;
+  q2::Game& g = *static_cast<q2::Game*>(s.state);
+  const auto take = [&](const char* rule, const char* value) {
+    c.rules[rule] = value;
+    CHECK_MSG(q2::configured(s.state, c, error), error);
+  };
+  take("cr_enabled", "1");
+  take("cr_physics", "q1");
+  CHECK(held(g.rules->cvars, "sv_physics") == "q1");
+  take("cr_items", "q1");
+  CHECK(g.remix.looks == nullptr && g.remix.arms == nullptr);
+  CHECK(se::q2_game().console(s.state, "map halls"));
+  for (int f = 0; f < 20; f++) gs::server_frame(s);
+  CHECK(g.map->name == "halls" && g.remix.wears_items());
+  CHECK(held(g.rules->cvars, "sv_wear") == "q1" && held(g.rules->cvars, "sv_physics") == "q1");
+  take("cr_enabled", "0");
+  CHECK(held(g.rules->cvars, "sv_physics").empty());
+  CHECK(se::q2_game().console(s.state, "map q2hall"));
+  for (int f = 0; f < 20; f++) gs::server_frame(s);
+  CHECK(g.map->name == "q2hall" && !g.remix.wears_items());
+  CHECK(held(g.rules->cvars, "sv_wear").empty());
   gs::server_close(s);
 }

@@ -36,6 +36,30 @@ void bind_other_games(Game& g) {
                 .values = "1: played (the default); 0: their base games' maps alone",
                 .related = "cr_enabled"},
                &g.remix_packs);
+  constexpr const char* kValues =
+      "\"\": this game's own (the default); q1: Quake's; q2: Quake II's";
+  constexpr con::CvarSpec kWords[] = {
+      {.name = "cr_items",
+       .help = "Whose weapons the players fire while cr_enabled is on, from the next map: sets "
+               "sv_wear.",
+       .related = "cr_enabled cr_physics sv_wear"},
+      {.name = "cr_physics",
+       .help = "Whose movement the players run, jump and strafe with while cr_enabled is on: sets "
+               "sv_physics.",
+       .related = "cr_enabled cr_items sv_physics"},
+      {.name = "cr_player_collision",
+       .help = "Whose boxes the players stand and crouch in while cr_enabled is on, from the next "
+               "map: sets sv_body.",
+       .related = "cr_enabled cr_physics sv_body"}};
+  for (size_t i = 0; i < std::size(kWords); i++)
+    g.cvars.bind({.name = kWords[i].name,
+                  .fallback = "",
+                  .flags = con::kServer,
+                  .help = kWords[i].help,
+                  .kind = con::CvarKind::text,
+                  .values = kValues,
+                  .related = kWords[i].related},
+                 &g.remix_words[i]);
   for (size_t i = 0; i < std::size(g.installs); i++) {
     const std::string id = i == 0 ? "q1" : "q2";
     g.cvars.bind({.name = client::basedir_setting(id),
@@ -47,6 +71,21 @@ void bind_other_games(Game& g) {
                   .values = "\"\": none (the default); FOLDER: that install",
                   .related = "cr_enabled"},
                  &g.installs[i]);
+  }
+}
+
+// The remix's words as they stand put into the settings the rules read, each when it moves: a value
+// set by the rules' own name holds until then.
+void take_remix_words(Game& g, bool in_map) {
+  constexpr const char* kTold[] = {"sv_wear", "sv_physics", "sv_body"};
+  constexpr const char* kNames[] = {"cr_items", "cr_physics", "cr_player_collision"};
+  for (size_t i = 0; i < std::size(kTold); i++) {
+    const std::string now = g.remix && g.remix_words[i] != "q3" ? g.remix_words[i] : "";
+    if (now == g.remix_worn[i]) continue;
+    g.remix_worn[i] = now;
+    g.cvars.set(kTold[i], now, con::Source::local);
+    if (in_map && i != 1)
+      g.said.push_back(std::string(kNames[i]) + " takes effect on the next map.");
   }
 }
 

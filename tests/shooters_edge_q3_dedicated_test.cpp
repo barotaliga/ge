@@ -1117,10 +1117,23 @@ TEST(another_games_map_is_served_with_classic_remix_on) {
   CHECK_MSG(ge::gen3::packet_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo],
                                         "cr_enabled") == "1",
             t.printed);
+  // The remix's words: the movement at once, the weapons and the bodies with the next map.
+  CHECK(t.type("cr_physics q2") && t.type("cr_items q1") && t.type("cr_player_collision q1"));
+  t.run(0.5);
+  CHECK(t.serve().game->set.physics == "q2" && t.serve().game->set.wear == nullptr);
+  CHECK_MSG(t.printed.find("cr_items takes effect on the next map.") != std::string::npos,
+            t.printed);
+  CHECK(t.type("map hall"));
+  t.run(3);
+  CHECK(t.serve().game->set.wear != nullptr && t.serve().game->set.body != nullptr);
+  CHECK(t.type("cr_enabled 0"));
+  t.run(0.5);
+  CHECK(t.serve().game->set.physics.empty());
   // Back on a map of its own, nothing is remixed.
   CHECK(t.type("map yard"));
   t.run(3);
   CHECK(t.told_map() == "yard" && !t.serve().game->set.remixed);
+  CHECK(t.serve().game->set.wear == nullptr && t.serve().game->set.body == nullptr);
   gs::server_close(t.server);
   fs::remove_all(root);
 }

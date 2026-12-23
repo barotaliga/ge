@@ -100,6 +100,9 @@ struct Game {
   std::string fault_told;                  // the rules' fault the core was told of
   ge::gen3::ToldMasters masters;           // gen3/masters.hpp
   bool remix = false, remix_packs = true;  // cr_enabled, cr_expansions (`installs` below)
+  // `cr_items`, `cr_physics` and `cr_player_collision`: the remix's words for `sv_wear`,
+  // `sv_physics` and `sv_body`, which they set while `cr_enabled` is on (`take_remix_words`).
+  std::string remix_words[3], remix_worn[3];
   bool single_player = false;  // ui_singlePlayerActive: no challenge and no info ask answered
   // `set.map_start` is due from the line that began a match until the level's first pass.
   bool map_start_due = false;
@@ -136,6 +139,7 @@ struct Game {
 
 // The games whose maps are played beside this one's while classic remix is on.
 std::vector<client::KnownGame> other_games(const Game& g);
+void take_remix_words(Game& g, bool in_map = false);
 
 // The game's files as the rules and their bots read them, each name read kept for the level's
 // packs (`tell_packs`). While classic remix is on, a map file they lack is the other game's that
