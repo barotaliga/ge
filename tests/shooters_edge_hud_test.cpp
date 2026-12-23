@@ -19,6 +19,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "console/words.hpp"
 #include "hud/layout.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/hud/art.hpp"
@@ -128,6 +129,19 @@ TEST(a_classic_game_opens_in_its_own_hud_and_the_shell_in_the_corners) {
   }
   con.cvars().drop_layer("game:q1");
   CHECK(hud.look == "modern");
+}
+
+TEST(a_game_that_only_draws_its_own_hud_says_so_in_the_help) {
+  se::Hud hud = se::make_hud();
+  ge::console::Console con;
+  se::add_cvars(con, hud);
+  ge::console::CvarLayer game(con.cvars(), "game:q2");
+  se::add_game_look(con.cvars(), "Quake II", true);
+  const ge::console::Cvar* look = con.cvars().find("hud_style");
+  std::vector<ge::console::ValueEntry> values;
+  CHECK(ge::console::parse_values(look->values, values));  // a table `help` can print
+  CHECK(values.size() == 2 && values[1].meaning.find("nothing changes here") != std::string::npos);
+  CHECK(ge::console::value_fits(*look, "compact"));  // kept for Quake, no complaint
 }
 
 TEST(hud_style_picks_a_look_and_only_its_elements_show) {
