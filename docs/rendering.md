@@ -1521,6 +1521,9 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
   was a frame ago takes the new place's lamps at once; one that walks fades from lamp to lamp.
 - **The view asks for less.** With one view in the frame, the moving lights ask fewer rays of the
   walls out of it (`prepare_relight`'s `seen`); a teleporter's view is a second one, so all are asked.
+- **A game's own lights** (a Quake III Arena gun's flash, its rockets, a quad's glow) are told as a
+  share of what the wall holds; as guests they are light of their own, that share of an ordinarily lit
+  wall (`guest_of`).
 - **Curved walls** have a sheet a triangle, which a shared vertex cannot say, so they are drawn after
   the flat ones from vertices of their own.
 - **What it replaces.** While it lights the map the lightmaps, the rebake, the figures' own shadow
@@ -1529,7 +1532,8 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 - **Until it is ready** the painted light shows; a map seen before is read from the cache.
 - **What suits a family** (`living_look`). A version 29 map's lights say how bright they are: the
   lamps alone decide (`r_living_mood` 0) at `r_living_bright` 2. In 38 and 46 maps they learn it from
-  the painted light (`Spec::learn` 0.03) with a mood of 1 at 2.4. Both settings are -1, "what suits",
+  the painted light (`Spec::learn` 0.03) with a mood of 1 at 4, where q2dm1 and
+  q3dm1 are as bright as in the painted light. Both settings are -1, "what suits",
   until the player types a number.
 
 ### Ray tracing (`render/trace.hpp`, M104)

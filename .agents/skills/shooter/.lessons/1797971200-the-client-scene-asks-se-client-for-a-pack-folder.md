@@ -10,4 +10,9 @@ concepts: [se-client, living-light, pictures, cache, debug-build]
   a before and after.
 - Monsters stand in the picture with `--progs=campaign` and a view beside a placed one.
 - The field is kept by its content (`default_cache_root()/living`), so the second run of a map
-  loads it in seconds. A change to the solver, the lamps or a colour makes a new key.
+  loads it in seconds. A change to the lamps or a colour makes a new key;
+  a change to the solver's code does not unless `kFieldVersion` was
+  raised, so delete the kept fields after one.
+- The gun is drawn only with `--hand=1`; `--weapon=N --fire=1 --fire-after=0` draws its flash.
+- `se-q3-world --things=1` stages a firing figure, a rocket and a quad: their lights warm the walls, so
+  compare it only with another `--things=1` picture, never with the bare map's.

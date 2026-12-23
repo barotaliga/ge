@@ -25,6 +25,9 @@ namespace {
 // bsp.wgsl's kDlightCoreM and kDlightMatchM.
 constexpr double kCoreM = 0.6;
 constexpr double kMatchM = 3;
+// A light given as a share of what a wall holds (DynamicLight::of_wall, how Quake III Arena's own
+// lights are told) is light of its own here: that share of an ordinarily lit wall's.
+constexpr double kPaintedWall = 0.35;
 // A moving light's own size, m: a rocket's flame, a muzzle's.
 constexpr double kGuestRadiusM = 0.08;
 // Two frames' lights this near each other are one light moving, m.
@@ -82,7 +85,7 @@ ge::bake::Light guest_of(const ba::DynamicLight& light, double strength) {
   ge::bake::Light out;
   const double reach = std::max(light.radius, 1e-3);
   const double gain = std::max(1 - kMatchM / reach, 0.0) * (kMatchM * kMatchM + kCoreM * kCoreM) *
-                      strength * light.boost;
+                      strength * light.boost * (light.of_wall ? kPaintedWall : 1);
   for (int k = 0; k < 3; ++k) {
     out.pos[k] = light.pos[k];
     out.colour[k] = light.colour[k] * gain;
@@ -102,7 +105,7 @@ void seat_guests(GuestSeats& seats, std::span<const ba::DynamicLight> lights, do
   };
   std::vector<Asked> asked;
   for (const ba::DynamicLight& l : lights) {
-    if (l.accent || l.of_wall) continue;  // a wall's own glow; a share of a painted light
+    if (l.accent) continue;  // a wall's own glow
     Asked a{guest_of(l, strength), l.entity, 0};
     const double off = std::max(std::sqrt(far2(a.light.pos, eye)) - a.light.reach, 0.0);
     a.worth = brightest(a.light) / (1 + off * off);

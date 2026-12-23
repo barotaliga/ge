@@ -114,7 +114,7 @@ gb::MaterialLights living_skies(const gb::Map& map, std::span<const gb::MapPictu
 
 LivingLook living_look(gb::Family family, double mood, double bright) {
   const bool says = family == gb::Family::v29 || family == gb::Family::bsp2;
-  LivingLook look = says ? LivingLook{} : LivingLook{.learn = 0.03, .mood = 1, .bright = 2.4};
+  LivingLook look = says ? LivingLook{} : LivingLook{.learn = 0.03, .mood = 1, .bright = 4};
   if (mood >= 0) look.mood = mood;
   if (bright > 0) look.bright = bright;
   return look;

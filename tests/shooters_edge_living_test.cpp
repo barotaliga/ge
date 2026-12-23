@@ -78,6 +78,12 @@ TEST(guests_keep_their_seats) {
   accent.accent = true;
   seat_guests(seats, std::vector<DynamicLight>{accent}, 1, eye);
   CHECK(seats.lights.empty());
+  // A light told as a share of the wall's own (a Quake III Arena gun's flash) is one, fainter.
+  DynamicLight flash = light_at(1, 5);
+  flash.of_wall = true;
+  seat_guests(seats, std::vector<DynamicLight>{flash}, 1, eye);
+  CHECK(seats.lights.size() == 1 && seats.lights[0].colour[0] > 0);
+  CHECK(seats.lights[0].colour[0] < guest_of(light_at(1, 5), 1).colour[0]);
 }
 
 TEST(pose_box_holds_the_model) {
@@ -144,7 +150,7 @@ TEST(a_family_is_lit_as_suits_it) {
   using ge::brush::Family;
   const LivingLook old = living_look(Family::v29, -1, -1), later = living_look(Family::v46, -1, -1);
   CHECK(old.learn == 0 && old.mood == 0 && old.bright == 2);
-  CHECK(later.learn > 0 && later.mood == 1 && later.bright == 2.4);
+  CHECK(later.learn > 0 && later.mood == 1 && later.bright == 4);
   const LivingLook asked = living_look(Family::v38, 0, 1.5);
   CHECK(asked.learn == later.learn && asked.mood == 0 && asked.bright == 1.5);
 }

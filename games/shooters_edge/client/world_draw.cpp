@@ -544,6 +544,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                 {f.picture->gib_filter, f.picture->dead_body_filter, !f.picture->draw_flame},
                 look::drawn_models(*f.picture, std::span<const Placed>(fx.models)), f.kept_models)
           : std::span<const Placed>(fx.models);
+  // The same with what the game's own things light (a Quake III Arena gun's flash), for the living
+  // light's guests.
+  std::span<const effects::Light> moving = lights;
   if (f.has_map) {
     GE_ZONE("world.bsp");
     // gl_flashblend: the moment's lights glow as discs (prepare_models) and light no wall, door or
@@ -563,6 +566,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         lit = f.lit;
       }
     }
+    const size_t moved = lit.size();
     // r_light_accents: the bright details nearest the eye glow in their colour (light_sources.hpp).
     if (!f.scene.accents.empty() && !(f.picture && f.picture->flash_blend)) {
       if (lit.data() != f.lit.data()) f.lit.assign(lit.begin(), lit.end());
@@ -574,6 +578,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         const double y = std::max({l.colour[0], l.colour[1], l.colour[2]});
         l.colour[0] = l.colour[1] = l.colour[2] = y;
       }
+    moving = lit.first(moved);  // the accents after them are the walls' own
     ba::set_dynamic_lights(
         f.bsp, f.picture && f.picture->flash_blend ? std::span<const effects::Light>() : lit);
     for (size_t k = 0; k < fx.light_styles.size();
@@ -882,7 +887,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     begin_living_figures(f.models.in_living, o.living ? f.bsp.living.get() : nullptr, view.time_s);
     std::span<const Placed> stood = drawn;
     if (o.living) {
-      seat_guests(f.models.in_living.guests, lights, o.dynamic_strength, view.eye);
+      seat_guests(f.models.in_living.guests, moving, o.dynamic_strength, view.eye);
       if (fx.has_self && f.picture->draw_entities &&
           std::ranges::none_of(drawn,
                                [&](const Placed& it) { return it.entity == fx.self.entity; })) {
