@@ -96,6 +96,12 @@ bool q3_named_trail(const FxScene& l, FxState& s, const Effect& e, const double*
   return true;
 }
 
+// Its BFG bursts as plasma; its other blasts are the shared ones.
+void q3_blast_says(const FxState& /*s*/, const FxScene& /*l*/, int code, BlastSays& out) {
+  out.known = code == kQ3PlasmaBlast;
+  if (out.known) out.of = effects::BlastOf::great_plasma;
+}
+
 }  // namespace
 
 extern const FxModule q3_fx_module;
@@ -108,6 +114,7 @@ const FxModule q3_fx_module = [] {
   row.gibs_its_dead = true;  // its bodies gib by its own rules
   row.own_hand_fires = q3_hand_fires();
   row.own_arrivals = true;  // its teleport flash, unless r_warps draws the shared warp
+  row.blast_says = &q3_blast_says;
   row.beam = &q3_beam;
   row.named_trail = &q3_named_trail;
   row.place_bubbles = &place_own_bubbles;

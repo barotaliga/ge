@@ -111,9 +111,9 @@ void tinted_hit(const double p[3], const double normal[3], const TintedHit& h, u
   }
 }
 
-void bfg_burst(const double p[3], uint32_t seed, Particles* out) {
+void bfg_burst(const double p[3], uint32_t seed, Particles* out, int motes) {
   Rng r = ge::core::make_rng(seed);
-  for (int i = 0; i < 160; ++i) {
+  for (int i = 0; i < motes; ++i) {
     double d[3];
     unit(r, d);
     Particle q = shine(p, kBfgRgb, 3.0, rnd(r, 0.06, 0.14), rnd(r, 0.6, 1.2), r);

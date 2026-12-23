@@ -286,7 +286,7 @@ void Q3Things::collect_lights(const Q3Scene& scene, std::span<const size_t> orde
     if (listed(l.entity)) continue;
     if (shared_.explosions && l.effect >= 0 && size_t(l.effect) < scene.effects.size()) {
       const Q3SceneEffect& e = scene.effects[size_t(l.effect)];
-      if (e.kind == Q3EffectKind::burst && e.ball && q3_shared_shot(e.weapon)) continue;
+      if (e.kind == Q3EffectKind::burst && e.ball && q3_shared_blast(e.weapon)) continue;
     }
     // A burst's light fades at the pace its fireball is drawn at, so the two end together.
     const float reach = l.effect >= 0 && size_t(l.effect) < scene.effects.size()

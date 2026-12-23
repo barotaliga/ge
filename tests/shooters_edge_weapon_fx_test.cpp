@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "render/strike.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 
 namespace {
@@ -135,6 +136,24 @@ TEST(a_blasts_kinds_scale_whiten_darken_or_bare_the_common_one) {
   }
   CHECK(!fx::blast_light(dark[0], 0.02, &ld) || ld.radius == 0);
   CHECK(pn.empty() && bare.size() == common.size());
+}
+
+// The BFG's: green plasma that throws nothing but its own shining motes and leaves no crater, its
+// great burst larger than its flash on each it reaches.
+TEST(a_bfgs_blast_is_green_plasma_that_throws_only_its_motes) {
+  const double at[3] = {0, 0, 0}, up[3] = {0, 1, 0};
+  std::vector<gr::Blast> flash, great;
+  fx::Particles pf, pg;
+  fx::blast(at, up, 5, 0.0, &flash, &pf, fx::q2_blast_of(20));
+  fx::blast(at, up, 5, 0.0, &great, &pg, fx::q2_blast_of(21));
+  CHECK(flash[0].look == &fx::plasma_look() && great[0].look == &fx::plasma_look());
+  CHECK(flash[0].scale == 1 && great[0].scale == fx::kBigBlast);
+  CHECK(pf.size() == size_t(fx::kPlasmaMotes) && pg.size() == size_t(fx::kGreatPlasmaMotes));
+  for (const auto& p : pg) CHECK(p.kelvin < 0 && p.tint[1] > p.tint[0]);
+  fx::Light l;
+  CHECK(fx::blast_light(great[0], 0.02, &l) && l.colour[1] > 4 * l.colour[0]);
+  gr::Strike crater;
+  CHECK(!gr::strike_blast(great[0], crater));  // its burnt dish is the round's own strike
 }
 
 // A hit in a colour of its own: its count, shining its colour, off the face.

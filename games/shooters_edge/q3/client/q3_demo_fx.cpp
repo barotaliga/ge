@@ -55,6 +55,8 @@ bool q3_shared_shot(int32_t weapon) {
          weapon == gc::kQ3ProxLauncher;
 }
 
+bool q3_shared_blast(int32_t weapon) { return q3_shared_shot(weapon) || weapon == gc::kQ3Bfg; }
+
 bool q3_shared_trail(int32_t weapon) {
   return weapon == gc::kQ3PlasmaGun || weapon == gc::kQ3Bfg || weapon == gc::kQ3Nailgun;
 }
@@ -204,9 +206,15 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
       continue;
     }
     if (e.kind != Q3EffectKind::burst) continue;
+    if (e.ball && q3_shared_blast(e.weapon)) {  // a rocket's, a grenade's or the BFG's blast
+      fx.explosions.push_back(e.at);
+      fx.explosion_codes.resize(fx.explosions.size());
+      if (e.weapon == gc::kQ3Bfg) fx.explosion_codes.back() = kQ3PlasmaBlast;
+      newest = std::max(newest, e.born_ms);
+    }
     if (!q3_round_name(e.weapon).empty() && (!e.ball || e.mark != Q3Mark::none)) {
       // A round's hit on a wall: a bullet's, a nail's, a slug's or a bolt of plasma's strike, or
-      // the BFG's ball's (its burst stays its own drawer's).
+      // the BFG's ball's.
       Effect hit;
       hit.kind = EffectKind::impact;
       hit.at = e.at;
@@ -215,11 +223,7 @@ void q3_scene_fx(const Q3Scene& scene, DemoFx& fx) {
       hit.round = q3_round_name(e.weapon);
       fx.effects.push_back(hit);
       newest = std::max(newest, e.born_ms);
-      continue;
     }
-    if (!e.ball || !q3_shared_shot(e.weapon)) continue;
-    fx.explosions.push_back(e.at);
-    newest = std::max(newest, e.born_ms);
   }
   fx.game_taken_ms = newest;
   // Each lightning gun firing: its bolt as a held beam (Effect::line, cut at the walls by the

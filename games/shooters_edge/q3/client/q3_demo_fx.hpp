@@ -78,6 +78,10 @@ std::string_view q3_round_name(int32_t weapon);
 void q3_pellet_rounds(const Q3Scene& scene, const Q3SceneEffect& spread, DemoFx& fx);
 // A shot of `weapon` the shared effects fly (a rocket, a grenade, a proximity mine).
 bool q3_shared_shot(int32_t weapon);
+// A weapon whose blast is the shared effects': those shots', and the BFG's burst of plasma, which
+// goes out with the kind `kQ3PlasmaBlast` (DemoFx::explosion_codes; the others' is 0).
+bool q3_shared_blast(int32_t weapon);
+inline constexpr uint8_t kQ3PlasmaBlast = 1;
 // A weapon whose bullets' hits the shared effects draw (the machine gun, the shotgun, the chain
 // gun, and the nail gun's nails).
 bool q3_shared_hit(int32_t weapon);

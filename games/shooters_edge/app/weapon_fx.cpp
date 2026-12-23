@@ -398,6 +398,11 @@ const gr::BlastLook& dark_look() {
   return l;
 }
 
+const gr::BlastLook& plasma_look() {
+  static const gr::BlastLook l = *gr::blast_look_by_id("explosion.plasma");
+  return l;
+}
+
 const gr::MuzzleLook& exhaust_look() {
   static const gr::MuzzleLook l = make_exhaust();
   return l;
@@ -459,12 +464,14 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
   const int billows = std::min(kBillows, kMinBillows + int(rnd(r, 0, kBillows - kMinBillows + 1)));
   const double throws = rnd(r, 0.7, 1.3) * (grenade ? kGrenadeThrows : 1);
   const bool varied = of == BlastOf::common || grenade || of == BlastOf::bare;
-  const double size = of == BlastOf::big    ? kBigBlast
-                      : of == BlastOf::huge ? kHugeBlast
-                      : varied              ? jitter
-                                            : 1;
+  const bool plasma = of == BlastOf::plasma || of == BlastOf::great_plasma;
+  const double size = of == BlastOf::big || of == BlastOf::great_plasma ? kBigBlast
+                      : of == BlastOf::huge                             ? kHugeBlast
+                      : varied                                          ? jitter
+                                                                        : 1;
   const gr::BlastLook& look = of == BlastOf::huge   ? huge_look()
                               : of == BlastOf::dark ? dark_look()
+                              : plasma              ? plasma_look()
                               : varied              ? pick
                                                     : blast_look();
   const gr::BlastLook& billow = grenade ? grenade_billow_look() : billow_look();
@@ -497,6 +504,10 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
     if (blasts) blasts->push_back(b);
   }
   if (!births || of == BlastOf::bare) return;
+  if (plasma) {  // its own shining motes, thrown clear of what it went off against
+    bfg_burst(p, seed, births, of == BlastOf::plasma ? kPlasmaMotes : kGreatPlasmaMotes);
+    return;
+  }
   if (of == BlastOf::dark) {  // black specks drawn in to its heart from round it
     for (int i = 0; i < 120; ++i) {
       double d[3];

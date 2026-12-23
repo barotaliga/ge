@@ -80,7 +80,6 @@ bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
     return true;
   }
   if (e.name == "te_bfg_bigexplosion") {  // the BFG's burst (its blast is an explosion's)
-    if (s.on.explosions) fx::bfg_burst(p, s.seed++, &out.births);
     // On a wall: a great dish burnt into it, glowing and slow to cool.
     static const ge::render::StrikeRound* const kGreat = ge::render::strike_round("round.great");
     burn_wall(h, s, *kGreat, t, out);
@@ -142,8 +141,10 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
 
 void q2_blast_says(const FxState& /*s*/, const FxScene& l, int code, BlastSays& out) {
   // With our weapons its code says what it was (a grenade's burns less than a rocket's).
-  out.known = l.q2_arms;
-  if (out.known) out.of = fx::q2_blast_of(code);
+  // The BFG's is plasma whoever fired it.
+  const fx::BlastOf of = fx::q2_blast_of(code);
+  out.known = l.q2_arms || of == fx::BlastOf::plasma || of == fx::BlastOf::great_plasma;
+  if (out.known) out.of = of;
 }
 
 void q2_lights_say(const FxState& s, LightsSay& out) {

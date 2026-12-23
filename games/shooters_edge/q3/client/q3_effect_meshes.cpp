@@ -170,7 +170,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       // Its material's clock starts a moment before it, by chance.
       const float clock = d.clock_at(born_ms - int32_t(roll >> 16 & 63u));
       if (e.ball) {
-        if (shared_.explosions && q3_shared_shot(e.weapon)) return;  // the shared ball
+        if (shared_.explosions && q3_shared_blast(e.weapon)) return;  // the shared ball
         mesh.material = uint32_t(e.weapon == gc::kQ3RocketLauncher ? materials_.rocket
                                  : grenade_like(e.weapon)          ? materials_.grenade
                                                                    : materials_.bfg);

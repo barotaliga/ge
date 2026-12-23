@@ -96,8 +96,9 @@ const gr::BlastLook& grenade_billow_look();
 // lights a whole hall (`huge_look`: hotter, brighter, its smoke paler dust); `dark` a ball that
 // swallows light (`dark_look`: barely burning, a sooty cloud that is gone in a second) and pulls
 // black specks in to its heart rather than throwing embers out; `bare` the ball alone, nothing
-// thrown; `grenade` a grenade's (`grenade_looks`).
-enum class BlastOf : uint8_t { common, big, huge, dark, bare, grenade };
+// thrown; `grenade` a grenade's (`grenade_looks`); `plasma` a ball of green plasma letting go (no
+// soot, nothing thrown but its own shining motes) and `great_plasma` the same at kBigBlast.
+enum class BlastOf : uint8_t { common, big, huge, dark, bare, grenade, plasma, great_plasma };
 inline constexpr double kBigBlast = 1.8, kHugeBlast = 3.2;
 // The kind of blast Quake II's explosion code `code` is drawn as (its weapons in any game: remix).
 constexpr BlastOf q2_blast_of(int code) {
@@ -111,6 +112,10 @@ constexpr BlastOf q2_blast_of(int code) {
     case 35:  // the plain one and explosion1 without particles
     case 54:
       return BlastOf::bare;
+    case 20:  // the BFG's flash on each it reaches
+      return BlastOf::plasma;
+    case 21:  // its ball's great burst
+      return BlastOf::great_plasma;
     case 8:  // a grenade's, in the air or in water
     case 18:
       return BlastOf::grenade;
@@ -120,6 +125,7 @@ constexpr BlastOf q2_blast_of(int code) {
 }
 const gr::BlastLook& huge_look();
 const gr::BlastLook& dark_look();
+const gr::BlastLook& plasma_look();
 void blast(const double at[3], const double* normal, uint32_t seed, double now_s,
            std::vector<gr::Blast>* blasts, Particles* births, BlastOf of = BlastOf::common);
 // The light of the main fireball `b` at `now_s`: false once its glow is gone.
@@ -208,7 +214,8 @@ int bolt_lights(const gr::BeamShot& shot, double t_s, Light* out);
 // QUAKE II'S SHOTS, by the kind of shot whoever fired it (a player or a monster): the light riding
 // a blaster's bolt (kBoltGlowM, yellow) and the BFG's ball (kBfgGlowM, green); in the classic look
 // the RAIL's spiral of blue specks round a white core (`rail_spiral`); and the BFG's burst, a green
-// ball of specks (`bfg_burst`) under the engine's blast. Their bodies in the modern look are the
+// ball of shining motes (`bfg_burst`, `motes` of them) round its blast of plasma (`blast` throws
+// them itself). Their bodies in the modern look are the
 // engine's orbs and strands (client/world_fx_orbs.cpp, world_fx_trails.cpp).
 inline constexpr float kBoltRgb[3] = {1.0f, 0.75f, 0.25f};
 inline constexpr float kBfgRgb[3] = {0.35f, 1.0f, 0.35f};
@@ -225,7 +232,8 @@ gr::BeamLook laser_look(float width_m, const float rgb[3]);
 // over `fade_s`, no light of its own.
 gr::BeamLook q2_rail_trail_look(float width_m, float radius_m, const float rgb[3], float fade_s);
 void rail_spiral(const double from[3], const double to[3], uint32_t seed, Particles* out);
-void bfg_burst(const double at[3], uint32_t seed, Particles* out);
+inline constexpr int kPlasmaMotes = 40, kGreatPlasmaMotes = 160;
+void bfg_burst(const double at[3], uint32_t seed, Particles* out, int motes = kGreatPlasmaMotes);
 // A hit's sparks in a colour of their own (the energy guns' and the beams' hits that are not a
 // bullet's): `count` specks shining `rgb` (linear) thrown off the face out of `normal` (unit; a
 // zero normal, every way) at up to `speed` m/s, falling by `fall` of gravity, each living about

@@ -1915,7 +1915,10 @@ every pass, and judged by captioned screenshots:
     wisp off a barrel just fired; a line is cut where it goes through the water's surface.
   - THE ENERGY BALLS (`client/world_fx_orbs.cpp`): plasma, blaster bolts, the BFG's ball and the
     creatures' shots, in place of the game's sprite or model. The BFG's lines to what it reaches are
-    thin green lightning (`bfg_laser_look`).
+    thin green lightning (`bfg_laser_look`), and its burst is a ball of green plasma
+    (`BlastOf::plasma`, `great_plasma`: no soot, no crater, its own shining motes).
+  - WHERE A BEAM OR A THREAD BEGINS: Quake III's lightning and rail leave the tip of the gun its
+    holder is drawn with (`materials_beam_muzzle`, `TrailLine::gun_of`), a figure's or the hand's.
   - THE SPENT CASES (`client/shells.hpp`, `client/world_fx_shells.cpp`, `r_shells`): which gun throws
     which; the flight is solved whole against the map's faces the moment a case leaves its gun, so
     its landings are known ahead and heard on time. A nail has no case.

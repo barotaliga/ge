@@ -198,7 +198,10 @@ TEST(a_rails_hit_is_a_slugs_strike_and_a_bfgs_ball_burns_the_wall_once) {
   scene.effects = {rail, bfg, lightning};
   cl::DemoFx fx;
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.effects.size() == 2 && fx.explosions.empty());
+  CHECK(fx.effects.size() == 2);
+  // Its burst is the shared blast too, of plasma.
+  CHECK(fx.explosions.size() == 1 && fx.explosion_codes.size() == 1);
+  CHECK(fx.explosion_codes[0] == cl::kQ3PlasmaBlast);
   CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].round == "round.slug");
   CHECK(fx.effects[0].at.x == 1990.0f && fx.effects[0].way.z == 1.0f);
   CHECK(fx.effects[1].kind == cl::EffectKind::impact && fx.effects[1].round == "round.great");
