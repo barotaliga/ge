@@ -311,7 +311,7 @@ size_t blast_births(const Blast& b, std::span<Spark> out) {
             {},
             {},
             core::range(rng, 1.2, 2.2),
-            core::range(rng, 0.012, 0.04) * root,
+            core::range(rng, 0.006, 0.022) * root,
             hot ? 1400.0 : 0.0,
             0.7};
     for (int j = 0; j < 3; ++j) {
