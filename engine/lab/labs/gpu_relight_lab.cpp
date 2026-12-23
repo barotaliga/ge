@@ -149,6 +149,15 @@ std::vector<Wanted> built_in_shots() {
        "a shadow at its feet, sharp there and softer farther off; the arm's shadow on the "
        "chest; its dark side lit by the room and not black; the lamps' gleam on the metal",
        figure});
+  st::Shot door = room;
+  door.doors.push_back({{1.9f, 0.8f, 0.6f}, {2.1f, 5, 5}});
+  out.push_back(
+      {"door", "A DOOR COMING DOWN",
+       "The room again, the way to the other room shut down to 0.8 m by a door behind the "
+       "eye.",
+       "the other room's cold light gone from the walls and left on the floor alone; the "
+       "warm lamps as they were",
+       door});
   st::Shot blast = room;
   blast.show = st::Show::picture;
   ge::bake::Light bang;

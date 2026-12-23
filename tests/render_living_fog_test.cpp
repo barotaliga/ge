@@ -216,3 +216,43 @@ TEST(a_fog_with_nothing_live_costs_nothing) {
   r::fill_uniforms(w.staged, v, kW, kH);
   CHECK(std::fabs(w.staged.flat_fog[0][3] - 0.1f) < 1e-6f);
 }
+
+// What the air's rays cost is held, however many rockets fly, and each cell still gets its answer.
+TEST(a_fight_full_of_rockets_costs_no_more_rays_than_the_frame_has) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  World w;
+  make(d, w);
+  r::FrameView v;
+  v.flat_fog.density = 0.05;
+  v.flat_fog.live = 1;
+  std::vector<b::Light> fires(1, w.scene.lights[0]);
+  fires[0].reach = 6;
+  const auto frame = [&] {
+    r::set_relight_levels(w.relight, std::vector<float>{1.0f});
+    r::prepare_relight(d, w.relight, fires, {}, &w.staged);
+    r::prepare_living_fog(d, w.living, v, &w.relight);
+    v.frame++;
+    return w.living.jobs;
+  };
+  // A light that stays is asked about by every cell at once, then by a part of them a frame.
+  const uint32_t first = frame();
+  CHECK(first > 0);
+  uint32_t later = 0;
+  for (uint32_t f = 0; f < r::kFogAirTurn; f++) {
+    const uint32_t some = frame();
+    CHECK(some < first / 2);
+    later += some;
+  }
+  CHECK(later == first);  // each once
+  while (fires.size() < 14) {
+    fires.push_back(fires[0]);
+    fires.back().pos[2] += 0.7 * static_cast<double>(fires.size() - 1);
+  }
+  for (int f = 0; f < 40; f++) CHECK(frame() <= r::kFogAirAsks);
+  for (const r::FogAirView& c : w.living.cell_views) {
+    CHECK(c.near_at != w.living.count || c.asked == c.now);
+  }
+  CHECK(d.errors.load() == 0);
+}
