@@ -35,7 +35,8 @@ Cells make_cells() {
   constexpr double wide = 2.0 / kRelightWaySide;
   constexpr int steps = 8;  // a side of a cell, looked at for how far it reaches
   for (uint32_t i = 0; i < kRelightWays; i++) {
-    const double a = -1 + wide * (i % kRelightWaySide), b = -1 + wide * (i / kRelightWaySide);
+    const uint32_t column = i % kRelightWaySide, row = i / kRelightWaySide;
+    const double a = -1 + wide * column, b = -1 + wide * row;
     const auto mid = unfold(a + wide / 2, b + wide / 2);
     double least = 1;
     for (int s = 0; s <= steps; s++)
@@ -63,7 +64,7 @@ uint32_t relight_way(const float way[3]) {
     b = std::copysign(1 - std::fabs(a), b);
     a = folded;
   }
-  constexpr float half = kRelightWaySide / 2;
+  constexpr float half = 0.5f * kRelightWaySide;
   const auto cell = [](float at) {
     return std::min(static_cast<uint32_t>((at + 1) * half), kRelightWaySide - 1);
   };
