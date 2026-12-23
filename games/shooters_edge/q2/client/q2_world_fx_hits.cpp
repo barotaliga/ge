@@ -65,7 +65,8 @@ void burn_wall(const FxHit& h, FxState& s, const ge::render::StrikeRound& round,
 // there: the wall itself, on along the way the ball was flying. False with none in reach.
 bool wall_ahead(const FxHit& h, const FxState& s, sh::Vec3f* at) {
   constexpr float kMissU = 24, kLagU = 200;  // off its line, and as far on as it is drawn behind
-  constexpr float kStepU = 8, kReachU = 56;
+  constexpr float kStepU = 8;
+  constexpr int kSteps = 7;
   if (h.l.map == nullptr) return false;
   for (const auto* flights : {&s.flights, &s.flights_was})
     for (const auto& [id, f] : *flights) {
@@ -77,7 +78,8 @@ bool wall_ahead(const FxHit& h, const FxState& s, sh::Vec3f* at) {
           off.x * off.x + off.y * off.y + off.z * off.z > kMissU * kMissU)
         continue;
       const sh::Vec3f from = sh::mad(h.e.at, -kStepU, f.dir);
-      for (float on = 0; on <= kReachU; on += kStepU) {
+      for (int k = 0; k <= kSteps; ++k) {
+        const float on = float(k) * kStepU;
         uint32_t texture = 0;
         sh::Vec3f n;
         ge::detail::SurfaceClass surface{};

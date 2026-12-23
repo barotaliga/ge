@@ -178,8 +178,6 @@ struct WorldDraw {
   // its march steps through.
   gr::Ao ao;          // the contact shade (r_ao): its passes run only while it is on
   bool dark = false;  // the map's sky texture is dark: it is seen under its night (dark_sky)
-  // The open sky's light on a cloud of smoke, whites (this frame's): the day's, a night's or none.
-  float open_sky = 0.8f;
   bool grade_software = true;  // vid_ref soft as the classic grade was last made
   // The map's areas of fog (r_fog_areas, brush/app/bsp_fog.hpp): the froxel volume, made with the
   // modern passes, and the map's volumes (its placed ones, its fog brushes, the haze over its lava
@@ -187,6 +185,8 @@ struct WorldDraw {
   gr::Fog area_fog;
   bool area_fog_made = false, area_fog_read = false, area_fog_cut = true;
   gr::MirrorKeep mirror_kept = gr::MirrorKeep::none;  // what the last frame kept (`mirror`)
+  // The open sky's light on a cloud of smoke, whites (this frame's): the day's, a night's or none.
+  float open_sky = 0.8f;
   double area_fog_gain = 1;  // the hour's gain on the liquids' hazes they were read at
   int area_fog_liquids = 0;  // the lava and slime switches the volumes were read with (bits 1, 2)
   float liquid_volume = kDemoVolume;  // hear_liquids's
