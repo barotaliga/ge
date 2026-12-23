@@ -10,8 +10,8 @@
 #include "check.hpp"
 #include "shooterbots/way_play.hpp"
 #include "shooterbots/way_world.hpp"
+#include "shooterbots_way_halls.hpp"
 #include "shooters_edge/q2/defs/q2_step.hpp"
-#include "way_halls.hpp"
 
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;

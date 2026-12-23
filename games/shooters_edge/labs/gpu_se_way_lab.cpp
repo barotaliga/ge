@@ -278,7 +278,7 @@ void run_level(gl::Lab& lab, const Level& level, Games& games, gl::LabTable& tab
   mode.skill = static_cast<int>(lab.arg_num("skill"));
   mode.match = lab.arg_bool("match");
   if (!gc::way_map(map, sb::way_walker(set), &m, &error, mode)) {
-    lab.fail("se-way: " + level.name + ": " + error, "Pass a Quake or a Quake II map.");
+    lab.fail("se-way: " + level.name + ": " + error, "next: pass a Quake or a Quake II map.");
     return;
   }
   sb::WayMemory memory(m.way.body);
@@ -287,7 +287,7 @@ void run_level(gl::Lab& lab, const Level& level, Games& games, gl::LabTable& tab
   c.trips = draw_trips(m, static_cast<size_t>(lab.arg_num("trips")));
   if (c.trips.empty()) {
     lab.fail("se-way: " + level.name + ": no trip could be drawn",
-             "Pass a map with a start and items, or more --trips.");
+             "next: pass a map with a start and items, or more --trips.");
     return;
   }
 
@@ -377,7 +377,7 @@ void run(gl::Lab& lab) {
     const std::string game = cut == std::string::npos ? folder : folder.substr(cut + 1);
     const pf::GameProfile* profile = pf::find_game(lab.arg("as"));
     if (profile == nullptr) {
-      lab.fail("se-way: no game " + lab.arg("as"), "Pass --as=q1 or --as=q2.");
+      lab.fail("se-way: no game " + lab.arg("as"), "next: pass --as=q1 or --as=q2.");
       return;
     }
     games.content = &pf::content_of(*profile);
@@ -392,7 +392,7 @@ void run(gl::Lab& lab) {
       if (f.empty()) {
         error = "se-way: no map ";
         error.append(name).append(" in ").append(folder);
-        lab.fail(error, "Pass --map=<names under maps/>.");
+        lab.fail(error, "next: pass --map=<names under maps/>.");
         return;
       }
       levels.push_back({name, {f.begin(), f.end()}});

@@ -328,7 +328,7 @@ sb::WayLevel WayMap::level() const {
 bool way_map(const br::Map& map, const sb::WayWalker& body, WayMap* out, std::string* error,
              const WayMapMode& mode) {
   if (map.models.empty()) {
-    *error = "the map has no world model. Next: read it with ge map info. Skill: brush.";
+    *error = "the map has no world in it";
     return false;
   }
   const bool third = map.family == br::Family::v46;

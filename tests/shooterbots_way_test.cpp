@@ -14,8 +14,8 @@
 #include "shooterbots/nav.hpp"
 #include "shooterbots/way.hpp"
 #include "shooterbots/way_world.hpp"
+#include "shooterbots_way_halls.hpp"
 #include "shooters_edge/sim/nav_course.hpp"
-#include "way_halls.hpp"
 
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
