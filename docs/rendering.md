@@ -1273,7 +1273,7 @@ the presets under the noon sun and under one lamp at night.
 
 ### Flames
 
-**As built (M39f, drawn anew in M130)** (`render/flame.hpp`, `render/flame.wgsl`). Fire is drawn as
+**As built (M39f, drawn anew in M132)** (`render/flame.hpp`, `render/flame.wgsl`). Fire is drawn as
 burning gas, not a sprite or a model: one card a flame over the gas's own hull, and per pixel four to
 nine looks through the gas (by how wide it is on the screen), stopped at the scene's depth so a
 bracket or a wall in front of it hides it (the `gpu-flames` lab holds a flame behind a wall to
@@ -3213,7 +3213,7 @@ the metal's sparks; chips tinted by the surface's own texture rather than its sh
 
 ## Strikes
 
-What a round does to the surface it hits, whole (M130). An impact (above) throws a burst and leaves
+What a round does to the surface it hits, whole (M132). An impact (above) throws a burst and leaves
 a dark spot; a strike breaks the surface. `engine/render/strike.hpp` says what a hit is and
 `engine/render/strikes.hpp` draws it.
 
@@ -3255,7 +3255,9 @@ plates with the light left in the seams.
 as big as its look's `scorch_m`) leaves the biggest crater: fist-sized lumps torn out of a broken
 bowl, cracks running far past it, metal buckled and glowing for a second, and soot blown out in broad
 tongues with finer streaks in them, thickest at the rim, so the broken inside shows paler than the
-burnt wall. It stands in for the painted scorch (engine/detail's), and unlike it costs the CPU
+burnt wall. In stone and tile the hole lies full of slabs, each its own way up, dark gaps between
+them, and it is shaded by a light that comes in low where the room's is even: without a lit side a
+hole in a dark floor reads as a stain. It stands in for the painted scorch (engine/detail's), and unlike it costs the CPU
 nothing a frame. The great ball's (`round.great`) is a molten pool as wide as a man's reach.
 
 **Under water** (`Strike::wet`) nothing sparks or glows: silt instead of powder, chips that sink,
@@ -3265,7 +3267,7 @@ The lab is `gpu-strikes`.
 
 ## Gas globes
 
-A blast under water (M130, `engine/render/gas_globe.hpp`) has no fireball and no smoke: there is no
+A blast under water (M132, `engine/render/gas_globe.hpp`) has no fireball and no smoke: there is no
 air to burn. Its gas pushes the water back into one globe, lit from inside for a twentieth of a second
 by fire in billows; the weight round it crushes it to a third at 0.19 s, with a blue-white spark as
 it is squeezed; it swells once more, ragged, and tears at 0.32 s into eleven bubbles, the big ones
@@ -3278,7 +3280,7 @@ draw. The lab is `gpu-globes`.
 
 ## Strands
 
-What a moving thing leaves in the air (M130): `engine/render/strand.hpp` holds the looks (rocket,
+What a moving thing leaves in the air (M132): `engine/render/strand.hpp` holds the looks (rocket,
 grenade, plasma, bolt, nail, pellet, rail, ember, wisp) and `engine/render/strands.hpp` lays and
 draws them. A trail made of puffs shows its puffs. A strand is a line of nodes with the gas between
 them as one thing.

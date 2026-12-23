@@ -94,6 +94,7 @@ a format that marks them with surface flags feeds the same renderer.
 | --- | --- | --- |
 | `pack` | `pack/pak0.pak`, `NOTICE.txt`, `source.txt` | the source changes |
 | `textures` | `textures/<name>/{albedo,height,normal,roughness,emissive}.png` | `kTextureStageVersion`, the options, the upscaler's weights or its device move |
+| `redrawn` | `textures-blueprint/<name>/{albedo,height,normal,roughness,emissive}.png`: the walls and floors again, by the upscaler that keeps its own folder; only when `r_upscaler` (the tool's `--upscaler`) names it (§ The choice of upscaler) | `kRedrawnStageVersion`, the options or the upscaler's name move |
 | `lightmaps` | `lightmaps/<map>.gerb`: each map's light rebaked (`brush::rebake_map`: 0.25 m luxels, two bounces off the textures' mean colours, the light's direction, and the bounce alone); the shareware pack's 21 maps take about 4 minutes on four cores and 53 MB | `kLightmapStageVersion`, the options or the textures' stage move |
 | `sounds` | `sounds/<path>.wav` (48 kHz, 16-bit, the loop start in a `cue ` chunk), `sounds/index.txt` | `kSoundStageVersion` or the options move |
 | `models` | `models/<name>.glb` (every model: enhanced skins, smooth normals, a morph target a frame, its clips), `models/<name>/skin<k>.png` and `glow<k>.png` (each skin alone, for a game drawing the pack's own model), `sprites/<name>/<frame>.png`, `models/index.txt`, `replaced.txt` | `kModelStageVersion` or the options move |
@@ -130,7 +131,7 @@ The main menu).
 ## The switches
 
 Every enhancement is a switch (`switches.hpp`), off meaning the classic original as the pack has
-it: the textures (enhanced, the trained upscaler, the relief, the glow), the light (rebaked, live
+it: the textures (enhanced, the relief, the glow), the light (rebaked, live
 lights, shadows), the world (round arches, bevels, decals), the liquids and the
 sky (water, lava, slime, teleporters, skies), the effects (fire, bonfires, muzzle fire, explosions,
 flares, bubbles, lightning beams), the air (fog, low clouds, wind, weather), the picture (reflections,
@@ -223,6 +224,29 @@ glow maps are still made from that albedo as above; the glow stays the kernel's.
 
 The cache's `textures` key names the weights' digest and the device, so a new network or a move
 between CPU and GPU reruns the stage.
+
+### The choice of upscaler
+
+`r_upscaler` picks who makes the textures large. The rows are `kUpscalers`
+(`games/shooters_edge/classic/enhance/upscalers.hpp`); a new upscaler is one more row there and one
+more branch in `redrawn.cpp`.
+
+| `r_upscaler` | The tool | What it draws | Where |
+| --- | --- | --- | --- |
+| 0 | `--upscaler=kernel` | every texture, by the edge-aware kernel | `textures/` |
+| 1 (the default) | `--upscaler=network` | every texture, by the trained network | `textures/` |
+| 2 | `--upscaler=blueprint` | the walls and floors, drawn anew from their shapes and materials ([`blueprint.md`](blueprint.md)) | `textures-blueprint/` |
+
+- **Both sets are kept.** 2 fills its own folder in its own stage (`redrawn`) with its own key, so
+  going to it and back makes nothing again, and nothing else in the cache moves: the skins, the
+  2D art, the sounds and the baked light stay as `textures/`'s upscaler made them.
+- **What it leaves alone** (`left_as_enhanced`): skies and liquids, flames, pictures under 16
+  texels and those that would pass 4096 x 4096. The game reads such a wall from `textures/`.
+- **The glow** is the kernel's picture of the lit texels, the same as `textures/`'s own.
+- **Several textures at once** (`texture_set.hpp`), one a core but one, fewer when they are large
+  enough to fill memory. The files are the same as one at a time.
+- **In the game** the walls change as the setting does, with no restart. When its folder has not
+  been made yet the console says so, and `enhance` makes it.
 
 ## The held weapons
 
@@ -323,8 +347,8 @@ the portraits, the weapon, key and powerup icons, the 128x128 font sheet, and th
   pixels a pixel, sampled nearest (`scr_upscale 0`). Index 255 is see-through in a picture and
   index 0 in the font sheet.
 - **Enhanced**, under `pictures/enhanced/` (`enhance_picture`, `games/shooters_edge/classicenhance/pictures.hpp`):
-  upscaled at the textures' scale (4) by the textures' upscaler (the trained network under
-  `r_upscaler`, else the edge-aware kernel; `upscale_albedo` in `texture.hpp`). Before the
+  upscaled at the textures' scale (4) by the textures' upscaler (the trained network unless
+  `r_upscaler` is 0, else the edge-aware kernel; `upscale_albedo` in `texture.hpp`). Before the
   upscale the opaque texels' colours are spread into the see-through ones round them, so the
   see-through index's colour never bleeds into an edge, and the picture is padded by its own edge
   texels, so it is not read as a tile that wraps; the font sheet is done a glyph cell at a time, so

@@ -161,6 +161,38 @@ fn strike_height(s: Strike, q_in: vec2f, fine: f32) -> vec4f {
   return vec4f(0.62 * min(outer, 0.0) + 0.5 * inner + rough - 0.8 * core, open, core, crack);
 }
 
+// THE RUBBLE in a blast's hole, at `q`: slabs broken loose, each a flat face with its own tilt and
+// height, dark where two part. x the height in the hole's depths, y how near a gap (1 in it), z the
+// slab's own shade, 0..1.
+fn strike_rubble(s: Strike, q: vec2f) -> vec3f {
+  let seat = vec2f(strike_dealt(s.seed, 0x140u), strike_dealt(s.seed, 0x141u));
+  // Crooked, so that no two are of a size and their sides are broken, not cut: cobbles otherwise.
+  let bent = textureSampleLevel(cloud_noise, linear_repeat, vec3f(q * 0.13, seat.x), 0.0).rg - vec2f(0.5);
+  let chipped = textureSampleLevel(cloud_noise, linear_repeat, vec3f(q * 0.7, seat.y), 0.0).rg - vec2f(0.5);
+  let at = q * 2.7 + seat * 40.0 + bent * 2.6 + chipped * 0.4;
+  let cell = floor(at);
+  var near = vec2f(9.0);  // the nearest and the next slab's middle, by distance
+  var found = vec3f(0.0);
+  for (var k = 0; k < 9; k++) {
+    let c = cell + vec2f(f32(k % 3) - 1.0, f32(k / 3) - 1.0);
+    let id = bitcast<u32>(i32(c.x) * 73 + i32(c.y) * 179) + 0x200u;
+    let rel = at - c - vec2f(strike_dealt(s.seed, id), strike_dealt(s.seed, id + 0x4000u));
+    let d = length(rel);
+    if (d < near.x) {
+      let tilt = vec2f(strike_dealt(s.seed, id + 0x8000u), strike_dealt(s.seed, id + 0xc000u)) - vec2f(0.5);
+      near = vec2f(d, near.x);
+      let own = strike_dealt(s.seed, id + 0x10000u);
+      found = vec3f(0.5 * own + 1.1 * dot(tilt, rel), 0.0, own);
+    } else if (d < near.y) {
+      near.y = d;
+    }
+  }
+  // Some lie tight against each other, some stand well apart.
+  let apart = 0.3 * max(found.z + bent.x + 0.1, 0.0);
+  return vec3f(found.x + 0.35 * chipped.y, (1.0 - smoothstep(0.25 * apart, apart + 0.02, near.y - near.x)) *
+               smoothstep(0.0, 0.12, apart), found.z);
+}
+
 // How far what was blown out along the wall went, the way `q` lies (`r` its length): broad tongues
 // with a few finer streaks in them, fraying with the distance, 0..1.
 fn strike_ray(s: Strike, q: vec2f, r: f32) -> f32 {
@@ -248,22 +280,44 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
   let e = max(0.05, px * 0.7);
   let hx = strike_height(s, q + vec2f(e, 0.0), fine).x;
   let hy = strike_height(s, q + vec2f(0.0, e), fine).x;
-  let slope = vec2f(hx - h.x, hy - h.x) / e * deep * vec2f(1.0 / s.furrow, 1.0);
+  var slope = vec2f(hx - h.x, hy - h.x) / e * deep * vec2f(1.0 / s.furrow, 1.0);
+  // A blast's hole in stone lies full of what it broke, and is seen by a light of its own that comes
+  // in low: under an even ceiling a hole has no lit side, and reads as a stain.
+  let kind = s.kind & 15u;
+  let broken = burnt > 0.0 && (kind == 0u || kind == 4u);
+  var rubble = vec3f(0.0);
+  var key = s.to;
+  var share = s.share;
+  if (broken) {
+    if (h.y > 0.0 && fine > 0.01) {
+      rubble = strike_rubble(s, q);
+      let g = max(0.03, px * 0.7);
+      slope += vec2f(strike_rubble(s, q + vec2f(g, 0.0)).x - rubble.x,
+                     strike_rubble(s, q + vec2f(0.0, g)).x - rubble.x) / g * (0.3 * h.y * fine);
+    }
+    let a = 6.2831853 * strike_dealt(s.seed, 12u);
+    key = normalize(s.to + (t * cos(a) + b * sin(a)) * (1.0 - s.share));
+    share = max(share, 0.7);
+  }
   let face = normalize(n - t * slope.x - b * slope.y);
-  let flat_l = max(dot(n, s.to), 0.05);
+  let flat_l = max(dot(n, key), 0.05);
   let sunk = clamp(-h.x, 0.0, 1.6);
   // What the walls of the hole keep off it: the wide light by how deep, the straight light by how
   // low it stands over the rim it comes past.
-  let away = vec2f(dot(s.to, t), dot(s.to, b));
+  let away = vec2f(dot(key, t), dot(key, b));
   let ahead = q + normalize(away + vec2f(1e-5)) * 0.42;
   let rim = strike_height(s, ahead, fine).x - h.x;
   let hidden = smoothstep(0.1, 0.75, rim * deep * length(away) / max(flat_l, 0.15) / 0.42 * 0.8);
-  let direct = max(dot(face, s.to), 0.0) / flat_l * (1.0 - 0.8 * hidden);
+  let direct = max(dot(face, key), 0.0) / flat_l * (1.0 - 0.8 * hidden);
   let wide = (0.55 + 0.45 * face.y) / (0.55 + 0.45 * n.y) /
              (1.0 + 1.1 * sunk * min(deep * 3.0, 1.0));
   // Steel's lip is thin and scuffed: it never doubles the light on it.
   let most = select(2.2, 1.45, (s.kind & 47u) == 1u);
-  var keep = mix(wide, min(direct, most), s.share);
+  var keep = mix(wide, min(direct, most), share);
+  if (broken) {
+    keep *= mix(1.0, 0.45, smoothstep(0.35, 1.25, sunk)) * mix(1.0, 0.5, rubble.y * h.y * fine) *
+            mix(1.0, 0.7 + 0.6 * rubble.z, h.y);
+  }
 
   // ITS TONE: the fresh inside, the round's smear at the bottom, the cracks.
   let wet = (s.kind & kStrikeWet) != 0u;
