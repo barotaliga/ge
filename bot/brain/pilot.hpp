@@ -579,6 +579,7 @@ struct Pilot {
   double mash_from = -1e9;    // and when this walk's mashing began (`mashstart`)
   bool airborne = false;      // left the ground on the current jump link
   double leap_s = -1e9;       // when that jump was asked for (`clock_s`; `liftoff`)
+  double under_s = -1e9;      // when last planned again from a raised car's lower deck (`clock_s`)
   float grenade_s = -1;       // a grenade jump's: since its shot, s (-1: not fired yet)
   Vec3f grenade_stand;        // and where the jumper stands for its blast
   float grenade_yaw = 0;      // and the view's yaw at the shot, held through the fuse

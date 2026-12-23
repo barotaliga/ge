@@ -17,8 +17,9 @@
 // - **Cut or whole.** A picture stage with an alpha test is a CUTOUT: the texels the test keeps.
 // - **What lights it.** A material with a lightmap layer takes the map's light (`map_or_full`: a
 //   face the map gave no lightmap is drawn at full light, as the material draws it; a picture
-//   with no script takes `map`, its vertices' colours where it has no lightmap); one coloured by
-//   its vertices takes those; any other is drawn as painted.
+//   with no script, or one its script colours by the vertices, takes `map`: their colours where it
+//   has no lightmap); one with no lightmap layer coloured by its vertices takes those; any other
+//   is drawn as painted.
 // - **What glows.** A later stage that adds a still picture laid by the surface's coordinates
 //   (a lamp's lit part) names the face's glow: where it is bright the face lights itself.
 // - **A sky** gives the picture its colours are read from (its box's top, else its cloud layers

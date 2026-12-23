@@ -1,8 +1,9 @@
-// FRAME GENERATION IN THE WINDOW (vid_framegen, M105i): on Apple GPUs with MetalFX's frame
-// interpolator, a frame made between every two the game draws, so the window shows twice the
-// frames it draws (render/frame_gen.hpp makes them; this is the window's half).
+// FRAME GENERATION IN THE WINDOW (vid_framegen, M105i): a frame made between every two the game
+// draws, by MetalFX's interpolator or the engine's own maker, so the window shows twice the frames
+// it draws (render/frame_gen.hpp makes them; this is the window's half).
 //
-// - AT START (`open_frame_gen`): with vid_framegen 1, outside classic mode, on an SDR surface shown
+// - AT START (`open_frame_gen`): with vid_framegen on, outside classic mode, on an SDR surface
+// shown
 //   by Dawn's own swap chain (not vid_hdr's float one, not vid_sidepresent's), the interpolator's
 //   side device and the show pass are made. Every world is then made for `world_format` (RGBA8,
 //   the interpolator's colour) instead of the surface's. Where it cannot run (no Metal side path,
@@ -14,7 +15,7 @@
 //   this one, or none (the first frame, a new world or size, a menu or the console up, an unpaced
 //   timedemo, vid_framegen 0, or a window that already draws at the display's refresh:
 //   `frame_gen_worth`).
-// - THE IMAGES COME LAST: while frames may be made (vid_framegen 1, paced, nothing over the
+// - THE IMAGES COME LAST: while frames may be made (vid_framegen on, paced, nothing over the
 //   world), the window's acquire hands out a stand-in (`frame_gen_stand_in`) instead of the
 //   surface's image, so the frame's scene is encoded and submitted before any image is asked
 //   for. `frame_gen_show` then acquires, shows and presents the made frame, then acquires, shows
@@ -80,8 +81,9 @@ struct WindowFrameGen {
 // vid_framegen at start, after the surface's first `configure` and vid_sidepresent: the side
 // device and the passes, the show pass writing `surface_format` (`hdr`: the surface's float
 // format, which the interpolator's 8-bit frames cannot fill). Null where it is off or cannot run
-// (one log line saying why).
-std::unique_ptr<WindowFrameGen> open_frame_gen(ge::gpu::Device& device, bool on, bool classic,
+// (one log line saying why). `maker` is vid_framegen's value: 0 off, 1 the best maker here, 2 the
+// engine's own even where MetalFX runs; the log names the one that opened.
+std::unique_ptr<WindowFrameGen> open_frame_gen(ge::gpu::Device& device, int maker, bool classic,
                                                bool side_present, bool hdr,
                                                wgpu::TextureFormat surface_format);
 // The format every world's last passes write: RGBA8 with frame generation, else the surface's.

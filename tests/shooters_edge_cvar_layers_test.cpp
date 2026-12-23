@@ -39,6 +39,7 @@
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
+#include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/remote_predict.hpp"
 #include "shooters_edge/q2/net/q2_remote.hpp"
@@ -489,6 +490,29 @@ TEST(loading_another_game_takes_the_old_games_own_away_and_back) {
     CHECK_MSG(v.clashes().empty(), clash_lines(w.console));
   }
 }
+
+#if SE_BUILT_Q3 && SE_CLASSIC_ENHANCE
+TEST(classic_mode_holds_a_games_own_meaning_of_a_held_setting) {
+  const pr::GameProfile& first = pr::kGameProfiles[0];
+  const pr::GameProfile& q3 = *pr::find_game("q3");
+  Window w(first);
+  const auto load = [&w](const pr::GameProfile& g) {
+    cl::switch_game_cvars(w.console, w.game, g,
+                          {.crosshair = &w.hud.crosshair, .q3fx = &w.picture.q3fx});
+  };
+  shooters_edge::menu::add_quality(w.console);  // the switch's hold
+  w.console.execute("vid_classic 1");
+  load(q3);
+  CHECK(w.picture.q3fx.flame_pace == 1);  // its livelier flames are the modern look's
+  w.console.execute("vid_classic 0");
+  CHECK(w.picture.q3fx.flame_pace == 2.5f);
+  // Back in Quake its own is free too, though classic mode went off while it was set aside.
+  load(first);
+  CHECK(w.picture.q3fx.flame_pace == 1);  // and no other game is left its flames
+  w.console.execute("r_fire_speed 0.5");
+  CHECK(w.picture.fire_pace == 0.5);
+}
+#endif
 
 // ONE CONFIG FOR THE SERIES (client/settings.hpp): the series' file holds our names with the
 // values they have outside the loaded game; the game's own file only its own meanings.

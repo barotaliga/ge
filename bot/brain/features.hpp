@@ -765,6 +765,8 @@ namespace ge::shooterbots {
 // - `moverdodge`: a train or a crusher that comes at him is stepped clear of (mover_dodge.hpp).
 // - `edgeseen`: a run that would carry him off an edge his way does not go down is turned or
 //   braked before it, not at it (look_ahead.hpp `WalkStart::pit_z`).
+// - `handarc`: a sweep of the view at ease (a hop start's and a hop's too) moves the pitch a
+//   little with it, as an arm's arc does, not dead level (bot.hpp `handarc`).
 // - `blowlook`: hit by someone he does not see, he turns to the way it came from (blow_look.hpp).
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
@@ -980,9 +982,10 @@ enum class Feature : uint8_t {
   harmout,
   moverdodge,
   edgeseen,
+  handarc,
   trial,
 };
-constexpr size_t kFeatures = 213;
+constexpr size_t kFeatures = 214;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 

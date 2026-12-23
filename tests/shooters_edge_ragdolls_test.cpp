@@ -575,7 +575,9 @@ TEST(with_r_gore_a_figure_killed_outright_tears_from_the_pose_it_last_stood_in) 
     for (int n = 0; n < 60; n++) {
       cl::begin_ragdolls(r, n / 60.0);
       CHECK(!cl::ragdoll_pose(nullptr, nullptr, r, world, in, n / 60.0, pose));  // as animated
-      cl::note_ragdoll_look(r, 9, gr::MorphDraw{});
+      gr::MorphDraw look;
+      look.figure = 7;  // a figure of the frame it was drawn in (r_living)
+      cl::note_ragdoll_look(r, 9, look);
     }
     // A quad rocket at his chest: the entity turns its head (another model) the next frame.
     CHECK(cl::ragdoll_killed_outright(r, 9, 4) == gore);
@@ -603,6 +605,8 @@ TEST(with_r_gore_a_figure_killed_outright_tears_from_the_pose_it_last_stood_in) 
     CHECK(r.bodies.size() >= 2);
     CHECK(draws.size() == r.bodies.size());
     for (const cl::Ragdoll& b : r.bodies) CHECK(b.gore);
+    // Another body's number by now: a piece never wears it.
+    for (const gr::MorphDraw& g : draws) CHECK(g.figure == -1);
   }
 }
 

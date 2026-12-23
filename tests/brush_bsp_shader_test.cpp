@@ -206,6 +206,14 @@ TEST(each_look_reaches_its_own_code) {
   CHECK(reached("fs_lit").contains("real_time"));
 }
 
+TEST(every_look_s_solid_faces_write_how_they_moved_on_the_screen) {
+  // What the temporal resolves and the made frames (vid_framegen) find the last frame by: with the
+  // faces' motion left at nothing, a turning camera smears the whole world.
+  for (const char* entry :
+       {"fs_lit", "fs_modern", "fs_modern_sky", "fs_modern_plain", "fs_gl", "fs_soft"})
+    CHECK_MSG(reached(entry).contains("screen_motion"), entry);
+}
+
 TEST(the_lit_frame_reaches_no_lightmap_or_rebake_code) {
   const Names all = functions();
   const Names got = reached("fs_lit");

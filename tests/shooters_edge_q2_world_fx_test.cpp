@@ -2,17 +2,23 @@
 // (games/shooters_edge/q2/client/q2_world_fx.cpp's q2_mark_fx, fed by client/demo_fx.hpp's
 // q2_missile): the mission packs' ion ripper's specks and light, the blue hyperblaster's blue
 // light, the phalanx's plasma, the trap's glow over it, the tracker's dark strands, and spinning
-// lights' red light turning ahead; the flags' columns beside them.
+// lights' red light turning ahead; the flags' columns beside them. And the BFG's burst: the wall
+// its ball stopped short of burns, and one in the open air burns nothing.
 //
 // ge:summary Tests: Quake II's effect-bit marks (ion ripper, trap, tracker) drawn in the world
 // ge:keywords test q2 ef_ionripper ef_trap ef_tracker ef_plasma ef_spinninglights mission-pack
+// ge:keywords te_bfg_bigexplosion wall_ahead bfg burn
 // ge:skill shooter testing
 #include <cmath>
+#include <memory>
+#include <string>
 #include <vector>
 
 #include "brush/map.hpp"
+#include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
+#include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/q2/client/q2_missile.hpp"
 #include "shooters_edge/q2/client/q2_world_fx.hpp"
@@ -100,4 +106,49 @@ TEST(the_flags_and_the_tag_leave_their_columns_in_their_colours) {
   CHECK(red.known && !red.out.births.empty() && lit(red, 225, 1, 0.1, 0.1));
   const Marked blue = mark(ge::classic::kSqFlag2);
   CHECK(blue.known && !blue.out.births.empty() && lit(blue, 225, 0.1, 0.1, 1));
+}
+
+// The rounds the walls took when the BFG's ball, flying along `dir` and last drawn at `seen`,
+// bursts at `at` in the fixture's brick hall (512 by 384 units).
+std::vector<cl::RoundHit> bfg_burst(cl::sh::Vec3f seen, cl::sh::Vec3f dir, cl::sh::Vec3f at) {
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(
+      ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error),
+      error);
+  const std::unique_ptr<cl::LoadedMap> map = cl::map_from_bytes(bytes, "halls", error);
+  CHECK_MSG(map != nullptr, error);
+  if (map == nullptr) return {};
+  cl::FxScene scene;
+  scene.map = map.get();
+  cl::FxState state;
+  state.on.hits = state.on.decals = true;
+  cl::FxState::Flight ball;
+  ball.at = seen;
+  ball.dir = dir;
+  state.flights_was[7] = ball;
+  cl::Effect e;
+  e.name = "te_bfg_bigexplosion";
+  e.at = e.end = at;
+  const double p[3] = {at.x * kU, at.z * kU, at.y * kU};
+  const bool on_face = false;
+  const cl::FxHit hit{scene, e, p, {128, 192, 46}, &map->bsp.map, nullptr, nullptr, &on_face};
+  cl::FxFrame out;
+  CHECK(cl::q2_effect(cl::FxStage::named, hit, state, 1.0, out));
+  return out.strikes;
+}
+
+TEST(the_bfgs_ball_burns_the_wall_it_stopped_short_of) {
+  // It bursts a tenth of a second short of the north wall (y 384), drawn well behind that yet.
+  const std::vector<cl::RoundHit> burnt = bfg_burst({300, 250, 60}, {0, 1, 0}, {300, 344, 60});
+  CHECK(burnt.size() == 1);
+  if (burnt.size() == 1) {
+    CHECK(burnt[0].round.id == "round.great" && burnt[0].round.crater_m > 0);
+    CHECK(std::abs(burnt[0].strike.at[2] - 384 * kU) < 1e-4);
+    CHECK(burnt[0].strike.normal[2] < -0.99);
+  }
+  // In the middle of the hall, on a creature say: no wall in reach.
+  CHECK(bfg_burst({300, 100, 60}, {0, 1, 0}, {300, 192, 60}).empty());
+  // Another shot's flight across the hall says nothing of this one's way.
+  CHECK(bfg_burst({100, 300, 60}, {1, 0, 0}, {300, 344, 60}).empty());
 }
