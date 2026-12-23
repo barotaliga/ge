@@ -6,9 +6,9 @@ file(GLOB GE_BLUEPRINT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/eng
 add_library(ge_blueprint STATIC ${GE_BLUEPRINT_SOURCES})
 target_link_libraries(ge_blueprint PUBLIC ge_core)
 ge_embed_binary(ge_blueprint kReaderWeights engine/blueprint/reader.weights)
-# The network's rows are the whole cost of growing: optimised in the debug build too.
+# Growing is all long rows of arithmetic: optimised in the debug build too.
 if(NOT MSVC)
-  set_source_files_properties(engine/blueprint/reader.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+  set_source_files_properties(${GE_BLUEPRINT_SOURCES} PROPERTIES COMPILE_OPTIONS "-O3")
 endif()
 ge_module(ge_blueprint EXPORT blueprint SIMULATION)
 

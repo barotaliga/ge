@@ -40,6 +40,7 @@ Kind kind_of_name(std::string_view texture_name);
 
 // How a material looks closer than its source shows.
 struct Habit {
+  float drawn = 0.0f;  // how far all that is painted on it is shape, none of it grain
   // The flakes a texel's grain breaks into.
   float ragged = 0.5f;   // how far a flake's outline strays, texels
   float crisp = 6.0f;    // how hard a flake's edge is

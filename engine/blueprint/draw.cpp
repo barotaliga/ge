@@ -20,7 +20,7 @@ namespace ge::blueprint {
 namespace {
 constexpr float kHold = 0.6f;    // texels: colour is held to the source over about this much
 constexpr float kLoose = 0.7f;   // texels: how far the drawing is softened where it is grain
-constexpr float kCrisp = 0.8f;   // how far a soft edge is pulled apart, against the mean around it
+constexpr float kCrisp = 1.2f;   // how far a soft edge is pulled apart, against the mean around it
 constexpr float kNear = 0.6f;    // texels: that mean
 constexpr float kFine = 1.2f;    // the grain finer than a texel, against the grain at a texel
 constexpr float kRelief = 1.4f;  // the reader draws a bump it is unsure of flatter than it is
@@ -39,6 +39,7 @@ void crisp(LabPlanes& p, const LabPlanes& source, const Plane& line, int scale) 
   Plane* to[] = {&p.l, &p.a, &p.b};
   const Plane* from[] = {&source.l, &source.a, &source.b};
   const int sw = source.l.w, sh = source.l.h;
+  Plane edge;  // 0 where the light only turns, as round a pipe: shading stays soft
   for (int c = 0; c < 3; ++c) {
     Plane low(sw, sh), high(sw, sh);
     for (int y = 0; y < sh; ++y)
@@ -51,11 +52,17 @@ void crisp(LabPlanes& p, const LabPlanes& source, const Plane& line, int scale) 
           }
         low.at(x, y) = a, high.at(x, y) = b;
       }
+    if (c == 0) {
+      edge = high;
+      for (size_t i = 0; i < edge.v.size(); ++i)
+        edge.v[i] = ramp(0.05f, 0.2f, high.v[i] - low.v[i]);
+      edge = grown(edge, scale);
+    }
     const Plane lo = grown(low, scale), hi = grown(high, scale),
                 soft = blurred(*to[c], kNear * static_cast<float>(scale));
     for (size_t i = 0; i < soft.v.size(); ++i) {
       const float v = to[c]->v[i];
-      to[c]->v[i] = std::clamp(v + kCrisp * (0.4f + 0.6f * line.v[i]) * (v - soft.v[i]),
+      to[c]->v[i] = std::clamp(v + kCrisp * edge.v[i] * (0.4f + 0.6f * line.v[i]) * (v - soft.v[i]),
                                std::min(v, lo.v[i]), std::max(v, hi.v[i]));
     }
   }
@@ -80,7 +87,13 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
       for (size_t i = 0; i < back.v.size(); ++i) drawn[c]->v[i] += back.v[i];
     }
   }
-  const Plane line = lines_of(ground.drawing, work);
+  Plane line = lines_of(ground.drawing, work);
+  {
+    Plane drawn_on(m.w, m.h);
+    for (size_t i = 0; i < m.habit.size(); ++i) drawn_on.v[i] = m.habit[i].drawn;
+    const Plane whole = grown(drawn_on, work);
+    for (size_t i = 0; i < line.v.size(); ++i) line.v[i] = std::max(line.v[i], whole.v[i]);
+  }
   // A grain is not drawn but grown: what the reader made of it is let go, for the flakes to take.
   for (Plane* p : drawn) {
     const Plane soft = blurred(*p, kLoose * static_cast<float>(work));

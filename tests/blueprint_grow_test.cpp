@@ -103,6 +103,15 @@ bp::Grown grown(const bp::LabPlanes& p, bp::Kind kind) {
   o.kind = kind;
   return bp::grow(p, o);
 }
+// Grown once for every case that looks at them.
+const bp::Grown& bricks_grown() {
+  static const bp::Grown g = grown(bricks(), bp::Kind::brick);
+  return g;
+}
+const bp::Grown& plate_grown() {
+  static const bp::Grown g = grown(plate(), bp::Kind::metal);
+  return g;
+}
 
 }  // namespace
 
@@ -114,8 +123,8 @@ TEST(names_tell_materials) {
 }
 
 TEST(every_map_holds_its_digest) {
-  const std::string got[] = {row_of("bricks", bp::pack(grown(bricks(), bp::Kind::brick))),
-                             row_of("plate", bp::pack(grown(plate(), bp::Kind::metal))),
+  const std::string got[] = {row_of("bricks", bp::pack(bricks_grown())),
+                             row_of("plate", bp::pack(plate_grown())),
                              row_of("lawn", bp::pack(grown(bricks(), bp::Kind::grass)))};
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden), std::ios::binary);
@@ -133,7 +142,7 @@ TEST(every_map_holds_its_digest) {
 }
 
 TEST(joints_sink_and_the_colour_shrinks_back) {
-  const bp::Grown g = grown(bricks(), bp::Kind::brick);
+  const bp::Grown& g = bricks_grown();
   CHECK(g.w == 4 * kSide && g.h == 4 * kSide);
   double joint = 0, brick = 0;
   int joints = 0, faces = 0;
@@ -150,7 +159,7 @@ TEST(joints_sink_and_the_colour_shrinks_back) {
 }
 
 TEST(rivets_stand_out) {
-  const bp::Grown g = grown(plate(), bp::Kind::metal);
+  const bp::Grown& g = plate_grown();
   for (const auto& r : kRivets) {
     const auto high = [&](int x, int y) { return g.height.v[g.height.index(x, y)]; };
     CHECK(high(4 * r[0] + 2, 4 * r[1] + 2) > high(4 * r[0] + 2, 4 * (r[1] + 5)) + 0.2f);
@@ -187,7 +196,8 @@ TEST(what_tiles_goes_on_tiling) {
     for (int y = 0; y < h; ++y)
       for (int x = 0; x < w; ++x)
         moved.set(moved.l.index(x, y), p.get(p.l.index((x + w / 2) % w, (y + h / 2) % h)));
-    const bp::Grown at_border = grown(p, kinds[n]), inside = grown(moved, kinds[n]);
+    const bp::Grown &at_border = n == 0 ? bricks_grown() : plate_grown(),
+                    inside = grown(moved, kinds[n]);
     const bp::Plane* maps[][2] = {
         {&at_border.colour.l, &inside.colour.l}, {&at_border.colour.a, &inside.colour.a},
         {&at_border.height, &inside.height},     {&at_border.occlusion, &inside.occlusion},

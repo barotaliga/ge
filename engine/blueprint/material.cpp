@@ -80,7 +80,8 @@ constexpr std::array<Habit, kKinds> kHabits = {{
      .rough = 0.88f,
      .rough_swing = 0.2f},
     /*metal*/
-    {.ragged = 0.8f,
+    {.drawn = 0.85f,
+     .ragged = 0.8f,
      .crisp = 5,
      .fine = 0.45f,
      .pits = 0.2f,
@@ -133,7 +134,8 @@ constexpr std::array<Habit, kKinds> kHabits = {{
      .rough = 0.85f,
      .rough_swing = 0.3f},
     /*glass*/
-    {.ragged = 0.5f,
+    {.drawn = 1,
+     .ragged = 0.5f,
      .crisp = 3,
      .fine = 0.1f,
      .flake_relief = 0.3f,
@@ -141,7 +143,8 @@ constexpr std::array<Habit, kKinds> kHabits = {{
      .rough = 0.12f,
      .rough_swing = 0.3f},
     /*fluid*/
-    {.ragged = 0.6f,
+    {.drawn = 0.5f,
+     .ragged = 0.6f,
      .crisp = 2,
      .fine = 0.0f,
      .flake_relief = 0.5f,
