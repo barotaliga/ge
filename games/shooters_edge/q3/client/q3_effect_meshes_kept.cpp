@@ -292,7 +292,8 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
       const bool torn = std::any_of(torn_.begin(), torn_.end(), [&e](const Vec3f& at) {
         return ge::shooter::length(at - e.at) < 1;
       });
-      // Torn (v_ragdoll): its pieces are its own figure's, drawn by the things' drawer.
+      // Torn (v_ragdoll): its pieces are its own figure's, drawn by the things' drawer, and its
+      // blood every game's (step_corpses).
       if (!torn) {
         for (Q3Gib gib : q3_gibs_thrown(e.at, now_ms_, chance(e.at, now_ms_))) {
           gib.burst = e.at;
@@ -300,8 +301,8 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
           gibs_.push_back(gib);
           if (!on_.gibs) break;  // the skull or the brain alone
         }
+        if (gib_blood_ > 0) gib_blood(e.at);
       }
-      if (gib_blood_ > 0) gib_blood(e.at);
     } else if (e.kind == Q3EffectKind::pad_puff) {
       Kept puff;
       puff.shown = e;

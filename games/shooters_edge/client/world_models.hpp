@@ -443,6 +443,8 @@ struct FallenFigures {
 
 struct WorldModels {
   std::vector<ModelKind> kinds;  // by modelindex
+  // The dead a game's own things draw (WorldThings::fallen), as of the last frame; null: `fallen`.
+  const FallenBodies* things_fallen = nullptr;
   std::vector<Lamp> lamps;       // this frame's lamps a model is shaded by (model_lamps.hpp)
   // A vertex-animated model's pitch tips its nose up (Quake's entities), so it is drawn reversed;
   // false for a game whose every entity pitches nose-down (Quake II: GameAdapter::pitch_down).

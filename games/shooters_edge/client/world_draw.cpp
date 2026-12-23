@@ -607,6 +607,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       materials_movers(*f.materials, f.models.fallen.movers);
       const std::span<const effects::Light> more =
           begin_materials_over(*f.materials, f.scene.map, over_eye, &fx);
+      f.models.things_fallen = materials_fallen(*f.materials);
       if (!more.empty()) {
         f.lit.assign(lights.begin(), lights.end());
         f.lit.insert(f.lit.end(), more.begin(), more.end());

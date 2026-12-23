@@ -192,6 +192,7 @@ class Q3Things final : public WorldThings {
   ThingsDrawn frame(const ThingsFrame& frame) override;
   bool stood_in() const override { return stood_in_; }
   ThingsMuzzle own_muzzle() const override { return own_muzzle_; }
+  const FallenBodies* fallen() const override { return &fallen_.bodies(); }
   bool beam_muzzle(int entity, float at[3]) const override {
     return effects_.muzzle_of(entity - 1, at);
   }

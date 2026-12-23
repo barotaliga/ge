@@ -601,6 +601,9 @@ const FxModule q2_fx_module = {.id = "q2",
                                .rules_tint = true,
                                .own_cases = true,
                                .world_lasers = true,
-                               .gibs_its_dead = true};
+                               .gibs_its_dead = true,
+                               .body_sounds = {.thud = "world/land.wav",
+                                               .wet = "misc/fhit3.wav",
+                                               .clatter = "weapons/hgrenb1a.wav"}};
 
 }  // namespace shooters_edge::client

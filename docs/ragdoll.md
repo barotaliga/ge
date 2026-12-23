@@ -158,7 +158,7 @@ trunk, the head and the arms in how its frames move, in 0.1 to 0.4 s, once a mod
 
 **In Shooter's Edge** (rows M139b to M139d): `client/fallen.hpp` is the bodies that lie about, one
 place each (`kFallenPlaces`), the one way for every classic game; `fallen_makeup.hpp` works a
-model's bones out once, on a thread of its own, from its marks (`games/shooters_edge/<id>/marks/`),
+model's bones out once, on a thread of its own, from its marks (`<id>/client/<id>_corpse_marks.cpp`),
 the human draft or, for a figure of ours, the joints it was built with (`own_skeleton.hpp`);
 `fallen_blows.hpp` turns the effects of a frame into blows and `fallen_draw.hpp` lays the skin and
 the stumps for the drawer. `fallen_figures.hpp` finds who dies among the figures drawn; Quake III

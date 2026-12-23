@@ -35,6 +35,8 @@ const FxModule q1_fx_module = [] {
   FxModule row = no_fx();  // every other effect answers "not its own"
   row.id = "q1";
   row.effect = &q1_effect;
+  row.body_sounds = {
+      .thud = "zombie/z_fall.wav", .wet = "zombie/z_miss.wav", .clatter = "weapons/tink1.wav"};
   return row;
 }();
 

@@ -357,6 +357,11 @@ struct FxState {
   };
   uint64_t fallen_seen = 0;
   std::unordered_map<uint32_t, BodyBlood> body_blood;
+  // When the body in each place was last heard strike the ground, and what he let go.
+  struct BodyHeard {
+    double flesh = -1e9, gear = -1e9;
+  };
+  std::array<BodyHeard, kFallenPlaces> body_heard;
   // The server's pieces of a figure that has a body of ours, unseen while they keep the model they
   // came as (by entity), and the places and moments such a figure was torn apart (pieces new near
   // one are its).
@@ -1087,6 +1092,13 @@ struct FxModule {
   // Its rules gib their own dead by the damage they take: no body of its tears by our own
   // count (world_fx_corpses.cpp).
   bool gibs_its_dead = false;
+  // What its dead sound like as they strike the ground (v_ragdoll), of its own sounds; "" none.
+  struct BodySounds {
+    const char* thud = "";     // a body coming down
+    const char* wet = "";      // a torn piece
+    const char* clatter = "";  // a gun or a shield let go
+  };
+  BodySounds body_sounds = {};
   // Its shots, blasts, bullets' hits, blood and spent cases reach this loop only for the enhanced
   // switches (r_trails, r_explosions, r_hits, r_blood, r_shells): with the switch off its own
   // drawer draws them as the game always did. A flash (Effect::flash) is then only its cases.

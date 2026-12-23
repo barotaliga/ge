@@ -491,6 +491,10 @@ bool materials_beam_muzzle(const WorldMaterials& w, int entity, float at[3]) {
   return w.read->things != nullptr && w.read->things->beam_muzzle(entity, at);
 }
 
+const FallenBodies* materials_fallen(const WorldMaterials& w) {
+  return w.read->things != nullptr ? w.read->things->fallen() : nullptr;
+}
+
 void materials_engine_sky(WorldMaterials& w, bool on) { w.engine_sky = on; }
 bool materials_own_sky(const WorldMaterials& w) {
   return !w.engine_sky && materials_read_own_sky(*w.read);

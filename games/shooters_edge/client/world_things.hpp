@@ -52,6 +52,7 @@ namespace shooters_edge::client {
 
 struct FxFrame;
 struct Burning;
+struct FallenBodies;
 struct FallenMover;
 
 // What the read hands a game: where its things' materials join, and what the match shows.
@@ -184,6 +185,9 @@ class WorldThings {
     (void)entity, (void)at;
     return false;
   }
+  // The dead lying in its frames as bodies (fallen.hpp), for their blood and their sounds; null
+  // where it draws none.
+  virtual const FallenBodies* fallen() const { return nullptr; }
 };
 
 }  // namespace shooters_edge::client

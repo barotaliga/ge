@@ -9,12 +9,15 @@
 // - **The game's pieces.** Those of a figure that has a body are hidden while they are what they
 //   came as (`FxState::claimed`): the body's own are what flies. One that no body came of (no
 //   skeleton, every place taken) keeps the game's, given back the frame after.
+// - **The sound.** What strikes the ground is heard by its speed and its weight, in the game's own
+//   sounds (FxModule::body_sounds): a body's thud, a torn piece, a gun let go.
 // - **The blood.** The first tear of a body throws a body's blood (r_blood_gibs) along its pieces'
 //   mean way; every other tear and every cut through it sprays; a piece in the air trails and
 //   leaves a spot where it strikes hard.
 //
 // ge:summary The dead's blood as they tear and strike, and the game's own gibs hidden for them
 // ge:keywords step_corpses claim_server_gibs give-back gibs v_ragdoll tear blood trail burst_now
+// ge:keywords strike_sound thud clatter body_sounds landed
 // ge:skill shooter detail
 // ge:test tests/shooters_edge_gib_claims_test.cpp
 #include <algorithm>
@@ -39,6 +42,11 @@ constexpr uint8_t kMostStrikes = 14;  // the blood spots one body leaves where i
 constexpr double kStruckMs = 1.5;     // struck this hard flesh leaves a spot
 constexpr double kTrailMs = 1.2;      // a torn piece slower than this trails no blood
 constexpr double kTrailS = 2.5;       // nor one torn off longer ago than this
+constexpr double kHeardMs = 1.0;      // a strike slower than this is not heard
+constexpr double kLoudMs = 6.0;       // and one this fast is as loud as it gets
+constexpr double kFaintest = 0.06;    // the least volume worth a voice
+constexpr double kHeardAgainS = 0.2;  // a body's strikes this close together are one
+constexpr size_t kMostHeard = 8;      // the effects' own sounds a frame at most
 constexpr int kTearDrops = 4;         // the pellets' worth a tear past a body's first sprays
 constexpr double kClaimS = 0.3;       // a server's piece new this soon after a body it burst
 constexpr float kClaimU = 160;        // and this near it is that body's
@@ -100,6 +108,34 @@ void event_blood(FxState& s, const Fallen& b, FxState::BodyBlood& blood, const F
   h.by = fx::BloodBy::pellet;
   h.floor_y = e.at[1] - 1;
   fx::blood_spray(h, s.seed++, &out.births);
+}
+
+// The part of `b` that struck the ground at `e`, heard: his trunk loud, a limb faint, a torn piece
+// wet, what he held as metal. A body is heard again only a moment after its last.
+void strike_sound(FxState& s, const Fallen& b, const FxModule::BodySounds& own,
+                  const FallenEvent& e, FxFrame& out) {
+  if (e.speed < kHeardMs || out.sounds.size() >= kMostHeard) return;
+  const rg::Physique& body = *b.corpse.body;
+  const rg::Tissue tissue = body.part[size_t(e.part)].tissue;
+  const bool gear = tissue == rg::Tissue::gear;
+  const char* name = gear ? own.clatter : b.burst ? own.wet : own.thud;
+  if (name == nullptr || *name == '\0') return;
+  double& last = gear ? s.body_heard[size_t(e.place)].gear : s.body_heard[size_t(e.place)].flesh;
+  if (e.t >= last && e.t - last < kHeardAgainS) return;
+  double whole = 0;
+  for (int32_t i = 0; i < b.corpse.parts; ++i) whole += body.part[size_t(i)].mass;
+  const double share = body.part[size_t(e.part)].mass / std::max(whole, 1e-9);
+  const double weight = gear ? 0.5 : std::clamp(share * 6, 0.15, 1.0);
+  const double volume = std::min(e.speed / kLoudMs, 1.0) * weight;
+  if (volume < kFaintest) return;
+  last = e.t;
+  DemoSound sound;
+  sound.name = name;
+  sound.volume = float(volume);
+  sound.attenuation = 2;
+  sound.origin = {float(e.at[0] / ge::brush::kUnitM), float(e.at[2] / ge::brush::kUnitM),
+                  float(e.at[1] / ge::brush::kUnitM)};
+  out.sounds.push_back(sound);
 }
 
 // The blood that `b`'s pieces trail through the air, one line a piece.
@@ -186,14 +222,18 @@ void step_corpses(const FxScene& l, FxState& s, double t, FxFrame& out) {
     return;
   }
   if (l.game_fx == nullptr || !l.game_fx->gibs_its_dead) out.burst_damage = kBurstDamage;
-  const FallenBodies& f = s.models->fallen.bodies;
+  const FallenBodies& f =
+      s.models->things_fallen != nullptr ? *s.models->things_fallen : s.models->fallen.bodies;
   if (f.event_serial < s.fallen_seen) s.fallen_seen = 0;  // a new map's bodies
   const bool bleeds = s.on.blood && !s.on.gibs_hidden && s.on.blood_amount > 0;
   for (const FallenEvent& e : f.events) {
     if (e.serial <= s.fallen_seen) continue;
     s.fallen_seen = e.serial;
     const Fallen& b = f.bodies[size_t(e.place)];
-    if (!bleeds || !b.used || b.serial != e.body) continue;
+    if (!b.used || b.serial != e.body) continue;
+    if (e.kind == rg::Event::landed && l.game_fx != nullptr)
+      strike_sound(s, b, l.game_fx->body_sounds, e, out);
+    if (!bleeds) continue;
     event_blood(s, b, s.body_blood[e.body], e, t, out);
   }
   if (s.body_blood.empty()) return;
