@@ -16,7 +16,7 @@ struct Sprite {
   colour: vec4f,  // linear rgb times the texels; a: the opacity
   light: vec4f,   // glow, outdoor
   ambient: vec4f,
-  info: vec4u,    // frame, blend (0 cutout, 1 over, 2 add), 1 if smooth
+  info: vec4u,    // frame, blend (0 cutout, 1 over, 2 add), 1 if smooth, 1 if hazed
 }
 
 @group(1) @binding(0) var<storage, read> rects: array<vec4u>;  // x, y, w, h (texels)
@@ -124,7 +124,9 @@ fn fs_blend(in: VertexOut) -> FragmentOut {
   let uv = in.position.xy * frame.size.zw;
   let dist = length(in.rel);
   var out: FragmentOut;
-  if (s.info.y == 2u) {
+  if (s.info.w == 0u) {
+    out.colour = vec4f(p.rgb, select(p.a, 0.0, s.info.y == 2u));
+  } else if (s.info.y == 2u) {
     // Added light fades with the air and adds none of its own.
     out.colour = vec4f(haze(p.rgb, uv, dist) - haze(vec3f(0.0), uv, dist), 0.0);
   } else {

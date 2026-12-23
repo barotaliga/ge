@@ -111,8 +111,6 @@ void dress(gr::FrameView& v, const ba::SkyPick& sky, const std::vector<double>& 
   v.altitude_m = 100;  // a level near the sea: the dust's colour reads its altitude
   v.fov_y = 1.25;
   v.near_m = 0.05;
-  v.clouds.quarter = false;
-  v.clouds.spread = false;
 }
 
 gl::Picture draw(ge::gpu::Device& d, Frame& f, MapState& m, const gr::FrameView& v,

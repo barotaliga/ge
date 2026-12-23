@@ -69,15 +69,15 @@ SkyStyle alien() {
 // of fire from under the horizon.
 SkyStyle hell() {
   SkyStyle s;
-  s.rayleigh[0] = 3.5;
-  s.rayleigh[1] = 0.25;
-  s.rayleigh[2] = 0.08;
-  s.dust = 18;
+  s.rayleigh[0] = 2.4;
+  s.rayleigh[1] = 0.35;
+  s.rayleigh[2] = 0.18;
+  s.dust = 12;
   s.dust_height = 6;
   s.dust_g = 0.6;
-  s.dust_absorb[0] = 0.05;
-  s.dust_absorb[1] = 2.2;
-  s.dust_absorb[2] = 3.2;
+  s.dust_absorb[0] = 0.1;
+  s.dust_absorb[1] = 1.5;
+  s.dust_absorb[2] = 2.3;
   s.ozone = 0;
   s.sun_size = 2.6;
   s.sun_tint[0] = 1.0;
@@ -138,10 +138,11 @@ SkyStyle nebula() {
 // A violet sky: the red and the blue scattered and the green not, two small pale moons.
 SkyStyle violet() {
   SkyStyle s;
-  s.rayleigh[0] = 1.2;
-  s.rayleigh[1] = 0.45;
+  s.rayleigh[0] = 1.05;
+  s.rayleigh[1] = 0.5;
   s.rayleigh[2] = 1.3;
   s.dust = 1.2;
+  s.dust_absorb[1] = 7;  // or a low sun, its red and blue spent on the sky, burns green
   s.planet = 0.035;
   s.planet_heading = 0.7;
   s.planet_elevation = 0.55;

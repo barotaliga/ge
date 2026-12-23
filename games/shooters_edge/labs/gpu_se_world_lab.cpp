@@ -263,8 +263,6 @@ gr::FrameView frame_view(const View& view, const MapState& m, double t) {
   v.altitude_m = 100;
   v.fov_y = 1.25;
   v.near_m = 0.05;
-  v.clouds.quarter = false;
-  v.clouds.spread = false;
   v.time_s = t;
   return v;
 }

@@ -42,3 +42,5 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 | `console-text-markup/` | the console's text markup: glyph escapes and colour codes (M21k) | audited: the escape table's order resembled, reordered by cell |
 | `gen3-bsp47-aas8-recordings/` | the gen3 kit reading version 47 maps, version 8 bot maps and route caches, and later recordings (M77b) | audited: no resemblance in the new lines; two older kit lines match the GPL-2.0 source they were written from |
 | `shooter-flame-stream/` | the shooter module's thrown fire and whom it reaches (M77ej) | audited: no resemblance |
+| `thrown-fire-and-bolts/` | how thrown fire and seeking lightning look, in the engine (M77cx) | audited: comment wording in two headers and one function's name resembled, reworded and renamed; no resemblance since |
+| `lamp-glows/` | the engine's lamp glows and what hides them (M77cw) | audited: one test resembled, rewritten; no resemblance |
