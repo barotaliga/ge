@@ -1,10 +1,13 @@
-// LAB `se-item-judge`: ARE OUR ARMOUR AND HEALTH THEIR OWN WORK? The sheets the judge of an
-// original asset compares on (the original-assets skill, step 6): each file of a game that one of
-// ours stands in for (classic/own_items.hpp's rows), out of the player's packs, and ours, drawn the
-// same way by the CPU model view: one camera, one even light, one scale (the bar at a row's left is
-// ten map units), the existing one in the upper row and ours in the lower.
+// LAB `se-item-judge`: ARE OUR ARMOUR, HEALTH AND WEAPONS THEIR OWN WORK? The sheets the judge of
+// an original asset compares on (the original-assets skill, step 6): each file of a game that one
+// of ours stands in for (classic/own_items.hpp's rows), out of the player's packs, and ours, drawn
+// the same way by the CPU model view: one camera, one even light, one scale (the bar at a row's
+// left is ten map units), the existing one in the upper row and ours in the lower.
 //
 //   labs se-item-judge --base=<install> --content=q2 --items=vitals --out=<scratch>
+//
+// `--items=weapons`: our weapons as they lie on the floor, their ammunition's boxes and what they
+// throw (classic/own_weapons.hpp), each beside the game's file it stands in for, held ones too.
 //
 // - `<item>-<file>`: from the front, 45, its right, the back and above; then as outlines.
 // - `small`: every one at the size a player sees it across a room, shown larger.
@@ -39,6 +42,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/own_items.hpp"
+#include "shooters_edge/classic/own_weapons.hpp"
 #include "shooters_edge/client/files.hpp"
 
 namespace {
@@ -269,12 +273,111 @@ void small(gl::Lab& lab, const std::vector<Pair>& pairs) {
            pic);
 }
 
+// The games' files our weapons, boxes and missiles stand in for, and which of ours does; a barrel
+// or another part kept in a file of its own is drawn with its body.
+struct ArmRow {
+  std::string_view file, item, part = {};
+};
+constexpr ArmRow kArms[] = {
+    {"progs/missile.mdl", "shot_rocket"},
+    {"progs/grenade.mdl", "shot_bomb"},
+    {"progs/spike.mdl", "shot_nail"},
+    {"progs/s_spike.mdl", "shot_spike"},
+    {"models/weapons/v_blast/tris.md2", "pistol"},
+    {"models/weapons/g_machn/tris.md2", "machine_gun"},
+    {"models/weapons/v_machn/tris.md2", "machine_gun"},
+    {"models/weapons/g_chain/tris.md2", "minigun"},
+    {"models/weapons/v_chain/tris.md2", "minigun"},
+    {"models/weapons/g_hyperb/tris.md2", "plasma_rifle"},
+    {"models/weapons/v_hyperb/tris.md2", "plasma_rifle"},
+    {"models/weapons/g_rail/tris.md2", "railgun"},
+    {"models/weapons/v_rail/tris.md2", "railgun"},
+    {"models/weapons/g_bfg/tris.md2", "room_clearer"},
+    {"models/weapons/v_bfg/tris.md2", "room_clearer"},
+    {"models/weapons/v_handgr/tris.md2", "hand_grenade"},
+    {"models/items/ammo/bullets/medium/tris.md2", "bullets_small"},
+    {"models/items/ammo/slugs/medium/tris.md2", "slugs_small"},
+    {"models/items/ammo/grenades/medium/tris.md2", "bombs_small"},
+    {"models/objects/rocket/tris.md2", "shot_rocket"},
+    {"models/objects/grenade/tris.md2", "shot_bomb"},
+    {"models/objects/grenade2/tris.md2", "shot_grenade"},
+    {"models/weapons2/gauntlet/gauntlet.md3", "power_saw",
+     "models/weapons2/gauntlet/gauntlet_barrel.md3"},
+    {"models/weapons2/machinegun/machinegun.md3", "machine_gun",
+     "models/weapons2/machinegun/machinegun_barrel.md3"},
+    {"models/weapons2/plasma/plasma.md3", "plasma_rifle"},
+    {"models/weapons2/railgun/railgun.md3", "railgun"},
+    {"models/weapons2/bfg/bfg.md3", "room_clearer", "models/weapons2/bfg/bfg_barrel.md3"},
+    {"models/powerups/ammo/machinegunam.md3", "bullets_large"},
+    {"models/powerups/ammo/railgunam.md3", "slugs_large"},
+    {"models/ammo/rocket/rocket.md3", "shot_rocket"},
+    {"models/ammo/grenade1.md3", "shot_bomb"},
+};
+
+// One of ours as it was built, in the model view's space, wearing its picture.
+bool add_arm(Thing& t, const cl::OwnWeapons& own, std::string_view name, float light) {
+  mo::Model m;
+  size_t sheet = 0;
+  if (!cl::own_weapon_named(own, name, cl::OwnPlace::flying, 0, m, sheet)) return false;
+  const int part = wear(t.look, own.sheets[sheet].picture.whole.image, light);
+  add_morph(t, m, mo::frame_normals(m, m.frames[0]),
+            std::vector<uint8_t>(m.vertex_count(), uint8_t(part)));
+  return true;
+}
+
+// The pairs of kArms the game's files hold (every one of ours without them).
+std::vector<Pair> arm_pairs(gl::Lab& lab, const cl::OwnWeapons& own, const Files* files,
+                            float light) {
+  std::vector<Pair> pairs;
+  for (const ArmRow& row : kArms) {
+    Pair p;
+    Thing &theirs = p.two[0], &ours = p.two[1];
+    ours.name = "ours: " + std::string(row.item);
+    theirs.name = "existing: " + std::string(row.file);
+    if (!add_arm(ours, own, row.item, light)) {
+      lab.note(std::string(row.item) + ": our set has no weapon of that name");
+      continue;
+    }
+    if (files == nullptr) {
+      theirs.shape = ours.shape, theirs.look = ours.look;
+    } else {
+      std::string error;
+      if (!add_existing(theirs, *files, std::string(row.file), 0, light, error)) continue;
+      if (!row.part.empty()) add_existing(theirs, *files, std::string(row.part), 0, light, error);
+    }
+    p.reach = std::max(settle(theirs.shape), settle(ours.shape));
+    std::string file(row.file);
+    std::replace(file.begin(), file.end(), '/', '-');
+    p.id = std::string(row.item) + "-" + file.substr(0, file.find('.'));
+    pairs.push_back(std::move(p));
+  }
+  return pairs;
+}
+
+void show_pairs(gl::Lab& lab, const std::vector<Pair>& pairs) {
+  lab.metric("items-compared", double(pairs.size()), "count");
+  for (const Pair& p : pairs) sheet(lab, p);
+  small(lab, pairs);
+}
+
+void show_pictures(gl::Lab& lab, const std::vector<const as::Image*>& pictures) {
+  if (!lab.wants("pictures")) return;
+  gl::Picture pic = gl::create_picture(int(pictures.size()) * 1024, 1024, kGround);
+  for (size_t i = 0; i < pictures.size(); i++) {
+    const as::Image& im = *pictures[i];
+    gl::blit(pic, gl::resized({im.width, im.height, im.rgba}, 1024, 1024), int(i) * 1024, 0);
+  }
+  lab.shot({"pictures", "OUR PICTURES, FLAT", "Ours alone.", "marks, letters, crosses", {}}, pic);
+}
+
 void run(gl::Lab& lab) {
   std::string error;
-  const cl::OwnItems* own = cl::own_items(lab.arg("items"), &error);
-  if (own == nullptr) {
+  const bool arms = lab.arg("items") == "weapons";
+  const cl::OwnWeapons* weapons = arms ? cl::own_weapons(&error) : nullptr;
+  const cl::OwnItems* own = arms ? nullptr : cl::own_items(lab.arg("items"), &error);
+  if (own == nullptr && weapons == nullptr) {
     lab.fail("se-item-judge: " + (error.empty() ? "no set of items of that name" : error),
-             "Pass --items=vitals. Skill: original-assets.");
+             "Pass --items=vitals or --items=weapons. Skill: original-assets.");
     return;
   }
   const float light = float(lab.arg_num("light"));
@@ -289,6 +392,14 @@ void run(gl::Lab& lab) {
       return;
     }
     files.palette = game_palette(files.path);
+  }
+  if (weapons != nullptr) {
+    show_pairs(lab, arm_pairs(lab, *weapons, base.empty() ? nullptr : &files, light));
+    std::vector<const as::Image*> pictures;
+    for (const cl::OwnSheet& sheet : weapons->sheets)
+      pictures.push_back(&sheet.picture.whole.image);
+    show_pictures(lab, pictures);
+    return;
   }
   std::vector<Pair> pairs;
   for (const cl::OwnItemRow& row : cl::own_item_rows()) {
@@ -321,17 +432,10 @@ void run(gl::Lab& lab) {
     p.id = std::string(row.item) + "-" + file.substr(0, file.find('.'));
     pairs.push_back(std::move(p));
   }
-  lab.metric("items-compared", double(pairs.size()), "count");
-  for (const Pair& p : pairs) sheet(lab, p);
-  small(lab, pairs);
-  if (lab.wants("pictures")) {
-    gl::Picture pic = gl::create_picture(int(own->pictures.size()) * 1024, 1024, kGround);
-    for (size_t i = 0; i < own->pictures.size(); i++) {
-      const as::Image& im = own->pictures[i].whole.image;
-      gl::blit(pic, gl::resized({im.width, im.height, im.rgba}, 1024, 1024), int(i) * 1024, 0);
-    }
-    lab.shot({"pictures", "OUR PICTURES, FLAT", "Ours alone.", "marks, letters, crosses", {}}, pic);
-  }
+  show_pairs(lab, pairs);
+  std::vector<const as::Image*> pictures;
+  for (const auto& picture : own->pictures) pictures.push_back(&picture.whole.image);
+  show_pictures(lab, pictures);
 }
 
 const gl::LabSpec kSpec{
@@ -340,10 +444,10 @@ const gl::LabSpec kSpec{
     "game:shooters_edge",
     "games/shooters_edge/content/models/vitals (items of our own) beside the games' own",
     "original-assets",
-    "Is anything in our armour and health taken from a game's own? (For the judge alone.)",
+    "Is anything in our armour, health or weapons taken from a game's own? (For the judge alone.)",
     {{"base", "", "an install (the folder holding the game's own); empty: ours in both rows"},
      {"content", "q1", "whose files: q1, q2 or q3"},
-     {"items", "vitals", "our set (content/models/<name>)"},
+     {"items", "vitals", "our set: vitals (content/models/vitals), or weapons (their floor forms)"},
      {"light", "1.6", "how much brighter than its picture each is drawn"}},
     "off",  // no smoke run: private pictures for a judge; the items' own test holds their numbers
     run,

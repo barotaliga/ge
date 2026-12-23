@@ -42,11 +42,11 @@ double light(const ge::assets::Image& img) {
 
 TEST(eight_fit_as_they_are_and_more_are_drawn_smaller) {
   CHECK(view::fit_width(8, 2040, 1020) == 2040);
-  for (const int count : {9, 11, 18}) {
+  for (const int count : {9, 11, 15}) {
     const int w = view::fit_width(count, 2040, 1020);
     CHECK_MSG(w == 1364, std::to_string(w));  // three across
   }
-  CHECK(view::fit_width(19, 2040, 1020) < 1364);
+  CHECK(view::fit_width(18, 2040, 1020) < 1364);
 }
 
 TEST(a_smaller_skin_is_as_light_as_it_was) {

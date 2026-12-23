@@ -150,7 +150,7 @@ TEST(each_slot_holds_one_of_ours) {
     std::string_view ours;
   };
   const Slot slots[] = {{gc::kQ3Gauntlet, "power_saw"},
-                        {gc::kQ3MachineGun, "machine_gun"},
+                        {gc::kQ3Machinegun, "machine_gun"},
                         {gc::kQ3Railgun, "railgun"},
                         {gc::kQ3PlasmaGun, "plasma_rifle"},
                         {gc::kQ3Bfg, "room_clearer"},
@@ -208,7 +208,7 @@ TEST(our_shots_land_our_damage) {
     int weapon;
     const char* ours;
   };
-  for (const Shot& s : {Shot{gc::kQ3MachineGun, "machine_gun"}, Shot{gc::kQ3Railgun, "railgun"},
+  for (const Shot& s : {Shot{gc::kQ3Machinegun, "machine_gun"}, Shot{gc::kQ3Railgun, "railgun"},
                         Shot{gc::kQ3PlasmaGun, "plasma_rifle"}, Shot{gc::kQ3Bfg, "room_clearer"}}) {
     const gc::OwnArm& a = *gc::own_arm(s.ours);
     const int32_t hit = d.one_shot(s.weapon);
@@ -295,7 +295,7 @@ TEST(a_box_of_our_rockets_feeds_both_launchers) {
   CHECK(take(ps, "ammo_slugs"));
   CHECK(ps.ammo[gc::kQ3Railgun] == gc::own_ammo(gc::OwnAmmoKind::slugs)->box);
   CHECK(take(ps, "ammo_bullets"));
-  CHECK(ps.ammo[gc::kQ3MachineGun] == gc::own_ammo(gc::OwnAmmoKind::bullets)->box);
+  CHECK(ps.ammo[gc::kQ3Machinegun] == gc::own_ammo(gc::OwnAmmoKind::bullets)->box);
 }
 
 // A pack of cells feeds the three guns that burn them; the room clearer's own place holds two.

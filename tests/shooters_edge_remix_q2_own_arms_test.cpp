@@ -189,7 +189,9 @@ TEST(ours_fire_at_our_clock_for_our_rounds) {
     const double between = clock_of(*d, g.ammo);
     CHECK_MSG(std::fabs(between - static_cast<double>(a.refire_s)) < 0.051,
               std::string(g.ours) + " fires each " + std::to_string(between) + " s");
-    CHECK_MSG(ammo(d->p(0).body, g.ammo) == had - 5 * a.cost, g.ours);
+    // The minigun's barrels run down after the trigger is let go: one shot more leaves them.
+    const int shots = g.weapon == sv::SqWeapon::chaingun ? 6 : 5;
+    CHECK_MSG(ammo(d->p(0).body, g.ammo) == had - shots * a.cost, g.ours);
   }
 }
 
@@ -203,10 +205,10 @@ TEST(the_other_guns_land_our_damage) {
     d->p(0).body.ammo[static_cast<int>(g.ammo)] = a.cost;
     d->at[1] = {-540, 0, 24};
     for (int i = 0; i < 20; i++) tick(*d, 0);
-    d->p(1).health = 1000;
-    for (int i = 0; i < 20 && ammo(d->p(0).body, g.ammo) == a.cost; i++)
+    d->p(1).health = 1000, d->p(1).body.max_health = 1000;  // none of it wears off
+    for (int i = 0; i < 120 && ammo(d->p(0).body, g.ammo) == a.cost; i++)
       tick(*d, sh::kButtonAttack);
-    for (int i = 0; i < 20; i++) tick(*d, 0);
+    for (int i = 0; i < 60; i++) tick(*d, 0);
     const float lost = 1000 - d->p(1).health;
     CHECK_MSG(lost == static_cast<float>(a.count) * a.damage,
               std::string(g.ours) + " took " + std::to_string(lost));

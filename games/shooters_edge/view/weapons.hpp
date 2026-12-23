@@ -76,10 +76,11 @@ enum class Weapon : uint8_t {
   beam_gun,
 };
 inline constexpr int kWeapons = 8;
-// The rates a model's clips are baked at into held frames (blended between when drawn). Every frame
-// holds every vertex, and the eight weapons share one GPU buffer of at most 128 MiB.
-inline constexpr double kClipFps = 20;
-inline constexpr double kReloadFps = 8;  // the `reload` clip's, blended between
+// The poses a model's clips are kept as, at most (held_run.hpp; blended between when drawn). Every
+// pose holds every vertex, and the weapons a game holds at once, eleven in Quake II, share one GPU
+// buffer of at most 128 MiB.
+inline constexpr int kFirePoses = 8;
+inline constexpr int kReloadPoses = 7;
 
 // THE BUILT WEAPONS' ARMS (content/models/view/weapon_kit.py, fed by the `se_view` data set): one
 // body for every weapon. Each built weapon and the arms holding it are drawn at kBuiltScale of
@@ -137,7 +138,7 @@ vm::Mount weapon_mount(const WeaponLook& look, const float lo[3], const float hi
 std::string weapon_model_path(const std::string& dir, const WeaponLook& look);
 
 // The model at `path` as `look`'s weapon: loaded with its textures kept (its picture becomes the
-// skin), its clips baked at kClipFps (viewmodel::held_with_clips; the hand plays `fire` on a shot),
+// skin), its clips kept as their telling poses (held_run.hpp; the hand plays `fire` on a shot),
 // mounted on its rest pose and with its muzzle found. False with the reason in `error`. The staging
 // lab (se-weapon-stage) loads a candidate this way, so it sits exactly as the game would hold it.
 // `weapon_only`, when given, is the same weapon without its hands, mounted the same way (a lab

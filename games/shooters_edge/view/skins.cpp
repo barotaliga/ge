@@ -100,7 +100,7 @@ void shrink(as::Image& img, int w, int h, int light) {
 }  // namespace
 
 int fit_width(int count, int width, int height, int side) {
-  for (int columns = std::max(1, side / std::max(1, width)); columns <= side; ++columns) {
+  for (int columns = 1; columns <= side; ++columns) {
     const int w = std::min(width, (side - (columns - 1)) / columns);
     if (w < 1) break;
     const int rows = (count + columns - 1) / columns;

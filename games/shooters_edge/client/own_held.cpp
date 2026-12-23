@@ -31,10 +31,7 @@ bool own_held_asked(bool own, const GameAdapter& game,
   return true;
 }
 
-namespace {
-
-// The one of ours in each of a game's weapons' places.
-std::vector<const view::WeaponLook*> looks_for(std::string_view game) {
+std::vector<const view::WeaponLook*> own_looks(std::string_view game) {
   std::vector<const view::WeaponLook*> out;
   std::span<const std::string_view> names;
   if (game == "q2") names = ge::classic::kOwnInQ2;
@@ -44,6 +41,8 @@ std::vector<const view::WeaponLook*> looks_for(std::string_view game) {
     for (const view::WeaponLook& look : view::weapon_looks()) out.push_back(&look);
   return out;
 }
+
+namespace {
 
 // The game's set with ours in the places `ours` says, and each one's fire and cases with it.
 void mix(OwnHeld& kept, const GameAdapter& game, std::span<const ge::viewmodel::HeldModel> held,
@@ -76,7 +75,7 @@ std::span<const ge::viewmodel::HeldModel> held_for_world(
     std::vector<ge::viewmodel::HeldModel> read;
     kept.tried = true;
     kept.of = game.game->id;
-    kept.looks = looks_for(game.game->id);
+    kept.looks = own_looks(game.game->id);
     kept.ours = 0;
     std::string why = "no folder of view models is known";
     for (const std::string& dir : dirs)

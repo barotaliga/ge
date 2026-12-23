@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <string>
 
 #include "brush/write.hpp"
 #include "check.hpp"
@@ -69,6 +70,48 @@ TEST(rockets_and_grenades_fly_for_the_shared_effects_and_the_balls_leave_only_a_
   CHECK(fx.missiles[0].entity == 70 && fx.missiles[0].rocket && !fx.missiles[0].grenade);
   CHECK(fx.missiles[1].entity == 71 && fx.missiles[1].rocket && fx.missiles[1].grenade);
   CHECK(fx.missiles[0].origin.x == 70.0f);
+}
+
+TEST(our_saw_bites_every_tenth_of_a_second_it_is_held_and_our_bomb_burns_its_fuse) {
+  cl::Q3Scene scene;
+  scene.wear = shooters_edge::server::q3_wear("se");
+  CHECK(scene.wear != nullptr);
+  cl::Q3SceneFigure fig;
+  fig.entity = fig.client = 3;
+  fig.weapon = gc::kQ3Gauntlet;
+  fig.firing = true;
+  scene.figures = {fig};
+  scene.shots = {shot_of(71, gc::kQ3GrenadeLauncher)};
+  scene.time_ms = 1000;
+  cl::DemoFx fx;
+  const auto bites = [&] {
+    return std::ranges::count_if(fx.effects,
+                                 [](const cl::Effect& e) { return e.round == "round.saw"; });
+  };
+  cl::q3_scene_fx(scene, fx);
+  CHECK(fx.missiles.size() == 1 && fx.missiles[0].fuse && fx.missiles[0].fuse_at.x < 70);
+  CHECK(bites() == 1);
+  if (fx.effects.empty()) return;
+  CHECK_MSG(fx.effects[0].line && fx.effects[0].at.x == 64,  // its reach, ahead of him
+            std::string(fx.effects[0].round) + " at " + std::to_string(fx.effects[0].at.x));
+  scene.time_ms = 1050;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(bites() == 1);
+  scene.time_ms = 1100;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(bites() == 2);
+  cl::Q3SceneFigure other;  // a body in its way: his own hits say so
+  other.entity = other.client = 4;
+  other.origin = {40, 0, 0};
+  scene.figures.push_back(other);
+  scene.time_ms = 1300;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(bites() == 2);
+  scene.figures.pop_back();
+  scene.wear = nullptr;  // the game's own: its fist and its grenade
+  scene.time_ms = 1500;
+  cl::q3_scene_fx(scene, fx);
+  CHECK(bites() == 2 && !fx.missiles.back().fuse);
 }
 
 TEST(a_blast_is_taken_once_however_many_frames_show_it_and_again_after_a_seek_back) {

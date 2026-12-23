@@ -58,11 +58,13 @@ bool in_liquid(const ge::brush::Map& m, const sh::Vec3f& at) {
 }  // namespace
 
 const gr::StrandLook* missile_strand(const Missile& m) {
+  static const gr::StrandLook* const kFuse = look("strand.fuse");
   static const gr::StrandLook* const kRocket = look("strand.rocket");
   static const gr::StrandLook* const kGrenade = look("strand.grenade");
   static const gr::StrandLook* const kBolt = look("strand.bolt");
   static const gr::StrandLook* const kPlasma = look("strand.plasma");
   static const gr::StrandLook* const kNail = look("strand.nail");
+  if (m.fuse) return kFuse;
   if (m.plasma) return kPlasma;
   if (m.bolt || (m.q2_mark != 0 && m.tint != 0)) return kBolt;
   if (m.bfg || m.q2_mark != 0 || m.q2_spin) return nullptr;  // the game's own glows

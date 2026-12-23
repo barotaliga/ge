@@ -31,6 +31,7 @@
 #include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/face_hit.hpp"
+#include "shooters_edge/client/fuse.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx_internal.hpp"
 
@@ -381,7 +382,16 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
 
   // The missiles: a trail over the stretch each flew since the last frame, a rocket's glow.
   s.next.clear();
-  for (const Missile& m : missiles) {
+  for (Missile& m : missiles) {
+    if (s.on.own_things && m.grenade && !m.trail_only && !m.fuse) {
+      const auto drawn = std::find_if(out.models.begin(), out.models.end(),
+                                      [&](const Placed& p) { return p.entity == m.entity; });
+      if (drawn != out.models.end()) {
+        m.fuse = true;
+        m.fuse_at =
+            fuse_end(drawn->origin, drawn->angles, s.models == nullptr || s.models->alias_pitch_up);
+      }
+    }
     // The game's switch may leave its trail out.
     const BirthsCut cut{out.births,
                         own.flight(FlightStage::cut, l, s, m, nullptr, nullptr, t, out)};
@@ -449,8 +459,9 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
     const auto was = s.last.find(m.entity);
     if (s.on.trails && !next_shot)
       if (const ge::render::StrandLook* strand = missile_strand(m); strand != nullptr) {
-        // A rocket's smoke comes out of its nozzle, not its middle.
+        // A rocket's smoke comes out of its nozzle, not its middle; a fuse burns at its end.
         double tail[3] = {to[0], to[1], to[2]};
+        if (m.fuse) put(engine_point(m.fuse_at), tail);
         const sh::Vec3f& dir = s.flights_next[m.entity].dir;
         if (m.rocket && !m.grenade && (dir.x != 0 || dir.y != 0 || dir.z != 0)) {
           double way[3];

@@ -155,6 +155,9 @@ struct FxSwitches {
   bool respawns = false;
   // r_shells: the guns throw out their spent cases (shells.hpp); off, none.
   bool shells = false;
+  // The grenades drawn are our bombs (`Picture::own_things`): under r_trails a fuse burns behind
+  // each (`fuse_end`, client/fuse.hpp) in place of the smoke.
+  bool own_things = false;
   bool gibs_hidden = false;  // cl_gibfilter (either look): the pieces hidden lay no blood trail
   // r_muzzleflash (either look): 1 every gun's flash lights the room, 2 the others' alone (the own
   // is the hand's: main.cpp), 0 none, a monster's neither.

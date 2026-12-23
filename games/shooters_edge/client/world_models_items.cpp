@@ -1,19 +1,25 @@
 // The window's items of our own (`cr_items se`, shooters_edge/classic/own_items.hpp): a file on the
 // server's list that one of ours stands in for, made a model kind: a morph model a skin (three
-// armours of one file are three of ours), each in its group's one picture.
+// armours of one file are three of ours), each in its group's one picture. And our own weapons'
+// pictures listed, and one carried in Quake II laid in its figure's hands, frame by frame.
 //
 // ge:summary The window's armour and health of our own made model kinds in the game's files' places
-// ge:keywords world-models own-items cr_items own_item_kind vitals pickup worn-picture
+// ge:keywords world-models own-items cr_items own_item_kind vitals pickup worn-picture hold_in_place
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_own_items_test.cpp
 #include "shooters_edge/client/world_models_internal.hpp"
 
+#include <algorithm>
 #include <span>
 #include <string_view>
 #include <vector>
 
+#include "core/quat.hpp"
 #include "shooters_edge/app/classic_models.hpp"
+#include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/own_items.hpp"
+#include "shooters_edge/classic/own_weapons.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 
 namespace shooters_edge::client::detail::world_models {
 
@@ -101,6 +107,92 @@ bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
   for (const ClientModule* cm : client_modules())  // a game's items that turn where they lie
     k.q2_turns = k.q2_turns || (cm->item_turns != nullptr && cm->item_turns(path));
   return true;
+}
+
+uint32_t list_own_sheet(const ge::classic::OwnSheet* made, const ge::classic::OwnFigure* figure,
+                        std::vector<gr::MorphModel>& morphs) {
+  const auto first = uint32_t(morphs.size());
+  const auto list = [&](const ge::assets::Image& image, const std::vector<uint8_t>& marks) {
+    gr::MorphSkin& skin = morphs.emplace_back().skin;
+    skin.width = uint32_t(image.width);
+    skin.height = uint32_t(image.height);
+    skin.rgba = image.rgba;
+    skin.marks = marks;
+  };
+  if (made != nullptr) {
+    list(made->picture.whole.image, made->picture.whole.marks);
+    gr::MorphSkin& skin = morphs.back().skin;
+    skin.normal = made->normal;
+    skin.surface = made->surface;
+    skin.emissive = made->emissive;
+    std::copy_n(made->emissive_rgb, 3, skin.emissive_rgb);
+    skin.rough = made->rough;
+    skin.metal = made->metal;
+  } else {
+    list(figure->picture, figure->marks);
+  }
+  for (const ge::classic::OwnPicture& p : made != nullptr ? made->picture.smaller : figure->smaller)
+    list(p.image, p.marks);
+  return first;
+}
+
+bool fit_atlas(std::vector<gr::MorphModel>& morphs, std::span<const uint32_t> sheets) {
+  std::vector<gr::AtlasRect> rects;
+  while (!gr::pack_morph_atlas(morphs, rects)) {
+    gr::MorphSkin* largest = nullptr;
+    const gr::MorphSkin* half = nullptr;
+    for (const uint32_t at : sheets) {
+      if (at + 1 >= morphs.size()) continue;
+      gr::MorphSkin& skin = morphs[at].skin;
+      const gr::MorphSkin& next = morphs[at + 1].skin;
+      if (skin.width != 2 * next.width || skin.height != 2 * next.height) continue;
+      if (largest != nullptr && skin.width <= largest->width) continue;
+      largest = &skin;
+      half = &next;
+    }
+    if (largest == nullptr) return false;
+    largest->width = half->width;
+    largest->height = half->height;
+    largest->rgba = half->rgba;
+    largest->marks = half->marks;
+  }
+  return true;
+}
+
+const OwnCarried* ours_carried(std::span<const ModelKind> kinds, std::span<const OwnCarried> all,
+                               std::string_view file) {
+  for (const OwnCarried& o : all)
+    if (kinds[o.kind].carried == file) return &o;
+  return nullptr;
+}
+
+void hold_ours(ModelKind& k, const mo::Model& ours, const mo::Model& gun) {
+  k.held_at = ge::classic::poses_of_gun(ours, gun);
+  k.frames = models::frame_groups(gun);
+  k.synced = gun.synced;
+}
+
+void hold_in_place(std::span<const ge::classic::HeldPose> held_at, gr::MorphPose& now) {
+  const auto last = uint32_t(held_at.size() - 1);
+  const ge::classic::HeldPose h = ge::classic::between(
+      held_at[std::min(now.frame_a, last)], held_at[std::min(now.frame_b, last)], now.blend);
+  now.frame_a = now.frame_b = 0;
+  now.blend = 0;
+  // The file's y is the engine's z: that mirrors, so the axis swaps with them and the turn goes
+  // the other way about.
+  namespace gc = ge::core;
+  const gc::Quat body{now.rotation[0], now.rotation[1], now.rotation[2], now.rotation[3]};
+  const gc::Quat turn = gc::multiply(body, {-h.turn[0], -h.turn[2], -h.turn[1], h.turn[3]});
+  const double m = br::kUnitM * double(now.scale);
+  const gc::Vec3 at = gc::rotate(body, {h.at[0] * m, h.at[2] * m, h.at[1] * m});
+  now.position[0] += at.x;
+  now.position[1] += at.y;
+  now.position[2] += at.z;
+  now.rotation[0] = float(turn.x);
+  now.rotation[1] = float(turn.y);
+  now.rotation[2] = float(turn.z);
+  now.rotation[3] = float(turn.w);
+  now.scale *= h.scale;
 }
 
 void plain_game_skins(std::vector<gr::MorphModel>& morphs) {

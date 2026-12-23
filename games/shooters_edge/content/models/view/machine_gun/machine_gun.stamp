@@ -1,0 +1,7 @@
+# What machine_gun.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build machine_gun`; never edit it by hand.
+builder build.py 07da0a981fc5ea17
+source ../weapon_kit.py 261a39e5866fb2af
+source ../jpeg_full.py f8a6cf3068425e91
+source ../../forge.py cb09bb6bde284abb
+data se_view 7228cded96d0ec3e
+blender 5.2.2

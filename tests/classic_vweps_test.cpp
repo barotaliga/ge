@@ -7,6 +7,7 @@
 // ge:summary Tests the vwep line, paths, the fixed list and the stand-ins from a figure
 // ge:keywords test vwep read_vwep_line vwep_path vwep_of_view_model figure_parts vwep_stand_in
 // ge:skill classic testing
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -135,6 +136,42 @@ TEST(a_pickup_rides_the_gun_from_its_rear_end) {
   // Scaled to the hands: 40 units long on the floor, about as long as the 16-unit gun held.
   const float len = std::fabs(p[3] - p[0]);
   CHECK(len > 12 && len < 18);
+}
+
+// A gun kept in a file of its own with a frame for each of its figure's: ours takes its place in
+// every one of them as one still model, turned and moved as the gun is.
+TEST(ours_follows_a_gun_that_has_a_file_of_its_own) {
+  const auto placed = [](const cl::HeldPose& h, const float* p) {
+    const double x = h.turn[0], y = h.turn[1], z = h.turn[2], w = h.turn[3];
+    const double v[3] = {p[0] * h.scale, p[1] * h.scale, p[2] * h.scale};
+    const double t[3] = {2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]),
+                         2 * (x * v[1] - y * v[0])};
+    return std::array<double, 3>{h.at[0] + v[0] + w * t[0] + y * t[2] - z * t[1],
+                                 h.at[1] + v[1] + w * t[1] + z * t[0] - x * t[2],
+                                 h.at[2] + v[2] + w * t[2] + x * t[1] - y * t[0]};
+  };
+  mo::Model gun;  // it points up in stand01 and ahead in attack1
+  gun.indices = {0, 1, 2, 0, 2, 3};
+  gun.st.assign(8, 0.0f);
+  gun.frames.resize(2);
+  gun.frames[0].name = "stand01";
+  gun.frames[1].name = "attack1";
+  gun.frames[1].positions = {4, 0, 10, 20, 0, 10, 4, 2, 10, 4, 0, 12};
+  gun.frames[0].positions = {4, 0, 10, 4, 0, 26, 4, 2, 10, 2, 0, 10};  // turned about its rear end
+  const mo::Model ours = pickup();
+  const std::vector<cl::HeldPose> at = cl::poses_of_gun(ours, gun);
+  CHECK(at.size() == 2);
+  if (at.size() != 2) return;
+  const float* p = ours.frames[0].positions.data();
+  const auto rear = placed(at[1], p), front = placed(at[1], p + 3);
+  CHECK(front[0] - rear[0] > 12 && std::fabs(front[2] - rear[2]) < 3);  // ahead, the gun's length
+  const auto low = placed(at[0], p), high = placed(at[0], p + 3);
+  CHECK(high[2] - low[2] > 12 && std::fabs(high[0] - low[0]) < 3);  // up with it
+  // Half way between the two it points half way up, no smaller.
+  const cl::HeldPose half = cl::between(at[0], at[1], 0.5f);
+  const auto a = placed(half, p), b = placed(half, p + 3);
+  CHECK(b[0] - a[0] > 8 && b[2] - a[2] > 8);
+  CHECK(cl::poses_of_gun(ours, mo::Model{}).empty());
 }
 
 namespace {

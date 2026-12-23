@@ -82,6 +82,13 @@ class Forge:
                          glow=1.0, threads=(GLOW[ammo], 11.0, 1.0), rough=0.12)
 
     @staticmethod
+    def jarred(glass, threads, fine):
+        """Lightning of another colour than its cells' shut in a jar: the glass, the threads and how
+        fine they are (more is finer)."""
+        return wk.surface("jarred_%d" % fine, glass, mottle=0.45, mottle_scale=1.8 * fine, cavity=0.5,
+                          glow=1.0, threads=(threads, fine, 1.0), rough=0.12)
+
+    @staticmethod
     def timber(along):
         """Oiled wood, its grain along an axis: Y for what lies along the gun, Z for a haft."""
         return wk.surface("wood_" + along, WOOD, mottle=0.24, mottle_scale=16, streak=0.55,

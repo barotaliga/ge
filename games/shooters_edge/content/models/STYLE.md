@@ -53,6 +53,8 @@ must look as if the same hands had made both.
 
 - **Paint is the ammunition's**: the crest, the plates and one band where the weapon is loaded, and
   the same paint on its box. The axe, the saw and the pistol take none, so they have none.
+- **What lights itself has the colour of what flies out**: blue in a cell and in what throws its
+  lightning or its plasma, green in the room clearer's ball, whose shot is green in every game.
 - **Paint flakes.** A third of it is gone, most of all along the edges, with a rusty line round each
   patch; the round of ammunition itself is fresher.
 - **Nothing is lit** but what burns or sparks: the glass of a cell, the lightning gun's coil, the great

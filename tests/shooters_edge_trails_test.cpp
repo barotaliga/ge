@@ -15,6 +15,7 @@
 #include "brush/map.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooters_edge/client/fuse.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_fx_internal.hpp"
@@ -54,12 +55,21 @@ TEST(each_missile_leaves_its_own_strand_and_flies_as_its_own_ball) {
   CHECK(cl::missile_strand(bolt)->id == "strand.bolt");
   CHECK(cl::missile_strand(plasma)->id == "strand.plasma");
   CHECK(cl::missile_strand(bfg) == nullptr);
+  grenade.fuse = true;  // our bomb
+  CHECK(cl::missile_strand(grenade)->id == "strand.fuse");
   // The solid ones keep their models; the glowing ones are balls of light.
   for (const cl::Missile* m : {&rocket, &grenade, &nail})
     CHECK(cl::missile_orb(*m).look == nullptr);
   CHECK(cl::missile_orb(bolt).look->id == "orb.bolt");
   CHECK(cl::missile_orb(plasma).look->id == "orb.plasma");
   CHECK(cl::missile_orb(bfg).look->id == "orb.cannon");
+}
+
+TEST(a_bombs_fuse_burns_behind_it_whichever_way_its_models_tip) {
+  const sh::Vec3f along = cl::fuse_end({10, 0, 0}, {0, 0, 0}, true);
+  CHECK(along.x < 5 && std::abs(along.z) < 1e-3f);
+  CHECK(cl::fuse_end({0, 0, 0}, {60, 0, 0}, true).z < -5);  // its nose up: the end hangs under it
+  CHECK(cl::fuse_end({0, 0, 0}, {60, 0, 0}, false).z > 5);
 }
 
 TEST(a_ball_takes_the_place_of_its_model_and_grows_from_the_frame_it_was_first_seen) {

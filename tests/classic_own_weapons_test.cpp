@@ -75,11 +75,11 @@ TEST(what_flies_is_as_long_as_its_kind_and_flies_nose_first_about_its_middle) {
     float least, most;
   } kFlies[] = {
       {"progs/missile.mdl", "shot_rocket", 18, 22},
-      {"progs/grenade.mdl", "shot_bomb", 9, 12},
+      {"progs/grenade.mdl", "shot_bomb", 9, 13},
       {"progs/spike.mdl", "shot_nail", 10, 13},
       {"progs/s_spike.mdl", "shot_spike", 14, 18},
       {"models/objects/rocket/tris.md2", "shot_rocket", 18, 22},
-      {"models/objects/grenade/tris.md2", "shot_bomb", 9, 12},
+      {"models/objects/grenade/tris.md2", "shot_bomb", 9, 13},
       {"models/objects/grenade2/tris.md2", "shot_grenade", 11, 14},
   };
   for (const auto& k : kFlies) {
@@ -94,7 +94,11 @@ TEST(what_flies_is_as_long_as_its_kind_and_flies_nose_first_about_its_middle) {
     CHECK_MSG(along >= k.least && along <= k.most,
               std::string(k.path) + ": " + std::to_string(along));
     CHECK(along > 1.5f * (f.max[1] - f.min[1]) && along > 1.5f * (f.max[2] - f.min[2]));
-    CHECK_MSG(std::fabs(f.min[0] + f.max[0]) < 0.12f * along, std::string(k.path));
+    // What is thrown turns about its body, its fuse or cord standing out behind.
+    const bool thrown =
+        k.item == std::string_view("shot_bomb") || k.item == std::string_view("shot_grenade");
+    CHECK_MSG(std::fabs(f.min[0] + f.max[0]) < (thrown ? 0.2f : 0.12f) * along,
+              std::string(k.path));
     CHECK(m.flags == 0);  // its trail is the weapon's, not the file's
   }
 }

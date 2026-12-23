@@ -21,6 +21,7 @@
 
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooters_edge/client/game_adapter.hpp"
@@ -39,6 +40,9 @@ struct OwnHeld {
   std::vector<const view::WeaponLook*> looks;
   uint32_t ours = 0;  // some of `models` alone are ours, a bit each; the rest the game's (0: all)
 };
+
+// The one of ours in each of `game`'s weapons' places (its rules' id), in their order.
+std::vector<const view::WeaponLook*> own_looks(std::string_view game);
 
 // True when ours take the place of `game`'s `held` set; `own`: its rules play with our things.
 bool own_held_asked(bool own, const GameAdapter& game,

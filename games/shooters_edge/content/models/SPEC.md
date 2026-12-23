@@ -89,12 +89,13 @@ the others by outline alone; the trail, the light and the blast are the engine's
 | Ours | Thrown by | Long | Triangles, most | In flight |
 | --- | --- | --- | --- | --- |
 | `shot_rocket` | rocket launcher | 18 to 22 units | 900 | nose first, still or turning about its length |
-| `shot_bomb` | grenade launcher | 9 to 12 | 900 | tumbles on every axis, bounces, lies |
+| `shot_bomb` | grenade launcher | 9 to 13 | 900 | tumbles on every axis, bounces, lies |
 | `shot_grenade` | hand grenade | 11 to 14 | 900 | the same; it is the one the hand held |
 | `shot_nail` | nailgun | 10 to 13 | 120 | point first; fifty in the air at once |
 | `shot_spike` | heavy nailgun | 14 to 18 | 200 | point first; told from the nail by its size and its fins |
 
-- The nose is the way it flies; the origin is the middle of its length, on its axis.
+- The nose is the way it flies; the origin is the middle of its length, on its axis: a bomb's and a
+  grenade's the middle of the body, since they turn about it, the fuse or the cord left out.
 - A bomb and a grenade look right lying at any angle, and a player can see one lying 600 units off:
   no part of them is thinner than a unit but the fuse and the cord.
 - Bullets, slugs, pellets, bolts, plasma and the great ball have no model: they are effects.

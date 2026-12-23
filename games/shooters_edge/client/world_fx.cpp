@@ -336,6 +336,7 @@ FxSwitches fx_switches(const look::Picture& picture) {
   s.gore = s.ragdoll_gibs && picture.gore;
   s.respawns = picture.ce.respawns;
   s.shells = picture.ce.shells;
+  s.own_things = picture.own_things;
   return s;
 }
 

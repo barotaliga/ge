@@ -61,6 +61,19 @@ constexpr Row kBoxes2[] = {
     {"models/items/ammo/slugs/medium/tris.md2", "slugs_small"},
     {"models/items/ammo/grenades/medium/tris.md2", "bombs_small"},
 };
+// What a player of Quake II carries, by the name its server lists (a file in his figure's folder).
+constexpr Row kCarried2[] = {
+    {"#w_blaster.md2", "pistol"},
+    {"#w_shotgun.md2", "shotgun"},
+    {"#w_sshotgun.md2", "double_shotgun"},
+    {"#w_machinegun.md2", "machine_gun"},
+    {"#w_chaingun.md2", "minigun"},
+    {"#w_glauncher.md2", "grenade_launcher"},
+    {"#w_rlauncher.md2", "rocket_launcher"},
+    {"#w_hyperblaster.md2", "plasma_rifle"},
+    {"#w_railgun.md2", "railgun"},
+    {"#w_bfg.md2", "room_clearer"},
+};
 constexpr float kPlacedOver = 15;
 constexpr Row kBoxes[] = {
     {"maps/b_shell0.bsp", "shells_small"}, {"maps/b_shell1.bsp", "shells_large"},
@@ -313,6 +326,10 @@ bool own_weapon_model(const OwnWeapons& items, std::string_view path,
     shift(out, -(f.min[0] + f.max[0]) / 2, -(f.min[1] + f.max[1]) / 2,
           static_cast<float>(kOwnHoverUnits) - f.min[2]);
     out.flags = kTurns;
+    return true;
+  }
+  if (const mo::Model* m = item(items, kCarried2, path, sheet)) {
+    out = *m;  // as built: poses_of_gun says where it is in each of the figure's frames
     return true;
   }
   const mo::Model* gun = item(items, kFloor2, path, sheet);

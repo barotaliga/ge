@@ -120,6 +120,29 @@ TEST(hot_hits_light_the_room_and_near_ones_share_a_light) {
   CHECK(s.out.lights.size() == 2);
 }
 
+TEST(a_saw_cuts_the_way_its_teeth_travel_and_lights_the_room_off_metal) {
+  Stage s;
+  if (!s.map) return;
+  s.state.on.trails = true;
+  const auto saw = [&](sh::Vec3f from, sh::Vec3f at) {
+    cl::Effect e = hit_at(cl::EffectKind::impact, at);
+    e.round = "round.saw";
+    e.end = from;
+    s.out.strikes.clear();
+    cl::strike_effect(s.scene, s.state, e, kEye, 1.0, s.out);
+    CHECK(s.out.strikes.size() == 1);
+    return s.out.strikes.empty() ? cl::RoundHit{} : s.out.strikes[0];
+  };
+  const cl::RoundHit wall = saw({300, 340, 60}, {300, 383, 60});
+  CHECK(wall.round.cut_m > 0 && wall.strike.dir[1] < -0.999);  // down the wall
+  CHECK(s.out.trail_lines.empty());                            // no round flew
+  CHECK(s.state.glows.empty());                                // brick sparks little
+  const cl::RoundHit floor = saw({300, 200, 40}, {330, 200, 1});
+  CHECK(floor.strike.dir[0] < -0.999);                            // toward whoever holds it
+  const cl::RoundHit door = saw({300, 200, 60}, {300, 260, 60});  // what moves: metal
+  CHECK(door.round.cut_m == 0 && s.state.glows.size() == 1);
+}
+
 TEST(a_nail_came_the_way_its_missile_flew_not_from_the_eye) {
   Stage s;
   if (!s.map) return;

@@ -41,7 +41,8 @@ def parts(kit):
             s.rivet("cradle_r%d_%d" % (i, sx), (sx * 0.0275, y, 0.080), "X" if sx > 0 else "-X")
     # The ball, and a ring of iron before and behind it for the cage to stand on.
     ball = [(r * math.sin(math.pi * i / 14), y0 - r * math.cos(math.pi * i / 14)) for i in range(15)]
-    kit.lathe("ball", ball, (0, 0, BORE_Z), s.jar, sides=32, bevel=0.0)
+    kit.lathe("ball", ball, (0, 0, BORE_Z),
+              s.jarred((0.016, 0.105, 0.036), (0.20, 1.0, 0.28), 11.0), sides=32, bevel=0.0)
     kit.lathe("seat", [(0.0, 0.062), (0.050, 0.062), (0.0560, 0.068), (0.0560, 0.092), (0.0500, 0.099),
                        (0.0, 0.099)], (0, 0, BORE_Z), s.iron, sides=32, bevel=0.0016)
     kit.lathe("throat", [(0.038, 0.200), (0.0510, 0.200), (0.0570, 0.206), (0.0570, 0.230), (0.0500, 0.240),
@@ -74,7 +75,8 @@ def parts(kit):
                         (0.0640, 0.362), (0.0500, 0.366), (0.0420, 0.350)], (0, 0, BORE_Z), s.iron, sides=36,
               bevel=0.0014)
     kit.tube("mouth_ring", 0.0560, 0.0470, 0.0080, (0, 0.367, BORE_Z), s.steel, sides=36, bevel=0.0012)
-    kit.cyl("mouth_bore", 0.0400, 0.002, (0, 0.308, BORE_Z), s.core, sides=28, bevel=0.0)
+    kit.cyl("mouth_bore", 0.0400, 0.002, (0, 0.308, BORE_Z),
+            s.jarred((0.016, 0.105, 0.036), (0.20, 1.0, 0.28), 34.0), sides=28, bevel=0.0)
     s.grip(-0.003)
     # The keel under the ball from the body to the mouth, and the grip on it.
     kit.prism("keel", [(0.050, 0.004), (0.090, -0.034), (0.262, -0.034), (0.300, 0.008), (0.300, 0.022),
