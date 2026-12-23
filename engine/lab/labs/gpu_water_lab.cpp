@@ -36,6 +36,7 @@
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
+#include "lab/labs/cloud_stack.hpp"
 #include "lab/labs/water_scene.hpp"
 #include "lab/raster.hpp"
 #include "render/frame.hpp"
@@ -196,10 +197,10 @@ void run(gl::Lab& lab) {
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
     placeholders(
-        lab, {"lake-calm",  "lake-fresh",     "wake",       "wake-high", "rings",      "rain-light",
-              "rain-heavy", "lamp-night-off", "lamp-night", "looks",     "sea-light",  "sea-fresh",
-              "sea-gale",   "whitecaps",      "foam-trail", "surf",      "surf-night", "sunset",
-              "fly-out",    "river",          "waterfall"},
+        lab, {"lake-calm",  "lake-fresh", "lake-clouds",    "wake",       "wake-high", "rings",
+              "rain-light", "rain-heavy", "lamp-night-off", "lamp-night", "looks",     "sea-light",
+              "sea-fresh",  "sea-gale",   "whitecaps",      "foam-trail", "surf",      "surf-night",
+              "sunset",     "fly-out",    "river",          "waterfall"},
         w, h);
     return;
   }
@@ -213,6 +214,7 @@ void run(gl::Lab& lab) {
 
   // THE LAKE.
   Scene lake;
+  lake.with_clouds = lab.wants("lake-clouds");
   if (!make_scene(d, lake, lake_ground, kLakeLevel, 4, w, h)) {
     lab.fail("the water's pipelines did not build", "Read the gpu: lines above. Skill: render.");
     return;
@@ -255,6 +257,27 @@ void run(gl::Lab& lab) {
     }
     lab.shot({c.id, c.title, c.caption, c.look_for, {{"wind", fixed(c.wind, 1) + " m/s"}}}, pic,
              Det::measured);
+  }
+
+  // THE CLOUD MIRRORED: the calm lake under towering heaps, the eye level over it.
+  if (lab.wants("lake-clouds")) {
+    gw::World world = lake_world(0.6, "nordic-clear");
+    if (lake.water.bodies.empty()) {
+      gr::add_water_body(d, lake.water, world.bodies[0]);
+    } else {
+      gr::set_water_body(d, lake.water, 0, world.bodies[0]);
+    }
+    gr::FrameView v = view_at(kLakeX - 262, kLakeLevel + 3, kLakeZ - 125, 1.0, 0.0, 0.6, 2.2, 3.0);
+    gl::lay_clouds("congestus+cirrus", -1, 600, v);
+    lake.mirror_clouds = lab.arg_bool("mirror-clouds");
+    lab.shot({"lake-clouds",
+              "THE CLOUDS IN THE LAKE",
+              "The lake under an air of 0.6 m/s and a sky of towering heaps with ice above them, "
+              "the eye 3 m over the water and level.",
+              "every cloud over the hills upside down in the far water, as bright as the sky it "
+              "hides, pulled out into streaks where the water moves",
+              {{"wind", "0.6 m/s"}, {"clouds", "congestus+cirrus"}}},
+             draw(d, lake, v), Det::measured);
   }
 
   // THE COST: the surface's pass ("water") timed in the fresh wind from 4 m up looking down at the
@@ -906,6 +929,7 @@ const gl::LabSpec kSpec{
     "Does the water's surface draw a lake and a sea by their wind, the rain's rings by its rate, "
     "at sunset, in every look and at every distance, with the simulation's crest?",
     {{"width", "640", "a view's width, px (16:9)"},
+     {"mirror-clouds", "1", "0: the water mirrors the sky's model without its cloud"},
      {"cost", "0", "1: also time the surface's pass with each of its dear parts off (cost.*)"}},
     "--width=256",
     run};

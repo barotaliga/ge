@@ -492,7 +492,9 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_draw_read|world_debug_views|world_draw_build|world_living|figures_living|lamp_glows|world_extras|world_extras_acid|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_fire|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_corpse_gibs|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|signs_place|signs_art|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_place|figure_boxes|ragdolls|ragdoll_gore|ragdoll_rigs|own_rig|own_held|death_view|burning|demo_video|title|map_load)\.cpp$")
+     "/client/(main|main_watch|main_frame|main_setup|main_calls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_draw_read|world_debug_views|world_draw_build|world_draw_strikes|world_draw_casings|world_draw_strands|world_draw_orbs|world_extras|world_extras_acid|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_lights|world_fx_module|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_corpse_gibs|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_strikes|world_fx_trails|world_fx_orbs|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_place|ragdolls|ragdoll_gore|ragdoll_rigs|own_rig|own_held|death_view|burning|demo_video|title|map_load|world_living|figures_living|lamp_glows|world_fx_fire|figure_boxes)\.cpp$")
+# The signs over players' heads: placing and painting them need the GPU, reading the facts does not.
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/signs_(place|art)\\.cpp$")
 # Every module's client files that need the GPU, by their names: `<id>/client/<id>_world_fx.cpp`
 # and `<id>/client/gpu_<anything>.cpp` go into shooters_edge_client_gpu (below), never in here.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0-9]+_world_fx|gpu_[^/]*)\\.cpp$")
@@ -550,9 +552,10 @@ endif()
 set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       client/world_debug_views.cpp
       client/world_held.cpp client/own_held.cpp client/world_draw_build.cpp client/world_living.cpp
-      client/figures_living.cpp client/world_extras.cpp
-      client/lamp_glows.cpp
-      client/world_extras_acid.cpp client/acid_strikes.cpp
+      client/figures_living.cpp client/lamp_glows.cpp
+      client/world_draw_strikes.cpp
+      client/world_draw_casings.cpp client/world_draw_strands.cpp client/world_draw_orbs.cpp
+      client/world_extras.cpp client/world_extras_acid.cpp client/acid_strikes.cpp
       client/window_frame_gen.cpp client/reload_watch.cpp
       client/world_fx.cpp client/world_fx_flights.cpp client/world_fx_effects.cpp
       client/world_fx_fire.cpp
@@ -575,9 +578,11 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_marks.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_model_meshes.cpp
       client/world_fx_scene.cpp client/world_fx_screen.cpp client/world_fx_shells.cpp
-      client/world_fx_corpses.cpp client/signs_place.cpp client/signs_art.cpp
+      client/world_fx_corpses.cpp
+      client/signs_place.cpp client/signs_art.cpp
       client/world_fx_wounds.cpp
-      client/world_fx_shot.cpp client/world_lasers.cpp client/world_materials.cpp
+      client/world_fx_shot.cpp
+      client/world_fx_strikes.cpp client/world_fx_trails.cpp client/world_fx_orbs.cpp client/world_lasers.cpp client/world_materials.cpp
       client/world_films.cpp client/world_tele_view.cpp
       client/world_models.cpp client/world_models_items.cpp client/world_models_read.cpp
       client/world_models_place.cpp client/figure_boxes.cpp

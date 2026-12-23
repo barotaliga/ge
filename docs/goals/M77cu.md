@@ -30,4 +30,4 @@ and the settings of one game are never registered in another.
 | Quake II | nothing on. A loop whose server sends its loudness (the extended protocol) would follow it with `loops_follow`; the game may take it up with a setting of its own |
 | Quake III Arena | the splats of bodies and gibs go through the shared box, in place of a queue of its own. Its reader takes them with the snapshot, as before, so a recording still sounds the same (`DemoState::takes_drawn_once`) |
 | Quake's spent cases | keep their route (`FxFrame::sounds`): they are told and heard in one call, with the case's own pitch, and nothing is gained by moving them |
-| Return to Castle Wolfenstein | row M77fl |
+| Return to Castle Wolfenstein | its spirits, burning bodies and pieces hum through the box, its effects' one-shots go through it, and its loops follow their loudness (row M77fl); both on for good, as the original has them |

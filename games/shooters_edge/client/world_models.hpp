@@ -181,13 +181,10 @@ inline constexpr float kMaterialKnee = 0.7f, kMaterialMost = 1.2f;
 // pack has only its own, so the other draws nothing).
 // `figure_q2`: what a Quake II player's model 255 ("the client's own") is drawn as, in the look his
 // slot names (`Placed::skin_name`), when a recording or a joined server sends one.
-// `case_hull`, `case_brass`, `case_heavy`: the guns' spent cases (r_shells, shells.hpp), made by
-// classic enhance (shooters_edge/classic/enhance/shells.hpp's `casing_model`, in the game's
-// palette), in classic::Casing's order; never read from the packs. `q2_fx` on: Quake II's model
-// effects (q2_model_fx.hpp's Q2FxModel, in its order). `bubble` after them: the bubble the engine
-// draws under r_bubbles (classicenhance's replace.hpp), made at load when the pack has no such
-// sprite, so a game whose bubbles are specks on the wire (Quake II's trails) draws the same bubble
-// as a game whose bubbles are sprites.
+// `q2_fx` on: Quake II's model effects (q2_model_fx.hpp's Q2FxModel, in its order). `bubble` after
+// them: the bubble the engine draws under r_bubbles (classicenhance's replace.hpp), made at load
+// when the pack has no such sprite, so a game whose bubbles are specks on the wire (Quake II's
+// trails) draws the same bubble as a game whose bubbles are sprites.
 enum class EffectModel : uint8_t {
   explosion,
   bolt,
@@ -196,9 +193,6 @@ enum class EffectModel : uint8_t {
   place_q1,
   place_q2,
   figure_q2,
-  case_hull,
-  case_brass,
-  case_heavy,
   q2_fx,
   bubble = q2_fx + 9,
   // A dead body's pieces where the server's list lacks them (v_ragdoll_gibs: world_fx_corpses.cpp):
@@ -216,9 +210,6 @@ inline constexpr const char* kEffectModels[] = {"progs/s_explod.spr",
                                                 "progs/h_player.mdl",
                                                 "models/items/c_head/tris.md2",
                                                 "players/male/tris.md2",
-                                                "ce/case_hull",
-                                                "ce/case_brass",
-                                                "ce/case_heavy",
                                                 "models/objects/r_explode/tris.md2",
                                                 "models/objects/explode/tris.md2",
                                                 "models/objects/smoke/tris.md2",

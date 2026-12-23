@@ -575,12 +575,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   FxState fx_state;     // the demo's effects as they live (world_fx.hpp)
   DemoFx demo_fx;       // its temporary entities this level (demo_fx.hpp)
   fx_state.on = fx_switches(look);
-  {
-    std::vector<uint8_t> store;
-    const std::span<const uint8_t> pal = find_file(files, "gfx/palette.lmp", store);
-    fx_state.palette.assign(pal.begin(), pal.end());
-  }
-  ge::particles::Book book;  // the game's files' effects (particles/*.fx)
+  read_fx_palette(files, fx_state.palette);  // each game's own, or its specks shine white
+  ge::particles::Book book;                  // the game's files' effects (particles/*.fx)
   {
     std::vector<std::string> faults;
     load_effects(files, book, faults);
@@ -770,6 +766,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     thread_local FxScene scene;
     demo_fx_scene(s, demo_fx, map.get(), view, scene);
     step_fx(scene, fx_state, at, 1.0 / o.fps, fx);
+    for (const RoundHit& hit : fx.strikes) report.holes += hit.round.crater_m > 0;
     {
       const int entity = fx.has_own ? fx.own.entity : 0;
       fx.own_body = death_view_wants_body(death_mode, fx.own_dead);
@@ -796,8 +793,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     // The fire on a gun the game draws itself in the viewer's hands (Quake III's), as the window's.
     thread_local OwnHandFire own_hand;
     if (s.module != nullptr)
-      own_muzzle_fx(own_hand, fx_of(s.module->id), world_own_muzzle(world.get()), view,
-                    fx_state.on.muzzles, fx);
+      own_muzzle_fx(own_hand, fx_of(s.module->id), world_own_muzzle(world.get()), view, fx_state,
+                    fx);
     draw_world(device, *world, view, fx, nullptr, 1.0 / o.fps, overlay, out.view);
     const ge::gpu::Image img = ge::gpu::read_now(device, out);
     const ge::lab::Picture p{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba};
@@ -812,7 +809,6 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   report.to_s = from + report.seconds;
   for (const ge::detail::Decal& m : fx_state.marks.decals) {
     if (!m.live) continue;
-    if (m.kind == ge::detail::DecalKind::bullet_hole) report.holes++;
     if (ge::detail::is_blood(m.kind)) report.blood++;
   }
   if (gif) {

@@ -77,15 +77,20 @@
 #include "camera/pose.hpp"
 #include "camera/subject.hpp"
 #include "core/prng.hpp"
+#include "detail/debris.hpp"
 #include "detail/decals.hpp"
 #include "detail/surfaces.hpp"
 #include "particles/effect.hpp"
 #include "render/beam.hpp"
 #include "render/beams.hpp"
 #include "render/explosions.hpp"
+#include "render/gas_globe.hpp"
 #include "render/haze.hpp"
 #include "render/mark_fire.hpp"
 #include "render/marks.hpp"
+#include "render/orb.hpp"
+#include "render/strand.hpp"
+#include "render/strike.hpp"
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/gib_blood.hpp"
 #include "shooters_edge/app/look.hpp"
@@ -184,9 +189,7 @@ struct HeldBeam {
   int melt_slot = -1;
   uint32_t melt_serial = 0;
   bool across = false;  // the arc across the player's gun's prongs (fx::prong_arc_look)
-  bool rail = false;    // Quake II's rail (fx::rail_look): fired once, then fading
-  bool coil = false;    // with `rail`: the line circling it (fx::rail_coil_look)
-  bool plasma = false;  // a bolt's streak (fx::plasma_look), riding it while it flies
+  bool bfg = false;     // a line from a BFG's ball to what it reaches (fx::bfg_laser_look)
   // A rail trail beam (fx::q2_rail_trail_look, Quake III's rail), drawn in either look: its width
   // or (the spiral) its radius off the axis, m; its colour; its fade, s.
   bool q2_trail = false;
@@ -196,6 +199,8 @@ struct HeldBeam {
   bool laser = false;
   float laser_m = 0;
   float laser_rgb[3] = {1, 0, 0};
+  bool wet = false;        // its root or its end under water (land_bolt): fx::wet_bolt_look
+  double boiled_s = -1e9;  // when it last boiled a line of the water it is in
   double seen = 0;
   // The line the server sent last (map units), the player's own beam turned from it each frame
   // (`own_beam`); the grappling beam (never turned); the server's sparks owed at the turned end.
@@ -242,8 +247,6 @@ inline constexpr uint32_t kMarks = 256;
 // bright at a level of 1 (the lightmaps' units).
 inline constexpr int kMarkGlowLights = 6;
 inline constexpr double kMarkGlowGain = 3;
-inline constexpr double kHoleM = 0.28, kNailHoleM = 0.32;
-inline constexpr double kPelletSpread = 0.04;  // a shot's pellets' cone, rad: one message's holes
 // THE WOUNDS (r_decals): where a round struck a body, a hole with blood splattered round it,
 // pinned to the body's own triangle there (body_triangles, the point's place on it), so it rides
 // the figure's frames and turns; drawn each frame as specks lit by the room. A body keeps
@@ -282,10 +285,12 @@ struct MarkFaces {
 };
 inline constexpr double kBeamHoldS = 0.2;  // a beam not sent again for this long is let go
 
-// A scripted effect's light (engine/particles' Glow) and when it was thrown.
+// A light that fades (engine/particles' Glow) and when it was lit: a scripted effect's, a hot
+// hole's, a rail's.
 struct LitGlow {
   ge::particles::Glow glow;
   double born = 0;
+  double level = 0;  // how bright at first; 0: by its reach, the classic rule
 };
 
 // Frees a game module's own effects state (`FxState::game_fx`) by the module's own call.
@@ -295,6 +300,14 @@ struct GameFxFree {
     if (free != nullptr) free(p);
   }
 };
+
+// A blast's flash under water: its light as it goes off, gone within kWetFlashS (the water takes
+// what the gas globe's first white moment throws).
+struct WetFlash {
+  effects::Light light;
+  double born = 0;
+};
+inline constexpr double kWetFlashS = 0.1;
 
 struct FxState {
   FxSwitches on;  // set by the caller each frame
@@ -309,10 +322,13 @@ struct FxState {
   // The effects the game's files define (`particles/*.fx`, load_effects); null or without the
   // name: the game's own. Set by the caller.
   const ge::particles::Book* book = nullptr;
+  uint32_t rounds = 0;           // the rounds struck so far: one in three leaves its line
+  double fired_s = -1e9;         // the held gun's last flash (barrel_wisp)
   std::vector<LitGlow> glows;    // the scripted effects' lights still fading
   std::vector<uint8_t> palette;  // the pack's (gfx/palette.lmp), set once: the classic specks'
   std::vector<ge::render::Blast> blasts;  // the enhanced explosions' and hits' puffs, live
   std::vector<ge::render::Blast> mains;   // the explosions' main balls, for their light
+  std::vector<WetFlash> wet_flashes;      // the flashes of the blasts under water, a moment each
   std::vector<HeldBeam> beams;            // the arc guns' beams, held or fading
   ThrownFire thrown;                      // the flamethrowers' fire (thrown_fire.hpp)
   // The rounds that drew blood and the explosions of the last kBlowKeepS (ragdolls.hpp): what
@@ -436,6 +452,11 @@ struct FxState {
     int count = 0;
   };
   std::unordered_map<int, MonsterFlight> monster_flights, monster_next;
+  // The energy balls in flight (fly_orb), by entity: when each was first seen and last.
+  struct OrbSeen {
+    double born = 0, seen = 0;
+  };
+  std::unordered_map<int, OrbSeen> orbs;
   std::vector<MonsterFlight> monster_gone;
   struct MonsterSplash {
     double at[3] = {0, 0, 0};
@@ -553,13 +574,48 @@ struct LiquidHit {
   bool lava = false, slime = false;
 };
 
+// A ROUND THAT STRUCK A SURFACE this frame (client/world_fx_strikes.cpp), for the strikes' pass
+// (render/strikes.hpp): the hit, its round (kept here: a hole alone, or no hole at all, is a round
+// of its own), and what only the drawer knows. `strike.wall` below 0: the colour of `texture`, the
+// map's; `strike.light` below 0: the map's light at the point.
+struct RoundHit {
+  ge::render::StrikeRound round;
+  ge::render::Strike strike;  // `round` null: the one above
+  uint32_t texture = UINT32_MAX;
+};
+
+// WHAT FLIES, WHERE IT IS (r_trails; client/world_fx_trails.cpp): a point of the strand `key` lays
+// (an entity's number, or a number below 0 of our own), and a whole line laid at once.
+struct TrailPoint {
+  int key = 0;
+  const ge::render::StrandLook* look = nullptr;
+  double at[3] = {0, 0, 0};  // engine metres
+  uint32_t tint = 0;         // 0xRRGGBB: what shines in it; 0 the look's own
+};
+struct TrailLine {
+  const ge::render::StrandLook* look = nullptr;
+  double from[3] = {0, 0, 0}, to[3] = {0, 0, 0};
+  uint32_t seed = 0, tint = 0;
+  bool wet = false;
+  // Whose gun it left (Effect::entity; 0: no one's): where the game draws his figure, the line
+  // starts at the gun in its hands (WorldThings::beam_muzzle).
+  int gun_of = 0;
+};
+
 struct FxFrame {
   // The players seen through walls (xray.hpp's demo_xray): set only while the window watches (TV,
   // a recording, a spectator's seat), never for a player in a live match; null draws none.
   const XraySettings* xray = nullptr;
   effects::Particles births;
-  std::vector<LiquidHit> liquid_hits;  // this frame's rounds into a liquid
-  std::vector<uint8_t> areas;          // the areas the world draws (FxScene::areas); empty, all
+  std::vector<LiquidHit> liquid_hits;        // this frame's rounds into a liquid
+  std::vector<RoundHit> strikes;             // this frame's rounds into anything solid
+  std::vector<TrailPoint> trails;            // what is in flight this frame
+  std::vector<TrailLine> trail_lines;        // the lines laid this frame
+  std::vector<ge::render::Orb> orbs;         // the energy balls in the air
+  std::vector<FlownCase> cases;              // the spent cases thrown this frame (shells.hpp)
+  std::vector<ge::render::GasGlobe> globes;  // the blasts gone off under water this frame
+  std::vector<std::array<double, 3>> gusts;  // the blasts that threw the smoke round them aside
+  std::vector<uint8_t> areas;  // the areas the world draws (FxScene::areas); empty, all
   // Each light style's pattern the world plays (FxScene::light_styles); "" steady.
   std::array<std::string, kDemoLightStyles> light_styles;
   std::vector<effects::Light> lights;
@@ -774,11 +830,70 @@ double wall_floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f
 // `out.liquid_hits` for the world's liquids (client/world_fx_shot.cpp).
 void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& eye_map,
                       const sh::Vec3f& at, FxFrame& out);
-// A blast's scorch: on the surface struck at `on` (its `normal`) and every face round the blast at
-// `centre` (world m) that looks at it, the side of a stair beside the wall too, not only the faces
-// lying as the struck one does (client/world_fx_shot.cpp).
-void blast_scorch(FxState& s, const double on[3], const double normal[3], const double centre[3],
-                  const ge::render::Scorch& sc, double t);
+// A ROUND STRIKING THE MAP (r_hits, r_decals; client/world_fx_strikes.cpp): the line from `from`
+// to `at` (map units) met with the face it crosses there, as a strike into `out.strikes`: what it
+// throws under r_hits, its hole and the nail left in it under r_decals. A line that meets no face
+// of the map (a door, a lift: they would move out from under a hole) throws and leaves nothing.
+// False when it struck the sky or a liquid. A round that melts what it hits lights the room round
+// it while it cools.
+bool strike_map(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
+                const ge::render::StrikeRound& round, double t, FxFrame& out);
+// A BLAST UNDER WATER (r_explosions): `normal` the surface it went off against or null, as its
+// globe of gas into `out.globes` and its flash; false in the air.
+bool blast_under_water(const FxScene& l, FxState& s, const ge::render::Blast& blast,
+                       const double* normal, double t, FxFrame& out);
+
+// The shot's or the spike's hit `e` as its rounds' strikes, each where its round went: a message
+// that stands for several pellets has them spread as the gun spreads them at that range. `as`: a
+// round of the caller's own instead of the one `e` says (a bolt of another colour).
+void strike_effect(const FxScene& l, FxState& s, const Effect& e, const sh::Vec3f& eye_map,
+                   double t, FxFrame& out, const ge::render::StrikeRound* as = nullptr);
+// The crater of `blast`, which went off at `boom` against the face at `on` (map units), burnt black
+// round it: under r_decals, on a face of the map (a mover keeps none).
+void strike_blast_mark(const FxScene& l, FxState& s, const ge::render::Blast& blast,
+                       const sh::Vec3f& boom, const sh::Vec3f& on, FxFrame& out);
+// The round `e` says struck.
+const ge::render::StrikeRound& struck_round(const Effect& e);
+// The eye of the player whose aim runs nearest `at` (map units), within `reach` of it, into
+// `from`: the viewer's first (`eye_map`), else another's. False: nobody aims there.
+bool aimed_from(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at, float reach,
+                sh::Vec3f& from);
+// THE TRAILS (r_trails; client/world_fx_trails.cpp). The strand a missile leaves; null: none.
+const ge::render::StrandLook* missile_strand(const Missile& m);
+// The thing `key` at `at` this frame (engine metres).
+void lay_trail(FxFrame& out, int key, const ge::render::StrandLook& strand, const double at[3],
+               uint32_t tint = 0);
+// A whole line from `from` to `to` (map units), cut where it goes through a liquid's surface.
+void trail_line(const FxScene& l, const ge::render::StrandLook& strand, const sh::Vec3f& from,
+                const sh::Vec3f& to, uint32_t seed, FxFrame& out, uint32_t tint = 0);
+// `g` lit; one like it (its fade, its colour) still burning within `near_m` is lit anew instead,
+// so a gun held on a wall keeps one light and not one a round.
+void light_glow(FxState& s, const LitGlow& g, double near_m);
+// The light a rail throws along its whole line for a moment, in `tint`'s colour (0: the strand's).
+void rail_light(FxState& s, const sh::Vec3f& from, const sh::Vec3f& to, double t,
+                uint32_t tint = 0);
+// A pellet's or a bullet's way from the gun to where it struck, one round in three.
+void round_line(const FxScene& l, FxState& s, const sh::Vec3f& from, const sh::Vec3f& at,
+                FxFrame& out);
+// Where a line fired from `from` is seen to start: the drawn barrel's tip for the viewer's own.
+sh::Vec3f drawn_root(const FxState& s, const sh::Vec3f& from);
+// The held gun's barrel smoking a moment after it fired: `flashing` while its shot lights.
+void barrel_wisp(FxState& s, bool drawn, bool flashing, const double muzzle_m[3], double t,
+                 FxFrame& out);
+// THE ENERGY BALLS (client/world_fx_orbs.cpp): the look a shot flies as and its tint; no look, not
+// a ball of light.
+struct ShotOrb {
+  const ge::render::OrbLook* look = nullptr;
+  uint32_t tint = 0;
+};
+ShotOrb missile_orb(const Missile& m);
+ShotOrb monster_orb(effects::MonsterShot kind);
+// The ball `shot` that is `entity`, at `at` flying along `way` (engine; zero: not known yet), drawn
+// in place of that entity's own model.
+void fly_orb(FxState& s, FxFrame& out, int entity, const ShotOrb& shot, const double at[3],
+             const double way[3], double t);
+// The held bolt `b` against the map this frame: whether it lands on a face, and the water it boils.
+void land_bolt(const FxScene& l, FxState& s, HeldBeam& b, double t, FxFrame& out);
 // Whether the camera is the local player's own eyes (not a chase view, a demo's free one or none).
 bool eye_is_own(const FxScene& l);
 // A blow at `at` (map units) on the local player's own body while the camera is his own eyes: its
@@ -938,8 +1053,8 @@ struct FxModule {
   const char* id;  // the game module's id ("q2"), its client module's (client_module.hpp)
   void (*named_fx)(FxState& s, const Effect& e, const double p[3], bool dust, double t,
                    FxFrame& out);
-  bool (*named_trail)(FxState& s, const Effect& e, const double from[3], const double to[3],
-                      double t, FxFrame& out);
+  bool (*named_trail)(const FxScene& l, FxState& s, const Effect& e, const double from[3],
+                      const double to[3], double t, FxFrame& out);
   void (*place_bubbles)(FxState& s, int effect_models, double t, FxFrame& out);
   void (*model_fx)(FxState& s, int code, const sh::Vec3f& at, const sh::Vec3f& way, double t);
   bool (*pack_hit)(FxState& s, int code, const double p[3], const double normal[3], double t,
@@ -1036,11 +1151,6 @@ bool trail_scripted(FxState& s, std::string_view name, const double from[3], con
 void scripted_lights(FxState& s, double t, FxFrame& out);
 
 // The effects of the wall frame of `dt` s at time `t` s.
-// A glowing hit mark (r_decals) pressed on the map's faces at `at` (engine m) out along `n`:
-// white-hot, cooling to black over `m.glow_s` and lighting the room while it glows (a slug's
-// hit: app/weapon_fx.hpp's kSlugMark; a big energy ball's burst: kEnergyBallMark).
-void glow_mark(FxState& s, const double at[3], const double n[3], const ge::render::GlowMark& m,
-               double t);
 void step_fx(const FxScene& scene, FxState& s, double t, double dt, FxFrame& out);
 // The screen's tints this frame into `out.blend` and `out.blend_dry` (client/world_fx_screen.cpp):
 // the classic's for a single-player program's player, ours in a match; the powers by the items
@@ -1096,13 +1206,13 @@ struct ThingsMuzzle;
 // `view` is the frame's eye, the one this frame's world is drawn with: the muzzle the things drew
 // a frame ago is carried from that frame's eye to this one, as the gun is.
 void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muzzle,
-                   const ge::render::FrameView& view, bool on, FxFrame& out);
+                   const ge::render::FrameView& view, FxState& s, FxFrame& out);
 
-// The guns' spent cases this frame (shells.hpp), from step_fx: the shooters' new shots, the pool
-// stepped, the cases placed in `out.models` and their landings in `out.sounds`.
-void step_cases(const FxScene& l, FxState& s, double t, double dt, FxFrame& out);
-// The hand's shot's cases (`on`: r_shells), owed and thrown from its gun as it is at their moment.
-void held_cases(Cases& c, const HeldFire& f, const view::HandFrame& hand, bool on, double t);
+// The guns' spent cases this frame (shells.hpp), from step_fx: the shooters' new shots, the cases
+// thrown flown whole into `out.cases` and the landings whose moment has come in `out.sounds`.
+void step_cases(const FxScene& l, FxState& s, double t, FxFrame& out);
+// The hand's shot's cases (r_shells), owed and thrown from its gun as it is at their moment.
+void held_cases(FxState& s, const HeldFire& f, const view::HandFrame& hand, double t, FxFrame& out);
 // The frame's effects' own sounds (the cases landing) moved into `into`, at most `most` there.
 void hear_fx(FxFrame& fx, std::vector<DemoSound>& into, std::size_t most = SIZE_MAX);
 // The player's own hand this frame, in every mode (a map played here, a server joined, a demo):

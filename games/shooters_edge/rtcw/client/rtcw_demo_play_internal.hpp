@@ -117,6 +117,7 @@ struct Play final : DemoModuleState {
   RtcwMusicTold music;
   RtcwPagesTold pages;
   bool waits = false;
+  std::string swaps;   // surfaces the server had changed by a word of its own, as its text has them
   int32_t starts = 0;  // the levels begun as this playback last looked
   int32_t time_ms = 0;
 

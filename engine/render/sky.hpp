@@ -53,6 +53,12 @@ inline constexpr uint32_t kShaftW = 128, kShaftH = 72, kShaftD = 32;
 inline constexpr uint32_t kShaftNearD = 5;
 inline constexpr double kShaftNearM = 20000.0 * kShaftNearD * kShaftNearD / (kShaftD * kShaftD);
 inline constexpr uint64_t kSkyLightBytes = 80;  // frame.wgsl's SkyLight: five vec4f
+// After them the cloud a mirror shows (render/clouds.hpp's `encode_clouds_seen`): a row that says
+// its square's side, then its texels.
+inline constexpr uint32_t kCloudSeenSide = 256;
+inline constexpr uint64_t kCloudSeenAt = kSkyLightBytes + 16;
+inline constexpr uint64_t kSkyLightWhole =
+    kCloudSeenAt + uint64_t{kCloudSeenSide} * kCloudSeenSide * 8;
 // Rebuild thresholds: the sun's turn (the cosine of the angle) and the eye's move, m.
 inline constexpr double kSunTurnCos = 0.99996;  // about half a degree
 inline constexpr double kEyeMove = 50.0;
@@ -69,8 +75,8 @@ struct Sky {  // NOLINT(clang-analyzer-optin.performance.Padding): one a view, f
   wgpu::TextureView transmittance_view, multiscatter_view, sky_view_view, moon_view_view,
       aerial_view, shafts_view, blank_view;
   wgpu::TextureView no_fog_view;  // group 0's fog volume without render/fog.hpp: clear air
-  wgpu::Buffer
-      light;  // frame.wgsl's SkyLight: the sky's four rows, then the eye's (render/eye.hpp)
+  wgpu::Buffer light;             // frame.wgsl's SkyLight: the sky's four rows, then the eye's
+                                  // (render/eye.hpp), then the cloud a mirror shows
   wgpu::Buffer no_lights;  // an empty local light list (render/lights.hpp), for a frame with none
   // Group 0's lamps' shadow atlas without render/lamp_shadows.hpp (1 x 1, nothing cast), and the
   // comparison sampler every atlas is read with (frame.wgsl's 13 and 14).

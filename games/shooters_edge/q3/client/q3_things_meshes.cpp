@@ -565,6 +565,10 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   // Another game's missile in the slot's place: its own model, along the way it flies.
   const Q3WornArm* worn = worn_arm(shot.weapon);
   if (worn != nullptr && !worn->has_missile) worn = nullptr;
+  // The shared ball of light flies in its place (world_fx_orbs.cpp).
+  if (worn == nullptr && shared_.trails && !shot.hook &&
+      (shot.weapon == gc::kQ3PlasmaGun || shot.weapon == gc::kQ3Bfg))
+    return;
   if (worn == nullptr && shot.weapon == gc::kQ3PlasmaGun) {
     constexpr double kBoltM = 0.1;
     const float map[3] = {shot.origin.x, shot.origin.y, shot.origin.z};

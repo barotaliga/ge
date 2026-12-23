@@ -101,6 +101,7 @@ struct RtcwDemoView final : DemoModuleView {
   ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;
   int32_t time_ms = 0;
   std::shared_ptr<const std::vector<std::string>> texts;  // the server's, by its own numbers
+  std::string swaps;  // the map's materials swapped now, "from=to:seconds@" each
   std::shared_ptr<const RtcwSceneBook> book;
   std::shared_ptr<RtcwTagModels> tags;  // null without the files
   ge::classic::RtcwPlayerState player;
