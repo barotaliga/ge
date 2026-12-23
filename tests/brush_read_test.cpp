@@ -140,6 +140,20 @@ TEST(a_47_map_reads_as_the_46_family_keeping_its_version) {
   CHECK(m.brushes.size() == m46.brushes.size());
 }
 
+// A 46 map compiled without its light keeps its faces' page numbers and has no pages (Team Arena's
+// texturegrab): it plays, lit by its vertices.
+TEST(a_46_map_without_its_light_is_lit_by_its_vertices) {
+  std::vector<uint8_t> bytes = written(br::Family::v46);
+  constexpr size_t kLightmaps = 8 + 14 * 8 + 4;  // the lump's length in the directory
+  for (size_t i = 0; i < 4; ++i) bytes[kLightmaps + i] = 0;
+  br::Map m;
+  std::string error;
+  CHECK_MSG(br::read_bsp(bytes, &m, &error), error);
+  CHECK(m.lightmaps.empty());
+  CHECK(m.triangles() == read(br::Family::v46).triangles());
+  for (const br::Surface& s : m.surfaces) CHECK(s.lightmap == -1);
+}
+
 TEST(a_room_s_centre_is_its_leaf_and_outside_is_solid) {
   const br::Fixture fx = br::sample_fixture();
   for (br::Family f : kFamilies) {
