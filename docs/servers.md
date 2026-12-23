@@ -620,8 +620,8 @@ Any player may ask everyone on the server to change a setting until the map chan
   from the next map on, in Quake's rules and the arena's: a jet of fire 450 units long that swells as
   it goes, piles up at walls and in corners, passes through whom it meets and sets him alight. A
   cell and 10 of harm a tenth of a second; half a second in the fire and a body burns for three
-  seconds more, 5 each half second; water puts it out. It is data like every slot: any slot takes
-  it, with other numbers, through `set arsenal_weapon<n> "flame ..."` (`WeaponRow`,
+  seconds more, 5 each half second; water puts it out. The jet
+  roars and a burning body crackles. It is data like every slot: any slot takes it, with other numbers, through `set arsenal_weapon<n> "flame ..."` (`WeaponRow`,
   `games/shooters_edge/profiles/arsenal.hpp`). The fire itself is every shooter's
   (`genres/shooter/flame_stream.hpp`).
 
