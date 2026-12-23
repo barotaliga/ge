@@ -7,7 +7,7 @@
 // block again and tells the materials over it, and only the frame's own view is lit.
 //
 // ge:summary The fog in the world's frame: the map's or the game's, its light, the fog in areas
-// ge:keywords world_fog prepare_area_fog living-fog distance-fog r_fog r_fog_density r_fog_areas
+// ge:keywords world_fog prepare_area_fog living-fog distance-fog r_fog r_fog_density
 // ge:keywords light_air_fog prepare_air_fog encode_air_fog
 // ge:skill brush shooter
 // ge:test tests/shooters_edge_living_test.cpp
@@ -183,14 +183,14 @@ void encode_air_fog(WorldDraw& f, wgpu::CommandEncoder& encoder) {
     gr::encode_living_fog(f.air_fog.fog, f.pipelines, &f.bsp.trace, f.rec, encoder, f.frame);
 }
 
-// THE MAP'S AREAS OF FOG (r_fog_areas, brush/app/bsp_fog.hpp's `bsp_fog`): its placed volumes,
+// THE MAP'S AREAS OF FOG (brush/app/bsp_fog.hpp's `bsp_fog`): its placed volumes,
 // its fog brushes (a 46 map's, read with its materials) and the haze over its slime, read
 // on the first frame that draws them, then the volumes in reach of the eye each frame. The modern
 // look's alone: elsewhere none is in reach and no pixel reads the volume.
 void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern,
                       double gain) {
   if (!f.area_fog_made) return;
-  const bool on = modern && f.has_map && f.picture->ce.fog_areas;
+  const bool on = modern && f.has_map;
   // The haze over slime belongs to that liquid's look (r_slime): read again when it turns.
   const bool slime = f.picture->ce.slime;
   // Their own light goes by the hour, as the liquids' does (its day's, read again when it turns).

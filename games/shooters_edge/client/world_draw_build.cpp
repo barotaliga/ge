@@ -88,7 +88,7 @@ constexpr int kBuildSteps = 4 + kExtrasParts;
 
 }  // namespace
 
-// The modern frame's own passes: the cloud, the areas' fog (r_fog_areas) and the contact shade
+// The modern frame's own passes: the cloud, the areas' fog and the contact shade
 // (r_ao's, run only while it is on).
 void detail::world_draw::create_modern(ge::gpu::Device& d, WorldDraw& f) {
   gr::create_clouds(d, f.pipelines, f.clouds, f.layout);
@@ -302,7 +302,8 @@ bool remake_world_models(ge::gpu::Device& d, WorldDraw& f, const SearchPath& fil
   if (f.built < kBuildSteps || f.pictured) return false;  // not made yet, or no models of its own
   GE_ZONE("load.models");
   ModelLoad load = models;
-  load.cache = f.models_cache;
+  ge::classic::GameCaches caches(files, profiles::content_of(*game.game));
+  if (f.models_enhanced) load.caches = &caches;
   load.own_figure = f.own_figure;
   load.own_items = f.own_items;
   load.own_weapons = f.own_weapons;
@@ -370,7 +371,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->h = std::max(1u, height);
   f->has_map = read->has_map;
   f->scene = std::move(read->scene);
-  f->models_cache = read->models_cache;
+  f->models_enhanced = read->models_enhanced;
   f->own_figure = read->own_figure;
   // The marks' and the blood's colours were mixed under the lightmaps, which hold about this much
   // of the living light in a lit room: at all of it a pool shone pink on a dark floor.

@@ -27,6 +27,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/search.hpp"
 #include "vfs/zip.hpp"
 
 namespace ct = ge::classic::content;
@@ -236,4 +237,30 @@ TEST(a_third_family_models_skin_is_its_full_colour_picture) {
   // Quake III Arena's row finds a map and a sound like any other row.
   const ct::Profile* q3 = ct::find_profile("q3");
   CHECK(q3 != nullptr && q3->maps.dir == "maps/" && q3->sounds.dir == "sound/");
+}
+
+// Quake III Arena's own boxes keep in their picture's alpha where chrome shows under the paint:
+// drawn alone the paint is whole. A model of another folder keeps its picture's holes.
+TEST(a_third_family_games_own_model_is_painted_whole) {
+  ge::morph::Model box = ge::morph::sample_model();
+  box.skins.clear();
+  box.skin_paths = {"models/box/skin.tga"};
+  ge::assets::Image skin{4, 4, std::vector<uint8_t>(size_t{4} * 4 * 4, 90)};
+  skin.rgba[3] = 17;
+  for (const bool own : {true, false}) {
+    ct::SearchPath files;
+    std::string error;
+    const std::string folder = own ? "baseq3" : "id1";
+    CHECK_MSG(
+        ge::vfs::add_archive(&files.vfs, "/" + folder + "/pak0.pk3",
+                             ge::vfs::write_stored_zip(
+                                 {{"models/box/box.md3", ge::morph::write_model3(box)},
+                                  {"models/box/skin.tga", ge::assets::encode_tga(skin, true)}}),
+                             folder, &error),
+        error);
+    ct::OpenedModel m;
+    CHECK_MSG(ct::open_model(files, "models/box/box.md3", m, error), error);
+    CHECK(m.skins.size() == 1 && m.skins[0].rgba[0] == 90);
+    CHECK(m.skins[0].rgba[3] == (own ? 255 : 17));
+  }
 }

@@ -59,6 +59,28 @@ TEST(gpustats_reads_its_frames_then_reports_the_dearest_pass_first) {
   CHECK(said == w.report);
 }
 
+TEST(a_pass_that_comes_and_goes_keeps_its_own_time) {
+  // The times are of the frame before: its extra pass, 1 ms, is gone from the frame that reads
+  // them.
+  ge::console::Console con;
+  gr::GpuWatch w;
+  gr::start_gpu_watch(w, 3, true);
+  gr::FrameStats s;
+  s.count = 1;
+  s.passes[0] = {"world", 4, 1, 0.1, 9, 0};
+  s.timed_count = 2;
+  s.timed[0] = {"extra", 1, 0, true};
+  s.timed[1] = {"world", 4, 1, true};
+  s.timed_frame = 7;
+  gr::gpu_watch_frame(w, s, 0.01, con);
+  gr::gpu_watch_frame(w, s, 0.01, con);  // no new reading: not counted twice
+  s.timed_frame = 8;
+  gr::gpu_watch_frame(w, s, 0.01, con);
+  CHECK(w.span_ms.size() == 2 && w.span_ms[0] == 5);
+  CHECK(w.pass_ms.size() == 2 && w.pass_ms[0].first == "extra");
+  CHECK(w.pass_ms.size() == 2 && w.pass_ms[0].second.size() == 2 && w.pass_ms[0].second[0] == 1);
+}
+
 TEST(a_gpu_with_no_timestamps_is_said_so) {
   ge::console::Console con;
   gr::GpuWatch w;

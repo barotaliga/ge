@@ -195,7 +195,6 @@ void fly(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
 
 void stab(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
   constexpr float kAside = 6, kBelow = 4;
-  constexpr int32_t kLuck = 5;  // up to four points more
   const sh::Vec3f& at = r.game.ents[size_t(s.slot)].r.origin;
   const float height = float(r.game.clients[size_t(s.slot)].view_height);
   const sh::Vec3f hand = at + sh::Vec3f{0, 0, height} + s.way.right * kAside - s.way.up * kBelow;
@@ -212,7 +211,7 @@ void stab(RtcwGameRules& r, const Shooter& s, const gc::RtcwGun& gun) {
   const bool unseen =
       body && r.game.clients[size_t(s.slot)].cursor_hint == int32_t(gc::RtcwHint::kKnife);
   const int32_t damage =
-      (unseen ? kFromBehind : gun.damage) + ge::core::int_in(r.dice, 0, kLuck - 1);
+      (unseen ? kFromBehind : gun.damage) + ge::core::int_in(r.dice, 0, gc::kRtcwBladeLuck - 1);
   if (!body) {
     rtcw_break_harm(r, met.entity, s.slot, damage, gc::kRtcwDeathKnife);
     return;

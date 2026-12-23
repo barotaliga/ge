@@ -212,6 +212,8 @@ void own_colours(const SearchPath& files, const std::string& name, OpenedModel& 
   if (!classic_palette(files, classic)) return;
   if (out.form == ModelForm::morph && name.ends_with(".mdl")) {
     out.skins.resize(out.morph.skins.size());
+    out.own_colours = std::none_of(out.skins.begin(), out.skins.end(),
+                                   [](const ge::assets::Image& i) { return i.width > 0; });
     for (size_t k = 0; k < out.morph.skins.size(); k++) {
       const ge::morph::Skin& skin = out.morph.skins[k];
       if (out.skins[k].width > 0 || skin.indices.empty()) continue;

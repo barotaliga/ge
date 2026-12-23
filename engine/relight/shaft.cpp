@@ -287,11 +287,16 @@ Seen lamp_seen(const bake::Bvh& tree, const Sheet& sheet, const TilePoints& pts,
   const size_t beside = beside_first(c, round, found);
   size_t last = 0, last_beside = 0;
   auto open = [&](const float p[3], float dx, float dy) {
-    float o[3], d[3];
+    float o[3], d[3], to[3], off[3];
     for (int k = 0; k < 3; k++) {
       o[k] = p[k] + n[k] * kLift;
-      d[k] = lamp.pos[k] + (x[k] * dx + y[k] * dy) * lamp.radius - o[k];
+      to[k] = lamp.pos[k] - o[k];
+      off[k] = (x[k] * dx + y[k] * dy) * lamp.radius;
     }
+    // A wide lamp reaches behind the face's own plane, where no wall is asked for: the place across
+    // the lamp stands for one there.
+    const float side = dot3(n, to) + dot3(n, off) < 0 ? -1.0f : 1.0f;
+    for (int k = 0; k < 3; k++) d[k] = to[k] + off[k] * side;
     return !blocked(found, found.size(), last, o, d, 1e-6f, 0.9995f);
   };
   const int total = samples <= 8 ? 8 : samples <= 16 ? 16 : samples <= 32 ? 32 : 64;
