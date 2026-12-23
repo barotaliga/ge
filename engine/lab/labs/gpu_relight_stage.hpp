@@ -3,7 +3,8 @@
 // field (render/relight.hpp) or, to compare, by the lightmap the world came with.
 //
 // ge:summary The living-light labs' stage: a world's faces lit live, drawn and read back
-// ge:keywords lab relight stage create_stage draw_stage lightmap-compare guest figure film
+// ge:keywords lab relight living-fog stage create_stage draw_stage lightmap-compare guest
+// ge:keywords figure film
 // ge:skill render labs
 #pragma once
 
@@ -17,7 +18,9 @@
 #include "lab/raster.hpp"
 #include "relight_scene.hpp"
 #include "render/bloom.hpp"
+#include "render/fog.hpp"
 #include "render/frame.hpp"
+#include "render/living_fog.hpp"
 #include "render/morph.hpp"
 #include "render/morph_living.hpp"
 #include "render/post.hpp"
@@ -64,6 +67,14 @@ struct Stage {
   render::MorphLiving living;
   gpu::Target out;
   uint32_t p_world = 0;
+  // THE LIVING FOG, made when `foggy` (set before create_stage); `air` is the world's
+  // (relight/air.hpp), given to it with the field.
+  bool foggy = false;
+  relight::AirField air;
+  render::Fog fog;
+  render::LivingFog living_fog;
+  render::FrameHistory history;
+  uint64_t number = 0;
 };
 
 struct Shot {
@@ -75,6 +86,10 @@ struct Shot {
   double time = 0;  // the lamps' styles
   std::vector<bake::Light> guests;
   std::vector<Figure> figures;
+  // A foggy stage's: the fog, and the sky its open faces show (none: each its own mean colour).
+  render::FlatFog fog;
+  const render::SkyType* sky = nullptr;
+  double sky_lift = 1, sun_elevation = 0.5, sun_azimuth = 0;
 };
 
 bool create_stage(gpu::Device& device, Stage& stage, const relight_scene::World& world,

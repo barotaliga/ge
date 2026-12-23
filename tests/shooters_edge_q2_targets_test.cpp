@@ -523,6 +523,10 @@ TEST(a_falling_object_crushes_who_is_under_it) {
   run(*g, 3 * kSecond);
   CHECK(!g->at(crate).hidden && g->at(crate).origin.z < -100);
   CHECK_MSG(g->p().health == before - 40, std::to_string(g->p().health));
+  // It rests on their head, and they can still walk out from under it.
+  const sh::Vec3f at{float(g->p().move.origin[0]) * 0.125f, float(g->p().move.origin[1]) * 0.125f,
+                     float(g->p().move.origin[2]) * 0.125f};
+  CHECK(!sv::map_trace(g->s(), at, g->p().mins, g->p().maxs, at, sh::kSqSolid, -1).all_solid);
 }
 
 TEST(a_spawner_brings_out_its_monsters_until_it_has_made_all_it_can) {

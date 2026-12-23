@@ -107,6 +107,24 @@ TEST(what_fills_a_hall_is_run_ahead_of_and_left_by_the_passage) {
   CHECK(me.origin.y > 100);  // in the passage
 }
 
+TEST(a_slow_wall_far_behind_him_is_outrun_not_dodged) {
+  // e4m6: a wall down the hall behind him at 100 a second, a door out of its lane at the side.
+  Floor x({{-1024, -164, 0},
+           {1024, -100, 128},
+           {-1024, 100, 0},
+           {60, 164, 128},
+           {180, 100, 0},
+           {1024, 164, 128}});
+  sh::Edict& e = x.bench.sv.edicts[static_cast<size_t>(x.mover)];
+  e.absmin = {-168, -90, 0};
+  e.absmax = {-150, 90, 64};
+  e.velocity = {100, 0, 0};
+  sh::MoveCmd cmd;
+  CHECK(!sb::mover_dodge(*x.f, sb::BotView(*x.view), 1, 0, cmd));  // left to his own way
+  e.velocity = {230, 0, 0};
+  CHECK(sb::mover_dodge(*x.f, sb::BotView(*x.view), 1, 0, cmd));
+}
+
 TEST(a_crusher_coming_down_is_left) {
   Floor x;
   sh::MoveCmd cmd;

@@ -28,10 +28,11 @@ namespace ge::render {
 
 struct OrbLook {
   std::string_view id;
-  float radius_m = 0.14f;  // the skin's
-  float long_by = 1;       // times as long along its flight as it is wide
-  float heart = 0.32f;     // the white heart's radius, a share of the skin's
-  float heart_keys = 7;    // times a lit white face
+  float radius_m = 0.14f;          // the skin's
+  float long_by = 1;               // times as long along its flight as it is wide
+  float heart = 0.32f;             // the white heart's radius, a share of the skin's
+  float heart_keys = 7;            // times a lit white face
+  float heart_rgb[3] = {1, 1, 1};  // a quarter of the look's own colour goes in it
   float body_keys = 1.6f;
   float rgb[3] = {0.05f, 0.22f, 1.0f};
   float veins = 0.8f;       // 0 an even glow, 1 all of its body in its veins

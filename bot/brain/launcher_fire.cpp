@@ -106,6 +106,27 @@ bool blast_bursts_near(const Fighter& f, const ge::shooterbots::BotView& s, int 
   return f.bot.lob && dist(lob_impact(s, me, self.origin, angles), mid) < f.blast_near;
 }
 
+bool launcher_up(const Fighter& f, const Stats& st, double t) {
+  if (st.weapon != f.arsenal->launcher) return false;
+  if (!f.features[Feature::rjready]) return true;
+  // Come to hand since the last command: its raising is not counted yet (hangar2's flips were all
+  // pressed with the launcher on its way up, and no rocket left it).
+  const BotWeapon* held = weapon_row(*f.arsenal, st.weapon);
+  if (held != nullptr && held->raise_s > 0 && st.weapon != f.shot_weapon) return false;
+  return t >= f.ready_at;
+}
+
+bool weapon_rhythm(Fighter& f, const Stats& st, const BotWeapon& held, double t) {
+  const float ammo = ammo_of(st, held.ammo);
+  const bool same = st.weapon == f.shot_weapon;
+  const bool shot = same && ammo < f.shot_ammo;
+  if (shot) f.ready_at = t + held.refire_s;
+  if (!same && held.raise_s > 0) f.ready_at = t + held.raise_s;
+  f.shot_weapon = st.weapon;
+  f.shot_ammo = ammo;
+  return shot;
+}
+
 // THE ROCKET AFTER HIM (`afterfire`): the one aimed at gone from sight within kAfter_s, the
 // aim holding where he is carried, the launcher up and its refire over: fired once the
 // crosshair's burst lands within kAfterReach of where he is now believed, the burst no nearer the
