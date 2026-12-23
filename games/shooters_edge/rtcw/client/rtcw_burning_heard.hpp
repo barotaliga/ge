@@ -3,10 +3,12 @@
 // burn low while it stands. The viewer's own burn about their ears.
 //
 //   rtcw_burning_heard(body, release, &hums);      // each frame, while it is alight
+//   rtcw_piece_heard(piece, release, &hums);       // a piece of one that burns: fainter, and less
+//                                                  // as it burns down
 //
 // ge:summary What a body on fire sounds like, standing or running, as hums told to the playback
 // ge:keywords rtcw return-to-castle-wolfenstein fire crackle burning-body on-fire loop hum
-// ge:keywords rtcw_burning_heard client
+// ge:keywords rtcw_burning_heard rtcw_piece_heard burning-gibs client
 // ge:skill audio render
 // ge:test tests/rtcw_burning_heard_test.cpp
 #pragma once
@@ -29,5 +31,15 @@ struct RtcwBurning {
 
 void rtcw_burning_heard(const RtcwBurning& body, ge::classic::RtcwRelease release,
                         std::vector<RtcwEffectHum>* out);
+
+struct RtcwBurningPiece {
+  int32_t number = 0;  // no other piece's
+  std::array<float, 3> at{};
+  float strength = 1;  // of its flames
+  bool flies = false;
+};
+
+void rtcw_piece_heard(const RtcwBurningPiece& piece, ge::classic::RtcwRelease release,
+                      std::vector<RtcwEffectHum>* out);
 
 }  // namespace shooters_edge::client

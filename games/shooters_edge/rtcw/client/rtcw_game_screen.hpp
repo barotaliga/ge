@@ -9,6 +9,7 @@
 // - Over a level that is played, not watched, its pages open (rtcw_window_pages.hpp), and the word
 //   `notebook` opens the player's; a recording's level begins with nobody asked.
 // - The music is what the server directs (rtcw_music.hpp), its fades those of every sound.
+// - A view smaller than the screen (`viewsize`) has the packs' tile round it.
 // - Between two snapshots the HUD's clock runs on with the window's, never back.
 //
 // ge:summary Return to Castle Wolfenstein's own screen: HUD, messages, fades, a scene's black bands
@@ -61,12 +62,15 @@ class RtcwGameScreen final : public GameScreen {
     pages.draw(dl, t, width, height);
   }
 
+  // The whole screen once a level is over.
+  int view_size() const override { return level_over_ ? 100 : view_share; }
   ViewRect view_box(int width, int height) const override {
     return match_pages.view_box(width, height);
   }
   bool direct_music(const MusicHear& hear, MusicAsk& ask) override;
 
   hud::RtcwHudSwitches on;  // what the player turned on
+  int view_share = 100;     // the view's share of the screen, a border round the rest
   RtcwHudArt art;
   hud::RtcwHudOps ops;  // the list drawn last
   RtcwWindowPages pages;
@@ -86,7 +90,7 @@ class RtcwGameScreen final : public GameScreen {
   const std::map<std::string, std::string>* binds_ = nullptr;
   ge::console::Console* console_ = nullptr;
   std::filesystem::path cache_;
-  bool opened_ = false;
+  bool opened_ = false, level_over_ = false;
   int32_t told_ms_ = 0;  // the newest snapshot's time, and the window's clock when it came
   double told_at_ = 0;
   RtcwMusicPlayer music_;

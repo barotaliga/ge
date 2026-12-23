@@ -59,6 +59,8 @@ TEST(a_packed_draw_carries_its_placement_lens_flags_and_light) {
   d.blend = 0.25f;
   d.now.m[3] = 0.13;
   d.last.m[3] = 0.11;
+  d.now.moved_m[1] = 0.05;
+  d.last.moved_m[1] = 0.04;
   d.fov_y = 0.9;
   d.outdoor = 0.5f;
   d.lamps = false;
@@ -69,6 +71,7 @@ TEST(a_packed_draw_carries_its_placement_lens_flags_and_light) {
   d.light.most = 1.2f;
   const GpuHeldDraw g = pack_held_draw(d, view, 1600, 900, 0.25);
   CHECK(g.now[3] == 0.13f && g.last[3] == 0.11f && g.now[0] == 1 && g.now[5] == 1);
+  CHECK(g.moved[1] == 0.05f && g.last_moved[1] == 0.04f && g.moved[0] == 0);
   CHECK(near(g.lens[1], 1 / std::tan(0.45)) && near(g.lens[0], g.lens[1] * 900 / 1600));
   CHECK(near(g.lens[2], kHeldNearM) && near(g.lens[3], 0.4));
   CHECK(g.info[0] == 3 && g.info[1] == 4 && g.info[2] == 2 && g.info[3] == 2u);

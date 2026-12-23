@@ -1,6 +1,6 @@
-// The bake switches into the pipeline's options (switches.hpp).
+// The choice of upscaler into the pipeline's options (switches.hpp).
 //
-// ge:summary The bake switches into the pipeline's options
+// ge:summary The choice of upscaler into the pipeline's options
 // ge:keywords classicenhance switches bake apply_bakes upscaler
 // ge:skill classicenhance
 // ge:test tests/shooters_edge_classicenhance_switches_test.cpp
@@ -13,8 +13,11 @@
 namespace ge::classicenhance {
 
 void apply_bakes(const classic::Switches& values, RunOptions* opts) {
-  if (!values.upscaler) opts->textures.network = nullptr;
-  opts->cached_network = values.upscaler ? std::string(kUpscalerWeights.sha256) : std::string();
+  const classic::UpscalerRow& by = classic::upscaler_row(values.upscaler);
+  const bool trained = by.word != "kernel";  // the one drawing apart leaves the rest to the network
+  if (!trained) opts->textures.network = nullptr;
+  opts->cached_network = trained ? std::string(kUpscalerWeights.sha256) : std::string();
+  opts->upscaler = by.value;
 }
 
 }  // namespace ge::classicenhance

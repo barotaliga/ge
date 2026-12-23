@@ -612,6 +612,7 @@ bool rtcw_match_bot_joins(RtcwGameRules& r, RtcwMatchBots& bots, int32_t slot,
   b.play_as = how.play_as;
   b.gun = how.gun;
   b.skill = how.skill;
+  r.match.players[size_t(slot)].at_home = true;
   rtcw_rules_begin(r, slot);
   const std::string play_as = std::to_string(b.play_as), gun = std::to_string(b.gun);
   rtcw_rules_typed(r, slot,

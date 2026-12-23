@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "gen3/angles.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 
@@ -126,6 +127,13 @@ void rtcw_show_player(RtcwGameRules& r, int slot, bool snap) {
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   RtcwEnt& e = r.game.ents[size_t(slot)];
   gc::rtcw_player_to_entity(ps, r.seats[size_t(slot)].keep, e.s, r.set.release, snap);
+  if (!r.game.single() && r.set.smooth_others) {
+    constexpr int32_t kAheadMs = 50;
+    e.s.pos.kind = gc::kRtcwTrLinearStop;
+    e.s.pos.time = ps.command_time;
+    e.s.pos.duration = kAheadMs;
+    for (int i = 0; i < 3; ++i) e.s.pos.delta[i] = ps.velocity[i];
+  }
   e.s.anim_move = rtcw_anims_movetype(r.game.anims, ps);
   // In a match he stands where the others are told he stands, or a client that foresees its own
   // step against him would foresee another one.
@@ -162,7 +170,8 @@ void rtcw_appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
   if (!r.game.single()) rtcw_anims_wear(r.game.anims, slot, kMpFigure);
   ps.command_time = r.game.level_time;
   ps.persistant[kRtcwKeptTeam] = seat.team;
-  ps.team = seat.team;
+  // In the campaign the player is the allies', which is how lightning knows its foes.
+  ps.team = r.game.single() ? static_cast<int32_t>(gc::RtcwCastTeam::kAllies) : seat.team;
   if (watch) {
     ps.move_type = gc::kRtcwMoveSpectator;
     ps.stats[gc::kRtcwStatHealth] = 100;

@@ -22,6 +22,7 @@
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/stored_png.hpp"
+#include "shooters_edge/classic/enhance/upscalers.hpp"
 
 namespace ge::classic {
 
@@ -220,6 +221,18 @@ bool left_to_pack(std::string_view name) {
           (name[2] | 0x20) == 'y');
 }
 
+// The folder texture `name` is read from: `drawn_by`'s own when it holds the texture, else the
+// textures stage's.
+fs::path texture_folder(const fs::path& dir, std::string_view name, std::string_view drawn_by) {
+  const std::string safe = safe_name(std::string(name));
+  if (!drawn_by.empty() && drawn_by != kTexturesFolder) {
+    std::error_code ec;
+    fs::path own = dir / drawn_by / safe;
+    if (fs::exists(own / "albedo.png", ec)) return own;
+  }
+  return dir / kTexturesFolder / safe;
+}
+
 }  // namespace
 
 fs::path find_cache(std::span<const uint8_t> pack, const fs::path& root) {
@@ -280,9 +293,9 @@ fs::path find_cache(std::span<const std::span<const uint8_t>> packs,
 }
 
 bool cached_texture(const fs::path& dir, std::string_view name, uint32_t w, uint32_t h,
-                    std::vector<uint8_t>* rgba) {
+                    std::vector<uint8_t>* rgba, std::string_view drawn_by) {
   if (dir.empty() || left_to_pack(name)) return false;
-  const fs::path at = dir / "textures" / safe_name(std::string(name));
+  const fs::path at = texture_folder(dir, name, drawn_by);
   std::optional<lab::Picture> colour = read_picture((at / "albedo.png").string());
   if (!colour || scale_of(*colour, w, h) == 0) return false;
   mark_glow(*colour, at / "emissive.png");
@@ -291,9 +304,9 @@ bool cached_texture(const fs::path& dir, std::string_view name, uint32_t w, uint
 }
 
 bool cached_surface(const fs::path& dir, std::string_view name, uint32_t w, uint32_t h,
-                    std::vector<uint8_t>* rgba) {
+                    std::vector<uint8_t>* rgba, std::string_view drawn_by) {
   if (dir.empty() || left_to_pack(name) || w == 0 || h == 0) return false;
-  const fs::path at = dir / "textures" / safe_name(std::string(name));
+  const fs::path at = texture_folder(dir, name, drawn_by);
   if (std::vector<uint8_t> packed; packed_relief(at, w, h, packed)) {
     *rgba = std::move(packed);
     return true;

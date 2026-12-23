@@ -148,6 +148,26 @@ TEST(the_board_stands_while_asked_for_and_fades) {
   for (const std::string_view name : {"Anna", "Bo", "48"}) CHECK_MSG(d.says(name), "missing");
 }
 
+TEST(a_death_under_the_board_names_the_killer) {
+  Match t;
+  t.begin();
+  t.tick({"scores 2 5 7 1 12 40 3 0 0 2 0 0 3 48 2 0 0 0 1"});
+  Watch play(std::move(t.file));
+  Drawn d(play.next());
+  hud::RtcwMatchTold told = *d.now.told;
+  told.killed_by = "Bo";
+  told.killed_at = 500;
+  d.now.told = &told;
+  d.now.board = true;
+  d.now.board_since = 400;
+  hud::rtcw_match_board(d.in, 1, d.ops);
+  CHECK(d.says("Killed by Bo"));
+  d.ops.clear();
+  d.now.board_since = 600;  // the board came up after the death
+  hud::rtcw_match_board(d.in, 1, d.ops);
+  CHECK(!d.says("Killed by Bo"));
+}
+
 TEST(each_death_is_told_by_its_cause) {
   Match t;
   std::vector<std::string> strings(t.game.strings.begin(), t.game.strings.end());

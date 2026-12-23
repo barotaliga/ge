@@ -12,6 +12,7 @@
 
 #include "gen3/oob.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_where.hpp"
 
@@ -26,17 +27,19 @@ struct Manner {
   char colour = '2';
   std::string_view open = "", close = "";
   bool to_side = false;
-  bool places = false;          // says where the speaker is
-  std::string_view after = "";  // whether the client puts the words in its own language
+  bool places = false;           // says where the speaker is
+  std::string_view log = "say";  // the match's log's word for it
+  std::string_view after = "";   // whether the client puts the words in its own language
 };
 constexpr Manner kToAll{.word = "chat", .after = " 0"};
-constexpr Manner kToWaiting{.word = "lchat"};
+constexpr Manner kToWaiting{.word = "lchat", .log = "say_limbo"};
 constexpr Manner kToSide{.word = "tchat",
                          .colour = '5',
                          .open = "(",
                          .close = ")",
                          .to_side = true,
                          .places = true,
+                         .log = "sayteam",
                          .after = " 1"};
 constexpr Manner kToOne{
     .word = "chat", .colour = '6', .open = "[", .close = "]", .places = true, .after = " 0"};
@@ -86,6 +89,7 @@ std::string cut(std::string words) {
 void speak(RtcwGameRules& r, int from, const Manner& how, std::string words) {
   words = cut(std::move(words));
   const std::string before = speaker(r, from, how, how.places);
+  rtcw_match_logs(r, std::string(how.log) + ": " + r.seats[size_t(from)].name + ": " + words);
   if (r.set.keeps_talk) r.printed += before + words + "\n";
   for (int to = 0; to < int(r.seats.size()); ++to) {
     const bool own = r.seats[size_t(to)].team == r.seats[size_t(from)].team;
@@ -96,6 +100,8 @@ void speak(RtcwGameRules& r, int from, const Manner& how, std::string words) {
 // To one player and back to the speaker, who sees the line as it was heard.
 void whisper(RtcwGameRules& r, int from, int to, const std::string& words) {
   if (!here(r, to)) return;
+  rtcw_match_logs(r, "tell: " + r.seats[size_t(from)].name + " to " + r.seats[size_t(to)].name +
+                         ": " + cut(words));
   for (const int hears : {to, from}) {
     const bool own = r.seats[size_t(hears)].team == r.seats[size_t(from)].team;
     hand(r, from, hears, kToOne, speaker(r, from, kToOne, own), cut(words));

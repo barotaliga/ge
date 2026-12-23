@@ -22,8 +22,6 @@ namespace {
 // What a health box's faces are lit by at the least, as its map was built (lightmap units), by eye.
 constexpr float kBoxLight = 0.6f;
 
-constexpr float kMetalShare = 0.4f;
-
 // The set's picture `at` and its smaller copies as skin-only models, listed the first time an item
 // wears it; its place in `morphs`.
 uint32_t own_picture(const ge::classic::OwnItems& set, uint32_t at,
@@ -41,12 +39,7 @@ uint32_t own_picture(const ge::classic::OwnItems& set, uint32_t at,
   list(set.pictures[at].whole);
   // The whole picture alone has its surface: drawn as a material it keeps its own smaller copies.
   morphs.back().skin.normal = set.surfaces[at].normal;
-  gr::MorphSkin& whole = morphs.back().skin;
-  whole.surface = set.surfaces[at].surface;
-  // Bare metal has no colour but what it reflects, and no map here has a room drawn for it to: told
-  // as part metal it keeps its painted brass and steel beside the highlight.
-  for (size_t i = 2; i < whole.surface.rgba.size(); i += 4)
-    whole.surface.rgba[i] = uint8_t(whole.surface.rgba[i] * kMetalShare);
+  morphs.back().skin.surface = set.surfaces[at].surface;
   for (const ge::classic::OwnPicture& p : set.pictures[at].smaller) list(p);
   return listed[at];
 }

@@ -29,6 +29,7 @@ struct Yard {
   float wall = 60;
   int32_t character = 1;
   bool own = false, hat = false, bare = false;
+  bool alight = false, for_good = false;  // since 500; else till 2000
   cl::RtcwHits hits{};
   cl::RtcwTrails trails{};
   ge::core::Rng dice = ge::core::make_rng(9);
@@ -63,6 +64,8 @@ struct Yard {
       out->character = character;
       out->own = own;
       out->hat = hat, out->bare = bare;
+      out->alight = alight, out->for_good = for_good;
+      out->fire_from_ms = 500, out->fire_until_ms = for_good ? 0 : 2000;
       out->mouth[2] = 26;
       out->head[2] = 30;
       for (size_t n = 0; n < cl::kRtcwPieceJoints.size(); ++n) {
@@ -210,4 +213,42 @@ TEST(rtcw_a_hat_leaves_a_head_once) {
   Yard whole{.hat = true};
   whole.run({&apart, 1}, 20);
   CHECK(hats(whole) == 1);
+}
+
+TEST(rtcw_what_comes_off_a_burning_body_burns_down) {
+  for (const bool for_good : {false, true}) {
+    Yard y{.hat = true, .alight = true, .for_good = for_good};
+    const cl::RtcwSceneHit hit = struck(Kind::kInPieces, 1);
+    y.run({&hit, 1}, 100);
+    CHECK(!y.hits.pieces.empty());
+    int32_t hats = 0;
+    std::vector<int32_t> numbers;
+    for (const cl::RtcwHits::Piece& p : y.hits.pieces) {
+      numbers.push_back(p.number);
+      const bool hat = p.piece == cl::kRtcwHatPiece;
+      hats += hat ? 1 : 0;
+      const float fire = cl::rtcw_piece_fire(p, y.now);
+      CHECK(p.rise[2] < 0);  // on their way up, their flames are below them
+      if (!hat) {
+        CHECK(fire > 0.95f && cl::rtcw_piece_fire(p, p.until_ms) < 0.1f);
+      } else if (for_good) {
+        CHECK(fire == 0);  // nothing says when it would go out
+      } else {
+        CHECK(fire > 0.8f && cl::rtcw_piece_fire(p, 6001) == 0);
+      }
+    }
+    CHECK(hats == 1);
+    std::ranges::sort(numbers);
+    CHECK(std::ranges::adjacent_find(numbers) == numbers.end());
+    y.run({}, 6000);
+    for (const cl::RtcwHits::Piece& p : y.hits.pieces)
+      if (p.path.kind == ge::gen3::PathKind::still) CHECK(p.rise[2] == 1);
+  }
+}
+
+TEST(rtcw_what_comes_off_a_body_not_alight_does_not_burn) {
+  Yard y{.hat = true};
+  const cl::RtcwSceneHit hit = struck(Kind::kInPieces, 1);
+  y.run({&hit, 1}, 100);
+  for (const cl::RtcwHits::Piece& p : y.hits.pieces) CHECK(cl::rtcw_piece_fire(p, y.now) == 0);
 }

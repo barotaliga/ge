@@ -34,6 +34,7 @@ void RtcwSignsDrawn::read(const ThingsRead& r, gc::RtcwRelease release) {
   };
   for (const char* name : kRtcwSignPictures) keep(name);
   if (release == gc::RtcwRelease::kSingle) return;
+  keep(kRtcwDocuments);
   keep("sprites/voiceChat");
   const auto open = [&r](const std::string& name, std::string& text) {
     std::vector<uint8_t> store;
@@ -51,21 +52,25 @@ void RtcwSignsDrawn::read(const ThingsRead& r, gc::RtcwRelease release) {
 }
 
 void RtcwSignsDrawn::add(g3::MeshList& list, const RtcwScene& scene, const RtcwGlowEye& eye) const {
-  for (size_t n = 0; n < std::min<size_t>(scene.signs.size(), kSigns); ++n) {
-    const RtcwSign& sign = scene.signs[n];
-    const auto body = std::ranges::find(scene.figures, sign.entity, &RtcwSceneFigure::entity);
+  size_t room = kSigns;
+  const auto hang = [&](const RtcwSign& sign, const RtcwSceneFigure& body) {
     const auto material = materials_.find(sign.picture);
-    if (body == scene.figures.end() || material == materials_.end() ||
-        material->second == g3::kNoMaterial)
-      continue;
+    if (room == 0 || material == materials_.end() || material->second == g3::kNoMaterial) return;
+    --room;
     float corners[4][3];
-    rtcw_sign_corners(sign, body->origin, eye, release_, corners);
+    rtcw_sign_corners(sign, body.origin, eye, release_, corners);
     ba::PlacedMesh mesh;
     mesh.material = material->second;
-    mesh.shown = body->own ? 2 : 0;
+    mesh.shown = body.own ? 2 : 0;
     const g3::MeshList::Open open = list.add(mesh, 4, 6);
     put_rtcw_flat(open, 0, corners, eye);
     for (size_t v = 0; v < 4; ++v) std::ranges::fill(open.vertices[v].rgba, uint8_t{255});
+  };
+  for (const RtcwSceneFigure& body : scene.figures)
+    if (body.carries && !body.own) hang(rtcw_documents_over(body.entity, body.moves != 0), body);
+  for (const RtcwSign& sign : scene.signs) {
+    const auto body = std::ranges::find(scene.figures, sign.entity, &RtcwSceneFigure::entity);
+    if (body != scene.figures.end()) hang(sign, *body);
   }
 }
 
