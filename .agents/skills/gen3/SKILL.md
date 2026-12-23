@@ -28,7 +28,7 @@ record), never included.
 | `gen3/bits.hpp/.cpp` | The bit stream every in-band message is written in: values low bits first, whole bytes as fixed prefix codes (`BitWriter`, `BitReader`) |
 | `gen3/adaptive.hpp/.cpp` | The adaptive code a connect packet's info is packed with (`adaptive_pack`, `adaptive_unpack`) |
 | `gen3/browse.hpp/.cpp` | A server's answers to a browser and its heartbeats to masters, the game's word handed in (`info_answer`, `status_answer`, `BrowseBucket`, `beats_due`, `heartbeat_text`) |
-| `gen3/server_list.hpp/.cpp` | The engine's server list asked and answered for a game: `listed_query<kGame>()` over a `ListedGame` (protocol, kinds of match, own names) |
+| `gen3/server_list.hpp/.cpp` | The engine's server list asked and answered for a game: `listed_query<kGame>()` over a `ListedGame` (protocol, kinds of match, own names, whether the short info is asked too) |
 | `gen3/channel.hpp/.cpp` | The channel: sequences, a client's qport, long messages in pieces, the mask (`Channel`, `channel_transmit`, `channel_process`) |
 | `gen3/server_message.hpp/.cpp`, `server_message_impl.hpp` | A server's message: game state, server commands, snapshots, downloads, what a client keeps (`ServerStream`), over the game's `Records` (entity and player state, their codecs); the templates are instantiated by the game in one file |
 | `gen3/packs.hpp/.cpp` | Packs told to clients: ids (MD4 words, `brush/md4.hpp`), the pure claim and judge, a client held to the packs a checking server names (`packs_listed` for the claim, `packs_unlisted` for its files), the system info's pairs, map pack aliases, a pack sent in blocks; the game's `PackGame` (own packs, program files, which reads count) |

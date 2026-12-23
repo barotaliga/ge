@@ -1,7 +1,7 @@
-Status: open
+Status: done
 Milestone: **The server list players see takes a game's own filters, and can ask a server a second question**: what M77eq gave the engine's page, on Shooter's Edge's JOIN A GAME too
 Exit: a game module hands its filters in beside its server query and JOIN A GAME steps, says and counts them, a game that hands none in unchanged; a server list may ask each server a second question whose words join the first answer's; the third generation's kit has its own; held by tests
-Labs: none (`tests/browser_game_filter_test.cpp`, `tests/net_server_list_test.cpp`, `tests/shooters_edge_servers_page_test.cpp`)
+Labs: none (`tests/browser_game_filter_test.cpp`, `tests/net_server_list_test.cpp`, `tests/shooters_edge_servers_page_test.cpp`, `tests/gen3_server_list_test.cpp`)
 Priority: 60
 
 Asked for by M77dj: no game's list page is the engine's own yet.
@@ -21,6 +21,7 @@ JOIN A GAME (GPL-2.0-or-later, built 2026-12-23 by a session that had read no GP
 - `ServerAsks::filters` (`games/shooters_edge/net/server_asks.hpp`), null by default; `browse_for`
   hands them to the page and takes the last game's away. No game hands any in yet.
 
-Left, for a session that writes GPL-2.0-or-later code and reads no GPL-3.0 source:
+The kit's second question (GPL-2.0-or-later, the same session):
 
-1. `kits/gen3/server_list`: the kit's second question, its short info request, for a game that asks for it.
+- `ListedGame::asks_info` (`kits/gen3/server_list.hpp`), false by default: with it, `listed_query`
+  fills `more` and `read_more` with the short info request and `read_listed_info`. No game asks yet.
