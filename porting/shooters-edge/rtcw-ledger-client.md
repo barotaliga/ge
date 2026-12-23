@@ -23,8 +23,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.messagemode2 | messagemode2 | Opens the chat line to say something to the own team | engine | done | engine/console/talk.cpp (verify: matched by name) |
 | cmd.messagemode3 | messagemode3 | Opens the chat line addressed to the player under the crosshair (ends at once when nobody is there) | engine | done | rtcw/client/rtcw_talk_words |
 | cmd.messagemode4 | messagemode4 | Opens the chat line addressed to the last player who hurt you | engine | done | rtcw/client/rtcw_talk_words |
-| cmd.startlimbomode | startLimboMode | Marks the chat as typed from the limbo (team/class) menu | game | missing | rank 3: not in our tree (no rtcw module) |
-| cmd.stoplimbomode | stopLimboMode | Clears the limbo chat mark | game | missing | rank 3: not in our tree (no rtcw module) |
+| cmd.startlimbomode | startLimboMode | Marks the chat as typed from the limbo (team/class) menu | game | not-taken | no page of the packs runs it: a line typed on the page of sides goes the same way |
+| cmd.stoplimbomode | stopLimboMode | Clears the limbo chat mark | game | not-taken | no page of the packs runs it: a line typed on the page of sides goes the same way |
 | cmd.clear | clear | Empties the console's scrollback | engine | done | engine/console/view.cpp (verify: matched by name) |
 | cmd.condump | condump | Writes the console's scrollback to a text file | engine | done | engine/console/view.cpp (verify: matched by name) |
 | cmd.centerview | centerview | Levels the view pitch | engine | done | registered in the game's window |
@@ -41,10 +41,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.moveright | +moveright / -moveright | Held: sidestep right | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cmd.speed | +speed / -speed | Held: toggles walk and run against cl_run | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cmd.attack | +attack / -attack | Held: fire the weapon (primary fire) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
-| cmd.button1 | +button1 / -button1 | Held: the talk button (shows the chat balloon) | engine | partial | rtcw/net/rtcw_remote.cpp tells it while a menu is open; no command of that name |
+| cmd.button1 | +button1 / -button1 | Held: the talk button (shows the chat balloon) | engine | partial | waits for the shared layer: row M77eo |
 | cmd.useitem | +useitem / -useitem | Held: use the selected inventory item (SP holdables) | engine | done | rtcw/client/rtcw_own_hands |
 | cmd.salute | +salute / -salute | Held: the salute/gesture button | game | done | rtcw/client/rtcw_own_hands |
-| cmd.button4 | +button4 / -button4 | Held: walk button (slow, quiet movement) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cmd.button4 | +button4 / -button4 | Held: walk button (slow, quiet movement) | engine | missing | waits for the shared layer: row M77eo |
 | cmd.activate | +activate / -activate | Held: use/open what is in front (doors, buttons, pick up) | game | done | rtcw/client/rtcw_own_hands |
 | cmd.kick | +kick / -kick | held: kick (pushes doors and objects) | game | done | rtcw/client/rtcw_own_hands |
 | cmd.sprint | +sprint / -sprint | Held: sprint while stamina lasts | game | done | rtcw/client/rtcw_own_hands |
@@ -69,9 +69,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.vid_restart | vid_restart | Restarts the renderer so latched video settings take effect | engine | done | games/shooters_edge/client/window_cvars.cpp (verify: matched by name) |
 | cmd.disconnect | disconnect | Leaves the server or stops the demo | engine | done | games/shooters_edge/net/game_commands.cpp (verify: matched by name) |
 | cmd.record | record | Starts recording a demo, named or the next free demoNNNN | engine | done | games/shooters_edge/client/listen_record.cpp (verify: matched by name) |
-| cmd.demo | demo | Plays a recorded demo | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cmd.demo | demo | Plays a recorded demo | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
 | cmd.cinematic | cinematic | Plays a RoQ cinematic full screen | engine | done | games/shooters_edge/client/game_folder.cpp (verify: matched by name) |
-| cmd.stoprecord | stoprecord | Stops recording the demo | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cmd.stoprecord | stoprecord | Stops recording the demo | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
 | cmd.connect | connect | Connects to a server by address | engine | done | games/shooters_edge/net/remote_commands.cpp (verify: matched by name) |
 | cmd.reconnect | reconnect | Connects again to the last server | engine | done | games/shooters_edge/net/remote_commands.cpp (verify: matched by name) |
 | cmd.localservers | localservers | Pings the local network for servers | engine | done | registered in the game's window |
@@ -96,7 +96,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.map_restart | SP: map_restart | client-side stub that prints that it no longer works and to use "loadgame current" | engine | not-taken | the original only says that it no longer works |
 | cmd.setrecommended | setRecommended | Applies the recommended video settings for the detected hardware (with an argument: forced) | game | not-taken | our design: a graphics driver workaround of its day |
 | cmd.dropweapon | MP: +dropweapon / -dropweapon | held: drop the carried two-handed weapon | game | done | games/shooters_edge/rtcw/client/rtcw_own_hands.cpp |
-| cmd.help | MP: help | opens the help menu | game | missing | rank 3: not in our tree (no rtcw module); the name exists in engine/console/console_builtins.cpp |
+| cmd.help | MP: help | opens the help menu | game | not-taken | the console's own `help <name>`; the packs' help page is not opened by a word |
 | cmd.ui_restart | MP: ui_restart | reloads the menu module | game | not-taken | our design: pages are read again as they open |
 | cmd.savetranslations | MP: SaveTranslations | writes the translation table to scripts/translation.cfg | game | not-taken | developer-only switch for the original's internals; ours answer the same questions through the labs |
 | cmd.savenewtranslations | MP: SaveNewTranslations | writes only new untranslated strings to the translation table | game | not-taken | developer-only switch for the original's internals; ours answer the same questions through the labs |
@@ -110,11 +110,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| cvar.activeaction | activeAction | Commands run once when the client enters the game, then cleared (default "", TEMP) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.activeaction | activeAction | Commands run once when the client enters the game, then cleared (default "", TEMP) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.cg_autoactivate | cg_autoactivate | Userinfo: pick up items by walking over them (default 1, USERINFO ARCHIVE) | game | done | registered in rtcw/client/rtcw_own_hands |
 | cvar.cg_autoreload | MP: cg_autoReload | userinfo: reload automatically when the clip runs dry (default 1, ARCHIVE USERINFO) | game | done | registered in the game's window |
 | cvar.cg_autoswitch | cg_autoswitch | Switch to a newly picked-up weapon (SP 2: only when better; MP default off) (default SP 2, ARCHIVE; MP 0, ARCHIVE) | engine | done | registered in rtcw/client/rtcw_own_hands |
-| cvar.cg_crosshairsize | MP: cg_crosshairSize | crosshair size in virtual pixels (registered by the client so the menus see it) (default 48, ARCHIVE) | game | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cg_crosshairsize | MP: cg_crosshairSize | crosshair size in virtual pixels (registered by the client so the menus see it) (default 48, ARCHIVE) | game | done | the spelling of the shared `crosshair_size` at 24 a unit (`games/shooters_edge/classic/gen3_spellings.cpp`), drawn by `rtcw_game_screen.cpp`; its row is on the VIEW page |
 | cvar.cg_cursorhints | MP: cg_cursorHints | show the use/pick-up hint icons (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_descriptivetext | MP: cg_descriptiveText | show "following" and similar descriptive text (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_drawcompass | MP: cg_drawCompass | draw the compass (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
@@ -131,14 +131,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.cg_recoilpitch | cg_recoilPitch | Read-only: the weapon recoil pitch the client adds to the view (default 0, ROM) | game | not-taken | read-only state passed between the original's modules |
 | cvar.cg_teamchatsonly | MP: cg_teamChatsOnly | show only team chat (default 0, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_uselessnostalgia | MP: cg_uselessNostalgia | the old-style option toggle (menus' "nostalgia" setting) (default 0, ARCHIVE) | game | not-taken | nothing in the shipped menus sets it |
-| cvar.cg_viewsize | cg_viewsize | Size of the 3D view in percent (registered here so the client can read it) (default 100, ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cg_viewsize | cg_viewsize | Size of the 3D view in percent (registered here so the client can read it) (default 100, ARCHIVE) | engine | done | `rtcw/client/rtcw_cvars.cpp` binds the shared view size; the border is `rtcw_game_screen.cpp`'s |
 | cvar.cg_voicespritetime | MP: cg_voiceSpriteTime | how long the voice chat icon shows over a player, ms (default 6000, ARCHIVE) | game | done | registered in the game's window |
 | cvar.cg_wolfparticles | cg_wolfparticles | Draw the game's particle effects (default 1, ARCHIVE) | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_zoomdefaultsniper | MP: cg_zoomDefaultSniper | the sniper scope's starting zoom (default 20, ARCHIVE) | game | done | registered in the game's window |
 | cvar.cg_zoomstepsniper | MP: cg_zoomstepsniper | zoom step per wheel click with the sniper scope (default 2, ARCHIVE) | game | done | registered in the game's window |
-| cvar.cl_allowdownload | cl_allowDownload | Download missing pk3s from the server (default 0, ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cl_allowdownload | cl_allowDownload | Download missing pk3s from the server (default 0, ARCHIVE) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.cl_anglespeedkey | cl_anglespeedkey | Turn speed multiplier while +speed is held (default 1.5) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
-| cvar.cl_anonymous | cl_anonymous | Hide the player's name from server listings (unused flag sent to masters) (default 0, INIT SYSTEMINFO) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cl_anonymous | cl_anonymous | Hide the player's name from server listings (unused flag sent to masters) (default 0, INIT SYSTEMINFO) | engine | done | `rtcw/net/rtcw_remote.cpp`: told to the server with the player's name |
 | cvar.cl_autoupdate | MP: cl_autoupdate | check id's update server for a new version (default 1, ARCHIVE) | game | not-taken | our design: id's auto-update server replaced by our releases (docs/publishing.md) |
 | cvar.cl_avidemo | cl_avidemo | Write a screenshot every frame at this rate (AVI frames) (default 0) | engine | not-taken | decided for this technology: our design (Niclas 2026-12-12): a demo is exported as a video from the command line (client/demo_video.cpp) |
 | cvar.cl_bypassmouseinput | MP: cl_bypassMouseInput | let mouse input reach the game while a menu catches keys (default 0) | game | not-taken | read-only state between the original's modules |
@@ -148,26 +148,26 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.cl_debugtranslation | cl_debugTranslation | Print strings that have no translation (default 0) | game | not-taken | developer-only switch for the original's internals; ours answer the same questions through the labs |
 | cvar.cl_forceavidemo | cl_forceavidemo | Keep writing AVI frames even when nothing changed (default 0) | engine | not-taken | decided for this technology: our design (Niclas 2026-12-12): as cl_avidemo |
 | cvar.cl_freelook | cl_freelook | Mouse turns pitch as well as yaw (default 1, ARCHIVE) | engine | done | in the game's window a spelling of freelook |
-| cvar.cl_freezedemo | cl_freezeDemo | Hold the demo at its current frame (default 0, TEMP) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.cl_language | cl_language | Language of the texts and key names (0 English, then French, German, Italian, Spanish) (default 0, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
-| cvar.cl_maxpackets | cl_maxpackets | Most command packets sent per second (default 30, ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.cl_maxping | cl_maxPing | Servers slower than this ping are left out of the browser (default 800, ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cl_freezedemo | cl_freezeDemo | Hold the demo at its current frame (default 0, TEMP) | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
+| cvar.cl_language | cl_language | Language of the texts and key names (0 English, then French, German, Italian, Spanish) (default 0, ARCHIVE) | game | missing | row M77ep |
+| cvar.cl_maxpackets | cl_maxpackets | Most command packets sent per second (default 30, ARCHIVE) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
+| cvar.cl_maxping | cl_maxPing | Servers slower than this ping are left out of the browser (default 800, ARCHIVE) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.cl_motd | cl_motd | Ask the update server for a message of the day (default 1) | engine | not-taken | our design: id's update/motd server not contacted; the hub (docs/hub.md) |
 | cvar.cl_motdstring | cl_motdString | Read-only: the message of the day received (default "", ROM) | engine | not-taken | our design: id's update/motd server not contacted; the hub (docs/hub.md) |
 | cvar.cl_mouseaccel | cl_mouseAccel | Mouse acceleration (default 0, ARCHIVE) | engine | done | in the game's window a spelling of m_accel |
-| cvar.cl_nodelta | cl_nodelta | Ask the server for full (not delta) snapshots (default 0) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cl_nodelta | cl_nodelta | Ask the server for full (not delta) snapshots (default 0) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.cl_noprint | cl_noprint | Hide prints in the console (default 0) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
-| cvar.cl_packetdup | cl_packetdup | Send each command this many extra times against loss (default 1, ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cl_packetdup | cl_packetdup | Send each command this many extra times against loss (default 1, ARCHIVE) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.cl_pitchspeed | cl_pitchspeed | Keyboard pitch speed, degrees per second (default 140, ARCHIVE) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cvar.cl_run | cl_run | Always run (default 1, ARCHIVE) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
-| cvar.cl_serverstatusresendtime | cl_serverStatusResendTime | Ms between serverstatus resends (default 750) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cl_serverstatusresendtime | cl_serverStatusResendTime | Ms between serverstatus resends (default 750) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.cl_showmouserate | cl_showmouserate | Prints the mouse movement rate each frame (default 0) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
-| cvar.cl_shownet | cl_shownet | Prints the size and contents of each received message (default 0, TEMP) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cl_shownet | cl_shownet | Prints the size and contents of each received message (default 0, TEMP) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.cl_shownuments | MP: cl_shownuments | prints the number of entities in each snapshot (default 0, TEMP) | game | not-taken | developer-only switch for the original's internals; ours answer the same questions through the labs |
-| cvar.cl_showsend | cl_showSend | Prints each command packet sent (default 0, TEMP) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cl_showsend | cl_showSend | Prints each command packet sent (default 0, TEMP) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.cl_showservercommands | MP: cl_showServerCommands | prints each reliable server command received (default 0) | game | not-taken | developer-only switch for the original's internals; ours answer the same questions through the labs |
-| cvar.cl_showtimedelta | cl_showTimeDelta | Prints the client-server time adjustment (default 0, TEMP) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.cl_timenudge | cl_timeNudge | Shifts the client's view time by ms (negative leads) (default 0, TEMP) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cl_showtimedelta | cl_showTimeDelta | Prints the client-server time adjustment (default 0, TEMP) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
+| cvar.cl_timenudge | cl_timeNudge | Shifts the client's view time by ms (negative leads) (default 0, TEMP) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.cl_timeout | cl_timeout | Seconds without a packet before the client drops the connection (default 200) | engine | done | games/shooters_edge/net/remote_commands.cpp (verify: matched by name) |
 | cvar.cl_updateavailable | MP: cl_updateavailable | read-only: set when an update was found (default 0, ROM) | game | not-taken | our design: id's auto-update server replaced by our releases (docs/publishing.md) |
 | cvar.cl_updatefiles | MP: cl_updatefiles | read-only: the update files offered (default "", ROM) | game | not-taken | our design: id's auto-update server replaced by our releases (docs/publishing.md) |
@@ -175,18 +175,18 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.cl_waitforfire | cl_waitForFire | Read-only: after loading, wait for the fire key before the level starts (SP mission stats screen) (default 0, ROM) | game | not-taken | the level waits behind its briefing's own button |
 | cvar.cl_wavefilerecord | MP: cl_wavefilerecord | records the sound mix to a wave file (default 0, TEMP) | game | not-taken | our design: a demo is exported with its sound from the command line |
 | cvar.cl_yawspeed | cl_yawspeed | Keyboard turn speed, degrees per second (default 140, ARCHIVE) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
-| cvar.color | color | Userinfo: player colour (unused by the models) (default 4, USERINFO ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module); the name exists in games/shooters_edge/client/settings.cpp |
+| cvar.color | color | Userinfo: player colour (unused by the models) (default 4, USERINFO ARCHIVE) | game | not-taken | no model of the game takes it; the server is told the game's own default |
 | cvar.con_debug | con_debug | Shows console debug text (default 0, ARCHIVE) | game | not-taken | developer-only switch for the original's internals |
 | cvar.con_notifytime | con_notifytime | Seconds a console line stays on screen (SP 3, MP 7) (default SP 3; MP 7) | engine | done | in the game's window a spelling of con_notify_time |
 | cvar.con_restricted | MP: con_restricted | console usable only with a password (default 0, INIT) | game | not-taken | our design: the console is the player's own |
 | cvar.debuggraph | debuggraph | Draws the debug graph (default 0, CHEAT) | engine | done | in the game's window a spelling of scr_debuggraph |
-| cvar.fs_game | fs_game | The mod folder loaded over main (registered again by the menus' client side) (default "", INIT SYSTEMINFO) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.g_missionstats | g_missionStats | Read-only: the mission statistics string shown after a level (default 0, ROM) | game | missing | rank 2: not in our tree (no rtcw module) |
-| cvar.graphheight | graphheight | Height of the timing graph (default 32, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.graphscale | graphscale | Scale of the timing graph (default 1, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.graphshift | graphshift | Shift of the timing graph (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.handicap | handicap | Userinfo: handicap percent (default 100, USERINFO ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.head | head | Userinfo: head model name (default default, USERINFO ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
+| cvar.fs_game | fs_game | The mod folder loaded over main (registered again by the menus' client side) (default "", INIT SYSTEMINFO) | engine | done | `games/shooters_edge/client/args.cpp`: a launcher's `+set fs_game <folder>` is taken as `-game <folder>` |
+| cvar.g_missionstats | g_missionStats | Read-only: the mission statistics string shown after a level (default 0, ROM) | game | not-taken | the board at a level's exit has the numbers from the server (`rtcw/hud/rtcw_hud_exit`), no setting between |
+| cvar.graphheight | graphheight | Height of the timing graph (default 32, CHEAT) | engine | missing | waits for the shared layer: row M77eo |
+| cvar.graphscale | graphscale | Scale of the timing graph (default 1, CHEAT) | engine | missing | waits for the shared layer: row M77eo |
+| cvar.graphshift | graphshift | Shift of the timing graph (default 0, CHEAT) | engine | missing | waits for the shared layer: row M77eo |
+| cvar.handicap | handicap | Userinfo: handicap percent (default 100, USERINFO ARCHIVE) | engine | done | `rtcw/net/rtcw_remote.cpp`: told to the server with the player's name |
+| cvar.head | head | Userinfo: head model name (default default, USERINFO ARCHIVE) | game | not-taken | the server dresses a player by side and class; it is told the game's own default |
 | cvar.m_filter | m_filter | Average mouse input over two frames (default 0, ARCHIVE) | engine | done | genres/shooter/mouse_feel.cpp (verify: matched by name) |
 | cvar.m_forward | m_forward | Mouse forward speed with +strafe/no freelook (default 0.25, ARCHIVE) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
 | cvar.m_pitch | m_pitch | Mouse pitch scale (negative inverts) (default 0.022, ARCHIVE) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
@@ -200,14 +200,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.mp_weapon | MP: mp_weapon | the weapon chosen in the limbo menu (default 0) | game | done | no setting: the pick is kept by rtcw/menu/rtcw_match_pages |
 | cvar.name | name | Userinfo: player name (SP "Player", MP "WolfPlayer") (default SP Player, USERINFO ARCHIVE; MP WolfPlayer, USERINFO ARCHIVE) | engine | done | engine/console/view.cpp (verify: matched by name) |
 | cvar.password | password | Userinfo: password to join a private server (default "", USERINFO) | engine | done | games/shooters_edge/client/settings.cpp (verify: matched by name) |
-| cvar.r_ingamevideo | r_inGameVideo | Play cinematics on in-game surfaces (default 1, ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.r_ingamevideo | r_inGameVideo | Play cinematics on in-game surfaces (default 1, ARCHIVE) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
 | cvar.rate | rate | Userinfo: most bytes per second the server sends (SP 3000, MP 5000) (default SP 3000, USERINFO ARCHIVE; MP 5000, USERINFO ARCHIVE) | engine | done | engine/net/net_cvars.cpp (verify: matched by name) |
-| cvar.rconaddress | rconAddress | Server address for rcon when not connected (default "") | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.rconaddress | rconAddress | Server address for rcon when not connected (default "") | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.rconpassword | rconPassword | Password rcon sends (default "", TEMP) | engine | done | in the game's window a spelling of rcon_password |
 | cvar.scr_conspeed | scr_conspeed | Console drop/raise speed (default 3) | engine | done | games/shooters_edge/client/game_start.cpp (verify: matched by name) |
 | cvar.sensitivity | sensitivity | Mouse sensitivity (default 5, ARCHIVE) | engine | done | genres/shooter/controls.cpp (verify: matched by name) |
-| cvar.sex | sex | Userinfo: gender used for messages and sounds (default male, USERINFO ARCHIVE) | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_net_cvars.cpp) |
-| cvar.snaps | snaps | Userinfo: snapshots per second asked of the server (default 20, USERINFO ARCHIVE) | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars_names.cpp) |
+| cvar.sex | sex | Userinfo: gender used for messages and sounds (default male, USERINFO ARCHIVE) | engine | done | `rtcw/net/rtcw_remote.cpp`: told to the server with the player's name |
+| cvar.snaps | snaps | Userinfo: snapshots per second asked of the server (default 20, USERINFO ARCHIVE) | engine | done | `rtcw/net/rtcw_remote.cpp`: told to the server with the player's name |
 | cvar.timedemo | timedemo | Play demos as fast as possible and report the frame rate (default 0) | engine | done | engine/replay/timedemo.cpp (verify: matched by name) |
 | cvar.timegraph | timegraph | Draws the frame timing graph (default 0, CHEAT) | engine | done | in the game's window a spelling of scr_timegraph |
 
@@ -216,7 +216,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| cvar.cg_shadows | cg_shadows | Shadow style, registered by the renderer so it can draw stencil shadows (0 off, 1 blob, 2 stencil, 3 projected) (default 1) | engine | done | rtcw/client/rtcw_effects.cpp: the soft one at 1; 2 and 3 draw none, as the stencil and projected kinds are not taken |
+| cvar.cg_shadows | cg_shadows | Shadow style, registered by the renderer so it can draw stencil shadows (0 off, 1 blob, 2 stencil, 3 projected) (default 1) | engine | done | rtcw/client/rtcw_effects.cpp: the soft one at 1; 2 and 3 draw none, as the original's do at its default r_stencilbits 0 (run); the stencil kind is row M77el |
 | cvar.cg_skybox | cg_skybox | Registered by the renderer: draw the sky box (default 1) | game | not-taken | developer-only switch for the original's internals |
 | cvar.r_allowextensions | r_allowExtensions | Use any OpenGL extension at all (default 1, ARCHIVE LATCH) | engine | not-taken | our design: the GPU backend (engine/gpu over Dawn) picks device features itself (docs/rendering.md) |
 | cvar.r_ambientscale | r_ambientScale | Scale of the light grid's ambient light on models (default 0.5, CHEAT) | engine | done | registered in the game's window |
@@ -233,15 +233,15 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.r_colormiplevels | r_colorMipLevels | Tints each mip level a colour to show them (default 0, LATCH) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_compressmodels | r_compressModels | Compress md3 models to mdc on load (default 0) | game | not-taken | our design: a graphics driver workaround of its day |
 | cvar.r_customaspect | r_customaspect | Pixel aspect for r_mode -1 (default 1, ARCHIVE LATCH) | engine | not-taken | decided for this technology: our design: pixels are square |
-| cvar.r_customheight | r_customheight | Height for r_mode -1 (default 1024, ARCHIVE LATCH) | engine | missing | rank 2: classic/video_modes.hpp holds the settings; the table of sizes by number is Quake III's and is to be shared by the kit |
-| cvar.r_customwidth | r_customwidth | Width for r_mode -1 (default 1600, ARCHIVE LATCH) | engine | missing | rank 2: classic/video_modes.hpp holds the settings; the table of sizes by number is Quake III's and is to be shared by the kit |
+| cvar.r_customheight | r_customheight | Height for r_mode -1 (default 1024, ARCHIVE LATCH) | engine | done | `games/shooters_edge/classic/gen3_video_modes` (shared) with this game's one more size, by `rtcw/client/rtcw_cvars.cpp` |
+| cvar.r_customwidth | r_customwidth | Width for r_mode -1 (default 1600, ARCHIVE LATCH) | engine | done | `games/shooters_edge/classic/gen3_video_modes` (shared) with this game's one more size, by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.r_debuglight | r_debuglight | Prints the light on entities (default 0, TEMP) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_debugsort | r_debugSort | Shows surface sort values (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_debugsurface | r_debugSurface | Draws the collision patch debug surface (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_depthbits | r_depthbits | Depth buffer bits asked of the display (default 0, ARCHIVE LATCH) | engine | not-taken | decided for this technology: our design: the frame's targets are fixed (`docs/rendering.md`) |
-| cvar.r_detailtextures | r_detailtextures | Draw detail texture stages (default 1, ARCHIVE LATCH) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.r_detailtextures | r_detailtextures | Draw detail texture stages (default 1, ARCHIVE LATCH) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
 | cvar.r_directedscale | r_directedScale | Scale of the light grid's directed light on models (default 1, CHEAT) | engine | done | registered in the game's window |
-| cvar.r_displayrefresh | r_displayRefresh | Display refresh rate to ask for (default 0, LATCH) | engine | missing | rank 2: classic/video_modes.hpp holds the settings; the table of sizes by number is Quake III's and is to be shared by the kit |
+| cvar.r_displayrefresh | r_displayRefresh | Display refresh rate to ask for (default 0, LATCH) | engine | done | `games/shooters_edge/classic/gen3_video_modes` (shared) with this game's one more size, by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.r_dlightbacks | r_dlightBacks | Light the back faces of surfaces with dynamic lights (default 1, ARCHIVE) | engine | not-taken | decided for this technology: the game registers it (archived) and nothing reads it: setting it changes nothing, so there is nothing to carry |
 | cvar.r_dlightscale | SP: r_dlightScale | scale of dynamic light radius (default 1.0, ARCHIVE) | game | not-taken | our design: each effect says its own light |
 | cvar.r_drawbuffer | r_drawBuffer | Which GL buffer to draw to (default GL_BACK, CHEAT) | engine | not-taken | decided for this technology: our design: no OpenGL |
@@ -274,13 +274,13 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.r_ignorefastpath | r_ignoreFastPath | Skip the fast path for simple shaders (default 1, ARCHIVE LATCH) | engine | not-taken | our design: the GPU backend (engine/gpu over Dawn) picks device features itself (docs/rendering.md) |
 | cvar.r_ignoreglerrors | r_ignoreGLErrors | Ignore GL errors instead of stopping (default 1, ARCHIVE) | engine | not-taken | decided for this technology: our design: no OpenGL |
 | cvar.r_ignorehwgamma | r_ignorehwgamma | Do not use hardware gamma (default 1, ARCHIVE LATCH) | engine | done | registered in the game's window |
-| cvar.r_ingamevideo | r_inGameVideo | Play cinematics on surfaces (default 1, ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.r_intensity | r_intensity | Brighten textures by this factor (default 1, LATCH) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.r_ingamevideo | r_inGameVideo | Play cinematics on surfaces (default 1, ARCHIVE) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
+| cvar.r_intensity | r_intensity | Brighten textures by this factor (default 1, LATCH) | engine | done | `classic::bind_gen3_texture_light` (shared), by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.r_lightmap | r_lightmap | Draw only the lightmaps (default 0, CHEAT) | engine | done | games/shooters_edge/classic/app/look_cvars_world.cpp (verify: matched by name) |
-| cvar.r_lockpvs | r_lockpvs | Freeze the visible set (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.r_lodbias | r_lodbias | Model detail level bias (default 0, ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.r_lodcurveerror | r_lodCurveError | Detail level of curved surfaces (default 250, ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.r_lodscale | r_lodscale | Distance scale of model detail levels (default 5, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.r_lockpvs | r_lockpvs | Freeze the visible set (default 0, CHEAT) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
+| cvar.r_lodbias | r_lodbias | Model detail level bias (default 0, ARCHIVE) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
+| cvar.r_lodcurveerror | r_lodCurveError | Detail level of curved surfaces (default 250, ARCHIVE) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
+| cvar.r_lodscale | r_lodscale | Distance scale of model detail levels (default 5, CHEAT) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
 | cvar.r_logfile | r_logFile | Log GL calls to a file for N frames (default 0, CHEAT) | engine | not-taken | our design: the GPU backend (engine/gpu over Dawn) picks device features itself (docs/rendering.md) |
 | cvar.r_lowmemtexturesize | SP: r_lowMemTextureSize | largest texture size on low-memory cards (default 0, ARCHIVE LATCH) | game | not-taken | our design: a graphics driver workaround of its day |
 | cvar.r_lowmemtexturethreshold | SP: r_lowMemTextureThreshold | video memory (MB) under which textures are cut down (default 15.0, ARCHIVE LATCH) | game | not-taken | our design: a graphics driver workaround of its day |
@@ -288,14 +288,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.r_mapoverbrightbits | r_mapOverBrightBits | Overbright of lightmaps (default 2, LATCH) | engine | done | registered in the game's window |
 | cvar.r_maxpolys | r_maxpolys | Most polygons cgame may add a frame (4096) (default 4096) | engine | not-taken | decided for this technology: our design: no fixed pool of that size |
 | cvar.r_maxpolyverts | r_maxpolyverts | Most polygon vertexes a frame (8192) (default 8192) | engine | not-taken | decided for this technology: our design: no fixed pool of that size |
-| cvar.r_measureoverdraw | r_measureOverdraw | Counts overdraw with the stencil buffer (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.r_mode | r_mode | Video mode number (3 = 640x480, -1 custom) (default 3, ARCHIVE LATCH) | engine | missing | rank 2: classic/video_modes.hpp holds the settings; the table of sizes by number is Quake III's and is to be shared by the kit |
+| cvar.r_measureoverdraw | r_measureOverdraw | Counts overdraw with the stencil buffer (default 0, CHEAT) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
+| cvar.r_mode | r_mode | Video mode number (3 = 640x480, -1 custom) (default 3, ARCHIVE LATCH) | engine | done | `games/shooters_edge/classic/gen3_video_modes` (shared) with this game's one more size, by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.r_nobind | r_nobind | Skip texture binds (default 0, CHEAT) | engine | not-taken | decided for this technology: our design: no OpenGL |
-| cvar.r_nocull | r_nocull | Do not cull (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.r_nocurves | r_nocurves | Do not draw curved surfaces (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.r_nocull | r_nocull | Do not cull (default 0, CHEAT) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
+| cvar.r_nocurves | r_nocurves | Do not draw curved surfaces (default 0, CHEAT) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
 | cvar.r_noportals | r_noportals | Do not draw portals and mirrors (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_norefresh | r_norefresh | Draw nothing (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
-| cvar.r_novis | r_novis | Ignore the visibility data (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.r_novis | r_novis | Ignore the visibility data (default 0, CHEAT) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
 | cvar.r_nv_fogdist_mode | r_nv_fogdist_mode | NVIDIA fog distance mode (default GL_EYE_RADIAL_NV, ARCHIVE) | game | not-taken | our design: the GPU backend (engine/gpu over Dawn) picks device features itself (docs/rendering.md) |
 | cvar.r_offsetfactor | r_offsetfactor | Polygon offset factor for decals (default -1, CHEAT) | engine | not-taken | decided for this technology: our design: the marks' offset is the drawer's own |
 | cvar.r_offsetunits | r_offsetunits | Polygon offset units for decals (default -2, CHEAT) | engine | not-taken | decided for this technology: our design: the marks' offset is the drawer's own |
@@ -312,12 +312,12 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.r_roundimagesdown | r_roundImagesDown | Round non power of two images down (default 1, ARCHIVE LATCH) | engine | not-taken | decided for this technology: our design: textures keep their own size |
 | cvar.r_savefontdata | r_saveFontData | Write font data files (default 0) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_savegamefogcolor | SP: r_savegameFogColor | read-only: the fog colour a savegame restores (default 0, ROM) | game | not-taken | read-only copy of the fog told by the level; ours keeps it in the level and the save |
-| cvar.r_showcluster | r_showcluster | Prints the view's cluster (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.r_showimages | r_showImages | Draws every loaded texture on screen (default 0, TEMP) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.r_shownormals | r_shownormals | Draws vertex normals (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.r_showcluster | r_showcluster | Prints the view's cluster (default 0, CHEAT) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
+| cvar.r_showimages | r_showImages | Draws every loaded texture on screen (default 0, TEMP) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
+| cvar.r_shownormals | r_shownormals | Draws vertex normals (default 0, CHEAT) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
 | cvar.r_showsky | r_showsky | Draws the sky in front (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_showsmp | r_showSmp | Shows the SMP back end's waits (default 0, CHEAT) | engine | not-taken | our design: the GPU backend (engine/gpu over Dawn) picks device features itself (docs/rendering.md) |
-| cvar.r_showtris | r_showtris | Draws triangle outlines (default 0, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.r_showtris | r_showtris | Draws triangle outlines (default 0, CHEAT) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
 | cvar.r_simplemipmaps | r_simpleMipMaps | Simple box-filter mip maps (default 1, ARCHIVE LATCH) | engine | not-taken | decided for this technology: our design: the GPU layer makes the mip levels |
 | cvar.r_singleshader | r_singleShader | Use one shader for every surface (default 0, CHEAT LATCH) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_skipbackend | r_skipBackEnd | Skip the back end (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
@@ -325,17 +325,17 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.r_speeds | r_speeds | Prints renderer counters each frame (default 0, CHEAT) | engine | done | engine/render/debug_views.cpp (verify: matched by name) |
 | cvar.r_stencilbits | r_stencilbits | Stencil bits asked of the display (default 0, ARCHIVE LATCH) | engine | not-taken | decided for this technology: our design: the frame's targets are fixed (`docs/rendering.md`) |
 | cvar.r_stereo | r_stereo | Stereo rendering (default 0, ARCHIVE LATCH) | engine | not-taken | decided for this technology: our design: no stereo output |
-| cvar.r_subdivisions | r_subdivisions | Curved surface subdivision (default 4, ARCHIVE LATCH) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.r_subdivisions | r_subdivisions | Curved surface subdivision (default 4, ARCHIVE LATCH) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
 | cvar.r_swapinterval | r_swapInterval | Wait for vertical sync (default 0, ARCHIVE) | engine | done | in the game's window a spelling of vid_vsync |
 | cvar.r_texturebits | r_texturebits | Texture colour depth (default 0, ARCHIVE LATCH) | engine | not-taken | decided for this technology: our design: textures are always full colour |
 | cvar.r_texturemode | r_textureMode | Texture filter (default GL_LINEAR_MIPMAP_NEAREST, ARCHIVE) | engine | done | games/shooters_edge/classic/app/look_cvars.cpp (verify: matched by name) |
 | cvar.r_uifullscreen | r_uifullscreen | Set while a fullscreen menu covers the view (default 0) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
 | cvar.r_verbose | r_verbose | Prints renderer details (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): They switch parts of a renderer we do not have (back end skip, shader sort dumps, font data saves, near plane, face cull, sun debug, clear colour, single-shader). |
-| cvar.r_vertexlight | r_vertexLight | Vertex lighting instead of lightmaps (default 0, ARCHIVE LATCH) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.r_vertexlight | r_vertexLight | Vertex lighting instead of lightmaps (default 0, ARCHIVE LATCH) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
 | cvar.r_waterfogcolor | SP: r_waterFogColor | read-only: the underwater fog colour (default 0, ROM) | game | not-taken | read-only copy of the fog told by the level; ours keeps it in the level and the save |
 | cvar.r_wolffog | r_wolffog | Draw the game's distance fog (MP: a cheat) (default SP 1; MP 1, CHEAT) | game | done | rtcw/client/rtcw_cvars_play.cpp |
 | cvar.r_zfar | r_zfar | Far clip distance (0: from the fog or visibility) (default 0, CHEAT) | game | not-taken | our design: the map and its fog say how far is drawn |
-| cvar.r_znear | r_znear | Near clip distance (default 4, CHEAT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.r_znear | r_znear | Near clip distance (default 4, CHEAT) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `rtcw/client/rtcw_cvars_map.cpp` |
 | cvar.sys_cpustring | sys_cpustring | The CPU type the renderer detected (default "") | engine | not-taken | developer-only switch for the original's internals; ours answer the same questions through the labs |
 
 ## Renderer commands
@@ -347,7 +347,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cmd.shaderlist | shaderlist | Lists loaded shaders | engine | done | registered in the game's window |
 | cmd.skinlist | skinlist | Lists loaded skins | engine | done | registered in the game's window |
 | cmd.modellist | modellist | Lists loaded models | engine | done | registered in the game's window |
-| cmd.modelist | modelist | Lists the numbered video modes | engine | missing | rank 2: classic/video_modes.hpp holds the settings; the table of sizes by number is Quake III's and is to be shared by the kit |
+| cmd.modelist | modelist | Lists the numbered video modes | engine | done | `games/shooters_edge/classic/gen3_video_modes` (shared) with this game's one more size, by `rtcw/client/rtcw_cvars.cpp` |
 | cmd.screenshot | screenshot | Saves a TGA screenshot (shotNNNN or a name; "silent" hides the message) | engine | done | engine/capture/screenshot.cpp (verify: matched by name) |
 | cmd.screenshotjpeg | screenshotJPEG | Saves a JPEG screenshot | engine | done | in the game's window a spelling of screenshotjpg |
 | cmd.gfxinfo | gfxinfo | Prints the GL vendor, renderer, extensions and the video settings in use | engine | done | games/shooters_edge/client/main_setup.cpp (verify: matched by name) |
@@ -366,7 +366,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.s_doppler | s_doppler | Doppler shift on moving sounds (default 1, ARCHIVE) | engine | done | engine/audio/channels.cpp (verify: matched by name) |
 | cvar.s_initsound | s_initsound | Start the sound system at all (default 1) | engine | done | in the game's window a spelling of s_enable |
 | cvar.s_khz | s_khz | Mixing rate, kHz (default 22, ARCHIVE) | engine | not-taken | decided for this technology: our design: one 48 kHz mix (`engine/audio/voice.hpp`) |
-| cvar.s_mixahead | s_mixahead | Seconds of sound mixed ahead (SP 0.5, MP 0.2) (default SP 0.5, ARCHIVE; MP 0.2, ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.s_mixahead | s_mixahead | Seconds of sound mixed ahead (SP 0.5, MP 0.2) (default SP 0.5, ARCHIVE; MP 0.2, ARCHIVE) | engine | missing | waits for the shared layer: row M77eo |
 | cvar.s_mixprestep | s_mixPreStep | Seconds mixed per step ahead of the play position (default 0.05, ARCHIVE) | engine | not-taken | decided for this technology: our design: the audio device asks for what it needs (`engine/platform/`) |
 | cvar.s_musicvolume | s_musicvolume | Music volume (default 0.25, ARCHIVE) | engine | done | engine/audio/music_console.cpp (verify: matched by name) |
 | cvar.s_mute | s_mute | Silences all sound (default 0, TEMP) | game | not-taken | our design: `volume 0`, or `s_enable 0` |
@@ -389,8 +389,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| cvar.cl_paused | cl_paused | Read-only: client is paused (default 0, ROM) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.cl_running | cl_running | Read-only: client is running (default 0, ROM) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.cl_paused | cl_paused | Read-only: client is paused (default 0, ROM) | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
+| cvar.cl_running | cl_running | Read-only: client is running (default 0, ROM) | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
 | cvar.cm_debugsize | cm_debugSize | Size of the collision debug patch (default 2) | engine | not-taken | developer-only switch for the original's internals; ours answer the same questions through the labs |
 | cvar.cm_noareas | cm_noAreas | Ignore area portals in collision (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cvar.cm_nocurves | cm_noCurves | Ignore curved surfaces in collision (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
@@ -401,14 +401,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.com_dropsim | com_dropsim | Drops this share of packets to simulate loss (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cvar.com_hunkmegs | com_hunkMegs | Megabytes of main memory (SP 72, MP 56) (default SP 72, LATCH ARCHIVE; MP 56, LATCH ARCHIVE) | engine | not-taken | decided for this technology: our design: no fixed memory pools |
 | cvar.com_hunkused | com_hunkused | Memory used by the last level (written by the game) (default 0) | game | not-taken | our design: the original's own memory and start-up cache, which ours does not have |
-| cvar.com_introplayed | com_introplayed | The intro cinematic was played once (default 0, ARCHIVE) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.com_introplayed | com_introplayed | The intro cinematic was played once (default 0, ARCHIVE) | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
 | cvar.com_maxfps | com_maxfps | Frame rate cap (85; MP also latched) (default SP 85, ARCHIVE; MP 85, ARCHIVE LATCH) | engine | done | in the game's window a spelling of cl_maxfps |
 | cvar.com_noerrorinterrupt | com_noErrorInterrupt | Do not break into the debugger on errors (default 0) | engine | not-taken | decided for this technology: our design: no such break |
 | cvar.com_recommendedset | com_recommendedSet | The recommended video settings were applied once (default 0, ARCHIVE) | game | not-taken | our design: a graphics driver workaround of its day |
 | cvar.com_showtrace | com_showtrace | Prints trace counts (default 0, CHEAT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cvar.com_speeds | com_speeds | Prints frame time by part (default 0) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cvar.com_zonemegs | MP: com_zoneMegs | megabytes of zone memory (16) (default 16, LATCH ARCHIVE) | engine | not-taken | decided for this technology: our design: no fixed memory pools |
-| cvar.dedicated | dedicated | Dedicated server mode (read-only/latched) (default SP 1, ROM; MP 1, LATCH) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.dedicated | dedicated | Dedicated server mode (read-only/latched) (default SP 1, ROM; MP 1, LATCH) | engine | not-taken | our design: the dedicated server is a program of its own (`docs/servers.md`) |
 | cvar.devdll | MP: devdll | read-only: game modules loaded from disk (default 1, ROM) | game | not-taken | developer-only switch for the original's internals; ours answer the same questions through the labs |
 | cvar.developer | developer | Developer prints and commands (default 0, TEMP) | engine | done | games/shooters_edge/client/session.cpp (verify: matched by name) |
 | cvar.fixedtime | fixedtime | Advance every frame by a fixed time (default 0, CHEAT) | engine | done | engine/loop/game_speed.hpp (verify: matched by name) |
@@ -420,15 +420,15 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.fs_homepath | fs_homepath | Folder for written files (default the home path, INIT) | engine | not-taken | decided for this technology: our design (Niclas 2026-12-12): files are written beside the install taken in (games/shooters_edge/client/installs.cpp) |
 | cvar.fs_restrict | fs_restrict | Restrict to the demo content (default "", INIT) | engine | not-taken | decided for this technology: our design (triage 2026-12-05): The Quake III demo release is another protocol and folder; supporting it was ruled out. |
 | cvar.journal | journal | Record (1) or play back (2) a journal of inputs (default 0, INIT) | engine | not-taken | decided for this technology: our design: a run is kept as its inputs (`docs/replays.md`) |
-| cvar.logfile | logfile | Write the console to qconsole.log (2 flushes each line) (default 0, TEMP) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.net_qport | net_qport | Random port number that identifies the client behind a NAT (default a random number, INIT) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.logfile | logfile | Write the console to qconsole.log (2 flushes each line) (default 0, TEMP) | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
+| cvar.net_qport | net_qport | Random port number that identifies the client behind a NAT (default a random number, INIT) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.r_debugsurfaceupdate | r_debugSurfaceUpdate | Update the collision debug surface (default 1) | engine | not-taken | developer-only switch for the original's internals; ours answer the same questions through the labs |
 | cvar.savegame_loading | SP: savegame_loading | read-only: a savegame is being loaded (default 0, ROM) | game | not-taken | read-only state of the original; ours is in the loading screen |
 | cvar.showdrop | showdrop | Prints dropped packets (default 0, TEMP) | engine | done | games/shooters_edge/net/remote_commands.cpp (verify: matched by name) |
 | cvar.showpackets | showpackets | Prints every packet (default 0, TEMP) | engine | done | games/shooters_edge/net/remote_commands.cpp (verify: matched by name) |
 | cvar.sv_cheats | sv_cheats | Read-only: the server allows cheats (SP 0, MP 1 until a server sets it) (default SP 0, ROM SYSTEMINFO; MP 1, ROM SYSTEMINFO) | engine | done | engine/console/cvar.cpp (verify: matched by name) |
-| cvar.sv_paused | sv_paused | Read-only: the server is paused (default 0, ROM) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
-| cvar.sv_running | sv_running | Read-only: a server is running (default 0, ROM) | engine | missing | the Quake III module has it: lift to the shared layer (asked of the kit) |
+| cvar.sv_paused | sv_paused | Read-only: the server is paused (default 0, ROM) | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
+| cvar.sv_running | sv_running | Read-only: a server is running (default 0, ROM) | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
 | cvar.timescale | timescale | Game speed scale (cheat) (default 1, CHEAT SYSTEMINFO) | engine | done | engine/loop/game_speed.hpp (verify: matched by name) |
 | cvar.version | version | Read-only: the version string (SP "Wolf 1.41", MP "Wolf 1.41b-MP") (default the version string, ROM SERVERINFO) | engine | done | engine/server/main_run.cpp (verify: matched by name) |
 | cvar.viewlog | viewlog | Show the log window (default 0, CHEAT) | engine | not-taken | decided for this technology: our design: no second window; the log is a file |
@@ -519,10 +519,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | key.chars | a..z 0..9 and marks | A printable key is its own lower-case character | engine | done | kits/gen3/keys.cpp (verify: matched by name) |
 | key.hex | 0xNN | A key with no name is written and read as 0x and two hex digits | engine | done | kits/gen3/keys.cpp (verify: matched by name) |
 | key.unnamed | POWER, F13..F15 | Keys numbered but absent from the English name table (they print as 0x hex) | engine | done | kits/gen3/keys.cpp (it names POWER and F13..F15 where this game wrote hex) (verify: matched by name) |
-| key.names_de | German key names | With cl_language set to German, keys are shown by these names (TAB, EINGABETASTE, ESC, LEERTASTE, RÜCKTASTE, PFEILT.AUF, PFEILT.UNTEN, PFEILT.LINKS, PFEILT.RECHTS, ALT, STRG, UMSCHALT, ...) | game | missing | rank 3: not in our tree (no rtcw module) |
-| key.names_fr | French key names | With cl_language set to French, keys are shown by these names (TAB, ENTREE, ECHAP, ESPACE, RETOUR, HAUT, BAS, GAUCHE, DROITE, ALT, CTRL, MAJ, ...) | game | missing | rank 3: not in our tree (no rtcw module) |
-| key.names_es | Spanish key names | With cl_language set to Spanish, keys are shown by these names (TABULADOR, INTRO, ESC, BARRA_ESPACIAD, RETROCESO, CURSOR_ARRIBA, CURSOR_ABAJO, CURSOR_IZQDA, CURSOR_DERECHA, ALT, CTRL, MAYÚS, ...) | game | missing | rank 3: not in our tree (no rtcw module) |
-| key.names_it | Italian key names | With cl_language set to Italian, keys are shown by these names (TAB, INVIO, ESC, SPAZIO, BACKSPACE, FRECCIASU, FRECCIAGIÙ, FRECCIASX, FRECCIADX, ALT, CTRL, MAIUSC, ...) | game | missing | rank 3: not in our tree (no rtcw module) |
+| key.names_de | German key names | With cl_language set to German, keys are shown by these names (TAB, EINGABETASTE, ESC, LEERTASTE, RÜCKTASTE, PFEILT.AUF, PFEILT.UNTEN, PFEILT.LINKS, PFEILT.RECHTS, ALT, STRG, UMSCHALT, ...) | game | missing | row M77ep |
+| key.names_fr | French key names | With cl_language set to French, keys are shown by these names (TAB, ENTREE, ECHAP, ESPACE, RETOUR, HAUT, BAS, GAUCHE, DROITE, ALT, CTRL, MAJ, ...) | game | missing | row M77ep |
+| key.names_es | Spanish key names | With cl_language set to Spanish, keys are shown by these names (TABULADOR, INTRO, ESC, BARRA_ESPACIAD, RETROCESO, CURSOR_ARRIBA, CURSOR_ABAJO, CURSOR_IZQDA, CURSOR_DERECHA, ALT, CTRL, MAYÚS, ...) | game | missing | row M77ep |
+| key.names_it | Italian key names | With cl_language set to Italian, keys are shown by these names (TAB, INVIO, ESC, SPAZIO, BACKSPACE, FRECCIASU, FRECCIAGIÙ, FRECCIASX, FRECCIADX, ALT, CTRL, MAIUSC, ...) | game | missing | row M77ep |
 | key.console_key | console key (` and ~) | Hard-wired console toggle that cannot be unbound and never types into a field | engine | done | engine/console/view.cpp (verify: matched by name) |
 | key.paste | shift+INS | Pastes the clipboard into the console or chat line | engine | done | engine/console/view.hpp, engine/platform/window.cpp (verify: matched by name) |
 | key.scroll | PGUP/PGDN, shift+wheel | Scroll the console scrollback | engine | done | engine/console/view.cpp (verify: matched by name) |
@@ -1605,9 +1605,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | demo.autoname | record with no name | Picks the first free demoNNNN | engine | done | games/shooters_edge/client/listen_record.cpp (verify: matched by name) |
 | demo.gamestate | record writes the game state first | A recording starts with the current config strings and baselines so it plays from the start | engine | done | kits/gen3/demo_file.hpp (verify: matched by name) |
 | demo.notconnected | record refused when not connected or when playing a demo | "You must be in a level to record." style refusals (see the prints table) | engine | done | games/shooters_edge/client/listen_record.cpp (verify: matched by name) |
-| demo.play | demo <name> | Plays a demo; the extension may be left off; the client acts as if connected | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars.cpp: demo is a synonym there of playdemo) |
+| demo.play | demo <name> | Plays a demo; the extension may be left off; the client acts as if connected | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
 | demo.timedemo | timedemo 1 | Plays as fast as frames draw and prints frames, seconds and fps at the end | engine | done | engine/replay/timedemo.cpp (verify: matched by name) |
-| demo.freeze | cl_freezeDemo | Holds a playing demo on its frame | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars.cpp) |
+| demo.freeze | cl_freezeDemo | Holds a playing demo on its frame | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
 | demo.avidemo | cl_avidemo N / cl_forceavidemo | Writes a screenshot every 1/N s of game time for making a video | engine | not-taken | our design: a demo is exported as a video from the command line |
 | demo.wavrecord | MP: cl_wavefilerecord | While recording a demo, also writes the sound mix to a wave file beside it | game | not-taken | our design: a demo is exported with its sound from the command line |
 | demo.end | demo end | At the end of a demo the client disconnects (or quits after a timedemo with a shutdown) | engine | done | games/shooters_edge/client/demo_playback.cpp (verify: matched by name) |
@@ -1615,7 +1615,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cin.cmd | cinematic <file> [1\|2\|3] | Full-screen cinematic; 1 holds the last frame, 2 loops, 3 letterboxes; demoend.roq and end.roq always hold | engine | done | games/shooters_edge/client/game_folder.cpp |
 | cin.letterbox | cinematic option 3: letterbox | Draws the cinematic in a letterbox band (this game's addition) | game | missing | rank 3: not in our tree |
 | cin.state | client state cinematic | While a full-screen cinematic plays the client is in its own state and a key stops it | engine | done | kits/gen3/films.hpp (verify: matched by name) |
-| cin.intro | intro cinematic wolfintro.RoQ | SP: runs "cinematic wolfintro.RoQ 3" at start until com_introplayed; MP: queues it as nextmap | game | missing | rank 2: not in our tree |
+| cin.intro | intro cinematic wolfintro.RoQ | SP: runs "cinematic wolfintro.RoQ 3" at start until com_introplayed; MP: queues it as nextmap | game | done | played at start from the packs' own name (`games/shooters_edge/classic/content/load_order.cpp`, `client/install_configs.cpp`) |
 | cin.ingame | r_inGameVideo / videoMap | Cinematics on world surfaces through a shader stage | engine | done | kits/gen3/films.hpp (verify: matched by name) |
 | cin.shader | cgame/ui cinematics | The modules open, run, draw and stop cinematics by handle (menus' backgrounds) | engine | done | kits/gen3/films.hpp (verify: matched by name) |
 | cin.hq | r_highQualityVideo | Full-quality cinematic drawing | game | not-taken | our design: a film is always drawn whole |

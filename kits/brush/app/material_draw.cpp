@@ -9,6 +9,7 @@
 #include "brush/app/material_draw.hpp"
 
 #include "brush/app/material_draw_internal.hpp"
+#include "brush/app/material_surface.hpp"
 
 namespace ge::brush::app {
 
@@ -592,7 +593,10 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
                                  wgpu::ShaderStage::Fragment);
   send_morphs(device, scene.morphs, d.morph);
 
-  const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::material, "material");
+  std::vector<std::string_view> features;
+  if (d.over && wears_surfaces(scene)) features.push_back("surface");
+  const wgpu::ShaderModule module =
+      gpu::create_shader(device, wgsl::material, {features, {}}, "material");
   const auto need = [&](const MaterialDraw::State& state) {
     // A mirror's view draws the same state with the other face culled.
     for (const MaterialDraw::State& one : {state, flipped(state)}) {

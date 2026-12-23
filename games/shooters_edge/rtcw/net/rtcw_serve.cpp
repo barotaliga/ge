@@ -13,6 +13,8 @@
 
 #include "gen3/serve_impl.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
@@ -26,7 +28,7 @@ namespace sv = shooters_edge::server;
 using ge::gen3::serve_pair;
 
 template <RtcwRelease R>
-void RtcwServe<R>::rules_start(bool restart, uint32_t seed, const std::string& /*server_info*/) {
+void RtcwServe<R>::rules_start(bool restart, uint32_t seed, const std::string& server_info) {
   if (!restart) rules.rounds = {};
   if (this->config.settings) sv::rtcw_match_settings_start(*this->config.settings, settings_told);
   const std::vector<std::string> before = std::exchange(rules.texts, {});
@@ -38,6 +40,8 @@ void RtcwServe<R>::rules_start(bool restart, uint32_t seed, const std::string& /
     sv::rtcw_set_text(rules, kTextTrack, rules.level.music);
     sv::rtcw_set_text(rules, kTextPlace, rules.level.message);
   }
+  sv::rtcw_match_logs(rules, sv::kRtcwLogRule);
+  sv::rtcw_match_logs(rules, "InitGame: " + server_info);
   if (!restart) return;
   // The players stay: they are told what the level said before and says no more or otherwise.
   for (size_t n = 0; n < std::min(before.size(), rules.texts.size()); ++n)
@@ -92,11 +96,17 @@ void RtcwServe<R>::rules_forget(int slot) {
 }
 template <RtcwRelease R>
 std::string RtcwServe<R>::rules_connect(int slot, std::string info, bool first) {
-  if (first && !this->config.password.empty() &&
-      !ge::gen3::this_machine(host.end.slots[size_t(slot)].address) &&
-      ge::gen3::packet_info_value(info, "password") != this->config.password)
-    return "This server asks for a password. Set yours to the one its players use, and join again.";
-  return sv::rtcw_rules_connect(rules, slot, std::move(info), first);
+  if constexpr (R == RtcwRelease::kSingle) {
+    return sv::rtcw_rules_connect(rules, slot, std::move(info), first);
+  } else {
+    const ge::net::Address& from = host.end.slots[size_t(slot)].address;
+    const bool at_home = ge::gen3::this_machine(from);
+    std::string why = sv::rtcw_match_refusal(
+        rules, at_home ? std::string() : ge::net::to_string(from), info, first);
+    if (why.empty()) why = sv::rtcw_rules_connect(rules, slot, std::move(info), first);
+    if (why.empty()) rules.match.players[size_t(slot)].at_home = at_home;
+    return why;
+  }
 }
 template <RtcwRelease R>
 void RtcwServe<R>::rules_begin(int slot, ge::gen3::ServeBegin how) {
@@ -228,13 +238,17 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
     ge::gen3::packet_info_set(info, "g_redlimbotime", std::to_string(rules.match.wave_ms[0]));
     ge::gen3::packet_info_set(info, "g_bluelimbotime", std::to_string(rules.match.wave_ms[1]));
   }
-  if (!this->config.password.empty()) serve_pair(info, "g_needpass", "1");
+  if (sv::rtcw_match_asks_password(rules.set)) serve_pair(info, "g_needpass", "1");
   serve_pair(info, "gamename", "main");
   serve_pair(info, "status", sv::phase_status(this->serve_phase()));
 }
 template <RtcwRelease R>
 void RtcwServe<R>::rules_system_pairs(std::string& info) const {
   serve_pair(info, "sv_cheats", rules.set.cheats ? "1" : "0");
+  if constexpr (R == RtcwRelease::kMulti) {
+    serve_pair(info, "pmove_fixed", rules.set.cuts_moves ? "1" : "0");
+    serve_pair(info, "pmove_msec", std::to_string(rules.set.step_ms));
+  }
   // What the notebook's reports and marks go by.
   if constexpr (R == RtcwRelease::kSingle) {
     constexpr int kObjectivesShown = 8;
@@ -275,11 +289,20 @@ bool rtcw_serve_open(RtcwServe<R>& serve, ge::net::Transport& socket, const Rtcw
   serve.rules.set.max_clients = max_clients;
   if (config.settings && R == RtcwRelease::kMulti)
     sv::rtcw_match_settings_add(*config.settings, serve.rules.set);
+  if (!config.password.empty()) rtcw_serve_password(serve, config.password);
   if (!gen3_host_open(serve.host, socket, config.host, error)) return false;
   bool& paced = serve.host.end.config.flood_protect;
   if (R == RtcwRelease::kMulti) serve.paces_words = std::exchange(paced, false);
   serve.serve_open(gc::kRtcwMaxEntities, kRtcwMaxClients);
   return true;
+}
+
+template <RtcwRelease R>
+void rtcw_serve_password(RtcwServe<R>& serve, const std::string& password) {
+  serve.config.password = serve.rules.set.password = password;
+  if (!serve.config.settings) return;
+  if (ge::console::Cvar* kept = serve.config.settings->find("g_password"))
+    serve.config.settings->set(*kept, password, ge::console::Source::code);
 }
 
 template <RtcwRelease R>
@@ -326,6 +349,8 @@ bool rtcw_serve_bot_leaves(RtcwMpServe& serve, int slot) {
   return true;
 }
 
+template void rtcw_serve_password(RtcwSpServe&, const std::string&);
+template void rtcw_serve_password(RtcwMpServe&, const std::string&);
 template void rtcw_serve_bot_map(RtcwSpServe&, std::unique_ptr<ge::gen3::Aas>);
 template void rtcw_serve_bot_map(RtcwMpServe&, std::unique_ptr<ge::gen3::Aas>);
 template int rtcw_serve_bot_joins(RtcwSpServe&, const sv::RtcwBotJoin&);

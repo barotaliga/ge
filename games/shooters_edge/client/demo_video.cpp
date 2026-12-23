@@ -703,6 +703,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
                                 {}, error, demo_models(read, made),
                                 o.game != nullptr ? *o.game : home_adapter());
       if (!world) return false;
+      if (o.sound) hear_liquids(*world, synth, o.volume);
       world_models = s.models.size();
     }
     if (!world) continue;

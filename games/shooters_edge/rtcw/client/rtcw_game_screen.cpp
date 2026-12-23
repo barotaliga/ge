@@ -31,7 +31,8 @@ extern const ClientModule rtcw_client_module;  // rtcw_module.cpp
 namespace {
 
 constexpr float kWide = 640, kHigh = 480;
-constexpr float kToldY = 360, kToldCell = 8;  // what a player will come back as
+constexpr float kToldY = 360, kToldCell = 8;        // what a player will come back as
+constexpr const char* kBorder = "gfx/2d/backtile";  // the tile round a smaller view
 constexpr float kBand = 36;  // a scene's black bands: 85 of 100 of the height is seen
 
 }  // namespace
@@ -60,6 +61,7 @@ void RtcwGameScreen::set_aside() {
   match_pages.close();
   art = {};
   on = {};
+  view_share = 100;
 }
 
 void RtcwGameScreen::pictures(const ClassicPictures& pics) {
@@ -195,6 +197,14 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   if (view == nullptr) return false;
   open_files();
   tell_menu(*view, lag != nullptr);
+  level_over_ = ds.intermission;
+  if (const ViewRect seen = view_rect(width, height, view_size());
+      view_box(width, height).w <= 0 && seen.w < width) {
+    constexpr float kTile = 64;
+    const ge::gen3::NamedPicture* tile = ge::gen3::named_picture(art, kBorder);
+    draw_view_border(dl, tile != nullptr ? &tile->image : nullptr, kTile, kTile, seen, width,
+                     height);
+  }
   if (lag != nullptr && view->release == ge::classic::RtcwRelease::kMulti) {
     match_pages.pops_up = on.side_page;
     match_pages.say_by_number = on.say_by_number;
@@ -239,9 +249,9 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
       const ge::shooter::Vec3f end = line_end(*world, a, b);
       return end.x == b.x && end.y == b.y && end.z == b.z;
     };
+    match.now.side_menu = match_pages.pages.sides_up();
     if (match.see(*view, ds, clear, in.time, lag != nullptr, binds_) && console_ != nullptr)
       console_->execute("cmd score");
-    match.now.side_menu = match_pages.pages.sides_up();
     rtcw_own_hands().match_setup = match_pages.pages.pick.setup();
     in.match = &match.now;
     if (!match_pages.told.empty() && match_pages.told_at >= memory.centre_since) {

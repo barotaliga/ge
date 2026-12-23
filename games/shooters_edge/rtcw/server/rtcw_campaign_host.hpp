@@ -55,6 +55,17 @@ class RtcwScriptHost {
   // The think's ear, for the orders that ask it.
   void listen(const RtcwCastEar* ear) { ear_ = ear; }
 
+  // Each step a script comes to, a line of `to` each (null: nobody asks).
+  void tell_steps(std::string* to) { steps_ = to; }
+  void comes_to(const RtcwScript& s, const RtcwScriptAction& a, int32_t time) {
+    if (steps_ == nullptr) return;
+    steps_->append(std::to_string(time))
+        .append(" : (")
+        .append(s.name)
+        .append(") GScript command: ");
+    steps_->append(a.name).append(" ").append(a.text).append("\n");
+  }
+
   // Only till the player is in: the moment a level starts with, and the one it ends with, are
   // played.
   bool held() const { return c_.gathering; }
@@ -469,6 +480,7 @@ class RtcwScriptHost {
  private:
   RtcwGame& game_;
   RtcwCampaign& c_;
+  std::string* steps_ = nullptr;
   const RtcwCastEar* ear_ = nullptr;
   int depth_ = 0;
 };

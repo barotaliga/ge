@@ -71,6 +71,8 @@
 #include "render/frame.hpp"
 #include "render/lights.hpp"
 #include "render/liquid_wade.hpp"
+#include "render/slime.hpp"
+#include "water/contacts.hpp"
 #include "water/optics.hpp"
 #include "water/world.hpp"
 
@@ -140,6 +142,7 @@ struct SlimeLook {
   double pulse = 0;           // the glow's slow pulse, a share of it
   double grime = 0;           // 0..1: silt and rot mottled dark over the pool (a sewer's)
   double debris = 0;          // floating bits (twigs, leaves, clumps) a square metre
+  double acid = 1;            // 0..1: how fiercely it eats what enters it (render/slime.hpp)
 };
 
 struct LiquidLook {
@@ -173,7 +176,7 @@ struct LiquidGpuBody {
   float scatter[4];      // slime S
   float glow[4];         // slime's own light, cd/m^2; w: the pulse
   float slime0[4];       // rough, film nm, scum, bubbles
-  float slime1[4];       // bubble_size, grime, debris, 0
+  float slime1[4];       // bubble_size, grime, debris, 1: a field of its own (render/slime.hpp)
   float scum[4];         // the scum's albedo
   float fx[4];           // reflections on (1) or off, the shimmer (rad/m), the breaks held, reach
   float fume[4];         // density (1/m, 0: none), its e-folding height (m), drift (m/s), stirs
@@ -227,9 +230,12 @@ struct Liquids {
     int next_break = 0;
     double floor = 0;  // m: the lowest its liquid reaches (an eye under it is not in it)
     WadeLook wade;     // its look's (wade_liquids' spacing)
+    double acid = 1;   // its look's (render/slime.hpp)
     float shimmer = 0, fume_density = 0;  // its look's, staged each frame as the switches say
   };
   std::vector<Slot> bodies;
+  water::Contacts contacts;  // what is in the bodies this frame (render/liquid_wade.hpp notes them)
+  Slime slime;               // the slimes' fields and pipelines
 };
 
 // The luminance an eye adapts to looking at this look (FrameView::adapt_cd), cd/m^2: `key` times
