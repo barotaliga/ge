@@ -527,7 +527,7 @@ TEST(a_material_draws_by_its_own_pipelines_and_by_colour_alone_as_before) {
   // The red of the picture's middle: the room's light in it goes with `reflects`, its glow stays.
   auto middle = [](const std::vector<uint8_t>& p) {
     uint16_t half = 0;
-    std::memcpy(&half, p.data() + size_t{(16 * 32 + 16) * 8}, 2);
+    std::memcpy(&half, p.data() + (size_t{16} * 32 + 16) * 8, 2);
     return ge::render::half_to_float(half);
   };
   const std::vector<uint8_t> bare = draw_square(d, set, less, frame.all);
