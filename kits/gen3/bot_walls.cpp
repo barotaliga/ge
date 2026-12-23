@@ -62,6 +62,14 @@ void hold(BotWalls& w, AasRoutes& routes, BotWall& wall, bool shut) {
   if (!shut) ++wall.opened;
 }
 
+// Whether a wall is still where it was built, if only in part: less than a touch left along any
+// axis, and it is gone.
+bool keeps_place(const BotWall& wall, const BotWallNow& now) {
+  const sh::Vec3f low = now.maxs - wall.mins, high = wall.maxs - now.mins;
+  const float left = std::min({low.x, low.y, low.z, high.x, high.y, high.z});
+  return left > kTouch;
+}
+
 }  // namespace
 
 BotWalls bot_walls(const Aas& aas) {
@@ -138,13 +146,8 @@ BotWallGap bot_wall_gap(const Aas& aas, sh::Vec3f rest_mins, sh::Vec3f rest_maxs
 bool bot_walls_see(BotWalls& walls, const Aas& aas, AasRoutes& routes, size_t index,
                    const BotWallNow& now) {
   BotWall& wall = walls.all[index];
-  bool in_way = now.stands;
-  if (in_way) {
-    const Box rest = box_of(wall.mins, wall.maxs), at = box_of(now.mins, now.maxs);
-    for (size_t k = 0; k < 3; ++k)
-      in_way = in_way && std::min(rest[1][k], at[1][k]) - std::max(rest[0][k], at[0][k]) > kTouch;
-    in_way = in_way && bot_wall_gap(aas, wall.mins, wall.maxs, now).presence == 0;
-  }
+  const bool in_way = now.stands && keeps_place(wall, now) &&
+                      bot_wall_gap(aas, wall.mins, wall.maxs, now).presence == 0;
   const bool changed = in_way != wall.shut;
   if (changed) hold(walls, routes, wall, in_way);
   if (wall.shut)
