@@ -223,7 +223,7 @@ inline Timed draw(ge::gpu::Device& d, Scene& s, gr::FrameView v,
   d.queue.WriteBuffer(s.uniforms, 0, &s.staged, sizeof s.staged);
   gr::prepare_sky(s.sky, v);
   gr::prepare_terrain(d, s.terrain, v);
-  gr::prepare_particles(d, s.particles, dt, v.near_m);
+  gr::prepare_particles(d, s.particles, dt, v, s.w, s.h);
   gr::prepare_explosions(d, s.explosions, blasts, v, s.w, s.h, fires);
   gr::prepare_lights(d, s.lights, s.lamps, v, s.w, s.h);
   mark_blasts(s, blasts, v.time_s);

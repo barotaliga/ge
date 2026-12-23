@@ -7,8 +7,10 @@
 // ge:test tests/render_view_test.cpp
 #include "render/view.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <limits>
 
 namespace ge::render {
@@ -214,6 +216,30 @@ void flash_rows(const Flashes& flashes, double pre, float info[4], float rows[][
     a[3] = static_cast<float>(l.radius_m);
     b[3] = static_cast<float>(l.out_tau);
   }
+}
+
+double gas_light_at(const GasLight& l, double d) {
+  const double q = l.reach_m > 0 ? d * d / (l.reach_m * l.reach_m) : 0;
+  const double w = std::max(1 - q * q, 0.0);
+  return std::max({l.colour[0], l.colour[1], l.colour[2]}) * w * w /
+         std::max(d * d + l.core_m * l.core_m, 1e-6);
+}
+
+int gas_rows(const GasLights& gas, float rows[][4]) {
+  const int n = std::clamp(gas.count, 0, kGasLights);
+  std::memset(rows, 0, size_t{2} * kGasLights * sizeof rows[0]);
+  for (int k = 0; k < n; ++k) {
+    const GasLight& l = gas.light[k];
+    float* a = rows[size_t{2} * static_cast<size_t>(k)];
+    float* b = rows[size_t{2} * static_cast<size_t>(k) + 1];
+    for (int c = 0; c < 3; ++c) {
+      a[c] = static_cast<float>(l.at[c]);
+      b[c] = static_cast<float>(l.colour[c]);
+    }
+    a[3] = static_cast<float>(l.core_m * l.core_m);
+    b[3] = l.reach_m > 0 ? static_cast<float>(1 / (l.reach_m * l.reach_m)) : 0.0f;
+  }
+  return n;
 }
 
 }  // namespace ge::render

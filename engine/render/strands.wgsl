@@ -12,6 +12,7 @@
 //
 // One blend: `colour.rgb + picture x (1 - colour.a)`; a glow carries no alpha.
 #include "render/wgsl/frame.wgsl"
+#include "render/wgsl/gas_lights.wgsl"
 
 struct Node {
   at: vec3f,
@@ -53,8 +54,10 @@ struct Look {
 struct Params {
   now: f32,
   pixel: f32,
-  pad: vec2f,
+  lit: f32,  // how many `lights`
+  pad: f32,
   gusts: array<Gust, 8>,
+  lights: array<vec4f, 16>,  // this frame's lights on the gas (wgsl/gas_lights.wgsl), two a light
   looks: array<Look, 12>,
 }
 
@@ -110,6 +113,7 @@ struct GasOut {
   @location(6) @interpolate(flat) glow: vec3f,
   @location(7) @interpolate(flat) coil: vec4f,    // the turn it has made at the first end; out to; its
                                                   // rate; m along the strand
+  @location(8) flash: vec3f,  // what this frame's flashes add to the light on it
 }
 
 // How thick the gas of a node still is: thinner as it widens, then gone.
@@ -175,6 +179,12 @@ fn vs_gas(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) ->
   o.seat_a = vec4f(n0.at * scale + jump, strand_thick(l, w0, age0, wet) * w0 / o.a.w);
   o.seat_b = vec4f(n1.at * scale + jump, strand_thick(l, w1, age1, wet) * w1 / o.b.w);
   o.light = vec4f(0.5 * (n0.light + n1.light) * white_luminance(), f32(n1.kind & 255u));
+  o.flash = vec3f(0.0);
+  for (var k = 0u; k < u32(strands.lit); k++) {
+    // At this end, so the light runs on from one length into the next.
+    o.flash += gas_light(p + frame.eye.xyz, select(w0, w1, end == 1u) * 2.0, strands.lights[2u * k],
+                         strands.lights[2u * k + 1u]) * white_luminance();
+  }
   o.glow = l.glow;
   if (n1.tint != 0u) {
     // Its own colour, as bright as the look's.
@@ -274,7 +284,7 @@ fn fs_gas(in: GasOut) -> Pixel {
         white = vec3f(0.75, 0.8, 0.82);  // steam and torn water, whatever burnt
       }
       // Its own fire lights the smoke round it.
-      let lit = in.light.rgb * shade + in.glow * white_luminance() * (0.12 * exp(-age / (3.0 * l.glow_s)));
+      let lit = (in.light.rgb + in.flash) * shade + in.glow * white_luminance() * (0.12 * exp(-age / (3.0 * l.glow_s)));
       rgb = white * lit * a;
     }
   }

@@ -33,6 +33,7 @@ struct Params {
   float seen_inv[16];
   float seen_eye[4];
   float table[kBlackbodyRows][4];
+  float lights[2 * kGasLights][4];
 };
 
 }  // namespace
@@ -266,8 +267,10 @@ SimGroups sim_groups(const Particles& ps) {
 
 }  // namespace
 
-void prepare_particles(gpu::Device& device, Particles& ps, double dt, double near_m,
-                       const double* air) {
+namespace {
+
+void prepare(gpu::Device& device, Particles& ps, double dt, double near_m, const double* air,
+             const GasLights& gas) {
   const uint32_t cap = ps.settings.capacity;
   if (ps.dies_at.size() != cap) ps.dies_at.assign(cap, 0.0);
   ps.dt = static_cast<float>(std::clamp(dt, 0.0, 0.1));
@@ -308,6 +311,7 @@ void prepare_particles(gpu::Device& device, Particles& ps, double dt, double nea
   p.info[3] = sim_groups(ps).first * kGroup;
   for (int k = 0; k < 3; ++k) p.air[k] = air ? static_cast<float>(air[k]) : 0.0f;
   p.glow[0] = ps.glow_cd * ps.settings.glow;
+  p.glow[1] = static_cast<float>(gas_rows(gas, p.lights));
   std::memcpy(p.table, ps.glow_table, sizeof p.table);
   if (ps.settings.collide && ps.seen) {
     std::memcpy(p.seen_vp, ps.seen_vp, sizeof p.seen_vp);
@@ -318,10 +322,17 @@ void prepare_particles(gpu::Device& device, Particles& ps, double dt, double nea
   device.queue.WriteBuffer(ps.params, 0, &p, sizeof p);
 }
 
+}  // namespace
+
+void prepare_particles(gpu::Device& device, Particles& ps, double dt, double near_m,
+                       const double* air) {
+  prepare(device, ps, dt, near_m, air, {});
+}
+
 void prepare_particles(gpu::Device& device, Particles& ps, double dt, const FrameView& view,
                        uint32_t width, uint32_t height, const double* air) {
   // This frame's sim meets the depth the last frame's camera drew; then this frame's is kept.
-  prepare_particles(device, ps, dt, view.near_m, air);
+  prepare(device, ps, dt, view.near_m, air, view.gas);
   const CameraMatrices cam =
       camera_matrices(view, height > 0 ? double(width) / double(height) : 1.0);
   std::memcpy(ps.seen_vp, cam.view_proj.m, sizeof ps.seen_vp);

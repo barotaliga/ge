@@ -2,12 +2,13 @@
 // yard. Every flight is laid as a game lays it, a frame at a time. Named views: a rocket crossing
 // from the side, near and far; the rocket seen down its own way as who fired it sees it; a grenade
 // lobbed; every look side by side; a blast throwing the smoke that was there aside; each under
-// water. Measured: the pass's GPU time with one rocket from behind and with sixteen in the air. It
-// fails on a GPU error or a pipeline made after the load. Without an adapter it notes that, with
-// grey cards.
+// water; smoke in the dark lit by a later blast. Measured: the pass's GPU time with one rocket from
+// behind and with sixteen in the air. It fails on a GPU error or a pipeline made after the load.
+// Without an adapter it notes that, with grey cards.
 //
 // ge:summary Lab: trails laid as a game lays them: rocket, grenade, every look, a blast, wet, cost
 // ge:keywords lab gpu strands trail smoke rocket grenade plasma nail rail bubbles gust picture cost
+// ge:keywords gas-lights
 // ge:skill render labs
 // ge:test tests/render_strand_test.cpp
 #include <algorithm>
@@ -40,6 +41,7 @@ struct Flight {
   bool wet = false;
   bool whole = false;  // laid in one go
   uint32_t tint = 0;
+  float light = 1;  // on it as it is laid, whites
 };
 
 void place(const Flight& f, double t, double out[3]) {
@@ -63,6 +65,7 @@ void fly(gr::Strands& s, const std::vector<Flight>& flights, double now) {
       p.t_s = t;
       p.wet = f.wet;
       p.tint = f.tint;
+      for (float& c : p.light) c = f.light;
       place(f, age, p.at);
       if (f.whole) {
         if (id[k] == 0) {
@@ -86,6 +89,85 @@ void fly(gr::Strands& s, const std::vector<Flight>& flights, double now) {
   }
 }
 
+// The mean of a picture's pixels where it is not the ground's (its upper half), 0..255.
+double level_of(const gl::Picture& p) {
+  double sum = 0;
+  const size_t n = static_cast<size_t>(p.width) * static_cast<size_t>(p.height / 2);
+  for (size_t i = 0; i < n; ++i) sum += p.rgba[4 * i] + p.rgba[4 * i + 1] + p.rgba[4 * i + 2];
+  return sum / static_cast<double>(std::max<size_t>(3 * n, 1));
+}
+
+// SMOKE BORN IN THE DARK, LIT BY A LATER BLAST (FrameView::gas): the same trail and puffs before
+// it, as it burns and after, and each moment again without the lights. Measured: how much the
+// lights add at the height of it, and long after, where it must be nothing.
+void dark_room(gl::Lab& lab, ge::gpu::Device& d, es::Scene& s, std::vector<gl::Picture>& pics,
+               std::vector<std::string>& labels) {
+  constexpr double kGoesOff = 1.2;
+  const double m = es::kMid;
+  Flight f{.from = {m - 14, 1.9, 134}, .v = {25, 0, 0}, .life = 1.0};
+  f.light = 0.03f;
+  gr::Blast blast;
+  blast.at[0] = m + 1.6;
+  blast.at[1] = 0.7;
+  blast.at[2] = 135;
+  blast.look = gr::blast_look_by_id("explosion.rocket");
+  blast.born_s = kGoesOff;
+  blast.seed = 5;
+  double peak = 0;
+  for (int k = 0; k < 40; ++k) {
+    peak = std::max(peak, gr::flash_at(blast, kGoesOff + k * 0.005).candela);
+  }
+  double added[2] = {0, 0};
+  for (const double after : {-0.1, 0.03, 0.12, 0.25, 0.5, 1.2}) {
+    const double t = kGoesOff + after;
+    fly(s.strands, {f}, t);
+    gr::clear_particles(d, s.particles);
+    std::vector<gr::Particle> puffs;
+    for (int k = 0; k < 26; ++k) {
+      gr::Particle p{};
+      p.p[0] = static_cast<float>(m - 3.4 + 0.2 * k + 0.17 * ((k * 7) % 5));
+      p.p[1] = 1.0f + 0.13f * static_cast<float>((k * 5) % 7);
+      p.p[2] = 134.6f + 0.2f * static_cast<float>((k * 3) % 5);
+      p.age = static_cast<float>(1.5 + after);
+      p.life = 9;
+      p.size = 0.5f;
+      p.grow = 0.25f;
+      p.albedo = 0.6f;
+      p.opacity = 0.7f;
+      p.kelvin = -0.03f;  // the dark's own light on it
+      for (float& c : p.tint) c = 0.6f;
+      puffs.push_back(p);
+    }
+    gr::emit_particles(s.particles, puffs);
+    gr::FrameView v = es::eye_at(m, 1.6, 130, 0, -0.3, t, 0);
+    v.adapt_cd = 40;  // an eye used to lit rooms: the dark stays dark
+    const gl::Picture plain = es::draw(d, s, v, {blast}, 0).pic;
+    const gr::Flash flash = gr::flash_at(blast, t);
+    if (after > 0 && flash.candela > 0) {
+      gr::GasLight& l = v.gas.light[v.gas.count++];
+      for (int c = 0; c < 3; ++c) {
+        l.at[c] = flash.at[c];
+        l.colour[c] = 9 * flash.candela / peak * flash.colour[c];
+      }
+      l.core_m = 0.6;
+      l.reach_m = 12;
+    }
+    pics.push_back(es::draw(d, s, v, {blast}, 0).pic);
+    labels.push_back(fixed(after, 2) + " S FROM THE BLAST");
+    const double more = level_of(pics.back()) - level_of(plain);
+    if (after == 0.03) added[0] = more;
+    if (after == 1.2) added[1] = more;
+  }
+  gr::clear_particles(d, s.particles);
+  lab.metric("flash.lit", added[0], "level", Det::measured);
+  lab.metric("flash.left", added[1], "level", Det::measured);
+  if (added[0] < 2 || std::fabs(added[1]) > 0.01) {
+    lab.fail("a blast adds " + fixed(added[0], 2) + " levels to the smoke beside it and " +
+                 fixed(added[1], 2) + " once it has burnt out; 2 or more and 0 are right",
+             "next: look at gas_light in engine/render/wgsl/gas_lights.wgsl and FrameView::gas");
+  }
+}
+
 void run(gl::Lab& lab) {
   const auto w = static_cast<uint32_t>(lab.arg_num("width"));
   const auto h = static_cast<uint32_t>(lab.arg_num("height"));
@@ -99,7 +181,8 @@ void run(gl::Lab& lab) {
       lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
-    placeholders(lab, {"side", "behind", "grenade", "looks", "rail", "blast", "wet"}, w, h);
+    placeholders(lab, {"side", "behind", "grenade", "looks", "rail", "blast", "wet", "flash"}, w,
+                 h);
     return;
   }
   ge::gpu::Device& d = *device;
@@ -212,6 +295,11 @@ void run(gl::Lab& lab) {
     }
   show("wet", "UNDER WATER", "As if under water, from 1.6 m.",
        "a short white boil and a line of separate bubbles climbing", 2);
+
+  dark_room(lab, d, s, pics, labels);
+  show("flash", "A BLAST LIGHTS THE SMOKE IN THE DARK",
+       "A trail and a bank of puffs hang in the dark; a rocket goes off beside them.",
+       "all but black, then lit from the blast's side, then dark again as it burns out", 2);
 
   const auto cost = [&](const std::vector<Flight>& f, const gr::FrameView& v0, double t) {
     std::vector<double> ms;
