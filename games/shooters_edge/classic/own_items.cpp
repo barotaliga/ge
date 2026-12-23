@@ -31,6 +31,9 @@ namespace {
 // over it. Quake III Arena's float, rising and falling 8 units over where they are placed.
 constexpr float kFloor = -15, kHover = -11;
 
+// How much of a surface's metalness counts, by eye.
+constexpr float kMetalShare = 0.4f;
+
 constexpr OwnItemRow kOwnItemRows[] = {
     {"maps/b_bh10.bsp", "health_small", 0, {16, 16, 0}},
     {"maps/b_bh25.bsp", "health_medium", 0, {16, 16, 0}},
@@ -195,6 +198,10 @@ bool make_own_items(const assets::Model& model, std::string_view name, OwnItems*
       OwnSurface& made = out->surfaces.emplace_back();
       if (skin.normal >= 0) made.normal = model.images[size_t(skin.normal)];
       if (skin.surface >= 0) made.surface = model.images[size_t(skin.surface)];
+      // Bare metal has no colour but what it reflects, and no map here has a room drawn for it to:
+      // told as part metal it keeps its painted brass and steel beside the highlight.
+      for (size_t i = 2; i < made.surface.rgba.size(); i += 4)
+        made.surface.rgba[i] = uint8_t(made.surface.rgba[i] * kMetalShare);
     }
     item.picture = at->second;
     item.texels_a_metre = texels_over(item.body, colour.width, colour.height);
