@@ -1,0 +1,193 @@
+// Our own weapons' sounds (own_sounds.hpp).
+//
+// ge:summary Which game file each of our weapons' sounds stands in for, and its rendering on the synth
+// ge:keywords own-sounds weapon-sound synth sound-bank own_sound own_sound_of loop-seam
+// ge:skill audio classic original-assets
+// ge:test tests/classic_own_sounds_test.cpp
+#include "shooters_edge/classic/own_sounds.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "audio/synth.hpp"
+#include "core/libm/libm.hpp"
+
+namespace ge::classic {
+
+namespace {
+
+// By the files' own names: public ones, that a mod's or a server's sound list spells out.
+constexpr OwnSoundRow kFiles[] = {
+    {"weapons/ax1.wav", "axe_swing"},
+    {"player/axhit1.wav", "axe_hit_body"},
+    {"player/axhit2.wav", "axe_hit_wall"},
+    {"weapons/guncock.wav", "shotgun_fire"},
+    {"weapons/shotgn2.wav", "double_shotgun_fire"},
+    {"weapons/rocket1i.wav", "nailgun_fire"},
+    {"weapons/spike2.wav", "heavy_nailgun_fire"},
+    {"weapons/grenade.wav", "grenade_launch"},
+    {"weapons/bounce.wav", "bomb_bounce_1"},
+    {"weapons/sgun1.wav", "rocket_launch"},
+    {"weapons/r_exp3.wav", "blast"},
+    {"weapons/lstart.wav", "lightning_start"},
+    {"weapons/lhit.wav", "lightning_run"},
+    {"weapons/tink1.wav", "nail_hit"},
+    {"weapons/ric1.wav", "ricochet_1"},
+    {"weapons/ric2.wav", "ricochet_2"},
+    {"weapons/ric3.wav", "ricochet_3"},
+    {"weapons/pkup.wav", "weapon_taken"},
+    {"weapons/lock4.wav", "ammo_taken"},
+    {"weapons/blastf1a.wav", "pistol_fire"},
+    {"weapons/shotgf1b.wav", "shotgun_fire"},
+    {"weapons/sshotf1b.wav", "double_shotgun_fire"},
+    {"weapons/machgf1b.wav", "machine_gun_fire"},
+    {"weapons/machgf2b.wav", "machine_gun_fire_2"},
+    {"weapons/machgf3b.wav", "machine_gun_fire_3"},
+    {"weapons/machgf4b.wav", "machine_gun_fire_4"},
+    {"weapons/machgf5b.wav", "machine_gun_fire_5"},
+    {"weapons/chngnu1a.wav", "minigun_wind_up"},
+    {"weapons/chngnl1a.wav", "minigun_spin"},
+    {"weapons/chngnd1a.wav", "minigun_wind_down"},
+    {"weapons/grenlf1a.wav", "grenade_launch"},
+    {"weapons/grenlb1b.wav", "bomb_bounce_1"},
+    {"weapons/grenlx1a.wav", "blast"},
+    {"weapons/hgrena1b.wav", "grenade_pin"},
+    {"weapons/hgrenc1b.wav", "grenade_fuse"},
+    {"weapons/hgrent1a.wav", "grenade_throw"},
+    {"weapons/hgrenb1a.wav", "bomb_bounce_1"},
+    {"weapons/hgrenb2a.wav", "bomb_bounce_2"},
+    {"weapons/rocklf1a.wav", "rocket_launch"},
+    {"weapons/rockfly.wav", "rocket_fly"},
+    {"weapons/rocklx1a.wav", "blast"},
+    {"weapons/hyprbf1a.wav", "plasma_fire"},
+    {"weapons/hyprbl1a.wav", "plasma_idle"},
+    {"weapons/hyprbd1a.wav", "plasma_wind_down"},
+    {"weapons/railgf1a.wav", "rail_fire"},
+    {"weapons/rg_hum.wav", "rail_hum"},
+    {"weapons/railgr1b.wav", "rail_load"},
+    {"weapons/bfg__f1y.wav", "room_charge"},
+    {"weapons/bfg__l1a.wav", "room_fly"},
+    {"weapons/bfg__x1b.wav", "room_burst"},
+    {"weapons/bfg_hum.wav", "room_idle"},
+    {"misc/lasfly.wav", "plasma_fly"},
+    {"weapons/noammo.wav", "no_ammo"},
+    {"weapons/change.wav", "weapon_change"},
+    {"world/ric1.wav", "ricochet_1"},
+    {"world/ric2.wav", "ricochet_2"},
+    {"world/ric3.wav", "ricochet_3"},
+    {"misc/w_pkup.wav", "weapon_taken"},
+    {"misc/am_pkup.wav", "ammo_taken"},
+    {"weapons/melee/fstatck.wav", "saw_bite"},
+    {"weapons/melee/fstrun.wav", "saw_run"},
+    {"weapons/melee/fsthum.wav", "lightning_idle"},
+    {"weapons/machinegun/machgf1b.wav", "machine_gun_fire"},
+    {"weapons/machinegun/machgf2b.wav", "machine_gun_fire_2"},
+    {"weapons/machinegun/machgf3b.wav", "machine_gun_fire_3"},
+    {"weapons/machinegun/machgf4b.wav", "machine_gun_fire_4"},
+    {"weapons/machinegun/ric1.wav", "ricochet_1"},
+    {"weapons/machinegun/ric2.wav", "ricochet_2"},
+    {"weapons/machinegun/ric3.wav", "ricochet_3"},
+    {"weapons/shotgun/sshotf1b.wav", "double_shotgun_fire"},
+    {"weapons/grenade/grenlf1a.wav", "grenade_launch"},
+    {"weapons/grenade/hgrenb1a.wav", "bomb_bounce_1"},
+    {"weapons/grenade/hgrenb2a.wav", "bomb_bounce_2"},
+    {"weapons/rocket/rocklf1a.wav", "rocket_launch"},
+    {"weapons/rocket/rockfly.wav", "rocket_fly"},
+    {"weapons/rocket/rocklx1a.wav", "blast"},
+    {"weapons/lightning/lg_fire.wav", "lightning_start"},
+    {"weapons/lightning/lg_hum.wav", "lightning_run"},
+    {"weapons/lightning/lg_hit.wav", "lightning_hit_1"},
+    {"weapons/lightning/lg_hit2.wav", "lightning_hit_2"},
+    {"weapons/lightning/lg_hit3.wav", "lightning_hit_3"},
+    {"weapons/plasma/hyprbf1a.wav", "plasma_fire"},
+    {"weapons/plasma/lasfly.wav", "plasma_fly"},
+    {"weapons/plasma/plasmx1a.wav", "plasma_hit"},
+    {"weapons/railgun/railgf1a.wav", "rail_fire"},
+    {"weapons/railgun/rg_hum.wav", "rail_hum"},
+    {"weapons/bfg/bfg_fire.wav", "room_fire"},
+    {"weapons/bfg/bfg_hum.wav", "room_idle"},
+};
+
+constexpr float kLapSeconds = 0.09f;  // a loop's end laid over its beginning
+
+char lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
+
+bool same(std::string_view a, std::string_view b) {
+  return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(),
+                                            [](char x, char y) { return lower(x) == lower(y); });
+}
+
+// `samples` at a loudest 10 ms of `level_db`, what would pass full scale bent under it.
+void set_level(std::vector<float>& samples, float level_db) {
+  constexpr size_t kWindow = audio::kRate / 100;
+  double loudest = 0;
+  for (size_t at = 0; at < samples.size(); at += kWindow) {
+    double sum = 0;
+    const size_t end = std::min(samples.size(), at + kWindow);
+    for (size_t i = at; i < end; i++) sum += double(samples[i]) * double(samples[i]);
+    loudest = std::max(loudest, std::sqrt(sum / double(end - at)));
+  }
+  if (loudest <= 0) return;
+  const double gain = core::libm::pow(10, level_db / 20.0) / loudest;
+  constexpr double kKnee = 0.7;  // straight below it
+  for (float& s : samples) {
+    double v = double(s) * gain;
+    const double over = std::abs(v) - kKnee;
+    if (over > 0)
+      v = (v > 0 ? 1 : -1) * (kKnee + (1 - kKnee) * core::libm::tanh(over / (1 - kKnee)));
+    s = static_cast<float>(v);
+  }
+}
+
+}  // namespace
+
+std::span<const OwnSoundRow> own_sound_rows() { return kFiles; }
+
+const OwnSound* find_own_sound(std::string_view name) {
+  for (const OwnSound& s : own_sounds())
+    if (s.name == name) return &s;
+  return nullptr;
+}
+
+const OwnSound* own_sound_of(std::string_view file) {
+  constexpr std::string_view kFolder = "sound/";
+  if (file.size() > kFolder.size() && same(file.substr(0, kFolder.size()), kFolder))
+    file.remove_prefix(kFolder.size());
+  for (const OwnSoundRow& r : kFiles)
+    if (same(r.file, file)) return find_own_sound(r.sound);
+  return nullptr;
+}
+
+audio::Pcm own_sound(const OwnSound& s) {
+  audio::Pcm out;
+  out.rate = audio::kRate;
+  const auto length = static_cast<size_t>(s.seconds * audio::kRate);
+  const size_t lap = s.loops ? static_cast<size_t>(kLapSeconds * audio::kRate) : 0;
+  const audio::SoundDef def{s.name, s.what, s.voices};
+  audio::Synth synth;
+  audio::play_def(synth, def, {.pitch = s.pitch});
+  std::vector<float> stereo((length + lap) * 2);
+  synth.render(stereo.data(), static_cast<int>(length + lap));
+  std::vector<float> mono(length + lap);
+  for (size_t i = 0; i < mono.size(); i++) mono[i] = 0.5f * (stereo[i * 2] + stereo[i * 2 + 1]);
+  if (s.loops) {
+    // What comes after the end is laid over the beginning as the end fades out of it, by shares
+    // whose squares sum to one: two stretches of a noise keep their level so.
+    for (size_t i = 0; i < lap; i++) {
+      const float t = (float(i) + 0.5f) / float(lap);
+      mono[i] = mono[i] * std::sqrt(t) + mono[length + i] * std::sqrt(1 - t);
+    }
+    out.loop_start = 0;
+    out.loop_end = static_cast<int64_t>(length);
+  } else {
+    const size_t fade = std::min(length, size_t(audio::kRate / 100));  // it ends in silence
+    for (size_t i = 0; i < fade; i++) mono[length - 1 - i] *= float(i) / float(fade);
+  }
+  mono.resize(length);
+  set_level(mono, s.level_db);
+  out.samples = std::move(mono);
+  return out;
+}
+
+}  // namespace ge::classic
