@@ -10,7 +10,7 @@
 // ge:summary A map's place names as points and marked areas: the place a spot is in, or near
 // ge:keywords loc locs place-name places callout nearest-loc loc_name_at loc_places place-middle
 // ge:keywords area-labels teamplay marked-area loc-area place_here where-am-i you-are-near
-// ge:keywords slanted-area area-sides place-body PlaceBody
+// ge:keywords slanted-area area-sides place-body
 // ge:keywords nearest_place placed_name side-list side_list_due
 // ge:skill shooter bots
 // ge:test tests/classic_locs_test.cpp
