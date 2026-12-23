@@ -89,11 +89,15 @@ ge::classic::Q2Trace trace_over(const Q2Server& s, const MapWorld* only, sh::Vec
       const float f = sweep_box(start, end, mins, maxs, e.origin + e.mins, e.origin + e.maxs, n);
       if (f >= 0 && (f < r.fraction || (f == 0 && !r.start_solid))) {
         // Started inside it, not only touching its face (a box between two touching ones was
-        // held still by both as if buried: base2's bodies by the south pool). A sweep held in it
-        // is solid all the way, so the player's move never sets him down there: stopped at a
-        // swimmer's side, he was put an eighth of a unit into it and hung there for good (strike).
-        if (f == 0 && overlap(start + mins, start + maxs, e.origin + e.mins, e.origin + e.maxs))
-          r.start_solid = r.all_solid = true;
+        // held still by both as if buried: base2's bodies by the south pool).
+        if (f == 0 && overlap(start + mins, start + maxs, e.origin + e.mins, e.origin + e.maxs)) {
+          r.start_solid = true;
+          // And ended inside it: a player's snap to the eighth-unit grid asks this of each place it
+          // tries. Not told, it left him a fraction inside whoever he ran into, held there until
+          // that one walked off (jail2's prisoner in his corner: for two and a half minutes).
+          if (overlap(end + mins, end + maxs, e.origin + e.mins, e.origin + e.maxs))
+            r.all_solid = true;
+        }
         r.fraction = f;
         r.end = start + (end - start) * f;
         r.normal = n;

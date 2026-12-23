@@ -71,7 +71,9 @@ struct Frame {
   // at its phase, pre-exposed; 3 its tint, Lambert's share; 4 its semi-axes against the longest,
   // its dents; 5 its haze.
   moons: array<vec4f, 24>,
-  // the fog in areas (render/fog.hpp): its range (m; 0: none), its slices
+  // the fog in areas (render/fog.hpp): its range (m; 0: none), its slices, one over
+  // all the texture's; the living fog's behind them (render/living_fog.hpp): its slices squared
+  // over its range (1/m; 0: none)
   fog: vec4f,
   // The sea of fog in the valleys (render/valley_fog.hpp): 0 its top over the eye (m), its
   // extinction (1/m; 0 none), its edge (m), its wave (m); 1 one over the noise's tile (1/m), the

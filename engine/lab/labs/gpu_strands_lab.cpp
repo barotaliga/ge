@@ -38,6 +38,7 @@ struct Flight {
   double fall = 0;  // m/s^2
   double born = 0;
   double life = 9;
+  double rests = 1e9;  // s after which it lies still
   bool wet = false;
   bool whole = false;  // laid in one go
   uint32_t tint = 0;
@@ -45,6 +46,7 @@ struct Flight {
 };
 
 void place(const Flight& f, double t, double out[3]) {
+  t = std::min(t, f.rests);
   for (int k = 0; k < 3; ++k) out[k] = f.from[k] + f.v[k] * t;
   out[1] = std::max(out[1] - 0.5 * f.fall * t * t, 0.06);
 }
@@ -181,8 +183,8 @@ void run(gl::Lab& lab) {
       lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
-    placeholders(lab, {"side", "behind", "grenade", "looks", "rail", "blast", "wet", "flash"}, w,
-                 h);
+    placeholders(
+        lab, {"side", "behind", "grenade", "fuse", "looks", "rail", "blast", "wet", "flash"}, w, h);
     return;
   }
   ge::gpu::Device& d = *device;
@@ -238,6 +240,25 @@ void run(gl::Lab& lab) {
          side(4, 0.6), t, fixed(t, 2) + " S");
   show("grenade", "A GRENADE LOBBED", "Eight metres a second, from 4 m.",
        "a thin dark curling line along the arc", 2);
+
+  const auto low = [&](double sun) {
+    gr::FrameView v = side(1.7, sun);
+    v.eye[1] = 0.8;
+    v.pitch = -0.12;
+    return v;
+  };
+  for (const double sun : {0.6, -0.06})
+    for (const double t : {0.45, 0.6, 0.85, 2.0})
+      take({{.look = "strand.fuse",
+             .from = {m - 2.4, 1.2, 134},
+             .v = {3, 2.6, 0},
+             .fall = 9.81,
+             .rests = 0.8}},
+           low(sun), t, fixed(t, 2) + " S");
+  show("fuse", "A BURNING FUSE THROWN, THEN LYING STILL", "By day and at night, from 1.7 m.",
+       "sparks spat from the burning end, never twice the same, and a hair of pale smoke; lying "
+       "still it smokes on",
+       4);
 
   const char* names[] = {"strand.rocket", "strand.grenade", "strand.plasma", "strand.bolt",
                          "strand.nail",   "strand.pellet",  "strand.rail",   "strand.ember"};

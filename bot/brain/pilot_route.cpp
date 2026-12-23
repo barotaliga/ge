@@ -96,6 +96,15 @@ bool passed(const Pilot& p, const PilotSense& s, size_t k) {
     return p.airborne && s.onground && across(s.origin, node(g, b).origin) <= kLanded &&
            dz <= kStandUp && dz >= -kStandUp;
   }
+  // Out of the water onto dry land: climbed out at a run he is seldom on the node's point, and
+  // turned back for it he ran on past it into the water again (jail1's corridor, 32 wide: ten
+  // minutes).
+  if (l && node(g, a).swim && !node(g, b).swim && node(g, b).mover < 0 && s.onground &&
+      s.waterlevel < 1) {
+    const float dz = s.origin.z - node(g, b).origin.z;
+    if (across(s.origin, node(g, b).origin) <= kLanded && dz <= kStandUp && dz >= -kStandUp)
+      return true;
+  }
   if (l && l2 && leaps(l2->kind) && l2->escape < 0 && l->kind != NavKind::drop &&
       runs_past(p, s, l->mover))
     return false;

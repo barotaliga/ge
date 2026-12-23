@@ -9,15 +9,18 @@
 //
 // THE RATE ALONE is the mean over whole spans of a second (`kAloneSpan`), the first frames after a
 // change left out (`kSettle`: the queue is still filling or draining, so they run slow and would
-// make the game look slower than it is), as are hitches. Two spans in a row must agree before
-// the first frame is made. The mean and not the median: at vsync a game that misses every third
-// refresh has a median of one refresh.
+// make the game look slower than it is), as are hitches. `kAgree` spans in a row must say yes
+// before the first frame is made: a turn into a new part of the map and the first moments after a
+// load run slow for a few seconds, which is no reason to start. A pause starts that count again.
+// The mean and not the median: at vsync a game that misses every third refresh has a median of
+// one refresh.
 //
 // ONCE MAKING it counts what was shown. Below `kKeepGain` over the rate alone it stops, and waits
 // longer before each new try (`kFirstWait`, doubled up to `kLongestWait`). The rate alone is kept
 // up to date without stopping where the GPU holds the frames back: a drawn frame's interval less
 // the maker's time. Where the display holds them back that says nothing, so there it draws alone
-// for a moment now and then (`kRecheck`, doubled each time the answer stays the same).
+// for a moment: soon after it started (`kFirstLook`), so a start on a slow stretch is taken back
+// within seconds, then less and less often (the time doubled each time the answer stays yes).
 //
 // ge:summary When frame generation pays: made frames only where the shown rate rises by a quarter
 // ge:keywords frame-generation made-frames madeframes frame_gen shown-rate drawn-rate refresh vsync
@@ -39,8 +42,10 @@ inline constexpr int kSettle = 20;           // drawn frames left out after a ch
 inline constexpr double kAloneSpan = 1.0;    // seconds of drawn frames a rate is read over
 inline constexpr double kFirstWait = 10;     // seconds before another try after one that failed
 inline constexpr double kLongestWait = 160;  // the longest that wait grows
-inline constexpr double kRecheck = 30;       // seconds of making at the refresh before a look alone
-inline constexpr double kLongestRecheck = 240;
+inline constexpr int kAgree = 5;             // spans in a row that must say yes to start
+inline constexpr double kFirstLook = 5;      // seconds of making at the refresh before a look alone
+inline constexpr double kLongestLook = 240;  // the longest that grows
+inline constexpr double kProven = 30;        // seconds of making that paid: the wait starts over
 inline constexpr double kPause = 0.25;    // a longer frame is a load or a pause: the span restarts
 inline constexpr double kLineEvery = 10;  // seconds between two reports in the log
 
@@ -75,6 +80,7 @@ class MadeFrames {
     if (always) making_ = true;
     if (!(f.seconds > 0) || f.seconds > kPause) {
       restart_span();
+      agreed_ = 0;
       return making_;
     }
     count_for_line(f);
@@ -133,16 +139,22 @@ class MadeFrames {
 
   void judge_alone() {
     alone_s_ = span_ / frames_;
+    const bool looked = looking_;
+    looking_ = false;
     if (wait_ > 0 || !made_frames_pay(alone_s_, maker_ms_, refresh_hz_)) {
       agreed_ = 0;
-      looking_ = false;
+      if (looked) back_off();  // it had started for nothing
       return;
     }
     // A look alone in the middle of making needs one span: the answer was yes before it.
-    if (++agreed_ < 2 && !looking_) return;
-    recheck_ = looking_ ? std::min(recheck_ * 2, kLongestRecheck) : kRecheck;
-    looking_ = false;
+    if (++agreed_ < kAgree && !looked) return;
+    look_after_ = looked ? std::min(look_after_ * 2, kLongestLook) : kFirstLook;
     turn(true);
+  }
+
+  void back_off() {
+    wait_ = next_wait_;
+    next_wait_ = std::min(next_wait_ * 2, kLongestWait);
   }
 
   void judge_making() {
@@ -154,13 +166,12 @@ class MadeFrames {
       alone_s_ = std::max(interval - maker_ms_ / 1000, 0.25 * interval);
     const double shown = (frames_ + made_) / span_;
     if (shown * alone_s_ < kKeepGain) {
-      wait_ = next_wait_;
-      next_wait_ = std::min(next_wait_ * 2, kLongestWait);
+      back_off();
       turn(false);
       return;
     }
-    if (making_s_ >= kRecheck) next_wait_ = kFirstWait;  // it has paid for a while
-    if (held_by_display && making_s_ >= recheck_) {
+    if (making_s_ >= kProven) next_wait_ = kFirstWait;  // it has paid for a while
+    if (held_by_display && making_s_ >= look_after_) {
       looking_ = true;
       turn(false);
     }
@@ -179,7 +190,7 @@ class MadeFrames {
   int settle_ = kSettle, frames_ = 0, made_ = 0, agreed_ = 0;
   double span_ = 0;
   double wait_ = 0, next_wait_ = kFirstWait;
-  double making_s_ = 0, recheck_ = kRecheck;
+  double making_s_ = 0, look_after_ = kFirstLook;
   bool said_ = false;
   double line_s_ = 0, line_frames_ = 0, line_made_ = 0;
 };
