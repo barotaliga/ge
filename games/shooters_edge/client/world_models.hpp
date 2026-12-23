@@ -729,6 +729,12 @@ void own_figure(const Placed* self, int own, const ge::render::FrameView& view, 
 void encode_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                    ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                    const ge::render::FrameTargets& targets, const wgpu::BindGroup& frame);
+// "glass.figures": the models and their blended sprites alone over a cleared picture (`targets`), as
+// a pane of glass mirrors them (world_draw_glass.cpp).
+void draw_mirrored_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
+                          ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                          const ge::render::FrameTargets& targets,
+                          const ge::render::FrameGroup& frame);
 void encode_model_sprites(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
                           ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                           const ge::render::FrameTargets& targets, const wgpu::BindGroup& frame);

@@ -25,6 +25,7 @@
 #include "assets/pcx.hpp"
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_fog.hpp"
+#include "brush/app/bsp_glass.hpp"
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/app/draw_data.hpp"
@@ -33,6 +34,7 @@
 #include "brush/light_probe.hpp"
 #include "brush/map.hpp"
 #include "brush/survey.hpp"
+#include "brush/windows.hpp"
 #include "camera/pose.hpp"
 #include "core/output.hpp"
 #include "prof/zones.hpp"
@@ -300,6 +302,13 @@ struct WorldDraw {
   // failed.
   bool metalfx_tried = false, metalfx_ready = false, metalfx_on = false, metalfx_said = false;
   ge::brush::LightProbe probe;
+  // THE WINDOWS AS REAL GLASS (r_glass, world_draw_glass.cpp): what the read found, kept until the
+  // level first asked for makes the panes; `glass` then, with the figures its mirror shows.
+  ge::brush::WindowPlan windows;
+  std::unique_ptr<ba::BspGlass> glass;
+  int glass_level = 0;  // r_glass's level `glass` was made at
+  wgpu::Buffer glass_figures;
+  gr::FrameGroup glass_figures_frame;
   WorldExtrasPtr extras;  // the modern look's water, liquids and flames (a map's only)
   // A 46 map's materials (world_materials.hpp): the classic picture, or the stages played over
   // the modern frame; null for a map of another family.
@@ -330,6 +339,7 @@ struct WorldRead {
   ba::SkyPick own, classic, sky, night;  // WorldDraw's
   std::string_view land = "auto";        // the far land its own sky goes with (r_farland's words)
   bool sky_rows = false;
+  ge::brush::WindowPlan windows;  // the map's, by its game's table (ClientModule::window_rows)
   double water_lit = 1;
   double top_y = 0;
   std::vector<uint8_t> grade_palette;
@@ -377,6 +387,9 @@ inline WindowFrameGen* g_frame_gen = nullptr;  // set_world_frame_gen's (vid_fra
 // The modern frame's own passes (world_draw_build.cpp), made at the load or by make_modern_late.
 void create_modern(ge::gpu::Device& d, WorldDraw& f);
 void create_modern_map(ge::gpu::Device& d, WorldDraw& f);
+
+// The windows' mirror at the targets' size (world_draw_glass.cpp).
+void bind_world_glass(ge::gpu::Device& d, WorldDraw& f);
 
 // r_scale_smooth 4 asked for while r_scale is under 1.
 inline bool wants_metalfx(const WorldDraw& f) {
@@ -468,6 +481,7 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   if (!f.cases_later) gr::bind_casing_targets(d, f.casings, f.targets);
   gr::bind_beam_targets(d, f.beams, f.targets);
   gr::bind_haze_targets(d, f.haze, f.targets);
+  bind_world_glass(d, f);
   if (f.has_map) ba::create_bsp_targets(d, f.bsp, f.targets);
   if (f.materials) size_materials(d, *f.materials, f.bsp, f.w, f.h, seen_w, seen_h);
   if (f.extras) bind_extras_targets(d, *f.extras, f.targets);
@@ -509,6 +523,19 @@ bool lit_living(const WorldDraw& f);
 // `living_at`'s light (figures_living.hpp), read once for a place and the way it faces and kept two
 // seconds: for everything a shot leaves, which asks for the same few places over and over.
 void living_light_at(WorldDraw& f, const double at[3], const double* normal, float light[3]);
+// THE WINDOWS (r_glass, world_draw_glass.cpp). `make_world_glass`: the panes with the modern look's
+// other passes at a load. `take_world_glass`: before prepare_bsp and after set_movers, the panes made
+// or made again when r_glass's level changed, and which of the map's own see-through faces they
+// stand in for this frame.
+void make_world_glass(ge::gpu::Device& d, WorldDraw& f);
+void take_world_glass(ge::gpu::Device& d, WorldDraw& f, const ba::Options& o);
+// The panes for this frame's eye, after the frame's block is staged: `drawn` the models as placed,
+// `lights` the moment's. Whether a pane mirrors whoever stands before it (the player too).
+bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
+                         const ge::render::FrameView& view, const ba::Options& o,
+                         std::span<const Placed> drawn, std::span<const effects::Light> lights);
+// The rooms' faces due and the figures the mirror shows, before the world.
+void encode_world_glass(WorldDraw& f, wgpu::CommandEncoder& e);
 // The light at a point (engine metres), for the smoke there (world_draw.cpp).
 ge::render::BlastLight light_at(WorldDraw& f, const double e[3]);
 // Adds the moment's lights (a gun's flash, another blast) to a blast's smoke at `e` under the

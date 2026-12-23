@@ -364,3 +364,22 @@ the original's sky, untouched by any of this.
 
 To see them: `labs gpu-bsp --maps=<map> --skies=all --skies-on=<view>` draws a view under every mood,
 and `se-client --cvars="r_quality 10; r_skies_pick sunset"` a map in the game under one.
+
+## The windows
+
+In the modern look a map's windows are real panes of glass (`r_glass`; `docs/rendering.md` § Glass): they
+mirror the room, the sky and whoever stands before them, glow with the light of the room behind, and are
+gone when the pane is shot out.
+
+- **Which pictures are windows** is each game's table, `games/shooters_edge/<id>/client/<id>_windows.cpp`
+  (`ClientModule::window_rows`): a row a picture, `clear` for a pane one sees through, `mirror` for one
+  whose picture is a painted reflection, `painted` for a window on a solid wall. A new game brings its own.
+- **Finding them** (`brush/windows.hpp`, `plan_windows`): the faces of those pictures in the world and in
+  every brush model, where its entity stands it. A sheet belongs to one model, so a pane that breaks or a
+  glass door that slides takes its own glass with it. The pictures are the pack's own pixels.
+- **Drawing them** (`brush/app/bsp_glass.hpp`, `client/world_draw_glass.cpp`): the map's own see-through
+  face is left out while glass stands in its place, a 46 map's materials too (`MaterialView::left_out`);
+  the rooms the panes keep are second views of the map, a face a frame; the figures are drawn once more
+  for the pane that fills the most of the view.
+- **`r_glass`** 0 the windows as the maps paint them (`r_quality 0` and classic mode), 1 to 3 how many
+  rooms are mirrored and how finely.

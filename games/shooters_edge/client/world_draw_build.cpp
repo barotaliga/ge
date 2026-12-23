@@ -104,6 +104,7 @@ void detail::world_draw::create_modern_map(ge::gpu::Device& d, WorldDraw& f) {
   gr::create_ao_traced(d, f.pipelines, f.ao, f.bsp.trace.layout, f.bsp.trace.group);
   ba::create_bsp_probe(d, f.pipelines, f.room, f.layout, f.skypass);
   gr::create_far_land(d, f.pipelines, f.far, f.layout);
+  make_world_glass(d, f);
 }
 
 namespace {
@@ -391,6 +392,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->sky = read->sky;
   f->night = read->night;
   f->sky_rows = read->sky_rows;
+  f->windows = std::move(read->windows);
   f->water_lit = read->water_lit;
   f->top_y = read->top_y;
   f->format = format;

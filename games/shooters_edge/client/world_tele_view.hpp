@@ -55,6 +55,10 @@ struct TeleView {
   ge::render::FrameGroup model_frame;
 };
 
+// The block of another view (`view`) turned to one whose places are given relative to `eye`, as the
+// models' are to the frame's: the models are placed once a frame and drawn into every view of it.
+void view_from_eye(ge::render::FrameUniforms& view, const float eye[3]);
+
 // This frame's view, after the frame's block (`frame`) is staged and before `prepare_bsp`:
 // `options.teleport_view` (as the switch asks) stays on only when a panel is looked into.
 // `layout` and `sky`: the frame group's, for the view's own; `width` x `height`: the frame's.

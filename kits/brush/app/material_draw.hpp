@@ -166,6 +166,9 @@ struct MaterialView {
   // `areas`: the areas shown (one bit an area; empty: every area).
   const Map* sight = nullptr;
   std::span<const uint8_t> areas;
+  // A flag a surface of that map: 1 is not drawn, since the frame draws something of its own there
+  // (a window's real glass, bsp_glass.hpp). Empty: every surface is.
+  std::span<const uint8_t> left_out;
   // Every surface drawn, in sight or not (a lab's measure of what sight saves); curved patches
   // still thin.
   bool whole = false;
@@ -372,6 +375,7 @@ struct MaterialDraw {
     const Map* map = nullptr;
     uint32_t leaf = 0;
     std::vector<uint8_t> areas;
+    std::vector<uint8_t> left_out;  // MaterialView's
     std::vector<uint8_t> surfaces;  // a byte a surface of the map, 1 when it may be seen
     std::vector<uint32_t> leaves;   // view_reach.hpp's `leaves_in_sight`
   };

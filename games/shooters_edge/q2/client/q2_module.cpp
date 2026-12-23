@@ -31,6 +31,7 @@
 #include "shooters_edge/q2/client/q2_session.hpp"
 #include "shooters_edge/q2/client/q2_shells.hpp"
 #include "shooters_edge/q2/client/q2_skies.hpp"
+#include "shooters_edge/q2/client/q2_windows.hpp"
 #include "shooters_edge/q2/client/q2_view.hpp"
 #include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
@@ -197,6 +198,7 @@ const ClientModule q2_client_module{
     .map_sky = &map_sky,
     .adapter = &q2_adapter,
     .sky_rows = &q2_sky_rows,
+    .window_rows = &q2_window_rows,
     .demo_weapon = &q2_demo_weapon,
     .demo_lit = &q2_demo_lit,
     .demo_fires = &q2_demo_fires,

@@ -615,6 +615,7 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
           const bool glass =
               k == kGlass || k == kGlassThin || k == kWarpGlass || k == kWarpGlassThin;
           if (!drawn_here(d.options, k) || d.range[k][1] == 0 || (glass && layered) ||
+              (d.panes_taken && (k == kGlass || k == kGlassThin)) ||
               (!own_alpha(d.options, k) &&
                (!see_through(d.options, k) || alpha_of(d.options, k) <= 0)))
             continue;
@@ -623,6 +624,13 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
           else
             pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);
           ++rec.current().draws;
+        }
+        if (d.panes_taken && !layered && !d.panes_left.empty()) {
+          pass.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
+          for (const auto& [first, count] : d.panes_left) {
+            pass.DrawIndexed(count, 1, first, 0, 0);
+            ++rec.current().draws;
+          }
         }
       }
       if (layer) {

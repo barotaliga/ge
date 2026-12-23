@@ -247,6 +247,16 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
   }
 }
 
+// Whether none of a brush model's run is drawn (the world's surfaces are left out by its sight).
+bool all_left_out(const MaterialScene& scene, const SceneRun& run,
+                  std::span<const uint8_t> left_out) {
+  if (left_out.empty() || run.face_count == 0) return false;
+  for (uint32_t f = run.first_face; f < run.first_face + run.face_count; ++f)
+    if (const uint32_t s = scene.faces[f].surface; s >= left_out.size() || left_out[s] == 0)
+      return false;
+  return true;
+}
+
 // The moving lights' draws over a run a view has just staged (`first`, `count` and `from` its
 // draw's): for its surfaces in the view with no light given, and again for those given some,
 // every light any of them holds, over those surfaces' triangles.
@@ -446,6 +456,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     if (d.staged.size() + records_of(sm, d.over) > d.record_room) break;
     const ScenePlace* place = item.placed >= 0 ? &d.places[size_t(item.placed)] : nullptr;
     if (place == nullptr && view.no_world) continue;  // the world's own runs and its sky
+    if (place != nullptr && all_left_out(scene, run, view.left_out)) continue;
     const auto keep = [&](StageRecord record) {
       place_record(eye, place, &record);
       d.staged.push_back(record);
@@ -684,11 +695,15 @@ std::span<const uint8_t> sight_of_map(const MaterialView& view, const float at[3
   if (view.sight == nullptr || view.whole || view.no_vis) return {};
   const uint32_t leaf = leaf_at(*view.sight, at);
   if (kept->map != view.sight || kept->leaf != leaf ||
-      !std::ranges::equal(kept->areas, view.areas)) {
+      !std::ranges::equal(kept->areas, view.areas) ||
+      !std::ranges::equal(kept->left_out, view.left_out)) {
     kept->map = view.sight;
     kept->leaf = leaf;
     kept->areas.assign(view.areas.begin(), view.areas.end());
     potentially_visible(*view.sight, leaf, &kept->surfaces, view.areas);
+    kept->left_out.assign(view.left_out.begin(), view.left_out.end());
+    for (size_t s = 0; s < std::min(kept->surfaces.size(), kept->left_out.size()); ++s)
+      if (kept->left_out[s] != 0) kept->surfaces[s] = 0;
     LeafView stands;
     stands.map = view.sight;
     stands.leaf = leaf;

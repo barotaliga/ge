@@ -883,6 +883,42 @@ void encode_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
   pass.End();
 }
 
+void draw_mirrored_models(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
+                          gr::FrameRecorder& rec, wgpu::CommandEncoder& e,
+                          const gr::FrameTargets& targets, const gr::FrameGroup& frame) {
+  const bool living = m.in_living.world != nullptr && m.living_made;
+  if (m.has_morph && !living) gr::encode_morph_shadows(m.morph, pipelines, rec, e, frame);
+  wgpu::RenderPassColorAttachment colours[2]{};
+  colours[0].view = targets.hdr_view;
+  colours[1].view = targets.motion_view;
+  colours[0].storeOp = wgpu::StoreOp::Store;
+  colours[1].storeOp = wgpu::StoreOp::Discard;  // the pane's own motion is written over the world's
+  for (auto& c : colours) {
+    c.loadOp = wgpu::LoadOp::Clear;
+    c.clearValue = {0, 0, 0, 0};
+  }
+  wgpu::RenderPassDepthStencilAttachment depth{};
+  depth.view = targets.depth_view;
+  depth.depthLoadOp = wgpu::LoadOp::Clear;
+  depth.depthStoreOp = wgpu::StoreOp::Store;
+  depth.depthClearValue = 0;
+  wgpu::RenderPassDescriptor desc{};
+  desc.colorAttachmentCount = 2;
+  desc.colorAttachments = colours;
+  desc.depthStencilAttachment = &depth;
+  wgpu::RenderPassEncoder pass = rec.render(e, desc, "glass.figures");
+  if (m.has_morph && m.morph.drawn > 0) {
+    if (living)
+      gr::draw_morph_living(m.living, m.morph, m.in_living.world->relight, pipelines, rec, pass,
+                            frame);
+    else
+      gr::draw_morph(m.morph, pipelines, rec, pass, frame);
+  }
+  if (m.has_sprites && m.sprites.blended > 0)
+    gr::draw_sprites(m.sprites, pipelines, rec, pass, frame);
+  pass.End();
+}
+
 void add_living_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldModels& m,
                        const ba::BspDraw& bsp, const wgpu::BindGroupLayout& frame) {
   if (!m.has_morph || m.living_made || !bsp.living || !bsp.living->made) return;

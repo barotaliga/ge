@@ -109,6 +109,16 @@ std::string own_sky_name(const ba::Scene& scene) {
   return name;
 }
 
+// THE MAP'S WINDOWS by its own game's table (ClientModule::window_rows), planned as panes of glass.
+ge::brush::WindowPlan read_windows(const ge::brush::Map& map,
+                                   std::span<const ge::brush::MapPicture> pictures,
+                                   std::span<const uint8_t> palette, const GameAdapter& game) {
+  for (const ClientModule* m : client_modules())
+    if (m->window_rows != nullptr && m->adapter != nullptr && m->adapter().game == game.game)
+      return ge::brush::plan_windows(map, pictures, palette, m->window_rows());
+  return {};
+}
+
 // THE SKY THE MAP STANDS UNDER in the modern look (brush/app/sky_moods.hpp): the mood `word`
 // (r_skies_pick) names, else its own game's row for it or for the sky it asks for, else one dealt
 // to suit its sky's colours.
@@ -500,6 +510,10 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (r->scene.map.family == ge::brush::Family::v38 && r->scene.sky_box_face > 0)
     r->scene.sky_colours = ba::sky_box_colours(r->scene);
   read_map_sky(*r, map.name, map_game, picture.skies_pick);
+  {
+    GE_ZONE("load.read.windows");
+    r->windows = read_windows(r->scene.map, *source.pictures, map_palette, map_game);
+  }
   r->water_lit = double(game.game->water_lit);
   r->top_y = r->scene.maxs[1];
   if (r->materials && !by_materials)  // what lights those things where the map stores no grid

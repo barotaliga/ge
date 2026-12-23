@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "brush/sky_row.hpp"
+#include "brush/windows.hpp"
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/client/caption_glyphs.hpp"
@@ -229,6 +230,9 @@ struct ClientModule {
   // each of its own skies by name, or for one map. A game with none keeps its maps' own skies where
   // its materials draw them.
   std::span<const ge::brush::SkyRow> (*sky_rows)() = nullptr;
+  // WHICH OF ITS MAPS' PICTURES ARE WINDOWS (brush/windows.hpp), drawn as real glass in the modern
+  // look. A game with none keeps its windows as its maps draw them.
+  std::span<const ge::brush::WindowRow> (*window_rows)() = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
   // ... and the lit model it draws in the weapon's place while it burns (HandFrame::lit).
