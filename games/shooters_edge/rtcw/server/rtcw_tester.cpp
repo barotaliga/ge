@@ -305,7 +305,7 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
   }
   if (in_air) return false;  // no way begins there: he asks once he is down
   if (none && !elsewhere && now < t.ask_again_at) return false;
-  take_way(t, rtcw_way_find(r, t.ways, slot, aim.lo, aim.hi, aim.trigger, aim.handled));
+  take_way(t, rtcw_way_find(r, t.ways, slot, aim.lo, aim.hi, aim.trigger, aim.handled, aim.most_s));
   t.way_lo = aim.lo;
   t.way_hi = aim.hi;
   // Looking everywhere is long work: each time in a row he finds none, he waits twice as long.
@@ -542,7 +542,11 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     wants = t.wants;  // what he is on the ladder for
     thing = r.game.ents[size_t(wants)].r.origin;
   }
-  if (wants >= 0) to = in_reach(thing);
+  const auto far_round = float(hurt ? kFarRoundHurt : kFarRound);
+  if (wants >= 0) {
+    to = in_reach(thing);
+    to.most_s = far_round;
+  }
   // What a fight or a look elsewhere takes from it does not count, nor begin its time anew.
   if (wants >= 0 && wants != t.wanted) t.wants_for = 0;
   if (wants >= 0) t.wants_for += now - r.game.previous_time;
@@ -600,8 +604,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const bool leads = drops_in || (!rides && !breaks && follow(r, t, ps, slot, to, next, stride));
   const bool one_way = std::ranges::find(t.way.steps, WayGait::climb, &sb::WayPace::gait) !=
                        t.way.steps.end();  // up a ladder for a thing, he may not come down again
-  const bool too_far =
-      !leads || (one_way && !dying && !hangs) || t.way.seconds > (hurt ? kFarRoundHurt : kFarRound);
+  const bool too_far = !leads || (one_way && !dying && !hangs) || t.way.seconds > far_round;
   const bool long_about = t.wants_for > (hurt ? kWantsHurtMs : kWantsMs);
   // Nothing is given up in the air, where he asks for no way.
   const bool flies = !leads && ps.ground_entity == gc::kRtcwEntityNone && !hangs &&

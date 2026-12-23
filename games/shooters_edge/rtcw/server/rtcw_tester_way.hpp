@@ -59,9 +59,10 @@ struct RtcwWays {
 // The way of the player in `slot` from where he is to a place whose box meets `lo`..`hi`, and
 // touches the entity `trigger` when one is given; not found when there is none. For the switch
 // `handled` he comes to where he sees it, when he can: not behind a wall it is on the other side
-// of.
+// of. No way longer than `most_s` is looked for: a wide lake takes a minute to look through.
 sb::Way rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, sh::Vec3f lo,
-                      sh::Vec3f hi, int32_t trigger = -1, int32_t handled = -1);
+                      sh::Vec3f hi, int32_t trigger = -1, int32_t handled = -1,
+                      float most_s = sb::kWayNever);
 // What stands shut between him and that box, the first he comes to first; empty when a way is open
 // or nothing that could be opened would make one.
 std::vector<int32_t> rtcw_way_bars(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,

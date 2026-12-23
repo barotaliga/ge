@@ -309,7 +309,7 @@ bool rtcw_way_air(const RtcwGameRules& r, int32_t slot, sh::Vec3f at) {
 }
 
 sb::Way rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, sh::Vec3f lo,
-                      sh::Vec3f hi, int32_t trigger, int32_t handled) {
+                      sh::Vec3f hi, int32_t trigger, int32_t handled, float most_s) {
   Asked a{&r, ways.known.get(), slot, trigger, handled};
   // A place he is to stand right on: the search's places lie so far apart that he may come to one
   // beside it, and goes the last of it straight.
@@ -321,6 +321,7 @@ sb::Way rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, sh::
     }
   sb::WayGoal goal = sb::way_to_box(lo, hi);
   goal.shape = comes_by;
+  goal.most_s = most_s;
   goal.ctx = &a;
   sb::Way way = ask(a, ways, goal);
   if (way.found || handled < 0) return way;

@@ -27,8 +27,9 @@ inline constexpr float kRtcwLevel = 1;    // in height, for what stops beside a 
 // Where he goes, as a box: a trigger's own, or a small one about a place.
 struct RtcwTesterAim {
   sh::Vec3f lo, hi;
-  int32_t trigger = -1;  // and he must touch this one, which may fill but a part of its box
-  int32_t handled = -1;  // a switch, which he must see from there
+  int32_t trigger = -1;          // and he must touch this one, which may fill but a part of its box
+  int32_t handled = -1;          // a switch, which he must see from there
+  float most_s = sb::kWayNever;  // and no way longer than this will do
 };
 RtcwTesterAim rtcw_aim_about(sh::Vec3f at, float wide = 8);
 
