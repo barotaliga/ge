@@ -16,7 +16,9 @@
 // THE LIGHTS (`sort_lights`): each light, in the order given, is
 // - `lamp` when the game draws a source at it (a flame, a torch, a globe: `LightAt::fixture`) or a
 //   lamp texture's face comes within kFixtureM of it (the lamp's own fitting); it stays where it
-//   is.
+//   is. One in front of such a face let into a wall (a sign, a panel deep in a hole) shines from
+//   the hole's mouth: from out in the room it would light the wall round the hole, which the
+//   hole's sides keep dark.
 // - otherwise handed to the NEAREST real source it can see, within its own reach: a point a little
 //   way out from a lamp face (kOutM), just under a sky face, just over a glowing pool (lava,
 //   slime), or a lamp light of the first kind. The light keeps its brightness and reach; only
@@ -37,7 +39,7 @@
 // ge:summary A map's lights sorted into lamp, sky, liquid and fill; lamp and accent textures
 // ge:keywords light-sources fill-light handed nearest-source lamp-texture accent fullbright glow
 // ge:keywords sort_lights glow_of palette_glows accent_lights sourced_bake_lights real-source
-// ge:keywords recessed-lamp niche black-wall
+// ge:keywords recessed-lamp niche black-wall mouth_of hole
 // ge:keywords r_light_sources r_light_accents sky-light lava-light invisible-light
 // ge:skill brush
 // ge:test tests/brush_light_sources_test.cpp
