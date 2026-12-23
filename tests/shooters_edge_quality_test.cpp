@@ -116,6 +116,22 @@ TEST(each_level_differs_from_its_neighbours_and_zero_is_classic) {
   for (const gc::PresetRow& r : t.rows) CHECK(std::string(r.cvar) != "r_look");  // vid_classic's
 }
 
+// r_living is no row of the table: every level above 0 leaves it as the player has it, and level
+// 0 holds it off.
+TEST(the_lamps_light_is_the_players_to_turn_off) {
+  Window w;
+  w.con.execute("r_quality 1");
+  CHECK(w.picture.living == -1);  // what suits the game: on in every level's modern look
+  w.con.execute("r_living 0");
+  w.con.execute("r_quality 9");
+  CHECK(w.picture.living == 0);
+  w.con.execute("r_living -1");
+  w.con.execute("r_quality 0");
+  CHECK(w.picture.living == 0);
+  w.con.execute("r_quality 5");
+  CHECK(w.picture.living == -1);
+}
+
 TEST(a_level_writes_the_settings_and_they_stay_the_players) {
   Window w;
   w.con.execute("r_quality 5");
