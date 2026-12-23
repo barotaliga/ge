@@ -21,7 +21,6 @@ constexpr uint32_t kShadowSize[] = {1024, 2048, 4096};
 constexpr uint32_t kTrailSize[] = {0, 1024, 2048};    // 0: no trails
 constexpr uint32_t kParticles[] = {0, 8192, 24576};   // 0: no falling snow
 constexpr double kCloudSteps[] = {0, 0.5, 1.0, 1.0};  // 0: no layer
-constexpr bool kCloudQuarter[] = {true, true, true, false};
 constexpr double kBloom[] = {0, 0.04, 0.04};
 constexpr int kReachLevels[] = {5, 6, 7, kGroundLevels};  // the ground's levels drawn
 
@@ -60,7 +59,7 @@ constexpr int kReachLevels[] = {5, 6, 7, kGroundLevels};  // the ground's levels
 // it. The DISTANCE row is priced where it is seen, from the `vista` over the whole mountain on a
 // clear day (`--view=vista --lift=0 --fall=0`): from the start the far ground is behind the slope
 // and costs nothing; from above, the ground past 1 km is most of it. Priced on 2026-11-06, with
-// the top's cloud march spread over frames and the shafts read from a volume made once a frame
+// the shafts read from a volume made once a frame
 // (render/sky.hpp): the presets measured 1.50 (low), 2.48 (medium), 3.09 (high) and 4.48 ms
 // (top). At 2560x1440 the top is 6.53 ms from the start, 6.44 from the chase camera and 7.62
 // from the vista, inside the 8.3 ms budget (docs/rendering.md § Measurement).
@@ -124,7 +123,6 @@ FrameOptions apply_picture(const r::LadderPick& pick, FrameOptions o) {
   o.precip = particles > 0;
   if (particles > 0) o.fall.particles = particles;
   o.clouds = kCloudSteps[at(PictureRow::clouds)];
-  o.cloud_quarter = kCloudQuarter[at(PictureRow::clouds)];
   o.bloom = kBloom[at(PictureRow::bloom)];
   if (at(PictureRow::bloom) < 2) o.lens = {};  // the lens pass only at the row's top
   const int levels = kReachLevels[at(PictureRow::distance)];

@@ -16,6 +16,7 @@
 #include "render/marks.hpp"
 #include "render/moon.hpp"
 #include "render/moon_maps.hpp"
+#include "render/sky_maps.hpp"
 #include "render/stars.hpp"
 
 namespace ge::render {
@@ -55,7 +56,8 @@ void start_bakes() {
   b.threads[0] = std::thread([] { prepare_moon_maps(); });
   b.threads[1] = std::thread([] {
     prepare_moon_face();
-    (void)star_texture_bytes();
+    (void)galaxy_prepared();
+    (void)star_field();
   });
   b.threads[2] = std::thread([] {
     (void)blackbody_rows();
