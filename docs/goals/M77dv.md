@@ -2,7 +2,6 @@ Status: done
 Milestone: **The kit's side of playing with a game's own programs**: five small faults of the third generation's kit and the window over it, found by playing against the original programs
 Exit: each fault below is fixed for every game on the kit and held by a test in `tests/gen3_*_test.cpp` or the window's own; Quake III Arena's interop lab reads the same as before
 Labs: `se-q3-interop`, `se-rtcw-interop`
-Priority: 50
 
 A lift row from M77cj, for a session that has not read version 3 source. Behaviour only:
 

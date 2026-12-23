@@ -255,8 +255,8 @@ TEST(a_recording_of_the_games_other_program_plays_from_that_programs_packs) {
   const cl::ClientModule says{.id = "rtcw", .demo_next = kNext};
   cl::Demo demo;
   demo.state.module = &says;
-  const cl::SearchPath& ahead = cl::demo_program(f, root.string(), "main", demo, window, say);
-  CHECK(&ahead != &window && holds(ahead, "maps/two.bsp") && !holds(ahead, "maps/one.bsp"));
+  const cl::SearchPath* ahead = &cl::demo_program(f, root.string(), "main", demo, window, say);
+  CHECK(ahead != &window && holds(*ahead, "maps/two.bsp") && !holds(*ahead, "maps/one.bsp"));
   CHECK(demo.state.frames == 0 && demo.state.map.empty());
   ge::test::clear_dir(root);
 }
