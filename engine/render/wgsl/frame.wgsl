@@ -617,6 +617,10 @@ fn rods_at(luminance: f32) -> f32 {
 }
 
 fn rod_share() -> f32 {
+  // Under a painted sky (render/sky_paint.hpp) there is no hour, and so no night.
+  if (frame.style[11].y > 0.0) {
+    return 0.0;
+  }
   return rods_at(white_luminance());
 }
 

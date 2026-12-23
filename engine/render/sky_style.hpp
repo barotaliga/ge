@@ -44,6 +44,8 @@
 #include <span>
 #include <string_view>
 
+#include "render/sky_paint.hpp"
+
 namespace ge::render {
 
 struct SkyStyle {
@@ -91,6 +93,9 @@ struct SkyStyle {
   // NO HORIZON: 1, the sky goes on under it in every direction (a world hanging in the void); 0,
   // it ends there.
   double floating = 0;
+  // A PAINTED SKY in place of all the above's picture (render/sky_paint.hpp): the same at every
+  // hour, its colours the display's.
+  SkyPaint paint{};
 };
 
 // A named sky type: the word a cvar takes, a line for a sheet's caption, its style, and the moons

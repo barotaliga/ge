@@ -108,6 +108,13 @@ rounds of each build in turn, every round the same to 0.1 ms.
 
 What is left at noon: the domes' march 0.6 ms, the sky 0.4, the layers lit 0.2, the shafts 0.1.
 
+Painted skies, `labs sky-paint --bench=120 --sides=none --types=all` on the same machine at 1920 x
+1080: the whole frame's GPU ms, medians of three rounds of each build in turn.
+
+| Change | blaze, a lit town | blaze | embers | moss | storm | gold | starfield | Where |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Worked out from the front back: no cloud read under land or behind a thick sheet, none coloured where its cover is nothing, the curl and the first four octaves read once for the shape and its relief | 4.11 → 2.04 | 3.01 → 1.52 | 2.09 → 1.19 | 2.05 → 1.60 | 1.59 → 1.23 | 1.55 → 1.30 | 0.42 → 0.44 | `render/sky_paint.wgsl` |
+
 ## Shooter's Edge's world frame
 
 Measured with `build/release/labs se-timedemo --basedir=<the shareware game> --demo=demo1
