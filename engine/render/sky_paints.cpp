@@ -625,7 +625,7 @@ std::span<const SkyType> painted_sky_types() {
            lid(paint_rgb(9, 7, 7), paint_rgb(20, 18, 17), paint_rgb(38, 32, 29), 0.095)),
       type("furnaces", "Molten planets ringed with fire in a cloud of rust", furnaces()),
       type("orbit", "A living world overhead and a violet cloud of young stars", orbit()),
-      type("void", "Nothing: black", nothing(0, false)),
+      type("black", "Nothing at all: black", nothing(0, false)),
       type("starfield", "Stars alone", nothing(1, false)),
       type("moonlight", "Stars and a great full moon overhead", nothing(0.4, true)),
   };
