@@ -105,10 +105,11 @@ Plane blurred(const Plane& p, float sigma) {
     for (size_t y = lo; y < hi; ++y) {
       const float* src = &p.v[y * n_of(p.w)];
       for (int x = -r; x < p.w + r; ++x) row[n_of(x + r)] = src[wrap(x, p.w)];
-      for (int x = 0; x < p.w; ++x) {
-        float s = 0;
-        for (int i = 0; i <= 2 * r; ++i) s += k[n_of(i)] * row[n_of(x + i)];
-        t.v[y * n_of(p.w) + n_of(x)] = s;
+      float* dst = &t.v[y * n_of(p.w)];
+      for (int i = 0; i <= 2 * r; ++i) {
+        const float* from = &row[n_of(i)];
+        const float g = k[n_of(i)];
+        for (int x = 0; x < p.w; ++x) dst[x] += g * from[x];
       }
     }
   });
