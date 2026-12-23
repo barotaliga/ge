@@ -191,6 +191,26 @@ TEST(stats_sum_their_passes) {
   CHECK(s.dispatches() == 5);
 }
 
+TEST(a_frames_gpu_times_follow_the_name_not_the_place) {
+  // Measured: depth, world, world. Now drawn: depth, a new pass, world, world, and no more.
+  ge::render::FrameStats s;
+  s.timed_count = 3;
+  s.timed[0] = {"depth", 1, 0, true};
+  s.timed[1] = {"world", 3, 1, true};
+  s.timed[2] = {"world", 0.5, 4, true};
+  s.count = 4;
+  const char* names[] = {"depth", "new", "world", "world"};
+  for (int i = 0; i < 4; ++i) {
+    s.passes[static_cast<size_t>(i)].name = names[i];
+    ge::render::take_gpu_times(s, i);
+  }
+  CHECK(s.passes[0].gpu_ms == 1);
+  CHECK(std::isnan(s.passes[1].gpu_ms));
+  CHECK(s.passes[2].gpu_ms == 3 && s.passes[2].gpu_start_ms == 1);
+  CHECK(s.passes[3].gpu_ms == 0.5);
+  CHECK(s.gpu_span_ms() == 4.5);  // the measured frame's, whatever this one has drawn yet
+}
+
 TEST(the_gpu_span_counts_from_the_first_pass_that_did_work) {
   ge::render::FrameStats s;
   s.count = 3;

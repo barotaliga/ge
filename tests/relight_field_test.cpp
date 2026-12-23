@@ -556,6 +556,33 @@ TEST(a_face_that_runs_under_a_block_is_lit_to_the_seam) {
   CHECK(at[0] > near_it[0] * 0.75f);
 }
 
+// A lamp behind a wall lights nothing before it: not the floor's points on the wall's foot, where
+// the wall stands on a line of the lattice, nor by the part of a wide lamp that reaches under the
+// floor, where no wall is asked for.
+TEST(a_wide_lamp_behind_a_wall_does_not_leak_past_its_foot) {
+  b::Scene s;
+  s.materials.push_back({{0.3f, 0.3f, 0.3f}, {0, 0, 0}, false});
+  const float foot[3] = {0, 0, -8}, x[3] = {3.2f, 0, 0}, z[3] = {0, 0, 16}, up[3] = {0, 4, 0};
+  quad(s, foot, z, x);
+  quad(s, foot, up, z);
+  b::Light l;
+  l.pos[0] = -2;
+  l.pos[1] = 0.5;
+  l.radius = 1;
+  l.reach = 20;
+  for (double& c : l.colour) c = 8;
+  s.lights.push_back(l);
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  size_t floor = 0, reached = 0;
+  for (const rl::Tile& t : f.tiles) {
+    if (f.sheets[t.sheet].n[1] < 0.5) continue;
+    floor++;
+    reached += t.named > 0 ? 1 : 0;
+  }
+  CHECK(floor > 0);
+  CHECK(reached == 0);
+}
+
 // A pixel on a face's rim is asked at its middle, which may lie a hair past the rim and so past the
 // face's last tile: it is lit as the rim is.
 TEST(a_hair_past_a_face_reads_its_last_tile) {

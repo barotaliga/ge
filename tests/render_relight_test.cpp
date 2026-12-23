@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -324,4 +325,25 @@ TEST(a_pair_holds_its_figure_in_its_tile) {
     CHECK(std::fabs(on[0]) <= 1 && std::fabs(on[1]) <= 1);
     CHECK(on[2] >= -1e-4f && on[2] <= 1.0001f);
   }
+}
+
+TEST(a_lamp_asks_the_doors_in_its_reach) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  CHECK(make(*d, w));
+  // The last word of the lamp's record: from bit 26 how many doors, from bit 16 the first.
+  auto asked = [&](const std::vector<r::RelightDoor>& doors) {
+    r::prepare_relight(*d, w.relight, {}, {}, nullptr, doors);
+    uint32_t word = 0;
+    std::memcpy(&word, w.relight.staged_lamps.data() + 60, 4);
+    return word >> 26;
+  };
+  const r::RelightDoor beside{{1, 0, -1}, {1.2f, 2, 1}}, far_off{{500, 0, -1}, {501, 2, 1}},
+      round_it{{-2, 2, 0}, {1, 3, 1}};
+  CHECK(asked({}) == 0u);
+  CHECK(asked({beside}) == 1u);
+  CHECK(asked({beside, round_it}) == 1u);  // the lamp hangs in the second
+  CHECK(asked({far_off, beside, beside}) == 2u);
+  CHECK(asked(std::vector<r::RelightDoor>(200, beside)) == 63u);
 }
