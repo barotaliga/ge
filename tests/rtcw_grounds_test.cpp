@@ -24,7 +24,7 @@ namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
 using cl::kRtcwTextGrounds;
 
-// Part 1 a wall and part 2 the ground, both cubes of 100 about 0; the ground's edge towards
+// Part 1 a door and part 2 the ground, both solid, cubes of 100 about 0; the ground's edge towards
 // +x +y cut off.
 br::Map two_parts() {
   br::Map map;
@@ -43,10 +43,11 @@ br::Map two_parts() {
       side(0, 0, way, 100);
     }
     if (m == 2) side(.6f, .8f, 0, 100);
-    map.brushes.push_back({.first_side = first,
-                           .sides = uint32_t(map.brush_sides.size()) - first,
-                           .contents = m == 2 ? 0x40000000 : 1});
+    map.brushes.push_back(
+        {.first_side = first, .sides = uint32_t(map.brush_sides.size()) - first, .contents = 1});
   }
+  map.entities.push_back({.pairs = {{"classname", "func_door"}, {"model", "*1"}}});
+  map.entities.push_back({.pairs = {{"classname", "trigger_objective_info"}, {"model", "*2"}}});
   return map;
 }
 
@@ -72,7 +73,7 @@ gc::RtcwPlayerState standing(float x, float y) {
 
 }  // namespace
 
-TEST(the_ground_is_the_brush_that_only_tells) {
+TEST(the_ground_is_the_brush_its_entity_names) {
   const std::vector<cl::RtcwGroundBrush> all = cl::rtcw_map_grounds(two_parts());
   CHECK(all.size() == 1 && all[0].model == 2 && all[0].sides.size() == 7);
 }
@@ -118,7 +119,7 @@ TEST(a_match_says_which_objective_is_near) {
   rtcw_tape::Watch w(std::move(t.file));
   CHECK(w.next().hud.objective.empty());
   const cl::RtcwDemoView& near = w.next();
-  CHECK(near.hud.objective == "You are near the Sea Wall");
+  CHECK(near.hud.objective == "You are near the Sea Wall\n");
   CHECK(near.hud.objective_since == near.time_ms);
   const cl::RtcwDemoView& gone = w.next();
   CHECK(gone.hud.objective_since < gone.time_ms);
