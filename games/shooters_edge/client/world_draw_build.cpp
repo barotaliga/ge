@@ -224,12 +224,13 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     const bool pictured = read.materials && materials_read_classic(*read.materials);
     ba::set_bsp_trace(d, f.bsp, read.trace);          // r_raytrace's world, before the pipelines
     ba::set_bsp_pages(f.bsp, made.virtual_textures);  // r_virtual_textures, the same
+    ba::Options first = look::world_options(in, {}, made);
+    first.living = living_wanted(f.scene.map, made);
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
-                   pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
+                   pictured ? 0 : ba::looks_for(first, f.scene));
     ba::free_uploaded(f.scene);
     f.living.lights = std::move(read.lights);
-    if (look::world_options(in, {}, made).living)
-      start_living(f.living, f.scene, living_look(f.scene.map.family, *f.picture));
+    if (first.living) start_living(f.living, f.scene, living_look(f.scene.map.family, *f.picture));
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);

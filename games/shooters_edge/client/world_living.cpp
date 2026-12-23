@@ -10,10 +10,12 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -43,6 +45,13 @@ double now_ms() {
 // The fields kept between runs, in the player's cache folder under living/, the oldest dropped past
 // kFieldCap. Packed fast: a field is small and alike, and the player waits for it.
 constexpr uint64_t kFieldCap = uint64_t{1} << 30;
+
+// Whether the light can be worked out beside the game.
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+constexpr bool kHasThreads = false;
+#else
+constexpr bool kHasThreads = true;
+#endif
 
 gb::FieldStore field_store() {
   const std::filesystem::path root = ge::classic::default_cache_root();
@@ -123,34 +132,61 @@ LivingLook living_look(gb::Family family, const ge::classic::look::Picture& pict
   return look;
 }
 
+bool living_wanted(const gb::Map& map, const ge::classic::look::Picture& picture) {
+  if (picture.classic || picture.raytrace > 0.5) return false;
+  return picture.living < 0 ? map.version != 47 : picture.living > 0.5;
+}
+
 void start_living(Living& living, const gb::app::Scene& scene, const LivingLook& look) {
   living.mood = look.mood;
-  living.job = std::async(
-      std::launch::async, [&scene, &living, look]() -> std::shared_ptr<const gb::LivingLight> {
-        GE_ZONE("load.living");
-        const std::optional<gb::LivingInput> in =
-            living_input(scene, living.lights ? &*living.lights : nullptr);
-        if (!in) return nullptr;
-        ge::relight::Spec spec;
-        spec.mood = look.mood;
-        spec.learn = look.learn;
-        const double from = now_ms();
-        const gb::FieldStore store = field_store();
-        auto light = std::make_shared<const gb::LivingLight>(
-            gb::living_light(scene.map, *in, spec, now_ms, store.read ? &store : nullptr));
-        ge::core::output::status(
-            "shooters_edge: the living light of " + scene.name + ": " +
-            std::to_string(in->light.lights.size()) + " lamps, " +
-            std::to_string(light->field.tiles.size()) +
-            (light->kept ? " tiles, read from the cache in " : " tiles, worked out in ") +
-            std::to_string(std::lround(now_ms() - from)) + " ms");
-        return light;
-      });
+  if (!kHasThreads) {  // minutes of work would hold the picture still
+    living.unlit = true;
+    return;
+  }
+  const auto keeps_painted = [&scene](const std::string& why) {
+    ge::core::output::status("shooters_edge: " + scene.name + " keeps its painted light: " + why);
+  };
+  const auto work = [&scene, &living, look,
+                     keeps_painted]() -> std::shared_ptr<const gb::LivingLight> {
+    GE_ZONE("load.living");
+    try {
+      const std::optional<gb::LivingInput> in =
+          living_input(scene, living.lights ? &*living.lights : nullptr);
+      if (!in) {
+        keeps_painted("it has no lamp or sky r_living knows");
+        return nullptr;
+      }
+      ge::relight::Spec spec;
+      spec.mood = look.mood;
+      spec.learn = look.learn;
+      const double from = now_ms();
+      const gb::FieldStore store = field_store();
+      auto light = std::make_shared<const gb::LivingLight>(
+          gb::living_light(scene.map, *in, spec, now_ms, store.read ? &store : nullptr));
+      ge::core::output::status(
+          "shooters_edge: the living light of " + scene.name + ": " +
+          std::to_string(in->light.lights.size()) + " lamps, " +
+          std::to_string(light->field.tiles.size()) +
+          (light->kept ? " tiles, read from the cache in " : " tiles, worked out in ") +
+          std::to_string(std::lround(now_ms() - from)) + " ms");
+      return light;
+    } catch (const std::exception& e) {
+      keeps_painted(std::string("the light of its lamps was not worked out (") + e.what() + ")");
+      return nullptr;
+    }
+  };
+  try {
+    living.job = std::async(std::launch::async, work);
+  } catch (const std::system_error& e) {
+    keeps_painted(std::string("no thread to work its lamps' light out on (") + e.what() + ")");
+    living.unlit = true;
+  }
 }
 
 void step_living(ge::gpu::Device& d, Living& living, gb::app::BspDraw& bsp,
                  const gb::app::Scene& scene, const LivingLook& look, gb::app::Options& o) {
-  if (!o.living || living.unlit) {
+  living.asked = o.living && !living.unlit;
+  if (!living.asked) {
     o.living = false;
     return;
   }
@@ -161,8 +197,6 @@ void step_living(ge::gpu::Device& d, Living& living, gb::app::BspDraw& bsp,
         gb::app::set_bsp_living(d, bsp, std::move(light));
       } else {
         living.unlit = true;
-        ge::core::output::status("shooters_edge: r_living 1 knows no lamps in " + scene.name +
-                                 "; it keeps its painted light");
       }
     }
   } else if (living.mood != look.mood) {
@@ -170,7 +204,8 @@ void step_living(ge::gpu::Device& d, Living& living, gb::app::BspDraw& bsp,
   }
   o.living_bright *= look.bright;
   o.living_dark = look.dark;
-  if (gb::app::living_now(bsp, o)) gb::app::living_options(o);
+  o.living = gb::app::living_now(bsp, o);
+  if (o.living) gb::app::living_options(o);
 }
 
 void wait_living(const Living& living) {
