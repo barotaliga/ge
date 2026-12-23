@@ -157,7 +157,8 @@ void own_felt(Play& p, const Happened& h) {
   if (e >= gc::kRtcwSpEventFire && e <= gc::kRtcwSpEventFireLast) {
     p.shot_ms = now;
     p.second_pistol = e != gc::kRtcwSpEventFireLeft;
-    rtcw_eye_shot(p.eye, weapon_of(p.release, h.who->weapon), h.at, p.rng, now);
+    rtcw_eye_shot(p.eye, weapon_of(p.release, h.who->weapon), h.at, p.rng, now,
+                  p.release == gc::RtcwRelease::kSingle);
   }
   if (e == kEyesUnder || e == kEyesOut) return water_fog(p, e == kEyesUnder);
   if (e != kPickup && e != kPickupQuiet) return;

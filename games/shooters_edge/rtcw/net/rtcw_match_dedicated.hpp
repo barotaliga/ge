@@ -4,7 +4,8 @@
 //
 // - **Maps**: `map <map>` and `devmap <map>` (the cheats on) take everyone, bots too, to another.
 //   Settings and their values may follow the map's name: they count from that map on. A kind of
-//   match the map is not laid out for (checkpoints with no script for them) becomes the objectives.
+//   match the map is not laid out for (its world's flags leave it out, or checkpoints with no
+//   script for them) becomes the objectives, or the checkpoints where the map has nothing else.
 // - **What comes next**: a match over goes on to what `nextmap` holds, else to the next map of
 //   `sv_maprotation`, else starts again where it is. A stopwatch's two halves are one match.
 // - **Settings**: the rules' own (rtcw_match_settings.hpp) and the bots' `bot_minplayers` and

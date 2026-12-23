@@ -387,6 +387,21 @@ void strike(Scene& s, const RtcwSceneHit& hit, int32_t surface) {
   s.mark(kind, at, way, half);
 }
 
+// A match's round leaves bubbles along what it went of water.
+void bubble(Scene& s, const V3& from, const V3& at) {
+  constexpr float kHalf = 0.5f, kSeen = 1024;
+  if (s.hits.release == gc::RtcwRelease::kSingle) return;
+  const bool leaves = s.wet(from), enters = s.wet(at);
+  if (!leaves && !enters) return;
+  const V3 off{at[0] - s.world.eye[0], at[1] - s.world.eye[1], at[2] - s.world.eye[2]};
+  if (!leaves && dot(off, off) >= kSeen * kSeen) return;
+  float a[3], b[3];
+  put(leaves ? from : at, a), put(leaves ? at : from, b);
+  // Down to the water from the dry end.
+  if (leaves != enters) std::copy_n(s.trace(of(b), of(a), true).end, 3, b);
+  add_rtcw_bubbles(s.trails, a, b, kHalf, s.dice);
+}
+
 void round(Scene& s, const RtcwSceneHit& hit) {
   const RtcwEffects& on = s.hits.effects;
   float barrel[3];
@@ -394,6 +409,7 @@ void round(Scene& s, const RtcwSceneHit& hit) {
   const V3 from = of(barrel), at = of(hit.at);
   V3 way{at[0] - from[0], at[1] - from[1], at[2] - from[2]};
   const float far = unit(way);
+  bubble(s, from, at);
   RtcwStreak streak;
   put(from, streak.from), put(way, streak.way);
   streak.since_ms = s.now;

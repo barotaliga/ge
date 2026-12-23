@@ -53,6 +53,7 @@
 #include "shooters_edge/rtcw/client/rtcw_spirits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/client/rtcw_wisps.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
@@ -152,13 +153,6 @@ struct RtcwSceneModel {
   ge::gen3::FigureAxes instead_axes{};
 };
 
-// A fire trap or an emitter that burns.
-struct RtcwSceneFlame {
-  int32_t entity = 0;
-  float origin[3] = {}, angles[3] = {};
-  float force = 1;
-};
-
 struct RtcwSceneBrush {
   int32_t entity = 0, brush = 0;
   float origin[3] = {}, angles[3] = {};
@@ -177,9 +171,9 @@ struct RtcwScene : GameScene {
   int32_t time_ms = 0;
   std::vector<RtcwSceneFigure> figures;
   std::vector<RtcwSceneModel> models;
-  std::vector<RtcwSceneFlame> flames;
-  std::vector<RtcwBoltSource> coils;  // that throw lightning
-  std::vector<RtcwColumn> columns;    // of snow and bubbles
+  std::vector<ge::classic::RtcwNozzle> flames;  // fire traps and what burns by itself
+  std::vector<RtcwBoltSource> coils;            // that throw lightning
+  std::vector<RtcwColumn> columns;              // of snow and bubbles
   std::vector<RtcwSceneBrush> brushes;
   std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
   std::vector<RtcwSceneGlow> glows;

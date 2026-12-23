@@ -13,10 +13,15 @@
 // the console or on the command line, resizes it. The list command prints the game's table, each
 // mode by its number.
 //
+// The window is the player's, never one game's: while another game is loaded in it
+// (`ClassicWindowHeld`), whatever that game's configs say of the full screen, the size or the
+// window's frame is put back.
+//
 // ge:summary A classic game's video mode by number onto the window's size and full-screen mode
 // ge:keywords video-mode r_mode mode-table custom-width custom-height display-refresh modelist
 // ge:keywords add_classic_mode_settings classic_mode_size classic_modelist_pick vid_geometry
 // ge:keywords classic-mode-quiet start-configs window-size-kept
+// ge:keywords classic-window-held select-game game-switch fullscreen-kept
 // ge:skill classic console
 // ge:test tests/classic_video_modes_test.cpp
 #pragma once
@@ -24,6 +29,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "console/console.hpp"
 
@@ -65,6 +72,22 @@ struct ClassicModeQuiet {
   ~ClassicModeQuiet();
   ClassicModeQuiet(const ClassicModeQuiet&) = delete;
   ClassicModeQuiet& operator=(const ClassicModeQuiet&) = delete;
+};
+
+// While one lives, another game is loaded in the same window: a change of a mode's settings moves
+// nothing, and the window's own settings (the full screen and its modes, the display, the size and
+// place, the frame) are as they were when it ends.
+class ClassicWindowHeld {
+ public:
+  explicit ClassicWindowHeld(ge::console::Console& c);
+  ~ClassicWindowHeld();
+  ClassicWindowHeld(const ClassicWindowHeld&) = delete;
+  ClassicWindowHeld& operator=(const ClassicWindowHeld&) = delete;
+
+ private:
+  ge::console::Console& c_;
+  std::vector<std::pair<std::string_view, std::string>> was_;
+  ClassicModeQuiet quiet_;
 };
 
 }  // namespace ge::classic
