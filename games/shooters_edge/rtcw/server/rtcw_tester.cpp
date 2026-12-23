@@ -956,8 +956,14 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   // Hopping on one spot is standing still; going up or down a ladder or through water is not.
   sh::Vec3f gone = vec(ps.origin) - t.stood;
   if (!climbs && !descends && !swims) gone.z = 0;
-  if (sh::length(gone) > kStillWithin || (t.enemy >= 0 && !goes_on) || rides || holds || waits ||
-      t.there_since >= 0) {
+  const bool away = sh::length(gone) > kStillWithin;
+  // Aside from where he stuck, or stuck still, he looks again, and feels out what he stands at.
+  const auto anew = [&] {
+    t.way.clear();
+    rtcw_way_forget(t.ways, vec(ps.origin), kDoorNear);
+  };
+  if (away && leads && now - t.stood_since > kStillMs + kStillJumpMs) anew();
+  if (away || (t.enemy >= 0 && !goes_on) || rides || holds || waits || t.there_since >= 0) {
     t.stood = vec(ps.origin);
     t.stood_since = now;
   } else if (now - t.stood_since > kStillMs) {
@@ -975,8 +981,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     if (still > kStillJumpMs && wedged) cmd.up_move = still % (2 * kLeapsMs) < kLeapsMs ? kFull : 0;
     if (still > kStillSideMs) {
       t.stood_since = now;
-      t.way.clear();  // he looks again, and feels out what he stands at
-      rtcw_way_forget(t.ways, vec(ps.origin), kDoorNear);
+      anew();
     }
   }
   // Off a deep edge only where his way goes down: not in a sidestep, nor in a dodge.
