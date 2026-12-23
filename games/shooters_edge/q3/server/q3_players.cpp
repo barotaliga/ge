@@ -33,6 +33,7 @@
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/server/q3_antilag.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
@@ -550,6 +551,7 @@ void q3_client_spawn(Q3Game& g, Q3Ent& e) {
   const Start start = choose_start(g, c, q3_is_bot(e));
   c.pers.team_notes.state = 1;
   begin_life(g, n);
+  q3_lag_forget(g, n);
   become_player(g, e);
 
   gc::Q3PlayerState& ps = c.ps;

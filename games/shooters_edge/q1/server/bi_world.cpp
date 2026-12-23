@@ -19,6 +19,7 @@
 #include "shooter/trace.hpp"
 #include "shooters_edge/q1/server/builtins.hpp"
 #include "shooters_edge/q1/server/qc_world.hpp"
+#include "shooters_edge/server/lag_trace.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 
@@ -68,7 +69,7 @@ void write_trace(pg::Vm& vm, const sh::HullTrace& tr) {
   pg::set_global_int(vm, g.trace_ent, pg::entity_value(vm, tr.ent < 0 ? 0 : tr.ent));
 }
 
-// A trace's kind with the lag mark (64, antilag.hpp's kAntilagMarked) taken off.
+// A trace's kind with the lag mark (64, antilag.hpp's sh::kAntilagMarked) taken off.
 int trace_kind(float nomonsters) {
   const int k = static_cast<int>(nomonsters) & ~64;
   return k == 1 ? sh::kTraceNoMonsters : k == 2 ? sh::kTraceMissile : sh::kTraceNormal;
@@ -236,13 +237,13 @@ void bi_traceline(pg::Vm& vm) {
   if (pass < 0) return;
   flush_to_world(qc_of(vm));
   const int shooter = lag_shooter(s, pass, pg::arg_float(vm, 2), true);
-  if (shooter) s.lag_rewind(s.lag_ctx, shooter, true);
+  const sh::Vec3f start = vec_arg(vm, 0);
   sh::Vec3f end = vec_arg(vm, 1);
-  help_traced_shot(s, pass, vec_arg(vm, 0), end);  // a granted player's shot (shot_help.hpp)
-  const sh::HullTrace tr =
-      sh::trace_move(s.sv, vec_arg(vm, 0), {}, {}, end, trace_kind(pg::arg_float(vm, 2)), pass);
-  if (shooter) s.lag_rewind(s.lag_ctx, shooter, false);
-  write_trace(vm, tr);
+  help_traced_shot(s, pass, start, end);  // a granted player's shot (shot_help.hpp)
+  write_trace(vm, lag_trace(s, shooter, start, pass, [&] {
+                return sh::trace_move(s.sv, start, {}, {}, end, trace_kind(pg::arg_float(vm, 2)),
+                                      pass);
+              }));
 }
 
 void bi_tracebox(pg::Vm& vm) {
@@ -251,11 +252,11 @@ void bi_tracebox(pg::Vm& vm) {
   if (pass < 0) return;
   flush_to_world(qc_of(vm));
   const int shooter = lag_shooter(s, pass, pg::arg_float(vm, 4), false);
-  if (shooter) s.lag_rewind(s.lag_ctx, shooter, true);
-  const sh::HullTrace tr = sh::trace_move(s.sv, vec_arg(vm, 0), vec_arg(vm, 1), vec_arg(vm, 2),
-                                          vec_arg(vm, 3), trace_kind(pg::arg_float(vm, 4)), pass);
-  if (shooter) s.lag_rewind(s.lag_ctx, shooter, false);
-  write_trace(vm, tr);
+  const sh::Vec3f start = vec_arg(vm, 0);
+  write_trace(vm, lag_trace(s, shooter, start, pass, [&] {
+                return sh::trace_move(s.sv, start, vec_arg(vm, 1), vec_arg(vm, 2), vec_arg(vm, 3),
+                                      trace_kind(pg::arg_float(vm, 4)), pass);
+              }));
 }
 
 void bi_checkclient(pg::Vm& vm) {

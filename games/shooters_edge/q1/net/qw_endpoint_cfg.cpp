@@ -43,6 +43,10 @@ constexpr gs::GameRule kEndpointRules[] = {
      nullptr, "0: off (the default); 1: on"},
     {"sv_antilag_max", "How far back a shot may see the others, in milliseconds.", nullptr,
      "0: as far as the history goes (the default); 1..1000: that many"},
+    {"sv_antilag_cover",
+     "Whether a player who has reached cover from the shooter since he saw him is safe from the "
+     "shot.",
+     nullptr, "0: he is hit where he was seen (the default); 1: he is safe"},
     {"sv_antilag_exact",
      "Whether the rewind goes to exactly the frame the shooter saw, not a little further.", nullptr,
      "0: a little further (the default); 1: exactly"},
@@ -356,6 +360,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
       !endpoint_int(c, "sv_voip", 0, 1, voice, error) ||
       !endpoint_flag(c, "sv_voipecho", cfg.voice_echo, error) ||
       !endpoint_int(c, "sv_earshot", 0, 65536, cfg.earshot, error) ||
+      !endpoint_flag(c, "sv_antilag_cover", cfg.antilag_cover, error) ||
       !endpoint_flag(c, "sv_antilag_exact", cfg.antilag_exact, error) ||
       !endpoint_int(c, "sv_safestrafe", 0, 100, safe_strafe, error) ||
       !endpoint_flag(c, "sv_rconcrypt", cfg.rcon_crypt, error) ||
