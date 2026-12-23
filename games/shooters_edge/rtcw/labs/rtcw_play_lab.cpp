@@ -11,6 +11,7 @@
 #include <bit>
 #include <cstdio>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -20,6 +21,7 @@
 #include "brush/trace.hpp"
 #include "lab/lab.hpp"
 #include "save/xxh64.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_camera_path.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
@@ -170,7 +172,7 @@ bool start(const Level& level, Play& p, std::string& error) {
 
 // The saves he makes on his way, as a person does: in a quiet moment, in fair health, and loaded
 // when he dies. One that he dies from `kTriesOfOne` times is behind him, and he goes further back:
-// by one save more each time, till he gets a step further than he ever was.
+// by two saves the next time, till he gets a step further than he ever was.
 class Saves {
  public:
   int loads = 0;
@@ -182,6 +184,7 @@ class Saves {
     // The game saves by itself as a level begins.
     const bool first = kept_.empty() && loads == 0;
     if (!first && (now - last_ < kSaveEveryMs || now - p.tester.quiet_since < kSaveQuietMs)) return;
+    if (!first && health < kSaveLeast) return;  // one at death's door is no place to go on from
     if (health < kSaveHealth && now - last_ < kSaveHurtMs) return;
     Kept kept;
     std::string why;
@@ -199,7 +202,8 @@ class Saves {
     const auto spent = [&] { return kept_.size() > 1 && kept_.back().tries >= kTriesOfOne; };
     if (spent()) {
       ++setbacks_;
-      for (int back = 0; back < setbacks_ && kept_.size() > 1; ++back) kept_.pop_back();
+      const int far = std::min(setbacks_, kMostBack) + setbacks_ / kFurtherAfter;
+      for (int back = 0; back < far && kept_.size() > 1; ++back) kept_.pop_back();
     }
     while (spent()) kept_.pop_back();
     Kept& kept = kept_.back();
@@ -216,8 +220,10 @@ class Saves {
 
  private:
   static constexpr int32_t kSaveEveryMs = 10'000, kSaveQuietMs = 1500, kSaveHurtMs = 60'000;
-  static constexpr int32_t kSaveHealth = 50, kSecondThoughtMs = 900;
+  static constexpr int32_t kSaveHealth = 50, kSaveLeast = 30, kSecondThoughtMs = 900;
   static constexpr int kTriesOfOne = 4;
+  // More, and a hard level's end sends him to its start; one that stays lost takes a longer run-up.
+  static constexpr int kMostBack = 2, kFurtherAfter = 8;
   struct Kept {
     std::vector<uint8_t> bytes;
     sv::RtcwTester tester;
@@ -257,12 +263,18 @@ void say_command(const Play& p, const gc::RtcwCommand& cmd) {
   const sv::RtcwWayPoint to = t.way_at < t.way.size() ? t.way[t.way_at] : sv::RtcwWayPoint{};
   std::printf(
       "%6d at %.0f %.0f %.0f to %.0f %.0f %.0f gait %d keys %d %d %d on %d view %.0f "
-      "speed %.0f %.0f %.0f flags %x for %d\n",
+      "speed %.0f %.0f %.0f flags %x for %d fires %d gun %d spread %d health %d\n",
       p.rules->game.level_time, double(ps.origin[0]), double(ps.origin[1]), double(ps.origin[2]),
       double(to.at.x), double(to.at.y), double(to.at.z), int(to.gait), int(cmd.forward_move),
       int(cmd.right_move), int(cmd.up_move), ps.ground_entity, double(t.view.y),
       double(ps.velocity[0]), double(ps.velocity[1]), double(ps.velocity[2]),
-      static_cast<unsigned>(ps.move_flags), ps.move_time);
+      static_cast<unsigned>(ps.move_flags), ps.move_time, int(cmd.buttons & gc::kRtcwButtonAttack),
+      ps.weapon, ps.aim_spread, ps.stats[gc::kRtcwStatHealth]);
+  if (t.enemy < 0) return;
+  const gc::RtcwPlayerState& foe = p.rules->game.clients[size_t(t.enemy)];
+  std::printf("%6d foe %d at %.0f %.0f %.0f health %d gun %d\n", p.rules->game.level_time, t.enemy,
+              double(foe.origin[0]), double(foe.origin[1]), double(foe.origin[2]),
+              foe.stats[gc::kRtcwStatHealth], foe.weapon);
 }
 
 // Whether the level has let him go, to the next or to the game's end.
@@ -291,6 +303,15 @@ bool read_level(gl::Lab& lab, Level& level) {
   return true;
 }
 
+// He is put at `--from`, to look at a part of a level by itself; what comes before is not played.
+bool put(const std::string& from, sv::RtcwGameRules& r) {
+  std::istringstream words(from);
+  std::array<float, 3> at{};
+  if (!(words >> at[0] >> at[1] >> at[2])) return false;
+  std::ranges::copy(at, r.game.clients[0].origin);
+  return true;
+}
+
 void run(gl::Lab& lab) {
   if (lab.arg("content").empty()) {
     lab.note("rtcw-play: no --content, so there is no level to play");
@@ -311,12 +332,28 @@ void run(gl::Lab& lab) {
   sv::rtcw_rules_connect(*p.rules, 0, "\\name\\BJ\\cg_autoactivate\\1", true);
   sv::rtcw_rules_begin(*p.rules, 0);
   p.rules->set.carried = brought(p.rules->game.clients[0], level.name);
+  const std::string from = lab.arg("from");
+  const bool part = !from.empty();
+  if (part) {
+    while (p.rules->campaign.gathering) sv::rtcw_rules_frame(*p.rules, now += kStep);
+    if (!put(from, *p.rules)) {
+      lab.fail("rtcw-play: --from=" + from + " is no place", "next: --from=\"x y z\"");
+      return;
+    }
+  }
   if (std::stoi(lab.arg("ways")) != 0) {
     while (now < since + kWaysMs) sv::rtcw_rules_frame(*p.rules, now += kStep);
     say_ways(*p.rules);
     return;
   }
   p.tester.plan = sv::rtcw_tester_plan(level.name);
+  p.tester.step = size_t(std::stoi(lab.arg("step")));
+  p.tester.scene_ms = [&level](std::string_view name) {
+    gc::RtcwCameraPath path;
+    std::string why;
+    const std::string text = shooters_edge::labs::rtcw_lab_camera(level.files, std::string(name));
+    return rtcw_camera_read(text, path, why) ? path.ends_ms : 0;
+  };
   const int32_t talks = std::stoi(lab.arg("trace"));
   const bool hale = std::stoi(lab.arg("hale")) != 0;
   const int32_t end = since + std::stoi(lab.arg("seconds")) * 1000;
@@ -368,7 +405,8 @@ void run(gl::Lab& lab) {
     lab.fail("rtcw-play: " + p.tester.fault,
              "next: mend the level's plan in its rtcw_tester_plans_*.cpp");
   for (const Golden& g : kGoldens)
-    if (!hale && g.map == level.name && g.skill == level.set.skill && now < end && g.trail != trail)
+    if (!hale && !part && g.map == level.name && g.skill == level.set.skill && now < end &&
+        g.trail != trail)
       lab.fail("rtcw-play: " + level.name + " was not played as it was recorded",
                "next: --trace=1 says where he went; a change meant to move him rewrites kGoldens");
 }
@@ -385,7 +423,9 @@ const gl::LabSpec kSpec{
         {"map", "escape1", "the campaign's map"},
         {"skill", "1", "the skill, 0 to 3"},
         {"seconds", "1800", "the longest it may take, in level time"},
-        {"loads", "200", "how many times he may die and go on from a save of his"},
+        {"loads", "600", "how many times he may die and go on from a save of his"},
+        {"from", "", "\"x y z\": where he is put as the level begins, to look at one part of it"},
+        {"step", "0", "the step of the plan he begins with"},
         {"trace", "0",
          "1: a line a second of where he is, and each door as it moves; 2: each command"},
         {"hale", "0", "1: he cannot be hurt, to write a level's plan by; proves nothing"},
