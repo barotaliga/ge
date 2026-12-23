@@ -1,6 +1,7 @@
-# The minigun, held weapon 4 (the nailgun's slot): a six-barrel rotary gun carried in both hands,
+# The minigun, a spare (no slot of the game holds it): a six-barrel rotary gun carried in both hands,
 # its texture baked from the kit's procedural materials. Built by `ge asset build minigun`.
 builder: build.py
 source: ../weapon_kit.py
+source: ../jpeg_full.py
 data: se_view
-budget-kib: 1536
+budget-kib: 4608

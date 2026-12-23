@@ -674,7 +674,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   set4(d.staged.flat_floor, lin(o.floor_colour[0]), lin(o.floor_colour[1]), lin(o.floor_colour[2]),
        o.flat_floors ? 1 : 0);
   set4(d.staged.fast_sky, lin(o.sky_colour[0]), lin(o.sky_colour[1]), lin(o.sky_colour[2]),
-       o.fast_sky ? 1 : (o.sky_played ? -1 : 0));
+       o.fast_sky ? 1 : (o.sky_played ? (o.cull && o.pvs ? -2 : -1) : 0));
   // w: 1 the figures' shadows over the lightmaps by the picked lights.
   set4(d.staged.detail, std::max(o.picmip, 0), o.fullbright ? 1 : 0, o.from_above ? 1 : 0,
        lightmap_overlay(o) && d.caster_lights > 0 ? 1 : 0);

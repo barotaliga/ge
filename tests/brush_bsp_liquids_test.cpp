@@ -377,3 +377,24 @@ TEST(a_lava_a_map_raises_and_drains_is_a_pool_that_goes_with_its_model) {
   CHECK(liquids.bodies[0].hidden);
   CHECK(near(liquids.bodies[0].floor, p.level - 2.5));  // the same place again moves nothing
 }
+
+TEST(a_game_that_paints_its_water_gives_it_a_share_of_the_beds_light) {
+  ba::LiquidWorld lw;
+  lw.kinds = {ba::kWater, ba::kSlime};
+  lw.sites.resize(2);
+  for (ba::PoolSite& site : lw.sites)
+    for (double& channel : site.light) channel = 0.5;
+  ge::render::Water water;
+  ge::render::Liquids liquids;
+  water.bodies.resize(1);
+  liquids.bodies.resize(1);
+  ba::LiquidRows rows;
+  ba::light_rooms(water, liquids, lw, rows, 0, 1);
+  CHECK(std::abs(water.bodies[0].draw.room - 0.5) < 1e-6);
+  rows.water_lit = 0.2;
+  ba::light_rooms(water, liquids, lw, rows, 0, 1);
+  CHECK(std::abs(water.bodies[0].draw.room - 0.1) < 1e-6);
+  CHECK(water.bodies[0].staged.emission[3] == float(water.bodies[0].draw.room));
+  // Slime has a light of its own: the share is the water's alone.
+  CHECK(std::abs(liquids.bodies[0].staged.flow[3] - 0.5) < 1e-6);
+}

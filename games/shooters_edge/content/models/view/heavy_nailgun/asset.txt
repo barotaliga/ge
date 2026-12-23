@@ -1,0 +1,8 @@
+# The heavy nailgun, held weapon 5: four turning barrels, a box of nails on the left.
+# In the forge style (../../STYLE.md); built by `ge asset build heavy_nailgun`.
+builder: build.py
+source: ../weapon_kit.py
+source: ../jpeg_full.py
+source: ../../forge.py
+data: se_view
+budget-kib: 4608

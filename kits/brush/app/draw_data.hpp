@@ -452,6 +452,10 @@ struct TextureSource {
   // (material_scene.hpp's `lift_light`). The atlas then reads as every family's: 255 is twice
   // the painted colour.
   int light_lift = 1;
+  // THE PICTURES BRIGHTENED as they go into the atlas, an enhanced copy as the map's own
+  // (material_scene.hpp's `brighten_picture`), for a game whose brightness works on its pictures;
+  // 1 leaves every byte. Full-colour pictures alone, never their alpha, glow or shine.
+  float picture_gamma = 1;
 };
 // A texel of `Scene::surface` where a texture has no relief: flat, at the top, fairly rough.
 inline constexpr uint8_t kFlatSurface[4] = {128, 128, 255, 191};

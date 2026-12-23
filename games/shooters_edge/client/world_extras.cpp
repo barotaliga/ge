@@ -50,8 +50,10 @@ void WorldExtrasDeleter::operator()(WorldExtras* x) const {
 }
 
 WorldExtrasPtr new_extras(const ba::Scene& scene, const ge::classic::Switches& switches,
-                          const ba::AirCvars& air, const shooters_edge::look::Stops& stops) {
+                          const ba::AirCvars& air, const shooters_edge::look::Stops& stops,
+                          double water_lit) {
   WorldExtrasPtr x(new WorldExtras);
+  x->water_lit = water_lit;
   x->scene = &scene;
   x->on = &switches;
   x->air = &air;
@@ -87,6 +89,7 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
     x.rows = ba::rows_of(x.scene->map.family);
     // A deathmatch map's pools are jumped into all game long: never glass, wind or none.
     x.rows.chop = kPoolChop;
+    x.rows.water_lit = x.water_lit;
     x.world = ba::liquid_world(*x.scene, x.rows, x.wind, x.from);
     // A pool's ripples as real pool water keeps them: down to a few centimetres long (the
     // surface draws only those its pixels can show), damped by the surface film, never steeper

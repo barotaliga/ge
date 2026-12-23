@@ -83,6 +83,9 @@ struct LiquidRows {
   // The light of a room round a roofed pool whose bed has no lightmap, a share of a white face's
   // by day.
   double room = 0.3;
+  // The share of the light found on a water's bed that lights the water: under 1 for a game that
+  // paints its water without its map's light (a night's sea no paler than its shore).
+  double water_lit = 1;
   // The slope of a still pool's own stir (the room's draughts, a drip, the warmth): the water is
   // never quite glass, but close.
   double stir = 0.004;

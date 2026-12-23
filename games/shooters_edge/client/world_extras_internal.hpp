@@ -36,6 +36,7 @@ struct WorldExtras {
   const shooters_edge::look::Stops* stops = nullptr;
   bool flames_drawn = true;  // r_drawflame
   ge::brush::app::LiquidRows rows;
+  double water_lit = 1;  // the game's (GameProfile::water_lit)
   ge::brush::app::LiquidWorld world;
   // Each water body's top and underside as the map has them (surface_of), made when first asked.
   std::vector<std::array<std::optional<ge::brush::app::PoolSurface>, 2>> surfaces;
