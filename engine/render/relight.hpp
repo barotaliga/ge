@@ -129,6 +129,7 @@ void set_relight_levels(Relight& relight, std::span<const float> levels);
 // dropped, the last first, so hand the strongest over first. `seen`, the frame's own block: a wall
 // it doesn't show asks the guests with a fifth of the rays, enough for the light it throws on; a
 // caller that draws more views than one (a mirror, a split screen) leaves it out.
+// Before the first world's field it prepares nothing and leaves no pairs.
 void prepare_relight(gpu::Device& device, Relight& relight, std::span<const bake::Light> guests,
                      std::span<const RelightFigure> figures, const FrameUniforms* seen = nullptr);
 // The passes `relight.guests` and `relight.bounce` (each only when it has work).

@@ -371,6 +371,27 @@ TEST(a_flat_wall_is_one_sheet_wherever_its_plane_rounds) {
   CHECK(f.sheets.size() == before + 1);
 }
 
+// A slope whose corners were kept in whole steps: its parts lie on planes a third of a degree
+// apart, share corners, and are one sheet. A bend of three degrees is two.
+TEST(a_wall_with_rounded_corners_is_one_sheet_and_a_bend_is_two) {
+  b::Scene s = room();
+  const size_t before = rl::build_field(s, lamps_alone()).sheets.size();
+  const auto slope = [&](std::vector<float> corners) {
+    const auto at = static_cast<uint32_t>(s.positions.size() / 3);
+    s.positions.insert(s.positions.end(), corners.begin(), corners.end());
+    for (const uint32_t i : {4u, 0u, 3u, 3u, 0u, 1u, 3u, 1u, 2u}) s.indices.push_back(at + i);
+    s.tri_material.insert(s.tri_material.end(), 3, 0);
+    s.tri_chart.insert(s.tri_chart.end(), 3, b::kNoChart);
+  };
+  slope({-3.05f, 1.1f, -2, -3.15f, 0, -0.3f, 3.4f, 0, -0.3f, 3.4f, 0.066f, -0.4f, 3.4f, 1.1f, -2});
+  rl::Field f = rl::build_field(s, lamps_alone());
+  CHECK(f.sheets.size() == before + 1);
+  CHECK(f.tri_sheet[s.triangles() - 1] == f.tri_sheet[s.triangles() - 3]);
+  slope({-3, 1, 1, -3, 1, 2, 3, 0.95f, 3, 3, 1, 2, 3, 1, 1});
+  f = rl::build_field(s, lamps_alone());
+  CHECK(f.tri_sheet[s.triangles() - 1] != f.tri_sheet[s.triangles() - 3]);
+}
+
 // A map closed by faces of its own sky has nothing past them: a ray that meets no face went out
 // through a crack, and must not bring the sky's colour to the foot of a wall. With no such face the
 // open is sky.

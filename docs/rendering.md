@@ -1455,7 +1455,8 @@ out at the pixel, every frame, from the lamps as they are now.
 
 - **Tiles on a lattice.** Every plane of the world with faces in it has a square grid anchored to
   the world's origin, 8 cm a cell, cut into tiles of 8 × 8 cells. Faces side by side share grid
-  points, so no seam shows. A tile names up to eight lamps. A lamp it sees whole costs two bytes;
+  points, so no seam shows, and the parts of a flat wall whose corners a map kept in whole steps are
+  one plane. A tile names up to eight lamps. A lamp it sees whole costs two bytes;
   one whose shadow's edge crosses it keeps the share of the lamp seen at 9 × 9 points; a hidden one
   is not named. A map's still shadows so cost memory only along their edges, and a pixel pays only
   for lamps that light it.

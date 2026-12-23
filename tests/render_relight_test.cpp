@@ -162,6 +162,20 @@ TEST(the_live_bounce_takes_a_lamp_away_and_a_guest_gives_it_back) {
   CHECK(d->errors.load() == 0u);
 }
 
+// A frame drawn before the first world has its field: nothing to light, and nothing to fall over.
+TEST(before_a_field_there_is_nothing_to_prepare) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  CHECK(w.pipelines.init(*d));
+  r::create_trace(*d, w.trace);
+  r::create_relight(*d, w.pipelines, w.relight, w.trace.layout);
+  r::RelightFigure f;
+  f.radius = 0.9f;
+  r::prepare_relight(*d, w.relight, {}, std::vector<r::RelightFigure>{f});
+  CHECK(w.relight.pairs.empty());
+}
+
 TEST(a_pair_holds_its_figure_in_its_tile) {
   auto d = ge::test::test_device();
   if (!d) return;

@@ -11,6 +11,8 @@
 #include <array>
 #include <cmath>
 #include <map>
+#include <utility>
+#include <vector>
 
 namespace ge::relight {
 
@@ -35,7 +37,7 @@ struct Tri2 {
 };
 
 struct Face {
-  double n[3], d = 0;
+  double n[3], d = 0, area = 0;
   bool ok = false;
 };
 
@@ -57,6 +59,7 @@ Face face_of(const bake::Scene& s, uint32_t t) {
     if (std::fabs(k) > 1 - 1e-6) k = k > 0 ? 1 : -1;
   }
   f.d = dot3(f.n, p[0]);
+  f.area = len / 2;
   f.ok = true;
   return f;
 }
@@ -244,19 +247,54 @@ struct PlaneKey {
   }
 };
 
+using Edges = std::map<std::pair<uint32_t, uint32_t>, uint32_t>;  // two corners: a sheet at them
+
+std::pair<uint32_t, uint32_t> edge_of(const bake::Scene& s, uint32_t t, size_t e) {
+  const uint32_t a = s.indices[size_t{t} * 3 + e], b = s.indices[size_t{t} * 3 + (e + 1) % 3];
+  return {std::min(a, b), std::max(a, b)};
+}
+
+// The sheet of a neighbour across an edge that this face lies on but for the rounding of its
+// corners, or kNone: a flat wall whose corners a map kept in whole steps is not quite flat, and its
+// parts must share one sheet, since they share corners.
+uint32_t joined(const bake::Scene& s, uint32_t t, const Face& f, const Edges& edges,
+                const std::vector<Sheet>& sheets) {
+  constexpr double kSame = 0.9995;  // the cosine of 1.8 degrees
+  constexpr double kOff = 0.004;    // m
+  for (size_t e = 0; e < 3; e++) {
+    const auto found = edges.find(edge_of(s, t, e));
+    if (found == edges.end()) continue;
+    const Sheet& sh = sheets[found->second];
+    bool on = dot3(sh.n, f.n) > kSame;
+    for (size_t c = 0; c < 3 && on; c++) {
+      const float* p = &s.positions[size_t{s.indices[size_t{t} * 3 + c]} * 3];
+      on = std::fabs(sh.n[0] * p[0] + sh.n[1] * p[1] + sh.n[2] * p[2] - sh.d) < kOff;
+    }
+    if (on) return found->second;
+  }
+  return kNone;
+}
+
 }  // namespace
 
 void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lattice& lattice) {
   const auto tris = static_cast<uint32_t>(scene.triangles());
   field.tri_sheet.assign(tris, kNone);
   field.sheets.clear();
-  Planes planes;
+  // The largest first: its plane is the truest, and its thin neighbours join it.
+  std::vector<std::pair<double, uint32_t>> order;
   for (uint32_t t = 0; t < tris; t++) {
     if (scene.materials[scene.tri_material[t]].sky) continue;
+    if (const Face f = face_of(scene, t); f.ok) order.emplace_back(-f.area, t);
+  }
+  std::sort(order.begin(), order.end());
+  Planes planes;
+  Edges edges;
+  for (const auto& [less, t] : order) {
     const Face f = face_of(scene, t);
-    if (!f.ok) continue;
     const PlaneKey key(f);
     uint32_t sheet = key.known(planes);
+    if (sheet == kNone) sheet = joined(scene, t, f, edges, field.sheets);
     if (sheet == kNone) {
       sheet = static_cast<uint32_t>(field.sheets.size());
       planes.emplace(key.at, sheet);
@@ -267,6 +305,7 @@ void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lat
       field.sheets.push_back(sh);
     }
     field.tri_sheet[t] = sheet;
+    for (size_t e = 0; e < 3; e++) edges.try_emplace(edge_of(scene, t, e), sheet);
   }
   double spacing = spec.spacing;
   while (!lay(scene, spacing, spec.max_tiles, field)) spacing *= 1.25;

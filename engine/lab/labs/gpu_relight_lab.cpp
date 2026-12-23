@@ -226,7 +226,8 @@ void run(gl::Lab& lab) {
   } else {
     std::string why;
     if (!rs::read_relight_scene(file, world, why)) {
-      lab.fail("the scene could not be read", why);
+      lab.fail("the scene could not be read",
+               why + "; next: write it again with this build, or leave --scene out");
       return;
     }
     const std::vector<double> at = lab.arg_nums("view");
