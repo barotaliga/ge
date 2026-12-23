@@ -243,9 +243,9 @@ void SetChangeParms(A& q) {
     return;
   }
   const float items = q.f(me, q.L.f.items);
-  q.set_f(
-      me, q.L.f.items,
-      items - band(items, static_cast<float>(kItKey1 | kItKey2 | kItQuad | kItInvulnerability)));
+  q.set_f(me, q.L.f.items,
+          items - band(items, static_cast<float>(kItKey1 | kItKey2 | kItQuad | kItInvulnerability |
+                                                 kItInvisibility | kItSuit)));
   if (q.f(me, q.L.f.health) > 100) q.set_f(me, q.L.f.health, 100);
   if (q.f(me, q.L.f.health) < 50) q.set_f(me, q.L.f.health, 50);
   q.set_gf(q.parm(1), q.f(me, q.L.f.items));
