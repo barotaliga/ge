@@ -1,10 +1,11 @@
 // LAB `gpu-strands`: TRAILS (render/strands.hpp) on the software adapter, on the explosion labs'
 // yard. Every flight is laid as a game lays it, a frame at a time. Named views: a rocket crossing
 // from the side, near and far; the rocket seen down its own way as who fired it sees it; a grenade
-// lobbed; every look side by side; a blast throwing the smoke that was there aside; each under
-// water; smoke in the dark lit by a later blast. Measured: the pass's GPU time with one rocket from
-// behind and with sixteen in the air. It fails on a GPU error or a pipeline made after the load.
-// Without an adapter it notes that, with grey cards.
+// lobbed; a hot barrel's breath, standing and on the move; every look side by side; a blast
+// throwing the smoke that was there aside; each under water; smoke in the dark lit by a later
+// blast. Measured: the pass's GPU time with one rocket from behind and with sixteen in the air. It
+// fails on a GPU error or a pipeline made after the load. Without an adapter it notes that, with
+// grey cards.
 //
 // ge:summary Lab: trails laid as a game lays them: rocket, grenade, every look, a blast, wet, cost
 // ge:keywords lab gpu strands trail smoke rocket grenade plasma nail rail bubbles gust picture cost
@@ -184,7 +185,9 @@ void run(gl::Lab& lab) {
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
     placeholders(
-        lab, {"side", "behind", "grenade", "fuse", "looks", "rail", "blast", "wet", "flash"}, w, h);
+        lab,
+        {"side", "behind", "grenade", "barrel", "fuse", "looks", "rail", "blast", "wet", "flash"},
+        w, h);
     return;
   }
   ge::gpu::Device& d = *device;
@@ -241,6 +244,21 @@ void run(gl::Lab& lab) {
   show("grenade", "A GRENADE LOBBED", "Eight metres a second, from 4 m.",
        "a thin dark curling line along the arc", 2);
 
+  // A hot barrel's breath, as the one who holds it sees it: the eye goes with the gun.
+  for (const double mps : {0.0, 1.0, 5.0})
+    for (const double t : {0.15, 0.4, 0.75, 1.1}) {
+      const Flight f{.look = "strand.wisp",
+                     .from = {m + 0.09, 1.47, 100.6},
+                     .v = {mps * 0.6, 0, mps * 0.8},
+                     .life = 0.8};
+      double tip[3];
+      place(f, t, tip);
+      gr::FrameView v = es::eye_at(tip[0] - 0.09, 1.6, tip[2] - 0.6, 0, -0.03, 0, 0);
+      take({f}, v, t, fixed(mps, 0) + " M/S " + fixed(t, 2) + " S");
+    }
+  show("barrel", "A HOT BARREL'S BREATH", "Standing, creeping and running, for 0.8 s after a shot.",
+       "a faint haze that opens as it climbs, never a line; next to nothing on the move", 4);
+
   const auto low = [&](double sun) {
     gr::FrameView v = side(1.7, sun);
     v.eye[1] = 0.8;
@@ -261,11 +279,11 @@ void run(gl::Lab& lab) {
        4);
 
   const char* names[] = {"strand.rocket", "strand.grenade", "strand.plasma", "strand.bolt",
-                         "strand.nail",   "strand.pellet",  "strand.rail",   "strand.ember"};
+                         "strand.nail",   "strand.rail",    "strand.ember",  "strand.venom"};
   for (const double sun : {0.6, -0.06})
     for (const char* n : names) {
       const std::string id = n;
-      const bool whole = id == "strand.pellet" || id == "strand.rail";
+      const bool whole = id == "strand.rail";
       const double t = whole ? 0.06 : 0.6;
       take({{.look = n,
              .from = {m - 14, 1.6, 134},

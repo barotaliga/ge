@@ -397,6 +397,8 @@ TEST(a_tank_and_a_chick_leave_their_own_corpse_boxes) {
       {monster("monster_tank", "0 0 40", "0"), monster("monster_chick", "0 150 24", "0")});
   run(*h, 10);
   for (int i = 0; i < 2; i++) CHECK(sv::map_damage(h->s(), h->m(i).entity, -1, h->e(i).health));
+  CHECK(h->m(0).dead && h->e(0).maxs.z > 0);  // as it stood until it lies
+  run(*h, 6 * kSecond);
   CHECK(h->m(0).dead && h->e(0).mins.z == -16 && h->e(0).maxs.z == 0);
   CHECK(h->m(1).dead && h->e(1).mins.z == 0 && h->e(1).maxs.z == 16);
 }

@@ -74,11 +74,12 @@ struct Took {
   std::array<float, kAll> share;
 };
 
+// The faces that stop a lamp's light, for a tree that is asked only whether something is hit.
 bake::Scene without_sky(const bake::Scene& s) {
   bake::Scene out;
   out.positions = s.positions;
   for (size_t t = 0; t < s.triangles(); t++) {
-    if (s.materials[s.tri_material[t]].sky) continue;
+    if (s.materials[s.tri_material[t]].sky || !s.stops(t)) continue;
     for (int c = 0; c < 3; c++) out.indices.push_back(s.indices[t * 3 + c]);
   }
   return out;
@@ -140,7 +141,7 @@ struct Solver {
     build_lattice(scene, spec, field, lattice);
     if (stopped()) return;
     solid = bake::build_bvh(without_sky(scene));
-    for (uint32_t t = 0; t < scene.triangles() && !shut; t++) shut = sky_face(t);
+    for (uint32_t t = 0; t < scene.triangles() && !shut; t++) shut = sky_face(t) && scene.stops(t);
     if (stopped()) return;
     whole = bake::build_bvh(scene);
     ask();

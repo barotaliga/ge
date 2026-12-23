@@ -222,7 +222,8 @@ struct Q2Monster {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by
   bool ambush = false;      // wakes only by seeing or being hurt
   bool waiting = false;     // hidden until used
   bool dead = false;
-  std::string item;  // dropped at death
+  bool falling = false;  // dead and not lying yet: it keeps the box it stood in
+  std::string item;      // dropped at death
   // The full game's (q2-monsters-full.md):
   int loops = 0;       // the attack's loops after its first
   bool aimed = false;  // a rail's aim taken, at `aim_at`

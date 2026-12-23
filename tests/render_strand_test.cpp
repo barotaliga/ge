@@ -1,8 +1,8 @@
 // A STRAND'S NODES held to the way it was laid (render/strands.hpp): the same trail whatever the
 // frame rate, one node riding on the thing itself and the rest standing still behind it, a gap
 // where the thing jumped, nothing laid under an id that was let go, a line laid whole linked from
-// end to end. And the gas (render/strand.hpp): it stays where it was laid at first, widens and
-// rises after.
+// end to end; a barrel's smoke laid by the clock, and none of it left by a gun on the move. And
+// the gas (render/strand.hpp): it stays where it was laid at first, widens and rises after.
 //
 // ge:summary Test: a trail's nodes by frame rate, jump, end and line; the gas's width and rise
 // ge:keywords test render strand trail node spacing frame-rate gap head lay_strand lay_line
@@ -117,6 +117,33 @@ TEST(a_line_is_linked_from_end_to_end) {
   CHECK(s.added > 10 && s.added <= 70);
   for (uint32_t i = 1; i < s.added; ++i) CHECK(s.ring[i].prev == i - 1);
   CHECK(std::abs(s.ring[s.added - 1].at[0] - 200) < 1e-3f);
+}
+
+TEST(a_bullet_leaves_nothing_in_air_and_bubbles_under_water) {
+  const gr::StrandLook& round = *gr::strand_look("strand.pellet");
+  CHECK(round.thick == 0 && round.glow_keys == 0 && round.coil_m == 0);
+  CHECK(round.bubbles > 0);
+}
+
+TEST(a_still_barrel_breathes_and_a_moving_one_leaves_nothing) {
+  const gr::StrandLook& wisp = *gr::strand_look("strand.wisp");
+  for (const int hz : {30, 240}) {
+    for (const double mps : {0.0, 5.0}) {
+      gr::Strands s;
+      gr::reset_strands(s, {.capacity = 256, .flying = 2});
+      const uint32_t id = gr::begin_strand(s, wisp, 5);
+      for (int i = 0; i <= hz / 2; ++i) {
+        gr::lay_strand(s, id, at(mps * i / hz, 10.0 + double(i) / hz));
+      }
+      // A node a beat, moving or not, each further up the thread than the last.
+      CHECK(s.added == static_cast<uint32_t>(std::ceil(0.5 / wisp.every_s)) + 1);
+      for (uint32_t i = 0; i < s.added; ++i) {
+        CHECK(i == 0 || s.ring[i].along > s.ring[i - 1].along);
+        const float left = gr::strand_stirred(wisp, s.ring[i].drift);
+        CHECK(mps > 0 ? left < 0.01f : left > 0.99f);
+      }
+    }
+  }
 }
 
 TEST(the_gas_widens_and_rises) {
