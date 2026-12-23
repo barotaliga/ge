@@ -68,6 +68,7 @@
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_sound.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/gpu_busy.hpp"
 #include "shooters_edge/client/picture_files.hpp"
@@ -186,6 +187,7 @@ struct WorldDraw {
   gr::MirrorKeep mirror_kept = gr::MirrorKeep::none;  // what the last frame kept (`mirror`)
   double area_fog_gain = 1;  // the hour's gain on the liquids' hazes they were read at
   int area_fog_liquids = 0;  // the lava and slime switches the volumes were read with (bits 1, 2)
+  float liquid_volume = kDemoVolume;  // hear_liquids's
   std::vector<gr::FogVolume> area_fogs;
   ba::HazeLids area_fog_lids;  // area_fogs as drawn: lowered under the doors over them
   // The scene kept for the next frame's reflections, at the size `mirror_size` says, and group 0
@@ -265,6 +267,7 @@ struct WorldDraw {
   std::vector<float> held_sight;
   double held_sight_t = -1;
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
+  ge::audio::Synth* liquid_synth = nullptr;  // hear_liquids's (null: the rooms' own)
   bool has_held = false;
   bool held_fresh = true;
   bool own_sky = false;     // the view's sky as the caller dressed it (the title's)

@@ -354,7 +354,7 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   // It throws its shadow under the moving lights (the sphere or ring with it, mostly light, not);
   // a hologram none.
   if (material < 0 && list_.size() > first)
-    thing_casters_.push_back({first, uint32_t(list_.size()) - first});
+    thing_casters_.push_back({first, uint32_t(list_.size()) - first, -1, item.entity});
 
   // What goes with it: a health's sphere standing still, a power-up's ring turning the other way.
   const bool power = kind.kind == gc::kQ3ItemPowerup;
@@ -544,6 +544,11 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
       (shot.weapon == gc::kQ3PlasmaGun || shot.weapon == gc::kQ3Bfg))
     return;
   if (worn == nullptr && shot.weapon == gc::kQ3PlasmaGun) {
+    constexpr double kBoltM = 0.1;
+    const float map[3] = {shot.origin.x, shot.origin.y, shot.origin.z};
+    double at[3];
+    ge::brush::to_engine(map, at);
+    touches_.push_back(small_figure(shot.entity + 1, at, kBoltM, ge::water::Matter::energy));
     // Each view sees it face on.
     add_picture(eyes_.eye, shot.origin, kPlasmaRadius, plasma_, eyes_.through != nullptr ? 1 : 0);
     if (eyes_.through != nullptr) {
@@ -577,7 +582,10 @@ void Q3Things::add_shot(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
   const auto first = uint32_t(list_.size());
   ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
   // A rocket or a grenade going by throws its shadow too.
-  if (list_.size() > first) thing_casters_.push_back({first, uint32_t(list_.size()) - first});
+  if (list_.size() <= first) return;
+  const bool charge = worn == nullptr && shot.weapon == gc::kQ3Bfg;
+  thing_casters_.push_back({first, uint32_t(list_.size()) - first, -1, shot.entity,
+                            charge ? ge::water::Matter::energy : ge::water::Matter::metal});
 }
 
 // r_gore: every piece torn from a figure (begin_gore), stepped and drawn as its figure folded

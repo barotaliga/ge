@@ -184,6 +184,8 @@ class Q3EffectMeshes {
   // it turns as it flies. False: none.
   bool skull_near(const ge::shooter::Vec3f& near, float reach, ge::shooter::Vec3f& at,
                   ge::shooter::Vec3f& angles, bool& spun) const;
+  // The thrown pieces as a slime meets them this frame, after `add` (ThingsDrawn::touches).
+  void touches(std::vector<FigureBox>& out) const;
   // The pace `e` is played at: a rocket's or a grenade's fireball at its material's
   // (br::Material::pace), so it and its light end sooner; 1 for anything else.
   float pace(const Q3SceneEffect& e) const;
@@ -260,6 +262,7 @@ class Q3EffectMeshes {
   const ge::brush::Map* traced_ = nullptr;
   std::vector<Kept> kept_;
   std::vector<Q3Gib> gibs_;
+  int32_t gib_serial_ = 0;                // the last thrown's
   std::vector<ge::shooter::Vec3f> torn_;  // this frame's bursts torn from their figures (`torn`)
   bool corpse_gibs_ = false;  // v_ragdoll_gibs in the modern look: bursts thrown by the blow
   double gib_blood_ = 0;  // r_blood_gibs as the frame has it (0: the classic picture, r_blood off)

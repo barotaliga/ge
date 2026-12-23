@@ -335,6 +335,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   frame_gen_show(d, *g_frame_gen, view, target);
 }
 
+void hear_liquids(WorldDraw& w, ge::audio::Synth& synth, float volume) {
+  w.liquid_synth = &synth;
+  w.liquid_volume = volume;
+}
+
 void hear_worlds_on(ge::audio::Synth* synth, const UnderEar* under) {
   g_ear = synth;
   g_under = under;

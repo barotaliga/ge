@@ -567,6 +567,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     std::span<const effects::Light> lit = lights;
     // The stages played over the frame, with the materials the rules swap now.
     ba::MaterialView over_eye = materials_view(view, f.w, f.h);
+    over_eye.surfaces = f.picture && f.picture->ce.relief;
     if (f.materials) over_eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
     if (f.materials) {
       const std::span<const effects::Light> more =
@@ -668,17 +669,25 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (f.extras) {
     GE_ZONE("world.extras");
     // The players wading in lava or slime part its surface (r_wade).
-    wade_extras(*f.extras, fx.models, fx.has_self ? &fx.self : nullptr, view.time_s);
-    // Every figure by the water (players, monsters, gibs, limp bodies) rings and splashes it.
-    figure_boxes(f.models, drawn, fx.has_self ? &fx.self : nullptr, view.time_s, extras_water_near,
+    wade_extras(*f.extras, fx.models, fx.game_bodies, fx.has_self ? &fx.self : nullptr,
+                view.time_s);
+    // Every figure by the water (players, monsters, gibs, limp bodies) rings and splashes it; by
+    // the slime, it and every item, shot and blast there is told to the acid.
+    figure_boxes(f.models, drawn, fx.has_self ? &fx.self : nullptr, view.time_s, extras_liquid_near,
                  f.extras.get(), f.figures);
-    if (f.materials) materials_figures(*f.materials, extras_water_near, f.extras.get(), f.figures);
-    own_figure(fx.has_self ? &fx.self : nullptr, view, f.from_above, extras_water_near,
-               f.extras.get(), f.figures);
+    if (f.materials) materials_figures(*f.materials, extras_liquid_near, f.extras.get(), f.figures);
+    own_figure(fx.has_self ? &fx.self : nullptr, fx.own_entity, view, f.from_above,
+               extras_water_near, f.extras.get(), f.figures);
     swim_extras(*f.extras, f.figures, view.time_s);
+    acid_extras(*f.extras, f.figures, fx,
+                f.materials ? materials_strikes(*f.materials) : std::span<const LiquidStrike>{},
+                view.time_s);
     shot_extras(*f.extras, fx.liquid_hits, view.time_s);  // rounds into the liquids
     burn_extras(*f.extras, fx.fires);                     // the hot marks' flames (r_decals)
     prepare_extras(d, *f.extras, f.bsp, view, o, f.staged);
+    if (ge::audio::Synth* synth = f.liquid_synth != nullptr ? f.liquid_synth : g_ear)
+      hear_extras(*f.extras, *synth, view, dt, o.mode == ba::Mode::v2 && f.on.sounds,
+                  f.liquid_volume);
   }
   {
     // The room round the eye (r_reflections_probe, under r_reflections and the modern look): its
@@ -718,6 +727,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       f.classic_specks.live.clear();
       for (gr::Particle& q : f.lit_births) effects::unmark_classic(q);
     }
+    const size_t burnt_from = f.lit_births.size();
     f.lit_births.insert(f.lit_births.end(), f.burning.births.begin(), f.burning.births.end());
     // r_particles_scale: the specks (not the smoke's puffs, which grow) as large as the player
     // asks.
@@ -754,20 +764,24 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (quake_specks)
       for (gr::Particle& q : f.lit_births)
         if (q.grow <= 0) q.opacity = std::min(q.opacity, 1.0f) * effects::kClassicSquareOpacity;
-    for (gr::Particle& q : f.lit_births) {
+    const auto shade = [&](gr::Particle& q) {
       const double at[3] = {q.p[0], q.p[1], q.p[2]};
-      if (q.kelvin > 0 && q.albedo > 0) {  // an ember: ash in the room's light once it is cold
-        float lit[3];
-        gas_light_at(f, at, lit);
-        q.albedo *= std::min((lit[0] + lit[1] + lit[2]) / 3, 1.0f);
-      }
-      if (q.grow <= 0 || q.kelvin != 0) continue;
       const gr::BlastLight l = light_at(f, at);
       for (int k = 0; k < 3; ++k)
         q.tint[k] *= q.albedo * (l.lit[k] + f.open_sky * static_cast<float>(l.sky));
       q.albedo = 0;
       q.kelvin = -1;
       q.cool_s = 0;
+    };
+    for (size_t i = 0; i < f.lit_births.size(); ++i) {
+      gr::Particle& q = f.lit_births[i];
+      if (q.kelvin > 0 && q.albedo > 0) {  // an ember: ash in the room's light once it is cold
+        const double at[3] = {q.p[0], q.p[1], q.p[2]};
+        float lit[3];
+        gas_light_at(f, at, lit);
+        q.albedo *= std::min((lit[0] + lit[1] + lit[2]) / 3, 1.0f);
+      }
+      if ((q.grow > 0 || i >= burnt_from) && q.kelvin == 0) shade(q);
     }
     f.lit_puffs.assign(fx.puffs.begin(), fx.puffs.end());
     for (gr::Blast& b : f.lit_puffs) b.light = light_at(f, b.at);
@@ -777,7 +791,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (f.picture->particles) gr::emit_particles(f.particles, f.lit_births);
     if (f.extras && f.picture->particles) {
       f.fire_births.clear();
-      extras_births(*f.extras, view.time_s, f.fire_births);
+      const size_t thick = extras_births(*f.extras, view.time_s, f.fire_births);
+      for (size_t i = 0; i < thick; ++i)
+        if (f.fire_births[i].kelvin == 0) shade(f.fire_births[i]);  // the slime's drops
       gr::emit_particles(f.particles, f.fire_births);
     }
     f.particles.settings.glow = static_cast<float>(look::effects_glow(lk, *f.picture));

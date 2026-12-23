@@ -45,6 +45,8 @@ cl::SearchPath packs() {
        {"ui/one.menu", bytes_of("{ menuDef { name \"left\" visible 1 rect 40 440 100 32\n"
                                 "itemDef { rect 5 0 32 32 visible 1 ownerdraw 4 textscale .5 "
                                 "forecolor 1 1 1 1 } } }")},
+       // A picture file of one pixel, plain.
+       {"gfx/2d/backtile.tga", {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 24, 0, 9, 9, 9}},
        {"text/strings.txt",
         bytes_of("\"0\" \"1\" \"2\" \"3\" \"4\" \"5\" \"You found a secret area!\"")}});
   CHECK_MSG(ge::classic::content::add_archive(path, "pak0.pk3", zip, error), error);
@@ -128,6 +130,24 @@ TEST(a_scripted_scene_is_seen_through_its_lens_between_two_bands) {
   CHECK(std::fabs(lens * 180 / std::numbers::pi - 73.74) < 0.01);
   CHECK(w.draw(s));
   CHECK(w.screen.ops.size() == 2 && w.screen.ops[1].at.y == 444 && w.screen.ops[1].tint.a == 1);
+}
+
+TEST(a_smaller_view_has_a_border_until_the_level_is_over) {
+  Tape<cn::RtcwSpRecords> t(49);
+  t.begin();
+  t.tick();
+  Watch play(std::move(t.file));
+  play.next();
+  cl::DemoState s = play.demo.state;
+  Window w;
+  CHECK(w.draw(s));
+  const size_t whole = w.list.size();
+  w.screen.view_share = 60;
+  CHECK(w.screen.view_size() == 60);
+  CHECK(w.draw(s) && w.list.size() > whole);
+  s.intermission = true;
+  CHECK(w.draw(s));
+  CHECK(w.screen.view_size() == 100);
 }
 
 TEST(another_games_frame_is_left_to_the_shared_screen) {

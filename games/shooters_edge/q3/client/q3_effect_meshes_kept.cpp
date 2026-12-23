@@ -297,12 +297,14 @@ void Q3EffectMeshes::thrown(const Q3Scene& scene) {
         // The pieces app/corpse_burst.hpp throws a body (fewer than the room made way for).
         for (Q3Gib gib : q3_corpse_gibs(scene, e, now_ms_, chance(e.at, now_ms_))) {
           gib.burst = e.at;
+          gib.serial = ++gib_serial_;
           gibs_.push_back(gib);
           if (!on_.gibs) break;
         }
       } else if (!torn) {
         for (Q3Gib gib : q3_gibs_thrown(e.at, now_ms_, chance(e.at, now_ms_))) {
           gib.burst = e.at;
+          gib.serial = ++gib_serial_;
           gibs_.push_back(gib);
           if (!on_.gibs) break;  // the skull or the brain alone
         }
@@ -424,6 +426,19 @@ void Q3EffectMeshes::fall(const ge::brush::Map& map) {
     if (q3_gib_step(shell, world_.get(), now_ms_).lost) shell.ends_ms = now_ms_;
   }
   std::erase_if(shells_, [&](const Q3Gib& shell) { return now_ms_ >= shell.ends_ms; });
+}
+
+void Q3EffectMeshes::touches(std::vector<FigureBox>& out) const {
+  constexpr int kGibEntity = -2000000;  // no entity's number, a piece each under it
+  constexpr double kGibM = 0.12;
+  for (const Q3Gib& gib : gibs_) {
+    const ge::shooter::Vec3f p = q3_gib_shown(gib, now_ms_);
+    const float map[3] = {p.x, p.y, p.z};
+    double at[3];
+    ge::brush::to_engine(map, at);
+    out.push_back(
+        small_figure(kGibEntity - gib.serial % 1000000, at, kGibM, ge::water::Matter::flesh));
+  }
 }
 
 // THE BLOOD OF A BODY BURST APART IN QUAKE III ARENA'S MODERN LOOK (r_blood_gibs under r_blood;

@@ -66,6 +66,7 @@ const char* q3_gib_model(Q3GibPart part);
 
 struct Q3Gib {
   Q3GibPart part = Q3GibPart::skull;
+  int32_t serial = 0;  // its own number (client/world_things.hpp's touches), 1 the first thrown
   // The leg of its fall it is on: where and how fast (units a second) it set off, and when.
   ge::shooter::Vec3f from{}, speed{};
   int32_t since_ms = 0;

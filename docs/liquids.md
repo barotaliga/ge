@@ -254,6 +254,15 @@ toxic slime 1, the sludge 0.6, the gel 0.4, the mucus 0.3, the tar 0.12).
 - **What it sounds like** (`engine/water/acid_sound.hpp`). A bed of four layers off the same list: the
   pool's simmer, the hiss and fizz of what it eats, the boil under a fierce one. A bite as a thing goes
   in, spits and small bubbles over it, a wet burst for each dome. `acid-audition` meters it.
+- **What the classic games tell it** (`games/shooters_edge/client/acid_things.hpp`, one path live, in
+  a recording and on TV; the modern look only). Every figure drawn by a slime within 15 m of the eye
+  is measured where it stands (`figure_box.hpp`; a long lying body in runs along its length): walking
+  and limp bodies, thrown gibs, items, crates, shots in flight, each by its model's matter. Shots and
+  blasts are lines and points against the surface: the shared effects' (`acid_strikes.hpp`), and
+  Quake III's off its own scene (`q3/client/q3_strikes.hpp`). A thing through the surface opens a
+  crater and throws a crown, once; a shot keeps its key while it is drawn. The drops take the map's
+  light where they fly. One bed plays for the whole world off the nearest slime (`acid_ear.hpp`),
+  with a burst for each dome. Damage and rules are not touched.
 - **From under it** (`slime_under.wgsl`): a burning murk with clouds sliding past, shafts where the
   marbling overhead is thin, strings of bubbles, the lid rolling and bright, and a pale sting
   creeping in from the edges.
@@ -442,7 +451,8 @@ mispredict on every server).
 | `liquids` | picture | M30a | The share of a gale's input each liquid keeps by wavelength, the drift, the swim each gives (stroke speed, the scales, metres in 10 s), the damage over time at each immersion (lava's burns, the slimes' ticks), the radiant heat over a lava pool by height |
 | `gpu-lava` | picture | M30b | A lava pool in a quarry by day, at dusk and at night; the crust's cover from 15 to 97 %; the plates close up by day and night; the flow at four moments; the heat shimmer across the lake (off, on, a moment later); three stones breaking the crust at four moments; the view from under the level; both lavas; the glow table |
 | `se-burn` | scenario | M30j | Start's lava pit and e1m1's slime pool from the bank: the air off and on and a tenth of a second on; a player waist deep in each and then out, at six moments and as a film; its levels as drawn; the `liquid` and `particles` passes' GPU cost with the air off, on, the haze alone, the gas alone and stirred by a burning body; the levels of the CPU half alone |
-| `se-wade` | scenario | M30k | Water, slime and lava waded through, from above (the CPU twin), the furrow closing at each viscosity; on real maps a player walking through the lava and the slime with `r_wade` off and on, a film and the pass's cost |
+| `se-wade` | scenario | M30k | Water, slime and lava waded through, from above (the CPU twin), the furrow closing at each viscosity; on real maps a player walking through the lava and the slime with `r_wade` off and on, a film and the pass's cost; with `--things=<map>` an armour, a gib and a body let fall into the map's slime, a rail through it and a rocket on it, filmed with their sound |
+| `se-q3-slime` | picture | M130 | The same cast in a Quake III map's slime, drawn by the game's own things (`--basedir`, the player's own files; nothing without) |
 | `gpu-slime` | picture | M30c, M130 | The five slimes from the rim and close up; the toxic slime glowing by day, at dusk and at night; the gel seen into; one gale over three slimes; three crags mirrored in the tar, reflections off and on; the toxic slime and the gel from under the level; a body dropped in the acid, standing in it, and gone |
 | `acid-audition` | sound | M130 | The acid heard: its one-shots, bursts near and far, and a body going in, standing and leaving, metered and written as WAV |
 

@@ -6,6 +6,8 @@
 // ge:test tests/rtcw_save_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_save.hpp"
 
+#include <cstdlib>
+
 #include <utility>
 
 #include "gen3/oob.hpp"
@@ -83,12 +85,15 @@ bool rtcw_save_now(const RtcwGameRules& r, int64_t saved_unix, std::vector<uint8
   meta.game_version = kRtcwSaveVersion;
   meta.place = r.level.message;
   meta.play_s = (mission.play_ms + r.game.level_time - mission.aged_at) / kMsPerSecond;
-  // What a menu's list shows of it: the level and how long it was played.
+  // What a menu's list shows of it: the mission (its picture is found by it,
+  // rtcw_menu.cpp), the level and how long it was played.
   constexpr int kMinute = 60;
   const auto played = int(meta.play_s);
   const std::string seconds = std::to_string(played % kMinute);
-  meta.title = r.set.map_name + ", " + std::to_string(played / kMinute) +
-               (seconds.size() < 2 ? ":0" : ":") + seconds;
+  const std::string episode = rtcw_episode(r);
+  meta.title = "Mission " + std::to_string(std::atoi(episode.c_str()) + 1) + ": " + r.set.map_name +
+               ", " + std::to_string(played / kMinute) + (seconds.size() < 2 ? ":0" : ":") +
+               seconds;
   meta.saved_unix = saved_unix;
   save::FileWriter f(out, meta);
   f.put(kHead, 0, kChunkVersion,
@@ -96,7 +101,7 @@ bool rtcw_save_now(const RtcwGameRules& r, int64_t saved_unix, std::vector<uint8
                      .skill = r.set.skill,
                      .level_ms = r.game.level_time,
                      .health = r.game.clients[0].stats[gc::kRtcwStatHealth],
-                     .episode = rtcw_episode(r)});
+                     .episode = episode});
   f.put(kLevel, 0, kChunkVersion, r);
   return f.finish(&error);
 }

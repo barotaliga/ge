@@ -192,10 +192,15 @@ ge::brush::app::DynamicLight things_light(const ge::brush::app::MovingLight& lig
 std::span<const ge::brush::app::DynamicLight> begin_materials_over(
     WorldMaterials& w, const ge::brush::Map& map, const ge::brush::app::MaterialView& eye,
     const FxFrame* fx);
-// The figures of the frame begun (ThingsCaster with an entity: alive or limp) whose box's centre
-// `near` keeps (world m; world_models.hpp's figure_boxes), their boxes appended to `out` (world m).
+// The figures of the frame last begun (ThingsCaster with an entity: alive or limp), its items and
+// shots (`thing`) and what else it says touches a liquid (ThingsDrawn::touches), those `near`
+// keeps (world m; world_models.hpp's figure_boxes), their boxes appended to `out` (world m), by
+// the entities' numbers as the models have them (from 1). Good until the next frame is begun.
 void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, const double at[3]),
                        const void* ctx, std::vector<FigureBox>& out);
+// The shots and blasts of the frame last begun that a slime meets (ThingsDrawn::strikes), good
+// until the next one is.
+std::span<const LiquidStrike> materials_strikes(const WorldMaterials& w);
 // The things of the frame begun that throw a shadow (ThingsCaster: a figure, alive or limp),
 // added to the moving casters (bsp_draw.hpp's `set_shadow_casters`: world m, nine floats a
 // triangle, a box each) when within `reach_m` of `eye_m`.
