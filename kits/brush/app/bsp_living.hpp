@@ -70,6 +70,8 @@ struct BspLiving {
   std::vector<MoverRoom> rooms;              // each brush model's, by its number
   double eye[3] = {0, 0, 0};                 // this frame's
   std::vector<std::array<double, 6>> boxes;  // each brush model's middle and half size, at rest
+  std::vector<uint8_t> door;                 // and whether it stops light as its box would
+  std::vector<render::RelightDoor> doors;    // the boxes of those, this frame
   std::vector<render::RelightFigure> figures;  // this frame's: the brush models, then the rest
   double last_s = -1;                          // the last frame's clock
   float share = 1;  // how far a carried light moves toward what was worked out, this frame

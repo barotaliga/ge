@@ -583,6 +583,46 @@ TEST(a_wide_lamp_behind_a_wall_does_not_leak_past_its_foot) {
   CHECK(reached == 0);
 }
 
+// A door that stands open to light (Scene::tri_open): its face is lit as any wall's, the floor
+// behind it as if it were not there. A lid flush with the floor shares its tiles.
+TEST(a_face_that_stops_no_light_takes_it_and_shades_nothing) {
+  const auto at = [](const b::Scene& s, const rl::Field& f, uint32_t tri, double x, double y) {
+    const double p[3] = {x, y, 0.5};
+    float out[3];
+    rl::field_light(f, s, tri, p, nullptr, out);
+    return out[0];
+  };
+  const b::Scene bare = room();
+  const rl::Field plain = rl::build_field(bare, lamps_alone());
+
+  b::Scene door = room();
+  const float foot[3] = {0.4f, 0, -4}, up[3] = {0, 3.9f, 0}, z[3] = {0, 0, 8};
+  const auto face = static_cast<uint32_t>(door.triangles());
+  quad(door, foot, z, up);
+  door.tri_open.assign(door.triangles(), 0);
+  door.tri_open[face] = door.tri_open[face + 1] = 1;
+  const rl::Field lit = rl::build_field(door, lamps_alone());
+  const uint32_t floor = floor_under(b::build_bvh(bare), 3.5, 0.5);
+  CHECK(at(bare, plain, floor, 3.5, 0) > 0.1f);
+  CHECK(near(at(door, lit, floor, 3.5, 0), at(bare, plain, floor, 3.5, 0), 1e-4));
+  CHECK(std::max(at(door, lit, face, 0.4, 2), at(door, lit, face + 1, 0.4, 2)) > 0.5f);
+  door.tri_open.clear();
+  CHECK(at(door, rl::build_field(door, lamps_alone()), floor, 3.5, 0) < 0.01f);
+
+  // The floor's first metre is the lid: where it meets the rest nothing shows.
+  b::Scene lid = room();
+  for (size_t v = 0; v < 4; v++) lid.positions[v * 3] = std::max(lid.positions[v * 3], -3.0f);
+  const float lo[3] = {-4, 0, -4}, wide[3] = {1, 0, 0};
+  const auto top = static_cast<uint32_t>(lid.triangles());
+  quad(lid, lo, z, wide);
+  lid.tri_open.assign(lid.triangles(), 0);
+  lid.tri_open[top] = lid.tri_open[top + 1] = 1;
+  const rl::Field over = rl::build_field(lid, lamps_alone());
+  CHECK(over.tri_sheet[top] == over.tri_sheet[0]);
+  CHECK(at(lid, over, 0, -2.999, 0) > 0.5f);
+  CHECK(near(at(lid, over, top, -3.001, 0), at(lid, over, 0, -2.999, 0), 5e-3));
+}
+
 // A pixel on a face's rim is asked at its middle, which may lie a hair past the rim and so past the
 // face's last tile: it is lit as the rim is.
 TEST(a_hair_past_a_face_reads_its_last_tile) {
