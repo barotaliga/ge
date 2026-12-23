@@ -227,7 +227,8 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   r.links = upload(device, "relight.links", links.data(), links.size() * 4);
   // Made zeroed: no guest, no change of the bounce.
   const uint32_t kept_words = r.settings.max_guest_tiles * kPageSide * kPageSide;
-  r.live = make_buffer(device, "relight.live", (uint64_t{r.tiles} + r.nodes) * 8 + kept_words * 4,
+  r.live = make_buffer(device, "relight.live",
+                       (uint64_t{r.tiles} + r.nodes) * 8 + uint64_t{kept_words} * 4,
                        BU::Storage | BU::CopySrc);
   r.means = make_buffer(device, "relight.means", uint64_t{r.tiles} * 16 + 16, BU::Storage);
   r.sent = make_buffer(device, "relight.sent", (uint64_t{r.tiles} + r.glows.size()) * 8 + 16,
