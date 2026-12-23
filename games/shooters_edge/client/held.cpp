@@ -328,6 +328,15 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
     in.fire_frame = s.own_shot_frame;
   }
   h.own_shots = s.own_shots;
+  // Our own weapons in the game's place (own_held.hpp) play their own fire: a shot is the game's
+  // firing run beginning, and for a gun that fires while the trigger is held, each frame of it.
+  if (!h.hand.at_eye && now_frame != h.last_frame && h.last_frame >= 0 && now_frame != 0 &&
+      s.own_shots <= 0 && !in.dead && in.weapon == game) {
+    const bool runs = game == view::Weapon::nailgun || game == view::Weapon::heavy_nailgun ||
+                      game == view::Weapon::beam_gun;
+    in.fired = runs || h.last_frame == 0 || now_frame < h.last_frame;
+  }
+  h.last_frame = now_frame;
   // A whole view model (Quake II's: its frame 0 the bottom of its raise, out of sight) is drawn
   // from the frames sent from the start.
   const auto shown = static_cast<size_t>(game);
