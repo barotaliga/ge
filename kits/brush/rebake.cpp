@@ -41,7 +41,7 @@ uint32_t pack_rgb9e5(const float rgb[3]) {
   if (!(c[2] == c[2])) c[2] = 0;
   const double most = std::max(c[0], std::max(c[1], c[2]));
   int e = 0;
-  std::frexp(most, &e);  // most = m 2^e, m in [0.5, 1): floor(log2 most) = e - 1
+  static_cast<void>(std::frexp(most, &e));  // most = m 2^e, m in [0.5, 1): floor(log2 most) = e - 1
   int shared = most > 0 ? std::max(-16, e - 1) + 16 : 0;
   double denom = std::ldexp(1.0, shared - 15 - 9);
   if (std::floor(most / denom + 0.5) >= 512) {
