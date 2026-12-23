@@ -383,7 +383,8 @@ void rtcw_campaign_player_spawns(RtcwGame& game, RtcwCampaign& campaign);
 void rtcw_campaign_player_starts(const RtcwGame& game, RtcwCampaign& campaign);
 
 // One frame of the campaign at `game.level_time`.
-void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign);
+// `steps`: where each step a match's scripts come to is written, a line each (null: nowhere).
+void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign, std::string* steps = nullptr);
 
 // After the move of the client in `slot` (the player or a character) touched `touched` (its
 // move's touches): touched characters see it and may make way, touched brush movers it is to

@@ -25,17 +25,23 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 namespace shooters_edge::server {
 
 struct RtcwGameRules;
+struct RtcwSpot;
 
 // The round is lost and won: its end is shown from the next frame on.
-void rtcw_match_end_round(RtcwGameRules& r);
+// `why` is the match's log's word for it.
+void rtcw_match_end_round(RtcwGameRules& r, std::string_view why = "Match over.");
 // Whether the end is being shown.
 bool rtcw_match_at_end(const RtcwGameRules& r);
 // The player in `slot` set before the end's camera.
+// Where the map is looked at from by those who watch while it is fought: the camera that is
+// neither side's, else the end's; null when the map has none.
+const RtcwSpot* rtcw_match_view(const RtcwGameRules& r);
 void rtcw_match_show_end(RtcwGameRules& r, int32_t slot);
 // The players in the order the scoreboard lists them.
 std::vector<int> rtcw_match_ranks(const RtcwGameRules& r);
