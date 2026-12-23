@@ -29,6 +29,9 @@
 //   their name, `-*gamedir=fortress` hides one game; net/server_list.hpp's `parse_info_filter`),
 //   a word it cannot read said in the footer. The title row says which are on and how many
 //   servers they hide; a list they empty says so, not "no servers found".
+// - THE GAME'S OWN FILTERS (`set_filters`; none unless the game hands some in): the engine's
+//   (browser/game_filter.hpp), each on a word the servers answer with, kept in the game's own
+//   setting. The keys 1 to 9 step them in order; the title row says and counts them with the rest.
 // - THE COLUMNS (`sb_show*`, `sb_status`) and THE SORT (`sb_sortservers`): servers_page.cpp.
 // - ROUTES (`sb_findroutes` 1): once the refresh is done, each forwarder listed is asked for the
 //   servers it reaches (engine/forward/routes.hpp, 10 a second, 3 tries, 1 s apart), and the PING
@@ -50,7 +53,7 @@
 // ge:keywords filter sb_hidefull sb_hideempty sb_mode sb_maxping hide-full hide-empty
 // ge:keywords sb_hidenotempty sb_hidedead sb_hidehighping sb_pinglimit sb_info_filter sb_status
 // ge:keywords sb_showaddress sb_showping sb_showgamedir sb_showmap sb_showplayers sb_showfraglimit
-// ge:keywords sb_showtimelimit sb_sortservers master-cache
+// ge:keywords sb_showtimelimit sb_sortservers master-cache game-filter filter-set set_filters
 // ge:keywords sb_liveupdate sb_autohide sb_autoupdate columns
 // ge:keywords sb_findroutes connectbr observebr cl_proxyaddr routes
 // ge:skill ui net
@@ -65,6 +68,7 @@
 #include <string_view>
 #include <vector>
 
+#include "browser/game_filter.hpp"
 #include "forward/routes.hpp"
 #include "net/directory.hpp"
 #include "net/http_fetch.hpp"
@@ -99,11 +103,13 @@ enum class ServersPress : uint8_t {
   mode,
   ping,
   specify,
-  create
+  create,
+  filter  // the game's own filter `ServersButton::filter`
 };
 struct ServersButton {
   ge::ui::Rect box;
   ServersPress press = ServersPress::leave;
+  int filter = -1;  // for ServersPress::filter: the filter's place in `filters()`, from 0
 };
 
 class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by subject
@@ -125,6 +131,9 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   void add_cvars(ge::console::Console& con);
   void set_query(const ge::net::ServerQuery& q) { query_ = q; }
   bool has_query() const { return query_.status != nullptr; }
+  // The game's own filters, in the order their keys 1 to 9 press them, in place of the last
+  // game's; an empty list takes them away.
+  void set_filters(std::vector<ge::browser::GameFilter> filters);
   // The game's forwarders' protocol (forward/routes.hpp), for `sb_findroutes`.
   void set_routes(const ge::forward::RouteQuery& q) { route_query_ = q; }
   // A transport of the caller's for the forwarders' asks (a lab's), in place of a socket of its
@@ -210,12 +219,19 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   // The filters as the title row words them ("" none on), and the answered servers they hide.
   std::string filter_words() const;
   int hidden() const { return hidden_; }
+  // The game's own filters, and what the one at `index` (from 0) says while it hides servers
+  // ("NO FRIENDLY FIRE"); "" while every server shows, or for no such filter.
+  const std::vector<ge::browser::GameFilter>& filters() const { return marks_.filters; }
+  std::string filter_words(int index) const { return marks_.words(index, con_); }
   const ge::net::ServerFilter& filter() const { return filter_; }
 
  private:
   void refresh();
   void build_rows();
   bool filter_key(char letter);
+  // The filters' keys as a line names them: `shared`, then `mark` and the game's ("1-3").
+  std::string filter_keys(std::string_view shared, std::string_view mark) const;
+  void rebuild_on_selected();  // the rows again, the selection kept on its server
   void sort_step(int dir);
   bool sorted_by(ge::net::ServerColumn c) const;
   int effective_ping() const;  // sb_maxping, or sb_pinglimit when sb_hidehighping is lower
@@ -299,6 +315,7 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   bool told_done_ = true;                // this refresh's f_sbrefreshdone run
   ge::console::Console* con_ = nullptr;  // the filter keys set the cvars through it
   ge::net::ServerFilter filter_;
+  ge::browser::FilterSet marks_;  // the game's own filters
   int hidden_ = 0;
   // Lists of servers on the web (`sb_masters` words `http://...`; `+http://...` the binary list
   // of 6-byte records, `+<n>http://...` of n-byte records), fetched at each refresh.

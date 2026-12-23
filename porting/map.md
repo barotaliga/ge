@@ -154,6 +154,7 @@ the row when the file moves.
 | `games/shooters_edge/rtcw/client/rtcw_grounds.cpp` | `rtcw/RTCW-MP/src/cgame/cg_predict.c` | CG_TouchTriggerPrediction's objective grounds and the text they show |
 | `games/shooters_edge/rtcw/client/rtcw_gun_voices.cpp` | `rtcw/RTCW-SP/src/cgame/cg_flamethrower.c`, `cg_weapons.c` | the sounds of CG_FireFlameChunks and CG_UpdateFlamethrowerSounds, the Venom's barrels and the tesla's zaps |
 | `games/shooters_edge/rtcw/client/rtcw_held.cpp` | `rtcw/RTCW-SP/src/cgame/cg_weapons.c` | CG_ParseWeaponConfig CG_RegisterWeapon CG_WeaponAnimation CG_GetPartFramesFromWeap CG_CalculateWeaponPosition CG_AddPlayerWeapon CG_AddPlayerFoot CG_AddViewWeapon |
+| `games/shooters_edge/rtcw/client/rtcw_loops_heard.cpp` | `rtcw/RTCW-SP/src/client/snd_dma.c`, `src/cgame/cg_ents.c` | how far S_AddLoopSounds lets a loop carry, a speaker's own range in CG_EntityEffects; alike loops summed is ours |
 | `games/shooters_edge/rtcw/client/rtcw_match_loading.cpp` | `rtcw/RTCW-MP/src/ui/ui_main.c`, `RTCW-MP/src/cgame/cg_info.c` | UI_DrawConnectScreen, CG_DrawInformation: the level's picture |
 | `games/shooters_edge/rtcw/client/rtcw_match_screen.cpp` | `rtcw/RTCW-MP/src/cgame/cg_draw.c`, `cg_consolecmds.c` | the crosshair's player, +scores, when scores are asked for |
 | `games/shooters_edge/rtcw/client/rtcw_match_window.cpp` | `rtcw/RTCW-MP/src/cgame/cg_consolecmds.c`, `cg_servercmds.c` | OpenLimboMenu mp_QuickMessage VoiceChat LimboMessage |

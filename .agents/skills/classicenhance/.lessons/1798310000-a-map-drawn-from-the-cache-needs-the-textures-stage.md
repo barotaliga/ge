@@ -9,7 +9,7 @@ The `enhance` lab's map views (`map-<name>`) put a map's own textures beside the
 same starts the `bsp` lab looks from (brush's `start_eyes`). On a local pack, `find_cache` finds
 a cache with only the pictures stage too, but `cached_texture` then finds nothing, and both halves
 come out the same. Before drawing, run the textures stage into the same root:
-`classicenhance run <id1> --cache=<root> --only=textures --upscaler=kernel --device=cpu`. Each
+`classicenhance run <id1> --cache=<root> --only=textures`. Each
 view's metric `map-<name>.from-cache` counts the textures that came from the cache. It should be
 near `.textures`; only the sky's and the liquids' stay the pack's.
 

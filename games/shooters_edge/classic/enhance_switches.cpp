@@ -9,8 +9,6 @@
 #include <string>
 #include <utility>
 
-#include "shooters_edge/classic/classic_mode.hpp"
-
 namespace ge::classic {
 
 using S = Switches;
@@ -219,24 +217,6 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
     spec.overlap = engine_has ? console::Overlap::same : overlap;
     cvars.bind(spec, &(values->*s.field));
   }
-  // Who made the enhanced textures it draws (enhance/upscalers.hpp): moot with them off.
-  const std::string shown = std::to_string(kDefaultUpscaler);  // the spec only looks at it
-  console::CvarSpec upscaler;
-  upscaler.name = "r_upscaler";
-  upscaler.fallback = shown;
-  upscaler.flags = console::kArchive;
-  upscaler.help =
-      "Who draws the enhanced textures large. After choosing one for the first time, type enhance "
-      "once to make its textures from your game's files; from then on the setting swaps them at "
-      "once.";
-  upscaler.kind = console::CvarKind::integer;
-  upscaler.min = 0;
-  upscaler.max = kUpscalerCount - 1;
-  upscaler.values =
-      "0: the edge-following kernel, the quickest to make; 1: the trained network (the default); "
-      "2: the walls and floors drawn anew from their shapes and materials, the rest as at 1";
-  upscaler.overlap = overlap;
-  classic_mode(cvars.bind(upscaler, &values->upscaler));
   // What a player reads next after each of these (the Related line in their help).
   constexpr std::pair<const char*, const char*> kRelated[] = {
       {"r_burning", "r_fumes r_heathaze r_wade"},
@@ -253,10 +233,9 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
       {"r_respawns", "r_itempulse"},
       {"r_shells", "r_hits"},
       {"r_wind", "r_flames r_bonfires"},
-      {"scr_upscale", "r_upscaler s_upscale"},
+      {"scr_upscale", "r_textures_upscale s_upscale"},
       {"r_bonfires", "r_flames r_wind"},
       {"r_relief", "r_parallax r_textures_upscale"},
-      {"r_upscaler", "r_textures_upscale scr_upscale"},
       {"s_upscale", "scr_upscale r_textures_upscale"},
       {"r_beams", "cl_fakeshaft"},
       {"r_explosions", "r_trails"},
@@ -264,7 +243,7 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
       {"r_teleports", "r_teleports_lit r_teleports_view r_warps"},
       {"r_teleports_lit", "r_teleports"},
       {"r_teleports_view", "r_teleports"},
-      {"r_textures_upscale", "r_relief r_parallax r_upscaler"},
+      {"r_textures_upscale", "r_relief r_parallax scr_upscale"},
       {"r_clouds", "r_fog"},
       {"r_fog", "r_clouds r_fog_areas"},
       {"r_fog_areas", "r_fog r_heathaze"},

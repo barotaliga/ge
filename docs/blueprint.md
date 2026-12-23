@@ -63,8 +63,8 @@ writes `wall_albedo.png`, `wall_normal.png`, `wall_orm.png` and `wall_height.png
 `ge texture bake` writes its own ([`textures.md`](textures.md) § The maps). Without `--material` the
 file's name is read (`GRASS1_2`, `metal5_4`), and a name that says nothing leaves it to the picture.
 
-In Quake, Quake II and Quake III: `r_upscaler 2` draws the walls and floors by it, once `enhance` has
-made them ([`classic-enhance.md`](classic-enhance.md) § The choice of upscaler).
+The classic games are enhanced by it alone: their walls, skies, liquids, skins, sprites and 2D
+pictures ([`classic-enhance.md`](classic-enhance.md) § The texture enhancer).
 
 In code: `planes_of` (`maps.hpp`) reads RGBA8, `grow` (`draw.hpp`) does the work, `pack` gives RGBA8
 maps back. `GrowOptions::delight` takes the painted light out of the colour map, for a renderer

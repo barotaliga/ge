@@ -1,23 +1,17 @@
-// Every classic-enhance effect a switch (games/shooters_edge/classic/enhance_switches.hpp; the
-// bakes, games/shooters_edge/classicenhance/switches.hpp): the catalog's ids are unique and each
-// names a field of its own; every group has switches and every switch a group; the cvars are named
-// by the ids, archived, at the catalog's defaults, and writing one writes the value; the
-// choice of upscaler is one number, a row for each value, and reaches the pipeline's options.
+// Every classic-enhance effect a switch (games/shooters_edge/classic/enhance_switches.hpp): the
+// catalog's ids are unique and each names a field of its own; every group has switches and every
+// switch a group; the cvars are named by the ids, archived, at the catalog's defaults, and writing
+// one writes the value.
 //
-// ge:summary Tests the classic-enhance switches' catalog, their cvars and their bake options
-// ge:keywords test classicenhance switches catalog cvar toggle bake options defaults
+// ge:summary Tests the classic-enhance switches' catalog and their cvars
+// ge:keywords test classicenhance switches catalog cvar toggle defaults
 // ge:skill classicenhance testing
-#include <cstdint>
-#include <iterator>
 #include <set>
 #include <string>
 
 #include "check.hpp"
 #include "console/cvar.hpp"
-#include "shooters_edge/classicenhance/switches.hpp"
-#include "shooters_edge/classicenhance/upscaler.hpp"
-
-namespace ce = ge::classicenhance;
+#include "shooters_edge/classic/enhance_switches.hpp"
 
 TEST(every_switch_has_its_own_id_field_and_group) {
   std::set<std::string_view> ids;
@@ -34,9 +28,8 @@ TEST(every_switch_has_its_own_id_field_and_group) {
     CHECK_MSG(grouped, std::string(s.id) + "'s group is not in kSwitchGroups");
     CHECK(ge::classic::find_switch(s.id) == &s);
   }
-  // Every bool of Switches is in the catalog: what is left is the upscaler's number and padding.
-  const size_t rest = sizeof(ge::classic::Switches) - ge::classic::kSwitchCount * sizeof(bool);
-  CHECK(rest >= sizeof(int32_t) && rest < 2 * sizeof(int32_t));
+  // Every bool of Switches is in the catalog.
+  CHECK(sizeof(ge::classic::Switches) == ge::classic::kSwitchCount * sizeof(bool));
   for (size_t g = 0; g < ge::classic::kSwitchGroupCount; g++) {
     int n = 0;
     for (const ge::classic::SwitchSpec& s : ge::classic::switches())
@@ -70,40 +63,4 @@ TEST(each_switch_is_an_archived_cvar_that_writes_its_value) {
   CHECK(cvars.set("r_models_smooth", "0", ge::console::Source::local) ==
         ge::console::SetResult::changed);
   CHECK(!values.smooth);
-}
-
-TEST(the_upscaler_is_one_setting_with_a_row_for_every_choice) {
-  ge::console::Cvars cvars;
-  ge::classic::Switches values;
-  ge::classic::bind_switches(cvars, &values);
-  const ge::console::Cvar* c = cvars.find("r_upscaler");
-  CHECK(c != nullptr);
-  if (c == nullptr) return;
-  CHECK(c->kind == ge::console::CvarKind::integer && (c->flags & ge::console::kArchive) != 0);
-  CHECK(values.upscaler == 1 && c->value == "1");  // the trained network, as it always was
-  CHECK(int32_t(std::size(ge::classic::kUpscalers)) == ge::classic::kUpscalerCount);
-  for (int32_t v = 0; v < ge::classic::kUpscalerCount; v++) {
-    const ge::classic::UpscalerRow& row = ge::classic::upscaler_row(v);
-    CHECK(row.value == v && ge::classic::find_upscaler(row.word) == &row);
-    CHECK_MSG(c->values.find(std::to_string(v) + ": ") != std::string::npos,
-              "r_upscaler's words leave out " + std::to_string(v));
-  }
-  cvars.set("r_upscaler", "2", ge::console::Source::local);
-  CHECK(values.upscaler == 2);
-}
-
-TEST(the_upscaler_reaches_the_pipeline_options) {
-  ge::classic::Switches values;
-  ce::RunOptions opts;
-  ce::apply_bakes(values, &opts);
-  CHECK(opts.cached_network == ce::kUpscalerWeights.sha256);  // the cache's weights, when there
-  CHECK(!ge::classic::draws_apart(ge::classic::upscaler_row(opts.upscaler)));
-  values.upscaler = 2;  // the walls apart, the rest by the network still
-  ce::apply_bakes(values, &opts);
-  CHECK(opts.cached_network == ce::kUpscalerWeights.sha256);
-  CHECK(ge::classic::draws_apart(ge::classic::upscaler_row(opts.upscaler)));
-  values.upscaler = 0;
-  ce::apply_bakes(values, &opts);
-  CHECK(opts.textures.network == nullptr);
-  CHECK(opts.cached_network.empty());
 }

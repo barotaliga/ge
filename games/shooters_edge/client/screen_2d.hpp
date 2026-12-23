@@ -41,6 +41,9 @@ struct Screen2D {
   // scr_timegraph each frame's time in ms; scr_debuggraph the graph drawn though nothing feeds it;
   // its height, units a millisecond and lift are fixed.
   bool time_graph = false, debug_graph = false;
+  // scr_greeting: a joined server's name and greeting over a loading page with no picture of its
+  // game's (join_greeting.hpp); off until asked for, and never in classic mode.
+  bool greeting = false;
   static constexpr int graph_height = 32;
   static constexpr double graph_scale = 1, graph_shift = 0;
   // The world of the frame watched, kept up to date by the window (null: none read): a game's
@@ -51,8 +54,8 @@ struct Screen2D {
   const JoinedRecord* joined_record = nullptr;
 };
 
-// scr_draw2d, scr_timegraph and scr_debuggraph bound to `s` (which must outlive `v`), with Quake's
-// spelling r_timegraph and QuakeWorld's r_drawhud.
+// scr_draw2d, scr_greeting, scr_timegraph and scr_debuggraph bound to `s` (which must outlive `v`),
+// with Quake's spelling r_timegraph and QuakeWorld's r_drawhud.
 void add_screen_2d_cvars(ge::console::Cvars& v, Screen2D& s);
 
 // The graph's samples and the time the last one was taken at (-1: none yet).

@@ -12,7 +12,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <deque>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,6 +26,8 @@
 #include "shooters_edge/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
+#include "shooters_edge/rtcw/client/rtcw_loops_heard.hpp"
+#include "shooters_edge/rtcw/client/rtcw_sound_scripts.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -190,6 +194,67 @@ TEST(what_drawn_effects_tell_is_heard_with_the_next_snapshot) {
   w.next();
   CHECK(heard(s, "world/block.wav") == 0);
   CHECK(cl::rtcw_demo_view(s)->to_server.empty());
+}
+
+// The slot past the snapshot's entities that plays `name`; null: none.
+const cl::DemoEntity* lasts(const cl::DemoState& s, std::string_view name) {
+  for (size_t n = size_t(gc::kRtcwMaxEntities); n < s.entities.size(); ++n) {
+    const cl::DemoEntity& e = s.entities[n];
+    if (e.present && e.loop > 0 && s.sounds[size_t(e.loop)] == name) return &e;
+  }
+  return nullptr;
+}
+
+// How loud it is at the ear, 1 as loud as a loop gets.
+float loudness(const cl::DemoState& s, std::string_view name) {
+  const cl::DemoEntity* e = lasts(s, name);
+  return e == nullptr ? 0 : float(e->loop_volume) / (255 * cl::kRtcwLoopLoudest);
+}
+
+TEST(what_lasts_carries_as_far_as_the_level_says_from_the_middle_of_what_moves) {
+  constexpr size_t kSounds = 288;
+  auto files = std::make_shared<cl::RtcwPlayFiles>();
+  std::string why;
+  const auto open = [](const std::string& name, std::string& text) {
+    if (name.ends_with("filelist.txt")) text = "all.sounds";
+    if (name.ends_with("all.sounds")) text = "doorDrone\n{\n\tsound sound/world/drone.wav\n}\n";
+    return !text.empty();
+  };
+  CHECK_MSG(cl::read_rtcw_sound_book(open, &files->sounds, &why), why);
+  cl::rtcw_play_files(files);
+  auto map = std::make_shared<cl::RtcwPlayMap>();
+  map->middles.resize(8);
+  map->middles[7] = {705, 0, 0};
+  cl::rtcw_play_map(map);
+
+  Tape<cn::RtcwSpRecords> t(49);
+  t.game.strings[kSounds + 1] = "sound/world/fire.wav";
+  t.game.strings[kSounds + 2] = "sound/world/mill.wav";
+  t.game.strings[kSounds + 3] = "doorDrone";
+  const auto speaker = [](int32_t number, float x, int32_t sound, int32_t reach) {
+    cn::RtcwEntityState e;
+    e.number = number;
+    e.type = 7;
+    e.pos.base[0] = x;
+    e.loop_sound = sound;
+    e.damage_flags = reach;
+    return e;
+  };
+  cn::RtcwEntityState door = crate(70, 0);
+  door.loop_sound = 3;
+  t.now.entities = {speaker(66, 705, 1, 0), speaker(67, 705, 2, 512), door};
+  t.begin();
+  t.tick();
+  Watch w(std::move(t.file));
+  w.next();
+  const cl::DemoState& s = w.demo.state;
+  CHECK_MSG(std::abs(loudness(s, "world/fire.wav") - 0.5F) < 0.01F,
+            std::to_string(loudness(s, "world/fire.wav")));
+  CHECK(loudness(s, "world/mill.wav") == 0);  // told to reach 512
+  CHECK(std::abs(loudness(s, "world/drone.wav") - 0.5F) < 0.01F);
+  CHECK(s.entities[66].loop == 0);  // heard once, from the slots past the snapshot's
+  cl::rtcw_play_map(nullptr);
+  cl::rtcw_play_files(nullptr);
 }
 
 TEST(the_servers_words_reach_the_hud_the_pages_and_the_lists) {
