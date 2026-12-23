@@ -54,6 +54,7 @@ struct Room {
 struct Fork {
   int plane = 0;  // oriented id; child[0] in front
   int child[2] = {0, 0};
+  int over = -1, over_side = 0;  // the fork it hangs under and which child it is there
 };
 int room_code(int room) { return -1 - room; }
 int code_room(int code) { return -1 - code; }
@@ -103,7 +104,7 @@ void rooms_of_leaves(const BotSpace& space, Work& k) {
   for (size_t n = 0; n < nodes.size(); ++n) {
     if (nodes[n].plane >= 0) {
       fork_of[n] = static_cast<int>(k.forks.size());
-      k.forks.push_back({nodes[n].plane * 2, {0, 0}});
+      k.forks.push_back({nodes[n].plane * 2, {0, 0}, -1, 0});
     } else if (space.presence[n] != 0 && !nodes[n].outside) {
       room_of[n] = static_cast<int>(k.rooms.size());
       Room r;
@@ -113,9 +114,25 @@ void rooms_of_leaves(const BotSpace& space, Work& k) {
     }
   }
   k.hung.assign(k.rooms.size(), {0, 0});
+  // An open leaf too thin to have kept a face (two cuts a hair apart): what lies beside it at its
+  // own fork stands for it, or a trace would meet a wall in the middle of a room.
+  const auto lost = [&](int n) {
+    const mapc::Node& leaf = nodes[static_cast<size_t>(n)];
+    return leaf.plane < 0 && !leaf.outside && leaf.contents != mapc::kSolid && leaf.portals.empty();
+  };
   const auto code_of = [&](int n, int fork, int side) {
+    while (nodes[static_cast<size_t>(n)].plane >= 0) {
+      const mapc::Node& cut = nodes[static_cast<size_t>(n)];
+      if (lost(cut.child[0]) == lost(cut.child[1])) break;
+      n = cut.child[lost(cut.child[0]) ? 1 : 0];
+    }
     const auto at = static_cast<size_t>(n);
-    if (nodes[at].plane >= 0) return fork_of[at];
+    if (nodes[at].plane >= 0) {
+      Fork& f = k.forks[static_cast<size_t>(fork_of[at])];
+      f.over = fork;
+      f.over_side = side;
+      return fork_of[at];
+    }
     if (room_of[at] < 0) return 0;
     k.hung[static_cast<size_t>(room_of[at])] = {fork, side};
     return room_code(room_of[at]);
@@ -123,6 +140,7 @@ void rooms_of_leaves(const BotSpace& space, Work& k) {
   k.forks[0].child[0] = code_of(space.tree.head, 0, 0);
   for (size_t n = 0; n < nodes.size(); ++n) {
     if (nodes[n].plane < 0) continue;
+    if (lost(nodes[n].child[0]) != lost(nodes[n].child[1])) continue;  // passed over
     for (int side = 0; side < 2; ++side) {
       Fork& f = k.forks[static_cast<size_t>(fork_of[n])];
       f.child[side] = code_of(nodes[n].child[side], fork_of[n], side);
@@ -168,12 +186,21 @@ struct CutCost {
   int score() const { return 100 - split - 2 * split_floors - 1000 * slivers; }
 };
 
-// The part of `plane` inside `room`.
+// The part of `plane` inside `room`, a room no join has made yet. Its panes bound it, and so do the
+// forks it hangs under: a side too thin to be a pane is on one of their planes.
 Winding inside(const Work& k, int room, const PlaneD& plane) {
-  Winding w = mapc::base_winding(plane);
-  for (const int p : k.rooms[static_cast<size_t>(room)].panes) {
-    w = mapc::clip_behind(w, mapc::flip(k.inward(p, room)), 0);
-    if (w.empty()) break;
+  Winding w = mapc::base_winding(plane), spare;
+  for (const int p : k.rooms[static_cast<size_t>(room)].panes)
+    if (!mapc::clip_in_place(&w, mapc::flip(k.inward(p, room)), 0, &spare)) return w;
+  auto [fork, side] = k.hung[static_cast<size_t>(room)];
+  while (fork > 0) {  // forks[0] only holds the top
+    const Fork& f = k.forks[static_cast<size_t>(fork)];
+    // Facing out of the room: a hair's play, as its corners are already on the planes beside it.
+    const PlaneD out = k.planes.oriented(side == 0 ? f.plane ^ 1 : f.plane);
+    const double play = mapc::nearly_parallel(out.n, plane.n) ? 0 : mapc::kOnEps;
+    if (!mapc::clip_in_place(&w, out, play, &spare)) return w;
+    side = f.over_side;
+    fork = f.over;
   }
   return w;
 }
@@ -278,7 +305,7 @@ void cut_room(Work& k, int room, int plane) {
   const std::vector<int> old = k.room(room).panes;
   for (const int p : old) {
     Winding front, back;
-    mapc::split_winding(k.pane(p).w, cut, kCutOn, &front, &back);
+    mapc::split_face(k.pane(p).w, k.inward(p, room), cut, kCutOn, &front, &back);
     if (mapc::tiny(front)) front.clear();
     if (mapc::tiny(back)) back.clear();
     const int at = k.pane(p).area[0] == room ? 0 : 1;
@@ -307,7 +334,7 @@ void cut_room(Work& k, int room, int plane) {
   // The tree: the room's place becomes a fork between the halves.
   const auto [fork, side] = k.hung[static_cast<size_t>(room)];
   const int fork_id = static_cast<int>(k.forks.size());
-  k.forks.push_back({plane, {room_code(halves[0]), room_code(halves[1])}});
+  k.forks.push_back({plane, {room_code(halves[0]), room_code(halves[1])}, fork, side});
   k.forks[static_cast<size_t>(fork)].child[side] = fork_id;
   k.hung.push_back({fork_id, 0});
   k.hung.push_back({fork_id, 1});
