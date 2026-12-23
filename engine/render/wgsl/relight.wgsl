@@ -36,9 +36,9 @@ struct RelightSum {
   specular: vec3f,
 }
 
-// A page's place in its atlas: `side` points a side, `row` pages a row; at `cell` 0..1 across it.
+// A page's place in its atlas: `side` points a side, 1 << `row` pages a row; at `cell` 0..1 across it.
 fn relight_page_uv(page: u32, side: f32, row: u32, cell: vec2f, inv_size: vec2f) -> vec2f {
-  let corner = vec2f(f32(page % row), f32(page / row)) * side;
+  let corner = vec2f(f32(page & ((1u << row) - 1u)), f32(page >> row)) * side;
   return (corner + 0.5 + cell * (side - 1.0)) * inv_size;
 }
 
@@ -215,11 +215,11 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
   var share_a = vec4f(1.0);
   var share_b = vec4f(1.0);
   if (partial_count > 0u) {
-    let uv = relight_page_uv(relight_book[rec + 5u], 9.0, relight.rows.x, cell, relight.sizes_a.xy);
+    let uv = relight_page_uv(relight_book[rec + 5u], 9.0, kRelightPageShift, cell, relight.sizes_a.xy);
     share_a = textureSampleLevel(relight_pages, relight_sampler, uv, 0.0);
   }
   if (partial_count > 4u) {
-    let uv = relight_page_uv(relight_book[rec + 6u], 9.0, relight.rows.x, cell, relight.sizes_a.xy);
+    let uv = relight_page_uv(relight_book[rec + 6u], 9.0, kRelightPageShift, cell, relight.sizes_a.xy);
     share_b = textureSampleLevel(relight_pages, relight_sampler, uv, 0.0);
   }
   for (var k = 0u; k < named; k++) {
@@ -241,7 +241,7 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
   // The guests: lamps that move, their view of this tile worked out as they go.
   if (relight.rows.w > 0u && relight_live[2u * t] != 0u) {
     let g = relight_live[2u * t + 1u];
-    let uv = relight_page_uv(g >> 16u, 9.0, relight.rows.x, cell, relight.sizes_b.xx * vec2f(1.0, relight.sizes_c.x));
+    let uv = relight_page_uv(g >> 16u, 9.0, kRelightPageShift, cell, relight.sizes_b.xx * vec2f(1.0, relight.sizes_c.x));
     let share = textureSampleLevel(relight_guest_pages, relight_sampler, uv, 0.0);
     for (var k = 0u; k < 4u; k++) {
       let who = (g >> (k * 4u)) & 15u;
@@ -251,7 +251,7 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
     }
   }
   // The rest: the light that bounced, the sky and what glows, coming mostly from `lean`.
-  let ruv = relight_page_uv(t, 5.0, relight.rows.y, cell, relight.sizes_a.zw);
+  let ruv = relight_page_uv(t, 5.0, kRelightRestShift, cell, relight.sizes_a.zw);
   var rest = textureSampleLevel(relight_rest, relight_sampler, ruv, 0.0).rgb;
   let lean = textureSampleLevel(relight_lean, relight_sampler, ruv, 0.0);
   if (relight.rows.z != 0u) {  // and what the lamps' changes and the guests add to it now

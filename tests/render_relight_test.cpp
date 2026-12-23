@@ -163,6 +163,40 @@ TEST(the_live_bounce_takes_a_lamp_away_and_a_guest_gives_it_back) {
   CHECK(d->errors.load() == 0u);
 }
 
+// A lamp put out goes round over the same number of half rounds however fast the frames come: at
+// 400 frames a second one frame in three runs one, at 100 each does, and the light ends the same
+// but for the last half round's rounding.
+TEST(fast_frames_share_the_live_bounce) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  CHECK(make(*d, w));
+  const auto rounds = [&](float level, double rate, int frames, std::vector<float>& ends) {
+    int ran = 0;
+    for (int f = 0; f < frames; f++) {
+      r::FrameUniforms seen{};
+      seen.time[0] = static_cast<float>(1 + f / rate);
+      ends = run(*d, w, level, {}, 1, &seen);
+      ran += w.relight.stats.bounce ? 1 : 0;
+    }
+    return ran;
+  };
+  std::vector<float> slow, fast;
+  CHECK(rounds(0.5f, 100, 60, slow) == 24);
+  rounds(1, 100, 60, fast);
+  CHECK(rounds(0.5f, 400, 30, fast) == 10);
+  rounds(1, 100, 60, fast);
+  CHECK(rounds(0.5f, 400, 90, fast) == 24);
+  double all = 0, apart = 0;
+  for (size_t i = 0; i < slow.size(); i++) {
+    all += std::fabs(double{slow[i]});
+    apart += std::fabs(double{slow[i]} - double{fast[i]});
+  }
+  CHECK(all > 0);
+  CHECK_MSG(apart < all * 0.01, "fast frames end " + std::to_string(apart / all) + " apart");
+  CHECK(d->errors.load() == 0u);
+}
+
 // The ceiling glows, and goes out: what is left in the corners is what a room gets whose ceiling
 // never did.
 TEST(what_glows_can_flicker) {

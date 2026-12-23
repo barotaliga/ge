@@ -135,7 +135,8 @@ struct Relight {
   std::vector<uint8_t> staged_info, staged_lamps;
   uint32_t tiles = 0, nodes = 0;
   uint32_t stamp = 0;
-  int bounce_left = 0;        // frames the bounce still runs after the last change
+  int bounce_left = 0;        // half rounds the bounce still runs after the last change
+  float bounce_at = 0;        // the frame clock at the last half round, s
   bool bounce_sends = false;  // this frame's half of a round: the tiles send, or the corners gather
   bool changed = false;
 };
