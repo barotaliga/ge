@@ -120,8 +120,8 @@ TEST(a_glowing_body_lights_its_surroundings_with_a_few_lamps_as_bright_as_its_fa
 TEST(the_bodys_uniform_is_laid_out_in_vec4s) {
   CHECK(sizeof(r::LiquidGpuBody) % 16 == 0);
   CHECK(sizeof(r::LiquidGpuBody) ==
-        size_t{17 + r::kLiquidBreaks + 2 * r::kLiquidStirs + r::kGlowEntries + 3 +
-               2 * r::kLiquidWades + 1 + r::kLiquidCoverWords / 4} *
+        size_t{18 + 2 * r::kLiquidStirs + r::kGlowEntries + 3 + 2 * r::kLiquidWades + 1 +
+               r::kLiquidCoverWords / 4 + r::kLiquidOthers + r::kLiquidOthers / 4} *
             16);
 }
 
@@ -175,7 +175,7 @@ TEST(a_lava_pool_glows_at_night) {
   }
   wgpu::BindGroup pg = r::post_group(d, post, targets.hdr_view);
   r::FrameRecorder rec;
-  rec.init(d, "test.timer", 9);
+  rec.init(d, "test.timer", 12);
   const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
 
   r::FrameView v;

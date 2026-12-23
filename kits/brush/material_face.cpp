@@ -266,6 +266,20 @@ std::optional<RunningPicture> running(const Layer& layer) {
   return pace >= kPace ? std::optional(r) : std::nullopt;
 }
 
+// How much of a stage's reflection shows, by the factor its colour is taken by: the alpha an
+// opaque `under` left in the frame counts, no other's.
+ReflectionShare share_of(const Stage& stage, const Stage& under) {
+  if (lays(under) != Lays::over || !lies_whole(under)) return ReflectionShare::whole;
+  if (stage.src == Factor::one_minus_dst_alpha) return ReflectionShare::by_clear;
+  return stage.src == Factor::dst_alpha ? ReflectionShare::by_solid : ReflectionShare::whole;
+}
+
+// The reflection's part at a texel whose first picture has this alpha.
+uint8_t part_of(ReflectionShare share, uint8_t alpha) {
+  if (share == ReflectionShare::whole) return 255;
+  return share == ReflectionShare::by_clear ? uint8_t(255 - alpha) : alpha;
+}
+
 // A picture read whole: its size and its bytes agree.
 bool read_whole(const FacePictures& pictures, std::string_view name, assets::Image* out) {
   return pictures(name, out) && out->width > 0 && out->height > 0 &&
@@ -490,6 +504,7 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files, bool f
     if (const Layer* layer = reflected_layer(stage)) {
       reflect_at = i;
       reflects(*layer);
+      f.reflection_share = share_of(stage, stage_at(base));
     }
   }
   bool multiplied_after = metal;
@@ -507,6 +522,7 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files, bool f
   if (!multiplied_after) {
     f.reflection.clear();
     f.reflection_lit = false;
+    f.reflection_share = ReflectionShare::whole;
     f.run = {};
     reflect_at = -1;
   }
@@ -678,6 +694,8 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
           const uint8_t* in = &from.rgba[(size_t(fy) * size_t(from.width) + size_t(fx)) * 4];
           const size_t at = (size_t(y) * size_t(img.width) + size_t(x)) * 4;
           // the reflection's: only the layers over it; the shine's: all but its own
+          if (reflects && !rest.empty() && first && face.reflection_share != ReflectionShare::whole)
+            for (size_t k = 0; k < 3; ++k) rest[at + k] = part_of(face.reflection_share, in[3]);
           if (reflects && !rest.empty() && layer.over_reflection)
             lay_over_reflection(layer, in, &rest[at]);
           // the shining picture lends only its alpha, which is how much of the highlight shows
@@ -697,6 +715,10 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
       first = false;
     }
     if (!first) img.rgba = std::move(made);
+  } else if (reflects && !rest.empty()) {
+    // one picture under the reflection: what its alpha gives of it
+    for (size_t i = 0; i < texels * 4; ++i)
+      if (i % 4 != 3) rest[i] = part_of(face.reflection_share, img.rgba[i | 3]);
   } else if (face.shine && !rest.empty()) {
     // its only picture is the shining one: its alpha alone
     for (size_t i = 0; i < texels; ++i)
