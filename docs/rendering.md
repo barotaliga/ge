@@ -2300,7 +2300,47 @@ distance, so it takes a fixed share (`sky`). It is read in `frame.wgsl`'s `local
 `local_fog_over`, for a premultiplied colour), before the fog in an area, so every material that
 calls `haze` fades alike; an additive glow, drawn as `haze(c) - haze(0)`, fades to black. The
 distance is the eye's to the point, not the depth along the view, so the fog does not slide as the
-view turns. With `density` 0 nothing reads it: the bits are the ones drawn without it.
+view turns. With `density` 0 nothing reads it: the bits are the ones drawn without it. `thick` (1)
+multiplies the density: 2 closes the fog at half the distance.
+
+### The living fog
+
+One colour is wrong nearly everywhere: grey in a dark hall, dark over a pool of lava, the same
+toward the sunset and away from it. **The living fog** (M138, `render/living_fog.hpp`,
+`FlatFog::live`) keeps how much of a surface is hidden to the bit of that law and changes what
+hides it: the light that lies in the air before it.
+
+- **The air of a map** (`relight/air.hpp`, `build_air`): once, after the living light's field, a grid of
+  1.6 m cells over the world. Each cell names the six lamps that matter there and the share of the
+  cell each one reaches (shadow rays), the light its walls send back, how much of the round is sky
+  and from where, and how far off its walls are, so a froxel by a wall never reads the room
+  behind it. 0.4 to 1.6 MB and 1 to 2 s for a classic map on four cores in a debug build. A lamp
+  hung far from every face is there to light a room and has nothing to see, so its near limit is
+  widened and no ball of light hangs in the fog.
+- **`airfog.sky`** (compute): the sky as drawn, clouds and all, read in 256 directions into two
+  lobes, 24 texels a side: a narrow one, so fog under a sunset is gold toward it, and a wide one.
+- **`airfog.guests`** (compute): which cells the moving lamps (rockets, flashes) see, by rays, only in the
+  cells they reach.
+- **`airfog.light`** (compute): 96 x 54 froxels, the slices growing with the distance. Each takes the
+  sky by how open its place is, the room's light, and every named lamp with a forward lobe, so a
+  lamp glows more when looked toward. One froxel in four is worked out a frame, one of each
+  square of four, the others carry what they had: a third of the cost, where picking them one by
+  one saved nothing (the lanes of a group all wait for the busy one). A lamp that flickers takes
+  the room's light in the fog with it. The guests' light is never carried over: a blast's glow
+  goes when the blast does.
+- **The gather** (same pass): along each column the mean light before each slice, weighted by the law, and
+  how much thicker than its mean the fog is (its banks: a slow drifting noise, `banks`, `bank_m`,
+  `drift`). A material reads those two at its own distance and works the law out itself, so no
+  slice shows. One slice more is the sky's: a ray that has been under the sky and then
+  crosses rock has left by the sky, and from there on it takes the sky's light, not that of the
+  rooms it passes over. The fog lies thick on the horizon and thin overhead.
+- **The read**: `flat_fog_seen` in `frame.wgsl`, one sample of the volume the fog in areas already
+  has (binding 11), so no material gained a texture. With `live` 0 nothing is dispatched.
+
+`tint` (0.6) is the share of the light the fog gives back: a white mist outshines a classic map's
+dark walls. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
+rocket in it; `--frames=12` times its passes. At 32 slices in the GPU-less container the fog is
+35 ms beside a wall pass of 71 ms at 640 x 360; it does not grow with the picture.
 
 ## Fog from the air
 
