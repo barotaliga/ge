@@ -986,10 +986,8 @@ void server_drop(ServerEnd<G>& end, int index, std::string_view reason) {
   }
   told += '"';
   server_command(end, -1, told);
-  if (slot.state != SlotState::active) {
-    slot.dropped_early = true;
-    slot.next_snapshot_ms = std::min(slot.next_snapshot_ms, end.now_ms);  // told at once
-  }
+  slot.dropped_early = slot.state != SlotState::active;
+  if (slot.dropped_early) slot.next_snapshot_ms = std::min(slot.next_snapshot_ms, end.now_ms);
   slot.state = SlotState::zombie;
   server_end_detail::event(end, EventKind::dropped, index, std::string(reason));
   std::string last = "disconnect \"";

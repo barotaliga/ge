@@ -2,7 +2,6 @@ Status: done
 Milestone: **A server that checks packs: a player's own spare packs do not put him out, and one put out reads why**: two faults of the third generation's kit
 Exit: our client with a pack the server does not list joins a checking server, ours and an original's, for Quake III Arena and Return to Castle Wolfenstein; the original's client put out by ours shows the server's words; held by `tests/shooters_edge_q3_remote_servers_test.cpp` and `tests/gen3_*_test.cpp`
 Labs: `se-rtcw-interop` (`--keep=1`), `se-q3-interop`
-Priority: 40
 
 **Built (2026-12-23).**
 
