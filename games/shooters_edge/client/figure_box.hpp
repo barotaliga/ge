@@ -4,14 +4,18 @@
 // lying half in it is eaten along the half that is.
 //
 // ge:summary A drawn figure's box, matter and lying pieces, for the liquids round it
+// ge:keywords figure-memo
 // ge:keywords figure-box figure_part measure_figure matter lying-body limp-body pieces liquid
 // ge:skill shooter render
 // ge:test tests/shooters_edge_acid_things_test.cpp
 #pragma once
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
+#include <vector>
 
 #include "water/contacts.hpp"
 
@@ -36,9 +40,31 @@ struct FigureBox {
   std::array<FigurePart, kFigureParts> part{};
 };
 
-// `box`'s bounds and pieces off the figure's points as drawn (world m, three floats a point).
-// False, `box` untouched, when there are none.
-bool measure_figure(std::span<const float> points, FigureBox& box);
+// `box`'s bounds and pieces off the figure's points as drawn (world m, three floats a point), each
+// weighing in the figure's length as often as `corners` (its triangles') names it, one named by
+// none left out; no corners: each once. False, `box` untouched, when there are none.
+bool measure_figure(std::span<const float> points, FigureBox& box,
+                    std::span<const uint32_t> corners = {});
+
+// THE BOXES KEPT: this frame's figures and how each stood (`now`), and the frame before's (`was`).
+// A figure standing exactly as it did has the box it had.
+struct FigureMemo {
+  struct Stand {
+    int entity = 0;
+    const void* kind = nullptr;              // the model it is drawn as
+    const float *a = nullptr, *b = nullptr;  // the frames it is between, `f` of the way
+    float f = 0;
+    std::array<float, 3> at{}, angles{};
+    bool operator==(const Stand&) const = default;
+  };
+  struct Kept {
+    Stand stand;
+    FigureBox box;
+  };
+  std::vector<Kept> was, now;
+  size_t next = 0;  // where in `was` the next is likeliest: figures come in the same order
+  const FigureBox* find(const Stand& s);
+};
 
 // A small thing at `at` (world m), `radius` m about it: a body's piece, a bolt.
 FigureBox small_figure(int entity, const double at[3], double radius, ge::water::Matter matter);

@@ -114,8 +114,18 @@ struct Node {
 };
 
 struct Link {
-  uint32_t tile;
-  float weight;  // the share of the corner's view the tile fills
+  uint32_t tile;  // past the last tile: Field::glows, from 0 again
+  float weight;   // the share of the corner's view it fills
+};
+
+inline constexpr double kGlowPiece = 4;  // m
+
+// A piece of what glows by itself (faces whose material has `emit`): what the corners see of one
+// material in one cube of kGlowPiece. The rest holds its light; its links let it flicker.
+struct Glow {
+  uint32_t material = 0;  // into Scene::materials
+  float centre[3] = {0, 0, 0};
+  float emit[3] = {0, 0, 0};
 };
 
 struct Field {
@@ -132,6 +142,7 @@ struct Field {
   std::vector<int8_t> lean;
   std::vector<Node> nodes;
   std::vector<Link> links;
+  std::vector<Glow> glows;
   Learnt learnt;  // Spec::learn: the lamps' colours and the sky's; no lamps: the scene's own
   size_t page_count() const { return pages.size() / (size_t{kPoints} * kPoints * kPageLamps); }
 };

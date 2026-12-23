@@ -51,6 +51,7 @@ struct Ruleset;
 
 namespace shooters_edge::client {
 struct GameBindings;
+struct JoinShown;
 }  // namespace shooters_edge::client
 
 namespace shooters_edge::net {
@@ -196,6 +197,10 @@ struct NetModule {
   // community's masters a public server reports to. The shipped program calls it; a debug build,
   // a test and a lab never do, so their servers report nowhere. Null: none.
   void (*release_defaults)() = nullptr;
+  // The file coming down on the join `r` into `shown`'s `file`, `got`, `size` and `held`; false
+  // when none is (`Remote::coming`). Null: its own connecting screen tells it (`join_shown`), or it
+  // fetches none.
+  bool (*remote_fetching)(const Remote& r, client::JoinShown& shown) = nullptr;
   // Whether the join on `r` is the multiplayer program's, of a game whose two programs read
   // different packs (classic/content/load_order.hpp's `two_programs`): the window holds that
   // program's packs from then on (`remote_mount_program`). A third-generation game's join

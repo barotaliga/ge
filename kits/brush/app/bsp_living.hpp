@@ -1,0 +1,91 @@
+// THE MAP DRAWN UNDER THE LIVING LIGHT (Options::living, r_living): the solid faces of the modern
+// look lit by the map's light field (brush/living.hpp, engine/render/relight.hpp) in place of its
+// lightmaps, its rebake, the lamps' cubes and the figures' own pass, none of which runs.
+//
+// A load: the set `kLooksLiving` among the looks asked for, then `set_bsp_living` when the map's
+// field is worked out. Until then the map is drawn by its lightmaps (`living_now` false), so a map
+// may open before its field is ready.
+//
+// A frame: `prepare_bsp_living` before prepare_bsp (the lamps' levels, the brush models that move,
+// the frame's guests and figures), `encode_bsp_living` before encode_bsp, the figures' shades after
+// it (render/morph_living.hpp), then encode_bsp, which draws the solid faces by it.
+//
+// THE FACES carry their sheet in a second vertex buffer (`places`): where they lie on their sheet's
+// lattice and the sheet's box. A brush model that moves is no part of the field: it is lit as a
+// figure is, by the light at its middle, and carries its model's number instead. The figures are
+// numbered first, as the caller gave them; the brush models near the eye take the rest.
+//
+// ge:summary The brush world under the living light: its pipelines, faces' sheets, frame, movers
+// ge:keywords bsp brush relight living-light r_living set_bsp_living prepare_bsp_living
+// ge:keywords encode_bsp_living face-sheet mover-body world-draw
+// ge:skill brush render
+// ge:test tests/brush_living_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <vector>
+
+#include "brush/app/bsp_draw.hpp"
+#include "brush/living.hpp"
+#include "render/relight.hpp"
+
+namespace ge::brush::app {
+
+// A moving brush model's light: worked out again when it has moved, carried over the frames.
+struct MoverLight {
+  relight::BodyLight now, shown;
+  double at[3] = {0, 0, 0};  // where its middle stood when `now` was worked out
+  bool made = false;
+};
+
+struct BspLiving {
+  render::Relight relight;
+  std::shared_ptr<const LivingLight> light;  // null until the map's field is worked out
+  bool made = false;                         // the pipelines (add_living_look)
+  wgpu::Buffer places;                       // a face's vertices' RelightPlace, 24 bytes each
+  // The curved faces' triangles, a sheet each: their places and their own vertices (46).
+  wgpu::Buffer curves, curve_corners;
+  uint32_t curve_vertices = 0;
+  // Group 2 with only what the living entries read, each at its own number.
+  wgpu::BindGroupLayout layout;
+  uint32_t reads = 0;
+  wgpu::BindGroup group;
+  uint32_t p_solid[2] = {gpu::PipelineSet::kNone, gpu::PipelineSet::kNone};  // [1] no fog
+  std::vector<float> levels;                 // the lamps', this frame
+  std::vector<float> glows;                  // and the glowing pieces' (level_lava_glows); empty: 1
+  std::vector<int32_t> glow_bodies;          // the liquid slot each piece is of (-1: none)
+  std::vector<MoverLight> movers;            // one a brush model
+  std::vector<std::array<double, 6>> boxes;  // each brush model's middle and half size, at rest
+  std::vector<render::RelightFigure> figures;  // this frame's: the brush models, then the rest
+  double last_s = -1;                          // the last frame's clock
+  float share = 1;  // how far a carried light moves toward what was worked out, this frame
+};
+
+// The set `kLooksLiving` made (add_world_looks calls it).
+void add_living_look(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& draw);
+// The map's light, worked out from the scene `draw` was made from.
+void set_bsp_living(gpu::Device& device, BspDraw& draw, std::shared_ptr<const LivingLight> light);
+// Whether a frame with these options is lit by it: asked for, the modern look with no rays traced,
+// the pipelines made and the map's field ready.
+bool living_now(const BspDraw& draw, const Options& options);
+// `options` without the old light's passes, which a frame lit by it has no use for.
+void living_options(Options& options);
+
+// The frame's lamps' levels and its brush models' light, before prepare_bsp (it sends the movers).
+void stage_bsp_living(BspDraw& draw, const render::FrameView& view, const Options& options);
+// The frame's: `guests` the lamps that move, the strongest first, `figures` those lit and casting:
+// figure i's number is the count of `BspLiving::figures` as staged and i more. `seen`: the frame's
+// block when it draws one view, for the walls out of it are asked less (render/relight.hpp).
+void prepare_bsp_living(gpu::Device& device, BspDraw& draw, std::span<const bake::Light> guests,
+                        std::span<const render::RelightFigure> figures,
+                        const render::FrameUniforms* seen = nullptr);
+void encode_bsp_living(const BspDraw& draw, const gpu::PipelineSet& pipelines,
+                       render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
+// The solid faces in encode_bsp's pass, over the depth drawn before them; leaves the groups its
+// own.
+void draw_living_faces(const BspDraw& draw, const gpu::PipelineSet& pipelines,
+                       wgpu::RenderPassEncoder& pass, bool culled);
+
+}  // namespace ge::brush::app

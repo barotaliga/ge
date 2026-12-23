@@ -59,11 +59,13 @@
 #include "gpu/device.hpp"
 #include "render/frame.hpp"
 #include "render/morph.hpp"
+#include "render/morph_living.hpp"
 #include "render/sprites.hpp"
 #include "render/xray.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/enhance/hologram.hpp"
 #include "shooters_edge/client/figure_box.hpp"
+#include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -450,6 +452,11 @@ struct WorldModels {
   uint32_t map_flare = ModelKind::kNone;
   std::vector<ge::brush::LampFlare> lamp_flares;
   double flash_tint = 0;
+  // The living light (r_living, figures_living.hpp): the models' pipelines in it, made the first
+  // frame it lights them, and each figure's light.
+  ge::render::MorphLiving living;
+  bool living_made = false;
+  FiguresLiving in_living;
   models::LightProbe probe;
   struct Lit {
     sh::Vec3f at;
@@ -465,6 +472,7 @@ struct WorldModels {
   // bodies falling limp (v_ragdoll), written into their models' spare frames.
   std::vector<uint64_t> morph_base;
   Ragdolls ragdolls;
+  FigureMemo figure_memo;         // the figures by a liquid as they stood (figure_boxes)
   std::vector<LimpMover> movers;  // scratch: the brush models standing this frame, for the bodies
   std::unordered_map<uint32_t, float> radius;  // by morph model: its frame 0's radius, m (shadows)
   std::vector<ge::render::MorphDraw> morph_draws;
@@ -640,6 +648,21 @@ void prepare_models(ge::gpu::Device& device, WorldModels& m, const ge::brush::Ma
                     double dynamic_strength = 1, const Burning* burning = nullptr,
                     std::span<const std::pair<int, ge::render::MorphBlood>> bloodied = {},
                     const RagdollWorld* ragdolls = nullptr, const effects::LightWay* way = nullptr);
+// The models' pipelines in the living light, once the world's own are made (kLooksLiving).
+void add_living_models(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines, WorldModels& m,
+                       const ge::brush::app::BspDraw& bsp, const wgpu::BindGroupLayout& frame);
+// Under the living light (`m.in_living` begun on a world before prepare_models, whose draws then
+// carry their figures' numbers): the lights that move and the figures handed to `bsp`'s light and
+// the figures' tiles staged, after prepare_models (`seen`: prepare_bsp_living's); then their tiles
+// drawn, before the world.
+void prepare_models_living(ge::gpu::Device& device, WorldModels& m, ge::brush::app::BspDraw& bsp,
+                           const ge::render::FrameUniforms* seen);
+void encode_models_living(const WorldModels& m, const ge::gpu::PipelineSet& pipelines,
+                          ge::render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                          const wgpu::BindGroup& frame);
+// The height a figure is cut at that is drawn nowhere and still throws its shadow: the player's own
+// round the eye that looks out of it.
+inline constexpr float kShadowAlone = -1e9f;
 
 // The triangles of `p`'s model as `prepare_models` draws it at `time_s` (its frame and skin
 // group): nine floats a triangle, its model's own frame (m). False for a sprite, a brush or none.
@@ -688,9 +711,10 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
 // (figure_box.hpp, world m) of each alias model of `placed` and of `self` (the first-person player,
 // never drawn) as prepare_models poses it at `time_s` (a limp body where it lies), with its entity
 // number, for those whose origin `near` keeps (`near(ctx, origin)`, world m: by a liquid), and of
-// the pieces torn from a body (r_gore); into `out` (cleared).
-void figure_boxes(const WorldModels& m, std::span<const Placed> placed, const Placed* self,
-                  double time_s, bool (*near)(const void* ctx, const double at[3]), const void* ctx,
+// the pieces torn from a body (r_gore); into `out` (cleared). One that stands as it stood a frame
+// ago keeps its box (`m.figure_memo`).
+void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* self, double time_s,
+                  bool (*near)(const void* ctx, const double at[3]), const void* ctx,
                   std::vector<FigureBox>& out);
 // The eye's own player when `out` has no box of him (`own` his entity, 0 unknown: a demo's
 // player, no figure for him): the classic player's box round the eye, appended when `near` keeps

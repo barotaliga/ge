@@ -186,8 +186,10 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
   v.bind({.name = "cg_shadows",
           .fallback = "1",
           .flags = con::kArchive,
-          .help = "The shadow under a figure.",
-          .values = "0: none; 1: a soft dark blob (the default); 2, 3: none in this picture",
+          .help = "The shadow a figure throws.",
+          .values = "0: none; 1: a soft dark blob under it (the default); 2: its own shape, away "
+                    "from the light, over what lies behind it (figures, weapons, items and pieces; "
+                    "quality 0 alone, the other qualities have shadows of their own); 3: none",
           .related = "cg_marks"},
          &on.shadows);
   v.bind({.name = "cg_scorePlums",

@@ -1,16 +1,18 @@
-// WHERE THE PLAYERS WERE A MOMENT AGO, in Return to Castle Wolfenstein's multiplayer, for a server
-// that has rounds meet people where whoever fired saw them (`g_antilag`):
+// LAG COMPENSATION IN A RETURN TO CASTLE WOLFENSTEIN MATCH (`g_antilag`, `sv_antilag` in every
+// game's words; off unless set): rounds meet people where whoever fired saw them. The history, the
+// moved bodies and the second sweep are every shooter's (genres/shooter/antilag.hpp); this is what
+// the match hands in:
 //
-// - A client draws the others between two frames it was sent, and its command says when: that many
-//   ms of the level's clock. Every body's place is kept each frame, half a second of them, and one
-//   asked for between two frames is as far between their places.
-// - A round is swept with every other body put where it was then. Whoever it meets there is hit
-//   only if a line from the gun to where they are now meets them first too: nobody is hit behind
-//   the wall they have since reached. Otherwise it is swept again with everyone where they are.
-// - What it met is told of as it is now, so the wound is on the body and not behind it.
+// - **The bodies**: whoever plays, lives and is in the level, a client's slot each. One given a new
+//   body has no past from before it.
+// - **The moment**: a command says which ms of the level's clock its player's screen was drawn at.
+//   A round goes back to exactly that, half a second at the most.
+// - **The line** to where somebody is now ends at his origin, and the first thing on it has
+//   to be him: another player in the way is cover too.
+// - What a round met is told of where the body is now, so the wound is on it and not behind it.
 //
-// ge:summary Lag compensation of a Return to Castle Wolfenstein match: bodies put back in time
-// ge:keywords rtcw match g_antilag antilag lag-compensation rewind hitscan past-places
+// ge:summary Lag compensation of a Return to Castle Wolfenstein match: its bodies, moment and line
+// ge:keywords rtcw match g_antilag sv_antilag antilag lag-compensation rewind hitscan past-places
 // ge:skill shooter net
 // ge:test tests/rtcw_match_ways_test.cpp
 #pragma once

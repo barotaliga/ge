@@ -82,6 +82,7 @@
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/directed_music.hpp"
+#include "shooters_edge/client/download_box.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -109,6 +110,7 @@
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/reload_watch.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_live.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
@@ -116,6 +118,7 @@
 #include "shooters_edge/client/remix_voice.hpp"
 #include "shooters_edge/client/render_words.hpp"
 #include "shooters_edge/client/room_ear.hpp"
+#include "shooters_edge/client/save_shot.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/settings.hpp"
@@ -378,6 +381,7 @@ struct MainLate {
   // Who has the mouse (input/mouse_capture.hpp): the look, whenever the window has the focus and
   // nothing in `m_release` asks for the pointer. Taken below on the first frame.
   ge::input::MouseCapture mouse;
+  ReloadWatch reload_watch;         // the settings the drawn world was read with (reload_watch.hpp)
   bool paused_before_menu = false;  // a played demo's pause when the menu opened over it
   bool vsync = true;  // false while a timedemo runs unlocked; the player's vid_vsync otherwise
   DemoFolder bench_folder;      // the demo's game folder (timedemo.hpp's demo_folder)
@@ -445,6 +449,8 @@ struct MainRun {
   std::unique_ptr<WorldDraw, WorldDrawDeleter>& world;
   ge::capture::Screenshots& shots;
   ge::render::WindowShots& shot_copy;
+  SaveShot& save_shot;  // each save's picture of its moment (save_shot.hpp), and its copy
+  ge::render::ScreenshotCopy& save_copy;
   const float& px_per_unit;
   const double& kDemoSettle;
   int& w;

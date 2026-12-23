@@ -130,7 +130,7 @@ bool read_v38(std::span<const uint8_t> file, Map* out, std::string* err) {
       Texture& tex = m.textures[t.texture];
       tex.sky = tex.sky || (t.flags & kSky) != 0;
       tex.flowing = tex.flowing || (t.flags & kFlowing) != 0;
-      if ((t.flags & kLight) != 0 && (t.flags & kSky) == 0) tex.lamp = std::max(tex.lamp, t.value);
+      if ((t.flags & kLight) != 0) tex.lamp = std::max(tex.lamp, t.value);
       if ((t.flags & kWarp) && tex.liquid == Liquid::none) tex.liquid = Liquid::other;
       const float alpha = (t.flags & kThird) ? 1.0f / 3 : (t.flags & kTwoThirds) ? 2.0f / 3 : 1.0f;
       tex.alpha = tex.alpha < 0 ? alpha : std::min(tex.alpha, alpha);
@@ -180,6 +180,7 @@ bool read_v38(std::span<const uint8_t> file, Map* out, std::string* err) {
       const uint32_t base = detail::add_polygon(&m, polys, first, count, nrm, t.v);
       s.count = uint32_t(m.indices.size()) - s.first;
       s.flowing = (t.flags & kFlowing) != 0;
+      s.lamp = (t.flags & kLight) != 0 ? std::max(t.value, 0) : 0;
       s.axes =
           0.5f * (std::sqrt(t.v[0][0] * t.v[0][0] + t.v[0][1] * t.v[0][1] + t.v[0][2] * t.v[0][2]) +
                   std::sqrt(t.v[1][0] * t.v[1][0] + t.v[1][1] * t.v[1][1] + t.v[1][2] * t.v[1][2]));

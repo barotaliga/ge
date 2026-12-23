@@ -17,11 +17,11 @@ namespace shooters_edge::client {
 
 extern const ClientModule rtcw_client_module;
 const ClientModule rtcw_client_module{.id = "rtcw",
-                                      .demo_unwrap = &rtcw_eyes_open,
+                                      .demo_unwrap = &RtcwDemoEyes::unwrap,
                                       .demo_begin = &rtcw_play_open,
                                       .demo_next = &rtcw_play_next,
-                                      .demo_follow = &rtcw_eyes_change,
-                                      .live_eye = &rtcw_eyes_live,
+                                      .demo_follow = &RtcwDemoEyes::follow,
+                                      .live_eye = &RtcwDemoEyes::live_eye,
                                       .adapter = &rtcw_adapter,
                                       .frame_things = &rtcw_frame_things,
                                       .view_between = &rtcw_view_between,

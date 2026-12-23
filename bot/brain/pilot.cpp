@@ -1539,11 +1539,15 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
           const float len = root_of(on.x * on.x + on.y * on.y);
           if (len > 1) aim = B + on * (kAirPast / len);
         }
+        if (l.kind == NavKind::jump) round_the_wall(s, node(g, a).origin, B, aim);
         const float vh = heading(s.velocity.x, s.velocity.y);
         const float view_off = wrap(p.yaw - vh);
         const float err = wrap(yaw_at(s.origin, aim) - vh);
         const float err_abs = err < 0 ? -err : err;
-        if (l.kind == NavKind::rocket && l.back && (view_off > 90 || view_off < -90)) {
+        if (l2 && l2->kind == NavKind::jump &&
+            lands_to_turn(p, s, B, node(g, after_next).origin, msec, w)) {
+          because = "in the air: braking for the landing, the next jump turns off";
+        } else if (l.kind == NavKind::rocket && l.back && (view_off > 90 || view_off < -90)) {
           // The flip's view turning back to the target, strafing round the other way.
           w.yaw = unwrap(yaw_at(s.origin, B), p.yaw);
           flip_keys(w.yaw, view_when_keys_land(p, w.yaw, msec), w.forward, w.side);

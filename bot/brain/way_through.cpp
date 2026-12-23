@@ -1115,6 +1115,15 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
   const int32_t arm =
       takes_first ? -1
                   : way_arm(w, f, s, stats_now, dry_left || !preys.empty(), to_shoot, t, reach);
+  // Nothing in hand that hits it from where he would stand, nor any such gun or ammunition in
+  // reach: left for a while and the rest of the map done first (a gate over a gap: he stood there
+  // with an empty shotgun, swinging the axe at it).
+  if (to_shoot && arm < 0 && way_out_of_shot(f, stats_now, w.steps[static_cast<size_t>(w.step)])) {
+    w.steps[static_cast<size_t>(w.step)].left_until = t + kWayRetry_s;
+    w.stats.left++;
+    w.step = -1;
+    w.plan_at = -1;
+  }
   // Hurt or short of something with nobody about: what lies near is taken before he walks on.
   // Not with a wounded one still close, unless he is weak himself.
   const bool finishing =

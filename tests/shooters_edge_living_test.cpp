@@ -1,0 +1,182 @@
+// games/shooters_edge/client/figures_living.hpp: a light of the moment handed to the living light
+// falls off as the modern look's does, a light keeps its seat while brighter ones come and go, and
+// a map's family says how it is lit until the player does, a posed model's box holds every vertex
+// of it, and what is carried far off in one frame (a teleporter) is lit there by the lamps of the
+// new place.
+//
+// ge:summary Test: the window's living light: guests of the moment's lights, their seats,
+// ge:summary a pose's box, a teleport
+// ge:keywords test r_living living-light guest_of seat_guests guest-slot pose_box figures
+// ge:keywords living_held teleport
+// ge:skill testing shooter
+#include "shooters_edge/client/figures_living.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <memory>
+#include <vector>
+
+#include "bake/trace.hpp"
+#include "brush/living.hpp"
+#include "check.hpp"
+#include "relight/field.hpp"
+#include "shooters_edge/classic/app/look.hpp"
+#include "shooters_edge/client/world_living.hpp"
+
+namespace {
+
+using namespace shooters_edge::client;
+using ge::brush::app::DynamicLight;
+
+DynamicLight light_at(double x, double bright, int entity = 0) {
+  DynamicLight l;
+  l.pos[0] = x;
+  l.radius = 6;
+  l.colour[0] = l.colour[1] = l.colour[2] = bright;
+  l.entity = entity;
+  return l;
+}
+
+}  // namespace
+
+// At 3 m the guest lights a face as the classic's straight line does (radius 6: half), short of
+// the edge's easing, and nothing at its reach.
+TEST(guest_falls_as_the_modern_look) {
+  const ge::bake::Light g = guest_of(light_at(0, 2), 1.5, false);
+  const double at3 = g.colour[0] * ge::relight::lamp_fall(g, 3);
+  const double eased = std::pow(1 - std::pow(0.5, 4), 2);
+  CHECK(std::fabs(at3 - 2 * 1.5 * 0.5 * eased) < 1e-9);
+  CHECK(ge::relight::lamp_fall(g, 6) == 0);
+}
+
+TEST(guests_keep_their_seats) {
+  GuestSeats seats;
+  const double eye[3] = {0, 0, 0};
+  const std::vector<DynamicLight> first = {light_at(1, 1, 7), light_at(3, 2, 9)};
+  seat_guests(seats, first, 1, false, eye);
+  CHECK(seats.lights.size() == 2);
+  const auto seat_of = [&](int entity) {
+    return std::find(seats.entity.begin(), seats.entity.end(), entity) - seats.entity.begin();
+  };
+  const auto seven = seat_of(7);
+  // A brighter light comes and 9 goes: 7 stays where it was, moved on.
+  const std::vector<DynamicLight> second = {light_at(2, 9, 11), light_at(1.5, 1, 7)};
+  seat_guests(seats, second, 1, false, eye);
+  CHECK(seat_of(7) == seven);
+  CHECK(seats.lights[size_t(seven)].pos[0] == 1.5);
+  CHECK(seat_of(11) != seven);
+  // More than there are seats for: the brightest at the eye are kept.
+  std::vector<DynamicLight> many;
+  many.reserve(40);
+  for (int i = 0; i < 40; i++) many.push_back(light_at(i * 0.1, 1 + i, 100 + i));
+  seat_guests(seats, many, 1, false, eye);
+  CHECK(seats.lights.size() == ge::render::kRelightGuests);
+  CHECK(size_t(seat_of(139)) < seats.lights.size());
+  CHECK(size_t(seat_of(100)) == seats.lights.size());
+  // A bright detail of a wall is no guest.
+  DynamicLight accent = light_at(1, 5);
+  accent.accent = true;
+  seat_guests(seats, std::vector<DynamicLight>{accent}, 1, false, eye);
+  CHECK(seats.lights.empty());
+  // A light told as a share of the wall's own (a Quake III Arena gun's flash) is one, fainter.
+  DynamicLight flash = light_at(1, 5);
+  flash.of_wall = true;
+  seat_guests(seats, std::vector<DynamicLight>{flash}, 1, false, eye);
+  CHECK(seats.lights.size() == 1 && seats.lights[0].colour[0] > 0);
+  CHECK(seats.lights[0].colour[0] < guest_of(light_at(1, 5), 1, false).colour[0]);
+}
+
+// The colours a game tells its flashes in: a pure yellow gets its blue and leans to red at the same
+// luminance, an orange one deepens, white stays white, and the brightest channel's rule raises it.
+TEST(guest_colours_are_light) {
+  const auto of = [](double r, double g, double b, bool as_grey) {
+    DynamicLight l = light_at(0, 1);
+    l.colour[0] = r, l.colour[1] = g, l.colour[2] = b;
+    return guest_of(l, 1, as_grey);
+  };
+  const auto luma = [](const ge::bake::Light& l) {
+    return 0.2126 * l.colour[0] + 0.7152 * l.colour[1] + 0.0722 * l.colour[2];
+  };
+  const ge::bake::Light white = of(1, 1, 1, false), yellow = of(1, 1, 0, false);
+  CHECK(white.colour[0] == white.colour[1] && white.colour[1] == white.colour[2]);
+  CHECK(std::fabs(yellow.colour[1] / yellow.colour[0] - 0.8) < 1e-9);
+  CHECK(std::fabs(yellow.colour[2] / yellow.colour[0] - 0.32) < 1e-9);
+  CHECK(std::fabs(luma(yellow) / luma(white) - (0.2126 + 0.7152)) < 1e-9);
+  const ge::bake::Light gun = of(1, 0.7, 0.35, false), raised = of(1, 0.7, 0.35, true);
+  CHECK(gun.colour[1] / gun.colour[0] < 0.6);
+  CHECK(luma(raised) > 1.4 * luma(gun) && luma(raised) <= luma(white) + 1e-9);
+  CHECK(of(1, 1, 1, true).colour[0] == white.colour[0]);
+}
+
+TEST(pose_box_holds_the_model) {
+  ge::render::MorphModel shape;
+  shape.positions = {{-1, 0, 0, 2, 0, 0, 0, 3, 0}};
+  ge::render::MorphPose pose;
+  pose.position[0] = 10;
+  pose.rotation[1] = pose.rotation[3] = std::sqrt(0.5f);  // a quarter turn about y: x to -z
+  pose.scale = 2;
+  float lo[3], hi[3];
+  pose_box(shape, pose, lo, hi);
+  CHECK(std::fabs(lo[0] - 10) < 1e-4 && std::fabs(hi[0] - 10) < 1e-4);
+  CHECK(std::fabs(lo[1]) < 1e-4 && std::fabs(hi[1] - 6) < 1e-4);
+  CHECK(std::fabs(lo[2] + 4) < 1e-4 && std::fabs(hi[2] - 2) < 1e-4);
+  // A frame past its own (a body falling limp): the ball it turns in.
+  pose.frame_a = pose.frame_b = 5;
+  pose_box(shape, pose, lo, hi);
+  CHECK(std::fabs(hi[0] - lo[0] - 12) < 1e-3);
+}
+
+// A long floor with four lamps over one end and one over the other. A held weapon at the first
+// end has every seat for a lamp taken; carried to the other end between two frames it is lit by
+// that end's lamp at once, not by four that fade.
+TEST(held_light_follows_a_teleport) {
+  auto light = std::make_shared<ge::brush::LivingLight>();
+  ge::bake::Scene& scene = light->world.scene;
+  scene.positions = {0, 0, 0, 0, 0, 4, 30, 0, 4, 30, 0, 0};
+  scene.indices = {0, 1, 2, 0, 2, 3};
+  scene.materials.resize(1);
+  scene.tri_material = {0, 0};
+  scene.tri_chart = {ge::bake::kNoChart, ge::bake::kNoChart};
+  for (const double x : {1.0, 1.5, 2.0, 2.5, 28.0}) {
+    ge::bake::Light l;
+    l.pos[0] = x;
+    l.pos[1] = 2;
+    l.pos[2] = 2;
+    l.reach = 6;
+    scene.lights.push_back(l);
+  }
+  light->tree = ge::bake::build_bvh(scene);
+  ge::relight::Spec spec;
+  spec.spacing = 0.25;
+  light->field = ge::relight::build_field(scene, spec);
+  ge::brush::app::BspLiving world;
+  world.light = light;
+  world.levels.assign(scene.lights.size(), 1.0f);
+  world.share = 0.1f;
+
+  FiguresLiving::Kept kept;
+  ge::viewmodel::Probe probe;
+  std::vector<ge::viewmodel::PointLight> lamps;
+  const double first[3] = {1.75, 1, 2}, other[3] = {28, 1, 2};
+  living_held(kept, world, first, 1.0, probe, lamps);
+  CHECK(lamps.size() == 4);
+  lamps.clear();
+  living_held(kept, world, other, 1.016, probe, lamps);
+  CHECK(lamps.size() == 1);
+  if (lamps.size() == 1) CHECK(std::fabs(lamps[0].position[0] - 28.0) < 1e-6);
+}
+
+// A version 29 map is lit by its lamps at their word; a later family's learn from its painted
+// light. What the player set wins over either, a mood of 0 too.
+TEST(a_family_is_lit_as_suits_it) {
+  using ge::brush::Family;
+  ge::classic::look::Picture picture;
+  const LivingLook old = living_look(Family::v29, picture);
+  CHECK(old.learn == 0 && old.mood == 0 && old.bright == 2 && old.dark == 0);
+  const LivingLook later = living_look(Family::v46, picture);
+  CHECK(later.learn > 0 && later.mood == 1 && later.bright == 2.6 && later.dark == 0.7);
+  picture.living_mood = 0, picture.living_bright = 1.5, picture.living_dark = 0;
+  const LivingLook asked = living_look(Family::v38, picture);
+  CHECK(asked.learn == later.learn && asked.mood == 0 && asked.bright == 1.5 && asked.dark == 0);
+}

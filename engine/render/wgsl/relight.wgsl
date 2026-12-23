@@ -36,9 +36,9 @@ struct RelightSum {
   specular: vec3f,
 }
 
-// A page's place in its atlas: `side` points a side, `row` pages a row; at `cell` 0..1 across it.
+// A page's place in its atlas: `side` points a side, 1 << `row` pages a row; at `cell` 0..1 across it.
 fn relight_page_uv(page: u32, side: f32, row: u32, cell: vec2f, inv_size: vec2f) -> vec2f {
-  let corner = vec2f(f32(page % row), f32(page / row)) * side;
+  let corner = vec2f(f32(page & ((1u << row) - 1u)), f32(page >> row)) * side;
   return (corner + 0.5 + cell * (side - 1.0)) * inv_size;
 }
 
@@ -46,25 +46,41 @@ fn relight_smooth(x: f32) -> f32 {
   return x * x * (3.0 - 2.0 * x);
 }
 
+// Places over a disc of 1: the i-th sqrt(i + 0.5) out over the root of how many, a golden angle on from
+// the one before (this turn, its cosine and sine).
+const kRelightGolden = mat2x2f(-0.737369, 0.675490, -0.675490, -0.737369);
+
+// The cell of a lamp's square of ways that `way` out of it falls in: relight_ways.hpp's relight_way.
+fn relight_way(way: vec3f) -> u32 {
+  let on = way.xy / (abs(way.x) + abs(way.y) + abs(way.z));
+  let folded = (1.0 - abs(on.yx)) * select(vec2f(-1.0), vec2f(1.0), on >= vec2f(0.0));
+  let place = select(on, folded, way.z < 0.0);
+  let cell = min(vec2u((place + 1.0) * 0.5 * f32(kRelightWaySide)), vec2u(kRelightWaySide - 1u));
+  return cell.y * kRelightWaySide + cell.x;
+}
+
 // How much of lamp `l`'s light the figures before it leave at `at` (render/relight.hpp's
 // RelightShade: a figure seen from the lamp, in its own depth tile). The penumbra is as wide as the
 // lamp's size and the distances make it: sharp at a foot, soft on a far wall.
 fn relight_figures(l: RelightLamp, at: vec3f, turn: f32) -> f32 {
-  let first = l.shades & 0xffffu;
-  let count = l.shades >> 16u;
+  if (l.shades == 0u) {
+    return 1.0;
+  }
+  let q = at - l.pos;
+  let square = relight.info.w + ((l.shades >> 16u) - 1u) * kRelightWaySide * kRelightWaySide;
+  var there = relight_live[square + relight_way(q)];  // the figures that way, a bit each
   var lit = 1.0;
-  for (var k = first; k < first + count; k++) {
-    let s = relight.shades[k];
-    let q = at - l.pos;
+  while (there != 0u) {
+    let s = relight.shades[(l.shades & 0xffffu) + firstTrailingBit(there)];
+    there &= there - 1u;
     let z = dot(q, s.axis.xyz);
     if (z <= s.range.x) {
       continue;
     }
-    let side = vec3f(s.axis.y, s.axis.z, s.axis.x);
-    let u = normalize(cross(select(side, vec3f(0.0, 1.0, 0.0), abs(s.axis.y) < 0.95), s.axis.xyz));
-    let v = cross(s.axis.xyz, u);
-    let p = vec2f(dot(q, u), dot(q, v)) / (z * s.axis.w);
-    if (max(abs(p.x), abs(p.y)) >= 1.0) {
+    let p = vec2f(dot(q, s.across.xyz), dot(q, cross(s.axis.xyz, s.across.xyz))) / (z * s.axis.w);
+    // The figure's round fills the tile's circle: past it by more than the search, nothing stands.
+    let reach = clamp(l.radius * (z - s.range.x) / (z * s.range.x * s.axis.w), 0.02, 0.4);
+    if (max(abs(p.x), abs(p.y)) >= 1.0 || dot(p, p) >= (1.0 + reach) * (1.0 + reach)) {
       continue;
     }
     // The tile's own depth: 0 at the figure's near side, 1 at its far side and past it.
@@ -76,13 +92,15 @@ fn relight_figures(l: RelightLamp, at: vec3f, turn: f32) -> f32 {
     let lo = tile + 0.5 * relight.sizes_b.zw;
     let hi = tile + size - 0.5 * relight.sizes_b.zw;
     // The mean depth of what stands between, over the disc the lamp's size could reach it through.
-    let search = clamp(l.radius * (z - s.range.x) / (z * s.range.x * s.axis.w), 0.02, 0.4) * size * 0.5;
+    // The places over the disc are fixed, turned together by the pixel's noise.
+    let first_way = vec2f(cos(turn * 6.2831853), sin(turn * 6.2831853));
+    let search = reach * size * 0.5;
     var stood = 0.0;
     var hits = 0.0;
+    var way = first_way * (search * 0.408248);  // over sqrt(6)
     for (var i = 0u; i < 6u; i++) {
-      let r = sqrt((f32(i) + 0.5) / 6.0) * search;
-      let w = f32(i) * 2.39996323 + turn * 6.2831853;
-      let c = clamp(centre + vec2f(cos(w), sin(w)) * r, lo, hi);
+      let c = clamp(centre + way * sqrt(f32(i) + 0.5), lo, hi);
+      way = kRelightGolden * way;
       let d = textureLoad(relight_shade_atlas, vec2i(c * relight.sizes_b.y), 0);
       if (d < depth - 0.002) {
         stood += a * s.range.x / (a - d);
@@ -95,10 +113,10 @@ fn relight_figures(l: RelightLamp, at: vec3f, turn: f32) -> f32 {
     let blocker = stood / hits;
     let wide = clamp(l.radius * (z - blocker) / (blocker * z * s.axis.w), 0.008, 0.5) * size * 0.5;
     var open = 0.0;
+    way = first_way * (wide * 0.316228);  // over sqrt(10)
     for (var i = 0u; i < 10u; i++) {
-      let r = sqrt((f32(i) + 0.5) / 10.0) * wide;
-      let w = f32(i) * 2.39996323 + turn * 6.2831853;
-      let c = clamp(centre + vec2f(cos(w), sin(w)) * r, lo, hi);
+      let c = clamp(centre + way * sqrt(f32(i) + 0.5), lo, hi);
+      way = kRelightGolden * way;
       open += textureSampleCompareLevel(relight_shade_atlas, relight_compare, c, depth - 0.004);
     }
     lit *= open / 10.0;
@@ -137,8 +155,9 @@ fn relight_lamp(sum: ptr<function, RelightSum>, l: RelightLamp, seen: f32, s: Su
   var broad = s;
   let size = max(l.radius, relight_glow(l));
   broad.rough = clamp(s.rough + 0.35 * size / max(dist, 0.2), 0.045, 1.0);
-  (*sum).diffuse += e * nl * surface_diffuse_weight(broad, v, w);
-  (*sum).specular += e * PI * surface_specular(broad, n, v, w);
+  let share = surface_shares(broad, n, v, w);
+  (*sum).diffuse += e * nl * share.diffuse;
+  (*sum).specular += e * PI * share.specular;
 }
 
 const kRelightDusk: f32 = 0.06;  // the light, of white, shown half of `dark` stronger
@@ -204,11 +223,11 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
   var share_a = vec4f(1.0);
   var share_b = vec4f(1.0);
   if (partial_count > 0u) {
-    let uv = relight_page_uv(relight_book[rec + 5u], 9.0, relight.rows.x, cell, relight.sizes_a.xy);
+    let uv = relight_page_uv(relight_book[rec + 5u], 9.0, kRelightPageShift, cell, relight.sizes_a.xy);
     share_a = textureSampleLevel(relight_pages, relight_sampler, uv, 0.0);
   }
   if (partial_count > 4u) {
-    let uv = relight_page_uv(relight_book[rec + 6u], 9.0, relight.rows.x, cell, relight.sizes_a.xy);
+    let uv = relight_page_uv(relight_book[rec + 6u], 9.0, kRelightPageShift, cell, relight.sizes_a.xy);
     share_b = textureSampleLevel(relight_pages, relight_sampler, uv, 0.0);
   }
   for (var k = 0u; k < named; k++) {
@@ -227,10 +246,10 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
   let gain = mix(mix(g0.x, g0.y, cell.x), mix(g1.x, g1.y, cell.x), cell.y);
   sum.diffuse *= gain;
   sum.specular *= gain;
-  // The guests: lamps that move, their view of this tile worked out this frame.
-  if (relight.rows.w > 0u && relight_live[2u * t] == relight.counts.w) {
+  // The guests: lamps that move, their view of this tile worked out as they go.
+  if (relight.rows.w > 0u && relight_live[2u * t] != 0u) {
     let g = relight_live[2u * t + 1u];
-    let uv = relight_page_uv(g >> 16u, 9.0, relight.rows.x, cell, relight.sizes_b.xx * vec2f(1.0, relight.sizes_c.x));
+    let uv = relight_page_uv(g >> 16u, 9.0, kRelightPageShift, cell, relight.sizes_b.xx * vec2f(1.0, relight.sizes_c.x));
     let share = textureSampleLevel(relight_guest_pages, relight_sampler, uv, 0.0);
     for (var k = 0u; k < 4u; k++) {
       let who = (g >> (k * 4u)) & 15u;
@@ -240,7 +259,7 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
     }
   }
   // The rest: the light that bounced, the sky and what glows, coming mostly from `lean`.
-  let ruv = relight_page_uv(t, 5.0, relight.rows.y, cell, relight.sizes_a.zw);
+  let ruv = relight_page_uv(t, 5.0, kRelightRestShift, cell, relight.sizes_a.zw);
   var rest = textureSampleLevel(relight_rest, relight_sampler, ruv, 0.0).rgb;
   let lean = textureSampleLevel(relight_lean, relight_sampler, ruv, 0.0);
   if (relight.rows.z != 0u) {  // and what the lamps' changes and the guests add to it now

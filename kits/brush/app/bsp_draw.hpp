@@ -259,6 +259,11 @@ struct Options {
   // The moving lights' traced shadows at half the screen's size, smoothed over the frames
   // (BspDraw::rays), or traced where each pixel is shaded (false).
   bool raytrace_half = false;
+  // r_living: the solid faces lit by the map's living light (bsp_living.hpp) once it is worked
+  // out, in place of the lightmaps, how bright its light is shown (1: the frame's white), and how
+  // far the eye opens in the dark (render/relight.hpp's RelightSettings::dark).
+  bool living = false;
+  double living_bright = 1, living_dark = 0;
   // LIGHT ACROSS WATER (render/wgsl/through_water.wgsl; the lit looks): the pools whose surface
   // bends the real-time lights' paths, kShadowPools at most: a light over one lights its floor
   // along the bent path (the figures' shadows there where the bent rays put them, wobbling with the
@@ -572,7 +577,8 @@ struct GpuBsp {
   float soft[4];
   // The GL look: x the texels' gamma (Options::gl_gamma), y the luxels' gain (gl_light_gain), z
   // their cap (gl_light_cap, 0 none), w flags: 1 no texel lights itself (gl_glow off), 2 the mip
-  // nearest (gl_mip_nearest).
+  // nearest (gl_mip_nearest), 4 the 3D card's own mips (`boxed`), 8 its grid (`warp_grid`), 16 its
+  // stretched textures (`box_stretched`).
   float gl[4];
   // The liquids' faces: x 1 each at its own opacity where its map marks one (Options::face_alpha),
   // y the GL look's texture prescale an unlit warped or see-through face takes back (gl_intensity),
@@ -627,6 +633,9 @@ std::string_view world_shader();
 // of a shader that holds it, walked or not: docs/perf.md).
 inline constexpr uint32_t kLooksModern = 1, kLooksGl = 2, kLooksSoft = 4, kLooksRays = 8;
 inline constexpr uint32_t kLooksAll = kLooksModern | kLooksGl | kLooksSoft | kLooksRays;
+// The modern look's solid faces under the living light (bsp_living.hpp), beside `kLooksModern`:
+// asked for by name.
+inline constexpr uint32_t kLooksLiving = 16;
 // The set a look's pipelines belong to.
 uint32_t looks_of(WorldLook look);
 // The set a frame with these options is drawn through: what a load asks for, and what a game
@@ -693,6 +702,7 @@ inline size_t fresh_cube_budget(const Options& o, bool any_cube_held, int cube_s
                                        : size_t(std::max(o.fresh_cubes, 0));
 }
 
+struct BspLiving;
 struct BspDraw {
   const Scene* scene = nullptr;
   wgpu::Buffer vertices, indices;
@@ -705,13 +715,14 @@ struct BspDraw {
   bool pages_wanted = false;
   std::shared_ptr<render::VirtualTexture> pages;
   std::shared_ptr<const std::vector<std::vector<uint8_t>>> page_mips;
-  gpu::FrameGate page_gate;  // the frames the stream's feedback is still on the GPU for
-  wgpu::Texture surface;     // the textures' relief (Scene::surface), or a 1 x 1 flat stand-in
-  wgpu::Texture cover;       // how solid each texel is (Scene::cover), or a 1 x 1 solid stand-in
-  bool warp_grid = false;    // the liquids' faces are cut on the GL look's ripple grid
-  float warp_reach = 8;      // that ripple's most, texels
-  bool boxed = false;        // the atlas holds the 3D-card renderers' mips too (Scene::box_row)
-  wgpu::Texture sky_box;     // the map's sky box (Scene::sky_box), or a 1 x 1 stand-in unread
+  gpu::FrameGate page_gate;    // the frames the stream's feedback is still on the GPU for
+  wgpu::Texture surface;       // the textures' relief (Scene::surface), or a 1 x 1 flat stand-in
+  wgpu::Texture cover;         // how solid each texel is (Scene::cover), or a 1 x 1 solid stand-in
+  bool warp_grid = false;      // the liquids' and the sky's faces are cut on the GL look's grid
+  float warp_reach = 8;        // that ripple's most, texels
+  bool boxed = false;          // the atlas holds the 3D-card renderers' mips too (Scene::box_row)
+  bool box_stretched = false;  // and those textures' sides are powers of two
+  wgpu::Texture sky_box;       // the map's sky box (Scene::sky_box), or a 1 x 1 stand-in unread
   // The software look's palette indices (Scene::palette_indices) and colourmap (Scene::colormap),
   // or 1 x 1 stand-ins unread (Options::software off for the scene).
   wgpu::Texture palette_indices, colormap;
@@ -826,7 +837,8 @@ struct BspDraw {
   // The map's faces as a tree of boxes and this frame's figures as capsules, which the rays of
   // r_raytrace walk (group 1 of the world's pass; set_bsp_trace, before create_bsp).
   render::TraceScene trace;
-  bake::Bvh ray_world;  // the same tree on the CPU, for r_raytrace 3's bounce rays
+  std::shared_ptr<BspLiving> living;  // the living light's half (add_living_look)
+  bake::Bvh ray_world;                // the same tree on the CPU, for r_raytrace 3's bounce rays
   // Each of its triangles' texture (world_rays.hpp's world_textures), and their colours in linear
   // light (draw_data.hpp's texture_means), filled on the first frame that bounces.
   std::vector<uint32_t> ray_textures;

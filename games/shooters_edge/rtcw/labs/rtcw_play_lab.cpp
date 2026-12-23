@@ -1,7 +1,8 @@
 // A campaign level played through by the tester (rtcw/server/rtcw_tester.hpp): in the player's
 // slot, by commands alone, from the level's start to the exit its script leads to, its scene cut
-// short as a person would. He saves in quiet moments and, when he dies, goes on from a save. The
-// same level and skill play the same way every time, and `kGoldens` holds him to it.
+// short as a person would. He saves in quiet moments and goes on from a save when he dies, or,
+// twice at most, when he is stuck. The same level and skill play the same way every time, and
+// `kGoldens` holds him to it.
 //
 // ge:summary Lab: a Return to Castle Wolfenstein campaign level played through by a bot
 // ge:keywords lab rtcw campaign playthrough tester escape1 changelevel objectives golden
@@ -11,6 +12,7 @@
 #include <bit>
 #include <cstdio>
 #include <memory>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -25,6 +27,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
+#include "shooters_edge/rtcw/server/rtcw_passage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_save.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester.hpp"
 
@@ -48,37 +51,51 @@ struct Golden {
   int32_t skill;
   uint64_t trail;
 };
-constexpr std::array<Golden, 59> kGoldens = {{
-    {"escape1", 0, 0x5deaa427da7e2a47},  {"escape1", 1, 0x8b6dbba1c9a9885d},
-    {"escape1", 2, 0x2653ec9964a25ee8},  {"escape1", 3, 0xb35be99889db3184},
-    {"escape2", 0, 0x364570ae2ea84430},  {"escape2", 1, 0x3f3ec4fc8265f7eb},
-    {"escape2", 2, 0x8bb6a61888c41927},  {"escape2", 3, 0x82c9ff32ed1d41a9},
-    {"tram", 0, 0xd94dc6cf3dbd3eae},     {"tram", 1, 0x725b98f4896ba9eb},
-    {"tram", 2, 0x296e666616d61aaa},     {"tram", 3, 0x58c120b338dd5d89},
-    {"village1", 0, 0xfb6a3984ab4b4cd0}, {"village1", 1, 0x0a3f8b9fc03be78f},
-    {"village1", 2, 0x9920e814aab6c521}, {"village1", 3, 0xb51e5d3a2d9a59e0},
-    {"crypt1", 0, 0x028161244d455f28},   {"crypt1", 1, 0x8733f195ab7ae463},
-    {"crypt1", 2, 0x335af92b1d0688ee},   {"crypt1", 3, 0xcbca085dd99f459a},
-    {"crypt2", 0, 0xba92c05329469bf0},   {"crypt2", 1, 0x3f6f07e2d98ad21e},
-    {"crypt2", 2, 0x4a2ece1f22ede3f6},   {"crypt2", 3, 0x1f2e043d721fc4ea},
-    {"church", 0, 0x8f469a5e2866c8c9},   {"church", 1, 0x738a890ef63a6fde},
-    {"church", 2, 0x948a1074293fb5c6},   {"church", 3, 0x9985765455c06d5f},
-    {"boss1", 0, 0x08fa586e8d1ac36e},    {"boss1", 1, 0x50a7d46b5e3034c6},
-    {"boss1", 2, 0x35d277bbdcba3828},    {"boss1", 3, 0xf49760e147226cc8},
-    {"dam", 0, 0x4c7bd9f3015a2448},      {"dam", 1, 0x497741193abde64b},
-    {"dam", 2, 0xd390510a5a6ec058},      {"dam", 3, 0x4ff14df28031a19f},
-    {"village2", 0, 0x86223235f57b799d}, {"village2", 1, 0x4200535d10c117d5},
-    {"village2", 2, 0xa9b02f8533e8c6bb}, {"village2", 3, 0xa01b2242c7711331},
-    {"chateau", 0, 0x5f21981fd29e293a},  {"chateau", 1, 0x2838f7edc659ef25},
-    {"chateau", 2, 0xd855b01a2ecf29de},  {"chateau", 3, 0x2d85749b8ba9def7},
-    {"dark", 0, 0xf622ccac876e0002},     {"dark", 1, 0x190ad9efe13867d7},
-    {"dark", 2, 0x940bbfce98f76aff},     {"dark", 3, 0xc909628cf0ac9459},
-    {"dig", 0, 0x5702d2d8f4880f7a},      {"dig", 1, 0xa00ba4e6d51351e4},
-    {"dig", 3, 0x8bceedfd1fb47068},      {"castle", 0, 0xd0ac6aa96c40a3ed},
-    {"castle", 1, 0x947d60d645ceb59b},   {"castle", 2, 0x59341cfd099d7a10},
-    {"castle", 3, 0x5617b6df868d325f},   {"end", 0, 0x3b9b4e42ebb7b147},
-    {"end", 1, 0x00be98e46110065c},      {"end", 2, 0x297f598e22d82cc9},
-    {"end", 3, 0x2e44e031efa2d921},
+constexpr std::array<Golden, 88> kGoldens = {{
+    {"escape1", 0, 0x35683fa9b6b2c1ce},   {"escape1", 1, 0x8c6924a8ec97038f},
+    {"escape1", 2, 0x1ed7b18ceda9273f},   {"escape1", 3, 0x1cbb4110c503c292},
+    {"escape2", 0, 0x8e2d80fc866a64e3},   {"escape2", 1, 0xc7aac3b6197d5f0e},
+    {"escape2", 2, 0xd11e8645f1a7352e},   {"escape2", 3, 0x6c187fe743511738},
+    {"tram", 0, 0x48f2a8dc2ac03c1c},      {"tram", 1, 0x69c14c601b946358},
+    {"tram", 2, 0x3ad1f40078ae081b},      {"tram", 3, 0x74423667e999b59c},
+    {"village1", 0, 0x5dcd16dd22179e32},  {"village1", 1, 0x11c266f82c9c4d5d},
+    {"village1", 2, 0x8f471c7ecf6adcda},  {"village1", 3, 0x10eb9b3ccb887b9a},
+    {"crypt1", 0, 0xc77df8ffa21e8944},    {"crypt1", 1, 0xb6756f5bb48dd78b},
+    {"crypt1", 2, 0x1a6e7362cf361c1d},    {"crypt1", 3, 0x4cd693dd09317636},
+    {"crypt2", 0, 0x6338d11d4b137cce},    {"crypt2", 1, 0x4dd9bd650b707a7a},
+    {"crypt2", 2, 0x1176da5321fcd390},    {"crypt2", 3, 0x9f76c2ebe749797e},
+    {"church", 0, 0xd7d337e29fc38f8d},    {"church", 1, 0xb5dedd51d92069e5},
+    {"church", 2, 0x67269cbc8c488fc2},    {"church", 3, 0x41894ea1473b65d4},
+    {"boss1", 0, 0xf4d187699bbfc411},     {"boss1", 1, 0x15c0aa92e8f43211},
+    {"boss1", 2, 0x1592e143d1441a50},     {"boss1", 3, 0x6af6dcefdc229cde},
+    {"sfm", 0, 0xf7a23d7679cf8e72},       {"sfm", 1, 0x26f270f369fb042b},
+    {"sfm", 2, 0xe24c3da335e2c152},       {"sfm", 3, 0xa7a5483096a63e16},
+    {"factory", 0, 0xf5341c390037561d},   {"factory", 1, 0xa124d1130852c037},
+    {"factory", 2, 0x594d54180d3c4270},   {"factory", 3, 0xafaeb6639d220725},
+    {"trainyard", 0, 0x77b50aba696d6925}, {"trainyard", 1, 0x429fe954204b7b5a},
+    {"trainyard", 2, 0xc867fae53d089573}, {"trainyard", 3, 0x1b3983f13b8bf234},
+    {"swf", 0, 0x33a58b3997c1b8cc},       {"swf", 1, 0xba227ee4f6b85681},
+    {"swf", 2, 0xcc0b74ce2761613b},       {"swf", 3, 0xd85e836510f732da},
+    {"norway", 0, 0xf5c7ac74020852ea},    {"norway", 1, 0x0cd48aef2e2a74e1},
+    {"norway", 2, 0x4e3244072ce40da2},    {"norway", 3, 0x458c80e206908f94},
+    {"xlabs", 0, 0x620d61aee46b303b},     {"xlabs", 1, 0xa8de63aa7957af7d},
+    {"xlabs", 2, 0x73e54bf79155d8ca},     {"xlabs", 3, 0x1d8ffd1745cd7ded},
+    {"boss2", 0, 0x1b4ad362adc37303},     {"boss2", 1, 0x01759b76f2735674},
+    {"boss2", 2, 0xe478815ddff869d1},     {"boss2", 3, 0xfad48d3d061d6890},
+    {"dam", 0, 0x5be8fd170fab866b},       {"dam", 1, 0x5e375dd1df463dff},
+    {"dam", 2, 0xb2ff9020316c379c},       {"dam", 3, 0xf18646190cac01c1},
+    {"village2", 0, 0xb8bb1ab2e66eaf8a},  {"village2", 1, 0xe30d7fdb28753e86},
+    {"village2", 2, 0x66fde57692d6757c},  {"village2", 3, 0x6249f394d3e20afd},
+    {"chateau", 0, 0x42ee6d1e9677123f},   {"chateau", 1, 0xfc380b15af446766},
+    {"chateau", 2, 0xc4b0086cc5cc9f19},   {"chateau", 3, 0x252ffff801cf4c78},
+    {"dark", 0, 0x6048730c12852c98},      {"dark", 1, 0xc9ba9c1bc3c845fb},
+    {"dark", 2, 0x5250a9ad81f48f08},      {"dark", 3, 0x3af25f888cb02fac},
+    {"dig", 0, 0x0c9570eef2ac29bb},       {"dig", 1, 0x124b4df75062b2b8},
+    {"dig", 2, 0x177e893d4120d132},       {"dig", 3, 0x7eae2aacc4ca10a1},
+    {"castle", 0, 0x5c1d78cd5cff9950},    {"castle", 1, 0xe4bb35f0b652b167},
+    {"castle", 2, 0x4a4485e737f4cba7},    {"castle", 3, 0x803d3f0f7d731cce},
+    {"end", 0, 0x2f449d17addff1da},       {"end", 1, 0x2d56091a172e2032},
+    {"end", 2, 0xf25dadea9bd91be3},       {"end", 3, 0x862964502db16393},
 }};
 
 // What a player has found by the time he comes to the sixth mission: a run that begins there, or
@@ -93,7 +110,68 @@ constexpr std::array<int32_t, 16> kFound = {
     gc::kRtcwWeaponVenom,        gc::kRtcwWeaponPanzerfaust, gc::kRtcwWeaponGrenadeLauncher,
     gc::kRtcwWeaponColt};
 
+// What a person comes to a level with that arms nobody itself: what the last level before it that
+// does gives its player, by that level's own script.
+struct Arm {
+  int32_t weapon, shots, clip;
+};
+constexpr std::array<Arm, 14> kFromMissionFour = {{
+    {gc::kRtcwWeaponKnife, 0, 0},
+    {gc::kRtcwWeaponLuger, 200, 8},
+    {gc::kRtcwWeaponSilencer, 200, 8},
+    {gc::kRtcwWeaponColt, 120, 8},
+    {gc::kRtcwWeaponThompson, 120, 30},
+    {gc::kRtcwWeaponMp40, 200, 32},
+    {gc::kRtcwWeaponSten, 200, 32},
+    {gc::kRtcwWeaponMauser, 60, 10},
+    {gc::kRtcwWeaponSniperrifle, 60, 10},
+    {gc::kRtcwWeaponGarand, 10, 5},
+    {gc::kRtcwWeaponSnooperscope, 10, 5},
+    {gc::kRtcwWeaponFg42, 60, 20},
+    {gc::kRtcwWeaponFg42scope, 60, 20},
+    {gc::kRtcwWeaponGrenadeLauncher, 5, 5},
+}};
+constexpr std::array<Arm, 13> kFromMissionFive = {{
+    {gc::kRtcwWeaponKnife, 0, 0},
+    {gc::kRtcwWeaponLuger, 200, 8},
+    {gc::kRtcwWeaponColt, 200, 8},
+    {gc::kRtcwWeaponThompson, 200, 30},
+    {gc::kRtcwWeaponMp40, 200, 32},
+    {gc::kRtcwWeaponSten, 200, 32},
+    {gc::kRtcwWeaponMauser, 150, 10},
+    {gc::kRtcwWeaponSniperrifle, 150, 10},
+    {gc::kRtcwWeaponFg42, 150, 20},
+    {gc::kRtcwWeaponFg42scope, 150, 20},
+    {gc::kRtcwWeaponFlamethrower, 60, 60},
+    {gc::kRtcwWeaponVenom, 200, 200},
+    {gc::kRtcwWeaponGrenadeLauncher, 8, 8},
+}};
+struct Comes {
+  std::string_view map;
+  std::span<const Arm> arms;
+  int32_t armor;
+};
+constexpr std::array<Comes, 5> kComesArmed = {{{"factory", kFromMissionFour, 100},
+                                               {"trainyard", kFromMissionFour, 100},
+                                               {"swf", kFromMissionFour, 100},
+                                               {"xlabs", kFromMissionFive, 50},
+                                               {"boss2", kFromMissionFive, 50}}};
+
+sv::RtcwLuggage armed(gc::RtcwPlayerState ps, const std::string& map, const Comes& with) {
+  for (const Arm& arm : with.arms) {
+    ps.weapons[size_t(arm.weapon / 32)] |= 1 << (arm.weapon % 32);
+    ps.ammo[size_t(gc::rtcw_sp_ammo_slot(arm.weapon))] = arm.shots;
+    ps.ammo_clip[size_t(gc::rtcw_sp_clip_slot(arm.weapon))] = arm.clip;
+  }
+  ps.weapon = gc::kRtcwWeaponThompson;
+  ps.stats[gc::kRtcwStatHealth] = ps.stats[gc::kRtcwStatMaxHealth] = 100;
+  ps.stats[gc::kRtcwStatArmor] = with.armor;
+  return sv::rtcw_carry(ps, map);
+}
+
 sv::RtcwLuggage brought(const gc::RtcwPlayerState& ps, const std::string& map) {
+  for (const Comes& c : kComesArmed)
+    if (c.map == map) return armed(ps, map, c);
   if (std::ranges::find(kLate, map) == kLate.end()) return {};
   sv::RtcwLuggage had = sv::rtcw_carry(ps, map);
   for (const int32_t gun : kFound) {
@@ -187,7 +265,7 @@ bool start(const Level& level, Play& p, std::string& error) {
 // by two saves the next time, till he gets a step further than he ever was.
 class Saves {
  public:
-  int loads = 0;
+  int loads = 0, strands = 0;
 
   void keep(const Play& p) {
     const sv::RtcwGameRules& r = *p.rules;
@@ -208,7 +286,18 @@ class Saves {
     last_ = now;
   }
 
-  // The last save he can still go on from, in `p`; false when there is none, or `error`.
+  // Stuck for good, he gives up on what he saved since he began the step he is at, as a person
+  // does who can get no further. False when he has done so too often: the level itself is at fault.
+  bool strand(const Play& p) {
+    if (strands == kMostStrands) return false;
+    ++strands;
+    while (kept_.size() > 1 && kept_.back().tester.step_since == p.tester.step_since)
+      kept_.pop_back();
+    return true;
+  }
+
+  // The last save he can still go on from, in `p`: at the last the level's start, however often he
+  // has been back there. False when there is none, or `error`.
   bool load(const Level& level, Play& p, std::string& error) {
     if (kept_.empty()) return false;
     const auto spent = [&] { return kept_.size() > 1 && kept_.back().tries >= kTriesOfOne; };
@@ -233,7 +322,7 @@ class Saves {
  private:
   static constexpr int32_t kSaveEveryMs = 10'000, kSaveQuietMs = 1500, kSaveHurtMs = 60'000;
   static constexpr int32_t kSaveHealth = 50, kSaveLeast = 30, kSecondThoughtMs = 900;
-  static constexpr int kTriesOfOne = 4;
+  static constexpr int kTriesOfOne = 4, kMostStrands = 2;
   // More, and a hard level's end sends him to its start; one that stays lost takes a longer run-up.
   static constexpr int kMostBack = 2, kFurtherAfter = 8;
   struct Kept {
@@ -387,15 +476,19 @@ void run(gl::Lab& lab) {
     if (talks > 1) say_command(p, cmd);
     sv::rtcw_rules_move(r, 0, cmd);
     trail = ge::save::xxh64(ps.origin, sizeof ps.origin, trail);
-    // Dead, or the mission lost.
-    if (ps.stats[gc::kRtcwStatHealth] <= 0 || r.campaign.leave == sv::RtcwLeaveNow::kRestart) {
+    // Dead, or the mission lost, or stuck.
+    const bool failed = r.campaign.leave == sv::RtcwLeaveNow::kRestart;
+    const bool stuck = now - p.tester.step_since > kStuckMs;
+    if (failed || ps.stats[gc::kRtcwStatHealth] <= 0 || (stuck && saves.strand(p))) {
       if (saves.loads == most_loads || !saves.load(level, p, error)) break;
       now = p.rules->game.level_time;
-      if (talks > 0) std::printf("%6d dead, and back at his save\n", now);
+      const char* why = failed ? "failed" : "dead";
+      if (stuck) why = "stuck";
+      if (talks > 0) std::printf("%6d %s, and back at his save\n", now, why);
       continue;
     }
     saves.keep(p);
-    if (now - p.tester.step_since > kStuckMs) {
+    if (stuck) {
       lab.fail("rtcw-play: he stays at step " + std::to_string(p.tester.step) + " of " + level.name,
                "next: --trace=1 says where he is and what he can get to from there");
       if (talks > 0) say_ways(r);
@@ -406,6 +499,7 @@ void run(gl::Lab& lab) {
   lab.metric("steps", double(p.tester.step), "count");
   lab.metric("time", now - since, "ms");
   lab.metric("loads", saves.loads, "count");
+  lab.metric("stuck", saves.strands, "count");
   lab.metric("health", r.game.clients[0].stats[gc::kRtcwStatHealth], "points");
   lab.metric("objectives", std::popcount(r.campaign.mission.met), "count");
   lab.metric("left", left(r) ? 1 : 0, "count");
