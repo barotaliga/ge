@@ -177,10 +177,8 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
   auto& px_per_unit = r.px_per_unit;
   auto& queue = r.late.queue;
   auto& remote = r.early.remote;
-  auto& world = r.world;
   auto& end_bench = r.end_bench;
   auto& set_faders = r.set_faders;
-  auto& load_listen_world = r.load_listen_world;
   auto& save_settings = r.save_settings;
   auto& start_attract = r.start_attract;
   auto& demo_before = f.demo_before;
@@ -264,10 +262,6 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
         start_attract();
       save_settings();   // what the menu changed is kept
       on_title = false;  // the title's menu closed: the map is played (once it has loaded)
-      // A setting the world reads once (the enhanced textures and skins, the rebaked light, the
-      // bloom) changed: the world made again behind the window, the old one drawn meanwhile.
-      if (world && listen.server != nullptr && listen.map && cl::world_stale(*world))
-        load_listen_world(t);
     }
   }
   // Something else asked for while a played demo is up (a map, a save, a game folder, a server,
