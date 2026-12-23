@@ -1,0 +1,239 @@
+// Walls that come and go on a bot map (bot_walls.hpp).
+//
+// ge:summary Walls that come and go: the ground they fill found, shut and opened, gaps, bad ground
+// ge:keywords bot-map bot-walls shut-area open-area door-gap false-ground wall-on-way
+// ge:skill gen3 bots
+// ge:test tests/gen3_bot_walls_test.cpp
+#include "gen3/bot_walls.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <limits>
+
+#include "gen3/aas_sample.hpp"
+
+namespace ge::gen3 {
+
+namespace {
+
+constexpr size_t kMostAreas = 256;   // of one wall
+constexpr float kInset = 1;          // a wall's ground is looked for this far inside its reach
+constexpr float kOver = 8;           // an unmarked area may reach this far out of the wall
+constexpr float kTouch = 1;          // a wall this little into its place is out of it
+constexpr float kStep = 18;          // what is left standing of a sunk wall is stepped over so high
+constexpr float kLift = 24;          // ground is looked for from this high over a point
+constexpr size_t kMostDown = 16;     // areas crossed looking down
+constexpr int32_t kMostSteps = 512;  // areas walked along a route
+
+using Box = std::array<std::array<float, 3>, 2>;
+
+std::array<float, 3> axes(sh::Vec3f v) { return {v.x, v.y, v.z}; }
+sh::Vec3f vec(const std::array<float, 3>& a) { return {a[0], a[1], a[2]}; }
+Box box_of(sh::Vec3f mins, sh::Vec3f maxs) { return {axes(mins), axes(maxs)}; }
+
+bool walks(const Aas& aas, int32_t area) {
+  return area > 0 && static_cast<size_t>(area) < aas.settings.size() &&
+         aas.settings[static_cast<size_t>(area)].way_count > 0;
+}
+
+// The places a body's origin is when its box touches `mins`..`maxs`.
+Box reach_of(const Aas& aas, sh::Vec3f mins, sh::Vec3f maxs) {
+  sh::Vec3f lo, hi;
+  aas_presence_box(aas, kAasPresenceStand, lo, hi);
+  return box_of(mins - hi, maxs - lo);
+}
+
+bool inside(const AasArea& a, const Box& reach, float over) {
+  const Box b = box_of(a.mins, a.maxs);
+  for (size_t k = 0; k < 3; ++k)
+    if (b[0][k] < reach[0][k] - over || b[1][k] > reach[1][k] + over) return false;
+  return true;
+}
+
+void hold(BotWalls& w, AasRoutes& routes, BotWall& wall, bool shut) {
+  for (const int32_t a : wall.areas) {
+    int32_t& n = w.held[static_cast<size_t>(a)];
+    n += shut ? 1 : -1;
+    if (!shut && n == 0) aas_open_area(routes, a, true);
+  }
+  wall.shut = shut;
+  (shut ? w.shuts : w.opens) += 1;
+}
+
+}  // namespace
+
+BotWalls bot_walls(const Aas& aas) {
+  BotWalls w;
+  w.held.assign(aas.areas.size(), 0);
+  w.through = aas_routes(aas);
+  return w;
+}
+
+int32_t bot_walls_add(BotWalls& walls, const Aas& aas, int32_t entity, int32_t model,
+                      sh::Vec3f mins, sh::Vec3f maxs) {
+  BotWall wall;
+  wall.entity = entity;
+  wall.mins = mins;
+  wall.maxs = maxs;
+  const Box reach = reach_of(aas, mins, maxs);
+  const sh::Vec3f in{kInset, kInset, kInset};
+  const std::vector<int32_t> met =
+      aas_box_areas(aas, vec(reach[0]) + in, vec(reach[1]) - in, kMostAreas);
+  // The mark is the model's low byte; where two walls' marks overlap, both numbers' bits.
+  const auto mover = static_cast<uint32_t>(aas_marks(aas.version).mover);
+  const uint32_t number = static_cast<uint32_t>(model) & 0xFFu;
+  const auto marked = [&](int32_t a) {
+    const auto contents = static_cast<uint32_t>(aas.settings[static_cast<size_t>(a)].contents);
+    return model > 0 && (contents & mover) != 0 &&
+           ((contents >> kAasModelShift) & number) == number;
+  };
+  for (const int32_t a : met)
+    if (walks(aas, a) && marked(a)) wall.areas.push_back(a);
+  if (wall.areas.empty())
+    for (const int32_t a : met)
+      if (walks(aas, a) && inside(aas.areas[static_cast<size_t>(a)], reach, kOver))
+        wall.areas.push_back(a);
+  if (wall.areas.empty()) return -1;
+  walls.all.push_back(std::move(wall));
+  return static_cast<int32_t>(walls.all.size()) - 1;
+}
+
+BotWallGap bot_wall_gap(const Aas& aas, sh::Vec3f rest_mins, sh::Vec3f rest_maxs,
+                        const BotWallNow& now) {
+  BotWallGap gap;
+  const Box rest = box_of(rest_mins, rest_maxs), at = box_of(now.mins, now.maxs);
+  sh::Vec3f lo, hi;
+  for (const int32_t presence : {kAasPresenceStand, kAasPresenceCrouch}) {
+    aas_presence_box(aas, presence, lo, hi);
+    const Box body = box_of(lo, hi);
+    // Beside it (along x, then y), then under and over it (z): the widest that takes the body.
+    float widest = 0;
+    for (size_t k = 0; k < 3; ++k) {
+      const float need = body[1][k] - body[0][k];
+      for (const bool low : {true, false}) {
+        const float from = low ? rest[0][k] : at[1][k], to = low ? at[0][k] : rest[1][k];
+        const float over = std::min(to, rest[1][k]) - std::max(from, rest[0][k]) - need;
+        if (over < 0 || (gap.presence != 0 && over <= widest)) continue;
+        if (k == 2 && !low && at[1][2] - rest[0][2] > kStep) continue;
+        widest = over;
+        gap.presence = presence;
+        // Across the wall's own place, on the floor it stands on, or on what it left below.
+        std::array<float, 3> a = rest[0], b = rest[1];
+        a[k] = std::max(from, rest[0][k]) - body[0][k];
+        b[k] = std::min(to, rest[1][k]) - body[1][k];
+        if (k != 2) a[2] = rest[0][2] - body[0][2];
+        b[2] = a[2];
+        gap.mins = vec(a);
+        gap.maxs = vec(b);
+      }
+    }
+    if (gap.presence != 0) return gap;
+  }
+  return gap;
+}
+
+bool bot_walls_see(BotWalls& walls, const Aas& aas, AasRoutes& routes, size_t index,
+                   const BotWallNow& now) {
+  BotWall& wall = walls.all[index];
+  bool in_way = now.stands;
+  if (in_way) {
+    const Box rest = box_of(wall.mins, wall.maxs), at = box_of(now.mins, now.maxs);
+    for (size_t k = 0; k < 3; ++k)
+      in_way = in_way && std::min(rest[1][k], at[1][k]) - std::max(rest[0][k], at[0][k]) > kTouch;
+    in_way = in_way && bot_wall_gap(aas, wall.mins, wall.maxs, now).presence == 0;
+  }
+  const bool changed = in_way != wall.shut;
+  if (changed) hold(walls, routes, wall, in_way);
+  if (wall.shut)
+    for (const int32_t a : wall.areas) aas_open_area(routes, a, false);
+  return changed;
+}
+
+void bot_walls_drop(BotWalls& walls, AasRoutes& routes) {
+  for (BotWall& wall : walls.all)
+    if (wall.shut) hold(walls, routes, wall, false);
+}
+
+int32_t bot_wall_on_way(BotWalls& walls, const Aas& aas, int32_t area, sh::Vec3f origin,
+                        int32_t goal, int32_t allowed, int32_t& time) {
+  time = 0;
+  int32_t way = 0, first = 0;
+  if (!aas_route(walls.through, area, &origin, goal, allowed, first, way)) return -1;
+  time = first;
+  const auto shut_wall = [&](int32_t a) {
+    for (size_t n = 0; n < walls.all.size(); ++n) {
+      const BotWall& w = walls.all[n];
+      if (w.shut && std::find(w.areas.begin(), w.areas.end(), a) != w.areas.end())
+        return static_cast<int32_t>(n);
+    }
+    return -1;
+  };
+  // The ground underfoot is not in the way: a bot in the doorway is past the wall.
+  for (int32_t step = 0; step < kMostSteps && area != goal && way > 0; ++step) {
+    const AasWay& w = aas.ways[static_cast<size_t>(way)];
+    if (walls.held[static_cast<size_t>(w.area)] > 0) return shut_wall(w.area);
+    area = w.area;
+    origin = w.end;
+    int32_t left = 0;
+    if (!aas_route(walls.through, area, &origin, goal, allowed, left, way)) return -1;
+  }
+  return -1;
+}
+
+int32_t bot_ground_under(const Aas& aas, sh::Vec3f point, float drop, sh::Vec3f* at, bool lowest) {
+  sh::Vec3f from = point;
+  from.z += kLift;
+  sh::Vec3f to = from;
+  to.z -= drop;
+  int32_t found = 0;
+  for (const AasCrossing& c : aas_trace_areas(aas, from, to, kMostDown)) {
+    if (!walks(aas, c.area)) continue;
+    found = c.area;
+    if (at != nullptr) *at = c.at;
+    if (!lowest) break;
+  }
+  return found;
+}
+
+std::vector<int32_t> bot_false_ground(const Aas& aas, float slack) {
+  constexpr float kFar = std::numeric_limits<float>::max();
+  std::vector<Box> spread(aas.areas.size(), Box{{{kFar, kFar, kFar}, {-kFar, -kFar, -kFar}}});
+  const auto take = [&](int32_t area, sh::Vec3f p) {
+    Box& b = spread[static_cast<size_t>(area)];
+    const std::array<float, 3> v = axes(p);
+    for (size_t k = 0; k < 3; ++k) {
+      b[0][k] = std::min(b[0][k], v[k]);
+      b[1][k] = std::max(b[1][k], v[k]);
+    }
+  };
+  for (size_t a = 1; a < aas.areas.size(); ++a) {
+    const AasAreaSettings& s = aas.settings[a];
+    for (int32_t n = 0; n < s.way_count; ++n) {
+      const AasWay& way = aas.ways[static_cast<size_t>(s.first_way + n)];
+      take(static_cast<int32_t>(a), way.start);
+      take(way.area, way.end);
+    }
+  }
+  std::vector<int32_t> bad;
+  for (size_t a = 1; a < aas.areas.size(); ++a) {
+    const Box size = box_of(aas.areas[a].mins, aas.areas[a].maxs);
+    bool wide = false;
+    for (size_t k = 0; k < 3; ++k)
+      wide = wide || spread[a][1][k] - spread[a][0][k] > size[1][k] - size[0][k] + slack;
+    if (wide) bad.push_back(static_cast<int32_t>(a));
+  }
+  return bad;
+}
+
+int32_t bot_shut_false_ground(BotWalls& walls, const Aas& aas, AasRoutes& routes, float slack) {
+  walls.false_ground = bot_false_ground(aas, slack);
+  for (const int32_t a : walls.false_ground) {
+    walls.held[static_cast<size_t>(a)] += 1;
+    aas_open_area(routes, a, false);
+    aas_open_area(walls.through, a, false);
+  }
+  return static_cast<int32_t>(walls.false_ground.size());
+}
+
+}  // namespace ge::gen3
