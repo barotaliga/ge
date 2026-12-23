@@ -1,0 +1,61 @@
+// Tests: the keyboard on a menu row that takes words (client/menu_typing.hpp): letters go into the
+// row and move nothing, BACKSPACE and its repeats take letters off, a paste is one line.
+//
+// ge:summary Tests: letters, BACKSPACE and a paste typed into a menu's row of words
+// ge:keywords test menu typing text row backspace paste type_in_row
+// ge:skill ui testing
+#include <string>
+
+#include "check.hpp"
+#include "input/names.hpp"
+#include "shooters_edge/client/menu_typing.hpp"
+
+namespace {
+
+namespace in = ge::input;
+using ge::ui::MenuInput;
+
+in::Event letter(uint32_t cp) {
+  in::Event e;
+  e.type = in::EventType::text;
+  e.v[0] = static_cast<float>(cp);
+  return e;
+}
+
+TEST(letters_go_into_the_row_and_move_nothing) {
+  in::Queue q;
+  in::InputState held;
+  q.events = {in::key_event(0, 1, 22, true), letter('s'), in::key_event(0, 1, in::key::space, true),
+              letter(' '), letter(0xE5)};
+  MenuInput mi{.down = true, .accept = true, .refresh = true, .letter = 'e'};
+  shooters_edge::client::type_in_row(q, held, {}, mi);
+  CHECK(mi.typed == "s \xC3\xA5");
+  CHECK(!mi.down && !mi.accept && !mi.refresh && mi.letter == 0 && !mi.erase);
+  // The arrows and ENTER still press.
+  q.events = {in::key_event(0, 1, in::key::enter, true)};
+  MenuInput enter{.up = true, .accept = true};
+  shooters_edge::client::type_in_row(q, held, {}, enter);
+  CHECK(enter.up && enter.accept && enter.typed.empty());
+  // A held BACKSPACE goes on erasing by its repeats.
+  q.events = {in::key_event(0, 1, in::key::backspace, true, true)};
+  MenuInput back;
+  shooters_edge::client::type_in_row(q, held, {}, back);
+  CHECK(back.erase);
+  // After a letter of the same slow frame it takes that letter off.
+  q.events = {letter('a'), letter(0xE5), in::key_event(0, 1, in::key::backspace, true)};
+  MenuInput slow;
+  shooters_edge::client::type_in_row(q, held, {}, slow);
+  CHECK(!slow.erase && slow.typed == "a");
+}
+
+TEST(a_paste_is_one_line) {
+  in::Queue q;
+  in::InputState held;
+  q.events = {in::key_event(0, 1, in::key::left_ctrl, true), in::key_event(0, 1, 25, true)};
+  in::update(held, q);
+  MenuInput mi;
+  shooters_edge::client::type_in_row(q, held, [] { return std::string("10.0.0.2\n"); }, mi);
+  CHECK_MSG(mi.typed == "10.0.0.2", mi.typed);
+}
+
+}  // namespace
