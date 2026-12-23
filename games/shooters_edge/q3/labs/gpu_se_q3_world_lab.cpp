@@ -1130,6 +1130,7 @@ void run(gl::Lab& lab) {
     said.cvars().set("sv_cheats", "1", ge::console::Source::code);
     cl::add_q3_fx_cvars(said.cvars(), picture.q3fx);
     ge::classic::add_gen3_map_cvars(said.cvars(), picture.q3fx);
+    ge::classic::add_carrier_cvar(said.cvars(), picture.overhead);  // r_carrier_mark
     said.execute(lab.arg("fx"));
     // The game's own rockets, blasts, hits, blood, cases, muzzle and teleport flashes: this lab
     // runs no shared effects loop to draw the enhanced ones (r_trails, r_explosions, r_hits,
