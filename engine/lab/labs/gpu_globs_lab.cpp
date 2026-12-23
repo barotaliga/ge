@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/explosion_scene.hpp"
@@ -23,6 +24,7 @@
 
 namespace {
 
+namespace libm = ge::core::libm;
 namespace gl = ge::lab;
 namespace gr = ge::render;
 namespace es = ge::lab::explosion_scene;
@@ -133,7 +135,8 @@ void run(gl::Lab& lab) {
         gr::add_splat(s.splats, wall ? landed(l.id.data(), true, kMid, 1.8, kDay, 9)
                                      : landed(l.id.data(), false, kMid, 134, kDay, 9));
         const gr::FrameView v = wall ? es::eye_at(kMid, 1.7, es::kWallZ - 0.6 - back, 0, kDay, 0, 0)
-                                     : es::eye_at(kMid, 1.5, 134 - back * 0.8, -0.95, kDay, 0, 0);
+                                     : es::eye_at(kMid, 1.5, 134 - back * 0.8,
+                                                  -libm::atan2(1.5, back * 0.8), kDay, 0, 0);
         take(v, t, std::string(l.id.substr(6)) + " " + fixed(t, 2) + " S");
       }
     if (wall) {

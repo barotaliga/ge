@@ -258,7 +258,8 @@ fn fs_film(in: FilmOut) -> SplatPixel {
     g.glow *= exp(-age / l.glow_s);
     g.gloss *= 1.0 - 0.75 * dry;
     let molten = exp(-age / l.cools) * (1.0 - 0.35 * smoothstep(0.7, 0.2, h3.x));
-    let c = goo_shade(g, face, v, vec3f(q0 * 0.13 * s.radius / 0.4, 0.1) + seat, l.thick * h3.x,
+    // Seen low over the floor a film would be all rim and mirror: it is read as if from higher up.
+    let c = goo_shade(g, face, normalize(v + 0.8 * n), vec3f(q0 * 0.13 * s.radius / 0.4, 0.1) + seat, l.thick * h3.x,
                       GooLit(s.light * white, s.to, s.share), molten) * film;
     // Its edge is where it works: brightest there, and the walls of its bubbles.
     let edge = film * (1.0 - smoothstep(0.1, 0.55, h3.x)) * l.eats;
