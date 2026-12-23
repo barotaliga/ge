@@ -84,8 +84,8 @@ struct FrameUniforms {
   float wet[4];          // the wet ground: the film's share, the puddles' share; the snow's cover;
                          // a lightning flash (render/view.hpp's Weather)
   // The sky's style (render/sky_style.hpp's `style_rows`): the air's scales, the sun's disc, the
-  // second sun, the planet, the nebula, the glow from below, the ring's tilt, the stars by day and no
-  // horizon.
+  // second sun, the planet, the nebula, the glow from below, the ring's tilt, the stars by day and
+  // no horizon.
   float style[kSkyStyleRows][4];
   // Other worlds' moons (render/moons.hpp's kMoonRows a moon; a drawn radius of 0: none).
   float moons[kMaxMoons * kMoonRows][4];
