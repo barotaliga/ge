@@ -111,10 +111,11 @@ constexpr Shot kShots[] = {
     {"grenade-launcher", "a grenade arcing with its smoke", 30, sv::SqWeapon::grenade_launcher},
     {"rocket-launcher", "a rocket's smoke and flame trail", 18, sv::SqWeapon::rocket_launcher},
     {"hyperblaster", "a stream of yellow bolts, lit", 24, sv::SqWeapon::hyperblaster},
-    {"railgun", "the rail's straight blue line from gun to wall", 4, sv::SqWeapon::railgun},
+    {"railgun", "the rail's thread of light from gun to wall", 4, sv::SqWeapon::railgun},
     {"railgun-fading", "the line circling the beam fading, the walls lit blue along it", 30,
      sv::SqWeapon::railgun},
-    {"bfg", "the green ball in flight, the room lit green", 95, sv::SqWeapon::bfg},
+    {"bfg", "the green ball in flight, its thin green lightning to what it reaches", 95,
+     sv::SqWeapon::bfg},
     {"shotgun-flash", "the flash and smoke at the muzzle, the gun kicked back, its light", 40,
      sv::SqWeapon::shotgun, false, false, true},
     {"machinegun-flash", "a small bullet's flash at the muzzle as it fires", 40,
@@ -129,28 +130,25 @@ constexpr Shot kShots[] = {
      40, sv::SqWeapon::blaster, false, false, true, 4, false, false, 6},
     {"railgun-flash", "the rail's blue light on the gun as it fires, the gun kicked", 40,
      sv::SqWeapon::railgun, false, false, true},
-    {"super-shotgun-marks", "a bullet hole where each pellet struck, spread as the shot spread",
-     200, sv::SqWeapon::super_shotgun, true},
-    {"rocket-marks", "the black scorch the rocket's blast left on the floor", 160,
+    {"super-shotgun-marks", "a crater where each pellet struck, spread as the shot spread", 200,
+     sv::SqWeapon::super_shotgun, true},
+    {"rocket-marks", "the sooted crater the rocket's blast broke in the floor", 160,
      sv::SqWeapon::rocket_launcher, true},
     {"rocket-blast", "the blast's light on the floor, cut off by what stands in it", 40,
      sv::SqWeapon::rocket_launcher, true, false, false, 1},
-    // The glowing marks (render/mark_fire.hpp): small flames on them while they are hot, then
-    // thin smoke as they cool.
-    {"hyperblaster-marks", "the bolts' small glowing marks, small flames standing on them", 85,
+    // The molten marks of the energy shots, hot and then cooled.
+    {"hyperblaster-marks", "the bolts' small molten marks, still glowing", 85,
      sv::SqWeapon::hyperblaster, true, false, false, 70},
-    {"hyperblaster-marks-cool", "the flames out, thin smoke rising off the cooled marks", 150,
+    {"hyperblaster-marks-cool", "the same marks cooled, their rims burnt", 150,
      sv::SqWeapon::hyperblaster, true, false, false, 70},
-    {"railgun-marks", "the slug's glowing mark, small flames on it", 40, sv::SqWeapon::railgun,
-     true},
-    {"railgun-marks-cool", "the flames out, thin smoke off the cooled mark", 200,
-     sv::SqWeapon::railgun, true},
-    {"bfg-marks", "the burst's large glowing mark, a few flames on it", 160, sv::SqWeapon::bfg,
+    {"railgun-marks", "the slug's hole, its rim molten", 40, sv::SqWeapon::railgun, true},
+    {"railgun-marks-cool", "the same hole cooled", 200, sv::SqWeapon::railgun, true},
+    {"bfg-marks", "the great dish the burst burnt into the wall, glowing", 160, sv::SqWeapon::bfg,
      true, false, false, 2},
-    {"bfg-marks-orange", "the large mark cooled to orange, its last flames dying down", 260,
-     sv::SqWeapon::bfg, true, false, false, 2},
-    {"bfg-marks-cool", "the flames out, thin smoke off the large mark as it cools", 420,
-     sv::SqWeapon::bfg, true, false, false, 2},
+    {"bfg-marks-orange", "the dish cooled to orange", 260, sv::SqWeapon::bfg, true, false, false,
+     2},
+    {"bfg-marks-cool", "the dish cooled, burnt black round it", 420, sv::SqWeapon::bfg, true, false,
+     false, 2},
     // The spent shells (r_shells): the brass a burst throws, the hulls a break drops.
     {"machinegun-shells", "the burst's brass thrown out to the right, bounced and lying", 160,
      sv::SqWeapon::machinegun, true, false, false, 50, false, true},
@@ -487,7 +485,7 @@ void run(gl::Lab& lab) {
         cl::step_fx(l, shown, fx_state, t, kTic, fx);
         hand = cl::step_held(l, shown, held, {}, weapons, t, kTic);
         cl::fire_held(held_fire, hand, fx_state.on.muzzles, t, fx);
-        cl::held_cases(fx_state.cases, held_fire, hand, fx_state.on.shells, t);  // r_shells
+        cl::held_cases(fx_state, held_fire, hand, t, fx);  // r_shells
         cl::draw_world(*device, *frame, v, fx, &hand, kTic, {}, out.view);
       };
       sh::MoveCmd aim;
@@ -575,15 +573,15 @@ void run(gl::Lab& lab) {
       if (shot.shells) {
         // The cases lying or flying (measured: the pictures show them).
         lab.metric(std::string(shot.id) + "-" + look_name + ".cases",
-                   static_cast<double>(ge::detail::debris_count(fx_state.cases.pool)), "count",
-                   gl::Det::measured);
+                   static_cast<double>(fx_state.cases.about.size()), "count", gl::Det::measured);
         // Down at where the cases lie, from half a metre above them on the player's side, so a
         // heap beside him and a pair dropped at his feet are both seen close.
         double mid[3] = {0, 0, 0};
         int n = 0;
-        for (const ge::detail::Debris& d : fx_state.cases.pool.pieces) {
-          if (d.serial == 0) continue;
-          mid[0] += d.at.x, mid[1] += d.at.y, mid[2] += d.at.z;
+        for (const cl::FlownCase& c : fx_state.cases.about) {
+          double lies[3], way[3];
+          ge::render::casing_at(c.flight.record, t - c.born_s, lies, way);
+          for (int k = 0; k < 3; ++k) mid[k] += lies[k];
           ++n;
         }
         if (n > 0) {

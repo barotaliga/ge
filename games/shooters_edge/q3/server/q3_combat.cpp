@@ -131,11 +131,12 @@ constexpr std::string_view kMeansLogged[gc::kQ3MeansCount] = {
 void announce(const Death& d) {
   const bool by_player = d.killer != gc::kQ3EntityWorld;
   const bool known = d.means >= 0 && d.means < gc::kQ3MeansCount;
-  q3_log(d.g, "Kill: " + std::to_string(d.killer) + " " + std::to_string(d.self.s.number) + " " +
-                  std::to_string(d.means) + ": " +
-                  (by_player ? d.g.clients[d.killer].pers.name : std::string("<world>")) +
-                  " killed " + d.c.pers.name + " by " +
-                  std::string(known ? kMeansLogged[d.means] : "<bad obituary>"));
+  q3_log(d.g, gc::log_kill({.killer = d.killer,
+                            .victim = d.self.s.number,
+                            .means = d.means,
+                            .killer_name = by_player ? d.g.clients[d.killer].pers.name : "",
+                            .victim_name = d.c.pers.name,
+                            .means_name = known ? kMeansLogged[d.means] : "<bad obituary>"}));
   Q3Ent& notice = q3_temp_entity(d.g, d.self.r.origin, gc::kQ3EvObituary);
   notice.r.sv_flags = kQ3SvBroadcast;
   gc::Q3EntityState& s = notice.s;

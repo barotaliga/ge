@@ -17,6 +17,7 @@
 
 #include "server/match.hpp"
 #include "shooter/hit_rules.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 

@@ -115,12 +115,6 @@ void burns_of(const FxState& s, double t, std::vector<ge::render::BurnVertex>& o
   if (s.receivers) ge::render::mark_burns(s.marks, t, s.mark_light, out);
 }
 
-// A map point (units) from an engine one (metres), and a map direction from an engine one.
-sh::Vec3f map_point(const ge::camera::Vec3& e) {
-  const double u = 1 / ge::brush::kUnitM;
-  return {static_cast<float>(e.x * u), static_cast<float>(e.z * u), static_cast<float>(e.y * u)};
-}
-
 // `b` traced again from this frame's eye along its aim (`own_beam`), its sparks thrown at the new
 // end when the server's message owed them.
 void turn_own(const FxScene& l, FxState& s, HeldBeam& b, FxFrame& out) {
@@ -200,15 +194,20 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     out.lights.push_back(reach_light(say, light));
     return false;
   });
+  std::erase_if(s.wet_flashes, [&](const WetFlash& f) {
+    const double age = t - f.born;
+    if (age < 0 || age >= kWetFlashS) return true;
+    fx::Light light = f.light;
+    for (double& c : light.colour) c *= 1 - age / kWetFlashS;
+    out.lights.push_back(reach_light(say, light));
+    return false;
+  });
   // The beams: let go once the program stops sending one, gone once faded; their lights.
   for (HeldBeam& b : s.beams)
     if (b.shot.end_s < 0 && t - b.seen > kBeamHoldS) b.shot.end_s = b.seen + kBeamHoldS;
   std::erase_if(s.beams, [&](const HeldBeam& b) {
     const double release = b.q2_trail    ? b.trail_fade_s
                            : !s.on.beams ? 0
-                           : b.coil      ? fx::rail_coil_look().release_s
-                           : b.rail      ? fx::rail_look().release_s
-                           : b.plasma    ? fx::plasma_look().release_s
                                          : fx::bolt_look().release_s;
     return b.shot.end_s >= 0 && t > b.shot.end_s + release;
   });
@@ -222,16 +221,6 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
   for (HeldBeam& b : s.beams) {
     if (b.q2_trail) {  // the game's own trail beam: drawn in either look
       out.beams.push_back(b);
-      continue;
-    }
-    if (b.rail || b.plasma) {  // a rail's or a bolt's streak: drawn, no burns
-      if (!s.on.beams) continue;
-      out.beams.push_back(b);
-      if (b.rail && !b.coil) {  // the rail's soft light along its line
-        fx::Light ll[fx::kRailLights];
-        const int n = fx::rail_lights(b.shot, t, ll);
-        out.lights.insert(out.lights.end(), ll, ll + n);
-      }
       continue;
     }
     if (s.on.beams) {
@@ -252,6 +241,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
                       ge::render::beam_burns(fx::bolt_look(), b.shot, t, b.trail, burn);
            ++i)
         beam_mark(s, b, burn);
+      if (b.shot.end_s < 0) land_bolt(l, s, b, t, out);
       out.beams.push_back(b);
       fx::Light ll[ge::render::kBeamLights];
       const int n = fx::bolt_lights(b.shot, t, ll);
@@ -326,7 +316,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     out.models.push_back(spr);
   }
   l.arms_fx->draw_model_fx(s, l.effect_models, l.me, l.own > 0 ? l.me.entity : 0, t, out);
-  step_cases(l, s, t, dt, out);    // the guns' spent cases (r_shells)
+  step_cases(l, s, t, out);        // the guns' spent cases (r_shells)
   step_corpses(l, s, t, dt, out);  // the dead shot apart (v_ragdoll_gibs)
   l.game_fx->place_bubbles(s, l.effect_models, t, out);
 
