@@ -132,6 +132,9 @@ TEST(customize_controls_shows_the_binds_and_binds_the_next_key) {
   CHECK(!g.waiting_key());
   CHECK(w.con.binds().get(ge::console::BindMode::game, "mouse2") == "+jump");
   CHECK(item(g.main(), "controls", "c5")->choices[0] == "MOUSE2");  // "MOUSE2, SPACE" is too wide
+  // BACKSPACE on the row clears it, with no key asked for first.
+  g.update({.erase = true}, false, host, 0.016);
+  CHECK(!g.waiting_key() && sm::bound_keys(w.con.binds(), "+jump").empty());
   // A third key replaces both; BACKSPACE clears; ESCAPE leaves the move as it was.
   CHECK(sm::bind_control(w.con, "+jump", "e"));
   CHECK(sm::bound_keys(w.con.binds(), "+jump") == std::vector<std::string>{"e"});
@@ -358,7 +361,7 @@ TEST(load_and_save_show_the_slots_and_run_their_lines) {
   CHECK(item(m, "load", "s3")->disabled && item(m, "save", "s0")->disabled);
 }
 
-TEST(setup_shows_the_hostname_beside_its_row) {
+TEST(setup_takes_the_hostname_typed_on_its_row) {
   World w;
   w.con.cvars().add({"sv_hostname", "Shooter's Edge", 0, "", ge::console::CvarKind::text});
   w.con.cvars().set("sv_hostname", "Den", ge::console::Source::local);
@@ -367,8 +370,13 @@ TEST(setup_shows_the_hostname_beside_its_row) {
   sm::Host host{.console = &w.con};
   g.show(host, "setup");
   const auto* row = item(g.main(), "setup", "hostname");
-  CHECK(row != nullptr && row->text == "HOSTNAME  Den");
+  CHECK(row != nullptr && row->entry == "Den");
   CHECK(g.main().page("setup")->items[0].id == "hostname");  // the first row, as Quake's
+  CHECK(g.main().focus("hostname") && g.wants_text());
+  g.update({.typed = " 2"}, false, host, 0.016);
+  CHECK(w.con.cvars().find("sv_hostname")->value == "Den");  // written when the page is left
+  g.update({.back = true}, false, host, 0.016);
+  CHECK(w.con.cvars().find("sv_hostname")->value == "Den 2" && !g.wants_text());
 }
 
 TEST(a_classic_page_longer_than_the_screen_scrolls_to_its_focus) {
@@ -563,7 +571,7 @@ TEST(a_row_shows_what_its_setting_is_whoever_set_it_and_dims_while_it_is_held) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
-  const sm::Host host{.console = &w.con};
+  sm::Host host{.console = &w.con};
   g.show(host, "video");
   const Item* hud = item(g.main(), "video", "hud_style");
   CHECK(hud != nullptr && !hud->disabled);

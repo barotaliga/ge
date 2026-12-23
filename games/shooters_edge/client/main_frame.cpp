@@ -312,8 +312,9 @@ FrameEnd main_frame(MainRun& r) {
   r.hud.console_centre = se::look_from(r.hud.look) == se::Look::classic;
   // Quake's tiles beside the bar follow the picture's look (cl_sbar_fill 1: the classic look).
   r.hud.classic_picture = ge::classic::look::look_of(picture) == ge::classic::look::Look::classic;
-  if (con_view.typing() != text_on) {
-    text_on = con_view.typing();
+  // The letters typed: the console's or the chat line's, or those of a menu's row of words.
+  if (const bool typing = con_view.typing() || game_menu.wants_text(); typing != text_on) {
+    text_on = typing;
     ge::platform::set_text_input(*window, text_on);
   }
   // The console's text selected with the mouse (Command-C copies it, ui/console_keys.hpp).

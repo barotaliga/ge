@@ -104,6 +104,11 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   if (host.console == nullptr) return Outcome::none;
   ge::console::Console& con = *host.console;
   // A page's typed settings: read when it opens, written when it is left.
+  // A page opened over it, or a row pressed on it (START), takes what was typed so far too.
+  const std::vector<std::string>& up = menu.stack();
+  if (e.kind == ge::ui::EventKind::opened && up.size() > 1)
+    typed_rows(menu, up[up.size() - 2], host, true);
+  if (e.kind == ge::ui::EventKind::activated) typed_rows(menu, e.page, host, true);
   if (e.kind == ge::ui::EventKind::opened) typed_rows(menu, e.page, host, false);
   if (e.kind == ge::ui::EventKind::closed) typed_rows(menu, e.page, host, true);
   // A game's own figures' page (Quake II's) needs a figure to show: with none in the packs it does

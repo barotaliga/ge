@@ -89,6 +89,7 @@
 #include "shooters_edge/client/manual.hpp"
 #include "shooters_edge/client/map_load.hpp"
 #include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/menu_typing.hpp"
 #include "shooters_edge/client/own_sounds.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
@@ -204,6 +205,7 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     if (!con_keys.held && was_open) {
       // the browser's filters, the quit box's Y and N, the screenshots page's O (show in Finder)
       ge::platform::menu_keys(input, "efmnopy", mi);
+      if (game_menu.wants_text()) cl::type_in_row(queue, held, con_keys.paste, mi);
       if (mouse.pointer()) {  // a held pointer is frozen: the menu then reads only the keys
         mi.pointer_x = input.pointer_x * px_per_unit;
         mi.pointer_y = input.pointer_y * px_per_unit;

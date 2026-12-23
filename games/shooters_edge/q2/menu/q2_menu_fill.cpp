@@ -98,9 +98,6 @@ void q2_fill(const Host& host, ui::Page& page) {
       const auto title = titles.find(name);
       map->hint = title != titles.end() ? title->second : std::string();
     }
-    if (ui::Item* name = page.find("sv_hostname"); name != nullptr && host.console != nullptr)
-      if (const ge::console::Cvar* cv = host.console->cvars().find("sv_hostname"))
-        name->text = name->text.substr(0, name->text.find("  ")) + "  " + cv->value;
   }
   if (page.id == "setup") {
     ui::Item* skin = page.find("figskin");

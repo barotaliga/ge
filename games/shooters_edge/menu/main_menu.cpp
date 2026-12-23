@@ -379,7 +379,8 @@ void quality_row(const Entry& e, ge::ui::Item& it, const Host& host) {
 
 // A setting typed in place on its page (a text row naming the setting it writes).
 bool typed_setting(const Entry& e) {
-  return e.kind == ItemKind::text && e.target == Target::client && !e.needs.empty();
+  return e.kind == ItemKind::text && !e.needs.empty() &&
+         (e.target == Target::client || e.target == Target::host);
 }
 
 // A typed setting's words written to it, when they differ from its value (the quotes the console
