@@ -336,11 +336,12 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     traced_ = f.map;
   }
   on_ = f.picture != nullptr ? f.picture->q3fx : ge::classic::Q3FxSwitches{};
-  modern_ = f.picture != nullptr &&
-            ge::classic::look::look_of(*f.picture) == ge::classic::look::Look::modern;
+  const bool modern = f.picture != nullptr &&
+                      ge::classic::look::look_of(*f.picture) == ge::classic::look::Look::modern;
+  modern_ = modern;
   // r_blood_gibs: the modern look's blood of a body burst apart, under r_blood (none in the
   // classic picture).
-  gib_blood_ = modern_ && f.picture->ce.blood
+  gib_blood_ = modern && f.picture->ce.blood
                    ? f.picture->blood_gibs * std::clamp(f.picture->blood_amount, 0.0, 1.0)
                    : 0;
   if (gib_blood_ <= 0 || !on_.blood) {
@@ -349,7 +350,7 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
   }
   shared_ = q3_shared_fx(f.picture, f.classic);
   // v_ragdoll_gibs: a body the game bursts is thrown by the blow's energy (q3_corpse_gibs.hpp).
-  corpse_gibs_ = modern_ && f.picture->ce.ragdolls && f.picture->ragdoll_gibs;
+  corpse_gibs_ = modern && f.picture->ce.ragdolls && f.picture->ragdoll_gibs;
   // Blood switched off takes the pieces in flight and their drips with it.
   if (!on_.blood) {
     gibs_.clear();
