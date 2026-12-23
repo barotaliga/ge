@@ -49,3 +49,6 @@ this game's own setting.
 | dig | off a narrow board over a pit as he turned onto it | brakes |
 | church, dig | shot in a hiding place with a shoulder out | 20 units to spare on each side |
 | any | a save kept in the middle of a fall | none is kept while he falls |
+| swf | a minute of looking through the lake for a pickup out of reach | no way longer than he would go is looked for |
+| swf, dam, norway | a flooded opening, a leaning ladder, a notch with steep sides never entered | the kit's search (M77gd) |
+| any | hung on rungs that are not on his way | he counts as standing there and asks for a new way |
