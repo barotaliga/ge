@@ -280,6 +280,7 @@ void body(Io& io, SqBody& b) {
   io(b.mega_until_drain);
   io(b.selected);
   io.since(9, b.cubes, 0);
+  io.since(16, b.held, -1);
 }
 
 template <class Io>

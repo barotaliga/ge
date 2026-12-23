@@ -1373,6 +1373,21 @@ of 255 here and there. The same Mac, two rounds each, new light and old:
 The bounce by the clock (`kBounceEvery`) saves nothing in a demo timed on its own clock, whose frames
 are far apart; a game played past 150 frames a second gets it.
 
+Then what a repair had cost. A figure's shadow follows the slope of the face it falls on, for a face
+that asks; a wall never does, yet every pixel of one worked the slope out. It is now worked out only
+where it is asked, and the rim's tile is picked without an array (`render/wgsl/relight.wgsl`).
+The `gpu-relight` lab's five pictures are the same to the
+pixel. The M3 Max at 2560x1440, the modern look, whole demos, medians of four rounds, before / after:
+
+| Demo | `r_quality` | Average fps | Slowest 1 % | Whole GPU frame | `bsp` |
+| --- | --- | --- | --- | --- | --- |
+| Quake demo1 | 5 | 287.8 / 294.9 | 171.6 / 173.4 | 2.850 / 2.736 ms | 1.575 / 1.516 ms |
+| Quake demo1 | 10 | 242.9 / 248.4 | 130.2 / 133.3 | 3.473 / 3.385 ms | 1.774 / 1.703 ms |
+| Quake II demo2 | 5 | 263.6 / 266.7 | 161.6 / 161.9 | 3.265 / 3.229 ms | 1.583 / 1.547 ms |
+| Quake II demo2 | 10 | 226.3 / 231.6 | 151.9 / 155.2 | 3.774 / 3.677 ms | 1.780 / 1.714 ms |
+| Quake III Arena four | 5 | 248.0 / 248.9 | 125.7 / 127.3 | 3.406 / 3.389 ms | 1.733 / 1.723 ms |
+| Quake III Arena four | 10 | 220.8 / 222.0 | 122.7 / 123.6 | 4.002 / 3.952 ms | 2.035 / 2.020 ms |
+
 ## A full server's tick, and the walls the processor sorts
 
 2026-12-23, the 4-core container, release. Quake II's server: 16 of our bots for a minute

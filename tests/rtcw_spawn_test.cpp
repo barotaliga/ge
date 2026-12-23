@@ -92,6 +92,22 @@ TEST(rtcw_spawn_level_classes_items_and_numbers) {
   CHECK(!sv::rtcw_sp_spawn_goes(marker, 2) && sv::rtcw_sp_spawn_goes(marker, 5));
 }
 
+TEST(rtcw_spawn_reads_a_maps_text) {
+  std::vector<RtcwSpawnPairs> blocks;
+  std::string fault;
+  CHECK(
+      sv::rtcw_read_blocks("{ \"classname\" \"worldspawn\" } // the world\n"
+                           "{\n\"classname\" \"light\"\n\"light\" \"300\" }\n",
+                           blocks, fault));
+  CHECK(blocks.size() == 2 && blocks[1].size() == 2 && blocks[1][1].second == "300");
+  CHECK(!sv::rtcw_read_blocks("{ \"classname\" }", blocks, fault) && !fault.empty());
+  // A block holds no more than 2048 bytes, each key and value with its end.
+  const std::string half(1024 - sizeof "a" - 1, 'x');
+  const std::string block = "{ \"a\" \"" + half + "\" \"b\" \"" + half;
+  CHECK(sv::rtcw_read_blocks(block + "\" }", blocks, fault));
+  CHECK(!sv::rtcw_read_blocks(block + "x\" }", blocks, fault));
+}
+
 TEST(rtcw_spawn_needs_the_world_first) {
   CHECK(!sv::rtcw_sp_spawn_level({}, 2).fault.empty());
   CHECK(!sv::rtcw_sp_spawn_level({{{"classname", "info_null"}}}, 2).fault.empty());

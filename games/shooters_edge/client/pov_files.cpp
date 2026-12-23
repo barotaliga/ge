@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_q2_pov_record_test.cpp
 #include "shooters_edge/client/pov_files.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <utility>
@@ -30,6 +31,23 @@ void pov_add_side(ge::replay::DemoNameFacts& facts, const std::string& player,
       return;
     }
   facts.sides.push_back({side, {player}});
+}
+
+void pov_left(std::vector<PovLeft>& left, const std::string& player, const std::string& team,
+              int64_t now_s) {
+  std::erase_if(left, [now_s](const PovLeft& l) { return now_s - l.unix_s > kPovTogetherS; });
+  left.push_back({player, team, now_s});
+}
+
+void pov_add_left(ge::replay::DemoNameFacts& facts, const std::vector<PovLeft>& left,
+                  int64_t since_s, int64_t now_s) {
+  for (const PovLeft& l : left) {
+    if (l.unix_s < since_s || now_s - l.unix_s > kPovTogetherS) continue;
+    bool named = false;
+    for (const ge::replay::DemoSide& d : facts.sides)
+      named = named || std::find(d.players.begin(), d.players.end(), l.player) != d.players.end();
+    if (!named) pov_add_side(facts, l.player, l.team);
+  }
 }
 
 std::string pov_stem(const PovFiles& f, const ge::replay::DemoNameFacts& facts) {

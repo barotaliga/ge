@@ -149,8 +149,11 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     library = g->host->native_library;
     native = true;
   }
-  if (std::string line = cl::open_server_remix(g->remix, c.rules, "q2", c.root, g->folder, native);
-      !line.empty())
+  g->remix_run.played = "q2";
+  g->remix_run.root = c.root;
+  g->remix_run.game = g->folder;
+  g->remix_run.mod_rules = native;
+  if (std::string line = cl::remix_map_starts(g->remix, g->remix_run, c.rules); !line.empty())
     g->said.push_back(std::move(line));
   std::string remixed;  // classic remix's line for another game's map
   if (g->host != nullptr && g->host->map) {
@@ -190,7 +193,9 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   }
   g->rules.console("deathmatch 1");
   g->rules.console("sv_speedcheck 1");  // a server's default (the rules' alone: 0); a rule may undo
-  for (const std::string& line : cl::server_remix_lines(g->remix)) g->rules.console(line);
+  for (const std::string& line :
+       cl::remix_lines_now(g->remix, g->remix_run, c.rules, g->rules->cvars))
+    g->rules.console(line);
   if (!c.maprotation.empty()) {  // the rules' own list: this map, then the rotation's, wrapping
     g->rules->cvars.set("sv_maplist", name + " " + c.maprotation, ge::console::Source::local);
   }
@@ -467,6 +472,11 @@ void change_level(Game& g) {
     return;
   }
   g.host_asked.clear();
+  const cl::RemixSettings remix_was = g.remix_run.taken;
+  if (g.host == nullptr)  // the cr_ rules as they stand now
+    if (std::string line = cl::remix_map_starts(g.remix, g.remix_run, g.match_cfg.rules);
+        !line.empty() && g.net)
+      g.net->log.push_back(std::move(line));
   if (!next && g.host == nullptr && !g.repo.repos.empty() && g.repo.map.empty()) {
     next = cl::load_remixed_map(g.files, asked, &g.remix, error);  // held already (or remixed)
     if (next) mend(g, *next);
@@ -502,6 +512,7 @@ void change_level(Game& g) {
   if (!next && typed) {  // a name mistyped at the console: the level being played goes on
     if (g.net) g.net->log.push_back("the level stays on " + g.map->name + ": " + error);
     s.pending_map.clear();
+    g.remix_run.taken = remix_was;  // the level that goes on started with these
     return;
   }
   if (!g.mode.empty()) {  // gamemode: the three modes set together for the map that starts
@@ -511,6 +522,10 @@ void change_level(Game& g) {
   }
   if (s.pending_change != sv::MapChange::restart)
     q2_votes_map_over(g.votes);  // a vote's restart keeps them
+  if (g.host == nullptr)
+    for (const std::string& line :
+         cl::remix_lines_now(g.remix, g.remix_run, g.match_cfg.rules, g.rules->cvars))
+      g.rules.console(line);
   q2_match_map_change(g.match, s.pending_change == sv::MapChange::restart, g.now_s);
   g.rules.carry();
   if (sv::NativeQ2* ns = sv::native_q2_of(g.rules); ns != nullptr && next)

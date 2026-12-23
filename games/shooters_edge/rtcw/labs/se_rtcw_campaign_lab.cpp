@@ -674,18 +674,15 @@ void spawn_maps(lab::Lab& l, Files& files) {
   for (const auto& [path, text] : files) {
     if (!ends_with(path, ".ents")) continue;
     const std::string stem = path.substr(5, path.size() - 5 - 5);
-    std::vector<ge::brush::Entity> ents;
+    std::vector<sv::RtcwSpawnPairs> blocks;
     std::string error;
-    if (!ge::brush::parse_entities(text, &ents, &error)) {
+    if (!sv::rtcw_read_blocks(text, blocks, error)) {
       std::string note = stem;
       note += ": the entity lump does not parse: ";
       note += error;
       l.note(note);
       continue;
     }
-    std::vector<sv::RtcwSpawnPairs> blocks;
-    blocks.reserve(ents.size());
-    for (const auto& e : ents) blocks.push_back(e.pairs);
     const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(blocks, 2);
     if (!level.fault.empty()) l.note(stem + ": " + level.fault);
     // the script's blocks, to see which scripted entities find theirs

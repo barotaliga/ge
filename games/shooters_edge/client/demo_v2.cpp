@@ -13,6 +13,8 @@
 
 #include <memory>
 
+#include "server/record.hpp"
+
 namespace shooters_edge::client {
 
 using namespace detail::demo_v2;
@@ -416,6 +418,8 @@ struct DemoUnpacker::State {
   std::vector<std::pair<uint32_t, std::unique_ptr<ReplayChunks>>> modules;
   ReplayChunks* seen = nullptr;
   bool opened = false, started = false;
+  bool server = false;  // the server core's recording of a match, not one `pack_demo` wrote
+  const ClientModule* from = nullptr;  // the game whose frames hold a part (server_block)
   ReplayChunks* module_of(uint32_t track) {
     for (auto& [t, u] : modules)
       if (t == track) return u.get();
@@ -425,6 +429,52 @@ struct DemoUnpacker::State {
     return nullptr;
   }
 };
+
+namespace {
+
+// THE SERVER CORE'S OWN RECORDING (engine/server/record.hpp: `sv_autorecord`, `serverrecord`,
+// `--record`): the state a viewer starts from on one track, every frame of the broadcast on
+// another. Told by its tracks, since its header names the server program.
+bool server_recording(const gr::StreamHeader& h) {
+  bool state = false, frames = false;
+  for (const gr::TrackInfo& t : h.tracks) {
+    state = state || (t.id == ge::server::kRecordKeyframeTrack && t.name == "state");
+    frames = frames || (t.id == ge::server::kRecordFramesTrack && t.name == "frames");
+  }
+  return state && frames;
+}
+
+// A block of it as the match's multiview recording: the broadcast is that recording itself
+// (QuakeWorld's), or each frame holds a part of it (`ClientModule::broadcast_part`, `from` once
+// found). The first keyframe opens the match and every frame goes on from there, so the later
+// keyframes say nothing new. False when the broadcast has no such recording.
+bool server_block(const gr::Block& b, bool& started, const ClientModule*& from,
+                  std::vector<uint8_t>& out, std::string& error) {
+  for (const gr::Chunk& c : b.chunks) {
+    const bool keyframe = c.track == ge::server::kRecordKeyframeTrack;
+    if (keyframe ? started : !started || c.track != ge::server::kRecordFramesTrack) continue;
+    std::span<const uint8_t> bytes = c.bytes;
+    if (keyframe && !is_multiview(bytes)) {
+      for (const ClientModule* m : client_modules())
+        if (from == nullptr && m->broadcast_part != nullptr && m->broadcast_part(c.bytes, bytes))
+          from = m;
+      if (from == nullptr) {
+        error =
+            "a server's record of where every player was, which has no picture of the match: "
+            "record matches to watch with sv_demo_pov 1 (each player's own demo) or the game's "
+            "own server recording (Quake II: mvdrecord)";
+        return false;
+      }
+    } else if (from != nullptr && !from->broadcast_part(c.bytes, bytes)) {
+      continue;  // a frame with nothing new
+    }
+    started = true;
+    out.insert(out.end(), bytes.begin(), bytes.end());
+  }
+  return true;
+}
+
+}  // namespace
 
 DemoUnpacker::DemoUnpacker() : state(std::make_unique<State>()) {}
 DemoUnpacker::~DemoUnpacker() = default;
@@ -437,11 +487,14 @@ bool unpack_more(DemoUnpacker& u, std::span<const uint8_t> file, std::vector<uin
   error.clear();
   if (!st.opened) {
     if (!gr::read_stream_header(file, st.r, error)) return false;
-    if (st.r.header.game != kGame) {
+    st.server = st.r.header.game != kGame && server_recording(st.r.header);
+    if (st.r.header.game != kGame && !st.server) {
       error = "a replay file of the game \"" + st.r.header.game + "\", not this game's";
       return false;
     }
-    if (st.r.header.game_version < 1 || st.r.header.game_version > kCoder) {
+    if (st.server) {
+      // The server's own version: the core's frames are read whatever it is.
+    } else if (st.r.header.game_version < 1 || st.r.header.game_version > kCoder) {
       error = "a replay file of coder " + std::to_string(st.r.header.game_version) +
               ", newer than this build reads (" + std::to_string(kCoder) +
               "): update the game to play it";
@@ -459,6 +512,10 @@ bool unpack_more(DemoUnpacker& u, std::span<const uint8_t> file, std::vector<uin
       break;
     }
     u.blocks++;
+    if (st.server) {
+      if (!server_block(b, st.started, st.from, out, error)) return false;
+      continue;
+    }
     for (const gr::Chunk& c : b.chunks) {
       if (c.track == kCommandsTrack) continue;  // the players' input: no recording's bytes
       if (c.track == kBytesTrack) {

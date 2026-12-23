@@ -16,6 +16,8 @@
 // - **Contents** in the version 38 bits: solid 0x1, lava 0x8, slime 0x10, water 0x20; a sky cell
 //   is solid and its sides carry the sky surface flag 0x4. Every leaf's contents become the same
 //   bits (0 for empty), as the trace's mask reads them.
+// - **A wall walked through** (the model a `func_illusionary` wears) gets no brushes and its cells
+//   are empty: it is drawn, and nothing stops at it.
 // - **The models' boxes**: a version 29 file keeps each a unit inside its brushes on every side
 //   (its own game widens them as it loads), a version 38 file at the brushes. Every model's box is
 //   widened that unit, so a caller finds the brushes' own bounds whichever family the map is.
@@ -25,7 +27,7 @@
 //
 // ge:summary A version 29 map's point-tree cells made brushes, so the brush trace sweeps it
 // ge:keywords cells brushes point-tree version-29 bsp2 bevel brush-trace classic-remix
-// ge:keywords solid-cell leaf-brushes contents-bits sky-flag model-bounds
+// ge:keywords solid-cell func_illusionary leaf-brushes contents-bits sky-flag model-bounds
 // ge:skill brush
 // ge:test tests/brush_cells_test.cpp
 #pragma once

@@ -520,6 +520,8 @@ struct QwServer {
   // seat (the lobby's answers), which no packet carries.
   void (*local_tap)(void* ctx, const sv::RulesCommon& game) = nullptr;
   void (*local_print)(void* ctx, int slot, int level, const std::string& text) = nullptr;
+  std::string
+      told_part;  // with no such player: a line to everyone, not finished yet (console_told)
   // A voice relayed to a listen server's own player (`slot`, a local seat that is no bot), which
   // no packet carries: `v` the voice message as a client would read it (its talker in ints[0]).
   void (*local_voice)(void* ctx, int slot, const SvcMsg& v) = nullptr;

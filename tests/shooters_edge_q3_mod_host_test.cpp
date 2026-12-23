@@ -21,6 +21,7 @@
 #include "check.hpp"
 #include "progs/qvm_asm.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
@@ -348,11 +349,12 @@ TEST(only_a_mod_folders_rules_are_taken_never_the_base_games) {
 }
 
 TEST(team_arenas_folder_plays_its_game_on_our_rules_unless_its_own_module_is_handed_over) {
-  CHECK(sv::q3_team_arena_folder("missionpack"));
-  CHECK(sv::q3_team_arena_folder("/games/q3/MissionPack/"));  // a path, any letter case
-  CHECK(!sv::q3_team_arena_folder("baseq3"));
-  CHECK(!sv::q3_team_arena_folder("arena"));
-  CHECK(!sv::q3_team_arena_folder(""));
+  CHECK(shooters_edge::net::q3_team_arena_folder("missionpack"));
+  CHECK(shooters_edge::net::q3_team_arena_folder(
+      "/games/q3/MissionPack/"));  // a path, any letter case
+  CHECK(!shooters_edge::net::q3_team_arena_folder("baseq3"));
+  CHECK(!shooters_edge::net::q3_team_arena_folder("arena"));
+  CHECK(!shooters_edge::net::q3_team_arena_folder(""));
   const sv::GameModule* q3 = sv::game_module("q3");
   if (q3 == nullptr) return;
   sv::ModuleRules opt;

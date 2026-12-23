@@ -42,6 +42,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <span>
@@ -448,6 +449,10 @@ struct WorldModels {
   ge::render::MorphLiving living;
   bool living_made = false;
   FiguresLiving in_living;
+  // The living light at `at` (engine m; `normal` the face's, null for what hangs in the air), as
+  // the marks and the blood there take it (world_fx.hpp's FxState::models); false where the map is
+  // lit by its lightmaps. Set when the world is built.
+  std::function<bool(const double at[3], const double* normal, float light[3])> room_light;
   models::LightProbe probe;
   struct Lit {
     sh::Vec3f at;

@@ -113,6 +113,7 @@ struct Session {
       cc.qport = uint16_t(101 + i);
       cc.name = "p" + std::to_string(i);
       cn::q2_client_start(c[i], ct[i], gn::sim_address(0, cn::kPortQ2), cc, 0);
+      c[i].level_record = &own[i];  // as his `record` keeps the level
     }
     for (int f = 0; f < 700; f++) {  // about 9 s
       now += 13000;
@@ -120,10 +121,7 @@ struct Session {
       for (cn::Q2ClientEnd& k : c) cn::q2_client_tick(k, now);
       cn::q2_net_frame(server, now);
     }
-    for (int i = 0; i < kPlayers; i++) {
-      cn::q2_client_stop(c[i]);
-      own[i] = cn::q2_demo(c[i]).bytes;
-    }
+    for (cn::Q2ClientEnd& k : c) cn::q2_client_stop(k);
     for (int f = 0; f < 40; f++) {  // their goodbyes in
       now += 13000;
       gn::sim_advance(net, now);

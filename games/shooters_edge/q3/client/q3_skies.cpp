@@ -1,7 +1,7 @@
 // The skies Quake III Arena's maps stand under in the modern look (q3_skies.hpp).
 //
 // ge:summary The table of the skies Quake III Arena's maps stand under
-// ge:keywords q3 q3-skies q3_sky_rows sky-row map-sky mood per-map
+// ge:keywords q3 q3-skies q3_sky_rows sky-row map-sky mood per-map per-sky painted-sky
 // ge:skill brush shooter
 // ge:test tests/brush_sky_moods_test.cpp
 #include "shooters_edge/q3/client/q3_skies.hpp"
@@ -13,67 +13,53 @@ namespace {
 using ge::brush::SkyRow;
 
 constexpr SkyRow kRows[] = {
-    // Red skies in the original.
-    {"q3dm1", "burning"},
-    {"q3dm3", "ember-night"},
-    {"q3dm13", "ember-night"},
-    {"q3dm15", "burning"},
-    {"q3tourney3", "burning"},
-    {"pro-q3dm13", "ember-night"},
-    // Dim cloud.
-    {"q3dm0", "dusk"},
-    {"q3dm2", "moonlit"},
-    {"q3dm5", "storm"},
-    {"q3dm6", "sunset"},
-    {"pro-q3dm6", "sunset"},
-    {"q3dm9", "storm"},
-    {"q3dm11", "moonlit"},
-    {"q3dm12", "dusk"},
-    {"q3ctf1", "sunset"},
-    {"q3ctf2", "storm"},
-    {"q3ctf3", "moonlit"},
-    // Poisoned gold.
-    {"q3dm4", "sunset"},
-    {"q3dm7", "amber"},
-    {"q3dm14", "amber"},
-    {"q3tourney2", "amber"},
-    {"pro-q3tourney2", "amber"},
-    {"q3tourney5", "amber"},
-    // Bright broken cloud, and stars.
-    {"q3dm8", "storm"},
-    {"q3tourney4", "violet-day"},
-    {"pro-q3tourney4", "violet-day"},
-    {"q3tourney1", "milky-way"},
-    {"q3dm10", "moonlit"},
-    // The arenas in the void.
-    {"q3dm16", "space"},
-    {"q3dm17", "space"},
-    {"q3dm18", "space"},
-    {"q3dm19", "space"},
-    {"q3ctf4", "space"},
-    {"q3tourney6", "space"},
-    {"q3tourney6_ctf", "space"},
-    // Team Arena.
-    {"mpterra1", "sunset"},
-    {"mpterra2", "storm"},
-    {"mpterra3", "dusk"},
-    {"mpq3ctf1", "sunset"},
-    {"mpq3ctf2", "storm"},
-    {"mpq3ctf3", "moonlit"},
-    {"mpq3ctf4", "space"},
-    {"mpq3tourney6", "space"},
-    {"mpteam1", "overcast"},
-    {"mpteam2", "ember"},
-    {"mpteam3", "storm"},
-    {"mpteam4", "space"},
-    {"mpteam5", "dusk"},
-    {"mpteam6", "ember-night"},
-    {"mpteam7", "space"},
-    {"mpteam8", "blue-hour"},
-    {"mptourney1", "moonlit"},
-    {"mptourney2", "ember"},
-    {"mptourney3", "space"},
-    {"mptourney4", "storm"},
+    // Rust and teal fog.
+    {.map = {}, .mood = "murk", .sky = "skies/q3dm0"},
+    {.map = {}, .mood = "murk", .sky = "skies/mkc_ctf1"},
+    {.map = {}, .mood = "murk", .sky = "skies/pj_ctf2_sky"},
+    {.map = {}, .mood = "murk", .sky = "skies/pj_dm9sky"},
+    {.map = {}, .mood = "murk", .sky = "skies/pj_dm10sky"},
+    {.map = {}, .mood = "murk", .sky = "skies/terrain1"},
+    {.map = {}, .mood = "murk", .sky = "skies/tim_tourney2"},
+    {.map = {}, .mood = "murk", .sky = "skies/toxicskytim_blue"},
+    {.map = {}, .mood = "murk", .sky = "skies/toxicskytim_dm2"},
+    {.map = {}, .mood = "murk", .sky = "skies/toxicskytim_dm5"},
+    {.map = {}, .mood = "murk", .sky = "skies/toxicskytim_dm7"},
+    {.map = {}, .mood = "murk", .sky = "skies/xtoxicsky_q3ctf3"},
+    {.map = {}, .mood = "murk", .sky = "skies/xtoxicskytim_q3dm5"},
+    // Smoky gold.
+    {.map = {}, .mood = "smoky-gold", .sky = "skies/toxicskydim"},
+    {.map = {}, .mood = "smoky-gold", .sky = "skies/toxicskytim_dm8"},
+    {.map = {}, .mood = "smoky-gold", .sky = "skies/toxicskytim_dm9"},
+    {.map = {}, .mood = "smoky-gold", .sky = "skies/xtoxicsky_dm9"},
+    {.map = {}, .mood = "smoky-gold", .sky = "skies/xtoxicsky_tourney"},
+    // Red smoke.
+    {.map = {}, .mood = "blood", .sky = "skies/killsky"},
+    {.map = {}, .mood = "blood", .sky = "skies/tim_dm14red"},
+    {.map = {}, .mood = "blood", .sky = "skies/tim_dm3_red"},
+    {.map = {}, .mood = "blood", .sky = "skies/tim_hell"},
+    {.map = {}, .mood = "blood", .sky = "skies/tim_km2"},
+    {.map = {}, .mood = "blood", .sky = "skies/tim_tourney1"},
+    // Torn cloud over violet light.
+    {.map = {}, .mood = "violet-storm", .sky = "skies/pj_arena4_sky"},
+    {.map = {}, .mood = "violet-storm", .sky = "skies/pjbasesky_arena1_sky"},
+    // Dark lids.
+    {.map = {}, .mood = "pitch", .sky = "skies/xproto_sky2"},
+    {.map = {}, .mood = "pitch", .sky = "skies/xproto_sky_tourney2"},
+    // Black, and stars.
+    {.map = {}, .mood = "void", .sky = "skies/blacksky"},
+    {.map = {}, .mood = "void", .sky = "skies/xblacksky_dm7"},
+    {.map = {}, .mood = "starfield", .sky = "skies/nightsky_xian_dm1"},
+    {.map = {}, .mood = "moonlight", .sky = "skies/xmkc_ctf5sky"},
+    // Team Arena's.
+    {.map = {}, .mood = "brown-lid", .sky = "skies2/ctf6sky"},
+    {.map = {}, .mood = "slate", .sky = "skies2/ctf6sky_ter"},
+    {.map = {}, .mood = "orbit", .sky = "skies2/nebula2"},
+    {.map = {}, .mood = "furnaces", .sky = "skies2/nebula3"},
+    {.map = {}, .mood = "furnaces", .sky = "skies2/nebula3nolit"},
+    {.map = {}, .mood = "furnaces", .sky = "skies2/x_nebula3"},
+    // Two skies in one map: rocks under smoke.
+    {"q3dm10", "asteroids"},
 };
 
 }  // namespace

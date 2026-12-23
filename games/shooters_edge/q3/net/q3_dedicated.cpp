@@ -47,12 +47,38 @@ void beat(Game& g, int64_t now_us, bool force) {
                          *g.serve.host.socket, now_us, g.said);
 }
 
+// What the owner of a server nobody plays at reads on its console: the lines every player is told
+// (joins, votes, team changes) and, from the match's log, the kills, the end and the scores, which
+// players are shown rather than told. The log's other lines are the log file's (`g_log`).
+void say_told(Game& g, std::string_view fresh_log) {
+  std::vector<std::string>& told = g.serve.host.end.told_all;
+  for (const std::string& line : told) {
+    if (!line.starts_with("print ")) continue;
+    std::string_view words = std::string_view(line).substr(6);
+    if (words.starts_with('"')) words.remove_prefix(1);
+    if (words.ends_with('"')) words.remove_suffix(1);
+    sv::console_told(g.told_part, words, g.said);
+  }
+  told.clear();
+  constexpr size_t kStamp = 7;  // "  1:23 "
+  while (!fresh_log.empty()) {
+    const size_t end = std::min(fresh_log.find('\n'), fresh_log.size());
+    std::string_view line = fresh_log.substr(0, end);
+    fresh_log.remove_prefix(std::min(end + 1, fresh_log.size()));
+    if (line.size() <= kStamp) continue;
+    line.remove_prefix(kStamp);
+    for (const std::string_view kind : {"Kill: ", "Exit: ", "red:", "score: "})
+      if (line.starts_with(kind)) g.said.push_back(std::string(line) + sv::kToldMark);
+  }
+}
+
 void pass(Game& g, int64_t now_us) {
   g.now_s = double(now_us) / 1e6;
   Q3ServerConfig& told = g.serve.host.end.config;  // the settings the end reads as they stand
   // Standing under a window's menu, nobody's silence counts against them (q3_serve.hpp).
   ge::gen3::server_settings_apply(g.set, g.serve.paused, told);
   told.single_player_active = g.single_player;
+  told.keep_told_all = true;
   g.serve.config.keywords = g.set.keywords;
   g.serve.host.end.game_folder = g.mod;
   // The level clock is 32 bits of milliseconds: well before it runs out everyone is let go and
@@ -69,6 +95,7 @@ void pass(Game& g, int64_t now_us) {
   // Resting or standing under a window's menu, no brain runs either.
   const bool bots_think = g.own_bots && !g.serve.resting && !g.serve.paused;
   g.bots.commands.clear();
+  take_remix_words(g, g.serve.running);
   // `sv_physics` changed during a map: the players move by it from this frame, their windows told.
   if (g.serve.running && g.level && !g.serve.game->module &&
       sv::q3_read_feel(g.cvars, g.serve.game->set)) {
@@ -90,7 +117,11 @@ void pass(Game& g, int64_t now_us) {
   if (g.serve.game) sv::q3_settle_settings(g.cvars, g.serve.game->set);
   if (g.serve.paused != (g.cvars.find("sv_paused")->integer() != 0))
     g.cvars.set("sv_paused", g.serve.paused ? "1" : "0", con::Source::code);
-  ge::gen3::keep_match_log(g.log, g.serve.game.get(), g.serve.game->log, g.said);
+  const std::string& log = g.serve.game->log;
+  const size_t logged =
+      g.log.of == g.serve.game.get() && g.log.at <= log.size() ? g.log.at : size_t(0);
+  ge::gen3::keep_match_log(g.log, g.serve.game.get(), log, g.said);
+  say_told(g, std::string_view(log).substr(logged));
   drain(g);
   ge::gen3::server_run_rcons(g.serve.host.end, g.said,
                              [&g](const std::string& line) { return console_line(&g, line); });

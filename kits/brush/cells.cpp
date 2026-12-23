@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <map>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -112,6 +113,7 @@ struct Walk {
   std::vector<uint8_t> seen;                        // nodes walked
   V3 lo{}, hi{};
   std::vector<V3> poly, scratch;
+  bool open = false;  // the model being walked is passed through: its cells are all empty
 
   uint32_t facing_plane(uint32_t plane, int child) {
     if (child == 1) return plane;  // behind: the region lies behind the plane as stored
@@ -238,7 +240,13 @@ struct Walk {
         node(to);
       } else if (const auto leaf = size_t(-(to + 1)); leaf < cells.size()) {
         const Cell c = cells[leaf];
-        if (c != Cell::empty) {
+        if (c != Cell::empty && open) {
+          Leaf copy = m.leaves[leaf];
+          copy.contents = 0;
+          copy.brushes = 0;
+          m.nodes[size_t(n)].child[child] = -int32_t(m.leaves.size()) - 1;
+          m.leaves.push_back(copy);
+        } else if (c != Cell::empty) {
           const int64_t b = brush_of(c);
           if (b >= 0) {
             Leaf copy = m.leaves[leaf];
@@ -256,11 +264,20 @@ struct Walk {
   }
 };
 
+// Whether the map draws model `at` and lets everything through it (`func_illusionary`).
+bool passed_through(const Map& map, size_t at) {
+  const std::string name = "*" + std::to_string(at);
+  for (const Entity& e : map.entities)
+    if (e.get("classname") == "func_illusionary" && e.get("model") == name) return true;
+  return false;
+}
+
 }  // namespace
 
 CellCount cells_as_brushes(Map& map) {
   if (!map.brushes.empty()) return {};
-  Walk w{map, {}, {}, std::vector<int64_t>(map.planes.size(), -1), {}, {}, {}, {}, {}, {}, {}};
+  Walk w{map, {}, {},   std::vector<int64_t>(map.planes.size(), -1), {}, {}, {}, {}, {},
+         {},  {}, false};
   w.cells.reserve(map.leaves.size());
   for (const Leaf& l : map.leaves) w.cells.push_back(leaf_cell(map, l));
   for (size_t i = 0; i < map.leaves.size(); ++i) {
@@ -268,7 +285,9 @@ CellCount cells_as_brushes(Map& map) {
     map.leaves[i].brushes = 0;
   }
   w.seen.assign(map.nodes.size(), 0);
-  for (const Model& model : map.models) {
+  for (size_t i = 0; i < map.models.size(); ++i) {
+    const Model& model = map.models[i];
+    w.open = i != 0 && passed_through(map, i);
     for (size_t a = 0; a < 3; ++a) {
       w.lo[a] = double(model.mins[a]) - kCellMargin;
       w.hi[a] = double(model.maxs[a]) + kCellMargin;

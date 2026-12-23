@@ -163,12 +163,13 @@ hud::Status q2_joined_status(const DemoState& s, double t) {
   };
   const bool known = !s.inventory.empty();
   const int gun = s.stats[kStatWeapon];
-  const std::string held =
-      gun > 0 && static_cast<size_t>(gun) < s.models.size() ? s.models[size_t(gun)] : "";
+  const int held_weapon = gun > 0 && static_cast<size_t>(gun) < s.models.size()
+                              ? server::sq_weapon_of_model(s.models[size_t(gun)])
+                              : -1;
   for (int k = 0; k < server::kSqWeaponCount; k++) {
     const server::SqWeaponRow& r = server::kSqWeapons[size_t(k)];
     if (r.arsenal != server::SqArsenal::own) continue;  // never on Quake II's keys
-    if (held == r.view_model) h.keyed.in_hand = k + 1;
+    if (k == held_weapon) h.keyed.in_hand = k + 1;
     const int have = r.ammo == SqAmmo::none || !known ? -1 : count(ammo_item(r.ammo));
     h.keyed.ammo[static_cast<size_t>(k) + 1] = have;
     if (known && r.item != nullptr && count(item_number(r.name)) <= 0) continue;

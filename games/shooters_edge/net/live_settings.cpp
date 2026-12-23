@@ -24,8 +24,8 @@ std::string value_of(const std::map<std::string, std::string>& rules, std::strin
 
 std::vector<std::string> settings_for_the_next_start(const ge::server::ServerConfig& was,
                                                      const ge::server::ServerConfig& now) {
-  std::vector<std::string_view> names = {"sv_protocol", "sv_mvd", "sv_mvd_maxclients",
-                                         "sv_mvd_bufsize", "tv_streamport"};
+  std::vector<std::string_view> names = {"sv_protocol",    "sv_mvd",        "sv_mvd_maxclients",
+                                         "sv_mvd_bufsize", "tv_streamport", "cr_bots"};
   for (const ge::server::GameRule& r : ge::server::kWebFilesRules) names.emplace_back(r.name);
   for (const ge::server::GameRule& r : kMapRepoRules) names.emplace_back(r.name);
   std::vector<std::string> out;

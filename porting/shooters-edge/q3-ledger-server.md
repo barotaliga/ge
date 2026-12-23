@@ -420,7 +420,7 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `msg.con.download` | `clientDownload: <n> : begining "<file>"`, `... completed`, `... cannot download id pk3 files`, `... download disabled`, `... file not found on server` | A download's progress on the server's console | done | kits/gen3/server_end_impl.hpp: in our words: a pack's sending begun, its refusal with the reason, and the client's having it; told to the console (games/shooters_edge/q3/net/q3_dedicated.cpp) |
 | `msg.con.overflow` | `WARNING: msg overflowed for <name>` | A snapshot that did not fit; the message is sent empty | not-taken | our design (triage 2026-12-05): The core runs a stall step by step and stops adding entities before a message fills, so these lines never have a cause. |
 | `msg.con.purewarn` | `WARNING: sv_pure set but no PK3 files loaded` | A pure server with no packs | done | games/shooters_edge/q3/net/q3_dedicated.cpp: in our words, when no pack holds the game's two programs the console is told clients' files are not checked (`tell_packs`) |
-| `msg.con.broadcast` | `broadcast: <text>` | A dedicated server prints every `print` it sends to all | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the rules' prints are said on the console) |
+| `msg.con.broadcast` | `broadcast: <text>` | A dedicated server prints every `print` it sends to all | done | games/shooters_edge/q3/net/q3_dedicated.cpp (`say_told`: every print to all, the kills and the scores), tests/shooters_edge_q3_dedicated_test.cpp |
 
 ## System calls a game module may make
 

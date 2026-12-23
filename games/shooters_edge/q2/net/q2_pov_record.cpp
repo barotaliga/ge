@@ -10,6 +10,8 @@
 #include <memory>
 #include <utility>
 
+#include "shooters_edge/q2/client/q2_demo_dm2.hpp"
+#include "shooters_edge/q2/client/q2_demo_hidden.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::net {
@@ -18,6 +20,33 @@ namespace {
 
 void put_u32(std::vector<uint8_t>& b, uint32_t v) {
   for (int k = 0; k < 4; k++) b.push_back(static_cast<uint8_t>(v >> (8 * k)));
+}
+
+// `payload` into the seat's file with what is ours hidden (q2_demo_hidden.hpp). A payload the
+// reader refuses goes in as it was sent.
+void put_shared(Q2PovSeat& seat, std::span<const uint8_t> payload) {
+  if (!seat.reader) {
+    seat.reader = std::make_unique<client::Demo>();
+    client::q2_stream_begin(*seat.reader);
+  }
+  client::Demo& d = *seat.reader;
+  std::vector<client::DemoSpan> spans;
+  client::q2_scratch_clear(d);
+  d.bytes.clear();
+  d.pos = 0;
+  put_u32(d.bytes, static_cast<uint32_t>(payload.size()));
+  d.bytes.insert(d.bytes.end(), payload.begin(), payload.end());
+  d.spans = &spans;
+  std::string error;
+  client::DemoRead got = client::DemoRead::frame;
+  while (got == client::DemoRead::frame) got = client::next_q2(d, error);
+  d.spans = nullptr;
+  if (got != client::DemoRead::error) {
+    client::q2_shared_block(payload, spans, {}, d.state.protocol, seat.bytes);
+    return;
+  }
+  put_u32(seat.bytes, static_cast<uint32_t>(payload.size()));
+  seat.bytes.insert(seat.bytes.end(), payload.begin(), payload.end());
 }
 
 }  // namespace
@@ -53,8 +82,7 @@ void q2_pov_sent(Q2NetServer& s, int slot, std::span<const uint8_t> payload) {
     seat.player = client::pov_plain(c.name);
   }
   if (payload.empty()) return;  // a keep-alive: no block in the client's file either
-  put_u32(seat.bytes, static_cast<uint32_t>(payload.size()));
-  seat.bytes.insert(seat.bytes.end(), payload.begin(), payload.end());
+  put_shared(seat, payload);
   seat.blocks++;
 }
 
@@ -77,6 +105,9 @@ void q2_pov_end(Q2NetServer& s, int slot) {
       continue;
     client::pov_add_side(f, client::pov_plain(c.name), "");
   }
+  const int64_t now = s.cfg.unix_time ? s.cfg.unix_time() : 0;
+  client::pov_add_left(f, s.pov->files.left, seat.started_unix, now);
+  if (!s.clients[slot].spectator) client::pov_left(s.pov->files.left, seat.player, "", now);
   client::pov_files_write(s.pov->files, slot, client::pov_stem(s.pov->files, f), ".dm2",
                           std::move(seat.bytes));
   seat = Q2PovSeat{};

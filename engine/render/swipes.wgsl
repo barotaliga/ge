@@ -1,0 +1,186 @@
+// THE SHEET A SWUNG EDGE SWEEPS (render/swipe.hpp): between two of its nodes six strips of a curve
+// through them and the one before. Across a strip runs the blade, root to tip; along it, time.
+//
+// A pixel of it is the blade seen for the moment it was there: streaks that run along the swing,
+// the same all the way because they are the same notch of the same blade; the edge's line; the
+// glint where the sheet, turning, mirrors the light into the eye.
+//
+// `colour.rgb + picture x (1 - colour.a)`.
+#include "render/wgsl/frame.wgsl"
+
+struct Node {
+  root: vec3f,
+  born: f32,
+  tip: vec3f,
+  serial: u32,
+  light: vec3f,
+  look: u32,
+  prev: u32,
+  seed: u32,
+  along: f32,
+  pad: f32,
+}
+struct Look {
+  body: vec3f,
+  life: f32,
+  glow: vec3f,
+  smear: f32,
+  lines: f32,
+  line_m: f32,
+  edge: f32,
+  glint: f32,
+  from_: f32,
+  pad0: f32,
+  pad1: vec2f,
+}
+struct Params {
+  now: f32,
+  pixel: f32,
+  pad: vec2f,
+  looks: array<Look, 8>,
+}
+@group(1) @binding(0) var<uniform> swipes: Params;
+@group(1) @binding(1) var<storage, read> nodes: array<Node>;
+@group(1) @binding(2) var scene_depth: texture_depth_2d;
+
+const kNone = 0xffffffffu;
+const kSteps = 6.0;
+
+struct SwipeOut {
+  @builtin(position) position: vec4f,
+  @location(0) at: vec4f,                         // from the eye; its age over its life
+  @location(1) seat: vec4f,                       // across the blade 0..1, m along the swing, the blade's length, m the tip goes a second
+  @location(2) face: vec3f,                       // the sheet's normal
+  @location(3) @interpolate(flat) look: vec2u,    // the look, the seed
+  @location(4) @interpolate(flat) light: vec3f,
+}
+
+// The curve through a, b, c at `k` of the way from b to c.
+fn swipe_curve(a: vec3f, b: vec3f, c: vec3f, k: f32) -> vec3f {
+  let m0 = 0.5 * (c - a);
+  let m1 = 2.0 * (c - b) - m0;
+  let k2 = k * k;
+  let k3 = k2 * k;
+  return b * (2.0 * k3 - 3.0 * k2 + 1.0) + m0 * (k3 - 2.0 * k2 + k) + c * (3.0 * k2 - 2.0 * k3) +
+         m1 * (k3 - k2);
+}
+
+@vertex
+fn vs_swipe(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> SwipeOut {
+  var o: SwipeOut;
+  o.position = vec4f(0.0, 0.0, -1.0, 1.0);
+  let n2 = nodes[iid];
+  let count = arrayLength(&nodes);
+  if (n2.prev == kNone) {
+    return o;
+  }
+  let n1 = nodes[n2.prev % count];
+  if (n1.serial != n2.prev) {
+    return o;
+  }
+  let l = swipes.looks[n2.look];
+  if (swipes.now - n1.born > l.life && swipes.now - n2.born > l.life) {
+    return o;
+  }
+  var root0 = 2.0 * n1.root - n2.root;
+  var tip0 = 2.0 * n1.tip - n2.tip;
+  if (n1.prev != kNone) {
+    let n0 = nodes[n1.prev % count];
+    if (n0.serial == n1.prev) {
+      root0 = n0.root;
+      tip0 = n0.tip;
+    }
+  }
+  let part = f32(vid / 6u);
+  let end = array<f32, 6>(0.0, 1.0, 1.0, 0.0, 1.0, 0.0)[vid % 6u];
+  let v = array<f32, 6>(0.0, 0.0, 1.0, 0.0, 1.0, 1.0)[vid % 6u];
+  let k = (part + end) / kSteps;
+  let root = swipe_curve(root0, n1.root, n2.root, k);
+  let tip = swipe_curve(tip0, n1.tip, n2.tip, k);
+  let step_ = swipe_curve(tip0, n1.tip, n2.tip, min(k + 0.08, 1.0)) -
+              swipe_curve(tip0, n1.tip, n2.tip, max(k - 0.08, 0.0));
+  let u = tip - root;
+  let long = max(length(u), 1e-3);
+  let p = root + u * mix(l.from_, 1.0, v) - frame.eye.xyz;
+  o.position = frame.view_proj * vec4f(p, 1.0);
+  o.at = vec4f(p, (swipes.now - mix(n1.born, n2.born, k)) / l.life);
+  o.seat = vec4f(v, mix(n1.along, n2.along, k), long * (1.0 - l.from_),
+                 (n2.along - n1.along) / max(n2.born - n1.born, 1e-3));
+  let face = cross(step_, u);
+  o.face = face / max(length(face), 1e-6);
+  o.look = vec2u(n2.look, n2.seed);
+  o.light = n2.light * white_luminance();
+  return o;
+}
+
+struct SwipePixel {
+  @location(0) colour: vec4f,
+  @location(1) motion: vec4f,
+}
+
+@fragment
+fn fs_swipe(in: SwipeOut) -> SwipePixel {
+  let l = swipes.looks[in.look.x];
+  let across = fwidth(in.seat.x);
+  let age = clamp(in.at.w, 0.0, 1.0);
+  let dist = max(length(in.at.xyz), 1e-3);
+  let ray = in.at.xyz / dist;
+  let v = in.seat.x;
+  let long = max(in.seat.z, 1e-3);
+  let depth = textureLoad(scene_depth, vec2i(in.position.xy), 0);
+  let wall = dist * in.position.z / max(depth, 1e-9);
+  // Only what moves fast smears; and it fades from its root out, the tip's way last.
+  let fast = smoothstep(1.2, 5.0, in.seat.w);
+  let left = (1.0 - age) * (1.0 - age) * smoothstep(0.0, 0.2, in.seat.y) *
+             smoothstep(0.0, 0.12, wall - dist) * smoothstep(0.15, 0.6, dist) * fast;
+  if (left <= 0.002) {
+    discard;
+  }
+  let seed = f32(in.look.y & 255u) * 0.071;
+  let s = textureSampleLevel(cloud_noise, linear_repeat,
+                             vec3f(v * long * 1.1, in.seat.y * 0.16, seed), 0.0).rg;
+  let fine = textureSampleLevel(cloud_noise, linear_repeat,
+                                vec3f(v * long * 4.0 + 0.5 * s.g, in.seat.y * 0.3, seed + 0.4), 0.0).r;
+  // A pixel over the blade's length: more of it the nearer the sheet is to edge on.
+  let px = max(dist * swipes.pixel / long, across);
+  let nv = abs(dot(in.face, ray));
+  var there: f32;
+  var line = 0.0;
+  if (l.lines > 0.5) {
+    // Points side by side, each its own line, the middle ones longest.
+    let x = v * (l.lines - 1.0);
+    let k = round(x);
+    let own = 0.72 + 0.28 * sin(k * 2.4 + seed * 40.0);
+    let w = max(l.line_m / long, px) * (1.0 - 0.75 * age);
+    let off = (x - k) / (l.lines - 1.0) + 0.02 * (s.r - 0.5);
+    line = exp(-off * off / (w * w)) * clamp(own - age, 0.0, 1.0) * min(l.line_m / long / w, 1.0);
+    there = line + 0.1 * exp(-off * off / (9.0 * w * w));
+  } else {
+    // Streaks run along the swing; seen edge on they would be a comb, and are not told apart.
+    let streak = mix(0.5, smoothstep(0.32, 0.72, 0.6 * s.r + 0.4 * fine), smoothstep(0.1, 0.4, nv));
+    there = (0.25 + 0.95 * streak) * smoothstep(0.0, 0.55, v) * (0.5 + 0.5 * v);
+    let w = max(0.007 / long, px * 0.8);
+    let off = 1.0 - w - v;
+    line = l.edge * exp(-off * off / (w * w));
+  }
+  // The glint: the sheet's own turn brings it round, and it runs down the streaks.
+  let h = normalize(vec3f(0.33, 0.87, 0.37) - ray);
+  let flash_ = pow(clamp(abs(dot(in.face, h)), 0.0, 1.0), 22.0);
+  // Seen edge on there is more of it in the way.
+  let thick = 1.0 / max(nv, 0.35);
+  let a = clamp(l.smear * there * thick * left, 0.0, 0.85);
+  var rgb = l.body * in.light * (a * 1.15);
+  rgb += in.light * (left * (1.5 * line + l.glint * flash_ * there * 0.8));
+  if (l.glow.r + l.glow.g + l.glow.b > 0.0) {
+    // The burning air it leaves: white at the edge's line, going red and ragged.
+    let hot = (1.0 - age) * (0.35 + 0.9 * v);
+    let torn = smoothstep(0.75 * age, 0.75 * age + 0.3, 0.55 * s.g + 0.5 * fine);
+    let burn = l.glow * vec3f(1.0, 0.35 + 0.65 * hot, hot * hot);
+    let b = (0.55 * there * there * torn + 0.6 * line) * left;
+    rgb += mix(burn, vec3f(l.glow.r), 0.45 * line * (1.0 - age)) * (b * white_luminance());
+  }
+  var o: SwipePixel;
+  o.colour = vec4f(min(rgb, vec3f(60000.0)), a);
+  o.motion = vec4f(0.0, 0.0, clamp(a + line * left, 0.0, 0.9), 0.0);
+  return o;
+}

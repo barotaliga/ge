@@ -8,15 +8,16 @@
 #include "move/lean.hpp"
 
 #include "core/libm/libm.hpp"
+#include "move/lean_rule.hpp"
 
 namespace ge::move {
 
 namespace {
 
 // The side the keys ask for this step: -1, 0 or +1.
-double asked_side(const MoveSpec& spec, const MoveCmd& cmd) {
+int asked_side(const MoveSpec& spec, const MoveCmd& cmd) {
   if (spec.lean_limit <= 0 || cmd.lean_barred || cmd.jump || cmd.forward != 0) return 0;
-  return cmd.lean > 0 ? 1.0 : (cmd.lean < 0 ? -1.0 : 0.0);
+  return cmd.lean > 0 ? 1 : (cmd.lean < 0 ? -1 : 0);
 }
 
 }  // namespace
@@ -43,33 +44,28 @@ Vec3 lean_shift(const MoveSpec& spec, const MoveState& s, const MoveCmd& cmd) {
 void lean_step(const MoveSpec& spec, const World& world, MoveState& s, MoveCmd& cmd, double dt) {
   if (spec.lean_limit <= 0 && s.lean == 0) return;
   const double limit = spec.lean_limit > 0 ? spec.lean_limit : 0;
-  const double side = asked_side(spec, cmd);
-  if (side != 0) {
-    const double grow = spec.lean_grow_time > 0 ? dt / spec.lean_grow_time * limit : limit;
-    s.lean += side * grow;
-    if (s.lean > limit) s.lean = limit;
-    if (s.lean < -limit) s.lean = -limit;
-    // The wall's cut: a box swept from the eye toward the leaned eye.
+  const double grow = spec.lean_grow_time > 0 ? dt / spec.lean_grow_time * limit : limit;
+  const double back = spec.lean_back_time > 0 ? dt / spec.lean_back_time * limit : 1e300;
+  bool inside = false;
+  // The wall's cut: a box swept from the eye toward the leaned eye.
+  const auto free_share = [&](double lean) {
+    s.lean = lean;  // the view's roll below reads it
     const Vec3 eye = add(s.pos, Vec3{0, eye_height(spec, s.crouch), 0});
     Vec3 dir;
     if (spec.lean_dip != 0) {
       dir = lean_axis(cmd, cmd.roll);
-      dir.y = s.lean > 0 ? -spec.lean_dip : spec.lean_dip;
+      dir.y = lean > 0 ? -spec.lean_dip : spec.lean_dip;
     } else {
       dir = lean_axis(cmd, cmd.roll + lean_view_roll(spec, s));
     }
     const double half = spec.lean_box_half;
     const Box box{{-half, spec.lean_box_low, -half}, {half, spec.lean_box_high, half}};
-    const Hit hit = world.sweep(box, eye, add_scaled(eye, dir, s.lean));
-    s.lean = hit.start_solid ? 0.0 : s.lean * hit.fraction;
-  } else if (s.lean != 0) {
-    const double back = spec.lean_back_time > 0 ? dt / spec.lean_back_time * limit : 1e300;
-    if (s.lean > 0) {
-      s.lean = s.lean > back ? s.lean - back : 0.0;
-    } else {
-      s.lean = -s.lean > back ? s.lean + back : 0.0;
-    }
-  }
+    const Hit hit = world.sweep(box, eye, add_scaled(eye, dir, lean));
+    inside = hit.start_solid;
+    return hit.fraction;
+  };
+  s.lean = lean_moved(s.lean, asked_side(spec, cmd), grow, back, limit, free_share);
+  if (inside) s.lean = 0;
   if (s.lean != 0) cmd.side = 0;
 }
 

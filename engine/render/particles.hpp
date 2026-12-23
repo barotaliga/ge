@@ -42,6 +42,8 @@
 //   700 K by e every `cool_s` (render/blackbody.hpp's table, kSparkEmissivity of a perfect
 //   radiator's light), so a spark thrown white-hot reddens and goes dark as it falls; it writes the
 //   motion target's reactive channel (b) so the resolve does not smear it, and nothing else there.
+//   A puff born earlier is lit again by this frame's flashes (FrameView::gas, handed in by
+//   `prepare_particles`'s view), brighter on the side toward them.
 //   One with a negative `kelvin` SHINES its tint instead, unlit, in the picture's whites (a
 //   classic palette speck: its colour drifts toward its `albedo`'s grey as it ages).
 //

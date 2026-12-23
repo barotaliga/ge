@@ -78,13 +78,13 @@ class Passage {
     // Two blocks at his back, with just room for him between them.
     world.models.push_back({brush({-100, -26, 1, 200}, -64, -12.6f)});
     world.models.push_back({brush({-100, -26, 1, 200}, 24.4f, 64)});
-    std::string text = R"({"classname" "worldspawn"}
-{"classname" "info_player_start" "origin" "0 0 24"}
-{"classname" "func_explosive" "model" "*2" "spawnflags" "4" "type" "wood" "health" ")";
+    std::string text = R"({ "classname" "worldspawn"}
+{ "classname" "info_player_start" "origin" "0 0 24"}
+{ "classname" "func_explosive" "model" "*2" "spawnflags" "4" "type" "wood" "health" ")";
     text += std::string(boards) + R"("}
-{"classname" "ai_trigger" "ainame" "player" "target" "reached" "origin" "1150 0 264"}
-{"classname" "func_door" "model" "*1" "angle" "-1")";
-    text += std::string(door_keys) + "}" + std::string(more);
+{ "classname" "ai_trigger" "ainame" "player" "target" "reached" "origin" "1150 0 264"}
+{ "classname" "func_door" "model" "*1" "angle" "-1")";
+    text += std::string(door_keys) + "} " + std::string(more);
     std::string why;
     std::vector<uint8_t> bytes;
     CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
@@ -195,7 +195,7 @@ TEST(a_way_begins_at_the_very_edge) {
 TEST(a_grate_he_meets_crouched_is_broken) {
   Passage p(
       kStays,
-      R"({"classname" "func_explosive" "model" "*4" "spawnflags" "4" "type" "wood" "health" "5"})");
+      R"({ "classname" "func_explosive" "model" "*4" "spawnflags" "4" "type" "wood" "health" "5"})");
   sv::RtcwTester t;
   t.plan = kUp;
   p.play(t, 60'000);
@@ -205,8 +205,8 @@ TEST(a_grate_he_meets_crouched_is_broken) {
 TEST(a_bar_that_holds_a_door_locked_is_shot) {
   Passage p(
       R"( "wait" "-1" "key" "-1" "targetname" "gate")",
-      R"({"classname" "target_lock" "targetname" "loose" "target" "gate" "key" "0" "origin" "600 0 100"}
-{"classname" "func_explosive" "model" "*3" "spawnflags" "4" "type" "wood" "health" "5" "target" "loose"})");
+      R"({ "classname" "target_lock" "targetname" "loose" "target" "gate" "key" "0" "origin" "600 0 100"}
+{ "classname" "func_explosive" "model" "*3" "spawnflags" "4" "type" "wood" "health" "5" "target" "loose"})");
   CHECK(!p.way(kTop).found);
   sv::RtcwTester t;
   t.plan = kUp;
@@ -244,8 +244,8 @@ TEST(a_door_nobody_opens_ends_the_way) {
 }
 
 TEST(out_of_a_gap_as_wide_as_himself_he_goes_along_it) {
-  Passage p(kStays, R"({"classname" "func_static" "model" "*9"}
-{"classname" "func_static" "model" "*10"})");
+  Passage p(kStays, R"({ "classname" "func_static" "model" "*9"}
+{ "classname" "func_static" "model" "*10"})");
   p.stand({-70, 5.9f, 24.125f});
   const auto way = p.way({100, 0, 24});
   CHECK(way.steps.size() > 8);
@@ -266,7 +266,7 @@ TEST(boards_no_gun_breaks_end_the_way) {
 
 TEST(shut_off_he_tries_the_switch_he_can_get_to) {
   Passage p(R"( "wait" "-1" "targetname" "gate")",
-            R"({"classname" "func_button" "model" "*3" "target" "gate" "wait" "-1"})");
+            R"({ "classname" "func_button" "model" "*3" "target" "gate" "wait" "-1"})");
   CHECK(!p.way(kTop).found);
   sv::RtcwTester t;
   t.plan = kUp;
@@ -309,7 +309,7 @@ TEST(a_plan_the_level_does_not_hold_is_a_fault) {
 }
 
 TEST(he_gives_up_on_what_he_sees_but_cannot_reach) {
-  Passage p(kStays, R"({"classname" "item_health_large" "origin" "150 0 180" "spawnflags" "1"})");
+  Passage p(kStays, R"({ "classname" "item_health_large" "origin" "150 0 180" "spawnflags" "1"})");
   p.r->game.clients[0].stats[gc::kRtcwStatHealth] = 50;
   sv::RtcwTester t;
   t.plan = kUp;
@@ -372,7 +372,7 @@ TEST(he_steps_aside_from_a_rocket) {
 }
 
 TEST(he_drops_from_a_brink_where_the_plan_says) {
-  Passage p(kStays, R"({"classname" "ai_trigger" "ainame" "player" "target" "below"
+  Passage p(kStays, R"({ "classname" "ai_trigger" "ainame" "player" "target" "below"
 "model" "*7"})");
   p.stand({360, 0, 76.125f});
   constexpr std::array<sv::RtcwTesterStep, 1> kDown = {
@@ -385,7 +385,7 @@ TEST(he_drops_from_a_brink_where_the_plan_says) {
 }
 
 TEST(he_walks_round_what_a_step_sets_off) {
-  Passage p(kStays, R"({"classname" "func_button" "model" "*5" "angle" "-2" "wait" "-1"
+  Passage p(kStays, R"({ "classname" "func_button" "model" "*5" "angle" "-2" "wait" "-1"
 "spawnflags" "8"})");
   constexpr Vec3f kPast{180, 0, 24};
   const auto way = p.way(kPast);
@@ -403,7 +403,7 @@ TEST(he_walks_round_what_a_step_sets_off) {
 }
 
 TEST(before_what_hurts_he_waits_till_it_is_still) {
-  Passage p(kStays, R"({"classname" "trigger_hurt" "model" "*6" "targetname" "blade" "dmg" "40"
+  Passage p(kStays, R"({ "classname" "trigger_hurt" "model" "*6" "targetname" "blade" "dmg" "40"
 "spawnflags" "2"})");
   constexpr std::array<sv::RtcwTesterStep, 1> kOn = {
       {{sv::RtcwTesterGoal::kPlace, "past it", {180, 0, 24}}}};
@@ -452,7 +452,7 @@ TEST(a_side_step_is_taken_over_floor_alone) {
 namespace {
 
 constexpr std::string_view kZombie =
-    R"({"classname" "ai_warzombie" "ainame" "dead" "origin" "150 0 24" "angle" "180"})";
+    R"({ "classname" "ai_warzombie" "ainame" "dead" "origin" "150 0 24" "angle" "180"} )";
 
 // The client slot of the passage's one character; -1 while it is not in.
 int32_t character(const Passage& p) {
@@ -487,7 +487,7 @@ TEST(a_quiet_man_picks_no_fight_far_off) {
 
 TEST(a_kill_is_a_step_and_so_is_what_he_breaks) {
   Passage p(kStays, std::string(kZombie) +
-                        R"({"classname" "func_explosive" "model" "*3" "targetname" "pane")"
+                        R"({ "classname" "func_explosive" "model" "*3" "targetname" "pane")"
                         R"( "spawnflags" "4" "type" "glass" "health" "5"})");
   constexpr std::array<sv::RtcwTesterStep, 2> kPlan = {
       {{sv::RtcwTesterGoal::kKill, "dead", {150, 0, 24}},
@@ -503,7 +503,8 @@ TEST(a_kill_is_a_step_and_so_is_what_he_breaks) {
 }
 
 TEST(a_trigger_that_goes_off_but_once_is_a_step_done) {
-  Passage p(kStays, R"({"classname" "ai_trigger" "model" "*8" "ainame" "player" "target" "here"})");
+  Passage p(kStays,
+            R"({ "classname" "ai_trigger" "model" "*8" "ainame" "player" "target" "here"})");
   constexpr std::array<sv::RtcwTesterStep, 1> kPlan = {
       {{sv::RtcwTesterGoal::kTrigger, "here", {}}}};
   sv::RtcwTester t;
@@ -514,8 +515,8 @@ TEST(a_trigger_that_goes_off_but_once_is_a_step_done) {
 }
 
 TEST(one_that_goes_off_on_his_way_is_done_though_another_has_its_name) {
-  Passage p(kStays, R"({"classname" "ai_trigger" "model" "*8" "ainame" "player" "target" "here"}
-{"classname" "ai_trigger" "ainame" "player" "target" "here" "origin" "1150 0 264"})");
+  Passage p(kStays, R"({ "classname" "ai_trigger" "model" "*8" "ainame" "player" "target" "here"}
+{ "classname" "ai_trigger" "ainame" "player" "target" "here" "origin" "1150 0 264"})");
   constexpr std::array<sv::RtcwTesterStep, 1> kPlan = {
       {{sv::RtcwTesterGoal::kTrigger, "here", {}}}};
   sv::RtcwTester t;
@@ -543,8 +544,8 @@ TEST(a_place_to_keep_to_is_done_once_he_has_stood_there_long_enough) {
 
 TEST(shut_off_he_comes_to_the_place_that_unlocks_the_door) {
   Passage p(R"( "key" "-1" "wait" "-1" "targetname" "gate")",
-            R"({"classname" "target_lock" "targetname" "free" "target" "gate" "key" "0"})"
-            R"({"classname" "trigger_once" "model" "*8" "target" "free"})");
+            R"({ "classname" "target_lock" "targetname" "free" "target" "gate" "key" "0"} )"
+            R"({ "classname" "trigger_once" "model" "*8" "target" "free"})");
   CHECK(!p.way(kTop).found);
   sv::RtcwTester t;
   t.plan = kUp;

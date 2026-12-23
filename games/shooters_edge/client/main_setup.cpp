@@ -97,6 +97,7 @@
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/remix_video.hpp"
 #include "shooters_edge/client/render_words.hpp"
@@ -233,10 +234,11 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
         early.joined_bots_at = server;
         early.joined_bots_due = bots;
       },
-      [&early, &args, &base, &remix] {  // cr_ on the game's own server, as set right now
-        return cl::own_server_remix(early.remix_settings, args.profile,
-                                    cl::known_games(base, args.profile, args.basedir),
-                                    remix.mod_rules);
+      [&early, &args, &adapter, &base, &remix] {  // cr_ on the game's own server, as set right now
+        const auto games = cl::known_games(base, args.profile, args.basedir);
+        if (adapter.game != nullptr && !adapter.game->module_rules)
+          return cl::hosted_remix(early.console.cvars(), args.profile, games);
+        return cl::own_server_remix(early.remix_settings, args.profile, games, remix.mod_rules);
       },
       [&early](const std::string& address) {
         return early.remote.active && early.remote.server_name == address;

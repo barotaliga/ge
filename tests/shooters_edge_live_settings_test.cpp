@@ -7,6 +7,7 @@
 // ge:skill net console testing
 #include <map>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
 #include "net/sim_network.hpp"
@@ -122,5 +123,47 @@ TEST(the_console_s_sv_cheats_is_a_quakeworld_server_s_own) {
   c.cheats = 1;
   CHECK_MSG(qw::configured(s.state, c, error), error);
   CHECK(told(g, "*cheats") == "ON" && g.rules->cvars.cheats());
+  gs::server_close(s);
+}
+
+// A rule that is no number is refused as it is typed: the match goes on with the one it had, the
+// next map still starts, and a map that cannot be played is said on the server's console.
+TEST(a_rule_that_is_no_number_is_refused_and_the_next_map_still_starts) {
+  gs::ServerConfig c;
+  c.map = "arena";
+  c.maxclients = 4;
+  c.rules["fraglimit"] = "7";
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, 27500));
+  gs::Server s;
+  std::string error;
+  CHECK_MSG(gs::server_open(s, se::qw_game(), c, &port, nullptr, error), error);
+  if (s.state == nullptr) return;
+  for (int i = 0; i < 20; i++) gs::server_frame(s);
+  qw::Game& g = qw::of(s.state);
+  const auto type = [&](const std::string& line) {
+    CHECK_MSG(se::qw_game().console(s.state, line), line);
+  };
+  type("fraglimit abc");
+  gs::ServerConfig bad = c;
+  bad.rules["fraglimit"] = "abc";
+  CHECK(!qw::configured(s.state, bad, error));
+  CHECK_MSG(error.find("fraglimit \"abc\" is not a number") == 0, error);
+  CHECK(g.rules->cvars.find("fraglimit")->value == "7");
+  std::vector<std::string> said;
+  se::qw_game().console_lines(s.state, said);
+  said.clear();
+  const int changes = g.changes;
+  type("map nosuch");
+  for (int i = 0; i < 20; i++) gs::server_frame(s);
+  se::qw_game().console_lines(s.state, said);
+  bool told_why = false;
+  for (const std::string& line : said)
+    told_why = told_why || line.find("The level stays on arena: ") == 0;
+  CHECK(told_why && g.changes == changes);
+  type("map arena");
+  for (int i = 0; i < 20; i++) gs::server_frame(s);
+  CHECK(g.changes == changes + 1 && g.rules->cvars.find("fraglimit")->value == "7");
   gs::server_close(s);
 }

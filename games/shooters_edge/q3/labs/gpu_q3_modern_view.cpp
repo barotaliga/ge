@@ -154,6 +154,7 @@ lab::Picture draw_modern_view(gpu::Device& device, ModernView& view, const ba::M
   fv.altitude_m = 100;
   fv.time_s = double(eye.seconds);
   ba::dress_sky(fv, v.sky, v.scene.maxs[1], fv.time_s);
+  fv.toe = look::post_settings(look::Look::modern, v.picture).toe;
   ba::Options o = look::world_options(look::Look::modern, {}, v.picture);
   o.sky_light = v.sky.sky_light;
   o.sky_seen = v.sky.sky_seen;

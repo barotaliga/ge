@@ -271,7 +271,7 @@ struct Q3RemoteGame : Gen3RemoteGame<Q3EndGame, Q3Remote> {
   // A weapon key is the weapon the next moves ask for; 10 and 12 are the next and the one
   // before, as in the series' other games.
   static void weapon_key(Remote&, Q3Remote& q, int key) {
-    const gc::Q3PlayerState& me = q.join->end.stream.newest.player;
+    const gc::Q3PlayerState me = q3_player_of(q.join->end.stream);
     if (key == kImpulseNext || key == kImpulseBefore)
       gc::q3_hand_step(q.hand, me, key == kImpulseNext ? 1 : -1);
     else if (key < kImpulseNext)
@@ -281,7 +281,7 @@ struct Q3RemoteGame : Gen3RemoteGame<Q3EndGame, Q3Remote> {
   // What the snapshot says happened to the player: a new life, a weapon picked up, an empty
   // click.
   static void snapshot(Remote& r, Q3Remote& q) {
-    gc::q3_hand_look(q.hand, q.join->end.stream.newest.player,
+    gc::q3_hand_look(q.hand, q3_player_of(q.join->end.stream),
                      !r.setting || r.setting("cg_autoswitch") != "0");
   }
 

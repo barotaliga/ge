@@ -4,6 +4,7 @@
 // ge:summary Tests: Return to Castle Wolfenstein's grenades, dynamite and rockets
 // ge:keywords rtcw missile grenade dynamite rocket throw fuse bounce burst blast test
 // ge:skill shooter
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>

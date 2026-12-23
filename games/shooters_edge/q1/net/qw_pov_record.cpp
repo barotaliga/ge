@@ -35,7 +35,7 @@ std::string plain_letters(const std::string& name) {
 
 // The file's name from `demo_name_pov` (r.name_template): when the connection began, the map, the
 // sides as they stand now (the teams with teamplay on, else each player) and whose view it is.
-std::string pov_stem(const PovRecorder& r, const QwServer& s, const PovSeat& seat, int slot) {
+std::string pov_stem(PovRecorder& r, const QwServer& s, const PovSeat& seat, int slot) {
   ge::replay::DemoNameFacts f;
   f.unix_s = seat.started_unix;
   f.utc_offset_s = seat.started_unix > 0 ? ge::replay::local_utc_offset(seat.started_unix) : 0;
@@ -58,6 +58,9 @@ std::string pov_stem(const PovRecorder& r, const QwServer& s, const PovSeat& sea
     if (i == slot || c.state == ConnState::free || c.spectator || c.name.empty()) continue;
     add(plain_letters(c.name), plain_letters(cp::info_get(c.userinfo, "team")));
   }
+  const int64_t now = qw_unix_time(s);
+  client::pov_add_left(f, r.left, seat.started_unix, now);
+  if (!s.clients[slot].spectator) client::pov_left(r.left, seat.player, seat.team, now);
   const std::string tmpl =
       r.name_template.empty() ? std::string(ge::replay::kDemoNamePov) : r.name_template;
   return ge::replay::fill_demo_name(tmpl, f);

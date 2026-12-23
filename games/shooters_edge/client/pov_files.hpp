@@ -7,6 +7,8 @@
 //
 //   pov_plain(name)                            a player's name with its coloured letters plain
 //   pov_add_side(facts, player, team)          a player put on his side of the name's facts
+//   pov_left(left, player, team, now_s)        a player whose recording ended, kept for the others'
+//   pov_add_left(facts, left, since_s, now_s)  those who left with him, put on their sides
 //   pov_stem(f, facts)                         a file's name without its extension
 //   pov_files_write(f, slot, stem, ext, bytes) a finished recording written and queued
 //   pov_files_take(f, path)                    the next packed file for the demo master
@@ -32,11 +34,22 @@ struct PovFinished {
   std::vector<uint8_t> bytes;
 };
 
+// A MATCH'S PLAYERS LEAVE ONE BY ONE, the server's stop or a finished duel alike, so the last
+// file to end would name nobody but its own player ("solo"). A player gone at most this long ago
+// still counts for the files that end after his.
+inline constexpr int64_t kPovTogetherS = 30;
+
+struct PovLeft {
+  std::string player, team;
+  int64_t unix_s = 0;
+};
+
 struct PovFiles {
   std::string dir;            // the demo folder's pov folder; empty: kept in `finished`
   std::string name_template;  // demo_name_pov ("": its default)
   std::vector<PovFinished> finished;
   std::vector<std::string> errors;  // lines for the server console, taken by the game
+  std::vector<PovLeft> left;
   DemoDone done;
   int64_t files = 0, bytes = 0;
 };
@@ -49,6 +62,15 @@ std::string pov_plain(const std::string& name);
 // takes him.
 void pov_add_side(ge::replay::DemoNameFacts& facts, const std::string& player,
                   const std::string& team);
+
+// `player` of `team` left at `now_s` (the server's date): kept for `kPovTogetherS`.
+void pov_left(std::vector<PovLeft>& left, const std::string& player, const std::string& team,
+              int64_t now_s);
+
+// Everyone in `left` who was still there after `since_s` (when the recording began) and went at
+// most `kPovTogetherS` before `now_s`, on his side of `facts`; one named there already is left out.
+void pov_add_left(ge::replay::DemoNameFacts& facts, const std::vector<PovLeft>& left,
+                  int64_t since_s, int64_t now_s);
 
 // The file's name without its extension: `f.name_template` (else demo_name_pov's default) filled
 // from `facts`.

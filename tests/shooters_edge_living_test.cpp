@@ -2,12 +2,12 @@
 // falls off as the modern look's does, a light keeps its seat while brighter ones come and go,
 // which maps are lit so, a map's family says how it is lit until the player does, a posed model's
 // box holds every vertex of it, and what is carried far off in one frame (a teleporter) is lit
-// there by the lamps of the new place.
+// there by the lamps of the new place; and the light at a point, for smoke and marks.
 //
 // ge:summary Test: the window's living light: guests of the moment's lights, their seats,
 // ge:summary a pose's box, a teleport
 // ge:keywords test r_living living-light guest_of seat_guests guest-slot pose_box figures
-// ge:keywords living_held teleport
+// ge:keywords living_held teleport living_at smoke-light
 // ge:skill testing shooter
 #include "shooters_edge/client/figures_living.hpp"
 
@@ -145,10 +145,8 @@ TEST(pose_box_holds_the_model) {
   CHECK(std::fabs(hi[0] - lo[0] - 12) < 1e-3);
 }
 
-// A long floor with four lamps over one end and one over the other. A held weapon at the first
-// end has every seat for a lamp taken; carried to the other end between two frames it is lit by
-// that end's lamp at once, not by four that fade.
-TEST(held_light_follows_a_teleport) {
+// A long floor with four lamps over one end and one over the other.
+ge::brush::app::BspLiving two_ends() {
   auto light = std::make_shared<ge::brush::LivingLight>();
   ge::bake::Scene& scene = light->world.scene;
   scene.positions = {0, 0, 0, 0, 0, 4, 30, 0, 4, 30, 0, 0};
@@ -172,7 +170,13 @@ TEST(held_light_follows_a_teleport) {
   world.light = light;
   world.levels.assign(scene.lights.size(), 1.0f);
   world.share = 0.1f;
+  return world;
+}
 
+// A held weapon at the first end has every seat for a lamp taken; carried to the other end between
+// two frames it is lit by that end's lamp at once, not by four that fade.
+TEST(held_light_follows_a_teleport) {
+  const ge::brush::app::BspLiving world = two_ends();
   FiguresLiving::Kept kept;
   ge::viewmodel::Probe probe;
   std::vector<ge::viewmodel::PointLight> lamps;
@@ -183,6 +187,26 @@ TEST(held_light_follows_a_teleport) {
   living_held(kept, world, other, 1.016, probe, lamps);
   CHECK(lamps.size() == 1);
   if (lamps.size() == 1) CHECK(std::fabs(lamps[0].position[0] - 28.0) < 1e-6);
+}
+
+// What the shots leave takes the light where it is: most under the lamps, some under the one, none
+// far from both, and a face turned from every lamp less than one turned to them.
+TEST(a_point_is_lit_by_the_lamps_it_sees) {
+  const ge::brush::app::BspLiving world = two_ends();
+  const double four[3] = {1.75, 0, 2}, one[3] = {28, 0, 2}, dark[3] = {15, 0, 2};
+  const double up[3] = {0, 1, 0}, down[3] = {0, -1, 0}, air[3] = {1.75, 1, 2};
+  float at_four[3], at_one[3], at_dark[3], above[3], below[3], round[3];
+  living_at(world, four, up, at_four);
+  living_at(world, one, up, at_one);
+  living_at(world, dark, up, at_dark);
+  CHECK(at_four[0] > 2 * at_one[0]);
+  CHECK(at_one[0] > 0);
+  CHECK(at_dark[0] < 0.05f * at_one[0]);
+  living_at(world, air, up, above);
+  living_at(world, air, down, below);
+  living_at(world, air, nullptr, round);  // smoke: no face of its own
+  CHECK(above[0] > 2 * below[0]);
+  CHECK(round[0] > below[0] && round[0] < above[0]);
 }
 
 // The modern look lights every game's maps by their lamps unless the player says no; the classic

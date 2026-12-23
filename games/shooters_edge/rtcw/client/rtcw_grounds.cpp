@@ -1,15 +1,15 @@
 // See rtcw_grounds.hpp.
 //
-// ge:summary The unseen brushes round a match's objectives, and the player's box held against them
-// ge:keywords rtcw objective-ground near-objective trigger-touch box-in-brush
+// ge:summary The unseen brushes round a match's objectives as the shooter's marked areas
+// ge:keywords rtcw objective-ground near-objective trigger-touch marked-area
 // ge:skill shooter
 // ge:test tests/rtcw_grounds_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
@@ -20,18 +20,27 @@ namespace {
 
 namespace br = ge::brush;
 namespace gc = ge::classic;
+namespace sh = ge::shooter;
 
-// How far the corner of the player's box deepest behind the side stands from it; above 0: outside.
-float deepest(const br::Plane& side, const gc::RtcwPlayerState& ps) {
-  float far = -side.d;
-  for (size_t k = 0; k < 3; ++k)
-    far += side.n[k] * (ps.origin[k] + (side.n[k] < 0 ? ps.maxs[k] : ps.mins[k]));
-  return far;
-}
-
-bool touches(const RtcwGroundBrush& b, const gc::RtcwPlayerState& ps) {
-  return std::none_of(b.sides.begin(), b.sides.end(),
-                      [&](const br::Plane& side) { return deepest(side, ps) > 0; });
+// A brush as an area: its upright and level sides are the box, the rest cut it.
+sh::LocArea area_of(const br::Map& map, const br::Brush& brush) {
+  constexpr float kEndless = 1e6f;  // a brush open on a side reaches past any map
+  float lo[3] = {-kEndless, -kEndless, -kEndless}, hi[3] = {kEndless, kEndless, kEndless};
+  sh::LocArea a;
+  for (size_t s = 0; s < brush.sides; ++s) {
+    const br::Plane& side = map.planes[map.brush_sides[brush.first_side + s].plane];
+    size_t axis = 0;
+    while (axis < 3 && side.n[axis] != 1 && side.n[axis] != -1) ++axis;
+    if (axis == 3)
+      a.sides.push_back({.normal = {side.n[0], side.n[1], side.n[2]}, .dist = side.d});
+    else if (side.n[axis] > 0)
+      hi[axis] = side.d;
+    else
+      lo[axis] = -side.d;
+  }
+  a.mins = {lo[0], lo[1], lo[2]};
+  a.maxs = {hi[0], hi[1], hi[2]};
+  return a;
 }
 
 bool reads(const gc::RtcwPlayerState& ps) {
@@ -53,26 +62,45 @@ std::vector<RtcwGroundBrush> rtcw_map_grounds(const br::Map& map) {
     for (size_t n = 0; n < model.brush_count; ++n) {
       const br::Brush& brush = map.brushes[model.first_brush + n];
       if (brush.contents == 0 || brush.sides == 0) continue;
-      RtcwGroundBrush b{.model = m, .sides = {}};
-      for (size_t s = 0; s < brush.sides; ++s)
-        b.sides.push_back(map.planes[map.brush_sides[brush.first_side + s].plane]);
-      out.push_back(std::move(b));
+      out.push_back({.model = m, .area = area_of(map, brush)});
     }
   }
   return out;
 }
 
-int32_t rtcw_near_ground(std::span<const RtcwGroundBrush> brushes,
-                         std::span<const gc::RtcwEntityState> entities,
-                         const gc::RtcwPlayerState& ps) {
-  int32_t near = -1;
-  if (!reads(ps)) return near;
-  for (const gc::RtcwEntityState& e : entities) {
-    if (e.type != kRtcwTypeGround || e.team < 0 || e.team >= kRtcwMostGrounds) continue;
-    for (const RtcwGroundBrush& b : brushes)
-      if (b.model == e.model && touches(b, ps)) near = e.team;
-  }
-  return near;
+void RtcwGroundsTold::take(std::span<const RtcwGroundBrush> brushes,
+                           std::span<const gc::RtcwEntityState> entities,
+                           std::span<const std::string> texts) {
+  const auto each = [&](const auto& visit) {
+    for (const gc::RtcwEntityState& e : entities) {
+      if (e.type != kRtcwTypeGround || e.team < 0 || e.team >= kRtcwMostGrounds) continue;
+      const size_t row = size_t{kRtcwTextGrounds} + size_t(e.team);
+      if (row >= texts.size()) continue;
+      for (size_t n = 0; n < brushes.size(); ++n)
+        if (brushes[n].model == e.model) visit(int32_t(n), std::string_view(texts[row]));
+    }
+  };
+  size_t at = 0;
+  bool same = true;
+  each([&](int32_t n, std::string_view name) {
+    same = same && at < of_.size() && of_[at] == n && locs_.areas[at].name == name;
+    ++at;
+  });
+  if (same && at == of_.size()) return;
+  locs_.areas.clear();
+  of_.clear();
+  each([&](int32_t n, std::string_view name) {
+    locs_.areas.push_back(brushes[size_t(n)].area);
+    locs_.areas.back().name = name;
+    of_.push_back(n);
+  });
+}
+
+sh::PlaceHere RtcwGroundsTold::near(const gc::RtcwPlayerState& ps) const {
+  if (!reads(ps)) return {};
+  return sh::place_here(
+      locs_, {ps.origin[0], ps.origin[1], ps.origin[2]}, 0, {},
+      {.lo = {ps.mins[0], ps.mins[1], ps.mins[2]}, .hi = {ps.maxs[0], ps.maxs[1], ps.maxs[2]}});
 }
 
 }  // namespace shooters_edge::client

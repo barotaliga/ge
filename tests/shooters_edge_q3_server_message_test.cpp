@@ -7,12 +7,15 @@
 // ge:summary Test: Quake III Arena's game state, server commands and snapshots written and read
 // ge:keywords test q3 server-message gamestate snapshot delta-base valid baseline q3records
 // ge:skill net shooter testing
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/net/q3_server_message.hpp"
 
 namespace {
@@ -205,3 +208,26 @@ TEST(a_snapshot_cut_inside_its_entities_is_refused) {
 }
 
 }  // namespace
+
+// Team Arena's order (the persistent power third, the rest one place on) read into ours by the
+// folder the server names, whichever server sent it; Quake III Arena's own read as it is.
+TEST(team_arena_s_numbers_are_read_in_our_places) {
+  cn::Q3ServerStream stream;
+  ge::classic::Q3PlayerState sent = {};
+  sent.stats[ge::classic::kQ3StatHealth] = 100;
+  sent.stats[ge::classic::kQ3StatWeapons] = 6;
+  sent.stats[ge::classic::kQ3StatArmor] = 50;
+  sent.stats[ge::classic::kQ3StatMaxHealth] = 125;
+  sent.stats[ge::classic::kQ3StatPersistent] = 43;
+  stream.newest.player = sent;
+  const auto same = [&](const ge::classic::Q3PlayerState& got) {
+    return std::equal(std::begin(got.stats), std::end(got.stats), std::begin(sent.stats));
+  };
+  CHECK(same(cn::q3_player_of(stream)));
+  ge::classic::Q3PlayerState& wire = stream.newest.player;
+  cn::q3_player_to_team_arena(wire);
+  CHECK(wire.stats[0] == 100 && wire.stats[2] == 43 && wire.stats[3] == 6 && wire.stats[4] == 50);
+  CHECK(wire.stats[7] == 125);
+  stream.game.strings[size_t(cn::kQ3CsSystemInfo)] = "\\sv_pure\\1\\fs_game\\missionpack";
+  CHECK(same(cn::q3_player_of(stream)));
+}

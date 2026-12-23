@@ -12,6 +12,7 @@
 #include "shooters_edge/bots/command_pace.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/server/q3_bot_roster.hpp"
+#include "shooters_edge/q3/server/q3_brain.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 
@@ -78,6 +79,7 @@ void q3_serve_bots_open(Q3ServeBots& b, Q3Serve& serve, const ge::console::Cvars
   Q3ServeBots* bp = &b;
   Q3Serve* sp = &serve;
   serve.rejoin = [bp, sp](bool restart) { rejoin(*bp, *sp, restart); };
+  serve.bots_hear = [bp] { sv::q3_brain_hear(rules_of(*bp)); };
   // Each bot's command runs as the clients' do, and is kept for the broadcast and recordings.
   rules_of(b).hand_over = [bp, sp](int slot, const ge::classic::Q3Command& cmd) {
     q3_serve_command(*sp, slot, cmd, bp->commands);

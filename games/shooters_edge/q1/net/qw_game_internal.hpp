@@ -105,6 +105,7 @@ struct Game {
   // Classic remix on a dedicated server (client/remix_dedicated.hpp): the other game's files the
   // maps are read through while the cr_ rules turn it on, and the console's line about it.
   cl::RemixFiles remix;
+  cl::RunningRemix remix_run;  // the cr_ rules as the map played took them
   std::string remix_said;
   int changes = 0;       // maps changed to
   std::string failed;    // why the last change did not happen ("": it did)
@@ -182,6 +183,7 @@ void host_print(void* ctx, int slot, int level, const std::string& text);
 void host_voice(void* ctx, int slot, const SvcMsg& v);
 void host_tap(void* ctx, const sv::RulesCommon& game);
 const std::vector<gs::GameRule>& all_rules();
+bool rule_fits(const std::string& rule, const std::string& value, std::string& error);
 bool ask_load(const Game& g, const sv::RulesRunner& rules, std::string& error);
 bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::LoadedMap>& map,
               sv::RulesRunner& rules, std::string& error,

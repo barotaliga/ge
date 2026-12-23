@@ -20,10 +20,10 @@ namespace sv = shooters_edge::server;
 
 TEST(a_burnt_barrel_and_its_lid_smoke_by_their_flag) {
   rtcw_test::RtcwMatchField f(
-      R"({"classname" "worldspawn"}
-         {"classname" "team_CTF_redspawn" "origin" "0 0 24"}
-         {"classname" "team_CTF_bluespawn" "origin" "0 100 24"}
-         {"classname" "props_flamebarrel" "origin" "-500 0 1" "spawnflags" "1"})",
+      R"({ "classname" "worldspawn"}
+         { "classname" "team_CTF_redspawn" "origin" "0 0 24"}
+         { "classname" "team_CTF_bluespawn" "origin" "0 100 24"}
+         { "classname" "props_flamebarrel" "origin" "-500 0 1" "spawnflags" "1"})",
       "red", "blue");
   f.frames(200);
   CHECK(f.rules->furnishings.all.size() == 1);

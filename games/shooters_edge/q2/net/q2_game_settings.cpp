@@ -248,8 +248,9 @@ bool configured(void* g, const gs::ServerConfig& c, std::string& error) {
   next.native = now.native;
   next.native_only = now.native_only;
   next.web = now.web;
+  std::vector<std::string>& said = game.net ? game.net->log : game.said;
   for (std::string& line : settings_for_the_next_start(game.match_cfg, c))
-    game.said.push_back(std::move(line));
+    said.push_back(std::move(line));
   if (const auto p = c.rules.find("sv_public"); p != c.rules.end())
     if (const auto was = game.match_cfg.rules.find("sv_public");
         was == game.match_cfg.rules.end() || was->second != p->second)
@@ -257,6 +258,10 @@ bool configured(void* g, const gs::ServerConfig& c, std::string& error) {
   q2_votes_rules(game.votes, game.rules, gs::vote_settings(c));
   if (c.cheats != game.match_cfg.cheats)  // held for the next map, as the game's own setting is
     game.rules.console(c.cheats != 0 ? "cheats 1" : "cheats 0");
+  if (game.host == nullptr)
+    for (const std::string& line :
+         cl::remix_rules_moved(game.remix, game.remix_run, c.rules, game.rules->cvars, said))
+      game.rules.console(line);
   game.relay.cfg = std::move(relay);
   game.match_cfg = c;
   if (!game.net) {

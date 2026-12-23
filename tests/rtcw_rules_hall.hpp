@@ -43,9 +43,9 @@ class Hall {
     const float floor[2][3] = {{-400, -400, -32}, {900, 400, 0}};
     world.models[0].push_back(br::box_brush(floor[0], floor[1]));
     std::string text =
-        R"({"classname" "worldspawn"} {"classname" "info_player_start" "origin" "0 0 24"})";
+        R"({ "classname" "worldspawn"} { "classname" "info_player_start" "origin" "0 0 24"})";
     for (const Thing& t : things) {
-      text += "{" + t.keys;
+      text += " { " + t.keys;
       if (t.solid) {
         text += " \"model\" \"*" + std::to_string(world.models.size()) + "\"";
         const float lo[3] = {t.about ? -50.0f : t.ahead, -40, 1};

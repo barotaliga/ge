@@ -300,7 +300,8 @@ a cfg and the same `--set` give the same digest (`tests/move_cvars_test.cpp`).
 
 ## Leaning round a corner
 
-`move/lean.hpp`, off unless a game sets `lean_limit`. The eye tilts sideways while the body stays
+`move/lean.hpp` (its rule alone, in floats or doubles: `lean_moved`, `move/lean_rule.hpp`), off
+unless a game sets `lean_limit`. The eye tilts sideways while the body stays
 put, so a player can look past a wall's edge without stepping out:
 
 - **The keys** (`MoveCmd::lean`, -1 left and +1 right, both held 0) count only while the stick asks

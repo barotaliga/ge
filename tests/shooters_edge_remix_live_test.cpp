@@ -245,6 +245,11 @@ TEST(a_joined_servers_remix_leaves_the_players_own_map_as_it_was) {
   CHECK(played.current(own, false) && !played.current(own, true));
   played.take(server, true, true);
   CHECK(!played.current(own, false));  // back in his own game: worn again
+  // Joining and leaving change what is worn, and the player asked for neither.
+  CHECK(!played.asked_anew(server, true) && !played.asked_anew(own, false));
+  cl::RemixSettings anew = own;
+  anew.items = "q3";
+  CHECK(played.asked_anew(anew, false));
   CHECK(cl::live_remix(played.of(false).taken, own).items == "q2");
   // The server's info changed during the level: followed, the player's own hit beep kept.
   cl::ServerRemix told;

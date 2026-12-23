@@ -100,6 +100,11 @@ SqStep gz_hand_fire(SqHand& h, SqBody& body, bool attack, double now, bool infin
       const bool etf = w == int(SqWeapon::etf_rifle);
       const int loop_at = r.last_fire + 1;  // 8 or 13: back to the first fire frame while held
       int at = f;
+      if (!etf && !attack) {  // the beam goes out the moment it is let go; the rifle ends its pair
+        h.frame = loop_at + 1;
+        h.state = SqHandState::ready;
+        return out;
+      }
       if (at == loop_at) {
         if (!attack || !loaded(body, w, infinite)) {
           h.state = SqHandState::ready;

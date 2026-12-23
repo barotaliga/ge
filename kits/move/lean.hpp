@@ -7,7 +7,8 @@
 // - **The lean moves at a constant speed**, no easing: toward the side asked by the limit over
 //   `lean_grow_time` a second, then held to the limit (switching sides goes across at the same
 //   speed); with no key back toward upright by the limit over `lean_back_time`, stopping there.
-//   Nothing else changes the limit: not the stance, the speed or the ground.
+//   Nothing else changes the limit: not the stance, the speed or the ground. The rule itself is
+//   `lean_moved` (lean_rule.hpp), for a game whose body is in its own types.
 // - **The wall shortens it.** While a key counts, a box (`lean_box_half`, `lean_box_low`,
 //   `lean_box_high` about the eye) is swept from the eye toward the leaned point, and the lean is
 //   cut to the share of the way it went (none when it starts inside something). The way is the

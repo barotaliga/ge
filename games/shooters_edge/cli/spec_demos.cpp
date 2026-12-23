@@ -260,6 +260,34 @@ int module_convert(gc::Ctx& ctx, const fs::path& file, const fs::path& out) {
   return -1;
 }
 
+// Why nothing converts `file` to the name `out`: a replay file is packed, not converted; a game
+// module's own format is no other recording's (`.dm_68` from an older protocol's `.dm_48`); or the
+// name ends in no format at all.
+int refuse_format(gc::Ctx& ctx, const fs::path& file, const fs::path& out) {
+  const std::string from = file.filename().string(), ext = out.extension().string();
+  if (ext == ".ged")
+    return gc::refuse(ctx, 1, from + " does not convert to a replay file (.ged)",
+                      "secli demos pack " + from + " packs a recording this game plays as one");
+  std::string all = ".dem, " + client::plain_extension(client::DemoFormat::client) +
+                    ", .mvd, .dm2 or .mvd2 (a z after it packs it)";
+  for (const net::NetModule* m : net::net_modules()) {
+    if (m->demo_convert == nullptr || m->record_ext == nullptr) continue;
+    const std::string own = "." + std::string(m->record_ext);
+    if (ext == own) {
+      std::string next = "a ";
+      next.append(own).append(
+          " is written from a replay file: secli demos convert <a .ged> <name>");
+      next.append(own).append(" --pov=<player>");
+      std::string what = from;
+      what.append(" does not convert to a ").append(own);
+      return gc::refuse(ctx, 1, what, next);
+    }
+    if (all.find(own) == std::string::npos) all.insert(0, own + ", ");
+  }
+  return gc::refuse(ctx, 2, out.filename().string() + " names no recording format",
+                    "end the name in " + all);
+}
+
 int cmd_demos_timeline(gc::Ctx& ctx) {
   if (ctx.words.size() != 1)
     return gc::refuse(ctx, 2, "demos timeline takes one player's recording",
@@ -328,11 +356,7 @@ int cmd_demos_convert(gc::Ctx& ctx) {
   // eye of a replay file as its recording: NetModule::demo_convert).
   if (const int done = module_convert(ctx, file, out); done >= 0) return done;
   client::DemoFormat to{};
-  if (!client::format_of_name(out.string(), to))
-    return gc::refuse(ctx, 2, out.filename().string() + " names no recording format",
-                      "end the name in .dem, " +
-                          client::plain_extension(client::DemoFormat::client) +
-                          ", .mvd or .dm2 (a z after it packs it)");
+  if (!client::format_of_name(out.string(), to)) return refuse_format(ctx, file, out);
   if (fs::exists(out))
     return gc::refuse(ctx, 1, out.string() + " is already there",
                       "delete or rename it, then convert again");

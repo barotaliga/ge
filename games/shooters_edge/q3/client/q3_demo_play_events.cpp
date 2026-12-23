@@ -321,7 +321,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   const auto number = [&](int index) { return ge::gen3::packet_number(words[size_t(index)]); };
   const std::string& info = words[size_t(net::kQ3CsServerInfo)];
   view->stream = &stream;
-  view->player = stream.newest.player;
+  view->player = net::q3_player_of(stream);
   view->server_time = stream.newest.server_time;
   view->snapshot_message = stream.newest.message;
   view->server_commands = stream.command_sequence;

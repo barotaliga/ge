@@ -131,6 +131,40 @@ bool play(Rig& rig, gn::Transport* ct, cn::QwClientEnd* c, int n) {
 
 }  // namespace
 
+// A classic client reads a frame by its number: which of its packets it answers, so what it asked
+// for in it. Two packets in one frame get one reply, under the newer one's number, the older one
+// told as held back; a packet that asks for no changes gets every entity whole.
+TEST(a_reply_carries_the_number_of_the_packet_it_answers_and_only_changes_asked_for) {
+  auto owned = std::make_unique<Rig>();
+  Rig& rig = *owned;
+  CHECK(rig.start(cn::ServerConfig{}));
+  gn::Transport ct[1];
+  cn::QwClientEnd c[1];
+  CHECK(play(rig, ct, c, 1));
+  const cn::QwClient& sc = rig.server.clients[c[0].playernum];
+  const uint64_t lost = c[0].ch.dropped;
+  for (int f = 0; f < 60; f++) {
+    cn::client_tick(c[0], rig.now);
+    if (f % 5 == 0) cn::client_tick(c[0], rig.now + 100);
+    rig.frame();
+    CHECK_MSG(sc.ch.outgoing_sequence == sc.ch.incoming_sequence + 1,
+              std::to_string(sc.ch.outgoing_sequence) + " after a reply to " +
+                  std::to_string(sc.ch.incoming_sequence));
+  }
+  CHECK(c[0].delta_misses == 0);
+  CHECK_MSG(c[0].ch.dropped == lost, std::to_string(c[0].ch.dropped - lost) + " told as lost");
+  rig.frame();
+  rig.frame();
+  cn::client_tick(c[0], rig.now);  // the replies still on their way are read first
+  const int64_t whole = c[0].full_frames;
+  c[0].valid_frame = -1;  // the frame before could not be read: the next one is asked whole
+  cn::client_tick(c[0], rig.now + 100);
+  rig.frame();
+  rig.frame();
+  cn::client_tick(c[0], rig.now);
+  CHECK_MSG(c[0].full_frames == whole + 1, std::to_string(c[0].full_frames - whole) + " whole");
+}
+
 TEST(a_move_with_a_wrong_checksum_is_dropped_and_counted) {
   auto owned = std::make_unique<Rig>();
   Rig& rig = *owned;
@@ -366,6 +400,43 @@ TEST(a_missing_optional_file_is_quiet_and_a_missing_map_is_told) {
   CHECK(!told("skins/nobody.pcx"));
   CHECK(!told("locs/nowhere.loc"));
   CHECK(told("Download of maps/nowhere.bsp refused: not found."));
+}
+
+// The 1997 client names the checksums of the player's and the eyes' models as it reads them, and it
+// reads only what the map lists: on a map with no ring it names no eyes, and was announced to
+// everyone as wearing a model of his own. A player's model that differs still is.
+TEST(a_player_is_not_warned_of_for_a_model_the_map_does_not_list) {
+  for (const bool other : {false, true}) {
+    cn::ServerConfig cfg;
+    cfg.read_file = [](const std::string& path, std::vector<uint8_t>* out) {
+      if (path != "progs/player.mdl" && path != "progs/eyes.mdl") return false;
+      out->assign(64, path == "progs/player.mdl" ? 1 : 2);
+      return true;
+    };
+    auto rig = std::make_unique<Rig>();
+    CHECK(rig->start(cfg));
+    std::vector<std::string>& models = rig->server.game->models;
+    if (std::ranges::find(models, "progs/player.mdl") == models.end())
+      models.emplace_back("progs/player.mdl");
+    std::erase(models, "progs/eyes.mdl");
+    gn::Transport ct;
+    gn::open_sim_transport(ct, rig->net, gn::sim_address(1, cn::kPortClient));
+    auto c = std::make_unique<cn::QwClientEnd>();
+    cn::ClientConfig cc;
+    cc.name = "Orig";
+    cc.qport = 300;
+    cc.read_file = [other](const std::string&, const std::string& path) {
+      return path == "progs/player.mdl" ? std::vector<uint8_t>(64, other ? 3 : 1)
+                                        : std::vector<uint8_t>{};
+    };
+    cn::client_start(*c, ct, gn::sim_address(0, cn::kPortServer), cc, 0);
+    for (int f = 0; f < 400; f++) {
+      rig->frame();
+      cn::client_tick(*c, rig->now);
+    }
+    CHECK(c->stage == cn::ClientStage::active);
+    CHECK(any_has(c->prints, "non standard player") == other);
+  }
 }
 
 TEST(a_downloaded_file_is_told_the_archive_it_came_out_of) {

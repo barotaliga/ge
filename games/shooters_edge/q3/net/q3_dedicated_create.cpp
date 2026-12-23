@@ -7,6 +7,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
+#include "shooters_edge/q3/net/q3_packs.hpp"
 
 namespace shooters_edge::net {
 
@@ -66,7 +67,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   // Arena's unless `sv_packrules` asks: our rules play its game.
   const auto pack_rules = c.rules.find("sv_packrules");
   const bool team_arena =
-      sv::q3_team_arena_folder(mod) && (pack_rules == c.rules.end() || pack_rules->second != "1");
+      q3_team_arena_folder(mod) && (pack_rules == c.rules.end() || pack_rules->second != "1");
   set.team_arena = team_arena;
   if (team_arena)
     g->said.push_back(
@@ -128,6 +129,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
       g->cvars.set(name, value, con::Source::local);
   // A name nobody registered is kept as the config's own: `vstr` runs such a setting's text.
   for (const auto& [name, value] : c.created) g->cvars.set(name, value, con::Source::local, true);
+  take_remix_words(*g);
   g->cvars.apply_latched();
   set.dedicated = true;
   if (const auto it = c.rules.find("cheats"); it != c.rules.end())

@@ -160,13 +160,17 @@ int press(FxState& s, const ge::detail::DecalAt& placed) {
   const double at[3] = {d.at.x, d.at.y, d.at.z};
   const int slot = ge::detail::place_decal(s.marks, s.receivers->receivers, d);
   if (slot < 0 || s.marked == nullptr) return slot;
-  // The light it lies in: the lightmap under it, a luxel of 128 a surface as painted.
+  // The light it lies in: the room's own where the map is lit by it, else the lightmap under it, a
+  // luxel of 128 a surface as painted.
   if (s.mark_light.size() < s.marks.capacity) s.mark_light.assign(s.marks.capacity, {1, 1, 1});
   const float p[3] = {static_cast<float>(at[0] / ge::brush::kUnitM),
                       static_cast<float>(at[2] / ge::brush::kUnitM),
                       static_cast<float>(at[1] / ge::brush::kUnitM)};
   float rgb[3];
   std::array<float, 3>& lit = s.mark_light[static_cast<size_t>(slot)];
+  const double off[3] = {d.normal.x, d.normal.y, d.normal.z};
+  if (s.models != nullptr && s.models->room_light && s.models->room_light(at, off, lit.data()))
+    return slot;
   if (ge::brush::light_below(s.receivers->probe, *s.marked, p, rgb))
     lit = {2 * rgb[0], 2 * rgb[1], 2 * rgb[2]};
   else
@@ -542,6 +546,15 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     }
     if (s.on.blood) blast_blood(l, s, l.explosions[s.explosions_seen], t, out);
   }
+}
+
+void fx_begin_within(const FxScene& l, FxState& s) {
+  s.explosions_seen = l.explosions.size();
+  s.effects_seen = l.effects.size();
+  s.blows_seen = l.blows.size();
+  s.bonuses_seen = l.bonuses;
+  s.warps = WarpWatch{};
+  for (const Body& b : l.bodies) s.warps.last[b.entity] = b;
 }
 
 // The players' warps: who arrived and who left, the local player placed as the world would,

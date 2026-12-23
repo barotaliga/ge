@@ -831,6 +831,7 @@ TEST(the_dedicated_servers_console_says_to_everyone_and_lists_the_games_files) {
   t.connect();
   t.run(2);
   CHECK(t.join->end.stage == Q3ClientStage::active);
+  CHECK_MSG(t.printed.find("entered the game\x19\n") != std::string::npos, t.printed);
   CHECK(t.type("say the next map is yard"));
   CHECK(t.type("say"));  // nothing said, nothing sent
   t.run(1);
@@ -1103,7 +1104,11 @@ TEST(another_games_map_is_served_with_classic_remix_on) {
   t.run(1);
   CHECK(t.told_map() == "hall");
   CHECK(t.type("set cr_enabled 1"));
+  t.run(0.2);
+  CHECK_MSG(t.printed.find("set fs_basedir_q1 or fs_basedir_q2") != std::string::npos, t.printed);
   CHECK(t.type("set fs_basedir_q1 \"" + one.string() + "\""));
+  t.run(0.2);
+  CHECK_MSG(t.printed.find("Classic remix is on: Quake's maps") != std::string::npos, t.printed);
   CHECK(t.type("map dm9"));
   t.run(3);
   CHECK_MSG(t.told_map() == "dm9", t.printed);
@@ -1117,10 +1122,23 @@ TEST(another_games_map_is_served_with_classic_remix_on) {
   CHECK_MSG(ge::gen3::packet_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo],
                                         "cr_enabled") == "1",
             t.printed);
+  // The remix's words: the movement at once, the weapons and the bodies with the next map.
+  CHECK(t.type("cr_physics q2") && t.type("cr_items q1") && t.type("cr_player_collision q1"));
+  t.run(0.5);
+  CHECK(t.serve().game->set.physics == "q2" && t.serve().game->set.wear == nullptr);
+  CHECK_MSG(t.printed.find("cr_items takes effect on the next map.") != std::string::npos,
+            t.printed);
+  CHECK(t.type("map hall"));
+  t.run(3);
+  CHECK(t.serve().game->set.wear != nullptr && t.serve().game->set.body != nullptr);
+  CHECK(t.type("cr_enabled 0"));
+  t.run(0.5);
+  CHECK(t.serve().game->set.physics.empty());
   // Back on a map of its own, nothing is remixed.
   CHECK(t.type("map yard"));
   t.run(3);
   CHECK(t.told_map() == "yard" && !t.serve().game->set.remixed);
+  CHECK(t.serve().game->set.wear == nullptr && t.serve().game->set.body == nullptr);
   gs::server_close(t.server);
   fs::remove_all(root);
 }

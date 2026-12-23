@@ -35,6 +35,14 @@ namespace ge::brush::app {
 
 struct BspShare;  // bsp_views.hpp
 
+// The light the room gives a brush model's sides, kept until it has moved.
+struct MoverRoom {
+  bool made = false;
+  double at[3] = {0, 0, 0};  // where its middle stood when `sides` was worked out
+  float sides[6][3] = {};    // +x -x +y -y +z -z, as relight::BodyLight::cube
+  relight::BodySeen lamps[6][relight::kBodyLamps];  // the map's lamps each side sees
+};
+
 struct BspLiving {
   render::Relight relight;
   std::shared_ptr<const LivingLight> light;  // null until the map's field is worked out
@@ -48,11 +56,19 @@ struct BspLiving {
   wgpu::BindGroupLayout layout;
   uint32_t reads = 0;
   wgpu::BindGroup group;
-  uint32_t p_solid[2] = {gpu::PipelineSet::kNone, gpu::PipelineSet::kNone};  // [1] no fog
+  // The solid faces that stay, [1] with no fog; and the brush models' and the painted ones, drawn
+  // after them from indices of their own.
+  uint32_t p_solid[2] = {gpu::PipelineSet::kNone, gpu::PipelineSet::kNone};
+  uint32_t p_other[2] = {gpu::PipelineSet::kNone, gpu::PipelineSet::kNone};
+  wgpu::Buffer others;
+  uint32_t other_indices = 0;
   std::vector<float> levels;                 // the lamps', this frame
   std::vector<float> glows;                  // and the glowing pieces' (level_lava_glows); empty: 1
   std::vector<int32_t> glow_bodies;          // the liquid slot each piece is of (-1: none)
   std::vector<relight::BodyLight> movers;    // the seated brush models' lights of the moment
+  std::vector<uint32_t> seated;              // and the model each is of
+  std::vector<MoverRoom> rooms;              // each brush model's, by its number
+  double eye[3] = {0, 0, 0};                 // this frame's
   std::vector<std::array<double, 6>> boxes;  // each brush model's middle and half size, at rest
   std::vector<render::RelightFigure> figures;  // this frame's: the brush models, then the rest
   double last_s = -1;                          // the last frame's clock

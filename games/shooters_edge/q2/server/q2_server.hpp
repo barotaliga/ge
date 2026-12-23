@@ -700,6 +700,7 @@ struct Q2Server : RulesCommon {
   const sh::HitRules* line_hits = nullptr;
   Q2Missile missiles[kQ2Missiles];
   int weapon_models[kSqWeaponCount] = {};   // each weapon's view model in the model list
+  int beam_lit_model = 0;                   // the plasma beam's while it burns (kSqBeamLit)
   int carried_models[kSqWeaponCount] = {};  // each weapon as another player sees it carried
   int missile_models[kSqShotKinds] = {};    // by `SqShot`
   int loop_sounds[kSqLoops] = {};           // the loops a shot or a player carries, by `SqLoop`

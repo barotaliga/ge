@@ -49,6 +49,11 @@ struct SkyMood {
   double white = 0;
   // What of its type's air is this mood's own (null: nothing).
   void (*air)(render::SkyStyle& style) = nullptr;
+  // A PAINTED SKY (render/sky_paint.hpp) by its type's name, seen in place of all the above: the
+  // same at every hour, with no cloud, star or land of the frame's. The air and the sun above then
+  // only light what is under it (water, mist, the open ground), and `white` is still theirs.
+  std::string_view paint = {};
+  double sun_pass = 1;  // the share of that sun's direct light that comes down, 0 .. 1
 };
 
 // Every mood; the one named `name` (null: none); the names in one line, for a diagnostic.
@@ -60,7 +65,8 @@ std::string mood_list();
 // colours (`pick`, as pick_sky read them).
 std::string_view mood_for(const SkyPick& pick, std::string_view map);
 
-// `pick` (pick_sky's, for the same map) under the mood.
+// `pick` (pick_sky's, for the same map) under the mood. Under a painted one `SkyPick::type` is its
+// air's.
 SkyPick mood_over(const SkyPick& pick, const SkyMood& mood);
 
 }  // namespace ge::brush::app

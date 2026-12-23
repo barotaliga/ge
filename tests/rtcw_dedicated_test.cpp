@@ -5,6 +5,7 @@
 // ge:summary Tests of Return to Castle Wolfenstein's campaign as the server core's game
 // ge:keywords rtcw campaign server-game levels saves loadgame next-level test
 // ge:skill net shooter
+#include <algorithm>
 #include <deque>
 #include <filesystem>
 #include <fstream>
