@@ -1,10 +1,11 @@
 // THE MAP LIT LIVE (bsp_living.hpp): the end of bsp.wgsl, the solid faces of the modern look lit
 // by the living light (render/wgsl/relight.wgsl) in place of a lightmap. A face carries its sheet
-// (RelightPlace); a brush model that moves is lit as a figure is (`relight_body`), by the body its
-// row of `movers` names.
+// (RelightPlace). A brush model that moves (a door, a lift) keeps its own lightmap: no sheet lies
+// on what moves, and its middle, between the jambs it closes on, sees none of the light its sides
+// do. The moment's lights fall on it by the body its row of `movers` names.
 //
 // Only these entries reach any of it, so no other look's shader holds a word of it, and these hold
-// nothing of the lightmaps, the rebake, the cubes or the figures' own pass.
+// nothing of the rebake, the cubes or the figures' own pass.
 //
 // ge:summary The brush world's faces lit by the living light: vs_living, fs_living, a mover's body
 // ge:keywords bsp brush relight living-light vs_living fs_living world-shader mover-body bump
@@ -16,6 +17,8 @@ const kMoverFace = -2;
 // A curved face's, in the draw of the whole world: its triangles lie on a sheet each, which no
 // shared vertex can say, so they are drawn after it from vertices of their own (instance 1).
 const kCurveFace = -3;
+// A face its map's material lights full (no lightmap in it: a coil, a sign): drawn as painted.
+const kPaintedFace = -4;
 // A face the light knows nothing of (no sheet, a mover past the bodies a frame holds).
 const kLostLight = 0.2;
 // A painted texture's roughness and shine where no enhanced surface says: a dry stone's.
@@ -23,6 +26,8 @@ const kPaintedRough = 0.75;
 const kPaintedSpec = 0.3;
 // A glowing texel's own light, times its colour as painted.
 const kLivingGlow = 1.5;
+// The power a shown value is linear light by (living.cpp's kShown).
+const kShownPower = 2.2;
 
 struct LivingPlace {
   @location(12) cell: vec2f,
@@ -32,9 +37,11 @@ struct LivingIo {
   @invariant @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) st: vec2f,
+  @location(2) lm: vec2f,
   @location(3) nrm: vec3f,
   @location(4) @interpolate(flat) rect: vec4f,
   @location(5) @interpolate(flat) kind: u32,
+  @location(7) @interpolate(flat) styles: u32,
   @location(8) highlight: f32,
   @location(12) cell: vec2f,
   @location(13) @interpolate(flat) box: vec4i,
@@ -52,7 +59,12 @@ fn vs_living(v: VsIn, place: LivingPlace, @builtin(vertex_index) vi: u32,
   if (box.w == kMoverFace) {
     box.x = i32(movers[u32(box.x)].offset.w) - 1;
   }
-  return LivingIo(o.clip, o.world, o.st, o.nrm, o.rect, o.kind, o.highlight, place.cell, box);
+  return LivingIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.styles, o.highlight, place.cell, box);
+}
+
+// A bump on a brush model, whose light has no way of its own: brighter leaning up, darker down.
+fn mover_lean(face: vec3f, n: vec3f) -> f32 {
+  return clamp(1.0 + 0.6 * (n.y - face.y) - 0.5 * (1.0 - dot(face, n)), 0.4, 1.6);
 }
 
 @fragment
@@ -78,12 +90,24 @@ fn fs_living(io: LivingIo) -> FsOut {
     n = relief_normal(f.ng, f.st, in.rect, f.k.lod, f.k.dx, f.k.dy, f.k.dpx, f.k.dpy,
                       bsp.info4.x);
   }
+  if (io.box.w == kPaintedFace) {
+    return modern_fogged(in, compose_modern(in, f, vec3f(1.0),
+                                            f.albedo * (kLivingGlow * f.glow * f.k.white)));
+  }
   let turn = fract(52.9829189 * fract(dot(in.clip.xy, vec2f(0.06711056, 0.00583715))));
   var sum = RelightSum(vec3f(kLostLight), vec3f());
   if (io.box.w >= 0) {
     sum = relight_surface(RelightPlace(io.cell, io.box), s, in.world, f.ng, n, v, turn);
-  } else if (io.box.w == kMoverFace && io.box.x >= 0) {
-    sum = relight_body(u32(io.box.x), s, in.world, n, v, turn);
+  } else if (io.box.w == kMoverFace) {
+    // What the map's compile put on it where it was built, its bumps shaded by the way they lean,
+    // and the moment's lights.
+    sum = RelightSum(pow(lightmap(io.lm, io.styles), vec3f(kShownPower)) * mover_lean(f.ng, n),
+                     vec3f());
+    if (io.box.x >= 0) {
+      let guests = relight_body_lamps(u32(io.box.x), s, in.world, f.ng, n, v, turn);
+      sum = RelightSum(sum.diffuse + guests.diffuse, guests.specular);
+    }
+    sum = relight_eye(sum);
   }
   let shown = relight.sizes_c.z * white_luminance();
   let e = sum.diffuse * f.cavity;

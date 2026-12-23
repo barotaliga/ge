@@ -95,6 +95,18 @@ bool info_set(std::string& info, const std::string& key, const std::string& valu
   return true;
 }
 
+std::string info_words(std::string_view text, size_t most) {
+  std::string out(text.substr(0, most));
+  for (char& c : out)
+    if (c == '"')
+      c = '\'';
+    else if (c == '\\')
+      c = '/';
+    else if (static_cast<unsigned char>(c) < 32)
+      c = ' ';
+  return out;
+}
+
 void info_remove(std::string& info, const std::string& key) {
   std::vector<std::pair<std::string, std::string>> pairs;
   if (!info_pairs(info, pairs)) return;

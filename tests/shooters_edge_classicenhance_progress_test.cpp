@@ -35,7 +35,7 @@ ce::Progress report(Kind k, ce::Stage s, uint32_t done = 0, uint32_t total = 0,
 TEST(board_follows_every_stage_to_ready) {
   ce::ProgressBoard board;
   ce::BoardView v = board.view();
-  CHECK(v.stages.size() == 7 && !v.started && v.fraction() == 0);
+  CHECK(v.stages.size() == 6 && !v.started && v.fraction() == 0);
   for (const ce::StageView& s : v.stages) CHECK(s.state == ce::StageState::waiting);
 
   board.on(report(Kind::skipped, ce::Stage::pack, 0, 0, "up to date"), 10);
@@ -52,8 +52,8 @@ TEST(board_follows_every_stage_to_ready) {
   CHECK(v.stages[0].state == ce::StageState::skipped);
   const ce::StageView& t = v.stages[size_t(ce::Stage::textures)];
   CHECK(t.state == ce::StageState::running && t.done == 4 && t.total == 8 && t.item == "wall4");
-  // Two of seven stages' worth: the pack's whole one and half the textures.
-  CHECK(v.fraction() == 1.5 / 7);
+  // Two of six stages' worth: the pack's whole one and half the textures.
+  CHECK(v.fraction() == 1.5 / 6);
   // Four items left at 2 s each.
   CHECK(v.left == 8);
   CHECK(v.textures_done == 4 && v.recent.size() == 4 && v.recent.front().name == "wall4");
@@ -67,8 +67,7 @@ TEST(board_follows_every_stage_to_ready) {
   }
   board.on(report(Kind::finished, ce::Stage::textures, 8, 0, "8 textures"), 26);
   CHECK(board.view().recent.size() == ce::ProgressBoard::kRecent);
-  for (const ce::Stage s :
-       {ce::Stage::redrawn, ce::Stage::lightmaps, ce::Stage::sounds, ce::Stage::models}) {
+  for (const ce::Stage s : {ce::Stage::lightmaps, ce::Stage::sounds, ce::Stage::models}) {
     board.on(report(Kind::started, s, 0, 1), 26);
     board.on(report(Kind::finished, s, 1, 0, "done"), 27);
   }

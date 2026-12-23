@@ -18,6 +18,8 @@
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/shells.hpp"
+#include "shooters_edge/menu/servers_page.hpp"
+#include "shooters_edge/net/game_browse.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -142,6 +144,15 @@ TEST(every_network_row_says_what_a_program_asks_its_servers) {
   // Quake's row alone lists forwarders and has an install's masters.
   const shooters_edge::net::NetModule* q1 = shooters_edge::net::net_module("q1");
   CHECK(q1 != nullptr && q1->asks.routes != nullptr && q1->asks.install_masters != nullptr);
+}
+
+TEST(join_a_game_drops_the_last_games_own_filters_with_its_servers) {
+  shooters_edge::menu::ServersPage page;
+  page.set_filters(
+      {{.name = "MOD", .setting = "", .key = "mod", .choices = {{1, "NO MODS", "1"}}}});
+  CHECK(page.filters().size() == 1);
+  shooters_edge::net::browse_for(page, "q2");  // its row hands none in
+  CHECK(page.filters().empty());
 }
 
 TEST(a_remote_console_line_is_packed_and_its_print_answer_read) {

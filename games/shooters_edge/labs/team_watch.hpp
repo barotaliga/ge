@@ -29,6 +29,7 @@
 #include "shooter/server.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
+#include "shooters_edge/labs/hand_read.hpp"
 #include "shooters_edge/labs/why_log.hpp"
 
 namespace shooters_edge::labs::se_team {
@@ -96,8 +97,19 @@ struct Watch {
   // a reversal both turns past 60 degrees a second, put down to the command's writer.
   std::array<View, 64> view40{};
   std::map<std::string, std::pair<double, int64_t>> writers40;
-  // Of those reversals, the ones at a SEAM (`team.view40.seam*`): the writer changed across the
-  // three reads that make it, by the pair (the writer before, the writer after).
+  // THE HAND (`team.hand.*`, hand_read.hpp: se-people's rule on every bot), the bands people's
+  // recordings give it (people_bands.hpp), and each view writer's sweeps: how many, how many of
+  // them dead level.
+  struct Hand {
+    double t = -1;
+    shooters_edge::labs::HandState state;
+    std::map<std::string, int> by;  // the reads of the sweep under way, by the view's writer
+  };
+  std::array<Hand, 64> hand40{};
+  shooters_edge::labs::HandRead hand;
+  std::map<std::string, std::array<int64_t, 2>> sweeps_by;
+  // Of the 40 Hz view's reversals, the ones at a SEAM (`team.view40.seam*`): the writer changed
+  // across the three reads that make it, by the pair (the writer before, the writer after).
   std::map<std::pair<std::string, std::string>, int64_t> seams40;
   // The hop's swaps by se-moves' rule (`team.swap.*`, swap_read.hpp): hopping past 340, the
   // lean off the velocity in the 40 Hz read, a swap its change of side (5 degrees each side three
@@ -170,7 +182,11 @@ float median(std::vector<float> v);
 void watch_still(Watch& w, const shooters_edge::bots::Fighter& f, const ge::shooterbots::Pilot& p,
                  float speed, float x, float y, float z);
 // A command's view noted by what turned it (`team.view.*`).
-void watch_view(Watch& w, int k, double t, float yaw, const char* by, float vx = 0, float vy = 0);
+// And as the hand turns it, at se-people's 40 Hz (`team.hand.*`).
+void watch_view(Watch& w, int k, double t, ge::shooter::Vec3f view, const char* by,
+                ge::shooter::Vec3f vel, bool alive);
+// The hand's metrics, by people's bands and by what turned the view.
+void hand_view_metrics(ge::lab::Lab& lab, const Watch& w);
 // The metrics of the view in the run's turn, facing and appearing enemies.
 void facing_metrics(ge::lab::Lab& lab, const Watch& w);
 // The metrics and tables of the bumps, standing still and the view's writers.

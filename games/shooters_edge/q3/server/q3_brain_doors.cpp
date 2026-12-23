@@ -264,7 +264,11 @@ void door_areas(Q3Brains& br, int32_t n, Q3Opener& o) {
 
 void set_shut(Q3Brains& br, Q3Opener& o, bool shut) {
   if (o.is_shut == shut) return;
-  for (const int32_t a : o.shut) ge::gen3::aas_open_area(br.lib.lib->routes, a, !shut);
+  // Ground a watched door holds shut (`bot_walls`) is not opened with it.
+  const std::vector<int32_t>& held = br.tricks.walls.held;
+  for (const int32_t a : o.shut)
+    if (shut || held.empty() || held[static_cast<size_t>(a)] == 0)
+      ge::gen3::aas_open_area(br.lib.lib->routes, a, !shut);
   o.is_shut = shut;
 }
 
@@ -287,7 +291,8 @@ bool walkable(Q3Brains& br, Q3Mind& m, Q3Opener& o) {
 }
 
 // The opener of a door or a gate `blocker` (an entity of the match); false when nothing opens it
-// (open already, open at the start, a button itself, nothing names it).
+// (open already, open at the start, a button itself, nothing names it). The first the map names, or
+// with `bot_walls` the one it is soonest at.
 bool find_opener(Q3Brains& br, Q3Mind& m, int32_t blocker, Q3Opener& o) {
   o = Q3Opener{};
   const Q3BotEntity* seen = q3_brain_entity(br, blocker);
@@ -325,6 +330,8 @@ bool find_opener(Q3Brains& br, Q3Mind& m, int32_t blocker, Q3Opener& o) {
   levels.push_back({});
   if (!key_of(br, door, "targetname", levels.back().name)) return false;
   const float now = q3_brain_now(br);
+  Q3Opener soonest;
+  bool found_any = false;
   while (!levels.empty()) {
     Level& lv = levels.back();
     int32_t n = lv.next;
@@ -341,14 +348,18 @@ bool find_opener(Q3Brains& br, Q3Mind& m, int32_t blocker, Q3Opener& o) {
       const bool found = what == "func_button" ? button(br, m, n, o) : trigger(br, n, o);
       if (!found || already_for(m, o.goal.entity, now)) continue;
       if (!walkable(br, m, o)) continue;
-      return true;
+      if (!br.tricks.on.walls) return true;
+      if (!found_any || o.give_up_at < soonest.give_up_at) soonest = o;
+      found_any = true;
     }
     if ((what == "target_relay" || what == "target_delay") && levels.size() < kMostLevels) {
       Level deeper;
       if (key_of(br, n, "targetname", deeper.name)) levels.push_back(deeper);
     }
   }
-  return false;
+  if (!found_any) return false;
+  o = soonest;
+  return true;
 }
 
 // Whether the mind is already going for (or just gave up on) an opener of `thing`.
@@ -435,6 +446,14 @@ bool q3_brain_foresee_doors(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
     return false;
   }
   return set_off(br, m, o);
+}
+
+bool q3_brain_find_opening(Q3Brains& br, Q3Mind& m, int32_t blocker, Q3BotGoal& at) {
+  Q3Opener o;
+  const bool found = find_opener(br, m, blocker, o);
+  set_shut(br, o, false);
+  at = o.goal;
+  return found;
 }
 
 void q3_brain_drop_opener(Q3Brains& br, Q3Mind& m) {

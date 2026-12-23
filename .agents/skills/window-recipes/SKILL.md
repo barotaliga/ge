@@ -55,6 +55,11 @@ Arguments are cvars set before the recipe (`+set recipe_server host:port`), read
   are not the originals: join with the game's `fs_basedir_<id>` set to the server's own files (`--basedir=` here).
 - **A change on a public server is felt by its players.** `server-settings-change.cfg` is for a
   server of your own only; on a public one run the read-only `server-settings.cfg`.
+- **A sleeping recipe holds every other word.** While it sleeps, a bound key's words and any word
+  that runs another (`tell_target`, an alias) wait behind the whole recipe, `quit` included, so they
+  look dead. To test keys, end the recipe at `connect` and bind the rest (`screenshot`, `condump`,
+  `quit`) to keys pressed with `xdotool` once the server's log shows the join. On a first start, wait
+  for the import's last line before `connect`, or the main menu stays up over the game.
 - **Local servers first.** A local stock server (a QuakeWorld server with its match mod, a Quake II
   server) answers the same as a live one and can be changed freely. Start it only with the
   person's go-ahead when they have asked not to run it.

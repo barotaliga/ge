@@ -143,7 +143,8 @@ case "$game" in
     reports=()
     for map in ${maps//,/ }; do
       own=(se-rtcw-world --content="$install" --looks=classic)
-      [[ "$game" == q3 ]] && own=(se-q3-world --basedir="$install" --look=classic --rules=0)
+      [[ "$game" == q3 ]] && own=(se-q3-world --basedir="$install" --look=classic
+        --rules=0 --movers=0)
       "$labs" "${own[@]}" --quiet --map="$map" --orig="$out/original" --out="$out/previews/$map" &
       reports+=("$out/previews/$map/${own[0]}")
       ((${#reports[@]} % 3)) || wait

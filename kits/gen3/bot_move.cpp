@@ -652,6 +652,14 @@ void bot_reset_last_avoid_way(BotMoveState& ms) {
   if (ms.avoid_tries > 0) --ms.avoid_tries;
 }
 
+void bot_avoid_this_way(BotMoveState& ms, float until) {
+  if (ms.last_way == 0) return;
+  ms.avoid_way = ms.last_way;
+  ms.avoid_tries = kAvoidTries + 1;
+  ms.avoid_until = until;
+  ms.last_way = 0;
+}
+
 BotModelKind bot_model_kind(const char* classname) {
   struct Named {
     const char* name;

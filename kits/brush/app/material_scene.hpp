@@ -48,7 +48,6 @@
 //   such a mesh reads the entity's own colour and takes the light the CPU worked out at each
 //   vertex (grid_light.hpp) where its colour rule asks for the grid's (`StageEntity`). On the
 //   map itself, which is no entity, those rules give black.
-// Not here yet: a noise wave (its base alone).
 //
 // ge:summary A 46 map as its materials draw it: prepared pictures, brightened light, runs, stages
 // ge:keywords material scene material-scene quality-0 classic-picture picmip mipmap box-filter
@@ -369,7 +368,8 @@ RunDrawn run_drawn(const MaterialScene& scene, const SceneRun& run, const SceneS
 // ── A stage on a frame ──
 
 // A wave's value at `seconds`: base + amplitude * table(phase + seconds * frequency), the table
-// 1024 steps a cycle. `none` and `noise` have no table: the base alone.
+// 1024 steps a cycle. `none` and `noise` have no table: the base alone
+// (a colour that flickers reads lattice_noise.hpp instead, `fill_stage`).
 float wave_value(const Wave& w, float seconds);
 
 // The sine table's step `i` (any integer; it wraps at 1024).

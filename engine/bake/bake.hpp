@@ -28,10 +28,12 @@
 // ge:keywords bake lightmap light-bake gi global-illumination bounce radiosity directional
 // ge:keywords dominant-direction deluxemap directional-lightmap irradiance gather path-trace
 // ge:keywords bake_scene directional_scale sample_lightmap luxel dilate denoise
+// ge:keywords stop cancel abort-bake
 // ge:skill render perf
 // ge:test tests/bake_bake_test.cpp
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -47,9 +49,13 @@ struct Options {
   int filter = 1;         // the gathered light smoothed over (2 filter + 1)^2 luxels; 0: none
   uint32_t seed = 1;
   size_t workers = 0;  // 0: the pool's default
+  // Set by another thread to give the bake up (a window closing). Looked at before every luxel and
+  // every chart, so the bake returns within a few luxels' rays; nullptr: it runs to its end.
+  const std::atomic<bool>* stop = nullptr;
 };
 
 struct Lightmap {
+  bool stopped = false;  // given up by Options::stop: no size and no luxels, nothing to keep
   uint32_t width = 0, height = 0;
   std::vector<float> rgb;  // irradiance, 3 a luxel, the scene's units (shown = albedo × E)
   // 4 a luxel: x, y, z the light's mean direction (world, pointing TO the light), its length the
@@ -65,7 +71,8 @@ struct Stats {
   uint64_t rays = 0;    // traced: gather and shadow
 };
 
-// The scene's light baked. The scene's charts must be packed (pack_charts).
+// The scene's light baked. The scene's charts must be packed (pack_charts). A bake stopped on the
+// way returns an empty map with `stopped` set and leaves `stats` alone.
 Lightmap bake_scene(const Scene& scene, const Options& options, Stats* stats = nullptr);
 
 // The irradiance at the atlas point (x, y) in luxels (0..width), read bilinearly.

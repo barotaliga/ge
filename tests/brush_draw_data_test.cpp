@@ -570,6 +570,16 @@ TEST(a_38_map_s_lamps_glow_in_their_bright_texels_and_a_flowing_face_slides) {
   // The flowing texture's faces carry the bit; no other's.
   CHECK(look(plain, "fixture/flow1").flows);
   CHECK(!lamp.flows && !wall.flows);
+  // A picture the game made of its material says itself what glows: none here (q3dm12's pale trim
+  // round its lamps glowed white).
+  std::vector<uint8_t> made(size_t{16} * 16 * 4, 255);
+  for (ge::brush::MapPicture& p : pics) {
+    p.rgba = made;
+    p.rgba_width = p.rgba_height = 16;
+  }
+  ba::Scene played;
+  CHECK_MSG(ba::load_scene(pack, "maps/lamps.bsp", grey_palette(), &played, &error, source), error);
+  CHECK(look(played, "fixture/lamp1").bright == 0);
 }
 
 TEST(a_glided_light_style_meets_each_letter_and_eases_between) {

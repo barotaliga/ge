@@ -183,6 +183,7 @@ void ServersPage::build_rows() {
   filter_.max_ping_ms = effective_ping();
   filter_.info = info_rules_;
   gn::server_list_view(list_, filter_, sort_keys_, rows_);
+  marks_.drop_hidden(list_, con_, rows_);
   if (game_sort == 0)  // Quake II's 0: the order the servers were found, the silent last
     std::stable_sort(rows_.begin(), rows_.end(), [&](int a, int b) {
       const bool sa = list_.entries[static_cast<size_t>(a)].ping_ms < 0;
@@ -197,6 +198,14 @@ void ServersPage::build_rows() {
   hidden_ = std::max(0, static_cast<int>(all.size() - rows_.size()));
   if (selected_ >= static_cast<int>(rows_.size()))
     selected_ = std::max(0, static_cast<int>(rows_.size()) - 1);
+}
+
+void ServersPage::rebuild_on_selected() {
+  const int was =
+      selected_ < static_cast<int>(rows_.size()) ? rows_[static_cast<size_t>(selected_)] : -1;
+  build_rows();
+  const auto it = std::find(rows_.begin(), rows_.end(), was);
+  selected_ = it != rows_.end() ? static_cast<int>(it - rows_.begin()) : 0;
 }
 
 int ServersPage::hit(float x, float y) const {

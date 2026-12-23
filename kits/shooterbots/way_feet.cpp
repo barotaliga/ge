@@ -19,6 +19,7 @@ constexpr float kPatience = 1.6f;  // without a body's length of headway, s
 constexpr float kLineAhead = 8;    // beside an edge he makes for the line so far ahead of him
 constexpr float kLeapSight = 96;   // how far ahead he looks for a place to leap from, units
 constexpr float kHeadway = 24;
+constexpr float kSink = 12;  // how much deeper each second he tries a bank from, units
 
 float across(Vec3f a, Vec3f b) {
   return root_of((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
@@ -40,7 +41,10 @@ bool WayFeet::reached(const WaySelf& self) const {
   const WayPace& s = steps_[next_];
   const float off = across(self.at, s.at);
   const float up = self.at.z - s.at.z;
-  if ((s.marks & kWayWet) != 0) return off < kBeside * 1.6f && std::fabs(up) < 14;
+  if ((s.marks & kWayWet) != 0) {
+    if ((s.marks & kWayTight) != 0) return off < kBesideTight && std::fabs(up) < kBesideTight;
+    return off < kBeside * 1.6f && std::fabs(up) < 14;
+  }
   if (std::fabs(up) > body_.step + 4) return false;
   if (!self.ground && s.gait != WayGait::slide && !self.water) return false;
   const bool then_edge = next_ + 1 < steps_.size() && steps_[next_ + 1].gait != WayGait::walk &&
@@ -65,8 +69,8 @@ void WayFeet::advance(const WaySelf& self) {
   }
 }
 
-// Makes for `to` at `speed`, against what carries him aside.
-void WayFeet::toward(Vec3f to, float speed, const WaySelf& self, WayKeys& keys) const {
+// The push that makes for `to` at `speed` against what carries him aside, 1 long at his full run.
+Vec3f WayFeet::push(Vec3f to, float speed, const WaySelf& self) const {
   Vec3f dir{to.x - self.at.x, to.y - self.at.y, 0};
   const float far = normalize(dir);
   if (far < 0.5f) {
@@ -77,10 +81,16 @@ void WayFeet::toward(Vec3f to, float speed, const WaySelf& self, WayKeys& keys) 
   const Vec3f off{wish.x - self.velocity.x, wish.y - self.velocity.y, 0};
   wish = mad(wish, self.ground ? 0.5f : 1.f, off);
   const float want = std::min(normalize(wish), std::max(speed, 1.f));
+  return wish * std::clamp(want / body_.run, 0.f, 1.f);
+}
+
+// The same with his face the way he goes.
+void WayFeet::toward(Vec3f to, float speed, const WaySelf& self, WayKeys& keys) const {
+  Vec3f wish = push(to, speed, self);
   float unused = 0;
   aim_angles({}, wish, keys.yaw, unused);
   keys.pitch = 0;
-  keys.ahead = std::clamp(want / body_.run, 0.f, 1.f);
+  keys.ahead = normalize(wish);
 }
 
 // How far on he comes to a place he is to leap off from to one side of how he comes there; far off
@@ -184,26 +194,51 @@ void WayFeet::ladder(const WaySelf& self, WayKeys& keys) {
     face(-60);
     return;
   }
-  // Down: out over the edge, then against the rungs.
-  if (self.at.z > to.corner.z - 6 && phase_ == Phase::go) {
-    toward(to.corner, 90, self, keys);
-    if (!self.ground && across(self.at, to.corner) < 4) phase_ = Phase::hold;
-    return;
+  // Down: turned to the rungs all the while, slowly out over the edge, then against them.
+  const float off = across(self.at, to.corner);
+  if (self.at.z > to.corner.z - 6 && phase_ == Phase::hold && self.ground) phase_ = Phase::go;
+  if (self.at.z > to.corner.z - 6 && phase_ == Phase::go && !self.ground && off < 4) {
+    phase_ = Phase::hold;
+    phase_s_ = 0;
   }
-  phase_ = Phase::hold;
-  face(60);
+  const bool on_edge = self.at.z > to.corner.z - 6 && phase_ == Phase::go;
+  if (!on_edge) {
+    phase_ = Phase::hold;
+    face(60);
+    if (self.at.z <= to.corner.z - body_.step - 1) return;
+  }
+  // While a step would still take him back up he stays out over the edge, against what carries him
+  // on; the least push toward the rungs is enough to go down them.
+  float unused = 0;
+  aim_angles({}, into, keys.yaw, unused);
+  const Vec3f wish = push(to.corner, std::min(90.f, off * 5 + 20), self);
+  const float least = on_edge ? -1 : std::clamp((phase_s_ - 0.15f) * 2, 0.05f, 1.f);
+  keys.ahead = std::max(dot(wish, into), least);
+  keys.side = wish.x * into.y - wish.y * into.x;
 }
 
 void WayFeet::swim(const WaySelf& self, WayKeys& keys) const {
   const WayPace& to = steps_[next_];
   Vec3f dir = to.at - self.at;
   if (to.gait == WayGait::hop) {
-    // Out over a bank: at it, with the kick; a low one's face is met from lower in the water.
-    const bool high = self.at.z > to.at.z + body_.mins.z - body_.bank_lip - 1;
+    // Out over a bank: at it, with the kick; a low one's face is met from lower in the water, and
+    // from lower yet while it does not come: a sloping bank begins under the floor he makes for.
+    const float under = body_.bank_lip + 1 + stuck_s_ * kSink;
+    const bool high = self.at.z > to.at.z + body_.mins.z - under;
     dir.z = high ? -length(Vec3f{dir.x, dir.y, 0}) * 2 : 0;
     keys.jump = !high;
   } else if ((to.marks & kWayWet) == 0) {
     dir.z = std::max(dir.z, 8.f);
+  }
+  if ((steps_[next_ - 1].marks & kWayTight) != 0 && to.gait == WayGait::swim) {
+    // Out of a spot held to exactly, through what is hardly wider than he is: along the line
+    // itself.
+    const Vec3f from = steps_[next_ - 1].at;
+    Vec3f line = to.at - from;
+    const float far = normalize(line);
+    const float along = std::clamp(dot(self.at - from, line), 0.f, far);
+    const Vec3f off = mad(from, along, line) - self.at;
+    dir = mad(off * 4, std::min(kLineAhead, far - along), line);
   }
   // Against what carries him past it.
   dir = mad(dir, -0.15f, self.velocity);
@@ -313,8 +348,11 @@ WayKeys WayFeet::step(const WaySelf& self, float seconds) {
   } else {
     walk(self, keys);
   }
-  keys.low = low;
-  if (low) keys.jump = false;
+  // Up onto a ledge with no room over it he jumps on his feet, and stoops when he is off the floor.
+  const bool springs = to.gait == WayGait::hop && self.ground && !self.water &&
+                       self.at.z < to.at.z - body_.step * 0.5f;
+  keys.low = low && !springs;
+  if (keys.low) keys.jump = false;
   jumped_ = keys.jump;
   return keys;
 }
@@ -324,6 +362,7 @@ MoveCmd way_command(const WayKeys& keys, const WayWalker& body, int msec) {
   c.msec = static_cast<uint8_t>(msec);
   c.angles = {keys.pitch, keys.yaw, 0};
   c.forward = static_cast<int16_t>(keys.ahead * body.run);
+  c.side = static_cast<int16_t>(keys.side * body.run);
   if (keys.low) c.up = -200;
   if (keys.jump) c.buttons |= kButtonJump;
   return c;
