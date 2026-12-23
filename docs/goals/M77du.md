@@ -2,7 +2,6 @@ Status: done
 Milestone: **Return to Castle Wolfenstein's match server on the kit's shared settings, and the pointer's hints in a match**: what a player of the original program still misses on our server
 Exit: the original's client on our server sees the hint for dynamite, an unarmed charge, a fallen comrade and a door; `rcon`, `sv_timeout` and `sv_lanForceRate` do on our server what they do on the original's; held by `tests/rtcw_match_*_test.cpp` and the same script run on both by `se-rtcw-interop`
 Labs: `se-rtcw-interop`
-Priority: 50
 
 **Built (2026-12-23).**
 

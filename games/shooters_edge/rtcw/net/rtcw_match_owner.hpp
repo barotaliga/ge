@@ -11,7 +11,7 @@
 //
 // ge:summary Return to Castle Wolfenstein's match server: its owner's settings, lines and masters
 // ge:keywords rtcw match server-settings sv_timeout sv_lanforcerate rcon masters heartbeat flatline
-// ge:keywords wolfmp info-answer sv_fps sv_floodprotect RtcwMatchOwner
+// ge:keywords wolfmp info-answer sv_fps sv_floodprotect match-owner
 // ge:skill net console
 // ge:test tests/rtcw_match_owner_test.cpp
 #pragma once
