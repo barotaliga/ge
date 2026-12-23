@@ -1672,10 +1672,10 @@ the capsules, the empty world); priced on the reference machine through the `se-
   transmittance) every frame for the camera.
 - **Haze is one function.** Every world material applies the aerial-perspective volume
   through a shared WGSL function. No material has its own fog.
-- **Clouds are a raymarched volume at a quarter of the pixels.** Each frame marches a
-  sixteenth of them, picked from a blue-noise sequence, and reprojects the rest from
-  the previous frame, clamped by the fresh samples round each pixel. On a camera cut the
-  whole buffer is marched again. The noise volumes are built by compute at load.
+- **Clouds are key frames of light, relit every frame.** Each layer is marched into a dome (a
+  square map of every direction it is seen in) only every few seconds; every frame blends the
+  two nearest domes, moves them with the wind and the eye, and lights what they hold by its own
+  sun, moon and sky (§ The clouds' domes).
 - **The night sky** (moon, stars, the galaxy band) is drawn into the sky's pass.
 
 **As built (M7a)** (`render/sky.hpp`, `render/wgsl/atmosphere.wgsl`): an Earth-like air
@@ -1689,6 +1689,21 @@ spaced as the square of their index out to 8 km, every frame. Every luminance is
 of the sun's illuminance (`FrameView::sun_illuminance` scales them all). The sky pass is a
 full-screen triangle at the far plane tested `equal`, with the sun's disc. `frame.wgsl`
 holds the one copy of the haze, the sun's light at a point and the sky's irradiance.
+
+**The air's three channels (M135).** Light is not three colours. The Rayleigh and ozone numbers in
+`wgsl/atmosphere.wgsl` are fitted so that three channels come out as a march of 34 wavelengths
+does, with the sun from 40 degrees up to 9 under: the error fell from 2.6 % to 0.01 %, and what
+it looked like is a dusk that is blue and not lilac. The exposure at a low sun is keyed to the
+bright side of the sky (`kBrightSide`), so the ground is dark under a burning sky and the
+colours keep. The sun's disc near the horizon is flattened by up to a sixth, redder at its foot, dims
+as it sinks, and is cut by the Earth's edge where no land is drawn.
+
+**Airliners and their trails (M135)** (`render/aircraft.hpp`, `FrameView::traffic`; none unless a game
+asks). Flights cross ten kilometres up on lines dealt off a seed and the time, so every client
+and every replay sees the same. Behind each a trail: two threads a wing apart that merge, spread,
+drift and tear as they age, lit as the cloud up there is, so they burn over a land already dark.
+At night it is its lights: a red beacon, white strobes, green and red at the wings. They are drawn
+at the end of the sky's pass, under every cloud, one mesh of 276 vertices a flight.
 
 **Sky types (M8f7)** (`render/sky_style.hpp`, `FrameView::style`): a world that is not the Earth
 changes its AIR (scales on the Rayleigh scattering per channel, the dust's scattering,
@@ -1735,82 +1750,58 @@ and a storm's 2. The cloud volume itself is M8f3 (below).
 (`render/view.hpp`'s `Clouds`, in the frame block as `cloud_info` and `clouds`), drawn by
 `render/clouds.hpp`:
 
-- THE SHAPE is one tileable noise, a 64³ value-noise fbm made on the CPU (the same bytes on
+- THE COLUMN is one tileable noise, a 64³ value-noise fbm made on the CPU (the same bytes on
   every machine; the frame's group 0 binds it with a repeating sampler beside the sky's tables).
-  A layer reads it flat at its cell's scale for its COLUMN, the third axis its age, and stands
+  A layer reads it flat at its cell's scale, the third axis its age, and stands
   where the noise passes the cut its cover sets: `cloud_cut` is the noise's own quantile, so the
-  cover is a true share of the sky (the `weather` lab measures fair's dealt 0.29 as 0.28). Within
-  its slab a HEAP grows from a flat base to a top the fuller the column the taller, a SHEET
-  thickens about its middle, and two more reads at a quarter and an eighth of the cell eat its
-  edge, harder toward the top.
+  cover is a true share of the sky (the `weather` lab measures fair's dealt 0.29 as 0.28). The
+  shadow and the picture read the same columns.
 - THE WIND carries each layer along its heading (the drift, kept within the noise's tile in
   double) and its shape changes as it goes (the age).
-- THE LIGHT on a point of cloud is the key light through the air to its height, through the
-  layers above (their shadow at its middle) and through its own cloud toward the light (four
-  reads at growing steps): Beer's law for the light that has not scattered, and for the light
-  scattered on (forward, so it dies at the reduced extinction σ(1 − g), g ≈ 0.85) one wide lobe
-  standing for its many orders, so a thick heap is as bright as snow in the light; a powder term
-  darkens a thin edge seen with the light behind the eye; the sky's light from above and the
-  snow's from below. Far cloud is hazed at its mean distance and melts into the sky from 25 to
-  55 km.
 - THE SHADOW on everything lit (`cloud_shadow` in `wgsl/frame.wgsl`, read by `sun_light(y, xz)`)
   is each layer's column where the beam toward the key light crosses its middle, taking
   exp(−column × the layer's shadow depth) off the light: each place its own share of the sun.
-- THE PASSES ("clouds.march" and "clouds", after the sky) march each ray, nearest layer first,
-  up to what the depth target holds (28 steps through a heap, 10 through a sheet, a new offset
-  every frame for TAA to resolve), and lay the cloud over the HDR target premultiplied. By
-  default the march runs at A QUARTER OF THE PIXELS (`Clouds::quarter`): a full-screen triangle
-  over a half-size target marches each two by two's ray to the FARTHEST of its four depths, so
-  the cloud behind a ridge reaches the ridge's edge, and keeps the distance it marched to beside
-  it (R32F). Then each pixel of the frame takes the four half-size pixels round it, each weighted
-  by its share of the bilinear footprint and by exp(−40 × how far its distance misses the
-  pixel's own, as a share of the nearer); a pixel that none of the four matches within 10 %
-  (the near side of an edge) marches its own ray. Marching every pixel each frame (the
-  reference the labs hold the rest to: `Clouds::quarter` and `Clouds::spread` both false) draws
-  "clouds" alone and leaves "clouds.march" empty; with no layer both are empty. The
-  ladder also takes a share of the steps (`Clouds::steps`, never under four) or draws no layer
-  at all (§ The quality ladder). The `weather` lab holds the quarter to every pixel's march:
-  under 1 % of the picture may differ by more than 8 levels of luma (`<sky>.quarter-misses`).
-  On lavapipe at 1280 × 720, from seed 38's start looking up into a flurry's sky, every pixel's
-  march costs 72 ms and the quarter's 36 (28 at half the steps): a CPU raster's numbers, where
-  a full-screen pass costs about 13 ms whatever it does, so a GPU's saving is nearer the
-  pixels' four to one.
-- THE MARCH SPREAD OVER FRAMES (`Clouds::spread`, on by default, and only with the last frame's
-  camera: `cloud_info.z`): each frame one of every two by two of the half-size pixels marches,
-  in turn over four frames, and the other three take the last frame's half-size picture. The
-  marching pixels have a pass of their own ("clouds.fresh", over a target a quarter of the
-  half-size one), because a GPU runs a group of neighbouring pixels as long as its slowest: one
-  marching pixel in every two by two of one pass makes every group march, and the first build,
-  which did that, timed no cheaper than the whole march. The half-size pass ("clouds.march")
-  then takes the fresh pixel where it is its turn, and elsewhere reprojects: its ray's point at
-  the distance its cloud lies at (first guessed at the nearest layer's middle, then read back
-  from the last frame and reprojected again) is carried through the last frame's camera, and
-  the last frame's picture there is read bilinear over the taps that were written the frame
-  before (a stamp, 1..4096, beside each) and marched to the same scene within 10 %; a pixel
-  those taps hold under half of (off the screen, newly seen past a ridge) marches after all.
-  The two half-size sets (RGBA16F cloud, RGBA32F distances and stamp) swap each frame. The
-  `weather` lab holds the spread to every pixel's march as it holds the quarter, with the view
-  swinging 30 degrees a second (`--turn=30`): at 1280 × 720 looking up into the sky, 0.2 % of
-  the fair sky's picture and 0.27 % of the flurry's differ by more than 8 levels (0.01 % and
-  0.27 % with the march whole every frame), the edges of the heaps and a pixel's dither. On
-  lavapipe the half-size march falls from 12 to 16 ms to 3.4 to 4.8 for the fresh pass and 4.8
-  to 5.6 for the half-size one, and the cloud's three passes from 22 to 26 ms to 17 to 19 (the
-  full-size upsample, about 8, is the same either way); on a GPU, whose pass has no such floor,
-  the march is nearer a quarter of its cost. In one ladder pricing run the clouds' high stop
-  fell from 63 % of every pixel's march to 42 %.
-- EVERY PIXEL'S MARCH SPREAD (`Clouds::quarter` false, `Clouds::spread` true: the quality
-  ladder's top). The march target is a GRID over the frame (`kGrain`, a pipeline constant: the
-  three passes are made at the load at both grains, `cloud_grain` says which a view asks for and
-  `bind_cloud_targets` makes the targets at it): at grain 1 it is the frame's own size, so each
-  pixel marches its own ray to its own depth one frame in four, in the same turn order, and the
-  other three reproject as the half-size pixels do; "clouds" then lays the target over the
-  frame as it is. Targets bound at the other grain draw the reference instead. On the M3 Max at
-  2560 × 1440 from seed 38's start looking up into a flurry, the clouds' top stop fell from
-  8.17 ms over none to 4.61 (the frame's top from 11.77 to 8.17), the reprojection 0.4 of it
-  and the full-size lay-over 0.02; the `weather` lab's `--every=1` holds it to the reference
-  with the view swinging 30 degrees a second: 0.06 % of the fair sky's picture differs by more
-  than 8 levels (the quarter's spread march 0.87 %), the flurry's 0.38 % (the falling snow's
-  own, the same either way).
+
+**The clouds' domes (M135)** (`render/cloud_dome.cpp`, `render/clouds.hpp`). A cloud changes over
+minutes, its light over seconds, and the eye's view of it every frame, so each is worked at its
+own pace:
+
+- THE MARCH, SELDOM. "clouds.march" (compute) writes, for every layer, a KEY: a dome of 256 to
+  1536 texels a side by the picture's height, the horizon at its edges and the zenith in its
+  middle, finer toward the horizon where cloud is far and small. A texel is not a colour. It is
+  what the ray's cloud does with light: its share of the key light, its share of the sky's light,
+  what it lets through, and how far off it lies (RGBA16F). A new key is due every three seconds of
+  the view's clock and is marched a slice of rows a frame, so no frame pays for a whole sky; a cut
+  marches it all.
+- THE COLUMNS FIRST. A key's march would read the columns' noise several times a step, so the
+  layer's column, its thickness and its anvil are first written to a map round the eye
+  (`cloud_map.wgsl`: 512 texels a side, 280 km across, fine under the eye and coarse far off);
+  a step then reads one texel of it and one to three of the lumps' noise.
+- THE LUMPS (`cloud_shapes.wgsl`, a 128³ volume made by compute at the load): four channels of
+  noise whose reads are bent before they are taken, so no lump is round and none lines up with
+  the next. A step in clear air is as long as the shape says nothing can lie within it, a step in
+  cloud as short as its light changes, and in the thin skin of a cloud short whatever its light
+  does: one long step there draws the steps' own rings on every smooth cloud.
+- THE LIGHT, EVERY FRAME ("clouds.lit", at half the picture's size, then "clouds" lays it over
+  the frame). A pixel reads the two keys the frame lies between, each moved by the wind's carry and
+  the eye's own way since it was marched, by the distance the cloud lies at, and lights them by
+  THIS frame's key light: through the air to the cloud's own height and place, over that place's own
+  horizon. So a high sheet burns pink while the low cloud under it is already in the Earth's
+  shadow, and a day run through in ten seconds is lit right in every frame of it. Then the
+  sky over it, the ground under it, the glow round the disc, the lightning in it (a flash needs no
+  new march), and the air before it.
+- WHERE THE EYE IS IN A LAYER there is no dome to see it in: those pixels march their own rays
+  (`fs_inside`).
+- THROUGH A SCOPE a dome's texel covers many pixels; past four it is read with a cubic spline, so
+  the cloud goes soft and never square.
+
+In a cloud the key light is Beer's law for the light that has not scattered, two rounder lobes
+for the light bent a few times and many, and less of the last in the creases between the lumps;
+the sky's light dims with the cloud overhead, so a heap's base is grey and a storm's near black.
+On the software adapter at 1920 × 1080 (`sky` lab, `--bench`), the sky and its cloud cost against
+the march at half size every frame that this replaced: a fair noon 148 ms against 309, towering
+heaps 106 against 247, a low sun through three layers 215 against 402, a sunset 208 against 383, a
+storm 114 against 214. They say only how the two compare; a GPU's own are the `sky` lab's on one.
 
 What the mountain's broken skies stand is `kits/mountain/app/cloud_field.hpp`: FAIR heaps at
 1.5 to 2 km over the valley floor and a few ice streaks at 8 km, FLURRIES' taller heaps under a
@@ -1832,19 +1823,17 @@ layer's frame block (`CloudLayer::anvil`, `erode`, `fibre`, `patch`); its LIGHT 
 (`drop_um`, `drop_spread`, `halo`, `deck`); and its THICKNESS in a sixth (`thin`,
 `thick_cells`, `thick_bias`), below:
 
-- THE BILLOWS. The noise texture is two channels (RG8Unorm 64³): the column's value fbm, and a
-  cellular (Worley) fbm at 4, 8 and 16 cells a tile. Two reads of it at ten times the cell's
-  scale take a heap's edge away in rounded lobes, harder toward the top, by the kind's `erode`
-  (a lenticular's 0.06 leaves it smooth as a lens, a cumulus's 0.6 cauliflowers it).
-- THE STRANDS (`fibre`): the detail read stretched along the wind and squeezed across it, and
-  the value noise's wisps in place of the billows, then the density cut into strands, so a
-  cirrus is fibres and hooks rather than a smear.
+- THE LUMPS. A heap's edge is pushed in and out by three sizes of lump, harder toward the top, as
+  deep as the kind's `erode` (a lenticular's 0.06 leaves it smooth as a lens, a cumulus's 0.6
+  boils it).
+- THE STRANDS (`fibre`): ice is hairs: noise stretched along the wind at three sizes, bent as it
+  falls, so a cirrus is fibres and hooks rather than a smear.
 - THE PATCHES (`patch`): a quarter-scale read of the noise masks the column, so a cirrocumulus
-  or an altocumulus comes as fields of cells with clear sky between, never a uniform sheet.
-- THE ANVIL (`anvil`): from 55 to 80 % of its depth up a heap's cut is lowered to 0.72 of
-  itself, so a cumulonimbus spreads its top to several times its tower's width, thinning toward
-  the rim, and a coarse read of the billows lowers the anvil's base cell by cell into hanging
-  pouches (mammatus).
+  or an altocumulus comes as fields of cells with clear sky between, never a uniform sheet; its sheets ride on waves of the air, two sets of
+  rows athwart each other that come and go (the mackerel's scales).
+- THE ANVIL (`anvil`): near a heap's top a wider column (its cut lowered to 0.72 of itself) takes
+  the core's place, so a cumulonimbus spreads to several times its tower's width; it is ice, so its
+  lumps are few and its edge soft.
 - THE COLUMN ramps from the cut to full over at most 0.3 of the noise (`kColumnRamp`), so a
   full sheet is evenly thick and does not break into the noise's blotches.
 - THE LIGHT IN A SHEET: where a thin slab is marched along a long path the steps grow (up to
@@ -2035,13 +2024,18 @@ read in 2026, longitude 0) by `core/moon.hpp` (M8f6):
 - the dark sky's own glow (2e-4 cd/m2 at the zenith, brighter toward the horizon) lights the
   snow without a moon; the stars are the REAL ones (M8f5, `render/stars.hpp`: a bright-star
   catalogue's 9,096, each at its place, magnitude and B-V colour, baked into the engine as a
-  generated table and cut into a cube map of 6 × 160 × 160 cells of up to three stars, the sky
-  pass reading the pixel's cell and the eight round it; 19 stars of tight clusters are dropped,
-  none brighter than the fifth magnitude), drawn down to the limiting magnitude the sky's
+  generated table), and 24,000 fainter dealt after them where the galaxy's light is. Each is one
+  small quad blended over the sky (`render/stars.wgsl`): its limit, its twinkle (more toward the
+  horizon), its colour through the air and its glare are worked once a star and not in every pixel, so
+  a night's sky costs under half of what a search of a star map in each pixel did (75 ms against 157
+  at 1920 × 1080 on the software adapter). They are drawn down to the limiting magnitude the sky's
   brightness leaves (none in the day, thousands on a moonless night, few under a full moon),
   turned by the sidereal angle about the pole at the map's latitude, so the constellations stand
   where the map's place and hour put them (the catalogue's epoch's places: the precession since,
-  under half a degree, is not applied), with the galaxy's band;
+  under half a degree, is not applied);
+- THE GALAXY is its real light: a map of the whole celestial sphere (`render/milky_way.png`, 1024 ×
+  512, from star counts to the faintest, § Data baked into the engine) with its dust lanes and its
+  bulge, over the same limits as the stars;
 - THE EYE: under 14 lx on white the exposure adapts only partly (dark scenes stay dark), and
   the rods' share desaturates the picture toward a blue tint (`night_vision`, in post before
   the exposure). The share is the scene's or the pixel's own, whichever is less, so a bright
@@ -3125,6 +3119,61 @@ room's light (quick to a brighter room, slow to a darker one), so the corridor f
 torches when the beam is let go; `--frames=N` writes each sweep's frames
 (`frame-<look>-NNN.png`) for an animation.
 
+### Thrown fire
+
+What a stream of flames from a nozzle looks like (`engine/particles/thrown_fire.hpp`, drawn by
+`engine/render/thrown_look.hpp`). Something else flies the stream; this takes its parts as they stand
+in a frame, the newest first, and gives back flat pictures and strips, with no memory of its own.
+
+- **Three things by a part's age.** The youngest are gas still blue (`pilot_s`), the
+  young a bright jet (`jet_s`, thin at the nozzle, whole after `jet_rise`, gone over `jet_fall`), and
+  from `billow_s` on each part is a billow: a sprite parallel to the screen, of the part's size, that
+  runs once through a film of a burst of fire over the part's life. The strips are timed from the
+  newest part, so a jet starts at the nozzle whatever the frame rate. Let go, the strips fade over
+  `let_go_s`.
+- **Fewer where fewer do.** Two neighbours past the jet that lie close, are as large, as old and fly the
+  same way are joined for good (`FireJoin`; the flight is told which to drop). A billow that
+  adds nothing over its neighbour from this view is left out that frame (`crowd`), so a stream seen end on costs less
+  than one from the side. A billow over the eye is a square, at most `cover_most` a frame, and fades as
+  the eye goes into it (`near_fade`): the one who throws it keeps their view.
+- **The film is made at load** (`fire_film`): four octaves of noise, carried outward as the ball swells,
+  eaten away from its rim, coloured by the blackbody from 2900 K down to 1000 K. A pack's own film
+  goes in its place. A billow shows the two frames nearest its place in the film.
+- **The pass is the sprites'.** Billows and strips are added light: a strip is a run of soft discs
+  close enough to read as one. A billow is drawn a little toward the eye and as much smaller (`lift`):
+  the same on the screen, and a wall it burns against does not cut it in a line. A sprite has one
+  scale, so `billow_ratio` is for a drawer of its own.
+- **Its light.** `fire_hearts` parts the stream into runs of like age; `fire_lights` makes a flickering
+  lamp of each, by what is still burning there.
+
+The `gpu-thrown-fire` lab throws one across a night yard and into a hall's back wall, shows it from the
+thrower's eye and lets it go. One stream of 157 parts costs 0.05 ms of the CPU, sanitizers on, and
+draws some 380 sprites.
+
+### Seeking bolts
+
+Lightning that looks for something to strike (`engine/particles/seeking_bolt.hpp`): a shock weapon, a
+charged creature, a broken machine. It is the picture's half; whom a bolt harms is the game's rule.
+
+- **The marks.** A bolt ends on somebody, on a face of the world, or in open air. A free one sends up to
+  `tries` lines a frame through the game's own trace, by the source's kind: a cone round a gun's aim
+  (`BoltProbe::cone`), the ground about a creature (`below`), the surroundings of a machine's spot,
+  where the air will do (`around`). It keeps a face for `stay_least_s` to `stay_most_s`, sliding along
+  it by `creep`, and gives it up when that is out of reach, off the aim or cut off. Every
+  `look_every_s` the foes the game hands in, those close, ahead and in clear view, share the bolts
+  out by distance, no foe with two.
+- **The line** (`draw_bolt`, `bolt_line.hpp`, which any arc can use without the seeking): equal lengths, each bend pushed aside (`kick`), less so near the end. The
+  bends come from one number fixed for the mark, so the shape lasts as long as the mark does, and
+  `writhe` turns them slowly about the line: it lives and never jumps. One that holds a foe is whole
+  to its end. One on a wall fades toward it and forks (`forks`, `fork_chance`).
+- **The pass is the beams'.** `bolt_beam` makes one `BeamShape` of all of a source's bolts, so a source is
+  one draw; the look's core and glow stand for the bolt's own width. `bolt_lights` lights the source
+  and each place a bolt lands.
+
+The `gpu-seeking-bolts` lab has a gun with nobody there, with two figures in reach and one behind a
+pillar, a creature in the open yard and a machine, and one hold over time. A source's marks and lines
+cost 0.02 to 0.04 ms of the CPU, sanitizers on.
+
 ## Explosions
 
 A blast is common in the games this engine serves (a rocket, a grenade, a barrel), so it is built
@@ -3386,8 +3435,7 @@ muzzle's.
 The picture's settings are one table of ROWS in the game (Fall Line's:
 `games/fall_line/app/ladder.hpp`), each a ladder of STOPS, cheapest first. A stop maps to the
 frame's parameters (`FrameOptions`: the render scale, the shadow maps' size, the trail maps'
-texels, the flakes, the cloud march's share of its steps, whether it marches a quarter of the
-pixels and whether that march is spread over frames, the picture's reach), never to a code path
+texels, the flakes, the cloud march's share of its steps, the picture's reach), never to a code path
 of its own. Each row is its
 own bill, because a machine can be short of pixels and rich in passes, or the other way round.
 
@@ -3464,7 +3512,7 @@ numbers and how they were measured are beside the table in `ladder.cpp`).
 - **A stop changed on a live frame** (Fall Line's `set_picture`, `games/fall_line/app/frame.hpp`):
   the window watches its `r_` cvars' revisions and puts the ladder's rows on the frame it has,
   with no pipeline made after the load. The spray, the falling snow (its pool made at the
-  ladder's largest at the load), the cloud's march and quarter, and the reach are each frame's;
+  ladder's largest at the load), the cloud's steps and the reach are each frame's;
   a new resolution makes the render-size targets again, as a resize does; a new shadow size makes
   the sun's maps again and rebinds them into the terrain, the instances, the particles and the
   fog; the bloom turns on and off by the post pass's two pipelines, one with it compiled in and
@@ -3618,6 +3666,7 @@ Data baked into the engine as generated tables:
 | Data | Licence | For | Milestone |
 | --- | --- | --- | --- |
 | The lunar orbiter's wide-angle camera colour mosaic, as NASA's Scientific Visualization Studio publishes it in its CGI Moon Kit (<https://svs.gsfc.nasa.gov/4720>) | Public domain; credit NASA's Scientific Visualization Studio | The moon's albedo (`engine/render/moon_data.cpp`) | M8f6 |
+| NASA Scientific Visualization Studio's Deep Star Maps 2020 (<https://svs.gsfc.nasa.gov/4851>), its map of the faint stars' summed light in celestial coordinates | Free to use as NASA's imagery is; credit NASA/Goddard Space Flight Center Scientific Visualization Studio, and ESA/Gaia/DPAC for the star data | The galaxy's light (`engine/render/milky_way.png`) and where the faint stars are dealt | M135 |
 
 Considered and not taken now: meshoptimizer (added if an authored mesh needs LOD
 simplification or vertex-cache ordering that the procedural builders cannot do

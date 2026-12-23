@@ -42,9 +42,9 @@ TEST(autotrack_cuts_a_recorded_team_game) {
   o.entities = cn::kTeamHallsEntities;
   o.progs = &progs;
   o.frames = 4615;
-  o.seed = 2;
+  o.seed = 1;
   // The fixture's game kept as recorded with the analog hands: this checks the cuts, not the bots
-  // (with the keyboard's hands seed 2's minute keeps one player hottest throughout).
+  // (some seeds' minute keeps one player hottest throughout; this one has seven cuts).
   for (cn::TeamSide& side : o.teams) side.features = "-keys,-keysteer";
   const cn::TeamMatchReport r = cn::run_team_match(o);
   CHECK(r.ok);
