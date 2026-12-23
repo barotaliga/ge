@@ -23,7 +23,7 @@
 //
 // ge:summary Return to Castle Wolfenstein's shadows under feet and body, and the wader's ripple
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw_shade shadow blob-shadow foot-shadow wake
-// ge:keywords ripple wading client shade_rtcw_body rtcw_shade_law rtcw_wade_law ShadeLaw WadeLaw
+// ge:keywords ripple wading client shade_rtcw_body rtcw_shade_law rtcw_wade_law shade-law wade-law
 // ge:skill render
 // ge:test tests/rtcw_shade_test.cpp
 #pragma once

@@ -1,6 +1,7 @@
 // The frame's shades and ripples as meshes (gpu_rtcw_shades.hpp).
 //
-// ge:summary The floor under each body traced, its shades cut to the map, its ripple laid on the water
+// ge:summary The floor under each body traced, its shades cut to the map, its ripple laid on
+// ge:summary the water
 // ge:keywords rtcw return-to-castle-wolfenstein shadow blob-shadow ripple cut_rtcw_mark
 // ge:skill render
 // ge:test tests/rtcw_shade_test.cpp
