@@ -309,11 +309,12 @@ void keep_scene(Level& level) {
   level.scenes.emplace_back();
   cl::rtcw_scene(level.book, in, &level.scenes.back());
   if (!level.staged.signs) return;
-  constexpr float kOverHead = 48;
+  const bool alone = level.book.release == gc::RtcwRelease::kSingle;
   for (const cl::RtcwSceneFigure& f : level.scenes.back().figures)
     level.scenes.back().signs.push_back(
-        {f.entity, cl::kRtcwSignPictures[size_t(f.entity) % cl::kRtcwSignPictures.size()],
-         kOverHead});
+        {.entity = f.entity,
+         .picture = cl::kRtcwSigns[size_t(f.entity) % cl::kRtcwSignCalls].picture,
+         .shape = cl::rtcw_sign_shape(0, alone ? cl::kRtcwLoneSignHalf : cl::kRtcwSignHalf)});
 }
 
 // The characters among `names` (a comma between) are up from the start, not asleep.

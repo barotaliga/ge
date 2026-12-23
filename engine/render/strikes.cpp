@@ -63,6 +63,7 @@ void create_strikes(gpu::Device& device, gpu::PipelineSet& pipelines, Strikes& s
   s.settings = settings;
   s.settings.capacity = std::max(settings.capacity, 1u);
   s.ring.assign(s.settings.capacity, GpuStrike{});
+  s.recut.reserve(s.settings.capacity);
   s.marks_seen.reserve(s.settings.capacity / kRunGap + 1);
   s.nails_seen.reserve(s.settings.capacity / kRunGap + 1);
   float table[kBlackbodyRows][4];
@@ -138,12 +139,26 @@ void bind_strike_targets(gpu::Device& device, Strikes& s, const FrameTargets& ta
 void add_strike(Strikes& s, const Strike& hit) {
   if (s.added == 0) s.epoch = hit.born_s;
   const auto at = static_cast<size_t>(s.added % s.settings.capacity);
-  s.ring[at] = strike_record(hit, s.epoch);
+  GpuStrike g = strike_record(hit, s.epoch);
+  if ((g.kind & kStrikeCut) != 0) {
+    const uint64_t oldest = s.added - std::min<uint64_t>(s.added, s.settings.capacity - 1);
+    for (uint64_t k = s.added; k-- > oldest;) {
+      GpuStrike& mark = s.ring[core::to_size(k % s.settings.capacity)];
+      if (!strike_same_cut(mark, g)) continue;
+      mark.glow[0] = g.born;
+      mark.glow[1] += 1;
+      g.kind |= kStrikeCutHeld;
+      if (k < s.sent && s.recut.size() < s.recut.capacity()) s.recut.push_back(k);
+      break;
+    }
+  }
+  s.ring[at] = g;
   ++s.added;
 }
 
 void clear_strikes(Strikes& s) {
   s.added = s.sent = s.flying_from = 0;
+  s.recut.clear();
   s.live = 0;
 }
 
@@ -157,12 +172,22 @@ void prepare_strikes(gpu::Device& device, Strikes& s, const FrameView& view) {
   if (s.now_s - s.epoch > kEpochS) {
     // The one walk of the ring, once in a quarter of an hour: every hit's birth on the new clock.
     const auto by = static_cast<float>(s.now_s - s.epoch);
-    for (GpuStrike& g : s.ring) g.born -= by;
+    for (GpuStrike& g : s.ring) {
+      g.born -= by;
+      if ((g.kind & kStrikeCut) != 0) g.glow[0] -= by;
+    }
     s.epoch = s.now_s;
     s.sent = s.added - s.live;
   }
   const auto now = static_cast<float>(s.now_s - s.epoch);
   const uint64_t oldest = s.added - s.live;
+  for (const uint64_t k : s.recut) {
+    if (k < oldest || k >= s.sent) continue;
+    const uint64_t slot = k % cap;
+    device.queue.WriteBuffer(s.list, slot * sizeof(GpuStrike), &s.ring[core::to_size(slot)],
+                             sizeof(GpuStrike));
+  }
+  s.recut.clear();
   s.sent = std::max(s.sent, oldest);
   while (s.sent < s.added) {
     const uint64_t first = s.sent % cap;

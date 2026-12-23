@@ -84,7 +84,7 @@ void run(gl::Lab& lab) {
       lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
-    placeholders(lab, {"bodies", "flight", "wall", "floor"}, w, h);
+    placeholders(lab, {"bodies", "flight", "wall", "floor", "lamp"}, w, h);
     return;
   }
   ge::gpu::Device& d = *device;
@@ -149,6 +149,21 @@ void run(gl::Lab& lab) {
            5);
     }
   }
+
+  // A lamp behind the eye, a dark room: every way a film can turn its side to it.
+  for (const char* n : {"splat.flesh", "splat.acid", "splat.void"})
+    for (const double aside : {-1.6, -0.5, 0.5, 1.6}) {
+      gr::clear_splats(s.splats);
+      gr::Splat x = landed(n, true, kMid, 1.8, kNight, 9);
+      x.light[0] = 1.2f, x.light[1] = 0.8f, x.light[2] = 0.5f;
+      x.toward[0] = 0.08f, x.toward[1] = 0.1f, x.toward[2] = -0.63f;
+      gr::add_splat(s.splats, x);
+      gr::FrameView v = es::eye_at(kMid + aside, 1.7, es::kWallZ - 2.2, 0, kNight, 0, 0);
+      v.heading = -libm::atan2(aside, 1.6);
+      take(v, 0.7, std::string(n + 6) + " " + fixed(aside, 1) + " M ASIDE");
+    }
+  show("lamp", "A LAMP BEHIND THE EYE", "Each under a strong lamp in a dark room, from four sides.",
+       "small spots of glint, never a whole side of it white", 4);
   gr::clear_splats(s.splats);
 
   const auto cost = [&](const char* pass, const gr::FrameView& v0, double t) {

@@ -45,6 +45,7 @@ struct Strikes {
   std::vector<GpuStrike> ring;  // what the GPU holds
   uint64_t added = 0;           // hits ever added: the next goes to added % capacity
   uint64_t sent = 0;            // of those, uploaded
+  std::vector<uint64_t> recut;  // cuts gone over again since the last frame, to upload once more
   double epoch = 0;             // the clock's zero (the first hit's), kept so a float holds the age
   double now_s = 0;
   uint32_t width = 0, height = 0;  // the targets', px
@@ -63,7 +64,8 @@ void create_strikes(gpu::Device& device, gpu::PipelineSet& pipelines, Strikes& s
                     const wgpu::BindGroupLayout& frame, const StrikeSettings& settings = {});
 void bind_strike_targets(gpu::Device& device, Strikes& s, const FrameTargets& targets);
 
-// A hit, taken as it lands. A hit older than one already added is taken as new.
+// A hit, taken as it lands; a blade's, still in its last cut, goes over that one again. A hit older
+// than one already added is taken as new.
 void add_strike(Strikes& s, const Strike& hit);
 void clear_strikes(Strikes& s);  // a new map
 

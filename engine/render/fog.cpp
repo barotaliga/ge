@@ -76,7 +76,7 @@ void create_fog(gpu::Device& device, gpu::PipelineSet& pipelines, Fog& fog,
                                 s.slices, f16, TU::StorageBinding | TU::TextureBinding);
     fog.media_view[k] = fog.media[k].CreateView();
   }
-  fog.volume = make_texture(device, "fog.volume", s.width, s.height, s.slices, f16,
+  fog.volume = make_texture(device, "fog.volume", s.width, s.height, fog_depth(s), f16,
                             TU::StorageBinding | TU::TextureBinding | TU::CopySrc);
   fog.volume_view = fog.volume.CreateView();
   fog.params = make_buffer(device, "fog.params", sizeof(Params), BU::Uniform);
@@ -290,7 +290,7 @@ void prepare_fog(gpu::Device& device, Fog& fog, const FrameView& view,
 void fog_uniforms(const Fog& fog, FrameUniforms& u) {
   u.fog[0] = fog.count > 0 ? static_cast<float>(fog.settings.range) : 0.0f;
   u.fog[1] = static_cast<float>(fog.settings.slices);
-  u.fog[2] = 0.0f;
+  u.fog[2] = 1.0f / static_cast<float>(fog_depth(fog.settings));
   u.fog[3] = 0.0f;
 }
 
@@ -322,7 +322,7 @@ void encode_fog(Fog& fog, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
 }
 
 std::vector<float> read_fog_column(gpu::Device& device, const Fog& fog, uint32_t x, uint32_t y) {
-  const uint32_t slices = fog.settings.slices;
+  const uint32_t slices = fog_depth(fog.settings);
   constexpr uint32_t kRow = 256;  // the copy's row alignment
   wgpu::BufferDescriptor bd{};
   bd.label = "fog.readback";
