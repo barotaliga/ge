@@ -15,6 +15,7 @@
 #include "shooter/brush_contents.hpp"
 #include "shooters_edge/app/corpse_burst.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
+#include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/ragdoll_gore.hpp"
 #include "shooters_edge/client/ragdoll_held.hpp"
 #include "shooters_edge/client/ragdoll_rigs.hpp"
@@ -904,7 +905,8 @@ void note_ragdoll_look(Ragdolls& r, int entity, const gr::MorphDraw& look) {
 }
 
 void step_gore(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
-               const RagdollWorld& world, double t, std::vector<gr::MorphDraw>& draws) {
+               const RagdollWorld& world, double t, std::vector<gr::MorphDraw>& draws,
+               FiguresLiving* living) {
   for (Ragdoll& b : r.bodies) {
     if (!b.gore || !b.has_look || b.gore_ran == r.frame) continue;
     b.gore_ran = r.frame;
@@ -921,6 +923,12 @@ void step_gore(ge::gpu::Device* device, const gr::Morph* morph, Ragdolls& r,
     b.last_drawn = g.now;
     g.warp = gr::MorphWarp{};
     g.alpha = 1;
+    // The look's figure is a number of the frame it was noted in: this frame's is asked for.
+    g.figure = -1;
+    if (living != nullptr && living->world != nullptr) {
+      FigureBox box;
+      if (piece_box(b, box)) g.figure = living_figure(*living, box.entity, box.lo, box.hi);
+    }
     if (draws.size() < gr::kMaxMorphDraws) draws.push_back(g);
     if (b.cap_slot == ~0u || r.cap_model == ~0u || draws.size() >= gr::kMaxMorphDraws) continue;
     gr::MorphDraw cap = g;  // its caps: flesh lit as its skin is

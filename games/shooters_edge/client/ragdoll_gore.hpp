@@ -63,6 +63,9 @@ uint8_t gore_cap_layer(size_t corner);
 void write_caps(ge::gpu::Device* device, const ge::render::Morph* morph, Ragdolls& r,
                 const Ragdoll& b, uint32_t flip);
 
+// The torn piece `b`'s box and number (no entity's, its own while it lies); false: it has no
+// points.
+bool piece_box(const Ragdoll& b, FigureBox& out);
 // The torn pieces as the liquids meet them (figure_box.hpp: flesh, each its own number), those
 // whose first point `near` keeps, added to `out`.
 void gore_figures(const Ragdolls& r, bool (*near)(const void* ctx, const double at[3]),

@@ -684,11 +684,19 @@ fn stage_colour(in: VertexOut) -> vec4f {
         return vec4f(0.0);
       }
       let want = as_light(shown * (1.0 - a) + own * a);
-      return vec4f((want - there * (1.0 - a)) / a * white, a);
+      // A dark mark takes more light away than its alpha says: its cover is raised until what it
+      // gives itself is no light less than none, or a second mark over it would leave less than
+      // black (each reads the frame under them all).
+      let left = want / max(there, vec3f(1e-5));
+      let cover = clamp(1.0 - min(left.x, min(left.y, left.z)), a, 1.0);
+      return vec4f(max(want - there * (1.0 - cover), vec3f(0.0)) / cover * white, cover);
     }
-    // Added: the light added that comes to the display's sum.
+    // Added: the light added that comes to the display's sum. Where that is past white, what it
+    // comes to just under it: with nothing added there, an orange flame over a wall already
+    // white in red would add its green alone, once for each flame that overlaps.
     let added = own * select(1.0, clamp(c.a, 0.0, 1.0), over == 10u);
-    return vec4f(max(as_light(min(shown + added, vec3f(1.0))) - there, vec3f(0.0)) * white, 1.0);
+    let from_there = min(shown, vec3f(1.0) - added);
+    return vec4f((as_light(from_there + added) - as_light(from_there)) * white, 1.0);
   }
   return c;
 }

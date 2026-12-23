@@ -53,6 +53,16 @@ TEST(guest_falls_as_the_modern_look) {
   CHECK(ge::relight::lamp_fall(g, 6) == 0);
 }
 
+// A light told as a share of what a wall holds lights an ordinary wall by that share: a full one,
+// not the third that left a rocket's glow unseen on the wall beside it.
+TEST(guest_told_by_the_wall_lights_a_whole_walls_share) {
+  DynamicLight l = light_at(0, 1);
+  l.of_wall = true;
+  const ge::bake::Light g = guest_of(l, 1, false);
+  const double eased = std::pow(1 - std::pow(0.5, 4), 2);
+  CHECK(std::fabs(g.colour[0] * ge::relight::lamp_fall(g, 3) - 0.5 * eased) < 1e-9);
+}
+
 TEST(guests_keep_their_seats) {
   GuestSeats seats;
   const double eye[3] = {0, 0, 0};
@@ -82,12 +92,17 @@ TEST(guests_keep_their_seats) {
   accent.accent = true;
   seat_guests(seats, std::vector<DynamicLight>{accent}, 1, false, eye);
   CHECK(seats.lights.empty());
-  // A light told as a share of the wall's own (a Quake III Arena gun's flash) is one, fainter.
+  // A light told as a share of the wall's own (a Quake III Arena gun's flash) is one, softer on a
+  // wall right beside it.
   DynamicLight flash = light_at(1, 5);
   flash.of_wall = true;
   seat_guests(seats, std::vector<DynamicLight>{flash}, 1, false, eye);
   CHECK(seats.lights.size() == 1 && seats.lights[0].colour[0] > 0);
-  CHECK(seats.lights[0].colour[0] < guest_of(light_at(1, 5), 1, false).colour[0]);
+  const ge::bake::Light plain = guest_of(light_at(1, 5), 1, false);
+  const auto beside = [](const ge::bake::Light& l) {
+    return l.colour[0] * ge::relight::lamp_fall(l, 0.3);
+  };
+  CHECK(beside(seats.lights[0]) < 0.5 * beside(plain));
 }
 
 // The colours a game tells its flashes in: a pure yellow gets its blue and leans to red at the same
