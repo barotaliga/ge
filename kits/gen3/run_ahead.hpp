@@ -28,7 +28,7 @@
 //
 // ONE ANSWER IS WEIGHED ONCE. A server may stop a player's clock while its snapshots go on (a
 // round's end standing still): a snapshot whose player has run no move since the last one says
-// nothing new of any guess, so it is no answer and no miss, whatever place it shows him at.
+// nothing new of any guess, so it is no miss, whatever place it shows him at.
 //
 // WHAT IS IN THE WAY: the level and, off the newest snapshot, every entity the server marked
 // solid (`SolidWorld`): a door, a lift or any brush model where its path has it at the snapshot's
@@ -235,8 +235,9 @@ double left_of_glide(const RunAhead<G>& p) {
 
 // The answer in hand: the guess it is held against, what the move kept beside it, the miss.
 // `puts_down`: the server put the player here. `rode`: a lift had him, whose answer is taken.
+// `moved_on`: he ran a move since the last snapshot; if not, a difference is no miss.
 template <class G, class PlayerState>
-void answered(RunAhead<G>& p, const PlayerState& player, bool puts_down, bool rode) {
+void answered(RunAhead<G>& p, const PlayerState& player, bool puts_down, bool rode, bool moved_on) {
   for (const auto& g : p.guesses) {
     if (g.server_time != player.command_time || g.server_time == 0) continue;
     p.answered = g.beside;
@@ -244,7 +245,7 @@ void answered(RunAhead<G>& p, const PlayerState& player, bool puts_down, bool ro
     p.answers++;
     const sh::Vec3f off = g.origin - place(player);
     const float far = std::sqrt(off.x * off.x + off.y * off.y + off.z * off.z);
-    if (far > kMissUnits) {
+    if (moved_on && far > kMissUnits) {
       p.misses++;
       p.miss_units = far;
       p.worst_miss = std::max(p.worst_miss, far);
@@ -284,7 +285,7 @@ bool run_ahead_step(P& p, const End& end, double dt, sh::Vec3f& drawn) {
     if (put || rode) p.error = {};
     const bool moved_on = snap.player.command_time != p.weighed_time;
     p.weighed_time = snap.player.command_time;
-    if (p.base_message >= 0 && moved_on) run_ahead_detail::answered<G>(p, snap.player, put, rode);
+    if (p.base_message >= 0) run_ahead_detail::answered<G>(p, snap.player, put, rode, moved_on);
     if (put) {
       p.puts++;
       for (auto& g : p.guesses) g = {};
