@@ -1,12 +1,164 @@
-# Ragdolls: limp bodies at death
+# Ragdolls: bodies that die
 
-A creature that dies can fall as a body instead of playing a death animation: it keeps the pose,
-place and speed it had, takes the killing blow at the point it landed, and goes limp as if its
-brain had just stopped. The engine owns the body (`engine/ragdoll`, `ge::ragdoll`); a game owns
-when a body is made, the blow it carries, the world it falls through and how it is drawn.
-Row: [M94](goals/M94.md).
+A creature that dies falls as a body instead of playing a death animation. It keeps the pose, the
+place and the speed it had, takes the killing blow where it landed, and dies as a body does: its
+muscles let go one group after another, it folds, topples, drops or is thrown, lands, twitches and
+goes quiet. Hit hard enough it comes apart at its joints, and every piece goes on as what it was: a
+leg keeps its knee. The engine owns the body (`engine/ragdoll`, `ge::ragdoll`); a game owns when one
+is made, the blow, the world it falls through and how it is drawn.
 
-## The body
+There are two bodies in the tree. THE CORPSE (M139, this page's first half) is the one to build on.
+The older LIMP BODY of points and distances (M94, § The limp body) stays until the games have moved
+to the corpse; `derive.hpp` stays with the corpse (it drafts marks for players nobody marked).
+
+## The corpse
+
+| Piece | What | File |
+| --- | --- | --- |
+| Skeleton | named parts, each a bone from one point to another in one pose of the mesh, hung on its parent; what kind of joint, what it is made of (flesh, bone, machine, gear) | `engine/ragdoll/skeleton.hpp` |
+| Marks | the skeleton as a small text file, one line a part (§ Marks) | `engine/ragdoll/marks.hpp` |
+| Draft | marks worked out for a human model that has none | `engine/ragdoll/draft.hpp` |
+| Physique | each part as a solid: size, weight, inertia, joint and range, muscle, strength, the balls it touches the world with; measured off the mesh once a model | `engine/ragdoll/physique.hpp` |
+| Hide | which part each vertex belongs to and how it bends at the joints; the parts' places in any pose of the mesh; the mesh carried by a corpse | `engine/ragdoll/hide.hpp` |
+| Corpse | a physique in a pose, with speeds: struck, stepped, torn, resting; events for sounds and blood | `engine/ragdoll/corpse.hpp` |
+| Nerves | how it dies: the manner, the tone of every muscle, twitches, a last breath | `engine/ragdoll/nerves.hpp` |
+| Carving | the mesh cut at its joints with what is inside it | `engine/ragdoll/carve.hpp` |
+| Crowd | whose place a new corpse takes when all are taken, and each one's share of the steps | `engine/ragdoll/crowd.hpp` |
+
+**Solids, not points.** A part is a rigid solid with its own centre, turn, speed and spin, weighed
+by its volume (metal more). A joint holds two solids together at a point and turns within a range on
+three axes (bend, sideways, twist), each measured as an angle, so a knee bends one way, an elbow the
+other, and neither turns sideways. A step is cut into 8 small ones; in each the solids move
+freely, then every joint, range, limb-against-limb touch and floor is put right once, and the speeds
+are what the solids then did. A joint is as stiff as the small steps are small: there are no springs,
+so nothing rings.
+
+**The body adds no energy.** What puts a joint or a floor right may move a solid but not speed it up:
+a piece that lies on something ends a small step with no more energy of motion than it had when it
+began it, but for what gravity and its muscles gave. Without that rule a heap of limbs shook
+itself for seconds.
+
+**Joints under weight.** A range is pushed back at no more than `kLeanBack` (100 rad/s), so a
+body's weight can lean on a locked knee for a moment, and each piece that bears weight gets a second
+pass over its ranges and joints, so a lying body's ankle is where an ankle can be. At rest no joint
+is 15 degrees past its range (the `ragdoll-falls` lab fails if one is).
+
+**Landing and lying.** Up to four balls a part meet the world, by the game's own sweep, once a step;
+friction is dry, and a part also rolls with a little of it (flesh is not round). A body that lies and
+is slow takes half the small steps. A piece still for 0.35 s sleeps and costs nothing until something
+wakes it.
+
+**Nobody dies squatting.** Folded legs under a trunk are a stable stool to a solver and to no dead
+man. A body that sits on its own legs, slow and upright, is tipped to one side, a little more the
+longer it takes (`topples` in `corpse_step.cpp`).
+
+## How it dies
+
+What people do who faint or are knocked out was the model: half go slack at once and half go stiff
+first; most fall backward; nine in ten jerk, in short uneven bursts that stop within a few seconds.
+The blow decides (`begin_dying`), and the corpse's own seed the rest:
+
+| Manner | What | When |
+| --- | --- | --- |
+| `drop` | every muscle off within a tenth of a second, down where it stood | the head |
+| `topple` | stiff, legs straight, arms half raised, over like a plank, slack after it lands | lightning; the head, at times |
+| `fold` | bent round the wound as the knees give | the belly, the chest |
+| `buckle` | one leg gone, down over it | a leg |
+| `reel` | driven back a step or two on legs that try to catch it | the chest, hard |
+| `thrown` | tumbling, limbs half drawn in | a blast |
+| `sag` | a slow giving way | no blow |
+
+**A muscle pulls, it does not hold.** Each joint's muscles turn it toward an angle with at most a
+torque of their own (a share of the body's weight times its height), so a dying leg carries the body
+only as far as a leg could. Tone runs out joint by joint, the left and the right not together.
+
+**Twitches** are pulls of one muscle group for about a tenth of a second, from about a second after
+the blow, weaker and rarer until they stop within 5 seconds. A hand flicks and falls back under its
+own weight. A torn limb jerks once or twice as it flies. A last breath may swell the chest.
+
+A creature that does not stand like a man (`stands no` in its marks) keels over or sinks from the
+pose it died in.
+
+## Coming apart
+
+- **When.** A blow wears the joints near it by its push and its `harm`; past a joint's strength it
+  tears. `burst` is for a game whose rules say the creature is gibbed: `force` 1 takes a limb or two,
+  5 leaves a few pieces joined, 8 nearly none. A joint may keep a strip of skin and hang (`hang`).
+- **Still one corpse.** A torn joint is a joint no longer held. Both sides keep their other
+  joints, their twitches and their skin, and rest by themselves; a body in nine pieces costs what it
+  did whole and takes no more room.
+- **What is inside.** `carve` splits the mesh once a model along a ragged line where each joint
+  crosses it, and closes both sides with a stump: skin, fat, muscle, and the bone, snapped off on
+  one side and out of its socket on the other; a trunk shows its insides, a machine its works. All of
+  it uses one small texture (`flesh_texture`), so a game draws every stump in one call. Nothing is
+  made until a joint tears.
+- **Gear.** A gun is a part of its own (`tissue gear`): it falls from the hand when the grip goes
+  (event `let_go`), never bleeds and shows no stump.
+
+## Many at once
+
+A game keeps a fixed number of corpses. `room_for` always answers with a place for a new one: a free
+one, else the one least missed (out of sight before in sight, still before moving, far before near,
+old before new), so NO DEATH IS EVER WITHOUT A BODY. `share_steps` gives each moving body its small
+steps within a budget: 8 near the eye, 4 and then 2 farther off; over the budget the least missed get
+coarser first, and only a body nobody sees may wait. At 2 small steps a body falls and rests as
+well (`tests/ragdoll_crowd_test.cpp`); its joints give a little more.
+
+Measured on one container core at -O2, 120 steps a second: a man of 16 parts 17 to 33 us a step
+while it falls, near nothing once it lies; carrying the skin 8 to 12 us a frame; `make_hide` a few
+ms and `carve` under 1 ms, once a model.
+
+## Marks
+
+```
+ragdoll-marks 1
+name soldier
+pose stand1                   # the frame of the mesh the points are in
+height 49.4                   # the mesh's height there, in the points' units
+forward 1 0 0                 # y is up
+#    name     parent  kind      side tissue  from          to
+part pelvis   -       pelvis    -    flesh   0 1 0         0 5 0
+part thigh.l  pelvis  thigh     l    flesh   1 1 -4        2 -11 -5
+part gun      hand.r  gear      -    gear    8 6 2         20 6 0
+```
+
+A part's first point is its joint. Its kind gives its range, its muscles and its strength; a line may
+say its own (`flex`, `side`, `twist` in degrees, `strong`, `thick`). `piece X Y Z` gives a part the
+loose piece of the mesh there. The points say where the bones are; WHOSE each vertex is comes from
+the creature's own frames (the part whose motion explains the vertex's), so twenty lines mark a
+creature and a remade model in the same pose takes the same file. `read_marks` answers a fault with
+its line and what to do. A model built like a human needs no file: `draft_human` finds the legs, the
+trunk, the head and the arms in how its frames move, in 0.1 to 0.4 s, once a model, off the frame.
+
+## For a game
+
+1. Once a model, off the frame: `read_marks` (or `draft_human`), `make_hide` over the model's
+   frames (y up; the marks may be in any units), `carve`.
+2. At a death: `place_parts` for the pose drawn now and the one a moment before, `make_corpse` with
+   the creature's velocity, `tie_skin` with the pose drawn now, then `strike` with the killing blow,
+   or `burst` when the rules gib it. A place for it comes from `room_for`.
+3. Each fixed step: `step_corpse` with the game's world as the sweep, `CorpseSettings::substeps`
+   from `share_steps`. Read `events`: `tore` and `opened` bleed, `landed` thuds, `let_go` clatters.
+4. Each frame: `carry_skin`. Once a joint has torn: `lay_bare` once, `raw_index` after each tear
+   and `carry_raw` each frame, drawing the stumps with `flesh_texture`.
+5. A later blow is another `strike`. The classic look keeps the original deaths: a game's ragdoll
+   setting is off at `r_quality 0`.
+
+Speeds are in the game's units; a blow's push is the speed it gives a body of mass 1.
+
+**Determinism.** Fixed arrays, a fixed step, the engine's own libm, and the corpse's own seed: the
+same death twice is the same to the bit (`tests/golden/ragdoll_corpse.txt`).
+
+**The lab.** `ragdoll-falls` (engine): the made-up human of `mannequin.hpp` through seven deaths at
+eight moments, a leg torn off, an arm hanging, bursts of three forces, and every joint at both ends
+of its range; tables of when each death is quiet, where it lies and what a step costs. It fails when a
+body does not rest within 6 s, lies in the floor, ends with its chest up or a joint past its range.
+`--film=1` adds each death as a moving picture.
+
+## The limp body
+
+The older body (row [M94](goals/M94.md)), still the one the games fall with.
+
 
 | Piece | What | File |
 | --- | --- | --- |
@@ -210,7 +362,7 @@ stretch (2.1-2.2x), its skin at most 0.1 cm under the floor (0.4-1.3 cm); the og
 II's gunner 1.7-1.9x (1.5-1.8x). The bodies settle in 2.5-6 s against 2-3 s (the games' own settle
 pass stops them a second after landing).
 
-## For a game
+## The limp body in a game
 
 1. When a creature dies (and the game's setting for ragdolls is on), take its mesh as drawn that
    frame, its frame (origin, up, forward), its velocity, and the killing blow's point and

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "core/math.hpp"
 #include "ragdoll/derive.hpp"
 
 namespace ge::ragdoll {
@@ -324,7 +325,7 @@ bool draft_human(const MeshFrames& mesh, const Vec3& forward, Skeleton& out,
     double far = 0.03 * h;
     for (const Vec3& p : l.skin) {
       const Vec3 d = sub(p, l.wrist);
-      const double flat = std::hypot(d.x, d.z);
+      const double flat = core::hypot(d.x, d.z);
       if (p.y > t.low + 0.07 * h || flat > 0.22 * h || flat <= far) continue;
       far = flat, l.tip = p;
     }
@@ -360,7 +361,7 @@ bool draft_human(const MeshFrames& mesh, const Vec3& forward, Skeleton& out,
   Vec3 crown{0, 0, 0};
   double m = 0, top = nape.y;
   for (const Vec3& p : t.skin[static_cast<size_t>(head)])
-    if (p.y > nape.y + 0.02 * h && std::hypot(p.x - nape.x, p.z - nape.z) < 0.12 * h)
+    if (p.y > nape.y + 0.02 * h && core::hypot(p.x - nape.x, p.z - nape.z) < 0.12 * h)
       crown = add(crown, p), m += 1, top = std::max(top, p.y);
   if (m < 1) return false;
   crown = {crown.x / m, top, crown.z / m};

@@ -262,11 +262,11 @@ void step_it(Corpse& c, const World& world, const CorpseSettings& set, double dt
         t.sunk = std::max(0.0, t.sunk - 0.35 * c.height * dt);
   }
   for (size_t k = 0; k < static_cast<size_t>(c.pairs); ++k) {
-    const size_t a = c.pair[k][0], b = c.pair[k][1];
+    const size_t one = c.pair[k][0], two = c.pair[k][1];
     c.pair_spare[k] *= 1 / (1 + dt / 0.5);
-    const double far = c.body->part[a].reach + c.body->part[b].reach +
-                       (length(sub(c.part[a].v, c.part[b].v)) + 0.5 * c.height) * dt;
-    const Vec3 gap = sub(c.part[b].at.p, c.part[a].at.p);
+    const double far = c.body->part[one].reach + c.body->part[two].reach +
+                       (length(sub(c.part[one].v, c.part[two].v)) + 0.5 * c.height) * dt;
+    const Vec3 gap = sub(c.part[two].at.p, c.part[one].at.p);
     c.pair_near[k] = dot(gap, gap) < far * far;
   }
   // A body that lies there twitching needs no finer steps than its slow joints ask for.
