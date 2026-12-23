@@ -3697,9 +3697,11 @@ two ends each frame with its age and how long it lasts; it lets go in a tenth of
 
 **Swipes** (`swipe.hpp`, `swipes.wgsl`) are the sheet a blade, a set of claws, a saw or a tail sweeps.
 The game lays where its root and its tip are, a frame at a time, and the shader draws one curve
-through them, however few the frames: streaks along the swing, a bright edge at the tip, a glint
-that runs over it as it turns; claws are separate lines; a burning blade's sheet tears and goes from
-gold to red. A slow edge leaves nothing.
+through them, however few the frames: a crescent of streaks that narrows back along the tip's way,
+its edge bright only where the blade has just been, a glint that runs over it as it turns; claws are
+each a blur as wide as the claw, drawn out to nothing behind; a burning blade's sheet tears and goes
+from gold to red. A slow edge leaves nothing. When a swing ends its front, where the blade no longer
+is, draws in.
 
 **Tethers** (`tether.hpp`, `tethers.wgsl`) are what one creature holds another by: a tongue, a cable, a
 tentacle, a hook's line. A round lit tube on one curve, a wave running down it as it leaps, swellings
