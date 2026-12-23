@@ -214,6 +214,7 @@ void run(gl::Lab& lab) {
 
   // THE LAKE.
   Scene lake;
+  lake.with_clouds = lab.wants("lake-clouds");
   if (!make_scene(d, lake, lake_ground, kLakeLevel, 4, w, h)) {
     lab.fail("the water's pipelines did not build", "Read the gpu: lines above. Skill: render.");
     return;
