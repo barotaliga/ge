@@ -4,8 +4,8 @@
 // player's own pack's with `--game=<base>/<game folder>` (it stays on this machine).
 //
 // Three scenes, each metered and written as WAV:
-//   jet    a flamethrower's jet (client/thrown_fire.hpp) lit for two seconds and swept past the
-//          listener from his left to his right, then let go: silence, a swell, one ear then the
+//   jet    a jet of fire, one hum, lit for two seconds and swept past the listener
+//          from his left to his right, then let go: silence, a swell, one ear then the
 //          other, silence
 //   fires  seven burning bodies at growing distances, one more every half second: the nearest have
 //          the voices, none is begun twice
@@ -13,7 +13,7 @@
 //          loop held at its first loudness would be heard at
 //
 // ge:summary Lab: a jet swept past, burning bodies and a loop turned up and down, as heard
-// ge:keywords lab drawn-sounds hum flamethrower-sound burning-sound loop-loudness wav
+// ge:keywords lab drawn-sounds hum fire-sound burning-sound loop-loudness wav
 // ge:skill audio labs
 // ge:test tests/shooters_edge_drawn_sounds_test.cpp
 #include <algorithm>
@@ -22,7 +22,6 @@
 #include <vector>
 
 #include "audio/synth.hpp"
-#include "core/libm/libm.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/sound.hpp"
@@ -30,14 +29,12 @@
 #include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/own_sounds.hpp"
-#include "shooters_edge/client/thrown_fire.hpp"
 
 namespace {
 
 using namespace ge::audio;
 namespace cl = shooters_edge::client;
 namespace gl = ge::lab;
-namespace libm = ge::core::libm;
 
 constexpr const char* kFire = "ambience/fire1.wav";
 constexpr int kFps = 60, kPer = kRate / kFps;
@@ -89,60 +86,65 @@ struct Heard {
   }
 };
 
+// What a fire hums: the recording, and how fast it fades with the way.
+cl::DrawnHum fire_hum(int which, float x, float y, double volume) {
+  return {.id = cl::hum_id(1, which),
+          .name = kFire,
+          .at = {x, y, 0},
+          .volume = static_cast<float>(volume),
+          .attenuation = 1.5f};
+}
+
 void jet(gl::Lab& lab, const cl::SearchPath& files) {
   Heard h(files);
-  cl::ThrownFire fire;
-  constexpr double kFrom = 0.5, kLetGo = 2.5, kEnd = 4.5;
+  constexpr double kFrom = 0.5, kLetGo = 2.5, kEnd = 4.5, kFills = 0.6;
   for (int f = 0; f < static_cast<int>(kEnd * kFps); f++) {
     const double t = f * kDt;
-    if (t >= kFrom && t < kLetGo && f % 6 == 0) {
-      // From 500 units ahead, turned from the listener's left across him to his right.
-      const double way = (150 + 60 * (t - kFrom) / (kLetGo - kFrom)) * 0.017453292519943295;
-      const auto x = static_cast<float>(450 * libm::cos(way));
-      const auto y = static_cast<float>(450 * libm::sin(way));
-      cl::tell_fire(fire, 2, {500, 0, 0}, {500 + x, y, 0}, t, {});
+    if (t >= kFrom && t < kLetGo) {
+      const auto y = static_cast<float>(250 - 500 * (t - kFrom) / (kLetGo - kFrom));
+      cl::drawn_sounds().hum(fire_hum(1, 100, y, 0.8 * std::min(1.0, (t - kFrom) / kFills)));
     }
-    cl::step_fire(fire, nullptr, t, {});
-    cl::hum_fire(fire, h.s.eye, t, cl::drawn_sounds());
     h.frame();
   }
   const Meter m = gl::sound_shot(
       lab,
       {"jet",
-       "A FLAMETHROWER'S JET SWEPT PAST THE LISTENER",
-       "Lit 500 units ahead of the listener at 0.5 s and turned across him until 2.5 s, then let "
-       "go. It is heard from its flame nearest him, as loud as the jet is full.",
+       "A JET OF FIRE SWEPT PAST THE LISTENER",
+       "One hum lit at 0.5 s, swelling for 0.6 s, swept across the listener 100 units ahead of him "
+       "until 2.5 s, then no longer told.",
        "silence, a swell as the jet fills, louder in the left ear (blue) then in the right "
-       "(orange), silence once burnt out",
+       "(orange), silence once let go",
        {{"recording", kFire}}},
       h.mix);
   const double passing = h.rms(1.2, 1.8), before = h.rms(0.5, 0.6), after = h.rms(4.0, 4.5);
   lab.metric("jet.passing", passing, "rms");
-  const double left = h.left_over_right(0.8, 1.3), right = 1 / h.left_over_right(2.6, 2.9);
+  const double left = h.left_over_right(0.8, 1.3), right = 1 / h.left_over_right(1.8, 2.3);
   lab.metric("jet.first-left", left, "x");
   lab.metric("jet.then-right", right, "x");
   lab.metric("jet.begun", static_cast<double>(h.sounds.stats().hums), "voices");
   if (h.sounds.stats().hums != 1 || passing < 3 * before || left < 1.5 || right < 1.5 ||
       after > 1e-4)
     lab.fail("the jet is not heard to begin, swell, cross and end as one voice",
-             "next: hum_fire (client/thrown_fire.cpp), DrawnHums::step (client/drawn_sounds.cpp). "
-             "Skill: audio.");
+             "next: DrawnHums::step (client/drawn_sounds.cpp). Skill: audio.");
   if (m.peak_db > -0.1f)
-    lab.fail("the jet clips", "next: lower kJetVolume (client/thrown_fire.cpp). Skill: audio.");
+    lab.fail("the jet clips",
+             "next: DrawnHums::step's loudness (client/drawn_sounds.cpp). "
+             "Skill: audio.");
 }
 
 void fires(gl::Lab& lab, const cl::SearchPath& files) {
   Heard h(files);
-  cl::ThrownFire fire;
   constexpr int kBodies = 7;
+  constexpr double kCatches = 0.4;  // a body's fire is this long in taking hold
   for (int f = 0; f < 6 * kFps; f++) {
     const double t = f * kDt;
-    for (int i = 0; i < kBodies; i++)  // the farthest lit first
-      if (t >= i * 0.5 && t < 5 && f % 6 == 0) {
-        const auto far = static_cast<float>(100 * (kBodies - i));
-        cl::tell_burning(fire, {i % 2 == 0 ? far : 0, i % 2 == 0 ? 0 : far, 0}, t);
-      }
-    cl::hum_fire(fire, h.s.eye, t, cl::drawn_sounds());
+    for (int i = 0; i < kBodies; i++) {  // the farthest lit first
+      const double lit = i * 0.5;
+      if (t < lit || t >= 5) continue;
+      const auto far = static_cast<float>(100 * (kBodies - i));
+      cl::drawn_sounds().hum(fire_hum(i + 1, i % 2 == 0 ? far : 0, i % 2 == 0 ? 0 : far,
+                                      0.6 * std::min(1.0, (t - lit) / kCatches)));
+    }
     h.frame();
   }
   const Meter m = gl::sound_shot(
@@ -159,7 +161,8 @@ void fires(gl::Lab& lab, const cl::SearchPath& files) {
     lab.fail("a burning body's hum was begun twice or never ended",
              "next: DrawnHums::begin (client/drawn_sounds.cpp). Skill: audio.");
   if (m.peak_db > -0.1f)
-    lab.fail("the fires clip", "next: lower kBodyVolume (client/thrown_fire.cpp). Skill: audio.");
+    lab.fail("the fires clip",
+             "next: DrawnHums::step's loudness (client/drawn_sounds.cpp). Skill: audio.");
 }
 
 void loop(gl::Lab& lab, const cl::SearchPath& files) {

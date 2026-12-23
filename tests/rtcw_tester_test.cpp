@@ -27,6 +27,7 @@ namespace {
 namespace br = ge::brush;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
+using sv::sb::WayGait;
 using sv::sh::Vec3f;
 
 struct Box {
@@ -98,7 +99,7 @@ class Passage {
     r->game.clients[0].origin[2] = 24.125f;
     sv::rtcw_rules_frame(*r, now_ += 50);
   }
-  std::vector<sv::RtcwWayPoint> way(Vec3f to) {
+  sv::sb::Way way(Vec3f to) {
     const Vec3f wide{8, 8, 8};
     return sv::rtcw_way_find(*r, ways, 0, to - wide, to + wide);
   }
@@ -161,8 +162,8 @@ class Passage {
   int32_t now_ = 1000;
 };
 
-bool goes(const std::vector<sv::RtcwWayPoint>& way, sv::RtcwGait gait) {
-  return std::ranges::any_of(way, [&](const sv::RtcwWayPoint& p) { return p.gait == gait; });
+bool goes(const sv::sb::Way& way, WayGait gait) {
+  return std::ranges::find(way.steps, gait, &sv::sb::WayPace::gait) != way.steps.end();
 }
 
 constexpr std::array<sv::RtcwTesterStep, 1> kUp = {{{sv::RtcwTesterGoal::kPlace, "up", kTop}}};
@@ -172,14 +173,14 @@ constexpr std::array<sv::RtcwTesterStep, 1> kUp = {{{sv::RtcwTesterGoal::kPlace,
 TEST(his_way_has_every_gait_the_passage_asks_for) {
   Passage p;
   const auto way = p.way(kTop);
-  CHECK(!way.empty());
-  for (const sv::RtcwGait gait : {sv::RtcwGait::kWalk, sv::RtcwGait::kJump, sv::RtcwGait::kFall,
-                                  sv::RtcwGait::kCrouch, sv::RtcwGait::kClimb})
+  CHECK(way.found);
+  for (const WayGait gait :
+       {WayGait::walk, WayGait::hop, WayGait::fall, WayGait::stoop, WayGait::climb})
     CHECK(goes(way, gait));
-  CHECK(way.front().at.x == 0 && way.back().at.z > 200);
+  CHECK(way.steps.front().at.x == 0 && way.steps.back().at.z > 200);
   // The level is felt out once: the same way asked for again looks at his own place alone.
-  const int32_t felt = p.ways.felt;
-  CHECK(p.way(kTop).size() == way.size() && p.ways.felt == felt + 1);
+  const size_t felt = p.ways.known->memory.looks();
+  CHECK(p.way(kTop).steps.size() == way.steps.size() && p.ways.known->memory.looks() == felt);
 }
 
 // On an edge his own cell's middle may be over the drop: that is no gap to leap.
@@ -187,7 +188,7 @@ TEST(a_way_begins_at_the_very_edge) {
   Passage p;
   for (int32_t x = 401; x < 418; ++x) {
     p.stand({float(x), 0, 76.125f});
-    CHECK(!p.way({460, 0, 24}).empty());
+    CHECK(p.way({460, 0, 24}).found);
   }
 }
 
@@ -206,7 +207,7 @@ TEST(a_bar_that_holds_a_door_locked_is_shot) {
       R"( "wait" "-1" "key" "-1" "targetname" "gate")",
       R"({"classname" "target_lock" "targetname" "loose" "target" "gate" "key" "0" "origin" "600 0 100"}
 {"classname" "func_explosive" "model" "*3" "spawnflags" "4" "type" "wood" "health" "5" "target" "loose"})");
-  CHECK(p.way(kTop).empty());
+  CHECK(!p.way(kTop).found);
   sv::RtcwTester t;
   t.plan = kUp;
   p.play(t, 60'000);
@@ -238,8 +239,8 @@ TEST(he_hunts_till_the_levels_script_is_content) {
 
 TEST(a_door_nobody_opens_ends_the_way) {
   Passage p(R"( "key" "-1")");
-  CHECK(p.way({600, 0, 24}).size() > 10);
-  CHECK(p.way(kTop).empty());
+  CHECK(p.way({600, 0, 24}).steps.size() > 10);
+  CHECK(!p.way(kTop).found);
 }
 
 TEST(out_of_a_gap_as_wide_as_himself_he_goes_along_it) {
@@ -247,9 +248,9 @@ TEST(out_of_a_gap_as_wide_as_himself_he_goes_along_it) {
 {"classname" "func_static" "model" "*10"})");
   p.stand({-70, 5.9f, 24.125f});
   const auto way = p.way({100, 0, 24});
-  CHECK(way.size() > 8);
+  CHECK(way.steps.size() > 8);
   // Straight on until he is clear of them.
-  for (const sv::RtcwWayPoint& at : way) CHECK(at.at.x > -8 || at.at.y == 5.9f);
+  for (const sv::sb::WayPace& at : way.steps) CHECK(at.at.x > -8 || at.at.y == 5.9f);
   p.stand({-70, 5.9f, 24.125f});
   sv::RtcwTester t;
   t.plan = kUp;
@@ -259,14 +260,14 @@ TEST(out_of_a_gap_as_wide_as_himself_he_goes_along_it) {
 
 TEST(boards_no_gun_breaks_end_the_way) {
   Passage p(kStays, "", "0");
-  CHECK(p.way({740, 0, 24}).size() > 10);
-  CHECK(p.way(kTop).empty());
+  CHECK(p.way({740, 0, 24}).steps.size() > 10);
+  CHECK(!p.way(kTop).found);
 }
 
 TEST(shut_off_he_tries_the_switch_he_can_get_to) {
   Passage p(R"( "wait" "-1" "targetname" "gate")",
             R"({"classname" "func_button" "model" "*3" "target" "gate" "wait" "-1"})");
-  CHECK(p.way(kTop).empty());
+  CHECK(!p.way(kTop).found);
   sv::RtcwTester t;
   t.plan = kUp;
   p.play(t, 60'000);
@@ -346,10 +347,10 @@ TEST(cover_is_the_nearest_place_nobody_sees) {
   p.stand({350, 0, 76.125f});
   p.r->game.clients[0].stats[gc::kRtcwStatHealth] = 100;  // the drop is no matter to him
   const std::array<Vec3f, 1> eyes = {{{100, 0, 110}}};
-  const auto way = sv::rtcw_way_cover(*p.r, p.ways, 0, eyes, 500);
-  CHECK(!way.empty());
-  if (!way.empty()) CHECK(way.back().at.x > 400 && way.back().at.z < 30);
-  CHECK(sv::rtcw_way_cover(*p.r, p.ways, 0, eyes, 20).empty());
+  const auto way = sv::rtcw_way_cover(*p.r, p.ways, 0, eyes, 2);
+  CHECK(way.found);
+  if (way.found) CHECK(way.steps.back().at.x > 400 && way.steps.back().at.z < 30);
+  CHECK(!sv::rtcw_way_cover(*p.r, p.ways, 0, eyes, 0.05f).found);
 }
 
 TEST(he_steps_aside_from_a_rocket) {
@@ -388,8 +389,8 @@ TEST(he_walks_round_what_a_step_sets_off) {
 "spawnflags" "8"})");
   constexpr Vec3f kPast{180, 0, 24};
   const auto way = p.way(kPast);
-  CHECK(!way.empty() && goes(way, sv::RtcwGait::kWalk));
-  for (const sv::RtcwWayPoint& at : way)
+  CHECK(way.found && goes(way, WayGait::walk));
+  for (const sv::sb::WayPace& at : way.steps)
     CHECK(at.at.x < 78 || at.at.x > 152 || at.at.y < -30 || at.at.y > 30);
   constexpr std::array<sv::RtcwTesterStep, 1> kOn = {
       {{sv::RtcwTesterGoal::kPlace, "past it", kPast}}};
@@ -421,7 +422,7 @@ TEST(he_goes_down_a_ladder_from_its_top) {
   Passage p;
   p.stand(kTop + Vec3f{0, 0, 0.125f});
   const auto way = p.way({940, 0, 24});
-  CHECK(goes(way, sv::RtcwGait::kDescend) && !goes(way, sv::RtcwGait::kFall));
+  CHECK(goes(way, WayGait::descend) && !goes(way, WayGait::fall));
   constexpr std::array<sv::RtcwTesterStep, 1> kDown = {
       {{sv::RtcwTesterGoal::kPlace, "down", {940, 0, 24}}}};
   p.r->game.clients[0].stats[gc::kRtcwStatHealth] = 100;
@@ -434,9 +435,9 @@ TEST(he_goes_down_a_ladder_from_its_top) {
 TEST(water_over_his_head_is_swum) {
   Passage dry, wet(kStays, "", "5", true);
   const auto over = wet.way({450, 0, 76});
-  CHECK(goes(over, sv::RtcwGait::kSwim) && over.back().at.z > 70);  // afloat
-  CHECK(!dry.way({450, 0, 24}).empty() && !goes(dry.way({450, 0, 24}), sv::RtcwGait::kSwim));
-  CHECK(goes(wet.way({450, 0, 24}), sv::RtcwGait::kSwim));  // he dives for what lies there
+  CHECK(goes(over, WayGait::swim) && over.steps.back().at.z > 70);  // afloat
+  CHECK(dry.way({450, 0, 24}).found && !goes(dry.way({450, 0, 24}), WayGait::swim));
+  CHECK(goes(wet.way({450, 0, 24}), WayGait::swim));  // he dives for what lies there
 }
 
 TEST(a_side_step_is_taken_over_floor_alone) {
@@ -544,7 +545,7 @@ TEST(shut_off_he_comes_to_the_place_that_unlocks_the_door) {
   Passage p(R"( "key" "-1" "wait" "-1" "targetname" "gate")",
             R"({"classname" "target_lock" "targetname" "free" "target" "gate" "key" "0"})"
             R"({"classname" "trigger_once" "model" "*8" "target" "free"})");
-  CHECK(p.way(kTop).empty());
+  CHECK(!p.way(kTop).found);
   sv::RtcwTester t;
   t.plan = kUp;
   p.play(t, 60'000);
