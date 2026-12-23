@@ -27,11 +27,26 @@ fn finite3(c: vec3f) -> bool {
   return all((bitcast<vec3u>(c) & e) != e);
 }
 
-// The 13-tap downsample's five boxes, the centre one first, put together: the centre 2x2 box at half
-// the weight and the four corner boxes at an eighth each. `karis`: each box weighed by 1 / (1 +
+// The 13-tap downsample at `uv` (a texel of the source is `t`): the centre 2x2 box at half the
+// weight and the four corner boxes at an eighth each. `karis`: each box weighed by 1 / (1 +
 // its brightness), so one bright texel cannot dominate.
-fn weigh_boxes(centre: vec3f, c0: vec3f, c1: vec3f, c2: vec3f, c3: vec3f, karis: bool) -> vec3f {
-  var boxes = array<vec3f, 5>(centre, c0, c1, c2, c3);
+fn down13(uv: vec2f, t: vec2f, karis: bool) -> vec3f {
+  let a = tap(uv + t * vec2f(-2.0, -2.0));
+  let b = tap(uv + t * vec2f(0.0, -2.0));
+  let c = tap(uv + t * vec2f(2.0, -2.0));
+  let d = tap(uv + t * vec2f(-2.0, 0.0));
+  let e = tap(uv);
+  let f = tap(uv + t * vec2f(2.0, 0.0));
+  let g = tap(uv + t * vec2f(-2.0, 2.0));
+  let h = tap(uv + t * vec2f(0.0, 2.0));
+  let i = tap(uv + t * vec2f(2.0, 2.0));
+  let j = tap(uv + t * vec2f(-1.0, -1.0));
+  let k = tap(uv + t * vec2f(1.0, -1.0));
+  let l = tap(uv + t * vec2f(-1.0, 1.0));
+  let m = tap(uv + t * vec2f(1.0, 1.0));
+  var boxes = array<vec3f, 5>((j + k + l + m) * 0.25, (a + b + d + e) * 0.25,
+                              (b + c + e + f) * 0.25, (d + e + g + h) * 0.25,
+                              (e + f + h + i) * 0.25);
   let weights = array<f32, 5>(0.5, 0.125, 0.125, 0.125, 0.125);
   var sum = vec3f(0.0);
   var total = 0.0;
@@ -49,25 +64,6 @@ fn weigh_boxes(centre: vec3f, c0: vec3f, c1: vec3f, c2: vec3f, c3: vec3f, karis:
     total += w;
   }
   return select(vec3f(0.0), sum / total, total > 0.0);
-}
-
-// The 13 taps at `uv` (a texel of the source is `t`), for a level of any size.
-fn down13(uv: vec2f, t: vec2f, karis: bool) -> vec3f {
-  let a = tap(uv + t * vec2f(-2.0, -2.0));
-  let b = tap(uv + t * vec2f(0.0, -2.0));
-  let c = tap(uv + t * vec2f(2.0, -2.0));
-  let d = tap(uv + t * vec2f(-2.0, 0.0));
-  let e = tap(uv);
-  let f = tap(uv + t * vec2f(2.0, 0.0));
-  let g = tap(uv + t * vec2f(-2.0, 2.0));
-  let h = tap(uv + t * vec2f(0.0, 2.0));
-  let i = tap(uv + t * vec2f(2.0, 2.0));
-  let j = tap(uv + t * vec2f(-1.0, -1.0));
-  let k = tap(uv + t * vec2f(1.0, -1.0));
-  let l = tap(uv + t * vec2f(-1.0, 1.0));
-  let m = tap(uv + t * vec2f(1.0, 1.0));
-  return weigh_boxes((j + k + l + m) * 0.25, (a + b + d + e) * 0.25, (b + c + e + f) * 0.25,
-                     (d + e + g + h) * 0.25, (e + f + h + i) * 0.25, karis);
 }
 
 fn downsample(id: vec2u, karis: bool) {
