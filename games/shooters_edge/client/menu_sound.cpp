@@ -115,25 +115,24 @@ bool MenuSounds::sounding() const {
 
 namespace shooters_edge::client {
 
+std::string typed_sound_name(std::string name) {
+  if (name.starts_with("sound/")) name.erase(0, 6);
+  if (name.find('.') == std::string::npos) name += ".wav";
+  return name;
+}
+
 void add_local_sound_commands(ge::console::Console& con, MenuSounds& sounds,
                               const GameAdapter& game, const SearchPath& files,
                               ge::audio::Synth& synth, int music_bus) {
-  // A sound's name as typed: `.wav` added when it has no extension, and the folder every sound is
-  // in left out when it was typed too (Quake III's players name the whole path).
-  const auto named = [](std::string name) {
-    if (name.starts_with("sound/")) name.erase(0, 6);
-    if (name.find('.') == std::string::npos) name += ".wav";
-    return name;
-  };
   // play and playvol: each sound once, centred, at its volume (play's 1).
-  const auto play = [&sounds, &game, &files, named](ge::console::Console& c,
-                                                    const ge::console::Args& a, bool with_volume) {
+  const auto play = [&sounds, &game, &files](ge::console::Console& c, const ge::console::Args& a,
+                                             bool with_volume) {
     if (a.size() < 2) {
       c.print("Usage: " + a[0] + (with_volume ? " <sound> <volume> [...]" : " <sound> [...]"));
       return;
     }
     for (size_t i = 1; i < a.size(); i += with_volume ? 2 : 1) {
-      const std::string name = named(a[i]);
+      const std::string name = typed_sound_name(a[i]);
       double volume = 1;
       if (with_volume && i + 1 < a.size()) volume = std::atof(a[i + 1].c_str());
       if (!sounds.play_named(name, game, files, static_cast<float>(volume), false))

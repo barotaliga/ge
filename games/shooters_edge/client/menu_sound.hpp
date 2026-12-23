@@ -89,8 +89,13 @@ class MenuSounds {
   MenuSoundStats stats_;
 };
 
-// The console's local sounds: `play <sound> [...]` and `playvol <sound> <volume> [...]` (`.wav`
-// added to a name without an extension, a leading `sound/` taken off; "Couldn't load sound/<name>"
+// A sound's name as a player types it: `.wav` added when it has no extension, and the folder every
+// sound is in left out when it was typed too (`sound/items/quaddamage.wav`, as Quake III's players
+// name one).
+std::string typed_sound_name(std::string name);
+
+// The console's local sounds: `play <sound> [...]` and `playvol <sound> <volume> [...]` (named by
+// `typed_sound_name`; "Couldn't load sound/<name>"
 // for one the packs lack) heard through `sounds`, and `stopsound`, every sampled sound on `synth`
 // stopped but the music's bus.
 void add_local_sound_commands(ge::console::Console& con, MenuSounds& sounds,
