@@ -1603,7 +1603,8 @@ maps, not held to it yet) while `r_living` is -1; what the player sets wins (`li
   flame is without blue, and an even yellow turned a violet wall olive); Quake II's are also raised
   to look as bright as their brightest channel, as its renderer showed them.
 - **Curved walls** have a sheet a triangle, which a shared vertex cannot say, so they are drawn after
-  the flat ones from vertices of their own.
+  the flat ones from vertices of their own. So is a flat wall whose corners were rounded off its
+  plane: its triangles lie on two sheets, and drawn by one of them the other part would be black.
 - **What it replaces.** While it lights the map the lightmaps, the rebake, the figures' own shadow
   pass, the lamps' shadow maps and the ambient occlusion are not run. Liquids and what shines by itself
   keep their light.
