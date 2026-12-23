@@ -610,7 +610,7 @@ void place_water_sheets(gpu::Device& device, Water& water, const FrameView& view
     put(b.sheet, {s.centre[0], s.centre[1], double(at) * kSheetLayers, own ? 1.0 : 0.0});
     put(b.cells, {kSheetFine, s.wide, kSheetRipple[0], kSheetRipple[1]});
     std::copy(std::begin(s.sea), std::begin(s.sea) + 3, std::begin(b.chop));
-    b.chop[3] = s.apart ? 1 : 0;
+    b.chop[3] = s.apart ? 1.0f : 0.0f;
     std::copy(std::begin(s.sea) + 4, std::begin(s.sea) + 7, std::begin(b.wind));
     // The net's light: the sun's own share is worked out a pixel; a room's lamp is a share of it.
     const bool sun = s.key[3] < 0.01f;
