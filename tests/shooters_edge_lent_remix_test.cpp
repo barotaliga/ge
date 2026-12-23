@@ -7,6 +7,7 @@
 // ge:summary Tests lent weapons and items in Quake's slots and rules (cr_items rtcw)
 // ge:keywords test lent-remix lent_remix lent-things cr_items rtcw arsenal_by_row slot-mapping
 // ge:skill shooter classic testing
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <memory>
@@ -232,7 +233,8 @@ TEST(lent_things_need_a_module_that_lends) {
   CHECK(asks);
 }
 
-// Held for three seconds under either rules, each weapon spends what the lent clock and cost make.
+// Held for three seconds under either rules, each weapon spends what the lent clock and cost make
+// (a twentieth less for one faster than four server frames: a shot waits for a frame).
 TEST(lent_weapons_fire_at_their_pace_under_both_rules) {
   for (const bool quake : {false, true}) {
     std::unique_ptr<Stage> d = stage(quake);
@@ -248,7 +250,7 @@ TEST(lent_weapons_fire_at_their_pace_under_both_rules) {
       while (d->s->sv.time - began < 3 - 1e-6) tick(*d, sh::kButtonAttack);
       const double shots = static_cast<double>(200 - d->num(0, field)) / a.cost;
       const double due = 3 / static_cast<double>(a.refire_s);
-      CHECK_MSG(shots >= due - 1.01 && shots <= due + 1.01,
+      CHECK_MSG(shots >= due - std::max(1.01, due * 0.05) && shots <= due + 1.01,
                 std::string(a.name) + (quake ? " (Quake's rules)" : "") + " fired " +
                     std::to_string(shots) + " times, due " + std::to_string(due));
       rest(*d, 300);
@@ -322,6 +324,8 @@ TEST(lent_items_give_their_amounts_up_to_their_limits) {
       on(thing);
       left(thing, std::lround(d->num(0, ammo_field(*d, kind))), want);
     };
+    for (const pf::Ammo k : {pf::Ammo::shells, pf::Ammo::nails, pf::Ammo::rockets, pf::Ammo::cells})
+      d->num(0, ammo_field(*d, k)) = 0;  // the hall's 200 is past the lent limits
     box(6, pf::Ammo::shells, 10, 42);
     box(10, pf::Ammo::nails, 200, 220);
     box(8, pf::Ammo::rockets, 1, 5);
