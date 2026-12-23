@@ -69,6 +69,23 @@ TEST(trace_occluded) {
   CHECK(!occluded(bvh, r));
 }
 
+// A triangle that stops no light is met by no ray, and the others keep their numbers.
+TEST(trace_passes_open_triangles) {
+  Scene s;
+  for (const double y : {2.0, 1.0}) {
+    const double slab[4][3] = {{-1, y, -1}, {-1, y, 1}, {1, y, 1}, {1, y, -1}};
+    add_quad(s, slab, 0);
+  }
+  const Ray down = ray(0.5f, 3, 0.25f, 0, -1, 0);
+  CHECK(closest_hit(build_bvh(s), down).tri < 2);
+  s.tri_open = {1, 1};
+  const Hit h = closest_hit(build_bvh(s), down);
+  CHECK(h.tri == 2 || h.tri == 3);
+  CHECK(std::fabs(h.t - 2) < 1e-5f);
+  s.tri_open = {1, 1, 1, 1};
+  CHECK(!occluded(build_bvh(s), down));
+}
+
 // Five hundred random triangles: the BVH's nearest hit is brute force's for a thousand rays.
 TEST(trace_matches_brute_force) {
   Scene s;

@@ -36,6 +36,8 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "console/console.hpp"
+#include "core/libm/libm.hpp"
+#include "core/math.hpp"
 #include "core/num_text.hpp"
 #include "gen3/demo_file.hpp"
 #include "gen3/tv.hpp"
@@ -210,14 +212,16 @@ class Hands {
   static constexpr int kStuck = 20;  // steps on one spot
 
   static float apart(const Player& me, const std::array<float, 3>& to) {
-    return std::hypot(to[0] - me.origin[0], to[1] - me.origin[1], to[2] - me.origin[2]);
+    return float(
+        ge::core::hypot3(to[0] - me.origin[0], to[1] - me.origin[1], to[2] - me.origin[2]));
   }
 
   static void look(const Player& me, const std::array<float, 3>& at, cn::RtcwCommand& c) {
     constexpr float kTurn = 65536.f / 360, kDegrees = 180 / std::numbers::pi_v<float>;
     const float x = at[0] - me.origin[0], y = at[1] - me.origin[1], z = at[2] - me.origin[2];
-    const float flat = std::hypot(x, y);
-    const float turn[2] = {-std::atan2(z, flat) * kDegrees, std::atan2(y, x) * kDegrees};
+    const float flat = float(ge::core::hypot(x, y));
+    const float turn[2] = {float(-ge::core::libm::atan2(z, flat)) * kDegrees,
+                           float(ge::core::libm::atan2(y, x)) * kDegrees};
     for (int i = 0; i < 2; ++i)
       c.angles[i] = (int32_t(std::lround(turn[i] * kTurn)) - me.delta_angles[i]) & 0xffff;
   }
@@ -248,7 +252,7 @@ class Hands {
   }
 
   static float gap(const std::array<float, 3>& a, const std::array<float, 3>& b) {
-    return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    return float(ge::core::hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
   }
 
   br::BrushTracer tracer_;

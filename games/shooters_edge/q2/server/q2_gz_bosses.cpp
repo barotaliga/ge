@@ -185,6 +185,7 @@ void widow2_dies(Q2Server& s, Q2Monster& m) {
     e.mins = {-70, -70, 0};
     e.maxs = {70, 70, 80};
     e.box = true;
+    m.falling = false;
   }
 }
 
