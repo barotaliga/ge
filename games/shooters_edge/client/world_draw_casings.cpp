@@ -53,10 +53,10 @@ void light_case(WorldDraw& f, gr::CasingFlight& flight) {
     light_under(f, thrown, near);
     for (int k = 0; k < 3; ++k) rgb[k] = std::max(rgb[k], (rgb[k] + 2 * near[k]) / 3);
   }
-  constexpr float kBrass[3] = {0.5f, 0.4f, 0.2f};
+  constexpr float kBrassColour[3] = {0.5f, 0.4f, 0.2f};
   const bool living = lit_living(f);
   for (int k = 0; k < 3; ++k) flight.record.light[k] = living ? rgb[k] : 2 * rgb[k];
-  if (!living) as_faces_lit(f, kBrass, flight.record.light);
+  if (!living) as_faces_lit(f, kBrassColour, flight.record.light);
   // Never less than a figure is lit by at the least: a case is seen against walls lit from
   // elsewhere, and brass in the dark is a shape cut out of them.
   const float* lit = flight.record.light;

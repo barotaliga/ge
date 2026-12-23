@@ -227,3 +227,33 @@ TEST(a_plate_in_the_floor_is_not_run_past) {
   CHECK(ahead(0) > 0);
   CHECK(ahead(400) < 0);  // his run carries him over it: he brakes
 }
+
+// hangar2: every flip up the shaft was pressed with the launcher still coming up in his hands, and
+// no rocket left it.
+TEST(a_launcher_on_its_way_up_is_not_ready_for_a_rocket_jump) {
+  const sb::BotWeapon guns[] = {
+      {.bit = 1, .number = 3, .name = "ssg", .ammo = 0},
+      {.bit = 2, .number = 7, .name = "rl", .ammo = 1, .refire_s = 0.8f, .raise_s = 0.6f}};
+  sb::BotArsenal arsenal;
+  arsenal.weapons = guns;
+  arsenal.launcher = 2;
+  auto f = std::make_unique<sb::Fighter>();
+  f->arsenal = &arsenal;
+  f->features.set(sb::Feature::rjready, true);
+  sb::Stats st;
+  st.arsenal = &arsenal;
+  st.items = 3;
+  st.ammo[1] = 5;
+  st.weapon = 1;
+  CHECK(!sb::launcher_up(*f, st, 9));
+  sb::weapon_rhythm(*f, st, guns[0], 9);
+  st.weapon = 2;
+  CHECK(!sb::launcher_up(*f, st, 10));  // just come to hand
+  CHECK(!sb::weapon_rhythm(*f, st, guns[1], 10));
+  CHECK(!sb::launcher_up(*f, st, 10.3));
+  CHECK(sb::launcher_up(*f, st, 10.61));
+  st.ammo[1] = 4;
+  CHECK(sb::weapon_rhythm(*f, st, guns[1], 11));  // a rocket gone: its refire
+  CHECK(!sb::launcher_up(*f, st, 11.5));
+  CHECK(sb::launcher_up(*f, st, 11.81));
+}

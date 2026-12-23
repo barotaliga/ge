@@ -305,7 +305,10 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
     g.counts.columns++;
   }
   if (nav_stopped(set)) return;
-  nav_merge_pockets(world, g.cols, g.rows, pockets, col_floors);
+  // The squeezes (below) fill in what lies between two pockets of one corridor; without them the
+  // pockets stand a column apart themselves.
+  nav_merge_pockets(world, g.cols, g.rows, pockets, col_floors,
+                    set.squeeze ? 0 : 0.75f * set.spacing);
   // TREADS: a stair's tread narrower than the grid falls between two columns' samples, and the
   // nav sees the stair as one riser too high to jump. Between two neighbouring columns' floors
   // more than a step and at most two jumps apart in height, the floor is sampled every

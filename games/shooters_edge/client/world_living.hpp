@@ -1,6 +1,7 @@
 // THE MAP'S LIVING LIGHT IN THE WINDOW (r_living, brush/app/bsp_living.hpp): the map's lamps found
 // as the map's own game lit it, their light worked out on a thread of its own beside the load (the
-// map drawn by its painted light until it is ready), then handed to the world's renderer.
+// map drawn by its painted light until it is ready), then handed to the world's renderer. On a
+// map's first visit a rough light comes first, in about a tenth of the time.
 //
 // ge:summary The window's living light: a map's lamps read, their light worked out beside the load
 // ge:keywords r_living r_living_mood living-light start_living step_living world-draw lamps
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <future>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 
@@ -69,6 +71,10 @@ struct Living {
   // A 46 map's (living_materials), a 38 map's (living_skies). Read by `job`, so it stands before
   // it: it goes after it.
   std::optional<ge::brush::MaterialLights> lights;
+  // The light a map met for the first time shows until the whole one is there (LivingDraft): left
+  // here by `job`, taken once by the window.
+  std::mutex draft_lock;
+  std::shared_ptr<const ge::brush::LivingLight> draft;
   std::future<std::shared_ptr<const ge::brush::LivingLight>> job;  // reads the scene until it ends
   double mood = -1;    // the r_living_mood the light (or the job) was asked for at; -1 none
   bool unlit = false;  // no lamp the light can be made from, or no making it here: said once
@@ -92,9 +98,10 @@ ge::brush::MaterialLights living_skies(const ge::brush::Map& map,
 // fails (no thread, no memory) leaves the map its painted light.
 void start_living(Living& living, const ge::brush::app::Scene& scene, const LivingLook& look);
 // A frame's part: the work begun when `options.living` asks for it and it was not (or for another
-// mood), the light handed to `bsp` once it is ready, and the old light's passes taken off `options`
-// while it lights the map, which `look` says how brightly to show. Until it does `options.living`
-// is put off, so the walls and the figures alike have the painted light with all its shadows.
+// mood), the light handed to `bsp` once it is ready (the rough one before it), and the old light's
+// passes taken off `options` while it lights the map, which `look` says how brightly to show. Until
+// it does `options.living` is put off, so the walls and the figures alike have the painted light
+// with all its shadows.
 void step_living(ge::gpu::Device& device, Living& living, ge::brush::app::BspDraw& bsp,
                  const ge::brush::app::Scene& scene, const LivingLook& look,
                  ge::brush::app::Options& options);

@@ -2,7 +2,7 @@
 // on the tile repeats with its flow; looks that ask for the same crust share a lake; and on a
 // device a pool draws with no GPU error and no pipeline after the load, a frame prepared and never
 // encoded loses nothing, its picture moves by itself, a blow lights it up where it struck, and an
-// eye inside it sees hot melt all round.
+// eye inside it sees hot melt all round; a puddle lies flat.
 //
 // ge:summary Test: lava on the GPU: the shared lakes, the moving surface, a blow, the inside view
 // ge:keywords test render lava lake lava_offset touch_lava_body crust rafts gpu eye_under
@@ -163,4 +163,52 @@ TEST(the_air_over_a_pool_leaves_the_pool_beside_it) {
     }
   CHECK_MSG(most < 6, "the far pool changed by " + std::to_string(most) +
                           ": see meets_melt in render/liquid.wgsl and list_others in liquid.cpp");
+}
+
+// A puddle lies flat under a blow that heaves the melt: an eye 2 cm over it sees none of it above
+// its own height. Heaved, all but its outermost quads rise, and those stand as a dark step round
+// it.
+TEST(a_puddle_lies_flat) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  const uint8_t rock[3] = {58, 54, 52};
+  ls::Scene s;
+  CHECK(ls::make_scene(d, s, rock, kW, kH));
+  r::LiquidLook look = *r::find_liquid_look("lava");
+  look.lava.shimmer = 0;
+  s.liquids.fumes = false;
+  gw::Body puddle = ls::pit_world("lava", 0).bodies[0];
+  puddle.box[0] = ls::kPitX - 0.225;
+  puddle.box[1] = ls::kPitZ;
+  puddle.box[2] = ls::kPitX + 0.225;
+  puddle.box[3] = ls::kPitZ + 0.45;
+  const int body = r::add_liquid_body(d, s.liquids, puddle, look);
+  const auto frame = [&](double t) {
+    r::FrameView v =
+        ls::view_at(ls::kPitX, ls::kLevel + 0.02, ls::kPitZ - 0.12, 0, 0, -0.4, 2.4, t);
+    v.adapt_cd = r::adapt_for(look, 1.5);
+    return ls::draw(d, s, v);
+  };
+  // One blow lays the melt bare, so that it glows; the next, past the puddle's far edge so that its
+  // own drops stay out of the picture, heaves it.
+  double t = 4;
+  const auto strike = [&](double past, double radius) {
+    r::touch_lava_body(s.liquids, body,
+                       {.x = ls::kPitX, .z = ls::kPitZ + past, .radius = radius, .hit = true});
+  };
+  frame(t);
+  strike(0.2, 1.0);
+  for (int k = 0; k < 40; ++k) frame(t += 0.05);
+  strike(0.7, 0.3);
+  int above = 0, below = 0;
+  for (int k = 0; k < 8; ++k) {
+    const ge::lab::Picture p = frame(t += 0.05);
+    for (size_t y = 0; y < kH; ++y)
+      for (size_t x = 0; x < kW; ++x)
+        if (p.rgba[(y * kW + x) * 4] > 90) (y < kH / 2 ? above : below) += 1;
+  }
+  CHECK_MSG(below > 200, "the puddle is not in the picture: " + std::to_string(below));
+  CHECK_MSG(above == 0, "the puddle stands " + std::to_string(above) +
+                            " pixels over its level: see kPuddle in render/lava.wgsl");
 }

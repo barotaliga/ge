@@ -690,6 +690,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.body = l.body;
   if (l.body.on && out.has_self) out.models.push_back(own_body_figure(out.self, l.body));
   step_fx_effects(l, s, t, out);
+  step_fx_fire(l, s, t, dt, out);
   step_fx_lights(l, s, t, dt, out);
   thread_local std::vector<SignedPlayer> signed_players;
   signed_players = l.signed_players;
