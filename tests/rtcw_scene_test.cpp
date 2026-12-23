@@ -13,6 +13,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -429,4 +430,40 @@ TEST(a_breakable_that_goes_says_what_of_and_whose_picture) {
   const cl::RtcwSceneHit& h = s.hits[0];
   CHECK(h.kind == cl::RtcwHitKind::kApart && h.at[0] == 33);
   CHECK(h.stuff == 2 && h.mass == 75 && h.wears == 1 && !h.light);
+}
+
+TEST(a_carrier_of_either_sides_documents_is_told_in_a_match_alone) {
+  for (const gc::RtcwRelease release : {gc::RtcwRelease::kMulti, gc::RtcwRelease::kSingle}) {
+    const bool match = release == gc::RtcwRelease::kMulti;
+    std::vector<std::string> texts(2048);
+    texts[size_t(match ? gc::rtcw_mp_text(544) : 544)] =
+        "n\\one\\t\\1\\model\\multi\\head\\redsoldier1";
+    const cl::RtcwSceneBook book = cl::rtcw_scene_book(texts, release, 1);
+    for (const int32_t held : {12, 13, 5}) {
+      gc::RtcwEntityState one = told(0, match ? gc::rtcw_mp_type(1) : 1);
+      one.powerups = 1 << held;
+      const std::vector<gc::RtcwEntityState> all{one};
+      cl::RtcwSceneIn in;
+      in.entities = all;
+      in.wire = match;
+      cl::RtcwScene s;
+      cl::rtcw_scene(book, in, &s);
+      CHECK(s.figures.size() == size_t{1});
+      for (const cl::RtcwSceneFigure& f : s.figures) CHECK(f.carries == (match && held != 5));
+    }
+  }
+}
+
+TEST(a_figure_tells_since_when_it_burns_and_until_when) {
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
+  gc::RtcwEntityState guard = told(3, 1), dead_alight = told(4, 1);
+  guard.client = 3, dead_alight.client = 4;
+  guard.fire_start = 400, guard.fire_end = 5000;
+  dead_alight.ai_character = int32_t(gc::RtcwCastCharacter::kZombie), dead_alight.frame = 1;
+  const cl::RtcwScene s = drawn(book, {guard, dead_alight});
+  CHECK(s.figures.size() == size_t{2});
+  if (s.figures.size() != 2) return;
+  CHECK(s.figures[0].fire_from_ms == 400 && s.figures[0].fire_until_ms == 5000);
+  CHECK(s.figures[1].alight == 1 && s.figures[1].fire_from_ms == 0);
+  CHECK(s.figures[1].fire_until_ms == 0);  // for good
 }

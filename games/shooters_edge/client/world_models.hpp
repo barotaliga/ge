@@ -62,6 +62,7 @@
 #include "render/xray.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/enhance/hologram.hpp"
+#include "shooters_edge/client/figure_box.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -677,22 +678,18 @@ void shadow_casters(const WorldModels& m, std::span<const Placed> placed, const 
                     const ge::render::FrameView& view, std::vector<float>& out,
                     std::vector<ge::brush::app::CasterBox>& boxes);
 
-// THE FIGURES IN THE WATER (world_extras.hpp's wade_extras): the box (world m) of each alias model
-// of `placed` and of `self` (the first-person player, never drawn) as prepare_models poses it at
-// `time_s` (a limp body where it lies), with its entity number, for those whose origin `near`
-// keeps (`near(ctx, origin)`, world m: by a water body); into `out` (cleared).
-struct FigureBox {
-  int entity = 0;
-  bool player = false;  // the players' own figure (a person, his weight and his strokes)
-  float lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
-};
+// THE FIGURES IN THE LIQUIDS (world_extras.hpp's swim_extras and acid_extras): the box
+// (figure_box.hpp, world m) of each alias model of `placed` and of `self` (the first-person player,
+// never drawn) as prepare_models poses it at `time_s` (a limp body where it lies), with its entity
+// number, for those whose origin `near` keeps (`near(ctx, origin)`, world m: by a liquid), and of
+// the pieces torn from a body (r_gore); into `out` (cleared).
 void figure_boxes(const WorldModels& m, std::span<const Placed> placed, const Placed* self,
                   double time_s, bool (*near)(const void* ctx, const double at[3]), const void* ctx,
                   std::vector<FigureBox>& out);
-// The eye's own player when `out` has no box of him (a game that draws its own figures, a demo's
+// The eye's own player when `out` has no box of him (`own` his entity, 0 unknown: a demo's
 // player, no figure for him): the classic player's box round the eye, appended when `near` keeps
 // the eye. None from above (the live map's dive).
-void own_figure(const Placed* self, const ge::render::FrameView& view, bool from_above,
+void own_figure(const Placed* self, int own, const ge::render::FrameView& view, bool from_above,
                 bool (*near)(const void* ctx, const double at[3]), const void* ctx,
                 std::vector<FigureBox>& out);
 

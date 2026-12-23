@@ -117,6 +117,8 @@ struct RtcwMatchTold {
   std::vector<RtcwSaidLine> chat, notices;           // oldest first
   int32_t complaint_until = 0, complaint_about = 0;  // a client, or below 0 an answer
   int32_t centre_rank = 0;                           // the middle message's
+  std::string killed_by;                             // who last killed the player
+  int32_t killed_at = 0;                             // and when
   std::array<RtcwSpoke, kRtcwMatchPlayers> spoke{};  // by client
 };
 

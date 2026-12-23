@@ -117,6 +117,9 @@ struct RtcwSceneFigure {
   // The walking dead that breathe fire: how hard, 0 not at all; `burning` or only its pilot flame.
   float fire = 0;
   float alight = 0;  // flames all over it, 0 none .. 1
+  // When it caught fire and will be out; `fire_until_ms` 0: it burns for good.
+  int32_t fire_from_ms = 0, fire_until_ms = 0;
+  bool carries = false;  // a match's: a side's documents, seen over its head
   int32_t team = 0;
   float girth = 0;  // how wide against a common body; 0: nothing bumps into it
   bool stands = false;
