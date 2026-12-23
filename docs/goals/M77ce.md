@@ -23,8 +23,7 @@ Test: `tests/rtcw_match_gate_test.cpp`.
 `dmflags`, `g_fastres`, `g_altStopwatchMode`, `pmove_fixed` and `pmove_msec`; lag compensation
 (`g_antilag`, `rtcw/server/rtcw_match_past.hpp`: bodies put back to where the shooter saw them, nobody
 hit behind a wall); the dead look toward the nearest medic; flags held with the use key; a map's
-`target_script_trigger` and `target_score`, and its script told that a thing was used. A blast takes
-all its harm from walls and things (the campaign's easing by skill reached them before).
+`target_script_trigger` and `target_score`, and its script told that a thing was used.
 Tests: `tests/rtcw_match_ways_test.cpp`, `tests/rtcw_match_flags_test.cpp`,
 `tests/rtcw_match_script_test.cpp`.
 
@@ -33,6 +32,5 @@ thing that happens (`rtcw/server/rtcw_match_log.hpp`); `g_scriptDebug` prints ea
 script; `g_smoothClients` sends the others with their speed and a client glides them between frames.
 Tests: `tests/rtcw_match_log_test.cpp`, `tests/rtcw_match_dedicated_test.cpp`.
 
-What is left in the ledgers: the rows of rank 3; the map's kinds of match (M77cj); the flamethrower
-(M77ck); the words of the network's ends and the bots' setting, which are the kit's. What other games
+What is left in the ledgers: the rows of rank 3; the map's kinds of match (M77cj); the words of the network's ends and the bots' setting, which are the kit's. What other games
 could use of this: M77dr, M77ds and M77dt.

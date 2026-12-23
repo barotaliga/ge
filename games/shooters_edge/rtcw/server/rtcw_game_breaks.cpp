@@ -204,6 +204,13 @@ bool rtcw_is_broken(const RtcwGameRules& r, int32_t entity) {
   });
 }
 
+bool rtcw_break_nearly(const RtcwGameRules& r, int32_t entity, int32_t damage) {
+  return std::ranges::any_of(r.breaks.all, [&](const RtcwBreakable& b) {
+    const bool broken = b.state == RtcwBreakState::kBroken;
+    return b.entity == entity && (broken || (!b.tough && b.health <= damage));
+  });
+}
+
 bool rtcw_break_frail(const RtcwGameRules& r, int32_t entity) {
   const bool breakable =
       std::any_of(r.breaks.all.begin(), r.breaks.all.end(), [&](const RtcwBreakable& b) {

@@ -65,6 +65,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_devices.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_dressing.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_fires.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_furniture.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
@@ -248,6 +249,9 @@ struct RtcwGameRules {
   // campaign fills `campaign.cast_commands`; the frame runs them through the player's move).
   std::array<gc::RtcwMoveKeep, kRtcwGameClients> cast_keep{};
   std::array<gc::RtcwCommand, kRtcwGameClients> cast_last{};
+  // How unsteady each player's aim was as its last move began: a shot goes by this, its own kick
+  // unsettles only the next.
+  std::array<int32_t, kRtcwGameClients> aim_was{};
   // The campaign's cast each slot's move state belongs to: a slot seated anew starts afresh.
   std::array<int32_t, kRtcwGameClients> cast_owner = [] {
     std::array<int32_t, kRtcwGameClients> none{};
@@ -273,7 +277,8 @@ struct RtcwGameRules {
   // Single player: what each client's body took this frame, and the events told at places.
   std::array<RtcwWounds, kRtcwGameClients> wounds{};
   std::array<RtcwPeril, kRtcwGameClients> perils{};  // single player: fire, air and depth
-  std::vector<RtcwCrush> crushed;                    // single player: by the movers of this frame
+  RtcwFires fires;                 // single player: the flames in the air and whom they met
+  std::vector<RtcwCrush> crushed;  // single player: by the movers of this frame
   std::vector<RtcwTold> told;
   std::vector<int32_t> speaking;  // things that are no body and said something, until hushed
   std::vector<RtcwMissileInAir> missiles;  // single player: the charges thrown and launched

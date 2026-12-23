@@ -16,6 +16,7 @@
 #include "gen3/path.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
@@ -261,21 +262,12 @@ void add_model(Told& t, int32_t model, const g3::FigureAxes& axes, bool frames, 
   t.out.models.push_back(m);
 }
 
-// The dead that burn breathe fire in short bursts, or for as long as they are told to.
+// The dead that burn breathe fire.
 void breathe_fire(const Told& t, RtcwSceneFigure& f) {
-  constexpr int32_t kBurnsWithin = 1, kBreathesOut = 0x10000, kTakesIn = 500;
-  if (f.character != static_cast<int32_t>(gc::RtcwCastCharacter::kZombie) || f.dead ||
-      t.s.frame != kBurnsWithin)
-    return;
-  const int32_t now = t.in.time_ms;
-  if (t.s.time >= now) {
-    constexpr int32_t kEvery = 1000, kBurst = 200;
-    f.burning = (now + t.s.number * 100) % kEvery <= kBurst;
-    f.fire = f.burning ? 0.4f : 0.1f;
-  } else if ((t.s.flags & kBreathesOut) != 0 && now - t.s.effect_times[2] >= kTakesIn) {
-    f.burning = true;
-    f.fire = 0.3f;
-  }
+  if (f.character != static_cast<int32_t>(gc::RtcwCastCharacter::kZombie) || f.dead) return;
+  const gc::RtcwBreath breath = gc::rtcw_zombie_breath(t.s, t.in.time_ms);
+  f.burning = breath.burns;
+  f.fire = breath.force;
 }
 
 // Zombies and Helga call spirits.
@@ -436,17 +428,9 @@ void add_coil(Told& t) {
 }
 
 void add_flame(Told& t) {
-  constexpr int32_t kBurns = 0x100;
-  const bool trap = t.type == Type::kFireTrap;
-  if (trap && (t.s.flags & kBurns) == 0) return;
-  RtcwSceneFlame& f = t.out.flames.emplace_back();
-  f.entity = t.s.number;
-  std::copy_n(trap ? t.s.origin : t.s.pos.base, 3, f.origin);
-  std::copy_n(trap ? t.s.apos.base : t.angles, 3, f.angles);
-  if (trap) f.force = 0.6f;
-  // An emitter hung on a tag is told its turns in the tag's own order.
-  else
-    std::swap(f.angles[0], f.angles[1]);
+  gc::RtcwNozzle n;
+  if (gc::rtcw_level_fire(t.s, {t.angles[0], t.angles[1], t.angles[2]}, n))
+    t.out.flames.push_back(n);
 }
 
 // What is broken sparks along its angles, read as if they were a way.
@@ -515,6 +499,11 @@ void add_flight(Told& t) {
   } else {
     return;
   }
+  // The campaign's leave no bubbles.
+  if (!single && f.trail == RtcwTrailKind::kRibbon)
+    f.bubble = 2;
+  else if (!single && f.trail != RtcwTrailKind::kDye && !f.charge)
+    f.bubble = 3;
   f.entity = t.s.number;
   f.path = path_of(t.s.pos);
   f.weave = static_cast<float>(t.s.density);

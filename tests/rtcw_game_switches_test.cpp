@@ -84,6 +84,20 @@ TEST(a_counter_fires_at_its_last_and_never_again) {
   CHECK(!t.there(2));
 }
 
+// What goes off while the level settles, nobody in it yet, is no news to the player's script.
+TEST(the_player_is_told_of_nothing_before_he_plays) {
+  Hall t({{R"("classname" "target_script_trigger" "targetname" "a" "ainame" "player"
+              "target" "alarm")"}});
+  const sv::RtcwSeatState playing = t.r->seats[0].state;
+  t.r->campaign.calls.clear();
+  t.r->seats[0].state = sv::RtcwSeatState::kConnected;
+  t.use("a", -1);
+  CHECK(t.r->campaign.calls.empty());
+  t.r->seats[0].state = playing;
+  t.use("a", -1);
+  CHECK(t.r->campaign.calls.size() == 1);
+}
+
 TEST(a_kill_takes_what_it_names_and_itself_with_it) {
   Hall t({{R"("classname" "target_kill" "targetname" "wall" "target" "wall")"}, kWall, kWall});
   t.use("wall");
