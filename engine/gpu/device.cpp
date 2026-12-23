@@ -10,6 +10,7 @@
 // ge:test tests/gpu_device_test.cpp
 #include "gpu/device.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -321,6 +322,8 @@ std::unique_ptr<Device> create_device(const DeviceOptions& options) {
       out::info("gpu: the largest storage binding held to " + mib + " MiB (GE_GPU_STORAGE_MIB)");
     }
   }
+  dev->limits.maxStorageBuffersPerShaderStage =
+      std::min(dev->limits.maxStorageBuffersPerShaderStage, kStorageBuffersAStage);
   desc.requiredLimits = default_limits ? nullptr : &dev->limits;
   Device* self = dev.get();
   desc.SetUncapturedErrorCallback(

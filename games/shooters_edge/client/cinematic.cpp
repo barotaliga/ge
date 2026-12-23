@@ -135,6 +135,14 @@ bool open_next(Cinematic& c, const SearchPath& files, ge::audio::Synth& synth, d
 
 }  // namespace
 
+Cinematic cinematic_put_away(Cinematic&& c) {
+  Cinematic rest;
+  rest.left_sound = std::move(c.left_sound), rest.right_sound = std::move(c.right_sound);
+  rest.left_id = c.left_id, rest.right_id = c.right_id;
+  rest.retired = std::move(c.retired);
+  return rest;
+}
+
 void cinematic_start(Cinematic& c, const std::string& files) {
   c.left = c.left.empty() ? files : c.left + "+" + files;
 }

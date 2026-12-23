@@ -132,6 +132,9 @@ TEST(customize_controls_shows_the_binds_and_binds_the_next_key) {
   CHECK(!g.waiting_key());
   CHECK(w.con.binds().get(ge::console::BindMode::game, "mouse2") == "+jump");
   CHECK(item(g.main(), "controls", "c5")->choices[0] == "MOUSE2");  // "MOUSE2, SPACE" is too wide
+  // BACKSPACE on the row clears it, with no key asked for first.
+  g.update({.erase = true}, false, host, 0.016);
+  CHECK(!g.waiting_key() && sm::bound_keys(w.con.binds(), "+jump").empty());
   // A third key replaces both; BACKSPACE clears; ESCAPE leaves the move as it was.
   CHECK(sm::bind_control(w.con, "+jump", "e"));
   CHECK(sm::bound_keys(w.con.binds(), "+jump") == std::vector<std::string>{"e"});
@@ -358,7 +361,7 @@ TEST(load_and_save_show_the_slots_and_run_their_lines) {
   CHECK(item(m, "load", "s3")->disabled && item(m, "save", "s0")->disabled);
 }
 
-TEST(setup_shows_the_hostname_beside_its_row) {
+TEST(setup_takes_the_hostname_typed_on_its_row) {
   World w;
   w.con.cvars().add({"sv_hostname", "Shooter's Edge", 0, "", ge::console::CvarKind::text});
   w.con.cvars().set("sv_hostname", "Den", ge::console::Source::local);
@@ -367,8 +370,13 @@ TEST(setup_shows_the_hostname_beside_its_row) {
   sm::Host host{.console = &w.con};
   g.show(host, "setup");
   const auto* row = item(g.main(), "setup", "hostname");
-  CHECK(row != nullptr && row->text == "HOSTNAME  Den");
+  CHECK(row != nullptr && row->entry == "Den");
   CHECK(g.main().page("setup")->items[0].id == "hostname");  // the first row, as Quake's
+  CHECK(g.main().focus("hostname") && g.wants_text());
+  g.update({.typed = " 2"}, false, host, 0.016);
+  CHECK(w.con.cvars().find("sv_hostname")->value == "Den");  // written when the page is left
+  g.update({.back = true}, false, host, 0.016);
+  CHECK(w.con.cvars().find("sv_hostname")->value == "Den 2" && !g.wants_text());
 }
 
 TEST(a_classic_page_longer_than_the_screen_scrolls_to_its_focus) {
@@ -561,6 +569,32 @@ TEST(classic_remix_is_one_page_of_the_cr_settings) {
   CHECK(w.con.cvars().find("cr_items")->value.empty());
 }
 
+TEST(a_row_shows_what_its_setting_is_whoever_set_it_and_dims_while_it_is_held) {
+  World w;
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  sm::Host host{.console = &w.con};
+  g.show(host, "video");
+  const Item* hud = item(g.main(), "video", "hud_style");
+  CHECK(hud != nullptr && !hud->disabled);
+  if (hud == nullptr) return;
+  const int classic = hud->choice;
+  w.con.execute("hud_style modern");  // over the open page
+  g.update({}, false, host, 0.016);
+  CHECK(hud->choice != classic);
+  // Held (classic mode, a league's rules): the value in use is shown, and no press changes it.
+  ge::console::CvarLock lock;
+  lock.owner = "test";
+  lock.why = "held";
+  lock.value = "classic";
+  w.con.cvars().lock("hud_style", std::move(lock));
+  g.update({}, false, host, 0.016);
+  CHECK(hud->choice == classic && hud->disabled);
+  w.con.cvars().unlock("test");
+  g.show(host, "video");
+  CHECK(!hud->disabled);
+}
+
 // The first start with no game's files: SELECT GAME open by itself with the window's note, kept
 // until the player picks.
 TEST(the_first_start_opens_select_game_with_its_note) {
@@ -573,6 +607,8 @@ TEST(the_first_start_opens_select_game_with_its_note) {
   g.update({}, false, host, 0.016);
   CHECK(g.open() && g.in_games());
   CHECK(g.games().note() == "No game was found.");
+  g.set_game("");  // a game opened, however it was picked: the note is about none
+  CHECK(g.games().note().empty());
 }
 
 // One game's own build: the root keeps the game's own rows, and GAME FOLDER sits last on OPTIONS

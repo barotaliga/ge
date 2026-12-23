@@ -67,6 +67,7 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
     let f = body.levels[in.level - 1u];
     if (all(in.xz > f.xy) && all(in.xz < f.xy + vec2f(f32(kGrid) * f.z))) {
       discard;
+      return FragmentOut();
     }
   }
   let dist = length(in.rel);
@@ -80,6 +81,7 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
   let behind = scene_rel(vec2i(in.position.xy), uv);
   if (behind.w > 0.5 && length(behind.xyz) < flat + 0.05 + 0.002 * flat) {
     discard;
+    return FragmentOut();
   }
   let t = frame.time.x;
   let sl = surface_slope(in.xz, t, px, py) * vec3f(kShowWaves, kShowWaves, kShowWaves * kShowWaves);

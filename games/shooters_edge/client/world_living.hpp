@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_living_test.cpp
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <future>
 #include <memory>
@@ -49,6 +50,13 @@ bool living_wanted(ge::classic::look::Look look, const ge::brush::Map& map,
                    const ge::classic::look::Picture& picture);
 
 struct Living {
+  Living() = default;
+  Living(const Living&) = delete;  // `job` reads this one where it stands
+  Living& operator=(const Living&) = delete;
+  // The map goes away: the work is told to stop, and ends within a few hundredths of a second.
+  ~Living() { stop = true; }
+
+  std::atomic<bool> stop{false};  // read by `job` (relight::Spec::stop): stands before it too
   // A 46 map's (living_materials), a 38 map's (living_skies). Read by `job`, so it stands before
   // it: it goes after it.
   std::optional<ge::brush::MaterialLights> lights;

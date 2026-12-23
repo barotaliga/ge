@@ -271,6 +271,7 @@ enum class Slot : uint8_t {
   uniform,        // a uniform buffer
   storage_read,   // a read-only storage buffer
   storage_shade,  // a read-only storage buffer the vertex stage does not see (fragment, compute)
+  storage_verts,  // a read-only storage buffer the fragment stage does not see
   storage,        // a read-write storage buffer
   sampler,        // a filtering sampler
   texture,        // a filterable float 2D texture

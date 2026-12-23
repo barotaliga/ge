@@ -224,11 +224,17 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     const bool from_menu = copy_in.from_menu();  // open_folder hides it
     switch_t = t;
     std::string basedir;
-    if (folder_ask.empty()) {
-      game_menu.load_refused(error);
-    } else if (cl::played_install_of(folder_ask, &basedir, &error) == nullptr) {
-      game_menu.load_refused(error);
-      console.print("load game: " + error);
+    const std::string was = args.basedir;
+    // Asked for in the menu, which was hidden while it was read: SELECT GAME again, saying why.
+    const auto refused = [&] {
+      if (from_menu)
+        game_menu.show_setup(menu_host, error);
+      else
+        game_menu.load_refused(error);
+      if (!folder_ask.empty()) console.print("load game: " + error);  // the copy said its own
+    };
+    if (folder_ask.empty() || cl::played_install_of(folder_ask, &basedir, &error) == nullptr) {
+      refused();
     } else if (open_folder(basedir)) {
       // As the classic games start: the packs added in the console (game_start.hpp).
       if (!measured) {
@@ -240,13 +246,16 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
       }
     } else {
       con_view.set_full(false);
-      if (!listen.map) {  // let go of the old game, then the new one did not load
-        error.insert(0, "shooters_edge: " + basedir + " did not load: ");
-        out::error(error + "; see docs/shooters-edge.md § Playing it");
+      // Refused before the game played was let go of, it plays on. Let go of, it is opened again.
+      const std::string why = error;
+      if (args.basedir != was && (was.empty() || !open_folder(was))) {
+        out::error("shooters_edge: " + basedir + " did not load: " + why +
+                   "; see docs/shooters-edge.md § Playing it");
         return exit_with(2);
       }
-      game_menu.load_refused(error);
-      console.print("load game: " + error);
+      error = why;
+      con_view.set_full(false);
+      refused();
     }
     folder_ask.clear();
   }

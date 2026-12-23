@@ -146,6 +146,17 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
     cue(ui::MenuCue::move);
     return;
   }
+  // A control's row: BACKSPACE or the delete key clears its keys, as the line under the page says.
+  if ((in.del || in.erase) && host.console != nullptr && main_.top().focus >= 0) {
+    const ui::Page& page = main_.top();
+    const ui::Item& row = page.items[static_cast<size_t>(page.focus)];
+    if (const std::string command(bind_command(*table_, page.id, row.id)); !command.empty()) {
+      unbind_control(*host.console, command);
+      refresh_main(host);
+      cue(ui::MenuCue::change);
+      return;
+    }
+  }
   // The setup page's colour picker: a click on a swatch sets the shirt or the pants.
   if (main_.top().id == "setup" && in.click && swatches_.w > 0 && host.console != nullptr) {
     int row = 0;
@@ -238,6 +249,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
       refresh_main(host);
     }
   }
+  read_settings(main_, host);
   update_figure(in, host, dt);
   if (host.console != nullptr) {
     server_page_.after(main_, page_before, item_before, *host.console);

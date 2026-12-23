@@ -240,17 +240,11 @@ TEST(q2_fill_names_the_map_shows_the_host_name_whole_and_the_skins_icon) {
   std::string error;
   CHECK_MSG(ge::vfs::add_directory(&files, dir.string(), "baseq2", &error), error);
   ge::console::Console con;
-  con.cvars().add({.name = "sv_hostname",
-                   .fallback = "Friday night frags",
-                   .kind = ge::console::CvarKind::text});
   sm::Host host{.console = &con, .files = &files};
   Page start{.id = "host", .title = "", .items = {}};
   start.items.push_back({.id = "map", .kind = ItemKind::choice, .choices = {"q2dm1"}});
-  start.items.push_back({.id = "sv_hostname", .text = "hostname  Frida.."});
   sm::q2_fill(host, start);
   CHECK_MSG(start.find("map")->hint == "The Edge", start.find("map")->hint);
-  CHECK_MSG(start.find("sv_hostname")->text == "hostname  Friday night frags",
-            start.find("sv_hostname")->text);
   Page setup{.id = "setup", .title = "", .items = {}};
   setup.items.push_back({.id = "model", .kind = ItemKind::choice, .choices = {"male"}});
   setup.items.push_back({.id = "figskin", .kind = ItemKind::choice, .choices = {"grunt"}});

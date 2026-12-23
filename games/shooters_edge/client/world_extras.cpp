@@ -42,6 +42,8 @@ constexpr double kDegree = 3.14159265358979323846 / 180;
 constexpr double kPoolChop = 0.02;
 // A round's ring goes on the water body whose level is within this of where it went in, m.
 constexpr double kWaterLevelReachM = 0.5;
+constexpr double kLiquidAirM =
+    gr::kShimmerHeight + 0.5;  // drawn over a lava: its haze, a lump thrown up
 
 void WorldExtrasDeleter::operator()(WorldExtras* x) const {
   if (x == nullptr) return;
@@ -108,6 +110,8 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
         continue;
       x.liquid_kinds.push_back(k);
       x.liquid_moves.push_back(x.world.patches[i].model != 0);
+      const gr::LiquidGpuBody& b = x.liquids.bodies[x.liquid_airs.size()].staged;
+      x.liquid_airs.push_back(ba::pool_surface(x.scene->map, b.box, b.info[0], kLiquidAirM));
     }
   }
 }
@@ -286,6 +290,26 @@ int view_body(WorldExtras& x, const gr::FrameView& view, const float view_proj[1
   return best->body;
 }
 
+namespace {
+
+// The lavas and slimes past the map's walls hidden: a lake is drawn up anew every frame it may show
+// (its rafts, its heat), and the renderer knows the screen's sides alone. Their slots as they stood
+// into `was`, for whoever asks after a pool that nobody sees: its sound, who wades in it.
+void hide_unseen_liquids(WorldExtras& x, const double eye[3], std::vector<uint8_t>& was) {
+  was.clear();
+  for (size_t i = 0; i < x.liquids.bodies.size() && i < x.liquid_airs.size(); ++i) {
+    gr::Liquids::Slot& slot = x.liquids.bodies[i];
+    was.push_back(slot.hidden ? 1 : 0);
+    if (slot.hidden || x.liquid_moves[i] != 0) continue;
+    const ba::PoolSurface& air = x.liquid_airs[i];
+    const bool in_it = eye[1] < air.level && eye[0] > air.box[0] && eye[0] < air.box[2] &&
+                       eye[2] > air.box[1] && eye[2] < air.box[3];
+    slot.hidden = !in_it && !ba::pool_in_set(x.scene->map, air, eye);
+  }
+}
+
+}  // namespace
+
 void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const gr::FrameView& view,
                     const ba::Options& options, const gr::FrameUniforms& uniforms) {
   const ge::classic::Switches& on = *x.on;
@@ -367,13 +391,16 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   x.liquids.shimmer = on.heathaze;
   x.liquids.fumes = on.fumes;
   gr::set_liquid_stirs(x.liquids, x.stirs);
+  std::vector<uint8_t>& was = x.liquids_hidden;
+  hide_unseen_liquids(x, view.eye, was);
   gr::prepare_liquid(d, x.liquids, view);
+  for (size_t i = 0; i < was.size(); ++i) x.liquids.bodies[i].hidden = was[i] != 0;
   // The rooms' light off the lava flickers with it, a frame behind.
   bsp.lava_levels.clear();
   if (bsp.living) bsp.living->glows.clear();
   if (v2 && on.lava)
-    (options.living ? ba::level_lava_glows : ba::level_lava_lamps)(bsp, x.liquids, x.world, x.rows,
-                                                                   view.eye);
+    (ba::living_now(bsp, options) ? ba::level_lava_glows : ba::level_lava_lamps)(
+        bsp, x.liquids, x.world, x.rows, view.eye);
   x.fires.clear();
   if (v2 && on.flames && x.flames_drawn)
     ba::bsp_fires(*x.scene, view.time_s, options.brightness * options.fire_glow, x.fires,

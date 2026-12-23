@@ -89,6 +89,10 @@ struct WorldExtras {
   std::vector<std::pair<int, int>> rung;
   std::vector<ge::brush::app::Kind> liquid_kinds;  // each liquid slot's: kLava or kSlime
   std::vector<uint8_t> liquid_moves;  // 1 for a slot's pool that a map raises or drains
+  // Each liquid slot's surface and the air over it, whose rooms the eye must see for the slot to be
+  // drawn (hide_unseen_liquids); no leaves for a pool that moves, which is always drawn.
+  std::vector<ge::brush::app::PoolSurface> liquid_airs;
+  std::vector<uint8_t> liquids_hidden;  // the slots hidden before that, 1 or 0
   double own_light = 1;  // the gain the liquids' own light stands staged at (own_light_gain)
   ge::render::Flames flames;
   std::vector<ge::render::Flame> fires;

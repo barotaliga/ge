@@ -22,6 +22,8 @@
 //   slime), or a lamp light of the first kind. The light keeps its brightness and reach; only
 //   where it shines from moves (`SourcedLight::at`), so its light and its shadows come from a
 //   thing the player sees. Its kind is that source's (`lamp`, `sky`, `liquid`).
+//   A lamp face let into a wall gives its light at the niche's mouth, kOutM clear of it: from
+//   inside, it would light the niche alone and leave the wall round it black.
 // - `fill` when no such source is in its sight and reach: it stays, and throws no sharp shadow.
 // Sight is a ray through the map's faces (every face but water's, which light passes), and the
 // candidates are tried nearest first, kSightTries of them at most.
@@ -35,6 +37,7 @@
 // ge:summary A map's lights sorted into lamp, sky, liquid and fill; lamp and accent textures
 // ge:keywords light-sources fill-light handed nearest-source lamp-texture accent fullbright glow
 // ge:keywords sort_lights glow_of palette_glows accent_lights sourced_bake_lights real-source
+// ge:keywords recessed-lamp niche black-wall
 // ge:keywords r_light_sources r_light_accents sky-light lava-light invisible-light
 // ge:skill brush
 // ge:test tests/brush_light_sources_test.cpp
@@ -86,9 +89,11 @@ struct SourcedLight {
   bool handed = false;       // moved to the source it was handed to
 };
 
-inline constexpr double kFixtureM = 1.0;  // a lamp face this near is the light's own fitting
-inline constexpr double kOutM = 0.2;      // a handed light this far out from its face
-inline constexpr int kSightTries = 24;    // the nearest candidates a light tries to see
+inline constexpr double kFixtureM = 1.0;    // a lamp face this near is the light's own fitting
+inline constexpr double kOutM = 0.2;        // a handed light this far out from its face
+inline constexpr double kNicheM = 0.6;      // walls this near on most sides make a lamp's niche
+inline constexpr double kNicheDeepM = 1.2;  // the deepest niche a light is brought out of
+inline constexpr int kSightTries = 24;      // the nearest candidates a light tries to see
 
 // Each of `lights` sorted (above); `glows` one a Map::textures entry (missing: glows not).
 std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> lights,

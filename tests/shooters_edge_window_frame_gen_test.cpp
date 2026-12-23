@@ -180,6 +180,7 @@ TEST(on_a_mac_the_made_frame_is_presented_and_the_drawn_one_after_it) {
   std::unique_ptr<cl::WindowFrameGen> g = cl::open_frame_gen(*d, 1, false, false, false, kBgra);
   if (!g) return;  // no MetalFX interpolator on this Mac (before macOS 26)
   g->allowed = true;
+  g->pays.always = true;
   const r::FrameTargets targets = r::create_targets(*d, "framegen.window.test", 64, 64);
   const wgpu::Texture surface = surface_texture(*d, 64, 64);
   Hooks hooks;
@@ -198,58 +199,4 @@ TEST(on_a_mac_the_made_frame_is_presented_and_the_drawn_one_after_it) {
     CHECK(cl::frame_gen_presented(g.get()));
   }
   CHECK(d->errors.load() == 0);
-}
-
-TEST(frames_are_made_only_while_the_drawn_ones_are_slower_than_the_display) {
-  cl::WindowFrameGen g;
-  CHECK(cl::frame_gen_worth(g, 0.0, 0));  // no refresh known: always
-  g.refresh_hz = 120;
-  constexpr uint64_t kMs = 1'000'000;
-  uint64_t now = 0;
-  bool worth = true;
-  for (int i = 0; i < 40; ++i) {  // drawn at the refresh: none made
-    now += 8 * kMs;
-    worth = cl::frame_gen_worth(g, 0.0083, now);
-    g.made_last = worth;
-  }
-  CHECK(!worth);
-  for (int i = 0; i < 40; ++i) {  // drawn at 30 a second: made
-    now += 33 * kMs;
-    worth = cl::frame_gen_worth(g, 0.033, now);
-    g.made_last = worth;
-  }
-  CHECK(worth);
-  // Five seconds of made frames later, a short run shown alone learns the rate again; drawn at
-  // the refresh by then, none are made after it.
-  int alone = 0;
-  for (int i = 0; i < 400; ++i) {
-    now += 16 * kMs;
-    worth = cl::frame_gen_worth(g, g.made_last ? 0.016 : 0.0083, now);
-    if (!worth) ++alone;
-    g.made_last = worth;
-  }
-  CHECK(!worth);
-  CHECK(alone > 16);
-}
-
-TEST(frames_are_made_only_where_they_show_more_than_the_interpolator_costs) {
-  // The Mac at 1440p: drawn 21.3 ms apart alone, the interpolator 5.5 ms, 120 Hz: about 75 shown
-  // frames a second against 47, so made.
-  CHECK(cl::frame_gen_pays(0.0213, 0.0055, 120));
-  CHECK(!cl::frame_gen_pays(0.0083, 0, 120));   // already at the refresh
-  CHECK(!cl::frame_gen_pays(0.010, 0.010, 0));  // the interpolator as dear as the scene
-  CHECK(cl::frame_gen_pays(0.033, 0.005, 0));   // no refresh known: by the cost alone
-  CHECK(!cl::frame_gen_pays(0, 0.005, 120));    // nothing learnt yet
-  // With the interpolator's time known, a scene it would barely double is shown alone.
-  cl::WindowFrameGen g;
-  g.refresh_hz = 240;
-  g.fg.side_gpu_ms = 12;
-  bool worth = true;
-  uint64_t now = 0;
-  for (int i = 0; i < 40; ++i) {  // drawn 16 ms apart: 2 / 28 ms = 71 against 62 a second
-    now += 16'000'000;
-    worth = cl::frame_gen_worth(g, 0.016, now);
-    g.made_last = worth;
-  }
-  CHECK(!worth);
 }

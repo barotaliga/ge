@@ -43,7 +43,7 @@ bool read_file(const std::filesystem::path& path, std::vector<uint8_t>& out) {
   if (!in) return false;
   const std::uintmax_t size = std::filesystem::file_size(path, none);
   if (!none && size > 0) {
-    if (size > (std::numeric_limits<std::ptrdiff_t>::max)()) return false;
+    if (size > std::uintmax_t{(std::numeric_limits<std::ptrdiff_t>::max)()}) return false;
     out.resize(static_cast<size_t>(size));
     if (std::fread(out.data(), 1, out.size(), in.get()) == out.size()) return true;
     out.clear();

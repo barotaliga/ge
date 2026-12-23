@@ -298,6 +298,10 @@ LiquidRows rows_of(Family family) {
   return rows;
 }
 
+double pool_width(const LiquidPatch& p) {
+  return p.area / std::max(p.box[2] - p.box[0] + p.box[3] - p.box[1], 1e-6);
+}
+
 water::Rgb paint_of(const Scene& scene, const LiquidPatch& p) {
   const Map& map = scene.map;
   // The texture most of the pool's top is drawn with.
@@ -704,6 +708,10 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
         here.lava.emissivity = rows.lava_emissivity;
         here.lava.ropes = rows.lava_ropes;
         here.lava.crust_rough = rows.lava_rough;
+        if (pool_width(lw.patches[i]) < rows.lava_narrow) {
+          here.lava.core = rows.narrow_core;
+          here.lava.cover = 0;
+        }
       }
       here.room = rows.room;
       const int at = render::add_liquid_body(
@@ -762,14 +770,14 @@ constexpr double kSwell = 0.5;  // m: the waves' most, and the leaves either sid
 
 }  // namespace
 
-PoolSurface pool_surface(const Map& map, const float box[4], double level) {
+PoolSurface pool_surface(const Map& map, const float box[4], double level, double air) {
   PoolSurface out;
   std::copy_n(box, out.box.size(), out.box.begin());
   out.level = level;
   const double lo[3] = {(box[0] - kSwell) / kUnitM, (box[1] - kSwell) / kUnitM,
                         (level - kSwell) / kUnitM};
   const double hi[3] = {(box[2] + kSwell) / kUnitM, (box[3] + kSwell) / kUnitM,
-                        (level + kSwell) / kUnitM};
+                        (level + std::max(air, kSwell)) / kUnitM};
   for (const Leaf& leaf : map.leaves) {
     if (leaf.cluster < 0) continue;
     bool meets = true;
@@ -789,6 +797,15 @@ PoolSurface pool_surface(const Map& map, const float box[4], double level) {
       out.wet[size_t(j) * kSide + size_t(i)] = wet ? 1 : 0;
     }
   return out;
+}
+
+bool pool_in_set(const Map& map, const PoolSurface& pool, const double eye[3]) {
+  if (map.clusters == 0 || map.leaves.empty()) return true;
+  const float from[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
+  const int32_t cluster = map.leaves[leaf_at(map, from)].cluster;
+  return cluster < 0 || std::ranges::any_of(pool.clusters, [&](int32_t at) {
+           return cluster_sees(map, cluster, at);
+         });
 }
 
 bool pool_may_show(const Map& map, const PoolSurface& pool, const float view_proj[16],
@@ -812,12 +829,7 @@ bool pool_may_show(const Map& map, const PoolSurface& pool, const float view_pro
   }
   for (const int n : past)
     if (n == 8) return false;
-  // No leaf at its surface in the eye's potentially visible set: a wall stands between, whole.
-  const float from[3] = {float(eye[0] / kUnitM), float(eye[2] / kUnitM), float(eye[1] / kUnitM)};
-  const int32_t cluster = map.leaves[leaf_at(map, from)].cluster;
-  if (cluster < 0 || map.clusters == 0) return true;
-  return std::ranges::any_of(pool.clusters,
-                             [&](int32_t at) { return cluster_sees(map, cluster, at); });
+  return pool_in_set(map, pool, eye);
 }
 
 double pool_in_view(const Map& map, const PoolSurface& pool, const float view_proj[16],

@@ -234,6 +234,8 @@ BloodBlow blow_of(const FxScene& l, const FxState& s, const Effect& e, const sh:
 
 bool blood_light_at(const FxState& s, const double p[3], float rgb[3]) {
   if (!s.receivers || s.marked == nullptr) return false;
+  if (s.models != nullptr && s.models->room_light && s.models->room_light(p, nullptr, rgb))
+    return true;
   const float q[3] = {static_cast<float>(p[0] / ge::brush::kUnitM),
                       static_cast<float>(p[2] / ge::brush::kUnitM),
                       static_cast<float>(p[1] / ge::brush::kUnitM)};

@@ -300,6 +300,29 @@ TEST(the_modern_light_paths_add_their_extras_in_one_place) {
   }
 }
 
+// The living light's numbers are not a lightmap's, whose rule the finish is laid by: handed them as
+// they are, a fire behind a carved face and a metal's shine go near black.
+TEST(the_living_light_hands_the_finish_light_as_a_lightmap_holds_it) {
+  const std::string_view body = body_of("fs_living");
+  CHECK(!body.empty());
+  CHECK(body.find("finish_lit(in, f, painted_light(") != std::string_view::npos);
+}
+
+// Nearly every pixel is a wall that stays: its shader holds no word of what lights a door.
+TEST(a_still_walls_shader_holds_nothing_of_a_movers_light) {
+  const auto living = [](const std::vector<std::string>& features) {
+    const std::string text = sh::cut(ba::world_shader(), features).text;
+    const size_t at = text.find("fn fs_living(");
+    return at == std::string::npos ? std::string() : text.substr(at);
+  };
+  const std::string wall = living({"solid", "walls"}), other = living({"solid"});
+  CHECK(wall.find("relight_surface(") != std::string::npos);
+  CHECK(wall.find("mover_lights(") == std::string::npos);
+  CHECK(wall.find("lightmap(") == std::string::npos);
+  CHECK(other.find("relight_surface(") == std::string::npos);
+  CHECK(other.find("mover_lights(") != std::string::npos);
+}
+
 TEST(no_pipeline_is_cut_by_a_constant) {
   // An override folds its branches but leaves them in the source the GPU's compiler gets, and the
   // folded copy is new code to that compiler: a look is an entry point, never a constant.

@@ -40,6 +40,7 @@
 #include "shooter/controls.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/app/q3_fx_switches.hpp"
+#include "shooters_edge/classic/sign_switches.hpp"
 #include "shooters_edge/client/chat_lines.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_screen.hpp"
@@ -108,6 +109,8 @@ struct GameBindings {
   ge::classic::Q2FxSwitches* q2fx = nullptr;
   // Quake III Arena's (the picture's q3fx); on in every other game.
   ge::classic::Q3FxSwitches* q3fx = nullptr;
+  // What shows over players' heads (the picture's overhead): off in a game that offers no setting.
+  ge::classic::SignSwitches* overhead = nullptr;
   // The chat's extras: Quake II's own `cl_chat_sound` (chat_lines.hpp), "" in every other game.
   ChatExtras* chat = nullptr;
   // The player's chat (team_chat.hpp): Quake's and Quake II's words for the player aimed at and for

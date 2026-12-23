@@ -138,6 +138,37 @@ TEST(sort_lights_finds_lamps_hands_fills_and_keeps_the_rest) {
   for (int k = 0; k < 3; ++k) CHECK(s[4].at[k] == lights[4].pos[k]);
 }
 
+// A lamp let into a ceiling: its light shines from the niche's mouth, where the ceiling round it is
+// lit too; the same lamp in an open ceiling, or in one wide enough to stand in, stays by its face.
+TEST(sort_lights_brings_a_recessed_lamp_out_to_its_niches_mouth) {
+  const auto recessed = [](float half, float deep) {
+    Map m = room();
+    const float x0 = 32 - half, x1 = 32 + half, y0 = 32 - half, y1 = 32 + half;
+    const float top = 200, low = 200 - deep;
+    const float sides[4][4][3] = {
+        {{x0, y0, low}, {x0, y1, low}, {x0, y1, top}, {x0, y0, top}},
+        {{x1, y0, low}, {x1, y1, low}, {x1, y1, top}, {x1, y0, top}},
+        {{x0, y0, low}, {x1, y0, low}, {x1, y0, top}, {x0, y0, top}},
+        {{x0, y1, low}, {x1, y1, low}, {x1, y1, top}, {x0, y1, top}},
+    };
+    const float in[4][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
+    for (int i = 0; i < 4; ++i) quad(m, 3, SurfaceKind::planar, sides[i], in[i]);
+    return m;
+  };
+  const std::vector<LightAt> lights = {at(32, 32, 50, 7.5)};
+  const auto height = [&lights](const Map& m) {
+    const SourcedLight s = sort_lights(m, lights, room_glows())[0];
+    CHECK(s.kind == LightSource::lamp && s.handed);
+    return s.at[1] / kUnitM;
+  };
+  const double by_face = 200 - kOutM / kUnitM;
+  const double mouth = 200 - 20;
+  const double out = height(recessed(12, 20));
+  CHECK(out < mouth && out > mouth - 2 * kOutM / kUnitM);
+  CHECK(std::fabs(height(recessed(60, 20)) - by_face) < 1e-6);
+  CHECK(std::fabs(height(room()) - by_face) < 1e-6);
+}
+
 TEST(sort_lights_sees_no_source_through_a_wall) {
   const Map m = room();
   // Past the wall with the lamp in reach and no sky (the window taken out): a fill.

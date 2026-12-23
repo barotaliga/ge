@@ -34,12 +34,14 @@ fn fs_shore(in: ShoreVertex) -> ShoreOut {
   let p = scene_rel(pixel, uv);
   if (p.w < 0.5) {
     discard;
+    return ShoreOut();
   }
   let world = p.xyz + frame.eye.xyz;
   let above = world.y - body.info.x;
   let runup = body.surf.y;
   if (above < -0.05 || above > 1.3 * runup) {
     discard;
+    return ShoreOut();
   }
   // Near the water: the shore mask's ramp past the outline (render/water.hpp's `shore_mask`),
   // read at the nearest texel of the box, fading over the way out past the box.
@@ -51,10 +53,12 @@ fn fs_shore(in: ShoreVertex) -> ShoreOut {
   // A body with no outline (an ocean, a pool) has no shore to wet past its box.
   if (cells.x <= 1.0 && out_of_box > 0.0) {
     discard;
+    return ShoreOut();
   }
   let near = clamp(mask * 2.0, 0.0, 1.0) * (1.0 - smoothstep(0.0, kShoreReach, out_of_box));
   if (near <= 0.0) {
     discard;
+    return ShoreOut();
   }
   // Where the run-ups of the last minutes reached, and where the waves run up it now (their
   // height here, carried up the beach by half again).

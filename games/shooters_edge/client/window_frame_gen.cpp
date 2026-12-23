@@ -7,8 +7,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cmath>
-#include <limits>
 #include <string>
 #include <utility>
 
@@ -25,9 +23,6 @@ namespace gr = ge::render;
 constexpr double kFarM = 10000;            // the interpolator's far plane (the depth's is infinite)
 constexpr double kIntervalMostS = 0.1;     // a longer gap is a hitch, not the frame rate
 constexpr double kIntervalFollow = 0.125;  // how fast the smoothed interval follows
-constexpr double kSlowerThanRefresh = 1.25;    // made frames must show this many times the frames
-constexpr uint64_t kRetestNs = 5'000'000'000;  // made frames this long, then the rate learnt again
-constexpr int kRetestFrames = 16;              // frames shown alone to learn it
 
 void say_once(WindowFrameGen& g, const std::string& why) {
   if (std::exchange(g.said, true)) return;
@@ -111,35 +106,6 @@ void frame_gen_pack(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameT
   g.packed = true;
 }
 
-bool frame_gen_pays(double alone_s, double side_s, double refresh_hz) {
-  if (alone_s <= 0) return false;
-  const double cap = refresh_hz > 0 ? refresh_hz : std::numeric_limits<double>::infinity();
-  const double alone = std::min(1 / alone_s, cap);
-  const double with = std::min(2 / (alone_s + std::max(0.0, side_s)), cap);
-  return with > kSlowerThanRefresh * alone;
-}
-
-bool frame_gen_worth(WindowFrameGen& g, double gap_s, uint64_t now_ns) {
-  if (g.refresh_hz <= 0) return true;  // no refresh known: always worth it
-  // The drawn rate is learnt from frames shown alone only: with made frames between, the drawn
-  // frames come slower and would say it is always worth it.
-  if (!g.made_last && gap_s > 0 && gap_s < kIntervalMostS)
-    g.alone_s = g.alone_s == 0 ? gap_s : g.alone_s + ((gap_s - g.alone_s) * kIntervalFollow);
-  if (g.retest > 0) {  // a short run of frames shown alone to learn the rate again
-    --g.retest;
-    return false;
-  }
-  if (g.made_last && now_ns - g.decided_ns > kRetestNs) {
-    g.decided_ns = now_ns;
-    g.retest = kRetestFrames;
-    return false;
-  }
-  const double side_ms = std::isnan(g.fg.side_gpu_ms) ? 0 : g.fg.side_gpu_ms;
-  const bool worth = frame_gen_pays(g.alone_s, side_ms * 1e-3, g.refresh_hz);
-  if (worth && !g.made_last) g.decided_ns = now_ns;
-  return worth;
-}
-
 wgpu::TextureView frame_gen_stand_in(ge::gpu::Device& device, WindowFrameGen& g, uint32_t width,
                                      uint32_t height, wgpu::TextureFormat format) {
   g.late = false;
@@ -176,7 +142,16 @@ void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameV
   const bool late = std::exchange(g.late, false) && target && target.Get() == g.stand.view.Get();
   bool made = false;
   const bool may = late && !g.on_plain && g.packed && g.allowed && g.want;
-  if (may && frame_gen_worth(g, gap, now)) {
+  // Every frame that could have a made one before it is told, also while the answer is no: that is
+  // when the rate of the frames drawn alone is learnt.
+  const bool worth = g.want && g.allowed &&
+                     g.pays.next({.seconds = gap,
+                                  .made = std::exchange(g.made_last, false),
+                                  .maker_ms = g.fg.side_gpu_ms,
+                                  .refresh_hz = g.refresh_hz});
+  if (const std::string line = g.pays.take_line(); !line.empty())
+    out::info("shooters_edge: " + line);
+  if (may && worth) {
     gr::FrameGenView fv;
     fv.delta_time = static_cast<float>(g.interval_s);
     fv.near_plane = static_cast<float>(view.near_m);
@@ -190,7 +165,6 @@ void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameV
   } else if (!g.on_plain) {
     gr::reset_frame_gen(g.fg);  // the next made frame starts from a drawn one shown alone
   }
-  g.made_last = made;
   const wgpu::TextureView& drawn = g.on_plain ? g.plain.view : gr::frame_gen_drawn(g.fg);
   g.stand_shown = late;
   if (!late) {
@@ -207,6 +181,7 @@ void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameV
       if (const wgpu::TextureView image = g.acquire(true)) {
         show_in(device, g, gr::frame_gen_made(g.fg), image);
         g.present();
+        g.made_last = true;
       }
     }
     if (const wgpu::TextureView image = g.acquire(!made)) {
