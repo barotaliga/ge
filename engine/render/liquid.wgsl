@@ -31,14 +31,28 @@ fn vs_shimmer(@builtin(vertex_index) vid: u32) -> ShimmerOut {
   return out;
 }
 
-// Whether the camera-relative ray `dir` meets the melt's surface inside the box before `d`.
-fn meets_melt(dir: vec3f, lo: vec3f, hi: vec3f, d: f32) -> bool {
-  if (dir.y >= 0.0) {
+// Whether the camera-relative ray `dir` meets the surface at `level` inside `box` before `d`.
+fn meets_surface(dir: vec3f, level: f32, box: vec4f, d: f32) -> bool {
+  if (dir.y == 0.0) {
     return false;
   }
-  let tl = lo.y / dir.y;
-  let q = dir * tl;
-  return tl < d && q.x > lo.x && q.x < hi.x && q.z > lo.z && q.z < hi.z;
+  let tl = (level - frame.eye.y) / dir.y;
+  let q = dir.xz * tl;
+  return tl > 0.0 && tl < d && all(q > box.xy - frame.eye.xz) && all(q < box.zw - frame.eye.xz);
+}
+
+// Whether it meets this melt or another body's. The scene's copy holds no liquid, only the ground
+// under it, so no pixel that shows one is drawn again from it, nor from one that does.
+fn meets_melt(dir: vec3f, d: f32) -> bool {
+  if (meets_surface(dir, body.info.x, body.box, d)) {
+    return true;
+  }
+  for (var i = 0u; i < u32(body.lava_tile.z); i++) {
+    if (meets_surface(dir, body.other_levels[i / 4u][i % 4u], body.others[i], d)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // THE AIR OVER IT, one fragment a pixel. The gas along the ray, from where it enters the box to
@@ -46,7 +60,7 @@ fn meets_melt(dir: vec3f, lo: vec3f, hi: vec3f, d: f32) -> bool {
 // ray's lowest stretch, the plumes of the stirs adding their own; lit by the room and the open sky
 // as a face of its albedo is, and from below by the body's own glow. Then, over lava, what is seen
 // across the lake again through the ray bent by the hot air it crossed, the gas over it, opaque. A
-// pixel where the ray meets the melt is the surface's own (fs_main bends its own ray) and takes
+// pixel where the ray meets a melt is that surface's own (it bends its own ray) and takes
 // the gas alone; a bent ray that lands on the melt or on something nearer than the layer keeps the
 // pixel as it was.
 struct AirOut {
@@ -110,7 +124,7 @@ fn fs_air(in: ShimmerOut) -> AirOut {
   let px_per_rad = length(vec3f(frame.view_proj[0].y, frame.view_proj[1].y, frame.view_proj[2].y)) *
                    0.5 * frame.size.y;
   let bends = heat * body.fx.y * px_per_rad > 0.33;
-  if (bends && body.fx.y > 0.0 && body.info.y == 0.0 && !meets_melt(dir, lo, hi, d)) {
+  if (bends && body.fx.y > 0.0 && body.info.y == 0.0 && !meets_melt(dir, d)) {
     let dir2 = bent(dir, shimmer_cell(w, t) * heat * body.fx.y);
     let clip = frame.view_proj * vec4f(dir2 * min(d, 1e4), 1.0);
     var pick = pixel;
@@ -119,7 +133,7 @@ fn fs_air(in: ShimmerOut) -> AirOut {
       if (all(uv2 >= vec2f(0.0)) && all(uv2 < vec2f(1.0))) {
         let p2 = vec2i(uv2 * frame.size.xy);
         let d2 = behind_distance(p2, uv2);
-        if (d2 > t0 && !meets_melt(dir2, lo, hi, d2)) {
+        if (d2 > t0 && !meets_melt(dir2, d2)) {
           pick = p2;
         }
       }

@@ -76,6 +76,7 @@
 
 namespace ge::render {
 
+inline constexpr int kLiquidOthers = 16;      // the other bodies a lava's air knows of (a frame's)
 inline constexpr uint32_t kLiquidGrid = 96;   // the slime's quads a side (slime.wgsl's override)
 inline constexpr int kLiquidRipples = 16;     // the ripple components a body draws
 inline constexpr int kGlowEntries = 32;       // the glow table's entries
@@ -192,7 +193,12 @@ struct LiquidGpuBody {
   // whole box); then its cells a bit each, x fastest.
   float cover_info[4];
   uint32_t cover[kLiquidCoverWords / 4][4];
-  float lava_tile[4];  // lava: its offset onto its lake's tile, m (render/lava.hpp), 0, 0
+  float lava_tile[4];  // lava: its offset onto its lake's tile, m (render/lava.hpp); others held, 0
+  // THE OTHER BODIES on the screen this frame, the nearest first: their boxes and their levels. The
+  // air bends what lies behind it from a copy of the scene without a liquid in it, so a ray that
+  // lands on another body is left as it was drawn.
+  float others[kLiquidOthers][4];
+  float other_levels[kLiquidOthers / 4][4];
 };
 
 // WHERE THE AIR STANDS over a body (`set_liquid_cover`): a grid over its box, `nx` by `nz` cells

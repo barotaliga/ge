@@ -30,7 +30,9 @@ struct LiquidBody {
   wade_v: array<vec4f, 48>,  // vx, vz, the span to the stamp before (s), head
   cover_info: vec4f,         // the air's cover: cells across x and z, 1 when set
   cover: array<vec4u, 128>,  // its cells a bit each, x fastest (render/liquid.hpp's LiquidCover)
-  lava_tile: vec4f,          // lava: where the body lies on its lake's tile (m), 0, 0
+  lava_tile: vec4f,          // lava: where the body lies on its lake's tile (m); the others held, 0
+  others: array<vec4f, 16>,       // the other bodies on the screen: their boxes (kLiquidOthers)
+  other_levels: array<vec4f, 4>,  // and their levels, four a row
 }
 
 struct Ripple {
