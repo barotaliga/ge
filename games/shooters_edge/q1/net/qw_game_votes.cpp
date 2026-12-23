@@ -126,7 +126,11 @@ bool vote_check(void* ctx, std::string_view name, std::string_view value, gs::Vo
                 "pm_speedjump, sv_rjump, speedjump <player> on, aimhelp <player> on...).";
     return false;
   }
-  if (is_endpoint_rule(rule) || cl::is_remix_rule(rule)) {
+  if (cl::is_remix_rule(rule)) {
+    out.error = rule + " is set by the server's owner, so it can't be voted on";
+    return false;
+  }
+  if (is_endpoint_rule(rule)) {
     out.error = rule + " is set when the server starts, so it can't be voted on";
     return false;
   }
