@@ -44,6 +44,7 @@
 
 #include "shooter/hull.hpp"
 #include "shooter/signs.hpp"
+#include "shooters_edge/classic/sign_switches.hpp"
 
 namespace ge::render {
 struct SpriteFrame;  // render/sprites.hpp
@@ -92,9 +93,7 @@ struct SignDraw {
   float alpha = 1;
 };
 
-struct SignSwitches {
-  bool signs = false, carriers = false;
-};
+using ge::classic::SignSwitches;  // each game offers the settings it wants
 
 // The pictures over `players` at `now_s` (the clock their facts are on), each over the figure
 // `drawn` for him (a player with none is not in sight of the eye) and none over `own`.

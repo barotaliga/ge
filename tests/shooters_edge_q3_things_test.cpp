@@ -657,7 +657,7 @@ TEST(a_carriers_flag_icon_stands_over_him_under_r_carrier_mark) {
     return out;
   };
   CHECK(heights().empty());  // off until asked for
-  stage.picture.carrier_mark = true;
+  stage.picture.overhead.carriers = true;
   CHECK(heights().size() == 1 && near(heights()[0], 32 + 5 + 9, 0.01f));
   scene.figures[0].marks = gc::kQ3EfTalk;  // he types too: the balloon hangs above it
   CHECK(heights().size() == 2 && heights()[1] - heights()[0] > 19);

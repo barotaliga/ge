@@ -303,7 +303,7 @@ void Q3Things::add_mark(const ThingsFrame& f, const Q3SceneFigure& fig) {
   float carried = 0;  // the height a carrier's mark takes
   constexpr int32_t kFlags =
       1 << gc::kQ3PowerRedFlag | 1 << gc::kQ3PowerBlueFlag | 1 << gc::kQ3PowerNeutralFlag;
-  if (f.picture != nullptr && f.picture->carrier_mark && !dead && (fig.powers & kFlags) != 0) {
+  if (f.picture != nullptr && f.picture->overhead.carriers && !dead && (fig.powers & kFlags) != 0) {
     const std::span<const gc::Q3Item> table = gc::q3_items(true);
     const int32_t legs = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
     const bool low = legs == gc::kQ3LegsWalkCrouched || legs == gc::kQ3LegsIdleCrouched;

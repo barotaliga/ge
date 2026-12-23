@@ -40,6 +40,8 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                    .related = "say say_team"});
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
   if (b.q3fx != nullptr) ge::classic::add_gen3_map_cvars(c.cvars(), *b.q3fx);
+  // A mark over a flag's carrier, off until asked for; its own signs always show.
+  if (b.overhead != nullptr) ge::classic::add_carrier_cvar(c.cvars(), *b.overhead);
   add_q3_view_cvars(c.cvars());
   // Its music from its packs: `music <file> [loop]` and the level's music line (q3_music.hpp).
   if (b.music != nullptr) add_q3_music(c, *b.music, b.files);

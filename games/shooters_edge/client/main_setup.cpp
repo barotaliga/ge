@@ -522,6 +522,7 @@ cl::GameBindings game_bindings(MainEarly& early) {
                             .no_glow = &picture.no_glow,
                             .q2fx = &picture.q2fx,
                             .q3fx = &picture.q3fx,
+                            .overhead = &picture.overhead,
                             .chat = &remote.ignore.chat,
                             .console_view = &con_view,
                             .music = &music,
