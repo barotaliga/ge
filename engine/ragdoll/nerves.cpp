@@ -290,13 +290,14 @@ void begin_dying(Corpse& c, const Blow& blow, int32_t part, Manner manner) {
     // Metal does not go slack at once: its motors run down together.
     if (s.tissue == Tissue::machine) m.fade_s = std::max(m.fade_s, 0.5), m.hold_s += 0.1;
   }
-  // The twitches: most bodies, not all.
+  // The twitches: most bodies, not all. Sooner over than a real body's six seconds: whoever killed
+  // it looks for two or three.
   const double hurt_head = head(c.body->part[static_cast<size_t>(std::max(part, 0))].kind) ? 1.4 : 1;
-  nv.twitch_force = chance(r, 0.8) ? range(r, 0.10, 0.26) * hurt_head : 0;
-  nv.twitch_next = c.time + range(r, 0.8, 2.4);
-  nv.twitch_end = nv.twitch_next + range(r, 2.0, 6.0) * hurt_head;
+  nv.twitch_force = chance(r, 0.8) ? range(r, 0.08, 0.20) * hurt_head : 0;
+  nv.twitch_next = c.time + range(r, 0.6, 1.7);
+  nv.twitch_end = nv.twitch_next + range(r, 0.8, 3.2) * hurt_head;
   nv.burst_left = 0;
-  nv.breath_at = chance(r, 0.45) && hurt_head == 1 ? c.time + range(r, 1.6, 3.6) : 0;
+  nv.breath_at = chance(r, 0.45) && hurt_head == 1 ? c.time + range(r, 1.4, 2.6) : 0;
 }
 
 void run_nerves(Corpse& c, double dt) {
@@ -342,7 +343,7 @@ void run_nerves(Corpse& c, double dt) {
       nv.burst_part = pick_jerk(c);
     }
     const double left = (nv.twitch_end - c.time) / (nv.twitch_end - nv.died);
-    jerk(c, nv.burst_part, nv.twitch_force * range(r, 0.5, 1.3) * (0.4 + 0.8 * left),
+    jerk(c, nv.burst_part, nv.twitch_force * range(r, 0.5, 1.3) * (0.2 + 1.0 * left),
          range(r, 0.05, 0.13));
     --nv.burst_left;
     nv.twitch_next =
