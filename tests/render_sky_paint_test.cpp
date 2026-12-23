@@ -69,7 +69,7 @@ TEST(the_drift_stays_smooth_after_a_day) {
 }
 
 TEST(a_paints_light_is_its_mood) {
-  CHECK(sum(r::paint_light(paint_of("void"))) == 0);
+  CHECK(sum(r::paint_light(paint_of("black"))) == 0);
   const r::PaintColour fire = r::paint_light(paint_of("blaze"));
   CHECK(fire.r > 4 * fire.g && fire.g > fire.b);
   const r::PaintColour cloud = r::paint_light(paint_of("lavender"));
