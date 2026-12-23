@@ -53,7 +53,7 @@ std::vector<cl::Effect> but_bubbles(const cl::DemoFx& fx) {
 
 }  // namespace
 
-TEST(rockets_and_grenades_fly_for_the_shared_effects_and_the_other_shots_do_not) {
+TEST(rockets_and_grenades_fly_for_the_shared_effects_and_the_balls_leave_only_a_trail) {
   cl::Q3Scene scene;
   scene.shots = {shot_of(70, gc::kQ3RocketLauncher), shot_of(71, gc::kQ3GrenadeLauncher),
                  shot_of(72, gc::kQ3PlasmaGun), shot_of(73, gc::kQ3Bfg)};
@@ -62,7 +62,10 @@ TEST(rockets_and_grenades_fly_for_the_shared_effects_and_the_other_shots_do_not)
   scene.shots.push_back(hook);
   cl::DemoFx fx;
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.missiles.size() == 2);
+  CHECK(fx.missiles.size() == 4);  // the hook flies on its own
+  if (fx.missiles.size() != 4) return;
+  CHECK(fx.missiles[2].trail_only && fx.missiles[2].plasma && !fx.missiles[2].rocket);
+  CHECK(fx.missiles[3].trail_only && fx.missiles[3].bfg && !fx.missiles[3].rocket);
   CHECK(fx.missiles[0].entity == 70 && fx.missiles[0].rocket && !fx.missiles[0].grenade);
   CHECK(fx.missiles[1].entity == 71 && fx.missiles[1].rocket && fx.missiles[1].grenade);
   CHECK(fx.missiles[0].origin.x == 70.0f);
@@ -97,7 +100,8 @@ TEST(a_bullets_hit_on_a_wall_is_a_hit_for_the_shared_effects_once) {
   cl::q3_scene_fx(scene, fx);
   CHECK(fx.effects.size() == 3 && fx.explosions.empty());  // plasma's and a nail's are hits too
   if (fx.effects.size() == 3) {
-    CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].round == "round.plasma");
+    CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].round == "round.bullet");
+    CHECK(fx.effects[1].kind == cl::EffectKind::impact && fx.effects[1].round == "round.plasma");
     CHECK(fx.effects[2].kind == cl::EffectKind::impact && fx.effects[2].at.x == 1995.0f);
     CHECK(fx.effects[2].round == "round.spike");
   }
@@ -289,19 +293,20 @@ TEST(shots_and_missiles_send_their_bubbles_as_lines_which_r_bubbles_keeps_as_the
   rocket.velocity = {900, 0, 0};
   scene.shots = {rocket};
   cl::DemoFx fx;
-  cl::q3_scene_fx(scene, fx);  // the rocket new to the frame: no stretch flown yet
-  CHECK(fx.effects.size() == size_t{1});
+  cl::q3_scene_fx(scene, fx);             // the rocket new to the frame: no stretch flown yet
+  CHECK(fx.effects.size() == size_t{2});  // its bubbles, and its slug in the wall
   const cl::Effect shot = fx.effects[0];
+  CHECK(fx.effects[1].kind == cl::EffectKind::impact && fx.effects[1].round == "round.slug");
   CHECK(shot.kind == cl::EffectKind::named_trail && shot.name == cl::kQ3BubblesTrail);
   CHECK(shot.line && shot.end.x == 0.0f && shot.at.x == 320.0f);
   CHECK(shot.count == cl::kQ3ShotBubbleSpace);
   scene.time_ms = 5100;  // a tenth of a second on: the rail's taken, the rocket flew 90 units
   scene.shots[0].origin.x += 90;
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.effects.size() == size_t{2});
-  CHECK(fx.effects[1].count == cl::kQ3MissileBubbleSpace);
-  CHECK(fx.effects[1].end.x > 79.0f && fx.effects[1].end.x < 81.0f);  // from where it was
-  CHECK(fx.effects[1].at.x > 169.0f && fx.effects[1].at.x < 171.0f);
+  CHECK(fx.effects.size() == size_t{3});
+  CHECK(fx.effects[2].count == cl::kQ3MissileBubbleSpace);
+  CHECK(fx.effects[2].end.x > 79.0f && fx.effects[2].end.x < 81.0f);  // from where it was
+  CHECK(fx.effects[2].at.x > 169.0f && fx.effects[2].at.x < 171.0f);
   // The shared loop's row: the engine's rising bubbles under r_bubbles, one every 32 units of the
   // stretch it kept, else none of its own (the drawer's bubbles stand).
   const cl::FxModule& q3 = cl::fx_of("q3");

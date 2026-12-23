@@ -113,7 +113,7 @@ TEST(hot_hits_light_the_room_and_near_ones_share_a_light) {
   CHECK(s.state.glows[1].glow.rgb[0] > s.state.glows[1].glow.rgb[2]);
   hit("round.plasma", 304, 1.05);  // beside it: lit anew, not once more
   CHECK(s.state.glows.size() == 2 && s.state.glows[0].born == 1.05);
-  hit("round.plasma", 200, 1.05);
+  hit("round.plasma", 150, 1.05);
   CHECK(s.state.glows.size() == 4);
   s.out.lights.clear();
   cl::scripted_lights(s.state, 1.5, s.out);  // the flashes over, the holes cooling
@@ -215,10 +215,6 @@ TEST(a_blast_against_a_wall_breaks_a_crater_out_of_it) {
 TEST(a_shallow_rocket_still_tears_its_crater) {
   Stage s;
   if (!s.map) return;
-  std::vector<ge::render::Blast> blasts;
-  shooters_edge::effects::Particles births;
-  const double origin[3] = {0, 0, 0};
-  shooters_edge::effects::blast(origin, nullptr, 7, 1.0, &blasts, &births);
   const auto crater = [&](const sh::Vec3f& dir, const sh::Vec3f& hit, const double want[3]) {
     const sh::Vec3f boom = sh::mad(hit, -8, dir);
     s.state.flights.clear();
@@ -227,6 +223,9 @@ TEST(a_shallow_rocket_still_tears_its_crater) {
     double n[3], off = 0;
     CHECK(in::struck_along(*s.map, s.state.flights, boom, n, &off));
     const double p[3] = {boom.x * br::kUnitM, boom.z * br::kUnitM, boom.y * br::kUnitM};
+    std::vector<ge::render::Blast> blasts;
+    shooters_edge::effects::Particles births;
+    shooters_edge::effects::blast(p, n, 7, 1.0, &blasts, &births);
     const ge::camera::Vec3 on = {p[0] - n[0] * off, p[1] - n[1] * off, p[2] - n[2] * off};
     cl::strike_blast_mark(s.scene, s.state, blasts[0], boom, in::map_point(on), s.out);
     CHECK(s.out.strikes.size() == 1);

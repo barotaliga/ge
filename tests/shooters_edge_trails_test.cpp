@@ -163,6 +163,9 @@ TEST(a_bolt_lands_on_a_wall_or_ends_in_the_air) {
   b.map_to = {300, 383, 60};  // the hall's north wall is y 384
   cl::land_bolt(s.scene, s.state, b, 1.0, s.out);
   CHECK(b.shot.lands && !b.wet);
+  b.map_to = {300, 388, 60};  // told a little past it
+  cl::land_bolt(s.scene, s.state, b, 1.0, s.out);
+  CHECK(b.shot.lands);
   b.map_to = {300, 300, 60};
   cl::land_bolt(s.scene, s.state, b, 1.0, s.out);
   CHECK(!b.shot.lands && s.out.trail_lines.empty());

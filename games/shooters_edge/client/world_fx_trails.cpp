@@ -44,7 +44,7 @@ constexpr float kLineFromU = 24;     // a line starts this far out of the eye it
 constexpr double kWispFromS = 0.12;  // the barrel smokes from this long after its last flash
 constexpr double kWispForS = 0.8;    // and for this long
 constexpr int kWispKey = -1;         // the wisp's own strand, no entity's
-constexpr float kLandU = 8;          // a bolt's face is looked for this far either side of its end
+constexpr float kLandU = 8;          // a bolt's face is looked for from this far before its end
 constexpr double kBoilEveryS = 0.1;  // a bolt in water boils a line of it this often
 
 const gr::StrandLook* look(std::string_view id) { return gr::strand_look(id); }
@@ -172,10 +172,13 @@ void land_bolt(const FxScene& l, FxState& s, HeldBeam& b, double t, FxFrame& out
   sh::Vec3f n;
   ge::detail::SurfaceClass surface{};
   float light[3], st[2];
-  b.shot.lands =
-      face_hit(*m, ge::shooter::mad(b.map_to, -kLandU / len, d),
-               ge::shooter::mad(b.map_to, kLandU / len, d), &texture, &n, &surface, light, st) &&
-      surface != ge::detail::SurfaceClass::sky;
+  // The face is looked for in the leaf just short of the end told, which an end past the wall would
+  // put inside it: a second look starts from a hand back.
+  const auto meets = [&](float back) {
+    return face_hit(*m, ge::shooter::mad(b.map_to, -(kLandU + back) / len, d),
+                    ge::shooter::mad(b.map_to, -back / len, d), &texture, &n, &surface, light, st);
+  };
+  b.shot.lands = (meets(0) || meets(kLandU)) && surface != ge::detail::SurfaceClass::sky;
   b.wet = in_liquid(*m, b.map_from) || in_liquid(*m, ge::shooter::mad(b.map_to, -kLandU / len, d));
   if (!b.wet || !s.on.trails || kBoil == nullptr || t - b.boiled_s < kBoilEveryS) return;
   b.boiled_s = t;

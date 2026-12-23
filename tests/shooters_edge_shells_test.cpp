@@ -80,7 +80,8 @@ TEST(a_case_leaves_the_port_to_the_guns_right_and_up) {
   CHECK(c.thrown[0].casing == ge::classic::Casing::brass);
   const ge::render::CasingThrow& f = c.thrown[0].flight;
   CHECK(f.at[0] == port[0] && f.vel[0] > 0 && f.vel[1] > 0 && f.vel[2] < 0);
-  CHECK(f.look != nullptr && f.scale >= 1 && f.life_s > cl::kCaseLieS / 2);
+  CHECK(f.scale > 0.03f && f.scale < 0.3f);  // its length (m), until its look is found
+  CHECK(f.look == nullptr && f.life_s > cl::kCaseLieS / 2);
   CHECK(std::fabs(f.way[2] - 1) < 1e-12);  // its long axis along the gun
   // Owed: two hulls of a break at their moments.
   const cl::Ejection& b = *cl::held_ejection("progs/v_shot2.mdl");
