@@ -1,4 +1,4 @@
-Status: open
+Status: in progress
 Milestone: **Return to Castle Wolfenstein's campaign bot finds its ways by the shared search**: the module's own finder goes, and what it knows of its game is handed in
 Exit: `games/shooters_edge/rtcw/` holds no way search of its own (`rtcw_tester_way.*` and what follows its ways by keys are gone or are only the game's zones, carries and things handed to `kits/shooterbots/way.hpp`); the tests of its two test levels hold; all 88 recorded runs reach their exits and are recorded anew
 Labs: `rtcw-play`, before and after: runs that end, the time of each, deaths; `se-way`
@@ -28,3 +28,24 @@ use `begin` and `work`, a few hundred places a frame.
 
 The kit's search is off in every game (M77df): this row turns it on for this game's bot only, behind
 this game's own setting.
+
+**What was built.**
+
+- `rtcw_tester_way.*` holds no search: it hands the kit his body (`rtcw_way_body`), the level as one
+  sweep, and the doors, traps, blades, lifts and ladders as zones and carries. `rtcw_tester_feet.*`
+  turns `WayKeys` into this game's keys: it waits out the 850 ms between two jumps, faces a ladder
+  before he takes hold, comes to a leap no faster than he can stop, and brakes where his own pace
+  would carry him over an edge or past the ledge he means to land on.
+- His search lives behind nobody's setting: only the tester and its lab call it, and no player ever
+  meets him.
+
+**What the levels showed.** Each fault was found by staging its place alone, from many starts:
+
+| Where | Fault | Mended by |
+| --- | --- | --- |
+| boss2, sfm, xlabs | armour and first aid two units beyond the reach he was given, so given up | the reach read from the rule that hands things out |
+| tram | off a roof at a run, past the ledge under it | slows until what he falls onto is under him |
+| crypt2 | a swinging blade waited for in its path; fire round a treasure he had just taken | waits further off; a step of the plan leads him away |
+| dig | off a narrow board over a pit as he turned onto it | brakes |
+| church, dig | shot in a hiding place with a shoulder out | 20 units to spare on each side |
+| any | a save kept in the middle of a fall | none is kept while he falls |
