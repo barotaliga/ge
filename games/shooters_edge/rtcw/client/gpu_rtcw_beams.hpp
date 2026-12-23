@@ -17,6 +17,7 @@
 #include "brush/mark_cut.hpp"
 #include "brush/trace.hpp"
 #include "gen3/app/model_meshes.hpp"
+#include "render/glows.hpp"
 #include "shooters_edge/client/world_things.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 
@@ -32,8 +33,8 @@ class RtcwBeamsDrawn {
   void add(ge::gen3::MeshList& list, const RtcwGlowEye& eye);
 
   std::span<const RtcwTrailLight> lights() const { return lights_; }
-  // The frame's: one for each lamp that shines, sized 0 while no one looks into it.
-  std::span<const RtcwSceneGlow> glares() const { return glares_; }
+  // The frame's: one for each lamp that shines.
+  std::span<const ge::render::Glow> glares() const { return glares_; }
   uint32_t glare_material() const { return disc_material_; }
 
   struct Lamp {
@@ -57,7 +58,7 @@ class RtcwBeamsDrawn {
   std::vector<RtcwBeam> beams_;
   std::vector<Disc> discs_;
   std::vector<RtcwTrailLight> lights_;
-  std::vector<RtcwSceneGlow> glares_;
+  std::vector<ge::render::Glow> glares_;
   std::vector<RtcwBeamSheet> sheets_;
 };
 
