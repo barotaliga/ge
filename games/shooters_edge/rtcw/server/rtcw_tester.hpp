@@ -96,13 +96,13 @@ struct RtcwTester {
   int32_t ask_again_at = 0, feel_again_at = 0;
   sh::Vec3f view;  // degrees
   sh::Vec3f stood;
-  int32_t stood_since = 0;           // level ms he has been about `stood`
-  int32_t quiet_since = 0;           // level ms he last saw an enemy
-  int32_t step_since = 0;            // level ms the step was begun, or last got on with
-  int32_t prey_health = 0;           // the health left in the one the step is after (0: not seen yet)
-  int32_t awake = -1;                // the trigger he is after, when it could go off a moment ago
-  int32_t enemy = -1;                // whom he fights: a client slot
-  int32_t enemy_left = 0;            // his health
+  int32_t stood_since = 0;  // level ms he has been about `stood`
+  int32_t quiet_since = 0;  // level ms he last saw an enemy
+  int32_t step_since = 0;   // level ms the step was begun, or last got on with
+  int32_t prey_health = 0;  // the health left in the one the step is after (0: not seen yet)
+  int32_t awake = -1;       // the trigger he is after, when it could go off a moment ago
+  int32_t enemy = -1;       // whom he fights: a client slot
+  int32_t enemy_left = 0;   // his health
   int32_t fought = -1, seen_at = 0;  // whom he fought last, and the level ms he last saw him
   int32_t hurt_him_at = 0;           // level ms he was last hurt, or first seen
   int32_t opened = -1;               // the door he had opened, till it stands open
@@ -131,8 +131,8 @@ struct RtcwTester {
   int32_t waits_until = 0;   // level ms he stands still till, by whoever runs him
   bool checked = false;      // the plan's names were looked up
   RtcwTesterManner manner = RtcwTesterManner::kLoud;  // how he goes about it, by the plan
-  int32_t cut_again = 0;     // when he next asks for the scene he watches to end
-  int32_t lost = 0;          // times he found no way, and those in a row now
+  int32_t cut_again = 0;  // when he next asks for the scene he watches to end
+  int32_t lost = 0;       // times he found no way, and those in a row now
   int32_t lost_running = 0;
   std::vector<int32_t> step_ms;  // level ms each step was done at
   std::string fault;

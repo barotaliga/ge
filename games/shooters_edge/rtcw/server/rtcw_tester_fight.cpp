@@ -38,9 +38,10 @@ constexpr int32_t kHurt = 35, kHideMs = 2500, kHideReloadMs = 5000, kHideAgainMs
 constexpr float kStrayAt = 8192;                  // the range a gun's stray is given at
 constexpr int32_t kStout = 160, kGiant = 600;     // over a guard, a walking corpse
 constexpr float kBlast = 320, kBlastStill = 240;  // where a rocket does him no harm
-constexpr float kArms = 180,
-                kStepsOff = 24;           // how near hands are a danger, and a step worth taking
-constexpr float kRunOut = 72, kLow = 72;  // how far a step carries him, and a drop he takes
+constexpr float kArms = 180;                      // how near hands are a danger,
+constexpr float kShocks = 280;                    // and one that shocks all about it
+constexpr float kStepsOff = 24;                   // a step worth taking
+constexpr float kRunOut = 72, kLow = 72;          // how far a step carries him, and a drop he takes
 constexpr int kWaysOff = 16;
 
 constexpr std::array<int32_t, 9> kNearGuns = {
@@ -108,6 +109,12 @@ bool brawls(const RtcwGameRules& r, int32_t who) {
   return rtcw_cast_holds(r.game.clients[size_t(who)], gc::kRtcwWeaponMonsterAttack1);
 }
 
+// How near to it he had better not be.
+float arms(const RtcwGameRules& r, int32_t who) {
+  return rtcw_cast_holds(r.game.clients[size_t(who)], gc::kRtcwWeaponMonsterAttack3) ? kShocks
+                                                                                     : kArms;
+}
+
 }  // namespace
 
 sh::Vec3f rtcw_tester_eye(const gc::RtcwPlayerState& ps) {
@@ -148,13 +155,13 @@ sh::Vec3f rtcw_tester_backs(const RtcwGameRules& r, int32_t slot, const RtcwTest
   std::vector<sh::Vec3f> near;
   const sh::Vec3f here = place(r, slot);
   for (int32_t i = 0; i < kRtcwGameClients; ++i)
-    if (i != slot && enemy(r, i) && brawls(r, i) && sh::length(place(r, i) - here) < kArms)
+    if (i != slot && enemy(r, i) && brawls(r, i) && sh::length(place(r, i) - here) < arms(r, i))
       near.push_back(place(r, i));
   sh::Vec3f best;
   if (near.empty()) return best;
   const sh::Vec3f eye = rtcw_tester_eye(r.game.clients[size_t(slot)]);
   const auto nearest = [&](sh::Vec3f at) {
-    float least = kArms * 2;
+    float least = kShocks * 2;
     for (const sh::Vec3f& n : near) least = std::min(least, sh::length(n - at));
     return least;
   };

@@ -56,7 +56,8 @@ constexpr float kBrake = 0.25f, kSwerve = 0.3f, kCareful = 48, kStep = 18;
 constexpr float kLookUp = -60, kRungAside = 8, kHangs = 4;  // up a ladder
 constexpr float kStepSeconds = 0.05f;                       // from one command to the next
 constexpr float kLeapSpeed = 200, kLeapEdge = -6, kLeapFar = 120;
-constexpr float kLeapAside = 8, kLeapDrift = 40, kLeapBack = 56, kLeapThere = 12, kHalf = 0.5f;
+constexpr float kLeapAside = 8, kLeapDrift = 40, kLeapBack = 56, kLeapThere = 12, kHalf = 0.5f,
+                kLeapDeep = 64;
 constexpr int32_t kBackMs = 1500, kChargeMs = 20000;
 constexpr float kStandoff = 700, kTooFar = 1100;  // past the first he shoots crouched and still
 constexpr int32_t kHoldMs = 4000, kGoneMs = 3000;
@@ -366,7 +367,6 @@ bool on_ladder(const RtcwTester& t) {
 
 // The next point of his way to `aim`, the way found anew when he has none, strayed off it, or
 // goes elsewhere. False when there is none.
-
 bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps, int32_t slot,
             const Aim& aim, RtcwWayPoint& next) {
   const sh::Vec3f here = vec(ps.origin);
@@ -413,7 +413,10 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
     const bool below = on.gait != RtcwGait::kClimb && on.gait != RtcwGait::kSwim &&
                        on.at.z - here.z > kTooHigh && ps.ground_entity != gc::kRtcwEntityNone;
     const bool leaps = on.gait == RtcwGait::kLeap;
-    strayed = below || flat(on.at) > kStrayed + (leaps ? kLeapFar : 0);
+    // Down from a deep edge he goes on from where he landed.
+    const bool landed = leaps && t.way_at > 0 && ps.ground_entity != gc::kRtcwEntityNone &&
+                        t.way[t.way_at - 1].at.z - here.z > kLeapDeep;
+    strayed = below || landed || flat(on.at) > kStrayed + (leaps ? kLeapFar : 0);
   }
   if (elsewhere || strayed || t.way_at >= t.way.size()) {
     if (ps.ground_entity == gc::kRtcwEntityNone && (!elsewhere || on_ladder(t)) && !t.way.empty()) {
@@ -501,8 +504,9 @@ bool stoops(const RtcwTester& t, bool in_air) {
   return false;
 }
 
-// Whether his next step still has the floor under it that he stands on, as he moves now. His foot is
-// round, so the floor lets go of him before he is past its edge; off a low sill he flies as well.
+// Whether his next step still has the floor under it that he stands on, as he moves now. His foot
+// is round, so the floor lets go of him before he is past its edge; off a low sill he flies as
+// well.
 bool footed(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot) {
   constexpr float kSill = 4;
   const auto floor = [&](sh::Vec3f at, float deep) {
@@ -514,8 +518,8 @@ bool footed(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot)
   const RtcwTrace on = floor(here, kSill);
   if (on.fraction == 1 || on.normal.z <= 0) return false;
   const float falls = (on.normal.x * step.x + on.normal.y * step.y) / on.normal.z;
-  return floor({here.x + step.x, here.y + step.y, here.z}, std::max(falls, 0.0f) + kSill)
-             .fraction < 1;
+  return floor({here.x + step.x, here.y + step.y, here.z}, std::max(falls, 0.0f) + kSill).fraction <
+         1;
 }
 
 // Up onto something, `dir` the way he then moves: he slows first, or he is carried past it, but
@@ -541,10 +545,9 @@ bool springs(const RtcwGameRules& r, int32_t slot, sh::Vec3f to, sh::Vec3f& dir)
   }
   // Where the floor falls away before it he jumps from as high as he stands.
   const sh::Vec3f stepped = vec(ps.origin) + on * kStepOn;
-  const float floor = ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), stepped,
-                                                    vec(ps.mins), vec(ps.maxs),
-                                                    stepped - sh::Vec3f{0, 0, kStepOn}, slot,
-                                                    gc::kRtcwMaskPlayerSolid)
+  const float floor = ge::gen3::space_trace_capsule(
+                          r.space, r.game.ents.data(), stepped, vec(ps.mins), vec(ps.maxs),
+                          stepped - sh::Vec3f{0, 0, kStepOn}, slot, gc::kRtcwMaskPlayerSolid)
                           .end.z;
   const bool sinks = floor < ps.origin[2] - kSinks;
   if (along < speed && !sinks && footed(r, ps, slot)) {
@@ -555,8 +558,8 @@ bool springs(const RtcwGameRules& r, int32_t slot, sh::Vec3f to, sh::Vec3f& dir)
 }
 
 // Whether a step along `dir`, or on the way he already moves, takes him over a fall that hurts.
-bool deep_ahead(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot,
-                sh::Vec3f dir) {
+bool deep_ahead(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot, sh::Vec3f dir,
+                const RtcwWayPoint* next) {
   constexpr float kStepOn = 30, kTooDeep = 230;
   if (ps.ground_entity == gc::kRtcwEntityNone || sh::length(dir) == 0) return false;
   sh::normalize(dir);
@@ -565,7 +568,12 @@ bool deep_ahead(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t s
     return ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), a, mins, maxs, b, slot,
                                          gc::kRtcwMaskPlayerSolid);
   };
-  const RtcwTrace on = sweep(from, from + dir * kStepOn);
+  // On a narrow way no further than where it turns.
+  sh::Vec3f to = next != nullptr ? next->at - vec(ps.origin) : sh::Vec3f{};
+  to.z = 0;
+  const float turns = sh::normalize(to);
+  const float ahead = sh::dot(to, dir) > 0.9f ? std::min(turns, kStepOn) : kStepOn;
+  const RtcwTrace on = sweep(from, from + dir * ahead);
   return on.fraction == 1 && sweep(on.end, on.end - sh::Vec3f{0, 0, kTooDeep}).fraction == 1;
 }
 
@@ -584,6 +592,14 @@ bool leaps(const RtcwGameRules& r, RtcwTester& t, int32_t slot, const RtcwWayPoi
   const float past = sh::dot(off, over), aside = sh::dot(off, side), drift = sh::dot(moves, side);
   const bool lined = std::fabs(aside) < kLeapAside && std::fabs(drift) < kLeapDrift;
   if (t.backs_since < 0) t.backs_since = now;
+  // Far down he is in the air for long enough to get there without a run.
+  if (edge.z - next.at.z > kLeapDeep) {
+    const bool there = sh::length({off.x, off.y, 0}) < kLeapThere;
+    dir = there ? over : off * -1.0f;
+    dir.z = 0;
+    sh::normalize(dir);
+    return there && std::fabs(drift) < kLeapDrift;
+  }
   if (!t.runs) {
     dir = over * (-kLeapBack - past) - side * aside - moves * kBrake * kBrake;
     t.runs = lined && (past < kLeapThere - kLeapBack || sh::dot(moves, over) > kLeapSpeed);
@@ -992,7 +1008,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   }
   // Off a deep edge only where his way goes down: not in a sidestep, nor in a dodge.
   const bool goes_down = leads && next.gait != RtcwGait::kWalk && next.gait != RtcwGait::kCrouch;
-  if (!goes_down && !rides && deep_ahead(r, ps, slot, dir)) dir = {};
+  if (!goes_down && !rides && deep_ahead(r, ps, slot, dir, leads ? &next : nullptr)) dir = {};
   move_keys(cmd, t.view, dir);
   for (int i = 0; i < 2; ++i)
     cmd.angles[i] = gc::rtcw_angle_to_short(i == 0 ? t.view.x : t.view.y) - ps.delta_angles[i];
