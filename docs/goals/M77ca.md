@@ -38,8 +38,15 @@ near by. One who gets within arm's length he backs away from, where the floor go
 | church | out | out | out | out | 10 |
 | boss1 | out | out | out | out | 6 |
 
-A save taken in poor health is behind him after two deaths, not four, and the first of all is kept
-to the end, so a run never finds itself with nothing to go on from.
+He never saves with less than 30 health, a save taken in poor health is behind him after two
+deaths, not four, and the first of all is kept to the end, so a run never finds itself with nothing
+to go on from.
+
+**What missions 6 and 7 asked on top (2026-12-23).** A step may say how long he keeps to a place
+(the way out of the ruined laboratory opens only to one who waits on a strip clear of the falling
+roof), or that he goes on whoever shoots at him (`Goal::kInHaste`: the last level shuts the way
+behind its boss). A button that somebody stands in the way of comes out again and has set nothing
+off, so he presses it once more. Off a ladder to a floor beside it he climbs above it first.
 
 **Rules mended on the way.** A dead body lying in a doorway kept a swinging door from ever opening:
 the door turned back from it each time. The campaign's dead hold up no door and no lift now. A
@@ -49,7 +56,8 @@ that tilts (a cable car) was taken for stuck in it and left behind: a body's foo
 floor carries him. A player held still, as while a scene plays, is a point to what he stands in: a
 trigger he only just reached, as a level's exit, does not start its scene over and over. A block that
 a script moves left behind whoever stood on it, as the script put it in its place before its riders
-were pushed along; the push comes first now, so the second crypt's rising block lifts him.
+were pushed along; the push comes first now (with M77cb), so the second crypt's rising block lifts
+him.
 
 **To write a level's plan**: `rtcw-play --map=<map> --ways=1` says which triggers, doors and
 switches can be got to from the start and what shuts off the rest; `--trace=1` says each second

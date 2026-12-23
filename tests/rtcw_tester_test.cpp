@@ -512,6 +512,34 @@ TEST(a_trigger_that_goes_off_but_once_is_a_step_done) {
   CHECK(p.r->game.clients[0].origin[1] > 11);  // up to it, by the wall
 }
 
+TEST(one_that_goes_off_on_his_way_is_done_though_another_has_its_name) {
+  Passage p(kStays, R"({"classname" "ai_trigger" "model" "*8" "ainame" "player" "target" "here"}
+{"classname" "ai_trigger" "ainame" "player" "target" "here" "origin" "1150 0 264"})");
+  constexpr std::array<sv::RtcwTesterStep, 1> kPlan = {
+      {{sv::RtcwTesterGoal::kTrigger, "here", {}}}};
+  sv::RtcwTester t;
+  t.plan = kPlan;
+  p.play(t, 20'000);
+  CHECK(t.step == 1 && p.r->game.clients[0].origin[0] < 700);
+}
+
+TEST(a_place_to_keep_to_is_done_once_he_has_stood_there_long_enough) {
+  Passage p;
+  constexpr int32_t kStaysMs = 3000;
+  constexpr std::array<sv::RtcwTesterStep, 2> kPlan = {
+      {{sv::RtcwTesterGoal::kPlace, "wait here", {120, 0, 24}, 0, kStaysMs},
+       {sv::RtcwTesterGoal::kPlace, "back", {0, 0, 24}}}};
+  sv::RtcwTester t;
+  t.plan = kPlan;
+  p.play(t, 1500);
+  const int32_t came = t.there_since;
+  CHECK(came >= 0 && t.step == 0);
+  p.play(t, 1500);
+  CHECK(t.there_since == came && std::fabs(p.r->game.clients[0].origin[0] - 120) < 40);
+  p.play(t, 6000);
+  CHECK(t.step == 2 && t.step_ms[0] - came >= kStaysMs && t.step_ms[0] - came < kStaysMs + 100);
+}
+
 TEST(shut_off_he_comes_to_the_place_that_unlocks_the_door) {
   Passage p(R"( "key" "-1" "wait" "-1" "targetname" "gate")",
             R"({"classname" "target_lock" "targetname" "free" "target" "gate" "key" "0"})"
