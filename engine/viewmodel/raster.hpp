@@ -71,7 +71,8 @@ std::vector<uint8_t> resolve_over(const ViewTarget& t, std::span<const uint8_t> 
                                   double exposure = 1.0);
 
 // A held model placed by `place` (viewmodel/place.hpp) into the view: its frames `a`, `b` blended
-// by `t`, drawn with `fov_y` into `out_positions` and `out_normals` (view).
+// by `t`, drawn with `fov_y` into `out_positions` and `out_normals` (view), each vertex held back
+// by its anchor's share of the placement's `moved_m`.
 void place_held(const HeldModel& model, const Placement& place, int a, int b, double t,
                 std::vector<float>& out_positions, std::vector<float>& out_normals);
 

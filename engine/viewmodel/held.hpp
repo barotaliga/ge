@@ -33,6 +33,11 @@
 // - THE HANDS: `hand` marks the triangles of the hands and arms a model is built holding
 //   (`mark_hands`: every mesh whose name carries a marker), so a player who wants the weapon alone
 //   sees it without them (`hidden_triangles`).
+// - THE ANCHOR: `anchor` says how firmly each vertex stays where the body holds it (0 the gun and
+//   the hand on it, about 0.5 an elbow, 1 the shoulder). A game that holds the gun higher, lower or
+//   to a side of where the model was built names that move in the placement (`Placement::moved_m`),
+//   and each vertex takes 1 - its anchor of it: the hand goes with the gun, the shoulder stays put
+//   out of the picture and the arm reaches between them.
 //
 // ge:summary The held model: a first-person weapon's frames, skin, colours and grip mount
 // ge:keywords viewmodel view-model held-model first-person weapon gun hands morph-frames
@@ -43,6 +48,7 @@
 // ge:keywords takes clip-takes count_held_clips alternate-swings two-swings
 // ge:keywords barrels multi-barrel alternating-barrels frame_barrel barrel_of_frame arc_ends arc_at
 // ge:keywords prongs lightning-gun-arc
+// ge:keywords anchor shoulder-anchor arm-reach moved_m sleeve
 // ge:keywords hide-hands mark_hands hidden_triangles hands-off arms
 // ge:keywords normal-map roughness metalness occlusion orm has_material pbr-skin
 // ge:keywords flash-not-blended muzzle-hack frame-blend
@@ -107,6 +113,8 @@ struct HeldModel {
   float muzzle_dir[3] = {0, 0, 1};        // the way the shot leaves, held frame, unit
   std::vector<uint8_t> flame;             // one a triangle: 1 the model's own muzzle flash
   std::vector<uint8_t> hand;              // one a triangle: 1 the hands and arms holding it
+  // One a vertex, 0..1: how much of the placement's `moved_m` it stays out of (empty: none does).
+  std::vector<float> anchor;
   // More than one barrel: each one's tip vertices (empty: the one muzzle, `muzzle_vertices`), and
   // the barrel each frame fires from, one a frame (-1: none; empty: barrel 0 on every frame).
   std::vector<std::vector<uint32_t>> barrels;

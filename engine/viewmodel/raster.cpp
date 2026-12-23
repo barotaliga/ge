@@ -326,6 +326,9 @@ void place_held(const HeldModel& model, const Placement& place, int a, int b, do
   for (size_t i = 0; i + 2 < p.size(); i += 3) {
     place_point(place, &p[i], &out_positions[i]);
     place_vector(place, &n[i], &out_normals[i]);
+    if (i / 3 >= model.anchor.size()) continue;
+    for (size_t k = 0; k < 3; ++k)
+      out_positions[i + k] -= static_cast<float>(place.moved_m[k]) * model.anchor[i / 3];
   }
 }
 
