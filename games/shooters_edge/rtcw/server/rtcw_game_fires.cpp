@@ -1,6 +1,6 @@
 // Single player's fire and lightning on bodies (rtcw_game_fires.hpp).
 //
-// ge:summary Nozzles of a level, licks against bodies, and the foes a tesla strikes
+// ge:summary Nozzles of a level, flames against bodies, and the foes a tesla strikes
 // ge:keywords rtcw rtcw_fires flamethrower tesla lightning fire-trap flame harm nozzle foe reach
 // ge:skill shooter
 // ge:test tests/rtcw_game_fires_test.cpp
@@ -10,6 +10,7 @@
 #include <span>
 #include <utility>
 
+#include "shooter/flame_reach.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_perils.hpp"
@@ -109,17 +110,15 @@ bool open_to(const RtcwGameRules& r, sh::Vec3f from, sh::Vec3f to, int32_t past,
   return met.fraction >= 1 || met.entity == past;
 }
 
-void heat(RtcwGameRules& r, const gc::RtcwLick& lick, int32_t by, std::span<const Body> all) {
-  constexpr float kLeast = 24, kOwn = 0.1f;
+void heat(RtcwGameRules& r, sh::Vec3f at, float width, int32_t by, std::span<const Body> all) {
+  constexpr sh::FlameTouch kTouch;  // every shooter's
   constexpr int32_t kEveryMs = 100;
   const int32_t now = r.game.level_time;
-  const sh::Vec3f at = vec(lick.at);
   for (const Body& b : all) {
     const bool own = b.slot == by;
     if (b.who == C::kVenom || (own && b.who != C::kNone)) continue;
     int32_t& last = r.fires.heated_ms[size_t(b.slot)];
-    const float reach = std::max(lick.size, kLeast) * (own ? kOwn : 1);
-    if (now - last < kEveryMs || sh::length(b.at - at) >= reach) continue;
+    if (now - last < kEveryMs || !sh::flame_holds(kTouch, width, at, b.at, own)) continue;
     const RtcwTrace met = ge::gen3::space_trace(r.space, r.game.ents.data(), at, {}, {}, b.at,
                                                 gc::kRtcwEntityNone, kShot);
     if (met.fraction < 1 && met.entity != b.slot) continue;
@@ -130,9 +129,9 @@ void heat(RtcwGameRules& r, const gc::RtcwLick& lick, int32_t by, std::span<cons
 
 void burn_all(RtcwGameRules& r, std::span<const Body> all) {
   RtcwFires& f = r.fires;
-  if (f.nozzles.empty() && f.fire.streams.empty()) return;
+  if (f.nozzles.empty() && f.fire.jets.empty()) return;
   const auto sweep = [&r](const V3& from, const V3& to, int32_t entity) {
-    constexpr float kH = gc::kRtcwLickHalf;
+    constexpr float kH = gc::kRtcwFlameHalf;
     const RtcwTrace met =
         ge::gen3::space_trace(r.space, r.game.ents.data(), vec(from), {-kH, -kH, -kH}, {kH, kH, kH},
                               vec(to), entity, kShot);
@@ -142,9 +141,9 @@ void burn_all(RtcwGameRules& r, std::span<const Body> all) {
         .stuck = met.start_solid,
         .sky = met.fraction < 1 && (met.surface_flags & kRtcwSurfaceSwallows) != 0};
   };
-  gc::rtcw_fire_step(f.fire, f.nozzles, r.game.level_time, f.dice, sweep);
-  for (const gc::RtcwFireStream& s : f.fire.streams)
-    for (const gc::RtcwLick& l : s.licks) heat(r, l, s.entity, all);
+  gc::rtcw_fire_step(f.fire, f.nozzles, r.game.level_time, sweep);
+  for (const sh::FlameJet& j : f.fire.jets)
+    for (const sh::Flame& l : j.flames) heat(r, l.at, sh::flame_width(j.law, l), j.holder, all);
 }
 
 // Seen from the bearer, or for the player also from the gun: the head, then the middle.

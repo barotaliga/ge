@@ -1,5 +1,6 @@
 // THE FLAMETHROWER'S FIRE IN A MULTIPLAYER MATCH of Return to Castle Wolfenstein. The server flies
-// the fire itself; what players see of it is each client's own (client/rtcw_flames.hpp).
+// a coarser fire of its own by the shared law (genres/shooter/flame_stream.hpp); what players see
+// of it is each client's own (client/rtcw_flames.hpp).
 //
 // - Every other shot sends off a **gout**: it leaves fast, is slowed to a crawl within half a
 //   second, swells to a hundred units and is gone after two seconds. It slides off walls, water and
@@ -22,6 +23,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "shooter/flame_stream.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 
 namespace shooters_edge::server {
@@ -31,10 +33,9 @@ struct RtcwGameRules;
 struct RtcwGout {
   int32_t number = 0;  // its own, from 1
   int32_t shooter = 0;
-  sh::Vec3f at, speed;  // units a second
-  float size = 1;       // it burns this far round it
-  int32_t left_ms = 0;  // level time
-  int32_t burns_ms = 0;
+  sh::Flame flame;
+  float size = 1;        // it burns this far round it
+  int32_t burns_ms = 0;  // level time
 };
 
 // A player's own, by client slot.

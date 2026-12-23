@@ -1,14 +1,14 @@
-// The fire of rtcw_flames.hpp: what of each stream of licks shows.
+// The fire of rtcw_flames.hpp: what of each jet of flames shows.
 //
-// ge:summary How licks of fire are joined, left out behind one another and drawn
-// ge:keywords rtcw return-to-castle-wolfenstein rtcw_flames flamethrower fire stream jet lick
+// ge:summary How flames are joined, left out behind one another and drawn
+// ge:keywords rtcw return-to-castle-wolfenstein rtcw_flames flamethrower fire stream jet flame
 // ge:skill render
 // ge:test tests/rtcw_flames_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_flames.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
+#include <cstddef>
 
 #include "core/libm/libm.hpp"
 
@@ -18,20 +18,19 @@ namespace gc = ge::classic;
 
 namespace {
 
+namespace sh = ge::shooter;
 using V3 = std::array<float, 3>;
-using Lick = gc::RtcwLick;
-using Stream = gc::RtcwFireStream;
 
 constexpr size_t kPictures = 45;
-// How alike two licks are that join: near each other for their size, by the age; and pictures the
+// How alike two flames are that join: near each other for their size, by the age; and pictures the
 // eye may stand in, a frame. The campaign's, a match's.
 struct Joining {
   float young, near;
-  int32_t within_ms;
+  double within;  // s
   float same_way;
   int32_t most_covering;
 };
-constexpr Joining kJoining[] = {{0.2f, 0.2f, 50, 0.999f, 3}, {0.1f, 0.35f, 100, 0.99f, 9}};
+constexpr Joining kJoining[] = {{0.2f, 0.2f, 0.05, 0.999f, 3}, {0.1f, 0.35f, 0.1, 0.99f, 9}};
 
 float dot(const V3& a, const V3& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 V3 along(const V3& from, const V3& way, float far) {
@@ -40,30 +39,63 @@ V3 along(const V3& from, const V3& way, float far) {
 V3 minus(const V3& a, const V3& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
 float length(const V3& v) { return std::sqrt(dot(v, v)); }
 
-// One stream as it is drawn, from the nozzle on.
+// A flame as this frame shows it.
+struct Lick {
+  V3 at{}, way{};
+  double lit = 0;   // s
+  float lived = 0;  // s
+  float size = 0;
+  float age = 0;   // 0 .. 1 of its life
+  float roll = 0;  // degrees
+};
+
+// How a flame is turned to the eye: its own all its life, and no two neighbours alike.
+float roll_of(double lit) {
+  const auto n = static_cast<uint32_t>(static_cast<int64_t>(lit * 1e5));
+  return static_cast<float>((n * 2654435761u >> 8) % 359u) - 179;
+}
+
+Lick lick_of(const sh::FlameLaw& law, const sh::Flame& f) {
+  const float lived = sh::flame_age(f);
+  return {.at = {f.at.x, f.at.y, f.at.z},
+          .way = {f.way.x, f.way.y, f.way.z},
+          .lit = f.lit,
+          .lived = lived,
+          .size = sh::flame_width(law, f),
+          .age = lived / sh::flame_life(law, f.force),
+          .roll = roll_of(f.lit)};
+}
+
+// One jet as it is drawn, from the nozzle on.
 class Picture {
  public:
-  Picture(RtcwFlames& flames, Stream& stream, const RtcwGlowEye& eye, int32_t now_ms,
+  Picture(RtcwFlames& flames, sh::FlameJet& jet, const RtcwGlowEye& eye, int32_t now_ms,
           int32_t& covering)
-      : flames_(flames), s_(stream), eye_(eye), now_ms_(now_ms), covering_(covering) {}
+      : flames_(flames),
+        j_(jet),
+        eye_(eye),
+        now_ms_(now_ms),
+        covering_(covering),
+        pilot_(gc::rtcw_is_pilot(flames.fire, jet)),
+        young_(gc::rtcw_flame_young(jet.law)) {
+    for (const sh::Flame& f : jet.flames) licks_.push_back(lick_of(jet.law, f));
+  }
 
   void draw() {
-    const int32_t newest = s_.fed && s_.held ? s_.licks.back().born_ms : now_ms_;
-    for (size_t n = s_.licks.size(); n-- > 0;) {
-      Lick& l = s_.licks[n];
-      const int32_t lived = newest - l.born_ms;
-      if (!s_.pilot && l.speed < 1) {
-        put(l, l.age);
-        continue;
-      }
-      const bool jet = s_.fed && l.young_ms * 2 > lived && lay(n, lived);
-      if (s_.pilot || lived * 5 <= l.young_ms) continue;
-      while (!jet && n > 0 && lie_together(s_.licks[n], s_.licks[n - 1])) join(n), --n;
-      Lick& left = s_.licks[n];
+    if (j_.open) {  // the jet always starts at the nozzle
+      const sh::FlameNozzle& n = j_.told;
+      lay(lick_of(j_.law, sh::light_flame(j_.law, n.at, n.way, n.look, n.force, j_.told_at)),
+          false);
+    }
+    for (size_t n = licks_.size(); n-- > 0;) {
+      const float lived = licks_[n].lived;
+      const bool jet = j_.open && young_ * 2 > lived && lay(licks_[n], n == 0);
+      if (pilot_ || lived * 5 <= young_) continue;
+      while (!jet && n > 0 && lie_together(licks_[n], licks_[n - 1])) join(n), --n;
+      const Lick& left = licks_[n];
       if (flames_.fire.laws.single && drew_ && hidden(left)) continue;
-      const float first = 0.2f * static_cast<float>(left.young_ms);
-      put(left,
-          (static_cast<float>(lived) - first) / (gc::rtcw_lick_life(flames_.fire.laws) - first));
+      const float first = 0.2f * young_;
+      put(left, (lived - first) / (j_.law.life - first));
       drew_ = true, last_ = left.at;
     }
     for (RtcwRibbon* r : {&cone_, &jet_})
@@ -71,23 +103,24 @@ class Picture {
   }
 
  private:
-  // On the jet and the cone, unless it is too near the last one there or behind it.
-  bool lay(size_t n, int32_t lived) {
-    const Lick& l = s_.licks[n];
-    if (n > 0 && laid_ && n + 1 < s_.licks.size()) {
+  // On the jet and the cone, unless it is too near the last one there or behind it. `end`: the
+  // jet's far one.
+  bool lay(const Lick& l, bool end) {
+    if (laid_ && !end) {
       const V3 off = minus(l.at, laid_at_);
       if (length(off) < l.size / 2 || dot(off, l.way) < 0) return false;
     }
     laid_ = true, laid_at_ = l.at;
-    if (l.young_ms > lived * 3) add(cone_, l.at, l.size * (s_.pilot ? 2.0f : 1.0f), 1);
-    if (s_.pilot) return false;
-    // The jet fades in off the nozzle and out as its licks take over.
-    const float part = static_cast<float>(lived) / 1.3f / static_cast<float>(l.young_ms);
+    if (young_ > l.lived * 3) add(cone_, l.at, l.size * (pilot_ ? 2.0f : 1.0f), 1);
+    if (pilot_) return false;
+    // The jet fades in off the nozzle and out as its flames take over.
+    const float part = l.lived / 1.3f / young_;
     float strength = part < 0.2f ? part / 0.2f : std::min(1.0f, (1 - part) / 0.05f);
-    if (n == 0) strength = 0;
+    if (end) strength = 0;
     if (strength <= 0 && strength_ <= 0) return false;
     strength_ = std::max(0.0f, strength);
-    add(jet_, l.at, std::min(l.size / 2, l.most / 4), strength_);
+    const float most = j_.law.widest * sh::weakened(j_.law.widest_weak, j_.told.force);
+    add(jet_, l.at, std::min(l.size / 2, most / 4), strength_);
     return true;
   }
 
@@ -130,16 +163,18 @@ class Picture {
   bool lie_together(const Lick& l, const Lick& older) const {
     const Joining& j = kJoining[flames_.fire.laws.single ? 0 : 1];
     return length(minus(l.at, older.at)) < (j.young + (1 - j.young) * l.age) * l.size * j.near &&
-           std::fabs(l.size - older.size) < 40 && l.born_ms - older.born_ms < j.within_ms &&
+           std::fabs(l.size - older.size) < 40 && l.lit - older.lit < j.within &&
            dot(l.way, older.way) > j.same_way;
   }
 
   // The older one goes on in the newer one's stead.
   void join(size_t newer) {
-    const Lick was = s_.licks[newer];
-    Lick& kept = s_.licks[newer - 1];
-    kept.roll = was.roll, kept.at = was.at, kept.age = was.age, kept.facing = was.facing;
-    s_.licks.erase(s_.licks.begin() + static_cast<std::ptrdiff_t>(newer));
+    const Lick was = licks_[newer];
+    Lick& kept = licks_[newer - 1];
+    kept.roll = was.roll, kept.at = was.at, kept.age = was.age;
+    const auto at = static_cast<std::ptrdiff_t>(newer);
+    licks_.erase(licks_.begin() + at);
+    j_.flames.erase(j_.flames.begin() + at);
   }
 
   // So close to the last one drawn, as the eye sees it, that it would add nothing.
@@ -179,10 +214,13 @@ class Picture {
   }
 
   RtcwFlames& flames_;
-  Stream& s_;
+  sh::FlameJet& j_;
   const RtcwGlowEye& eye_;
   int32_t now_ms_;
   int32_t& covering_;
+  bool pilot_;
+  float young_;              // s
+  std::vector<Lick> licks_;  // `j_`'s flames, one each
   RtcwRibbon cone_, jet_;
   bool laid_ = false, drew_ = false;
   V3 laid_at_{}, last_{};
@@ -190,11 +228,14 @@ class Picture {
 };
 
 // The pilot flame's faint blue light, in the middle of its fire.
-void light(RtcwFlames& flames, const Stream& s, int32_t now_ms) {
+void light(RtcwFlames& flames, const sh::FlameJet& jet, int32_t now_ms) {
   constexpr float kLeast = 80, kMost = 500;
   V3 middle{};
   float all = 0;
-  for (const Lick& l : s.licks) middle = along(middle, l.at, l.size), all += l.size;
+  for (const sh::Flame& f : jet.flames) {
+    const float size = sh::flame_width(jet.law, f);
+    middle = along(middle, {f.at.x, f.at.y, f.at.z}, size), all += size;
+  }
   if (all <= 0) return;
   const double t = static_cast<double>(now_ms);
   const auto waves =
@@ -223,14 +264,13 @@ size_t rtcw_cone_picture(int32_t now_ms) {
 }
 
 void step_rtcw_flames(RtcwFlames& flames, std::span<const RtcwNozzle> nozzles,
-                      const RtcwGlowEye& eye, int32_t now_ms, ge::core::Rng& dice,
-                      const RtcwFlameSweep& sweep) {
+                      const RtcwGlowEye& eye, int32_t now_ms, const RtcwFlameSweep& sweep) {
   flames.shown.clear(), flames.ribbons.clear(), flames.lights.clear();
-  gc::rtcw_fire_step(flames.fire, nozzles, now_ms, dice, sweep);
+  gc::rtcw_fire_step(flames.fire, nozzles, now_ms, sweep);
   int32_t covering = 0;
-  for (Stream& s : flames.fire.streams) {
-    Picture(flames, s, eye, now_ms, covering).draw();
-    if (s.pilot) light(flames, s, now_ms);
+  for (sh::FlameJet& j : flames.fire.jets) {
+    Picture(flames, j, eye, now_ms, covering).draw();
+    if (gc::rtcw_is_pilot(flames.fire, j)) light(flames, j, now_ms);
   }
 }
 
