@@ -106,11 +106,12 @@ TEST(only_what_shines_is_in_the_glow_map) {
   const std::vector<uint8_t> lamp = painted(32, 32, [](int x, int) {
     return x < 16 ? Texel{250, 220, 120, 255} : Texel{60, 50, 40, 255};
   });
-  std::vector<uint8_t> shines(32 * 32);
+  std::vector<uint8_t> shines(lamp.size() / 4);
   for (size_t i = 0; i < shines.size(); ++i) shines[i] = i % 32 < 16 ? 255 : 0;
   const bp::MapSet m = bp::grow_picture(lamp, 32, 32, alone(4), shines);
   CHECK(m.glow.size() == m.colour.size());
-  const size_t row = 4 * 64 * static_cast<size_t>(m.w), lit = row + 4 * 24, dark = row + 4 * 100;
+  const auto wide = static_cast<size_t>(m.w);
+  const size_t row = 256 * wide, lit = row + 96, dark = row + 400;
   for (size_t c = 0; c < 3; ++c) {
     CHECK(static_cast<int>(m.glow[lit + c]) == static_cast<int>(m.colour[lit + c]));
     CHECK(static_cast<int>(m.glow[dark + c]) == 0);
