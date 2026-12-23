@@ -1,128 +1,137 @@
 # Where the frame's time goes: main at caabaa73, before the new sky, 2026-12-23
 
-Apple M3 Max, Metal, on mains power (checked before and after every run). Release build of labs with no local changes, se-timedemo --look=modern --size=2560,1440 --stride=1 --clock=demo, whole demos, offscreen, enhanced cache with rebaked light. r_living is left at its default and was on in every run, each map's light read from the cache in the timed runs. One warm-up run and three timed runs of each; the first table holds medians of three, the full tables are the second run. Nobody at the machine, no game open. Timings only. PR 3337 (a sky for every map) is not in.
+Apple M3 Max, Metal, on mains power. Release builds of labs with no local changes, se-timedemo --look=modern --size=2560,1440 --stride=1 --clock=demo, whole demos, offscreen, enhanced cache with rebaked light. r_living is left at its default and was on in every run, each map's light read from the cache in the timed runs. Nobody at the machine, no game open. Timings only. PR 3337 (a sky for every map) is not in. In the full tables at the end, lines that hold local paths are left out.
 
-Compared with main at 37f76c98b (2026-12-23-frame-37f76c98b.md), run the same way the same morning, also on mains; that build had local prints in the lab, and the two rounds are four hours apart, not interleaved.
+## Against main at 37f76c98b
 
-| demo | r_quality | fps | before | change | 1% low | before | frame p50 (ms) | before | GPU span p50 (ms) | before | GPU span p95 (ms) | before |
+Both builds run in turn in one sitting, the order swapped each round: one warm-up and four timed rounds, medians of four. Do not compare with the table in 2026-12-23-frame-37f76c98b.md: that round, in the morning, read the same commit about 10% slower than here, for a reason not found (its build also had local prints in the lab).
+
+| demo | r_quality | fps now | 37f76c98b | change | 1% low | 37f76c98b | frame p50 (ms) | 37f76c98b | GPU span p50 (ms) | 37f76c98b | GPU span p95 (ms) | 37f76c98b |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Quake demo1 | 5 | 285.34 | 270.33 | +5.6% | 166.40 | 159.72 | 3.39 | 3.62 | 2.86 | 2.94 | 4.33 | 4.61 |
-| Quake demo1 | 10 | 251.03 | 235.86 | +6.4% | 92.01 | 79.91 | 3.88 | 4.12 | 3.27 | 3.37 | 4.97 | 5.28 |
-| Quake II demo1 | 5 | 277.80 | 248.03 | +12.0% | 167.77 | 154.45 | 3.56 | 3.95 | 3.11 | 3.38 | 4.54 | 4.74 |
-| Quake II demo1 | 10 | 242.60 | 216.40 | +12.1% | 68.92 | 64.45 | 3.77 | 4.29 | 3.23 | 3.65 | 6.12 | 6.48 |
-| Quake II demo2 | 5 | 261.49 | 244.33 | +7.0% | 158.35 | 155.15 | 3.78 | 4.03 | 3.27 | 3.43 | 4.60 | 4.79 |
-| Quake II demo2 | 10 | 231.23 | 217.26 | +6.4% | 147.82 | 141.72 | 4.25 | 4.62 | 3.71 | 4.04 | 5.00 | 5.24 |
-| Quake III four | 5 | 241.62 | 259.66 | -7.0% | 124.76 | 141.98 | 4.00 | 3.75 | 3.49 | 3.19 | 5.74 | 4.77 |
-| Quake III four | 10 | 237.61 | 252.88 | -6.0% | 124.33 | 136.91 | 4.07 | 3.81 | 3.49 | 3.16 | 5.69 | 4.83 |
+| Quake demo1 | 5 | 285.12 | 297.31 | -4.1% | 169.16 | 175.46 | 3.40 | 3.25 | 2.86 | 2.71 | 4.33 | 4.10 |
+| Quake demo1 | 10 | 249.05 | 260.17 | -4.3% | 85.28 | 89.80 | 3.93 | 3.72 | 3.30 | 3.13 | 4.91 | 4.66 |
+| Quake II demo1 | 5 | 278.54 | 274.00 | +1.7% | 168.06 | 173.33 | 3.56 | 3.59 | 3.11 | 3.13 | 4.56 | 4.22 |
+| Quake II demo1 | 10 | 242.76 | 239.37 | +1.4% | 69.27 | 70.94 | 3.76 | 3.85 | 3.23 | 3.24 | 6.14 | 5.78 |
+| Quake II demo2 | 5 | 261.50 | 269.33 | -2.9% | 160.06 | 168.94 | 3.78 | 3.67 | 3.27 | 3.22 | 4.60 | 4.29 |
+| Quake II demo2 | 10 | 230.77 | 239.18 | -3.5% | 143.75 | 156.33 | 4.26 | 4.13 | 3.72 | 3.62 | 5.02 | 4.65 |
+| Quake III four | 5 | 241.94 | 286.16 | -15.5% | 125.67 | 159.54 | 3.99 | 3.36 | 3.49 | 2.85 | 5.74 | 4.29 |
+| Quake III four | 10 | 237.37 | 279.91 | -15.2% | 122.99 | 156.26 | 4.05 | 3.42 | 3.49 | 2.81 | 5.69 | 4.30 |
 
-## What moved
+## What moved since 37f76c98b
 
-Medians of three, ms, every GPU pass and CPU zone that moved by more than 0.03 ms (0: not there). Passes overlap on this GPU, so these do not add up to the change in the frame.
+The same rounds, ms, every GPU pass and CPU zone that moved by more than 0.03 ms (0: not there). Passes overlap on this GPU, so these do not add up to the change in the frame.
 
-| demo | r_quality | pass or zone | before | now | change |
+| demo | r_quality | pass or zone | 37f76c98b | now | change |
 |---|---|---|---|---|---|
-| Quake demo1 | 5 | cpu.gpu.wait | 1.649 | 1.982 | +0.333 |
-| Quake demo1 | 5 | cpu.world | 1.683 | 1.293 | -0.389 |
-| Quake demo1 | 5 | cpu.world.encode | 0.200 | 0.150 | -0.051 |
-| Quake demo1 | 5 | cpu.world.submit | 0.569 | 0.466 | -0.103 |
-| Quake demo1 | 5 | gpu.pass.bsp | 1.544 | 1.582 | +0.038 |
-| Quake demo1 | 5 | gpu.pass.marks | 0.000 | 0.048 | +0.048 |
-| Quake demo1 | 5 | gpu.pass.sky.shafts | 0.149 | 0.031 | -0.118 |
-| Quake demo1 | 10 | cpu.gpu.wait | 1.823 | 2.238 | +0.415 |
-| Quake demo1 | 10 | cpu.world | 1.952 | 1.411 | -0.541 |
-| Quake demo1 | 10 | cpu.world.bsp | 0.077 | 0.042 | -0.035 |
-| Quake demo1 | 10 | cpu.world.encode | 0.253 | 0.203 | -0.050 |
-| Quake demo1 | 10 | cpu.world.submit | 0.717 | 0.593 | -0.125 |
-| Quake demo1 | 10 | gpu.pass.burns | 0.039 | 0.000 | -0.039 |
+| Quake demo1 | 5 | gpu.pass.sky.shafts | 0.146 | 0.031 | -0.115 |
+| Quake demo1 | 5 | gpu.pass.bsp | 1.416 | 1.582 | +0.166 |
+| Quake demo1 | 5 | cpu.world | 1.365 | 1.228 | -0.137 |
+| Quake demo1 | 5 | cpu.gpu.wait | 1.707 | 1.928 | +0.220 |
+| Quake demo1 | 5 | gpu.pass.marks | 0.000 | 0.049 | +0.049 |
+| Quake demo1 | 10 | gpu.pass.sky.shafts | 0.147 | 0.031 | -0.116 |
+| Quake demo1 | 10 | gpu.pass.bsp | 1.541 | 1.710 | +0.169 |
+| Quake demo1 | 10 | cpu.world | 1.510 | 1.292 | -0.217 |
+| Quake demo1 | 10 | cpu.gpu.wait | 2.008 | 2.295 | +0.287 |
 | Quake demo1 | 10 | gpu.pass.marks | 0.000 | 0.051 | +0.051 |
-| Quake demo1 | 10 | gpu.pass.sky.shafts | 0.149 | 0.031 | -0.118 |
-| Quake II demo1 | 5 | cpu.bsp.cull | 0.461 | 0.017 | -0.444 |
-| Quake II demo1 | 5 | cpu.gpu.wait | 1.747 | 2.015 | +0.268 |
-| Quake II demo1 | 5 | cpu.living.body | 0.204 | 0.148 | -0.056 |
-| Quake II demo1 | 5 | cpu.world | 2.050 | 1.324 | -0.726 |
-| Quake II demo1 | 5 | cpu.world.bsp | 0.473 | 0.040 | -0.434 |
-| Quake II demo1 | 5 | cpu.world.models | 0.470 | 0.336 | -0.134 |
-| Quake II demo1 | 5 | cpu.world.submit | 0.393 | 0.355 | -0.038 |
-| Quake II demo1 | 5 | gpu.pass.burns | 0.050 | 0.000 | -0.050 |
+| Quake II demo1 | 5 | gpu.pass.sky.shafts | 0.251 | 0.070 | -0.181 |
+| Quake II demo1 | 5 | gpu.pass.bsp | 1.412 | 1.556 | +0.144 |
+| Quake II demo1 | 5 | gpu.pass.burns | 0.037 | 0.000 | -0.037 |
+| Quake II demo1 | 5 | cpu.world | 1.556 | 1.325 | -0.231 |
+| Quake II demo1 | 5 | cpu.world.bsp | 0.334 | 0.036 | -0.298 |
+| Quake II demo1 | 5 | cpu.bsp.cull | 0.318 | 0.017 | -0.301 |
+| Quake II demo1 | 5 | cpu.world.submit | 0.320 | 0.356 | +0.036 |
+| Quake II demo1 | 5 | cpu.gpu.wait | 1.876 | 1.979 | +0.104 |
 | Quake II demo1 | 5 | gpu.pass.marks | 0.000 | 0.050 | +0.050 |
-| Quake II demo1 | 5 | gpu.pass.sky.shafts | 0.257 | 0.070 | -0.187 |
-| Quake II demo1 | 10 | cpu.bsp.cull | 0.459 | 0.019 | -0.441 |
-| Quake II demo1 | 10 | cpu.gpu.wait | 1.986 | 2.101 | +0.115 |
-| Quake II demo1 | 10 | cpu.living.body | 0.208 | 0.153 | -0.054 |
-| Quake II demo1 | 10 | cpu.world | 2.276 | 1.537 | -0.740 |
-| Quake II demo1 | 10 | cpu.world.bsp | 0.481 | 0.044 | -0.437 |
-| Quake II demo1 | 10 | cpu.world.models | 0.476 | 0.355 | -0.121 |
-| Quake II demo1 | 10 | cpu.world.submit | 0.468 | 0.427 | -0.041 |
-| Quake II demo1 | 10 | gpu.pass.burns | 0.075 | 0.000 | -0.075 |
-| Quake II demo1 | 10 | gpu.pass.marks | 0.000 | 0.067 | +0.067 |
-| Quake II demo1 | 10 | gpu.pass.sky.shafts | 0.257 | 0.070 | -0.187 |
-| Quake II demo2 | 5 | cpu.bsp.cull | 0.065 | 0.014 | -0.051 |
-| Quake II demo2 | 5 | cpu.gpu.wait | 1.714 | 2.078 | +0.363 |
-| Quake II demo2 | 5 | cpu.placed | 0.217 | 0.114 | -0.103 |
-| Quake II demo2 | 5 | cpu.world | 1.974 | 1.478 | -0.497 |
-| Quake II demo2 | 5 | cpu.world.bsp | 0.189 | 0.040 | -0.150 |
-| Quake II demo2 | 5 | cpu.world.encode | 0.169 | 0.120 | -0.048 |
-| Quake II demo2 | 5 | cpu.world.models | 0.408 | 0.374 | -0.034 |
-| Quake II demo2 | 5 | cpu.world.submit | 0.504 | 0.421 | -0.083 |
-| Quake II demo2 | 5 | gpu.pass.bsp | 1.547 | 1.620 | +0.073 |
-| Quake II demo2 | 5 | gpu.pass.bsp.cull | 0.261 | 0.221 | -0.040 |
-| Quake II demo2 | 5 | gpu.pass.burns | 0.056 | 0.000 | -0.056 |
+| Quake II demo1 | 10 | gpu.pass.sky.shafts | 0.251 | 0.070 | -0.181 |
+| Quake II demo1 | 10 | gpu.pass.bsp | 1.612 | 1.771 | +0.159 |
+| Quake II demo1 | 10 | gpu.pass.burns | 0.059 | 0.000 | -0.059 |
+| Quake II demo1 | 10 | cpu.world | 1.780 | 1.475 | -0.306 |
+| Quake II demo1 | 10 | cpu.world.bsp | 0.330 | 0.042 | -0.288 |
+| Quake II demo1 | 10 | cpu.bsp.cull | 0.314 | 0.018 | -0.296 |
+| Quake II demo1 | 10 | cpu.world.effects | 0.198 | 0.230 | +0.032 |
+| Quake II demo1 | 10 | cpu.gpu.wait | 2.080 | 2.172 | +0.092 |
+| Quake II demo1 | 10 | gpu.pass.marks | 0.000 | 0.068 | +0.068 |
+| Quake II demo2 | 5 | gpu.pass.sky.shafts | 0.250 | 0.038 | -0.212 |
+| Quake II demo2 | 5 | gpu.pass.bsp | 1.408 | 1.620 | +0.212 |
+| Quake II demo2 | 5 | gpu.pass.morph | 0.215 | 0.256 | +0.042 |
+| Quake II demo2 | 5 | gpu.pass.relight.guests | 0.039 | 0.072 | +0.033 |
+| Quake II demo2 | 5 | gpu.pass.burns | 0.044 | 0.000 | -0.044 |
+| Quake II demo2 | 5 | cpu.world | 1.462 | 1.406 | -0.056 |
+| Quake II demo2 | 5 | cpu.world.bsp | 0.121 | 0.039 | -0.083 |
+| Quake II demo2 | 5 | cpu.bsp.cull | 0.051 | 0.013 | -0.038 |
+| Quake II demo2 | 5 | cpu.world.models | 0.320 | 0.360 | +0.040 |
+| Quake II demo2 | 5 | cpu.world.submit | 0.365 | 0.398 | +0.033 |
+| Quake II demo2 | 5 | cpu.gpu.wait | 2.011 | 2.135 | +0.124 |
 | Quake II demo2 | 5 | gpu.pass.marks | 0.000 | 0.065 | +0.065 |
-| Quake II demo2 | 5 | gpu.pass.relight.guests | 0.042 | 0.073 | +0.030 |
-| Quake II demo2 | 5 | gpu.pass.sky.shafts | 0.256 | 0.038 | -0.218 |
-| Quake II demo2 | 10 | cpu.bsp.cull | 0.072 | 0.015 | -0.057 |
-| Quake II demo2 | 10 | cpu.gpu.wait | 1.949 | 2.320 | +0.371 |
-| Quake II demo2 | 10 | cpu.placed | 0.269 | 0.131 | -0.138 |
-| Quake II demo2 | 10 | cpu.world | 2.343 | 1.742 | -0.601 |
-| Quake II demo2 | 10 | cpu.world.bsp | 0.216 | 0.045 | -0.171 |
-| Quake II demo2 | 10 | cpu.world.effects | 0.215 | 0.183 | -0.032 |
-| Quake II demo2 | 10 | cpu.world.encode | 0.227 | 0.151 | -0.075 |
-| Quake II demo2 | 10 | cpu.world.models | 0.436 | 0.398 | -0.037 |
-| Quake II demo2 | 10 | cpu.world.submit | 0.668 | 0.482 | -0.186 |
-| Quake II demo2 | 10 | gpu.pass.bsp | 1.632 | 1.754 | +0.122 |
-| Quake II demo2 | 10 | gpu.pass.bsp.cull | 0.267 | 0.235 | -0.031 |
-| Quake II demo2 | 10 | gpu.pass.burns | 0.090 | 0.000 | -0.090 |
+| Quake II demo2 | 10 | gpu.pass.sky.shafts | 0.252 | 0.041 | -0.212 |
+| Quake II demo2 | 10 | gpu.pass.bsp | 1.492 | 1.760 | +0.268 |
+| Quake II demo2 | 10 | gpu.pass.morph | 0.230 | 0.273 | +0.043 |
+| Quake II demo2 | 10 | gpu.pass.relight.guests | 0.041 | 0.073 | +0.033 |
+| Quake II demo2 | 10 | gpu.pass.burns | 0.080 | 0.000 | -0.080 |
+| Quake II demo2 | 10 | cpu.world | 1.860 | 1.719 | -0.141 |
+| Quake II demo2 | 10 | cpu.world.bsp | 0.179 | 0.045 | -0.134 |
+| Quake II demo2 | 10 | cpu.bsp.cull | 0.061 | 0.015 | -0.047 |
+| Quake II demo2 | 10 | cpu.world.submit | 0.467 | 0.510 | +0.043 |
+| Quake II demo2 | 10 | cpu.gpu.wait | 2.068 | 2.281 | +0.213 |
 | Quake II demo2 | 10 | gpu.pass.marks | 0.000 | 0.100 | +0.100 |
-| Quake II demo2 | 10 | gpu.pass.relight.guests | 0.041 | 0.072 | +0.032 |
-| Quake II demo2 | 10 | gpu.pass.sky.shafts | 0.258 | 0.040 | -0.218 |
-| Quake III four | 5 | cpu.bsp.living | 0.173 | 0.136 | -0.037 |
-| Quake III four | 5 | cpu.demo.step | 0.080 | 0.037 | -0.042 |
-| Quake III four | 5 | cpu.gpu.wait | 1.513 | 1.761 | +0.248 |
-| Quake III four | 5 | cpu.living.body | 0.148 | 0.000 | -0.148 |
-| Quake III four | 5 | cpu.placed | 0.082 | 0.036 | -0.046 |
-| Quake III four | 5 | cpu.world | 1.938 | 1.984 | +0.046 |
-| Quake III four | 5 | cpu.world.bsp | 0.602 | 0.534 | -0.068 |
-| Quake III four | 5 | cpu.world.extras | 0.006 | 0.495 | +0.490 |
-| Quake III four | 5 | cpu.world.models | 0.409 | 0.140 | -0.269 |
-| Quake III four | 5 | cpu.world.submit | 0.471 | 0.435 | -0.036 |
-| Quake III four | 5 | gpu.pass.bsp | 1.681 | 1.732 | +0.051 |
-| Quake III four | 5 | gpu.pass.bsp.cull | 0.139 | 0.103 | -0.036 |
-| Quake III four | 5 | gpu.pass.liquid | 0.000 | 0.254 | +0.254 |
-| Quake III four | 5 | gpu.pass.liquid.copy | 0.000 | 0.093 | +0.093 |
+| Quake III four | 5 | gpu.pass.sky.shafts | 0.201 | 0.070 | -0.131 |
+| Quake III four | 5 | gpu.pass.relight.bounce | 0.083 | 0.149 | +0.066 |
+| Quake III four | 5 | gpu.pass.bsp | 1.539 | 1.734 | +0.194 |
+| Quake III four | 5 | gpu.pass.morph | 0.040 | 0.000 | -0.040 |
+| Quake III four | 5 | gpu.pass.over | 0.038 | 0.109 | +0.070 |
+| Quake III four | 5 | gpu.pass.relight.guests | 0.209 | 0.245 | +0.036 |
+| Quake III four | 5 | cpu.demo.step | 0.069 | 0.037 | -0.032 |
+| Quake III four | 5 | cpu.placed | 0.072 | 0.035 | -0.037 |
+| Quake III four | 5 | cpu.world | 1.621 | 1.857 | +0.236 |
+| Quake III four | 5 | cpu.world.bsp | 0.515 | 0.482 | -0.033 |
+| Quake III four | 5 | cpu.world.extras | 0.005 | 0.479 | +0.474 |
+| Quake III four | 5 | cpu.world.models | 0.314 | 0.137 | -0.177 |
+| Quake III four | 5 | cpu.living.body | 0.120 | 0.000 | -0.120 |
+| Quake III four | 5 | cpu.gpu.wait | 1.589 | 1.863 | +0.274 |
 | Quake III four | 5 | gpu.pass.marks | 0.000 | 0.156 | +0.156 |
-| Quake III four | 5 | gpu.pass.morph | 0.059 | 0.000 | -0.059 |
-| Quake III four | 5 | gpu.pass.over | 0.052 | 0.108 | +0.056 |
-| Quake III four | 5 | gpu.pass.relight.bounce | 0.101 | 0.149 | +0.048 |
-| Quake III four | 5 | gpu.pass.sky.shafts | 0.206 | 0.070 | -0.136 |
-| Quake III four | 10 | cpu.demo.step | 0.081 | 0.038 | -0.043 |
-| Quake III four | 10 | cpu.gpu.wait | 1.581 | 1.890 | +0.310 |
-| Quake III four | 10 | cpu.living.body | 0.149 | 0.000 | -0.149 |
-| Quake III four | 10 | cpu.placed | 0.082 | 0.038 | -0.044 |
-| Quake III four | 10 | cpu.world | 1.993 | 2.053 | +0.061 |
-| Quake III four | 10 | cpu.world.bsp | 0.628 | 0.519 | -0.109 |
-| Quake III four | 10 | cpu.world.extras | 0.006 | 0.499 | +0.493 |
-| Quake III four | 10 | cpu.world.models | 0.410 | 0.150 | -0.260 |
-| Quake III four | 10 | cpu.world.submit | 0.492 | 0.436 | -0.055 |
-| Quake III four | 10 | gpu.pass.bsp | 1.713 | 1.765 | +0.052 |
-| Quake III four | 10 | gpu.pass.bsp.cull | 0.139 | 0.103 | -0.035 |
-| Quake III four | 10 | gpu.pass.burns | 0.037 | 0.000 | -0.037 |
-| Quake III four | 10 | gpu.pass.liquid | 0.000 | 0.253 | +0.253 |
+| Quake III four | 5 | gpu.pass.liquid.copy | 0.000 | 0.094 | +0.094 |
+| Quake III four | 5 | gpu.pass.liquid | 0.000 | 0.253 | +0.253 |
+| Quake III four | 10 | gpu.pass.sky.shafts | 0.201 | 0.070 | -0.131 |
+| Quake III four | 10 | gpu.pass.relight.bounce | 0.083 | 0.149 | +0.066 |
+| Quake III four | 10 | gpu.pass.bsp | 1.563 | 1.764 | +0.202 |
+| Quake III four | 10 | gpu.pass.morph | 0.041 | 0.000 | -0.041 |
+| Quake III four | 10 | gpu.pass.over | 0.037 | 0.107 | +0.070 |
+| Quake III four | 10 | gpu.pass.relight.guests | 0.210 | 0.246 | +0.036 |
+| Quake III four | 10 | gpu.pass.burns | 0.035 | 0.000 | -0.035 |
+| Quake III four | 10 | cpu.demo.step | 0.070 | 0.038 | -0.032 |
+| Quake III four | 10 | cpu.placed | 0.070 | 0.036 | -0.034 |
+| Quake III four | 10 | cpu.world | 1.633 | 1.975 | +0.341 |
+| Quake III four | 10 | cpu.world.extras | 0.005 | 0.513 | +0.509 |
+| Quake III four | 10 | cpu.world.models | 0.319 | 0.163 | -0.156 |
+| Quake III four | 10 | cpu.living.body | 0.123 | 0.000 | -0.123 |
+| Quake III four | 10 | cpu.world.submit | 0.414 | 0.444 | +0.030 |
+| Quake III four | 10 | cpu.gpu.wait | 1.624 | 1.803 | +0.179 |
+| Quake III four | 10 | gpu.pass.marks | 0.000 | 0.154 | +0.154 |
 | Quake III four | 10 | gpu.pass.liquid.copy | 0.000 | 0.093 | +0.093 |
-| Quake III four | 10 | gpu.pass.marks | 0.000 | 0.160 | +0.160 |
-| Quake III four | 10 | gpu.pass.morph | 0.062 | 0.000 | -0.062 |
-| Quake III four | 10 | gpu.pass.over | 0.052 | 0.107 | +0.055 |
-| Quake III four | 10 | gpu.pass.relight.bounce | 0.095 | 0.149 | +0.053 |
-| Quake III four | 10 | gpu.pass.sky.shafts | 0.205 | 0.069 | -0.135 |
+| Quake III four | 10 | gpu.pass.liquid | 0.000 | 0.253 | +0.253 |
+
+## Quake III four at r_quality 5, commit by commit
+
+Six builds in turn, the order swapped each round: one warm-up and six timed rounds, medians of six (the last round read slower in every build). 05ea327cd is PR 3266 and 978959242 its parent; 59e8847cf is PR 3349 and 49150df18 its parent.
+
+| | 37f76c98b | 978959242 | 05ea327cd | 49150df18 | 59e8847cf | caabaa733 |
+|---|---|---|---|---|---|---|
+| fps.average | 285.255 | 285.639 | 272.069 | 281.314 | 243.885 | 241.161 |
+| fps.low-1pct | 151.105 | 155.954 | 135.746 | 142.786 | 123.852 | 123.660 |
+| gpu.span.p50 | 2.858 | 2.851 | 2.983 | 2.856 | 3.454 | 3.492 |
+| gpu.pass.liquid | 0.000 | 0.000 | 0.000 | 0.000 | 0.254 | 0.254 |
+| gpu.pass.liquid.copy | 0.000 | 0.000 | 0.000 | 0.000 | 0.093 | 0.093 |
+| gpu.pass.marks | 0.000 | 0.000 | 0.148 | 0.149 | 0.156 | 0.158 |
+| gpu.pass.burns | 0.024 | 0.025 | 0.000 | 0.000 | 0.000 | 0.000 |
+| gpu.pass.over | 0.039 | 0.039 | 0.101 | 0.101 | 0.109 | 0.108 |
+| gpu.pass.relight.bounce | 0.083 | 0.083 | 0.103 | 0.101 | 0.150 | 0.150 |
+| gpu.pass.bsp | 1.541 | 1.541 | 1.568 | 1.569 | 1.701 | 1.734 |
+| gpu.pass.sky.shafts | 0.202 | 0.202 | 0.200 | 0.069 | 0.070 | 0.070 |
+| cpu.world.extras | 0.005 | 0.005 | 0.004 | 0.004 | 0.479 | 0.503 |
+
+## Full tables
+
+The second timed run of a round of caabaa73 alone, less than an hour before the ones above.
 
 ## Quake demo1 (r_quality 5)
 
