@@ -30,6 +30,7 @@
 #include "core/num.hpp"
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/server/rules_pellets.hpp"
 #include "shooters_edge/q1/server/rules_variant.hpp"
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_arm_strings.hpp"
@@ -115,13 +116,17 @@ void kill_words(A& q, int32_t targ, int a, bool blast) {
   if (w.words != nullptr) q.set_i(targ, f_deathtype, q2s(q, idx(w.words)));
 }
 
-// A blow of `points` to `targ` by `me`'s weapon `a`, Quake II's knockback `kick`.
+// A blow of `points` to `targ` by `me`'s weapon `a`, Quake II's knockback `kick`; `pellets` of a
+// shot at once, each of those points and that kick.
 void hit(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float points, float kick, int a,
-         bool blast) {
+         bool blast, int pellets = 1) {
   if (q.f(targ, q.L.f.takedamage) == 0) return;
   kill_words(q, targ, a, blast);
-  blow_kick(q, quad_on(q, attacker) ? kick * 4 : kick);
-  damage(q, targ, inflictor, attacker, points);
+  const auto n = static_cast<float>(pellets);
+  blow_kick(q, (quad_on(q, attacker) ? kick * 4 : kick) * n);
+  q.set_g(g_blow_pellets, n);
+  damage(q, targ, inflictor, attacker, points * n);
+  q.set_g(g_blow_pellets, 0);
   blow_done(q);
 }
 
@@ -166,9 +171,10 @@ Vec3 muzzle(A& q, int32_t e, float forward, float right) {
 }
 
 // A line shot from `start` along `dir`, spread `h` across and `v` up at its reach: a blow on
-// what it hits, else a puff (`puff`) where it lands, never on the sky.
+// what it hits (given to `met` when the shot's pellets are told together), else a puff (`puff`)
+// where it lands, never on the sky.
 void line_shot(A& q, Vec3 start, Vec3 dir, Vec3 right, Vec3 up, float h, float v, float points,
-               float kick, int a, int puff) {
+               float kick, int a, int puff, PelletsMet* met = nullptr) {
   const int32_t me = q.self();
   // Nothing shoots from inside a wall: the eye to the muzzle first.
   q.traceline(eye(q, me), start, 0, me);
@@ -182,7 +188,10 @@ void line_shot(A& q, Vec3 start, Vec3 dir, Vec3 right, Vec3 up, float h, float v
   const Vec3 normal = q.gv(q.L.g.trace_plane_normal);
   if (q.f(ent, q.L.f.takedamage) != 0) {
     effect_at(q, idx(gc::kQ2HitBlood), at, normal);
-    hit(q, ent, me, me, points, kick, a, false);
+    if (met != nullptr)
+      met->add(ent);
+    else
+      hit(q, ent, me, me, points, kick, a, false);
     return;
   }
   if (q.pointcontents(at + dir * 2) == kContentSky) return;
@@ -192,12 +201,21 @@ void line_shot(A& q, Vec3 start, Vec3 dir, Vec3 right, Vec3 up, float h, float v
   effect_at(q, puff, at, normal);
 }
 
-void pellets(A& q, Vec3 dir, Vec3 right, Vec3 up, int count, float h, float v, int a, float kick) {
+void pellets(A& q, Vec3 dir, Vec3 right, Vec3 up, int count, float h, float v, int a, float kick,
+             PelletsMet& met) {
   const int32_t me = q.self();
   const Vec3 start = muzzle(q, me, arm(a).forward, arm(a).right);
   for (int i = 0; i < count; i++)
     line_shot(q, start, dir, right, up, h, v, static_cast<float>(hit_points(q, a)), kick, a,
-              idx(gc::kQ2HitPellet));
+              idx(gc::kQ2HitPellet), &met);
+}
+
+// The shot's blow to each body its pellets met.
+void give_pellets(A& q, const PelletsMet& met, int a, float kick) {
+  const int32_t me = q.self();
+  for (int i = 0; i < met.count; i++)
+    hit(q, met.bodies[i].ent, me, me, static_cast<float>(hit_points(q, a)), kick, a, false,
+        met.bodies[i].pellets);
 }
 
 // A missile of row `w` from the muzzle along the view.
@@ -316,18 +334,23 @@ void fire(A& q, float w, int a, int shots, int held, int fired) {
     case gc::Q2ArmId::hyperblaster:
       fire_bolt(q, w, a, fired);
       break;
-    case gc::Q2ArmId::shotgun:
+    case gc::Q2ArmId::shotgun: {
+      PelletsMet met;
       pellets(q, dir, right, up, gc::kQ2ShotgunPellets, gc::kQ2ShotgunSpreadH,
-              gc::kQ2ShotgunSpreadV, a, kick);
+              gc::kQ2ShotgunSpreadV, a, kick, met);
+      give_pellets(q, met, a, kick);
       break;
+    }
     case gc::Q2ArmId::super_shotgun: {
       const Vec3 view = q.v(me, q.L.f.v_angle);
+      PelletsMet met;
       for (const float turn : {-gc::kQ2SuperTurn, gc::kQ2SuperTurn}) {
         q.makevectors({view.x, view.y + turn, view.z});
         pellets(q, q.v_forward(), q.v_right(), q.v_up(), gc::kQ2SuperHalfPellets,
-                gc::kQ2SuperSpreadH, gc::kQ2SuperSpreadV, a, kick);
+                gc::kQ2SuperSpreadH, gc::kQ2SuperSpreadV, a, kick, met);
       }
       q.makevectors(view);
+      give_pellets(q, met, a, kick);
       break;
     }
     case gc::Q2ArmId::machinegun:
