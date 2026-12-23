@@ -253,17 +253,20 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
-void add_game_look(ge::console::Cvars& cvars, std::string_view game) {
+void add_game_look(ge::console::Cvars& cvars, std::string_view game, bool only_its_own) {
   cvars.add({.name = "hud_style",
              .fallback = std::string(look_name(Look::classic)),
              .flags = ge::console::kArchive,
              .help = "The HUD's look.",
              .kind = ge::console::CvarKind::text,
-             .values = "classic: " + std::string(game) +
-                       "'s own HUD (the default); modern: the corners; compact: an arch at the "
-                       "bottom centre; arena: big figures bottom centre, guns and ammunition down "
-                       "the right; tactical: shield over health bottom left, the loadout bottom "
-                       "right; minimal: small figures",
+             .values = "classic: " + std::string(game) + "'s own HUD (the default); " +
+                       (only_its_own
+                            ? "any other look is kept for the games that draw it (modern, compact, "
+                              "arena, tactical, minimal in Quake) and changes nothing here"
+                            : "modern: the corners; compact: an arch at the bottom centre; arena: "
+                              "big figures bottom centre, guns and ammunition down the right; "
+                              "tactical: shield over health bottom left, the loadout bottom "
+                              "right; minimal: small figures"),
              .overlap = ge::console::Overlap::same,
              .related = "hud_scale hud_alpha viewsize"});
 }

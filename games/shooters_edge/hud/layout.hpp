@@ -177,8 +177,9 @@ void add_cvars(ge::console::Console& con, Hud& hud);
 // A classic game's own default look while it is loaded: its layer meets `hud_style` as the same
 // setting with `classic` as its default, so the game opens in the HUD it was made with (Quake's
 // status bar; Quake II's and Quake III Arena's own HUDs, their notices the console's lines) where
-// the shell opens in the modern corners. `game` names it in the setting's help.
-void add_game_look(ge::console::Cvars& cvars, std::string_view game);
+// the shell opens in the modern corners. `game` names it in the setting's help;
+// `only_its_own`: the window draws that game's own bar whatever the look, and the help says so.
+void add_game_look(ge::console::Cvars& cvars, std::string_view game, bool only_its_own = false);
 
 // Writes every element's content for this frame from the status and the art: the active look's
 // elements on (as the status calls for), every other look's off.

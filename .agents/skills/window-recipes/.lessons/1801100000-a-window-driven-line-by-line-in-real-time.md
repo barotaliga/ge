@@ -16,4 +16,10 @@ concepts: [recipe, commands-file, select-game, xvfb, xdotool, condump, quality, 
 - **Lines that pile up while a frame is long run in one frame**: two `pushmenu` then open only the
   last, and `menu_list` prints the page from before. Wait longer or ask again before calling it a bug.
 - **Read the console with `condump`**, not the program's output, which is buffered when it goes to a
-  file. A `HOME`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` a run keeps the player's own settings out.
+  file (`LD_PRELOAD=/usr/libexec/coreutils/libstdbuf.so _STDBUF_O=L` makes it a line at a time; an
+  ASan build refuses the preload). A `HOME`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` a run keeps the player's own settings out.
+- **Every command there is, alone and then with `-1 99999999999 x` after it**, one a few frames,
+  finds what no page does; then change game in that same home, with what those words left set. A
+  window that crashed says nothing: `dmesg | grep segfault` names the thread, and `gdb -p` attached
+  before the step that kills it gives the stack.
+- **`vid_geometry 500x900`** (a space, no `=`) resizes the window for the odd shapes.
