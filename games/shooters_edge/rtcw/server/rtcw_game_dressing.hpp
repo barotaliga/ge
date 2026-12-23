@@ -14,12 +14,13 @@
 // - **A spot a character's effects come from** (`ai_effect`): told to the clients once the
 // character
 //   of its name is in the level.
+// - **Markers** (`ai_marker`): where scripts send characters; each is set on the floor under it.
 //
 // No campaign level gives one a light of its own, so that key is not read.
 //
 // ge:summary Return to Castle Wolfenstein's decorations, toppling statues, placed models and leaks
 // ge:keywords rtcw props_decoration props_statue misc_gamemodel func_leaky ai_effect decoration
-// ge:keywords statue armour topple tree leak steam oil wine emitter radio
+// ge:keywords ai_marker statue armour topple tree leak steam oil wine emitter radio
 // ge:skill shooter
 // ge:test tests/rtcw_game_dressing_test.cpp
 #pragma once
