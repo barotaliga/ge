@@ -154,6 +154,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     upload(device, d.atlas, scene.textures);
   }
   d.boxed = scene.box_row > 0;
+  d.box_stretched = scene.box_stretched;
   d.warp_grid = scene.warp_grid;
   d.warp_reach = scene.warp_reach;
   {
