@@ -9,8 +9,8 @@ The map's tree holds only the world, so a cover worked out from `cell_of` sees n
 platform: e1m1's slime bridge (a START_OPEN func_door brought out by a button) let the haze rise
 through it until `lid_hazes` lowered the cover under each mover where it stands each frame. A haze
 through a floor rarely shows in a headless `se-client` picture: the froxel fog's history (0.9 of
-last frame) smears it into view only while the eye moves in the window, so ask the player which
-setting it is (`r_fog_areas 0`) rather than chase it in still pictures. To stage a door in its
+last frame) smears it into view only while the eye moves in the window, so film it with the
+eye moving rather than chase it in still pictures (over lava, `r_fumes 0` tells the smoke apart). To stage a door in its
 other place, patch its `"spawnflags" "1"` to `"0"` in the entity lump (same length) and lay the map
 in a pak over the base packs.
 The smoke over a lava is lowered the same way (`lid_lava_air`), at its exact room with no bleed

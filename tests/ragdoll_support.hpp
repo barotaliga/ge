@@ -10,6 +10,7 @@
 #include <cmath>
 #include <vector>
 
+#include "check.hpp"
 #include "ragdoll/corpse.hpp"
 #include "ragdoll/hide.hpp"
 #include "ragdoll/mannequin.hpp"
@@ -21,7 +22,11 @@ struct Dummy {
   ragdoll::Mannequin man = ragdoll::make_mannequin();
   ragdoll::Hide hide = ragdoll::make_hide(man.skeleton, man.mesh());
 
+  int32_t frames() const {
+    return static_cast<int32_t>(man.at.size() / static_cast<size_t>(man.verts));
+  }
   std::vector<detail::Vec3> pose(int32_t frame) const {
+    CHECK_MSG(frame >= 0 && frame < frames(), "the dummy has no such frame");
     const auto first = man.at.begin() + static_cast<std::ptrdiff_t>(frame) * man.verts;
     return {first, first + man.verts};
   }

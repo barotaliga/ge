@@ -41,7 +41,7 @@ inline constexpr double kSheetFine = 0.04;     // m: the fine scale's texel (10.
 inline constexpr double kSheetWide = 0.18;     // m: the wide one's in a pool (46.08 m)
 inline constexpr double kSheetWidest = 0.72;   // m: on open water (184 m)
 inline constexpr double kSheetRipple[2] = {0.012, 0.0193};  // m: the ripple tiles' texels
-inline constexpr uint32_t kSheetLayers = 7;   // its pictures (wgsl/water_sheet_types.wgsl)
+inline constexpr uint32_t kSheetLayers = 10;  // its pictures (wgsl/water_sheet_types.wgsl)
 inline constexpr uint32_t kSheetMips = 7;     // their mips: 256 down to 4
 inline constexpr int kSheetRings = 48;        // rings set off a step
 inline constexpr int kSheetSteps = 12;        // steps a frame, at most (a cut's)
@@ -80,6 +80,7 @@ struct WaterSheet {
   double net_time = -1e300;       // the clock its light was last thrown at
   double stirred = -1e300;        // the clock a ring was last set off at
   float sea[8] = {};              // what the sea at rest was laid for (SheetStep::sea and wind)
+  bool apart = false;             // the sea's own light is thrown too, for past the window
   std::array<bool, 12> slices{};  // of the net: which are thrown (water_net.wgsl)
   float key[4] = {};              // the key light's way down through the water, its softness
   std::vector<uint64_t> given;    // the rings already set off (their keys, sorted)
@@ -94,15 +95,16 @@ struct WaterSheet {
   std::array<wgpu::Buffer, kSheetSteps> uniforms;
   wgpu::Texture plan;
   std::array<wgpu::BindGroup, kSheetSteps> step_groups;
-  wgpu::BindGroup out_group, throw_group, gather_group, plan_group;
-  std::array<wgpu::BindGroup, 4> mip_groups;  // the slopes' first halvings and last, the net's
+  wgpu::BindGroup out_group, throw_group, gather_group, far_group, plan_group;
+  // The slopes' first halvings and last, the net's, the sea's own net's.
+  std::array<wgpu::BindGroup, 6> mip_groups;
 };
 
 struct WaterSheets {
   wgpu::BindGroupLayout step_layout, out_layout, throw_layout, gather_layout, mip_layout,
       plan_layout;
   uint32_t p_walls = 0, p_waves = 0, p_rows = 0, p_sea = 0, p_out = 0, p_clear = 0, p_throw = 0,
-           p_gather = 0, p_mip = 0, p_plan = 0;
+           p_gather = 0, p_throw_far = 0, p_gather_far = 0, p_mip = 0, p_plan = 0;
   wgpu::Texture pictures;  // kWaterSheets x kSheetLayers layers
   wgpu::TextureView view;  // all of it, as the surface reads it
   wgpu::Sampler sampler;   // repeating, trilinear, anisotropic

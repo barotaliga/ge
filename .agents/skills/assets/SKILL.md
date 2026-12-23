@@ -1,6 +1,6 @@
 ---
 name: assets
-description: "Use for engine/assets in gameengine2 and anything that brings an authored model into a game: the glTF 2.0 loader (cgltf, cmake/Cgltf.cmake), the Model it fills (skinned meshes, the skeleton, materials, baked clips), the engine's frame and the mirror from glTF's, posing and the bone palette, CPU skinning and the reach box, GPU skinning into an instance family (render/skinning.hpp), the `models` lab (bind, filmstrips, onion skins, joint-angle graphs), the `model-views` and `skier-views` labs (turntable, axes with a ruler, topology, close-ups, LODs at their sizes) and reference sheets (photographs, kept temporary, cropped beside the model posed and turned to match), building a model in headless Blender with `ge asset` (the manifest, the builder and ge_asset.py, GE_ASSET_DATA, the stamp, the size budget, the assets_check test), and a model's size in the repository; bodies that die (engine/ragdoll: the marks file, the corpse of jointed solids, how muscles let go and twitch, the hide, joints that tear and what is inside, crowds, the `ragdoll-falls` lab; the older limp body, the `ragdoll` lab)."
+description: "Use for engine/assets in gameengine2 and anything that brings an authored model into a game: the glTF 2.0 loader (cgltf, cmake/Cgltf.cmake), the Model it fills (skinned meshes, the skeleton, materials, baked clips), the engine's frame and the mirror from glTF's, posing and the bone palette, CPU skinning and the reach box, GPU skinning into an instance family (render/skinning.hpp), the `models` lab (bind, filmstrips, onion skins, joint-angle graphs), the `model-views` and `skier-views` labs (turntable, axes with a ruler, topology, close-ups, LODs at their sizes) and reference sheets (photographs, kept temporary, cropped beside the model posed and turned to match), building a model in headless Blender with `ge asset` (the manifest, the builder and ge_asset.py, GE_ASSET_DATA, the stamp, the size budget, the assets_check test), and a model's size in the repository; bodies that die (engine/ragdoll: the marks file, the corpse of jointed solids, how muscles let go, energy that only falls, the hide, joints that tear and what is inside, crowds, the `ragdoll-falls` lab; the older limp body, the `ragdoll` lab)."
 ---
 
 # Assets
@@ -183,8 +183,9 @@ its own lab: load the `held-weapons` skill. Its texture is kept whole by the loa
 - **Look first in the `ragdoll-falls` lab** (`deaths`, `tears`, `joints`), before and after a change;
   `--film=1` for motion. Then the tests `ragdoll_corpse`, `_marks`, `_hide`, `_carve`, `_crowd`. The
   golden moves with any change to the step or the nerves: say why in the PR.
-- **A rule that puts something right may not add energy.** A body that shakes at rest is a rule
-  pushing a solid faster than it came (docs § The body adds no energy), never too little damping.
+- **After the blow a body only loses energy** (`energy`; docs § A body only ever loses energy). One
+  that shakes or swings has a rule pushing a solid faster than it came: find it by the step the energy
+  rises in. No twitches, no springs, no muscle that pulls.
 - **A joint's angles have signs** (`skeleton.hpp`): knee, spine and neck bend by less than 0, elbow
   and hip by more; a side is given for the left limb. Check a new creature's marks in a picture of
   each joint at both ends of its range.

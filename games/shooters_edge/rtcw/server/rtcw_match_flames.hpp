@@ -30,6 +30,9 @@ namespace shooters_edge::server {
 
 struct RtcwGameRules;
 
+// What a gout's touch takes; and what the fire on a body does, each so often.
+inline constexpr int32_t kRtcwGoutTakes = 5, kRtcwAlightTakes = 5, kRtcwAlightEveryMs = 399;
+
 struct RtcwGout {
   int32_t number = 0;  // its own, from 1
   int32_t shooter = 0;

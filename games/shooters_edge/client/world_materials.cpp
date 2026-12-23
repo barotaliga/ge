@@ -138,8 +138,7 @@ struct MaterialsRead {
   std::vector<ba::PortalPlace> portals;
   std::unique_ptr<WorldThings> things;  // the game's own, in either look, or none
   WorldFilms films, over_films;         // the films the classic scene and the played-over one show
-  bool area_fogs = false;  // the fog brushes are the frame's area fog (r_fog_areas), not laid here
-  std::vector<ge::render::FogVolume> brush_fogs;
+  std::vector<ge::render::FogVolume> brush_fogs;  // the modern look's: the frame's area fog
 };
 
 void MaterialsReadDeleter::operator()(MaterialsRead* r) const { delete r; }
@@ -259,8 +258,6 @@ bool materials_read_classic(const MaterialsRead& r) { return r.classic; }
 
 bool materials_read_map(const MaterialsRead& r) { return !r.things_only; }
 
-void materials_area_fogs(MaterialsRead& r, bool on) { r.area_fogs = on; }
-
 std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials& w) {
   if (!w.read) return {};
   return w.read->brush_fogs;
@@ -352,15 +349,12 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
   const std::vector<uint32_t> swappable = ge::classic::app::q3_swap_sources(map);
   for (const uint32_t t : swappable)
     if (t < r.played.size() && r.played[t] == 0) r.played[t] = kSwapOnly;
-  // r_fog_areas: the fog brushes go to the frame's area fog; only a thin one is laid over it here.
-  if (r.area_fogs) {
-    ba::FogRows rows;
-    rows.book = &r.set.book;
-    r.brush_fogs = ba::brush_fogs(map, rows);
-  }
+  // The fog brushes go to the frame's area fog; only a thin one is laid over it here.
+  ba::FogRows rows;
+  rows.book = &r.set.book;
+  r.brush_fogs = ba::brush_fogs(map, rows);
   const auto laid = [&](int32_t fog) {
-    return fog >= 0 &&
-           (!r.area_fogs || (size_t(fog) < map.fogs.size() && ba::thin_fog(map.fogs[size_t(fog)])));
+    return fog >= 0 && size_t(fog) < map.fogs.size() && ba::thin_fog(map.fogs[size_t(fog)]);
   };
   const bool fogged = std::any_of(map.surfaces.begin(), map.surfaces.end(),
                                   [&](const br::Surface& s) { return laid(s.fog); });

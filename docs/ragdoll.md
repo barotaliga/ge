@@ -2,8 +2,8 @@
 
 A creature that dies falls as a body instead of playing a death animation. It keeps the pose, the
 place and the speed it had, takes the killing blow where it landed, and dies as a body does: its
-muscles let go one group after another, it folds, topples, drops or is thrown, lands, twitches and
-goes quiet. Hit hard enough it comes apart at its joints, and every piece goes on as what it was: a
+muscles let go one group after another, it folds, topples, drops or is thrown, lands
+and lies still. Hit hard enough it comes apart at its joints, and every piece goes on as what it was: a
 leg keeps its knee. The engine owns the body (`engine/ragdoll`, `ge::ragdoll`); a game owns when one
 is made, the blow, the world it falls through and how it is drawn.
 
@@ -21,7 +21,7 @@ to the corpse; `derive.hpp` stays with the corpse (it drafts marks for players n
 | Physique | each part as a solid: size, weight, inertia, joint and range, muscle, strength, the balls it touches the world with; measured off the mesh once a model | `engine/ragdoll/physique.hpp` |
 | Hide | which part each vertex belongs to and how it bends at the joints; the parts' places in any pose of the mesh; the mesh carried by a corpse | `engine/ragdoll/hide.hpp` |
 | Corpse | a physique in a pose, with speeds: struck, stepped, torn, resting; events for sounds and blood | `engine/ragdoll/corpse.hpp` |
-| Nerves | how it dies: the manner, the tone of every muscle, twitches, a last breath | `engine/ragdoll/nerves.hpp` |
+| Nerves | how it dies: the manner, how hard and how long every muscle still holds | `engine/ragdoll/nerves.hpp` |
 | Carving | the mesh cut at its joints with what is inside it | `engine/ragdoll/carve.hpp` |
 | Crowd | whose place a new corpse takes when all are taken, and each one's share of the steps | `engine/ragdoll/crowd.hpp` |
 
@@ -33,11 +33,18 @@ freely, then every joint, range, limb-against-limb touch and floor is put right 
 are what the solids then did. A joint is as stiff as the small steps are small: there are no springs,
 so nothing rings.
 
-**The body adds no energy.** What puts a joint or a floor right may move a solid but not speed it up:
-a piece that lies on something ends a small step with no more energy of motion than it had when it
-began it, but for what gravity and its muscles gave. Without that rule a heap of limbs shook
-itself for seconds. What is too much is taken from the parts that gained it, never from all alike:
-a foot shaking under a man would brake his trunk, and he would sink as if in syrup or stay sitting.
+**A body only ever loses energy.** After the blow nothing in it makes any: its speed and its height
+together (`energy`) may only fall. What puts a joint or a floor right moves a solid, and moving it is
+speed out of nothing, so each small step ends with an account for every piece (`speeds_after`): what it
+has over what it began with is taken back, first from the parts that gained it, then from all. Taken
+from all alike, a foot shaking under a man would brake his trunk and he would sink as if in syrup. A
+piece in the air is judged about its own centre and keeps its momentum to the last bit, so its limbs
+calm down and its flight does not. A test holds this over many deaths, and the lab fails on it. The one
+push from outside is the tip a squatting body gets (below).
+
+**Limbs are not springs.** A slack joint soaks up its own turn (`kDrag`), more where something presses
+on it and most in a body whose trunk is on the ground, and holds a fifth or less of what the
+weight hanging on it could turn it by (`kDry`): a leg that lands stays where it landed, and no arm is held up in the air.
 
 **A joint has a speed.** Flesh resists a turn, and past 20 rad/s much harder (`kWhips`), so a blast
 does not send a hand round like a whip's end.
@@ -51,35 +58,35 @@ is 15 degrees past its range (the `ragdoll-falls` lab fails if one is).
 **Landing and lying.** Up to four balls a part meet the world, by the game's own sweep, once a step;
 friction is dry, and a part also rolls with a little of it (flesh is not round). A body that lies and
 is slow takes half the small steps. A piece still for 0.35 s sleeps and costs nothing until something
-wakes it.
+wakes it. A limb that nothing holds up is waited for until it is down.
 
 **Nobody dies squatting.** Folded legs under a trunk are a stable stool to a solver and to no dead
-man. A body that sits on its own legs, slow and upright, is tipped to one side, a little more the
-longer it takes (`topples` in `corpse_step.cpp`).
+man. A body that sits on its own legs, slow and upright, has no grip under its feet, so they slide
+out, and is tipped to one side, a little more the longer it takes (`topples` in `corpse_step.cpp`).
+Nor does one arch on his head and his heels: until his trunk is down what he landed on slides
+(`kArched`).
 
 ## How it dies
 
 What people do who faint or are knocked out was the model: half go slack at once and half go stiff
-first; most fall backward; nine in ten jerk, in short uneven bursts that stop within a few seconds.
+first, most fall backward, and they are down in about a second.
 The blow decides (`begin_dying`), and the corpse's own seed the rest:
 
 | Manner | What | When |
 | --- | --- | --- |
 | `drop` | every muscle off within a tenth of a second, down where it stood | the head |
-| `topple` | stiff, legs straight, arms half raised, over like a plank, slack after it lands | lightning; the head, at times |
-| `fold` | bent round the wound as the knees give | the belly, the chest |
+| `topple` | stiff all through, over like a plank, slack as it lands | lightning; the head, at times |
+| `fold` | the waist and hips first, then the knees | the belly, the chest |
 | `buckle` | one leg gone, down over it | a leg |
-| `reel` | driven back a step or two on legs that try to catch it | the chest, hard |
-| `thrown` | tumbling, limbs half drawn in | a blast |
-| `sag` | a slow giving way | no blow |
+| `reel` | driven back over legs that still hold | the chest, hard |
+| `thrown` | tumbling, nearly slack | a blast |
+| `sag` | strength running out slowly | no blow |
 
-**A muscle pulls, it does not hold.** Each joint's muscles turn it toward an angle with at most a
-torque of their own (a share of the body's weight times its height), so a dying leg carries the body
-only as far as a leg could. Tone runs out joint by joint, the left and the right not together.
-
-**Twitches** are pulls of one muscle group for about a tenth of a second, from about a second after
-the blow, weaker and rarer until they stop within 5 seconds. A hand flicks and falls back under its
-own weight. A torn limb jerks once or twice as it flies. A last breath may swell the chest.
+**A muscle holds, it never pulls.** It is a brake on its joint: up to its strength (a share of the
+body's weight times its height) the joint does not turn, over it the joint turns against that drag. A
+manner is only which joints give first and how long the rest hold, the left and the right not together;
+the weight does everything else. So nothing twitches, jerks or springs back. Once the head or the
+trunk has landed, whatever still holds lets go within 0.2 s.
 
 A creature that does not stand like a man (`stands no` in its marks) keels over or sinks from the
 pose it died in.
@@ -90,7 +97,7 @@ pose it died in.
   tears. `burst` is for a game whose rules say the creature is gibbed: `force` 1 takes a limb or two,
   5 leaves a few pieces joined, 8 nearly none. A joint may keep a strip of skin and hang (`hang`).
 - **Still one corpse.** A torn joint is a joint no longer held. Both sides keep their other
-  joints, their twitches and their skin, and rest by themselves; a body in nine pieces costs what it
+  joints and their skin, and rest by themselves; a body in nine pieces costs what it
   did whole and takes no more room.
 - **What is inside.** `carve` splits the mesh once a model along a ragged line where each joint
   crosses it, and closes both sides with a stump: skin, fat, muscle, and the bone, snapped off on
