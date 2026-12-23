@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "render/strike.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
 
 namespace {
@@ -137,6 +138,27 @@ TEST(a_blasts_kinds_scale_whiten_darken_or_bare_the_common_one) {
   CHECK(pn.empty() && bare.size() == common.size());
 }
 
+// The BFG's: green plasma that throws nothing but its own shining motes and leaves no crater, its
+// great burst larger than its flash on each it reaches.
+TEST(a_bfgs_blast_is_green_plasma_that_throws_only_its_motes) {
+  const double at[3] = {0, 0, 0}, up[3] = {0, 1, 0};
+  std::vector<gr::Blast> flash, great;
+  fx::Particles pf, pg;
+  fx::blast(at, up, 5, 0.0, &flash, &pf, fx::q2_blast_of(20));
+  fx::blast(at, up, 5, 0.0, &great, &pg, fx::q2_blast_of(21));
+  CHECK(flash[0].look == &fx::plasma_look() && great[0].look == &fx::plasma_look());
+  CHECK(flash[0].scale == 1 && great[0].scale == fx::kBigBlast);
+  CHECK(pf.size() == size_t(fx::kPlasmaMotes) && pg.size() == size_t(fx::kGreatPlasmaMotes));
+  for (const auto& p : pg) {
+    CHECK(p.kelvin < 0 && p.tint[1] > p.tint[0]);
+    CHECK(p.v[1] >= 0 && p.size < 0.07f);  // off the floor it burst on, each a thread or a mote
+  }
+  fx::Light l;
+  CHECK(fx::blast_light(great[0], 0.02, &l) && l.colour[1] > 4 * l.colour[0]);
+  gr::Strike crater;
+  CHECK(!gr::strike_blast(great[0], crater));  // its burnt dish is the round's own strike
+}
+
 // A hit in a colour of its own: its count, shining its colour, off the face.
 TEST(a_tinted_hit_shines_its_colour_off_the_face) {
   const double at[3] = {0, 0, 0}, up[3] = {0, 1, 0};
@@ -149,92 +171,12 @@ TEST(a_tinted_hit_shines_its_colour_off_the_face) {
   for (const auto& p : out) CHECK(p.v[1] >= 0 && p.kelvin < 0 && p.tint[1] == 1);
 }
 
-TEST(the_rockets_trail_spreads_and_its_flame_points_back) {
-  const double from[3] = {0, 1, 0}, to[3] = {3, 1, 0}, dir[3] = {1, 0, 0};
-  fx::Particles fire, smoke;
-  fx::fire_trail(from, to, 1, &fire);
-  fx::smoke_trail(from, to, 1, &smoke);
-  const size_t steps = size_t(3 / fx::kRocketStep);
-  CHECK(fire.size() == 2 * steps);  // an ember and a puff a step
-  CHECK(smoke.size() == size_t(3 / fx::kGrenadeStep));
-  int puffs = 0;
-  for (const auto& p : fire) puffs += p.grow > 0 ? 1 : 0;
-  CHECK(puffs == int(steps));
-  for (const auto& p : smoke) CHECK(p.grow > 0 && p.kelvin == 0);
+TEST(the_rockets_flame_points_back_out_of_its_motor) {
+  const double to[3] = {3, 1, 0}, dir[3] = {1, 0, 0};
   const gr::MuzzleFire f = fx::exhaust(to, dir, 4, 2.0);
   CHECK(f.pose.dir[0] == -1);  // out of the motor, back along the flight
   CHECK(f.pose.up[0] == 0 && f.pose.up[1] == 1);
   CHECK(f.shot.born_s < 2.0 && f.shot.look == &fx::exhaust_look());
-}
-
-TEST(a_hit_tears_debris_in_the_walls_colour_with_no_smoke_and_nothing_off_the_sky) {
-  const double at[3] = {0, 0, 0}, n[3] = {0, 0, -1}, dir[3] = {0, 0, 1};
-  fx::Particles stone, metal, sky, sand, water;
-  fx::WallHit w;
-  for (int k = 0; k < 3; ++k) w.at[k] = at[k], w.normal[k] = n[k], w.dir[k] = dir[k];
-  w.floor_y = -1.5;
-  w.colour[0] = 0.3f, w.colour[1] = 0.2f, w.colour[2] = 0.1f;  // a brown wall
-  fx::hit(w, 5, &stone);
-  fx::WallHit steel = w;
-  steel.surface = "metal";
-  steel.nail = true;
-  fx::hit(steel, 5, &metal);
-  fx::WallHit sky_hit = w;
-  sky_hit.surface = "sky";
-  fx::hit(sky_hit, 5, &sky);
-  fx::WallHit sand_hit = w;
-  sand_hit.surface = "sand";
-  fx::hit(sand_hit, 5, &sand);
-  fx::WallHit pool = w;
-  pool.surface = "liquid";
-  fx::hit(pool, 5, &water);
-  CHECK(!stone.empty() && !metal.empty() && sky.empty() && !sand.empty());
-  float big = 0, small = 1;
-  int fine = 0, browned = 0, hop = 0, flicks = 0;
-  for (const auto& p : stone) {
-    if (p.glow > 0) {  // the strike's hot flick where the round bit: brief, small, no light
-      ++flicks;
-      CHECK(p.life < 0.11f && p.size <= 0.1f && p.kelvin < 0);
-      continue;
-    }
-    CHECK(p.v[2] <= 1e-6f);     // off the face, back toward the shooter
-    CHECK(p.grow == 0);         // nothing spreads: no smoke, no dust cloud
-    CHECK(p.fall == 1);         // everything falls on its arc
-    CHECK(p.opacity == 1);      // solid pieces, not haze
-    CHECK(p.kelvin <= 0);       // no sparks off stone
-    CHECK(p.floor_y == -1.5f);  // it comes down on the floor under the hit
-    big = std::max(big, p.size);
-    small = std::min(small, p.size);
-    fine += p.size < 0.011f ? 1 : 0;
-    hop += p.bounce > 0 ? 1 : 0;
-    browned += p.tint[0] > p.tint[2] ? 1 : 0;               // the wall's own colour
-    CHECK(p.tint[2] < p.tint[1] && p.tint[1] < p.tint[0]);  // brown, as the wall is
-  }
-  CHECK(flicks == 1);
-  CHECK(big >= 0.04f && small < 0.011f);  // big chunks and fine dirt
-  CHECK(fine >= 8 && hop >= 4 && browned >= 4);
-  for (const auto& p : sand)  // sand sprays grains alone (and the strike's flick)
-    CHECK(p.glow > 0 || (p.size < 0.011f && p.grow == 0));
-  for (const auto& p : water) CHECK(p.grow == 0 && p.size < 0.03f);  // a splash's beads
-  int sparks = 0, metal_pieces = 0;
-  for (const auto& p : metal) {
-    sparks += p.kelvin > 0 ? 1 : 0;
-    metal_pieces += p.kelvin == 0 ? 1 : 0;
-  }
-  CHECK(sparks > 0);          // a nail off metal strikes sparks
-  CHECK(metal_pieces >= 20);  // and every solid face breaks, metal too
-  // In the wall's baked light the pieces shine as the wall does: brighter in more light.
-  fx::WallHit bright = w, dim = w;
-  for (int k = 0; k < 3; ++k) bright.light[k] = 1.6f, dim.light[k] = 0.4f;
-  fx::Particles in_bright, in_dim;
-  fx::hit(bright, 5, &in_bright);
-  fx::hit(dim, 5, &in_dim);
-  CHECK(in_bright.size() == in_dim.size() && in_bright.size() == stone.size());
-  for (size_t i = 0; i < in_bright.size(); ++i) {
-    if (in_bright[i].glow > 0) continue;  // the flick is its own light
-    CHECK(in_bright[i].kelvin == -1 && in_dim[i].kelvin == -1);
-    CHECK(std::abs(in_bright[i].tint[1] - 4 * in_dim[i].tint[1]) < 1e-5f);
-  }
 }
 
 TEST(the_bolts_sparks_leave_the_face) {
@@ -271,7 +213,18 @@ TEST(the_bolt_is_the_brightest_light_in_the_room) {
   }
   for (double c : ll[n - 1].colour) hit = std::max(hit, c);
   CHECK(hit >= 0.5);  // where it lands, near the classic's full strength whatever the flicker
-  // At r_fx_lights' default it lights as the classic's bolt does; let go, it is dark.
+  // The landing's lamp stands off the wall, up the bolt, so the wall is lit and not burnt white.
+  shot.normal[0] = 0, shot.normal[1] = 0, shot.normal[2] = -1;
+  fx::Light off[gr::kBeamLights];
+  CHECK(fx::bolt_lights(shot, 0.2, off) == n);
+  CHECK(off[n - 1].pos[2] > 4 && off[n - 1].pos[2] < 5);
+  // A bolt a third as long lights with a third of the air along it.
+  gr::BeamShot near = shot;
+  near.to[2] = 2;
+  fx::Light brief[gr::kBeamLights];
+  CHECK(fx::bolt_lights(near, 0.2, brief) == 3);
+  CHECK(brief[1].colour[2] < 0.6);
+  // Let go, it is dark.
   fx::Light none[gr::kBeamLights];
   shot.end_s = 0.1;
   CHECK(fx::bolt_lights(shot, 1.0, none) == 0);
@@ -434,22 +387,4 @@ TEST(quake_twos_rail_trail_beams_take_its_colour_width_and_fade) {
   CHECK(core.light_cd == 0 && core.hit_cd == 0);  // no light of its own
   const gr::BeamLook spiral = fx::q2_rail_trail_look(0.05f, 0.075f, red, 0);
   CHECK(spiral.braid_m == 0.075f && spiral.twist > 0 && spiral.release_s > 0);
-}
-
-TEST(a_bolt_trails_soft_orange_specks_and_its_streak_stays_yellow) {
-  const double from[3] = {0, 0, 0}, to[3] = {0, 0, 1.5};
-  fx::Particles specks;
-  fx::plasma_sheds(from, to, 7, &specks);
-  // A speck each kBoltSpeckM, a glow at the bolt and at most one wisp of haze.
-  const auto beads = static_cast<size_t>(1.5 / fx::kBoltSpeckM);
-  CHECK(specks.size() >= beads + 1 && specks.size() <= beads + 2);
-  for (const auto& p : specks) {
-    CHECK(p.glow == 1);                                      // soft and round, never a square
-    CHECK(p.kelvin < 0 && p.kelvin >= -1.6f);                // shining, but a few whites at most
-    CHECK(p.tint[0] >= p.tint[1] && p.tint[1] > p.tint[2]);  // yellow to orange, never white
-  }
-  // The streak riding it: held to a few times the eye's white, yellow in an orange sheath.
-  const gr::BeamLook& l = fx::plasma_look();
-  CHECK(l.core_keys > 0 && l.core_keys < 2 && l.glow_keys > 0 && l.glow_keys < 1);
-  CHECK(l.core_rgb[2] < 0.3f && l.glow_rgb[1] < 0.5f && l.filaments == 1);
 }

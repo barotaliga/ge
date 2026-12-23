@@ -558,7 +558,7 @@ int run_main(int argc, char** argv) {
   // world is made at the surface's format (the side's frame is RGBA8, RGBA16Float for HDR).
   late.side = cl::open_side_present(*device, *window, win.side_present, picture.classic, win.hdr,
                                     pacing.in_force().latency == 1, surface);
-  // vid_framegen: MetalFX's frames made between the drawn ones, before any world is made (every
+  // vid_framegen: frames made between the drawn ones, before any world is made (every
   // world's last passes then write the interpolator's RGBA8, window_frame_gen.hpp).
   late.frame_gen = cl::open_frame_gen(*device, win.frame_gen, picture.classic, late.side != nullptr,
                                       surface.hdr(), surface.format());

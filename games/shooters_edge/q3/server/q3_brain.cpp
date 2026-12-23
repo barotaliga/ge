@@ -334,6 +334,7 @@ bool ready(Q3Brains& br, Q3Server& s) {
   for (auto& m : br.minds)  // the doors' areas opened again before the map starts afresh
     if (m && br.lib.lib) q3_brain_drop_openers(br, *m);
   if (br.lib.lib) q3_brain_drop_traps(br);
+  if (br.lib.lib) q3_brain_drop_walls(br);
   if (!same_map) {
     br.lib.entities = s.entities.empty() ? s.map->entity_text : s.entities;
     ge::gen3::bot_setting_set(br.lib.settings, "mapname", s.game.set.map_name);
@@ -589,6 +590,7 @@ void thought(Q3Brains& br, Q3Mind& m, float seconds) {
     m.greeted = true;
   }
   q3_brain_moods(br, m);
+  q3_brain_keep_off(br, m);
   m.health_last_thought = m.inventory[static_cast<size_t>(br.health_slot)];
   m.hits_last_thought = m.ps.persistant[gc::kQ3PersHits];
   hands.weapon = m.weapon;
@@ -941,6 +943,7 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
   const ge::console::Cvar* doors = q3_settings_of(s).find("bot_predictobstacles");
   br.challenge = hard != nullptr && hard->number != 0;
   br.foresee_doors = doors == nullptr || doors->number != 0;
+  br.tricks.on = q3_brain_tricks(q3_settings_of(s));
   const int32_t every = think_ms(s);
   if (br.frame_ms != s.time_ms) {  // the first bot this frame begins the library's
     const int32_t elapsed = br.frame_ms < 0 ? every : s.time_ms - br.frame_ms;
@@ -950,6 +953,7 @@ sh::MoveCmd q3_brain_think(Q3Server& s, int slot, int msec, const sh::Vec3f* tur
       br.lib_left_ms += std::max(every, elapsed);
       library_frame(br, s);
       q3_brain_watch_traps(br);
+      q3_brain_watch_walls(br);
     }
   }
   const int32_t elapsed = m->last_ms == 0 ? msec : s.time_ms - m->last_ms;

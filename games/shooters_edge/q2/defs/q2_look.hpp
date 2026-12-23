@@ -112,6 +112,10 @@ struct Q2Look {
 // The look of an entity with these effect and render bits.
 Q2Look q2_look(uint32_t effects, uint32_t render_fx);
 
+// The colour a glowing bolt with these effect bits flies in (0xRRGGBB): the blaster's own orange 0,
+// Ground Zero's green, the blue hyperblaster's, the plasma's hot pink.
+uint32_t q2_bolt_tint(uint32_t effects);
+
 // The frame a Quake II brush model's animated textures show at the picture's clock `t`, by its
 // effect bits (the first set of: ANIM01 0x400, frames 0 and 1 by the half second; ANIM23 0x800,
 // 2 and 3; ANIM_ALL 0x1000, one more each half second; ANIM_ALLFAST 0x2000, ten a second), else

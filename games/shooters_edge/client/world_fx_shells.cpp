@@ -1,7 +1,7 @@
 // The guns' spent cases each frame (world_fx.hpp's step_cases and held_cases, shells.hpp).
 //
-// ge:summary The frame's spent cases: the shooters' shots found, thrown, stepped, drawn and heard
-// ge:keywords shells spent-case step_cases held_cases case-sound case-model r_shells
+// ge:summary The frame's spent cases: the shooters' shots found, thrown, flown once and heard
+// ge:keywords shells spent-case step_cases held_cases fly_cases case-sound landing r_shells
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_shells_test.cpp
 #include <algorithm>
@@ -10,8 +10,13 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "brush/survey.hpp"
+#include "detail/mesh.hpp"
+#include "detail/receivers.hpp"
 #include "detail/surfaces.hpp"
+#include "render/casing.hpp"
 #include "shooters_edge/app/effects.hpp"
+#include "shooters_edge/classic/content/struck.hpp"
 #include "shooters_edge/client/shells.hpp"
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -32,12 +37,15 @@ void put(const ge::camera::Vec3& v, double out[3]) {
 
 // The texture classes of the map's textures, once a map.
 void class_textures(Cases& c, const ge::brush::Map* map) {
-  if (map == c.classed) return;
-  c.classed = map;
+  if (map == c.map) return;
+  c.map = map;
+  c.thrown.clear();
+  c.clinks.clear();
+  c.about.clear();
   c.texture_class.clear();
   if (map == nullptr) return;
   for (const ge::brush::Texture& t : map->textures)
-    c.texture_class.push_back(static_cast<uint8_t>(gd::classify_name(t.name)));
+    c.texture_class.push_back(static_cast<uint8_t>(ge::classic::content::struck_surface(*map, t)));
 }
 
 // A gun's point from a shooter's origin and yaw (map units: ahead, up) and its way, engine.
@@ -56,6 +64,92 @@ void gun_of(const sh::Vec3f& origin, float yaw_deg, float ahead_u, float up_u, d
   for (int k = 0; k < 3; ++k) fwd[k] /= n;
 }
 
+// The marks' receivers met by a case: the first face on its way, told with its texture.
+struct CaseWorld {
+  const MarkFaces* faces = nullptr;
+  gd::ReceiverScratch* scratch = nullptr;
+};
+bool case_meets(void* world, const double from[3], const double to[3],
+                ge::render::CasingTouch& touch) {
+  const auto& w = *static_cast<const CaseWorld*>(world);
+  if (w.faces == nullptr) return false;
+  const double way[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+  const double far = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+  if (far < 1e-9) return false;
+  const gd::Hit hit = gd::raycast(w.faces->receivers, {from[0], from[1], from[2]},
+                                  {way[0] / far, way[1] / far, way[2] / far}, far, *w.scratch);
+  if (!hit.hit) return false;
+  const gd::Vec3 n = gd::normal_of(w.faces->mesh, hit.tri);
+  touch.at[0] = hit.at.x, touch.at[1] = hit.at.y, touch.at[2] = hit.at.z;
+  touch.normal[0] = n.x, touch.normal[1] = n.y, touch.normal[2] = n.z;
+  touch.face = w.faces->mesh.tag[hit.tri];
+  return true;
+}
+
+// The surface a case landed on, by its texture; what is not known lands as stone.
+gd::SurfaceClass landed_on(const Cases& c, uint32_t texture) {
+  if (texture >= c.texture_class.size()) return gd::SurfaceClass::stone;
+  const auto on = static_cast<gd::SurfaceClass>(c.texture_class[texture]);
+  return on == gd::SurfaceClass::unknown || on == gd::SurfaceClass::sky ? gd::SurfaceClass::stone
+                                                                        : on;
+}
+
+// The cases thrown since the last call flown, each once, to where they come to lie: their records
+// for the drawer, their landings owed their sounds.
+void fly_cases(FxState& s, double t, FxFrame& out) {
+  Cases& c = s.cases;
+  std::erase_if(c.about, [t](const FlownCase& f) {
+    return t < f.born_s || t > f.born_s + double(f.flight.record.over);
+  });
+  CaseWorld world{s.receivers.get(), &s.receiver_scratch};
+  for (ThrownCase& thrown : c.thrown) {
+    ge::render::CasingThrow& go = thrown.flight;
+    go.look = ge::render::casing_look(ge::classic::casing_size(thrown.casing).look);
+    if (go.look != nullptr) go.scale /= go.look->length_m;
+    if (c.map != nullptr) {
+      const float u = float(1 / ge::brush::kUnitM);
+      const float p[3] = {float(go.at[0]) * u, float(go.at[2]) * u, float(go.at[1]) * u};
+      const ge::brush::Cell in = ge::brush::cell_at(*c.map, p);
+      go.wet = in == ge::brush::Cell::water || in == ge::brush::Cell::slime;
+    }
+    FlownCase flown;
+    flown.flight = ge::render::fly_casing(go, case_meets, &world);
+    flown.born_s = go.born_s;
+    for (uint32_t i = 0; i < flown.flight.landing_count; ++i) {
+      const ge::render::CasingLanding& land = flown.flight.landings[i];
+      DueClink d;
+      d.due = land.at_s;
+      for (int k = 0; k < 3; ++k) d.at[k] = land.at[k];
+      d.volume = float(std::clamp(land.speed / 3.0, 0.08, 1.0) * (go.wet ? 0.25 : 1));
+      d.name = case_sound_name(thrown.casing, landed_on(c, land.face), int(go.seed % 977u + i));
+      c.clinks.push_back(d);
+    }
+    c.about.push_back(flown);
+    out.cases.push_back(flown);
+  }
+  c.thrown.clear();
+}
+
+// The landings whose moment has come, heard.
+void hear_cases(Cases& c, double t, FxFrame& out) {
+  int heard = 0;
+  std::erase_if(c.clinks, [&](const DueClink& d) {
+    if (d.due > t + 60) return true;  // a clock run back: another moment's
+    if (d.due > t) return false;
+    if (heard++ >= kCaseSoundsAFrame) return true;
+    DemoSound sound;
+    sound.entity = 0;
+    sound.channel = 0;
+    sound.name = d.name;
+    sound.volume = d.volume;
+    sound.attenuation = 3;
+    sound.origin = {float(d.at[0] / ge::brush::kUnitM), float(d.at[2] / ge::brush::kUnitM),
+                    float(d.at[1] / ge::brush::kUnitM)};
+    out.sounds.push_back(sound);
+    return true;
+  });
+}
+
 constexpr double kRefireS = 0.2;  // a shooter's flash seen again within this is the same shot
 constexpr float kPlayerGunU = 18, kPlayerGunUpU = 16;    // another player's gun from his origin
 constexpr float kMonsterGunU = 22, kMonsterGunUpU = 10;  // a Quake monster's
@@ -63,9 +157,9 @@ constexpr int kFlashBit = 2;                             // an entity's muzzle-f
 
 }  // namespace
 
-// THE FRAME'S CASES (world_fx.hpp): the shooters' new shots, the owed cases thrown, the pool
-// stepped against the marks' receivers, each case placed to draw and each landing heard.
-void step_cases(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
+// THE FRAME'S CASES (world_fx.hpp): the shooters' new shots, the owed cases thrown and flown, and
+// each landing heard at its moment.
+void step_cases(const FxScene& l, FxState& s, double t, FxFrame& out) {
   Cases& c = s.cases;
   {
     const PlayerState& me = l.me;
@@ -78,9 +172,12 @@ void step_cases(const FxScene& l, FxState& s, double t, double dt, FxFrame& out)
     c.due.clear();
     c.fired.clear();
     c.effects_seen = l.effects.size();
-    if (!c.pool.pieces.empty()) c.pool = {};
+    c.thrown.clear();
+    c.clinks.clear();
+    c.about.clear();
     return;
   }
+  class_textures(c, l.map ? &l.map->bsp.map : nullptr);
   const double up[3] = {0, 1, 0};
   const double still[3] = {0, 0, 0};
   // A shooter's flash, once a shot.
@@ -137,60 +234,14 @@ void step_cases(const FxScene& l, FxState& s, double t, double dt, FxFrame& out)
   for (const DueCase& d : c.due)
     if (!d.held && d.due <= t) throw_case(c, *d.e, d.port, d.fwd, d.up, still, t);
   std::erase_if(c.due, [&](const DueCase& d) { return !d.held && d.due <= t; });
-  if (c.pool.pieces.empty()) return;
-  // Flown, bounced and heard.
-  const ge::brush::Map* map = l.map ? &l.map->bsp.map : nullptr;
-  class_textures(c, map);
-  thread_local std::vector<gd::DebrisLanding> landings;
-  landings.clear();
-  const MarkFaces* faces = s.receivers.get();
-  gd::step_debris(c.pool, faces != nullptr ? &faces->receivers : nullptr, s.receiver_scratch, t, dt,
-                  &landings, kCaseGravity);
-  int heard = 0;
-  for (const gd::DebrisLanding& land : landings) {
-    if (heard >= kCaseSoundsAFrame) break;
-    gd::SurfaceClass on = gd::SurfaceClass::stone;
-    if (faces != nullptr && land.tri < faces->mesh.tag.size()) {
-      const uint16_t tex = faces->mesh.tag[land.tri];
-      if (tex < c.texture_class.size()) on = static_cast<gd::SurfaceClass>(c.texture_class[tex]);
-    }
-    if (on == gd::SurfaceClass::unknown || on == gd::SurfaceClass::sky)
-      on = gd::SurfaceClass::stone;
-    DemoSound d;
-    d.entity = 0;
-    d.channel = 0;
-    d.name = case_sound_name(static_cast<Casing>(land.kind), on,
-                             static_cast<int>(land.serial * 3u + land.bounce));
-    d.volume = static_cast<float>(std::clamp(land.speed / 3.0, 0.08, 1.0));
-    d.attenuation = 3;
-    d.origin = {static_cast<float>(land.at.x / ge::brush::kUnitM),
-                static_cast<float>(land.at.z / ge::brush::kUnitM),
-                static_cast<float>(land.at.y / ge::brush::kUnitM)};
-    out.sounds.push_back(d);
-    heard++;
-  }
-  // Drawn where they are.
-  if (l.effect_models <= 0) return;
-  for (size_t i = 0; i < c.pool.pieces.size(); ++i) {
-    const gd::Debris& d = c.pool.pieces[i];
-    if (d.serial == 0) continue;
-    const double shown = gd::debris_shown(c.pool, d, t);
-    if (shown <= 0) continue;
-    Placed p;
-    p.entity = kCaseEntity + static_cast<int>(i);
-    p.modelindex = l.effect_models + static_cast<int>(EffectModel::case_hull) + d.kind;
-    p.origin = {static_cast<float>(d.at.x / ge::brush::kUnitM),
-                static_cast<float>(d.at.z / ge::brush::kUnitM),
-                static_cast<float>(d.at.y / ge::brush::kUnitM)};
-    p.angles = angles_of_turn(d.turn);
-    p.alpha = static_cast<float>(shown);
-    p.no_shadow = true;
-    out.models.push_back(p);
-  }
+  fly_cases(s, t, out);
+  hear_cases(c, t, out);
 }
 
-void held_cases(Cases& c, const HeldFire& f, const view::HandFrame& hand, bool on, double t) {
-  if (!on) {
+void held_cases(FxState& s, const HeldFire& f, const view::HandFrame& hand, double t,
+                FxFrame& out) {
+  Cases& c = s.cases;
+  if (!s.on.shells) {
     std::erase_if(c.due, [](const DueCase& d) { return d.held; });
     return;
   }
@@ -204,6 +255,7 @@ void held_cases(Cases& c, const HeldFire& f, const view::HandFrame& hand, bool o
     throw_case(c, *d.e, port, hand.muzzle_dir, hand.muzzle_up, c.carry, t);
   }
   std::erase_if(c.due, [&](const DueCase& d) { return d.held && d.due <= t; });
+  if (!c.thrown.empty()) fly_cases(s, t, out);
 }
 
 void hear_fx(FxFrame& fx, std::vector<DemoSound>& into, std::size_t most) {
@@ -219,12 +271,13 @@ void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, dou
   fire_held(f, hand, s.on.muzzles, now_s, fx);
   // The muzzle as drawn, for his next frame's own shots (own_shots.hpp).
   own_shots_muzzle(s.own_shots, hand.drawn && hand.lowered < 1, hand.muzzle_at);
-  held_cases(s.cases, f, hand, s.on.shells, t);
+  barrel_wisp(s, hand.drawn && hand.lowered < 1, hand.flashing, hand.muzzle_at, t, fx);
+  held_cases(s, f, hand, t, fx);
   if (heard != nullptr) hear_fx(fx, *heard, most);
 }
 
 void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muzzle,
-                   const ge::render::FrameView& view, bool on, FxFrame& out) {
+                   const ge::render::FrameView& view, FxState& s, FxFrame& out) {
   if (h.game != &game) {  // another game loaded: its own guns' looks
     h = {};
     h.game = &game;
@@ -268,9 +321,11 @@ void own_muzzle_fx(OwnHandFire& h, const FxModule& game, const ThingsMuzzle& muz
     ge::viewmodel::view_to_world(eye, tip, end);
     for (int k = 0; k < 3; ++k) to[n][k] = end[k] - pose.at[k];
   }
+  own_shots_muzzle(s.own_shots, muzzle.held, pose.at);  // his next lines' (own_shots.hpp)
+  barrel_wisp(s, muzzle.held, fresh, pose.at, view.time_s, out);
   const auto w = static_cast<size_t>(muzzle.weapon);
   const ge::render::MuzzleLook* look =
-      on && muzzle.held && w < h.fire.looks.size() ? &h.fire.looks[w] : nullptr;
+      s.on.muzzles && muzzle.held && w < h.fire.looks.size() ? &h.fire.looks[w] : nullptr;
   effects::step_muzzle(h.fire.shots, look, fresh, pose, view.time_s, &out.births, &out.puffs,
                        &out.flames);
 }
