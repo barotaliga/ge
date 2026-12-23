@@ -108,7 +108,7 @@ struct Bsp {
   // reach, m; the relief's highlights' strength
   info4: vec4f,
   // the sky faces' pixels times these (bsp_fix.wgsl's veil); w the light a stage drawn at its full
-  // colour shows at, the lightmaps' units (draw_data.hpp's Scene::full_light)
+  // colour shows at, the lightmaps' units (draw_data.hpp's Scene::full_light, Options::unlit)
   veil: vec4f,
   // x the glowing texels' share under the real-time lights (Options::glow); y 1 r_raytrace on, z
   // its rays a light, w the bodies in ray_bodies
@@ -147,9 +147,9 @@ struct Bsp {
   // the teleporters' faces drawn as their warped pictures (r_teleports 0)
   sky_turn: array<vec4f, 3>,
   // the textures' detail: x the mip they are drawn from at the nearest (r_picmip), y 1 for every
-  // solid face as painted (r_fullbright), z 1 for a level seen from above (Options::from_above:
-  // a face seen from behind left out), w 1 for the figures' shadows on the lightmaps
-  // (Options::lightmap_shadows)
+  // solid face as painted (r_fullbright), 2 as under a white lightmap (Options::unlit), z 1 for a
+  // level seen from above (Options::from_above: a face seen from behind left out), w 1 for the
+  // figures' shadows on the lightmaps (Options::lightmap_shadows)
   detail: vec4f,
   // the classic look's light: x its scale (Options::classic_light: 1 the lightmap's 128 shows a
   // texel as painted, 255 twice as bright), y the light added to every luxel (Options::
@@ -3010,7 +3010,8 @@ fn modern_face(in: Frag) -> ModernFace {
 #endif
   let p = painted(in, tx);
   if (unlit(in)) {
-    f.out.colour = vec4f(p.albedo * white, 1.0);
+    let bare = in.kind == kSolid && bsp.detail.y > 1.5;  // under a white lightmap
+    f.out.colour = vec4f(select(p.albedo, lit_face(p.albedo, vec3f(bsp.veil.w)), bare) * white, 1.0);
     return f;
   }
   f.done = false;

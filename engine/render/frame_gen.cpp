@@ -1,5 +1,5 @@
-// Frame generation in the window (frame_gen.hpp): the side device, the shared images handed to
-// Dawn, the pack (MetalFX's own pack shader), the interpolation and the show pass.
+// Frame generation in the window (frame_gen.hpp): the maker picked, MetalFX's shared images
+// handed to Dawn, the pack (MetalFX's own pack shader), the frame made and the show pass.
 //
 // ge:summary Frame generation in the window: shared images, the pack, the interpolation, the show
 // ge:keywords render frame-generation frame_gen metalfx interpolator native-side-path show
@@ -7,7 +7,9 @@
 // ge:test tests/render_frame_gen_test.cpp
 #include "render/frame_gen.hpp"
 
+#include <cmath>
 #include <string>
+#include <string_view>
 
 #include "core/num_text.hpp"
 #include "core/output.hpp"
@@ -42,23 +44,28 @@ bool give_back_all(gpu::Device& device, FrameGen& fg, std::string* why) {
   return fg.side->give_back(fg.output, device, why) && ok;
 }
 
-// Every this many frames with side work, a line with the side path's mean GPU time a frame.
+// Every this many made frames, a line with their mean GPU time.
 constexpr uint32_t kSideGpuLogFrames = 600;
+
+// The maker's GPU time for one frame (NaN: none measured), kept and logged now and then.
+void note_gpu_time(FrameGen& fg, double ms) {
+  if (std::isnan(ms)) return;
+  fg.side_gpu_ms = ms;
+  fg.side_gpu_sum += ms;
+  if (++fg.side_gpu_frames < kSideGpuLogFrames) return;
+  core::output::info("framegen: making a frame takes " +
+                     core::num::to_fixed(fg.side_gpu_sum / fg.side_gpu_frames, 2) +
+                     " ms of GPU (mean of " + std::to_string(fg.side_gpu_frames) +
+                     " frames), beside the game renderer's own GPU span");
+  fg.side_gpu_sum = 0;
+  fg.side_gpu_frames = 0;
+}
 
 void take_side_gpu_time(FrameGen& fg) {
   double ms = 0;
   uint32_t buffers = 0;
   fg.side->take_gpu_time(&ms, &buffers);
-  if (buffers == 0) return;
-  fg.side_gpu_ms = ms;
-  fg.side_gpu_sum += ms;
-  if (++fg.side_gpu_frames < kSideGpuLogFrames) return;
-  core::output::info("framegen: the side path's GPU time is " +
-                     core::num::to_fixed(fg.side_gpu_sum / fg.side_gpu_frames, 2) +
-                     " ms a frame (mean of " + std::to_string(fg.side_gpu_frames) +
-                     " frames), beside the game renderer's own GPU span");
-  fg.side_gpu_sum = 0;
-  fg.side_gpu_frames = 0;
+  if (buffers != 0) note_gpu_time(fg, ms);
 }
 
 void make_views(FrameGen& fg) {
@@ -121,35 +128,90 @@ void bind_frame_gen_targets(gpu::Device& device, FrameGen& fg, const FrameTarget
                              {targets.depth_view, targets.motion_view});
 }
 
-bool create_frame_gen(gpu::Device& device, gpu::PipelineSet& pipelines,
-                      wgpu::TextureFormat surface_format, FrameGen& fg, std::string* why) {
+namespace {
+
+// MetalFX's maker opened in `fg.side`; false with `why` where the Mac has none.
+bool open_metalfx(gpu::Device& device, FrameGen& fg, std::string* why) {
   fg.side = Side::open(device, why);
   if (!fg.side) return false;
   if (fg.side->caps().frame_gen != "metalfx") {
     *why = fg.side->caps().frame_gen_why.empty() ? gpu::kFrameGenTooOld
                                                  : fg.side->caps().frame_gen_why;
-    fg.side.reset();
+  } else if (!fg.side->can_share(device)) {
+    *why = "The game's renderer cannot share textures with MetalFX on this GPU.";
+  } else {
+    return true;
+  }
+  fg.side.reset();
+  return false;
+}
+
+void create_own_targets(gpu::Device& device, FrameGen& fg) {
+  const auto drawn = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding |
+                     wgpu::TextureUsage::CopySrc | wgpu::TextureUsage::CopyDst;
+  const auto image = [&](std::string_view label, wgpu::TextureFormat format,
+                         wgpu::TextureUsage usage) {
+    return make_texture(device, label, fg.width, fg.height, 1, format, usage);
+  };
+  FrameInterpImages images;
+  for (int i = 0; i < 2; ++i) {
+    fg.frame_t[i] =
+        image(i ? "framegen.frame.1" : "framegen.frame.0", wgpu::TextureFormat::RGBA8Unorm, drawn);
+    fg.own_depth[i] =
+        image(i ? "framegen.depth.1" : "framegen.depth.0", wgpu::TextureFormat::RGBA8Unorm, drawn);
+    images.frame[i] = fg.frame_view[i] = fg.frame_t[i].CreateView();
+    images.depth[i] = fg.own_depth_view[i] = fg.own_depth[i].CreateView();
+  }
+  fg.motion_t = image("framegen.motion", wgpu::TextureFormat::RG16Float, drawn);
+  fg.output_t = image("framegen.made", wgpu::TextureFormat::RGBA8Unorm,
+                      wgpu::TextureUsage::StorageBinding | wgpu::TextureUsage::TextureBinding |
+                          wgpu::TextureUsage::CopySrc);
+  images.motion = fg.motion_view = fg.motion_t.CreateView();
+  images.made = fg.output_view = fg.output_t.CreateView();
+  fg.depth_view = fg.own_depth_view[fg.current];
+  create_frame_interp_targets(device, fg.interp, images, fg.width, fg.height);
+}
+
+}  // namespace
+
+bool create_frame_gen(gpu::Device& device, gpu::PipelineSet& pipelines,
+                      wgpu::TextureFormat surface_format, FrameGen& fg, std::string* why,
+                      const FrameGenOptions& options) {
+  fg.own = false;
+  if (device.report.software && !options.software) {
+    *why = "Frame generation needs a GPU: this machine draws on its processor.";
     return false;
   }
-  if (!fg.side->can_share(device)) {
-    *why = "The game's renderer cannot share textures with MetalFX on this GPU.";
-    fg.side.reset();
-    return false;
+  if (options.own || device.report.backend != "metal" || !open_metalfx(device, fg, why)) {
+    fg.own = true;
+    create_frame_interp(device, pipelines, fg.interp);
   }
   create_frame_gen_passes(device, pipelines, surface_format, fg);
+  why->clear();
   return true;
+}
+
+std::string_view frame_gen_maker(const FrameGen& fg) {
+  if (fg.own) return "own";
+  return fg.side ? "metalfx" : "none";
 }
 
 bool create_frame_gen_targets(gpu::Device& device, FrameGen& fg, const FrameTargets& targets,
                               std::string* why) {
-  if (!fg.side) {
+  if (!fg.side && !fg.own) {
     *why = "Frame generation was not set up.";
     return false;
   }
   // Images of the last size stay with the side device (it frees them with itself).
-  if (fg.depth != 0 && fg.depth_t) give_back_all(device, fg, why);
+  if (fg.side && fg.depth != 0 && fg.depth_t) give_back_all(device, fg, why);
   fg.width = targets.width;
   fg.height = targets.height;
+  if (fg.own) {
+    create_own_targets(device, fg);
+    bind_frame_gen_targets(device, fg, targets);
+    reset_frame_gen(fg);
+    return true;
+  }
   Side::InterpolatorDesc desc;
   desc.width = fg.width;
   desc.height = fg.height;
@@ -178,6 +240,7 @@ const wgpu::TextureView& frame_gen_target(const FrameGen& fg) { return fg.frame_
 
 void encode_frame_gen_inputs(FrameGen& fg, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                              wgpu::CommandEncoder& encoder) {
+  fg.pipelines = &pipelines;
   wgpu::RenderPassColorAttachment colour[2] = {};
   colour[0].view = fg.depth_view;
   colour[1].view = fg.motion_view;
@@ -199,10 +262,20 @@ void encode_frame_gen_inputs(FrameGen& fg, const gpu::PipelineSet& pipelines, Fr
 
 bool run_frame_gen(gpu::Device& device, FrameGen& fg, const FrameGenView& view, std::string* why) {
   fg.made = false;
-  take_side_gpu_time(fg);
+  if (!fg.own) take_side_gpu_time(fg);
   if (!fg.previous) {  // nothing to make a frame from yet; the drawn one is shown alone
     fg.previous = true;
     return false;
+  }
+  if (fg.own) {
+    GE_ZONE("framegen.interpolate");
+    wgpu::CommandEncoder encoder = device.device.CreateCommandEncoder();
+    encode_frame_interp(fg.interp, *fg.pipelines, encoder, fg.current);
+    const wgpu::CommandBuffer commands = encoder.Finish();
+    device.queue.Submit(1, &commands);
+    note_gpu_time(fg, take_frame_interp_ms(device, fg.interp));
+    fg.made = true;
+    return true;
   }
   {
     GE_ZONE("framegen.give_back");
@@ -260,6 +333,9 @@ void encode_frame_gen_show(gpu::Device& device, FrameGen& fg, const gpu::Pipelin
   pass.End();
 }
 
-void advance_frame_gen(FrameGen& fg) { fg.current = 1 - fg.current; }
+void advance_frame_gen(FrameGen& fg) {
+  fg.current = 1 - fg.current;
+  if (fg.own) fg.depth_view = fg.own_depth_view[fg.current];
+}
 
 }  // namespace ge::render
