@@ -28,6 +28,8 @@ bool world_reads_differ(const look::Picture& a, const look::Picture& b, bool by_
                               look::lights_coloured(b, ge::brush::Family::v46)) ||
          // Its lamps' colours are read with its materials (r_living).
          (by_materials && a.living != b.living) ||
+         // The rebaked light is read only for a world without the living light.
+         (b.ce.rebake && look::look_of(b) != look::Look::classic && a.living != b.living) ||
          // A 46 map's flames are paced when its materials are read (r_fire_speed).
          (by_materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||
          // And its teleporters' fields marked as the map is read (r_teleports).

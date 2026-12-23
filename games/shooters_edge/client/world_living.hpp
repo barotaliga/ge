@@ -48,6 +48,9 @@ LivingLook living_look(ge::brush::Family family, const ge::classic::look::Pictur
 // it (-1), in every map but a version 47 one, whose light has not been held to it yet.
 bool living_wanted(ge::classic::look::Look look, const ge::brush::Map& map,
                    const ge::classic::look::Picture& picture);
+// The same from a map's file before it is read (its head says which version it is).
+bool living_wanted(ge::classic::look::Look look, std::span<const uint8_t> map_file,
+                   const ge::classic::look::Picture& picture);
 
 struct Living {
   Living() = default;

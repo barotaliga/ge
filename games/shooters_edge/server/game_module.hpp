@@ -14,6 +14,8 @@
 // - **A program's rules**: Quake's row takes no map (`takes_map` false): its rules are a program
 //   on the program server, which plays every map no other row takes; its `make_rules` makes that
 //   server from `ModuleRules::program`, and its `runs` answers for every program's rules.
+// - **What it lends** (`lends_things`): its weapons, items and armour for the other games' slots
+//   under classic remix, when only its module may hold their numbers.
 // - **Not built**: `game_module` answers null, so the shared code says the game is not in this
 //   build instead of running another's rules.
 //
@@ -37,6 +39,7 @@
 
 #include "console/manual.hpp"
 #include "server/match.hpp"
+#include "shooters_edge/classic/lent_things.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace ge::progs {
@@ -130,6 +133,10 @@ struct GameModule {
   // The file a mod folder's own compiled rules are ("vm/qagame.qvm"), which its rules play in
   // place of their own (`ModuleRules::module`); null: its rules host none.
   const char* mod_rules = nullptr;
+  // What the game lends the others' rules under classic remix, where its numbers are its module's
+  // alone (its defs are not for the shared code to read): its weapons, ammunition, armour and
+  // health, in static storage. Null: it lends through profiles/remix_arsenal.hpp, or nothing.
+  const ge::classic::LentThings* lends_things = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.

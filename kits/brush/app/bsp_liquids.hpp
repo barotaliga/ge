@@ -20,7 +20,7 @@
 //   the way to it marched through the leaves, for the caustics and the shafts.
 //
 // ge:summary A classic map's water, lava and slime tops made bodies of our water and liquids
-// ge:keywords level_lava_lamps lava-flicker move_liquids
+// ge:keywords level_lava_lamps lava-flicker move_liquids lid_lava_air
 // ge:keywords bsp brush liquids water lava slime body volume hull v2 add_bsp_liquids
 // ge:keywords pool-site pool_site wind-exposure shelter still-pool depth room-light light_rooms
 // ge:keywords water-pace pool-pace r_water_speed relay_liquid_pace slow-water
@@ -31,9 +31,11 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
+#include "brush/app/bsp_pool_air.hpp"
 #include "brush/app/draw_data.hpp"
 #include "gpu/device.hpp"
 #include "render/liquid.hpp"
@@ -43,6 +45,7 @@
 namespace ge::brush::app {
 
 struct BspDraw;  // brush/app/bsp_draw.hpp
+struct Mover;
 
 struct LiquidRows {
   std::string water = "water", water_look = "nordic-clear";  // the liquid's row, the water's look
@@ -120,7 +123,7 @@ double pool_width(const LiquidPatch& p);
 // for the most.
 water::Rgb paint_of(const Scene& scene, const LiquidPatch& p);
 
-// How much of the melt's and its haze's glow a family's lava shows (`rows_of`, bsp_fog.hpp).
+// How much of the melt's glow a family's lava shows (`rows_of`).
 constexpr double lava_share(Family family) {
   return family == Family::v38 || family == Family::v46 ? 0.2 : 1.0;
 }
@@ -145,28 +148,12 @@ struct LiquidWorld {
   std::vector<PoolSite> sites;
   std::vector<LiquidPatch> patches;         // each body's top, as the map gave it
   std::vector<render::LiquidCover> covers;  // where each body's air stands (`air_cover`)
+  std::vector<AirTops> tops;                // how high each lava's stands (`air_tops`)
+  std::vector<LidBox> lids;                 // this frame's movers (`lid_lava_air`)
   double sun[3] = {0, 0, 0};                // the sun the pools' sunlit shares were last found for
   double wind = 0, from = 0;  // the open map's air the waves were laid under (m/s, rad)
 };
 
-// WHERE A POOL'S AIR STANDS (render/liquid.hpp's LiquidCover): a grid over its box, cells at least
-// kCoverLeastM across (at most render::kLiquidCoverSide a side), open where the map has its liquid
-// just under the level and nothing solid over it for kCoverLidM. A walkway, a pillar or a bank
-// inside the box is closed, and so is a bridge low over the liquid (e1m1's walkways stand a hand
-// over its slime), so the fumes and the heat over the liquid never stand on a floor above it.
-inline constexpr double kCoverLeastM = 0.25;
-inline constexpr double kCoverLidM = 1.0;
-render::LiquidCover air_cover(const Map& map, const LiquidPatch& patch);
-// HOW HIGH A HAZE STANDS over a pool (render/fog.hpp's FogVolume::cover): on air_cover's grid,
-// each cell's room up to the first solid over the liquid (looked for up to `top_m` + `bleed_m`),
-// the least of it within `bleed_m` round the cell (a grate's slits take their slab's), less
-// `bleed_m`, the depth a haze shows past its top as the frame's fog cells draw it. A floor laid a
-// hand over lava or slime leaves none under it; an open pit, the whole height. No liquid: 0.
-struct HazeCover {
-  int nx = 0, nz = 0;
-  std::vector<uint8_t> cells;  // render::fog_cover_cell's, x fastest
-};
-HazeCover haze_cover(const Map& map, const LiquidPatch& patch, double top_m, double bleed_m);
 // The share of the points over a pool's top from which straight up is the sky (a leaf of sky
 // before any wall), on a grid of up to 8 x 8 over its box.
 double open_sky_of(const Map& map, const LiquidPatch& patch);
@@ -219,11 +206,17 @@ void level_lava_lamps(BspDraw& draw, const render::Liquids& liquids, const Liqui
 // knows, each at the brightness of the lake there, into `draw.living->glows`.
 void level_lava_glows(BspDraw& draw, const render::Liquids& liquids, const LiquidWorld& world,
                       const LiquidRows& rows, const double eye[3]);
+// The air over each lava on the screen held under the floors laid over it and under every brush
+// model where it stands now (`movers`, the frame's place_brushes: a bridge brought out over a pit,
+// a lift in a shaft), after `move_liquids` and before the frame is prepared.
+void lid_lava_air(const Map& map, std::span<const Mover> movers, render::Liquids& liquids,
+                  LiquidWorld& world, const LiquidRows& rows);
 // The player's amounts (Options::lava_bright, r_lava_bright; Options::slime_fumes,
 // r_slime_fumes) staged on the lava and slime bodies before a frame prepares them: the melt's
-// glow as a share of `rows.lava_emissivity`, the fumes' height as a share of the rows' (0: none).
+// glow as a share of `rows.lava_emissivity`, the fumes' height as a share of the rows' (0: none),
+// and whether smoke stands over the lava (r_fog_areas).
 void relay_liquid_amounts(render::Liquids& liquids, const LiquidRows& rows, double lava_bright,
-                          double slime_fumes);
+                          double slime_fumes, bool lava_smoke = true);
 // The light the slime bodies give off staged at `gain` times the rows' where it stood at `was`
 // times (bsp_sky.hpp's `own_light_gain`); the melt's goes by relay_liquid_amounts' `lava_bright`,
 // which is staged whole each frame, and the fumes take theirs in the frame's own light already.

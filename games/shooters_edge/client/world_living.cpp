@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <exception>
 #include <filesystem>
 #include <span>
@@ -132,10 +133,28 @@ LivingLook living_look(gb::Family family, const ge::classic::look::Picture& pict
   return look;
 }
 
+namespace {
+constexpr int32_t kPaintedVersion = 47;  // the maps that keep their painted light by default
+
+bool wanted(ge::classic::look::Look look, int32_t version,
+            const ge::classic::look::Picture& picture) {
+  if (look != ge::classic::look::Look::modern || picture.raytrace > 0.5) return false;
+  return picture.living < 0 ? version != kPaintedVersion : picture.living > 0.5;
+}
+}  // namespace
+
 bool living_wanted(ge::classic::look::Look look, const gb::Map& map,
                    const ge::classic::look::Picture& picture) {
-  if (look != ge::classic::look::Look::modern || picture.raytrace > 0.5) return false;
-  return picture.living < 0 ? map.version != 47 : picture.living > 0.5;
+  return wanted(look, map.version, picture);
+}
+
+bool living_wanted(ge::classic::look::Look look, std::span<const uint8_t> map_file,
+                   const ge::classic::look::Picture& picture) {
+  // Four letters, then the version; the first family's files start with the version itself.
+  int32_t version = 0;
+  if (map_file.size() >= 8 && std::memcmp(map_file.data(), "IBSP", 4) == 0)
+    std::memcpy(&version, map_file.data() + 4, sizeof version);
+  return wanted(look, version, picture);
 }
 
 void start_living(Living& living, const gb::app::Scene& scene, const LivingLook& look) {

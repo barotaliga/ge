@@ -17,6 +17,7 @@
 #include "bot/brain/way_flood.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "shooter/trace.hpp"
 #include "shooterbots/nav.hpp"
 
 namespace ge::shooterbots {
@@ -199,6 +200,27 @@ bool party_stay(Fighter& f, const MapNav& nav, const BotView& s, int me, const P
   }
   int32_t n = sb::nav_nearest(g, spot);
   if (n < 0) n = sb::nav_nearest(g, opt.humans[h]);
+  // Never a place on a lift, to wait there: standing on it he holds it where it is for good (e4m6's
+  // plat, the leader waiting for it beside him). The nearest off it on the same floor.
+  if (n >= 0) {
+    const sh::Vec3f at = g.nodes[static_cast<size_t>(n)].origin;
+    const auto carried = [&](const NavNode& c) {
+      const NavMover* m = c.mover >= 0 ? pilot_parts::mover_of(g.movers, c.mover) : nullptr;
+      return m != nullptr && ridden(*m);
+    };
+    if (carried(g.nodes[static_cast<size_t>(n)])) {
+      float best = kPartyOffLift * kPartyOffLift;
+      for (size_t i = 0; i < g.nodes.size(); i++) {
+        const NavNode& c = g.nodes[i];
+        const float d = dist2(c.origin, at);
+        if (d >= best || c.swim || carried(c) ||
+            std::fabs(c.origin.z - at.z) > pilot_parts::kStepHeight)
+          continue;
+        best = d;
+        n = static_cast<int32_t>(i);
+      }
+    }
+  }
   f.objective = n;
   return f.objective >= 0;
 }
@@ -226,6 +248,30 @@ bool party_stranded(PartyStrand& st, const Fighter& f, const MapNav& nav, const 
   return true;
 }
 
+namespace {
+
+constexpr float kStepUp = 18;  // a player's step, units
+
+// The heading nearest `away` (radians) a member at `self` can step along, a wall or another player
+// nowhere within kPartyStep of him and a floor under its end; `away` when there is none.
+double open_way(const BotView& s, int me, const sh::Vec3f& self, double away) {
+  const sh::Vec3f from = self + sh::Vec3f{0, 0, kStepUp};  // over a stair or a kerb
+  for (const double off : {0.0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75}) {
+    const double yaw = away + off * ge::core::kPi;
+    const sh::Vec3f to = from + sh::Vec3f{static_cast<float>(ge::core::libm::cos(yaw)),
+                                          static_cast<float>(ge::core::libm::sin(yaw)), 0} *
+                                    kPartyStep;
+    if (sh::trace_move(s.sv, from, sh::kPlayerMins, sh::kPlayerMaxs, to, sh::kTraceNormal, me)
+            .fraction < 1)
+      continue;
+    const sh::Vec3f under{to.x, to.y, to.z - kPartyFloor};
+    if (sh::trace_move(s.sv, to, {}, {}, under, sh::kTraceNoMonsters, me).fraction < 1) return yaw;
+  }
+  return away;
+}
+
+}  // namespace
+
 bool party_give_way(const MapNav& nav, const BotView& s, int me,
                     const std::vector<sh::Vec3f>& humans, sh::MoveCmd& cmd) {
   const sh::Vec3f self = s.sv.edicts[static_cast<size_t>(me)].origin;
@@ -241,11 +287,12 @@ bool party_give_way(const MapNav& nav, const BotView& s, int me,
     const float dx = self.x - h.x, dy = self.y - h.y;
     const float d = std::sqrt(dx * dx + dy * dy);
     if (d >= kPartyClear || self.z - h.z > 56 || h.z - self.z > 56) continue;
-    // Straight away from him (square on him: to the side his view puts on the right).
+    // Straight away from him (square on him: to the side his view puts on the right); with a wall
+    // behind, the nearest way to it that is open.
     const double kDeg = 180.0 / ge::core::kPi;
     const double away =
         d > 1 ? ge::core::libm::atan2(dy, dx) : (cmd.angles.y / kDeg) - ge::core::kPi / 2;
-    const double rel = away - cmd.angles.y / kDeg;
+    const double rel = open_way(s, me, self, away) - cmd.angles.y / kDeg;
     cmd.forward = sh::quantize_axis(static_cast<float>(ge::core::libm::cos(rel) * 320));
     cmd.side = sh::quantize_axis(static_cast<float>(-ge::core::libm::sin(rel) * 320));
     cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);

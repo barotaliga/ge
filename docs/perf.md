@@ -351,7 +351,7 @@ walls by them too. Medians of three runs each in turn at 2560x1440, the means of
 
 84 stills over eight maps of the three games, both looks and one map in thick fog, are the same bit
 for bit. A map's load takes as long as before, with the driver's shader cache empty or full. dm2
-stays on the fog's set: the haze over its lava is in reach nearly everywhere.
+stays on the fog's set: the haze over its liquids is in reach nearly everywhere.
 
 A MOVING LIGHT'S SHADOW CUBE IN ONE PASS, OF WHAT IT REACHES (M124). A lamp's cube is drawn once and
 kept, but a rocket's, a blast's or a flash's is drawn again every frame, about two of them a frame
@@ -1303,6 +1303,25 @@ twelve lakes with blows and legs in them):
 
 `gpu-lava` read the other way (1.5 ms a frame before, 3.9 ms after): its film moves the clock 0.2 s a
 frame, six steps for each picture. Its `steady.*` costs are now taken at 100 frames a second.
+
+## The air over a lava
+
+The glowing area fog over a pool and the soot under it, against the lake's own marched smoke
+(docs/liquids.md § The air over a lava), on the Apple M3 Max at 2560x1440, the modern look, `r_quality
+10`, medians of four rounds in turn (6337ce33f against a4de35ffe, whose games laid no area fog):
+
+| | Before | After |
+| --- | --- | --- |
+| The first map's pool, the whole GPU frame | 5.56 ms | 4.51 ms (−19%) |
+| its liquid pass; the smoke's march (`lava.air`) | 2.55 ms; none | 1.31 ms; 0.33 ms |
+| the area fog's two passes | 0.19 ms | none |
+| Quake III's demo four, the whole demo | 253.6 fps | 262.1 fps (+3.4%) |
+| its frames 1050 to 1080, over a lava | 143.5 fps, liquid 1.28 ms | 165.2 fps (+15%), liquid 0.32 ms, march 0.10 ms |
+
+Nearly all of the liquid pass was one search: how much of the air a ray crosses stands over open lava.
+It walked the cover twice a pixel, eight steps of four cells each. The heat now takes one cell a step
+and no pixel of the melt itself asks for it; the smoke reads the melt's map. An early `discard` is
+followed by a `return`: the rest of the shader still ran for that pixel.
 
 ## The living light
 
