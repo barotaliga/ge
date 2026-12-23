@@ -46,7 +46,8 @@ struct Bloom {
   wgpu::BindGroupLayout down_layout, up_layout;
   wgpu::BindGroup first[2];  // level 0 from each of the post pass's inputs
   wgpu::BindGroup downs[kBloomMaxLevels], ups[kBloomMaxLevels];
-  uint32_t p_first = 0, p_down = 0, p_up = 0;
+  bool halves[kBloomMaxLevels] = {};  // the down level is exactly half what it reads
+  uint32_t p_first[2] = {}, p_down[2] = {}, p_up = 0;  // [1]: for such a level
 };
 
 // Level 0's size for an output of width x height and the levels the chain has: each level

@@ -95,6 +95,67 @@ fn down(@builtin(global_invocation_id) id: vec3u) {
   downsample(id.xy, false);
 }
 
+// THE SAME FOR A LEVEL HALF ITS SOURCE. A texel's nine even taps are then its neighbours' middle
+// taps, and its four odd ones the corners it shares with them, so the workgroup reads each once:
+// `middles` a 10 x 10 grid (its 8 x 8 texels and a ring round them), `corners` 9 x 9 (each texel's
+// upper left).
+const kMiddles = 100u;
+const kReads = 181u;
+var<workgroup> middles: array<vec3f, 100>;
+var<workgroup> corners: array<vec3f, 81>;
+
+fn read_shared(group: vec3u, index: u32) {
+  let t = 1.0 / vec2f(textureDimensions(src));
+  let origin = vec2i(group.xy * 8u);
+  for (var n = index; n < kReads; n += 64u) {
+    if (n < kMiddles) {
+      let at = origin + vec2i(vec2u(n % 10u, n / 10u)) - 1;
+      middles[n] = tap((vec2f(at) * 2.0 + 1.0) * t);
+    } else {
+      let m = n - kMiddles;
+      let at = origin + vec2i(vec2u(m % 9u, m / 9u));
+      corners[m] = tap(vec2f(at) * 2.0 * t);
+    }
+  }
+}
+
+fn downsample_shared(id: vec2u, local: vec2u, karis: bool) {
+  let size = textureDimensions(dst);
+  if (id.x >= size.x || id.y >= size.y) {
+    return;
+  }
+  let m = (local.y + 1u) * 10u + local.x + 1u;
+  let c = local.y * 9u + local.x;
+  let e = middles[m];
+  let b = middles[m - 10u];
+  let d = middles[m - 1u];
+  let f = middles[m + 1u];
+  let h = middles[m + 10u];
+  let sum = weigh_boxes(
+      (corners[c] + corners[c + 1u] + corners[c + 9u] + corners[c + 10u]) * 0.25,
+      (middles[m - 11u] + b + d + e) * 0.25, (b + middles[m - 9u] + e + f) * 0.25,
+      (d + e + middles[m + 9u] + h) * 0.25, (e + f + h + middles[m + 11u]) * 0.25, karis);
+  textureStore(dst, id, vec4f(sum, 1.0));
+}
+
+@compute @workgroup_size(8, 8)
+fn first_halves(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) index: u32,
+                @builtin(global_invocation_id) id: vec3u,
+                @builtin(local_invocation_id) local: vec3u) {
+  read_shared(group, index);
+  workgroupBarrier();
+  downsample_shared(id.xy, local.xy, true);
+}
+
+@compute @workgroup_size(8, 8)
+fn down_halves(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) index: u32,
+               @builtin(global_invocation_id) id: vec3u,
+               @builtin(local_invocation_id) local: vec3u) {
+  read_shared(group, index);
+  workgroupBarrier();
+  downsample_shared(id.xy, local.xy, false);
+}
+
 // The level below through a 3x3 tent (one of its texels apart), plus the down level here. Along an
 // axis the tent's three bilinear reads (1, 2, 1) at `f` of the way from texel i to the next weigh
 // texels i-1 .. i+2 by 1-f, 2-f, 1+f and f; one bilinear read gives each pair, so two an axis.
