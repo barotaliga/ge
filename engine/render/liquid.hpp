@@ -68,13 +68,15 @@
 #include "render/lava.hpp"
 #include "render/lights.hpp"
 #include "render/liquid_wade.hpp"
+#include "render/slime.hpp"
+#include "water/contacts.hpp"
 #include "water/lava_sound.hpp"
 #include "water/optics.hpp"
 #include "water/world.hpp"
 
 namespace ge::render {
 
-inline constexpr uint32_t kLiquidGrid = 96;   // the surface's quads a side (liquid.wgsl's override)
+inline constexpr uint32_t kLiquidGrid = 96;   // the slime's quads a side (slime.wgsl's override)
 inline constexpr int kLiquidRipples = 16;     // the ripple components a body draws
 inline constexpr int kGlowEntries = 32;       // the glow table's entries
 inline constexpr double kGlowLo = 600;        // K: the table's first (under any visible glow)
@@ -137,6 +139,7 @@ struct SlimeLook {
   double pulse = 0;           // the glow's slow pulse, a share of it
   double grime = 0;           // 0..1: silt and rot mottled dark over the pool (a sewer's)
   double debris = 0;          // floating bits (twigs, leaves, clumps) a square metre
+  double acid = 1;            // 0..1: how fiercely it eats what enters it (render/slime.hpp)
 };
 
 struct LiquidLook {
@@ -170,7 +173,7 @@ struct LiquidGpuBody {
   float scatter[4];      // slime S
   float glow[4];         // slime's own light, cd/m^2; w: the pulse
   float slime0[4];       // rough, film nm, scum, bubbles
-  float slime1[4];       // bubble_size, grime, debris, 0
+  float slime1[4];       // bubble_size, grime, debris, 1: a field of its own (render/slime.hpp)
   float scum[4];         // the scum's albedo
   float fx[4];           // reflections on (1) or off, the shimmer (rad/m), 0, reach
   float fume[4];         // density (1/m, 0: none), its e-folding height (m), drift (m/s), stirs
@@ -202,14 +205,14 @@ struct LiquidCover {
 
 struct Liquids {
   wgpu::BindGroupLayout layout, copy_layout;
-  uint32_t p_copy = 0, p_draw = 0, p_air = 0, p_under = 0;
-  bool reflections = true;  // the scene mirrored in the surface (else the sky's alone)
-  bool shimmer = true;      // the heat shimmer over lava drawn (a game's switch)
-  bool fumes = true;        // the gas over the bodies drawn (a game's switch)
-  int air_draws = 1;        // times the air is drawn a frame: 1, more only for a bench's timing
-  double under_reach = 0;   // m: the least an eye under a body sees (0: as thick as it is; a
-                            // lava with one is a goo, docs/liquids.md § From below)
-  int eye_under = -1;       // this frame's: the body the eye is under, or -1
+  uint32_t p_copy = 0, p_air = 0;  // the copy both kinds read, and the air over a lava
+  bool reflections = true;         // the scene mirrored in the surface (else the sky's alone)
+  bool shimmer = true;             // the heat shimmer over lava drawn (a game's switch)
+  bool fumes = true;               // the gas over the bodies drawn (a game's switch)
+  int air_draws = 1;       // times the air is drawn a frame: 1, more only for a bench's timing
+  double under_reach = 0;  // m: the least an eye under a body sees (0: as thick as it is; a
+                           // lava with one is a goo, docs/liquids.md § From below)
+  int eye_under = -1;      // this frame's: the body the eye is under, or -1
   wgpu::Texture scene_colour, scene_depth;
   wgpu::TextureView scene_colour_view, scene_depth_view;
   wgpu::BindGroup copy_group;
@@ -223,12 +226,17 @@ struct Liquids {
     bool seen = true;   // this frame's: its surface or the air over it may be on the screen
     double floor = 0;   // m: the lowest its liquid reaches (an eye under it is not in it)
     WadeLook wade;      // its look's (wade_liquids' spacing)
+    double acid = 1;    // its look's (render/slime.hpp)
     int lake = -1;      // lava: its lake of rafts (render/lava.hpp); -1 a slime
+    double place = 0;  // m: the level its place on the lake's tile was drawn from; it holds while a
+                       // game raises or drains the pool (staged.info[0], staged.box, floor)
     uint32_t first_blob = 0, blobs = 0;   // this frame's: its bubbles and drops
     float shimmer = 0, fume_density = 0;  // its look's, staged each frame as the switches say
   };
   std::vector<Slot> bodies;
-  Lava lava;  // the lakes of rafts its lava bodies show, and what draws them
+  water::Contacts contacts;  // what is in the bodies this frame (render/liquid_wade.hpp notes them)
+  Lava lava;                 // the lakes of rafts its lava bodies show, and what draws them
+  Slime slime;               // the slimes' fields and pipelines
 };
 
 // The luminance an eye adapts to looking at this look (FrameView::adapt_cd), cd/m^2: `key` times

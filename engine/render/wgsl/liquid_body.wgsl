@@ -1,6 +1,6 @@
 // LAVA'S AND SLIME'S SHARED HALF (render/liquid.hpp): a body's uniform and bindings, the hashes
 // and noise, the glow table's lookup, Fresnel and the scene's distance behind a pixel, read by the
-// surfaces (liquid.wgsl) and the view from under a body (liquid_under.wgsl).
+// surfaces (lava.wgsl, slime.wgsl) and the air over a lava (liquid.wgsl).
 
 struct LiquidBody {
   info: vec4f,
