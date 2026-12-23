@@ -75,6 +75,7 @@
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
+#include "shooters_edge/rtcw/server/rtcw_worn_shots.hpp"
 #include "ui/draw.hpp"
 
 namespace {
@@ -122,6 +123,7 @@ struct Staged {
   size_t lead_in = kLeadIn;
   bool signs = false;  // over everyone's head, each its own
   int carrying = 0, charged = 0;
+  std::string wear;  // whose weapons the players' fire as
 };
 
 struct Level {
@@ -227,8 +229,14 @@ void launch(Level& level, int32_t weapon, Aim aim) {
     level.sent = eye;
   }
   if (level.thrower < 0) return;
-  if (fires_rounds(r.set.release, weapon)) return fire_burst(r, level.thrower, weapon);
   gc::RtcwPlayerState& ps = r.game.clients[size_t(level.thrower)];
+  if (!r.set.wear.empty()) {
+    const int32_t held = std::exchange(ps.weapon, weapon);
+    sv::rtcw_worn_fire(r, level.thrower);
+    ps.weapon = held;
+    return;
+  }
+  if (fires_rounds(r.set.release, weapon)) return fire_burst(r, level.thrower, weapon);
   if (r.set.release == gc::RtcwRelease::kMulti) {
     const int32_t held = std::exchange(ps.weapon, weapon);
     sv::rtcw_match_launch(r, level.thrower);
@@ -380,6 +388,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
     shooters_edge::labs::rtcw_lab_campaign(files, name, r.set);
     r.set.max_clients = 8;
   }
+  r.set.wear = out.staged.wear;
   if (!sv::rtcw_rules_start(r, map.bsp.map.entity_text, sv::rtcw_brush_collide(*out.tracer),
                             kStartMs, 1)) {
     out.fault = r.fault;
@@ -660,7 +669,8 @@ void run(gl::Lab& lab) {
             lab.arg("spot"), int(lab.arg_num("firing")), int(lab.arg_num("burning")),
             int(lab.arg_num("calling")), lab.arg_num("stands") != 0, int32_t(lab.arg_num("holds")),
             std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs)),
-            lab.arg_num("signs") != 0, int(lab.arg_num("carrying")), int(lab.arg_num("charged"))});
+            lab.arg_num("signs") != 0, int(lab.arg_num("carrying")), int(lab.arg_num("charged")),
+            lab.arg("wear")});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -807,6 +817,7 @@ const gl::LabSpec kSpec{
         {"launch", "0",
          "half a second before the end a missile of this weapon number is sent off, or eight "
          "rounds"},
+        {"wear", "", "whose weapons the players' fire as: q1, q2 or q3; empty: their own"},
         {"at-body", "0",
          "N: that is done to another body, client N or after, from close by; the bodies looked at "
          "begin there too"},

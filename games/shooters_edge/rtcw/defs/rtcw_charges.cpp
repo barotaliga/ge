@@ -75,9 +75,10 @@ int32_t rtcw_sp_fuse(const RtcwCharge& charge, int32_t held_ms) {
   return stepped ? (held_ms * kHeldWorth / kStepMs + 1) * kStepMs : held_ms;
 }
 
-int32_t rtcw_blast_at(int32_t blast, float reach, float away) {
+int32_t rtcw_blast_at(int32_t blast, float reach, float away, float fades) {
   reach = std::max(reach, 1.0f);
   if (away >= reach) return 0;
+  if (fades > 0) return std::max(int32_t(float(blast) - fades * away), 0);
   return int32_t(double(blast) * (1.0 - double(away / reach)));
 }
 
