@@ -659,6 +659,12 @@ void run(gl::Lab& lab) {
         for (char& ch : label) ch = char(std::toupper(static_cast<unsigned char>(ch)));
         gl::draw_text(sheet_of, ox, oy - 14, label, {24, 26, 32});
         ls::paste(sheet_of, draw(d, f, m, sv, ways[1].o, far_warm), ox, oy);
+        const double white = ba::white_of(f.staged, gr::read_sky_light(d, f.sky));
+        lab.metric("sky." + name + ".white", white, "cd/m2", Det::measured);
+        if (m.sky.white_cd > 0 && std::abs(white / m.sky.white_cd - 1) > 0.15)
+          lab.fail("--skies: " + name + " is keyed to a white of " + ls::fixed(white, 1) +
+                       " cd/m2, not its " + ls::fixed(m.sky.white_cd, 1),
+                   "Set SkyMood::white (brush/app/sky_moods.cpp) to what this lab measures.");
       }
       m.sky = picked;
       lab.shot({v.id + "-skies",

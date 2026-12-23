@@ -309,6 +309,7 @@ void night_light(SkyPick& p) {
 }
 
 void night_over(SkyPick& p, std::string_view map) {
+  p.white_cd = 0;
   p.night = true;
   p.seed = seed_of(map);
   p.wind = 8 + 6 * hash01(p.seed, 7);
@@ -344,6 +345,7 @@ void night_over(SkyPick& p, std::string_view map) {
 }
 
 void at_hour(SkyPick& p, const SkyPick& night, double hour) {
+  p.white_cd = 0;
   constexpr double kDeclination = 15;  // a summer's day: the sun this far north of the equator
   const core::SunPlace sun = core::sun_at(hour, kLatitude, kDeclination);
   const double elevation = sun.elevation / kDeg, azimuth = sun.azimuth / kDeg;
@@ -422,6 +424,29 @@ double own_light_gain(const render::FrameView& view) {
   const double side = kBrightSide * sky * fade * fade * (3 - 2 * fade);
   lux = std::pow(std::pow(lux, 4) + std::pow(side, 4), 0.25);
   return std::max(1.0, lux / (kPi * kRoomCd));
+}
+
+double own_light_gain(const SkyPick& pick, const render::FrameView& view) {
+  return pick.white_cd > 0 ? std::max(1.0, pick.white_cd / kRoomCd) : own_light_gain(view);
+}
+
+double white_of(const render::FrameUniforms& u, const render::SkyLightReading& r) {
+  const auto luma = [](const double c[3]) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const double pre = u.world[1], cover = u.weather[1];
+  const double key = luma(u.moon_light[3] > 0.5F ? r.moon_at_eye : r.sun_at_eye) * u.sun[3] *
+                     std::max(double(u.sun[1]), 0.0);
+  const double sky = luma(r.irradiance_up) * u.night_sun[3] + luma(r.moon_up) * u.moon[3];
+  const double deck = (u.deck[0] * 0.2126 + u.deck[1] * 0.7152 + u.deck[2] * 0.0722) * (key + sky) *
+                      (1 + 0.8 * (std::lerp(double(u.deck[3]), 1.0, double(u.weather[3])) - 1));
+  const double level = (key * u.weather[0] + std::lerp(sky, deck, cover) +
+                        u.night[1] * (1 - 0.7 * cover) + u.world[2] * u.weather[0]) /
+                       kPi;
+  const double up = std::clamp((u.night_sun[1] + 0.22) / 0.21, 0.0, 1.0);
+  const double side = kBrightSide * (1 - cover) *
+                      (luma(r.irradiance_up) * u.night_sun[3] * up * up * (3 - 2 * up) +
+                       0.5 * luma(r.moon_up) * u.moon[3]);
+  const double white = std::pow(std::pow(level, 4) + std::pow(side, 4), 0.25) + u.time[2];
+  return std::max(white, double(u.time[3])) * render::kSunLux / pre;
 }
 
 const render::FarLandKind* far_land_for(const SkyPick& pick, std::string_view map,

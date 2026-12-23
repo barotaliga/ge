@@ -38,7 +38,7 @@ constexpr SkyRow kRows[] = {
     {"q3dm14", "amber"},
     {"q3tourney2", "amber"},
     {"pro-q3tourney2", "amber"},
-    {"q3tourney5", "toxic"},
+    {"q3tourney5", "amber"},
     // Bright broken cloud, and stars.
     {"q3dm8", "storm"},
     {"q3tourney4", "violet-day"},

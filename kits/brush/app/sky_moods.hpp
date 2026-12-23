@@ -44,6 +44,9 @@ struct SkyMood {
   double seen = 1;                 // how bright it is seen through the sky faces, a share
   render::SkyKnobs knobs = {};     // its air's knobs over its type's
   std::string_view land = "auto";  // the far land round the map (r_farland's words)
+  // The white its picture is keyed to, cd/m^2, as gpu-bsp's --skies measures it: what the map's
+  // own glows (lava, slime, coloured fog) are set against. No cloud changes it.
+  double white = 0;
   // What of its type's air is this mood's own (null: nothing).
   void (*air)(render::SkyStyle& style) = nullptr;
 };

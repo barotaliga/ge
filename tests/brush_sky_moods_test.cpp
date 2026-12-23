@@ -52,6 +52,12 @@ TEST(every_mood_names_what_exists) {
     CHECK(v.clouds.count == layers);
     CHECK(v.traffic.flights == 0);  // no classic world has airliners of itself
     CHECK(v.ridges == 0);
+    // The map's own glows are set against the white measured for it, never below the rooms'.
+    CHECK(m.white >= 5);
+    CHECK(ba::own_light_gain(p, v) == m.white / 5);
+    ba::SkyPick turned = p;
+    ba::night_over(turned, "dm2");
+    CHECK(turned.white_cd == 0 && ba::own_light_gain(turned, v) == ba::own_light_gain(v));
   }
   CHECK(ba::mood_named("no-such-sky") == nullptr);
 }
