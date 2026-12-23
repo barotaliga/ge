@@ -223,7 +223,7 @@ void spawn_world(Q3Game& g) {
   } else if (g.set.do_warmup) {
     g.level.warmup_time = -1;
     q3_set_config(g, kQ3CsWarmup, "-1");
-    q3_log(g, "Warmup:");
+    q3_log(g, gc::log_warmup());
   }
 }
 

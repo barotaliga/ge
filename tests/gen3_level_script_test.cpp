@@ -124,3 +124,29 @@ TEST(actions_run_until_one_is_not_done_and_a_quick_event_gives_the_place_back) {
   g3::script_run(r, b, now, perform);
   CHECK_MSG(r.event == -1 && printed.size() == 2, "the wait ends strictly after its time" + kLook);
 }
+
+TEST(a_listener_is_told_each_step_once_as_it_starts) {
+  g3::ScriptBlock b;
+  std::string fault;
+  CHECK(g3::read_script_block(kText, "lift1", kWords, b, fault));
+  int32_t now = 1000;
+  const auto perform = [&](const g3::ScriptAction& a, const g3::ScriptRunner& r) {
+    return kActions[static_cast<size_t>(a.action)] != "wait" ||
+           g3::script_waited(r, std::stoi(a.argument), now);
+  };
+  std::vector<std::string> told;
+  const auto tell = [&](const g3::ScriptEvent& e, const g3::ScriptAction& a) {
+    told.push_back(g3::script_step_text(kWords, {"lift1", e, a}));
+  };
+  g3::ScriptRunner r;
+  CHECK(g3::script_fire(r, b, kWords, 0, "", now, perform, tell));
+  for (now = 1100; now < 1500; now += 100) g3::script_run(r, b, now, perform, tell);
+  CHECK_MSG(told.size() == 1 && told[0].starts_with("lift1: spawn: wait 500 (line "),
+            "a wait asked five times is told once" + kLook);
+  CHECK(g3::script_fire(r, b, kWords, 1, "up", now, perform, tell));  // ends at once
+  CHECK(told.size() == 2 && told[1].starts_with("lift1: trigger up: print up (line "));
+  now = 1600;
+  g3::script_run(r, b, now, perform, tell);
+  CHECK_MSG(told.size() == 3 && told[2].starts_with("lift1: spawn: print \"going up\" now (line "),
+            "the wait not told again, the step after it told" + kLook);
+}

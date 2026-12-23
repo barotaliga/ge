@@ -12,6 +12,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -46,13 +47,14 @@ struct Learnt {
 // Moves the colours of `at` to those that come nearest `want` over all tiles, no light below zero;
 // an error counts for more in the dark, as the eye weighs it, but not so much that no lamp dares to
 // shine. `hold`: how hard a lamp keeps to `from`, 0..1: what one that few tiles see, or that always
-// shines beside another, is decided by.
-void learn_lamps(const std::vector<LearnTile>& tiles, const Learnt& from, double hold, Learnt& at);
+// shines beside another, is decided by. `stop` set: it leaves off halfway (relight/crew.hpp).
+void learn_lamps(const std::vector<LearnTile>& tiles, const Learnt& from, double hold, Learnt& at,
+                 const std::atomic<bool>* stop = nullptr);
 
 // Gives each lamp of `at` the near limit and the reach that, with the colour that suits them, come
 // nearest what the other lamps leave over. The tiles hold its light as `lights` has it.
 void learn_falling(const std::vector<LearnTile>& tiles, std::span<const bake::Light> lights,
-                   double hold, Learnt& at);
+                   double hold, Learnt& at, const std::atomic<bool>* stop = nullptr);
 
 // Widens each lamp's near limit until it lights even its nearest tile not much brighter than the
 // brightest it reaches: a lightmap stops at white, and what it cut off right under a lamp is not to
