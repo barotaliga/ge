@@ -272,6 +272,11 @@ sh::Vec3f into(const RtcwTesterAim& aim, sh::Vec3f at) {
   return at;
 }
 
+// Whether the step before this one was to press something.
+bool pressed_last(const RtcwTester& t) {
+  return t.step > 0 && t.plan[t.step - 1].goal == Goal::kUse;
+}
+
 // His stride along his way to `aim` and the place it leads him to next, the way found anew when he
 // has none, lost it, or goes elsewhere. False when there is none.
 bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps, int32_t slot,
@@ -295,12 +300,15 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
       if (now - t.ended_at < kAskAgainMs) return true;
     }
   }
+  if (in_air) return false;  // no way begins there: he asks once he is down
   if (none && !elsewhere && now < t.ask_again_at) return false;
   take_way(t, rtcw_way_find(r, t.ways, slot, aim.lo, aim.hi, aim.trigger, aim.handled));
   t.way_lo = aim.lo;
   t.way_hi = aim.hi;
   // Looking everywhere is long work: each time in a row he finds none, he waits twice as long.
-  t.lost_running = t.way.found ? 0 : std::min(t.lost_running + 1, kMostLost);
+  // But not while what he set going may still open one.
+  const bool sets_going = pressed_last(t) && now - t.step_since < kSetGoingMs;
+  t.lost_running = t.way.found ? 0 : std::min(t.lost_running + 1, sets_going ? 1 : kMostLost);
   t.ask_again_at = now + (kAskAgainMs << t.lost_running);
   if (t.way.steps.empty()) {
     ++t.lost;
@@ -574,8 +582,8 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   if (t.charge >= 0 && t.enemy < 0 && !hides && !runs && !hangs)
     to = rtcw_aim_about(t.charge_from, 4);
 
-  const bool pressed = t.step > 0 && t.plan[t.step - 1].goal == Goal::kUse;
-  const int32_t patience = pressed && now - t.step_since < kSetGoingMs ? kSetGoingMs : kShutOffMs;
+  const int32_t patience =
+      pressed_last(t) && now - t.step_since < kSetGoingMs ? kSetGoingMs : kShutOffMs;
   const bool breaks = step.goal == Goal::kBreak && t.enemy < 0 && wants < 0 && !hangs &&
                       sh::length(vec(ps.origin) - step.at) < kRtcwThere;
   sb::WayPace next;
@@ -592,19 +600,24 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const bool too_far =
       !leads || (one_way && !dying && !hangs) || t.way.seconds > (hurt ? kFarRoundHurt : kFarRound);
   const bool long_about = t.wants_for > (hurt ? kWantsHurtMs : kWantsMs);
-  if (wants >= 0 && (too_far || long_about)) {
-    t.wanted = -1;
-    RtcwTesterGivenUp& it = t.given_up.emplace_back(wants, now, vec(ps.origin), long_about);
-    if (long_about) it.lasts = kInVainAgainMs;
-    take_way(t, {});
-  } else if ((t.hunted >= 0 && !leads) ||
-             (t.tries >= 0 && (!leads || now - t.tries_since > kTryMs))) {
-    // No way to it, or something stands between it and his hand.
-    t.given_up.push_back({std::max(t.hunted, t.tries), now, vec(ps.origin)});
-    t.tries = -1;
-  } else if (!leads && !rides && !breaks && !waits && t.enemy < 0 && now - t.led_at > patience) {
-    // Carried back while he fought, he takes the ride again before he looks for another way.
-    if (!rtcw_step_rides_again(t, now, vec(ps.origin))) t.hunts_until = now + kHuntMs;
+  // Nothing is given up in the air, where he asks for no way.
+  const bool flies = !leads && ps.ground_entity == gc::kRtcwEntityNone && !hangs &&
+                     !rtcw_way_swims(r, vec(ps.origin));
+  if (!flies) {
+    if (wants >= 0 && (too_far || long_about)) {
+      t.wanted = -1;
+      RtcwTesterGivenUp& it = t.given_up.emplace_back(wants, now, vec(ps.origin), long_about);
+      if (long_about) it.lasts = kInVainAgainMs;
+      take_way(t, {});
+    } else if ((t.hunted >= 0 && !leads) ||
+               (t.tries >= 0 && (!leads || now - t.tries_since > kTryMs))) {
+      // No way to it, or something stands between it and his hand.
+      t.given_up.push_back({std::max(t.hunted, t.tries), now, vec(ps.origin)});
+      t.tries = -1;
+    } else if (!leads && !rides && !breaks && !waits && t.enemy < 0 && now - t.led_at > patience) {
+      // Carried back while he fought, he takes the ride again before he looks for another way.
+      if (!rtcw_step_rides_again(t, now, vec(ps.origin))) t.hunts_until = now + kHuntMs;
+    }
   }
   if (leads || rides || breaks || waits || t.enemy >= 0) t.led_at = now;
   const bool at_end = t.feet.next() + 1 >= t.way.steps.size();

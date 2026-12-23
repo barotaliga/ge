@@ -161,6 +161,19 @@ int32_t state_of(const RtcwShared& box, WayZoneKind kind, bool zoned) {
   return state;
 }
 
+// Whether it swings over a place that hurts now and then: he waits for it and goes by, and no way
+// leads round it.
+bool swings(const RtcwGameRules& r, const RtcwShared& box) {
+  if (sh::length({box.angles[0], box.angles[1], box.angles[2]}) == 0) return false;
+  return std::ranges::any_of(r.switches.all, [&](const RtcwSwitch& s) {
+    if (r.game.sp[size_t(s.entity)].spawn != kRtcwSpawnTriggerHurt) return false;
+    const RtcwShared& hurt = r.game.ents[size_t(s.entity)].r;
+    for (const int k : {0, 1, 2})
+      if (hurt.absmin[k] > box.absmax[k] || hurt.absmax[k] < box.absmin[k]) return false;
+    return true;
+  });
+}
+
 // The level's brushes, each as what it is to him: a wall, what gives way, or what is shut.
 void read_brushes(const RtcwGameRules& r, RtcwWays::Known& k) {
   k.ents = r.game.ents;
@@ -172,6 +185,11 @@ void read_brushes(const RtcwGameRules& r, RtcwWays::Known& k) {
     if (!box.linked || (box.contents & gc::kRtcwMaskPlayerSolid) == 0) continue;
     const auto n = int32_t(i);
     const RtcwDoorPart* door = rtcw_door_of(r.door_parts, n);
+    if (door == nullptr && swings(r, box)) {
+      gone(k.ents, i);
+      gone(k.unbarred, i);
+      continue;
+    }
     const bool breakable = r.game.sp[i].class_name == "func_explosive";
     const bool open = door != nullptr && rtcw_stands_open(r, *door);
     const bool gives =

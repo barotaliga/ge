@@ -139,7 +139,7 @@ RtcwTesterStride rtcw_tester_strides(const RtcwGameRules& r, RtcwTester& t, int3
 bool rtcw_tester_holds_back(const RtcwGameRules& r, RtcwTester& t, sh::Vec3f here) {
   constexpr float kBodyHalf = 18, kBodyTall = 48, kBodyLow = 24;
   constexpr int32_t kStillsMs = 1200, kHoldsMs = 15'000;
-  constexpr float kSeesHurt = 96;  // so far along his way
+  constexpr float kSeesHurt = 130;  // so far along his way
   const int32_t now = r.game.level_time;
   for (const RtcwSwitch& s : r.switches.all) {
     if (!s.on || r.game.sp[size_t(s.entity)].spawn != kRtcwSpawnTriggerHurt) continue;

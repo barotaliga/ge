@@ -114,7 +114,7 @@ constexpr std::array<RtcwTesterStep, 22> kCrypt1 = {{
     {Goal::kTrigger, "endmap", {}},
 }};
 
-constexpr std::array<RtcwTesterStep, 14> kCrypt2 = {{
+constexpr std::array<RtcwTesterStep, 15> kCrypt2 = {{
     {Goal::kTrigger, "action1", {}},
     {Goal::kUse, "t627", {}},  // the gate to the lower crypt
     {Goal::kTrigger, "action3", {}},
@@ -129,6 +129,7 @@ constexpr std::array<RtcwTesterStep, 14> kCrypt2 = {{
     {Goal::kUse, "t140", {}},  // the gate to the last hall
     {Goal::kPlace, "past the gate", {-1472, -2150, 264}},
     {Goal::kPlace, "the treasure", {-1472, -3472, 304}},
+    {Goal::kPlace, "away from it", {-1472, -3250, 254}},  // fire comes up round it
     {Goal::kHunt, "the two that guard it", {}, 1},
     {Goal::kTrigger, "endmap", {}},
 }};
