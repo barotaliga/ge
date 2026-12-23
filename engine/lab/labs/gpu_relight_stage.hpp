@@ -86,6 +86,7 @@ struct Shot {
   double time = 0;  // the lamps' styles
   std::vector<bake::Light> guests;
   std::vector<Figure> figures;
+  std::vector<render::RelightDoor> doors;
   // A foggy stage's: the fog, and the sky its open faces show (none: each its own mean colour).
   render::FlatFog fog;
   const render::SkyType* sky = nullptr;

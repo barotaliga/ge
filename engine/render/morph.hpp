@@ -110,6 +110,9 @@ struct MorphSkin {
   assets::Image normal = {}, surface = {}, emissive = {};
   float emissive_rgb[3] = {1, 1, 1};
   float rough = 0.5f, metal = 0;  // where there is no `surface` picture
+  // How much of the room it reflects, 0..1. A picture painted with its own shine and shade greys
+  // under the room's even light: at 0 it keeps its bumps and each lamp's highlight without it.
+  float reflects = 1;
   bool has_material() const { return !normal.rgba.empty() || !surface.rgba.empty(); }
 };
 
