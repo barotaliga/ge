@@ -14,6 +14,7 @@
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 
 namespace shooters_edge::client::rtcw_play {
 
@@ -111,14 +112,6 @@ void centre(DemoState& s, Play& p, std::string text) {
   s.centre = std::move(text);
 }
 
-// The marks a match's lines carry for its own languages left out.
-std::string without_marks(std::string text) {
-  for (const std::string_view mark : {"[lon]", "[lof]"})
-    for (size_t at = text.find(mark); at != std::string::npos; at = text.find(mark))
-      text.erase(at, mark.size());
-  return text;
-}
-
 void talk(DemoState& s, Play& p) {
   start_sound(s, p, kRtcwTalkSound, RtcwChannel::kLocal, RtcwCueFrom::kEars, {});
 }
@@ -132,10 +125,17 @@ const std::string& word(const Words& w, size_t n) {
 void chat(DemoState& s, Play& p, const Words& w) {
   if (w[0] == "chat" && rtcw_own_view().calls.side_only) return;
   constexpr char kNameEnds = '\x19';
-  std::string line = word(w, 1);
+  // A line of the server's own is translated where its marks say so; a player's is his own words.
+  const bool servers = p.release == gc::RtcwRelease::kMulti && g3::read_int(word(w, 2)) != 0;
+  std::string line = servers ? hud::rtcw_say_told(word(w, 1)) : word(w, 1);
   std::erase(line, kNameEnds);
-  if (p.release == gc::RtcwRelease::kMulti && w[0] != "lchat")
-    hud::rtcw_match_say(p.match.chat, line, hud::kRtcwChatKept, p.time_ms);
+  // What a waiting player says to the others waiting is read on the side page alone.
+  if (p.release == gc::RtcwRelease::kMulti) {
+    if (w[0] != "lchat") hud::rtcw_match_say(p.match.chat, line, hud::kRtcwChatKept, p.time_ms);
+    std::vector<hud::RtcwSaidLine>& page = p.match.page_chat;
+    if (page.size() == hud::kRtcwPageChatKept) page.erase(page.begin());
+    page.push_back({line, p.time_ms});
+  }
   s.prints.push_back({3, line + "\n"});
   talk(s, p);
 }
@@ -169,7 +169,8 @@ void called(DemoState& s, Play& p, const Words& w, RtcwHeardBy by) {
                                   .sign = usual ? kUsual : kept_name(call->sign)};
   }
   if (number(1) != 0 || on.no_lines) return;
-  std::string line = rtcw_call_line(by, player.name, place_of(p.match, who), number(3), call->line);
+  std::string line = rtcw_call_line(by, player.name, hud::rtcw_say(place_of(p.match, who)),
+                                    number(3), hud::rtcw_say(call->line));
   hud::rtcw_match_say(p.match.chat, line, hud::kRtcwChatKept, p.time_ms);
   s.prints.push_back({2, line += '\n'});
 }
@@ -181,14 +182,14 @@ void called_to(DemoState& s, Play& p, const Words& w) {
 
 void print(DemoState& s, Play& p, const Words& w) {
   const std::string& text = word(w, 1);
-  if (p.release == gc::RtcwRelease::kMulti) return notice(s, p, without_marks(text));
+  if (p.release == gc::RtcwRelease::kMulti) return notice(s, p, hud::rtcw_say_told(text));
   s.prints.push_back({2, p.files ? hud::rtcw_words_for(p.files->words, text) : text});
 }
 
 // A match's message says how much it matters, and maybe what to put before it.
 void centre_told(DemoState& s, Play& p, const Words& w) {
   if (p.release == gc::RtcwRelease::kSingle) return centre(s, p, word(w, 1));
-  const std::string text = without_marks(word(w, 1));
+  const std::string text = hud::rtcw_say_told(word(w, 1));
   match_centre(p, word(w, 3) + text, g3::read_int(word(w, 2)), w.size() > 2);
 }
 
@@ -203,7 +204,7 @@ void dynamite_told(DemoState& s, Play& p, const Words& w) {
 
 void objective_told(DemoState&, Play& p, const Words& w) {
   if (p.release == gc::RtcwRelease::kMulti) {
-    p.hud.objective = without_marks(word(w, 1));
+    p.hud.objective = hud::rtcw_say_told(word(w, 1));
     p.hud.objective_since = p.time_ms;
     return;
   }
