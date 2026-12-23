@@ -3,7 +3,7 @@
 // and the BFG's landings, the monsters' cables and flashes, each thrown where the shared loop asks.
 //
 // ge:summary Quake II's own hits, blood, landings and cables in the effect loop
-// ge:keywords q2-effects q2_effect fx-stage fx-hit te_blaster te_blaster2 te_bfg_bigexplosion
+// ge:keywords q2-effects q2_effect fx-stage fx-hit te_blaster te_blaster2 te_bfg_bigexplosion wall_ahead
 // ge:keywords q2_blast_says blast-says te_railtrail
 // ge:keywords monster-cable monster-flash
 // ge:skill render shooter
@@ -60,6 +60,30 @@ void burn_wall(const FxHit& h, FxState& s, const ge::render::StrikeRound& round,
   strike_effect(h.l, s, hit, h.eye_map, t, out, &round);
 }
 
+// The BFG's ball stops a tenth of a second's flight short of the wall it met (40 units) and bursts
+// there: the wall itself, on along the way the ball was flying. False with none in reach.
+bool wall_ahead(const FxHit& h, const FxState& s, sh::Vec3f* at) {
+  constexpr float kSameU = 48, kStepU = 8, kReachU = 56;
+  if (h.l.map == nullptr) return false;
+  for (const auto* flights : {&s.flights, &s.flights_was})
+    for (const auto& [id, f] : *flights) {
+      const sh::Vec3f d = f.at - h.e.at;
+      const float way = f.dir.x * f.dir.x + f.dir.y * f.dir.y + f.dir.z * f.dir.z;
+      if (way < 0.5f || d.x * d.x + d.y * d.y + d.z * d.z > kSameU * kSameU) continue;
+      const sh::Vec3f from = sh::mad(h.e.at, -kStepU, f.dir);
+      for (float on = 0; on <= kReachU; on += kStepU) {
+        uint32_t texture = 0;
+        sh::Vec3f n;
+        ge::detail::SurfaceClass surface{};
+        float light[3], st[2];
+        if (face_hit(h.l.map->bsp.map, from, sh::mad(h.e.at, on, f.dir), &texture, &n, &surface,
+                     light, st, at))
+          return true;
+      }
+    }
+  return false;
+}
+
 // The blaster's bolt and the BFG's burst where they land.
 bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
   const Effect& e = h.e;
@@ -82,7 +106,11 @@ bool named(const FxHit& h, FxState& s, double t, FxFrame& out) {
   if (e.name == "te_bfg_bigexplosion") {  // the BFG's burst (its blast is an explosion's)
     // On a wall: a great dish burnt into it, glowing and slow to cool.
     static const ge::render::StrikeRound* const kGreat = ge::render::strike_round("round.great");
-    burn_wall(h, s, *kGreat, t, out);
+    Effect on = e;
+    if (!wall_ahead(h, s, &on.at)) return true;  // in the air: its burst alone
+    on.kind = EffectKind::impact;
+    on.round = kGreat->id;
+    strike_effect(h.l, s, on, h.eye_map, t, out, kGreat);
     return true;
   }
   return false;
