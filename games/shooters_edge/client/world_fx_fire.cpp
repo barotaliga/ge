@@ -101,11 +101,16 @@ FireHolder fire_holder(const FxScene& l) {
 }
 
 void step_fx_fire(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
-  if (s.thrown.nozzles.empty() && s.thrown.stream.jets.empty()) return;
+  if (s.thrown.nozzles.empty() && s.thrown.stream.jets.empty() && s.thrown.burning.empty()) return;
   const sh::Hull* world = l.map != nullptr && !l.map->bsp.world.models.empty()
                               ? &l.map->bsp.world.models[0].hulls[0]
                               : nullptr;
   step_fire(s.thrown, world, t, fire_holder(l));
+  constexpr double u = 1 / ge::brush::kUnitM;
+  hum_fire(s.thrown,
+           {static_cast<float>(l.pose.eye.x * u), static_cast<float>(l.pose.eye.z * u),
+            static_cast<float>(l.pose.eye.y * u)},
+           t, drawn_sounds());
   const auto life = static_cast<float>(std::clamp(dt, 0.001, kPoolStep) / kStepShare);
   for (const sh::FlameJet& jet : s.thrown.stream.jets) {
     double mid[3] = {0, 0, 0};

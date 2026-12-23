@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_q3_demo_play_test.cpp
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 
+#include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/q3/client/q3_demo_play_internal.hpp"
 #include "shooters_edge/q3/defs/q3_body.hpp"
 
@@ -72,13 +73,10 @@ void read_snapshot(Demo& d, Play& p) {
   const net::Q3Snapshot& snap = stream.newest;
   const net::Q3PlayerState me = net::q3_player_of(stream);
   p.hosted = q3_hosted_sounds_on(&stream);
-  for (const Q3EffectSound& heard : q3_take_effect_sounds()) {
-    if (p.hosted) continue;  // the mod's client game sounds its own pieces
-    DemoSound sound;
-    sound.name = heard.name;
-    sound.origin = heard.at;
-    s.started.push_back(sound);
-  }
+  // The pieces' splats, unless a mod's client game sounds its own.
+  s.takes_drawn_once = true;
+  for (const DemoSound& heard : drawn_sounds().take_once())
+    if (!p.hosted) s.started.push_back(heard);
   s.time = double(snap.server_time) / 1000.0;
   // The snapshot's bits mark the areas hidden; the state keeps the areas shown.
   s.areas.resize(size_t(snap.area_bytes));

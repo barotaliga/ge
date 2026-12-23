@@ -149,7 +149,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.cl_forceavidemo | cl_forceavidemo | Keep writing AVI frames even when nothing changed (default 0) | engine | not-taken | decided for this technology: our design (Niclas 2026-12-12): as cl_avidemo |
 | cvar.cl_freelook | cl_freelook | Mouse turns pitch as well as yaw (default 1, ARCHIVE) | engine | done | in the game's window a spelling of freelook |
 | cvar.cl_freezedemo | cl_freezeDemo | Hold the demo at its current frame (default 0, TEMP) | engine | done | the window's own, by the shared spelling (`games/shooters_edge/classic/gen3_spellings`) |
-| cvar.cl_language | cl_language | Language of the texts and key names (0 English, then French, German, Italian, Spanish) (default 0, ARCHIVE) | game | missing | row M77ep |
+| cvar.cl_language | cl_language | Language of the texts and key names (0 English, then French, German, Italian, Spanish) (default 0, ARCHIVE) | game | done | rtcw/client/rtcw_cvars_play.cpp, rtcw/hud/rtcw_language.cpp; LANGUAGE on the VIEW page |
 | cvar.cl_maxpackets | cl_maxpackets | Most command packets sent per second (default 30, ARCHIVE) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.cl_maxping | cl_maxPing | Servers slower than this ping are left out of the browser (default 800, ARCHIVE) | engine | done | `games/shooters_edge/client/gen3_join_cvars` (shared), registered by `rtcw/client/rtcw_cvars.cpp` |
 | cvar.cl_motd | cl_motd | Ask the update server for a message of the day (default 1) | engine | not-taken | our design: id's update/motd server not contacted; the hub (docs/hub.md) |
@@ -519,10 +519,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | key.chars | a..z 0..9 and marks | A printable key is its own lower-case character | engine | done | kits/gen3/keys.cpp (verify: matched by name) |
 | key.hex | 0xNN | A key with no name is written and read as 0x and two hex digits | engine | done | kits/gen3/keys.cpp (verify: matched by name) |
 | key.unnamed | POWER, F13..F15 | Keys numbered but absent from the English name table (they print as 0x hex) | engine | done | kits/gen3/keys.cpp (it names POWER and F13..F15 where this game wrote hex) (verify: matched by name) |
-| key.names_de | German key names | With cl_language set to German, keys are shown by these names (TAB, EINGABETASTE, ESC, LEERTASTE, RÜCKTASTE, PFEILT.AUF, PFEILT.UNTEN, PFEILT.LINKS, PFEILT.RECHTS, ALT, STRG, UMSCHALT, ...) | game | missing | row M77ep |
-| key.names_fr | French key names | With cl_language set to French, keys are shown by these names (TAB, ENTREE, ECHAP, ESPACE, RETOUR, HAUT, BAS, GAUCHE, DROITE, ALT, CTRL, MAJ, ...) | game | missing | row M77ep |
-| key.names_es | Spanish key names | With cl_language set to Spanish, keys are shown by these names (TABULADOR, INTRO, ESC, BARRA_ESPACIAD, RETROCESO, CURSOR_ARRIBA, CURSOR_ABAJO, CURSOR_IZQDA, CURSOR_DERECHA, ALT, CTRL, MAYÚS, ...) | game | missing | row M77ep |
-| key.names_it | Italian key names | With cl_language set to Italian, keys are shown by these names (TAB, INVIO, ESC, SPAZIO, BACKSPACE, FRECCIASU, FRECCIAGIÙ, FRECCIASX, FRECCIADX, ALT, CTRL, MAIUSC, ...) | game | missing | row M77ep |
+| key.names_de | German key names | With cl_language set to German, keys are shown by these names (TAB, EINGABETASTE, ESC, LEERTASTE, RÜCKTASTE, PFEILT.AUF, PFEILT.UNTEN, PFEILT.LINKS, PFEILT.RECHTS, ALT, STRG, UMSCHALT, ...) | game | done | rtcw/hud/rtcw_key_names.cpp |
+| key.names_fr | French key names | With cl_language set to French, keys are shown by these names (TAB, ENTREE, ECHAP, ESPACE, RETOUR, HAUT, BAS, GAUCHE, DROITE, ALT, CTRL, MAJ, ...) | game | done | rtcw/hud/rtcw_key_names.cpp; the keypad's page-up is named for page-up (the original names it for page-down) |
+| key.names_es | Spanish key names | With cl_language set to Spanish, keys are shown by these names (TABULADOR, INTRO, ESC, BARRA_ESPACIAD, RETROCESO, CURSOR_ARRIBA, CURSOR_ABAJO, CURSOR_IZQDA, CURSOR_DERECHA, ALT, CTRL, MAYÚS, ...) | game | done | rtcw/hud/rtcw_key_names.cpp |
+| key.names_it | Italian key names | With cl_language set to Italian, keys are shown by these names (TAB, INVIO, ESC, SPAZIO, BACKSPACE, FRECCIASU, FRECCIAGIÙ, FRECCIASX, FRECCIADX, ALT, CTRL, MAIUSC, ...) | game | done | rtcw/hud/rtcw_key_names.cpp |
 | key.console_key | console key (` and ~) | Hard-wired console toggle that cannot be unbound and never types into a field | engine | done | engine/console/view.cpp (verify: matched by name) |
 | key.paste | shift+INS | Pastes the clipboard into the console or chat line | engine | done | engine/console/view.hpp, engine/platform/window.cpp (verify: matched by name) |
 | key.scroll | PGUP/PGDN, shift+wheel | Scroll the console scrollback | engine | done | engine/console/view.cpp (verify: matched by name) |
@@ -735,7 +735,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | fmt.tga | .tga images | Uncompressed and RLE true-colour, grey and colour-mapped TGA | engine | done | engine/assets/tga.hpp (verify: matched by name) |
 | fmt.jpg | .jpg images | Baseline JPEG; a shader naming .tga falls back to the .jpg of the same name | engine | done | kits/brush/jpeg.hpp (verify: matched by name) |
 | fmt.pcx | .pcx images | 8-bit paletted PCX, expanded to 32-bit | engine | done | engine/assets/pcx.hpp (verify: matched by name) |
-| fmt.bmp | .bmp images | Windows BMP | engine | missing | rank 3: kits/brush/material.cpp accepts the name but no BMP decoder found |
+| fmt.bmp | .bmp images | Windows BMP | engine | not-taken | no pack of either release or of the later update holds one |
 | fmt.tga_jpg_fallback | image name fallback | A missing .tga is looked for as .jpg (and the reverse in places) | engine | done | kits/brush/material.cpp (verify: matched by name) |
 | fmt.skin | .skin files | Surface name to shader list for a model; this game's skins also name attached models (md3_ lines) | game | done | read by kits/morph/skin_file.cpp |
 | fmt.font | font .dat + images | Pre-rendered fonts registered by name and size (fonts/fontImage_N.dat) | engine | done | kits/gen3/screen_module.cpp (verify: matched by name) |
@@ -1613,7 +1613,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | demo.end | demo end | At the end of a demo the client disconnects (or quits after a timedemo with a shutdown) | engine | done | games/shooters_edge/client/demo_playback.cpp (verify: matched by name) |
 | cin.roq | RoQ playback | Plays .roq video from video/ with its sound track | engine | done | kits/gen3/roq.hpp (verify: matched by name) |
 | cin.cmd | cinematic <file> [1\|2\|3] | Full-screen cinematic; 1 holds the last frame, 2 loops, 3 letterboxes; demoend.roq and end.roq always hold | engine | done | games/shooters_edge/client/game_folder.cpp |
-| cin.letterbox | cinematic option 3: letterbox | Draws the cinematic in a letterbox band (this game's addition) | game | missing | rank 3: not in our tree |
+| cin.letterbox | cinematic option 3: letterbox | Draws the cinematic in a letterbox band (this game's addition) | game | not-taken | an option of the console word alone: no script, page or program of either release asks for it; the campaign's scenes have their bands (rtcw/client/rtcw_game_screen.cpp) |
 | cin.state | client state cinematic | While a full-screen cinematic plays the client is in its own state and a key stops it | engine | done | kits/gen3/films.hpp (verify: matched by name) |
 | cin.intro | intro cinematic wolfintro.RoQ | SP: runs "cinematic wolfintro.RoQ 3" at start until com_introplayed; MP: queues it as nextmap | game | done | played at start from the packs' own name (`games/shooters_edge/classic/content/load_order.cpp`, `client/install_configs.cpp`) |
 | cin.ingame | r_inGameVideo / videoMap | Cinematics on world surfaces through a shader stage | engine | done | kits/gen3/films.hpp (verify: matched by name) |

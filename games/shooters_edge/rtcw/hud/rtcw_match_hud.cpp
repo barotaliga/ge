@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_hud_parts.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_match_board.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_match_letters.hpp"
 
@@ -53,16 +54,19 @@ int32_t side_of(const RtcwHudInput& in, int32_t client) {
   const auto& players = texts(in).players;
   return client >= 0 && size_t(client) < players.size() ? players[size_t(client)].side : 0;
 }
-// The key a word is on, as a line tells it; the word itself when it is on none.
-std::string key_for(const RtcwHudInput& in, std::string_view word, std::string_view unset = {}) {
+// The keys a word is on, as a line tells them; `unset` when it is on none.
+std::string key_for(const RtcwHudInput& in, std::string_view word, std::string_view unset = "???") {
   std::string key = in.match->key ? in.match->key(word) : std::string();
-  if (key.empty()) key = unset.empty() ? word : unset;
-  return key;
+  return key.empty() ? std::string(unset) : key;
 }
 std::string words(std::initializer_list<std::string_view> parts) {
   std::string out;
   for (const std::string_view p : parts) out += p;
   return out;
+}
+std::string class_letter(int32_t play_as) {
+  constexpr std::string_view kLetters = "SMEL";
+  return rtcw_say(kLetters.substr(size_t(std::clamp(play_as, 0, 3)), 1));
 }
 
 // ---- Under the items.
@@ -112,8 +116,7 @@ void draw_looked_at(const RtcwHudInput& in, RtcwHudOps& out) {
   const RtcwMatchTold& told = *in.match->told;
   for (const RtcwMate& m : told.mates) {
     if (m.client != who) continue;
-    constexpr std::string_view kMarks[] = {"[S] ", "[M] ", "[E] ", "[L] "};
-    line.insert(0, kMarks[size_t(std::clamp(m.play_as, 0, 3))]);
+    line.insert(0, words({"[", class_letter(m.play_as), "] "}));
   }
   put_centred(out, kMiddle, 170, kRtcwSmall, plain(line), {1, 1, 1, fresh * 0.5F});
   if (told.looked_client != who) return;
@@ -127,7 +130,7 @@ void draw_taken(const RtcwHudInput& in, RtcwHudOps& out) {
   constexpr int32_t kTakenMs = 3000;
   const RtcwHudMemory& m = *in.memory;
   if (m.taken.empty() || rtcw_hud_fresh(in.time, m.taken_since, kTakenMs) <= 0) return;
-  put_text(out, 34, 388, {10, 10, 2}, m.taken, kRtcwWhite);
+  put_text(out, 34, 388, {10, 10, 2}, rtcw_say(m.taken), kRtcwWhite);
 }
 
 // The side's chat, its last line at the foot, each over a strip of the side's colour.
@@ -159,7 +162,8 @@ void draw_question(const RtcwHudInput& in, RtcwHudOps& out) {
   const auto line = [&out](float y, std::string text) {
     put_text(out, kLeft, y, kRtcwTinyShaded, std::move(text), kYellow);
   };
-  const std::string yes = key_for(in, "vote yes"), no = key_for(in, "vote no");
+  const std::string yes = key_for(in, "vote yes", "vote yes"),
+                    no = key_for(in, "vote no", "vote no");
   const RtcwMatchTold& told = *in.match->told;
   if (told.complaint_until > in.time) {
     constexpr std::string_view kAnswered[] = {
@@ -167,31 +171,29 @@ void draw_question(const RtcwHudInput& in, RtcwHudOps& out) {
         "Server Host cannot be complained against", "You were team-killed by the Server Host"};
     if (const int32_t about = told.complaint_about; about < 0) {
       const auto answer = size_t(-(about + 1));
-      if (answer < std::size(kAnswered)) line(kFirst, std::string(kAnswered[answer]));
+      if (answer < std::size(kAnswered)) line(kFirst, rtcw_say(kAnswered[answer]));
       return;
     }
-    line(kFirst, words({"File complaint against ", name_of(in, told.complaint_about),
-                        " for team-killing?"}));
-    line(kSecond, words({"Press '", yes, "' for YES, or '", no, "' for No"}));
+    line(kFirst, rtcw_say("File complaint against %s for team-killing?",
+                          {name_of(in, told.complaint_about)}));
+    line(kSecond, rtcw_say("Press '%s' for YES, or '%s' for No", {yes, no}));
     return;
   }
   const RtcwVote& vote = texts(in).vote;
   if (vote.since == 0) return;
   const int32_t left = std::max(kVoteS - (in.time - vote.since) / 1000, 0);
-  line(kFirst, words({"VOTE(", std::to_string(left), "):", vote.on}));
+  line(kFirst, rtcw_say("VOTE(%i):%s", {std::to_string(left), vote.on}));
   const std::string for_it = std::to_string(vote.yes), against = std::to_string(vote.no);
   if ((in.player->entity_flags & kVoted) != 0)
-    line(kSecond, words({"Y:", for_it, ", N:", against}));
+    line(kSecond, rtcw_say("Y:%i, N:%i", {for_it, against}));
   else
-    line(kSecond, words({"YES(", yes, "):", for_it, ", NO(", no, "):", against}));
+    line(kSecond, rtcw_say("YES(%s):%i, NO(%s):%i", {yes, for_it, no, against}));
 }
 
-const std::string& place_of(const RtcwHudInput& in, int32_t place) {
-  static const std::string kUnknown = "unknown";
+std::string place_of(const RtcwHudInput& in, int32_t place) {
   const auto& places = texts(in).places;
-  if (place <= 0 || size_t(place) >= places.size() || places[size_t(place)].empty())
-    return kUnknown;
-  return places[size_t(place)];
+  const bool known = place > 0 && size_t(place) < places.size() && !places[size_t(place)].empty();
+  return rtcw_say(known ? std::string_view(places[size_t(place)]) : "unknown");
 }
 
 // The side's players in the upper right corner: class, name, place and health.
@@ -230,12 +232,10 @@ void draw_side(const RtcwHudInput& in, const SideList& list, RtcwHudOps& out) {
   put_outline(out, {list.x - 1, 0, list.w + 2, high + 2}, {0.4F, 0.4F, 0.4F, in.on.alpha});
   float y = 0;
   for (const RtcwMate* m : list.rows) {
-    constexpr std::string_view kLetters = "SMEL";
     constexpr int32_t kWell = 80;
     RtcwTint tint = m->health > kWell ? kRtcwWhite : kYellow;
     if (m->health <= 0) tint = kRed;
-    put_text(out, list.x + kListCell, y, kRtcwTiny,
-             std::string(1, kLetters[size_t(std::clamp(m->play_as, 0, 3))]), kYellow);
+    put_text(out, list.x + kListCell, y, kRtcwTiny, class_letter(m->play_as), kYellow);
     float x = list.x + 3 * kListCell;
     put_text(out, x, y, kRtcwTiny, plain(name_of(in, m->client), size_t(list.name_wide)), tint);
     x += float(list.name_wide + 2) * kListCell;
@@ -310,18 +310,19 @@ void draw_follow(const RtcwHudInput& in, RtcwHudOps& out) {
   constexpr float kLeft = 42;
   const std::string& name = name_of(in, in.player->client);
   if (!in_limbo(in)) {
-    put_text(out, kLeft, 68, kRtcwSmallShaded, "following", kRtcwWhite);
+    put_text(out, kLeft, 68, kRtcwSmallShaded, rtcw_say("following"), kRtcwWhite);
     put_text(out, 120, 68, kRtcwBigShaded, name, kRtcwWhite);
     return;
   }
   const int32_t left = rtcw_match_wave_in(texts(in), side_of(in), in.time);
   put_text(out, kLeft, 68, kRtcwSmallShaded,
            in.player->persistant[kKeptLives] == 0
-               ? "No more deployments this round"
-               : words({"Deploying in ", std::to_string(left), " seconds"}),
+               ? rtcw_say("No more deployments this round")
+               : rtcw_say("Deploying in %d seconds", {std::to_string(left)}),
            kRed);
   if (in.player->client == in.match->told->own) return;
-  put_text(out, kLeft, 86, kRtcwSmallShaded, words({"(Following ", name, ")"}), kRtcwWhite);
+  put_text(out, kLeft, 86, kRtcwSmallShaded, words({"(", rtcw_say("Following"), " ", name, ")"}),
+           kRtcwWhite);
 }
 
 // What a stopwatch round asks of the player's side.
@@ -332,15 +333,15 @@ void draw_round(const RtcwHudInput& in, RtcwHudOps& out) {
   const auto line = [&out](float y, std::string text) {
     put_centred(out, kMiddle, y, kLetter, std::move(text), kRtcwWhite);
   };
-  line(140, words({"Stopwatch Round ", std::to_string(t.round + 1)}));
+  line(140, words({rtcw_say("Stopwatch Round"), " ", std::to_string(t.round + 1)}));
   if (!fights(side)) return;
-  line(160, words({t.round == 0 ? "You are on the " : "You have been switched to the ",
-                   side == kRtcwAxis ? "Axis" : "Allied", " team"}));
+  line(160, rtcw_say(words({t.round == 0 ? "You are on the " : "You have been switched to the ",
+                            side == kRtcwAxis ? "Axis" : "Allied", " team"})));
   if (t.round == 0) return;
   const bool holds = side == t.defender + 1;
-  line(180, !holds              ? std::string("Try to beat the clock!")
-            : side == kRtcwAxis ? "Keep the Allies from beating the clock!"
-                                : "Keep the Axis from beating the clock!");
+  line(180, rtcw_say(!holds              ? "Try to beat the clock!"
+                     : side == kRtcwAxis ? "Keep the Allies from beating the clock!"
+                                         : "Keep the Axis from beating the clock!"));
 }
 
 void draw_warmup(const RtcwHudInput& in, RtcwHudOps& out) {
@@ -349,15 +350,17 @@ void draw_warmup(const RtcwHudInput& in, RtcwHudOps& out) {
   if (t.stage == RtcwMatchStage::fought || t.stage == RtcwMatchStage::shown) return;
   if (t.counts_to <= 0) {
     if (t.stage != RtcwMatchStage::waiting) return;
-    put_centred(out, kMiddle, 120, kLetter, "Game Stopped - Waiting for more players", kRtcwWhite);
+    put_centred(out, kMiddle, 120, kLetter, rtcw_say("Game Stopped - Waiting for more players"),
+                kRtcwWhite);
     put_centred(out, kMiddle, 160, kLetter,
-                words({"Waiting for ", std::to_string(t.least_players), " players"}), kRtcwWhite);
-    put_centred(out, kMiddle, 180, kLetter, "or call a vote to start match", kRtcwWhite);
+                rtcw_say("Waiting for %i players", {std::to_string(t.least_players)}), kRtcwWhite);
+    put_centred(out, kMiddle, 180, kLetter, rtcw_say("or call a vote to start match"), kRtcwWhite);
     return;
   }
   const int32_t left = std::max((t.counts_to - in.time) / 1000, 0) + 1;
   put_centred(out, kMiddle, 120, kLetter,
-              words({"(WARMUP) Match begins in: ", std::to_string(left)}), kRtcwWhite);
+              words({rtcw_say("(WARMUP) Match begins in:"), " ", std::to_string(left)}),
+              kRtcwWhite);
   if (t.game == gc::kRtcwGameStopwatch) draw_round(in, out);
 }
 
@@ -530,13 +533,13 @@ void draw_watcher_help(const RtcwHudInput& in, RtcwHudOps& out) {
   if (side_of(in) != kRtcwWatchers || in.match->side_menu) return;
   constexpr float kLeft = 80;
   put_text(out, kLeft, 408, kRtcwTiny,
-           words({"- Press ", key_for(in, "OpenLimboMenu", "ESCAPE"), " to open Limbo Menu"}),
+           rtcw_say("- Press %s to open Limbo Menu", {key_for(in, "OpenLimboMenu", "ESCAPE")}),
            kRtcwWhite);
   put_text(out, kLeft, 416, kRtcwTiny,
-           words({"- Press ", key_for(in, "mp_QuickMessage"), " to open quick message menu"}),
+           rtcw_say("- Press %s to open quick message menu", {key_for(in, "mp_QuickMessage")}),
            kRtcwWhite);
   put_text(out, kLeft, 424, kRtcwTiny,
-           words({"- Press ", key_for(in, "+attack"), " to follow next player"}), kRtcwWhite);
+           rtcw_say("- Press %s to follow next player", {key_for(in, "+attack")}), kRtcwWhite);
 }
 
 // Dead, and not yet in the queue for the next wave.
@@ -544,13 +547,14 @@ void draw_waiting(const RtcwHudInput& in, RtcwHudOps& out) {
   if (alive(in) || in_limbo(in) || !fights(side_of(in))) return;
   constexpr float kLeft = 42;
   const RtcwTint tint{1, 1, 1, in.on.alpha};
-  put_text(out, kLeft, 68, kRtcwSmall, "You are wounded and waiting for a medic.", tint);
-  put_text(out, kLeft, 86, kRtcwSmall, "Press JUMP to go into reinforcement queue.", tint);
+  put_text(out, kLeft, 68, kRtcwSmall, rtcw_say("You are wounded and waiting for a medic."), tint);
+  put_text(out, kLeft, 86, kRtcwSmall, rtcw_say("Press JUMP to go into reinforcement queue."),
+           tint);
   const int32_t left = rtcw_match_wave_in(texts(in), side_of(in), in.time);
   put_text(out, kLeft, 104, kRtcwSmall,
            in.player->persistant[kKeptLives] == 0
-               ? "No more reinforcements this round."
-               : words({"Reinforcements deploy in ", std::to_string(left), " seconds."}),
+               ? rtcw_say("No more reinforcements this round.")
+               : rtcw_say("Reinforcements deploy in %d seconds.", {std::to_string(left)}),
            tint);
 }
 
@@ -600,7 +604,7 @@ void rtcw_match_under(const RtcwHudInput& in, RtcwHudOps& out) {
   if (!drawn(in) || match_over(in)) return;
   rtcw_put_zoom_flash(in, out);
   if (side_of(in) == kRtcwWatchers) {
-    put_centred(out, kMiddle, 440, kRtcwBigShaded, "SPECTATOR", kRtcwWhite);
+    put_centred(out, kMiddle, 440, kRtcwBigShaded, rtcw_say("SPECTATOR"), kRtcwWhite);
     draw_crosshair(in, out);
     draw_looked_at(in, out);
   } else if (alive(in) || follows(in)) {
