@@ -304,7 +304,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->roster.files = &g->files;
   g->roster.keep = c.root + "/" + std::string(content->base_dir);
   g->log.folder = g->roster.keep;
-  g->roster.waits = c.offline;
+  // A run whose clock is not the wall's but has players (a lab's) asks to wait for it as well.
+  g->roster.waits = c.offline || c.rules.contains("bot_map_waits");
   g->told = c;
   g->first_map = c.map.empty() ? kFirstMatchMap : c.map;
   g->rotation = words_apart(c.maprotation);

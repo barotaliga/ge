@@ -20,6 +20,7 @@
 //   the way to it marched through the leaves, for the caustics and the shafts.
 //
 // ge:summary A classic map's water, lava and slime tops made bodies of our water and liquids
+// ge:keywords level_lava_lamps lava-flicker move_liquids
 // ge:keywords bsp brush liquids water lava slime body volume hull v2 add_bsp_liquids
 // ge:keywords pool-site pool_site wind-exposure shelter still-pool depth room-light light_rooms
 // ge:keywords water-pace pool-pace r_water_speed relay_liquid_pace slow-water
@@ -40,6 +41,8 @@
 
 namespace ge::brush::app {
 
+struct BspDraw;  // brush/app/bsp_draw.hpp
+
 struct LiquidRows {
   std::string water = "water", water_look = "nordic-clear";  // the liquid's row, the water's look
   // The look of a water the map draws opaque (LiquidPatch::alpha 1). Clear as the rest: under
@@ -48,7 +51,6 @@ struct LiquidRows {
   std::string opaque_water_look = "nordic-clear";
   std::string lava = "lava", slime = "slime";  // rows of water/liquids.hpp
   double least_depth = 0.5;  // m: a pool's volume reaches at least this far under its top
-  double lava_cover = 0.3;   // the share of the lava crusted over (the classic's lava is molten)
   // degrees C: the melt, cooler than a basalt's 1150 so its light sits among the torch-lit rooms
   double lava_core = 1000;
   // How much of a black body's glow the melt gives off: far under a real melt's 0.9, so the lava
@@ -58,11 +60,6 @@ struct LiquidRows {
   // The slime's fumes: how high they stand and how thick they are, as shares of its row's own
   // (a classic map's slime sits in small rooms, where a row's full fumes fill the view).
   double slime_fume_height = 0.5, slime_fume_density = 0.6;
-  // m: a crust plate's size and a young plate's crack (the classic's lava is fine-grained: its
-  // texture's cells are a hand across, so the plates are too)
-  double lava_plate = 0.25;
-  double lava_crack = 0.02;
-  double lava_patch = 0.6;  // m: the open melt's patches
   double lava_ropes = 0;    // the ropy folds on the crust (0 none: at this scale they alias)
   double lava_rough = 0.7;  // the crust's roughness: a dull, ash-dusted crust, not a glassy one
   // The slime drawn murky and grimy (a dark green ooze, scummed, dirtied, things afloat, a faint
@@ -192,6 +189,16 @@ void relay_liquid_wind(gpu::Device& device, render::Water& water, LiquidWorld& w
 // The pools' pace changed (Options::water_pace, r_water_speed): every water body restaged at it.
 void relay_liquid_pace(gpu::Device& device, render::Water& water, const LiquidWorld& world,
                        double pace);
+// The lava and slime pools a map raises or drains (LiquidPatch::model) laid where their models
+// stand in `draw` (set_movers), in `world` and in the pass that draws them; a hidden model's is not
+// drawn.
+void move_liquids(const BspDraw& draw, render::Liquids& liquids, LiquidWorld& world,
+                  const LiquidRows& rows);
+// The lava's lights at the brightness of the lake under each as it is drawn (a bubble bursting, a
+// plate closing over), into `draw.lava_levels` for the next frame's lights; those farther from
+// `eye` (m) than they are seen to flicker stand at 1.
+void level_lava_lamps(BspDraw& draw, const render::Liquids& liquids, const LiquidWorld& world,
+                      const LiquidRows& rows, const double eye[3]);
 // The player's amounts (Options::lava_bright, r_lava_bright; Options::slime_fumes,
 // r_slime_fumes) staged on the lava and slime bodies before a frame prepares them: the melt's
 // glow as a share of `rows.lava_emissivity`, the fumes' height as a share of the rows' (0: none).
