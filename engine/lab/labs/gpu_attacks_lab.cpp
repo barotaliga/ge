@@ -58,7 +58,7 @@ gr::Gather charging(const char* look, double x, float age) {
 // A swing from right to left, begun at 0 and done at 0.2 s, laid at 40 frames a second to `t`: over
 // the head, or `level` as the one it is meant for sees it, nearly edge on.
 void swing(es::Scene& s, const char* look, double x, double t, double sun, uint32_t seed,
-           bool level) {
+           bool level, double spread = 0.16, double lamp = 0) {
   const uint32_t id = gr::begin_swipe(s.swipes, *gr::swipe_look(look), seed);
   const bool claws = gr::swipe_look(look)->lines > 0;
   for (int i = 0; i / 40.0 <= std::min(t, 0.2) + 1e-9; ++i) {
@@ -71,10 +71,10 @@ void swing(es::Scene& s, const char* look, double x, double t, double sun, uint3
     const double side[3] = {0.12, 1, 0.1};
     for (int c = 0; c < 3; ++c) {
       const double hand = std::array<double, 3>{x, 1.35, 134.9}[static_cast<size_t>(c)];
-      n.root[c] = claws ? hand + 1.0 * way[c] - 0.16 * side[c] : hand + 0.3 * way[c];
-      n.tip[c] = claws ? hand + 1.0 * way[c] + 0.16 * side[c] : hand + 1.35 * way[c];
+      n.root[c] = claws ? hand + 1.0 * way[c] - spread * side[c] : hand + 0.3 * way[c];
+      n.tip[c] = claws ? hand + 1.0 * way[c] + spread * side[c] : hand + 1.35 * way[c];
     }
-    for (float& c : n.light) c = light_of(sun);
+    for (float& c : n.light) c = light_of(sun) + static_cast<float>(lamp);
     gr::lay_swipe(s.swipes, id, n);
   }
 }
@@ -105,7 +105,7 @@ void run(gl::Lab& lab) {
       lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
-    placeholders(lab, {"wind-ups", "swings", "tethers"}, w, h);
+    placeholders(lab, {"wind-ups", "swings", "claws", "tethers"}, w, h);
     return;
   }
   ge::gpu::Device& d = *device;
@@ -146,6 +146,14 @@ void run(gl::Lab& lab) {
       }
   show("swings", "THE SWING", "Over the head at night, then level by day: a fifth of a second.",
        "one unbroken arc, streaks along it, a bright edge; claws as separate lines", 4);
+  for (const double spread : {0.16, 0.38})
+    for (const double t : {0.1, 0.15, 0.2, 0.28}) {
+      gr::clear_swipes(s.swipes);
+      swing(s, "swipe.claws", kMid, t, kNight, 3, true, spread, 0.35);
+      take(1.1, kNight, t, (spread > 0.2 ? "BIG " : "SMALL ") + fixed(t, 2) + " S");
+    }
+  show("claws", "CLAWS CLOSE BY", "A fiend's hand and a shambler's, under a lamp.",
+       "each claw a blur as wide as itself, drawn out to nothing behind; no white thread", 4);
   gr::clear_swipes(s.swipes);
 
   for (const gr::TetherLook& l : gr::tether_looks())

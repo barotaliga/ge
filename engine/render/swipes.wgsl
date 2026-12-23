@@ -147,14 +147,22 @@ fn fs_swipe(in: SwipeOut) -> SwipePixel {
   var there: f32;
   var line = 0.0;
   if (l.lines > 0.5) {
-    // Points side by side, each its own line, the middle ones longest.
-    let x = v * (l.lines - 1.0);
-    let k = round(x);
-    let own = 0.72 + 0.28 * sin(k * 2.4 + seed * 40.0);
-    let w = max(l.line_m / long, px) * (1.0 - 0.75 * age);
-    let off = (x - k) / (l.lines - 1.0) + 0.02 * (s.r - 0.5);
-    line = exp(-off * off / (w * w)) * clamp(own - age, 0.0, 1.0) * min(l.line_m / long / w, 1.0);
-    there = line + 0.1 * exp(-off * off / (9.0 * w * w));
+    // Claws side by side, each seen as the blur it is: as wide as itself where it is, drawn out to
+    // nothing behind, scored along by its own notches, one side of it catching the light.
+    let x = v * l.lines - 0.5;
+    let k = clamp(round(x), 0.0, l.lines - 1.0);
+    let own = 0.7 + 0.3 * sin(k * 2.4 + seed * 40.0);
+    let wane = clamp(1.0 - age / own, 0.0, 1.0);
+    let real = max(l.line_m / long, 0.055) * (0.1 + 0.9 * wane);
+    let w = max(real, px);
+    let off = (x - k) / l.lines;
+    let q = off / w;
+    let notch = textureSampleLevel(cloud_noise, linear_repeat,
+                                   vec3f(off * long * 9.0 + k * 0.37, in.seat.y * 0.22, seed + 0.2), 0.0).r;
+    let shown = wane * sqrt(wane) * min(real / w, 1.0);
+    there = exp(-q * q * q * q) * shown * (0.35 + 1.1 * smoothstep(0.3, 0.7, notch)) +
+            0.1 * wane * wane * v * (1.0 - v);
+    line = exp(-(q - 0.75) * (q - 0.75) * 14.0) * shown * wane * 0.4;
   } else {
     // Streaks run along the swing; seen edge on they would be a comb, and are not told apart.
     let streak = mix(0.5, smoothstep(0.32, 0.72, 0.6 * s.r + 0.4 * fine), smoothstep(0.1, 0.4, nv));

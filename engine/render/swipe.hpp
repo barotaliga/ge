@@ -1,7 +1,7 @@
 // A BLADE, A CLAW OR A SAW CUTTING THE AIR (docs/rendering.md § Swipes): the sheet its edge sweeps
 // through as it swings, seen as the eye sees something too fast to follow. The metal smeared along
 // its own way in streaks, its edge drawn as one bright line, a glint that runs down the sheet where
-// it catches the room's light, gone in a fifth of a second. Claws leave the lines of their points;
+// it catches the room's light, gone in a fifth of a second. Claws leave each its own blur;
 // a hot blade burns its way through the air and leaves it glowing.
 //
 // The game lays the edge's two ends each frame while the thing swings (`lay_swipe`): where the hilt
