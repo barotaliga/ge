@@ -1,9 +1,9 @@
 // engine/server/rate: a client's rate as the game reads it (none, zero, the network's range), held
 // to sv_maxrate's cap and sv_minrate's floor (never above the cap), and the player told when
-// the rate asked for is out of the server's bounds.
+// the rate asked for is out of the server's bounds; sv_download_maxrate's cap during a download.
 //
 // ge:summary Test: a client's rate held to sv_minrate and sv_maxrate, and the player's line
-// ge:keywords test rate sv_maxrate sv_minrate rate_in_force rate_verdict
+// ge:keywords test rate sv_maxrate sv_minrate rate_in_force rate_verdict sv_download_maxrate
 // ge:skill net testing
 #include "check.hpp"
 #include "server/rate.hpp"
@@ -49,4 +49,14 @@ TEST(a_client_on_the_lan_is_held_to_no_bound_when_sv_lanrate_is_on) {
   CHECK(rate_limits_for(l, false, gn::ipv4(192, 168, 1, 5, 1)).max == 60000);
   CHECK(rate_limits_for(l, true, gn::ipv4(8, 8, 8, 8, 1)).min == 15000);
   CHECK(rate_in_force("200000", lan) == 200000);
+}
+
+TEST(a_downloading_client_is_held_to_the_downloads_cap_in_place_of_the_plays) {
+  const RateLimits play{4000, 25000};
+  CHECK(download_limits(play, 0, true).max == 25000);       // off: the rate it plays at
+  CHECK(download_limits(play, 10000, false).max == 25000);  // nothing going down
+  CHECK(rate_in_force("20000", download_limits(play, 10000, true)) == 10000);
+  CHECK(rate_in_force("60000", download_limits(play, 50000, true)) == 50000);  // above the play's
+  CHECK(rate_in_force("20000", download_limits(play, 50000, true)) == 20000);  // its own rate holds
+  CHECK(rate_in_force("20000", download_limits(play, 2000, true)) == 2000);    // below the floor
 }

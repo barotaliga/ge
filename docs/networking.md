@@ -289,6 +289,7 @@ forwarders' route finder (above). The game passes in a `BrowserGame` with these 
 - `query`: its status protocol, with the masters' and the rendezvous's numbers.
 - `routes`: its forwarders' route query.
 - `masters`: the masters its install names.
+- `filters`: the game's own filters (below), at most nine with a key.
 - The LAN ports and the master port.
 - `folder`: the player's folder for the game.
 - `read`: a file reader.
@@ -329,6 +330,11 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
     sorts every code after it from high to low. D turns that order round.
   - Filter keys: F hides full servers, E hides empty ones, M steps through the modes the servers
     name, P steps the ping bound through 50, 100, 150 and 250.
+  - A game's own filters (`GameFilter`): each names a word its servers answer with, and choices
+    of which value hides a server (or every value but one). A server that does not send the word
+    is taken to say the filter's `unsaid`. The player's choice is the game's own setting, which
+    the page reads and writes; the keys 1 to 9 (`BrowserInput::filter`) step it, and the choice in
+    force is named beside the shared filters.
   - The hidden count is the servers that answered but the filters hide.
 - **Kept between sessions.** `sb/cache/<address>.txt` holds each master's last list, written
   once a refresh is over and asked when the master is silent. Then the player's alias `f_sbrefreshdone` runs.
@@ -338,6 +344,7 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
   - With `sb_findroutes`, the join goes through the forwarders on the fastest route and sets
     `cl_proxyaddr` to their chain.
 - **The look.**
+  - A game's own filters: a row of boxes over the columns, each with its key, lit while it hides.
   - Title row: the counts, then REFRESHING or the sort, then the filters with the hidden count.
   - Columns: these drop on a narrow screen, in this order: address, game, frag limit, time
     limit, mode, skill.

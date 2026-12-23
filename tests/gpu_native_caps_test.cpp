@@ -23,10 +23,10 @@ TEST(a_probe_that_could_not_look_says_why) {
   CHECK(ge::gpu::native_line(none) == "vulkan: No Vulkan driver is installed.");
   ge::gpu::ModernInputs in;
   in.backend = "vulkan";
-  CHECK(ge::gpu::modern_verdict(in, ModernFeature::mesh_shaders).support == Support::not_built);
+  CHECK(ge::gpu::modern_verdict(in, ModernFeature::mesh_shaders).support == Support::not_here);
 }
 
-TEST(a_gpu_without_mesh_shaders_is_not_here_and_one_with_them_waits_on_its_pass) {
+TEST(a_gpu_without_mesh_shaders_is_not_here_and_one_with_them_does_not_use_them) {
   ge::gpu::ModernInputs in;
   in.backend = "vulkan";
   in.native.probed = true;
@@ -35,10 +35,10 @@ TEST(a_gpu_without_mesh_shaders_is_not_here_and_one_with_them_waits_on_its_pass)
   CHECK(ge::gpu::modern_verdict(in, ModernFeature::async_compute).support == Support::not_here);
   in.native.mesh_shaders = in.native.vrs_draw = in.native.async_compute = true;
   const auto mesh = ge::gpu::modern_verdict(in, ModernFeature::mesh_shaders);
-  CHECK(mesh.support == Support::not_built);
-  CHECK(mesh.why.find("own API") != std::string_view::npos);
+  CHECK(mesh.support == Support::not_used);
+  CHECK(mesh.why.find("has mesh shaders") != std::string_view::npos);
   CHECK(ge::gpu::modern_verdict(in, ModernFeature::variable_rate_shading).support ==
-        Support::not_built);
+        Support::not_used);
 }
 
 TEST(the_probe_finds_the_gpu_dawn_draws_on) {
@@ -68,8 +68,8 @@ TEST(the_vendors_latency_marks_follow_the_driver) {
   CHECK(ge::gpu::native_line(in.native).find("latency") == std::string::npos);
   in.native.latency = "reflex";
   const auto v = ge::gpu::modern_verdict(in, ModernFeature::vendor_sdks);
-  CHECK(v.support == Support::not_built);
-  CHECK(v.why.find("native presenter") != std::string_view::npos);
+  CHECK(v.support == Support::at_window);
+  CHECK(v.why.find("vid_sidepresent") != std::string_view::npos);
   const std::string line = ge::gpu::native_line(in.native);
   CHECK(line.size() >= 21 && line.compare(line.size() - 21, 21, " latency-marks=reflex") == 0);
 }

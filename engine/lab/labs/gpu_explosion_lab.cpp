@@ -202,7 +202,7 @@ void run(gl::Lab& lab) {
     return;
   }
   Scene s;
-  if (!make_scene(*device, s, w, h, 10, static_cast<uint32_t>(lab.arg_num("half-from")))) {
+  if (!make_scene(*device, s, w, h, 10, static_cast<uint32_t>(lab.arg_num("coarse-from")))) {
     lab.fail("the explosions' pipelines did not build",
              "Read the gpu: lines above. Skill: render.");
     return;
@@ -612,7 +612,7 @@ const gl::LabSpec kSpec{
     {
         {"width", "640", "each view's width, px"},
         {"height", "360", "each view's height, px"},
-        {"half-from", "1600", "march at half size from views this wide (0: never)"},
+        {"coarse-from", "640", "march one ray a 2 x 2 block from views this wide (0: never)"},
         {"settle", "6", "frames the march's jitter is averaged over for a still"},
         {"frames", "0", "also N frames of the day sequence at 30 a second (an animation)"},
         {"look", "explosion", "the preset the day, dusk and animation views draw"},
