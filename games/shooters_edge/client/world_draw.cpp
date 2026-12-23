@@ -458,6 +458,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // r_living: the map's own lamps light it once their light is worked out.
   if (f.has_map)
     step_living(d, f.living, f.bsp, f.scene, living_look(f.scene.map.family, *f.picture), o);
+  // Lit by them now: asked for (`o.living`) is not yet so, while the light is worked out or where
+  // the rays light the map, and its passes have no field to bind until then.
+  const bool living = f.has_map && ba::living_now(f.bsp, o);
   if (f.warm_cubes >= 0) {  // warmed up over frames: the first frame's cubes under a budget too
     o.first_all = false;
     o.fresh_cubes = f.warm_cubes;
@@ -610,7 +613,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     f.caster_boxes.clear();
     if (o.mode != ba::Mode::classic || o.raytrace > 0) {
       const bool self = fx.has_self && (!f.picture || f.picture->draw_entities);
-      if (!o.living)  // the living light's figures shade it themselves (prepare_models)
+      if (!living)  // the living light's figures shade it themselves (prepare_models)
         shadow_casters(f.models, drawn, self ? &fx.self : nullptr, view, f.casters, f.caster_boxes);
       // A 46 map's game draws its own figures (world_things.hpp): theirs join.
       if (f.materials && (!f.picture || f.picture->draw_entities))
@@ -869,7 +872,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                            .roll_hack = f.picture->q2fx.roll_hack,
                            .self = fx.has_self ? fx.self.entity : 0,
                            .view_px = f.h,
-                           .shadows = o.living ? 0 : f.picture->model_shadows,
+                           .shadows = living ? 0 : f.picture->model_shadows,
                            .flash_blend = f.picture->flash_blend,
                            .full_lit_once = on.beams,
                            .soft_light = o.mode == ba::Mode::classic && f.picture->software(),
@@ -926,9 +929,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     const bool modern = o.mode != ba::Mode::classic;
     // The living light (r_living): the moment's lights its guests, every figure lit by its lamps,
     // and the player's own round the eye there for its shadow alone.
-    begin_living_figures(f.models.in_living, o.living ? f.bsp.living.get() : nullptr, view.time_s);
+    begin_living_figures(f.models.in_living, living ? f.bsp.living.get() : nullptr, view.time_s);
     std::span<const Placed> stood = drawn;
-    if (o.living) {
+    if (living) {
       seat_guests(f.models.in_living.guests, moving, o.dynamic_strength, o.software_brightest,
                   view.eye);
       if (fx.has_self && f.picture->draw_entities &&
@@ -946,8 +949,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     prepare_models(d, f.models, f.scene.map, stood, view, o.brightness, modern ? o.minlight : 0,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
                    &f.burning, fx.bloodied, f.picture->ce.ragdolls ? &limp : nullptr,
-                   modern && !o.living ? &way : nullptr);
-    if (o.living) prepare_models_living(d, f.models, f.bsp, f.tele.panel < 0 ? &f.staged : nullptr);
+                   modern && !living ? &way : nullptr);
+    if (living) prepare_models_living(d, f.models, f.bsp, f.tele.panel < 0 ? &f.staged : nullptr);
   }
   // Under a lava's or a slime's level the modern look draws the liquid round the eye itself.
   const bool round = f.extras && liquid_round_eye(*f.extras);
@@ -1039,7 +1042,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
     // The areas' fog before the map: its faces, figures and liquids read the volume.
     if (f.area_fog_made) gr::encode_fog(f.area_fog, f.pipelines, f.rec, e, f.frame);
-    if (f.has_map && o.living) {
+    if (living) {
       ba::encode_bsp_living(f.bsp, f.pipelines, f.rec, e);
       encode_models_living(f.models, f.pipelines, f.rec, e, f.frame);
     }

@@ -372,8 +372,8 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   bsp.lava_levels.clear();
   if (bsp.living) bsp.living->glows.clear();
   if (v2 && on.lava)
-    (options.living ? ba::level_lava_glows : ba::level_lava_lamps)(bsp, x.liquids, x.world, x.rows,
-                                                                   view.eye);
+    (ba::living_now(bsp, options) ? ba::level_lava_glows : ba::level_lava_lamps)(
+        bsp, x.liquids, x.world, x.rows, view.eye);
   x.fires.clear();
   if (v2 && on.flames && x.flames_drawn)
     ba::bsp_fires(*x.scene, view.time_s, options.brightness * options.fire_glow, x.fires,

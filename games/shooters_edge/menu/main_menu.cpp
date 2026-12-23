@@ -407,7 +407,63 @@ void typed_rows(ge::ui::Menu& menu, std::string_view page, const Host& host, boo
     }
 }
 
+// A setting something else holds at one value (classic mode, a league's rules): its row is dimmed,
+// since a press would change nothing.
+bool held(const Entry& e, const Host& host) {
+  if (e.target != Target::client || host.console == nullptr) return false;
+  const ge::console::Cvar* c = host.console->cvars().find(cvar_of(e));
+  return c != nullptr && c->lock != nullptr && c->lock->fixed;
+}
+
+// A plain setting's row: its value read into the switch, the choice or the slider.
+void read_setting(const Entry& e, ge::ui::Item& it, const Host& host) {
+  std::string v = host_value(host, cvar_of(e));
+  if (const ge::console::Cvar* c =
+          host.console != nullptr ? host.console->cvars().find(cvar_of(e)) : nullptr;
+      c != nullptr && c->has_latched)
+    v = c->latched;  // chosen already, and used from the next start on
+  if (e.kind == ItemKind::toggle) {
+    double x = 0;
+    const bool number = ge::console::parse_number(v, x);
+    const bool set =
+        e.bit >= 0 ? number && (static_cast<long>(x) >> e.bit & 1) != 0 : number && x != 0;
+    it.on = set != e.inverted;
+  } else if (e.kind == ItemKind::choice) {
+    double x = 0;
+    const std::string field =  // a choice of some bits of a number: those bits' value
+        e.bit >= 0 && ge::console::parse_number(v, x)
+            ? std::to_string(static_cast<long>(x) >> e.bit & bits_of(e))
+            : v;
+    for (size_t i = 0; i < e.choices.size(); i++)
+      if (same_value(field, e.choices[i].value)) it.choice = static_cast<int>(i);
+  } else if (e.kind == ItemKind::slider) {
+    double x = 0;
+    if (ge::console::parse_number(v, x)) {
+      x = std::fmin(e.max, std::fmax(e.min, x));
+      it.value = e.reversed ? std::round((e.max - x) / (e.max - e.min) * 100) : x;
+    }
+  }
+}
+
 }  // namespace detail::main_menu
+
+void read_settings(ge::ui::Menu& menu, const Host& host) {
+  ge::ui::Page* page = menu.page(menu.top().id);
+  if (page == nullptr) return;
+  for (ge::ui::Item& it : page->items) {
+    const Entry* e = find_entry(page->id, it.id, table_of(host));
+    if (e == nullptr || e->target != Target::client || !e->bind.empty() || !e->modes_from.empty() ||
+        (e->kind != ItemKind::toggle && e->kind != ItemKind::choice && e->kind != ItemKind::slider))
+      continue;
+    if (held(*e, host)) it.disabled = true;  // let go by a refresh, as the game's own dimming is
+    if (e->id == quality_table().name)
+      quality_row(*e, it, host);
+    else if (shown(*e, host) &&  // choices the game's table filled in are the table's to set
+             (e->kind != ItemKind::choice || it.choices.size() == e->choices.size()))
+      read_setting(*e, it, host);
+  }
+  if (page->focus >= 0 && !page->items[static_cast<size_t>(page->focus)].stop()) menu.move_focus(0);
+}
 
 void read_typed(ge::ui::Menu& menu, std::string_view page, const Host& host) {
   typed_rows(menu, page, host, false);
@@ -426,7 +482,7 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
         continue;
       }
       if (e->kind == ItemKind::label) continue;
-      it.disabled = !shown(*e, host);
+      it.disabled = !shown(*e, host) || held(*e, host);
       // A config run mid-match would change the match's own settings: not offered in a level.
       if (config_page(e->opens) && host.in_level) it.disabled = true;
       if (!e->bind.empty()) {
@@ -509,29 +565,8 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
         quality_row(*e, it, host);
         continue;
       }
-      if (e->target == Target::none || it.disabled) continue;
-      const std::string v = host_value(host, cvar_of(*e));
-      if (e->kind == ItemKind::toggle) {
-        double x = 0;
-        const bool number = ge::console::parse_number(v, x);
-        const bool set =
-            e->bit >= 0 ? number && (static_cast<long>(x) >> e->bit & 1) != 0 : number && x != 0;
-        it.on = set != e->inverted;
-      } else if (e->kind == ItemKind::choice) {
-        double x = 0;
-        const std::string field =  // a choice of some bits of a number: those bits' value
-            e->bit >= 0 && ge::console::parse_number(v, x)
-                ? std::to_string(static_cast<long>(x) >> e->bit & bits_of(*e))
-                : v;
-        for (size_t i = 0; i < e->choices.size(); i++)
-          if (same_value(field, e->choices[i].value)) it.choice = static_cast<int>(i);
-      } else if (e->kind == ItemKind::slider) {
-        double x = 0;
-        if (ge::console::parse_number(v, x)) {
-          x = std::fmin(e->max, std::fmax(e->min, x));
-          it.value = e->reversed ? std::round((e->max - x) / (e->max - e->min) * 100) : x;
-        }
-      }
+      if (e->target == Target::none || !shown(*e, host)) continue;
+      read_setting(*e, it, host);
     }
     if (id == "host") tie_levels(*page, host, "map");
     if (const auto fill = table_of(host).fill) {

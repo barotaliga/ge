@@ -239,6 +239,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
       refresh_main(host);
     }
   }
+  read_settings(main_, host);
   update_figure(in, host, dt);
   if (host.console != nullptr) {
     server_page_.after(main_, page_before, item_before, *host.console);

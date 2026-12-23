@@ -132,7 +132,10 @@ void GameMenu::set_art(ClassicArt art) {
 
 void GameMenu::load_refused(std::string why) { games_.set_note(std::move(why)); }
 
-void GameMenu::set_game(std::string basedir) { game_ = std::move(basedir); }
+void GameMenu::set_game(std::string basedir) {
+  game_ = std::move(basedir);
+  games_.set_note({});  // the first run's, a refused folder's: a game is open now
+}
 
 bool GameMenu::classic() const {
   if (!art_.menu_ready()) return false;

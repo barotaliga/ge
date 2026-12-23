@@ -118,8 +118,10 @@ namespace shooters_edge::client {
 void add_local_sound_commands(ge::console::Console& con, MenuSounds& sounds,
                               const GameAdapter& game, const SearchPath& files,
                               ge::audio::Synth& synth, int music_bus) {
-  // A sound's name as typed: `.wav` added when it has no extension.
+  // A sound's name as typed: `.wav` added when it has no extension, and the folder every sound is
+  // in left out when it was typed too (Quake III's players name the whole path).
   const auto named = [](std::string name) {
+    if (name.starts_with("sound/")) name.erase(0, 6);
     if (name.find('.') == std::string::npos) name += ".wav";
     return name;
   };

@@ -260,6 +260,19 @@ void write_taken(const fs::path& dir, const std::string& from, const std::string
               std::span(reinterpret_cast<const uint8_t*>(text.data()), text.size()), &error);
 }
 
+bool is_archive(std::string_view rel) {
+  const std::string ext = ext_of(rel);
+  return ext == ".pak" || ext == ".pk3";
+}
+
+// Whether the game will open it: a pack or a zip, by what it holds and not by its name.
+bool reads_as_archive(std::span<const uint8_t> bytes) {
+  std::string why;
+  vfs::Pak pak;
+  vfs::Zip zip;
+  return vfs::read_pak(bytes, &pak, &why) || vfs::read_zip(bytes, &zip, &why);
+}
+
 }  // namespace
 
 bool import_game(const std::string& from, const std::string& data_root, ImportReport* out,
@@ -327,10 +340,6 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   std::sort(out->packs.begin(), out->packs.end(), std::less<>());
   const fs::path dir = fs::path(data_root) / std::string(game->id);
   out->game_dir = dir.string();
-  {  // a take-in that stops half way leaves no claim behind
-    std::error_code ec;
-    fs::remove(dir / taken_name(out->packs, out->base), ec);
-  }
   const auto say = [&](const std::string& s) {
     if (opts.progress) opts.progress(s);
   };
@@ -365,6 +374,10 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
     if (same_file(dir / rel, bytes)) {
       out->same.push_back(rel);
       return true;
+    }
+    if (out->copied.empty()) {  // a take-in that stops half way leaves no claim behind
+      std::error_code ec;
+      fs::remove(dir / taken_name(out->packs, out->base), ec);
     }
     if (!write_whole(dir / rel, bytes, error)) return false;
     out->copied.push_back(rel);
@@ -402,7 +415,13 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   std::vector<std::pair<std::string, std::vector<uint8_t>>> base_packs;  // for music
   for (const Pick& p : picks) {
     std::vector<uint8_t> bytes;
-    if (!p.file->read(&bytes, error) || !put(p.rel, bytes)) return false;
+    if (!p.file->read(&bytes, error)) return false;
+    if (is_archive(p.rel) && !reads_as_archive(bytes)) {  // never over the good one taken before
+      *error = p.file->path + " is damaged or cut short, so " + std::string(game->what) +
+               " was not copied; copy the game's files again from where you got them";
+      return false;
+    }
+    if (!put(p.rel, bytes)) return false;
     done += p.file->size;
     share(copying, total == 0 ? 1.0 : static_cast<double>(done) / static_cast<double>(total));
     if (p.base_pack) base_packs.emplace_back(p.rel, std::move(bytes));

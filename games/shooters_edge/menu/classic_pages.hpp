@@ -33,6 +33,9 @@ std::string glyph_safe(std::string_view s);
 // `s` cut to `n` glyphs, its end `..` when cut; `left`: its start cut instead (a path's tail).
 std::string fit_chars(std::string_view s, size_t n, bool left = false);
 
+// A note of up to two rows of `n` glyphs, cut at a word, its first row at (x, y).
+void two_rows(const ClassicPen& pen, std::string_view note, float x, float y, size_t n, bool alt);
+
 // The darkened view, the look's dressing of the page (`ClassicArt::decor`), and the page's
 // plaque and title (`classic_title`, classic_view.hpp): the game's own picture for it, the strip
 // word `carved`, or `words`.

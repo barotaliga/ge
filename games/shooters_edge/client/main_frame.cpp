@@ -206,6 +206,7 @@ FrameEnd main_frame(MainRun& r) {
   auto& nquake = r.early.nquake;
   auto& pacing = r.early.pacing;
   auto& picture = r.early.picture;
+  auto& play_ask = r.early.play_ask;
   auto& pictures_enhanced = r.pictures_enhanced;
   auto& presented = r.late.presented;
   auto& px_per_unit = r.px_per_unit;
@@ -225,7 +226,9 @@ FrameEnd main_frame(MainRun& r) {
   auto& win = r.early.win;
   auto& window = r.window;
   auto& world = r.world;
+  const std::string map_unfed = next_map;
   commands.feed(console, ge::platform::now_ns());
+  const bool map_fed = next_map != map_unfed;  // a map asked for by them is the player's ask
   cl::listen_router(listen, router, static_cast<int64_t>(ge::platform::now_ns() / 1000));
   start_due_bots(r.early);                      // a hosted match's BOTS row: sebot children
   ge::platform::profile_tick(console, pacing);  // `profile N`: before any zone opens
@@ -288,7 +291,7 @@ FrameEnd main_frame(MainRun& r) {
   cl::follow_display_hdr(*window, surface);  // its white and room move with the window
   ge::input::update(held, queue);
   // What the console and menu ask this frame, against before (a demo held behind it, below).
-  const std::string map_before = next_map;
+  const std::string map_before = map_fed ? map_unfed : next_map;
   const std::string demo_before = bench_ask;  // a title demo asked for and not started yet
   const bool joined_before = remote.active;
   // A game's own page over the level has every key and the pointer (game_screen.hpp).
@@ -299,7 +302,8 @@ FrameEnd main_frame(MainRun& r) {
   // A menu or a page has the keys: only F1..F12 run their binds, and none under a page.
   con_keys.menu = game_menu.open() || page_up;
   con_keys.taken = cl::lobby_taken_keys(listen);  // the lobby's keys press no pack bind
-  if (page_up && !game_menu.open()) cl::page_takes_keys(con_keys.taken);
+  // Nor on a row waiting for the key to bind: F6 bound there does not also save.
+  if (game_menu.open() ? game_menu.waiting_key() : page_up) cl::page_takes_keys(con_keys.taken);
   ge::ui::feed_console(console, con_view, queue, con_keys);
   // The classic HUD prints its notices as the games did, on the console's own notify lines in its
   // letters, gone at once when their time is up; every other look shows the HUD's feed instead.
@@ -434,7 +438,12 @@ FrameEnd main_frame(MainRun& r) {
   cl::release_load_line(loader, load_line, con_view, game_start.loading || demo_hold,
                         remote.active || bench.active);
   const bool stop = std::exchange(stop_demo, false);  // `stopdemo` with none playing: nothing
-  if (bench.active && !bench.paced && (stop || input.tapped(ge::platform::Key::escape))) {
+  if (stop && attract_asked && !bench.active) {       // the title's, asked for and not begun
+    bench_ask.clear();
+    attract_asked = play_ask = false;
+    if (std::exchange(demo_hold, false) && !game_start.loading) con_view.set_full(false);
+  }
+  if (bench.active && (stop || (!bench.paced && input.tapped(ge::platform::Key::escape)))) {
     if (!end_bench(stop ? "stopdemo" : "Escape pressed", t, true)) return exit_with(1);
     return kNextFrame;
   }

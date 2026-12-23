@@ -559,6 +559,32 @@ TEST(classic_remix_is_one_page_of_the_cr_settings) {
   CHECK(w.con.cvars().find("cr_items")->value.empty());
 }
 
+TEST(a_row_shows_what_its_setting_is_whoever_set_it_and_dims_while_it_is_held) {
+  World w;
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  const sm::Host host{.console = &w.con};
+  g.show(host, "video");
+  const Item* hud = item(g.main(), "video", "hud_style");
+  CHECK(hud != nullptr && !hud->disabled);
+  if (hud == nullptr) return;
+  const int classic = hud->choice;
+  w.con.execute("hud_style modern");  // over the open page
+  g.update({}, false, host, 0.016);
+  CHECK(hud->choice != classic);
+  // Held (classic mode, a league's rules): the value in use is shown, and no press changes it.
+  ge::console::CvarLock lock;
+  lock.owner = "test";
+  lock.why = "held";
+  lock.value = "classic";
+  w.con.cvars().lock("hud_style", std::move(lock));
+  g.update({}, false, host, 0.016);
+  CHECK(hud->choice == classic && hud->disabled);
+  w.con.cvars().unlock("test");
+  g.show(host, "video");
+  CHECK(!hud->disabled);
+}
+
 // The first start with no game's files: SELECT GAME open by itself with the window's note, kept
 // until the player picks.
 TEST(the_first_start_opens_select_game_with_its_note) {
@@ -571,6 +597,8 @@ TEST(the_first_start_opens_select_game_with_its_note) {
   g.update({}, false, host, 0.016);
   CHECK(g.open() && g.in_games());
   CHECK(g.games().note() == "No game was found.");
+  g.set_game("");  // a game opened, however it was picked: the note is about none
+  CHECK(g.games().note().empty());
 }
 
 // One game's own build: the root keeps the game's own rows, and GAME FOLDER sits last on OPTIONS

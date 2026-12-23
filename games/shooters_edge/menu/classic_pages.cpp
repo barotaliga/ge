@@ -46,19 +46,6 @@ void text_right(const ClassicPen& pen, std::string_view s, float end, float y, b
   pen.text(s, end - pen.art.glyph_width * static_cast<float>(s.size()), y, alt);
 }
 
-// A note of up to two rows of `n` glyphs, cut at a word.
-void two_rows(const ClassicPen& pen, std::string_view note, float x, float y, size_t n, bool alt) {
-  const std::string s = glyph_safe(note);
-  if (s.size() <= n) {
-    pen.text(s, x, y, alt);
-    return;
-  }
-  size_t cut = s.rfind(' ', n);
-  if (cut == std::string::npos || cut < n / 2) cut = n;
-  pen.text(s.substr(0, cut), x, y, alt);
-  pen.text(fit_chars(s.substr(cut == n ? cut : cut + 1), n), x, y + 8, alt);
-}
-
 }  // namespace
 
 std::string glyph_safe(std::string_view s) {
@@ -73,6 +60,18 @@ std::string fit_chars(std::string_view s, size_t n, bool left) {
   if (n <= 2) return std::string(s.substr(0, n));
   if (left) return ".." + std::string(s.substr(s.size() - (n - 2)));
   return std::string(s.substr(0, n - 2)) + "..";
+}
+
+void two_rows(const ClassicPen& pen, std::string_view note, float x, float y, size_t n, bool alt) {
+  const std::string s = glyph_safe(note);
+  if (s.size() <= n) {
+    pen.text(s, x, y, alt);
+    return;
+  }
+  size_t cut = s.rfind(' ', n);
+  if (cut == std::string::npos || cut < n / 2) cut = n;
+  pen.text(s.substr(0, cut), x, y, alt);
+  pen.text(fit_chars(s.substr(cut == n ? cut : cut + 1), n), x, y + 8, alt);
 }
 
 void classic_list_frame(const ClassicPen& pen, std::string_view page, std::string_view carved,
