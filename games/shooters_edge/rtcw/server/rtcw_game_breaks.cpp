@@ -270,7 +270,7 @@ void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user, int32_t by)
   if (RtcwBreakable* b = find(r.breaks, entity)) {
     use(r, *b, user);
   } else if (rtcw_door_of(r.door_parts, entity)) {
-    r.breaks.doors.push_back({entity, by, user, r.breaks.manner});
+    r.breaks.doors.push_back({entity, user, r.breaks.manner, by});
   } else if (e.spawn == kRtcwSpawnTargetEffect) {
     effect(r, e, user);
   } else if (rtcw_item_use(r, entity) || rtcw_mounted_use(r, entity) ||

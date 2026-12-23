@@ -69,9 +69,9 @@ struct RtcwBreakable {
 
 struct RtcwDoorNamed {
   int32_t entity = 0;
-  int32_t by = -1;  // the thing that names it
   int32_t user = -1;
   RtcwDoorManner manner = RtcwDoorManner::kPlain;
+  int32_t by = -1;  // the thing that names it
 };
 
 struct RtcwBreaks {

@@ -32,8 +32,9 @@ using Goal = RtcwTesterGoal;
 
 constexpr float kNear = 40, kAhead = 56, kDetour = 400;
 constexpr float kFarDetour = 2400;  // for what heals
-constexpr int32_t kHurt = 80, kBadlyHurt = 60, kDying = 40;
+constexpr int32_t kHurt = 80, kBadlyHurt = 75, kDying = 40;
 constexpr int32_t kGiveUpMs = 30'000;
+constexpr float kFromElsewhere = 400;
 constexpr float kTurn = 500;        // degrees a second
 constexpr float kStillWithin = 24;  // about one place
 constexpr float kPassed = 12, kPassedLow = 8, kPassedHigh = 30, kStrayed = 72, kTooHigh = 44,
@@ -48,8 +49,10 @@ constexpr int32_t kWantsMs = 8000, kWantsHurtMs = 20'000;
 constexpr int32_t kHuntMs = 10'000, kSeeMs = 3000, kTryMs = 4000, kShutOffMs = 2000,
                   kKeepsMs = 2000;
 constexpr float kDoorNear = 160, kHandReach = 80, kBeside = 40, kAimed = 4;
-constexpr float kSwimsOver = 40;  // a place so far below him in water he has come to
-constexpr float kByBrink = 0.6f;  // of his speed, beside a deep fall
+constexpr int32_t kUnbarredMs = 800;
+constexpr int32_t kBreathMs = 4000;  // under water, before he looks for air
+constexpr float kSwimsOver = 40;     // a place so far below him in water he has come to
+constexpr float kByBrink = 0.6f;     // of his speed, beside a deep fall
 constexpr float kStepBack = -0.3f, kSwing = 80;
 constexpr float kHopSpeed = 150, kTouching = 0.1f;
 constexpr float kBrake = 0.25f, kSwerve = 0.3f, kCareful = 48, kStep = 18;
@@ -143,6 +146,12 @@ Aim about(sh::Vec3f at, float wide = 8) {
 }
 
 // A box of less than nothing: his own meets it only when his middle is within a few units of `at`.
+// Where the thing under `at` comes to him, though it lies on a shelf or behind a rail: his middle
+// less than 40 units from it, to a side or in height.
+Aim in_reach(sh::Vec3f at) {
+  constexpr sh::Vec3f kLow{20, 18, 2}, kHigh{20, 18, -6};
+  return {at - kLow, at + kHigh};
+}
 Aim right_on(sh::Vec3f at) { return about(at, -12); }
 
 bool placed(const RtcwTesterStep& s) { return s.goal == Goal::kPlace || s.goal == Goal::kRide; }
@@ -717,7 +726,11 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
       foe.slot < 0 && keeps ? ps.weapon : rtcw_tester_gun(ps, foe.away, manner, foe.stands);
   const bool knife = gun == gc::kRtcwWeaponKnife;
   cmd.weapon = uint8_t(gun);
-  std::erase_if(t.given_up, [&](const RtcwTesterGivenUp& g) { return now - g.at > kGiveUpMs; });
+  // From elsewhere the way to it may be short.
+  std::erase_if(t.given_up, [&](const RtcwTesterGivenUp& g) {
+    if (!g.tried && sh::length(vec(ps.origin) - g.from) > kFromElsewhere) return true;
+    return now - g.at > kGiveUpMs;
+  });
   // Near his end he runs for what heals him, whoever is about.
   sh::Vec3f thing;
   const bool dying = ps.stats[gc::kRtcwStatHealth] < kDying && !hangs && !waits;
@@ -738,7 +751,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     wants = t.wants;  // what he is on the ladder for
     thing = r.game.ents[size_t(wants)].r.origin;
   }
-  if (wants >= 0) to = about(thing);
+  if (wants >= 0) to = in_reach(thing);
   // What a fight or a look elsewhere takes from it does not count, nor begin its time anew.
   if (wants >= 0 && wants != t.wanted) t.wants_for = 0;
   if (wants >= 0) t.wants_for += now - r.game.previous_time;
@@ -772,15 +785,17 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const bool leads = !rides && !breaks && follow(r, t, ps, slot, to, next);
   const bool one_way = std::ranges::find(t.way, RtcwGait::kClimb, &RtcwWayPoint::gait) !=
                        t.way.end();  // up a ladder for a thing, he may not come down again
-  if (wants >= 0 && (!leads || one_way || t.way.size() > (hurt ? kFarRoundHurt : kFarRound) ||
-                     t.wants_for > (hurt ? kWantsHurtMs : kWantsMs))) {
+  const bool too_far =
+      !leads || (one_way && !dying) || t.way.size() > (hurt ? kFarRoundHurt : kFarRound);
+  const bool long_about = t.wants_for > (hurt ? kWantsHurtMs : kWantsMs);
+  if (wants >= 0 && (too_far || long_about)) {
     t.wanted = -1;
-    t.given_up.push_back({wants, now});  // no way there, or a long one
+    t.given_up.push_back({wants, now, vec(ps.origin), long_about});
     t.way.clear();
   } else if ((t.hunted >= 0 && !leads) ||
              (t.tries >= 0 && (!leads || now - t.tries_since > kTryMs))) {
     // No way to it, or something stands between it and his hand.
-    t.given_up.push_back({std::max(t.hunted, t.tries), now});
+    t.given_up.push_back({std::max(t.hunted, t.tries), now, vec(ps.origin)});
     t.tries = -1;
   } else if (!leads && !rides && !breaks && !waits && t.enemy < 0 && now - t.led_at > kShutOffMs) {
     t.hunts_until = now + kHuntMs;
@@ -843,9 +858,9 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   sh::Vec3f bar_at;
   const int32_t bars = leads && !descends ? bar(r, ps, slot, dir, next, bar_at) : -1;
   const RtcwDoorPart* door = bars >= 0 ? rtcw_door_of(r.door_parts, bars) : nullptr;
-  // A door his hand does not open has its switch somewhere.
-  if (bars != t.barred || door == nullptr || door->state != RtcwDoorState::kShut)
-    t.barred_since = now;
+  // A door his hand does not open has its switch somewhere. Now one leaf bars him, now the other.
+  if (door != nullptr && door->state == RtcwDoorState::kShut) t.barred_at = now;
+  if (now - t.barred_at > kUnbarredMs) t.barred_since = now;
   if (now - t.barred_since > kTryMs) {
     t.barred_since = now;
     t.hunts_until = now + kHuntMs;
@@ -923,7 +938,7 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
       cmd.buttons |= gc::kRtcwButtonActivate;
       t.used = rtcw_look_ahead(r, slot, kHandReach + 16, kHands).entity;
       if (t.used == t.tries) {
-        t.given_up.push_back({t.tries, now});
+        t.given_up.push_back({t.tries, now, vec(ps.origin)});
         t.tries = -1;
         t.tried_at = now;
         t.hunts_until = 0;
@@ -950,6 +965,8 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     fires =
         sh::dot(sh::angle_vectors(t.view).forward, to_charge) > kOnCharge * sh::length(to_charge);
   }
+  if (now - t.seen_at < kKeepsMs && t.barred < 0 && rtcw_tester_spins(r, slot, t.fought))
+    fires = true;
   if (const RtcwDoorPart* part = rtcw_door_of(r.door_parts, t.opened);
       t.opened >= 0 && part != nullptr && t.barred != t.opened && t.enemy < 0) {
     // Out of the swing of the one he opened.
@@ -980,6 +997,12 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   if (swims) {
     if (!leads || next.at.z > ps.origin[2]) cmd.up_move = kFull;
     if (leads && ps.origin[2] - next.at.z > kSwimsOver) cmd.up_move = -kFull;
+  }
+  if (!swims || !rtcw_way_swims(r, eyes.eye)) {
+    t.breathed_at = now;
+  } else if (now - t.breathed_at > kBreathMs && rtcw_way_air(r, t.ways, slot, vec(ps.origin))) {
+    dir = {};  // he takes a breath where he can
+    cmd.up_move = kFull;
   }
   if (leads && !swims && stoops(t, ps.ground_entity == gc::kRtcwEntityNone)) cmd.up_move = -kFull;
   if (!leap) {

@@ -269,6 +269,15 @@ bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFo
   return strays < (foe.head ? kHeadWide : kWide);
 }
 
+bool rtcw_tester_spins(const RtcwGameRules& r, int32_t slot, int32_t who) {
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  if (who < 0 || ps.weapon != gc::kRtcwWeaponVenom) return false;
+  const gc::RtcwPlayerState& his = r.game.clients[size_t(who)];
+  const sh::Vec3f to{his.origin[0] - ps.origin[0], his.origin[1] - ps.origin[1],
+                     his.origin[2] - ps.origin[2]};
+  return shocks(r, who) && his.stats[gc::kRtcwStatHealth] > 0 && sh::length(to) < kFar;
+}
+
 int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at) {
   const sh::Vec3f eye = rtcw_tester_eye(r.game.clients[size_t(slot)]);
   float nearest = kSees;

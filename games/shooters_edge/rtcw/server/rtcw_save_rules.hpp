@@ -75,7 +75,7 @@ RTCW_SAVED(RtcwDoorOpened, entity, user);
 RTCW_SAVED(RtcwDoors, parts, part_of, moved, portals, reached, refused, opened, heard);
 RTCW_SAVED(RtcwBreakable, entity, state, by, gives_way, light, health, tough, blast, mass, stuff,
            wait, goes_ms, target);
-RTCW_SAVED(RtcwDoorNamed, entity, by, user, manner);
+RTCW_SAVED(RtcwDoorNamed, entity, user, manner, by);
 RTCW_SAVED(RtcwBreaks, all, manner, doors, broken, unanswered);
 RTCW_SAVED(RtcwItemOut, entity, item, there, dropped, hangs, back_ms, sound, page, by, count,
            gone_ms, home);

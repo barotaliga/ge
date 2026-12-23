@@ -78,9 +78,12 @@ struct RtcwTesterStep {
 // The way through the campaign's level `map`; empty when none is written down.
 std::span<const RtcwTesterStep> rtcw_tester_plan(std::string_view map);
 
-// A thing he gave up on, and the level ms he did.
+// A thing he gave up on, the level ms he did, and where he stood; `tried` when he was long about
+// it, not when it was only too far off.
 struct RtcwTesterGivenUp {
   int32_t entity = -1, at = 0;
+  sh::Vec3f from;
+  bool tried = true;
 };
 
 struct RtcwTester {
@@ -105,6 +108,7 @@ struct RtcwTester {
   int32_t enemy_left = 0;   // his health
   int32_t fought = -1, seen_at = 0;  // whom he fought last, and the level ms he last saw him
   int32_t hurt_him_at = 0;           // level ms he was last hurt, or first seen
+  int32_t breathed_at = 0;           // the level ms his head was last out of the water
   int32_t opened = -1;               // the door he had opened, till it stands open
   // Out of the enemies' sight: where, until when, and when he may hide again.
   bool hides = false;
@@ -118,6 +122,7 @@ struct RtcwTester {
   bool runs = false;
   int32_t barred = -1;       // the entity in his way
   int32_t barred_since = 0;  // level ms; a shut door that long has its switch elsewhere
+  int32_t barred_at = 0;     // level ms a shut door last did
   float side = 1;            // which way he steps aside, 1 the right
   bool pressed = false;      // the use key was down in his last command
   int32_t shots = 0;         // commands with the trigger down

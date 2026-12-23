@@ -394,6 +394,10 @@ struct Feeler {
     if (swims && !from.wet)
       for (RtcwWayOut& out : from.out) out.cost *= kDiveCost;
     if (from.wet) dive(from);
+    if (sh::Vec3f top = from.at; swims && !from.wet && rise(top) && top.z - from.at.z > kStep) {
+      wet = true;  // to the air, wherever there is some over him
+      from.out.push_back({stand(top), top.z - from.at.z, RtcwGait::kSwim});
+    }
     if (!brink && nears(from.at)) {
       for (RtcwWayOut& out : from.out) out.cost += kNearBrinkCost;
       brink = true;
@@ -539,6 +543,10 @@ const RtcwDoorPart* rtcw_way_leaf(const RtcwGameRules& r, const RtcwDoorPart& do
 void rtcw_way_forget(RtcwWays& ways, sh::Vec3f at, float within) {
   for (RtcwStand& s : ways.stands)
     if (s.felt && sh::length(s.at - at) < within) s.felt = false;
+}
+
+bool rtcw_way_air(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, sh::Vec3f at) {
+  return Feeler{r, ways, slot}.rise(at);
 }
 
 std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,

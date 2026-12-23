@@ -77,6 +77,9 @@ bool rtcw_tester_low_enough(const RtcwGameRules& r, int32_t slot, const RtcwTest
 // Whether to pull the trigger with the view at `view` (degrees).
 bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFoe& foe,
                         sh::Vec3f view);
+// Whether the gun in his hands is one that takes its time to come up to speed, and `who`, near and
+// hard to bring down, is worth keeping it there for, seen or not.
+bool rtcw_tester_spins(const RtcwGameRules& r, int32_t slot, int32_t who);
 // The charge nearest to the player in `slot` (a barrel, a tank) that brings down a wall nothing of
 // his can break, and in `at` where to shoot it; -1 when there is none.
 int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at);

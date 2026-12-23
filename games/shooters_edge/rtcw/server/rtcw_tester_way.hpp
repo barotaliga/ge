@@ -80,6 +80,8 @@ std::vector<RtcwWayPoint> rtcw_way_find(const RtcwGameRules& r, RtcwWays& ways, 
                                         sh::Vec3f lo, sh::Vec3f hi, int32_t trigger = -1);
 // Whether one who stands at `at` is in water to the waist, and so swims.
 bool rtcw_way_swims(const RtcwGameRules& r, ge::shooter::Vec3f at);
+// Whether one under water at `at` comes to air when he swims straight up.
+bool rtcw_way_air(const RtcwGameRules& r, RtcwWays& ways, int32_t slot, sh::Vec3f at);
 
 // The way to the nearest place none of `eyes` sees a player standing at, no dearer than `most`
 // units; empty when there is none.
