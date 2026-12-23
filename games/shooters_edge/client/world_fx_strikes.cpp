@@ -293,6 +293,10 @@ void strike_blast_mark(const FxScene& l, FxState& s, const gr::Blast& blast, con
   Struck f;
   if (!face_there(l.map->bsp.map, boom, on, f)) return;  // a mover keeps no crater
   if (f.surface == SurfaceClass::sky || f.surface == SurfaceClass::liquid) return;
+  // On the face itself: the blast goes off a little way out from it.
+  put(engine_point(f.on), h.strike.at);
+  engine_dir(f.normal, h.strike.normal);
+  for (int k = 0; k < 3; ++k) h.strike.dir[k] = -h.strike.normal[k];
   h.round = *h.strike.round;
   meet_face(l, s, f, true, boom, h);
   out.strikes.push_back(h);
