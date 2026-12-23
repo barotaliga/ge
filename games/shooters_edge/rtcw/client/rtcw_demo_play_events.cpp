@@ -363,6 +363,16 @@ void speak(DemoState& s, Play& p, const Entity& e, const float (&at)[3]) {
       p.time_ms + e.frame * kTenthMs + int32_t(double(e.client * kTenthMs) * either_way);
 }
 
+// Something the player's own move did, where the state `ps` has him.
+Happened own_happened(const Entity& who, const Player& ps) {
+  Happened h;
+  h.who = &who;
+  h.own = true;
+  h.scripted_gun = ps.gun_fx != 0;
+  std::copy_n(ps.origin, 3, h.at);
+  return h;
+}
+
 }  // namespace
 
 void take_entity_events(DemoState& s, Play& p, const Entity& e, const float (&at)[3]) {
@@ -400,48 +410,32 @@ void take_entity_events(DemoState& s, Play& p, const Entity& e, const float (&at
 }
 
 void take_own_events(DemoState& s, Play& p, const Player& ps) {
-  if (!p.own_read || p.own_client != ps.client || p.own_events > ps.event_sequence)
-    p.own_events = ps.event_sequence,
-    p.run_on = {};  // another's eyes, or the first look: nothing old
+  // Another's eyes, or the first look: nothing old is told.
+  if (!p.own_read || p.own_client != ps.client || p.own_events.answered > ps.event_sequence) {
+    p.own_events = {.answered = ps.event_sequence};
+    p.run_on = {};
+  }
   p.own_read = true;
   p.own_client = ps.client;
-  Happened h;
-  h.who = &p.own;
-  h.own = true;
-  h.scripted_gun = ps.gun_fx != 0;
-  std::copy_n(ps.origin, 3, h.at);
-  for (int32_t n = std::max(p.own_events, ps.event_sequence - kRing); n < ps.event_sequence; ++n) {
-    const auto slot = size_t(n & (kRing - 1));
-    h.event = event_of(p.release, ps.events[slot] & ~kCountBits);
-    h.parm = ps.event_parms[slot];
-    if (n < p.run_on.heard_to && p.run_on.heard[size_t(n % RunOn::kKept)] == h.event) continue;
+  Happened h = own_happened(p.own, ps);
+  ge::gen3::own_events_answered(p.own_events, ps, kCountBits, [&](int32_t event, int32_t parm) {
+    h.event = event_of(p.release, event);
+    h.parm = parm;
     take_happened(s, p, h);
-  }
-  p.own_events = ps.event_sequence;
+  });
 }
 
 void hear_own_ahead(DemoState& s, Play& p, const Player& ps) {
   if (!p.own_read || p.own_client != ps.client) return;  // nothing told yet to run on from
-  RunOn& run = p.run_on;
   Entity me = p.own;
   me.weapon = ps.weapon;
-  Happened h;
-  h.who = &me;
-  h.own = true;
-  h.scripted_gun = ps.gun_fx != 0;
+  Happened h = own_happened(me, ps);
   h.ahead_ms = ps.command_time;
-  std::copy_n(ps.origin, 3, h.at);
-  for (int32_t n = std::max(p.own_events, ps.event_sequence - kRing); n < ps.event_sequence; ++n) {
-    const auto slot = size_t(n & (kRing - 1));
-    h.event = event_of(p.release, ps.events[slot] & ~kCountBits);
-    h.parm = ps.event_parms[slot];
-    int32_t& heard = run.heard[size_t(n % RunOn::kKept)];
-    // The answer may put another event where a guess had one: that one is news.
-    if (n < run.heard_to && heard == h.event) continue;
-    heard = h.event;
+  ge::gen3::own_events_ahead(p.own_events, ps, kCountBits, [&](int32_t event, int32_t parm) {
+    h.event = event_of(p.release, event);
+    h.parm = parm;
     take_happened(s, p, h);
-  }
-  run.heard_to = std::max(run.heard_to, ps.event_sequence);
+  });
 }
 
 }  // namespace shooters_edge::client::rtcw_play

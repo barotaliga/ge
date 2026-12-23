@@ -5,6 +5,7 @@
 // ge:skill labs shooter
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 
+#include <algorithm>
 #include <vector>
 
 #include "shooters_edge/classic/content/profile.hpp"

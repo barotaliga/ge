@@ -25,7 +25,6 @@
 #pragma once
 
 #include <cstdint>
-#include <vector>
 
 #include "gen3/run_ahead.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
@@ -53,6 +52,9 @@ struct RtcwAheadGame {
   static ge::gen3::Path turn_path(const ge::classic::RtcwEntityState& e);
   static bool ready(const Ahead& p);
   static bool runs_on(const PlayerState& ps);
+  static bool takes(const Ahead& p, const ge::classic::RtcwEntityState& e, const PlayerState& ps,
+                    int32_t at_ms);
+  static void took(Ahead& p, const ge::classic::RtcwEntityState& e, PlayerState& ps);
   static void move(Ahead& p, const End& end, const Snap& snap, PlayerState& ps, Beside& keep,
                    const RtcwCommand& command);
 };
@@ -67,14 +69,12 @@ struct RtcwAhead : ge::gen3::RunAhead<RtcwAheadGame<kRelease>> {
   int32_t fixed_ms = 0;                   // its moves are cut into this; 0: whole
   bool silent = false, no_clips = false;  // the server's settings
   bool items = true;                      // what he walks over is taken before the server says so
-  std::vector<int32_t> taken;             // by the last step's guess: entity numbers
 };
 
 // One drawn frame of it (gen3's `run_ahead_step`).
 template <RtcwRelease kRelease>
 bool rtcw_ahead_step(RtcwAhead<kRelease>& p, const typename RtcwAheadGame<kRelease>::End& end,
                      double wall_s, ge::shooter::Vec3f& drawn) {
-  p.taken.clear();
   return ge::gen3::run_ahead_step<RtcwAheadGame<kRelease>>(p, end, wall_s, drawn);
 }
 

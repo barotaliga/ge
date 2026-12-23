@@ -227,6 +227,19 @@ void offer_dodge(Q2Server& s, int slot, sh::Vec3f start, sh::Vec3f forward, floa
   monster_dodge(s, l.mover, slot, sh::length(l.end - start), speed, l.end);
 }
 
+// What missile `m` is when `a`, one of ours, fired it: our speed, life, hit and blast; a grenade
+// keeps the lift and the scatter the game threw it with.
+void own_flight(const Q2Server& s, Q2Missile& m, const gc::OwnArm& a, const sh::ViewAxes& ax,
+                int quad) {
+  const bool lofted = grenade(m.kind);
+  m.velocity =
+      lofted ? m.velocity + ax.forward * (a.speed - gc::kQ2GrenadeSpeed) : ax.forward * a.speed;
+  m.dies_at = s.level_time + static_cast<double>(a.life_s);
+  m.radius_damage = static_cast<int>(a.splash) * quad;
+  m.damage = lofted ? m.radius_damage : static_cast<int>(a.damage) * quad;
+  m.radius = sq_own_blast_reach(a);
+}
+
 // A missile from `start` along the axes; the hand grenade's `speed` and `fuse` are its throw's.
 // The phalanx's `splash` is its ball's own (the first ball's ×4 under the quad, the second's not).
 void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f start,
@@ -291,6 +304,8 @@ void launch(Q2Server& s, int slot, SqShot kind, sh::Vec3f origin, sh::Vec3f star
       m->radius = gc::kQ2BfgRadius;
       break;
   }
+  if (const gc::OwnArm* a = s.worn_ours ? sq_own_arm(weapon) : nullptr)
+    own_flight(s, *m, *a, ax, quad);
   // The aim help's lead (a thrown grenade falls; the rest fly straight).
   const float fall = grenade(kind) ? float(s.cvars.find("sv_gravity")->number) : 0.0f;
   m->velocity = led_velocity(s, slot, weapon, start, m->velocity, fall, ax.forward);
@@ -439,7 +454,11 @@ void fire(Q2Server& s, int slot, int shots) {
     ax.forward = muzzle_aim(s, slot, start, ax.forward);
   const bool dm = deathmatch(s);
   const int quad = fight_multiplier(s, p);  // ×4 damage and kick (a pack's double damage ×2)
-  const int damage = (dm ? r.damage_dm : r.damage_sp) * quad;
+  const gc::OwnArm* ours = s.worn_ours ? sq_own_arm(w) : nullptr;
+  const int damage = (ours != nullptr ? static_cast<int>(ours->damage)
+                      : dm            ? r.damage_dm
+                                      : r.damage_sp) *
+                     quad;
   const int kick = r.kick * quad;
   // The shot's sound: in its muzzle flash (the light and the tails a client plays by the value),
   // or as a sound alone for a gun with none (a remix's own sound, the hand grenade's).
@@ -454,7 +473,11 @@ void fire(Q2Server& s, int slot, int shots) {
   stats_shot(s, slot, w, r.shot == SqShot::bullet ? shots : 1);
   switch (r.shot) {
     case SqShot::pellets:
-      if (w == int(SqWeapon::super_shotgun)) {
+      if (ours != nullptr) {  // one cone, its width a share of the way flown
+        const float wide = ours->spread * kRange;
+        for (int i = 0; i < ours->count; i++)
+          bullet(s, slot, origin, start, ax, wide, wide, damage, kick, w);
+      } else if (w == int(SqWeapon::super_shotgun)) {
         const bool fix = s.cvars.find("aimfix")->integer() != 0;
         for (const float turn : {-gc::kQ2SuperTurn, gc::kQ2SuperTurn}) {
           sh::ViewAxes half = sh::angle_vectors(p.view_angles + sh::Vec3f{0, turn, 0});

@@ -504,10 +504,11 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
 
 std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFiles& r) {
   const bool dressed = r.state.on && !r.mod_rules;
-  const std::string_view wear = !dressed             ? std::string_view()
-                                : r.arms != nullptr  ? r.arms->items
-                                : r.looks != nullptr ? r.looks->items
-                                                     : std::string_view();
+  const std::string_view wear = r.ours != nullptr && r.ours->worn ? ge::classic::kOwnThings
+                                : !dressed                        ? std::string_view()
+                                : r.arms != nullptr               ? r.arms->items
+                                : r.looks != nullptr              ? r.looks->items
+                                                                  : std::string_view();
   const std::string_view physics =
       r.state.on && r.physics != nullptr ? r.physics->physics : std::string_view();
   std::vector<std::pair<std::string, std::string>> out = {

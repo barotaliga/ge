@@ -7,10 +7,12 @@
 //   can join, and one of ours draws our models in their places (`own_weapons.hpp`,
 //   `own_items.hpp`) once the server info says `cr_items se`.
 // - **The numbers are the rows'** (`arsenal_by_row`): the played game's own firing code, which
-//   keeps its weapons' numbers in itself, steps aside for the code that reads the rows.
+//   keeps its weapons' numbers in itself, steps aside for the code that reads the rows. Rules that
+//   put on another game's weapons by name (`sv_wear`, Quake III Arena's) put on ours the same way
+//   (`worn`): their rows are theirs (q3/server/q3_worn_arms.hpp), made by `own_in_slot`.
 // - **No second game is needed**: nothing is read from another game's files, and no map is changed.
 //
-// ge:summary Our own weapons, ammunition, armour and health in the places of Quake's
+// ge:summary Our own weapons, ammunition, armour and health in the places of a classic game's
 // ge:keywords cr_items se own-remix own_remix own-arsenal arsenal_by_row own-weapons own-items
 // ge:keywords slot-mapping classic-remix base-game
 // ge:skill shooter classic
@@ -30,10 +32,9 @@ namespace shooters_edge::profiles {
 
 struct OwnRemix {
   std::string_view played;  // the content profile id whose rules play
-  Arsenal arsenal;
+  Arsenal arsenal;          // for rules that read their weapons and items from an arsenal's lines
+  bool worn = false;        // for rules that hold ours themselves, by name (`sv_wear se`)
 };
-
-#if SE_BUILT_Q1
 
 namespace own_detail {
 
@@ -59,7 +60,7 @@ constexpr Ammo ammo_of(ge::classic::OwnAmmoKind k) { return static_cast<Ammo>(k)
 static_assert(ammo_of(ge::classic::OwnAmmoKind::shells) == Ammo::shells &&
               ammo_of(ge::classic::OwnAmmoKind::cells) == Ammo::cells);
 
-// Quake's row `theirs` holding ours by `name`: our numbers, its slot and its names. (A name ours
+// A game's row `theirs` holding ours by `name`: our numbers, its slot and its names. (A name ours
 // has not does not compile.)
 consteval WeaponRow own_weapon(WeaponRow theirs, std::string_view name) {
   const ge::classic::OwnArm& a = *ge::classic::own_arm(name);
@@ -79,6 +80,20 @@ consteval WeaponRow own_weapon(WeaponRow theirs, std::string_view name) {
   return theirs;
 }
 
+// Ours by `name` in a game's weapon slot `slot`, nothing of it named: the game's own sounds, and
+// whatever model it has for the slot.
+consteval WeaponRow own_in_slot(int32_t slot, std::string_view name) {
+  return own_weapon({.slot = slot,
+                     .view = "-",
+                     .fire_sound = "-",
+                     .missile = "-",
+                     .land_sound = "-",
+                     .blast_sound = "-"},
+                    name);
+}
+
+#if SE_BUILT_Q1
+
 // Quake's armour `theirs` holding ours by `name`, each adding onto the one count.
 consteval ArmourRow own_plate(ArmourRow theirs, std::string_view name) {
   theirs.absorb = ge::classic::kOwnArmourShare;
@@ -95,7 +110,11 @@ consteval ItemLook own_healing(std::string_view setting, std::string_view name) 
   return {.setting = setting, .model = "-", .amount = h.points, .limit = h.limit};
 }
 
+#endif  // SE_BUILT_Q1
+
 }  // namespace own_detail
+
+#if SE_BUILT_Q1
 
 // Quake's eight slots, its three armours, its boxes and its health, ours in each.
 inline constexpr WeaponRow kQ1AsOwnWeapons[] = {
@@ -127,16 +146,30 @@ inline constexpr OwnRemix kQ1OwnRemix{"q1", {kQ1AsOwnWeapons, kQ1AsOwnArmour, kQ
 
 #endif  // SE_BUILT_Q1
 
+#if SE_BUILT_Q2
+inline constexpr OwnRemix kQ2OwnRemix{.played = "q2", .arsenal = {}, .worn = true};
+#endif
+#if SE_BUILT_Q3
+inline constexpr OwnRemix kQ3OwnRemix{.played = "q3", .arsenal = {}, .worn = true};
+#endif
+
 // Ours in the rules of the game `played`; null where they have no place for ours yet.
 constexpr const OwnRemix* own_remix([[maybe_unused]] std::string_view played) {
 #if SE_BUILT_Q1
   if (played == kQ1OwnRemix.played) return &kQ1OwnRemix;
+#endif
+#if SE_BUILT_Q2
+  if (played == kQ2OwnRemix.played) return &kQ2OwnRemix;
+#endif
+#if SE_BUILT_Q3
+  if (played == kQ3OwnRemix.played) return &kQ3OwnRemix;
 #endif
   return nullptr;
 }
 
 // The server's lines that put `own` in its rules.
 inline std::vector<std::string> own_remix_lines(const OwnRemix& own) {
+  if (own.worn) return {"set sv_wear \"" + std::string(ge::classic::kOwnThings) + "\""};
   std::vector<std::string> lines = arsenal_lines(own.arsenal);
   lines.emplace_back("set arsenal_by_row 1");
   return lines;

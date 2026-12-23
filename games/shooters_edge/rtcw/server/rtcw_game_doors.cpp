@@ -7,6 +7,7 @@
 // ge:test tests/rtcw_game_doors_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 
 #include "gen3/angles.hpp"

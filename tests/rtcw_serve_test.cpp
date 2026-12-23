@@ -11,6 +11,7 @@
 // ge:keywords test rtcw serve served-match rules spawn-spot brush-model team spectator walk
 // ge:keywords native-link sv-protocol
 // ge:skill net shooter testing
+#include <algorithm>
 #include <cmath>
 #include <deque>
 #include <memory>

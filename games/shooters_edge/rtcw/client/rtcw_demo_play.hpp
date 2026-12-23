@@ -44,6 +44,7 @@
 
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/join_greeting.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_eye.hpp"
 #include "shooters_edge/rtcw/client/rtcw_frame_fog.hpp"
@@ -82,8 +83,9 @@ struct RtcwPlayMap {
 };
 // The map last read. A playback takes it on with its next snapshot.
 void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map);
-// The message of the day of the server that last began level `map`; empty: none, or another level.
-std::string rtcw_play_greeting(std::string_view map);
+// What the server that last began level `map` says of itself (client/join_greeting.hpp), its
+// message of the day with its colour marks, which the loading page draws; nothing: another level.
+JoinGreeting rtcw_play_greeting(std::string_view map);
 // The player begins the level that waits (`RtcwDemoView::waits`): its picture comes up over three
 // seconds from the next snapshot on. On a playback of a recording nobody is asked.
 void rtcw_play_starts();

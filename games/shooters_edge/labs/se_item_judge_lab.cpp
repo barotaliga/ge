@@ -343,7 +343,7 @@ const gl::LabSpec kSpec{
     "Is anything in our armour and health taken from a game's own? (For the judge alone.)",
     {{"base", "", "an install (the folder holding the game's own); empty: ours in both rows"},
      {"content", "q1", "whose files: q1, q2 or q3"},
-     {"items", "vitals", "our set (r_item_models)"},
+     {"items", "vitals", "our set (content/models/<name>)"},
      {"light", "1.6", "how much brighter than its picture each is drawn"}},
     "off",  // no smoke run: private pictures for a judge; the items' own test holds their numbers
     run,
