@@ -7,6 +7,7 @@
 // by the guards that read the static world), but not while it is waited for. A walk onto a moving
 // platform from off it boards it (`board_free`); a walk across its top, a jump, or a plat does not.
 // A lift parked up over the pool floor it is boarded from is in a swimmer's way (`swim_waits`).
+// One waiting at a raised lift's foot steps back for a player under it (`let_out`).
 //
 // ge:summary Tests for the pilot's door check: sunk doors walked over and jumped from
 // ge:keywords test pilot door leaf sunk jump drop take-off leaf_in_way mover_in_way trap lift rises
@@ -17,8 +18,10 @@
 
 #include <initializer_list>
 #include <utility>
+#include <vector>
 
 #include "check.hpp"
+#include "shooter/brush_hull.hpp"
 
 namespace {
 
@@ -415,4 +418,154 @@ TEST(past_the_node_in_an_open_doorway_he_is_on_the_next_link) {
   d.g.nodes[1].ride = 0;  // a lift's: ridden, not walked through
   d.s.origin = {44, 0, 24};
   CHECK(!pp::nearer_on(d.p, d.s));
+}
+
+// ware1's plat, 56 by 64: keys held until he stood at its middle, his run took him off it.
+TEST(a_riders_run_at_the_middle_carries_him_there_with_the_keys_let_go) {
+  sb::PilotSense s;
+  s.origin = {0, 0, 24};
+  s.velocity = {200, 0, 0};
+  CHECK(pp::coasts_to(s, {30, 0, 24}, 30));
+  CHECK(!pp::coasts_to(s, {60, 0, 24}, 60));   // too far to coast
+  CHECK(!pp::coasts_to(s, {-30, 0, 24}, 30));  // running away from it
+  s.velocity = {};
+  CHECK(!pp::coasts_to(s, {30, 0, 24}, 30));
+  CHECK(pp::coasts_to(s, {0, 0, 24}, 0));
+}
+
+// jail1's flooded corridor: out of the water onto the floor beside the node, he is past it; turned
+// back for its point he ran into the water again.
+TEST(a_floor_hung_half_way_on_the_one_under_it_is_over_him_and_one_at_rest_is_not) {
+  // bunk1's crusher floor over the pit it fills: raised at rest, 120 down. Come down on a partner
+  // in the pit it stops on him; standing still there it is no lift at rest, and he gets out.
+  static const ge::shooter::BrushModel kModel{};
+  sb::NavMover rest;
+  rest.ent = 9;
+  rest.model = &kModel;
+  rest.absmin = {264, -1016, -128};
+  rest.absmax = {376, -904, 0};
+  rest.travel = {0, 0, -120};
+  sb::NavGraph g;
+  g.movers = {rest};
+  sb::Pilot p;
+  p.g = &g;
+  p.set.under_plat = true;
+  sb::PilotSense s;
+  s.origin = {368, -1008, -112};
+  s.onground = true;
+  sb::NavMover now = rest;
+  s.movers = {&now, 1};
+  CHECK(pp::over_him(p, s, 0) == nullptr);  // raised: nothing on its way
+  now.absmin.z -= 60;
+  now.absmax.z -= 60;
+  CHECK(pp::over_him(p, s, 0) == g.movers.data());  // held on him, never seen to move since
+}
+
+TEST(afloat_under_a_rim_too_high_to_climb_his_plan_starts_in_the_water) {
+  // e1m4's well: the water's top 50 under the floor round it, the nearest node that floor's.
+  namespace sh = ge::shooter;
+  sh::Brush rim;
+  rim.planes = {{{1, 0, 0}, 128},  {{-1, 0, 0}, 128}, {{0, 1, 0}, 0},
+                {{0, -1, 0}, 128}, {{0, 0, 1}, 0},    {{0, 0, -1}, 256}};
+  const std::vector<sh::Brush> brushes{rim};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-128, -128, -256};
+  world.solids[0].maxs = {128, 0, 0};
+  world.count = 1;
+
+  sb::NavGraph g;
+  g.nodes.resize(3);
+  g.nodes[0].origin = {0, -18, 24};  // on the rim
+  g.nodes[1].origin = {0, 40, -56};  // in the well
+  g.nodes[2].origin = {0, 50, -36};  // nearer, but no way leaves it
+  g.nodes[1].swim = g.nodes[2].swim = true;
+  g.nodes[0].links = g.nodes[1].links = 1;
+  sb::Pilot p;
+  p.g = &g;
+  sb::PilotSense s;
+  s.world = &world;
+  s.origin = {0, 20, -26};
+  s.waterlevel = 2;
+  CHECK(pp::from_the_water(p, s, 0) == 1);
+  s.origin.z = -10;  // the rim in reach of a jump out
+  CHECK(pp::from_the_water(p, s, 0) == 0);
+  s.origin.z = -26;
+  s.waterlevel = 0;  // falling past it, no water
+  CHECK(pp::from_the_water(p, s, 0) == 0);
+}
+
+TEST(waiting_at_a_raised_lift_he_steps_back_for_a_player_under_it) {
+  // command's lift: the leader stood in the pit's one way out, and his helpers under the lift held
+  // it up for good.
+  namespace sh = ge::shooter;
+  sh::Brush floor;
+  floor.planes = {{{1, 0, 0}, 512},  {{-1, 0, 0}, 512}, {{0, 1, 0}, 512},
+                  {{0, -1, 0}, 512}, {{0, 0, 1}, 0},    {{0, 0, -1}, 64}};
+  const std::vector<sh::Brush> brushes{floor};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-512, -512, -64};
+  world.solids[0].maxs = {512, 512, 0};
+  world.count = 1;
+
+  sb::NavGraph g;
+  sb::NavMover lift;
+  lift.ent = 5;
+  static const sh::BrushModel kModel{};
+  lift.model = &kModel;
+  lift.absmin = {-64, -64, 0};
+  lift.absmax = {64, 64, 8};
+  lift.stops.resize(1);
+  g.movers.push_back(lift);
+  sb::Pilot p;
+  p.g = &g;
+  sb::NavMover now = lift;
+  now.absmin.z += 256;
+  now.absmax.z += 256;
+  sb::PilotSense s;
+  s.world = &world;
+  s.movers = {&now, 1};
+  s.onground = true;
+  s.origin = {96, 0, 24};
+  const sb::OtherBox under[1] = {{{40, 0, 24}, {}}};
+  pp::Want w;
+  CHECK(!pp::let_out(p, s, 5, w));  // no one under it
+  s.others = under;
+  p.yaw = 180;  // facing the lift
+  CHECK(pp::let_out(p, s, 5, w) && w.forward < -0.9f);
+  // A hollow one, its frame down to the floor while it is up (e3m7's): he is under its top.
+  now.absmin.z = 1;
+  now.absmax.z = 160;
+  sb::NavMover& at_rest = g.movers[0];
+  at_rest.absmin.z = -159;
+  at_rest.absmax.z = 0;
+  CHECK(pp::let_out(p, s, 5, w));
+  at_rest = lift;
+  now.absmin.z = 256;
+  now.absmax.z = 264;
+  s.origin.x = 140;  // clear already
+  CHECK(!pp::let_out(p, s, 5, w));
+  s.origin.x = 96;
+  now = lift;  // down: they ride it
+  CHECK(!pp::let_out(p, s, 5, w));
+}
+
+TEST(climbed_out_of_the_water_beside_the_node_he_is_past_it) {
+  Doorway d;
+  d.g.links[0].mover = -1;
+  d.g.nodes[0].swim = true;
+  d.s.origin = {32, 26, 24};
+  CHECK(pp::passed(d.p, d.s, 0));
+  d.s.waterlevel = 1;  // still in it
+  CHECK(!pp::passed(d.p, d.s, 0));
+  d.s.waterlevel = 0;
+  d.g.nodes[0].swim = false;  // a walk along the floor goes to its point as ever
+  CHECK(!pp::passed(d.p, d.s, 0));
 }

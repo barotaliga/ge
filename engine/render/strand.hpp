@@ -14,6 +14,7 @@
 // ge:summary Trails as one thread of gas: the looks (rocket, grenade, plasma, nail...) and the node
 // ge:keywords render strand trail rocket-trail smoke-trail grenade plasma blaster nail rail vapour
 // ge:keywords contrail wisp barrel-smoke bubbles strand_looks strand_look strand-node
+// ge:keywords fuse fizz burning-fuse pipe-bomb
 // ge:skill render
 // ge:test tests/render_strand_test.cpp
 #pragma once
@@ -45,9 +46,14 @@ struct StrandLook {
   float coil_m = 0;           // a bright line wound round the thread, out to this; 0 none
   float coil_turn_m = 0.4f;   // a turn of it, along the thread
   uint32_t bubbles = 2;       // left a node under water, one ball each
+  uint32_t fizz = 0;  // sparks spat from the thing itself as long as it is laid, never under
+                      // water; at most kStrandFizz, in the glow's own colour
+  float rest_s = 0;   // > 0: a thing lying still leaves a node this often, and smokes on
 };
+inline constexpr uint32_t kStrandFizz = 14;
 
-// Every look: rocket, grenade, plasma, bolt, nail, pellet, rail, ember, wisp, venom, void, fire.
+// Every look: rocket, grenade, plasma, bolt, nail, pellet, rail, ember, wisp, venom, void, fire,
+// fuse.
 std::span<const StrandLook> strand_looks();
 const StrandLook* strand_look(std::string_view id);  // null when there is none
 

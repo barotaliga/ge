@@ -60,6 +60,9 @@ struct UnitOptions {
   uint32_t seed = 1;
   bool god = true;
   bool plan = false;  // keep his changes of plan
+  // Every member's line five times a second, added to the end of this file (empty: none): the map,
+  // the time, the member (0 is him), where he is and how he moves, his keys, and his pilot's why.
+  std::string frames;
   // The 100% run (way_through.hpp): every monster he can reach and every secret before the exit;
   // the last quarter of `map_seconds` is for the way out.
   bool complete = false;
@@ -127,6 +130,7 @@ struct UnitMap {
   // use it, and the plans a helper left an item to him.
   double leader_healed = 0, helper_heal_needed = 0, helper_armour_needed = 0;
   int64_t helper_left_items = 0;
+  int64_t lava_kills = 0;           // new starts a god burning in lava was given (kBurned_s)
   int64_t helper_strand_kills = 0;  // new starts a stranded helper asked for (party_stranded)
   int64_t helper_door_steps = 0;    // times a helper stepped out of an open door's field
   int64_t lift_holds = 0;  // a member's frames held back from a lift a mate had the turn at

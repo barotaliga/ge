@@ -6,6 +6,7 @@
 //
 // ge:summary Tests for the water body an eye is under: water's leaves only, never lava or slime
 // ge:keywords test brush bsp liquids eye_water_body under-water snell-window lava slime eye-in
+// ge:keywords air_tops lid_air mover_lids lava-air smoke-through-floor
 // ge:keywords pool_in_view mirror-pick move_liquids moving-pool func_water rising-lava
 // ge:skill brush testing
 #include <algorithm>
@@ -13,16 +14,20 @@
 #include <cstdint>
 #include <cstring>
 #include <optional>
+#include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_liquids.hpp"
+#include "brush/app/bsp_pool_air.hpp"
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "render/fog.hpp"
+#include "render/lava_air.hpp"
 #include "render/view.hpp"
 #include "water/optics.hpp"
 
@@ -200,6 +205,74 @@ TEST(a_hazes_cover_stands_only_as_high_as_the_room_over_its_liquid) {
   CHECK_MSG(held > 0, "no haze under the hall's ceiling at all");
 }
 
+// The pit's leaf made lava, and a pool whose box reaches well past it, its top at `level`.
+ba::LiquidPatch lava_in_the_pit(ba::Scene& s, double level) {
+  const float p[3] = {320, -536, -16};
+  s.map.leaves[br::leaf_at(s.map, p)].contents = -5;
+  ba::LiquidPatch patch;
+  patch.kind = ba::kLava;
+  patch.level = level;
+  patch.box[0] = 2, patch.box[1] = -19, patch.box[2] = 14, patch.box[3] = -8;
+  return patch;
+}
+
+// The cell of `t` an engine place (x, z) lies in.
+size_t top_at(const ba::AirTops& t, const ba::LiquidPatch& p, double x, double z) {
+  const int i = int((x - p.box[0]) / (p.box[2] - p.box[0]) * t.nx);
+  const int j = int((z - p.box[1]) / (p.box[3] - p.box[1]) * t.nz);
+  return size_t(j) * size_t(t.nx) + size_t(i);
+}
+
+TEST(the_smoke_over_a_lava_stands_to_the_ceiling_over_it_and_nowhere_off_it) {
+  ba::Scene s = fixture_scene();
+  const ba::LiquidPatch patch = lava_in_the_pit(s, 0);
+  const ba::AirTops t = ba::air_tops(s.map, patch);
+  CHECK(t.nx > 0 && t.nz > 0 && t.cells.size() == size_t(t.nx) * size_t(t.nz));
+  // The room over the pit, stepped up to its ceiling as an independent measure.
+  double room = 0.02;
+  while (room < 20 && ba::cell_of(s.map, kEye[0], room, kEye[2]) != br::Cell::solid) room += 0.01;
+  const int stands = t.cells[top_at(t, patch, kEye[0], kEye[2])];
+  const int want = ba::air_top_cell(room);
+  CHECK_MSG(std::abs(stands - want) <= 1, "the smoke stands " + std::to_string(stands) +
+                                              " steps under a ceiling at " + std::to_string(want));
+  CHECK_MSG(t.cells[top_at(t, patch, 2.2, -8.2)] == 0, "smoke off the lava");
+  CHECK(ba::air_top_cell(ge::render::kAirTop) == ge::render::kAirOpen);
+  CHECK(ba::air_top_cell(-1) == 0 && ba::air_top_cell(0.51) == 10);
+}
+
+TEST(the_smoke_stays_under_a_bridge_brought_out_over_its_lava) {
+  // A slab 1 m over the melt across the pit's middle, 0.4 m thick.
+  ba::Scene s = fixture_scene();
+  const ba::LiquidPatch patch = lava_in_the_pit(s, 0);
+  br::Model slab{};
+  slab.mins[0] = 300, slab.mins[1] = -1000, slab.mins[2] = 40;
+  slab.maxs[0] = 340, slab.maxs[1] = 1000, slab.maxs[2] = 56;
+  s.map.models.push_back(slab);
+  ba::Mover bridge;
+  bridge.model = uint32_t(s.map.models.size()) - 1;
+  ba::AirTops t = ba::air_tops(s.map, patch);
+  std::vector<ba::LidBox> lids;
+  const auto stands = [&](const ba::LiquidPatch& p) {
+    ba::mover_lids(s.map, std::span<const ba::Mover>(&bridge, 1), lids);
+    const bool changed = ba::lid_air(p, lids, t);
+    return std::pair{changed, int(t.stands()[top_at(t, p, kEye[0], kEye[2])])};
+  };
+  CHECK(stands(patch) == std::pair(true, 20));  // under it, no higher than its underside
+  const size_t beside = top_at(t, patch, 6.5, kEye[2]);
+  CHECK(t.stands()[beside] == t.cells[beside]);  // clear of it, untouched
+  bridge.offset[1] = -1.2f;                      // down into the melt: none where it stands
+  CHECK(stands(patch).second == 0);
+  bridge.offset[1] = 0, bridge.offset[0] = -20;  // back into the wall
+  const int open = t.cells[top_at(t, patch, kEye[0], kEye[2])];
+  CHECK(open > 20 && stands(patch) == std::pair(true, open));
+  CHECK(stands(patch) == std::pair(false, open));  // nothing moved: nothing to hand on
+  // A lava that is itself a model (a pool a map raises) is no lid over itself.
+  bridge.offset[0] = 0;
+  ba::LiquidPatch own = patch;
+  own.model = bridge.model;
+  CHECK(stands(own) == std::pair(false, open));
+}
+
 TEST(a_haze_stays_under_a_grate_no_brush_makes_solid) {
   // q3dm15: a floor grate 0.4 m over the lava, its faces lit and see-through, nothing solid: the
   // haze stood on it as a glowing cloud.
@@ -260,7 +333,7 @@ TEST(a_third_family_maps_water_is_clear_and_its_slime_bright_green) {
 
 // Two rectangles of one pool and a third of another level, each with its own share of sky.
 TEST(one_pools_rectangles_share_one_light) {
-  ba::LiquidWorld lw{ge::water::World(ge::wind::Field{}), {}, {}, {}, {}, {}, {0, 0, 0}, 0, 0};
+  ba::LiquidWorld lw;
   const auto add = [&](double level, double x0, double x1, double open, double light) {
     ba::LiquidPatch p;
     p.kind = ba::kSlime;

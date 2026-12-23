@@ -19,6 +19,13 @@
 //   round of all: fist-sized lumps torn out of a wide broken bowl, cracks running far past it, and
 //   the soot blown out round it in rays, thickest at the rim, so the broken inside shows paler than
 //   the burnt wall. It takes the place of a painted scorch.
+// - A SAW'S BLADE (`round.saw`, `StrikeRound::cut_m`) is held, not thrown: a strike every tenth of
+// a
+//   second while its teeth touch, `dir` the way they travel along the surface. It throws everything
+//   that way, in the blade's own plane, each strike's share let go over the tenth until the next,
+//   so strikes in a row are one steady stream. Its mark is a straight cut; a strike close to the
+//   last one's cut keeps that cut hot and deepens it (`strike_same_cut`) and leaves no mark of its
+//   own.
 // - UNDER WATER (`Strike::wet`) nothing sparks and no powder hangs: the chips sink slowly, a little
 //   silt drifts, and the hole is clean.
 //
@@ -34,6 +41,7 @@
 // ge:keywords material
 // ge:keywords stuck-nail chips sparks powder underwater strike_record strike_flight strike_surfaces
 // ge:keywords blast scorch soot strike_blast rocket grenade
+// ge:keywords saw chainsaw blade grinder cut gouge score sparks-fan sawdust strike_same_cut
 // ge:skill render
 // ge:test tests/render_strike_test.cpp
 #pragma once
@@ -83,10 +91,12 @@ struct StrikeRound {
   float glow[3] = {1, 0.45f, 0.12f};  // the molten pool's own colour while fresh (melt)
   float glow_keys = 0;                // its brightness, whites the eye is adapted to
   float soot = 0;                     // a blast's: how black it burns the wall round it, 0..1
+  float cut_m = 0;                    // > 0 a blade held to it: half the length of its cut, m
 };
 // "round.pellet", "round.bullet", "round.nail", "round.spike" (a heavy nail), "round.slug" (a
 // rail's), "round.plasma", "round.bolt" (a blaster's), "round.great" (the great energy ball's),
-// "round.blast" (a rocket's or a grenade's: `strike_blast` sizes it).
+// "round.blast" (a rocket's or a grenade's: `strike_blast` sizes it), "round.saw" (a power saw's
+// blade held to it, a strike every 0.1 s).
 std::span<const StrikeRound> strike_rounds();
 const StrikeRound* strike_round(std::string_view id);
 
@@ -124,14 +134,15 @@ struct GpuStrike {
   uint32_t seed;
   float wall[3];
   uint32_t kind;  // StrikeBreak in bits 0..3; bit 4 wet; bit 5 molten (energy);
-                  // bits 8..15 a blast's soot
+                  // bit 6 a blade's cut; bit 7 its mark is an earlier strike's; bits 8..15 a
+                  // blast's soot
   float light[3];
   float fresh;
   float floor_y;
   float nail_m;  // 0: none stands here
   float heat_k;
   float heat_s;
-  float glow[3];  // times its whites
+  float glow[3];  // times its whites; a blade's: when it last cut here (as `born`), its strikes
   float depth;    // m
   float chips, sparks, powder, speed;
   float chip_m;
@@ -145,9 +156,14 @@ static_assert(sizeof(GpuStrike) == 160);
 
 inline constexpr uint32_t kStrikeSootAt = 8;
 inline constexpr uint32_t kStrikeWet = 1u << 4, kStrikeMolten = 1u << 5;
+inline constexpr uint32_t kStrikeCut = 1u << 6, kStrikeCutHeld = 1u << 7;
 
 // The hit as the GPU keeps it; `epoch` the pass's clock's zero.
 GpuStrike strike_record(const Strike& s, double epoch);
+
+// Whether the blade of `now` still stands in the cut `mark` left: the same way over the same face,
+// within a finger of its line and half its length of its middle.
+bool strike_same_cut(const GpuStrike& mark, const GpuStrike& now);
 
 // Whether anything of the crater of `g` can be on the screen of the camera `m` at `eye` (world m):
 // not behind the eye or off to its side, not seen from behind its wall, not under a pixel (`pixel`:
@@ -167,6 +183,8 @@ inline constexpr float kStrikeApron = 2.6f, kStrikeBlastApron = 3.6f;
 
 // The most a strike throws of each (the shader draws no more).
 inline constexpr uint32_t kStrikeChips = 14, kStrikeSparks = 14;
+// A blade on metal throws nothing else, and all it throws are sparks.
+inline constexpr uint32_t kStrikeSawSparks = 58;
 
 // Where a piece thrown from `p0` at `v` is `age` s later: it falls at `gravity`, hops off the floor
 // `floor_y` at `bounce` of its speed twice at most, then lies there. Into `p`; true while it moves.

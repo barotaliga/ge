@@ -111,13 +111,14 @@ void run(gl::Lab& lab) {
   };
 
   for (const double sun : {-0.05, 0.6})
-    for (const char* n : {"orb.plasma", "orb.bolt", "orb.cannon", "orb.spit"}) {
+    for (const char* n : {"orb.plasma", "orb.bolt", "orb.cannon", "orb.spit", "orb.fire"}) {
       const std::string id = n;
       const double back = id == "orb.cannon" ? 2.2 : 0.8;
       gr::FrameView v = es::eye_at(m, 1.6, 134 - back, 0, sun, 0, 0);
       take({{.look = n,
              .trail = id == "orb.bolt"     ? "strand.bolt"
                       : id == "orb.plasma" ? "strand.plasma"
+                      : id == "orb.fire"   ? "strand.fire"
                                            : nullptr,
              .from = {m - 12.4, 1.55, 134},
              .v = {25, 0, 0}}},
@@ -125,7 +126,7 @@ void run(gl::Lab& lab) {
     }
   show("looks", "EVERY BALL", "Each passing close by, at night and by day.",
        "a white heart in a coloured body of crawling veins with arcs past its edge; the bolt long",
-       4);
+       5);
 
   std::vector<Shot> stream;
   stream.reserve(20);

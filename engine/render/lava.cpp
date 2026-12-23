@@ -422,6 +422,7 @@ void prepare_lava(gpu::Device& device, Lava& lava, const FrameView& view,
       write_lake(device, l, l.warm, 0, kWarmStep, 0, 0);
     }
     const double ahead = std::clamp(view.time_s - l.epoch - l.lake.t, 0.0, water::kRaftStep);
+    l.ahead = ahead;
     std::vector<LavaGpuBlob> blobs;
     for (LavaPool& p : pools)
       if (p.lake == static_cast<int>(at)) gather_blobs(l, view, l.lake.t + ahead, p, blobs);
@@ -432,9 +433,10 @@ void prepare_lava(gpu::Device& device, Lava& lava, const FrameView& view,
 }
 
 void encode_lava_maps(const Lava& lava, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
-                      wgpu::CommandEncoder& encoder) {
+                      wgpu::CommandEncoder& encoder,
+                      const std::function<void(wgpu::ComputePassEncoder&)>& after) {
   const auto due = [](const Lava::Lake& l) { return l.wanted && (l.cold || l.steps > 0); };
-  if (std::none_of(lava.lakes.begin(), lava.lakes.end(), due)) {
+  if (!after && std::none_of(lava.lakes.begin(), lava.lakes.end(), due)) {
     rec.idle(encoder, "lava.maps");
     return;
   }
@@ -458,6 +460,7 @@ void encode_lava_maps(const Lava& lava, const gpu::PipelineSet& pipelines, Frame
     l.steps = 0;
     l.cold = false;
   }
+  if (after) after(pass);
   pass.End();
 }
 
