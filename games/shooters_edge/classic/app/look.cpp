@@ -300,10 +300,9 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
                                              : 0;
     base.raytrace_rays = std::clamp(int(picture.raytrace_rays), 1, 8);
     base.raytrace_half = picture.raytrace_half > 0.5;
-    // r_living: the lamps' own light, shown against the frame's white as brightly as the painted
-    // light is. Rays keep the light they were made for.
-    base.living = picture.living > 0.5 && base.raytrace == 0;
-    // How bright is the map's to say, or r_living_bright's (client/world_living.hpp).
+    // The lamps' own light (r_living), shown against the frame's white as brightly as the painted
+    // light is. Whether it lights a map, and how brightly, is the map's to say where the player did
+    // not (client/world_living.hpp).
     base.living_bright = kLivingWhite * light_scale(picture);
   }
   return base;

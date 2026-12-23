@@ -621,6 +621,24 @@ in them did work the picture never showed:
   light's shadow is now looked up first: where it is none, only a volume with a share of the sky's
   light still looks up.
 
+- **The bloom's tent.** Bringing a level up took nine bilinear reads a texel; the same sum is four,
+  two an axis, each pair of texels read between them by their weights. On an M3 Max at 2560x1440:
+  0.202 to 0.195 ms in Quake's demo1, 0.209 to 0.198 in Quake III's four. Tried and left out: the
+  downsample's 13 reads shared across a workgroup (2.8 a texel through workgroup memory and a
+  barrier), 0.04 ms slower there.
+- **The cloud's shadow in the air, near only.** `sky.shafts` walked each of 128 x 72 rays 20 km out
+  in every frame, though most views of a walled level show no sky and nothing past a few hundred
+  metres. A game that knows so says how far its air is read (`FrameView::air_reach_m`): at 488 m or
+  less 5 of the 32 slices are walked, and the picture is the same bit for bit. With every frame so,
+  on the same Mac: 0.149 to 0.028 ms and 245 to 252 fps in Quake's demo1, 0.205 to 0.033 and 251 to
+  260 in Quake III's four (medians of four runs).
+- **The clouds' domes while no sky shows.** The first frame with sky in it baked the clouds' noise and
+  marched every dome whole, and so did each frame the sky came back in after 3 s: Quake's demo1 at
+  r_quality 10 on the same Mac holds one frame for 50 ms, and its 1% low is 64 fps, 114 with no
+  cloud. The key that
+  stands now serves for a minute and fades to the next one, marched a slice a frame;
+  `encode_clouds_ahead` makes the first in the frames before the sky comes. Kept alone, the sky's
+  return took 17.3 to 9.6 ms; the first sight waits for the games' call.
 - **The water as one simulated sheet** (M128, `docs/water.md` § The living sheet), which replaced the
   waves summed by every pixel and the wakes' maps above. On an M3 Max at 2560x1440, the median GPU
   time of a frame, two runs each: Quake's e1m2 at `r_quality` 10 from 7.80 to 7.62 ms and 7.69 to

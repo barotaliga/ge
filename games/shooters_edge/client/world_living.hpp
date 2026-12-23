@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_living_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <future>
 #include <memory>
 #include <optional>
@@ -21,6 +22,7 @@
 #include "shooters_edge/client/files.hpp"
 
 namespace ge::classic::look {
+enum class Look : uint8_t;
 struct Picture;
 }  // namespace ge::classic::look
 
@@ -39,6 +41,12 @@ struct LivingLook {
 // lamps learn it from the painted light; and those maps are painted with more light in the dark
 // than lamps leave there, so the eye opens for it.
 LivingLook living_look(ge::brush::Family family, const ge::classic::look::Picture& picture);
+// Whether `map` is lit so where the world is drawn in `look` (the picture's may have changed under
+// it): only in the modern look and never under r_raytrace (rays keep the light they were made
+// for); there as r_living says, and where the player never set
+// it (-1), in every map but a version 47 one, whose light has not been held to it yet.
+bool living_wanted(ge::classic::look::Look look, const ge::brush::Map& map,
+                   const ge::classic::look::Picture& picture);
 
 struct Living {
   // A 46 map's (living_materials), a 38 map's (living_skies). Read by `job`, so it stands before
@@ -46,7 +54,8 @@ struct Living {
   std::optional<ge::brush::MaterialLights> lights;
   std::future<std::shared_ptr<const ge::brush::LivingLight>> job;  // reads the scene until it ends
   double mood = -1;    // the r_living_mood the light (or the job) was asked for at; -1 none
-  bool unlit = false;  // the map has no lamp the light can be made from, said once
+  bool unlit = false;  // no lamp the light can be made from, or no making it here: said once
+  bool asked = false;  // this frame wants it, ready or not: its pipelines are made (kLooksLiving)
 };
 
 // What lights `scene`'s map: every lamp with its light style, the textures' mean colours, its sky.
@@ -62,11 +71,13 @@ ge::brush::MaterialLights living_skies(const ge::brush::Map& map,
                                        std::span<const ge::brush::MapPicture> pictures,
                                        std::span<const uint8_t> palette);
 
-// The work begun, when the map can be lit so. `scene` stands still until it is taken.
+// The work begun, when the map can be lit so. `scene` stands still until it is taken. Work that
+// fails (no thread, no memory) leaves the map its painted light.
 void start_living(Living& living, const ge::brush::app::Scene& scene, const LivingLook& look);
-// A frame's part: the work begun when `options` ask for it and it was not (or for another mood),
-// the light handed to `bsp` once it is ready, and the old light's passes taken off `options`
-// while it lights the map, which `look` says how brightly to show.
+// A frame's part: the work begun when `options.living` asks for it and it was not (or for another
+// mood), the light handed to `bsp` once it is ready, and the old light's passes taken off `options`
+// while it lights the map, which `look` says how brightly to show. Until it does `options.living`
+// is put off, so the walls and the figures alike have the painted light with all its shadows.
 void step_living(ge::gpu::Device& device, Living& living, ge::brush::app::BspDraw& bsp,
                  const ge::brush::app::Scene& scene, const LivingLook& look,
                  ge::brush::app::Options& options);
