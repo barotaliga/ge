@@ -77,14 +77,19 @@ std::vector<std::string> picture_tries(std::string_view name) {
   return tries;
 }
 
-// The file `at`'s bytes read as the kind of picture its name ends in; a picture with no texels,
-// or none (with `fault`), when they do not read.
+// How the game of `files` lays out a `.tga`'s rows (profile.hpp's `tga_from_bottom`).
+assets::TgaRows tga_rows(const SearchPath& files) {
+  return files.tga_from_bottom ? assets::TgaRows::from_bottom : assets::TgaRows::as_said;
+}
+
+// The file `at`'s bytes read as the kind of picture its name ends in (a `.tga` by `rows`); a
+// picture with no texels, or none (with `fault`), when they do not read.
 std::optional<assets::Image> decode_picture(const std::string& at, std::span<const uint8_t> bytes,
-                                            std::string* fault) {
+                                            assets::TgaRows rows, std::string* fault) {
   const std::string ext = folded(std::string_view(at).substr(at.size() - 4));
   std::optional<assets::Image> img;
   if (ext == ".tga") {
-    img = assets::decode_tga(bytes, fault);
+    img = assets::decode_tga(bytes, fault, rows);
   } else if (ext == ".jpg") {
     img = brush::decode_jpeg(bytes, fault);
   } else if (ext == ".png") {
@@ -127,11 +132,12 @@ std::vector<std::optional<assets::Image>> open_pictures(const SearchPath& files,
   }
   std::vector<std::optional<assets::Image>> out(names.size());
   std::vector<uint8_t> refused(names.size(), 0);
+  const assets::TgaRows rows = tga_rows(files);
   core::parallel_bands(names.size(), [&](size_t begin, size_t end) {
     for (size_t i = begin; i < end; ++i) {
       if (found[i].bytes.empty()) continue;
       std::string fault;
-      std::optional<assets::Image> img = decode_picture(found[i].at, found[i].bytes, &fault);
+      std::optional<assets::Image> img = decode_picture(found[i].at, found[i].bytes, rows, &fault);
       if (has_texels(img))
         out[i] = std::move(img);
       else
@@ -155,7 +161,7 @@ std::optional<assets::Image> open_picture(const SearchPath& files, std::string_v
     const std::span<const uint8_t> bytes = find_file(files, at, store);
     if (bytes.empty()) continue;
     std::string fault;
-    std::optional<assets::Image> img = decode_picture(at, bytes, &fault);
+    std::optional<assets::Image> img = decode_picture(at, bytes, tga_rows(files), &fault);
     if (has_texels(img)) {
       if (found != nullptr) *found = at;
       return img;

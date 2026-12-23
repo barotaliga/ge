@@ -116,7 +116,9 @@ bool open_entity_file(const SearchPath& files, std::span<const std::string> cand
 // name ends in, any letter case: `.tga` (a name with no ending is read as one), `.jpg`, `.png` or
 // `.pcx` (through the file's own palette). A `.tga` the files do not hold, or one that does not
 // read, is read from the `.jpg` of the same name: a map's surfaces name every picture `.tga`
-// whichever of the two its pack keeps. Opaque where the file holds no alpha, rows from the top.
+// whichever of the two its pack keeps. Opaque where the file holds no alpha, rows from the top;
+// a `.tga` of a game that paid its header's row order no heed (profile.hpp's `tga_from_bottom`) is
+// laid out as that game did.
 // Nothing when no file is there (`why` left empty) or it does not read (`why` says which file and
 // what failed); `found` is the path of the file read.
 std::optional<assets::Image> open_picture(const SearchPath& files, std::string_view name,
