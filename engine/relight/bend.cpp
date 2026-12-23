@@ -37,7 +37,8 @@ struct Near {
 }  // namespace
 
 void share_round_bends(std::span<const Node> nodes, double reach, size_t workers,
-                       std::vector<float>& gain, std::vector<std::array<float, 3>>& left) {
+                       const std::atomic<bool>* stop, std::vector<float>& gain,
+                       std::vector<std::array<float, 3>>& left) {
   std::vector<std::pair<Cell, uint32_t>> grid(nodes.size());
   for (size_t i = 0; i < nodes.size(); i++)
     grid[i] = {cell_of(nodes[i].p, reach), static_cast<uint32_t>(i)};
@@ -45,7 +46,7 @@ void share_round_bends(std::span<const Node> nodes, double reach, size_t workers
 
   // Who each corner shares with; its last entry's weight is how much it keeps of its own.
   std::vector<std::vector<Near>> near(nodes.size());
-  crew(nodes.size(), workers, [&](size_t from, size_t to) {
+  crew(nodes.size(), workers, stop, [&](size_t from, size_t to) {
     for (size_t i = from; i < to; i++) {
       const Node& a = nodes[i];
       const Cell c = cell_of(a.p, reach);
@@ -91,7 +92,7 @@ void share_round_bends(std::span<const Node> nodes, double reach, size_t workers
   for (int round = 0; round < kRounds; round++) {
     std::vector<float> g = gain;
     std::vector<std::array<float, 3>> l = left;
-    crew(nodes.size(), workers, [&](size_t from, size_t to) {
+    crew(nodes.size(), workers, stop, [&](size_t from, size_t to) {
       for (size_t i = from; i < to; i++) {
         if (near[i].empty()) continue;
         double sum = 0, rest[3] = {0, 0, 0};

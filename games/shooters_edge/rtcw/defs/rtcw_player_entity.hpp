@@ -37,6 +37,9 @@ inline constexpr int32_t kRtcwFlagMountedGun = 0x40;  // behind a mounted gun: n
 inline constexpr int32_t kRtcwFlagTyping = 0x1000;    // or in a menu
 inline constexpr int32_t kRtcwFlagUnheard = 0x2000;   // nothing came from his machine for a while
 
+// A match's entity that smokes until told otherwise: a broken gun, or something burnt black.
+inline constexpr int32_t kRtcwMpFlagSmokes = 0x10000, kRtcwMpFlagSmokesBlack = 0x4000;
+
 // The two numbers the releases hold apart.
 struct RtcwPlayerLook {
   int32_t gib_line;  // health at or under which a body is blown apart

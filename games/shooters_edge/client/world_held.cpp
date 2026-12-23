@@ -18,6 +18,8 @@
 // - **The roll-off**: the whole rolled off past the floor's light (kHeldMostShare), so no lamp
 //   washes the gun out to white. A weapon that says what it is made of is held lower
 //   (world_models.hpp's kMaterialKnee), set by the caller.
+// - **As the walls show it** (held_light.hpp): where the walls' light is multiplied in the
+//   display's values, the gun's is brought down with them, so it is as dark as a dark room.
 //
 // ge:summary The held weapon's draw: its placement and its light, lamps seen from the gun only
 // ge:keywords held_draw view-model-light r_viewmodel_light held-weapon gun-shadow lamp-sight
@@ -39,6 +41,7 @@
 #include "brush/survey.hpp"
 #include "camera/pose.hpp"
 #include "shooters_edge/client/figures_living.hpp"
+#include "shooters_edge/client/held_light.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
 #include "viewmodel/light.hpp"
 
@@ -64,9 +67,16 @@ constexpr float kHeldAmbient = 0.55f, kHeldDirect = 0.45f, kHeldMost = 1.6f;
 // muzzle flash still light the gun in a dark corridor.
 constexpr float kHeldMostShare = 2.0f, kHeldLeast = 0.5f;
 
+// The least light on the gun in the modern look, a share of white: a tenth of its colour on the
+// display, so in a black room it is a dark shape and not gone.
+constexpr float kHeldFloor = 0.01f;
+
 // A lamp's share of its light on the gun: the floor's light under the eye already holds the room's
 // light as baked.
 constexpr double kHeldRoomShare = 0.5;
+
+// A lamp's light on the gun ends this many times its classic reach off; its own size, m.
+constexpr double kLampRange = 1.5, kLampRadiusM = 0.2;
 
 // The map's lights nearest the gun asked whether the gun sees them, a frame; the strongest of
 // those seen are kept by `light_held`.
@@ -152,10 +162,13 @@ double cone_share(const ba::PointLight& l, const double p[3]) {
 }
 
 // The room's lights on the gun at `gun` (engine metres): the moment's and with `lamps` the map's,
-// each as far as the gun sees it.
-void room_lights(WorldDraw& f, std::span<const effects::Light> moment, const double eye[3],
-                 const double gun[3], bool flashing, double t_s, bool lamps,
-                 std::vector<vm::PointLight>& out) {
+// each as far as the gun sees it. `painted`: the walls' light is the map's painted one, so a lamp
+// throws on the gun what the map's light builder had it throw on a wall there (straight from its
+// value to nothing at its reach) and no more, near it too. Returns where in `out` the map's lamps
+// begin.
+size_t room_lights(WorldDraw& f, std::span<const effects::Light> moment, const double eye[3],
+                   const double gun[3], bool flashing, double t_s, bool lamps, bool painted,
+                   std::vector<vm::PointLight>& out) {
   const auto dist2 = [](const double a[3], const double b[3]) {
     const double d[3] = {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
     return d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
@@ -176,7 +189,8 @@ void room_lights(WorldDraw& f, std::span<const effects::Light> moment, const dou
     const double half = m.radius / 2;
     add_light(out, m.pos, rgb, 0.5 * 2 * 0.5 * half * half, m.radius, 0.2);
   }
-  if (!f.has_map || !lamps) return;
+  const size_t first = out.size();
+  if (!f.has_map || !lamps) return first;
   const ba::Options& o = f.bsp.options;
   ba::FireLook look;
   look.bonfires = o.bonfires;
@@ -190,7 +204,7 @@ void room_lights(WorldDraw& f, std::span<const effects::Light> moment, const dou
   std::vector<std::pair<double, size_t>> near;
   for (size_t i = 0; i < lights.size(); ++i) {
     const ba::PointLight& l = lights[i];
-    const double reach = l.physical ? l.reach : l.reach * 1.5;
+    const double reach = l.physical ? l.reach : l.reach * kLampRange;
     if (dist2(l.pos, gun) >= reach * reach) {
       f.held_sight[i] = -1;
       continue;
@@ -225,9 +239,19 @@ void room_lights(WorldDraw& f, std::span<const effects::Light> moment, const dou
       wave = l.fire != ba::Fire::none ? ba::fire_flicker(l, t_s, look) / ba::kFireFlickerMean
                                       : ba::flicker_at(l, t_s);
     const double half = l.value * ge::brush::kUnitM / 2;
-    add_light(out, l.pos, l.colour, l.value / 256.0 * l.gain * half * half * wave * share,
-              l.reach * 1.5, 0.2);
+    double at1 = l.value / 256.0 * l.gain * half * half;
+    if (painted) {
+      const double off = std::sqrt(near[n].first);
+      const double fall =
+          vm::light_falloff(float(off), float(l.reach * kLampRange), float(kLampRadiusM));
+      at1 = fall > 0 ? l.value / 256.0 * l.gain * std::max(1 - off / l.reach, 0.0) /
+                           (fall * kHeldRoomShare)
+                     : 0;
+      if (at1 <= 0) continue;
+    }
+    add_light(out, l.pos, l.colour, at1 * wave * share, l.reach * kLampRange, kLampRadiusM);
   }
+  return first;
 }
 
 }  // namespace
@@ -265,6 +289,11 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
                        static_cast<float>(view.eye[2] / ge::brush::kUnitM),
                        static_cast<float>(view.eye[1] / ge::brush::kUnitM)};
   const bool lit_by_room = f.picture == nullptr || f.picture->ce.weapons;
+  const ba::Options& o = f.bsp.options;
+  const bool living = f.has_map && ba::living_now(f.bsp, o);
+  const bool modern = f.has_map && lit_by_room && o.mode == ba::Mode::v2;
+  // The walls show the map's painted light in the display's values (the living light is light).
+  const bool painted = modern && o.painted_light && !living;
   float level = 1;  // the floor's light, its brightest channel (1: the light as baked, no map)
   if (f.has_map && ge::brush::light_below(f.probe, f.scene.map, at, rgb)) {
     level = 0;
@@ -299,8 +328,22 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
       if (!ge::brush::line_clear(f.scene.map, eye_u, gun_u))
         for (int k = 0; k < 3; ++k) gun[k] = view.eye[k];
     }
-    const bool living = f.has_map && ba::living_now(f.bsp, f.bsp.options);
-    room_lights(f, moment, view.eye, gun, h.flashing, view.time_s, !living, f.held_lights);
+    const size_t first = room_lights(f, moment, view.eye, gun, h.flashing, view.time_s, !living,
+                                     painted, f.held_lights);
+    // The floor's painted light already holds the lamps': what they throw on the gun themselves
+    // comes out of its light from above, and from nothing else.
+    if (painted) {
+      double thrown = 0;
+      for (const vm::PointLight& l : std::span(f.held_lights).subspan(first)) {
+        const double d =
+            std::hypot(l.position[0] - gun[0], l.position[1] - gun[1], l.position[2] - gun[2]);
+        thrown += double{l.intensity * std::max({l.colour[0], l.colour[1], l.colour[2]})} *
+                  vm::light_falloff(float(d), l.range_m, l.radius_m);
+      }
+      const double held = kHeldDirect * double{level};
+      const float left = held > 0 ? float(std::max(1 - thrown / held, 0.0)) : 0;
+      for (float& c : probe.direct) c *= left;
+    }
     // r_living: the lamps it sees and the room round it, in place of the floor's painted light.
     if (living) {
       living_held(f.held_living, *f.bsp.living, gun, view.time_s, probe, f.held_lights);
@@ -316,7 +359,10 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
       level = std::min(level, kHeldMost);
     }
   }
-  g.light = vm::light_held(probe, f.held_lights, pose, grip);
+  g.light =
+      vm::light_held(probe, f.held_lights, pose, grip, modern ? kHeldFloor : vm::Lighting{}.floor);
+  if (painted)
+    held_as_walls(g.light, grip, {.gain = o.painted_gain, .brightest = o.software_brightest});
   g.light.knee = std::max(level, kHeldLeast);
   g.light.most = kHeldMostShare * g.light.knee;
   if (h.placement.mirror) vm::mirror_lighting(g.light);
