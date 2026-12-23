@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 
+#include "core/math.hpp"
 #include "gen3/angles.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
@@ -75,7 +76,7 @@ bool falls_past(const RtcwGameRules& r, const RtcwTester& t, const gc::RtcwPlaye
     return false;
   if (i > next) {
     const sh::Vec3f off = t.way.steps[i - 1].at - here;
-    if (std::hypot(off.x, off.y) > sh::length(moves) * kAheadS) return false;  // not there yet
+    if (ge::core::hypot(off.x, off.y) > sh::length(moves) * kAheadS) return false;  // not there yet
   }
   const float drop = here.z - t.way.steps[i].at.z, sinks = -ps.velocity[2];
   if (drop < kSmall) return false;

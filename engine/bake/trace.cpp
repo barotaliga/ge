@@ -92,15 +92,17 @@ void inverse(const float d[3], float inv[3]) {
 
 Bvh build_bvh(const Scene& scene) {
   Bvh bvh;
-  const auto count = static_cast<uint32_t>(scene.triangles());
-  Build b{&scene, std::vector<Box>(count), std::vector<float>(size_t{count} * 3), {}};
-  b.order.resize(count);
-  std::iota(b.order.begin(), b.order.end(), 0u);
-  for (uint32_t t = 0; t < count; t++) {
+  const auto all = static_cast<uint32_t>(scene.triangles());
+  Build b{&scene, std::vector<Box>(all), std::vector<float>(size_t{all} * 3), {}};
+  b.order.reserve(all);
+  for (uint32_t t = 0; t < all; t++) {
+    if (!scene.stops(t)) continue;
+    b.order.push_back(t);
     for (int c = 0; c < 3; c++)
       b.boxes[t].grow(&scene.positions[size_t{scene.indices[t * 3 + c]} * 3]);
     for (int k = 0; k < 3; k++) b.centre[t * 3 + k] = (b.boxes[t].lo[k] + b.boxes[t].hi[k]) * 0.5f;
   }
+  const auto count = static_cast<uint32_t>(b.order.size());
   struct Task {
     uint32_t node, first, count;
   };
