@@ -46,6 +46,7 @@
 #include "shooters_edge/classic/figure_parts.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
+#include "shooters_edge/classic/own_weapons.hpp"
 #include "shooters_edge/classic/shot_glow.hpp"
 #include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
@@ -549,7 +550,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   std::optional<mo::Model> figure;
   ge::classic::FigureParts parts;
   std::vector<std::string> skin_of(names.size());  // a stand-in's: the model its skin is
-  const auto stand_in = [&](const std::string& path, OpenedModel& out, std::string& skin) {
+  const auto read_figure = [&] {
     if (!figure) {
       figure.emplace();
       OpenedModel f;
@@ -559,7 +560,10 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
         return false;
       *figure = std::move(f.morph);
     }
-    if (figure->frames.empty()) return false;
+    return !figure->frames.empty();
+  };
+  const auto stand_in = [&](const std::string& path, OpenedModel& out, std::string& skin) {
+    if (!read_figure()) return false;
     const ge::classic::OpenModel open = [&](std::string_view at, mo::Model& model) {
       OpenedModel o;
       std::string error;
@@ -590,6 +594,22 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     out = {};
     out.form = ModelForm::morph;
     return ge::classic::own_figure_model(*load.own_figure, path, open, out.morph, &wears);
+  };
+  // Our own weapons and boxes (r_weapon_models) the same way, before the figure's: what a player
+  // carries goes into the hands of the figure drawn for him, ours or the game's.
+  uint32_t weapon_picture = ModelKind::kNone;
+  const auto own_weapon = [&](const std::string& path, OpenedModel& out) {
+    if (load.own_weapons == nullptr || own_player != kPlayerModel) return false;
+    out = {};
+    out.form = ModelForm::morph;
+    return ge::classic::own_weapon_model(
+        *load.own_weapons, path,
+        [&]() -> ge::classic::Carrier {
+          if (load.own_figure != nullptr) return {&load.own_figure->body, &load.own_figure->parts};
+          if (!read_figure()) return {};
+          return {&*figure, &parts};
+        },
+        out.morph);
   };
   std::vector<uint32_t> item_pictures;  // r_item_models' pictures, each listed when first worn
   // The game's materials, read the first time a name is one (a glow shot's).
@@ -623,10 +643,14 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     OpenedModel& read_now = *fresh;
     const OpenedModel* kept = nullptr;
     std::string error;
-    bool wears_own = false;  // our own figure's picture
-    const bool from_own = own_stand_in(name, read_now, wears_own);
-    // What the memo keeps it by: the game's own and each figure's stand-in apart.
-    const std::string kept_as = from_own ? name + "@" + load.own_figure->name : name;
+    const bool item = own_weapon(name, read_now);  // one of our own weapons or boxes
+    bool wears_own = item;                         // our own figure's picture, or the items'
+    const bool from_own = item || own_stand_in(name, read_now, wears_own);
+    // What the memo keeps it by: the game's own and each figure's stand-in apart; a weapon carried
+    // by the figure that carries it.
+    std::string kept_as = name;
+    if (item) kept_as += "@forge";
+    if (from_own && load.own_figure != nullptr) kept_as += "@" + load.own_figure->name;
     if (load.memo != nullptr && !from_own)
       if (const auto it = load.memo->opened.find(name); it != load.memo->opened.end())
         kept = it->second.get();
@@ -693,8 +717,9 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       }
       if (name.size() > 1 && name[0] == '#') k.carried = name.substr(1);
       if (wears_own) {
-        if (own_picture == ModelKind::kNone) {
-          own_picture = uint32_t(morphs.size());
+        uint32_t& picture = item ? weapon_picture : own_picture;
+        if (picture == ModelKind::kNone) {
+          picture = uint32_t(morphs.size());
           const auto list = [&](const ge::assets::Image& image, const std::vector<uint8_t>& marks) {
             gr::MorphSkin& skin = morphs.emplace_back().skin;
             skin.width = uint32_t(image.width);
@@ -702,11 +727,25 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
             skin.rgba = image.rgba;
             skin.marks = marks;
           };
-          list(load.own_figure->picture, load.own_figure->marks);
-          for (const ge::classic::OwnPicture& p : load.own_figure->smaller) list(p.image, p.marks);
+          if (item) {
+            const ge::classic::OwnWeapons& made = *load.own_weapons;
+            list(made.picture.whole.image, made.picture.whole.marks);
+            gr::MorphSkin& skin = morphs.back().skin;
+            skin.normal = made.normal;
+            skin.surface = made.surface;
+            skin.emissive = made.emissive;
+            std::copy_n(made.emissive_rgb, 3, skin.emissive_rgb);
+            skin.rough = made.rough;
+            skin.metal = made.metal;
+          } else
+            list(load.own_figure->picture, load.own_figure->marks);
+          for (const ge::classic::OwnPicture& p :
+               item ? load.own_weapons->picture.smaller : load.own_figure->smaller)
+            list(p.image, p.marks);
         }
-        k.worn = own_picture;
-        k.worn_texels_m = load.own_figure->texels_a_metre;
+        k.worn = picture;
+        k.worn_material = morphs[picture].skin.has_material();
+        k.worn_texels_m = item ? load.own_weapons->texels_a_metre : load.own_figure->texels_a_metre;
       }
       k.first = uint32_t(morphs.size());
       k.frames = models::frame_groups(model);

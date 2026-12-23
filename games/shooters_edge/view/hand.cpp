@@ -135,15 +135,17 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .max = 3,
           .values = "0: not at all; 0..3: that share (1 the default)"},
          &out.idle_exertion);
-  c.bind(
-      {.name = "r_viewmodel_center",
-       .fallback = "1",
-       .flags = con::kArchive,
-       .help =
-           "Whether the weapon is held in the middle under the crosshair, the classic arena way.",
-       .kind = con::CvarKind::boolean,
-       .values = "0: to the right; 1: in the middle (the default)"},
-      &out.centre);
+  c.bind({.name = "r_viewmodel_center",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help =
+              "Where the weapon is held: in the middle under the crosshair, the classic arena way, "
+              "or to one side.",
+          .kind = con::CvarKind::integer,
+          .min = -1,
+          .max = 1,
+          .values = "-1: to the left; 0: to the right; 1: in the middle (the default)"},
+         &out.centre);
   c.bind({.name = "r_viewmodel_hands",
           .fallback = "1",
           .flags = con::kArchive,
@@ -180,6 +182,13 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .max = 20,
           .values = "1: no faster; 1..20: that many times (4 the default)"},
          &out.switch_fire);
+  c.bind({.name = "r_viewmodel_reload",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Loads a weapon again to the eye when it has been fired and then held still; a "
+                  "shot ends it at once. For weapons made with a reload.",
+          .values = "0: never; 1: a moment after the last shot (the default)"},
+         &out.reload);
 }
 
 namespace {
@@ -215,7 +224,7 @@ double classic_gun_lift(int viewsize) {
 int gun_side(const ViewSettings& s) {
   switch (s.gun) {
     case 1:
-      return s.hand == 1 ? -1 : s.hand == 2 ? 0 : 1;
+      return s.hand == 2 ? 0 : s.hand == 1 || s.centre < 0 ? -1 : 1;
     case 2:
       return 1;
     case 3:
@@ -293,10 +302,12 @@ vm::PlaceRow held_row(const WeaponLook& look, const ViewSettings& s, const vm::P
   double gun[3];
   gun_offset_m(s, gun);
   for (int k = 0; k < 3; ++k) r.offset_m[k] = look.offset_m[k] + gun[k];
-  if (s.centre && !look.upright) {  // a melee weapon swings from the right either way
+  if (s.centre > 0 && !look.upright) {  // a melee weapon swings from the right either way
     r.offset_m[0] = gun[0];
     r.offset_m[1] += kCentreRiseM;
     r.offset_m[2] -= kCentreNearM;
+    if (gun[1] > 0)
+      r.offset_m[1] -= gun[1] - gun[1] * kCentreMostRaiseM / (gun[1] + kCentreMostRaiseM);
   }
   r.sway_max = base.sway_max * s.sway;
   r.sway_shift = base.sway_shift * s.sway;
@@ -362,6 +373,8 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
     hand.shot_frame = -1;
     hand.barrel = -1;
     hand.settle_t = -1;
+    hand.spent = false;
+    hand.reload_t = -1;
   }
 
   const WeaponLook& look =
@@ -499,6 +512,11 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
     }
   }
 
+  if (in.fired) hand.spent = true;
+  if (static_cast<size_t>(hand.held) < models.size())
+    step_reload(hand, models[static_cast<size_t>(hand.held)],
+                s.reload && !in.fired && !in.dead && !f.switching, dt, f);
+
   if (in.fired && look.flash_s > 0) hand.flash_left = look.flash_s;
   if (hand.flash_left > 0 && look.flash_s > 0 && static_cast<size_t>(hand.held) < models.size()) {
     const vm::HeldModel& m = models[static_cast<size_t>(hand.held)];
@@ -517,6 +535,28 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
 
   aim_hand(hand, s, models, view, f);
   return f;
+}
+
+void step_reload(Hand& hand, const vm::HeldModel& m, bool may, double dt, HandFrame& f) {
+  const int clip = vm::find_held_clip(m, "reload");
+  if (!may || clip < 0 || hand.fire_t >= 0 || hand.settle_t >= 0) {
+    hand.reload_t = -1;
+    hand.still_t = 0;
+    return;
+  }
+  if (hand.reload_t < 0) {
+    hand.still_t += dt;
+    if (!hand.spent || hand.still_t < kReloadAfterS) return;
+    hand.reload_t = 0;
+  }
+  vm::held_clip_frames(m, clip, hand.reload_t, false, f.frame_a, f.frame_b, f.frame_t);
+  hand.reload_t += dt;
+  const vm::HeldClip& c = m.clips[static_cast<size_t>(clip)];
+  if (hand.reload_t * c.fps > c.count - 1) {  // it ends as it began, at rest
+    hand.reload_t = -1;
+    hand.still_t = 0;
+    hand.spent = false;
+  }
 }
 
 void aim_hand(const Hand& hand, const ViewSettings& s, std::span<const vm::HeldModel> models,

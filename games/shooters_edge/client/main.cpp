@@ -660,7 +660,8 @@ int run_main(int argc, char** argv) {
 #ifdef SE_MODELS_DIR
   model_dirs.emplace_back(SE_MODELS_DIR);
 #endif
-  const bool weapons_at_eye = cl::load_held_set(adapter, files, model_dirs, weapons);
+  const bool weapons_at_eye = late.weapons_at_eye =
+      cl::load_held_set(adapter, files, model_dirs, weapons);
   // Each weapon's muzzle fire (world_fx.hpp) at its gun's size; a classic game's, its table's.
   const auto held_names = [&](bool at_eye) {
     return at_eye && adapter.game != nullptr ? adapter.game->held_weapons
