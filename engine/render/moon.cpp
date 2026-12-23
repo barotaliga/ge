@@ -170,7 +170,7 @@ std::vector<std::vector<uint8_t>> moon_mips(const std::vector<uint8_t>& top, uin
   uint32_t w = kMoonMapWidth, h = kMoonMapHeight;
   for (uint32_t mip = 0; mip < levels; ++mip) {
     const uint32_t row = (w + 255u) / 256u * 256u;
-    std::vector<uint8_t>& bytes = out.emplace_back(static_cast<size_t>(row) * h, 0);
+    std::vector<uint8_t>& bytes = out.emplace_back(static_cast<size_t>(row) * h, uint8_t{0});
     for (uint32_t y = 0; y < h; ++y) {
       for (uint32_t x = 0; x < w; ++x) {
         const double v = level[static_cast<size_t>(y) * w + x];

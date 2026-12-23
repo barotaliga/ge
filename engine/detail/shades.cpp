@@ -133,7 +133,7 @@ void lay_shades(Shades& out, const ShadeLaw& law, const ShadeWorld& world, const
     const ShadeBody& body = bodies[b];
     ShadeSpot spot;
     spot.body = b;
-    Vec3 under, normal;
+    Vec3 under{}, normal{};
     bool found = false, asked = false;
     for (uint32_t p = 0; p < body.parts.size(); ++p) {
       const ShadePart& part = body.parts[p];
