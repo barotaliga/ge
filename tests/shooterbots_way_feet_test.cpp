@@ -192,6 +192,34 @@ TEST(off_a_ladder_whose_floor_is_no_landing_at_its_very_edge) {
   CHECK(search.find(level, {-128, 40, 24}, sb::way_to_spot({200, -60, 324})).found);
 }
 
+TEST(a_ladder_that_leans_back_is_climbed_along_its_face_and_gone_down) {
+  for (const float back : {0.05f, 0.176f, 0.36f})  // 87, 80 and 70 degrees steep
+    for (const float high : {142.f, 400.f}) {
+      Hall h(tall());
+      h.room(-256, -128, 0, 384, 128, high + 81);
+      h.leaning_ladder(60, -128, 0, 384, 128, high, back);
+      const float edge = 60 + back * high;
+      h.solid(edge + 42, -128, high + 56, 384, 128, high + 81);  // a duct he stoops in
+      h.build();
+      const std::string what = std::to_string(back) + " back, " + std::to_string(high) + " high";
+      plays(h, {-128, 40, 24}, {edge + 100, 0, high + 24}, "up " + what);
+      plays(h, {edge + 20, 0, high + 24}, {-128, 40, 24}, "down " + what, 4);
+    }
+}
+
+TEST(a_notch_whose_floor_is_a_strip_between_steep_sides_is_gone_through_on_the_strip) {
+  for (const float off : {-6.f, -4.f, -2.f, 2.f, 4.f, 6.f}) {  // its middle, off a column's
+    const float y = 6 + off;  // and there is 6 of play for him between the sides' feet
+    Hall h(tall());
+    h.room(-160, -160, 0, 240, 160, 192);
+    h.solid(0, -160, 0, 50, 160, 12);
+    h.bank(0, -160, 12, 50, y - 21 - 142, 192, y - 21);
+    h.bank(0, 160, 12, 50, y + 21 + 142, 192, y + 21);
+    h.build();
+    plays(h, {-120, 60, 24}, {200, 60, 24}, "a notch " + std::to_string(off) + " off");
+  }
+}
+
 TEST(wide_deep_water_with_the_goal_shut_off_is_felt_out_along_its_top_and_floor) {
   Hall h(tall());
   h.room(-1024, -1024, -1024, 1024, 1024, 128);
