@@ -1515,7 +1515,7 @@ of the sun's illuminance (`FrameView::sun_illuminance` scales them all). The sky
 full-screen triangle at the far plane tested `equal`, with the sun's disc. `frame.wgsl`
 holds the one copy of the haze, the sun's light at a point and the sky's irradiance.
 
-**The air's three channels (M131).** Light is not three colours. The Rayleigh and ozone numbers in
+**The air's three channels (M135).** Light is not three colours. The Rayleigh and ozone numbers in
 `wgsl/atmosphere.wgsl` are fitted so that three channels come out as a march of 34 wavelengths
 does, with the sun from 40 degrees up to 9 under: the error fell from 2.6 % to 0.01 %, and what
 it looked like is a dusk that is blue and not lilac. The exposure at a low sun is keyed to the
@@ -1523,7 +1523,7 @@ bright side of the sky (`kBrightSide`), so the ground is dark under a burning sk
 colours keep. The sun's disc near the horizon is flattened by up to a sixth, redder at its foot, dims
 as it sinks, and is cut by the Earth's edge where no land is drawn.
 
-**Airliners and their trails (M131)** (`render/aircraft.hpp`, `FrameView::traffic`; none unless a game
+**Airliners and their trails (M135)** (`render/aircraft.hpp`, `FrameView::traffic`; none unless a game
 asks). Flights cross ten kilometres up on lines dealt off a seed and the time, so every client
 and every replay sees the same. Behind each a trail: two threads a wing apart that merge, spread,
 drift and tear as they age, lit as the cloud up there is, so they burn over a land already dark.
@@ -1587,7 +1587,7 @@ and a storm's 2. The cloud volume itself is M8f3 (below).
   is each layer's column where the beam toward the key light crosses its middle, taking
   exp(−column × the layer's shadow depth) off the light: each place its own share of the sun.
 
-**The clouds' domes (M131)** (`render/cloud_dome.cpp`, `render/clouds.hpp`). A cloud changes over
+**The clouds' domes (M135)** (`render/cloud_dome.cpp`, `render/clouds.hpp`). A cloud changes over
 minutes, its light over seconds, and the eye's view of it every frame, so each is worked at its
 own pace:
 
@@ -3436,7 +3436,7 @@ Data baked into the engine as generated tables:
 | Data | Licence | For | Milestone |
 | --- | --- | --- | --- |
 | The lunar orbiter's wide-angle camera colour mosaic, as NASA's Scientific Visualization Studio publishes it in its CGI Moon Kit (<https://svs.gsfc.nasa.gov/4720>) | Public domain; credit NASA's Scientific Visualization Studio | The moon's albedo (`engine/render/moon_data.cpp`) | M8f6 |
-| NASA Scientific Visualization Studio's Deep Star Maps 2020 (<https://svs.gsfc.nasa.gov/4851>), its map of the faint stars' summed light in celestial coordinates | Free to use as NASA's imagery is; credit NASA/Goddard Space Flight Center Scientific Visualization Studio, and ESA/Gaia/DPAC for the star data | The galaxy's light (`engine/render/milky_way.png`) and where the faint stars are dealt | M131 |
+| NASA Scientific Visualization Studio's Deep Star Maps 2020 (<https://svs.gsfc.nasa.gov/4851>), its map of the faint stars' summed light in celestial coordinates | Free to use as NASA's imagery is; credit NASA/Goddard Space Flight Center Scientific Visualization Studio, and ESA/Gaia/DPAC for the star data | The galaxy's light (`engine/render/milky_way.png`) and where the faint stars are dealt | M135 |
 
 Considered and not taken now: meshoptimizer (added if an authored mesh needs LOD
 simplification or vertex-cache ordering that the procedural builders cannot do
