@@ -47,6 +47,8 @@ struct AcidPool {
   int body = -1;                  // its index in the renderer's liquids
   float box[4] = {0, 0, 0, 0};    // x0, z0, x1, z1
   double level = 0, floor = -10;  // its surface, its lowest
+  // A pool the map raises or drains: the map's cells do not hold it, its box is all of it.
+  bool moves = false;
 };
 
 // The map as the watch asks it (world m).
@@ -78,6 +80,8 @@ struct AcidEntry {
   double strength = 0;  // 1 a body jumping in
   bool out = false;
   bool wades = false;  // a player: the wading marks the surface under him
+  ge::water::Matter matter = ge::water::Matter::flesh;
+  uint64_t id = 0;  // the thing's (acid_id); 0 a shot's
   uint32_t seed = 0;
 };
 

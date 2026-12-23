@@ -437,6 +437,7 @@ std::vector<PointLight> pool_lights(const Scene& scene, Kind kind, const double 
         l.reach = 14;
         for (int k = 0; k < 3; ++k) l.colour[k] = rgb[k];
         l.flicker = Flicker::steady;
+        l.model = p.model;
         out.push_back(l);
       }
     }

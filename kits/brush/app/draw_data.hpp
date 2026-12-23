@@ -124,7 +124,8 @@ struct DrawVertex {
   uint32_t anim;
 };
 static_assert(sizeof(DrawVertex) == 80);
-// Whether draw `k` holds the face with corner `v`, a moving model's when `moves`: its own kind's,
+// Whether draw `k` holds the face with corner `v`, a moving model's when `moves` (one with no pool
+// of its own, Scene::model_pools): its own kind's,
 // and a liquid's face no pool covers its fall's too (the classic looks draw the one, the modern
 // look the other).
 inline bool in_draw(const DrawVertex& v, bool moves, Kind k) {
@@ -188,6 +189,9 @@ struct LiquidPatch {
   // How opaque its tops are drawn where the map says (the least of their textures' alpha);
   // -1 where it says nothing. A water patch whose map says 1 is opaque: mud, a dark tank.
   float alpha = -1;
+  // The brush model it is of: a pool a map raises or drains (a mover, its offset added to the
+  // level and the box), standing where the map was built; 0 the world's.
+  int32_t model = 0;
 };
 
 // A teleporter's face as one panel: its middle (engine metres), the way it faces (unit, level),
@@ -243,6 +247,7 @@ struct PointLight {
   // `home` is where the map placed it; `pos` is moved to its source when the light is handed.
   LightSource source = LightSource::fill;
   double home[3] = {0, 0, 0};
+  int32_t model = 0;  // the brush model it stands on (a pool that rises or drains), 0 the world
   // Its fall-off and its cone, as the entity's (brush/lights.hpp's LightEntity).
   double gain = 1;
   double soft_m = 0;
@@ -341,6 +346,8 @@ struct Scene {
   // Each brush model's run of `vertices` (first, end; 0 0 a model with nothing drawn), [0] the
   // world's: a moving model's faces are moved by their run (bsp_draw.hpp's `set_movers`).
   std::vector<std::array<uint32_t, 2>> model_vertices;
+  // 1 for a model whose level liquid is a pool of `liquids`, which the modern look draws there.
+  std::vector<uint8_t> model_pools;
   std::vector<LiquidPatch> liquids;
   // A byte a texture of the map, 1 when its faces are seen from both sides
   // (MapPicture::both_sides); empty when none is.

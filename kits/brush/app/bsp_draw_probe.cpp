@@ -94,6 +94,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   std::vector<std::array<float, 4>> cones;                // each chunk's normal cone (axis, cutoff)
   std::vector<uint8_t> moves(scene.face_runs.size(), 0);  // a face of a model that moves
   for (size_t m = 1; m < scene.map.models.size(); ++m) {
+    if (m < scene.model_pools.size() && scene.model_pools[m]) continue;  // drawn as a pool
     const Model& model = scene.map.models[m];
     for (uint32_t i = 0; i < model.surface_count; ++i)
       if (model.first_surface + i < moves.size()) moves[model.first_surface + i] = 1;

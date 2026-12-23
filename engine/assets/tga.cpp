@@ -45,7 +45,7 @@ void pixel(const uint8_t* p, uint32_t depth, uint8_t* out) {
   }
 }
 
-bool decode(std::span<const uint8_t> b, Image& img, std::string* why) {
+bool decode(std::span<const uint8_t> b, Image& img, std::string* why, TgaRows rows) {
   if (b.size() < 18)
     return fail(why,
                 "the file is " + std::to_string(b.size()) + " bytes, under the 18-byte header");
@@ -127,7 +127,7 @@ bool decode(std::span<const uint8_t> b, Image& img, std::string* why) {
   img.width = w;
   img.height = h;
   img.rgba.resize(px.size());
-  const bool from_top = (desc & 0x20) != 0;
+  const bool from_top = rows == TgaRows::as_said && (desc & 0x20) != 0;
   const size_t row = size_t(w) * 4;
   for (int y = 0; y < h; ++y) {
     const int src = from_top ? y : h - 1 - y;
@@ -138,9 +138,9 @@ bool decode(std::span<const uint8_t> b, Image& img, std::string* why) {
 
 }  // namespace
 
-std::optional<Image> decode_tga(std::span<const uint8_t> bytes, std::string* why) {
+std::optional<Image> decode_tga(std::span<const uint8_t> bytes, std::string* why, TgaRows rows) {
   Image img;
-  if (!decode(bytes, img, why)) return std::nullopt;
+  if (!decode(bytes, img, why, rows)) return std::nullopt;
   return img;
 }
 
