@@ -34,6 +34,9 @@ namespace {
 using BU = wgpu::BufferUsage;
 
 // The bands a load's parts are cut into: more than the workers, since the parts differ in size.
+// What a module's pipelines start from: the living light's vs_shade is render/morph_living.cpp's.
+constexpr std::array<std::string_view, 2> kDrawn = {"vs_main", "fs_main"};
+constexpr std::array<std::string_view, 3> kPlain = {"vs_main", "fs_main", "vs_self"};
 constexpr size_t kLoadBands = 32;
 
 // The self-shadow pass's culling: the faces turned toward the light, by the engine's winding.
@@ -59,13 +62,13 @@ struct GpuDraw {
   float ambient[4];
   float shade[4];
   float shade_dir[4];
-  float warp[16];                 // render/wgsl/warp.wgsl's Warp
-  float burn[4];                  // charred, embers, etched, seed
-  uint32_t skin[4];               // the model whose skin it wears
-  float flat[4];                  // a shadow: the floor's height from the eye, the lean, 1
-  float cut[4];                   // a level cut: its height from the eye, 0, 0, 1
-  float self_box[4];              // its own shadow: the sphere's centre from the eye, its radius, m
-  float self_tile[4];             // its own shadow: the tile (-1: none), the share, 0, 0
+  float warp[16];      // render/wgsl/warp.wgsl's Warp
+  float burn[4];       // charred, embers, etched, seed
+  uint32_t skin[4];    // the model whose skin it wears
+  float flat[4];       // a shadow: the floor's height from the eye, the lean, 1
+  float cut[4];        // a level cut: its height from the eye, 0, 0, 1
+  float self_box[4];   // its own shadow: the sphere's centre from the eye, its radius, m
+  float self_tile[4];  // its own shadow: the tile (-1: none), the share; the figure + 1; 0
   float blood[kMorphWounds * 8];  // a wound two vec4: at, size; run, wet, seed, 0
 };
 static_assert(sizeof(GpuDraw) == 320 + kMorphWounds * 32, "match morph.wgsl's Draw");
@@ -376,45 +379,6 @@ void upload_materials(gpu::Device& device, Morph& morph, std::span<const MorphMo
   set_morph_probe(device, morph, nullptr);
 }
 
-// The two pipelines a look draws by: solid (its depth and motion written), and blended over what is
-// behind it by its alpha (the HDR target's own alpha kept), with neither written.
-void add_look(gpu::Device& device, gpu::PipelineSet& pipelines, const wgpu::ShaderModule& module,
-              const wgpu::PipelineLayout& layout, const char* solid, const char* blended,
-              uint32_t& p_solid, uint32_t& p_blended) {
-  wgpu::ColorTargetState colours[2]{};
-  colours[0].format = kHdrFormat;
-  colours[1].format = kMotionFormat;
-  wgpu::FragmentState fragment{};
-  fragment.module = module;
-  fragment.entryPoint = "fs_main";
-  fragment.targetCount = 2;
-  fragment.targets = colours;
-  wgpu::DepthStencilState depth{};
-  depth.format = kDepthFormat;
-  depth.depthWriteEnabled = true;
-  depth.depthCompare = wgpu::CompareFunction::Greater;  // reversed z
-  wgpu::RenderPipelineDescriptor desc{};
-  desc.label = solid;
-  desc.layout = layout;
-  desc.vertex.module = module;
-  desc.vertex.entryPoint = "vs_main";
-  desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
-  desc.primitive.frontFace = wgpu::FrontFace::CW;
-  desc.primitive.cullMode = wgpu::CullMode::Back;
-  desc.depthStencil = &depth;
-  desc.fragment = &fragment;
-  p_solid = pipelines.add_render(device, desc);
-  wgpu::BlendState over{};
-  over.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::SrcAlpha,
-                wgpu::BlendFactor::OneMinusSrcAlpha};
-  over.alpha = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero, wgpu::BlendFactor::One};
-  colours[0].blend = &over;
-  colours[1].writeMask = wgpu::ColorWriteMask::None;
-  depth.depthWriteEnabled = false;
-  desc.label = blended;
-  p_blended = pipelines.add_render(device, desc);
-}
-
 }  // namespace
 
 MorphPacked pack_morph_models(std::span<const MorphModel> models, std::span<const AtlasRect> rects,
@@ -478,6 +442,46 @@ MorphPacked pack_morph_models(std::span<const MorphModel> models, std::span<cons
     }
   });
   return out;
+}
+
+void add_morph_draws(gpu::Device& device, gpu::PipelineSet& pipelines, std::string_view label,
+                     const wgpu::ShaderModule& module, const wgpu::PipelineLayout& layout,
+                     uint32_t* solid, uint32_t* blend) {
+  wgpu::ColorTargetState colours[2]{};
+  colours[0].format = kHdrFormat;
+  colours[1].format = kMotionFormat;
+  wgpu::FragmentState fragment{};
+  fragment.module = module;
+  fragment.entryPoint = "fs_main";
+  fragment.targetCount = 2;
+  fragment.targets = colours;
+  wgpu::DepthStencilState depth{};
+  depth.format = kDepthFormat;
+  depth.depthWriteEnabled = true;
+  depth.depthCompare = wgpu::CompareFunction::Greater;  // reversed z
+  wgpu::RenderPipelineDescriptor desc{};
+  const std::string first = std::string(label) + ".draw", second = std::string(label) + ".blend";
+  desc.label = std::string_view(first);
+  desc.layout = layout;
+  desc.vertex.module = module;
+  desc.vertex.entryPoint = "vs_main";
+  desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+  desc.primitive.frontFace = wgpu::FrontFace::CW;
+  desc.primitive.cullMode = wgpu::CullMode::Back;
+  desc.depthStencil = &depth;
+  desc.fragment = &fragment;
+  *solid = pipelines.add_render(device, desc);
+  // The blended draws: over what is behind them by their alpha (the HDR target's own alpha kept),
+  // no depth and no motion written.
+  wgpu::BlendState over{};
+  over.color = {wgpu::BlendOperation::Add, wgpu::BlendFactor::SrcAlpha,
+                wgpu::BlendFactor::OneMinusSrcAlpha};
+  over.alpha = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero, wgpu::BlendFactor::One};
+  colours[0].blend = &over;
+  colours[1].writeMask = wgpu::ColorWriteMask::None;
+  depth.depthWriteEnabled = false;
+  desc.label = std::string_view(second);
+  *blend = pipelines.add_render(device, desc);
 }
 
 bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph,
@@ -552,6 +556,7 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   sv.dimension = wgpu::TextureViewDimension::e2DArray;
   morph.staged.assign(kMaxMorphDraws * sizeof(GpuDraw), 0);
   morph.staged_models.assign(kMaxMorphDraws, 0);
+  morph.staged_figures.assign(kMaxMorphDraws, -1);
   morph.staged_material.assign(kMaxMorphDraws, kNoMaterial);
   morph.blended.reserve(kMaxMorphDraws);
   morph.bounds.assign(models.size() * 4, 0);
@@ -589,15 +594,16 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   // first read made: a group layout made from the same descriptor is compatible with them, so
   // only the buffers, the atlas and the group are new, and no shader is compiled mid-level.
   if (morph.material_layout) {
-    morph.p_material = pipelines.find("morph.material");
+    morph.p_material = pipelines.find("morph.material.draw");
     morph.p_material_blend = pipelines.find("morph.material.blend");
     if (morph.p_material == gpu::PipelineSet::kNone ||
         morph.p_material_blend == gpu::PipelineSet::kNone) {
       const std::string_view features[] = {"material"};
-      add_look(device, pipelines, gpu::create_shader(device, wgsl::morph, {features, {}}, "morph"),
-               make_pipeline_layout(device, "morph.material",
-                                    {frame, morph.layout, morph.material_layout}),
-               "morph.material", "morph.material.blend", morph.p_material, morph.p_material_blend);
+      add_morph_draws(device, pipelines, "morph.material",
+                      gpu::create_shader(device, wgsl::morph, {features, kDrawn}, "morph"),
+                      make_pipeline_layout(device, "morph.material",
+                                           {frame, morph.layout, morph.material_layout}),
+                      &morph.p_material, &morph.p_material_blend);
     }
   }
   if (const uint32_t first = pipelines.find("morph.draw"), second = pipelines.find("morph.blend"),
@@ -609,10 +615,11 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
     morph.p_self = third;
     return true;
   }
-  const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::morph, "morph");
-  add_look(device, pipelines, module,
-           make_pipeline_layout(device, "morph.draw", {frame, morph.layout}), "morph.draw",
-           "morph.blend", morph.p_draw, morph.p_blend);
+  const wgpu::ShaderModule module =
+      gpu::create_shader(device, wgsl::morph, gpu::ShaderCut{{}, kPlain}, "morph");
+  add_morph_draws(device, pipelines, "morph", module,
+                  make_pipeline_layout(device, "morph.draw", {frame, morph.layout}), &morph.p_draw,
+                  &morph.p_blend);
   // Its own shadow: depth alone, from the light, the faces turned toward the light left out so
   // the tile holds the far side of every part (a lit face never meets its own depth).
   wgpu::DepthStencilState self_depth{};
@@ -789,6 +796,7 @@ void stage_draw(Morph& morph, const MorphDraw& d, const FrameView& view, float s
     g.cut[3] = 1;
   }
   g.self_tile[0] = -1;
+  g.self_tile[2] = static_cast<float>(d.figure + 1);
   if (tile >= 0) {  // its own shadow: the sphere round it, from the eye, and its tile
     const float* b = &morph.bounds[size_t{d.model} * 4];
     const float* q = d.now.rotation;
@@ -805,6 +813,7 @@ void stage_draw(Morph& morph, const MorphDraw& d, const FrameView& view, float s
   }
   std::memcpy(&morph.staged[morph.drawn * sizeof(GpuDraw)], &g, sizeof g);
   morph.staged_models[morph.drawn] = d.model;
+  morph.staged_figures[morph.drawn] = d.figure;
   const bool made = d.material && g.skin[1] == 0 && g.skin[2] == 0 && morph.materials[g.skin[0]];
   morph.staged_material[morph.drawn] = made ? g.skin[0] : kNoMaterial;
   ++morph.drawn;

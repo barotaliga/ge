@@ -1106,6 +1106,19 @@ not. What kept the rest near the old price, each found by leaving it out and mea
 - The scraps look in the cells their size can reach (two on average), not in nine.
 - The sun's highlight only where the sun is, the screen's reflection only where the surface mirrors.
 
+On an M3 Max (Metal, 1920x1080, the modern look, each build run twice in turn), three views of e1m1
+that a slime pool fills, the median frame and the liquid's own GPU time in it, milliseconds:
+
+| View | Frame before | Frame now | The liquid before | The liquid now |
+| --- | --- | --- | --- | --- |
+| The first pool | 6.10, 6.06 | 5.26, 5.16 (-14%) | 3.36, 3.37 | 2.52, 2.51 |
+| The pool from its walk | 5.69, 5.67 | 3.99, 4.00 (-30%) | 2.95, 2.94 | 1.51, 1.50 |
+| The same pool, turned round | 5.96, 5.94 | 5.29, 5.11 (-13%) | 3.28, 3.30 | 2.66, 2.65 |
+
+That GPU is faster with the acid where the software one is slower. demo2, which hardly shows any slime,
+plays at 252 frames a second against 255.5, its slowest hundredth at 138 against 136; the field's steps
+take 0.003 ms a frame there on average.
+
 ## The living crust
 
 Lava's surface before and after its rafts, on the Apple M3 Max at 2560x1440, `r_quality 10`, over the

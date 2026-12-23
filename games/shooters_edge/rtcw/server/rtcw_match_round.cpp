@@ -23,7 +23,8 @@ namespace shooters_edge::server {
 
 namespace {
 
-constexpr int32_t kTextEnding = 14;  // hushes the players' voices
+constexpr int32_t kTextSideScores = 6;  // the Axis' score, the Allies' in the next
+constexpr int32_t kTextEnding = 14;     // hushes the players' voices
 constexpr double kMinute = 60000;
 constexpr int32_t kShownMs = 10000;
 
@@ -200,6 +201,8 @@ void rtcw_match_tell_scores(RtcwGameRules& r, int32_t slot) {
 }
 
 void rtcw_match_round_frame(RtcwGameRules& r) {
+  for (int32_t side = 0; side < 2; ++side)
+    rtcw_set_text(r, kTextSideScores + side, std::to_string(r.match.scores[size_t(side)]));
   RtcwRound& round = r.match.round;
   const int32_t now = r.game.level_time;
   if (round.shown_ms != 0) {
