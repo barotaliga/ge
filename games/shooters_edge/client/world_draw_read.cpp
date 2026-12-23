@@ -335,13 +335,16 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (!no_figure.empty())
     ge::core::output::status("shooters_edge: r_player_model: " + no_figure +
                              "; the game's own figure is drawn. next: set it to classic or warden");
-  std::string no_weapons;  // r_weapon_models: weapons and boxes of our own for Quake's
-  load.own_weapons = r->own_weapons = ge::classic::own_weapons(picture.weapon_models, &no_weapons);
+  std::string no_weapons;  // cr_items se: weapons and boxes of our own for the game's
+  load.own_weapons = r->own_weapons =
+      picture.own_things ? ge::classic::own_weapons(&no_weapons) : nullptr;
   if (!no_weapons.empty())
-    ge::core::output::status("shooters_edge: r_weapon_models: " + no_weapons +
-                             "; the game's own are drawn. next: set it to classic or forge");
-  std::string no_items;  // r_item_models: armour and health of our own
-  load.own_items = r->own_items = ge::classic::own_items(picture.item_models, &no_items);
+    ge::core::output::status("shooters_edge: cr_items se: " + no_weapons +
+                             "; the game's own weapons are drawn. next: put the content folder "
+                             "beside the program");
+  std::string no_items;  // armour and health of our own: with them, or alone by r_item_models
+  load.own_items = r->own_items =
+      ge::classic::own_items(picture.own_things ? "vitals" : picture.item_models, &no_items);
   if (!no_items.empty())
     ge::core::output::status("shooters_edge: r_item_models: " + no_items +
                              "; the game's own items are drawn. next: set it to classic or vitals");

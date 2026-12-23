@@ -34,6 +34,17 @@ TEST(the_earths_style_is_neutral) {
   // The dust's asymmetry and scale height are the atmosphere's constants (kMieG, kMieHeight).
   CHECK(rows[10][2] == 0.8f);
   CHECK(rows[10][3] == 1.2f);
+  CHECK(rows[11][0] == 0.0f);  // a horizon
+}
+
+TEST(only_a_style_that_asks_has_no_horizon) {
+  for (const r::SkyType& t : r::sky_types()) CHECK(t.style.floating == 0);
+  const double sun[3] = {0, 0.5, 0.8660254};
+  r::SkyStyle s;
+  s.floating = 1;
+  float rows[r::kSkyStyleRows][4];
+  r::style_rows(s, sun, rows);
+  CHECK(rows[11][0] == 1.0f);
 }
 
 TEST(every_type_is_found_by_its_name) {

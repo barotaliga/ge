@@ -87,6 +87,11 @@ TEST(a_map_with_no_row_is_dealt_a_mood_of_its_own_colours) {
   CHECK(red == std::set<std::string>({"burning", "ember", "ember-night"}));
   // A black sky is space.
   CHECK(ba::mood_for(picked(0.004, 0.004, 0.004, "void1"), "void1") == "space");
+  // A map in space hangs in it: its sky alone has no horizon.
+  for (const ba::SkyMood& m : ba::sky_moods()) {
+    const ba::SkyPick p = ba::mood_over(picked(0.3, 0.3, 0.3, "one"), m);
+    CHECK((p.style.floating > 0) == (m.name == "space"));
+  }
 }
 
 TEST(the_maps_own_sun_turns_a_moods_and_leaves_its_hour) {

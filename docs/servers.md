@@ -100,6 +100,9 @@ build/debug/sesv +set fs_basegame q2 +set fs_basedir_q2 <quake2> --map=dm6 +set 
   +set cr_items q1 +set fs_basedir_q1 <quake>
 ```
 
+Shooter's Edge's own items need no other install (Quake and QuakeWorld):
+`+set cr_enabled 1 +set cr_items se`.
+
 The server reads the other game's maps through it, wears its things, and tells the remix in
 its server info, so our client joining plays the same remix. The cr_ rules are read when the
 server starts and are never voted on.

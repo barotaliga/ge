@@ -899,6 +899,7 @@ struct BspDraw {
   uint32_t p_ortho = 0, p_ortho_sky = 0, p_ortho_shut = 0;  // an orthographic map's three steps
   // This frame's (prepare_bsp).
   GpuBsp staged{};
+  bool sky_rect_found = false;  // `staged.sky` looked up for this scene
   std::vector<GpuLight> frame_lights;
   std::vector<uint8_t> frame_steady;    // by frame light: 1 the map's, 0 the moment's
   std::vector<float> frame_fade;        // by frame light: its share shown (its cube's fade)

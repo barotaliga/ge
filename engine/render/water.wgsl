@@ -175,7 +175,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     var leg = 0.0;
     let m = mirror_along(in.rel, r, uv, dist, &leg);
     if (m.a >= 0.0) {
-      seen = vec4f(mix(sky_luminance(r), m.rgb, m.a), 1.0);
+      seen = vec4f(mix(clouded_sky(r), m.rgb, m.a), 1.0);
       sun_seen = 1.0 - m.a;
     } else {
       // Off the mirror's picture (the view tilted down at the water: the reflected rays climb out

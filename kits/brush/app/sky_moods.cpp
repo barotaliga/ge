@@ -48,6 +48,9 @@ void burning_air(render::SkyStyle& s) {
   s.glow_height = 0.3;
 }
 
+// THE VOID'S: the map hangs in it, so it goes on under the eye with no line round it.
+void no_horizon(render::SkyStyle& s) { s.floating = 1; }
+
 constexpr std::array kMoods = {
     // UNDER THE EARTH'S AIR, round the clock.
     SkyMood{.name = "fair",
@@ -216,7 +219,8 @@ constexpr std::array kMoods = {
             .type = "void",
             .sun = 24,
             .land = "off",
-            .white = 16600},
+            .white = 16600,
+            .air = no_horizon},
 };
 
 uint32_t dealt(std::string_view map, uint32_t n) {

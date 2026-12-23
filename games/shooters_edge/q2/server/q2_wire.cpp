@@ -121,15 +121,18 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
               std::vector<uint8_t>* reliable) {
   block.clear();
   Out r{reliable != nullptr ? *reliable : block};
+  w.reliable_ends.clear();
+  const auto ends = [&] { w.reliable_ends.push_back(r.b.size()); };
   // The reliable part: what changed among the configstrings, then the prints and the lines.
-  std::vector<std::string> now;
-  config_strings(c, w.opt, now);
+  ConfigViews now;
+  now.read(c, w.opt);
   for (int i = 0; i < kQ2ConfigStrings; i++)
-    if (now[size_t(i)] != w.sent[size_t(i)]) {
+    if (std::string& held = w.sent[size_t(i)]; now.cs[size_t(i)] != held) {
+      held = now.cs[size_t(i)];
       r.u8(kConfigString);
       r.i16(i);
-      r.str(now[size_t(i)]);
-      w.sent[size_t(i)] = now[size_t(i)];
+      r.str(held);
+      ends();
     }
   // The viewer's layout program (a scoreboard, the help computer) when it changed: his client
   // keeps the last one.
@@ -137,6 +140,7 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
     w.layout = c.world.clients[w.slot].layout;
     r.u8(kLayout);
     r.str(w.layout.substr(0, kLayoutMost));
+    ends();
   }
   // His inventory's counts when he opened it anew.
   if (w.slot >= 0 && w.slot < sh::kMaxClients && c.world.clients[w.slot].inventory != w.inventory) {
@@ -144,6 +148,7 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
     r.u8(kInventory);
     for (int n = 0; n < kSqInventorySlots; n++)
       r.i16(size_t(n) < w.inventory.size() ? w.inventory[size_t(n)] : 0);
+    ends();
   }
   const std::vector<NetEvent>& events = c.out.events;
   // The viewer's message level: prints below it are not sent (the recorder, no slot, takes all).
@@ -167,7 +172,10 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
     } else if (e.kind == EventKind::stuffcmd) {
       r.u8(kStuffText);
       r.str(e.text);
+    } else {
+      continue;
     }
+    ends();
   }
   Out o{block};
   // The frame, numbered from 1: a stock client draws nothing from a frame numbered 0 (measured: it
@@ -200,6 +208,7 @@ void q2_frame(Q2Wire& w, const RulesCommon& c, int32_t frame_number,
   const size_t room = entity_room(cap);
   w.elsewhere.clear();
   for (int n = 1; n < kQ2Entities; n++) {
+    if (!w.last[size_t(n)].present && !entity_shown(c, n)) continue;  // most numbers
     Q2EntityState s = entity_state(c, n);
     const Q2EntityState& was = w.last[size_t(n)];
     if (block.size() + 44 > room) break;
@@ -340,16 +349,19 @@ void q2_frame_raw(Q2Wire& w, Q2Raw& raw, int32_t frame_number, std::vector<uint8
                   std::vector<uint8_t>& reliable) {
   block.clear();
   Out r{reliable};
+  w.reliable_ends.clear();
   for (size_t i = 0; i < raw.config.size() && i < w.sent.size(); i++)
     if (raw.config[i] != w.sent[i]) {
       r.u8(kConfigString);
       r.i16(int32_t(i));
       r.str(raw.config[i]);
       w.sent[i] = raw.config[i];
+      w.reliable_ends.push_back(reliable.size());
     }
   const int slot = std::clamp(w.slot, 0, sh::kMaxClients - 1);
   reliable.insert(reliable.end(), raw.reliable[slot].begin(), raw.reliable[slot].end());
   raw.reliable[slot].clear();
+  w.reliable_ends.push_back(reliable.size());
   Out o{block};
   const int32_t number = frame_number + 1;  // as q2_frame numbers them
   const Q2PlayerState& p = raw.players[slot];

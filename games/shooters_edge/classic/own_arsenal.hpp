@@ -1,0 +1,197 @@
+// OUR OWN WEAPONS, AMMUNITION, ARMOUR AND HEALTH IN NUMBERS (classic remix's `cr_items se`): one
+// set for every classic game, so a weapon or an item of ours does the same wherever it is played.
+// Each game's rules map its own places onto these rows (Quake's: profiles/own_remix.hpp) and keep
+// what belongs to the game: where a thing lies, how long until it lies there again, its name, its
+// powers, and what its modes do.
+//
+// - **Weapons** (`kOwnArms`): what a pull of the trigger spends, throws and costs. Shots a second
+//   and points a shot are chosen so that each weapon has a use of its own: the pump shotgun reaches
+//   (fifty points in a narrow cone, slowly), the double one ends a fight at arm's length, the
+//   nailguns hold a corridor, the lightning gun follows a target, the launchers move people.
+// - **Ammunition** (`kOwnAmmo`): a small box and a large one of twice as much, and the most
+// carried.
+// - **Health** (`kOwnHealth`): points and how high they may take a player; a player over 100 loses
+//   a point a second.
+// - **Armour** (`kOwnArmour`): plates that add up. Every piece adds its points onto what is worn,
+// up
+//   to one most, and all of it takes the same share of a blow, so no pickup is ever worse than what
+//   it lies on.
+//
+// The models are content/models/view, items and vitals (`own_weapons.hpp`, `own_items.hpp`).
+//
+// ge:summary Our own weapons, ammunition, armour and health in numbers, one set for every game
+// ge:keywords own-arsenal cr_items se own-weapons own-items damage refire amount limit armour-share
+// ge:keywords health-amount ammo-amount carry-limit shard stim mega kownarms kownhealth
+// ge:skill classic original-assets
+// ge:test tests/classic_own_arsenal_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+
+namespace ge::classic {
+
+// The value a `cr_` setting names ours by.
+inline constexpr std::string_view kOwnThings = "se";
+
+enum class OwnAmmoKind : uint8_t { none, shells, nails, rockets, cells };
+
+// How a weapon hits: an edge swung, pellets at once, a nail flown, a grenade lobbed, a rocket, a
+// beam held on a target.
+enum class OwnShot : uint8_t { edge, pellets, nail, grenade, rocket, beam };
+
+struct OwnArm {
+  std::string_view name;  // own_weapons.hpp's and view/weapons.hpp's
+  OwnShot shot = OwnShot::edge;
+  OwnAmmoKind ammo = OwnAmmoKind::none;
+  int cost = 0;        // ammunition a shot; with less left it does not fire
+  float refire_s = 0;  // between shots while the trigger is held
+  int count = 1;       // pellets a shot
+  float damage = 0;    // each pellet's, the edge's, the nail's, the rocket's hit, a beam's touch
+  float spread = 0;    // the pellets' cone, a share of the way flown
+  float reach = 0;     // units: the edge's, a pellet's, the beam's
+  float speed = 0;     // units a second: what flies
+  float life_s = 0;    // how long it flies; a grenade's fuse; an edge's, from the swing to its hit
+  float splash = 0;    // a blast's points at its middle; for the beam, a cell's let go under water
+  int found_with = 0;  // ammunition lying with the weapon
+};
+
+inline constexpr OwnArm kOwnArms[] = {
+    {.name = "axe",
+     .shot = OwnShot::edge,
+     .refire_s = 0.6f,
+     .damage = 30,
+     .reach = 64,
+     .life_s = 0.15f},
+    {.name = "shotgun",
+     .shot = OwnShot::pellets,
+     .ammo = OwnAmmoKind::shells,
+     .cost = 1,
+     .refire_s = 0.9f,
+     .count = 10,
+     .damage = 5,
+     .spread = 0.045f,
+     .reach = 2048,
+     .found_with = 8},
+    {.name = "double_shotgun",
+     .shot = OwnShot::pellets,
+     .ammo = OwnAmmoKind::shells,
+     .cost = 2,
+     .refire_s = 1.1f,
+     .count = 20,
+     .damage = 5,
+     .spread = 0.08f,
+     .reach = 2048,
+     .found_with = 8},
+    {.name = "nailgun",
+     .shot = OwnShot::nail,
+     .ammo = OwnAmmoKind::nails,
+     .cost = 1,
+     .refire_s = 0.1f,
+     .damage = 10,
+     .speed = 1200,
+     .life_s = 6,
+     .found_with = 40},
+    {.name = "heavy_nailgun",
+     .shot = OwnShot::nail,
+     .ammo = OwnAmmoKind::nails,
+     .cost = 2,
+     .refire_s = 0.12f,
+     .damage = 20,
+     .speed = 1200,
+     .life_s = 6,
+     .found_with = 40},
+    {.name = "grenade_launcher",
+     .shot = OwnShot::grenade,
+     .ammo = OwnAmmoKind::rockets,
+     .cost = 1,
+     .refire_s = 0.7f,
+     .speed = 650,
+     .life_s = 2.5f,
+     .splash = 110,
+     .found_with = 5},
+    {.name = "rocket_launcher",
+     .shot = OwnShot::rocket,
+     .ammo = OwnAmmoKind::rockets,
+     .cost = 1,
+     .refire_s = 0.8f,
+     .damage = 100,
+     .speed = 950,
+     .life_s = 5,
+     .splash = 110,
+     .found_with = 5},
+    {.name = "lightning_gun",
+     .shot = OwnShot::beam,
+     .ammo = OwnAmmoKind::cells,
+     .cost = 1,
+     .refire_s = 0.1f,
+     .damage = 24,
+     .reach = 700,
+     .splash = 30,
+     .found_with = 20},
+};
+
+struct OwnAmmoRow {
+  OwnAmmoKind kind = OwnAmmoKind::none;
+  int box = 0;   // a small box's; a large one holds twice as much
+  int most = 0;  // carried
+};
+inline constexpr OwnAmmoRow kOwnAmmo[] = {
+    {OwnAmmoKind::shells, 12, 60},
+    {OwnAmmoKind::nails, 40, 200},
+    {OwnAmmoKind::rockets, 5, 50},
+    {OwnAmmoKind::cells, 12, 100},
+};
+
+inline constexpr int kOwnHealthFull = 100, kOwnHealthOver = 200;
+struct OwnHealthRow {
+  std::string_view name;  // own_items.hpp's
+  int points = 0;
+  int limit = kOwnHealthFull;  // the health it may take a player to
+};
+inline constexpr OwnHealthRow kOwnHealth[] = {
+    {"health_shard", 5, kOwnHealthOver},
+    {"stim", 10, kOwnHealthOver},
+    {"health_small", 15},
+    {"health_medium", 25},
+    {"health_large", 50},
+    {"health_mega", 100, kOwnHealthOver},
+};
+
+// The share of a blow any armour of ours takes, and the most of it worn.
+inline constexpr float kOwnArmourShare = 0.66f;
+inline constexpr int kOwnArmourMost = 200;
+struct OwnArmourRow {
+  std::string_view name;  // own_items.hpp's
+  int points = 0;
+};
+inline constexpr OwnArmourRow kOwnArmour[] = {
+    {"armour_shard", 5},
+    {"armour_light", 50},
+    {"armour_medium", 100},
+    {"armour_heavy", 150},
+};
+
+// A row by its name or kind; null for one no row has.
+constexpr const OwnArm* own_arm(std::string_view name) {
+  for (const OwnArm& a : kOwnArms)
+    if (a.name == name) return &a;
+  return nullptr;
+}
+constexpr const OwnAmmoRow* own_ammo(OwnAmmoKind kind) {
+  for (const OwnAmmoRow& a : kOwnAmmo)
+    if (a.kind == kind) return &a;
+  return nullptr;
+}
+constexpr const OwnHealthRow* own_health(std::string_view name) {
+  for (const OwnHealthRow& h : kOwnHealth)
+    if (h.name == name) return &h;
+  return nullptr;
+}
+constexpr const OwnArmourRow* own_armour(std::string_view name) {
+  for (const OwnArmourRow& a : kOwnArmour)
+    if (a.name == name) return &a;
+  return nullptr;
+}
+
+}  // namespace ge::classic
