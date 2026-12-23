@@ -85,7 +85,7 @@ TEST(each_fault_is_named_for_what_is_off) {
   CHECK_MSG(said.find("farthest up") != std::string::npos, said);
   CHECK_MSG(said.find("seconds") == std::string::npos, said);
   Made slow;
-  slow.gap = 0.6;
+  slow.gap = 0.7;
   CHECK_MSG(faults(slow).size() == 2, all(faults(slow)));  // the wait, and the rounds in the hold
   Made soft;
   soft.damage = 16;

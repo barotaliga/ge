@@ -378,7 +378,7 @@ TEST(a_rocket_at_the_floor_lifts_its_shooter_and_hurts_him_by_half) {
 }
 
 TEST(bullets_take_eight_each_and_a_number_key_changes_the_weapon) {
-  auto a = facing(200);
+  auto a = facing(-100);
   const sv::SqWeaponRow& mg = sv::kSqWeapons[int(sv::SqWeapon::machinegun)];
   a->p(0).body.counts[sv::sq_item(mg.item)] = 1;
   a->p(0).body.ammo[int(sv::SqAmmo::bullets)] = 3;
