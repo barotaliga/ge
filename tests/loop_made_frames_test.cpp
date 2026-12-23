@@ -70,7 +70,7 @@ TEST(a_game_near_the_refresh_is_left_alone) {
 TEST(a_heavy_game_gets_made_frames_and_keeps_them) {
   MadeFrames m;
   Model game{0.020, 1.3, 120};
-  game.run(m, 5);
+  game.run(m, 8);
   CHECK(m.making());
   game.run(m, 300);
   CHECK(game.changes == 0);  // the GPU holds it back: the rate alone needs no look
@@ -97,7 +97,7 @@ TEST(a_steady_scene_at_the_refresh_is_looked_at_less_and_less) {
   Model game{0.014, 1.3, 120};
   game.run(m, 600);
   CHECK(m.making());
-  CHECK(game.changes <= 1 + 2 * 4);
+  CHECK(game.changes <= 1 + 2 * 7);
   CHECK(game.rate() > 118);
 }
 
@@ -115,6 +115,43 @@ TEST(a_maker_dearer_than_it_said_is_dropped_and_tried_less_often) {
     made = next;
   }
   CHECK(starts >= 2 && starts <= 6);
+}
+
+// As measured on a Mac at 120 Hz: a map that draws at the refresh ran at 88 for a few seconds as
+// the view began to turn.
+TEST(a_slow_moment_does_not_start_it) {
+  MadeFrames m;
+  Model game{0.00833, 1.3, 120};
+  for (int i = 0; i < 20; ++i) {
+    game.scene_s = 0.0113;
+    game.run(m, 4.5);
+    CHECK(!m.making() && game.changes == 0);
+    game.scene_s = 0.00833;
+    game.run(m, 6);
+    CHECK(!m.making() && game.changes == 0);
+  }
+}
+
+TEST(a_load_starts_the_count_again) {
+  MadeFrames m;
+  Model game{0.0113, 1.3, 120};
+  for (int i = 0; i < 10; ++i) {
+    game.run(m, 4.5);  // the slow moments after a load
+    CHECK(!m.making());
+    m.next({3.0, false, 0, 120});
+  }
+}
+
+TEST(a_start_on_a_longer_slow_stretch_is_taken_back_soon) {
+  MadeFrames m;
+  Model game{0.0113, 1.3, 120};
+  game.run(m, 7);
+  CHECK(m.making());
+  game.scene_s = 0.00833;
+  game.run(m, 8);
+  CHECK(!m.making());
+  game.run(m, 60);
+  CHECK(game.changes == 0);
 }
 
 TEST(a_pause_and_a_hitch_change_nothing) {

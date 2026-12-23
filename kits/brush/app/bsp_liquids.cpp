@@ -14,6 +14,7 @@
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_living.hpp"
+#include "brush/app/pool_cut.hpp"
 #include "brush/light_probe.hpp"
 #include "brush/survey.hpp"
 #include "water/liquids.hpp"
@@ -149,7 +150,7 @@ void light_pools_by_sun(render::Water& water, const Map& map, LiquidWorld& lw,
   for (size_t i = 0; i < lw.kinds.size(); ++i) {
     if (lw.kinds[i] != kWater) continue;
     if (slot >= int(water.bodies.size())) break;
-    render::set_water_sunlit(water, slot++, pool_sunlit(map, lw.patches[i], sun));
+    render::set_water_sunlit(water, slot++, pool_sunlit(map, lw.pools[i], sun));
   }
 }
 
@@ -290,6 +291,13 @@ std::optional<water::Constituents> thin_water(const std::string& look, double de
   return c;
 }
 
+namespace {
+
+// How far the wind runs over a pool, m.
+double fetch_of(const LiquidPatch& p) { return std::max(p.box[2] - p.box[0], p.box[3] - p.box[1]); }
+
+}  // namespace
+
 LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind, double from) {
   ge::wind::Field f;
   f.mean = wind;
@@ -301,7 +309,12 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
   water::World& world = out.world;
   const LightProbe probe = make_light_probe(scene.map);
   int waters = 0;
+  int spare = kCutBodies;
+  // The water pools still to come: a pool is cut only into the bodies they leave.
+  auto to_come = int(std::count_if(scene.liquids.begin(), scene.liquids.end(),
+                                   [](const LiquidPatch& p) { return p.kind == kWater; }));
   for (const LiquidPatch& p : scene.liquids) {
+    to_come -= p.kind == kWater;
     if (p.kind == kWater && waters >= kPoolBodies) continue;
     water::Stuff stuff = water::liquid(p.kind == kLava    ? rows.lava
                                        : p.kind == kSlime ? rows.slime
@@ -331,27 +344,34 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
     if (lit > 0)
       for (int k = 0; k < 3; ++k) site.light[k] = sum[k] / lit;
     const double depth = std::max(site.depth, rows.least_depth);
-    water::Hull h;
-    h.planes = {{0, 1, 0, p.level},  {0, -1, 0, -(p.level - depth)},
-                {1, 0, 0, p.box[2]}, {-1, 0, 0, -p.box[0]},
-                {0, 0, 1, p.box[3]}, {0, 0, -1, -p.box[1]}};
-    const water::Hull hulls[1] = {h};
-    const int i = water::add_volume(world, hulls, stuff);
-    water::Body& b = world.bodies[size_t(i)];
-    b.level = p.level;
-    for (int k = 0; k < 4; ++k) b.box[k] = p.box[k];
-    water::lay_waves(world, i, std::max(p.box[2] - p.box[0], p.box[3] - p.box[1]),
-                     wind * site.exposure, from);
-    waters += p.kind == kWater;
-    out.kinds.push_back(p.kind);
-    out.open.push_back(open_sky_of(scene.map, p));
     if (rows.slime_painted && p.kind == kSlime) site.paint = paint_of(scene, p);
-    out.sites.push_back(site);
-    out.patches.push_back(p);
-    // A pool that moves passes what stands round it at its own level alone: its air is open.
-    out.covers.push_back(p.kind == kWater || p.model != 0 ? render::LiquidCover{}
-                                                          : air_cover(scene.map, p));
-    out.tops.push_back(p.kind == kLava ? air_tops(scene.map, p) : AirTops{});
+    const double open = open_sky_of(scene.map, p);
+    int most = std::min(kCutPieces, 1 + spare);
+    if (p.kind == kWater) most = std::clamp(kPoolBodies - waters - to_come, 1, most);
+    const std::vector<LiquidPatch> pieces = cut_to_liquid(scene.map, p, most);
+    spare -= int(pieces.size()) - 1;
+    for (const LiquidPatch& piece : pieces) {
+      water::Hull h;
+      h.planes = {{0, 1, 0, p.level},      {0, -1, 0, -(p.level - depth)},
+                  {1, 0, 0, piece.box[2]}, {-1, 0, 0, -piece.box[0]},
+                  {0, 0, 1, piece.box[3]}, {0, 0, -1, -piece.box[1]}};
+      const water::Hull hulls[1] = {h};
+      const int i = water::add_volume(world, hulls, stuff);
+      water::Body& b = world.bodies[size_t(i)];
+      b.level = p.level;
+      for (int k = 0; k < 4; ++k) b.box[k] = piece.box[k];
+      water::lay_waves(world, i, fetch_of(p), wind * site.exposure, from);
+      waters += p.kind == kWater;
+      out.kinds.push_back(p.kind);
+      out.open.push_back(open);
+      out.sites.push_back(site);
+      out.patches.push_back(piece);
+      out.pools.push_back(p);
+      // A pool that moves passes what stands round it at its own level alone: its air is open.
+      out.covers.push_back(p.kind == kWater || p.model != 0 ? render::LiquidCover{}
+                                                            : air_cover(scene.map, piece));
+      out.tops.push_back(p.kind == kLava ? air_tops(scene.map, piece) : AirTops{});
+    }
   }
   share_pool_light(out);
   return out;
@@ -367,8 +387,7 @@ void relay_liquid_wind(gpu::Device& device, render::Water& water, LiquidWorld& l
   for (size_t i = 0; i < lw.world.bodies.size(); ++i) {
     if (lw.kinds[i] != kWater) continue;
     water::Body& b = lw.world.bodies[i];
-    water::lay_waves(lw.world, int(i), std::max(b.box[2] - b.box[0], b.box[3] - b.box[1]),
-                     wind * lw.sites[i].exposure, from);
+    water::lay_waves(lw.world, int(i), fetch_of(lw.pools[i]), wind * lw.sites[i].exposure, from);
     if (slot < int(water.bodies.size())) render::set_water_body(device, water, slot, b);
     ++slot;
   }
@@ -628,15 +647,15 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
         here.lava.emissivity = rows.lava_emissivity;
         here.lava.ropes = rows.lava_ropes;
         here.lava.crust_rough = rows.lava_rough;
-        if (pool_width(lw.patches[i]) < rows.lava_narrow) {
+        if (pool_width(lw.pools[i]) < rows.lava_narrow) {
           here.lava.core = rows.narrow_core;
           here.lava.cover = 0;
         }
       }
       here.room = rows.room;
-      const int at = render::add_liquid_body(
-          device, liquids, b, here, world.wind.mean * lw.sites[i].exposure, world.wind.from + kPi,
-          std::max(b.box[2] - b.box[0], b.box[3] - b.box[1]));
+      const int at =
+          render::add_liquid_body(device, liquids, b, here, world.wind.mean * lw.sites[i].exposure,
+                                  world.wind.from + kPi, fetch_of(lw.pools[i]));
       if (i < lw.covers.size()) render::set_liquid_cover(liquids, at, lw.covers[i]);
       if (lw.kinds[i] == kLava) stand_air(liquids, at, lw.tops[i]);
     } else {

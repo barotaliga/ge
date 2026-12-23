@@ -24,6 +24,8 @@ const kLumpVerts = 144u;   // kLumps lumps of eight faces
 const kCrumbVerts = 120u;  // kCrumbs quads
 const kGravity = 9.81;
 const kGritStop = 0.16;    // s: the air stops grit within this
+const kSawBeat = 0.1;        // s between a blade's strikes: its pieces leave over it
+const kSawBranches = 14u;     // of a blade's sparks, those a bigger one bursts into
 const kShutter = 0.014;    // s: how much of its flight a spark smears over
 
 struct FlyOut {
@@ -79,16 +81,69 @@ fn nowhere() -> FlyOut {
 
 // The way piece `k` leaves: a cone about the surface's normal leaning the way the round skids.
 fn strike_way(s: Strike, axes: mat2x3f, k: u32, tight: f32) -> vec3f {
+  if ((s.kind & kStrikeCut) != 0u) {
+    // Off a blade: on along its teeth, low over the surface, hardly out of its plane.
+    let e = strike_dealt(s.seed, 0x1000u + k);
+    return normalize(axes[0] + s.normal * (0.06 + 0.6 * e * e * tight) +
+                     axes[1] * (0.42 * tight * (strike_dealt(s.seed, 0x2000u + k) - 0.5)));
+  }
   let a = 6.2831853 * strike_dealt(s.seed, 0x1000u + k);
   let c = sqrt(strike_dealt(s.seed, 0x2000u + k)) * tight;
   let skid = s.dir - s.normal * dot(s.dir, s.normal);
   return normalize(s.normal + (axes[0] * cos(a) + axes[1] * sin(a)) * c + skid * 1.1);
 }
 
+// THE SPARKS OF A BLADE on metal: quad `k`'s, a long streak in the blade's own plane, skipping off
+// the floor. The last few are what a bigger spark bursts into on its way.
+fn saw_spark(s: Strike, axes: mat2x3f, at: vec3f, k: u32, q: vec2f, age_in: f32, floor_y: f32) -> FlyOut {
+  let branch = k + kSawBranches >= u32(s.sparks);
+  let own = select(k, (k * 7u) % (u32(s.sparks) - kSawBranches), branch);
+  let d = strike_dealt(s.seed, 0x6000u + own);
+  var age = age_in - kSawBeat * strike_dealt(s.seed, 0x9000u + own);
+  var life = 0.16 + 0.62 * d * d;
+  let e = strike_dealt(s.seed, 0x1000u + own);
+  let way = normalize(axes[0] + s.normal * (0.03 + 0.42 * e * e) +
+                      axes[1] * (0.13 * (strike_dealt(s.seed, 0x2000u + own) - 0.5)));
+  var p0 = at + s.normal * 0.006 + axes[0] * (0.03 * e);
+  var v0 = way * (s.speed * (0.65 + 1.0 * strike_dealt(s.seed, 0x7000u + own)));
+  if (branch) {
+    let burst = life * (0.45 + 0.4 * strike_dealt(s.seed, 0xa000u + k));
+    let from_ = strike_flight(p0, v0, burst, floor_y, 0.45);
+    age -= burst;
+    life = 0.05 + 0.1 * strike_dealt(s.seed, 0xb000u + k);
+    p0 = from_.p;
+    v0 = from_.v * 0.7 + 3.4 * (vec3f(strike_dealt(s.seed, 0xc000u + k), strike_dealt(s.seed, 0xd000u + k),
+                                      strike_dealt(s.seed, 0xe000u + k)) - 0.5);
+  }
+  if (age < 0.0 || age > life) {
+    return nowhere();
+  }
+  let f = strike_flight(p0, v0, age, floor_y, 0.45);
+  let tail = strike_flight(p0, v0, max(age - select(0.026, 0.012, branch), 0.0), floor_y, 0.45).p;
+  let along = f.p - tail;
+  let len = max(length(along), 1e-4);
+  let dirn = along / len;
+  let side = normalize(cross(dirn, normalize(-(f.p + tail) * 0.5)) + vec3f(1e-6, 0.0, 0.0));
+  let thin = 0.0013 * (0.6 + 0.8 * strike_dealt(s.seed, 0xf000u + k));
+  let wide = max(thin, length(f.p) * clock.pixel * 0.6);
+  var o: FlyOut;
+  o.position = frame.view_proj * vec4f(mix(tail, f.p, 0.5 + 0.5 * q.x) + dirn * (wide * q.x) + side * (wide * q.y), 1.0);
+  let gone = 1.0 - smoothstep(0.7, 1.0, age / life);
+  o.q = vec4f(q, 2.0, 0.0);
+  o.more = vec4f(len / wide, 0.0, 0.0, 0.0);
+  // Where they all leave from they lie over one another: each fainter there, so they never add up
+  // to white.
+  let spread = smoothstep(0.0, 0.05, age + select(0.0, 1.0, branch));
+  // Burning steel, yellower than its heat alone.
+  let kelvin = mix(2300.0, 1250.0, age / life);
+  o.colour = vec4f(strike_heat(kelvin) * vec3f(1.0, 1.18, 0.45) * (1.6 * gone * (0.25 + 0.75 * spread) * min(1.0, 0.25 + thin / wide)), 0.0);
+  return o;
+}
+
 @vertex
 fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> FlyOut {
   let s = strikes[iid];
-  let age = clock.now - s.born;
+  var age = clock.now - s.born;
   if (age < 0.0 || age > s.over) {
     return nowhere();
   }
@@ -96,27 +151,43 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
   let axes = strike_axes(s);
   let wet = (s.kind & kStrikeWet) != 0u;
   let floor_y = s.floor_y - frame.eye.y;
+  let saw = (s.kind & kStrikeCut) != 0u;
+  if (saw) {
+    if ((s.kind & 15u) == 1u && !wet) {
+      if (vid < kPuffVerts || (vid - kPuffVerts) / 6u >= u32(s.sparks)) {
+        return nowhere();
+      }
+      return saw_spark(s, axes, at, (vid - kPuffVerts) / 6u, kQuad[vid % 6u], age, floor_y);
+    }
+    // Each piece in its own moment of the tenth of a second to the next strike.
+    let lump = vid >= kPuffVerts && vid < kPuffVerts + kLumpVerts;
+    age -= kSawBeat * strike_dealt(s.seed, 0x9000u + select(vid / 6u, 200u + (vid - kPuffVerts) / 24u, lump));
+    if (age < 0.0) {
+      return nowhere();
+    }
+  }
   var o: FlyOut;
 
   if (vid < kPuffVerts) {
     // THE POWDER: thrown out fast, stopped by the air within a hand's breadth, gone.
     // The first card is its heart, small and thick; the rest are jets drawn out along their way.
     let k = vid / 6u;
-    let heart = k == 0u;
-    let life = select(select(0.19, 0.12, heart), 1.6, wet);
+    let heart = k == 0u && !saw;
+    let life = select(select(select(0.19, 0.12, heart), 0.55, saw), 1.6, wet);
     let x = age / (life * (0.7 + 0.6 * strike_dealt(s.seed, 0x40u + k)));
     if (s.powder < 0.02 || x >= 1.0) {
       return nowhere();
     }
     let way = select(strike_way(s, axes, 0x80u + k, 0.75), s.normal, heart);
-    let far = s.radius * select(3.0 + 6.0 * strike_dealt(s.seed, 0x50u + k), 0.8, heart) *
+    let body = select(s.radius, 0.05, saw);
+    let far = body * select(3.0 + 6.0 * strike_dealt(s.seed, 0x50u + k), 0.8, heart) *
               select(1.0, 0.6, wet);
-    let stop = select(0.045, 0.35, wet);
+    let stop = select(select(0.045, 0.12, saw), 0.35, wet);
     let gone = 1.0 - exp(-age / stop);
     let c = at + s.normal * (s.radius * 0.35) + way * far * gone + vec3f(0.0, -0.12 * age, 0.0);
-    let size = s.radius * select(0.3 + 1.0 * sqrt(x), 0.7 + 1.0 * sqrt(x), heart || wet);
+    let size = body * select(select(0.3 + 1.0 * sqrt(x), 0.35 + 2.1 * sqrt(x), saw), 0.7 + 1.0 * sqrt(x), heart || wet);
     let l = strike_light(s);
-    let thick = min(s.powder, 1.2) * select(select(0.48, 0.9, heart), 0.3, wet) * (1.0 - x) *
+    let thick = min(s.powder, 1.2) * select(select(select(0.48, 0.9, heart), 0.27, saw), 0.3, wet) * (1.0 - x) *
                 (1.0 - x);
     let to_eye = normalize(-c);
     let flat_way = way - to_eye * dot(way, to_eye);

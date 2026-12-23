@@ -131,11 +131,15 @@ bool meets_on(const sh::Edict& e, sh::Vec3f at, const Legs& legs) {
   return false;
 }
 
-// Whether `e` goes along the floor: its climb is slight beside its way across.
+// Whether `e` comes along the floor (its climb slight beside its way across) too fast to be left
+// behind on his own way: at half his run or more. One slower he outruns, as a person does (e4m6's
+// wall, 100 a second behind him down its hall: turned out of its lane he circled at the door until
+// it had passed, and it shut him in for the rest of the map).
 bool along_floor(const sh::Edict& e) {
   constexpr float kSlight = 1.f / 64;  // the square of 1 in 8
   const sh::Vec3f& v = e.velocity;
-  return v.z * v.z < (v.x * v.x + v.y * v.y) * kSlight;
+  const float across = v.x * v.x + v.y * v.y;
+  return v.z * v.z < across * kSlight && across >= kRun * kRun * 0.25f;
 }
 
 constexpr int8_t kForward[8] = {1, 1, 0, -1, -1, -1, 0, 1};

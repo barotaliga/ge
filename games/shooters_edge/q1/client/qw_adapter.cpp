@@ -37,6 +37,7 @@
 #include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
+#include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
@@ -91,17 +92,20 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
   std::copy_n(lmp.begin(), palette.rgb.size(), palette.rgb.begin());
   // The game's materials, read once a third-family weapon asks for its surfaces' pictures.
   std::optional<ge::classic::content::MaterialSet> book;
-  const auto materials = [&]() -> const ge::brush::MaterialBook* {
-    if (!book) book = ge::classic::content::open_materials(files);
+  const auto materials = [&](std::string_view name) -> const ge::brush::MaterialBook* {
+    if (!book)
+      book =
+          ge::classic::content::open_materials(files, ge::classic::joined_material_options(name));
     return &book->book;
   };
   // One held weapon read from the files, its fire clips made; false with why when it does not read.
   const auto read = [&](std::string_view name, ge::viewmodel::HeldModel& h, std::string& error) {
     OpenedModel m;
-    // A weapon of the third family (classic remix's `cr_items q3`): its weapon, hands and barrel
-    // files joined at the eye (classic/held_parts.hpp).
+    double fire_fps = 0;  // the shot's own pace, where its files say one
+    // A weapon of the third family (classic remix's `cr_items q3`, `rtcw`): its weapon, hands and
+    // barrel files joined at the eye (classic/held_parts.hpp).
     if (ge::classic::joins_parts(name)
-            ? !ge::classic::held_parts(files, name, m, error, materials())
+            ? !ge::classic::held_parts(files, name, m, error, materials(name), &fire_fps)
             : !open_model_(self, files, std::string(name), m, error) || m.form != ModelForm::morph)
       return false;
     // A view model of Quake II's (classic remix's `cr_items q2`): Quake II's weapon whole, every
@@ -144,7 +148,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
           {.name = "fire",
            .first = 1 + k * (firing / takes),
            .count = firing / takes,
-           .fps = 1.0 / ge::classic::kFrameSeconds,
+           .fps = fire_fps > 0 ? fire_fps : 1.0 / ge::classic::kFrameSeconds,
            .frame_a_shot = fire != nullptr && fire->refire_s <= ge::classic::kFrameSeconds});
     return true;
   };
@@ -246,6 +250,10 @@ bool crosshairs(const GameAdapter& self, const SearchPath& files, CrosshairMarks
   return true;
 }
 
+// Fire is thrown here only when another game's flamethrower is worn (classic remix), and it is
+// heard where it burns.
+constexpr DrawnSwitches kDrawn{.hums = true};
+
 const GameAdapter kClassic{.game = &pf::kGameProfiles[0],
                            .list_mods = parts::list_mods,
                            .find_program = parts::find_program,
@@ -263,7 +271,8 @@ const GameAdapter kClassic{.game = &pf::kGameProfiles[0],
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,
                            .find_demo = parts::find_demo,
-                           .open_demo = open_demo_};
+                           .open_demo = open_demo_,
+                           .drawn = &kDrawn};
 
 }  // namespace
 

@@ -320,7 +320,7 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
     }
     return true;
   }
-  if (kind == ".md3") {
+  if (kind == ".md3" || kind == ".mdc") {
     if (!morph::read_model(bytes, name, &out.morph, &error)) return false;
     out.form = ModelForm::morph;
     out.own_colours = true;
@@ -373,7 +373,7 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
     return true;
   }
   error = "a model of a kind this game does not draw (" + kind +
-          "); use a .mdl, .md2, .md3, .iqm, .spr, .sp2 or .bsp";
+          "); use a .mdl, .md2, .md3, .mdc, .iqm, .spr, .sp2 or .bsp";
   return false;
 }
 

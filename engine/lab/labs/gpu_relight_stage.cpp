@@ -32,7 +32,7 @@ static_assert(sizeof(Vertex) == 88);
 
 struct LabBlock {
   uint32_t mode;
-  float bump, bright, turn;
+  float bump, bright, open_sky;
 };
 struct SkinBlock {
   uint32_t stuff;
@@ -236,6 +236,7 @@ void add_world_pipeline(gpu::Device& d, Stage& s) {
 
 void set_stage_field(gpu::Device& d, Stage& s, const World& w, const relight::Field& field) {
   gr::set_relight_field(d, s.relight, field, w.scene.lights);
+  if (s.foggy) gr::set_living_fog_air(d, s.living_fog, &s.relight, s.air);
 }
 
 bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field& field,
@@ -258,6 +259,13 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
   gr::create_trace_scene(d, s.trace, gr::build_trace(w.scene.positions, w.scene.indices));
   gr::create_relight(d, s.pipelines, s.relight, s.trace.layout);
   add_world_pipeline(d, s);
+  if (s.foggy) {
+    gr::FogSettings fog;
+    fog.slices = 2;  // no fog in areas here
+    fog.air_slices = 32;
+    gr::create_fog(d, s.pipelines, s.fog, s.frame_layout, nullptr, fog);
+    gr::create_living_fog(d, s.pipelines, s.living_fog, s.fog, s.trace.layout);
+  }
   s.models = std::move(models);
   gr::TintRamps ramps;
   const float cloth[3] = {0.35f, 0.3f, 0.2f};
@@ -270,7 +278,8 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
   if (!s.pipelines.finish(d)) return false;
   gpu::end_load(d);
   set_stage_field(d, s, w, field);
-  s.frame = gr::frame_group(d, s.frame_layout, s.uniforms, s.sky);
+  s.frame = gr::frame_group(d, s.frame_layout, s.uniforms, s.sky, nullptr,
+                            s.foggy ? s.fog.volume_view : nullptr);
   const wgpu::TextureView inputs[2] = {s.targets.hdr_view, s.targets.hdr_view};
   gr::create_bloom_targets(d, s.bloom, width, height, inputs);
   s.post_group = gr::post_group(d, s.post, s.targets.hdr_view, s.bloom.view);
@@ -307,7 +316,7 @@ bool create_stage(gpu::Device& d, Stage& s, const World& w, const relight::Field
     d.queue.WriteBuffer(skin.vertices, 0, corners[m].data(), corners[m].size() * sizeof(Vertex));
     s.skins.push_back(skin);
   }
-  s.rec.init(d, "relight-lab.timer", 12);
+  s.rec.init(d, "relight-lab.timer", 16);
   s.out = gpu::create_target(d, "relight-lab.final", width, height);
   return true;
 }
@@ -375,11 +384,20 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
   v.fov_y = shot.fov_y;
   v.near_m = 0.05;
   v.time_s = shot.time;
+  if (s.foggy) {
+    v.frame = s.number++;
+    v.flat_fog = shot.fog;
+    v.sky_lift = shot.sky_lift;
+    v.toe = false;
+    v.sun_elevation = shot.sun_elevation;
+    v.sun_azimuth = shot.sun_azimuth;
+    if (shot.sky != nullptr) v.style = shot.sky->style;
+  }
   s.rec.begin_frame(d);
-  gr::fill_uniforms(s.staged, v, s.targets.width, s.targets.height);
-  d.queue.WriteBuffer(s.uniforms, 0, &s.staged, sizeof s.staged);
+  gr::fill_uniforms(s.staged, v, s.targets.width, s.targets.height, s.foggy ? &s.history : nullptr);
   gr::prepare_sky(s.sky, v);
-  const LabBlock b{static_cast<uint32_t>(shot.show), shot.bump, shot.bright, 0};
+  const LabBlock b{static_cast<uint32_t>(shot.show), shot.bump, shot.bright,
+                   shot.sky != nullptr ? 1.0f : 0.0f};
   d.queue.WriteBuffer(s.block, 0, &b, sizeof b);
   std::vector<float> levels(w.scene.lights.size());
   for (size_t i = 0; i < levels.size(); i++)
@@ -387,9 +405,15 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
         shot.lamps * (shot.time > 0 ? relight_scene::style_level(w.styles[i], shot.time) : 1.0f);
   gr::set_relight_levels(s.relight, levels);
   stage_figures(d, s, w, field, shot, levels, v);
+  if (s.foggy) {
+    gr::prepare_living_fog(d, s.living_fog, v, &s.relight);
+    gr::living_fog_uniforms(s.living_fog, s.fog, s.staged);
+  }
+  d.queue.WriteBuffer(s.uniforms, 0, &s.staged, sizeof s.staged);
   wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
   gr::encode_sky_tables(s.sky, s.pipelines, s.rec, e);
   gr::encode_relight(s.relight, s.pipelines, s.trace, s.rec, e);
+  if (s.foggy) gr::encode_living_fog(s.living_fog, s.pipelines, &s.trace, s.rec, e, s.frame);
   if (!s.models.empty())
     gr::encode_morph_shades(s.living, s.morph, s.relight, s.pipelines, s.rec, e, s.frame);
   {
@@ -424,6 +448,7 @@ Picture draw_stage(gpu::Device& d, Stage& s, const World& w, const relight::Fiel
       gr::draw_morph_living(s.living, s.morph, s.relight, s.pipelines, s.rec, pass, s.frame);
     pass.End();
   }
+  if (shot.sky != nullptr) gr::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_bloom(s.bloom, s.pipelines, s.rec, e, 0);
   gr::encode_post(s.post, s.pipelines, s.rec, e, s.frame, s.post_group, s.out.view);
   s.rec.end_frame(e);

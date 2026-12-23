@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "bot/brain/fighter.hpp"
+#include "bot/brain/footwork.hpp"
 #include "bot/brain/knowledge.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "brush/read.hpp"
@@ -52,9 +53,11 @@ br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
 
 // West and east halves joined by a doorway at x = 0; a ledge 96 high at the east end with a plat
 // (model 1) beside it; a pad in the west half sending players to the east half.
-std::shared_ptr<const br::Map> hall() {
+// With `lid`, a plate over the plat's way up that a name slides aside; with `sinks`, a block 96
+// high by the ledge that a button calls down and that comes back up.
+std::shared_ptr<const br::Map> hall(bool lid = false, bool sinks = false) {
   br::BrushWorld w;
-  w.models.resize(2);
+  w.models.resize(lid || sinks ? 3 : 2);
   auto& m = w.models[0];
   m.push_back(box(-512, -256, -16, 512, 256, 0));    // floor
   m.push_back(box(-512, -256, 256, 512, 256, 272));  // ceiling
@@ -68,7 +71,27 @@ std::shared_ptr<const br::Map> hall() {
   w.models[1].push_back(box(304, -32, 0, 368, 32, 96));  // the plat, drawn raised
   w.entities.push_back(entity({{"classname", "info_player_deathmatch"}, {"origin", "-300 0 24"}}));
   w.entities.push_back(entity({{"classname", "info_player_deathmatch"}, {"origin", "200 0 24"}}));
-  w.entities.push_back(entity({{"classname", "func_plat"}, {"model", "*1"}}));
+  if (!sinks) {
+    w.entities.push_back(entity({{"classname", "func_plat"}, {"model", "*1"}}));
+  } else {
+    w.entities.push_back(entity({{"classname", "func_door"},
+                                 {"model", "*1"},
+                                 {"angle", "-2"},
+                                 {"targetname", "down"},
+                                 {"wait", "2"}}));
+    w.models[2].push_back(box(300, -140, 24, 308, -132, 40));
+    w.entities.push_back(entity(
+        {{"classname", "func_button"}, {"model", "*2"}, {"angle", "0"}, {"target", "down"}}));
+  }
+  if (lid) {
+    w.models[2].push_back(box(300, -36, 80, 372, 36, 96));
+    w.entities.push_back(entity({{"classname", "func_door"},
+                                 {"model", "*2"},
+                                 {"angle", "270"},
+                                 {"targetname", "lid"},
+                                 {"wait", "-1"}}));
+    w.entities.push_back(entity({{"classname", "trigger_relay"}, {"target", "lid"}}));
+  }
   w.entities.push_back(
       entity({{"classname", "misc_teleporter"}, {"origin", "-400 -180 16"}, {"target", "t1"}}));
   w.entities.push_back(entity(
@@ -165,6 +188,66 @@ TEST(the_nav_builds_on_a_version_38_map) {
   CHECK(ledge >= 0);
   CHECK(nav->graph.nodes[static_cast<size_t>(ledge)].origin.z > 96);
   CHECK(nav->main.reached(ledge));
+}
+
+namespace {
+
+struct BuiltHall {
+  sv::RulesRunner r = sv::q2_runner(sv::make_q2_server({}));
+  sv::MapSpec spec;
+  std::unique_ptr<bt::MapNav> nav = std::make_unique<bt::MapNav>();
+  BuiltHall(bool lid, bool sinks) {
+    r.console("deathmatch 1");
+    spec.name = "hall";
+    spec.brushes = hall(lid, sinks);
+    std::string error;
+    CHECK_MSG(r.start(spec, error), error);
+    CHECK_MSG(bt::build_map_nav(*r, spec, bt::quake_maps(), "info_player_deathmatch", *nav, error),
+              error);
+  }
+  const sb::NavMover* mover(uint32_t model) const {
+    for (const sb::NavMover& m : nav->movers)
+      if (m.brush_model == model) return &m;
+    return nullptr;
+  }
+  int rides(int32_t ent) const {
+    int n = 0;
+    for (const sb::NavNode& a : nav->graph.nodes) n += a.ride == ent ? 1 : 0;
+    return n;
+  }
+};
+
+}  // namespace
+
+// jail1's lift: the plate over its shaft, slid away on the way to it, was built into the nav as a
+// floor, so no ride went up past it and the map's upper half was never planned to.
+TEST(a_plate_over_a_plats_way_up_does_not_stop_the_ride) {
+  const BuiltHall h(true, false);
+  const sb::NavMover* plat = h.mover(1);
+  CHECK(plat != nullptr && h.rides(plat->ent) > 0);
+}
+
+// bunk1's sinking lift: Quake II runs a mover two units past its brushes' height less its lip. Two
+// short, the lift standing down for him was never read as down.
+TEST(a_lift_called_down_rests_where_the_rules_stop_it) {
+  const BuiltHall h(false, true);
+  const sb::NavMover* lift = h.mover(1);
+  CHECK(lift != nullptr);
+  CHECK_MSG(lift->travel.z == 96 + 2 - 8, std::to_string(lift->travel.z));
+  CHECK(h.rides(lift->ent) > 0);
+}
+
+// base3's shaft, flooded by the button at its foot: no link climbs it, the water floats him to the
+// ledge over him.
+TEST(afloat_under_a_ledge_he_rises_to_the_node_the_water_takes_him_to) {
+  const BuiltHall h(false, false);
+  auto f = std::make_unique<bt::Fighter>();
+  f->bot.pilot.pilot.g = &h.nav->graph;
+  f->reach.reset(h.nav->graph.nodes.size());
+  const int32_t up = bt::rise_to(*f, *h.r, 1, {350, -150, 40});
+  CHECK(up >= 0);
+  CHECK(h.nav->graph.nodes[static_cast<size_t>(up)].origin.z > 96);
+  CHECK(bt::rise_to(*f, *h.r, 1, {-300, 0, 40}) == -1);  // no ledge near
 }
 
 TEST(q2_arsenal_reads_a_players_numbers_and_the_maps_items) {

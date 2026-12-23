@@ -304,8 +304,10 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
   }
   // The game's materials, read once a third-family weapon asks for its surfaces' pictures.
   std::optional<ge::classic::content::MaterialSet> book;
-  const auto materials = [&]() -> const ge::brush::MaterialBook* {
-    if (!book) book = ge::classic::content::open_materials(files);
+  const auto materials = [&](std::string_view name) -> const ge::brush::MaterialBook* {
+    if (!book)
+      book =
+          ge::classic::content::open_materials(files, ge::classic::joined_material_options(name));
     return &book->book;
   };
   // An opened model as weapon `w` is held.
@@ -350,7 +352,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     // A weapon of the third family (Quake III Arena's, `sv_wear q3`): its weapon, hands and
     // barrel files joined at the eye (classic/held_parts.hpp).
     if (ge::classic::joins_parts(name)
-            ? !ge::classic::held_parts(files, name, m, error, materials())
+            ? !ge::classic::held_parts(files, name, m, error, materials(name))
             : !open_model(self, files, name, m, error) || m.form != ModelForm::morph) {
       // A mission pack's weapon is held only under that pack, whose files have it, and Quake's
       // weapons only while the rules wear them, whose files have those: elsewhere its place in

@@ -226,6 +226,23 @@ TEST(a_guard_shot_dead_leaves_a_corpse_counts_and_drops_its_item) {
   CHECK_MSG(h->e().gone, "a blast beside the corpse did not throw it apart");
 }
 
+// The snap to the eighth-unit grid asks whether a place is free by a trace that goes nowhere: one a
+// fraction inside a monster is not, one that only touches it is. Told that every place was free,
+// the snap put a player inside whoever he ran into, and he stood locked to him (jail2's prisoners).
+TEST(a_place_a_fraction_inside_a_monster_is_not_free_to_stand_in) {
+  auto h = open_hall({guard("0 0 24", "0")});
+  run(*h, 10);
+  const sh::Vec3f mins{-16, -16, -24}, maxs{16, 16, 32};
+  const sv::Q2Entity& e = h->e();
+  const float face = e.origin.x + e.mins.x - 16;  // his box's east face on its west one
+  const auto at = [&](float x) {
+    const sh::Vec3f p{x, e.origin.y, 24.125f};
+    return sv::map_trace(h->s(), p, mins, maxs, p, sh::kSqSolid | sh::kSqMonster);
+  };
+  CHECK(at(face + 0.0625f).all_solid && at(face + 0.0625f).start_solid);
+  CHECK(!at(face).all_solid && !at(face - 0.125f).all_solid);
+}
+
 TEST(a_big_blow_throws_a_monster_apart) {
   auto h = open_hall({guard("0 0 24", "0")});
   run(*h, 10);

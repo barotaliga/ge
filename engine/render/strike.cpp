@@ -91,7 +91,7 @@ constexpr std::array<StrikeSurface, 8> kSurfaces{{
     {.id = "unknown"},
 }};
 
-constexpr std::array<StrikeRound, 9> kRounds{{
+constexpr std::array<StrikeRound, 10> kRounds{{
     {.id = "round.pellet",
      .crater_m = 0.046f,
      .depth_m = 0.016f,
@@ -174,6 +174,15 @@ constexpr std::array<StrikeRound, 9> kRounds{{
      .heat_k = 1250,
      .heat_s = 0.9f,
      .soot = 0.92f},
+    {.id = "round.saw",
+     .crater_m = 0.009f,
+     .depth_m = 0.006f,
+     .throws = 1,
+     .speed = 6.5f,
+     .hard = 1,
+     .heat_k = 1900,
+     .heat_s = 0.45f,
+     .cut_m = 0.1f},
 }};
 
 float dot3(const double a[3], const double b[3]) {
@@ -192,6 +201,27 @@ constexpr float kPieceLife = 2.6f;  // the shader's kChipLife's longest, s
 constexpr float kGlances = 0.3f;
 // The scorch_m a "round.blast" of scale 1 stands for (its soot's reach, across).
 constexpr double kBlastMarkM = 1.5;
+// How far off a cut's line, and how far along it in its half length, a blade is still in it.
+constexpr float kCutAside = 0.025f, kCutAlong = 0.5f;
+
+// What a blade makes of the record: a straight cut as wide as its teeth, and everything it throws
+// fine, for it grinds.
+void blade_record(const StrikeSurface& f, const StrikeRound& r, const Strike& s, GpuStrike& g) {
+  const bool metal = f.how == StrikeBreak::dent;
+  const float wide = metal ? 0.32f : f.how == StrikeBreak::splinter ? 0.65f : 1.0f;
+  g.kind |= kStrikeCut;
+  g.radius = r.crater_m * wide * s.scale;
+  g.depth = r.depth_m * s.scale;
+  g.furrow = r.cut_m * s.scale / g.radius;
+  g.nail_m = 0;
+  if (!metal) g.heat_k = 0;
+  g.chips = metal ? 0.0f : std::min(f.chips, static_cast<float>(kStrikeChips));
+  g.sparks = metal && !s.wet ? static_cast<float>(kStrikeSawSparks) : 0.0f;
+  g.powder = metal ? 0.0f : std::max(f.powder, 0.6f);
+  g.chip_m *= f.how == StrikeBreak::splinter ? 0.7f : 0.45f;
+  g.glow[0] = g.born;
+  g.glow[1] = 1;
+}
 
 }  // namespace
 
@@ -288,6 +318,7 @@ GpuStrike strike_record(const Strike& s, double epoch) {
     g.share = 0.5f;
   }
   for (int k = 0; k < 3; ++k) g.to[k] = static_cast<float>(to[k] / l);
+  if (r.cut_m > 0) blade_record(f, r, s, g);
   g.reach = g.speed * 1.2f;
   return g;
 }
@@ -307,7 +338,25 @@ void from_eye(const GpuStrike& g, const double eye[3], float at[3]) {
 
 }  // namespace
 
+bool strike_same_cut(const GpuStrike& mark, const GpuStrike& now) {
+  constexpr uint32_t kSame = kStrikeCut | 15u;
+  if ((mark.kind & kStrikeCutHeld) != 0 || (mark.kind & kSame) != (now.kind & kSame)) return false;
+  float d[3], up = 0, along = 0, far2 = 0, face = 0, way = 0;
+  for (int k = 0; k < 3; ++k) {
+    d[k] = now.at[k] - mark.at[k];
+    up += d[k] * mark.normal[k];
+    along += d[k] * mark.dir[k];
+    far2 += d[k] * d[k];
+    face += now.normal[k] * mark.normal[k];
+    way += now.dir[k] * mark.dir[k];
+  }
+  const float aside2 = far2 - up * up - along * along;
+  return face > 0.95f && way > 0.9f && std::abs(up) < kCutAside &&
+         std::abs(along) < kCutAlong * mark.radius * mark.furrow && aside2 < kCutAside * kCutAside;
+}
+
 bool strike_in_view(const GpuStrike& g, const CameraMatrices& m, const double eye[3], float pixel) {
+  if ((g.kind & kStrikeCutHeld) != 0) return false;
   float at[3];
   from_eye(g, eye, at);
   if (at[0] * g.normal[0] + at[1] * g.normal[1] + at[2] * g.normal[2] > 0) return false;

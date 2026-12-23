@@ -12,7 +12,8 @@
 //   texture's name stands in (`textures/<map>/<name>`, `textures/<name>`, a `*` written `#`).
 //   A 46 map's textures are materials: each is the one picture its faces show, with how they
 //   are drawn (cut, a window, hidden, what lights them, what glows: brush/material_face.hpp).
-// - **open_model** by the file's kind: `.mdl`, `.md2` and `.md3` (morph targets; a `.mdl` skin
+// - **open_model** by the file's kind: `.mdl`, `.md2`, `.md3` and `.mdc` (morph targets; a `.mdl`
+// skin
 //   replaced by `<model>_<n>.png`, a `.md2`'s skins read from their pictures, a `.md3`'s first
 //   picture read in full colour), `.spr` and `.sp2`, `.bsp`, and a skeletal `.iqm` (or a file whose
 //   first bytes say it is one) posed into frames.
