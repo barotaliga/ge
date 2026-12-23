@@ -28,7 +28,7 @@
 namespace ge::classicenhance {
 
 // Raised when what the stage writes changes: its own steps', or the grower's drawing.
-inline constexpr int kRedrawnStageVersion = 1;
+inline constexpr int kRedrawnStageVersion = 2;
 
 // Whether `t`, of `material`, stays as the textures stage made it.
 bool left_as_enhanced(const PackTexture& t, Material material, int scale);
