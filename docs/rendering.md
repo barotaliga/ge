@@ -3492,7 +3492,7 @@ numbers and how they were measured are beside the table in `ladder.cpp`).
   shadows' moving casters drawn into cubes or not, their edges soft (the blocker search and the
   disc of taps) or one compare, and the capsules (`brush::app::Options`); the water's chop, the
   sun's caustics and shafts, the reflection (the map drawn again in the pool's plane, the screen
-  marched, or the room's light) and the wet band (`render::WaterQuality`, a uniform a body); the
+  marched, or a glance at the scene) and the wet band (`render::WaterQuality`, a uniform a body); the
   sky's cloud layer and its far land. Prices are a demo's, not a still view's: the `se-timedemo`
   lab's `--price-stops=1` plays the classic pack's demo with each row lowered alone to each stop,
   between runs with everything on; `--price-cvars` prices any set of cvars so, a quality level
