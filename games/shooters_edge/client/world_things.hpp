@@ -171,6 +171,13 @@ class WorldThings {
   // The viewer's own gun's muzzle as the last frame drew it; a game that draws no gun of its own
   // has none.
   virtual ThingsMuzzle own_muzzle() const { return {}; }
+  // Where the gun of the player whose beam is held as `entity` (Effect::entity) has its muzzle, as
+  // the last frame drew it (map units): the shared bolt (r_beams) leaves it. False: not known, the
+  // bolt leaves the point the game shot from.
+  virtual bool beam_muzzle(int entity, float at[3]) const {
+    (void)entity, (void)at;
+    return false;
+  }
 };
 
 }  // namespace shooters_edge::client

@@ -4,7 +4,7 @@
 // within a few units of `at`, among the surfaces marked in the leaf just before it: its normal
 // toward `from` (map axes, unit), its texture's surface class and its baked light there (its own
 // lightmap's first style, 0..1 a channel; all -1 when it has none) and its texture coordinates
-// there (Vertex::st's kind). False when no triangle is near.
+// there (Vertex::st's kind); `on`, asked for, the point on it. False when no triangle is near.
 //
 // `surface_words` is `$cl_surface`'s text: the texture's name and its surface flags (`0x` and
 // hexadecimal, a plain `0` for none).
@@ -26,7 +26,7 @@ namespace shooters_edge::client {
 
 bool face_hit(const ge::brush::Map& m, const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& at,
               uint32_t* texture, ge::shooter::Vec3f* n, ge::detail::SurfaceClass* surface,
-              float light[3], float st[2]);
+              float light[3], float st[2], ge::shooter::Vec3f* on = nullptr);
 
 // `$cl_surface` for a line from `from` that the solids stop at `solid_end`: the first liquid on
 // the way stops it sooner; the face there named by `surface_words`, " 0" when none is near.
