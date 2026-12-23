@@ -158,7 +158,8 @@ struct MorphWarp {
 };
 inline constexpr float kWarpEdge = 0.08f;  // the band at the cut, a share of the field's 0..1
 
-// A figure's burns, each 0..1 (render/body_burn.hpp's BurnSkin).
+// A figure's burns, each 0..1 (render/body_burn.hpp's BurnSkin). `embers`: how much it is still
+// burning: the glow in a charred skin's cracks, or on one that is only etched the acid still wet.
 struct MorphBurn {
   float charred = 0, embers = 0, etched = 0;
   float seed = 0;  // the patches' offset, 0..1

@@ -257,6 +257,8 @@ bool rtcw_script_run(RtcwScript& s, int32_t time, Host& host, bool force) {
       s.status.run, s.shape, time, [&](const ge::gen3::ScriptAction&, ge::gen3::ScriptRunner& r) {
         const RtcwScriptAction& step =
             s.events[static_cast<size_t>(r.event)].actions[static_cast<size_t>(r.action)];
+        if constexpr (requires { host.comes_to(s, step, time); })
+          if (r.changed_ms == time) host.comes_to(s, step, time);
         bool shared = false;
         const bool finished =
             rtcw_script_own(s, step, time, host, shared) || (!shared && host.act(s, step));

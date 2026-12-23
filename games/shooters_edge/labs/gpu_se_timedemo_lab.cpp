@@ -836,7 +836,7 @@ void run(gl::Lab& lab) {
     }
     for (const ge::classic::SwitchSpec& sw : ge::classic::switches()) {
       if (stops || !lab.arg("price-cvars").empty()) break;
-      if (sw.bake || sw.group == "SOUND" || !(picture.ce.*sw.field)) continue;
+      if (sw.group == "SOUND" || !(picture.ce.*sw.field)) continue;
       const std::string only = "," + lab.arg("price-only") + ",";
       if (only != ",," && only.find("," + std::string(sw.id) + ",") == std::string::npos) continue;
       shooters_edge::look::Picture without = picture;
