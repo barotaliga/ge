@@ -44,7 +44,9 @@ std::optional<ui::Image> open_picture(const FindFile& find, std::string_view pat
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = find(stem + (jpeg ? ".jpg" : ".tga"), store);
     if (bytes.empty()) continue;
-    auto read = jpeg ? ge::brush::decode_jpeg(bytes) : ge::assets::decode_tga(bytes);
+    // The game reads every .tga from the bottom row up (the content row's `tga_from_bottom`).
+    auto read = jpeg ? ge::brush::decode_jpeg(bytes)
+                     : ge::assets::decode_tga(bytes, nullptr, ge::assets::TgaRows::from_bottom);
     if (!read || read->width <= 0 || read->height <= 0) continue;
     ui::Image out;
     out.width = read->width;

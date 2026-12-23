@@ -78,6 +78,7 @@ std::string stage_key(Stage s, const RunOptions& o) {
     text += " v" + std::to_string(kTextureStageVersion) + " scale " + std::to_string(e.scale) +
             " sharpen " + num(e.sharpen) + " grain " + num(e.grain) + " relief " + num(e.relief) +
             " limit " + std::to_string(o.texture_limit) + network_key(e);
+    if (o.tga_from_bottom) text += " tga from the bottom";
     for (const std::string& m : o.maps) text += " map " + m;
   } else if (s == Stage::lightmaps) {
     // The rebake reads the enhanced albedo's means: a new texture stage reruns it.
@@ -906,7 +907,10 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
   }
   // The game's fullbright range, from its profile (Quake's last 32 colours; none in Quake II).
   RunOptions opts = asked_for;
-  if (source.profile != nullptr) opts.textures.fullbright_first = source.profile->fullbright_first;
+  if (source.profile != nullptr) {
+    opts.textures.fullbright_first = source.profile->fullbright_first;
+    opts.tga_from_bottom = source.profile->tga_from_bottom;
+  }
   const fs::path root = root_in.empty() ? classic::default_cache_root() : root_in;
   if (root.empty()) {
     *error = "no cache folder: set GE_CLASSIC_CACHE to a folder on this machine";
