@@ -577,7 +577,10 @@ void route_events(QwServer& s) {
   sv::MessageSink& out = s.game->out;
   if (s.mvd) mvd_events(s, *s.mvd);
   for (MultiviewRecorder* r : s.streams) mvd_events(s, *r);
-  for (const sv::NetEvent& ev : out.events) route_event(s, ev);
+  for (const sv::NetEvent& ev : out.events) {
+    route_event(s, ev);
+    if (s.local_print == nullptr) sv::console_told(s.told_part, ev, s.game->console);
+  }
   s.counts.events += static_cast<int64_t>(out.events.size());
   send_static_updates(s);
   send_items_back(s);

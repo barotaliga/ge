@@ -60,6 +60,7 @@
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_vm_words.hpp"
 #include "shooters_edge/server/game_module.hpp"
+#include "shooters_edge/server/messages.hpp"
 
 namespace shooters_edge::net {
 namespace detail::q3_dedicated {
@@ -97,6 +98,7 @@ struct Game {
   ge::gen3::MapRotation rotation;  // sv_maprotation's maps, after the first
   std::string first_map;
   std::vector<std::string> said;  // the console's lines the core has not printed yet
+  std::string told_part;          // a line to everyone, not finished yet (console_told)
   std::string fault_told;         // the rules' fault the core was told of
   ge::gen3::ToldMasters masters;  // gen3/masters.hpp
   // `cr_items`, `cr_physics` and `cr_player_collision`: the remix's words for `sv_wear`,

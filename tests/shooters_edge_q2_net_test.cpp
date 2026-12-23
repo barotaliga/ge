@@ -178,6 +178,10 @@ TEST(a_client_joins_through_the_signon_and_plays_on_deltas) {
   CHECK(c.signon_steps >= 3);  // configstrings, baselines, begin at least
   CHECK(c.levels == 1);
   CHECK(c.demo.state.map == "hall");
+  CHECK_MSG(std::ranges::any_of(
+                r->server.log,
+                [](const std::string& l) { return l.starts_with("eve entered the game"); }),
+            "the server's console is not told who entered");
   const float x0 = c.demo.state.eye.x, y0 = c.demo.state.eye.y;
   run(*r, 200);
   CHECK(c.frames >= 20);

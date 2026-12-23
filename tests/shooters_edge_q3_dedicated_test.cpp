@@ -831,6 +831,7 @@ TEST(the_dedicated_servers_console_says_to_everyone_and_lists_the_games_files) {
   t.connect();
   t.run(2);
   CHECK(t.join->end.stage == Q3ClientStage::active);
+  CHECK_MSG(t.printed.find("entered the game\x19\n") != std::string::npos, t.printed);
   CHECK(t.type("say the next map is yard"));
   CHECK(t.type("say"));  // nothing said, nothing sent
   t.run(1);

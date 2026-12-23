@@ -462,6 +462,9 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // client's, and the server's own (`q2_net_print`).
   void (*local_print)(void* ctx, int level, const std::string& text) = nullptr;
   int64_t local_read = 0;  // the rules' events already read for them (their sink's count)
+  // With no such player: the events read for the console, and a line of them not finished yet.
+  int64_t told_read = 0;
+  std::string told_part;
   void* local_ctx = nullptr;
   // A client's `nextserver <count>` (a cinematic or picture level watched to its end, while
   // `cfg.wire.show` names one): the game decides (q2_game.cpp); null: ignored.

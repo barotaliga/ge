@@ -450,6 +450,8 @@ void qw_set_info(QwServer& s, int slot, const std::string& key, const std::strin
 void qw_print_all(QwServer& s, const std::string& text) {
   for (int j = 0; j < sh::kMaxClients; j++)
     if (s.clients[j].state == ConnState::spawned) client_print(s, j, 2, text);
+  if (s.game != nullptr && s.local_print == nullptr)
+    sv::console_told(s.told_part, text, s.game->console);
 }
 
 void qw_shutdown(QwServer& s, const std::string& text) {
