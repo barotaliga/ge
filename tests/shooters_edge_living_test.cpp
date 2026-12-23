@@ -89,12 +89,17 @@ TEST(guests_keep_their_seats) {
   accent.accent = true;
   seat_guests(seats, std::vector<DynamicLight>{accent}, 1, false, eye);
   CHECK(seats.lights.empty());
-  // A light told as a share of the wall's own (a Quake III Arena gun's flash) is one, fainter.
+  // A light told as a share of the wall's own (a Quake III Arena gun's flash) is one, softer on a
+  // wall right beside it.
   DynamicLight flash = light_at(1, 5);
   flash.of_wall = true;
   seat_guests(seats, std::vector<DynamicLight>{flash}, 1, false, eye);
   CHECK(seats.lights.size() == 1 && seats.lights[0].colour[0] > 0);
-  CHECK(seats.lights[0].colour[0] < guest_of(light_at(1, 5), 1, false).colour[0]);
+  const ge::bake::Light plain = guest_of(light_at(1, 5), 1, false);
+  const auto beside = [](const ge::bake::Light& l) {
+    return l.colour[0] * ge::relight::lamp_fall(l, 0.3);
+  };
+  CHECK(beside(seats.lights[0]) < 0.5 * beside(plain));
 }
 
 // The colours a game tells its flashes in: a pure yellow gets its blue and leans to red at the same
