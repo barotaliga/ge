@@ -270,6 +270,33 @@ TEST(cover_is_where_no_eye_sees_him_and_a_shot_where_he_sees_the_mark) {
   CHECK(s.found && s.steps.size() > 4);
 }
 
+TEST(with_a_longest_way_only_what_lies_within_it_is_looked_at) {
+  Hall h;
+  h.room(-1024, -1024, 0, 1024, 1024, 256);
+  h.solid(560, -80, 0, 720, 80, 256);  // the goal is shut in
+  h.build();
+  const sb::WayLevel level = h.way.level();
+  sb::WaySearch search(h.memory);
+  const sh::Vec3f from{-128, 0, 24};
+  // Beside the block: the quickest way there is found with hardly more time than it takes.
+  const sb::WayGoal beside = sb::way_to_spot({520, 0, 24});
+  const sb::Way free = search.find(level, from, beside);
+  CHECK(free.found);
+  sb::WayGoal timed = beside;
+  timed.most_s = static_cast<float>(free.seconds) + 0.01f;
+  const sb::Way just = search.find(level, from, timed);
+  CHECK(just.found && just.seconds == free.seconds);
+  timed.most_s = static_cast<float>(free.seconds) * 0.8f;
+  const sb::Way late = search.find(level, from, timed);
+  CHECK(!late.found && late.opened < 10);
+  // In the block: 3 s take him over 9951 places of the floor, but few are on a way so short.
+  sb::WayGoal shut = sb::way_to_spot({640, 0, 24});
+  shut.most_s = 3;
+  const sb::Way none = search.find(level, from, shut);
+  CHECK(!none.found);
+  CHECK_MSG(none.opened < 2500, std::to_string(none.opened) + " opened");
+}
+
 TEST(a_carry_takes_him_where_no_leg_leads) {
   Hall h;
   h.room(-256, -128, 0, 0, 128, 256);

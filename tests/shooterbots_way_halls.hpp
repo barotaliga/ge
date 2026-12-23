@@ -7,6 +7,8 @@
 // ge:skill shooterbots testing brush
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -59,6 +61,22 @@ struct Hall {
   }
   void ladder(float x0, float y0, float z0, float x1, float y1, float z1) {
     add(x0, y0, z0, x1, y1, z1, shooter::kSqSolid | shooter::kSqLadder);
+  }
+  // A block along x whose one side slopes: from `y1` at its top down and out to `low_y` at its
+  // foot.
+  void bank(float x0, float y0, float z0, float x1, float y1, float z1, float low_y) {
+    solid(x0, std::min(y0, low_y), z0, x1, std::max(y0, low_y), z1);
+    const float over = low_y > y0 ? 1.f : -1.f, up = std::fabs(low_y - y1) / (z1 - z0);
+    const float n[3] = {0, over, up};
+    brush::add_side(&w.models[0].back(), n, (over * low_y + up * z0) / std::sqrt(1 + up * up),
+                    "world/wall");
+  }
+  // Rungs up a block's side toward -x that leans back: `back` further on for each unit up.
+  void leaning_ladder(float x0, float y0, float z0, float x1, float y1, float z1, float back) {
+    ladder(x0, y0, z0, x1, y1, z1);
+    const float n[3] = {-1, 0, back};
+    brush::add_side(&w.models[0].back(), n, (back * z0 - x0) / std::sqrt(1 + back * back),
+                    "world/wall");
   }
   void water(float x0, float y0, float z0, float x1, float y1, float z1) {
     add(x0, y0, z0, x1, y1, z1, shooter::kSqWater);
