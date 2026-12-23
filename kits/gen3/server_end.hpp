@@ -202,7 +202,7 @@ struct ServerSlot {
   int32_t message_acknowledged = 0;  // the newest of our messages it has
   int32_t delta_message = -1;        // the message its next snapshot may be a delta from; -1: none
   int32_t game_state_message = -1;   // the message that carried its game state
-  int32_t game_state_ms = 0;         // when that went out (its last piece so far)
+  int32_t game_state_ms = 0;         // when that went out (spaced: its last piece so far)
   int32_t game_state_level = 0;      // the server id it was for
   bool swaps_pieces = false;         // a game state was lost on the way: its pieces spaced since
   int32_t next_snapshot_ms = 0;

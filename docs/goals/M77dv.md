@@ -38,5 +38,10 @@ A lift row from M77cj, for a session that has not read version 3 source. Behavio
   those start the wait for the next). The default is the wait of a second for every word.
 - *The leaving line.* `ServerEnd::leave_line`. The default is `<name>^7 <reason>`.
 
+Left as it was, for whoever tunes bad lines: the two seconds after which a silent client is sent the
+game state again run from its first piece, also to a paced client whose pieces are still going out.
+Run from the last piece, `se-q3-net`'s `bad` network sent 6 game states in place of 9 and ran 89.7 %
+of the moves in place of 82.0 %. It changes Quake III Arena, so it is not in here.
+
 Next: Return to Castle Wolfenstein's module hands in its words and its line, in
 place of the pacing it keeps itself. Then M77dw.

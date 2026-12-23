@@ -53,13 +53,17 @@ int32_t rate_ms(const ServerEnd<G>& end, const ServerSlot<G>& slot, size_t bytes
   return int32_t((std::min(bytes, kRateMostBytes) + kRateHeaderBytes) * 1000 / size_t(rate));
 }
 
+// Whether the message going out in pieces is a game state sent again, its pieces spaced.
+template <class G>
+bool spaced_pieces(const ServerSlot<G>& slot) {
+  return slot.swaps_pieces && slot.channel.outgoing_sequence == slot.game_state_message;
+}
+
 // How long the rest of a message going out in pieces waits for its next one.
 template <class G>
 int32_t piece_wait(const ServerEnd<G>& end, const ServerSlot<G>& slot) {
   const int32_t paced = rate_ms(end, slot, slot.channel.unsent.size() - slot.channel.unsent_at);
-  const bool spaced =
-      slot.swaps_pieces && slot.channel.outgoing_sequence == slot.game_state_message;
-  return spaced ? std::max(paced, kPieceGapMs) : paced;
+  return spaced_pieces(slot) ? std::max(paced, kPieceGapMs) : paced;
 }
 
 // A line about a client's channel for the server's console; a console nobody reads is not let
@@ -886,7 +890,7 @@ void server_frame(ServerEnd<G>& end, int32_t now_ms) {
     if (slot.channel.sending_pieces) {
       if (now_ms < slot.next_piece_ms) continue;
       slot.next_piece_ms = now_ms + server_end_detail::piece_wait(end, slot);
-      if (slot.channel.outgoing_sequence == slot.game_state_message) slot.game_state_ms = now_ms;
+      if (server_end_detail::spaced_pieces(slot)) slot.game_state_ms = now_ms;
       server_end_detail::next_piece(end, slot);
       continue;
     }
