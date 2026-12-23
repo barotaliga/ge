@@ -185,8 +185,8 @@ TEST(his_way_has_every_gait_the_passage_asks_for) {
 // On an edge his own cell's middle may be over the drop: that is no gap to leap.
 TEST(a_way_begins_at_the_very_edge) {
   Passage p;
-  for (float x = 401; x < 418; x += 1) {
-    p.stand({x, 0, 76.125f});
+  for (int32_t x = 401; x < 418; ++x) {
+    p.stand({float(x), 0, 76.125f});
     CHECK(!p.way({460, 0, 24}).empty());
   }
 }
