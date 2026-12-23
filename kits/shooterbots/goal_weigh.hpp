@@ -21,7 +21,7 @@
 // Nothing here is a shooter's own but the kit it lives in: goals, bars and openers are the game's
 // numbers.
 //
-// ge:summary What a goal gives against the time to it; what clears a wall is worth the goal behind it
+// ge:summary What a goal gives against the time to it; clearing a wall is worth the goal behind it
 // ge:keywords bot-goals goal-weight worth travel-time opener barred best-unreachable lever
 // ge:keywords clear-wall mounted-gun leave-goal goal-hysteresis goal_weigher
 // ge:skill shooterbots bots

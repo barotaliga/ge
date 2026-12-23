@@ -14,7 +14,7 @@
 // - What an earlier burst makes safe again is no longer in the list: the game leaves it out.
 //
 // ge:summary Blasts to come: a bot in a charge's reach leaves it, one outside waits
-// ge:keywords bot-danger blast-spots blast-due grenade-near dynamite avoid-blast blast-reach leave-blast
+// ge:keywords bot-danger blast-spots blast-due grenade-near dynamite avoid-blast blast-reach
 // ge:keywords dangerous-ground wait-for-blast refuge run-from-charge blast_step blast_refuge
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_blast_spots_test.cpp
