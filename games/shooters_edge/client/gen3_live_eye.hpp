@@ -1,8 +1,10 @@
-// THE EYE OF A LIVE BROADCAST for a game on kits/gen3: the kit's reader of a growing stream
-// (gen3/tv_demo.hpp's `TvEye`) as the window's `LiveEye` (client_module.hpp).
+// THE TWO EYES A GAME'S NETWORK CODE HANDS THE DEMO READER (gen3_demo_eyes.hpp's `hand_over`), for
+// a game on kits/gen3: the kit's reader of a growing stream (gen3/tv_demo.hpp's `TvEye`) as the
+// window's `LiveEye` (client_module.hpp), and one player's eye of a whole replay file. Used in the
+// one file that instantiates gen3/tv_demo_impl.hpp for the game.
 //
-// ge:summary The window's live eye over the kit's: one player of a broadcast as it comes
-// ge:keywords gen3 live-eye gen3_live_eye tv-live tv-eye growing-stream
+// ge:summary The eyes of a broadcast a gen3 game hands the window: one live, one of a whole file
+// ge:keywords gen3 live-eye gen3_live_eye gen3_replay_eye tv-live tv-eye growing-stream replay-file
 // ge:skill gen3 replay
 // ge:test tests/shooters_edge_q3_demo_convert_test.cpp
 #pragma once
@@ -42,6 +44,25 @@ std::unique_ptr<LiveEye> gen3_live_eye(std::span<const uint8_t> stream, std::str
   for (const auto& [key, value] : reader.header.meta)
     if (key == "variant" && value == variant) return std::make_unique<Gen3LiveEye<C>>();
   return nullptr;
+}
+
+// `player`'s eye of the match in `replay` (-1: the lowest slot in it), as gen3_demo_eyes.hpp's
+// `Gen3ReplayEye` answers. A refusal names the players there are.
+template <class C>
+int gen3_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
+                    std::string& error) {
+  std::vector<int> players;
+  std::string why;
+  if (!ge::gen3::tv_demo_players<C>(replay, players, why)) return 0;
+  if (players.empty()) {
+    error = "no one plays in the match the replay file holds";
+    return -1;
+  }
+  ge::gen3::TvDemoNotes notes;
+  if (ge::gen3::tv_to_demo<C>(replay, player, out, notes, error)) return 1;
+  error += "; the match holds players";
+  for (const int p : players) error += " " + std::to_string(p);
+  return -1;
 }
 
 }  // namespace shooters_edge::client

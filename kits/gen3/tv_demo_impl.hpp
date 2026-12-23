@@ -64,6 +64,7 @@ bool write_level(TvDemoOut<C>& o, const TvState<typename C::Tv>& s, int player,
   o.strings = s.strings;
   o.level = server_id<C>(s);
   o.have_level = true;
+  o.scores_told = {};  // a game state clears the reader's scoreboard
   o.have_last = false;
   return true;
 }

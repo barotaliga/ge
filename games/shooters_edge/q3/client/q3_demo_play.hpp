@@ -35,6 +35,7 @@
 //
 // ge:summary Quake III Arena's recording read frame by frame into the shared demo state
 // ge:keywords q3 demo dm_68 next_q3 q3_play_begin q3_demo_stream recording playback shared-demo
+// ge:keywords q3-demo-eyes replay-file eye pov follow live-eye
 // ge:keywords demo-state trajectory model-list scores config-string module-state seek copy
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_q3_demo_play_test.cpp
@@ -49,36 +50,15 @@
 #include "shooters_edge/q3/defs/q3_state.hpp"
 
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/gen3_demo_eyes.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/net/q3_server_message.hpp"
 
 namespace shooters_edge::client {
 
-struct LiveEye;  // client_module.hpp
-
 // `d` set up to read the format from `d.bytes` (open_demo has checked `is_q3_demo`).
 void q3_play_begin(Demo& d);
 DemoRead next_q3(Demo& d, std::string& error);
-// A MATCH A SERVER KEPT (every player's eye in the replay file) is played one eye at a time: the
-// eye is written out as the game's own recording and read as any other. Making an eye needs the
-// broadcast's reader, which lives with the game's network code, so that code hands it in here
-// (q3/net/q3_module.cpp); a program built without it does not open such a file.
-// `player` -1 asks for the lowest slot in the match. 1: `out` is the eye; 0: the bytes are not a
-// match of this game; -1: refused, `error` says why.
-using Q3ReplayEye = int (*)(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
-                            std::string& error);
-void q3_set_replay_eye(Q3ReplayEye make);
-Q3ReplayEye q3_replay_eye();
-// The same for a broadcast watched live (client/tv_live.hpp): a reader of one eye of the growing
-// stream, handed in by the network code (q3/net/q3_demo_convert.hpp's `q3_live_eye`), and the
-// module's `live_eye` over it (null without it, or for a stream of another game).
-using Q3LiveEyeMake = std::unique_ptr<LiveEye> (*)(std::span<const uint8_t> stream);
-void q3_set_live_eye(Q3LiveEyeMake make);
-std::unique_ptr<LiveEye> q3_live_eye_open(std::span<const uint8_t> stream);
-// The module's `demo_unwrap` and `demo_follow` over it.
-int q3_demo_unwrap(std::vector<uint8_t>& bytes, Demo& out, std::string& error);
-bool q3_demo_follow(Demo& d, int slot, std::string& error);
-
 // THE PLAYER'S OWN EVENTS HEARD AHEAD of the server (a joined game's player run ahead of it,
 // q3/net/q3_predict.hpp): the events `ahead`'s move made that have not been heard are started in
 // `d.state.started` now, and the snapshot that later carries the same event at the same count
@@ -103,6 +83,13 @@ ge::shooter::Vec3f q3_view_kick(const Demo& d, const ge::classic::Q3PlayerState&
 // The whole stream behind the frame last read (every field of the newest snapshot's player and
 // entities, the config strings), or null when `d` is not this format's.
 const net::Q3ServerStream* q3_demo_stream(const Demo& d);
+
+// A MATCH A SERVER KEPT, or one watched live, played one eye at a time (gen3_demo_eyes.hpp): the
+// eyes are written by the broadcast's reader, handed in by q3/net/q3_module.cpp.
+struct Q3EyeTraits {
+  static const net::Q3ServerStream* stream(const Demo& d) { return q3_demo_stream(d); }
+};
+using Q3DemoEyes = Gen3DemoEyes<Q3EyeTraits>;
 
 // THE FRAME AS THE GAME'S OWN HUD READS IT (`DemoState::module_view` of a frame of this format):
 // the snapshot's whole player state, its server time, and the match's words off the config
