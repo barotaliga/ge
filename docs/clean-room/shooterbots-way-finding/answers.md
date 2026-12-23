@@ -554,3 +554,23 @@ Read as faults or limits by the one who worked on it. (derived)
 - Forgetting goes by walking over all places for each moved thing. With many movers that adds up.
 - Which places are doubtful is judged by any entity met, so a crate that never moves is felt anew
   each second in which a search is asked for.
+
+## 31
+
+What a door's own key says in the map file, in single player and in multiplayer alike:
+
+- "-1": locked for good. No hand opens it, whether or not anything has its name as a target. (read)
+- "0": no lock at all, and the rule of names is not asked. A door with "0" opens to a hand even when a
+  switch has its name as its target. (read) One door in the retail maps is so, on escape1. (measured)
+- No key given: not the same as "0". Only here does the rule of names decide: shut to a hand when
+  something counts as calling it, else open. (read)
+- Above 0: the number of a thing he must hold. (read) No door on any retail map has one. (measured)
+- Names are matched without regard to upper and lower case. (read)
+
+## 32
+
+Multiplayer follows the same rule for hinged and for sliding doors. A name by itself shuts no door
+there either: what shuts it is another entity that has the name as its target, with the same two
+kinds left out. (read) On the retail multiplayer maps: five hinged doors have a name that nothing
+counted calls, and open to a hand (four on mp_assault, one on mp_beach); two sliding doors on mp_sub
+are called, and are shut to it; three on mp_destruction have no name. (measured)

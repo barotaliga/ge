@@ -163,3 +163,31 @@ The follow-up row M77fj: every number in it is right. (read) Two facts are missi
   rest: a leap asked for too soon would take him off the edge without a jump. (derived)
 - The row points to a folder under docs/clean-room that the branch does not hold yet. The questions,
   the answers and this audit go there with the change. (read)
+
+## 29
+
+Second reading, at 81dc3224a: files that resemble: none of 28. The audit passes. (read)
+
+- The four comments named in sections 1, 3, 4 and 12 are in your own words now. (read)
+- The new part of the hop in kits/shooterbots/way_look.cpp: no resemblance. Going up to the face of
+  what stands in the way and coming down just over its edge has no counterpart. (read)
+- The new lines of games/shooters_edge/classic/way_map.cpp and its header: no resemblance. (read)
+- The split of the feet and of the lab, and the new test of narrow ledges: no resemblance. (read)
+- tests/shooterbots_way_halls.hpp is the file of section 22 under another name, unchanged. (measured)
+- The gate against all of the reference's files on this subject: 1 failure and 6 warnings in 242
+  units. The failure is the class outline of kits/shooterbots/way_feet.hpp, a warning before, over the
+  threshold by its three new declarations. It is a run of short declarations with the names taken
+  out, no name is shared, and what they do is split another way. Noise, and the warnings are of the
+  same kind. The gate over the whole tree gives no failure. (measured)
+
+## 30
+
+A fact to set right in the reading of maps, apart from the audit. In single player a hinged door and a
+sliding one follow the same rule, so a hinged door does not open to a hand whatever its name. (read)
+
+- A door whose own key says it is locked for good, or wants a key he lacks, is shut. (read)
+- Else it is shut to a hand when some other entity of the map has the door's name as its target. Two
+  kinds of entity do not count there: the triggers that open doors for characters
+  (trigger_aidoor) and the unseen use areas (func_invisible_user). (read)
+- A door with a name that nothing else targets opens to a hand, hinged or sliding. (read)
+- In a team of doors the first one's lock holds for all. (read)

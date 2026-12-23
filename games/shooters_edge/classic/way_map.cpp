@@ -52,6 +52,8 @@ struct Reader {
   bool brushes;  // versions 38 and 46
   bool third;    // 46
   WayMapMode mode;
+  // Version 47: a door's name shuts it to a hand only when something of the map calls that name.
+  bool locks_by_target = false;
 
   [[nodiscard]] bool there(const br::Entity& e) const {
     if (third) return number(e, mode.match ? "notfree" : "notsingle", 0) == 0;
@@ -102,6 +104,24 @@ struct Reader {
   };
   std::vector<Opened> opened;
 
+  [[nodiscard]] static bool same(const std::string& a, const std::string& b) {
+    return std::ranges::equal(a, b, [](char x, char y) {
+      const auto low = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; };
+      return low(x) == low(y);
+    });
+  }
+  // Whether something works this door by its name (in any case): what lets characters through it
+  // does not count, and a door with a `key` of its own, 0 for none, never asks.
+  [[nodiscard]] bool called(const br::Entity& door) const {
+    const std::string& name = door.get("targetname");
+    if (name.empty() || !door.get("key").empty()) return false;
+    return std::ranges::any_of(map.entities, [&](const br::Entity& e) {
+      const std::string& by = e.get("classname");
+      return &e != &door && same(e.get("target"), name) && by != "trigger_aidoor" &&
+             by != "func_invisible_user";
+    });
+  }
+
   void join_doors() {
     const size_t n = map.entities.size();
     opened.resize(n);
@@ -112,11 +132,10 @@ struct Reader {
       if (!starts(e.get("classname"), "func_door") || model_of(e, map) == 0 || !there(e)) continue;
       const bool secret = starts(e.get("classname"), "func_door_secret");
       const int flags = static_cast<int>(number(e, "spawnflags", 0));
-      // A third-generation door on hinges opens to a hand, whatever else may work it by its name.
-      const bool by_hand = third && e.get("classname") == "func_door_rotating";
-      opened[i].named = !by_hand && !e.get("targetname").empty();
+      opened[i].named = locks_by_target ? called(e) : !e.get("targetname").empty();
       opened[i].shot = number(e, "health", 0) > 0;
-      opened[i].key = !brushes && !secret && (flags & (8 | 16)) != 0;
+      opened[i].key = locks_by_target ? number(e, "key", 0) != 0
+                                      : !brushes && !secret && (flags & (8 | 16)) != 0;
       if (!secret) doors.push_back(i);
     }
     const auto one = [&](const br::Entity& a, const br::Entity& b) {
@@ -138,9 +157,15 @@ struct Reader {
         for (const size_t d : doors)
           if (opened[d].group == from) opened[d].group = to;
       }
+    // A version 47 team keeps its first door's lock, any other's its strictest.
     for (const size_t a : doors)
       for (const size_t b : doors) {
         if (opened[a].group != opened[b].group) continue;
+        if (locks_by_target) {
+          opened[a].named = opened[b].named;
+          opened[a].key = opened[b].key;
+          break;
+        }
         opened[a].named = opened[a].named || opened[b].named;
         opened[a].shot = opened[a].shot || opened[b].shot;
         opened[a].key = opened[a].key || opened[b].key;
@@ -334,7 +359,7 @@ bool way_map(const br::Map& map, const sb::WayWalker& body, WayMap* out, std::st
   const bool third = map.family == br::Family::v46;
   const bool brushes = third || map.family == br::Family::v38;
   out->unbarred.count = 0;
-  Reader r{map, *out, brushes, third, mode, {}};
+  Reader r{map, *out, brushes, third, mode, map.version == 47, {}};
   if (brushes) {
     out->tracer = std::make_unique<br::BrushTracer>(map);
     out->unbarred.solids[out->unbarred.count++] = r.solid(0, {});

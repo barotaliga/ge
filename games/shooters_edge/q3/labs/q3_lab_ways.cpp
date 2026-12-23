@@ -173,6 +173,10 @@ void report_found_ways(gl::Lab& lab, const ge::brush::Map& map, const sv::Q3Aas&
   row("the built bot map", by_built, "built beforehand");
   if (shipped != nullptr) row("the shipped bot map", by_shipped, "read from its file");
   row("felt out with no bot map", felt, to_fixed(first_ms, 0));
+  // The bot map takes every door and wall that opens for open: like for like is this one.
+  t.rows.push_back({"the same, what stands shut let through",
+                    std::to_string(felt.found + barred) + " of " + std::to_string(pairs.size()), "",
+                    ""});
   lab.table(t);
   if (!missing.rows.empty()) lab.table(missing);
   lab.metric("felt.trips", count, "count");

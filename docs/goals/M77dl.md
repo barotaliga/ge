@@ -22,22 +22,25 @@ goal the bot map does not serve and for doors and lifts as they stand now.
 
 **With and without a bot map (`se-q3-botmap --ways=30`, optimised, 2026-12-23).** The same trips
 asked of the bot map built from the map file and of the search with nothing built, on Return to
-Castle Wolfenstein's maps, which ship none for a player's body:
+Castle Wolfenstein's maps (none holds a bot map under the name the lab looks for). The bot map
+takes every door and wall that opens for open; the search treats them as the game does and names
+what stands shut (`way_barred`), so the like-for-like count is the last column:
 
-| Map | Bot map: trips, built in, a trip | No bot map: trips, first look, a trip |
-| --- | --- | --- |
-| escape1 | 17 of 30, 9.0 s, 0.2 ms | 20 of 30, 4.2 s, 17 ms |
-| village1 | 8 of 30, 9.6 s, 1.7 ms | 9 of 30, 5.9 s, 23 ms |
-| church | 17 of 27, 7.9 s, 0.3 ms | 14 of 27, 1.5 s, 4 ms |
-| mp_beach | 30 of 30, 15.1 s, 19 ms | 25 of 30, 13.9 s, 28 ms |
+| Map | Bot map: trips, built in, a trip | No bot map: trips, first look, a trip | With what stands shut let through |
+| --- | --- | --- | --- |
+| escape1 | 17 of 30, 9.0 s, 0.1 ms | 12 of 30, 4.0 s, 11 ms | 22 of 30 |
+| village1 | 8 of 30, 8.7 s, 1.2 ms | 7 of 30, 0.2 s, 160 ms | 12 of 30 |
+| church | 17 of 27, 3.8 s, 0.4 ms | 14 of 27, 1.0 s, 4 ms | 14 of 27 |
+| mp_beach | 30 of 30, 14.2 s, 10 ms | 25 of 30, 18.7 s, 27 ms | 30 of 30 |
 
-escape1, village1 and mp_beach ran side by side, so their times are on the slow side. The bot map
-takes every door and wall that opens for open; the search names what stands shut (two doors on
-escape1, one on village1, two breakable walls behind mp_beach's five). **What it still misses:**
-four of church's trips, all from one item up to one ledge, with nothing named. The bot map gets
-there by two hops up steps 32 high near 348 483 1112; why the search does not is not settled.
-Climbing ledges narrower than a column, added on the way there, did not cure it. These ways were
-found, not played: that generation's move has no `WayStep` yet. Jump pads are left out of a map
-read by `way_map`.
+Three maps ran side by side, so times are on the slow side. village1's first look is short because
+its first start lies in a small part of the map; the trips after it paid for the rest. On mp_beach
+the first look costs more than building the bot map.
+
+**What it still misses:** four of church's trips, all from one item up to one ledge, with nothing
+named. The bot map gets there by two hops up steps 32 high near 348 483 1112; why the search does
+not is not settled. Climbing ledges narrower than a column, added on the way there, did not cure
+it. These ways were found, not played: that generation's move has no `WayStep` yet. Jump pads are
+left out of a map read by `way_map`.
 
 On Quake's and Quake II's maps, with every way played by the game's own move: M77df.

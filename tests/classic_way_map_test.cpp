@@ -218,3 +218,48 @@ TEST(a_third_generation_map_file_is_read_with_its_ladders_and_placed_models) {
   const sb::Way by_door = without.find(m.level(), start, goal);
   CHECK(by_door.found && !ends_by(by_door, sb::WayGait::ride));
 }
+
+TEST(a_version_47_door_is_shut_by_what_calls_it_and_by_its_own_lock) {
+  using Pairs = std::vector<std::pair<std::string, std::string>>;
+  const Pairs button{{"classname", "target_relay"}, {"target", "gate"}};
+  const Pairs helper{{"classname", "trigger_aidoor"}, {"target", "gate"}};
+  const auto shut = [](int version, const std::vector<Pairs>& doors, const Pairs& call) {
+    Boxes b;
+    b.box(0, -64, -64, -16, 64, 64, 0);
+    b.put({{"classname", "info_player_deathmatch"}, {"origin", "0 0 24"}});
+    for (size_t i = 0; i < doors.size(); i++) {
+      b.box(i + 1, 32, 0, 0, 40, 32, 96);
+      Pairs p = doors[i];
+      p.emplace_back("model", "*" + std::to_string(i + 1));
+      b.put(p);
+    }
+    b.put(call);
+    std::vector<uint8_t> bytes;
+    std::string error;
+    CHECK_MSG(br::write_brush_world(b.w, &bytes, &error, br::Family::v46), error);
+    br::Map map;
+    CHECK_MSG(br::read_bsp(bytes, &map, &error), error);
+    map.version = version;
+    gc::WayMap m;
+    CHECK_MSG(gc::way_map(map, sb::WayWalker{}, &m, &error), error);
+    return m.doors.size();
+  };
+  for (const char* kind : {"func_door", "func_door_rotating"}) {
+    const Pairs named{{"classname", kind}, {"targetname", "gate"}};
+    CHECK(shut(46, {named}, helper) == 1);  // there a name alone shuts it
+    CHECK(shut(47, {named}, button) == 1);
+    CHECK(shut(47, {named}, helper) == 0);
+    // A lock of its own that says none: its name is not asked about.
+    CHECK(shut(47, {{{"classname", kind}, {"targetname", "gate"}, {"key", "0"}}}, button) == 0);
+    CHECK(shut(47, {{{"classname", kind}, {"targetname", "GATE"}}}, button) == 1);
+    const auto keyed = [&](const char* key) {
+      return shut(47, {{{"classname", kind}, {"key", key}}}, helper);
+    };
+    CHECK(keyed("-1") == 1 && keyed("2") == 1 && keyed("0") == 0);
+  }
+  // A team keeps its first door's lock.
+  const Pairs locked{{"classname", "func_door"}, {"team", "t"}, {"key", "-1"}};
+  const Pairs open{{"classname", "func_door"}, {"team", "t"}};
+  CHECK(shut(47, {locked, open}, helper) == 2);
+  CHECK(shut(47, {open, locked}, helper) == 0);
+}
