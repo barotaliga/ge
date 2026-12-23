@@ -1,12 +1,13 @@
-// A classic map's own areas of fog: the placed volumes' keys, the liquids' hazes, the sky's share
+// A classic map's own areas of fog: the placed volumes' keys, the slime's haze, the sky's share
 // by rays straight up through the scene's faces, and the sun map's block for the fog.
 //
-// ge:summary Definitions for a classic map's fog: entity keys, the liquids' hazes, the sky share
-// ge:keywords bsp brush fog fog-volume fog_volume lava-haze slime-haze sky-share sun-map
+// ge:summary Definitions for a classic map's fog: entity keys, the slime's haze, the sky share
+// ge:keywords bsp brush fog fog-volume fog_volume slime-haze sky-share sun-map
 // ge:skill brush render
 // ge:test tests/brush_bsp_fog_test.cpp
 #include "brush/app/bsp_fog.hpp"
 #include "brush/app/bsp_liquids.hpp"
+#include "brush/app/bsp_pool_air.hpp"
 #include "brush/srgb.hpp"
 
 #include <algorithm>
@@ -154,7 +155,7 @@ namespace {
 constexpr double kHazeBleedM = 0.5;
 
 // The room over a pool: at 6 by 6 points of its box, how far up from its surface (m) the
-// first wall or sky face lies, the middle of those heights. A pool under a floor (lava run
+// first wall or sky face lies, the middle of those heights. A pool under a floor (slime run
 // beneath a walkway, a glimpse through a grate) has a few units; an open pit, the room's height.
 double room_over(const Scene& s, const LiquidPatch& p) {
   std::vector<double> ups;
@@ -234,16 +235,14 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
   }
   for (const r::FogVolume& v : brush_fogs(s.map, rows)) out.push_back(v);
   for (const LiquidPatch& p : s.liquids) {
-    const bool lava = p.kind == kLava && rows.lava;
-    const bool slime = p.kind == kSlime && rows.slime;
-    // A pool that rises or drains keeps the liquid pass's own smoke, which stands on its level.
-    if ((!lava && !slime) || p.model != 0) continue;
+    // Lava's smoke is its own (render/lava_air.hpp). A pool that rises or drains keeps the liquid
+    // pass's own fumes, which stand on its level.
+    if (p.kind != kSlime || !rows.slime || p.model != 0) continue;
     r::FogVolume v;
     // No taller than the room over it, less the depth a haze reaches past its box as it is
-    // drawn: rising through the floor laid over a pool (lava run beneath a walkway) it would fill
+    // drawn: rising through the floor laid over a pool (slime run beneath a walkway) it would fill
     // the room above. None where that leaves too little.
-    const double h =
-        std::min(lava ? rows.lava_height : rows.slime_height, room_over(s, p) - kHazeBleedM);
+    const double h = std::min(rows.slime_height, room_over(s, p) - kHazeBleedM);
     if (h < 0.25) continue;
     v.centre[0] = (p.box[0] + p.box[2]) / 2;
     v.centre[1] = p.level + h / 2;
@@ -255,39 +254,24 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
     v.noise = 0.55;
     v.noise_size = 2;
     v.phase = 0.2;
-    if (lava) {
-      // A dark smoke over the melt, lit by its own glow and rising on its heat.
-      v.density = rows.lava_density;
-      v.falloff = rows.lava_falloff;
-      v.albedo[0] = 0.5, v.albedo[1] = 0.42, v.albedo[2] = 0.36;
-      // Dimmed with the melt under it: left as bright, a lake seen along its haze was a white band
-      // that hid the crust (fact3).
-      const double share = lava_share(s.map.family);
-      for (int k = 0; k < 3; ++k) v.glow[k] = rows.lava_glow[k] * share;
-      v.wind[1] = 0.5;
-      v.flicker = rows.lava_flicker;
-      v.rate_hz = 3;
-      v.seed = uint32_t(out.size());
-    } else {
-      v.density = rows.slime_density;
-      v.falloff = 0.8;
-      v.albedo[0] = 0.6, v.albedo[1] = 0.75, v.albedo[2] = 0.55;
-      for (int k = 0; k < 3; ++k) v.glow[k] = rows.slime_glow[k];
-      if (rows_of(s.map.family).slime_painted) {
-        // The ooze's own colour (bsp_liquids.hpp), as bright as the green haze: a red vat's is red.
-        const water::Rgb c = paint_of(s, p);
-        const double hue[3] = {c.r, c.g, c.b}, top = std::max({c.r, c.g, c.b});
-        for (int k = 0; k < 3; ++k) {
-          v.glow[k] = rows.slime_glow[1] * hue[k] / top;
-          v.albedo[k] = 0.4 + 0.35 * hue[k] / top;
-        }
+    v.density = rows.slime_density;
+    v.falloff = 0.8;
+    v.albedo[0] = 0.6, v.albedo[1] = 0.75, v.albedo[2] = 0.55;
+    for (int k = 0; k < 3; ++k) v.glow[k] = rows.slime_glow[k];
+    if (rows_of(s.map.family).slime_painted) {
+      // The ooze's own colour (bsp_liquids.hpp), as bright as the green haze: a red vat's is red.
+      const water::Rgb c = paint_of(s, p);
+      const double hue[3] = {c.r, c.g, c.b}, top = std::max({c.r, c.g, c.b});
+      for (int k = 0; k < 3; ++k) {
+        v.glow[k] = rows.slime_glow[1] * hue[k] / top;
+        v.albedo[k] = 0.4 + 0.35 * hue[k] / top;
       }
-      v.wind[1] = 0.1;
     }
+    v.wind[1] = 0.1;
     v.sky = float(sky_share(s, v));
     // Over the liquid alone, and only as high as the room over each spot of it: none on a walkway
     // or a bank inside the pool's box, none under a floor laid a hand over the liquid nor in its
-    // grate's slits (dm2's lava under the corridor glowed up through its floor).
+    // grate's slits.
     const HazeCover cover = haze_cover(s.map, p, h, kHazeBleedM);
     v.cover_nx = cover.nx;
     v.cover_nz = cover.nz;
@@ -394,37 +378,8 @@ void lid_hazes(const Map& map, std::span<const Mover> movers, std::span<const r:
     lids.drawn.assign(made.begin(), made.end());
     lids.lidded.assign(made.size(), 0);
   }
-  // Each model's box where it stands (engine m): min x, y, z, then max.
-  struct Lid {
-    double lo[3], hi[3];
-  };
-  std::vector<Lid> boxes;
-  for (const Mover& m : movers) {
-    if (m.hidden || m.model == 0 || m.model >= map.models.size()) continue;
-    const Model& model = map.models[m.model];
-    double a[3], b[3];
-    to_engine(model.mins, a);
-    to_engine(model.maxs, b);
-    // A turned model (a rotating door, a fan) by the box round its eight corners turned about the
-    // map's origin, as it is drawn, then moved by its offset.
-    const double qx = m.rotation[0], qy = m.rotation[1], qz = m.rotation[2], qw = m.rotation[3];
-    Lid lid;
-    for (int k = 0; k < 3; ++k) lid.lo[k] = 1e30, lid.hi[k] = -1e30;
-    for (int c = 0; c < 8; ++c) {
-      const double p[3] = {(c & 1) ? b[0] : a[0], (c & 2) ? b[1] : a[1], (c & 4) ? b[2] : a[2]};
-      // p + 2w (q x p) + 2 q x (q x p)
-      const double t[3] = {2 * (qy * p[2] - qz * p[1]), 2 * (qz * p[0] - qx * p[2]),
-                           2 * (qx * p[1] - qy * p[0])};
-      const double r[3] = {p[0] + qw * t[0] + (qy * t[2] - qz * t[1]),
-                           p[1] + qw * t[1] + (qz * t[0] - qx * t[2]),
-                           p[2] + qw * t[2] + (qx * t[1] - qy * t[0])};
-      for (int k = 0; k < 3; ++k) {
-        lid.lo[k] = std::min(lid.lo[k], r[k] + m.offset[k]);
-        lid.hi[k] = std::max(lid.hi[k], r[k] + m.offset[k]);
-      }
-    }
-    boxes.push_back(lid);
-  }
+  std::vector<LidBox>& boxes = lids.boxes;
+  mover_lids(map, movers, boxes);
   for (size_t k = 0; k < made.size(); ++k) {
     const r::FogVolume& v = made[k];
     if (v.cover.empty() || v.yaw != 0 || v.hug_ground) continue;
@@ -432,7 +387,7 @@ void lid_hazes(const Map& map, std::span<const Mover> movers, std::span<const r:
     const double x0 = v.centre[0] - v.half[0], z0 = v.centre[2] - v.half[2];
     const double cx = 2 * v.half[0] / v.cover_nx, cz = 2 * v.half[2] / v.cover_nz;
     bool over = false;
-    for (const Lid& l : boxes) {
+    for (const LidBox& l : boxes) {
       // Over the box's floor, under its top and the haze's reach past it, across its plan.
       over = over || (l.hi[1] > floor && l.lo[1] < floor + 2 * v.half[1] + kHazeBleedM &&
                       l.hi[0] > x0 - kHazeBleedM && l.lo[0] < x0 + 2 * v.half[0] + kHazeBleedM &&
@@ -443,7 +398,7 @@ void lid_hazes(const Map& map, std::span<const Mover> movers, std::span<const r:
     out.cover = v.cover;
     lids.lidded[k] = over ? 1 : 0;
     if (!over) continue;
-    for (const Lid& l : boxes) {
+    for (const LidBox& l : boxes) {
       // Under the model, less the reach a haze is drawn past its cover, and as far round it.
       const double top = l.lo[1] - floor - kHazeBleedM;
       const uint8_t cap = l.hi[1] <= floor ? r::kFogCoverWhole : r::fog_cover_cell(top);

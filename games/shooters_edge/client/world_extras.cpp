@@ -42,8 +42,8 @@ constexpr double kDegree = 3.14159265358979323846 / 180;
 constexpr double kPoolChop = 0.02;
 // A round's ring goes on the water body whose level is within this of where it went in, m.
 constexpr double kWaterLevelReachM = 0.5;
-constexpr double kLiquidAirM =
-    gr::kShimmerHeight + 0.5;  // drawn over a lava: its haze, a lump thrown up
+// Drawn over a liquid: a lava's smoke, a slime's gas, a lump thrown up.
+constexpr double kLavaAirM = gr::kAirTop, kSlimeAirM = gr::kShimmerHeight + 0.5;
 
 void WorldExtrasDeleter::operator()(WorldExtras* x) const {
   if (x == nullptr) return;
@@ -111,7 +111,8 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
       x.liquid_kinds.push_back(k);
       x.liquid_moves.push_back(x.world.patches[i].model != 0);
       const gr::LiquidGpuBody& b = x.liquids.bodies[x.liquid_airs.size()].staged;
-      x.liquid_airs.push_back(ba::pool_surface(x.scene->map, b.box, b.info[0], kLiquidAirM));
+      x.liquid_airs.push_back(ba::pool_surface(x.scene->map, b.box, b.info[0],
+                                               k == ba::kLava ? kLavaAirM : kSlimeAirM));
     }
   }
 }
@@ -311,7 +312,8 @@ void hide_unseen_liquids(WorldExtras& x, const double eye[3], std::vector<uint8_
 }  // namespace
 
 void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const gr::FrameView& view,
-                    const ba::Options& options, const gr::FrameUniforms& uniforms) {
+                    const ba::Options& options, const gr::FrameUniforms& uniforms,
+                    std::span<const ba::Mover> movers) {
   const ge::classic::Switches& on = *x.on;
   const bool v2 = options.mode == ba::Mode::v2;
   x.bsp = &bsp;
@@ -338,7 +340,8 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   const double gain = options.own_light > 0 ? options.own_light : ba::own_light_gain(view);
   if (gain != x.own_light) ba::relay_own_light(x.liquids, x.own_light, gain);
   x.own_light = gain;
-  ba::relay_liquid_amounts(x.liquids, x.rows, options.lava_bright * gain, options.slime_fumes);
+  ba::relay_liquid_amounts(x.liquids, x.rows, options.lava_bright * gain, options.slime_fumes,
+                           on.fog_areas);
   ba::light_rooms(x.water, x.liquids, x.world, x.rows, options.minlight, options.brightness);
   // The caustics and the shafts only where the sun reaches the water (found again as it moves).
   const double sun[3] = {uniforms.sun[0], uniforms.sun[1], uniforms.sun[2]};
@@ -393,6 +396,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   gr::set_liquid_stirs(x.liquids, x.stirs);
   std::vector<uint8_t>& was = x.liquids_hidden;
   hide_unseen_liquids(x, view.eye, was);
+  if (on.fumes && on.fog_areas) ba::lid_lava_air(x.scene->map, movers, x.liquids, x.world, x.rows);
   gr::prepare_liquid(d, x.liquids, view);
   for (size_t i = 0; i < was.size(); ++i) x.liquids.bodies[i].hidden = was[i] != 0;
   // The rooms' light off the lava flickers with it, a frame behind.
