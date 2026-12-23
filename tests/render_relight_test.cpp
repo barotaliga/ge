@@ -3,7 +3,8 @@
 // guest standing where the lamp stood, as bright, it comes back to nothing: the guests' rays, the
 // light they put on the tiles and the links all agree with the field. A figure and a lamp make a
 // pair whose tile holds the figure: its middle in the tile's middle, its near side and its far side
-// inside the depth range; a figure whose light names no lamp makes none.
+// inside the depth range; a figure whose light names no lamp makes none. A guest is traced again
+// only when it has gone somewhere.
 //
 // ge:summary Tests for the living light on the GPU: the live bounce, a guest as a lamp, the pairs
 // ge:keywords test render relight bounce guest-lamp live-light figure pair shade-tile
@@ -132,7 +133,7 @@ TEST(the_live_bounce_takes_a_lamp_away_and_a_guest_gives_it_back) {
   if (!d) return;
   World w;
   CHECK(make(*d, w));
-  const std::vector<float> off = run(*d, w, 0, {}, 24);
+  const std::vector<float> off = run(*d, w, 0, {}, 48);
   CHECK(off.size() == w.field.nodes.size() * 3);
   double had = 0, left = 0, red = 0, green = 0;
   for (size_t n = 0; n < off.size() / 3; n++) {
@@ -147,18 +148,92 @@ TEST(the_live_bounce_takes_a_lamp_away_and_a_guest_gives_it_back) {
   CHECK_MSG(left < had * 0.06, "the bounce left " + std::to_string(left / had) + " of itself");
   CHECK(red < green);  // more red was taken away than green: the red wall's
   // The same lamp back as a guest.
-  const std::vector<float> back = run(*d, w, 0, {w.scene.lights[0]}, 24);
+  const std::vector<float> back = run(*d, w, 0, {w.scene.lights[0]}, 48);
   double off_by = 0;
   for (const float x : back) off_by += std::fabs(double{x});
   CHECK_MSG(off_by < had * 0.08, "the guest's bounce is off by " + std::to_string(off_by / had));
   // And with no wall in sight, each asked with a fifth of the rays: the same light, near enough.
   r::FrameUniforms away{};
   for (auto& plane : away.planes) plane[3] = -1e6f;
-  const std::vector<float> unseen = run(*d, w, 0, {w.scene.lights[0]}, 24, &away);
+  const std::vector<float> unseen = run(*d, w, 0, {w.scene.lights[0]}, 48, &away);
   double apart = 0;
   for (size_t i = 0; i < unseen.size(); i++)
     apart += std::fabs(double{unseen[i]} - double{back[i]});
   CHECK_MSG(apart < had * 0.05, "unseen walls bounce " + std::to_string(apart / had) + " apart");
+  CHECK(d->errors.load() == 0u);
+}
+
+// The ceiling glows, and goes out: what is left in the corners is what a room gets whose ceiling
+// never did.
+TEST(what_glows_can_flicker) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  w.scene.tri_material[2] = w.scene.tri_material[3] = 2;
+  w.scene.materials.push_back({{0, 0, 0}, {0, 0, 0}, false});
+  rl::Spec spec;
+  spec.occlusion = 0;
+  const rl::Field dark = rl::build_field(w.scene, spec);
+  CHECK(dark.glows.empty());
+  const float shine[3] = {1.2f, 0.7f, 0.2f};
+  std::copy_n(shine, 3, w.scene.materials[2].emit);
+  CHECK(make(*d, w));
+  CHECK(w.field.glows.size() == 4u);  // 6 x 6 m of it, cut at the origin
+  for (const rl::Glow& g : w.field.glows) CHECK(g.material == 2u && g.centre[1] > 3.99f);
+  r::set_relight_glows(w.relight, std::vector<float>(w.field.glows.size(), 0.0f));
+  const std::vector<float> off = run(*d, w, 1, {}, 48);
+  CHECK(off.size() == dark.nodes.size() * 3);
+  double had = 0, wrong = 0;
+  for (size_t i = 0; i < off.size(); i++) {
+    const double lit = double{w.field.nodes[i / 3].light[i % 3]},
+                 want = double{dark.nodes[i / 3].light[i % 3]};
+    had += lit - want;
+    wrong += std::fabs(lit + double{off[i]} - want);
+  }
+  CHECK(had > 0);
+  CHECK_MSG(wrong < had * 0.06, "the glow put out left " + std::to_string(wrong / had) + " wrong");
+  r::set_relight_glows(w.relight, {});
+  double rest = 0;
+  for (const float x : run(*d, w, 1, {}, 48)) rest += std::fabs(double{x});
+  CHECK_MSG(rest < had * 0.02, "the glow lit again is off by " + std::to_string(rest / had));
+  CHECK(d->errors.load() == 0u);
+}
+
+// A guest that stands still is traced once, one that goes a little no more, one that goes far
+// again; when it has gone its tiles are let go in one frame.
+TEST(a_guest_that_stands_still_is_not_traced_again) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  CHECK(make(*d, w));
+  b::Light rocket = w.scene.lights[0];
+  run(*d, w, 1, {rocket}, 1);
+  const uint32_t lit = w.relight.stats.guest_tiles;
+  CHECK(lit > 100);
+  CHECK(w.relight.stats.jobs == lit);
+  rocket.colour[0] *= 0.5;  // dimmer, but as near
+  run(*d, w, 1, {rocket}, 1);
+  CHECK(w.relight.stats.guest_tiles == lit);
+  CHECK(w.relight.stats.jobs == 0u);
+  rocket.pos[0] += 0.03;
+  run(*d, w, 1, {rocket}, 1);
+  CHECK(w.relight.stats.jobs < lit / 2);
+  rocket.pos[0] += 0.6;
+  run(*d, w, 1, {rocket}, 1);
+  CHECK(w.relight.stats.jobs == w.relight.stats.guest_tiles);
+  // Another beside it, handed over first: the first keeps its place and its views.
+  b::Light blast = rocket;
+  blast.pos[0] = 2;
+  blast.pos[2] = -2;
+  run(*d, w, 1, {blast, rocket}, 1);
+  CHECK(w.relight.guest[0].here && w.relight.guest[1].here);
+  CHECK(w.relight.guest[0].of == 1u && w.relight.guest[1].of == 1u);
+  run(*d, w, 1, {}, 1);
+  CHECK(w.relight.stats.guest_tiles == 0u);
+  CHECK(w.relight.stats.jobs >= lit / 2);
+  CHECK(w.relight.held_views.empty());
+  run(*d, w, 1, {}, 1);
+  CHECK(w.relight.stats.jobs == 0u);
   CHECK(d->errors.load() == 0u);
 }
 

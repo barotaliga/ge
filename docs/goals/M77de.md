@@ -19,14 +19,14 @@ Pixels within 4 and within 16 levels of 256 of the original's, averaged over the
 | Quake, `vid_ref soft` | the same | 72 | 98.7% | 99.5% | e1m7-5, start-2 (a trace of M77ez) |
 | Quake II, `vid_ref gl` | demo1 to demo3 | 24 | 99.2% | 99.8% | demo3-1 (M77fc), demo3-8 (M77ey) |
 | Quake II, `vid_ref soft` | the same | 23 | 97.5% | 98.9% | demo3-8, demo2-7, demo2-2, demo1-6 (the sky, M77ex) |
-| Return to Castle Wolfenstein | 8 of the campaign's, 4 of the matches' | 96 | 99.4% | 99.7% | crypt1-3, castle-7 (black gaps, M77fe); escape1-2, escape1-8 (cloud ripple, M77dd) |
+| Return to Castle Wolfenstein | 8 of the campaign's, 4 of the matches' | 96 | 99.4% | 99.7% | crypt1-3, castle-7 (no fault of ours, M77fe); escape1-2, escape1-8 (cloud ripple, M77dd) |
 | Quake III Arena | none | 0 | | | no packs at hand: M77fd |
 
 Quake is the shareware episode and Quake II the free demo, the packs that were at hand.
 
 Not faults of ours: e1m6-5 (82.1%, a trap's shot in flight lights the wall), the lava balls' glow in
 e1m8, a trail of sparks in start-2, and in Return to Castle Wolfenstein the rooms behind shut doors
-(xlabs-5, escape1-7, escape1-1, mp_base-6), dam-7's searchlight and crypt1-6's fire. No setting of the original's turns those off, so read a red
+(xlabs-5, escape1-7, escape1-1, mp_base-6, castle-7), dam-7's searchlight and crypt1-6's fire. No setting of the original's turns those off, so read a red
 disc or a dotted line in a sheet as a thing before you call it a fault.
 
 Neighbours: M77cz (one lab that stages a served level) and M77cs (HUD labs scored against pictures)
