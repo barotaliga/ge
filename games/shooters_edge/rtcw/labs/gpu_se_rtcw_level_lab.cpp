@@ -30,7 +30,6 @@
 #include "brush/trace.hpp"
 #include "console/console.hpp"
 #include "core/num_text.hpp"
-#include "gen3/bot_settings.hpp"
 #include "gen3/botmap.hpp"
 #include "gen3/space.hpp"
 #include "gpu/device.hpp"
@@ -62,6 +61,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
+#include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
@@ -241,12 +241,9 @@ std::unique_ptr<g3::Aas> bot_map_of(const cl::SearchPath& files, const std::stri
     out.assign(file.begin(), file.end());
     return !file.empty();
   };
-  g3::BotSettings settings = g3::bot_settings();
-  settings.body = &sv::kRtcwBotBody;
   std::vector<std::string> said;
   auto aas = std::make_unique<g3::Aas>();
-  if (g3::botmap_for(name, g3::botmap_files(read, kept), settings, {}, *aas, said, error) ==
-      g3::BotMapFrom::none)
+  if (sv::rtcw_bot_map_for(name, read, kept, *aas, said, error) == g3::BotMapFrom::none)
     return nullptr;
   return aas;
 }
