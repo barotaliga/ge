@@ -794,9 +794,7 @@ const gl::LabSpec kSpec{
       "still after for the hold, firing all the while (its burnt line and the melt); empty: still"},
      {"cvars", "", "the enhanced side's cvars, as the console takes them"},
      {"target", "0", "1: a still player stood in the line of fire, facing the player (its wounds)"},
-     {"server", "",
-      "the server's console lines before the map, ';' between (sv_flamethrower 1: the arc's slot "
-      "throws fire)"},
+     {"server", "", "the server's console lines before the map, ';' between"},
      {"before", "", "the left side's cvars in the modern look instead of the classic look"},
      {"mod-effects", "0",
       "1: after the weapons, a mod's own effects (pointparticles, trailparticles) by its book"},

@@ -22,6 +22,11 @@ A clever idea found in a source that is worth lifting to the engine or a genre m
 lift from a GPL-3.0 game into a GPL-2.0-or-later module, is its own roadmap row (`docs/goals.md`)
 and goes through the clean room (§ 3); it is never folded into the port that found it.
 
+**Shared code only; a game takes it when the owner says so.** A lift gives the other games nothing by
+itself: none of them includes the shared piece or registers a setting for it until the owner has
+said yes for that game, so ask, naming the games that could use it (the `variables` skill's bullet on
+lifted features).
+
 Which rung code belongs on, and the audit that finds code sitting too high, are the `layering`
 skill's; this skill moves it there across the licence line.
 

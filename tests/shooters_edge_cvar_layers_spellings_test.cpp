@@ -35,7 +35,6 @@
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
-#include "shooters_edge/q1/client/q1_cvars.hpp"
 #include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/sound/ambience.hpp"
 #include "shooters_edge/view/hand.hpp"
@@ -353,11 +352,8 @@ TEST(quakes_modern_sound_spellings_reach_our_sound_settings) {
   CHECK(!shooters_edge::ambient_settings().statics && v.find("s_level_sounds")->value == "0");
   v.set("cl_staticsounds", "1", con::Source::local);
   CHECK(shooters_edge::ambient_settings().statics);
-  // The flamethrower's fire is heard only once asked for.
-  CHECK(v.find("s_flames")->value == "0" && !cl::q1_drawn_switches().hums);
-  v.set("s_flames", "1", con::Source::local);
-  CHECK(cl::q1_drawn_switches().hums);
-  v.set("s_flames", "0", con::Source::local);
+  // A feature another game brought gives Quake no setting it did not ask for.
+  CHECK(v.find("s_flames") == nullptr && v.find("sv_flamethrower") == nullptr);
   v.set("s_nosound", "1", con::Source::local);
   CHECK(!w.sound_on);
   v.set("s_nosound", "0", con::Source::local);

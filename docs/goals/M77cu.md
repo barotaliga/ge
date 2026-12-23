@@ -26,7 +26,7 @@ and the settings of one game are never registered in another.
 
 | Game | |
 | --- | --- |
-| Quake | the flamethrower's jet roars from its nearest flame and grows with it, a burning body crackles (`client/thrown_fire.cpp`). Before, only the server's whoosh was heard, one each 0.6 s; it is still there, over the steady fire. Off by default: Quake's `s_flames` |
+| Quake | nothing on: it draws nothing that hums |
 | Quake II | nothing on. A loop whose server sends its loudness (the extended protocol) would follow it with `loops_follow`; the game may take it up with a setting of its own |
 | Quake III Arena | the splats of bodies and gibs go through the shared box, in place of a queue of its own. Its reader takes them with the snapshot, as before, so a recording still sounds the same (`DemoState::takes_drawn_once`) |
 | Quake's spent cases | keep their route (`FxFrame::sounds`): they are told and heard in one call, with the case's own pitch, and nothing is gained by moving them |

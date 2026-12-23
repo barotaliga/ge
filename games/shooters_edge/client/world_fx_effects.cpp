@@ -467,11 +467,6 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
       case EffectKind::named: {  // a mod's own effect: the files' of its name, or nothing
         // The game's arrivals (effects.hpp): a player's own warp is the dust's when it is on,
         // so his teleport's or entry's burst is not thrown over it.
-        if (e.name == "ge_burning") {
-          throw_burning(p, s, out.births);
-          tell_burning(s.thrown, e.at, t);
-          break;
-        }
         if (e.name.starts_with("sq_")) {
           l.arms_fx->named_fx(s, e, p, s.on.warps && near_warp(s.warps, e.at, t), t, out);
           break;
@@ -487,10 +482,6 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
         break;
       }
       case EffectKind::named_trail: {  // a mod's own trail over its stretch
-        if (e.name == "ge_flame") {
-          take_flame_line(l, s, e, t);
-          break;
-        }
         Effect wet;
         if (e.line && !wet_cut(l, s, e, wet)) break;  // a line's under water, or nothing
         const Effect& trail = e.line ? wet : e;
