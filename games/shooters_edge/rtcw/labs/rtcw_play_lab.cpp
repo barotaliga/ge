@@ -281,6 +281,7 @@ class Saves {
     if (!first && (now - last_ < kSaveEveryMs || now - p.tester.quiet_since < kSaveQuietMs)) return;
     if (!first && health < kSaveLeast) return;  // one at death's door is no place to go on from
     if (health < kSaveHealth && now - last_ < kSaveHurtMs) return;
+    if (r.game.clients[0].velocity[2] < -kSaveFalling) return;  // nor is one on his way down a pit
     Kept kept;
     std::string why;
     if (!sv::rtcw_save(r, 1, kept.bytes, why)) return;
@@ -327,6 +328,7 @@ class Saves {
  private:
   static constexpr int32_t kSaveEveryMs = 10'000, kSaveQuietMs = 1500, kSaveHurtMs = 60'000;
   static constexpr int32_t kSaveHealth = 50, kSaveLeast = 30, kSecondThoughtMs = 900;
+  static constexpr float kSaveFalling = 300;  // units a second
   static constexpr int kTriesOfOne = 4, kMostStrands = 2;
   // More, and a hard level's end sends him to its start; one that stays lost takes a longer run-up.
   static constexpr int kMostBack = 2, kFurtherAfter = 8;

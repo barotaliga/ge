@@ -38,6 +38,29 @@ sh::Vec3f brake(const gc::RtcwPlayerState& ps) {
   return sh::length(moves) > 1 ? moves * (1 / sh::length(moves)) : moves;
 }
 
+// Whether the pace he goes at carries him off his way and over a deep edge, as when he turns onto
+// a board at a run.
+bool carried_off(const RtcwGameRules& r, const RtcwTester& t, const gc::RtcwPlayerState& ps,
+                 int32_t slot) {
+  constexpr float kAheadS = 0.2f, kTooDeep = 230, kBody = 16;
+  for (size_t i = t.feet.next(); i < std::min(t.feet.next() + 3, t.way.steps.size()); i++) {
+    const sb::WayGait gait = t.way.steps[i].gait;
+    if (gait != sb::WayGait::walk && gait != sb::WayGait::stoop && gait != sb::WayGait::hop)
+      return false;  // he means to go over
+  }
+  sh::Vec3f on = vec(ps.velocity) * kAheadS;
+  on.z = 0;
+  if (sh::length(on) < kStep) return false;
+  const sh::Vec3f from = vec(ps.origin) + sh::Vec3f{0, 0, kStep};
+  const auto sweep = [&](sh::Vec3f a, sh::Vec3f b) {
+    return ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), a, {-kBody, -kBody, -24},
+                                         {kBody, kBody, 24}, b, slot, gc::kRtcwMaskPlayerSolid);
+  };
+  const RtcwTrace ahead = sweep(from, from + on);
+  return ahead.fraction == 1 &&
+         sweep(ahead.end, ahead.end - sh::Vec3f{0, 0, kTooDeep}).fraction == 1;
+}
+
 }  // namespace
 
 sh::Vec3f rtcw_tester_ladder(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot) {
@@ -108,6 +131,7 @@ RtcwTesterStride rtcw_tester_strides(const RtcwGameRules& r, RtcwTester& t, int3
     out.sprints = asked > kRtcwRun;
     if (!out.sprints) out.dir = out.dir * (rtcw_way_body().run / kRtcwRun);
   }
+  if (!self.water && carried_off(r, t, ps, slot)) out.dir = brake(ps);
   if (keys.low) out.up = -kFull;
   if (keys.jump) out.up = kFull;
   if (const size_t on = t.feet.next() + 1;
