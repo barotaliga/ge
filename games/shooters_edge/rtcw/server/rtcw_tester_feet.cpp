@@ -61,6 +61,37 @@ bool carried_off(const RtcwGameRules& r, const RtcwTester& t, const gc::RtcwPlay
          sweep(ahead.end, ahead.end - sh::Vec3f{0, 0, kTooDeep}).fraction == 1;
 }
 
+// Whether the pace he goes at, or falls with, carries him past what he means to come down on, as a
+// ledge under a roof's edge, and there is no floor there.
+bool falls_past(const RtcwGameRules& r, const RtcwTester& t, const gc::RtcwPlayerState& ps,
+                int32_t slot) {
+  constexpr float kAheadS = 0.2f, kSmall = 60, kBody = 16, kFallsBy = gc::kRtcwDefaultGravity;
+  constexpr size_t kLegs = 4;
+  const sh::Vec3f here = vec(ps.origin), moves{ps.velocity[0], ps.velocity[1], 0};
+  const size_t next = t.feet.next();
+  size_t i = next;
+  while (i < std::min(next + kLegs, t.way.steps.size()) && t.way.steps[i].gait == sb::WayGait::walk)
+    i++;
+  if (i >= std::min(next + kLegs, t.way.steps.size()) || t.way.steps[i].gait != sb::WayGait::fall)
+    return false;
+  if (i > next) {
+    const sh::Vec3f off = t.way.steps[i - 1].at - here;
+    if (std::hypot(off.x, off.y) > sh::length(moves) * kAheadS) return false;  // not there yet
+  }
+  const float drop = here.z - t.way.steps[i].at.z, sinks = -ps.velocity[2];
+  if (drop < kSmall) return false;
+  const float falls = (std::sqrt(sinks * sinks + 2 * kFallsBy * drop) - sinks) / kFallsBy;
+  const sh::Vec3f from = here + sh::Vec3f{0, 0, kStep}, lands = from + moves * falls;
+  const RtcwTrace under =
+      ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), here, {-kBody, -kBody, -24},
+                                    {kBody, kBody, 24}, lands, slot, gc::kRtcwMaskPlayerSolid);
+  if (under.fraction < 1) return false;  // a wall stops him
+  return ge::gen3::space_trace_capsule(
+             r.space, r.game.ents.data(), lands, {-kBody, -kBody, -24}, {kBody, kBody, 24},
+             lands - sh::Vec3f{0, 0, drop + kStep + kSmall}, slot, gc::kRtcwMaskPlayerSolid)
+             .fraction == 1;
+}
+
 }  // namespace
 
 sh::Vec3f rtcw_tester_ladder(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot) {
@@ -131,7 +162,8 @@ RtcwTesterStride rtcw_tester_strides(const RtcwGameRules& r, RtcwTester& t, int3
     out.sprints = asked > kRtcwRun;
     if (!out.sprints) out.dir = out.dir * (rtcw_way_body().run / kRtcwRun);
   }
-  if (!self.water && carried_off(r, t, ps, slot)) out.dir = brake(ps);
+  if (!self.water && (carried_off(r, t, ps, slot) || falls_past(r, t, ps, slot)))
+    out.dir = brake(ps);
   if (keys.low) out.up = -kFull;
   if (keys.jump) out.up = kFull;
   if (const size_t on = t.feet.next() + 1;
