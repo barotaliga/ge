@@ -104,6 +104,7 @@
 #include "shooters_edge/client/manual.hpp"
 #include "shooters_edge/client/map_load.hpp"
 #include "shooters_edge/client/menu_sound.hpp"
+#include "shooters_edge/client/own_held.hpp"
 #include "shooters_edge/client/own_sounds.hpp"
 #include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/place_seen.hpp"
@@ -360,6 +361,8 @@ struct MainLate {
   std::string load_ask;  // a save the console asked to load (loaded where a map change is made)
   // The held weapons (held.hpp): a classic game's own, else ours (the folder given, or the tree's).
   std::vector<ge::viewmodel::HeldModel> weapons;
+  bool weapons_at_eye = false;  // `weapons` is a classic game's own (held.hpp's load_held_set)
+  OwnHeld own_held;             // ours in their place (r_weapon_models: own_held.hpp)
   std::vector<std::string> model_dirs;
   HeldFire held_fire;
   OwnHandFire own_hand;        // the fire on a gun the game draws itself (Quake III's)
@@ -621,6 +624,13 @@ bool remix_wear(MainRun& r, const RemixSettings& asked, bool reopened, bool star
 
 // The new map's first view: where the player stands.
 LoadWindow window_at(MainRun& r, double t);
+// The set the hand is stepped with this frame, the world drawn's (own_held.hpp), and its fire; the
+// hand told where that set is held.
+struct HandSet {
+  std::span<const ge::viewmodel::HeldModel> models;
+  HeldFire& fire;
+};
+HandSet hand_set(MainRun& r);
 
 // The pack's palette and effects' book for the classic effects, read once a folder, handed to `s`.
 void ready_fx(MainRun& r, client::FxState& s);

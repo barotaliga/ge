@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
 
 namespace shooters_edge::server {
 
@@ -224,6 +225,8 @@ void rtcw_match_let_go(RtcwGameRules& r, int32_t slot) {
 }
 
 bool rtcw_match_item_taken(RtcwGameRules& r, const RtcwItemOut& item, int32_t slot) {
+  rtcw_match_logs(r, "Item: " + std::to_string(slot) + " " +
+                         std::string(gc::rtcw_mp_items()[size_t(item.item)].class_name));
   if (gc::rtcw_mp_items()[size_t(item.item)].kind == gc::kRtcwItemTeam)
     return objective_taken(r, item, slot);
   giver_thanked(r, item, slot);

@@ -506,11 +506,12 @@ void rtcw_campaign_player_starts(const RtcwGame& game, RtcwCampaign& campaign) {
                     static_cast<uint8_t>(RtcwCastEvent::kPlayerStart), "", game.level_time);
 }
 
-void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
+void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign, std::string* steps) {
   RtcwCampaign& c = campaign;
   if (!game.single()) {
     // A match has no characters and no mission: the map's things follow their scripts.
     Host host(game, c);
+    host.tell_steps(steps);
     things_told(game, c, host);
     for (int32_t i = 0; i < c.entity_scripts; ++i) go_on(game, c, host, i);
     return;
