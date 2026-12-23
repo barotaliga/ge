@@ -85,49 +85,6 @@ using namespace detail::world_draw;
 
 namespace {
 
-constexpr float kSkyStepU = 32;
-
-constexpr int kSkySteps = 128;  // 4096 units up
-
-}  // namespace
-
-// THE LIGHT AT A POINT: the open sky's share (1 when a march straight up the map's tree meets a sky
-// leaf before a solid one) and the lightmap's light on the floor under it, in whites (a luxel of
-// 128 a surface as painted). No map: the open air's.
-gr::BlastLight detail::world_draw::light_at(const WorldDraw& f, const double e[3]) {
-  gr::BlastLight l;
-  if (!f.has_map) return l;
-  const ge::brush::Map& m = f.scene.map;
-  float p[3] = {static_cast<float>(e[0] / ge::brush::kUnitM),
-                static_cast<float>(e[2] / ge::brush::kUnitM),
-                static_cast<float>(e[1] / ge::brush::kUnitM)};
-  float rgb[3];
-  if (ge::brush::light_below(f.probe, m, p, rgb))
-    for (int k = 0; k < 3; ++k) l.lit[k] = 2 * rgb[k];
-  const double from[3] = {p[0], p[1], p[2]}, up[3] = {0, 0, 1};
-  l.sky =
-      ge::brush::march(m, from, up, kSkyStepU * (kSkySteps - 1), kSkyStepU) == ge::brush::Cell::sky
-          ? 1
-          : 0;
-  return l;
-}
-
-void detail::world_draw::as_faces_lit(const WorldDraw& f, const float albedo[3], float light[3]) {
-  const float e[3] = {light[0], light[1], light[2]};
-  ba::face_light(f.bsp.options, albedo, e, light);
-}
-
-void detail::world_draw::gas_light_at(const WorldDraw& f, const double e[3], float light[3]) {
-  constexpr float kGasShare = 0.6f;  // lit from one side and seen from any: its mean over a ball
-  constexpr float kGrey[3] = {0.5f, 0.5f, 0.5f};
-  const gr::BlastLight l = light_at(f, e);
-  for (int k = 0; k < 3; ++k) light[k] = l.lit[k];
-  as_faces_lit(f, kGrey, light);
-  for (int k = 0; k < 3; ++k) light[k] = kGasShare * std::max(light[k], f.open_sky * float(l.sky));
-}
-
-namespace {
-
 // How strongly a 46 map's teleporter field adds its glow to what the room shows through it
 // (bsp.wgsl's fs_over_modern).
 constexpr double kFieldGlowAlpha = 0.9;
@@ -161,6 +118,8 @@ ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
   ba::air_over_sky(f.picture->air, sky);  // sv_wind and sv_wind_dir aloft, when set
   if (f.own_sky) return sky;
   ba::dress_sky(view, sky, f.top_y, view.time_s);
+  // A painted sky is lit so that the frame's own tone curve gives its colours back.
+  view.toe = look::post_settings(world_look(f), *f.picture).toe;
   if (sky.type != "void") view.traffic.flights = f.picture->airliners;
   return sky;
 }
@@ -183,6 +142,9 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
   const int liquids = (f.picture->ce.lava ? 1 : 0) | (f.picture->ce.slime ? 2 : 0);
   // Their own light goes by the hour, as the liquids' does (its day's, read again when it turns).
   const bool turned = std::abs(gain - f.area_fog_gain) > 0.05 * f.area_fog_gain;
+  // Another sky over the map (r_skies turned) is a jump, not an hour's step: the fog as it stood
+  // under the last one is forgotten, not faded out over the frames that follow.
+  const bool jumped = f.area_fog_read && (gain > 2 * f.area_fog_gain || f.area_fog_gain > 2 * gain);
   if (on && (!f.area_fog_read || liquids != f.area_fog_liquids || turned)) {
     ba::FogRows rows;
     for (double& c : rows.lava_glow) c *= gain;
@@ -203,7 +165,8 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
   // The doors and bridges over a haze where they stood last frame (place_brushes runs after).
   if (on) ba::lid_hazes(f.scene.map, f.movers, f.area_fogs, f.area_fog_lids);
   static const std::vector<gr::FogVolume> kNone;
-  gr::prepare_fog(d, f.area_fog, view, on ? f.area_fog_lids.drawn : kNone, f.area_fog_cut);
+  gr::prepare_fog(d, f.area_fog, view, on ? f.area_fog_lids.drawn : kNone,
+                  f.area_fog_cut || jumped);
   f.area_fog_cut = !on;  // its history starts again when it comes back on
   gr::fog_uniforms(f.area_fog, f.staged);
 }
@@ -948,7 +911,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                            .soft_light = o.mode == ba::Mode::classic && f.picture->software(),
                            .grey_light = !coloured,
                            .own_light_items = o.mode == ba::Mode::classic,
-                           .relief = o.mode != ba::Mode::classic && f.picture->ce.relief};
+                           .relief = o.mode != ba::Mode::classic && f.picture->ce.relief,
+                           .signs = fx.signs};
     f.models.skin_choice = {.noskins = f.picture->noskins,
                             .stock = f.picture->stock_figures,
                             .base = f.picture->base_skin,

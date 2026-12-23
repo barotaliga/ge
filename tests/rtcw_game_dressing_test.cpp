@@ -47,8 +47,8 @@ struct Room {
     CHECK_MSG(br::read_bsp(file, &map, &why), why);
     tracer = std::make_unique<br::BrushTracer>(map);
     const std::string blocks =
-        R"({"classname" "worldspawn"}{"classname" "info_player_start" "origin" "0 0 24"}{)" +
-        thing + R"(}{"classname" "corona" "targetname" "named" "origin" "0 300 50"})";
+        R"({ "classname" "worldspawn"} { "classname" "info_player_start" "origin" "0 0 24"} { )" +
+        thing + R"(} { "classname" "corona" "targetname" "named" "origin" "0 300 50"})";
     r->set.max_clients = 1;
     CHECK_MSG(sv::rtcw_rules_start(*r, blocks, sv::rtcw_brush_collide(*tracer), now, 9), r->fault);
     CHECK(sv::rtcw_rules_connect(*r, 0, "\\name\\BJ", true).empty());

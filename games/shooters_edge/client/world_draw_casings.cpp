@@ -27,13 +27,17 @@ constexpr float kLeastLight = 0.25f;
 constexpr double kLieAboveM = 0.05;  // the light read this far over where a case lies
 
 // The map's light on what is under `at` (engine metres).
-void light_under(const WorldDraw& f, const double at[3], float rgb[3]) {
+void light_under(WorldDraw& f, const double at[3], float rgb[3]) {
+  if (lit_living(f)) {
+    living_light_at(f, at, nullptr, rgb);
+    return;
+  }
   const float p[3] = {float(at[0] / ge::brush::kUnitM), float(at[2] / ge::brush::kUnitM),
                       float(at[1] / ge::brush::kUnitM)};
   ge::brush::light_below(f.probe, f.scene.map, p, rgb);
 }
 
-void light_case(const WorldDraw& f, gr::CasingFlight& flight) {
+void light_case(WorldDraw& f, gr::CasingFlight& flight) {
   double at[3], way[3];
   gr::casing_at(flight.record, 1e3, at, way);  // where it lies for good
   if (flight.landing_count > 0 && (flight.record.arc_count & gr::kCasingFalls) != 0)
@@ -50,8 +54,9 @@ void light_case(const WorldDraw& f, gr::CasingFlight& flight) {
     for (int k = 0; k < 3; ++k) rgb[k] = std::max(rgb[k], (rgb[k] + 2 * near[k]) / 3);
   }
   constexpr float kBrass[3] = {0.5f, 0.4f, 0.2f};
-  for (int k = 0; k < 3; ++k) flight.record.light[k] = 2 * rgb[k];
-  as_faces_lit(f, kBrass, flight.record.light);
+  const bool living = lit_living(f);
+  for (int k = 0; k < 3; ++k) flight.record.light[k] = living ? rgb[k] : 2 * rgb[k];
+  if (!living) as_faces_lit(f, kBrass, flight.record.light);
   // Never less than a figure is lit by at the least: a case is seen against walls lit from
   // elsewhere, and brass in the dark is a shape cut out of them.
   const float* lit = flight.record.light;

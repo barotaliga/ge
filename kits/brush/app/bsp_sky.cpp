@@ -393,6 +393,7 @@ void dress_sky(render::FrameView& v, const SkyPick& p, double top_y, double t) {
   v.sun_elevation = p.sun_elevation * kDeg;
   v.sun_azimuth = p.sun_azimuth * kDeg;
   v.time_s = t;
+  v.weather.sun_pass *= p.sun_pass;
   v.clouds = clouds_of(p, top_y, t);
   if (!p.night) return;
   const render::Moon moon{p.moon_elevation * kDeg, p.moon_azimuth * kDeg, p.moon_lit,

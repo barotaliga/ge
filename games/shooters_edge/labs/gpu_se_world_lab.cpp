@@ -260,6 +260,7 @@ gr::FrameView frame_view(const View& view, const MapState& m, double t) {
   v.heading = view.heading;
   v.pitch = view.pitch;
   ba::dress_sky(v, m.sky, m.scene.maxs[1], t);
+  v.toe = lk::post_settings(lk::Look::modern, {}).toe;
   v.altitude_m = 100;
   v.fov_y = 1.25;
   v.near_m = 0.05;

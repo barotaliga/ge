@@ -5,7 +5,7 @@
 //
 // ge:summary The window's figures in the living light: each one's lamps kept, carried and handed on
 // ge:keywords r_living living-light figures body-light living_figure guests moving-lights blast
-// ge:keywords rocket muzzle guest-slot held-weapon living_held
+// ge:keywords rocket muzzle guest-slot held-weapon living_held living_at smoke-light
 // ge:skill shooter brush
 // ge:test tests/shooters_edge_living_test.cpp
 #pragma once
@@ -66,6 +66,11 @@ void begin_living_figures(FiguresLiving& f, const ge::brush::app::BspLiving* wor
 // (MorphDraw::figure), or -1 past the most a frame lights. An entity asked for twice in a frame is
 // one figure.
 int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3]);
+// THE MAP'S LIGHT AT A POINT (engine metres), as its faces show it there: what a face turned to
+// `normal` takes, or (null) what smoke hanging there takes from all sides. In the frame's whites: a
+// thing of colour c shows c times it. The moment's lights are the caller's.
+void living_at(const ge::brush::app::BspLiving& world, const double at[3], const double* normal,
+               float light[3]);
 // THE HELD WEAPON at `gun` (engine metres): the light all round it into `probe`, and the lamps it
 // sees most of into `lamps`, each giving the gun what it gives a figure there. The moment's lights
 // are the caller's. `kept` carries it between the frames; it stands for one world's.

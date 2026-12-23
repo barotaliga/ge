@@ -475,6 +475,11 @@ wgpu::BindGroupLayout make_layout(gpu::Device& device, std::string_view label,
         e.buffer.type = wgpu::BufferBindingType::ReadOnlyStorage;
         e.visibility = visibility & ~wgpu::ShaderStage::Vertex;
         break;
+      case Slot::storage_verts:
+        // Kept off the fragment stage's count (gpu::kStorageBuffersAStage).
+        e.buffer.type = wgpu::BufferBindingType::ReadOnlyStorage;
+        e.visibility = visibility & ~wgpu::ShaderStage::Fragment;
+        break;
       case Slot::storage:
         e.buffer.type = wgpu::BufferBindingType::Storage;
         // A writable storage buffer is not allowed in a vertex shader.

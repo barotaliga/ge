@@ -12,7 +12,6 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/read.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
 namespace shooters_edge::server {
@@ -22,7 +21,7 @@ sh::Vec3f rtcw_spawn_vector(std::string_view text);
 sh::Vec3f rtcw_spawn_facing(const RtcwSpawnPairs& pairs);
 
 // The spots players appear at, by class, into `r.spots`. One that targets a thing faces it.
-void rtcw_read_spots(RtcwGameRules& r, const std::vector<ge::brush::Entity>& blocks);
+void rtcw_read_spots(RtcwGameRules& r, const std::vector<RtcwSpawnPairs>& blocks);
 // Whether a player's box at `at` would land on another player.
 bool rtcw_spot_taken(const RtcwGameRules& r, sh::Vec3f at);
 // The spot of `class_name` a player appears at: one marked initial when `initial` and free, else

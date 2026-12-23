@@ -10,9 +10,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <vector>
 
 #include "gen3/angles.hpp"
 #include "gen3/figure.hpp"
+#include "shooterbots/throw_pick.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
@@ -25,47 +27,53 @@ namespace shooters_edge::server {
 
 namespace {
 
-constexpr float kMates = 1.1f, kSelf = 1.15f;  // of a blast's reach: how far off its own must be
+// How it holds a lit grenade: until little enough of the fuse is left to run from, and near its end
+// whatever it aims at.
+constexpr ge::shooterbots::ThrowHeld kLit{.suits = 2.3f, .last = 0.9f};
+constexpr int32_t kLetsGoAt = 2300;  // the same (ms)
 
 RtcwTrace line(const RtcwGameRules& r, sh::Vec3f from, sh::Vec3f to, int32_t past) {
   return ge::gen3::space_trace(r.space, r.game.ents.data(), from, {}, {}, to, past,
                                gc::rtcw_mask_shot(false));
 }
 
-// Whether one of its own, or itself, is within `reach` of `at`.
-bool harms_own(const RtcwBotTurn& t, sh::Vec3f at, float reach) {
-  if (sh::length(t.origin - at) < reach * kSelf) return true;
-  for (int32_t n = 0; n < int32_t(t.r.seats.size()); ++n) {
-    if (n == t.slot || t.r.seats[size_t(n)].team != t.team || !rtcw_bot_stands(t.r, n)) continue;
-    if (sh::length(t.r.game.ents[size_t(n)].r.origin - at) < reach * kMates) return true;
-  }
-  return false;
-}
-
 // The best throw found for its toss, with `burns_ms` of fuse left as it leaves the hand.
 void aim_toss(RtcwBotTurn& t, const gc::RtcwCharge& charge, int32_t burns_ms) {
   static constexpr std::array<float, 10> kPitches{35, 20, 10, 2, -6, -14, -22, -30, -38, -46};
   constexpr float kNear = 0.55f, kSmokeNear = 260, kOff = 6;
+  constexpr float kMates = 0.1f, kSelf = 0.15f;  // of the reach: how far out of it its own must be
   RtcwBotToss& x = t.bot.toss;
   const bool smoke = charge.weapon == gc::kRtcwMpWeaponSmokeGrenade;
-  const float near = smoke ? kSmokeNear : charge.reach * kNear;
   const float yaw = ge::gen3::to_angles(x.at - t.eye).y;
-  float best = 1e9f;
-  x.lands = false;
-  for (const float pitch : kPitches) {
-    const sh::Vec3f view{pitch, yaw, 0};
+  std::vector<sh::Vec3f> mates;
+  for (int32_t n = 0; n < int32_t(t.r.seats.size()); ++n)
+    if (n != t.slot && t.r.seats[size_t(n)].team == t.team && rtcw_bot_stands(t.r, n))
+      mates.push_back(t.r.game.ents[size_t(n)].r.origin);
+  ge::shooterbots::ThrowAsk ask{.from = t.eye, .self = t.origin, .target = x.at, .mates = mates};
+  ask.lead_most = 0;
+  ask.blast = charge.reach;
+  ask.self_spare = charge.reach * kSelf;
+  ask.mate_spare = charge.reach * kMates;
+  ask.worth_within = smoke ? kSmokeNear : charge.reach * kNear;
+  ask.per_second = 0;
+  ask.pitches = kPitches;
+  ask.fuse = float(burns_ms) / 1000;
+  ask.finer = 0;
+  ask.nearest_only = true;
+  ask.fly = [&](sh::Vec3f view, float) {
     const RtcwMissileEnd end =
-        rtcw_missile_foresee(t.r.game, rtcw_match_throw(t.r, t.slot, charge, view), t.now,
-                             t.now + burns_ms, RtcwForesee::kBurst);
-    if (!end.bursts) continue;
-    const float misses = sh::length(end.at - x.at);
-    if (misses >= best) continue;
-    best = misses;
-    x.view = view;
-    const RtcwTrace between = line(t.r, end.at + sh::Vec3f{0, 0, kOff}, x.at, gc::kRtcwEntityNone);
-    const bool open = between.fraction == 1 || between.entity == x.entity;
-    x.lands = misses < near && (smoke || open) && !harms_own(t, end.at, charge.reach);
-  }
+        rtcw_missile_foresee(t.r.game, rtcw_match_throw(t.r, t.slot, charge, {view.x, yaw, 0}),
+                             t.now, t.now + burns_ms, RtcwForesee::kBurst);
+    return ge::shooterbots::ThrowFlight{.bursts = end.bursts, .at = end.at};
+  };
+  if (!smoke)
+    ask.clear = [&](sh::Vec3f burst, sh::Vec3f to) {
+      const RtcwTrace between = line(t.r, burst + sh::Vec3f{0, 0, kOff}, to, gc::kRtcwEntityNone);
+      return between.fraction == 1 || between.entity == x.entity;
+    };
+  const ge::shooterbots::ThrowPick pick = ge::shooterbots::pick_throw(ask);
+  x.lands = bool(pick);
+  if (pick.flight.bursts) x.view = {pick.angles.x, yaw, 0};
 }
 
 bool turned_to(const RtcwBotTurn& t, sh::Vec3f view) {
@@ -140,7 +148,7 @@ void rtcw_bot_clears(RtcwBotTurn& t) {
 }
 
 bool rtcw_bot_throws(RtcwBotTurn& t) {
-  constexpr int32_t kLetsGoAt = 2300, kMustAt = 900, kAimsEachMs = 100, kWholeMs = 4000;
+  constexpr int32_t kAimsEachMs = 100, kWholeMs = 4000;
   RtcwBotToss& x = t.bot.toss;
   if (x.weapon == 0) return false;
   const gc::RtcwCharge* charge = gc::rtcw_mp_charge(x.weapon);
@@ -162,7 +170,7 @@ bool rtcw_bot_throws(RtcwBotTurn& t) {
   }
   t.weapon = x.weapon;
   t.looks_along = x.view;
-  const bool good = x.lands && turned_to(t, x.view);
+  const bool aimed = turned_to(t, x.view), good = x.lands && aimed;
   if (smoke) {
     t.fires = in_hand && good;
     x.lit = x.lit || t.fires;
@@ -173,7 +181,7 @@ bool rtcw_bot_throws(RtcwBotTurn& t) {
     t.fires = in_hand && good;
   } else {
     x.lit = true;
-    t.fires = left > kLetsGoAt || (!good && left > kMustAt);
+    t.fires = !ge::shooterbots::throw_let_go(kLit, float(left) / 1000, x.lands, aimed);
   }
   return true;
 }

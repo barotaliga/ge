@@ -33,6 +33,7 @@
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/client/caption_glyphs.hpp"
+#include "shooters_edge/client/signs.hpp"
 
 namespace ge::shooter {
 class ObituaryBook;
@@ -224,8 +225,9 @@ struct ClientModule {
   bool (*map_sky)(const ge::brush::Map& map, std::string& name, std::string& axis,
                   std::string& rotate) = nullptr;
   const GameAdapter& (*adapter)() = nullptr;
-  // THE SKIES ITS MAPS STAND UNDER in the modern look (brush/sky_row.hpp): a row a map. A
-  // game with none keeps its maps' own skies where its materials draw them.
+  // THE SKIES ITS MAPS STAND UNDER in the modern look (brush/sky_row.hpp): a row for
+  // each of its own skies by name, or for one map. A game with none keeps its maps' own skies where
+  // its materials draw them.
   std::span<const ge::brush::SkyRow> (*sky_rows)() = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
@@ -283,6 +285,9 @@ struct ClientModule {
   bool (*item_turns)(std::string_view model) = nullptr;
   // Its rules' weapons' view models in their weapon order (remix's renamed looks, `sv_wear`).
   void (*held_view_models)(std::vector<std::string_view>& out) = nullptr;
+  // WHAT IT MARKS OVER A CARRIER'S HEAD (signs.hpp, r_carrier_mark): a row a thing carried, told by
+  // the effect bit its servers give him. Empty: nothing.
+  std::span<const CarrierMark> carriers{};
   // ITS WORDS: its rules answer the console's game words themselves (`help` alone, `inven`, ...:
   // net/game_commands.cpp sends them on); false: Quake's impulses stand in where there are some.
   bool rules_words = false;

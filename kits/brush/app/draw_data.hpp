@@ -381,6 +381,7 @@ struct Scene {
   // along +x, -x, +y, -y, +z, -z (kSkyBoxLook), each with its top edge toward kSkyBoxUp.
   // With `sky_box_flat` (`add_flat_sky`) the atlas is four faces high: the same six again under
   // them in the game's palette, which the software look reads.
+  std::string sky_box_name;  // the box asked for, in lower case; empty: none was
   Atlas sky_box;
   uint32_t sky_box_face = 0;
   bool sky_box_flat = false;

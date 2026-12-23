@@ -168,6 +168,11 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // other binds it (the frame the row was pressed on is skipped, so its own ENTER binds nothing).
   bool waiting_key() const { return !waiting_.empty(); }
   void press_key(std::string_view key, Host& host);
+  // A row that takes words has the focus: the window turns its text input on and hands the
+  // letters typed (menu_typing.hpp), which then move nothing.
+  bool wants_text() const {
+    return open_ && !theirs_ && !on_own_page() && waiting_.empty() && main_.wants_text();
+  }
 
   // The folder the game's screenshots are written to: what OPTIONS ▸ SCREENSHOTS shows.
   void set_screenshots(std::string dir) { gallery_.set_dir(std::move(dir)); }
@@ -196,6 +201,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
     std::string pack;     // a mission pack's folder to play over it, "" the game itself
   };
   GamesPage& games() { return games_; }
+  const GamesPage& games() const { return games_; }
   bool in_games() const { return in_games_; }
   GameAsk take_game() { return std::exchange(game_ask_, GameAsk{}); }
 

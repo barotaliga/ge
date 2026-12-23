@@ -55,6 +55,18 @@ constexpr OrbLook kLooks[] = {
      .vein_scale = 1.0f,
      .turns_hz = 2,
      .corona = 0.0f},
+    {.id = "orb.fire",
+     .radius_m = 0.11f,
+     .long_by = 3.2f,
+     .heart = 0.3f,
+     .heart_keys = 7,
+     .body_keys = 3.6f,
+     .rgb = {1.0f, 0.27f, 0.03f},
+     .veins = 0.9f,
+     .vein_scale = 1.6f,
+     .turns_hz = 5,
+     .corona = 0.5f,
+     .grow_s = 0.05f},
 };
 static_assert(std::size(kLooks) <= kMaxLooks);
 

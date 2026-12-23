@@ -99,10 +99,14 @@ fn relight_figures(l: RelightLamp, at: vec3f, plane: vec3f, turn: f32) -> f32 {
     let hi = tile + size - 0.5 * texel;
     // The face's own depth a place beside this one: 1 / z is even over a plane, so it is a slope.
     // Behind the figure (depth 1) there is no face of its own to meet. A texel is flat: its slack.
-    let off = dot(plane, q);
-    let rise = vec2f(-dot(plane, s.across.xyz), dot(plane, down)) * sign(off) * f32(depth < 1.0);
-    let slope = rise * 2.0 * low * s.axis.w /
-                (size * max(abs(off), 0.02 * length(plane) * length(q) + 1e-20));
+    // A wall's zero is known when the shader is built, so all this falls away for it.
+    var slope = vec2f();
+    if (any(plane != vec3f())) {
+      let off = dot(plane, q);
+      slope = vec2f(-dot(plane, s.across.xyz), dot(plane, down)) * sign(off) * f32(depth < 1.0) *
+              2 * low * s.axis.w /
+              (size * max(abs(off), 0.02 * length(plane) * length(q) + 1e-20));
+    }
     let own = depth - 0.002 - dot(abs(slope), texel);
     // The mean depth of what stands between, over the disc the lamp's size could reach it through.
     // The places over the disc are fixed, turned together by the pixel's noise.
@@ -116,12 +120,12 @@ fn relight_figures(l: RelightLamp, at: vec3f, plane: vec3f, turn: f32) -> f32 {
       let c = clamp(centre + way * sqrt(f32(i)), lo, hi);
       way = kRelightGolden * way;
       let d = textureLoad(relight_shade_atlas, vec2i(c * relight.sizes_b.y), 0);
-      if (d < own + min(dot(slope, c - centre), 0.0)) {
+      if (d < own + min(dot(slope, c - centre), 0)) {
         stood += low / (a - d);
-        hits += 1.0;
+        hits += 1;
       }
     }
-    if (hits == 0.0) {
+    if (hits == 0) {
       continue;
     }
     let blocker = stood / hits;
@@ -132,7 +136,7 @@ fn relight_figures(l: RelightLamp, at: vec3f, plane: vec3f, turn: f32) -> f32 {
       let c = clamp(centre + way * sqrt(f32(i) + 0.5), lo, hi);
       way = kRelightGolden * way;
       open += textureSampleCompareLevel(relight_shade_atlas, relight_compare, c,
-                                        own - 0.002 + min(dot(slope, c - centre), 0.0));
+                                        own - 0.002 + min(dot(slope, c - centre), 0));
     }
     // One or two places of six found something: the shadow's thin edge, or single pixels go dark.
     lit *= mix(1.0, open / 10.0, min(hits / 3.0, 1.0));
@@ -205,7 +209,7 @@ fn relight_size(box: vec4i) -> vec2i {  // tiles across and down
 // The tile at `on` in a sheet's table; from kRelightLent up where no face covers it.
 fn relight_tile(box: vec4i, on: vec2i) -> u32 {
   let size = relight_size(box);
-  if (any(on < vec2i(0)) || any(on >= size)) {
+  if (any(vec2u(on) >= vec2u(size))) {  // below zero wraps to far past it
     return 0xffffffffu;
   }
   return relight_book[u32(box.w + on.y * size.x + on.x)];
@@ -229,14 +233,14 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
     let to = select(vec2i(-1), vec2i(1), off > vec2f());
     let first = select(vec2i(0, to.y), vec2i(to.x, 0), abs(off.x) > abs(off.y));
     let rim = on;
-    var steps = array(first, to - first, to);
-    for (var i = 0u; i < 3u && t >= kRelightLent; i++) {
-      on = rim + steps[i];
+    // Picked by select: an array picked from by a counter lives in memory, and every wall pays it.
+    for (var i = 0; i < 3 && t >= kRelightLent; i++) {
+      on = rim + select(to - first * (2 - i), first, i == 0);
       t = relight_tile(place.box, on);
     }
     if (t >= kRelightLent) {
       // Nothing was worked out here: the middle of the nearest tile that was, rather than black.
-      t = relight_tile(place.box, clamp(rim, vec2i(0), relight_size(place.box) - 1));
+      t = relight_tile(place.box, clamp(rim, vec2i(), relight_size(place.box) - 1));
       if (t == 0xffffffffu) {
         return sum;
       }

@@ -16,6 +16,7 @@
 
 namespace {
 
+namespace gr = ge::render;
 using ge::render::aim_at;
 using ge::render::camera_matrices;
 using ge::render::FrameView;
@@ -139,6 +140,24 @@ TEST(aim_at_looks_at_the_real_sun_or_the_moon) {
   v.night.sun_elevation = -0.1;
   aim_at(v, SkyBody::sun);
   CHECK(v.heading == 3.0 && v.pitch == -0.1);
+}
+
+TEST(gas_rows_carry_the_moments_lights) {
+  gr::GasLights gas;
+  gas.count = 99;  // never past the rows
+  gas.light[0].at[1] = 2;
+  gas.light[0].colour[0] = 4;
+  gas.light[0].core_m = 0.5;
+  gas.light[0].reach_m = 10;
+  float rows[2 * gr::kGasLights][4];
+  CHECK(gr::gas_rows(gas, rows) == gr::kGasLights);
+  CHECK(rows[0][1] == 2.0f && rows[0][3] == 0.25f && rows[1][0] == 4.0f);
+  CHECK(std::fabs(rows[1][3] - 0.01f) < 1e-7f);
+  CHECK(rows[3][3] == 0.0f);  // no reach: it never fades
+  // Its light: colour / (d^2 + core^2) close by, nothing at the reach or past it.
+  CHECK(std::fabs(gr::gas_light_at(gas.light[0], 0) - 16) < 1e-9);
+  CHECK(gr::gas_light_at(gas.light[0], 1) > gr::gas_light_at(gas.light[0], 2));
+  CHECK(gr::gas_light_at(gas.light[0], 10) == 0 && gr::gas_light_at(gas.light[0], 12) == 0);
 }
 
 TEST(a_box_is_in_view_when_any_of_it_may_be_on_the_screen) {

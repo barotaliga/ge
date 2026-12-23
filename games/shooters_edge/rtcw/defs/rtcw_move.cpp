@@ -24,6 +24,7 @@
 
 #include "core/libm/libm.hpp"
 #include "gen3/body_move.hpp"
+#include "move/lean_rule.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_script.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_internal.hpp"
 
@@ -216,9 +217,9 @@ void hold_to_gun(Step& s, float old_yaw) {
     set(1, half_turn(gun.center[1] - gun.horizontal_arc));
 }
 
-// The lean round a corner: the lean buttons held standing still lean toward full in a set time,
-// let go it comes back, and a box at the eyes traced sideways cuts it short at a wall. A leaning
-// player does not sidestep.
+// The lean round a corner, by the shared rule (move/lean_rule.hpp): the lean buttons count for one
+// standing still with his hands free, each release has its own times and its own box swept at the
+// eyes, and a leaning player does not sidestep.
 void lean(Step& s) {
   RtcwPlayerState& ps = s.ps;
   RtcwCommand& cmd = s.m.cmd;
@@ -235,24 +236,8 @@ void lean(Step& s) {
       one_of(ps.weapon, {n.dynamite, n.dynamite_two}))
     way = 0;
 
-  const auto msec = static_cast<float>(s.msec);
-  float lean = ps.lean;
-  if (way > 0) {
-    if (lean < kLeanMost) lean += msec / n.lean_in_ms * kLeanMost;
-    if (lean > kLeanMost) lean = kLeanMost;
-  } else if (way < 0) {
-    if (lean > -kLeanMost) lean -= msec / n.lean_in_ms * kLeanMost;
-    if (lean < -kLeanMost) lean = -kLeanMost;
-  } else if (lean > 0) {
-    lean -= msec / n.lean_out_ms * kLeanMost;
-    if (lean < 0) lean = 0;
-  } else if (lean < 0) {
-    lean += msec / n.lean_out_ms * kLeanMost;
-    if (lean > 0) lean = 0;
-  }
-  ps.lean = lean;
-
-  if (way != 0) {
+  // The share of the way to the leaned eye that a box swept there gets.
+  const auto free_share = [&](float lean) {
     Vec3f eye = vec(ps.origin);
     eye.z += static_cast<float>(ps.view_height);
     Vec3f side;
@@ -266,10 +251,13 @@ void lean(Step& s) {
       side.z = lean < 0 ? 0.25f : -0.25f;
     }
     const Vec3f to = sh::mad(eye, lean, side);
-    const RtcwTrace tr = s.world.trace(s.world.ctx, eye, n.lean_mins, n.lean_maxs, to, ps.client,
-                                       kRtcwMaskPlayerSolid);
-    ps.lean *= tr.fraction;
-  }
+    return s.world
+        .trace(s.world.ctx, eye, n.lean_mins, n.lean_maxs, to, ps.client, kRtcwMaskPlayerSolid)
+        .fraction;
+  };
+  const auto msec = static_cast<float>(s.msec);
+  ps.lean = ge::move::lean_moved(ps.lean, way, msec / n.lean_in_ms * kLeanMost,
+                                 msec / n.lean_out_ms * kLeanMost, kLeanMost, free_share);
   if (ps.lean != 0) cmd.right_move = 0;
 }
 

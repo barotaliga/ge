@@ -36,8 +36,9 @@ struct GpuLook {
   float glow_m, bubbles, coil, turn;
 };
 struct GpuParams {
-  float now, pixel, pad[2];
+  float now, pixel, lit, pad;
   Strands::Gust gusts[kStrandGusts];
+  float lights[2 * kGasLights][4];
   GpuLook looks[kMaxLooks];
 };
 
@@ -326,6 +327,7 @@ void prepare_strands(gpu::Device& device, Strands& s, const FrameView& view) {
   p.now = s.now;
   p.pixel = static_cast<float>(2 * std::tan(view.fov_y / 2) / std::max(s.height, 1u));
   for (int k = 0; k < kStrandGusts; ++k) p.gusts[k] = s.gusts[k];
+  p.lit = static_cast<float>(gas_rows(view.gas, p.lights));
   device.queue.WriteBuffer(s.params, 0, &p, offsetof(GpuParams, looks));
 }
 

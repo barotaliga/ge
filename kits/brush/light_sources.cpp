@@ -132,6 +132,40 @@ bool sees(const bake::Bvh& bvh, const V3& from, const V3& to) {
   return !bake::occluded(bvh, r);
 }
 
+// Whether a light at `p`, in front of a face looking along `n` (unit), stands in a niche: the walls
+// hem it in, to kNicheM, on more than half the ways along the face.
+bool in_niche(const bake::Bvh& bvh, const V3& p, const V3& n) {
+  const V3 up = std::fabs(n[1]) < 0.9 ? V3{0, 1, 0} : V3{1, 0, 0};
+  V3 a = cross(up, n);
+  const double len = length(a);
+  for (double& x : a) x /= len;
+  const V3 b = cross(n, a);
+  int shut = 0;
+  for (int i = -1; i <= 1; ++i)
+    for (int j = -1; j <= 1; ++j) {
+      if (i == 0 && j == 0) continue;
+      const double r = i != 0 && j != 0 ? kNicheM * 0.7071 : kNicheM;
+      if (!sees(bvh, p, add_scaled(add_scaled(p, a, i * r), b, j * r))) ++shut;
+    }
+  return shut > 4;
+}
+
+// Where a light handed to a face shines from: `at`, a little way out from it. A lamp let into a
+// wall would light nothing but its own niche from there, so its light stands as far out as clears
+// the niche's mouth.
+V3 out_of_niche(const bake::Bvh& bvh, const V3& at, const V3& n) {
+  constexpr int kSteps = 12;
+  if (!in_niche(bvh, at, n)) return at;
+  for (int i = 1; i <= kSteps; ++i) {
+    const V3 q = add_scaled(at, n, kNicheDeepM * i / kSteps);
+    if (!sees(bvh, at, q)) break;
+    if (in_niche(bvh, q, n)) continue;
+    const V3 clear = add_scaled(q, n, kOutM);
+    return sees(bvh, q, clear) ? clear : q;
+  }
+  return at;
+}
+
 }  // namespace
 
 Glow glow_of(const Texture& t, const TextureGlow& g) {
@@ -223,7 +257,7 @@ std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> l
   const bake::Bvh bvh = sight_bvh(map);
   struct Candidate {
     double d;
-    V3 at;
+    V3 at, n;  // n: the way its face looks; none for a lamp light
     LightSource kind;
   };
   std::vector<Candidate> cands;
@@ -238,11 +272,11 @@ std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> l
       const V3 q = closest_on_triangle(p, t.a, t.b, t.c);
       const V3 at = add_scaled(q, t.n, kOutM);
       const double d = length(sub(at, p));
-      if (d <= reach) cands.push_back({d, at, t.kind});
+      if (d <= reach) cands.push_back({d, at, t.n, t.kind});
     }
     for (const V3& q : lamps) {
       const double d = length(sub(q, p));
-      if (d <= reach) cands.push_back({d, q, LightSource::lamp});
+      if (d <= reach) cands.push_back({d, q, {0, 0, 0}, LightSource::lamp});
     }
     const size_t tries = std::min(cands.size(), size_t(kSightTries));
     std::partial_sort(cands.begin(), cands.begin() + std::ptrdiff_t(tries), cands.end(),
@@ -251,7 +285,10 @@ std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> l
       if (!sees(bvh, p, cands[c].at)) continue;
       out[i].kind = cands[c].kind;
       out[i].handed = true;
-      for (int k = 0; k < 3; ++k) out[i].at[k] = cands[c].at[size_t(k)];
+      const V3 from = cands[c].kind == LightSource::lamp && length(cands[c].n) > 0
+                          ? out_of_niche(bvh, cands[c].at, cands[c].n)
+                          : cands[c].at;
+      for (int k = 0; k < 3; ++k) out[i].at[k] = from[size_t(k)];
       break;
     }
   }

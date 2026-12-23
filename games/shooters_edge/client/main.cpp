@@ -787,6 +787,8 @@ int run_main(int argc, char** argv) {
   };
   // A demo or a server left: the listen server's world again, vsync back.
   back_to_listen = [&] {
+    late.place_seen = {};  // the view watched: its map is freed here
+    game_cvars.screen_2d.world = nullptr;
     bench_map.reset();
     cl::cancel_load(demo_load);  // its threads read the demo's folder, let go next
     bench_folder = {};

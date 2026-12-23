@@ -1,7 +1,8 @@
 // kits/brush/app/sky_moods.hpp: every mood names a sky type, cloud kinds and a far land that
 // exist; a mood laid over a map's pick keeps the map's seed and takes the mood's hour, so a day's
 // is a day and a night's has its night; a mood dealt to a map with no row suits its sky's colours
-// and is the same every time; a game's row is found by the map's name.
+// and is the same every time; a painted mood puts its picture up and nothing of the engine's own in
+// front of it; a game's row is found by the map's name, else by the sky the map asks for.
 //
 // ge:summary Tests for the named skies a classic map may stand under
 // ge:keywords test brush sky mood mood_named mood_over mood_for sky-row row_for far-land
@@ -83,15 +84,33 @@ TEST(a_map_with_no_row_is_dealt_a_mood_of_its_own_colours) {
     CHECK(ba::mood_for(v, map) == ba::mood_for(v, map));
     CHECK(ba::mood_named(ba::mood_for(v, map)) != nullptr);
   }
-  CHECK(violet == std::set<std::string>({"violet-day", "violet-dusk", "violet-night"}));
-  CHECK(red == std::set<std::string>({"burning", "ember", "ember-night"}));
+  CHECK(violet == std::set<std::string>({"maroon", "violet-storm"}));
+  CHECK(red == std::set<std::string>({"blaze", "blood", "maw"}));
   // A black sky is space.
-  CHECK(ba::mood_for(picked(0.004, 0.004, 0.004, "void1"), "void1") == "space");
+  CHECK(ba::mood_for(picked(0.004, 0.004, 0.004, "void1"), "void1") == "starfield" ||
+        ba::mood_for(picked(0.004, 0.004, 0.004, "void1"), "void1") == "asteroids");
   // A map in space hangs in it: its sky alone has no horizon.
   for (const ba::SkyMood& m : ba::sky_moods()) {
     const ba::SkyPick p = ba::mood_over(picked(0.3, 0.3, 0.3, "one"), m);
-    CHECK((p.style.floating > 0) == (m.name == "space"));
+    if (m.paint.empty()) CHECK((p.style.floating > 0) == (m.name == "space"));
   }
+}
+
+TEST(a_painted_mood_is_its_picture_and_nothing_in_front_of_it) {
+  int painted = 0;
+  for (const ba::SkyMood& m : ba::sky_moods()) {
+    const ba::SkyPick p = ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), m);
+    CHECK((p.style.paint.on > 0) == !m.paint.empty());
+    if (m.paint.empty()) continue;
+    ++painted;
+    CHECK(m.land == "off");  // a painting holds its own
+    CHECK(m.sun >= 0);
+    CHECK(p.layer_count == 0);
+    // Seen through the map's sky faces as bright and as coloured as it was painted.
+    CHECK(p.sky_light == 1 && p.sky_seen == 1);
+    CHECK(p.tint[0] == 1 && p.tint[1] == 1 && p.tint[2] == 1);
+  }
+  CHECK(painted >= 20);
 }
 
 TEST(the_maps_own_sun_turns_a_moods_and_leaves_its_hour) {
@@ -113,4 +132,11 @@ TEST(a_row_is_found_by_the_maps_name) {
   CHECK(ge::brush::row_for(kRows, "one").land.empty());
   CHECK(ge::brush::row_for(kRows, "two").land == "rime");
   CHECK(ge::brush::row_for(kRows, "three").mood.empty());
+  // A map in no row stands under the row of the sky it asks for; its own row goes before that.
+  static constexpr ge::brush::SkyRow kSkies[] = {{.map = {}, .mood = "maroon", .sky = "sky4"},
+                                                 {.map = "one", .mood = "lavender"}};
+  CHECK(ge::brush::row_for(kSkies, "one", "sky4").mood == "lavender");
+  CHECK(ge::brush::row_for(kSkies, "two", "sky4").mood == "maroon");
+  CHECK(ge::brush::row_for(kSkies, "two", "sky5").mood.empty());
+  CHECK(ge::brush::row_for(kSkies, "two").mood.empty());
 }

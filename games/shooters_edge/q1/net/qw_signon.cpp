@@ -40,7 +40,7 @@ namespace {
 constexpr size_t kPage = kMaxMsgLen / 2;
 
 const char* const kVisibleKeys[] = {"name",   "team",  "skin",  "topcolor", "bottomcolor",
-                                    "gender", "*auth", "*flag", "*skill"};
+                                    "gender", "*auth", "*flag", "*skill",   "chat"};
 
 bool visible_key(const std::string& k) {
   for (const char* v : kVisibleKeys)

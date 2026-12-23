@@ -1373,6 +1373,43 @@ of 255 here and there. The same Mac, two rounds each, new light and old:
 The bounce by the clock (`kBounceEvery`) saves nothing in a demo timed on its own clock, whose frames
 are far apart; a game played past 150 frames a second gets it.
 
+Then what a repair had cost. A figure's shadow follows the slope of the face it falls on, for a face
+that asks; a wall never does, yet every pixel of one worked the slope out. It is now worked out only
+where it is asked, and the rim's tile is picked without an array (`render/wgsl/relight.wgsl`).
+The `gpu-relight` lab's five pictures are the same to the
+pixel. The M3 Max at 2560x1440, the modern look, whole demos, medians of four rounds, before / after:
+
+| Demo | `r_quality` | Average fps | Slowest 1 % | Whole GPU frame | `bsp` |
+| --- | --- | --- | --- | --- | --- |
+| Quake demo1 | 5 | 287.8 / 294.9 | 171.6 / 173.4 | 2.850 / 2.736 ms | 1.575 / 1.516 ms |
+| Quake demo1 | 10 | 242.9 / 248.4 | 130.2 / 133.3 | 3.473 / 3.385 ms | 1.774 / 1.703 ms |
+| Quake II demo2 | 5 | 263.6 / 266.7 | 161.6 / 161.9 | 3.265 / 3.229 ms | 1.583 / 1.547 ms |
+| Quake II demo2 | 10 | 226.3 / 231.6 | 151.9 / 155.2 | 3.774 / 3.677 ms | 1.780 / 1.714 ms |
+| Quake III Arena four | 5 | 248.0 / 248.9 | 125.7 / 127.3 | 3.406 / 3.389 ms | 1.733 / 1.723 ms |
+| Quake III Arena four | 10 | 220.8 / 222.0 | 122.7 / 123.6 | 4.002 / 3.952 ms | 2.035 / 2.020 ms |
+
+## A discarded pixel
+
+On Metal a fragment runs on to the end of its shader after `discard`: with one on its first line the
+air over a lava took 1.361 ms, whole 1.360. A trial returned right after it in the 19 see-through
+shaders that cut early. The M3 Max at 2560x1440, the modern look, medians of four rounds, before /
+after:
+
+| Demo | `r_quality` | Average fps | Slowest 1 % | Whole GPU frame |
+| --- | --- | --- | --- | --- |
+| Quake demo1 | 5 | 294.8 / 295.5 | 173 / 169 | 2.716 / 2.712 ms |
+| Quake demo1 | 10 | 247.9 / 249.8 | 134 / 136 | 3.366 / 3.325 ms |
+| Quake II demo2 | 5 | 266.6 / 266.7 | 158 / 154 | 3.203 / 3.206 ms |
+| Quake II demo2 | 10 | 231.2 / 232.7 | 147 / 152 | 3.669 / 3.655 ms |
+| Quake III Arena four | 5 | 247.6 / 249.4 | 122 / 123 | 3.372 / 3.343 ms |
+| Quake III Arena four | 10 | 220.9 / 222.2 | 117 / 120 | 3.949 / 3.928 ms |
+
+By pass: `marks` fell (Quake III 0.159 to 0.135 ms, Quake II 0.101 to 0.082, both at 10) and `water`
+in Quake (0.203 to 0.188), but `over`, the small sprites and beams, ROSE in Quake II (0.107 to 0.118 ms at
+5, 0.115 to 0.125 at 10, in every round). So the return stays in the marks, the water's layers and the
+slime, and is out of everything drawn in `over`; that mix was not timed again. The pictures are the
+same to the pixel either way (124 of 17 labs).
+
 ## A full server's tick, and the walls the processor sorts
 
 2026-12-23, the 4-core container, release. Quake II's server: 16 of our bots for a minute
