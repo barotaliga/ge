@@ -8,7 +8,7 @@
 // an open half sphere of colour s gets the irradiance s.
 //
 // ge:summary The open sky as pieces of the round, each its own colour: which piece a way is in
-// ge:keywords bake sky dome sky-dome SkyDome dome_piece dome_way skylight sky-light hemisphere piece
+// ge:keywords bake sky dome sky-dome dome_piece dome_way skylight sky-light hemisphere piece
 // ge:skill render
 // ge:test tests/bake_dome_test.cpp
 #pragma once

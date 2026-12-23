@@ -2,7 +2,7 @@
 title: Light told in display units is darkened twice at night unless divided by the eye's white
 date: 2026-12-23
 scope: engine/render/sky_lamp.hpp, engine/render/morph.wgsl, engine/lab/labs/gpu_sky_lamp_lab.cpp
-concepts: [exposure, night, white_luminance, figures, sky-lamp, bright]
+concepts: [exposure, night, white, figures, sky-lamp, bright]
 ---
 
 `white_luminance() * exposure()` is `kWhiteKey` by day only: under a deck and below 14 lx the eye
