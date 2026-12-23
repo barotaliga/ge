@@ -354,6 +354,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // Set while joined to a server that checks packs, so the game's files give only the loose files
   // such a server lets through (classic/content/files.hpp `SearchPath::pure`); null: not told.
   bool* pure_files = nullptr;
+  // The packs of `packs_from` such a server does not name passed over while it is joined, a flag a
+  // source (vfs `shut_sources`; empty: all are read again). Null: the window reads them all.
+  std::function<void(const std::vector<bool>& shut)> shut_packs;
   // THE MENU OVER A JOINED GAME: `menu_up` the window's (set each frame); `own_server` while the
   // server joined is ours on this machine, which hears the menu and stands for it when nobody
   // else is in; `standing` while it does (the game's clock held, no move sent). Quake III's.

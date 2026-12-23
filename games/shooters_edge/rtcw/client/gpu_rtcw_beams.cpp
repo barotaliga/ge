@@ -10,6 +10,7 @@
 #include "core/libm/libm.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_air.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_glows.hpp"
 #include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_mark.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
@@ -87,9 +88,7 @@ void RtcwBeamsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
     const RtcwBeam& beam =
         beams_.emplace_back(rtcw_beam_of(told, aim, struck ? kRtcwBeamTraced * met.fraction : -1));
 
-    RtcwSceneGlow& glare = glares_.emplace_back(RtcwSceneGlow{
-        .entity = told.entity, .colour = {255, 255, 255}, .size = rtcw_beam_dazzle(beam, eye)});
-    std::ranges::copy(beam.from, glare.origin);
+    glares_.push_back(rtcw_glare_glow(told.entity, beam, eye));
     if (!struck) continue;
     RtcwTrailLight& light = lights_.emplace_back();
     std::ranges::copy(beam.hit, light.at);

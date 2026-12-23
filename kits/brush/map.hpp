@@ -109,6 +109,11 @@ struct Surface {
   // How strongly the face lights the room (38: its texinfo's value under the light flag; 0 none).
   // A texture's `lamp` is its strongest face's. Not in `map_digest`.
   int32_t lamp = 0;
+  // How opaque the face is drawn, where the family stores it (38: a third with its texinfo's flag
+  // 0x10, two thirds with 0x20, else whole); -1 where it stores none (29, BSP2, 46). The face's,
+  // never its texture's: one picture is a solid screen on one wall and a see-through one on the
+  // next.
+  float alpha = -1;
 };
 
 // What a liquid surface is, as the reader marks it: the renderer, the light bake and a game read
@@ -133,9 +138,6 @@ struct Texture {
   //   contents); `none` on any other texture.
   // - `next`: the next frame of the texture's animation, a texture of this map, or -1 (38: the
   //   texinfo's chain; 29 names its frames instead: anim.hpp).
-  // - `alpha`: how opaque the face is drawn, where the family stores it (38: a third with the
-  //   flag 0x10, two thirds with 0x20, else whole; the least of the name's faces); -1 where it
-  //   stores none (29, BSP2, 46).
   // - `lamp`: how strongly its faces light the room, where the family marks a texture as a light's
   //   panel, or how bright an open sky lights the ground (38: the light flag 0x1 with its
   //   texinfo's value, the most of the name's faces); 0 on any other (29: entities alone).
@@ -155,7 +157,6 @@ struct Texture {
   Liquid liquid = Liquid::none;
   int32_t next = -1;
   int32_t lamp = 0;
-  float alpha = -1;
 };
 
 // A liquid's kind told by its texture's name, where the family stores nothing better: "lava",

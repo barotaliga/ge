@@ -651,6 +651,7 @@ struct FxFrame {
   // The fog that grows with distance, in every look (brush/app/distance_fog.hpp; null:
   // none). Read while the frame is drawn and never kept, as `q3` above.
   const ge::brush::app::FrameFog* distance_fog = nullptr;
+  bool unlit = false;  // a 46 map without the light laid on it (FrameThings::unlit)
   // The game's own figures where they stand (FxScene::game_bodies): burnt in lava, fumed in slime.
   std::vector<Placed> game_bodies;
 };

@@ -65,6 +65,24 @@ std::string pack_name(const ge::vfs::Source& source) {
   return source.game + "/" + std::string(file);
 }
 
+// The checksums a pack's id is made of: its files that have bytes, in the directory's order.
+std::vector<uint32_t> sums_of(const ge::vfs::Zip& zip) {
+  std::vector<uint32_t> sums;
+  for (const ge::vfs::ZipEntry& entry : zip.entries)
+    if (entry.size != 0) sums.push_back(entry.crc);
+  return sums;
+}
+
+// The ids of the packs a server that checks them names, in its order; none when it checks none.
+std::vector<uint32_t> ids_checked(std::string_view system_info) {
+  std::vector<uint32_t> ids;
+  if (packet_info_value(system_info, "sv_pure") != "1") return ids;
+  std::vector<std::string> words;
+  line_words(packet_info_value(system_info, "sv_paks"), words);
+  for (const std::string& word : words) ids.push_back(uint32_t(read_int(word)));
+  return ids;
+}
+
 }  // namespace
 
 std::vector<Pack> packs_mounted(const PackGame& game, const ge::vfs::SearchPath& files) {
@@ -74,8 +92,7 @@ std::vector<Pack> packs_mounted(const PackGame& game, const ge::vfs::SearchPath&
     if (source.kind != ge::vfs::SourceKind::zip) continue;
     Pack pack;
     pack.name = pack_name(source);
-    for (const ge::vfs::ZipEntry& entry : source.zip.entries)
-      if (entry.size != 0) pack.sums.push_back(entry.crc);
+    pack.sums = sums_of(source.zip);
     pack.id = pack_id(pack.sums);
     pack.client_game = ge::vfs::zip_find(source.zip, game.client_program) != nullptr;
     pack.menus = ge::vfs::zip_find(source.zip, game.menus_program) != nullptr;
@@ -139,8 +156,7 @@ bool pack_of_zip(const PackGame& game, std::string name, std::span<const uint8_t
   if (bytes.empty() || !ge::vfs::read_zip(bytes, &zip, &why)) return false;
   out = Pack{};
   out.name = std::move(name);
-  for (const ge::vfs::ZipEntry& entry : zip.entries)
-    if (entry.size != 0) out.sums.push_back(entry.crc);
+  out.sums = sums_of(zip);
   out.id = pack_id(out.sums);
   out.client_game = ge::vfs::zip_find(zip, game.client_program) != nullptr;
   out.menus = ge::vfs::zip_find(zip, game.menus_program) != nullptr;
@@ -195,6 +211,39 @@ std::vector<std::string> packs_missing(const PackGame& game, std::string_view sy
     if (!held) missing.push_back(names[i] + std::string(kPackEnding));
   }
   return missing;
+}
+
+PackList packs_listed(const PackList& mine, std::string_view system_info) {
+  const std::vector<uint32_t> named = ids_checked(system_info);
+  if (named.empty()) return mine;
+  PackList list = mine;
+  list.packs.clear();
+  bool game = false, menus = false;
+  for (const uint32_t id : named) {
+    const auto held = std::find_if(mine.packs.begin(), mine.packs.end(),
+                                   [id](const Pack& p) { return p.id == id; });
+    const bool taken = std::any_of(list.packs.begin(), list.packs.end(),
+                                   [id](const Pack& p) { return p.id == id; });
+    if (held == mine.packs.end() || taken) continue;
+    Pack pack = *held;
+    pack.wanted = !pack.stock || (pack.client_game && !game) || (pack.menus && !menus);
+    game = game || pack.client_game;
+    menus = menus || pack.menus;
+    list.packs.push_back(std::move(pack));
+  }
+  return list;
+}
+
+std::vector<bool> packs_unlisted(const ge::vfs::SearchPath& files, std::string_view system_info) {
+  const std::vector<uint32_t> named = ids_checked(system_info);
+  std::vector<bool> out;
+  if (named.empty()) return out;
+  out.reserve(files.sources.size());
+  for (const ge::vfs::Source& source : files.sources)
+    out.push_back(source.kind == ge::vfs::SourceKind::zip &&
+                  std::find(named.begin(), named.end(), pack_id(sums_of(source.zip))) ==
+                      named.end());
+  return out;
 }
 
 std::string pure_claim(const PackList& list, int32_t feed, int32_t level_id) {

@@ -1,5 +1,5 @@
 // Searchlights (shooters_edge/rtcw/client/rtcw_beams.cpp): the sweep along a path and round again,
-// the beam's reach and its disc, its sheets' ends, and who is dazzled.
+// the beam's reach and its disc, its sheets' ends, and its glare by distance.
 //
 // ge:summary Searchlights: sweep along a path, stop when broken, beam ends where it strikes, glare
 // ge:keywords rtcw rtcw_beams searchlight spotlight beam sweep dazzle disc test
@@ -90,15 +90,11 @@ TEST(rtcw_a_beam_is_bright_at_the_lamp_and_gone_at_its_end) {
     for (size_t v = 0; v < 4; ++v) CHECK((s.strength[v] > 0) == (s.corners[v][0] < 100));
 }
 
-TEST(rtcw_only_one_who_looks_into_the_light_is_dazzled) {
+TEST(rtcw_a_searchlight_glares_the_more_the_nearer) {
   const cl::RtcwBeamWay aim{.points = true, .way = {1, 0, 0}, .spread = 5};
   const cl::RtcwBeam beam = cl::rtcw_beam_of(ahead(), aim, 1500);
-  const float straight = cl::rtcw_beam_dazzle(beam, eye_at(1000, 0));
-  CHECK(std::abs(straight - 1) < 0.01f);
-  CHECK(cl::rtcw_beam_dazzle(beam, eye_at(1000, 300)) < straight);
-  CHECK(cl::rtcw_beam_dazzle(beam, eye_at(300, 0)) > straight);
-  CHECK(cl::rtcw_beam_dazzle(beam, eye_at(1000, 900)) <= 0);
-  CHECK(cl::rtcw_beam_dazzle(beam, eye_at(-1000, 0)) <= 0);
+  CHECK(std::abs(cl::rtcw_beam_glare(beam, eye_at(1000, 0)) - 1) < 0.01f);
+  CHECK(std::abs(cl::rtcw_beam_glare(beam, eye_at(cl::kRtcwBeamGlass + 256, 0)) - 2) < 0.01f);
 }
 
 }  // namespace
