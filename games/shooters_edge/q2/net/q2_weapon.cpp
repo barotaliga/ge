@@ -190,10 +190,7 @@ void ask_weapon(Q2HandRun& r, const Q2ClientEnd::WeaponAsk& a, const Q2Known& k,
 }  // namespace
 
 int q2_weapon_of_model(const char* model) {
-  if (model == nullptr) return -1;
-  for (int w = 0; w < sv::kSqWeaponCount; w++)
-    if (std::strcmp(model, sv::kSqWeapons[w].view_model) == 0) return w;
-  return -1;
+  return model == nullptr ? -1 : sv::sq_weapon_of_model(model);
 }
 
 sv::SqHand q2_hand_of_frame(int weapon, int frame, int before) {
@@ -303,9 +300,12 @@ void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool predict, const Q
     return off();
   const dc::Q2View& v = d.views[static_cast<size_t>(d.last_frame & 15)];
   const bool dead = v.stats[kStatHealthSent] <= 0;
-  const int weapon = v.gun_model > 0 && static_cast<size_t>(v.gun_model) < st.models.size()
-                         ? q2_weapon_of_model(st.models[static_cast<size_t>(v.gun_model)].c_str())
-                         : -1;
+  const auto weapon_of = [&st](int gun) {  // a weapon's lit model is the same weapon
+    return gun > 0 && static_cast<size_t>(gun) < st.models.size()
+               ? q2_weapon_of_model(st.models[static_cast<size_t>(gun)].c_str())
+               : -1;
+  };
+  const int weapon = weapon_of(v.gun_model);
   know_frame(p.known, d, v.frame, weapon, v.stats[kStatAmmoSent], dead);
   if (v.pm_type != 0 || dead || weapon < 0) return off();
   if (c.ch.outgoing_sequence - acked >= static_cast<uint32_t>(kSqSentRing)) return off();
@@ -334,7 +334,8 @@ void q2_weapon_predict(Q2Weapon& p, const RemoteWeapon& w, bool predict, const Q
   });
   // The hand the newest frame shows, with the frame before it for the end of a fire run.
   const dc::Q2View& b4 = d.views[static_cast<size_t>((d.last_frame - 1) & 15)];
-  const int before = b4.frame == v.frame - 1 && b4.gun_model == v.gun_model ? b4.gun_frame : -1;
+  const int was_held = weapon_of(b4.gun_model);
+  const int before = b4.frame == v.frame - 1 && was_held == weapon ? b4.gun_frame : -1;
   Q2HandRun r;
   r.hand = q2_hand_of_frame(weapon, v.gun_frame, before);
   r.body = body_of(p.known);

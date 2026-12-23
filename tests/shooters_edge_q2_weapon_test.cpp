@@ -71,6 +71,8 @@ TEST(a_frame_names_the_hand_s_state_by_the_weapon_s_frame_runs) {
   CHECK(cn::q2_hand_of_frame(kRocket, 13, 50).state == sv::SqHandState::ready);
   CHECK(cn::q2_weapon_of_model("models/weapons/v_rocket/tris.md2") == kRocket);
   CHECK(cn::q2_weapon_of_model("models/weapons/v_mod/tris.md2") == -1);
+  CHECK(cn::q2_weapon_of_model("models/weapons/v_beamer2/tris.md2") ==
+        cn::q2_weapon_of_model("models/weapons/v_beamer/tris.md2"));
 }
 
 cn::Q2HandRun ready_run(int weapon, int ammo, bool latch) {

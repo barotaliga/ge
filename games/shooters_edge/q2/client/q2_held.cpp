@@ -32,6 +32,14 @@ int q2_frame(int w, int frame, int count) {
   return 1 + (frame - row.last_activate - 1) * (count - 1) / firing;
 }
 
+// The plasma beam drawn with its coils lit: the held set's last row, where the files have it.
+void lit_beam(bool lit, std::span<const ge::viewmodel::HeldModel> models, view::HandFrame& f) {
+  constexpr auto kLitRow = static_cast<size_t>(server::kSqWeaponCount);
+  if (lit && static_cast<int>(f.weapon) == static_cast<int>(server::SqWeapon::plasma_beam) &&
+      models.size() > kLitRow)
+    f.lit = static_cast<int>(kLitRow);
+}
+
 // Quake II's hand: the weapon its rules hold and the frame its hand is on (activate, fire, idle,
 // deactivate, all the model's own), drawn from the last over the time its frames last; the hand's
 // place (look, stride, sinking at death) as any game's; a shot (its kick, light and fire) each
@@ -100,6 +108,7 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
     f.frame_t = settings.lerp && from >= 0 ? g : 0;
     view::aim_hand(s.hand, settings, models, v.pose, f);  // the muzzle on these frames
   }
+  lit_beam(firing, models, f);
   return f;
 }
 
@@ -115,9 +124,7 @@ view::HandFrame step_native_held(const server::NativeQ2& ns, const PlayerState& 
   const auto row = static_cast<size_t>(nb.weapon_model);
   const std::string_view name =
       row < ns.world.models.size() ? std::string_view(ns.world.models[row]) : std::string_view();
-  int w = -1;
-  for (int k = 0; k < server::kSqWeaponCount; k++)
-    if (name == server::kSqWeapons[static_cast<size_t>(k)].view_model) w = k;
+  const int w = server::sq_weapon_of_model(name);
   const int frame = static_cast<int>(nb.weapon_frame);
   view::HandInput in;
   in.weapon = static_cast<view::Weapon>(settings.gun_model >= 0 ? settings.gun_model
@@ -150,6 +157,7 @@ view::HandFrame step_native_held(const server::NativeQ2& ns, const PlayerState& 
   }
   s.recorded_weapon = w;
   gun_look(settings, models, f);
+  lit_beam(name == server::kSqBeamLit, models, f);
   return f;
 }
 
@@ -173,10 +181,14 @@ bool q2_held(const Listen& l, const PlayerState& p, const ViewState& v, HeldStat
 int q2_demo_weapon(const DemoState& s) {
   const int gun = s.stats[kStatWeapon];  // the view model's index among the level's models
   if (gun <= 0 || static_cast<size_t>(gun) >= s.models.size()) return 0;
-  const std::string_view name = s.models[static_cast<size_t>(gun)];
-  for (int k = 0; k < server::kSqWeaponCount; k++)
-    if (name == server::kSqWeapons[static_cast<size_t>(k)].view_model) return k;
-  return 0;
+  return std::max(0, server::sq_weapon_of_model(s.models[static_cast<size_t>(gun)]));
+}
+
+void q2_demo_lit(const DemoState& s, std::span<const ge::viewmodel::HeldModel> models,
+                 view::HandFrame& f) {
+  const int gun = s.stats[kStatWeapon];
+  const bool known = gun > 0 && static_cast<size_t>(gun) < s.models.size();
+  lit_beam(known && s.models[static_cast<size_t>(gun)] == server::kSqBeamLit, models, f);
 }
 
 }  // namespace shooters_edge::client

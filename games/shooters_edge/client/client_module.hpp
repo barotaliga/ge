@@ -225,6 +225,9 @@ struct ClientModule {
   const GameAdapter& (*adapter)() = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
+  // ... and the lit model it draws in the weapon's place while it burns (HandFrame::lit).
+  void (*demo_lit)(const DemoState& s, std::span<const ge::viewmodel::HeldModel> models,
+                   view::HandFrame& f) = nullptr;
   // A recording of its format's own things in the frame last read, for the world's drawer of
   // them (world_fx.hpp's FxFrame takes them). They point into `s` and live as long as it stands
   // unchanged. A module with this hook has its match's figures read with the world

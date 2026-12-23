@@ -26,4 +26,8 @@ bool q2_held(const Listen& l, const PlayerState& p, const ViewState& v, HeldStat
 // frame names): its row in the rules' table, the held set's order; 0, the blaster, for none known.
 int q2_demo_weapon(const DemoState& s);
 
+// ... and its lit model, sent while the plasma beam burns, drawn in the weapon's place.
+void q2_demo_lit(const DemoState& s, std::span<const ge::viewmodel::HeldModel> models,
+                 view::HandFrame& f);
+
 }  // namespace shooters_edge::client

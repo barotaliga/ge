@@ -236,7 +236,7 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
                        const gr::FrameView& view, bool engine_fire, float shown,
                        std::span<const effects::Light> moment) {
   gr::HeldDraw g;
-  g.model = static_cast<uint32_t>(h.weapon);
+  g.model = h.lit >= 0 ? static_cast<uint32_t>(h.lit) : static_cast<uint32_t>(h.weapon);
   // A spawn assembles it muzzle first, along the held frame's forward.
   if (shown < 1 && g.model < f.weapons.size()) {
     float lo[3], hi[3];
