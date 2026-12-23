@@ -1,6 +1,7 @@
 // HOW A BURNING BODY SOUNDS in Return to Castle Wolfenstein, as hums the playback goes on with
-// (rtcw_effect_told.hpp): it crackles, faintly in the campaign, and its flames blow as it runs or
-// burn low while it stands. The viewer's own burn about their ears.
+// (rtcw_effect_told.hpp): it crackles, faintly in the campaign, and its flames blow the louder the
+// flatter they lie as it runs, or burn low while it stands: one hum, whichever of the two is
+// louder. The viewer's own burn about their ears.
 //
 //   rtcw_burning_heard(body, release, &hums);      // each frame, while it is alight
 //   rtcw_piece_heard(piece, release, &hums);       // a piece of one that burns: fainter, and less

@@ -170,7 +170,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       // Its material's clock starts a moment before it, by chance.
       const float clock = d.clock_at(born_ms - int32_t(roll >> 16 & 63u));
       if (e.ball) {
-        if (shared_.explosions && q3_shared_shot(e.weapon)) return;  // the shared ball
+        if (shared_.explosions && q3_shared_blast(e.weapon)) return;  // the shared ball
         mesh.material = uint32_t(e.weapon == gc::kQ3RocketLauncher ? materials_.rocket
                                  : grenade_like(e.weapon)          ? materials_.grenade
                                                                    : materials_.bfg);
@@ -186,6 +186,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       const bool bullet = e.weapon == gc::kQ3Machinegun || e.weapon == gc::kQ3Shotgun;
       if (shared_.hits && q3_shared_hit(e.weapon)) return;  // the shared hit's sparks and dust
       const bool ring = e.weapon == gc::kQ3Railgun || e.weapon == gc::kQ3PlasmaGun;
+      if (shared_.hits && ring) return;  // the shared strike's flash and glow
       if (!(bullet ? has_bullet_ : ring && has_ring_)) return;
       const int32_t material = bullet                       ? materials_.bullet
                                : e.weapon == gc::kQ3Railgun ? materials_.rail
@@ -214,7 +215,7 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
       const Vec3f far = {e.to.x, e.to.y, e.to.z - (on_.old_rail ? kRailDropFar : 0)};
       const Vec3f near = {e.at.x, e.at.y,
                           e.at.z - (on_.old_rail ? kRailDropNear : kRailDropNear - kRailDropFar)};
-      if (on_.rail_core <= 0) return;
+      if (on_.rail_core <= 0 || shared_.beams) return;  // else the shared line
       d.strips(far, near, float(on_.rail_core), 1, 0.25f, mesh);
       return;
     }
@@ -396,10 +397,8 @@ void Q3EffectMeshes::add(const ThingsFrame& f, const Q3Scene& scene, const ca::Q
     if (starts_[i] == 0 || e.mark == Q3Mark::none || !on_.marks) continue;
     if (shared_.scorches && e.kind == Q3EffectKind::burst && e.ball && q3_shared_shot(e.weapon))
       continue;  // the shared blast's scorch
-    if (shared_.holes && e.kind == Q3EffectKind::burst && !e.ball && q3_shared_hit(e.weapon))
-      continue;  // the shared hit's hole
-    if (shared_.glows && e.kind == Q3EffectKind::burst && !q3_glow_name(e.weapon).empty())
-      continue;  // the shared glowing melt
+    if (shared_.holes && e.kind == Q3EffectKind::burst && !q3_round_name(e.weapon).empty())
+      continue;  // the shared strike's hole
     if (shared_.burns && e.kind == Q3EffectKind::burst && e.weapon == gc::kQ3LightningGun)
       continue;  // the shared beam's burn
     // In the effect's second colour (a rail's is its shooter's; white leaves the mark its own).

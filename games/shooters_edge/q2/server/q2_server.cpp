@@ -39,6 +39,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   s.cvars.apply_latched();  // the settings that wait for a new map (cheats, gamename, ...)
   // A load asked (q2_save.hpp) sets the save's game first.
   if (!s.load_file.empty() && !q2_load_begin(s, error)) return false;
+  if (s.map != nullptr) q2_logged(s, gc::log_ends());
   q2_leave(s);  // the level left kept for a return within its unit, or the unit's forgotten
   s.map = map.brushes;
   s.tracer = std::make_unique<ge::brush::BrushTracer>(*s.map);
@@ -167,11 +168,13 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   }
   if (s.loading && !q2_load_end(s, error)) return false;  // the save's players in their bodies
   fill_rows(s);
+  q2_logged(s, gc::log_begins("\\mapname\\" + s.map_name));
   s.entered_told = 0;
   for (int i = 0; i < sh::kMaxClients; i++)  // every player entered again on the new map
     if (s.clients[i].active) {
       announce_entry(s, i);
       s.entered_told |= 1u << i;
+      q2_logged(s, gc::log_enters(i));
     }
   return true;
 }
@@ -252,6 +255,8 @@ void sq_connect(void* r, int slot, const std::string& name, bool spectator, bool
   c.userid = s.next_userid++;
   c.entered_at = s.level_time;
   set_info(c.userinfo, "name", name);
+  q2_logged(s, gc::log_comes(slot));
+  q2_logged(s, gc::log_known(slot, "n\\" + name));
   pool_slot(s, slot).speedjump = false;
   s.players[slot] = Q2Player{};
   s.players[slot].time_budget_ms = kTimeBudgetMs;
@@ -260,6 +265,7 @@ void sq_connect(void* r, int slot, const std::string& name, bool spectator, bool
   if (s.map != nullptr) spawn_player(s, slot, false);
   if (s.map != nullptr) fill_rows(s);
   if (s.map != nullptr) announce_entry(s, slot);
+  q2_logged(s, gc::log_enters(slot));
 }
 
 void sq_drop(void* r, int slot) {
@@ -271,6 +277,7 @@ void sq_drop(void* r, int slot) {
   if (s.map != nullptr && s.clients[slot].active)
     fight_print(s, -1, info_name(s, slot) + " disconnected\n", 2);
   if (s.map != nullptr && s.clients[slot].active) gz_tag_left(s, slot);
+  if (s.clients[slot].active) q2_logged(s, gc::log_leaves(slot));
   s.clients[slot] = ClientInfo{};
   pool_slot(s, slot).speedjump = false;
   s.players[slot] = Q2Player{};
@@ -433,6 +440,8 @@ bool sq_console(void* r, const std::string& line) {
 void sq_user_info(void* r, int slot, const std::string& key, const std::string& value) {
   Q2Server& s = sq(r);
   if (slot < 0 || slot >= sh::kMaxClients || !s.clients[slot].active) return;
+  if (key == "name" && value != info_name(s, slot))
+    q2_logged(s, gc::log_known(slot, "n\\" + value));
   set_info(s.clients[slot].userinfo, key, value);
   if (key == "spectator") s.players[slot].want_spectator = spectate_wish(s, slot);
   if (key == "cl_speedjump") pool_slot(s, slot).speedjump = value == "1";  // the easy jump's ask
@@ -651,6 +660,10 @@ bool sq_give(Q2Server& s, int slot, int item) {
   p.taken.push_back(item);
   fight_took(s, slot, item, grenades);
   return true;
+}
+
+void q2_logged(Q2Server& s, std::string_view line) {
+  gc::log_line(s.match_log, static_cast<int64_t>(s.level_time * 1000), line);
 }
 
 }  // namespace shooters_edge::server

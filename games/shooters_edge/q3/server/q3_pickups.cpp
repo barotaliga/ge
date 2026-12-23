@@ -318,7 +318,7 @@ void q3_touch_item(Q3Game& g, Q3Ent& e, Q3Ent& other) {
   const gc::Q3WornItems* worn = g.set.worn_items;
   if (!gc::q3_can_grab(g.set.game_type, e.s.model, e.s.model2 != 0, c.ps, e.s.generic1, worn))
     return;
-  q3_log(g, "Item: " + std::to_string(other.s.number) + " " + std::string(e.class_name));
+  q3_log(g, gc::log_item(other.s.number, e.class_name));
   bool predicted = c.pers.predict_item_pickup;
   const int32_t back = taken(g, e, other, predicted);
   if (!back) return;

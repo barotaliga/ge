@@ -59,6 +59,45 @@ TEST(rtcw_a_cigarette_smokes_alike_at_any_frame_rate) {
   CHECK(fast.size() > 190);
 }
 
+TEST(rtcw_a_broken_gun_smokes_thin_and_grey_and_comes_up_before_it_fades) {
+  const cl::RtcwWispBody body{.broken = std::array{0.0f, 0.0f, 60.0f}};
+  const auto puffs = given_off(body, 8000);
+  CHECK(puffs.size() >= 79 && puffs.size() <= 81);
+  bool light = false, dark = false;
+  for (const cl::RtcwPuff& p : puffs) {
+    CHECK(p.kind == cl::RtcwPuffKind::kDye && p.for_ms >= 1500 && p.for_ms < 2000);
+    CHECK(p.colour[0] == p.colour[2] && p.colour[3] == 102);
+    CHECK(p.size >= 15 && p.size <= 25 && p.drift[2] >= 10);
+    light = light || p.colour[0] > 200;
+    dark = dark || p.colour[0] < 50;
+  }
+  CHECK(light && dark);
+  const cl::RtcwGlowEye eye{.at = {-300, 0, 60}, .axes = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}};
+  const auto look = [&](int32_t age) {
+    cl::RtcwPuffLook out;
+    CHECK(cl::rtcw_puff_look(puffs[0], eye, puffs[0].from_ms + age, &out));
+    return out;
+  };
+  CHECK(look(100).colour[3] < look(400).colour[3] && look(500).colour[3] > 100);
+  CHECK(look(500).colour[3] > look(1000).colour[3]);
+  const cl::RtcwPuffLook early = look(500), late = look(1400);
+  const auto across = [](const cl::RtcwPuffLook& l) {
+    const float y = l.corners[0][1] - l.corners[2][1], z = l.corners[0][2] - l.corners[2][2];
+    return y * y + z * z;
+  };
+  CHECK(across(late) > 2 * across(early));
+}
+
+TEST(rtcw_a_burnt_barrel_smokes_black_and_thick) {
+  const cl::RtcwWispBody body{.charred = std::array{0.0f, 0.0f, 0.0f}};
+  const auto puffs = given_off(body, 7500);
+  CHECK(puffs.size() >= 99 && puffs.size() <= 101);
+  for (const cl::RtcwPuff& p : puffs) {
+    CHECK(p.colour[0] <= 26 && p.colour[3] == 255);
+    CHECK(p.size >= 40 && p.size <= 110 && p.drift[2] >= 50 && p.rises_ms == 0);
+  }
+}
+
 TEST(rtcw_breath_comes_every_three_or_four_seconds) {
   const cl::RtcwWispBody body{.mouth = std::array{0.0f, 0.0f, 60.0f}, .breath = {5, 0, 8}};
   const auto puffs = given_off(body, 20000);

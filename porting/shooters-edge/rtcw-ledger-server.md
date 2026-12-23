@@ -91,7 +91,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cvar.journal | journal 0, init | record (1) or play back (2) every event and file read | engine | not-taken | our design: input logs and recordings (engine/play, docs/replays.md) |
 | cvar.dedicated | dedicated 0, latch (dedicated build: 1, MP 2 rom) | 1 a LAN dedicated server, 2 one that reports to masters | engine | missing | rank 3: the dedicated process exists (engine/server, ge_add_server) but no dedicated 1/2 setting |
 | cvar.com_maxfps | com_maxfps 85, archive (MP also latch) | frames a second cap | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars_names.cpp) |
-| cvar.com_blood | com_blood 1, archive | blood on or off | game | missing | rank 3:  |
+| cvar.com_blood | com_blood 1, archive | blood on or off | game | done | a setting of the client: `rtcw/client/rtcw_cvars_play` |
 | cvar.developer | developer 0, temp | extra prints | engine | not-taken | our design, as Quake III Arena's (q3-ledger-server.md): a developer-only switch for the original's internals |
 | cvar.logfile | logfile 0, temp | writes the console to a log file (1 buffered, 2 flushed) | engine | missing | rank 3: engine/play/session_flags.cpp has a logfile flag, not this setting |
 | cvar.timescale | timescale 1, cheat+systeminfo | game speed | engine | done | engine/loop/game_speed.hpp |

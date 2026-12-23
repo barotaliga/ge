@@ -238,6 +238,11 @@ void view_rocks(DemoState&, Play& p, const Words& w) {
   rtcw_eye_rock(p.eye, g3::read_float(word(w, 1)), p.rng, p.time_ms);
 }
 
+void surface_changes(DemoState&, Play& p, const Words& w) {
+  constexpr size_t kWhole = 4;
+  if (w.size() == kWhole) p.swaps.append(w[1]).append("=" + w[2] + ":" + w[3] + "@");
+}
+
 void nothing(DemoState&, Play&, const Words&) {}
 
 struct Answer {
@@ -262,7 +267,7 @@ constexpr Answer kAnswers[] = {
     // The scoreboard's and the connection's, and the player's own speed asked for.
     {"mvspd", nothing},
     {"map_restart", nothing},
-    {"remapShader", nothing},
+    {"remapShader", surface_changes},
     {"loaddeferred", nothing},
     {"clientLevelShot", nothing},
     {"addToBuild", nothing},
@@ -379,6 +384,7 @@ void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,
   p.time_ms = 0;
   p.sounds.restart();
   p.fade = {};
+  p.swaps.clear();
   fog_told(p);
 
   ++s.levels;

@@ -299,6 +299,7 @@ void net_frame(void* g, int64_t now_us) {
   q2_votes_frame(game.votes);
   q2_match_frame(game.match, game.map ? game.map->name : std::string(), now_s);
   change_level(game);
+  match_log_frame(game);
   if (game.login) q2_login_frame(*game.login);
 }
 

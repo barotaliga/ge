@@ -197,6 +197,9 @@ class Q3Things final : public WorldThings {
   ThingsDrawn frame(const ThingsFrame& frame) override;
   bool stood_in() const override { return stood_in_; }
   ThingsMuzzle own_muzzle() const override { return own_muzzle_; }
+  bool beam_muzzle(int entity, float at[3]) const override {
+    return effects_.muzzle_of(entity - 1, at);
+  }
   void list_models(std::vector<ThingRow>& out) const override;
   void list_skins(std::vector<ThingRow>& out) const override;
 

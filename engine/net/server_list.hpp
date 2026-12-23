@@ -1,6 +1,6 @@
 // THE SERVER LIST: what a game's server browser reads when its servers answer a STATUS QUERY of
 // the game's own protocol (a game whose servers are not the engine's sessions; those are
-// directory.hpp's). The game hands it its protocol as a table of four functions (`ServerQuery`):
+// directory.hpp's). The game hands it its protocol as a table of functions (`ServerQuery`):
 // the status query's bytes, the reply read into a `ServerInfo`, and, when the game has masters,
 // the master's query and its reply read into addresses. The list does the rest, the same for
 // every game:
@@ -26,6 +26,8 @@
 //   name, the map or the mode, an INFO FILTER on the server's own keys), sorted by ping, players,
 //   name, map or mode, ties broken by name and then the address, so the same entries always give
 //   the same rows; or sorted by a browser's columns in turn (`ServerSortKey`), each either way.
+// - A SECOND QUESTION (`ServerQuery::more`), when the game has one: a server that answered is asked
+//   it too, and its answer adds the words the first left out. The list shows the server meanwhile.
 // - A LIVE UPDATE asks one answered server again (`server_list_requery`) while its rows stay.
 //
 //   server_list_init(l, config, query, transport)   a socket of the browser's own
@@ -39,6 +41,7 @@
 // ge:keywords net server-list server-browser status-query master-server masters lan broadcast
 // ge:keywords own-masters sv-master info-filter parse_info_filter info_filter_passes requery
 // ge:keywords server_list_requery sort-keys server-column hide-not-empty live-update
+// ge:keywords second-question server-more read_more
 // ge:keywords ping refresh filter sort full empty mode map players slots skill join favourites
 // ge:skill net
 // ge:test tests/net_server_list_test.cpp
@@ -59,6 +62,9 @@
 #include "net/transport.hpp"
 
 namespace ge::net {
+
+// A server's words about itself, key and value, in the order it sent them.
+using ServerKeys = std::vector<std::pair<std::string, std::string>>;
 
 // One player a server's reply lists.
 struct ServerPlayer {
@@ -82,7 +88,7 @@ struct ServerInfo {
   bool locked = false;            // a password is needed
   std::vector<std::string> mods;  // the mod packages it runs, each "name version"
   std::vector<ServerPlayer> roster;
-  std::vector<std::pair<std::string, std::string>> keys;  // every key it sent, in its order
+  ServerKeys keys;                  // every key it sent, in its order
   std::vector<ServerRelay> relays;  // the game's own relays broadcasting this match
 };
 
@@ -95,6 +101,13 @@ struct ServerQuery {
   bool (*read_master)(const uint8_t* data, size_t size, std::vector<Address>& out) = nullptr;
   uint32_t protocol = 0;  // the game's id at the engine's masters (`own_masters`, packet.hpp)
   uint32_t listing = 0;   // the game's protocol at the rendezvous's list (0: not listed there)
+  // A SECOND QUESTION, for a game whose status answer leaves out words a list needs (null: none).
+  // Each server is asked it once its status answer is in, with the same pace, tries and timeout.
+  // `read_more` gives the answer's pairs, and must refuse a status answer as `read_status` must
+  // refuse this one. The pairs join `ServerInfo::keys` after the status answer's own; a key both
+  // carry keeps the status answer's value. The ping stays the status answer's.
+  size_t (*more)(uint8_t* out, size_t cap) = nullptr;
+  bool (*read_more)(const uint8_t* data, size_t size, ServerKeys& out) = nullptr;
 };
 
 struct ServerListConfig {
@@ -120,6 +133,16 @@ struct ServerListConfig {
 constexpr uint8_t kServerFromLan = 1, kServerFromMaster = 2, kServerFromNamed = 4,
                   kServerFromCache = 8, kServerFromRendezvous = 16;
 
+// Where a server stands with the second question (`ServerQuery::more`).
+struct ServerMore {
+  bool due = false;      // to be asked, or asked and not answered yet
+  bool awaited = false;  // the refresh is not over until it answers or is given up
+  int tries = 0;
+  int64_t asked_us = -1;
+  ServerKeys keys;      // its last answer; kept over a live update until the next one comes
+  size_t own_keys = 0;  // how many of ServerInfo::keys the status answer sent
+};
+
 struct ServerEntry {
   Address address;
   uint8_t from = 0;
@@ -133,10 +156,12 @@ struct ServerEntry {
   int tries = 0;
   int64_t asked_us = -1;  // the last query's send; -1 never
   bool again = false;     // answered, and asked again (`server_list_requery`)
+  ServerMore more;
 };
 
 struct ServerListStats {
   uint64_t queries = 0, replies = 0;
+  uint64_t more_queries = 0, more_replies = 0;  // the second question's
   uint64_t master_asks = 0, master_replies = 0, master_addresses = 0;
   uint64_t own_addresses = 0;  // game servers the engine's masters listed
   uint64_t dropped = 0;        // addresses past `most`
