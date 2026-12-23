@@ -193,27 +193,6 @@ void walk_world_lights(const LightView& view, std::span<const LightSurface> surf
   const uint32_t every_light =
       lights.size() >= 32 ? ~0u : (uint32_t(1) << uint32_t(lights.size())) - 1;
 
-  const int32_t from = view.leaf < map.leaves.size() ? map.leaves[view.leaf].cluster : -1;
-  const bool every_leaf = view.whole || from < 0 || map.pvs.empty();
-  const auto area_open = [&](int32_t a) {
-    return a >= 0 && size_t(a) / 8 < view.areas.size() &&
-           ((view.areas[size_t(a) / 8] >> (a % 8)) & 1) != 0;
-  };
-  const auto in_view = [&](const Leaf& leaf) {
-    if (!every_leaf && !cluster_sees(map, from, leaf.cluster)) return false;
-    if (!view.whole && !view.areas.empty() && (leaf.solid || !area_open(leaf.area))) return false;
-    // Its box wholly behind one of the picture's edges: the corner farthest along the edge's
-    // normal is still behind it.
-    for (int e = 0; e < 4; ++e) {
-      float far = 0;
-      for (int k = 0; k < 3; ++k) {
-        far += view.edges[e][k] * (view.edges[e][k] >= 0 ? leaf.maxs[k] : leaf.mins[k]);
-      }
-      if (far < view.edges[e][3]) return false;
-    }
-    return true;
-  };
-
   // Down the tree, the front side of each node first, the lights kept on each side they reach.
   struct Step {
     int32_t at;
@@ -244,7 +223,7 @@ void walk_world_lights(const LightView& view, std::span<const LightSurface> surf
     const auto index = size_t(-(int64_t(step.at) + 1));
     if (index >= map.leaves.size()) continue;
     const Leaf& leaf = map.leaves[index];
-    if (!in_view(leaf)) continue;
+    if (!leaf_in_view(view, leaf)) continue;
     for (uint32_t k = leaf.first_mark; k < leaf.first_mark + leaf.marks; ++k) {
       if (k >= map.marks.size()) break;
       const uint32_t s = map.marks[k];

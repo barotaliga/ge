@@ -1,0 +1,16 @@
+# e4m3: the buttons, keys and triggers that open the way, in order, and the way out.
+button -508 256 156     # opens the door at 952 -32 72
+button 608 -816 48      # opens the door at 952 -32 72
+trigger 2128 -576 -72   # opens the door at 2272 -316 -252, opens the door at 2416 -316 -252 and 10 more
+trigger 2344 480 -96    # opens the door at 2208 584 -232
+trigger -920 -736 152   # opens the door at -928 -632 208
+trigger 688 -1344 160   # opens the door at 640 -1344 120
+trigger 1096 -1344 160  # opens the door at 1288 -1344 192
+key 1344 -1344 176      # the silver key
+trigger 204 -512 162    # opens the door at 311 -512 182
+button -1760 2044 176   # opens the door at -1632 1696 120
+button -1472 1812 184   # opens the door at -1536 1836 180, opens the door at -1632 1696 120
+key 1856 -40 264        # the gold key
+trigger 1856 -32 248    # arms the teleporter at -648 736 64, arms the teleporter at -648 668 64 and 2 more
+trigger 1012 -372 162   # opens the door at 905 -320 182
+exit -1392 256 152      # to e4m4

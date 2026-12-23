@@ -1,0 +1,14 @@
+trigger 840 -576 -252  # the hatch into the sealed pool
+trigger 1072 -576 -344  # the hatch out of it
+button 1540 -40 -24
+button 992 -626 -16  # calls the lift
+trigger 1764 -576 -20
+button 2340 -1512 -128
+trigger 144 -576 -220
+button -352 -1252 -34  # shot
+button -112 -836 -208  # shot
+button -192 -1152 -268  # shot
+trigger 224 -1284 -192
+button 224 -1794 -192
+trigger 672 -1572 200
+exit 672 268 72

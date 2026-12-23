@@ -224,12 +224,13 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const ge
                             const wgpu::TextureView* fog_volume = nullptr);
 // The view through a portal, before the map's own passes.
 // Before that: what lies behind the map's own sky this frame (brush/app/sky_behind.hpp), the scene
-// of `fog` (null: none) and the flat fog's colour; nothing for a map that plays no sky.
+// of `fog` (null: none), its clouds `clouds_away` map units off, and the flat fog's colour; nothing
+// for a map that plays no sky.
 void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
                               const ge::brush::app::SkyBehindRoom& room,
                               const ge::render::FrameUniforms& staged,
                               const ge::brush::app::FrameFog* fog, float brightening,
-                              bool sky_shown);
+                              bool sky_shown, float clouds_away);
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w,
                              const ge::brush::app::BspDraw& bsp,
                              const ge::gpu::PipelineSet& pipelines, ge::render::FrameRecorder& rec,

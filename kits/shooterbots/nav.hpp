@@ -95,6 +95,13 @@ struct NavSettings {
   // lip as a walk over lava is (`nav_mark_beams`: `NavLink::brink_side`). Off by default: Quake's
   // campaign turns it on (e1m6's zigzag beam over the spike pit).
   bool beams = false;
+  // A gap narrower than a column (no floor halfway, no wall) hopped at `kHopRun` to the
+  // neighbour on its far side. Off by default: Quake's campaign turns it on (e3m7's ledge by
+  // its pit, where the teleporter sets him down: 20 units from the floor and no link off it).
+  bool hops = false;
+  // A free-standing lift's top is jumped off to the floors it lifts him to (e4m8's block before
+  // the side galleries). Off by default: Quake's campaign turns it on.
+  bool lift_leaps = false;
   // The view is a client's (a standalone bot's, `docs/sebot.md`): triggers are never sent, so a
   // teleporter counts by the map's entity text alone, left out only by a deathmatch's spawnflag.
   bool client_view = false;
@@ -122,6 +129,10 @@ const char* nav_kind_name(NavKind k);
 // the mover's model placed there), a `ride` link up to it costing the mover's `ride_s`, and links
 // off that top node to the nodes beside it, proven with the mover there like any other.
 //
+// A jump at this speed or less needs no run-up: forward pressed on the spot and the jump a few
+// frames later, before his feet have left even a ledge narrower than he is, units/s.
+inline constexpr float kHopRun = 100;
+
 // A mover the proofs leave out: its entity and its box in the world.
 struct NavMover {
   int ent = 0;
@@ -140,6 +151,9 @@ struct NavMover {
   bool sinks = false;
   // One of those called only by a trigger in its car at the top: from the bottom nobody calls it.
   bool top_called = false;
+  // A plat of the first family: whoever touches the field up its whole shaft calls it to him, so
+  // nobody goes down that shaft (it comes up under him).
+  bool by_touch = false;
   // A MOVING PLATFORM (a train between path corners): where its model stands at each stop, in
   // its order round the track, how fast it goes and how long it waits at each; `rest` is where
   // it stood when the nav was built (its box there is absmin..absmax).
@@ -355,10 +369,21 @@ struct NavGraph {
   std::vector<NavEscape> escapes;
   // Each node's: a floor in lava or slime (`nav_mark_harm`); empty: none known.
   std::vector<uint8_t> harm;
+  // Each node's: shallow slime waded for want of another way (nav_breakout.hpp `nav_wade`); empty:
+  // none.
+  std::vector<uint8_t> waded;
   // The boxes of the triggers that kill (map_nav.hpp's `hurt_boxes`): pits the world's contents do
   // not show, which the brink guard keeps off (`nav_hurt_at`); empty: none.
   std::vector<NavBox> hurt_boxes;
 };
+
+// Whether link `l` from node `a` may wait for its mover, the time a route adds for one
+// (`mover_penalty_s`): not a step along a moving platform's own top (e4m4's raft: off it onto the
+// shore and back on by its other end was the cheaper way along it).
+inline bool nav_link_waits(const NavGraph& g, const NavNode& a, const NavLink& l) {
+  return l.mover >= 0 && !(l.kind == NavKind::walk && a.stop >= 0 && a.mover == l.mover &&
+                           g.nodes[static_cast<size_t>(l.to)].mover == l.mover);
+}
 
 // One proof's result.
 struct NavProof {

@@ -166,6 +166,7 @@ struct MaterialView {
   // view kept as it was); `no_world` the world's own surfaces and its sky not drawn (brush
   // models, meshes and the rest still are); `no_curves` no curved patch drawn.
   bool no_vis = false, no_cull = false, no_world = false, no_curves = false;
+  bool no_sun = false;  // a sky's sun or moon left out (material_scene.hpp, THE SUN)
   const float* sight_at = nullptr;
   // How the frame is made, shown over it (material_lines.hpp): every drawn triangle's edges,
   // each drawn vertex's normal, and the frame's overdraw counted (`MaterialDraw::overdraw`).
@@ -231,6 +232,11 @@ void eye_clip_rows(const SceneEye& eye, const MaterialView& view, float far_unit
 
 // The view's rows: map units to clip space (depth 0 at the near plane, 1 at `far_units`).
 void material_clip_rows(const MaterialView& view, float far_units, float rows[4][4]);
+
+// How far off the clouds hang in `view` seen from `from` (null: its own eye), by the map it is
+// given
+// (`sight`), or 0 with none (`cloud_distance` of its `view_reach`, view_reach.hpp).
+float clouds_away(const MaterialView& view, const float* from = nullptr);
 
 // The finished frame brightened as the display does it: every colour byte shifted up `bits`,
 // clamped at 255; alpha left.

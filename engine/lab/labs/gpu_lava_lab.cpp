@@ -307,7 +307,6 @@ void run(gl::Lab& lab) {
       put(ds, small, "lava", l);
       gl::Trace tr{flow > 0 ? "flowing 0.6 m/s" : "still", {}, {}};
       gl::Picture last;
-      const auto t0 = std::chrono::steady_clock::now();
       for (int i = 0; i < kFrames; ++i) {
         const double at = t + kStep * i;
         gr::FrameView over =
@@ -322,28 +321,28 @@ void run(gl::Lab& lab) {
         if (flow == 0 && i < 60) film.push_back(gl::shrink(pic, 320));
         last = std::move(pic);
       }
-      // The cost of a frame filled with lava looking straight down into it (the software
-      // adapter's time, so the shader's work: a GPU's differs in scale, not in order).
-      const double ms =
-          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() /
-          kFrames;
+      // The cost of a frame filled with lava looking straight down into it, at a game's pace: 100
+      // frames a second, so the rafts take a step every third or fourth (the software adapter's
+      // time, so the shader's work: a GPU's differs in scale, not in order). Then the same frames
+      // with no liquid drawn: what is left is the lava's own cost.
+      const auto timed = [&](bool liquid) {
+        constexpr int kTimed = 40;
+        const auto from = std::chrono::steady_clock::now();
+        for (int i = 0; i < kTimed; ++i) {
+          gr::FrameView over =
+              ls::view_at(ls::kPitX, ls::kLevel + 6, ls::kPitZ, 0.0, -kPi / 2 + 0.01, -0.03, 2.4,
+                          t + kStep * kFrames + 0.01 * i);
+          over.adapt_cd = gr::adapt_for(l, 1.5);
+          (void)ls::draw(ds, small, over, liquid);
+        }
+        const std::chrono::duration<double, std::milli> ms =
+            std::chrono::steady_clock::now() - from;
+        return ms.count() / kTimed;
+      };
+      const double ms = timed(true);
       lab.metric(std::string("steady.") + (flow > 0 ? "flowing" : "still") + ".frame-ms", ms, "ms",
                  Det::measured);
-      if (flow == 0) {
-        // The same frames with no liquid drawn: what is left is the lava's own cost.
-        const auto b0 = std::chrono::steady_clock::now();
-        for (int i = 0; i < 20; ++i) {
-          gr::FrameView over = ls::view_at(ls::kPitX, ls::kLevel + 6, ls::kPitZ, 0.0,
-                                           -kPi / 2 + 0.01, -0.03, 2.4, t + kStep * i);
-          over.adapt_cd = gr::adapt_for(l, 1.5);
-          (void)ls::draw(ds, small, over, false);
-        }
-        const double bare =
-            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - b0)
-                .count() /
-            20;
-        lab.metric("steady.still.lava-ms", ms - bare, "ms", Det::measured);
-      }
+      if (flow == 0) lab.metric("steady.still.lava-ms", ms - timed(false), "ms", Det::measured);
       // A spike over the trace's own run: a flowing surface changes every frame by its motion,
       // so what counts is a frame far over the usual one.
       std::vector<double> sorted = tr.y;

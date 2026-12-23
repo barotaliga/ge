@@ -1,0 +1,14 @@
+# e3m1: the buttons, keys and triggers that open the way, in order, and the way out.
+button 772 448 80        # opens the door at 864 448 -80
+button 748 320 -144      # opens the door at 864 448 -80
+button -376 -576 -248    # opens the door at -536 -1016 -256, opens the door at -632 -704 -256
+button -752 -1084 -240   # opens the door at -552 -792 -256
+button -560 -644 -240    # opens the door at -536 -1016 -256, opens the door at -632 -704 -256
+trigger -504 -1016 -252  # opens the door at 160 416 -104
+trigger 1280 -1344 -16   # opens the door at 1280 -1017 -56, opens the door at 1280 -1176 -16
+trigger 1280 -576 136    # opens the door at 824 -320 -56, opens the door at 824 -832 -56
+button 1280 -484 16      # opens the door at 824 -320 -56, opens the door at 824 -832 -56
+key -160 -752 8          # the gold key
+button -520 -208 120     # opens the door at -536 -1016 -256, opens the door at -632 -704 -256
+trigger 2184 -528 8      # opens the door at 2416 -408 88, opens the door at 2416 -648 88
+exit 2340 -528 48        # to e3m2

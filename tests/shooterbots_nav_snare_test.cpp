@@ -98,3 +98,20 @@ TEST(a_train_or_a_door_is_a_crusher_by_what_it_does_to_who_it_meets) {
   CHECK(std::string(hard[0]) == "*2" && std::string(hard[1]) == "*3");
   CHECK(sb::crusher_models(soft).empty());
 }
+
+TEST(a_strip_that_fires_down_a_hall_is_walked_along_its_side) {
+  sh::MoveWorld world;
+  sh::MapSpec spec;
+  spec.models.resize(2);
+  spec.models[1].mins = {-48, -400, 3};
+  spec.models[1].maxs = {48, 400, 7};
+  const auto blocks = read(
+      "{\n\"classname\" \"trigger_multiple\"\n\"model\" \"*1\"\n\"target\" \"t1\"\n}\n"
+      "{\n\"classname\" \"trap_spikeshooter\"\n\"targetname\" \"t1\"\n\"origin\" \"0 420 54\"\n"
+      "\"angle\" \"270\"\n}\n");
+  sb::NavGraph g = row();
+  g.nodes[1].origin = {0, 0, 24};   // down the middle, in the line
+  g.nodes[2].origin = {36, 0, 24};  // on the strip still, beside it
+  CHECK(sb::nav_snares(blocks, spec, world, g) == 1);
+  CHECK(g.links[0].snare && !g.links[1].snare);
+}

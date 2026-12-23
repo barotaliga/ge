@@ -143,3 +143,12 @@ TEST(on_a_lift_on_its_way_with_nothing_to_go_to_he_is_held_at_its_middle) {
   t.bench.ent(lift).velocity = {};
   CHECK(!sb::way_hold_on_mover(*t.f, sb::BotView(v), 1, cmd) && cmd.forward == -400);
 }
+
+TEST(a_hole_under_a_shallow_lid_is_through_it_and_the_floor_beside_it_is_not) {
+  // e4m2's trap door over a teleporter: a unit of floor, the place under it barely a step down.
+  const ge::shooter::Vec3f lo{311, -193, 751}, hi{393, 1, 769};
+  CHECK(sb::way_through_floor({352, -192, 792}, {352, -170, 769}, lo, hi));
+  CHECK(sb::way_through_floor({352, -170, 769}, {352, -192, 792}, lo, hi));
+  CHECK(!sb::way_through_floor({352, -192, 792}, {352, -160, 792}, lo, hi));  // over it, shut
+  CHECK(!sb::way_through_floor({352, -192, 792}, {420, -170, 769}, lo, hi));  // down beside it
+}
