@@ -54,6 +54,7 @@ Classic enhance's switches (textures, light, liquids, sky, shadows, effects, mod
 acoustics); voice chat and `say_near`; the easy jump, the blast-jump helper, aim help; co-op
 companions; saves of the whole running game; C++ mods on any rules; bots that learn from people's
 recordings; one config for the series; ranked ladders and matchmaking; a demo as a video with sound;
+signs over players' heads and a mark over a flag's carrier (`r_player_signs`, `r_carrier_mark`);
 the campaign's episodes opened one after another (`sv_episodes_in_order`, off by default: the
 original opens them all).
 

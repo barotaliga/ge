@@ -633,6 +633,41 @@ TEST(one_mark_stands_over_a_figures_head) {
   CHECK(marks() == size_t{0});
 }
 
+TEST(a_carriers_flag_icon_stands_over_him_under_r_carrier_mark) {
+  Stage stage;
+  CHECK(stage.open());
+  br::Entity base;  // a map that lays the red flag out has its icon read
+  base.pairs = {{"classname", "team_CTF_redflag"}, {"origin", "400 64 0"}};
+  stage.map.entities.push_back(base);
+  stage.things = sc::make_q3_things(stage.read());
+  CHECK(stage.things != nullptr);
+  sc::Q3Scene scene;
+  scene.time_ms = 5000;
+  scene.figures.push_back(standing(1, 0, 50));
+  scene.figures[0].powers = 1 << gc::kQ3PowerRedFlag;
+  // The heights of the pictures that face the eye, over the figure's place.
+  const auto heights = [&] {
+    std::vector<float> out;
+    for (const ba::PlacedMesh& mesh : stage.frame(scene).meshes) {
+      float lo = 1e9f, hi = -1e9f;
+      for (const auto& v : mesh.vertices) lo = std::min(lo, v.pos[2]), hi = std::max(hi, v.pos[2]);
+      if (mesh.vertices.size() == 4 && (lo + hi) / 2 > 24 + 20) out.push_back((lo + hi) / 2 - 24);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+  };
+  CHECK(heights().empty());  // off until asked for
+  stage.picture.overhead.carriers = true;
+  CHECK(heights().size() == 1 && near(heights()[0], 32 + 5 + 9, 0.01f));
+  scene.figures[0].marks = gc::kQ3EfTalk;  // he types too: the balloon hangs above it
+  CHECK(heights().size() == 2 && heights()[1] - heights()[0] > 19);
+  scene.figures[0].marks = 0;
+  scene.figures[0].pose.legs_anim = gc::kQ3LegsIdleCrouched;
+  CHECK(heights().size() == 1 && near(heights()[0], 16 + 5 + 9, 0.01f));
+  scene.figures[0].own = true;
+  CHECK(heights().empty());
+}
+
 TEST(a_crowd_is_held_to_the_room_asked_for_at_load) {
   Stage stage;
   CHECK(stage.open());

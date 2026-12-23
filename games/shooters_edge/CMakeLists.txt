@@ -499,6 +499,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0-9]+_world_fx|gpu_[^/]*)\\.cpp$")
 # The rest of the GPU's own, a line each, so two branches that add a file do not meet on one line.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/reload_watch\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/signs_(place|art)\\.cpp$")
 list(REMOVE_ITEM SHOOTERS_EDGE_CLIENT_SOURCES ${se_netclient_files})
 se_module_table(client client_module ClientModule se_client_modules_cpp)
 list(APPEND SHOOTERS_EDGE_CLIENT_SOURCES ${se_client_modules_cpp})
@@ -578,6 +579,7 @@ set(se_client_gpu_files client/world_draw.cpp client/world_draw_read.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/q3/client/q3_model_meshes.cpp
       client/world_fx_scene.cpp client/world_fx_screen.cpp client/world_fx_shells.cpp
       client/world_fx_corpses.cpp
+      client/signs_place.cpp client/signs_art.cpp
       client/world_fx_wounds.cpp
       client/world_fx_shot.cpp
       client/world_fx_strikes.cpp client/world_fx_trails.cpp client/world_fx_orbs.cpp client/world_lasers.cpp client/world_materials.cpp

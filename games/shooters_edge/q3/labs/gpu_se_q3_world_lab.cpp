@@ -1186,6 +1186,7 @@ void run(gl::Lab& lab) {
     said.cvars().set("sv_cheats", "1", ge::console::Source::code);
     cl::add_q3_fx_cvars(said.cvars(), picture.q3fx);
     ge::classic::add_gen3_map_cvars(said.cvars(), picture.q3fx);
+    ge::classic::add_carrier_cvar(said.cvars(), picture.overhead);  // r_carrier_mark
     // The classic look is classic mode: what it holds (r_fire_speed) is at the original's.
     if (l == &kLooks[0]) ge::classic::hold_classic_mode(said.cvars(), true);
     said.execute(lab.arg("fx"));
