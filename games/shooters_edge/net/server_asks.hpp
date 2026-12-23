@@ -8,7 +8,7 @@
 // ge:summary What a program asks one game's servers: queries, routes, LAN and master ports, rcon,
 // ge:summary an install's masters
 // ge:keywords server-asks net-module module-table server-query route-query lan-ports master-port
-// ge:keywords rcon install-masters server-browser
+// ge:keywords rcon install-masters server-browser game-filter
 // ge:skill shooter net
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
@@ -19,6 +19,7 @@
 #include <string_view>
 #include <vector>
 
+#include "browser/game_filter.hpp"
 #include "forward/routes.hpp"
 #include "net/server_list.hpp"
 
@@ -34,6 +35,9 @@ struct ServerAsks {
   size_t (*rcon)(std::string_view password, std::string_view command, uint8_t* out,
                  size_t cap) = nullptr;
   bool (*read_rcon)(const uint8_t* data, size_t size, std::string& text) = nullptr;
+  // The game's own filters on JOIN A GAME, on words its servers answer with (null: none). A setting
+  // one names is the game's to register.
+  std::vector<ge::browser::GameFilter> (*filters)() = nullptr;
   // The masters an install's own files name (empty: none).
   std::vector<std::string> (*install_masters)(const std::string& basedir) = nullptr;
 };

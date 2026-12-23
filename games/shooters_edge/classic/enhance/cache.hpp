@@ -55,6 +55,8 @@ std::vector<StageRecord> read_records(const std::filesystem::path& dir);
 // Records `stage` as finished with `key`, replacing its earlier line.
 bool write_record(const std::filesystem::path& dir, const std::string& stage,
                   const std::string& key);
+// Forgets a stage that is no more; true when nothing is recorded for it now.
+bool drop_record(const std::filesystem::path& dir, const std::string& stage);
 // The key recorded for `stage`, or ""; `dir` a second program's folder reads the pack's record.
 std::string recorded_key(const std::filesystem::path& dir, const std::string& stage);
 

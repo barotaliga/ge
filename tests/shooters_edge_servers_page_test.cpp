@@ -6,7 +6,7 @@
 //
 // ge:summary Tests JOIN A GAME: servers listed, the rendezvous's matches, filters, routes, joins
 // ge:keywords test server-browser join-a-game menu_servers servers connect sb_rendezvous filters
-// ge:keywords rendezvous listed-games routes forwarder sb_findroutes colours
+// ge:keywords rendezvous listed-games routes forwarder sb_findroutes colours game-filter
 // ge:skill ui net testing
 #include <algorithm>
 #include <string>
@@ -313,6 +313,102 @@ TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as
     menu.draw(dl, w, h, 0);
     for (const std::string& p : menu.problems()) CHECK_MSG(false, p);
   }
+}
+
+// A game's own filters (`set_filters`): on a word the servers answer with and on one none sends;
+// pressed by the keys 1 to 9 and by a look's button, kept in the game's setting when it has one,
+// said and counted with the page's own; a game that hands none in takes them away.
+TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
+  namespace gn = ge::net;
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  gn::Transport server[2], browser;
+  for (uint32_t k = 0; k < 2; k++)
+    gn::open_sim_transport(server[k], net, gn::sim_address(5 + k, 27500));
+  gn::open_sim_transport(browser, net, gn::sim_address(1, 27001));
+  ge::console::Console con;
+  con.cvars().add({.name = "toy_list_mod", .fallback = "0"});
+  sm::GameMenu menu;
+  menu.add_cvars(con);
+  sm::Host host{.console = &con};
+  menu.servers().set_query({toy_status, toy_reply, nullptr, nullptr});
+  menu.servers().use_transport(&browser);
+  menu.servers().set_lan_ports(27500, 27500);
+  con.execute("menu_servers");
+  int64_t now = 0;
+  const auto run = [&](const ge::ui::MenuInput& in) {
+    now += 16000;
+    gn::sim_advance(net, now);
+    uint8_t buf[64];
+    gn::Address from;
+    for (int k = 0; k < 2; k++)
+      while (gn::transport_receive(server[k], buf, sizeof buf, from, now) >= 0) {
+        const std::string name = k == 0 ? "!full" : "!far";
+        gn::transport_send(server[k], from, reinterpret_cast<const uint8_t*>(name.data()),
+                           name.size(), now);
+      }
+    menu.update(in, false, host, 0.016);
+  };
+  const auto key = [&](char c) {
+    ge::ui::MenuInput in;
+    in.letter = c;
+    run(in);
+  };
+  const auto draws = [&] {
+    for (const auto& [w, h] : {std::pair{1280, 720}, std::pair{390, 844}}) {
+      ge::ui::DrawList dl;
+      dl.begin(w, h);
+      menu.draw(dl, w, h, 0);
+      for (const std::string& p : menu.problems()) CHECK_MSG(false, p);
+    }
+  };
+  for (int i = 0; i < 90; i++) run({});
+  sm::ServersPage& page = menu.servers();
+  CHECK(page.rows().size() == 2 && page.filters().empty());
+  key('1');  // none handed in: the key does nothing
+  CHECK(page.rows().size() == 2 && page.filter_words().empty() && page.filter_words(0).empty());
+
+  using ge::browser::FilterChoice;
+  page.set_filters({{"MOD",
+                     "toy_list_mod",
+                     "*gamedir",
+                     {{1, "NO FORTRESS", "FORTRESS"}, {2, "FORTRESS ONLY", "fortress", true}}},
+                    {"FRIENDLY FIRE", "", "ff", {FilterChoice{1, "FRIENDLY FIRE ONLY", "0"}}}});
+  CHECK(page.filters().size() == 2 && page.rows().size() == 2 && page.hidden() == 0);
+  key('1');
+  CHECK(con.cvars().find("toy_list_mod")->number == 1);
+  CHECK(page.rows().size() == 1 && page.hidden() == 1 && page.filter_words(0) == "NO FORTRESS");
+  CHECK(page.list().entries[static_cast<size_t>(page.rows()[0])].info.name == "full");
+  key('f');  // with the page's own: the full one goes too
+  CHECK(page.rows().empty() && page.hidden() == 2);
+  CHECK_MSG(page.filter_words().find("NOT FULL") != std::string::npos &&
+                page.filter_words().find("NO FORTRESS") != std::string::npos,
+            page.filter_words());
+  draws();
+  key('f');
+  con.execute("toy_list_mod 2");  // set from the console, as a config does
+  run({});
+  CHECK(page.rows().size() == 1 && page.filter_words(0) == "FORTRESS ONLY");
+  key('1');  // past the last choice: every server again
+  CHECK(con.cvars().find("toy_list_mod")->number == 0 && page.rows().size() == 2);
+
+  // A look's button names the filter; a word no server sends reads as the filter's `unsaid`.
+  const auto press = [&](int filter) {
+    page.set_boxes({}, {{{0, 0, 10, 10}, sm::ServersPress::filter, filter}});
+    ge::ui::MenuInput in;
+    in.click = true;
+    in.pointer_x = in.pointer_y = 5;
+    run(in);
+  };
+  press(1);
+  CHECK(page.rows().empty() && page.hidden() == 2 && page.filter_words(1) == "FRIENDLY FIRE ONLY");
+  press(7);   // no such filter
+  press(-1);  // nor a button that names none
+  CHECK(page.hidden() == 2);
+  key('3');
+  CHECK(page.hidden() == 2);
+
+  page.set_filters({});
+  CHECK(page.filters().empty() && page.rows().size() == 2 && page.filter_words().empty());
 }
 
 namespace {
