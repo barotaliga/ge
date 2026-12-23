@@ -29,11 +29,6 @@ constexpr uint32_t kHead = save::tag("RWHD"), kLevel = save::tag("RWLV");
 constexpr uint16_t kChunkVersion = 1;
 constexpr double kMsPerSecond = 1000;
 
-// A door, by its team's first part, that is not shut: sight goes through.
-bool open_lead(const RtcwDoorPart& p) {
-  return p.lead == p.entity && p.state != RtcwDoorState::kShut;
-}
-
 // The file opened, its game, its versions and its head checked.
 bool open_save(save::FileReader& f, std::span<const uint8_t> bytes, std::string_view name,
                RtcwSaveHead& head, std::string& error) {
@@ -122,10 +117,6 @@ bool rtcw_load(RtcwGameRules& r, std::span<const uint8_t> bytes, std::string_vie
             std::to_string(head.skill) + ", not of the level started";
     return false;
   }
-  // What the level opened as it started, for the server's sight to take back.
-  std::vector<RtcwDoor> doors;
-  for (const RtcwDoorPart& p : r.door_parts.parts)
-    if (open_lead(p)) doors.push_back({p.entity, false});
   if (!f.get(kLevel, 0, kChunkVersion, r)) {
     error = f.problem();
     return false;
@@ -133,9 +124,7 @@ bool rtcw_load(RtcwGameRules& r, std::span<const uint8_t> bytes, std::string_vie
   r.texts_changed.clear();
   r.out.clear();
   r.drops.clear();
-  for (const RtcwDoorPart& p : r.door_parts.parts)
-    if (open_lead(p)) doors.push_back({p.entity, true});
-  r.doors = std::move(doors);
+  r.doors.clear();  // the open ones came with `game.sight`
   r.held = true;
   RtcwMission& mission = r.campaign.mission;
   ++mission.attempts;

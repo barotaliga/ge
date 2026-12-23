@@ -22,8 +22,9 @@
 #include "shooters_edge/rtcw/server/rtcw_entity.hpp"
 
 namespace ge::brush {
+struct Map;
 class BrushTracer;
-}
+}  // namespace ge::brush
 
 namespace shooters_edge::server {
 
@@ -45,10 +46,14 @@ struct RtcwSpaceGame {
   }
 };
 
-using RtcwCollide = ge::gen3::Collide<RtcwTrace>;
+// The map's half, and the map itself where it was read from one: the rules ask it what can be seen
+// from where (rtcw_sight.hpp).
+struct RtcwCollide : ge::gen3::Collide<RtcwTrace> {
+  const ge::brush::Map* level = nullptr;
+};
 using RtcwSpace = ge::gen3::Space<RtcwSpaceGame>;
 
-// The map's half over `tracer`, which must outlive what it is given to.
+// The map's half over `tracer`, which (and its map) must outlive what it is given to.
 RtcwCollide rtcw_brush_collide(ge::brush::BrushTracer& tracer);
 
 }  // namespace shooters_edge::server

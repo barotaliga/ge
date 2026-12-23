@@ -425,10 +425,8 @@ void look_home(const RtcwGame& game, RtcwCampaign& c, int32_t slot) {
   c.drives[static_cast<size_t>(slot)].ideal = {a[0], a[1], a[2]};
 }
 
-// Whether two places are joined by sight (every place is, with no space).
-bool joined(const RtcwGame& game, sh::Vec3f a, sh::Vec3f b) {
-  return game.space == nullptr || ge::gen3::space_sees(*game.space, a, b);
-}
+// Whether two places are joined by sight (every place is, with no map).
+bool joined(const RtcwGame& game, sh::Vec3f a, sh::Vec3f b) { return rtcw_sees(game.sight, a, b); }
 
 // A character looking into a bullet: it faces the strike, then the shot's start as it goes
 // alert, then waits; it ends idle.

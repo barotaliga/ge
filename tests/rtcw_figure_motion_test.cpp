@@ -4,7 +4,7 @@
 // ge:summary Tests: a character's feet as it turns on the spot, and a hurt player's flinch
 // ge:keywords rtcw rtcw_figure_motion step_rtcw_motion turn shuffle flinch pain idle slack
 // ge:skill assets testing
-#include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_motion.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -12,7 +12,6 @@
 
 #include "check.hpp"
 
-namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
 
 namespace {
@@ -49,8 +48,8 @@ gc::RtcwFigure guard() {
 
 struct Stage {
   gc::RtcwFigure look = guard();
-  cl::RtcwFigureMotion motion;
-  cl::RtcwSceneFigure told;
+  gc::RtcwFigureMotion motion;
+  gc::RtcwFigureTold told;
   gc::RtcwFigurePose pose;
   int32_t now = 1000;
 
@@ -60,7 +59,7 @@ struct Stage {
   }
   void step(int32_t frames) {
     for (int32_t n = 0; n < frames; ++n)
-      cl::step_rtcw_motion(motion, told, look, now += kFrameMs, [] { return 0; }, &pose);
+      gc::step_rtcw_motion(motion, told, look, now += kFrameMs, [] { return 0; }, &pose);
   }
   int32_t clip() const { return pose.legs_frames.to / 10; }
 };

@@ -75,7 +75,7 @@ int32_t number_for(RtcwGameRules& r, const std::string& word) {
 
 // Whether the player's place sees where `e` is.
 bool near_player(RtcwGameRules& r, const RtcwEnt& e) {
-  return rtcw_is_body(r, 0) && ge::gen3::space_sees(r.space, r.game.ents[0].r.origin, e.r.origin);
+  return rtcw_is_body(r, 0) && rtcw_sees(r.game.sight, r.game.ents[0].r.origin, e.r.origin);
 }
 
 void tell(RtcwGameRules& r, const RtcwDoorHeard& h) {
