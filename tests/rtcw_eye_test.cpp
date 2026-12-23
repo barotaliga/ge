@@ -5,6 +5,7 @@
 // ge:skill camera classic testing
 #include "shooters_edge/rtcw/client/rtcw_eye.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 

@@ -15,7 +15,7 @@ content for Shooter's Edge's base game when that starts.
 | `sounds/`, `models/view/` | The files: mono 16-bit 22 050 Hz WAV; the held weapons built in Blender (`ge asset build`) |
 | `models/items/` | The same weapons as they lie on the floor and are carried by others, and the boxes of ammunition (`cr_items se`), built to `models/SPEC.md` in the style of `models/STYLE.md` |
 | `players/` | Player figures of our own for the classic games (`r_player_model`), built in Blender to `players/SPEC.md` |
-| `models/vitals/` | Armour and health of our own for every classic game (`r_item_models vitals`), built in Blender to its `SPEC.md` |
+| `models/vitals/` | Armour and health of our own for every classic game (`cr_items se`), built in Blender to its `SPEC.md` |
 | `kit/` | What those builders share: shapes from distance fields, meshing, charts, light baked in, the palette, small PNGs |
 | `maps/` | The arena's plans (`secli map build`), the labs' maps |
 | `CREDITS.md` | Where each file came from, who made it and its licence |

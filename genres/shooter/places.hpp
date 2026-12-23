@@ -1,15 +1,16 @@
 // A MAP'S PLACE NAMES as any shooter reads them: the points a team calls out ("safe [ra]",
 // "enemy at [quad-low]"), each a position and a short name, and the AREAS a map marks, each a box
-// and its name. The place a spot is called by is the name of the smallest area it is in, else of
-// its nearest point (`place_here` says which it was, so a line on the screen can say "in" or
-// "near"). How a game gets them (a file, a recording, its own naming) is the
-// game's: the classic `.loc` format is games/shooters_edge/classic/locs.hpp.
+// or a solid with slanted sides, and its name. The place a spot is called by is the name of the
+// smallest area it is in, else of its nearest point (`place_here` says which it was, so a line on
+// the screen can say "in" or "near"). How a game gets them (a file, a recording, its own naming) is
+// the game's: the classic `.loc` format is games/shooters_edge/classic/locs.hpp.
 //
 // `nearest_loc` does not allocate (its `seen` is the caller's). Deterministic: a stable order.
 //
 // ge:summary A map's place names as points and marked areas: the place a spot is in, or near
 // ge:keywords loc locs place-name places callout nearest-loc loc_name_at loc_places place-middle
 // ge:keywords area-labels teamplay marked-area loc-area place_here where-am-i you-are-near
+// ge:keywords slanted-area area-sides place-body
 // ge:keywords nearest_place placed_name side-list side_list_due
 // ge:skill shooter bots
 // ge:test tests/classic_locs_test.cpp
@@ -31,10 +32,19 @@ struct Loc {
   std::string raw;  // the name as the file writes it, macros kept ("": `name`)
 };
 
-// A box of the map that is one place: a brush its maker marked, or a room of a plan.
+// One side of a marked area: the plane's normal, pointing out of the area, and its distance from
+// the map's origin along it.
+struct LocSide {
+  Vec3f normal;
+  float dist = 0;
+};
+
+// A part of the map that is one place: a brush its maker marked, or a room of a plan. It is its
+// box, cut by `sides` when it has any (the slanted ones are enough: the box holds the upright).
 struct LocArea {
   std::string name;
   Vec3f mins, maxs;
+  std::vector<LocSide> sides = {};
 };
 
 struct Locs {
@@ -56,16 +66,23 @@ using LocSight = std::function<bool(Vec3f from, Vec3f to)>;
 // sight from `p`.
 const Loc* nearest_loc(const Locs& locs, Vec3f p, float range = 0, const LocSight& seen = {});
 
-// The smallest marked area `p` is in (the first of equals), or nullptr.
-const LocArea* loc_area_at(const Locs& locs, Vec3f p);
+// Who asks: a box about `p` by its low and high corners from it; as it stands, `p` alone.
+struct PlaceBody {
+  Vec3f lo{0, 0, 0}, hi{0, 0, 0};
+};
 
-// The place at `p`: an area it is in (`in` true), else its nearest point (as `nearest_loc`); an
+// The smallest marked area (by its box; the first of equals) that `body` at `p` is in, or nullptr.
+// In it: no side of the area has the whole body in front of it; one that just touches is in.
+const LocArea* loc_area_at(const Locs& locs, Vec3f p, const PlaceBody& body = {});
+
+// The place at `p`: an area `body` is in (`in` true), else its nearest point (as `nearest_loc`); an
 // empty name with neither. Does not allocate: the name is `locs`'s own.
 struct PlaceHere {
   std::string_view name;
   bool in = false;
 };
-PlaceHere place_here(const Locs& locs, Vec3f p, float range = 0, const LocSight& seen = {});
+PlaceHere place_here(const Locs& locs, Vec3f p, float range = 0, const LocSight& seen = {},
+                     const PlaceBody& body = {});
 
 // The name of the place `p` is in (`place_here`'s), or "" with none.
 std::string loc_name_at(const Locs& locs, Vec3f p, float range = 0, const LocSight& seen = {});

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "core/prng.hpp"
+#include "gen3/own_events.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_event_sounds.hpp"
@@ -63,14 +64,10 @@ struct HandsPlayed {
   int32_t anim = 0, shot_ms = 0;
 };
 
-// The player run ahead of the snapshots: the eye is then the run ahead's, stepped at its pace, and
-// what his own moves did is heard at once, remembered until the snapshots tell of it too.
+// The player run ahead of the snapshots: the eye is then the run ahead's, stepped at its pace.
 struct RunOn {
-  static constexpr int32_t kKept = 32;
   bool on = false;
-  int32_t eye_ms = 0;                             // the eye as it was then
-  std::array<int32_t, size_t(kKept)> heard = {};  // events, by their number in the state's count
-  int32_t heard_to = 0;
+  int32_t eye_ms = 0;  // the eye as it was then
   HandsPlayed hands;
 };
 
@@ -91,7 +88,8 @@ struct Play final : DemoModuleState {
   bool book_due = false;
   std::array<Seen, gc::kRtcwMaxEntities> seen;
   bool own_read = false;  // `own_events` holds a state's count
-  int32_t own_client = -1, own_events = 0;
+  int32_t own_client = -1;
+  ge::gen3::OwnEvents own_events;  // his own, each heard once: ahead, or as the snapshots tell
   int32_t damage_event = 0;
   int32_t shot_ms = 0;  // the own last shot
   bool second_pistol = false;
@@ -135,7 +133,7 @@ int32_t weapon_of(gc::RtcwRelease release, int32_t told);
 const std::string& text_of(const Play& p, int32_t n);
 
 // Kept for the picture the level loads behind.
-void greeted(std::string map, std::string words);
+void greeted(std::string map, JoinGreeting told);
 
 // rtcw_demo_play_state.cpp
 void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,

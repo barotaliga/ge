@@ -227,8 +227,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cmd.itemnext | itemnext | next holdable item | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
 | cmd.itemprev | itemprev | previous holdable item | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
 | cmd.item | item | select a holdable item by number | game | not-taken | no pack binds it; `itemnext` and `itemprev` choose |
-| cmd.tell_target | tell_target | send a private message to the player under the crosshair | game | done | rtcw/client/rtcw_talk_words |
-| cmd.tell_attacker | tell_attacker | send a private message to the last attacker | game | done | rtcw/client/rtcw_talk_words |
+| cmd.tell_target | tell_target | send a private message to the player under the crosshair | game | done | classic/target_words, rtcw/client/rtcw_match_screen |
+| cmd.tell_attacker | tell_attacker | send a private message to the last attacker | game | done | classic/target_words, rtcw/client/rtcw_match_screen |
 | cmd.tcmd | tcmd | send a team order to the player under the crosshair (gc) | game | not-taken | a leftover of another game, with no page or use in this one |
 | cmd.loadhud | loadhud | reload the HUD menus (MP always from ui_mp/hud.txt) | game | not-taken | a tool for making menus: files are read again with the game |
 | cmd.loaddeferred | loaddeferred | load player models whose load was deferred | game | done | rtcw/client/rtcw_demo_play_state |
