@@ -27,7 +27,9 @@ constexpr double kCoreM = 0.6;
 constexpr double kMatchM = 3;
 // A light given as a share of what a wall holds (DynamicLight::of_wall, how Quake III Arena's own
 // lights are told) is light of its own here: that share of an ordinarily lit wall's.
-constexpr double kPaintedWall = 0.35;
+// It is a wider glow than a flame's, so a wall beside the gun is not burnt out before the floor is
+// lit.
+constexpr double kPaintedWall = 0.35, kPaintedCoreM = 1.2;
 // A moving light's own size, m: a rocket's flame, a muzzle's.
 constexpr double kGuestRadiusM = 0.08;
 // Two frames' lights this near each other are one light moving, m.
@@ -88,14 +90,15 @@ double far2(const double a[3], const double b[3]) {
 ge::bake::Light guest_of(const ba::DynamicLight& light, double strength) {
   ge::bake::Light out;
   const double reach = std::max(light.radius, 1e-3);
-  const double gain = std::max(1 - kMatchM / reach, 0.0) * (kMatchM * kMatchM + kCoreM * kCoreM) *
+  const double core = light.of_wall ? kPaintedCoreM : kCoreM;
+  const double gain = std::max(1 - kMatchM / reach, 0.0) * (kMatchM * kMatchM + core * core) *
                       strength * light.boost * (light.of_wall ? kPaintedWall : 1);
   for (int k = 0; k < 3; ++k) {
     out.pos[k] = light.pos[k];
     out.colour[k] = light.colour[k] * gain;
   }
   out.radius = kGuestRadiusM;
-  out.core = kCoreM;
+  out.core = core;
   out.reach = reach;
   return out;
 }
