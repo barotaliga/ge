@@ -624,8 +624,6 @@ struct FxFrame {
   // rest in `apart`, for a window that draws the flash as a frame round the view.
   double apart[4] = {0, 0, 0, 0}, damage[4] = {0, 0, 0, 0};
   std::vector<Placed> models;  // the entities with a model (world_models.hpp)
-  int own_entity = 1;          // the player whose eyes these are (FxScene::own), 0 none
-  float held_shown = 1;        // the weapon in hand's warp: the local player's arrival
   // The blood on each wounded body's skin this frame (r_blood), by entity: its wounds' soaked
   // patches and the runs down from them (render/morph.hpp's MorphBlood).
   std::vector<std::pair<int, ge::render::MorphBlood>> bloodied;
@@ -668,6 +666,7 @@ struct FxFrame {
   Placed self;
   // FxState::held as this frame had it (a game's own drawer places its own gun by it); null: none.
   const view::ViewSettings* held = nullptr;
+  float held_shown = 1;      // the weapon in hand's warp: the local player's arrival
   bool rules_blend = false;  // the rules' own tint is what `blend` holds (above)
   bool gore = false;  // r_gore: bursting bodies are torn from their own models (RagdollWorld::gore)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
@@ -680,8 +679,10 @@ struct FxFrame {
   // The local player's entity as placed this frame, dead or alive (v_deathcam's: his body, drawn
   // while the death camera rides its head, or the head he became); `has_own` false: none.
   Placed own;
+  int own_entity = 1;  // the player whose eyes these are (FxScene::own), 0 none
   bool has_own = false;
   bool own_dead = false;  // he is dead (the view's own word)
+  bool unlit = false;     // a 46 map without the light laid on it (FrameThings::unlit)
   // v_deathcam rides his head: a game that draws its own figures (Quake III Arena's) draws his
   // limp body from his own eyes, and writes where his head is into `own_head` (null: not asked).
   bool own_body = false;
@@ -700,7 +701,6 @@ struct FxFrame {
   // The fog that grows with distance, in every look (brush/app/distance_fog.hpp; null:
   // none). Read while the frame is drawn and never kept, as `q3` above.
   const ge::brush::app::FrameFog* distance_fog = nullptr;
-  bool unlit = false;  // a 46 map without the light laid on it (FrameThings::unlit)
   // The game's own figures where they stand (FxScene::game_bodies): burnt in lava, fumed in slime.
   std::vector<Placed> game_bodies;
 };
