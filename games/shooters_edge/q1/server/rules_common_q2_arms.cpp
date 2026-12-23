@@ -226,14 +226,9 @@ int32_t missile(A& q, float w, int a, float mtype, float spd, float life) {
   return m;
 }
 
-// The bolt of fire frame `fired`: the hyperblaster's from round its ring.
-void fire_bolt(A& q, float w, int a, int fired) {
+void fire_bolt(A& q, float w, int a) {
   const int32_t m = missile(q, w, a, kMovetypeFlymissile, gc::kQ2BoltSpeed, gc::kQ2BoltLife);
   q.set_i(m, q.L.f.classname, q2s(q, idx("bolt")));  // drawn as Quake II's bolt (its streak)
-  if (static_cast<gc::Q2ArmId>(a) == gc::Q2ArmId::hyperblaster) {
-    const gc::Q2Ring ring = gc::q2_hyper_ring(fired);
-    q.setorigin(m, q.v(m, q.L.f.origin) + q.v_forward() * ring.forward + Vec3{0, 0, ring.up});
-  }
   q.set_f(m, q.L.f.effects, kEfDimlight);
   q.set_f(m, f_dmg, static_cast<float>(hit_points(q, a)));
   q.set_i(m, q.L.f.touch, q.fn(fn_q2_bolt_touch));
@@ -294,11 +289,10 @@ uint32_t pause_draw(A& q, int32_t me) {
   return gc::q2_pause_draw(tenth, static_cast<uint32_t>(me));
 }
 
-// One step's `shots` of weapon `a` (row `w`) on frame `fired`, the `held`th shot in a row. The
-// machinegun's bullets go where its kick tips the view: its climb (outside deathmatch) and its yaw
-// and roll shake, the shake drawn as the window draws its own (`gc::q2_shot_kick`), off the tenth
-// and the player.
-void fire(A& q, float w, int a, int shots, int held, int fired) {
+// One step's `shots` of weapon `a` (row `w`), the `held`th shot in a row. The machinegun's bullets
+// go where its kick tips the view: its climb (outside deathmatch) and its yaw and roll shake, the
+// shake drawn as the window draws its own (`gc::q2_shot_kick`), off the tenth and the player.
+void fire(A& q, float w, int a, int shots, int held) {
   const int32_t me = q.self();
   Vec3 aim = q.v(me, q.L.f.v_angle);
   if (static_cast<gc::Q2ArmId>(a) == gc::Q2ArmId::machinegun) {
@@ -314,7 +308,7 @@ void fire(A& q, float w, int a, int shots, int held, int fired) {
   switch (static_cast<gc::Q2ArmId>(a)) {
     case gc::Q2ArmId::blaster:
     case gc::Q2ArmId::hyperblaster:
-      fire_bolt(q, w, a, fired);
+      fire_bolt(q, w, a);
       break;
     case gc::Q2ArmId::shotgun:
       pellets(q, dir, right, up, gc::kQ2ShotgunPellets, gc::kQ2ShotgunSpreadH,
@@ -416,7 +410,7 @@ void hand_step(A& q, float w, int a) {
         q.set_f(me, f_show_hostile, q.time() + 1);
         q.set_f(me, q.L.f.effects, bor(q.f(me, q.L.f.effects), kEfMuzzleflash));
         if (quake_rules(q)) quake_quad_heard(q);
-        fire(q, w, a, f.shots, held, frame - 1);
+        fire(q, w, a, f.shots, held);
       }
       break;
     }

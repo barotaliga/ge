@@ -68,13 +68,12 @@ bool strike(Q2Server& s, int slot, const Line& l, sh::Vec3f dir, int damage, int
   return false;
 }
 
-// The shotguns' pellets from the gun at chest height, each turned by crandom × `across` and × `up`;
-// a player's pellets summed into one blow, as Quake deals them.
+// The shotguns' pellets from the eye, each turned by crandom × `across` and × `up`; a player's
+// pellets summed into one blow, as Quake deals them.
 void pellets(Q2Server& s, int slot, int count, float across, float up, int quad, int w) {
   const Q2Player& p = s.players[slot];
   const sh::ViewAxes ax = sh::angle_vectors(p.view_angles);
-  const sh::Vec3f from =
-      origin_of(p) + ax.forward * gc::kQ1PelletForward + sh::Vec3f{0, 0, gc::kQ1PelletLift};
+  const sh::Vec3f from = origin_of(p) + sh::Vec3f{0, 0, p.view_height};
   const FightLagScope lag(s, slot);  // the others where he saw them
   int summed[sh::kMaxClients] = {};
   for (int i = 0; i < count; i++) {

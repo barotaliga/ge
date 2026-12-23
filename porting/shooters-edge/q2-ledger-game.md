@@ -182,12 +182,12 @@ q2_combat.hpp (weapons' numbers). Rows are partial only for an item-specific gap
 | item.weapon_blaster | Blaster | always held, never placed in a map (no world model, no pickup); `give` answers `non-pickup item` | done | `games/shooters_edge/q2/server/q2_combat.hpp`, `games/shooters_edge/q2/server/q2_commands.cpp` |
 | item.weapon_shotgun | Shotgun | uses 1 shell; pickup gives its ammo; stays in co-op | done | q2_drops.cpp: drop gives no ammo; not droppable in co-op |
 | item.weapon_supershotgun | Super Shotgun | uses 2 shells | done | as weapon_shotgun |
-| item.weapon_machinegun | Machinegun | uses 1 bullet, climbs, its shake bends the bullets | done | as weapon_shotgun |
-| item.weapon_chaingun | Chaingun | spins up: 1 bullet for 4 frames, 2 for 5 (1 let go), then 3 | done | as weapon_shotgun |
+| item.weapon_machinegun | Machinegun | uses 1 bullet, climbs | done | as weapon_shotgun |
+| item.weapon_chaingun | Chaingun | spins up, 1-3 bullets a frame | done | as weapon_shotgun |
 | item.ammo_grenades | Grenades | ammo AND the hand grenade weapon; 5 a box; first grenades switch to the hand grenade | done | q2_fight.cpp fight_took: none held before the pickup |
 | item.weapon_grenadelauncher | Grenade Launcher | uses 1 grenade | done | as weapon_shotgun |
 | item.weapon_rocketlauncher | Rocket Launcher | uses 1 rocket | done | as weapon_shotgun |
-| item.weapon_hyperblaster | HyperBlaster | uses 1 cell a shot, bolts from round a ring of 4 | done | as weapon_shotgun |
+| item.weapon_hyperblaster | HyperBlaster | uses 1 cell a shot | done | as weapon_shotgun |
 | item.weapon_railgun | Railgun | uses 1 slug | done | as weapon_shotgun |
 | item.weapon_bfg | BFG10K | uses 50 cells; removed from deathmatch maps under dmflags 8192 | done | as weapon_shotgun |
 | item.ammo_shells | Shells | 10 a box; droppable | done | q2_items.hpp |

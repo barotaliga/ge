@@ -96,33 +96,6 @@ TEST(every_weapon_loads_mounted_muzzle_forward) {
   }
 }
 
-// A gun held higher than its look has it keeps its shoulders where they were: the arms' anchors run
-// from 0 at the hand to 1 at the shoulder, the gun has none, and the placement names the move.
-TEST(a_gun_moved_by_the_player_leaves_the_shoulders_behind) {
-  for (const vm::HeldModel& m : models()) {
-    CHECK(m.anchor.size() == m.vertex_count());
-    float most = 0;
-    bool gun_free = true;
-    for (size_t i = 0; i < m.indices.size(); ++i) {
-      const float a = m.anchor[m.indices[i]];
-      if (m.hand[i / 3] != 0)
-        most = std::max(most, a);
-      else
-        gun_free = gun_free && a == 0;
-    }
-    CHECK(gun_free && most > 0.8f && most <= 1.0f);
-  }
-  se::ViewSettings s;
-  s.gun_units[1] = 2;
-  double moved[3];
-  s.centre = 0;
-  se::gun_moved_m(se::weapon_look(se::Weapon::shotgun), s, moved);
-  CHECK(moved[0] == 0 && moved[1] == 2 * s.unit_m && moved[2] == 0);
-  s.centre = 1;
-  se::gun_moved_m(se::weapon_look(se::Weapon::shotgun), s, moved);
-  CHECK(moved[1] > 0 && moved[1] < se::kCentreMostRaiseM);
-}
-
 // render/viewmodel.cpp packs every frame's vertices (32 bytes each) in one storage buffer, and a
 // device need not bind one over 128 MiB: past that the whole set vanishes from the hand.
 TEST(the_sets_frames_fit_one_storage_buffer) {

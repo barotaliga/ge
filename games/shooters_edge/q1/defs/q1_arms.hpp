@@ -59,8 +59,6 @@ inline constexpr int kQ1SuperPellets = 14;
 inline constexpr float kQ1SuperAcross = 0.14f, kQ1SuperUp = 0.08f;
 inline constexpr float kQ1PelletDamage = 4;
 inline constexpr float kQ1PelletReach = 2048;
-// Where they start: 10 ahead of the player's middle and 14.2 over it (7 tenths up his box).
-inline constexpr float kQ1PelletForward = 10, kQ1PelletLift = 14.2f;
 
 // The nailguns: the spike's and the super spike's points, their speed, and the nailgun's barrels
 // either side (right first).
@@ -68,9 +66,6 @@ inline constexpr float kQ1SpikeDamage = 9, kQ1SuperSpikeDamage = 18;
 inline constexpr float kQ1SpikeSpeed = 1000;
 inline constexpr float kQ1SpikeLife = 6;
 inline constexpr float kQ1NailSide = 4;
-// Held, they and the lightning gun keep a tenth of a second's pace: a shot no later than this after
-// it was due, s, counts from when it was due.
-inline constexpr float kQ1RunSlack = 0.05f;
 
 // The grenade: thrown forward and lifted, scattered, its fuse, its blast.
 inline constexpr float kQ1GrenadeSpeed = 600, kQ1GrenadeLift = 200, kQ1GrenadeScatter = 10;

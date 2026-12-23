@@ -55,7 +55,6 @@
 // ge:keywords breath r_viewmodel_switch r_viewmodel_switch_fire switch-speed rushed-raise
 // ge:keywords fire-during-switch gun_offset_m eye_drop switch-lowers-out-of-view
 // ge:keywords r_viewmodel_size r_viewmodel_offset cl_gun_x cl_gun_y cl_gun_z cl_gunfov
-// ge:keywords gun_moved_m shoulder-anchor sleeve
 // ge:keywords gun_next gun_prev gun_model add_gun_commands gun-frame-override
 // ge:skill render shooter
 // ge:test tests/shooters_edge_view_test.cpp
@@ -170,11 +169,6 @@ inline constexpr double kCentreNearM = 0.01;
 // The most a centred weapon rises however high the player asks (r_viewmodel_y), m, neared
 // smoothly: it sits right under the eye, and any higher the view would be from inside it.
 inline constexpr double kCentreMostRaiseM = 0.014;
-
-// How far the player's own r_viewmodel_x, _y and _z move a weapon of the built set from its look's
-// place (right, up, forward, m; a centred one's raise under its cap). The arms' anchors stay out
-// of it (`Placement::moved_m`), so the sleeve's end never rises into the picture with the gun.
-void gun_moved_m(const WeaponLook& look, const ViewSettings& s, double out[3]);
 
 // `gun_next` and `gun_prev` (the frame shown, one on or back, held at 0; each says "frame <n>") and
 // `gun_model <name>` (the weapon of `held` named `models/<name>/tris.md2` shown in hand; no name:

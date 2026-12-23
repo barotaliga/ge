@@ -297,21 +297,17 @@ void lens_and_depth(vm::PlaceRow& r, const ViewSettings& s) {
 
 }  // namespace
 
-void gun_moved_m(const WeaponLook& look, const ViewSettings& s, double out[3]) {
-  gun_offset_m(s, out);
-  if (s.centre > 0 && !look.upright && out[1] > 0)
-    out[1] = out[1] * kCentreMostRaiseM / (out[1] + kCentreMostRaiseM);
-}
-
 vm::PlaceRow held_row(const WeaponLook& look, const ViewSettings& s, const vm::PlaceRow& base) {
   vm::PlaceRow r = base;
   double gun[3];
-  gun_moved_m(look, s, gun);
+  gun_offset_m(s, gun);
   for (int k = 0; k < 3; ++k) r.offset_m[k] = look.offset_m[k] + gun[k];
   if (s.centre > 0 && !look.upright) {  // a melee weapon swings from the right either way
     r.offset_m[0] = gun[0];
     r.offset_m[1] += kCentreRiseM;
     r.offset_m[2] -= kCentreNearM;
+    if (gun[1] > 0)
+      r.offset_m[1] -= gun[1] - gun[1] * kCentreMostRaiseM / (gun[1] + kCentreMostRaiseM);
   }
   r.sway_max = base.sway_max * s.sway;
   r.sway_shift = base.sway_shift * s.sway;
@@ -434,8 +430,6 @@ HandFrame step_hand(Hand& hand, const HandInput& in, const ViewSettings& s,
   HandFrame f;
   f.weapon = hand.held;
   f.placement = vm::frame_viewmodel(row, pin, hand.place, dt, motion);
-  // The player's own place for the gun moves the gun and the hand on it, never the shoulder.
-  if (!hand.at_eye) gun_moved_m(look, s, f.placement.moved_m);
   if (hand.place.lowered <= 0 || down) hand.rushed = false;
   f.switching = hand.held != hand.wanted || hand.place.lowered > 0;
   f.rushed = hand.rushed;

@@ -147,7 +147,6 @@ inline constexpr int kQ3Strings = 0;
   X(freed, kTypeFloat)                 \
   X(beam_next, kTypeFloat)             \
   X(beam_held, kTypeFloat)             \
-  X(run_of, kTypeFloat)                \
   X(quad_heard, kTypeFloat)            \
   X(ring_heard, kTypeFloat)            \
   X(protect_heard, kTypeFloat)         \

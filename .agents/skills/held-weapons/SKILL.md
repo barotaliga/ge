@@ -173,10 +173,6 @@ hides them.
   (a shouldered gun points from the right shoulder to below the eye): the shotgun's offset is
   (0.035, -0.13, 0.12). Held high or to the right, the support arm crosses the body, its elbow
   goes to its inner limit and its forearm wrings past 95.
-- **Moved by the player, the shoulders stay.** `r_viewmodel_x`/`_y`/`_z` carry the gun and its hand;
-  `view/weapons.cpp:anchor_arms` marks the arms by their distance from the shoulder at load (nodes
-  `<name>.hand_r...`, `.hand_l...`), so no builder does anything for it. Look at a new weapon at
-  `r_viewmodel_y 3`, held right and left: no cut sleeve in the corners.
 - **The shoulders never move unless the body does.** A clip moves them only through the `torso`
   group (an axe's swing turns the body into the blow). Parent the weapon to the torso
   (`kit.groups["body"]["parent"] = "torso"`) when the body should carry it.

@@ -15,14 +15,12 @@
 //   (`q2_firing_step`) walks the fire run, a shot on each fire frame, and is ready again a step
 //   after its last fire frame, so a weapon's period is (last fire − last activate + 1) steps. Held
 //   fire (`q2_fire_frame`): the machinegun alternates frames 4 and 5 while attack is held; the
-//   chaingun runs 5 to 21 (1 bullet a step, 2 for the five from frame 9, one if let go, then 3 from
-//   14), loops 15 to 21
+//   chaingun runs 5 to 21 (1, then 2 from frame 10, then 3 bullets a step from 15), loops 15 to 21
 //   while held and stocked, and ends early when let go at 14; the hyperblaster loops 12 back to 6.
 //   The hand grenade's own step is its rules'.
 // - **The hand's sounds** (`q2_arm_sound`): the grenade's pin pulled, the chaingun's spin up from
 //   its first fire frame and down at the burst's end (not when let go early), the hyperblaster's
 //   wind-down.
-// - **The hyperblaster's ring** (`q2_hyper_ring`): its bolts leave from round a ring 4 across.
 // - **The shots** (`kQ2Shot*`): a line's reach; the blaster's bolt; the shotgun's 12 pellets and
 //   the super shotgun's two halves of 10 turned 5 degrees each way; the bullets' spread; the
 //   chaingun's muzzle; the grenade's throw, fuse and blast; the rocket's speed, its hit's extra and
@@ -33,7 +31,7 @@
 // ge:keywords q2 weapons q2-arms hand-step weapon-frames held-fire chaingun-spin machinegun
 // ge:keywords hyperblaster railgun rail-kick pellets bullet-spread rocket grenade bfg-ball blast
 // ge:keywords knockback remix-weapons cr_items real-weapons q2_firing_step q2_raise_step
-// ge:keywords hyperblaster-ring idle-pause pause-frames view-kick kick-angles kick-origin recoil
+// ge:keywords idle-pause pause-frames view-kick kick-angles kick-origin recoil
 // ge:skill classic shooter
 // ge:test tests/classic_q2_arms_test.cpp
 #pragma once
@@ -85,10 +83,10 @@ struct Q2Arm {
 
 inline constexpr Q2Arm kQ2Arms[kQ2ArmCount] = {
     {"Blaster", 0, {4, 8, 52, 55, 5, 5}, 15, 10, 1, 24, 8},
-    {"Shotgun", 1, {7, 18, 36, 39, 8, 8}, 4, 4, 8, 0, 8},
-    {"Super Shotgun", 2, {6, 17, 57, 61, 7, 7}, 6, 6, 12, 0, 8},
-    {"Machinegun", 1, {3, 5, 45, 49, 4, 5}, 8, 8, 2, 0, 8, Q2Held::machinegun},
-    {"Chaingun", 1, {4, 31, 61, 64, 5, 21}, 6, 8, 2, 0, 7, Q2Held::chaingun},
+    {"Shotgun", 1, {7, 18, 36, 39, 8, 8}, 4, 4, 8, 8, 8},
+    {"Super Shotgun", 2, {6, 17, 57, 61, 7, 7}, 6, 6, 12, 8, 8},
+    {"Machinegun", 1, {3, 5, 45, 49, 4, 5}, 8, 8, 2, 8, 8, Q2Held::machinegun},
+    {"Chaingun", 1, {4, 31, 61, 64, 5, 21}, 6, 8, 2, 8, 7, Q2Held::chaingun},
     {"Grenade Launcher", 1, {5, 16, 59, 64, 6, 6}, 120, 120, 0, 8, 8},
     {"Rocket Launcher", 1, {4, 12, 50, 54, 5, 5}, 100, 100, 0, 8, 8},
     {"HyperBlaster", 1, {5, 20, 49, 53, 6, 11}, 15, 20, 1, 24, 8, Q2Held::hyperblaster},
@@ -96,17 +94,6 @@ inline constexpr Q2Arm kQ2Arms[kQ2ArmCount] = {
     {"BFG10K", 50, {8, 32, 55, 58, 17, 17}, 200, 500, 0, 8, 8},
     {"Grenades", 1, {0, 15, 48, 48, 11, 12}, 125, 125, 0, 8, 8},
 };
-
-// THE HYPERBLASTER'S RING: where the bolt of fire frame `fired` (6 to 11) leaves from, off the
-// weapon's own start: units along the aim and up the world, round a ring of 4, a sixth a frame.
-struct Q2Ring {
-  float forward, up;
-};
-constexpr Q2Ring q2_hyper_ring(int fired) {
-  constexpr float kHigh = 3.4641016f;  // 4 sin 60
-  constexpr Q2Ring kRing[6] = {{-kHigh, 2}, {-kHigh, -2}, {0, -4}, {kHigh, -2}, {kHigh, 2}, {0, 4}};
-  return fired < 6 || fired > 11 ? Q2Ring{0, 0} : kRing[fired - 6];
-}
 
 // The word a rules program's arsenal names each weapon's fire by (its `fire` column), in `Q2ArmId`
 // order.
@@ -196,7 +183,7 @@ constexpr int q2_fire_frame(const Q2ArmFrames& a, Q2Held held, int& frame, int& 
         frame = idle;
         return 0;
       }
-      const int want = frame < 9 ? 1 : frame >= 14 ? 3 : attack ? 2 : 1;
+      const int want = frame <= 9 ? 1 : frame <= 14 ? 2 : 3;
       const int shots = want < have ? want : have;
       if (shots == 0) {
         frame = idle;

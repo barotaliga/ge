@@ -433,8 +433,8 @@ constexpr float kQ2Up = gc::kQ2BulletSpreadV / gc::kQ2ShotRange;
 constexpr float kQ2SuperAcross = gc::kQ2SuperSpreadH / gc::kQ2ShotRange;
 constexpr float kQ2SuperUp = gc::kQ2SuperSpreadV / gc::kQ2ShotRange;
 // THE CHAINGUN'S HAND, a step each tenth of a second by Quake II's own fire frames
-// (`q2_fire_frame`): a bullet a step, two from its fifth step, three from its tenth, round its
-// last seven steps while attack is held. Let go before its tenth step, it fires on to it; let
+// (`q2_fire_frame`): a bullet a step, two from its sixth step, three from its eleventh, round its
+// last seven steps while attack is held. Let go before its eleventh step, it fires on to it; let
 // go later, it fires to the end of its round and spins down for a second before it fires again.
 // `attack`: the step is the player's own shot (its first round already taken by his clock); else
 // a step his burst still owes, all its rounds taken here. The bullets it fires, 0 for none.

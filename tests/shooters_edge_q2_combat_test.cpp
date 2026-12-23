@@ -96,7 +96,7 @@ TEST(the_chaingun_winds_up_from_one_to_three_bullets_and_loops_while_held) {
   sv::SqBody b = armed(sv::SqWeapon::chaingun, 200);
   sv::SqHand h = ready(sv::SqWeapon::chaingun, b);
   const std::vector<int> shots = held(h, b, 24);
-  const std::vector<int> want = {1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3,
+  const std::vector<int> want = {1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3,
                                  3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3};
   CHECK(shots == want);
   int used = 0;

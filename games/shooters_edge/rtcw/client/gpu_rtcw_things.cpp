@@ -368,7 +368,11 @@ void RtcwThings::read(const ThingsRead& r) {
     held_.push_back(std::move(plain));
     skeletal_.push_back(std::move(skeletal));
   }
-  glow_material_ = ba::add_entity_material(*r.scene, *r.book, *r.pictures, "flareShader");
+  // The multiplayer packs' first script to name the glow is broken there: the game then shows no
+  // glow at all, not a missing picture's square.
+  const ge::brush::Material* glow = r.book->find("flareShader");
+  if (glow == nullptr || !glow->refused())
+    glow_material_ = ba::add_entity_material(*r.scene, *r.book, *r.pictures, "flareShader");
   for (size_t n = 0; n < 2; ++n) {
     constexpr const char* kAlight[2] = {"entityOnFire2", "entityOnFire1"};
     constexpr const char* kShocked[2] = {"teslaDamageEffect", "teslaAltDamageEffect"};

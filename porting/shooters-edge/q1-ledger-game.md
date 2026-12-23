@@ -158,14 +158,14 @@ All at medium level. V the victim, K the killer.
 | --- | --- | --- | --- | --- | --- |
 | G113 | Axe | 20 damage (deathmatch 4 and 5: 75), 64 u, 0.5 s, `weapons/ax1.wav` at the press, `player/axhit2.wav` and a puff on a wall | done | rules/common_weapons.cpp, profiles/arsenal.hpp (75 in mode 5 with G155) | - |
 | G114 | Axe hit timing | the hit lands 0.2 s after the press, traced from the view at that moment | done | rules/common_weapons.cpp (quake_blade) | - |
-| G115 | Shotgun | 1 shell, 0.5 s, 6 pellets of 4 from 10 ahead and 14.2 up (7.8 under the eye), spread 0.04 each way, 2048 u, `weapons/guncock.wav` | done | profiles/arsenal.hpp, rules/common_weapons.cpp | - |
+| G115 | Shotgun | 1 shell, 0.5 s, 6 pellets of 4, spread 0.04 each way, 2048 u, `weapons/guncock.wav` | done | profiles/arsenal.hpp, rules/common_weapons.cpp | - |
 | G116 | Super shotgun spread | 14 pellets of 4, 0.7 s; spread 0.14 across and 0.08 up | done | rules/common_weapons.cpp (quake_pellets) | - |
 | G117 | Super shotgun with one shell | fires a normal shotgun blast | done | rules/common_weapons.cpp (quake_weapon_frame) | - |
 | G118 | Pellet summing | pellets hitting the same target in a row are one hit, armour rounding once | done | rules/common_weapons.cpp (quake_pellets) | - |
 | G119 | Nailgun | 1 nail every 0.1 s while held, 9 damage, 1000 u/s, alternately 4 u right and left, `weapons/rocket1i.wav`, gone after 6 s or silently in the sky | done | rules/common_weapons.cpp (quake_weapon_frame) | - |
 | G120 | Super nailgun | 2 nails a shot, 18 damage, `weapons/spike2.wav` | done | profiles/arsenal.hpp | - |
 | G121 | Super nailgun with one nail | fires one normal nail | done | rules/common_weapons.cpp (quake_weapon_frame) | - |
-| G122 | Grenade launcher | 1 rocket, 0.6 s, 600 along the view plus 200 up plus up to 10 at random sideways and up (level aim: none), from the player's origin, spinning, fuse 2.5 s, bursts on a player, else `weapons/bounce.wav`; splash 120 | done | profiles/arsenal.hpp, rules/common_weapons.cpp (no random scatter) | - |
+| G122 | Grenade launcher | 1 rocket, 0.6 s, 600 along the view plus 200 up plus up to 10 at random sideways and up, spinning, fuse 2.5 s, bursts on a player, else `weapons/bounce.wav`; splash 120 | done | profiles/arsenal.hpp, rules/common_weapons.cpp (no random scatter) | - |
 | G123 | Rocket launcher | 1 rocket, 0.8 s, 1000 u/s, 5 s life, never hits its owner, silent in the sky, `weapons/sgun1.wav`; splash 120 sparing the thing hit; blast drawn 8 u back | done | profiles/arsenal.hpp, rules/common_weapons.cpp | - |
 | G124 | Rocket direct hit | 100 + 20 times random (100 to 120) | done | rules/common_weapons.cpp (rocket_touch) | - |
 | G125 | Explosion sound | the program starts none; the client plays `weapons/r_exp3.wav` with the explosion effect | done | rules/common_set_pieces.cpp (no second sound under Quake's rules) | 3 |
