@@ -20,15 +20,6 @@ module's own finder hold it to, answer 27 the numbers of its body.
 - `WayFeet` gives the keys for the leg he is on, `WaySearch::find` with `WayAim::hidden` and `sight`
   the places to hide and to shoot from, `way_barred` what stands in the way.
 
-**What to look at first.** In single player 850 ms must pass between two jumps (500 in
-multiplayer), and the feet know no such rest: a leap asked for too soon walks him off the edge, so a
-leg that jumps waits for it before the run-up. The feet were held to Quake's and Quake II's moves;
-this game's sprint, its stamina and its slow stooped step are not tried. A search asked in the middle of a fight should
-use `begin` and `work`, a few hundred places a frame.
-
-The kit's search is off in every game (M77df): this row turns it on for this game's bot only, behind
-this game's own setting.
-
 **What was built.**
 
 - `rtcw_tester_way.*` holds no search: it hands the kit his body (`rtcw_way_body`), the level as one
@@ -52,3 +43,8 @@ this game's own setting.
 | swf | a minute of looking through the lake for a pickup out of reach | no way longer than he would go is looked for, and an errand ends with its step |
 | swf, dam, norway | a flooded opening, a leaning ladder, a notch with steep sides never entered | the kit's search (M77gd) |
 | any | hung on rungs that are not on his way | he counts as standing there and asks for a new way |
+
+**Before and after.** `rtcw-play` over all 88 runs (22 levels, four skills), both bots under the same
+rules (M77ck's):
+
+NUMBERS
