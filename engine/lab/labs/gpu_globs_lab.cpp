@@ -5,9 +5,9 @@
 // a third of the view, and of twelve landings at once. It fails on a GPU error or a pipeline made
 // after the load. Without an adapter it notes that, with grey cards.
 //
-// ge:summary Lab: living projectiles and their landings: every look, the flight, the ageing, the cost
-// ge:keywords lab gpu globs glob splats splat acid lava flesh void phlegm monster projectile landing
-// ge:keywords picture cost
+// ge:summary Lab: living projectiles and their landings: every look, the flight, the ageing, cost
+// ge:keywords lab gpu globs glob splats splat acid lava flesh void phlegm monster projectile
+// ge:keywords landing picture cost
 // ge:skill render labs
 // ge:test tests/render_glob_test.cpp
 #include <algorithm>

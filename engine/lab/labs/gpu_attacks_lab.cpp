@@ -6,7 +6,7 @@
 // fails on a GPU error or a pipeline made after the load. Without an adapter it notes that, with
 // grey cards.
 //
-// ge:summary Lab: wind-ups, swings and tethers of creatures' attacks: every look, their time, the cost
+// ge:summary Lab: wind-ups, swings and tethers of creatures' attacks: every look and the cost
 // ge:keywords lab gpu gathers gather swipes swipe tethers tether wind-up melee claw sword tongue
 // ge:keywords cable monster attack picture cost
 // ge:skill render labs
