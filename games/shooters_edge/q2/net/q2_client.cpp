@@ -555,14 +555,12 @@ void tick_body(Q2ClientEnd& c, int64_t now_us) {
           break;
         }
         c.join.waiting = false;
-        c.stage = ClientStage::connect;
-        c.last_ask = c.now;
-        send_connect(c);
-        break;
+        c.join.plain = true;
+        c.last_ask = -1;
       }
       if (c.last_ask < 0 || c.now - c.last_ask >= kRetry) {
         c.last_ask = c.now;
-        send_oob(c, c.cfg.native && c.cfg.via.empty() && !c.tunnel
+        send_oob(c, c.cfg.native && c.cfg.via.empty() && !c.tunnel && !c.join.plain
                         ? "getchallenge native " + std::to_string(kNativeVersion) + "\n"
                         : std::string("getchallenge\n"));
       }

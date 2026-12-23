@@ -1,0 +1,12 @@
+# jail2: the buttons, keys and triggers that open the way, in order, and the way out.
+key -868 -672 -220   # the blue key
+trigger -20 -278 48  # opens the door at 48 -260 56, opens the door at -48 -260 56
+trigger 420 380 48   # opens the door at 464 384 48
+trigger -920 320 8   # opens the door at 332 624 24, opens the door at -332 624 24
+button -1580 500 36  # clears the wall at -1472 528 64
+button -1364 140 36  # clears the wall at -1472 112 64
+button -1620 140 36  # clears the wall at -1728 112 64
+button -2092 500 36  # clears the wall at -1984 524 64
+button -2321 320 32  # opens the door at -2480 406 56
+button -2416 130 30  # opens the door at -2480 406 56
+exit -3444 284 -24   # to jail3

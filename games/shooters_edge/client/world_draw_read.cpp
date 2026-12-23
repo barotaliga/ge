@@ -352,6 +352,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   ba::MaterialLook material_look =
       q3_material_look(picture.q3fx, look::lights_coloured(picture, ge::brush::Family::v46));
   material_look.mist_as_shown = map_game.game != nullptr && map_game.game->mist_as_shown;
+  material_look.sky_as_shown = map_game.game != nullptr && map_game.game->sky_as_shown;
   r->materials = read_materials(files, map.name, map.file,
                                 look::look_of(picture) == look::Look::classic && !foreign,
                                 picture.q3fx.flame_pace, material_look, &map_game);

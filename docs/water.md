@@ -473,7 +473,7 @@ the game reads nothing of it back: what floats and swims asks `water::sample`, a
 
 **Built (M24g, `engine/render/water.hpp`).** Two passes after the opaque scene, the sky and the
 cloud, before the particles and TAA-U: `water.copy` copies the frame's colour and depth (the
-water reads what lies behind it), and `water` draws every body, testing and writing the depth.
+water reads what lies behind it; only when some of a body shows, `render/scene_copy.hpp`), and `water` draws every body, testing and writing the depth.
 With no body shown both rows run empty. What it draws:
 
 - **Geometry**: `WaterDraw::levels` nested squares of 64 quads round the eye, each snapped to

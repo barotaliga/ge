@@ -14,6 +14,7 @@
 #include "bot/brain/companion.hpp"
 #include "bot/brain/features.hpp"
 #include "bot/brain/pilot_movers.hpp"
+#include "bot/brain/way_flood.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooterbots/nav.hpp"
@@ -522,12 +523,14 @@ void party_work_command(PartyWork& w, Fighter& f, const MapNav& nav, const BotVi
                         double t, const PartyOptions& opt, sh::MoveCmd& cmd) {
   way_dive(w.way, nav, s, me, cmd);
   way_reach_in(w.way, nav, s, me, cmd);
-  if (way_touch(w.way, s, me, cmd)) {
+  if (f.stepped_clear) {
+    // Out of the way of a train first (mover_dodge.hpp): what he was at waits.
+  } else if (way_flood_out(w.way, nav, s, me, cmd) || way_touch(w.way, s, me, cmd)) {
     f.bot.yaw = cmd.angles.y;  // he turned to it: his keys follow his view
   } else if (!way_body(w.way.body, f, s, me, t, cmd)) {
     // A climber is held to the ladder by his pilot: a shove aside takes him off it.
     if (!f.bot.pilot.pilot.climbing)
-      unwedge(w.wedge, f, s, me, t, cmd, way_held(f.bot.pilot.pilot));
+      unwedge(w.wedge, f, s, me, t, cmd, way_held(f.bot.pilot.pilot), &w.way);
     way_edge(nav, f, s, me, cmd);
     way_hold_on_mover(f, s, me, cmd);
   }

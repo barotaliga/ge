@@ -280,7 +280,8 @@ A game whose status answer leaves out words its list needs gives a SECOND QUESTI
 is in, in what the pace leaves over, so it holds no row back. Its pairs join `ServerInfo::keys`
 after the first answer's own; a key both carry keeps the first answer's value, and the ping stays
 the first answer's. A live update asks both again. A refresh is over when each server has answered
-the second question or has been given up.
+the second question or has been given up. The third generation's kit has its own, the short info request,
+for a game that asks for it (`ListedGame::asks_info`, `kits/gen3/server_list.hpp`).
 
 `resolve_ipv4` (`udp_socket.hpp`) turns a
 master's or a server's host name into an address when the player opens the page.

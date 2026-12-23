@@ -1,37 +1,33 @@
-Status: open
+Status: done
 Milestone: **The classic servers that want them take the shared ping limits and download rate**: each of Quake, QuakeWorld, Quake II and Quake III Arena decides which of the engine's settings its server has
 Exit: each game's choice is written here with its reason; a setting a game takes does what `docs/servers.md` says, its own spelling a synonym; with none set every server behaves as before; held by a test for each game that takes one
 Labs: `se-dedicated`
-Priority: 60
 
-The games' side of M77eh. A session that writes GPL-2.0-or-later code does it and reads no GPL-3.0
-source (`lift` § One licence per session). The rule for what is
-lifted: it is shared code only, and a game neither uses it nor has a setting for it until the owner
-wants it there, so ask first. A game that registers neither rule table has none of this, and that is a fine answer.
-The steps, for each game that takes one:
+The games' side of M77eh, wanted in these games by the owner. Every one is off until a server's owner sets it. What each game chose:
 
-1. **Register.** Beside each place a game lists `kAdmitRules` and `kRateRules` among its endpoint's
-   rules, list the ones the game takes: `kJoinPingRules` (`engine/server/join_ping.hpp`) and `kDownloadRateRules`
-   (`engine/server/rate.hpp`). Keep them out of what is handed to the mod, as those two are. The
-   files: `q1/net/qw_endpoint_cfg.cpp`, `q2/net/q2_game_rules.cpp`.
-2. **Measure.** One `JoinPings` a server. Call `join_ping_asked(pings, from, now_us)` where the
-   answer with the challenge is sent, `join_ping_heard(pings, from, now_us)` where a connect arrives,
-   with the clock the server frame runs on. A game whose connect carries no challenge (Quake's own
-   netgame) times the first round trip its handshake has, or leaves the two settings out and says so here.
-3. **Refuse.** After the ban, lock and password checks and before a seat is given:
-   `join_ping_refusal({min, max}, ping, from)`; when it is not empty, send it as the game's other
-   refusals go (`admit_refusal` beside it). Skip a client taking back the seat its address holds, a VIP
-   and a spectator.
-4. **The download.** Where the game works out a client's rate:
-   `rate_limits_for(download_limits(limits, sv_download_maxrate, fetching), lan_rate, from)` into
-   `rate_in_force`, `fetching` true from the first piece asked for to the last one sent. Work the rate
-   out again at both ends. `rate_verdict` keeps the plain limits. Check that the pieces are paced by the
-   client's rate: where they go out by a count a frame (`sv_download_chunks`), hold them to the rate too.
-5. **Names.** QuakeWorld keeps its own `sv_minping` and `sv_maxping` as they are: other meanings.
-   Quake III Arena and the games on its kit give `sv_minping`, `sv_maxping` and `sv_dl_maxrate` as synonyms
-   (`ServerGame::names`) and `kits/gen3/server_settings.hpp` takes the engine's settings, if its
-   behaviour (whole milliseconds, the LAN, a download's rate held to the client's own) is the same;
-   where it differs, the kit keeps its own and the difference is written here.
-6. **Tests.** In each game's server test: a far newcomer refused with the words and a near one let in,
-   over the simulated network; a download's bytes a second under the cap; the defaults changing
-   nothing. Then name the games that took them in `docs/servers.md`'s two rows.
+- **Quake and QuakeWorld** (one server, `q1/net/qw_endpoint_cfg.cpp`): all three. The ping is timed
+  from the challenge sent to the connect that brings it back. QuakeWorld's own `sv_minping` (a floor
+  held under every player's lag) and `sv_maxping` keep their meanings. A download's chunks went out by
+  a count a frame beside the channel and its rate; under `sv_download_maxrate` they are counted
+  against it (`channel_spend`), and without it they go as before.
+- **Quake's own netgame**: none. The game joins and watches such servers and runs none itself.
+- **Quake II** (`q2/net/q2_game_rules.cpp`): all three. A download's pieces already waited out the
+  client's rate, so the cap is that rate while the file goes down.
+- **Quake III Arena**: keeps the kit's `sv_minping`, `sv_maxping` and `sv_download_maxrate`
+  (`sv_dl_maxrate`), which are off too, and takes `sv_join_minping` and `sv_join_maxping` as other
+  names for the first two, so one config serves every game. The kit's are not the engine's because
+  they behave differently: the ping runs from the first answer to a held challenge, so a lost packet
+  counts in it, a refused newcomer needs a new challenge, the words are the original's, and a rate
+  under 1000 bytes a second is 1000.
+
+Refused in the engine's words, after the lock, the bans and the passwords. Never held to the
+limits: a client on the server's network, a spectator, one who gave a VIP password (in Quake II the
+password everyone gives is not one), and one taking back its seat.
+
+Our own client waits up to five seconds for a sealed node's token before it joins the classic way.
+That wait would have been read as its ping, so it now asks for the challenge again first
+(`NativeJoin::plain`).
+
+Held by `tests/shooters_edge_qw_server_test.cpp`, `tests/shooters_edge_q2_net_test.cpp`,
+`tests/shooters_edge_q2_native_test.cpp`, `tests/shooters_edge_q2_download_pace_test.cpp` and
+`tests/gen3_server_settings_test.cpp`.

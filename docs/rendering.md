@@ -289,7 +289,7 @@ The order, with what each stage is for:
 7. **Water** (`render/water.hpp`, `docs/water.md` § Drawn): the opaque frame's colour and
    depth copied (`water.copy`), then every body drawn over it (`water`), reading the copies
    for what lies under it and what it mirrors, testing and writing the depth, so what follows
-   sits in front of or behind it; both rows run empty with no water in view (`box_in_view`, a body's box with room for its waves; a pool behind the eye costs nothing, and no scene copy). With the eye
+   sits in front of or behind it; both rows run empty with no water in view (`box_in_view`, a body's box with room for its waves; a pool behind the eye costs nothing, and no scene copy). A pool in the frustum behind a wall costs no copy either: the boxes round what reads it are drawn against the depth, and one visible pixel dispatches it (`render/scene_copy.hpp`; the lava's and the slime's `liquid.copy` the same). The same test turns on what is drawn over one box with no depth test, the air over a lava body and the light a pool throws on its room (`draw_shown`). With the eye
    under a body, `water.below` draws the surface seen from under it of every body the eye is
    under (Snell's window, the world above bent through it, total internal reflection past it;
    a flooded passage's far pool too, the depth test keeping the nearest) into targets of its own,

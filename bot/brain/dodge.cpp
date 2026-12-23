@@ -58,7 +58,7 @@ int dodge_step(Dodge& d, const DodgeSkill& k, double t, bool left_clear, bool ri
   return d.dir;
 }
 
-bool dodge_clear(const Server& sv, Vec3f origin, float yaw_deg, int dir, int me) {
+bool dodge_clear(const Server& sv, Vec3f origin, float yaw_deg, int dir, int me, bool wades) {
   const double y = yaw_deg * (core::kPi / 180.0);
   // The view's right: (sin yaw, -cos yaw) on the plan.
   const float rx = static_cast<float>(core::libm::sin(y)) * static_cast<float>(dir);
@@ -72,8 +72,9 @@ bool dodge_clear(const Server& sv, Vec3f origin, float yaw_deg, int dir, int me)
   if (down.fraction >= 1) return false;  // a drop
   // The feet where the box lands, and a little above them: no water, slime or lava.
   const float feet = down.endpos.z + kPlayerMins.z;
-  if (world_contents(sv, {down.endpos.x, down.endpos.y, feet + 2}) <= kContentsWater) return false;
-  if (world_contents(sv, {down.endpos.x, down.endpos.y, feet - 6}) <= kContentsWater) return false;
+  const int wet = wades ? kContentsSlime : kContentsWater;
+  if (world_contents(sv, {down.endpos.x, down.endpos.y, feet + 2}) <= wet) return false;
+  if (world_contents(sv, {down.endpos.x, down.endpos.y, feet - 6}) <= wet) return false;
   return true;
 }
 

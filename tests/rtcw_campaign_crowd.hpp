@@ -37,9 +37,8 @@ struct Open {
 
 inline sv::RtcwCollide open_level() {
   using G = sv::RtcwSpaceGame;
-  return {nullptr,      &Open::cube,
-          &Open::clear, &ge::gen3::sweep_box<G>,
-          &Open::empty, &ge::gen3::box_contents<G>};
+  return {{nullptr, &Open::cube, &Open::clear, &ge::gen3::sweep_box<G>, &Open::empty,
+           &ge::gen3::box_contents<G>}};
 }
 
 // The level started and run until its characters have joined.

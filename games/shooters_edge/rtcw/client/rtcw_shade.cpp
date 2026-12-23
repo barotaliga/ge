@@ -1,119 +1,109 @@
-// The shade under a body (rtcw_shade.hpp).
+// This game's shades and ripples as the engine's laws (rtcw_shade.hpp).
 //
-// ge:summary How dark a body's shade is by its height and distance, and where a wader's ripple is
+// ge:summary The numbers of a body's shades and a wader's ripple, and which of its parts have one
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw_shade shadow foot-shadow ripple
 // ge:skill render
 // ge:test tests/rtcw_shade_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_shade.hpp"
 
-#include <algorithm>
-#include <cmath>
-#include <span>
-
 #include "core/libm/libm.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "detail/vec.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
 
 namespace gc = ge::classic;
-namespace libm = ge::core::libm;
+namespace gd = ge::detail;
 using V3 = std::array<float, 3>;
 
-constexpr float kNear = 250, kFar = 512;
-constexpr float kAbove = 1;  // of the floor, where a shade is pressed from
-
-// How a part's shade fades as it rises: full up to `kFull`, gone `fades` units above that.
-constexpr float kFull = 6;
-struct Part {
-  RtcwShadeKind kind;
-  float half, fades, darkest;  // `darkest` in a match
-};
-constexpr Part kFoot{RtcwShadeKind::kFoot, 10, 4, 1};
-constexpr Part kMiddle{RtcwShadeKind::kBody, 18, 96, 0.8f};
-constexpr float kRoundHalf[2] = {18, 16};  // the campaign's, a match's
-
-float apart(const V3& a, const V3& b) {
-  const float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
-  return std::sqrt(x * x + y * y + z * z);
-}
-
 // How much of the round shade a viewer with a glass at his eye sees: that ahead of him alone.
-float through_glass(const V3& body, const RtcwShadeEye& eye) {
-  const float far = apart(body, eye.at);
-  if (far <= 0) return 0;
-  float straight = 0;
-  for (size_t i = 0; i < 3; ++i) straight += (body[i] - eye.at[i]) / far * eye.ahead[i];
-  if (straight < 0.96f) return 0;
-  return straight < 0.98f ? (straight - 0.94f) / 0.03f : 1;
-}
-
-struct Under {
-  const RtcwShadeGround& ground;
-  float girth = 1, strength = 1;
-  bool single = true;
-};
-
-void shade_part(const Part& part, const RtcwShadeJoint& joint, const Under& under,
-                std::vector<RtcwShade>* out) {
-  const float floor = under.ground.at[2] + kAbove;
-  RtcwShade s{.kind = part.kind, .at = joint.at, .way = under.ground.way};
-  constexpr float kAhead = 4;
-  if (under.single)
-    for (size_t i = 0; i < 3; ++i) s.at[i] += kAhead * joint.axes[0][i];
-  const float dark = 1 - (std::max(s.at[2] - floor, 0.0f) - kFull) / part.fades;
-  if (dark <= 0) return;
-  s.at[2] = floor;
-  s.dark = std::min(dark, under.single ? part.darkest / 2 : part.darkest) * under.strength;
-  s.half = part.half * under.girth;
-  constexpr double kDegrees = 180 / 3.14159265358979323846;
-  const auto x = static_cast<double>(joint.axes[0][0]), y = static_cast<double>(joint.axes[0][1]);
-  s.turn = static_cast<float>(libm::atan2(y, x) * kDegrees);
-  if (s.dark > 0) out->push_back(s);
+double through_glass(const V3& body, const RtcwShadeEye& eye) {
+  const gd::Vec3 off = gd::sub(rtcw_to_engine(body), rtcw_to_engine(eye.at));
+  const double straight = gd::dot(gd::normalized(off), rtcw_to_engine(eye.ahead));
+  if (straight < 0.96) return 0;
+  return straight < 0.98 ? (straight - 0.94) / 0.03 : 1;
 }
 
 }  // namespace
 
-void shade_rtcw_body(const RtcwShadeBody& body, const RtcwShadeGround& ground,
-                     const RtcwShadeEye& eye, std::vector<RtcwShade>* out) {
-  const bool single = body.release == gc::RtcwRelease::kSingle;
-  if (body.dead || ground.share >= 1 || (!single && ground.share <= 0)) return;
-  Under under{.ground = ground, .single = single};
-  float dark = 1 - ground.share;
-  if (single) {
-    constexpr float kSunk = -26;
-    if (body.middle && body.middle->at[2] - body.at[2] < kSunk) return;
-    under.girth = body.own ? 1 : body.girth;
-    if (under.girth <= 0) return;
-    if (eye.looking) dark *= through_glass(body.at, eye);
-    if (dark <= 0) return;
-  }
-  const float far = apart(body.at, eye.at);
-  if (far > kFar * 2) return;
-  float round = 0;  // how much the one round shade has taken over
-  if (far > kNear && (single || !body.looking)) {
-    round = far < kFar ? (far - kNear) / (kFar - kNear) : 1 - (far - kFar) / kFar;
-    RtcwShade& s = out->emplace_back();
-    s.kind = RtcwShadeKind::kBody;
-    s.at = ground.at, s.way = ground.way;
-    s.half = kRoundHalf[single ? 0 : 1] * under.girth;
-    s.dark = dark * round;
-  }
-  if (far >= kFar) return;
-  under.strength = 1 - round;
-  for (const std::optional<RtcwShadeJoint>& foot : body.feet)
-    if (foot) shade_part(kFoot, *foot, under, out);
-  if (body.middle) shade_part(kMiddle, *body.middle, under, out);
+gd::ShadeLaw rtcw_shade_law(gc::RtcwRelease release) {
+  const bool single = release == gc::RtcwRelease::kSingle;
+  constexpr double kNear = 250, kFar = 512;
+  constexpr double kLift = 1;          // of the floor, where a shade is pressed from
+  constexpr double kFull = kLift + 6;  // a foot and the middle pale from here up
+  constexpr gd::ShadeSpan kClose{.come = 0, .whole = 0, .wane = kNear, .gone = kFar};
+  gd::ShadeLaw law;
+  law.kinds.resize(kRtcwShadeKinds);
+  law.kinds[kRtcwFootShade] = {10, single ? 0.5 : 1, kFull, 4, kClose, true};
+  law.kinds[kRtcwMiddleShade] = {18, single ? 0.4 : 0.8, kFull, 96, kClose, false};
+  law.reach_m = 64;
+  law.kinds[kRtcwRoundShade] = {single ? 18.0 : 16.0,          1,    0, law.reach_m,
+                                {kNear, kFar, kFar, 2 * kFar}, false};
+  law.lift_m = kLift;
+  law.most_verts = 24576;  // more than a full match's bodies come to
+  return law;
 }
 
-std::optional<V3> ripple_rtcw_body(const V3& at, const RtcwHitWorld& world) {
+size_t shade_rtcw_body(const RtcwShadeBody& body, const RtcwShadeEye& eye,
+                       std::array<gd::ShadePart, kRtcwShadeParts>* out) {
+  const bool single = body.release == gc::RtcwRelease::kSingle;
+  if (body.dead) return 0;
+  double girth = 1, seen = 1;
+  if (single) {
+    constexpr float kSunk = -26;
+    if (body.middle && body.middle->at[2] - body.at[2] < kSunk) return 0;
+    if (!body.own) girth = static_cast<double>(body.girth);
+    if (eye.looking) seen = through_glass(body.at, eye);
+    if (girth <= 0 || seen <= 0) return 0;
+  }
+  size_t count = 0;
+  if (single || !body.looking)
+    (*out)[count++] = {
+        .at = rtcw_to_engine(body.at), .kind = kRtcwRoundShade, .times = seen, .scale = girth};
+  const auto part = [&](const RtcwShadeJoint& joint, RtcwShadeKind kind) {
+    constexpr float kAhead = 4;
+    V3 at = joint.at;
+    if (single)
+      for (size_t i = 0; i < 3; ++i) at[i] += kAhead * joint.axes[0][i];
+    const gd::Vec3 ahead = rtcw_to_engine({joint.axes[0][0], joint.axes[0][1], 0});
+    (*out)[count++] = {.at = rtcw_to_engine(at),
+                       .turn_rad = ge::core::libm::atan2(ahead.x, ahead.z),
+                       .kind = kind,
+                       .scale = girth};
+  };
+  for (const std::optional<RtcwShadeJoint>& foot : body.feet)
+    if (foot) part(*foot, kRtcwFootShade);
+  if (body.middle) part(*body.middle, kRtcwMiddleShade);
+  return count;
+}
+
+gd::WadeLaw rtcw_wade_law() {
+  gd::WadeLaw law;
+  law.with.half_m = 32;
+  law.left.life_s = 0;
+  return law;
+}
+
+gd::Wader rtcw_wader(int32_t entity, const V3& at) {
   constexpr float kFeet = 24, kHead = 32;
-  const float feet[3] = {at[0], at[1], at[2] - kFeet}, head[3] = {at[0], at[1], at[2] + kHead};
-  if (!world.wet(feet) || world.wet(head)) return std::nullopt;
-  const RtcwHitTrace met = world.trace(head, feet, true);
-  if (met.fraction >= 1 || met.inside) return std::nullopt;
-  return V3{met.end[0], met.end[1], met.end[2]};
+  return {.key = static_cast<uint64_t>(entity),
+          .soles = rtcw_to_engine({at[0], at[1], at[2] - kFeet}),
+          .head = rtcw_to_engine({at[0], at[1], at[2] + kHead})};
+}
+
+gd::WadeWater rtcw_wade_water(const RtcwHitWorld& world) {
+  const auto surface = [](const void* ctx, const gd::Vec3& head, const gd::Vec3& soles, double* y) {
+    const RtcwHitWorld& in = *static_cast<const RtcwHitWorld*>(ctx);
+    const V3 top = rtcw_of_engine(head), feet = rtcw_of_engine(soles);
+    const float from[3] = {top[0], top[1], top[2]}, to[3] = {feet[0], feet[1], feet[2]};
+    if (!in.wet(to) || in.wet(from)) return false;
+    const RtcwHitTrace met = in.trace(from, to, true);
+    if (met.fraction >= 1 || met.inside) return false;
+    *y = static_cast<double>(met.end[2]);
+    return true;
+  };
+  return {.ctx = &world, .surface = surface};
 }
 
 }  // namespace shooters_edge::client
