@@ -34,6 +34,7 @@ constexpr double kDomeAhead = 3.0;   // m: how far ahead
 constexpr double kDomeTears = 0.16;  // s: a burst film is gone after it
 constexpr double kDomesPerRate = 0.07;  // fat domes a second a square metre, a share of the look's
 constexpr double kDomesMost = 6;        // a second
+constexpr double kKeepsField = 0.75;    // a level with a field ranks this much nearer
 
 void put(float* out, double a, double b, double c, double d) {
   out[0] = static_cast<float>(a);
@@ -95,58 +96,69 @@ void make_field(gpu::Device& device, const Slime& slime, SlimeField& f) {
   }
 }
 
-// The levels of slime nearest the eye given a field each: one that has a field keeps it.
+// The levels of slime on the screen given a field each, the nearest first. A level keeps its field
+// until one on the screen needs it: laying a field anew costs a warm-up.
 void assign(Liquids& liquids, const FrameView& view) {
   Slime& slime = liquids.slime;
   slime.field_of.assign(liquids.bodies.size(), -1);
-  // Those on the screen first, then the nearest.
-  struct Want {
+  const auto level_of = [&](int body) {
+    return static_cast<double>(liquids.bodies[static_cast<size_t>(body)].staged.info[0]);
+  };
+  // A level by the body of it that is on the screen and nearest.
+  struct Level {
     int body;
     bool drawn;
     double far;
-    bool before(const Want& o) const { return drawn != o.drawn ? drawn : far < o.far; }
+    int field = -1;
+    double rank() const { return field < 0 ? far : kKeepsField * far; }
   };
-  std::vector<Want> wants;
+  std::vector<Level> levels;
   for (int i = 0; i < static_cast<int>(liquids.bodies.size()); ++i) {
     const Liquids::Slot& s = liquids.bodies[static_cast<size_t>(i)];
     if (s.hidden || !is_slime(s)) continue;
-    const double level = s.staged.info[0];
-    const Want want{i, (s.shown && s.seen) || i == liquids.eye_under, far_from(s.staged, view.eye)};
-    const auto same = std::find_if(wants.begin(), wants.end(), [&](const Want& w) {
-      return std::fabs(liquids.bodies[static_cast<size_t>(w.body)].staged.info[0] - level) < 0.01;
+    const Level one{i, (s.shown && s.seen) || i == liquids.eye_under, far_from(s.staged, view.eye)};
+    const auto same = std::find_if(levels.begin(), levels.end(), [&](const Level& w) {
+      return std::fabs(level_of(w.body) - level_of(i)) < 0.01;
     });
-    if (same == wants.end()) {
-      wants.push_back(want);
-    } else if (want.before(*same)) {
-      *same = want;
+    if (same == levels.end()) {
+      levels.push_back(one);
+    } else if (one.drawn != same->drawn ? one.drawn : one.far < same->far) {
+      *same = one;
     }
-  }
-  std::stable_sort(wants.begin(), wants.end(),
-                   [](const Want& a, const Want& b) { return a.before(b); });
-  if (wants.size() > size_t{kSlimeFields}) wants.resize(size_t{kSlimeFields});
-  std::array<bool, kSlimeFields> kept{};
-  std::vector<Want> homeless;
-  for (const Want& w : wants) {
-    const double level = liquids.bodies[static_cast<size_t>(w.body)].staged.info[0];
-    bool found = false;
-    for (size_t k = 0; k < slime.fields.size() && !found; ++k) {
-      SlimeField& f = slime.fields[k];
-      if (kept[k] || f.body < 0 || std::fabs(f.level - level) > 0.01) continue;
-      f.body = w.body, f.drawn = w.drawn, f.far = w.far;
-      kept[k] = found = true;
-    }
-    if (!found) homeless.push_back(w);
   }
   for (size_t k = 0; k < slime.fields.size(); ++k) {
     SlimeField& f = slime.fields[k];
-    if (kept[k]) continue;
+    if (f.body < 0) continue;
     f.body = -1;
-    if (homeless.empty()) continue;
-    f.body = homeless.front().body, f.drawn = homeless.front().drawn;
-    f.far = homeless.front().far;
-    homeless.erase(homeless.begin());
-    f.level = liquids.bodies[static_cast<size_t>(f.body)].staged.info[0];
-    f.clock = -1e300;
+    f.drawn = false;
+    for (Level& w : levels)
+      if (w.field < 0 && std::fabs(level_of(w.body) - f.level) < 0.01) {
+        w.field = static_cast<int>(k);
+        f.body = w.body;
+        break;
+      }
+  }
+  std::erase_if(levels, [](const Level& w) { return !w.drawn; });
+  std::stable_sort(levels.begin(), levels.end(),
+                   [](const Level& a, const Level& b) { return a.rank() < b.rank(); });
+  if (levels.size() > size_t{kSlimeFields}) levels.resize(size_t{kSlimeFields});
+  for (const Level& w : levels)
+    if (w.field >= 0) slime.fields[static_cast<size_t>(w.field)].drawn = true;
+  for (Level& w : levels) {
+    if (w.field < 0) {
+      // A free one, else one of those standing still: the longest out of sight.
+      for (size_t k = 0; k < slime.fields.size(); ++k) {
+        const SlimeField& f = slime.fields[k];
+        const auto idle = [](const SlimeField& q) { return q.body < 0 ? 1e300 : q.away; };
+        if (!f.drawn && (w.field < 0 || idle(f) > idle(slime.fields[static_cast<size_t>(w.field)])))
+          w.field = static_cast<int>(k);
+      }
+      SlimeField& f = slime.fields[static_cast<size_t>(w.field)];
+      f.level = level_of(w.body);
+      f.clock = -1e300;
+    }
+    SlimeField& f = slime.fields[static_cast<size_t>(w.field)];
+    f.body = w.body, f.drawn = true, f.far = w.far;
   }
   for (size_t i = 0; i < liquids.bodies.size(); ++i) {
     const Liquids::Slot& s = liquids.bodies[i];

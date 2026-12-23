@@ -7,6 +7,7 @@
 // ge:summary Tests for the acid's field: contacts as pushes, the drops, the field on a device
 // ge:keywords test render slime acid field slime_push slime_spatter reaction froth marbling gpu
 // ge:skill render water testing
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -280,4 +281,43 @@ TEST(a_pool_out_of_sight_stands_still_and_one_far_off_steps_half_as_often) {
   v.time_s = 15.1;
   r::prepare_slime(d, liquids, v);
   CHECK_MSG(f.steps == r::kSlimeSteps, std::to_string(f.steps));
+}
+
+TEST(a_level_keeps_its_field_until_one_on_the_screen_needs_it) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  ge::gpu::PipelineSet pipelines;
+  const wgpu::BindGroupLayout layout = r::frame_layout(d);
+  const gw::World world = pool();
+  r::Liquids liquids;
+  r::create_liquid(d, pipelines, liquids, layout);
+  for (int i = 0; i < 4; ++i) {
+    gw::Body body = world.bodies[0];
+    body.level += 0.5 * i;
+    CHECK(r::add_liquid_body(d, liquids, body, *r::find_liquid_look("slime"), 1, 0) == i);
+  }
+  r::FrameView v;
+  v.eye[1] = 4;
+  // The fields laid anew over a frame that shows the levels `on`.
+  double t = 10;
+  const auto laid = [&](std::array<bool, 4> on) {
+    for (size_t i = 0; i < 4; ++i) liquids.bodies[i].seen = on[i];
+    v.time_s = t += 1.0 / 60;
+    r::prepare_slime(d, liquids, v);
+    int n = 0;
+    for (const r::SlimeField& f : liquids.slime.fields) n += f.fresh ? 1 : 0;
+    return n;
+  };
+  static_assert(r::kSlimeFields == 3);
+  CHECK(laid({true, false, false, false}) == 1);
+  CHECK(laid({false, true, true, false}) == 2);
+  // The fourth, nearest of all, takes nothing while it is out of sight.
+  CHECK(laid({true, true, true, false}) == 0);
+  CHECK(laid({false, true, true, false}) == 0);
+  // On the screen it takes the field that stands still.
+  CHECK(laid({false, true, true, true}) == 1);
+  CHECK(liquids.slime.field_of[0] == -1);
+  for (size_t i = 1; i < 4; ++i) CHECK(liquids.slime.field_of[i] >= 0);
+  CHECK(laid({false, true, true, true}) == 0);
 }

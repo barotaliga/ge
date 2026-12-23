@@ -5,11 +5,11 @@
 // (`Liquids::contacts`, water/contacts.hpp), which can say what the thing is made of.
 //
 // - THE FIELD (slime_field.wgsl): kSlimeSide x kSlimeSide cells of kSlimeCell m round the eye, a
-//   level of slime each for the kSlimeFields nearest: how high the surface stands, how it flows,
-//   and what it carries: the reaction, the froth, the marbling, what it dissolved. It steps at a
-//   fixed kSlimeTick whatever the frame rate, so it moves the same everywhere and a run repeats; a
-//   clock that jumps lays it anew and runs it up kSlimeWarm steps, so a single picture looks as a
-//   running one does.
+//   level of slime each for the kSlimeFields nearest on the screen (one off it stands still): how
+//   high the surface stands, how it flows, and what it carries: the reaction, the froth, the
+//   marbling, what it dissolved. It steps at a fixed kSlimeTick whatever the frame rate, so it
+//   moves the same everywhere and a run repeats; a clock that jumps lays it anew and runs it up
+//   kSlimeWarm steps, so a single picture looks as a running one does.
 // - A CONTACT pushes the surface, drags it along and boils it: `slime_push` turns one into the
 //   step's numbers. The first touch bites hardest (water/contacts.hpp's `bite_after`).
 // - THE DOMES: fat bubbles of gas rise at vents fixed in the pool, swell, thin and burst, kicking
@@ -42,7 +42,7 @@ struct SlimeLook;
 
 inline constexpr uint32_t kSlimeSide = 384;         // the field's cells a side
 inline constexpr double kSlimeCell = 0.05;          // m: a cell (19.2 m across)
-inline constexpr int kSlimeFields = 2;              // levels with a field of their own
+inline constexpr int kSlimeFields = 3;              // levels with a field of their own
 inline constexpr double kSlimeTick = 1.0 / 60;      // s: a step
 inline constexpr double kSlimeWideTick = 1.0 / 30;  // s: one far off, or a late frame's
 inline constexpr double kSlimeFar = 8;              // m: from here a step is a wide one
