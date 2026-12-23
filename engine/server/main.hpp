@@ -38,9 +38,8 @@
 // switches the mods: the layers read again (server_switch_mods) and the match restarted under
 // them, on the same port.
 //
-// STOPPED BY A SIGNAL (an interrupt, terminate or hang-up: Ctrl-C, `kill`, a service manager), the
-// process ends as `quit` ends it: the players told, the recordings finished, the exit code 0. A
-// second signal ends it at once.
+// STOPPED BY A SIGNAL (Ctrl-C, `kill`, a service manager), the process ends as `quit` ends it: the
+// players told, the recordings finished, the exit code 0. A second signal ends it at once.
 //
 // THE FEATURES (feature.hpp): a game on the core's own session gets the administrator's
 // (admin.hpp: status, kick, bans in a file, rcon over the session, the log), their cvars read
@@ -48,20 +47,19 @@
 //
 // THE RUN: the banner, a status line every `--status` seconds of server time, the digest at the
 // end, the input log written when asked, the match recorded as a replay file with `--record=PATH`
-// (record.hpp); `--replay` runs a log again and names the first frame
-// that leaves it (exit 2). Frames are paced to the wall clock only with `--realtime`; the run
-// itself never reads it. With no `--for`, `--offline` or `--replay` the process is a server people
-// play on: paced to the wall clock until it is stopped. A game's window steps the same run from
-// its own frame (hosted.hpp).
+// (record.hpp); `--replay` runs a log again and names the first frame that leaves it (exit 2).
+// Frames are paced to the wall clock only with `--realtime`; the run itself never reads it. With
+// no `--for`, `--offline` or `--replay` the process is a server people play on: paced to the wall
+// clock until it is stopped. A game's window steps the same run from its own frame (hosted.hpp).
 //
 // ge:summary A dedicated server's process: flags, server.cfg, the run loop, status, digest, replay
 // ge:keywords server_main dedicated-server server-cfg flags command-line port ip name description
 // ge:keywords maxclients bots realtime offline replay input-log status digest server_configure
 // ge:keywords root base mod profile explain mod-switch server_switch_mods commands-file
-// ge:keywords sync_created server_follow_console created-setting setting-changed game-told fraglimit set-at-run-time
-// ge:keywords ports many-servers one-process multi-port host_main port-cfg servers-folder
+// ge:keywords sync_created server_follow_console setting-changed game-told set-at-run-time
 // ge:skill net
 // ge:test tests/server_core_test.cpp
+// ge:keywords ports many-servers one-process multi-port host_main port-cfg servers-folder
 #pragma once
 
 #include <cstdint>

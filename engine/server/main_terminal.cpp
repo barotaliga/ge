@@ -3,7 +3,8 @@
 // and the servers of one process taking turns and routing typed lines by `@PORT`.
 //
 // ge:summary The dedicated server's terminal and the host of several servers on one process
-// ge:keywords terminal raw-mode typed-lines sigterm sigint stop-signal clean-stop say tag host ports turn route at-port commands-file
+// ge:keywords terminal raw-mode typed-lines sigterm sigint stop-signal clean-stop
+// ge:keywords say tag host ports turn route at-port commands-file
 // ge:skill net
 // ge:test tests/server_core_test.cpp
 #include <algorithm>
