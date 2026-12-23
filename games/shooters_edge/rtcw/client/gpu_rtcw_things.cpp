@@ -400,9 +400,13 @@ void RtcwThings::read(const ThingsRead& r) {
   }
   hand_.read(r);
   const RtcwMapFogs fogs = rtcw_map_fogs(*r.map, *r.book);
+  std::vector<ge::shooter::Vec3f> middles;
+  for (const ge::brush::Model& m : r.map->models)
+    middles.push_back(
+        {(m.mins[0] + m.maxs[0]) / 2, (m.mins[1] + m.maxs[1]) / 2, (m.mins[2] + m.maxs[2]) / 2});
   rtcw_play_map(std::make_shared<const RtcwPlayMap>(
       RtcwPlayMap{fogs.air, ba::distance_fog(fogs.sky), rtcw_sky_scene(*r.map), fogs.water,
-                  rtcw_map_grounds(*r.map)}));
+                  rtcw_map_grounds(*r.map), middles}));
   const bool single = release_ == gc::RtcwRelease::kSingle;
   const auto in_hand = [&](const char* name, Model& m) {
     if (!g3::open_lod_model(find, name, m.lod, why, {.compressed_first = true})) return;

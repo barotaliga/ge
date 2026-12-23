@@ -251,8 +251,6 @@ void list_entities(DemoState& s, Play& p, const RtcwDemoView& v) {
     x.frame = e.frame;
     x.effects = e.flags;
     x.solid = e.solid;
-    x.loop = e.loop_sound > 0 && e.loop_sound < kListed ? e.loop_sound : 0;
-    if (x.loop == 0 && e.type == kTypeMissile) x.loop = flight_sound(s, p, e);
     x.present = true;
     x.own_drawn = true;
     x.dead = (e.flags & gc::kRtcwFlagDead) != 0;
@@ -443,10 +441,9 @@ void view_fog_now(RtcwDemoView& v) {
   if (v.scene.night) rtcw_night_fog(v.fog);
 }
 
-// What the guns sound like as long as they are held or fire: each loop on a slot past the
-// snapshot's entities.
+// What the guns sound like as long as they are held or fire, and as they start and stop.
 void guns_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
-  constexpr float kEyes = 40, kLoudest = 255;
+  constexpr float kEyes = 40;
   std::vector<RtcwGunHolder> who;
   for (const Entity& e : v.entities) {
     const bool body = e.type == gc::kRtcwTypePlayer;
@@ -460,16 +457,6 @@ void guns_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
     if (body) g.at[2] += kEyes;
   }
   step_rtcw_gun_voices(p.gun_voices, who, v.time_ms, p.rng);
-  for (size_t n = 0; n < kRtcwGunLoops; ++n) {
-    DemoEntity& x = s.entities[size_t(gc::kRtcwMaxEntities) + n];
-    x = {};
-    const RtcwGunLoop& l = p.gun_voices.seats[n];
-    if (l.file.empty()) continue;
-    x.origin = {l.at[0], l.at[1], l.at[2]};
-    x.loop = listed_sound(s, l.file);
-    x.loop_volume = int(l.volume * kLoudest);
-    x.present = x.own_drawn = true;
-  }
   for (const RtcwGunCue& c : p.gun_voices.cues) {
     const bool own = c.entity >= 0;
     const auto e = std::ranges::find(v.entities, c.entity, &Entity::number);
@@ -479,6 +466,52 @@ void guns_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
     std::ranges::copy(c.at, std::begin(h.at));
     start_sound(s, p, c.name, RtcwChannel::kWeapon,
                 own ? RtcwCueFrom::kEntity : RtcwCueFrom::kPlace, h);
+  }
+}
+
+// The sound `e` makes for as long as it does, by its number in the shared list; 0: none.
+int32_t lasting_sound(DemoState& s, Play& p, const Entity& e) {
+  if (e.loop_sound <= 0 || e.loop_sound >= kListed)
+    return e.type == kTypeMissile ? flight_sound(s, p, e) : 0;
+  const std::string& name = text_of(p, kTextSounds + e.loop_sound);
+  if (rtcw_sound_is_file(name)) return e.loop_sound;
+  const RtcwSoundScript* script = p.sounds.find(name);
+  const bool named = script != nullptr && !script->recordings.empty();
+  return named ? listed_sound(s, script->recordings.front().file) : e.loop_sound;
+}
+
+// Everything that lasts, as it reaches the eye: a voice a recording, on the slots past the
+// snapshot's entities.
+void loops_heard(DemoState& s, Play& p, const RtcwDemoView& v) {
+  constexpr int32_t kSpeaker = 7, kBrushSolid = 0xffffff;
+  constexpr float kLoudest = 255;
+  std::vector<RtcwLoop> loops;
+  for (const Entity& e : v.entities) {
+    const int32_t sound = lasting_sound(s, p, e);
+    if (sound == 0) continue;
+    float at[3], turn[3];
+    place_at(e, v.time_ms, at, turn);
+    RtcwLoop& l = loops.emplace_back(RtcwLoop{.sound = sound, .at = {at[0], at[1], at[2]}});
+    if (e.type == kSpeaker) {
+      if (e.damage_flags > 0) l.reach = float(e.damage_flags);
+    } else if (e.solid == kBrushSolid && p.map && size_t(e.model) < p.map->middles.size()) {
+      l.at = l.at + p.map->middles[size_t(e.model)];  // a part of the map is built in its place
+    }
+  }
+  for (const RtcwGunLoop& l : p.gun_voices.loops)
+    loops.push_back(
+        {.sound = listed_sound(s, l.file), .at = {l.at[0], l.at[1], l.at[2]}, .volume = l.volume});
+  rtcw_hear_loops(p.loops, loops, s.eye);
+  for (size_t n = 0; n < kRtcwLoopSeats; ++n) {
+    DemoEntity& x = s.entities[size_t(gc::kRtcwMaxEntities) + n];
+    x = {};
+    const RtcwLoopHeard& l = p.loops.seats[n];
+    if (l.sound == 0) continue;
+    x.origin = l.at;
+    x.loop = l.sound;
+    x.loop_volume = int(std::lround(l.volume * kLoudest));
+    x.loop_attenuation = 0;  // the distance is in its loudness
+    x.present = x.own_drawn = true;
   }
 }
 
@@ -541,6 +574,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   guns_heard(s, p, *view);
 
   look(s, p, *view, std::max(frame_ms, 0));
+  loops_heard(s, p, *view);
   near_told(p, *view);
   view->scene.hand = hand_of(p, *view, p.hands);
   view->scene.head = head_of(p, copy);
