@@ -360,6 +360,7 @@ bool draw_q2_bars(ge::ui::DrawList& dl, Q2Bar& own, Q2Bar& worn, const server::R
 void bar_pictures(Q2Bar& bar, const ClassicPictures& pics) {
   bar.pictures.clear();
   bar.cache = pics.cache;
+  bar.own_things = pics.own_things;
   bar.remix_crosshair = pics.crosshair;
   if (!pics.letters_swapped || pics.menu.glyphs.empty()) return;
   BarPicture& letters = bar.pictures["pics/conchars.pcx"];  // drawn before the pack's is read
