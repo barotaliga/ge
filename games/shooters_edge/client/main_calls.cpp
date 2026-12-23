@@ -21,6 +21,7 @@
 #include <functional>
 #include <future>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -53,6 +54,7 @@
 #include "play/window_output.hpp"
 #include "render/gpu_debug.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
+#include "shooters_edge/classic/video_modes.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/cinematic.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
@@ -290,6 +292,9 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   // series' settings, never that game's own.
   const bool left_own = ge::classic::has_game_config(console);
   save_settings();  // the game left keeps its own settings in its folder
+  // The resolution and the full screen are the player's in every game: what the next one's configs
+  // say of them is put back once they have run.
+  std::optional<ge::classic::ClassicWindowHeld> window_held(std::in_place, console);
   cl::start_switch_game(console, game_start, was_game, *adapter.game);
   cl::switch_game_cvars(console, game_cvars, *adapter.game, bindings);
   menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);
@@ -297,6 +302,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
   if (left_own) r.reload_global();
   cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));
+  window_held.reset();
   switch_step("Loading the game's rules...");
   if (!cl::load_programs(adapter, files, args.progs, game_content, error, *adapter.game))
     return false;
