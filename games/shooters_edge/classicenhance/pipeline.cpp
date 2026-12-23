@@ -108,7 +108,8 @@ std::vector<Held> held_by(const Source& src, const List& list, const Same& same,
     for (std::string& name : list(*files)) {
       Held held{std::move(name), files};
       const auto [at, added] = seen.try_emplace(same(held.name), out.size());
-      if (!added && (!differing || out[at->second].files == files || same_file(out[at->second], held)))
+      if (!added &&
+          (!differing || out[at->second].files == files || same_file(out[at->second], held)))
         continue;
       held.second = !added;
       out.push_back(std::move(held));
@@ -551,8 +552,8 @@ bool run_sounds(const Source& src, const fs::path& dir, const RunOptions& o, Rep
     }
     r.files++;
     const double seconds = out.rate > 0 ? double(out.samples.size()) / out.rate : 0.0;
-    const std::string line = item + " " + num(seconds) + " " + std::to_string(out.loop_start) + " " +
-                             num(rep.source_hz) + " " + num(rep.noise_db) + " " +
+    const std::string line = item + " " + num(seconds) + " " + std::to_string(out.loop_start) +
+                             " " + num(rep.source_hz) + " " + num(rep.noise_db) + " " +
                              num(rep.removed_db) + " " + num(rep.added_db);
     index += line + "\n";
     reports.keep(item, line);

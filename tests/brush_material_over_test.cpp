@@ -225,8 +225,9 @@ TEST(a_mist_is_one_unlit_picture_laid_by_its_alpha) {
   CHECK(!mist(bank + bank));
   CHECK(!mist("\t{\n\t\tmap textures/t/haze.tga\n\t\tblendFunc GL_ONE GL_ONE\n\t}\n"));
   CHECK(!mist("\t{\n\t\tmap textures/t/haze.tga\n\t}\n"));
-  CHECK(!mist("\t{\n\t\tmap textures/t/haze.tga\n\t\tblendFunc blend\n"
-              "\t\talphaFunc GE128\n\t}\n"));
+  CHECK(
+      !mist("\t{\n\t\tmap textures/t/haze.tga\n\t\tblendFunc blend\n"
+            "\t\talphaFunc GE128\n\t}\n"));
   CHECK(!mist("\t{\n\t\tmap $lightmap\n\t\tblendFunc blend\n\t}\n"));
 }
 

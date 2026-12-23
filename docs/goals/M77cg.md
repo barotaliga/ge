@@ -30,6 +30,8 @@ Labs: `se-rtcw-world` (29 maps, modern beside classic), `q3-look`
   blended by its alpha, and blended in light a pale mist over a night sky comes out far brighter
   than the display's own blend. Over the modern frame it comes to what the classic picture shows
   (`MaterialLook::mist_as_shown`, `is_mist`), in a game whose profile asks for it: RtCW alone.
+  mp_beach's strip is within 1 level of 255 of the classic picture (15 over it before); boss1's
+  torches, trainyard's fences and mp_castle's own such pictures moved closer to it too.
 - The scene's view drew the whole map. It draws the surfaces its still eye may see
   (`share_of_view`: the map's visibility once, the frame's planes each frame): on mp_village
   60 of the map's 212,229 indices, 10 surfaces of 17,634. Its picture is

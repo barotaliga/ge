@@ -1,8 +1,8 @@
 ---
-title: A pale thin layer blended in light over the dark is far brighter than the display's blend
+title: A pale thin layer blended in light over the dark is far too bright
 date: 2026-12-23
 scope: kits/brush/app/material_draw.cpp
-concepts: [mist, alpha-blend, display-space, under_blend, too-bright]
+concepts: [mist, alpha-blend, display-space, under-blend, too-bright]
 ---
 
 A strip of haze at 12 % over a night sky read 34 of 255 where the classic picture has 19. The haze's

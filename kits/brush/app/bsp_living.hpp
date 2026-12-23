@@ -88,7 +88,6 @@ void encode_bsp_living(const BspDraw& draw, const gpu::PipelineSet& pipelines,
 // The solid faces in encode_bsp's pass, over the depth drawn before them; leaves the groups its
 // own. `share`: those of one view alone (bsp_views.hpp), in place of `culled`.
 void draw_living_faces(const BspDraw& draw, const gpu::PipelineSet& pipelines,
-                       wgpu::RenderPassEncoder& pass, bool culled,
-                       const BspShare* share = nullptr);
+                       wgpu::RenderPassEncoder& pass, bool culled, const BspShare* share = nullptr);
 
 }  // namespace ge::brush::app

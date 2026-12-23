@@ -124,12 +124,12 @@ render::WaterViews water_views(const BspViews& views);
 // the map's visibility lets it see, its doors and figures left out, worked out once an eye, and of
 // those the ones inside the frame's planes, each frame: runs of the renderer's indices.
 struct BspShare {
-  const BspDraw* of = nullptr;    // the map `faces` were worked out in, and from where (m)
+  const BspDraw* of = nullptr;  // the map `faces` were worked out in, and from where (m)
   double eye[3] = {0, 0, 0};
-  std::vector<uint32_t> faces;    // the cull's chunks (bsp_cull.hpp)
+  std::vector<uint32_t> faces;  // the cull's chunks (bsp_cull.hpp)
   std::array<std::vector<std::array<uint32_t, 2>>, kKinds> runs;  // first index, count
-  uint32_t in_view = 0;           // chunks in this frame's runs
-  bool curved = false;            // a curved face among them
+  uint32_t in_view = 0;                                           // chunks in this frame's runs
+  bool curved = false;                                            // a curved face among them
 };
 // `share` for this frame, from `eye` (m) through `planes` (render/view.hpp's CameraMatrices).
 void share_of_view(const BspDraw& draw, BspShare& share, const double eye[3],

@@ -129,9 +129,8 @@ struct SetRun {
     }
     files += wrote;
     lines[i] = t.name + " " + (t.second ? std::string(classic::kSecondProgram) + "/" : "") +
-               folder + " " + std::to_string(t.width) + " " +
-               std::to_string(t.height) + " " + material_name(e.material) + " " +
-               (e.glows ? "glows" : "-") + " " + t.map;
+               folder + " " + std::to_string(t.width) + " " + std::to_string(t.height) + " " +
+               material_name(e.material) + " " + (e.glows ? "glows" : "-") + " " + t.map;
     rep.keep(item, std::to_string(wrote) + " " + lines[i]);
     failed = !(o.progress ? rep.item(item, error, &source, &e.albedo) : rep.item(item, error));
     return !failed;
