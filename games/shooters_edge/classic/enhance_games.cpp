@@ -16,7 +16,6 @@ namespace {
 // a switch whose thing is not at those spots (water, sky, flames) is checked by reading the game.
 constexpr GameReach kReach[] = {
     {"r_textures_upscale", "WWWW", ""},
-    {"r_upscaler", "WWWW", ""},  // the bake's, the same enhancer for every pack
     {"r_relief", "WWWW", ""},
     {"r_parallax", "WWWW", ""},
     {"r_glow", "WWWN",

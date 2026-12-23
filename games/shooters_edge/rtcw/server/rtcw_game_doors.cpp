@@ -373,10 +373,10 @@ bool rtcw_door_by_map(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const flo
   if (opens || lead.state == RtcwDoorState::kOpen) {
     use_lead(doors, ents, lead, from, level_ms);
   } else {
-    doors.heard.push_back({lead.entity,
-                           lead.state == RtcwDoorState::kOpening ? RtcwDoorNoise::kShutting
-                                                                 : RtcwDoorNoise::kOpening,
-                           lead.manner});
+    doors.heard.push_back(
+        {lead.entity,
+         lead.state == RtcwDoorState::kOpening ? RtcwDoorNoise::kShutting : RtcwDoorNoise::kOpening,
+         lead.manner});
     rtcw_door_blocked(doors, ents, lead.entity, level_ms);
   }
   return opens;

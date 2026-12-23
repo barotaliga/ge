@@ -156,6 +156,14 @@ TEST(a_suit_of_armour_walked_into_comes_down_on_who_stands_before_it) {
   CHECK(room.thing().s.frame == 39 && room.thing().r.linked);
 }
 
+TEST(a_marker_stands_on_the_floor_unless_it_hangs) {
+  Room room(R"("classname" "ai_marker" "targetname" "post" "origin" "200 0 70")");
+  CHECK(std::fabs(room.thing().r.origin.z - 24.125f) < 0.01f);
+  CHECK(room.r->game.sp[size_t(kThing)].origin[2] == room.thing().r.origin.z);
+  Room high(R"("classname" "ai_marker" "targetname" "post" "origin" "200 0 70" "spawnflags" "1")");
+  CHECK(high.thing().r.origin.z == 70);
+}
+
 TEST(a_tree_stands_at_its_own_size_with_its_trunk_in_the_way) {
   Room room(R"("classname" "misc_gamemodel" "origin" "100 0 0" "model" "models/tree.md3"
                "modelscale" "1.5" "trunk" "24" "spawnflags" "1")");

@@ -8,8 +8,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdio>
-#include <cstdlib>
 #include <span>
 
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
@@ -32,6 +30,7 @@ constexpr float kAtGun = 0.35f, kFought = 0.8f;
 constexpr float kCrouchedLift = 8, kChest = 0.4f, kInside = 4;
 constexpr float kWide = 16, kHeadWide = 7;  // the half width of a body, and of a head and a little
 constexpr float kClose = 300;               // nearer than this he does not wait for his aim
+constexpr float kScopeDares = 1.5f;         // times that: a scope takes too long to settle for less
 constexpr int32_t kSteady = 12;             // an aim spread as good as settled
 constexpr float kHideWithin = 420;          // units of way to a place out of sight
 constexpr float kDodgeWithin = 1.2f, kDodgeClear = 100;  // seconds, and units past him
@@ -148,14 +147,14 @@ sh::Vec3f rtcw_tester_eye(const gc::RtcwPlayerState& ps) {
 }
 
 RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t before,
-                              RtcwTesterManner manner, int32_t heeds) {
+                              RtcwTesterManner manner, int32_t heeds, int32_t spared) {
   const sh::Vec3f eye = rtcw_tester_eye(r.game.clients[size_t(slot)]);
   RtcwTesterFoe best;
   float least = kSees;
   for (int32_t i = 0; i < kRtcwGameClients; ++i) {
-    if (i == slot || !enemy(r, i)) continue;
+    if (i == slot || i == spared || !enemy(r, i)) continue;
     const float away = sh::length(chest(r, i) - eye);
-    if (manner != RtcwTesterManner::kLoud && i != heeds) {
+    if ((manner == RtcwTesterManner::kQuiet || manner == RtcwTesterManner::kWaits) && i != heeds) {
       const bool knows = r.campaign.moods[size_t(i)].enemy == slot;
       const bool minds = knows && manner == RtcwTesterManner::kQuiet;
       if (away > (minds ? kNotNoticed : kUponHim)) continue;
@@ -165,8 +164,11 @@ RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t befo
     if (i == before) counts *= kFought;
     if (away >= kSees || counts >= least) continue;
     const sh::Vec3f up = head(r, i), mid = chest(r, i);
-    const bool head_shows = clear(r, slot, eye, up, i);
-    if (!head_shows && !clear(r, slot, eye, mid, i)) continue;
+    bool head_shows = clear(r, slot, eye, up, i);
+    const bool chest_shows = clear(r, slot, eye, mid, i);
+    if (!head_shows && !chest_shows) continue;
+    // One round from a scoped gun is enough wherever it meets him: the easier mark.
+    if (chest_shows && rtcw_tester_scoped(r.game.clients[size_t(slot)].weapon)) head_shows = false;
     least = counts;
     best = {.slot = i, .head = head_shows, .aim = head_shows ? up : mid, .away = away};
   }
@@ -229,8 +231,13 @@ bool rtcw_tester_scoped(int32_t weapon) {
   return gun != nullptr && gun->scoped;
 }
 
+sh::Vec3f rtcw_tester_sway(const RtcwGameRules& r, const gc::RtcwPlayerState& ps) {
+  if (!rtcw_tester_scoped(ps.weapon)) return {};
+  return gc::rtcw_sp_sway({}, ps.aim_spread, r.game.level_time);
+}
+
 int32_t rtcw_tester_gun(const gc::RtcwPlayerState& ps, float away, RtcwTesterManner manner,
-                        int32_t stands, bool comes) {
+                        int32_t stands, bool still, bool comes) {
   const bool rocket = ps.weapon == gc::kRtcwWeaponPanzerfaust;
   if (stands >= kGiant && away > (rocket ? kBlastStill : kBlast) &&
       loaded(ps, gc::kRtcwWeaponPanzerfaust))
@@ -249,7 +256,7 @@ int32_t rtcw_tester_gun(const gc::RtcwPlayerState& ps, float away, RtcwTesterMan
     first = kSoftFarGuns;
   for (const std::span<const int32_t> some : {first, guns})
     for (const int32_t gun : some)
-      if (loaded(ps, gun)) return gun;
+      if (loaded(ps, gun) && (still || !rtcw_tester_scoped(gun))) return gun;
   return gc::kRtcwWeaponKnife;
 }
 
@@ -267,44 +274,35 @@ bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFo
                         sh::Vec3f view) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const bool knife = ps.weapon == gc::kRtcwWeaponKnife;
-  const gc::RtcwGun* gun = gc::rtcw_sp_gun(ps.weapon);
-  const bool scoped = gun != nullptr && gun->scoped;
-  // Through a scope the round goes where he sees it sway to.
-  const sh::Vec3f looks = scoped ? gc::rtcw_sp_sway(view, ps.aim_spread, r.game.level_time) : view;
-  const sh::Vec3f eye = rtcw_tester_eye(ps), along = sh::angle_vectors(looks).forward;
+  const sh::Vec3f eye = rtcw_tester_eye(ps),
+                  along = sh::angle_vectors(view + rtcw_tester_sway(r, ps)).forward;
   const RtcwTrace shot = ge::gen3::space_trace(r.space, r.game.ents.data(), eye, {}, {},
                                                eye + along * (knife ? kKnifeReach : kSees * 2),
                                                slot, gc::rtcw_mask_shot(true));
   if (shot.entity != foe.slot) return false;
-  if (scoped) return true;
+  const gc::RtcwGun* gun = gc::rtcw_sp_gun(ps.weapon);
   if (knife || gun == nullptr || foe.away < kClose || ps.aim_spread < kSteady) return true;
   const float strays =
       float(gun->stray) * gc::rtcw_sp_shake(ps.weapon, ps.aim_spread) * foe.away / kStrayAt;
-  return strays < (foe.head ? kHeadWide : kWide);
+  return strays < (foe.head ? kHeadWide : kWide) * (gun->scoped ? kScopeDares : 1);
 }
 
-bool rtcw_tester_spins(const RtcwGameRules& r, int32_t slot, int32_t who) {
-  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
-  if (who < 0 || ps.weapon != gc::kRtcwWeaponVenom) return false;
-  const gc::RtcwPlayerState& his = r.game.clients[size_t(who)];
-  const sh::Vec3f to{his.origin[0] - ps.origin[0], his.origin[1] - ps.origin[1],
-                     his.origin[2] - ps.origin[2]};
-  return his.stats[gc::kRtcwStatMaxHealth] >= kStout && his.stats[gc::kRtcwStatHealth] > 0 &&
-         sh::length(to) < (brawls(r, who) ? kComesFrom : kFar);
-}
-
-int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at) {
+int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at, int32_t spared) {
   const sh::Vec3f eye = rtcw_tester_eye(r.game.clients[size_t(slot)]);
   float nearest = kSees;
   int32_t found = -1;
   const auto look = [&](int32_t entity) {
     const RtcwSpEntity& e = r.game.sp[size_t(entity)];
-    if (e.target.empty()) return;
+    if (entity == spared || e.target.empty()) return;
     const bool walled = std::any_of(r.breaks.all.begin(), r.breaks.all.end(), [&](const auto& b) {
       return b.state == RtcwBreakState::kWhole && b.tough &&
              r.game.sp[size_t(b.entity)].target_name == e.target;
     });
-    if (!walled) return;
+    // A bar across a door: once broken, the door is no longer locked.
+    const bool barred = std::ranges::any_of(r.game.sp, [&](const RtcwSpEntity& lock) {
+      return lock.class_name == "target_lock" && lock.target_name == e.target;
+    });
+    if (!walled && !barred) return;
     const auto& box = r.game.ents[size_t(entity)].r;
     const sh::Vec3f middle = (box.absmin + box.absmax) * 0.5f;
     const float away = sh::length(middle - eye);
@@ -319,6 +317,16 @@ int32_t rtcw_tester_charge(const RtcwGameRules& r, int32_t slot, sh::Vec3f& at) 
     if (b.state == RtcwBreakState::kWhole && !b.tough && b.by == RtcwBreakBy::kAnything)
       look(b.entity);
   return found;
+}
+
+bool rtcw_tester_spins(const RtcwGameRules& r, int32_t slot, int32_t who) {
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  if (who < 0 || ps.weapon != gc::kRtcwWeaponVenom) return false;
+  const gc::RtcwPlayerState& his = r.game.clients[size_t(who)];
+  const sh::Vec3f to{his.origin[0] - ps.origin[0], his.origin[1] - ps.origin[1],
+                     his.origin[2] - ps.origin[2]};
+  return his.stats[gc::kRtcwStatMaxHealth] >= kStout && his.stats[gc::kRtcwStatHealth] > 0 &&
+         sh::length(to) < (brawls(r, who) ? kComesFrom : kFar);
 }
 
 sh::Vec3f rtcw_tester_dodges(const RtcwGameRules& r, int32_t slot) {
@@ -387,17 +395,12 @@ bool rtcw_tester_hides(const RtcwGameRules& r, RtcwTester& t, int32_t slot) {
   const int32_t now = r.game.level_time;
   const bool empty = rtcw_tester_empty(ps);
   const int32_t health = ps.stats[gc::kRtcwStatHealth];
-  if (health < t.health) t.hit_at = now;
-  t.health = health;
   if (t.hides) {
     // There, and seen all the same: they came after him.
     const float(&o)[3] = ps.origin;
     const bool there =
         sh::length(sh::Vec3f{o[0], o[1], 0} - sh::Vec3f{t.hide_at.x, t.hide_at.y, 0}) < kThere;
     const bool found = there && t.enemy >= 0 && !empty;
-    if (getenv("HD"))
-      std::printf("%d hides at %.0f %.0f there %d enemy %d until %d upon %zu\n", now, double(o[0]),
-                  double(o[1]), there, t.enemy, t.hide_until, upon_him(r, slot).size());
     if (now < t.hide_until && !found && upon_him(r, slot).empty()) return true;
     t.hides = false;
     t.hide_again_at = now + (hosed(r, slot) ? kHosedAgainMs : kHideAgainMs);
@@ -411,14 +414,6 @@ bool rtcw_tester_hides(const RtcwGameRules& r, RtcwTester& t, int32_t slot) {
   const std::vector<sh::Vec3f> eyes = rtcw_tester_watchers(r, slot);
   const std::vector<RtcwWayPoint> way = rtcw_way_cover(r, t.ways, slot, eyes, kHideWithin);
   t.hide_again_at = now + 1000;
-  if (getenv("HD")) {
-    std::printf("%d cover from %zu eyes way %zu", now, eyes.size(), way.size());
-    for (auto& e : eyes) std::printf(" (%.0f %.0f %.0f)", double(e.x), double(e.y), double(e.z));
-    if (!way.empty())
-      std::printf(" to %.0f %.0f %.0f", double(way.back().at.x), double(way.back().at.y),
-                  double(way.back().at.z));
-    std::puts("");
-  }
   if (way.empty()) return false;
   t.hides = true;
   t.hide_at = way.back().at;

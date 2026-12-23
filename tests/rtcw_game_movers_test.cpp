@@ -5,6 +5,7 @@
 // ge:keywords test rtcw mover crushed model2 modelscale door-sound locked quiet kicked
 // ge:skill shooter testing
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -28,7 +29,8 @@ namespace {
 // with a model has the box of that number.
 class Yard {
  public:
-  explicit Yard(const std::vector<std::string>& things, const std::string& script = {}) {
+  explicit Yard(const std::vector<std::string>& things, const std::string& script = {},
+                bool match = false) {
     br::BrushWorld world;
     world.models.resize(3);
     const float floor[2][3] = {{-2000, -2000, -32}, {2000, 2000, 0}};
@@ -46,6 +48,10 @@ class Yard {
     CHECK_MSG(br::read_bsp(bytes, &map_, &why), why);
     tracer_ = std::make_unique<br::BrushTracer>(map_);
     r->set.max_clients = 2;
+    if (match) {
+      r->set.release = ge::classic::RtcwRelease::kMulti;
+      r->set.game_type = ge::classic::kRtcwGameObjective;
+    }
     r->set.entity_script = script;
     CHECK_MSG(sv::rtcw_rules_start(*r, text, sv::rtcw_brush_collide(*tracer_), now_, 5), r->fault);
     CHECK(sv::rtcw_rules_connect(*r, 0, "\\name\\BJ", true).empty());
@@ -102,6 +108,19 @@ TEST(a_mover_shows_the_model_the_light_and_the_size_its_map_gives_it) {
   CHECK(s.density == sv::kRtcwMoverScaled && s.angles2[0] == 1.5f && s.angles2[2] == 1.5f);
   CHECK(s.constant_light == (255 | 127 << 8 | 10 << 24));
   CHECK(y.thing(2).s.model2 == 0 && y.thing(2).s.density == 0 && y.thing(2).s.constant_light == 0);
+}
+
+TEST(a_match_names_the_files_its_clients_play) {
+  Yard y({R"("classname" "func_door" "model" "*1" "origin" "0 300 60" "type" "3" "angle" "0")",
+          R"("classname" "trigger_hurt" "model" "*1" "origin" "0 600 60")",
+          R"("classname" "trigger_hurt" "model" "*1" "origin" "0 800 60"
+             "sound" "sound/multiplayer/hurt_barbwire.wav")"},
+         {}, true);
+  for (const char* file :
+       {"sound/movers/doors/door3_open.wav", "sound/movers/doors/door3_endcq.wav",
+        "sound/world/electro.wav", "sound/multiplayer/hurt_barbwire.wav"})
+    CHECK_MSG(std::ranges::find(y.r->texts, file) != y.r->texts.end(), file);
+  CHECK(std::ranges::find(y.r->texts, "door3_open") == y.r->texts.end());
 }
 
 TEST(a_door_says_when_it_sets_out_and_comes_to_its_end) {

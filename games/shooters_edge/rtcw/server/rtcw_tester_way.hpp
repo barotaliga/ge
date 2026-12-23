@@ -32,6 +32,7 @@
 #include <map>
 #include <span>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "shooter/vec.hpp"
@@ -40,12 +41,24 @@
 namespace shooters_edge::server {
 
 // How the player gets to a place from the one before.
-enum class RtcwGait : uint8_t { kWalk, kCrouch, kJump, kFall, kClimb, kDescend, kLeap, kSwim };
+enum class RtcwGait : uint8_t {
+  kWalk,
+  kCrouch,
+  kJump,
+  kFall,
+  kClimb,
+  kDescend,
+  kSwim,
+  kLeap,
+  kStride
+};
 
 struct RtcwWayPoint {
   sh::Vec3f at;  // his origin, standing there
   RtcwGait gait = RtcwGait::kWalk;
   bool brink = false;  // it goes deep down beside him there
+  bool exact = false;  // a step aside there sets a thing off: he goes slowly, to the very place
+  sh::Vec3f in;        // up or down a ladder: into its face
 };
 
 // A place's way out: the place it leads to, how, and its cost in units.
@@ -53,10 +66,12 @@ struct RtcwWayOut {
   int32_t to = 0;
   float cost = 0;
   RtcwGait gait = RtcwGait::kWalk;
+  sh::Vec3f in;  // into the ladder's face
 };
 struct RtcwStand {
   sh::Vec3f at;
   bool felt = false;   // its ways out are known
+  bool shaky = false;  // what he stood on there may be gone: its height is taken anew
   bool steep = false;  // too steep to stand on: he slides on down
   bool brink = false;  // and one goes deep down
   bool wet = false;    // he floats at the top of water
@@ -70,8 +85,11 @@ struct RtcwWays {
   int32_t felt = 0;                    // places felt out so far
   int32_t most = 400'000;              // places one asking may look at
   std::map<int32_t, sh::Vec3f> stops;  // what shuts a way off, by entity, and where he last met it
-  std::vector<int32_t> doubted;        // places something of the level that may move has to do with
-  int32_t doubted_at = 0;              // level ms they were last felt out anew
+  std::vector<std::pair<sh::Vec3f, sh::Vec3f>> plates;  // what a step on it sets off, by its box
+  std::vector<int32_t> doubted;  // places something of the level that may move has to do with
+  int32_t doubted_at = 0;        // level ms they were last felt out anew
+  // How each entity stood (its box's foot, its angles) when last felt out against.
+  std::vector<std::pair<sh::Vec3f, sh::Vec3f>> stood;
 };
 
 // The way of the player in `slot` from where he is to a place whose box meets `lo`..`hi`, and
@@ -94,9 +112,9 @@ bool rtcw_way_breaks(const RtcwGameRules& r, int32_t entity);
 std::vector<RtcwWayPoint> rtcw_way_cover(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
                                          std::span<const sh::Vec3f> eyes, float most);
 // The way to the nearest place that sees `mark` (a point of `entity`) from at least `clear` units
-// off.
+// off, and `most` at the most.
 std::vector<RtcwWayPoint> rtcw_way_sight(const RtcwGameRules& r, RtcwWays& ways, int32_t slot,
-                                         sh::Vec3f mark, int32_t entity, float clear);
+                                         sh::Vec3f mark, int32_t entity, float clear, float most);
 // The leaf of `door`'s doorway that the player gets open: itself when it is not locked, else one of
 // its team that is not (a lock may name one leaf of two); nullptr when none is.
 const RtcwDoorPart* rtcw_way_leaf(const RtcwGameRules& r, const RtcwDoorPart& door);

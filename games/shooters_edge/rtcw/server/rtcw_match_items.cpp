@@ -123,7 +123,8 @@ bool objective_taken(RtcwGameRules& r, const RtcwItemOut& item, int32_t slot) {
   return false;
 }
 
-// The one who threw a pack scores as teammates of other classes take them.
+// The one who threw a pack scores as teammates of other classes take them: for the first one, and
+// then for every so many more.
 void giver_thanked(RtcwGameRules& r, const RtcwItemOut& item, int32_t slot) {
   if (item.by < 0 || item.by >= int32_t(r.seats.size()) || !is_pack(item.item)) return;
   RtcwMatchPlayer& giver = r.match.players[size_t(item.by)];
@@ -133,7 +134,7 @@ void giver_thanked(RtcwGameRules& r, const RtcwItemOut& item, int32_t slot) {
       r.match.players[size_t(slot)].play_as == gives)
     return;
   constexpr int32_t kHealthPacks = 4, kAmmoPacks = 3;
-  if (++giver.packs % (health ? kHealthPacks : kAmmoPacks) == 0) rtcw_match_score(r, item.by, 1);
+  if (giver.packs++ % (health ? kHealthPacks : kAmmoPacks) == 0) rtcw_match_score(r, item.by, 1);
 }
 
 }  // namespace

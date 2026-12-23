@@ -3,8 +3,9 @@
 // port (`sv_tvport`) and passed on by a TV node. The original records one player's view only; this
 // holds everyone's, and any player's can be taken from it.
 //
-// The stream is the kit's (gen3/tv.hpp) over the multiplayer release's end game, with nothing of
-// this game's in it but the records and the seats. What this file says of the game:
+// The stream and the way a match is read off its rules are the kit's (gen3/serve_tv.hpp) over the
+// multiplayer release's end game, with nothing of this game's in it but the records and the seats.
+// What this file says of the game:
 //
 // - **The match as it stands** is read through the calls the served match answers the kit with
 //   (rtcw_serve.hpp's `rules_*`): the seats taken, what each player is, the entities linked and who
@@ -19,15 +20,12 @@
 //
 // ge:summary A Return to Castle Wolfenstein match recorded and broadcast whole: the server's hooks
 // ge:keywords rtcw tv broadcast multi-view server-record watch-hooks keyframe frame player-view
-// ge:keywords rtcw_tv_hooks rtcw_tv_look rtcwtvstate commands-track button-names weapon-names
+// ge:keywords rtcw_tv_watch_hooks rtcwservetv rtcwtvstate commands-track button-names weapon-names
 // ge:skill net replay gen3
 // ge:test tests/rtcw_tv_test.cpp
 #pragma once
 
-#include <cstdint>
-#include <vector>
-
-#include "gen3/tv.hpp"
+#include "gen3/serve_tv.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/rtcw/net/rtcw_net.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
@@ -37,20 +35,7 @@ namespace shooters_edge::net {
 
 using RtcwTvState = ge::gen3::TvState<RtcwMpEndGame>;
 
-// One server's broadcast: the match as it was last told.
-struct RtcwTv {
-  RtcwTvState told, next;
-  bool on = false;
-};
-
-// The match as `serve` has it now, over `out`; the lines are left empty.
-void rtcw_tv_look(RtcwMpServe& serve, RtcwTvState& out);
-// What the last step changed, appended to `out`; nothing before the first keyframe.
-void rtcw_tv_frame(RtcwTv& tv, RtcwMpServe& serve, std::vector<uint8_t>& out);
-// The match whole, appended to `out`; the first one starts the broadcast.
-void rtcw_tv_keyframe(RtcwTv& tv, RtcwMpServe& serve, std::vector<uint8_t>& out);
-// What `player` is shown now, as a watcher of the broadcast is given it.
-void rtcw_tv_player_view(RtcwMpServe& serve, int player, std::vector<uint8_t>& out);
+using RtcwServeTv = ge::gen3::ServeTv<RtcwMpEndGame>;
 
 // The part of the server's table that needs no server: a recording watched again, and the names
 // of the buttons and weapons in it.
