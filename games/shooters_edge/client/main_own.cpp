@@ -68,6 +68,7 @@
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/download_box.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -428,9 +429,12 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   voice.draw(overlay, w, h);  // cr_awards' medal (remix_medals.hpp)
   cl::draw_screens_page(game_cvars.screens, overlay, t, w, h);
   cl::draw_cinematic(overlay, listen.film, w, h);
-  game_menu.draw(overlay, w, h, t);
+  // A save waiting for its picture: this frame is it, with the menu and the console left out.
+  const bool moment = r.save_shot.wants(!movie && !cl::busy(loader), wall);
+  if (!moment) game_menu.draw(overlay, w, h, t);
   con_view.frame(wall);
-  cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+  cl::draw_console_shown(moment || gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
+  cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
   cl::draw_loading(overlay, loader, listen, game_menu.art(), w, h, t, &game_cvars.screens);
   wgpu::TextureView target = acquire_frame();
   if (!target) return kNextFrame;
@@ -443,6 +447,8 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   ge::render::speeds_frame(r.early.speeds_watch, r.early.speeds, cl::world_stats(*world), wall,
                            console);  // r_speeds
   shot_copy.frame(*device, cl::shown_target(r.late.frame_gen.get(), surface), shots, console);
+  r.save_copy.frame(*device, cl::shown_target(r.late.frame_gen.get(), surface), r.save_shot,
+                    console);
   present_frame();
   ++presented;
   if (const int asked = std::exchange(render_words.refresh_asked, 0); asked > 0)

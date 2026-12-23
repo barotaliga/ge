@@ -92,9 +92,13 @@ struct RtcwTesterHurts {
 // The way through the campaign's level `map`; empty when none is written down.
 std::span<const RtcwTesterStep> rtcw_tester_plan(std::string_view map);
 
-// A thing he gave up on, and the level ms he did.
+// A thing he gave up on, the level ms he did, and where he stood; `tried` when he was long about
+// it, not when it was only too far off.
 struct RtcwTesterGivenUp {
   int32_t entity = -1, at = 0;
+  sh::Vec3f from;
+  bool tried = true;
+  int32_t lasts = 30'000;  // ms he thinks no more of it
 };
 
 struct RtcwTester {
@@ -120,29 +124,30 @@ struct RtcwTester {
   int32_t enemy_left = 0;                 // his health
   int32_t fought = -1, seen_at = 0;       // whom he fought last, and the level ms he last saw him
   int32_t hurt_him_at = 0;                // level ms he was last hurt, or first seen
+  int32_t vain_since = 0;                 // level ms his fighting last did or cost anything
   int32_t spares = -1, spares_until = 0;  // whom his fire does nothing to, let be till then
   int32_t health = 0;                     // his own, a think ago
+  int32_t hit_at = 0;                     // level ms he last lost some of it
+  int32_t breathed_at = 0;                // level ms his head was last out of the water
   int32_t opened = -1;                    // the door he had opened, till it stands open
   // Out of the enemies' sight: where, until when, and when he may hide again.
-  bool hides = false;
   sh::Vec3f hide_at;
   int32_t hide_until = 0, hide_again_at = 0;
   // No way on: the charge he goes to set off, from where, and until when.
   int32_t charge = -1, charge_until = 0;
-  bool shot_charge = false;
   int32_t dud = -1,
           dud_until = 0;  // the one his fire did not bring down, and till when he lets it be
   sh::Vec3f charge_at, charge_from;
   // Before a gap: he steps back for a run, then runs.
-  int32_t backs_since = -1;  // level ms he began to step back; -1 not
-  bool runs = false;
-  int32_t barred = -1;                    // the entity in his way
-  float side = 1;                         // which way he steps aside, 1 the right
-  bool pressed = false;                   // the use key was down in his last command
-  int32_t shots = 0;                      // commands with the trigger down
-  int32_t used = -1;                      // the thing his last press of the use key met
-  int32_t goal_pressed_ms = -1;           // when he last pressed the switch his step is to use
-  int32_t hunted = -1;                    // whom he hunts: a client slot
+  int32_t backs_since = -1;      // level ms he began to step back; -1 not
+  int32_t barred = -1;           // the entity in his way
+  int32_t barred_since = 0;      // level ms; a shut door that long has its switch elsewhere
+  int32_t barred_at = 0;         // level ms a shut door last did
+  float side = -90;              // which way he steps to get loose, degrees from his view
+  int32_t shots = 0;             // commands with the trigger down
+  int32_t used = -1;             // the thing his last press of the use key met
+  int32_t goal_pressed_ms = -1;  // when he last pressed the switch his step is to use
+  int32_t hunted = -1;           // whom he hunts: a client slot
   int32_t quarry = -1, quarry_since = 0;  // the last he set out after, and since when
   int32_t tries = -1;                     // the switch he tries, the step being shut off
   int32_t tried_at = 0;                   // level ms he last pressed one
@@ -152,10 +157,8 @@ struct RtcwTester {
   std::vector<RtcwTesterHurts> hurts;     // the places that hurt now and then
   int32_t held_since = -1;                // level ms he has stood before one till it stops; -1 not
   int32_t waits_until = 0;                // level ms he stands still till, by whoever runs him
-  bool checked = false;                   // the plan's names were looked up
-  RtcwTesterManner manner = RtcwTesterManner::kLoud;  // how he goes about it, by the plan
-  bool cut = false;                                   // he asked for the scene to end
-  int32_t watched_since = 0;                          // level ms he last watched none
+  int32_t cut_again = 0;                  // when he next asks for a scene to end
+  int32_t watched_since = 0;              // level ms he last watched none
   // How long the scene of a camera's name runs, in ms; 0 when there is none of that name.
   std::function<int32_t(std::string_view)> scene_ms;
   int32_t scene_ends_at = 0;  // level ms its camera is at its end
@@ -164,6 +167,13 @@ struct RtcwTester {
   std::vector<int32_t> step_ms;  // level ms each step was done at
   std::string fault;
   ge::core::Rng dice = ge::core::make_rng(1);
+  // The small ones together, so they leave no gaps.
+  bool hides = false;        // he is out of the enemies' sight, or on his way there
+  bool shot_charge = false;  // he has fired at `charge`
+  bool runs = false;         // he runs at a gap, having stepped back
+  bool pressed = false;      // the use key was down in his last command
+  bool checked = false;      // the plan's names were looked up
+  RtcwTesterManner manner = RtcwTesterManner::kLoud;  // how he goes about it, by the plan
 };
 
 // What the server sent the player since last asked (`r.out`, emptied), answered as his client does:

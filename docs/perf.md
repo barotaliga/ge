@@ -1161,9 +1161,22 @@ that a slime pool fills, the median frame and the liquid's own GPU time in it, m
 | The pool from its walk | 5.69, 5.67 | 3.99, 4.00 (-30%) | 2.95, 2.94 | 1.51, 1.50 |
 | The same pool, turned round | 5.96, 5.94 | 5.29, 5.11 (-13%) | 3.28, 3.30 | 2.66, 2.65 |
 
-That GPU is faster with the acid where the software one is slower. demo2, which hardly shows any slime,
-plays at 252 frames a second against 255.5, its slowest hundredth at 138 against 136; the field's steps
-take 0.003 ms a frame there on average.
+That GPU is faster with the acid where the software one is slower. Quake's demo2, which hardly shows
+any slime, plays at 252 frames a second against 255.5, its slowest hundredth at 138 against 136; the
+field's steps take 0.003 ms a frame there on average.
+
+A pool that is not on the screen takes no step of the field, one over 8 m away or a late frame takes
+wide steps, and no frame takes more than three. A recording played flat out shows it most: Quake II's
+demo2 moves 0.1 s a frame, so before this every frame with a liquid in it took twelve steps. The same
+machine, 1280x720, `r_quality 5`, two rounds of each build in turn:
+
+| demo2 | Before | Now |
+| --- | --- | --- |
+| Frames a second | 497.0, 499.5 | 563.4, 561.5 (+13%) |
+| The frame's GPU time, median | 1.568, 1.564 ms | 1.317, 1.318 ms |
+| The field's steps, a frame on average | 0.240, 0.238 ms | 0.036, 0.037 ms |
+
+Three stills of e1m1's pools are the same to the bit.
 
 ## The living crust
 

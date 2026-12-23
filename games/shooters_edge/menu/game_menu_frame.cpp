@@ -339,6 +339,21 @@ void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
                                       {width, height, t, in_level_, false});
 }
 
+void GameMenu::draw_save_picture(ui::DrawList& list, int width, int height) const {
+  const ui::Item* row = main_.focused();
+  if (row == nullptr || row->picture == nullptr) return;
+  const ge::console::Cvar* mode = con_ != nullptr ? con_->cvars().find("vid_classic") : nullptr;
+  if (mode != nullptr && mode->value != "0") return;  // the page as the game first drew it
+  const ui::Image& picture = *row->picture;
+  ui::Box b;
+  b.rect = save_picture_box(hits_, picture, width, height);
+  if (b.rect.w <= 0) return;
+  b.image = &picture;
+  b.uv = {0, 0, static_cast<float>(picture.width), static_cast<float>(picture.height)};
+  b.feather = 0;
+  list.box(b);
+}
+
 void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
   problems_.clear();
   if (!open_) return;
@@ -422,6 +437,7 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
           swatches_ = {};
           if (figure_box_.w > 0) draw_figure(list);
         }
+        draw_save_picture(list, width, height);
         return;
       }
     }
@@ -436,6 +452,7 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
     }
     draw_classic(list, main_, art_, l, t, setup);
     if (setup) draw_figure(list);
+    draw_save_picture(list, width, height);
     return;
   }
   ui::Menu& m = main_;

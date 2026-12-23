@@ -69,6 +69,7 @@
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_sound.hpp"
+#include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/gpu_busy.hpp"
 #include "shooters_edge/client/picture_files.hpp"
@@ -76,6 +77,7 @@
 #include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/window_frame_gen.hpp"
 #include "shooters_edge/client/world_extras.hpp"
+#include "shooters_edge/client/world_living.hpp"
 #include "shooters_edge/client/world_materials.hpp"
 #include "shooters_edge/client/world_tele_view.hpp"
 #include "viewmodel/light.hpp"
@@ -135,6 +137,7 @@ struct WorldDraw {
   std::unique_ptr<ModelMemo> models_memo;  // the files the models were read from, kept
   size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;
+  Living living;    // the map's living light being worked out (r_living), from `scene`
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
   // The far land's mesh being built beside the load (WorldRead's, handed on), until finish_world
   // takes it for `far_later`'s land.
@@ -231,8 +234,9 @@ struct WorldDraw {
   double trails_at = 0;
   // Each texture's colour, as the first round to strike it found it (world_draw_strikes.cpp).
   std::unordered_map<uint32_t, std::array<float, 3>> strike_walls;
-  gr::Haze haze;                                // the hot air behind a nail or a rocket (r_trails)
-  std::vector<Placed> kept_models;              // this frame's models less those the player hides
+  gr::Haze haze;                    // the hot air behind a nail or a rocket (r_trails)
+  std::vector<Placed> stood;        // scratch: the models drawn and the player's own (r_living)
+  std::vector<Placed> kept_models;  // this frame's models less those the player hides
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
@@ -267,6 +271,7 @@ struct WorldDraw {
   // How much of each map light (Scene::lights) the gun saw last frame, 0..1, -1 not asked
   // (world_held.cpp's sight), and the frame's time it was asked at.
   std::vector<float> held_sight;
+  FiguresLiving::Kept held_living;  // its light under r_living
   double held_sight_t = -1;
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
   ge::audio::Synth* liquid_synth = nullptr;  // hear_liquids's (null: the rooms' own)
@@ -320,6 +325,7 @@ struct WorldRead {
   ge::brush::LightProbe probe;
   ge::render::TracePack trace;  // the map's faces for r_raytrace's rays (world_rays.hpp)
   MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)
+  std::optional<ge::brush::MaterialLights> lights;  // what they say of its light (r_living)
   ModelsRead models;
   std::filesystem::path models_cache;  // the models' enhanced cache (ModelLoad::cache), or empty
   const ge::classic::OwnFigure* own_figure = nullptr;    // ModelLoad::own_figure

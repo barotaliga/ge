@@ -41,4 +41,7 @@ TEST(a_download_is_told_once_enough_of_it_came) {
   shown.for_s = 2;  // 20 KB a second: 6 s for all, a third of it come
   w = client::download_words(shown);
   CHECK(w.left == "4 sec" && w.rate == "20 KB/Sec");
+  shown.held = 30720;  // 30 KB of it kept from last time: the pace is what came since
+  w = client::download_words(shown);
+  CHECK(w.copied == "(40 KB of 120 KB copied)" && w.rate == "5 KB/Sec");
 }

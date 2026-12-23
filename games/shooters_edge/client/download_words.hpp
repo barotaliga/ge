@@ -9,6 +9,9 @@
 // - `copied`: `(400 KB of 1.20 MB copied)`, without `of` while the size is untold.
 // - `rate`: `25 KB/Sec`; "" until 4 KB came over a whole second.
 //
+// The rate and the time left go by what came since the download started: bytes kept from one cut
+// short (`JoinShown::held`) count in the share and the bytes come only.
+//
 // Sizes are told in whole bytes and KB, and in MB and GB with two decimals, each unit from just
 // above the one before (1024 bytes are still `1024 bytes`).
 //
