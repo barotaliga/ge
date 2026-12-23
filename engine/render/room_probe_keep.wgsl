@@ -20,8 +20,7 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VertexOut {
   return out;
 }
 
-@fragment
-fn fs_main(in: VertexOut) -> @location(0) vec4f {
+fn kept(in: VertexOut) -> vec4f {
   let px = vec2i(in.position.xy);
   let z = textureLoad(depth, px, 0);
   let c = textureLoad(drawn, px, 0);
@@ -32,4 +31,18 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     dist = length(w.xyz / w.w);
   }
   return vec4f(c.rgb, dist);
+}
+
+@fragment
+fn fs_main(in: VertexOut) -> @location(0) vec4f {
+  return kept(in);
+}
+
+// A room that stands still keeps its sky too, far off: what a pane there mirrors past the world.
+const kFarOff = 2000.0;  // room_probe.hpp's kRoomProbeFar
+
+@fragment
+fn fs_still(in: VertexOut) -> @location(0) vec4f {
+  let c = kept(in);
+  return vec4f(c.rgb, select(kFarOff, c.a, c.a > 0.0));
 }
