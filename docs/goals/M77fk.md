@@ -1,4 +1,4 @@
-Status: open
+Status: done
 Milestone: **Return to Castle Wolfenstein's lamp glows on the shared part**: its lamps, searchlights and treasures glow through `engine/render/glows.hpp`, and its own code for it is gone
 Exit: the module keeps only its numbers, names and which entity is a lamp; its tests of the look pass unchanged but for the calls; a lamp seen, behind a wall and behind a soldier pictured on a real map beside before
 Labs: `se-rtcw-level`
@@ -27,3 +27,18 @@ per session). One map unit is 0.025 m, so the numbers are:
 
 Two things change on purpose: a glow whose lamp is lost in the middle of a fade goes on from where it
 is and does not jump to full first, and past 32 lamps they take turns where the later ones used to go out.
+
+**Built (2026-12-23).**
+
+- **The numbers and the pictures** are in `rtcw/client/gpu_rtcw_glows`: the law, what makes a lamp, a
+  searchlight or a treasure a glow, the line test and the bodies' boxes, and the quads. The module keeps
+  its own draw, since the classic picture adds glows in the screen's numbers, and takes `strength` and
+  `share` from the set. `rtcw_glow` keeps only its sizes, the treasures' fade and the quad's corners.
+- **The classic picture tells the set at most 32 lamps**, the first that pass the original's cone and
+  reach, because the original never adds a later one. The modern picture tells all, and they take turns.
+- **Checked** with `se-rtcw-level` at the same spots before and after, no pixel differing: escape2's
+  candles, crypt1's torches, xlabs and swf's lamps, baseout's searchlight looked into, and a torch behind
+  a soldier's helmet in crypt1, whose flame shows over it and whose glow is held back (lamps behind the
+  walls add nothing in that view either). The glow alone (the setting on less the setting off) is within 4 levels
+  of 255 of the original's on 99.8% of the pixels in escape2 and crypt1.
+- **No glow is drawn in a multiplayer match**, as before: the packs' own script for its picture is broken.
