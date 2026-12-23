@@ -3,13 +3,15 @@
 // ground. Named views: the craters close up, a square a surface and round, once all is still; one
 // nail's life from 10 ms to 2 s on each surface; a shotgun's spread and a nailgun's stream from
 // where a player stands; the furrow at a graze; the same hits under water; the molten marks of the
-// energy rounds as they cool. Measured: the two passes' GPU time with the ring full, and with a
-// shotgun's spread in the air. It fails on a GPU error or a pipeline made after the load. Without
-// an adapter it notes that, with grey cards.
+// energy rounds as they cool; a saw's blade held to metal, stone and wood. Measured: how even the
+// saw's stream is from frame to frame and how much of the picture it burns white; the two passes'
+// GPU time with the ring full, and with a shotgun's spread in the air. It fails on a GPU error or a
+// pipeline made after the load. Without an adapter it notes that, with grey cards.
 //
 // ge:summary Lab: rounds striking each surface: craters close up, a hit's life, spread, graze, cost
 // ge:keywords lab gpu strikes strike hit crater nail pellet shotgun nailgun plasma rail graze
-// ge:keywords furrow underwater wet stone metal wood dirt tile sand picture cost
+// ge:keywords saw blade held steady furrow underwater wet stone metal wood dirt tile sand picture
+// ge:keywords cost
 // ge:skill render labs
 // ge:test tests/render_strike_test.cpp
 #include <algorithm>
@@ -127,6 +129,40 @@ std::vector<gr::Strike> spread(const Face& f, const char* round, int n, double r
   return out;
 }
 
+// A blade held to `f` for `held_s`, ten strikes a second, its teeth going `way`; `sweep` m/s it
+// moves along.
+std::vector<gr::Strike> sawn(const Face& f, const double (&way)[3], double held_s,
+                             double sweep = 0) {
+  std::vector<gr::Strike> out;
+  for (int i = 0; i * 0.1 < held_s; ++i) {
+    Shot o;
+    // No hand is still: a centimetre to and fro.
+    o.x = 0.01 * ((i * 7) % 3 - 1) + sweep * 0.1 * i;
+    o.y = 0.01 * ((i * 5) % 3 - 1);
+    gr::Strike s = aim(f, "round.saw", o, 300 + static_cast<uint32_t>(i), 0.1 * i);
+    double n = 0, l = 0;
+    for (int k = 0; k < 3; ++k) n += way[k] * s.normal[k];
+    for (int k = 0; k < 3; ++k) s.dir[k] = way[k] - n * s.normal[k];
+    for (const double d : s.dir) l += d * d;
+    for (double& d : s.dir) d /= std::sqrt(l);
+    out.push_back(s);
+  }
+  return out;
+}
+
+// The mean of a picture, 0..255, and the share of it burnt white.
+std::array<double, 2> burnt(const gl::Picture& p) {
+  double sum = 0, white = 0;
+  const size_t n = p.rgba.size() / 4;
+  for (size_t i = 0; i < n; ++i) {
+    const uint8_t* c = &p.rgba[4 * i];
+    sum += (c[0] + c[1] + c[2]) / 3.0;
+    white += std::min({c[0], c[1], c[2]}) >= 250 ? 1 : 0;
+  }
+  const double all = static_cast<double>(std::max<size_t>(n, 1));
+  return {sum / all, white / all};
+}
+
 void run(gl::Lab& lab) {
   const auto w = static_cast<uint32_t>(lab.arg_num("width"));
   const auto h = static_cast<uint32_t>(lab.arg_num("height"));
@@ -140,8 +176,8 @@ void run(gl::Lab& lab) {
       lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
-    placeholders(lab, {"craters", "life", "spread", "graze", "wet", "molten", "blast", "room"}, w,
-                 h);
+    placeholders(
+        lab, {"craters", "life", "spread", "graze", "wet", "molten", "blast", "room", "saw"}, w, h);
     return;
   }
   es::Scene s;
@@ -281,6 +317,49 @@ void run(gl::Lab& lab) {
        "pieces no darker than the ground they came from, solid, most of them small; the dust pale "
        "at the hit and gone by 0.2 s; the holes and the nails seen from here",
        3);
+
+  constexpr double kDown[3] = {-0.35, -1, 0}, kAside[3] = {1, 0.12, 0.3};
+  const std::array<Face, 6> sawn_on{{{"metal", "DARK PLATE FLOOR", false, {0.12f, 0.1f, 0.07f}},
+                                     {"metal", "METAL WALL", true, {0.3f, 0.29f, 0.27f}},
+                                     {"stone", "DARK STONE FLOOR", false, {0.12f, 0.09f, 0.055f}},
+                                     {"stone", "STONE WALL", true, {0.39f, 0.35f, 0.29f}},
+                                     {"wood", "WOOD WALL", true, {0.26f, 0.17f, 0.09f}},
+                                     {"dirt", "DIRT", false, {0.18f, 0.12f, 0.07f}}}};
+  for (const Face& f : sawn_on) {
+    const auto hits = sawn(f, f.wall ? kDown : kAside, 1.5);
+    for (const double t : {0.06, 1.44, 1.75, 4.5})
+      take(hits, eye_on(f, 1.8, 0.1), t, std::string(f.name) + " " + fixed(t, 2) + " S");
+  }
+  show("saw", "A SAW'S BLADE HELD TO IT FOR A SECOND AND A HALF",
+       "Ten strikes a second in one place, from 1.8 m: starting, held, just let go, and after.",
+       "metal: a narrow fan of long sparks skipping off the floor and a bright scored line; stone: "
+       "pale dust and chips and a straight gouge; wood: chips, sawdust, a pale cut, no spark",
+       4);
+  for (const Face& f : {sawn_on[0], sawn_on[1], sawn_on[3], sawn_on[4]}) {
+    take(sawn(f, f.wall ? kDown : kAside, 1.5), eye_on(f, 0.6, 0.6), 4.5,
+         std::string(f.name) + " HELD");
+    take(sawn(f, f.wall ? kDown : kAside, 1.0, 0.3), eye_on(f, 0.9, 0.6), 4.5,
+         std::string(f.name) + " SWEPT");
+  }
+  show("cuts", "THE CUTS IT LEAVES, CLOSE UP", "Held in one place, then drawn aside at 30 cm/s.",
+       "one straight cut where it was held; a cut every few centimetres where it moved", 4);
+
+  // Twelve frames over two strikes: the stream must neither pulse nor burn white.
+  double least = 1e9, most = 0, white = 0;
+  const auto held = sawn(sawn_on[0], kAside, 2);
+  const double empty = burnt(still({}, eye_on(sawn_on[0], 1.8, 0.1), 1).pic)[0];
+  for (int i = 0; i < 12; ++i) {
+    const auto b = burnt(still(held, eye_on(sawn_on[0], 1.8, 0.1), 1.5 + i / 60.0).pic);
+    least = std::min(least, b[0] - empty);
+    most = std::max(most, b[0] - empty);
+    white = std::max(white, b[1]);
+  }
+  lab.metric("saw.steady", most > 0 ? least / most : 0, "least over most", Det::measured);
+  lab.metric("saw.white", white, "of the picture", Det::measured);
+  if (least < 0.5 * most || white > 0.02) {
+    lab.fail("a saw's stream pulses with its strikes, or burns white",
+             "Look at saw_spark and kSawBeat in strikes_flying.wgsl. Skill: render.");
+  }
 
   // A mark as wide as a player, the eye 40 cm off it and so inside its box, then the same mark a
   // metre behind the wall: the share of the picture it changes, nearly all of it and none.

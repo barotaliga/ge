@@ -50,26 +50,6 @@ bool clear(const bake::Scene& scene, const bake::Bvh& tree, bool sky, const doub
   return !hit.hit() || scene.materials[scene.tri_material[hit.tri]].sky;
 }
 
-// The light a tile gives back: each of its lamps' mean here and the bounce at its middle, times its
-// paint. A round of rays asks for no finer, and it is what the live bounce sends on.
-void given_back(const Field& field, const bake::Scene& scene, uint32_t t,
-                std::span<const float> levels, float out[3]) {
-  const Tile& tile = field.tiles[t];
-  constexpr size_t kPointsAll = size_t{kRestPoints} * kRestPoints;
-  const float* rest = &field.rest[(t * kPointsAll + kPointsAll / 2) * 3];
-  double sum[3] = {0, 0, 0};
-  for (int s = 0; s < tile.named; s++) {
-    const size_t lamp = tile.lamps[s];
-    const double* colour = lamp < field.learnt.lamps.size() ? field.learnt.lamps[lamp].colour.data()
-                                                            : scene.lights[lamp].colour;
-    const double level = lamp < levels.size() ? double{levels[lamp]} : 1.0;
-    for (int k = 0; k < 3; k++) sum[k] += colour[k] * level * double{tile.share[s]};
-  }
-  const double gain = 0.25 * (double{tile.gain[0]} + tile.gain[1] + tile.gain[2] + tile.gain[3]);
-  for (int k = 0; k < 3; k++)
-    out[k] = static_cast<float>(sum[k] * gain + double{rest[k]}) * tile.albedo[k];
-}
-
 // The gain the map's mood has where a ray down from `p` lands (1: nothing under it).
 double gain_under(const Field& field, const bake::Bvh& tree, const double p[3]) {
   bake::Ray ray;
@@ -232,6 +212,26 @@ void add_to_ways(const Asked& a, const BodySeen& s, double gain, float cube[6][3
 }
 
 }  // namespace
+
+// A round of rays asks for no finer light than a tile's mean, and it is what the live bounce sends
+// on.
+void given_back(const Field& field, const bake::Scene& scene, uint32_t t,
+                std::span<const float> levels, float out[3]) {
+  const Tile& tile = field.tiles[t];
+  constexpr size_t kPointsAll = size_t{kRestPoints} * kRestPoints;
+  const float* rest = &field.rest[(t * kPointsAll + kPointsAll / 2) * 3];
+  double sum[3] = {0, 0, 0};
+  for (int s = 0; s < tile.named; s++) {
+    const size_t lamp = tile.lamps[s];
+    const double* colour = lamp < field.learnt.lamps.size() ? field.learnt.lamps[lamp].colour.data()
+                                                            : scene.lights[lamp].colour;
+    const double level = lamp < levels.size() ? double{levels[lamp]} : 1.0;
+    for (int k = 0; k < 3; k++) sum[k] += colour[k] * level * double{tile.share[s]};
+  }
+  const double gain = 0.25 * (double{tile.gain[0]} + tile.gain[1] + tile.gain[2] + tile.gain[3]);
+  for (int k = 0; k < 3; k++)
+    out[k] = static_cast<float>(sum[k] * gain + double{rest[k]}) * tile.albedo[k];
+}
 
 BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::Bvh& tree,
                      const double centre[3], double half, std::span<const float> levels,

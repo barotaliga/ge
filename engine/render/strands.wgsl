@@ -58,7 +58,7 @@ struct Params {
   pad: f32,
   gusts: array<Gust, 8>,
   lights: array<vec4f, 16>,  // this frame's lights on the gas (wgsl/gas_lights.wgsl), two a light
-  looks: array<Look, 12>,
+  looks: array<Look, 13>,
 }
 
 @group(1) @binding(0) var<uniform> strands: Params;
@@ -365,12 +365,62 @@ struct BubbleOut {
 const kQuad = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
                               vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
 
+const kBubbleVerts = 36u;
+const kFizzLife = 0.2;  // s: the longest a fuse's spark burns
+
+// A FUSE'S FIZZ, quad `j`: 0 the burning end itself, the rest sparks spat from it, each born again
+// and again at its own moment, somewhere new every time. `n` is the node riding on the thing.
+fn fizz(n: Node, l: Look, j: u32, vert: u32) -> BubbleOut {
+  var o: BubbleOut;
+  o.position = vec4f(0.0, 0.0, -1.0, 1.0);
+  if ((n.kind & kWet) != 0u || strands.now - n.born > 0.1) {
+    return o;
+  }
+  let q = kQuad[vert];
+  let root = n.at - frame.eye.xyz;
+  let dist = max(length(root), 1e-3);
+  let e = -root / dist;
+  if (j == 0u) {
+    let right = normalize(cross(vec3f(0.0, 1.0, 0.001), e));
+    let leap = 0.75 + 0.25 * sin(strands.now * 91.0 + f32(n.seed & 63u)) * sin(strands.now * 37.0);
+    let r = 0.032 * leap;
+    o.position = frame.view_proj *
+                 vec4f(root + e * 0.03 + (right * q.x + cross(e, right) * q.y) * r, 1.0);
+    o.q = q;
+    o.light = vec4f(l.glow * (leap * white_luminance()), -1.0);
+    return o;
+  }
+  let life = kFizzLife * (0.35 + 0.65 * strand_dealt(n.seed, 40u + j));
+  let turn = strands.now / life + strand_dealt(n.seed, 60u + j);
+  let born = u32(floor(turn));
+  let seed = n.seed ^ (born * 7919u + j * 131u);
+  let age = fract(turn) * life;
+  let way = vec3f(strand_dealt(seed, 21u), strand_dealt(seed, 22u), strand_dealt(seed, 23u)) * 2.0 -
+            vec3f(1.0, 0.55, 1.0);
+  let v = way * (1.0 + 2.6 * strand_dealt(seed, 24u));
+  let old = max(age - 0.016, 0.0);
+  let head = root + v * age - vec3f(0.0, 4.9 * age * age, 0.0);
+  let tail = root + v * old - vec3f(0.0, 4.9 * old * old, 0.0);
+  let along = (head - tail) / max(length(head - tail), 1e-4);
+  let across = normalize(cross(along, e) + vec3f(1e-5, 0.0, 0.0));
+  let wide = max(0.0011, 0.6 * dist * strands.pixel);
+  o.position = frame.view_proj * vec4f(mix(tail, head, 0.5 + 0.5 * q.x) + across * (wide * q.y), 1.0);
+  o.q = q;
+  let x = age / life;
+  let c = l.glow * vec3f(1.0, 1.0 - 0.5 * x, 1.0 - 0.8 * x);
+  o.light = vec4f(c * ((1.0 - x * x) * min(1.0, 0.3 + 0.0011 / wide) * white_luminance()), -2.0);
+  return o;
+}
+
 @vertex
 fn vs_bubble(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> BubbleOut {
   var o: BubbleOut;
   o.position = vec4f(0.0, 0.0, -1.0, 1.0);
   let n = nodes[iid];
   let l = strands.looks[n.kind & 255u];
+  if (vid >= kBubbleVerts) {
+    return fizz(n, l, (vid - kBubbleVerts) / 6u, vid % 6u);
+  }
   let j = vid / 6u;
   if ((n.kind & kWet) == 0u || f32(j) >= l.bubbles || n.prev == kNone) {
     return o;
@@ -410,6 +460,19 @@ fn vs_bubble(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
 
 @fragment
 fn fs_bubble(in: BubbleOut) -> Pixel {
+  if (in.light.w < 0.0) {
+    // A fuse's fizz, all light: its burning end a small white heart in a glow, its sparks streaks.
+    var f: Pixel;
+    let d2 = dot(in.q, in.q);
+    let heart = exp(-d2 * 26.0);
+    let round_ = max(1.0 - d2, 0.0);
+    let glow = in.light.rgb * (0.16 * round_ * round_ * exp(-d2 * 3.0)) +
+               mix(in.light.rgb, vec3f(max(in.light.r, max(in.light.g, in.light.b))), 0.5) * heart;
+    let streak = in.light.rgb * ((1.0 - in.q.y * in.q.y) * smoothstep(-1.0, 0.7, in.q.x));
+    f.colour = vec4f(select(streak, glow, in.light.w > -1.5), 0.0);
+    f.motion = vec4f(0.0, 0.0, 0.8, 0.0);
+    return f;
+  }
   let r2 = dot(in.q, in.q);
   if (r2 >= 1.0) {
     discard;

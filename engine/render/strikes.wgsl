@@ -39,14 +39,18 @@ fn vs_mark(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   let at = s.at - frame.eye.xyz;
   let dist = length(at);
   // Seen from behind its face, or smaller than a pixel: nothing.
-  if (dot(at, s.normal) > 0.0 || s.radius * s.furrow < dist * clock.pixel * 0.7) {
+  if (dot(at, s.normal) > 0.0 || s.radius * s.furrow < dist * clock.pixel * 0.7 ||
+      (s.kind & kStrikeCutHeld) != 0u) {
     return o;
   }
   let axes = strike_axes(s);
   let c = kBoxCorners[vid];
   let apron = select(kStrikeApron, kStrikeBlastApron, strike_soot(s) > 0.0);
-  let half_w = vec3f(s.radius * apron * s.furrow, s.radius * apron,
+  var half_w = vec3f(s.radius * apron * s.furrow, s.radius * apron,
                      max(s.radius * 0.6, 0.012 + 0.002 * dist));
+  if ((s.kind & kStrikeCut) != 0u) {
+    half_w = vec3f(s.radius * s.furrow * kCutDust.x, kCutDust.y, half_w.z);
+  }
   // Its near faces are drawn, tested against the depth, so a mark behind another wall costs no
   // pixel. An eye that would stand inside the box has its lid lowered to half way down to the wall.
   let aside = abs(vec2f(dot(at, axes[0]), dot(at, axes[1])));
@@ -246,6 +250,81 @@ struct MarkPixel {
   @location(1) motion: vec4f,
 }
 
+// How far a cut's own dust lies: along it in its half lengths, and across it in m.
+const kCutDust = vec2f(1.7, 0.07);
+
+// A BLADE'S CUT: a straight groove that runs out at both ends, as the disc does. It is LAID over
+// what is there (the picture times what it leaves uncovered, plus its own colour), so a cut over a
+// cut replaces it. `at` m along it and across it, `v` toward the eye.
+fn cut_mark(s: Strike, at: vec2f, axes: mat2x3f, v: vec3f, dist: f32, light: vec3f) -> vec4f {
+  let how = s.kind & 15u;
+  let metal = how == 1u;
+  let wood = how == 2u;
+  let half_l = s.radius * s.furrow;
+  let x = at.x / half_l;
+  let px = dist * clock.pixel;
+  let seat = strike_dealt(s.seed, 4u);
+  let n = textureSampleLevel(cloud_noise, linear_repeat, vec3f(at * vec2f(5.0, 7.0), seat), 0.0).rg;
+  // Deeper the longer it is held, and so a little wider.
+  let held = 1.0 - exp(-s.glow.y / 5.0);
+  let ragged = select(select(0.9, 0.5, wood), 0.12, metal);
+  let taper = sqrt(max(1.0 - x * x, 0.0));
+  let real = s.radius * taper * (0.75 + 0.35 * held) * (1.0 + ragged * (n.g - 0.5));
+  // Never thinner than a pixel: fainter instead.
+  let w = max(real, 0.6 * px);
+  let u = at.y / w;
+  let cover = (1.0 - smoothstep(0.75, 1.0 + min(px / w, 1.0), abs(u))) * min(real / w, 1.0);
+  let wall_y = max(dot(s.wall, kLuma), 0.006);
+  // Its two sides, one toward the light and one away, and its dark bottom.
+  let steep = select(1.5, 0.7, metal) * (0.5 + 0.5 * held);
+  let face = normalize(s.normal - axes[1] * (clamp(u, -1.0, 1.0) * steep) + axes[0] * (0.25 * (n.r - 0.5)));
+  let lit = mix(0.62 + 0.3 * face.y, 1.35 * max(dot(face, s.to), 0.0) + 0.1, s.share);
+  // Its dark bottom, spread over the whole cut once that is no wider than a pixel or two.
+  let sunk = 1.0 - (0.5 + 0.25 * held) * mix(1.0 - smoothstep(0.0, 0.55, abs(u)), 0.25,
+                                             smoothstep(0.15, 0.8, px / max(real, 1e-5)));
+  var body = strike_pale(s.wall) * (lit * mix(1.0, sunk, select(1.0, 0.75, wood)) * (0.75 + 0.5 * n.r));
+  var beside = 0.0;  // how much its dust covers the wall next to it
+  var dark = 0.0;    // how much it darkens it
+  var scratch = 0.0;
+  if (metal) {
+    // Bare steel in fine lines the way the teeth went; the paint beside it blued by the heat.
+    let lines = textureSampleLevel(cloud_noise, linear_repeat, vec3f(at.x * 0.8, at.y * 60.0, seat), 0.0).r;
+    // Finer scratches beside it, where the blade danced.
+    let fine = textureSampleLevel(cloud_noise, linear_repeat, vec3f(at.x * 1.3 + 0.4, at.y * 34.0, seat + 0.5), 0.0).g;
+    let danced = 1.0 - smoothstep(0.3, 1.0, abs(at.y) / (s.radius * 4.5));
+    scratch = 0.75 * smoothstep(0.52, 0.66, fine) * danced * taper * held * (1.0 - smoothstep(0.0012, 0.004, px));
+    let half_v = normalize(s.to + v);
+    let gleam = pow(max(1.0 - abs(dot(half_v, axes[0])), 0.0), 6.0) * max(dot(face, half_v), 0.0);
+    let steel = clamp(1.9 * wall_y + 0.13, 0.17, 0.5);
+    body = vec3f(1.0, 0.985, 0.96) * (steel * (0.35 + 1.25 * lines) * (0.55 + 0.45 * lit + 0.6 * gleam));
+    dark = 0.35 * (1.0 - smoothstep(1.0, 3.2, abs(u))) * taper;
+  } else {
+    // What it ground out lies along it, more of it on ahead of the teeth.
+    let reach = kCutDust.y * (0.35 + 0.65 * n.r) * (1.0 - 0.35 * x * sign(x) * step(x, 0.0));
+    let ahead = 1.0 - smoothstep(0.55, 1.0, abs(x - 0.15) / kCutDust.x * 1.15);
+    beside = min(s.powder, 1.0) * select(0.5, 0.3, wood) * held * ahead *
+             exp(-at.y * at.y / (reach * reach * 0.22)) * (0.55 + 0.9 * n.g);
+    beside *= 1.0 - smoothstep(0.8, 1.0, abs(at.y) / kCutDust.y);
+    if (how == 3u) {
+      body = s.wall * (lit * sunk * (0.7 + 0.5 * n.r));
+      beside *= 0.4;
+    }
+  }
+  var keep = 1.0 - beside - dark;
+  var add = select(strike_dust(s.wall), s.wall, how == 3u) * light * (beside * 0.85);
+  let laid = max(cover, scratch);
+  keep *= 1.0 - laid;
+  add = mix(add, body * light, laid);
+  let since = clock.now - s.glow.x;
+  if (s.heat_k > 0.0 && since < s.heat_s * 5.0) {
+    // Hottest at the end the teeth leave by.
+    let k = s.heat_k * exp(-since / s.heat_s) * (0.78 + 0.22 * smoothstep(-0.8, 0.7, x));
+    add += strike_heat(k) * (cover * 0.45);
+  }
+  let small = smoothstep(0.7, 2.0, half_l / px);
+  return vec4f(add * small, mix(1.0, max(keep, 0.03), small));
+}
+
 @fragment
 fn fs_mark(in: MarkOut) -> MarkPixel {
   var o: MarkPixel;
@@ -270,6 +349,11 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
   }
   let t = in.axis;
   let b = cross(n, t);
+  if ((s.kind & kStrikeCut) != 0u) {
+    o.colour = cut_mark(s, vec2f(dot(rel, t), dot(rel, b)), mat2x3f(t, b), v, dist, in.light);
+    o.motion = vec4f(0.0);
+    return o;
+  }
   let scale = vec2f(1.0 / (s.radius * s.furrow), 1.0 / s.radius);
   var q = vec2f(dot(rel, t), dot(rel, b)) * scale;
   let burnt = strike_soot(s);
