@@ -48,6 +48,10 @@ TEST(an_info_answer_is_short_and_carries_the_askers_word_back) {
   mod.max_ping = 250;
   const std::string limited = info_answer(mod, "");
   CHECK_MSG(limited.find("\\minPing\\40\\maxPing\\250") != std::string::npos, limited);
+  // The game's own pairs come last, in its order; one the text cannot carry is left out.
+  mod.more = {{"gamename", "arenamp"}, {"bad\\key", "1"}, {"note", "a\\b"}, {"friendly", "1"}};
+  const std::string own = info_answer(mod, "");
+  CHECK_MSG(own.ends_with("\\game\\arena\\gamename\\arenamp\\friendly\\1"), own);
 }
 
 TEST(a_status_answer_is_the_server_info_and_a_line_a_client) {

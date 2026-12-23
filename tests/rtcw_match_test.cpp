@@ -234,6 +234,10 @@ TEST(one_who_joins_late_waits_for_the_wave) {
   f.type(0, {"team", "b"});
   CHECK(f.waits(0));
   CHECK(!f.ent(0).r.linked && !f.ent(64).r.linked);
+  // With no friend to look through it hangs there, and its commands go on being counted.
+  f.until(62500);
+  CHECK(f.waits(0) && f.ps(0).move_type == gc::kRtcwMoveSpectator);
+  CHECK(f.ps(0).command_time == f.now);
   f.until(64000);
   CHECK(!f.waits(0) && f.ps(0).stats[gc::kRtcwStatHealth] == 100);
 }
@@ -259,6 +263,23 @@ TEST(a_watcher_follows_with_attack_and_lets_go_with_activate) {
   sv::rtcw_rules_gone(*f.rules, 1);
   f.until(kStart + 400);
   CHECK(f.ps(0).client == 0 && f.at(0, 0, 1000));
+}
+
+TEST(a_watcher_stays_with_one_who_falls) {
+  Field f;
+  f.come(0, "Anna");
+  f.come(1, "Bill");
+  f.come(2, "Cleo");
+  f.type(1, {"team", "b"});
+  f.type(2, {"team", "r"});
+  f.until(kStart + 100);
+  f.type(0, {"follow", "1"});
+  f.until(kStart + 200);
+  CHECK(f.ps(0).client == 1);
+  f.type(1, {"kill"});
+  f.until(kStart + 300);
+  CHECK(f.waits(1));
+  CHECK(f.ps(0).client == 1);
 }
 
 TEST(a_medic_mends_and_anyone_else_wears_down_to_full_health) {

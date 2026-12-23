@@ -113,6 +113,8 @@ struct ServerConfig {
   // The menu's single-player ladder is on: no challenge and no info ask is answered, as while
   // the server info's `g_gametype` is the single-player game (`getstatus` is held by that alone).
   bool single_player_active = false;
+  // The game's own pairs in the short answer to a browser (`BrowseFacts::more`).
+  std::vector<std::pair<std::string, std::string>> info_more;
 };
 
 // A remote console line that passed the password, for the host to run and answer

@@ -3,17 +3,9 @@
 // match is recorded whole
 // (`sv_autorecord`, `--record`) and a TV node can carry it.
 //
-// THE BROADCAST: each server frame the match is taken off the rules as it stands (q3_tv.hpp's
-// state: every player in, every entity the server shows anyone with who it is for, the level's
-// strings, the lines told since the last frame) and written as what changed since the frame
-// before. The core passes many times between two steps of the rules (to read the port): those
-// frames are a byte each, so the file holds the match at the rate clients are sent it. A keyframe
-// is the same state written whole. Nothing is taken or kept until the first
-// keyframe is asked for, so a server nobody records pays nothing.
-//
-// THE WATCH: a kept state started from a keyframe and moved on by each frame. A player's view is
-// the same bytes off a kept state and off the live server (`q3_tv_view`), so a recording played
-// back is held to the match it was made from.
+// The match is taken and written as every game's on this technology is (gen3/serve_tv.hpp), over
+// this game's records. A player's view is the same bytes off a kept state and off the live server,
+// so a recording played back is held to the match it was made from.
 //
 // ge:summary The served Quake III Arena match's broadcast and watch hooks for the server core
 // ge:keywords q3 tv-frame tv-keyframe broadcast server-record watch-hooks multi-view capture
@@ -25,6 +17,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "gen3/serve_tv.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_tv.hpp"
@@ -32,11 +25,7 @@
 
 namespace shooters_edge::net {
 
-struct Q3ServeTv {
-  Q3TvState kept;  // the match as the last frame or keyframe wrote it
-  Q3TvState now;   // scratch: the match as it stands
-  bool on = false;
-};
+using Q3ServeTv = ge::gen3::ServeTv<Q3TvGame>;
 
 // The match as `serve` holds it now, into `out` (its lines left alone).
 void q3_tv_capture(const Q3Serve& serve, Q3TvState& out);

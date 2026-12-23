@@ -90,14 +90,6 @@ void add_q3_config_names(con::Console& c) {
            .overlap = con::Overlap::same});
   // The spellings every game of the generation shares, once the settings above stand.
   ge::classic::add_gen3_spellings(c);
-  // Whether the intro film has played at a start (install_configs.hpp's start_films).
-  v.add({.name = "com_introplayed",
-         .fallback = "0",
-         .flags = con::kArchive,
-         .help = "Whether the game's intro film has been shown: it plays after the logo at the "
-                 "first start with nothing on the command line.",
-         .kind = con::CvarKind::boolean,
-         .values = "0: not yet, so the next such start plays it (the default); 1: shown"});
   // The demo loop: what a recording that plays to its end runs next (team_chat.hpp's demo_event).
   v.add({.name = "nextdemo",
          .fallback = "",
@@ -106,26 +98,7 @@ void add_q3_config_names(con::Console& c) {
          .kind = con::CvarKind::text,
          .values = "\"\": nothing (the default); COMMANDS: run at the next recording's end",
          .related = "demo"});
-  // What a join tells the server of the player beside the name, the rate and the figure.
-  v.add({.name = "snaps",
-         .fallback = "40",
-         .flags = con::kArchive,
-         .help = "How many snapshots of the match you ask a server for each second. A server "
-                 "sends no more than its own frames.",
-         .kind = con::CvarKind::integer,
-         .min = 1,
-         .max = 125,
-         .values = "1..125: that many a second (40 the default)",
-         .related = "rate"});
-  v.add({.name = "handicap",
-         .fallback = "100",
-         .flags = con::kArchive,
-         .help = "A handicap you give yourself: the most health you hold, and the share of the "
-                 "damage you deal that counts.",
-         .kind = con::CvarKind::integer,
-         .min = 5,
-         .max = 100,
-         .values = "100: none (the default); 5..95: that many in a hundred"});
+  // The beam's colours, told to a joined server with the rest of the player's info.
   v.add({.name = "color1",
          .fallback = "4",
          .flags = con::kArchive,
