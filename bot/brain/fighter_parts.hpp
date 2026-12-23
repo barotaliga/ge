@@ -99,6 +99,10 @@ inline bool route_lost(const Fighter& f, int32_t i, double t) {
 inline bool brink_feet_free(const Fighter& f, const sh::MoveCmd& cmd) {
   if (f.shore >= 0 || !f.dive.empty()) return false;  // (`harmout`) the way out is over it
   const PilotMode pm = f.bot.pilot.pilot.mode;
+  // Nor a jump off a mover's top (`route_on_mover`): the guard sees the lava under it, not the top,
+  // and held him 8 units short of the takeoff on boss1's ferry, round after round.
+  if ((pm == PilotMode::run_up || pm == PilotMode::jump) && route_on_mover(f.bot.pilot.pilot))
+    return false;
   if (pm == PilotMode::run_up)
     return f.features[Feature::runupbrink] && (cmd.buttons & sh::kButtonJump) == 0;
   if (pm == PilotMode::jump)

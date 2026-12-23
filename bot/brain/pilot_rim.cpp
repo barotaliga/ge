@@ -61,7 +61,7 @@ Vec3f mid_floor(const Pilot& p, const MoveWorld& world, Vec3f from, Vec3f aim) {
 bool drop_clears_harm(const Pilot& p, const PilotSense& s, const NavLink& l, Vec3f S, Vec3f B) {
   // (A deep way down is a walk to the nav where the walk itself runs off the lip: e3m2.)
   if ((l.kind != NavKind::drop && l.kind != NavKind::walk) || S.z - B.z < kDropDeep ||
-      s.world == nullptr || !over_harm(*p.g, S, B))
+      s.world == nullptr || !over_harm(*p.g, s.world, S, B))
     return false;
   if (!s.onground) return true;
   if (across(s.origin, S) > kDropFrom) return false;

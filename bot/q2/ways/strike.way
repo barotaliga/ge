@@ -1,0 +1,3 @@
+# strike: the buttons, keys and triggers that open the way, in order, and the way out.
+key 1000 -1088 -128  # the airstrike target
+exit -3892 1408 192  # to command

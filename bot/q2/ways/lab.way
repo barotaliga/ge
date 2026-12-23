@@ -1,0 +1,9 @@
+# lab: the buttons, keys and triggers that open the way, in order, and the way out.
+button 416 786 -10    # opens the door at 64 992 64
+trigger -244 1344 30  # blows the wall open at -128 1429 22
+trigger -588 700 40   # opens the door at -640 672 -124, blows the wall open at -640 672 -20 and 2 more
+trigger -440 64 24    # blows the wall open at -772 64 156
+trigger -380 68 24    # starts the platform at 0 -480 -100, starts the platform at 16 -144 -100 and 2 more
+button -1450 -744 60  # blows the wall open at -1440 -608 12, opens the door at -1440 -608 -88 and 3 more
+key -1440 -608 -16    # the blue key
+exit 64 204 52        # to hangar1

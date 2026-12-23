@@ -153,6 +153,7 @@ bool locked_moved(const WayThrough& w, const ge::shooterbots::BotView& s, size_t
   if (kind == kLockedOut)
     return dist(d.origin, w.locked_at[k]) < 1 ||
            (d.velocity.z > 0 && d.origin.z < w.locked_at[k].z);
+  if (kind == kLockedShown) return d.modelindex <= 0;
   if (kind == kLockedGone) return d.solid != sh::kSolidBsp;
   if (kind == kLockedLit) return d.solid == sh::kSolidBsp;
   return dist(kind != 0 ? d.angles : d.origin, w.locked_at[k]) >= 1;
