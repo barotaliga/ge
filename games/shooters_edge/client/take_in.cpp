@@ -163,6 +163,7 @@ bool take_in(const std::string& from, const std::string& root, std::string* base
              const std::function<void(const std::string&)>& progress,
              const std::function<void(const std::string&, double)>& share) {
   if (!root.empty() && inside(from, root)) {
+    content::take_loose_files(from);
     *basedir = from;
     summary->clear();
     return true;
@@ -199,7 +200,12 @@ std::string take_in_basedir(BaseGame* base, const std::string& root, bool later)
   if (at == base->dirs.end()) return "";
   std::string* basedir = &at->second;
   *basedir = base->dir(base->game);  // a relative folder from the program's (installs.hpp)
-  if (basedir->empty() || root.empty() || inside(*basedir, root)) return "";
+  if (basedir->empty() || root.empty()) return "";
+  if (inside(*basedir, root)) {
+    for (const std::string& f : content::take_loose_files(*basedir))
+      out::info("shooters_edge: copied " + f + " from the install the game was taken in from");
+    return "";
+  }
   content::ImportReport r;
   content::ImportOptions opts;
   opts.taken_only = later;
