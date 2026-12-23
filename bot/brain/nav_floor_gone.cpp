@@ -5,7 +5,8 @@
 // proven again with the slab out of the world, from the floor that is left.
 //
 // ge:summary The links over a floor door gone for good: the lost ones and the jumps out it leaves
-// ge:keywords nav_floor_gone floor-door slab trench gone for-good lost jump-out bridge e4m5 func_door
+// ge:keywords nav_floor_gone floor-door slab trench gone for-good lost jump-out bridge
+// ge:keywords e4m5 func_door
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_map_nav_test.cpp
 #include <algorithm>

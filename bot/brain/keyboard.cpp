@@ -201,7 +201,7 @@ void fighter_keyboard(Fighter& f, sh::MoveCmd& cmd, sh::Vec3f velocity, bool ong
   // writes the view (a look, an aim), W and a side key speed only a run the view follows. Not over
   // keys that no longer run on: backing off a fiend he was running at, he mashed W into its claws.
   const double run = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y);
-  if (p.curve_keys != sb::kNoCurveKeys && p.set.walk_mash && cmd.forward > 0 &&
+  if (p.curve_keys != sb::kNoCurveKeys && p.set.walk_mash && !f.backing &&
       p.mode == sb::PilotMode::walk && !brinked && onground && run > kMashFrom &&
       std::fabs(wrap(static_cast<double>(cmd.angles.y) -
                      ge::core::libm::atan2(velocity.y, velocity.x) * (180 / ge::core::kPi))) <
