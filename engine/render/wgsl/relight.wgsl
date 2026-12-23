@@ -175,7 +175,7 @@ struct RelightPlace {
   @location(13) @interpolate(flat) box: vec4i,  // the sheet: its first tile's x, y; tiles across
 }  // (low half) and down (high half); its first entry in the table (-1: takes no light)
 
-// The tile at `on` in a sheet's table, 0xffffffff where no face covers it.
+// The tile at `on` in a sheet's table; from kRelightLent up where no face covers it.
 fn relight_tile(box: vec4i, on: vec2i) -> u32 {
   let size = vec2i(vec2u(u32(box.z) & 0xffffu, u32(box.z) >> 16u));
   if (any(on < vec2i(0)) || any(on >= size)) {
@@ -195,7 +195,8 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
   let spot = place.cell / 8.0 - vec2f(place.box.xy);
   var on = vec2i(floor(spot));
   var t = relight_tile(place.box, on);
-  if (t == 0xffffffffu) {
+  var lent = false;
+  if (t >= kRelightLent) {
     // A pixel on a face's rim is asked at its middle, a hair outside: the tile beside is the face's.
     let to = select(vec2i(-1), vec2i(1), fract(spot) > vec2f(0.5));
     let across = abs(fract(spot) - 0.5);
@@ -203,19 +204,26 @@ fn relight_surface(place: RelightPlace, s: Surface, at: vec3f, flat_n: vec3f, n:
     let from_there = on;
     on = from_there + first;
     t = relight_tile(place.box, on);
-    if (t == 0xffffffffu) {
+    if (t >= kRelightLent) {
       on = from_there + to - first;
       t = relight_tile(place.box, on);
     }
-    if (t == 0xffffffffu) {
+    if (t >= kRelightLent) {
       on = from_there + to;
       t = relight_tile(place.box, on);
     }
-    if (t == 0xffffffffu) {
-      return sum;
+    if (t >= kRelightLent) {
+      // Nothing was worked out here: the middle of the nearest tile that was, rather than black.
+      let size = vec2i(vec2u(u32(place.box.z) & 0xffffu, u32(place.box.z) >> 16u));
+      t = relight_tile(place.box, clamp(from_there, vec2i(0), size - 1));
+      if (t == 0xffffffffu) {
+        return sum;
+      }
+      t &= ~kRelightLent;
+      lent = true;
     }
   }
-  let cell = clamp(spot - vec2f(on), vec2f(0.0), vec2f(1.0));
+  let cell = select(clamp(spot - vec2f(on), vec2f(0.0), vec2f(1.0)), vec2f(0.5), lent);
   let rec = relight.counts.z + t * kRelightTileWords;
   let head = relight_book[rec + 4u];
   let partial_count = head & 255u;

@@ -55,6 +55,8 @@ inline constexpr int kSlots = 8;       // lamps a tile names
 inline constexpr int kPageLamps = 4;   // lamps a view page holds
 inline constexpr float kOpenMost = 1.6f;
 inline constexpr uint32_t kNone = 0xffffffffu;
+// On a tile in `lent_table`: no face covers this place, the tile is the nearest one a face does.
+inline constexpr uint32_t kLent = 0x80000000u;
 inline constexpr uint16_t kNoLamp = 0xffffu;
 
 struct Spec {

@@ -1,7 +1,7 @@
 // The sheets by plane, the tiles by a separating-axis walk over each face, the points by the
 // nearest spot on the tile's faces.
 //
-// ge:summary Defines build_lattice, tile_points and tile_under
+// ge:summary Defines build_lattice, tile_points, tile_under and lent_table
 // ge:keywords relight lattice sheet tile rasterize separating-axis nearest-point plane-key
 // ge:skill render
 // ge:test tests/relight_field_test.cpp
@@ -414,6 +414,30 @@ uint32_t tile_under(const Field& field, uint32_t sheet, const double p[3], doubl
   }
   at[0] = at[1] = 0;
   return kNone;
+}
+
+std::vector<uint32_t> lent_table(const Field& field) {
+  std::vector<uint32_t> table(field.table);
+  std::vector<uint32_t> front;  // a sheet's places in the order the walk outward reaches them
+  for (const Sheet& sh : field.sheets) {
+    front.clear();
+    for (uint32_t i = 0; i < sh.w * sh.h; i++)
+      if (table[sh.first + i] != kNone) front.push_back(i);
+    for (size_t k = 0; k < front.size(); k++) {
+      const uint32_t i = front[k], x = i % sh.w, y = i / sh.w;
+      const uint32_t lent = table[sh.first + i] | kLent;
+      const auto lend = [&](bool inside, uint32_t to) {
+        if (!inside || table[sh.first + to] != kNone) return;
+        table[sh.first + to] = lent;
+        front.push_back(to);
+      };
+      lend(x > 0, i - 1);
+      lend(x + 1 < sh.w, i + 1);
+      lend(y > 0, i - sh.w);
+      lend(y + 1 < sh.h, i + sh.w);
+    }
+  }
+  return table;
 }
 
 }  // namespace ge::relight

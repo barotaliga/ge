@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <vector>
 
 #include "bake/trace.hpp"
@@ -23,6 +24,7 @@
 #include "core/libm/libm.hpp"
 #include "relight/bend.hpp"
 #include "relight/body.hpp"
+#include "relight/lattice.hpp"
 
 namespace {
 
@@ -507,4 +509,42 @@ TEST(a_hair_past_a_face_reads_its_last_tile) {
     rl::field_light(f, s, 0, p, nullptr, out);
     CHECK(out[0] > 0.5f);
   }
+}
+
+// Where no face covers a sheet's place, the table a shader reads names the nearest tile of the same
+// sheet and says it is lent: a face drawn on a sheet that isn't its own is lit, never black.
+TEST(a_place_no_face_covers_is_lent_the_nearest_tile) {
+  b::Scene s;
+  s.materials.push_back({{0.3f, 0.3f, 0.3f}, {0, 0, 0}, false});
+  const float at[3] = {0, 0, 0}, far[3] = {5.12f, 0, 5.12f}, x[3] = {1.28f, 0, 0},
+              z[3] = {0, 0, 1.28f};
+  quad(s, at, z, x);
+  quad(s, far, z, x);
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  CHECK(f.sheets.size() == 1u);
+  const std::vector<uint32_t> lent = rl::lent_table(f);
+  CHECK(lent.size() == f.table.size());
+  const auto w = static_cast<int32_t>(f.sheets[0].w), h = static_cast<int32_t>(f.sheets[0].h);
+  const auto entry = [&](int32_t i, int32_t k) { return static_cast<size_t>(k * w + i); };
+  int empty = 0;
+  for (int32_t y = 0; y < h; y++) {
+    for (int32_t i = 0; i < w; i++) {
+      const uint32_t named = lent[entry(i, y)];
+      if (f.table[entry(i, y)] != rl::kNone) {
+        CHECK(named == f.table[entry(i, y)]);
+        continue;
+      }
+      empty++;
+      CHECK(named != rl::kNone && (named & rl::kLent) != 0);
+      const rl::Tile& t = f.tiles[named & ~rl::kLent];
+      const int32_t steps = std::abs(t.x - f.sheets[0].tx - i) + std::abs(t.y - f.sheets[0].ty - y);
+      int32_t nearest = w + h;
+      for (int32_t v = 0; v < h; v++)
+        for (int32_t u = 0; u < w; u++)
+          if (f.table[entry(u, v)] != rl::kNone)
+            nearest = std::min(nearest, std::abs(u - i) + std::abs(v - y));
+      CHECK(steps == nearest);
+    }
+  }
+  CHECK(empty > 0);
 }
