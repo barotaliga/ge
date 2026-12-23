@@ -34,6 +34,7 @@ struct Redraw {
   float along = 4;         // texels smoothed along a line, each way, at most
   float straight = 0.94f;  // the cosine a line may bend by from where it set out
   float edge = 0.42f;      // texels: the blur the shock looks for an edge in
+  float mark = 0.02f;      // lightness: what stands this far out of its line is a mark across it
   float least = 0.06f;     // lightness a texel: a slope below this is shading and stays soft
 };
 

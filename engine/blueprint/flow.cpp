@@ -114,11 +114,13 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
                              ramp(0.25f, 0.7f, f.sure.v[i]);
         if (amount <= 0) continue;
         float sum[3] = {p.l.v[i], p.a.v[i], p.b.v[i]}, n = 1;
+        float ahead[2] = {};  // the lightness each way along the line
         for (int side = -1; side <= 1; side += 2) {
           float px = static_cast<float>(x), py = static_cast<float>(y);
           const float sx = f.x.v[i] * static_cast<float>(side),
                       sy = f.y.v[i] * static_cast<float>(side);
           float tx = sx, ty = sy;
+          const float sum_before = sum[0], n_before = n;
           for (int s = 1; s <= steps; ++s) {
             px += stride * tx;
             py += stride * ty;
@@ -139,8 +141,14 @@ void redraw_lines(LabPlanes& p, int scale, const Redraw& how) {
             tx = dot < 0 ? -nx : nx;
             ty = dot < 0 ? -ny : ny;
           }
+          ahead[side > 0] = (sum[0] - sum_before) / (n - n_before);
         }
-        for (int c = 0; c < 3; ++c) to[c]->v[i] = mix(planes[c]->v[i], sum[c] / n, amount);
+        // A stair on an edge lies between what is ahead and what is behind; a nail or a joint
+        // across the line lies outside both, and stays.
+        const float out_of = std::max(p.l.v[i] - std::max(ahead[0], ahead[1]),
+                                      std::min(ahead[0], ahead[1]) - p.l.v[i]);
+        const float taken = amount * (1 - ramp(how.mark, 3 * how.mark, out_of));
+        for (int c = 0; c < 3; ++c) to[c]->v[i] = mix(planes[c]->v[i], sum[c] / n, taken);
       }
     });
     p = std::move(out);
