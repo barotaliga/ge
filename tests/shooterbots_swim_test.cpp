@@ -131,6 +131,31 @@ TEST(the_water_is_part_of_the_graph) {
   CHECK_MSG(!sb::nav_route(g, 0, deep, search).nodes.empty(), "no way off the ledge into the pool");
 }
 
+TEST(deep_water_beside_a_shallow_floor_is_climbed_out_of_onto_it) {
+  // The ledge under 4 of water: too shallow to swim in, so it is the deep pool's edge as dry
+  // ground is.
+  const std::vector<sh::Brush> brushes = {
+      box(sh::kContentsSolid, {-512, -512, -320}, {200, 512, 0}),
+      box(sh::kContentsSolid, {200, -512, -320}, {1024, 512, -256}),
+      box(sh::kContentsWater, {200, -512, -256}, {1024, 512, 4}),
+      box(sh::kContentsWater, {-512, -512, 0}, {200, 512, 4})};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.count = 1;
+  sb::NavGraph g = pool().g;
+  const sb::SwimNavCounts c = sb::nav_add_swim(world, g, std::vector<uint8_t>(g.nodes.size(), 1));
+  CHECK_MSG(c.exits == 1,
+            "the shallow floor has " + std::to_string(c.exits) + " climbs out, not one");
+  const int32_t deep = sb::nav_nearest(g, {900, 400, -150});
+  CHECK(deep >= g.swim_first);
+  ge::ai::Search search;
+  CHECK_MSG(!sb::nav_route(g, deep, 0, search).nodes.empty(),
+            "no route out of the deep water onto the shallow floor beside it");
+}
+
 // A swimmer floating at the top of the water, far from the bank: his own cell's centre is out of
 // the water (no swim node), and no node lies within reach up or down, yet the swim node under him
 // is where he plans from (e2m1's courtyard pool: 13 minutes at its top with no plan, the way out

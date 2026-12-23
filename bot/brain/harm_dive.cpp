@@ -11,6 +11,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
+#include <queue>
+#include <utility>
 
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -31,6 +34,9 @@ constexpr float kLevel = 10;     // and this near its height: a wall's foot has 
 constexpr float kTurn = 8;       // the view's turn a command, degrees
 constexpr float kAhead = 45;     // he swims on with the view this near his way
 constexpr double kDeg = 180.0 / ge::core::kPi;
+
+constexpr float kBeside = 96;      // the way along the floor starts at a node this near, across
+constexpr float kFloorDown = 128;  // and this far under him
 
 struct Seen {
   int8_t x, y, z;
@@ -100,6 +106,56 @@ std::vector<sh::Vec3f> dive_out(const NavGraph& g,
       if (!wet(to) || !clear(here, to)) continue;  // may still be met from another side
       mark(x, y, z) = 1;
       open.push_back(next);
+    }
+  }
+  return way;
+}
+
+std::vector<sh::Vec3f> floor_out(const NavGraph& g,
+                                 const std::function<bool(sh::Vec3f, sh::Vec3f)>& clear,
+                                 sh::Vec3f at) {
+  const size_t count = std::min(g.nodes.size(), g.harm.size());
+  int32_t start = -1;
+  float near = kBeside;
+  for (size_t n = 0; n < count; n++) {
+    const sh::Vec3f d = g.nodes[n].origin - at;
+    const float across = std::sqrt(d.x * d.x + d.y * d.y);
+    if (g.harm[n] == 0 || across >= near || d.z > kStride || d.z < -kFloorDown) continue;
+    if (!clear(at, g.nodes[n].origin)) continue;
+    near = across;
+    start = static_cast<int32_t>(n);
+  }
+  std::vector<sh::Vec3f> way;
+  if (start < 0) return way;
+  using Open = std::pair<float, int32_t>;
+  std::priority_queue<Open, std::vector<Open>, std::greater<>> open;
+  std::vector<float> cost(count, -1);
+  std::vector<int32_t> from(count, -1);
+  cost[static_cast<size_t>(start)] = 0;
+  open.push({0, start});
+  while (!open.empty()) {
+    const auto [so_far, at_node] = open.top();
+    open.pop();
+    const auto n = static_cast<size_t>(at_node);
+    if (so_far > cost[n]) continue;
+    if (g.harm[n] == 0) {
+      for (int32_t k = at_node; k >= 0; k = from[static_cast<size_t>(k)])
+        way.push_back(g.nodes[static_cast<size_t>(k)].origin);
+      std::reverse(way.begin(), way.end());
+      return way;
+    }
+    const NavNode& node = g.nodes[n];
+    for (int32_t i = node.first_link; i < node.first_link + node.links; i++) {
+      const NavLink& l = g.links[static_cast<size_t>(i)];
+      const auto to = static_cast<size_t>(l.to);
+      if (to >= count ||
+          (l.kind != NavKind::walk && l.kind != NavKind::swim && l.kind != NavKind::ride))
+        continue;
+      const float then = so_far + l.time_s;
+      if (cost[to] >= 0 && cost[to] <= then) continue;
+      cost[to] = then;
+      from[to] = at_node;
+      open.push({then, l.to});
     }
   }
   return way;
