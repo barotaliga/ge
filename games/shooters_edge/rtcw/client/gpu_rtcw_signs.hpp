@@ -30,7 +30,6 @@ class RtcwSignsDrawn {
   void add(ge::gen3::MeshList& list, const RtcwScene& scene, const RtcwGlowEye& eye) const;
 
  private:
-  ge::classic::RtcwRelease release_ = ge::classic::RtcwRelease::kSingle;
   std::map<std::string, uint32_t, std::less<>> materials_;
 };
 

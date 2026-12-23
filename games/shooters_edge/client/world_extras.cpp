@@ -812,11 +812,15 @@ void draw_extras_flames(const WorldExtras& x, const ge::gpu::PipelineSet& pipeli
   gr::draw_flames(x.flames, pipelines, over, frame);
 }
 
+bool nothing_between(const WorldExtras& x, const ba::BspDraw* over) {
+  return !(over && ba::over_drawn(*over)) && !liquid_on_screen(x);
+}
+
 bool encode_extras(const WorldExtras& x, const ge::gpu::PipelineSet& pipelines,
                    gr::FrameRecorder& rec, wgpu::CommandEncoder& e, const gr::FrameTargets& targets,
                    const gr::FrameGroup& frame, const ba::BspDraw* over) {
   if (x.bsp) ba::encode_bsp_views(*x.bsp, x.views, pipelines, rec, e);
-  const bool flames_later = !(over && ba::over_drawn(*over)) && !liquid_on_screen(x);
+  const bool flames_later = nothing_between(x, over);
   if (!flames_later) gr::encode_flames(x.flames, pipelines, rec, e, targets, frame);
   if (over) ba::encode_bsp_over(*over, pipelines, rec, e, targets, frame);
   gr::encode_water(x.water, pipelines, rec, e, targets, frame);

@@ -171,9 +171,13 @@ TEST(a_full_queue_and_a_wrong_size_are_refused_and_said) {
   CHECK(static_cast<int>(lines.size()) == 21);
   CHECK(static_cast<int>(pngs(dir).size()) == taken);
   int refused = 0;
-  for (const std::string& l : lines) refused += l.find("next:") != std::string::npos ? 1 : 0;
-  CHECK(refused == 21 - taken);
-  CHECK(refused >= 1);  // the bug line at least
+  int bugs = 0;
+  for (const std::string& l : lines) {
+    refused += l.find("next: press the key again") != std::string::npos ? 1 : 0;
+    bugs += l.find("this is a bug") != std::string::npos ? 1 : 0;
+  }
+  CHECK(refused == 20 - taken);
+  CHECK(bugs == 1);  // told as a bug whether or not the worker had caught up
 }
 
 TEST(a_packed_frame_is_far_smaller_than_a_stored_one) {

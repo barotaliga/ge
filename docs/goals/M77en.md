@@ -18,5 +18,4 @@ III Arena's (each side's own banner, `q3/client/q3_things_meshes.cpp`); it is of
 in classic mode. The lab is `se-signs`: both carriers from the front and from behind, standing and
 crouched.
 
-Left: Return to Castle Wolfenstein's signs and documents drawn by it, row M77fg, which needs a
-session that may write that module.
+Return to Castle Wolfenstein's signs and documents go by it since row M77fg.
