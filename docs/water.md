@@ -441,6 +441,8 @@ pixel no longer adds up waves; it looks the surface up.
   reach, its far faces, and only where the scene stands inside it. Not drawn with the eye under
   water. It multiplies the wall's own light, and a thread, however tight, lifts it by half at
   most (`kDappleSoft`): a cave by a torch glints, it does not sparkle. Off at a key light of none.
+  One box is drawn a level, round every body of it in view (`WaterGpuBody::room`): a cave's water is
+  many bodies, and a wall lit once for each was lit eight times over.
 - **The room is a light too**: where no sun reaches the water, the key light is the room's
   (`kRoomKey`), so an indoor pool has a net on its bed. Its water is too still for one of its own:
   the sea's slopes alone, never a swimmer's rings, bend its light up to `kHelp` (30) times as far,
@@ -455,6 +457,12 @@ pixel no longer adds up waves; it looks the surface up.
   share a step (`kSheetPace`), and those shorter than 1/40 s a throw of the light and a step of the
   levels behind the nearest (`kNetPace`), so a fast machine does not pay a simulation a frame.
   Every step, its light and its mips run in one compute pass, three mips a dispatch.
+  A step's waves take three dispatches: the walls' mirror and the rows' transform (`cs_walls`), two
+  opposite columns there, turned and back (`cs_waves`), the rows back (`cs_rows`).
+- **Water nothing stirs is not stepped.** A level with no waves of its own whose last ring is long
+  gone (30 s for a pool between walls, 120 s for open water: `kStillAfter`) runs no transform until
+  the next ring, a level more than 10 m off steps at up to 25 a second (`kFarPace`), and a pixel
+  reads the ripples' tiles only where rain or wind put something in them.
 - **Drawn for less** (`WaterQuality::reflect` off): steps at up to 45 a second and light at up to
   25, a near wave read by one tap instead of a spline's four, one ripple tile of the two.
 
