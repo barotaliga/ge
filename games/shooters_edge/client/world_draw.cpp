@@ -616,6 +616,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (o.living)
       seat_guests(f.models.in_living.guests, moving, o.dynamic_strength, o.software_brightest,
                   view.eye);
+    flashes_in_view(f, view);
     ba::set_dynamic_lights(f.bsp, o.unlit > 0 || (f.picture && f.picture->flash_blend)
                                       ? std::span<const effects::Light>()
                                       : lit);
@@ -822,15 +823,22 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       if (q.kelvin > 0 && q.albedo > 0) {  // an ember: ash in the room's light once it is cold
         const double at[3] = {q.p[0], q.p[1], q.p[2]};
         float lit[3];
-        gas_light_at(f, at, lit);
+        ash_light_at(f, at, lit);
         q.albedo *= std::min((lit[0] + lit[1] + lit[2]) / 3, 1.0f);
       }
       if ((q.grow > 0 || i >= burnt_from) && q.kelvin == 0) shade(q);
     }
     f.lit_puffs.assign(fx.puffs.begin(), fx.puffs.end());
-    for (gr::Blast& b : f.lit_puffs) b.light = light_at(f, b.at);
+    // A gun's flash or another blast lights the smoke that hangs there, for as long as it shines.
+    for (gr::Blast& b : f.lit_puffs) {
+      b.light = light_at(f, b.at);
+      flashes_on_smoke(f, b.at, view.time_s - b.born_s, b.light);
+    }
     f.lit_flames.assign(fx.flames.begin(), fx.flames.end());
-    for (gr::MuzzleFire& m : f.lit_flames) m.light = light_at(f, m.pose.at);
+    for (gr::MuzzleFire& m : f.lit_flames) {
+      m.light = light_at(f, m.pose.at);
+      flashes_on_smoke(f, m.pose.at, 0, m.light);
+    }
     // r_particles 0: nothing new is thrown (the specks in flight fade out as they would).
     if (f.picture->particles) gr::emit_particles(f.particles, f.lit_births);
     if (f.extras && f.picture->particles) {
