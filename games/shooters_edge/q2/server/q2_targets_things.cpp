@@ -156,8 +156,10 @@ void fall_object(Q2Server& s, int i) {
   const bool falling = e.count > 1;
   if (p < 0) {
     e.origin = t.end;
-  } else {  // down onto the player's head
-    const float head = float(s.players[p].move.origin[2]) * 0.125f + s.players[p].maxs.z;
+  } else {  // down onto the player's head, the trace's own hair of air between the two
+    // Touching it exactly, the player starts inside the brush and never walks out from under it.
+    constexpr float kAir = 1.0f / 32;
+    const float head = float(s.players[p].move.origin[2]) * 0.125f + s.players[p].maxs.z + kAir;
     e.origin.z = std::clamp(head - e.mins.z, t.end.z, e.origin.z);
   }
   if (t.fraction >= 1 && p < 0) {

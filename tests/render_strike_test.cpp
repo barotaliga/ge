@@ -84,11 +84,49 @@ TEST(no_strike_asks_for_more_than_a_draw_holds) {
       s.round = &r;
       const GpuStrike k = strike_record(s, 0);
       CHECK(k.chips <= float{kStrikeChips});
-      CHECK(k.sparks <= float{kStrikeSparks});
+      CHECK(k.sparks <= static_cast<float>(r.cut_m > 0 ? kStrikeSawSparks : kStrikeSparks));
       CHECK(k.radius > 0);
       CHECK(k.depth > 0);
     }
   }
+}
+
+TEST(a_blade_cuts_a_line_and_stays_in_it) {
+  Strike s = hit("stone", "round.saw");
+  s.dir[0] = 1;
+  s.dir[2] = 0;
+  s.born_s = 2;
+  const GpuStrike stone = strike_record(s, 0);
+  CHECK((stone.kind & kStrikeCut) != 0);
+  CHECK(std::abs(stone.radius * stone.furrow - 0.1f) < 1e-6f);  // 20 cm long
+  CHECK(stone.heat_k == 0);
+  CHECK(stone.chips > 0);
+  CHECK(stone.glow[0] == 2.0f);
+  s.surface = strike_surface("metal");
+  const GpuStrike metal = strike_record(s, 0);
+  CHECK(metal.sparks == float{kStrikeSawSparks});
+  CHECK(metal.heat_k > 0);
+  CHECK(metal.powder == 0);
+  s.wet = true;
+  CHECK(strike_record(s, 0).sparks == 0);
+  s.wet = false;
+
+  // The same cut while it stays within a finger of the line and half a length along it.
+  const auto moved = [&](double x, double y, double z = 0) {
+    Strike t = s;
+    t.at[0] = x;
+    t.at[1] = y;
+    t.at[2] = z;
+    return strike_same_cut(metal, strike_record(t, 0));
+  };
+  CHECK(moved(0.03, 0.01));
+  CHECK(!moved(0.06, 0));
+  CHECK(!moved(0, 0.04));
+  CHECK(!moved(0, 0, 0.1));
+  CHECK(!strike_same_cut(stone, metal));
+  GpuStrike held = metal;
+  held.kind |= kStrikeCutHeld;
+  CHECK(!strike_same_cut(held, metal));
 }
 
 TEST(the_lamps_round_a_hit_turn_its_light) {

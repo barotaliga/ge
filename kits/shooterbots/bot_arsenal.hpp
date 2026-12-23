@@ -78,6 +78,9 @@ struct BotWeapon {
   // The aim trait it is held by (0 the close guns, 1 the spikers, 2 the lob, 3 the launcher, 4 the
   // beam: the fighter's `aim_slot`); -1 by its number, as Quake's eight are (1..3, 4..5, 6, 7, 8).
   int aim_slot = -1;
+  // From coming to hand until it can fire, s (Quake II's hand raises it first, half a second); 0
+  // fires on the command it is held.
+  float raise_s = 0;
 };
 
 struct BotArsenal;
