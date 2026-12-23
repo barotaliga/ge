@@ -73,7 +73,10 @@ bool Q3Serve::rules_console(const std::vector<std::string_view>& words) {
 ge::server::LobbyPhase Q3Serve::rules_phase() const { return sv::q3_match_phase(*game); }
 std::vector<int32_t>& Q3Serve::rules_changed() { return game->config_changed; }
 const std::string& Q3Serve::rules_text(int32_t n) const { return game->config[n]; }
-std::vector<sv::Q3ClientText>& Q3Serve::rules_out() { return game->out; }
+std::vector<sv::Q3ClientText>& Q3Serve::rules_out() {
+  if (bots_hear) bots_hear();
+  return game->out;
+}
 std::vector<sv::Q3ClientText>& Q3Serve::rules_drops() { return game->drops; }
 void Q3Serve::rules_out_read() { game->out_heard = 0; }
 std::vector<sv::Q3Game::PortalChange>& Q3Serve::rules_doors() { return game->portals; }
@@ -105,8 +108,7 @@ ge::gen3::PickEnt Q3Serve::rules_pick(int n) const {
 
 gc::Q3PlayerState Q3Serve::rules_player(int slot) const {
   gc::Q3PlayerState player = game->clients[slot].ps;
-  // Team Arena's clients read its persistent power third, every later number one slot on.
-  if (game->set.team_arena) std::rotate(player.stats + 2, player.stats + 7, player.stats + 8);
+  if (game->set.team_arena) q3_player_to_team_arena(player);
   return player;
 }
 

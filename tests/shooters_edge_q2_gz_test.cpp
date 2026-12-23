@@ -145,6 +145,25 @@ TEST(the_plasma_beam_burns_15_a_frame_and_draws_its_beam) {
   CHECK(a->p(0).body.ammo[int(sv::SqAmmo::cells)] < 100);
 }
 
+TEST(a_tapped_plasma_beam_burns_one_frame_and_is_sent_lit_only_while_it_burns) {
+  auto a = facing(200);
+  give(*a, SqWeapon::plasma_beam, 100);
+  const auto sent = [&a] {
+    return a->s().models[size_t(a->s().world.clients[0].numbers.weapon_model)];
+  };
+  const auto cells = [&a] { return a->p(0).body.ammo[int(sv::SqAmmo::cells)]; };
+  CHECK(sent() == sv::kSqWeapons[int(SqWeapon::plasma_beam)].view_model);
+  int ticks = 0;
+  for (; cells() == 100 && ticks < 20; ticks++) run(*a, 1, 1);  // until the first frame burns
+  CHECK(cells() == 98);
+  CHECK(sent() == sv::kSqBeamLit);
+  run(*a, 60);  // let go: out at once, no more of its run of four burnt
+  CHECK_MSG(cells() == 98, std::to_string(cells()));
+  CHECK(sent() == sv::kSqWeapons[int(SqWeapon::plasma_beam)].view_model);
+  run(*a, 80, 1);  // held: two cells every tenth
+  CHECK(cells() <= 80 && cells() >= 74);
+}
+
 TEST(the_etf_rifle_s_flechettes_pass_armour) {
   auto a = facing(0);
   a->p(1).body.armour = sv::SqArmour::body;

@@ -4,6 +4,7 @@
 //
 // ge:summary Quake III Arena's server messages: the shared stream and writers over its records
 // ge:keywords q3 server-message q3serverstream q3_read_server_message q3_write_snapshot
+// ge:keywords q3_player_of team-arena-stats stat-places armour-misread
 // ge:keywords q3_write_game_state q3_take_string_command q3records dm_68 protocol-68
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_server_message_test.cpp
@@ -80,5 +81,14 @@ inline bool q3_rewrite_server_message(const Q3ServerStream& stream, const Q3Mess
                                       ge::gen3::BitWriter& w) {
   return ge::gen3::rewrite_server_message(stream, news, w);
 }
+
+// The newest snapshot's player with its numbers in our places (defs/q3_defs.hpp's `Q3Stat`). Team
+// Arena's server sends the persistent power third and every later number one place on; read raw,
+// the weapons owned would be the armour. Every reader of a snapshot's player but the pack's own
+// hosted client goes through this.
+Q3PlayerState q3_player_of(const Q3ServerStream& stream);
+
+// The same swap the other way, as a server of Team Arena's rules sends it.
+void q3_player_to_team_arena(Q3PlayerState& player);
 
 }  // namespace shooters_edge::net

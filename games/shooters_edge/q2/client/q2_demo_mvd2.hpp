@@ -71,6 +71,11 @@ struct DemoConvert;
 // (a relay's recording of a channel starts with it). False when it has read no level yet.
 bool mvd2_reader_level(const DemoConvert& c, Mvd2Level& out);
 
+// The player whose view the conversion writes (-1: none yet), and whether the one in `slot` is in
+// the game at the frame it has read to.
+int mvd2_view_player(const DemoConvert& c);
+bool mvd2_view_has(const DemoConvert& c, int slot);
+
 struct Demo;
 // A demo opened from a multiview recording (`Demo::multiview_source`) made to follow `slot` from
 // the frame it is at: the view written again for him and read up to that frame. False with the

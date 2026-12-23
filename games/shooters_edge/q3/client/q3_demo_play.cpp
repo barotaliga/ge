@@ -71,7 +71,7 @@ void read_snapshot(Demo& d, Play& p) {
   DemoState& s = d.state;
   const net::Q3ServerStream& stream = p.reader.stream;
   const net::Q3Snapshot& snap = stream.newest;
-  const net::Q3PlayerState& me = snap.player;
+  const net::Q3PlayerState me = net::q3_player_of(stream);
   p.hosted = q3_hosted_sounds_on(&stream);
   // The pieces' splats, unless a mod's client game sounds its own.
   s.takes_drawn_once = true;

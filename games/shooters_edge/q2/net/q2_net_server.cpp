@@ -200,6 +200,18 @@ void read_local_prints(Q2NetServer& s) {
   s.local_read = g.out.events_total;
 }
 
+// What everyone is told, on the console of a server nobody plays at (messages.hpp).
+void read_console_prints(Q2NetServer& s) {
+  if (s.local_print != nullptr || !*s.rules) return;
+  const sv::MessageSink& out = (*s.rules)->out;
+  if (s.told_read > out.events_total) s.told_read = 0;  // another match's rules
+  const int64_t first = out.events_total - static_cast<int64_t>(out.events.size());
+  for (size_t i = static_cast<size_t>(std::max<int64_t>(0, s.told_read - first));
+       i < out.events.size(); i++)
+    sv::console_told(s.told_part, out.events[i], s.log);
+  s.told_read = out.events_total;
+}
+
 // The rules keep their events across frames (each reader marks how far it took them): once the
 // frame is out, the ones every client's wire and the multiview recorder have written go, so the
 // sink holds a frame or so. Events made between frames (a connect, a command) wait for the next.
@@ -358,6 +370,7 @@ void frame_body(Q2NetServer& s, int64_t now_us) {
   s.rules->frame(packets.data(), static_cast<int>(packets.size()));
   if (s.local_tap != nullptr) s.local_tap(s.local_ctx, **s.rules);
   read_local_prints(s);
+  read_console_prints(s);
   if (s.game != nullptr)  // a seat watches as the rules say: a switch mid-match lands here
     for (int i = 0; i < sh::kMaxClients; i++)
       if (s.clients[i].stage == Q2Slot::active)

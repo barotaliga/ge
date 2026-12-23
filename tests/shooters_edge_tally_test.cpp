@@ -162,6 +162,27 @@ TEST(classic_report_a_side_gone_is_a_forfeit_and_a_warmup_counts_nothing) {
   CHECK(r.teams.empty());
 }
 
+TEST(a_kill_that_has_him_standing_again_at_once_is_a_suicide) {
+  sv::RulesWorld w;
+  w.map_name = "arena";
+  seat(w, 0, "ann", "red", 1);
+  seat(w, 1, "bo", "blue", 2);
+  std::array<uint64_t, ge::shooter::kMaxClients> accounts{};
+  w.clients[0].unseen_deaths = 3;  // the warmup's are not the match's
+  se::MatchTally t{&se::qw_stats_game()};
+  w.time = 1;
+  se::tally_frame(t, w, true, accounts);
+  w.clients[0].numbers.frags = -2;  // Quake's kill: two frags, and no frame with him dead
+  w.clients[0].unseen_deaths = 4;
+  w.time = 2;
+  se::tally_frame(t, w, true, accounts);
+  CHECK(t.seats[0].deaths == 1 && t.seats[0].suicides == 1 && t.seats[0].team_kills == 0);
+  w.clients[0].numbers.frags = -3;  // a team mate shot down: he stands, one frag less
+  w.time = 3;
+  se::tally_frame(t, w, true, accounts);
+  CHECK(t.seats[0].deaths == 1 && t.seats[0].suicides == 1 && t.seats[0].team_kills == 1);
+}
+
 // The server's own: three sebot clients play out a 20 s match on the halls; the core keeps its
 // report when the map changes after the intermission.
 gn::MatchReport bot_match(int& reports) {

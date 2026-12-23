@@ -261,6 +261,7 @@ struct Q2ClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
 
   client::Demo demo;  // what the server sent, as Quake II's recording, read as it comes
   bool recording = true;
+  std::vector<uint8_t> own_said;     // the player's own voice, for the recording's next block
   std::vector<std::string> stuffed;  // every line stuffed, in order (the first 256)
   std::vector<std::string> ignored;  // the lines said for stuffed commands dropped
   // The stuffed lines the client does not answer itself (`cmd`, `precache`, `changing`,

@@ -923,6 +923,7 @@ void server_command(ServerEnd<G>& end, int slot, std::string_view text) {
       server_end_detail::add_command(end, slot, text);
     return;
   }
+  if (end.config.keep_told_all && end.told_all.size() < 512) end.told_all.emplace_back(text);
   for (size_t i = 0; i < end.slots.size(); i++)
     if (end.slots[i].state >= SlotState::primed) server_end_detail::add_command(end, int(i), text);
 }

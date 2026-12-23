@@ -25,6 +25,7 @@
 #include "shooters_edge/q2/client/q2_game_screen.hpp"
 #include "shooters_edge/q2/client/q2_held.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
+#include "shooters_edge/q2/client/q2_live_eye.hpp"
 #include "shooters_edge/q2/client/q2_missile.hpp"
 #include "shooters_edge/q2/client/q2_record.hpp"
 #include "shooters_edge/q2/client/q2_session.hpp"
@@ -34,6 +35,7 @@
 #include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
 #include "shooters_edge/q2/net/q2_tv.hpp"
+#include "shooters_edge/q2/net/q2_tv_picture.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
@@ -75,6 +77,12 @@ int demo_unwrap(std::vector<uint8_t>& bytes, Demo& out, std::string& error) {
   out.multiview_source = std::move(bytes);
   bytes = std::move(view);
   return 1;
+}
+
+// The multiview recording's bytes in a frame our server broadcast.
+bool broadcast_part(std::span<const uint8_t> frame, std::span<const uint8_t>& recording) {
+  size_t size = 0;
+  return net::q2_tv_picture(frame, recording, size) && size > 0;
 }
 
 bool demo_begin(std::span<const uint8_t> bytes, Demo& out) {
@@ -168,6 +176,8 @@ const ClientModule q2_client_module{
     .demo_next = &next_q2,
     .demo_words = "Quake II's recording (a block's length and the server data)",
     .demo_follow = &mvd2_follow,
+    .broadcast_part = &broadcast_part,
+    .live_eye = &q2_live_eye,
     .effects_missile = &q2_missile,
     .effects_mark = &q2_effects_mark,
     .listen_named = &q2_listen_named,
@@ -184,6 +194,7 @@ const ClientModule q2_client_module{
     .adapter = &q2_adapter,
     .sky_rows = &q2_sky_rows,
     .demo_weapon = &q2_demo_weapon,
+    .demo_lit = &q2_demo_lit,
     .demo_fires = &q2_demo_fires,
     .make_screen = &make_q2_screen,
     .joined_status = &joined_status,

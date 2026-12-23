@@ -123,7 +123,8 @@ void change_if_asked(Game& g) {
   };
   if (repo_holds(g.repo, g.files(), name, g.now_s, say, g.failed)) return;
   std::string error;
-  move_to(g, name, match_over, error);
+  if (!move_to(g, name, match_over, error))
+    g.repo_said.push_back("The level stays on " + current + ": " + error);
 }
 
 // A listen server's player (slot 0) on the rules while the lobby has it on the map (always without

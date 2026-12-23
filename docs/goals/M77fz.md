@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Return to Castle Wolfenstein's window on the shared parts**: its own moves felt at once, its words for a player aimed at, its place line, its scopes and its loading page through what every game now shares, and its own code for them is gone
 Exit: the module keeps only its numbers, names and pictures for the five; its tests of them pass unchanged but for the calls; the HUD lab's pictures and the match's digest unchanged
 Labs: `se-rtcw-hud`, `se-rtcw-match`
@@ -19,7 +19,7 @@ does it (`lift` § One licence per session). Each part stands alone:
    even in degrees and not in magnification, keep its views as the module's own table.
 5. **Loading page** (M77ct): the page reads a `JoinGreeting` made by `greeting_of`.
 
-**In:** 1, 2, 4 and 5. What stays the module's own, and why:
+**In:** all five. What stays the module's own, and why:
 
 - Lenses: the ranges, the glide and the mouse are `sh::Lens`, `lens_ease` and `lens_slow`; the steps
   (even in degrees, set by the player) and the drift (the server aims shots by it) are the module's table.
@@ -30,5 +30,5 @@ Found on the way: "You are near ..." never showed on the game's own maps, since 
 by a contents bit no retail map sets. They are found by the map's objective entities now (19 grounds over
 the eight maps).
 
-**Left:** 3. `ge::shooter::Place` needs brushes with slanted sides (4 of the 19 grounds) and the player's
-box asked, not a point; the shared side adds both.
+The place line: the told grounds are `ge::shooter::LocArea`s with their slanted sides, `place_here` is asked
+with the player's box, and "You are near ..." stays the module's words.

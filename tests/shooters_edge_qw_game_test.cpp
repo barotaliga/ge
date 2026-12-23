@@ -10,6 +10,7 @@
 // ge:keywords rendezvous settings sv_protocol
 // ge:skill net shooter testing
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -579,7 +580,10 @@ TEST(classic_game_the_server_console_answers_the_admin_words) {
   run_session(r, arena(), 600);
   CHECK(r.client.stage == se::ClientStage::active);
   std::vector<std::string> said;
-  r.s.game->console_lines(r.s.state, said);  // what the start said
+  r.s.game->console_lines(r.s.state, said);  // what the start said, and who entered
+  CHECK(std::ranges::any_of(said, [](const std::string& l) {
+    return l.find("visitor entered the game") != std::string::npos;
+  }));
   said.clear();
   CHECK(r.s.game->console(r.s.state, "users"));
   CHECK(r.s.game->console(r.s.state, "status"));

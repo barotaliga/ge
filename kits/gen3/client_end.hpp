@@ -81,6 +81,9 @@ struct ClientConfig {
   // The packs this client plays out of (packs.hpp), for a server that checks them; each
   // one `wanted` is named in the proof as read from.
   PackList packs;
+  // The packs for the game folder the level's system info names (a server's mod, known only once
+  // its game state is here), put in `packs` before the proof is written; none: `packs` stands.
+  std::function<void(std::string_view system_info, PackList& packs)> packs_for;
 };
 
 struct ClientEvent {

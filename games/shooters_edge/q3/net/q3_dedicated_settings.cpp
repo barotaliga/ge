@@ -6,6 +6,9 @@
 // ge:keywords q3 dedicated server-settings sv_pure sv_maxrate sv_master1 g_log sv_mapstart manual
 // ge:skill net shooter console
 // ge:test tests/shooters_edge_manual_test.cpp
+#include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
 
 namespace shooters_edge::net {
@@ -36,6 +39,33 @@ void bind_other_games(Game& g) {
                 .values = "1: played (the default); 0: their base games' maps alone",
                 .related = "cr_enabled"},
                &g.remix_packs);
+  constexpr const char* kValues =
+      "\"\": this game's own (the default); q1: Quake's; q2: Quake II's";
+  struct Word {
+    std::string_view name, help, related;
+  };
+  constexpr Word kWords[] = {
+      {.name = "cr_items",
+       .help = "Whose weapons the players fire while cr_enabled is on, from the next map: sets "
+               "sv_wear.",
+       .related = "cr_enabled cr_physics sv_wear"},
+      {.name = "cr_physics",
+       .help = "Whose movement the players run, jump and strafe with while cr_enabled is on: sets "
+               "sv_physics.",
+       .related = "cr_enabled cr_items sv_physics"},
+      {.name = "cr_player_collision",
+       .help = "Whose boxes the players stand and crouch in while cr_enabled is on, from the next "
+               "map: sets sv_body.",
+       .related = "cr_enabled cr_physics sv_body"}};
+  for (size_t i = 0; i < std::size(kWords); i++)
+    g.cvars.bind({.name = kWords[i].name,
+                  .fallback = "",
+                  .flags = con::kServer,
+                  .help = kWords[i].help,
+                  .kind = con::CvarKind::text,
+                  .values = kValues,
+                  .related = kWords[i].related},
+                 &g.remix_words[i]);
   for (size_t i = 0; i < std::size(g.installs); i++) {
     const std::string id = i == 0 ? "q1" : "q2";
     g.cvars.bind({.name = client::basedir_setting(id),
@@ -47,6 +77,51 @@ void bind_other_games(Game& g) {
                   .values = "\"\": none (the default); FOLDER: that install",
                   .related = "cr_enabled"},
                  &g.installs[i]);
+  }
+}
+
+// The console told whose maps the server plays as `cr_enabled` or an install moves, in the words
+// Quake's and Quake II's servers have; or which folder is not a whole game's.
+void tell_remix(Game& g) {
+  const std::string now = g.remix ? "on\n" + g.installs[0] + "\n" + g.installs[1] : "";
+  if (now == g.remix_said) return;
+  g.remix_said = now;
+  if (now.empty()) return;
+  client::RemixState st;
+  for (const client::KnownGame& k : other_games(g)) {
+    const gc::content::Profile* p = gc::content::find_profile(k.id);
+    client::KnownGame whole{k.id, "", client::Edition::full};
+    std::string why;
+    if (p == nullptr || !client::check_game_folder(k.basedir, &whole.basedir, &why, *p)) {
+      g.said.push_back(why);
+    } else if (client::edition_of(whole.basedir, *p) != client::Edition::full) {
+      g.said.push_back("Classic remix needs the full " + std::string(p->what) + ": " + k.basedir +
+                       " is not.");
+    } else if (st.other.empty()) {
+      st.other = k.id;
+    } else {
+      st.more.push_back(whole);
+    }
+  }
+  g.said.push_back(st.other.empty()
+                       ? "Classic remix has no other game's maps to play: set fs_basedir_q1 or "
+                         "fs_basedir_q2 to the folder Quake or Quake II is installed in."
+                       : client::remix_on_line(st));
+}
+
+// The remix's words as they stand put into the settings the rules read, each when it moves: a value
+// set by the rules' own name holds until then.
+void take_remix_words(Game& g, bool in_map) {
+  tell_remix(g);
+  constexpr const char* kTold[] = {"sv_wear", "sv_physics", "sv_body"};
+  constexpr const char* kNames[] = {"cr_items", "cr_physics", "cr_player_collision"};
+  for (size_t i = 0; i < std::size(kTold); i++) {
+    const std::string now = g.remix && g.remix_words[i] != "q3" ? g.remix_words[i] : "";
+    if (now == g.remix_worn[i]) continue;
+    g.remix_worn[i] = now;
+    g.cvars.set(kTold[i], now, con::Source::local);
+    if (in_map && i != 1)
+      g.said.push_back(std::string(kNames[i]) + " takes effect on the next map.");
   }
 }
 

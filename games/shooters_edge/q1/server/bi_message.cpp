@@ -316,6 +316,7 @@ void bi_bprint(pg::Vm& vm) {
   NetEvent ev;
   ev.kind = EventKind::print;
   ev.to = all_clients(s);
+  ev.everyone = true;
   ev.reliable = true;
   ev.level = solo ? kPrintHigh : trunc_i32(pg::arg_float(vm, 0));
   ev.text = buf;

@@ -40,15 +40,22 @@ struct Listen;
 struct RemixPlayed {
   struct Side {
     RemixSettings taken, seen;
+    bool began = false;  // a map was started with them: only then does one wait for the next
   };
   Side own, told;
-  bool theirs = false;  // whose the window last wore
+  RemixSettings hosted;  // the player's own as the server program he hosts was last told them
+  bool theirs = false;   // whose the window last wore
   Side& of(bool whose) { return whose ? told : own; }
   bool current(const RemixSettings& now, bool whose) const {
     return whose == theirs && now == (whose ? told : own).seen;
   }
+  // Whether the player asked for something else since: a server's settings put on as he joins, and
+  // his own coming back as he leaves, are no wish of his.
+  bool asked_anew(const RemixSettings& now, bool whose) const {
+    return !whose && remix_parts(own.seen) != remix_parts(now);
+  }
   void take(const RemixSettings& now, bool whose, bool starting) {
-    if (starting) of(whose).taken = now;
+    if (starting) of(whose).taken = now, of(whose).began = true;
     of(whose).seen = now;
     theirs = whose;
   }
@@ -70,6 +77,11 @@ std::vector<std::string> changed_lines(
     std::span<const std::string> had, std::span<const std::string> has,
     std::span<const std::string> own,
     const std::function<std::string(const std::string& name)>& value_of);
+
+// The settings the lines `has` set that those of `had` did not: their values are the match's own
+// until the lines run.
+std::vector<std::string> settings_first_set(std::span<const std::string> had,
+                                            std::span<const std::string> has);
 
 // The remix lines the listen's options hold for the rules it plays: the worn arsenal and physics
 // (over a mod's own rules, `cr_over_mods`' physics alone), then the server info that tells them.

@@ -375,6 +375,8 @@ bool lag_place(void* ctx, int shooter, int target, sh::Vec3f& at, sh::Vec3f& min
 
 }  // namespace detail::q2_net_server
 
+int64_t q2_net_frame(const Q2NetServer& s) { return frame_of(s); }
+
 int q2_net_slots(const Q2NetServer& s) {
   return std::min(sh::kMaxClients, s.cfg.max_clients + std::max(0, s.cfg.max_spectators));
 }

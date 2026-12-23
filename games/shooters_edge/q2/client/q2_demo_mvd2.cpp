@@ -564,68 +564,66 @@ struct Mvd2ToQ2 final : ConvertStream {
   int weapon_bit(const Q2PlayerState& s) const {
     const size_t cs = size_t(kModelStrings) + s.gun_index;
     if (s.gun_index == 0 || cs >= r.level.config_strings.size()) return 0;
-    const std::string& model = r.level.config_strings[cs];
-    for (int k = 0; k < server::kSqWeaponCount; k++) {
-      if (model != server::kSqWeapons[k].view_model) continue;
-      if (server::sq_quake_weapon(k)) {  // Quake's own: the axe none, the rest by their order
-        const int q = k - server::kSqQuakeFirst;
-        return q == 0 ? 0 : 1 << (q - 1);
-      }
-      if (server::sq_arena_weapon(k)) {  // Quake III Arena's, by the role each plays
-        constexpr int kBits[] = {0, 4, 2, 16, 32, 64, 64, 8, 64};
-        return kBits[k - server::kSqArenaFirst];
-      }
-      switch (server::kSqWeapons[k].shot) {
-        case server::SqShot::pellets:
-          return std::string(server::kSqWeapons[k].name).find("Super") == 0 ? 2 : 1;
-        case server::SqShot::bullet:
-          return std::string(server::kSqWeapons[k].name) == "Chaingun" ? 8 : 4;
-        case server::SqShot::grenade:
-        case server::SqShot::hand_grenade:
-          return 16;
-        case server::SqShot::rocket:
-          return 32;
-        case server::SqShot::rail:
-        case server::SqShot::bfg:
-          return 64;
-        case server::SqShot::bolt:
-        case server::SqShot::ripper:
-        case server::SqShot::blue_bolt:
-        case server::SqShot::green_bolt:
-        case server::SqShot::spit:
-          return k == 0 ? 0 : 64;  // the blaster none; the hyperblaster a beam gun
-        case server::SqShot::plasma:
-        case server::SqShot::heat_rocket:
-          return 32;
-        case server::SqShot::trap:
-        case server::SqShot::prox:
-        case server::SqShot::tesla:
-        case server::SqShot::nuke:
-          return 16;
-        case server::SqShot::flechette:  // Ground Zero's: the nailguns' and the beam gun's
-        case server::SqShot::q1_spike:
-          return 4;
-        case server::SqShot::q1_super_spike:
-          return 8;
-        case server::SqShot::q1_grenade:
-        case server::SqShot::q3_grenade:
-          return 16;
-        case server::SqShot::q1_rocket:
-        case server::SqShot::q3_rocket:
-          return 32;
-        case server::SqShot::q3_plasma:
-          return 8;
-        case server::SqShot::q3_bfg:
-        case server::SqShot::tracker:
-        case server::SqShot::heat_beam:
-          return 64;
-        case server::SqShot::chainfist:
-          return 1;
-        case server::SqShot::defender_sphere:  // spheres are no weapon's shot
-        case server::SqShot::hunter_sphere:
-        case server::SqShot::vengeance_sphere:
-          return 0;
-      }
+    const int k = server::sq_weapon_of_model(r.level.config_strings[cs]);
+    if (k < 0) return 0;
+    if (server::sq_quake_weapon(k)) {  // Quake's own: the axe none, the rest by their order
+      const int q = k - server::kSqQuakeFirst;
+      return q == 0 ? 0 : 1 << (q - 1);
+    }
+    if (server::sq_arena_weapon(k)) {  // Quake III Arena's, by the role each plays
+      constexpr int kBits[] = {0, 4, 2, 16, 32, 64, 64, 8, 64};
+      return kBits[k - server::kSqArenaFirst];
+    }
+    switch (server::kSqWeapons[k].shot) {
+      case server::SqShot::pellets:
+        return std::string(server::kSqWeapons[k].name).find("Super") == 0 ? 2 : 1;
+      case server::SqShot::bullet:
+        return std::string(server::kSqWeapons[k].name) == "Chaingun" ? 8 : 4;
+      case server::SqShot::grenade:
+      case server::SqShot::hand_grenade:
+        return 16;
+      case server::SqShot::rocket:
+        return 32;
+      case server::SqShot::rail:
+      case server::SqShot::bfg:
+        return 64;
+      case server::SqShot::bolt:
+      case server::SqShot::ripper:
+      case server::SqShot::blue_bolt:
+      case server::SqShot::green_bolt:
+      case server::SqShot::spit:
+        return k == 0 ? 0 : 64;  // the blaster none; the hyperblaster a beam gun
+      case server::SqShot::plasma:
+      case server::SqShot::heat_rocket:
+        return 32;
+      case server::SqShot::trap:
+      case server::SqShot::prox:
+      case server::SqShot::tesla:
+      case server::SqShot::nuke:
+        return 16;
+      case server::SqShot::flechette:  // Ground Zero's: the nailguns' and the beam gun's
+      case server::SqShot::q1_spike:
+        return 4;
+      case server::SqShot::q1_super_spike:
+        return 8;
+      case server::SqShot::q1_grenade:
+      case server::SqShot::q3_grenade:
+        return 16;
+      case server::SqShot::q1_rocket:
+      case server::SqShot::q3_rocket:
+        return 32;
+      case server::SqShot::q3_plasma:
+        return 8;
+      case server::SqShot::q3_bfg:
+      case server::SqShot::tracker:
+      case server::SqShot::heat_beam:
+        return 64;
+      case server::SqShot::chainfist:
+        return 1;
+      case server::SqShot::defender_sphere:  // spheres are no weapon's shot
+      case server::SqShot::hunter_sphere:
+      case server::SqShot::vengeance_sphere:
+        return 0;
     }
     return 0;
   }
@@ -745,6 +743,17 @@ bool mvd2_reader_level(const DemoConvert& c, Mvd2Level& out) {
   out.base.multicasts.clear();
   out.base.sounds.clear();
   return true;
+}
+
+int mvd2_view_player(const DemoConvert& c) {
+  const auto* view = dynamic_cast<const Mvd2ToQ2*>(c.stream.get());
+  return view != nullptr && view->pov >= 0 ? view->pov : -1;
+}
+
+bool mvd2_view_has(const DemoConvert& c, int slot) {
+  const auto* view = dynamic_cast<const Mvd2ToQ2*>(c.stream.get());
+  return view != nullptr && slot >= 0 && size_t(slot) < view->r.now.players.size() &&
+         view->r.now.players[size_t(slot)].in;
 }
 
 bool mvd2_view(std::span<const uint8_t> bytes, int slot, std::vector<uint8_t>& out,

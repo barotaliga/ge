@@ -96,6 +96,7 @@ void tell_packs(Game& g, const std::string& map) {
 
 // `fresh` served to whoever is in; the level before it is let go once the match has left it.
 bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
+  take_remix_words(g);
   g.cvars.apply_latched();
   g.serve.host.end.game_folder = g.mod;
   sv::q3_read_item_settings(g.cvars, g.serve.game->set);

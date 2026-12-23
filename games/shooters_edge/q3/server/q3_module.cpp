@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "brush/map.hpp"
+#include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
@@ -53,7 +54,7 @@ RulesRunner make_rules(const ModuleRules& opt) {
   }
   // Team Arena's folder: our rules play its game (its items, weapons, held items and game types)
   // unless the pack's own module plays (`sv_packrules 1`).
-  s->game.set.team_arena = !s->game.module && q3_team_arena_folder(opt.folder);
+  s->game.set.team_arena = !s->game.module && shooters_edge::net::q3_team_arena_folder(opt.folder);
   return q3_runner(std::move(s));
 }
 

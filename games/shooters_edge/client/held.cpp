@@ -391,6 +391,7 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
   f.drawn = f.drawn && !s.intermission && (s.stats[kStatWeapon] != 0 || (in.dead && h.shown));
   h.shown = f.drawn;
   gun_look(settings, models, f);
+  if (s.module != nullptr && s.module->demo_lit != nullptr) s.module->demo_lit(s, models, f);
   return f;
 }
 

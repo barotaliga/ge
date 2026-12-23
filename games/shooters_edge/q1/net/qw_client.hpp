@@ -268,6 +268,7 @@ struct QwClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   std::optional<float> movevars_told[kMoveVars.size()];
   sh::MoveCmd sent[64];        // each move's newest command, by its packet's sequence mod 64
   uint32_t sent_seq[64] = {};  // the sequence each `sent` slot holds (0: none)
+  uint32_t choked = 0;         // frames this packet says the server held back (svc_chokecount)
   double sent_at[64] = {};     // the network's time each `sent` slot went, s
   double player_at[32] = {};   // the network's time each player's newest record arrived, s
   double latency = 0;          // s: the newest acknowledged move's round trip

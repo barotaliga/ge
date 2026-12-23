@@ -154,6 +154,35 @@ TEST(the_way_in_reaches_the_levels_game_state) {
   CHECK(std::string(gn::client_stage_name(pair.client.stage)) == "primed");
 }
 
+// A server that checks its packs and plays a mod's folder: the client learns the folder from the
+// game state, mounts it, and the proof is of that folder's packs.
+TEST(a_client_proves_the_packs_of_the_folder_the_server_plays) {
+  gn::PackList mods;
+  mods.packs = {{"toymod/pak0", {0x44, 0x55}, 0, true, true, true, true}};
+  mods.packs[0].id = gn::pack_id(mods.packs[0].sums);
+  mods.pure = true;
+  for (const bool mounts : {true, false}) {
+    Pair pair;
+    std::string info = "\\sv_serverid\\5\\fs_game\\toymod";
+    gn::packs_tell(mods, info);
+    pair.server.game.strings[gn::kCsSystemInfo] = info;
+    pair.server.packs = mods;
+    std::string folder;
+    if (mounts)
+      pair.client.config.packs_for = [&](std::string_view system, gn::PackList& mine) {
+        folder = gn::packet_info_value(system, "fs_game");
+        mine = mods;
+      };
+    pair.step(6);
+    for (int k = 0; k < 6; k++) {
+      gn::client_move(pair.client, {pair.now + 10}, pair.now);
+      pair.step();
+    }
+    CHECK(pair.heard(gn::ClientEvent::Kind::dropped) != mounts);
+    CHECK(folder == (mounts ? "toymod" : ""));
+  }
+}
+
 TEST(a_server_command_is_told_once_and_a_config_string_change_kept) {
   Pair pair;
   pair.step(6);

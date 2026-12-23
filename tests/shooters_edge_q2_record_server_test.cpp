@@ -3,6 +3,8 @@
 // (games/shooters_edge/q2/net/q2_game_tv.hpp). Two clients of Quake II play a hall served on the
 // simulated network while the core records it with a keyframe every 2 s; played back, every slot's
 // view equals the live server's at every frame, from the start and after a seek into the middle.
+// The file opens in the demo player from each player's eyes, and the same stream read as it grows
+// (a window on the server's TV port) gives that same recording.
 //
 // ge:summary Tests: Quake II's dedicated server recorded and played back from every view
 // ge:keywords test q2-game record playback player-view seek server-record q2_player_view
@@ -20,6 +22,10 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/q2/client/q2_live_eye.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
@@ -31,6 +37,7 @@ namespace br = ge::brush;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = ge::server;
+namespace cl = shooters_edge::client;
 namespace cn = shooters_edge::net;
 
 constexpr int kSlots = 8;
@@ -84,6 +91,50 @@ sh::MoveCmd strafe(int tick) {
   m.side = (tick / 40) % 2 == 0 ? 300 : -300;
   m.angles[0] = static_cast<float>((tick % 60) - 30);
   return m;
+}
+
+// The server's file `bytes` in the demo player: the match from player `slot`'s eyes to its end,
+// `seconds` of it, the player's place moving. The multiview recording in it, and its view of him.
+void plays(const std::vector<uint8_t>& bytes, int slot, double seconds,
+           std::vector<uint8_t>& view) {
+  std::string error;
+  std::vector<uint8_t> match;
+  CHECK_MSG(cl::unpack_demo(bytes, match, error), error);
+  CHECK(cl::is_mvd2(match));
+  CHECK_MSG(cl::mvd2_view(match, slot, view, error, true), error);
+  cl::Demo d;
+  CHECK_MSG(cl::open_demo(bytes, d, error), error);
+  CHECK(!d.multiview_source.empty());
+  if (slot != 0) CHECK_MSG(cl::mvd2_follow(d, slot, error), error);
+  int frames = 0;
+  cl::DemoRead r = cl::DemoRead::frame;
+  while ((r = cl::next_frame(d, error)) == cl::DemoRead::frame) frames++;
+  CHECK_MSG(r == cl::DemoRead::end, error);
+  CHECK_MSG(frames >= int(seconds * 10) - 2, std::to_string(frames) + " frames");
+}
+
+// `bytes` read as a window on the TV port reads them, a piece at a time: player `slot`'s view.
+std::vector<uint8_t> watched(const std::vector<uint8_t>& bytes, int slot) {
+  std::string error;
+  std::vector<uint8_t> view;
+  std::unique_ptr<cl::LiveEye> eye;
+  for (size_t n = 0; n < bytes.size();) {
+    n = std::min(bytes.size(), n + 1500);
+    const std::span<const uint8_t> so_far(bytes.data(), n);
+    if (eye == nullptr) {
+      eye = cl::q2_live_eye(so_far);
+      if (eye == nullptr) continue;
+    }
+    std::vector<uint8_t> more;
+    CHECK_MSG(eye->more(so_far, more, error), error);
+    if (slot != eye->following()) {
+      eye->follow(slot);  // from the next frame on, with a signon of its own
+      view.clear();
+    }
+    view.insert(view.end(), more.begin(), more.end());
+  }
+  CHECK(eye != nullptr && eye->blocks() > 0 && eye->following() == slot);
+  return view;
 }
 
 }  // namespace
@@ -145,6 +196,23 @@ TEST(a_q2_match_plays_back_as_every_player_saw_it) {
   sv::record_finish(rec, s);
   sv::server_close(s);
   CHECK_MSG(seen >= 2 * frames, std::to_string(seen) + " views of a player in play");
+
+  std::vector<uint8_t> view;
+  plays(rec.bytes, 1, 7, view);
+  plays(rec.bytes, 0, 7, view);
+  // Watched live it is the same recording, but for its end (the broadcast goes on).
+  CHECK(view.size() > 4);
+  view.resize(view.size() - 4);
+  CHECK(watched(rec.bytes, 0) == view);
+  // The other player's eye, taken partway: a recording of its own, as the demo player reads it.
+  const std::vector<uint8_t> other = watched(rec.bytes, 1);
+  cl::Demo d;
+  CHECK_MSG(cl::open_demo(other, d, error), error);
+  int seen_as_1 = 0;
+  for (cl::DemoRead r = cl::DemoRead::frame;
+       (r = cl::next_frame(d, error)) != cl::DemoRead::error && r != cl::DemoRead::end;)
+    seen_as_1 += d.state.player == 1 ? 1 : 0;
+  CHECK_MSG(seen_as_1 > 50, std::to_string(seen_as_1) + " frames; " + error);
 
   sv::Playback pb;
   CHECK_MSG(sv::playback_open(pb, g, rec.bytes, error), error);

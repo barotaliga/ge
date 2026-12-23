@@ -285,7 +285,7 @@ class Q3SquadClient final : public SquadClient {
     return team_game() && me >= 0 && present(me) ? team_of(me) : team_name;
   }
   int health() const override { return end.stream.newest.player.stats[gc::kQ3StatHealth]; }
-  int armour() const override { return end.stream.newest.player.stats[gc::kQ3StatArmor]; }
+  int armour() const override { return q3_player_of(end.stream).stats[gc::kQ3StatArmor]; }
   std::string weapon() const override {
     const int32_t w = end.stream.newest.player.weapon;
     return w > gc::kQ3WeaponNone && w < gc::kQ3WeaponCount ? std::string(gc::q3_arm(w).name)
@@ -319,7 +319,7 @@ class Q3SquadClient final : public SquadClient {
     out.server_time = std::max(snap.server_time + (now - snapshot_ms), move_time + 1);
     const bool in = end.stage == Q3ClientStage::active && snap.valid;
     const sh::MoveCmd m = in && brain ? brain() : sh::MoveCmd{};
-    const gc::Q3PlayerState& ps = snap.player;
+    const gc::Q3PlayerState ps = q3_player_of(end.stream);
     if (in) {
       gc::q3_hand_look(hand, ps, true);
       if (m.impulse > gc::kQ3WeaponNone && m.impulse < gc::kQ3WeaponCount)
@@ -359,12 +359,15 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
   cp::info_set(info, "color2", "5");
   if (j.team == "red" || j.team == "blue") cp::info_set(info, "teampref", j.team);
   cc.info = info;
-  // A server that checks packs is shown the player's own, as the game's client shows them.
+  // A server that checks packs is shown the player's own of the folder it plays (Team Arena's, a
+  // mod's over the base game's), as the game's client shows them.
   if (j.packs)
-    if (const ge::vfs::SearchPath* files = j.packs(""); files != nullptr) {
-      cc.packs.packs = q3_packs_mounted(*files);
-      ge::gen3::packs_want(cc.packs.packs, *files, "");
-    }
+    cc.packs_for = [packs = j.packs](std::string_view system, ge::gen3::PackList& mine) {
+      const ge::vfs::SearchPath* files = packs(cp::info_get(std::string(system), "fs_game"));
+      if (files == nullptr) return;
+      mine.packs = q3_packs_mounted(*files);
+      ge::gen3::packs_want(mine.packs, *files, "");
+    };
   Q3SquadClient* self = q.get();
   q3_client_start(q->end, cc, [self](const gn::Address& to, std::span<const uint8_t> d) {
     gn::transport_send(*self->socket, to, d.data(), d.size(), self->now_us);

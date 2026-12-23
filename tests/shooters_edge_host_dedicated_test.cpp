@@ -191,6 +191,48 @@ TEST(a_started_server_is_joined_found_again_and_stopped) {
   CHECK(ge::server::hosted_list(h.state).empty());
   ge::test::clear_dir(root);
 }
+
+// The window's classic remix is its server's too: written in the cfg as the match starts (a rule
+// asked for wins), and a cr_ setting changed while it runs sent to its console, alone.
+TEST(the_windows_remix_goes_to_the_server_it_starts_and_follows_its_changes) {
+  const fs::path root = fs::temp_directory_path() / "ge_se_host_remix";
+  ge::test::clear_dir(root);
+  fs::create_directories(root);
+  const fs::path program = root / "sesv";
+  std::ofstream(program) << "#!/bin/sh\nexec sleep 600\n";
+  fs::permissions(program, fs::perms::owner_all);
+  cl::DedicatedHost h{program.string(),
+                      root.string(),
+                      (root / "cli").string(),
+                      (root / "logs").string(),
+                      "",
+                      27962};
+  std::vector<std::pair<std::string, std::string>> remix = {
+      {"cr_enabled", "0"}, {"cr_physics", "q2"}, {"cr_items", "q2"}};
+  h.remix = [&] { return remix; };
+  ge::console::Console con(false);
+  con.add_command("connect", "connect", [](ge::console::Console&, const ge::console::Args&) {});
+  cl::add_dedicated_commands(con, h);
+  const auto read = [](const fs::path& at) {
+    std::ifstream f(at);
+    return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  };
+  const std::string cfg = (fs::path(h.state) / "server-27962.cfg").string();
+  const std::string typed = ge::server::hosted_commands_path(h.state, 27962);
+  con.execute("hostdedicated dm4 fraglimit 20");
+  CHECK_MSG(read(cfg) == "set fraglimit \"20\"\n", read(cfg));  // off: nothing of it is said
+  CHECK(cl::window_servers_run());
+  CHECK(cl::window_servers_told(remix) == 0);
+  remix[0].second = "1";  // turned on during the match
+  CHECK(cl::window_servers_told(remix) == 1);
+  CHECK_MSG(read(typed) == "set cr_enabled \"1\"\n", read(typed));
+  con.execute("stopdedicated");
+  con.execute("hostdedicated dm4 cr_items q3");
+  CHECK_MSG(read(cfg) == "set cr_enabled \"1\"\nset cr_physics \"q2\"\nset cr_items \"q3\"\n",
+            read(cfg));
+  con.execute("stopdedicated");
+  ge::test::clear_dir(root);
+}
 #endif
 
 // The window's commands read the game loaded when they run: a game switched to in the window
