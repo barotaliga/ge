@@ -216,7 +216,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| cvar.cg_shadows | cg_shadows | Shadow style, registered by the renderer so it can draw stencil shadows (0 off, 1 blob, 2 stencil, 3 projected) (default 1) | engine | done | rtcw/client/rtcw_effects.cpp: the soft one at 1; 2 and 3 draw none, as the stencil and projected kinds are not taken |
+| cvar.cg_shadows | cg_shadows | Shadow style, registered by the renderer so it can draw stencil shadows (0 off, 1 blob, 2 stencil, 3 projected) (default 1) | engine | done | rtcw/client/rtcw_effects.cpp: the soft one at 1; 2 and 3 draw none, as the original's do at its default r_stencilbits 0 (run); the stencil kind is row M77el |
 | cvar.cg_skybox | cg_skybox | Registered by the renderer: draw the sky box (default 1) | game | not-taken | developer-only switch for the original's internals |
 | cvar.r_allowextensions | r_allowExtensions | Use any OpenGL extension at all (default 1, ARCHIVE LATCH) | engine | not-taken | our design: the GPU backend (engine/gpu over Dawn) picks device features itself (docs/rendering.md) |
 | cvar.r_ambientscale | r_ambientScale | Scale of the light grid's ambient light on models (default 0.5, CHEAT) | engine | done | registered in the game's window |

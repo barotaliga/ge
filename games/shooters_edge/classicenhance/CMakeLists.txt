@@ -18,7 +18,7 @@ file(GLOB ce_app_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/app/*.cpp
 
 add_library(shooters_edge_classicenhance STATIC ${ce_sources})
 target_include_directories(shooters_edge_classicenhance PUBLIC ${PROJECT_SOURCE_DIR}/games)
-target_link_libraries(shooters_edge_classicenhance PUBLIC ge_core ge_assets ge_audio ge_camera
+target_link_libraries(shooters_edge_classicenhance PUBLIC ge_core ge_assets ge_audio ge_blueprint ge_camera
   ge_console ge_detail ge_lab ge_ui ge_vfs ge_viewmodel ge_wind ge_brush ge_classic ge_morph)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_classicenhance)
 

@@ -1,8 +1,8 @@
 // RETURN TO CASTLE WOLFENSTEIN'S ROW IN THE NETWORK'S MODULE TABLE (net/net_module.hpp): the
 // campaign as a server game (rtcw_dedicated.hpp), which the window runs itself, and the window's
-// join to it (rtcw_remote.hpp).
+// join to it (rtcw_remote.hpp), and its matches' TV node (rtcw_tv_node.hpp).
 //
-// ge:summary Return to Castle Wolfenstein's network module row: its server game and its join
+// ge:summary Return to Castle Wolfenstein's network module row: its server game, its join, its TV
 // ge:keywords rtcw net-module module-row rtcw_net_module campaign fs_basegame
 // ge:skill net shooter
 // ge:test tests/rtcw_remote_test.cpp
@@ -20,16 +20,11 @@
 #include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_remote.hpp"
 #include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
+#include "shooters_edge/rtcw/net/rtcw_tv_eye.hpp"
+#include "shooters_edge/rtcw/net/rtcw_tv_node.hpp"
 
 namespace shooters_edge::net {
 namespace {
-
-bool no_tv(const TvOpen& /*o*/, ModuleTv& /*out*/, std::string& /*said*/, std::string& error,
-           std::string& next) {
-  error = "Return to Castle Wolfenstein has no TV: its campaign is one player's";
-  next = "play one of its recordings in the window instead: se +demo <file.dm_49>";
-  return false;
-}
 
 void* made() { return new RtcwRemote(); }
 void freed(void* state) { delete static_cast<RtcwRemote*>(state); }
@@ -69,7 +64,7 @@ constexpr void unanswered(Answer (*&question)(Asked...)) {
 }
 
 // What the campaign has none of: teams of rulesets, a microphone, a watcher's seat, weapon words of
-// its own, a broadcast.
+// its own.
 constexpr void answer_nothing(NetModule& m) {
   unanswered(m.rulesets);
   unanswered(m.weapon_command);
@@ -79,7 +74,6 @@ constexpr void answer_nothing(NetModule& m) {
   unanswered(m.remote_teleporters);
   unanswered(m.remote_live_mic);
   unanswered(m.remote_spectator);
-  m.tv_open = &no_tv;
 }
 
 // The player beside the server: how his end is made, stepped, drawn from and let go.
@@ -107,6 +101,10 @@ constexpr NetModule campaign_row() {
   m.base_folder = "main";
   answer_nothing(m);
   answer_joined(m);
+  m.tv_port = RtcwTvNode::kTvPort;
+  m.tv_open = &rtcw_tv_open;
+  m.demo_convert = &rtcw_demo_convert;
+  m.demo_export = &rtcw_demo_export;
   m.port = kPortRtcw;
   m.server_game = &rtcw_server_game;
   m.server_manual = &rtcw_match_manual;

@@ -83,3 +83,15 @@ TEST(a_sign_stands_upright_to_the_eye_over_his_middle) {
   CHECK_BITS(corners[2][1], 20 - 6.66F);
   CHECK_BITS(corners[2][2], 78 - 6.66F);
 }
+
+TEST(the_mark_of_the_documents_hangs_over_their_carrier_and_lower_as_he_crouches) {
+  const cl::RtcwGlowEye eye{.axes = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}};
+  float up[4][3], down[4][3];
+  cl::rtcw_sign_corners(cl::rtcw_documents_over(4, false), {0, 0, 10}, eye, gc::RtcwRelease::kMulti,
+                        up);
+  cl::rtcw_sign_corners(cl::rtcw_documents_over(4, true), {0, 0, 10}, eye, gc::RtcwRelease::kMulti,
+                        down);
+  CHECK_BITS((up[0][2] + up[2][2]) / 2, 66.0F);
+  CHECK_BITS((down[0][2] + down[2][2]) / 2, 48.0F);
+  CHECK(up[0][1] - up[2][1] > 2 * 6.66F);  // larger than any sign
+}
