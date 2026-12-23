@@ -11,6 +11,7 @@
 #include <optional>
 
 #include "gen3/aas_route.hpp"
+#include "shooterbots/blast_spots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
@@ -24,33 +25,31 @@ namespace shooters_edge::server {
 
 namespace {
 
-// What each deed is worth, against a point for each `kWayPerPoint` of the way there (a hundredth
-// of a second each).
-constexpr double kDeliver = 1000, kDefuse = 700, kLeave = 690, kReturn = 600, kBlow = 450,
-                 kRevive = 420, kSteal = 320, kCapture = 260, kGuard = 60, kMan = 50;
-constexpr double kGuardsByNature = 330;      // more, to one of the guards
-constexpr double kClear = 0.9, kOpen = 0.7;  // of the worth of what lies behind
-constexpr double kHeld = 40;                 // more, to what it goes for already
-constexpr double kWayPerPoint = 20;
+namespace g3 = ge::gen3;
+namespace sb = ge::shooterbots;
+
+// What each deed is worth; kRtcwBotGoals says what the way there takes off it.
+constexpr float kDeliver = 1000, kDefuse = 700, kLeave = 690, kReturn = 600, kBlow = 450,
+                kRevive = 420, kSteal = 320, kCapture = 260, kGuard = 60, kMan = 50;
+constexpr float kGuardsByNature = 330;        // more, to one of the guards
+constexpr float kClear = 0.9f, kOpen = 0.7f;  // of the worth of what lies behind
+constexpr float kSoon = 8;  // seconds within which a blast makes its ground none to go to
 
 sh::Vec3f place_of(const RtcwGameRules& r, int32_t slot) {
   const float(&o)[3] = r.game.clients[size_t(slot)].origin;
   return {o[0], o[1], o[2]};
 }
 
-// Ground that dynamite is about to tear up.
-struct Hot {
-  sh::Vec3f at;
-  float reach;
-};
-
-std::vector<Hot> hot_ground(const RtcwGameRules& r) {
-  constexpr int32_t kSoonMs = 8000;
+// Where dynamite is about to tear up the ground, on a clock that begins now.
+std::vector<sb::BlastSpot> hot_ground(const RtcwGameRules& r) {
   constexpr float kMore = 1.2f;
-  std::vector<Hot> all;
-  for (const RtcwMissileInAir& m : r.missiles)
-    if (m.charge->laid && !m.unarmed && m.burst_at < 0 && m.bursts_ms - r.game.level_time < kSoonMs)
-      all.push_back({r.game.ents[size_t(m.entity)].r.origin, m.charge->reach * kMore});
+  std::vector<sb::BlastSpot> all;
+  for (const RtcwMissileInAir& m : r.missiles) {
+    const float left = float(m.bursts_ms - r.game.level_time) / 1000;
+    if (m.charge->laid && !m.unarmed && m.burst_at < 0 && left < kSoon)
+      all.push_back(
+          {m.entity, r.game.ents[size_t(m.entity)].r.origin, m.charge->reach * kMore, left});
+  }
   return all;
 }
 
@@ -59,38 +58,15 @@ struct Weigh {
   RtcwMatchBots& bots;
   int32_t slot;
   ge::ai::Why* why;
-  const RtcwBot& bot = bots.all[size_t(slot)];
+  RtcwBot& bot = bots.all[size_t(slot)];
+  float now = float(r.game.level_time) / 1000;
   int32_t team = r.seats[size_t(slot)].team;
   sh::Vec3f from = place_of(r, slot);
   int32_t area = bots.lib ? rtcw_cast_point_area(*bots.aas, from) : 0;
-  std::vector<Hot> hot = hot_ground(r);
-  double best = 0;
-  RtcwBotGoal goal{};
-  double cut_off = 0;  // the worth of the best thing there is no way to
+  std::vector<sb::BlastSpot> hot = hot_ground(r);
+  std::vector<RtcwBotGoal> offered{};
+  bool cut_off = false;  // there is something to want and no way to it
 };
-
-// The places on the bot map in and round the box from `lo` to `hi`, one an area.
-std::vector<RtcwBotSpot> spots_in(const ge::gen3::Aas& aas, sh::Vec3f lo, sh::Vec3f hi) {
-  constexpr int kAcross = 5, kHigh = 4;
-  constexpr float kFeet = 48;  // what a body reaches down to from its middle, and what it steps up
-  std::vector<RtcwBotSpot> spots;
-  const sh::Vec3f size = hi - lo;
-  for (int i = 0; i < kAcross * kAcross * kHigh; ++i) {
-    // From the middle out, so that an area is known by its place nearest the middle.
-    static constexpr float kFrom[kAcross] = {0.5f, 0.3f, 0.7f, 0.08f, 0.92f};
-    static constexpr float kUp[kHigh] = {0.3f, 0.5f, 0.1f, 0.8f};
-    const sh::Vec3f at{lo.x + size.x * kFrom[i % kAcross],
-                       lo.y + size.y * kFrom[(i / kAcross) % kAcross],
-                       lo.z + size.z * kUp[i / (kAcross * kAcross)]};
-    const RtcwBotSpot spot = rtcw_bot_ground(aas, at);
-    const bool below = spot.at.z < lo.z - kFeet;
-    if (spot.area == 0 || below ||
-        std::ranges::find(spots, spot.area, &RtcwBotSpot::area) != spots.end())
-      continue;
-    spots.push_back(spot);
-  }
-  return spots;
-}
 
 // The time to `area` (hundredths of a second); nothing when there is no way.
 std::optional<int32_t> way_between(RtcwMatchBots& bots, int32_t start, sh::Vec3f from,
@@ -108,72 +84,79 @@ std::optional<int32_t> way_to(Weigh& w, int32_t area) {
 
 // The places of a thing of the map, found once: a field's or a ground's box is its brush model's,
 // wherever that stands; `round` further about where the box holds none.
-const std::vector<RtcwBotSpot>& spots_of(const RtcwGameRules& r, RtcwMatchBots& bots,
-                                         int32_t entity, float round) {
+const std::vector<g3::BotPlace>& spots_of(const RtcwGameRules& r, RtcwMatchBots& bots,
+                                          int32_t entity, float round) {
   const auto known = std::ranges::find(bots.known, entity, &RtcwBotSpots::entity);
   if (known != bots.known.end()) return known->spots;
   const RtcwEnt& e = r.game.ents[size_t(entity)];
-  const sh::Vec3f lo = e.r.origin + e.r.mins, hi = e.r.origin + e.r.maxs, wide{round, round, round};
-  std::vector<RtcwBotSpot> spots = spots_in(*bots.aas, lo, hi);
-  if (spots.empty()) spots = spots_in(*bots.aas, lo - wide, hi + wide);
+  std::vector<g3::BotPlace> spots =
+      g3::bot_places_in(*bots.aas, e.r.origin + e.r.mins, e.r.origin + e.r.maxs,
+                        {.place = rtcw_bot_place_ask(), .wider = round});
   return bots.known.emplace_back(entity, std::move(spots)).spots;
 }
 
-bool shut(const Weigh& w, int32_t entity) {
-  return std::ranges::any_of(w.bot.shut, [&](const RtcwBotShut& s) {
-    return s.entity == entity && s.until_ms > w.r.game.level_time;
-  });
+// A deed at a thing as the weigher knows it. What is given up on it knows by the thing alone,
+// whatever a bot was to do there: those numbers lie below all of these.
+int32_t id_of(RtcwBotDeed deed, int32_t entity) {
+  static_assert(ge::classic::kRtcwEntityNone < 1024);
+  return int32_t(deed) * 1024 + entity;
 }
 
-const Hot* hot_at(const Weigh& w, sh::Vec3f at) {
-  const auto it =
-      std::ranges::find_if(w.hot, [&](const Hot& h) { return sh::length(h.at - at) < h.reach; });
-  return it == w.hot.end() ? nullptr : &*it;
-}
+bool is_hot(const Weigh& w, sh::Vec3f at) { return sb::blast_reaching(w.hot, at, 0, kSoon) >= 0; }
 
 // Whether a bot goes about `deed` even where a blast is due.
 bool dares(RtcwBotDeed deed) {
   return deed == RtcwBotDeed::kDefuse || deed == RtcwBotDeed::kDeliver;
 }
+// Whether it opens a way rather than being worth one, and whether it is worth opening one for.
+bool opens(RtcwBotDeed deed) { return deed == RtcwBotDeed::kClear || deed == RtcwBotDeed::kOpen; }
+bool worth_a_way(RtcwBotDeed deed) { return deed != RtcwBotDeed::kGuard && !opens(deed); }
 
-// `deed` at `entity`, reached at one of `spots`, weighed against the best so far.
-void weigh(Weigh& w, RtcwBotDeed deed, double worth, int32_t entity, sh::Vec3f middle,
-           const std::vector<RtcwBotSpot>& spots) {
+// `deed` at `entity`, reached at one of `spots`, put to the weigher. What opens a way is given its
+// `worth` as a share of what lies behind.
+void weigh(Weigh& w, RtcwBotDeed deed, float worth, int32_t entity, sh::Vec3f middle,
+           const std::vector<g3::BotPlace>& spots) {
   int32_t shortest = 0;
   bool reached = false;
-  const RtcwBotSpot* nearest = nullptr;
-  if (!shut(w, entity)) {
-    for (const RtcwBotSpot& s : spots) {
+  const g3::BotPlace* nearest = nullptr;
+  const bool left = w.bot.goals.goal_left(entity, w.now);
+  if (!left) {
+    for (const g3::BotPlace& s : spots) {
       const std::optional<int32_t> time = way_to(w, s.area);
       reached = reached || time;
-      if (!time || (!dares(deed) && hot_at(w, s.at)) || (nearest && *time >= shortest)) continue;
+      if (!time || (!dares(deed) && is_hot(w, s.at)) || (nearest && *time >= shortest)) continue;
       shortest = *time;
       nearest = &s;
     }
   }
-  if (w.why) w.why->option(rtcw_bot_deed_name(deed).data(), worth - shortest / kWayPerPoint);
+  const float seconds = float(shortest) / 100;
+  if (w.why)
+    w.why->option(rtcw_bot_deed_name(deed).data(),
+                  double(worth) - double(seconds * kRtcwBotGoals.per_second));
+  const int32_t id = id_of(deed, entity);
   if (!nearest) {
-    if (!shut(w, entity) && !spots.empty() && !reached) w.cut_off = std::max(w.cut_off, worth);
-    if (w.why) w.why->bar(shut(w, entity) ? "given up on" : reached ? "about to blow" : "no way");
+    if (w.why) w.why->bar(left ? "given up on" : reached ? "about to blow" : "no way");
+    if (left || spots.empty() || reached || !worth_a_way(deed)) return;
+    w.bot.goals.offer({.id = id, .worth = worth, .bar = 0});  // which wall it is, nobody knows
+    w.cut_off = true;
     return;
   }
-  const bool goes_there = w.bot.goal.deed == deed && w.bot.goal.entity == entity;
-  // What a bot may do never falls to nothing: a long way still beats standing about.
-  const double score = std::max(worth - shortest / kWayPerPoint + (goes_there ? kHeld : 0), 1.0);
-  if (score <= w.best) return;
-  w.best = score;
-  w.goal = {deed, entity, nearest->at, nearest->area, middle};
+  if (opens(deed))
+    w.bot.goals.opener({.id = id, .bar = -1, .seconds = seconds, .share = worth});
+  else
+    w.bot.goals.offer({.id = id, .worth = worth, .seconds = seconds});
+  w.offered.push_back({deed, entity, nearest->at, nearest->area, middle});
 }
 
 // A thing of the map.
-void weigh_still(Weigh& w, RtcwBotDeed deed, double worth, int32_t entity, float round) {
+void weigh_still(Weigh& w, RtcwBotDeed deed, float worth, int32_t entity, float round) {
   const RtcwEnt& e = w.r.game.ents[size_t(entity)];
   weigh(w, deed, worth, entity, e.r.origin + (e.r.mins + e.r.maxs) * 0.5f,
         spots_of(w.r, w.bots, entity, round));
 }
 
 // A thing that lies where it fell, or a body.
-void weigh_loose(Weigh& w, RtcwBotDeed deed, double worth, int32_t entity, sh::Vec3f at) {
+void weigh_loose(Weigh& w, RtcwBotDeed deed, float worth, int32_t entity, sh::Vec3f at) {
   weigh(w, deed, worth, entity, at, {rtcw_bot_ground(*w.bots.aas, at)});
 }
 
@@ -277,7 +260,7 @@ void find_targets(const Weigh& w) {
       const float yaw = 360.0f / kWays * float(i % kWays);
       const sh::Vec3f at =
           t.middle + sh::angle_vectors({0, yaw, 0}).forward * kFrom[size_t(i / kWays)];
-      const RtcwBotSpot spot = rtcw_bot_ground(*w.bots.aas, at);
+      const g3::BotPlace spot = rtcw_bot_ground(*w.bots.aas, at);
       if (spot.area == 0 || std::abs(spot.at.z - t.middle.z) > kStoreys) continue;
       const RtcwTrace sees = ge::gen3::space_trace(
           w.r.space, w.r.game.ents.data(), spot.at + sh::Vec3f{0, 0, kEyes}, {}, {}, t.middle,
@@ -290,44 +273,52 @@ void find_targets(const Weigh& w) {
 
 // What may stand in the way of the things there is no way to.
 void weigh_ways(Weigh& w) {
-  if (w.cut_off == 0) return;
-  const double behind = w.cut_off;
+  if (!w.cut_off) return;
   if (rtcw_bot_grenade(w.r.game.clients[size_t(w.slot)]) != 0) {
     find_targets(w);
     for (const RtcwBotTarget& t : w.bots.targets) {
       const auto wall = std::ranges::find(w.r.breaks.all, t.entity, &RtcwBreakable::entity);
       if (wall == w.r.breaks.all.end() || wall->state != RtcwBreakState::kWhole) continue;
-      weigh(w, RtcwBotDeed::kClear, behind * kClear, t.entity, t.middle, t.spots);
+      weigh(w, RtcwBotDeed::kClear, kClear, t.entity, t.middle, t.spots);
     }
   }
   for (size_t i = 0; i < w.r.game.sp.size(); ++i) {
     if (w.r.game.sp[i].class_name != "func_invisible_user") continue;
-    const bool rests = std::ranges::any_of(w.bots.pulled, [&](const RtcwBotShut& s) {
+    const bool rests = std::ranges::any_of(w.bots.pulled, [&](const RtcwBotRest& s) {
       return s.entity == int32_t(i) && s.until_ms > w.r.game.level_time;
     });
     if (!rests && w.r.game.ents[i].r.linked)
-      weigh_still(w, RtcwBotDeed::kOpen, behind * kOpen, int32_t(i), 48);
+      weigh_still(w, RtcwBotDeed::kOpen, kOpen, int32_t(i), 48);
   }
 }
 
-// Out of the reach of a blast that is due.
+// Out of the reach of a blast that is due, whichever way is the shortest.
 void weigh_leaving(Weigh& w) {
-  const Hot* h = hot_at(w, w.from);
-  if (!h) return;
-  static constexpr std::array<float, 2> kOut{1.1f, 1.6f};  // of its reach
-  constexpr int kWays = 12;
-  std::vector<RtcwBotSpot> spots;
-  for (const float out : kOut) {
-    for (int i = 0; i < kWays; ++i) {
-      const float yaw = 360.0f / kWays * float(i);
-      const RtcwBotSpot spot = rtcw_bot_ground(
-          *w.bots.aas, h->at + sh::angle_vectors({0, yaw, 0}).forward * (h->reach * out));
-      if (spot.area != 0) spots.push_back(spot);
-    }
-  }
-  const double cut_off = w.cut_off;
-  weigh(w, RtcwBotDeed::kLeave, kLeave, ge::classic::kRtcwEntityNone, h->at, spots);
-  w.cut_off = cut_off;
+  const int32_t from = sb::blast_reaching(w.hot, w.from, 0, kSoon);
+  if (from < 0) return;
+  std::vector<g3::BotPlace> places;
+  const sb::Refuge refuge =
+      sb::blast_refuge({.spots = w.hot,
+                        .from = from,
+                        .soon = kSoon,
+                        .in_time = false,
+                        .ground =
+                            [&](sh::Vec3f& at) {
+                              places.push_back(rtcw_bot_ground(*w.bots.aas, at));
+                              at = places.back().at;
+                              return places.back().area != 0;
+                            },
+                        .way =
+                            [&](sh::Vec3f) {
+                              const std::optional<int32_t> time = way_to(w, places.back().area);
+                              return time ? float(*time) / 100 : -1.0f;
+                            }});
+  if (!refuge.found) return;
+  std::erase_if(places, [&](const g3::BotPlace& p) {
+    return p.area == 0 || sh::length(p.at - refuge.at) > 0;
+  });
+  weigh(w, RtcwBotDeed::kLeave, kLeave, ge::classic::kRtcwEntityNone, w.hot[size_t(from)].at,
+        places);
 }
 
 // Something of its side's to stand by, or, for a side with nothing to lose, to press on towards.
@@ -349,9 +340,7 @@ void weigh_guard(Weigh& w) {
   int32_t post = w.bot.goal.deed == RtcwBotDeed::kGuard ? w.bot.goal.entity : -1;
   if (std::ranges::find(from, post) == from.end())
     post = from[size_t(ge::core::int_in(w.bots.dice, 0, int32_t(from.size()) - 1))];
-  const double cut_off = w.cut_off;
   weigh_still(w, RtcwBotDeed::kGuard, kGuard + (by_nature ? kGuardsByNature : 0), post, 96);
-  w.cut_off = cut_off;  // nobody opens a way only to stand guard
   if (!own.empty()) weigh_guns(w, own);
 }
 
@@ -374,7 +363,7 @@ int32_t rtcw_bot_way(const RtcwGameRules& r, RtcwMatchBots& bots, sh::Vec3f from
   if (!bots.lib) return -1;
   const int32_t start = rtcw_bot_ground(*bots.aas, from).area;
   int32_t least = -1;
-  for (const RtcwBotSpot& s : spots_of(r, bots, entity, 96)) {
+  for (const g3::BotPlace& s : spots_of(r, bots, entity, 96)) {
     const std::optional<int32_t> time = way_between(bots, start, from, s.area);
     if (time && (least < 0 || *time < least)) least = *time;
   }
@@ -390,8 +379,9 @@ std::string_view rtcw_bot_deed_name(RtcwBotDeed deed) {
 
 RtcwBotGoal rtcw_bot_wish(const RtcwGameRules& r, RtcwMatchBots& bots, int32_t slot,
                           ge::ai::Why* why) {
-  Weigh w{r, bots, slot, why};
   if (!bots.lib) return {};
+  Weigh w{r, bots, slot, why};
+  w.bot.goals.begin();
   if (why) {
     why->decide("goal");
     why->fact("area", w.area);
@@ -405,8 +395,13 @@ RtcwBotGoal rtcw_bot_wish(const RtcwGameRules& r, RtcwMatchBots& bots, int32_t s
   weigh_guard(w);
   weigh_leaving(w);
   weigh_ways(w);
-  if (why) why->choose(rtcw_bot_deed_name(w.goal.deed).data(), "worth less the way");
-  return w.goal;
+  const sb::GoalChoice choice = w.bot.goals.choose(w.now);
+  const int32_t chosen = choice.opener >= 0 ? choice.opener : choice.goal;
+  const auto goal = std::ranges::find_if(
+      w.offered, [chosen](const RtcwBotGoal& g) { return id_of(g.deed, g.entity) == chosen; });
+  const RtcwBotGoal wish = goal != w.offered.end() ? *goal : RtcwBotGoal{};
+  if (why) why->choose(rtcw_bot_deed_name(wish.deed).data(), "worth less the way");
+  return wish;
 }
 
 }  // namespace shooters_edge::server

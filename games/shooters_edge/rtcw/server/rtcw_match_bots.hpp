@@ -44,7 +44,12 @@
 #include "ai/why.hpp"
 #include "core/prng.hpp"
 #include "gen3/aas.hpp"
+#include "gen3/bot_ground.hpp"
 #include "gen3/bot_move.hpp"
+#include "gen3/bot_walls.hpp"
+#include "shooterbots/bad_ways.hpp"
+#include "shooterbots/goal_weigh.hpp"
+#include "shooterbots/held_up.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 
@@ -78,8 +83,8 @@ struct RtcwBotGoal {
   sh::Vec3f middle;  // of the thing itself
 };
 
-// A place it could not get to: not tried again until then.
-struct RtcwBotShut {
+// A thing of the map nobody touches again until then.
+struct RtcwBotRest {
   int32_t entity = -1;
   int32_t until_ms = 0;
 };
@@ -100,16 +105,32 @@ struct RtcwBotCall {
 
 // A way past a wall that stands half out of its place: before it, and behind it.
 struct RtcwBotGap {
-  sh::Vec3f before, behind;
+  ge::gen3::BotBeside way;
   bool through = false;  // it stood before it, and crosses
 };
 
-// A leap of the bot map it is about to take or in the middle of: out of which area, into which,
-// and how long the way was then.
-struct RtcwBotLeap {
-  int32_t from = 0, to = 0, time = 0;  // 0: none
-  int32_t goal = -1;
-};
+// How its goals are weighed: the worth of each, less a point for a fifth of a second of the way;
+// what it goes for already counts for a little more. The four last things it gave up on are left.
+inline constexpr ge::shooterbots::GoalRules kRtcwBotGoals{
+    .form = ge::shooterbots::GoalForm::less_way,
+    .hold = 40,
+    .per_second = 5,
+    .least = 1,
+    .most_left = 4};
+// When it is held up, and when it gives up. The hairs keep what falls on a server's frame there,
+// whatever a float makes of the clock, and ground gained more than 40 units. What it tries in
+// between is the game's own.
+inline constexpr ge::shooterbots::HeldRules kRtcwBotHeld{.gained = 40.00001f,
+                                                         .held = 0.4f,
+                                                         .each = 1000,
+                                                         .rounds = 0,
+                                                         .longest = 75.01f,
+                                                         .stretch = 0,
+                                                         .give_up = 5.99f,
+                                                         .leave = 25};
+inline constexpr float kRtcwBotLeapLost = 1.005f;  // a leap missed: more than a second further off
+// Ground bots did not get onto though the map says they can: gone round from the second time on.
+inline constexpr ge::shooterbots::BadWayRules kRtcwBotBadWays{.times = 2, .keep = 89.99f};
 
 struct RtcwBot {
   bool in = false;
@@ -121,41 +142,35 @@ struct RtcwBot {
   RtcwBotGoal goal;
   int32_t weighs_ms = 0;  // when it next weighs its goals
   int32_t stays_ms = 0;   // it guards here until then
-  std::array<RtcwBotShut, 4> shut{};
-  size_t next_shut = 0;
+  // What it goes for, held against the rest, and by entity what it gave up on.
+  ge::shooterbots::GoalWeigher goals{kRtcwBotGoals};
   sh::Vec3f view, error;
   int32_t errs_ms = 0;  // when its aim's error next changes
   // The enemy it fights, since when, and when it last saw it.
   int32_t enemy = -1, enemy_since = 0, enemy_seen = 0;
   RtcwBotToss toss;
   RtcwBotCall call;
-  int32_t next_toss_ms = 0;  // when it next thinks of either
-  int32_t mans_until = 0;    // it stays at its mounted gun until then
-  // Being held up: where it was, and since when it got no further.
-  sh::Vec3f was_at;
-  int32_t held_since = 0, aside_until = 0;
-  int32_t goes_since = 0;  // it is on the way to its goal since then
-  float aside = 0;         // -1 left, 1 right
-  RtcwBotGap gap;          // it squeezes through until then
+  int32_t next_toss_ms = 0;                         // when it next thinks of either
+  int32_t mans_until = 0;                           // it stays at its mounted gun until then
+  ge::shooterbots::HeldUp under_way{kRtcwBotHeld};  // whether it gets on
+  int32_t gained_ms = 0;                            // when it last got on, or set out
+  ge::shooterbots::LeapWatch leap{kRtcwBotLeapLost};
+  int32_t aside_until = 0;
+  float aside = 0;  // -1 left, 1 right
+  RtcwBotGap gap;   // it squeezes through until then
   int32_t squeezes_until = 0;
-  RtcwBotLeap leap;
   // What it did, for whoever watches.
   int32_t reached = 0, gave_up = 0;
   int32_t tossed = 0, called = 0, manned = 0, pulled = 0;
 };
 
-// A place on the bot map from which a thing of the map is reached.
-struct RtcwBotSpot {
-  sh::Vec3f at;
-  int32_t area = 0;
-};
+// The places on the bot map from which a thing of the map is reached.
 struct RtcwBotSpots {
   int32_t entity = -1;
-  std::vector<RtcwBotSpot> spots;
+  std::vector<ge::gen3::BotPlace> spots;
 };
 
-// A wall of the level that may go or move, and where it last was; and ground the bot map cut out
-// for such a wall (rtcw_bot_map.hpp).
+// A wall of the level that may go or move (rtcw_bot_map.hpp), and where it last was.
 struct RtcwBotWall {
   int32_t entity = -1;
   sh::Vec3f at;
@@ -165,21 +180,7 @@ struct RtcwBotWall {
 struct RtcwBotTarget {
   int32_t entity = -1;
   sh::Vec3f middle;
-  std::vector<RtcwBotSpot> spots;
-};
-// An area such a wall may stand in, looked at in its middle.
-struct RtcwBotCut {
-  int32_t area = 0;
-  sh::Vec3f middle;
-  bool shut = false;
-};
-
-// Ground a bot did not get onto though the map says it can: gone round for a while from the second
-// time on.
-struct RtcwBotSnag {
-  int32_t area = 0;
-  int32_t last_ms = 0;
-  bool shut = false;
+  std::vector<ge::gen3::BotPlace> spots;
 };
 
 struct RtcwMatchBots {
@@ -187,11 +188,12 @@ struct RtcwMatchBots {
   std::unique_ptr<ge::gen3::BotLib> lib;
   std::vector<RtcwBotSpots> known;  // of the level's things, each found once
   std::vector<RtcwBotWall> walls;
-  std::vector<RtcwBotCut> cut;
-  std::vector<RtcwBotSnag> snags;
+  ge::gen3::BotMarkedGround ground;  // what the bot map cut out for them
+  ge::gen3::BotWalls shut;           // and what is shut to routes, for however many reasons
+  ge::shooterbots::BadWays bad_ways{kRtcwBotBadWays};
   std::vector<RtcwBotTarget> targets;
   std::vector<int32_t> vain;        // guns the ways to which nobody can go: left alone
-  std::vector<RtcwBotShut> pulled;  // levers just pulled: nobody pulls them again until then
+  std::vector<RtcwBotRest> pulled;  // levers just pulled: nobody pulls them again until then
   bool walls_found = false;         // on this start of the level
   int32_t walls_ms = 0;             // when they are next looked at
   std::array<RtcwBot, kRtcwGameClients> all{};
@@ -225,7 +227,7 @@ void rtcw_match_bots_rejoin(RtcwGameRules& r, RtcwMatchBots& bots);
 void rtcw_match_bots_think(RtcwGameRules& r, RtcwMatchBots& bots, std::vector<RtcwBotCommand>& out,
                            ge::ai::Why* why = nullptr);
 
-// What the bot in `slot` would go for now (rtcw_match_bot_goals.cpp).
+// What the bot in `slot` goes for now, held from then on (rtcw_match_bot_goals.cpp).
 RtcwBotGoal rtcw_bot_wish(const RtcwGameRules& r, RtcwMatchBots& bots, int32_t slot,
                           ge::ai::Why* why = nullptr);
 

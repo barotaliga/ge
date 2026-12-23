@@ -15,7 +15,6 @@
 
 #include "brush/read.hpp"
 #include "gen3/aas_route.hpp"
-#include "gen3/aas_sample.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
@@ -131,51 +130,22 @@ void stand_at_markers(std::vector<ge::brush::Entity>& blocks, std::string& model
   blocks.insert(blocks.end(), more.begin(), more.end());
 }
 
-// Whether something stops a body at `at` that a player cannot open by walking up to it.
+// Whether the block reaches into the box `lo`..`hi`.
 bool beside(const RtcwEnt& e, sh::Vec3f lo, sh::Vec3f hi) {
   const sh::Vec3f under = hi - e.r.absmin, over = e.r.absmax - lo;
   return std::min({under.x, under.y, under.z, over.x, over.y, over.z}) >= 0;
 }
 
-bool blocked(const RtcwGameRules& r, sh::Vec3f at) {
-  constexpr sh::Vec3f kLow{-17, -17, -23}, kHigh{17, 17, 23};  // a ducked body, a hair smaller
+// Whether something stops a body in the box that a player cannot open by walking up to it.
+bool stands_in(const RtcwGameRules& r, sh::Vec3f mins, sh::Vec3f maxs) {
   constexpr int32_t kStops = gc::kRtcwSolid | gc::kRtcwPlayerClip;
-  const RtcwTrace met = g3::space_trace(r.space, r.game.ents.data(), at, kLow, kHigh, at,
+  const sh::Vec3f at = (mins + maxs) * 0.5f;
+  const RtcwTrace met = g3::space_trace(r.space, r.game.ents.data(), at, mins - at, maxs - at, at,
                                         gc::kRtcwEntityNone, kStops);
   if (!met.start_solid && !met.all_solid) return false;
   if (met.entity < 0 || size_t(met.entity) >= r.game.sp.size()) return true;
   const RtcwSpawnClass by = r.game.sp[size_t(met.entity)].spawn;
   return by != kRtcwSpawnFuncDoor && by != kRtcwSpawnFuncDoorRotating;
-}
-
-// Whether the area has an end on every side. The builder leaves some slivers open: their bounds
-// say nothing.
-bool ends(const g3::AasArea& area) {
-  constexpr float kWidest = 16384;  // no map is wider
-  return sh::length(area.maxs - area.mins) < kWidest;
-}
-
-// Where the ways into and out of an area touch it, for each area.
-struct Touched {
-  sh::Vec3f lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
-  void at(sh::Vec3f p) {
-    for (int i = 0; i < 3; ++i) {
-      lo[i] = std::min(lo[i], p[i]);
-      hi[i] = std::max(hi[i], p[i]);
-    }
-  }
-};
-
-std::vector<Touched> touched_of(const g3::Aas& aas) {
-  std::vector<Touched> all(aas.areas.size());
-  for (size_t i = 1; i < aas.settings.size(); ++i) {
-    for (int32_t n = 0; n < aas.settings[i].way_count; ++n) {
-      const g3::AasWay& way = aas.ways[size_t(aas.settings[i].first_way) + size_t(n)];
-      all[i].at(way.start);
-      all[size_t(way.area)].at(way.end);
-    }
-  }
-  return all;
 }
 
 }  // namespace
@@ -276,85 +246,67 @@ bool rtcw_bot_map_build(ge::brush::Map map, g3::Aas& out, std::string& error) {
   return g3::botmap_build(map, 1, rtcw_bot_settings(), {}, out, bytes, error);
 }
 
-RtcwBotSpot rtcw_bot_ground(const g3::Aas& aas, sh::Vec3f at) {
-  constexpr float kStorey = 160;
+g3::BotPlaceAsk rtcw_bot_place_ask() {
   static constexpr float kLifts[] = {0, 12, 25, 40};
-  for (const float lift : kLifts) {
-    const sh::Vec3f from = at + sh::Vec3f{0, 0, lift};
-    if (g3::aas_area_at(aas, from) == 0) continue;
-    const g3::AasHit down = g3::aas_trace(aas, from, from - sh::Vec3f{0, 0, kStorey},
-                                          g3::kAasPresenceCrouch, nullptr, -1);
-    // Off a body that stands there a trace may begin a hair inside the floor: from higher, then.
-    if (down.start_solid || down.fraction == 1) continue;
-    for (const int32_t area : {down.last_area, g3::aas_area_at(aas, down.end)})
-      if (area != 0 && (aas.settings[size_t(area)].flags & g3::kAasGrounded) != 0)
-        return {down.end, area};
-  }
-  return {};
+  constexpr float kStorey = 160;
+  return {.starts = kLifts, .drop = kStorey};
 }
 
-void rtcw_bot_false_ground_shut(RtcwMatchBots& bots) {
-  constexpr float kFar = 1000;  // no true sliver's ways are as far apart
-  const std::vector<Touched> touched = touched_of(*bots.aas);
-  for (size_t i = 1; i < bots.aas->areas.size(); ++i)
-    if (!ends(bots.aas->areas[i]) && sh::length(touched[i].hi - touched[i].lo) > kFar &&
-        touched[i].hi.x >= touched[i].lo.x)
-      g3::aas_open_area(bots.lib->routes, int32_t(i), false);
+g3::BotPlace rtcw_bot_ground(const g3::Aas& aas, sh::Vec3f at) {
+  return g3::bot_place_under(aas, at, rtcw_bot_place_ask());
+}
+
+void rtcw_bot_shut_begin(RtcwMatchBots& bots) {
+  constexpr g3::BotFalseRule kFalse{.slack = -1, .endless = 1000};  // only what has no end
+  bots.shut = g3::bot_walls(*bots.aas);
+  g3::bot_shut_false_ground(bots.shut, *bots.aas, bots.lib->routes, kFalse);
+}
+
+void rtcw_bot_shut_end(RtcwMatchBots& bots) {
+  for (size_t i = 0; i < bots.ground.areas.size(); ++i)
+    if (bots.ground.filled[i] != 0)
+      g3::bot_hold_area(bots.shut, bots.lib->routes, bots.ground.areas[i], -1);
+  bots.ground = {};
+  bots.walls.clear();
+  for (const int32_t area : bots.bad_ways.forget())
+    g3::bot_hold_area(bots.shut, bots.lib->routes, area, -1);
 }
 
 void rtcw_bot_walls_find(const RtcwGameRules& r, RtcwMatchBots& bots) {
   bots.walls.clear();
-  bots.cut.clear();
   if (!bots.aas) return;
   ge::brush::Entity one;
   for (size_t i = 0; i < r.game.sp.size(); ++i) {
     one.pairs = r.game.sp[i].pairs;
     if (r.game.sp[i].model.starts_with("*") && may_go(one)) bots.walls.push_back({int32_t(i), {}});
   }
-  constexpr sh::Vec3f kClear{0, 0, 4};  // off a floor that slopes
-  const int32_t mover = g3::aas_marks(bots.aas->version).mover;
-  const std::vector<Touched> touched = touched_of(*bots.aas);
-  for (size_t i = 1; i < bots.aas->settings.size(); ++i) {
-    if ((bots.aas->settings[i].contents & mover) == 0) continue;
-    const g3::AasArea& area = bots.aas->areas[i];
-    const sh::Vec3f middle =
-        ends(area) ? area.center : (touched[i].lo + touched[i].hi) * 0.5f + kClear;
-    bots.cut.push_back({int32_t(i), middle, false});
-  }
+  bots.ground = g3::bot_marked_ground(*bots.aas);
 }
 
-std::optional<RtcwBotGap> rtcw_bot_gap(const RtcwGameRules& r, const RtcwMatchBots& bots,
-                                       int32_t slot, sh::Vec3f from) {
-  constexpr float kBeside = 48, kOff = 40, kEach = 24;
-  constexpr int kMost = 24;
-  const sh::Vec3f lo{-18, -18, -6}, hi{18, 18, 48}, reach{kBeside, kBeside, 0};
-  const auto free = [&](sh::Vec3f a, sh::Vec3f b) {
+std::optional<g3::BotBeside> rtcw_bot_gap(const RtcwGameRules& r, const RtcwMatchBots& bots,
+                                          int32_t slot, sh::Vec3f from) {
+  constexpr float kBeside = 48;
+  g3::BotBesideAsk ask;
+  ask.at = from;
+  const sh::Vec3f reach{kBeside, kBeside, 0};
+  const g3::BotPasses passes = [&](sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi) {
     return g3::space_trace(r.space, r.game.ents.data(), a, lo, hi, b, slot,
                            gc::kRtcwMaskPlayerSolid)
                .fraction == 1;
   };
   for (const RtcwBotWall& w : bots.walls) {
     const RtcwEnt& e = r.game.ents[size_t(w.entity)];
-    if (!e.r.linked || !beside(e, from + lo - reach, from + hi + reach)) continue;
-    const sh::Vec3f size = e.r.absmax - e.r.absmin;
-    const int thin = size.x < size.y ? 0 : 1, along = 1 - thin;
-    const bool below = from[thin] < (e.r.absmin[thin] + e.r.absmax[thin]) * 0.5f;
-    sh::Vec3f before = from, behind = from;
-    before[thin] = below ? e.r.absmin[thin] - kOff : e.r.absmax[thin] + kOff;
-    behind[thin] = below ? e.r.absmax[thin] + kOff : e.r.absmin[thin] - kOff;
-    // Nearest first, to either side by turns.
-    for (int i = 0; i < kMost * 2; ++i) {
-      const int steps = (i + 1) / 2;
-      const float off = float(steps) * (i % 2 == 0 ? kEach : -kEach);
-      before[along] = behind[along] = from[along] + off;
-      if (free(before, behind) && free(from, before)) return RtcwBotGap{before, behind};
-    }
+    if (!e.r.linked || !beside(e, from + ask.mins - reach, from + ask.maxs + reach)) continue;
+    ask.wall_mins = e.r.absmin;
+    ask.wall_maxs = e.r.absmax;
+    if (const auto way = g3::bot_way_beside(ask, passes)) return way;
   }
   return std::nullopt;
 }
 
 bool rtcw_bot_walls_mind(const RtcwGameRules& r, RtcwMatchBots& bots) {
   constexpr sh::Vec3f kAway{1e6f, 1e6f, 1e6f};
+  constexpr sh::Vec3f kHalf{17, 17, 23};  // of a ducked body, a hair smaller
   constexpr float kMoved = 1;
   bool moved = false;
   for (RtcwBotWall& w : bots.walls) {
@@ -365,15 +317,9 @@ bool rtcw_bot_walls_mind(const RtcwGameRules& r, RtcwMatchBots& bots) {
     moved = true;
   }
   if (!moved) return false;
-  bool changed = false;
-  for (RtcwBotCut& c : bots.cut) {
-    const bool shut = blocked(r, c.middle);
-    if (shut == c.shut) continue;
-    c.shut = shut;
-    changed = true;
-    g3::aas_open_area(bots.lib->routes, c.area, !shut);
-  }
-  return changed;
+  return g3::bot_ground_look(
+             bots.ground, bots.shut, bots.lib->routes, kHalf,
+             [&r](sh::Vec3f mins, sh::Vec3f maxs) { return stands_in(r, mins, maxs); }) > 0;
 }
 
 }  // namespace shooters_edge::server
