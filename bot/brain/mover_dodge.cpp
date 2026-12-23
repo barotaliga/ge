@@ -11,6 +11,7 @@
 #include <cstdint>
 
 #include "bot/brain/dodge.hpp"
+#include "bot/brain/pilot_parts.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/trace.hpp"
@@ -33,6 +34,12 @@ constexpr float kNever = 1000;
 constexpr float kRun = 320;       // his run on the keys, units/s
 constexpr float kUnderfoot = 18;  // a top this far over his feet lifts him
 constexpr float kRoom = 4;        // the room he keeps to it, units
+// One that stands before him (`crusher_back`).
+constexpr float kPushing = 60;     // slower than this against it he is stopped by it, units/s
+constexpr float kTouch = 12;       // it is this near his box on the way he presses, units
+constexpr float kBackOff = 96;     // backed off its face this far, off the plate before it, units
+constexpr double kBackMost_s = 6;  // for this long at most,
+constexpr double kBackAgain_s = 1.5;  // and then this long to run on under it
 constexpr double kDeg = 180.0 / ge::core::kPi;
 
 // Whether the box of `e` and his at `me` overlap on axis `k`, its own moved by `by`.
@@ -136,6 +143,72 @@ bool mover_dodge(const Fighter& f, const BotView& s, int me, sh::MoveCmd& cmd) {
     cmd.side = static_cast<int16_t>(kS[k] * 400);
   }
   return took;
+}
+
+bool crusher_back(Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
+  const Pilot& p = f.bot.pilot.pilot;
+  const sh::Edict& self = s.sv.edicts[static_cast<size_t>(me)];
+  if (!f.features[Feature::moverdodge] || p.g == nullptr || (self.flags & sh::kFlagOnGround) == 0 ||
+      self.waterlevel > 1)
+    return false;
+  // It stands at his height, his way under it shut.
+  const auto down = [&](const sh::Edict& e) {
+    return !e.free && self.origin.z + sh::kPlayerMaxs.z > e.absmin.z &&
+           self.origin.z + sh::kPlayerMins.z + kUnderfoot < e.absmax.z;
+  };
+  const auto across_from = [&](const sh::Edict& e) {  // from its box to his middle, across
+    const float x = std::max({e.absmin.x - self.origin.x, self.origin.x - e.absmax.x, 0.f});
+    const float y = std::max({e.absmin.y - self.origin.y, self.origin.y - e.absmax.y, 0.f});
+    return sh::Vec3f{x, y, 0};
+  };
+  // Waited for right before it, he stands on the plate that calls it (e4m2's gate: it fell again
+  // each time it came up, to the end of the map).
+  if (f.crusher == 0 && t >= f.crusher_again && p.mode == PilotMode::wait &&
+      p.k + 1 < p.route.size()) {
+    const NavLink* l = pilot_parts::link_of(*p.g, p.route[p.k], p.route[p.k + 1]);
+    if (l != nullptr && l->mover > 0 && l->mover < s.sv.num_edicts &&
+        std::find(p.g->crushers.begin(), p.g->crushers.end(), l->mover) != p.g->crushers.end()) {
+      const sh::Edict& e = s.sv.edicts[static_cast<size_t>(l->mover)];
+      const sh::Vec3f off = across_from(e);
+      if (down(e) && std::max(off.x, off.y) < kBackOff) {
+        f.crusher = l->mover;
+        f.crusher_until = t + kBackMost_s;
+      }
+    }
+  }
+  if (f.crusher == 0) {
+    if (t < f.crusher_again || (cmd.forward == 0 && cmd.side == 0) ||
+        self.velocity.x * self.velocity.x + self.velocity.y * self.velocity.y > kPushing * kPushing)
+      return false;
+    const double wish =
+        cmd.angles.y + ge::core::libm::atan2(-static_cast<double>(cmd.side), cmd.forward) * kDeg;
+    const sh::Vec3f to = self.origin + along(wish) * (kTouch / kRun);
+    const sh::HullTrace hit = sh::trace_move(s.sv, self.origin, sh::kPlayerMins, sh::kPlayerMaxs,
+                                             to, sh::kTraceNoMonsters, me);
+    if (hit.fraction >= 1) return false;
+    for (const int32_t ent : p.g->crushers)
+      if (ent == hit.ent && ent > 0) f.crusher = ent;
+    if (f.crusher == 0) return false;
+    f.crusher_until = t + kBackMost_s;
+  }
+  const sh::Edict& e = s.sv.edicts[static_cast<size_t>(f.crusher)];
+  if (!down(e) || t > f.crusher_until) {
+    f.crusher = 0;
+    f.crusher_again = t + kBackAgain_s;
+    return false;
+  }
+  cmd.forward = cmd.side = 0;
+  const sh::Vec3f off = across_from(e);
+  if (std::max(off.x, off.y) >= kBackOff) return true;  // off its plate: watched till it is up
+  // Straight away from its face.
+  const bool on_x = off.x >= off.y;
+  const double away = on_x ? (self.origin.x < e.absmin.x ? 180.0 : 0.0)
+                           : (self.origin.y < e.absmin.y ? -90.0 : 90.0);
+  const int k = static_cast<int>(std::lround(std::remainder(away - cmd.angles.y, 360.0) / 45)) & 7;
+  constexpr int8_t kF[8] = {1, 1, 0, -1, -1, -1, 0, 1}, kS[8] = {0, -1, -1, -1, 0, 1, 1, 1};
+  cmd.forward = static_cast<int16_t>(kF[k] * 400);
+  cmd.side = static_cast<int16_t>(kS[k] * 400);
+  return true;
 }
 
 }  // namespace ge::shooterbots

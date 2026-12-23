@@ -253,6 +253,9 @@ std::string place_of(const Fighter& f, ge::shooter::Vec3f p);
 // threatens him by a key item, a novice never.
 bool wants_help(const Fighter& f, ge::shooter::Vec3f at, bool weak, double t);
 
+// Calls for it over the team's say when he should, once in a while.
+void call_for_help(Fighter& f, const Stats& st, ge::shooter::Vec3f at, bool weak, double t);
+
 // Whether a teammate is believed to be going for item `i` now.
 bool mate_going(const Fighter& f, int32_t i, double t);
 

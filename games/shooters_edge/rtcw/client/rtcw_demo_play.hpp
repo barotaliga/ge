@@ -44,6 +44,7 @@
 
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_eye.hpp"
 #include "shooters_edge/rtcw/client/rtcw_frame_fog.hpp"
 #include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
@@ -77,7 +78,6 @@ struct RtcwPlayMap {
   ge::brush::app::SkyScene scene;
   ge::classic::RtcwNamedFog water;  // while the player's eyes are under, single player only
   std::vector<RtcwGroundBrush> grounds;
-  std::shared_ptr<const ge::brush::Map> sight;  // how far a view reaches (rtcw_sky_haze.hpp)
 };
 // The map last read. A playback takes it on with its next snapshot.
 void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map);
@@ -138,8 +138,8 @@ void rtcw_play_begin(Demo& d, ge::classic::RtcwRelease release);
 // The next snapshot that can be drawn.
 DemoRead rtcw_play_next(Demo& d, std::string& error);
 
-// The server's number for the level a playback stands in; 0 before it has one.
-int32_t rtcw_play_level(const Demo& d);
+// What a playback of a multiplayer match keeps of its server's stream; null for any other demo.
+const ge::gen3::ServerStream<net::RtcwMpRecords>* rtcw_match_stream(const Demo& d);
 
 // The view of the frame last read; null when `s` is no frame of this game's.
 const RtcwDemoView* rtcw_demo_view(const DemoState& s);

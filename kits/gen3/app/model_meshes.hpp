@@ -22,13 +22,14 @@
 //   are checked against the full model (either outside it: both its first); a model is lit where
 //   the caller says, turned into its own axes. The frame's lights that move (`MeshList::lights`,
 //   set before the models are added) light it too, and one lying in a fog volume of the map's
-//   (`MeshList::fogs`) is drawn in it. A game builds its figures over these (Quake III Arena's
+//   (`MeshList::fogs`) is drawn in it, and while `MeshList::casts` is set each model casts a
+//   shadow. A game builds its figures over these (Quake III Arena's
 //   three parts, each a model on its own frames).
 //
 // ge:summary Third-generation models as CPU-built meshes of the classic picture: blended, lit
 // ge:keywords model_look add_model add_model_by_eye placed-mesh mesh-list md3 entity-light
 // ge:keywords light-grid detail-level lod skin-file classic-picture quality-0 moving-light
-// ge:keywords own-body-cut v_body portal-eye model_detail_level append_solid
+// ge:keywords cast-shadows casts own-body-cut v_body portal-eye model_detail_level append_solid
 // ge:skill gen3 brush morph render
 // ge:test tests/gen3_model_meshes_test.cpp
 #pragma once
@@ -111,6 +112,9 @@ class MeshList {
   // one it lies in (`fog_around` the ball its frame's file gives it, set at the model's place
   // unturned). `clear` leaves them as they are.
   std::span<const brush::Fog> fogs;
+  // Whether the models added from here on cast a shadow (brush/app/cast_shadows.hpp), each a body
+  // of its own. The game says which of a figure's parts and of its things do; `clear` leaves it.
+  bool casts = false;
 
  private:
   struct Range {
