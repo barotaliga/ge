@@ -1,4 +1,4 @@
-Status: open
+Status: done
 Milestone: **The kit's side of playing with a game's own programs**: five small faults of the third generation's kit and the window over it, found by playing against the original programs
 Exit: each fault below is fixed for every game on the kit and held by a test in `tests/gen3_*_test.cpp` or the window's own; Quake III Arena's interop lab reads the same as before
 Labs: `se-q3-interop`, `se-rtcw-interop`
@@ -23,3 +23,21 @@ A lift row from M77cj, for a session that has not read version 3 source. Behavio
   (`rtcw_serve`'s `paces_words` and `next_word_ms` show the need).
 - **The line said when a player leaves** should be the game's to word: Return to Castle Wolfenstein's
   has marks round the part that is translated.
+
+**Built (2026-12-23).**
+
+- *A recording's packs.* The window already followed a recording's program (`demo_folder`, M77ba);
+  `-demovideo` now does too, before it opens a sound or a picture (`demo_program`,
+  `client/timedemo.hpp`; `tests/shooters_edge_demo_kept_test.cpp`). The `.dm_60` recording of
+  mp_beach becomes a video with only the retail packs in place.
+- *Foreseen steps.* An answer whose player clock has not moved is not weighed
+  (`RunAhead::weighed_time`; `tests/gen3_run_ahead_test.cpp`).
+- *A level's data.* A game state that has to be sent again to a near client goes a piece every 50 ms
+  (`kPieceGapMs`). A line that keeps its packets' order still gets one a pass, so nobody else waits
+  longer (`tests/gen3_client_end_test.cpp`: 40 ms of jitter, eight seeds, all in within 6 s).
+- *Typed words.* `ServerConfig::words` (`WordPace`: the wait, the words that never wait, and whether
+  those start the wait for the next). The default is the wait of a second for every word.
+- *The leaving line.* `ServerEnd::leave_line`. The default is `<name>^7 <reason>`.
+
+Next: Return to Castle Wolfenstein's module hands in its words and its line, in
+place of the pacing it keeps itself. Then M77dw.

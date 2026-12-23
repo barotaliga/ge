@@ -244,6 +244,20 @@ TEST(a_recording_of_the_games_other_program_plays_from_that_programs_packs) {
   CHECK(holds(window, "maps/one.bsp") && !holds(window, "maps/two.bsp"));
   s.multiplayer = false;
   CHECK(&cl::demo_folder(f, root.string(), "main", s, window, say) == &window && !f.path);
+  // Before its first level is read (a video opens sounds and pictures first): the recording read
+  // ahead to it says which, past a first frame that says nothing, and stands where it stood.
+  static constexpr auto kNext = [](cl::Demo& d, std::string&) {
+    if (++d.state.frames < 2) return cl::DemoRead::frame;
+    d.state.map = "two";
+    d.state.multiplayer = true;
+    return cl::DemoRead::frame;
+  };
+  const cl::ClientModule says{.id = "rtcw", .demo_next = kNext};
+  cl::Demo demo;
+  demo.state.module = &says;
+  const cl::SearchPath& ahead = cl::demo_program(f, root.string(), "main", demo, window, say);
+  CHECK(&ahead != &window && holds(ahead, "maps/two.bsp") && !holds(ahead, "maps/one.bsp"));
+  CHECK(demo.state.frames == 0 && demo.state.map.empty());
   ge::test::clear_dir(root);
 }
 

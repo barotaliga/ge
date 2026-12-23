@@ -465,7 +465,7 @@ std::vector<std::string> demo_figures(const DemoState& s) {
   return out;
 }
 
-bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVideoOptions& o,
+bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVideoOptions& o,
                 DemoVideoReport& report, std::string& error, const DemoVideoPicture& picture,
                 const DemoVideoLerp& picture_lerp) {
   report = DemoVideoReport{};
@@ -478,8 +478,15 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     return false;
   }
   Timedemo t;
-  if (!timedemo_start(files, o.demo, t, error, o.game != nullptr ? *o.game : home_adapter()))
+  if (!timedemo_start(window, o.demo, t, error, o.game != nullptr ? *o.game : home_adapter()))
     return false;
+  // The packs of the program that made it (its map, sounds and pictures), before any is read.
+  DemoFolder program;
+  std::vector<std::string> mounted;
+  const SearchPath& files =
+      o.folder.empty() ? window
+                       : demo_program(program, o.basedir, o.folder, t.demo, window, mounted);
+  for (const std::string& line : mounted) ge::core::output::status("demovideo: " + line);
   t.demo.track = o.track;
   t.start.track = o.track;
   t.smooth = o.lerp;
@@ -888,6 +895,8 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   }
   DemoVideoOptions o;
   o.demo = args.demovideo;
+  o.basedir = args.basedir;
+  o.folder = args.game;
   o.file = args.video;
   // The flags given win; video.cfg's cvars (video_cfg.hpp) fill the rest.
   int width = args.width, height = args.height;

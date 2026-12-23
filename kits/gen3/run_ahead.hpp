@@ -26,6 +26,10 @@
 // left of it. A player the server PUT somewhere (a teleporter, a fresh start) is there at once:
 // the guesses and the glide are dropped.
 //
+// ONE ANSWER IS WEIGHED ONCE. A server may stop a player's clock while its snapshots go on (a
+// round's end standing still): a snapshot whose player has run no move since the last one says
+// nothing new of any guess, so it is no answer and no miss, whatever place it shows him at.
+//
 // WHAT IS IN THE WAY: the level and, off the newest snapshot, every entity the server marked
 // solid (`SolidWorld`): a door, a lift or any brush model where its path has it at the snapshot's
 // time, and another player or thing as the box its state packs. The player itself is left out.
@@ -207,8 +211,9 @@ struct RunAhead {
   int64_t misses = 0;    // of those, how many differed
   float miss_units = 0;  // the last miss's size
   float worst_miss = 0;
-  int32_t put_mark = -1;  // the put mark in the last snapshot (-1: none seen)
-  int64_t puts = 0;       // how many times it flipped
+  int32_t weighed_time = 0;  // the player's clock in the last snapshot (0: none seen)
+  int32_t put_mark = -1;     // the put mark in the last snapshot (-1: none seen)
+  int64_t puts = 0;          // how many times it flipped
 };
 
 namespace run_ahead_detail {
@@ -277,7 +282,9 @@ bool run_ahead_step(P& p, const End& end, double dt, sh::Vec3f& drawn) {
     if (p.solids != nullptr) solids_from<G>(end.stream, snap, snap.player.client, p.solids->solids);
     const bool rode = p.solids != nullptr && solid_moves(*p.solids, snap.player.ground_entity);
     if (put || rode) p.error = {};
-    if (p.base_message >= 0) run_ahead_detail::answered<G>(p, snap.player, put, rode);
+    const bool moved_on = snap.player.command_time != p.weighed_time;
+    p.weighed_time = snap.player.command_time;
+    if (p.base_message >= 0 && moved_on) run_ahead_detail::answered<G>(p, snap.player, put, rode);
     if (put) {
       p.puts++;
       for (auto& g : p.guesses) g = {};

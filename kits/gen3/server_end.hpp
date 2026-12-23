@@ -35,7 +35,9 @@
 // deltas, or whole when there is none, when that one is too old to be held, or when the client's
 // own store of entities has since been written over. The pace is the client's `snaps` and `rate`.
 // A message too long for one datagram goes in pieces, the rest at the rate's pace; nothing else
-// is sent on that channel until the last is out.
+// is sent on that channel until the last is out. A client on the server's own network is not paced:
+// it gets a piece a pass. On a line that swaps packets those come so close that a long game state
+// never arrives whole, so one that has to be sent again goes a piece every kPieceGapMs.
 //
 // SINGLE PLAYER. A server running the game's single-player type (or with
 // `single_player_active`) hands a challenge only to this machine (`this_machine`): the person who
@@ -53,7 +55,8 @@
 // ge:keywords server-end serverend handshake challenge connect slot zombie primed active
 // ge:keywords gamestate snapshot delta-base reliable server-command usercmd events rate snaps
 // ge:keywords server_receive server_snapshot server_command server_drop rcon single-player-local
-// ge:keywords this_machine on_own_network lan-force-rate private-clients
+// ge:keywords this_machine on_own_network lan-force-rate private-clients word-pace flood-protect
+// ge:keywords leave-line piece-gap packet-swap reorder
 // ge:skill gen3 net
 // ge:test tests/gen3_server_end_test.cpp
 #pragma once
@@ -82,6 +85,16 @@ constexpr int kSnapshotEntities = 256;  // the most entities one snapshot holds
 enum class SlotState : uint8_t { free, zombie, connected, primed, active };
 const char* slot_state_name(SlotState s);
 
+// THE PACE OF TYPED WORDS (`flood_protect`): after a command of an active client's, the next is
+// left out until `gap_ms` have passed. The words the end answers itself (its info, its packs'
+// proof, leaving) are never left out, and start the wait. A game hands in the words of its own
+// that are never left out either (`free`, a command's first word, any case).
+struct WordPace {
+  int32_t gap_ms = 1000;
+  std::vector<std::string> free;
+  bool free_starts_wait = true;  // a free word starts the wait for the next, as any other
+};
+
 struct ServerConfig {
   int max_clients = 8;          // 1 to the game's most
   uint32_t seed = 1;            // the challenges' stream: a host seeds it from what none can guess
@@ -95,7 +108,8 @@ struct ServerConfig {
   // The handshake's round trip (challenge out, connect in) a client must be within to be let
   // in, in milliseconds; 0: no limit. One on the server's own network is never held to them.
   int32_t min_ping = 0, max_ping = 0;
-  bool flood_protect = true;  // an active client's commands for the game: one a second
+  bool flood_protect = true;  // an active client's commands for the game wait by `words`
+  WordPace words;             // the game's to hand in
   // A client on the server's own network (a private or loopback address) is sent a snapshot
   // every frame, whatever rate and pace it asks for.
   bool lan_force_rate = true;
@@ -188,7 +202,9 @@ struct ServerSlot {
   int32_t message_acknowledged = 0;  // the newest of our messages it has
   int32_t delta_message = -1;        // the message its next snapshot may be a delta from; -1: none
   int32_t game_state_message = -1;   // the message that carried its game state
-  int32_t game_state_ms = 0;         // when that went out
+  int32_t game_state_ms = 0;         // when that went out (its last piece so far)
+  int32_t game_state_level = 0;      // the server id it was for
+  bool swaps_pieces = false;         // a game state was lost on the way: its pieces spaced since
   int32_t next_snapshot_ms = 0;
   // The game's time in the last snapshot the game filled for it, and when that went out: a
   // snapshot with nothing in it (to a client let go) goes on from there, never back.
@@ -241,6 +257,9 @@ struct ServerEnd {
   // A player on this machine finds every open seat a bot's: the bot in `slot` (the last seat) let
   // go so the player takes it; true when it went. Unset: the player is turned away.
   std::function<bool(int slot)> make_room;
+  // The line everyone reads when a client leaves or is dropped, in the game's words, its newline
+  // with it. Unset: `<name>^7 <reason>`.
+  std::function<std::string(std::string_view name, std::string_view reason)> leave_line;
 
   // The level: config strings and baselines (the game writes them; `server_set_string` once
   // clients are in), its id and what flips at each restart.
