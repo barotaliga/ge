@@ -980,7 +980,9 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
     }
   }
   // Off a deep edge only where his way goes down: not in a sidestep, nor in a dodge.
-  const bool goes_down = leads && next.gait != RtcwGait::kWalk && next.gait != RtcwGait::kCrouch;
+  const bool goes_down =
+      leads && (next.at.z < ps.origin[2] - kPassedHigh ||
+                (next.gait != RtcwGait::kWalk && next.gait != RtcwGait::kCrouch));
   if (!goes_down && !rides && rtcw_tester_deep_ahead(r, ps, slot, dir, leads ? &next : nullptr))
     dir = {};
   move_keys(cmd, t.view, dir);

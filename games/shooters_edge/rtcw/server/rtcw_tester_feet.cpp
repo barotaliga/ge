@@ -90,21 +90,23 @@ bool rtcw_tester_springs(const RtcwGameRules& r, int32_t slot, sh::Vec3f to, sh:
 
 bool rtcw_tester_deep_ahead(const RtcwGameRules& r, const gc::RtcwPlayerState& ps, int32_t slot,
                             sh::Vec3f dir, const RtcwWayPoint* next) {
-  constexpr float kStepOn = 30, kTooDeep = 230;
+  constexpr float kStepOn = 30, kTooDeep = 230, kSlim = 6, kBody = 18;
   if (ps.ground_entity == gc::kRtcwEntityNone || sh::length(dir) == 0) return false;
   sh::normalize(dir);
-  const sh::Vec3f from = vec(ps.origin) + sh::Vec3f{0, 0, kStep}, mins{-6, -6, -24}, maxs{6, 6, 24};
-  const auto sweep = [&](sh::Vec3f a, sh::Vec3f b) {
-    return ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), a, mins, maxs, b, slot,
-                                         gc::kRtcwMaskPlayerSolid);
+  const sh::Vec3f from = vec(ps.origin) + sh::Vec3f{0, 0, kStep};
+  const auto sweep = [&](sh::Vec3f a, sh::Vec3f b, float half) {
+    return ge::gen3::space_trace_capsule(r.space, r.game.ents.data(), a, {-half, -half, -24},
+                                         {half, half, 24}, b, slot, gc::kRtcwMaskPlayerSolid);
   };
   // On a narrow way no further than where it turns.
   sh::Vec3f to = next != nullptr ? next->at - vec(ps.origin) : sh::Vec3f{};
   to.z = 0;
   const float turns = sh::normalize(to);
-  const float ahead = sh::dot(to, dir) > 0.9f ? std::min(turns, kStepOn) : kStepOn;
-  const RtcwTrace on = sweep(from, from + dir * ahead);
-  return on.fraction == 1 && sweep(on.end, on.end - sh::Vec3f{0, 0, kTooDeep}).fraction == 1;
+  const bool there = sh::dot(to, dir) > 0.9f && turns < kStepOn;
+  const RtcwTrace on = sweep(from, from + dir * (there ? turns : kStepOn), kSlim);
+  // A place of his way, as a window's sill, may hold no more than the edge of him.
+  const float half = there ? kBody : kSlim;
+  return on.fraction == 1 && sweep(on.end, on.end - sh::Vec3f{0, 0, kTooDeep}, half).fraction == 1;
 }
 
 bool rtcw_tester_leaps(const RtcwGameRules& r, RtcwTester& t, int32_t slot,
