@@ -45,6 +45,11 @@ struct StrandLook {
   float coil_m = 0;           // a bright line wound round the thread, out to this; 0 none
   float coil_turn_m = 0.4f;   // a turn of it, along the thread
   uint32_t bubbles = 2;       // left a node under water, one ball each
+  // SMOKE THAT SEEPS from a thing that may stand still (a hot barrel): a node every `every_s`
+  // wherever it is, so what has left it climbs, curls and spreads instead of being drawn out as one
+  // line. It leaves at the thing's own pace, and past about `stir_mps` it is stirred into nothing.
+  float every_s = 0;   // 0: a node every `spacing_m`
+  float stir_mps = 0;  // 0: as thick however fast it was laid
 };
 
 // Every look: rocket, grenade, plasma, bolt, nail, pellet, rail, ember, wisp, venom, void, fire.
@@ -56,7 +61,7 @@ struct GpuStrandNode {
   float at[3], born;  // born on the ring's own clock
   float light[3];     // on a white face there, times pi
   uint32_t kind;      // the look's index; kStrandWet
-  float drift[3];     // m/s, as it was laid
+  float drift[3];     // m/s, as it was laid: thrown back by an exhaust, or a seeping thing's own
   float along;        // m from the strand's start
   uint32_t prev;      // the node before's serial number, kStrandNone at the start
   uint32_t serial;    // its own, so a node written over is known for what it is
@@ -69,6 +74,8 @@ inline constexpr uint32_t kStrandWet = 256u;
 
 // The bell's width at `age` s, m.
 float strand_width(const StrandLook& look, float age);
+// The share of its smoke left in the gas of a node laid at `drift`, 0..1 (StrandLook::stir_mps).
+float strand_stirred(const StrandLook& look, const float drift[3]);
 // Where the gas of a node is at `age` s, with no blast near it.
 void strand_place(const StrandLook& look, const GpuStrandNode& n, float age, float out[3]);
 
