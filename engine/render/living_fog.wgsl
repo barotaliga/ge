@@ -116,6 +116,19 @@ fn lamp_share(l: RelightLamp, near2: f32, p: vec3f, d: vec3f, size: f32) -> f32 
   return 0.25 * fall * lobe(c);
 }
 
+// Whether any guest's light can reach `p`: most froxels lie far from them all.
+fn near_guest(p: vec3f) -> bool {
+  for (var g = 0u; g < 15u; g++) {
+    let to = info.guests[g].pos - p;
+    let k = info.guests[g].inv_reach;
+    if (info.guests[g].colour.x + info.guests[g].colour.y + info.guests[g].colour.z > 0.0 &&
+        dot(to, to) * k * k < 1.0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 struct Around {
   at: array<u32, 8>,
   weight: array<f32, 8>,
@@ -216,6 +229,10 @@ fn light_froxel(id: vec3u, last: vec4f, due: bool) {
   let dist = fa.look.x * s * s;
   let d = view_ray(frame, uv);
   let p = frame.eye.xyz + d * dist;
+  if (!due && !near_guest(p)) {
+    textureStore(spark_out, id, vec4f(0.0));
+    return;
+  }
   // Half the froxel's mean side.
   let size = 0.5 * max(dist * fa.law.w, 0.35 * fa.look.x * (2.0 * s + 1.0 / n.z) / n.z);
   var open = 1.0;
@@ -225,19 +242,19 @@ fn light_froxel(id: vec3u, last: vec4f, due: bool) {
     let around = cells_round(p);
     var sky = 0.0;
     var lean = vec3f(0.0);
+    var sees = array<f32, 15>();
+    var seen_any = 0u;
     for (var c = 0u; c < 8u; c++) {
       let w = around.weight[c];
       if (w <= 0.001) {
         continue;
       }
       let i = around.at[c];
-      if (fa.grid.w != 0u && views[i] != 0u) {
-        for (var g = 0u; g < 15u; g++) {
-          let see = (views[i] >> (2u * g)) & 3u;
-          if (see != 0u) {
-            let l = info.guests[g];
-            guests += l.colour * (lamp_share(l, l.near2, p, d, size) * w * f32(see) / 3.0);
-          }
+      if (fa.grid.w != 0u) {
+        // Two bits a guest: how many of the cell's three rays reach it.
+        seen_any |= views[i];
+        for (var g = 0u; g < 15u && (views[i] >> (2u * g)) != 0u; g++) {
+          sees[g] += w * f32((views[i] >> (2u * g)) & 3u) / 3.0;
         }
       }
       if (!due) {
@@ -267,6 +284,13 @@ fn light_froxel(id: vec3u, last: vec4f, due: bool) {
       // The room's light came from its lamps full on: it sinks and flickers with those seen here.
       lit += unpack_rgb9e5(cells[i].room) *
              (w * max(1.0 + 1.2 * dot(way, d), 0.0) * (given + 1e-6) / (full + 1e-6));
+    }
+    // A guest's light is worked out once, whatever cells see it.
+    for (var g = 0u; g < 15u && (seen_any >> (2u * g)) != 0u; g++) {
+      if (sees[g] > 0.0) {
+        let l = info.guests[g];
+        guests += l.colour * (lamp_share(l, l.near2, p, d, size) * sees[g]);
+      }
     }
     // Half of a yard's round is ground: open to all the sky there is over one.
     open = clamp(mix(2.0 * sky, 2.0 * sky + 3.0 * dot(lean, d), 0.5), 0.0, 1.0);

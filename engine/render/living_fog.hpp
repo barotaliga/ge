@@ -47,7 +47,19 @@
 
 namespace ge::render {
 
-inline constexpr uint32_t kFogAirJobs = 16384;  // cells asked what they see of the guests, a frame
+// What the air asks about the guests a frame, a cell about one guest with three rays each: the pass
+// costs this at most, however many fly.
+inline constexpr uint32_t kFogAirAsks = 1024;
+inline constexpr uint32_t kFogAirTurn = 4;  // frames until a cell asks again
+
+// What the CPU keeps of a cell of the air: which guests it was last asked about.
+struct FogAirView {
+  uint32_t near_at = 0;         // the last frame a guest was near it
+  uint32_t now = 0, asked = 0;  // the guests near it, and those it asked about: a sum of their
+                                // names; asked 0: it knows nothing yet
+  uint32_t guests = 0;          // how many are near it
+  bool open = false;            // open air: a cell in rock sees none
+};
 
 struct LivingFogSettings {
   uint32_t width = 96, height = 54;  // the froxels the light is worked out in; as many slices as
@@ -62,7 +74,7 @@ struct LivingFog {
   uint32_t slices = 0;  // 0: not made
   bool on = false;      // this frame draws it
   double range = 0;     // m, this frame's
-  uint32_t guests = 0, jobs = 0;
+  uint32_t guests = 0, jobs = 0, asks = 0;
 
   // Its own.
   wgpu::Texture media[2], spark, lobes;
@@ -72,9 +84,10 @@ struct LivingFog {
   wgpu::BindGroup sky_group, light_group[2], gather_group[2], seen_group;
   wgpu::Sampler linear;
   uint32_t p_rays = 0, p_lobes = 0, p_light = 0, p_gather = 0, p_seen = 0;
-  relight::AirField air;                         // the grid's place (its cells are on the GPU)
-  std::vector<uint32_t> staged_jobs, lit_cells;  // the cells a guest lit last
-  std::vector<uint8_t> marked;
+  relight::AirField air;  // the grid's place (its cells are on the GPU)
+  std::vector<uint32_t> staged_jobs, near_cells;
+  std::vector<FogAirView> cell_views;
+  uint32_t count = 0;  // frames
   int current = 0;
   bool had_last = false;
   uint32_t areas = 0, volume_width = 0, volume_height = 0;

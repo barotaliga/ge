@@ -2320,7 +2320,8 @@ hides it: the light that lies in the air before it.
 - **`airfog.sky`** (compute): the sky as drawn, clouds and all, read in 256 directions into two
   lobes, 24 texels a side: a narrow one, so fog under a sunset is gold toward it, and a wide one.
 - **`airfog.guests`** (compute): which cells the moving lamps (rockets, flashes) see, by rays, only in the
-  cells they reach.
+  cells they reach. A cell new to them asks at once, the others one in four a frame; never more than
+  1024 asks (a cell and a guest, three rays), so a fight full of rockets costs what a few do.
 - **`airfog.light`** (compute): 96 x 54 froxels, the slices growing with the distance. Each takes the
   sky by how open its place is, the room's light, and every named lamp with a forward lobe, so a
   lamp glows more when looked toward. One froxel in four is worked out a frame, one of each

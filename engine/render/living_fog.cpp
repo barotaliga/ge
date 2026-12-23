@@ -102,7 +102,7 @@ void create_living_fog(gpu::Device& device, gpu::PipelineSet& pipelines, LivingF
   l.cells = make_buffer(device, "airfog.cells", sizeof(relight::AirCell), BU::Storage);
   l.halos = make_buffer(device, "airfog.halos", 16, BU::Storage);
   l.views = make_buffer(device, "airfog.views", 16, BU::Storage);
-  l.job_list = make_buffer(device, "airfog.jobs", (uint64_t{kFogAirJobs} + 1) * 4, BU::Storage);
+  l.job_list = make_buffer(device, "airfog.jobs", (uint64_t{kFogAirAsks} + 1) * 4, BU::Storage);
   l.no_info = make_buffer(device, "airfog.no_info", 1u << 16, BU::Uniform);
   l.no_lamps = make_buffer(device, "airfog.no_lamps", 256, BU::Storage);
   wgpu::SamplerDescriptor sd{};
@@ -170,8 +170,8 @@ void set_living_fog_air(gpu::Device& device, LivingFog& l, const Relight* religh
     l.air.n[k] = air.n[k];
   }
   l.air.cell = air.cell;
-  l.marked.assign(air.cells.size(), 0);
-  l.lit_cells.clear();
+  l.cell_views.assign(air.cells.size(), {});
+  for (size_t i = 0; i < air.cells.size(); i++) l.cell_views[i].open = air.cells[i].open == 255;
   l.had_last = false;
   if (!air.empty()) {
     const uint64_t bytes = air.cells.size() * sizeof(relight::AirCell);
@@ -189,10 +189,16 @@ void set_living_fog_air(gpu::Device& device, LivingFog& l, const Relight* religh
 
 namespace {
 
-// The cells a guest may light this frame, then those one lit the last time and none does now.
+// The cells the guests may light this frame, and of them the ones that ask by rays: those that
+// never asked about these guests at once, the others in turn, one in kFogAirTurn a frame, or fewer
+// when a fight has more than half of kFogAirAsks near it. A cell not asked keeps what it saw.
 void list_cells(LivingFog& l, const Relight& relight) {
   l.staged_jobs.assign(1, 0);
-  for (const RelightGuest& g : relight.guest) {
+  l.near_cells.clear();
+  l.count++;
+  size_t asks = 0;
+  for (size_t place = 0; place < relight.guest.size(); place++) {
+    const RelightGuest& g = relight.guest[place];
     if (!g.here || g.reach <= 0) continue;
     uint32_t lo[3], hi[3];
     bool in = true;
@@ -205,6 +211,8 @@ void list_cells(LivingFog& l, const Relight& relight) {
       hi[k] = static_cast<uint32_t>(std::clamp(to, 0.0, double(l.air.n[k] - 1)));
     }
     if (!in) continue;
+    const double reach = double{g.reach} + 0.5 * l.air.cell;
+    const uint32_t name = (g.of * 16 + static_cast<uint32_t>(place) + 1) * 2654435761u;
     for (uint32_t z = lo[2]; z <= hi[2]; z++) {
       for (uint32_t y = lo[1]; y <= hi[1]; y++) {
         for (uint32_t x = lo[0]; x <= hi[0]; x++) {
@@ -214,23 +222,38 @@ void list_cells(LivingFog& l, const Relight& relight) {
             const double off = l.air.lo[k] + (at[k] + 0.5) * l.air.cell - double{g.pos[k]};
             d2 += off * off;
           }
-          const double reach = double{g.reach} + 0.5 * l.air.cell;
           const uint32_t i = x + l.air.n[0] * (y + l.air.n[1] * z);
-          if (d2 > reach * reach || l.marked[i] != 0 || l.staged_jobs.size() > kFogAirJobs)
-            continue;
-          l.marked[i] = 1;
-          l.staged_jobs.push_back(i);
+          FogAirView& v = l.cell_views[i];
+          if (d2 > reach * reach || !v.open) continue;
+          if (v.near_at != l.count) {
+            if (v.near_at + 1 != l.count) v.asked = 0;
+            v.near_at = l.count;
+            v.now = v.guests = 0;
+            l.near_cells.push_back(i);
+          }
+          v.now += name;
+          v.guests++;
+          asks++;
         }
       }
     }
   }
-  const size_t lit = l.staged_jobs.size();
-  for (const uint32_t i : l.lit_cells) {
-    if (l.marked[i] == 0 && l.staged_jobs.size() <= kFogAirJobs) l.staged_jobs.push_back(i);
+  const auto turn = static_cast<uint32_t>(
+      std::max<size_t>(kFogAirTurn, (asks + kFogAirAsks / 2 - 1) / (kFogAirAsks / 2)));
+  // New ones first. Those past the frame's asks stay new, and ask the next frame.
+  const auto old = std::partition(l.near_cells.begin(), l.near_cells.end(), [&](uint32_t i) {
+    return l.cell_views[i].asked != l.cell_views[i].now;
+  });
+  asks = 0;
+  for (auto it = l.near_cells.begin(); it != l.near_cells.end(); ++it) {
+    FogAirView& v = l.cell_views[*it];
+    if (it >= old && (*it * 2654435761u >> 8) % turn != l.count % turn) continue;
+    if (asks + v.guests > kFogAirAsks) continue;
+    asks += v.guests;
+    v.asked = v.now;
+    l.staged_jobs.push_back(*it);
   }
-  l.lit_cells.assign(l.staged_jobs.begin() + 1, l.staged_jobs.end());
-  for (const uint32_t i : l.lit_cells) l.marked[i] = 0;
-  l.lit_cells.resize(lit - 1);
+  l.asks = static_cast<uint32_t>(asks);
   l.jobs = static_cast<uint32_t>(l.staged_jobs.size() - 1);
   l.staged_jobs[0] = l.jobs;
 }
@@ -242,7 +265,7 @@ void prepare_living_fog(gpu::Device& device, LivingFog& l, const FrameView& view
   const FlatFog& f = view.flat_fog;
   const double density = f.density * f.thick;
   l.on = l.slices > 0 && f.live > 0 && density > 0 && f.alpha > 0;
-  l.guests = l.jobs = 0;
+  l.guests = l.jobs = l.asks = 0;
   if (!l.on) {
     l.had_last = false;
     return;
