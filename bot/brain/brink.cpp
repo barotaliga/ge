@@ -33,6 +33,7 @@ constexpr float kFlyReach_s = 0.6f;   // a flight's reach across: the run this l
 constexpr float kFlyReachMost = 256;  // and no more
 constexpr float kFloorZ = 0.7f;       // a plane this steep or flatter is a floor
 constexpr float kStepUp = 18;         // a stair's step the move climbs, units
+constexpr float kTaken = 0.15f;       // a wish with less of it left than this was taken whole
 constexpr float kCrack = 16;          // a way's pit narrower than this along it is walked across
 
 bool harm_at(const Server& sv, const NavGraph* g, Vec3f origin) {
@@ -139,6 +140,7 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
               fy = static_cast<float>(core::libm::sin(yaw));
   const float rx = fy, ry = -fx;
   float wx = cmd.forward * fx + cmd.side * rx, wy = cmd.forward * fy + cmd.side * ry;
+  const float want_x = wx, want_y = wy;
   // A step each way round: the wish's share along a way into the pit let go of.
   for (int k = 0; k < 8 && near; k++) {
     const double a = k * (core::kPi / 4);
@@ -157,6 +159,30 @@ BrinkGuard brink_guard(const Server& sv, const NavGraph& g, int me, Vec3f origin
     if (along > 0) {
       wx -= along * dx;
       wy -= along * dy;
+    }
+  }
+  // BETWEEN TWO PITS: the ways beside the wish took all of it, and the wish itself leads over a dry
+  // floor (e3m6's basin, two floors that meet at a corner, a
+  // crack between them: he stood at it the rest of the map).
+  // A person walks through there at an easy pace.
+  const float asked = std::sqrt(want_x * want_x + want_y * want_y);
+  if (hand.thin_run > 0 && out.ways >= 2 && asked > 1 &&
+      std::sqrt(wx * wx + wy * wy) < kTaken * asked) {
+    const float ux = want_x / asked, uy = want_y / asked;
+    bool dry = true;
+    constexpr int kProbes = 14;                          // to kLook + kCrack
+    constexpr float kEach = (kLook + kCrack) / kProbes;  // 4 units
+    int wet = 0;                                         // on end: a crack's width so far
+    for (int q = 1; q <= kProbes && dry; q++) {
+      const float d = static_cast<float>(q) * kEach;
+      const Vec3f at{origin.x + ux * d, origin.y + uy * d, origin.z};
+      wet = over_harm(sv, origin, at, me, &g) ? wet + 1 : 0;
+      dry = static_cast<float>(wet) * kEach <= kCrack && (wet == 0 || q < kProbes);
+    }
+    if (dry) {
+      const float pace = std::fmin(asked, hand.thin_run);
+      wx = ux * pace;
+      wy = uy * pace;
     }
   }
   // A thin floor, the pit on most sides of him: gone along at an easy pace, as a person does on a

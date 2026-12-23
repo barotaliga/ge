@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_team_test.cpp
 #include "bot/brain/launcher_fire.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "ai/memory.hpp"
@@ -26,6 +27,7 @@ namespace {
 
 constexpr int32_t kItQuad = 4194304;  // the quad's IT_ bit
 constexpr float kMuzzleSway = 12;     // how far beside his line a shot may leave on the run, units
+constexpr float kBlastLast = 100;     // the nearest one with no other gun loaded, units
 constexpr float kBlastOut = 240;      // a blast hurts nobody this far from it, units
 constexpr float kLeapRoom = 80;  // a blast bursts this far past a leaping monster's reach, units
 
@@ -66,6 +68,15 @@ bool lob_lands(const Fighter& f, const ge::shooterbots::BotView& s, int me, sh::
   const sh::Vec3f hit = lob_impact(s, me, from, angles);
   return dist(hit, spot) <= kLobReach && dist(hit, from) >= f.blast_near &&
          !mate_near(f, s, hit, kBlastClear);
+}
+
+// Whether he has a loaded gun that is neither a blast's nor a blade.
+bool other_gun(const Stats& st) {
+  return std::any_of(st.arsenal->weapons.begin(), st.arsenal->weapons.end(),
+                     [&](const BotWeapon& o) {
+                       return !o.blast && o.curve != WeaponCurve::blade &&
+                              (st.items & o.bit) != 0 && o.ammo >= 0 && st.ammo[o.ammo] >= o.cost;
+                     });
 }
 
 }  // namespace
@@ -285,6 +296,10 @@ float blast_room(const Fighter& f, const ge::shooterbots::BotView& s, const sb::
 void blast_rooms(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st,
                  const sb::Contact* c) {
   f.blast_near = (st.items & kItQuad) != 0 ? kBlastNearQuad : kBlastNear;
+  // Nothing else loaded: a rocket into one nearly on him costs him less than its claws would while
+  // he knocked at it with the axe (e2m6: a fiend from 144 away, rockets in hand and never fired).
+  if (f.range_fall && c != nullptr && (st.items & kItQuad) == 0 && !other_gun(st))
+    f.blast_near = kBlastLast;
   // Low on health he keeps it as far off as costs him half of what he has left at the most (half a
   // blast's 120 less a quarter a unit): e4m3 twice, 27 health of his own grenade with 20 left.
   if (f.range_fall && st.health > 0)
@@ -303,11 +318,7 @@ float blast_margin(const Fighter& f, const Stats& st, const BotWeapon& w) {
   // be fired (e3m2: on top of a lift, two zombies 170 off in its doorway, he knocked at the air
   // with the axe for half a minute, twelve grenades in his pockets, until they had killed him).
   if (!f.range_fall || w.bit == st.weapon || f.foe_undead) return 0;
-  for (const BotWeapon& o : st.arsenal->weapons)
-    if (!o.blast && o.curve != WeaponCurve::blade && (st.items & o.bit) != 0 && o.ammo >= 0 &&
-        st.ammo[o.ammo] >= o.cost)
-      return kBlastTakeUp;
-  return 0;
+  return other_gun(st) ? kBlastTakeUp : 0;
 }
 
 float weapon_range(Fighter& f, const sb::Contact* c, float range, double t) {

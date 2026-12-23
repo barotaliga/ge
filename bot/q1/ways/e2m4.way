@@ -1,0 +1,18 @@
+# e2m4: the buttons, keys and triggers that open the way, in order, and the way out.
+key 1048 2296 72        # the gold key
+button 684 2032 80      # opens the door at 704 1368 72
+button 1788 1432 -8     # opens the door at 1384 2632 472
+button 2012 1732 148    # opens the door at 1384 2632 472
+button 1028 2240 320    # starts the platform at 1584 2464 352, starts the platform at 1584 2656 352
+button 1776 2388 488    # opens the door at 1384 2632 472
+key 1392 2784 472       # the silver key
+button -680 1788 280    # opens the door at -680 1728 396
+trigger -520 1712 552   # opens the door at 12 1696 500
+button 14 1704 536      # opens the door at -840 1724 548
+button -964 1728 280    # opens the door at -1024 1724 340
+button -1084 1728 520   # opens the door at -1024 1724 340
+button -964 1560 472    # opens the door at -1508 1728 192
+button -964 1896 472    # opens the door at -1508 1728 192
+button -1124 1728 472   # opens the door at -1508 1728 192
+trigger -1528 1732 192  # opens the door at -1576 1686 220
+exit -1592 1732 192     # to e2m5

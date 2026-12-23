@@ -1703,7 +1703,8 @@ session (`qw_trial`):
   Otherwise they use the classic block a `nextdl`.
 - **The rewind.** `traceline` and `tracebox` call `QcServer::lag_rewind` around the trace when
   the shooter is a client and `antilag` is on. The other players move to where the shooter saw
-  them, then are restored.
+  them, then are restored (`games/shooters_edge/server/lag_trace.hpp`). With `sv_antilag_cover` one
+  who has reached cover from the gun since is spared, and the line is traced again.
 
 `se-net` runs the session under every preset. `se-interop` is a stub until the dedicated
 server's classic flag and existing programs are at hand.

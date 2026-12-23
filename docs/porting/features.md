@@ -21,7 +21,7 @@ one game had and another did not is on in its own game and off in the others
 | Weapon groups (`cl_weapongroups`) | `genres/shooter/weapon_groups.hpp`, `client/weapon_groups.hpp` | its groups in the game row | both | off |
 | Weapon preselection | `client/weapon_choice.hpp` | its weapon commands | both | as the game |
 | Midair scoring | `genres/shooter/midair.hpp` | its blast weapons | both | a mode |
-| Lag compensation (`sv_antilag` 1 or 2, `sv_antilag_projectiles`, `sv_antilag_max`, `cl_antilag`) | `net/antilag.hpp` | its hitscan and, with 2 and projectiles, its missiles (`lag_place`, the rewound box); its server's frame times, `sv_antilag_interp` | both | off |
+| Lag compensation (`sv_antilag` 1 or 2, `sv_antilag_projectiles`, `sv_antilag_max`, `sv_antilag_cover`, `cl_antilag`) | `genres/shooter/antilag.hpp` | its bodies by slot, the moment a shot names, its trace; its hitscan and, with 2 and projectiles, its missiles (`lag_place`, the rewound box; Quake III Arena: hitscan, `q3/server/q3_antilag.hpp`); its server's frame times, `sv_antilag_interp` | every game | off |
 | Other players run forward (`cl_predict_players`) | `genres/shooter/predict.hpp`, `other-moves` | its move | both | on |
 | Co-op companions | `shooterbots/companion.hpp` | its rules' buttons and exits | both | in co-op |
 

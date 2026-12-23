@@ -1,0 +1,13 @@
+# e3m7: the buttons, keys and triggers that open the way, in order, and the way out.
+trigger -940 -496 -324  # opens the door at -720 -496 -304
+button -348 -240 -308   # opens the door at -640 -88 -312
+button -610 -928 48     # opens the door at -176 -336 64, opens the door at -208 -928 -8 and 5 more
+button 224 -404 32      # opens the door at 112 272 56, opens the door at 48 -16 -48
+trigger -68 272 44      # opens the door at 112 272 56, opens the door at 48 -16 -48
+button 580 -256 204     # opens the door at 112 272 56, opens the door at 48 -16 -48
+button 176 340 48       # opens the door at 112 272 56, opens the door at 48 -16 -48
+button -256 644 96      # opens the door at -272 272 -8, arms the teleporter at 68 768 32 and 4 more
+trigger -272 272 -32    # opens the door at -536 272 56
+button -1120 1666 0     # frees the lift at -1120 1152 24
+button -1168 1648 212   # opens the door at -1200 1588 -16, opens the door at -1136 1588 -96 and 2 more
+exit -448 1780 16       # to e3m5

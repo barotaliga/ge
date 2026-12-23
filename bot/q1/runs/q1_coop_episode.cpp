@@ -19,6 +19,7 @@
 
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/way_body.hpp"
+#include "bot/brain/way_chart.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/q1/bots/q1_arsenal.hpp"
 #include "shooters_edge/q1/bots/q1_maps.hpp"
@@ -278,9 +279,11 @@ bool enter(OnMap& m, const sv::Campaign& c, const EpisodeOptions& opt, EpisodeMa
       // lava, from the end of the corridor), as Quake II's campaign does.
       if (opt.complete) f.features.set(sb::Feature::shotplace, true);
       f.range_fall = true;  // weapons judged for monsters at range
+      f.items_once = true;
       if (opt.complete) way_complete_init(f, nav, s, c.map);
       way_init(way, f, nav, s, c.map);
       if (opt.plan && k == 0) way.log = &em.plan;
+      if (opt.complete) way_chart_load(way, f, nav, "q1", em.name, opt.ways);
       if (!opt.beside || k > 0) m.members.push_back({&way, k + 1, true});
     } else {
       escort_init(f, s, k, 0);

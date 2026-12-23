@@ -123,6 +123,10 @@ constexpr gs::GameRule kRules[] = {
      nullptr, "0: off (the default); 1: on"},
     {"sv_antilag_interp", "Whether a shot sees the others one frame further back, as drawn.",
      nullptr, "0: off (the default); 1: a frame (1 / sv_fps) further back"},
+    {"sv_antilag_cover",
+     "Whether a player who has reached cover from the shooter since he saw him is safe from the "
+     "shot.",
+     nullptr, "0: he is hit where he was seen (the default); 1: he is safe"},
     {"sv_antilag_max", "How far back a shot may see the others, in milliseconds.", nullptr,
      "0: as far as the history goes; 1..1000: that many (250 the default)"},
     {"sv_partialnames",

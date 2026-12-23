@@ -125,4 +125,10 @@ void button_poke_look(Fighter& f, const ge::shooterbots::BotView& s, int me, dou
 void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
                      ge::shooter::MoveCmd& cmd);
 
+// How long `door` (its map text; `at` the door as it stands shut) can be gone through once fired,
+// s: its wait (3 unless it says) and its travel, from soon after it starts to soon after it starts
+// back (its speed, 100 unless it says, over its size along the way it moves less its lip, 8 unless
+// it says). 0: it stays open.
+float door_open_s(const ge::shooterbots::EntityBlock& door, const ge::shooter::WorldEntity& at);
+
 }  // namespace ge::shooterbots

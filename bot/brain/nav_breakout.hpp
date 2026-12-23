@@ -71,4 +71,15 @@ NavBreakout nav_break_out(const MoveWorld& world, const MoveSettings& move, cons
 // Adds `extra` to the graph, every existing link left at its index (above).
 void nav_append_links(NavGraph& g, std::span<const NavExtraLink> extra);
 
+// WADING: slime to the ankles takes four points a second, and a person boxed in by it walks through
+// (e2m7: down among the sunk steps of a slime pit, whose button lies across it). The walks and
+// drops from a clean floor down into `shallow` harm, read before `nav_close_harm` cuts them.
+std::vector<NavExtraLink> nav_wade_links(const NavGraph& g, std::span<const uint8_t> harm,
+                                         std::span<const uint8_t> shallow);
+// Opens them: when one leaves a `reached` node, the shallow nodes' harm is taken off the graph
+// (`NavGraph::waded` marks them) and every such step in is added, a little dear. Returns how many
+// links were added; 0 when none leaves there or they are open already.
+int64_t nav_wade(NavGraph& g, std::span<const NavExtraLink> steps_in,
+                 std::span<const uint8_t> shallow, std::span<const uint8_t> reached);
+
 }  // namespace ge::shooterbots

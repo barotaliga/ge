@@ -319,12 +319,12 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
 # q2_ files, the window console's game words (net/game_commands, net/window_words) and JOIN A
 # GAME's protocol by game (net/game_browse): net/host_*
 # belong to the host's own library.
-# The pieces every game's protocol shares (M60l), by name: the antilag, a client's stage, a
+# The pieces every game's protocol shares (M60l), by name: a client's stage, a
 # server's map repositories, the window's weapon prediction, the settings sheet, the match's
 # tally, the voice route, the window's join (remote), its ruleset and its `record`
 # (remote_rulesets, match_record).
 set(SHOOTERS_EDGE_NET_SHARED)
-foreach(name antilag client_stage map_repo_host match_record remote remote_commands remote_rulesets serverstatus
+foreach(name client_stage map_repo_host match_record remote remote_commands remote_rulesets serverstatus
              sheet tally remote_macros remote_predict remote_sheet remote_token remote_words voice_route)
   list(APPEND SHOOTERS_EDGE_NET_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/net/${name}.cpp)
 endforeach()
