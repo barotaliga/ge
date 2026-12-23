@@ -69,6 +69,14 @@ TEST(a_feature_forced_off_stays_off) {
   CHECK(!d->device.HasFeature(wgpu::FeatureName::TimestampQuery));
 }
 
+TEST(no_stage_reads_more_storage_buffers_than_the_smallest_gpu_gives) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  wgpu::Limits held;
+  d->device.GetLimits(&held);
+  CHECK(held.maxStorageBuffersPerShaderStage <= ge::gpu::kStorageBuffersAStage);
+}
+
 TEST(a_validation_error_is_counted_and_names_the_object) {
   auto d = ge::test::test_device();
   if (!d) return;
