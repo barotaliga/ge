@@ -1,0 +1,19 @@
+---
+title: A splash needs thin necks with beads, and a sheet seen edge on needs the screen's own derivative
+date: 2026-12-23
+scope: engine/render/splats.wgsl, engine/render/swipes.wgsl, engine/render/gathers.wgsl
+concepts: [splat, splash, fingers, swipe, edge-on, fwidth, comb, cull, depth-box, halo, card]
+---
+
+- A splash made of ten even fingers reads as a hand. Thirteen of very uneven length (`h^3`), each
+  drawn thin on its way to a bead at its end, with beads torn loose past every other one, reads as
+  liquid. Bend the whole field with one coarse and one fine noise.
+- A flat wet film faces the eye, so any constant share of mirrored room washes it out to pastel. Keep
+  the mirror to the fresnel and let the glint do the wetness.
+- A thin line across a sheet (a blade's edge) breaks into dots when the sheet is seen edge on: its
+  width must be the larger of its own and `fwidth` of the coordinate it lies on, taken before any
+  discard; and streaks along the sheet are faded to their mean there.
+- A box drawn to lay a mark by the depth behind it keeps its near faces with `CullMode::Front`; with
+  `Back` nothing at all is drawn when the wall is nearer than the box's far side.
+- A glow on a card fades by its own round distance, never only by the card's sides, or the card shows
+  as a box at night. A light's 1/r tail fills the card too: square it.

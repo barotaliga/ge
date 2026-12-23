@@ -14,7 +14,7 @@ namespace ge::render {
 
 namespace {
 
-constexpr std::array<StrandLook, 9> kLooks{{
+constexpr std::array<StrandLook, 12> kLooks{{
     // A solid motor's: thick smoke, near the grey of the blast it ends in, thrown back out of a
     // short flame, torn up at once.
     {.id = "strand.rocket",
@@ -163,6 +163,58 @@ constexpr std::array<StrandLook, 9> kLooks{{
      .broken = 0.5f,
      .albedo = {0.75f, 0.76f, 0.8f},
      .bubbles = 1},
+    // Spat acid's: a sour mist it leaves, lit from within at its root.
+    {.id = "strand.venom",
+     .spacing_m = 0.3f,
+     .life_s = 0.7f,
+     .width_m = 0.03f,
+     .spread_m = 0.11f,
+     .thick = 0.7f,
+     .keep = 0.05f,
+     .rise_mps = 0.1f,
+     .wander_m = 0.12f,
+     .broken = 0.9f,
+     .albedo = {0.5f, 0.62f, 0.26f},
+     .glow = {0.3f, 0.85f, 0.05f},
+     .glow_keys = 0.8f,
+     .glow_s = 0.08f,
+     .glow_m = 0.03f,
+     .bubbles = 3},
+    // A dark pod's: smoke that drinks the light, a violet thread burning in it.
+    {.id = "strand.void",
+     .spacing_m = 0.3f,
+     .life_s = 1.1f,
+     .width_m = 0.05f,
+     .spread_m = 0.13f,
+     .thick = 3.0f,
+     .keep = 0.1f,
+     .rise_mps = 0.05f,
+     .wander_m = 0.22f,
+     .broken = 1.0f,
+     .albedo = {0.09f, 0.045f, 0.12f},
+     .glow = {0.6f, 0.14f, 1.0f},
+     .glow_keys = 3.2f,
+     .glow_s = 0.16f,
+     .glow_m = 0.02f,
+     .bubbles = 2},
+    // A bolt of thrown fire's: flame torn off it, hardly any smoke.
+    {.id = "strand.fire",
+     .spacing_m = 0.3f,
+     .life_s = 0.55f,
+     .width_m = 0.045f,
+     .spread_m = 0.1f,
+     .thick = 0.5f,
+     .keep = 0.05f,
+     .rise_mps = 0.6f,
+     .wander_m = 0.16f,
+     .broken = 1.0f,
+     .albedo = {0.3f, 0.27f, 0.25f},
+     .glow = {1.0f, 0.4f, 0.07f},
+     .glow_keys = 5,
+     .glow_s = 0.07f,
+     .glow_m = 0.05f,
+     .burns = true,
+     .bubbles = 2},
 }};
 
 constexpr float kStop = 0.09f;  // s: what the air takes to stop a thrown gas
