@@ -64,7 +64,6 @@
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/gpu_se_client.hpp"
-#include "shooters_edge/labs/lent_sample.hpp"
 #include "shooters_edge/labs/staged.hpp"
 #include "shooters_edge/labs/view_spans.hpp"
 #include "shooters_edge/labs/warp_film.hpp"
@@ -355,11 +354,6 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     // Quake II's rules wear Quake's by name instead, and fire Quake III Arena's whole
     // (`sv_wear`).
     if (lab.arg("remix-items") == "1") {
-      // A game whose module lends nothing yet: its models and sounds on our sample's numbers.
-      if (state.other == "rtcw" && shooters_edge::server::lent_things(state.other) == nullptr) {
-        shooters_edge::server::lend_things(state.other, &shooters_edge::labs::kLentSample);
-        lab.note(state.other + "'s module lends nothing: labs/lent_sample.hpp's numbers instead");
-      }
       remix.worn = shooters_edge::profiles::remix_arsenal(played, state.other);
       if (remix.worn == nullptr) remix.worn = cl::lent_arsenal(played, state.other);
       remix.looks = shooters_edge::profiles::remix_looks(played, state.other);

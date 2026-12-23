@@ -4,8 +4,8 @@ Exit: each game's full install played with its weapons and items by role, its sl
 Labs: `se-client --remix-items=1`, `se-q3-world --remix-game=rtcw`
 
 Done 2026-12-23. Both games' rules wear what the module lends by `sv_wear rtcw`: `q2/server/q2_lent_arms.hpp`,
-`q3/server/q3_lent_wear.hpp`. Until the module lends its own numbers (M77gg) nothing changes for a player; the tests
-and the labs use `labs/lent_sample.hpp`. The lightning gun's place takes the Tesla gun everywhere, by one word
+`q3/server/q3_lent_wear.hpp`. The numbers are the module's own (M77gg); the tests use
+`labs/lent_sample.hpp`. Its names and pictures (`title`, `icon`) are still to be filled in there. The lightning gun's place takes the Tesla gun everywhere, by one word
 (`kArcSlotTakes`), and the flamethrower is ready in every game, for joined players too.
 
 For every pair of games: the bar's icons and the pickup words are the worn things' own

@@ -101,7 +101,6 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_materials.hpp"
 #include "shooters_edge/labs/gpu_world_views.hpp"
-#include "shooters_edge/labs/lent_sample.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
@@ -974,11 +973,6 @@ void run(gl::Lab& lab) {
     mounted = cl::open_remix(remix, state, "q3", basedir,
                              game.empty() ? std::string(content->base_dir) : game, error);
     if (mounted) files = std::move(remix.files);
-    // A game whose module lends nothing yet: its models and sounds on our sample's numbers.
-    if (state.other == "rtcw" && shooters_edge::server::lent_things(state.other) == nullptr) {
-      shooters_edge::server::lend_things(state.other, &shooters_edge::labs::kLentSample);
-      lab.note(state.other + "'s module lends nothing: labs/lent_sample.hpp's numbers instead");
-    }
     wear = shooters_edge::server::q3_wear(state.other);
   }
   if (!mounted) {
