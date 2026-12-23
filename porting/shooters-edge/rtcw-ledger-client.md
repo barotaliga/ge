@@ -246,7 +246,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.r_dlightscale | SP: r_dlightScale | scale of dynamic light radius (default 1.0, ARCHIVE) | game | not-taken | our design: each effect says its own light |
 | cvar.r_drawbuffer | r_drawBuffer | Which GL buffer to draw to (default GL_BACK, CHEAT) | engine | not-taken | decided for this technology: our design: no OpenGL |
 | cvar.r_drawentities | r_drawentities | Draw entities (default 1, CHEAT) | engine | done | registered in the game's window |
-| cvar.r_drawsun | r_drawSun | Draw the sun (default 1, ARCHIVE) | engine | not-taken | decided for this technology: a switch for a part of a renderer we do not have |
+| cvar.r_drawsun | r_drawSun | Draw the sun (default 1, ARCHIVE) | engine | missing | the sun and moon are drawn and the shared setting is written (`add_gen3_sun_cvar`); the game's own client has to register it |
 | cvar.r_drawworld | r_drawworld | Draw the world (default 1, CHEAT) | engine | done | engine/render/debug_views.cpp (verify: matched by name) |
 | cvar.r_dynamiclight | r_dynamiclight | Dynamic lights (default 1, ARCHIVE) | engine | done | in the game's window a spelling of r_dynamic |
 | cvar.r_exportcompressedmodels | r_exportCompressedModels | Write the compressed mdc of each md3 loaded (default 0) | game | not-taken | our design: a graphics driver workaround of its day |

@@ -709,9 +709,10 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
 
 void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
                               const ba::SkyBehindRoom& room, const gr::FrameUniforms& staged,
-                              const ba::FrameFog* fog, float brightening, bool sky_shown) {
+                              const ba::FrameFog* fog, float brightening, bool sky_shown,
+                              float clouds_away) {
   if (w.behind == nullptr) return;
-  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown);
+  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown, clouds_away);
 }
 
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDraw& bsp,

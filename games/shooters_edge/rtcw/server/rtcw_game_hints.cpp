@@ -152,15 +152,6 @@ RtcwHint said_of(const RtcwSpEntity& e) {
   return gc::rtcw_sp_hint_named(rtcw_sp_spawn_value(e.pairs, "cursorhint"));
 }
 
-// The first thing still there that `name` names, -1: none.
-int32_t named(const RtcwGameRules& r, std::string_view name) {
-  if (name.empty()) return -1;
-  for (int32_t n = kRtcwSpFirstEntity; n < r.entity_count; ++n)
-    if (ge::gen3::same_word(r.game.sp[size_t(n)].target_name, name) && !rtcw_is_broken(r, n))
-      return n;
-  return -1;
-}
-
 float reach_said(RtcwHint what) {
   if (what == RtcwHint::kKnife) return kStab;
   if (what == RtcwHint::kBreakable) return kBlow;
@@ -170,7 +161,7 @@ float reach_said(RtcwHint what) {
 Hint of_entity(Look& l) {
   const RtcwSpEntity& seen = l.r.game.sp[size_t(l.met.entity)];
   const bool area = seen.spawn == kRtcwSpawnFuncInvisibleUser;
-  const int32_t meant = area ? named(l.r, seen.target) : l.met.entity;
+  const int32_t meant = area ? rtcw_hint_meant(l.r, seen.target) : l.met.entity;
   Hint hint = meant < 0 ? Hint{RtcwHint::kBadUser, kThroughScope} : of_thing(l, meant);
   if (area && meant >= 0 && hint.what != RtcwHint::kNone) {
     const RtcwHint said = said_of(l.r.game.sp[size_t(meant)]);
@@ -191,14 +182,27 @@ bool said_from_afar(RtcwHint what) {
 
 }  // namespace
 
-RtcwTrace rtcw_look_ahead(const RtcwGameRules& r, int32_t slot, float reach, int32_t contents) {
+int32_t rtcw_hint_meant(const RtcwGameRules& r, std::string_view name) {
+  if (name.empty()) return -1;
+  for (int32_t n = kRtcwSpFirstEntity; n < r.entity_count; ++n)
+    if (ge::gen3::same_word(r.game.sp[size_t(n)].target_name, name) && !rtcw_is_broken(r, n))
+      return n;
+  return -1;
+}
+
+RtcwTrace rtcw_look_past(const RtcwGameRules& r, int32_t slot, float reach, int32_t contents,
+                         int32_t past) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const auto way = sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
   const float(&at)[3] = r.game.ents[size_t(slot)].s.pos.base;
   const sh::Vec3f eye =
       sh::Vec3f{at[0], at[1], at[2] + float(ps.view_height)} + way.right * ps.lean;
   return ge::gen3::space_trace(r.space, r.game.ents.data(), eye, {}, {}, eye + way.forward * reach,
-                               slot, contents);
+                               past, contents);
+}
+
+RtcwTrace rtcw_look_ahead(const RtcwGameRules& r, int32_t slot, float reach, int32_t contents) {
+  return rtcw_look_past(r, slot, reach, contents, slot);
 }
 
 void rtcw_hints_look(RtcwGameRules& r, int32_t slot) {

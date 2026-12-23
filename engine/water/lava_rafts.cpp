@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 #include <utility>
 
 #include "core/libm/libm.hpp"
@@ -37,17 +38,25 @@ int cell_of(const LavaLake& lake, double a) {
 }
 
 void fill_cells(LavaLake& lake) {
-  const size_t cells = static_cast<size_t>(lake.cells) * lake.cells;
+  const size_t cells = static_cast<size_t>(lake.cells) * lake.cells, n = lake.rafts.size();
+  const double wide = cell_m(lake);
+  const auto cell = [&](double a) { return std::min(static_cast<int>(a / wide), lake.cells - 1); };
+  std::array<uint16_t, kRaftsMost> in;  // each raft's cell (at most 64 x 64)
+  std::array<int, size_t{64} * 64> next;
   lake.start.assign(cells + 1, 0);
-  lake.order.resize(lake.rafts.size());
-  const auto at = [&](const Raft& r) {
-    return static_cast<size_t>(cell_of(lake, r.z)) * lake.cells + cell_of(lake, r.x);
-  };
-  for (const Raft& r : lake.rafts) ++lake.start[at(r) + 1];
-  for (size_t c = 0; c < cells; ++c) lake.start[c + 1] += lake.start[c];
-  std::vector<int> next(lake.start.begin(), lake.start.end() - 1);
-  for (size_t i = 0; i < lake.rafts.size(); ++i)
-    lake.order[static_cast<size_t>(next[at(lake.rafts[i])]++)] = static_cast<int>(i);
+  lake.order.resize(n);
+  for (size_t i = 0; i < n; ++i) {
+    const Raft& r = lake.rafts[i];
+    in[i] = static_cast<uint16_t>(cell(r.z) * lake.cells + cell(r.x));
+    ++lake.start[in[i] + size_t{1}];
+  }
+  for (size_t c = 0; c < cells; ++c) {
+    next[c] = lake.start[c];
+    lake.start[c + 1] += lake.start[c];
+  }
+  for (size_t i = 0; i < n; ++i)
+    lake.order[static_cast<size_t>(next[in[i]]++)] = static_cast<int>(i);
+  lake.touched = false;
 }
 
 // `visit(index)` for every raft in the cells round (x, z) (a cell is as wide as two of the largest
@@ -92,39 +101,75 @@ std::array<MeltWave, kSwellWaves + kTurnWaves> melt_waves(const RaftSpec& spec) 
 }
 
 void read_melt(LavaLake& lake) {
+  using Row = std::array<double, kMeltSide>;
+  // One row's sums at a time, each its own run of numbers, so the compiler takes four at once.
+  struct Read {
+    Row sx, cx, sz, cz;
+    double phi_x = 0, phi_z = 0, phi_up = 0;  // what a wave's cosine and sine weigh in the three
+  };
   const auto waves = melt_waves(lake.spec);
-  for (auto& m : lake.melt) m = {0, 0, 0};
-  std::array<double, kMeltSide> sx, cx, sz, cz;
+  std::array<Read, kSwellWaves + kTurnWaves> reads;
   for (size_t w = 0; w < waves.size(); ++w) {
     const MeltWave& wave = waves[w];
+    Read& r = reads[w];
     const double kx = 2 * kPi * wave.nx / kRaftTile, kz = 2 * kPi * wave.nz / kRaftTile;
     const double phase = wave.phase + wave.rate * lake.t;
+    const bool swell = w < kSwellWaves;
+    r.phi_x = wave.amp * (swell ? kx : kz);
+    r.phi_z = swell ? wave.amp * kz : -(wave.amp * kx);
+    r.phi_up = swell ? wave.amp * (kx * kx + kz * kz) : 0;
     for (size_t i = 0; i < kMeltSide; ++i) {
       const double at = static_cast<double>(i) * (2 * kPi / kMeltSide);
-      sx[i] = lm::sin(wave.nx * at + phase);
-      cx[i] = lm::cos(wave.nx * at + phase);
-      sz[i] = lm::sin(wave.nz * at);
-      cz[i] = lm::cos(wave.nz * at);
+      r.sx[i] = lm::sin(wave.nx * at + phase);
+      r.cx[i] = lm::cos(wave.nx * at + phase);
+      r.sz[i] = lm::sin(wave.nz * at);
+      r.cz[i] = lm::cos(wave.nz * at);
     }
-    for (size_t j = 0; j < kMeltSide; ++j) {
+  }
+  for (size_t j = 0; j < kMeltSide; ++j) {
+    std::array<float, kMeltSide> x{}, z{}, up{};
+    for (size_t w = 0; w < reads.size(); ++w) {
+      const Read& r = reads[w];
+      const double sz = r.sz[j], cz = r.cz[j];
       for (size_t i = 0; i < kMeltSide; ++i) {
-        const double s = sx[i] * cz[j] + cx[i] * sz[j];
-        const double c = cx[i] * cz[j] - sx[i] * sz[j];
-        auto& m = lake.melt[j * kMeltSide + i];
-        if (w < kSwellWaves) {
-          m[0] += static_cast<float>(wave.amp * kx * c);
-          m[1] += static_cast<float>(wave.amp * kz * c);
-          m[2] -= static_cast<float>(wave.amp * (kx * kx + kz * kz) * s);
-        } else {
-          m[0] += static_cast<float>(wave.amp * kz * c);
-          m[1] -= static_cast<float>(wave.amp * kx * c);
-        }
+        const double c = r.cx[i] * cz - r.sx[i] * sz;
+        x[i] += static_cast<float>(r.phi_x * c);
+        z[i] += static_cast<float>(r.phi_z * c);
       }
+      if (w >= kSwellWaves) continue;
+      for (size_t i = 0; i < kMeltSide; ++i)
+        up[i] -= static_cast<float>(r.phi_up * (r.sx[i] * cz + r.cx[i] * sz));
     }
+    for (size_t i = 0; i < kMeltSide; ++i) lake.melt[j * kMeltSide + i] = {x[i], z[i], up[i]};
   }
   double sum = 0;
   for (const auto& m : lake.melt) sum += double{m[2]} * m[2];
   lake.swell_rms = std::max(std::sqrt(sum / static_cast<double>(lake.melt.size())), 1e-6);
+}
+
+// The melt between the grid's points round (x, z): `read(k)` is its k-th number there (`melt_at`).
+struct MeltPlace {
+  const std::array<float, 3>*a, *b, *c, *d;
+  double fu, fv;
+  double read(size_t k) const {
+    return ((*a)[k] * (1 - fu) + (*b)[k] * fu) * (1 - fv) +
+           ((*c)[k] * (1 - fu) + (*d)[k] * fu) * fv;
+  }
+};
+MeltPlace melt_place(const LavaLake& lake, double x, double z) {
+  static_assert((kMeltSide & (kMeltSide - 1)) == 0);
+  constexpr size_t last = kMeltSide - 1;
+  const double u = x / kRaftTile * kMeltSide, v = z / kRaftTile * kMeltSide;
+  const auto i = static_cast<size_t>(u), j = static_cast<size_t>(v);
+  const auto at = [&](size_t p, size_t q) {
+    return &lake.melt[(q & last) * kMeltSide + (p & last)];
+  };
+  return {.a = at(i, j),
+          .b = at(i + 1, j),
+          .c = at(i, j + 1),
+          .d = at(i + 1, j + 1),
+          .fu = u - static_cast<double>(i),
+          .fv = v - static_cast<double>(j)};
 }
 
 // The open melt round (x, z): the distance to the nearest raft's edge, m (at most 9).
@@ -143,50 +188,94 @@ double grown_radius(LavaLake& lake) {
   return lake.spec.plate * (kLeast + (kMost - kLeast) * u * u);
 }
 
+// What a raft's neighbours do to it in a step: the shove along x and z (m), the turn, the squeeze.
+struct Push {
+  double x = 0, z = 0, turn = 0, squeeze = 0;
+};
+
+// Every pair of rafts that touch, once, each push added in the rafts' own order (so the sums are
+// the same to the bit however the cells lie).
+void push_apart(const LavaLake& lake, std::span<Push> push) {
+  const size_t count = lake.rafts.size();
+  const int n = lake.cells;
+  // The rafts in the cells' order, only what tells two apart: most pairs looked at do not touch.
+  struct Spot {
+    double x, z, r;
+    size_t index;
+  };
+  std::array<Spot, kRaftsMost> spots;
+  for (size_t k = 0; k < count; ++k) {
+    const auto index = static_cast<size_t>(lake.order[k]);
+    const Raft& r = lake.rafts[index];
+    spots[k] = {.x = r.x, .z = r.z, .r = r.r, .index = index};
+  }
+  const auto touch = [&](size_t i, const Raft& a, const Spot& s, double dx, double dz) {
+    // Their corners reach past their radius and crumple: they touch a little inside it.
+    const double reach = 0.94 * (a.r + s.r);
+    const double d2 = dx * dx + dz * dz;
+    if (d2 >= reach * reach || s.index <= i) return;
+    const Raft& b = lake.rafts[s.index];
+    Push &pa = push[i], &pb = push[s.index];
+    const double d = std::sqrt(std::max(d2, 1e-8));
+    const double over = reach - d, nx = dx / d, nz = dz / d;
+    const double wa = b.r * b.r / (a.r * a.r + b.r * b.r), wb = 1 - wa;
+    const double p = 0.3 * over;
+    pa.x -= p * wa * nx;
+    pa.z -= p * wa * nz;
+    pb.x += p * wb * nx;
+    pb.z += p * wb * nz;
+    // Sliding past each other, they turn.
+    const double slide = (b.vx - a.vx) * -nz + (b.vz - a.vz) * nx;
+    pa.turn += 0.5 * slide / a.r;
+    pb.turn += 0.5 * slide / b.r;
+    pa.squeeze += over / a.r;
+    pb.squeeze += over / b.r;
+  };
+  const double wide = cell_m(lake);
+  const auto cell = [&](double v) { return std::min(static_cast<int>(v / wide), n - 1); };
+  const auto start = [&](int c) { return static_cast<size_t>(lake.start[static_cast<size_t>(c)]); };
+  for (size_t i = 0; i < count; ++i) {
+    const Raft& a = lake.rafts[i];
+    const int cx = cell(a.x), cz = cell(a.z);
+    if (cx > 0 && cz > 0 && cx < n - 1 && cz < n - 1 && n > 4) {
+      // Off the tile's edge: a row's three cells lie side by side, and nothing wraps.
+      for (int row = (cz - 1) * n + cx; row <= (cz + 1) * n + cx; row += n) {
+        const size_t end = start(row + 2);
+        for (size_t k = start(row - 1); k < end; ++k)
+          touch(i, a, spots[k], spots[k].x - a.x, spots[k].z - a.z);
+      }
+      continue;
+    }
+    for (int dz = -1; dz <= 1; ++dz) {
+      for (int dx = -1; dx <= 1; ++dx) {
+        const int c = ((cz + dz + n) % n) * n + (cx + dx + n) % n;
+        for (size_t k = start(c); k < start(c + 1); ++k)
+          touch(i, a, spots[k], tile_gap(spots[k].x, a.x), tile_gap(spots[k].z, a.z));
+      }
+    }
+  }
+}
+
 void move_rafts(LavaLake& lake) {
   constexpr double dt = kRaftStep;
-  std::vector<std::array<double, 4>> push(lake.rafts.size(), {0, 0, 0, 0});  // x, z, turn, squeeze
-  for (size_t i = 0; i < lake.rafts.size(); ++i) {
-    const Raft& a = lake.rafts[i];
-    near_rafts(lake, a.x, a.z, [&](size_t j) {
-      if (j <= i) return;
-      const Raft& b = lake.rafts[j];
-      const double dx = tile_gap(b.x, a.x), dz = tile_gap(b.z, a.z);
-      // Their corners reach past their radius and crumple: they touch a little inside it.
-      const double reach = 0.94 * (a.r + b.r);
-      const double d2 = dx * dx + dz * dz;
-      if (d2 >= reach * reach) return;
-      const double d = std::sqrt(std::max(d2, 1e-8));
-      const double over = reach - d, nx = dx / d, nz = dz / d;
-      const double wa = b.r * b.r / (a.r * a.r + b.r * b.r), wb = 1 - wa;
-      const double p = 0.3 * over;
-      push[i][0] -= p * wa * nx;
-      push[i][1] -= p * wa * nz;
-      push[j][0] += p * wb * nx;
-      push[j][1] += p * wb * nz;
-      // Sliding past each other, they turn.
-      const double slide = (b.vx - a.vx) * -nz + (b.vz - a.vz) * nx;
-      push[i][2] += 0.5 * slide / a.r;
-      push[j][2] += 0.5 * slide / b.r;
-      push[i][3] += over / a.r;
-      push[j][3] += over / b.r;
-    });
-  }
+  std::array<Push, kRaftsMost> push;
+  push_apart(lake, push);
   const double take = dt / kTau;
   for (size_t i = 0; i < lake.rafts.size(); ++i) {
     Raft& r = lake.rafts[i];
-    const std::array<double, 3> m = melt_at(lake, r.x, r.z);
-    r.vx += (m[0] - r.vx) * take;
-    r.vz += (m[1] - r.vz) * take;
-    r.spin += (push[i][2] * 0.4 - r.spin) * take;
+    const MeltPlace m = melt_place(lake, r.x, r.z);
+    const Push& by = push[i];
+    r.vx += (m.read(0) - r.vx) * take;
+    r.vz += (m.read(1) - r.vz) * take;
+    r.spin += (by.turn * 0.4 - r.spin) * take;
     r.spin = std::clamp(r.spin, -1.2, 1.2);
     const double most = 1.2 * dt;  // never faster than this off a neighbour
-    const double p = std::sqrt(push[i][0] * push[i][0] + push[i][1] * push[i][1]);
+    const double p = std::sqrt(by.x * by.x + by.z * by.z);
     const double k = p > most ? most / p : 1;
-    r.x = tile_wrap(r.x + r.vx * dt + push[i][0] * k);
-    r.z = tile_wrap(r.z + r.vz * dt + push[i][1] * k);
+    r.x = tile_wrap(r.x + r.vx * dt + by.x * k);
+    r.z = tile_wrap(r.z + r.vz * dt + by.z * k);
     r.angle += r.spin * dt;
-    r.squeeze += (push[i][3] - r.squeeze) * take;
+    r.squeeze += (by.squeeze - r.squeeze) * take;
   }
 }
 
@@ -206,7 +295,7 @@ void live_rafts(LavaLake& lake) {
       r.sink += dt / kSinkS;
     } else if (r.age > 5) {
       // Old rafts go first, and where the melt goes down; none while the lake lies too open.
-      const double down = std::max(0.0, -melt_at(lake, r.x, r.z)[2] / lake.swell_rms);
+      const double down = std::max(0.0, -melt_place(lake, r.x, r.z).read(2) / lake.swell_rms);
       const double full = std::clamp(1 + 6 * (lake.covered - s.cover), 0.1, 3.0);
       const double rate = (r.age / s.life) * (0.35 + 1.6 * down + 2 * r.squeeze) * full / s.life;
       if (core::chance(lake.rng, rate * dt * 2)) {
@@ -243,7 +332,7 @@ void bear_rafts(LavaLake& lake) {
   for (int k = 0; k < tries; ++k) {
     const double x = core::range(lake.rng, 0, kRaftTile), z = core::range(lake.rng, 0, kRaftTile);
     // Skin forms where the melt lies still or comes together, last on a rift's fresh melt.
-    const double up = melt_at(lake, x, z)[2] / lake.swell_rms;
+    const double up = melt_place(lake, x, z).read(2) / lake.swell_rms;
     if (core::chance(lake.rng, std::clamp(0.35 + 0.4 * up, 0.0, 0.95))) continue;
     if (clearance(lake, x, z) < kNewborn + kClearance * lake.spec.plate) continue;
     bear_raft(lake, x, z, kNewborn, 0);
@@ -423,18 +512,8 @@ double tile_wrap(double a) {
 }
 
 std::array<double, 3> melt_at(const LavaLake& lake, double x, double z) {
-  const double u = x / kRaftTile * kMeltSide, v = z / kRaftTile * kMeltSide;
-  const auto i = static_cast<size_t>(u), j = static_cast<size_t>(v);
-  const double fu = u - static_cast<double>(i), fv = v - static_cast<double>(j);
-  const auto at = [&](size_t a, size_t b) -> const std::array<float, 3>& {
-    return lake.melt[(b % kMeltSide) * kMeltSide + a % kMeltSide];
-  };
-  const auto &a = at(i, j), &b = at(i + 1, j), &c = at(i, j + 1), &d = at(i + 1, j + 1);
-  std::array<double, 3> out;
-  for (size_t k = 0; k < 3; ++k) {
-    out[k] = (a[k] * (1 - fu) + b[k] * fu) * (1 - fv) + (c[k] * (1 - fu) + d[k] * fu) * fv;
-  }
-  return out;
+  const MeltPlace p = melt_place(lake, x, z);
+  return {p.read(0), p.read(1), p.read(2)};
 }
 
 LavaLake make_lava(const RaftSpec& spec) {
@@ -466,15 +545,16 @@ LavaLake make_lava(const RaftSpec& spec) {
 void step_lava(LavaLake& lake) {
   lake.t += kRaftStep;
   if (lake.steps++ % kMeltEvery == 0) read_melt(lake);
-  fill_cells(lake);
+  if (lake.touched) fill_cells(lake);
   move_rafts(lake);
   live_rafts(lake);
   fill_cells(lake);
+  const size_t before = lake.rafts.size();
   bear_rafts(lake);
-  fill_cells(lake);
+  if (lake.rafts.size() != before) fill_cells(lake);
   raise_gas(lake);
   read_glow(lake);
-  fill_cells(lake);
+  if (lake.touched) fill_cells(lake);
 }
 
 void touch_lava(LavaLake& lake, const LavaTouch& touch) {
@@ -484,6 +564,7 @@ void touch_lava(LavaLake& lake, const LavaTouch& touch) {
   const double moving = std::sqrt(touch.vx * touch.vx + touch.vz * touch.vz);
   // A blow reaches past what it lands on.
   const double wide = touch.hit ? touch.radius * (1.2 + 0.5 * strength) : touch.radius;
+  lake.touched = true;
   std::vector<size_t> broken;
   near_rafts(lake, x, z, [&](size_t i) {
     Raft& r = lake.rafts[i];

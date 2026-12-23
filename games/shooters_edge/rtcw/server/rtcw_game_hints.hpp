@@ -19,6 +19,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "shooters_edge/rtcw/server/rtcw_entity.hpp"
 
@@ -29,6 +30,13 @@ struct RtcwGameRules;
 // What lies ahead of the eye of the player in `slot`, leaning or not, no further than `reach`,
 // among things of `contents`.
 RtcwTrace rtcw_look_ahead(const RtcwGameRules& r, int32_t slot, float reach, int32_t contents);
+// The same, past the entity `past` and not past the player's own body, which no line from its eye
+// enters.
+RtcwTrace rtcw_look_past(const RtcwGameRules& r, int32_t slot, float reach, int32_t contents,
+                         int32_t past);
+
+// The first thing still there that `name` names, -1: none.
+int32_t rtcw_hint_meant(const RtcwGameRules& r, std::string_view name);
 
 // The hint of the player in `slot` looked up anew once it is due.
 void rtcw_hints_look(RtcwGameRules& r, int32_t slot);

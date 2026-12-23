@@ -47,7 +47,7 @@ TEST(a_vote_most_agree_on_is_carried_out) {
   m.types(0, {"callvote", "map", "mp_beach"});
   CHECK(m.told(-1, "Otto [lon]called a vote."));
   CHECK(m.rules->texts[8] == std::to_string(m.now));
-  CHECK(m.rules->texts[9] == "map mp_beach");
+  CHECK(m.rules->texts[9] == "map mp_beach; set nextmap \"map_restart 0\"");
   CHECK(m.rules->texts[10] == "1" && m.rules->texts[11] == "0");
   m.frames(100);
   CHECK((m.player(0).entity_flags & kVoted) != 0);
