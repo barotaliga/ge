@@ -199,9 +199,8 @@ bool targets_spawn(Q2Server& s, int i) {
       e.solid = true;
       e.frame = 12;  // blank
       return true;
-    case kObject:  // a box one unit inside the brush; with any flag, hidden until a use
-      e.mins = e.mins + sh::Vec3f{1, 1, 1};
-      e.maxs = e.maxs - sh::Vec3f{1, 1, 1};
+    case kObject:  // its box is its brush: a smaller one sinks into what it lands on, and a player
+                   // it lands on is then inside it; with any flag, hidden until a use
       if (key(s, e, "dmg").empty()) e.dmg = 100;
       if (e.spawnflags == 0) {
         e.solid = true;

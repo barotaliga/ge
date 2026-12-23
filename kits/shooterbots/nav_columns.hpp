@@ -49,9 +49,11 @@ bool ride_column(const NavGraph& g, const NavMover& m, size_t rest, float& x, fl
 // Each pocket (its column's index, column-major over `rows`, and its floor) into its column's
 // floors, top first, where no floor of the column or its eight neighbours (nor an earlier pocket)
 // stands open to it at its height: a space the grid misses whole. A strip along a wall, which the
-// next column's floor reaches, is that floor.
+// next column's floor reaches, is that floor. With `chain` above 0 an earlier pocket stands for
+// this one only within that many units across it: a corridor of slots (64 wide, its walls on the
+// columns' lines) else gets a node in every second column, too far apart for a walk between them.
 void nav_merge_pockets(const ge::shooter::MoveWorld& world, int32_t cols, int32_t rows,
                        const std::vector<std::pair<size_t, ge::shooter::Vec3f>>& pockets,
-                       std::vector<std::vector<ge::shooter::Vec3f>>& col_floors);
+                       std::vector<std::vector<ge::shooter::Vec3f>>& col_floors, float chain = 0);
 
 }  // namespace ge::shooterbots

@@ -246,6 +246,48 @@ TEST(a_slot_narrower_than_the_grids_offset_gets_a_node_on_its_floor) {
             "column_floors (a column's box slid off the grid into it)");
 }
 
+// A slot 64 wide, its walls 16 off the middle of the columns beside them (jail1's way to its lift):
+// a column's box touches the wall, one slid 8 off it stands. A node in every column down it, so
+// each walks on to the next, not one in every second column.
+TEST(a_corridor_of_slots_gets_a_node_in_each_column_so_its_nodes_join_up) {
+  const auto box = [](sh::Vec3f lo, sh::Vec3f hi) {
+    sh::Brush b;
+    b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
+                {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
+    return b;
+  };
+  // 58 wide: the columns at x -16 and 16 would need 64.
+  const std::vector<sh::Brush> brushes = {box({-256, -128, -64}, {256, 128, 0}),
+                                          box({-256, -128, 0}, {-29, 128, 64}),
+                                          box({29, -128, 0}, {256, 128, 64})};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-256, -128, -64};
+  world.solids[0].maxs = {256, 128, 256};
+  world.count = 1;
+  sb::NavGraph g;
+  sb::NavSettings set;
+  set.pockets = true;
+  sb::build_nav(world, {}, sh::MoveSettings{}, set, g);
+  int in_slot = 0, walks = 0;
+  for (const sb::NavNode& nd : g.nodes) {
+    if (nd.origin.z >= 30 || nd.origin.x <= -13 || nd.origin.x >= 13) continue;
+    in_slot++;
+    for (int32_t k = 0; k < nd.links; k++)
+      walks += g.links[static_cast<size_t>(nd.first_link) + static_cast<size_t>(k)].kind ==
+                       sb::NavKind::walk
+                   ? 1
+                   : 0;
+  }
+  CHECK_MSG(in_slot >= 8 && walks >= 2 * (in_slot - 2),
+            "a corridor's slot nodes stand too far apart to walk between: " +
+                std::to_string(in_slot) + " nodes, " + std::to_string(walks) +
+                " walks (nav_columns.cpp's nav_merge_pockets, `chain`)");
+}
+
 // Two rooms joined by a corridor 56 wide: the player's box has 24 units of room in it, all of it
 // between two rows of the grid's columns (their middles at y 16 and 48), as hip2m3's ways out of
 // its start arena are.

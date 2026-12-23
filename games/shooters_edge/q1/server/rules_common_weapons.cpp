@@ -327,7 +327,8 @@ void fire_arc(A& q, float w) {
   const Vec3 from = q.v(me, q.L.f.origin) + q.v(me, q.L.f.view_ofs);
   q.traceline(from, from + q.v_forward() * reach, 1, me);
   effect_beam(q, from, q.gv(q.L.g.trace_endpos));
-  if (q.f(me, q.L.f.waterlevel) > 1) {
+  const bool lets_go = weapon_number(q, w, 9) > 0;  // an arc with no splash is one under water too
+  if ((q.f(me, q.L.f.waterlevel) > 1) & lets_go) {
     // Deathmatch 4: one time in two it kills the firer outright (the draw made either way).
     const bool dm4 = q.deathmatch() == 4;
     const bool half = q.random() < 0.5f;
@@ -609,10 +610,10 @@ void arc_started(A& q) {
   q.sound(me, kChanAuto, q.s(s_lstart_wav), 1, kAttnNorm);
   q.set_f(me, f_beam_held, 1);
 }
-void arc_hums(A& q) {
+void arc_hums(A& q, int32_t hum) {
   const int32_t me = q.self();
   if (q.time() < q.f(me, f_beam_next)) return;
-  q.sound(me, kChanWeapon, q.s(s_lhit_wav), 1, kAttnNorm);
+  q.sound(me, kChanWeapon, hum, 1, kAttnNorm);
   q.set_f(me, f_beam_next, q.time() + gc::kQ1BeamSoundEvery);
 }
 
@@ -713,7 +714,7 @@ void quake_weapon_frame(A& q) {
       quake_discharge(q, w);
     } else {
       ammo_spend(q, w, 1);
-      arc_hums(q);
+      arc_hums(q, q.s(s_lhit_wav));
       quake_arc(q);
     }
   }
@@ -782,8 +783,9 @@ float row_shot_from(A& q, float w) {
 // Fires the held weapon when attack is down and it is ready: its row says how.
 void weapon_frame(A& q) {
   const int32_t me = q.self();
-  if (q2_weapon_frame(q)) return;  // a Quake II weapon steps its own hand
-  if (q3_weapon_frame(q)) return;  // a Quake III Arena weapon runs its own clock
+  if (q2_weapon_frame(q)) return;     // a Quake II weapon steps its own hand
+  if (q3_weapon_frame(q)) return;     // a Quake III Arena weapon runs its own clock
+  if (flame_weapon_frame(q)) return;  // the flamethrower's, by any rules
   const bool by_row = on(q.g(g_arsenal_by_row));
   if (quake_rules(q) & !by_row) {
     quake_weapon_frame(q);
@@ -805,8 +807,9 @@ void weapon_frame(A& q) {
   ammo_spend(q, w, weapon_cost(q, w));
   q.set_f(me, q.L.f.effects, bor(q.f(me, q.L.f.effects), kEfMuzzleflash));
   if (by_row && q.is(weapon_word(q, w, 0), "beam")) {
-    arc_started(q);
-    arc_hums(q);
+    const int32_t hum = weapon_word(q, w, 11);  // another game's arc has no start of Quake's
+    if (q.is(hum, "weapons/lhit.wav")) arc_started(q);
+    arc_hums(q, hum);
   } else {
     weapon_sound(q, me, w, 11);
   }

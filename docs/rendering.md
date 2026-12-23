@@ -2518,8 +2518,10 @@ is refused.
 A frame is made only where it pays, which `loop::MadeFrames` (`loop/made_frames.hpp`) decides from
 the rates the player gets: the shown rate must pass the game's own by a quarter, and the display's
 refresh bounds it, so a game that draws 100 frames a second alone at 120 Hz is left alone. It
-reads the rate alone over whole seconds, past the slow frames that follow a change, counts what was
-shown once it makes frames, stops where that falls short, and waits longer before each new try.
+reads the rate alone over whole seconds, past the slow frames that follow a change, and starts only
+after five such seconds in a row, so a turn or a load does not start it. Once it makes frames it
+counts what was shown, stops where that falls short, looks at the rate alone again soon after a
+start, and waits longer before each new try.
 `take_line` is its log line (shown, drawn and made a second, the display's refresh, the rate
 alone); `always` makes them wherever they can be shown, for pictures and for comparing makers.
 

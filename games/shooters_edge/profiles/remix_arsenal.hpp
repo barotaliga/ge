@@ -281,6 +281,7 @@ struct RemixArsenal {
   std::string_view items;   // the content profile id whose things they wear
   Arsenal arsenal;
   std::span<const std::string_view> held;  // the view models by slot, 1 first
+  bool by_row = false;  // its rows say a weapon's whole shot (`arsenal_by_row`: lent_remix.hpp)
 };
 
 inline constexpr std::array<RemixArsenal, remix_rows(1, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, false)>

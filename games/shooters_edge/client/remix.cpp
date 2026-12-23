@@ -3,7 +3,7 @@
 //
 // ge:summary Classic remix: the cr_ settings, the two-full-games check, what is worn
 // ge:keywords remix cr_enabled cr_items remix_check worn_arsenal remix_dress tell_remix
-// ge:keywords load_worn_held cr_crosshair cr_hurt cr_hitsound hitsound hit-beep
+// ge:keywords lent_arsenal load_worn_held cr_crosshair cr_hurt cr_hitsound hitsound hit-beep
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_remix_test.cpp
 #include "shooters_edge/client/remix.hpp"
@@ -13,6 +13,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <map>
+#include <memory>
 #include <system_error>
 
 #include "brush/cells.hpp"
@@ -24,6 +26,7 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/load_order.hpp"
+#include "shooters_edge/profiles/lent_remix.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -39,7 +42,8 @@ constexpr std::string_view kWhoseValues =
 // Every game's weapons, items and figures are drawn and played in every other's.
 constexpr std::string_view kItemsValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
-    "Arena's; se: Shooter's Edge's own weapons, ammunition, armour and health, in Quake and "
+    "Arena's; rtcw: Return to Castle Wolfenstein's, in Quake and QuakeWorld; se: Shooter's "
+    "Edge's own weapons, ammunition, armour and health, in Quake and "
     "QuakeWorld, with no second game needed";
 constexpr std::string_view kEveryGameValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
@@ -378,10 +382,23 @@ std::string_view items_game(const RemixSettings& s, std::string_view played) {
   return played;  // "" or an id no game has: the played game's own
 }
 
+const profiles::RemixArsenal* lent_arsenal(std::string_view played, std::string_view items) {
+  const profiles::LentPlaces* at = profiles::lent_places(played, items);
+  const server::GameModule* m = at != nullptr ? server::game_module(items) : nullptr;
+  if (m == nullptr || m->lends_things == nullptr) return nullptr;
+  // Made once a pair and kept: what is worn is told apart by its row's address.
+  static std::map<const profiles::LentPlaces*, std::unique_ptr<profiles::LentRemix>> made;
+  std::unique_ptr<profiles::LentRemix>& own = made[at];
+  if (own == nullptr) own = profiles::lent_remix(*at, *m->lends_things);
+  return &own->row;
+}
+
 const profiles::RemixArsenal* worn_arsenal(const RemixSettings& s, const RemixState& state,
                                            std::string_view played) {
   if (!state.on) return nullptr;
-  return profiles::remix_arsenal(played, items_game(s, played));
+  const std::string_view items = items_game(s, played);
+  const profiles::RemixArsenal* row = profiles::remix_arsenal(played, items);
+  return row != nullptr ? row : lent_arsenal(played, items);
 }
 
 const profiles::RemixLooks* worn_looks(const RemixSettings& s, const RemixState& state,
@@ -492,6 +509,7 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
   std::vector<std::string> lines = r.worn != nullptr   ? profiles::arsenal_lines(r.worn->arsenal)
                                    : r.ours != nullptr ? profiles::own_remix_lines(*r.ours)
                                                        : own;
+  if (r.worn != nullptr && r.worn->by_row) lines.emplace_back("set arsenal_by_row 1");
   if (r.looks != nullptr) lines.push_back("set sv_wear \"" + std::string(r.looks->items) + "\"");
   if (r.arms != nullptr) lines.push_back("set sv_wear \"" + std::string(r.arms->items) + "\"");
   if (r.physics != nullptr)

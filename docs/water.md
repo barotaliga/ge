@@ -824,6 +824,9 @@ hide. `r_figure_shadows 0` switches figures shadowing figures off; the classic l
 
 A classic map's water lies level in rooms, so its pools are drawn as rooms make them:
 
+- **Where a pool lies** (`kits/brush/app/pool_cut.hpp`): the water is drawn by boxes on the plan, and
+  a pool's box can take in a dry corridor or a floor lower than its level. Such a pool is cut into
+  rectangles, one body each, that keep clear of every dry place; slime and lava the same (lava never into slivers, `kCutLavaLeastM`).
 - **The site** (`pool_site`, once a map): the depth is the map's own liquid leaves marched down from
   the top (a pool's volume reaches the deepest of it, so an eye at the bottom of a 5 m pool is in
   it); rays from over the pool, sixteen ways at four heights and straight up, marched through the
