@@ -224,8 +224,9 @@ struct ClientModule {
   bool (*map_sky)(const ge::brush::Map& map, std::string& name, std::string& axis,
                   std::string& rotate) = nullptr;
   const GameAdapter& (*adapter)() = nullptr;
-  // THE SKIES ITS MAPS STAND UNDER in the modern look (brush/sky_row.hpp): a row a map. A
-  // game with none keeps its maps' own skies where its materials draw them.
+  // THE SKIES ITS MAPS STAND UNDER in the modern look (brush/sky_row.hpp): a row for
+  // each of its own skies by name, or for one map. A game with none keeps its maps' own skies where
+  // its materials draw them.
   std::span<const ge::brush::SkyRow> (*sky_rows)() = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;

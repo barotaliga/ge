@@ -161,6 +161,8 @@ ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
   ba::air_over_sky(f.picture->air, sky);  // sv_wind and sv_wind_dir aloft, when set
   if (f.own_sky) return sky;
   ba::dress_sky(view, sky, f.top_y, view.time_s);
+  // A painted sky is lit so that the frame's own tone curve gives its colours back.
+  view.toe = look::post_settings(world_look(f), *f.picture).toe;
   if (sky.type != "void") view.traffic.flights = f.picture->airliners;
   return sky;
 }
@@ -183,6 +185,9 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
   const int liquids = (f.picture->ce.lava ? 1 : 0) | (f.picture->ce.slime ? 2 : 0);
   // Their own light goes by the hour, as the liquids' does (its day's, read again when it turns).
   const bool turned = std::abs(gain - f.area_fog_gain) > 0.05 * f.area_fog_gain;
+  // Another sky over the map (r_skies turned) is a jump, not an hour's step: the fog as it stood
+  // under the last one is forgotten, not faded out over the frames that follow.
+  const bool jumped = f.area_fog_read && (gain > 2 * f.area_fog_gain || f.area_fog_gain > 2 * gain);
   if (on && (!f.area_fog_read || liquids != f.area_fog_liquids || turned)) {
     ba::FogRows rows;
     for (double& c : rows.lava_glow) c *= gain;
@@ -203,7 +208,8 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
   // The doors and bridges over a haze where they stood last frame (place_brushes runs after).
   if (on) ba::lid_hazes(f.scene.map, f.movers, f.area_fogs, f.area_fog_lids);
   static const std::vector<gr::FogVolume> kNone;
-  gr::prepare_fog(d, f.area_fog, view, on ? f.area_fog_lids.drawn : kNone, f.area_fog_cut);
+  gr::prepare_fog(d, f.area_fog, view, on ? f.area_fog_lids.drawn : kNone,
+                  f.area_fog_cut || jumped);
   f.area_fog_cut = !on;  // its history starts again when it comes back on
   gr::fog_uniforms(f.area_fog, f.staged);
 }
