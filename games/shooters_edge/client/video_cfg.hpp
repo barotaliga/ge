@@ -54,6 +54,7 @@ inline constexpr std::string_view kVideoLookCvars[] = {"vid_classic",
                                                        "r_shadows_live_quality",
                                                        "r_shadows_moving",
                                                        "r_skies_quality",
+                                                       "r_upscaler",
                                                        "r_water_quality",
                                                        "r_water_specks"};
 

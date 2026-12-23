@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "assets/image.hpp"
+#include "brush/app/material_surface.hpp"
 #include "brush/material.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
@@ -93,6 +94,11 @@ bool q3_read_own_item(const ThingsRead& r, std::string_view path, int skin, Q3Th
   out.model.levels.clear();
   out.model.levels.push_back(std::move(m));
   out.look = ge::classic::app::q3_model_look(*r.scene, book, own, out.model, nullptr);
+  const ge::classic::OwnSurface& made_of = r.own_items->surfaces[item->picture];
+  if (!made_of.normal.rgba.empty() && !made_of.surface.rgba.empty())
+    ge::brush::app::wear_surface(
+        *r.scene, out.look.rows[0][0],
+        {.colour = &picture.image, .normal = &made_of.normal, .surface = &made_of.surface});
   return true;
 }
 

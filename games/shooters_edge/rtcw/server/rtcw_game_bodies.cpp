@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "gen3/angles.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 
@@ -169,7 +170,8 @@ void rtcw_appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
   if (!r.game.single()) rtcw_anims_wear(r.game.anims, slot, kMpFigure);
   ps.command_time = r.game.level_time;
   ps.persistant[kRtcwKeptTeam] = seat.team;
-  ps.team = seat.team;
+  // In the campaign the player is the allies', which is how lightning knows its foes.
+  ps.team = r.game.single() ? static_cast<int32_t>(gc::RtcwCastTeam::kAllies) : seat.team;
   if (watch) {
     ps.move_type = gc::kRtcwMoveSpectator;
     ps.stats[gc::kRtcwStatHealth] = 100;

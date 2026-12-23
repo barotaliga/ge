@@ -195,9 +195,14 @@ void told_rules(RtcwJoined<RtcwRelease::kMulti>& q) {
 // A match's settings the server is told of, on until the player says otherwise.
 constexpr const char* kMatchTold[] = {"cg_autoReload", "cg_predictItems"};
 
-// A match's keys of the user info that no setting of the window holds yet.
+// A match's keys of the user info before a setting says otherwise. No setting holds the first two:
+// a match dresses its players by side and class.
 constexpr std::pair<const char*, const char*> kMatchInfo[] = {
     {"model", "multi"}, {"color", "4"}, {"sex", "male"}, {"cl_anonymous", "0"}};
+
+// What a server is told of the player from the window's settings, in either release.
+constexpr const char* kPlayerTold[] = {"snaps", "handicap", "sex", "cl_anonymous",
+                                       "cg_autoactivate"};
 
 template <RtcwRelease kRelease>
 struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kRelease>> {
@@ -238,7 +243,7 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kReleas
     const auto told = [&](const char* key) {
       if (const std::string is = r.setting(key); !is.empty()) tell(key, is);
     };
-    told("cg_autoactivate");
+    std::ranges::for_each(kPlayerTold, told);
     if constexpr (kMatch) std::ranges::for_each(kMatchTold, told);
   }
 

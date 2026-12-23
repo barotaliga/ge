@@ -87,6 +87,7 @@ struct RtcwRibbon {
 
 struct RtcwTrailLight {
   float at[3] = {}, colour[3] = {}, reach = 0;
+  int32_t again = 0;  // how many more times it is laid on the walls, but not on bodies
 };
 
 struct RtcwTrails {

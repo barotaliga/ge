@@ -693,7 +693,11 @@ std::string rtcw_play_greeting(std::string_view map) {
 
 void rtcw_play_starts() { ++shared_starts(); }
 
-bool rtcw_play_reads(std::span<const uint8_t> bytes) { return release_of(bytes).has_value(); }
+bool rtcw_play_open(std::span<const uint8_t> bytes, Demo& d) {
+  const std::optional<gc::RtcwRelease> release = release_of(bytes);
+  if (release) rtcw_play_begin(d, *release);
+  return release.has_value();
+}
 
 void rtcw_play_begin(Demo& d, gc::RtcwRelease release) {
   auto p = std::make_unique<Play>();
@@ -710,6 +714,13 @@ void rtcw_play_begin(Demo& d, gc::RtcwRelease release) {
 
 void rtcw_play_begin(Demo& d) {
   rtcw_play_begin(d, release_of(d.bytes).value_or(gc::RtcwRelease::kSingle));
+}
+
+int32_t rtcw_play_level(const Demo& d) {
+  const auto* p = dynamic_cast<const Play*>(d.module_state.state.get());
+  if (p == nullptr || !p->texts) return 0;
+  constexpr size_t kTextSystem = 1;
+  return g3::packet_number(g3::packet_info_value((*p->texts)[kTextSystem], "sv_serverid"));
 }
 
 DemoRead rtcw_play_next(Demo& d, std::string& error) {
