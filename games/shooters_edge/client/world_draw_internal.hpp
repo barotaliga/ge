@@ -233,6 +233,7 @@ struct WorldDraw {
   std::vector<gr::MuzzleFire> lit_flames;
   WorldModels models;
   std::vector<ba::Mover> movers;  // this frame's (place_brushes)
+  LampGlows lamp_glows;           // the map's lamps glowing to this view's eye (r_lamp_glows)
   gr::HeldModels held;
   ge::viewmodel::Placement last_place;                 // the weapon's placement a frame ago
   std::vector<ge::viewmodel::PointLight> held_lights;  // the lights on it this frame

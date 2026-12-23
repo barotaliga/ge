@@ -134,6 +134,7 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
     add_screen_2d_cvars(c.cvars(), v.screen_2d);
   }
   con::CvarLayer layer(c.cvars(), v.layer);
+  if (b.lamp_glows != nullptr) *b.lamp_glows = false;  // a game that offers it binds it
   if (b.chat != nullptr) b.chat->named_sound.clear();  // only Quake II's cl_chat_sound sets it
   if (b.console_view != nullptr) {  // only Quake II's typed-line rule and stamps set them
     b.console_view->game_chat = -1;
