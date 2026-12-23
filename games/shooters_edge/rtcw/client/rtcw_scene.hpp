@@ -168,6 +168,13 @@ struct RtcwSceneLamp {
   float reach = 0;
 };
 
+// What was left smoking: a broken gun, or something burnt black.
+struct RtcwSceneFume {
+  int32_t entity = 0;
+  float origin[3] = {};
+  bool black = false;
+};
+
 // The server's rule, by its number.
 enum class RtcwBreath : uint8_t { kNone, kInTheCold, kAll };
 
@@ -188,10 +195,12 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneHit> hits;        // what struck, told for as long as its entity is sent
   std::vector<RtcwSceneBeam> beams;      // searchlights
   std::vector<RtcwSceneWreck> wrecks;
-  std::vector<RtcwHaunt> haunts;  // who may call spirits
-  std::vector<RtcwGate> gates;    // that let one through
+  std::vector<RtcwSceneFume> fumes;  // what smokes after a match's fights
+  std::vector<RtcwHaunt> haunts;     // who may call spirits
+  std::vector<RtcwGate> gates;       // that let one through
   // Whose breath is seen; `rtcw_scene` leaves it as it is.
   RtcwBreath breath = RtcwBreath::kInTheCold;
+  bool night = false;           // through the night scope (rtcw_night.hpp); left as it is too
   RtcwHead head;                // the player's own; `rtcw_scene` leaves it as it is
   std::vector<RtcwSign> signs;  // over players' heads; `rtcw_scene` leaves them as they are
 };
