@@ -3,7 +3,8 @@
 // walls never read; the field a second on is the same however many frames stepped it there; a cut
 // (a clock that jumps) shows the rings of the last second at their ages; the sea has the slope it
 // was asked for; and the light the surface throws is all of the light, a slice's mean is 1, and is
-// thrown only on the depths the pool has; frames shorter than a step share one.
+// thrown only on the depths the pool has; past the sheet's window the light is the sea's alone,
+// with no ring in it; frames shorter than a step share one.
 //
 // ge:summary Tests for the living water sheet: rings, walls, steps, cuts, the sea, the net's light
 // ge:keywords test water sheet simulation rings walls reflection step cut slope net caustics
@@ -39,14 +40,15 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u) {
 }
 )";
 
-// A square pool 6 m a side round the origin, 1.5 m deep, its level at 0.
-gw::World pool() {
+// A square pool round the origin, `half` m to its walls, 1.5 m deep, its level at 0.
+gw::World pool(double half = 3) {
   gw::World world;
   gw::Hull h;
-  h.planes = {{.nx = -1, .ny = 0, .nz = 0, .d = 3},   {.nx = 1, .ny = 0, .nz = 0, .d = 3},
-              {.nx = 0, .ny = 0, .nz = -1, .d = 3},   {.nx = 0, .ny = 0, .nz = 1, .d = 3},
-              {.nx = 0, .ny = -1, .nz = 0, .d = 1.5}, {.nx = 0, .ny = 1, .nz = 0, .d = 0}};
+  h.planes = {{.nx = -1, .ny = 0, .nz = 0, .d = half}, {.nx = 1, .ny = 0, .nz = 0, .d = half},
+              {.nx = 0, .ny = 0, .nz = -1, .d = half}, {.nx = 0, .ny = 0, .nz = 1, .d = half},
+              {.nx = 0, .ny = -1, .nz = 0, .d = 1.5},  {.nx = 0, .ny = 1, .nz = 0, .d = 0}};
   gw::add_volume(world, {&h, 1});
+  for (int i = 0; i < 4; ++i) world.bodies[0].box[i] = i < 2 ? -half : half;
   return world;
 }
 
@@ -60,7 +62,7 @@ struct Stage {
   uint32_t copy = 0;
   r::FrameView view;
 
-  explicit Stage(const r::WaterDraw& draw) {
+  explicit Stage(const r::WaterDraw& draw, double half = 3) {
     if (!device) return;
     ge::gpu::Device& d = *device;
     r::create_water(d, pipelines, water, r::frame_layout(d));
@@ -78,7 +80,7 @@ struct Stage {
                          wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopySrc);
     map = r::make_buffer(d, "test.map", kBytes,
                          wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst);
-    r::add_water_body(d, water, pool().bodies[0], draw);
+    r::add_water_body(d, water, pool(half).bodies[0], draw);
     rec.init(d, "test.timer", 9);
     view.eye[0] = view.eye[2] = 0;
     view.eye[1] = 1.7;
@@ -101,13 +103,14 @@ struct Stage {
     d.queue.Submit(1, &c);
     rec.after_submit(d);
   }
-  // The sheet's pictures as they stand.
-  std::vector<float> pictures() {
+  // The sheet's pictures as they stand, a mip of them in each layer's first corner.
+  std::vector<float> pictures(uint32_t mip = 0) {
     ge::gpu::Device& d = *device;
     wgpu::TextureViewDescriptor vd{};
     vd.dimension = wgpu::TextureViewDimension::e2DArray;
     vd.baseArrayLayer = static_cast<uint32_t>(water.bodies[0].staged.sheet[2]);
     vd.arrayLayerCount = r::kSheetLayers;
+    vd.baseMipLevel = mip;
     vd.mipLevelCount = 1;
     const wgpu::BindGroup group =
         r::make_group(d, "test.copy", layout, {water.sheets.pictures.CreateView(&vd), out});
@@ -263,6 +266,44 @@ TEST(the_sea_is_as_steep_as_asked_and_throws_all_its_light) {
       CHECK(spread > 0.02 && spread < 3);
   }
   CHECK(s.device->errors.load() == 0);
+}
+
+// Ten metres off the window comes round again: a ring's light must not be there with it, and the
+// sea's own must look as it does near the eye.
+TEST(past_the_window_the_light_has_no_ring_in_it) {
+  r::WaterDraw flat, waved;
+  waved.chop = 0.03;
+  // How far a slice's light swings, over a whole layer of `side` texels.
+  const auto swing = [](const std::vector<float>& p, uint32_t layer, uint32_t side) {
+    double sum = 0, square = 0;
+    for (uint32_t i = 0; i < side * side; ++i) {
+      const double v = texel(p, layer, i % side, i / side)[2];
+      sum += v;
+      square += v * v;
+    }
+    const double n = static_cast<double>(side) * side, mean = sum / n;
+    CHECK(std::fabs(mean - 1) < 0.01);  // no light lost, none made
+    return std::sqrt(std::max(square / n - mean * mean, 0.0));
+  };
+  // Whether the readers are told of a second net once a ring has run 0.6 s.
+  const auto apart = [](Stage& s, bool ring) {
+    for (int i = 0; i <= 6; ++i) {
+      s.rings(ring ? one_ring(0, 0, 10) : gw::Wakes{}, 10 + 0.1 * i);
+      s.frame(10 + 0.1 * i);
+    }
+    return s.water.bodies[0].staged.chop[3] == 1;
+  };
+  Stage rung(flat, 12), sea(waved, 12), small(flat, 3), calm(waved, 12);
+  if (!rung.device) return;
+  CHECK(apart(rung, true));
+  CHECK(swing(rung.pictures(), 4, kN) > 0.03);
+  CHECK(swing(rung.pictures(1), 7, kN / 2) < 0.003);
+  CHECK(apart(sea, true));
+  CHECK(std::fabs(swing(sea.pictures(1), 7, kN / 2) / swing(sea.pictures(), 4, kN) - 1) < 0.1);
+  // One net holds it all in a pool inside the window, and where no ring runs: none is paid for.
+  CHECK(!apart(small, true));
+  CHECK(!apart(calm, false));
+  CHECK(rung.device->errors.load() == 0);
 }
 
 TEST(short_frames_share_a_step) {

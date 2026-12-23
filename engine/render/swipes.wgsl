@@ -18,7 +18,7 @@ struct Node {
   prev: u32,
   seed: u32,
   along: f32,
-  pad: f32,
+  swing: u32,
 }
 struct Look {
   body: vec3f,
@@ -37,6 +37,7 @@ struct Params {
   now: f32,
   pixel: f32,
   pad: vec2f,
+  fronts: array<vec4f, 32>,  // a swing's: m its tip has come, s since it was last laid
   looks: array<Look, 8>,
 }
 @group(1) @binding(0) var<uniform> swipes: Params;
@@ -53,6 +54,7 @@ struct SwipeOut {
   @location(2) face: vec3f,                       // the sheet's normal
   @location(3) @interpolate(flat) look: vec2u,    // the look, the seed
   @location(4) @interpolate(flat) light: vec3f,
+  @location(5) @interpolate(flat) front: vec2f,   // its swing's, as above
 }
 
 // The curve through a, b, c at `k` of the way from b to c.
@@ -110,6 +112,7 @@ fn vs_swipe(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) 
   o.face = face / max(length(face), 1e-6);
   o.look = vec2u(n2.look, n2.seed);
   o.light = n2.light * white_luminance();
+  o.front = swipes.fronts[n2.swing].xy;
   return o;
 }
 
@@ -131,7 +134,10 @@ fn fs_swipe(in: SwipeOut) -> SwipePixel {
   let wall = dist * in.position.z / max(depth, 1e-9);
   // Only what moves fast smears; and it fades from its root out, the tip's way last.
   let fast = smoothstep(1.2, 5.0, in.seat.w);
-  let left = (1.0 - age) * (1.0 - age) * smoothstep(0.0, 0.2, in.seat.y) *
+  // While it swings the blade is at its front. Once it has ended nothing is, and the front draws in.
+  let ended = smoothstep(0.02, 0.07, in.front.y);
+  let drawn = smoothstep(0.0, 0.12 + 3.0 * in.front.y, in.front.x - in.seat.y);
+  let left = mix(1.0, drawn, ended) * (1.0 - age) * (1.0 - age) * smoothstep(0.0, 0.2, in.seat.y) *
              smoothstep(0.0, 0.12, wall - dist) * smoothstep(0.15, 0.6, dist) * fast;
   if (left <= 0.002) {
     discard;
@@ -147,21 +153,37 @@ fn fs_swipe(in: SwipeOut) -> SwipePixel {
   var there: f32;
   var line = 0.0;
   if (l.lines > 0.5) {
-    // Points side by side, each its own line, the middle ones longest.
-    let x = v * (l.lines - 1.0);
-    let k = round(x);
-    let own = 0.72 + 0.28 * sin(k * 2.4 + seed * 40.0);
-    let w = max(l.line_m / long, px) * (1.0 - 0.75 * age);
-    let off = (x - k) / (l.lines - 1.0) + 0.02 * (s.r - 0.5);
-    line = exp(-off * off / (w * w)) * clamp(own - age, 0.0, 1.0) * min(l.line_m / long / w, 1.0);
-    there = line + 0.1 * exp(-off * off / (9.0 * w * w));
+    // Claws side by side, each seen as the blur it is: as wide as itself where it is, drawn out to
+    // nothing behind, scored along by its own notches, one side of it catching the light.
+    let x = v * l.lines - 0.5;
+    let k = clamp(round(x), 0.0, l.lines - 1.0);
+    let own = 0.7 + 0.3 * sin(k * 2.4 + seed * 40.0);
+    let wane = clamp(1.0 - age / own, 0.0, 1.0);
+    let real = max(l.line_m / long, 0.055) * (0.1 + 0.9 * wane);
+    let w = max(real, px);
+    let off = (x - k) / l.lines;
+    let q = off / w;
+    let notch = textureSampleLevel(cloud_noise, linear_repeat,
+                                   vec3f(off * long * 9.0 + k * 0.37, in.seat.y * 0.22, seed + 0.2), 0.0).r;
+    // The claw itself is in the way of its newest part, and the blur begins softly behind it.
+    let shown = wane * sqrt(wane) * min(real / w, 1.0) * smoothstep(0.0, 0.1, age) *
+                smoothstep(0.0, 0.2, in.front.x - in.seat.y);
+    there = exp(-q * q * q * q) * shown * (0.35 + 1.1 * smoothstep(0.3, 0.7, notch)) +
+            0.1 * wane * wane * v * (1.0 - v);
+    line = exp(-(q - 0.75) * (q - 0.75) * 14.0) * shown * wane * 0.4;
   } else {
     // Streaks run along the swing; seen edge on they would be a comb, and are not told apart.
-    let streak = mix(0.5, smoothstep(0.32, 0.72, 0.6 * s.r + 0.4 * fine), smoothstep(0.1, 0.4, nv));
-    there = (0.25 + 0.95 * streak) * smoothstep(0.0, 0.55, v) * (0.5 + 0.5 * v);
+    // They part as they age.
+    let streak = mix(0.45, smoothstep(0.36 + 0.16 * age, 0.7 + 0.1 * age, 0.6 * s.r + 0.4 * fine),
+                     smoothstep(0.1, 0.4, nv));
+    // A crescent: whole behind the blade, narrowing back along the tip's way to nothing.
+    let inner = 0.92 * sqrt(age);
+    there = (0.07 + 1.1 * streak) * smoothstep(inner, inner + 0.55, v + 0.12) * (0.4 + 0.6 * v);
     let w = max(0.007 / long, px * 0.8);
     let off = 1.0 - w - v;
-    line = l.edge * exp(-off * off / (w * w));
+    // The edge itself catches the light only where it has just been.
+    let fresh = 1.0 - smoothstep(0.0, 0.45, age);
+    line = l.edge * exp(-off * off / (w * w)) * (0.06 + 0.94 * fresh * fresh);
   }
   // The glint: the sheet's own turn brings it round, and it runs down the streaks.
   let h = normalize(vec3f(0.33, 0.87, 0.37) - ray);
@@ -170,14 +192,14 @@ fn fs_swipe(in: SwipeOut) -> SwipePixel {
   let thick = 1.0 / max(nv, 0.35);
   let a = clamp(l.smear * there * thick * left, 0.0, 0.85);
   var rgb = l.body * in.light * (a * 1.15);
-  rgb += in.light * (left * (1.5 * line + l.glint * flash_ * there * 0.8));
+  rgb += in.light * (left * (0.7 * line + l.glint * flash_ * there * 0.8));
   if (l.glow.r + l.glow.g + l.glow.b > 0.0) {
     // The burning air it leaves: white at the edge's line, going red and ragged.
     let hot = (1.0 - age) * (0.35 + 0.9 * v);
     let torn = smoothstep(0.75 * age, 0.75 * age + 0.3, 0.55 * s.g + 0.5 * fine);
-    let burn = l.glow * vec3f(1.0, 0.35 + 0.65 * hot, hot * hot);
-    let b = (0.55 * there * there * torn + 0.6 * line) * left;
-    rgb += mix(burn, vec3f(l.glow.r), 0.45 * line * (1.0 - age)) * (b * white_luminance());
+    let burn = l.glow * vec3f(1.0, 0.2 + 0.8 * hot * hot, hot * hot);
+    let b = (0.4 * there * there * torn + 0.35 * line) * left;
+    rgb += mix(burn, vec3f(l.glow.r) * vec3f(1.0, 0.75, 0.4), 0.3 * line) * (b * white_luminance());
   }
   var o: SwipePixel;
   o.colour = vec4f(min(rgb, vec3f(60000.0)), a);

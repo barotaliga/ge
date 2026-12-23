@@ -22,6 +22,7 @@
 
 #include "assets/gltf.hpp"
 #include "assets/pose.hpp"
+#include "core/libm/libm.hpp"
 #include "morph/carry.hpp"
 #include "morph/skeletal.hpp"
 
@@ -210,7 +211,8 @@ mo::Model fallen_head(const mo::Model& figure, const std::vector<bool>& of_head,
   f.group = 0;
   bound(f);
   const float cx = (f.min[0] + f.max[0]) / 2, cy = (f.min[1] + f.max[1]) / 2;
-  const auto c = static_cast<float>(std::cos(kHeadTip)), s = static_cast<float>(std::sin(kHeadTip));
+  const auto c = static_cast<float>(ge::core::libm::cos(kHeadTip)),
+             s = static_cast<float>(ge::core::libm::sin(kHeadTip));
   float low = 1e30f;
   for (size_t v = 0; v < f.positions.size(); v += 3) {
     float* p = &f.positions[v];
