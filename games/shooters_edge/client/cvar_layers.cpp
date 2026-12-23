@@ -24,6 +24,7 @@
 #include "shooters_edge/client/client_module.hpp"
 
 #include "core/num_text.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
@@ -110,12 +111,17 @@ std::string game_scope(const profiles::GameProfile& game) {
 
 void without_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProfile& game,
                         const GameBindings& b, const std::function<void()>& run) {
-  // The game's own settings' values (not a `same` one's: that is the series' setting).
+  // The game's own settings' values (not a `same` one's: that is the series'
+  // setting); of a held one, the player's.
   std::vector<std::pair<std::string, std::string>> kept;
-  for (const con::Cvar* cv : c.cvars().sorted())
-    if (cv->layer == v.layer &&
-        (cv->earlier.empty() || cv->earlier.back().how != con::Overlap::same))
-      kept.emplace_back(cv->name, cv->value);
+  for (const con::Cvar* cv : c.cvars().sorted()) {
+    if (cv->layer != v.layer ||
+        (!cv->earlier.empty() && cv->earlier.back().how == con::Overlap::same))
+      continue;
+    std::string value = cv->value;
+    if (cv->lock) value = cv->lock->wanted;
+    kept.emplace_back(cv->name, std::move(value));
+  }
   if (!v.layer.empty()) c.drop_layer(v.layer);
   run();
   add_game_cvars(c, v, game, b);
@@ -166,6 +172,8 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
     b.controls->mouse.rule = ge::shooter::AccelRule::per_ms;
   if (b.controls != nullptr)  // a key held at a read moves whole, unless the game counts parts
     b.controls->held_parts = false;
+  if (b.q3fx != nullptr)  // the maps' flames as scripted, unless the game asks for livelier ones
+    b.q3fx->flame_pace = ge::classic::Q3FxSwitches{}.flame_pace;
   GameBindings bound = b;
   // Every other game's own screen settings, and the rules' view, back to their defaults: the
   // loaded game's own (if it has them) are bound again below.
@@ -175,7 +183,21 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
   con::set_game_key_names(nullptr);  // a game's own key names, set again by its module's cvars
   c.on_unbound_key(nullptr);         // and its line for a key no bind takes
   if (const ClientModule* m = client_module(game.id); m != nullptr && m->add_cvars != nullptr)
-    m->add_cvars(c, v, bound);   // a game module's own settings
+    m->add_cvars(c, v, bound);  // a game module's own settings
+  // Classic mode as it stands, on this game's own meaning of a held name (r_fire_speed) and on one
+  // that came back from under another game's.
+  if (const con::Cvar* classic = c.cvars().find("vid_classic"); classic != nullptr) {
+    for (const ge::classic::ClassicHold& h : ge::classic::classic_holds()) {
+      // One set aside leaves its lock on the name, with its own value to give back: not this one's.
+      con::Cvar* own = c.cvars().find(h.name);
+      if (own == nullptr || own->lock == nullptr || own->earlier.empty() ||
+          own->lock != own->earlier.back().was->lock)
+        continue;
+      own->lock = nullptr;
+      c.cvars().reset(*own, con::Source::code);
+    }
+    ge::classic::hold_classic_mode(c.cvars(), classic->number != 0);
+  }
   if (b.crosshair != nullptr) {  // crosshair_image's picture read again from this game's files
     if (b.files != nullptr) add_crosshair_reader(*b.crosshair, *b.files);
     b.crosshair->picture_of.clear();

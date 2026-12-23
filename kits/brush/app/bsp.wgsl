@@ -73,13 +73,13 @@
 #budget fs_modern 62000
 #budget fs_modern_sky 47000
 #budget fs_modern_plain 40000
-#budget fs_over_modern 25000
+#budget fs_over_modern 25400
 #budget vs_gl 6800
 #budget fs_gl 23300
 #budget fs_over_gl 24300
 #budget vs_soft 5900
-#budget fs_soft 24500
-#budget fs_over_soft 26500
+#budget fs_soft 25200
+#budget fs_over_soft 27000
 #budget fs_ids 600
 #budget fs_ids_over 1400
 #budget fs_figure_at 8000
@@ -90,8 +90,8 @@
 #budget fs_figures_half 18900
 #budget fs_figures_half_dry 18900
 #budget fs_rays 14000
-#budget vs_living 6500
-#budget fs_living 48000
+#budget vs_living 6700
+#budget fs_living 49500
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
@@ -208,6 +208,8 @@ struct Bsp {
   // w, a bit a light: those in a pool's water; those that reach one's.
   figure_corner: vec4f,
   figure_per_m: vec4f,
+  // x 1 when a pass after the world's reads the faces' motion (Options::motion_read).
+  after: vec4f,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -2613,9 +2615,15 @@ fn left_out(in: Frag, own: f32, see_through: bool) -> bool {
 
 // The colour target holds half floats: a brighter texel (a lamp's face under its own lightmap in
 // daylight units) would store as infinity, which the bloom's average turns to NaN and spreads over
-// the screen.
-fn storable(shaded: FsOut) -> FsOut {
+// the screen. Its motion with it: how far the face moved on the screen as the camera did, the sky as
+// a thing at infinity (a mover's own move is left out), which the temporal resolves and the made
+// frames find the last frame's picture by.
+fn storable(in: Frag, shaded: FsOut) -> FsOut {
   var out = shaded;
+  if (bsp.after.x > 0.5) {
+    let rel = vec4f(in.world - frame.eye.xyz, select(1.0, 0.0, in.kind == kSky));
+    out.motion = vec4f(screen_motion(frame, rel, in.clip.xy), 0.0, 0.0);
+  }
   out.colour = vec4f(min(out.colour.rgb, vec3f(kMaxHalf)), out.colour.a);
   return out;
 }
@@ -2624,7 +2632,7 @@ fn storable(shaded: FsOut) -> FsOut {
 // the sky's mask, a sky face taking its share over the sky. With none the colour comes back as it
 // came, so a map with no fog draws the bits it drew.
 fn flat_fogged(in: Frag, shaded: FsOut) -> FsOut {
-  var out = storable(shaded);
+  var out = storable(in, shaded);
   if (out.mask.x < 0.5) {
     let d = length(in.world - frame.eye.xyz);
     out.colour = vec4f(flat_fog(out.colour.rgb, select(d, 1e30, in.kind == kSky)), out.colour.a);
@@ -3377,7 +3385,7 @@ fn carried_sky(in: Frag, f: ModernFace, c: Carried) -> vec3f {
 
 fn modern_fogged(in: Frag, shaded: FsOut) -> FsOut {
 #if clear
-  return storable(shaded);
+  return storable(in, shaded);
 #else
   return sky_keyed(area_fogged(in, flat_fogged(in, shaded)));
 #endif

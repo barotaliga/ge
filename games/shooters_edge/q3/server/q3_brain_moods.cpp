@@ -138,6 +138,8 @@ bool long_goal(Q3Brains& br, Q3Mind& m, bool retreat, Q3BotGoal& goal) {
   }
   if (m.long_until >= now) return true;
   ge::gen3::bot_pop_goal(m.goals);
+  if (br.tricks.on.walls && q3_brain_weigh_items(br, m))
+    return ge::gen3::bot_top_goal(m.goals, goal);
   if (ge::gen3::bot_choose_long_goal(m.goals, br.lib.items, lib(br), m.origin, m.inventory,
                                      m.allowed)) {
     m.long_until = now + kLongGoalSeconds;
@@ -249,6 +251,7 @@ bool seek(Q3Brains& br, Q3Mind& m) {
   q3_brain_team_goals(br, m, false);
   Q3BotGoal goal;
   if (!long_goal(br, m, false, goal)) return true;
+  if (br.tricks.on.walls && m.mood == Q3Mood::opening) return false;
   const float now = q3_brain_now(br);
   if (m.check_at < now) {
     m.check_at = now + 0.5f;
@@ -269,6 +272,7 @@ bool seek(Q3Brains& br, Q3Mind& m) {
     m.long_until = 0;
   }
   q3_brain_blocked(br, m, r, true);
+  q3_brain_watch_way(br, m, goal, r, false);
   q3_brain_clear_path(br, m, r);
   if (take_move_view(m, r)) return true;
   if ((r.flags & q3mr::kWaiting) != 0) {
@@ -303,6 +307,7 @@ bool seek_near(Q3Brains& br, Q3Mind& m) {
     m.near_until = 0;
   }
   q3_brain_blocked(br, m, r, true);
+  q3_brain_watch_way(br, m, goal, r, true);
   q3_brain_clear_path(br, m, r);
   if (!take_move_view(m, r) && (m.bits & q3mind::kViewSet) == 0) {
     Q3BotGoal toward;

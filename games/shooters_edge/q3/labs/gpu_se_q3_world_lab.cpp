@@ -85,6 +85,7 @@
 #include "lab/png.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/gen3_map_switches.hpp"
@@ -1077,6 +1078,8 @@ void run(gl::Lab& lab) {
   std::vector<Acted> acted(views.size());
   std::vector<Timed> timed(views.size());
   bool by_rules = lab.arg_num("rules") != 0 || !acting.empty();
+  // Doors and lifts named to the world and stood nowhere are left out of it.
+  const bool bare = !by_rules && lab.arg_num("movers") == 0;
   for (size_t k = 0; by_rules && k < views.size(); ++k) {
     const double at_s = seconds > 0 ? seconds : views[k].eye.seconds;
     if (!acting.empty()) {
@@ -1165,6 +1168,8 @@ void run(gl::Lab& lab) {
     cl::add_q3_fx_cvars(said.cvars(), picture.q3fx);
     ge::classic::add_gen3_map_cvars(said.cvars(), picture.q3fx);
     ge::classic::add_carrier_cvar(said.cvars(), picture.overhead);  // r_carrier_mark
+    // The classic look is classic mode: what it holds (r_fire_speed) is at the original's.
+    if (l == &kLooks[0]) ge::classic::hold_classic_mode(said.cvars(), true);
     said.execute(lab.arg("fx"));
     // `--shared=1`: the shared effects run over a figure's frames in the modern look, as in the
     // window. Without it, the game's own rockets, blasts, hits, blood, cases, muzzle and teleport
@@ -1182,7 +1187,7 @@ void run(gl::Lab& lab) {
     const auto began = std::chrono::steady_clock::now();
     cl::ModelLoad models;
     if (things || !acting.empty()) models.figures = figures;
-    if (by_rules) models.names = names;
+    if (by_rules || bare) models.names = names;
     if (by_rules && !stood.empty()) models.listed = stood.back().models;
     const auto tracer = std::make_unique<ge::brush::BrushTracer>(map->bsp.map);
     cl::WorldDrawPtr world =
@@ -1266,7 +1271,7 @@ void run(gl::Lab& lab) {
         earlier.time_s = at_s - double(lead) * 0.001;
         cl::draw_world(d, *world, earlier, fx, nullptr, 1.0 / 20, overlay, out.view);
       }
-      if (things || by_rules) fx.q3 = &scene;
+      if (things || by_rules || bare) fx.q3 = &scene;
       // Twice: the modern frame's history (its exposure, its temporal filter) settles on the eye.
       for (int pass = 0; pass < (l == &kLooks[0] ? 1 : 2); ++pass)
         cl::draw_world(d, *world, view, fx, nullptr, 1.0 / 60, overlay, out.view);
@@ -1494,6 +1499,9 @@ const gl::LabSpec kSpec{
       "1: the game's own rules run to each view's moment with a player stood at it, and the "
       "frame carries what they hold (doors, lifts and platforms where they are then; with "
       "--things=0 the map's items too); 0: the map alone, its doors and lifts at rest"},
+     {"movers", "1",
+      "with --rules=0: 0 leaves the map's doors, lifts and buttons out, as the original draws it "
+      "with its entities off (r_drawentities 0)"},
      {"gametype", "0",
       "the game the rules play (g_gametype): 0 free for all, 4 capture the flag (a flag stands "
       "in no other)"},

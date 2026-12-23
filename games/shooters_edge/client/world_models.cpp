@@ -890,7 +890,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   add_signs(m, in_place.signs);
   // r_gore: the bodies torn from their own models, drawn whatever their entities do.
   if (ragdolls != nullptr && m.has_morph)
-    step_gore(&d, &m.morph, m.ragdolls, limp_world, t, m.morph_draws);
+    step_gore(&d, &m.morph, m.ragdolls, limp_world, t, m.morph_draws, &m.in_living);
   if (m.has_morph) gr::prepare_morph(d, m.morph, m.morph_draws, view);
   if (m.has_sprites) gr::prepare_sprites(d, m.sprites, m.sprite_draws, view);
 }

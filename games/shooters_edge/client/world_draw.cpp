@@ -350,6 +350,24 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   f.rec.after_submit(d);
 }
 
+// Whether this frame reads the air's shafts only near the eye (render/sky.hpp's kShaftNearM), once
+// the map is prepared: no sky face in view, no portal, mirror or teleporter showing another view,
+// and the level's farthest corner from the eye nearer than that.
+bool air_ends_near(const WorldDraw& f, const gr::FrameView& view) {
+  if (!f.has_map || f.bsp.sky_shown || f.tele.panel >= 0 || f.scene.map.models.empty())
+    return false;
+  if (f.materials && materials_stats(*f.materials).looked_through) return false;
+  const ge::brush::Model& world = f.scene.map.models[0];
+  const double at[3] = {view.eye[0], view.eye[2], view.eye[1]};  // x and y of the file across, z up
+  double squares = 0;
+  for (int k = 0; k < 3; ++k) {
+    const double away = std::max(std::fabs(world.mins[k] * ge::brush::kUnitM - at[k]),
+                                 std::fabs(world.maxs[k] * ge::brush::kUnitM - at[k]));
+    squares += away * away;
+  }
+  return squares <= gr::kShaftNearM * gr::kShaftNearM;
+}
+
 // HOW MUCH OF THE SCENE THE NEXT FRAME'S REFLECTIONS GET (render/mirror.hpp's MirrorKeep): half its
 // width and height, since a smooth floor shows a twentieth of the room at most and a wet pool of
 // blood its own rim and colour over it; all of it where traced reflections polish the hard floors
@@ -567,7 +585,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       if (metalfx) gr::reset_metalfx(f.metalfx);
     }
   }
-  gr::fill_uniforms(f.staged, view, f.w, f.h, o.reflections > 0 || upscale ? &f.history : nullptr,
+  gr::fill_uniforms(f.staged, view, f.w, f.h,
+                    o.reflections > 0 || o.motion_read ? &f.history : nullptr,
                     smooth ? jitter : nullptr);
   o.unlit = fx.unlit && f.materials ? static_cast<double>(frame_brightening(f)) : 0;
   prepare_area_fog(d, f, view, o.mode == ba::Mode::v2 && o.unlit <= 0);
@@ -1099,8 +1118,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         !f.skypass.build_tables && !f.skypass.build_view && !f.skypass.build_moon;
     if (o.mode == ba::Mode::classic && sky_built)
       f.rec.compute(e, "sky.tables").End();
-    else
+    else {
+      f.skypass.near_shafts = air_ends_near(f, view);
       gr::encode_sky_tables(f.skypass, f.pipelines, f.rec, e);
+    }
     // The areas' fog before the map: its faces, figures and liquids read the volume.
     if (f.area_fog_made) gr::encode_fog(f.area_fog, f.pipelines, f.rec, e, f.frame);
     if (f.has_map && o.living) {
