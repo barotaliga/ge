@@ -245,8 +245,20 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
         .max = 1,
         .values = "0..1: that share of the fog's colour over the sky (0.5 the default), where "
                   "the map does not set its own",
-        .related = "r_fog r_skyname"},
+        .related = "r_fog r_fog_density r_skyname"},
        &picture.sky_fog);
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_fog_density",
+            .flags = gc::kArchive,
+            .help = "How thick the fog in the air is, on a map that has any: thicker fog hides "
+                    "what is nearer.",
+            .min = 0,
+            .max = 4,
+            .values = "0: none; 1: as the map says (the default); 2: seen at half the distance; "
+                      "4: at a quarter",
+            .related = "r_fog r_skyfog fog"},
+           &picture.fog_density));
   bind(cv,
        {.name = "r_wateralpha",
         .flags = gc::kArchive,
@@ -345,7 +357,7 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
         picture.fog = ge::brush::fog_words(f);
         ++picture.fog_serial;
       });
-  con.set_command_related("fog", "r_fog");
+  con.set_command_related("fog", "r_fog r_fog_density");
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_farland_warm",

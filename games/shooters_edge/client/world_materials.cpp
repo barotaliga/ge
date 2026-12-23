@@ -714,12 +714,20 @@ void prepare_materials_over(ge::gpu::Device& device, WorldMaterials& w, const br
                    w.behind != nullptr ? ba::sky_scene_frame(*w.behind) : nullptr);
 }
 
+void materials_living_fog(ge::gpu::Device& device, WorldMaterials& w,
+                          const gr::FrameUniforms& staged) {
+  if (w.made_over) ba::material_living_fog(device, w.read->over.draw, staged);
+}
+
 void prepare_materials_behind(ge::gpu::Device& device, WorldMaterials& w,
                               const ba::SkyBehindRoom& room, const gr::FrameUniforms& staged,
                               const ba::FrameFog* fog, float brightening, bool sky_shown,
                               float clouds_away) {
   if (w.behind == nullptr) return;
-  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown, clouds_away);
+  // The engine's own sky, drawn in place of the materials', has the fog on it already.
+  const bool stands = materials_own_sky(w) || (fog != nullptr && fog->scene.on);
+  ba::prepare_sky_behind(device, *w.behind, room, staged, fog, brightening, sky_shown && stands,
+                         clouds_away);
 }
 
 void encode_materials_portal(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDraw& bsp,

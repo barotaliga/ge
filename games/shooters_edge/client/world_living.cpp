@@ -125,12 +125,21 @@ gb::MaterialLights living_skies(const gb::Map& map, std::span<const gb::MapPictu
 
 LivingLook living_look(gb::Family family, const ge::classic::look::Picture& picture) {
   LivingLook look;
-  if (family == gb::Family::v38) look = {.learn = 0.03, .mood = 1, .bright = 3, .dark = 2};
-  if (family == gb::Family::v46) look = {.learn = 0.03, .mood = 1, .bright = 2.6, .dark = 0.7};
+  if (family == gb::Family::v38)
+    look = {.learn = 0.03, .mood = 1, .bright = 3, .dark = 2, .fog = 0.35};
+  if (family == gb::Family::v46)
+    look = {.learn = 0.03, .mood = 1, .bright = 2.6, .dark = 0.7, .fog = 0.35};
   if (picture.living_mood >= 0) look.mood = picture.living_mood;
   if (picture.living_bright > 0) look.bright = picture.living_bright;
   if (picture.living_dark >= 0) look.dark = picture.living_dark;
   return look;
+}
+
+void fog_tint(const LivingLook& look, const double colour[3], double tint[3]) {
+  constexpr double kOwnHue = 0.6;  // the rest is the light as it comes
+  const double top = std::max({colour[0], colour[1], colour[2]});
+  for (int k = 0; k < 3; k++)
+    tint[k] = look.fog * (1 - kOwnHue + kOwnHue * (top > 0 ? colour[k] / top : 1));
 }
 
 namespace {

@@ -90,4 +90,20 @@ TEST(the_renderers_flat_fog) {
   CHECK(near(ge::brush::app::map_flat_fog(f, 0.5).sky, 0.1 * 0.8));
 }
 
+// r_fog_density: 1 is the level's own fog to the bit; 2 brings it to half the distance and lays
+// it over the sky as two such fogs would; 0 clears the air.
+TEST(a_players_density_thickens_it) {
+  gb::MapFog f;
+  CHECK(gb::parse_fog("0.05 1 0.5 0", &f));
+  const ge::render::FlatFog level = ge::brush::app::map_flat_fog(f, 0.5);
+  ge::render::FlatFog g = level;
+  ge::brush::app::thicken_fog(g, 1);
+  CHECK(g.thick == level.thick && g.sky == level.sky && g.density == level.density);
+  ge::brush::app::thicken_fog(g, 2);
+  CHECK(g.thick == 2 && g.density == level.density && near(g.sky, 0.75));
+  g = level;
+  ge::brush::app::thicken_fog(g, 0);
+  CHECK(g.density * g.thick == 0 && g.sky == 0);
+}
+
 }  // namespace

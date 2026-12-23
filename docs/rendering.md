@@ -2334,11 +2334,16 @@ hides it: the light that lies in the air before it.
   slice shows. One slice more is the sky's: a ray that has been under the sky and then
   crosses rock has left by the sky, and from there on it takes the sky's light, not that of the
   rooms it passes over. The fog lies thick on the horizon and thin overhead.
+- **Over a frame** (`kits/brush/app/material.wgsl`'s `flat_seen`): a third-family map's materials, its
+  own sky and its glows are played over the finished frame, and read the same volume. A sky the
+  engine draws in its place has the fog on it already, so nothing is laid behind it.
 - **The read**: `flat_fog_seen` in `frame.wgsl`, one sample of the volume the fog in areas already
   has (binding 11), so no material gained a texture. With `live` 0 nothing is dispatched.
 
 `tint` (0.6) is the share of the light the fog gives back: a white mist outshines a classic map's
-dark walls. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
+dark walls. The lamps' part goes by the light's own `bright`, so a game that shows its lamps
+brighter sets less: Shooter's Edge gives 0.24 in Quake's maps and 0.35 in the later games'
+(`client/world_living.hpp`), leaning to the hue of the colour the map gave its fog. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
 rocket in it; `--frames=12` times its passes. At 32 slices in the GPU-less container the fog is
 35 ms beside a wall pass of 71 ms at 640 x 360; it does not grow with the picture.
 

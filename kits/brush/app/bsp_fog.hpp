@@ -131,6 +131,9 @@ void lid_hazes(const Map& map, std::span<const Mover> movers,
 // over 64 a map unit in metres, its colour from sRGB to linear (a colour above 1 kept), its sky
 // share the map's `skyfog` or else `player_sky`, times its alpha; none at a density of 0 or less.
 render::FlatFog map_flat_fog(const MapFog& fog, double player_sky);
+// `fog` as thick as the player likes it (r_fog_density): 1 as it is, 2 what it hides at half the
+// distance, 0 none; its share over the sky grows with it. Any flat fog, a game's own too.
+void thicken_fog(render::FlatFog& fog, double times);
 
 // The BSP renderer's sun map (its first orthographic map) as the fog's casters.
 render::OrthoShadow bsp_sun_map(const BspDraw& draw);
