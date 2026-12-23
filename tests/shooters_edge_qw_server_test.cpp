@@ -28,6 +28,7 @@
 #include "server/web_files.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/q1/net/qw_admin.hpp"
+#include "shooters_edge/q1/net/qw_endpoint_cfg.hpp"
 #include "shooters_edge/q1/net/qw_trial.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/q1/server/test_mod.hpp"
@@ -70,6 +71,7 @@ struct Rig {
   cn::QwServer server;
   int64_t now = 0;
   uint32_t second_node = 10;  // raw[1]'s node (9: raw[0]'s host, another port)
+  double latency_ms = -1;     // the link's, one way (-1: the lan preset's)
 
   bool start(const cn::ServerConfig& cfg) {
     std::string error;
@@ -85,6 +87,7 @@ struct Rig {
     if (!sv::load_map(*qc, map, error)) return false;
     gn::LinkConditions lan;
     gn::conditions_preset("lan", lan);
+    if (latency_ms >= 0) lan.latency_ms = latency_ms;
     net = gn::make_sim_network(1, lan);
     gn::open_sim_transport(st, net, gn::sim_address(0, cn::kPortServer));
     gn::open_sim_transport(raw[0], net, gn::sim_address(9, cn::kPortClient));
@@ -524,4 +527,148 @@ TEST(an_address_that_asks_again_gets_the_same_challenge) {
   rig.oob("getchallenge\n", 1);  // another host: its own
   const std::vector<std::string> other = rig.answers(1);
   CHECK(other.size() == 1 && value(other[0]) != value(first[0]));
+}
+
+// sv_join_minping, sv_join_maxping: a newcomer's ping is the time from the challenge sent to the
+// connect that brings it back. One out of the limits is told so and given no seat; a spectator
+// and a VIP are let in from anywhere; with none set anyone is.
+TEST(a_newcomer_whose_ping_is_out_of_the_limits_is_refused) {
+  struct Case {
+    double latency_ms;
+    int min, max;
+    const char* info;
+    const char* refused;  // "": let in
+  };
+  const Case cases[] = {
+      {100, 0, 0, "", ""},
+      {100, 0, 150, "", "takes players with a ping of 150 ms or less."},
+      {100, 0, 250, "", ""},
+      {100, 0, 150, "\\spectator\\1", ""},
+      {100, 0, 150, "\\password\\friend", ""},
+      {5, 50, 0, "", "takes players with a ping of 50 ms or more."},
+      {5, 0, 150, "", ""},
+  };
+  for (const Case& k : cases) {
+    auto owned = std::make_unique<Rig>();
+    Rig& rig = *owned;
+    rig.latency_ms = k.latency_ms;
+    cn::ServerConfig cfg;
+    cfg.vip_passwords = {"friend"};
+    cfg.join_ping = {k.min, k.max};
+    CHECK(rig.start(cfg));
+    // As a client does: the connect goes out on the frame the challenge comes in.
+    rig.oob("getchallenge\n");
+    std::string challenge;
+    for (int f = 0; f < 60 && challenge.empty(); f++) {
+      rig.frame();
+      uint8_t buf[2048];
+      gn::Address from;
+      while (gn::transport_receive(rig.raw[0], buf, sizeof buf, from, rig.now) > 5)
+        if (buf[4] == 'c') challenge = reinterpret_cast<const char*>(buf + 5);
+    }
+    CHECK(!challenge.empty());
+    rig.oob("connect 28 10 " + challenge + " \"\\name\\x" + k.info + "\"\n");
+    const std::vector<std::string> a = rig.answers();
+    const std::string at = std::to_string(k.latency_ms) + " ms one way, " + std::to_string(k.min) +
+                           ".." + std::to_string(k.max) + k.info;
+    const bool in = cn::qw_count(rig.server, cn::ConnState::connected) == 1;
+    CHECK_MSG(in == (k.refused[0] == '\0'), at);
+    if (k.refused[0] != '\0') CHECK_MSG(any_has(a, k.refused), at);
+  }
+}
+
+// Our client asked for a token that never comes waits, then asks for the challenge again before its
+// classic connect, so the wait is no part of the ping sv_join_maxping reads.
+TEST(a_token_that_never_comes_is_no_part_of_the_join_ping) {
+  ge::account::JoinKey jk;
+  jk.host_id = 42;
+  jk.tag = "0123456789abcdef";
+  jk.ready = true;
+  auto owned = std::make_unique<Rig>();
+  Rig& rig = *owned;
+  cn::ServerConfig cfg;
+  cfg.native = true;
+  cfg.join_key = &jk;
+  cfg.unix_us = [] { return int64_t{0}; };
+  cfg.join_ping.max = 200;
+  CHECK(rig.start(cfg));
+  gn::Transport ct;
+  auto c = std::make_unique<cn::QwClientEnd>();
+  gn::open_sim_transport(ct, rig.net, gn::sim_address(1, cn::kPortClient));
+  cn::ClientConfig cc;
+  cc.native = true;
+  cn::client_start(*c, ct, gn::sim_address(0, cn::kPortServer), cc, 0);
+  bool waited = false;
+  for (int f = 0; f < 900 && c->stage != cn::ClientStage::active; f++) {
+    rig.frame();
+    cn::client_tick(*c, rig.now);
+    waited = waited || c->join.waiting;
+  }
+  CHECK(waited);
+  CHECK_MSG(c->stage == cn::ClientStage::active, c->refused);
+  CHECK(c->tunnel == nullptr);
+}
+
+// sv_download_maxrate: a file goes down to a client at no more bytes a second than it says, in
+// chunks and in blocks alike, and the client plays at its own rate again once the file is there.
+TEST(a_file_goes_down_at_no_more_than_sv_download_maxrate) {
+  constexpr size_t kSize = 40000;
+  for (const cn::ClientExtMode mode : {cn::ClientExtMode::lines, cn::ClientExtMode::none}) {
+    double took[2] = {};
+    for (const int capped : {0, 1}) {
+      auto owned = std::make_unique<Rig>();
+      Rig& rig = *owned;
+      cn::ServerConfig cfg;
+      cfg.download_maxrate = capped ? 5000 : 0;
+      cfg.read_file = [](const std::string& path, std::vector<uint8_t>* out) {
+        if (path != "skins/blue.pcx") return false;
+        out->assign(kSize, 7);
+        return true;
+      };
+      CHECK(rig.start(cfg));
+      gn::Transport ct;
+      auto c = std::make_unique<cn::QwClientEnd>();
+      gn::open_sim_transport(ct, rig.net, gn::sim_address(1, cn::kPortClient));
+      cn::ClientConfig cc;
+      cc.skin = "blue";
+      cc.mode = mode;
+      cn::client_start(*c, ct, gn::sim_address(0, cn::kPortServer), cc, 0);
+      double began = 0, ended = 0;
+      const double plain = 1.0 / 25000;
+      for (int f = 0; f < 1500 && c->stage != cn::ClientStage::active; f++) {
+        rig.frame();
+        cn::client_tick(*c, rig.now);
+        const cn::QwClient& held = rig.server.clients[0];
+        const double now = static_cast<double>(rig.now) / 1e6;
+        if (began == 0 && held.dl.active) {
+          began = now;
+          CHECK(held.ch.rate_s_per_byte == (capped ? 1.0 / 5000 : plain));
+        }
+        if (ended == 0 && c->downloaded.count("skins/blue.pcx") == 1) ended = now;
+      }
+      CHECK_MSG(c->stage == cn::ClientStage::active && began > 0 && ended > began, c->refused);
+      CHECK(c->downloaded["skins/blue.pcx"] == std::vector<uint8_t>(kSize, 7));
+      CHECK(rig.server.clients[0].ch.rate_s_per_byte == plain);
+      took[capped] = ended - began;
+    }
+    const std::string at = (mode == cn::ClientExtMode::none ? "blocks: " : "chunks: ") +
+                           std::to_string(took[0]) + " s, capped " + std::to_string(took[1]) + " s";
+    CHECK_MSG(took[1] >= 0.95 * kSize / 5000, at);  // no faster than the cap
+    CHECK_MSG(took[1] < 2.0 * kSize / 5000, at);    // and not starved by it
+    CHECK_MSG(took[0] < took[1] / 2, at);
+  }
+}
+
+// The settings by their names, and what they are when nobody set them.
+TEST(the_join_ping_and_download_settings_are_read_from_the_rules) {
+  ge::server::ServerConfig c;
+  cn::ServerConfig cfg;
+  std::string error;
+  CHECK_MSG(cn::endpoint_settings(c, cfg, error), error);
+  CHECK(cfg.join_ping.min == 0 && cfg.join_ping.max == 0 && cfg.download_maxrate == 0);
+  c.rules["sv_join_minping"] = "20";
+  c.rules["sv_join_maxping"] = "150";
+  c.rules["sv_download_maxrate"] = "20000";
+  CHECK_MSG(cn::endpoint_settings(c, cfg, error), error);
+  CHECK(cfg.join_ping.min == 20 && cfg.join_ping.max == 150 && cfg.download_maxrate == 20000);
 }

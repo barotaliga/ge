@@ -12,6 +12,7 @@
 
 #include "server/admission.hpp"
 #include "server/idle.hpp"
+#include "server/join_ping.hpp"
 #include "server/limit.hpp"
 #include "server/lrcon.hpp"
 #include "server/names.hpp"
@@ -183,15 +184,17 @@ constexpr gs::GameRule kEndpointRules[] = {
 
 }  // namespace
 
-// The rate rules and the per-address limit (the engine's, server/rate.hpp and admission.hpp), and
-// the endpoint's own.
+// The rate rules, the per-address limit and the newcomer's ping (the engine's, server/rate.hpp,
+// admission.hpp and join_ping.hpp), and the endpoint's own.
 std::span<const gs::GameRule> endpoint_rules() {
   static const std::vector<gs::GameRule> rules = [] {
     // One by one: GCC's release build reads a range insert of the one-row table as out of bounds.
     std::vector<gs::GameRule> out;
     for (std::span<const gs::GameRule> t :
          {std::span<const gs::GameRule>(gs::kRateRules),
+          std::span<const gs::GameRule>(gs::kDownloadRateRules),
           std::span<const gs::GameRule>(gs::kAdmitRules),
+          std::span<const gs::GameRule>(gs::kJoinPingRules),
           std::span<const gs::GameRule>(gs::kIdleRules),
           std::span<const gs::GameRule>(gs::kTalkRules),
           std::span<const gs::GameRule>(gs::kSkewRules),
@@ -354,6 +357,9 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
   if (!endpoint_int(c, "sv_maxrate", 0, 1000000, cfg.maxrate, error) ||
       !endpoint_int(c, "sv_minrate", 0, 100000, cfg.minrate, error) ||
       !endpoint_int(c, "sv_lanrate", 0, 1, lan_rate, error) ||
+      !endpoint_int(c, "sv_download_maxrate", 0, 1000000, cfg.download_maxrate, error) ||
+      !endpoint_int(c, "sv_join_minping", 0, 10000, cfg.join_ping.min, error) ||
+      !endpoint_int(c, "sv_join_maxping", 0, 10000, cfg.join_ping.max, error) ||
       !endpoint_int(c, "sv_antilag", 0, 2, antilag, error) ||
       !endpoint_flag(c, "sv_antilag_projectiles", cfg.antilag_projectiles, error) ||
       !endpoint_flag(c, "sv_teaminfo", cfg.team_info, error) ||
