@@ -6,7 +6,7 @@
 // does not, and a body carried toward another light arrives there. Lamps the map names wrongly come
 // out of its lightmap as they were.
 //
-// ge:summary Tests for the light field: open, behind a wall, the edge, workers, the mood, learning, bodies
+// ge:summary Tests for the light field: open, behind a wall, the edge, the mood, learning, bodies
 // ge:keywords test relight light-field build_field field_light shadow-edge penumbra mood light_body
 // ge:keywords carry_body learn_lamps determinism workers
 // ge:skill render testing
@@ -242,8 +242,9 @@ TEST(lamps_learn_what_they_are_from_the_lightmap) {
   }
   double off = 0;
   int n = 0;
-  for (double x = -3; x < 3.6; x += 0.5) {
-    for (double z = -3; z < 3.1; z += 0.5) {
+  for (int i = 0; i < 14; i++) {
+    for (int j = 0; j < 13; j++) {
+      const double x = -3 + i * 0.5, z = -3 + j * 0.5;
       const double p[3] = {x, 0, z};
       float got[3], want[3];
       rl::field_light(f, said, floor_under(tree, x, z), p, nullptr, got);
