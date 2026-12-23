@@ -567,6 +567,30 @@ digest (046dfeb9959ec726) held.
 | --- | --- | --- |
 | The fastest link kept per graph (every route scanned every link, a root each, for its heuristic's speed: a mate's run to an item, `route_s`, routed several times a think) | 1925, 1918, 1888 → 1679, 1682, 1687 (−12%) | `kits/shooterbots/nav.cpp` `nav_fastest` |
 
+## The scene copied under a liquid
+
+The water reads the frame behind it from a copy of the whole screen's colour and depth, made when a
+body's box met the frustum. Behind walls, mostly: an occlusion query over the "water" pass counted
+some of it visible in 22 of the 109 frames of Quake's demo1 that copied, and in 4 of 43 of Quake
+II's. The boxes round what reads the copy are now drawn against the frame's own depth first, and one
+visible pixel dispatches the copy (`render/scene_copy.hpp`); the lava's and the slime's copy the
+same. The pictures are the same to the byte (three stills of each demo, the water and liquid labs'
+digests).
+
+| `gpu.pass.water.copy`, the median of the frames that ran it | Before | After |
+| --- | --- | --- |
+| Quake demo1, 480x270, the container's software GPU | 1.11 ms | 0.23 ms |
+| Quake II demo1, the same | 1.54 ms | 0.23 ms |
+
+Two draws over a body's box test no depth: the air over lava and slime, and the light a pool throws
+on its room. Behind a wall they shaded every pixel their box covered and
+dropped it. The same test now writes each box's own indirect draw (`draw_shown`): the "liquid" pass
+over Quake II's demo2 at `r_quality 10`, 480x270 on the container's software GPU, went from 48.0 to
+3.4 ms a frame on average, the same picture to the byte.
+
+On the M3 Max at 2560x1440 the copy was 0.13 to 0.16 ms of a 2.9 to 3.4 ms frame, in 875 of
+Quake's 967 frames, and up to 1.7 ms of a dear one at `r_quality 10`.
+
 ## The small full-screen passes
 
 At 2560x1440 the passes round the world's draw took about 3.6 ms of a 6 ms GPU frame. Four things

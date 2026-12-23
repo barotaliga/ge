@@ -4,10 +4,11 @@
 // the eye is under it, the same surface drawn from below.
 //
 // - THE PASSES: "water.copy" copies the opaque frame's colour and depth (the water reads what
-//   is behind it), then "water" draws every body into the HDR and motion targets, testing and
-//   writing the depth, and "water.below" (the eye under a body) draws that body's surface seen
-//   from under it into the `below` targets the view under water (render/underwater.hpp) lays
-//   into its picture. They run after the sky and before TAA-U (docs/rendering.md § The frame).
+//   is behind it), on a frame some of a body shows (render/scene_copy.hpp), then "water" draws
+//   every body into the HDR and motion targets, testing and writing the depth, and "water.below"
+//   (the eye under a body) draws that body's surface seen from under it into the `below` targets
+//   the view under water (render/underwater.hpp) lays into its picture. They run after the sky and
+//   before TAA-U (docs/rendering.md § The frame).
 // - THE GEOMETRY: `kWaterLevels`-deep nested squares of kWaterGrid quads round the eye,
 //   snapped (no vertex swims), morphed at their seams, the last level's rim out to the horizon;
 //   clamped into the body's box. A lake's shore is where the ground stands over the water, and
@@ -68,6 +69,7 @@
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
+#include "render/scene_copy.hpp"
 #include "render/water_sheet.hpp"
 #include "water/waves.hpp"
 #include "water/world.hpp"
@@ -265,13 +267,11 @@ struct WaterQuality {
 };
 
 struct Water {
-  wgpu::BindGroupLayout layout, copy_layout;
-  uint32_t p_copy = 0, p_shore = 0, p_dapple = 0;
+  wgpu::BindGroupLayout layout;
+  uint32_t p_shore = 0, p_dapple = 0;
   // The surface from above: every body's, a `quiet` one's, and a quiet one's that `churns`.
   uint32_t p_draw[3] = {};
-  wgpu::Texture scene_colour, scene_depth;
-  wgpu::TextureView scene_colour_view, scene_depth_view;
-  wgpu::BindGroup copy_group;
+  SceneCopy scene;  // the opaque frame's colour and depth, when a body shows ("water.copy")
   wgpu::Buffer indices;
   struct Slot {
     WaterGpuBody staged{};
@@ -295,6 +295,7 @@ struct Water {
     // This frame's: it draws the light its sheet's bodies throw on the room round them
     // (`WaterQuality::dapples`), the eye over them. One of a sheet's bodies draws it for all.
     bool dapples = false;
+    size_t dapple_box = 0;    // its box among the scene copy's (scene_copy.hpp's draw_shown)
     bool hidden = false;      // the caller's switch: not drawn (a lab's dry picture)
     bool shown = true;        // this frame's: not hidden and seen from over its level
     bool under = false;       // this frame's: the eye is in the water and under this body's level
