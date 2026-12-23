@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 #include "audio/synth.hpp"
@@ -604,6 +605,23 @@ TEST(the_window_hears_its_own_game_the_launcher_picked_up_and_fired) {
   cl::listen_stop(l);
   hearing.frame(l, files, 0.01f);  // no game: everything stopped
   CHECK(hearing.stats() == nullptr);
+}
+
+// A game left and another begun between two frames heard: each game counts its maps from the
+// start, and the new one's first map is not the old one's.
+TEST(the_next_game_is_heard_in_its_own_map) {
+  cl::Listen l;
+  if (!start(l)) return;
+  const cl::SearchPath files;
+  ge::audio::Synth synth;
+  cl::ListenHearing hearing(synth);
+  hearing.frame(l, files, 0.01f);
+  const std::weak_ptr<cl::LoadedMap> old = l.map;
+  cl::listen_stop(l);
+  CHECK(!old.expired());  // still heard in: not freed under the sounds
+  if (!start(l)) return;
+  hearing.frame(l, files, 0.01f);
+  CHECK(old.expired());
 }
 
 TEST(the_campaign_s_looping_sounds_set_off_at_the_map_s_load_are_heard) {

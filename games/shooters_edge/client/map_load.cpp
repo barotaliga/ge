@@ -190,6 +190,14 @@ int take_load(MapLoad& l, const LoadWindow& at, Listen& listen, ge::console::Con
               bool measured, double now_s, WorldDrawPtr& world, bool& current, bool& fresh) {
   namespace out = ge::core::output;
   fresh = false;
+  // The game left while its world was being made: nobody will stand in it.
+  if (!listen.map && (l.world.valid() || l.compiling || l.warming)) {
+    if (l.world.valid()) l.dropped.push_back(std::move(l.world));
+    l.compiling.reset();
+    l.warming.reset();
+    l.what.clear();
+    current = false;
+  }
   if (busy(l) && listen.campaign_host && !l.plaque_gone && now_s - l.since_s >= kPlaqueMostS) {
     l.plaque_gone = true;
     con.print("Loading plaque timed out.");
