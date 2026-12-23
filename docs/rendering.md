@@ -3719,7 +3719,8 @@ them as one thing.
 Nodes are left a fixed distance apart whatever the frame rate, with one more riding on the thing, so
 the smoke always reaches it. That one node, 64 bytes, is all a flying thing writes a frame; the drift,
 the spread, the breaking up and the going of all the smoke behind it are the shader's, off each
-node's age. `lay_line` lays a slug's or a pellet's whole way at once.
+node's age. `lay_line` lays a slug's whole way at once, or a
+pellet's under water: nobody sees a bullet's way through air, so there it draws nothing.
 
 **The gas in closed form.** Between two nodes the smoke is a line smeared by a bell. Along a pixel's
 ray it adds up to a bell of the ray's distance to the line times a difference of two error functions
