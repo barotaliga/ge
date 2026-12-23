@@ -9,7 +9,9 @@
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/world_models.hpp"
 
+#include "shooters_edge/client/acid_things.hpp"
 #include "shooters_edge/client/burning.hpp"
+#include "shooters_edge/client/ragdoll_gore.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -733,25 +735,22 @@ void figure_boxes(const WorldModels& m, std::span<const Placed> placed, const Pl
     if (p.modelindex <= 0 || size_t(p.modelindex) >= m.kinds.size()) return;
     Worn worn_skin;
     const ModelKind& k = drawn_kind(m, p, &worn_skin);
-    if (k.is != ModelKind::Is::alias || k.effect.starts_with("fire")) return;
+    const bool crate = k.is == ModelKind::Is::brush;
+    if ((k.is != ModelKind::Is::alias && !crate) || k.effect.starts_with("fire")) return;
     if (p.warp.shown <= 0 || p.alpha <= 0) return;  // not in the world this frame
     if (p.cut) return;  // the own body seen from his eyes: the whole self is boxed
     double w[3];
     to_world(p.origin, w);
-    if (!near(ctx, w) || !body_triangles(m, p, time_s, body)) return;
+    if (!near(ctx, w)) return;
+    if (crate ? !brush_triangles(m, k, body) : !body_triangles(m, p, time_s, body)) return;
     world.clear();
-    placed_in_world(m, p, true, body, world);
+    placed_in_world(m, p, !crate, body, world);
     if (world.empty()) return;
-    FigureBox b{.entity = p.entity, .player = k.player};
-    for (int a = 0; a < 3; ++a) {
-      b.lo[a] = 1e30f;
-      b.hi[a] = -1e30f;
-    }
-    for (size_t i = 0; i < world.size(); i += 3)
-      for (int a = 0; a < 3; ++a) {
-        b.lo[a] = std::min(b.lo[a], world[i + size_t(a)]);
-        b.hi[a] = std::max(b.hi[a], world[i + size_t(a)]);
-      }
+    FigureBox b{.entity = p.entity, .player = k.player, .crate = crate};
+    b.matter = matter_of_model(k.path);
+    if (k.player) b.matter = ge::water::Matter::flesh;  // whatever his figure's file is called
+    if (p.entity >= kCarriedEntity) b.matter.reset();   // in a hand: the hand's own is the body
+    measure_figure(world, b);
     out.push_back(b);
   };
   for (const Placed& p : placed) box(p);
@@ -760,9 +759,10 @@ void figure_boxes(const WorldModels& m, std::span<const Placed> placed, const Pl
     // The first-person player is a person whatever figure he is drawn as.
     if (!out.empty() && out.back().entity == self->entity) out.back().player = true;
   }
+  gore_figures(m.ragdolls, near, ctx, out);
 }
 
-void own_figure(const Placed* self, const gr::FrameView& view, bool from_above,
+void own_figure(const Placed* self, int own, const gr::FrameView& view, bool from_above,
                 bool (*near)(const void* ctx, const double at[3]), const void* ctx,
                 std::vector<FigureBox>& out) {
   // The eye's player as the classic box stands round his eye: his feet 46 units under it, his
@@ -770,12 +770,13 @@ void own_figure(const Placed* self, const gr::FrameView& view, bool from_above,
   constexpr double kFeetUnits = 46, kHeadUnits = 10, kHalfUnits = 16;
   constexpr int kOwnEntity = -1000;  // no entity's number
   if (from_above) return;
-  if (self != nullptr && std::any_of(out.begin(), out.end(),
-                                     [&](const FigureBox& b) { return b.entity == self->entity; }))
+  if (self != nullptr) own = self->entity;
+  if (own > 0 &&
+      std::any_of(out.begin(), out.end(), [&](const FigureBox& b) { return b.entity == own; }))
     return;
   if (!near(ctx, view.eye)) return;
   const double u = ge::brush::kUnitM;
-  FigureBox b{.entity = self != nullptr ? self->entity : kOwnEntity, .player = true};
+  FigureBox b{.entity = own > 0 ? own : kOwnEntity, .player = true};
   b.lo[0] = float(view.eye[0] - kHalfUnits * u);
   b.hi[0] = float(view.eye[0] + kHalfUnits * u);
   b.lo[1] = float(view.eye[1] - kFeetUnits * u);

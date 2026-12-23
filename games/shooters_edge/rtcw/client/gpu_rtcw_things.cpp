@@ -1210,7 +1210,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   again_.resize(std::min(again_.size(), ba::kMostMovingLights - lights_.size()));
   list_.lights = {};
   lights_.insert(lights_.end(), again_.begin(), again_.end());
-  return {list_.placed(), lights_, casters_};
+  return {list_.placed(), lights_, casters_, {}, {}};
 }
 
 }  // namespace
