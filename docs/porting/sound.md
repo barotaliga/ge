@@ -18,6 +18,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | Classic enhance | `games/shooters_edge/classicenhance/sound.hpp` | The pack's sounds denoised, at 48 kHz, the top band rebuilt (`s_upscale`) |
 | Shell | `games/shooters_edge/sound/ambience.hpp` | Ambience by leaf: water and sky levels off the map |
 | Shell | `games/shooters_edge/client/listen_sound.hpp`, `demo_sound.hpp`, `demo_heard.hpp`, `menu_sound.hpp`, `own_sounds.hpp` | The window's own game heard, a recording's sounds, the menu's clicks from the game's recordings, the game's own WAVs under the classic names |
+| Shell | `games/shooters_edge/client/drawn_sounds.hpp` | Sounds only the drawing knows: a drawn effect tells one once (`once`), or a hum for as long as it is drawn (`hum`), each with its own identity and loudness |
 | Shell | `games/shooters_edge/q1/net/qw_talk.hpp`, `net/voice_out.hpp`, `client/demo_voice.hpp` | Who hears a chat line or a voice on our server (all, team, near by earshot and walls, a slot), the voice message, voices in recordings |
 | Shell | `games/shooters_edge/profiles/remix_sounds.hpp` | Remix's sound pairs by role |
 | Classic | `games/shooters_edge/q2/defs/q2_footsteps.hpp` | Footsteps by surface: a texture's `.mat` material, its step set, the surface under the stepper, never the same step twice running |
@@ -45,6 +46,9 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
    protocol ids and what a TEAM is (Quake's `team` user info key; Quake II's skin or
    model by its deathmatch flags). The voice server setting is off by default where the game never
    had voice.
+   An effect the client makes by itself (debris, a fire, a splat) tells `drawn_sounds()` from where it
+   is drawn. Hums and loops that follow a changing loudness are off until the game's adapter asks
+   (`GameAdapter::drawn`): on for good where the original does it, else by a setting, off by default.
 4. Classic enhance's sound stage on its packs, counted against them.
 5. Remix's sound pairs in `remix_sounds.hpp`, by role then strength.
 
@@ -74,7 +78,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 
 ## Labs and tests
 
-`se-audio`, `se-ambient`, `se-talk`, `synth`, `audition`; `tests/audio_*_test.cpp`.
+`se-audio`, `se-ambient`, `se-drawn-sounds`, `se-talk`, `synth`, `audition`; `tests/audio_*_test.cpp`.
 
 ## Lessons
 

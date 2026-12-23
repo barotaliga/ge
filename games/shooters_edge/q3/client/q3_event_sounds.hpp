@@ -120,14 +120,4 @@ std::string_view q3_wind_down();
 // Every hum's file, each once.
 std::span<const std::string_view> q3_hums();
 
-// A sound the drawn effects started (a piece of a body striking for the first time): its file
-// and where. The effects are drawn after the frame they show was read, so the next frame read on
-// this thread takes them into its sounds (`q3_take_effect_sounds`); only the last few are kept.
-struct Q3EffectSound {
-  const char* name = nullptr;  // static text
-  ge::shooter::Vec3f at{};
-};
-void q3_effect_sound(const Q3EffectSound& sound);
-std::vector<Q3EffectSound> q3_take_effect_sounds();
-
 }  // namespace shooters_edge::client

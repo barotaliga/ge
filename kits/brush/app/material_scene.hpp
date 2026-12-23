@@ -108,6 +108,11 @@ struct MaterialLook {
   // then `lod_bias` levels coarser (below 0 finer, never past the finest).
   float lod_scale = 5;
   int lod_bias = 0;
+  // Over a frame that keeps light, a surface that is one unlit picture laid over what is there by
+  // its alpha (a bank of mist, a haze on the horizon) comes to what the classic picture makes of
+  // it, in display values (`OverColour::under_blend`). False: its light is blended, and a pale
+  // mist over a dark sky comes out far brighter than its author saw it.
+  bool mist_as_shown = false;
 };
 
 // One picture as the GPU holds it: RGBA8, level 0 first.
@@ -551,6 +556,9 @@ bool dimmed_after(const Material& m, int stage);
 // What `stage` leaves is held to white (`OverColour::hold`): it adds light to that of a stage
 // before it, no later stage adds more, and none multiplies them.
 bool held_after(const Material& m, int stage);
+// `m` is a mist: one picture that no light of the map falls on, laid over what is there by its
+// alpha (`MaterialLook::mist_as_shown`).
+bool is_mist(const Material& m);
 
 // What a stage reads of the entity it is drawn on (a mesh that is not the map): its own colour,
 // and the way up a stage fading by its surface's direction measures from.

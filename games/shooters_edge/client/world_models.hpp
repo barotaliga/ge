@@ -309,7 +309,7 @@ struct ModelLoad {
   // shooters_edge/classic/own_figure.hpp); null: the game's own. Kept past the read.
   const ge::classic::OwnFigure* own_figure = nullptr;
   // Our own weapons and ammunition boxes in the place of Quake's on the floor and in the players'
-  // hands (r_weapon_models, shooters_edge/classic/own_weapons.hpp); null: the game's own.
+  // hands (cr_items se, shooters_edge/classic/own_weapons.hpp); null: the game's own.
   const ge::classic::OwnWeapons* own_weapons = nullptr;
   // Our own armour and health drawn in the game's places (r_item_models,
   // shooters_edge/classic/own_items.hpp); null: the game's own. Kept past the read.

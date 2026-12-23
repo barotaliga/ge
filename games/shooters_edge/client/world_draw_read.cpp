@@ -306,13 +306,16 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (!no_figure.empty())
     ge::core::output::status("shooters_edge: r_player_model: " + no_figure +
                              "; the game's own figure is drawn. next: set it to classic or warden");
-  std::string no_weapons;  // r_weapon_models: weapons and boxes of our own for Quake's
-  load.own_weapons = r->own_weapons = ge::classic::own_weapons(picture.weapon_models, &no_weapons);
+  std::string no_weapons;  // cr_items se: weapons and boxes of our own for the game's
+  load.own_weapons = r->own_weapons =
+      picture.own_things ? ge::classic::own_weapons(&no_weapons) : nullptr;
   if (!no_weapons.empty())
-    ge::core::output::status("shooters_edge: r_weapon_models: " + no_weapons +
-                             "; the game's own are drawn. next: set it to classic or forge");
-  std::string no_items;  // r_item_models: armour and health of our own
-  load.own_items = r->own_items = ge::classic::own_items(picture.item_models, &no_items);
+    ge::core::output::status("shooters_edge: cr_items se: " + no_weapons +
+                             "; the game's own weapons are drawn. next: put the content folder "
+                             "beside the program");
+  std::string no_items;  // armour and health of our own: with them, or alone by r_item_models
+  load.own_items = r->own_items =
+      ge::classic::own_items(picture.own_things ? "vitals" : picture.item_models, &no_items);
   if (!no_items.empty())
     ge::core::output::status("shooters_edge: r_item_models: " + no_items +
                              "; the game's own items are drawn. next: set it to classic or vitals");
@@ -361,8 +364,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // A 46 map's come by its materials, made for the look the world is read in; one another game
   // plays has no classic picture (that game's figures are the engine's own to draw).
   const bool foreign = !map.from_game.empty();
-  const ba::MaterialLook material_look =
+  ba::MaterialLook material_look =
       q3_material_look(picture.q3fx, look::lights_coloured(picture, ge::brush::Family::v46));
+  material_look.mist_as_shown = map_game.game != nullptr && map_game.game->mist_as_shown;
   r->materials = read_materials(files, map.name, map.file,
                                 look::look_of(picture) == look::Look::classic && !foreign,
                                 picture.q3fx.flame_pace, material_look, &map_game);
@@ -468,7 +472,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (r->materials && !by_materials)  // what lights those things where the map stores no grid
     r->scene.map.light_grid =
         ge::brush::floor_light_grid(ge::brush::make_light_probe(r->scene.map), r->scene.map);
-  if (modern && picture.living > 0.5)
+  if (living_wanted(look::look_of(picture), r->scene.map, picture))
     r->lights = by_materials ? living_materials(r->scene.map, materials_book(*r->materials), files)
                              : living_skies(r->scene.map, pictures, map_palette);
   if (r->materials)

@@ -485,10 +485,12 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
                     "in place of the light painted on its walls: shadows as sharp as they are "
                     "near, light that turns round every bump, and rockets, blasts and players "
                     "that light and shade the room for real. The map's light is worked out when "
-                    "it loads.",
-            .min = 0,
+                    "it loads, and the painted light shows until it is ready.",
+            .min = -1,
             .max = 1,
-            .values = "0: the light painted on the walls (the default); 1: the lamps' own light",
+            .values = "-1: what suits the game: on in Quake, QuakeWorld, Quake II and Quake III "
+                      "Arena, off in Return to Castle Wolfenstein (the default); 0: the light "
+                      "painted on the walls; 1: the lamps' own light",
             .related = "r_living_mood r_raytrace r_rebake"},
            &picture.living),
       "0");
@@ -592,17 +594,6 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .values = "classic: the game's own (the default), in the skins players choose; warden: "
                       "a battle-worn warrior in plate, in each player's shirt and pants colours"},
            &picture.player_model),
-      "classic");
-  ge::classic::classic_mode(
-      bind(cv,
-           {.name = "r_weapon_models",
-            .flags = gc::kArchive,
-            .help = "The weapons and ammunition boxes drawn in Quake and QuakeWorld: on the floor, "
-                    "in the other players' hands and in your own. What each does is the same.",
-            .kind = gc::CvarKind::text,
-            .values = "classic: the game's own (the default); forge: Shooter's Edge's own eight, "
-                      "built, lit and reloaded in detail, and boxes to match"},
-           &picture.weapon_models),
       "classic");
   ge::classic::classic_mode(
       bind(cv,

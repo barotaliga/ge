@@ -86,8 +86,9 @@ TEST(a_matchs_texts_and_words_reach_the_hud) {
   Match t;
   t.begin();
   t.tick();
-  t.tick({"tinfo 1 65 1 0 1 90 0 0", "chat \"Anna: over here\"", "print \"Bo joined\n\"",
-          "cp \"Reinforcements\" 2", "scores 2 5 7 1 12 40 3 0 0 2 0 0 3 48 2 0 0 0 1"});
+  t.tick({"tinfo 1 65 1 0 1 90 0 0", "chat \"Anna: over here\"", "lchat \"Bo: ready\"",
+          "print \"Bo joined\n\"", "cp \"Reinforcements\" 2",
+          "scores 2 5 7 1 12 40 3 0 0 2 0 0 3 48 2 0 0 0 1"});
   Watch play(std::move(t.file));
   play.next();
   const cl::RtcwDemoView& v = play.next();
@@ -102,6 +103,7 @@ TEST(a_matchs_texts_and_words_reach_the_hud) {
   CHECK(v.match.rows.size() == 2 && v.match.rows[0].score == 12);
   CHECK(v.match.side_scores[0] == 5 && v.match.side_scores[1] == 7);
   CHECK(v.match.chat.size() == 1 && v.match.notices.size() == 1);
+  CHECK(v.match.page_chat.size() == 2 && v.match.page_chat[1].text == "Bo: ready");
 
   Drawn d(v);
   CHECK(d.over("7:59"));

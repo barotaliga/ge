@@ -155,6 +155,14 @@ void Channels::move(int entity, core::Vec3 at, core::Vec3 vel) {
   }
 }
 
+void Channels::level(int entity, int channel, float volume, float attenuation) {
+  for (Slot& s : slots_) {
+    if (!s.voice.valid() || s.entity != entity || s.channel != channel) continue;
+    s.volume = volume;
+    s.attenuation = attenuation;
+  }
+}
+
 void Channels::stop(int entity, int channel, float fade_s) {
   for (Slot& s : slots_) {
     if (!s.voice.valid() || s.entity != entity || (channel != 0 && s.channel != channel)) continue;

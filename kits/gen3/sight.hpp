@@ -7,13 +7,17 @@
 //   (`sight_join`). Areas joined directly or through others are one GROUP. A map of another
 //   family with no area data has one group.
 // - **Where an entity is** (`sight_reach`): the leaves its box touches give at most two areas
-//   (the first found, and the last one that differs from it) and up to sixteen clusters. A box in
-//   more leaves than that keeps the cluster of the last leaf found as well, and counts as seen
-//   when any cluster numbered from its sixteenth up to, not including, that last one is seen.
+//   (the first found, and the last one that differs from it) and up to sixteen clusters. A box
+//   that fills all sixteen also keeps the cluster of the last leaf it touches that lies in one.
+//   Such a large thing is sent even to an eye that sees none of the sixteen: nobody knows what
+//   else it touches, so it is better sent than missing. An original server leaves it out in one
+//   case, and so does this one: counting the cluster numbers up from the sixteenth, the first the
+//   eye sees is the last leaf's own (or that number is 0).
 //   A box that touches no leaf is nowhere and is never sent.
 // - **What an eye sees** (`sight_eye`): its leaf's area and cluster. An entity is seen when
 //   one of its areas is in the eye's area's group and one of its clusters is in the eye's
-//   cluster's row. An eye in no cluster sees nothing; an eye in no area is joined to nothing.
+//   cluster's row (or it is too large to tell, above). An eye in no cluster sees nothing; an eye in
+//   no area is joined to nothing.
 // - **The areas' bits a client is sent** mark what it must NOT draw: `sight_show` clears the
 //   bit of every area in the eye's group (all of them for an eye in no area) in a mask that
 //   starts all set, so several eyes of one snapshot add up.
@@ -53,7 +57,7 @@ struct SightReach {
   int32_t area = -1, area2 = -1;
   int clusters = 0;
   int32_t cluster[kSightClusters] = {};
-  int32_t last_cluster = 0;  // set when the box is in more clusters than are kept
+  int32_t last_cluster = 0;  // set when the box fills every kept one
 };
 
 struct SightEye {

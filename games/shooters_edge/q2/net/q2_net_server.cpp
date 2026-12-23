@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <utility>
 
 #include "shooters_edge/q2/net/q2_net_server_internal.hpp"
 
@@ -236,6 +237,30 @@ void q2_net_frame(Q2NetServer& s, int64_t now_us) {
 
 namespace detail::q2_net_server {
 
+// A player who does nothing (sv_idlekick_time): warned, then dropped, or put among the
+// spectators; still playing when his time is up again (they are full), he is dropped after all.
+void idle_turn(Q2NetServer& s, int slot) {
+  Q2NetClient& c = s.clients[slot];
+  if (c.spectator) c.idle_asked = false;
+  ge::server::IdleRule rule = s.cfg.idle;
+  const ge::server::IdleVerdict v = ge::server::idle_check(c.idle, s.now, rule, c.spectator);
+  if (v == ge::server::IdleVerdict::none) return;
+  if (v == ge::server::IdleVerdict::warn)
+    return q2_net_print(s, slot, ge::server::idle_words(v, rule));
+  const bool ask = rule.watch && !std::exchange(c.idle_asked, true);
+  if (!ask) rule.watch = false;
+  for (int k = 0; k < sh::kMaxClients; k++)
+    if (k != slot && q2_told(s, k)) q2_net_print(s, k, ge::server::idle_notice(c.name, rule));
+  q2_net_print(s, slot, ge::server::idle_words(v, rule));
+  if (!ask) return drop(s, slot, "idling");
+  const std::string& word = s.cfg.spectator_password;
+  const std::string asked = word.empty() || word == "none" ? "1" : word;
+  stuff(c, "spectator 1\n");  // his own setting, so his next change of name keeps him there
+  s.rules->user_info(slot, "spectator", asked);
+  ge::server::idle_start(c.idle, s.now);
+  c.idle.warned = true;  // the rules may take a few seconds to move him: not warned meanwhile
+}
+
 void frame_body(Q2NetServer& s, int64_t now_us) {
   s.now = static_cast<double>(now_us) / 1e6;
   if (s.started < 0) s.started = s.now;
@@ -314,11 +339,8 @@ void frame_body(Q2NetServer& s, int64_t now_us) {
         if (k != i && q2_told(s, k))
           q2_net_print(s, k, c.name + " was dropped for a fast clock.\n");
       drop(s, i, "time skew too high");
-    } else if (c.stage == Q2Slot::active && ge::server::idle_over(c.idle, s.now, s.cfg.idle_time)) {
-      for (int k = 0; k < sh::kMaxClients; k++)
-        if (k != i && q2_told(s, k)) q2_net_print(s, k, c.name + " was dropped for idling.\n");
-      q2_net_print(s, i, "You were dropped for idling.\n");
-      drop(s, i, "idling");
+    } else if (c.stage == Q2Slot::active) {
+      idle_turn(s, i);
     }
     if (c.stage == Q2Slot::zombie && s.now - c.heard > s.cfg.zombie_time) c = Q2NetClient{};
   }
