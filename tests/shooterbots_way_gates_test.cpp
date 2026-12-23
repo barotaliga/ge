@@ -19,6 +19,7 @@
 #include "bot/brain/entities.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/way_gates.hpp"
+#include "bot/brain/way_parts.hpp"
 #include "check.hpp"
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
@@ -114,6 +115,107 @@ TEST(a_trigger_armed_by_a_monsters_death_wakes_once_it_dies) {
   sb::way_wake_gates(w, s);
   CHECK(w.steps[0].gate.empty());
   CHECK(w.steps[0].left_until < 0);
+}
+
+// ware1's warehouse door (its trigger begins inside the door's box and lies behind it): who stands
+// behind it opens it by touch, who stands before it never does.
+TEST(a_door_whose_trigger_lies_behind_it_is_opened_by_touch_from_that_side_alone) {
+  sb::WayThrough w;
+  sb::WayStep st;
+  st.kind = sb::WayKind::trigger;
+  st.repeats = true;
+  st.doors = {5};
+  st.lo = {-1536, -544, -96};
+  st.hi = {-1408, -448, -72};
+  w.steps.push_back(st);
+  sh::Edict door{};
+  door.absmin = {-1536, -560, -128};
+  door.absmax = {-1408, -528, 0};
+  CHECK(!sb::way_touch_opened(w, door, 5, {-1472, -590, -104}));
+  CHECK(sb::way_touch_opened(w, door, 5, {-1472, -500, -104}));
+  w.steps[0].lo.y = -600;  // and one that reaches out before the door, from both
+  CHECK(sb::way_touch_opened(w, door, 5, {-1472, -590, -104}));
+}
+
+TEST(through_a_door_that_stands_open_he_finishes_what_he_came_through_it_for) {
+  // bunk1's halves with two lifts between them: the button on one side, rooms unseen on the other.
+  // Nodes 0 and 1 west of the door, 2 and 3 east of it.
+  auto r = with_boss();
+  sh::Edict& door = r->sv.edicts[kBoss];
+  door.origin = {0, 0, 120};  // open
+  const sb::BotView s(*r);
+  sb::MapNav nav;
+  nav.graph.nodes.resize(4);
+  for (int32_t n = 0; n < 4; n++) {
+    sb::NavNode& o = nav.graph.nodes[static_cast<size_t>(n)];
+    o.origin = {static_cast<float>(n) * 32, 0, 24};
+    o.first_link = static_cast<int32_t>(nav.graph.links.size());
+    for (const int32_t to : {n - 1, n + 1}) {
+      if (to < 0 || to > 3) continue;
+      sb::NavLink l;
+      l.to = to;
+      l.time_s = 1;
+      if (n + to == 3) l.mover = kBoss;  // between 1 and 2
+      nav.graph.links.push_back(l);
+      o.links++;
+    }
+  }
+  sb::Fighter f;
+  sb::WayThrough w;
+  w.locked = {kBoss};
+  w.locked_at = {{0, 0, 0}};
+  w.locked_back = {3};
+  w.node_door.assign(4, -1);
+  w.seen.assign(4, 1);
+  w.seen[0] = 0;
+  sb::WayStep button;
+  button.kind = sb::WayKind::button;
+  button.node = 3;
+  w.steps.push_back(button);
+  const auto brief = [&](int32_t from, int32_t& look) {
+    sb::way_parts::reach_past(nav.graph, from, w.barred, w.node_door, f.bot.pilot.pilot.set.jumper,
+                              w.search, &w);
+    return sb::way_brief_step(
+        w, f, nav, s, from, 1, [&](int32_t n) { return w.search.reached(n); },
+        [](size_t) { return false; }, look);
+  };
+  int32_t look = -1;
+  CHECK(brief(1, look) == 0 && look == -1);  // the button, only past the open door
+  CHECK(brief(2, look) == 0 && look == -1);  // through: the button still, not back for node 0
+  w.steps[0].done = true;
+  CHECK(brief(2, look) == -1 && look == -1);  // pressed: no haste back for the other side's rooms
+  CHECK(brief(1, look) == -1 && look == -1);  // and walked back through, they are not past a door
+  door.origin = {0, 0, 0};                    // shut: nothing is brief
+  CHECK(brief(1, look) == -1 && look == -1);
+}
+
+// jail1's crushers: a timer that starts on works them. One that waits to be called, or a button
+// beside the timer, leaves the door a gate.
+TEST(a_door_only_a_running_timer_works_is_on_its_clock) {
+  const std::vector<sb::EntityBlock> blocks = blocks_of(R"({
+"classname" "func_timer"
+"target" "t96"
+"spawnflags" "2085"
+}
+{
+"classname" "func_timer"
+"target" "t97"
+}
+{
+"classname" "func_timer"
+"target" "t98"
+"spawnflags" "1"
+}
+{
+"classname" "func_button"
+"target" "t98"
+}
+)");
+  CHECK(sb::way_on_clock(blocks, "t96"));
+  CHECK(!sb::way_on_clock(blocks, "t97"));  // asleep until something calls it
+  CHECK(!sb::way_on_clock(blocks, "t98"));
+  CHECK(!sb::way_on_clock(blocks, "t99"));  // nothing fires it
+  CHECK(!sb::way_on_clock(blocks, nullptr));
 }
 
 TEST(a_button_whose_relays_reach_a_killbox_dooms_and_one_that_opens_a_door_does_not) {

@@ -221,6 +221,8 @@ Q2Arsenal make_q2(gc::Q2Pack pack, bool ours = false) {
                                           per_shot, u.speed, u.aim_dz, u.width, u.range, refire,
                                           u.stream, u.blast, u.curve, u.worth, u.arms));
     out.weapons.back().aim_slot = u.aim_slot;
+    // Its raising frames, the one that finds it up and the one that fires.
+    out.weapons.back().raise_s = 0.1f * static_cast<float>(r.last_activate + 2);
   }
   out.rows = q2_rows(pack);  // its tables are pointed at them where it rests (q2_arsenal)
   BotArsenal& a = out.arsenal;

@@ -47,6 +47,12 @@ constexpr double kRangeKept_s = 2;   // the last foe's range is his weapon's thi
 constexpr double kCloseAsk_s = 0.5;  // a weapon asked for is up by then, s
 constexpr float kLobOn = 3;          // thrown with the view this near the throw's, degrees
 
+// Whether the launcher is in hand for a rocket jump, and (`rjready`) can fire this command: raised,
+// its refire over.
+bool launcher_up(const Fighter& f, const Stats& st, double t);
+// The weapon's rhythm noted this command (`Fighter::ready_at`): after a shot (its ammunition gone
+// down) its refire, after coming to hand its raising. Returns whether a shot was seen to leave it.
+bool weapon_rhythm(Fighter& f, const Stats& st, const BotWeapon& held, double t);
 // (`afterfire`) After the command: the rocket at one just lost, into `cmd`.
 void after_fire(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& st,
                 const BotWeapon* held, double t, ge::shooter::MoveCmd& cmd);

@@ -16,9 +16,11 @@
 #include "check.hpp"
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
+#include "shooter_loop_bench.hpp"
 
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
+namespace lb = ge::test::loop;
 
 namespace {
 
@@ -26,6 +28,14 @@ namespace {
 struct Rules {
   sh::Server sv;
   sh::RulesWorld world;
+  std::vector<std::string> models{""}, sounds{""};
+  std::string map_name = "test";
+};
+
+// The same over a bench's server, whose world has walls.
+struct BenchView {
+  const sh::Server& sv;
+  sh::RulesWorld world{};
   std::vector<std::string> models{""}, sounds{""};
   std::string map_name = "test";
 };
@@ -365,6 +375,74 @@ TEST(a_member_by_a_person_steps_away_unless_a_lift_stands_over_him) {
   lift.absmax.z = -316;
   CHECK(sb::party_give_way(nav, s, 2, people, cmd));
   CHECK(cmd.forward != 0 || cmd.side != 0);
+}
+
+// He steps along (yaw 0: forward is +x, side is -y), the person at (0, 0) and himself 40 east of
+// him.
+sh::MoveCmd gives_way_in(const std::vector<sh::Brush>& halls) {
+  lb::Bench bench;
+  bench.start(halls);
+  sh::Edict& me = bench.ent(1);
+  me.free = false;
+  me.solid = sh::kSolidSlidebox;
+  me.origin = {40, 0, 24};
+  const BenchView view{bench.sv};
+  const sb::MapNav nav;
+  sh::MoveCmd cmd;
+  CHECK(sb::party_give_way(nav, sb::BotView(view), 1, {{0, 0, 24}}, cmd));
+  return cmd;
+}
+
+TEST(a_member_sent_to_wait_by_a_person_waits_beside_a_lift_not_on_it) {
+  auto r = rules_with(2, 4);
+  r->sv.edicts[1].free = false;
+  r->sv.edicts[1].origin = {1000, 0, 24};
+  sb::MapNav nav;
+  sb::NavNode on;  // on the lift, the nearest to where he would wait
+  on.origin = {160, 0, 24};
+  on.mover = 3;
+  sb::NavNode beside;
+  beside.origin = {160, 96, 24};
+  sb::NavNode below;  // nearer than that one, a floor down
+  below.origin = {160, 32, -200};
+  nav.graph.nodes = {on, beside, below};
+  nav.graph.cols = nav.graph.rows = 1;  // one cell holds them all
+  nav.graph.set.spacing = 1024;
+  nav.graph.lo = {-512, -512, -256};
+  nav.graph.col_first = {0};
+  nav.graph.col_n = {3};
+  sb::NavMover lift;
+  lift.ent = 3;
+  static const sh::BrushModel kModel{};
+  lift.model = &kModel;
+  nav.graph.movers.push_back(lift);
+  sb::PartyOptions opt;
+  opt.leash = 512;
+  opt.humans = {{0, 0, 24}};
+  sb::Fighter f;
+  f.objective = -1;
+  CHECK(sb::party_stay(f, nav, sb::BotView(*r), 1, opt));
+  CHECK(f.objective == 1);
+  nav.graph.movers.clear();  // no lift: there
+  f.objective = -1;
+  CHECK(sb::party_stay(f, nav, sb::BotView(*r), 1, opt));
+  CHECK(f.objective == 0);
+}
+
+TEST(a_member_with_a_wall_or_a_drop_behind_him_steps_to_the_open_side) {
+  const sh::Brush floor = lb::box({-512, -512, -64}, {512, 512, 0});
+  const sh::Brush wall = lb::box({60, -512, 0}, {128, 512, 128});  // behind him, across his step
+  const sh::Brush left = lb::box({-512, 20, 0}, {60, 128, 128});   // and along his left
+  const sh::MoveCmd open = gives_way_in({floor});
+  CHECK(open.forward > 300 && open.side == 0);  // nothing in the way: straight away from him
+  const sh::MoveCmd walled = gives_way_in({floor, wall, left});
+  CHECK(walled.forward < 100 && walled.side > 300);  // the right is the one way open
+  const sh::MoveCmd brink = gives_way_in({lb::box({-512, -512, -64}, {60, 512, 0}), left});
+  CHECK(brink.forward < 100 && brink.side > 300);  // no floor behind him: the same
+  // Shut in all round, he presses on away from him as before.
+  const sh::Brush right = lb::box({-512, -128, 0}, {60, -20, 128});
+  const sh::MoveCmd shut = gives_way_in({floor, wall, left, right});
+  CHECK(shut.forward > 300 && shut.side == 0);
 }
 
 TEST(a_member_waiting_in_the_field_of_a_door_he_holds_open_steps_out_of_it) {

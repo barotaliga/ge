@@ -62,11 +62,13 @@
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/gpu_se_client.hpp"
+#include "shooters_edge/labs/lent_sample.hpp"
 #include "shooters_edge/labs/staged.hpp"
 #include "shooters_edge/labs/view_spans.hpp"
 #include "shooters_edge/labs/warp_film.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/profiles/lent_remix.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/client/q1_campaign.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
@@ -352,6 +354,15 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     // (`sv_wear`).
     if (lab.arg("remix-items") == "1") {
       remix.worn = shooters_edge::profiles::remix_arsenal(played, state.other);
+      if (remix.worn == nullptr) remix.worn = cl::lent_arsenal(played, state.other);
+      // A game whose module lends nothing yet: its models and sounds on our sample's numbers.
+      static std::unique_ptr<shooters_edge::profiles::LentRemix> sample;
+      if (const auto* at = shooters_edge::profiles::lent_places(played, state.other);
+          at != nullptr && remix.worn == nullptr) {
+        sample = shooters_edge::profiles::lent_remix(*at, shooters_edge::labs::kLentSample);
+        remix.worn = &sample->row;
+        lab.note(state.other + "'s module lends nothing: labs/lent_sample.hpp's numbers instead");
+      }
       remix.looks = shooters_edge::profiles::remix_looks(played, state.other);
       remix.arms = shooters_edge::profiles::remix_arms(played, state.other);  // weapons alone
       lo.arsenal = cl::worn_lines(remix, lo.arsenal);

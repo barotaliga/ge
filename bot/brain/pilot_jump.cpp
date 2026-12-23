@@ -478,6 +478,9 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     const float d = across(s.origin, S);
     // A standing flip: turned round on the spot, then the back key with the jump.
     const float up = heading(dir.x, dir.y) + (flip ? 180 : 0);
+    // Straight up, there is no far side of its foot to be past: he stands on it (hangar2's flip up
+    // a fan's shaft was got ready for 52 units beside it for eight minutes).
+    const bool straight_up = across(S, T) < 1;
     // Well past it as from short of it (fact1's crusher shelf: pulled off its foot by a fight, he
     // flipped into the wall beside it for the rest of the map).
     if (d > p.set.arrive && (along < 0 || d > kPastFoot)) {
@@ -497,7 +500,7 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
     // Up into an updraft: from a stand (a step's way on and the draft takes him by its side, where
     // e3m5's tube top held him under its lip).
     const float to_s = across(s.origin, S);
-    if (still && (speed > kStillJump || to_s > kStillAt)) {
+    if ((still || straight_up) && (speed > kStillJump || to_s > kStillAt)) {
       // Held to its foot (the run in carries him on past it): the keys ask for the velocity that
       // closes on it in a quarter second, so the way on is braked rather than circled.
       const float gain = 4;
@@ -509,7 +512,7 @@ bool approach_jump_in(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, 
       const double rs = static_cast<double>(heading(wx, wy) - p.yaw) * (core::kPi / 180);
       w.forward = static_cast<float>(core::libm::cos(rs)) * k;
       w.side = static_cast<float>(-core::libm::sin(rs)) * k;
-      because = "stopping under an updraft";
+      because = still ? "stopping under an updraft" : "to the foot of a jump straight up";
       return false;
     }
     const float off = wrap(p.yaw - up);
