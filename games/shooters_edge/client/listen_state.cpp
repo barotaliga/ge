@@ -105,6 +105,8 @@ void missiles_of(const Listen& l, std::vector<Missile>& out) {
   // monster's alike).
   if (l.rules == nullptr || !*l.rules) return;
   const std::vector<sv::WorldEntity>& rows = (*l.rules)->world.entities;
+  const bool q2_arms = game_fires_q2_arms(l) || listen_q2_arms(l);
+  const ClientModule* arms = game_fires_q2_arms(l) ? listen_module(l) : client_module("q2");
   for (size_t e = 0; e < rows.size(); e++) {
     const sv::WorldEntity& r = rows[e];
     if (r.free) continue;
@@ -124,7 +126,12 @@ void missiles_of(const Listen& l, std::vector<Missile>& out) {
     o.grenade = r.shot == sv::WorldShot::grenade;
     o.bolt = r.shot == sv::WorldShot::bolt;
     o.bfg = r.shot == sv::WorldShot::ball;
-    o.streak = o.bolt && (r.effects & 8) != 0 && (game_fires_q2_arms(l) || listen_q2_arms(l));
+    const bool q2_bolt = o.bolt && q2_arms;
+    o.streak = q2_bolt && (r.effects & 8) != 0;
+    // The bolt's colour by its effect bits, read by the module whose arms threw it.
+    if (Missile as_sent; q2_bolt && arms != nullptr && arms->effects_missile != nullptr &&
+                         arms->effects_missile(r.effects, as_sent))
+      o.tint = as_sent.tint;
     out.push_back(o);
   }
 }

@@ -1,12 +1,16 @@
 // A map's place names (locs.hpp): the `.loc` text read, its macros expanded, the nearest named.
 //
 // ge:summary A map's place names: the .loc lines parsed, the macros, the nearest point
+// ge:keywords map_places marked-area
 // ge:keywords parse_locs expand_loc_name nearest_loc loc_name_at eighths
 // ge:skill classic shooter bots
 // ge:test tests/classic_locs_test.cpp
 #include "shooters_edge/classic/locs.hpp"
 
+#include "brush/map.hpp"
+
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -136,6 +140,39 @@ std::vector<std::string> recorded_loc_lines(const Locs& locs) {
 bool read_recorded_loc(std::string_view line, Locs& out) {
   if (line.substr(0, kRecordedLoc.size()) != kRecordedLoc) return false;
   return parse_locs(line.substr(kRecordedLoc.size()), out) > 0;
+}
+
+int map_places(const brush::Map& map, Locs& out) {
+  const auto vec = [](const std::string& text, std::array<float, 3>& v) {
+    return std::sscanf(text.c_str(), "%f %f %f", &v[0], &v[1], &v[2]) == 3;
+  };
+  int found = 0;
+  for (const brush::Entity& e : map.entities) {
+    const std::string& name = e.get("_place");
+    if (name.empty()) continue;
+    std::array<float, 3> lo{}, hi{}, at{};
+    const bool placed = vec(e.get("origin"), at);
+    bool box = vec(e.get("_place_mins"), lo) && vec(e.get("_place_maxs"), hi);
+    const std::string& model = e.get("model");
+    if (!box && model.size() > 1 && model[0] == '*') {
+      const size_t m = std::strtoul(model.c_str() + 1, nullptr, 10);
+      if (m > 0 && m < map.models.size()) {
+        box = true;
+        for (size_t k = 0; k < 3; k++) {
+          lo[k] = map.models[m].mins[k] + at[k];
+          hi[k] = map.models[m].maxs[k] + at[k];
+        }
+      }
+    }
+    if (box)
+      out.areas.push_back({name, {lo[0], lo[1], lo[2]}, {hi[0], hi[1], hi[2]}});
+    else if (placed)
+      out.points.push_back({name, {at[0], at[1], at[2]}, name});
+    else
+      continue;
+    found++;
+  }
+  return found;
 }
 
 }  // namespace ge::classic

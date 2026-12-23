@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -376,6 +377,28 @@ TEST(a_lava_a_map_raises_and_drains_is_a_pool_that_goes_with_its_model) {
   ba::move_liquids(draw, liquids, world, rows);
   CHECK(liquids.bodies[0].hidden);
   CHECK(near(liquids.bodies[0].floor, p.level - 2.5));  // the same place again moves nothing
+}
+
+TEST(a_liquid_painted_on_a_floor_the_player_stands_on_is_a_pool) {
+  // Quake III's q3dm8: its floor's lava channels are the tops of plain solid brushes, and with
+  // neither a pool nor a painted face they were not there at all.
+  const ba::Scene s = lava_floor_scene(false);
+  CHECK(s.liquids.size() == 1);
+  if (s.liquids.empty()) return;
+  CHECK(s.liquids[0].kind == ba::kLava && s.liquids[0].model == 0);
+}
+
+TEST(a_shallow_water_of_a_clear_look_holds_silt_and_a_deep_one_none) {
+  const ba::LiquidRows rows = ba::rows_of(br::Family::v46);
+  const ge::water::Constituents* clear = ge::water::find_look(rows.water_look);
+  const auto held = [&](double deep) { return ba::thin_water(rows.water_look, deep, rows); };
+  const auto hand = held(0.1), knee = held(0.4);
+  CHECK(hand && knee && clear);
+  if (!hand || !knee || !clear) return;
+  CHECK(hand->sediment > knee->sediment && knee->sediment > clear->sediment);
+  CHECK(!held(1.6) && !held(0));
+  // Version 29's own look is murky enough: no depth changes it.
+  CHECK(!ba::thin_water(rows.water_look, 0.1, ba::rows_of(br::Family::v29)));
 }
 
 TEST(a_game_that_paints_its_water_gives_it_a_share_of_the_beds_light) {

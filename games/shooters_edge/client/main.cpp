@@ -127,6 +127,7 @@
 #include "shooters_edge/client/install_configs.hpp"
 #include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/join_greeting.hpp"
 #include "shooters_edge/client/late_start.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/listen_sound.hpp"
@@ -558,7 +559,7 @@ int run_main(int argc, char** argv) {
   // world is made at the surface's format (the side's frame is RGBA8, RGBA16Float for HDR).
   late.side = cl::open_side_present(*device, *window, win.side_present, picture.classic, win.hdr,
                                     pacing.in_force().latency == 1, surface);
-  // vid_framegen: MetalFX's frames made between the drawn ones, before any world is made (every
+  // vid_framegen: frames made between the drawn ones, before any world is made (every
   // world's last passes then write the interpolator's RGBA8, window_frame_gen.hpp).
   late.frame_gen = cl::open_frame_gen(*device, win.frame_gen, picture.classic, late.side != nullptr,
                                       surface.hdr(), surface.format());
@@ -604,7 +605,8 @@ int run_main(int argc, char** argv) {
     out::error("shooters_edge: the title did not load: " + error + "; see docs/rendering.md");
     return 1;
   }
-  cl::MapLoad loader;  // the next world made behind the window
+  cl::MapLoad loader;     // the next world made behind the window
+  cl::MapLoad demo_load;  // a demo's or a joined server's
   // The title with the spinner in its corner: the first frame, and a map's frames with no world.
   // The title's night with the menu over it; `lobby` puts the lobby's screen between them.
   const auto title_frame = [&](double t, double dt, std::string_view caption, double since,
@@ -621,7 +623,13 @@ int run_main(int argc, char** argv) {
     con_view.frame(dt);
     cl::draw_console_shown(gpu_debug.shot.hiding(), overlay, con_view, con_look, t);
     cl::draw_download_box(overlay, game_menu.art(), remote.coming, picture.classic, w, h);
-    cl::draw_title_loading(overlay, loader, game_cvars.screens, caption, t - since, t, w, h);
+    // A joined server's level: its name and greeting when asked for (scr_greeting).
+    const bool joins = remote.active && cl::busy(demo_load);
+    const cl::JoinGreeting greeting =
+        joins ? cl::joined_greeting(remote.demo.state, remote.server_name) : cl::JoinGreeting{};
+    cl::draw_title_loading(overlay, joins ? demo_load : loader, game_cvars.screens, caption,
+                           t - since, t, w, h,
+                           joins && game_cvars.screen_2d.greeting ? &greeting : nullptr);
     const wgpu::TextureView target = acquire_frame();
     if (!target) return;
     cl::draw_world(*device, *title, cl::title_view(t), {}, nullptr, dt, overlay, target);
@@ -764,7 +772,6 @@ int run_main(int argc, char** argv) {
   const auto window_at = [&](double t) { return main_window::window_at(*stages, t); };
   // The world drawn again for `map` and `load`'s models, through `from` (a demo's folder): `now`
   // before the next frame, else read on a thread and built a step a frame (`keep`: the old drawn).
-  cl::MapLoad demo_load;
   const auto rebuild_world = [&](const cl::LoadedMap& map, const cl::ModelLoad& load,
                                  const cl::SearchPath& from, bool now, bool keep = false) {
     return main_window::rebuild_world(*stages, map, load, from, now, keep);

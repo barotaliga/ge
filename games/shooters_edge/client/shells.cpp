@@ -84,7 +84,6 @@ void case_port(const Ejection& e, const double at[3], const double fwd[3], const
 
 void throw_case(Cases& c, const Ejection& e, const double port[3], const double fwd[3],
                 const double up_in[3], const double carry[3], double now_s) {
-  if (c.pool.pieces.empty()) c.pool = gd::make_debris_pool(kCases, ge::classic::casing_shapes());
   ge::core::Rng rng = ge::core::make_rng(c.seed);
   c.seed = c.seed * 1664525u + 1013904223u;
   // The gun's top square to its way.
@@ -103,18 +102,24 @@ void throw_case(Cases& c, const Ejection& e, const double port[3], const double 
   const double r = e.right_mps * ge::core::range(rng, 0.8, 1.2);
   const double u = e.up_mps * ge::core::range(rng, 0.7, 1.3);
   const double b = e.back_mps * ge::core::range(rng, 0.6, 1.4);
-  gd::DebrisThrow t;
-  t.at = {port[0], port[1], port[2]};
-  t.vel = {right[0] * r + up[0] * u - fwd[0] * b + carry[0],
-           right[1] * r + up[1] * u - fwd[1] * b + carry[1],
-           right[2] * r + up[2] * u - fwd[2] * b + carry[2]};
-  t.turn = gd::turn_of_axes({fwd[0], fwd[1], fwd[2]}, {up[0], up[1], up[2]});
-  // Turning end over end about its top and rolling a little: a case flicked out sideways.
-  t.spin = {ge::core::range(rng, -8, 8),
-            ge::core::range(rng, 12, 30) * (ge::core::chance(rng, 0.5) ? 1 : -1),
-            ge::core::range(rng, -6, 6)};
-  t.kind = static_cast<uint16_t>(e.casing);
-  gd::throw_debris(c.pool, t, now_s);
+  // Flicked out sideways: end over end about the gun's top, and tipping a little.
+  const double over = ge::core::range(rng, 12, 30) * (ge::core::chance(rng, 0.5) ? 1 : -1);
+  const double tip = ge::core::range(rng, -6, 6);
+  const ge::classic::CasingSize size = ge::classic::casing_size(e.casing);
+  ThrownCase out;
+  out.casing = e.casing;
+  ge::render::CasingThrow& t = out.flight;
+  for (int k = 0; k < 3; ++k) {
+    t.at[k] = port[k];
+    t.vel[k] = right[k] * r + up[k] * u - fwd[k] * b + carry[k];
+    t.way[k] = fwd[k];
+    t.spin[k] = up[k] * over + right[k] * tip;
+  }
+  t.born_s = now_s;
+  t.life_s = kCaseLieS;
+  t.scale = float(size.length_u * ge::brush::kUnitM);  // over the look's length: fly_cases
+  t.seed = c.seed;
+  c.thrown.push_back(out);
 }
 
 void owe_cases(Cases& c, const Ejection& e, const double port[3], const double fwd[3],
@@ -129,7 +134,7 @@ void owe_cases(Cases& c, const Ejection& e, const double port[3], const double f
       d.fwd[k] = fwd[k];
       d.up[k] = up[k];
     }
-    if (c.due.size() < kCases) c.due.push_back(d);
+    if (c.due.size() < kCasesOwed) c.due.push_back(d);
   }
 }
 

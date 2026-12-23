@@ -18,6 +18,7 @@
 #include "brush/md4.hpp"
 #include "brush/own_threads.hpp"
 #include "brush/read.hpp"
+#include "gen3/bot_walls.hpp"
 #include "gen3/botmap_areas.hpp"
 #include "gen3/botmap_space.hpp"
 #include "gen3/botmap_ways.hpp"
@@ -88,6 +89,7 @@ std::string botmap_key(std::string_view name, int32_t checksum, const BotSetting
       recipe += s.name + " " + s.text + "\n";
   recipe += "blast " + std::to_string(gear.blast) + "\n";
   if (settings.body != nullptr) recipe += "body " + std::string(settings.body->id) + "\n";
+  if (settings.walls != nullptr) recipe += "walls " + std::string(settings.walls->id) + "\n";
   return "botmaps/" + std::string(name) + "-" + hex(static_cast<uint32_t>(checksum)) + "-" +
          hex(ge::brush::md4_word(bytes_of(recipe))) + ".aas";
 }
@@ -111,7 +113,9 @@ bool botmap_build(const br::Map& map, int32_t checksum, const BotSettings& setti
   Aas built;
   {  // the space is by far the most of the memory, and only the areas are made from it
     BotSpace space;
-    if (!botmap_space(map, space, error, settings.body, part(0, kSpaceEnd), threads)) return false;
+    if (!botmap_space(map, space, error, settings.body, part(0, kSpaceEnd), threads,
+                      settings.walls))
+      return false;
     BotAreas areas;
     if (!botmap_areas(space, checksum, areas, error, part(kSpaceEnd, kAreasEnd))) return false;
     if (!aas_read(aas_bytes(areas.aas), built, error)) return false;

@@ -56,7 +56,7 @@
 // ge:keywords arcs fill_hud add_cvars layout elements viewsize wgroup weapon-group hud_wgroup
 // ge:keywords frag-feed fragfeed hud_fragfeed told_frag team-overlay hud_team team_rows set_roster
 // ge:keywords overlay-column sbar_column hud_team_self sbar-opacity keep_overlays_only watching
-// ge:keywords hud_watching hud_teamscores teamscores
+// ge:keywords hud_watching hud_teamscores teamscores place-line hud_place where-am-i
 // ge:skill ui console
 // ge:test tests/shooters_edge_hud_test.cpp
 #pragma once
@@ -128,6 +128,7 @@ struct Hud {
   // could be read two ways.
   std::array<std::string, ge::shooter::kTeamSlots> names, teams;
   int me = -1;
+  std::string killed_by;  // who killed the viewer in the last line that said so, until it is read
   bool teamplay = false;
   // The window prints the centre message itself, in the console's letters and size (the classic
   // look, as the classic games printed it: client/screen_2d.hpp's `draw_classic_centre`); the
@@ -146,7 +147,8 @@ struct Hud {
   // the client's words each frame ("": none). `hud_element watching show`, `hud_element teamscores
   // show`.
   std::string watching, teamscores;
-  int32_t team_self = 1;                          // hud_team_self: the viewer's own row too
+  std::string place;      // where the viewer stands, in words ("": no name for it); the client's
+  int32_t team_self = 1;  // hud_team_self: the viewer's own row too
   std::vector<ge::shooter::FragIcon> frag_icons;  // the art's guns by weapon word (fill_hud)
   ge::hud::Feed* chat = nullptr;      // the chat lines on screen (scr_chathud), the client's
   ge::hud::ReadoutSettings readouts;  // scr_showspeed, scr_clock (the top-right corner)
@@ -205,6 +207,8 @@ void keep_overlays_only(Hud& hud);
 //     the team lines the server sends). `hud_team_self 0` leaves the viewer's own row out.
 // Both are placed, sized, faded and hidden by their `hud_fragfeed_*` and `hud_team_*` settings
 // like every element; their columns follow the side of the screen they are anchored on.
+// `place` (bottom centre, off until asked for) names the place the viewer stands in, by the map's
+// own names: "You are in the vault" in an area the map marks, "You are near ra" by its points.
 // `watching` and `teamscores` are a watcher's two lines over the middle of the status bar: whose
 // eyes with their frags, and the teams' frags; each on until `hud_<id>_show 0`.
 
@@ -222,6 +226,9 @@ bool told_frag(Hud& hud, std::string_view line, double t);
 // Whether the player has the team overlay on (`hud_element team show`): the client fills
 // `team_rows` only then.
 bool team_overlay_on(const Hud& hud);
+// The same for the line that names the place the viewer stands in (`hud_element place show`): the
+// client writes `Hud::place` only then.
+bool place_line_on(const Hud& hud);
 // The chat lines placed by pixels of a game's own 2D drawing (Quake II's scr_chathud_x and _y),
 // `scale` screen px each, on frame `f`: `x` from the left; `y` the lines' top from the top, or
 // when negative their foot up from the bottom. Returns the player's place (hud_chat_*) it

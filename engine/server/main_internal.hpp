@@ -83,6 +83,13 @@ extern thread_local std::string g_tag;
 // hand each whole line here (true for an error) instead of writing it to the terminal.
 extern thread_local std::function<void(std::string_view line, bool error)>* g_lines;
 
+// STOPPED BY A SIGNAL: from the first call on, the first interrupt, terminate or hang-up signal the
+// process gets is kept for its servers (`stop_asked`), each of which then ends as `quit` ends it:
+// the players told, the recordings finished. A second one ends the process at once. A signal
+// ignored when the process started stays ignored.
+void stop_signals();
+bool stop_asked();
+
 // Whether the process's input is a terminal in the foreground.
 bool terminal_ours();
 // The one reader of the terminal, started on the first call.

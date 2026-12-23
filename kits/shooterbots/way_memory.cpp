@@ -72,12 +72,17 @@ int32_t WayMemory::in_column(float x, float y, int32_t after) const {
 }
 
 int32_t WayMemory::settle(Vec3f at, uint16_t marks) {
-  const float up = (marks & kWayWet) != 0 ? kWaySameWet : kWaySameUp;
+  const bool wet = (marks & kWayWet) != 0;
+  const bool exact = wet && (marks & kWayTight) != 0;
+  const float up = exact ? kWaySameTight : wet ? kWaySameWet : kWaySameUp;
+  const float off = exact ? kWaySameTight : kWaySame;
   for (int32_t i = in_column(at.x, at.y); i >= 0; i = place(i).beside) {
     const WayPlace& p = place(i);
-    if (std::fabs(p.at.x - at.x) <= kWaySame && std::fabs(p.at.y - at.y) <= kWaySame &&
-        std::fabs(p.at.z - at.z) <= up && p.is(kWayWet) == ((marks & kWayWet) != 0))
-      return i;
+    if (std::fabs(p.at.x - at.x) > off || std::fabs(p.at.y - at.y) > off ||
+        std::fabs(p.at.z - at.z) > up || p.is(kWayWet) != wet)
+      continue;
+    if (exact) places_[static_cast<size_t>(i)].marks |= kWayTight;
+    return i;
   }
   if (columns_used_ * 2 >= columns_.size()) grow();
   int32_t i = static_cast<int32_t>(places_.size());

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "console/cvar.hpp"
+#include "console/words.hpp"
 
 namespace ge::console {
 
@@ -211,7 +212,10 @@ void Cvars::set_scope(std::string_view scope) {
   for (auto& c : all_) {
     if (c->scoped.empty()) continue;
     const auto it = c->scoped.find(scope_);
-    const std::string& want = it != c->scoped.end() ? it->second : c->common;
+    // One set before its game loaded may be a word this game's list lacks: the common one then.
+    std::string listed;
+    const bool own = it != c->scoped.end() && takes_word(*c, it->second, listed);
+    const std::string& want = own ? listed : c->common;
     if (want == c->value) continue;
     store(*c, want);
     c->below = c->value;
@@ -223,6 +227,11 @@ SetResult Cvars::set_scoped(std::string_view scope, std::string_view name, std::
   Cvar* c = find(name);
   if (c == nullptr) return SetResult::unknown;
   const std::string key = lower(scope);
+  std::string word;
+  if (key == scope_ && source == Source::local && !takes_word(*c, value, word)) {
+    c->unlisted = std::string(value);
+    return SetResult::unlisted;
+  }
   if (c->scoped.empty()) c->common = c->value;
   c->scoped[key] = std::string(value);
   if (key != scope_) return SetResult::changed;  // kept for when that game loads

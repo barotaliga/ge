@@ -156,7 +156,10 @@ TEST(hud_style_picks_a_look_and_only_its_elements_show) {
   con.execute("hud_style compact");
   se::fill_hud(hud, armed(), art());
   CHECK(!content(hud, "sbar").on && !content(hud, "health").on && content(hud, "ring_health").on);
-  con.execute("hud_style nonsense");  // an unknown word is the shell's own look
+  con.execute("hud_style nonsense");  // a word it doesn't list is refused: compact stands
+  se::fill_hud(hud, armed(), art());
+  CHECK(!content(hud, "health").on && content(hud, "ring_health").on);
+  con.cvars().set("hud_style", "nonsense", ge::console::Source::code);  // unknown: the shell's own
   se::fill_hud(hud, armed(), art());
   CHECK(!content(hud, "sbar").on && content(hud, "health").on);
   con.execute("hud_style arena");

@@ -127,6 +127,7 @@ int reckoning_toggle(const Q2Server& s, int slot, int w, std::string& refused) {
 
 void fight_took(Q2Server& s, int slot, int item, int before) {
   stats_item(s, slot, item);
+  if (s.match_log.on) q2_logged(s, gc::log_item(slot, kSqItems[item].classname));
   Q2Player& p = s.players[slot];
   if (p.body.worn != SqArsenal::own) {  // another game's weapons worn: the one the item gives
     const SqWornTake t = sq_worn_take(p.body.worn, item);

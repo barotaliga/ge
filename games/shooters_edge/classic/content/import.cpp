@@ -175,8 +175,6 @@ std::string fingerprint(const Tree& tree) {
   return assets::sha256_hex(std::span(reinterpret_cast<const uint8_t*>(all.data()), all.size()));
 }
 
-constexpr const char* kTakenFile = "taken.txt";
-
 // The taken file of a take-in: `taken.txt` when the source held the base game, else
 // `taken-<pack folders>.txt`, so taking a pack in alone never sets the base game's claim aside.
 std::string taken_name(const std::vector<const classic::content::MissionPack*>& packs, bool base) {
@@ -202,6 +200,7 @@ bool taken_before(const fs::path& dir, const std::string& print, bool music,
     if (!in || !std::getline(in, line) || line != "taken 3") continue;
     bool print_ok = false, music_ok = !music, any = false, files_ok = true;
     bool stems_ok = game.more_stems.empty();
+    bool loose_ok = game.loose_files.empty();
     std::vector<const classic::content::MissionPack*> found;
     bool held_base = true;
     while (files_ok && std::getline(in, line)) {
@@ -211,6 +210,8 @@ bool taken_before(const fs::path& dir, const std::string& print, bool music,
         music_ok = music_ok || line.substr(6) == "1";
       } else if (line.starts_with("stems ")) {
         stems_ok = line == stems_line(game);
+      } else if (line.starts_with("loose ")) {
+        loose_ok = line == loose_line(game);
       } else if (line.starts_with("base ")) {
         held_base = line.substr(5) == "1";
       } else if (line.starts_with("pack ")) {
@@ -227,7 +228,8 @@ bool taken_before(const fs::path& dir, const std::string& print, bool music,
         any = true;
       }
     }
-    if (print_ok && music_ok && stems_ok && any && files_ok) {
+    // A take-in of packs alone holds none of the base game's loose files.
+    if (print_ok && music_ok && stems_ok && (loose_ok || !held_base) && any && files_ok) {
       *packs = found;
       *base = held_base;
       return true;
@@ -245,6 +247,7 @@ void write_taken(const fs::path& dir, const std::string& from, const std::string
                      "\nfingerprint " + print + "\nmusic " + (music ? "1" : "0") + "\nbase " +
                      (r.base ? "1" : "0") + "\n";
   if (const std::string stems = stems_line(*r.game); !stems.empty()) text += stems + "\n";
+  if (const std::string loose = loose_line(*r.game); r.base && !loose.empty()) text += loose + "\n";
   for (const classic::content::MissionPack* m : r.packs)
     text += "pack " + std::string(m->folder) + "\n";
   std::vector<std::string> files = r.copied;
@@ -349,10 +352,11 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   struct Root {
     std::string at, name;
     bool archives;
+    bool base = false;  // the base folder: the game's loose files are taken from it
   };
   std::vector<Root> roots;
   if (out->base) {
-    roots.push_back({lp + lower(game->base_dir) + "/", std::string(game->base_dir), true});
+    roots.push_back({lp + lower(game->base_dir) + "/", std::string(game->base_dir), true, true});
     if (!game->multiplayer_dir.empty())
       roots.push_back(
           {lp + lower(game->multiplayer_dir) + "/", std::string(game->multiplayer_dir), true});
@@ -396,8 +400,9 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
       if (!l.starts_with(root.at)) continue;
       const std::string rest = l.substr(root.at.size());
       const size_t slash = rest.find('/');
-      const bool keep = slash == std::string::npos ? root.archives && numbered_pack(*game, rest)
-                                                   : content_folder(rest.substr(0, slash));
+      const bool keep = (slash == std::string::npos ? root.archives && numbered_pack(*game, rest)
+                                                    : content_folder(rest.substr(0, slash))) ||
+                        (root.base && loose_file(*game, rest));
       if (!keep) continue;
       picks.push_back({root.name + "/" + rest, &f,
                        out->base && root.at == roots[0].at && ext_of(rest) == ".pak"});

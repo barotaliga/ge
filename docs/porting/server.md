@@ -117,6 +117,10 @@ whose map checksum differs from the server's own file's is told and dropped. On 
 with cheats the operator's `god <id>` and `give <id> <item> <count>` reach the player, and the
 rules take `sv_cheats` with it. `fraglogfile` writes the frag lines to `frag_<n>.log` and the
 out-of-band `log` query answers with the last ten-minute buffer of them (`q1/net/qw_fraglog.hpp`).
+The match told whole, for programs that keep statistics, is `classic/match_log.hpp`: a builder for
+each line, stamped with the match's clock, and `kits/gen3/match_log.hpp` puts them in the file.
+Quake III Arena writes it under `g_log`, Quake II under `sv_matchlog NAME` and `sv_matchlog_sync`
+(off until named); a game that joins them builds its lines there and picks its own names.
 Every dedicated server runs the lines typed on its own terminal in the foreground
 (`engine/server/main.cpp`). A player dropped (not timed out) keeps a goodbye list by his address
 for `zombietime` seconds, his packets answered with the disconnect and his slot shown as ZOMBIE in

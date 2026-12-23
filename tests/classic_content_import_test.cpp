@@ -703,6 +703,55 @@ TEST(import_takes_every_pack_of_a_game_whose_programs_each_have_their_own) {
   CHECK(content::import_game(src.string(), data.string(), &r, &error) && !r.unchanged);
 }
 
+TEST(import_takes_the_loose_files_a_games_row_names) {
+  const fs::path src = fresh("loose"), data = fresh("loose_data");
+  const std::vector<uint8_t> zip = vfs::write_stored_zip({{"maps/a.bsp", {1, 2, 3}}});
+  const std::vector<uint8_t> words = {'h', 'e', 'j'};
+  save(src / "Wolf/Main/pak0.pk3", zip);
+  save(src / "Wolf/Main/Scripts/Translation.cfg", words);
+  save(src / "Wolf/Main/scripts/mine.shader", {'x'});       // the player's own
+  save(src / "Wolf/other/scripts/translation.cfg", {'y'});  // a mod's
+  save(src / "Wolf/Main/wolfconfig.cfg", {'z'});
+  content::ImportReport r;
+  std::string error;
+  CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
+  const fs::path game = data / "rtcw", kept = game / "main/scripts/translation.cfg";
+  CHECK(r.copied.size() == 2 && r.copied[1] == "main/scripts/translation.cfg");
+  CHECK(fs::exists(kept) && fs::file_size(kept) == words.size());
+  CHECK(!fs::exists(game / "main/scripts/mine.shader") && !fs::exists(game / "other"));
+  CHECK(!fs::exists(game / "main/wolfconfig.cfg"));
+  CHECK(content::import_game(src.string(), data.string(), &r, &error) && r.unchanged);
+  CHECK(content::take_loose_files(game.string()).empty());
+
+  // Taken in by a program that left it behind: no `loose` line, no file.
+  const auto as_before = [&] {
+    std::ifstream in(game / "taken.txt");
+    std::string text;
+    for (std::string line; std::getline(in, line);)
+      if (!line.starts_with("loose ") && line.find("translation") == std::string::npos)
+        text += line + "\n";
+    in.close();
+    std::ofstream(game / "taken.txt") << text;
+    fs::remove(kept);
+  };
+  // The source pointed at again is taken in again.
+  as_before();
+  CHECK(content::import_game(src.string(), data.string(), &r, &error) && !r.unchanged);
+  CHECK(r.copied.size() == 1 && r.same.size() == 1 && fs::exists(kept));
+  // The copy opened picks the file up from where it was taken, once.
+  as_before();
+  const std::vector<std::string> got = content::take_loose_files(game.string());
+  CHECK(got.size() == 1 && got[0] == "main/scripts/translation.cfg" && fs::exists(kept));
+  CHECK(content::take_loose_files(game.string()).empty());
+  CHECK(content::import_game(src.string(), data.string(), &r, &error) && r.unchanged);
+  // With the source gone the copy is left as it is, to be asked again.
+  as_before();
+  fs::rename(src, src.string() + "_away");
+  CHECK(content::take_loose_files(game.string()).empty() && !fs::exists(kept));
+  fs::rename(src.string() + "_away", src);
+  CHECK(content::take_loose_files(game.string()).size() == 1);
+}
+
 TEST(import_takes_quake_iiis_team_arena_in_beside_it) {
   // Quake III Arena's mission pack: a folder of zips beside `baseq3`, its first `pak0.pk3`.
   const fs::path src = fresh("q3ta"), data = fresh("q3ta_data");

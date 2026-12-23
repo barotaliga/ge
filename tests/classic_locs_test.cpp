@@ -1,10 +1,12 @@
 // A MAP'S PLACE NAMES: a `.loc` text read into points (eighths of a unit, both line ends, bad
 // lines skipped), the macros expanded (longest key first, the separator a dash, an unknown key
-// kept), and a point named by its nearest place.
+// kept), and a point named by its nearest place, or by the smallest area a map marks round it.
 //
 // ge:summary Tests: the .loc format read, its macros expanded and the nearest place named
+// ge:keywords test map_places place_here marked-area
 // ge:keywords test loc locations parse_locs expand_loc_name loc_name_at macro
 // ge:skill classic testing
+#include "brush/map.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/locs.hpp"
 
@@ -146,4 +148,52 @@ TEST(pruning_keeps_only_the_points_a_spot_needs) {
     CHECK(ge::classic::loc_name_at(reach, spots[i], 150) == (spots[i].x <= 550 ? "a" : ""));
   CHECK_MSG(reach.points.size() >= 2 && reach.points.size() < 6,
             std::to_string(reach.points.size()));
+}
+
+// A map's entities mark places: a box by its two corners, a brush model's own box, or a point; the
+// smallest box round a player names him, then the nearest point.
+TEST(a_map_marks_its_places_by_its_entities) {
+  ge::brush::Map m;
+  m.models.resize(2);
+  m.models[1].mins[0] = 90, m.models[1].maxs[0] = 110;
+  m.models[1].mins[1] = -10, m.models[1].maxs[1] = 10;
+  m.models[1].mins[2] = 0, m.models[1].maxs[2] = 64;
+  m.entities.push_back({{{"classname", "worldspawn"}}});
+  m.entities.push_back({{{"classname", "info_null"},
+                         {"_place", "the hall"},
+                         {"_place_mins", "0 -128 0"},
+                         {"_place_maxs", "256 128 128"}}});
+  m.entities.push_back({{{"classname", "func_wall"}, {"model", "*1"}, {"_place", "the vault"}}});
+  m.entities.push_back({{{"classname", "info_null"}, {"origin", "900 0 24"}, {"_place", "ra"}}});
+  m.entities.push_back({{{"classname", "info_null"}, {"_place", "nowhere"}}});
+  ge::classic::Locs l;
+  CHECK(ge::classic::map_places(m, l) == 3 && l.areas.size() == 2 && l.points.size() == 1);
+  sh::PlaceHere here = sh::place_here(l, {20, 0, 24});
+  CHECK(here.in && here.name == "the hall");
+  CHECK(sh::place_here(l, {100, 0, 24}).name == "the vault");
+  here = sh::place_here(l, {700, 0, 24}, 500);
+  CHECK(!here.in && here.name == "ra");
+  CHECK(sh::place_here(l, {300, 0, 24}, 500).name.empty());
+  CHECK(ge::classic::loc_name_at(l, {20, 0, 24}) == "the hall");
+}
+
+// A game's own points: the nearest in sight, a tie to the later one when asked; and the speaker
+// named with his place, the side's list sent once a second.
+TEST(a_games_own_points_name_a_place_and_the_sides_list_waits_a_second) {
+  namespace sh = ge::shooter;
+  const sh::Vec3f at[] = {{100, 0, 0}, {0, 100, 0}, {0, 0, 50}};
+  const auto each = [&](auto&& visit) {
+    for (int i = 0; i < 3; ++i) visit(i, at[i]);
+  };
+  const auto all = [](sh::Vec3f, sh::Vec3f) { return true; };
+  const auto level = [](sh::Vec3f, sh::Vec3f to) { return to.z == 0; };
+  const auto none = [](sh::Vec3f, sh::Vec3f) { return false; };
+  CHECK(sh::nearest_place(sh::Vec3f{}, -1, each, all) == 2);
+  CHECK(sh::nearest_place(sh::Vec3f{}, -1, each, level) == 0);
+  CHECK(sh::nearest_place(sh::Vec3f{}, -1, each, level, true) == 1);
+  CHECK(sh::nearest_place(sh::Vec3f{}, -1, each, none) == -1);
+  CHECK(sh::placed_name("Bo", "quad") == "Bo (quad)" && sh::placed_name("Bo", "") == "Bo");
+  int32_t told = 0;
+  CHECK(!sh::side_list_due(told, 1000) && sh::side_list_due(told, 1001) && told == 1001);
+  CHECK(!sh::side_list_due(told, 1050));
 }

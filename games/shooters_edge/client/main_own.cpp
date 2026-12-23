@@ -149,7 +149,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   auto& board_view = r.early.board_view;
   auto& camera_cvars = r.early.camera_cvars;
   auto& centred = r.centred;
-  auto& chat = r.late.chat;
+  auto& chat = r.early.chat;
   auto& classic_art = r.early.classic_art;
   auto& con_keys = r.late.con_keys;
   auto& con_look = r.early.con_look;
@@ -385,12 +385,14 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   cl::hand_fx(fx_state, set.fire, hand, picture.muzzle_flash == 1, view.time_s, drawn_t, fx,
               &listen.sounds, cl::kMostListenSounds);
   cl::own_muzzle_fx(r.late.own_hand, cl::fx_of(adapter.game->id), cl::world_own_muzzle(world.get()),
-                    view, fx_state.on.muzzles, fx);
+                    view, fx_state, fx);
   overlay.begin(w, h);
   voice.draw_hurt(overlay, w, h);  // cr_hurt's blood on the view, under the HUD (remix_hurt.hpp)
   if (listen.campaign.end == cl::LevelEnd::none) {
     se::Status hud_status = cl::status_of(listen, t);
     cl::team_frame(console, chat, hud_status, listen.map ? listen.map->name : "", listen.bonuses);
+    cl::hurt_frame(chat, hud, int64_t(listen.blows.size()),
+                   listen.blows.empty() ? ge::shooter::Vec3f{} : listen.blows.back().from);
     cl::overlay_frame(cl::game_hud(hud, *adapter.game), listen, places, t);  // feed, team
     // A game's own bar (its own, or over the classic status while wearing its things) or ours.
     const se::HudArt* worn_art = nullptr;

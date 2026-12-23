@@ -14,6 +14,7 @@
 
 #include "platform/devices_sdl.hpp"
 #include "platform/raw_mouse.hpp"
+#include "platform/x11_errors.hpp"
 
 #if defined(__APPLE__)
 #include <CoreGraphics/CGColorSpace.h>
@@ -77,6 +78,9 @@ std::unique_ptr<Window> open_window(const WindowDesc& desc) {
                "under a virtual display (xvfb-run -a <cmd>); skill: platform.");
     return nullptr;
   }
+  if (const char* driver = SDL_GetCurrentVideoDriver();
+      driver != nullptr && std::strcmp(driver, "x11") == 0)
+    log_x11_errors();
   SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
   if (desc.resizable) flags |= SDL_WINDOW_RESIZABLE;
   if (desc.hidden) flags |= SDL_WINDOW_HIDDEN;

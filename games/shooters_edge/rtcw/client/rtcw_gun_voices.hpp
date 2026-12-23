@@ -54,8 +54,8 @@ struct RtcwGunVoices {
   };
   std::vector<Holder> holders;
   std::vector<RtcwGunLoop> loops;
-  // The loops by the seat each is played from: one keeps its seat, and one whose loudness changes
-  // moves to a fresh one, because a player reads the loudness where a loop starts. No file: free.
+  // The loops by the seat each is played from, which it keeps for as long as it lasts: the playback
+  // follows its loudness there. No file: free.
   std::array<RtcwGunLoop, kRtcwGunLoops> seats{};
   std::vector<RtcwGunCue> cues;
 };

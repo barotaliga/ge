@@ -86,6 +86,20 @@ bool trail_scripted(FxState& s, std::string_view name, const double from[3], con
   return true;
 }
 
+void light_glow(FxState& s, const LitGlow& g, double near_m) {
+  for (LitGlow& had : s.glows) {
+    if (had.level <= 0 || had.glow.fade_s != g.glow.fade_s) continue;
+    if (!std::equal(had.glow.rgb, had.glow.rgb + 3, g.glow.rgb)) continue;
+    double d2 = 0;
+    for (int k = 0; k < 3; ++k)
+      d2 += (had.glow.at[k] - g.glow.at[k]) * (had.glow.at[k] - g.glow.at[k]);
+    if (d2 > near_m * near_m) continue;
+    had = g;
+    return;
+  }
+  s.glows.push_back(g);
+}
+
 void scripted_lights(FxState& s, double t, FxFrame& out) {
   std::erase_if(s.glows,
                 [t](const LitGlow& g) { return t - g.born >= g.glow.fade_s || t < g.born; });
@@ -93,9 +107,10 @@ void scripted_lights(FxState& s, double t, FxFrame& out) {
     effects::Light l;
     const double left = 1 - (t - g.born) / g.glow.fade_s;
     for (int k = 0; k < 3; ++k) l.pos[k] = g.glow.at[k];
-    l.radius = g.glow.radius_m * left;
-    // The classic rule: a light's level is its reach in units over 128.
-    const double level = l.radius / kUnitM / 128;
+    // The classic rule: its reach shrinks, and its level is that reach in units over 128. One told
+    // its level keeps its reach and dims.
+    l.radius = g.level > 0 ? g.glow.radius_m : g.glow.radius_m * left;
+    const double level = g.level > 0 ? g.level * left * left : l.radius / kUnitM / 128;
     for (int k = 0; k < 3; ++k) l.colour[k] = g.glow.rgb[k] * level;
     out.lights.push_back(l);
   }

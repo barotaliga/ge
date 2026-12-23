@@ -17,7 +17,7 @@ namespace {
 const FxModule kNoFx = {
     .id = "",
     .named_fx = [](FxState&, const Effect&, const double*, bool, double, FxFrame&) {},
-    .named_trail = [](FxState&, const Effect&, const double*, const double*, double,
+    .named_trail = [](const FxScene&, FxState&, const Effect&, const double*, const double*, double,
                       FxFrame&) { return false; },
     .place_bubbles = [](FxState&, int, double, FxFrame&) {},
     .model_fx = [](FxState&, int, const sh::Vec3f&, const sh::Vec3f&, double) {},

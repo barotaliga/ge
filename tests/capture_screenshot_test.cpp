@@ -131,7 +131,9 @@ TEST(the_defaults_write_a_jpeg_and_the_cvars_reach_the_writer) {
   con.execute("scr_format png");
   CHECK(settings.format == "png");
   CHECK(shots.write(64, 48, rgba));
-  con.execute("scr_format bmp");  // a word no writer knows: a JPEG, said so
+  con.execute("scr_format bmp");  // a word the setting doesn't list is refused
+  CHECK(settings.format == "png");
+  con.cvars().set("scr_format", "bmp", ge::console::Source::code);  // by code: a JPEG, said so
   CHECK(shots.write(64, 48, rgba));
   con.execute("scr_quality 300");  // clamped to 100
   CHECK(settings.quality == 100);

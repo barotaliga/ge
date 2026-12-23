@@ -327,7 +327,8 @@ FrameEnd main_frame(MainRun& r) {
   // plays on (as it was: a demo paused by hand stays paused).
   const bool was_open = game_menu.open();
   if (shooters_edge::client::WindowFrameGen* fg = r.late.frame_gen.get()) {  // vid_framegen
-    fg->want = win.frame_gen;  // a frame made only paced, with no menu or console over the world
+    fg->want =
+        win.frame_gen > 0;  // a frame made only paced, with no menu or console over the world
     fg->allowed = vsync && !was_open && !con_view.open();
     fg->refresh_hz = pacing.refresh;  // none made where the drawn frames keep up with it
   }
