@@ -226,6 +226,9 @@ TEST(a_sky_boxs_six_pictures_are_found_each_by_its_own_path_and_format) {
   CHECK(found.paths[3] == "gfx/env/duskft.png" && found.paths[4] == "env/dusk_up.jpg");
   CHECK(found.paths[5] == "env/duskdn.tga");
   CHECK(std::string(found.bytes[5].begin(), found.bytes[5].end()) == "dn");
+  // The .pcx beside a picture is its fellow in the game's colours; most have none.
+  CHECK(std::string(found.flat[5].begin(), found.flat[5].end()) == "dn pcx");
+  CHECK(found.flat[0].empty() && found.flat[3].empty());
   // One missing refuses the box and names it; a name with a dot or a slash finds nothing.
   fs::remove(root / base / "env" / "dusk_up.jpg");
   cl::SearchPath again;

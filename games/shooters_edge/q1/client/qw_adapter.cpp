@@ -41,6 +41,7 @@
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/client/q1_cvars.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/hud/q1_hud_art.hpp"
 #include "shooters_edge/q1/menu/q1_menu.hpp"
@@ -262,7 +263,8 @@ const GameAdapter kClassic{.game = &pf::kGameProfiles[0],
                            .modes = parts::modes,
                            .list_demos = parts::list_demos,
                            .find_demo = parts::find_demo,
-                           .open_demo = open_demo_};
+                           .open_demo = open_demo_,
+                           .drawn = &q1_drawn_switches()};
 
 }  // namespace
 
