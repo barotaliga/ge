@@ -394,7 +394,7 @@ void create_air_fog(ge::gpu::Device& d, WorldDraw& f);
 // lamps and the moment's lights as soon as the map's air is worked out, faded in from its one
 // colour. Before the frame's uniforms.
 void light_air_fog(ge::gpu::Device& d, WorldDraw& f, gr::FrameView& view, bool lit);
-// The fog in areas (r_fog_areas), into `f.staged`.
+// The fog in areas, into `f.staged`.
 void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, bool modern,
                       double gain);
 // The lit fog's frame, after the living light's own: `f.staged` told and sent again, so the views
