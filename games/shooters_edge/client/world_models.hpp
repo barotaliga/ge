@@ -68,6 +68,7 @@
 #include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/lamp_glows.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_filters.hpp"
 #include "shooters_edge/client/model_lamps.hpp"
@@ -309,7 +310,7 @@ struct ModelLoad {
   // shooters_edge/classic/own_figure.hpp); null: the game's own. Kept past the read.
   const ge::classic::OwnFigure* own_figure = nullptr;
   // Our own weapons and ammunition boxes in the place of Quake's on the floor and in the players'
-  // hands (r_weapon_models, shooters_edge/classic/own_weapons.hpp); null: the game's own.
+  // hands (cr_items se, shooters_edge/classic/own_weapons.hpp); null: the game's own.
   const ge::classic::OwnWeapons* own_weapons = nullptr;
   // Our own armour and health drawn in the game's places (r_item_models,
   // shooters_edge/classic/own_items.hpp); null: the game's own. Kept past the read.
@@ -451,6 +452,7 @@ struct WorldModels {
   // one a lamp.
   uint32_t map_flare = ModelKind::kNone;
   std::vector<ge::brush::LampFlare> lamp_flares;
+  std::vector<ge::render::GlowBody> glow_bodies;  // scratch: the figures in a lamp glow's way
   double flash_tint = 0;
   // The living light (r_living, figures_living.hpp): the models' pipelines in it, made the first
   // frame it lights them, and each figure's light.
@@ -496,8 +498,9 @@ struct WorldModels {
   std::vector<SkinFile> skin_files;
   const SearchPath* files = nullptr;
   std::vector<uint8_t> palette;
-  bool skin_fullbrights = true;  // false: a worn skin's fullbright range lit as the rest of it
-  float map_flares = 1;          // the game's (GameProfile::map_flares)
+  bool skin_fullbrights = true;    // false: a worn skin's fullbright range lit as the rest of it
+  float map_flares = 1;            // the game's (GameProfile::map_flares)
+  profiles::GlowLamps glow_lamps;  // the game's (GameProfile::glow_lamps)
   struct Slots {
     std::vector<uint32_t> of_file, file_in;  // a file's slot; a slot's file
     std::vector<uint64_t> used;              // the frame each slot was last worn
@@ -545,6 +548,7 @@ struct ModelsRead {
   std::vector<uint8_t> palette;
   bool skin_fullbrights = true;       // the game's (GameProfile::skin_fullbrights)
   float map_flares = 1;               // the game's (GameProfile::map_flares)
+  profiles::GlowLamps glow_lamps;     // the game's (GameProfile::glow_lamps)
   std::shared_ptr<SkinsAhead> ahead;  // between start_models and finish_models
 };
 // Reads `load.names` through `game`'s adapter and `palette`; a file missing or refused is
@@ -586,6 +590,18 @@ void place_brush_models(const WorldModels& m, std::span<const Placed> placed,
 // it rises (`r_bubbles`); of the bubbles the game blows only `bubbles_share` is drawn, the pack's
 // sprites and the made ones alike (`r_bubbles_share`).
 struct InPlace {
+  // The map's lamps glowing to the eye (r_lamp_glows, lamp_glows.hpp): the view's glows, the scene
+  // they are of, this frame's movers, the figures its own game draws (a 46 map's) and the fires'
+  // look. No glows (the default): under `flares` a 46 map's own flares are hung in the world.
+  struct Lamps {
+    LampGlows* glows = nullptr;
+    const ge::brush::app::Scene* scene = nullptr;
+    std::span<const ge::brush::app::Mover> movers;
+    std::span<const ge::brush::app::CasterBox> figures;
+    double aspect = 1;
+    bool bonfires = false;
+    double fire_pace = ge::brush::app::kFirePace;
+  } lamps;
   // explosions: the engine's blast is drawn where the game shows the pack's explosion sprite (an
   // entity the game's own logic turns into one as its shot bursts), so the sprite is left out.
   bool flames = false, flares = false, bubbles = false, explosions = false;

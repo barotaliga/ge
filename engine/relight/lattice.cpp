@@ -14,6 +14,8 @@
 #include <utility>
 #include <vector>
 
+#include "relight/crew.hpp"
+
 namespace ge::relight {
 
 namespace {
@@ -291,6 +293,7 @@ void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lat
   Planes planes;
   Edges edges;
   for (const auto& [less, t] : order) {
+    if (told(spec.stop)) return;
     const Face f = face_of(scene, t);
     const PlaneKey key(f);
     uint32_t sheet = key.known(planes);
@@ -308,13 +311,14 @@ void build_lattice(const bake::Scene& scene, const Spec& spec, Field& field, Lat
     for (size_t e = 0; e < 3; e++) edges.try_emplace(edge_of(scene, t, e), sheet);
   }
   double spacing = spec.spacing;
-  while (!lay(scene, spacing, spec.max_tiles, field)) spacing *= 1.25;
+  while (!told(spec.stop) && !lay(scene, spacing, spec.max_tiles, field)) spacing *= 1.25;
+  if (told(spec.stop)) return;
 
   // The triangles near each tile, by counting then filling.
   const double inv = 1 / spacing;
   lattice.tri_first.assign(field.tiles.size() + 1, 0);
   auto walk = [&](auto&& each) {
-    for (uint32_t t = 0; t < tris; t++) {
+    for (uint32_t t = 0; t < tris && !told(spec.stop); t++) {
       const uint32_t s = field.tri_sheet[t];
       if (s == kNone) continue;
       const Sheet& sh = field.sheets[s];

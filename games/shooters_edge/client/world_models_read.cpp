@@ -526,7 +526,10 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
   ModelsRead m;
   m.alias_pitch_up = !game.pitch_down;
   m.skin_fullbrights = game.game == nullptr || game.game->skin_fullbrights;
-  if (game.game != nullptr) m.map_flares = game.game->map_flares;
+  if (game.game != nullptr) {
+    m.map_flares = game.game->map_flares;
+    m.glow_lamps = game.game->glow_lamps;
+  }
   const std::string_view own_player = game.game != nullptr ? game.game->player_model : kPlayerModel;
   std::vector<gr::MorphModel>& morphs = m.morphs;
   std::vector<CacheSkins> cache_skins;  // asked of the cache together, after the list
@@ -596,7 +599,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     out.form = ModelForm::morph;
     return ge::classic::own_figure_model(*load.own_figure, path, open, out.morph, &wears);
   };
-  // Our own weapons and boxes (r_weapon_models) the same way, before the figure's: what a player
+  // Our own weapons and boxes (cr_items se) the same way, before the figure's: what a player
   // carries goes into the hands of the figure drawn for him, ours or the game's.
   uint32_t weapon_picture = ModelKind::kNone;
   const auto own_weapon = [&](const std::string& path, OpenedModel& out) {
@@ -973,7 +976,7 @@ void finish_models(ModelsRead& m, const br::Map& map) {
   if (!m.skin_fullbrights) plain_game_skins(morphs);
   m.glow_disc = uint32_t(frames.size());  // gl_flashblend's disc, whatever the map holds
   frames.push_back(gr::glow_disc_frame(kGlowDiscPx));
-  if (!map.flares.empty()) {  // the map's own flares (46's), drawn under r_flares
+  if (!map.flares.empty() || m.glow_lamps.any()) {  // the lamps' glow (r_lamp_glows, r_flares)
     m.map_flare = uint32_t(frames.size());
     frames.push_back(gr::flare_frame(kFlarePx));
     m.lamp_flares = ge::brush::lamp_flares(map.flares);

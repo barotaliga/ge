@@ -23,6 +23,7 @@
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
+#include "render/clouds.hpp"
 #include "render/frame.hpp"
 #include "render/lights.hpp"
 #include "render/particles.hpp"
@@ -107,6 +108,9 @@ struct Scene {
   ::ge::render::FrameGroup frame;  // group 0, and its parts for the passes that read few
   wgpu::BindGroup post_group;
   gr::Sky sky;
+  bool with_clouds = false;   // set before make_scene: a view may lay clouds
+  gr::CloudPass clouds;       // over a view that lays some
+  bool mirror_clouds = true;  // whether the water shows them
   gr::Terrain terrain;
   gr::Water water;
   gr::Underwater under;
@@ -137,6 +141,7 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, float (*height)(double, dou
                                wgpu::BufferUsage::Uniform);
   s.layout = gr::frame_layout(d);
   gr::create_sky(d, s.pipelines, s.sky, s.uniforms, s.layout);
+  if (s.with_clouds) gr::create_clouds(d, s.pipelines, s.clouds, s.layout);
   gr::TerrainSource src;
   src.height = &s.ground.field;
   src.albedo = &s.ground.albedo;
@@ -153,13 +158,14 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, float (*height)(double, dou
   ge::gpu::end_load(d);
   gr::create_lights(d, s.lights);
   s.frame = gr::frame_group(d, s.layout, s.uniforms, s.sky, s.lights.buffer);
+  if (s.with_clouds) gr::bind_cloud_targets(d, s.clouds, s.targets);
   gr::create_water_targets(d, s.water, s.targets);
   gr::bind_underwater(d, s.under, s.water);
   gr::bind_particle_targets(d, s.particles, s.targets);
   s.post_group = gr::post_group(d, s.post, s.targets.hdr_view);
   gr::create_wet_lens_target(d, s.lens, s.targets.hdr_view, w, h);
   s.post_lens_group = gr::post_group(d, s.post, s.lens.target_view);
-  s.rec.init(d, "gpu-water.timer", 12);
+  s.rec.init(d, "gpu-water.timer", 16);
   s.out = ge::gpu::create_target(d, "gpu-water.final", w, h);
   return true;
 }
@@ -186,6 +192,10 @@ inline gl::Picture draw(ge::gpu::Device& d, Scene& s, const gr::FrameView& v, bo
   gr::encode_terrain_depth(s.terrain, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_terrain(s.terrain, s.pipelines, s.rec, e, s.targets, s.frame);
   gr::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, s.frame);
+  if (s.with_clouds && v.clouds.count > 0)
+    gr::encode_clouds(s.clouds, s.pipelines, s.rec, e, s.targets, s.frame, v, s.staged);
+  if (s.with_clouds && s.mirror_clouds)
+    gr::encode_clouds_seen(s.clouds, s.pipelines, s.rec, e, s.frame, v, s.sky.light);
   if (water) {
     gr::encode_water(s.water, s.pipelines, s.rec, e, s.targets, s.frame);
     gr::encode_underwater(s.under, s.pipelines, s.rec, e, s.targets, s.frame);

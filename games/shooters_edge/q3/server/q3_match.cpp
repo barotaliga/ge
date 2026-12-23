@@ -166,7 +166,7 @@ void wait_for_players(Q3Game& g) {
   if (g.level.warmup_time == -1) return;
   g.level.warmup_time = -1;
   q3_set_config(g, kQ3CsWarmup, "-1");
-  q3_log(g, "Warmup:");
+  q3_log(g, gc::log_warmup());
 }
 
 // Enough to play: the countdown starts (again when the warm-up's length was changed), and at
@@ -217,21 +217,19 @@ bool leaders_level(const Q3Game& g) {
 // second away (the last frag is seen first).
 void end_match(Q3Game& g, std::string_view why) {
   Q3Level& level = g.level;
-  q3_log(g, "Exit: " + std::string(why));
+  q3_log(g, gc::log_over(why));
   level.intermission_queued = level.time;
   q3_set_config(g, kQ3CsIntermission, "1");  // clients start no more voices
   if (g.set.game_type >= gc::kQ3GameTeam)
-    q3_log(g, "red:" + std::to_string(level.team_scores[gc::kQ3TeamRed]) +
-                  "  blue:" + std::to_string(level.team_scores[gc::kQ3TeamBlue]));
+    q3_log(g, gc::log_side_scores(level.team_scores[gc::kQ3TeamRed],
+                                  level.team_scores[gc::kQ3TeamBlue]));
   const auto listed = std::span(level.sorted_clients)
                           .first(static_cast<size_t>(std::min(level.connected_clients, kLogged)));
   for (const int32_t n : listed) {
     Q3Client& c = g.clients[n];
     if (c.sess.team == gc::kQ3TeamSpectator || c.pers.connected == Q3Connected::connecting)
       continue;
-    q3_log(g, "score: " + std::to_string(score_of(c)) +
-                  "  ping: " + std::to_string(std::min(c.ps.ping, kWorstPing)) +
-                  "  client: " + std::to_string(n) + " " + c.pers.name);
+    q3_log(g, gc::log_score(score_of(c), std::min(c.ps.ping, kWorstPing), n, c.pers.name));
   }
 }
 

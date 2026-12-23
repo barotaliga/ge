@@ -15,6 +15,7 @@
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_swaps.hpp"
 
 namespace shooters_edge::server {
 
@@ -259,6 +260,7 @@ void rtcw_break_touch(RtcwGameRules& r, int32_t entity, int32_t body) {
 }
 
 void rtcw_use_named(RtcwGameRules& r, std::string_view name, int32_t by, int32_t user) {
+  rtcw_swap_surfaces(r, by);
   if (name.empty()) return;
   // By number, by a name of its own: what is used may take entities away, the asker among them.
   const std::string named(name);

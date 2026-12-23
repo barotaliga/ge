@@ -110,7 +110,7 @@ fn moon_disc(d: vec3f, r: f32, px: f32) -> vec3f {
   let albedo = textureSampleLevel(moon_map, linear_clamp, uv, lod).r * frame.moon_shadow.w;
   // A soft edge a twentieth of the radius wide against the stair of the pixels.
   let edge = 1.0 - smoothstep(0.95, 1.0, sqrt(rho2));
-  let air = transmittance_to_top(transmittance_lut, linear_clamp, r, m.y);
+  let air = air_out(r, m.y);
   // The lit surface's and the earthlit part's brightness as seen, at the disc's brightest point
   // under the shadow; their shape, face and shadow as they are against it, so the seas keep
   // their contrast however bright the moon.
@@ -157,7 +157,7 @@ fn second_sun(d: vec3f) -> vec3f {
     let limb = 1.0 - 0.6 * (1.0 - sqrt(max(1.0 - x * x, 0.0)));
     light += sun / (PI * kSunRadius * kSunRadius) * limb;
   }
-  let through = transmittance_to_top(transmittance_lut, linear_clamp, radius_at(frame.eye.y), s.y);
+  let through = air_out(radius_at(frame.eye.y), s.y);
   return look.xyz * through * light;
 }
 
@@ -205,8 +205,9 @@ const kDeckOver = 1500.0;
 fn fs_main(in: VertexOut) -> FragmentOut {
   let d = view_ray(frame, in.uv);
   let px = max(length(dpdx(d)), length(dpdy(d)));
-  // Under the horizon while there is a reach, the horizon's sky (frame.wgsl's `mist_dir`).
-  let h = mist_dir(d);
+  // Under the horizon while there is a reach, the horizon's sky (frame.wgsl's `mist_dir`), as where the
+  // sky has no horizon at all.
+  let h = mist_dir(sky_dir(d));
   var colour = sky_luminance(h);
   // The shafts: the cloud's shadow across the air in front of the sky, strongest toward the sun
   // where the air scatters most of what it scatters forward.
@@ -219,7 +220,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   // Near the horizon the air lifts the disc's foot more than its head: it is flatter than round, by
   // a sixth at the horizon itself.
   let sun_y = frame.night_sun.y;
-  let squat = 1.0 - 0.17 * exp(-max(sun_y, 0.0) / 0.025);
+  let squat = 1.0 - select(0.17 * exp(-max(sun_y, 0.0) / 0.025), 0.0, floating());
   let apart = d - frame.night_sun.xyz;
   let x = length(vec3f(apart.x, apart.y / squat, apart.z)) / sun_r;
   if (x < 1.0 && dot(d, frame.night_sun.xyz) > 0.0) {
@@ -231,12 +232,12 @@ fn fs_main(in: VertexOut) -> FragmentOut {
                through * limb;
     // As an eye sees it: high it is too bright to look into; low, a disc with an edge and a colour
     // over a sky it outshines a few times, not a white blot.
-    let top = white_luminance() * mix(14.0, 400.0, smoothstep(0.02, 0.3, sun_y));
+    let top = white_luminance() * mix(14.0, 400.0, select(smoothstep(0.02, 0.3, sun_y), 1.0, floating()));
     let l = max(dot(disc, kLuma), 1e-20);
     // The Earth's own edge hides what of it has set, where no land is drawn to do it.
     let eye_r = radius_at(frame.eye.y);
     let dip = -sqrt(max(1.0 - (kGroundRadius / eye_r) * (kGroundRadius / eye_r), 0.0));
-    let above = smoothstep(dip - 0.5 * px, dip + 0.5 * px, d.y);
+    let above = select(smoothstep(dip - 0.5 * px, dip + 0.5 * px, d.y), 1.0, floating());
     let edge = 1.0 - smoothstep(0.97, 1.0, x);
     colour += disc * (min(top * (1.0 - exp(-l / top)), l) / l * edge * above * (1.0 - frame.weather.y));
   }
@@ -255,9 +256,8 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     // of the sky behind them.
     colour = colour * (1.0 - kPlanetDims * hidden) + pl.rgb * (1.0 - frame.weather.y);
   }
-  if (frame.style[7].w > 0.0 && d.y > -0.02 && open > 0.0) {
-    let air = transmittance_to_top(transmittance_lut, linear_clamp,
-                                   kGroundRadius + max(frame.eye.w, 0.0), d.y);
+  if (frame.style[7].w > 0.0 && sky_reaches(d, -0.02) && open > 0.0) {
+    let air = air_out(kGroundRadius + max(frame.eye.w, 0.0), d.y);
     colour += nebula(celestial(d)) * air * open * (1.0 - hidden);
   }
   if (frame.style[9].w > 0.0 && dot(frame.style[9].xyz, vec3f(1.0)) > 0.0) {
@@ -272,11 +272,12 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       colour += frame.weather.y * 0.8 / PI * flash_light(q, 0.0);
     }
   }
-  // THE NIGHT: behind the deck's share, lost in a fog's or a fall's air, under the horizon none.
+  // THE NIGHT: behind the deck's share, lost in a fog's or a fall's air, under the horizon none
+  // but where there is no horizon.
   let clear = (1.0 - frame.weather.y) * exp(-frame.weather.z * 10000.0);
-  if (frame.night.x > 0.0 && clear > 0.0 && d.y > -0.02) {
+  if (frame.night.x > 0.0 && clear > 0.0 && sky_reaches(d, -0.02)) {
     let r = kGroundRadius + max(frame.eye.w, 0.0);
-    let air = transmittance_to_top(transmittance_lut, linear_clamp, r, d.y);
+    let air = air_out(r, d.y);
     let cel = celestial(d);
     // The disc hides the stars behind it; the post pass leaves its colour to the cones, so the
     // sky in front of it is given to the rods here (frame.wgsl's night_vision).

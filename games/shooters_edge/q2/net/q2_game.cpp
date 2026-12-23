@@ -290,13 +290,16 @@ void net_frame(void* g, int64_t now_us) {
   }
   if (!game.net->killed) {  // `killserver`: no heartbeats until the next map
     std::vector<cp::MasterSend> out;
-    cp::masters_frame(game.masters, now_s, 0, q2_status_text(*game.net), true, out, game.net->log);
+    cp::masters_frame(
+        game.masters, now_s, 0, [&] { return q2_status_text(*game.net); }, true, out,
+        game.net->log);
     masters_send(game, out);
   }
   step_map_repo_index(game.repo_index, game.repo, now_s);
   q2_votes_frame(game.votes);
   q2_match_frame(game.match, game.map ? game.map->name : std::string(), now_s);
   change_level(game);
+  match_log_frame(game);
   if (game.login) q2_login_frame(*game.login);
 }
 

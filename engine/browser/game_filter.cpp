@@ -1,0 +1,76 @@
+// A game's own server filters (browser/game_filter.hpp): the choice in force (the game's own
+// setting, or the page's memory when no console has it), the servers it hides by what their
+// answers say, and the step from one choice to the next.
+//
+// ge:summary A game's own server filters: the choice in force, what it hides, its step, its words
+// ge:keywords server-browser game-filter filter-set server-marks filter-choice filter-setting
+// ge:skill net ui
+// ge:test tests/browser_game_filter_test.cpp
+#include "browser/game_filter.hpp"
+
+#include <algorithm>
+#include <cstddef>
+
+#include "browser/browser_state.hpp"
+
+namespace ge::browser {
+namespace {
+
+const std::string& kept_name(const GameFilter& f) { return f.setting.empty() ? f.name : f.setting; }
+
+const console::Cvar* setting_of(const GameFilter& f, const console::Console* con) {
+  return con == nullptr || f.setting.empty() ? nullptr : con->cvars().find(f.setting);
+}
+
+bool hides(const GameFilter& f, const FilterChoice& c, const net::ServerInfo& info) {
+  const std::string* said = &f.unsaid;
+  for (const auto& [key, value] : info.keys)
+    if (key == f.key) said = &value;
+  return folded_equal(*said, c.value) != c.all_but;
+}
+
+}  // namespace
+
+const FilterChoice* FilterSet::choice(int index, const console::Console* con) const {
+  if (index < 0 || static_cast<size_t>(index) >= filters.size()) return nullptr;
+  const GameFilter& f = filters[static_cast<size_t>(index)];
+  int32_t value = f.all;
+  if (const console::Cvar* c = setting_of(f, con))
+    value = static_cast<int32_t>(c->number);
+  else if (const auto it = kept.find(kept_name(f)); it != kept.end())
+    value = it->second;
+  const auto at = std::find_if(f.choices.begin(), f.choices.end(),
+                               [&](const FilterChoice& c) { return c.at == value; });
+  return at == f.choices.end() ? nullptr : &*at;
+}
+
+std::string FilterSet::words(int index, const console::Console* con) const {
+  const FilterChoice* c = choice(index, con);
+  return c == nullptr ? std::string() : c->words;
+}
+
+void FilterSet::step(int index, console::Console* con) {
+  if (index < 0 || static_cast<size_t>(index) >= filters.size()) return;
+  const GameFilter& f = filters[static_cast<size_t>(index)];
+  const FilterChoice* was = choice(index, con);
+  const size_t next = was == nullptr ? 0 : static_cast<size_t>(was - f.choices.data()) + 1;
+  const int32_t value = next < f.choices.size() ? f.choices[next].at : f.all;
+  if (setting_of(f, con) != nullptr)
+    con->cvars().set(f.setting, std::to_string(value), console::Source::code);
+  else
+    kept[kept_name(f)] = value;
+}
+
+void FilterSet::drop_hidden(const net::ServerList& list, const console::Console* con,
+                            std::vector<int>& rows) const {
+  for (size_t i = 0; i < filters.size(); i++) {
+    const FilterChoice* c = choice(static_cast<int>(i), con);
+    if (c == nullptr) continue;
+    std::erase_if(rows, [&](int row) {
+      const net::ServerEntry& e = list.entries[static_cast<size_t>(row)];
+      return e.answered && hides(filters[i], *c, e.info);
+    });
+  }
+}
+
+}  // namespace ge::browser

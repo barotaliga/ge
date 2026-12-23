@@ -1,21 +1,20 @@
 // LIGHTNING: the bolts a tesla gun, a loper and a coil in a map throw, as ribbons
 // (rtcw_trails.hpp). No GPU: gpu_rtcw_air.cpp draws them.
 //
-//   step_rtcw_bolts(bolts, sources, targets, eye, now_ms, dice, sweep);   // once a frame
+//   step_rtcw_bolts(bolts, sources, targets, eye, now_ms, classic, dice, sweep);  // once a frame
 //   bolts.ribbons, bolts.lights, bolts.heard                              // the frame's
 //   rtcw_shocked(bolts, entity, now_ms)      // 1 as it is struck .. 0 after 400 ms: it shines
 //
-//  - A gun's four bolts look for foes in front of it five times a second, the nearest first, a bolt
-//    each. A bolt with none finds a wall inside the view and stays on it for 1.5 to 3 seconds.
-//  - A loper's three find walls near it; charged it throws nine, further. While it strikes they all
-//    go to the viewer. Where a bolt finds a new end it snaps, now and then.
-//  - A loper that is charged lights the ground far about it and crackles all round, and for a
-//  moment
-//    after.
-//  - A coil's reach any way round a spot, stay a while and creep along what they end on.
+// Where a bolt ends and the crooked line it takes there are the engine's seeking bolts
+// (particles/seeking_bolt.hpp, bolt_line.hpp) with this game's numbers. What is here is the rest:
 //
-// A bolt is a jagged line, straighter as it nears its end, dimmer and narrower as it goes unless it
-// has struck somebody. It is drawn wider far from the eye, so that it can still be seen.
+//  - Who throws them: a gun's four look for foes ahead five times a second; a loper's three find
+//    the ground near it, and charged it throws nine, further; while it strikes they all go to the
+//    viewer, each let fly anew every 50 ms. A coil's reach any way round a spot and creep.
+//  - How they are drawn: ribbons with the running picture, so wide by their row.
+//  - What they light, whom they leave shining, what they leave on a wall, how they sound. A loper
+//    that is charged lights the ground far about it and crackles, and for a moment after.
+//  - In the classic picture a bolt stands as it was thrown while it stays; else it writhes.
 //
 // ge:summary Lightning bolts of tesla guns, lopers and coils: where they end and how they run
 // ge:keywords rtcw rtcw_bolts step_rtcw_bolts rtcw_shocked lightning tesla loper coil jagged ribbon
@@ -33,6 +32,7 @@
 #include <vector>
 
 #include "core/prng.hpp"
+#include "particles/seeking_bolt.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
@@ -81,21 +81,17 @@ using RtcwBoltSweep =
     std::function<RtcwBoltMet(const std::array<float, 3>&, const std::array<float, 3>&)>;
 
 struct RtcwBolts {
-  struct End {
-    std::array<float, 3> at{}, creeps{};  // units, units a millisecond
-    int32_t since_ms = 0, until_ms = 0;
-    int32_t foe = -1;  // the entity it strikes
-  };
   struct Held {
-    std::vector<End> ends;
-    int32_t looked_ms = 0, seen_ms = 0;
-    bool looked = false;
+    ge::particles::Seeker seeker;  // its marks are turned to the engine's axes, in units
+    int32_t seen_ms = 0;
+    int32_t struck_ms = 0;  // a loper's bolts let fly at the viewer
     // A loper's: when it last was charged, crackled and snapped.
     std::optional<int32_t> charged_ms, crackled_ms, snapped_ms;
   };
   std::unordered_map<int32_t, Held> held;        // by entity
   std::unordered_map<int32_t, int32_t> shocked;  // when last, by entity
   std::vector<RtcwRibbon> ribbons;
+  ge::particles::BoltDrawn drawn;  // one bolt's
   std::vector<RtcwTrailLight> lights;
   // Where a gun's bolts found a wall this frame, and the way back to the gun.
   struct Scorch {
@@ -107,7 +103,7 @@ struct RtcwBolts {
 
 void step_rtcw_bolts(RtcwBolts& bolts, std::span<const RtcwBoltSource> sources,
                      std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye,
-                     int32_t now_ms, ge::core::Rng& dice, const RtcwBoltSweep& sweep);
+                     int32_t now_ms, bool classic, ge::core::Rng& dice, const RtcwBoltSweep& sweep);
 
 float rtcw_shocked(const RtcwBolts& bolts, int32_t entity, int32_t now_ms);
 

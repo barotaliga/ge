@@ -108,6 +108,11 @@ struct Channel {        // NOLINT(clang-analyzer-optin.performance.Padding): fie
   int pending_count = 0;
   bool overflow = false;
 
+  // The most bytes after the header a packet carries (a peer that reads no more than its own
+  // buffer): past it the unreliable part stays out and a reliable message joins no other.
+  // `channel_setup` resets it to the datagram's.
+  size_t payload_most = kMaxPacket;
+
   double rate_s_per_byte = 1.0 / 2500;  // 0: unlimited
   int copies = 1;
   double clear_time = 0;  // s

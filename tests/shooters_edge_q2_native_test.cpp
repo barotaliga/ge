@@ -31,6 +31,31 @@ using q2_rig::join;
 using q2_rig::rig;
 using q2_rig::run;
 
+// The rig's hall with sixteen places to start and a hundred things lying in it, all in sight.
+std::shared_ptr<const ge::brush::Map> full_hall() {
+  ge::brush::BrushWorld w;
+  w.models.resize(1);
+  auto& m = w.models[0];
+  m.push_back(q2_rig::box(-1024, -1024, -16, 1024, 1024, 0));
+  m.push_back(q2_rig::box(-1040, -1024, -16, -1024, 1024, 256));
+  m.push_back(q2_rig::box(1024, -1024, -16, 1040, 1024, 256));
+  m.push_back(q2_rig::box(-1040, 1024, -16, 1040, 1040, 256));
+  m.push_back(q2_rig::box(-1040, -1040, -16, 1040, -1024, 256));
+  const auto put = [&](const char* name, int x, int y) {
+    w.entities.push_back(q2_rig::entity(
+        {{"classname", name}, {"origin", std::to_string(x) + " " + std::to_string(y) + " 24"}}));
+  };
+  for (int i = 0; i < 16; i++) put("info_player_deathmatch", -900 + 120 * i, -900);
+  for (int i = 0; i < 100; i++)
+    put("item_health_large", -900 + 180 * (i % 10), -600 + 150 * (i / 10));
+  std::vector<uint8_t> bytes;
+  std::string error;
+  CHECK_MSG(ge::brush::write_brush_world(w, &bytes, &error), error);
+  auto map = std::make_shared<ge::brush::Map>();
+  CHECK_MSG(ge::brush::read_bsp(bytes, map.get(), &error), error);
+  return map;
+}
+
 }  // namespace
 
 // sv_protocol on Quake II's server (net/native.hpp). Hybrid: our client joins through the node and
@@ -112,6 +137,40 @@ TEST(a_q2_client_through_the_node_reads_its_entities_off_the_snapshots) {
     }
     CHECK_MSG(shown >= 2, what + ": " + std::to_string(shown) + " entities shown");
   }
+}
+
+// Sixteen players join at once in a hall full of things, ours through the node and classic ones
+// beside them: far more comes into view in one frame than a protocol 34 client reads of a packet
+// (1400 bytes), so what has no room waits its turn. Nobody is dropped, and once the hall is still
+// each holds every thing the others hold.
+TEST(q2_a_crowd_joining_at_once_is_kept_and_catches_up) {
+  cn::Q2NetConfig cfg;
+  std::string error;
+  CHECK_MSG(cn::protocol_mode("hybrid", cfg.native, cfg.native_only, error), error);
+  cfg.max_clients = 16;
+  auto r = rig(cfg, "lan", full_hall());
+  for (int i = 0; i < 16; i++) {
+    cn::Q2ClientConfig c;
+    c.native = i % 2 == 0;
+    join(*r, c);
+  }
+  run(*r, 600);
+  int64_t held = 0;
+  for (const auto& c : r->clients) {
+    CHECK_MSG(c->stage == cn::ClientStage::active, c->refused);
+    held += c->native_ents.held;
+  }
+  CHECK_MSG(held > 0, "no frame was full: the hall is too empty to show anything");
+  const auto things = [](const cn::Q2ClientEnd& c) {
+    int n = 0;
+    const auto& all = c.demo.state.entities;
+    for (size_t e = size_t(sh::kMaxClients) + 1; e < all.size(); e++)
+      n += all[e].present && all[e].model != 0;
+    return n;
+  };
+  const int most = things(*r->clients[0]);
+  CHECK_MSG(most >= 60, std::to_string(most) + " things shown");
+  for (const auto& c : r->clients) CHECK(things(*c) == most);
 }
 
 // Through the node the window's moves are the replication's inputs: the server runs them (none

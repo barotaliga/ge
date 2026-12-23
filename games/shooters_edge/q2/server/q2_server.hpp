@@ -66,6 +66,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -74,6 +75,7 @@
 #include "shooter/midair.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/world.hpp"
+#include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/defs/q2_pack.hpp"
@@ -95,7 +97,25 @@ struct LightProbe;
 namespace shooters_edge::server {
 
 // One of the map's entities, as its text placed it.
-struct Q2Entity {
+struct alignas(64) Q2Entity {
+  // WHAT A TRACE AND A TOUCH ASK OF EVERY ENTITY, first and in one cache line: each player's move
+  // passes the whole list some ten times a frame, and most of it is neither solid nor near.
+  sh::Vec3f origin;
+  sh::Vec3f mins, maxs;  // its box about its origin (a brush model's bounds, a field's box)
+  int modelindex = 0;    // `*n` brush models; an item's model in the model list
+  int spawnflags = 0;
+  // An item (q2_items.hpp's row, -1 none): dropped to the floor at the start, taken by a
+  // player's touch, hidden until its respawn in deathmatch, gone otherwise.
+  int item = -1;
+  // Drawn as a teleporter's disc though a trigger or a point: 1 the pad (skin 1, its rising
+  // specks), 2 its exit (skin 0); 0 neither.
+  int pad = 0;
+  bool hidden = false, gone = false;
+  bool solid = false;    // a brush that stops moves and shots (a mover, a wall present)
+  bool trigger = false;  // touched when a living player's box overlaps it
+  bool box = false;      // a box that stops what is traced against monsters (a living monster)
+  bool corpse = false;   // its box a dead monster's: shots meet it, moves pass it
+  bool turns = false;    // a turning mover
   // Times (level time; 0 none): an item's respawn, a mover's next action, the last touch that
   // counted (a field's once a second), a running effect's end and its next tick
   // (q2_targets.hpp).
@@ -107,11 +127,6 @@ struct Q2Entity {
   std::string classname, targetname, target, model;
   // The map's movers and triggers (q2_map.hpp).
   std::string message, killtarget, team, pathtarget, noise, map;
-  int modelindex = 0;  // `*n` brush models; an item's model in the model list
-  int spawnflags = 0;
-  // An item (q2_items.hpp's row, -1 none): dropped to the floor at the start, taken by a
-  // player's touch, hidden until its respawn in deathmatch, gone otherwise.
-  int item = -1;
   int block = -1;  // its block in the map's entity text; -1 one the rules made (a door's field)
   int owner = -1;  // a field's or a trigger's mover
   float speed = 0, accel = 0, decel = 0, wait = 0, lip = 0, delay = 0, random = 0;
@@ -132,8 +147,7 @@ struct Q2Entity {
   // place), the frame shown, the item a key lock needs, the entity a laser aims at.
   int count = 0, frame = 0;
   int needs = -1, aim = -1;
-  sh::Vec3f origin, angles;
-  sh::Vec3f mins, maxs;    // its box about its origin (a brush model's bounds, a field's box)
+  sh::Vec3f angles;
   sh::Vec3f dir;           // a mover's or a push's way
   sh::Vec3f closed, open;  // a door's or button's two places (a plat's top and bottom)
   // The move in progress: its velocity (units/s), the place it is going to.
@@ -141,24 +155,15 @@ struct Q2Entity {
   // A turning mover (a rotating door, a rotator): its turn in progress (degrees/s), the angles it
   // is turning to, a door's two angles, and the axis it turns about (a unit vector of angles).
   sh::Vec3f avelocity, adest, closed_angles, open_angles, axis;
-  bool hidden = false, gone = false;
   bool coop_taken = false;  // a staying weapon some coop player has taken (coop_pickup_weapons)
   bool picked = false;      // taken, and to come back (Ground Zero's `randomrespawn` swaps it)
-  bool solid = false;       // a brush that stops moves and shots (a mover, a wall present)
-  bool trigger = false;     // touched when a living player's box overlaps it
-  // Drawn as a teleporter's disc though a trigger or a point: 1 the pad (skin 1, its rising
-  // specks), 2 its exit (skin 0); 0 neither.
-  int pad = 0;
   // The loop it makes while it runs (a mover moving, a speaker on, a pad always): the sound
   // list's index, set as the map starts (q2_map.cpp's `map_loops`); 0 none.
   int loop = 0;
   bool moved = false;  // a plat: it has had a move (its use is spent)
   bool last = false;   // the next push is the move's last
   bool accelerated = false;
-  bool turns = false;   // a turning mover
-  bool box = false;     // a box that stops what is traced against monsters (a living monster)
-  bool on = false;      // a laser's, a conveyor's or a looping speaker's on
-  bool corpse = false;  // its box a dead monster's: shots meet it, moves pass it
+  bool on = false;  // a laser's, a conveyor's or a looping speaker's on
 };
 
 // A monster of the single player (q2_monsters.hpp): its map entity and its mind.
@@ -633,6 +638,10 @@ struct Q2Gate {
   int max_spectators = 4;
 };
 
+struct Q2Server;
+// A line of the match log (classic/match_log.hpp) with the map's clock; nothing while it is off.
+void q2_logged(Q2Server& s, std::string_view line);
+
 struct Q2Server : RulesCommon {
   Q2ServerOptions opt;
   Q2Gate gate;
@@ -695,7 +704,10 @@ struct Q2Server : RulesCommon {
   int missile_models[kSqShotKinds] = {};    // by `SqShot`
   int loop_sounds[kSqLoops] = {};           // the loops a shot or a player carries, by `SqLoop`
   std::vector<std::string> obituaries;      // every death's line, in order (the tests, the lab)
-  std::vector<sh::Packet> rj_packets;       // a frame's packets as the rocket jump helper left them
+  // The match told line by line for statistics (classic/match_log.hpp): kept only while `on`,
+  // which the served game sets when `sv_matchlog` names a file (q2/net/q2_game_settings.cpp).
+  ge::classic::MatchLogText match_log;
+  std::vector<sh::Packet> rj_packets;  // a frame's packets as the rocket jump helper left them
   Q2Drop drops[kQ2Drops];
   // Ground Zero's tag game (q2_gz_tag.cpp): the token's holder (-1 none), his kills toward the next
   // quad, and when a dropped token is moved to a far start (0 not due) and whether it was.

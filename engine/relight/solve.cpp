@@ -106,6 +106,7 @@ struct Solver {
   std::vector<LearnTile>* lessons = nullptr;    // learning: every lamp each tile sees
   bool learnt = false;                          // the lamps' colours came out of the lightmap
   size_t workers = 0;
+  bool stopped() const { return told(spec.stop); }
   bool sky_face(uint32_t tri) const { return scene.materials[scene.tri_material[tri]].sky; }
 
   std::atomic<uint64_t> rays{0}, shafts{0}, n_whole{0}, n_hidden{0}, n_edged{0}, n_crowd{0};
@@ -137,8 +138,10 @@ struct Solver {
   void prepare() {
     workers = spec.workers ? spec.workers : crew_size();
     build_lattice(scene, spec, field, lattice);
+    if (stopped()) return;
     solid = bake::build_bvh(without_sky(scene));
     for (uint32_t t = 0; t < scene.triangles() && !shut; t++) shut = sky_face(t);
+    if (stopped()) return;
     whole = bake::build_bvh(scene);
     ask();
     work.resize(field.tiles.size());
@@ -146,11 +149,12 @@ struct Solver {
   }
 
   void lamps() {
-    crew(field.tiles.size(), workers, [&](size_t from, size_t to) {
+    crew(field.tiles.size(), workers, spec.stop, [&](size_t from, size_t to) {
       TilePoints pts;
       Blockers scratch;
       std::vector<Took> took;
-      for (size_t t = from; t < to; t++) tile_lamps(static_cast<uint32_t>(t), pts, scratch, took);
+      for (size_t t = from; t < to && !stopped(); t++)
+        tile_lamps(static_cast<uint32_t>(t), pts, scratch, took);
     });
   }
 
@@ -388,7 +392,7 @@ struct Solver {
     std::map<std::tuple<uint32_t, int32_t, int32_t>, uint32_t> known;
     std::vector<float> away;
     TilePoints pts;
-    for (uint32_t t = 0; t < field.tiles.size(); t++) {
+    for (uint32_t t = 0; t < field.tiles.size() && !stopped(); t++) {
       Tile& tile = field.tiles[t];
       tile_points(scene, field, lattice, t, pts);
       for (int c = 0; c < 4; c++) {
@@ -436,9 +440,9 @@ struct Solver {
     std::vector<uint32_t> sheet_of(field.nodes.size());
     for (const Tile& t : field.tiles)
       for (const uint32_t n : t.node) sheet_of[n] = t.sheet;
-    crew(field.nodes.size(), workers, [&](size_t from, size_t to) {
+    crew(field.nodes.size(), workers, spec.stop, [&](size_t from, size_t to) {
       std::vector<Seen1> hits;
-      for (size_t i = from; i < to; i++) {
+      for (size_t i = from; i < to && !stopped(); i++) {
         const Node& node = field.nodes[i];
         const Sheet& sh = field.sheets[sheet_of[i]];
         hits.clear();
@@ -511,6 +515,7 @@ struct Solver {
       }
       rays += (to - from) * dirs.size();
     });
+    if (stopped()) return;
     name_glows(glints, links);
     borrow(blind, links);
     size_t total = 0;
@@ -635,7 +640,7 @@ struct Solver {
     lean.assign(field.nodes.size(), {0, 0, 0});
     for (size_t i = 0; i < field.nodes.size(); i++)
       for (size_t k = 0; k < 3; k++) field.nodes[i].light[k] = 0;
-    for (int pass = 0; pass <= spec.bounces; pass++) {
+    for (int pass = 0; pass <= spec.bounces && !stopped(); pass++) {
       core::parallel_bands(field.tiles.size(), workers, [&](size_t from, size_t to) {
         for (size_t t = from; t < to; t++) {
           const Tile& tile = field.tiles[t];
@@ -744,7 +749,7 @@ struct Solver {
       }
       gain[n] = static_cast<float>(1 + (g - 1) * spec.mood);
     }
-    share_round_bends(field.nodes, kBendReach, workers, gain, left);
+    share_round_bends(field.nodes, kBendReach, workers, spec.stop, gain, left);
   }
 
   void write() {
@@ -756,7 +761,7 @@ struct Solver {
         tile.page[p] = static_cast<uint32_t>(pages++);
     }
     field.pages.assign(pages * kAll * kPageLamps, 0);
-    crew(field.tiles.size(), workers, [&](size_t from, size_t to) {
+    crew(field.tiles.size(), workers, spec.stop, [&](size_t from, size_t to) {
       for (size_t t = from; t < to; t++) {
         Tile& tile = field.tiles[t];
         const Work& w = work[t];
@@ -852,6 +857,7 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
   std::vector<LearnTile> tiles;
   s.lessons = &tiles;
   s.prepare();
+  if (s.stopped()) return at;
   // One said to be faint may be anything but.
   for (Asked& a : s.asked) a.colour = a.colour > 0 ? std::max(a.colour, 1.0) : 0;
   std::vector<std::array<float, 3>> light;
@@ -878,19 +884,22 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
     }
   };
   const auto fit = [&] {
-    learn_lamps(tiles, from, spec.learn, at);
+    learn_lamps(tiles, from, spec.learn, at, spec.stop);
     for (size_t n = 0; n < s.still.size(); n++)
       for (size_t k = 0; k < 3; k++)
         s.still[n][k] += s.open_sky[n] * static_cast<float>(at.sky[k] - scene.sky[k]);
     for (size_t k = 0; k < 3; k++) scene.sky[k] = static_cast<float>(at.sky[k]);
   };
   see();
+  if (s.stopped()) return at;
   s.gather();
+  if (s.stopped()) return at;
   for (int pass = 0; pass < kPasses; pass++) {
     bounce();
     fit();
   }
-  learn_falling(tiles, scene.lights, spec.learn, at);
+  learn_falling(tiles, scene.lights, spec.learn, at, spec.stop);
+  if (s.stopped()) return at;
   for (size_t i = 0; i < scene.lights.size(); i++) {
     scene.lights[i].core = at.lamps[i].core;
     scene.lights[i].reach = at.lamps[i].reach;
@@ -901,6 +910,7 @@ Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood)
   s.ask();
   for (Asked& a : s.asked) a.colour = std::max(a.colour, 1.0);
   see();
+  if (s.stopped()) return at;
   for (int pass = 0; pass < kPasses; pass++) {
     bounce();
     fit();
@@ -925,15 +935,20 @@ Field solve(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, 
   Solver s(scene, spec, mood, field);
   s.learnt = learnt;
   s.prepare();
+  if (s.stopped()) return {};
   const double t1 = now();
   s.lamps();
+  if (s.stopped()) return {};
   const double t2 = now();
   s.gather();
+  if (s.stopped()) return {};
   const double t3 = now();
   const auto lamps = s.direct();
   s.bounce(lamps);
   if (mood && spec.mood > 0) s.keep_mood(lamps);
+  if (s.stopped()) return {};
   s.write();
+  if (s.stopped()) return {};  // the last rows may be missing
   if (stats != nullptr) {
     stats->rays = s.rays;
     stats->shafts = s.shafts;
@@ -961,12 +976,14 @@ Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& 
                   double (*now_ms)()) {
   if (mood && spec.learn > 0) {
     Learnt learnt = learn(scene, spec, mood);
+    if (told(spec.stop)) return {};
     bake::Scene lit = scene;
     for (size_t l = 0; l < lit.lights.size(); l++) learnt_lamp(learnt, l, lit.lights[l]);
     for (size_t k = 0; k < 3; k++) lit.sky[k] = static_cast<float>(learnt.sky[k]);
     Spec known = spec;
     known.learn = 0;
     Field out = solve(lit, known, mood, true, stats, now_ms);
+    if (told(spec.stop)) return {};
     out.learnt = std::move(learnt);
     return out;
   }
