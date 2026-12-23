@@ -2,7 +2,7 @@
 title: A sky face hides what is behind it only while its depth stands; find what showed by lines of sight
 date: 2026-12-23
 scope: kits/brush/app/bsp_sky_wall.cpp, games/shooters_edge/client/world_draw.cpp, kits/brush/light_sources.cpp
-concepts: [sky-wall, open_sky, close_sky, seen-through-the-sky, dm3-red-armour, sky-lamp, widen_sky_lights]
+concepts: [sky-wall, open-sky, close-sky, seen-through-the-sky, dm3-red-armour, sky-lamp, widen-sky-lights]
 ---
 
 The engine's sky fills pixels at the cleared depth, so sky faces were cleared right after the world

@@ -373,8 +373,8 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       wgpu::ColorTargetState mask_target{};
       mask_target.format = wgpu::TextureFormat::R8Unorm;
       const wgpu::ShaderModule mark = gpu::create_shader(device, wgsl::bsp_fix, "bsp.sky.mask");
-      d.p_sky_mask = pipeline("bsp.sky.mask", "vs_modern", "fs_mark", {&mask_target, 1}, equal,
-                              false, &mark);
+      d.p_sky_mask =
+          pipeline("bsp.sky.mask", "vs_modern", "fs_mark", {&mask_target, 1}, equal, false, &mark);
       d.p_sky_wall = pipeline("bsp.sky.wall", "vs_modern", kViewDepthEntry, {}, depth);
       wgpu::ColorTargetState rays_target{};
       rays_target.format = kRaysFormat;
