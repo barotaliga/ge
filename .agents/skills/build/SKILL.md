@@ -209,7 +209,9 @@ false`, so one row's golden failure shows alongside the others.
   development containers (`tools/ccache-share.sh pull` takes it). An entry is found by its compile
   line, so it builds at a container's path, as `c++`, through the launcher
   `cmake/CompilerCache.cmake` writes, and the locale stays out of the key; when a pulled cache
-  misses, compare `CCACHE_DEBUG=1`'s `ccache-input-text` of one file on both sides. Linux jobs share their setup, `.github/actions/linux-setup`.
+  misses, compare `CCACHE_DEBUG=1`'s `ccache-input-text` of one file on both sides. ccache
+  evicts by age and `--cleanup` decides by its counters, so files unpacked into a cache are stamped
+  now and cleaned up after twice (the first call only counts them). Linux jobs share their setup, `.github/actions/linux-setup`.
 - **Kept fast**: ctest runs four cases at
   once (`CTEST_PARALLEL_LEVEL`; `make test` uses every core), the labs' smoke pass is
   `GE_LABS_SHARDS` (12) CTest cases (`labs_smoke_1`..`_12`, `labs --all --smoke --shard=I/N`) and
