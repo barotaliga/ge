@@ -76,13 +76,12 @@ struct Tree {
       w.joint[w.n] = static_cast<uint8_t>(i);
       w.beyond[w.n++] = static_cast<uint8_t>(up(i));
     }
-    const size_t turn = w.n;
-    for (int32_t i = to; i != top; i = up(i))
-      w.joint[w.n] = w.beyond[w.n] = static_cast<uint8_t>(i), ++w.n;
-    std::reverse(w.joint.begin() + static_cast<std::ptrdiff_t>(turn),
-                 w.joint.begin() + static_cast<std::ptrdiff_t>(w.n));
-    std::reverse(w.beyond.begin() + static_cast<std::ptrdiff_t>(turn),
-                 w.beyond.begin() + static_cast<std::ptrdiff_t>(w.n));
+    for (int32_t i = to; i != top; i = up(i)) ++w.n;
+    size_t k = w.n;  // the way down is met from its end
+    for (int32_t i = to; i != top; i = up(i)) {
+      --k;
+      w.joint[k] = w.beyond[k] = static_cast<uint8_t>(i);
+    }
     return w;
   }
 };
