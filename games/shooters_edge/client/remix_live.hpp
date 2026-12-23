@@ -49,6 +49,11 @@ struct RemixPlayed {
   bool current(const RemixSettings& now, bool whose) const {
     return whose == theirs && now == (whose ? told : own).seen;
   }
+  // Whether the player asked for something else since: a server's settings put on as he joins, and
+  // his own coming back as he leaves, are no wish of his.
+  bool asked_anew(const RemixSettings& now, bool whose) const {
+    return !whose && remix_parts(own.seen) != remix_parts(now);
+  }
   void take(const RemixSettings& now, bool whose, bool starting) {
     if (starting) of(whose).taken = now, of(whose).began = true;
     of(whose).seen = now;

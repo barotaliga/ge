@@ -432,7 +432,7 @@ bool remix_sync(MainRun& r, bool starting) {
     // A cr_ setting changed while the remix is off takes nothing: the console says why.
     if (!same_files || remix.state.on || remix.ours != nullptr || cl::asks_ours(asked))
       remix_wear(r, asked, !same_files, starting);
-    else if (changed)
+    else if (changed && played.asked_anew(now, theirs))
       console.print(cl::remix_off_line(remix_off));
   }
   if (!starting && !theirs && played.own.began &&
