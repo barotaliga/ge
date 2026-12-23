@@ -181,6 +181,29 @@ TEST(players_joining_take_coop_starts_no_one_stands_on) {
             std::to_string(a.y) + " " + std::to_string(b.y) + " " + std::to_string(c.y));
 }
 
+// A player who dies in coop comes back with what he came into the map with: the weapons he brought
+// from the last map, not what he picked up since, and not a new game's shotgun.
+TEST(the_dead_come_back_in_coop_with_what_they_entered_the_map_with) {
+  Game g(1);
+  for (int i = 0; i < 4; i++) CHECK_MSG(g.frame(), g.error);
+  constexpr uint32_t kRocketLauncher = 32;
+  const auto put = [&](int ofs, float v) { *pg::entity_field(g.vm(), 1, ofs) = pg::as_word(v); };
+  const auto held = [&] { return static_cast<uint32_t>(g.field(1, g.f().items)); };
+  put(g.f().items, static_cast<float>(held() | kRocketLauncher));
+  put(g.f().ammo_rockets, 20);
+  CHECK_MSG(sv::campaign_change(g.c, sv::MapChange::change_level, "e1m1", g.error), g.error);
+  for (int i = 0; i < 4; i++) CHECK_MSG(g.frame(), g.error);
+  CHECK((held() & kRocketLauncher) != 0);
+  put(g.f().ammo_rockets, 50);  // picked up here: gone with the body
+  g.blow(1, 1, 1, 500);
+  CHECK(g.field(1, g.f().health) <= 0);
+  for (int i = 0; i < 6 * 72; i++) CHECK_MSG(g.frame(), g.error);  // he comes back by himself
+  CHECK(g.field(1, g.f().health) == 100);
+  CHECK((held() & kRocketLauncher) != 0);
+  CHECK_MSG(g.field(1, g.f().ammo_rockets) == 20, std::to_string(g.field(1, g.f().ammo_rockets)));
+  CHECK(g.s().q.faults == 0);
+}
+
 TEST(eight_players_play_a_coop_map) {
   Game g(8);
   for (int i = 0; i < 72; i++) CHECK_MSG(g.frame(), g.error);

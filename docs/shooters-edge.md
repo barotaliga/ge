@@ -1331,8 +1331,8 @@ program. Both of ours are C++ (`campaign_mod`, `baseline_mod` in `server/baselin
 
 A campaign in coop is the campaign host (`q1/server/campaign.hpp`) with more than one player and
 `coop 1`: every player starts at the map's coop starts, is carried from map to map in his own
-spawn parms, takes keys the others still find, and comes back on a coop start with a fresh
-inventory when he dies, the map going on, on a coop start no one stands on. Teammates are spared:
+spawn parms, takes keys the others still find, and comes back on a coop start with what he
+entered the map with when he dies, the map going on, on a coop start no one stands on. Teammates are spared:
 one player's blows never harm another unless `sv_friendlyfire 1`, and a spared teammate's blow
 does not push him either unless `sv_friendlyfire_push 1` (then a rocket at a friend boosts him without
 harm); his own blast still harms himself. Monsters choose among the players. On the start map the

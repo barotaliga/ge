@@ -2,7 +2,7 @@
 // no level, effects are already in the broadcast when they are written, there is no frag log and
 // no `newmis`. The player's inventory is carried from map to map in the spawn parms; he starts on
 // the map's start (a coop start in coop); and a death restarts the map with what he entered it
-// with, or in coop puts him back on a coop start with a fresh inventory. The form's program jumps
+// with, or in coop puts him back on a coop start with that. The form's program jumps
 // for itself (the move never does), the water jump with it.
 //
 // ge:summary The campaign's single-player glue in C++: prints, effects, sides, parms, spawns, jumps
@@ -293,7 +293,10 @@ void give_inventory(A& q) {
 void player_respawn(A& q) {
   if ((q.coop() != 0) | (q.deathmatch() != 0)) {
     q.set_f(q.self(), q.L.f.deadflag, kDeadRespawnable);
-    SetNewParms(q);
+    if (on(q.coop()))
+      q.setspawnparms(q.self());  // as he came into the map
+    else
+      SetNewParms(q);
     PutClientInServer(q);
     return;
   }

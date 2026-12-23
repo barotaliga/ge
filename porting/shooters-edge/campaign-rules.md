@@ -145,8 +145,8 @@ reserves for big things.
 - **Secrets**: each `trigger_secret` counts toward `total_secrets` at spawn; touching it counts
   a find, announces it, plays its sound and prints its message.
 - **Death in single player**: after a short delay, a button press restarts the map with the parms
-  it was entered with (`restart`); in coop the player respawns at an `info_player_coop` with a
-  fresh inventory; in deathmatch as the baseline mod does.
+  it was entered with (`restart`); in coop the player respawns at an `info_player_coop` with
+  the parms he entered the map with (`setspawnparms`); in deathmatch as the baseline mod does.
 - **Coop**: monsters choose among players as above; players do not hurt each other with
   `teamplay 1`; keys are shared (a key picked up is not removed).
 
