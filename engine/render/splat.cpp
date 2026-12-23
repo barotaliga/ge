@@ -7,7 +7,6 @@
 #include "render/splat.hpp"
 
 #include <algorithm>
-#include <cmath>
 
 #include "render/splats.wgsl.hpp"
 
@@ -109,23 +108,15 @@ double splat_life(const SplatLook& look) { return double{look.wet_s} + look.stay
 GpuSplat splat_record(const Splat& s) {
   const SplatLook& l = s.look ? *s.look : kLooks[0];
   GpuSplat g{};
-  double to[3] = {s.toward[0], s.toward[1], s.toward[2]};
-  double len = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
-  g.share = static_cast<float>(std::clamp(len, 0.4, 0.85));
-  if (len < 1e-3) {
-    // From above and off the face, and a little aside: a flat light shows no thickness.
-    to[0] = 0.4 + 0.5 * s.normal[0];
-    to[1] = 0.8 + 0.4 * s.normal[1];
-    to[2] = 0.3 + 0.5 * s.normal[2];
-    len = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
-    g.share = 0.55f;
-  }
+  float to[4];
+  goo_light(s.toward, s.normal, to);
+  g.share = to[3];
   for (int k = 0; k < 3; ++k) {
     g.at[k] = static_cast<float>(s.at[k]);
     g.normal[k] = static_cast<float>(s.normal[k]);
     g.way[k] = static_cast<float>(s.way[k]);
     g.light[k] = s.light[k];
-    g.to[k] = static_cast<float>(to[k] / len);
+    g.to[k] = to[k];
   }
   g.radius = l.radius_m * s.scale;
   g.floor_y = static_cast<float>(std::max(s.floor_y, -1e6));

@@ -33,6 +33,17 @@ TEST(every_glob_and_splat_is_made_of_a_known_substance) {
   CHECK(r::goo_index(nullptr) == 0);
 }
 
+TEST(a_light_comes_from_where_it_was_told_or_from_over_the_face) {
+  const double wall[3] = {0, 0, -1};
+  const float none[3] = {0, 0, 0}, side[3] = {0.3f, 0, 0.4f};
+  float to[4];
+  r::goo_light(none, wall, to);
+  CHECK(to[1] > 0.6f && to[2] < 0 && to[3] == 0.55f);
+  CHECK(std::abs(to[0] * to[0] + to[1] * to[1] + to[2] * to[2] - 1) < 1e-5f);
+  r::goo_light(side, wall, to);
+  CHECK(std::abs(to[0] - 0.6f) < 1e-6f && std::abs(to[2] - 0.8f) < 1e-6f && to[3] == 0.5f);
+}
+
 TEST(globs_are_staged_from_the_eye_far_ones_first) {
   r::Globs g;
   g.capacity = 3;

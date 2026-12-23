@@ -11,7 +11,6 @@
 // ge:skill render labs
 // ge:test tests/render_glob_test.cpp
 #include <algorithm>
-#include <cmath>
 #include <string>
 #include <vector>
 

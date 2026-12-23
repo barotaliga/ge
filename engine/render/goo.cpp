@@ -6,7 +6,10 @@
 // ge:test tests/render_glob_test.cpp
 #include "render/goo.hpp"
 
+#include <algorithm>
 #include <cstring>
+
+#include "core/math.hpp"
 
 namespace ge::render {
 
@@ -80,6 +83,18 @@ void fill_goo(GpuGooTable& table) {
     o.grain = g.grain;
   }
   std::memcpy(table.heat, blackbody_rows().rows, sizeof table.heat);
+}
+
+void goo_light(const float toward[3], const double normal[3], float out[4]) {
+  constexpr double kHigh[3] = {0.37, 0.71, 0.29};
+  const double told = core::hypot3(toward[0], toward[1], toward[2]);
+  const bool known = told > 0.001;
+  double way[3];
+  for (int k = 0; k < 3; ++k) way[k] = known ? double{toward[k]} : kHigh[k] + 0.48 * normal[k];
+  const double size = core::hypot3(way[0], way[1], way[2]);
+  for (int k = 0; k < 3; ++k) out[k] = static_cast<float>(way[k] / size);
+  // Some always comes from the room round it, and some always from the lamp.
+  out[3] = known ? static_cast<float>(std::clamp(told, 0.4, 0.85)) : 0.55f;
 }
 
 }  // namespace ge::render

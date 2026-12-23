@@ -13,10 +13,10 @@
 // ge:test tests/render_swipe_test.cpp
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <string>
 #include <vector>
 
+#include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/explosion_scene.hpp"
@@ -27,6 +27,7 @@
 
 namespace {
 
+namespace libm = ge::core::libm;
 namespace gl = ge::lab;
 namespace gr = ge::render;
 namespace es = ge::lab::explosion_scene;
@@ -65,8 +66,8 @@ void swing(es::Scene& s, const char* look, double x, double t, double sun, uint3
     const double k = at / 0.2, a = -1.3 + 2.6 * k * k * (3 - 2 * k);
     gr::SwipeNode n;
     n.t_s = at;
-    const double way[3] = {-std::sin(a), level ? 0.55 - 0.8 * k : 0.9 * std::cos(a),
-                           -std::cos(a) * (level ? 1 : 0.45)};
+    const double way[3] = {-libm::sin(a), level ? 0.55 - 0.8 * k : 0.9 * libm::cos(a),
+                           -libm::cos(a) * (level ? 1 : 0.45)};
     const double side[3] = {0.12, 1, 0.1};
     for (int c = 0; c < 3; ++c) {
       const double hand = std::array<double, 3>{x, 1.35, 134.9}[static_cast<size_t>(c)];

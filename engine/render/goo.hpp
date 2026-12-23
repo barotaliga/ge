@@ -43,6 +43,11 @@ std::span<const Goo> goo_kinds();
 const Goo* goo_kind(std::string_view id);  // null: none by that name
 uint32_t goo_index(const Goo* kind);       // null: the first
 
+// The light a thing is shaded by, of the way a game says most of it comes from: `out[0..2]` the
+// unit way to it and `out[3]` its share of all the light there. With no way given it stands high
+// over `normal`, a little aside, for a light straight on shows no thickness.
+void goo_light(const float toward[3], const double normal[3], float out[4]);
+
 inline constexpr int kMaxGoo = 8;
 
 // wgsl/goo.wgsl's GooRow and GooTable.

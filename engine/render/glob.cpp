@@ -7,7 +7,6 @@
 #include "render/glob.hpp"
 
 #include <algorithm>
-#include <cmath>
 
 #include "render/event_ring.hpp"
 #include "render/globs.wgsl.hpp"
@@ -135,6 +134,7 @@ void bind_glob_targets(gpu::Device& device, Globs& g, const FrameTargets& target
 }
 
 void stage_globs(Globs& g, std::span<const Glob> globs, const FrameView& view) {
+  constexpr double kUp[3] = {0, 1, 0};
   g.staged.clear();
   g.dropped = 0;
   for (const Glob& b : globs) {
@@ -144,19 +144,14 @@ void stage_globs(Globs& g, std::span<const Glob> globs, const FrameView& view) {
       continue;
     }
     GpuGlob o{};
-    float to[3] = {b.toward[0], b.toward[1], b.toward[2]};
-    float l = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
-    o.share = std::clamp(l, 0.4f, 0.85f);
-    if (l < 1e-3f) {
-      to[0] = 0.33f, to[1] = 0.87f, to[2] = 0.37f;
-      l = 1;
-      o.share = 0.55f;
-    }
+    float to[4];
+    goo_light(b.toward, kUp, to);
+    o.share = to[3];
     for (int k = 0; k < 3; ++k) {
       o.at[k] = static_cast<float>(b.at[k] - view.eye[k]);
       o.way[k] = b.way[k];
       o.light[k] = b.light[k];
-      o.to[k] = to[k] / l;
+      o.to[k] = to[k];
     }
     o.radius = b.look->radius_m * b.scale;
     o.speed = b.speed;

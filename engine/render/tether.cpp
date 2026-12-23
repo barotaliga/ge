@@ -7,7 +7,6 @@
 #include "render/tether.hpp"
 
 #include <algorithm>
-#include <cmath>
 
 #include "render/event_ring.hpp"
 #include "render/tethers.wgsl.hpp"
@@ -119,6 +118,7 @@ void bind_tether_targets(gpu::Device& device, Tethers& t, const FrameTargets& ta
 }
 
 void stage_tethers(Tethers& t, std::span<const Tether> tethers, const FrameView& view) {
+  constexpr double kUp[3] = {0, 1, 0};
   t.staged.clear();
   t.dropped = 0;
   for (const Tether& b : tethers) {
@@ -128,19 +128,14 @@ void stage_tethers(Tethers& t, std::span<const Tether> tethers, const FrameView&
       continue;
     }
     GpuTether o{};
-    float to[3] = {b.toward[0], b.toward[1], b.toward[2]};
-    float l = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
-    o.share = std::clamp(l, 0.4f, 0.85f);
-    if (l < 1e-3f) {
-      to[0] = 0.33f, to[1] = 0.87f, to[2] = 0.37f;
-      l = 1;
-      o.share = 0.55f;
-    }
+    float to[4];
+    goo_light(b.toward, kUp, to);
+    o.share = to[3];
     for (int k = 0; k < 3; ++k) {
       o.from[k] = static_cast<float>(b.from[k] - view.eye[k]);
       o.to[k] = static_cast<float>(b.to[k] - view.eye[k]);
       o.light[k] = b.light[k];
-      o.way[k] = to[k] / l;
+      o.way[k] = to[k];
     }
     o.age = b.age_s;
     o.gone = std::max(b.gone_s, 0.0f);
