@@ -18,6 +18,9 @@
 //   motion for TAA, drawn first), `over` (premultiplied over the picture) or `add` (light added).
 //   The blended two are drawn after, sorted far to near in one run, with no depth written and the
 //   motion target's reactive channel set as particles do, so TAA does not smear them.
+// - ON TOP (`SpriteDraw::on_top`, blended ones only): the depth is not asked, so the picture lies
+//   whole over whatever stands before it. For what the eye itself makes of a light (a lamp's glow,
+//   render/glows.hpp, which weighs what hides the lamp); drawn last, far to near.
 // - THE LIGHT: `glow` times the scene's white (fullbright: a flame, an explosion) plus `outdoor`
 //   of the frame's sky and sun on the face turned to the eye plus the draw's own `ambient`, all
 //   times the texel's colour and the draw's `colour`. The haze is applied, an added sprite's only
@@ -30,7 +33,7 @@
 //
 // ge:summary Sprites drawn: camera-facing and oriented pictures, cutout or blended, one atlas
 // ge:keywords render sprite sprites billboard quad facing parallel upright oriented atlas
-// ge:keywords cutout alpha-test additive premultiplied glow fullbright frames animation
+// ge:keywords on-top no-depth-test cutout alpha-test additive premultiplied glow fullbright frames animation
 // ge:keywords create_sprites prepare_sprites encode_sprites sprite_basis pack_sprite_atlas
 // ge:skill render
 // ge:test tests/render_sprites_test.cpp
@@ -80,6 +83,8 @@ struct SpriteDraw {
   float outdoor = 1;               // the share of the frame's sun and sky
   float ambient[3] = {0, 0, 0};    // a game's light where it stands
   bool smooth = true;
+  bool on_top = false;  // a blended one's: laid over what is nearer too (the depth is not asked)
+  bool hazed = true;    // the air between fades it; false: drawn as if there were none
 };
 
 // Where each frame sits in the atlas, texels.
@@ -100,15 +105,15 @@ struct Sprites {
   wgpu::Texture atlas;
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup group;
-  uint32_t p_cutout = 0, p_blend = 0;
+  uint32_t p_cutout = 0, p_blend = 0, p_top = 0;
   std::vector<SpriteRect> rects;
-  std::vector<SpriteFrame> sizes;  // each frame's size and origin, no texels
-  std::vector<uint8_t> staged;     // kMaxSprites GpuSprites
-  std::vector<uint32_t> order;     // scratch: the blended draws, far to near
-  std::vector<float> depth;        // scratch: their distances
-  std::vector<uint32_t> sorted;    // scratch: the order of `order`, far to near
-  uint32_t cutouts = 0, blended = 0;
-  uint32_t dropped = 0;  // past kMaxSprites this frame
+  std::vector<SpriteFrame> sizes;               // each frame's size and origin, no texels
+  std::vector<uint8_t> staged;                  // kMaxSprites GpuSprites
+  std::vector<uint32_t> order;                  // scratch: the blended draws, far to near
+  std::vector<float> depth;                     // scratch: their distances
+  std::vector<uint32_t> sorted;                 // scratch: the order of `order`, far to near
+  uint32_t cutouts = 0, blended = 0, tops = 0;  // staged in this order
+  uint32_t dropped = 0;                         // past kMaxSprites this frame
 };
 
 // Upload `frames` once. False when they do not fit the atlas.
