@@ -9,11 +9,15 @@
 // ge:summary Tests: a bot team joins a server, sets up, readies, plays; the console; the team view
 // ge:keywords test bot-team live-server console per-bot-settings ready team-view picture
 // ge:skill bots net testing
+#include <chrono>
+#include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "bot/q1/match.hpp"
 #include "bot/q1/squad_q1.hpp"
+#include "bot/squad/nav_job.hpp"
 #include "bot/squad/team.hpp"
 #include "bot/squad/team_view.hpp"
 #include "brush/write.hpp"
@@ -129,6 +133,52 @@ TEST(a_bot_team_joins_a_server_sets_up_readies_and_takes_console_lines) {
   cn::bot_team_command(team, "report");
   const std::string report = team.log.back();
   for (const auto& s : team.seats) CHECK(report.find(s->name) != std::string::npos);
+
+  // A map learnt on a thread of its own (`nav_beside`): not one tick waits for it, the bots stand
+  // connected meanwhile, and set up once it is there with the nav the tick would have built.
+  cn::BotTeam beside;
+  bc.nav_beside = true;
+  bc.bots = 1;
+  bc.name_prefix = "aside";
+  bc.first_qport = 3100;
+  bc.open = [&net](gn::Transport& t, int, std::string&) {
+    gn::open_sim_transport(t, net, gn::sim_address(20, cn::kPortClient));
+    return true;
+  };
+  CHECK(cn::bot_team_start(beside, bc, error));
+  int learning = 0;
+  for (int i = 0; i < 60000 && !beside.nav; i++) {
+    now += 13000;
+    gn::sim_advance(net, now);
+    cn::qw_frame(*server, now);
+    cn::bot_team_tick(beside, now);
+    if (!beside.learning) continue;
+    learning++;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  CHECK_MSG(beside.nav != nullptr,
+            "the map learnt beside the ticks never came: " + beside.map_error);
+  CHECK(learning > 0);
+  if (beside.nav)
+    CHECK(ge::shooterbots::nav_hash(beside.nav->nav.graph) ==
+          ge::shooterbots::nav_hash(team.nav->nav.graph));
+  // Given up part way (the map changed, or the process stops): no nav, and it says so.
+  cn::NavJob job;
+  job.loaded = std::make_unique<cn::SquadMap>();
+  CHECK(cn::read_squad_map(bsp, "halls", *job.loaded, error));
+  job.rest = team.seats[0]->c->mirror();
+  CHECK(job.rest->start(*job.loaded, error));
+  job.rest->at_rest = true;
+  job.rest->baselines = true;
+  job.rest->update();
+  job.nav = std::make_unique<cn::TeamNav>();
+  job.book = &bc.game->book();
+  job.start_class = bc.game->start_class;
+  job.stop = true;
+  cn::nav_job_start(job, true);
+  job.worker.join();
+  CHECK(job.done && !job.built);
+  CHECK_MSG(job.error.find("stopped") != std::string::npos, "a stopped build said: " + job.error);
 
   // The picture: the asked size, the first bot's colour on it.
   cn::TeamView view;
