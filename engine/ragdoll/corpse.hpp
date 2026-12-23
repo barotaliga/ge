@@ -107,16 +107,16 @@ struct Corpse {
   double height = 0;
   std::array<FleshPart, kMostParts> part;
   std::array<Joint, kMostParts> joint;  // to each part's parent
-  std::array<std::array<Touch, 2>, kMostParts * kPartBalls> touch;
-  std::array<Vec3, kMostParts * kPartBalls> clear{};  // where each ball last was outside
-  std::array<Vec3, kMostParts> clear_p{};             // and each part's centre
-  std::array<bool, kMostParts> touching{};            // some ball of it bears on something
-  std::array<double, kMostParts> landed_at{};         // when it last hit hard
-  std::array<int32_t, kMostParts> island{};           // the root part of its piece
-  std::array<double, kMostParts> lain_s{};            // by island root: how long down
-  std::array<double, kMostParts> still_s{};           // by island root: how long still
-  std::array<bool, kMostParts> asleep{};              // by island root
-  int32_t pairs = 0;                                  // parts that may meet each other
+  std::array<std::array<Touch, 2>, size_t{kMostParts} * kPartBalls> touch;
+  std::array<Vec3, size_t{kMostParts} * kPartBalls> clear{};  // where each ball last was outside
+  std::array<Vec3, kMostParts> clear_p{};                     // and each part's centre
+  std::array<bool, kMostParts> touching{};                    // some ball of it bears on something
+  std::array<double, kMostParts> landed_at{};                 // when it last hit hard
+  std::array<int32_t, kMostParts> island{};                   // the root part of its piece
+  std::array<double, kMostParts> lain_s{};                    // by island root: how long down
+  std::array<double, kMostParts> still_s{};                   // by island root: how long still
+  std::array<bool, kMostParts> asleep{};                      // by island root
+  int32_t pairs = 0;                                          // parts that may meet each other
   std::array<std::array<uint8_t, 2>, kMaxPairs> pair{};
   std::array<double, kMaxPairs> pair_spare{};  // the overlap they died with
   std::array<bool, kMaxPairs> pair_near{};     // near enough to meet this step

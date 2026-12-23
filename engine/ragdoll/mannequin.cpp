@@ -110,7 +110,9 @@ void grow_skin(const std::vector<Flesh>& flesh, double cell, Mannequin& m,
                                  static_cast<int32_t>(std::ceil(60.7 / cell)) + 1,
                                  static_cast<int32_t>(std::ceil(40.4 / cell)) + 1};
   const auto at = [&](int32_t x, int32_t y, int32_t z) {
-    return static_cast<size_t>((x * n[1] + y) * n[2] + z);
+    return (static_cast<size_t>(x) * static_cast<size_t>(n[1]) + static_cast<size_t>(y)) *
+               static_cast<size_t>(n[2]) +
+           static_cast<size_t>(z);
   };
   const auto corner = [&](int32_t x, int32_t y, int32_t z) {
     return Vec3{lo.x + cell * x, lo.y + cell * y, lo.z + cell * z};
@@ -264,7 +266,7 @@ Mannequin make_mannequin(int32_t frames, double cell, bool armed) {
   if (!armed)
     for (int32_t i = rifle; i < m.skeleton.parts; ++i) {
       Part& p = m.skeleton.part[static_cast<size_t>(i)];
-      p = m.skeleton.part[static_cast<size_t>(i + 1)];
+      p = m.skeleton.part[static_cast<size_t>(i) + 1];
       if (p.parent > rifle) --p.parent;
     }
   m.verts = static_cast<int32_t>(rest.size());

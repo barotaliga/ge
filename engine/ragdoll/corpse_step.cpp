@@ -287,7 +287,8 @@ void step_corpse(Corpse& c, const World& world, const CorpseSettings& set, doubl
   // What the last step told goes; what a blow since then did is told with this step's.
   const int32_t kept = std::max(c.events_n - c.told, 0);
   for (int32_t i = 0; i < kept; ++i)
-    c.events[static_cast<size_t>(i)] = c.events[static_cast<size_t>(i + c.told)];
+    c.events[static_cast<size_t>(i)] =
+        c.events[static_cast<size_t>(i) + static_cast<size_t>(c.told)];
   c.events_n = kept;
   c.told = 0;
   if (c.parts <= 0 || dt <= 0) return;

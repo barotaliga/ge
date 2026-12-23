@@ -158,7 +158,7 @@ struct Carver {
   uint32_t vertex(uint32_t tri, const Weights& w, uint8_t joint, uint8_t side) {
     CutVertex v;
     for (size_t k = 0; k < 3; ++k) {
-      v.of[k] = tris[tri * 3 + k];
+      v.of[k] = tris[size_t{tri} * 3 + k];
       v.weight[k] = static_cast<float>(w[k]);
     }
     v.part = side;
@@ -170,7 +170,7 @@ struct Carver {
   // An edge's cut point, shared by the triangles that share the edge's own vertices.
   uint32_t edge_vertex(uint32_t tri, size_t from, size_t to, double t, uint8_t joint,
                        uint8_t side) {
-    const uint32_t a = tris[tri * 3 + from], b = tris[tri * 3 + to];
+    const uint32_t a = tris[size_t{tri} * 3 + from], b = tris[size_t{tri} * 3 + to];
     const auto key = std::make_tuple(std::min(a, b), std::max(a, b), joint, side);
     const auto it = edges.find(key);
     if (it != edges.end()) return it->second;
@@ -191,7 +191,7 @@ struct Carver {
   void split(uint32_t tri) {
     std::array<uint32_t, 3> v{};
     std::array<int32_t, 3> own{};
-    for (size_t k = 0; k < 3; ++k) v[k] = tris[tri * 3 + k], own[k] = h.owner[v[k]];
+    for (size_t k = 0; k < 3; ++k) v[k] = tris[size_t{tri} * 3 + k], own[k] = h.owner[v[k]];
     if (own[0] == own[1] && own[1] == own[2]) return;
     const int32_t mid = tree.middle(own[0], own[1], own[2]);
     Carving::Split s;
@@ -279,7 +279,7 @@ struct Carver {
     Weights w{0, 0, 0};
     for (const uint32_t p : line)
       for (size_t k = 0; k < 3; ++k) {
-        const uint32_t corner = tris[tri * 3 + k];
+        const uint32_t corner = tris[size_t{tri} * 3 + k];
         if (p < out.verts) {
           w[k] += corner == p ? 1 : 0;
           continue;
@@ -473,6 +473,7 @@ Raw lay_bare(const Carving& g, const Hide& h, const Pelt& skin) {
       }
     }
     const auto n = static_cast<uint32_t>(rim.size());
+    if (n == 0) continue;
     Vec3 mid{0, 0, 0}, normal{0, 0, 0};
     for (const Vec3& p : rim) mid = mad(mid, p, 1.0 / n);
     double r = 0;
@@ -538,7 +539,8 @@ void raw_index(const Carving& g, const Corpse& c, RawIndex& out) {
       return (p.joints & (torn | (hangs & ~p.straps))) == 0;
     }();
     if (whole) {
-      out.skin.insert(out.skin.end(), {g.tris[t * 3], g.tris[t * 3 + 1], g.tris[t * 3 + 2]});
+      out.skin.insert(out.skin.end(), {g.tris[size_t{t} * 3], g.tris[size_t{t} * 3 + 1],
+                                       g.tris[size_t{t} * 3 + 2]});
       out.source.push_back(t);
       continue;
     }

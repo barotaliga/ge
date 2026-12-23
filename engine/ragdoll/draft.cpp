@@ -141,7 +141,7 @@ Tree tree_of(const Rig& rig) {
   t.height = hi - t.low;
   for (int32_t i = 0; i < t.parts; ++i) {
     const auto k = static_cast<size_t>(i);
-    t.parent[k] = rig.parent[k];
+    t.parent[k] = rig.parent[k] < 0 ? -1 : int32_t{static_cast<uint8_t>(rig.parent[k])};
     for (const Vec3& p : t.skin[k]) t.middle[k] = add(t.middle[k], p);
     if (!t.skin[k].empty())
       t.middle[k] = mul(t.middle[k], 1.0 / static_cast<double>(t.skin[k].size()));

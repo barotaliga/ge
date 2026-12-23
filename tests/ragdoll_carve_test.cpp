@@ -166,6 +166,6 @@ TEST(a_creature_is_cut_the_same_every_time) {
   CHECK(a.cut.size() == b.cut.size());
   for (size_t i = 0; i < a.cut.size(); ++i) CHECK(a.cut[i].weight == b.cut[i].weight);
   CHECK(gr::flesh_texture(3) == gr::flesh_texture(3));
-  CHECK(gr::flesh_texture(3).size() == 4u * gr::kFleshSize * gr::kFleshSize);
+  CHECK(gr::flesh_texture(3).size() == size_t{4} * gr::kFleshSize * gr::kFleshSize);
   for (const auto& uv : a.stump_uv) CHECK(uv[0] >= -4 && uv[0] <= 4 && uv[1] >= 0 && uv[1] <= 1);
 }

@@ -172,12 +172,12 @@ gl::Shape shape_of(const Dead& d, bool shadow) {
   const size_t tris = s.idx.size();
   for (size_t t = 0; t < tris; t += 3) {
     std::array<uint32_t, 3> v{s.idx[t], s.idx[t + 1], s.idx[t + 2]};
-    const auto x = [&](size_t k) { return s.pos[3 * v[k]]; };
-    const auto z = [&](size_t k) { return s.pos[3 * v[k] + 2]; };
+    const auto x = [&](size_t k) { return s.pos[size_t{3} * v[k]]; };
+    const auto z = [&](size_t k) { return s.pos[size_t{3} * v[k] + 2]; };
     if ((x(1) - x(0)) * (z(2) - z(0)) - (z(1) - z(0)) * (x(2) - x(0)) < 0) continue;
     for (const uint32_t k : {v[0], v[2], v[1]}) {
       s.idx.push_back(static_cast<uint32_t>(s.part.size()));
-      s.pos.insert(s.pos.end(), {s.pos[3 * k], 0.004f, s.pos[3 * k + 2]});
+      s.pos.insert(s.pos.end(), {s.pos[size_t{3} * k], 0.004f, s.pos[size_t{3} * k + 2]});
       s.nrm.insert(s.nrm.end(), {0, 1, 0});
       s.part.push_back(static_cast<uint8_t>(d.fig.meat + 1));
       s.top.push_back(0);
