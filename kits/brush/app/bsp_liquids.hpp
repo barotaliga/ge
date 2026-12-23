@@ -11,6 +11,8 @@
 //   overhead lets a little down into a courtyard. A pool in a closed hall gets none of the wind:
 //   only the room's faint stir and the chop the game asks for (`LiquidRows::chop`: the rings of
 //   whoever swims in it, turned back off its walls) move it.
+// - WHERE IT LIES (pool_cut.hpp): a pool whose box takes in a dry floor is several bodies, clear of
+//   it; what the map says of the pool (its site, its waves' fetch) is one for them all.
 // - THE WIND (`liquid_world`'s `wind`, `from`: the air's sv_wind and sv_wind_dir) times each
 //   pool's share is the air its waves are grown from (water::lay_waves's own wind).
 // - THE ROOM'S LIGHT (`light_rooms`): what the map's lightmaps say the pool's bed is lit by (the
@@ -146,7 +148,8 @@ struct LiquidWorld {
   std::vector<Kind> kinds;   // a body's: kWater, kSlime or kLava
   std::vector<double> open;  // the share of its surface the sky is over (open_sky_of)
   std::vector<PoolSite> sites;
-  std::vector<LiquidPatch> patches;         // each body's top, as the map gave it
+  std::vector<LiquidPatch> patches;         // each body's top
+  std::vector<LiquidPatch> pools;           // the pool it is of, whole, as the map gave it
   std::vector<render::LiquidCover> covers;  // where each body's air stands (`air_cover`)
   std::vector<AirTops> tops;                // how high each lava's stands (`air_tops`)
   std::vector<LidBox> lids;                 // this frame's movers (`lid_lava_air`)
@@ -178,11 +181,15 @@ void light_pools_by_sun(render::Water& water, const Map& map, LiquidWorld& world
 // the rectangles its tops make: past 80 in a room of pillars (e2m2, base2). A piece left out shows
 // the floor under it bare.
 inline constexpr int kPoolBodies = 128;
+// The bodies a map may have more than it has pools, for the pools cut round a dry place: each is
+// drawn on its own, and a shore over rough ground (mpterra2's) would ask for hundreds.
+inline constexpr int kCutBodies = 40;
 // What is in a water `depth` m deep that has `look`: silt where it is shallower than the rows'
 // `murk_depth`, so ankle-deep water still reads as water; nothing (the look as it is) in any other.
 std::optional<water::Constituents> thin_water(const std::string& look, double depth,
                                               const LiquidRows& rows);
-// The bodies (at most kPoolBodies of water, the largest), each under its share of
+// The bodies (at most kPoolBodies of water, the largest), each pool cut to where the map has it
+// (pool_cut.hpp; whole where the pieces would be too many bodies), each under its share of
 // `wind` m/s from `from` (rad: the bearing it blows from; the air's sv_wind and sv_wind_dir).
 LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind = 3,
                          double from = 4.7);
