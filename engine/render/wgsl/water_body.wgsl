@@ -28,7 +28,8 @@ struct WaterBody {
                      // the Jacobian's spread
   sheet: vec4f,      // the sheet's window: its centre x, z (world m), its first layer, 1 its own
   cells: vec4f,      // its texels: the fine scale's, the wide one's, the ripple tiles' two (m)
-  chop: vec4f,       // the chop's slope variance a unit of ln k, its range of ln k (lo, hi), 0
+  chop: vec4f,       // the chop's slope variance a unit of ln k, its range of ln k (lo, hi); 1: past the
+                     // window the light is the net of the sea alone
   wind: vec4f,       // the wind waves' the same; the net's light: 1 the sun's, < 0 a lamp's share
   key: vec4f,        // the key light's way down through the water (unit, y < 0), its softness
   room: vec4f,       // the plan (x0, z0, x1, z1) of every body its dapples are drawn for
