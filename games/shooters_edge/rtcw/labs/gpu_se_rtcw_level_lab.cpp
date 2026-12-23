@@ -51,7 +51,9 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effects.hpp"
+#include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_zoom.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
@@ -67,6 +69,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_furniture.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_lights.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_mounted.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
@@ -424,6 +427,7 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
       for (const sv::RtcwSpEntity& e : r.game.sp)
         if (e.number >= 0 && sv::rtcw_sp_spawn_class_name(e.spawn) == out.staged.broken &&
             near_spot(r.game.ents[size_t(e.number)], out.staged.spot) &&
+            !sv::rtcw_mounted_harm(r, e.number, kEnough) &&
             !sv::rtcw_fitting_harm(r, e.number, 0, kEnough) &&
             !sv::rtcw_furniture_harm(r, e.number, 0, kEnough))
           sv::rtcw_use_entity(r, e.number, 0);
@@ -485,20 +489,34 @@ Eye eye_at(std::string id, std::string before, sh::Vec3f at, sh::Vec3f to, float
 }
 
 // `scene` as its player sees it with `weapon` in hand, firing it a shot every tenth of a second,
-// the last as the scene `last_ms` is drawn; 0: with no weapon in the picture.
-cl::RtcwScene through_own_eye(cl::RtcwScene scene, int32_t weapon, int32_t last_ms) {
+// the last as the scene `last_ms` is drawn; 0: with no weapon in the picture. A scope is looked
+// through, with no gun beside it.
+cl::RtcwScene through_own_eye(cl::RtcwScene scene, gc::RtcwRelease release, int32_t weapon,
+                              int32_t last_ms) {
   constexpr int32_t kApartMs = 100;
   for (cl::RtcwSceneFigure& f : scene.figures) {
     f.own = f.entity == 0;
     if (f.own) std::copy_n(f.origin, 3, scene.hand.lit_at);
   }
   if (weapon <= 0) return scene;
+  scene.night = cl::rtcw_sees_by_night(release, weapon, 1);
+  if (cl::rtcw_lens(release, weapon) != cl::RtcwLens::kNone) return scene;
   scene.hand.weapon = weapon;
   scene.hand.anim = gc::kRtcwHandsAttack1;
   scene.hand.shown = scene.hand.firing = scene.hand.shooting = true;
   scene.hand.shot_at_ms = last_ms - (last_ms - scene.time_ms + kApartMs - 1) / kApartMs * kApartMs;
   scene.hand.sway.now_ms = scene.time_ms;
   return scene;
+}
+
+// `eye` through the scope of `weapon`, if it has one, opened as far as it is at first.
+Eye through_scope(Eye eye, gc::RtcwRelease release, int32_t weapon, float aspect) {
+  constexpr float kRadians = 0.0174532925f;
+  const cl::RtcwLens lens = cl::rtcw_lens(release, weapon);
+  if (!eye.own || weapon <= 0 || lens == cl::RtcwLens::kNone) return eye;
+  eye.view.fov_x = cl::RtcwZoomSettings{}.open[size_t(lens)];
+  eye.view.fov_y = 2 * std::atan(std::tan(eye.view.fov_x * kRadians / 2) * aspect) / kRadians;
+  return eye;
 }
 
 // The player's own eye, then one before each of `most` living bodies from
@@ -714,7 +732,10 @@ void run(gl::Lab& lab) {
     }
     const auto draw = [&](const Eye& eye, const cl::RtcwScene& scene) {
       cl::FxFrame fx;
-      fx.distance_fog = &fog;
+      ge::brush::app::FrameFog air = fog;
+      if (scene.night) cl::rtcw_night_fog(air);
+      fx.distance_fog = &air;
+      fx.unlit = scene.night;
       fx.scene = &scene;
       for (const cl::RtcwSceneBrush& b : scene.brushes) {
         cl::Placed p;
@@ -729,11 +750,12 @@ void run(gl::Lab& lab) {
       cl::draw_world(d, *world, lm::frame_view(eye.view, double(scene.time_ms) * 0.001), fx,
                      nullptr, double(kStepMs) * 0.001, overlay, out.view);
     };
-    for (const Eye& eye : eyes) {
+    for (const Eye& bare : eyes) {
+      const Eye eye = through_scope(bare, level.book.release, held, float(h) / float(w));
       // The last moments are played before each eye: blends and lamps' glows are under way.
       // The viewer's own body shows only in mirrors.
       const auto as_seen = [&](const cl::RtcwScene& scene) {
-        return eye.own ? through_own_eye(scene, held, last.time_ms) : scene;
+        return eye.own ? through_own_eye(scene, level.book.release, held, last.time_ms) : scene;
       };
       for (const cl::RtcwScene& scene : level.scenes) draw(eye, held > 0 ? as_seen(scene) : scene);
       const cl::RtcwScene seen = as_seen(last);
@@ -786,7 +808,8 @@ const gl::LabSpec kSpec{
          "then played on until that missile bursts (or, with none, a round strikes) and for this "
          "long after, seconds; -1: not"},
         {"break", "",
-         "every one of this class (misc_spotlight, func_explosive, props_*) is broken (near "
+         "every one of this class (misc_spotlight, misc_mg42, func_explosive, props_*) is broken "
+         "(near "
          "--spot, if given)"},
         {"broken-for", "1.2", "seconds from then to the picture"},
         {"lead-in", "1.8",

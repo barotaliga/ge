@@ -292,6 +292,7 @@ bool fight_limits(Q2Server& s) {
     if (s.clients[i].active && s.players[i].frags >= float(frags)) why = "Fraglimit hit.";
   if (why.empty()) return false;
   print_all(s, why + "\n", 2);  // at the high level
+  q2_logged(s, gc::log_over(why));
   // The next map: the word after this one in `sv_maplist` (split at spaces, commas and line ends,
   // found ignoring case, wrapping); a list without this map is passed over; then the world's
   // `nextmap`, then the map's first exit, then this map again.
@@ -402,6 +403,18 @@ void fight_kill(Q2Server& s, int slot, int killer, int weapon) {
     }
   }
   s.obituaries.push_back(line);
+  if (s.match_log.on) {
+    const bool armed = weapon >= 0 && weapon < kSqWeaponCount;
+    const char* const item = armed ? kSqWeapons[weapon].item : nullptr;
+    q2_logged(s, gc::log_kill({.killer = killer >= 0 ? killer : gc::kLogWorld,
+                               .victim = slot,
+                               .means = weapon,
+                               .killer_name = killer >= 0 ? name_of(s, killer) : "",
+                               .victim_name = victim,
+                               .means_name = item != nullptr ? item
+                                             : armed         ? "weapon_blaster"
+                                                             : "world"}));
+  }
   print_all(s, line + "\n");
   q2_mods_death(s, slot, killer);
   const sh::Vec3f at = unpack(p.move.origin);

@@ -16,8 +16,10 @@ per session). The steps:
 2. Register the four settings in the module's layer, kept in the config (`console::kArchive`), before the
    page opens. Without that the page still works but forgets the choice.
 3. Check that the module's status reader keeps those words in `ServerInfo::keys`: the filter reads
-   nothing else. A list built from the short info answer has to carry them too.
+   nothing else. A list built from the short info answer has to carry them too. Words that only
+   another question's answer holds come by `net::ServerQuery::more` (M77gc).
 4. The keys: 1 to 4 set `BrowserInput::filter` to 0 to 3 where the module turns keys into a
    `BrowserInput`. If the module draws its own look, draw each from `filters()` and `filter_words(i)`
-   and hand its box back as `{Press::filter, box, {}, i}`.
+   and hand its box back as `{Press::filter, box, {}, i}`. Shooter's Edge's own page takes the
+   filters from M77gc on; its names are there.
 5. Test: servers that say yes, no and nothing, each choice stepped; the setting kept over a restart.

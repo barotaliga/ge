@@ -105,6 +105,7 @@ inline int level_fps(const Q2Server& s) {
 void arrival_flash(Q2Server& s, int slot, const char* name);
 void mirror_pool(Q2Server& s);
 void announce_entry(Q2Server& s, int slot);
+std::string info_name(const Q2Server& s, int slot);  // the name in his userinfo, else "someone"
 void register_cvars(Q2Server& s);
 double nearest_player(const Q2Server& s, sh::Vec3f p, int skip);
 const Q2Entity* spawn_spot(Q2Server& s, int slot);

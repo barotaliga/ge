@@ -9,6 +9,7 @@
 
 #include "shooters_edge/q2/net/q2_game.hpp"
 
+#include "shooters_edge/classic/match_log.hpp"
 #include "shooters_edge/classic/protocol/masters.hpp"
 
 #include <algorithm>
@@ -133,6 +134,7 @@ struct Game {
   // What the console printed and was handed on (console_lines): the rules' lines told so far.
   const sv::RulesCommon* told_rules = nullptr;
   size_t told = 0;
+  ge::gen3::MatchLog match_log;  // sv_matchlog: the file each match is told in (match_log_frame)
   // Each slot's shots told to the recording's commands track so far (tv_commands).
   mutable uint32_t shots_told[sh::kMaxClients] = {};
   mutable Q2Tv tv;  // the broadcast's stream of the match (q2_game_tv.hpp)
@@ -168,6 +170,8 @@ bool endpoint_number(const gs::ServerConfig& c, const char* name, int most, int&
 bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfig& cfg,
                   Q2RelayConfig& rc, std::string& error);
 bool configured(void* g, const gs::ServerConfig& c, std::string& error);
+bool match_log_take(Game& g, const gs::ServerConfig& c, std::string& error);
+void match_log_frame(Game& g);
 void mvd_limits(const Q2NetConfig& cfg, Q2MvdConfig& mvd);
 bool switch_on(const gs::ServerConfig& c, const char* name);
 std::string first_mod(const std::string& mods);

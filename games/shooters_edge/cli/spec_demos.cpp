@@ -278,7 +278,9 @@ int refuse_format(gc::Ctx& ctx, const fs::path& file, const fs::path& out) {
       next.append(own).append(
           " is written from a replay file: secli demos convert <a .ged> <name>");
       next.append(own).append(" --pov=<player>");
-      return gc::refuse(ctx, 1, from + " does not convert to a " + own, next);
+      std::string what = from;
+      what.append(" does not convert to a ").append(own);
+      return gc::refuse(ctx, 1, what, next);
     }
     if (all.find(own) == std::string::npos) all.insert(0, own + ", ");
   }

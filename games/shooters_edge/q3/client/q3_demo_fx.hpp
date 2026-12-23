@@ -48,8 +48,7 @@ struct Q3SharedFx {
   bool explosions = false;  // their balls of fire, films and lights
   bool scorches = false;    // and the marks those leave (r_explosions with r_decals)
   bool hits = false;        // bullets' hits on walls (r_hits)
-  bool holes = false;       // and the holes they leave (r_hits with r_decals)
-  bool glows = false;       // the rail's, plasma's and BFG's marks as glowing melts (r_decals)
+  bool holes = false;       // and the holes and burns they leave (r_hits with r_decals)
   bool blood = false;       // blood where a body is struck (r_blood)
   bool shells = false;      // the spent cases a shot throws (r_shells)
   bool muzzles = false;     // the fire on the viewer's own gun's muzzle (r_muzzleflash_smoke)
@@ -62,18 +61,27 @@ Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic)
 // The name of the bubbles a shot or a missile leaves under water, a named trail sent as its line
 // (Effect::line: `end` where it left, `at` as far as it went; `count` units between bubbles).
 inline constexpr std::string_view kQ3BubblesTrail = "q3_bubbles";
+// The name of a rail's line, a named trail from the muzzle (`at`) to where it ended (`end`),
+// `colour` its shooter's (0xRRGGBB): the shared strand under r_beams.
+inline constexpr std::string_view kQ3RailStrand = "q3_rail";
 // A shot's bubbles one every this many units under water, a missile's one every this many.
 inline constexpr int32_t kQ3ShotBubbleSpace = 32, kQ3MissileBubbleSpace = 8;
-// The name of the shared glowing melt (r_decals) that takes `weapon`'s mark on a wall in place of
-// its own ("q3_slug_mark" the rail's, "q3_bolt_mark" the plasma's, "q3_ball_mark" the BFG's); ""
-// for a weapon whose mark stays its own.
-std::string_view q3_glow_name(int32_t weapon);
+// A missile whose own drawer draws it but whose trail is the shared strand under r_trails (the
+// nails'), or that is a ball of light of ours from end to end then (the plasma's, the BFG's).
+bool q3_shared_trail(int32_t weapon);
+// The round `weapon` strikes a wall with, as the engine's strikes name it (render/strike.hpp), in
+// place of its own hit and mark there; "" for a weapon that fires none.
+std::string_view q3_round_name(int32_t weapon);
 // A shotgun's `spread` (its shot's event: muzzle, aim, seed) as its pellets' rounds for the shared
 // effects, each sent as its line (Effect::line): blood on the first living body it meets but its
 // shooter's, else a hit where the walls stop it.
 void q3_pellet_rounds(const Q3Scene& scene, const Q3SceneEffect& spread, DemoFx& fx);
 // A shot of `weapon` the shared effects fly (a rocket, a grenade, a proximity mine).
 bool q3_shared_shot(int32_t weapon);
+// A weapon whose blast is the shared effects': those shots', and the BFG's burst of plasma, which
+// goes out with the kind `kQ3PlasmaBlast` (DemoFx::explosion_codes; the others' is 0).
+bool q3_shared_blast(int32_t weapon);
+inline constexpr uint8_t kQ3PlasmaBlast = 1;
 // A weapon whose bullets' hits the shared effects draw (the machine gun, the shotgun, the chain
 // gun, and the nail gun's nails).
 bool q3_shared_hit(int32_t weapon);

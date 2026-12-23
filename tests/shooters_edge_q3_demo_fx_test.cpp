@@ -53,7 +53,7 @@ std::vector<cl::Effect> but_bubbles(const cl::DemoFx& fx) {
 
 }  // namespace
 
-TEST(rockets_and_grenades_fly_for_the_shared_effects_and_the_other_shots_do_not) {
+TEST(rockets_and_grenades_fly_for_the_shared_effects_and_the_balls_leave_only_a_trail) {
   cl::Q3Scene scene;
   scene.shots = {shot_of(70, gc::kQ3RocketLauncher), shot_of(71, gc::kQ3GrenadeLauncher),
                  shot_of(72, gc::kQ3PlasmaGun), shot_of(73, gc::kQ3Bfg)};
@@ -62,7 +62,10 @@ TEST(rockets_and_grenades_fly_for_the_shared_effects_and_the_other_shots_do_not)
   scene.shots.push_back(hook);
   cl::DemoFx fx;
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.missiles.size() == 2);
+  CHECK(fx.missiles.size() == 4);  // the hook flies on its own
+  if (fx.missiles.size() != 4) return;
+  CHECK(fx.missiles[2].trail_only && fx.missiles[2].plasma && !fx.missiles[2].rocket);
+  CHECK(fx.missiles[3].trail_only && fx.missiles[3].bfg && !fx.missiles[3].rocket);
   CHECK(fx.missiles[0].entity == 70 && fx.missiles[0].rocket && !fx.missiles[0].grenade);
   CHECK(fx.missiles[1].entity == 71 && fx.missiles[1].rocket && fx.missiles[1].grenade);
   CHECK(fx.missiles[0].origin.x == 70.0f);
@@ -95,13 +98,15 @@ TEST(a_bullets_hit_on_a_wall_is_a_hit_for_the_shared_effects_once) {
                    blast_of(gc::kQ3PlasmaGun, 1990, false), blast_of(gc::kQ3Nailgun, 1995, false)};
   cl::DemoFx fx;
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.effects.size() == 2 && fx.explosions.empty());  // a nail's hit is a bullet's too
-  if (fx.effects.size() == 2) {
-    CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].at.x == 1990.0f);
-    CHECK(fx.effects[1].kind == cl::EffectKind::impact && fx.effects[1].at.x == 1995.0f);
+  CHECK(fx.effects.size() == 3 && fx.explosions.empty());  // plasma's and a nail's are hits too
+  if (fx.effects.size() == 3) {
+    CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].round == "round.bullet");
+    CHECK(fx.effects[1].kind == cl::EffectKind::impact && fx.effects[1].round == "round.plasma");
+    CHECK(fx.effects[2].kind == cl::EffectKind::impact && fx.effects[2].at.x == 1995.0f);
+    CHECK(fx.effects[2].round == "round.spike");
   }
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.effects.size() == 2);
+  CHECK(fx.effects.size() == 3);
 }
 
 TEST(the_shared_beam_burns_the_lightning_guns_mark_only_with_r_decals) {
@@ -184,7 +189,7 @@ TEST(a_players_teleport_flash_is_a_warp_for_the_shared_effects_once) {
   CHECK(fx.game_warps.empty());
 }
 
-TEST(a_rails_plasmas_and_bfgs_mark_is_the_shared_glowing_melt_once) {
+TEST(a_rails_hit_is_a_slugs_strike_and_a_bfgs_ball_burns_the_wall_once) {
   cl::Q3Scene scene;
   scene.time_ms = 2000;
   cl::Q3SceneEffect rail = blast_of(gc::kQ3Railgun, 1990, false);
@@ -197,12 +202,15 @@ TEST(a_rails_plasmas_and_bfgs_mark_is_the_shared_glowing_melt_once) {
   scene.effects = {rail, bfg, lightning};
   cl::DemoFx fx;
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.effects.size() == 2 && fx.explosions.empty());
-  CHECK(fx.effects[0].kind == cl::EffectKind::named && fx.effects[0].name == "q3_slug_mark");
+  CHECK(fx.effects.size() == 2);
+  // Its burst is the shared blast too, of plasma.
+  CHECK(fx.explosions.size() == 1 && fx.explosion_codes.size() == 1);
+  CHECK(fx.explosion_codes[0] == cl::kQ3PlasmaBlast);
+  CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].round == "round.slug");
   CHECK(fx.effects[0].at.x == 1990.0f && fx.effects[0].way.z == 1.0f);
-  CHECK(fx.effects[1].name == "q3_ball_mark");
-  CHECK(cl::q3_glow_name(gc::kQ3PlasmaGun) == "q3_bolt_mark");
-  CHECK(cl::q3_glow_name(gc::kQ3LightningGun).empty());
+  CHECK(fx.effects[1].kind == cl::EffectKind::impact && fx.effects[1].round == "round.great");
+  CHECK(cl::q3_round_name(gc::kQ3PlasmaGun) == "round.plasma");
+  CHECK(cl::q3_round_name(gc::kQ3LightningGun).empty());
   cl::q3_scene_fx(scene, fx);  // the same scene again
   CHECK(fx.effects.size() == 2);
 }
@@ -285,19 +293,20 @@ TEST(shots_and_missiles_send_their_bubbles_as_lines_which_r_bubbles_keeps_as_the
   rocket.velocity = {900, 0, 0};
   scene.shots = {rocket};
   cl::DemoFx fx;
-  cl::q3_scene_fx(scene, fx);  // the rocket new to the frame: no stretch flown yet
-  CHECK(fx.effects.size() == size_t{1});
+  cl::q3_scene_fx(scene, fx);             // the rocket new to the frame: no stretch flown yet
+  CHECK(fx.effects.size() == size_t{2});  // its bubbles, and its slug in the wall
   const cl::Effect shot = fx.effects[0];
+  CHECK(fx.effects[1].kind == cl::EffectKind::impact && fx.effects[1].round == "round.slug");
   CHECK(shot.kind == cl::EffectKind::named_trail && shot.name == cl::kQ3BubblesTrail);
   CHECK(shot.line && shot.end.x == 0.0f && shot.at.x == 320.0f);
   CHECK(shot.count == cl::kQ3ShotBubbleSpace);
   scene.time_ms = 5100;  // a tenth of a second on: the rail's taken, the rocket flew 90 units
   scene.shots[0].origin.x += 90;
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.effects.size() == size_t{2});
-  CHECK(fx.effects[1].count == cl::kQ3MissileBubbleSpace);
-  CHECK(fx.effects[1].end.x > 79.0f && fx.effects[1].end.x < 81.0f);  // from where it was
-  CHECK(fx.effects[1].at.x > 169.0f && fx.effects[1].at.x < 171.0f);
+  CHECK(fx.effects.size() == size_t{3});
+  CHECK(fx.effects[2].count == cl::kQ3MissileBubbleSpace);
+  CHECK(fx.effects[2].end.x > 79.0f && fx.effects[2].end.x < 81.0f);  // from where it was
+  CHECK(fx.effects[2].at.x > 169.0f && fx.effects[2].at.x < 171.0f);
   // The shared loop's row: the engine's rising bubbles under r_bubbles, one every 32 units of the
   // stretch it kept, else none of its own (the drawer's bubbles stand).
   const cl::FxModule& q3 = cl::fx_of("q3");
@@ -306,9 +315,9 @@ TEST(shots_and_missiles_send_their_bubbles_as_lines_which_r_bubbles_keeps_as_the
   wet.line = false;
   const double p[3] = {0, 0, 0};
   cl::FxFrame out;
-  CHECK(q3.named_trail(s, wet, p, p, 1.0, out) && s.own_bubbles.empty());
+  CHECK(q3.named_trail(cl::FxScene{}, s, wet, p, p, 1.0, out) && s.own_bubbles.empty());
   s.on.bubbles = true;
-  CHECK(q3.named_trail(s, wet, p, p, 1.0, out));
+  CHECK(q3.named_trail(cl::FxScene{}, s, wet, p, p, 1.0, out));
   CHECK(s.own_bubbles.size() >= size_t{9} && s.own_bubbles.size() <= size_t{10});
   for (const cl::FxState::OwnBubble& b : s.own_bubbles) {
     CHECK(b.b.at[0] >= 0 && b.b.at[0] < 320 && b.b.vel[2] > 0 && b.born == 1.0);
@@ -320,7 +329,7 @@ TEST(shots_and_missiles_send_their_bubbles_as_lines_which_r_bubbles_keeps_as_the
   CHECK(s.own_bubbles.empty());
   cl::Effect other = wet;
   other.name = "q3_other";
-  CHECK(!q3.named_trail(s, other, p, p, 1.0, out));
+  CHECK(!q3.named_trail(cl::FxScene{}, s, other, p, p, 1.0, out));
 }
 
 TEST(the_games_own_figures_stand_in_the_shared_scene_for_what_burns_them) {
@@ -410,7 +419,7 @@ TEST(a_shotgun_blast_leaves_one_hole_a_pellet) {
   s.on.hits = s.on.decals = true;
   cl::FxFrame out;
   cl::step_fx(shared, s, 1.0, 0.01, out);
-  const auto holes =
-      std::ranges::count_if(s.marks.decals, [](const ge::detail::Decal& d) { return d.live; });
+  const auto holes = std::ranges::count_if(
+      out.strikes, [](const cl::RoundHit& h) { return h.round.crater_m > 0; });
   CHECK_MSG(holes == gc::kQ3PelletCount, std::to_string(holes));
 }

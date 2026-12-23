@@ -6,6 +6,7 @@
 // ge:skill net console testing
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -165,4 +166,54 @@ TEST(a_quake_ii_server_says_what_waits_for_its_next_start) {
     told = told || line == "sv_protocol takes effect when the server starts again.";
   CHECK(told);
   sv::server_close(s);
+}
+
+// `sv_matchlog`: no file unless a server names one; named while it runs, the match is told in it
+// from then on, across a map change, and taking the name away ends it.
+TEST(a_quake_ii_match_is_told_in_a_file_only_when_the_server_names_one) {
+  namespace fs = std::filesystem;
+  sv::ServerConfig c;
+  c.root = hall_folder();
+  c.map = "hall";
+  c.maxclients = 4;
+  gn::SimNetwork net = gn::make_sim_network(3, gn::LinkConditions{});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, cn::kPortQ2));
+  sv::Server s;
+  std::string error;
+  CHECK_MSG(sv::server_open(s, cn::q2_game(), c, &port, nullptr, error), error);
+  if (s.state == nullptr) return;
+  q2::Game& g = *static_cast<q2::Game*>(s.state);
+  const fs::path file = fs::path(g.files.folder) / "matches.log";
+  fs::remove(file);
+  const auto map_again = [&] {
+    CHECK(cn::q2_game().console(s.state, "map hall"));
+    for (int i = 0; i < 40; i++) sv::server_frame(s);
+  };
+  map_again();
+  CHECK(!fs::exists(file) && !g.match_log.file.is_open());
+
+  sv::ServerConfig bad = c;
+  bad.rules["sv_matchlog"] = "../matches.log";
+  CHECK(!q2::configured(s.state, bad, error) && error.find("plain file name") != std::string::npos);
+
+  c.rules["sv_matchlog"] = "matches.log";
+  c.rules["sv_matchlog_sync"] = "1";
+  CHECK_MSG(q2::configured(s.state, c, error), error);
+  map_again();
+  const auto told = [&] {
+    std::ifstream in(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+  };
+  const std::string first = told();
+  const size_t ends = first.find("ShutdownGame:");
+  const size_t begins = first.find("InitGame: \\mapname\\hall");
+  CHECK_MSG(ends != std::string::npos && begins != std::string::npos && ends < begins, first);
+
+  c.rules["sv_matchlog"] = "";
+  CHECK_MSG(q2::configured(s.state, c, error), error);
+  map_again();
+  CHECK(told() == first);
+  sv::server_close(s);
+  fs::remove(file);
 }

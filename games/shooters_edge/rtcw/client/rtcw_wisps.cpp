@@ -7,6 +7,7 @@
 #include "shooters_edge/rtcw/client/rtcw_wisps.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace shooters_edge::client {
 
@@ -38,6 +39,21 @@ constexpr Smoke kSteam{.every_ms = 82,
 
 constexpr int32_t kFiredFor = 100, kHotFor = 3000, kTubeFor = 1000;
 
+// Smoke that goes with the wind of the match. What a puff may be is told by its least and most.
+struct Plume {
+  float a_second = 10;                 // puffs
+  int32_t lasts_ms[2] = {1500, 2000};  // the most is never reached
+  int32_t rises_ms = 0;
+  float half[2] = {15, 25};
+  float fast = 20;            // units a second; half that is the least it climbs, or all of it
+  bool steep = false;         // all of it
+  float grey[2] = {0, 0.1f};  // 1 white
+  float strength = 1;
+};
+constexpr Plume kBrokenGun{.rises_ms = 500, .grey = {0.3f, 1.3f}, .strength = 0.4f};
+constexpr Plume kCharred{
+    .a_second = 40 / 3.0f, .lasts_ms = {2800, 6800}, .half = {40, 110}, .fast = 50, .steep = true};
+
 struct Frame {
   RtcwTrails& trails;
   ge::core::Rng& dice;
@@ -63,6 +79,32 @@ struct Frame {
     p.colour[3] = static_cast<uint8_t>(255 * smoke.strength * share);
   }
 };
+
+// A shade past white comes round again from black, as a byte does: the lightest smoke has dark
+// puffs in it.
+void smoulder(const Frame& f, const std::array<float, 3>& from, const Plume& plume) {
+  if (!f.due(static_cast<int32_t>(1000 / plume.a_second))) return;
+  const auto within = [&f](const float(&ends)[2]) {
+    return static_cast<float>(ge::core::range(f.dice, double(ends[0]), double(ends[1])));
+  };
+  float way[3] = {within({0, 0.25f}), f.trails.wind > 1 ? 0 : f.trails.wind, within({0, 1})};
+  const float length =
+      std::max(1e-3f, std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]));
+  RtcwPuff& p = f.trails.puffs.emplace_back();
+  p.kind = RtcwPuffKind::kDye;
+  for (size_t i = 0; i < 3; ++i) p.at[i] = from[i], p.drift[i] = way[i] / length * plume.fast;
+  // One that climbs too slowly gains as much again.
+  const float least = plume.steep ? plume.fast : plume.fast / 2;
+  if (p.drift[2] < least) p.drift[2] += least;
+  p.size = within(plume.half);
+  p.turn = within({0, 360});
+  p.from_ms = f.now;
+  p.for_ms = ge::core::int_in(f.dice, plume.lasts_ms[0], plume.lasts_ms[1] - 1);
+  p.rises_ms = plume.rises_ms;
+  const auto grey = static_cast<int32_t>(within(plume.grey) * 255);
+  std::fill_n(p.colour, 3, static_cast<uint8_t>(grey & 255));
+  p.colour[3] = static_cast<uint8_t>(255 * plume.strength);
+}
 
 // What is left at `now` of something that lasts `lasts` from `since`: 1 .. 0.
 float left_of(int32_t since, int32_t now, int32_t lasts) {
@@ -105,6 +147,8 @@ void step_rtcw_wisps(RtcwWisps& wisps, std::span<const RtcwWispBody> bodies, Rtc
     }
     if (body.cigarette) f.rise(*body.cigarette, kCigarette, 1);
     if (body.steam) f.rise(*body.steam, kSteam, 1);
+    if (body.broken) smoulder(f, *body.broken, kBrokenGun);
+    if (body.charred) smoulder(f, *body.charred, kCharred);
     if (body.mouth) breathe(f, body, *body.mouth, wisps);
   }
 }

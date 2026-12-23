@@ -127,6 +127,9 @@ void say(Q2Server& s, int slot, std::string text, bool team) {
   const bool teams = fight_anyflag(s, 64) || fight_anyflag(s, 128) || s.clients[slot].spectator;
   team = team && teams;
   if (!flood_ok(s, slot)) return;
+  if (s.match_log.on)
+    q2_logged(
+        s, team ? gc::log_say_side(name_of(s, slot), text) : gc::log_say(name_of(s, slot), text));
   // The seats as the route reads them: only the speaker's team matters, so a teammate holds his
   // team's mark and everyone else one of his own.
   std::array<ge::server::ChatSeat, sh::kMaxClients> seats;

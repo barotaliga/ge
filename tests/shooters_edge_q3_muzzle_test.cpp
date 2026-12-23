@@ -58,8 +58,10 @@ TEST(quake_iiis_powder_guns_burn_the_shared_muzzle_fire_and_its_energy_weapons_d
 TEST(a_shot_burns_once_on_the_muzzle_and_rides_the_gun_as_the_eye_moves) {
   const cl::FxModule& q3 = cl::fx_of("q3");
   cl::OwnHandFire hand;
+  cl::FxState state;
+  state.on.muzzles = true;
   cl::FxFrame one;
-  cl::own_muzzle_fx(hand, q3, machine_gun(7, 0), eye_at(0, 0), true, one);
+  cl::own_muzzle_fx(hand, q3, machine_gun(7, 0), eye_at(0, 0), state, one);
   CHECK(one.flames.size() == 1);
   if (one.flames.size() != 1) return;
   double at[3];
@@ -69,7 +71,7 @@ TEST(a_shot_burns_once_on_the_muzzle_and_rides_the_gun_as_the_eye_moves) {
   // The next frame: the eye a metre on and the gun with it; the things drew the muzzle a frame
   // ago, so it is carried to this eye. The same shot starts no second fire.
   cl::FxFrame two;
-  cl::own_muzzle_fx(hand, q3, machine_gun(7, 5), eye_at(1, 0.004), true, two);
+  cl::own_muzzle_fx(hand, q3, machine_gun(7, 5), eye_at(1, 0.004), state, two);
   CHECK(two.flames.size() == 1);
   if (two.flames.size() == 1) CHECK(std::abs(two.flames[0].pose.at[0] - (at[0] + 1)) < 1e-4);
 }
@@ -77,12 +79,15 @@ TEST(a_shot_burns_once_on_the_muzzle_and_rides_the_gun_as_the_eye_moves) {
 TEST(with_the_switch_off_a_shot_throws_no_fire) {
   const cl::FxModule& q3 = cl::fx_of("q3");
   cl::OwnHandFire hand;
+  cl::FxState state;
+  state.on.muzzles = false;
   cl::FxFrame out;
-  cl::own_muzzle_fx(hand, q3, machine_gun(9, 0), eye_at(0, 0), false, out);
+  cl::own_muzzle_fx(hand, q3, machine_gun(9, 0), eye_at(0, 0), state, out);
   CHECK(out.flames.empty() && out.births.empty());
   // A game that draws no gun of its own has no fire to burn.
   cl::FxFrame none;
+  state.on.muzzles = true;
   cl::OwnHandFire other;
-  cl::own_muzzle_fx(other, cl::no_fx(), machine_gun(9, 0), eye_at(0, 0), true, none);
+  cl::own_muzzle_fx(other, cl::no_fx(), machine_gun(9, 0), eye_at(0, 0), state, none);
   CHECK(none.flames.empty());
 }

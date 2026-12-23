@@ -1,11 +1,9 @@
 // Quake III Arena's row of the effects' module table (shooters_edge/client/world_fx.hpp's
 // FxModule): no effect of the shared loop is its own (its frame's effects come sorted in its
 // scene, q3_scene.hpp), and what it stands in a map drawn by its materials is q3_things.hpp's.
-// Its rail's, plasma's and BFG's wall marks come as named points the shared glowing melts take.
 //
 // ge:summary Quake III's effects module row: its things in the classic picture, no loop effects
 // ge:keywords q3 fx-module q3_fx_module make_things world-things module-table q3_shared_fx
-// ge:keywords q3_pack_point glow-mark melt r_decals
 // ge:skill render shooter
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "brush/map.hpp"
@@ -25,23 +23,6 @@ namespace {
 
 namespace gc = ge::classic;
 
-// The shared glowing melts in place of Quake III's own marks (q3_demo_fx.cpp's q3_glow_name),
-// pressed on the face each burst stood off, out along its way.
-bool q3_pack_point(FxState& s, const Effect& e, const double p[3], double t, FxFrame&) {
-  const ge::render::GlowMark* look = e.name == "q3_slug_mark"   ? &effects::kSlugMark
-                                     : e.name == "q3_bolt_mark" ? &effects::kBoltMark
-                                     : e.name == "q3_ball_mark" ? &effects::kEnergyBallMark
-                                                                : nullptr;
-  if (look == nullptr) return false;
-  const ge::camera::Vec3 way = engine_point(e.way);
-  double n[3] = {way.x, way.y, way.z};
-  const double len = ge::core::hypot3(n[0], n[1], n[2]);
-  if (len <= 0) return true;  // no face under it: no mark
-  for (double& k : n) k /= len;
-  glow_mark(s, p, n, *look, t);
-  return true;
-}
-
 // The lightning gun's bolt sent as its line (q3_scene_fx): the shared live beam under r_beams,
 // else nothing of the shared loop's (its drawer's own bolt stands).
 bool q3_beam(FxState&, const Effect&, bool beams, double) { return !beams; }
@@ -56,11 +37,19 @@ constexpr double kRailCoreUnits = 6, kRailFadeS = 0.4;
 using detail::q3_effect_meshes::kRailDropFar;  // the drops its own drawer gives it
 using detail::q3_effect_meshes::kRailDropNear;
 constexpr float kRailCoreRgb[3] = {0, 0, 0.75f};
-bool rail_line(FxState& s, const double from[3], const double to[3], double t) {
+constexpr uint32_t kRailTint = 0x4060ff;  // that blue as light
+bool rail_line(const FxScene& l, FxState& s, const Effect& e, const double from[3],
+               const double to[3], double t, FxFrame& out) {
   SlugLine slug;
   for (int k = 0; k < 3; ++k) slug.from[k] = from[k], slug.to[k] = to[k];
   slug.t = t;
   s.slugs.push_back(slug);
+  if (s.on.beams) {  // the shared line, in its core's colour
+    static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
+    trail_line(l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out, kRailTint);
+    rail_light(s, drawn_root(s, e.at), e.end, t, kRailTint);
+    return true;
+  }
   HeldBeam b;         // held by no one: it stays where it was fired
   b.q2_trail = true;  // the shared fading line, drawn in either look
   b.shot.born_s = t;
@@ -82,11 +71,22 @@ bool rail_line(FxState& s, const double from[3], const double to[3], double t) {
 // stretch under water by the shared loop): the engine's rising bubbles under r_bubbles, one every
 // `count` units, each starting, drifting and lasting as its drawer's own would; else nothing of
 // the shared loop's (its drawer's own bubbles stand).
-bool q3_named_trail(FxState& s, const Effect& e, const double* from, const double* to, double t,
-                    FxFrame&) {
-  if (e.name == gc::kQ3RailLine) return rail_line(s, from, to, t);
+bool q3_named_trail(const FxScene& l, FxState& s, const Effect& e, const double* from,
+                    const double* to, double t, FxFrame& out) {
+  if (e.name == gc::kQ3RailLine) return rail_line(l, s, e, from, to, t, out);
+  if (e.name == kQ3RailStrand) {  // else its drawer's own core and rings
+    static const ge::render::StrandLook* const kRail = ge::render::strand_look("strand.rail");
+    if (s.on.beams) {
+      const size_t was = out.trail_lines.size();
+      trail_line(l, *kRail, drawn_root(s, e.at), e.end, s.seed++, out, uint32_t(e.colour));
+      rail_light(s, drawn_root(s, e.at), e.end, t, uint32_t(e.colour));
+      if (out.trail_lines.size() > was) out.trail_lines[was].gun_of = e.entity;
+    }
+    return true;
+  }
   if (e.name != kQ3BubblesTrail) return false;
-  if (!s.on.bubbles) return true;
+  // The trails' own strands boil and bubble there (r_trails: missiles, rounds and rails).
+  if (s.on.trails || !s.on.bubbles) return true;
   const uint32_t seed = s.seed++;
   for (const Q3Mote& m : q3_bubbles_along(e.end, e.at, float(e.count), seed)) {
     effects::RisingBubble b;
@@ -96,6 +96,12 @@ bool q3_named_trail(FxState& s, const Effect& e, const double* from, const doubl
     keep_bubble(s, b, t);
   }
   return true;
+}
+
+// Its BFG bursts as plasma; its other blasts are the shared ones.
+void q3_blast_says(const FxState& /*s*/, const FxScene& /*l*/, int code, BlastSays& out) {
+  out.known = code == kQ3PlasmaBlast;
+  if (out.known) out.of = effects::BlastOf::great_plasma;
 }
 
 }  // namespace
@@ -109,8 +115,8 @@ const FxModule q3_fx_module = [] {
   row.flash_case = &q3_flash_case;
   row.gibs_its_dead = true;  // its bodies gib by its own rules
   row.own_hand_fires = q3_hand_fires();
-  row.pack_point = &q3_pack_point;
   row.own_arrivals = true;  // its teleport flash, unless r_warps draws the shared warp
+  row.blast_says = &q3_blast_says;
   row.beam = &q3_beam;
   row.named_trail = &q3_named_trail;
   row.place_bubbles = &place_own_bubbles;
@@ -126,7 +132,6 @@ Q3SharedFx q3_shared_fx(const ge::classic::look::Picture* picture, bool classic)
   out.scorches = on.explosions && on.decals;
   out.hits = on.hits;
   out.holes = on.hits && on.decals;
-  out.glows = on.decals;
   out.blood = on.blood;
   out.shells = on.shells;
   out.muzzles = on.muzzles;
