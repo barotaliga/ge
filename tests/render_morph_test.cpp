@@ -396,6 +396,7 @@ std::vector<uint8_t> draw_square(ge::gpu::Device& d, const ge::gpu::PipelineSet&
   v.eye[2] = -4;
   MorphDraw draw;
   draw.ambient[0] = draw.ambient[1] = draw.ambient[2] = 1;
+  draw.light_in_white = true;
   draw.material = material;
   const MorphDraw draws[1] = {draw};
   prepare_morph(d, morph, draws, v);
