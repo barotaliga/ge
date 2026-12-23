@@ -9,6 +9,8 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #if SE_BUILT_Q1
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #endif
@@ -40,7 +42,7 @@ TEST(ours_are_held_for_quakes_eight_when_asked_for) {
 TEST(another_games_rules_and_a_packs_own_guns_keep_theirs) {
   auto set = quake_set();
   auto row = *cl::qw_adapter().game;
-  row.id = "q2";
+  row.id = "doom";
   cl::GameAdapter other = cl::qw_adapter();
   other.game = &row;
   CHECK(!cl::own_held_asked(true, other, set));  // another game's rules
@@ -50,3 +52,27 @@ TEST(another_games_rules_and_a_packs_own_guns_keep_theirs) {
   CHECK(!cl::own_held_asked(true, cl::qw_adapter(), set));
 }
 #endif
+
+// Quake II keeps its set, ours in the four places that have one: it takes a set that holds those.
+TEST(quake_iis_set_takes_ours_where_it_has_the_places) {
+  shooters_edge::profiles::GameProfile row;
+  row.id = "q2";
+  cl::GameAdapter q2;
+  q2.game = &row;
+  CHECK(cl::own_held_asked(true, q2, std::vector<ge::viewmodel::HeldModel>(11)));
+  CHECK(!cl::own_held_asked(false, q2, std::vector<ge::viewmodel::HeldModel>(11)));
+  CHECK(!cl::own_held_asked(true, q2, std::vector<ge::viewmodel::HeldModel>(6)));
+}
+
+// Quake III Arena's own drawer holds its weapons, so its window has no held set: ours are then
+// held when asked for, and a set someone gave it is left alone.
+TEST(quake_iiis_window_holds_ours_when_it_has_no_set_of_its_own) {
+  shooters_edge::profiles::GameProfile row;
+  row.id = "q3";
+  cl::GameAdapter q3;
+  q3.game = &row;
+  CHECK(cl::own_held_asked(true, q3, {}));
+  CHECK(!cl::own_held_asked(false, q3, {}));
+  const std::vector<ge::viewmodel::HeldModel> given(1);
+  CHECK(!cl::own_held_asked(true, q3, given));
+}

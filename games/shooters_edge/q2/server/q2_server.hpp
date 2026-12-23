@@ -730,6 +730,7 @@ struct Q2Server : RulesCommon {
   // Quake's weapons fired whole (classic remix's `cr_items q1`, the `sv_wear q1` the rules wear,
   // q2_quake_arms.hpp): Quake's eight held in place of these rules' own. Read as a map starts.
   SqArsenal worn_arms = SqArsenal::own;
+  bool worn_ours = false;  // our own things in the game's places (`sv_wear se`, q2_own_arms.hpp)
   // The intermission: level time it began (0 none) and the map it leads to; everyone stands frozen
   // at its spot, and after 5 s any button leaves.
   double intermission_at = 0;

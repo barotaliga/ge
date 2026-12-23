@@ -41,8 +41,9 @@
 #include "water/contacts.hpp"
 
 namespace ge::classic {
-struct OwnItems;  // classic/own_items.hpp
-}
+struct OwnItems;    // classic/own_items.hpp
+struct OwnWeapons;  // classic/own_weapons.hpp
+}  // namespace ge::classic
 namespace ge::classic::look {
 struct Picture;
 }
@@ -68,9 +69,11 @@ struct ThingsRead {
   // The models the match's frames name by number (entry N is number N; "": none), for what a
   // frame stands by its model alone: a prop, a platform's second model.
   std::span<const std::string> models;
-  // Our own armour and health drawn in the game's places (r_item_models,
+  // Our own armour and health drawn in the game's places (`cr_items se`,
   // shooters_edge/classic/own_items.hpp); null: the game's own.
   const ge::classic::OwnItems* own_items = nullptr;
+  // Our own weapons and ammunition (`cr_items se`, shooters_edge/classic/own_weapons.hpp).
+  const ge::classic::OwnWeapons* own_weapons = nullptr;
 };
 
 // The muzzle of the weapon a game draws in the viewer's own hands, as its last frame drew it

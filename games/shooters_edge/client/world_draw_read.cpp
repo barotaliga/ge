@@ -313,12 +313,13 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     ge::core::output::status("shooters_edge: cr_items se: " + no_weapons +
                              "; the game's own weapons are drawn. next: put the content folder "
                              "beside the program");
-  std::string no_items;  // armour and health of our own: with them, or alone by r_item_models
+  std::string no_items;  // and armour and health
   load.own_items = r->own_items =
-      ge::classic::own_items(picture.own_things ? "vitals" : picture.item_models, &no_items);
+      ge::classic::own_items(picture.own_things ? "vitals" : "", &no_items);
   if (!no_items.empty())
-    ge::core::output::status("shooters_edge: r_item_models: " + no_items +
-                             "; the game's own items are drawn. next: set it to classic or vitals");
+    ge::core::output::status("shooters_edge: cr_items se: " + no_items +
+                             "; the game's own items are drawn. next: put the content folder "
+                             "beside the program");
   r->models_memo = std::make_unique<ModelMemo>();
   load.memo = r->models_memo.get();
   // The classic look under vid_ref gl: the models' skins and the sprites in the palette the
@@ -481,7 +482,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (r->materials &&
       !read_materials_scene(*r->materials, files, r->scene.map, r->sky, error, make_things,
                             models.figures, models.listed.empty() ? models.names : models.listed,
-                            picture.ce.models ? &cache : nullptr, r->own_items)) {
+                            picture.ce.models ? &cache : nullptr, r->own_items, r->own_weapons)) {
     error = "the map " + map.name + " cannot be drawn by its materials: " + error;
     return nullptr;
   }

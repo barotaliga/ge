@@ -177,10 +177,10 @@ void q2_launch(const OwnShot& shot, const sh::ViewAxes& v, OwnMissile& o) {
       o.velocity = v.forward * shot.speed + v.up * kGrenadeUpU;
       break;
     case OwnMissileKind::q2_grenade:
-      o.velocity = v.forward * kGrenadeAheadU + v.up * kGrenadeUpU;
+      o.velocity = v.forward * (shot.speed > 0 ? shot.speed : kGrenadeAheadU) + v.up * kGrenadeUpU;
       break;
     case OwnMissileKind::q2_rocket:
-      o.velocity = v.forward * kQ2RocketSpeedU;
+      o.velocity = v.forward * (shot.speed > 0 ? shot.speed : kQ2RocketSpeedU);
       break;
     case OwnMissileKind::q2_bfg:
       o.velocity = v.forward * kQ2BfgSpeedU;

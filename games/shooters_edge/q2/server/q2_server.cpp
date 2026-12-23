@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_q2_server_test.cpp
 #include "shooters_edge/q2/server/q2_server.hpp"
 
+#include "shooters_edge/q2/server/q2_own_arms.hpp"
 #include "shooters_edge/q2/server/q2_server_internal.hpp"
 
 namespace shooters_edge::server {
@@ -55,6 +56,7 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   s.worn_arms = quake_arms_worn(s)   ? SqArsenal::quake
                 : arena_arms_worn(s) ? SqArsenal::arena
                                      : SqArsenal::own;
+  s.worn_ours = wear == ge::classic::kOwnThings;
   s.entities.clear();
   int cubes = 0;                // the power cubes so far (each its own bit in coop)
   std::vector<char> inhibited;  // by the map's order: left out by skill or mode

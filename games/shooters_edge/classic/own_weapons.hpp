@@ -10,8 +10,9 @@
 //   of its foot.
 // - **What each stands in for** (`own_weapon_model`), by the path the server lists: the floor's
 //   weapons (`progs/g_*.mdl`: the barrel along +x, turning about its middle, over the ground), the
-//   boxes (`maps/b_*.bsp`, whose origin is a corner), and the carried weapons (`progs/w_*.mdl`,
-//   posed into every frame of the figure that carries them).
+//   boxes (`maps/b_*.bsp`, whose origin is a corner), Quake II's four weapons and two boxes of
+//   ours (`models/weapons/g_*`, `models/items/ammo/*`, 15 units over the floor), and the carried
+//   weapons (`progs/w_*.mdl`, posed into every frame of the figure that carries them).
 // - **The scale**: a weapon's is the figure's own (own_figure.hpp's kOwnUnitsAMetre), so it is as
 //   big in the hands as it was built; a box's is the map's, 40 units a metre.
 // - **The picture's marks**: what lights itself (a cell's threads) is kOwnGlow, all else plain; the
@@ -26,6 +27,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <string>
@@ -73,6 +75,13 @@ struct Carrier {
   const morph::Model* figure = nullptr;
   const FigureParts* parts = nullptr;
 };
+
+// One of ours by name for a game that says itself where its things go (Quake III Arena's): a
+// weapon carried by its grip, which is at the origin; a weapon lying, its middle over the origin
+// and its lowest point `low` units up; a box standing at `low`. False: none is named so.
+enum class OwnPlace : uint8_t { gripped, lying };
+bool own_weapon_named(const OwnWeapons& items, std::string_view name, OwnPlace place, float low,
+                      morph::Model& out);
 
 // The model `path` names in the game's files as ours stands in for it (above); false for a name
 // none of ours does.

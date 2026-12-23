@@ -204,9 +204,6 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // every player's hands (shooters_edge/classic/own_weapons.hpp, own_items.hpp, view/weapons.hpp):
   // classic remix's `cr_items se`, no setting of the picture's; read when the world is made.
   bool own_things = false;
-  // r_item_models: the armour and health lying on a map drawn as the game's own (classic) or as a
-  // set of ours by name (shooters_edge/classic/own_items.hpp); read when the world is made.
-  std::string item_models = "classic";
   // r_skyname: the sky box drawn through every map's sky in place of the one its settings name
   // (client/files.hpp's `sky_box_files`); empty, each map's own. Read when the world is made.
   std::string sky_name;

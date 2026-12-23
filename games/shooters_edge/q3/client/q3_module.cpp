@@ -17,6 +17,8 @@
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
+#include "shooters_edge/q3/server/q3_worn_arms.hpp"
+#include "shooters_edge/view/weapons.hpp"
 
 namespace shooters_edge::client {
 
@@ -38,6 +40,16 @@ FrameThings frame_things(const DemoState& s) {
           .material_swaps = view->material_swaps};
 }
 
+// One of ours in the slot of the weapon held (server/q3_worn_arms.hpp): its place in our held set.
+int q3_demo_weapon(const DemoState& s) {
+  const int32_t held = s.stats[kStatActiveWeapon];
+  if (held <= 0 || held >= ge::classic::kQ3WeaponCount) return 0;
+  const std::string_view ours = server::kQ3WearsOwn.own[size_t(held)];
+  for (int w = 0; w < view::kWeapons; ++w)
+    if (ours == view::weapon_look(static_cast<view::Weapon>(w)).name) return w;
+  return 0;
+}
+
 }  // namespace
 
 extern const ClientModule q3_client_module;
@@ -50,6 +62,7 @@ const ClientModule q3_client_module{
     .live_eye = &Q3DemoEyes::live_eye,
     .effects_frame = &q3_effects_frame,
     .adapter = &q3_adapter,
+    .demo_weapon = &q3_demo_weapon,
     .frame_things = &frame_things,
     .view_between = &q3_view_between,
     .view_late = &q3_view_late,

@@ -238,7 +238,8 @@ std::string worn_end(const profiles::WeaponRow& row, bool on_wall, uint32_t roll
 
 void q3_event_cues(const Q3SoundAsk& ask, std::vector<Q3SoundCue>& out) {
   // Another game's weapon in the slot: its own fire, and its missile's end, in the slot's place.
-  if (ask.worn != nullptr) {
+  // One with no sounds of its own (ours) is heard as the slot's.
+  if (ask.worn != nullptr && named(ask.worn->fire_sound)) {
     switch (ask.event) {
       case gc::kQ3EvFireWeapon:
         if (ask.held_beam && ask.worn->fire == profiles::Fire::beam) return;

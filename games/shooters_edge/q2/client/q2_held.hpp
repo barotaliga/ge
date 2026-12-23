@@ -26,4 +26,7 @@ bool q2_held(const Listen& l, const PlayerState& p, const ViewState& v, HeldStat
 // frame names): its row in the rules' table, the held set's order; 0, the blaster, for none known.
 int q2_demo_weapon(const DemoState& s);
 
+// Whether weapon `w`'s hand fires a shot on its way from frame `before` to `now`.
+bool q2_demo_fires(int w, int before, int now);
+
 }  // namespace shooters_edge::client

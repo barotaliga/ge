@@ -120,7 +120,7 @@ struct WorldDraw {
   std::filesystem::path models_cache;
   const ge::classic::OwnFigure* own_figure = nullptr;  // r_player_model's, as the models were read
   const ge::classic::OwnWeapons* own_weapons = nullptr;  // `cr_items se`'s, the same
-  const ge::classic::OwnItems* own_items = nullptr;      // r_item_models', the same
+  const ge::classic::OwnItems* own_items = nullptr;      // and our own items, the same
   std::unique_ptr<ModelMemo> models_memo;  // the files the models were read from, kept
   size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;

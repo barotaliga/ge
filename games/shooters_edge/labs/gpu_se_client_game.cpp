@@ -315,7 +315,15 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   // `--remix-items=se` (`cr_items se`): our own weapons, ammunition, armour and health, with their
   // own numbers in the rules; needs no `--remix`.
   if (lab.arg("remix-items") == ge::classic::kOwnThings) {
-    remix.ours = shooters_edge::profiles::own_remix("q1");
+    std::string_view played = "q1";  // the game whose base folder `--game` names
+    for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
+      if (folder.ends_with("/" + std::string(p.base_dir))) played = p.id;
+    remix.ours = shooters_edge::profiles::own_remix(played);
+    if (remix.ours == nullptr) {
+      lab.fail("--remix-items=se: no place for ours in the rules of " + std::string(played),
+               "Name a game of profiles/own_remix.hpp. Skill: classic.");
+      return;
+    }
     lo.arsenal = cl::worn_lines(remix, lo.arsenal);
   }
   if (const std::string& other = lab.arg("remix"); !other.empty() && folder != "fixture") {
@@ -461,7 +469,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     cl::held_for_world(own_held, looks[1].own_things, draw_game, ours, weapons);
     if (!own_held.models.empty()) {
       weapons = own_held.models;
-      held.hand.at_eye = false;
+      held.hand.at_eye = own_held.ours != 0;
+      held.hand.ours = own_held.ours;
     }
   } else if (warp && !shooters_edge::view::load_weapon_models(lab.arg("models"), weapons, &error)) {
     lab.note("no weapon is drawn: " + error);

@@ -4,7 +4,7 @@
 // is touched.
 //
 // ge:summary Tests our own items as the window's kinds: a mesh a skin, one picture, the place
-// ge:keywords test own-items own_item_kind own_item_morph r_item_models vitals worn-picture mirror
+// ge:keywords test own-items own_item_kind own_item_morph cr_items vitals worn-picture mirror
 // ge:skill render classic testing
 #include <algorithm>
 #include <cmath>

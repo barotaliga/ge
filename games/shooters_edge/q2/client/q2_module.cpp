@@ -182,6 +182,7 @@ const ClientModule q2_client_module{
     .map_sky = &map_sky,
     .adapter = &q2_adapter,
     .demo_weapon = &q2_demo_weapon,
+    .demo_fires = &q2_demo_fires,
     .make_screen = &make_q2_screen,
     .joined_status = &joined_status,
     .add_cvars = &add_q2_cvars,
