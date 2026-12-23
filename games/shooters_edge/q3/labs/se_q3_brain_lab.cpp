@@ -28,6 +28,7 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 
@@ -85,7 +86,7 @@ void run(gl::Lab& lab) {
   opt.read = lb::packs_reader(lab.arg("pack"), lab.arg("files"));
   sv::RulesRunner r = sv::q3_runner(sv::make_q3_server(opt));
   // A mission pack's folder plays its game on these rules (Team Arena's items and game types).
-  sv::q3_of(r)->game.set.team_arena = sv::q3_team_arena_folder(lab.arg("folder"));
+  sv::q3_of(r)->game.set.team_arena = shooters_edge::net::q3_team_arena_folder(lab.arg("folder"));
   r.console("fraglimit 0");
   r.console("timelimit 0");
   for (std::string_view rest = lab.arg("set"); !rest.empty();) {  // settings, a semicolon apart

@@ -40,15 +40,17 @@ struct Listen;
 struct RemixPlayed {
   struct Side {
     RemixSettings taken, seen;
+    bool began = false;  // a map was started with them: only then does one wait for the next
   };
   Side own, told;
-  bool theirs = false;  // whose the window last wore
+  RemixSettings hosted;  // the player's own as the server program he hosts was last told them
+  bool theirs = false;   // whose the window last wore
   Side& of(bool whose) { return whose ? told : own; }
   bool current(const RemixSettings& now, bool whose) const {
     return whose == theirs && now == (whose ? told : own).seen;
   }
   void take(const RemixSettings& now, bool whose, bool starting) {
-    if (starting) of(whose).taken = now;
+    if (starting) of(whose).taken = now, of(whose).began = true;
     of(whose).seen = now;
     theirs = whose;
   }

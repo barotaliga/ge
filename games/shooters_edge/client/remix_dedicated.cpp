@@ -83,6 +83,20 @@ std::span<const gs::GameRule> remix_rules() {
   return rules;
 }
 
+std::vector<std::pair<std::string, std::string>> hosted_remix(const ge::console::Cvars& window,
+                                                              std::string_view played,
+                                                              std::span<const KnownGame> games) {
+  std::vector<std::pair<std::string, std::string>> out;
+  for (const gs::GameRule& rule : remix_rules())
+    if (const ge::console::Cvar* v = window.find(rule.name);
+        v != nullptr && std::string_view(rule.name).starts_with("cr_"))
+      out.emplace_back(rule.name, v->value);
+  for (const KnownGame& g : games)
+    if (g.id != played && !g.basedir.empty() && is_remix_rule(basedir_setting(g.id)))
+      out.emplace_back(basedir_setting(g.id), g.basedir);
+  return out;
+}
+
 bool is_remix_rule(std::string_view rule) {
   for (const gs::GameRule& r : remix_rules())
     if (rule == r.name) return true;

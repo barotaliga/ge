@@ -105,8 +105,7 @@ ge::gen3::PickEnt Q3Serve::rules_pick(int n) const {
 
 gc::Q3PlayerState Q3Serve::rules_player(int slot) const {
   gc::Q3PlayerState player = game->clients[slot].ps;
-  // Team Arena's clients read its persistent power third, every later number one slot on.
-  if (game->set.team_arena) std::rotate(player.stats + 2, player.stats + 7, player.stats + 8);
+  if (game->set.team_arena) q3_player_to_team_arena(player);
   return player;
 }
 

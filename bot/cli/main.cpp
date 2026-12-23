@@ -27,12 +27,12 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
 #include <memory>
 #include <mutex>
 #include <random>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "bot/brain/handles.hpp"
@@ -50,6 +50,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include <io.h>
 #include <windows.h>
 #undef near
 #undef far
@@ -79,22 +80,39 @@ bool parent_alive(long pid) {
 }
 
 // The console's lines from stdin, read on a thread of their own so the tick never blocks on them
-// and no OS header is needed (Windows has no poll on a console handle). The thread is detached:
-// it may sit in a read until the process exits.
+// (Windows has no poll on a console handle). The thread is detached: it may sit in a read until the
+// process exits, so it reads the descriptor itself. A read through std::cin would hold stdin's
+// lock, which exit() waits on: a sebot whose parent keeps its pipe open would never end.
 struct StdinLines {
   std::mutex m;
   std::vector<std::string> lines;
 };
+int read_stdin(char* into, unsigned size) {
+#ifdef _WIN32
+  return _read(0, into, size);
+#else
+  return static_cast<int>(read(STDIN_FILENO, into, size));
+#endif
+}
 StdinLines& stdin_lines() {
   static StdinLines* s = [] {
     auto* in = new StdinLines;
     std::thread([in] {
       std::string line;
-      while (std::getline(std::cin, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        const std::lock_guard<std::mutex> lock(in->m);
-        in->lines.push_back(line);
-      }
+      char chunk[512];
+      for (int n = read_stdin(chunk, sizeof chunk); n > 0; n = read_stdin(chunk, sizeof chunk))
+        for (int i = 0; i < n; i++) {
+          if (chunk[i] != '\n') {
+            line += chunk[i];
+            continue;
+          }
+          if (!line.empty() && line.back() == '\r') line.pop_back();
+          const std::lock_guard<std::mutex> lock(in->m);
+          in->lines.push_back(std::exchange(line, {}));
+        }
+      if (line.empty()) return;  // a last line without its end is a line too
+      const std::lock_guard<std::mutex> lock(in->m);
+      in->lines.push_back(line);
     }).detach();
     return in;
   }();

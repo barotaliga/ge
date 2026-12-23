@@ -136,6 +136,30 @@ TEST(the_server_s_remix_says_why_it_stays_off) {
   CHECK(told);
 }
 
+// The rules a window hands the server it starts are that server's remix, as its player set it.
+TEST(a_window_s_remix_is_the_server_s_it_starts) {
+  const Installs in;
+  ge::console::Cvars window{true};
+  cl::RemixSettings mine;
+  cl::bind_remix(window, &mine);
+  window.set("cr_enabled", "1", ge::console::Source::local);
+  window.set("cr_items", "q2", ge::console::Source::local);
+  window.set("cr_physics", "q2", ge::console::Source::local);
+  const std::vector<cl::KnownGame> games = {{"q1", in.q1.string(), cl::Edition::full},
+                                            {"q2", in.q2.string(), cl::Edition::full}};
+  std::map<std::string, std::string> rules;
+  for (const auto& [name, value] : cl::hosted_remix(window, "q1", games)) {
+    CHECK_MSG(cl::is_remix_rule(name), name);
+    rules[name] = value;
+  }
+  CHECK(!rules.contains("cr_menu") && !rules.contains("fs_basedir_q1"));
+  CHECK(rules["fs_basedir_q2"] == in.q2.string());
+  cl::RemixFiles r;
+  const std::string base(ge::classic::content::q1_profile().base_dir);
+  const std::string line = cl::open_server_remix(r, rules, "q1", in.q1.string(), base, false);
+  CHECK_MSG(r.state.on && r.worn != nullptr && r.physics != nullptr, line);
+}
+
 // QuakeWorld's server plays Quake II's map on Quake's rules with Quake II's weapons, and a client
 // joining reads the remix from the server info.
 TEST(sesv_plays_the_other_game_s_map_and_tells_its_remix) {

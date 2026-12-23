@@ -18,6 +18,7 @@
 //
 // ge:summary Classic remix on a dedicated server: the cr_ rules, the games' installs, the remix
 // ge:keywords remix dedicated-server sesv fs_basedir fs_basegame remix_rules remix_of_rules
+// ge:keywords hosted_remix window-hosts
 // ge:keywords open_server_remix server_remix_lines other-install remix_install cr_bots
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_remix_dedicated_test.cpp
@@ -27,6 +28,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "console/cvar.hpp"
@@ -37,6 +39,14 @@ namespace shooters_edge::client {
 
 // Every cr_ setting a dedicated server takes as its rules, then `fs_basegame` and the installs.
 std::span<const ge::server::GameRule> remix_rules();
+
+// The window's own classic remix as the rules of a server it starts: every cr_ setting of
+// `remix_rules` as `window` holds it, then the install of each other game of `games` (`played`'s
+// is the server's root). A server of a game whose matches are its own server's is given
+// remix.hpp's `own_server_remix` instead.
+std::vector<std::pair<std::string, std::string>> hosted_remix(const ge::console::Cvars& window,
+                                                              std::string_view played,
+                                                              std::span<const KnownGame> games);
 
 // Whether `rule` is one of `remix_rules`' (the server reads it, the mod never sees it).
 bool is_remix_rule(std::string_view rule);

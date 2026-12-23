@@ -72,6 +72,7 @@ namespace {
 struct Started {
   std::string state;
   gs::Hosted h;
+  std::vector<std::pair<std::string, std::string>> remix;  // the window's, as it was last told
 };
 
 std::vector<Started>& window_started() {
@@ -226,12 +227,17 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
     return;
   }
   std::vector<std::pair<std::string, std::string>> rules;
-  // The window's remix first (a game whose matches are its server's), the rules asked after it.
-  if (host.only && host.remix)
-    for (auto& [name, value] : host.remix()) {
+  // The window's remix first, the rules asked after it.
+  std::vector<std::pair<std::string, std::string>> remix;
+  if (host.remix) remix = host.remix();
+  const bool plays_remix =
+      host.only || std::find(remix.begin(), remix.end(),
+                             std::pair<std::string, std::string>("cr_enabled", "1")) != remix.end();
+  if (plays_remix)
+    for (const auto& [name, value] : remix) {
       bool asked = false;
       for (size_t i = 2; i + 1 < a.size(); i += 2) asked = asked || a[i] == name;
-      if (!asked) rules.emplace_back(std::move(name), std::move(value));
+      if (!asked) rules.emplace_back(name, value);
     }
   for (size_t i = 2; i + 1 < a.size(); i += 2) rules.emplace_back(a[i], a[i + 1]);
   const bool single = word != "map";
@@ -302,7 +308,7 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
     c.print("The server could not be started: " + why + ".");
     return;
   }
-  window_started().push_back({host.state, h});
+  window_started().push_back({host.state, h, host.only ? decltype(remix){} : std::move(remix)});
   if (at.sebot_bots)
     for (const auto& [name, value] : rules)
       if (name == "cl_bots" && std::atoi(value.c_str()) > 0)
@@ -382,6 +388,23 @@ void add_dedicated_commands(ge::console::Console& con, const DedicatedHost& host
                     }
                   });
   con.set_command_related("hostline", "hostdedicated stopdedicated");
+}
+
+bool window_servers_run() { return !window_started().empty(); }
+
+int window_servers_told(const std::vector<std::pair<std::string, std::string>>& rules) {
+  int sent = 0;
+  for (Started& s : window_started()) {
+    if (s.remix.empty() || s.remix == rules || !still_ours(s)) continue;
+    for (const auto& [name, value] : rules) {
+      if (std::find(s.remix.begin(), s.remix.end(), std::pair(name, value)) != s.remix.end())
+        continue;
+      std::string why;
+      sent += gs::hosted_command(s.state, s.h.port, "set " + name + " \"" + value + "\"", why);
+    }
+    s.remix = rules;
+  }
+  return sent;
 }
 
 bool stop_window_servers() {

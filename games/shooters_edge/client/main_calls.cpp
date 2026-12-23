@@ -99,6 +99,7 @@
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/client/remix_live.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/remix_video.hpp"
@@ -400,6 +401,13 @@ bool remix_sync(MainRun& r, bool starting) {
   const bool theirs = r.late.told.on;
   const cl::RemixSettings& now = r.remix_now();
   cl::RemixPlayed& played = r.late.remix_played;
+  // The player's own settings changed while he hosts: his server program plays by them too.
+  if (cl::window_servers_run() && !(played.hosted == r.early.remix_settings)) {
+    played.hosted = r.early.remix_settings;
+    if (r.adapter.game != nullptr && !r.adapter.game->module_rules)
+      (void)cl::window_servers_told(cl::hosted_remix(
+          console.cvars(), args.profile, cl::known_games(base, args.profile, args.basedir)));
+  }
   if (!starting && played.current(now, theirs)) return true;
   const cl::RemixSettings asked = starting ? now : cl::live_remix(played.of(theirs).taken, now);
   if (starting) remix.balance = r.early.remix_settings.balance;  // the next map read weighs by them
@@ -425,7 +433,7 @@ bool remix_sync(MainRun& r, bool starting) {
     else if (changed)
       console.print(cl::remix_off_line(remix_off));
   }
-  if (!starting && !theirs && remix.state.on)
+  if (!starting && !theirs && remix.state.on && played.own.began)
     if (const std::string waits =
             cl::remix_waits_line(played.of(theirs).taken, played.of(theirs).seen, now);
         !waits.empty())
