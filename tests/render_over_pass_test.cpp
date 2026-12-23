@@ -1,7 +1,8 @@
-// engine/render/frame.hpp's OverPass: explosions laid over the picture from half size, flames and
-// lightning drawn into one shared pass give the picture their own passes give, byte for byte (the
-// rectangles the fire is laid in do not clip what is drawn after it); the frame opens one render
-// pass for them; and with nothing to draw the shared pass keeps an empty row and changes nothing.
+// engine/render/frame.hpp's OverPass: explosions laid over the picture from a coarse march, flames
+// and lightning drawn into one shared pass give the picture their own passes give, byte for byte
+// (the rectangles the fire is laid in do not clip what is drawn after it); the frame opens one
+// render pass for them; and with nothing to draw the shared pass keeps an empty row and changes
+// nothing.
 //
 // ge:summary Tests for the see-through draws sharing one pass: the same picture, fewer passes
 // ge:keywords test render over-pass shared-pass joined-passes explosions flames bolts scissor
@@ -51,7 +52,7 @@ void make_scene(ge::gpu::Device& d, Scene& s) {
   s.layout = r::frame_layout(d);
   r::create_sky(d, s.pipelines, s.sky, s.uniforms, s.layout);
   r::ExplosionSettings halved;
-  halved.half_from = kW;
+  halved.coarse_from[0] = kW;
   r::create_explosions(d, s.pipelines, s.explosions, s.layout, halved);
   r::create_flames(d, s.pipelines, s.flames, s.layout);
   r::create_bolts(d, s.pipelines, s.bolts, s.layout, 16);

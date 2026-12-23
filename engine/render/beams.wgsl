@@ -6,6 +6,10 @@
 // - A RIBBON is the segment's own length and a ramp of `ramp_m` past each end; the ramps of two
 //   segments meeting at a joint cross-fade (each falls as the other rises), so a channel's glow is
 //   even along its length with no bead at a joint and no notch on the outside of a bend.
+// - THE CRINKLE: the channel drawn in a ribbon is not its middle line but a kinked one, three
+//   octaves of a closed form; each pixel measures its distance to it (across, over the slope), so
+//   the finest detail costs no segment.
+// - A COLD PATH (a channel the beam has left, `cool`) is one thin thread, violet to a dull rose.
 // - THE SHEATH's width is metric but held to a fiftieth of the screen's height at most, so the
 //   beam's root beside the eye glows round the core instead of fogging the view.
 // - THE CORE is a Gaussian `core_m` across, at least about a pixel and a half wide (its light
@@ -30,8 +34,10 @@ struct BeamLookGpu {
          glow : vec4f,          // rgb; the sheath's
                 shape : vec4f,  // core width, sheath width (m), the shimmer, the shot's seed (0..1)
                         more
-      : vec4f,  // the joints' ramp (m), the softening against the depth (m); the core's and the
-                // sheath's brightness as the eye sees it (keys; 0: core.w and glow.w)
+      : vec4f,  // the joints' ramp (m), 0; the core's and the sheath's brightness as the eye sees
+                // it (keys; 0: core.w and glow.w)
+        fine
+      : vec4f,  // the crinkle either way (m), the beam's length (m), the strike's number, 0
 }
 
 struct BeamParams {
@@ -45,6 +51,7 @@ struct BeamSeg {
   a : vec4f,          // camera-relative start; its width share
       b : vec4f,      // camera-relative end; its width share
           c : vec4f,  // its glow share, distance along the beam at each end, the beam's index
+                      // and, past the point, how cold it has gone (0: struck now)
 }
 
 struct BurnVert {
@@ -68,6 +75,8 @@ struct BurnVert {
 @group(1) @binding(5) var room_probe : texture_cube<f32>;
 
 const kEmberKeys = 0.7;
+// A ribbon is softened over this far before what is behind it, m.
+const kBeamSoft = 0.12;
 
 const kBeamCorners = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
                                      vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
@@ -79,6 +88,8 @@ struct BeamOut {
                                                       @location(1) @interpolate(flat) seg
       : vec4f,                       // its length, the ramp, metres a pixel, its index
         @location(2) along_s : f32,  // distance along the beam, m
+                          @location(3) @interpolate(flat) light
+      : vec2f,  // the core's and the sheath's brightness
 }
 
 @vertex fn
@@ -111,18 +122,33 @@ beam_vs(@builtin(vertex_index) vid
   let m_px = 1.0 / max(px, 1e-4);
   // The sheath at its width, but never wider on the screen than a fiftieth of its height (a
   // beam's root by the eye would otherwise fog the view) nor narrower than three pixels.
-  let hw = max(min(look.shape.y * 0.5 * width, 0.02 * frame.size.y * m_px), 3.0 * m_px);
-  let ramp = look.more.x;
+  // A cold path is a thread: no sheath. Either way room for the crinkle beside it.
+  let cold = fract(s.c.w) > 0.0;
+  let sheath = max(min(look.shape.y * 0.5 * width, 0.02 * frame.size.y * m_px), 3.0 * m_px);
+  let hw = select(sheath, max(look.shape.x, 2.0 * m_px), cold);
+  let at_s = mix(s.c.y, s.c.z, end);
+  let room = hw + look.fine.x * width * width * max(beam_pin(at_s, look.fine.y), select(0.35, 0.0, at_s < 0.1));
+  let ramp = min(look.more.x, 0.45 * len);
   let x = select(len + ramp, -ramp, c.x < 0.0);
-  let corner = s.a.xyz + along * x + across * (c.y * hw);
+  let corner = s.a.xyz + along * x + across * (c.y * room);
   out.position = frame.view_proj * vec4f(corner, 1.0);
-  out.ribbon = vec3f(x, c.y * hw, hw);
+  out.ribbon = vec3f(x, c.y * room, hw);
   out.seg = vec4f(len, ramp, m_px, f32(iid));
   out.along_s = mix(s.c.y, s.c.z, (x / len));
+  // Each in cd/m^2 at the pre-exposure, or keyed: so many whites as the eye now sees white.
+  let absolute = frame.world.y / kSunLux;
+  let keyed = 1.0 / max(exposure(), 1e-20);
+  let core_l = select(look.core.w * absolute, look.more.z * keyed, look.more.z > 0.0);
+  let glow_l = select(look.glow.w * absolute, look.more.w * keyed, look.more.w > 0.0);
+  out.light = vec2f(core_l, glow_l);
   return out;
 }
 
-fn beam_hash(x : f32) -> f32 { return fract(sin(x * 12.9898) * 43758.5453); }
+fn beam_hash(x : f32) -> f32 {
+  let p = fract(x * 0.1031);
+  let q = p * (p + 33.33);
+  return fract(2.0 * q * q);
+}
 
 // Smooth value noise along a line.
 fn beam_noise(x : f32) -> f32 {
@@ -130,6 +156,26 @@ fn beam_noise(x : f32) -> f32 {
   let f = x - i;
   let u = f * f * (3.0 - 2.0 * f);
   return mix(beam_hash(i), beam_hash(i + 1.0), u);
+}
+
+// THE CRINKLE: how far the channel stands off its segment's line (-1..1) `s` metres along the
+// beam, three octaves of kinks (straight between their corners, as a spark's steps are) down to a
+// few centimetres, creeping within a strike and drawn anew by the next (`seed`).
+// What it is and how fast it changes along the beam.
+fn beam_kink(x : f32, rate : f32) -> vec2f {
+  let i = floor(x);
+  let a = beam_hash(i) * 2.0 - 1.0;
+  let b = beam_hash(i + 1.0) * 2.0 - 1.0;
+  return vec2f(mix(a, b, x - i), (b - a) * rate);
+}
+fn beam_crinkle(s : f32, seed : f32, t : f32) -> vec2f {
+  return 0.55 * beam_kink(s * 3.1 + seed + t * 0.9, 3.1) +
+         0.3 * beam_kink(s * 8.3 - seed - t * 2.3, 8.3) +
+         0.15 * beam_kink(s * 21.0 + seed * 1.7 + t * 5.0, 21.0);
+}
+// How much of it there is: none at the gun and at the hit.
+fn beam_pin(s : f32, length : f32) -> f32 {
+  return min(1.0, min(s * 1.25, abs(length - s) * 3.0));
 }
 
 struct BeamFrag {
@@ -150,45 +196,65 @@ beam_fs(in
   let w_out = clamp(0.5 + (len - x) / (2.0 * ramp), 0.0, 1.0);
   let joint = min(w_in, w_out);
   let width = mix(s.a.w, s.b.w, clamp(x / len, 0.0, 1.0));
-  let y = abs(in.ribbon.y);
   let hw = in.ribbon.z;
-  // The core: at least a pixel and a half across, its light kept; and never wider on the screen
-  // than a hundred and fiftieth of its height, its brightness kept, so the root by the eye reads
-  // as a line and not a white blot.
-  let core_hw = look.shape.x * 0.5 * width;
-  let core_eff = clamp(core_hw, 0.75 * in.seg.z, max(0.0067 * frame.size.y, 0.75) * in.seg.z);
+  let t = bp.info.w;
+  let cool = fract(s.c.w);
+  // The strike this piece belongs to: the one before for a path gone cold.
+  let seed = look.shape.w * 97.0 + (look.fine.z - ceil(cool)) * 17.3 + 40.0;
+  // Its distance from the crinkled channel: across the ribbon, less where the channel stands, over
+  // the slope it leans at, pinned at the gun and at the hit.
+  let at_s = in.along_s;
+  let pin = look.fine.x * width * width * beam_pin(at_s, look.fine.y);
+  let kink = beam_crinkle(at_s, seed, t) * pin;
+  let y = abs(in.ribbon.y - kink.x) / sqrt(1.0 + kink.y * kink.y);
+  if (y > hw) {
+    discard;
+  }
+  // The ripple along the beam inside a strike: two octaves running down it.
+  let n = beam_noise(at_s * 5.0 - t * 37.0 + seed) * 0.65 +
+          beam_noise(at_s * 13.0 + t * 61.0 + seed * 3.0) * 0.35;
+  // The core: pinched and swollen along its length as a current's own field squeezes it; at least
+  // a pixel and a half across, its light kept; and never wider on the screen than a two
+  // hundred and fortieth of its height, its brightness kept, so the root by the eye reads as a line and not a
+  // white blot.
+  let core_hw = look.shape.x * 0.5 * width * (0.4 + 1.2 * n);
+  let core_eff = clamp(core_hw, 0.75 * in.seg.z, max(0.0042 * frame.size.y, 0.75) * in.seg.z);
   let core_keep = min(core_hw / core_eff, 1.0);
   let cy = y / core_eff;
   let core = exp(-2.0 * cy * cy) * core_keep;
-  // The sheath.
-  let gy = y / max(hw, 1e-5);
-  let sheath = (exp(-5.0 * gy * gy) + 0.3 * exp(-3.5 * gy)) * max(1.0 - gy * gy, 0.0);
-  // The ripple along the beam inside a strike: two octaves running down it.
-  let t = bp.info.w;
-  let seed = look.shape.w * 97.0;
-  let n = beam_noise(in.along_s * 5.0 - t * 37.0 + seed) * 0.65 +
-          beam_noise(in.along_s * 13.0 + t * 61.0 + seed * 3.0) * 0.35;
   let ripple = 1.0 + look.shape.z * (n - 0.5) * 1.6;
   let glow = s.c.x * joint * max(ripple, 0.0);
-  // The core whitened as it brightens.
-  let core_rgb = mix(look.core.rgb, vec3f(1.0), smoothstep(0.25, 0.9, core));
-  // Each in cd/m^2 at the pre-exposure, or keyed: so many whites as the eye now sees white.
-  let absolute = frame.world.y / kSunLux;
-  let keyed = 1.0 / max(exposure(), 1e-20);
-  let core_l = select(look.core.w * absolute, look.more.z * keyed, look.more.z > 0.0);
-  let glow_l = select(look.glow.w * absolute, look.more.w * keyed, look.more.w > 0.0);
-  var c = core_rgb * (core * core_l) + look.glow.rgb * (sheath * glow_l);
+  let core_l = in.light.x;
+  let glow_l = in.light.y;
+  var c : vec3f;
+  var seen : f32;
+  if (cool > 0.0) {
+    // A PATH IT LEFT: the air recombining, violet and then a dull rose, a thread as wide as the
+    // core was and wider as it spreads.
+    let ty = y / max(core_eff * (0.6 + 0.8 * cool), 1e-5);
+    let thread = exp(-1.5 * ty * ty) * core_keep * (1.0 - cool) * (1.0 - cool);
+    c = mix(vec3f(0.45, 0.3, 1.0), vec3f(0.9, 0.25, 0.35), cool) * (thread * 0.03 * core_l);
+    seen = thread;
+  } else {
+    let gy = y / max(hw, 1e-5);
+    let sheath = (exp(-5.0 * gy * gy) + 0.3 * exp(-3.5 * gy)) * max(1.0 - gy * gy, 0.0);
+    // The core whitened as it brightens.
+    let core_rgb = mix(look.core.rgb, vec3f(1.0), smoothstep(0.25, 0.9, core));
+    c = core_rgb * (core * core_l) + look.glow.rgb * (sheath * glow_l);
+    seen = core + sheath;
+  }
   c *= glow;
   // Softened where it nears what is behind it.
   let d = textureLoad(scene_depth, vec2i(in.position.xy), 0);
   let behind = bp.more.x / max(d, 1e-7);
   let here = bp.more.x / max(in.position.z, 1e-7);
-  let soft = clamp((behind - here) / max(look.more.y, 1e-3), 0.0, 1.0);
+  // A finger past the hit runs a hair off its wall: not softened, or there would be nothing of it.
+  let soft = clamp((behind - here) / select(kBeamSoft, 0.004, at_s > look.fine.y), 0.0, 1.0);
   c *= soft;
   var out : BeamFrag;
   // A half float's ceiling: past it the target holds infinity and the tone curve makes it black.
   out.colour = vec4f(min(c, vec3f(60000.0)), 0.0);
-  out.motion = vec4f(0.0, 0.0, clamp((core + sheath) * glow * soft, 0.0, 1.0), 0.0);
+  out.motion = vec4f(0.0, 0.0, clamp(seen * glow * soft, 0.0, 1.0), 0.0);
   return out;
 }
 

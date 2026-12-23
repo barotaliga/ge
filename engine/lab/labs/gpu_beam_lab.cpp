@@ -391,6 +391,7 @@ void aim_at(double t, double& heading, double& pitch) {
 struct Run {
   gr::BeamLook look;
   gr::BeamShot shot;
+  bool close = false;  // held on the right wall close by instead of swept
   gr::BurnTrail trail;
   uint32_t melt = 0;  // the melt last pressed and its slot
   int melt_slot = -1;
@@ -426,6 +427,10 @@ gl::Picture frame_at(ge::gpu::Device& d, Scene& s, Run& run, const gd::Receivers
                      double* pass_ms = nullptr) {
   double heading = 0, pitch = 0;
   aim_at(t, heading, pitch);
+  if (run.close) {
+    heading = 0.62;
+    pitch = -0.02;
+  }
   const double aim[3] = {libm::sin(heading) * libm::cos(pitch), libm::sin(pitch),
                          libm::cos(heading) * libm::cos(pitch)};
   const gd::Vec3 eye{kCx, kEyeY, kCz};
@@ -709,8 +714,10 @@ void run(gl::Lab& lab) {
       lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
-    placeholders(lab, {"arc", "arc-after", "bolt", "bolt-after", "braid", "braid-after", "three"},
-                 w, h);
+    placeholders(
+        lab,
+        {"arc", "arc-after", "bolt", "bolt-after", "braid", "braid-after", "close", "wet", "three"},
+        w, h);
     return;
   }
   auto s = std::make_unique<Scene>();
@@ -793,6 +800,37 @@ void run(gl::Lab& lab) {
              after, Det::measured);
     held.push_back(still);
     held_names.push_back(name);
+  }
+  // HELD CLOSE BY, in the air and as it is under water: what the landing does to the wall.
+  for (const bool wet : {false, true}) {
+    auto go = std::make_unique<Run>();
+    go->look = wet ? gr::wet_beam(looks[0]) : looks[0];
+    go->close = true;
+    // The landing itself is what is looked at: its light turned down, or the wall is only white.
+    go->look.hit_cd *= 0.004f;
+    go->look.light_cd *= 0.01f;
+    go->shot.born_s = 0.1;
+    go->shot.end_s = 5;
+    go->shot.seed = 77;
+    gl::Picture still;
+    double ms = 0;
+    for (int k = 0; k <= 14; ++k) {
+      const double t = 0.1 + k * 0.0705;
+      still = frame_at(*device, *s, *go, rec, scratch, t, true, &ms);
+    }
+    const std::string name = wet ? "wet" : "close";
+    lab.metric("pass." + name, ms, "ms", Det::measured);
+    lab.shot(
+        {name,
+         wet ? "THE SAME BEAM'S LOOK UNDER WATER" : "WHERE THE ARC LANDS",
+         wet ? "wet_beam of the arc, held on the wall 1 s (the room itself stays dry here)."
+             : "The arc held on the wall 1 s.",
+         wet ? "a thinner core in a wide green-blue glow, many short forks off it, long fingers "
+               "over the wall"
+             : "a thin kinked white line, a violet thread beside it where the last strike ran, "
+               "bright fingers running out over the wall from the hit",
+         {}},
+        still, Det::measured);
   }
   lab.metric("luma-dark", dark_luma, "0..255", Det::measured);
   lab.shot({"three",

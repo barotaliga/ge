@@ -282,6 +282,12 @@ TEST(the_server_is_a_match_or_the_campaign_by_its_map) {
                   game.rules, game.rules + game.rule_count,
                   [rule](const gs::GameRule& r) { return std::string_view(rule) == r.name; }) == 1,
               rule);
+  // The remote console's password, set by the game's own name in a server.cfg.
+  ge::console::Cvars settings;
+  gs::ServerConfig named;
+  gs::add_server_cvars(settings, named, game);
+  settings.set("rconPassword", "tulip", ge::console::Source::local);
+  CHECK_MSG(named.rcon_password == "tulip", named.rcon_password);
 
   const fs::path root = write_maps("ge_rtcw_match_or_campaign");
   gs::ServerConfig match = on(root);

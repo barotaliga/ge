@@ -11,7 +11,7 @@
 // verdict cannot know before the window exists (whether the display has HDR headroom) the feature
 // decides at the window, and its verdict here says so.
 //
-// ge:summary Modern GPU features' verdicts: which run on this device, which wait, and why
+// ge:summary Modern GPU features' verdicts: which run on this device, which do not, and why
 // ge:keywords gpu modern-features hdr edr upscale fsr metalfx frame-generation low-latency
 // ge:keywords reflex anti-lag dlss bindless resource-table virtual-textures async-compute
 // ge:keywords mesh-shaders variable-rate-shading vrs feature-detection gpu_features
@@ -38,7 +38,7 @@ enum class ModernFeature : uint8_t {
   upscale_metalfx,        // Apple's scalers over shared textures (M105f)
   bindless,               // Dawn's sampling resource table (M105g)
   virtual_textures,       // a page table and a physical atlas in WGSL (M105h)
-  frame_generation,       // frames made between drawn frames (M105i)
+  frame_generation,       // frames made between drawn frames, by MetalFX or in compute (M105i)
   low_latency,            // the engine's own pacing at its tightest (M105c)
   async_compute,          // a second queue, on the native side path (M105j)
   vendor_sdks,            // Reflex, Anti-Lag 2, DLSS, XeSS, on the native side path (M105k)
@@ -50,8 +50,8 @@ inline constexpr int kModernCount = static_cast<int>(ModernFeature::count);
 
 enum class Support : uint8_t {
   yes,        // runs here: its setting decides
-  at_window,  // the device can; the display decides when the window opens (HDR's headroom)
-  not_built,  // its row has not landed yet
+  at_window,  // the device can; the window or its display decides as it opens (HDR's headroom)
+  not_used,   // the device can, and the engine's side is built, but no pass draws faster for it
   not_here,   // this device or platform lacks what it needs
 };
 
@@ -81,7 +81,7 @@ inline ModernVerdict modern_verdict(const Device& device, ModernFeature f) {
 
 // The feature's name as a line spells it ("hdr", "upscale-fsr1").
 std::string_view modern_name(ModernFeature f);
-// The verdict's word ("yes", "at the window", "not built", "not here").
+// The verdict's word ("yes", "at the window", "not used", "not here").
 std::string_view support_word(Support s);
 // One line per feature: "hdr: at the window (vid_hdr, M105b): ...".
 std::vector<std::string> modern_lines(const ModernInputs& in);

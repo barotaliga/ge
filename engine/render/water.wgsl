@@ -1,7 +1,7 @@
 // THE WATER'S SURFACE FROM ABOVE (render/water.hpp; docs/water.md § Drawn): `fs_main`, each pixel's
-// light over the shared half (render/wgsl/water_surface.wgsl: the geometry, the waves, the wakes,
-// the rain's rings, the gusts and the stir, the planar mirror's read), and the caustics on the bed
-// seen through it (render/wgsl/water_body.wgsl's `caustic_at`).
+// light over the shared half (render/wgsl/water_surface.wgsl: the geometry, the waves off the
+// living sheet, the gusts, the planar mirror's read), and the net of light on the bed seen through
+// it (render/wgsl/water_sheet_read.wgsl's `net_under`).
 #include "render/wgsl/water_surface.wgsl"
 #include "render/wgsl/room_probe.wgsl"
 
@@ -146,7 +146,9 @@ struct FragmentOut {
 @fragment
 fn fs_main(in: VertexOut) -> FragmentOut {
   // The pixel's footprint on the water, m (before anything can discard).
-  let foot = max(length(dpdx(in.xz)), length(dpdy(in.xz)));
+  let px = dpdx(in.xz);
+  let py = dpdy(in.xz);
+  let foot = max(length(px), length(py));
   if (any(in.xz < body.box.xy) || any(in.xz > body.box.zw)) {
     discard;
   }
@@ -157,7 +159,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     discard;
   }
   let t = frame.time.x;
-  let sl = surface_slope(in.xz, t, foot);
+  let sl = surface_slope(in.xz, t, px, py);
   let lost = sl.z;
   let n = normalize(vec3f(-sl.x, 1.0, -sl.y));
   let dist = length(in.rel);
@@ -178,38 +180,46 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     } else {
       // Off the mirror's picture (the view tilted down at the water: the reflected rays climb out
       // of the mirror's top): the map along the mirror's edge row, what lies just past it, else
-      // the room's walls lit as the room is; no sun. Where the room round the eye is drawn
+      // a glance at the scene; no sun. Where the room round the eye is drawn
       // (r_reflections_probe), the ray marched on through it instead.
-      let flat = vec3f(white_luminance() * body.emission.w * kRoomAlbedo);
-      let room = select(flat, m.rgb, m.a > -1.5);
+      var room = m.rgb;
+      if (m.a <= -1.5) {
+        room = glance_room(in.rel, r, dot(n, v),
+                           vec3f(white_luminance() * body.emission.w * kRoomAlbedo));
+      }
       let cube = probe_along(room_probe, linear_clamp, in.rel, r, kWaterProbeReach);
       seen = vec4f(mix(room, cube.rgb, cube.a), 1.0);
       sun_seen = 0.0;
     }
   } else if (body.view.x < -0.5) {
-    // No reflection (render/water.hpp's WaterQuality::reflect off): the room's walls, lit as the
-    // room is, nothing marched. Not the sky's model over the open share: a pool among a
-    // courtyard's walls mirrors mostly the walls, and the sky's model unveiled is far brighter.
-    seen = vec4f(vec3f(white_luminance() * body.emission.w * kRoomAlbedo), 1.0);
+    // No mirror and no fine march (render/water.hpp's WaterQuality::reflect off): a glance at the
+    // scene, and where it finds only sky the room's walls, lit as the room is. Not the sky's model
+    // over the open share: a pool among a courtyard's walls mirrors mostly the walls, and the
+    // sky's model unveiled is far brighter.
+    let v = -in.rel / dist;
+    let r0 = reflect(-v, n);
+    let walls = vec3f(white_luminance() * body.emission.w * kRoomAlbedo);
+    let r = normalize(vec3f(r0.x, max(r0.y, 0.01), r0.z));
+    seen = vec4f(glance_room(in.rel, r, dot(n, v), walls), 1.0);
     sun_seen = 0.0;
   }
   // A body under a roof (a cave's pool) sees the sky through `open` of its dome (rough.w) and the
   // room's own light, a share of a white face's (emission.w), over the rest; the day lights the
   // water itself by its own share (air.x).
-  // THE CAUSTICS on what is seen under the surface (its bed, a rock): the sun's part of its light
-  // gathered and spread by the waves over it, as far as the sun reaches the water.
+  // THE NET OF LIGHT on what is seen under the surface (its bed, a rock): the key light's part of
+  // its light, gathered and spread by the living surface over it.
   var bed_light = 1.0;
   let behind = scene_rel(vec2i(in.position.xy), uv);
   let bed_depth = body.info.x - (behind.y + frame.eye.y);
-  if (behind.w > 0.5 && bed_depth > 0.0 && body.sun.x > 0.0) {
-    let at = behind.xyz + frame.eye.xyz;
-    let share = sun_share(body.info.x, in.xz) * body.sun.x * exp(-body.kd.g * bed_depth);
+  if (behind.w > 0.5 && bed_depth > 0.0 && body.wind.w != 0.0) {
+    let at = behind.xz + frame.eye.xz;
     // The pixel's footprint on the bed: the surface's, grown over the way on down to the bed.
-    let bed_foot = foot * length(behind.xyz) / max(dist, 0.1);
-    bed_light = 1.0 + (caustic_at(at.xz, bed_depth, sun_down(), t, 1.0, bed_foot) - 1.0) * share;
+    let bed_foot = min(length(px), length(py)) * length(behind.xyz) / max(dist, 0.1);
+    bed_light = 1.0 + (net_under(at, bed_depth, bed_foot, 0.0) - 1.0) * net_share(in.xz, bed_depth);
   }
-  // The bed is as wet as the shore's band where the water shoals out onto it, so the waterline shows
-  // no dry seam between the band and the water (the copy was taken before the band darkened it).
+  // The bed is as wet as the shore's band where the water shoals out onto it, so the waterline
+  // shows no dry seam between the band and the water (the copy was taken before the band darkened
+  // it).
   if (behind.w > 0.5 && body.surf.y >= 0.0) {
     bed_light *= 1.0 - kWetDark * (1.0 - smoothstep(0.05, 0.3, bed_depth));
   }

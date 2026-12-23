@@ -91,7 +91,7 @@ struct BurnVertex {
 
 // wgsl's BeamLookGpu, BeamSeg and BurnVert.
 struct GpuBeamLook {
-  float core[4], glow[4], shape[4], more[4];
+  float core[4], glow[4], shape[4], more[4], fine[4];
 };
 struct GpuBeamSeg {
   float a[4], b[4], c[4];

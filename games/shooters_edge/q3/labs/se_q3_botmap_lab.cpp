@@ -30,6 +30,7 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/labs/q3_lab_ways.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_botmap.hpp"
@@ -387,24 +388,6 @@ std::string fixed(double v, int places) { return ge::core::num::to_fixed(v, plac
 
 // The route times between the map's items, built against shipped: a bot picks its next item by
 // the time to it, so a bot map that times its routes long or short sends bots elsewhere.
-// The area a bot stands in at an item: the first open area at or a little above the item, then
-// the floor under it, as the item falls to it (and a map may part a room's air from the thin
-// floor area below it).
-int32_t stand_area(const sv::Q3Aas& aas, sh::Vec3f at) {
-  for (const float up : {0.0f, 16.0f, 32.0f}) {
-    const sh::Vec3f from{at.x, at.y, at.z + up};
-    const int32_t a = ge::gen3::aas_area_at(aas, from);
-    if (a <= 0) continue;
-    if (aas.settings[static_cast<size_t>(a)].flags & sv::kQ3AasGrounded) return a;
-    const sv::Q3AasHit down = ge::gen3::aas_trace(aas, from, {from.x, from.y, from.z - 512},
-                                                  sv::kQ3AasPresenceCrouch, nullptr, -1);
-    const int32_t floor = down.start_solid ? 0 : ge::gen3::aas_area_at(aas, down.end);
-    if (floor > 0 && (aas.settings[static_cast<size_t>(floor)].flags & sv::kQ3AasGrounded))
-      return floor;
-  }
-  return 0;
-}
-
 void report_item_routes(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
                         const sv::Q3Aas& shipped) {
   std::vector<sh::Vec3f> items;
@@ -429,8 +412,8 @@ void report_item_routes(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built
   for (size_t i = 0; i < items.size(); ++i)
     for (size_t j = 0; j < items.size(); ++j) {
       if (i == j) continue;
-      const int32_t bf = stand_area(built, items[i]), bt = stand_area(built, items[j]);
-      const int32_t sf = stand_area(shipped, items[i]), st = stand_area(shipped, items[j]);
+      const int32_t bf = lb::stand_area(built, items[i]), bt = lb::stand_area(built, items[j]);
+      const int32_t sf = lb::stand_area(shipped, items[i]), st = lb::stand_area(shipped, items[j]);
       int32_t b_time = 0, s_time = 0, way = 0;
       const bool b_ok =
           bf > 0 && bt > 0 &&
@@ -507,7 +490,7 @@ void report_reach(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
   std::vector<int32_t> areas(places.size());
   int unplaced = 0;
   for (size_t i = 0; i < places.size(); ++i) {
-    areas[i] = stand_area(built, places[i]);
+    areas[i] = lb::stand_area(built, places[i]);
     unplaced += areas[i] <= 0 ? 1 : 0;
   }
   sv::Q3AasRoutes routes = ge::gen3::aas_routes(built);
@@ -657,8 +640,8 @@ void report_path(gl::Lab& lab, const sv::Q3Aas& built, const sv::Q3Aas* shipped)
   };
   const auto walk = [&](const char* which, const sv::Q3Aas& aas) {
     sv::Q3AasRoutes routes = ge::gen3::aas_routes(aas);
-    int32_t area = stand_area(aas, a);
-    const int32_t goal = stand_area(aas, b);
+    int32_t area = lb::stand_area(aas, a);
+    const int32_t goal = lb::stand_area(aas, b);
     sh::Vec3f at = a;
     for (int step = 0; step < 200 && area > 0 && area != goal; ++step) {
       int32_t time = 0, way = 0;
@@ -905,6 +888,9 @@ void run(gl::Lab& lab) {
   report_reach(lab, map, stored, "reach");
   if (has_shipped) report_reach(lab, map, shipped, "shipped.reach");
   if (has_shipped) report_item_routes(lab, map, stored, shipped);
+  if (lab.arg_num("ways") > 0)
+    lb::report_found_ways(lab, map, stored, has_shipped ? &shipped : nullptr,
+                          static_cast<int>(lab.arg_num("ways")));
   lb::Plan clusters_plan = lb::plan_of(map);
   draw_fills(clusters_plan, cluster_floors(stored));
   lab.shot({"clusters",
@@ -982,6 +968,9 @@ const gl::LabSpec kSpec{
      {"path", "", "two points 'x y z;x y z': the ways from the first to the second in both maps"},
      {"path-walks", "", "with --path, every walk too (else only the other ways)"},
      {"probe-faces", "", "with --probe, every face of the area (else only those under it)"},
+     {"ways", "0",
+      "so many trips between the map's items and starts, each asked of both bot maps and felt out "
+      "with the player's body and no bot map (kits/shooterbots/way.hpp), and what each costs"},
      {"files", "", "the game's later packs, comma-separated, read over --pack (a .pak or a .pk3)"}},
     "",
     run,
