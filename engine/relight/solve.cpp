@@ -610,9 +610,8 @@ struct Solver {
   // The gain at each corner: the lightmap's brightness over the field's, both taken over the tiles
   // round it, and what the lamps cannot explain left as light of its own.
   void keep_mood(const std::vector<std::array<float, 3>>& lamps) {
-    std::vector<double> has(field.nodes.size(), 0), ours(field.nodes.size(), 0),
-        weigh(field.nodes.size(), 0);
-    std::vector<std::array<double, 3>> want(field.nodes.size(), {0, 0, 0});
+    std::vector<double> weigh(field.nodes.size(), 0);
+    std::vector<std::array<double, 3>> want(field.nodes.size(), {0, 0, 0}), ours = want;
     for (size_t t = 0; t < field.tiles.size(); t++) {
       if (work[t].moods <= 0) continue;
       const Tile& tile = field.tiles[t];
@@ -623,26 +622,32 @@ struct Solver {
       }
       for (const uint32_t n : tile.node) {
         weigh[n] += work[t].moods;
-        ours[n] += lum(e) * work[t].moods;
-        for (size_t k = 0; k < 3; k++) want[n][k] += work[t].mood[k];
+        for (size_t k = 0; k < 3; k++) {
+          ours[n][k] += e[k] * work[t].moods;
+          want[n][k] += work[t].mood[k];
+        }
       }
     }
     // Two rounds of a tile's corners sharing: a metre or two of the wall. Lamps that learnt their
     // strength from this very light are near it already, so what is left keeps its own shape.
     for (int round = 0; round < (learnt ? 0 : 2); round++) {
-      std::vector<double> o(ours.size(), 0), w(ours.size(), 0);
-      std::vector<std::array<double, 3>> a(ours.size(), {0, 0, 0});
+      std::vector<double> w(ours.size(), 0);
+      std::vector<std::array<double, 3>> a(ours.size(), {0, 0, 0}), o = a;
       for (const Tile& tile : field.tiles) {
-        double so = 0, sw = 0, sa[3] = {0, 0, 0};
+        double sw = 0, so[3] = {0, 0, 0}, sa[3] = {0, 0, 0};
         for (const uint32_t n : tile.node) {
-          so += ours[n] / 4;
           sw += weigh[n] / 4;
-          for (size_t k = 0; k < 3; k++) sa[k] += want[n][k] / 4;
+          for (size_t k = 0; k < 3; k++) {
+            so[k] += ours[n][k] / 4;
+            sa[k] += want[n][k] / 4;
+          }
         }
         for (const uint32_t n : tile.node) {
-          o[n] += so;
           w[n] += sw;
-          for (size_t k = 0; k < 3; k++) a[n][k] += sa[k];
+          for (size_t k = 0; k < 3; k++) {
+            o[n][k] += so[k];
+            a[n][k] += sa[k];
+          }
         }
       }
       ours.swap(o);
@@ -653,15 +658,27 @@ struct Solver {
     left.assign(field.nodes.size(), {0, 0, 0});
     for (size_t n = 0; n < field.nodes.size(); n++) {
       if (weigh[n] <= 0) continue;
-      const double mean = ours[n] / weigh[n];
-      double aim[3];
-      for (size_t k = 0; k < 3; k++) aim[k] = want[n][k] / weigh[n];
-      const double goal = lum(aim);
+      double aim[3], have[3];
+      for (size_t k = 0; k < 3; k++) {
+        aim[k] = want[n][k] / weigh[n];
+        have[k] = ours[n][k] / weigh[n];
+      }
+      const double goal = lum(aim), mean = lum(have);
       // A lamp that learnt its strength everywhere else is wrong where the map has it dark.
-      const double g = std::clamp(goal / std::max(mean, 1e-5), learnt ? 0.1 : 0.35, 2.5);
+      double g = std::clamp(goal / std::max(mean, 1e-5), learnt ? 0.1 : 0.35, 2.5);
+      if (!learnt) {
+        const double short_of = std::max(goal - mean * g, 0.0) * spec.mood / std::max(goal, 1e-6);
+        for (size_t k = 0; k < 3; k++) left[n][k] = static_cast<float>(aim[k] * short_of);
+      } else {
+        // Where the lamps' colour is off, they step back until none of it is too much, by half at
+        // the most, and what is left brings the map's own colour.
+        double most = g;
+        for (size_t k = 0; k < 3; k++) most = std::min(most, aim[k] / std::max(have[k], 1e-5));
+        g = std::max(most, g * 0.5);
+        for (size_t k = 0; k < 3; k++)
+          left[n][k] = static_cast<float>(std::max(aim[k] - have[k] * g, 0.0) * spec.mood);
+      }
       gain[n] = static_cast<float>(1 + (g - 1) * spec.mood);
-      const double short_of = std::max(goal - mean * g, 0.0) * spec.mood / std::max(goal, 1e-6);
-      for (size_t k = 0; k < 3; k++) left[n][k] = static_cast<float>(aim[k] * short_of);
     }
   }
 

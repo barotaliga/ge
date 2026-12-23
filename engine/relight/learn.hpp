@@ -4,7 +4,7 @@
 // colour and strength and how far it carries (a long panel named by one lamp falls off slower than
 // a bulb), and the sky's light; from then on the lamps decide.
 //
-// ge:summary Each lamp's colour and reach and the sky's light, worked back out of a map's baked light
+// ge:summary Each lamp's colour and reach and the sky's light, worked out of a map's lightmap
 // ge:keywords relight learn lamps lightmap inverse least-squares calibrate strength colour sky
 // ge:keywords falling-off
 // ge:skill render
