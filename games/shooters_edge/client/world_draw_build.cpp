@@ -370,6 +370,15 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->scene = std::move(read->scene);
   f->models_cache = read->models_cache;
   f->own_figure = read->own_figure;
+  // The marks' and the blood's colours were mixed under the lightmaps, which hold about this much
+  // of the living light in a lit room: at all of it a pool shone pink on a dark floor.
+  static constexpr float kMarkShare = 0.3f;
+  f->models.room_light = [w = f.get()](const double at[3], const double* normal, float light[3]) {
+    if (!lit_living(*w)) return false;
+    living_at(*w->bsp.living, at, normal, light);
+    for (int k = 0; k < 3; ++k) light[k] *= kMarkShare;
+    return true;
+  };
   f->own_items = read->own_items;
   f->own_weapons = read->own_weapons;
   f->models_memo = std::move(read->models_memo);
