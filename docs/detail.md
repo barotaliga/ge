@@ -94,8 +94,7 @@ oldest one's; one that needs more vertices than a slot holds keeps the triangles
 centre. `expire` frees what is past its life. Every number of a kind is in `decal_spec`.
 
 A HOT MARK BURNS A LITTLE, THEN SMOKES (`engine/render/mark_fire.hpp`, presentation only): a
-`burn_line` or a `melt` (a beam's line and melt, a slug's, a blaster bolt's or an energy ball's
-glowing mark) burns in a few small flames of burning gas (`mark_flames`: render/flame.hpp's
+`burn_line` or a `melt` (a beam's line and the melt where it stays) burns in a few small flames of burning gas (`mark_flames`: render/flame.hpp's
 marched flames, so they lick, puff and snake as a torch's do) for the first 70 % of its glow. A
 flame for every 0.035 m² of mark, at most five on one, each on its own spot where the mask glows,
 fixed by the mark's serial; each spot has its own strength, so the weak flames are shorter and go

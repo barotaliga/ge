@@ -1,6 +1,6 @@
-Status: open
+Status: done
 Milestone: **A match told on paper, and small things of a map's, for every classic game**: a log file that tools for statistics read, places with names in a side's chat and list, flags held by pressing, and a script's steps printed as they run
-Exit: the log's writer and its lines in the classic layer, with each game's spelling of its settings; the others where they fit (below); Return to Castle Wolfenstein's match runs on them
+Exit: the log's writer and its lines in the classic layer, with each game's spelling of its settings; the others where they fit (below); Return to Castle Wolfenstein's match moves onto them in M77fu
 Labs: `se-rtcw-match` (unchanged)
 
 What each does, in plain words, and where it would go.
@@ -17,5 +17,12 @@ What each does, in plain words, and where it would go.
 - **A script's steps** (`kits/gen3`): the level script tells a listener each step it runs, with the
   thing and the event it belongs to.
 
-Today's use is `rtcw/server/rtcw_match_log`, `rtcw_match_where` and `rtcw_match_flags`, whose licence
-is version 3, so a clean session writes the shared ones from this page.
+**Where it is.** The log's lines are `games/shooters_edge/classic/match_log.hpp`, with the settings a
+game without its own spelling takes (`kMatchLogRules`: `sv_matchlog`, `sv_matchlog_sync`); the file is
+still `kits/gen3/match_log.hpp`. Quake III Arena writes the same bytes as before through it under
+`g_log`; Quake II has it when `sv_matchlog` names a file; QuakeWorld keeps its own frag log. The
+place nearest a player and the list of a side when it falls due are in `genres/shooter/places.hpp`
+(Quake III Arena's side chat uses them), points held by pressing in `genres/shooter/held_points.hpp`,
+and `kits/gen3/level_script.hpp` tells a listener each step a script starts (`ScriptStep`,
+`script_step_text`). Held points and told steps are in no older game: nothing in theirs asks for
+them. Return to Castle Wolfenstein's own versions go in M77fu, by a session of its licence.
