@@ -12,5 +12,5 @@ source ../view/plasma_rifle/build.py e7b8af6266a039a7
 source ../view/railgun/build.py 2d761335914e3330
 source ../view/room_clearer/build.py ecd687330b3b780d
 source ../view/hand_grenade/build.py a0496a5ff3303e0c
-source ../view/power_saw/build.py 873ba3b9b752084c
+source ../view/power_saw/build.py 0dfc85e03131408e
 blender 5.2.2
