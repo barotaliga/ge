@@ -66,6 +66,7 @@ V3 closest_on_triangle(const V3& p, const V3& a, const V3& b, const V3& c) {
 // A triangle a source may stand on: its corners, the way its face looks (unit) and its kind.
 struct SourceTri {
   V3 a, b, c, n;
+  V3 middle;  // of the whole face
   LightSource kind;
 };
 
@@ -166,6 +167,22 @@ V3 out_of_niche(const bake::Bvh& bvh, const V3& at, const V3& n) {
   return at;
 }
 
+// The mouth of the hole a lamp's face is let into, on the way out along `n` from `on`, a point of
+// the face: the last place the hole's walls still hem in. False for a face that is not sunk.
+bool mouth_of(const bake::Bvh& bvh, const V3& on, const V3& n, V3* mouth) {
+  constexpr int kSteps = 60;  // 2 cm each
+  constexpr double kStepM = kNicheDeepM / kSteps;
+  bool sunk = false;
+  for (int i = 1; i <= kSteps; ++i) {
+    const V3 q = add_scaled(on, n, kStepM * i);
+    if (!in_niche(bvh, q, n)) return sunk;
+    if (!sees(bvh, add_scaled(on, n, kStepM / 2), q)) return false;
+    *mouth = q;
+    sunk = true;
+  }
+  return false;
+}
+
 }  // namespace
 
 Glow glow_of(const Texture& t, const TextureGlow& g) {
@@ -227,8 +244,9 @@ std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> l
       if (glow_of(t, g) != Glow::lamp) continue;
       kind = LightSource::lamp;
     }
+    const size_t first_tri = tris.size();
     for (uint32_t i = s.first; i + 3 <= s.first + s.count; i += 3) {
-      SourceTri st;
+      SourceTri st{};
       st.a = engine_point(map.vertices[map.indices[i]].pos);
       st.b = engine_point(map.vertices[map.indices[i + 1]].pos);
       st.c = engine_point(map.vertices[map.indices[i + 2]].pos);
@@ -237,9 +255,19 @@ std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> l
       st.kind = kind;
       tris.push_back(st);
     }
+    // The middle of the whole face, which each of its triangles carries.
+    double lo[3] = {1e9, 1e9, 1e9}, hi[3] = {-1e9, -1e9, -1e9};
+    for (size_t j = first_tri; j < tris.size(); ++j)
+      for (const V3* v : {&tris[j].a, &tris[j].b, &tris[j].c})
+        for (int k = 0; k < 3; ++k) {
+          lo[k] = std::min(lo[k], (*v)[size_t(k)]);
+          hi[k] = std::max(hi[k], (*v)[size_t(k)]);
+        }
+    for (size_t j = first_tri; j < tris.size(); ++j)
+      tris[j].middle = {(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2};
   }
   // The lamps first: a fixture, or a light at a lamp face's fitting.
-  std::vector<V3> lamps;
+  std::vector<size_t> lamps;
   for (size_t i = 0; i < lights.size(); ++i) {
     const V3 p = {lights[i].pos[0], lights[i].pos[1], lights[i].pos[2]};
     bool lamp = lights[i].fixture;
@@ -250,15 +278,35 @@ std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> l
     for (int k = 0; k < 3; ++k) out[i].at[k] = p[size_t(k)];
     if (lamp) {
       out[i].kind = LightSource::lamp;
-      lamps.push_back(p);
+      lamps.push_back(i);
     }
   }
   if (tris.empty() && lamps.empty()) return out;
   const bake::Bvh bvh = sight_bvh(map);
+  // A light in front of a lamp let into a wall shines from the hole's mouth, so the hole's sides
+  // keep it off the wall round it.
+  for (size_t i = 0; i < lights.size(); ++i) {
+    if (out[i].kind != LightSource::lamp || lights[i].fixture) continue;
+    const V3 p = {lights[i].pos[0], lights[i].pos[1], lights[i].pos[2]};
+    double best = kFixtureM;
+    const SourceTri* face = nullptr;
+    for (const SourceTri& t : tris) {
+      if (t.kind != LightSource::lamp || dot(sub(p, t.a), t.n) <= 0) continue;
+      const double d = length(sub(closest_on_triangle(p, t.a, t.b, t.c), p));
+      if (d > best) continue;
+      best = d;
+      face = &t;
+    }
+    V3 mouth = {0, 0, 0};
+    if (face == nullptr || !mouth_of(bvh, face->middle, face->n, &mouth)) continue;
+    if (dot(sub(p, mouth), face->n) <= 0 || !sees(bvh, p, mouth)) continue;
+    for (int k = 0; k < 3; ++k) out[i].at[k] = mouth[size_t(k)];
+  }
   struct Candidate {
     double d;
     V3 at, n;  // n: the way its face looks; none for a lamp light
     LightSource kind;
+    const SourcedLight* lamp = nullptr;  // the lamp light it is
   };
   std::vector<Candidate> cands;
   for (size_t i = 0; i < lights.size(); ++i) {
@@ -272,11 +320,12 @@ std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> l
       const V3 q = closest_on_triangle(p, t.a, t.b, t.c);
       const V3 at = add_scaled(q, t.n, kOutM);
       const double d = length(sub(at, p));
-      if (d <= reach) cands.push_back({d, at, t.n, t.kind});
+      if (d <= reach) cands.push_back({d, at, t.n, t.kind, nullptr});
     }
-    for (const V3& q : lamps) {
-      const double d = length(sub(q, p));
-      if (d <= reach) cands.push_back({d, q, {0, 0, 0}, LightSource::lamp});
+    for (const size_t l : lamps) {
+      const V3 stands = {lights[l].pos[0], lights[l].pos[1], lights[l].pos[2]};
+      const double d = length(sub(stands, p));
+      if (d <= reach) cands.push_back({d, stands, {0, 0, 0}, LightSource::lamp, &out[l]});
     }
     const size_t tries = std::min(cands.size(), size_t(kSightTries));
     std::partial_sort(cands.begin(), cands.begin() + std::ptrdiff_t(tries), cands.end(),
@@ -285,6 +334,10 @@ std::vector<SourcedLight> sort_lights(const Map& map, std::span<const LightAt> l
       if (!sees(bvh, p, cands[c].at)) continue;
       out[i].kind = cands[c].kind;
       out[i].handed = true;
+      if (cands[c].lamp != nullptr) {
+        std::copy_n(cands[c].lamp->at, 3, out[i].at);
+        break;
+      }
       const V3 from = cands[c].kind == LightSource::lamp && length(cands[c].n) > 0
                           ? out_of_niche(bvh, cands[c].at, cands[c].n)
                           : cands[c].at;

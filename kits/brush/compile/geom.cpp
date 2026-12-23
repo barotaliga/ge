@@ -181,6 +181,24 @@ bool tiny(const Winding& w) {
   return true;
 }
 
+bool nearly_parallel(const V3& a, const V3& b) { return std::fabs(dot(a, b)) > 0.99; }
+
+void split_face(const Winding& w, const PlaneD& into, const PlaneD& p, double eps, Winding* front,
+                Winding* back) {
+  if (!nearly_parallel(into.n, p.n)) {
+    split_winding(w, p, eps, front, back);
+    return;
+  }
+  split_winding(w, p, 0, front, back);
+  bool on_it = true;
+  for (const V3& c : w) on_it = on_it && dist(p, c) == 0;
+  const bool ahead = dot(into.n, p.n) > 0;  // what the face bounds goes on in front of `p`
+  const bool no_front = on_it ? ahead : tiny(*front), no_back = on_it ? !ahead : tiny(*back);
+  if (no_front == no_back) return;
+  *(no_front ? back : front) = w;  // whole, with what was too thin to stand on its own
+  (no_front ? front : back)->clear();
+}
+
 void bounds_add(const Winding& w, V3* lo, V3* hi) {
   for (const V3& p : w) {
     for (size_t k = 0; k < 3; ++k) {
