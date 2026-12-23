@@ -102,6 +102,7 @@ sb::PilotSettings fighter_pilot(const sb::Features& features, const sb::Traits& 
   ps.walk_falls = features[sb::Feature::fallseen];
   ps.walk_edges = features[sb::Feature::edgeseen];
   ps.lip_look_s = features[sb::Feature::liplook] ? 0.3f : 0;
+  ps.jumper.tight_s = 1.5f;
   ps.jumper.lip_share = features[sb::Feature::sidebrink] ? kLipShare : 0;
   ps.jumper.wall_share = features[sb::Feature::midroute] ? kWallShare : 0;
   ps.curve_keys = features[sb::Feature::keys] && features[sb::Feature::curvekeys];

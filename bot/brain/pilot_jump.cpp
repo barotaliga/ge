@@ -39,7 +39,9 @@ constexpr double kCrossTurnFloor = 0.5;  // a turn within 60 degrees costs nothi
 constexpr float kSill = 8;               // a step down this low is run off, not walked down, units
 constexpr float kFallPull = 800;         // the pull he falls by there, units/s2
 constexpr float kStopsAtLip = 240;       // slower than this he can stop at a lip, units/s
-constexpr float kLipAhead = 4;           // `lipjump`: a lip looked for this many commands ahead
+constexpr float kKeysSoon_s = 0.05f;     // and the braking keys wanted this long before they bite
+constexpr float kLipTurn = 40;  // running this far off a jump's way he turns first, degrees
+constexpr float kLipAhead = 4;  // `lipjump`: a lip looked for this many commands ahead
 constexpr float kDropLipNear =
     96;                          // `dropstep`: a deep drop's top this near (across): its lip, units
 constexpr float kRunOnFrom = 8;  // `backstep`: a run-up this far behind the start or more runs on
@@ -158,6 +160,41 @@ float flip_lead_s(const Pilot& p) {
 // The view the hands will show when keys pressed now arrive (the keys' delay), the view wanted
 // held meanwhile: worked out on a copy of the hands. A turn strafed with keys for the view as it
 // is now presses them for a view already gone.
+bool round_the_wall(const PilotSense& s, Vec3f A, Vec3f B, Vec3f& aim) {
+  constexpr float kOffTheLine = 3;  // on the jump's line within this, units
+  constexpr float kLineAhead = 64;  // back onto it this far on, units
+  if (s.world == nullptr) return false;
+  const float len = across(A, B);
+  if (len < 1) return false;
+  const float dx = (B.x - A.x) / len, dy = (B.y - A.y) / len;
+  const float along = (s.origin.x - A.x) * dx + (s.origin.y - A.y) * dy;
+  const float lat = (s.origin.x - A.x) * dy - (s.origin.y - A.y) * dx;
+  if (along + kLineAhead > len || (lat < kOffTheLine && lat > -kOffTheLine)) return false;
+  const HullTrace straight =
+      player_trace(*s.world, s.origin,
+                   {s.origin.x + dx * (len - along), s.origin.y + dy * (len - along), s.origin.z});
+  if (straight.startsolid || straight.fraction >= 1) return false;
+  aim = {A.x + dx * (along + kLineAhead), A.y + dy * (along + kLineAhead), B.z};
+  return true;
+}
+
+bool lands_to_turn(const Pilot& p, const PilotSense& s, Vec3f B, Vec3f next, int msec, Want& w) {
+  if (s.velocity.z >= 0) return false;
+  const float late = static_cast<float>(p.hands.spec(1).delay_s) + 0.5f * kKeysSoon_s;
+  if (s.origin.z + s.velocity.z * late > B.z) return false;
+  const float speed = root_of(s.velocity.x * s.velocity.x + s.velocity.y * s.velocity.y);
+  if (speed < kBraked) return false;
+  const float vh = heading(s.velocity.x, s.velocity.y);
+  const float turn = wrap(vh - yaw_at(B, next));
+  if (turn <= kLipTurn && turn >= -kLipTurn) return false;
+  w.yaw = unwrap(yaw_at(B, next), p.yaw);
+  const double back =
+      static_cast<double>(wrap(vh + 180 - view_when_keys_land(p, w.yaw, msec))) * (core::kPi / 180);
+  w.forward = static_cast<float>(core::libm::cos(back));
+  w.side = static_cast<float>(-core::libm::sin(back));
+  return true;
+}
+
 float view_when_keys_land(const Pilot& p, float want, int msec) {
   const ai::AxisHands& k = p.hands.spec(1);
   // The commands in the keys' delay, to the nearest.
@@ -428,7 +465,12 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
     // otherwise brakes at the lip: dm4's jump to the ledge over its lava, taken by every bot right
     // after a new plan, heading 30 degrees off, fell short into the lava each time. Over any pit,
     // so does one slow enough to stop there (e4m6's slabs: jumped at 170 units/s, 80 short).
-    if ((over_harm(*p.g, S, T) || speed < kStopsAtLip) && !jump_flies(p, s, msec, T)) {
+    // And over any pit, so does one running well off the jump's way (e4m2's two ledges: landed on
+    // the first still running past it, jumped at once and flew by the second).
+    const float ty = yaw_at(s.origin, T);
+    const float off_way = speed > 1 ? wrap(heading(s.velocity.x, s.velocity.y) - ty) : 0.0f;
+    const bool turning = off_way > kLipTurn || off_way < -kLipTurn;
+    if ((over_harm(*p.g, S, T) || speed < kStopsAtLip || turning) && !jump_flies(p, s, msec, T)) {
       p.mode = PilotMode::run_up;
       p.best = 1e30f;
       // Braked to a stand, he walks back to the run-up's start below (e2m5's stair over the slime:
