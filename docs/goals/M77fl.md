@@ -8,7 +8,10 @@ For a session on the GPL-3.0-or-later side. M77cu built the shared part without 
 **How.** A sound heard once: `drawn_sounds().once({...})` where it is drawn. A sound that lasts:
 `drawn_sounds().hum({.id = hum_id(kind, which), ...})` every frame it is drawn; it ends by itself. A
 reader that must hear a one-shot with its snapshot sets `DemoState::takes_drawn_once` and takes them
-itself, as Quake III Arena's does. A loop whose loudness changes needs only the loudness kept
+itself, as Quake III Arena's does. The module's adapter hands in
+`GameAdapter::drawn` with the switches its original does on for good, any other by a setting of its
+own. A loop whose
+loudness changes then needs only the loudness kept
 current on the entity: the playback follows it every frame.
 
 **Where it may differ.** Hums have four voices of their own, given to the loudest; an untold hum

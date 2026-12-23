@@ -41,8 +41,10 @@ struct Room {
   au::Synth synth;
   cl::DemoSounds sounds{synth, files};
   cl::DemoState s;
+  cl::DrawnSwitches drawn{.hums = true, .loops_follow = true};
 
   Room() {
+    sounds.drawn_from(&drawn);
     (void)cl::drawn_sounds().take_once();
     (void)cl::drawn_sounds().take_hums();
     std::vector<uint8_t> pak;
@@ -232,6 +234,22 @@ TEST(an_entitys_loop_follows_the_loudness_it_is_given) {
   e.loop_volume = e.loop_attenuation = -1;
   CHECK(near(r.hear(20), 1.25f * loud, 0.05f));
   CHECK(r.sounds.stats().entity_loops == 1);
+}
+
+TEST(a_game_that_asks_for_neither_sounds_as_it_always_did) {
+  Room r;
+  r.sounds.drawn_from(nullptr);
+  CHECK(r.hum({.id = cl::hum_id(1, 1), .name = kFire, .volume = 1, .attenuation = 0}, 20) == 0);
+  CHECK(r.sounds.stats().hums == 0);
+  cl::DemoEntity& e = r.s.entities[5];
+  e.present = true;
+  e.loop = 1;
+  e.loop_attenuation = 0;
+  e.loop_volume = 51;
+  const float begun = r.hear(20);
+  CHECK(begun > 0.001f);
+  e.loop_volume = 204;
+  CHECK(near(r.hear(20), begun, 0.05f));
 }
 
 TEST(thrown_fire_roars_from_its_nearest_flame_and_a_burning_body_crackles) {

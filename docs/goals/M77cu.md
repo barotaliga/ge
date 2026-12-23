@@ -17,12 +17,17 @@ Labs: a headless test that a hum begins, follows its loudness and ends; the soun
 - Test `tests/shooters_edge_drawn_sounds_test.cpp`; lab `se-drawn-sounds` (a jet swept past, bodies
   on fire, a loop turned up and down).
 
+**Nothing turns itself on.** Both parts are off until a game asks: `DrawnSwitches` in
+`client/drawn_sounds.hpp`, handed in by the game's adapter (`GameAdapter::drawn`), each switch bound
+to a setting of the game's own or on for good. A game that hands in none sounds as it always did,
+and the settings of one game are never registered in another.
+
 **Who uses it.**
 
 | Game | |
 | --- | --- |
-| Every game with thrown fire | the flamethrower's jet roars from its nearest flame and grows with it, a burning body crackles (`client/thrown_fire.cpp`). Before, only the server's whoosh was heard, one each 0.6 s; it is still there, over the steady fire. Off as the thrower is: `sv_flamethrower 0` |
-| Quake II | a loop whose server sends its loudness (the extended protocol) follows it; a stock server sends none, so nothing changes |
+| Quake | the flamethrower's jet roars from its nearest flame and grows with it, a burning body crackles (`client/thrown_fire.cpp`). Before, only the server's whoosh was heard, one each 0.6 s; it is still there, over the steady fire. Off by default: Quake's `s_flames` |
+| Quake II | nothing on. A loop whose server sends its loudness (the extended protocol) would follow it with `loops_follow`; the game may take it up with a setting of its own |
 | Quake III Arena | the splats of bodies and gibs go through the shared box, in place of a queue of its own. Its reader takes them with the snapshot, as before, so a recording still sounds the same (`DemoState::takes_drawn_once`) |
-| Quake | the spent cases keep their route (`FxFrame::sounds`): they are told and heard in one call, with the case's own pitch, and nothing is gained by moving them |
+| Quake's spent cases | keep their route (`FxFrame::sounds`): they are told and heard in one call, with the case's own pitch, and nothing is gained by moving them |
 | Return to Castle Wolfenstein | row M77fl |

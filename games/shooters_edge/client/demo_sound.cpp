@@ -354,7 +354,8 @@ void DemoSounds::entity_loops(const DemoState& s, int listener) {
                                   : kLoopAttenuation) /
         kUnitsPerAttenuation;
     if (entity_loop_[n] == want && loop_heard_[n] != 0) {
-      loops_.level(static_cast<int>(n), kLoopChannel, volume, attenuation);
+      if (drawn_ != nullptr && drawn_->loops_follow)
+        loops_.level(static_cast<int>(n), kLoopChannel, volume, attenuation);
       continue;
     }
     au::Emit e;
@@ -655,7 +656,8 @@ void DemoSounds::frame(const DemoState& s, std::span<const DemoSound> started,
   l.entity = listener;
   channels_.update(l);
   loops_.update(l);
-  const std::vector<DrawnHum> told = drawn_sounds().take_hums();
+  std::vector<DrawnHum> told = drawn_sounds().take_hums();
+  if (drawn_ == nullptr || !drawn_->hums) told.clear();  // those that sound fade
   hums_.set_doppler(doppler ? *doppler_ : 0, doppler ? sound_speed_ : 0);
   hums_.step(told, l, volume_, dt, [this](const char* name) { return load(name); });
   stats_.hums = hums_.started();

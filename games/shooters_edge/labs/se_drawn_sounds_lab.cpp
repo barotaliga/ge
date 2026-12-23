@@ -48,9 +48,11 @@ struct Heard {
   Synth synth;
   cl::DemoSounds sounds;
   cl::DemoState s;
+  cl::DrawnSwitches drawn{.hums = true, .loops_follow = true};
   std::vector<float> mix;
 
   explicit Heard(const cl::SearchPath& files) : sounds(synth, files) {
+    sounds.drawn_from(&drawn);
     s.sounds = {"", kFire};
     s.entities.resize(4);
     sounds.level(s, nullptr);

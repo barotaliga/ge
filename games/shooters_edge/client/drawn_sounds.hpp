@@ -64,6 +64,13 @@ struct DrawnHum {
   int entity = -1;             // whose it is: the listener's own is heard centred (-1: nobody's)
 };
 
+// What a game asks of this. Each is off until the game turns it on, by a setting of its own or for
+// good (GameAdapter::drawn), so a game that asks for nothing sounds as it always did.
+struct DrawnSwitches {
+  bool hums = false;          // the drawn effects' hums are heard
+  bool loops_follow = false;  // an entity's loop follows a loudness that changes while it plays
+};
+
 class DrawnSounds {
  public:
   void once(const DemoSound& sound);

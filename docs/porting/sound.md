@@ -47,7 +47,8 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
    model by its deathmatch flags). The voice server setting is off by default where the game never
    had voice.
    An effect the client makes by itself (debris, a fire, a splat) tells `drawn_sounds()` from where it
-   is drawn; a loop's loudness is followed every frame, so keep it current on the entity.
+   is drawn. Hums and loops that follow a changing loudness are off until the game's adapter asks
+   (`GameAdapter::drawn`): on for good where the original does it, else by a setting, off by default.
 4. Classic enhance's sound stage on its packs, counted against them.
 5. Remix's sound pairs in `remix_sounds.hpp`, by role then strength.
 

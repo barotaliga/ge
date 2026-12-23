@@ -129,6 +129,9 @@ class DemoSounds {
     doppler_ = strength;
     sound_speed_ = sound_speed;
   }
+  // The drawn effects' hums and the loops that follow their loudness (drawn_sounds.hpp): what
+  // `*drawn` holds; null: neither, every game but the one that sets it.
+  void drawn_from(const DrawnSwitches* drawn) { drawn_ = drawn; }
   static constexpr float kDopplerMostSpeed = 4000;  // units a second
 
  private:
@@ -194,6 +197,7 @@ class DemoSounds {
   const bool* enhanced_ = nullptr;
   const ge::classic::Q2FxSwitches* q2_ = nullptr;
   const float* doppler_ = nullptr;
+  const DrawnSwitches* drawn_ = nullptr;
   float sound_speed_ = 0;
   // Where each entity riding a sound was the last frame (by entity number; `seen_` 0: not then).
   std::vector<ge::core::Vec3> last_at_;
