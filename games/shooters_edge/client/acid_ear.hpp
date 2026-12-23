@@ -4,7 +4,8 @@
 // recording and TV are heard as a game is.
 //
 // ge:summary The acid's sound on a classic map: the pool's distance probed, the bed, the bursts
-// ge:keywords acid-ear pool_sound hear_acid_world hush_acid slime sound simmer hiss burst pool-distance
+// ge:keywords acid-ear pool_sound hear_acid_world hush_acid slime
+// ge:keywords sound simmer hiss burst pool-distance
 // ge:skill audio shooter water
 // ge:test tests/shooters_edge_acid_ear_test.cpp
 #pragma once

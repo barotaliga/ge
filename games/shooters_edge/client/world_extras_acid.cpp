@@ -2,7 +2,8 @@
 // and hear_extras): the renderer's liquids handed to acid_things.hpp and acid_ear.hpp and back.
 //
 // ge:summary The window's slime: contacts noted, craters and crowns; slime and lava on the synth
-// ge:keywords acid_extras hear_extras hear_lava find_slimes extras_liquid_near acid slime contacts plunge
+// ge:keywords acid_extras hear_extras hear_lava find_slimes
+// ge:keywords extras_liquid_near acid slime contacts plunge
 // ge:skill render shooter water
 #include <algorithm>
 #include <cmath>
