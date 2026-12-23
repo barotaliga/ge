@@ -1,0 +1,102 @@
+// A figure killed outright under r_gore (games/shooters_edge/client/world_fx_corpses.cpp's
+// `claim_server_gibs`): the head and the pieces its game threw are hidden while a body of ours is
+// torn in their place, and shown again when there was no room to make one, so nobody vanishes;
+// and two killed side by side each keep their own.
+//
+// ge:summary Tests r_gore's hidden gibs: given back when no body of ours could be torn
+// ge:keywords test claim_server_gibs gib gibs vanish vanished-body r_gore gore_kills gore_asked
+// ge:skill shooter
+// ge:test tests/shooters_edge_gib_claims_test.cpp
+#include <initializer_list>
+
+#include "check.hpp"
+#include "shooters_edge/client/ragdolls.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/world_models.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+
+constexpr int kSoldier = 1, kHead = 2, kGib = 3;
+
+// The figures `alive` drawn in the last frame, then their gibs in this one.
+struct Scene {
+  cl::WorldModels models;
+  cl::FxScene scene;
+  cl::FxState state;
+  cl::FxFrame frame;
+  double t = 1;
+
+  Scene(std::initializer_list<int> alive) {
+    models.kinds.resize(4);
+    models.kinds[kHead].flags = models.kinds[kGib].flags = shooters_edge::effects::kTrailGib;
+    for (const int entity : alive) {
+      models.ragdolls.alive[entity].in.modelindex = kSoldier;
+      models.ragdolls.alive[entity].frame = models.ragdolls.frame;
+    }
+    state.models = &models;
+    state.on.ragdoll_gibs = state.on.gore = true;
+  }
+  void place(int entity, int modelindex, float x) {
+    cl::Placed p;
+    p.entity = entity;
+    p.modelindex = modelindex;
+    p.origin = {x, 0, 0};
+    scene.models.push_back(p);
+  }
+  void step() {
+    frame.models = scene.models;
+    cl::claim_server_gibs(scene, state, t, frame);
+    t += 1.0 / 60;
+  }
+  // The drawer makes a body for `entity`, as it does when its model has room.
+  void tear(int entity) {
+    cl::Ragdoll b;
+    b.entity = entity;
+    b.gore = true;
+    models.ragdolls.bodies.push_back(b);
+    models.ragdolls.alive.erase(entity);
+  }
+  bool shown(int entity) const {
+    for (const cl::Placed& p : frame.models)
+      if (p.entity == entity) return true;
+    return false;
+  }
+};
+
+}  // namespace
+
+TEST(a_gibbed_figures_pieces_are_hidden_only_while_a_body_is_torn_in_their_place) {
+  for (const bool room : {true, false}) {
+    Scene s({9});
+    s.place(9, kHead, 0);
+    s.place(20, kGib, 4);
+    s.step();
+    CHECK(s.frame.gore_kills.size() == 1 && s.frame.gore_kills[0] == 9);
+    CHECK(!s.shown(9) && !s.shown(20));
+    if (room) s.tear(9);
+    s.models.ragdolls.alive.clear();
+    s.place(21, kGib, 8);  // one more of its pieces a frame later
+    for (int n = 0; n < 3; n++) {
+      s.step();
+      CHECK_MSG(s.shown(9) == !room && s.shown(20) == !room && s.shown(21) == !room,
+                room ? "torn: the game's pieces show too" : "no room: he vanished");
+    }
+  }
+}
+
+TEST(of_two_gibbed_side_by_side_the_one_with_no_room_keeps_its_own_pieces) {
+  Scene s({9, 10});
+  s.place(9, kHead, 0);
+  s.place(10, kHead, 60);
+  s.place(20, kGib, 5);
+  s.place(21, kGib, 55);
+  s.step();
+  CHECK(s.frame.models.empty());
+  s.tear(9);
+  s.models.ragdolls.alive.clear();
+  s.step();
+  CHECK(!s.shown(9) && !s.shown(20));
+  CHECK(s.shown(10) && s.shown(21));
+}

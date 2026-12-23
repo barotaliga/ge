@@ -3,9 +3,8 @@
 // solid wall. `plan_glass` takes them as they come and says what a drawer needs to know of them as
 // GLASS:
 //
-// - SHEETS: faces of one plane, one picture and one side that touch are one sheet, however the
-// level
-//   cut them up. A sheet has a frame of its own (`across`, `up`, metres from its middle).
+// - SHEETS: faces of one plane, one picture and one side that touch are one sheet, however
+//   the level cut them up. A sheet has a frame of its own (`across`, `up`, metres from its middle).
 // - THICKNESS: a sheet with another facing away behind it within `kThickest` is one side of a slab
 //   that thick; a sheet on its own is a common pane.
 // - RIMS: the sheet's outline, each length of it `free` where the slab's side shows there (a broken
@@ -13,9 +12,8 @@
 //   dirt). A slab's narrow sides are sheets of kind `rim`.
 // - PAINTED: a window that is a picture on a wall has nothing behind it, and only shines.
 // - STANDS: where each window keeps its two rooms from (render/glass.hpp's cubes): points inside
-// the
-//   pane, one for every `kStandEvery` of its length, so a ray that leaves the pane starts close to
-//   the cube it is looked up in. A painted window's stand a little before its wall. Windows that
+//   the pane, one for every `kStandEvery` of its length, so a ray that leaves the pane starts close
+//   to the cube it is looked up in. A painted window's stand a little before its wall. Windows that
 //   lie close in one plane share theirs.
 //
 // Deterministic: the same faces in the same order give the same plan, on every platform.

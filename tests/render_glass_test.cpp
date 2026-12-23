@@ -7,6 +7,8 @@
 // ge:skill render testing
 #include "render/glass.hpp"
 
+#include <cmath>
+
 #include "check.hpp"
 
 namespace {
@@ -19,6 +21,17 @@ gr::GlassMirror facing_z() {  // a pane in the plane z = 2, seen from beyond it
   m.normal[2] = 1;
   m.from = 2;
   return m;
+}
+
+// Where a point (world m) falls in a block's picture: across and up, -1..1.
+void falls(const gr::FrameUniforms& u, const double eye[3], const double at[3], double out[2]) {
+  double clip[4];
+  for (int r = 0; r < 4; ++r) {
+    clip[r] = static_cast<double>(u.view_proj[12 + r]);
+    for (int c = 0; c < 3; ++c)
+      clip[r] += static_cast<double>(u.view_proj[c * 4 + r]) * (at[c] - eye[c]);
+  }
+  for (int k = 0; k < 2; ++k) out[k] = clip[k] / clip[3];
 }
 
 }  // namespace
@@ -36,4 +49,43 @@ TEST(no_mirror_no_one) {
   m.on = false;
   const double before[3] = {0, 0, 9};
   CHECK(!gr::in_glass_mirror(m, before, 0.5));
+}
+
+// A figure's image falls where the straight line from the eye to its image behind the pane does,
+// the picture's left and right swapped.
+TEST(the_image_stands_as_far_behind) {
+  gr::FrameView v;
+  v.eye[0] = 1, v.eye[1] = 1.7, v.eye[2] = 6;
+  v.heading = 3.3;  // toward the pane
+  gr::FrameUniforms seen{}, mirrored{};
+  gr::fill_uniforms(seen, v, 640, 360);
+  mirrored = seen;
+  gr::GlassMirror m = facing_z();
+  gr::turn_to_mirror(mirrored, v, m);
+  CHECK(std::fabs(m.eye[2] + 2) < 1e-9);  // 4 m behind the pane as the eye is before it
+  const double figure[3] = {0.4, 1.2, 4.5}, image[3] = {0.4, 1.2, -0.5};
+  double a[2], b[2];
+  falls(mirrored, v.eye, figure, a);  // from the frame's own eye, as it was staged
+  falls(seen, v.eye, image, b);
+  CHECK(std::fabs(a[0] + b[0]) < 1e-5);
+  CHECK(std::fabs(a[1] - b[1]) < 1e-5);
+}
+
+// The block says what it is, and which side of the pane is before it.
+TEST(the_block_carries_the_pane) {
+  gr::FrameView v;
+  v.eye[2] = 6;
+  gr::FrameUniforms u{};
+  gr::fill_uniforms(u, v, 640, 360);
+  CHECK(u.eye_delta[3] == 0);
+  gr::GlassMirror m = facing_z();
+  gr::turn_to_mirror(u, v, m);
+  CHECK(u.eye_delta[3] == 1);
+  const auto before = [&](double z) {  // a place z m along, from the eye
+    return static_cast<double>(u.planes[5][2]) * (z - v.eye[2]) +
+           static_cast<double>(u.planes[5][3]);
+  };
+  CHECK(std::fabs(before(2)) < 1e-6);
+  CHECK(before(3) > 0);
+  CHECK(before(1) < 0);
 }

@@ -29,6 +29,7 @@
 
 #include "shooter/hit_rules.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/q1/server/rules_pellets.hpp"
 #include "shooters_edge/q1/server/rules_variant.hpp"
 #if defined(SE_RULES_CAMPAIGN)
 #include "shooters_edge/q1/server/rules_campaign_q2.hpp"
@@ -82,14 +83,18 @@ void kill_words(A& q, int32_t targ, int a, bool blast) {
   if (w.words != nullptr) q.set_i(targ, f_deathtype, q3s(q, idx(w.words)));
 }
 
-// A blow of `points` to `targ` by weapon `a`, pushed by Quake III Arena's set (`how`).
+// A blow of `points` to `targ` by weapon `a`, pushed by Quake III Arena's set (`how`); `pellets` of
+// a shot at once, each of those points.
 void hit(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float points, int a, bool blast,
-         float how) {
+         float how, int pellets = 1) {
   if (q.f(targ, q.L.f.takedamage) == 0) return;
   kill_words(q, targ, a, blast);
   q.set_g(g_q2_blow, how);
   q.set_g(g_q2_kick, -1);  // the blow's own points
-  damage(q, targ, inflictor, attacker, points);
+  const auto n = static_cast<float>(pellets);
+  q.set_g(g_blow_pellets, n);
+  damage(q, targ, inflictor, attacker, points * n);
+  q.set_g(g_blow_pellets, 0);
   q.set_g(g_q2_blow, 0);
   q.set_g(g_q2_kick, 0);
 }
@@ -156,11 +161,16 @@ Met line(A& q, Vec3 from, Vec3 to, int32_t ignore) {
   return {};
 }
 
-void mark(A& q, const Met& m, int32_t me, float points, int a) {
+// What a shot's line met: a blow to a body (given to `met` when the shot's pellets are told
+// together), else its mark on the wall.
+void mark(A& q, const Met& m, int32_t me, float points, int a, PelletsMet* met = nullptr) {
   if (!m.any) return;
   if (q.f(m.ent, q.L.f.takedamage) != 0) {
     effect_impact(q, m.at, 1, 1);
-    hit(q, m.ent, me, me, points, a, false, kBlowShot);
+    if (met != nullptr)
+      met->add(m.ent);
+    else
+      hit(q, m.ent, me, me, points, a, false, kBlowShot);
     return;
   }
   if (q.pointcontents(m.at - m.normal * 2) == kContentSky) return;
@@ -257,9 +267,12 @@ bool fire(A& q, float w, int a) {
     }
     case gc::Q3Shot::pellets: {
       const int32_t seed = static_cast<int32_t>(q.random() * 256.0f) & 255;
+      PelletsMet met;
       for (const sh::Vec3f& end :
            gc::q3_pellet_ends(kit(muzzle), gc::q3_shot_event_aim(aim.forward), seed))
-        mark(q, line(q, muzzle, own(end), me), me, points, a);
+        mark(q, line(q, muzzle, own(end), me), me, points, a, &met);
+      for (int i = 0; i < met.count; i++)
+        hit(q, met.bodies[i].ent, me, me, points, a, false, kBlowShot, met.bodies[i].pellets);
       return true;
     }
     case gc::Q3Shot::beam: {

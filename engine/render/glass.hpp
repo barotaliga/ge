@@ -14,17 +14,14 @@
 //   them; a new one is drawn a face a frame (`GlassWork`), softened, then faded in. A kept room is
 //   looked at again seldom (a face every `refresh_frames`), blended in, so a changed lamp or an
 //   open door arrives softly.
-// - THE GAME DRAWS THE FACES, as it draws its second views: `prepare_glass` says which, and gives
-// the
-//   frame block to draw with.
-// - WHO STANDS BEFORE IT (`GlassMirror`): the kept rooms hold no one, so the pane that fills the
-// most
-//   of the view gets the figures alone drawn as its mirror image sees them (`mirror`, half the
-//   picture's size, nothing of the level in it), laid over the kept room where they stand nearer
-//   than its walls. No figure near, nothing is drawn.
-// - A WINDOW PAINTED ON A WALL (glass::Kind::painted) shines over its own picture, each leaded
-// piece
-//   at its own lean.
+// - THE GAME DRAWS THE FACES, as it draws its second views: `prepare_glass` says which,
+//   and gives the frame block to draw with.
+// - WHO STANDS BEFORE IT (`GlassMirror`): the kept rooms hold no one, so the pane that fills
+//   the most of the view gets the figures alone drawn as its mirror image sees them (`mirror`, half
+//   the picture's size, nothing of the level in it), laid over the kept room where they stand
+//   nearer than its walls. No figure near, nothing is drawn.
+// - A WINDOW PAINTED ON A WALL (glass::Kind::painted) shines over its own picture,
+//   each leaded piece at its own lean.
 //
 // The frame:   work = prepare_glass(...);
 //              for each face of work: the game draws the level into glass.face_colour_view /
@@ -75,9 +72,10 @@ struct GlassSettings {
 
 // A light the kept rooms do not hold (a flash, a rocket): its glint in the panes.
 struct GlassLamp {
-  double at[3];        // world m
-  double size = 0.05;  // m
-  float light[3];      // candela over the sun's lux, as every lamp's (render/lights.hpp)
+  double at[3];           // world m
+  double size = 0.05;     // m
+  float light[3];         // candela over the sun's lux, as every lamp's (render/lights.hpp)
+  bool in_white = false;  // `light` 1: at 1 m as bright as a white wall lit as painted
 };
 
 // The faces the game draws this frame: `count` faces of one room from `first` on.
@@ -90,7 +88,10 @@ struct GlassWork {
 
 // The figures as one pane mirrors them. The view is the frame's own from the eye's image behind the
 // pane, its left and right swapped, so the figures' pipelines draw it as they draw the frame (front
-// faces stay front faces).
+// faces stay front faces). Places in it are from the FRAME'S OWN eye, so draws staged for the frame
+// are drawn as they are. `eye_delta`'s w 1 marks such a block and its sixth plane is the pane, by
+// which render/morph.wgsl leaves out who stands behind it, looks from the image, and shows whole a
+// player's own figure that the first person cuts off below the neck or hides (MorphDraw::cut).
 struct GlassMirror {
   bool on = false;                         // this frame's: draw the figures into it
   double eye[3] = {0, 0, 0};               // the eye's image (world m)
@@ -103,6 +104,8 @@ struct GlassMirror {
 };
 // Whether a body of radius `radius` at `at` may stand in the mirror's picture: before the pane.
 bool in_glass_mirror(const GlassMirror& mirror, const double at[3], double radius);
+// Turns the frame's block `u` into the mirror's by its plane, and sets the mirror's `eye`.
+void turn_to_mirror(FrameUniforms& u, const FrameView& view, GlassMirror& mirror);
 
 struct Glass {
   GlassSettings settings;
