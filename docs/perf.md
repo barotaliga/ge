@@ -621,6 +621,15 @@ in them did work the picture never showed:
   light's shadow is now looked up first: where it is none, only a volume with a share of the sky's
   light still looks up.
 
+- **The water as one simulated sheet** (M128, `docs/water.md` § The living sheet), which replaced the
+  waves summed by every pixel and the wakes' maps above. On an M3 Max at 2560x1440, the median GPU
+  time of a frame, two runs each: Quake's e1m2 at `r_quality` 10 from 7.80 to 7.62 ms and 7.69 to
+  7.46, dm3 at 10 the same at the water's edge (5.93, 5.92) and 7.58 to 7.47 under it, e1m2 at 5 from
+  4.92 to 5.03 and 5.70 to 5.64, and the recording demo2 at 10 from 4.87 to 5.00 (169.3 to 166.6 fps).
+  A pixel costs less and the frame carries a simulation, so a view full of water gains and a run with
+  little of it in sight loses about 2 %. The step's cost does not show under its own name: that GPU
+  runs it beside `ao.apply` or the world's pass, which read slower for it.
+
 The same pictures: the post, explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
 unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
 

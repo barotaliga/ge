@@ -305,7 +305,8 @@ void run(gl::Lab& lab) {
     if (!(c[1] > c[0] * 1.15)) {
       lab.fail("the " + id + " add no pattern: the picture's contrast " + fixed(c[1], 3) +
                    " with them against " + fixed(c[0], 3) + " without",
-               "Check caustic_at in engine/render/wgsl/water_body.wgsl and its callers in "
+               "Check net_under and net_shaft in engine/render/wgsl/water_sheet_read.wgsl and "
+               "their callers in "
                "engine/render/underwater.wgsl. Skill: render.");
     }
     lab.shot({id,
