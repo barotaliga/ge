@@ -180,7 +180,7 @@ void run(gl::Lab& lab) {
     return;
   }
   const bool rtcw = content->id == "rtcw";
-  const float standing_eye = rtcw ? 40 : 26;
+  const float standing_eye = rtcw ? 40.0f : 26.0f;
 
   std::vector<Shot> shots;
   if (!orig.empty()) {
