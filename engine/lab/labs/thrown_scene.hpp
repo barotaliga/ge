@@ -29,7 +29,7 @@ struct Box {
   double lo[3], hi[3];
   uint32_t material;
 };
-enum Mat : uint32_t { kStone, kWood, kIron, kCloth };
+enum Mat : uint8_t { kStone, kWood, kIron, kCloth };
 
 inline std::vector<gr::Surface> surfaces() {
   const float stone[3] = {0.36f, 0.33f, 0.29f}, wood[3] = {0.28f, 0.16f, 0.08f};

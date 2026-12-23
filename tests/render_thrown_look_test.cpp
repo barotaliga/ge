@@ -35,8 +35,8 @@ TEST(the_film_flares_up_and_goes_out_inside_its_frame) {
   for (const auto& f : film) {
     most = std::max(most, light_of(f));
     for (size_t i = 0; i < 48; ++i) {
-      CHECK(f.rgba[i * 4 + 3] == 0 && f.rgba[(47 * 48 + i) * 4 + 3] == 0);
-      CHECK(f.rgba[i * 48 * 4 + 3] == 0);
+      CHECK(f.rgba[i * 4 + 3] == 0 && f.rgba[(size_t{47} * 48 + i) * 4 + 3] == 0);
+      CHECK(f.rgba[i * f.width * 4 + 3] == 0);
     }
   }
   CHECK(most > 0.15 && light_of(film[0]) > 0.05);
