@@ -1053,7 +1053,10 @@ The core is built so each is an addition, not a rewrite:
   folder (made when needed; one with a `..` part is refused, said once on the console), and past
   `sv_log_maxsize` bytes the log goes on in NAME_0001, NAME_0002 and so on. A game's own spelling
   of a feature's setting (QuakeWorld's `sv_logdir`, `sv_maxlogsize`) takes hold once the features
-  have attached (`add_feature_names`). The `server-core` lab's
+  have attached (`add_feature_names`). What happened in the match (kills, items, scores), for
+  programs that keep statistics, is another file: `sv_matchlog NAME` on Quake II's server and
+  `g_log` on Quake III Arena's, off until named (`games/shooters_edge/classic/match_log.hpp`,
+  M77dt). The `server-core` lab's
   admin trial runs it all over the simulated network and adds a feature of its own to the list.
 - **Recording and broadcasting.** A match recorded from the server (every player's view, not one
   client's), relayed to watchers with a delay, and watched by spectators: features over the same

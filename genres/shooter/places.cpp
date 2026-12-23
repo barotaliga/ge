@@ -48,6 +48,12 @@ std::string loc_name_at(const Locs& locs, Vec3f p, float range, const LocSight& 
   return l ? l->name : std::string();
 }
 
+std::string placed_name(std::string_view name, std::string_view place) {
+  std::string out(name);
+  if (!place.empty()) out.append(" (").append(place).append(")");
+  return out;
+}
+
 namespace {
 
 // The nearest point still kept (an index into `points`), -1 with none; nearest_loc's rules.
