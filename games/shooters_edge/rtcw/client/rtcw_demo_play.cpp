@@ -75,7 +75,8 @@ Shared<RtcwPlayMap>& shared_map() {
 }
 
 struct Greeting {
-  std::string map, words;
+  std::string map;
+  JoinGreeting told;
 };
 Shared<Greeting>& shared_greeting() {
   static Shared<Greeting> greeting;
@@ -696,14 +697,14 @@ void rtcw_play_files(std::shared_ptr<const RtcwPlayFiles> files) {
 
 void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map) { shared_map().set(std::move(map)); }
 
-void rtcw_play::greeted(std::string map, std::string words) {
+void rtcw_play::greeted(std::string map, JoinGreeting told) {
   shared_greeting().set(
-      std::make_shared<const Greeting>(Greeting{std::move(map), std::move(words)}));
+      std::make_shared<const Greeting>(Greeting{std::move(map), std::move(told)}));
 }
 
-std::string rtcw_play_greeting(std::string_view map) {
+JoinGreeting rtcw_play_greeting(std::string_view map) {
   const auto held = shared_greeting().held();
-  return held && held->map == map ? held->words : std::string();
+  return held && held->map == map ? held->told : JoinGreeting{};
 }
 
 void rtcw_play_starts() { ++shared_starts(); }

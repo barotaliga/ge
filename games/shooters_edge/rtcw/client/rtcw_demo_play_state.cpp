@@ -360,7 +360,10 @@ void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,
   p.long_string.clear();
   p.texts = std::make_shared<const std::vector<std::string>>(strings);
   constexpr size_t kGreeting = 4;
-  greeted(g3::packet_info_value(strings[size_t(kTextServer)], "mapname"), strings[kGreeting]);
+  const std::string& info = strings[size_t(kTextServer)];
+  JoinGreeting told = greeting_of(info, strings[size_t(kTextTitle)]);
+  told.greeting = strings[kGreeting];  // its colours are drawn
+  greeted(g3::packet_info_value(info, "mapname"), std::move(told));
   p.seen.fill({});
   p.own_read = false;
   p.own = {};
