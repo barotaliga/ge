@@ -122,11 +122,14 @@ constexpr double kCutM = 3.0;
 // sv_wind and sv_wind_dir when they are set, dressed on `view`;
 // the title dresses its own.
 ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
-  // At the map's own hour (-1) a dark sky texture is the map's night, a bright one its day.
-  ba::SkyPick sky = f.dark ? f.night : f.sky;
-  if (f.picture->air.hour >= 0) ba::at_hour(sky, f.night, f.picture->air.hour);
+  const bool own_hour = f.picture->air.hour < 0;
+  const bool classic = look::look_of(*f.picture) == look::Look::classic;
+  ba::SkyPick sky = !own_hour ? f.sky : classic ? f.classic : f.own;
+  if (!own_hour) ba::at_hour(sky, f.night, f.picture->air.hour);
   ba::air_over_sky(f.picture->air, sky);  // sv_wind and sv_wind_dir aloft, when set
-  if (!f.own_sky) ba::dress_sky(view, sky, f.top_y, view.time_s);
+  if (f.own_sky) return sky;
+  ba::dress_sky(view, sky, f.top_y, view.time_s);
+  if (sky.type != "void") view.traffic.flights = f.picture->airliners;
   return sky;
 }
 
@@ -398,14 +401,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   const ba::SkyPick sky = dress_world_sky(f, view);
   view.altitude_m = 100;
   view.flat_fog = world_fog(f, view, fx);
-  if (!f.own_sky) {  // a map's cloud seen through its sky faces: every pixel, every frame
-  }
   ba::Options o = look::world_options(lk, {}, *f.picture, f.stops);
-  // A sky with no air (a space map's): the map's own sky pictures through its sky faces in the
-  // modern look too, its stars and planets where the map has them and as bright as it has them.
-  // A 46 map's sky is its materials' in either look.
-  if (f.has_map && !f.own_sky && ba::no_air(f.sky) && f.scene.map.family != ge::brush::Family::v46)
-    o.pack_sky = true;
+  // A 46 map whose game keeps a table of skies stands under ours while r_skies is on.
+  if (f.materials) materials_engine_sky(*f.materials, f.sky_rows && !o.pack_sky);
   // A 46 map's own sky is its materials', played over the frame where its surfaces left the depth
   // clear: its sky faces are left clear for it whatever r_skies says, never drawn as the sky's
   // bare picture with the layers played over that.

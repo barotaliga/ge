@@ -1,0 +1,105 @@
+// kits/brush/app/sky_moods.hpp: every mood names a sky type, cloud kinds and a far land that
+// exist; a mood laid over a map's pick keeps the map's seed and takes the mood's hour, so a day's
+// is a day and a night's has its night; a mood dealt to a map with no row suits its sky's colours
+// and is the same every time; a game's row is found by the map's name.
+//
+// ge:summary Tests for the named skies a classic map may stand under
+// ge:keywords test brush sky mood mood_named mood_over mood_for sky-row row_for far-land
+// ge:skill brush testing
+#include <set>
+#include <string>
+
+#include "brush/app/bsp_sky.hpp"
+#include "brush/app/sky_moods.hpp"
+#include "brush/sky_row.hpp"
+#include "check.hpp"
+#include "render/far_land.hpp"
+
+namespace {
+
+namespace ba = ge::brush::app;
+
+ba::SkyPick picked(double r, double g, double b, const char* map) {
+  ba::SkyColours c;
+  c.back[0] = c.cloud[0] = r;
+  c.back[1] = c.cloud[1] = g;
+  c.back[2] = c.cloud[2] = b;
+  c.cover = 0.5;
+  c.found = true;
+  return ba::pick_sky(c, map);
+}
+
+}  // namespace
+
+TEST(every_mood_names_what_exists) {
+  std::set<std::string> names;
+  for (const ba::SkyMood& m : ba::sky_moods()) {
+    CHECK(names.insert(std::string(m.name)).second);
+    CHECK(ba::mood_named(m.name) == &m);
+    CHECK(!m.words.empty());
+    CHECK(m.land == "auto" || m.land == "off" || ge::render::find_far_land(m.land) != nullptr);
+    int layers = 0;
+    for (const ba::MoodLayer& l : m.layers) layers += l.kind != nullptr;
+    const ba::SkyPick p = ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), m);
+    CHECK(p.type == m.type);
+    CHECK(p.mood == m.name);
+    CHECK(p.layer_count == layers);  // every cloud kind it names is one
+    CHECK(p.sun_elevation == m.sun);
+    CHECK(p.night == (m.sun < 0));
+    CHECK(p.sky_seen > 0);
+    ge::render::FrameView v;
+    ba::dress_sky(v, p, 20, 5);
+    CHECK(v.clouds.count == layers);
+    CHECK(v.traffic.flights == 0);  // no classic world has airliners of itself
+    CHECK(v.ridges == 0);
+  }
+  CHECK(ba::mood_named("no-such-sky") == nullptr);
+}
+
+TEST(two_maps_under_one_mood_are_two_skies_and_each_is_always_the_same) {
+  const ba::SkyMood& m = *ba::mood_named("sunset");
+  const ba::SkyPick a = ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), m);
+  const ba::SkyPick again = ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), m);
+  const ba::SkyPick b = ba::mood_over(picked(0.1, 0.1, 0.22, "dm3"), m);
+  CHECK(a.seed == again.seed && a.sun_azimuth == again.sun_azimuth);
+  CHECK(a.seed != b.seed && a.sun_azimuth != b.sun_azimuth);
+  CHECK(a.sun_elevation == b.sun_elevation);
+}
+
+TEST(a_map_with_no_row_is_dealt_a_mood_of_its_own_colours) {
+  std::set<std::string> violet, red;
+  for (int i = 0; i < 40; ++i) {
+    const std::string map = "map" + std::to_string(i);
+    const ba::SkyPick v = picked(0.1, 0.1, 0.22, map.c_str());
+    const ba::SkyPick r = picked(0.36, 0.035, 0.005, map.c_str());
+    violet.insert(std::string(ba::mood_for(v, map)));
+    red.insert(std::string(ba::mood_for(r, map)));
+    CHECK(ba::mood_for(v, map) == ba::mood_for(v, map));
+    CHECK(ba::mood_named(ba::mood_for(v, map)) != nullptr);
+  }
+  CHECK(violet == std::set<std::string>({"violet-day", "violet-dusk", "violet-night"}));
+  CHECK(red == std::set<std::string>({"burning", "ember", "ember-night"}));
+  // A black sky is space.
+  CHECK(ba::mood_for(picked(0.004, 0.004, 0.004, "void1"), "void1") == "space");
+}
+
+TEST(the_maps_own_sun_turns_a_moods_and_leaves_its_hour) {
+  ba::SkyPick p = ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), *ba::mood_named("sunset"));
+  const double hour = p.sun_elevation;
+  CHECK(ba::sun_at_maps(p, 0, 60));
+  CHECK(p.sun_elevation == hour);
+  CHECK(std::abs(p.sun_azimuth - 90) < 1e-9);
+  // By night the moon takes it.
+  ba::SkyPick n = ba::mood_over(picked(0.1, 0.1, 0.22, "dm2"), *ba::mood_named("moonlit"));
+  const double up = n.moon_elevation;
+  CHECK(ba::sun_at_maps(n, 0, 60));
+  CHECK(n.moon_elevation == up && std::abs(n.moon_azimuth - 90) < 1e-9);
+}
+
+TEST(a_row_is_found_by_the_maps_name) {
+  static constexpr ge::brush::SkyRow kRows[] = {{"one", "sunset"}, {"two", "space", "rime"}};
+  CHECK(ge::brush::row_for(kRows, "one").mood == "sunset");
+  CHECK(ge::brush::row_for(kRows, "one").land.empty());
+  CHECK(ge::brush::row_for(kRows, "two").land == "rime");
+  CHECK(ge::brush::row_for(kRows, "three").mood.empty());
+}

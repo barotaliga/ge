@@ -175,6 +175,7 @@ struct MaterialView {
   // view kept as it was); `no_world` the world's own surfaces and its sky not drawn (brush
   // models, meshes and the rest still are); `no_curves` no curved patch drawn.
   bool no_vis = false, no_cull = false, no_world = false, no_curves = false;
+  bool no_sky = false;  // no sky drawn: another stands behind the frame
   bool no_sun = false;  // a sky's sun or moon left out (material_scene.hpp, THE SUN)
   const float* sight_at = nullptr;
   // How the frame is made, shown over it (material_lines.hpp): every drawn triangle's edges,

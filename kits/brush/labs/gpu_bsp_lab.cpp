@@ -28,6 +28,7 @@
 #include "brush/app/bsp_liquids.hpp"
 #include "brush/app/bsp_sky.hpp"
 #include "brush/app/draw_data.hpp"
+#include "brush/app/sky_moods.hpp"
 #include "brush/labs/gpu_bsp_auto.hpp"
 #include "brush/labs/gpu_bsp_views.hpp"
 #include "brush/rebake.hpp"
@@ -505,10 +506,16 @@ void run(gl::Lab& lab) {
     way.o.crisp = lab.arg_bool("crisp");
     way.o.portal_lights = lab.arg("portal-lights") != "0";
   }
-  // The sky types each view whose id holds --skies-on is drawn under too.
+  // The skies each view whose id holds --skies-on is drawn under too.
   std::vector<std::string> skies;
   {
-    const std::string& list = lab.arg("skies");
+    const std::string list = lab.arg("skies") == "all" ? [] {
+      std::string every;
+      for (const ba::SkyMood& m : ba::sky_moods())
+        every += (every.empty() ? "" : ",") + std::string(m.name);
+      return every;
+    }()
+                                                       : lab.arg("skies");
     size_t at = 0;
     while (!list.empty() && at <= list.size()) {
       size_t end = list.find(',', at);
@@ -627,30 +634,40 @@ void run(gl::Lab& lab) {
                rs, Det::measured);
     }
     if (!skies.empty() && v.id.find(lab.arg("skies-on")) != std::string::npos) {
-      std::vector<gl::Picture> panes;
-      panes.reserve(skies.size());
-      for (const std::string& name : skies) {
-        gr::FrameView sv = fv;
-        ba::SkyPick pick = m.sky;
-        ba::with_type(pick, name);
-        dress(sv, pick, sun, cover, m.scene.maxs[1], t);
-        panes.push_back(draw(d, f, m, sv, ways[2].o, far_warm));
-      }
-      const int n = int(panes.size());
-      gl::Picture row = gl::create_picture(int(w) * n + 10 * (n + 1), int(h) + 30, {250, 250, 248});
+      // Each name a mood (sky_moods.hpp) or an air's type, four panes to a row.
+      constexpr int kAcross = 4;
+      const int n = int(skies.size()), across = std::min(n, kAcross);
+      const int pane_w = int(w) + 10, pane_h = int(h) + 24;
+      gl::Picture sheet_of = gl::create_picture(
+          pane_w * across + 10, pane_h * ((n + across - 1) / across) + 6, {250, 250, 248});
+      const ba::SkyPick picked = m.sky;
       for (int i = 0; i < n; ++i) {
-        const int ox = 10 + i * (int(w) + 10);
-        std::string label = skies[size_t(i)];
+        const std::string& name = skies[size_t(i)];
+        m.sky = picked;
+        if (const ba::SkyMood* mood = ba::mood_named(name)) {
+          m.sky = ba::mood_over(picked, *mood);
+        } else if (!ba::with_type(m.sky, name)) {
+          lab.fail("--skies names no sky: " + name,
+                   "next: all, a sky type, or one of " + ba::mood_list() + ".");
+          continue;
+        }
+        if (lab.arg_bool("skies-facing")) m.sky.sun_azimuth = fv.heading / kDeg - 25;
+        gr::FrameView sv = fv;
+        dress(sv, m.sky, sun, cover, m.scene.maxs[1], t);
+        const int ox = 10 + i % across * pane_w, oy = 20 + i / across * pane_h;
+        std::string label = name;
         for (char& ch : label) ch = char(std::toupper(static_cast<unsigned char>(ch)));
-        gl::draw_text(row, ox, 6, label, {24, 26, 32});
-        ls::paste(row, panes[size_t(i)], ox, 20);
+        gl::draw_text(sheet_of, ox, oy - 14, label, {24, 26, 32});
+        ls::paste(sheet_of, draw(d, f, m, sv, ways[1].o, far_warm), ox, oy);
       }
+      m.sky = picked;
       lab.shot({v.id + "-skies",
-                v.title + ": the sky types",
-                v.caption + " V2 lit in real time under each of the engine's sky types.",
-                "Each sky shows through the sky faces and its sun and air light the room.",
+                v.title + ": the skies",
+                v.caption + " V2 lit by the lightmaps under each sky named.",
+                "Each sky shows through the sky faces, its hour and its cloud its own; the rooms "
+                "keep their light.",
                 {}},
-               row, Det::measured);
+               sheet_of, Det::measured);
     }
     if (!ladder.empty()) {
       std::vector<gl::Picture> rungs;
@@ -737,7 +754,10 @@ const gl::LabSpec kSpec{
       "the sky against the rooms for every map (r_skylight; none: each picked sky's)"},
      {"cell", "", "every layer's cells' span, a share of its kind's own (none: each map's dealt)"},
      {"tint", "", "the sky's tint for every map, r,g,b (none: each picked sky's)"},
-     {"skies", "", "sky types to draw the sky views under too, comma separated (e.g. hell,toxic)"},
+     {"skies", "",
+      "skies to draw the sky views under too: all the named ones (brush/app/sky_moods.hpp), or "
+      "names and sky types, comma separated (e.g. sunset,ember,toxic)"},
+     {"skies-facing", "0", "1: the sun of each of --skies a little left of where the view looks"},
      {"skies-on", "sky", "the views --skies draws: those whose id holds this"},
      {"crisp", "0", "v2's textures crisp, each texel a square (r_texfilter 0)"},
      {"portal-lights", "1", "the teleporters light their rooms (0: not)"},

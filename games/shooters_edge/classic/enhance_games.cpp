@@ -41,7 +41,8 @@ constexpr GameReach kReach[] = {
     {"r_teleports_lit", "WWWW", "q2: its pads (base3)"},
     {"r_teleports_view", "WWWW",
      "q2: a column stands over each pad teleporter; q3: its doorways keep their own view"},
-    {"r_skies", "WWWW", ""},
+    {"r_skies", "WWWW",
+     "each map's sky by its game's own table (q1_skies.cpp, q2_skies.cpp, q3_skies.cpp)"},
     {"r_flames", "WWNW",
      "q2: no torch or brazier flames in its maps; q3: its torches' and braziers' flame faces "
      "burn as the shared fire"},
@@ -80,7 +81,7 @@ constexpr GameReach kReach[] = {
      "q2: its maps set no fog; q3: over its figures, marks and sky too; its fog brushes are "
      "r_fog_areas's"},
     {"r_fog_areas", "WWWW", "q2: mine1's lava; q3: its fog brushes, in place of its own fog"},
-    {"r_clouds", "WWWN", "q3: its skies are its own materials, with their own cloud layers"},
+    {"r_clouds", "WWWW", "q3: with r_skies off its skies are its own materials, cloud and all"},
     {"r_wind", "WWWW",
      "q2: smoke under its open sky (demo1); q3: its fires under an open sky sway, as Quake's "
      "(indoors sheltered)"},
