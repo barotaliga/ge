@@ -43,7 +43,9 @@ constexpr double kPoolChop = 0.02;
 constexpr double kWaterLevelReachM = 0.5;
 
 void WorldExtrasDeleter::operator()(WorldExtras* x) const {
-  if (x != nullptr) hush_acid(x->ears);
+  if (x == nullptr) return;
+  hush_acid(x->ears);
+  hush_lava(x->lava_ears);
   delete x;
 }
 
@@ -96,10 +98,12 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
     ba::create_bsp_views(d, x.views, frame, sky);
     // The liquid slots in the order add_bsp_liquids made them: every body that is not water and
     // whose row is known.
-    for (const ba::Kind k : x.world.kinds) {
-      if (k == ba::kWater) continue;
-      if (gr::find_liquid_look(k == ba::kLava ? x.rows.lava : x.rows.slime))
-        x.liquid_kinds.push_back(k);
+    for (size_t i = 0; i < x.world.kinds.size(); ++i) {
+      const ba::Kind k = x.world.kinds[i];
+      if (k == ba::kWater || !gr::find_liquid_look(k == ba::kLava ? x.rows.lava : x.rows.slime))
+        continue;
+      x.liquid_kinds.push_back(k);
+      x.liquid_moves.push_back(x.world.patches[i].model != 0);
     }
   }
 }
@@ -145,9 +149,9 @@ void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& option
   const bool v2 = options.mode == ba::Mode::v2;
   std::copy(view.eye, view.eye + 3, x.eye);
   if (v2)
-    find_slimes(x);
+    find_pools(x);
   else
-    x.pools.clear();
+    x.pools.clear(), x.lavas.clear();
   dress_switches(on, options);
   options.bonfires = v2 && on.flames && on.bonfires && x.flames_drawn;
   x.fire_look.bonfires = options.bonfires;
@@ -278,9 +282,8 @@ int view_body(WorldExtras& x, const gr::FrameView& view, const float view_proj[1
   return best->body;
 }
 
-void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
-                    const gr::FrameView& view, const ba::Options& options,
-                    const gr::FrameUniforms& uniforms) {
+void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const gr::FrameView& view,
+                    const ba::Options& options, const gr::FrameUniforms& uniforms) {
   const ge::classic::Switches& on = *x.on;
   const bool v2 = options.mode == ba::Mode::v2;
   x.bsp = &bsp;
@@ -289,6 +292,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     const bool shown = x.liquid_kinds[i] == ba::kLava ? on.lava : on.slime;
     x.liquids.bodies[i].hidden = !v2 || !shown;
   }
+  ba::move_liquids(bsp, x.liquids, x.world, x.rows);
   // The map's wind changed (sv_wind, sv_wind_dir, r_wind): the waves laid again under it.
   const double wind = on.wind ? ba::ground_wind(*x.air) : 0,
                from = ba::ground_from(*x.air) * kDegree;
@@ -360,6 +364,9 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
   x.liquids.fumes = on.fumes;
   gr::set_liquid_stirs(x.liquids, x.stirs);
   gr::prepare_liquid(d, x.liquids, view);
+  // The rooms' light off the lava flickers with it, a frame behind.
+  bsp.lava_levels.clear();
+  if (v2 && on.lava) ba::level_lava_lamps(bsp, x.liquids, x.world, x.rows, view.eye);
   x.fires.clear();
   if (v2 && on.flames && x.flames_drawn)
     ba::bsp_fires(*x.scene, view.time_s, options.brightness * options.fire_glow, x.fires,
@@ -371,6 +378,36 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
   }
   gr::prepare_flames(d, x.flames, x.fires, view);
 }
+
+namespace {
+
+// The players among `x.waders` who were not in lava a frame ago, each a blow as hard as he fell.
+void plunge_waders(WorldExtras& x, double t_s) {
+  constexpr double kGapS = 0.25;                  // no longer than this since the last frame
+  constexpr double kJumpMs = 5, kStepped = 0.35;  // a jump's fall is a whole blow; a step's share
+  const double dt = t_s - x.waded_t;
+  const bool runs = dt > 0 && dt <= kGapS;
+  for (const gr::LiquidWader& w : x.waders) {
+    const auto same = [&](const gr::LiquidWader& k) { return k.id == w.id; };
+    if (!runs || std::any_of(x.waded.begin(), x.waded.end(), same)) continue;
+    const int body = gr::liquid_body_at(x.liquids, w.feet[0], w.feet[1], w.feet[2]);
+    if (body < 0 || x.liquid_kinds[size_t(body)] != ba::kLava) continue;
+    // How far under it he is after one frame says how fast he came.
+    const double level = double(x.liquids.bodies[size_t(body)].staged.info[0]);
+    const double strength = std::clamp((level - w.feet[1]) / (kJumpMs * dt), kStepped, 1.3);
+    gr::plunge_liquid(x.liquids, x.wading, w.feet[0], level, w.feet[2], t_s, false, strength);
+    x.splashes.push_back({body,
+                          {w.feet[0], level, w.feet[2]},
+                          uint32_t(w.id) * 2654435761u ^ uint32_t(int64_t(t_s * 1000)),
+                          std::min(strength, 1.0)});
+  }
+  if (dt != 0) {
+    x.waded = x.waders;
+    x.waded_t = t_s;
+  }
+}
+
+}  // namespace
 
 void wade_extras(WorldExtras& x, std::span<const Placed> models,
                  std::span<const Placed> game_bodies, const Placed* self, double t_s) {
@@ -384,8 +421,15 @@ void wade_extras(WorldExtras& x, std::span<const Placed> models,
     // In it when the point a few units over his feet is lava or slime.
     const float probe[3] = {p.origin.x, p.origin.y, p.origin.z + kFeetUnits + 6};
     const Cell c = ge::brush::cell_at(x.scene->map, probe);
-    if (c != Cell::slime && c != Cell::lava) return;
     const ge::camera::Vec3 feet = engine_point({p.origin.x, p.origin.y, p.origin.z + kFeetUnits});
+    // The map's cells do not hold a pool it raises or drains: its box does.
+    const auto in = [&](const AcidPool& q) {
+      return q.moves && feet.x > q.box[0] && feet.x < q.box[2] && feet.z > q.box[1] &&
+             feet.z < q.box[3] && feet.y < q.level - 0.15 && feet.y > q.floor;
+    };
+    if (c != Cell::slime && c != Cell::lava && std::none_of(x.pools.begin(), x.pools.end(), in) &&
+        std::none_of(x.lavas.begin(), x.lavas.end(), in))
+      return;
     x.waders.push_back({p.entity, {feet.x, feet.y, feet.z}, kPlayerHeightM});
   };
   const bool on = x.on->wade && (x.on->lava || x.on->slime);
@@ -393,51 +437,9 @@ void wade_extras(WorldExtras& x, std::span<const Placed> models,
     if (p.entity > 0 && p.entity <= ge::shooter::kMaxClients) add(p);
   for (const Placed& p : game_bodies) add(p);
   if (self != nullptr) add(*self);
-  // A thing crossing a lava's surface (a ball of lava hurled out of it on a map's fire spout,
-  // falling back): out of the liquid it heaves it, into it it punches a crater and splashes.
-  // Crossed between the frame before and this one at the height where the line between them meets
-  // the contents' change, found by halving it.
-  constexpr float kThrownJumpUnits = 128;  // moved further in a frame: another thing in that slot
-  // A ball hurled out of the lava heaves it half again a wader's stride; one coming down hits it
-  // two and a half times as hard.
-  constexpr double kOutStrength = 1.5, kDownStrength = 2.5;
   x.splashes.clear();
-  for (auto& k : x.thrown) k.seen = false;
-  auto liquid = [&](sh::Vec3f q) {  // a slime's are acid_extras'
-    const float pt[3] = {q.x, q.y, q.z};
-    return ge::brush::cell_at(x.scene->map, pt) == Cell::lava;
-  };
-  for (const Placed& p : models) {
-    if (p.entity <= ge::shooter::kMaxClients || p.modelindex <= 0) continue;
-    const bool in = liquid(p.origin);
-    auto k = std::find_if(x.thrown.begin(), x.thrown.end(),
-                          [&](const WorldExtras::Thrown& h) { return h.entity == p.entity; });
-    if (k == x.thrown.end()) {
-      x.thrown.push_back({p.entity, p.origin, in, true});
-      continue;
-    }
-    k->seen = true;
-    const sh::Vec3f a = k->origin, b = p.origin;
-    const bool was = k->in;
-    k->origin = b;
-    k->in = in;
-    const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-    if (was == in || !on || dx * dx + dy * dy + dz * dz > kThrownJumpUnits * kThrownJumpUnits)
-      continue;
-    float lo = 0, hi = 1;  // `was` at lo, `in` at hi
-    for (int i = 0; i < 8; ++i) {
-      const float m = 0.5f * (lo + hi);
-      (liquid({a.x + m * dx, a.y + m * dy, a.z + m * dz}) == was ? lo : hi) = m;
-    }
-    const float f = 0.5f * (lo + hi);
-    const ge::camera::Vec3 at = engine_point({a.x + f * dx, a.y + f * dy, a.z + f * dz});
-    const int body = gr::plunge_liquid(x.liquids, x.wading, at.x, at.y, at.z, t_s, was,
-                                       was ? kOutStrength : kDownStrength);
-    if (body >= 0 && !was)
-      x.splashes.push_back(
-          {body, {at.x, at.y, at.z}, uint32_t(p.entity) * 2654435761u ^ uint32_t(t_s * 1000)});
-  }
-  std::erase_if(x.thrown, [](const WorldExtras::Thrown& h) { return !h.seen; });
+  // Into the lava with a leap: the crust broken under him, drops thrown up, his plunge heard.
+  if (on && x.on->lava) plunge_waders(x, t_s);
   gr::wade_liquids(x.liquids, x.wading, x.waders, t_s, on);
 }
 

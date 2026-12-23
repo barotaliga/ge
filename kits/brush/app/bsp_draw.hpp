@@ -929,6 +929,10 @@ struct BspDraw {
   // The scene's lava lights and teleporters' lights (made once).
   std::vector<PointLight> lava, slime, portals;
   std::vector<PointLight> lava_points, slime_points;  // this frame's, at the options' strengths
+  // Each lava light's level now: how brightly the lake under it glows against its mean
+  // (bsp_liquids.hpp's level_lava_lamps, off the lake the last frame drew); empty: 1.
+  std::vector<float> lava_levels;
+  std::vector<int32_t> lava_bodies;  // and the liquid slot each stands over (-1: none)
 };
 
 // `looks`: the sets of the world's pipelines this load makes (the header's A LOAD MAKES THE SETS

@@ -6,16 +6,19 @@
 //
 // ge:summary Tests for the water body an eye is under: water's leaves only, never lava or slime
 // ge:keywords test brush bsp liquids eye_water_body under-water snell-window lava slime eye-in
-// ge:keywords pool_in_view mirror-pick
+// ge:keywords pool_in_view mirror-pick move_liquids moving-pool func_water rising-lava
 // ge:skill brush testing
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
+#include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_liquids.hpp"
 #include "brush/map.hpp"
+#include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "render/fog.hpp"
@@ -291,4 +294,120 @@ TEST(a_slime_takes_the_colour_its_map_paints_it) {
             std::to_string(c.r) + " " + std::to_string(c.g) + " " + std::to_string(c.b));
   CHECK(ba::rows_of(ge::brush::Family::v38).slime_painted);
   CHECK(!ba::rows_of(ge::brush::Family::v29).slime_painted);
+}
+
+namespace {
+
+// The sample halls as a version 38 map, the first one's floor lava and that floor a brush model of
+// its own (`*1`, the kind a map raises and drains) when `moves`.
+ba::Scene lava_floor_scene(bool moves) {
+  br::Fixture f = br::sample_fixture();
+  f.rooms[0].floor = "*lava1";
+  std::vector<uint8_t> file;
+  std::string error;
+  CHECK_MSG(br::write_bsp(f, br::Family::v38, &file, &error), error);
+  br::Map map;
+  CHECK_MSG(br::read_bsp(file, &map, &error), error);
+  if (moves) {
+    int32_t floor = -1;
+    for (size_t i = 0; i < map.surfaces.size(); ++i)
+      if (map.textures[map.surfaces[i].texture].liquid == br::Liquid::lava) floor = int32_t(i);
+    CHECK(floor >= 0);
+    // A second row in the models' lump: its box, its origin, its head node, its one face.
+    constexpr size_t kModels = 8 + 13 * 8, kRow = 48;
+    int32_t at = 0;
+    std::memcpy(&at, &file[kModels], 4);
+    const std::vector<uint8_t> world(file.begin() + at, file.begin() + at + long(kRow));
+    const int32_t moved = int32_t(file.size()), bytes = int32_t(2 * kRow), one = 1;
+    file.insert(file.end(), world.begin(), world.end());
+    file.insert(file.end(), world.begin(), world.end());
+    uint8_t* row = &file[file.size() - kRow];
+    const br::FixtureRoom& r = f.rooms[0];
+    const float box[6] = {float(r.min[0]), float(r.min[1]), float(r.min[2]) - 64,
+                          float(r.max[0]), float(r.max[1]), float(r.min[2])};
+    std::memcpy(row, box, sizeof box);
+    std::memcpy(row + 40, &floor, 4);
+    std::memcpy(row + 44, &one, 4);
+    std::memcpy(&file[kModels], &moved, 4);
+    std::memcpy(&file[kModels + 4], &bytes, 4);
+  }
+  ba::Pack pack;
+  pack.bytes = file;
+  pack.files.push_back({"maps/vat.bsp", 0, uint32_t(file.size())});
+  std::vector<uint8_t> palette(768, 90);
+  ba::Scene s;
+  CHECK_MSG(ba::load_scene(pack, "maps/vat.bsp", palette, &s, &error), error);
+  return s;
+}
+
+}  // namespace
+
+TEST(a_lava_a_map_raises_and_drains_is_a_pool_that_goes_with_its_model) {
+  // Quake II's fact1: the factory's lava kept the pack's picture in the modern look, since only
+  // the world's own tops were made pools.
+  const ba::Scene s = lava_floor_scene(true);
+  CHECK(s.liquids.size() == 1);
+  if (s.liquids.size() != 1) return;
+  const ba::LiquidPatch& p = s.liquids[0];
+  CHECK(p.kind == ba::kLava);
+  CHECK(p.model == 1);
+  CHECK(s.model_pools.size() == 2 && s.model_pools[0] == 0 && s.model_pools[1] == 1);
+
+  const ba::LiquidRows rows;
+  ba::LiquidWorld world = ba::liquid_world(s, rows);
+  CHECK(world.world.bodies.size() == 1);
+  CHECK(std::abs(world.sites[0].depth - 64 * br::kUnitM) < 1e-6);
+  ge::render::Liquids liquids;
+  liquids.bodies.resize(1);
+  liquids.bodies[0].floor = p.level - 1;
+  ba::BspDraw draw;
+  draw.mover_rows.resize(2);
+  draw.mover_rows[1].offset[1] = -1.5f;
+  draw.mover_rows[1].offset[0] = 2;
+  ba::move_liquids(draw, liquids, world, rows);
+  const auto near = [](double a, double b) { return std::abs(a - b) < 1e-4; };
+  CHECK(near(world.world.bodies[0].level, p.level - 1.5));
+  CHECK(near(double(liquids.bodies[0].staged.info[0]), p.level - 1.5));
+  CHECK(near(liquids.bodies[0].floor, p.level - 2.5));
+  CHECK(near(double(liquids.bodies[0].staged.box[0]), p.box[0] + 2));
+  CHECK(near(double(liquids.bodies[0].staged.box[1]), p.box[1]));
+  CHECK(!liquids.bodies[0].hidden);
+  draw.mover_rows[1].range[2] = 1;  // the game hides the model
+  ba::move_liquids(draw, liquids, world, rows);
+  CHECK(liquids.bodies[0].hidden);
+  CHECK(near(liquids.bodies[0].floor, p.level - 2.5));  // the same place again moves nothing
+}
+
+TEST(a_still_lava_sunk_in_one_that_drains_shows_once_it_has_drained_past) {
+  // Quake II's fact1 keeps shallow pools under the lava it drains: drawn under it they tore the
+  // air over it open, down to the walls below.
+  const ba::Scene s = lava_floor_scene(true);
+  if (s.liquids.size() != 1) return;
+  const ba::LiquidRows rows;
+  ba::LiquidWorld world = ba::liquid_world(s, rows);
+  const auto still = [&](double level, double grow) {
+    world.world.bodies.push_back(world.world.bodies[0]);
+    ge::water::Body& b = world.world.bodies.back();
+    b.level = level;
+    b.box[2] += grow;
+    world.kinds.push_back(world.kinds[0]);
+    world.patches.push_back(world.patches[0]);
+    world.patches.back().model = 0;
+  };
+  const double top = s.liquids[0].level;
+  still(top - 0.5, 0);  // sunk in it
+  still(top - 0.5, 3);  // reaches out from under it
+  ge::render::Liquids liquids;
+  liquids.bodies.resize(3);
+  liquids.bodies[0].floor = top - 1;
+  ba::BspDraw draw;
+  draw.mover_rows.resize(2);
+  ba::move_liquids(draw, liquids, world, rows);
+  CHECK(!liquids.bodies[0].hidden);
+  CHECK(liquids.bodies[1].hidden);
+  CHECK(!liquids.bodies[2].hidden);
+  liquids.bodies[1].hidden = false;  // the next frame's, drained past it
+  draw.mover_rows[1].offset[1] = -0.75f;
+  ba::move_liquids(draw, liquids, world, rows);
+  CHECK(!liquids.bodies[1].hidden);
 }

@@ -100,7 +100,7 @@ void dress_switches(const ge::classic::Switches& on, ge::brush::app::Options& op
 // After the BSP renderer is prepared: each pass's upload (hidden by its switch or by the classic
 // look); `uniforms` the frame's own block as filled for this frame (the water's mirror is its
 // camera turned over).
-void prepare_extras(ge::gpu::Device& device, WorldExtras& x, const ge::brush::app::BspDraw& bsp,
+void prepare_extras(ge::gpu::Device& device, WorldExtras& x, ge::brush::app::BspDraw& bsp,
                     const ge::render::FrameView& view, const ge::brush::app::Options& options,
                     const ge::render::FrameUniforms& uniforms);
 // The room's cube (render/room_probe.hpp) the water falls back to off its mirror; nullptr none.
@@ -135,8 +135,8 @@ bool extras_liquid_near(const void* x, const double at[3]);
 // surface opens a crater in it and throws a crown of it.
 void acid_extras(WorldExtras& x, std::span<const FigureBox> figures, const FxFrame& fx,
                  std::span<const LiquidStrike> own, double t_s);
-// The slime heard on `synth` (acid_ear.hpp), after prepare_extras; `on` false, or a world whose
-// extras are gone, falls silent. `dt` the frame's length, s.
+// The slime and the lava heard on `synth` (acid_ear.hpp, lava_ear.hpp), after prepare_extras; `on`
+// false, or a world whose extras are gone, falls silent. `dt` the frame's length, s.
 void hear_extras(WorldExtras& x, ge::audio::Synth& synth, const ge::render::FrameView& view,
                  double dt, bool on, float volume);
 // This frame's rounds into the liquids (after wade_extras): a ring on the water where each went in,

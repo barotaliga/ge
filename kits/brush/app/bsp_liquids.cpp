@@ -11,6 +11,7 @@
 #include <cmath>
 #include <vector>
 
+#include "brush/app/bsp_draw.hpp"
 #include "brush/light_probe.hpp"
 #include "brush/survey.hpp"
 #include "render/fog.hpp"
@@ -395,6 +396,10 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
                                                           : rows.water);
     if (p.kind == kWater) stuff.look = p.alpha >= 1 ? rows.opaque_water_look : rows.water_look;
     PoolSite site = pool_site(scene.map, p, from);
+    if (p.model > 0) {  // the map's own cells hold none of it: its model's height
+      const Model& m = scene.map.models[size_t(p.model)];
+      site.depth = double(m.maxs[2] - m.mins[2]) * kUnitM;
+    }
     // The bed's light: the lightmaps under a grid of points just over the top.
     double sum[3] = {0, 0, 0};
     int lit = 0;
@@ -429,7 +434,9 @@ LiquidWorld liquid_world(const Scene& scene, const LiquidRows& rows, double wind
     if (rows.slime_painted && p.kind == kSlime) site.paint = paint_of(scene, p);
     out.sites.push_back(site);
     out.patches.push_back(p);
-    out.covers.push_back(p.kind == kWater ? render::LiquidCover{} : air_cover(scene.map, p));
+    // A pool that moves passes what stands round it at its own level alone: its air is open.
+    out.covers.push_back(p.kind == kWater || p.model != 0 ? render::LiquidCover{}
+                                                          : air_cover(scene.map, p));
   }
   share_pool_light(out);
   return out;
@@ -460,6 +467,97 @@ void relay_liquid_pace(gpu::Device& device, render::Water& water, const LiquidWo
     if (slot < int(water.bodies.size()))
       render::set_water_pace(device, water, slot, lw.world.bodies[i], pace);
     ++slot;
+  }
+}
+
+namespace {
+// The world's still pools of the kind of `pool` (body `pool`, slot `at`) that stand sunk in it now
+// are not drawn: a map keeps the last of its lava under the lava it drains (Quake II's fact1), and
+// a pool under another would stir the air over the one that covers it.
+void hide_sunk(render::Liquids& liquids, const LiquidWorld& lw, const LiquidRows& rows, size_t pool,
+               size_t at) {
+  constexpr double kSlackM = 0.05;
+  const water::Body& over = lw.world.bodies[pool];
+  size_t slot = 0;
+  for (size_t i = 0; i < lw.world.bodies.size() && i < lw.patches.size(); ++i) {
+    if (lw.kinds[i] == kWater ||
+        !render::find_liquid_look(lw.kinds[i] == kLava ? rows.lava : rows.slime))
+      continue;
+    const size_t mine = slot++;
+    const water::Body& b = lw.world.bodies[i];
+    if (lw.patches[i].model != 0 || lw.kinds[i] != lw.kinds[pool] || mine >= liquids.bodies.size())
+      continue;
+    if (b.level < over.level && b.level > liquids.bodies[at].floor &&
+        b.box[0] > over.box[0] - kSlackM && b.box[1] > over.box[1] - kSlackM &&
+        b.box[2] < over.box[2] + kSlackM && b.box[3] < over.box[3] + kSlackM)
+      liquids.bodies[mine].hidden = true;
+  }
+}
+}  // namespace
+
+void move_liquids(const BspDraw& draw, render::Liquids& liquids, LiquidWorld& lw,
+                  const LiquidRows& rows) {
+  size_t at = 0;
+  for (size_t i = 0; i < lw.world.bodies.size() && i < lw.patches.size(); ++i) {
+    // The slots in the order add_bsp_liquids made them.
+    if (lw.kinds[i] == kWater ||
+        !render::find_liquid_look(lw.kinds[i] == kLava ? rows.lava : rows.slime))
+      continue;
+    const size_t slot_at = at++;
+    const LiquidPatch& p = lw.patches[i];
+    if (p.model == 0 || slot_at >= liquids.bodies.size() ||
+        size_t(p.model) >= draw.mover_rows.size())
+      continue;
+    const GpuMover& m = draw.mover_rows[size_t(p.model)];
+    render::Liquids::Slot& slot = liquids.bodies[slot_at];
+    slot.hidden = slot.hidden || m.range[2] != 0;
+    water::Body& b = lw.world.bodies[i];
+    const double level = p.level + double(m.offset[1]);
+    slot.floor += level - b.level;
+    b.level = level;
+    slot.staged.info[0] = static_cast<float>(level);
+    for (int k = 0; k < 4; ++k) {
+      b.box[k] = p.box[k] + double(m.offset[(k & 1) * 2]);
+      slot.staged.box[k] = static_cast<float>(b.box[k]);
+    }
+    if (!slot.hidden) hide_sunk(liquids, lw, rows, i, slot_at);
+  }
+}
+
+void level_lava_lamps(BspDraw& draw, const render::Liquids& liquids, const LiquidWorld& lw,
+                      const LiquidRows& rows, const double eye[3]) {
+  constexpr double kSeenM = 45;  // a pool's light farther off keeps its mean
+  if (draw.lava_bodies.size() != draw.lava.size()) {
+    // Each light over the pool it was made for (lava_lights: a grid over the box, 0.25 m up).
+    draw.lava_bodies.assign(draw.lava.size(), -1);
+    int32_t slot = 0;
+    for (size_t i = 0; i < lw.world.bodies.size() && i < lw.patches.size(); ++i) {
+      if (lw.kinds[i] == kWater ||
+          !render::find_liquid_look(lw.kinds[i] == kLava ? rows.lava : rows.slime))
+        continue;
+      const LiquidPatch& p = lw.patches[i];
+      for (size_t k = 0; lw.kinds[i] == kLava && k < draw.lava.size(); ++k) {
+        const PointLight& l = draw.lava[k];
+        if (l.model == p.model && std::abs(l.pos[1] - p.level) < 0.5 && l.pos[0] >= p.box[0] &&
+            l.pos[0] <= p.box[2] && l.pos[2] >= p.box[1] && l.pos[2] <= p.box[3])
+          draw.lava_bodies[k] = slot;
+      }
+      ++slot;
+    }
+  }
+  draw.lava_levels.assign(draw.lava.size(), 1.0f);
+  for (size_t k = 0; k < draw.lava.size(); ++k) {
+    const int32_t body = draw.lava_bodies[k];
+    if (body < 0 || size_t(body) >= liquids.bodies.size()) continue;
+    const PointLight& l = draw.lava[k];
+    double at[3] = {l.pos[0], l.pos[1], l.pos[2]};
+    if (l.model > 0 && size_t(l.model) < draw.mover_rows.size())
+      for (int c = 0; c < 3; ++c) at[c] += double(draw.mover_rows[size_t(l.model)].offset[c]);
+    if (std::hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]) > kSeenM) continue;
+    // The share of the pool it stands for (pool_lights: half its cell's area is its value).
+    const double radius = std::max(1.5, std::sqrt(2 * l.value) * 0.6);
+    draw.lava_levels[k] =
+        static_cast<float>(render::lava_lamp_level(liquids, body, at[0], at[2], radius));
   }
 }
 
@@ -560,13 +658,9 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
         }
       }
       if (lw.kinds[i] == kLava) {
-        here.lava.cover = rows.lava_cover;
         here.lava.core = rows.lava_core;
         here.lava.emissivity = rows.lava_emissivity;
-        here.lava.plate = rows.lava_plate;
-        here.lava.crack = rows.lava_crack;
         here.lava.ropes = rows.lava_ropes;
-        here.lava.patch = rows.lava_patch;
         here.lava.crust_rough = rows.lava_rough;
       }
       here.room = rows.room;
