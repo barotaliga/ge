@@ -28,6 +28,7 @@
 #include <string_view>
 #include <vector>
 
+#include "browser/game_filter.hpp"
 #include "console/console.hpp"
 #include "forward/routes.hpp"
 #include "net/server_list.hpp"
@@ -36,32 +37,6 @@
 #include "ui/menu_view.hpp"
 
 namespace ge::browser {
-
-// One choice of a game's filter: with the filter's setting at `at`, a server whose word is `value`
-// (any case) is hidden, or with `all_but` every server whose word is anything else. `words` is what
-// the page says while it is in force ("NO FRIENDLY FIRE").
-struct FilterChoice {
-  int32_t at{1};
-  std::string words;
-  std::string value{"0"};
-  bool all_but{false};
-};
-
-// A filter of the game's own, on the info word `key` its servers answer with; a server that does
-// not send the word is taken to say `unsaid`. The player's choice is the game's setting `setting`
-// (registered by the game; "" or a console without it: the page remembers). A press steps through
-// `choices` in order, then back to `all`, at which every server shows, as at a value no choice has.
-//
-//   {"FRIENDLY FIRE", "cl_list_ff", "ff", {{1, "NO FRIENDLY FIRE", "0", true},
-//                                         {2, "FRIENDLY FIRE ONLY", "0"}}}
-struct GameFilter {
-  std::string name;
-  std::string setting;
-  std::string key;
-  std::vector<FilterChoice> choices;
-  int32_t all{0};
-  std::string unsaid{"0"};
-};
 
 // What the game gives the page. A null `query.status`: nothing to ask. A null `routes.ask`: no
 // routes are looked for. The three transports are a lab's, in place of the page's own sockets.

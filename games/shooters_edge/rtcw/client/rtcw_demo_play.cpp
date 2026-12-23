@@ -19,9 +19,11 @@
 #include <utility>
 
 #include "gen3/oob.hpp"
+#include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
+#include "shooters_edge/rtcw/client/rtcw_night.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_hints.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
@@ -173,13 +175,15 @@ int32_t flight_sound(DemoState& s, const Play& p, const Entity& e) {
 }
 
 // What drawn effects are heard as, and the darkness when a ghost reaches the player.
-void effects_heard(DemoState& s, Play& p, const RtcwEffectsTold& told) {
-  for (const RtcwEffectSound& sound : told.sounds) {
+void effects_heard(DemoState& s, Play& p) {
+  const RtcwEffectsTold told = rtcw_take_effects_told();
+  s.takes_drawn_once = true;
+  for (const DemoSound& sound : drawn_sounds().take_once()) {
     Entity who;
     who.number = sound.entity;
     Happened h;
     h.who = sound.entity >= 0 ? &who : nullptr;
-    std::copy_n(sound.at.data(), 3, h.at);
+    h.at[0] = sound.origin.x, h.at[1] = sound.origin.y, h.at[2] = sound.origin.z;
     start_sound(s, p, sound.name, RtcwChannel::kAuto, RtcwCueFrom::kEntity, h);
   }
   if (p.release == gc::RtcwRelease::kSingle)
@@ -232,21 +236,6 @@ RtcwBreath breath_told(const DemoState& s) {
   if (rule == s.serverinfo.end()) return RtcwBreath::kInTheCold;
   const int32_t told = g3::packet_number(rule->second);
   return told == 0 ? RtcwBreath::kNone : told == 1 ? RtcwBreath::kInTheCold : RtcwBreath::kAll;
-}
-
-// What hums with no entity of the game's hums from a number no entity has, counted down from the
-// last: the same one for as long as it lasts, unless an entity comes to need it.
-void list_hums(DemoState& s, const Play& p, const RtcwEffectsTold& told) {
-  constexpr int32_t kOldMs = 1000, kNumbers = 256;
-  if (std::abs(p.time_ms - told.hums_ms) > kOldMs) return;
-  for (const RtcwEffectHum& hum : told.hums) {
-    DemoEntity& x = s.entities[size_t(gc::kRtcwMaxEntities) - 3 - size_t(hum.cause % kNumbers)];
-    if (x.present) continue;
-    x.origin = {hum.at[0], hum.at[1], hum.at[2]};
-    x.loop = listed_sound(s, hum.name);
-    x.loop_volume = int(hum.loud * 255);
-    x.present = x.own_drawn = true;
-  }
 }
 
 // The shared state's entities off the snapshot: the map's moving parts are its to draw.
@@ -451,6 +440,7 @@ void view_fog_now(RtcwDemoView& v) {
   if (!v.map) return;
   v.fog = rtcw_frame_fog(v.fade.at(v.time_ms), v.map->sky);
   v.fog.scene = v.map->scene;
+  if (v.scene.night) rtcw_night_fog(v.fog);
 }
 
 // What the guns sound like as long as they are held or fire: each loop on a slot past the
@@ -524,8 +514,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   }
   take_own_events(s, p, ps);
   own_state_heard(s, p, ps);
-  const RtcwEffectsTold effects = rtcw_take_effects_told();
-  effects_heard(s, p, effects);
+  effects_heard(s, p);
   std::bitset<gc::kRtcwMaxEntities> here;
   auto view = std::make_shared<RtcwDemoView>();
   for (const Entity& e : shot.entities) {
@@ -540,6 +529,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->release = p.release;
   view->time_ms = p.time_ms;
   view->texts = p.texts;
+  view->swaps = text_of(p, kTextSwaps) + p.swaps;
   view->message = shot.message;
   view->command = shot.command;
   view->held_back = (shot.flags & ge::gen3::kSnapRateDelayed) != 0;
@@ -549,12 +539,12 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
   list_entities(s, p, *view);
   guns_heard(s, p, *view);
-  list_hums(s, p, effects);
 
   look(s, p, *view, std::max(frame_ms, 0));
   near_told(p, *view);
   view->scene.hand = hand_of(p, *view, p.hands);
   view->scene.head = head_of(p, copy);
+  view->scene.night = rtcw_sees_by_night(p.release, copy.weapon, copy.stats[gc::kRtcwStatHealth]);
   view->scene.breath = breath_told(s);
   view->scene.signs = signs_of(p, *view);
   fades_of_camera(p);
@@ -790,13 +780,12 @@ void rtcw_switch_heard(DemoState& s, const RtcwSwitch& change) {
 FrameThings rtcw_frame_things(const DemoState& s) {
   const RtcwDemoView* v = rtcw_demo_view(s);
   if (v == nullptr) return {};
-  const int32_t swaps =
-      v->release == gc::RtcwRelease::kSingle ? int32_t{kTextSwaps} : gc::rtcw_mp_text(kTextSwaps);
   FrameThings things;
   things.scene = &v->scene;
   things.figures = s.figure_keys;
   if (v->map && rtcw_own_view().fog) things.distance_fog = &v->fog;
-  if (v->texts) things.material_swaps = (*v->texts)[size_t(swaps)];
+  things.material_swaps = v->swaps;
+  things.unlit = v->scene.night;
   return things;
 }
 
@@ -825,6 +814,7 @@ void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, flo
   // What the hands do is the earlier frame's until the later one is reached.
   out.scene.hand = a.scene.hand;
   out.scene.head = a.scene.head;
+  out.scene.night = a.scene.night;
   out.scene.breath = a.scene.breath;
   sway_between(a.scene.hand.sway, b.scene.hand.sway, f, out.scene.hand.sway);
   out.time_ms = a.time_ms + int32_t(float(b.time_ms - a.time_ms) * f);

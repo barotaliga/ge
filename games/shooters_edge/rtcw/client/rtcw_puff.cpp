@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <string_view>
 
 #include "core/libm/libm.hpp"
@@ -69,7 +70,11 @@ bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms
   const Run& run = kRuns[static_cast<size_t>(puff.kind)];
   const bool dye = puff.kind == RtcwPuffKind::kDye, played = run.pictures > 0 && !run.chosen;
   const auto grown = [part](float from, float to) { return from + (to - from) * part; };
-  const float high = dye ? puff.size * part + kDyePast : grown(puff.size, puff.grown);
+  // One that comes up first spreads as it fades; till then it is smaller than it will start at.
+  const float up_by =
+      dye ? static_cast<float>(puff.rises_ms) / static_cast<float>(puff.for_ms) : 0.0f;
+  const float faded = up_by < 1 ? (part - up_by) / (1 - up_by) : 0.0f;
+  const float high = dye ? std::abs(puff.size * faded + kDyePast) : grown(puff.size, puff.grown);
   const float wide = puff.across > 0 ? grown(puff.across, puff.spread) : high;
 
   const float seconds = static_cast<float>(age) * 0.001f;
@@ -101,8 +106,9 @@ bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms
         holds_ms > 0
             ? std::min(most, static_cast<float>(holds_ms) / static_cast<float>(puff.for_ms))
             : run.holds;
-    const float left =
+    float left =
         run.rises && part < holds ? part / holds : std::min(1.0f, (1 - part) / (1 - holds));
+    if (up_by > 0) left = part < up_by ? part / up_by : 1 - faded;
     if (run.dims)
       for (size_t i = 0; i < 3; ++i)
         out->colour[i] = static_cast<uint8_t>(static_cast<float>(puff.colour[i]) * left * left);

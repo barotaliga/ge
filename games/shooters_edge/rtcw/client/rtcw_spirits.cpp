@@ -391,7 +391,10 @@ bool Step::hunt(RtcwSpirits::Loose& one) {
   seen_at[2] -= manner_of(one.kind).sinks;
   const float left = 1 - part_of(now - fades, kOutMs);
   if (left > 0.5f)
-    spirits.hums.push_back({.name = manner_of(one.kind).hum, .at = one.at, .cause = one.number});
+    spirits.hums.push_back({.name = manner_of(one.kind).hum,
+                            .at = one.at,
+                            .of = RtcwHummer::kSpirit,
+                            .cause = one.number});
   spirits.shown.push_back(
       shown_at(one.kind, seen_at, one.way, one.roll, through ? left : kHalfSeen * left));
   return true;

@@ -36,6 +36,17 @@ void send_status(ServerList& l, const Address& to, int64_t now_us) {
   l.stats.queries++;
 }
 
+// The first answer's own keys, then each pair of the second's whose key the first lacks.
+void join_keys(ServerEntry& e) {
+  ServerKeys& keys = e.info.keys;
+  keys.resize(e.more.own_keys);
+  for (const auto& pair : e.more.keys) {
+    const bool said = std::any_of(keys.begin(), keys.end(),
+                                  [&](const auto& own) { return own.first == pair.first; });
+    if (!said) keys.push_back(pair);
+  }
+}
+
 void ask_masters(ServerList& l, int64_t now_us) {
   if (l.query.master == nullptr) return;
   uint8_t out[256];
@@ -62,6 +73,20 @@ void send_queries(ServerList& l, int64_t now_us) {
     send_status(l, e.address, now_us);
     e.tries++;
     e.asked_us = now_us;
+    l.next_send_us += l.config.gap_us;
+  }
+  // The second question goes out in what is left of the pace, so it holds no server's row back.
+  if (l.query.more == nullptr) return;
+  for (ServerEntry& e : l.entries) {
+    if (l.next_send_us > now_us) return;
+    if (!e.more.due || e.more.tries >= l.config.tries) continue;
+    if (e.more.asked_us >= 0 && now_us - e.more.asked_us < l.config.timeout_us) continue;
+    uint8_t out[256];
+    const size_t n = l.query.more(out, sizeof out);
+    transport_send(*l.transport, e.address, out, n, now_us);
+    l.stats.more_queries++;
+    e.more.tries++;
+    e.more.asked_us = now_us;
     l.next_send_us += l.config.gap_us;
   }
 }
@@ -92,6 +117,22 @@ void take_own(ServerList& l, int64_t now_us) {
   }
 }
 
+// `data` read as the second question's answer: true when it is one from a server that was asked.
+bool read_second(ServerList& l, const Address& from, const uint8_t* data, size_t size) {
+  if (l.query.more == nullptr || l.query.read_more == nullptr) return false;
+  const int i = find_entry(l, from);
+  if (i < 0) return false;
+  ServerEntry& e = l.entries[static_cast<size_t>(i)];
+  ServerKeys keys;
+  if (e.more.asked_us < 0 || !l.query.read_more(data, size, keys)) return false;
+  e.more.keys = std::move(keys);
+  e.more.due = false;
+  e.more.awaited = false;
+  join_keys(e);
+  l.stats.more_replies++;
+  return true;
+}
+
 void read_reply(ServerList& l, const Address& from, const uint8_t* data, size_t size,
                 int64_t now_us) {
   if (!l.config.own_masters.empty() && master_query_read(l.own, data, size, from, now_us)) {
@@ -105,7 +146,7 @@ void read_reply(ServerList& l, const Address& from, const uint8_t* data, size_t 
   }
   ServerInfo info;
   if (!l.query.read_status(data, size, info)) {
-    l.stats.foreign++;
+    if (!read_second(l, from, data, size)) l.stats.foreign++;
     return;
   }
   int i = find_entry(l, from);
@@ -118,9 +159,17 @@ void read_reply(ServerList& l, const Address& from, const uint8_t* data, size_t 
   ServerEntry& e = l.entries[static_cast<size_t>(i)];
   const int64_t sent = e.asked_us;
   const bool first = !e.answered;
+  if (l.query.more != nullptr && (first || e.again)) {
+    e.more.due = true;
+    e.more.awaited = first;  // a live update does not make the refresh run again
+    e.more.tries = 0;
+    e.more.asked_us = -1;
+  }
   e.answered = true;
   e.again = false;
   e.info = std::move(info);
+  e.more.own_keys = e.info.keys.size();
+  if (!e.more.keys.empty()) join_keys(e);
   if (first && sent >= 0) e.ping_ms = static_cast<int>((now_us - sent + 999) / 1000);
   l.stats.replies++;
 }
@@ -264,9 +313,11 @@ bool server_list_done(const ServerList& l, int64_t now_us) {
   }
   if (!l.config.own_masters.empty() && !l.own.done) return false;
   for (const ServerEntry& e : l.entries) {
-    if (e.answered) continue;
-    if (e.tries < l.config.tries) return false;
-    if (now_us - e.asked_us < l.config.timeout_us) return false;
+    if (e.answered && !e.more.awaited) continue;
+    const int tries = e.answered ? e.more.tries : e.tries;
+    const int64_t asked = e.answered ? e.more.asked_us : e.asked_us;
+    if (tries < l.config.tries) return false;
+    if (now_us - asked < l.config.timeout_us) return false;
   }
   return true;
 }

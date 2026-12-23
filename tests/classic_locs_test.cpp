@@ -176,3 +176,24 @@ TEST(a_map_marks_its_places_by_its_entities) {
   CHECK(sh::place_here(l, {300, 0, 24}, 500).name.empty());
   CHECK(ge::classic::loc_name_at(l, {20, 0, 24}) == "the hall");
 }
+
+// A game's own points: the nearest in sight, a tie to the later one when asked; and the speaker
+// named with his place, the side's list sent once a second.
+TEST(a_games_own_points_name_a_place_and_the_sides_list_waits_a_second) {
+  namespace sh = ge::shooter;
+  const sh::Vec3f at[] = {{100, 0, 0}, {0, 100, 0}, {0, 0, 50}};
+  const auto each = [&](auto&& visit) {
+    for (int i = 0; i < 3; ++i) visit(i, at[i]);
+  };
+  const auto all = [](sh::Vec3f, sh::Vec3f) { return true; };
+  const auto level = [](sh::Vec3f, sh::Vec3f to) { return to.z == 0; };
+  const auto none = [](sh::Vec3f, sh::Vec3f) { return false; };
+  CHECK(sh::nearest_place(sh::Vec3f{}, -1, each, all) == 2);
+  CHECK(sh::nearest_place(sh::Vec3f{}, -1, each, level) == 0);
+  CHECK(sh::nearest_place(sh::Vec3f{}, -1, each, level, true) == 1);
+  CHECK(sh::nearest_place(sh::Vec3f{}, -1, each, none) == -1);
+  CHECK(sh::placed_name("Bo", "quad") == "Bo (quad)" && sh::placed_name("Bo", "") == "Bo");
+  int32_t told = 0;
+  CHECK(!sh::side_list_due(told, 1000) && sh::side_list_due(told, 1001) && told == 1001);
+  CHECK(!sh::side_list_due(told, 1050));
+}
