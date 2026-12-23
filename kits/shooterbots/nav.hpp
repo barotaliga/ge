@@ -251,6 +251,8 @@ struct NavLink {
   bool snare =
       false;         // into a trap's line of fire or onto a crusher's plate (`NavJumper::snare_s`)
   bool gap = false;  // a jump over a gap at a hopper's speed (`speed` past a run's; nav_gaps.hpp)
+  bool tight =
+      false;         // a jump over a pit a few units from a wall or a miss (`nav_mark_tight_jumps`)
   bool hot = false;  // a blast jump the server's hot file recorded (`NavJumper::hot`)
   // A climb up a ladder (a game's, unproven: the move it is proven on has no ladders): faced at
   // `face` (degrees, into the ladder), forward held with the view up, until over its top.
@@ -288,6 +290,9 @@ struct NavJumper {
   // A link into a trap's line of fire or onto a crusher's plate (`NavLink::snare`) costs this much
   // more, s: walked round where there is a way round.
   float snare_s = 0;
+  // A jump with no room to miss (`NavLink::tight`) costs this much more, s: people take the
+  // roomier line beside it.
+  float tight_s = 0;
   // `midroute`: a walk into a node at its floor's edge (`NavGraph::room` 0: a wall, a drop beside
   // it) costs this share of its time more, one a grid step further in half that: a route keeps to
   // a lane's middle where that is cheap, as people fly a room (dm2's pillars: the grid's shortest
@@ -314,7 +319,7 @@ struct NavJumper {
   float cost_s(const NavLink& l) const {
     if (nav_blast(l.kind)) return l.time_s + extra_s;
     const float walked = l.brink || l.brink_side ? l.time_s * (1 + lip_share) : l.time_s;
-    return l.snare ? walked + snare_s : walked;
+    return walked + (l.snare ? snare_s : 0) + (l.tight ? tight_s : 0);
   }
 };
 
@@ -755,6 +760,12 @@ NavHardenCounts nav_harden_jumps(const MoveWorld& world, const MoveSettings& mov
                                  std::span<const uint8_t> harm, float slow = 0.9f, float risk_s = 2,
                                  float beside = 192, float overshoot = 48,
                                  std::span<const NavMover> movers = {});
+
+// TIGHT JUMPS (`nav_mark_tight_jumps`): a jump over a pit whose way a few units (`aside`) to
+// either side meets a wall, or whose landing that far short or aside has no floor, is marked
+// `NavLink::tight`. Its time stays its own (what is reached in time is unchanged); a jumper pays
+// `NavJumper::tight_s` for it. Returns the links marked.
+int64_t nav_mark_tight_jumps(const MoveWorld& world, NavGraph& g, float aside = 8);
 
 // The nodes from which a way leads, on foot (or swimming, riding, teleported: anything but a
 // rocket jump), to a node `mark` marks; one byte a node.

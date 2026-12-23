@@ -568,6 +568,16 @@ bool mind_say(Fighter& f, double t, Said said, sh::Vec3f at) {
   return team_say(f, t, f.arsenal->talk->say_text(said), &at);
 }
 
+void call_for_help(Fighter& f, const Stats& st, sh::Vec3f at, bool weak, double t) {
+  constexpr double kAgain_s = 15;
+  if (!f.team || t - f.mind.help_said_at < kAgain_s || !wants_help(f, at, weak, t)) return;
+  f.mind.help_said_at = t;
+  Said help;
+  help.kind = SayKind::help;
+  help.status = status_of(st);
+  mind_say(f, t, help, at);
+}
+
 bool wants_help(const Fighter& f, sh::Vec3f at, bool weak, double t) {
   if (f.teamwork == MapSense::novice) return false;
   // The enemies about: seen in the last moments within reach of a fight.

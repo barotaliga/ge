@@ -727,6 +727,10 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   bool range_fall = false;
   // An item taken never comes back (a campaign), where a deathmatch's does after its time.
   bool items_once = false;
+  // The health box a weak player breaks a campaign's fight off for (heal_run.hpp), or -1; since
+  // when he runs for one, and until when he does not.
+  int32_t heal_item = -1;
+  double heal_since = 0, heal_tired_until = -1;
   float lob_room = 160;     // a foe nearer than this gets no lob (`blast_rooms`)
   float blast_near = 160;   // and none nearer than this a blast
   bool foe_undead = false;  // only a blast puts his foe down (`undead_score`)
@@ -766,7 +770,10 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   bool backing = false;
   bool dance_on = true;  // walking up to the monster he fights, else backing off (foe_dance.hpp)
   FoeCover cover;
-  int leap_side = 0;  // the side he steps off its leap to: -1 left, 1 right
+  int32_t crusher = 0;          // the one that stands in his way, backed off (mover_dodge.hpp)
+  double crusher_until = -1e9;  // no longer than this,
+  double crusher_again = -1e9;  // and no other before this
+  int leap_side = 0;            // the side he steps off its leap to: -1 left, 1 right
   // For the trace alone: the last piece of the command that changed the move's keys (forward,
   // side, jump): "bot" (the pilot and the aim's own), "item", "button", "dodge", "swim", "landing",
   // "lost", "spam", "packs", "poke", "trap", "escort", "uturn", "brink"; "-" none pressed (the

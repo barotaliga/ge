@@ -165,7 +165,8 @@ TEST(a_ride_whose_plat_stands_raised_over_its_rider_is_waited_for_off_its_shaft_
   l.to = 1;
   l.kind = sb::NavKind::ride;
   l.mover = 38;
-  CHECK(!pp::mover_in_way(p, s, l, 0, 1));  // by default ridden as it stands: he never rises
+  p.set.ride_out_from_under = false;
+  CHECK(!pp::mover_in_way(p, s, l, 0, 1));  // ridden as it stands: he never rises
   p.set.ride_out_from_under = true;
   CHECK(pp::mover_in_way(p, s, l, 0, 1));
   CHECK(pp::under_raised(p, s, 38));
@@ -354,4 +355,43 @@ TEST(a_teleporter_that_has_just_sent_him_is_behind_him_on_the_route) {
   CHECK(pp::sent_there(p, s, 0));
   s.origin = {40, 0, 24};
   CHECK(!pp::sent_there(p, s, 0));
+}
+
+namespace {
+
+// A walk east through a doorway: three nodes 32 apart, the door the mover of the first link.
+struct Doorway {
+  sb::NavGraph g;
+  sb::Pilot p;
+  sb::PilotSense s;
+  Doorway() {
+    g.nodes.resize(3);
+    for (int32_t i = 0; i < 3; i++) {
+      g.nodes[static_cast<size_t>(i)].origin = {static_cast<float>(32 * i), 0, 24};
+      g.nodes[static_cast<size_t>(i)].first_link = i;
+      g.nodes[static_cast<size_t>(i)].links = i < 2 ? 1 : 0;
+    }
+    for (int32_t i = 0; i < 2; i++) {
+      sb::NavLink l;
+      l.to = i + 1;
+      l.mover = i == 0 ? 7 : -1;
+      g.links.push_back(l);
+    }
+    p.g = &g;
+    p.route = {0, 1, 2};
+    s.onground = true;
+  }
+};
+
+}  // namespace
+
+TEST(past_the_node_in_an_open_doorway_he_is_on_the_next_link) {
+  Doorway d;
+  d.s.origin = {44, 0, 24};
+  CHECK(pp::nearer_on(d.p, d.s));
+  d.s.origin = {20, 0, 24};  // not through it yet
+  CHECK(!pp::nearer_on(d.p, d.s));
+  d.g.nodes[1].ride = 0;  // a lift's: ridden, not walked through
+  d.s.origin = {44, 0, 24};
+  CHECK(!pp::nearer_on(d.p, d.s));
 }
