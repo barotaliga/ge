@@ -1,7 +1,8 @@
-// The glow round a lamp: when the eye sees it, how it comes and goes, how large it stands.
+// What the eye makes of lamps and items: which lamps it looks towards, the quad a glow is laid as,
+// how an item brightens. The glows' size, sight and fade: rtcw_glows_test.cpp.
 //
-// ge:summary Tests: a lamp's glow in and out of view, its fade, and its size by distance
-// ge:keywords rtcw rtcw_glow corona flare fade billboard
+// ge:summary Tests: a lamp in and out of the eye's cone, a glow's quad, an item looked at
+// ge:keywords rtcw rtcw_glow corona flare billboard looked-at item
 // ge:skill render testing
 
 #include <cmath>
@@ -37,31 +38,8 @@ TEST(a_glow_is_in_view_ahead_and_near_enough) {
   CHECK(cl::rtcw_glow_in_view(glow_at(2000, 0, 0), eye, 2500));
 }
 
-TEST(a_body_on_the_way_hides_what_is_behind_it) {
-  const cl::RtcwSceneBox body{.least = {100, -18, -24}, .most = {136, 18, 48}};
-  const float eye[3] = {0, 0, 0}, behind[3] = {500, 0, 0}, over[3] = {500, 0, 300},
-              before[3] = {90, 0, 0}, beside[3] = {0, 500, 0};
-  CHECK(cl::rtcw_box_between(body, eye, behind));
-  CHECK(cl::rtcw_box_between(body, behind, eye));
-  CHECK(!cl::rtcw_box_between(body, eye, over));
-  CHECK(!cl::rtcw_box_between(body, eye, before));
-  CHECK(!cl::rtcw_box_between(body, eye, beside));
-}
-
-TEST(a_glow_fades_in_and_out_over_a_fifth_of_a_second) {
-  cl::RtcwGlowFade fade;
-  CHECK(cl::step_rtcw_glow(fade, true, 1000) == 1);  // there when first looked for
-  CHECK(cl::step_rtcw_glow(fade, false, 1050) == 1);
-  CHECK(std::fabs(cl::step_rtcw_glow(fade, false, 1150) - 0.5f) < 1e-6f);
-  CHECK(cl::step_rtcw_glow(fade, false, 1300) == 0);
-  CHECK(cl::step_rtcw_glow(fade, true, 1400) == 0);
-  CHECK(std::fabs(cl::step_rtcw_glow(fade, true, 1500) - 0.5f) < 1e-6f);
-  cl::RtcwGlowFade unseen;
-  CHECK(cl::step_rtcw_glow(unseen, false, 1000) == 0);
-}
-
 TEST(an_item_looked_at_brightens_at_once_and_dims_over_a_second) {
-  cl::RtcwGlowFade fade;
+  cl::RtcwFindFade fade;
   CHECK(cl::step_rtcw_find(fade, false, 1000) == 1);
   CHECK(cl::step_rtcw_find(fade, true, 2000) == 1);
   CHECK(cl::step_rtcw_find(fade, true, 2125) == 2);
@@ -72,15 +50,15 @@ TEST(an_item_looked_at_brightens_at_once_and_dims_over_a_second) {
   CHECK(cl::step_rtcw_find(fade, true, 100) == 1);  // the clock went back
 }
 
-TEST(a_glow_faces_the_eye_and_shrinks_with_distance_to_its_least) {
+TEST(a_glow_faces_the_eye_and_spans_its_share_of_the_picture) {
   const cl::RtcwGlowEye eye = eye_ahead();
-  float near[4][3], far[4][3];
-  CHECK(cl::rtcw_glow_corners(glow_at(64, 0, 0), eye, near));
-  CHECK(cl::rtcw_glow_corners(glow_at(1024, 0, 0), eye, far));
-  CHECK(!cl::rtcw_glow_corners(glow_at(-64, 0, 0), eye, far));
-  const float wide = near[0][1] - near[2][1], less = far[0][1] - far[2][1];
-  CHECK(wide > less);
-  // At any distance it spans at least an eighth of a screen ten units wide where it is laid.
-  CHECK(less > 10.0f / 8 && less < 10.0f / 7);
-  for (const auto& corner : near) CHECK(corner[0] == near[0][0]);
+  const float at[3] = {64, 8, 0};
+  float corners[4][3];
+  cl::rtcw_glow_corners(at, 0.25f, eye, corners);
+  // The picture is twice as wide as what is laid before the eye is far.
+  CHECK(std::fabs(corners[0][1] - corners[2][1] - 0.25f * 2 * corners[0][0]) < 1e-5f);
+  CHECK(std::fabs(corners[0][2] - corners[1][2] - 0.25f * 2 * corners[0][0]) < 1e-5f);
+  const float middle = (corners[0][1] + corners[2][1]) / 2;
+  CHECK(std::fabs(middle / corners[0][0] - at[1] / at[0]) < 1e-5f);
+  for (const auto& corner : corners) CHECK(corner[0] == corners[0][0]);
 }

@@ -9,9 +9,9 @@ Labs: `gpu-glows` (a lamp seen, behind a wall, behind a body, fading, through a 
 pass, whose draws may now lie on top of everything and clear of the haze. It was built from the clean
 room's answers alone (`docs/clean-room/lamp-glows/`); nothing of the module that had it was read.
 
-**The games.** No game uses it yet, because each one's client is under the GPL and connecting it is a
-session of that licence: Return to Castle Wolfenstein is row M77fk, Quake, Quake II and Quake III
-Arena are row M77fo.
+**The games.** Each one's client is under the GPL, so connecting it is a session of that licence:
+Return to Castle Wolfenstein draws its lamps through it (row M77fk, done), Quake, Quake II and
+Quake III Arena are row M77fo.
 
 **The pictures.** `gpu-glows` draws a street of its own, as the engine's labs of light do: the engine
-can read no game's map. Pictures on real maps come with M77fk and M77fo.
+can read no game's map. M77fk pictured it on real maps; M77fo owes its games'.
