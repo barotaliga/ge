@@ -13,6 +13,7 @@
 #include "shooters_edge/q2/server/q2_quake_arms.hpp"
 
 #include <algorithm>
+#include <array>
 
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 
@@ -68,7 +69,13 @@ bool sq_holds(const SqBody& body, int w) {
   if (w < 0 || w >= kSqWeaponCount) return false;
   if (kSqWeapons[w].arsenal != body.worn) return false;  // the worn game's alone, else never
   if (kSqWeapons[w].item == nullptr) return body.worn != SqArsenal::own || body.blaster;
-  const int item = sq_item(kSqWeapons[w].item, kSqWeapons[w].pack);
+  static const std::array<int, kSqWeaponCount> rows = [] {  // each weapon's item, looked up once
+    std::array<int, kSqWeaponCount> r{};
+    for (int i = 0; i < kSqWeaponCount; i++)
+      r[size_t(i)] = kSqWeapons[i].item ? sq_item(kSqWeapons[i].item, kSqWeapons[i].pack) : -1;
+    return r;
+  }();
+  const int item = rows[size_t(w)];
   if (item >= 0 && kSqItems[item].kind == SqKind::ammo)  // the hand grenade: held while stocked
     return ammo_of(body, kSqItems[item].ammo) > 0;
   return item >= 0 && body.counts[item] > 0;

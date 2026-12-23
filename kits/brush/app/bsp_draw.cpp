@@ -64,6 +64,7 @@ void set_movers(BspDraw& d, std::span<const Mover> movers) {
       d.cull.moves[m.model] = {o[0], o[1], o[2], float(hidden)};
       if (m.model < d.cull.turns.size()) d.cull.turns[m.model] = {q[0], q[1], q[2], q[3]};
       d.cull.moved = true;
+      d.cull.moved_models[m.model] = 1;
     }
   }
 }

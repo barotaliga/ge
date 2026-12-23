@@ -11,6 +11,17 @@
 
 namespace ge::brush::app {
 
+// Whether a leaf's box is not wholly behind one of the picture's edges: the corner farthest along
+// the edge's normal is still behind it.
+static bool inside_edges(const LeafView& view, const Leaf& leaf) {
+  for (const auto& edge : view.edges) {
+    float far = 0;
+    for (int k = 0; k < 3; ++k) far += edge[k] * (edge[k] >= 0 ? leaf.maxs[k] : leaf.mins[k]);
+    if (far < edge[3]) return false;
+  }
+  return true;
+}
+
 bool leaf_in_view(const LeafView& view, const Leaf& leaf) {
   const Map& map = *view.map;
   if (!view.whole) {
@@ -24,26 +35,33 @@ bool leaf_in_view(const LeafView& view, const Leaf& leaf) {
       if (leaf.solid || !open) return false;
     }
   }
-  // Its box wholly behind one of the picture's edges: the corner farthest along the edge's
-  // normal is still behind it.
-  for (const auto& edge : view.edges) {
-    float far = 0;
-    for (int k = 0; k < 3; ++k) far += edge[k] * (edge[k] >= 0 ? leaf.maxs[k] : leaf.mins[k]);
-    if (far < edge[3]) return false;
-  }
-  return true;
+  return inside_edges(view, leaf);
+}
+
+void leaves_in_sight(LeafView view, std::vector<uint32_t>* out) {
+  std::fill_n(&view.edges[0][0], 16, 0.0f);
+  out->clear();
+  const std::vector<Leaf>& leaves = view.map->leaves;
+  for (size_t i = 0; i < leaves.size(); ++i)
+    if (!leaves[i].solid && leaf_in_view(view, leaves[i])) out->push_back(uint32_t(i));
 }
 
 float view_reach(const LeafView& view) {
   float lo[3] = {}, hi[3] = {};
   bool any = false;
-  for (const Leaf& leaf : view.map->leaves) {
-    if (leaf.solid || !leaf_in_view(view, leaf)) continue;
+  const auto take = [&](const Leaf& leaf) {
     for (int k = 0; k < 3; ++k) {
       lo[k] = any ? std::min(lo[k], leaf.mins[k]) : leaf.mins[k];
       hi[k] = any ? std::max(hi[k], leaf.maxs[k]) : leaf.maxs[k];
     }
     any = true;
+  };
+  if (view.among.empty()) {
+    for (const Leaf& leaf : view.map->leaves)
+      if (!leaf.solid && leaf_in_view(view, leaf)) take(leaf);
+  } else {
+    for (const uint32_t i : view.among)
+      if (inside_edges(view, view.map->leaves[i])) take(view.map->leaves[i]);
   }
   if (!any) return 0;
   float squares = 0;
